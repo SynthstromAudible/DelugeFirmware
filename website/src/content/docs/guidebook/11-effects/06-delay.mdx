@@ -16,10 +16,9 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_11_6_1 from "../../../../assets/guidebook/figs/11-effects__06-delay--1.svg?raw"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -56,13 +55,15 @@ Sets the style of the delay to give a classic analog style simulation or the dig
 
 ### Sync
 
-The delay can be synchronised to a time interval with respect to the rate. Option to turn synchronisation off, having a free running delay time is available as OFF. Sync options are OFF, 2 bar, 1 bar, 2nd, 4th, 8th, 16th, 32nd, 64th, 128th.
+The delay can be synchronised to a time interval with respect to the rate. Option to turn synchronisation off, having a free running delay time is available as OFF. Sync options are OFF, 2 bar, 1 bar, 2nd, 4th, 8th, 16th, 32nd, 64th, 128th. Turning further gives the same values as triplets, then as dotted notes (shown as `-tplts` and `-dtted`).
+
+<span id="delay-sync-type-when-cloning"></span>
+
+<Badge text="C1.3" variant="tip" /> When an audio clip is copied to a new audio
+track, or a loop overdub creates a new track, the delay's sync type (even,
+triplet or dotted) is copied along with the rest of its delay settings.
 
 <StepFocus />
-
-{/* TODO(kate): PRs: #5006; Not confirmed in the changelog: confirm before writing. */}
-
-<VersionNote version="C1.3" label="Delay sync type when cloning" />
 
 ## Setting delay at sound level
 
@@ -102,3 +103,17 @@ or
 6. Press :key[AffectEntire] to affect the entire kit. Button lit orange. Changes will apply to the entire kit
 
 </Steps>
+
+## Alternative gold knob delay parameters
+
+If you change the delay's sync more often than its ping-pong or analog setting, you can make the gold knob clicks
+change the sync instead. Turn on `SETTINGS > COMMUNITY FEATURES > ALTERNATIVE GOLDEN KNOB DELAY PARAMS` (it is off by
+default). With :key[DelayTimeAmount] selected:
+
+- Press :key[Upper Gold] to step the sync type through even, triplet and dotted.
+- Press :key[Lower Gold] to step the sync rate through the note values, from the longest to the shortest and then
+  round again. `OFF` is skipped, so this always leaves the delay synced.
+
+Turning the knobs still changes rate and amount, and ping-pong and analog
+are still in the `DELAY` menu. While you hold :key[DelayTimeAmount], a popup shows the current sync type and rate
+(or ping-pong and type, with the setting off).

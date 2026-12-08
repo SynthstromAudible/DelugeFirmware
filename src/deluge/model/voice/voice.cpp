@@ -68,6 +68,52 @@ namespace params = deluge::modulation::params;
 PLACE_INTERNAL_FRUNK int32_t spareRenderingBuffer[4][SSI_TX_BUFFER_NUM_SAMPLES]
     __attribute__((aligned(CACHE_LINE_SIZE)));
 
+namespace {
+
+/// Voice::render's output loop with a lowpass gate in it (dsp/filter/lpg.h), mono: per sample the gate's two stages,
+/// the level ramp (the gate's level) and the add into the sound's buffer, mono, stereo or panned. The variant is picked
+/// here once per block rather than tested a sample. (A sound that clips runs the gate in place instead, and then its
+/// usual clipping loops.)
+/// Not inlined into Voice::render, whose register pressure would put the loop's ramps on the stack, and without SLP
+/// vectorisation, which turns a stereo add of one sample into a core-to-NEON vdup and a vadd (llvm-mca, A9: the mono
+/// to stereo loop 27 cycles a sample with both, ~10 without).
+#define LPG_OUTPUT_LOOP [[gnu::noinline]] __attribute__((optimize("no-tree-slp-vectorize")))
+LPG_OUTPUT_LOOP void renderLPGMono(const int32_t* in, const int32_t* end, int32_t* out, dsp::filter::lpg::Running& lpg,
+                                   int32_t level, int32_t increment, bool stereoOut, bool panning, int32_t amplitudeL,
+                                   int32_t amplitudeR) {
+	namespace lpgk = dsp::filter::lpg;
+	if (!stereoOut) {
+		lpgk::renderMonoOutput(in, end, lpg, level, increment, [&](q31_t sample) { *out++ += sample; });
+	}
+	else if (panning) {
+		auto* stereo = reinterpret_cast<StereoSample*>(out);
+		lpgk::renderMonoOutput(in, end, lpg, level, increment,
+		                       [&](q31_t sample) { (stereo++)->addPannedMono(sample, amplitudeL, amplitudeR); });
+	}
+	else {
+		auto* stereo = reinterpret_cast<StereoSample*>(out);
+		lpgk::renderMonoOutput(in, end, lpg, level, increment, [&](q31_t sample) { (stereo++)->addMono(sample); });
+	}
+}
+
+/// The same for a stereo buffer (stereo unison), panned or not
+LPG_OUTPUT_LOOP void renderLPGStereo(const int32_t* in, const int32_t* end, StereoSample* out,
+                                     dsp::filter::lpg::Running& lpg, int32_t level, int32_t increment, bool panning,
+                                     int32_t amplitudeL, int32_t amplitudeR) {
+	namespace lpgk = dsp::filter::lpg;
+	if (panning) {
+		lpgk::renderStereoOutput(in, end, lpg, level, increment,
+		                         [&](q31_t l, q31_t r) { (out++)->addPannedStereo(l, r, amplitudeL, amplitudeR); });
+	}
+	else {
+		lpgk::renderStereoOutput(in, end, lpg, level, increment, [&](q31_t l, q31_t r) { (out++)->addStereo(l, r); });
+	}
+}
+
+#undef LPG_OUTPUT_LOOP
+
+} // namespace
+
 // Hopefully I could make this use the spareRenderingBuffer instead...
 
 const Patcher::Config kPatcherConfigForVoice = {
@@ -340,6 +386,30 @@ activenessDetermined:
 		}
 	}
 
+	// The virtual analog units, from the phases worked out above: a fresh voice's start clean, a reused one's run on
+	// unless retriggered
+	if (synth_mode::usesAnalogOscillators(sound.synthMode)) {
+		using deluge::dsp::fixed::analog::UnitState;
+		for (int32_t u = 0; u < sound.numUnison; u++) {
+			for (int32_t s = 0; s < kNumSources; s++) {
+				deluge::dsp::AnalogUnits& units = unisonParts[u].sources[s].oscAux.analog;
+				const uint32_t oscPhase = unisonParts[u].sources[s].oscPos;
+				const uint32_t warperPhase = unisonParts[u].modulatorPhase[s];
+				if (resetEnvelopes) {
+					units = {.oscillator = UnitState::starting_at(oscPhase),
+					         .warper = UnitState::starting_at(warperPhase)};
+					continue;
+				}
+				if (sound.oscRetriggerPhase[s] != 0xFFFFFFFF) {
+					units.oscillator.phase = units.oscillator.read_phase = oscPhase;
+				}
+				if (sound.modulatorRetriggerPhase[s] != 0xFFFFFFFF) {
+					units.warper.phase = units.warper.read_phase = warperPhase;
+				}
+			}
+		}
+	}
+
 	previouslyIgnoredNoteOff = false;
 	expressionSourcesCurrentlySmoothing.reset();
 	filterGainLastTime = 0;
@@ -413,7 +483,7 @@ void Voice::randomizeOscPhases(const Sound& sound) {
 		for (int32_t s = 0; s < kNumSources; s++) {
 			unisonParts[u].sources[s].oscPos = getNoise();
 			// Otherwise every note's side saws would start from the same place and sweep the same way
-			if (sound.sources[s].oscType == OscType::SUPERSAW) {
+			if (sound.sources[s].oscType == OscType::SUPERSAW && !synth_mode::usesAnalogOscillators(sound.synthMode)) {
 				for (uint32_t& phase : unisonParts[u].sources[s].oscAux.supersawPhases) {
 					phase = getNoise();
 				}
@@ -1029,6 +1099,21 @@ skipAutoRelease: {}
 
 	SynthMode synthMode = sound.getSynthMode();
 
+	// A lowpass gate in the LPF slot (dsp/filter/lpg.h) is lit by the level above, the one the voice would play at, and
+	// is the VCA: from here on overallOscAmplitude is the gate's level for the end of this block (the light's, the
+	// cell's or a blend, as its mode says), which the output loop ramps to as it would the plain VCA's. Not in FM,
+	// whose level goes into its carriers, before the filter: there the gate is a filter alone.
+	const bool lpgOn = filterSet.isLPGOn();
+	bool levelFromLPG = false;
+	if (lpgOn) [[unlikely]] {
+		levelFromLPG = synth_mode::appliesOverallAmplitudeAfterFilter(synthMode);
+		overallOscAmplitude = filterSet.lpg().control(overallOscAmplitude, numSamples, levelFromLPG);
+		// The voice ends with envelope 1, as with any filter: its last block takes the level to 0 whatever the cell
+		if (unassignVoiceAfter && levelFromLPG) {
+			overallOscAmplitude = 0;
+		}
+	}
+
 	int32_t sourceAmplitudes[kNumSources];
 	int32_t sourceAmplitudeIncrements[kNumSources];
 
@@ -1100,7 +1185,8 @@ skipAutoRelease: {}
 				modulatorsActive[m] =
 				    (paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m] != 0 || modulatorAmplitudeLastTime[m] != 0);
 
-				if (modulatorsActive[m]) {
+				// The virtual analog engine ramps a warper's level itself (as its colour)
+				if (modulatorsActive[m] && !synth_mode::usesAnalogOscillators(synthMode)) {
 					modulatorAmplitudeIncrements[m] =
 					    deluge::divideBySmall((int32_t)(paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m]
 					                                    - modulatorAmplitudeLastTime[m]),
@@ -1113,14 +1199,18 @@ skipAutoRelease: {}
 	int32_t sourceWaveIndexIncrements[kNumSources];
 
 	if (synth_mode::appliesOverallAmplitudeAfterFilter(synthMode)) {
-		if (!doneFirstRender && paramFinalValues[params::LOCAL_ENV_0_ATTACK] > 245632) {
+		// No attack: the first block starts at full level. Not a lowpass gate's level, whose cell takes its own (few
+		// ms) to light, from dark
+		if (!doneFirstRender && paramFinalValues[params::LOCAL_ENV_0_ATTACK] > 245632
+		    && !(levelFromLPG && filterSet.lpg().drivesLevel())) {
 			overallOscAmplitudeLastTime = overallOscAmplitude;
 		}
 		overallOscillatorAmplitudeIncrement =
 		    deluge::divideBySmall((int32_t)(overallOscAmplitude - overallOscAmplitudeLastTime), numSamples);
 	}
 
-	if (synth_mode::oscTypeApplies(synthMode)) {
+	// The virtual analog engine ramps the wave index itself (as the oscillator's colour)
+	if (synth_mode::oscTypeApplies(synthMode) && !synth_mode::usesAnalogOscillators(synthMode)) {
 		for (int32_t s = 0; s < kNumSources; s++) {
 			sourceWaveIndexIncrements[s] = deluge::divideBySmall(
 			    (int32_t)(paramFinalValues[params::LOCAL_OSC_A_WAVE_INDEX + s] - sourceWaveIndexesLastTime[s]),
@@ -1128,6 +1218,7 @@ skipAutoRelease: {}
 		}
 	}
 
+	const bool firstRender = !doneFirstRender;
 	doneFirstRender = true;
 
 	uint32_t oscSyncPos[kMaxNumVoicesUnison];
@@ -1152,6 +1243,8 @@ skipAutoRelease: {}
 
 	int32_t amplitudeL, amplitudeR;
 	bool doPanning;
+
+	bool analogOverwritesOscBuffer = false;
 
 	// two first indicies are reserved in case we need stereo for unison spread
 	oscBuffer = spareRenderingBuffer[0];
@@ -1184,9 +1277,13 @@ skipAutoRelease: {}
 		anythingInOscBuffer = true;
 	}
 
-	// Otherwise, clear the buffer
-	else {
+	// Otherwise, clear the buffer. Not for the virtual analog engine, whose first part writes over it instead (but with
+	// stereo unison, when its parts are panned into it): a clear of a short block is mostly memset's own overhead
+	else if (!synth_mode::usesAnalogOscillators(synthMode) || stereoUnison) {
 		memset(oscBuffer, 0, channels * numSamples * sizeof(int32_t));
+	}
+	else {
+		analogOverwritesOscBuffer = true;
 	}
 
 	// Even if first rendering into a local Voice buffer, we'll very often still just do panning at the Sound level
@@ -1540,6 +1637,14 @@ carriersDone: {}
 		}
 
 skipUnisonPart: { } break; }
+
+	case SynthMode::VIRTUAL_ANALOG:
+		if (stereoUnison) {
+			didStereoTempBuffer = true; // oscBuffer is always a stereo temp buffer
+		}
+		renderVirtualAnalog(sound, oscBuffer, numSamples, stereoUnison, analogOverwritesOscBuffer, overallPitchAdjust,
+		                    sourceAmplitudesNow, sourceAmplitudes, modulatorsActive, firstRender);
+		break;
 	}
 
 	if (didStereoTempBuffer) {
@@ -1548,11 +1653,31 @@ skipUnisonPart: { } break; }
 		if (paramFinalValues[params::LOCAL_FOLD] > 0) {
 			dsp::foldBufferPolyApproximation(oscBuffer, oscBufferEnd, paramFinalValues[params::LOCAL_FOLD]);
 		}
-		// Filters
+		// Filters. A lowpass gate in the LPF slot is left to the output loop
 		filterSet.renderLongStereo(oscBuffer, oscBufferEnd);
 
+		// A lowpass gate: its stages run in the output loop, and its level is the VCA's ramp. A sound that clips runs
+		// them in place, and then the clipping loop below, whose level ramp is the gate's
+		bool lpgDone = false;
+		if (lpgOn) [[unlikely]] {
+			dsp::filter::lpg::Running lpg = filterSet.lpg().begin(numSamples);
+			if (!sound.clippingAmount) {
+				int32_t level = levelFromLPG ? overallOscAmplitudeLastTime : dsp::filter::lpg::kOne;
+				int32_t increment = levelFromLPG ? overallOscillatorAmplitudeIncrement : 0;
+				renderLPGStereo(oscBuffer, oscBufferEnd, reinterpret_cast<StereoSample*>(soundBuffer), lpg, level,
+				                increment, doPanning, amplitudeL, amplitudeR);
+				lpgDone = true;
+			}
+			else {
+				dsp::filter::lpg::renderInPlace(oscBuffer, oscBufferEnd, lpg, true);
+			}
+			filterSet.lpg().end(lpg);
+		}
+
+		if (lpgDone) {}
+
 		// No clipping
-		if (!sound.clippingAmount) {
+		else if (!sound.clippingAmount) {
 
 			int32_t const* __restrict__ oscBufferPos = oscBuffer; // For traversal
 			StereoSample* __restrict__ outputSample = (StereoSample*)soundBuffer;
@@ -1633,10 +1758,30 @@ skipUnisonPart: { } break; }
 			dsp::foldBufferPolyApproximation(oscBuffer, oscBufferEnd, foldAmount);
 		}
 
+		// A lowpass gate in the LPF slot is left to the output loop
 		filterSet.renderLong(oscBuffer, oscBufferEnd, numSamples);
 
+		// A lowpass gate: its stages run in the output loop, and its level is the VCA's ramp (as stereo, above)
+		bool lpgDone = false;
+		if (lpgOn) [[unlikely]] {
+			dsp::filter::lpg::Running lpg = filterSet.lpg().begin(numSamples);
+			if (!sound.clippingAmount) {
+				int32_t level = levelFromLPG ? overallOscAmplitudeLastTime : dsp::filter::lpg::kOne;
+				int32_t increment = levelFromLPG ? overallOscillatorAmplitudeIncrement : 0;
+				renderLPGMono(oscBuffer, oscBufferEnd, soundBuffer, lpg, level, increment, soundRenderingInStereo,
+				              doPanning, amplitudeL, amplitudeR);
+				lpgDone = true;
+			}
+			else {
+				dsp::filter::lpg::renderInPlace(oscBuffer, oscBufferEnd, lpg, false);
+			}
+			filterSet.lpg().end(lpg);
+		}
+
+		if (lpgDone) {}
+
 		// No clipping
-		if (!sound.clippingAmount) {
+		else if (!sound.clippingAmount) {
 			int32_t const* __restrict__ oscBufferPos = oscBuffer; // For traversal
 			int32_t* __restrict__ outputSample = soundBuffer;
 			int32_t overallOscAmplitudeNow = overallOscAmplitudeLastTime;

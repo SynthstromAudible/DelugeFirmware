@@ -1,5 +1,6 @@
 ---
 title: "13.1 Performance View"
+description: "Performance view turns the grid into 16 columns of song-level effects that you can play live from the pads, with layouts you can edit and save."
 sidebar:
   order: 0
 guidebook:
@@ -13,8 +14,7 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -22,6 +22,96 @@ import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): Features page: /features/performance_view; community_features: 4.1.6; CHANGELOG.mdx: L692, L693, L733, L769, L771, L801 */}
+Performance view turns the main grid into a bank of song effects you play with the pads. Each of the 16 columns controls one song-level parameter, such as the low-pass filter cutoff, the delay amount or stutter, and the 8 pads in the column are 8 preset values for it.
 
-<Unwritten>See [Performance View](/features/performance_view).</Unwritten>
+The effects are the song's master effects so they act on everything that's playing.
+
+## Opening performance view
+
+<Steps>
+
+1. Go to session view (row or grid) or arranger view.
+2. Press :key[Keyboard]. The :key[Keyboard] button lights and the grid shows the effect columns.
+3. Press :key[Keyboard] again to go back to the view you came from.
+
+</Steps>
+
+To peek at performance view, hold :key[Keyboard] instead: when you release it, the Deluge goes back to the previous view. A press counts as a hold once it is longer than `SETTINGS > DEFAULTS > HOLD PRESS TIME` (100 ms by default).
+
+The sidebar keeps working as it does in the view you came from, so you can still launch clips and sections while you play the effects. From session view, :key[Clip] opens the selected clip.
+
+## Playing the effects
+
+How long you press a pad decides how the effect behaves:
+
+- **Short press** (shorter than the hold press time): the parameter changes to the pad's value and stays there. The pad stays lit to show it's held. Press it again to return the parameter to the value it had before.
+- **Long press**: the parameter changes for as long as you hold the pad and returns to its previous value when you let go. Use this for momentary effects such as a filter sweep into a drop.
+
+The display shows the parameter and the value as you press. Only one pad per column can be active at a time. Stutter is always momentary: it plays while you hold the pad, and each pad in its column is a different stutter rate.
+
+To clear all held pads at once and put every effect back where it was, press :key[Horizontal + Back]. Pad presses in performance view can be undone and redone with :key[Back] and :key[Shift + Back] like other edits.
+
+The hold press time also applies to sticky :key[Shift] and to the keyboard sidebar controls, so change it with care. It can be set from 50 ms to 1 second.
+
+## Default layout
+
+Columns are coloured by effect, and a parameter keeps its colour if you move it to another column:
+
+| Columns | Colour      | Parameters                                     |
+| ------- | ----------- | ---------------------------------------------- |
+| 1-2     | Red         | LPF cutoff, LPF resonance                      |
+| 3-4     | Orange      | HPF cutoff, HPF resonance                      |
+| 5-6     | Yellow      | Bass EQ, treble EQ                             |
+| 7       | Light green | Reverb amount                                  |
+| 8-9     | Light blue  | Delay amount, delay rate                       |
+| 10-13   | Light pink  | Mod-FX rate, depth, feedback and offset        |
+| 14-15   | Dark pink   | Decimation, bitcrush                           |
+| 16      | Dark blue   | Stutter rate (pressing a pad also triggers it) |
+
+LPF morph, HPF morph, bass frequency and treble frequency aren't in the default layout but can be assigned to any column.
+
+## Editing values and parameters
+
+Two editing modes let you change the value on each pad and the parameter on each column. While an editing mode is active, pressing pads changes the layout instead of the sound.
+
+To enter an editing mode, press :key[Shift + Keyboard]. The first press enters value editing, the second switches to parameter editing and the third leaves editing. You can also press :key[Select] in performance view to open the `PERFORM FX` menu and set `EDITING MODE` to `VALUE` or `PARAM`. Press :key[Back] to leave either editing mode.
+
+### Changing the value of a pad
+
+<Steps>
+
+1. Enter value editing mode.
+2. Press a :key[Pad]. The display shows the value assigned to it.
+3. Hold the :key[Pad] and :key[Turn Select] to change the value. Alternatively, press the pad once so it's highlighted white, then :key[Turn Select].
+4. Save the layout when you're done (see below).
+
+</Steps>
+
+### Changing the parameter of a column
+
+<Steps>
+
+1. Enter parameter editing mode. The shortcut pads of every parameter you can assign are lit dimly, and those already assigned to a column are lit bright white.
+2. Press a parameter's shortcut :key[Pad] to light up the columns it's assigned to.
+3. Hold the shortcut :key[Pad] and press a column to assign the parameter to it, or press a lit column to remove it.
+
+</Steps>
+
+Press :key[Horizontal + Back] in parameter editing mode to clear every assignment. A column with no parameter stays dark and does nothing until you assign one, and you can't edit its values until then.
+
+## Saving and loading layouts
+
+After you edit a layout, the :key[Save] button flashes while you're in an editing mode to remind you of unsaved changes.
+
+- Press :key[Save + Keyboard] to save the layout. The display shows `Defaults Saved`.
+- Press :key[Load + Keyboard] to reload the saved layout and discard unsaved changes. The display shows `Defaults Loaded`.
+
+The layout is stored in `SETTINGS/PerformanceView.XML` on the SD card and is shared by all songs. It includes the parameter and values of each column and any pads held when you saved, which are held again when the layout loads. Delete the file to go back to the default layout. You can also edit the file on a computer, but parameter names have to match exactly, so save a fresh copy from the Deluge first to see them.
+
+## Other controls in performance view
+
+- :key[Select] opens the `PERFORM FX` menu: `EDITING MODE`, plus the song's `FILTERS` and `FX` menus for setting the effects exactly.
+- :key[Press Turn Vertical] transposes all scale-mode clips by a semitone, as in session and arranger view. :key[Shift + Press Turn Vertical] sets the transpose step.
+- The [VU meter](/guidebook/12-session-view/02-session-view-basics#vu-meter) and the [launch playhead](/guidebook/12-session-view/05-launching#launch-playhead-and-bars-remaining) work here too.
+
+See [Performance View](/features/performance_view) for the details.

@@ -16,9 +16,7 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Steps } from "@astrojs/starlight/components"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -56,6 +54,23 @@ The CV and gate outputs and trigger input set up is accessible in the general se
 
 ## Using both channels, CV2 source and naming <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): CHANGELOG.mdx: L320, L323, L325 */}
+A CV clip normally uses one CV/gate pair: CV 1 with gate 1, or CV 2 with gate 2. Set it to use both pairs and CV 2 carries an expression source instead of pitch, such as aftertouch from your keyboard. A single CV clip can then play a monophonic voice with pitch, gate and one channel of expression.
 
-<Unwritten />
+<Steps>
+
+1. In the CV clip, :key[Turn Select] past channels 1 and 2 to `1 AND 2` (`BOTH` on 7SEG). Both CV/gate pairs must be free of other CV clips.
+2. Press :key[Select] to open the CV clip's menu.
+3. Go to `CV 2 SOURCE` (`CV2` on 7SEG) and choose the source.
+
+</Steps>
+
+CV 1 carries the pitch and gate 1 the note gate, as usual. CV 2 follows the source you choose:
+
+- `OFF`: CV 2 isn't used.
+- `MPE Y` (`Y` on 7SEG): the mod wheel or MPE Y. The mod wheel uses the whole range; with MPE Y, which is centred, only values above the centre give a voltage.
+- `AFTERTOUCH`: channel aftertouch, polyphonic aftertouch or MPE pressure.
+- `VELOCITY`: the velocity of each note, set as the note starts.
+
+When you first switch a clip to `1 AND 2`, the source is `AFTERTOUCH`. Expression recorded into the clip, or automated in it, plays out of CV 2 in the same way as live input. See [Expression](/features/community_features#481---expression) for the details.
+
+CV clips can be named like other clips <Badge text="C1.3" variant="tip" />: press :key[Shift + Name Pad], or go to `ACTIONS > EDIT NAME` in the CV clip's menu.

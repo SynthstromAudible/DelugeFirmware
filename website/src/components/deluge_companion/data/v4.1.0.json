@@ -142,7 +142,7 @@
       {
         "spans": [
           {
-            "text": "Changes the pad refresh rate, which can help when video recording the pads."
+            "text": "Changes the pad refresh rate, which can help when video recording the pads. Pressing the Clip button also changes view (in Song view it enters the current clip; in clip view and Arranger view it switches to Automation View), but keep holding it and turn Select and the refresh rate still changes."
           }
         ]
       }
@@ -973,7 +973,7 @@
           },
           {
             "action": 1,
-            "control": 39
+            "control": 40
           },
           {
             "action": 0,
@@ -988,12 +988,12 @@
       {
         "spans": [
           {
-            "text": "Can trigger clip mutes from Song mode via an external MIDI controller. Deluge uses MIDI notes, not CC values, for mapping."
+            "text": "Hold Learn and a clip's launch (mute) pad in Song view, then send a MIDI note from the external controller. That note then toggles the clip's mute. Deluge uses MIDI notes, not CC values, for mapping."
           }
         ]
       }
     ],
-    "description": "Hold the Learn / Input button, hold the Audition / Section button for row, trigger the external MIDI controller."
+    "description": "Hold the Learn / Input button, hold the Mute / Launch button for row, trigger the external MIDI controller."
   },
   {
     "name": "External controller to trigger play (from song mode)",
@@ -1092,10 +1092,6 @@
         "substeps": [
           {
             "action": 1,
-            "control": 4
-          },
-          {
-            "action": 1,
             "control": 9
           },
           {
@@ -1111,12 +1107,12 @@
       {
         "spans": [
           {
-            "text": "Any already learned MIDI functions flash when the Learn/Input button alone is held."
+            "text": "Hold Learn and press the audition pad without sending any MIDI to clear its learned input. Any already learned MIDI functions flash when the Learn/Input button alone is held."
           }
         ]
       }
     ],
-    "description": "Hold the Shift button, hold the Learn / Input button, press the Audition / Section button for row."
+    "description": "Hold the Learn / Input button, press the Audition / Section button for row."
   },
   {
     "name": "Unlearn external controller to trigger clip (from song mode)",
@@ -1133,23 +1129,27 @@
         "substeps": [
           {
             "action": 1,
-            "control": 4
-          },
-          {
-            "action": 1,
             "control": 9
           },
           {
-            "action": 1,
-            "control": 39
+            "action": 0,
+            "control": 40
           }
         ]
       }
     ],
     "views": [2],
     "firmware": [0],
-    "paragraphs": [],
-    "description": "Hold the Shift button, hold the Learn / Input button, hold the Audition / Section button for row."
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Hold Learn and press the clip's launch (mute) pad without sending any MIDI to clear its learned note."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Learn / Input button, press the Mute / Launch button for row."
   },
   {
     "name": "Unlearn external controller to trigger play (from song mode)",
@@ -1166,14 +1166,10 @@
         "substeps": [
           {
             "action": 1,
-            "control": 4
-          },
-          {
-            "action": 1,
             "control": 9
           },
           {
-            "action": 1,
+            "action": 0,
             "control": 2
           }
         ]
@@ -1181,8 +1177,16 @@
     ],
     "views": [2],
     "firmware": [0],
-    "paragraphs": [],
-    "description": "Hold the Shift button, hold the Learn / Input button, hold the Play button."
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Hold Learn and press Play without sending any MIDI to clear its learned note."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Learn / Input button, press the Play button."
   },
   {
     "name": "Unlearn external controller to trigger record (from song mode)",
@@ -1199,14 +1203,10 @@
         "substeps": [
           {
             "action": 1,
-            "control": 4
-          },
-          {
-            "action": 1,
             "control": 9
           },
           {
-            "action": 1,
+            "action": 0,
             "control": 1
           }
         ]
@@ -1214,8 +1214,16 @@
     ],
     "views": [2],
     "firmware": [0],
-    "paragraphs": [],
-    "description": "Hold the Shift button, hold the Learn / Input button, hold the Record button."
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Hold Learn and press Record without sending any MIDI to clear its learned note."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Learn / Input button, press the Record button."
   },
   {
     "name": "External control of parameter - first select parameter",
@@ -1272,7 +1280,7 @@
             "control": 4
           },
           {
-            "action": 1,
+            "action": 0,
             "control": 9
           }
         ]
@@ -1280,8 +1288,16 @@
     ],
     "views": [9, 10],
     "firmware": [0],
-    "paragraphs": [],
-    "description": "Hold the Shift button, hold the Learn / Input button."
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "With the parameter's menu open, hold Shift and press Learn to clear its learned MIDI control."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Shift button, press the Learn / Input button."
   },
   {
     "name": "Mute by external MIDI for individual kit rows - in kit mode",
@@ -1360,6 +1376,63 @@
       }
     ],
     "description": "Hold the Shift button, press the Learn / Input button."
+  },
+  {
+    "name": "Learn global MIDI command (e.g. LOOP, LAYERING LOOP, RESTART)",
+    "capability": "03-system_controls_midi",
+    "capabilityParentId": "SYSTEM",
+    "capabilityOrder": 1,
+    "subCapabilityTitle": "System (Controls)",
+    "subCapabilityOrder": 2,
+    "subSubCapabilityId": "03-system_controls_midi::system-midi",
+    "subSubCapabilityTitle": "System (MIDI)",
+    "subSubCapabilityOrder": 3,
+    "steps": [
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 4
+          },
+          {
+            "action": 0,
+            "control": 34
+          }
+        ]
+      },
+      {
+        "action": 2,
+        "control": 34
+      },
+      {
+        "action": 0,
+        "control": 34
+      },
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 9
+          },
+          {
+            "action": 0,
+            "control": 48
+          }
+        ]
+      }
+    ],
+    "views": [19, 20],
+    "firmware": [0, 1],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Open SETTINGS > MIDI > LEARN > COMMANDS, scroll to a command, then hold Learn and send the MIDI note / CC (for example from a footswitch). Turning Select or pressing Shift + Learn on the command clears it."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Shift button, press the Select (Settings) encoder. Turn the Select (Settings) encoder. Press the Select (Settings) encoder. Hold the Learn / Input button, trigger the external MIDI controller."
   },
   {
     "name": "New song",
@@ -1510,7 +1583,7 @@
       {
         "spans": [
           {
-            "text": "If you wish to maintain the tempo of the old song into the new one, press down on the tempo knob while you press the load button. And if tempo magnitude matching is enabled, then a multiple of the old song’s tempo may be used if it means a less drastic change to the new song’s tempo."
+            "text": "Only applies while playback is running (the new song is swapped in at the end of the current loop). If you wish to maintain the tempo of the old song into the new one, press down on the tempo knob while you press the load button. And if tempo magnitude matching is enabled, then a multiple of the old song’s tempo may be used if it means a less drastic change to the new song’s tempo."
           }
         ]
       },
@@ -1750,7 +1823,7 @@
     "description": "Hold the Tempo (Swing) encoder, turn the Tempo (Swing) encoder."
   },
   {
-    "name": "Change tempo (secret power up)",
+    "name": "Double / halve tempo (secret power up)",
     "capability": "01-song_settings",
     "capabilityParentId": "SONG",
     "capabilityOrder": 2,
@@ -1776,7 +1849,7 @@
       {
         "spans": [
           {
-            "text": "Use this to increase tempo from 0 to FAST, FAST!"
+            "text": "Each detent doubles or halves the tempo. When synced to an external clock, this changes the Deluge's speed relative to the incoming clock; otherwise it changes the MIDI / analog clock output scale."
           }
         ]
       }
@@ -1846,18 +1919,6 @@
       {
         "action": 0,
         "control": 8
-      },
-      {
-        "substeps": [
-          {
-            "action": 1,
-            "control": 4
-          },
-          {
-            "action": 0,
-            "control": 8
-          }
-        ]
       }
     ],
     "views": [9, 10, 11, 12],
@@ -1888,15 +1949,15 @@
         "type": "community",
         "spans": [
           {
-            "text": "Official: In the official firmware, the sync-scaling scaling shortcut just requires pressing the sync-scaling button.\n\nCommunity: In the community firmware, a community feature setting was added to move the sync-scaling toggle to SHIFT + SYNC-SCALING so that SYNC-SCALING can be used to trigger fill mode.\n\nNote: You can change the default behaviour in the community firmware."
+            "text": "Community: SETTINGS > COMMUNITY FEATURES > SYNC SCALING ACTION can repurpose the sync-scaling button as a Fill button. When set to FILL, the button triggers fill mode while held and sync-scaling is not available."
           }
         ]
       }
     ],
-    "description": "Press the Sync-Scaling button. Hold the Shift button, press the Sync-Scaling button."
+    "description": "Press the Sync-Scaling button."
   },
   {
-    "name": "Toggle fill mode",
+    "name": "Fill mode (while held)",
     "capability": "01-song_settings",
     "capabilityParentId": "SONG",
     "capabilityOrder": 2,
@@ -1904,7 +1965,7 @@
     "subCapabilityOrder": 2,
     "steps": [
       {
-        "action": 0,
+        "action": 1,
         "control": 8
       }
     ],
@@ -1915,12 +1976,12 @@
         "type": "community",
         "spans": [
           {
-            "text": "In the community firmware, a community feature setting was added to move the sync-scaling toggle to SHIFT + SYNC-SCALING so that SYNC-SCALING can be used to trigger fill mode."
+            "text": "Requires SETTINGS > COMMUNITY FEATURES > SYNC SCALING ACTION set to FILL. Fill mode is active only while the button is held. With this setting, the sync-scaling function is no longer available."
           }
         ]
       }
     ],
-    "description": "Press the Sync-Scaling button."
+    "description": "Hold the Sync-Scaling button."
   },
   {
     "name": "Edit Swing Amount",
@@ -2215,7 +2276,7 @@
     "description": "Hold the Horizontal (Left/Right) encoder, press the Back / Undo (Redo) button."
   },
   {
-    "name": "Master Compressor Mode",
+    "name": "Master Compressor Threshold",
     "capability": "00-fx",
     "capabilityParentId": "SONG",
     "capabilityOrder": 2,
@@ -2241,7 +2302,7 @@
       {
         "spans": [
           {
-            "text": "When Affect Entire is on and Sidechain is enabled, this adjusts the master compressor mode."
+            "text": "When Affect Entire is on and the Sidechain mod button is selected, turning the upper gold knob adjusts the master compressor threshold. Pushing the upper gold knob switches the compressor editing mode."
           }
         ]
       }
@@ -2642,7 +2703,7 @@
       {
         "spans": [
           {
-            "text": "Only works when playback is on and the progress bar is visible."
+            "text": "Toggles automatic scrolling so the view follows the playhead (the Cross button lights when on). It can be toggled with playback stopped and takes effect once playback runs."
           }
         ]
       }
@@ -2719,7 +2780,7 @@
     "description": "Hold the Lit grid pad, press the Play button."
   },
   {
-    "name": "Make clip instance unique (white; left-most clip grid button)",
+    "name": "Make clip instance unique (white)",
     "capability": "02-playback_arranger",
     "capabilityParentId": "PLAYBACK",
     "capabilityOrder": 3,
@@ -2745,7 +2806,7 @@
       {
         "spans": [
           {
-            "text": "The colored instance turns white to indicate a unique instance. It contains note and parameter data too."
+            "text": "Press any pad of the instance. The colored instance turns white to indicate a unique instance. It contains note and parameter data too."
           }
         ]
       }
@@ -2872,21 +2933,25 @@
     "steps": [
       {
         "action": 0,
+        "control": 31
+      },
+      {
+        "action": 0,
         "control": 39
       }
     ],
-    "views": [1],
+    "views": [1, 2],
     "firmware": [0],
     "paragraphs": [
       {
         "spans": [
           {
-            "text": "Playing instruments are indicated by colored lit audition buttons. Once a button is pressed, all audition buttons light to show loop mode is active."
+            "text": "While the arrangement is playing, switch to Song view and press an audition (section) pad or a launch pad. Playback switches from the arrangement to session clip looping. Pressing an audition pad in arranger view only auditions the track."
           }
         ]
       }
     ],
-    "description": "Press the Audition / Section button for row."
+    "description": "Press the Song button. Press the Audition / Section button for row."
   },
   {
     "name": "Disable loop play mode from arranger to song mode",
@@ -2897,8 +2962,16 @@
     "subCapabilityOrder": 1,
     "steps": [
       {
-        "action": 0,
-        "control": 40
+        "substeps": [
+          {
+            "action": 1,
+            "control": 32
+          },
+          {
+            "action": 0,
+            "control": 2
+          }
+        ]
       }
     ],
     "views": [1],
@@ -2907,12 +2980,12 @@
       {
         "spans": [
           {
-            "text": "Play switches from clip loop mode back to arranger at the left-most visible column. The change happens at the end of the loop, in time with the sequence."
+            "text": "In arranger view, hold the horizontal encoder and press Play to switch from session clip looping back to the arrangement, starting at the left-most visible column (or hold a row pad to start from that position). The change happens at the end of the loop, in time with the sequence. With accessibility shortcuts enabled, hold Cross instead of the horizontal encoder."
           }
         ]
       }
     ],
-    "description": "Press the Mute / Launch button for row."
+    "description": "Hold the Horizontal (Left/Right) encoder, press the Play button."
   },
   {
     "name": "Change instrument preset",
@@ -3165,7 +3238,7 @@
       {
         "spans": [
           {
-            "text": "If the row contains unique / white instances they are lost completely."
+            "text": "Only works when the track has no clips in Song view and no clip instances in the arrangement; otherwise a popup asks you to delete them first."
           }
         ]
       }
@@ -3285,7 +3358,7 @@
       {
         "spans": [
           {
-            "text": "Toggles automatic scrolling during playback in Arranger View."
+            "text": "Toggles automatic scrolling during playback in Arranger View. While it's on, pressing Play in Arranger View starts from the current screen, and holding the horizontal encoder + Play starts from the beginning instead."
           }
         ]
       }
@@ -3693,7 +3766,7 @@
     "description": "Hold the Shift button, hold the Horizontal (Left/Right) encoder, press the Mute / Launch button for row."
   },
   {
-    "name": "Clip parameter change (per song)",
+    "name": "Song (master) parameter change",
     "capability": "02-playback_session",
     "capabilityParentId": "PLAYBACK",
     "capabilityOrder": 3,
@@ -3711,7 +3784,15 @@
     ],
     "views": [1, 2],
     "firmware": [0],
-    "paragraphs": [],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "With Affect Entire on in Song or Arranger view, the gold knobs change song-wide master parameters (for example the master filter or FX), not a single clip's settings."
+          }
+        ]
+      }
+    ],
     "description": "Press the Affect Entire button. Turn the parameter encoders."
   },
   {
@@ -3854,7 +3935,7 @@
         "substeps": [
           {
             "action": 1,
-            "control": 38
+            "control": 36
           },
           {
             "action": 0,
@@ -3865,8 +3946,16 @@
     ],
     "views": [2],
     "firmware": [0],
-    "paragraphs": [],
-    "description": "Hold the Lit grid pad, press the Select (Settings) encoder."
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Hold an empty clip's pad and press Select to turn it into an audio clip. Only works in the Rows session layout (in Grid layout this opens Clip Settings), and only if the track has no other clips or arranger instances."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Grid pad (lit or unlit), press the Select (Settings) encoder."
   },
   {
     "name": "Select and check name and type of non-empty clip",
@@ -4025,6 +4114,40 @@
       }
     ],
     "description": "Hold the Song button, turn the Select (Settings) encoder."
+  },
+  {
+    "name": "Move section (grid layout)",
+    "capability": "02-playback_session",
+    "capabilityParentId": "PLAYBACK",
+    "capabilityOrder": 3,
+    "subCapabilityTitle": "Playback Mode (Session)",
+    "subCapabilityOrder": 2,
+    "steps": [
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 39
+          },
+          {
+            "action": 2,
+            "control": 33
+          }
+        ]
+      }
+    ],
+    "views": [2, 4],
+    "firmware": [1],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "In the Grid session layout, hold a section pad and turn the vertical encoder to move the section (and all its clips) up or down."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Audition / Section button for row, turn the Vertical (Up/Down) encoder."
   },
   {
     "name": "Create new audio clip in session view (press empty pad)",
@@ -4298,7 +4421,7 @@
       {
         "spans": [
           {
-            "text": "Tap a new position on the grid to shorten or lengthen the audio clip."
+            "text": "Tap the pad at the clip's current end (the column just after the waveform) to show the red end point marker, then tap a new position on the grid to shorten or lengthen the audio clip."
           }
         ]
       }
@@ -4321,7 +4444,7 @@
           },
           {
             "action": 0,
-            "control": 36
+            "control": 58
           }
         ]
       }
@@ -4332,12 +4455,12 @@
       {
         "spans": [
           {
-            "text": "Uses the waveform view to change the audio clip start or end point."
+            "text": "Hold Shift and press either of the two top-left \"Waveform\" pads to open the waveform view and change the audio clip start or end point."
           }
         ]
       }
     ],
-    "description": "Hold the Shift button, press the Grid pad (lit or unlit)."
+    "description": "Hold the Shift button, press the 'Waveform' grid pad (top-left)."
   },
   {
     "name": "Adjust length - audio clip waveform",
@@ -4423,8 +4546,8 @@
             "control": 4
           },
           {
-            "action": 0,
-            "control": 33
+            "action": 1,
+            "control": 32
           },
           {
             "action": 2,
@@ -4445,7 +4568,7 @@
         ]
       }
     ],
-    "description": "Hold the Shift button, press the Vertical (Up/Down) encoder, turn the Horizontal (Left/Right) encoder."
+    "description": "Hold the Shift button, hold the Horizontal (Left/Right) encoder, turn the Horizontal (Left/Right) encoder."
   },
   {
     "name": "Clear audio clip recording",
@@ -5268,12 +5391,16 @@
     "subSubCapabilityOrder": 2,
     "steps": [
       {
-        "action": 0,
-        "control": 6
-      },
-      {
-        "action": 2,
-        "control": 45
+        "substeps": [
+          {
+            "action": 1,
+            "control": 6
+          },
+          {
+            "action": 0,
+            "control": 45
+          }
+        ]
       }
     ],
     "views": [11],
@@ -5282,12 +5409,12 @@
       {
         "spans": [
           {
-            "text": "Writes the current MIDI CC labels to a MIDI device definition file."
+            "text": "Hold Save and push either gold knob to write the current MIDI CC labels to a MIDI device definition file."
           }
         ]
       }
     ],
-    "description": "Press the Save (Delete) button. Turn the parameter encoders."
+    "description": "Hold the Save (Delete) button, press the parameter encoders."
   },
   {
     "name": "Load MIDI CC Labels from File",
@@ -5301,12 +5428,16 @@
     "subSubCapabilityOrder": 2,
     "steps": [
       {
-        "action": 0,
-        "control": 3
-      },
-      {
-        "action": 2,
-        "control": 45
+        "substeps": [
+          {
+            "action": 1,
+            "control": 3
+          },
+          {
+            "action": 0,
+            "control": 45
+          }
+        ]
       }
     ],
     "views": [11],
@@ -5315,12 +5446,12 @@
       {
         "spans": [
           {
-            "text": "Loads MIDI CC labels from a MIDI device definition file."
+            "text": "Hold Load and push either gold knob to load MIDI CC labels from a MIDI device definition file."
           }
         ]
       }
     ],
-    "description": "Press the Load (New) button. Turn the parameter encoders."
+    "description": "Hold the Load (New) button, press the parameter encoders."
   },
   {
     "name": "Unlink MIDI Device Definition",
@@ -5352,7 +5483,7 @@
     "description": "Press the Select (Settings) encoder."
   },
   {
-    "name": "Cycle default scales",
+    "name": "Choose scale from list",
     "capability": "04-clip_melodic",
     "capabilityParentId": "CLIP",
     "capabilityOrder": 5,
@@ -5370,12 +5501,28 @@
             "control": 28
           }
         ]
+      },
+      {
+        "action": 2,
+        "control": 34
+      },
+      {
+        "action": 0,
+        "control": 34
       }
     ],
     "views": [9, 11, 12],
-    "firmware": [0],
-    "paragraphs": [],
-    "description": "Hold the Shift button, press the Scale button."
+    "firmware": [0, 1],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Opens the list of active scales: turn Select to highlight one and press Select to change to it, or press Back to cancel. Notes that have no place in the new scale keep their pitch and become accidentals."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Shift button, press the Scale button. Turn the Select (Settings) encoder. Press the Select (Settings) encoder."
   },
   {
     "name": "Change root note",
@@ -5426,6 +5573,10 @@
             "control": 39
           },
           {
+            "action": 1,
+            "control": 34
+          },
+          {
             "action": 2,
             "control": 34
           }
@@ -5438,12 +5589,72 @@
       {
         "spans": [
           {
-            "text": "Sharpens or flattens a note. Scale must be lit; otherwise all notes / semitones are present. Prepend Shift to do this silently."
+            "text": "Hold an audition pad, push and hold the Select knob, then turn it to sharpen or flatten that note of the scale. Scale mode must be on; otherwise all notes / semitones are present. Turning Select without pushing it edits the row's probability / iterance instead. Prepend Shift to do this silently."
           }
         ]
       }
     ],
-    "description": "Hold the Audition / Section button for row, turn the Select (Settings) encoder."
+    "description": "Hold the Audition / Section button for row, hold the Select (Settings) encoder, turn the Select (Settings) encoder."
+  },
+  {
+    "name": "Toggle scale mode",
+    "capability": "04-clip_melodic",
+    "capabilityParentId": "CLIP",
+    "capabilityOrder": 5,
+    "subCapabilityTitle": "Clip (Melodic)",
+    "subCapabilityOrder": 1,
+    "steps": [
+      {
+        "action": 0,
+        "control": 28
+      }
+    ],
+    "views": [9, 11, 12],
+    "firmware": [0],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Turns scale mode on or off (the Scale LED is lit when on). With scale mode off, all chromatic notes are shown. Entering scale mode uses the song's current root note and scale; notes outside the scale are kept as accidentals."
+          }
+        ]
+      }
+    ],
+    "description": "Press the Scale button."
+  },
+  {
+    "name": "Learn user scale from notes",
+    "capability": "04-clip_melodic",
+    "capabilityParentId": "CLIP",
+    "capabilityOrder": 5,
+    "subCapabilityTitle": "Clip (Melodic)",
+    "subCapabilityOrder": 1,
+    "steps": [
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 9
+          },
+          {
+            "action": 0,
+            "control": 28
+          }
+        ]
+      }
+    ],
+    "views": [9, 11, 12],
+    "firmware": [1],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Learns the notes in the current clip (and all scale mode clips) as the song's \"USER\" scale, which then appears in the scale list."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Learn / Input button, press the Scale button."
   },
   {
     "name": "Create new kit",
@@ -5757,12 +5968,16 @@
     "subCapabilityOrder": 3,
     "steps": [
       {
-        "action": 1,
-        "control": 4
-      },
-      {
-        "action": 0,
-        "control": 12
+        "substeps": [
+          {
+            "action": 1,
+            "control": 4
+          },
+          {
+            "action": 0,
+            "control": 12
+          }
+        ]
       },
       {
         "action": 2,
@@ -5817,7 +6032,7 @@
         ]
       }
     ],
-    "description": "Hold the Shift button. Press the Kit button. Turn the Select (Settings) encoder. Hold the Select (Settings) encoder. Turn the Select (Settings) encoder, select an option from the on-screen menu. Press the Select (Settings) encoder. Turn the Select (Settings) encoder. Press the Select (Settings) encoder."
+    "description": "Hold the Shift button, press the Kit button. Turn the Select (Settings) encoder. Hold the Select (Settings) encoder. Turn the Select (Settings) encoder, select an option from the on-screen menu. Press the Select (Settings) encoder. Turn the Select (Settings) encoder. Press the Select (Settings) encoder."
   },
   {
     "name": "Setting up choke group",
@@ -5920,7 +6135,41 @@
       {
         "spans": [
           {
-            "text": "Hold the audition pad for the row you want to delete, then press Save/Delete."
+            "text": "Hold a grid pad for the row you want to delete, then press Save/Delete. The kit must have at least two rows."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Grid pad (lit or unlit), press the Save (Delete) button."
+  },
+  {
+    "name": "Save kit row as synth preset",
+    "capability": "04-clip_kit",
+    "capabilityParentId": "CLIP",
+    "capabilityOrder": 5,
+    "subCapabilityTitle": "Clip (Kit)",
+    "subCapabilityOrder": 3,
+    "steps": [
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 39
+          },
+          {
+            "action": 0,
+            "control": 6
+          }
+        ]
+      }
+    ],
+    "views": [10],
+    "firmware": [1],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Saves the sound of the auditioned kit row as a synth preset. Only works on rows containing a sound (not MIDI/CV rows)."
           }
         ]
       }
@@ -6251,7 +6500,101 @@
     "description": "Hold the Shift button, press the Audition / Section button for row."
   },
   {
-    "name": "Clear notes / audio file and automation",
+    "name": "Load synth preset into a kit row",
+    "capability": "04-clip_kit",
+    "capabilityParentId": "CLIP",
+    "capabilityOrder": 5,
+    "subCapabilityTitle": "Clip (Kit)",
+    "subCapabilityOrder": 3,
+    "steps": [
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 39
+          },
+          {
+            "action": 0,
+            "control": 11
+          }
+        ]
+      }
+    ],
+    "views": [10],
+    "firmware": [0],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Hold the row's audition pad and press Synth to browse synth presets and load one as that row's sound."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Audition / Section button for row, press the Synth button."
+  },
+  {
+    "name": "CV gate output in a kit clip",
+    "capability": "04-clip_kit",
+    "capabilityParentId": "CLIP",
+    "capabilityOrder": 5,
+    "subCapabilityTitle": "Clip (Kit)",
+    "subCapabilityOrder": 3,
+    "steps": [
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 39
+          },
+          {
+            "action": 0,
+            "control": 14
+          }
+        ]
+      }
+    ],
+    "views": [10, 12],
+    "firmware": [0],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Turns the row into a gate output row."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Audition / Section button for row, press the CV button."
+  },
+  {
+    "name": "CV gate output in a kit clip: gate channel assign",
+    "capability": "04-clip_kit",
+    "capabilityParentId": "CLIP",
+    "capabilityOrder": 5,
+    "subCapabilityTitle": "Clip (Kit)",
+    "subCapabilityOrder": 3,
+    "steps": [
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 39
+          },
+          {
+            "action": 2,
+            "control": 46
+          }
+        ]
+      }
+    ],
+    "views": [10, 12],
+    "firmware": [0],
+    "paragraphs": [],
+    "description": "Hold the Audition / Section button for row, turn the lower parameter encoder."
+  },
+  {
+    "name": "Clear notes / audio file",
     "capability": "05-sequencing_clip",
     "capabilityParentId": "SEQUENCING",
     "capabilityOrder": 6,
@@ -6273,7 +6616,15 @@
     ],
     "views": [9, 10, 11, 12, 8],
     "firmware": [0, 1],
-    "paragraphs": [],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Clears the clip's notes (or audio file). By default automation is kept; it is cleared only when done from Automation View, or when the \"Settings > Defaults > Automation > Clear\" setting is turned off."
+          }
+        ]
+      }
+    ],
     "description": "Hold the Horizontal (Left/Right) encoder, press the Back / Undo (Redo) button."
   },
   {
@@ -6303,7 +6654,7 @@
       {
         "spans": [
           {
-            "text": "Duplicates the clip content, doubles the clip length, and appends the duplicate."
+            "text": "Duplicates the clip content, doubles the clip length, and appends the duplicate. If the whole clip is not visible, the first press zooms out to show it; press again to duplicate."
           }
         ]
       }
@@ -6335,6 +6686,66 @@
     "firmware": [0],
     "paragraphs": [],
     "description": "Hold the Shift button, turn the Horizontal (Left/Right) encoder."
+  },
+  {
+    "name": "Start / stop playback",
+    "capability": "05-sequencing_clip",
+    "capabilityParentId": "SEQUENCING",
+    "capabilityOrder": 6,
+    "subCapabilityTitle": "Sequencing (Clip)",
+    "subCapabilityOrder": 1,
+    "steps": [
+      {
+        "action": 0,
+        "control": 2
+      }
+    ],
+    "views": [9, 10, 11, 12, 8, 2, 1],
+    "firmware": [0],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "When stopped, starts playback from the beginning (or from the current screen with the \"Alternative Playback Start Behaviour\" community setting, or in Arranger View with Cross Screen auto-scroll on). While playing, stops playback."
+          }
+        ]
+      }
+    ],
+    "description": "Press the Play button."
+  },
+  {
+    "name": "Start playback from current screen",
+    "capability": "05-sequencing_clip",
+    "capabilityParentId": "SEQUENCING",
+    "capabilityOrder": 6,
+    "subCapabilityTitle": "Sequencing (Clip)",
+    "subCapabilityOrder": 1,
+    "steps": [
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 32
+          },
+          {
+            "action": 0,
+            "control": 2
+          }
+        ]
+      }
+    ],
+    "views": [9, 10, 11, 12, 8, 2],
+    "firmware": [0],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Starts playback from the left edge of the current screen instead of from the beginning. While playing, this restarts playback. With the \"Alternative Playback Start Behaviour\" community setting on, the two are swapped. With accessibility shortcuts enabled, hold Cross instead of the horizontal encoder."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Horizontal (Left/Right) encoder, press the Play button."
   },
   {
     "name": "Make long note",
@@ -6709,7 +7120,7 @@
       {
         "spans": [
           {
-            "text": "Scroll to a sample. Press Back to go up one folder level."
+            "text": "Hold an empty audition pad (above the last row) to add a new row, then scroll to a sample. On an existing row this replaces that row's sound instead. Press Back to go up one folder level."
           }
         ]
       }
@@ -6908,7 +7319,7 @@
           },
           {
             "action": 0,
-            "control": 36
+            "control": 57
           }
         ]
       }
@@ -6919,12 +7330,12 @@
       {
         "spans": [
           {
-            "text": "The play-direction pad may not be labelled on the grid."
+            "text": "Hold Shift and press the fifth pad in the top row to open the play direction menu. The pad may not be labelled on the grid."
           }
         ]
       }
     ],
-    "description": "Hold the Shift button, press the Grid pad (lit or unlit)."
+    "description": "Hold the Shift button, press the 'Play Direction' grid pad."
   },
   {
     "name": "Euclidean - adjust selected note row events / notes",
@@ -7058,12 +7469,12 @@
       }
     ],
     "views": [9, 10, 11, 12],
-    "firmware": [0],
+    "firmware": [1],
     "paragraphs": [
       {
         "spans": [
           {
-            "text": "Turn clockwise to quantize or counter-clockwise to humanize. Applies to one row or all rows depending on context."
+            "text": "Turn clockwise to quantize or counter-clockwise to humanize the held row. Push and turn the Tempo knob to apply to all rows. Requires SETTINGS > COMMUNITY FEATURES > QUANTIZE (on by default)."
           }
         ]
       }
@@ -7199,7 +7610,7 @@
     "description": "Hold the Audition / Section button for row, turn the Select (Settings) encoder."
   },
   {
-    "name": "Note Row Velocity",
+    "name": "Note Row Length (Velocity Editor)",
     "capability": "05-sequencing_note",
     "capabilityParentId": "SEQUENCING",
     "capabilityOrder": 6,
@@ -7225,7 +7636,7 @@
       {
         "spans": [
           {
-            "text": "Adjusts the selected note row's velocity. All note's in the note row will be set with the same value."
+            "text": "Changes the length (number of steps) of the selected note row while in the Note Velocity Editor."
           }
         ]
       }
@@ -7327,7 +7738,7 @@
     "description": "Press the Back / Undo (Redo) button."
   },
   {
-    "name": "Note Editor Cross-Screen Editing",
+    "name": "Switch Note Editor menu page",
     "capability": "05-sequencing_note",
     "capabilityParentId": "SEQUENCING",
     "capabilityOrder": 6,
@@ -7345,7 +7756,7 @@
       {
         "spans": [
           {
-            "text": "Edits notes across multiple screens while in the note editor."
+            "text": "While the Note Editor menu is open, switches between its pages (for example to the parameter lock page)."
           }
         ]
       }
@@ -7413,7 +7824,7 @@
     "description": "Press the Back / Undo (Redo) button."
   },
   {
-    "name": "Note Row Transpose",
+    "name": "Transpose clip by octave (Velocity Editor)",
     "capability": "05-sequencing_note",
     "capabilityParentId": "SEQUENCING",
     "capabilityOrder": 6,
@@ -7439,7 +7850,7 @@
       {
         "spans": [
           {
-            "text": "Transposes the selected note row while editing velocity data."
+            "text": "Transposes the whole clip by an octave while in the Note Velocity Editor, the same as in clip view."
           }
         ]
       }
@@ -7545,7 +7956,7 @@
       {
         "spans": [
           {
-            "text": "Adjusts note quantize or humanize amount in the velocity editor."
+            "text": "Adjusts note quantize or humanize amount in the velocity editor. Pushing the Tempo knob while turning applies it to all rows (QUANTIZE ALL); turn without pushing to affect only the held row."
           }
         ]
       }
@@ -7687,11 +8098,11 @@
       {
         "substeps": [
           {
-            "action": 0,
-            "control": 6
+            "action": 1,
+            "control": 3
           },
           {
-            "action": 0,
+            "action": 1,
             "control": 15
           },
           {
@@ -7707,12 +8118,12 @@
       {
         "spans": [
           {
-            "text": "Loads a pattern into the clipboard without replacing the existing notes."
+            "text": "Opens the pattern browser. The loaded pattern is pasted on top of the existing notes instead of replacing them."
           }
         ]
       }
     ],
-    "description": "Press the Save (Delete) button, press the Cross-screen button, press the Horizontal (Left/Right) encoder."
+    "description": "Hold the Load (New) button, hold the Cross-screen button, press the Horizontal (Left/Right) encoder."
   },
   {
     "name": "Load Melodic Pattern without Scaling",
@@ -7881,7 +8292,7 @@
     "description": "Hold the Shift button, press the 'Note' patch source pad."
   },
   {
-    "name": "Edit Randomizer Velocity Probability",
+    "name": "Edit Randomizer Velocity Spread",
     "capability": "05-sequencing_note",
     "capabilityParentId": "SEQUENCING",
     "capabilityOrder": 6,
@@ -7963,7 +8374,7 @@
     "description": "Hold the Shift button, hold the Vertical (Up/Down) encoder, turn the Vertical (Up/Down) encoder."
   },
   {
-    "name": "Transpose all clips by semitone (scale on)",
+    "name": "Transpose current clip by scale step (scale on)",
     "capability": "05-sequencing_note",
     "capabilityParentId": "SEQUENCING",
     "capabilityOrder": 6,
@@ -7989,8 +8400,54 @@
     ],
     "views": [9, 11, 12],
     "firmware": [0, 1],
-    "paragraphs": [],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Moves every note in the current clip up or down one step of the current scale. Other clips are not affected."
+          }
+        ]
+      }
+    ],
     "description": "Hold the Shift button, hold the Vertical (Up/Down) encoder, turn the Vertical (Up/Down) encoder."
+  },
+  {
+    "name": "Move held notes by a semitone (accidentals)",
+    "capability": "05-sequencing_note",
+    "capabilityParentId": "SEQUENCING",
+    "capabilityOrder": 6,
+    "subCapabilityTitle": "Sequencing (Note)",
+    "subCapabilityOrder": 2,
+    "steps": [
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 38
+          },
+          {
+            "action": 1,
+            "control": 4
+          },
+          {
+            "action": 2,
+            "control": 33
+          }
+        ]
+      }
+    ],
+    "views": [9, 11, 12],
+    "firmware": [1],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "In a scale mode clip, hold one or more note pads, hold Shift and turn the vertical encoder to move the held notes up or down a semitone, out of the scale (as an accidental) or back into it. Nothing moves if a note would land on another note. Without a note held, Shift + turning vertical changes the clip colour."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Lit grid pad, hold the Shift button, turn the Vertical (Up/Down) encoder."
   },
   {
     "name": "Enter Automation View",
@@ -8053,10 +8510,6 @@
     "subCapabilityOrder": 3,
     "steps": [
       {
-        "action": 0,
-        "control": 16
-      },
-      {
         "substeps": [
           {
             "action": 1,
@@ -8079,6 +8532,18 @@
             "control": 10
           }
         ]
+      },
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 4
+          },
+          {
+            "action": 0,
+            "control": 31
+          }
+        ]
       }
     ],
     "views": [17, 18],
@@ -8087,12 +8552,12 @@
       {
         "spans": [
           {
-            "text": "Returns to Automation Overview from Automation Editor or Note Velocity Editor."
+            "text": "Returns to Automation Overview from Automation Editor or Note Velocity Editor. From the Automation Editor (not the Note Velocity Editor), pressing Affect Entire also returns to the overview."
           }
         ]
       }
     ],
-    "description": "Press the Affect Entire button. Hold the Shift button, press the Clip button. Hold the Audition / Section button for row, press the Clip button."
+    "description": "Hold the Shift button, press the Clip button. Hold the Audition / Section button for row, press the Clip button. Hold the Shift button, press the Song button."
   },
   {
     "name": "Clear Automation in Automation View",
@@ -8144,7 +8609,7 @@
           },
           {
             "action": 0,
-            "control": 38
+            "control": 59
           }
         ]
       }
@@ -8155,12 +8620,12 @@
       {
         "spans": [
           {
-            "text": "Toggles interpolation in Automation View."
+            "text": "Hold Shift and press the second pad from the top in the first column to toggle interpolation in Automation View."
           }
         ]
       }
     ],
-    "description": "Hold the Shift button, press the Lit grid pad."
+    "description": "Hold the Shift button, press the 'Interpolation' grid pad."
   },
   {
     "name": "Toggle Automation View Pad Selection Mode",
@@ -8178,7 +8643,7 @@
           },
           {
             "action": 0,
-            "control": 37
+            "control": 60
           }
         ]
       }
@@ -8189,12 +8654,12 @@
       {
         "spans": [
           {
-            "text": "Toggles pad selection mode in Automation View."
+            "text": "Hold Shift and press the top pad in the first column to toggle pad selection mode in Automation View."
           }
         ]
       }
     ],
-    "description": "Hold the Shift button, press the Unlit grid pad."
+    "description": "Hold the Shift button, press the 'Pad Selection' grid pad."
   },
   {
     "name": "Enter Step Automation",
@@ -8299,7 +8764,7 @@
     "subCapabilityOrder": 3,
     "steps": [
       {
-        "action": 1,
+        "action": 0,
         "control": 36
       },
       {
@@ -8313,12 +8778,88 @@
       {
         "spans": [
           {
-            "text": "Press grid pad(s) to select step or range of steps and turn gold knobs to adjust step automation"
+            "text": "Press grid pad(s) to select a step or range of steps, then turn the gold knobs to adjust step automation. The pads do not need to stay held in this mode."
           }
         ]
       }
     ],
-    "description": "Hold the Grid pad (lit or unlit). Turn the parameter encoders."
+    "description": "Press the Grid pad (lit or unlit). Turn the parameter encoders."
+  },
+  {
+    "name": "Select automation parameter",
+    "capability": "05-sequencing_automation",
+    "capabilityParentId": "SEQUENCING",
+    "capabilityOrder": 6,
+    "subCapabilityTitle": "Sequencing (Automation)",
+    "subCapabilityOrder": 3,
+    "steps": [
+      {
+        "action": 0,
+        "control": 36
+      },
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 4
+          },
+          {
+            "action": 0,
+            "control": 36
+          }
+        ]
+      },
+      {
+        "action": 2,
+        "control": 34
+      }
+    ],
+    "views": [15, 16, 17],
+    "firmware": [1],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "On the Automation Overview, press a parameter's pad to edit it. From the Automation Editor, hold Shift and press a parameter's shortcut pad, or turn Select to scroll through parameters."
+          }
+        ]
+      }
+    ],
+    "description": "Press the Grid pad (lit or unlit). Hold the Shift button, press the Grid pad (lit or unlit). Turn the Select (Settings) encoder."
+  },
+  {
+    "name": "Create automation ramp",
+    "capability": "05-sequencing_automation",
+    "capabilityParentId": "SEQUENCING",
+    "capabilityOrder": 6,
+    "subCapabilityTitle": "Sequencing (Automation)",
+    "subCapabilityOrder": 3,
+    "steps": [
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 36
+          },
+          {
+            "action": 0,
+            "control": 36
+          }
+        ]
+      }
+    ],
+    "views": [17],
+    "firmware": [1],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "In the Automation Editor, hold a pad and press a pad in another column to draw a smooth ramp between the two values."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Grid pad (lit or unlit), press the Grid pad (lit or unlit)."
   },
   {
     "name": "Resample / record all audio output (begin instantly)",
@@ -8464,7 +9005,7 @@
       {
         "spans": [
           {
-            "text": "Repeat Record + Play before the end of the loop. If already playing, hold Record + Play to quantize recording to the loop start."
+            "text": "Repeat Record + Play before the end of the loop."
           }
         ]
       }
@@ -8970,7 +9511,15 @@
     ],
     "views": [2],
     "firmware": [0],
-    "paragraphs": [],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Hold Record to see every clip's record arming on its launch pad (flashing = armed). Pressing a clip's launch pad cycles it through: not armed, armed (overdubs record into the same clip), and for audio clips armed with overdubs recorded into a new clip (magenta)."
+          }
+        ]
+      }
+    ],
     "description": "Hold the Record button, press the Mute / Launch button for row."
   },
   {
@@ -9130,7 +9679,15 @@
     ],
     "views": [2],
     "firmware": [0],
-    "paragraphs": [],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Continuous overdubbing starts at the next loop restart (the launch pad flashes green). Press the launch pad once to keep overdubbing without layering, or twice to stop recording."
+          }
+        ]
+      }
+    ],
     "description": "Press the Record button. Press the Play button. Hold the Record button, press the Audition / Section button for row."
   },
   {
@@ -9142,22 +9699,26 @@
     "subCapabilityOrder": 1,
     "steps": [
       {
-        "substeps": [
-          {
-            "action": 1,
-            "control": 4
-          },
-          {
-            "action": 0,
-            "control": 7
-          }
-        ]
+        "action": 0,
+        "control": 1
+      },
+      {
+        "action": 0,
+        "control": 2
       }
     ],
     "views": [2],
     "firmware": [0],
-    "paragraphs": [],
-    "description": "Hold the Shift button, press the Tap Tempo (Metronome) button."
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "In a blank song with the metronome off, start recording a loop; its length sets the tempo. Tempo detection is disabled while the metronome is on (Shift + Tap Tempo toggles the metronome)."
+          }
+        ]
+      }
+    ],
+    "description": "Press the Record button. Press the Play button."
   },
   {
     "name": "Preset tempo for loop recording",
@@ -9269,6 +9830,60 @@
     "firmware": [0],
     "paragraphs": [],
     "description": "Press the Select (Settings) encoder."
+  },
+  {
+    "name": "Open parameter menu from shortcut pad",
+    "capabilityParentId": "ENGINE",
+    "capabilityOrder": 8,
+    "steps": [
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 4
+          },
+          {
+            "action": 0,
+            "control": 36
+          }
+        ]
+      }
+    ],
+    "views": [19, 21, 9, 10],
+    "firmware": [0],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Hold Shift and press any parameter pad labelled on the grid overlay to open that parameter's menu in the Sound Editor."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Shift button, press the Grid pad (lit or unlit)."
+  },
+  {
+    "name": "Save preset from Sound Editor",
+    "capabilityParentId": "ENGINE",
+    "capabilityOrder": 8,
+    "steps": [
+      {
+        "action": 0,
+        "control": 6
+      }
+    ],
+    "views": [19, 21, 9, 10, 11],
+    "firmware": [0],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "While in the Sound Editor (from clip view), press Save to save the current preset."
+          }
+        ]
+      }
+    ],
+    "description": "Press the Save (Delete) button."
   },
   {
     "name": "Note / Drum keyboard view",
@@ -9431,6 +10046,10 @@
             "control": 36
           },
           {
+            "action": 1,
+            "control": 32
+          },
+          {
             "action": 2,
             "control": 32
           }
@@ -9443,12 +10062,12 @@
       {
         "spans": [
           {
-            "text": "Changes voicing for all chords in the selected row."
+            "text": "Changes voicing for all chords in the selected row. Turning X without pushing it transposes the chord instead."
           }
         ]
       }
     ],
-    "description": "Hold the Grid pad (lit or unlit), turn the Horizontal (Left/Right) encoder."
+    "description": "Hold the Grid pad (lit or unlit), hold the Horizontal (Left/Right) encoder, turn the Horizontal (Left/Right) encoder."
   },
   {
     "name": "Keyboard scale / root",
@@ -9493,14 +10112,40 @@
     "subCapabilityOrder": 1,
     "steps": [
       {
+        "action": 2,
+        "control": 32
+      }
+    ],
+    "views": [14, 9, 11, 12],
+    "firmware": [0],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Changes keyboard note offset (scrolls the keyboard). In the isomorphic and in-key layouts, Shift + turning X changes the row step (interval between rows) instead."
+          }
+        ]
+      }
+    ],
+    "description": "Turn the Horizontal (Left/Right) encoder."
+  },
+  {
+    "name": "Keyboard change root note",
+    "capability": "08-controls_keyboard",
+    "capabilityParentId": "CONTROLS",
+    "capabilityOrder": 9,
+    "subCapabilityTitle": "Controls (Keyboard)",
+    "subCapabilityOrder": 1,
+    "steps": [
+      {
         "substeps": [
           {
             "action": 1,
-            "control": 4
+            "control": 28
           },
           {
             "action": 2,
-            "control": 32
+            "control": 34
           }
         ]
       }
@@ -9511,12 +10156,12 @@
       {
         "spans": [
           {
-            "text": "Changes keyboard note offset."
+            "text": "In keyboard view with scale mode on, hold Scale and turn Select to change the root note."
           }
         ]
       }
     ],
-    "description": "Hold the Shift button, turn the Horizontal (Left/Right) encoder."
+    "description": "Hold the Scale button, turn the Select (Settings) encoder."
   },
   {
     "name": "Assign gold dial control of parameters - first select parameter",
@@ -9858,7 +10503,7 @@
       {
         "spans": [
           {
-            "text": "Press Select to cancel section switching during countdown."
+            "text": "Pastes the copied automation onto the parameter of the pushed gold knob."
           }
         ]
       }
@@ -9886,18 +10531,52 @@
         ]
       }
     ],
-    "views": [5],
-    "firmware": [0],
+    "views": [5, 9, 10],
+    "firmware": [0, 1],
     "paragraphs": [
       {
         "spans": [
           {
-            "text": "Press any column pad to set the automation value manually between 0 on the bottom pad and 127 on the top pad. Hold a column pad to adjust automation values."
+            "text": "Hold one or more note pads and turn a gold knob to set a parameter lock for just those notes (up to 8 per note). Notes with locks are drawn white. Parameters shared by the whole sound (e.g. reverb, delay, mod FX) can't be locked and get step automation instead."
           }
         ]
       }
     ],
     "description": "Hold the Lit grid pad, turn the parameter encoders."
+  },
+  {
+    "name": "Delete parameter lock (Note Editor)",
+    "capability": "08-controls_parameters",
+    "capabilityParentId": "CONTROLS",
+    "capabilityOrder": 9,
+    "subCapabilityTitle": "Controls (Parameters)",
+    "subCapabilityOrder": 3,
+    "steps": [
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 4
+          },
+          {
+            "action": 0,
+            "control": 6
+          }
+        ]
+      }
+    ],
+    "views": [19, 22, 9, 10],
+    "firmware": [1],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "In the Note Editor's PARAM LOCKS page (hold the note, press Select, then Cross to reach the second page), highlight a lock and press Shift + Save to delete it. Choose CLEAR ALL to remove every lock on the note."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Shift button, press the Save (Delete) button."
   },
   {
     "name": "Parameter change / lock per clip in session view or arranger view",
@@ -10030,7 +10709,7 @@
       {
         "substeps": [
           {
-            "action": 0,
+            "action": 1,
             "control": 47
           },
           {
@@ -10051,7 +10730,7 @@
         ]
       }
     ],
-    "description": "Press the STUTTER/CUSTOM 1 BUTTON. Press the upper parameter encoder, turn the upper parameter encoder."
+    "description": "Press the STUTTER/CUSTOM 1 BUTTON. Hold the upper parameter encoder, turn the upper parameter encoder."
   },
   {
     "name": "Delete Parameter Automation from Sound Editor Menu",
@@ -10103,15 +10782,23 @@
           },
           {
             "action": 0,
-            "control": 36
+            "control": 58
           }
         ]
       }
     ],
     "views": [9, 10],
     "firmware": [0],
-    "paragraphs": [],
-    "description": "Hold the Shift button, press the Grid pad (lit or unlit)."
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "Hold Shift and press one of the two top-left \"Waveform\" pads (first column for oscillator 1's sample, second column for oscillator 2's) to open the waveform view."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Shift button, press the 'Waveform' grid pad (top-left)."
   },
   {
     "name": "Change start",

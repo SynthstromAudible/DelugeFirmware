@@ -51,7 +51,7 @@ Community (default): Press and turn the tempo encoder to change tempo by approxi
 Note: You can change the default behaviour in the community firmware.
 ```
 
-# Change tempo (secret power up)
+# Double / halve tempo (secret power up)
 
 #OFFICIAL
 
@@ -59,7 +59,7 @@ Note: You can change the default behaviour in the community firmware.
 hold(LEARN) + turn(TEMPO)
 ```
 
-Use this to increase tempo from 0 to FAST, FAST!
+Each detent doubles or halves the tempo. When synced to an external clock, this changes the Deluge's speed relative to the incoming clock; otherwise it changes the MIDI / analog clock output scale.
 
 # Grab tempo from existing audio clip
 
@@ -82,7 +82,7 @@ hold(X) + turn(TEMPO)
 #OFFICIAL #COMMUNITY #SYNTH #KIT #MIDI #CV
 
 ```shortcut
-press(SYNC), hold(SHIFT) + press(SYNC)
+press(SYNC)
 ```
 
 Sync-scaling is tied to the length of one clip in a song, and tells the Deluge that that clip’s length should be squeezed into 1 bar of incoming MIDI beat clock (or 2 bars, or 4 or 8 bars, depending on how long the clip is; the Deluge will use whatever magnitude of sync-scaling causes the smallest change in tempo).
@@ -92,23 +92,19 @@ To enable sync-scaling, enter clip view for the clip that you wish to tie sync-s
 Even while the Deluge is playing synced as a slave, sync-scaling may be switched on or off, and the sync-scaling clip may have its length changed. Despite any such changes, the Deluge will keep the sync-scaling clip playing in time to the syncing master. It will also attempt to keep all other clips in time; this works best if the other clips are of the same time signature as the sync-scaling clip (that is, their lengths are the same, or half our double, or 4 times shorter or longer, etc.)
 
 ```community
-Official: In the official firmware, the sync-scaling scaling shortcut just requires pressing the sync-scaling button.
-
-Community: In the community firmware, a community feature setting was added to move the sync-scaling toggle to SHIFT + SYNC-SCALING so that SYNC-SCALING can be used to trigger fill mode.
-
-Note: You can change the default behaviour in the community firmware.
+Community: SETTINGS > COMMUNITY FEATURES > SYNC SCALING ACTION can repurpose the sync-scaling button as a Fill button. When set to FILL, the button triggers fill mode while held and sync-scaling is not available.
 ```
 
-# Toggle fill mode
+# Fill mode (while held)
 
 #COMMUNITY
 
 ```shortcut
-press(SYNC)
+hold(SYNC)
 ```
 
 ```community
-In the community firmware, a community feature setting was added to move the sync-scaling toggle to SHIFT + SYNC-SCALING so that SYNC-SCALING can be used to trigger fill mode.
+Requires SETTINGS > COMMUNITY FEATURES > SYNC SCALING ACTION set to FILL. Fill mode is active only while the button is held. With this setting, the sync-scaling function is no longer available.
 ```
 
 # Edit Swing Amount

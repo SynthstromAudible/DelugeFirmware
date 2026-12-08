@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 748 376" width="748" height="376" role="img" aria-label="Saw oscillator at Timbre -25, 0 and +25 (across) and Shape 0, 25 and 50 (down)">
+<title>Saw oscillator at Timbre -25, 0 and +25 (across) and Shape 0, 25 and 50 (down)</title>
+<style>:root{--bg:#fcfcfb;--ink:#0b0b0b;--rule:#d6d5cf;--zero:#a3a29b;--wave:#2a78d6}@media (prefers-color-scheme:dark){:root{--bg:#1a1a19;--ink:#f0efec;--rule:#3a3936;--zero:#6b6a64;--wave:#3987e5}}</style>
+<rect width="100%" height="100%" rx="8" fill="var(--bg)"/>
+<text x="12.0" y="25.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Timbre -25, Shape 0</text>
+<rect x="12.0" y="32.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="12.0" y1="55.0" x2="248.0" y2="55.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="12.0" y1="101.0" x2="248.0" y2="101.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="90.7" y1="32.0" x2="90.7" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="169.3" y1="32.0" x2="169.3" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="12.0" y1="78.0" x2="248.0" y2="78.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="12.00,88.35 12.31,114.13 13.23,113.82 19.38,111.80 19.69,109.63 20.00,90.38 20.31,85.62 90.46,62.57 91.08,114.13 98.15,111.80 98.46,109.63 98.77,90.38 99.08,85.62 169.23,62.57 169.85,114.13 176.92,111.80 177.23,109.63 177.54,90.38 177.85,85.62 248.00,62.57" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="256.0" y="25.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Timbre 0, Shape 0</text>
+<rect x="256.0" y="32.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="256.0" y1="55.0" x2="492.0" y2="55.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="256.0" y1="101.0" x2="492.0" y2="101.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="334.7" y1="32.0" x2="334.7" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="413.3" y1="32.0" x2="413.3" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="256.0" y1="78.0" x2="492.0" y2="78.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="256.00,78.00 256.31,100.82 334.46,55.18 335.08,100.82 413.23,55.18 413.85,100.82 492.00,55.18" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="500.0" y="25.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Timbre +25, Shape 0</text>
+<rect x="500.0" y="32.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="500.0" y1="55.0" x2="736.0" y2="55.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="500.0" y1="101.0" x2="736.0" y2="101.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="578.7" y1="32.0" x2="578.7" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="657.3" y1="32.0" x2="657.3" y2="124.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="500.0" y1="78.0" x2="736.0" y2="78.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="500.00,70.96 500.31,88.35 507.38,83.61 507.69,84.81 508.00,97.62 508.31,100.58 578.46,53.58 579.08,88.35 586.15,83.61 586.46,84.81 586.77,97.62 587.08,100.58 657.23,53.58 657.85,88.35 664.92,83.61 665.23,84.81 665.54,97.62 665.85,100.58 736.00,53.58" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="12.0" y="145.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Timbre -25, Shape 25</text>
+<rect x="12.0" y="152.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="12.0" y1="175.0" x2="248.0" y2="175.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="12.0" y1="221.0" x2="248.0" y2="221.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="90.7" y1="152.0" x2="90.7" y2="244.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="169.3" y1="152.0" x2="169.3" y2="244.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="12.0" y1="198.0" x2="248.0" y2="198.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="12.00,208.12 12.31,229.60 15.69,229.71 19.38,229.09 19.69,227.29 20.00,211.34 20.31,207.39 25.85,205.56 32.00,203.20 56.92,192.55 67.08,189.01 73.54,187.39 79.38,186.49 84.92,186.23 90.46,186.64 91.08,229.60 93.23,229.74 95.69,229.59 98.15,229.09 98.46,227.29 98.77,211.34 99.08,207.39 104.62,205.56 110.77,203.20 135.69,192.55 145.54,189.11 152.00,187.46 157.85,186.52 163.38,186.23 168.92,186.60 169.23,186.64 169.85,229.60 173.85,229.66 176.92,229.09 177.23,227.29 177.54,211.34 177.85,207.39 183.38,205.56 189.54,203.20 214.46,192.55 224.62,189.01 231.08,187.39 236.92,186.49 242.46,186.23 248.00,186.64" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="256.0" y="145.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Timbre 0, Shape 25</text>
+<rect x="256.0" y="152.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="256.0" y1="175.0" x2="492.0" y2="175.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="256.0" y1="221.0" x2="492.0" y2="221.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="334.7" y1="152.0" x2="334.7" y2="244.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="413.3" y1="152.0" x2="413.3" y2="244.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="256.0" y1="198.0" x2="492.0" y2="198.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="256.00,198.00 256.31,217.05 259.69,216.81 263.38,216.11 267.08,215.00 270.77,213.54 274.77,211.59 279.08,209.16 287.08,203.94 306.46,190.17 311.69,186.84 316.31,184.25 321.23,181.94 325.85,180.30 330.15,179.32 334.46,178.95 335.08,217.05 338.15,216.85 342.15,216.11 346.46,214.78 351.08,212.83 356.00,210.24 364.92,204.58 385.85,189.76 391.08,186.48 396.00,183.77 400.62,181.69 404.92,180.21 409.23,179.28 413.23,178.95 413.85,217.05 415.69,216.97 420.00,216.33 424.31,215.11 428.92,213.26 434.15,210.59 443.38,204.79 464.92,189.56 470.15,186.29 475.08,183.62 479.69,181.57 484.00,180.13 488.00,179.28 492.00,178.95" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="500.0" y="145.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Timbre +25, Shape 25</text>
+<rect x="500.0" y="152.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="500.0" y1="175.0" x2="736.0" y2="175.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="500.0" y1="221.0" x2="736.0" y2="221.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="578.7" y1="152.0" x2="578.7" y2="244.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="657.3" y1="152.0" x2="657.3" y2="244.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="500.0" y1="198.0" x2="736.0" y2="198.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="500.00,191.12 500.31,205.66 507.38,204.57 507.69,205.67 508.00,216.39 508.31,218.95 512.31,217.81 516.31,216.16 520.62,213.89 524.92,211.20 533.23,205.12 552.92,189.22 557.85,185.64 562.46,182.65 566.77,180.28 570.77,178.52 574.77,177.26 578.46,176.58 579.08,205.66 586.15,204.57 586.46,205.67 586.77,216.39 587.08,218.95 591.08,217.81 595.08,216.16 599.38,213.89 603.69,211.20 612.00,205.12 631.69,189.22 636.62,185.64 641.23,182.65 645.54,180.28 649.54,178.52 653.54,177.26 657.23,176.58 657.85,205.66 664.92,204.57 665.23,205.67 665.54,216.39 665.85,218.95 669.85,217.81 673.85,216.16 678.15,213.89 682.46,211.20 690.77,205.12 710.46,189.22 715.38,185.64 720.00,182.65 724.31,180.28 728.31,178.52 732.31,177.26 736.00,176.58" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="12.0" y="265.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Timbre -25, Shape 50</text>
+<rect x="12.0" y="272.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="12.0" y1="295.0" x2="248.0" y2="295.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="12.0" y1="341.0" x2="248.0" y2="341.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="90.7" y1="272.0" x2="90.7" y2="364.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="169.3" y1="272.0" x2="169.3" y2="364.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="12.0" y1="318.0" x2="248.0" y2="318.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="12.00,327.88 12.31,346.20 13.85,346.77 15.69,347.16 17.54,347.23 19.38,346.97 19.69,345.45 20.00,331.92 20.31,328.57 25.23,326.97 30.77,324.71 36.62,321.95 53.85,313.26 59.08,310.95 64.00,309.13 69.54,307.61 74.77,306.83 79.69,306.79 84.31,307.46 87.38,308.33 90.46,309.57 91.08,346.20 94.15,347.12 97.23,347.14 98.15,346.97 98.46,345.45 98.77,331.92 99.08,328.57 104.31,326.86 109.85,324.57 132.00,313.55 136.92,311.34 141.23,309.66 146.46,308.04 151.08,307.11 155.69,306.72 160.00,306.93 164.62,307.85 169.23,309.57 169.85,346.20 172.62,347.07 175.38,347.21 176.92,346.97 177.23,345.45 177.54,331.92 177.85,328.57 183.38,326.74 189.54,324.16 208.31,314.74 214.46,311.86 219.69,309.77 224.62,308.21 228.00,307.42 231.08,306.95 234.15,306.73 236.92,306.77 239.69,307.05 242.46,307.60 245.23,308.43 248.00,309.57" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="256.0" y="265.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Timbre 0, Shape 50</text>
+<rect x="256.0" y="272.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="256.0" y1="295.0" x2="492.0" y2="295.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="256.0" y1="341.0" x2="492.0" y2="341.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="334.7" y1="272.0" x2="334.7" y2="364.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="413.3" y1="272.0" x2="413.3" y2="364.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="256.0" y1="318.0" x2="492.0" y2="318.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="256.00,318.00 256.31,334.27 259.08,335.12 261.85,335.53 264.92,335.51 268.00,335.03 271.08,334.14 274.15,332.88 277.54,331.13 281.23,328.86 288.00,323.95 305.23,310.18 309.85,306.94 314.15,304.36 318.77,302.20 323.08,300.90 327.08,300.43 331.08,300.75 334.46,301.73 335.08,334.27 337.23,334.97 339.69,335.44 341.85,335.58 344.31,335.45 347.69,334.80 351.38,333.55 355.08,331.81 359.08,329.46 366.46,324.19 384.00,310.18 388.62,306.94 392.62,304.52 396.92,302.45 400.92,301.12 404.62,300.49 408.31,300.52 410.77,300.95 413.23,301.73 413.85,334.27 417.85,335.36 420.00,335.57 422.15,335.53 425.54,335.03 429.23,333.91 433.23,332.13 437.23,329.85 444.92,324.42 458.46,313.50 463.69,309.50 468.92,305.96 473.54,303.41 478.77,301.37 483.38,300.49 487.69,300.60 489.85,301.03 492.00,301.73" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="500.0" y="265.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="var(--ink)">Timbre +25, Shape 50</text>
+<rect x="500.0" y="272.0" width="236" height="92" fill="none" stroke="var(--rule)" stroke-width="1"/>
+<line x1="500.0" y1="295.0" x2="736.0" y2="295.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="500.0" y1="341.0" x2="736.0" y2="341.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="578.7" y1="272.0" x2="578.7" y2="364.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="657.3" y1="272.0" x2="657.3" y2="364.0" stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="500.0" y1="318.0" x2="736.0" y2="318.0" stroke="var(--zero)" stroke-width="1"/>
+<polyline points="500.00,311.28 500.31,323.72 503.69,324.56 507.38,325.19 507.69,326.22 508.00,335.40 508.31,337.66 510.46,337.75 512.92,337.52 516.31,336.70 519.69,335.33 523.38,333.32 527.08,330.84 534.46,324.86 552.00,309.02 556.92,305.15 561.23,302.30 565.85,299.97 570.15,298.63 572.31,298.30 574.46,298.23 576.62,298.44 578.46,298.84 579.08,323.72 582.46,324.56 586.15,325.19 586.46,326.22 586.77,335.40 587.08,337.66 590.15,337.70 593.54,337.14 597.23,335.89 601.23,333.87 605.23,331.28 608.92,328.49 612.92,325.13 630.77,309.02 635.38,305.38 639.69,302.49 644.00,300.23 648.00,298.84 651.69,298.26 655.38,298.44 657.23,298.84 657.85,323.72 661.23,324.56 664.92,325.19 665.23,326.22 665.54,335.40 665.85,337.66 668.62,337.72 672.31,337.14 676.00,335.89 680.00,333.87 684.00,331.28 687.69,328.49 691.69,325.13 709.85,308.76 714.77,304.93 719.08,302.12 723.69,299.85 728.00,298.57 732.00,298.23 734.15,298.44 736.00,298.84" fill="none" stroke="var(--wave)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

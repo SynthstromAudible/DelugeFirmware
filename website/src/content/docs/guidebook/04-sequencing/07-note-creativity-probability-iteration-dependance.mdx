@@ -1,6 +1,6 @@
 ---
 title: "4.7 Note Creativity: Probability & Iteration Dependance"
-description: "Deluge has a number of features that bring even more creativity to sequencing."
+description: "Bringing variety into your loops."
 sidebar:
   order: 6
 banner:
@@ -20,11 +20,8 @@ import fig_fig_4_7_1 from "../../../../assets/guidebook/figs/04-sequencing__07-n
 import fig_fig_4_7_2 from "../../../../assets/guidebook/figs/04-sequencing__07-note-creativity-probability-iteration-dependance--2.svg?raw"
 import fig_fig_4_7_3 from "../../../../assets/guidebook/figs/04-sequencing__07-note-creativity-probability-iteration-dependance--3.svg?raw"
 
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -42,6 +39,7 @@ Deluge has a number of features that bring even more creativity to sequencing. N
 2. Adjust the :key[Select] percentage between 5-100% where the % is the ‘chance’ of the note being played.
 3. To reset to default set the % to 100% where the note will be played each iteration.
 4. To assign a probability for an entire pad row, Hold :key[Audition Pad] for row to edit + :key[Turn Select] anticlockwise.
+5. To assign iteration for an entire row, hold :key[Audition Pad] and :key[Turn Select] clockwise instead.
 
 </Steps>
 
@@ -100,7 +98,7 @@ Fill is a specific probability / iteration function which allows punch in/out pe
 
 1. Connect a foot switch or MIDI controller to the MIDI in connection of Deluge while Deluge is powered off then power up the Deluge.
 2. Press :key[Shift + Select] to open the settings menu.
-3. Navigate to MIDI settings, :key[Turn Select] and navigate to ‘COMMANDS’. Press :key[Select] to open the global MIDI commands.
+3. Open `MIDI > Learn`, then turn :key[Select] to ‘COMMANDS’. Press :key[Select] to open the global MIDI commands.
 4. Choose the ‘FILL’ option to map to the external switch / MIDI device.
 5. With the option in-focus press :key[Select] and the :key[LearnInput] button will blink indicating it is available for mapping. ‘COMMAND UNASSIGNED’ is displayed if no MIDI note or channel is assigned.
 6. Press & hold :key[LearnInput] + press the external MIDI switch.
@@ -114,7 +112,7 @@ Fill is a specific probability / iteration function which allows punch in/out pe
 <Steps>
 
 1. Ensure the configuration settings are set accordingly. For example the [SYNC-SCALING] button set to fill mode. This function can also be configured as a MIDI command.
-2. Set the probability for selected notes to fill. Hold :key[Pad + Turn Select] fully counter clockwise to choose ‘FILL’ for the held pad note.
+2. Set the selected notes to fill. Hold the note's :key[Pad] and press :key[SyncScaling]: the first press shows the note's fill setting and each further press steps through OFF, NOT FILL and FILL.
 3. Repeat for several notes. Only notes assigned to the ‘FILL’ mode will be played when the [SYNC-SCALING] button is held during playback.
 4. Play the pattern.
 5. Press & Hold [SYNC-SCALING] to activate the ‘FILL’ defined notes, these will be shown lit blue on the grid pads while the button is held.
@@ -134,25 +132,28 @@ Fill is a specific probability / iteration function which allows punch in/out pe
 
 ## Independent probability, iterance and fill <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 4.3.11; CHANGELOG.mdx: L77, L80, L245 */}
+Each note has its own probability, iteration and fill setting, and they work together: a note plays only if it passes its probability, its iteration and its fill setting. For example, a note can play on the 1st of every 4 repeats with a 50% chance, and only while fill is active.
 
-<Unwritten>
-  See [Enhanced Note Probability, Iterance and
-  Fill](/features/community_features#4311---enhanced-note-probability-iterance-and-fill).
-</Unwritten>
+- **Probability**: hold a note (or an :key[Audition Pad] for the whole row) and turn :key[Select] anticlockwise. The first click shows the current value.
+- **Iteration**: hold a note or :key[Audition Pad] and turn :key[Select] clockwise. As well as `1 of 2` to `8 of 8`, there are `FIRST`, which plays only the first time round after the clip starts, and `LAST`, which plays only on the last time round before the clip stops or another clip takes over. For any other combination of repeats, use custom iterance in the note editor.
+- **Fill**: hold a note and press :key[SyncScaling] (with it set to fill mode), or use the note editor.
+
+Once a popup is showing, keep turning in either direction to change that setting. The [note and note row editor](/guidebook/04-sequencing/06-note-and-note-row-editor) shows all three settings together. See [Enhanced Note Probability, Iterance and Fill](/features/community_features#4311---enhanced-note-probability-iterance-and-fill) for the details.
 
 ## Not-fill <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 4.3.4; CHANGELOG.mdx: L873 */}
+`NOT FILL` is the opposite of `FILL`: the note plays during normal playback and is silenced while fill is active. Use it to take notes out of a pattern for a fill, for example removing the hi-hats while a drum fill plays. While fill is active, notes set to `NOT FILL` are shown red on the grid and `FILL` notes blue.
 
-<Unwritten>
-  See [Fill / Not Fill
-  Modes](/features/community_features#434---fill--not-fill-modes).
-</Unwritten>
+To set it, hold a note and press :key[SyncScaling] until `NOT FILL` shows, or choose it in the `FILL` setting of the note editor. See [Fill / Not Fill Modes](/features/community_features#434---fill--not-fill-modes) for the details.
 
-{/* TODO(kate): community_features: 4.5.6; CHANGELOG.mdx: L826 */}
+<span id="note-row-play-direction"></span>
 
-<VersionNote version="C1.1" label="Note row play direction">
-  See [Configure Note Row Play
-  Direction](/features/community_features#456---configure-note-row-play-direction).
-</VersionNote>
+<Badge text="C1.1" variant="tip" /> In clips each note row can have its own play
+direction, so one row can play backwards while the rest of the clip plays
+forwards. Hold the row's :key[Audition Pad] and press the :key[Direction Pad] to
+open its play direction menu, then choose `FORWARD`, `REVERSED`, `PING-PONG` or
+`NONE` (follow the clip's direction). While the menu is open, press other
+:key[Audition Pad]s to set their rows too. In kit clips, the play direction menu
+sets the direction of the selected row unless :key[AffectEntire] is on.
+<Badge text="C1.3" variant="tip" /> Play direction is also the first setting in
+the [note row editor](/guidebook/04-sequencing/06-note-and-note-row-editor).

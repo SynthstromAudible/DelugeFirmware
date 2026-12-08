@@ -20,12 +20,8 @@ import fig_fig_18_3_1 from "../../../../assets/guidebook/figs/18-midi__03-midi-i
 import fig_fig_18_3_2 from "../../../../assets/guidebook/figs/18-midi__03-midi-in--2.svg?raw"
 import fig_fig_18_3_4 from "../../../../assets/guidebook/figs/18-midi__03-midi-in--3.svg?raw"
 import fig_fig_18_3_5 from "../../../../assets/guidebook/figs/18-midi__03-midi-in--4.svg?raw"
-
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -124,11 +120,11 @@ MIDI takeover mode, selectable in the MIDI settings governs the way an external 
 
 +/-
 
-{/* TODO(kate): community_features: 3.3; CHANGELOG.mdx: L906, L908 */}
+<span id="relative-takeover"></span>
 
-<VersionNote version="C1.1" label="Relative takeover">
-  See [MIDI](/features/community_features#33---midi).
-</VersionNote>
+A fourth takeover mode, `RELATIVE` <Badge text="C1.1" variant="tip" />, is for controllers with endless encoders that send relative changes instead of absolute positions. The controller must send 1 for each step up and 127 for each step down; the Deluge then moves the parameter up or down from wherever it is, so there is never a jump. To use relative CCs from one controller while keeping a different mode for everything else, turn on `USE RELATIVE CC` for that device instead (see [Per-device MIDI thru and relative CC](/guidebook/18-midi/02-midi-hardware-configuration#per-device-midi-thru-and-relative-cc)).
+
+`PICKUP` and `SCALE` behave like `JUMP` while you are recording or step editing automation.
 
 ## Recording automation using an external controller
 
@@ -152,15 +148,22 @@ Any recorded data for pitch bend and aftertouch (channel pressure) MIDI inputs i
 
 ## Learning kits and song parameters <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 3.3; CHANGELOG.mdx: L752, L759, L886, L890, L892, L893 */}
+Kits can be learnt to a MIDI channel in one go, the same way as a synth: hold :key[LearnInput], press the kit's clip in song view (in grid view, in green mode) or its audition pad in arranger view, and play a note on your controller. That note plays the bottom row of the kit and the notes above it play the rows above, one row per semitone. The whole-kit input stays learnt when you change the kit preset <Badge text="C1.3" variant="tip" />.
 
-<Unwritten>See [MIDI](/features/community_features#33---midi).</Unwritten>
+Song parameters and the parameters of a kit with :key[AffectEntire] on can be learnt to external controls too. In song view, press :key[Select] to open the song menu, go to the parameter (for example `MASTER > VOLUME`), hold :key[LearnInput] and move the control. For a kit, turn :key[AffectEntire] on, select the parameter with :key[Shift + Pad] and learn it in the same way as in [Setting up an external controller](#setting-up-an-external-controller).
+
+From <Badge text="C1.3" variant="tip" />, learnt parameters stay learnt when you change a synth or kit preset. For kits, only the :key[AffectEntire] parameters move across to the new preset. See [MIDI](/features/community_features#33---midi) for the details.
 
 ## Song MIDI learn menu <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 3.31; CHANGELOG.mdx: L421, L422, L423, L424, L426 */}
+`MIDI LEARN` in the song menu is where you learn MIDI to clips and sections in session view. In grid view it learns clip and section launches. In row view it learns clip and section launches and the clips' instruments.
 
-<Unwritten>
-  See [Added Song New Midi Learn
-  Menu](/features/community_features#331---added-song-new-midi-learn-menu).
-</Unwritten>
+<Steps>
+
+1. In session view, press :key[Select] to open the song menu.
+2. :key[Turn Select] to `MIDI LEARN` and press :key[Select].
+3. Hold a clip or section pad and send a note or CC from your controller. The clip or section is now learnt to it.
+4. To unlearn a clip or section, press its pad again.
+5. Press :key[Back] or :key[Select] to leave the menu.
+
+</Steps>

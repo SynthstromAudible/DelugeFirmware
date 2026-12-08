@@ -1,5 +1,6 @@
 ---
 title: "12.7 Song Macros"
+description: "Song macros launch clips, cycle a track's clips or launch a section from inside clip view or keyboard view, without going back to session view."
 sidebar:
   order: 6
 guidebook:
@@ -13,9 +14,7 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -23,12 +22,35 @@ import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 ## Song macros <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): community_features: 4.1.9; CHANGELOG.mdx: L603, L605, L606 */}
+Song macros let you change what's playing while you stay in a clip. A song has eight macro slots. Each one can launch or stop a clip, step through the clips of one track, or launch a section, and you trigger them from the sidebar in clip view or keyboard view. Macros are saved with the song.
 
-<Unwritten>
-  See [Song macros](/features/community_features#419---song-macros).
-</Unwritten>
+There are three kinds of macro:
 
-{/* TODO(kate): PRs: #4572; Not confirmed in the changelog: confirm before writing. */}
+- `Kind: Clip` launches the clip if it's stopped and stops it if it's playing. The pad is green while the clip plays and red while it's stopped, as in session row view.
+- `Kind: Output` launches the next clip of the clip's track each time you use it, so you can step through a track's variations. The pad is blue.
+- `Kind: Section` launches the clip's section. The pad is pink.
 
-<VersionNote version="C1.3" label="Bright and dim macro pads" />
+### Assigning macros
+
+<Steps>
+
+1. In session view, press :key[Select] to open the [Song Menu](/guidebook/12-session-view/06-song-menu), go to `CONFIGURE MACROS` and press :key[Select]. The grid switches to grid view while you configure macros, and the eight macro slots show in the left sidebar column.
+2. Press a macro slot's :key[Launch Pad] to select it. Press it again to deselect it.
+3. Press a clip's :key[Pad] to assign that clip to the slot.
+4. Press the same clip's :key[Pad] again to change the kind: `Kind: Clip`, `Kind: Output`, `Kind: Section`, then `Kind: None` to clear the slot.
+5. Repeat for the other slots, using :key[Turn Horizontal] and :key[Turn Vertical] to scroll the grid if the clip you want is off screen.
+6. Press :key[Select] (`OK`) or :key[Back] to leave.
+
+</Steps>
+
+### Triggering macros
+
+In clip view, hold :key[Song] and press a macro's :key[Launch Pad] in the left sidebar column. The macro fires when you release the pad. In keyboard view, add the song macros column as one of the sidebar controls and press its pads; holding one and :key[Turn Vertical] changes its kind, assigning the current clip, its track or its section.
+
+As in session view, hold :key[Shift] while you trigger a clip or output macro to launch it immediately rather than at the next launch point. :key[AffectEntire] + a clip macro's pad opens that clip instead of launching it.
+
+<span id="bright-and-dim-macro-pads"></span>
+
+The macro pads are dim at rest and light up brightly while you hold one <Badge text="C1.3" variant="tip" />.
+
+See [Song macros](/features/community_features#419---song-macros) for the details.

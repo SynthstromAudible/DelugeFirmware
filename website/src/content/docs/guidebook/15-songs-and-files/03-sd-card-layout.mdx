@@ -1,5 +1,6 @@
 ---
 title: "15.3 SD Card Layout"
+description: "The folders the Deluge creates and uses on the SD card, and what goes in each."
 sidebar:
   order: 2
 guidebook:
@@ -13,8 +14,7 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, FileTree } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -22,6 +22,60 @@ import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): CHANGELOG.mdx: L461, L463, L464 */}
+Everything the Deluge saves goes on the SD card: songs, presets, samples, recordings and settings. Each kind of file has its own folder in the root of the card. The Deluge creates a folder the first time it needs it, so a new card fills up as you use it. Knowing the layout helps when you back up the card, copy files from a computer or move work to another Deluge.
 
-<Unwritten />
+<FileTree>
+
+- SONGS/ Songs, plus a folder per song made by Collect Media
+- SYNTHS/ Synth presets
+- KITS/ Kit presets
+- MIDI/ MIDI presets
+- SAMPLES/ Samples you add, plus everything the Deluge records
+  - CLIPS/ Audio clip recordings
+    - TEMP/ Recordings not yet saved with a song
+  - RECORD/ Samples recorded into kit rows and synths
+  - RESAMPLE/ Resampling recordings
+  - EXPORTS/ Audio export renders
+- PATTERNS/ Saved patterns
+  - MELODIC/
+  - RHYTHMIC/
+    - DRUM/
+    - KIT/
+- DX7/ DX7 patch banks (.syx)
+- MIDI_DEVICES/
+  - DEFINITION/ MIDI device definition files
+- SETTINGS/ Settings files
+  - CommunityFeatures.XML
+  - MIDIDevices.XML
+  - MIDIFollow.XML
+  - PerformanceView.XML
+  - MicVelocity.XML
+  - FAVOURITES/ Browser favourites
+
+</FileTree>
+
+## Songs and presets
+
+Songs are saved in `SONGS`, synth presets in `SYNTHS`, kit presets in `KITS` and MIDI presets in `MIDI`. You can make subfolders inside any of them to keep things organised. With the `TEMPLATE SONG` startup mode, the template is `SONGS/DEFAULT.XML` (see Startup song in [Saving & Loading Songs](/guidebook/15-songs-and-files/01-saving-loading-songs)).
+
+Songs and presets refer to their samples by path, so if you move or rename sample files on a computer the Deluge can't find them. [Collect Media](/guidebook/15-songs-and-files/02-collect-media-function) copies a song's samples into a folder next to the song so the two can be moved together.
+
+## Samples and recordings
+
+Samples you copy to the card can go anywhere in `SAMPLES`; the factory library lives there too. The Deluge writes its own recordings to four subfolders:
+
+- `CLIPS`: audio recorded into audio clips.
+- `RECORD`: samples recorded straight into a kit row or synth.
+- `RESAMPLE`: recordings made with resampling (see [Resampling Deluge Output](/guidebook/16-audio/10-resampling-deluge-output)).
+- `EXPORTS`: files made by [Audio Export](/guidebook/15-songs-and-files/04-audio-export), sorted into a folder per song.
+
+When the song has a name, each recording goes into a subfolder named after the song, and the file is named after the input or track it was recorded from. In a song that hasn't been named yet, recordings are numbered `REC00001.WAV` and so on, straight into the folder.
+
+Audio clip recordings start out in `SAMPLES/CLIPS/TEMP` and move into `SAMPLES/CLIPS` when you save the song. Anything left in `TEMP` belongs to a song that was never saved. The browser won't open the `TEMP` folder.
+
+## Other folders
+
+- `PATTERNS` holds patterns saved from clip view, sorted by type: `MELODIC` for synth, MIDI and CV clips, and `RHYTHMIC/KIT` and `RHYTHMIC/DRUM` for whole kits and single drum rows. See [Save / Load Patterns](/features/save_load_patterns).
+- `DX7` is where the DX7 synth's browser looks for patch banks in `.syx` format.
+- `MIDI_DEVICES/DEFINITION` <Badge text="C1.3" variant="tip" /> holds MIDI device definition files, which store the CC names for an external device. See [MIDI Device Definition Files](/features/midi_device_definition_files).
+- A firmware update file (`.bin`) goes in the root of the card only while you update. See [Updating Deluge Firmware](/guidebook/21-settings-and-system/03-updating-deluge-firmware).

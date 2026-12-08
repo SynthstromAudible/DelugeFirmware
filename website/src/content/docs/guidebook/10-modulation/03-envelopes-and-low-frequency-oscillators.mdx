@@ -18,8 +18,6 @@ guidebook:
 import EnvelopeFigure from "../../../../components/guidebook/EnvelopeFigure.astro"
 import LfoFigure from "../../../../components/guidebook/LfoFigure.astro"
 import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -36,7 +34,11 @@ Envelopes are used to shape the sound typically over one cycle of the envelope. 
 
 When either of the 2 envelopes modulate a parameter other than volume level, it does so with a 'bipolar' behaviour. This means that when the sustain is set to 25 (default for ENV2), that stage of the envelope will match the current setting of the target parameter without modulation. Sustain settings below 25 will then modulate the parameter lower than its current setting, also determined by mod depth. Bipolar behaviour affects all stages of the envelope but is most important when considering sustain level settings, as the others are time based.
 
-The LFO is a continuous modulation function. Wave options are Sine, Saw, Square or Triangle. LFO1 has an additional SYNC parameter to set a sync time interval or switch off. LFO1 does not retrigger and covers all voices. LFO2 is retriggerable and exists for each voice separately.
+The LFO is a continuous modulation function. Wave options are `SINE`, `TRIANGLE`, `SQUARE`, `SAW`, `S&H`, `RANDOM WALK` and `WARBLE`. Sample and hold (`S&H`) jumps to a new random value at the start of each cycle and holds it until the next. `RANDOM WALK` starts at zero and takes a small random step up or down each cycle, drifting back towards zero the further it wanders.
+
+The LFO speed is set by it's sync or rate. Rate will only apply if sync is set to off, when sync is on the LFO speed is locked to that interval.
+
+LFO1 does not retrigger and covers all voices. LFO2 is retriggerable and exists for each voice separately.
 
 <LfoFigure
   id="fig-10.3-2"
@@ -45,11 +47,15 @@ The LFO is a continuous modulation function. Wave options are Sine, Saw, Square 
 
 ## Envelopes 3 and 4 <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 4.5.8; CHANGELOG.mdx: L88, L116, L118, L185 */}
+Synths and kit rows have four envelopes. Envelopes 3 and 4 are freely assignable, like envelope 2: they do nothing
+until you patch them to a destination.
 
-<Unwritten>
-  See [More envelopes](/features/community_features#458---more-envelopes).
-</Unwritten>
+To reach them, use the envelope shortcut pads a second time. Hold :key[Shift] and press an ENV1 shortcut pad (attack,
+decay, sustain or release) to open envelope 1, then press the same pad again, still holding :key[Shift], to switch to
+envelope 3. The ENV2 pads switch between envelope 2 and envelope 4 the same way. When patching, the ENV1 and ENV2
+modulation source pads are layered too: press one twice to choose envelope 3 or 4 as the source.
+See [Layered shortcuts](/guidebook/02-basics/04-menus#layered-shortcuts) and [More
+envelopes](/features/community_features#458---more-envelopes) for the details.
 
 ## Envelope modes and curve <Badge text="C1.4" variant="tip" />
 
@@ -78,21 +84,26 @@ In a kit, hold :key[AffectEntire] while pressing the select encoder to apply a t
 
 ## LFOs 3 and 4 <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 4.5.9; CHANGELOG.mdx: L89, L111, L113, L114, L186 */}
+There are four LFOs. LFO3 works like LFO1: it is global, so one LFO is shared by all voices and doesn't retrigger.
+LFO4 works like LFO2: each voice has its own, restarting with each note. Each has the same `SHAPE`, `SYNC` and `RATE`
+settings as LFO1 and LFO2.
 
-<Unwritten>
-  See [More LFOs](/features/community_features#459---more-lfos).
-</Unwritten>
+Reach them as you do envelopes 3 and 4: hold :key[Shift] and press an LFO1 shortcut pad (rate, sync or shape), then
+press it again to switch to LFO3. The LFO2 pads switch between LFO2 and LFO4, and the LFO1 and LFO2 modulation source
+pads are layered in the same way when patching. LFO3 and LFO4 are also in the sound menu as `LFO 3` and `LFO 4`.
+See [More LFOs](/features/community_features#459---more-lfos) for the details.
 
-{/* TODO(kate): community_features: 4.3.2; CHANGELOG.mdx: L582 */}
+### LFO2 sync <Badge text="C1.2" variant="tip" />
 
-<VersionNote version="C1.2" label="LFO2 sync">
-  See [New LFO Synchronization
-  Options](/features/community_features#432---new-lfo-synchronization-options).
-</VersionNote>
+LFO2 can be synced too, using the LFO2 SYNC shortcut pad or `LFO 2 > SYNC` in the menu. LFO1 syncs to the song's
+grid, so its cycle lines up with the beat whenever notes start. LFO2 syncs relative to each note instead: its cycle
+starts when the note starts and runs at the chosen note value from there. LFO3 syncs like LFO1, and LFO4 like LFO2. See
+[New LFO Synchronization
+Options](/features/community_features#432---new-lfo-synchronization-options) for the details.
 
-{/* TODO(kate): community_features: 4.2.6; CHANGELOG.mdx: L102, L113 */}
+### Warble LFO shape <Badge text="C1.3" variant="tip" />
 
-<VersionNote version="C1.3" label="Warble LFO shape">
-  See [Warble LFO](/features/community_features#426---warble-lfo).
-</VersionNote>
+`WARBLE` is the randomly drifting wave at the heart of the Warbler mod FX, made available as an LFO shape. Each cycle
+it picks a new random target and glides smoothly towards it, so it gives slow, organic, unpredictable movement,
+smoother than `S&H` or `RANDOM WALK`. On pitch it gives a tape-style wobble. See [Warble
+LFO](/features/community_features#426---warble-lfo) for the details.

@@ -16,11 +16,9 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_8_1_1 from "../../../../assets/guidebook/figs/08-arpeggiator__01-arpeggiator--1.svg?raw"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -56,36 +54,95 @@ Each synth clip contains an arpeggiator. The arp settings are contained in the v
 
 ## Arpeggiator redesign <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): Features page: /features/arpeggiator; community_features: 4.3.8; CHANGELOG.mdx: L858, L860 */}
+The arpeggiator lets you set the order of the notes and the order of the octaves separately, and adds rhythms, sequence lengths and ratchets. The arpeggiator menu, in the sound menu, is laid out like this:
 
-<Unwritten>See [Arpeggiator](/features/arpeggiator).</Unwritten>
+- **ENABLED**: turns the arpeggiator on or off.
+- **BASIC**: PRESET (shown as MODE), GATE, SYNC and RATE.
+- **PATTERN**: OCTAVES, OCTAVE MODE, NOTE MODE, RHYTHM and SEQUENCE LENGTH, plus the newer pattern settings described below.
+- **MPE**: VELOCITY, described below.
+
+The arp shortcut pad that used to choose the mode now chooses a preset. A preset sets the octave mode and note mode together:
+
+| Preset                                   | Octave mode       | Note mode   |
+| ---------------------------------------- | ----------------- | ----------- |
+| OFF                                      | (arpeggiator off) |             |
+| UP                                       | UP                | UP          |
+| DOWN                                     | DOWN              | DOWN        |
+| BOTH                                     | ALTERNATE         | UP          |
+| RANDOM                                   | RANDOM            | RANDOM      |
+| WALK <Badge text="C1.3" variant="tip" /> | ALTERNATE         | WALK2       |
+| CUSTOM                                   | your choice       | your choice |
+
+UP, DOWN, BOTH and RANDOM play the same as the four modes of the original firmware. Choose CUSTOM to set OCTAVE MODE and NOTE MODE yourself:
+
+- **OCTAVE MODE** decides how the pattern moves through the octaves set by OCTAVES (1 to 8): UP, DOWN, UP & DOWN (repeating the highest and lowest octave), ALTERNATE (up, then back down with the note order reversed, without repeating notes) or RANDOM (a random octave each time the notes have played).
+- **NOTE MODE** decides the order of the held notes in each octave: UP, DOWN, UP & DOWN or RANDOM, plus the modes added in C1.3 below.
+
+**RHYTHM** (0 to 50) leaves some steps silent. Each value is a short repeating pattern of notes and rests, shown on the display as zeroes (play) and dashes (rest), for example 0-0 or 00-. At 0 every step plays.
+
+**SEQUENCE LENGTH** sets how many steps the pattern plays before starting again from its first note. At 0 the whole pattern plays. Combine it with RHYTHM for longer, less predictable rhythms.
+
+Ratchets repeat a note several times within one step, for rolls and bursts. They are set with RATCHET AMOUNT and RATCHET PROBABILITY, now found in the randomizer (see below). GATE, RATE, RHYTHM and SEQUENCE LENGTH can be automated and learned to the gold knobs and MIDI CCs.
+
+With an MPE controller, `MPE > VELOCITY` lets the controller set the velocity of each new arpeggiated note while you hold the chord: AFTERTOUCH uses the key pressure and MPE Y the Y position. OFF (the default) uses the velocity of the held notes.
 
 ## Probabilities, spread and lock <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): Features page: /features/arpeggiator; community_features: 4.3.8; CHANGELOG.mdx: L90, L199, L293, L295, L311, L349 */}
+The RANDOMIZER menu, at the top level of the sound menu next to the arpeggiator, adds controlled randomness to each step. Each parameter sets how likely or how large a random change is:
 
-<Unwritten>See [Arpeggiator](/features/arpeggiator).</Unwritten>
+- **VELOCITY SPREAD**: Randomize each notes velocities. At 0 it is as programmed, at 50 it's fully random.
+- **NOTE PROBABILITY**: the chance that a note plays at all (global, on top of the note's own probability).
+- **REVERSE PROBABILITY**: the chance that a sample plays in reverse (or forwards, if it is set to reverse). It only affects oscillators set to SAMPLE.
+
+The RANDOMIZER menu also has additional randomization when the arpeggiator is enabled:
+
+- **OCTAVE SPREAD**, **GATE SPREAD**: octave up (by up to three octaves), or its gate or velocity up or down, by a random amount.
+- **RATCHET AMOUNT** and **RATCHET PROBABILITY**: how many repeats a ratcheted step can have (bursts of 2, 4 or 8) and how often a step is ratcheted.
+- **CHORD POLYPHONY** and **CHORD PROBABILITY**: how many notes a step can play as a chord and how often that happens.
+- **BASS PROBABILITY**: the chance that a step plays the lowest note of the pattern instead.
+- **SWAP PROBABILITY**: the chance that a step plays a random note from the pattern instead of the next one.
+- **GLIDE PROBABILITY**: the chance that a note is held until the next one starts. With some portamento on, this gives a glide.
+
+**LOCK RANDOMIZER** freezes the random results. With lock off, each step gets new random values every time it plays. With lock on, the dice are rolled once for each step of the clip, so the pattern repeats exactly. To re-roll one parameter, nudge its value up or down by one. To keep some parameters locked while others keep changing, automate the ones you want to change.
+
+Four of these work on ordinary sequenced notes too, with the arpeggiator off: LOCK RANDOMIZER, VELOCITY SPREAD, NOTE PROBABILITY and REVERSE PROBABILITY. The first three have shortcuts: :key[Shift + Velocity Pad] for velocity spread, :key[Shift + Random Pad] for lock and :key[Shift + Note Pad] for note probability. The randomizer parameters can be automated and learned to the gold knobs and MIDI CCs (except in MIDI clips). In automation view, the velocity pad of the overview now selects VELOCITY SPREAD.
 
 ## Walk and pattern modes <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): Features page: /features/arpeggiator; community_features: 4.3.8; CHANGELOG.mdx: L398, L403 */}
+Five note modes were added in C1.3:
 
-<Unwritten>See [Arpeggiator](/features/arpeggiator).</Unwritten>
+- **WALK1**, **WALK2** and **WALK3** wander through the notes instead of playing them in order. Each step moves forwards, repeats the same note or steps backwards at random. WALK1 is the slowest (40% forwards, 30% repeat, 30% back), WALK2 is in between (50%, 25%, 25%) and WALK3 the fastest (60%, 20%, 20%).
+- **PLAYED ORDER** plays the notes in the order you pressed them.
+- **PATTERN** plays the notes in an order the Deluge makes up for you. Each time you select PATTERN in the menu a new order is generated, and turning past the end of the list also generates a new one. The pattern is saved with the song.
+
+PLAYED ORDER and PATTERN aren't available for kit rows.
+
+**STEP REPEAT** (1 to 8), in the PATTERN menu, plays each note of the pattern that many times before moving to the next.
 
 ## Chord simulator <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): Features page: /features/arpeggiator; community_features: 4.3.8; CHANGELOG.mdx: L392 */}
-
-<Unwritten>See [Arpeggiator](/features/arpeggiator).</Unwritten>
+A kit row only plays one pitch, so on its own the note modes have nothing to arrange. CHORD SIMULATOR, in a kit row's PATTERN menu, makes the arpeggiator act as if a chord were held: it adds notes by pitching the row's sound up to form the chord, and NOTE MODE then walks through them. Choose from NONE, FIFTH, SUS2, MINOR, MAJOR, SUS4, MINOR7, DOMINANT7 and MAJOR7. It isn't available on gate rows.
 
 ## Kit arpeggiator <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): Features page: /features/arpeggiator; community_features: 4.3.8; CHANGELOG.mdx: L405 */}
+The kit arpeggiator is an extra arpeggiator for the whole kit. It treats the kit rows as the notes of a chord, and decides which rows play on each step. Rows can keep their own arpeggiators as well so the two layers combine into more complex patterns.
+This is most useful for randomizing playback of sliced loops.
 
-<Unwritten>See [Arpeggiator](/features/arpeggiator).</Unwritten>
+<Steps>
+
+1. In a kit clip, press :key[AffectEntire] so it's lit.
+2. Press :key[Select] to open the kit menu and go to KIT ARPEGGIATOR.
+3. Turn on ENABLED and set up BASIC, PATTERN and RANDOMIZER as you would for a synth.
+4. Place notes in the rows you want the arpeggiator to play. Long notes that overlap give it the most to work with.
+
+</Steps>
+
+Every row takes part by default. To leave a row out, open that row's ARPEGGIATOR menu and turn off INCLUDE IN KIT ARP. Rows whose notes can't have tails, such as a sample set to ONCE or a synth with envelope 1 sustain at 0, are always left out.
+
+To arpeggiate a sliced sample, set every slice row to sample mode CUT: hold :key[AffectEntire] while changing the sample mode of one row to change them all. The kit arpeggiator's settings can also be controlled with MIDI follow.
 
 ## Arpeggiator on MIDI and gate rows <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): Features page: /features/arpeggiator; community_features: 3.6; CHANGELOG.mdx: L311 */}
+The arpeggiator also works in MIDI and CV clips. In a MIDI or gate row, select the row and press :key[Select] to open its menu, which has ARPEGGIATOR and RANDOMIZER. The arp shortcut pads also work for these rows. A gate row only outputs a gate, so its arpeggiator only contains rhythm controls: rate, sync, gate and RHYTHM.
 
-<Unwritten>See [Arpeggiator](/features/arpeggiator).</Unwritten>
+See [Arpeggiator](/features/arpeggiator) for the details, including the full list of rhythm patterns.

@@ -18,9 +18,8 @@ guidebook:
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_4_3_1 from "../../../../assets/guidebook/figs/04-sequencing__03-tempo-swing--1.svg?raw"
 
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -49,12 +48,9 @@ Tempo can be set manually or a tap tempo option is available.
 
 </Steps>
 
-{/* TODO(kate): community_features: 5; CHANGELOG.mdx: L219 */}
+<span id="four-press-tap-tempo"></span>
 
-<VersionNote version="C1.3" label="Four-press tap tempo">
-  See [Community Features Menu (aka Runtime
-  Settings)](/features/community_features#5-community-features-menu-aka-runtime-settings).
-</VersionNote>
+<Badge text="C1.3" variant="tip" /> If you tend to change the tempo by accident with a stray press of :key[TapTempo], turn on `SETTINGS > COMMUNITY FEATURES > ALTERNATIVE TAP TEMPO BEHAVIOUR`. The tempo then only changes from the fourth tap onwards. A pause of about a second ends the tapping, and the next tap starts counting again. See [Community Features Menu](/features/community_features#5-community-features-menu-aka-runtime-settings) for the other options in that menu.
 
 ## Switching the metronome on/off
 
@@ -67,11 +63,14 @@ Tempo can be set manually or a tap tempo option is available.
 
 </Steps>
 
+<Badge text="C1.0" variant="tip" /> The metronome follows the song's volume, so it gets louder and quieter as you turn the volume gold encoder in song view. To set how loud it is compared with the song, go to `SETTINGS > DEFAULTS > METRONOME` and choose a value from 1 (quietest) to 50 (loudest, the default). See [Adjust Metronome Volume](/features/community_features#311---adjust-metronome-volume).
+
 ## Adjusting swing
 
 <Steps>
 
 1. Press :key[Shift + Turn Tempo] button. A swing % value between 1-99 can be dialled in to adjust the swing and shift.
+2. The first click of the encoder only shows the current swing. Keep turning to change it. 50 is no swing and shows as `OFF`.
 
 </Steps>
 
@@ -88,17 +87,33 @@ Swing feature provides a rhythmic adjustment that brings a more natural and orga
 
 ## Adjusting the swing interval setting
 
+The swing interval sets which notes are pushed late (or early): at the default of 16th, every second 16th note is moved. It's saved with the song.
+
+<Badge text="C1.2" variant="tip" /> The quickest way to change it is from the
+front panel, in any view:
+
 <Steps>
 
-1. Open the settings menu by pressing :key[Shift + Select].
-2. Turn the :key[Select] control to navigate the menu top level and select SWING INTERVAL
-3. Press :key[Select]
-4. :key[Turn Select] to choose between 2 bar, 1 bar, 2nd, 4th, 8th, 16th, 32nd, 64th, 128th note intervals. 16th is the default setting.
-5. Press :key[BackUndo] to back out of the menu when the parameter has been changed or at any time in the menu to back up.
-6. The swing interval setting is saved as part of a song. New songs revert to default while saved and reloaded songs will retain the swing interval setting.
+1. Hold :key[TapTempo] and press :key[Tempo] to see the current swing interval (on OLED, with the swing amount).
+2. Hold :key[TapTempo] and turn :key[Tempo] to change it. As with the swing amount, the first click only shows the current value.
 
 </Steps>
 
-{/* TODO(kate): CHANGELOG.mdx: L529 */}
+You can also set it from the song menu. This setting was in the main settings menu before C1.2.
 
-<VersionNote version="C1.2" label="Playback start behaviour" />
+<Steps>
+
+1. In song view or arranger view, press :key[Select] to open the `SONG` menu.
+2. :key[Turn Select] to `SWING INTERVAL` and press :key[Select].
+3. :key[Turn Select] to choose the interval, from 2 bars down to 128th notes. 16th is the default.
+4. Press :key[BackUndo] to leave the menu.
+
+</Steps>
+
+New songs start with the interval set in `SETTINGS > DEFAULTS > SWING INTERVAL`, and saved songs keep their own.
+
+<span id="playback-start-behaviour"></span>
+
+<Badge text="C1.2" variant="tip" /> By default, :key[Play] starts playback from the beginning of the song or clip, and :key[Horizontal + Play] starts it from the part you're looking at. If you'd rather :key[Play] started where you are, like in a DAW, turn on `SETTINGS > COMMUNITY FEATURES > ALTERNATIVE PLAYBACK START BEHAVIOUR`. The two are then swapped: :key[Play] starts from the current scroll position and :key[Horizontal + Play] starts from the beginning. In arranger view, Cross Screen mode has the same effect. Restarting while playing isn't affected.
+
+See [Playback Start (Restart) Behaviour](/features/playback_start_restart_behaviour) for the details, including the accessibility shortcut and starting from a held clip pad in arranger view.

@@ -545,24 +545,25 @@ moveAfterClipInstance:
 				}
 			}
 			else if (currentUIMode == UI_MODE_NONE) {
-				if (session.hasPlaybackActive()) {
-					if (session.launchEventAtSwungTickCount) {
-						session.cancelAllArming();
-						session.cancelAllLaunchScheduling();
-						session.lastSectionArmed = 255;
-						if (display->haveOLED()) {
-							renderUIsForOled();
-						}
-						else {
-							redrawNumericDisplay();
-						}
-						requestRendering(this, 0, 0xFFFFFFFF);
+				if (session.hasPlaybackActive() && session.launchEventAtSwungTickCount) {
+					// Pressing select while launches are pending cancels them. The song menu opens on the next press.
+					session.cancelAllArming();
+					session.cancelAllLaunchScheduling();
+					session.lastSectionArmed = 255;
+					if (display->haveOLED()) {
+						renderUIsForOled();
 					}
+					else {
+						redrawNumericDisplay();
+					}
+					requestRendering(this, 0, 0xFFFFFFFF);
 				}
-				// open Song FX menu
-				display->setNextTransitionDirection(1);
-				soundEditor.setup();
-				openUI(&soundEditor);
+				else {
+					// open Song FX menu
+					display->setNextTransitionDirection(1);
+					soundEditor.setup();
+					openUI(&soundEditor);
+				}
 			}
 		}
 	}

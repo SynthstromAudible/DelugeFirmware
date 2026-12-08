@@ -22,6 +22,9 @@ std::string_view getErrorMessage(Error error) {
 	case Error::INSUFFICIENT_RAM_FOR_FOLDER_CONTENTS_SIZE:
 		return l10n::getView(STRING_FOR_ERROR_INSUFFICIENT_RAM_FOR_FOLDER_CONTENTS_SIZE);
 
+	case Error::TOO_MANY_PATCH_CABLES:
+		return l10n::getView(STRING_FOR_ERROR_TOO_MANY_PATCH_CABLES);
+
 	case Error::SD_CARD:
 		return l10n::getView(STRING_FOR_ERROR_SD_CARD);
 

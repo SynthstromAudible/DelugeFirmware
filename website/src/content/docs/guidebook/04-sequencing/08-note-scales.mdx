@@ -1,6 +1,6 @@
 ---
 title: "4.8 Note Scales"
-description: "Scale mode is automatically set when new synth, MIDI and CV clips are created."
+description: "Setting the key and scale for your song"
 sidebar:
   order: 7
 banner:
@@ -16,13 +16,10 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_4_8_1 from "../../../../assets/guidebook/figs/04-sequencing__08-note-scales--1.svg?raw"
 import fig_fig_4_8_2 from "../../../../assets/guidebook/figs/04-sequencing__08-note-scales--2.svg?raw"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -95,19 +92,19 @@ To change the key, set the root note with :key[Scale + Audition Pad], choose a s
 
 </Steps>
 
-{/* TODO(kate): community_features: 4.4.2; CHANGELOG.mdx: L284, L285 */}
+<span id="checking-the-scale-with-a-long-press"></span>
 
-<VersionNote version="C1.3" label="Checking the scale with a long press">
-  See [Scales](/features/community_features#442---scales).
-</VersionNote>
+<Badge text="C1.3" variant="tip" /> To check the current root note and scale
+without leaving scale mode, hold :key[Scale] for a moment. Only a short press
+switches scale mode on or off.
 
 ## Transposing a clip up or down
 
 <Steps>
 
 1. Press & :key[Turn Vertical] to transpose the whole octave.
-2. Press :key[Shift] + press & :key[Turn Vertical] to transpose by semitone increments.
-   - ALL clips that are in SCALE mode will be transposed by the same semitone increment when adjusting the transposition
+2. Press :key[Shift] + press & :key[Turn Vertical] to move the clip's notes up or down by one row (one step of the scale in scale mode or a semitone otherwise). Only this clip changes. See [Nudging notes vertically](/guidebook/04-sequencing/09-transposing#nudging-notes-vertically).
+   - To transpose ALL clips that are in SCALE mode, :key[Press Turn Vertical] in song view or arranger view. See [Transposing every clip](/guidebook/04-sequencing/09-transposing#transposing-every-clip).
 
 </Steps>
 
@@ -158,21 +155,33 @@ When you change scale, notes move by scale degree (the 3rd goes to the new scale
 
 If a change lands an accidental on a scale note, the Deluge remembers where it came from, so reversing the change (for example, changing back to the previous scale) brings the accidental back. This is saved with the song. Moving the note yourself forgets it.
 
-{/* TODO(kate): community_features: 3.36; CHANGELOG.mdx: L381 */}
+<span id="sharps-or-flats"></span>
 
-<VersionNote version="C1.3" label="Sharps or flats">
-  Note names follow the song's key. See [Selectable
-  Accidental](/features/community_features#336---selectable-accidental).
-</VersionNote>
+<Badge text="C1.4" variant="tip" /> Note names follow the song's key. Keys
+usually written with flats (those whose relative major is F, B♭, E♭, A♭ or D♭)
+show flats, and all other keys show sharps. On 7SEG, a dot after the note name
+means sharp in a sharp key and flat in a flat key. See [Selectable
+Accidental](/features/community_features#336---selectable-accidental) for the
+details.
 
 ## New scales <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 4.4.2; CHANGELOG.mdx: L844, L862, L864, L865 */}
+Scale mode has scales with 7, 6 and 5 notes:
 
-<Unwritten>See [Scales](/features/community_features#442---scales).</Unwritten>
+- **7 notes**: Major, Minor, Dorian, Phrygian, Lydian, Mixolydian, Locrian, Melodic Minor, Harmonic Minor, Hungarian Minor, Marva and Arabian.
+- **6 notes**: Whole Tone and Blues.
+- **5 notes**: Pentatonic Minor and Hirajoshi.
+
+Choose them with :key[Shift + Scale] like the others. With a 6 or 5 note scale, each octave takes up fewer rows on the grid. See [Scales](/features/community_features#442---scales) for the details.
 
 ## Learned user scale and active scales <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): community_features: 4.4.2; CHANGELOG.mdx: L595, L596, L597, L598, L599 */}
+A user scale is a scale you make from your own notes (see [Creating a custom scale](#creating-a-custom-scale)). It's called `USER` in the scale list.
 
-<Unwritten>See [Scales](/features/community_features#442---scales).</Unwritten>
+You can also trim the scale list down to the scales you use, so :key[Shift + Scale] offers only those:
+
+- `SONG > ACTIVE SCALES`, in the song menu (press :key[Select] in song view or arranger view), switches each scale on or off for the current song. The choice is saved with the song. On 7SEG, a dot after the scale name means it's active.
+- `SETTINGS > DEFAULTS > SCALE > ACTIVE SCALES` sets which scales are active in new songs.
+- `SETTINGS > DEFAULTS > SCALE > INIT SCALE` sets the scale new songs start in. If it's set to `RANDOM`, the scale is picked from the default active scales.
+
+See [Scales](/features/community_features#442---scales) for the details.

@@ -1,6 +1,6 @@
 ---
 title: "2.7 Custom Parameter Affect Controls"
-description: ""
+description: "Assigning the gold knobs and custom buttons to your own choice of parameters"
 sidebar:
   order: 6
 banner:
@@ -16,7 +16,7 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import Figure from "../../../../components/guidebook/Figure.astro"
 import fig_fig_2_7_1 from "../../../../assets/guidebook/figs/02-basics__07-custom-parameter-affect-controls--1.svg?raw"
 import fig_fig_2_7_2 from "../../../../assets/guidebook/figs/02-basics__07-custom-parameter-affect-controls--2.svg?raw"
@@ -86,3 +86,9 @@ Example: sidechain patched to low-pass filter cutoff frequency with a custom con
   }
   page={149}
 />
+
+## Bipolar LED indicators <Badge text="C1.1" variant="tip" />
+
+The four LEDs beside each gold knob normally fill up from the bottom as the value rises. For parameters that have a centre point, such as pan, pitch and patch cable depth, they work from the middle instead: none are lit at the centre, the top two light above it and the bottom two light below it.
+
+When you turn one of these parameters to its centre, the LEDs blink and the knob briefly resists turning past it, so it's easy to land exactly on the middle. See [Make Mod (Gold) Encoders LED indicators bipolar](/features/community_features#316---make-mod-gold-encoders-led-indicators-bipolar) for the details.

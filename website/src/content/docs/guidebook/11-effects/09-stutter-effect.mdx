@@ -18,11 +18,10 @@ guidebook:
 import { Steps } from "@astrojs/starlight/components"
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
 import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
-Stutter is a general system effect that is only available for control through the affect parameters and is not available in the nested parameter set nor by the shortcut grid. The option to adjust the stutter quantized values is possible if the STUTTER RATE QUANTIZE option is set to ON in the community features menu in the settings.
+Stutter is a general system effect that is triggered through the affect parameters. Its rate, direction and quantize settings are also in the `STUTTER` menu and on a shortcut pad (see [Stutter direction and per-clip settings](#stutter-direction-and-per-clip-settings)). With `QUANTIZE` on, which is the default, the stutter rate snaps to 4ths, 8ths, 16ths, 32nds or 64ths.
 
 <StepFocus />
 
@@ -32,7 +31,7 @@ Stutter is a general system effect that is only available for control through th
 
 1. Select :key[Kit] or :key[Synth] etc…
 2. Press :key[StutterCustom1]. Button lit orange.
-3. :key[Turn Upper Gold] to select the stutter length and speed. The option to adjust in quantized 4ths, 8ths, 16ths, 32nds or 64ths is available if set ON in the community feature settings.
+3. :key[Turn Upper Gold] to select the stutter length and speed. With `QUANTIZE` on, it adjusts in 4ths, 8ths, 16ths, 32nds or 64ths.
 4. Press & :key[Turn Upper Gold] to adjust a short stutter length and speed while triggering.
 
 </Steps>
@@ -53,9 +52,24 @@ Stutter is a general system effect that is only available for control through th
 
 ## Stutter direction and per-clip settings <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 4.2.8; CHANGELOG.mdx: L92, L127, L129, L130, L132, L133 */}
+Stutter can play its captured slice of audio backwards or back and forth, and each sound can have its own stutter
+settings. The song has a `STUTTER` menu, and so does each synth, kit row, kit (in the `KIT FX` menu) and audio clip,
+under `FX > STUTTER`. For the song, press :key[Select] in song view and go to `FX > STUTTER`.
 
-<Unwritten>
-  See [Per-clip Stutter with options: Direction and
-  Quantize](/features/community_features#428---per-clip-stutter-with-options-direction-and-quantize).
-</Unwritten>
+- `RATE`: the stutter rate, the same setting as the :key[Upper Gold] knob.
+- `DIRECTION`: `FORWARD` (the classic stutter), `REVERSED`, `FORW-PING` (ping-pong, forwards then backwards) or
+  `RVRS-PING` (ping-pong starting backwards). For a sound, kit or audio clip there is also `USE SONG SETTINGS`, the
+  default, which takes the direction and quantize setting from the song's stutter menu.
+- `QUANTIZE`: on by default. It's hidden while `DIRECTION` is `USE SONG SETTINGS`.
+
+The stutter rate also has a shortcut: hold :key[Shift] and press the pad between the PLAY DIRECTION and SATURATION
+shortcuts. Press the same pad again, still holding :key[Shift], to switch to `DIRECTION`. In a kit, hold
+:key[AffectEntire] while changing `DIRECTION` or `QUANTIZE` in a row's menu to change it for every sound row. See
+[Per-clip Stutter with options: Direction and
+Quantize](/features/community_features#428---per-clip-stutter-with-options-direction-and-quantize) for the details.
+
+## Recording stutter rate automation
+
+Changes to the stutter rate can be recorded as automation, like other gold knob parameters. With the clip recording,
+press :key[StutterCustom1] and :key[Turn Upper Gold]: the rate changes are recorded and play back with the clip, and
+you can edit them in automation view. Pressing :key[Upper Gold] to trigger the stutter isn't recorded.

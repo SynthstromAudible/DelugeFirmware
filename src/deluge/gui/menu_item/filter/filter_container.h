@@ -35,7 +35,10 @@ public:
 	void render(const SlotPosition& slots, const MenuItem* selected_item, HorizontalMenu* parent) override {
 		oled_canvas::Canvas& image = OLED::main;
 
-		const auto [freq_raw, reso_raw, morph_raw, is_morphable, is_hpf] = getFilterValues();
+		auto [freq_raw, reso_raw, morph_raw, is_morphable, is_hpf] = getFilterValues();
+		if (!is_hpf && getMode() == ::FilterMode::LPG) {
+			reso_raw = 0; // the lowpass gate has no resonance: its resonance knob is its cell's speed
+		}
 		const float freq_value = freq_raw / 50.f;
 		const float reso_value = sigmoidLikeCurve(reso_raw, 50.f, 30.f);
 		const float morph_value = [&] {
@@ -127,6 +130,11 @@ private:
 		bool is_morphable{false};
 		bool is_hpf{false};
 	};
+
+	[[nodiscard]] ::FilterMode getMode() const {
+		return (morph_item_ != nullptr) ? morph_item_->getFilterInfo().getMode()
+		                                : morph_item_unpatched_->getFilterInfo().getMode();
+	}
 
 	[[nodiscard]] FilterValues getFilterValues() const {
 		if (morph_item_ != nullptr) {

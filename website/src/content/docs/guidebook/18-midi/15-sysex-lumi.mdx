@@ -1,5 +1,6 @@
 ---
 title: "18.15 SysEx & Lumi"
+description: "SysEx lets apps mirror the display and access files over USB, and a hosted Lumi Keys keyboard follows the Deluge's scale and colours."
 sidebar:
   order: 14
 guidebook:
@@ -14,7 +15,6 @@ guidebook:
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
 import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -22,17 +22,22 @@ import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 ## SysEx <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 6; CHANGELOG.mdx: L896, L898 */}
+The Deluge can send and receive large system exclusive (SysEx) messages over MIDI, mostly over USB. Computer and phone apps use this to work with the Deluge directly:
 
-<Unwritten>
-  See [Sysex Handling](/features/community_features#6-sysex-handling).
-</Unwritten>
+- **Display mirroring**: the Deluge can send the contents of its display, OLED or 7SEG, to an app. Apps such as DEx and Deluge Display use this to show the screen on a computer, phone or tablet.
+- **File access**: apps can browse, read and write files on the SD card over USB <Badge text="C1.3" variant="tip" />, for example to transfer presets without taking the card out.
+- **Identity**: the Deluge answers the standard MIDI identity request with its firmware version <Badge text="C1.2" variant="tip" />, so software can tell which firmware it is talking to.
+
+See [Community Applications](/resources/applications/overview) for apps that use these.
+
+Two more uses are for firmware developers: sending debug messages to a computer, and loading a test firmware build into the Deluge over USB. Loading firmware this way must be allowed with `SETTINGS > COMMUNITY FEATURES > ALLOW INSECURE DEVELOP SYSEX MESSAGES` (`SYSX` on 7SEG). Leave this setting off unless you are developing firmware. See [Sysex Handling](/features/community_features#6-sysex-handling) for the details.
 
 ## Lumi Keys <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): community_features: 4.10.1; CHANGELOG.mdx: L760, L898 */}
+When a ROLI Lumi Keys Studio Edition is plugged into the Deluge's USB host port, the Deluge sets the Lumi's keys to match what you are doing:
 
-<Unwritten>
-  See [Lumi Keys Studio
-  Edition](/features/community_features#4101---lumi-keys-studio-edition).
-</Unwritten>
+- The keys stay dark until the Lumi is learnt to a clip. When the current clip is learnt to the Lumi, the keys light in the colour of the clip's visible octave.
+- The Lumi's root note and scale follow the song's, as long as the Lumi has the same scale built in. With any other scale, or outside scale mode, the Lumi is set to chromatic.
+- If MPE is set up for the Lumi in `SETTINGS > MIDI > DEVICES`, the Lumi is set to MPE in the same zone, upper or lower. Otherwise it is set to a single MIDI channel.
+
+See [USB Host Mode for Devices](/guidebook/20-usb-host/01-usb-host-mode-for-devices) for connecting USB devices, and [Lumi Keys Studio Edition](/features/community_features#4101---lumi-keys-studio-edition) for the details.
