@@ -1,6 +1,7 @@
 add_executable(ParameterTests
   RunAllTests.cpp
   param_manager_tests.cpp
+  string_tests.cpp
   ../../32bit_unit_tests/container/lazy_param_node_vector.cpp
   mocks/memory.cpp
   mocks/firmware.cpp
@@ -14,6 +15,7 @@ add_executable(ParameterTests
   ../../../src/deluge/modulation/midi/midi_param_collection.cpp
   ../../../src/deluge/modulation/midi/midi_param_vector.cpp
   ../../../src/deluge/modulation/midi/midi_param.cpp
+  ../../../src/deluge/util/d_string.cpp
   ../../../src/deluge/util/d_stringbuf.cpp
   ../../../src/deluge/util/algorithm/quick_sorter.cpp
   ../../../src/deluge/modulation/automation/auto_param.cpp
