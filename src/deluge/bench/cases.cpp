@@ -1417,23 +1417,47 @@ std::span<const Case> physical_list() {
 	return physical.cases();
 }
 
-/// @brief The resonator list: the resonator voice through the pool, String and Modal.
+/// @brief The resonator list: the resonator voice through the pool, String, Modal and Bowed.
 std::span<const Case> resonator_list() {
 	static const auto resonator = [] {
-		CaseArray<13> list;
+		CaseArray<19> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
-		DELUGE_BENCH_CASE(list, fp_pool_resonator_1, FloatResonatorPoolCase<1, false>{});
-		DELUGE_BENCH_CASE(list, fp_pool_resonator_2, FloatResonatorPoolCase<2, false>{});
-		DELUGE_BENCH_CASE(list, fp_pool_resonator_4, FloatResonatorPoolCase<4, false>{});
-		DELUGE_BENCH_CASE(list, fp_pool_resonator_glide_1, FloatResonatorPoolCase<1, true>{});
-		DELUGE_BENCH_CASE(list, fp_pool_resonator_glide_2, FloatResonatorPoolCase<2, true>{});
-		DELUGE_BENCH_CASE(list, fp_pool_resonator_glide_4, FloatResonatorPoolCase<4, true>{});
-		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_1, FloatResonatorPoolCase<1, false, true>{});
-		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_2, FloatResonatorPoolCase<2, false, true>{});
-		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_4, FloatResonatorPoolCase<4, false, true>{});
-		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_glide_1, FloatResonatorPoolCase<1, true, true>{});
-		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_glide_2, FloatResonatorPoolCase<2, true, true>{});
-		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_glide_4, FloatResonatorPoolCase<4, true, true>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_1,
+		                  FloatResonatorPoolCase<1, false, synth::fp::ResonatorKind::String>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_2,
+		                  FloatResonatorPoolCase<2, false, synth::fp::ResonatorKind::String>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_4,
+		                  FloatResonatorPoolCase<4, false, synth::fp::ResonatorKind::String>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_glide_1,
+		                  FloatResonatorPoolCase<1, true, synth::fp::ResonatorKind::String>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_glide_2,
+		                  FloatResonatorPoolCase<2, true, synth::fp::ResonatorKind::String>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_glide_4,
+		                  FloatResonatorPoolCase<4, true, synth::fp::ResonatorKind::String>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_1,
+		                  FloatResonatorPoolCase<1, false, synth::fp::ResonatorKind::Modal>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_2,
+		                  FloatResonatorPoolCase<2, false, synth::fp::ResonatorKind::Modal>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_4,
+		                  FloatResonatorPoolCase<4, false, synth::fp::ResonatorKind::Modal>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_glide_1,
+		                  FloatResonatorPoolCase<1, true, synth::fp::ResonatorKind::Modal>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_glide_2,
+		                  FloatResonatorPoolCase<2, true, synth::fp::ResonatorKind::Modal>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_glide_4,
+		                  FloatResonatorPoolCase<4, true, synth::fp::ResonatorKind::Modal>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_bowed_1,
+		                  FloatResonatorPoolCase<1, false, synth::fp::ResonatorKind::Bowed>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_bowed_2,
+		                  FloatResonatorPoolCase<2, false, synth::fp::ResonatorKind::Bowed>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_bowed_4,
+		                  FloatResonatorPoolCase<4, false, synth::fp::ResonatorKind::Bowed>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_bowed_glide_1,
+		                  FloatResonatorPoolCase<1, true, synth::fp::ResonatorKind::Bowed>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_bowed_glide_2,
+		                  FloatResonatorPoolCase<2, true, synth::fp::ResonatorKind::Bowed>{});
+		DELUGE_BENCH_CASE(list, fp_pool_resonator_bowed_glide_4,
+		                  FloatResonatorPoolCase<4, true, synth::fp::ResonatorKind::Bowed>{});
 		return list;
 	}();
 	return resonator.cases();
