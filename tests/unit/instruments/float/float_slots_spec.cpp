@@ -238,7 +238,7 @@ describe float_slots("a float layer's post-sum slot chain", ${
 
 	it("refuses a depth slot that a part cable and a slot cable both use", _ {
 		Direct::State st = with_slots({slot(1, "deluge.fx.svf")});
-		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(WarpParam::CUTOFF), .slot = 3};
+		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 3};
 		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::MACRO_2, .target = static_cast<uint16_t>(slot_param_id(1, 1)), .slot = 3};
 		auto inst = std::make_unique<Direct>();
 		expect(inst->set_state(st)).to_be_false();

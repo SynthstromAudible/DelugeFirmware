@@ -165,7 +165,7 @@ public:
 			host_ = nullptr;
 			return false;
 		}
-		g.phase.store(Phase::CURRENT, std::memory_order_relaxed);
+		g.phase.store(Phase::Current, std::memory_order_relaxed);
 		current_ = 0;
 		latest_ = 0;
 		start_layers(g);
@@ -178,7 +178,7 @@ public:
 		}
 		pending_.store(-1, std::memory_order_relaxed);
 		for (Gen& g : gens_) {
-			if (g.phase.load(std::memory_order_relaxed) != Phase::FREE) {
+			if (g.phase.load(std::memory_order_relaxed) != Phase::Free) {
 				g.free(*host_);
 			}
 		}
@@ -235,7 +235,7 @@ public:
 			publish(state_);
 			return false;
 		}
-		g.phase.store(Phase::BUILT, std::memory_order_relaxed);
+		g.phase.store(Phase::Built, std::memory_order_relaxed);
 		pending_.store(slot, std::memory_order_release);
 		latest_ = slot;
 		state_ = state;
@@ -297,7 +297,7 @@ public:
 						notes_.drop_pool(f.layers[l].pool_address(), [&](const Note& n) { report(n); });
 					}
 				}
-				f.phase.store(Phase::RETIRED, std::memory_order_release);
+				f.phase.store(Phase::Retired, std::memory_order_release);
 				fading_ = -1;
 				host_->request_main(); // to free it
 			}
@@ -436,10 +436,10 @@ private:
 		current_ = p;
 		swapped_ = true;
 		Gen& next = gens_[static_cast<std::size_t>(p)];
-		next.phase.store(Phase::CURRENT, std::memory_order_relaxed);
+		next.phase.store(Phase::Current, std::memory_order_relaxed);
 		if (fading_ >= 0) {
 			Gen& old = gens_[static_cast<std::size_t>(fading_)];
-			old.phase.store(Phase::FADING, std::memory_order_relaxed);
+			old.phase.store(Phase::Fading, std::memory_order_relaxed);
 			for (std::size_t l = 0; l < kMaxLayers; ++l) {
 				if (!old.layers[l].handed_on) {
 					old.layers[l].fade_all();
@@ -633,14 +633,14 @@ private:
 	/// Frees the generations the audio tier retired (interaction tier).
 	void reclaim() {
 		for (Gen& g : gens_) {
-			if (g.phase.load(std::memory_order_acquire) == Phase::RETIRED) {
+			if (g.phase.load(std::memory_order_acquire) == Phase::Retired) {
 				g.free(*host_);
 			}
 		}
 	}
 	[[nodiscard]] int free_generation() const {
 		for (std::size_t i = 0; i < gens_.size(); ++i) {
-			if (gens_[i].phase.load(std::memory_order_acquire) == Phase::FREE && static_cast<int>(i) != latest_) {
+			if (gens_[i].phase.load(std::memory_order_acquire) == Phase::Free && static_cast<int>(i) != latest_) {
 				return static_cast<int>(i);
 			}
 		}

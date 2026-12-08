@@ -294,6 +294,7 @@ may_include = [
 name = "instruments-float"
 root = "src/instruments/float"
 prefix = "instruments/float/"
+clean = true
 may_include = ["plugin/", "synth/", "dsp/", "base/", "serialization/", "effects/"]
 
 [[library]]

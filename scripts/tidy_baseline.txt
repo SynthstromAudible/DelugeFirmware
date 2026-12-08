@@ -119,11 +119,6 @@ src/instruments/classic/mod_matrix.h	house-enumerator-case	5
 src/instruments/classic/mod_matrix.h	readability-identifier-naming	1
 src/instruments/classic/params.h	house-enumerator-case	2
 src/instruments/classic/settings.cpp	readability-identifier-naming	2
-src/instruments/float/generation.h	house-enumerator-case	9
-src/instruments/float/rows/warp_row.h	house-enumerator-case	2
-src/instruments/float/rows/warp_row.h	readability-identifier-naming	16
-src/instruments/float/rows/wfm_row.h	house-enumerator-case	10
-src/instruments/float/rows/wfm_row.h	readability-identifier-naming	1
 src/midi/message.cpp	readability-identifier-naming	1
 src/midi/message.h	readability-identifier-naming	15
 src/midi/usb_event.cpp	readability-identifier-naming	1
