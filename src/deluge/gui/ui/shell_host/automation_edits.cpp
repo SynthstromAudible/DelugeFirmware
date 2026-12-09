@@ -128,11 +128,6 @@ public:
 		return lane_.collection->knobPosToParamValue(knob, stack_);
 	}
 
-	/// The lane's knob position at @p pos.
-	[[nodiscard]] int32_t knob_at(int32_t pos) const {
-		return lane_.collection->paramValueToKnobPos(players::valuePossiblyAtPos(*stack_, pos), stack_);
-	}
-
 	/// The effective length the lane spans.
 	[[nodiscard]] int32_t length() const { return effective_length(address_, lane_); }
 
