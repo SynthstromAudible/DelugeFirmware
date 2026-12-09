@@ -23,13 +23,13 @@ class Slides {
 public:
 	/// @brief A scroll asked for: +1 @p direction when the view moved right; @p squares the squares it moved (0: all).
 	void ask_scroll(int8_t direction, uint8_t squares = 0) {
-		pending_ = Pending{.kind = Pending::Kind::SCROLL, .direction = direction, .squares = squares};
+		pending_ = Pending{.kind = Pending::Kind::Scroll, .direction = direction, .squares = squares};
 	}
 	/// @brief A zoom asked for, between the levels and about the pin square @p params names.
-	void ask_zoom(gfx::grid::ZoomParams params) { pending_ = Pending{.kind = Pending::Kind::ZOOM, .zoom = params}; }
+	void ask_zoom(gfx::grid::ZoomParams params) { pending_ = Pending{.kind = Pending::Kind::Zoom, .zoom = params}; }
 	/// @brief Whether a slide is asked for or running.
 	[[nodiscard]] bool running() const {
-		return pending_.kind != Pending::Kind::NONE || scroll_.active || zoom_.active;
+		return pending_.kind != Pending::Kind::None || scroll_.active || zoom_.active;
 	}
 	/// @brief The slide asked for or running ends at once, as its last step would.
 	void finish() {
@@ -48,14 +48,13 @@ public:
 	/// @return Whether a slide painted this frame; when not, the caller settles the view (`settle`).
 	template <typename Paint>
 	bool step(GridFrame& f, gfx::grid::Rect main, Paint&& paint) {
-		if (const Pending p = std::exchange(pending_, Pending{}); p.kind != Pending::Kind::NONE) {
-			if (shown_.has_value() && shown_->dims() == dims_of(main)) {
-				gfx::grid::PadGrid& to = p.kind == Pending::Kind::SCROLL
-				                             ? begin_scroll(scroll_, *shown_, p.direction, f.now_ms(), p.squares)
-				                             : begin_zoom(zoom_, *shown_, p.zoom, f.now_ms());
-				GridFrame bare = root_grid_frame(to, f.ctx, core::InputMask::none(), nullptr, nullptr, true);
-				paint(bare);
-			}
+		if (const Pending p = std::exchange(pending_, Pending{});
+		    p.kind != Pending::Kind::None && shown_.has_value() && shown_->dims() == dims_of(main)) {
+			gfx::grid::PadGrid& to = p.kind == Pending::Kind::Scroll
+			                             ? begin_scroll(scroll_, *shown_, p.direction, f.now_ms(), p.squares)
+			                             : begin_zoom(zoom_, *shown_, p.zoom, f.now_ms());
+			GridFrame bare = root_grid_frame(to, f.ctx, core::InputMask::none(), nullptr, nullptr, true);
+			paint(bare);
 		}
 		bool slid = false;
 		if (scroll_.active || zoom_.active) {
@@ -86,10 +85,10 @@ public:
 
 private:
 	struct Pending {
-		enum class Kind : uint8_t { NONE, SCROLL, ZOOM };
-		Kind kind = Kind::NONE;
-		int8_t direction = 1; ///< SCROLL: +1 when the view moved right
-		uint8_t squares = 0;  ///< SCROLL: the squares it moved, 0 for all
+		enum class Kind : uint8_t { None, Scroll, Zoom };
+		Kind kind = Kind::None;
+		int8_t direction = 1; ///< Scroll: +1 when the view moved right
+		uint8_t squares = 0;  ///< Scroll: the squares it moved, 0 for all
 		gfx::grid::ZoomParams zoom{};
 	};
 	[[nodiscard]] static gfx::grid::GridDimensions dims_of(gfx::grid::Rect r) {

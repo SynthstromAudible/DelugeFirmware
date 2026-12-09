@@ -20,7 +20,7 @@ inline constexpr uint8_t kNoSection = 255;
 
 /// @brief What the arranger is doing beyond showing the arrangement: a hold, the record-arming view, a stem export, or
 ///        another control's hold or mode (LOAD or SAVE held, MIDI learn), under which the arranger's gestures wait.
-enum class Mode : uint8_t { NONE, HOLDING_INSTANCE, HOLDING_TRACK, ARMING_VIEW, STEM_EXPORT, OTHER };
+enum class Mode : uint8_t { None, HoldingInstance, HoldingTrack, ArmingView, StemExport, Other };
 
 /// @brief The instance a main pad holds.
 struct HeldInstance {

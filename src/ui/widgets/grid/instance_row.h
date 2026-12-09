@@ -14,9 +14,9 @@ inline constexpr int32_t kInstanceRowColumns = 16;
 
 /// @brief What an instance plays, which picks its body's shades.
 enum class InstanceFill : uint8_t {
-	SESSION,          ///< a section's clip: loop starts at `dim(3)`, the rest blurred at `dim(3)`
-	ARRANGEMENT_ONLY, ///< an arrangement-only clip: loop starts at `dim(2)`, the rest at `dim(4)`
-	EMPTY,            ///< no clip yet (a preview): every body square at `dim(4)`
+	Session,         ///< a section's clip: loop starts at `dim(3)`, the rest blurred at `dim(3)`
+	ArrangementOnly, ///< an arrangement-only clip: loop starts at `dim(2)`, the rest at `dim(4)`
+	Empty,           ///< no clip yet (a preview): every body square at `dim(4)`
 };
 
 /// @brief One instance as one arrangement row shows it, already in columns.
@@ -24,7 +24,7 @@ struct InstanceSpan {
 	int32_t head = 0; ///< the column its head is in; negative when it starts left of the screen
 	int32_t end = 0;  ///< one past the last column it covers, at most `kInstanceRowColumns`
 	RGB colour{};     ///< its section's colour; `RGB::monochrome(128)` for an arrangement-only or empty instance
-	InstanceFill fill = InstanceFill::SESSION;
+	InstanceFill fill = InstanceFill::Session;
 	std::bitset<kInstanceRowColumns> loop_starts{}; ///< columns whose left edge is a repeat of its clip's loop
 	bool operator==(const InstanceSpan&) const = default;
 };

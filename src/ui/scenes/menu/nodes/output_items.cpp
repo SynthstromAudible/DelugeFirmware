@@ -204,7 +204,7 @@ std::string_view output_type_text(const bind::TrackFact& track) {
 	case project::TrackKind::MIDI_OUT:
 		return project::track_kind_name(track.kind, track.kind_detail);
 	case project::TrackKind::AUDIO:
-		return project::track_kind_name(track.kind, project::AudioMode::PLAYER);
+		return project::track_kind_name(track.kind, project::AudioMode::Player);
 	default:
 		return project::track_kind_name(track.kind, {});
 	}

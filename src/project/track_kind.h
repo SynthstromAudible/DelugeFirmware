@@ -63,29 +63,29 @@ static_assert(MidiChannel::kCount == kMidiChannelLowerZone);
 
 /// @brief An MPE zone a MIDI track plays to.
 enum class MpeZone : uint8_t {
-	LOWER, ///< the lower zone
-	UPPER, ///< the upper zone
+	Lower, ///< the lower zone
+	Upper, ///< the upper zone
 };
 
 /// @brief A destination inside the Deluge that a MIDI track plays to in place of a channel.
 enum class MidiInternalDestination : uint8_t {
-	TRANSPOSE, ///< the song's transpose
+	Transpose, ///< the song's transpose
 };
 
 /// @brief The CV/gate outputs a CV track plays on.
 enum class CvChannel : uint8_t {
-	ONE,  ///< CV and gate 1
-	TWO,  ///< CV and gate 2
-	BOTH, ///< both: pitch on CV 1
+	One,  ///< CV and gate 1
+	Two,  ///< CV and gate 2
+	Both, ///< both: pitch on CV 1
 };
 
 /// @brief An audio track's monitoring mode; its value indexes kAudioModeWords.
 enum class AudioMode : uint8_t {
-	PLAYER,  ///< plays its clips
-	SAMPLER, ///< records its input into clips
-	LOOPER,  ///< loops its input, its effects on it
+	Player,  ///< plays its clips
+	Sampler, ///< records its input into clips
+	Looper,  ///< loops its input, its effects on it
 };
-static_assert(std::size(kAudioModeWords) == static_cast<size_t>(AudioMode::LOOPER) + 1);
+static_assert(std::size(kAudioModeWords) == static_cast<size_t>(AudioMode::Looper) + 1);
 
 /// @return The audio mode @p word names in a track's file (kAudioModeWords); none for a word it does not hold.
 [[nodiscard]] constexpr std::optional<AudioMode> audio_mode_of_word(std::string_view word) {
@@ -107,30 +107,30 @@ using TrackKindDetail =
 ///              kMidiChannelUpperZone, an internal destination above them. For a CV track: CvChannel's value. For an
 ///              audio track: its mode, read as its low byte, as the engine's enum holds it.
 /// @return The detail; none for a synth or kit track, and for a value that names none of its kind's (a channel
-///         below 0, a CV value past BOTH, an audio mode past the last).
+///         below 0, a CV value past Both, an audio mode past the last).
 [[nodiscard]] constexpr TrackKindDetail track_kind_detail_of(TrackKind kind, int32_t value) {
 	switch (kind) {
 	case TrackKind::MIDI_OUT:
 		if (value == kMidiChannelLowerZone) {
-			return MpeZone::LOWER;
+			return MpeZone::Lower;
 		}
 		if (value == kMidiChannelUpperZone) {
-			return MpeZone::UPPER;
+			return MpeZone::Upper;
 		}
 		if (value > kMidiChannelUpperZone) {
-			return MidiInternalDestination::TRANSPOSE;
+			return MidiInternalDestination::Transpose;
 		}
 		if (const std::optional<MidiChannel> channel = MidiChannel::of(value)) {
 			return *channel;
 		}
 		return std::monostate{};
 	case TrackKind::CV:
-		if (value >= 0 && value <= static_cast<int32_t>(CvChannel::BOTH)) {
+		if (value >= 0 && value <= static_cast<int32_t>(CvChannel::Both)) {
 			return CvChannel{static_cast<uint8_t>(value)};
 		}
 		return std::monostate{};
 	case TrackKind::AUDIO:
-		if (const auto mode = static_cast<uint8_t>(value); mode <= static_cast<uint8_t>(AudioMode::LOOPER)) {
+		if (const auto mode = static_cast<uint8_t>(value); mode <= static_cast<uint8_t>(AudioMode::Looper)) {
 			return AudioMode{mode};
 		}
 		return std::monostate{};
@@ -166,11 +166,11 @@ using TrackKindDetail =
 	case TrackKind::AUDIO:
 		if (const AudioMode* const mode = std::get_if<AudioMode>(&detail)) {
 			switch (*mode) {
-			case AudioMode::PLAYER:
+			case AudioMode::Player:
 				return "Audio Player";
-			case AudioMode::SAMPLER:
+			case AudioMode::Sampler:
 				return "Audio Sampler";
-			case AudioMode::LOOPER:
+			case AudioMode::Looper:
 				return "Audio Looper";
 			}
 		}

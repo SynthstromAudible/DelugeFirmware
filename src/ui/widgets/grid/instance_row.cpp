@@ -13,11 +13,11 @@ RGB instance_cell(const InstanceSpan& span, int32_t x) {
 	}
 	const bool loop_start = span.loop_starts[static_cast<size_t>(x)];
 	switch (span.fill) {
-	case InstanceFill::SESSION:
+	case InstanceFill::Session:
 		return loop_start ? span.colour.dim(3) : span.colour.forBlur().dim(3);
-	case InstanceFill::ARRANGEMENT_ONLY:
+	case InstanceFill::ArrangementOnly:
 		return loop_start ? span.colour.dim(2) : span.colour.dim(4);
-	case InstanceFill::EMPTY:
+	case InstanceFill::Empty:
 		break;
 	}
 	return span.colour.dim(4);

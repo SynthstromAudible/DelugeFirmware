@@ -32,13 +32,13 @@ constexpr RGB kWhiteInstance = RGB::monochrome(128);
 [[nodiscard]] InstanceFill fill_of(bind::InstanceClip clip) {
 	switch (clip) {
 	case bind::InstanceClip::SESSION:
-		return InstanceFill::SESSION;
+		return InstanceFill::Session;
 	case bind::InstanceClip::ARRANGEMENT_ONLY:
-		return InstanceFill::ARRANGEMENT_ONLY;
+		return InstanceFill::ArrangementOnly;
 	case bind::InstanceClip::EMPTY:
 		break;
 	}
-	return InstanceFill::EMPTY;
+	return InstanceFill::Empty;
 }
 
 /// @brief @p instance in the columns of a screen starting at @p from, @p zoom ticks a column: its head in the column
@@ -291,7 +291,7 @@ views::oled::SessionMain ArrangerScene::present_oled() {
 	// A session launch's countdown, while the arrangement waits to take over: the repeats left with a hold up.
 	if (const std::optional<int32_t> remaining = f->launch_countdown(); remaining) {
 		// X held counts as a mode: any mode shows the loops left.
-		if (mode() != Mode::NONE || x_enc_mode_) {
+		if (mode() != Mode::None || x_enc_mode_) {
 			info_text_ = views::oled::loops_remaining_text(screen.repeats_til_launch);
 			return views::oled::SessionNotice{.text = info_text_};
 		}

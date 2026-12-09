@@ -124,23 +124,23 @@ void ArrangerScene::on_resume() {
 
 Mode ArrangerScene::mode() const {
 	if (stem_export_running()) {
-		return Mode::STEM_EXPORT;
+		return Mode::StemExport;
 	}
 	if (held_instance_) {
-		return Mode::HOLDING_INSTANCE;
+		return Mode::HoldingInstance;
 	}
 	if (held_track_) {
-		return Mode::HOLDING_TRACK;
+		return Mode::HoldingTrack;
 	}
 	if (launch_.arming_view()) {
-		return Mode::ARMING_VIEW;
+		return Mode::ArmingView;
 	}
 	// LOAD or SAVE held are the global controls' own holds; MIDI learn is a mode of its own.
 	if ((controls_ != nullptr && (controls_->holding_load() || controls_->holding_save()))
 	    || (learn_ != nullptr && learn_->active())) {
-		return Mode::OTHER;
+		return Mode::Other;
 	}
-	return Mode::NONE;
+	return Mode::None;
 }
 
 void ArrangerScene::publish_mode() const {
@@ -150,7 +150,7 @@ void ArrangerScene::publish_mode() const {
 	services::GlobalControls::ViewState state = controls_->view_state();
 	// The scene's own modes only: LOAD or SAVE held and MIDI learn are the services' own, which they track.
 	const Mode m = mode();
-	state.ui_mode = m == Mode::NONE || m == Mode::OTHER ? services::GlobalControls::UiMode::None
+	state.ui_mode = m == Mode::None || m == Mode::Other ? services::GlobalControls::UiMode::None
 	                                                    : services::GlobalControls::UiMode::Other;
 	controls_->set_view_state(state);
 }
@@ -238,7 +238,7 @@ void ArrangerScene::performance_left() {
 bool ArrangerScene::refuses_reversion() const {
 	// A track's audition allows an undo; every other mode refuses one (LOAD or SAVE held and MIDI learn too).
 	const Mode m = mode();
-	return entering_ || (m != Mode::NONE && m != Mode::HOLDING_TRACK);
+	return entering_ || (m != Mode::None && m != Mode::HoldingTrack);
 }
 
 Result ArrangerScene::dispatch(const UiEvent& event, const UiContext& ctx) {
@@ -248,7 +248,7 @@ Result ArrangerScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 		return handled(); // on the way into the held instance's clip: the transition takes no input
 	}
 	if (learn_ != nullptr) {
-		learn_->set_other_mode_active(!learn_->active() && mode() != Mode::NONE);
+		learn_->set_other_mode_active(!learn_->active() && mode() != Mode::None);
 	}
 	switch (event.kind) {
 	case UiEvent::Kind::Pad:
@@ -299,7 +299,7 @@ Result ArrangerScene::turn(const UiEvent& event, const UiContext& ctx) {
 			return repaint();
 		}
 		// With nothing held: the song's playback takes the turn.
-		if (mode() == Mode::NONE && ports_ != nullptr && ports_->transport_actions != nullptr) {
+		if (mode() == Mode::None && ports_ != nullptr && ports_->transport_actions != nullptr) {
 			ports_->transport_actions->select_turn_while_playing(event.delta);
 		}
 		return handled();
@@ -322,7 +322,7 @@ services::ClipLaunch::Around ArrangerScene::around(uint8_t y, const UiContext& /
 	else if (held_track_) {
 		hold = x_enc_mode_ ? Hold::OTHER : held_track_->y == y ? Hold::OWN_AUDITION : Hold::AUDITION;
 	}
-	else if (mode() == Mode::OTHER) {
+	else if (mode() == Mode::Other) {
 		hold = Hold::OTHER;
 	}
 	else if (x_enc_mode_) {
@@ -375,7 +375,7 @@ void ArrangerScene::clip_entry_refused() {
 }
 
 void ArrangerScene::refresh_held_track_knobs() {
-	if (mode() != Mode::HOLDING_TRACK || x_enc_mode_ || ports_ == nullptr || ports_->track_audition == nullptr) {
+	if (mode() != Mode::HoldingTrack || x_enc_mode_ || ports_ == nullptr || ports_->track_audition == nullptr) {
 		return;
 	}
 	ports_->track_audition->point_knobs(held_track_->track);
@@ -478,7 +478,7 @@ bool ArrangerScene::frame_driven() const {
 void ArrangerScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	now_ms_ = now_ms;
 	tracks_now_.reset();
-	(void)launch_.tick(now_ms_, record_down_ && mode() == Mode::NONE && !x_enc_mode_);
+	(void)launch_.tick(now_ms_, record_down_ && mode() == Mode::None && !x_enc_mode_);
 	// RECORD's 500 ms come once: held into another mode, they open no arming view later.
 	if (const std::optional<uint32_t> due = launch_.next_due_ms();
 	    due && !launch_.arming_view() && static_cast<int32_t>(now_ms_ - *due) >= 0) {

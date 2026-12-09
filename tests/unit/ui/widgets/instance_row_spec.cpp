@@ -26,7 +26,7 @@ const RGB kWhite = RGB::monochrome(128);
 describe instance_row_w("ui::widgets::grid instance_row", $ {
 	it("paints a session instance's head, its loop starts and its body in their shades", _ {
 		uitest::GridRig r;
-		InstanceSpan s{.head = 2, .end = 8, .colour = kSection, .fill = InstanceFill::SESSION};
+		InstanceSpan s{.head = 2, .end = 8, .colour = kSection, .fill = InstanceFill::Session};
 		s.loop_starts.set(5);
 		const std::array spans{s};
 		instance_row(r.frame, 3, InstanceRow{.spans = spans});
@@ -41,9 +41,9 @@ describe instance_row_w("ui::widgets::grid instance_row", $ {
 
 	it("paints an arrangement-only instance white, its loop starts brighter, and an empty one as a preview", _ {
 		uitest::GridRig r;
-		InstanceSpan only{.head = 0, .end = 4, .colour = kWhite, .fill = InstanceFill::ARRANGEMENT_ONLY};
+		InstanceSpan only{.head = 0, .end = 4, .colour = kWhite, .fill = InstanceFill::ArrangementOnly};
 		only.loop_starts.set(2);
-		const InstanceSpan empty{.head = 6, .end = 9, .colour = kWhite, .fill = InstanceFill::EMPTY};
+		const InstanceSpan empty{.head = 6, .end = 9, .colour = kWhite, .fill = InstanceFill::Empty};
 		const std::array spans{only, empty};
 		instance_row(r.frame, 0, InstanceRow{.spans = spans});
 		expect(r.grid.at(0, 0)).to_equal(kWhite);
@@ -57,7 +57,7 @@ describe instance_row_w("ui::widgets::grid instance_row", $ {
 
 	it("draws no head for an instance that starts left of the screen", _ {
 		uitest::GridRig r;
-		const std::array spans{InstanceSpan{.head = -3, .end = 2, .colour = kSection, .fill = InstanceFill::SESSION}};
+		const std::array spans{InstanceSpan{.head = -3, .end = 2, .colour = kSection, .fill = InstanceFill::Session}};
 		instance_row(r.frame, 1, InstanceRow{.spans = spans});
 		expect(r.grid.at(0, 1)).to_equal(kSection.forBlur().dim(3));
 		expect(r.grid.at(1, 1)).to_equal(kSection.forBlur().dim(3));
@@ -80,7 +80,7 @@ describe instance_row_w("ui::widgets::grid instance_row", $ {
 	});
 
 	it("leaves the square after the dragged head as the row had it and blacks the instances it covers when dark", _ {
-		const InstanceSpan under{.head = 0, .end = 16, .colour = kWhite, .fill = InstanceFill::EMPTY};
+		const InstanceSpan under{.head = 0, .end = 16, .colour = kWhite, .fill = InstanceFill::Empty};
 		const std::array spans{under};
 		uitest::GridRig lit;
 		instance_row(lit.frame, 0, InstanceRow{.spans = spans, .dragged = DraggedSpan{.head = 2, .end = 6,
@@ -109,7 +109,7 @@ describe instance_row_w("ui::widgets::grid instance_row", $ {
 	});
 
 	it("keeps a short ghost's tail shade inside its end, the row's own squares past it", _ {
-		const std::array spans{InstanceSpan{.head = 0, .end = 16, .colour = kWhite, .fill = InstanceFill::EMPTY}};
+		const std::array spans{InstanceSpan{.head = 0, .end = 16, .colour = kWhite, .fill = InstanceFill::Empty}};
 		uitest::GridRig two;
 		instance_row(two.frame, 0, InstanceRow{.spans = {}, .dragged = DraggedSpan{.head = 1, .end = 3,
 		                                                                           .colour = kSection}});
@@ -126,7 +126,7 @@ describe instance_row_w("ui::widgets::grid instance_row", $ {
 
 	it("ignores loop starts on an empty instance", _ {
 		uitest::GridRig r;
-		InstanceSpan e{.head = 1, .end = 5, .colour = kWhite, .fill = InstanceFill::EMPTY};
+		InstanceSpan e{.head = 1, .end = 5, .colour = kWhite, .fill = InstanceFill::Empty};
 		e.loop_starts.set(3);
 		const std::array spans{e};
 		instance_row(r.frame, 0, InstanceRow{.spans = spans});
@@ -143,7 +143,7 @@ describe instance_row_w("ui::widgets::grid instance_row", $ {
 	});
 
 	it("draws a ghost over an instance that starts left of the screen", _ {
-		const std::array spans{InstanceSpan{.head = -3, .end = 6, .colour = kWhite, .fill = InstanceFill::EMPTY}};
+		const std::array spans{InstanceSpan{.head = -3, .end = 6, .colour = kWhite, .fill = InstanceFill::Empty}};
 		uitest::GridRig r;
 		instance_row(r.frame, 0, InstanceRow{.spans = spans, .dragged = DraggedSpan{.head = 0, .end = 3,
 		                                                                            .colour = kSection}});

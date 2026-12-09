@@ -264,7 +264,7 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 ///        arranger's view holds it: the root's pads, buttons and follow answer to it while the view is open. A mode the
 ///        root holds of its own is left as it is.
 void arming_mode_follows_scene() {
-	const bool arming = arranger_scene().mode() == deluge::ui::scenes::arranger::Mode::ARMING_VIEW;
+	const bool arming = arranger_scene().mode() == deluge::ui::scenes::arranger::Mode::ArmingView;
 	if (arming && currentUIMode == UI_MODE_NONE) {
 		currentUIMode = UI_MODE_VIEWING_RECORD_ARMING;
 	}

@@ -11,7 +11,7 @@
 using namespace deluge::project;
 
 // Both answer at compile time.
-static_assert(track_kind_name(TrackKind::AUDIO, AudioMode::LOOPER) == "Audio Looper");
+static_assert(track_kind_name(TrackKind::AUDIO, AudioMode::Looper) == "Audio Looper");
 static_assert(track_kind_name(TrackKind::MIDI_OUT, track_kind_detail_of(TrackKind::MIDI_OUT, 17)) == "MPE");
 
 namespace {
@@ -53,7 +53,7 @@ std::string detail_text(const TrackKindDetail& detail) {
 		return "channel " + std::to_string(channel->index());
 	}
 	if (const auto* zone = std::get_if<MpeZone>(&detail)) {
-		return *zone == MpeZone::LOWER ? "lower zone" : "upper zone";
+		return *zone == MpeZone::Lower ? "lower zone" : "upper zone";
 	}
 	if (std::holds_alternative<MidiInternalDestination>(detail)) {
 		return "transpose";
@@ -81,40 +81,40 @@ describe track_kind("track-kind names", ${
 		    // A synth, a kit and a CV track: the kind alone, whatever the detail.
 		    {TrackKind::SYNTH, kNone, "Synth"},
 		    {TrackKind::SYNTH, *MidiChannel::of(5), "Synth"},
-		    {TrackKind::SYNTH, MpeZone::LOWER, "Synth"},
-		    {TrackKind::SYNTH, MidiInternalDestination::TRANSPOSE, "Synth"},
-		    {TrackKind::SYNTH, CvChannel::BOTH, "Synth"},
-		    {TrackKind::SYNTH, AudioMode::SAMPLER, "Synth"},
+		    {TrackKind::SYNTH, MpeZone::Lower, "Synth"},
+		    {TrackKind::SYNTH, MidiInternalDestination::Transpose, "Synth"},
+		    {TrackKind::SYNTH, CvChannel::Both, "Synth"},
+		    {TrackKind::SYNTH, AudioMode::Sampler, "Synth"},
 		    {TrackKind::KIT, kNone, "Kit"},
 		    {TrackKind::KIT, *MidiChannel::of(5), "Kit"},
-		    {TrackKind::KIT, MpeZone::UPPER, "Kit"},
-		    {TrackKind::KIT, MidiInternalDestination::TRANSPOSE, "Kit"},
-		    {TrackKind::KIT, CvChannel::TWO, "Kit"},
-		    {TrackKind::KIT, AudioMode::LOOPER, "Kit"},
+		    {TrackKind::KIT, MpeZone::Upper, "Kit"},
+		    {TrackKind::KIT, MidiInternalDestination::Transpose, "Kit"},
+		    {TrackKind::KIT, CvChannel::Two, "Kit"},
+		    {TrackKind::KIT, AudioMode::Looper, "Kit"},
 		    {TrackKind::CV, kNone, "CV / gate"},
-		    {TrackKind::CV, CvChannel::ONE, "CV / gate"},
-		    {TrackKind::CV, CvChannel::TWO, "CV / gate"},
-		    {TrackKind::CV, CvChannel::BOTH, "CV / gate"},
+		    {TrackKind::CV, CvChannel::One, "CV / gate"},
+		    {TrackKind::CV, CvChannel::Two, "CV / gate"},
+		    {TrackKind::CV, CvChannel::Both, "CV / gate"},
 		    {TrackKind::CV, *MidiChannel::of(0), "CV / gate"},
-		    {TrackKind::CV, AudioMode::PLAYER, "CV / gate"},
+		    {TrackKind::CV, AudioMode::Player, "CV / gate"},
 		    // A MIDI track: an ordinary channel (main's `channel < 16`), an MPE zone (16, 17), an internal
 		    // destination (above them). No detail is main's channel 0.
 		    {TrackKind::MIDI_OUT, kNone, "MIDI"},
 		    {TrackKind::MIDI_OUT, *MidiChannel::of(0), "MIDI"},
 		    {TrackKind::MIDI_OUT, *MidiChannel::of(1), "MIDI"},
 		    {TrackKind::MIDI_OUT, *MidiChannel::of(15), "MIDI"},
-		    {TrackKind::MIDI_OUT, MpeZone::LOWER, "MPE"},
-		    {TrackKind::MIDI_OUT, MpeZone::UPPER, "MPE"},
-		    {TrackKind::MIDI_OUT, MidiInternalDestination::TRANSPOSE, "Internal"},
-		    {TrackKind::MIDI_OUT, CvChannel::ONE, "MIDI"},
-		    {TrackKind::MIDI_OUT, AudioMode::SAMPLER, "MIDI"},
+		    {TrackKind::MIDI_OUT, MpeZone::Lower, "MPE"},
+		    {TrackKind::MIDI_OUT, MpeZone::Upper, "MPE"},
+		    {TrackKind::MIDI_OUT, MidiInternalDestination::Transpose, "Internal"},
+		    {TrackKind::MIDI_OUT, CvChannel::One, "MIDI"},
+		    {TrackKind::MIDI_OUT, AudioMode::Sampler, "MIDI"},
 		    // An audio track: its mode; past the last mode, the kind alone.
-		    {TrackKind::AUDIO, AudioMode::PLAYER, "Audio Player"},
-		    {TrackKind::AUDIO, AudioMode::SAMPLER, "Audio Sampler"},
-		    {TrackKind::AUDIO, AudioMode::LOOPER, "Audio Looper"},
+		    {TrackKind::AUDIO, AudioMode::Player, "Audio Player"},
+		    {TrackKind::AUDIO, AudioMode::Sampler, "Audio Sampler"},
+		    {TrackKind::AUDIO, AudioMode::Looper, "Audio Looper"},
 		    {TrackKind::AUDIO, kNone, "Audio"},
 		    {TrackKind::AUDIO, *MidiChannel::of(1), "Audio"},
-		    {TrackKind::AUDIO, CvChannel::TWO, "Audio"},
+		    {TrackKind::AUDIO, CvChannel::Two, "Audio"},
 		};
 		expect(mismatches(rows, [](const NameRow& r) { return track_kind_name(r.kind, r.detail); }))
 		    .to_equal(std::string{});

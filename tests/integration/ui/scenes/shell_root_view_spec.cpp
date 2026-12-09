@@ -1556,7 +1556,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 			}
 			return n;
 		};
-		const auto arming = [] { return arranger_scene().mode() == Mode::ARMING_VIEW; };
+		const auto arming = [] { return arranger_scene().mode() == Mode::ArmingView; };
 		// RECORD held, then the kit's status pad: the kit armed and the view open at once; its blink steps.
 		record(true);
 		routine_until(ms + 100);
@@ -1613,7 +1613,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 				arrangerView.graphicsRoutine();
 			}
 		};
-		const auto arming = [] { return arranger_scene().mode() == Mode::ARMING_VIEW; };
+		const auto arming = [] { return arranger_scene().mode() == Mode::ArmingView; };
 		const auto mode = [] { return static_cast<int>(currentUIMode); };
 		// RECORD pressed, the routine first seeing it 14 ms on: the view opens 500 ms from the press, not the poll.
 		const uint32_t pressed = ms + 1;
@@ -1672,7 +1672,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		side.feed(diff::Step::press(ButtonId::Keyboard, true), ms + 1);
 		side.feed(diff::Step::press(ButtonId::Keyboard, false), ms + 2);
 		expect(address(getRootUI())).to_equal(address(&performanceView));
-		const auto arming = [] { return arranger_scene().mode() == Mode::ARMING_VIEW; };
+		const auto arming = [] { return arranger_scene().mode() == Mode::ArmingView; };
 		expect(arming()).to_be_false("no arming view under the performance view");
 		side.feed(diff::Step::press(ButtonId::Record, false), ms + 3);
 		run_until(ms + 100, false);

@@ -47,7 +47,7 @@ bool ArrangerScene::slide_running() const {
 }
 
 bool ArrangerScene::no_mode() const {
-	return mode() == Mode::NONE && !x_enc_mode_ && !slide_running();
+	return mode() == Mode::None && !x_enc_mode_ && !slide_running();
 }
 
 void ArrangerScene::set_scroll(int32_t x_scroll) {
@@ -141,14 +141,14 @@ Result ArrangerScene::time_button(const UiEvent& event) {
 		return handled();
 	case ButtonId::CrossScreen:
 		// Its release toggles the follow mode, unless another button was pressed while it was held.
-		if (!on && mode() == Mode::NONE && !x_enc_mode_ && !slide_running() && cross_screen_toggles_
+		if (!on && mode() == Mode::None && !x_enc_mode_ && !slide_running() && cross_screen_toggles_
 		    && ports_ != nullptr && ports_->arrangement_scroll != nullptr) {
 			ports_->arrangement_scroll->set_follow_mode(!ports_->arrangement_scroll->follow_mode());
 		}
 		return repaint();
 	case ButtonId::Back:
 		// With X held and nothing else: the arrangement cleared.
-		if (x_enc_mode_ && mode() == Mode::NONE && !slide_running()) {
+		if (x_enc_mode_ && mode() == Mode::None && !slide_running()) {
 			if (on && edits() != nullptr) {
 				base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_ARRANGEMENT_CLEARED));
 				edits()->clear_arrangement();
@@ -166,7 +166,7 @@ Result ArrangerScene::horizontal_turn(int8_t offset, const UiContext& ctx) {
 	if (r == nullptr || slide_running()) {
 		return handled();
 	}
-	if (x_enc_mode_ && mode() == Mode::NONE) {
+	if (x_enc_mode_ && mode() == Mode::None) {
 		if (!ctx.shift) {
 			zoom(offset);
 		}
@@ -194,7 +194,7 @@ Result ArrangerScene::horizontal_turn(int8_t offset, const UiContext& ctx) {
 		}
 		return repaint();
 	}
-	if (x_enc_mode_ || (mode() != Mode::NONE && mode() != Mode::HOLDING_INSTANCE)) {
+	if (x_enc_mode_ || (mode() != Mode::None && mode() != Mode::HoldingInstance)) {
 		return handled();
 	}
 	// A turn takes the held pad's press from its release. A held instance's drag may scroll before the start, as far as
@@ -384,7 +384,7 @@ void ArrangerScene::follow_frame() {
 	// The screen keeps the cursor on its square while nothing but a track's audition, X or a zoom is held, and while a
 	// stem export plays the song through.
 	const Mode m = mode();
-	if (follow->following() && (m == Mode::NONE || m == Mode::HOLDING_TRACK || m == Mode::STEM_EXPORT) && !scrolling_) {
+	if (follow->following() && (m == Mode::None || m == Mode::HoldingTrack || m == Mode::StemExport) && !scrolling_) {
 		if (const std::optional<int32_t> scroll = follow->scroll_for(*play, r->navigation())) {
 			set_scroll(*scroll);
 			base::notify::raise(base::notify::Dirty::GridMain); // the screen drawn where it now shows
@@ -418,7 +418,7 @@ void ArrangerScene::playback_ended(bool shown) {
 	const Mode m = mode();
 	// Not while restarting with X held.
 	if (r == nullptr || follow == nullptr || !started || !follow->following()
-	    || (m != Mode::NONE && m != Mode::HOLDING_TRACK) || x_enc_down_ || slide_running()) {
+	    || (m != Mode::None && m != Mode::HoldingTrack) || x_enc_down_ || slide_running()) {
 		return;
 	}
 	const bind::ArrangementNavigation nav = r->navigation();
@@ -430,7 +430,7 @@ void ArrangerScene::playback_ended(bool shown) {
 	// Slid when the view is shown with nothing held and it moves more than a square; otherwise it jumps.
 	const int64_t squares = base::trunc_div(scroll > nav.x_scroll ? scroll - nav.x_scroll : nav.x_scroll - scroll,
 	                                        static_cast<int32_t>(nav.x_zoom));
-	if (shown && m == Mode::NONE && squares > 1) {
+	if (shown && m == Mode::None && squares > 1) {
 		slides_.ask_scroll(static_cast<int8_t>(scroll > nav.x_scroll ? 1 : -1),
 		                   static_cast<uint8_t>(std::min<int64_t>(squares, kMainColumns)));
 		scrolling_ = true;

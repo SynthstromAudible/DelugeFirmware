@@ -208,7 +208,7 @@ describe menu_settings_readouts("scenes::menu::nodes -- the readouts' and the re
 		host.tracks.track_list = {{.output_id = 1, .kind = deluge::project::TrackKind::AUDIO},
 		                          {.output_id = 2,
 		                           .kind = deluge::project::TrackKind::AUDIO,
-		                           .kind_detail = deluge::project::AudioMode::LOOPER}};
+		                           .kind_detail = deluge::project::AudioMode::Looper}};
 		MenuContext ctx{};
 		ctx.ports = host.ports();
 		ctx.addresses.track = deluge::project::TrackAddress{1};

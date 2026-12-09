@@ -214,7 +214,7 @@ std::string AudioClipScene::track_row(deluge::project::SettingGroupId group, std
 
 deluge::project::AudioMode AudioClipScene::audio_mode() const {
 	return deluge::project::audio_mode_of_word(track_row(deluge::project::SettingGroupId::AUDIO_INPUT, "mode"))
-	    .value_or(deluge::project::AudioMode::PLAYER);
+	    .value_or(deluge::project::AudioMode::Player);
 }
 
 bool AudioClipScene::on_enter(const SceneId& id) {

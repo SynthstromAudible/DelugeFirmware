@@ -151,7 +151,7 @@ Result ArrangerScene::main_pad(uint8_t x, uint8_t y, bool on, const UiContext& c
 	}
 	const project::TrackId track = *rows_[y];
 	// X held is a mode of its own: no press makes, holds, resizes or clones meanwhile.
-	const bool idle = mode() == Mode::NONE && !x_enc_mode_;
+	const bool idle = mode() == Mode::None && !x_enc_mode_;
 	if (ctx.shift && idle) {
 		if (on) {
 			clone_white(track, x, y, ctx);
