@@ -279,6 +279,22 @@ job = "storage"
 runtime_s = 60
 
 [[harness]]
+name = "midi-wire-differential"
+path = "."
+level = "component"
+runner = "cargo"
+kind = "differential"
+status = "gate"
+gates = "deluge_midi_wire decodes and encodes as the frozen legacy MIDI paths do, the listed fixes aside"
+areas = ["model"]
+build = ["cargo", "test", "--no-run", "-p", "midi-wire-differential"]
+run = ["cargo", "test", "-p", "midi-wire-differential"]
+requires = ["cargo", "clang"]
+tier = "pr"
+job = "unit"
+runtime_s = 30
+
+[[harness]]
 name = "region-source-differential"
 path = "."
 level = "component"
@@ -2807,7 +2823,8 @@ paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
          "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**",
          "tests/unit/project/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",
-         "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**"]
+         "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**",
+         "tests/component/differential/midi_wire_differential/**"]
 [area.synth]
 paths = ["src/synth/**", "src/arp/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",
          "src/deluge/modulation/**", "tests/unit/instruments/**", "tests/unit/plugin/**",
