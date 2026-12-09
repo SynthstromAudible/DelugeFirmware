@@ -54,23 +54,28 @@ pub extern "C" fn deluge_host_usb_midi_attach(attached: bool) {
 }
 
 /// Queues `count` 4-byte USB-MIDI 1.0 event packets at `packets` as one transfer. Ignored while detached.
+///
+/// # Safety
+///
+/// `packets` points to `count * 4` initialised bytes, or is null.
 #[unsafe(no_mangle)]
-pub extern "C" fn deluge_host_usb_midi_in(packets: *const u8, count: u32) {
+pub unsafe extern "C" fn deluge_host_usb_midi_in(packets: *const u8, count: u32) {
     if !attached() || packets.is_null() || count == 0 {
         return;
     }
     // SAFETY: the caller passes `count` packets of initialised bytes, kept alive for the call.
     let bytes = unsafe { core::slice::from_raw_parts(packets, count as usize * PACKET_BYTES) };
-    let transfer = bytes
-        .chunks_exact(PACKET_BYTES)
-        .map(|p| [p[0], p[1], p[2], p[3]])
-        .collect();
+    let transfer = bytes.as_chunks::<PACKET_BYTES>().0.to_vec();
     lock(&INPUT).push_back(transfer);
 }
 
 /// Moves up to `cap` bytes (whole packets) of what the app sent into `dst`, oldest first; returns how many it moved.
+///
+/// # Safety
+///
+/// `dst` points to `cap` writable bytes, or is null.
 #[unsafe(no_mangle)]
-pub extern "C" fn deluge_host_usb_midi_out_take(dst: *mut u8, cap: u32) -> u32 {
+pub unsafe extern "C" fn deluge_host_usb_midi_out_take(dst: *mut u8, cap: u32) -> u32 {
     if dst.is_null() {
         return 0;
     }
