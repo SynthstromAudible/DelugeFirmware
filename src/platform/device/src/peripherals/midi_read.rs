@@ -83,9 +83,15 @@ impl<T> ReaderState<T> {
         if self.busy.swap(true, Ordering::Acquire) {
             return None;
         }
+        // Clears `busy` however `f` ends: a reader that panics (and unwinds, on the host) frees the state too.
+        struct Release<'a>(&'a AtomicBool);
+        impl Drop for Release<'_> {
+            fn drop(&mut self) {
+                self.0.store(false, Ordering::Release);
+            }
+        }
+        let _release = Release(&self.busy);
         // SAFETY: `busy` was clear and is now ours, so no other reference to the value exists until it is cleared.
-        let result = f(unsafe { &mut *self.value.get() });
-        self.busy.store(false, Ordering::Release);
-        Some(result)
+        Some(f(unsafe { &mut *self.value.get() }))
     }
 }

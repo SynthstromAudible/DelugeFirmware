@@ -113,3 +113,13 @@ fn reader_state_refuses_an_overlapping_reader() {
     assert_eq!(inner, Some(None));
     assert_eq!(state.with(|n| *n), Some(1));
 }
+
+#[test]
+fn reader_state_frees_after_a_panicking_reader() {
+    let state = ReaderState::new(0u32);
+    let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        state.with(|_| panic!("a reader that panics"));
+    }));
+    assert!(unwound.is_err());
+    assert_eq!(state.with(|n| *n), Some(0));
+}

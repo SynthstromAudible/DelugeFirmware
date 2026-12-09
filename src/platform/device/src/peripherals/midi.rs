@@ -86,6 +86,11 @@ pub extern "C" fn deluge_midi_read_ump(
                 },
                 put,
             ),
+            // Disconnected: a packet carried over from before would be read as part of the next connection's SysEx.
+            USB_PERIPHERAL_PORT => {
+                *usb = UsbDecoder::new();
+                0
+            }
             _ => 0,
         })
         .unwrap_or(0) as u32
