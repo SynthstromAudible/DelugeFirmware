@@ -1329,9 +1329,6 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		expect(undo_step_filed()).to_equal(legacy_logged, "an undo step filed as legacy files one");
 	});
 
-	// Another drum selected under a kit row's param editor sends the editor back to the overview, the clip's
-	// selection cleared. Legacy's audition on another row selects it; the scene's sidebar that auditions is not this
-	// scene's yet, so its side selects the drum as that audition does.
 	it("opens SELECT's menu at the clip's root, or the note editor's with pad selection and a pad held", _ {
 		const auto menu_after_select = [](const Steps& steps, size_t select_at) {
 			am::Rig rig{K::SYNTH};
@@ -1363,6 +1360,9 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		expect(menu_after_select(held, held.s.size() - 4)).to_contain(std::format(" menu_root={} ", note_editor));
 	});
 
+	// Another drum selected under a kit row's param editor sends the editor back to the overview, the clip's
+	// selection cleared. Legacy's audition on another row selects it; the scene's sidebar that auditions is not this
+	// scene's yet, so its side selects the drum as that audition does.
 	it("goes back to the overview when another drum is selected under the editor, as legacy does", _ {
 		const uint8_t other = note_row(K::KIT, 1);
 		std::string legacy_after;
