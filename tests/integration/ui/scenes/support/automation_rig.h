@@ -38,6 +38,7 @@
 #include "modulation/params/param_manager.h"
 #include "project/param_automation.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
@@ -325,6 +326,20 @@ template <typename Lit>
 	return out;
 }
 
+/// @brief Which root the menu opened at and how deep it stands, when the menu is the UI over the view: the root's index
+///        in `MenuScene::roots()` (`MenuContext::Root`), or `?` for a node outside them; empty with no menu on top.
+[[nodiscard]] inline std::string menu_root_text() {
+	auto& menu = deluge::ui::scenes::menu_scene();
+	if (&deluge::gui::ui::shellRuntime().shell().stack().top() != &menu) {
+		return {};
+	}
+	const deluge::ui::scenes::menu::Node* const root = menu.state().path[0];
+	const std::span<const deluge::ui::scenes::menu::Node* const> roots = deluge::ui::scenes::menu::MenuScene::roots();
+	const auto at = std::ranges::find(roots, root);
+	const std::string index = at == roots.end() ? std::string{"?"} : std::to_string(std::distance(roots.begin(), at));
+	return std::format(" menu_root={} depth={}", index, static_cast<int>(menu.state().depth));
+}
+
 /// @brief Legacy's view state.
 [[nodiscard]] inline ViewState legacy_view_state() {
 	ViewState v{.arrangement = automationView.onArrangerView,
@@ -388,7 +403,8 @@ public:
 			out.oled = session::kUiOverView;
 			out.pads = {};
 		}
-		out.model = lane_digest(legacy_type()) + " | " + ui_digest(legacy_view_state(), legacy_extras_);
+		out.model = lane_digest(legacy_type()) + " | " + ui_digest(legacy_view_state(), legacy_extras_)
+		            + (blank_over_view_ ? menu_root_text() : std::string{});
 		return out;
 	}
 
@@ -641,7 +657,7 @@ public:
 		                  .pad_selection = s.pad_selection_mode(),
 		                  .menu_view = s.menu_view(),
 		                  .leds = over ? legacy_owned_leds() : scene_owned_leds()};
-		out.model = lane_digest(mode == 'n' ? 'V' : 'P') + " | " + ui_digest(v, false);
+		out.model = lane_digest(mode == 'n' ? 'V' : 'P') + " | " + ui_digest(v, false) + menu_root_text();
 		out.popups = diff::popups_text(popups_.events());
 		popups_.clear();
 		return out;

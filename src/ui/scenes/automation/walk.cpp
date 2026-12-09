@@ -76,7 +76,7 @@ Result AutomationScene::select_turn(int8_t detents, const UiContext& ctx) {
 	const int32_t offset = ctx.shift ? int32_t{detents} * kShiftStride : int32_t{detents};
 	// A MIDI clip's gold knob held on the overview: the turn chooses that knob's CC.
 	bind::ClipScreen* screen = ports_ != nullptr ? ports_->clip_screen : nullptr;
-	if (screen != nullptr && context_.kind != ContextKind::Arrangement && screen->selecting_midi_cc()) {
+	if (screen != nullptr && screen->selecting_midi_cc()) {
 		screen->turn_midi_cc(static_cast<int8_t>(offset), ctx.held.has(ButtonId::SelectEnc));
 		return handled();
 	}

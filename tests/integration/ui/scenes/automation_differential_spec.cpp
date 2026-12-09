@@ -266,6 +266,11 @@ const std::vector<Gesture>& gestures() {
 	     [](K k) { return Steps{}.pad(kAudition, k == K::AUDIO || k == K::ARRANGEMENT ? 0 : note_row(k, 1)); }},
 	    {"overview_mute", 70, 11, kAll,
 	     [](K k) { return Steps{}.pad(kMute, k == K::AUDIO || k == K::ARRANGEMENT ? 0 : note_row(k, 1)); }},
+	    // A sidebar press on another drum's row under a kit row's param editor selects that drum and goes back to the
+	    // overview; the scene follows the drum the kit selects.
+	    {"editor_mute_other_drum", 219, 13, bit(K::KIT), [](K k) { return editor(k).pad(kMute, note_row(k, 1)); }},
+	    {"editor_audition_other_drum", 219, 13, bit(K::KIT),
+	     [](K k) { return editor(k).pad(kAudition, note_row(k, 1)); }},
 	    {"overview_knob_turn", 95, 11, kAll,
 	     [](K) { return Steps{}.turn(EncoderRole::GoldUpper, 3).turn(EncoderRole::GoldLower, -2); }},
 	    {"overview_gold_push", 99, 11, kAll, [](K) { return Steps{}.tap(ButtonId::ModEnc1); }},
@@ -487,7 +492,18 @@ const std::vector<Gesture>& gestures() {
 		         .up(2, 1)
 		         .turn(EncoderRole::Select, 1);
 	     }},
+	    // SELECT opens the menu at the context's root (the frames name the root and depth while it is up)...
 	    {"select_push_menu", 40, 13, kAll, [](K k) { return editor(k).tap(ButtonId::SelectEnc).tap(ButtonId::Back); }},
+	    // ... and with pad selection on and a pad held, an instrument clip's note editor root.
+	    {"select_push_note_editor", 40, 13, kAll,
+	     [](K k) {
+		     return editor(k)
+		         .shift_pad(kPadSelectionX, kPadSelectionY)
+		         .down(4, 3)
+		         .tap(ButtonId::SelectEnc)
+		         .up(4, 3)
+		         .tap(ButtonId::Back);
+	     }},
 	    // The settings the global controls push land on the shell the scene is the root of, which the root view's shell
 	    // carries.
 	    {"shift_select_push", 41, 18, kAll,
@@ -606,6 +622,8 @@ struct Awaiting {
 constexpr std::array kAwaiting{
     Awaiting{"overview_audition", kInstrument, "ClipSidebar::rows and the note-edit session's row auditions"},
     Awaiting{"overview_mute", kInstrument, "ClipSidebar::rows and NoteRowEdits::mute_pad"},
+    Awaiting{"editor_mute_other_drum", bit(K::KIT), "ClipSidebar::rows and NoteRowEdits::mute_pad"},
+    Awaiting{"editor_audition_other_drum", bit(K::KIT), "ClipSidebar::rows and the note-edit session's row auditions"},
     Awaiting{"scale_toggle", kInstrument, "the instrument clip screen's scale button, shared with the clip view"},
 };
 
@@ -911,13 +929,14 @@ constexpr uint16_t kClipSidebarRow = 125;
 ///        lane the walk selected, where `main` draws the param's three lines (a01-automation-cv's walk snapshots).
 constexpr uint16_t kCvEditorScreenRow = 218;
 
-/// @brief What a case leaves out of the comparison: an instrument clip's sidebar columns, and a CV clip's screen in a
-///        case whose select turn walks into its param editor.
+/// @brief What a case leaves out of the comparison: an instrument clip's sidebar columns, and a CV clip's screen while
+///        a param editor its select turn walked into is on it.
 diff::Mask mask_of(const LedgerCase& lc) {
 	diff::Mask mask = lc.c.mask;
 	const diff::Step walk_step = editor(K::CV).s.front();
 	if (lc.song == K::CV && std::ranges::find(lc.c.steps, walk_step) != lc.c.steps.end()) {
 		mask.oled_d_row = kCvEditorScreenRow;
+		mask.oled_when = " mode=p ";
 	}
 	if ((bit(lc.song) & kInstrument) != 0 || lc.song == K::KIT_NO_ROW) {
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
@@ -1313,6 +1332,37 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// Another drum selected under a kit row's param editor sends the editor back to the overview, the clip's
 	// selection cleared. Legacy's audition on another row selects it; the scene's sidebar that auditions is not this
 	// scene's yet, so its side selects the drum as that audition does.
+	it("opens SELECT's menu at the clip's root, or the note editor's with pad selection and a pad held", _ {
+		const auto menu_after_select = [](const Steps& steps, size_t select_at) {
+			am::Rig rig{K::SYNTH};
+			am::LegacySide legacy{rig, false, true};
+			am::SceneSide scene{rig, legacy.popups()};
+			scene.enter();
+			uint32_t at = diff::kFirstFrameMs;
+			std::string model;
+			for (size_t i = 0; i < steps.s.size(); ++i) {
+				scene.feed(steps.s[i], ++at);
+				if (i == select_at) {
+					model = scene.frame(++at).model;
+				}
+			}
+			return model;
+		};
+		const Steps plain = editor(K::SYNTH).tap(ButtonId::SelectEnc).tap(ButtonId::Back);
+		const Steps held = editor(K::SYNTH)
+		                       .shift_pad(kPadSelectionX, kPadSelectionY)
+		                       .down(4, 3)
+		                       .tap(ButtonId::SelectEnc)
+		                       .up(4, 3)
+		                       .tap(ButtonId::Back);
+		const auto sound = static_cast<int>(deluge::ui::scenes::menu::MenuContext::Root::Sound);
+		const auto note_editor = static_cast<int>(deluge::ui::scenes::menu::MenuContext::Root::NoteEditor);
+		// The SELECT tap is a press and a release: the frame after the release shows the menu.
+		expect(menu_after_select(plain, editor(K::SYNTH).s.size() + 1))
+		    .to_contain(std::format(" menu_root={} depth=0", sound));
+		expect(menu_after_select(held, held.s.size() - 4)).to_contain(std::format(" menu_root={} ", note_editor));
+	});
+
 	it("goes back to the overview when another drum is selected under the editor, as legacy does", _ {
 		const uint8_t other = note_row(K::KIT, 1);
 		std::string legacy_after;
@@ -1325,6 +1375,17 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		}
 		expect(legacy_after).to_contain(std::string{" mode=o "}, "legacy's overview");
 		expect(legacy_after).to_contain(std::string{" c0=- "}, "legacy clears the clip's selection");
+		// A mute press on another row goes back to the overview too, and selects that row's drum, so the drum the
+		// scene follows changes with it.
+		{
+			LegacyRun run{K::KIT};
+			run.feed(editor(K::KIT));
+			const ::Drum* const before = static_cast<Kit*>(getCurrentClip()->output)->selected_drum();
+			run.feed(Steps{}.pad(kMute, other));
+			expect(run.last.model).to_contain(std::string{" mode=o "}, "legacy's overview after the mute press");
+			const ::Drum* const after = static_cast<Kit*>(getCurrentClip()->output)->selected_drum();
+			expect(after).not_().to_equal(before, "the mute press selects the other drum");
+		}
 
 		am::Rig rig{K::KIT};
 		am::LegacySide legacy{rig, false};
