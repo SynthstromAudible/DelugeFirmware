@@ -3549,7 +3549,7 @@ bool NoteRow::doesProbabilityExist(int32_t apartFromPos, int32_t probability, in
 }
 
 bool NoteRow::paste(ModelStackWithNoteRow* modelStack, std::span<const Note> notes, float scaleFactor,
-                    int32_t screenEndPos) {
+                    int32_t screenStartPos, int32_t screenEndPos) {
 
 	int32_t minPos = 0;
 	int32_t effectiveLength = modelStack->getLoopLength();
@@ -3558,8 +3558,7 @@ bool NoteRow::paste(ModelStackWithNoteRow* modelStack, std::span<const Note> not
 	// TODO: this could be done without all these many inserts
 	for (const Note& noteSource : notes) {
 
-		int32_t newPos = modelStack->song->persistentView.xScroll[NAVIGATION_CLIP]
-		                 + (int32_t)roundf((float)noteSource.pos * scaleFactor);
+		int32_t newPos = screenStartPos + (int32_t)roundf((float)noteSource.pos * scaleFactor);
 
 		// Make sure that with dividing and rounding, we're not overlapping the previous note - or past the end
 		// of the screen / Clip

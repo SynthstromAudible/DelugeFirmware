@@ -17,10 +17,13 @@ public:
 	/// @param address      The target row.
 	/// @param notes        The notes to paste, from the copied window's start: the clipboard's, borrowed for the apply
 	///                     only (only the inverse is kept).
-	/// @param scaleFactor  Horizontal scale applied to the pasted notes.
-	/// @param screenEndPos End of the pasted region, in ticks.
-	PasteNoteRow(project::NoteRowAddress address, std::span<const Note> notes, float scaleFactor, int32_t screenEndPos)
-	    : address_(address), notes_(notes), scaleFactor_(scaleFactor), screenEndPos_(screenEndPos) {}
+	/// @param scaleFactor    Horizontal scale applied to the pasted notes.
+	/// @param screenStartPos Start of the pasted region, in ticks: where a note at the copied window's start lands.
+	/// @param screenEndPos   End of the pasted region, in ticks.
+	PasteNoteRow(project::NoteRowAddress address, std::span<const Note> notes, float scaleFactor,
+	             int32_t screenStartPos, int32_t screenEndPos)
+	    : address_(address), notes_(notes), scaleFactor_(scaleFactor), screenStartPos_(screenStartPos),
+	      screenEndPos_(screenEndPos) {}
 	/// @return SetRowNotes of the row's notes before; Error::BUG for a row that is gone.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds no notes.
@@ -34,6 +37,7 @@ private:
 	project::NoteRowAddress address_;
 	std::span<const Note> notes_; ///< The clipboard's notes, for the apply only.
 	float scaleFactor_;
+	int32_t screenStartPos_;
 	int32_t screenEndPos_;
 };
 

@@ -730,12 +730,10 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 	// Horizontal encoder button if learn button pressed. Make sure you let the "off" action slide past to the Editor
 	else if (b == X_ENC && on && Buttons::isButtonPressed(deluge::hid::button::LEARN)) {
 		if (Buttons::isShiftButtonPressed()) {
-			(void)deluge::gui::shell_host::note_clipboard().paste_notes(deluge::gui::shell_host::shown_clip_window(),
-			                                                            true);
+			(void)deluge::gui::shell_host::paste_shown_notes(true);
 		}
 		else {
-			(void)deluge::gui::shell_host::note_clipboard().copy_notes(deluge::gui::shell_host::shown_clip_window(),
-			                                                           false);
+			(void)deluge::gui::shell_host::copy_shown_notes();
 		}
 	}
 	else if (b == TEMPO_ENC && isUIModeActive(UI_MODE_AUDITIONING)
@@ -751,8 +749,7 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on) {
 		if (on && Buttons::isShiftButtonPressed() && !isUIModeActiveExclusively(UI_MODE_NOTES_PRESSED)) {
 			if (isNoUIModeActive()) {
 				if (Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT)) {
-					(void)deluge::gui::shell_host::note_clipboard().paste_notes(
-					    deluge::gui::shell_host::shown_clip_window(), false);
+					(void)deluge::gui::shell_host::paste_shown_notes(false);
 				}
 				else {
 					// Zoom to max if we weren't already there...
@@ -1054,12 +1051,11 @@ void InstrumentClipView::modEncoderButtonAction(uint8_t whichModEncoder, bool on
 
 	// Copy / paste uses presses; releases must still reach the sound to stop stutter.
 	if (on && Buttons::isButtonPressed(deluge::hid::button::LEARN)) {
-		deluge::ui::scenes::bind::NoteClipboard& clipboard = deluge::gui::shell_host::note_clipboard();
 		if (Buttons::isShiftButtonPressed()) {
-			(void)clipboard.paste_automation(deluge::gui::shell_host::shown_clip_window(), whichModEncoder);
+			(void)deluge::gui::shell_host::paste_knob_automation(whichModEncoder);
 		}
 		else {
-			(void)clipboard.copy_automation(deluge::gui::shell_host::shown_clip_window(), whichModEncoder);
+			(void)deluge::gui::shell_host::copy_knob_automation(whichModEncoder);
 		}
 	}
 	else {

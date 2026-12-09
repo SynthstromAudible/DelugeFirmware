@@ -2,9 +2,12 @@
 /// @brief `bind::NoteClipboard` and the pattern files: the host's clipboard on the live instrument clip view's synth
 ///        song, each copy's and paste's notes, popups and undo step asserted on literal values that `main`'s
 ///        `InstrumentClipView` gave for the same gestures (frozen before the clipboard moved); the pattern file written
-///        compared byte for byte with the one `main` wrote, and read back over the window, on top and in its own
-///        width; the automation view's editor's clipboard; and the clip view's gestures asserted to reach the port
-///        through a recording fake. On `tests/fixtures/card-pattern.card`.
+///        compared byte for byte with the one `main` wrote, and read back over the window, on top, in its own width
+///        (the clip shortened or lengthened to it), onto a kit's selected drum alone, and as a preview; a kit's rows
+///        pasted each onto its own; the automation view's editor's clipboard; and the clip view's gestures asserted
+///        to reach the port through a recording fake. A paste over a window away from the view's scroll is the port's
+///        own (main pasted only over the shown window), asserted on the notes' arithmetic. On
+///        `tests/fixtures/card-pattern.card`.
 ///
 /// The synth song's rows r1, r2 and r3 are pitches 62, 65 and 69 on pad rows 1, 3 and 5, a square 24 ticks and the
 /// clip 384 long: r1 has notes at 48, 72 and 336, r2 at 120 and 288, r3 at 216, each a square long.
@@ -20,6 +23,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
@@ -241,6 +245,49 @@ std::string read_pat001(PatternScope& scope, uint32_t zoom, host::PatternPaste p
 	                   currentSong->persistentView.xZoom[NAVIGATION_CLIP], clip.loopLength());
 }
 
+/// @return The current clip's notes, the undo steps, the newest's type and whether it is open for more, the zoom and
+///         the clip's length, and the popups @p run saw since the last read.
+std::string clip_state(ne::TwinRun& run) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	const Action* newest = actionLogger.firstAction[BEFORE];
+	std::string popups;
+	for (const std::string& popup : run.popups()) {
+		popups += "[" + popup + "]";
+	}
+	return std::format("{} | {} {} open{} | z{} len{} | {}", fx::notes_of(clip), ne::undo_steps(),
+	                   newest_step_type().value_or(-1), newest != nullptr ? int32_t{newest->openForAdditions} : -1,
+	                   currentSong->persistentView.xZoom[NAVIGATION_CLIP], clip->loopLength(), popups);
+}
+
+/// @brief Set the clip view's square to @p zoom ticks, so its shown window is [0, 16 * @p zoom).
+void zoom_to(uint32_t zoom) {
+	currentSong->persistentView.xZoom[NAVIGATION_CLIP] = zoom;
+}
+
+/// @brief The clip view's shown window written as the pattern file @p path: its selected drum's row alone with
+///        @p selected_drum_only.
+void write_shown(const std::string& path, bool selected_drum_only) {
+	fx::write_document(path, [selected_drum_only](Serializer& w) {
+		host::write_pattern(w, host::shown_clip_window(), selected_drum_only);
+	});
+}
+
+/// @return The pattern file @p path read over the clip view's shown window as @p paste says, and the read's error.
+int32_t read_shown(const char* path, host::PatternPaste paste) {
+	if (StorageManager::openDocumentSynchronously(path, "pattern", "") != Error::NONE) {
+		return -1;
+	}
+	const Error error = host::read_pattern(*activeDeserializer, host::shown_clip_window(), paste);
+	(void)activeDeserializer->closeWriter();
+	StorageManager::releaseDocumentStaging();
+	return static_cast<int32_t>(error);
+}
+
+/// @return The drum on the current kit clip's row @p index.
+Drum* drum_on_row(int32_t index) {
+	return getCurrentInstrumentClip()->noteRows[index].drum;
+}
+
 } // namespace
 
 // clang-format off
@@ -371,6 +418,104 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 		PatternScope scope;
 		expect(read_pat001(scope, 12, {.overwrite = true, .no_scaling = true}))
 		    .to_equal(std::string{"0 | 60:24+24@64 64:72+12@64 | 1 14 | z24 len384"});
+	});
+
+	it("pastes over a window that does not start at the view's scroll, from the window's start", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		bind::NoteClipboard& clipboard = host::note_clipboard();
+
+		expect(clipboard.copy_notes(window(0, 96), false)).to_be_true();
+		expect(clipboard.paste_notes(window(192, 288), true)).to_be_true();
+		// r1's 48 and 72 land at 192 + 48 and 192 + 72; r3's 216, inside the window, is cleared
+		expect(notes()).to_equal(std::string{
+		    "62:48+24@60 62:72+24@60 62:240+24@60 62:264+24@60 62:336+24@60 65:120+24@80 65:288+24@80"});
+	});
+
+	it("pastes a kit's rows each onto its own row, scaled to the window", _ {
+		fx::write_card();
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		bind::NoteClipboard& clipboard = host::note_clipboard();
+
+		zoom_to(12);
+		expect(clipboard.copy_notes(host::shown_clip_window(), false)).to_be_true();
+		zoom_to(24);
+		expect(clipboard.paste_notes(host::shown_clip_window(), true)).to_be_true();
+		expect(clip_state(run))
+		    .to_equal(std::string{"-32768:96+48@60 -32768:144+48@60 -32768:240+48@80 | 1 13 open1 | z24 len384 | "
+		                          "[popup: Notes copied][popup: Notes pasted]"});
+	});
+
+	it("reads a drum's pattern onto the selected drum's row alone, that row's window cleared first", _ {
+		fx::write_card();
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		Kit* const kit = static_cast<Kit*>(getCurrentInstrumentClip()->output);
+
+		kit->select_drum(drum_on_row(0));
+		zoom_to(12);
+		write_shown(std::format("{}/T21DRUM.XML", fx::kDrumPatterns), true);
+		kit->select_drum(drum_on_row(1));
+		zoom_to(24);
+		actionLogger.deleteAllLogs();
+		(void)run.popups();
+
+		expect(read_shown("PATTERNS/RHYTHMIC/DRUM/T21DRUM.XML", {.overwrite = true, .selected_drum_only = true}))
+		    .to_equal(0);
+		// The second row's 120 and 288 cleared, the first row's 48 and 72 pasted onto it doubled
+		expect(clip_state(run))
+		    .to_equal(std::string{"-32768:48+24@60 -32768:72+24@60 -32768:336+24@60 -32768:96+48@60 -32768:144+48@60 "
+		                          "-32768:216+24@100 | 1 14 open0 | z24 len384 | [popup: Notes pasted]"});
+	});
+
+	it("reads a narrower pattern in its own width: the clip shortened to it, the view zoomed to show it", _ {
+		fx::write_card();
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+
+		zoom_to(12);
+		write_shown(std::format("{}/T21W192.XML", fx::kMelodic), false);
+		zoom_to(24);
+		actionLogger.deleteAllLogs();
+		(void)run.popups();
+
+		expect(read_shown("PATTERNS/MELODIC/T21W192.XML", {.overwrite = true, .no_scaling = true})).to_equal(0);
+		expect(clip_state(run))
+		    .to_equal(std::string{"62:48+24@60 62:72+24@60 65:120+24@80 | 2 14 open0 | z12 len192 | "
+		                          "[popup: Notes pasted]"});
+	});
+
+	it("reads a wider pattern in its own width: the clip lengthened to it, the view zoomed to show it", _ {
+		fx::write_card();
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+
+		zoom_to(48);
+		write_shown(std::format("{}/T21W768.XML", fx::kMelodic), false);
+		zoom_to(24);
+		actionLogger.deleteAllLogs();
+		(void)run.popups();
+
+		expect(read_shown("PATTERNS/MELODIC/T21W768.XML", {.overwrite = true, .no_scaling = true})).to_equal(0);
+		expect(clip_state(run))
+		    .to_equal(std::string{"62:48+24@60 62:72+24@60 62:336+24@60 65:120+24@80 65:288+24@80 69:216+24@100 | 2 "
+		                          "14 open0 | z48 len768 | [popup: Notes pasted]"});
+	});
+
+	it("previews a pattern: its step left open for the next, a popup naming the two widths", _ {
+		fx::write_card();
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+
+		zoom_to(12);
+		actionLogger.deleteAllLogs();
+		(void)run.popups();
+
+		expect(read_shown("PATTERNS/MELODIC/PAT001.XML", {.overwrite = true, .preview_only = true})).to_equal(0);
+		expect(clip_state(run))
+		    .to_equal(std::string{"60:12+12@64 62:336+24@60 64:36+6@64 65:288+24@80 69:216+24@100 | 1 14 open1 | z12 "
+		                          "len384 | [popup: 16th-notes -> 32nd-notes]"});
 	});
 
 	it("sends the clip view's LEARN + X pushes to the port: copy, paste, and with CROSS SCREEN a paste on top", _ {

@@ -51,10 +51,15 @@
 #include "util/exceptions.h"
 
 #include <algorithm>
+#include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <limits>
+#include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -71,14 +76,39 @@ constexpr const char* kPatternFileVersion = "0.0.1";
 /// @brief One note in a pattern file: position and length (8 hex digits each), velocity, lift, probability (2 each),
 ///        packed iterance (4), fill (2).
 constexpr int32_t kNoteHexLength = 28;
+/// @brief The most notes a pattern file's row may ask for: as many as a 32-bit allocation could hold.
+constexpr size_t kMostNotesInARow = std::numeric_limits<int32_t>::max() / sizeof(Note);
+
+/// @brief One row's copied notes, owned: allocated once at their count and read as a span. It keeps its count
+///        rather than deriving it from two pointers, which for a 24-byte note is a division the A9 has no instruction
+///        for.
+class NoteRun {
+public:
+	NoteRun() = default;
+	/// @param count How many notes, each value-initialised.
+	explicit NoteRun(size_t count) : notes_(count != 0 ? std::make_unique<Note[]>(count) : nullptr), count_(count) {}
+
+	[[nodiscard]] std::span<Note> notes() { return {notes_.get(), count_}; }
+	[[nodiscard]] std::span<const Note> notes() const { return {notes_.get(), count_}; }
+	/// @brief Keep the first @p count notes alone.
+	void keep_first(size_t count) { count_ = std::min(count_, count); }
+
+private:
+	std::unique_ptr<Note[]> notes_;
+	size_t count_ = 0;
+};
 
 /// @brief One row of copied notes.
 struct CopiedRow {
+	NoteRun notes;                ///< from the copied window's start, each cut at its end
 	int16_t y_display = 0;        ///< the pad row it showed on; 0 for a kit's selected drum copied alone
 	int16_t y_note = 0;           ///< its row's y: a melodic row's pitch
 	int8_t accidental_offset = 0; ///< semitones from the in-scale row it showed beside (an accidental)
-	std::vector<Note> notes;      ///< from the copied window's start, each cut at its end
 };
+#if defined(__arm__)
+// A power of two, so the clipboard's vector of rows sizes, grows and frees itself with shifts, not divisions.
+static_assert(std::has_single_bit(sizeof(CopiedRow)), "CopiedRow's size must stay a power of two");
+#endif
 
 /// @brief The notes clipboard: the rows copied, and the window and scale they were copied from.
 struct CopiedNotes {
@@ -134,7 +164,7 @@ void write_pattern_file(Serializer& writer, const CopiedNotes& notes) {
 	writer.writeArrayStart("noteRows");
 	for (const CopiedRow& row : notes.rows) {
 		writer.writeOpeningTagBeginning("noteRow");
-		writer.writeAttribute("numNotes", static_cast<int32_t>(row.notes.size()));
+		writer.writeAttribute("numNotes", static_cast<int32_t>(row.notes.notes().size()));
 		writer.writeAttribute("yNote", row.y_note);
 		writer.writeAttribute("yDisplay", row.y_display);
 		writer.insertCommaIfNeeded();
@@ -142,7 +172,7 @@ void write_pattern_file(Serializer& writer, const CopiedNotes& notes) {
 		writer.printIndents();
 		writer.writeTagNameAndSeperator("noteDataWithSplitProb");
 		writer.write("\"0x");
-		for (Note note : row.notes) {
+		for (Note note : row.notes.notes()) {
 			char buffer[9];
 			intToHex(note.pos, buffer);
 			writer.write(buffer);
@@ -166,8 +196,9 @@ void write_pattern_file(Serializer& writer, const CopiedNotes& notes) {
 	writer.writeClosingTag("pattern");
 }
 
-/// @brief A pattern file's notes: one row's hex note data, read into @p row up to the count its `numNotes` gave.
-void read_note_data(Deserializer& reader, CopiedRow& row, size_t allotted) {
+/// @brief A pattern file's notes: one row's hex note data, read into @p notes from @p filled on, which it advances;
+///        notes past the span's end are read and dropped.
+void read_note_data(Deserializer& reader, std::span<Note> notes, size_t& filled) {
 	if (!reader.prepareToReadTagOrAttributeValueOneCharAtATime()) {
 		return;
 	}
@@ -177,10 +208,10 @@ void read_note_data(Deserializer& reader, CopiedRow& row, size_t allotted) {
 	}
 	// The whole value is consumed; notes past the count `numNotes` gave (or with none given) are dropped.
 	while (char const* hex = reader.readNextCharsOfTagOrAttributeValue(kNoteHexLength)) {
-		if (row.notes.size() >= allotted) {
+		if (filled >= notes.size()) {
 			continue;
 		}
-		Note note;
+		Note& note = notes[filled++];
 		note.pos = static_cast<int32_t>(hexToIntFixedLength(hex, 8));
 		note.length = static_cast<int32_t>(hexToIntFixedLength(&hex[8], 8));
 		note.velocity = hexToIntFixedLength(&hex[16], 2);
@@ -192,7 +223,6 @@ void read_note_data(Deserializer& reader, CopiedRow& row, size_t allotted) {
 		note.probability = hexToIntFixedLength(&hex[20], 2);
 		note.iterance = project::Iterance::from_packed(hexToIntFixedLength(&hex[22], 4));
 		note.fill = hexToIntFixedLength(&hex[26], 2);
-		row.notes.push_back(note);
 	}
 }
 
@@ -204,13 +234,14 @@ void read_note_rows(Deserializer& reader, std::vector<CopiedRow>& rows) {
 			continue;
 		}
 		CopiedRow& row = rows.emplace_back();
-		size_t allotted = 0;
+		size_t filled = 0;
 		while (*(tag = reader.readNextTagOrAttributeName())) {
 			if (!std::strcmp(tag, "numNotes")) {
-				// The file is untrusted: a repeated count starts the row again, and a count below one allots none.
+				// The file is untrusted: a repeated count starts the row again, and a count below one allots none. A
+				// count too large to allocate fails as the allocation, out of memory.
 				const int32_t count = reader.readTagOrAttributeValueInt();
-				row.notes.clear();
-				allotted = count > 0 ? static_cast<size_t>(count) : 0;
+				row.notes = NoteRun(count > 0 ? std::min(static_cast<size_t>(count), kMostNotesInARow) : 0);
+				filled = 0;
 			}
 			else if (!std::strcmp(tag, "yNote")) {
 				row.y_note = static_cast<int16_t>(reader.readTagOrAttributeValueInt());
@@ -219,9 +250,10 @@ void read_note_rows(Deserializer& reader, std::vector<CopiedRow>& rows) {
 				row.y_display = static_cast<int16_t>(reader.readTagOrAttributeValueInt());
 			}
 			else if (!std::strcmp(tag, "noteDataWithSplitProb")) {
-				read_note_data(reader, row, allotted);
+				read_note_data(reader, row.notes.notes(), filled);
 			}
 		}
+		row.notes.keep_first(filled);
 	}
 }
 
@@ -390,8 +422,11 @@ private:
 	void copy_rows(InstrumentClip& clip, bind::ClipWindow window, bool selected_drum_only) {
 		Kit* const kit = kit_of(clip);
 		const bool auditioned_only = gui::ui::note_edit::auditioned_count() > 0;
-		for (int32_t i = 0; i < std::ssize(clip.noteRows); i++) {
-			NoteRow& row = clip.noteRows[i];
+		// Walked with a counter: sizing the rows' vector would divide by a row's size, which the A9 has no instruction
+		// for.
+		int32_t i = -1;
+		for (NoteRow& row : clip.noteRows) {
+			i++;
 			int32_t y_display = 0;
 			int32_t accidental_offset = 0;
 			if (kit != nullptr) {
@@ -421,17 +456,18 @@ private:
 				continue;
 			}
 			CopiedRow& copied =
-			    notes_.rows.emplace_back(CopiedRow{.y_display = static_cast<int16_t>(y_display),
+			    notes_.rows.emplace_back(CopiedRow{.notes = NoteRun(static_cast<size_t>(past - first)),
+			                                       .y_display = static_cast<int16_t>(y_display),
 			                                       .y_note = static_cast<int16_t>(row.y()),
 			                                       .accidental_offset = static_cast<int8_t>(accidental_offset)});
-			copied.notes.reserve(past - first);
+			std::span<Note> out = copied.notes.notes();
 			for (int32_t n = first; n < past; n++) {
 				const Note& source = row.notes[n];
-				Note note = source;
+				Note& note = out[n - first];
+				note = source;
 				note.pos = source.pos - window.start;
 				// The tail past the window's end is not copied.
 				note.length = std::min(source.length, window.end - source.pos);
-				copied.notes.push_back(note);
 			}
 		}
 	}
@@ -479,22 +515,39 @@ private:
 		}
 
 		if (Kit* const kit = kit_of(*clip)) {
+			// The clip's rows are found by walking on from the last one found (the copied rows run bottom to top, so
+			// it is one pass); its row count, a division the A9 has no instruction for, is never needed.
+			auto cursor = clip->noteRows.begin();
+			int32_t cursor_index = 0;
+			const auto row_at = [&](int32_t index) -> NoteRow* {
+				if (index < cursor_index) {
+					cursor = clip->noteRows.begin();
+					cursor_index = 0;
+				}
+				while (cursor_index < index && cursor != clip->noteRows.end()) {
+					++cursor;
+					++cursor_index;
+				}
+				return cursor != clip->noteRows.end() ? &*cursor : nullptr;
+			};
 			for (const CopiedRow& copied : notes_.rows) {
-				int32_t index = copied.y_display + clip->yScroll;
+				const int32_t index = copied.y_display + clip->yScroll;
 				if (index < 0) {
 					continue;
 				}
-				if (index >= std::ssize(clip->noteRows)) {
+				NoteRow* target = row_at(index);
+				if (target == nullptr) {
 					break;
 				}
 				if (drum_alone) {
 					// The selected drum's row: its place in the kit's drums is not its place in the clip's rows.
 					Drum* const selected = kit->selected_drum();
-					if (selected == nullptr || clip->getNoteRowForDrum(selected, &index) == nullptr) {
+					target = selected != nullptr ? clip->getNoteRowForDrum(selected) : nullptr;
+					if (target == nullptr) {
 						break;
 					}
 				}
-				const std::optional<project::NoteRowAddress> row = bridge::address_of(*clip, clip->noteRows[index]);
+				const std::optional<project::NoteRowAddress> row = bridge::address_of(*clip, *target);
 				if (!row) {
 					continue;
 				}
@@ -504,7 +557,7 @@ private:
 						return out_of_memory();
 					}
 				}
-				if (!paste_row(ctx, *row, copied, scale_factor, end, step)) {
+				if (!paste_row(ctx, *row, copied, scale_factor, start, end, step)) {
 					return out_of_memory();
 				}
 			}
@@ -526,7 +579,7 @@ private:
 					return out_of_memory();
 				}
 				const std::optional<project::NoteRowAddress> row = bridge::address_of(*clip, *target);
-				if (row && !paste_row(ctx, *row, copied, scale_factor, end, step)) {
+				if (row && !paste_row(ctx, *row, copied, scale_factor, start, end, step)) {
 					return out_of_memory();
 				}
 			}
@@ -544,10 +597,10 @@ private:
 		return true;
 	}
 
-	/// @brief @p copied pasted onto @p row in @p step.
+	/// @brief @p copied pasted onto @p row over [@p start, @p end) in @p step.
 	static bool paste_row(edits::Context& ctx, project::NoteRowAddress row, const CopiedRow& copied, float scale_factor,
-	                      int32_t end, Action* step) {
-		edits::PasteNoteRow edit{row, copied.notes, scale_factor, end};
+	                      int32_t start, int32_t end, Action* step) {
+		edits::PasteNoteRow edit{row, copied.notes.notes(), scale_factor, start, end};
 		return edits::apply(ctx, edit, step) == Error::NONE;
 	}
 
@@ -621,13 +674,18 @@ private:
 	return clipboard;
 }
 
-/// @brief Where `note_clipboard()` sends its calls: the host's, or a spec's recording fake.
+/// @brief Where the clip view's gestures below send their calls: the host's, or a spec's recording fake. Only the UI
+///        tier reads it, so it sits in SDRAM.
 PLACE_SDRAM_BSS constinit bind::NoteClipboard* routed = nullptr;
+
+[[nodiscard]] bind::NoteClipboard& gestures() {
+	return routed != nullptr ? *routed : host();
+}
 
 } // namespace
 
 bind::NoteClipboard& note_clipboard() {
-	return routed != nullptr ? *routed : host();
+	return host();
 }
 
 void route_note_clipboard(bind::NoteClipboard* clipboard) {
@@ -639,6 +697,22 @@ bind::ClipWindow shown_clip_window() {
 	return {.clip = {.clip_id = clip != nullptr ? clip->id() : 0},
 	        .start = instrumentClipView.getPosFromSquare(0),
 	        .end = instrumentClipView.getPosFromSquare(kDisplayWidth)};
+}
+
+bool copy_shown_notes() {
+	return gestures().copy_notes(shown_clip_window(), false);
+}
+
+bool paste_shown_notes(bool overwrite) {
+	return gestures().paste_notes(shown_clip_window(), overwrite);
+}
+
+bool copy_knob_automation(uint8_t mod_encoder) {
+	return gestures().copy_automation(shown_clip_window(), mod_encoder);
+}
+
+bool paste_knob_automation(uint8_t mod_encoder) {
+	return gestures().paste_automation(shown_clip_window(), mod_encoder);
 }
 
 void write_pattern(Serializer& writer, bind::ClipWindow window, bool selected_drum_only) {

@@ -1,9 +1,9 @@
 #pragma once
 
 /// @file
-/// @brief The clipboard's host (`bind::NoteClipboard`), and what the legacy callers reach of it: the pattern files'
-///        write and read (`document_jobs.cpp`, `storage_manager.cpp`), the clear a pattern visit without scaling
-///        starts each pattern from (`pattern_loader.cpp`), and the automation editor's own clipboard.
+/// @brief The clipboard's host (`bind::NoteClipboard`), and what the legacy callers reach of it: the clip view's
+///        gestures, the pattern files' write (`document_jobs.cpp`) and read, and the clear a pattern visit without
+///        scaling starts each pattern from (both `pattern_loader.cpp`), and the automation editor's own clipboard.
 ///
 /// The host holds three clipboards: the notes (which a pattern file is written from and read into), the automation
 /// the clip view's knobs copy, and the automation the automation view's editor copies; each copy replaces only its own.
@@ -30,10 +30,22 @@ struct PatternPaste {
 
 /// @brief The host's clipboard port.
 [[nodiscard]] deluge::ui::scenes::bind::NoteClipboard& note_clipboard();
-/// @brief Send `note_clipboard()` to @p clipboard instead of the host's, for specs, which record what the clip view's
-///        gestures ask. Nothing outside a spec calls this.
+/// @brief Send the clip view's gestures below to @p clipboard instead of the host's, for specs, which record what
+///        the gestures ask. Nothing outside a spec calls this.
 /// @param clipboard The clipboard, or null to put the host's back.
 void route_note_clipboard(deluge::ui::scenes::bind::NoteClipboard* clipboard);
+
+/// @brief LEARN + X: the clip view's shown window copied (`NoteClipboard::copy_notes`, every row).
+bool copy_shown_notes();
+/// @brief SHIFT + LEARN + X, or with CROSS SCREEN on top: the clipboard pasted over the clip view's shown window
+///        (`NoteClipboard::paste_notes`), its notes first cleared when @p overwrite.
+bool paste_shown_notes(bool overwrite);
+/// @brief LEARN + a gold knob's push: that knob's automation over the shown window copied
+///        (`NoteClipboard::copy_automation`).
+bool copy_knob_automation(uint8_t mod_encoder);
+/// @brief SHIFT + LEARN + a gold knob's push: the knob clipboard pasted onto that knob's param over the shown window
+///        (`NoteClipboard::paste_automation`).
+bool paste_knob_automation(uint8_t mod_encoder);
 
 /// @return The current clip's window as the instrument clip view shows it: its first and past-the-last columns' ticks.
 [[nodiscard]] deluge::ui::scenes::bind::ClipWindow shown_clip_window();

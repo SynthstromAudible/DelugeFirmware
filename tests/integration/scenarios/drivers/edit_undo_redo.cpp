@@ -3131,7 +3131,7 @@ void clipClearTarget(Song* song) {
 			copied.setLength(1);
 			copied.setVelocity(64);
 			copied.setProbability(deluge::project::kProbabilityValueCount);
-			deluge::edits::PasteNoteRow paste{*address, {&copied, 1}, 1.0f, clip->loopLength()};
+			deluge::edits::PasteNoteRow paste{*address, {&copied, 1}, 1.0f, 0, clip->loopLength()};
 			check(apply_checked(ctx, paste, paste_step) == Error::NONE, "drum paste-clear: the paste applies");
 			check(newest_step_by_edits(), "drum paste-clear: the step holds Edits' inverses, no note record");
 			revert_checked(BEFORE, false, false);
@@ -4300,8 +4300,8 @@ std::vector<std::pair<int32_t, int32_t>> clipNotes(InstrumentClip* clip) {
 	return out;
 }
 
-// The clipboard host's copy and paste: a melodic clip's screen copied from its scroll to its end, and pasted over half
-// that width (the notes scaled to half), one NOTES_PASTE step that undo takes back and redo puts back.
+// The clipboard host's copy and paste: a melodic clip's whole length copied, and pasted over its first half (the notes
+// scaled to half), one NOTES_PASTE step that undo takes back and redo puts back.
 void pasteTarget(Song* song) {
 	InstrumentClip* clip = nullptr;
 	for (Clip* cl : song->live.clips.session_clips) {
@@ -4318,19 +4318,15 @@ void pasteTarget(Song* song) {
 		std::fprintf(io.out, "# no-melodic-clip-with-notes-for-paste\n");
 		return;
 	}
-	// NoteRow::paste places from the clip view's scroll, so the windows start there.
-	const int32_t xScroll = song->persistentView.xScroll[NAVIGATION_CLIP];
-	const int32_t width = clip->loopLength() - xScroll;
-	if (xScroll < 0 || width < 2) {
-		std::fprintf(io.out, "# paste-xscroll-out-of-range\n");
+	const int32_t width = clip->loopLength();
+	if (width < 2) {
+		std::fprintf(io.out, "# paste-clip-too-short\n");
 		return;
 	}
 	std::fprintf(io.out, "# target paste\n");
 	song->setCurrentClip(clip);
-	const deluge::ui::scenes::bind::ClipWindow copied{
-	    .clip = {.clip_id = clip->id()}, .start = xScroll, .end = xScroll + width};
-	const deluge::ui::scenes::bind::ClipWindow pasted{
-	    .clip = copied.clip, .start = xScroll, .end = xScroll + width / 2};
+	const deluge::ui::scenes::bind::ClipWindow copied{.clip = {.clip_id = clip->id()}, .start = 0, .end = width};
+	const deluge::ui::scenes::bind::ClipWindow pasted{.clip = copied.clip, .start = 0, .end = width / 2};
 
 	deluge::ui::scenes::bind::NoteClipboard& clipboard = deluge::gui::shell_host::note_clipboard();
 	check(clipboard.copy_notes(copied, false), "paste: the host copies the window");
