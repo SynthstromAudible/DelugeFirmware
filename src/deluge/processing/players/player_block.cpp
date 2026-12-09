@@ -222,6 +222,11 @@ void forEachPlayer(::Song& song, Visit visit) {
 			visit(audio.track_player(), own_sets(*output), clip, nullptr, [&] { audio.bindPlayer(); });
 		}
 	}
+	// The sample preview's drum, on its own params
+	if (AudioEngine::sampleForPreview != nullptr) {
+		visit(AudioEngine::sampleForPreview->player(), AudioEngine::paramManagerForSamplePreview, nullptr, nullptr,
+		      [] { AudioEngine::bindPreviewPlayer(); });
+	}
 }
 
 /// Call @p visit with each instrument's expression player and the clip it should play (its active instrument clip).

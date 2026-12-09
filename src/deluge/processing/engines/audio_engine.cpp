@@ -24,6 +24,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/fx/chain_inputs.h"
 #include "model/project_bridge/param_reads.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/staged_repeat.h"
 #include "processing/players/player_block.h"
 #include "util/notify.h"
@@ -615,6 +616,8 @@ void init() {
 	// render reads
 	sampleForPreview->routingRecord().side_chain_send = deluge::project::SoundRouting::kFullSend;
 	sampleForPreview->applyRouting();
+	(void)deluge::modulation::publishParamManager(*paramManagerForSamplePreview);
+	bindPreviewPlayer(); // the render reads the preview from its player
 
 	// Before the first render reads it.
 	voiceBudget.configure(deluge_cycle_hz(), DELUGE_VOICE_BUDGET_PERCENT);
@@ -1545,6 +1548,9 @@ void renderSamplePreview(size_t numSamples) { // Previewing sample
 	std::span reverbBuffer{reverbMemory.data(), numSamples};
 
 	if (deluge::gui::ui::samplePreviewUIOpen()) {
+		if (!sampleForPreview->player().bound()) {
+			deluge::players::noteManagerRead(deluge::players::ManagerReadSite::Preview); // its manager's values, then
+		}
 
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithThreeMainThings* modelStack = setupModelStackWithThreeMainThingsButNoNoteRow(
@@ -2081,11 +2087,17 @@ PreviewVolume PreviewVolume::neutral() {
 	};
 }
 
+void bindPreviewPlayer() {
+	// Afresh: a bind to the set it already plays keeps its values, and the levels were written as bases
+	deluge::players::bindTo(sampleForPreview->player(), nullptr, false, {});
+	deluge::players::bindTo(sampleForPreview->player(), paramManagerForSamplePreview, false, {});
+}
+
 void soundPreview(PreviewVolume const& volume) {
 	// Adopt the volume of the instrument / kit-row the sample will be loaded into, so the preview sounds the same
 	// before and after selecting it (issue #1591). The song master volume is applied downstream in renderSongFX().
 	PatchedParamSet* previewParams = paramManagerForSamplePreview->getPatchedParamSet();
-	// As bases: the preview has no player (until P5-4a2c3), and a set no player plays shows its bases
+	// As bases, which its player is bound to again below: the preview has no clip, so its player plays its bases
 	const auto setLevel = [&](int32_t p, int32_t value) {
 		previewParams->params[p].setBase(*previewParams->docForParam(p), value);
 	};
@@ -2103,6 +2115,13 @@ void soundPreview(PreviewVolume const& volume) {
 	// The volume post FX (kVolumePostFX) is a Sound-level param with no patch cables on the preview drum, so its final
 	// value won't update on its own - recompute it before we note-on. The volume (kVolume) is per-voice and is picked
 	// up when the new voice is patched during noteOn().
+	// The levels just written, published (no walk of the song reaches the preview's params) and bound afresh in the
+	// player the render reads
+	(void)deluge::modulation::publishParamManager(*paramManagerForSamplePreview);
+	{
+		AudioExcludedSection section;
+		bindPreviewPlayer();
+	}
 	sampleForPreview->recalculatePatchingToParam(
 	    deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolumePostFX), paramManagerForSamplePreview);
 

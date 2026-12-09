@@ -254,11 +254,11 @@ public:
 	Sound();
 	/// @brief What this sound plays, held for the render: bound to its playing clip's (or row's) set, or its track set.
 	[[nodiscard]] deluge::players::SoundPlayer& player() { return player_; }
-	/// @brief What this sound plays from: on the render, its player when it plays @p manager's sets; else (the
-	///        interaction tier, whose routing is the model's now, or no player playing it: counted) @p manager's reads,
-	///        whose values are the player's where one plays the sets.
+	/// @brief What this sound plays from: on the render, its player when bound (to its playing clip's or row's sets, or
+	///        its clipless set); else (the interaction tier, whose routing is the model's now, or no player bound:
+	///        counted) @p manager's reads, whose values are the player's where one plays the sets.
 	[[nodiscard]] const deluge::players::ParamReads& reads(const deluge::players::ManagerReads& manager) const {
-		if (deluge::players::onRenderTier() && player_.plays(manager.manager())) {
+		if (deluge::players::onRenderTier() && player_.bound()) {
 			return player_;
 		}
 		deluge::players::noteManagerRead(deluge::players::ManagerReadSite::SoundFallback);

@@ -7558,6 +7558,20 @@ void previewLevelsFromBasesTarget(Song* /*song*/) {
 	      "preview-levels-from-bases: the post-FX volume is the preview's base and what it shows");
 	check(params.docForParam(local)->current_value == -0x05000000 && players::shownValue(params, local) == -0x05000000,
 	      "preview-levels-from-bases: the local volume is the preview's base and what it shows");
+	// The render reads the preview from its player, never its manager, and the player plays the levels given
+	const players::ManagerReads manager{*AudioEngine::paramManagerForSamplePreview};
+	const auto soundFallbacks = [] {
+		return players::playerManagerReadsBy[std::to_underlying(players::ManagerReadSite::SoundFallback)];
+	};
+	const uint32_t before = soundFallbacks();
+	deluge::memory::noteRenderBlock(true);
+	const players::ParamReads& reads = AudioEngine::sampleForPreview->reads(manager);
+	const int32_t playedPostFx = reads.patched(postFx);
+	deluge::memory::noteRenderBlock(false);
+	check(&reads == static_cast<const players::ParamReads*>(&AudioEngine::sampleForPreview->player())
+	          && soundFallbacks() == before,
+	      "preview-levels-from-bases: the render reads the preview from its player");
+	check(playedPostFx == 0x1A000000, "preview-levels-from-bases: the preview's player plays the level it was given");
 }
 
 // A quantized stutter ended on a playing sound: its rate returns, as the lane's base, to where it was before the
