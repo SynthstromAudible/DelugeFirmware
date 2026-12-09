@@ -16,6 +16,8 @@
 #include "project/timeline_limits.h"
 #include "ui/gfx/grid/exp_table.h"
 #include "ui/scenes/automation/value_scale.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
@@ -103,7 +105,20 @@ std::optional<services::EditPress> last_held(const services::NoteEditSession& se
 // ---- the timeline ----
 
 void AutomationScene::sync_timeline() {
-	if (ports_ == nullptr || ports_->clips == nullptr) {
+	if (ports_ == nullptr) {
+		return;
+	}
+	if (context_.caps().timeline == Timeline::Arrangement) {
+		// The arrangement has no triplets view.
+		timeline_.supports_triplets = false;
+		if (ports_->arrangement != nullptr) {
+			const bind::ArrangementNavigation nav = ports_->arrangement->navigation();
+			timeline_.adopt(bind::ClipNavigation{.x_scroll = nav.x_scroll, .x_zoom = nav.x_zoom});
+		}
+		return;
+	}
+	timeline_.supports_triplets = true;
+	if (ports_->clips == nullptr) {
 		return;
 	}
 	if (const std::optional<bind::ClipNavigation> nav = ports_->clips->clip_navigation()) {
@@ -112,9 +127,31 @@ void AutomationScene::sync_timeline() {
 }
 
 void AutomationScene::publish_timeline() {
-	if (ports_ != nullptr && ports_->clip_writes != nullptr) {
+	if (ports_ == nullptr) {
+		return;
+	}
+	if (context_.caps().timeline == Timeline::Arrangement) {
+		if (ports_->arrangement != nullptr && ports_->arrangement_scroll != nullptr) {
+			bind::ArrangementNavigation nav = ports_->arrangement->navigation();
+			nav.x_scroll = timeline_.x_scroll;
+			nav.x_zoom = timeline_.x_zoom;
+			ports_->arrangement_scroll->set_navigation(nav);
+		}
+		return;
+	}
+	if (ports_->clip_writes != nullptr) {
 		ports_->clip_writes->set_clip_navigation(timeline_.x_scroll, timeline_.x_zoom);
 	}
+}
+
+bind::TimelineLimits AutomationScene::timeline_limits() const {
+	if (context_.caps().timeline == Timeline::Arrangement) {
+		const bind::ArrangementRows* rows = ports_ != nullptr ? ports_->arrangement : nullptr;
+		return rows != nullptr ? bind::TimelineLimits{.max_length = static_cast<uint32_t>(rows->length()),
+		                                              .max_zoom = rows->max_zoom()}
+		                       : bind::TimelineLimits{};
+	}
+	return facts() != nullptr ? facts()->timeline_limits(context_.clip) : bind::TimelineLimits{};
 }
 
 int32_t AutomationScene::column_width(uint8_t x, int32_t length) const {
@@ -485,7 +522,7 @@ Result AutomationScene::x_enc_button(bool on, const UiContext& ctx) {
 	         && !(pressed && !s->auditioning() && !held_x)) {
 		// SHIFT: the clip zoomed out to its whole length, or once there, doubled.
 		if (idle_now && context_.clip) {
-			if (timeline_.zoom_to_max(facts() != nullptr ? facts()->timeline_limits(context_.clip).max_zoom : 0)) {
+			if (timeline_.zoom_to_max(timeline_limits().max_zoom)) {
 				publish_timeline();
 				show_zoom_level();
 			}
@@ -542,8 +579,7 @@ Result AutomationScene::editor_horizontal(int8_t offset, const UiContext& ctx) {
 	if (context_.kind == ContextKind::AudioClip && no_mode && ctx.held.has(ButtonId::XEnc) && ctx.shift) {
 		return audio_length_without_stretch(offset);
 	}
-	const bind::TimelineLimits limits =
-	    facts() != nullptr ? facts()->timeline_limits(context_.clip) : bind::TimelineLimits{};
+	const bind::TimelineLimits limits = timeline_limits();
 	if (x_holding_) {
 		if (!pressed && timeline_.zoom(offset, limits.max_zoom, ctx.now_ms) == timeline::ZoomOutcome::Zoomed) {
 			publish_timeline();

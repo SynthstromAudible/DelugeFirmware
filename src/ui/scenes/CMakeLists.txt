@@ -169,6 +169,7 @@ add_library(deluge_ui_scenes STATIC
     automation/automation_scene.cpp
     automation/param_gestures.cpp
     automation/walk.cpp
+    automation/arrangement.cpp
     automation/present_grid.cpp
     automation/present_oled.cpp
     performance/performance_gestures.cpp

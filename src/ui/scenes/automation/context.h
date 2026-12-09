@@ -18,6 +18,19 @@ enum class ContextKind : uint8_t { InstrumentClip, AudioClip, Arrangement };
 enum class Mode : uint8_t { Overview, Param, Note };
 enum class SidebarKind : uint8_t { Clip, AudioClip, Tracks };
 enum class Timeline : uint8_t { Clip, Arrangement };
+/// @brief What the vertical encoder moves.
+enum class Vertical : uint8_t {
+	ClipRows, ///< an instrument clip's rows; with Y_ENC its key, with SHIFT its colours
+	Nothing,  ///< nothing: the lanes have no rows
+	SongKey,  ///< with Y_ENC held, the song transposed; else nothing
+};
+/// @brief What CROSS_SCREEN does.
+enum class CrossScreen : uint8_t {
+	NoteEditorWrap, ///< the note editor's wrap editing; the overview and the param editor refuse it
+	Follow,         ///< the follow mode, the screen following the play cursor
+};
+/// @brief Where SELECT's push opens the menu.
+enum class MenuRoot : uint8_t { Clip, Song };
 /// @brief Where a button leaves to.
 enum class Leave : uint8_t {
 	InstrumentClip,
@@ -39,6 +52,11 @@ struct Capabilities {
 	Leave keyboard_button = Leave::Refused;
 	Leave clip_button = Leave::InstrumentClip;
 	Leave session_button = Leave::SessionOrArranger;
+	Vertical vertical = Vertical::ClipRows;
+	CrossScreen cross_screen = CrossScreen::NoteEditorWrap;
+	MenuRoot menu_root = MenuRoot::Clip;
+	/// AFFECT ENTIRE lit whatever the owner: the knobs stand on the whole song.
+	bool affect_entire_lit = false;
 	bool operator==(const Capabilities&) const = default;
 };
 
@@ -55,12 +73,17 @@ inline constexpr std::array<Capabilities, 3> kCapabilities{{
      .length_arms = true,
      .keyboard_button = Leave::Refused,
      .clip_button = Leave::AudioClip,
-     .session_button = Leave::SessionOrArranger},
+     .session_button = Leave::SessionOrArranger,
+     .vertical = Vertical::Nothing},
     {.sidebar = SidebarKind::Tracks,
      .timeline = Timeline::Arrangement,
      .keyboard_button = Leave::Performance,
      .clip_button = Leave::Arranger,
-     .session_button = Leave::Arranger},
+     .session_button = Leave::Arranger,
+     .vertical = Vertical::SongKey,
+     .cross_screen = CrossScreen::Follow,
+     .menu_root = MenuRoot::Song,
+     .affect_entire_lit = true},
 }};
 
 [[nodiscard]] constexpr const Capabilities& capabilities(ContextKind kind) {

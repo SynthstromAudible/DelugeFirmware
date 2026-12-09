@@ -45,7 +45,9 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/shell.h"
+#include "ui/widgets/core/led_frame.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <format>
 #include <memory>
@@ -398,6 +400,7 @@ public:
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		diff::Frame out = live_.frame(at_ms);
 		draw_range_ends(out);
+		draw_auditioned_track(out);
 		if (blank_over_view_ && getCurrentUI() != getRootUI()) {
 			// A UI over the view is the shared shell's guest on every side: the menu and browser specs compare it.
 			out.oled = session::kUiOverView;
@@ -413,20 +416,32 @@ private:
 	///        leaves them drawn while the range lasts. The frame's own render draws the screen afresh, which shows the
 	///        knobs' single value; this redraws it as the device shows it, through the view's own drawing.
 	static void draw_range_ends(diff::Frame& out) {
-		if (getCurrentUI() != &automationView || automationView.onArrangerView || !automationView.inAutomationEditor()
+		if (getCurrentUI() != &automationView || !automationView.inAutomationEditor()
 		    || !automationView.multiPadPressSelected) {
 			return;
 		}
+		// The song's own lane on the arrangement's timeline, or the clip's lane on the clip's.
+		const bool song = automationView.onArrangerView;
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* const stack = currentSong->setupModelStackWithCurrentClip(memory);
-		ModelStackWithAutoParam* const param =
-		    automationView.getModelStackWithParamForClip(stack, getCurrentClip(), false);
+		ModelStackWithAutoParam* param = nullptr;
+		if (song) {
+			ModelStackWithThreeMainThings* const three = currentSong->setupModelStackWithSongAsTimelineCounter(memory);
+			param = currentSong->selectedParam
+			            ? currentSong->getModelStackWithParam(three, currentSong->selectedParam->target)
+			            : nullptr;
+		}
+		else {
+			param = automationView.getModelStackWithParamForClip(stack, getCurrentClip(), false);
+		}
 		if (param == nullptr || param->autoParam == nullptr) {
 			return;
 		}
-		const int32_t length = automationView.getEffectiveLength(stack);
-		const int32_t scroll = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
-		const uint32_t zoom = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
+		const int32_t length =
+		    song ? static_cast<int32_t>(arrangerView.getMaxLength()) : automationView.getEffectiveLength(stack);
+		const int32_t navigation = song ? NAVIGATION_ARRANGEMENT : NAVIGATION_CLIP;
+		const int32_t scroll = currentSong->persistentView.xScroll[navigation];
+		const uint32_t zoom = currentSong->persistentView.xZoom[navigation];
 		const int32_t right = automationView.rightPadSelectedX;
 		if (length <= 0 || automationView.getPosFromSquare(right, scroll, zoom) > length) {
 			return;
@@ -440,6 +455,23 @@ private:
 		const int32_t right_knob = automationView.getAutomationParameterKnobPos(param, right_pos) + kOffset;
 		deluge::hid::display::OLED::clearMainImage();
 		automationView.renderDisplay(left_knob, right_knob);
+		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
+	}
+
+	/// @brief An arrangement row's audition held: the view draws its track's type and name at the press and leaves them
+	///        drawn while the hold lasts. The frame's own render draws the current clip's output afresh; this redraws
+	///        the screen as the device shows it, through the view's own drawing.
+	static void draw_auditioned_track(diff::Frame& out) {
+		if (getCurrentUI() != &automationView || !automationView.onArrangerView
+		    || !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
+			return;
+		}
+		::Output* const output = arrangerView.outputsOnScreen[arrangerView.yPressedEffective];
+		if (output == nullptr) {
+			return;
+		}
+		deluge::hid::display::OLED::clearMainImage();
+		view.displayOutputName(output, false);
 		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
 	}
 
@@ -520,6 +552,8 @@ public:
 		// sees the view's slot.
 		setRootUILowLevel(&automationView);
 		const bool arrangement = rig_.kind == SongKind::ARRANGEMENT;
+		// The host's arms that ask the root whether it shows the arrangement read the view the scene stands for.
+		automationView.onArrangerView = arrangement;
 		Clip* const current = currentSong->getCurrentClip();
 		// The knobs on the context's owner, as the view's opening points them.
 		if (arrangement) {
@@ -547,6 +581,20 @@ public:
 		shell_.init(deluge::ui::shell::SceneId{deluge::ui::scenes::automation::kAutomationSceneKind, 0});
 		shell_.tick(epoch_ms_);
 		popups_.clear();
+	}
+
+	/// @brief The arrangement context opened again on the song as it stands, as the arranger's CLIP opens it after
+	///        the arranger beneath has changed the tracks.
+	void reopen_arrangement(uint32_t case_ms) {
+		Clip* const current = currentSong->getCurrentClip();
+		scene().reset();
+		scene().open(
+		    deluge::ui::scenes::bind::AutomationEntry{.from =
+		                                                  deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT},
+		    current != nullptr ? std::optional{deluge::project::ClipAddress{.clip_id = current->id()}} : std::nullopt,
+		    &currentSong->project);
+		shell_.init(deluge::ui::shell::SceneId{deluge::ui::scenes::automation::kAutomationSceneKind, 0});
+		shell_.tick(epoch_ms_ + case_ms);
 	}
 
 	void feed(const diff::Step& s, uint32_t case_ms) override {
@@ -734,11 +782,25 @@ private:
 		}
 	}
 
-	/// @brief The owned LEDs the shell left lit on the fake board.
+	/// @brief The owned LEDs the shell left lit on the fake board, a blink the scene declares marked as one.
 	[[nodiscard]] std::string scene_owned_leds() const {
 		const std::string state = fake_.state();
 		const auto& by_button = deluge::ui::scenes::deluge_profile().led_by_button;
+		// The LEDs the scene declares blinking, which the surface shows lit or dark by the blink's phase.
+		deluge::ui::widgets::core::LedFrame declared;
+		declared.begin(0);
+		scene().leds(declared);
+		const auto blinking = [&](ButtonId b) {
+			using Kind = deluge::ui::widgets::core::LedState::Kind;
+			return std::ranges::any_of(declared.entries(), [&](const auto& entry) {
+				return entry.first == static_cast<deluge::ui::widgets::core::LedId>(b)
+				       && (entry.second.kind == Kind::Blink || entry.second.kind == Kind::Shared);
+			});
+		};
 		return owned_leds([&](ButtonId b) -> char {
+			if (blinking(b)) {
+				return '*';
+			}
 			const auto i = static_cast<size_t>(b);
 			if (i >= by_button.size() || by_button[i] < 0) {
 				return 0;

@@ -8,10 +8,12 @@
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/views/oled/value_editor.h"
+#include "ui/widgets/oled/misc.h"
 
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace deluge::ui::scenes::automation {
 
@@ -21,6 +23,22 @@ std::string_view text(l10n::String id) {
 	return text_lookup(static_cast<uint16_t>(id));
 }
 
+/// @brief The type button whose LED stands for @p kind; none for audio.
+constexpr std::optional<shell::ButtonId> type_button_of(project::TrackKind kind) {
+	switch (kind) {
+	case project::TrackKind::SYNTH:
+		return shell::ButtonId::Synth;
+	case project::TrackKind::KIT:
+		return shell::ButtonId::Kit;
+	case project::TrackKind::MIDI_OUT:
+		return shell::ButtonId::Midi;
+	case project::TrackKind::CV:
+		return shell::ButtonId::Cv;
+	default:
+		return std::nullopt;
+	}
+}
+
 } // namespace
 
 void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) {
@@ -28,6 +46,17 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 		return;
 	}
 	refresh();
+	if (track_audition_) {
+		// An arrangement row's audition held: its track's type and name, as the press drew them.
+		widgets::oled::output_name(frame, frame.bounds(),
+		                           {.type_text = track_audition_->screen.type_text,
+		                            .name = track_audition_->screen.name,
+		                            .slot = 0,
+		                            .sub_slot = -1,
+		                            .name_empty = false,
+		                            .edited = true});
+		return;
+	}
 	const bind::AutomationFacts* f = facts();
 	const std::optional<project::ParamAddress> address = lane_address();
 	if (f == nullptr || !address) {
@@ -76,11 +105,20 @@ void AutomationScene::leds(widgets::core::LedFrame& frame) {
 	(void)frame.set(led(shell::ButtonId::Midi), instrument && source == bind::ParamSource::Midi ? kOn : kOff);
 	(void)frame.set(led(shell::ButtonId::Cv), instrument && source == bind::ParamSource::Cv ? kOn : kOff);
 	(void)frame.set(led(shell::ButtonId::Back), kOff);
-	// The clip's own affect-entire, as the clip screens light it.
+	// The clip's own affect-entire, as the clip screens light it; lit over the whole song's params.
 	const bind::AutomationFacts* f = facts();
-	const bool affect_entire =
-	    context_.kind != ContextKind::Arrangement && f != nullptr && f->affect_entire(context_.clip);
+	const bool affect_entire = context_.caps().affect_entire_lit || (f != nullptr && f->affect_entire(context_.clip));
 	(void)frame.set(led(shell::ButtonId::AffectEntire), affect_entire ? kOn : kOff);
+	if (track_audition_) {
+		// The auditioned track's type blinks; an audio track has no type button.
+		const std::optional<shell::ButtonId> type = type_button_of(track_audition_->kind);
+		if (type) {
+			if (std::exchange(track_audition_->blink_restart, false)) {
+				frame.restart(widgets::core::BlinkRate::Normal);
+			}
+			(void)frame.set(led(*type), widgets::core::LedState::shared(widgets::core::BlinkRate::Normal));
+		}
+	}
 }
 
 } // namespace deluge::ui::scenes::automation

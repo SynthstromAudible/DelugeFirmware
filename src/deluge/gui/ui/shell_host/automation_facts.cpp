@@ -14,6 +14,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_automation_glue.h"
+#include "gui/views/arranger_view.h"
 #include "gui/views/view.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
@@ -24,6 +25,7 @@
 #include "model/fx/effects_owner.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/instrument/non_audio_instrument.h"
 #include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/output.h"
@@ -37,6 +39,7 @@
 #include "modulation/params/param_targets.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "plugin/types/param_mapping.h"
+#include "processing/audio_output.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 #include "project/owner_plugin.h"
@@ -693,6 +696,34 @@ public:
 	}
 };
 
+/// The arranger's own frame routine, which the automation view's arrangement context runs each frame, and the
+/// auditioned track's words as `View::displayOutputName` finds them.
+class HostAutomationArrangement final : public bind::AutomationArrangement {
+public:
+	void arrangement_frame() override {
+		if (currentSong != nullptr) {
+			arrangerView.graphicsRoutine();
+		}
+	}
+
+	[[nodiscard]] bind::TrackScreen track_screen(project::TrackId track) const override {
+		::Output* const output = output_for(track);
+		if (output == nullptr) {
+			return {};
+		}
+		int32_t channel = 0;
+		if (output->type == OutputType::MIDI_OUT || output->type == OutputType::CV) {
+			channel = static_cast<NonAudioInstrument*>(output)->getChannel();
+		}
+		else if (output->type == OutputType::AUDIO) {
+			channel = static_cast<int32_t>(static_cast<AudioOutput*>(output)->mode);
+		}
+		return {.type_text = getOutputTypeName(output->type, channel), .name = output_display_name(*output)};
+	}
+
+	[[nodiscard]] bool vu_meter_on() const override { return view.knobFocus().vu_meter; }
+};
+
 } // namespace
 
 } // namespace deluge::gui::shell_host::automation
@@ -707,6 +738,11 @@ const deluge::ui::scenes::bind::AutomationFacts& automation_facts() {
 deluge::ui::scenes::bind::AutomationSelection& automation_selection() {
 	static constinit automation::HostAutomationSelection selection;
 	return selection;
+}
+
+deluge::ui::scenes::bind::AutomationArrangement& automation_arrangement() {
+	static constinit automation::HostAutomationArrangement arrangement;
+	return arrangement;
 }
 
 } // namespace deluge::gui::shell_host

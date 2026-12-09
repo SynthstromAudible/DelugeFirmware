@@ -330,6 +330,9 @@ void set_arrangement_follow_mode(bool on);
 [[nodiscard]] deluge::ui::scenes::bind::AutomationSelection& automation_selection();
 /// @brief The automation editor's lane edits, and its own clipboard (`shell_host/automation_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::AutomationEdits& automation_edits();
+/// @brief The automation view's arrangement frame, through the arranger's frame routine, and the auditioned track's
+///        screen (`shell_host/automation_facts.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::AutomationArrangement& automation_arrangement();
 /// @brief The automation view's SHIFT + pad (11, 5) in a MIDI clip's param editor: the rename scene opened on the label
 ///        of @p clip's CC @p cc, over the open guest or in a new guest over the view (`shell_host/cc_rename.cpp`).
 /// @param clip The MIDI clip whose instrument holds the label.

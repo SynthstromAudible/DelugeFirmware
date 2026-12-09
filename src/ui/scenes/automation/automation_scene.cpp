@@ -4,11 +4,14 @@
 #include "project/device_settings.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -77,6 +80,9 @@ void AutomationScene::reset() {
 	restart_blink();
 	pending_entry_.reset();
 	seen_drum_.reset();
+	track_audition_.reset();
+	cross_screen_alone_ = false;
+	launch_.release_all();
 }
 
 std::optional<project::ClipAddress> AutomationScene::clip() const {
@@ -139,10 +145,8 @@ void AutomationScene::refresh() {
 	}
 	const bool arrangement = context_.kind == ContextKind::Arrangement;
 	context_.owner = f->owner_of(context_.clip, arrangement);
-	if (!arrangement) {
-		sync_timeline();
-	}
 	context_.kind = context_of(context_.owner, arrangement);
+	sync_timeline();
 	// Another drum of the same kit clip selected under its row's param editor (an audition on another row): back to
 	// the overview, the clip's selection cleared.
 	const bool kit_row = context_.owner.source == ParamSource::KitRow;
@@ -219,7 +223,7 @@ void AutomationScene::to_overview() {
 
 bool AutomationScene::idle() const {
 	const services::NoteEditSession* s = session();
-	return s == nullptr || (s->count() == 0 && !s->auditioning());
+	return !track_audition_ && (s == nullptr || (s->count() == 0 && !s->auditioning()));
 }
 
 void AutomationScene::on_resume() {
@@ -228,6 +232,15 @@ void AutomationScene::on_resume() {
 
 std::optional<uint32_t> AutomationScene::next_timer() const {
 	return std::nullopt;
+}
+
+void AutomationScene::tick_at(uint32_t /*now_ms*/, uint32_t /*dt_ms*/) {
+	follow_tick();
+}
+
+bool AutomationScene::frame_driven() const {
+	const bind::ArrangementRows* rows = ports_ != nullptr ? ports_->arrangement : nullptr;
+	return context_.caps().timeline == Timeline::Arrangement && rows != nullptr && rows->play_position().has_value();
 }
 
 Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
@@ -248,9 +261,21 @@ Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
 Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 	const bool on = event.velocity != 0;
 	if (event.x >= kMainColumns) {
-		// The audio clip's sidebar shows nothing to press. The instrument clip's mute and audition columns and the
-		// arrangement's status and audition columns are their sidebars' own, which this scene does not take.
-		return context_.kind == ContextKind::AudioClip ? handled() : Result::unhandled();
+		switch (context_.caps().sidebar) {
+		case SidebarKind::AudioClip:
+			// The audio clip's sidebar shows nothing to press.
+			return handled();
+		case SidebarKind::Tracks:
+			return track_pad(event, ctx);
+		case SidebarKind::Clip:
+			// The instrument clip's mute and audition columns are its sidebar's own, which this scene does not take.
+			return Result::unhandled();
+		}
+		return Result::unhandled();
+	}
+	// An arrangement row's audition held: the main pads do nothing.
+	if (track_audition_) {
+		return handled();
 	}
 	if (mode() == Mode::Param && (!ctx.shift || !on)) {
 		return editor_pad(event, ctx);
@@ -324,6 +349,10 @@ Result AutomationScene::type_button(project::TrackKind kind, bool on, const UiCo
 
 Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 	const bool on = event.on;
+	if (on && event.button != ButtonId::CrossScreen) {
+		// Another button pressed while CROSS_SCREEN is held: its release toggles nothing.
+		cross_screen_alone_ = false;
+	}
 	switch (event.button) {
 	case ButtonId::Synth:
 		return type_button(project::TrackKind::SYNTH, on, ctx);
@@ -347,15 +376,13 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 		}
 		return Result::unhandled();
 	case ButtonId::CrossScreen:
-		// Wrap editing is the note editor's; the clip contexts' param editor and overview refuse it.
-		return context_.kind != ContextKind::Arrangement && mode() != Mode::Note ? handled() : Result::unhandled();
+		return cross_screen(on, ctx);
 	case ButtonId::XEnc:
-		return context_.kind == ContextKind::Arrangement ? Result::unhandled() : x_enc_button(on, ctx);
+		return x_enc_button(on, ctx);
 	case ButtonId::SelectEnc:
-		return context_.kind == ContextKind::Arrangement || mode() == Mode::Note ? Result::unhandled()
-		                                                                         : select_push(on, ctx);
+		return mode() == Mode::Note ? Result::unhandled() : select_push(on, ctx);
 	case ButtonId::Back:
-		return x_holding_ && context_.kind != ContextKind::Arrangement ? clear_button(on) : Result::unhandled();
+		return x_holding_ ? clear_button(on) : Result::unhandled();
 	case ButtonId::ModEnc0:
 	case ButtonId::ModEnc1:
 		// The gold knobs' pushes are the param editor's; the overview leaves them to the knobs.
@@ -385,30 +412,35 @@ Result AutomationScene::turn(const UiEvent& event, const UiContext& ctx) {
 		if (mode() == Mode::Overview) {
 			return handled();
 		}
-		return mode() == Mode::Param && context_.kind != ContextKind::Arrangement ? editor_horizontal(event.delta, ctx)
-		                                                                          : Result::unhandled();
+		return mode() == Mode::Param ? editor_horizontal(event.delta, ctx) : Result::unhandled();
 	case EncoderRole::GoldLower:
 	case EncoderRole::GoldUpper:
 		// The gold knobs are the param editor's; the overview leaves them to the knobs.
-		return mode() == Mode::Param && context_.kind != ContextKind::Arrangement
-		           ? editor_knob(event.encoder, event.delta, ctx)
-		           : Result::unhandled();
+		return mode() == Mode::Param ? editor_knob(event.encoder, event.delta, ctx) : Result::unhandled();
 	case EncoderRole::Vertical:
 		return vertical(event.delta, ctx);
 	case EncoderRole::Select:
-		return context_.kind == ContextKind::Arrangement ? Result::unhandled() : select_turn(event.delta, ctx);
+		return select_turn(event.delta, ctx);
 	default:
 		return Result::unhandled();
 	}
 }
 
 Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
-	if (context_.kind == ContextKind::Arrangement) {
-		// The arrangement's lanes have no rows to scroll; Y_ENC held transposes the song.
-		return ctx.held.has(ButtonId::YEnc) ? Result::unhandled() : handled();
+	switch (context_.caps().vertical) {
+	case Vertical::SongKey:
+		// The song's lanes have no rows to scroll; Y_ENC held transposes the song.
+		if (!ctx.held.has(ButtonId::YEnc) || ports_ == nullptr || ports_->session_edits == nullptr) {
+			return handled();
+		}
+		ports_->session_edits->transpose(offset);
+		return repainted();
+	case Vertical::Nothing:
+		return handled();
+	case Vertical::ClipRows:
+		break;
 	}
-	if (context_.kind != ContextKind::InstrumentClip || !context_.clip || ports_ == nullptr) {
-		// The audio clip's lanes have no rows.
+	if (!context_.clip || ports_ == nullptr) {
 		return handled();
 	}
 	const project::ClipAddress clip = *context_.clip;
@@ -450,6 +482,23 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 	}
 	refresh();
 	return repainted();
+}
+
+Result AutomationScene::cross_screen(bool on, const UiContext& /*ctx*/) {
+	if (context_.caps().cross_screen == CrossScreen::NoteEditorWrap) {
+		// Wrap editing is the note editor's; the overview and the param editor refuse it.
+		return mode() != Mode::Note ? handled() : Result::unhandled();
+	}
+	if (on) {
+		cross_screen_alone_ = true;
+		return handled();
+	}
+	// A release with nothing else pressed since its press, and nothing held: the follow mode toggled.
+	bind::ArrangementScroll* scroll = ports_ != nullptr ? ports_->arrangement_scroll : nullptr;
+	if (std::exchange(cross_screen_alone_, false) && idle() && !x_holding_ && scroll != nullptr) {
+		scroll->set_follow_mode(!scroll->follow_mode());
+	}
+	return handled();
 }
 
 } // namespace deluge::ui::scenes::automation

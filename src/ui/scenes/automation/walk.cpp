@@ -80,6 +80,10 @@ Result AutomationScene::select_turn(int8_t detents, const UiContext& ctx) {
 		screen->turn_midi_cc(static_cast<int8_t>(offset), ctx.held.has(ButtonId::SelectEnc));
 		return handled();
 	}
+	// An arrangement row's audition held: the walk waits.
+	if (track_audition_) {
+		return handled();
+	}
 	// The note editor's turn is its own (probability and iterance).
 	if (mode() == Mode::Note) {
 		return Result::unhandled();
@@ -139,7 +143,7 @@ Result AutomationScene::select_push(bool on, const UiContext& ctx) {
 		return r;
 	}
 	if (ports_->clip_screen != nullptr) {
-		(void)ports_->clip_screen->open_menu({.arrangement = context_.kind == ContextKind::Arrangement,
+		(void)ports_->clip_screen->open_menu({.arrangement = context_.caps().menu_root == MenuRoot::Song,
 		                                      .note_editor = pressed && context_.kind == ContextKind::InstrumentClip});
 	}
 	return r;

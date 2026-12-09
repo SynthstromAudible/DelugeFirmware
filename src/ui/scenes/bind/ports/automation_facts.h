@@ -17,6 +17,7 @@
 
 #include "project/clip_address.h"
 #include "project/param_address.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 
 #include <array>
@@ -145,6 +146,27 @@ public:
 	///        them: what the knobs' writes and the screen's value read. Nothing moves where the knobs are on another
 	///        owner.
 	virtual void point_knobs(const project::ParamAddress& address, int32_t pos) = 0;
+};
+
+/// @brief What the screen shows of a track while its row is auditioned: its type and its name, every word finished.
+struct TrackScreen {
+	std::string type_text; ///< "SYNTH", "KIT", "MIDI", "MPE", "CV", "AUDIO", as the track's kind and channel name it
+	std::string name;      ///< the track's name, or an unnamed one's channel or slot
+	bool operator==(const TrackScreen&) const = default;
+};
+
+/// @brief The automation view's arrangement context beyond the arrangement's rows.
+class AutomationArrangement {
+public:
+	virtual ~AutomationArrangement() = default;
+	/// @brief One frame of the arrangement under the automation view, through the arranger's own frame routine until
+	///        the arranger's `services::Follow` takes the follow-scroll: the screen kept on the play cursor in the
+	///        follow mode (the follow ending as the cursor leaves the screen), the play cursor's squares, the VU meter.
+	virtual void arrangement_frame() = 0;
+	/// @brief What the screen shows of @p track while its row is auditioned.
+	[[nodiscard]] virtual TrackScreen track_screen(project::TrackId track) const = 0;
+	/// @brief Whether the song's VU meter is on, whatever the knobs show: the tracks' sidebar takes no press then.
+	[[nodiscard]] virtual bool vu_meter_on() const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

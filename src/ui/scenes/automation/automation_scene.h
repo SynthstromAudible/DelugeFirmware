@@ -111,6 +111,10 @@ public:
 	void on_resume() override;
 	/// @brief None: the shortcut blink re-arms itself through the grid's repaint gate as it fires.
 	[[nodiscard]] std::optional<uint32_t> next_timer() const override;
+	/// @brief The arrangement's frame (`follow_tick`).
+	void tick_at(uint32_t now_ms, uint32_t dt_ms) override;
+	/// @brief While the arrangement plays: its screen may follow the play cursor on any frame.
+	[[nodiscard]] bool frame_driven() const override;
 	[[nodiscard]] bool occludes_grid() const override { return true; }
 	/// @brief The pads as the scene draws them now, main and sidebar, for a transition.
 	[[nodiscard]] gfx::grid::PadGrid transition_pads();
@@ -195,8 +199,27 @@ private:
 	shell::Result select_push(bool on, const shell::UiContext& ctx);
 	/// @}
 
-	/// @brief A vertical turn: an instrument clip's key with Y_ENC held, its colours with SHIFT, else its rows.
+	/// @brief A vertical turn: an instrument clip's key with Y_ENC held, its colours with SHIFT, else its rows; the
+	///        song's key with Y_ENC held in the arrangement.
 	shell::Result vertical(int8_t offset, const shell::UiContext& ctx);
+	/// @brief CROSS_SCREEN: the arrangement's follow mode toggled on a release with nothing else pressed meanwhile;
+	///        the clip contexts' overview and param editor refuse it.
+	shell::Result cross_screen(bool on, const shell::UiContext& ctx);
+
+	/// @name The arrangement's sidebar and timeline (`automation/arrangement.cpp`)
+	/// @{
+	/// @brief A pad of the tracks' sidebar: a status pad mutes, solos with X_ENC held, arms with RECORD; an audition
+	///        pad on the overview sounds its track; nothing under the VU meter.
+	shell::Result track_pad(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief The hold the status pad of row @p y is pressed under.
+	[[nodiscard]] services::ClipLaunch::ArrangerHold arranger_hold(uint8_t y) const;
+	/// @brief The track auditioned from its row let go, the knobs back on the song.
+	void end_track_audition();
+	/// @brief The screen following the play cursor, as the arrangement's follow mode has it, once per frame.
+	void follow_tick();
+	/// @}
+	/// @brief The furthest the timeline scrolls and zooms: the clip's, or the arrangement's length and widest zoom.
+	[[nodiscard]] bind::TimelineLimits timeline_limits() const;
 	/// @brief The rename scene on the MIDI clip's CC the editor shows.
 	shell::Result open_cc_rename();
 	/// @brief A type button on an instrument clip: the selection cleared, then the track's type through `TrackOps`.
@@ -233,6 +256,18 @@ private:
 	std::optional<bind::AutomationEntry> pending_entry_{};
 	/// The kit row the scene last showed: its param editor goes back to the overview when another drum is selected.
 	std::optional<bind::LaneOwner> seen_drum_;
+	/// A track auditioned from its arrangement row while its audition pad is held: the screen shows its type and
+	///        name as the press found them, its type's LED blinking.
+	struct TrackAuditionHold {
+		project::TrackId track{};
+		uint8_t y = 0;
+		project::TrackKind kind = project::TrackKind::SYNTH;
+		bind::TrackScreen screen{};
+		bool blink_restart = true;
+	};
+	std::optional<TrackAuditionHold> track_audition_;
+	/// CROSS_SCREEN held with no other button pressed since: its release toggles the follow mode.
+	bool cross_screen_alone_ = false;
 };
 
 /// @brief The scene the registry holds at `kAutomationSceneKind`.

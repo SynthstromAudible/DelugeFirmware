@@ -4,6 +4,7 @@
 
 #include "ui/scenes/automation/automation_scene.h"
 
+#include "ui/gfx/grid/palette.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/views/grid/blink.h"
@@ -24,6 +25,16 @@ using bind::ParamSource;
 /// @brief The blink frequency legacy's `blinkShortcuts` sets a param's shortcut up with: the pad flashes on a cycle
 ///        whose second and fourth bits are clear.
 constexpr uint8_t kParamBlinkFrequency = 10;
+
+/// @brief A track row's status pad: green while it plays, the muted colour while muted, blue soloing (the others dulled
+///        then); armed in the arming view, bright red when it would begin recording into the arrangement, else dull.
+constexpr widgets::grid::StatusColours kTrackStatusColours = [] {
+	widgets::grid::StatusColours c = widgets::grid::kDefaultStatusColours;
+	c.stopped = gui::colours::muted;
+	c.red = RGB(255, 1, 0);
+	c.red_dull = RGB(60, 25, 15);
+	return c;
+}();
 
 /// @brief The widget's mark for the facts' mark.
 constexpr widgets::grid::ShortcutMark widget_mark(bind::ShortcutMark mark) {
@@ -52,8 +63,8 @@ views::grid::AutomationGrid::Overview AutomationScene::present_overview() const 
 		return d;
 	}
 	const bind::ShortcutMarks marks = f->overview(context_.owner);
-	// A MIDI clip's unautomated CCs show their gradient; the arrangement shows the song's own params, never a CC's.
-	const bool gradient = context_.owner.source == ParamSource::Midi && context_.kind != ContextKind::Arrangement;
+	// A MIDI clip's unautomated CCs show their gradient.
+	const bool gradient = context_.owner.source == ParamSource::Midi;
 	for (uint8_t x = 0; x < bind::kLaneColumns; ++x) {
 		for (uint8_t y = 0; y < bind::kShortcutRows; ++y) {
 			d.pads.marks[x][y] = widget_mark(marks[x][y]);
@@ -107,7 +118,7 @@ views::grid::AutomationGrid::Editor AutomationScene::present_editor() const {
 }
 
 views::grid::TrackSidebar AutomationScene::present_tracks() const {
-	views::grid::TrackSidebar d{};
+	views::grid::TrackSidebar d{.status = kTrackStatusColours};
 	const bind::ArrangementRows* rows = ports_ != nullptr ? ports_->arrangement : nullptr;
 	if (rows == nullptr) {
 		return d;
@@ -126,9 +137,14 @@ views::grid::TrackSidebar AutomationScene::present_tracks() const {
 		d.left[y] = widgets::grid::StatusPad{
 		    .active = !track->muted,
 		    .soloing_or_armed_solo = track->soloing,
+		    .armed_for_recording = track->armed_for_recording,
+		    .wants_linear_record = track->wants_arrangement_record,
 		    .any_soloing = any_soloing,
+		    .viewing_record_arming = launch_.arming_view(),
+		    .blink_on = launch_.arming_blink_on(),
 		};
-		d.right[y] = gui::colours::black;
+		// The auditioned row's audition pad is red.
+		d.right[y] = track_audition_ && track_audition_->y == y ? gui::colours::red : gui::colours::black;
 	}
 	return d;
 }

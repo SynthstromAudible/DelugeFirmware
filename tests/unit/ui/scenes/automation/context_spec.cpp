@@ -32,6 +32,22 @@ describe automation_context("automation::AutomationContext", ${
 		expect(a.keyboard_button).to_equal(Leave::Performance);
 	});
 
+	it("gives the arrangement the song's key, the follow mode, the song's menu and AFFECT ENTIRE lit", _ {
+		const auto& a = capabilities(ContextKind::Arrangement);
+		expect(a.vertical).to_equal(Vertical::SongKey);
+		expect(a.cross_screen).to_equal(CrossScreen::Follow);
+		expect(a.menu_root).to_equal(MenuRoot::Song);
+		expect(a.affect_entire_lit).to_be_true();
+		for (const auto k : {ContextKind::InstrumentClip, ContextKind::AudioClip}) {
+			const auto& c = capabilities(k);
+			expect(c.cross_screen).to_equal(CrossScreen::NoteEditorWrap);
+			expect(c.menu_root).to_equal(MenuRoot::Clip);
+			expect(c.affect_entire_lit).to_be_false();
+		}
+		expect(capabilities(ContextKind::InstrumentClip).vertical).to_equal(Vertical::ClipRows);
+		expect(capabilities(ContextKind::AudioClip).vertical).to_equal(Vertical::Nothing);
+	});
+
 	it("refuses the keyboard over an audio clip and opens it over an instrument clip", _ {
 		expect(capabilities(ContextKind::AudioClip).keyboard_button).to_equal(Leave::Refused);
 		expect(capabilities(ContextKind::InstrumentClip).keyboard_button).to_equal(Leave::Keyboard);

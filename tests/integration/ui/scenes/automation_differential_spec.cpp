@@ -15,9 +15,11 @@
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
+#include "model/clip/clip_writes.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/edit.h"
@@ -27,7 +29,9 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "modulation/params/param_targets.h"
+#include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
 #include "processing/players/playing_value.h"
 #include "project/controller_mapping.h"
@@ -36,7 +40,10 @@
 #include "project/owner_plugin.h"
 #include "project/param_node.h"
 #include "project/song.h"
+#include "storage/storage_manager.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/arrangement_scroll.h"
 
 #include "cppspec.hpp"
 
@@ -583,6 +590,50 @@ const std::vector<Gesture>& gestures() {
 	     [](K k) { return Steps{}.hold(ButtonId::Learn).pad(kMute, note_row(k, 1)).release(ButtonId::Learn); }},
 	    {"save_kit_row", 72, 15, bit(K::KIT),
 	     [](K k) { return Steps{}.hold(ButtonId::Save).pad(kAudition, note_row(k, 1)).release(ButtonId::Save); }},
+	    // The arrangement's sidebar: a status pad tapped twice mutes and unmutes its track, X_ENC held over it solos
+	    // and unsolos, RECORD held over it arms it (the arming view until RECORD's release), and another's tap.
+	    {"status_mute", 68, 14, bit(K::ARRANGEMENT), [](K) { return Steps{}.pad(kMute, 0).pad(kMute, 0); }},
+	    {"status_solo", 68, 14, bit(K::ARRANGEMENT),
+	     [](K) {
+		     return Steps{}
+		         .hold(ButtonId::XEnc)
+		         .pad(kMute, 0)
+		         .release(ButtonId::XEnc)
+		         .hold(ButtonId::XEnc)
+		         .pad(kMute, 0)
+		         .release(ButtonId::XEnc);
+	     }},
+	    {"status_record_arm", 68, 14, bit(K::ARRANGEMENT),
+	     [](K) { return Steps{}.hold(ButtonId::Record).pad(kMute, 0).release(ButtonId::Record).pad(kMute, 0); }},
+	    {"status_in_editor", 68, 14, bit(K::ARRANGEMENT), [](K k) { return editor(k).pad(kMute, 0); }},
+	    // A row's audition held: the main pads, the velocity shortcut and the select encoder do nothing; its own status
+	    // pad does nothing, another's mutes.
+	    {"audition_held_main_pads", 55, 14, bit(K::ARRANGEMENT),
+	     [](K) {
+		     return Steps{}
+		         .down(kAudition, 0)
+		         .pad(kLpfX, kLpfY)
+		         .pad(kVelocityX, kVelocityY)
+		         .turn(EncoderRole::Select, 1)
+		         .up(kAudition, 0);
+	     }},
+	    {"audition_held_status", 104, 14, bit(K::ARRANGEMENT),
+	     [](K) { return Steps{}.down(kAudition, 0).pad(kMute, 0).pad(kMute, 1).up(kAudition, 0); }},
+	    {"audition_in_editor", 71, 14, bit(K::ARRANGEMENT), [](K k) { return editor(k).pad(kAudition, 0); }},
+	    {"audition_empty_row", 71, 14, bit(K::ARRANGEMENT), [](K) { return Steps{}.pad(kAudition, 7); }},
+	    // The editor scrolled past the arrangement's length and zoomed out past its widest zoom.
+	    {"scroll_zoom_limits", 87, 14, bit(K::ARRANGEMENT),
+	     [](K k) {
+		     Steps s = editor(k).hold(ButtonId::XEnc);
+		     for (int i = 0; i < 12; ++i) {
+			     s.turn(EncoderRole::Horizontal, -1);
+		     }
+		     s.release(ButtonId::XEnc);
+		     for (int i = 0; i < 6; ++i) {
+			     s.turn(EncoderRole::Horizontal, 1);
+		     }
+		     return s;
+	     }},
 	    // Entries, exits and undo.
 	    {"exit_clip", 26, 17, kAll, [](K) { return Steps{}.tap(ButtonId::Clip).idle(600); }},
 	    {"exit_session", 23, 17, kAll, [](K) { return Steps{}.tap(ButtonId::Session).idle(600); }},
@@ -914,7 +965,7 @@ constexpr int kFirstFixRow = 300;
 constexpr int kLastFixRow = 305;
 
 /// @brief The last task whose cases run against the scene.
-constexpr uint8_t kPortedThrough = 13;
+constexpr uint8_t kPortedThrough = 14;
 
 /// @brief Whether a case runs against the scene: its task has landed, it waits on no other lane, and legacy decides it.
 bool ported(const LedgerCase& lc) {
@@ -1329,9 +1380,11 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		expect(undo_step_filed()).to_equal(legacy_logged, "an undo step filed as legacy files one");
 	});
 
-	it("opens SELECT's menu at the clip's root, or the note editor's with pad selection and a pad held", _ {
-		const auto menu_after_select = [](const Steps& steps, size_t select_at) {
-			am::Rig rig{K::SYNTH};
+	it("opens SELECT's menu at the clip's root, the song's in the arrangement, or the note editor's with pad selection "
+	   "and a pad held",
+	   _ {
+		const auto menu_after_select = [](const Steps& steps, size_t select_at, K k = K::SYNTH) {
+			am::Rig rig{k};
 			am::LegacySide legacy{rig, false, true};
 			am::SceneSide scene{rig, legacy.popups()};
 			scene.enter();
@@ -1358,6 +1411,13 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		expect(menu_after_select(plain, editor(K::SYNTH).s.size() + 1))
 		    .to_contain(std::format(" menu_root={} depth=0", sound));
 		expect(menu_after_select(held, held.s.size() - 4)).to_contain(std::format(" menu_root={} ", note_editor));
+		// The arrangement's SELECT opens the song's root, its own params, over the editor and the overview.
+		const auto song = static_cast<int>(deluge::ui::scenes::menu::MenuContext::Root::Song);
+		const Steps arranged = editor(K::ARRANGEMENT).tap(ButtonId::SelectEnc).tap(ButtonId::Back);
+		expect(menu_after_select(arranged, editor(K::ARRANGEMENT).s.size() + 1, K::ARRANGEMENT))
+		    .to_contain(std::format(" menu_root={} depth=0", song));
+		const Steps overview = Steps{}.tap(ButtonId::SelectEnc).tap(ButtonId::Back);
+		expect(menu_after_select(overview, 1, K::ARRANGEMENT)).to_contain(std::format(" menu_root={} depth=0", song));
 	});
 
 	// Another drum selected under a kit row's param editor sends the editor back to the overview, the clip's
@@ -1615,6 +1675,131 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		run.settle(10);
 		note_digest("single pad: the same region written once", run.last.model);
 		expect(nodes_text(once)).to_equal(nodes_text(written));
+	});
+
+	// The arrangement context's sidebar reads the arrangement's rows as they stand when the context opens again from
+	// the arranger beneath: a track the arranger added after the others takes a row with its status pad, a tap there mutes that track,
+	// and the track moved and then removed leaves its rows as the arrangement now has them.
+	it("follows the arrangement's tracks as they are added, moved and removed beneath it", _ {
+		am::Rig rig{K::ARRANGEMENT};
+		am::LegacySide legacy{rig, false};
+		am::SceneSide scene{rig, legacy.popups()};
+		scene.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		const bind::ArrangementRows& rows = deluge::gui::shell_host::arrangement_rows();
+		const auto lit = [&] {
+			const diff::Frame f = scene.frame(++at);
+			std::string column;
+			for (size_t row = 0; row < diff::Mask::kRows; ++row) {
+				column += f.pads[row][kMute] == diff::Frame::Rgb{} ? '.' : '#';
+			}
+			return column;
+		};
+		const auto row_of = [&](project::TrackId track) -> std::optional<uint8_t> {
+			const auto on_screen = rows.rows_on_screen();
+			for (size_t y = 0; y < on_screen.size(); ++y) {
+				if (on_screen[y] == track) {
+					return static_cast<uint8_t>(y);
+				}
+			}
+			return std::nullopt;
+		};
+		const auto tap = [&](uint8_t y) {
+			for (const diff::Step& step : Steps{}.pad(kMute, y).s) {
+				scene.feed(step, ++at);
+			}
+		};
+		// The arrangement's first rows on the screen from the bottom row up.
+		currentSong->persistentView.arrangementYScroll = 0;
+		const std::string before = lit();
+
+		Instrument* const added = StorageManager::createNewNonAudioInstrument(OutputType::MIDI_OUT, 5, 0);
+		currentSong->addOutput(added, false);
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		added->setupWithoutActiveClip(setupModelStackWithSong(memory, currentSong));
+		deluge::model::clip_writes::adopt_all(*currentSong);
+		deluge::bridge::refresh_topology(*currentSong);
+		scene.reopen_arrangement(++at);
+		const project::TrackId track{added->id().value_or(0)};
+		const std::string with = lit();
+		expect(std::ranges::count(with, '#')).to_equal(std::ranges::count(before, '#') + 1, before + " -> " + with);
+		const std::optional<uint8_t> row = row_of(track);
+		expect(row.has_value()).to_be_true("the added track has a row");
+		if (!row) {
+			return;
+		}
+		tap(*row);
+		expect(added->mutedInArrangementMode).to_be_true("its status pad mutes it");
+
+		expect(deluge::gui::shell_host::move_track(track, -1)).to_be_true("the track moves down");
+		deluge::bridge::refresh_topology(*currentSong);
+		scene.reopen_arrangement(++at);
+		const std::optional<uint8_t> moved = row_of(track);
+		expect(moved.has_value()).to_be_true("the moved track has a row");
+		if (moved) {
+			expect(static_cast<int>(*moved)).not_().to_equal(static_cast<int>(*row), "the moved track's row");
+			(void)lit();
+			tap(*moved);
+		}
+		expect(added->mutedInArrangementMode).to_be_false("its new row's status pad unmutes it");
+
+		expect(deluge::gui::shell_host::delete_track(track).has_value()).to_be_true("the track is removed");
+		deluge::bridge::refresh_topology(*currentSong);
+		scene.reopen_arrangement(++at);
+		expect(lit()).to_equal(before);
+	});
+
+	// The song's VU meter on: the arrangement's status and audition pads take no press, the track left as it was.
+	it("leaves the arrangement's sidebar alone under the VU meter, as legacy does", _ {
+		am::Rig rig{K::ARRANGEMENT};
+		am::LegacySide legacy{rig, false, true};
+		am::SceneSide scene{rig, legacy.popups()};
+		const diff::Case c{.name = "sidebar_under_vu_meter arrangement",
+		                   .steps = Steps{}.pad(kMute, 0).down(kAudition, 0).up(kAudition, 0).s};
+		view.knobFocus().vu_meter = true;
+		const std::string divergence = diff::report(c, diff::run(c, legacy, scene));
+		const bool muted_any = std::ranges::any_of(deluge::gui::shell_host::arrangement_rows().tracks(),
+		                                           [](const bind::ArrangementTrack& t) { return t.muted; });
+		view.knobFocus().vu_meter = false;
+		expect(divergence).to_equal(std::string{});
+		expect(muted_any).to_be_false("no track muted");
+	});
+
+	// CROSS_SCREEN alone toggles the arrangement's follow mode, which keeps the screen on the play cursor as playback
+	// leaves it; CROSS_SCREEN held over another button's press leaves the mode as it is. The live side never runs the
+	// arranger's frame or its CROSS_SCREEN release, so the scene's are checked here on their own.
+	it("follows the play cursor in the arrangement's follow mode, CROSS_SCREEN alone toggling it", _ {
+		am::Rig rig{K::ARRANGEMENT};
+		am::LegacySide legacy{rig, false};
+		am::SceneSide scene{rig, legacy.popups()};
+		scene.enter();
+		// The arrangement played from its start, as PLAY in the arranger plays it.
+		currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
+		am::Rig::play();
+		expect(arrangement.hasPlaybackActive()).to_be_true("the arrangement plays");
+		uint32_t at = diff::kFirstFrameMs;
+		const auto feed = [&](const Steps& steps) {
+			for (const diff::Step& step : steps.s) {
+				scene.feed(step, ++at);
+			}
+		};
+		bind::ArrangementScroll& scroll = deluge::gui::shell_host::arrangement_scroll();
+		const bind::ArrangementRows& rows = deluge::gui::shell_host::arrangement_rows();
+		const bool was = scroll.follow_mode();
+		feed(Steps{}.hold(ButtonId::CrossScreen).tap(ButtonId::Shift).release(ButtonId::CrossScreen));
+		expect(scroll.follow_mode()).to_equal(was, "another press under CROSS_SCREEN");
+		feed(Steps{}.tap(ButtonId::CrossScreen));
+		expect(scroll.follow_mode()).to_equal(!was, "CROSS_SCREEN alone");
+		if (was) {
+			feed(Steps{}.tap(ButtonId::CrossScreen));
+		}
+		expect(scroll.follow_mode()).to_be_true("the follow mode on");
+		const int32_t start = rows.navigation().x_scroll;
+		const auto zoom = static_cast<int32_t>(rows.navigation().x_zoom);
+		arrangement.lastProcessedPos = start + zoom * 20;
+		(void)scene.frame(++at);
+		expect(rows.navigation().x_scroll).to_be_greater_than(start, "the screen follows the play cursor");
+		playbackHandler.endPlayback();
 	});
 });
 // clang-format on
