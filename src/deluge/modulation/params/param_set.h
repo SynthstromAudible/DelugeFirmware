@@ -171,7 +171,6 @@ public:
 
 private:
 	void backUpParamToAction(int32_t p, Action* action, ModelStackWithParamCollection* modelStack);
-	void checkWhetherParamHasInterpolationNow(ModelStackWithParamCollection const* modelStack, int32_t p);
 };
 
 /// @brief Sets each of @p paramIds in @p set to its default in @p kind's plugin table, in the order given.

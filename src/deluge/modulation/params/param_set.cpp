@@ -240,12 +240,6 @@ void ParamSet::paramHasNoAutomationNow(ParamCollectionSummary* summary, int32_t 
 	}                                                                                                                  \
 	}
 
-inline void ParamSet::checkWhetherParamHasInterpolationNow(ModelStackWithParamCollection const* modelStack, int32_t p) {
-	if (params[p].hasInterpolationIncrement()) {
-		modelStack->summary->whichParamsAreInterpolating[p >> 5] |= ((uint32_t)1 << (p & 31));
-	}
-}
-
 void ParamSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) {
 	modelStack->summary->resetInterpolationRecord(topUintToRepParams);
 
@@ -254,9 +248,7 @@ void ParamSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStac
 	AutoParam* param = &params[p];
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 
-	param->setPlayPos(pos, modelStackWithAutoParam, reversed); // May change interpolation state
-
-	checkWhetherParamHasInterpolationNow(modelStack, p);
+	param->setPlayPos(pos, modelStackWithAutoParam, reversed);
 
 	FOR_EACH_PARAM_END
 
@@ -289,11 +281,6 @@ void ParamSet::readParam(Deserializer& reader, ParamCollectionSummary* summary, 
 }
 
 void ParamSet::playbackHasEnded(ModelStackWithParamCollection* modelStack) {
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating);
-	params[p].resetInterpolationIncrement();
-	FOR_EACH_PARAM_END
-
 	modelStack->summary->resetInterpolationRecord(topUintToRepParams);
 }
 
@@ -439,12 +426,6 @@ ModelStackWithAutoParam* ParamSet::getAutoParamFromId(ModelStackWithParamId* mod
 void ParamSet::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
 
 	ParamCollection::notifyPingpongOccurred(modelStack);
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating);
-
-	params[p].notifyPingpongOccurred();
-
-	FOR_EACH_PARAM_END
 }
 
 // UnpatchedParamSet --------------------------------------------------------------------------------------------
@@ -677,8 +658,6 @@ void ExpressionParamSet::clearValues(ModelStackWithParamCollection const* modelS
 
 void ExpressionParamSet::cancelAllOverriding() {
 	for (int32_t p = 0; p < kNumExpressionDimensions; p++) {
-		AutoParam* param = &params[p];
-		param->cancelOverriding();
 		// A note's release: where a player plays the row, it lets go there (the lane is retaken at the next step)
 		deluge::players::postPlayed(*this, p, deluge::players::PlayerCommand::Kind::CANCEL_OVERRIDES, 0);
 	}

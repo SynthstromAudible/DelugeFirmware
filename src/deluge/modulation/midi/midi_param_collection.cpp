@@ -342,10 +342,6 @@ int32_t MIDIParamCollection::knobPosToParamValue(int32_t knobPos, ModelStackWith
 
 void MIDIParamCollection::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
 	ParamCollection::notifyPingpongOccurred(modelStack);
-
-	for (MIDIParam& midiParam : params) {
-		midiParam.param.notifyPingpongOccurred();
-	}
 }
 
 void MIDIParamCollection::writeToFile(Serializer& writer) {

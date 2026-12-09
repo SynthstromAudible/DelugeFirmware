@@ -158,8 +158,9 @@ int32_t g_arrangementClipsBefore = 0;
 uint32_t g_laneWritesBefore = 0;
 /// Collections found publishing lanes that differ from the model, after every leg.
 int32_t g_lanesStale = 0;
-/// CLIPSHIFT: whether, right after the shift, the volume cursor played the shifted lane's value at the playhead.
-bool g_cursorOnShiftedLane = false;
+/// CLIPSHIFT: whether, right after the shift, the volume showed the shifted lane's value at the playhead (the record's
+/// `cursor` key).
+bool g_playsShiftedLane = false;
 /// Blocks a leg plays long enough to reach a node event or a launch: some 2.3 s. A stimulus the leg's own lines judge,
 /// not a wait.
 constexpr int32_t kBlocksToEvent = 800;
@@ -302,7 +303,7 @@ void automateVolume(InstrumentClip* clip) {
 	for (int32_t eighth = 1; eighth < 8; eighth += 2) {
 		(void)deluge::project::setNodeAtPos(*doc, loop * eighth / 8, (eighth - 4) << 27, eighth == 3);
 	}
-	const int32_t unchanged = volume->autoParam->getCurrentValue(); // the value stays: only automation arrived
+	const int32_t unchanged = deluge::players::shownValue(*volume); // the value stays: only automation arrived
 	deluge::bridge::notify_modified(*volume, deluge::model::LaneChange{.before = unchanged,
 	                                                                   .after = unchanged,
 	                                                                   .automation_changed = true,
@@ -714,12 +715,12 @@ void move() {
 		(void)deluge::edits::apply(
 		    context, edit,
 		    deluge::edits::StepOpening{.type = ActionType::CLIP_HORIZONTAL_SHIFT, .addition = ActionAddition::ALLOWED});
-		// The move positioned the cursor on the shifted lane, not the one published before the shift
+		// The move positioned what plays on the shifted lane, not the one published before the shift
 		alignas(ModelStackWithAutoParam) char laneMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* volume = volumeLane(laneMemory);
-		g_cursorOnShiftedLane = volume->autoParam->played()
-		                        == deluge::project::getValueAtPos(
-		                            *volume->doc(), static_cast<uint32_t>(g_clip->getLivePos()), g_clip->loopLength());
+		g_playsShiftedLane = deluge::players::shownValue(*volume)
+		                     == deluge::project::getValueAtPos(
+		                         *volume->doc(), static_cast<uint32_t>(g_clip->getLivePos()), g_clip->loopLength());
 		break;
 	}
 	case Leg::RowMute: {
@@ -854,7 +855,7 @@ void printLine() {
 		}
 	}
 	if (g_leg == Leg::ClipShift) {
-		used += snprintf(line + used, sizeof(line) - used, " cursor=%d", g_cursorOnShiftedLane ? 1 : 0);
+		used += snprintf(line + used, sizeof(line) - used, " cursor=%d", g_playsShiftedLane ? 1 : 0);
 	}
 	if (g_leg == Leg::ArrangerRecord) {
 		const auto clips = static_cast<int32_t>(currentSong->live.clips.arrangement_only_clips.size());

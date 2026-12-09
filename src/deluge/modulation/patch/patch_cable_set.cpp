@@ -517,9 +517,6 @@ void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<k
 	for (int32_t c = 0; c < numUsablePatchCables; c++) {
 		if (patchCables[c].param.isAutomated(*docForParam(c))) {
 			flagCable(summary.whichParamsAreAutomated, c);
-			if (patchCables[c].param.hasInterpolationIncrement()) {
-				flagCable(summary.whichParamsAreInterpolating, c);
-			}
 		}
 	}
 }
@@ -651,13 +648,6 @@ void PatchCableSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* mode
 }
 
 void PatchCableSet::playbackHasEnded(ModelStackWithParamCollection* modelStack) {
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating)
-
-	patchCables[c].param.resetInterpolationIncrement();
-
-	FOR_EACH_PARAM_END
-
 	modelStack->summary->resetInterpolationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
 }
 
@@ -699,14 +689,9 @@ void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollecti
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
 	param->trimToLength(newLength, action, modelStackWithAutoParam);
 
-	if (!param->hasInterpolationIncrement()) {
-		unflagCable(modelStack->summary->whichParamsAreInterpolating, c);
-
-		bool stillAutomated = param->isAutomated(*docForParam(c));
-		if (!stillAutomated) {
-			anyStoppedBeingAutomated = true;
-			unflagCable(modelStack->summary->whichParamsAreAutomated, c);
-		}
+	if (!param->isAutomated(*docForParam(c))) {
+		anyStoppedBeingAutomated = true;
+		unflagCable(modelStack->summary->whichParamsAreAutomated, c);
 	}
 
 	FOR_EACH_PARAM_END
@@ -976,14 +961,9 @@ void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset,
 
 	param->nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action, modelStackWithParam);
 
-	if (!param->hasInterpolationIncrement()) {
-		unflagCable(modelStack->summary->whichParamsAreInterpolating, c);
-
-		bool stillAutomated = param->isAutomated(*docForParam(c));
-		if (!stillAutomated) {
-			anyStoppedBeingAutomated = true;
-			unflagCable(modelStack->summary->whichParamsAreAutomated, c);
-		}
+	if (!param->isAutomated(*docForParam(c))) {
+		anyStoppedBeingAutomated = true;
+		unflagCable(modelStack->summary->whichParamsAreAutomated, c);
 	}
 
 	FOR_EACH_PARAM_END
@@ -1005,10 +985,6 @@ int32_t PatchCableSet::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoPa
 void PatchCableSet::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
 
 	ParamCollection::notifyPingpongOccurred(modelStack);
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating)
-	patchCables[c].param.notifyPingpongOccurred();
-	FOR_EACH_PARAM_END
 }
 
 void PatchCableSet::grabVelocityToLevelFromMIDIInput(LearnedMIDI* midiInput) {

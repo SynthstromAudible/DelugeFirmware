@@ -863,7 +863,6 @@ int32_t AutoParam::getValueAtPos(uint32_t pos, ModelStackWithAutoParam const* mo
 void AutoParam::grabValueFromPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, int32_t before) {
 	deluge::playback::notePositionWrite();
 	const deluge::project::LaneView lane = modelStack->laneView();
-	(void)deluge::project::lane_play::grab(lane, play_, static_cast<int32_t>(pos), modelStack->getLoopLength());
 	if (deluge::players::Binding* binding = modelStack->paramCollection->binding()) {
 		binding->grabbed(*modelStack->paramCollection, modelStack->paramId, static_cast<int32_t>(pos),
 		                 modelStack->getLoopLength());
@@ -897,10 +896,7 @@ void AutoParam::setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelSta
 	};
 	// The seek's value and slope, from the lane alone (a seek derives both from it: nothing prior is read)
 	deluge::project::lane_play::PlayState sought{};
-	const bool moved = deluge::project::lane_play::seek(lane, sought, where);
-	if (moved) {
-		play_ = sought; // a lane with no nodes keeps its value
-	}
+	const bool moved = deluge::project::lane_play::seek(lane, sought, where); // a lane with no nodes moves nothing
 	// The player plays from where the playhead now is, as the manager does
 	if (deluge::players::Binding* binding = modelStack->paramCollection->binding()) {
 		binding->sought(*modelStack->paramCollection, modelStack->paramId, where);
@@ -1033,8 +1029,7 @@ addNewNodeAt0IfNecessary:
 		if (action) {
 			action->recordParamChangeIfNotAlreadySnapshotted(modelStack, true); // Steal
 		}
-		nodesRef.clear();    // Delete them - either if no action, or if the above chose not to steal them.
-		stopInterpolating(); // In case we were interpolating.
+		nodesRef.clear(); // Delete them - either if no action, or if the above chose not to steal them.
 	}
 }
 
@@ -1408,18 +1403,11 @@ void AutoParam::moveRegionHorizontally(ModelStackWithAutoParam const* modelStack
 void AutoParam::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
                                                 ModelStackWithAutoParam const* modelStack) {
 	// The Action snapshot fires whenever a node exists at pos, regardless of whether the node is interpolated;
-	// forward the node mutation to the DOM kernel, then reset the RT interpolation.
+	// forward the node mutation to the DOM kernel.
 	if (action && modelStack->doc()->nodes.find_key(pos) != modelStack->doc()->nodes.end()) {
 		action->recordParamChangeDefinitely(modelStack, false);
 	}
 	deluge::project::nudgeNonInterpolatingNodesAtPos(*modelStack->doc(), pos, offset, lengthBeforeLoop);
-	if (modelStack->doc()->nodes.empty()) {
-		stopInterpolating(); // In case we were interpolating.
-	}
-}
-
-void AutoParam::notifyPingpongOccurred() {
-	reverseInterpolationIncrement();
 }
 
 void AutoParam::stealNodes(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t regionLength,

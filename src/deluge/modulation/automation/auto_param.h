@@ -183,7 +183,6 @@ public:
 	/// @brief [render] The cursor: the value played, its interpolation, its override or latch.
 	[[nodiscard]] const deluge::project::lane_play::PlayState& play_state() const { return play_; }
 	inline int32_t getCurrentValue() const { return play_.value; }
-	void notifyPingpongOccurred();
 
 	/// @brief Write @p lane's base (the model's value): edits, file reads, setup defaults.
 	void setBase(deluge::project::DocAutoParam& lane, int32_t value) { deluge::project::set_base(lane, value); }

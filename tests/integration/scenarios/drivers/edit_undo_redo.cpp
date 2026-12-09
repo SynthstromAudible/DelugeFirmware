@@ -7107,6 +7107,186 @@ void newCableDepthPlaysTarget(Song* song) {
 	}
 }
 
+namespace {
+/// A synth clip whose LPF lane the seek legs automate, with what they restore.
+struct SeekLane {
+	SoundInstrument* synth{};
+	Clip* clip{};
+	ModelStackWithAutoParam* lane{};
+	ModelStackWithThreeMainThings* three{};
+	int32_t length{};
+};
+
+/// Find a synth clip with an unautomated LPF lane, give it @p nodes (pos, value, interpolated), and bind it.
+std::optional<SeekLane> seekLane(Song* song, char* laneMemory, char* threeMemory,
+                                 std::initializer_list<std::tuple<int32_t, int32_t, bool>> nodes) {
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		SeekLane found{.synth = static_cast<SoundInstrument*>(output), .clip = output->getActiveClip()};
+		found.length = found.clip->loopLength();
+		found.lane = setupModelStackWithThreeMainThingsIncludingNoteRow(laneMemory, song, found.clip, 0, nullptr,
+		                                                                deluge::model::owner_of(*output),
+		                                                                &found.clip->paramManager)
+		                 ->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
+		if (found.lane == nullptr || found.lane->autoParam == nullptr || !found.lane->laneView().empty()
+		    || found.length < 96) {
+			continue;
+		}
+		found.three = setupModelStackWithThreeMainThingsButNoNoteRow(
+		    threeMemory, song, deluge::model::owner_of(*output), found.clip, &found.clip->paramManager);
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			for (const auto& [pos, value, interpolated] : nodes) {
+				(void)deluge::project::setNodeAtPos(*found.lane->doc(), pos * found.length / 8, value, interpolated);
+			}
+		}
+		static_cast<ParamSet*>(found.lane->paramCollection)
+		    ->paramHasAutomationNow(found.lane->summary, found.lane->paramId); // as an edit's notify flags it
+		deluge::modulation::markLanesChanged(*found.lane->paramCollection);
+		deluge::modulation::publishDirtyLanes(true);
+		found.synth->bindPlayer();
+		if (!found.synth->player().plays(found.clip->paramManager)) {
+			continue;
+		}
+		return found;
+	}
+	return std::nullopt;
+}
+
+/// The lane's value at eighth @p eighth of the loop, played forwards or backwards.
+int32_t seekLaneAt(const SeekLane& at, int32_t eighth, bool reversed = false) {
+	return deluge::project::getValueAtPos(deluge::project::LaneView::of(*at.lane->doc()),
+	                                      static_cast<uint32_t>(eighth * at.length / 8), at.length, reversed);
+}
+
+/// Clear the lane's nodes and bind its sound again.
+void releaseSeekLane(const SeekLane& at, int32_t positionBefore, bool reversedBefore) {
+	at.clip->lastProcessedPos = positionBefore;
+	at.clip->currentlyPlayingReversed = reversedBefore;
+	{
+		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		at.lane->doc()->nodes.clear();
+	}
+	static_cast<ParamSet*>(at.lane->paramCollection)->paramHasNoAutomationNow(at.lane->summary, at.lane->paramId);
+	deluge::modulation::markLanesChanged(*at.lane->paramCollection);
+	deluge::modulation::publishDirtyLanes(true);
+	at.synth->bindPlayer();
+}
+} // namespace
+
+// A seek and a grab move what plays to the lane's value at the position: a bound set's player, and an unbound set's
+// shown value (P5-4a2c2b: positions and notifies only, no cursor).
+void seekGrabCarryValuesTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target seek-grab-carry-values\n");
+	alignas(ModelStackWithAutoParam) char laneMemory[MODEL_STACK_MAX_SIZE];
+	alignas(ModelStackWithAutoParam) char threeMemory[MODEL_STACK_MAX_SIZE];
+	const std::optional<SeekLane> at =
+	    seekLane(song, laneMemory, threeMemory, {{0, 1 << 28, false}, {4, 1 << 26, false}});
+	if (!at) {
+		return;
+	}
+	constexpr int32_t kKey = deluge::modulation::params::LOCAL_LPF_FREQ;
+	const int32_t positionBefore = at->clip->lastProcessedPos;
+	const bool reversedBefore = at->clip->currentlyPlayingReversed;
+	ParamManagerForTimeline& params = at->clip->paramManager;
+	const auto seek = [&](int32_t eighth) {
+		AudioExcludedSection section;
+		params.setPlayPos(eighth * at->length / 8, at->three, false);
+	};
+	const auto grab = [&](int32_t eighth) {
+		AudioExcludedSection section;
+		params.grabValuesFromPos(eighth * at->length / 8, at->three);
+	};
+	std::fprintf(io.out, "LEG-RAN seek-grab-carry-values\n");
+	seek(6);
+	check(at->synth->player().patched(kKey) == seekLaneAt(*at, 6),
+	      "seek-grab-carry-values: a seek moves the bound player to the lane's value there");
+	grab(2);
+	check(at->synth->player().patched(kKey) == seekLaneAt(*at, 2),
+	      "seek-grab-carry-values: a grab moves the bound player to the lane's value there");
+	{
+		AudioExcludedSection section;
+		at->synth->player().unbind();
+	}
+	seek(6);
+	check(players::shownValue(*at->lane) == seekLaneAt(*at, 6),
+	      "seek-grab-carry-values: an unbound set shows the lane's value where it was sought");
+	grab(2);
+	check(players::shownValue(*at->lane) == seekLaneAt(*at, 2),
+	      "seek-grab-carry-values: an unbound set shows the lane's value where it was grabbed");
+	releaseSeekLane(*at, positionBefore, reversedBefore);
+}
+
+// A clip stopped mid-interpolation, then relaunched from elsewhere: it plays the lane's value at the new position,
+// with no slope left over from where it stopped (P5-4a2c2b, Review Focus 1).
+void relaunchAfterStopSeeksTarget(Song* song) {
+	std::fprintf(io.out, "# target relaunch-after-stop-seeks\n");
+	alignas(ModelStackWithAutoParam) char laneMemory[MODEL_STACK_MAX_SIZE];
+	alignas(ModelStackWithAutoParam) char threeMemory[MODEL_STACK_MAX_SIZE];
+	// A ramp over the first quarter, then flat to the loop's end
+	const std::optional<SeekLane> at =
+	    seekLane(song, laneMemory, threeMemory, {{0, 1 << 24, false}, {2, 1 << 28, true}, {4, 1 << 28, false}});
+	if (!at) {
+		return;
+	}
+	constexpr int32_t kKey = deluge::modulation::params::LOCAL_LPF_FREQ;
+	const int32_t positionBefore = at->clip->lastProcessedPos;
+	const bool reversedBefore = at->clip->currentlyPlayingReversed;
+	ParamManagerForTimeline& params = at->clip->paramManager;
+	{
+		AudioExcludedSection section;
+		params.setPlayPos(at->length / 8, at->three, false);     // inside the ramp: interpolating
+		params.expectNoFurtherTicks(at->three);                  // stopped there
+		params.setPlayPos(at->length * 6 / 8, at->three, false); // relaunched on the flat stretch
+	}
+	std::fprintf(io.out, "LEG-RAN relaunch-after-stop-seeks\n");
+	check(at->synth->player().patched(kKey) == seekLaneAt(*at, 6),
+	      "relaunch-after-stop-seeks: the player plays the lane's value where it was relaunched");
+	{
+		AudioExcludedSection section;
+		at->synth->player().tick_samples(4096);
+	}
+	check(at->synth->player().patched(kKey) == seekLaneAt(*at, 6),
+	      "relaunch-after-stop-seeks: no slope is left over from where it stopped");
+	releaseSeekLane(*at, positionBefore, reversedBefore);
+}
+
+// A ping-pong clip unbound across its turn, then bound: the bind derives the lane's value at the reversed position, as
+// a step node reads played backwards (P5-4a2c2b, Review Focus 2).
+void pingpongUnplayedBindsReversedTarget(Song* song) {
+	std::fprintf(io.out, "# target pingpong-unplayed-binds-reversed\n");
+	alignas(ModelStackWithAutoParam) char laneMemory[MODEL_STACK_MAX_SIZE];
+	alignas(ModelStackWithAutoParam) char threeMemory[MODEL_STACK_MAX_SIZE];
+	const std::optional<SeekLane> at =
+	    seekLane(song, laneMemory, threeMemory, {{0, 1 << 28, false}, {4, 1 << 26, false}});
+	if (!at || seekLaneAt(*at, 4, true) == seekLaneAt(*at, 4, false)) {
+		if (at) {
+			releaseSeekLane(*at, at->clip->lastProcessedPos, at->clip->currentlyPlayingReversed);
+		}
+		return;
+	}
+	constexpr int32_t kKey = deluge::modulation::params::LOCAL_LPF_FREQ;
+	const int32_t positionBefore = at->clip->lastProcessedPos;
+	const bool reversedBefore = at->clip->currentlyPlayingReversed;
+	ParamManagerForTimeline& params = at->clip->paramManager;
+	{
+		AudioExcludedSection section;
+		at->synth->player().unbind();
+		params.setPlayPos(at->length * 4 / 8, at->three, false); // played forwards to the step node, unbound
+		at->clip->lastProcessedPos = at->length * 4 / 8;
+		at->clip->currentlyPlayingReversed = true; // the turn
+		params.notifyPingpongOccurred(at->three);
+	}
+	at->synth->bindPlayer();
+	std::fprintf(io.out, "LEG-RAN pingpong-unplayed-binds-reversed\n");
+	check(at->synth->player().patched(kKey) == seekLaneAt(*at, 4, true),
+	      "pingpong-unplayed-binds-reversed: the bind plays the lane's value at the reversed position");
+	releaseSeekLane(*at, positionBefore, reversedBefore);
+}
+
 // A set no player has played reads the model, whatever its manager's cursor holds (P5-4a2c2a): an unautomated lane
 // its base, an automated one its lane where a seek positioned it, never positioned its base.
 void fallbackReadsModelTarget(Song* /*song*/) {
@@ -9127,6 +9307,9 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	regionOutsidePlayheadTarget(song);
 	overrideCarriesValueTarget(song);
 	newCableDepthPlaysTarget(song);
+	seekGrabCarryValuesTarget(song);
+	relaunchAfterStopSeeksTarget(song);
+	pingpongUnplayedBindsReversedTarget(song);
 	fallbackReadsModelTarget(song);
 	ccBindTakesModelBaseTarget(song);
 	previewLevelsFromBasesTarget(song);
