@@ -574,7 +574,7 @@ void AudioOutput::bindPlayer() {
 	                 ? &activeClip->paramManager
 	                 : static_cast<ParamManagerForTimeline*>(deluge::bridge::held_params(*this, nullptr));
 	deluge::players::bindTo(track_player(), sets, activeClip != nullptr,
-	                        deluge::players::positionOf(activeClip, nullptr));
+	                        deluge::players::positionOf(activeClip, nullptr), deluge::players::ownerKeyOf(*this));
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 }
 

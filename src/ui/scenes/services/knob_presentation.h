@@ -41,7 +41,7 @@ public:
 	                              deluge::synth::PatchSource source2, const overlay::PopupContext& context,
 	                              uint32_t now_ms) = 0;
 
-	/// @brief A turn wrote a value (`View::refreshKnobParamManager`'s moment).
+	/// @brief A turn wrote a value (`View::refreshKnobOwner`'s moment).
 	virtual void value_written() = 0;
 
 	/// @brief Start knob @p knob's centre blink, ending the other knob's (one blinks at a time).

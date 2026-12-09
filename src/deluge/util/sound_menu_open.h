@@ -19,6 +19,8 @@
 
 #include "definitions_cxx.hpp" // ActionResult
 #include "model/lane_owner.h"
+#include "project/owner_key.h"
+#include <optional>
 
 #include <cstdint>
 #include <optional>
@@ -41,8 +43,13 @@ bool soundMenuOpen();
 ///        `soundMenuOpen()`. Safe on the audio tier.
 deluge::model::LaneOwner sound_menu_owner();
 
-/// @brief The params the sound menu edits, as the menu last published them. Safe on the audio tier.
-ParamManagerForTimeline* soundMenuParamManager();
+/// @brief The params the sound menu edits, as the menu last published them, for building a ModelStack only (a2c3b
+///        takes it away): identity is soundMenuOwner()'s. Safe on the audio tier.
+ParamManagerForTimeline* soundMenuStackParams();
+
+/// @brief The owner the sound menu edits, with the clip whose override it is, as the menu last published it; none when
+///        it edits no owner with an address (or while it is being published). Safe on the audio tier.
+std::optional<deluge::project::OwnerKey> soundMenuOwner();
 
 /// @brief Whether the menu is the guest's frontmost scene and the guest is the current UI, whatever the menu's
 ///        root: the guest's `getCurrentUI() == &soundEditor`.

@@ -610,13 +610,34 @@ std::span<const int32_t> cc_keys(const ParamCollection& collection, std::span<in
 	return scratch.first(count);
 }
 
+/// The owner of @p clip's sets (@p row's, given one), as the view knows it: a kit row's drum or a melodic row in the
+/// clip, a synth's or kit's clip, a MIDI or CV clip itself. None for one with no id.
+std::optional<project::OwnerKey> ownerKeyOf(const InstrumentClip& clip, const NoteRow* row) {
+	const uint32_t clipId = clip.id();
+	if (row != nullptr) {
+		if (row->drum == nullptr) {
+			return project::OwnerKey{.owner = project::OwnerId::note_row(clipId, row->y())};
+		}
+		const std::optional<uint32_t> drum = row->drum->id();
+		return drum ? std::optional{project::OwnerKey{.owner = project::OwnerId::drum(*drum), .clip_id = clipId}}
+		            : std::nullopt;
+	}
+	if (clip.output != nullptr && (clip.output->type == OutputType::SYNTH || clip.output->type == OutputType::KIT)) {
+		const std::optional<uint32_t> output = clip.output->id();
+		return output
+		           ? std::optional{project::OwnerKey{.owner = project::OwnerId::instrument(*output), .clip_id = clipId}}
+		           : std::nullopt;
+	}
+	return project::OwnerKey{.owner = project::OwnerId::clip(clipId)};
+}
+
 /// A CC change is sent as the collection's notify sent it: through its instrument, while its output plays.
 void react_cc(ClipPlayer& player, NoteRow* /*row*/, int32_t key, int32_t old_value, int32_t new_value) {
 	InstrumentClip& clip = *player.clip();
 	if (currentSong != nullptr) {
 		ccReaction(*currentSong, *static_cast<MIDIInstrument*>(clip.output), key, old_value, new_value);
 	}
-	clip.paramManager.tellViewPlayedValueChanged();
+	modulation::tellViewPlayedValueChanged(ownerKeyOf(clip, nullptr));
 }
 
 constexpr std::array<int32_t, arp::kParamCount> kArpKeys = [] {
@@ -635,7 +656,7 @@ std::span<const int32_t> arp_keys(const ParamCollection& collection, std::span<i
 
 /// A clip's arp set is read each block by its arpeggiator: a change raises the view flag alone.
 void react_arp(ClipPlayer& player, NoteRow* row, int32_t /*key*/, int32_t /*old_value*/, int32_t /*new_value*/) {
-	(row != nullptr ? row->paramManager : player.clip()->paramManager).tellViewPlayedValueChanged();
+	modulation::tellViewPlayedValueChanged(ownerKeyOf(*player.clip(), row));
 }
 
 /// The receiver the set's manager told, as ExpressionParamSet::notifyParamModifiedInSomeWay does: the row's drum, or
@@ -643,7 +664,7 @@ void react_arp(ClipPlayer& player, NoteRow* row, int32_t /*key*/, int32_t /*old_
 void react_expression(ClipPlayer& player, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value) {
 	InstrumentClip& clip = *player.clip();
 	expressionReaction(clip, row, key, old_value, new_value);
-	(row != nullptr ? row->paramManager : clip.paramManager).tellViewPlayedValueChanged();
+	modulation::tellViewPlayedValueChanged(ownerKeyOf(clip, row));
 }
 } // namespace
 

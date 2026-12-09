@@ -4857,7 +4857,7 @@ void Song::setParamsInAutomationMode(bool newState) {
 		}
 	}
 
-	view.notifyParamAutomationOccurred(&paramManager, true);
+	view.notifyParamAutomationOccurred(deluge::project::OwnerKey{deluge::project::OwnerId::song()}, true);
 }
 
 // returns true if the whole instrument should be replaced, and not just the instrument for the given clip

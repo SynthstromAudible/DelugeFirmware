@@ -223,6 +223,13 @@ std::string SoundDrum::getDrumName() {
 	return name();
 }
 
+ParamManagerForTimeline* SoundDrum::playedParams() {
+	if (kit != nullptr) {
+		return kit->drumParams(*this);
+	}
+	return this == AudioEngine::sampleForPreview ? AudioEngine::paramManagerForSamplePreview : nullptr;
+}
+
 ModelStackWithThreeMainThings* SoundDrum::playerOwnerStack(void* memory, ParamManager* manager) {
 	// The kit's active clip (the reactions read the params and the sound, not the row)
 	Clip* clip = kit != nullptr ? kit->getActiveClip() : nullptr;

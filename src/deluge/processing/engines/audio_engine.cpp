@@ -2089,8 +2089,8 @@ PreviewVolume PreviewVolume::neutral() {
 
 void bindPreviewPlayer() {
 	// Afresh: a bind to the set it already plays keeps its values, and the levels were written as bases
-	deluge::players::bindTo(sampleForPreview->player(), nullptr, false, {});
-	deluge::players::bindTo(sampleForPreview->player(), paramManagerForSamplePreview, false, {});
+	deluge::players::bindTo(sampleForPreview->player(), nullptr, false, {}, std::nullopt);
+	deluge::players::bindTo(sampleForPreview->player(), paramManagerForSamplePreview, false, {}, std::nullopt);
 }
 
 void soundPreview(PreviewVolume const& volume) {

@@ -20,6 +20,7 @@
 #include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "modulation/params/param_collection_summary.h"
+#include "project/owner_key.h"
 #include <cstdint>
 #include <optional>
 
@@ -199,9 +200,6 @@ public:
 		return (PatchCableSet*)summaries[2].paramCollection;
 	}
 
-	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t currentValueChanged,
-	                                  bool automationChanged, bool paramAutomatedNow);
-
 	virtual ParamManagerForTimeline* toForTimeline();
 
 	uint8_t expressionParamSetOffset{};
@@ -255,9 +253,11 @@ public:
 	void notifyPingpongOccurred(ModelStackWithThreeMainThings* modelStack);
 	void ensureSomeParamCollections(); // Freezes if empty - the DEFINITELY_SOME loops require at least one
 	bool mightContainAutomation();
-	/// @brief A value played from these params changed: the view hears of it (a player's reactions, which may not
-	///        include the UI themselves).
-	void tellViewPlayedValueChanged();
-
 	ParamManagerForTimeline* toForTimeline() override;
 };
+
+namespace deluge::modulation {
+/// @brief [render] or [interaction] A value played from @p owner's params changed: the view hears of it (a player's
+///        reactions, which may not include the UI themselves). Nothing for none (an owner with no address).
+void tellViewPlayedValueChanged(const std::optional<deluge::project::OwnerKey>& owner);
+} // namespace deluge::modulation

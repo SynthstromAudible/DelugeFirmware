@@ -504,17 +504,19 @@ ModelStackWithThreeMainThings* soundStackExact(::Song& song, const project::Para
 
 bool stutterAt(::Song& song, const project::ParamAddress& owner, bool begin) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	const OwnerStack found = ownerOrBackedStack(song, followingTake(song, owner, memory), memory);
+	const project::ParamAddress followed = followingTake(song, owner, memory);
+	const OwnerStack found = ownerOrBackedStack(song, followed, memory);
 	if (found.stack == nullptr || (found.holder != Holder::SOUND && found.holder != Holder::EFFECTABLE)) {
 		return false;
 	}
+	const project::OwnerKey key = project::OwnerKey::of(followed);
 	const model::EffectsOwner effects = *deluge::model::effects_owner_of(found.stack->owner);
 	auto* params = static_cast<ParamManagerForTimeline*>(found.stack->paramManager);
 	if (begin) {
-		model::beginStutter(effects, *params);
+		model::beginStutter(effects, *params, key);
 	}
 	else {
-		model::endStutter(params);
+		model::endStutter(params, key);
 	}
 	if (found.holder == Holder::SOUND) {
 		effects.sound->reassessRenderSkippingStatus(found.stack->addSoundFlags());

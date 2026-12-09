@@ -74,7 +74,7 @@ public:
 		const deluge::bridge::RuntimeParam runtime = runtime_of(turn);
 		view.displayModEncoderValuePopup(runtime.kind, runtime.index, turn.new_knob_pos, source1, source2);
 	}
-	void value_written() override { view.refreshKnobParamManager(); }
+	void value_written() override { view.refreshKnobOwner(); }
 	void blink_indicator(int32_t knob, bool bipolar) override { indicator_leds::blinkKnobIndicator(knob, bipolar); }
 	void stop_blink_indicator(int32_t knob) override { indicator_leds::stopBlinkingKnobIndicator(knob); }
 	void indicators_changed() override { view.setKnobIndicatorLevels(); }

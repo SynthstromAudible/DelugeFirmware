@@ -25,8 +25,11 @@
 #include "processing/players/lane_engine.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/played_set.h"
+#include "processing/players/published_source.h"
+#include "project/owner_key.h"
 #include <array>
 #include <cstdint>
+#include <optional>
 
 class ParamManager;
 class Sound;
@@ -38,19 +41,23 @@ class CompiledRouting;
 
 namespace deluge::players {
 
-/// @brief The sets a sound plays: its unpatched, patched, cable and arp sets, and (until a2c) their manager.
+/// @brief The sets a sound plays: its unpatched, patched, cable and arp sets, the expression set beside them (which
+///        its clip player plays), and their owner as the view knows it (none: an owner with no address).
 struct SoundSources {
 	PublishedSource unpatched;
 	PublishedSource patched;
 	PublishedSource cables;
 	PublishedSource arp;
-	ParamManagerForTimeline* manager{};
+	PublishedSource expression;
+	std::optional<project::OwnerKey> owner;
 };
-/// @brief The sets a track plays (a kit's own FX and arp, an audio track's): unpatched, and arp for a kit.
+/// @brief The sets a track plays (a kit's own FX and arp, an audio track's): unpatched, and arp for a kit; the
+///        expression set beside them, and their owner as the view knows it.
 struct TrackSources {
 	PublishedSource unpatched;
 	PublishedSource arp;
-	ParamManagerForTimeline* manager{};
+	PublishedSource expression;
+	std::optional<project::OwnerKey> owner;
 };
 
 /// @brief The track set and the clip set a player binds to: it plays the clip set when it has one, else the track set
@@ -128,8 +135,6 @@ public:
 	void tick_samples(int32_t samples);
 	/// @brief Whether it plays @p manager's sets.
 	[[nodiscard]] bool plays(const ParamManager& manager) const;
-	/// @brief The sets it plays are now held by @p manager (a row moved): nothing else changes.
-	void repoint(ParamManagerForTimeline* manager);
 
 private:
 	void hold_routing(const modulation::CompiledRouting* routing);
@@ -207,8 +212,6 @@ public:
 	void tick_samples(int32_t samples);
 	/// @brief Whether it plays @p manager's sets.
 	[[nodiscard]] bool plays(const ParamManager& manager) const;
-	/// @brief The sets it plays are now held by @p manager (a row moved): nothing else changes.
-	void repoint(ParamManagerForTimeline* manager);
 
 	/// @brief Its played values, kept across a rebind.
 	struct Kept {

@@ -490,8 +490,10 @@ void ParamManagerForTimeline::ensureSomeParamCollections() {
 	summary++;                                                                                                         \
 	}
 
-void ParamManagerForTimeline::tellViewPlayedValueChanged() {
-	view.notifyParamAutomationOccurred(this);
+void deluge::modulation::tellViewPlayedValueChanged(const std::optional<deluge::project::OwnerKey>& owner) {
+	if (owner) {
+		view.notifyParamAutomationOccurred(*owner);
+	}
 }
 
 void ParamManagerForTimeline::expectEvent(TimelineCounter* timeline) {
@@ -542,17 +544,6 @@ void ParamManagerForTimeline::grabValuesFromPos(uint32_t pos, ModelStackWithThre
 	summary->paramCollection->grabValuesFromPos(pos, modelStackWithParamCollection);
 
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_END
-}
-
-void ParamManager::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t currentValueChanged,
-                                                bool automationChanged, bool paramAutomatedNow) {
-	if (automationChanged && paramAutomatedNow) {
-		toForTimeline()->expectEvent(lane.timeline);
-	}
-
-	if (currentValueChanged) {
-		view.notifyParamAutomationOccurred(this);
-	}
 }
 
 void ParamManagerForTimeline::deleteAllAutomation(Action* action, ModelStackWithThreeMainThings* modelStack) {

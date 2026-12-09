@@ -13,6 +13,7 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/move_section.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/binding.h"
 #include "processing/players/played_set.h"
@@ -41,8 +42,8 @@ void noteAutomatedSummary(const bridge::LaneTarget& lane, bool automatedBefore, 
 	}
 }
 
-/// What any set's change makes: the change's value to the player playing it, the manager's view flag and next event,
-/// the delay's reaction.
+/// What any set's change makes: the change's value to the player playing it, the view's flag by the lane's owner, its
+/// player's and timeline's next event, the delay's reaction.
 void commonEffects(const bridge::LaneTarget& lane, const LaneChange& change) {
 	ParamCollection& collection = *lane.collection;
 	// The change's own value: the player playing this set plays it from its next block, and the interaction tier's next
@@ -51,12 +52,23 @@ void commonEffects(const bridge::LaneTarget& lane, const LaneChange& change) {
 	if (collection.binding() != nullptr && currentValueChanged && !memory::onRenderTier()) {
 		players::postPlayed(lane, players::PlayerCommand::Kind::TEMPORARY, change.after, 0, change.keeps_interpolation);
 	}
-	if (currentValueChanged || change.automation_changed) {
-		lane.manager->notifyParamModifiedInSomeWay(lane, currentValueChanged, change.automation_changed,
-		                                           change.automated_now);
-	}
 	if (change.automation_changed && change.automated_now) {
+		// The lane now automated plays from now while the clock runs and its timeline (if any) plays automation: its
+		// player looks again at every set it plays, and the timeline for its next event
+		if (playbackHandler.isEitherClockActive()
+		    && (lane.timeline == nullptr || lane.timeline->isPlayingAutomationNow())) {
+			if (players::Binding* binding = collection.binding()) {
+				binding->schedule_all_now();
+			}
+			if (lane.timeline != nullptr) {
+				lane.timeline->expectEvent();
+			}
+		}
 		collection.scheduleNow();
+	}
+	if (currentValueChanged) {
+		modulation::tellViewPlayedValueChanged(lane.address ? std::optional{project::OwnerKey::of(*lane.address)}
+		                                                    : std::nullopt);
 	}
 	// The interaction tier's writes only: a render writer (automation playback) never lifts a delay from OFF, and an
 	// Edit made from the render would allocate there. The host renders on a thread its audio-context check does not

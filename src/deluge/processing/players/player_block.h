@@ -31,6 +31,7 @@ class ParamManagerForTimeline;
 class ParamCollection;
 class ModelStackWithNoteRow;
 class ModelStackWithThreeMainThings;
+class Output;
 
 namespace deluge::players {
 
@@ -49,10 +50,18 @@ void reserveExpressionRoom(::Song& song);
 [[nodiscard]] Position positionOf(Clip* clip, NoteRow* row);
 
 /// @brief Bind @p player to @p manager (nullptr or empty: unbind), a clip's or row's sets when @p of_clip, else a
-///        clipless set, deriving every value at @p at.
-void bindTo(SoundPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at);
-/// @copydoc bindTo(SoundPlayer&, ParamManagerForTimeline*, bool, const Position&)
-void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at);
+///        clipless set, deriving every value at @p at; @p owner is the sets' owner as the view knows it (none: an
+///        owner with no address, the sample preview).
+void bindTo(SoundPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
+            const std::optional<project::OwnerKey>& owner);
+/// @copydoc bindTo(SoundPlayer&, ParamManagerForTimeline*, bool, const Position&, const
+/// std::optional<project::OwnerKey>&)
+void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
+            const std::optional<project::OwnerKey>& owner);
+
+/// @brief The owner key of @p output's own sets: its active clip's (an audio clip owns its own), else its clipless
+///        set's; none for an output with no id.
+[[nodiscard]] std::optional<project::OwnerKey> ownerKeyOf(const Output& output);
 
 /// @brief What a clip's or row's sets play from now: its instance's player (a sound's or a track's; none for MIDI and
 ///        CV) and its instrument's clip player (expression, arp, CCs), each null where it plays another owner.

@@ -127,7 +127,7 @@ describe notify_target("a param notify through a lane target", ${
 			playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 			ScheduleCounter counter;
 			const CountedSet counted{*manager->getPatchedParamSet(), counter};
-			manager->notifyParamModifiedInSomeWay(lane, 0, true, true);
+			manager->getPatchedParamSet()->notifyParamModifiedInSomeWay(lane, deluge::model::LaneChange{.automation_changed = true, .automated_now = true});
 			expect(counter.all_now).to_equal(1);
 			playbackHandler.playbackState = saved;
 			spec::make_current(nullptr);
@@ -147,10 +147,10 @@ describe notify_target("a param notify through a lane target", ${
 			f.clip->activeIfNoSolo = false;
 			ScheduleCounter counter;
 			const CountedSet counted{*manager->getPatchedParamSet(), counter};
-			manager->notifyParamModifiedInSomeWay(lane, 0, true, true);
+			manager->getPatchedParamSet()->notifyParamModifiedInSomeWay(lane, deluge::model::LaneChange{.automation_changed = true, .automated_now = true});
 			expect(counter.all_now).to_equal(0, "a clip not playing is not told");
 			f.clip->activeIfNoSolo = true;
-			manager->notifyParamModifiedInSomeWay(lane, 0, true, true);
+			manager->getPatchedParamSet()->notifyParamModifiedInSomeWay(lane, deluge::model::LaneChange{.automation_changed = true, .automated_now = true});
 			expect(counter.all_now).to_equal(1, "a playing clip is told");
 			f.clip->activeIfNoSolo = savedActive;
 			playbackHandler.playbackState = saved;
@@ -167,7 +167,8 @@ describe notify_target("a param notify through a lane target", ${
 			playbackHandler.playbackState = 0;
 			ScheduleCounter counter;
 			const CountedSet counted{*manager->getPatchedParamSet(), counter};
-			manager->notifyParamModifiedInSomeWay(bridge::target_of(*stack, std::nullopt), 0, true, true);
+			manager->getPatchedParamSet()->notifyParamModifiedInSomeWay(bridge::target_of(*stack, std::nullopt),
+			                                                         deluge::model::LaneChange{.automation_changed = true, .automated_now = true});
 			expect(counter.all_now).to_equal(0);
 			playbackHandler.playbackState = saved;
 			spec::make_current(nullptr);

@@ -158,7 +158,7 @@ namespace {
 
 template <class Player, class Sources>
 void bind_with(Player& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
-               Sources (*sources_of)(ParamManagerForTimeline&)) {
+               const std::optional<project::OwnerKey>& owner, Sources (*sources_of)(ParamManagerForTimeline&)) {
 	// A bind is many writes the render must not see half made: on the interaction tier the render is held off
 	std::optional<AudioExcludedSection> section;
 	if (!memory::onRenderTier()) {
@@ -169,7 +169,9 @@ void bind_with(Player& player, ParamManagerForTimeline* manager, bool of_clip, c
 		return;
 	}
 	Bound<Sources> sources;
-	(of_clip ? sources.clip : sources.track) = sources_of(*manager);
+	Sources& made = of_clip ? sources.clip : sources.track;
+	made = sources_of(*manager);
+	made.owner = owner;
 	player.bind(sources, at);
 }
 
@@ -246,12 +248,27 @@ void forEachClipPlayer(::Song& song, Visit visit) {
 
 } // namespace
 
-void bindTo(SoundPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at) {
-	bind_with(player, manager, of_clip, at, &soundSourcesOf);
+void bindTo(SoundPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
+            const std::optional<project::OwnerKey>& owner) {
+	bind_with(player, manager, of_clip, at, owner, &soundSourcesOf);
 }
 
-void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at) {
-	bind_with(player, manager, of_clip, at, &trackSourcesOf);
+void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
+            const std::optional<project::OwnerKey>& owner) {
+	bind_with(player, manager, of_clip, at, owner, &trackSourcesOf);
+}
+
+std::optional<project::OwnerKey> ownerKeyOf(const Output& output) {
+	const Clip* clip = output.getActiveClip();
+	if (clip != nullptr && clip->type == ClipType::AUDIO) {
+		return project::OwnerKey{.owner = project::OwnerId::clip(clip->id())};
+	}
+	const std::optional<uint32_t> id = output.id();
+	if (!id) {
+		return std::nullopt;
+	}
+	return project::OwnerKey{.owner = project::OwnerId::instrument(*id),
+	                         .clip_id = clip != nullptr ? std::optional{clip->id()} : std::nullopt};
 }
 
 void reserveExpressionRoom(::Song& song) {
@@ -294,7 +311,8 @@ void playBlock(::Song& song) {
 	if (song.paramManager.containsAnyMainParamCollections() && !song.track_player().plays(song.paramManager)) {
 		song.track_player().unbind();
 		bindTo(song.track_player(), &song.paramManager, false,
-		       Position{.pos = song.getLastProcessedPos(), .length = song.getLoopLength()});
+		       Position{.pos = song.getLastProcessedPos(), .length = song.getLoopLength()},
+		       project::OwnerKey{.owner = project::OwnerId::song()});
 		if (!song.runtimeView.paramsInAutomationMode) {
 			song.track_player().play_automated_bases();
 		}
@@ -304,8 +322,7 @@ void playBlock(::Song& song) {
 		// through ParamCollection::noteSetChanged): every player already plays what it should, so no walk
 #ifdef DELUGE_HOST
 		forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, Clip*, NoteRow*, auto&&) {
-			if (manager != nullptr && manager->containsAnyMainParamCollections()
-			    && (!player.plays(*manager) || player.sources().playing().manager != manager)) {
+			if (manager != nullptr && manager->containsAnyMainParamCollections() && !player.plays(*manager)) {
 				playerStaleBindings++; // an edit that changed what a player should play without announcing it
 			}
 		});
@@ -334,13 +351,8 @@ void playBlock(::Song& song) {
 #endif
 			rebind();
 		}
-		else {
-			if (player.sources().playing().manager != manager) {
-				player.repoint(manager); // its row moved: the same sets, held elsewhere
-			}
-			if (changed) {
-				player.follow(positionOf(clip, row));
-			}
+		else if (changed) {
+			player.follow(positionOf(clip, row)); // a moved row keeps its sets: the player plays on from them
 		}
 	});
 }

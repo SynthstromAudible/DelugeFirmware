@@ -6674,7 +6674,14 @@ void playerEventsTarget(Song* song) {
 		for (NoteRow& row : clip.noteRows) {
 			if (row.drum != nullptr && row.drum->type == DrumType::SOUND) {
 				const auto& player = static_cast<SoundDrum*>(row.drum)->player();
-				check(player.plays(row.paramManager) && player.sources().playing().manager == &row.paramManager, what);
+				auto* drum = static_cast<SoundDrum*>(row.drum);
+				const std::optional<deluge::project::OwnerKey> owner =
+				    drum->id() ? std::optional{deluge::project::OwnerKey{
+				                     .owner = deluge::project::OwnerId::drum(*drum->id()), .clip_id = clip.id()}}
+				               : std::nullopt;
+				check(player.plays(row.paramManager) && player.sources().playing().owner == owner
+				          && drum->playedParams() == &row.paramManager,
+				      what);
 			}
 		}
 	};

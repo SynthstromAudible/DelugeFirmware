@@ -647,6 +647,9 @@ public:
 	/// @brief The stack of this sound as its owner plays it, with @p manager's params, in @p memory
 	/// (MODEL_STACK_MAX_SIZE).
 	[[nodiscard]] virtual ModelStackWithThreeMainThings* playerOwnerStack(void* memory, ParamManager* manager) = 0;
+	/// @brief The params its owner binds its player to now (its active clip's, a kit row's, its clipless set; the
+	///        sample preview's), found afresh each time: what its reactions build their stack with. Null for none.
+	[[nodiscard]] virtual ParamManagerForTimeline* playedParams() = 0;
 	void deleteMultiRange(int32_t s, int32_t r);
 	void wontBeRenderedForAWhile();
 	virtual ArpeggiatorBase* getArp() = 0;

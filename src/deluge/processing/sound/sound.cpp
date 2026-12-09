@@ -1586,11 +1586,11 @@ dontDoLPF:
 }
 
 void Sound::playedValueChanged(deluge::players::SetKind kind, int32_t key, int32_t old_value, int32_t new_value) {
-	ParamManagerForTimeline* manager = player_.sources().playing().manager;
+	ParamManagerForTimeline* manager = playedParams();
 	if (manager == nullptr) {
 		return;
 	}
-	manager->tellViewPlayedValueChanged();
+	deluge::modulation::tellViewPlayedValueChanged(player_.sources().playing().owner);
 	// Whether the param is automated is asked of a patched slot alone (the reverb send's): a cable's or an arp's key is
 	// no patched slot
 	const bool automated = kind == deluge::players::SetKind::PATCHED && player_.automated(key);
