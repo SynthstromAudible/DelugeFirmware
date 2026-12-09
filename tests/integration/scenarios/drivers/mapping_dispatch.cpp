@@ -738,6 +738,31 @@ std::string lateDeviceLeg(Stage& s) {
 	return what;
 }
 
+/// Which hosted devices are sent MIDI: none of the Synthstrom Foot Controller and the LUMI Keys BLOCK, which take no
+/// MIDI from the Deluge, and any other device.
+std::string hosted_send_policy_leg(Stage& /*s*/) {
+	constexpr std::array<LateDevice, 3> kDevices{{
+	    {.name = "Synthstrom MIDI Foot Controller", .product = 0x0df1, .slot = 3},
+	    {.name = "LUMI Keys BLOCK", .product = 0x0df2, .slot = 4},
+	    {.name = "MAPPING DISPATCH SEND POLICY", .product = 0x0df3, .slot = 5},
+	}};
+	constexpr std::array<bool, 3> kSent{false, false, true};
+	for (const LateDevice& device : kDevices) {
+		device.plugIn();
+	}
+	std::string what;
+	for (size_t i = 0; i < kDevices.size(); i++) {
+		const bool sent = connectedUSBMIDIDevices[0][kDevices[i].slot].canHaveMIDISent != 0;
+		if (sent != kSent[i] && what.empty()) {
+			what = std::string{kDevices[i].name} + (sent ? " is sent MIDI" : " is not sent MIDI");
+		}
+	}
+	for (const LateDevice& device : kDevices) {
+		device.unplug();
+	}
+	return what;
+}
+
 /// A binding learned from any device matches every cable: DIN, upstream USB and a hosted device.
 std::string anyDeviceLeg(Stage& s) {
 	const ControlsAddress kitKnobs{ControlsAddress::Kind::OUTPUT, *s.kit.id()};
@@ -1736,7 +1761,7 @@ int32_t runLegs(const Fixture& f, std::array<MIDICable*, 2> cables, deluge::scen
 	const bool differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
 	MIDIDeviceManager::differentiatingInputsByDevice = true;
 	Stage stage{song, *kit, *synth, cables};
-	constexpr std::array<std::pair<const char*, std::string (*)(Stage&)>, 23> kLegs{{
+	constexpr std::array<std::pair<const char*, std::string (*)(Stage&)>, 24> kLegs{{
 	    {"dispatch-clip-toggle", clipToggleLeg},
 	    {"dispatch-cc-clip-toggle", ccClipToggleLeg},
 	    {"dispatch-section-arm", sectionArmLeg},
@@ -1751,6 +1776,7 @@ int32_t runLegs(const Fixture& f, std::array<MIDICable*, 2> cables, deluge::scen
 	    {"dispatch-section-and-clip", sectionAndClipLeg},
 	    {"dispatch-session-changes-mid-loop", sessionChangesMidLoopLeg},
 	    {"late-device", lateDeviceLeg},
+	    {"hosted-send-policy", hosted_send_policy_leg},
 	    {"any-device", anyDeviceLeg},
 	    {"hibernation", hibernationLeg},
 	    {"session-order", sessionOrderLeg},
