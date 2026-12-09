@@ -103,7 +103,8 @@ public:
 		song->setTempoFromNumSamples(2205, false);
 		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 
-		// A synth, as a new song's first clip gets (Song::ensureAtLeastOneSessionClip()).
+		// A synth, as a new song's first clip gets (Song::ensureAtLeastOneSessionClip()). Its clip takes it with its
+		// patching set up, so its routes reach what it renders.
 		ParamManagerForTimeline synth_params;
 		synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &synth_params));
 		CHECK(synth != nullptr);
@@ -111,18 +112,20 @@ public:
 		synth_clip = create<InstrumentClip>(song);
 		synth_clip->loopLength = 96;
 		CHECK(song->sessionClips.insertClipAtIndex(synth_clip, 0) == Error::NONE);
-		CHECK(synth_clip->setInstrument(synth, song, &synth_params) == Error::NONE);
+		CHECK(synth_clip->setAudioInstrument(synth, song, true, &synth_params) == Error::NONE);
 		song->addOutput(synth);
 		synth->setActiveClip(stack(memory)->addTimelineCounter(synth_clip), PgmChangeSend::NEVER);
 
-		// A kit, and a row with a sound drum, as loading a sample to a new row makes one (the sample browser).
+		// A kit, and a row with a sound drum, as loading a sample to a new row makes one (the sample browser). The
+		// kit's clip takes it with its patching set up, as a new kit clip does (setPresetOrNextUnlaunchedOne()), and
+		// the row sets up its drum's.
 		ParamManagerForTimeline kit_params;
 		kit = static_cast<Kit*>(StorageManager::createNewInstrument(OutputType::KIT, &kit_params));
 		CHECK(kit != nullptr);
 		kit_clip = create<InstrumentClip>(song);
 		kit_clip->loopLength = 96;
 		CHECK(song->sessionClips.insertClipAtIndex(kit_clip, 1) == Error::NONE);
-		CHECK(kit_clip->setInstrument(kit, song, &kit_params) == Error::NONE);
+		CHECK(kit_clip->setAudioInstrument(kit, song, true, &kit_params) == Error::NONE);
 		song->addOutput(kit);
 		ParamManagerForTimeline drum_params;
 		CHECK(drum_params.setupWithPatching() == Error::NONE);
