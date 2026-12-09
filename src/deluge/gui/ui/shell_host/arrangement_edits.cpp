@@ -395,8 +395,7 @@ public:
 			static_cast<Instrument*>(output)->setupPatching(stack);
 			static_cast<InstrumentClip*>(made)->setupAsNewKitClipIfNecessary(stack);
 		}
-		// The track's active clip, if it had none: soon after setInstrument, in case this is its first clip and it
-		// just took the backed-up param manager, which it might look for again if the audio routine ran meanwhile
+		// The track's active clip, if it had none: this may be its first clip
 		if (output->getActiveClip() == nullptr) {
 			output->setActiveClip(stack);
 		}

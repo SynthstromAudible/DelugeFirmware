@@ -15,7 +15,7 @@ struct LearnCable final : ::MIDICableUSBHosted {
 	LearnCable() { name = "LEARN"; }
 	void writeToFlash(uint8_t*) override {}
 	char const* getDisplayName() override { return "LEARN"; }
-	void sendMessage(MIDIMessage) override {}
+	void sendMessage(deluge::midi::Message) override {}
 	void sendSysex(const uint8_t*, int32_t) override {}
 	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
 
