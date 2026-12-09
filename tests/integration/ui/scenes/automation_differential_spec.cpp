@@ -1799,6 +1799,37 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		expect(muted_any).to_be_false("no track muted");
 	});
 
+	// A row's audition held through CLIP, SESSION and KEYBOARD: each leave is refused and the hold survives it, its
+	// track still on the screen and its audition pad still red, until its own release ends it.
+	it("keeps a row's audition held through CLIP, SESSION and KEYBOARD, as main does", _ {
+		am::Rig rig{K::ARRANGEMENT};
+		am::LegacySide legacy{rig, false};
+		am::SceneSide scene{rig, legacy.popups()};
+		scene.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		const auto feed = [&](const Steps& steps) {
+			for (const diff::Step& step : steps.s) {
+				scene.feed(step, ++at);
+			}
+			return scene.frame(++at);
+		};
+		const auto audition_pad = [](const diff::Frame& f) {
+			const diff::Frame::Rgb c = f.pads[0][kAudition];
+			return std::format("{},{},{}", c.r, c.g, c.b);
+		};
+		const diff::Frame overview = scene.frame(++at);
+		const diff::Frame held = feed(Steps{}.down(kAudition, 0));
+		expect(held.oled).not_().to_equal(overview.oled, "the press shows its track");
+		expect(audition_pad(held)).to_equal(std::string{"255,0,0"}, "the audition pad lit red");
+		const diff::Frame after = feed(Steps{}.tap(ButtonId::Clip).tap(ButtonId::Session).tap(ButtonId::Keyboard));
+		expect(after.model).to_contain(std::string{" root=t "}, "the view is still the root");
+		expect(after.oled).to_equal(held.oled, "the track still on the screen");
+		expect(audition_pad(after)).to_equal(std::string{"255,0,0"}, "the audition pad still red");
+		const diff::Frame released = feed(Steps{}.up(kAudition, 0));
+		expect(released.oled).to_equal(overview.oled, "the release ends the hold");
+		expect(audition_pad(released)).to_equal(std::string{"0,0,0"}, "the audition pad dark again");
+	});
+
 	// CROSS_SCREEN alone toggles the arrangement's follow mode, which keeps the screen on the play cursor as playback
 	// leaves it; CROSS_SCREEN held over another button's press leaves the mode as it is. The live side never runs the
 	// arranger's frame or its CROSS_SCREEN release, so the scene's are checked here on their own.
