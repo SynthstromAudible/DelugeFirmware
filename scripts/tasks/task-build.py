@@ -49,7 +49,6 @@ CPP_TARGETS = [
     "deluge_instruments_classic",
     "deluge_effects",
     "deluge_host_chains",
-    "deluge_midi",
     "deluge_ui_gfx_oled",
     "deluge_ui_gfx_grid",
     "deluge_ui_widgets_core",
