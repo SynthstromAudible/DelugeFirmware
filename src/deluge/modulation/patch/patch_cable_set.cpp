@@ -672,7 +672,8 @@ void PatchCableSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollectio
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
 	bool shouldNotify = param->grabValueFromPos(pos, modelStackWithAutoParam);
 	if (shouldNotify) {
-		deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
+		deluge::bridge::notify_modified(*modelStackWithAutoParam,
+		                                modelStackWithAutoParam->autoParam->cursorChange(oldValue, false, true, true));
 	}
 
 	FOR_EACH_PARAM_END

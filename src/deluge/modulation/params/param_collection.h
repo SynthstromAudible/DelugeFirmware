@@ -18,6 +18,7 @@
 #pragma once
 
 #include "base/function_ref.h"
+#include "model/lane_change.h"
 #include "modulation/params/cable_structure.h"
 #include "modulation/params/param.h"
 #include "processing/players/set_kind.h"
@@ -130,8 +131,7 @@ public:
 	                                             ModelStackWithParamCollection* modelStack) = 0;
 	/// @brief A lane of this set changed: forwards to deluge::model::onLaneChanged, which makes what follows. Watch the
 	///        heck out! This might delete the AutoParam in question.
-	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
-	                                  bool automatedBefore, bool automatedNow);
+	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, const deluge::model::LaneChange& change);
 	/// @brief Which kind of set this is (a player's slot layout and a change's reactions follow it).
 	[[nodiscard]] virtual deluge::players::SetKind kind() const { return deluge::players::SetKind::UNPATCHED; }
 	/// @brief Whether this is a ParamSet (whose summary bits a change sets); a collection that is not has none.

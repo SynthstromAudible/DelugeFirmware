@@ -317,7 +317,9 @@ void MIDIParamCollection::grabValuesFromPos(uint32_t pos, ModelStackWithParamCol
 			bool shouldSend = param->grabValueFromPos(pos, modelStackWithAutoParam);
 
 			if (shouldSend) {
-				deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
+				deluge::bridge::notify_modified(
+				    *modelStackWithAutoParam,
+				    modelStackWithAutoParam->autoParam->cursorChange(oldValue, false, true, true));
 			}
 		}
 	}

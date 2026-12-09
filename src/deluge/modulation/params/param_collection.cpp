@@ -118,9 +118,9 @@ ParamCollection::~ParamCollection() {
 	deluge::modulation::LanePublication::gone(*this);
 }
 
-void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                                   bool automationChanged, bool automatedBefore, bool automatedNow) {
-	deluge::model::onLaneChanged(lane, oldValue, automationChanged, automatedBefore, automatedNow);
+void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane,
+                                                   const deluge::model::LaneChange& change) {
+	deluge::model::onLaneChanged(lane, change);
 }
 
 bool ParamCollection::mayParamInterpolate(int32_t paramId) {

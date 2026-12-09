@@ -302,7 +302,8 @@ void ParamSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* mo
 	const int32_t oldValue = deluge::players::shownValue(*modelStackWithAutoParam); // what played before the grab
 	bool shouldNotify = param->grabValueFromPos(pos, modelStackWithAutoParam);
 	if (shouldNotify) {
-		deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
+		deluge::bridge::notify_modified(*modelStackWithAutoParam,
+		                                modelStackWithAutoParam->autoParam->cursorChange(oldValue, false, true, true));
 	}
 
 	FOR_EACH_PARAM_END
@@ -758,8 +759,11 @@ void ParamSet::forEachStoredLane(
 
 /// A source's volume crossing silence (its automation appearing or going, or a value written across it): only this
 /// manager's patching changes. Seen for a set a player plays too: a player's report cannot see automation appear.
-void PatchedParamSet::noteSilenceCrossing(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                          bool automatedBefore, bool automatedNow) {
+void PatchedParamSet::noteSilenceCrossing(const deluge::bridge::LaneTarget& lane,
+                                          const deluge::model::LaneChange& change) {
+	const int32_t oldValue = change.before;
+	const bool automatedBefore = change.automated_before;
+	const bool automatedNow = change.automated_now;
 	switch (lane.param_id) {
 	case params::LOCAL_OSC_A_VOLUME:
 	case params::LOCAL_OSC_B_VOLUME:
@@ -773,7 +777,7 @@ void PatchedParamSet::noteSilenceCrossing(const deluge::bridge::LaneTarget& lane
 	case params::LOCAL_MODULATOR_1_FEEDBACK: {
 		constexpr auto kSilent = static_cast<uint32_t>(std::numeric_limits<int32_t>::min());
 		const bool containsSomethingNow =
-		    automatedNow || static_cast<uint32_t>(deluge::players::shownValue(*this, lane.param_id)) != kSilent;
+		    automatedNow || static_cast<uint32_t>(change.after) != kSilent /* the value the change leaves */;
 		const bool containedSomethingBefore = AutoParam::containedSomethingBefore(automatedBefore, oldValue, kSilent);
 		if (containedSomethingBefore != containsSomethingNow) {
 			lane.manager->getPatchCableSet()->setupPatching(deluge::model::sound_of(lane.owner), *lane.manager);

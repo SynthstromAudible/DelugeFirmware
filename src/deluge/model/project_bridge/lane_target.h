@@ -27,6 +27,7 @@
 /// section ends. Its owner is typed, so code that needs the sound or the MIDI instrument behind a lane
 /// reaches it without a cast from the engine stack's owner slot.
 
+#include "model/lane_change.h"
 #include "model/lane_owner.h"
 #include "plugin/types/param_kind.h"
 #include "project/param_address.h"
@@ -103,13 +104,9 @@ struct LaneTarget {
 
 /// @brief [render] or [interaction] Tells @p stack's collection its param changed, through the lane @p stack stands
 ///        for (target_of): the one place an engine stack becomes a notify's lane.
-/// @param stack             The changed param.
-/// @param oldValue          Its value before the change.
-/// @param automationChanged Whether its automation changed.
-/// @param automatedBefore   Whether it was automated before the change.
-/// @param automatedNow      Whether it is automated now.
-void notify_modified(const ::ModelStackWithAutoParam& stack, int32_t oldValue, bool automationChanged,
-                     bool automatedBefore, bool automatedNow);
+/// @param stack  The changed param.
+/// @param change The change as its writer knows it.
+void notify_modified(const ::ModelStackWithAutoParam& stack, const model::LaneChange& change);
 
 /// @brief What a write to a lane reads from its clip's and note row's playback, at the moment it is asked.
 struct LaneTiming {

@@ -204,8 +204,7 @@ public:
 	/// only
 	///        this manager's patching changes. Seen for a set a player plays too: a player's report cannot see
 	///        automation appear.
-	void noteSilenceCrossing(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automatedBefore,
-	                         bool automatedNow);
+	void noteSilenceCrossing(const deluge::bridge::LaneTarget& lane, const deluge::model::LaneChange& change);
 	bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) override;
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Patched; }
 

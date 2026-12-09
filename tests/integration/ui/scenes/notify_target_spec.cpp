@@ -15,6 +15,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_commands.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
 #include "util/structural_edit_probe.h"
 
@@ -166,12 +167,12 @@ describe notify_target("a param notify through a lane target", ${
 			if (lane) {
 				AudioEngine::mustUpdateReverbParamsBeforeNextRender = false;
 				// A set a player plays: its manager's notify makes no Sound reaction (the player does)
-				lane->collection->notifyParamModifiedInSomeWay(*lane, lane->auto_param->getCurrentValue(), false,
-				                                               false, false);
+				const int32_t shown = deluge::players::shownValue(*lane->collection, lane->param_id);
+				lane->collection->notifyParamModifiedInSomeWay(*lane, {.before = shown, .after = shown});
 				expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_false();
 				deluge::players::postPlayed(*lane->collection, params::GLOBAL_REVERB_AMOUNT,
 				                            deluge::players::PlayerCommand::Kind::TEMPORARY,
-				                            lane->auto_param->getCurrentValue() ^ 0x10000);
+				                            shown ^ 0x10000);
 				expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
 				AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 			}

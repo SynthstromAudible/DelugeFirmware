@@ -6823,7 +6823,11 @@ void unplayedReactionsTarget(Song* song) {
 				AudioExcludedSection section;
 				lane->autoParam->setPlayed(before ^ 0x40000000);
 			}
-			deluge::bridge::notify_modified(*lane, held, false, true, true);
+			deluge::bridge::notify_modified(*lane, {.before = held,
+			                                        .after = before ^ 0x40000000, // the write's own value, passed
+			                                        .automation_changed = false,
+			                                        .automated_before = true,
+			                                        .automated_now = true});
 			check(players::reactionCounts().cc_send - sent == 1u,
 			      "unplayed-reactions: a once-played set's cursor-only write sends the written value's CC");
 			{

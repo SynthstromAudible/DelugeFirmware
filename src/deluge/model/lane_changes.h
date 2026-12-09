@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "model/lane_change.h"
+
 #include <cstdint>
 
 namespace deluge::bridge {
@@ -33,11 +35,7 @@ namespace deluge::model {
 ///        player plays, its reactions through the players' code (players::reactUnplayed). Every lane write's notify
 ///        comes here (ParamCollection::notifyParamModifiedInSomeWay forwards). Watch out: this may delete the
 ///        AutoParam.
-/// @param oldValue          The lane's value before the change.
-/// @param automationChanged Whether its automation changed.
-/// @param automatedBefore   Whether it was automated before.
-/// @param automatedNow      Whether it is automated now.
-void onLaneChanged(const bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged, bool automatedBefore,
-                   bool automatedNow);
+/// @param change The change as its writer knows it (nothing here reads a manager's cursor).
+void onLaneChanged(const bridge::LaneTarget& lane, const LaneChange& change);
 
 } // namespace deluge::model
