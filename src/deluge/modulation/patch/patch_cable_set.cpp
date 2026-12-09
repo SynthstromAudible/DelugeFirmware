@@ -508,7 +508,6 @@ void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<k
 
 	// The cables have moved, so which are automated or interpolating is found again.
 	summary.resetAutomationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
-	summary.resetInterpolationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
 	for (int32_t c = 0; c < numUsablePatchCables; c++) {
 		if (patchCables[c].param.isAutomated(*docForParam(c))) {
 			flagCable(summary.whichParamsAreAutomated, c);
@@ -643,7 +642,6 @@ void PatchCableSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* mode
 }
 
 void PatchCableSet::playbackHasEnded(ModelStackWithParamCollection* modelStack) {
-	modelStack->summary->resetInterpolationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
 }
 
 void PatchCableSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) {
@@ -723,15 +721,6 @@ ModelStackWithAutoParam* PatchCableSet::getAutoParamFromId(ModelStackWithParamId
 		}
 	}
 	return modelStack->addAutoParam(index == 255 ? nullptr : &patchCables[index].param);
-}
-
-const AutoParam* PatchCableSet::cursorFor(int32_t key) const {
-	for (int32_t c = 0; c < numPatchCables; c++) {
-		if (getParamId(patchCables[c].destination, patchCables[c].from) == key) {
-			return &patchCables[c].param;
-		}
-	}
-	return nullptr;
 }
 
 PatchCableSet::PatchCableSet(PatchCableSet const& other)
@@ -931,7 +920,6 @@ void PatchCableSet::deleteAllAutomation(Action* action, ModelStackWithParamColle
 	FOR_EACH_PARAM_END
 
 	modelStack->summary->resetAutomationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
-	modelStack->summary->resetInterpolationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
 }
 
 void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,
@@ -1050,6 +1038,5 @@ void PatchCableSet::noteCableAutomation(ParamCollectionSummary& summary, int32_t
 	}
 	else {
 		unflagCable(summary.whichParamsAreAutomated, c);
-		unflagCable(summary.whichParamsAreInterpolating, c);
 	}
 }

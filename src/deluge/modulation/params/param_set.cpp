@@ -210,7 +210,6 @@ void ParamSet::paramHasAutomationNow(ParamCollectionSummary* summary, int32_t p)
 void ParamSet::paramHasNoAutomationNow(ParamCollectionSummary* summary, int32_t p) {
 	uint32_t mask = ~((uint32_t)1 << (p & 31));
 	summary->whichParamsAreAutomated[p >> 5] &= mask;
-	summary->whichParamsAreInterpolating[p >> 5] &= mask;
 }
 
 #define FOR_EACH_FLAGGED_PARAM(whichParams)                                                                            \
@@ -226,7 +225,6 @@ void ParamSet::paramHasNoAutomationNow(ParamCollectionSummary* summary, int32_t 
 	}
 
 void ParamSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) {
-	modelStack->summary->resetInterpolationRecord(topUintToRepParams);
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
 
@@ -266,7 +264,6 @@ void ParamSet::readParam(Deserializer& reader, ParamCollectionSummary* summary, 
 }
 
 void ParamSet::playbackHasEnded(ModelStackWithParamCollection* modelStack) {
-	modelStack->summary->resetInterpolationRecord(topUintToRepParams);
 }
 
 void ParamSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) {
@@ -337,8 +334,6 @@ void ParamSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection
 	for (int32_t i = 0; i <= topUintToRepParams; i++) {
 		modelStack->summary->whichParamsAreAutomated[i] = 0;
 	}
-
-	modelStack->summary->resetInterpolationRecord(topUintToRepParams);
 }
 
 /// this is used in arranger view to insert time between automation nodes (shift = <>)
@@ -602,7 +597,7 @@ void ExpressionParamSet::readFromFile(Deserializer& reader, ParamCollectionSumma
                                       int32_t readAutomationUpToPos) {
 
 	// Read MPE params INTO the DOM store (defaults are zero, so an unwritten store slot
-	// is already correct), then project each engine RT cursor from the store — the DOM holds the authoritative
+	// is already correct), then set the automated bits from the store — the DOM holds the authoritative
 	// current_value, not just the nodes. The <channelPressure> legacy alias is folded into the DOM reader.
 	bindDomStore();
 	deluge::project::DocParamSet* store = domStore();

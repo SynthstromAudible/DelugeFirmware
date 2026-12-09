@@ -85,7 +85,6 @@ public:
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t paramId) override;
 	/// @copydoc ParamCollection::cableStructure
 	[[nodiscard]] deluge::modulation::CableStructure cableStructure() const override;
-	[[nodiscard]] const AutoParam* cursorFor(int32_t key) const override;
 	/// @copydoc ParamCollection::forEachStoredLane
 	void
 	forEachStoredLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;
@@ -113,7 +112,7 @@ public:
 	/// @return The new cable; nullptr at kMaxNumPatchCables cables, or if out of memory.
 	PatchCable* appendDefaultCable(PatchSource from, uint8_t to, int32_t amount);
 	/// @brief Take @p records as the clip's cables, as an undo or redo of a topology edit puts them: each cable keeps
-	/// its depth (its lane and its cursor's value) by its source and target, a cable new to the set starts at depth 0,
+	/// its depth (its lane) by its source and target, a cable new to the set starts at depth 0,
 	/// and a cable no longer present loses its lane. Recompiles.
 	/// @param restore A cable's depth to put back with it (an undo or redo bringing a cable back), or null.
 	/// @return False when a cable could not be added for want of memory: the set holds the cables before it.

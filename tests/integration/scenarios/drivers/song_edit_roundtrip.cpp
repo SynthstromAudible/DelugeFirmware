@@ -6,7 +6,7 @@
 // This exercises the whole DOM-authoritative edit loop off-hardware — the piece the golden load->save harness
 // structurally cannot see (it never edits). We:
 //   1. load(original)                                             -> song + populated DOM store
-//   2. setUnpatchedValueDomFirst(store, p, SENTINEL, engineParam) -> write DOM store lane + reproject engine
+//   2. setUnpatchedValueDomFirst(store, p, SENTINEL)              -> write the DOM store lane
 //   3. save                                                       -> gen1
 //   4. load(gen1)                                                 -> reload
 //   5. require reloaded store[p] == SENTINEL AND reloaded engine[p] == SENTINEL

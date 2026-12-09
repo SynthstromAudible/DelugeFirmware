@@ -54,11 +54,6 @@ public:
 	                  bool maySetupPatching) override;
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount, int32_t effectiveLength) override;
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
-	/// @brief The cursor of CC @p key's lane (a CC set is keyed by CC number), or nullptr where it has none.
-	[[nodiscard]] const AutoParam* cursorFor(int32_t key) const override {
-		MIDIParam* lane = const_cast<MIDIParamVector&>(params).getParamFromCC(key);
-		return lane != nullptr ? &lane->param : nullptr;
-	}
 	Error makeInterpolatedCCsGoodAgain(int32_t clipLength);
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) override;
 	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,

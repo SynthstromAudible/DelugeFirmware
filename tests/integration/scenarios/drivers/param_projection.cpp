@@ -189,9 +189,9 @@ void roundTrip(const char* name, int32_t currentValue, const std::vector<Node>& 
 	}
 }
 
-// The engine save wrappers (the Sound, host chain and ExpressionParamSet writers) read
-// the DOM store's scalar, not the engine cursor. A test that authors state via params[p].played() must seed
-// the store to match — exactly as a real read/edit does. (docForParam resolves the set's own store here.)
+// The engine save wrappers (the Sound, host chain and ExpressionParamSet writers) read the DOM store's scalar. A test
+// that authors state through what plays must seed the store to match — exactly as a real read/edit does.
+// (docForParam resolves the set's own store here.)
 void authorStoreFromEngine(ParamSet& s) {
 	for (int32_t p = 0; p < s.getNumParams(); p++) {
 		s.docForParam(p)->current_value = deluge::players::shownValue(s, p);
@@ -1703,14 +1703,13 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		deluge::project::DocParamManager store;
 		unpatchedStore(store).emplace();
 		unpatchedStore(store)->params.resize(10);
-		AutoParam eng;
-		bool ok = deluge::bridge::setUnpatchedValueDomFirst(store, 3, 42424, eng);
+		bool ok = deluge::bridge::setUnpatchedValueDomFirst(store, 3, 42424);
 		check(ok, "setUnpatchedValueDomFirst: applied");
 		check(unpatchedStore(store)->params[3].current_value == 42424, "setUnpatchedValueDomFirst: store lane written");
-		check(!deluge::bridge::setUnpatchedValueDomFirst(store, 99, 1, eng),
+		check(!deluge::bridge::setUnpatchedValueDomFirst(store, 99, 1),
 		      "setUnpatchedValueDomFirst: out-of-range is a no-op");
 		deluge::project::DocParamManager empty;
-		check(!deluge::bridge::setUnpatchedValueDomFirst(empty, 0, 1, eng),
+		check(!deluge::bridge::setUnpatchedValueDomFirst(empty, 0, 1),
 		      "setUnpatchedValueDomFirst: unpopulated store is a no-op");
 	}
 

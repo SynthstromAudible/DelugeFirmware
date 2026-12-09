@@ -37,12 +37,12 @@ using deluge::project::DocParamSet;
 
 /// @brief Project a live ParamSet into its DocParamSet, owner-resolving each param's node store.
 ///
-/// The scalar of each param is read from the engine cursor.
+/// The scalar of each param is what plays (players::shownValue).
 ///
 /// @param paramSet The live set.
 /// @return The set's document form.
 DocParamSet toDocParamSet(ParamSet& paramSet);
-/// @brief Like toDocParamSet, but read the persisted scalar from the DOM store (docForParam), not the engine cursor.
+/// @brief Like toDocParamSet, but read the persisted scalar from the DOM store (docForParam), not what plays.
 ///
 /// The store is the authoritative source for saving: every persistent value-setter writes it.
 ///
@@ -85,11 +85,11 @@ void fromDocParamManager(const DocParamManager& doc, ParamManager& paramManager)
 std::vector<DocMidiParam> toDocMidiParams(MIDIParamCollection& midiParamCollection);
 
 // --- DOM-first editing ---
-// The DOM store is the authoritative record; the engine param is the runtime it drives. A DOM-first edit
-// mutates the store lane, then reprojects it into the engine so playback hears it.
+// The DOM store is the authoritative record. A DOM-first edit mutates the store lane; players hear it when it is
+// published.
 
 /// @brief DOM-first non-automated value edit: write @p value into the store's unpatched lane @p p (the
-/// authoritative record), then reproject that lane into the engine @p engineParam (the runtime).
+/// authoritative record).
 ///
 /// The caller performs the runtime notify/undo (those are engine concerns, and this layer must not depend on the
 /// UI/action globals).
@@ -97,8 +97,7 @@ std::vector<DocMidiParam> toDocMidiParams(MIDIParamCollection& midiParamCollecti
 /// @param store       The model's param manager.
 /// @param p           The unpatched lane (the runtime's index).
 /// @param value       The new value.
-/// @param engineParam The engine param to reproject into.
 /// @return false (a no-op) if the store's unpatched set isn't populated or @p p is out of range, else true.
-bool setUnpatchedValueDomFirst(DocParamManager& store, int32_t p, int32_t value, AutoParam& engineParam);
+bool setUnpatchedValueDomFirst(DocParamManager& store, int32_t p, int32_t value);
 
 } // namespace deluge::bridge

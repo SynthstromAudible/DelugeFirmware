@@ -48,7 +48,7 @@ not re-define it).
 ```cpp
 // The automation leaf — value form of AutoParam.
 struct DocAutoParam {
-    int32_t current_value;        // the base (project::set_base); AutoParam::played() is the cursor
+    int32_t current_value;        // the base (project::set_base); what plays is a player's
     Vec<ParamNode> nodes;         // AutoParam::nodes (empty => unautomated, use current_value)
 };
 

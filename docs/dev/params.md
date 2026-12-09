@@ -102,26 +102,18 @@ it) and the reads beside an edit, both for the model stack's retirement to move.
 ## Base and played value
 
 A lane's base (`DocAutoParam::current_value`, written only through `project::set_base`) is the model's: what the param
-plays where it has no automation, and what a file saves. Its played value (`AutoParam::played()`) is the engine
-cursor's: the lane at the playhead, interpolated, latched or overridden. How the cursor moves is one kernel,
-`project/lane_play.h`: a `PlayState` (the played value, the interpolation, the override or latch) stepped over a
-`LaneView` with a `Context` (position, loop length, direction, the sample time and the recording facts) — `seek`,
-`grab`, `step` (which, while recording, writes the drift-back into the lane's working copy), `tick_samples`,
-`tick_ticks` and the override calls. It reaches no collection and notifies nothing: `AutoParam` holds a `PlayState`,
-builds the `Context` from its ModelStack and notifies; anything else that plays a lane calls the same kernel.
-The cursor is written by the executor
-(playback, interpolation, the latch), by the interaction tier's playhead moves (each with the render held off, reading
-lanes the render's way: [playback_moves.md](playback_moves.md)), by an edit's `stopInterpolating()`, `overrideFromNow()`
-and `cancelOverriding()` (each with the render held off), and by four named operations:
+plays where it has no automation, and what a file saves. Its played value is a player's: the lane at the playhead,
+interpolated, latched or overridden (`players::shownValue` reads it, or the model where no player plays the set). How a
+lane is played is one kernel, `project/lane_play.h`: a `PlayState` (the played value, the interpolation, the override
+or latch) stepped over a `LaneView` with a `Context` (position, loop length, direction, the sample time and the
+recording facts) — `seek`, `grab`, `step` (which, while recording, writes the drift-back into the lane's working copy),
+`tick_samples`, `tick_ticks` and the override calls. It reaches no collection and notifies nothing; the players hold
+the `PlayState`s and call it.
 
-- `setBase(lane, v)`: an edit, a file read or a setup default; the value is the base and is played.
-- `playBase(lane)`: the cursor projected from the model after a read, a rebuild or a model-first write.
-- `setPlayed(v)`: the played value alone, base untouched: what a lane played carried across a rebuild of its owner, or
-  a clone's copy of what its source played. A transient (the stutter, an override, the latch) is a player's alone
-  (P5-4a2c2a): the stutter's restore and a sample preview's levels are bases.
-
-Nothing reads the cursor back (P5-4a2c2a; the layer rule `no-cursor-read` holds it at the host poison's floor): every
-cursor write stays until P5-4a2c2b deletes them all at once, and P5-4a2c3 deletes the managers.
+`AutoParam` holds no state (P5-4a2c2b): it is the node operations on a lane the owner resolves, and `setBase(lane, v)`,
+the base an edit, a file read or a setup default writes. What plays (value, interpolation, override, latch) lives only
+in players: an edit's value reaches them by `postPlayed` or a lane change's TEMPORARY post, a new or moved lane by the
+publish at the next block. A set no player plays has no playing state and shows its model.
 
 ## Recording while playing
 
@@ -153,8 +145,8 @@ later commit frees them.
 
 The latch's drift-back writes the working copy and logs no undo: whoever made the copy took the take's snapshot. A
 lane a knob overrides while recording gets its copy when the knob turns (the latch may drift back on it, armed clip or
-not); when recording starts, and before the job after a take ended, the lanes a knob is overriding get theirs, their
-cursors read with the render held off one param manager at a time. Only the commit before a job makes these copies: an
+not); when recording starts, and before the job after a take ended, the lanes a knob is overriding get theirs, which lanes
+are overriding read from the players with the render held off one param manager at a time. Only the commit before a job makes these copies: an
 edit that ends a take and commits along the way gets none before it is whole. A latch on a lane without a copy plays on
 and writes nothing.
 
@@ -233,7 +225,7 @@ set's copy (the render's arrangement-take clones among them) holds the same one,
 was built with; the count is atomic, as holders come and go on both tiers, and the last holder frees it. A sound-family
 instance's render reads them through its player ("The players" below); the rest of the render plays the engine's
 played values and the set's routing. Every lane read on the render -- the
-cursor's next node, the value at a position, whether a param is automated -- goes through `ParamCollection::playedLane()`
+lane's next node, the value at a position, whether a param is automated -- goes through `ParamCollection::playedLane()`
 (or `ModelStackWithAutoParam::laneView()`), a read-only `project::LaneView`. A lane with no nodes is an empty view,
 base 0; every reader stops there. A lane being recorded plays its working copy instead ("Recording while playing"
 above). The interaction tier reads the model, a playhead move's section included: the render is held off for it, and
@@ -379,12 +371,8 @@ render: `AutoParam` has no render step or tick (P5-4a2b2b2), and every set the r
 - **The checks.** No manager steps or ticks a set on the render: those paths are gone (P5-4a2b2b2), so every set the
   render plays has a player; `RS-MIDI-OUT` and `RS-CV` pin what a MIDI or CV instrument sends, in order, and
   `RS-REACTIONS` the reactions by kind (LPF, patching, arp rate, reverb flag, expression event, CC sent) whichever path
-  made them, recorded with every render-song record; the layer rule `no-cursor-oracle-in-tests` keeps tests reading what
-  plays rather than a manager's cursor (its floor: the tests of the cursor writes themselves), and `no-cursor-read`
-  keeps firmware code from reading one (its floor: the host poison below).
-  Host builds
-  write `players::kPoison` into a bound set's manager cursors at each bind and block (restored at an unbind), so a reader left reading a manager reads that, not a played value.
-  Device builds do neither.
+  made them, recorded with every render-song record. A manager holds no cursor to read (P5-4a2c2b): tests read what
+  plays (`players::shownValue`) or the model, and the compiler refuses anything else.
 
 Still the managers': a MIDI clip's CCs and MIDI and gate drum rows (P5-4a2b2b2); bend ranges, read from the expression
 set's model field; the interaction tier's writes, undo by address and the managers themselves (P5-4a2c).
@@ -450,7 +438,7 @@ of its owner's table: the shared ids 90–115 for a sound and a host chain, then
 `host::chains::kNotInitialised` (the tempo, which the song writes).
 
 param_table_check holds the effect params to the runtime: a curved param's neutral and curve are the instrument's for
-the same param. It also checks each chain's init state: every cursor at its lane's base, the set's kind and its store.
+the same param. It also checks each chain's init state: a lane for every param, the set's kind and its store.
 
 ## Controls
 

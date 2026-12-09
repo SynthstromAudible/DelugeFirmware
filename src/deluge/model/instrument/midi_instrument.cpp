@@ -838,7 +838,7 @@ Error MIDIInstrument::moveAutomationToDifferentCC(int32_t oldCC, int32_t newCC,
 		}
 	}
 	else {
-		// Zero the store slot too (it's the persisted source), not just the engine cursor.
+		// Zero the store slot (it's the persisted source).
 		auto* eps = (ExpressionParamSet*)modelStackWithAutoParam->paramCollection;
 		int32_t pid = modelStackWithAutoParam->paramId;
 		eps->params[pid].setBase(*eps->docForParam(pid), 0);

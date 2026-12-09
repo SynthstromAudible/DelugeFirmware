@@ -22,6 +22,7 @@
 
 intrinsic	DEEP	third_party/printf/printf\.c	-	printf's buffer, written by more than one tier; the SUMMARY site is a bare intercept
 intrinsic	DEEP	core::ffi::c_str::strlen::runtime	-	strlen intercept inside CStr; the SUMMARY site is a bare intercept
+intrinsic	DEEP	playKitArpValues	-	the kit's arp settings copied whole by playKitArpValues against ArpeggiatorSettings::cloneFrom; the SUMMARY site is a bare __tsan_memcpy (the race is the open deluge::arp::Values::set row)
 
 open	third_party/printf/printf.c	^_out_buffer$	audio×interaction	state: global 'logDebug::buffer'
 open	src/deluge/gui/ui/ui.cpp	^getCurrentUI\(\)$	audio×interaction	state: global 'uiNavigationHierarchy'
@@ -52,7 +53,7 @@ open	src/deluge/deluge.cpp	^inputRoutine\(\)$	audio×interaction	state: global '
 open	src/deluge/model/fx/chain_inputs.cpp	^deluge::model::hostFxInputs\(	audio×interaction	state: global 'AudioEngine::renderInStereo' (render-routine global, read per block to choose the delay's ping-pong routing)
 open	src/deluge/gui/ui/load/song_loader.cpp	^SongLoader::isLoadingSong\(\) const$	audio×interaction	state: global 'songLoader' (load state polled across tiers; first seen in the C1 gate run)
 open	library/core/src/str/validations.rs	^core::str::validations::run_utf8_validation$	-	state: a string validated while another tier writes it (its tiers are not recorded)
-open	src/deluge/model/song/song.cpp	^Song::renderAudio\(std::span<(deluge::dsp::)?StereoSample, 18446744073709551615ul>, int\*, int\)$	audio×interaction	state: global 'AudioEngine::firstRecorder' (first seen once runs stopped crashing: C2a Lens 2 pass, 2026-09-27)
+open	src/deluge/model/song/song.cpp	^Song::renderAudio\(std::span<(deluge::dsp::)?StereoSample, 18446744073709551615ul>, (int|deluge::dsp::Fixed<int, 31>)\*, int\)$	audio×interaction	state: global 'AudioEngine::firstRecorder' (first seen once runs stopped crashing: C2a Lens 2 pass, 2026-09-27; the reverb buffer's type widened to Fixed<int, 31>* on next, 2026-12, which the pattern now takes)
 open	src/deluge/gui/ui/ui.cpp	^changeRootUI\(UI\*\)$	audio×interaction	state: global 'uiNavigationHierarchy' (first seen once runs stopped crashing: C2a Lens 2 pass, 2026-09-27)
 open	src/deluge/model/sample/sample_recorder.cpp	^SampleRecorder::feedAudio\(std::span<(deluge::dsp::)?StereoSample, 18446744073709551615ul>, bool, unsigned char\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen once runs stopped crashing: C2a Lens 2 pass, 2026-09-27)
 open	src/deluge/playback/playback_handler.cpp	^PlaybackHandler::actionTimerTick\(\)$	audio×interaction	state: global 'playbackHandler' (first seen once runs stopped crashing: C2a Lens 2 pass, 2026-09-27)
@@ -67,6 +68,7 @@ open	src/deluge/playback/playback_handler.cpp	^PlaybackHandler::actionSwungTick\
 open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::tickSongFinalizeWindows\(unsigned long&\)$	audio×interaction	state: global 'playbackHandler' (first seen in the C2a confirmation pass, 2026-09-27)
 open	src/deluge/model/clip/instrument_clip.cpp	^InstrumentClip::processCurrentPos\(ModelStackWithTimelineCounter\*, unsigned int\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in the C2a confirmation pass, 2026-09-27)
 open	src/deluge/model/instrument/kit.cpp	^Kit::getArpSettings\(InstrumentClip\*\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in the C2a confirmation pass, 2026-09-27)
+open	src/arp/values.h	^deluge::arp::Values::set\(deluge::plugin::ParamId, int\)$	audio×interaction	state: the kit's ArpeggiatorSettings (heap: HOST_INTERNAL), written by the render's playKitArpValues (Kit::setupAndRenderArpPreOutput) while a song load's Kit::beenEdited clones them (ArpeggiatorSettings::cloneFrom, from Song::markAllInstrumentsAsEdited in SongLoader::tickFinish); first catalogued 2026-12-09 (P5-4a2c2b's gate; on next too: 2 of 15 control runs)
 open	src/deluge/model/note/note_row.cpp	^NoteRow::processCurrentPos\(ModelStackWithNoteRow\*, int, PendingNoteOnList\*\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in the C2a confirmation pass, 2026-09-27)
 open	src/deluge/model/song/song.cpp	^Song::isClipActive\(Clip const\*\) const$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in the C2a confirmation pass, 2026-09-27)
 open	src/deluge/playback/mode/arrangement.cpp	^Arrangement::getPosAtWhichClipWillCut\(ModelStackWithTimelineCounter const\*\)$	audio×interaction	state: global 'deluge_rust::services::HOST_INTERNAL' (first seen in the C2a confirmation pass, 2026-09-27)
@@ -92,9 +94,6 @@ open	src/deluge/model/song/song.h	^Song::Song\(\)$	audio×interaction	state: glo
 open	src/deluge/playback/playback_handler.cpp	^PlaybackHandler::setupPlaybackUsingInternalClock\(int, bool, bool, bool\)$	audio×interaction	state: global 'playbackHandler' (first seen after the sound retirement, 2026-09-27)
 open	src/deluge/hid/led/pad_leds.cpp	^PadLEDs::reassessGreyout\(bool\)$	audio×interaction	state: global 'AudioEngine::audioSampleTimer' (first seen after the host render block became one excluded section, 2026-09-27)
 open	src/deluge/model/fx/track_channel.cpp	^deluge::model::TrackChannel::render\(ModelStackWithTimelineCounter\*, ParamManager&, std::span<(deluge::dsp::)?StereoSample, [0-9]+ul>, deluge::model::ChannelBlock const&, deluge::base::function_ref<bool \(deluge::model::ContentBlock const&\)>\)$	audio×interaction	state: global 'playbackHandler' (ticksLeftInCountIn; first seen after the rendering-drums list, 2026-09-27)
-open	src/deluge/modulation/automation/auto_param.cpp	^AutoParam::resetInterpolationIncrement\(\)$	audio×interaction	state: an automated param's play position, set by the interaction tier's setupPlayback while the render's tick reads it (first seen after the heap exclusion, 2026-09-28)
-open	src/deluge/modulation/automation/auto_param.cpp	^AutoParam::processCurrentPos\(ModelStackWithAutoParam const\*, bool, bool, bool, bool\)$	audio×interaction	state: an automated param's play position, set by the interaction tier's setupPlayback while the render's tick reads it (first seen after the heap exclusion, 2026-09-28)
-open	src/deluge/modulation/params/param_collection_summary.h	^ParamCollectionSummary::resetInterpolationRecord\(int\)$	audio×interaction	state: a param collection's interpolation record, reset by setupPlayback while the render's tick reads it (first seen after the heap exclusion, 2026-09-28)
 open	src/deluge/modulation/params/param_manager.cpp	^ParamManagerForTimeline::processCurrentPos\(ModelStackWithThreeMainThings\*, int, bool, bool, bool\)$	audio×interaction	state: a param manager's play position, set by setupPlayback while the render's tick reads it (first seen after the heap exclusion, 2026-09-28)
 open	src/deluge/modulation/params/param_set.cpp	^ParamSet::processCurrentPos\(ModelStackWithParamCollection\*, int, bool, bool, bool\)$	audio×interaction	state: a param set's play position, set by setupPlayback while the render's tick reads it (first seen after the heap exclusion, 2026-09-28)
 open	src/deluge/gui/ui/ui.cpp	^uiStackEmpty\(\)$	audio×interaction	state: global 'numUIsOpen' (the render's getCurrentUI() read, from renderSamplePreview, reaches it through uiStackEmpty())
@@ -130,7 +129,8 @@ open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::setDireness\(\
 #     AudioEngine::tickSongFinalizeWindows, getActualSwungTickCount, getNumSwungTicksInSinceLast*, Arrangement::setupPlayback,
 #     Arrangement::getLivePos, Kit::renderContent, TrackChannel::render,
 #     AutoParam/ParamSet/ParamManagerForTimeline::processCurrentPos, AutoParam::resetInterpolationIncrement,
-#     ParamCollectionSummary::resetInterpolationRecord (setupPlayback's setPlayPos against the render's tick)
+#     ParamCollectionSummary::resetInterpolationRecord (setupPlayback's setPlayPos against the render's tick; the
+#     AutoParam and summary rows removed with the cursor, P5-4a2c2b: the functions are gone)
 #   The heap's arena (TLSF) and MEM_GUARD's side table: fixed by the heap exclusion (2026-09-28); rows removed after
 #     10 Lens 2 runs reached none of them.
 

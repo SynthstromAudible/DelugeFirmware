@@ -59,6 +59,7 @@
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
 #include "project/edit_guard.h"
+#include "project/lane_play.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h" // the DOM kernels the engine edit ops forward to
 #include "storage/storage_manager.h"
@@ -73,24 +74,6 @@
 #include <utility>
 
 #define TIME_TO_INTERPOLATE_WITHIN 6615 // 150ms
-
-// AutoParam is a pure interpolation cursor: it holds no node storage. Node data lives in the DOM, resolved per-op via
-// the owner (ModelStackWithAutoParam::doc()). play_.value is the RT cursor.
-AutoParam::AutoParam() = default;
-
-AutoParam::AutoParam(AutoParam const& /*other*/) {
-}
-
-AutoParam& AutoParam::operator=(AutoParam const& /*other*/) {
-	return *this;
-}
-
-AutoParam::AutoParam(AutoParam&& /*other*/) noexcept {
-}
-
-AutoParam& AutoParam::operator=(AutoParam&& /*other*/) noexcept {
-	return *this;
-}
 
 namespace {
 /// The lane the render reads for a param nothing holds yet: no nodes, so it plays as unautomated. Constant-initialised,
@@ -255,7 +238,6 @@ void freezeOnRejectedRegion([[maybe_unused]] const deluge::project::DocAutoParam
 } // namespace
 
 // Clip not required, but if you don't supply it, you can't record anything.
-// You can assume that this will always change the play_.value.
 // livePos may be supplied as -1, meaning get it live. Or, you can override this by specifying one.
 // The main purpose of mayDeleteNodesInLinearRun is so that it can be prevented from happening for MPE recording - even
 // though MPE will normally interpolate for internal synths, we want to preserve the original MIDI as closely as
@@ -408,7 +390,7 @@ getOut:
 		// publish. Over the lane's nodes while playing, the value plays until the override ends, which no snapshot
 		// holds
 		// A new override taken here carries its time; otherwise the player keeps whatever override or latch it holds
-		// (a TEMPORARY leaves it), as the cursor's carried it
+		// (a TEMPORARY leaves it)
 		const bool overrides = isPlaying && !deluge::bridge::doc_of(lane)->nodes.empty() && overrideSince != 0;
 		deluge::players::postPlayed(*lane.collection, lane.param_id,
 		                            overrides ? deluge::players::PlayerCommand::Kind::OVERRIDE
@@ -616,37 +598,11 @@ void AutoParam::deleteAutomationBasicForSetup(deluge::project::DocAutoParam& doc
 	doc.nodes.clear();
 }
 
-namespace {
-/// @brief Run @p write, a write of the render's cursor state: as it is on the render, else with the render held off.
-template <typename Write>
-void writeCursor(Write write) {
-	if (deluge::memory::onRenderTier()) {
-		write();
-		return;
-	}
-	AudioExcludedSection section;
-	write();
-}
-} // namespace
-
-void AutoParam::cancelOverriding() {
-	writeCursor([&] { deluge::project::lane_play::cancel_override(play_); });
-}
-
 void AutoParam::overrideFromNow(const deluge::bridge::LaneTarget& lane) {
 	// While recording, the latch drifts back on an overridden lane: it writes the lane's working copy
 	if (playbackHandler.recording != RecordingMode::OFF && !deluge::memory::onRenderTier()) {
 		(void)deluge::modulation::makeWorkingCopy(lane, deluge::modulation::kNodesPerRecordedWrite);
 	}
-}
-
-void AutoParam::stopInterpolating() {
-	writeCursor([&] { resetInterpolationIncrement(); });
-}
-
-/// Reverse the interpolation, now moving back toward the previous node.
-void AutoParam::reverseInterpolationIncrement() {
-	deluge::project::lane_play::reverse_interpolation(play_);
 }
 
 /// Whether the param interpolates in float (tempo): those that need more accuracy or have a small value range.
@@ -1259,8 +1215,6 @@ void AutoParam::paste(int32_t startPos, int32_t endPos, float scaleFactor, Model
 		}
 	}
 
-	// TODO: should play_.value instantly change if we're playing?
-
 	nodesRef.testSequentiality("E440");
 
 	deluge::bridge::notify_modified(*modelStack,
@@ -1357,7 +1311,6 @@ Error AutoParam::makeInterpolationGoodAgain(deluge::project::DocAutoParam& doc, 
 
 void AutoParam::transposeCCValuesToChannelPressureValues(deluge::project::DocAutoParam& doc) {
 	deluge::project::transposeCCValuesToChannelPressure(doc); // just read: the base is what the file held
-	playBase(doc);
 }
 
 /// this is used in arranger view to delete time between automation nodes (shift + <>)

@@ -20,7 +20,6 @@
 #include "model/lane_change.h"
 #include "modulation/action/action_type.h" // ActionType (used as a default-argument value below)
 #include "modulation/params/param_node_vector.h"
-#include "project/lane_play.h"        // deluge::project::lane_play (the cursor that plays a lane)
 #include "project/lane_view.h"        // deluge::project::LaneView (the lane the render plays)
 #include "project/param_automation.h" // deluge::project::DocAutoParam (held by value)
 #include "project/param_edit.h"       // deluge::project::RegionWriteResult (projectRegionFromStore)
@@ -70,12 +69,6 @@ struct StolenParamNodes;
 
 class AutoParam {
 public:
-	AutoParam();
-	// Copies and moves carry nothing: what plays lives in players. No node storage is held here either.
-	AutoParam(AutoParam const& other);
-	AutoParam& operator=(AutoParam const& other);
-	AutoParam(AutoParam&& other) noexcept;
-	AutoParam& operator=(AutoParam&& other) noexcept;
 	void init(deluge::project::DocAutoParam& doc);
 
 	void setCurrentValueInResponseToUserInput(int32_t value, const deluge::bridge::LaneTarget& lane,
@@ -176,52 +169,21 @@ public:
 	int32_t getDistanceToNextNode(ModelStackWithAutoParam const* modelStack, int32_t pos, bool reversed);
 	void setCurrentValueWithNoReversionOrRecording(ModelStackWithAutoParam const* modelStack, int32_t value);
 
-	/// @brief The value the param plays now: its lane at the playhead, else its base, as the cursor last left it.
-	[[nodiscard]] int32_t played() const { return play_.value; }
-	/// @brief [render] The cursor: the value played, its interpolation, its override or latch.
-	[[nodiscard]] const deluge::project::lane_play::PlayState& play_state() const { return play_; }
-	inline int32_t getCurrentValue() const { return play_.value; }
-
 	/// @brief Write @p lane's base (the model's value): edits, file reads, setup defaults.
 	void setBase(deluge::project::DocAutoParam& lane, int32_t value) { deluge::project::set_base(lane, value); }
-	/// @brief Play @p lane's base: the cursor projected from the model after a read or a rebuild.
-	void playBase(const deluge::project::DocAutoParam& lane) { play_.value = lane.current_value; }
-	/// @brief Play @p value without touching the base: a transient effect (stutter, a sample preview's adopted
-	/// volume), or what a lane played carried across a rebuild of its owner.
-	void setPlayed(int32_t value) { play_.value = value; }
-	/// @brief The whole cursor (value, interpolation, override), as a player that played the lane hands it back.
-	void setPlayState(const deluge::project::lane_play::PlayState& state) { play_ = state; }
 
 	inline bool isAutomated(const deluge::project::DocAutoParam& doc) { return std::ssize(doc.nodes) != 0; }
 	inline bool isAutomated(deluge::project::LaneView lane) { return !lane.empty(); }
 
-	/// @brief Stop overriding the lane, and latching. The render's cursor state: see stopInterpolating().
-	void cancelOverriding();
 	/// @brief Ready the lane for an override from now, after a value set by hand while it plays (the player holds the
 	///        value for a moment before following the lane again): while recording, the latch may write the lane as it
 	///        drifts back, so its working copy is made.
 	/// @param lane This param's lane.
 	void overrideFromNow(const deluge::bridge::LaneTarget& lane);
-	/// @brief Stop interpolating. The render's cursor state, which it writes as it plays: the interaction tier writes
-	///        it with the render held off, so no block sees it half made.
-	void stopInterpolating();
 
-	// The AutoParam is a pure interpolation cursor: it holds no node storage. Every node operation receives a
-	// `DocAutoParam&` resolved by the owner (ModelStackWithAutoParam::doc(), or a per-owner docForParam). The DOM owns
-	// all automation node data. If a param has no nodes, its base value is played.
-
-private:
-	/// What the param plays and how it moves: the played value (written by the executor, by projections from the model
-	/// and by setPlayed; the base lives in the lane's `current_value`), its interpolation and its override or latch.
-	/// Stepped by the lane_play kernel.
-	deluge::project::lane_play::PlayState play_{};
-
-public:
-	[[nodiscard]] bool hasInterpolationIncrement() const { return play_.interpolating(); }
-	void resetInterpolationIncrement() { play_.stop_interpolating(); }
-	/// @brief The override: 0 off, 1 latched until a node is reached (which only happens in empty stretches while
-	///        recording), else the sample time it began.
-	[[nodiscard]] uint32_t overriding() const { return play_.overriding; }
+	// AutoParam holds no state: it is the node operations on a lane. Every operation receives a `DocAutoParam&`
+	// resolved by the owner (ModelStackWithAutoParam::doc(), or a per-owner docForParam). The model owns all automation
+	// node data; what plays (value, interpolation, override) lives only in players.
 
 private:
 	friend void deluge::modulation::applyRecordEvents(::Song& song);
@@ -236,5 +198,4 @@ private:
 	                                           int32_t effectiveLength, bool mayLoopAroundBackToEnd = true);
 
 	bool useFloatInterpolation(ModelStackWithAutoParam const* modelStack);
-	void reverseInterpolationIncrement();
 };
