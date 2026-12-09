@@ -8,7 +8,7 @@ guidebook:
   chapter: 21
   pdfPages: []
   printedPages: []
-  firmware: "C1.3.0"
+  firmware: "c1.3.0"
   communityEquivalent: null
   mergeStatus: "unreviewed"
 ---
@@ -35,7 +35,7 @@ Some community firmware features change how familiar buttons behave, or aren't t
 
 The settings are saved in `SETTINGS/CommunityFeatures.XML` on the SD card, so they stay with the card. `SETTINGS > ACTIONS > RESET SETTINGS > RESET COMMUNITY FEATURES` puts them all back to their defaults (see [Reset-settings workflow](/guidebook/21-settings-and-system/01-system-settings#reset-settings-workflow)).
 
-## The settings <Badge text="C1.3" variant="tip" />
+## The settings <Badge text="c1.3" variant="tip" />
 
 The settings are listed in menu order, with their OLED and 7SEG names and their defaults.
 
@@ -48,7 +48,7 @@ The settings are listed in menu order, with their OLED and 7SEG names and their 
 | `DELETE UNUSED KIT ROWS`                | UNUS | On           | Enables :key[Kit + Shift + Save], which deletes every kit row that has no notes. See [Deleting kit rows in the sequencer](/guidebook/09-kits/02-kit-basics#deleting-kit-rows-in-the-sequencer).                                                                                                                                             |
 | `ALTERNATIVE GOLDEN KNOB DELAY PARAMS`  | DELA | Off          | Makes the gold knob clicks for delay change its sync type and rate instead of ping-pong and analog. See [Alternative gold knob delay parameters](/guidebook/11-effects/06-delay#alternative-gold-knob-delay-parameters).                                                                                                                    |
 | `ALLOW INSECURE DEVELOP SYSEX MESSAGES` | SYSX | Off          | For firmware developers: allows test firmware to be loaded over USB, and shows the key the loading tool needs. Leave it off otherwise. See [SysEx](/guidebook/18-midi/15-sysex-lumi#sysex).                                                                                                                                                 |
-| `SYNC SCALING ACTION`                   | SCAL | Sync Scaling | `FILL MODE` (`FILL`) makes :key[SyncScaling] a fill button; sync scaling moves to :key[Shift + SyncScaling]. See [Configuring the manual fill option](/guidebook/04-sequencing/07-note-creativity-probability-iteration-dependance#configuring-the-manual-fill-option).                                                                     |
+| `SYNC SCALING ACTION`                   | SCAL | Sync Scaling | `FILL MODE` (`FILL`) makes :key[SyncScaling] a fill button instead of a sync-scaling button. See [Configuring the manual fill option](/guidebook/04-sequencing/07-note-creativity-probability-iteration-dependance#configuring-the-manual-fill-option).                                                                                     |
 | `HIGHLIGHT INCOMING NOTES`              | HIGH | On           | Keyboard views light the pads for incoming MIDI notes, with brightness showing velocity. See [Highlighting incoming notes](/guidebook/05-keyboard-views/01-keyboard-view-chords#highlighting-incoming-notes).                                                                                                                               |
 | `DISPLAY NORNS LAYOUT`                  | NORN | Off          | Adds a keyboard layout that works as a grid for monome norns (with the midigrid mod): notes on channel 16 light pads white, with velocity as brightness.                                                                                                                                                                                    |
 | `STICKY SHIFT`                          | STSH | Off          | A quick tap on :key[Shift] locks shift on until the next tap. Turning it on also turns on `LIGHT SHIFT`. See [Shift button](/guidebook/02-basics/02-general-operating-controls#shift-button).                                                                                                                                               |

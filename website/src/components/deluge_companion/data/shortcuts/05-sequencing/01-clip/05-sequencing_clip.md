@@ -50,3 +50,13 @@ hold(X) + press(PLAY)
 ```
 
 Starts playback from the left edge of the current screen instead of from the beginning. While playing, this restarts playback. With the "Alternative Playback Start Behaviour" community setting on, the two are swapped. With accessibility shortcuts enabled, hold Cross instead of the horizontal encoder.
+
+# Start playback from current screen (accessibility shortcut)
+
+#COMMUNITY #SYNTH #KIT #MIDI #CV #AUDIO #SESSION #ARRANGER
+
+```shortcut
+hold(CROSS) + press(PLAY)
+```
+
+With Settings > Defaults > UI > Accessibility > Shortcuts enabled, hold Cross Screen instead of the horizontal encoder and press Play. This also works to restart playback while playing.
