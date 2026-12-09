@@ -2,13 +2,13 @@
 title: Round-Robin Sample Variants
 ---
 
-Each oscillator sample zone in Synth and Kit sound sources can hold up to 4 sample variants. This lets them be triggered round robin or 
+Each oscillator sample zone in Synth and Kit sound sources can hold up to 4 sample variants. This lets them be triggered round robin or
 in velocity layers, providing more variety to drum loops and avoiding the machine gun effect.
 
 ## Importing folders
 
 When importing a whole folder as a multisample synth, samples that land on the same note become round-robin
-variants of one zone (up to 4 per note: one primary plus 3 alternates). 
+variants of one zone (up to 4 per note: one primary plus 3 alternates).
 Each sample's note comes from the root-note tag embedded in its WAV/AIFF header when present or from pitch detection otherwise.
 
 A folder of at most 4 files that all carry the _same_ embedded root note is treated as a deliberately
@@ -33,25 +33,25 @@ existing `FILE` browser item.
   - `NO REPEAT` - pick a random slot but never repeat the slot that just played.
   - `VELOCITY` - pick a slot whose velocity range covers the incoming note's velocity.
 - `SLOT 1` through `SLOT 4` - each opens a submenu for that slot:
-  - `FILE` - opens the sample browser to load (or replace) that slot's sample. 
+  - `FILE` - opens the sample browser to load (or replace) that slot's sample.
   - `STRT` and `END` - each opens the sample marker editor for that slot
   - `TRANSPOSE` - a per-slot pitch offset in semitones and cents.
   - `VMIN` and `VMAX` - the two ends of this slot's velocity range, 1-127. Shown only while `MODE` is `VELOCITY`.
-  - `VOL` - a per-slot level trim 
+  - `VOL` - a per-slot level trim
 - Pressing `SHIFT` + `SAVE/DELETE` while an alternate slot (2-4) is selected clears that variant and shifts
   later slots down to fill the gap.
 
 ### Overlapping velocity ranges
 
 Velocity ranges may overlap. Put slots 1 and 2 on 1-64 and slots 3 and 4 on 65-127 and you get two velocity
-layers of two alternating takes each. 
+layers of two alternating takes each.
 
 Velocities that fall in a gap between configured ranges default to slot 1.
 
 ## Shortcuts
 
 On an oscillator with variants, the oscillator's `FILE`, `START`, `END` and `TRANSPOSE` shortcut pads still work.
-As before, a multi-zone sound first asks which zone,  the slot picker then lists that
+As before, a multi-zone sound first asks which zone, the slot picker then lists that
 zone's slots, and the pad's own item opens for the slot you pick:
 
 - `FILE` lists every slot with a sample plus the next empty one, so you can add a variant, or replace any sample
