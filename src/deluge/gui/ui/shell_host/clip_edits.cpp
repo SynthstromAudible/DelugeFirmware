@@ -2,10 +2,10 @@
 /// @brief The host's `ClipEdits`: the clip-screen edits a scene asks for. The scale-mode and root-note setup, the scale
 ///        edits, the instrument buttons' acquisition and the drum creator go through the one legacy function that makes
 ///        each, so the scene and the legacy clip screens share it. A quantize turn applies `QuantizeRow` to each row it
-///        reaches and answers the rows it changed. A kit's rows are resolved from their addresses and
-///        written through their Edits (`model/edits/kit_row_edits.h`); the clip view's kit-row gestures call these, so
-///        each has this one body. The clip screen's drawing a gesture asks for stays the screen's
-///        (`instrument_clip_helpers.h`).
+///        reaches and answers the rows it changed; the screen's transpose moves the screen's notes with `MoveNotes`. A
+///        kit's rows are resolved from their addresses and written through their Edits (`model/edits/kit_row_edits.h`);
+///        the clip view's kit-row gestures call these, so each has this one body. The clip screen's drawing a gesture
+///        asks for stays the screen's (`instrument_clip_helpers.h`).
 
 #include "gui/ui/shell_host/shell_host.h"
 
@@ -26,10 +26,12 @@
 #include "model/edits/change_scale.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/move_notes.h"
 #include "model/edits/quantize_row.h"
 #include "model/edits/reversible_edit.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
+#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
@@ -46,6 +48,7 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "util/synth_noise.h"
 
+#include <algorithm>
 #include <concepts>
 #include <cstdint>
 #include <iterator>
@@ -328,6 +331,56 @@ public:
 		}
 
 		return before.changed_rows(*ic);
+	}
+
+	bool transpose_screen(project::ClipAddress clip, int32_t start, int32_t end, int8_t offset,
+	                      bool in_octave) override {
+		InstrumentClip* ic = instrument_clip_at(clip);
+		if (ic == nullptr || ic->output == nullptr || ic->output->type == OutputType::KIT) {
+			return false;
+		}
+		const auto on_screen = [&](const Note& note) { return note.pos >= start && note.pos < end; };
+		// An accidental keeps its place beside the in-scale row it shows on, rather than snapping into the scale
+		const auto destination = [&](int32_t pitch) {
+			const int32_t anchor = ic->getDisplayAnchorYNote(pitch, currentSong);
+			return currentSong->project.scale.key.incrementYNoteInKey(anchor, offset, in_octave, ic->inScaleMode)
+			       + (pitch - anchor);
+		};
+		// All or nothing, so the intervals between the moved notes stay: refused before anything moves when one row
+		// with a note on the screen would leave the range. Rows wrapping within the octave move either way whatever
+		// the offset, so each is asked about the way it goes.
+		for (NoteRow& row : ic->noteRows) {
+			const int32_t pitch = row.y();
+			const int32_t to = destination(pitch);
+			if (to != pitch && std::ranges::any_of(row.notes, on_screen) && !ic->isScrollWithinRange(to - pitch, to)) {
+				return false;
+			}
+		}
+		std::vector<deluge::edits::NoteMove> moves;
+		for (NoteRow& row : ic->noteRows) {
+			const int32_t pitch = row.y();
+			const int32_t to = destination(pitch);
+			const std::optional<project::NoteRowAddress> from = deluge::bridge::address_of(*ic, row);
+			if (to == pitch || !from) {
+				continue;
+			}
+			for (const Note& note : row.notes) {
+				if (on_screen(note)) {
+					moves.push_back({.from = *from,
+					                 .pos = note.pos,
+					                 .to = project::PitchRow{.clip = from->clip, .pitch = static_cast<int16_t>(to)}});
+				}
+			}
+		}
+		if (moves.empty()) {
+			return false;
+		}
+		deluge::edits::MoveNotes edit{clip, std::move(moves)};
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		return deluge::edits::apply(
+		           ctx, edit,
+		           deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED})
+		       == Error::NONE;
 	}
 
 	bool add_kit_row(project::ClipAddress clip) override {
@@ -667,6 +720,10 @@ std::vector<project::NoteRowAddress> quantize(project::ClipAddress clip,
                                               std::optional<std::span<const project::NoteRowAddress>> rows,
                                               int8_t amount, uint32_t square_ticks) {
 	return edits().quantize(clip, rows, amount, square_ticks);
+}
+
+bool transpose_screen(project::ClipAddress clip, int32_t start, int32_t end, int8_t offset, bool in_octave) {
+	return edits().transpose_screen(clip, start, end, offset, in_octave);
 }
 
 bool create_drum(project::NoteRowAddress row, project::DrumType type) {

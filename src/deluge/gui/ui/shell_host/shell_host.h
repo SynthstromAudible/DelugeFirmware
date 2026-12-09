@@ -16,6 +16,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -234,6 +235,10 @@ void route_clip_edits(deluge::ui::scenes::bind::ClipEdits* edits);
 std::vector<project::NoteRowAddress> quantize(project::ClipAddress clip,
                                               std::optional<std::span<const project::NoteRowAddress>> rows,
                                               int8_t amount, uint32_t square_ticks);
+/// @brief The clip view's screen transpose (X held with a vertical turn), through `clip_edits()`
+///        (`ClipEdits::transpose_screen`).
+/// @return Whether any note moved.
+bool transpose_screen(project::ClipAddress clip, int32_t start, int32_t end, int8_t offset, bool in_octave);
 /// @name The clip view's kit-row gestures, through `clip_edits()`
 /// @{
 bool create_drum(project::NoteRowAddress row, project::DrumType type);
@@ -308,6 +313,27 @@ void scroll_note_rows(project::ClipAddress clip, int32_t rows);
 /// @}
 /// @brief Note placement (`shell_host/note_writes.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::NoteWrites& note_writes();
+/// @name The held notes riding the clip view's scroll, through `note_writes.cpp`'s one body
+/// @{
+/// @brief The ride's start, before the scroll: a press on a blurred square, or whose row is gone, let go; the others
+///        off any accidental; the NOTE_EDIT step opened or joined, which keeps the scroll before.
+void begin_held_notes_ride();
+/// @brief Drop the MPE a held press's ride kept for its note while no row would take it: the press in @p slot begins
+///        or ends.
+void forget_held_note_expression(uint8_t slot);
+/// @brief The ride's end, after the scroll: the held notes moved as one `MoveNotes` to the rows now under their pads,
+///        the presses carried with them, the step keeping the scroll after.
+void end_held_notes_ride(project::ClipAddress clip);
+/// @brief @p scroll, the clip view's scroll of @p clip's rows, with the held notes riding it.
+// TODO(c++26): take std::function_ref<void()> once the device's libstdc++ provides it (arm-none-eabi GCC 16; 15.2.1
+// does not).
+template <typename Scroll>
+void ride_held_notes(project::ClipAddress clip, Scroll&& scroll) {
+	begin_held_notes_ride();
+	std::forward<Scroll>(scroll)();
+	end_held_notes_ride(clip);
+}
+/// @}
 /// @brief The clip screen's commands beyond the clip edits (`shell_host/clip_commands.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ClipCommands& clip_commands();
 /// @brief Send the functions below to @p commands instead of `clip_commands()`, for specs, which record what the

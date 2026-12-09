@@ -157,17 +157,11 @@ public:
 	void scrollVertical_potentiallySwitchOffAuditionedNotes(bool draggingNoteRow,
 	                                                        ModelStackWithTimelineCounter* modelStack,
 	                                                        InstrumentClip* clip, bool currentClipIsActive);
-	void scrollVertical_grabNotesPressed(ModelStackWithTimelineCounter* modelStack, InstrumentClip* clip);
 	void scrollVertical_potentiallySwitchOnAuditionedNotes(bool draggingNoteRow,
 	                                                       ModelStackWithTimelineCounter* modelStack,
 	                                                       InstrumentClip* clip, Output* output, OutputType outputType,
 	                                                       bool isKit, bool currentClipIsActive, bool renderDisplay,
 	                                                       bool updateDrumSelection);
-	void scrollVertical_placeNotesPressed(ModelStackWithTimelineCounter* modelStack, InstrumentClip* clip, bool isKit,
-	                                      bool keepYNoteOverride = false);
-	/// Hold note pads + SHIFT + vertical encoder in a scale-mode clip: moves the held notes a semitone, out of the
-	/// scale (an accidental) if need be. Nothing moves if any note could not.
-	void nudgeHeldNotesBySemitone(int32_t offset);
 	/// Accidentals of a scale-mode clip, shown on a neighbouring row.
 	AccidentalRows accidentalRows{};
 
@@ -409,16 +403,9 @@ public:
 	SoundDrum* createDrumForRow(ModelStackWithNoteRow* modelStack, bool doRecording);
 
 private:
-	/// @brief A held press's note's MPE, taken up while a vertical scroll carries the note to another row.
-	struct MpeCapture {
-		std::array<StolenParamNodes, kNumExpressionDimensions> stolen{};
-		bool cached = false; ///< the note's MPE has been taken up
-	};
-	/// Per press slot; emptied when the slot's press begins and freed when it ends.
-	std::array<MpeCapture, kEditPadPressBufferSize> mpe_capture_{};
 	/// Per press slot, the square under the press; invalid while the slot is empty.
 	std::array<SquareInfo, kEditPadPressBufferSize> press_squares_{};
-	/// @brief Free what @p slot's MPE capture holds and empty its square.
+	/// @brief Empty @p slot's square and drop the MPE its press's ride kept.
 	void clear_press_caches(uint8_t slot);
 	/// @brief Read @p noteRow's squares into the square of every press held on pad row @p yDisplay.
 	void read_press_squares(NoteRow& noteRow, int32_t effectiveLength, uint8_t yDisplay);

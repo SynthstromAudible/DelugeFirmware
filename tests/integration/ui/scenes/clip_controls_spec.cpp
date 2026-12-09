@@ -87,6 +87,7 @@ struct RecordingEdits final : bind::ClipEdits {
 	         uint32_t) override {
 		return {};
 	}
+	bool transpose_screen(deluge::project::ClipAddress, int32_t, int32_t, int8_t, bool) override { return false; }
 	bool create_drum(deluge::project::NoteRowAddress, deluge::project::DrumType) override { return false; }
 	std::optional<deluge::project::NoteRowAddress> create_drum_row(deluge::project::ClipAddress, bind::KitRowEnd,
 	                                                               deluge::project::DrumType) override {

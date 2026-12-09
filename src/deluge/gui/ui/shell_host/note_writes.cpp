@@ -1,16 +1,20 @@
 /// @file
 /// @brief The host's NoteWrites: the instrument clip view's own placement, tail, removal and nudge members, the ones
-///        its pad and encoder arms call, on the notes a span names; the semitone move and the scroll ride on the held
-///        presses, as the view's own moves run.
+///        its pad and encoder arms call, on the notes a span names; the held notes' semitone move and their ride on
+///        the clip view's scroll, each one `MoveNotes` that carries the presses to where their notes went.
 
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
+#include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/add_note.h"
+#include "model/edits/move_notes.h"
 #include "model/edits/pad_notes.h"
 #include "model/edits/reversible_edit.h"
 #include "model/instrument/instrument.h"
@@ -18,14 +22,19 @@
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "music/accidental_display.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
+#include <vector>
 
 namespace deluge::gui::shell_host {
 
@@ -180,12 +189,12 @@ public:
 	}
 
 	std::optional<bind::MovedNotes> move_by_semitone(std::span<const project::NoteSpan> notes, int8_t offset) override {
-		const ::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
-		if (clip == nullptr || clip->type != ClipType::INSTRUMENT || clip->output->type == OutputType::KIT
-		    || !held_slots(notes).has_value()) {
+		::InstrumentClip* clip = current_melodic_clip();
+		const std::optional<base::FixedVector<uint8_t, bind::kMaxMovedNotes>> slots = held_slots(notes);
+		if (clip == nullptr || !slots.has_value()) {
 			return std::nullopt;
 		}
-		return moved_by(*held_slots(notes), [&] { instrumentClipView.nudgeHeldNotesBySemitone(offset); });
+		return moved_by(*slots, [&] { move_held_by_semitone(*clip, offset); });
 	}
 
 	std::optional<bind::MovedNotes> ride_scroll(std::span<const project::NoteSpan> notes, project::ClipAddress clip,
@@ -202,7 +211,285 @@ public:
 		});
 	}
 
+	/// @brief Drop the MPE kept for the press in @p slot, whose press begins or ends.
+	static void forget_expression(uint8_t slot) {
+		if (slot < note_edit::kSlots) {
+			left_behind()[slot] = {};
+		}
+	}
+
+	/// @brief The ride's start, before the view scrolls: a press on a blurred square, or whose row is gone, is let go
+	///        (a square of several notes cannot ride); the rest forget an accidental they were on, as each lands on the
+	///        in-scale row under its pad; the NOTE_EDIT step opens or is joined, keeping the scroll before.
+	static void begin_ride() {
+		(void)actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
+		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+			std::optional<note_edit::Press> press = note_edit::at(slot);
+			if (!press.has_value()) {
+				continue;
+			}
+			if (press->blurred) {
+				let_go(slot, press->y, /*reassess=*/true);
+				continue;
+			}
+			if (press->delete_on_scroll && !deluge::bridge::row_target(*currentSong, press->row).has_value()) {
+				let_go(slot, press->y, /*reassess=*/true); // no note left to carry along
+				continue;
+			}
+			press->accidental_pitch.reset();
+			note_edit::update(slot, *press);
+		}
+	}
+
+	/// @brief The ride's end, after the view scrolled: each press's note moved to the row now under its pad (a
+	///        pitch's made; a kit's pad over no row takes the note off and lets the press go), the step keeping the
+	///        scroll after. A press whose note found its new row taken stays held with no note, and lands it on a later
+	///        scroll's free row.
+	static void end_ride(::InstrumentClip& clip) {
+		Action* step = open_step(clip);
+		const bool kit = clip.output->type == OutputType::KIT;
+		std::array<std::optional<project::RowAddress>, note_edit::kSlots> to{};
+		std::vector<deluge::edits::NoteMove> moves;
+		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+			const std::optional<note_edit::Press> press = note_edit::at(slot);
+			if (!press.has_value()) {
+				continue;
+			}
+			to[slot] = row_under(clip, press->y);
+			if (press->delete_on_scroll) {
+				moves.push_back({.from = press->row,
+				                 .pos = static_cast<int32_t>(press->pos),
+				                 .to = to[slot],
+				                 .length = static_cast<int32_t>(press->length)});
+			}
+		}
+		const bool has_moves = !moves.empty();
+		deluge::edits::MoveNotes edit{{.clip_id = clip.id()}, std::move(moves)};
+		apply_moves(edit, has_moves, step);
+		size_t moved = 0;
+		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+			const std::optional<note_edit::Press> press = note_edit::at(slot);
+			if (!press.has_value()) {
+				continue;
+			}
+			const deluge::edits::MovedNote landed = press->delete_on_scroll
+			                                            ? take_result(edit, moved++, slot)
+			                                            : land_noteless(*press, to[slot], slot, step);
+			carry(slot, landed, std::nullopt, /*no_row_is_error=*/!kit);
+		}
+		instrumentClipView.checkIfAllEditPadPressesEnded(false);
+	}
+
 private:
+	/// @return The current clip when it is a melodic instrument clip; else null.
+	[[nodiscard]] static ::InstrumentClip* current_melodic_clip() {
+		::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
+		if (clip == nullptr || clip->type != ClipType::INSTRUMENT || clip->output->type == OutputType::KIT) {
+			return nullptr;
+		}
+		return static_cast<::InstrumentClip*>(clip);
+	}
+
+	/// @brief The held notes moved a semitone (@p offset's sign) as one: refused, nothing changed, when a press is on
+	///        a blurred square or holds no note, or a note would leave the MIDI range or land over a note already on
+	///        its new row. A note leaving the scale goes on its accidental's row, the press staying on its pad behind
+	///        the in-scale row there. The old pitches' auditions stop; the new ones sound, the last shown.
+	static void move_held_by_semitone(::InstrumentClip& clip, int32_t offset) {
+		offset = std::clamp<int32_t>(offset, -1, 1);
+		if (offset == 0) {
+			return;
+		}
+		base::FixedVector<music::HeldNote, note_edit::kSlots> held;
+		base::FixedVector<uint8_t, note_edit::kSlots> slots;
+		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+			const std::optional<note_edit::Press> press = note_edit::at(slot);
+			if (!press.has_value()) {
+				continue;
+			}
+			if (press->blurred || !press->delete_on_scroll) {
+				return;
+			}
+			const std::optional<deluge::bridge::RowTarget> row = deluge::bridge::row_target(*currentSong, press->row);
+			if (!row.has_value() || row->clip != &clip) {
+				return;
+			}
+			(void)held.push_back({.pitch = row->row->y(),
+			                      .pos = static_cast<int32_t>(press->pos),
+			                      .length = static_cast<int32_t>(press->length)});
+			(void)slots.push_back(slot);
+		}
+		if (held.empty()) {
+			return;
+		}
+		// A note on the destination row overlapping the moved note's start, the row's last note wrapping round
+		const auto occupied = [&](int32_t pitch, int32_t pos, int32_t /*length*/) {
+			::NoteRow* row = clip.getNoteRowForYNote(pitch);
+			if (row == nullptr || row->notes.empty()) {
+				return false;
+			}
+			const int32_t loop_length =
+			    row->loopLengthIfIndependent() != 0 ? row->loopLengthIfIndependent() : clip.loopLength();
+			int32_t left = row->notes.firstAtOrAfter(pos + 1) - 1;
+			const bool wrapping = left == -1;
+			if (wrapping) {
+				left = std::ssize(row->notes) - 1;
+			}
+			const Note& note = row->notes[left];
+			const int32_t left_end = note.pos + note.length - (wrapping ? loop_length : 0);
+			return left_end > pos;
+		};
+		if (!music::can_move_semitone(std::span{held.begin(), held.end()}, static_cast<int8_t>(offset), occupied)) {
+			return;
+		}
+
+		for (const uint8_t slot : slots) {
+			if (const std::optional<note_edit::Press> press = note_edit::at(slot);
+			    press.has_value() && note_edit::row_velocity(press->y).has_value()) {
+				instrumentClipView.sendAuditionNote(false, press->y, 127, 0);
+				note_edit::set_row_velocity(press->y, std::nullopt);
+			}
+		}
+		Action* step = open_step(clip);
+		std::vector<deluge::edits::NoteMove> moves;
+		for (size_t i = 0; i < slots.size(); i++) {
+			const note_edit::Press press = *note_edit::at(slots[i]);
+			moves.push_back(
+			    {.from = press.row,
+			     .pos = static_cast<int32_t>(press.pos),
+			     .to = project::PitchRow{.clip = press.row.clip, .pitch = static_cast<int16_t>(held[i].pitch + offset)},
+			     .length = static_cast<int32_t>(press.length)});
+		}
+		const bool has_moves = !moves.empty();
+		deluge::edits::MoveNotes edit{{.clip_id = clip.id()}, std::move(moves)};
+		apply_moves(edit, has_moves, step);
+		for (size_t i = 0; i < slots.size(); i++) {
+			const note_edit::Press press = *note_edit::at(slots[i]);
+			const int32_t pitch = held[i].pitch + offset;
+			const bool under_pad = pitch == clip.getYNoteFromYDisplay(press.y, currentSong);
+			carry(slots[i], take_result(edit, i, slots[i]),
+			      under_pad ? std::nullopt : std::optional{static_cast<int16_t>(pitch)},
+			      /*no_row_is_error=*/true);
+		}
+		instrumentClipView.checkIfAllEditPadPressesEnded(false);
+
+		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+			if (const std::optional<note_edit::Press> press = note_edit::at(slot)) {
+				instrumentClipView.reassessAuditionStatus(press->y);
+			}
+		}
+		uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
+		instrumentClipView.drawActualNoteCode(static_cast<int16_t>(held[slots.size() - 1].pitch + offset));
+	}
+
+	/// @brief The NOTE_EDIT step a held-note move records into, opened or joined, keeping @p clip's scroll as the move
+	///        leaves it for a redo; none outside a root view.
+	static Action* open_step(::InstrumentClip& clip) {
+		Action* step = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
+		if (step != nullptr) {
+			step->updateYScrollClipViewAfter(&clip);
+		}
+		return step;
+	}
+
+	/// @brief @p edit applied into @p step (none: unrecorded) when it has moves, so a ride that carries no note adds
+	///        nothing to the step.
+	static void apply_moves(deluge::edits::MoveNotes& edit, bool has_moves, Action* step) {
+		if (!has_moves) {
+			return;
+		}
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		(void)deluge::edits::apply(ctx, edit, step);
+	}
+
+	/// @brief Per press slot, the MPE of the note a ride or move found no place for, put down with it when the press
+	///        lands it again; dropped when the press ends.
+	[[nodiscard]] static std::array<deluge::edits::StolenExpression, note_edit::kSlots>& left_behind() {
+		static std::array<deluge::edits::StolenExpression, note_edit::kSlots> expressions;
+		return expressions;
+	}
+
+	/// @return Where @p edit's move @p i, the note of the press in @p slot, left its note (nowhere when the edit did
+	/// not
+	///         run); a note that found no place leaves its MPE with the slot.
+	[[nodiscard]] static deluge::edits::MovedNote take_result(deluge::edits::MoveNotes& edit, size_t i, uint8_t slot) {
+		if (i >= edit.moved().size()) {
+			return {};
+		}
+		deluge::edits::MovedNote& result = edit.moved()[i];
+		if (!result.landed) {
+			left_behind()[slot] = std::move(result.expression);
+		}
+		return {.row = result.row, .landed = result.landed};
+	}
+
+	/// @return The row under pad row @p y of @p clip now: a kit's row (none past its rows), or a melodic clip's pitch.
+	[[nodiscard]] static std::optional<project::RowAddress> row_under(::InstrumentClip& clip, uint8_t y) {
+		if (clip.output->type == OutputType::KIT) {
+			const ::NoteRow* row = clip.getNoteRowOnScreen(y, currentSong);
+			return row != nullptr ? deluge::bridge::address_of(clip, *row) : std::nullopt;
+		}
+		return project::PitchRow{.clip = project::ClipId{clip.id()},
+		                         .pitch = static_cast<int16_t>(clip.getYNoteFromYDisplay(y, currentSong))};
+	}
+
+	/// @brief The note of @p press, in @p slot, which holds none since its note found its row taken, put on @p to (a
+	///        pitch's row made) from the values the press keeps, with the MPE the slot kept, into @p step.
+	/// @return Where it went.
+	static deluge::edits::MovedNote land_noteless(const note_edit::Press& press,
+	                                              const std::optional<project::RowAddress>& to, uint8_t slot,
+	                                              Action* step) {
+		const std::optional<deluge::bridge::RowTarget> row = to ? row_for_edit(*to, /*create=*/true) : std::nullopt;
+		if (!row.has_value()) {
+			return {};
+		}
+		deluge::edits::AddNote edit{row->address,
+		                            static_cast<int32_t>(press.pos),
+		                            static_cast<int32_t>(press.length),
+		                            press.velocity,
+		                            press.probability,
+		                            press.iterance,
+		                            std::to_underlying(press.fill)};
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		(void)deluge::edits::apply(ctx, edit, step);
+		if (edit.added()) {
+			deluge::edits::put_down_expression(*currentSong, row->address, static_cast<int32_t>(press.pos), step,
+			                                   left_behind()[slot]);
+		}
+		return {.row = row->address, .landed = edit.added()};
+	}
+
+	/// @brief The press in @p slot carried to where its note went (@p landed), behind @p accidental's row when given,
+	///        holding the note when it landed; let go when there was no row for it, which is an error (no room) when
+	///        @p no_row_is_error.
+	static void carry(uint8_t slot, const deluge::edits::MovedNote& landed, std::optional<int16_t> accidental,
+	                  bool no_row_is_error) {
+		std::optional<note_edit::Press> press = note_edit::at(slot);
+		if (!press.has_value()) {
+			return;
+		}
+		if (!landed.row.has_value()) {
+			if (no_row_is_error) {
+				display->displayError(Error::INSUFFICIENT_RAM);
+			}
+			let_go(slot, press->y, /*reassess=*/false);
+			return;
+		}
+		press->row = *landed.row;
+		press->accidental_pitch = accidental;
+		press->delete_on_release = false;
+		press->delete_on_scroll = landed.landed;
+		note_edit::update(slot, *press);
+	}
+
+	/// @brief Let go of the press in @p slot on pad row @p y, its audition reassessed when @p reassess.
+	static void let_go(uint8_t slot, uint8_t y, bool reassess) {
+		(void)instrumentClipView.end_edit_pad_press(slot);
+		if (reassess) {
+			instrumentClipView.checkIfAllEditPadPressesEnded(false);
+			instrumentClipView.reassessAuditionStatus(y);
+		}
+	}
+
 	/// @brief The row @p span is on, its stack built in @p memory, when a note starts in the span; null otherwise.
 	[[nodiscard]] static ModelStackWithNoteRow* row_with_note(void* memory, const project::NoteSpan& span) {
 		if (currentSong == nullptr) {
@@ -313,6 +600,21 @@ bind::NoteWrites& note_writes() {
 	// Constant-initialised, so it links as `.data` into SDRAM with the host's other port objects (`sdram_sections.x`).
 	static constinit HostNoteWrites host;
 	return host;
+}
+
+void forget_held_note_expression(uint8_t slot) {
+	HostNoteWrites::forget_expression(slot);
+}
+
+void begin_held_notes_ride() {
+	HostNoteWrites::begin_ride();
+}
+
+void end_held_notes_ride(project::ClipAddress clip) {
+	::Clip* found = currentSong != nullptr ? currentSong->clipForId(clip.clip_id) : nullptr;
+	if (found != nullptr && found->type == ClipType::INSTRUMENT) {
+		HostNoteWrites::end_ride(*static_cast<::InstrumentClip*>(found));
+	}
 }
 
 } // namespace deluge::gui::shell_host

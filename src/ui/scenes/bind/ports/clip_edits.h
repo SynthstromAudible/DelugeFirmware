@@ -2,8 +2,8 @@
 
 /// @file
 /// @brief The clip-screen edits a scene asks for: scale mode, the key, the instrument, a new kit row, the knobs' reach,
-///        the keyboard's state, a quantize turn, and a kit's rows (a drum made, a row deleted, dragged or re-ordered, a
-///        drum flipped).
+///        the keyboard's state, a quantize turn, the screen's transpose, and a kit's rows (a drum made, a row deleted,
+///        dragged or re-ordered, a drum flipped).
 ///        Named as the model's gestures; the host applies each as legacy's clip screens do, the kit rows through
 ///        their Edits.
 
@@ -73,6 +73,17 @@ public:
 	virtual std::vector<project::NoteRowAddress> quantize(project::ClipAddress clip,
 	                                                      std::optional<std::span<const project::NoteRowAddress>> rows,
 	                                                      int8_t amount, uint32_t square_ticks) = 0;
+	/// @brief The notes of @p clip, a melodic clip, starting in [@p start, @p end) moved @p offset steps along the key
+	///        (down for @p offset < 0; the chromatic scale outside scale mode), wrapping within their octave when @p
+	///        in_octave (X held with a vertical turn, Y held too for the octave): each row's notes go to the row its
+	///        pitch steps to, an accidental keeping its distance from the in-scale row it shows beside, their MPE with
+	///        them, in a NOTE_EDIT undo step that a further turn joins while it is open. Nothing moves when one of the
+	///        rows would leave the playable range.
+	/// @param start The first tick of the screen.
+	/// @param end   The tick after its last.
+	/// @return Whether any note moved.
+	virtual bool transpose_screen(project::ClipAddress clip, int32_t start, int32_t end, int8_t offset,
+	                              bool in_octave) = 0;
 
 	/// @brief The drum creator's result on @p row, a kit clip's row: a new drum of @p type, selected and named on the
 	///        display. A MIDI or gate drum and its kit row are one undo step, and a row already playing a drum of that

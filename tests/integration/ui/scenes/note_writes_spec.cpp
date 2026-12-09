@@ -1,6 +1,8 @@
 /// @file
-/// @brief `bind::NoteWrites`: the host's port against the live instrument clip view, each write compared with the same
-///        gesture through the view's own pads and encoders on a copy of the song (`ne::TwinRun`).
+/// @brief `bind::NoteWrites`: the host's port against the live instrument clip view. The placement writes are compared
+///        with the same gesture through the view's own pads and encoders on a copy of the song (`ne::TwinRun`); the
+///        held notes' semitone move and scroll ride, which the view's arms reach through the port, are asserted on
+///        literal notes, rows and steps (their comparison with legacy is `clip_note_edits_differential_spec`'s).
 ///
 /// The synth song's rows with notes are on pad rows 1 (squares 2, 3 and 14), 3 (squares 5 and 12) and 5 (square 9),
 /// each note a square long at the clip's zoom; pad row 2 shows a pitch with no row.
@@ -21,8 +23,12 @@
 #include "model/instrument/instrument.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "modulation/automation/auto_param.h"
+#include "modulation/params/param_collection_summary.h"
+#include "modulation/params/param_set.h"
 
 #include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
@@ -31,7 +37,9 @@
 #include "cppspec.hpp"
 
 #include <array>
+#include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -91,6 +99,97 @@ project::PitchRow pitch_at(uint8_t y) {
 int32_t last_step_type() {
 	const Action* last = actionLogger.firstAction[BEFORE];
 	return last != nullptr ? static_cast<int32_t>(last->type) : -1;
+}
+
+/// @brief The expression dimension the MPE examples write.
+constexpr int32_t kPressure = 2;
+
+/// @return A 16-bit reading as the expression param stores it.
+constexpr int32_t stored(int32_t reading) {
+	return reading << 16;
+}
+
+/// @brief The current clip's row at @p pitch, by its address; an empty address with none.
+project::NoteRowAddress row_of_pitch(int32_t pitch) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	const NoteRow* row = clip->getNoteRowForYNote(pitch);
+	return row != nullptr ? deluge::bridge::address_of(*clip, *row).value_or(project::NoteRowAddress{})
+	                      : project::NoteRowAddress{};
+}
+
+/// @return The notes on the current clip's row at @p pitch, each `pos/length/velocity`; none without the row.
+std::vector<std::string> notes_at(int32_t pitch) {
+	std::vector<std::string> out;
+	if (const NoteRow* row = getCurrentInstrumentClip()->getNoteRowForYNote(pitch)) {
+		for (const Note& note : row->notes) {
+			out.push_back(std::format("{}/{}/{}", note.pos, note.length, note.velocity));
+		}
+	}
+	return out;
+}
+
+/// @brief A note at @p pos on the current clip's row at @p pitch (made if none), outside any undo step.
+void add_note_at(int32_t pitch, int32_t pos, int32_t length, int32_t velocity) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* clip = currentSong->setupModelStackWithCurrentClip(memory);
+	ModelStackWithNoteRow* row = getCurrentInstrumentClip()->getOrCreateNoteRowForYNote(pitch, clip);
+	(void)row->getNoteRow()->attemptNoteAdd(pos, length, velocity, project::kProbabilityValueCount, project::Iterance{},
+	                                        std::to_underlying(project::FillMode::OFF), row, nullptr);
+}
+
+/// @brief Expression dimension @p dimension of @p row set to @p value over [@p pos, @p pos + @p length).
+void set_expression(project::NoteRowAddress row, int32_t dimension, uint32_t pos, uint32_t length, int32_t value) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* stack = deluge::bridge::row_stack_at(memory, *currentSong, row);
+	NoteRow* note_row = stack->getNoteRow();
+	(void)note_row->paramManager.ensureExpressionParamSetExists(false);
+	ParamCollectionSummary* summary = note_row->paramManager.getExpressionParamSetSummary();
+	auto* params = static_cast<ExpressionParamSet*>(summary->paramCollection);
+	ModelStackWithAutoParam* lane = stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParam(
+	    params, summary, dimension, &params->params[dimension]);
+	lane->autoParam->setValuePossiblyForRegion(value, deluge::bridge::target_of(*lane, std::nullopt),
+	                                           static_cast<int32_t>(pos), static_cast<int32_t>(length));
+}
+
+/// @return Expression dimension @p dimension's value on @p row at @p pos; 0 where the row has no expression.
+int32_t expression_at(project::NoteRowAddress row, int32_t dimension, int32_t pos) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* stack = deluge::bridge::row_stack_at(memory, *currentSong, row);
+	NoteRow* note_row = stack != nullptr ? stack->getNoteRowAllowNull() : nullptr;
+	if (note_row == nullptr) {
+		return 0;
+	}
+	ParamCollectionSummary* summary = note_row->paramManager.getExpressionParamSetSummary();
+	auto* params = static_cast<ExpressionParamSet*>(summary->paramCollection);
+	if (params == nullptr) {
+		return 0;
+	}
+	ModelStackWithAutoParam* lane = stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParam(
+	    params, summary, dimension, &params->params[dimension]);
+	return lane->autoParam->getValuePossiblyAtPos(pos, lane);
+}
+
+/// @return The one held press.
+deluge::gui::ui::note_edit::Press held_press() {
+	for (uint8_t slot = 0; slot < deluge::gui::ui::note_edit::kSlots; slot++) {
+		if (const std::optional<deluge::gui::ui::note_edit::Press> press = deluge::gui::ui::note_edit::at(slot)) {
+			return *press;
+		}
+	}
+	return {};
+}
+
+/// @brief The held notes moved @p offset semitones through the port.
+std::optional<bind::MovedNotes> move_held_by_semitone(int8_t offset) {
+	const auto held = deluge::gui::ui::note_edit::note_targets();
+	return deluge::gui::shell_host::note_writes().move_by_semitone(std::span{held.begin(), held.end()}, offset);
+}
+
+/// @brief The held notes riding a scroll of @p rows through the port.
+std::optional<bind::MovedNotes> ride(int32_t rows) {
+	const auto held = deluge::gui::ui::note_edit::note_targets();
+	return deluge::gui::shell_host::note_writes().ride_scroll(std::span{held.begin(), held.end()},
+	                                                          {.clip_id = getCurrentInstrumentClip()->id()}, rows);
 }
 
 /// @brief A tap on pad (@p x, @p y): its press, and its release held past a tap.
@@ -337,31 +436,49 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		expect(ne::model_digest()).to_equal(legacy);
 	});
 
-	it("moves a held note a semitone up as the held note's shifted vertical turn does, and answers its new place", _ {
+	it("moves a held note a semitone up, its MPE with it, in the hold's NOTE_EDIT step, the press on its accidental", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin({Step::pad(5, kRowB, true)});
-		expect(getCurrentInstrumentClip()->isScaleModeClip()).to_be_true(); // the gesture's arm
-		run.feed({Step::press(ButtonId::Shift, true), Step::turn(EncoderRole::Vertical, 1),
-		          Step::press(ButtonId::Shift, false), Step::pad(5, kRowB, false)});
-		const std::string legacy = ne::model_digest();
+		set_expression(address_at(kRowB), kPressure, 5 * square(), square(), stored(300));
+		const int32_t steps = ne::undo_steps();
 
-		run.begin({Step::pad(5, kRowB, true)});
-		const auto held = deluge::gui::ui::note_edit::note_targets();
-		const std::array notes{held[0]};
-		const int32_t pitch = deluge::bridge::row_at(*currentSong, held[0].row)->y();
-		const std::optional<bind::MovedNotes> moved = deluge::gui::shell_host::note_writes().move_by_semitone(notes, 1);
+		const std::optional<bind::MovedNotes> moved = move_held_by_semitone(1);
+
+		expect(notes_at(65)).to_equal(std::vector<std::string>{"288/24/80"});
+		expect(notes_at(66)).to_equal(std::vector<std::string>{"120/24/80"});
 		expect(moved.has_value()).to_be_true();
 		if (moved.has_value() && moved->size() == 1) {
-			const NoteRow* row = deluge::bridge::row_at(*currentSong, (*moved)[0].row);
-			expect(row).not_().to_be_null();
-			if (row != nullptr) {
-				expect(static_cast<int32_t>(row->y())).to_equal(pitch + 1);
-			}
-			expect((*moved)[0].pos).to_equal(5 * square());
+			expect((*moved)[0]).to_equal(project::NoteSpan{.row = row_of_pitch(66), .pos = 120});
+			expect(deluge::gui::ui::note_edit::note_targets()[0]).to_equal((*moved)[0]);
+			expect(expression_at(row_of_pitch(66), kPressure, 120)).to_equal(stored(300));
 		}
+		expect(held_press().accidental_pitch).to_equal(std::optional<int16_t>{66});
+		expect(ne::undo_steps()).to_equal(steps); // the press's open step, joined
+		expect(last_step_type()).to_equal(static_cast<int32_t>(ActionType::NOTE_EDIT));
+
+		actionLogger.revert(BEFORE);
+		expect(notes_at(65)).to_equal(std::vector<std::string>{"120/24/80", "288/24/80"});
+		expect(notes_at(66)).to_equal(std::vector<std::string>{});
+		run.feed({Step::pad(5, kRowB, false)});
+	});
+
+	it("moves nothing when a held note's new row has a note over its start, or a press is on a blurred square", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		add_note_at(66, 108, 24, 33);
+		run.feed({Step::pad(5, kRowB, true)});
+		const std::string before = ne::model_digest();
+		expect(move_held_by_semitone(1).has_value()).to_be_false();
+		expect(ne::model_digest()).to_equal(before);
 		run.feed({Step::pad(5, kRowB, false)});
 
-		expect(ne::model_digest()).to_equal(legacy);
+		run.begin();
+		currentSong->persistentView.xZoom[NAVIGATION_CLIP] *= 2;
+		run.feed({Step::pad(1, kRowA, true)});
+		const std::string blurred = ne::model_digest();
+		expect(move_held_by_semitone(1).has_value()).to_be_false();
+		expect(ne::model_digest()).to_equal(blurred);
+		run.feed({Step::pad(1, kRowA, false)});
 	});
 
 	it("takes the held notes in any order and answers in the order given", _ {
@@ -378,8 +495,8 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 
 		expect(moved.has_value()).to_be_true();
 		if (moved.has_value() && moved->size() == 2) {
-			expect((*moved)[0].pos).to_equal(reversed[0].pos);
-			expect((*moved)[1].pos).to_equal(reversed[1].pos);
+			expect((*moved)[0]).to_equal(project::NoteSpan{.row = row_of_pitch(70), .pos = 216});
+			expect((*moved)[1]).to_equal(project::NoteSpan{.row = row_of_pitch(66), .pos = 120});
 			const auto now = deluge::gui::ui::note_edit::note_targets();
 			expect((*moved)[0]).to_equal(now[1]);
 			expect((*moved)[1]).to_equal(now[0]);
@@ -396,20 +513,85 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		expect(ne::model_digest()).to_equal(before);
 	});
 
-	it("carries a held note along a scroll as the view's vertical turn does", _ {
+	it("carries a held note onto the row a scroll brings under its pad, the scroll in the hold's step", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
-		run.begin({Step::pad(5, kRowB, true), Step::turn(EncoderRole::Vertical, 1), Step::pad(5, kRowB, false)});
-		const std::string legacy = ne::model_digest();
-
 		run.begin({Step::pad(5, kRowB, true)});
-		const auto held = deluge::gui::ui::note_edit::note_targets();
-		const std::array notes{held[0]};
-		const std::optional<bind::MovedNotes> moved = deluge::gui::shell_host::note_writes().ride_scroll(
-		    notes, {.clip_id = getCurrentInstrumentClip()->id()}, 1);
+		const int32_t scroll = getCurrentInstrumentClip()->yScroll;
+		const int32_t steps = ne::undo_steps();
+
+		const std::optional<bind::MovedNotes> moved = ride(1);
+
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(scroll + 1);
+		expect(notes_at(65)).to_equal(std::vector<std::string>{"288/24/80"});
+		expect(notes_at(67)).to_equal(std::vector<std::string>{"120/24/80"});
 		expect(moved.has_value()).to_be_true();
+		if (moved.has_value() && moved->size() == 1) {
+			expect((*moved)[0]).to_equal(project::NoteSpan{.row = row_of_pitch(67), .pos = 120});
+		}
+		expect(ne::undo_steps()).to_equal(steps); // the press's open step, joined
+		expect(last_step_type()).to_equal(static_cast<int32_t>(ActionType::NOTE_EDIT));
 		run.feed({Step::pad(5, kRowB, false)});
 
-		expect(ne::model_digest()).to_equal(legacy);
+		actionLogger.revert(BEFORE);
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(scroll);
+		expect(notes_at(65)).to_equal(std::vector<std::string>{"120/24/80", "288/24/80"});
+		expect(notes_at(67)).to_equal(std::vector<std::string>{});
+	});
+
+	it("lays a ridden note down at the length its press holds, though its note was cut short since", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(5, kRowB, true)});
+		deluge::bridge::row_at(*currentSong, address_at(kRowB))->notes[0].length = 12;
+
+		(void)ride(1);
+
+		expect(notes_at(67)).to_equal(std::vector<std::string>{"120/24/80"});
+		run.feed({Step::pad(5, kRowB, false)});
+	});
+
+	it("keeps a ridden note's press held with no note where its row is taken, landing it on a later ride's free row", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		add_note_at(67, 120, 24, 33);
+		run.feed({Step::pad(5, kRowB, true)});
+
+		(void)ride(1);
+		expect(notes_at(65)).to_equal(std::vector<std::string>{"288/24/80"});
+		expect(notes_at(67)).to_equal(std::vector<std::string>{"120/24/33"});
+		expect(static_cast<int32_t>(deluge::gui::ui::note_edit::count())).to_equal(1);
+		expect(held_press().delete_on_scroll).to_be_false();
+
+		(void)ride(1);
+		expect(notes_at(69)).to_equal(std::vector<std::string>{"120/24/80", "216/24/100"});
+		expect(held_press().delete_on_scroll).to_be_true();
+		run.feed({Step::pad(5, kRowB, false)});
+	});
+
+	it("puts a ridden note's MPE down with it on the later ride's free row, though its row was taken between", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		add_note_at(67, 120, 24, 33);
+		run.feed({Step::pad(5, kRowB, true)});
+		set_expression(address_at(kRowB), kPressure, 5 * square(), square(), stored(300));
+
+		(void)ride(1);
+		(void)ride(1);
+
+		expect(notes_at(69)).to_equal(std::vector<std::string>{"120/24/80", "216/24/100"});
+		expect(expression_at(row_of_pitch(69), kPressure, 120)).to_equal(stored(300));
+		run.feed({Step::pad(5, kRowB, false)});
+	});
+
+	it("takes a kit note off and lets its press go when the scroll leaves its pad over no row", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin({Step::pad(9, ne::kKitRows[2], true)});
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		const int32_t notes = static_cast<int32_t>(std::ssize(clip->noteRows[2].notes));
+
+		(void)ride(1);
+
+		expect(static_cast<int32_t>(std::ssize(clip->noteRows[2].notes))).to_equal(notes - 1);
+		expect(static_cast<int32_t>(deluge::gui::ui::note_edit::count())).to_equal(0);
 	});
 
 	it("records each call as a line on the recording fake", _ {

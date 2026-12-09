@@ -318,6 +318,12 @@ struct RecordingClipEdits final : bind::ClipEdits {
 		calls.push_back(std::format("quantize {}{} {:+} {}", clip.clip_id, reached, amount, square_ticks));
 		return quantized;
 	}
+	bool transpose_screen(project::ClipAddress clip, int32_t start, int32_t end, int8_t offset,
+	                      bool in_octave) override {
+		calls.push_back(std::format("transpose_screen {} {}-{} {:+}{}", clip.clip_id, start, end, offset,
+		                            in_octave ? " octave" : ""));
+		return done;
+	}
 	bool create_drum(project::NoteRowAddress row, project::DrumType type) override {
 		calls.push_back(std::format("create_drum {} {}", describe(project::RowAddress{row}), drum_type_name(type)));
 		return done;
