@@ -25,7 +25,6 @@
 #include "hid/button.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/note/note_row.h"
-#include "modulation/automation/copied_param_automation.h"
 #include "modulation/params/param_node.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
@@ -47,7 +46,6 @@ class SoundDrum;
 class ParamManagerForTimeline;
 class Action;
 class ParamCollection;
-class CopiedNoteRow;
 namespace deluge::project {
 struct ParamNode;
 }
@@ -60,8 +58,6 @@ class HostNoteWrites;
 } // namespace deluge::gui
 class ModelStackWithTimelineCounter;
 class ModelStackWithNoteRow;
-
-static constexpr const char* PATTERN_FILE_VERSION = "0.0.1";
 
 enum class NudgeMode { QUANTIZE, QUANTIZE_ALL };
 
@@ -306,15 +302,11 @@ public:
 	/// @return What it held, for the callers that act on the released press; none for an empty slot.
 	std::optional<deluge::gui::ui::note_edit::Press> end_edit_pad_press(uint8_t slot);
 	void endAllEditPadPresses();
-	void copyAutomation(int32_t whichModEncoder, int32_t navSysId = NAVIGATION_CLIP);
-	void pasteAutomation(int32_t whichModEncoder, int32_t navSysId = NAVIGATION_CLIP);
-	// made these public so they can be accessed by the automation clip view
 
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override {
 		InstrumentClipMinder::renderOLED(canvas);
 	}
 
-	CopiedParamAutomation copiedParamAutomation{};
 	// Archaic leftover feature that users wouldn't let me get rid of
 	bool fileBrowserShouldNotPreview{};
 
@@ -360,9 +352,6 @@ public:
 	bool handleNoteRowEditorPadAction(int32_t x, int32_t y, int32_t on);
 	bool handleNoteRowEditorMainPadAction(int32_t x, int32_t y, int32_t on);
 	void handleNoteRowEditorAuditionPadAction(int32_t y);
-	void copyNotesToFile(Serializer& writer, bool selectedDrumOnly = false);
-	Error pasteNotesFromFile(Deserializer& reader, bool overwriteExisting, bool noScaling, bool previewOnly,
-	                         bool selectedDrumOnly);
 	void patternPreview();
 	ActionResult handleNoteRowEditorVerticalEncoderAction(int32_t offset);
 	ActionResult handleNoteRowEditorHorizontalEncoderAction(int32_t offset);
@@ -461,14 +450,6 @@ private:
 	bool updating_note_pulse_directly = false;
 
 	// note row functions
-	void copyNotes(Serializer* writer, bool selectedDrumOnly = false);
-	void pasteNotes(bool overwriteExisting = true, bool pasteFromFile = false, bool noScaling = false,
-	                bool previewOnly = false, bool selectedDrumOnly = false);
-	void deleteCopiedNoteRows();
-	CopiedNoteRow* firstCopiedNoteRow;
-	int32_t copiedScreenWidth{};
-	ScaleType copiedScaleType{};
-	int16_t copiedYNoteOfBottomRow{};
 
 	NoteRow* getOrCreateEmptyNoteRowForKit(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay,
 	                                       int32_t* getIndex = nullptr);

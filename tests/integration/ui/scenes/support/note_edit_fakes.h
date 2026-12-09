@@ -14,6 +14,7 @@
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
@@ -256,6 +257,38 @@ struct RecordingClipCommands final : bind::ClipCommands {
 	}
 };
 
+/// @brief @p window as a call line writes it: `clip[start,end)`.
+[[nodiscard]] inline std::string describe(const bind::ClipWindow& window) {
+	return std::format("{}[{},{})", window.clip.clip_id, window.start, window.end);
+}
+
+/// @brief A recording `bind::NoteClipboard`: every call is a line in `calls`; the calls answer `done`, the reads the
+///        fields.
+struct RecordingNoteClipboard final : bind::NoteClipboard {
+	std::vector<std::string> calls;
+	bool done = true;             ///< what the copies and pastes answer
+	bool notes_held = false;      ///< what `holds_notes` answers
+	bool automation_held = false; ///< what `holds_automation` answers
+
+	bool copy_notes(bind::ClipWindow window, bool selected_drum_only) override {
+		calls.push_back(std::format("copy_notes {}{}", describe(window), selected_drum_only ? " drum" : ""));
+		return done;
+	}
+	bool paste_notes(bind::ClipWindow window, bool overwrite) override {
+		calls.push_back(std::format("paste_notes {}{}", describe(window), overwrite ? "" : " on-top"));
+		return done;
+	}
+	bool copy_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
+		calls.push_back(std::format("copy_automation {} knob {}", describe(window), mod_encoder));
+		return done;
+	}
+	bool paste_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
+		calls.push_back(std::format("paste_automation {} knob {}", describe(window), mod_encoder));
+		return done;
+	}
+	[[nodiscard]] bool holds_notes() const override { return notes_held; }
+	[[nodiscard]] bool holds_automation() const override { return automation_held; }
+};
 /// @brief A recording `bind::ClipEdits`: every call is a line in `calls`; each answers `done`, a made row `made`, a
 ///        flip `flipped` and a quantize turn `quantized`.
 struct RecordingClipEdits final : bind::ClipEdits {

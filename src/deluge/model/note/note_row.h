@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <span>
 #include <utility>
 
 #include "definitions_cxx.hpp"
@@ -48,7 +49,6 @@ class DrumName;
 class Action;
 class NoteRow;
 class NoteRowVector;
-class CopiedNoteRow;
 class Sound;
 class TimelineView;
 
@@ -341,8 +341,10 @@ public:
 	                       bool shiftSequenceAndMPE);
 	void clear(Action* action, ModelStackWithNoteRow* modelStack, bool clearAutomation, bool clearSequenceAndMPE);
 	bool doesProbabilityExist(int32_t apartFromPos, int32_t probability, int32_t secondProbability = -1);
-	bool paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNoteRow, float scaleFactor,
-	           int32_t screenEndPos);
+	/// @brief @p notes added at the clip view's scroll, their positions and lengths scaled by @p scaleFactor, each cut
+	///        at @p screenEndPos and the clip's end; a note that would overlap the one before is skipped.
+	/// @return Always true.
+	bool paste(ModelStackWithNoteRow* modelStack, std::span<const Note> notes, float scaleFactor, int32_t screenEndPos);
 	void giveMidiCommandsToDrum();
 	void grabMidiCommandsFromDrum();
 	void deleteParamManager(bool shouldUpdatePointer = true);

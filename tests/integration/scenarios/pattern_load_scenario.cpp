@@ -39,6 +39,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/load_browsers.h"
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/button.h"
@@ -174,7 +175,7 @@ bool writePatternFile() {
 		g_report.fail("the pattern file could not be created");
 		return false;
 	}
-	instrumentClipView.copyNotesToFile(GetSerializer());
+	deluge::gui::shell_host::write_pattern(GetSerializer(), deluge::gui::shell_host::shown_clip_window(), false);
 	error = GetSerializer().closeFileAfterWriting(kPath, nullptr, nullptr);
 	if (error != Error::NONE) {
 		g_report.fail("the pattern file could not be written");

@@ -1,0 +1,53 @@
+#pragma once
+
+/// @file
+/// @brief The clip screen's clipboard: a window of a clip's notes, or of a knob's automation, copied and pasted over
+///        another window. The clipboard itself is the host's; a scene names only the windows.
+
+#include "project/clip_address.h"
+
+#include <cstdint>
+
+namespace deluge::ui::scenes::bind {
+
+/// @brief The clip window a copy reads or a paste fills, in ticks: [@p start, @p end) of @p clip, the screen as the
+///        clip view shows it.
+struct ClipWindow {
+	project::ClipAddress clip{};
+	int32_t start = 0;
+	int32_t end = 0;
+	bool operator==(const ClipWindow&) const = default;
+};
+
+/// @brief Copy and paste of a clip's notes and automation; the clipboard is the host's.
+class NoteClipboard {
+public:
+	virtual ~NoteClipboard() = default;
+	/// @brief The window's notes copied, in place of what the clipboard held: every row, the rows with a held
+	///        audition alone while one is held, or a kit's selected drum alone with @p selected_drum_only; each note
+	///        cut at the window's end. A popup says so.
+	/// @return Whether the window had a width to copy.
+	virtual bool copy_notes(ClipWindow window, bool selected_drum_only) = 0;
+	/// @brief The copied notes pasted over the window, scaled from the copied window's width to its own: a kit's on
+	///        the rows the copy's rows were on, a melodic clip's on the same scale steps (the same pitches when one
+	///        clip has a scale and the other does not), the window's notes first cleared when @p overwrite. One
+	///        `NOTES_PASTE` undo step; a popup says so.
+	/// @return Whether anything was pasted: false with nothing copied or a window of no width, which change nothing.
+	virtual bool paste_notes(ClipWindow window, bool overwrite) = 0;
+	/// @brief The automation of the param on @p mod_encoder (the gold knob of the selected pair) over the window
+	/// copied,
+	///        in place of what the knob clipboard held. A popup says whether there was any.
+	/// @return Whether automation was copied.
+	virtual bool copy_automation(ClipWindow window, uint8_t mod_encoder) = 0;
+	/// @brief The knob clipboard's automation pasted onto @p mod_encoder's param over the window, scaled to it (its
+	///        cable made where it is one not made yet): one `AUTOMATION_PASTE` undo step. A popup says so, or that
+	///        there is nothing to paste or no param to paste onto.
+	/// @return Whether it was pasted.
+	virtual bool paste_automation(ClipWindow window, uint8_t mod_encoder) = 0;
+	/// @return Whether the clipboard holds copied rows, which a paste of notes needs.
+	[[nodiscard]] virtual bool holds_notes() const = 0;
+	/// @return Whether the knob clipboard holds automation.
+	[[nodiscard]] virtual bool holds_automation() const = 0;
+};
+
+} // namespace deluge::ui::scenes::bind

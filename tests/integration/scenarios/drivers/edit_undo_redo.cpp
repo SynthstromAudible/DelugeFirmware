@@ -13,6 +13,7 @@
 // NOT doc()->current_value (undo does not restore the store scalar).
 
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
@@ -78,7 +79,6 @@
 #include "model/instrument/melodic_instrument.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
-#include "model/note/copied_note_row.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
@@ -3126,15 +3126,12 @@ void clipClearTarget(Song* song) {
 			check(apply_checked(ctx, clear_row, paste_step) == Error::NONE,
 			      "drum paste-clear: the row's area clear applies");
 			check(clip->find_row(address->row)->notes.empty(), "drum paste-clear: the row's notes in the area go");
-			CopiedNoteRow copied;
-			copied.numNotes = 1;
-			copied.notes = (Note*)deluge::memory::alloc_sdram(sizeof(Note));
-			new (copied.notes) Note();
-			copied.notes[0].pos = 0;
-			copied.notes[0].setLength(1);
-			copied.notes[0].setVelocity(64);
-			copied.notes[0].setProbability(deluge::project::kProbabilityValueCount);
-			deluge::edits::PasteNoteRow paste{*address, copied, 1.0f, clip->loopLength()};
+			Note copied;
+			copied.pos = 0;
+			copied.setLength(1);
+			copied.setVelocity(64);
+			copied.setProbability(deluge::project::kProbabilityValueCount);
+			deluge::edits::PasteNoteRow paste{*address, {&copied, 1}, 1.0f, clip->loopLength()};
 			check(apply_checked(ctx, paste, paste_step) == Error::NONE, "drum paste-clear: the paste applies");
 			check(newest_step_by_edits(), "drum paste-clear: the step holds Edits' inverses, no note record");
 			revert_checked(BEFORE, false, false);
@@ -4292,77 +4289,68 @@ void clear_beyond_target(Song* song) {
 	actionLogger.deleteAllLogs();
 }
 
-// Paste one synthetic copied note into an empty target row via PasteNoteRow, undo/redo. paste() records into the
-// shared Action; the copy buffer is view state, so we build a minimal CopiedNoteRow here.
+/// @return Every note of @p clip, row by row: its position and length.
+std::vector<std::pair<int32_t, int32_t>> clipNotes(InstrumentClip* clip) {
+	std::vector<std::pair<int32_t, int32_t>> out;
+	for (NoteRow& row : clip->noteRows) {
+		for (Note& note : row.notes) {
+			out.emplace_back(note.pos, note.getLength());
+		}
+	}
+	return out;
+}
+
+// The clipboard host's copy and paste: a melodic clip's screen copied from its scroll to its end, and pasted over half
+// that width (the notes scaled to half), one NOTES_PASTE step that undo takes back and redo puts back.
 void pasteTarget(Song* song) {
 	InstrumentClip* clip = nullptr;
-	NoteRow* noteRow = nullptr;
-	int32_t rowIndex = -1;
-	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
-		Clip* cl = song->live.clips.session_clips[c];
+	for (Clip* cl : song->live.clips.session_clips) {
 		if (cl->type != ClipType::INSTRUMENT || cl->output == nullptr || cl->output->type == OutputType::KIT
-		    || cl->output->type == OutputType::AUDIO) {
+		    || cl->output->type == OutputType::AUDIO || !deluge::edits::clipAddressFor(*cl).has_value()) {
 			continue;
 		}
-		if (!deluge::edits::clipAddressFor(*cl).has_value()) {
-			continue;
-		}
-		auto* ic = (InstrumentClip*)cl;
-		for (int32_t r = 0; r < std::ssize(ic->noteRows); r++) {
-			if (ic->noteRows[r].notes.empty()) { // empty target so attemptNoteAdd has free space
-				clip = ic;
-				noteRow = &ic->noteRows[r];
-				rowIndex = r;
-				break;
-			}
+		if (totalNotes(static_cast<InstrumentClip*>(cl)) > 0) {
+			clip = static_cast<InstrumentClip*>(cl);
+			break;
 		}
 	}
 	if (clip == nullptr) {
-		std::fprintf(io.out, "# no-empty-addressable-row-for-paste\n");
+		std::fprintf(io.out, "# no-melodic-clip-with-notes-for-paste\n");
 		return;
 	}
-	// The pasted pos = xScroll + round(0 * 1) = xScroll; it must land inside the row for a note to appear.
-	int32_t xScroll = song->persistentView.xScroll[0];
-	if (xScroll < 0 || xScroll >= clip->loopLength()) {
+	// NoteRow::paste places from the clip view's scroll, so the windows start there.
+	const int32_t xScroll = song->persistentView.xScroll[NAVIGATION_CLIP];
+	const int32_t width = clip->loopLength() - xScroll;
+	if (xScroll < 0 || width < 2) {
 		std::fprintf(io.out, "# paste-xscroll-out-of-range\n");
 		return;
 	}
 	std::fprintf(io.out, "# target paste\n");
 	song->setCurrentClip(clip);
+	const deluge::ui::scenes::bind::ClipWindow copied{
+	    .clip = {.clip_id = clip->id()}, .start = xScroll, .end = xScroll + width};
+	const deluge::ui::scenes::bind::ClipWindow pasted{
+	    .clip = copied.clip, .start = xScroll, .end = xScroll + width / 2};
 
-	alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
-	ModelStackWithNoteRow* ms =
-	    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(noteRow, rowIndex), noteRow);
-
-	// Minimal copy buffer: one note at pos 0, length 1. notes[] is alloc_sdram'd so ~CopiedNoteRow can free it.
-	CopiedNoteRow copied;
-	copied.numNotes = 1;
-	copied.notes = (Note*)deluge::memory::alloc_sdram(sizeof(Note));
-	new (copied.notes) Note();
-	copied.notes[0].pos = 0;
-	copied.notes[0].setLength(1);
-	copied.notes[0].setVelocity(64);
-	copied.notes[0].setProbability(deluge::project::kProbabilityValueCount); // full probability
-	copied.yNote = noteRow->y();
-	copied.yDisplay = 0;
-
-	int32_t before = std::ssize(noteRow->notes);
-	actionLogger.firstAction[BEFORE] = nullptr;
-	actionLogger.firstAction[AFTER] = nullptr;
-	Action* action = actionLogger.getNewAction(ActionType::NOTES_PASTE, ActionAddition::NOT_ALLOWED);
-	check(action != nullptr, "paste: harness opened an Action");
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::PasteNoteRow edit{address_or_none(*ms), copied, /*scaleFactor=*/1.0f,
-	                                 /*screenEndPos=*/clip->loopLength()};
-	check(apply_checked(ctx, edit, action) == Error::NONE, "paste: apply succeeds");
+	deluge::ui::scenes::bind::NoteClipboard& clipboard = deluge::gui::shell_host::note_clipboard();
+	check(clipboard.copy_notes(copied, false), "paste: the host copies the window");
+	check(clipboard.holds_notes(), "paste: the clipboard holds the window's rows");
+	const std::vector<std::pair<int32_t, int32_t>> before = clipNotes(clip);
+	actionLogger.deleteAllLogs();
+	check(clipboard.paste_notes(pasted, true), "paste: the host pastes over the window");
 	checkLanesPublished(__LINE__);
-	check(std::ssize(noteRow->notes) == before + 1, "paste: one note pasted");
+	const std::vector<std::pair<int32_t, int32_t>> after = clipNotes(clip);
+	check(actionLogger.firstAction[BEFORE] != nullptr
+	          && actionLogger.firstAction[BEFORE]->type == ActionType::NOTES_PASTE
+	          && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
+	      "paste: one NOTES_PASTE step");
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
-	check(std::ssize(noteRow->notes) == before, "paste: undo removes the pasted note");
+	check(clipNotes(clip) == before, "paste: undo restores the clip's notes");
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
-	check(std::ssize(noteRow->notes) == before + 1, "paste: redo re-pastes");
+	check(clipNotes(clip) == after, "paste: redo re-pastes");
+	actionLogger.deleteAllLogs();
 
 	song->setCurrentClip(nullptr);
 }

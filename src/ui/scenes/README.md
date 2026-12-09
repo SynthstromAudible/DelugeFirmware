@@ -988,7 +988,9 @@ which the host's registry (`io/midi/device_registry.h`) maps to its cable.
   length, nudge, the held notes' semitone move and scroll ride); `ClipEdits::quantize` a turn of the held quantize
   gesture, answering the rows whose notes it changed for the repaint, and `ClipEdits::transpose_screen` the screen's
   notes moved along the key; `ClipCommands` the clip screen's commands beyond `ClipEdits` (the key,
-  a kit row's save, a row's MIDI learns, quantize's end, the clip doubled). `ArrangementRows` reads the arrangement's
+  a kit row's save, a row's MIDI learns, quantize's end, the clip doubled); `NoteClipboard` copy and paste of a window
+  of the clip's notes or of a gold knob's automation, the clipboard the host's (the pattern files are written from it
+  and read into it). `ArrangementRows` reads the arrangement's
   tracks, instances, play position and extent, `ArrangementScroll` writes its navigation and follow mode, and
   `TrackAudition` sounds a track from its row; `TrackEdits`' track-addressed members (a new track, a type change, a
   preset step, a move, a deletion) and `LaunchActions`' arrangement mute, solo and arm serve a held arrangement row.

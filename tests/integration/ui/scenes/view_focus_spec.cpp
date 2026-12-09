@@ -6,6 +6,7 @@
 #include "board_controls.hpp"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
@@ -654,12 +655,12 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 
 		view.setActiveModControllableTimelineCounter(a.clip, false);
 		expect(names(deluge::gui::ui::root_knobs::knob_address(0), pan_of(a))).to_be_true();
-		instrumentClipView.copyAutomation(0);
+		(void)deluge::gui::shell_host::note_clipboard().copy_automation(deluge::gui::shell_host::shown_clip_window(), 0);
 		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 		view.setActiveModControllableTimelineCounter(b.clip, false);
 		expect(names(deluge::gui::ui::root_knobs::knob_address(0), pan_of(b))).to_be_true();
 		actionLogger.deleteAllLogs();
-		instrumentClipView.pasteAutomation(0);
+		(void)deluge::gui::shell_host::note_clipboard().paste_automation(deluge::gui::shell_host::shown_clip_window(), 0);
 		expect(automated(b)).to_be_true();
 		Action* action = actionLogger.firstAction[BEFORE];
 		expect(action).not_().to_be_null();

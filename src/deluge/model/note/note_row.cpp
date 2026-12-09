@@ -33,7 +33,6 @@
 #include "model/edits/record_expression_value.h"
 #include "model/edits/set_param_value.h"
 #include "model/instrument/kit.h"
-#include "model/note/copied_note_row.h"
 #include "model/note/mpe_capture.h"
 #include "model/note/note.h"
 #include "model/project_bridge/lane_target.h"
@@ -3549,7 +3548,7 @@ bool NoteRow::doesProbabilityExist(int32_t apartFromPos, int32_t probability, in
 	return false;
 }
 
-bool NoteRow::paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNoteRow, float scaleFactor,
+bool NoteRow::paste(ModelStackWithNoteRow* modelStack, std::span<const Note> notes, float scaleFactor,
                     int32_t screenEndPos) {
 
 	int32_t minPos = 0;
@@ -3557,12 +3556,10 @@ bool NoteRow::paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNote
 	int32_t maxPos = std::min(screenEndPos, effectiveLength);
 
 	// TODO: this could be done without all these many inserts
-	for (int32_t n = 0; n < copiedNoteRow->numNotes; n++) {
-
-		Note* noteSource = &copiedNoteRow->notes[n];
+	for (const Note& noteSource : notes) {
 
 		int32_t newPos = modelStack->song->persistentView.xScroll[NAVIGATION_CLIP]
-		                 + (int32_t)roundf((float)noteSource->pos * scaleFactor);
+		                 + (int32_t)roundf((float)noteSource.pos * scaleFactor);
 
 		// Make sure that with dividing and rounding, we're not overlapping the previous note - or past the end
 		// of the screen / Clip
@@ -3570,13 +3567,13 @@ bool NoteRow::paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNote
 			continue;
 		}
 
-		int32_t newLength = roundf((float)noteSource->length * scaleFactor);
+		int32_t newLength = roundf((float)noteSource.length * scaleFactor);
 		newLength = std::max(newLength, (int32_t)1);
 		newLength = std::min(newLength, maxPos - newPos);
 
 		// Prevents pasting of overlapping notes, which leads to sequentialTest Error "E319"
-		attemptNoteAdd(newPos, newLength, noteSource->velocity, noteSource->probability, noteSource->iterance,
-		               noteSource->fill, modelStack);
+		attemptNoteAdd(newPos, newLength, noteSource.velocity, noteSource.probability, noteSource.iterance,
+		               noteSource.fill, modelStack);
 
 		minPos = newPos + newLength;
 	}

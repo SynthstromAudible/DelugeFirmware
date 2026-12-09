@@ -1,25 +1,26 @@
 #pragma once
 
 #include "model/edits/reversible_edit.h"
+#include "model/note/note.h"
 #include "project/note_address.h"
 
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <span>
 
-class CopiedNoteRow;
 namespace deluge::edits {
 
-/// @brief Pastes a copied row's notes (and params) into a row.
+/// @brief Pastes copied notes into a row.
 class PasteNoteRow final : public ReversibleEdit {
 public:
 	/// @param address      The target row.
-	/// @param copiedRow    The copied row to paste: the clipboard's, borrowed for the apply only (only the inverse is
-	///                     kept).
+	/// @param notes        The notes to paste, from the copied window's start: the clipboard's, borrowed for the apply
+	///                     only (only the inverse is kept).
 	/// @param scaleFactor  Horizontal scale applied to the pasted notes.
 	/// @param screenEndPos End of the pasted region, in ticks.
-	PasteNoteRow(project::NoteRowAddress address, CopiedNoteRow& copiedRow, float scaleFactor, int32_t screenEndPos)
-	    : address_(address), copiedRow_(copiedRow), scaleFactor_(scaleFactor), screenEndPos_(screenEndPos) {}
+	PasteNoteRow(project::NoteRowAddress address, std::span<const Note> notes, float scaleFactor, int32_t screenEndPos)
+	    : address_(address), notes_(notes), scaleFactor_(scaleFactor), screenEndPos_(screenEndPos) {}
 	/// @return SetRowNotes of the row's notes before; Error::BUG for a row that is gone.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds no notes.
@@ -31,7 +32,7 @@ public:
 
 private:
 	project::NoteRowAddress address_;
-	CopiedNoteRow& copiedRow_; ///< The clipboard's row, for the apply only.
+	std::span<const Note> notes_; ///< The clipboard's notes, for the apply only.
 	float scaleFactor_;
 	int32_t screenEndPos_;
 };
