@@ -106,14 +106,19 @@ pub extern "C" fn deluge_midi_init() {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_port_count() -> u8 {
-    stub_log!("deluge_midi_port_count");
-    0
+    // DIN plus six USB-MIDI device slots, as on the device, while a test has attached USB-MIDI.
+    if crate::peripherals::usb_midi_host::attached() {
+        7
+    } else {
+        0
+    }
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn deluge_midi_usb_port(controller: u8, device: u8) -> DelugeMidiPort {
-    stub_log!("deluge_midi_usb_port");
-    0
+pub extern "C" fn deluge_midi_usb_port(_controller: u8, device: u8) -> DelugeMidiPort {
+    // As on the device: the slots follow DIN. The app asks once at boot, before a test can attach USB-MIDI, and a
+    // detached port reads and sends nothing.
+    1 + device
 }
 
 #[unsafe(no_mangle)]
@@ -123,8 +128,27 @@ pub extern "C" fn deluge_midi_read_timed(
     max: u32,
     arrival_ticks: *mut u32,
 ) -> u32 {
-    stub_log!("deluge_midi_read_timed");
-    0
+    use crate::peripherals::usb_midi_host;
+    // One queued transfer per read, as the device's transfer reader returns; what does not fit waits.
+    if port != 1 || !usb_midi_host::attached() || dst.is_null() {
+        return 0;
+    }
+    let Some(mut transfer) = usb_midi_host::take_transfer() else {
+        return 0;
+    };
+    let fit = transfer.len().min(max as usize / 4);
+    let rest = transfer.split_off(fit);
+    usb_midi_host::put_back(rest);
+    // SAFETY: the app provides `max` writable bytes at `dst`.
+    let dst = unsafe { core::slice::from_raw_parts_mut(dst, fit * 4) };
+    for (d, p) in dst.chunks_exact_mut(4).zip(&transfer) {
+        d.copy_from_slice(p);
+    }
+    if !arrival_ticks.is_null() {
+        // SAFETY: the app passes a valid out-pointer when non-null.
+        unsafe { *arrival_ticks = crate::audio::capture_stamp::now_for(0) };
+    }
+    (fit * 4) as u32
 }
 
 /// Sends DIN bytes on the host: to the simulator's MIDI out under `sim` when a panel is up, else
@@ -185,8 +209,7 @@ pub extern "C" fn deluge_midi_usb_is_host() -> bool {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_usb_peripheral_connected() -> bool {
-    stub_log!("deluge_midi_usb_peripheral_connected");
-    false
+    crate::peripherals::usb_midi_host::attached()
 }
 
 #[unsafe(no_mangle)]

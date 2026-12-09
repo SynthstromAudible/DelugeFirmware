@@ -1,0 +1,89 @@
+//! Host only: a USB-MIDI peripheral connection that specs and scenarios drive.
+//!
+//! The host has no USB stack, so by default it reports no USB-MIDI connection, exactly as before this seam. A test
+//! attaches one with [`deluge_host_usb_midi_attach`]: the peripheral port then reads as connected, the packets the test
+//! queues with [`deluge_host_usb_midi_in`] arrive on it (each call one transfer), and the packets the app sends are
+//! kept for [`deluge_host_usb_midi_out_take`]. Detaching empties both and returns the host to its default.
+
+use std::collections::VecDeque;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Bytes in one USB-MIDI 1.0 event packet.
+const PACKET_BYTES: usize = 4;
+
+static ATTACHED: AtomicBool = AtomicBool::new(false);
+/// Queued transfers, oldest first; each holds its packets in order.
+static INPUT: Mutex<VecDeque<Vec<[u8; PACKET_BYTES]>>> = Mutex::new(VecDeque::new());
+/// The bytes of the packets the app sent while attached, oldest first.
+static OUTPUT: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Whether a test has attached the peripheral connection.
+pub fn attached() -> bool {
+    ATTACHED.load(Ordering::Relaxed)
+}
+
+/// Takes the oldest queued transfer, if any.
+pub fn take_transfer() -> Option<Vec<[u8; PACKET_BYTES]>> {
+    lock(&INPUT).pop_front()
+}
+
+/// Puts back what a read could not take of a transfer, to be read first next time.
+pub fn put_back(rest: Vec<[u8; PACKET_BYTES]>) {
+    if !rest.is_empty() {
+        lock(&INPUT).push_front(rest);
+    }
+}
+
+/// Keeps a packet the app sent.
+pub fn record_sent(packet: [u8; PACKET_BYTES]) {
+    lock(&OUTPUT).extend_from_slice(&packet);
+}
+
+/// Attaches (`true`) or detaches (`false`) the host's USB-MIDI peripheral connection. Either way the queued input and
+/// the kept output are emptied.
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_host_usb_midi_attach(attached: bool) {
+    lock(&INPUT).clear();
+    lock(&OUTPUT).clear();
+    ATTACHED.store(attached, Ordering::Relaxed);
+}
+
+/// Queues `count` 4-byte USB-MIDI 1.0 event packets at `packets` as one transfer. Ignored while detached.
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_host_usb_midi_in(packets: *const u8, count: u32) {
+    if !attached() || packets.is_null() || count == 0 {
+        return;
+    }
+    // SAFETY: the caller passes `count` packets of initialised bytes, kept alive for the call.
+    let bytes = unsafe { core::slice::from_raw_parts(packets, count as usize * PACKET_BYTES) };
+    let transfer = bytes
+        .chunks_exact(PACKET_BYTES)
+        .map(|p| [p[0], p[1], p[2], p[3]])
+        .collect();
+    lock(&INPUT).push_back(transfer);
+}
+
+/// Moves up to `cap` bytes (whole packets) of what the app sent into `dst`, oldest first; returns how many it moved.
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_host_usb_midi_out_take(dst: *mut u8, cap: u32) -> u32 {
+    if dst.is_null() {
+        return 0;
+    }
+    let mut kept = lock(&OUTPUT);
+    let n = kept.len().min(cap as usize / PACKET_BYTES * PACKET_BYTES);
+    // SAFETY: the caller passes `cap` writable bytes.
+    unsafe { core::ptr::copy_nonoverlapping(kept.as_ptr(), dst, n) };
+    kept.drain(..n);
+    n as u32
+}
+
+abi_pin!(
+    deluge_host_usb_midi_attach,
+    deluge_host_usb_midi_in,
+    deluge_host_usb_midi_out_take,
+);

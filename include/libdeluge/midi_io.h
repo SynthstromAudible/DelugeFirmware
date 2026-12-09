@@ -123,6 +123,22 @@ typedef enum DelugeUsbHostEvent : uint8_t {
 /// does no UI/localization and never calls up into the app. [task]
 DelugeUsbHostEvent deluge_midi_poll_usb_host_event(void) DELUGE_NOEXCEPT;
 
+#ifdef DELUGE_HOST
+/// Host harness only: attach (true) or detach (false) a USB-MIDI peripheral connection. Detached, the default, the
+/// host has no USB-MIDI, as before; attached, port 1 reads as connected, takes the packets queued with
+/// deluge_host_usb_midi_in() and keeps what the app sends for deluge_host_usb_midi_out_take(). Either way the queued
+/// input and kept output are emptied. Defined only by the Rust BSP's `host_app` build. [task]
+void deluge_host_usb_midi_attach(bool attached) DELUGE_NOEXCEPT;
+
+/// Host harness only: queue `count` 4-byte USB-MIDI 1.0 event packets as one transfer on the attached connection.
+/// [task]
+void deluge_host_usb_midi_in(const uint8_t* packets, uint32_t count) DELUGE_NOEXCEPT;
+
+/// Host harness only: move up to `cap` bytes (whole packets) of what the app sent on the attached connection into
+/// `dst`, oldest first; returns how many. [task]
+uint32_t deluge_host_usb_midi_out_take(uint8_t* dst, uint32_t cap) DELUGE_NOEXCEPT;
+#endif
+
 #ifdef __cplusplus
 }
 #endif

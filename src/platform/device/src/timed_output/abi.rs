@@ -39,7 +39,7 @@ fn usb_connected() -> bool {
 /// The host has no USB-MIDI: `deluge_midi_usb_peripheral_connected` reads false there.
 #[cfg(not(target_os = "none"))]
 fn usb_connected() -> bool {
-    false
+    crate::peripherals::usb_midi_host::attached()
 }
 
 #[unsafe(no_mangle)]

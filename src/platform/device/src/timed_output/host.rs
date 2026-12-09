@@ -32,7 +32,8 @@ impl Outputs for Host {
         crate::host_link_stubs::host_din_write(bytes);
         bytes.len()
     }
-    fn usb_send(&mut self, _packet: [u8; 4]) -> bool {
+    fn usb_send(&mut self, packet: [u8; 4]) -> bool {
+        crate::peripherals::usb_midi_host::record_sent(packet);
         true
     }
     fn gate_set(&mut self, channel: u8, level: bool) {
