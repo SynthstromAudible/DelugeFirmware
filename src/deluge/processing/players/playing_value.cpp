@@ -38,29 +38,29 @@ PLACE_SDRAM_TEXT std::optional<int32_t> playingValue(::Song& song, const project
 }
 
 namespace {
-/// The value of lane @p key of @p collection, a set a player played and plays no longer, or nothing for any other set.
-std::optional<int32_t> unplayedValue(const ParamCollection& collection, int32_t key) {
-	// A set a player played and plays no longer: its manager has not stepped it since, so its lanes say what it holds,
-	// at the position it was last played (a bound set's key with no slot yet, a cable just made, keeps its cursor)
-	if (collection.binding() == nullptr && collection.playedByPlayers()) {
-		const auto at = [&](project::LaneView lane, int32_t base) {
-			return lane.empty() ? base
-			                    : project::getValueAtPos(lane, static_cast<uint32_t>(collection.lastPlayedPos()),
-			                                             collection.lastPlayedLength(), false);
-		};
-		// The model's lane, else the published one (a set whose model holds no store of its own)
-		if (const project::DocAutoParam* lane = const_cast<ParamCollection&>(collection).findDocParamForKey(key)) {
-			return at(project::LaneView::of(*lane), lane->current_value);
-		}
-		if (const modulation::LaneSnapshot* published = collection.published()) {
-			if (const std::optional<int32_t> base = published->base(key)) {
-				const modulation::PublishedLane* lane = published->find(key);
-				return at(lane != nullptr ? lane->view() : project::LaneView{}, *base);
-			}
+/// What lane @p key of @p collection, a set no player plays, holds: the model's lane, a set no player plays having no
+/// transient state. An unautomated lane its base; an automated one its value where a player last played the set or a
+/// seek or grab last positioned it, or, never positioned, its base.
+int32_t unplayedValue(const ParamCollection& collection, int32_t key) {
+	const auto at = [&](project::LaneView lane, int32_t base) {
+		return lane.empty() || !collection.positioned()
+		           ? base
+		           : project::getValueAtPos(lane, static_cast<uint32_t>(collection.lastPlayedPos()),
+		                                    collection.lastPlayedLength(), false);
+	};
+	// The model's lane, else the published one (a set whose model holds no store of its own)
+	if (const project::DocAutoParam* lane = const_cast<ParamCollection&>(collection).findDocParamForKey(key)) {
+		return at(project::LaneView::of(*lane), lane->current_value);
+	}
+	if (const modulation::LaneSnapshot* published = collection.published()) {
+		if (const std::optional<int32_t> base = published->base(key)) {
+			const modulation::PublishedLane* lane = published->find(key);
+			return at(lane != nullptr ? lane->view() : project::LaneView{}, *base);
 		}
 	}
-	return std::nullopt;
+	return 0; // a lane neither the model nor its publication holds
 }
+
 } // namespace
 
 bool containsSomething(const ParamCollection& collection, int32_t key, uint32_t neutral) {
@@ -73,11 +73,7 @@ int32_t shownValue(const ParamCollection& collection, int32_t key) {
 	if (const std::optional<int32_t> playing = playingValue(collection, key)) {
 		return *playing;
 	}
-	if (const std::optional<int32_t> unplayed = unplayedValue(collection, key)) {
-		return *unplayed;
-	}
-	const AutoParam* cursor = collection.cursorFor(key);
-	return cursor != nullptr ? cursor->getCurrentValue() : 0;
+	return unplayedValue(collection, key);
 }
 
 int32_t shownValue(const ModelStackWithAutoParam& stack) {
@@ -85,11 +81,9 @@ int32_t shownValue(const ModelStackWithAutoParam& stack) {
 		if (const std::optional<int32_t> playing = playingValue(*stack.paramCollection, stack.paramId)) {
 			return *playing;
 		}
-		if (const std::optional<int32_t> unplayed = unplayedValue(*stack.paramCollection, stack.paramId)) {
-			return *unplayed;
-		}
+		return unplayedValue(*stack.paramCollection, stack.paramId);
 	}
-	return stack.autoParam != nullptr ? stack.autoParam->getCurrentValue() : 0;
+	return 0; // a stack with no collection holds no lane
 }
 
 int32_t valuePossiblyAtPos(ModelStackWithAutoParam& stack, int32_t pos) {

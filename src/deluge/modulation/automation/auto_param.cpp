@@ -899,6 +899,9 @@ void AutoParam::grabValueFromPos(uint32_t pos, ModelStackWithAutoParam const* mo
 		binding->grabbed(*modelStack->paramCollection, modelStack->paramId, static_cast<int32_t>(pos),
 		                 modelStack->getLoopLength());
 	}
+	else {
+		modelStack->paramCollection->notePositioned(static_cast<int32_t>(pos), modelStack->getLoopLength());
+	}
 	// The grab's value, from the lane (from what played before, not the cursor)
 	deluge::project::lane_play::PlayState grabbed{.value = before};
 	if (deluge::project::lane_play::grab(lane, grabbed, static_cast<int32_t>(pos), modelStack->getLoopLength())) {
@@ -925,6 +928,9 @@ void AutoParam::setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelSta
 	// The player plays from where the playhead now is, as the manager does
 	if (deluge::players::Binding* binding = modelStack->paramCollection->binding()) {
 		binding->sought(*modelStack->paramCollection, modelStack->paramId, where);
+	}
+	else if (!lane.empty()) {
+		modelStack->paramCollection->notePositioned(static_cast<int32_t>(pos), modelStack->getLoopLength());
 	}
 	// The seek's value and slope, from the lane (a seek derives both from it alone)
 	deluge::project::lane_play::PlayState sought{};

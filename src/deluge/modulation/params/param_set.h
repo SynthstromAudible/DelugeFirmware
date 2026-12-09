@@ -131,6 +131,9 @@ public:
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong) final;
 	void stripAutomation() override;
+	/// @brief Clear every lane's automation, each keeping as its base what @p playedFrom plays for it (this set, or
+	///        the set it was cloned from).
+	void stripAutomationKeeping(const ParamSet& playedFrom);
 	/// @brief Each param's cursor takes what @p from plays for it now (its player's value where one plays it): a copy
 	///        holds the values playing, not @p from's manager cursors, which a player playing @p from does not step.
 	void takePlayedValuesFrom(const ParamSet& from);

@@ -219,10 +219,16 @@ public:
 	void scheduleNow();
 	/// @brief A player no longer plays this set, which it last played at @p pos of a loop @p length long: where a
 	///        reader finds its values (its lanes there) now no player plays it.
-	void notePlayedTo(int32_t pos, int32_t length) {
+	void notePlayedTo(int32_t pos, int32_t length) { notePositioned(pos, length); }
+	/// @brief [interaction] A seek or grab of this set, no player playing it, put it at @p pos of a loop @p length
+	///        long: where a reader finds its automated lanes' values.
+	void notePositioned(int32_t pos, int32_t length) {
 		lastPlayedPos_ = pos;
 		lastPlayedLength_ = length;
+		positioned_ = true;
 	}
+	/// @brief Whether a player played this set or a seek or grab positioned it: its automated lanes read there.
+	[[nodiscard]] bool positioned() const { return positioned_ || playedByPlayers_; }
 	[[nodiscard]] int32_t lastPlayedPos() const { return lastPlayedPos_; }
 	[[nodiscard]] int32_t lastPlayedLength() const { return lastPlayedLength_; }
 	/// @brief Whether a player has ever been bound to this set: a sound family's, which its manager no longer steps.
@@ -265,6 +271,7 @@ private:
 	/// The player reading this set; a copy starts with none.
 	deluge::players::Binding* binding_{};
 	bool playedByPlayers_{};
+	bool positioned_{};
 	int32_t lastPlayedPos_{};
 	int32_t lastPlayedLength_{2147483647};
 };

@@ -414,12 +414,6 @@ TrackPlayer::TrackPlayer() {
 	arp_.listen(this, SetKind::ARP);
 }
 
-void TrackPlayer::adopt_manager_cursors() {
-	for (PlayedSetCore* set : sets()) {
-		set->adopt_cursors();
-	}
-}
-
 void TrackPlayer::changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) {
 
 #if ALPHA_OR_BETA_VERSION

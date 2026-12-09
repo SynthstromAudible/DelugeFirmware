@@ -89,9 +89,7 @@ src/deluge/playback/render_requests.cpp	model-calls-ui	4
 src/deluge/playback/render_requests.h	model-calls-ui	1
 src/deluge/processing/engines/audio_engine.cpp	model-calls-display	1
 src/deluge/processing/engines/audio_engine.cpp	model-calls-ui	2
-src/deluge/processing/players/played_set.cpp	no-cursor-read	4
-src/deluge/processing/players/playing_value.cpp	no-cursor-read	2
-src/deluge/processing/players/published_source.cpp	no-cursor-read	1
+src/deluge/processing/players/played_set.cpp	no-cursor-read	3
 src/deluge/processing/recording/foreground_recording.cpp	model-calls-display	3
 src/deluge/processing/recording/foreground_recording.cpp	model-calls-ui	5
 src/deluge/processing/sound/sound_drum.cpp	model-calls-ui	1

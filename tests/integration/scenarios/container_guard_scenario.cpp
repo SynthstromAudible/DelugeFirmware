@@ -34,6 +34,7 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
+#include "support/param_values.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -131,10 +132,10 @@ DELUGE_SCENARIO_DECLARE(container_guard);
 
 namespace {
 
-/// Put @p unpatched's stutter rate at @p value as an interaction write does: in its cursor and in the player playing
+/// Put @p unpatched's stutter rate at @p value as an interaction write does: in its base and in the player playing
 /// it.
 void seedStutterRate(UnpatchedParamSet& unpatched, int32_t value) {
-	unpatched.params[deluge::modulation::params::UNPATCHED_STUTTER_RATE].setPlayed(value);
+	setValueForTest(unpatched, deluge::modulation::params::UNPATCHED_STUTTER_RATE, value);
 	deluge::players::postPlayed(unpatched, deluge::modulation::params::UNPATCHED_STUTTER_RATE,
 	                            deluge::players::PlayerCommand::Kind::TEMPORARY, value);
 }
@@ -791,8 +792,8 @@ bool setupLeg() {
 		clip->activeIfNoSolo = true;
 		g_audio = static_cast<AudioClip*>(clip);
 		auto* output = static_cast<AudioOutput*>(clip->output);
-		clip->paramManager.getUnpatchedParamSet()->params[deluge::modulation::params::UNPATCHED_MOD_FX_DEPTH].setPlayed(
-		    0);
+		setValueForTest(*clip->paramManager.getUnpatchedParamSet(), deluge::modulation::params::UNPATCHED_MOD_FX_DEPTH,
+		                0);
 		deluge::edits::changeView(output, "modFXCurrentParam", modFXParamToString(ModFXParam::DEPTH));
 		deluge::edits::changeEffect(
 		    output, "modFXType",
@@ -1486,9 +1487,8 @@ void editLeg() {
 		// The song master's chorus with its ring's allocation made to fail: the type is set and its blocks pass the
 		// signal through. A change to the dimension then takes a ring, and the master's render runs the effect over it.
 		auto* fx = &currentSong->live.master_channel;
-		currentSong->paramManager.getUnpatchedParamSet()
-		    ->params[deluge::modulation::params::UNPATCHED_MOD_FX_DEPTH]
-		    .setPlayed(0);
+		setValueForTest(*currentSong->paramManager.getUnpatchedParamSet(),
+		                deluge::modulation::params::UNPATCHED_MOD_FX_DEPTH, 0);
 		// Which mod FX parameter gates the effect on: the song's default names feedback, which sits at its minimum.
 		const ModFXParam paramBefore = fx->effectsOwner()->view->modFXParam();
 		deluge::edits::changeView(fx, "modFXCurrentParam", modFXParamToString(ModFXParam::DEPTH));
@@ -1566,9 +1566,8 @@ void editLeg() {
 		// The song master's grain with its ring's allocation made to fail: the type is set and its blocks pass the
 		// signal through. Setting the grain again takes a ring, and the master's render runs the effect over it.
 		auto* fx = &currentSong->live.master_channel;
-		currentSong->paramManager.getUnpatchedParamSet()
-		    ->params[deluge::modulation::params::UNPATCHED_MOD_FX_DEPTH]
-		    .setPlayed(0);
+		setValueForTest(*currentSong->paramManager.getUnpatchedParamSet(),
+		                deluge::modulation::params::UNPATCHED_MOD_FX_DEPTH, 0);
 		const ModFXParam paramBefore = fx->effectsOwner()->view->modFXParam();
 		deluge::edits::changeView(fx, "modFXCurrentParam", modFXParamToString(ModFXParam::DEPTH));
 		if (fx->effectsOwner()->effects().mod_fx.type != ModFXType::NONE) {

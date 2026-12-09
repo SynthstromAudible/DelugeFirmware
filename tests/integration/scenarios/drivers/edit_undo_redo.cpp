@@ -72,6 +72,7 @@
 #include "model/edits/shift_note_row.h"
 #include "model/edits/square.h"
 #include "model/fx/chain_params.h"
+#include "model/fx/stutter_gesture.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/live_note.h"
 #include "model/instrument/melodic_instrument.h"
@@ -85,6 +86,7 @@
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_projection.h"
+#include "model/project_bridge/param_reads.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/row_stack.h"
@@ -107,6 +109,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
+#include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
@@ -7050,6 +7053,163 @@ void overrideCarriesValueTarget(Song* song) {
 	}
 }
 
+// A set no player has played reads the model, whatever its manager's cursor holds (P5-4a2c2a): an unautomated lane
+// its base, an automated one its lane where a seek positioned it, never positioned its base.
+void fallbackReadsModelTarget(Song* /*song*/) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target fallback-reads-model\n");
+	ParamManagerForTimeline pm;
+	if (pm.setupUnpatched() != Error::NONE) {
+		return;
+	}
+	UnpatchedParamSet& set = *pm.getUnpatchedParamSet();
+	constexpr int32_t kPlain = 2;
+	constexpr int32_t kAutomated = 3;
+	{
+		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		deluge::project::set_base(*set.docForParam(kPlain), 0x12340000);
+		deluge::project::set_base(*set.docForParam(kAutomated), 0x01000000);
+		(void)deluge::project::setNodeAtPos(*set.docForParam(kAutomated), 0, 1 << 28, true);
+		(void)deluge::project::setNodeAtPos(*set.docForParam(kAutomated), 96, 1 << 26, true);
+	}
+	// The cursors made stale, as once nothing writes them
+	set.params[kPlain].setPlayed(0x0BADF00D);
+	set.params[kAutomated].setPlayed(0x0BADF00D);
+	check(players::shownValue(set, kPlain) == 0x12340000, "fallback-reads-model: an unautomated lane shows its base");
+	check(players::shownValue(set, kAutomated) == 0x01000000,
+	      "fallback-reads-model: an automated lane never positioned shows its base");
+	set.notePositioned(48, 192);
+	const int32_t at =
+	    deluge::project::getValueAtPos(deluge::project::LaneView::of(*set.docForParam(kAutomated)), 48, 192, false);
+	check(players::shownValue(set, kAutomated) == at,
+	      "fallback-reads-model: an automated lane shows its lane where a seek positioned it");
+}
+
+// An unautomated CC lane edited while its MIDI clip plays nowhere, then played: the bind takes the model's base, not
+// its manager's cursor (P5-4a2c2a, Review Focus 1).
+void ccBindTakesModelBaseTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target cc-bind-takes-model-base\n");
+	const auto block = [&] {
+		AudioExcludedSection section;
+		players::playBlock(*song);
+	};
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::MIDI_OUT || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& midi = *static_cast<MIDIInstrument*>(output);
+		auto* clip = static_cast<InstrumentClip*>(output->getActiveClip());
+		MIDIParamCollection* ccs = clip->paramManager.getMIDIParamCollection();
+		if (ccs == nullptr) {
+			continue;
+		}
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithThreeMainThings* owner = setupModelStackWithThreeMainThingsButNoNoteRow(
+		    memory, song, deluge::model::owner_of(midi), clip, &clip->paramManager);
+		ModelStackWithAutoParam* lane = ccs->getAutoParamFromId(
+		    owner->addParamCollectionAndId(ccs, clip->paramManager.getMIDIParamCollectionSummary(), 74), true);
+		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
+			continue;
+		}
+		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+		if (!address) {
+			continue;
+		}
+		{
+			AudioExcludedSection section;
+			midi.clip_player().unbind();
+		}
+		const int32_t original = players::shownValue(*lane);
+		const int32_t value = original ^ 0x20000000;
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
+			continue;
+		}
+		check(lane->doc()->current_value == value, "cc-bind-takes-model-base: the edit wrote the lane's base");
+		lane->autoParam->setPlayed(value ^ 0x1000); // the cursor made stale, as once nothing writes it
+		ccs->noteSetChanged();
+		block();
+		check(midi.clip_player().played(*ccs, 74) == std::optional<int32_t>{value},
+		      "cc-bind-takes-model-base: the bound CC lane plays the model's base");
+		// Undone with nothing playing the set (Review Focus 2): it shows the restored model value
+		{
+			AudioExcludedSection section;
+			midi.clip_player().unbind();
+		}
+		check(actionLogger.revert(BEFORE, false, false), "undo-unplayed-shows-model: the edit undoes");
+		check(lane->doc()->current_value == original && players::shownValue(*lane) == original,
+		      "undo-unplayed-shows-model: the unplayed set shows the restored base");
+		ccs->noteSetChanged();
+		block();
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
+// The sample preview, which no player plays, takes its levels as bases: what it shows is what it was given
+// (P5-4a2c2a, Review Focus 3).
+void previewLevelsFromBasesTarget(Song* /*song*/) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target preview-levels-from-bases\n");
+	if (AudioEngine::paramManagerForSamplePreview == nullptr) {
+		return;
+	}
+	PatchedParamSet& params = *AudioEngine::paramManagerForSamplePreview->getPatchedParamSet();
+	const int32_t postFx = deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolumePostFX);
+	const int32_t local = deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume);
+	AudioEngine::PreviewVolume volume = AudioEngine::PreviewVolume::neutral();
+	volume.volumePostFX = 0x1A000000;
+	volume.localVolume = -0x05000000;
+	AudioEngine::soundPreview(volume);
+	check(params.docForParam(postFx)->current_value == 0x1A000000 && players::shownValue(params, postFx) == 0x1A000000,
+	      "preview-levels-from-bases: the post-FX volume is the preview's base and what it shows");
+	check(params.docForParam(local)->current_value == -0x05000000 && players::shownValue(params, local) == -0x05000000,
+	      "preview-levels-from-bases: the local volume is the preview's base and what it shows");
+}
+
+// A quantized stutter ended on a playing sound: its rate returns, as the lane's base, to where it was before the
+// stutter, and the player plays it (P5-4a2c2a, Review Focus 5).
+void stutterEndPostsBaseTarget(Song* song) {
+	std::fprintf(io.out, "# target stutter-end-posts-base\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		Clip* clip = output->getActiveClip();
+		synth.bindPlayer();
+		if (!synth.player().plays(clip->paramManager)) {
+			continue;
+		}
+		constexpr int32_t kRate = deluge::modulation::params::UNPATCHED_STUTTER_RATE;
+		UnpatchedParamSet& unpatched = *clip->paramManager.getUnpatchedParamSet();
+		if (!unpatched.docForParam(kRate)->nodes.empty()) {
+			continue;
+		}
+		const int32_t baseBefore = unpatched.docForParam(kRate)->current_value;
+		const int32_t restored = baseBefore ^ 0x10000000;
+		deluge::model::SongStutter& stutter = song->live.stutter;
+		const deluge::effects::StutterState playingBefore = stutter.playing;
+		stutter.playing.quantized = true;
+		stutter.valueBeforeStuttering = restored;
+		Song* const currentBefore = currentSong;
+		currentSong = song;
+		deluge::model::endStutter(&clip->paramManager);
+		currentSong = currentBefore;
+		check(unpatched.docForParam(kRate)->current_value == restored,
+		      "stutter-end-posts-base: the restored rate is the lane's base");
+		check(synth.player().unpatched(kRate) == restored,
+		      "stutter-end-posts-base: the player plays the restored rate");
+		stutter.playing = playingBefore;
+		deluge::project::set_base(*unpatched.docForParam(kRate), baseBefore);
+		deluge::modulation::markLanesChanged(unpatched);
+		deluge::players::postPlayed(unpatched, kRate, deluge::players::PlayerCommand::Kind::TEMPORARY, baseBefore);
+		return;
+	}
+}
+
 void songParamsTarget(Song* song) {
 	namespace players = deluge::players;
 	using deluge::modulation::params::UNPATCHED_DELAY_AMOUNT;
@@ -8843,6 +9003,10 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	laneChangedTarget(song);
 	regionOutsidePlayheadTarget(song);
 	overrideCarriesValueTarget(song);
+	fallbackReadsModelTarget(song);
+	ccBindTakesModelBaseTarget(song);
+	previewLevelsFromBasesTarget(song);
+	stutterEndPostsBaseTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);

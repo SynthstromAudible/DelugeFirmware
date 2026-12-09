@@ -432,7 +432,7 @@ void readLiveParam(Deserializer& in, ParamSet& set, ParamCollectionSummary& summ
 	// Land the value in the played cursor and the nodes in the set's owner-resolved DOM store.
 	int32_t value = 0;
 	fromDocAutoParam(doc, value, set.docForParam(p)->nodes);
-	set.params[p].setPlayed(value);
+	set.params[p].setBase(*set.docForParam(p), value); // the base read, which readers of an unplayed set take
 	if (set.params[p].isAutomated(*set.docForParam(p))) {
 		set.paramHasAutomationNow(&summary, p);
 	}

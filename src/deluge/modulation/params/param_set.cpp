@@ -181,12 +181,16 @@ void ParamSet::takePlayedValuesFrom(const ParamSet& from) {
 }
 
 void ParamSet::stripAutomation() {
+	stripAutomationKeeping(*this);
+}
+
+void ParamSet::stripAutomationKeeping(const ParamSet& playedFrom) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	int32_t numParams = getNumParams();
 	for (int32_t p = 0; p < numParams; p++) {
 		deluge::project::DocAutoParam& lane = *docForParam(p);
 		if (!lane.nodes.empty()) {
-			const int32_t playing = deluge::players::shownValue(*this, p); // it keeps the value it plays, read first
+			const int32_t playing = deluge::players::shownValue(playedFrom, p); // it keeps the value played, read first
 			lane.nodes.clear();
 			deluge::project::set_base(lane, playing);
 		}
@@ -474,7 +478,7 @@ Error UnpatchedParamSet::clone(ParamCollection*& result, bool copyAutomation,
 	}
 	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
-		clone->stripAutomation();
+		clone->stripAutomationKeeping(*this); // each lane keeps what this set plays
 	}
 	else if (reverseDirectionWithLength != 0) {
 		try {
@@ -507,7 +511,7 @@ Error PatchedParamSet::clone(ParamCollection*& result, bool copyAutomation, int3
 	}
 	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
-		clone->stripAutomation();
+		clone->stripAutomationKeeping(*this); // each lane keeps what this set plays
 	}
 	else if (reverseDirectionWithLength != 0) {
 		try {
@@ -542,7 +546,7 @@ Error ExpressionParamSet::clone(ParamCollection*& result, bool copyAutomation,
 	}
 	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
-		clone->stripAutomation();
+		clone->stripAutomationKeeping(*this); // each lane keeps what this set plays
 	}
 	else if (reverseDirectionWithLength != 0) {
 		try {

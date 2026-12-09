@@ -78,7 +78,7 @@ void fromDocParamSet(const DocParamSet& doc, ParamSet& paramSet) {
 		}
 		int32_t value = 0;
 		fromDocAutoParam(doc.params[*lane], value, paramSet.docForParam(p)->nodes);
-		paramSet.params[p].setPlayed(value);
+		paramSet.params[p].setBase(*paramSet.docForParam(p), value); // the base, which readers take
 	}
 }
 
@@ -222,7 +222,7 @@ void fromDocParamManager(const DocParamManager& doc, ParamManager& paramManager)
 				if (lane.depth == id) {
 					int32_t value = 0;
 					fromDocAutoParam(lane.amount, value, pcs->docForParam(i)->nodes);
-					pcs->patchCables[i].param.setPlayed(value);
+					pcs->patchCables[i].param.setBase(*pcs->docForParam(i), value); // the base, which readers take
 				}
 			}
 		}

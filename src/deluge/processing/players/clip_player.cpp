@@ -147,9 +147,6 @@ void ClipPlayer::bind_block(Block& block, const BlockKind& kind, ParamCollection
 				block.set().mirror_interpolating(summary->whichParamsAreInterpolating[0] != 0u);
 			}
 		}
-		// It carries on from the manager's cursors as they stand (a launch's seek has just set them, the set still
-		// unbound), as the manager would have: no step reports a change the manager would not have made
-		block.set().adopt_cursors();
 	}
 	collection.setBinding(this);
 }

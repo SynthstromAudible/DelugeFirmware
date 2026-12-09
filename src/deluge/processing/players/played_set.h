@@ -181,10 +181,7 @@ public:
 	/// @brief Host test instrumentation: put back what the poison covered in each manager cursor (an unbind).
 	void restore_cursors() const;
 #endif
-	/// @brief Each slot carries on from its manager cursor as it stands (on host, what the poison covered where the
-	///        cursor holds the sentinel).
-	void adopt_cursors();
-	/// @brief Each manager cursor takes its slot's state, the reverse of adopt_cursors(): a set released by a player
+	/// @brief Each manager cursor takes its slot's state: a set released by a player
 	///        whose switch work reads its manager (a MIDI clip's CCs: a later seek sends what differs from it) leaves
 	///        it where it played, as next's manager, which stepped it, did.
 	void return_cursors() const;

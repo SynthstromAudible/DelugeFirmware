@@ -157,7 +157,7 @@ public:
 	TrackPlayer();
 	/// @brief Carry on from the bound sets' manager cursors as they stand (the song: its manager is stepped only in
 	///        the arranger and while recording to it, so its cursors hold what plays elsewhere).
-	void adopt_manager_cursors();
+
 	TrackPlayer(const TrackPlayer&) = delete;
 	TrackPlayer& operator=(const TrackPlayer&) = delete;
 	~TrackPlayer();

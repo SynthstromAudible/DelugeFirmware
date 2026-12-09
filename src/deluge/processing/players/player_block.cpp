@@ -30,6 +30,7 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/clip_player.h"
+#include "processing/players/player_commands.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 
@@ -270,6 +271,28 @@ void reserveExpressionRoom(::Song& song) {
 	}
 }
 
+namespace {
+/// The song's own set bound where its manager does not step it (outside automation mode: the session): each automated
+/// lane plays its base, as the song's cursors held it at a load or a swap, not its automation.
+void playSongBases(::Song& song) {
+	if (song.runtimeView.paramsInAutomationMode) {
+		return;
+	}
+	UnpatchedParamSet* set = song.paramManager.getUnpatchedParamSet();
+	for (int32_t p = 0; p < set->getNumParams(); p++) {
+		const project::DocAutoParam* lane = set->findDocParamForKey(p); // the render makes no store
+		if (lane == nullptr || lane->nodes.empty()) {
+			continue;
+		}
+		song.track_player().apply(PlayerCommand{.kind = PlayerCommand::Kind::TEMPORARY,
+		                                        .collection = set,
+		                                        .serial = set->serial(),
+		                                        .key = p,
+		                                        .value = lane->current_value});
+	}
+}
+} // namespace
+
 void playBlock(::Song& song) {
 	// Nothing any set plays changed since the last block: the players have nothing to follow
 	static uint32_t followed = ~0u;
@@ -283,7 +306,7 @@ void playBlock(::Song& song) {
 		song.track_player().unbind(); // its cursors back first (host: what the poison covered), then adopted
 		bindTo(song.track_player(), &song.paramManager, false,
 		       Position{.pos = song.getLastProcessedPos(), .length = song.getLoopLength()});
-		song.track_player().adopt_manager_cursors();
+		playSongBases(song);
 	}
 	if (!changed) {
 		// Nothing was published and no structure changed (a row, a drum, a clip's sets: each edit announces itself
