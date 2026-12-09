@@ -55,7 +55,10 @@ ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* 
 }
 
 ParamCollection::ParamCollection(const ParamCollection& other)
-    : objectSize(other.objectSize), serial_(g_nextSerial.fetch_add(1, std::memory_order_relaxed)) {
+    : objectSize(other.objectSize), serial_(g_nextSerial.fetch_add(1, std::memory_order_relaxed)),
+      positioned_(other.positioned()), lastPlayedPos_(other.lastPlayedPos_), lastPlayedLength_(other.lastPlayedLength_),
+      lastPlayedReversed_(other.lastPlayedReversed_) {
+	// A copy shows its lanes where its source was last played or positioned, as the source does
 	deluge::modulation::LanePublication::made(*this);
 }
 
@@ -118,9 +121,9 @@ ParamCollection::~ParamCollection() {
 	deluge::modulation::LanePublication::gone(*this);
 }
 
-void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                                   bool automationChanged, bool automatedBefore, bool automatedNow) {
-	deluge::model::onLaneChanged(lane, oldValue, automationChanged, automatedBefore, automatedNow);
+void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane,
+                                                   const deluge::model::LaneChange& change) {
+	deluge::model::onLaneChanged(lane, change);
 }
 
 bool ParamCollection::mayParamInterpolate(int32_t paramId) {

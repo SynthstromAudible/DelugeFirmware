@@ -416,7 +416,7 @@ void copyOverriddenLanes(Song& song) {
 					// The player's cursor, where one plays the lane: overrides are the executor's
 					if (lane
 					    && players::playingOverride(*summary.paramCollection, paramId)
-					           .value_or(lane->auto_param->overriding() != 0)) {
+					           .value_or(false)) { // a set no player plays has no override (P5-4a2c2a)
 						overridden.push_back({&summary, paramId});
 					}
 				});

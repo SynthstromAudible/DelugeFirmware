@@ -312,13 +312,10 @@ void MIDIParamCollection::grabValuesFromPos(uint32_t pos, ModelStackWithParamCol
 		// actually different
 		if (param->isAutomated(playedLane(params[i].cc))) {
 
-			const int32_t oldValue = param->getCurrentValue(); // the cursor the grab writes (the notify's old value)
 			ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(params[i].cc, param);
-			bool shouldSend = param->grabValueFromPos(pos, modelStackWithAutoParam);
-
-			if (shouldSend) {
-				deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
-			}
+			// What played before the grab
+			param->grabValueFromPos(pos, modelStackWithAutoParam,
+			                        deluge::players::shownValue(*modelStackWithAutoParam));
 		}
 	}
 }

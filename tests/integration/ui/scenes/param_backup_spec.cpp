@@ -4,6 +4,7 @@
 
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/param_held.h"
+#include "processing/players/playing_value.h"
 
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
@@ -71,7 +72,7 @@ describe param_backup("the song's param backup by owner and clip id; a track's c
 				expect(params).not_().to_be_null();
 				expect(params).to_equal(static_cast<ParamManager*>(audio->clipless_params()));
 				if (params != nullptr) {
-					expect(params->getUnpatchedParamSet()->getValue(params::UNPATCHED_VOLUME))
+					expect(deluge::players::shownValue(*params->getUnpatchedParamSet(), params::UNPATCHED_VOLUME))
 					    .to_equal(static_cast<int32_t>(0x30000000));
 				}
 			}

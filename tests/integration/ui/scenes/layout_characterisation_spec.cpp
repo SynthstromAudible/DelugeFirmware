@@ -27,6 +27,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
+#include "processing/players/playing_value.h"
 
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -335,7 +336,7 @@ std::vector<int32_t> param_snapshot(ParamManager* pm) {
 		default: {
 			auto* set = static_cast<ParamSet*>(collection);
 			for (int32_t i = 0; i < set->getNumParams(); i++) {
-				out.push_back(set->getValue(i));
+				out.push_back(deluge::players::shownValue(*set, i));
 			}
 		}
 		}
@@ -622,18 +623,18 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			// This pins only that the clip arm zeroes nothing; the minimal-details pass below is the assertion that tells
 			// a knobbed pitch adjust from one without a knob.
 			kit->setupPatching(setupModelStackWithTimelineCounter(patch_memory, f.song, f.clip));
-			expect(patched->getValue(params::LOCAL_PITCH_ADJUST)).to_equal(1 << 26);
-			expect(patched->getValue(params::LOCAL_OSC_A_PITCH_ADJUST)).to_equal(1 << 26);
+			expect(deluge::players::shownValue(*patched, params::LOCAL_PITCH_ADJUST)).to_equal(1 << 26);
+			expect(deluge::players::shownValue(*patched, params::LOCAL_OSC_A_PITCH_ADJUST)).to_equal(1 << 26);
 			drum->ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(&row->paramManager, f.song);
-			expect(patched->getValue(params::LOCAL_PITCH_ADJUST)).to_equal(1 << 26);
-			expect(patched->getValue(params::LOCAL_OSC_A_PITCH_ADJUST)).to_equal(0);
+			expect(deluge::players::shownValue(*patched, params::LOCAL_PITCH_ADJUST)).to_equal(1 << 26);
+			expect(deluge::players::shownValue(*patched, params::LOCAL_OSC_A_PITCH_ADJUST)).to_equal(0);
 
 			// With the knob moved back to the portamento, the same pass zeroes the pitch adjust too.
 			set_pair(self, *drum, *f.song, 6, unpatched_knob(params::UNPATCHED_PORTAMENTO),
 			         unpatched_knob(params::UNPATCHED_STUTTER_RATE));
 			seed();
 			drum->ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(&row->paramManager, f.song);
-			expect(patched->getValue(params::LOCAL_PITCH_ADJUST)).to_equal(0);
+			expect(deluge::players::shownValue(*patched, params::LOCAL_PITCH_ADJUST)).to_equal(0);
 			deluge::ui::scenes::spec::make_current(nullptr);
 		});
 	});

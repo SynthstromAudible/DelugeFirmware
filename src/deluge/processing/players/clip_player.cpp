@@ -140,16 +140,9 @@ void ClipPlayer::bind_block(Block& block, const BlockKind& kind, ParamCollection
 	block.set().listen(&block, kind.kind);
 	block.set().bind(PublishedSource{collection}, keys, at, {});
 	if (kind.keeps_manager_schedule) {
-		// The manager's interpolating flag as its summary holds it: the next step's tick by ticks follows it
-		ParamManagerForTimeline& manager = row != nullptr ? row->paramManager : clip_->paramManager;
-		for (ParamCollectionSummary* summary = manager.summaries; summary->paramCollection != nullptr; summary++) {
-			if (summary->paramCollection == &collection) {
-				block.set().mirror_interpolating(summary->whichParamsAreInterpolating[0] != 0u);
-			}
-		}
-		// It carries on from the manager's cursors as they stand (a launch's seek has just set them, the set still
-		// unbound), as the manager would have: no step reports a change the manager would not have made
-		block.set().adopt_cursors();
+		// The manager's interpolating flag as its summary held it, which a MIDI collection never sets: the set's
+		// first tick by ticks follows a still flag, as the manager's did
+		block.set().mirror_interpolating(false);
 	}
 	collection.setBinding(this);
 }
@@ -178,7 +171,7 @@ void ClipPlayer::bind_clip_block(Block& block, const BlockKind& kind, ParamColle
 			return;
 		}
 		ParamCollection* old = block.set().source().collection();
-		old->notePlayedTo(block.engine.at().pos, block.engine.at().length);
+		old->notePlayedTo(block.engine.at().pos, block.engine.at().length, block.engine.at().reversed);
 		if (block.kind != nullptr && block.kind->keeps_manager_schedule) {
 			block.set().return_cursors(); // a later seek sends what differs from where it played
 		}
@@ -281,7 +274,7 @@ void ClipPlayer::bind(InstrumentClip* clip) {
 		}
 		if (block.set().bound()) {
 			ParamCollection* old = block.set().source().collection();
-			old->notePlayedTo(block.engine.at().pos, block.engine.at().length);
+			old->notePlayedTo(block.engine.at().pos, block.engine.at().length, block.engine.at().reversed);
 			if (old->binding() == this) {
 				old->setBinding(nullptr);
 			}
@@ -336,7 +329,7 @@ void ClipPlayer::unbind() {
 			return;
 		}
 		ParamCollection* collection = block.set().source().collection();
-		collection->notePlayedTo(block.engine.at().pos, block.engine.at().length);
+		collection->notePlayedTo(block.engine.at().pos, block.engine.at().length, block.engine.at().reversed);
 		if (block.kind != nullptr && block.kind->keeps_manager_schedule) {
 			block.set().return_cursors(); // a later seek sends what differs from where it played
 		}

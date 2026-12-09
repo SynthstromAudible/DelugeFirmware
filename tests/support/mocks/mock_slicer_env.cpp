@@ -395,8 +395,8 @@ ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* 
 ParamCollection::~ParamCollection() = default;
 void ParamCollection::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) {
 }
-void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                                   bool automationChanged, bool automatedBefore, bool automatedNow) {
+void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane,
+                                                   const deluge::model::LaneChange& change) {
 }
 bool ParamCollection::mayParamInterpolate(int32_t paramId) {
 	return false;

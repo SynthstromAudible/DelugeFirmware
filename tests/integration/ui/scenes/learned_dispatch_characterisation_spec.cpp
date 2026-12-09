@@ -135,8 +135,7 @@ std::optional<int32_t> valueOf(Song& song, const ParamAddress& address) {
 std::optional<int32_t> valueAtPos(Song& song, const ParamAddress& address, int32_t pos) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* stack = stackOf(song, address, memory);
-	return stack != nullptr ? std::optional<int32_t>{stack->autoParam->getValuePossiblyAtPos(pos, stack)}
-	                        : std::nullopt;
+	return stack != nullptr ? std::optional<int32_t>{deluge::players::valuePossiblyAtPos(*stack, pos)} : std::nullopt;
 }
 
 /// @brief The lane's current value as a knob position, -64..64 (a lane the song does not hold reads INT32_MIN).

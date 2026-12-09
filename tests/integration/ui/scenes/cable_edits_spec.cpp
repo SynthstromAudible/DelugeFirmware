@@ -23,6 +23,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/param_address.h"
+#include "support/param_values.h"
 
 #include "support/song_fixture.h"
 
@@ -110,7 +111,7 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(made).not_().to_be_null();
 		if (made != nullptr) {
 			expect(made->polarity).to_equal(asked);
-			expect(made->param.getCurrentValue()).to_equal(0x12345678);
+			expect(cableValueForTest(cables_of(f), *made)).to_equal(0x12345678);
 		}
 		const std::optional<Recorded> entry = recorded(f, source, params::LOCAL_LPF_RESONANCE);
 		expect(entry.has_value()).to_be_true();
@@ -131,7 +132,7 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(existing).not_().to_be_null();
 		if (existing != nullptr) {
 			expect(existing->polarity).to_equal(Polarity::Bipolar);
-			expect(existing->param.getCurrentValue()).to_equal(0x02000000);
+			expect(cableValueForTest(cables_of(f), *existing)).to_equal(0x02000000);
 		}
 	});
 
@@ -166,7 +167,7 @@ describe cable_edits("a patch cable set by its address", ${
 			expect(action->nextAction).to_be_null();
 		}
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
-		expect(engine_cable(f, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST)->param.getCurrentValue())
+		expect(cableValueForTest(cables_of(f), *engine_cable(f, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST)))
 		    .to_equal(0x01000000);
 		actionLogger.deleteAllLogs();
 		nullifyUIs();

@@ -115,6 +115,8 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 bool delete_redundant_node_in_linear_run(DocAutoParam& lane, int32_t last_i, int32_t length,
                                          bool could_loop_back = true);
 
+/// @brief The override time an override taken @p now carries (0 and 1 are reserved: off and latched).
+[[nodiscard]] uint32_t override_stamp(uint32_t now);
 /// @brief Override the lane from @p now: the value set by hand holds for a moment before the lane is followed again.
 void override_from(PlayState& state, uint32_t now);
 /// @brief Latch the lane: it holds its value until the cursor reaches a node.

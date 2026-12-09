@@ -1552,7 +1552,7 @@ opsChecked:;
 	}
 	deluge::project::DocParamSet& rstore = *unpatchedStore(reloaded->project.master_params);
 	int32_t storeVal = rstore.params[pVal].current_value;
-	int32_t engineVal = reloaded->paramManager.getUnpatchedParamSet()->params[pVal].played();
+	int32_t engineVal = deluge::players::shownValue(*reloaded->paramManager.getUnpatchedParamSet(), pVal);
 
 	const auto& storeNodes = rstore.params[pAuto].nodes;
 	const auto& engNodes = reloaded->paramManager.getUnpatchedParamSet()->docForParam(pAuto)->nodes;

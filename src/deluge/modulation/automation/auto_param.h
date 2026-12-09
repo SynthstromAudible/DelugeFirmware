@@ -17,6 +17,7 @@
 
 #pragma once
 #include "definitions_cxx.hpp"
+#include "model/lane_change.h"
 #include "modulation/action/action_type.h" // ActionType (used as a default-argument value below)
 #include "modulation/params/param_node_vector.h"
 #include "project/lane_play.h"        // deluge::project::lane_play (the cursor that plays a lane)
@@ -110,7 +111,9 @@ public:
 	                               bool mayDeleteNodesInLinearRun = true);
 	int32_t getValueAtPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed = false);
 	void setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed);
-	bool grabValueFromPos(uint32_t pos, ModelStackWithAutoParam const* modelStack);
+	/// @brief Take the lane's value at @p pos (a playhead move): the player playing the set is told, and a value other
+	///        than @p before (what played) is notified with its values.
+	void grabValueFromPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, int32_t before);
 	void generateRepeats(deluge::project::DocAutoParam& doc, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong);
 	/// @brief Reverse this param's automation in place (used when flattening a reversed clip on clone).
@@ -125,12 +128,13 @@ public:
 	void trimToLength(uint32_t newLength, Action* action, ModelStackWithAutoParam const* modelStack);
 	void deleteAutomation(Action* action, ModelStackWithAutoParam const* modelStack, bool shouldNotify = true);
 	void deleteAutomationBasicForSetup(deluge::project::DocAutoParam& doc);
-	void writeToFile(deluge::project::DocAutoParam const& doc, Serializer& writer, bool writeAutomation,
+	/// @brief Write @p doc, its value @p value (what the set plays: the caller's shownValue), or @p valueForOverride's
+	///        where the lane is automated and one is given.
+	void writeToFile(deluge::project::DocAutoParam const& doc, Serializer& writer, bool writeAutomation, int32_t value,
 	                 int32_t* valueForOverride = nullptr);
 	Error readFromFile(deluge::project::DocAutoParam& doc, Deserializer& reader, int32_t readAutomationUpToPos);
-	bool containsSomething(const deluge::project::DocAutoParam& doc, uint32_t neutralValue = 0);
-	/// @brief Whether @p lane is automated or this param plays other than @p neutralValue.
-	bool containsSomething(deluge::project::LaneView lane, uint32_t neutralValue = 0);
+	/// @brief Whether a lane that was automated (@p wasAutomatedBefore) or held @p valueBefore held other than
+	///        @p neutralValue.
 	static bool containedSomethingBefore(bool wasAutomatedBefore, uint32_t valueBefore, uint32_t neutralValue = 0);
 	void shiftValues(deluge::project::DocAutoParam& doc, int32_t offset, int32_t played);
 	void shiftHorizontally(deluge::project::DocAutoParam& doc, int32_t amount, int32_t effectiveLength);
@@ -179,7 +183,6 @@ public:
 	/// @brief [render] The cursor: the value played, its interpolation, its override or latch.
 	[[nodiscard]] const deluge::project::lane_play::PlayState& play_state() const { return play_; }
 	inline int32_t getCurrentValue() const { return play_.value; }
-	int32_t getValuePossiblyAtPos(int32_t pos, ModelStackWithAutoParam* modelStack);
 	void notifyPingpongOccurred();
 
 	/// @brief Write @p lane's base (the model's value) and play it: edits, file reads, setup defaults.
@@ -189,8 +192,6 @@ public:
 	}
 	/// @brief Play @p lane's base: the cursor projected from the model after a read or a rebuild.
 	void playBase(const deluge::project::DocAutoParam& lane) { play_.value = lane.current_value; }
-	/// @brief The legacy instrument's rule before a value-touching kernel: the played value becomes the base.
-	void adoptPlayedAsBase(deluge::project::DocAutoParam& lane) const { deluge::project::set_base(lane, play_.value); }
 	/// @brief Play @p value without touching the base: a transient effect (stutter, a sample preview's adopted
 	/// volume), or what a lane played carried across a rebuild of its owner.
 	void setPlayed(int32_t value) { play_.value = value; }

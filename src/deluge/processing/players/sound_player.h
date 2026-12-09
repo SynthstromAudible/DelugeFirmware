@@ -155,9 +155,10 @@ public:
 	explicit TrackPlayer(Output& owner);
 	/// @brief A track player with no output: the song's own params (the master's chain).
 	TrackPlayer();
-	/// @brief Carry on from the bound sets' manager cursors as they stand (the song: its manager is stepped only in
-	///        the arranger and while recording to it, so its cursors hold what plays elsewhere).
-	void adopt_manager_cursors();
+	/// @brief [render] Each automated lane of the bound unpatched set plays the base the bind derived it with, not its
+	///        automation: the song's set where its manager does not step it (outside automation mode).
+	void play_automated_bases();
+
 	TrackPlayer(const TrackPlayer&) = delete;
 	TrackPlayer& operator=(const TrackPlayer&) = delete;
 	~TrackPlayer();

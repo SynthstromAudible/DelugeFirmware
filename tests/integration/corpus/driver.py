@@ -284,10 +284,13 @@ def baseline_diff(
     return 1 if regress else 0
 
 
-def self_checking_sweep(scenario: str, argv=None, description: str = "") -> int:
+def self_checking_sweep(
+    scenario: str, argv=None, description: str = "", legs: tuple[str, ...] = ()
+) -> int:
     """Run a self-checking driver over every song in the corpus: exit 0 passes, 1 is a song it cannot load (not this
-    driver's concern, so skipped), anything else fails. Returns 0, 1 on a failure or when no song loaded, or 77 (skip)
-    with no songs."""
+    driver's concern, so skipped), anything else fails. Each of `legs` must report `LEG-RAN <leg>` in at least one song,
+    so a leg no song qualifies for fails rather than passing vacuously. Returns 0, 1 on a failure, when no song loaded or
+    when a leg ran nowhere, or 77 (skip) with no songs."""
     import argparse
 
     ap = argparse.ArgumentParser(description=description)
@@ -308,13 +311,15 @@ def self_checking_sweep(scenario: str, argv=None, description: str = "") -> int:
         return 77
 
     ok = fail = 0
-    results = run_all(
-        args.binary,
-        scenario,
-        [[song] for song in songs],
-        args.timeout,
-        args.wrapper,
-        args.jobs,
+    results = list(  # read twice: the per-song verdicts, then the legs that ran
+        run_all(
+            args.binary,
+            scenario,
+            [[song] for song in songs],
+            args.timeout,
+            args.wrapper,
+            args.jobs,
+        )
     )
     for song, r in zip(songs, results):
         rel = os.path.relpath(song, args.corpus)
@@ -332,7 +337,12 @@ def self_checking_sweep(scenario: str, argv=None, description: str = "") -> int:
     if ok == 0:
         print("FAIL: no song in the corpus loaded, so nothing was checked")
         return 1
-    return 1 if fail else 0
+    unrun = [
+        leg for leg in legs if not any(f"LEG-RAN {leg}\n" in r.stdout for r in results)
+    ]
+    for leg in unrun:
+        print(f"FAIL: leg {leg} ran in no song of the corpus")
+    return 1 if fail or unrun else 0
 
 
 # The firmware version a save records, in either of its forms: the JSON key and the XML attribute.

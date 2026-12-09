@@ -117,7 +117,7 @@ describe knob_writes("a gold knob's write by address", ${
 			const std::optional<int32_t> index = deluge::bridge::runtimeIndexOf(deluge::modulation::params::Kind::Patched, lpf);
 			expect(index.has_value()).to_be_true();
 			if (index.has_value()) {
-				expect(backed->getPatchedParamSet()->getValue(*index)).to_equal(1 << 27);
+				expect(deluge::players::shownValue(*backed->getPatchedParamSet(), *index)).to_equal(1 << 27);
 			}
 		}
 		currentSong = before;

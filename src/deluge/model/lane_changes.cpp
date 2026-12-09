@@ -41,23 +41,22 @@ void noteAutomatedSummary(const bridge::LaneTarget& lane, bool automatedBefore, 
 	}
 }
 
-/// What any set's change makes: the written value to the player playing it, the manager's view flag and next event,
+/// What any set's change makes: the change's value to the player playing it, the manager's view flag and next event,
 /// the delay's reaction.
-void commonEffects(const bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged, bool automatedBefore,
-                   bool automatedNow) {
+void commonEffects(const bridge::LaneTarget& lane, const LaneChange& change) {
 	ParamCollection& collection = *lane.collection;
-	// The write's own value (the cursor just written): the player playing this set plays it from its next block, and
-	// the interaction tier's next read sees it (a2c2 makes the write carry it)
-	const bool currentValueChanged = (oldValue != lane.auto_param->getCurrentValue());
+	// The change's own value: the player playing this set plays it from its next block, and the interaction tier's next
+	// read sees it
+	const bool currentValueChanged = change.before != change.after;
 	if (collection.binding() != nullptr && currentValueChanged && !memory::onRenderTier()) {
-		const project::lane_play::PlayState& cursor = lane.auto_param->play_state();
-		players::postPlayed(collection, lane.param_id, players::PlayerCommand::Kind::TEMPORARY, cursor.value, 0,
-		                    cursor.interpolating());
+		players::postPlayed(collection, lane.param_id, players::PlayerCommand::Kind::TEMPORARY, change.after, 0,
+		                    change.keeps_interpolation);
 	}
-	if (currentValueChanged || automationChanged) {
-		lane.manager->notifyParamModifiedInSomeWay(lane, currentValueChanged, automationChanged, automatedNow);
+	if (currentValueChanged || change.automation_changed) {
+		lane.manager->notifyParamModifiedInSomeWay(lane, currentValueChanged, change.automation_changed,
+		                                           change.automated_now);
 	}
-	if (automationChanged && automatedNow) {
+	if (change.automation_changed && change.automated_now) {
 		collection.scheduleNow();
 	}
 	// The interaction tier's writes only: a render writer (automation playback) never lifts a delay from OFF, and an
@@ -67,68 +66,64 @@ void commonEffects(const bridge::LaneTarget& lane, int32_t oldValue, bool automa
 		// A playhead move holds the render off, and the delay's reaction may grow its reserve or log an Edit: it runs
 		// once the move's section ends.
 		if (playback::MoveEffects::collecting() && delayParamRole(lane) != DelayParamRole::NONE
-		    && playback::MoveEffects::defer({lane, oldValue, automatedBefore})) {
+		    && playback::MoveEffects::defer({lane, change.before, change.automated_before})) {
 			return;
 		}
-		onDelayParamModified(lane, oldValue, automatedBefore);
+		onDelayParamModified(lane, change.before, change.automated_before);
 	}
 }
 
-/// A set no player plays: its reactions through the players' code.
-void reactIfUnplayed(const bridge::LaneTarget& lane, SetKind kind, int32_t oldValue, bool automatedNow) {
+/// A set no player plays: its reactions through the players' code, with the change's own value.
+void reactIfUnplayed(const bridge::LaneTarget& lane, SetKind kind, const LaneChange& change) {
 	if (lane.collection->binding() == nullptr) {
-		// The write's own value (the cursor just written; a set a player once played shows its model lane instead,
-		// which a cursor-only write leaves behind): a2c2 makes the write carry it
-		players::reactUnplayed(lane, kind, lane.param_id, oldValue, lane.auto_param->getCurrentValue(), automatedNow);
+		players::reactUnplayed(lane, kind, lane.param_id, change.before, change.after, change.automated_now);
 	}
 }
 
 } // namespace
 
-void onLaneChanged(const bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged, bool automatedBefore,
-                   bool automatedNow) {
+void onLaneChanged(const bridge::LaneTarget& lane, const LaneChange& change) {
 	const SetKind kind = lane.collection->kind();
 	switch (kind) {
 	case SetKind::UNPATCHED:
-		noteAutomatedSummary(lane, automatedBefore, automatedNow);
-		commonEffects(lane, oldValue, automationChanged, automatedBefore, automatedNow);
+		noteAutomatedSummary(lane, change.automated_before, change.automated_now);
+		commonEffects(lane, change);
 		break;
 	case SetKind::PATCHED:
-		noteAutomatedSummary(lane, automatedBefore, automatedNow);
-		commonEffects(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-		static_cast<PatchedParamSet&>(*lane.collection)
-		    .noteSilenceCrossing(lane, oldValue, automatedBefore, automatedNow);
-		reactIfUnplayed(lane, kind, oldValue, automatedNow);
+		noteAutomatedSummary(lane, change.automated_before, change.automated_now);
+		commonEffects(lane, change);
+		static_cast<PatchedParamSet&>(*lane.collection).noteSilenceCrossing(lane, change);
+		reactIfUnplayed(lane, kind, change);
 		break;
 	case SetKind::CABLES:
-		commonEffects(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-		reactIfUnplayed(lane, kind, oldValue, automatedNow);
+		commonEffects(lane, change);
+		reactIfUnplayed(lane, kind, change);
 		static_cast<PatchCableSet&>(*lane.collection)
-		    .noteCableAutomation(*lane.summary, lane.param_id, automatedBefore, automatedNow);
+		    .noteCableAutomation(*lane.summary, lane.param_id, change.automated_before, change.automated_now);
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true; // as the cable set's notify did, on any change
 		DELUGE_COUNT_REACTION(reverb_flag);
 		break;
 	case SetKind::ARP:
-		noteAutomatedSummary(lane, automatedBefore, automatedNow);
-		commonEffects(lane, oldValue, automationChanged, automatedBefore, automatedNow);
+		noteAutomatedSummary(lane, change.automated_before, change.automated_now);
+		commonEffects(lane, change);
 		// A sound's own arp rate reaches its matrix; a row's or a clip's arp set is read by its arpeggiator
 		if (static_cast<ArpParamSet&>(*lane.collection).owner() == arp::Owner::SOUND
 		    && lane.param_id == static_cast<int32_t>(arp::param::kRate.value)) {
-			reactIfUnplayed(lane, kind, oldValue, automatedNow);
+			reactIfUnplayed(lane, kind, change);
 		}
 		break;
 	case SetKind::EXPRESSION:
-		noteAutomatedSummary(lane, automatedBefore, automatedNow);
-		commonEffects(lane, oldValue, automationChanged, automatedBefore, automatedNow);
+		noteAutomatedSummary(lane, change.automated_before, change.automated_now);
+		commonEffects(lane, change);
 		if (lane.timeline == nullptr) {
 			FREEZE_WITH_ERROR("E476"); // expression lanes live only in a clip's or a note row's params
 			return;
 		}
-		reactIfUnplayed(lane, kind, oldValue, automatedNow); // (gated on the clip active, as before)
+		reactIfUnplayed(lane, kind, change); // (gated on the clip active, as before)
 		break;
 	case SetKind::CCS:
-		commonEffects(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-		reactIfUnplayed(lane, kind, oldValue, automatedNow);
+		commonEffects(lane, change);
+		reactIfUnplayed(lane, kind, change);
 		break;
 	}
 }

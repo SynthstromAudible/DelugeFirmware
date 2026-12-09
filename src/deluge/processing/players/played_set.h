@@ -100,6 +100,15 @@ public:
 	/// @brief Whether it has followed every publish of its source (nothing published since it last looked).
 	[[nodiscard]] bool current() const { return !source_.bound() || source_.generation() == generation_; }
 	[[nodiscard]] int32_t key(int32_t slot) const { return slots_[slot].key; }
+	/// @brief Visit each slot whose lane is automated with its key and the base the bind derived it with.
+	template <class Fn>
+	void for_each_automated(Fn fn) const {
+		for (const PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
+			if (slot.lane_size != 0) {
+				fn(slot.key, slot.base);
+			}
+		}
+	}
 
 	/// @brief Follow what the source plays now, if it changed since the last look: a lane whose nodes changed (newly
 	///        automated, recorded, edited, republished) keeps its cursor, which meets the new nodes at the next one it
@@ -181,10 +190,7 @@ public:
 	/// @brief Host test instrumentation: put back what the poison covered in each manager cursor (an unbind).
 	void restore_cursors() const;
 #endif
-	/// @brief Each slot carries on from its manager cursor as it stands (on host, what the poison covered where the
-	///        cursor holds the sentinel).
-	void adopt_cursors();
-	/// @brief Each manager cursor takes its slot's state, the reverse of adopt_cursors(): a set released by a player
+	/// @brief Each manager cursor takes its slot's state: a set released by a player
 	///        whose switch work reads its manager (a MIDI clip's CCs: a later seek sends what differs from it) leaves
 	///        it where it played, as next's manager, which stepped it, did.
 	void return_cursors() const;
