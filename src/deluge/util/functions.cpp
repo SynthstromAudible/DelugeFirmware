@@ -269,7 +269,7 @@ char const* getOutputTypeName(OutputType outputType, int32_t channel) {
 		return "None";
 	}
 	// Every kind name is a string literal, so its view is NUL-terminated.
-	return deluge::project::track_kind_name(*kind, channel).data();
+	return deluge::project::track_kind_name(*kind, deluge::project::track_kind_detail_of(*kind, channel)).data();
 }
 
 // May give wrong result for -2147483648

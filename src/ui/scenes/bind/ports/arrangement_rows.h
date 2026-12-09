@@ -27,12 +27,11 @@ struct ArrangementTrack {
 	bool muted = false;   ///< muted in the arrangement
 	bool soloing = false; ///< soloing in the arrangement
 	bool armed_for_recording = false;
-	bool wants_arrangement_record = false; ///< armed, and would record into the arrangement
-	bool recording = false;                ///< recording into the arrangement now
-	bool input_learned = false;            ///< a MIDI input is learned to it
-	std::string name;                      ///< as the held track's screen shows it
-	int32_t kind_detail = 0; ///< what its kind's name reads: a MIDI or CV track's channel, an audio track's monitoring
-	                         ///< mode (`track_kind_name`'s second argument)
+	bool wants_arrangement_record = false;  ///< armed, and would record into the arrangement
+	bool recording = false;                 ///< recording into the arrangement now
+	bool input_learned = false;             ///< a MIDI input is learned to it
+	std::string name;                       ///< as the held track's screen shows it
+	project::TrackKindDetail kind_detail{}; ///< what tells it from the other tracks of its kind (`track_kind_name`'s)
 	bool operator==(const ArrangementTrack&) const = default;
 };
 

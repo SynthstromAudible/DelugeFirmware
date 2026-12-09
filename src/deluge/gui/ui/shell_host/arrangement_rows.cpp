@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <string>
 #include <utility>
+#include <variant>
 
 namespace deluge::gui::shell_host {
 
@@ -34,18 +35,6 @@ namespace bind = deluge::ui::scenes::bind;
 /// @return @p output's track, or none for an output the song has given no id.
 [[nodiscard]] std::optional<project::TrackId> track_of(const ::Output& output) {
 	return output.id().has_value() ? std::optional{project::TrackId{*output.id()}} : std::nullopt;
-}
-
-/// @return What the held track's screen names its kind by: a MIDI or CV track's channel, an audio track's monitoring
-///         mode.
-[[nodiscard]] int32_t kind_detail(const ::Output& output) {
-	if (output.type == OutputType::MIDI_OUT || output.type == OutputType::CV) {
-		return static_cast<const ::NonAudioInstrument&>(output).getChannel();
-	}
-	if (output.type == OutputType::AUDIO) {
-		return static_cast<int32_t>(static_cast<const ::AudioOutput&>(output).mode);
-	}
-	return 0;
 }
 
 /// @return Whether @p output has a MIDI input learned to it (an audio track has none).
@@ -118,7 +107,7 @@ public:
 			    .recording = output->recordingInArrangement,
 			    .input_learned = input_learned(*output),
 			    .name = output_display_name(*output),
-			    .kind_detail = kind_detail(*output),
+			    .kind_detail = output_kind_detail(*output),
 			});
 		}
 		return list;
@@ -240,6 +229,23 @@ std::string output_display_name(::Output& output) {
 		return channel < both ? std::to_string(channel + 1) : std::string{"1 and 2"};
 	}
 	return {};
+}
+
+project::TrackKindDetail output_kind_detail(const ::Output& output) {
+	const std::optional<project::TrackKind> kind = trackKindOf(output.type);
+	if (!kind) {
+		return std::monostate{};
+	}
+	switch (output.type) {
+	case OutputType::MIDI_OUT:
+	case OutputType::CV:
+		return project::track_kind_detail_of(*kind, static_cast<const ::NonAudioInstrument&>(output).getChannel());
+	case OutputType::AUDIO:
+		return project::track_kind_detail_of(*kind,
+		                                     static_cast<int32_t>(static_cast<const ::AudioOutput&>(output).mode));
+	default:
+		return std::monostate{};
+	}
 }
 
 const deluge::ui::scenes::bind::ArrangementRows& arrangement_rows() {

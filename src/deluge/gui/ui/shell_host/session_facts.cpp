@@ -83,9 +83,7 @@ SessionClipFact fact_of(::Clip& clip) {
 	    .output_hue = clip.output->colour,
 	    .track_name = clip.output->name,
 	    .clip_name = clip.name,
-	    .channel = learnable && clip.output->type != OutputType::SYNTH && clip.output->type != OutputType::KIT
-	                   ? static_cast<NonAudioInstrument*>(clip.output)->getChannel()
-	                   : 0,
+	    .kind_detail = output_kind_detail(*clip.output),
 	};
 }
 

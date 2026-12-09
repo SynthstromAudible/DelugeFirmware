@@ -375,6 +375,9 @@ void set_arrangement_follow_mode(bool on);
 /// @brief @p output's name as its held row's screen shows it: its own, else a MIDI track's channel (or "Lower",
 ///        "Upper", "Transpose"), a CV track's ("1 and 2" for both), else empty.
 [[nodiscard]] std::string output_display_name(::Output& output);
+/// @brief What tells @p output apart from the other tracks of its kind: a MIDI or CV track's channel, an audio
+///        track's mode; none for a synth or a kit.
+[[nodiscard]] project::TrackKindDetail output_kind_detail(const ::Output& output);
 /// @brief The session view's reads (`shell_host/session_facts.cpp`).
 [[nodiscard]] const deluge::ui::scenes::bind::SessionFacts& session_facts();
 /// @brief The keyboard's reads (`shell_host/keyboard_facts.cpp`).

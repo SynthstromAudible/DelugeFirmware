@@ -26,21 +26,21 @@ struct SessionClipFact {
 	bool audio = false; ///< an audio clip (its output is an audio track)
 	uint8_t section = 0;
 	project::LaunchStyle launch_style = project::LaunchStyle::DEFAULT;
-	bool active = false;              ///< plays when nothing solos
-	bool soloing = false;             ///< solos now
-	bool armed = false;               ///< armed to launch or to stop
-	bool armed_to_solo = false;       ///< armed to start soloing
-	bool armed_for_recording = false; ///< record-armed
-	bool wants_linear_record = false; ///< would begin a linear recording at its next launch
-	bool recording = false;           ///< records linearly now
-	bool overdub_clone = false;       ///< an audio clip whose overdubs clone its output
-	bool pending_overdub = false;     ///< a pending overdub, not yet recording
-	bool has_mute_command = false;    ///< a MIDI command is learned to its launch
-	bool input_learned = false;       ///< its instrument's MIDI input is learned
-	int16_t output_hue = 0;           ///< the track's hue, 0 while none is set
-	std::string track_name;           ///< the track's name (a preset's, or empty)
-	std::string clip_name;            ///< the clip's own name, empty for none
-	int32_t channel = 0;              ///< a MIDI or CV track's channel
+	bool active = false;                    ///< plays when nothing solos
+	bool soloing = false;                   ///< solos now
+	bool armed = false;                     ///< armed to launch or to stop
+	bool armed_to_solo = false;             ///< armed to start soloing
+	bool armed_for_recording = false;       ///< record-armed
+	bool wants_linear_record = false;       ///< would begin a linear recording at its next launch
+	bool recording = false;                 ///< records linearly now
+	bool overdub_clone = false;             ///< an audio clip whose overdubs clone its output
+	bool pending_overdub = false;           ///< a pending overdub, not yet recording
+	bool has_mute_command = false;          ///< a MIDI command is learned to its launch
+	bool input_learned = false;             ///< its instrument's MIDI input is learned
+	int16_t output_hue = 0;                 ///< the track's hue, 0 while none is set
+	std::string track_name;                 ///< the track's name (a preset's, or empty)
+	std::string clip_name;                  ///< the clip's own name, empty for none
+	project::TrackKindDetail kind_detail{}; ///< a MIDI or CV track's channel, an audio track's mode
 	bool operator==(const SessionClipFact&) const = default;
 };
 
