@@ -191,7 +191,7 @@ fn emit_staleness_hash(app_objs_dir: &Path, hash: &str, prev: Option<&str>, stam
 /// call each other. The host tree's layout differs from the device tree's: the legacy DSP library
 /// sits under `app/`, and the DSP library's archives under `dsp/`.
 fn link_closure(build_dir: &Path, archive: &Path) {
-    const DEPS: [(&str, &str); 29] = [
+    const DEPS: [(&str, &str); 28] = [
         ("printf", "libeyalroz_printf.a"),
         ("dsp", "libdeluge-dsp-fixed.a"),
         ("dsp", "libdeluge-dsp-float.a"),
@@ -205,7 +205,6 @@ fn link_closure(build_dir: &Path, archive: &Path) {
         ("instruments-classic", "libdeluge_instruments_classic.a"),
         ("effects", "libdeluge_effects.a"),
         ("host-chains", "libdeluge_host_chains.a"),
-        ("midi", "libdeluge_midi.a"),
         ("ui/gfx", "libdeluge_ui_gfx_oled.a"),
         ("ui/gfx", "libdeluge_ui_gfx_grid.a"),
         ("ui/widgets", "libdeluge_ui_widgets_core.a"),
