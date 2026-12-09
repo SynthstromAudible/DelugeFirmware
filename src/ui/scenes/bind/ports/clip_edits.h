@@ -24,8 +24,8 @@ namespace deluge::ui::scenes::bind {
 
 /// @brief Which end of a kit clip's rows a new row goes at.
 enum class KitRowEnd : uint8_t {
-	LOWEST,  ///< below its lowest row, the other rows keeping their colours
-	HIGHEST, ///< above its highest row
+	Lowest,  ///< below its lowest row, the other rows keeping their colours
+	Highest, ///< above its highest row
 };
 
 /// @brief Applies a scene's clip-screen edits. The app applies each; a spec records them.

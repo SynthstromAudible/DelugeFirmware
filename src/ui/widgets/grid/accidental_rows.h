@@ -33,7 +33,7 @@ struct AccidentalRow {
 	/// `ClipRowData::notes`. Within one row a start beats a tail.
 	std::span<const std::span<const NoteCell>> rows;
 	/// The main-pad columns the row's own notes painted; those keep their colour.
-	std::bitset<16> own{};
+	std::bitset<16> own;
 };
 
 /// @brief Draw the hidden notes on row @p y, washed out, over what the row's own notes drew.

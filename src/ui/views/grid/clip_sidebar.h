@@ -18,7 +18,7 @@ namespace deluge::ui::views::grid {
 struct ClipSidebarRow {
 	/// The row's mute pad (`status_colour`: active is the row playing, stopped its muted colour); none draws black, as
 	/// for a kit's pad row with no drum.
-	std::optional<widgets::grid::StatusPad> mute{};
+	std::optional<widgets::grid::StatusPad> mute;
 	/// The row's audition pad as it draws normally (`audition_colour`); its `row_colour` is also the blink's.
 	widgets::grid::AuditionPad audition{};
 	/// The row the note-row editor edits: `row_blink` goes over its audition pad.
@@ -32,7 +32,7 @@ struct ClipSidebar {
 	bool macros; ///< SESSION is held: the macro column goes over the first sidebar column.
 	std::array<widgets::grid::MacroCell, gfx::grid::kDelugeGrid.rows> cells; ///< Each row's macro, by row.
 	/// Each row's mute and audition pads, by row with 0 at the bottom; none (an audio clip) leaves both columns black.
-	std::optional<std::array<ClipSidebarRow, gfx::grid::kDelugeGrid.rows>> rows{};
+	std::optional<std::array<ClipSidebarRow, gfx::grid::kDelugeGrid.rows>> rows;
 	/// The mute pads' palette: `active` for a playing row, `stopped` for a muted one.
 	widgets::grid::StatusColours status = widgets::grid::kDefaultStatusColours;
 };

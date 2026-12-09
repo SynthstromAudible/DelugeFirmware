@@ -164,7 +164,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		run.begin();
 
 		const std::optional<project::NoteRowAddress> made = deluge::gui::shell_host::clip_edits().create_drum_row(
-		    current_clip(), bind::KitRowEnd::HIGHEST, project::DrumType::MIDI);
+		    current_clip(), bind::KitRowEnd::Highest, project::DrumType::MIDI);
 
 		expect(made.has_value()).to_be_true();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3 r4:d4m"});
@@ -185,7 +185,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		InstrumentClip* clip = getCurrentInstrumentClip();
 		const int32_t offset = clip->colourOffset();
 
-		(void)deluge::gui::shell_host::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::LOWEST,
+		(void)deluge::gui::shell_host::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::Lowest,
 		                                                            project::DrumType::GATE);
 
 		expect(rows()).to_equal(std::string{"r4:d4g r1:d1 r2:d2 r3:d3"});
@@ -311,7 +311,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 	it("deletes the rows with no notes in one step, the rows scrolled to the lowest, and says so", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
-		(void)deluge::gui::shell_host::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::HIGHEST,
+		(void)deluge::gui::shell_host::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::Highest,
 		                                                            project::DrumType::MIDI);
 		getCurrentInstrumentClip()->yScroll = 1;
 		(void)run.popups();
@@ -335,7 +335,7 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		expect(kit_drums()).to_equal(2);
 		expect(ne::undo_steps()).to_equal(0);
 
-		(void)deluge::gui::shell_host::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::HIGHEST,
+		(void)deluge::gui::shell_host::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::Highest,
 		                                                            project::DrumType::MIDI);
 		deluge::gui::shell_host::clip_edits().remove_drum(current_clip(), project::KitRowId{4});
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:-"});

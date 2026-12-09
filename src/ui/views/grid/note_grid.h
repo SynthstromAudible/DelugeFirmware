@@ -23,12 +23,12 @@ struct NoteGridRow {
 	widgets::grid::ClipRowData row{};
 	/// The hidden pitches drawn washed out on this in-scale row: one span per hidden pitch's row that has notes, in
 	/// pitch order from the lowest (`widgets::grid::AccidentalRow::rows`); empty for none.
-	std::span<const std::span<const widgets::grid::NoteCell>> hidden{};
+	std::span<const std::span<const widgets::grid::NoteCell>> hidden;
 	/// Whether the hidden notes draw their tails (the clip's `allowNoteTails`).
 	bool hidden_tails = true;
 	/// The main-pad columns with no time behind them: past the row's effective length, or a square triplets leave
 	/// empty. They draw grey over anything else.
-	std::bitset<16> undefined{};
+	std::bitset<16> undefined;
 };
 
 /// @brief What the clip's main pads show this pass.

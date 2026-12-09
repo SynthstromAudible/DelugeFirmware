@@ -1004,8 +1004,8 @@ void InstrumentClipView::createDrumForAuditionedNoteRow(DrumType drumType) {
 		}
 		else {
 			const deluge::ui::scenes::bind::KitRowEnd end = y < -clip->yScroll
-			                                                    ? deluge::ui::scenes::bind::KitRowEnd::LOWEST
-			                                                    : deluge::ui::scenes::bind::KitRowEnd::HIGHEST;
+			                                                    ? deluge::ui::scenes::bind::KitRowEnd::Lowest
+			                                                    : deluge::ui::scenes::bind::KitRowEnd::Highest;
 			if (!deluge::gui::shell_host::create_drum_row(clip_address(*clip), end, drumType).has_value()) {
 				return;
 			}

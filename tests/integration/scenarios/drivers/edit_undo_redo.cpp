@@ -4442,7 +4442,7 @@ void kitRowGesturesTarget(Song* song) {
 	const auto rows = std::ssize(clip->noteRows);
 	const auto drums = std::ranges::distance(kit->drums());
 	const std::optional<deluge::project::NoteRowAddress> made = deluge::gui::shell_host::clip_edits().create_drum_row(
-	    deluge::project::ClipAddress{.clip_id = clip->id()}, deluge::ui::scenes::bind::KitRowEnd::HIGHEST,
+	    deluge::project::ClipAddress{.clip_id = clip->id()}, deluge::ui::scenes::bind::KitRowEnd::Highest,
 	    DrumType::MIDI);
 	check(made.has_value() && std::ssize(clip->noteRows) == rows + 1
 	          && std::ranges::distance(kit->drums()) == drums + 1,

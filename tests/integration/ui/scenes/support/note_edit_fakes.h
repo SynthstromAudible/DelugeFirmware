@@ -331,7 +331,7 @@ struct RecordingClipEdits final : bind::ClipEdits {
 	std::optional<project::NoteRowAddress> create_drum_row(project::ClipAddress clip, bind::KitRowEnd end,
 	                                                       project::DrumType type) override {
 		calls.push_back(std::format("create_drum_row {} {} {}", clip.clip_id,
-		                            end == bind::KitRowEnd::LOWEST ? "lowest" : "highest", drum_type_name(type)));
+		                            end == bind::KitRowEnd::Lowest ? "lowest" : "highest", drum_type_name(type)));
 		return done ? std::optional{made} : std::nullopt;
 	}
 	bool delete_kit_row(project::NoteRowAddress row) override {

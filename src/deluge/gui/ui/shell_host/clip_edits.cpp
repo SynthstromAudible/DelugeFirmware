@@ -467,7 +467,7 @@ public:
 			return std::nullopt;
 		}
 		// A new row at an end of the clip's rows (the Edit holds the place within them)
-		const bool lowest = end == bind::KitRowEnd::LOWEST;
+		const bool lowest = end == bind::KitRowEnd::Lowest;
 		const auto new_row = [&](std::optional<project::KitRowId> plays) {
 			return deluge::edits::AddNoteRow{
 			    project::ClipId{ic->id()}, lowest ? 0 : std::numeric_limits<int32_t>::max(), plays, std::nullopt,
