@@ -108,9 +108,6 @@ src/effects/saturation.h	house-enumerator-case	2
 src/effects/sidechain.h	readability-identifier-naming	1
 src/effects/words.h	house-enumerator-case	24
 src/effects/words.h	readability-identifier-naming	10
-src/midi/message.h	readability-identifier-naming	15
-src/midi/usb_event.cpp	readability-identifier-naming	1
-src/midi/usb_event.h	readability-identifier-naming	2
 src/music/chords.cpp	readability-identifier-naming	1
 src/music/degree_letters.h	modernize-avoid-c-arrays	1
 src/music/musical_key.cpp	readability-identifier-naming	21

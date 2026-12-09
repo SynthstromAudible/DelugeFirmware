@@ -65,6 +65,7 @@ path = "instruments"
 
 [[directory]]
 path = "midi"
+clean = true
 
 [[directory]]
 path = "music"
