@@ -66,43 +66,31 @@ bool onRenderTier() {
 	return memory::onRenderTier();
 }
 
-Binding* playerOf(ParamManagerForTimeline& manager) {
-	// The instance's player: its first set's (an expression set's player is its instrument's, asked apart)
-	ParamCollection* first = manager.summaries[0].paramCollection;
-	return first != nullptr && first != manager.getExpressionParamSet() ? first->binding() : nullptr;
+bool OwnerPlayers::has_automation() const {
+	return (instance != nullptr && instance->has_automation()) || (clip != nullptr && clip->has_automation_of(row));
 }
 
-std::optional<int32_t> stepParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack,
-                                  int32_t ticksSinceLast, bool reversed, bool didPingpong, bool mayInterpolate) {
-	noteManagerRead(ManagerReadSite::TickStep);
+void OwnerPlayers::pingponged() const {
+	if (instance != nullptr) {
+		instance->pingponged_all();
+	}
+	if (clip != nullptr) {
+		clip->pingponged_of(row);
+	}
+}
+
+std::optional<int32_t> OwnerPlayers::advance(const Advance& advance) const {
 	std::optional<int32_t> next;
 	const auto earliest = [&](std::optional<int32_t> ticks) {
 		if (ticks) {
 			next = std::min(next.value_or(*ticks), *ticks);
 		}
 	};
-	// Each binding of the manager's sets: an instance's player steps once for all it plays; a binding that keeps a
-	// schedule per set (the clip player) steps each of its sets
-	std::optional<Advance> advance;
-	const auto advanceNow = [&]() -> const Advance& {
-		if (!advance) {
-			advance = advanceAt(stack, ticksSinceLast, reversed, didPingpong, mayInterpolate);
-		}
-		return *advance;
-	};
-	Binding* stepped = nullptr;
-	for (ParamCollectionSummary* summary = manager.summaries; summary->paramCollection != nullptr; summary++) {
-		Binding* binding = summary->paramCollection->binding();
-		if (binding == nullptr) {
-			continue;
-		}
-		if (binding->schedules_per_set()) {
-			earliest(binding->advance_set(*summary->paramCollection, advanceNow()));
-		}
-		else if (binding != stepped) {
-			stepped = binding;
-			earliest(binding->advance(advanceNow()));
-		}
+	if (instance != nullptr) {
+		earliest(instance->advance(advance));
+	}
+	if (clip != nullptr) {
+		earliest(clip->advance_of(row, advance));
 	}
 	return next;
 }

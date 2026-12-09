@@ -845,15 +845,15 @@ bool InstrumentClip::wantsToBeginLinearRecording(Song* song) {
 	return !containsAnyNotes();
 }
 
-void InstrumentClip::pingpongOccurred(ModelStackWithTimelineCounter* modelStack) {
-	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-		NoteRow* thisNoteRow = &noteRows[i];
-
-		if (thisNoteRow->paramManager.containsAnyParamCollectionsIncludingExpression()
-		    && !thisNoteRow->hasIndependentPlayPos()) {
-			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-			    modelStack->addNoteRowAndExtraStuff(i, thisNoteRow);
-			thisNoteRow->paramManager.notifyPingpongOccurred(modelStackWithThreeMainThings);
+void InstrumentClip::pingpongOccurred(ModelStackWithTimelineCounter* /*modelStack*/) {
+	// Each row that plays from the clip's position turns round with it, in the players its sets play from
+	Instrument& instrument = *static_cast<Instrument*>(output);
+	for (NoteRow& row : noteRows) {
+		if (!row.hasIndependentPlayPos()) {
+			if (const deluge::players::OwnerPlayers players = instrument.playersFor(*this, row);
+			    players.has_automation()) {
+				players.pingponged();
+			}
 		}
 	}
 }

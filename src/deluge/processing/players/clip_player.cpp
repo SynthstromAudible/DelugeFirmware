@@ -459,6 +459,55 @@ void ClipPlayer::sourceGone(const ParamCollection& collection) {
 	}
 }
 
+template <class Fn>
+void ClipPlayer::for_each_of(const NoteRow* row, Fn fn) {
+	if (row == nullptr) {
+		for (Block* block :
+		     {static_cast<Block*>(&ccs_), static_cast<Block*>(&mono_), static_cast<Block*>(&clip_arp_)}) {
+			if (block->set().bound()) {
+				fn(*block);
+			}
+		}
+		return;
+	}
+	repoint(); // the row each row block is in now, if rows moved since
+	for (int32_t i = 0; i < rows_bound_; i++) {
+		Block& block = *rows_[i];
+		if (block.is_row && block.row == row && block.set().bound()) {
+			fn(block);
+		}
+	}
+}
+
+bool ClipPlayer::has_automation_of(const NoteRow* row) {
+	bool any = false;
+	for_each_of(row, [&](Block& block) {
+		PlayedSetCore* set = &block.set();
+		any = any || block.engine.has_automation(std::span<PlayedSetCore* const>{&set, 1});
+	});
+	return any;
+}
+
+void ClipPlayer::pingponged_of(const NoteRow* row) {
+	for_each_of(row, [](Block& block) {
+		block.set().reverse_interpolations();
+		block.set().schedule_now();
+		block.engine.schedule_now();
+	});
+}
+
+std::optional<int32_t> ClipPlayer::advance_of(const NoteRow* row, const Advance& advance) {
+	std::optional<int32_t> next;
+	for_each_of(row, [&](Block& block) {
+		PlayedSetCore* set = &block.set();
+		if (const std::optional<int32_t> ticks =
+		        block.engine.advance(advance, std::span<PlayedSetCore* const>{&set, 1})) {
+			next = std::min(next.value_or(*ticks), *ticks);
+		}
+	});
+	return next;
+}
+
 std::optional<int32_t> ClipPlayer::advance(const Advance& /*advance*/) {
 	return std::nullopt; // each set keeps its own schedule: advance_set steps it
 }

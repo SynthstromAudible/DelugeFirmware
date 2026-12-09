@@ -51,6 +51,11 @@ public:
 	                   PgmChangeSend maySendMIDIPGMs = PgmChangeSend::ONCE) override;
 	/// @brief What this instrument's active clip plays of its expression (its own set, its rows').
 	[[nodiscard]] deluge::players::ClipPlayer& clip_player() { return clipPlayer_; }
+	/// @brief [render] The clip player, where it plays @p clip (its expression, arp and CCs).
+	[[nodiscard]] deluge::players::OwnerPlayers playersFor(Clip& clip) override;
+	/// @brief [render] The players @p row of @p clip plays from now: the clip player's sets of the row, where it plays
+	///        the clip (a kit adds the row's drum's player).
+	[[nodiscard]] virtual deluge::players::OwnerPlayers playersFor(InstrumentClip& clip, NoteRow& row);
 	// This needs to be initialized / defaulted to "SYNTHS" or "KITS" (for those Instrument types). The constructor does
 	// not do this, partly because I don't want it doing memory allocation, and also because in many cases, the function
 	// creating the object hard-sets this anyway.

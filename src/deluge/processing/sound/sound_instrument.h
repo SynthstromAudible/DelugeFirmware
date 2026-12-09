@@ -66,6 +66,9 @@ public:
 	int32_t doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) override;
 	void setupWithoutActiveClip(ModelStack* modelStack) override;
 	void bindPlayer() override;
+	/// @brief [render] The sound's player where it plays @p clip's sets, and the clip player.
+	[[nodiscard]] deluge::players::OwnerPlayers playersFor(Clip& clip) override;
+	using Instrument::playersFor;
 	[[nodiscard]] deluge::model::ReverbCandidate reverbCandidate(deluge::model::ReverbCandidate best) override;
 	ArpeggiatorBase* getArp() override;
 	char const* getXMLTag() override { return "sound"; }

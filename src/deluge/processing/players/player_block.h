@@ -34,6 +34,8 @@ class ModelStackWithThreeMainThings;
 
 namespace deluge::players {
 
+class ClipPlayer;
+
 /// @brief [render] The players' work at the start of each block, with the record events: each sound-family instance
 /// whose player does not play the sets it renders from is bound by its
 ///        switch routine (a switch the routine was not called at: counted), each player follows its sets, and (host
@@ -52,18 +54,21 @@ void bindTo(SoundPlayer& player, ParamManagerForTimeline* manager, bool of_clip,
 /// @copydoc bindTo(SoundPlayer&, ParamManagerForTimeline*, bool, const Position&)
 void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at);
 
-/// @brief The player playing @p manager's sets, or nullptr.
-[[nodiscard]] Binding* playerOf(ParamManagerForTimeline& manager);
-/// @brief [render] Step the sets @p manager holds at @p stack: each binding of them advances (an instance's player once
-///        for all it plays; the clip player each of its sets). No manager steps a set on the render.
-/// @return The ticks to the earliest next event, or nothing when none has automation to step.
-[[nodiscard]] std::optional<int32_t> stepParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack,
-                                                int32_t ticksSinceLast, bool reversed, bool didPingpong,
-                                                bool mayInterpolate);
+/// @brief What a clip's or row's sets play from now: its instance's player (a sound's or a track's; none for MIDI and
+///        CV) and its instrument's clip player (expression, arp, CCs), each null where it plays another owner.
+struct OwnerPlayers {
+	Binding* instance{};
+	ClipPlayer* clip{};
+	const NoteRow* row{}; ///< the row whose sets the clip player plays (null: the clip's own)
+	/// @brief [render] Whether either has an automated lane to step.
+	[[nodiscard]] bool has_automation() const;
+	/// @brief [render] Play turned round on the owner: each set's interpolations turn and it steps at the next advance.
+	void pingponged() const;
+	/// @brief [render] Step the owner's sets: the instance's player, then the clip player's sets of the owner.
+	/// @return The ticks to the earliest next event, if any is automated.
+	[[nodiscard]] std::optional<int32_t> advance(const Advance& advance) const;
+};
 
-/// @brief The recording facts a lane stepped at @p stack takes.
-[[nodiscard]] project::lane_play::Recording recordingAt(const ModelStackWithNoteRow& stack);
-/// @brief What a clip or row at @p stack hands its player: the arguments its manager took, and the recording facts.
 /// @brief [render] Whether the song's own params hold automation a tick must step.
 [[nodiscard]] bool songParamsAutomated(::Song& song);
 /// @brief [render] Step the song's own params @p ticksSinceLast ticks forward (the arranger's tick, or the session's

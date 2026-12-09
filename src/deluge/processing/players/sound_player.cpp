@@ -358,6 +358,17 @@ void SoundPlayer::pingponged(const ParamCollection& collection) {
 	with_set(collection, [](PlayedSetCore& set) { set.reverse_interpolations(); }, unpatched_, patched_, cables_, arp_);
 }
 
+void SoundPlayer::pingponged_all() {
+	for (PlayedSetCore* set : {static_cast<PlayedSetCore*>(&unpatched_), static_cast<PlayedSetCore*>(&patched_),
+	                           static_cast<PlayedSetCore*>(&cables_), static_cast<PlayedSetCore*>(&arp_)}) {
+		if (set->bound()) {
+			set->reverse_interpolations();
+			set->schedule_now();
+		}
+	}
+	schedule_all_now();
+}
+
 void SoundPlayer::apply(const PlayerCommand& command) {
 	with_set(
 	    *command.collection, [&](PlayedSetCore& set) { applyCommand(set, command); }, unpatched_, patched_, cables_,
@@ -505,6 +516,16 @@ void TrackPlayer::schedule_now(const ParamCollection& collection) {
 
 void TrackPlayer::pingponged(const ParamCollection& collection) {
 	with_set(collection, [](PlayedSetCore& set) { set.reverse_interpolations(); }, unpatched_, arp_);
+}
+
+void TrackPlayer::pingponged_all() {
+	for (PlayedSetCore* set : {static_cast<PlayedSetCore*>(&unpatched_), static_cast<PlayedSetCore*>(&arp_)}) {
+		if (set->bound()) {
+			set->reverse_interpolations();
+			set->schedule_now();
+		}
+	}
+	schedule_all_now();
 }
 
 void TrackPlayer::apply(const PlayerCommand& command) {

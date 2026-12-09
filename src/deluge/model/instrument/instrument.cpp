@@ -40,6 +40,14 @@ Instrument::~Instrument() {
 
 // Called (via virtual dispatch, since Output::seedDocOutputIdentity() is virtual) from adoptOutput's load-bridge seed
 // and the clone/replace blocks in song.cpp that bulk-copy fields between Outputs without going through a setter.
+deluge::players::OwnerPlayers Instrument::playersFor(Clip& clip) {
+	return {.clip = static_cast<Clip*>(clipPlayer_.clip()) == &clip ? &clipPlayer_ : nullptr};
+}
+
+deluge::players::OwnerPlayers Instrument::playersFor(InstrumentClip& clip, NoteRow& row) {
+	return {.clip = clipPlayer_.clip() == &clip ? &clipPlayer_ : nullptr, .row = &row};
+}
+
 bool Instrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) {
 	const bool clipChanged = Output::setActiveClip(modelStack, maySendMIDIPGMs);
 	if (clipChanged) {

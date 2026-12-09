@@ -565,6 +565,10 @@ bool AudioOutput::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmCh
 	return clipChanged;
 }
 
+deluge::players::OwnerPlayers AudioOutput::playersFor(Clip& clip) {
+	return {.instance = track_player_.plays(clip.paramManager) ? &track_player_ : nullptr};
+}
+
 void AudioOutput::bindPlayer() {
 	auto* sets = activeClip != nullptr
 	                 ? &activeClip->paramManager

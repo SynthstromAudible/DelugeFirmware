@@ -1179,6 +1179,21 @@ void Kit::bindTrack() {
 	                        deluge::players::positionOf(activeClip, nullptr));
 }
 
+deluge::players::OwnerPlayers Kit::playersFor(Clip& clip) {
+	deluge::players::OwnerPlayers players = Instrument::playersFor(clip);
+	players.instance = track_player_.plays(clip.paramManager) ? &track_player_ : nullptr;
+	return players;
+}
+
+deluge::players::OwnerPlayers Kit::playersFor(InstrumentClip& clip, NoteRow& row) {
+	deluge::players::OwnerPlayers players = Instrument::playersFor(clip, row);
+	if (row.drum != nullptr && row.drum->type == DrumType::SOUND) {
+		deluge::players::SoundPlayer& drum = static_cast<SoundDrum*>(row.drum)->player();
+		players.instance = drum.plays(row.paramManager) ? &drum : nullptr;
+	}
+	return players;
+}
+
 void Kit::bindDrum(SoundDrum& drum) {
 	NoteRow* row = activeClip != nullptr ? static_cast<InstrumentClip*>(activeClip)->getNoteRowForDrum(&drum) : nullptr;
 	ParamManagerForTimeline* sets = row != nullptr          ? &row->paramManager

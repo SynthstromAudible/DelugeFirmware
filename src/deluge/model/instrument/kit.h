@@ -145,6 +145,10 @@ public:
 	/// @brief @p drum's part of the switch routine: bound to its row in the active clip, else its clipless set (none
 	///        while the clip has no row for it), its patching from its player.
 	void bindDrum(SoundDrum& drum);
+	/// @brief [render] The kit's own player where it plays @p clip's sets, and the clip player.
+	[[nodiscard]] deluge::players::OwnerPlayers playersFor(Clip& clip) override;
+	/// @brief [render] The row's sound drum's player where it plays @p row's sets, and the clip player's of the row.
+	[[nodiscard]] deluge::players::OwnerPlayers playersFor(InstrumentClip& clip, NoteRow& row) override;
 	[[nodiscard]] deluge::model::ReverbCandidate reverbCandidate(deluge::model::ReverbCandidate best) override;
 
 	bool isNoteRowStillAuditioningAsLinearRecordingEnded(NoteRow* noteRow) override;

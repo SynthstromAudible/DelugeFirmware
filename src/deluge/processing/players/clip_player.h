@@ -93,6 +93,15 @@ public:
 	[[nodiscard]] std::optional<arp::Values> row_arp_values(const NoteRow& row) const;
 	/// @brief The row the set played from @p collection reacts for (null: the clip's own set, or not played here).
 	[[nodiscard]] const NoteRow* row_of(const ParamCollection& collection) const;
+	/// @brief [render] Whether a set of @p row's (null: the clip's own) has an automated lane to step.
+	[[nodiscard]] bool has_automation_of(const NoteRow* row);
+	/// @brief [render] Play turned round on @p row's sets (null: the clip's own): each turns its interpolations and
+	///        steps at the next advance.
+	void pingponged_of(const NoteRow* row);
+	/// @brief [render] Step @p row's sets (null: the clip's own), each on its own schedule, in the order the owner's
+	///        manager lists them.
+	/// @return The ticks to the earliest next event among them, if any is automated.
+	std::optional<int32_t> advance_of(const NoteRow* row, const Advance& advance);
 	/// @brief Whether the set played from @p collection has followed every publish of it.
 	[[nodiscard]] bool current(const ParamCollection& collection) const;
 
@@ -146,6 +155,9 @@ private:
 	[[nodiscard]] const Block* block_of(const ParamCollection& collection) const;
 	template <class Fn>
 	void for_each_bound(Fn fn);
+	/// Each bound block of @p row (null: the clip's own, CCs, then mono expression, then arp: the manager's order).
+	template <class Fn>
+	void for_each_of(const NoteRow* row, Fn fn);
 
 	Instrument& owner_;
 	InstrumentClip* clip_{};

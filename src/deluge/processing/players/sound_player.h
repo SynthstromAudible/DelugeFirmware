@@ -117,6 +117,7 @@ public:
 	void schedule_now(const ParamCollection& collection) override;
 	void schedule_all_now() override { engine_.schedule_now(); }
 	void pingponged(const ParamCollection& collection) override;
+	void pingponged_all() override;
 	void sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) override;
 	void grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) override;
 	[[nodiscard]] std::optional<int32_t> played(const ParamCollection& collection, int32_t key) const override;
@@ -195,6 +196,7 @@ public:
 	void schedule_now(const ParamCollection& collection) override;
 	void schedule_all_now() override { engine_.schedule_now(); }
 	void pingponged(const ParamCollection& collection) override;
+	void pingponged_all() override;
 	void sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) override;
 	void grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) override;
 	[[nodiscard]] std::optional<int32_t> played(const ParamCollection& collection, int32_t key) const override;

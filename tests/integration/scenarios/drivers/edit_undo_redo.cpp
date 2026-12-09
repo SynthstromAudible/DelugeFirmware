@@ -7698,14 +7698,9 @@ void songParamsTarget(Song* song) {
 	      "song-params: a master param edited in session reaches the song's track player");
 	check(song->reads(manager).unpatched(UNPATCHED_DELAY_AMOUNT) == value,
 	      "song-params: the render's reads of the master take the track player's value");
-	alignas(ModelStackWithThreeMainThings) char stepMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithThreeMainThings* stack =
-	    setupModelStackWithSong(stepMemory, song)
-	        ->addTimelineCounter(song)
-	        ->addOtherTwoThingsButNoNoteRow(&song->live.master_channel, &song->paramManager);
 	{
 		AudioExcludedSection section;
-		(void)players::stepParams(song->paramManager, *stack, 1, false, false, true);
+		(void)players::stepSongParams(*song, 1);
 	}
 	check(song->track_player().unpatched(UNPATCHED_DELAY_AMOUNT) == value,
 	      "song-params: the step keeps the player's unautomated value");
@@ -8226,7 +8221,7 @@ void inactiveRowBindsNothingTarget(Song* song) {
 		for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
 			NoteRow& row = clip->noteRows[i];
 			if (row.drum == nullptr || row.drum->type != DrumType::SOUND
-			    || players::playerOf(row.paramManager) != nullptr) {
+			    || static_cast<Kit*>(clip->output)->playersFor(*clip, row).instance != nullptr) {
 				continue;
 			}
 			alignas(ModelStackWithNoteRow) char mem[MODEL_STACK_MAX_SIZE]{};

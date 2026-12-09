@@ -233,6 +233,12 @@ ModelStackWithThreeMainThings* SoundInstrument::playerOwnerStack(void* memory, P
 	    ->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*static_cast<Output*>(this)), manager);
 }
 
+deluge::players::OwnerPlayers SoundInstrument::playersFor(Clip& clip) {
+	deluge::players::OwnerPlayers players = Instrument::playersFor(clip);
+	players.instance = player().plays(clip.paramManager) ? &player() : nullptr;
+	return players;
+}
+
 void SoundInstrument::bindPlayer() {
 	auto* sets = activeClip != nullptr
 	                 ? &activeClip->paramManager
