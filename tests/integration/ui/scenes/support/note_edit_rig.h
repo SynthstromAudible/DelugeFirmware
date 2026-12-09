@@ -20,6 +20,7 @@
 #include "base/notify/notice_queue.h"
 #include "gui/ui/pad_shortcut_blink.h"
 #include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
@@ -774,6 +775,8 @@ public:
 		std::construct_at(&instrumentClipView);
 		std::destroy_at(&automationView);
 		std::construct_at(&automationView);
+		// The clipboards, empty as at boot: a case pastes only what it copied.
+		deluge::gui::shell_host::forget_note_clipboard();
 		rig_.reseed();
 		InstrumentClip* const clip = rig_.f.clip;
 		clip->onKeyboardScreen = rig_.opens_in == ClipOpensIn::KEYBOARD;

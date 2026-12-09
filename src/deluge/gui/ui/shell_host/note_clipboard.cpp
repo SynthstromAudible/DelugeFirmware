@@ -377,6 +377,13 @@ public:
 		return true;
 	}
 
+	/// @brief Every clipboard emptied.
+	void forget() {
+		notes_ = {};
+		knob_.forget();
+		editor_.forget();
+	}
+
 private:
 	/// @brief The rows of @p clip with notes in @p window, as the clip view shows them, into the clipboard: the rows
 	///        with a held audition alone while one is held; a kit's selected drum alone with @p selected_drum_only.
@@ -673,6 +680,10 @@ void copy_lane_automation(std::optional<project::ParamAddress> lane, int32_t sta
 
 bool paste_lane_automation(std::optional<project::ParamAddress> lane, int32_t start, int32_t end) {
 	return host().paste_editor_lane(lane, start, end);
+}
+
+void forget_note_clipboard() {
+	host().forget();
 }
 
 } // namespace deluge::gui::shell_host
