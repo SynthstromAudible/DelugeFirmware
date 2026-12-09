@@ -377,6 +377,7 @@ struct FakeTransport final : Transport {
 	bool overdubs{false};                             ///< what `overdubs_pending` answers
 	int32_t count_in{0};                              ///< what `count_in_visual` answers
 	bool arrangement{false};                          ///< what `arrangement_mode` answers
+	std::optional<int32_t> playback_start;            ///< what `arrangement_playback_start` answers
 	[[nodiscard]] bool playing() const override { return is_playing; }
 	[[nodiscard]] bool clocks_active() const override { return clocks; }
 	[[nodiscard]] TransportRecording recording() const override { return mode; }
@@ -385,6 +386,7 @@ struct FakeTransport final : Transport {
 	[[nodiscard]] bool overdubs_pending() const override { return overdubs; }
 	[[nodiscard]] int32_t count_in_visual() const override { return count_in; }
 	[[nodiscard]] bool arrangement_mode() const override { return arrangement; }
+	[[nodiscard]] std::optional<int32_t> arrangement_playback_start() const override { return playback_start; }
 };
 
 /// @brief TransportActions that records every action, in order. When @ref transport is set, PLAY and the metronome

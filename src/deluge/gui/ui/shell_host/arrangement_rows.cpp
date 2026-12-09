@@ -172,10 +172,6 @@ public:
 		return arrangement.hasPlaybackActive() ? std::optional{arrangement.getLivePos()} : std::nullopt;
 	}
 
-	[[nodiscard]] std::optional<int32_t> arrangement_playback_start() const override {
-		return currentPlaybackMode == &arrangement ? std::optional{arrangement.playbackStartedAtPos} : std::nullopt;
-	}
-
 	[[nodiscard]] std::optional<project::TrackId> track_at(int32_t place) const override {
 		if (currentSong == nullptr || currentSong->live.media.first_output == nullptr) {
 			return std::nullopt;

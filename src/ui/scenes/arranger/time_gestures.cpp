@@ -14,6 +14,7 @@
 #include "project/song.h"
 #include "project/timeline_limits.h"
 #include "ui/gfx/grid/exp_table.h"
+#include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/widgets/core/metrics.h"
@@ -411,11 +412,13 @@ std::array<widgets::grid::TickSquare, kRows> ArrangerScene::frame_ticks() {
 void ArrangerScene::playback_ended(bool shown) {
 	const bind::ArrangementRows* const r = rows_port();
 	services::Follow* const follow = ports_ != nullptr ? ports_->follow : nullptr;
-	const std::optional<int32_t> started = r != nullptr ? r->arrangement_playback_start() : std::nullopt;
+	const bind::Transport* const transport = ports_ != nullptr ? ports_->transport : nullptr;
+	const std::optional<int32_t> started =
+	    transport != nullptr ? transport->arrangement_playback_start() : std::nullopt;
 	const Mode m = mode();
 	// Not while restarting with X held.
-	if (follow == nullptr || !started || !follow->following() || (m != Mode::NONE && m != Mode::HOLDING_TRACK)
-	    || x_enc_down_ || slide_running()) {
+	if (r == nullptr || follow == nullptr || !started || !follow->following()
+	    || (m != Mode::NONE && m != Mode::HOLDING_TRACK) || x_enc_down_ || slide_running()) {
 		return;
 	}
 	const bind::ArrangementNavigation nav = r->navigation();

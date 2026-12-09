@@ -5,6 +5,7 @@
 ///        undo allows.
 
 #include <cstdint>
+#include <optional>
 
 namespace deluge::ui::scenes::bind {
 
@@ -38,6 +39,9 @@ public:
 	[[nodiscard]] virtual int32_t count_in_visual() const = 0;
 	/// @brief Whether the playback mode is the arrangement's.
 	[[nodiscard]] virtual bool arrangement_mode() const = 0;
+	/// @brief Where the last playback started, while that playback is the arrangement's (also once it has stopped);
+	///        none when the song plays or last played the session.
+	[[nodiscard]] virtual std::optional<int32_t> arrangement_playback_start() const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind
