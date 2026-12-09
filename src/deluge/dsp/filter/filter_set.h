@@ -68,6 +68,27 @@ public:
 	inline bool isHPFOn() { return HPFOn; }
 	inline bool isOn() { return HPFOn || LPFOn; }
 
+	// What setConfig() was last given, and returned. The filters only need configuring again when that changes, and
+	// reset() zeroes configValid_, so the first setConfig() after it always configures.
+	struct ConfigArgs {
+		q31_t lpfFrequency;
+		q31_t lpfResonance;
+		q31_t lpfMorph;
+		q31_t hpfFrequency;
+		q31_t hpfResonance;
+		q31_t hpfMorph;
+		q31_t filterGain;
+		FilterMode lpfMode;
+		FilterMode hpfMode;
+		FilterRoute routing;
+		bool driveMayOversample; // The hot ladder's oversampling also depends on AudioEngine::cpuDireness
+		bool operator==(const ConfigArgs&) const = default;
+	};
+
+	/// What the last setConfig() was given: the values the filters were configured with. Not meaningful before the
+	/// first setConfig() after a reset().
+	[[nodiscard]] ConfigArgs const& lastConfig() const { return lastConfig_; }
+
 private:
 	FilterMode lpfMode_;
 	FilterMode lastLPFMode_;
@@ -90,22 +111,6 @@ private:
 	bool LPFOn;
 	bool HPFOn;
 
-	// What setConfig() was last given, and returned. The filters only need configuring again when that changes, and
-	// reset() zeroes configValid_, so the first setConfig() after it always configures.
-	struct ConfigArgs {
-		q31_t lpfFrequency;
-		q31_t lpfResonance;
-		q31_t lpfMorph;
-		q31_t hpfFrequency;
-		q31_t hpfResonance;
-		q31_t hpfMorph;
-		q31_t filterGain;
-		FilterMode lpfMode;
-		FilterMode hpfMode;
-		FilterRoute routing;
-		bool driveMayOversample; // The hot ladder's oversampling also depends on AudioEngine::cpuDireness
-		bool operator==(const ConfigArgs&) const = default;
-	};
 	ConfigArgs lastConfig_;
 	q31_t lastFilterGain_;
 	bool configValid_;

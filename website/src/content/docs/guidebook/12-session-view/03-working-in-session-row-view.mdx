@@ -3,14 +3,12 @@ title: "12.3 Working in Session Row View"
 description: "Song view provides controls to launch and stop clips and is also the main area to handle loop recording and playback, covered elsewhere in this guide."
 sidebar:
   order: 2
-banner:
-  content: "Based on the Deluge Manual \u2013 Amadeus Edition (draft). Being updated for community firmware up to C1.3."
 guidebook:
   section: "12.3"
   chapter: 12
   pdfPages: [160, 161, 162, 163, 164, 165, 166, 167, 168]
   printedPages: [154, 155, 156, 157, 158, 159, 160, 161, 162]
-  firmware: "C1.0.0"
+  firmware: "c1.0.0"
   communityEquivalent: null
   mergeStatus: "unreviewed"
 ---
@@ -74,9 +72,9 @@ Deluge will only play one instrument at one time in session view. So for example
 
 </Steps>
 
-### Launch Control of Single Clips in Session Row View
+## Launching clips in session row view
 
-More advanced options are available in session row view than just the start stop commands for individual clips. Clips are armed to ensure the timing of the clip start aligns with the overall song. The `CATCH NOTES` setting decides whether notes already in progress are played late when you switch clips instantly; see [Catch notes](/guidebook/12-session-view/05-launching#catch-notes).
+Each clip row has a :key[Launch Pad] in the right-hand column. Pressing it arms the clip to start or stop at the end of its loop so it stays in time with the song. :key[Shift + Launch Pad] starts or stops it straight away. The `CATCH NOTES` setting decides whether notes already in progress are played late when you do this; see [Catch notes](/guidebook/12-session-view/05-launching#catch-notes).
 
 <Figure
   id="fig-12.3-3"
@@ -87,25 +85,13 @@ More advanced options are available in session row view than just the start stop
   page={158}
 />
 
-Press :key[Launch Pad] to play the clip row in session view.
+The launch pad shows the clip's status:
 
-#### Launch status
-
-GREEN Clip is ‘launched’ : when seq is playing or stopped.
-
-RED Clip is ‘stopped’ : when seq is playing or stopped.
-
-GREEN FLASHING Clip is ‘armed’ ready to stop at its seq end: when playing.
-
-RED FLASHING Clip is ‘armed’ ready to play in time: when playing.
-
-ORANGE Clip is ‘set as a Fill Clip. Audition pad is cyan.
-
-Display shows countdown of loops to complete when a clip row is ‘armed’ and launching or stopping clips, default is 1. To increase the loops to play prior to launch / stop, :key[Turn Select] to change the loop countdown.
-
-Press :key[Select] to cancel loop countdown.
-
-Press :key[Shift + Launch Pad] to immediately play the clip row in session view.
+- **Green**: playing.
+- **Red**: stopped.
+- **Flashing**: armed to start or stop. The display counts down the loops left before it happens.
+- **Blue**: soloed.
+- Stopped fill and once clips show their own colours instead of red. All of these colours can be changed in [pad colours](/guidebook/21-settings-and-system/04-deluge-pad-colours#setting-deluge-pad-colours).
 
 ## Immediately launching / stopping a clip in session view
 
@@ -150,7 +136,7 @@ Press :key[Shift + Launch Pad] to immediately play the clip row in session view.
 
 </Steps>
 
-### Session Row View Sections
+## Session row view sections
 
 Song sections group together clips so that they can be controlled, launched, armed etc together making it easy to play arrangements and structure live sets. Sections can be structured into a chained sequence automatically playing each. Sections are colour coded for clarity and controlled by the :key[Section Pad] column in session view.
 
@@ -163,7 +149,7 @@ Song sections group together clips so that they can be controlled, launched, arm
   page={161}
 />
 
-### REPEAT MODE
+### Repeat mode
 
 Press & hold :key[Section Pad + Select] to change number of repeats:
 
@@ -209,7 +195,7 @@ Press :key[Select] to cancel section countdown.
 :::note[See also]
 
 - [Creating a new clip from session view](/guidebook/03-clips/03-creating-a-clip#creating-a-new-clip-from-session-view): 3.3 Creating a Clip
-- [Changing a clip row colour](/guidebook/03-clips/07-clip-colour#changing-a-clip-row-colour): 3.6 Clip Colour
-- [Configuring a fill clip in session view](/guidebook/03-clips/10-clip-modes#configuring-a-fill-clip-in-session-view): 3.9 Clip Modes
+- [Changing a clip row colour](/guidebook/03-clips/07-clip-colour#changing-a-clip-row-colour): 3.7 Clip Colour
+- [Configuring a fill clip in session view](/guidebook/03-clips/10-clip-modes#configuring-a-fill-clip-in-session-view): 3.10 Clip Modes
 
 :::

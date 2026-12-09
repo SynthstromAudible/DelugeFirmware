@@ -3,14 +3,12 @@ title: "17.3 Basic Looping"
 description: "Loop recording follows a similar process to recording audio clips and samples."
 sidebar:
   order: 2
-banner:
-  content: "Based on the Deluge Manual – Amadeus Edition (draft). Being updated for community firmware up to C1.3."
 guidebook:
   section: "17.3"
   chapter: 17
   pdfPages: [236, 237, 238, 239]
   printedPages: [230, 231, 232, 233]
-  firmware: "C1.0.0"
+  firmware: "c1.0.0"
   communityEquivalent: null
   mergeStatus: "unreviewed"
 ---
@@ -126,7 +124,7 @@ Or
 Overdub loops are technically individual audio clips and as such they can be muted, deleted, and have effects applied. Undo / redo can also be applied to each overdub step.
 :::
 
-## Overdub in place <Badge text="C1.2" variant="tip" />
+## Overdub in place <Badge text="c1.2" variant="tip" />
 
 Normally each audio overdub is recorded into a new clip in the row below. An audio track can instead record overdubs into the same clip, on top of what is already there, like a traditional looper pedal. This keeps a whole loop in a single clip and doesn't fill the song with overdub rows. To use it, set the audio track's output mode to `LOOPER/FX`: open the clip and :key[Turn Select], or in song row view hold the clip's :key[Pad] and :key[Turn Select] (see [Output modes and monitoring](/guidebook/16-audio/05-audio-inputs)). In this mode you always hear the input, and every way of overdubbing an audio clip records in place:
 
@@ -135,7 +133,7 @@ Normally each audio overdub is recorded into a new clip in the row below. An aud
 
 You can also start from an empty clip with the song stopped: `LAYERING LOOP` records the first pass, the second `LAYERING LOOP` closes the loop, and layering then carries straight on in the same clip until you send it a third time. In the other output modes, `PLAYER` and `SAMPLER`, overdubs still go into new clips.
 
-## Grid loop pads <Badge text="C1.2" variant="tip" />
+## Grid loop pads <Badge text="c1.2" variant="tip" />
 
 The `LOOP` and `LAYERING LOOP` global commands are normally sent from a MIDI footswitch (see [Using a Foot Controller](/guidebook/17-looping/04-using-a-foot-controller)). In song grid view you can trigger them from the pads instead.
 

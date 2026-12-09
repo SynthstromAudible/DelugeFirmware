@@ -6748,6 +6748,40 @@
     "description": "Hold the Horizontal (Left/Right) encoder, press the Play button."
   },
   {
+    "name": "Start playback from current screen (accessibility shortcut)",
+    "capability": "05-sequencing_clip",
+    "capabilityParentId": "SEQUENCING",
+    "capabilityOrder": 6,
+    "subCapabilityTitle": "Sequencing (Clip)",
+    "subCapabilityOrder": 1,
+    "steps": [
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 15
+          },
+          {
+            "action": 0,
+            "control": 2
+          }
+        ]
+      }
+    ],
+    "views": [9, 10, 11, 12, 8, 2, 1],
+    "firmware": [1],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "With Settings > Defaults > UI > Accessibility > Shortcuts enabled, hold Cross Screen instead of the horizontal encoder and press Play. This also works to restart playback while playing."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Cross-screen button, press the Play button."
+  },
+  {
     "name": "Make long note",
     "capability": "05-sequencing_note",
     "capabilityParentId": "SEQUENCING",
@@ -9884,6 +9918,53 @@
       }
     ],
     "description": "Press the Save (Delete) button."
+  },
+  {
+    "name": "Set maximum voices for a polyphonic sound",
+    "capabilityParentId": "ENGINE",
+    "capabilityOrder": 8,
+    "steps": [
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 4
+          },
+          {
+            "action": 0,
+            "control": 54
+          }
+        ]
+      },
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 4
+          },
+          {
+            "action": 0,
+            "control": 54
+          }
+        ]
+      },
+      {
+        "action": 2,
+        "control": 34
+      }
+    ],
+    "views": [9, 10],
+    "firmware": [1],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "With polyphony set to Polyphonic, hold Shift and press the Polyphony pad twice to open Max Voices. Turn Select to set a limit of 1 to 16 voices, or Off for no limit."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Shift button, press the 'Voice Polyphony' grid pad. Hold the Shift button, press the 'Voice Polyphony' grid pad. Turn the Select (Settings) encoder."
   },
   {
     "name": "Note / Drum keyboard view",
