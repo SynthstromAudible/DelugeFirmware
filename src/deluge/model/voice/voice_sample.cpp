@@ -54,7 +54,6 @@ void VoiceSample::noteOn(SamplePlaybackGuide* guide, uint32_t samplesLate, int32
 	timeStretcher = nullptr; // Just in case
 	fudging = false;
 	forAudioClip = false;
-	pingpongReversed = false;
 	cancelLoopCrossfade();
 }
 

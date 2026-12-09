@@ -417,7 +417,11 @@ bool SampleLowLevelReader::changeClusterIfNecessary(SamplePlaybackGuide* guide, 
 		else { // LOOP_OR_STOP
 			unassignAllReasons(false);
 			if (loopingAtLowLevel) {
-				guide->onLoopRestart();
+				// A time stretcher's play-heads ignore the markers and only wrap at the waveform's ends, so leave
+				// the ping-pong bounce to the time stretcher itself
+				if (shouldObeyMarkers()) {
+					guide->onLoopRestart();
+				}
 				bool success = setupClusersForInitialPlay(guide, sample, byteOvershoot, true, priorityRating);
 				if (!success) {
 					D_PRINTLN("loop failed");

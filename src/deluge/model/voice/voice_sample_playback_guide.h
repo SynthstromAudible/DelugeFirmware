@@ -47,6 +47,6 @@ public:
 	uint32_t loopEndPlaybackAtByte;   // 0 means disabled
 
 	bool noteOffReceived;
-	bool pingpongAllowed{false};  // Bounce at the loop boundaries instead of jumping back. Set before each render
+	bool pingpongAllowed{false};  // Bounce at the loop boundaries instead of jumping back. Set at note-on
 	bool pingpongReversed{false}; // Ping-pong is on its way back, against the Source's own direction
 };

@@ -3214,6 +3214,11 @@ void Sound::setNumUnison(int32_t newNum, ModelStackWithSoundFlags* modelStack) {
 				if (sourceEverActive && synthMode != SynthMode::FM && sources[s].oscType == OscType::SAMPLE
 				    && voice->guides[s].audioFileHolder && voice->guides[s].audioFileHolder->audioFile) {
 
+					// Ping-pong only bounces with one unison part (they share the guide), so this note now just loops
+					if (newNum > 1) {
+						voice->guides[s].pingpongAllowed = false;
+					}
+
 					// For samples, set the current play pos for the new unison part, if num unison went up
 					if (newNum > oldNum) {
 

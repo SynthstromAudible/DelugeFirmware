@@ -305,6 +305,9 @@ activenessDetermined:
 		if (oscType == OscType::SAMPLE && guides[s].audioFileHolder) {
 			source->sampleControls.invertReversed = sound.invertReversed; // Copy the temporary flag from the sound
 			guides[s].setupPlaybackBounds(source->sampleControls.isCurrentlyReversed());
+			// Unison parts would each need to bounce at their own moment, but they share this guide, so ping-pong
+			// only bounces with one of them. With more, it just loops
+			guides[s].pingpongAllowed = source->repeatMode == SampleRepeatMode::PINGPONG && sound.numUnison == 1;
 
 			// if (source->repeatMode == SampleRepeatMode::STRETCH) samplesLateHere = 0;
 		}
@@ -620,14 +623,14 @@ void Voice::noteOff(ModelStackWithSoundFlags* modelStack, bool allowReleaseStage
 
 	if (sound.synthMode != SynthMode::FM) {
 		for (int32_t s = 0; s < kNumSources; s++) {
-			if (sound.sources[s].oscType == OscType::SAMPLE) {
+			if (sound.sources[s].oscType == OscType::SAMPLE && guides[s].loopEndPlaybackAtByte) {
 				for (int32_t u = 0; u < sound.numUnison; u++) {
 					if (unisonParts[u].sources[s].active) {
-						VoiceSample* voiceSample = unisonParts[u].sources[s].voiceSample;
-						guides[s].setPingpongReversed(voiceSample->pingpongReversed);
 
-						if (guides[s].loopEndPlaybackAtByte
-						    && !voiceSample->noteOffWhenLoopEndPointExists(this, &guides[s])) {
+						bool success =
+						    unisonParts[u].sources[s].voiceSample->noteOffWhenLoopEndPointExists(this, &guides[s]);
+
+						if (!success) {
 							unisonParts[u].sources[s].unassign(false);
 						}
 					}
@@ -666,7 +669,13 @@ bool Voice::sampleZoneChanged(ModelStackWithSoundFlags* modelStack, int32_t s, M
 	const Source& source = sound.sources[s];
 	Sample* sample = (Sample*)holder->audioFile;
 
+	// Keep a ping-pong that's on its way back going that way. It sees the markers mirrored
+	bool pingpongReversed = guides[s].pingpongReversed;
 	guides[s].setupPlaybackBounds(source.sampleControls.isCurrentlyReversed());
+	guides[s].setPingpongReversed(pingpongReversed);
+	if (pingpongReversed) {
+		markerType = static_cast<MarkerType>(kNumMarkerTypes - 1 - util::to_underlying(markerType));
+	}
 
 	LoopType loopingType = guides[s].getLoopingType(sound.sources[s]);
 
@@ -680,16 +689,9 @@ bool Voice::sampleZoneChanged(ModelStackWithSoundFlags* modelStack, int32_t s, M
 		VoiceUnisonPartSource* voiceUnisonPartSource = &unisonParts[u].sources[s];
 
 		if (voiceUnisonPartSource->active) {
-			VoiceSample* voiceSample = voiceUnisonPartSource->voiceSample;
-			MarkerType markerTypeForPart = markerType;
-			if (voiceSample->pingpongReversed) {
-				guides[s].setPingpongReversed(true);
-				markerTypeForPart = static_cast<MarkerType>(kNumMarkerTypes - 1 - util::to_underlying(markerType));
-			}
-			bool stillActive =
-			    voiceSample->sampleZoneChanged(&guides[s], sample, source.sampleControls.isCurrentlyReversed(),
-			                                   markerTypeForPart, loopingType, getPriorityRating());
-			guides[s].setPingpongReversed(false);
+			bool stillActive = voiceUnisonPartSource->voiceSample->sampleZoneChanged(
+			    &guides[s], sample, source.sampleControls.isCurrentlyReversed(), markerType, loopingType,
+			    getPriorityRating());
 			if (!stillActive) {
 				D_PRINTLN("returned false ---------");
 				voiceUnisonPartSource->unassign(false);
@@ -2095,11 +2097,6 @@ pitchTooHigh:
 				goto instantUnassign;
 			}
 
-			// Ping-pong can't turn a time stretcher around, so that just loops
-			guides[s].pingpongAllowed = sound.sources[s].repeatMode == SampleRepeatMode::PINGPONG
-			                            && timeStretchRatio == kMaxSampleValue && !voiceSample->timeStretcher;
-			guides[s].setPingpongReversed(voiceSample->pingpongReversed);
-
 			// If user unmuted mid-note...
 			bool tryToStartMidNote = voiceSample->pendingSamplesLate;
 			if (tryToStartMidNote) [[unlikely]] {
@@ -2167,7 +2164,7 @@ pitchTooHigh:
 
 					// The cache is recorded in one direction only, and a cached loop would just jump, without the
 					// crossfade
-					if (sound.sources[s].repeatMode == SampleRepeatMode::PINGPONG
+					if (guides[s].pingpongAllowed
 					    || (sound.sources[s].loopCrossfadeMs && loopingType != LoopType::NONE)) {
 						goto dontUseCache;
 					}
@@ -2262,7 +2259,6 @@ dontUseCache: {}
 			    timeStretchRatio, sourceAmplitude, amplitudeIncrement, interpolationBufferSize,
 			    sound.sources[s].sampleControls.interpolationMode, getPriorityRating(),
 			    (sound.sources[s].loopCrossfadeMs * sample->sampleRate) / 1000);
-			voiceSample->pingpongReversed = guides[s].pingpongReversed;
 
 			if (stereoUnison) {
 				if (numChannels == 2) {
