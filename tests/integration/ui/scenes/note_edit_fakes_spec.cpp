@@ -1,7 +1,9 @@
 /// @file
 /// @brief The arrangement fakes of `support/note_edit_fakes.h`: each makes a call and the line it recorded, or the
 ///        vector it answers from, is asserted. The note-editing fakes are asserted beside the ports they stand for
-///        (`note_edits_port_spec`, `note_row_edits_spec`, `note_writes_spec`, `clip_commands_spec`).
+///        (`note_edits_port_spec`, `note_row_edits_spec`, `note_writes_spec`, `clip_commands_spec`,
+///        `note_clipboard_spec`, and `kit_row_gestures_spec`, `clip_quantize_spec` and `clip_transpose_spec` for
+///        `RecordingClipEdits`).
 
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
