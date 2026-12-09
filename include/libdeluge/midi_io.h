@@ -64,6 +64,20 @@ uint8_t deluge_midi_port_count(void) DELUGE_NOEXCEPT;
 /// the port, not by separate ports. [task]
 DelugeMidiPort deluge_midi_usb_port(uint8_t controller, uint8_t device) DELUGE_NOEXCEPT;
 
+/// A received UMP packet and its arrival stamp.
+typedef struct DelugeMidiUmp {
+	/// A whole UMP packet (type 0x1 system, 0x2 MIDI 1.0 voice or 0x3 SysEx7); unused words are 0. The group is the
+	/// USB-MIDI cable number; DIN is group 0.
+	uint32_t words[4];
+	/// The capture stamp of the input that completed it (see `deluge_audio_stamp_to_render_offset`).
+	uint32_t stamp;
+} DelugeMidiUmp;
+
+/// Read up to `max` received packets from `port` into `dst`; returns how many. Non-blocking. The BSP decodes the
+/// port's bytes or USB-MIDI 1.0 packets as it reads: DIN reads at most 12 bytes per call, the app's per-routine
+/// count; USB reads every waiting packet that fits. Ports with nothing connected read 0. [task]
+uint32_t deluge_midi_read_ump(DelugeMidiPort port, DelugeMidiUmp* dst, uint32_t max) DELUGE_NOEXCEPT;
+
 /// Read up to `max` received bytes from `port` into `dst`, filling `*arrival_ticks` with the capture
 /// stamp of the drained batch's arrival (see `deluge_audio_stamp_to_render_offset`), as
 /// deluge_midi_din_read_timed() does per byte. Every message in the batch shares that one stamp.

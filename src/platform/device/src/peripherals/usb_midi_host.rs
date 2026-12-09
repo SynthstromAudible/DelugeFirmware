@@ -13,6 +13,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 const PACKET_BYTES: usize = 4;
 
 static ATTACHED: AtomicBool = AtomicBool::new(false);
+/// Set by every attach or detach, so the next read starts its decoder afresh.
+static DECODER_RESET: AtomicBool = AtomicBool::new(false);
 /// Queued transfers, oldest first; each holds its packets in order.
 static INPUT: Mutex<VecDeque<Vec<[u8; PACKET_BYTES]>>> = Mutex::new(VecDeque::new());
 /// The bytes of the packets the app sent while attached, oldest first.
@@ -30,6 +32,22 @@ pub fn attached() -> bool {
 /// Takes the oldest queued transfer, if any.
 pub fn take_transfer() -> Option<Vec<[u8; PACKET_BYTES]>> {
     lock(&INPUT).pop_front()
+}
+
+/// Takes the oldest queued packet, if any.
+pub fn take_packet() -> Option<[u8; PACKET_BYTES]> {
+    let mut input = lock(&INPUT);
+    let transfer = input.front_mut()?;
+    let packet = transfer.remove(0);
+    if transfer.is_empty() {
+        input.pop_front();
+    }
+    Some(packet)
+}
+
+/// Whether an attach or detach happened since the last call, so the reader's decoder must start afresh.
+pub fn take_decoder_reset() -> bool {
+    DECODER_RESET.swap(false, Ordering::Relaxed)
 }
 
 /// Puts back what a read could not take of a transfer, to be read first next time.
@@ -51,6 +69,7 @@ pub extern "C" fn deluge_host_usb_midi_attach(attached: bool) {
     lock(&INPUT).clear();
     lock(&OUTPUT).clear();
     ATTACHED.store(attached, Ordering::Relaxed);
+    DECODER_RESET.store(true, Ordering::Relaxed);
 }
 
 /// Queues `count` 4-byte USB-MIDI 1.0 event packets at `packets` as one transfer. Ignored while detached.

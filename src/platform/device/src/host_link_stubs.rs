@@ -151,6 +151,73 @@ pub extern "C" fn deluge_midi_read_timed(
     (fit * 4) as u32
 }
 
+/// The host's decoders, one per input: DIN, and the attachable USB-MIDI connection.
+static HOST_DECODERS: crate::peripherals::midi_read::ReaderState<(
+    deluge_midi_wire::DinDecoder,
+    deluge_midi_wire::UsbDecoder,
+)> = crate::peripherals::midi_read::ReaderState::new((
+    deluge_midi_wire::DinDecoder::new(),
+    deluge_midi_wire::UsbDecoder::new(),
+));
+
+/// The next host DIN input byte: a scenario's note script, then a UI script's queued input, else (under `sim`) the
+/// simulator's MIDI input.
+fn host_din_next() -> Option<u8> {
+    let next =
+        crate::audio::host::din_script_read().or_else(crate::peripherals::ui_harness::midi_in_pop);
+    #[cfg(feature = "sim")]
+    let next = next.or_else(|| crate::sim_panel::panel().and_then(|panel| panel.pop_midi_in()));
+    next
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_midi_read_ump(
+    port: DelugeMidiPort,
+    dst: *mut crate::sys::DelugeMidiUmp,
+    max: u32,
+) -> u32 {
+    use crate::peripherals::{midi_read, usb_midi_host};
+    if dst.is_null() || max == 0 {
+        return 0;
+    }
+    // SAFETY: the app passes `max` writable entries at `dst`.
+    let dst = unsafe { core::slice::from_raw_parts_mut(dst, max as usize) };
+    let mut written = 0;
+    let put = |s: deluge_midi_wire::Stamped| {
+        dst[written] = crate::sys::DelugeMidiUmp {
+            words: s.ump.words,
+            stamp: s.stamp,
+        };
+        written += 1;
+    };
+    let now = || crate::audio::capture_stamp::now_for(0);
+    HOST_DECODERS
+        .with(|(din, usb)| match port {
+            0 => midi_read::read_din(
+                din,
+                max as usize,
+                || host_din_next().map(|b| (b, now())),
+                put,
+            ),
+            1 => {
+                if usb_midi_host::take_decoder_reset() {
+                    *usb = deluge_midi_wire::UsbDecoder::new();
+                }
+                if !usb_midi_host::attached() {
+                    return 0;
+                }
+                midi_read::read_usb(
+                    usb,
+                    max as usize,
+                    || usb_midi_host::take_packet().map(|p| (p, now())),
+                    put,
+                )
+            }
+            _ => 0,
+        })
+        .unwrap_or(0) as u32
+}
+
 /// Sends DIN bytes on the host: to the simulator's MIDI out under `sim` when a panel is up, else
 /// kept for specs to take.
 pub(crate) fn host_din_write(bytes: &[u8]) {
@@ -272,6 +339,7 @@ abi_pin!(
     deluge_midi_poll_usb_host_event,
     deluge_midi_port_count,
     deluge_midi_read_timed,
+    deluge_midi_read_ump,
     deluge_midi_service,
     deluge_midi_usb_is_host,
     deluge_midi_usb_peripheral_connected,

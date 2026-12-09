@@ -22,10 +22,16 @@ use core::cell::RefCell;
 use critical_section::Mutex;
 
 use super::midi_packets::TransferReader;
+use super::midi_read::{ReaderState, read_din, read_usb};
+use crate::audio::capture_stamp;
 use crate::sys::{
-    DelugeMidiPort, DelugeUsbHostEvent, DelugeUsbHostEvent_DELUGE_USB_HOST_NONE as USB_HOST_NONE,
+    DelugeMidiPort, DelugeMidiUmp, DelugeUsbHostEvent,
+    DelugeUsbHostEvent_DELUGE_USB_HOST_NONE as USB_HOST_NONE,
 };
+use deluge_midi_wire::{DinDecoder, Stamped, UsbDecoder};
 
+/// The DIN port.
+const DIN_PORT: u8 = 0;
 const USB_PORT_BASE: u8 = 1;
 /// `MAX_NUM_USB_MIDI_DEVICES` from `board_config.h`.
 const MAX_USB_MIDI_DEVICES: u8 = 6;
@@ -38,6 +44,55 @@ const USB_PERIPHERAL_PORT: u8 = USB_PORT_BASE;
 fn widen_ticks(low: u32) -> u64 {
     let now = embassy_time::Instant::now().as_ticks();
     now - u64::from((now as u32).wrapping_sub(low))
+}
+
+/// The DIN and USB peripheral decoders, touched only by `deluge_midi_read_ump` on the app's task.
+static DECODERS: ReaderState<(DinDecoder, UsbDecoder)> =
+    ReaderState::new((DinDecoder::new(), UsbDecoder::new()));
+
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_midi_read_ump(
+    port: DelugeMidiPort,
+    dst: *mut DelugeMidiUmp,
+    max: u32,
+) -> u32 {
+    if dst.is_null() || max == 0 {
+        return 0;
+    }
+    // SAFETY: the app passes `max` writable entries at `dst`.
+    let dst = unsafe { core::slice::from_raw_parts_mut(dst, max as usize) };
+    let mut written = 0;
+    let put = |s: Stamped| {
+        dst[written] = DelugeMidiUmp {
+            words: s.ump.words,
+            stamp: s.stamp,
+        };
+        written += 1;
+    };
+    DECODERS
+        .with(|(din, usb)| match port {
+            DIN_PORT => read_din(
+                din,
+                max as usize,
+                || {
+                    uart::try_read_midi_stamped()
+                        .map(|(b, ticks)| (b, capture_stamp::now_for(ticks)))
+                },
+                put,
+            ),
+            // Each receive takes the class queue's own lock for one packet.
+            USB_PERIPHERAL_PORT if usb_midi::connected() => read_usb(
+                usb,
+                max as usize,
+                || {
+                    usb_midi::try_recv_stamped_packet_from_host()
+                        .map(|(p, ticks)| (p, capture_stamp::now_for(widen_ticks(ticks))))
+                },
+                put,
+            ),
+            _ => 0,
+        })
+        .unwrap_or(0) as u32
 }
 
 /// The USB peripheral port's reader, which returns one transfer per read.
@@ -130,6 +185,7 @@ abi_pin!(
     deluge_midi_poll_usb_host_event,
     deluge_midi_port_count,
     deluge_midi_read_timed,
+    deluge_midi_read_ump,
     deluge_midi_service,
     deluge_midi_usb_is_host,
     deluge_midi_usb_peripheral_connected,

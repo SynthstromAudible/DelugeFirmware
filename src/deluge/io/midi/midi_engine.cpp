@@ -31,7 +31,8 @@
 #include "libdeluge/storage_busy.h"
 #include "libdeluge/system.h"
 #include "mem_functions.h"
-#include "midi/usb_event.h" // deluge_midi protocol lib: USB-MIDI event-packet decode
+#include "midi/ump.h"
+#include "midi/usb_event.h" // deluge_midi protocol lib: USB-MIDI event packets for output
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
 #include "processing/engines/audio_engine.h"
@@ -40,6 +41,7 @@
 #include "util/notify.h"
 #include "util/output_trace.h"
 #include <algorithm>
+#include <array>
 #include <utility>
 
 using deluge::midi::Kind;
@@ -61,8 +63,6 @@ volatile uint32_t usbLock = 0;
 PLACE_SDRAM_DATA MidiEngine midiEngine{};
 
 MidiEngine::MidiEngine() {
-	numSerialMidiInput = 0;
-	currentlyReceivingSysExSerial = false;
 	midiThru = false;
 	for (auto& midiChannelType : midiFollowChannelType) {
 		midiChannelType.clear();
@@ -247,137 +247,35 @@ void MidiEngine::sendSerialMidi(Message message) {
 	(void)deluge_out_midi_at(DELUGE_MIDI_DIN, bytes, messageLength, outputStamp_);
 }
 
-bool MidiEngine::checkIncomingSerialMidi() {
+namespace {
+/// Packets read per port per routine: four full USB transfers, above the one transfer per routine the app once read.
+constexpr uint32_t kPacketsPerRead = 64;
+/// One read's packets, at file scope so the MIDI routine's stack stays as it was.
+std::array<DelugeMidiUmp, kPacketsPerRead> receivedPackets;
+} // namespace
 
-	uint8_t thisSerialByte;
-	uint32_t arrivalTime;
-	if (deluge_midi_din_read_timed(&thisSerialByte, &arrivalTime)) {
-		uint32_t* timer = &arrivalTime;
-		// D_PRINTLN((uint32_t)thisSerialByte);
-		MIDICable& cable = MIDIDeviceManager::dinMIDIPorts;
-
-		// If this is a status byte, then we have to store it as the first byte.
-		if (thisSerialByte & 0x80) {
-
-			switch (thisSerialByte) {
-
-			// If it's a realtime message, we have to obey it right now, separately from any other message it was
-			// inserted into the middle of
-			case 0xF8 ... 0xFF:
-				midiMessageReceived(cable, Message::from_status(thisSerialByte, 0, 0), timer);
-				return true;
-
-			// Or if it's a SysEx start...
-			case 0xF0:
-				currentlyReceivingSysExSerial = true;
-				D_PRINTLN("Sysex start");
-				cable.incomingSysexBuffer[0] = thisSerialByte;
-				cable.incomingSysexPos = 1;
-				// numSerialMidiInput = 0; // This would throw away any running status stuff...
-				return true;
-			}
-
-			// If we didn't return for any of those, then it's just a regular old status message (or Sysex stop
-			// message). All these will end any ongoing SysEx
-
-			// If it was a Sysex stop, that's all we need to do
-			if (thisSerialByte == 0xF7) {
-				D_PRINTLN("Sysex end");
-				if (currentlyReceivingSysExSerial) {
-					currentlyReceivingSysExSerial = false;
-					if (cable.incomingSysexPos < sizeof cable.incomingSysexBuffer) {
-						cable.incomingSysexBuffer[cable.incomingSysexPos++] = thisSerialByte;
-						midiSysexReceived(cable, cable.incomingSysexBuffer, cable.incomingSysexPos);
-					}
-				}
-				return true;
-			}
-
-			currentlyReceivingSysExSerial = false;
-			numSerialMidiInput = 0;
+void MidiEngine::receivePacket(MIDICable& cable, const DelugeMidiUmp& packet) {
+	const deluge::midi::Ump ump{.words = {packet.words[0], packet.words[1], packet.words[2], packet.words[3]}};
+	if (ump.type() == deluge::midi::UmpType::Data64) {
+		if (const auto sysex = cable.incomingSysex.push(ump)) {
+			midiSysexReceived(cable, sysex->data(), static_cast<int32_t>(sysex->size()));
 		}
-
-		// If not a status byte...
-		else {
-			// If we're currently receiving a SysEx, don't throw it away
-			if (currentlyReceivingSysExSerial) {
-				// TODO: allocate a GMA buffer to some bigger size
-				if (cable.incomingSysexPos < sizeof cable.incomingSysexBuffer) {
-					cable.incomingSysexBuffer[cable.incomingSysexPos++] = thisSerialByte;
-				}
-				D_PRINTLN("Sysex:  %d", thisSerialByte);
-				return true;
-			}
-
-			// Ensure that we're not writing to the first byte of the buffer
-			if (numSerialMidiInput == 0) {
-				return true;
-			}
-		}
-
-		serialMidiInput[numSerialMidiInput] = thisSerialByte;
-		numSerialMidiInput++;
-
-		// If we've received the whole MIDI message, deal with it
-		if (deluge::midi::bytes_per_status(serialMidiInput[0]) == numSerialMidiInput) {
-			midiMessageReceived(MIDIDeviceManager::dinMIDIPorts,
-			                    Message::from_status(serialMidiInput[0], serialMidiInput[1], serialMidiInput[2]),
-			                    timer);
-
-			// If message was more than 1 byte long, and was a voice or mode message, then allow for running status
-			if (numSerialMidiInput > 1 && ((serialMidiInput[0] & 0xF0) != 0xF0)) {
-				numSerialMidiInput = 1;
-			}
-			else {
-				numSerialMidiInput = 0;
-			}
-		}
-		return true;
+		return;
 	}
-	return false;
+	if (const auto message = deluge::midi::from_ump(ump)) {
+		uint32_t stamp = packet.stamp;
+		midiMessageReceived(cable, *message, &stamp);
+	}
+}
+
+void MidiEngine::checkIncomingDinMidi() {
+	const uint32_t count = deluge_midi_read_ump(DELUGE_MIDI_DIN, receivedPackets.data(), receivedPackets.size());
+	for (uint32_t i = 0; i < count; i++) {
+		receivePacket(MIDIDeviceManager::dinMIDIPorts, receivedPackets[i]);
+	}
 }
 
 uint8_t usbCurrentlyInitialized = false;
-
-void MidiEngine::checkIncomingUsbSysex(uint8_t const* msg, int32_t ip, int32_t d, int32_t cableIdx) {
-	ConnectedUSBMIDIDevice* connected = &connectedUSBMIDIDevices[ip][d];
-	if (cableIdx > connectedUSBMIDIDevices[ip][d].maxPortConnected) {
-		// fallback to cable 0 since we don't support more than one port on hosted devices yet
-		cableIdx = 0;
-	}
-	MIDICable& cable = *connectedUSBMIDIDevices[ip][d].cable[cableIdx];
-
-	uint8_t statusType = msg[0] & 15;
-	int32_t to_read = 0;
-	bool will_end = false;
-	if (statusType == 0x4) {
-		// sysex start or continue
-		if (msg[1] == 0xf0) {
-			cable.incomingSysexPos = 0;
-		}
-		to_read = 3;
-	}
-	else if (statusType >= 0x5 && statusType <= 0x7) {
-		to_read = statusType - 0x4; // read between 1-3 bytes
-		will_end = true;
-	}
-
-	for (int32_t i = 0; i < to_read; i++) {
-		if (cable.incomingSysexPos >= sizeof(cable.incomingSysexBuffer)) {
-			// TODO: allocate a GMA buffer to some bigger size
-			cable.incomingSysexPos = 0;
-			return; // bail out
-		}
-		cable.incomingSysexBuffer[cable.incomingSysexPos++] = msg[i + 1];
-	}
-
-	if (will_end) {
-		if (cable.incomingSysexBuffer[0] == 0xf0) {
-			midiSysexReceived(cable, cable.incomingSysexBuffer, cable.incomingSysexPos);
-		}
-		cable.incomingSysexPos = 0;
-	}
-}
 
 bool developerSysexCodeReceived = false;
 
@@ -474,18 +372,9 @@ void MidiEngine::check_incoming_usb() {
 }
 
 void MidiEngine::checkIncomingUsbMidi() {
-
-	if (!usbCurrentlyInitialized
-	    || deluge_storage_fs_busy()) { // hack to avoid SysEx handlers clashing with other sd-card activity.
-		// D_PRINTLN("checkIncomingUsbMidi seeing sd_busy()"); -- left commented out on purpose. This is
-		// the "midi routine" task, scheduled at a 0.001s target / 0.0005s backoff (deluge.cpp:544-545),
-		// i.e. close to 1kHz -- and ENABLE_TEXT_OUTPUT is on for Debug/RelWithDebInfo (CMakeLists.txt),
-		// the config that actually gets flashed. Restoring this line, even briefly, emitted on the order
-		// of 1-2k formatted UART lines/sec during a song load or streaming burst, and the resulting UART
-		// backpressure stalled the very routine this branch exists to defer. sd_busy() is true for one
-		// filesystem operation at a time, but a load issues them back to back, so it reads true on most
-		// ticks across the whole load. Re-add it only rate-limited (e.g. on a false->true transition, or the
-		// first N occurrences) if this needs to come back.
+	// Input flows while the card is busy: the file-access SysEx handler waits for the card itself
+	// (smSysex::handleNextSysEx).
+	if (!usbCurrentlyInitialized) {
 		return;
 	}
 	check_incoming_usb();
@@ -506,50 +395,19 @@ void MidiEngine::checkIncomingUsbMidi() {
 		int32_t numDevicesNow = aPeripheral ? 1 : MAX_NUM_USB_MIDI_DEVICES;
 
 		for (int32_t d = 0; d < numDevicesNow; d++) {
-			if (!connectedUSBMIDIDevices[ip][d].cable[0]) {
+			ConnectedUSBMIDIDevice& device = connectedUSBMIDIDevices[ip][d];
+			if (!device.cable[0]) {
 				continue;
 			}
-
-			// Drain whole 4-byte event packets from the device's port into a local
-			// buffer (one bulk transfer holds at most 64 bytes). The BSP (re)arms
-			// its own receive transfers as part of the read; each read returns one
-			// transfer, whose capture stamp covers all its packets.
-			uint8_t received[64];
-			uint32_t rxTicks = 0;
-			uint32_t bytesReceivedHere =
-			    deluge_midi_read_timed(connectedUSBMIDIDevices[ip][d].port, received, sizeof received, &rxTicks);
-
-			// Decode each 4-byte USB-MIDI event packet with the deluge_midi lib.
-			for (uint32_t off = 0; off + 4 <= bytesReceivedHere; off += 4) {
-				deluge::midi::UsbEventPacket packet{
-				    .header = received[off],
-				    .status = received[off + 1],
-				    .data1 = received[off + 2],
-				    .data2 = received[off + 3],
-				};
-
-				std::optional<deluge::midi::DecodedEvent> event = deluge::midi::decode_event(packet);
-				if (!event) {
-					// decode_event rejects SysEx fragments and corrupt frames alike. A
-					// CIN of 2/3 (system common) or >= 8 (voice) only fails here on a
-					// high data bit — a transmission error — so abandon the rest of the
-					// frame, as before. Everything else (SysEx start/continue/end, or
-					// reserved CINs) goes to the streaming SysEx parser.
-					uint8_t cin = packet.code_index_number();
-					if (cin == 0x02 || cin == 0x03 || cin >= 0x08) {
-						break;
-					}
-					checkIncomingUsbSysex(received + off, ip, d, packet.cable());
+			const uint32_t count = deluge_midi_read_ump(device.port, receivedPackets.data(), receivedPackets.size());
+			for (uint32_t i = 0; i < count; i++) {
+				const uint8_t group = (receivedPackets[i].words[0] >> 24) & 0x0F;
+				// A cable this connection lacks is dropped, not moved to another cable.
+				if (group > device.maxPortConnected || group >= std::size(device.cable)
+				    || device.cable[group] == nullptr) {
 					continue;
 				}
-
-				// select appropriate device based on the cable number
-				uint8_t cable = event->cable;
-				if (cable > connectedUSBMIDIDevices[ip][d].maxPortConnected) {
-					// fallback to cable 0 since we don't support more than one port on hosted devices yet
-					cable = 0;
-				}
-				midiMessageReceived(*connectedUSBMIDIDevices[ip][d].cable[cable], event->message, &rxTicks);
+				receivePacket(*device.cable[group], receivedPackets[i]);
 			}
 		}
 	}

@@ -6,7 +6,9 @@
 use std::collections::VecDeque;
 
 use deluge_midi_wire::{DinDecoder, Stamped, UsbDecoder};
-use deluge_platform_device::peripherals::midi_read::{DIN_BYTES_PER_READ, read_din, read_usb};
+use deluge_platform_device::peripherals::midi_read::{
+    DIN_BYTES_PER_READ, ReaderState, read_din, read_usb,
+};
 
 fn din(decoder: &mut DinDecoder, room: usize, source: &mut VecDeque<(u8, u32)>) -> Vec<Stamped> {
     let mut out = Vec::new();
@@ -99,4 +101,15 @@ fn usb_stops_at_room() {
     assert_eq!(usb(&mut decoder, 64, &mut source).len(), 63);
     assert_eq!(usb(&mut decoder, 64, &mut source).len(), 37);
     assert!(source.is_empty());
+}
+
+#[test]
+fn reader_state_refuses_an_overlapping_reader() {
+    let state = ReaderState::new(0u32);
+    let inner = state.with(|n| {
+        *n += 1;
+        state.with(|n| *n += 1)
+    });
+    assert_eq!(inner, Some(None));
+    assert_eq!(state.with(|n| *n), Some(1));
 }
