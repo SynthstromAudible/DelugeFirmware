@@ -1698,9 +1698,9 @@ level = "unit"
 runner = "cargo"
 kind = "unit"
 status = "gate"
-gates = "every #[test] in the core libraries: the allocator, the resource manager, the sample crates and the build identity"
-areas = ["platform", "storage"]
-run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity"]
+gates = "every #[test] in the core libraries: the allocator, the resource manager, the sample crates, the build identity and the MIDI wire layer"
+areas = ["platform", "storage", "model"]
+run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "deluge_midi_wire", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity"]
 junit = "${CARGO_TARGET_DIR}/nextest/ci/junit.xml"
 requires = ["cargo", "cargo-nextest"]
 tier = "pr"
@@ -2807,7 +2807,7 @@ paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
          "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**",
          "tests/unit/project/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",
-         "tests/fixtures/midi-devices/**"]
+         "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**"]
 [area.synth]
 paths = ["src/synth/**", "src/arp/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",
          "src/deluge/modulation/**", "tests/unit/instruments/**", "tests/unit/plugin/**",

@@ -1348,6 +1348,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "deluge_midi_wire"
+version = "0.1.0"
+
+[[package]]
 name = "deluge_platform_build_identity"
 version = "0.1.0"
 

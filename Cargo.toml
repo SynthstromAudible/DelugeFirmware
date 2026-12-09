@@ -34,6 +34,7 @@
 resolver = "2"
 members = [
     "src/base/alloc",
+    "src/midi/wire",
     "src/storage/resource",
     "src/storage/stream",
     "src/storage/sample/convert",

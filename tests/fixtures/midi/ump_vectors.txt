@@ -1,0 +1,90 @@
+# UMP layout vectors, shared by the Rust crate deluge_midi_wire (src/midi/wire/tests/ump_vectors.rs) and the C++
+# deluge::midi::Ump (tests/unit/midi/ump_spec.cpp). Both must pass every line, so the two layouts cannot drift.
+# Fields are hex. '#' starts a comment.
+#   to <kind> <channel> <data1> <data2> <group> => <word0>|none
+#       a message (kind: the status with its channel bits clear; channel unmasked) to its packet
+#   from <word0> => <status> <data1> <data2>|none
+#       a packet to the message it carries
+
+# A voice message in a type 0x2 packet, with its group
+to 90 05 3C 64 03 => 23953C64
+# System messages in type 0x1 packets
+to F8 00 00 00 00 => 10F80000
+to F2 00 68 07 00 => 10F26807
+# A 2-byte message's unused data byte is 0
+to C0 01 05 00 00 => 20C10500
+# The stale data bytes of a 1-byte message are dropped
+to F6 00 12 34 00 => 10F60000
+# The channel, the data bytes and the group are masked
+to 90 11 BC FF 13 => 23913C7F
+# SysEx start and end, and the undefined system bytes, have no packet
+to F0 00 00 00 00 => none
+to F4 00 00 00 00 => none
+to F5 00 00 00 00 => none
+to F7 00 00 00 00 => none
+to F9 00 00 00 00 => none
+to FD 00 00 00 00 => none
+
+# Packets that carry no message: a SysEx7 packet, a MIDI 2.0 packet, an undefined system byte, a system status in a
+# voice packet, a data byte as a voice status
+from 30000000 => none
+from 40903C00 => none
+from 10F40000 => none
+from 20F80000 => none
+from 207F0000 => none
+# A data byte with the high bit set is a corrupt packet
+from 2090FF40 => none
+from 209040FF => none
+# Unused data bytes read as 0
+from 10F81234 => F8 00 00
+from 20C10577 => C1 05 00
+
+# Every message the firmware's factories build, both ways, at groups 0 and F
+to 90 05 3C 64 00 => 20953C64  # note_on
+from 20953C64 => 95 3C 64
+to 90 05 3C 64 0F => 2F953C64  # note_on
+from 2F953C64 => 95 3C 64
+to 80 05 3C 40 00 => 20853C40  # note_off
+from 20853C40 => 85 3C 40
+to 80 05 3C 40 0F => 2F853C40  # note_off
+from 2F853C40 => 85 3C 40
+to A0 01 3C 09 00 => 20A13C09  # poly_aftertouch
+from 20A13C09 => A1 3C 09
+to A0 01 3C 09 0F => 2FA13C09  # poly_aftertouch
+from 2FA13C09 => A1 3C 09
+to B0 09 4A 20 00 => 20B94A20  # control_change
+from 20B94A20 => B9 4A 20
+to B0 09 4A 20 0F => 2FB94A20  # control_change
+from 2FB94A20 => B9 4A 20
+to C0 01 05 00 00 => 20C10500  # program_change
+from 20C10500 => C1 05 00
+to C0 01 05 00 0F => 2FC10500  # program_change
+from 2FC10500 => C1 05 00
+to D0 02 07 00 00 => 20D20700  # channel_aftertouch
+from 20D20700 => D2 07 00
+to D0 02 07 00 0F => 2FD20700  # channel_aftertouch
+from 2FD20700 => D2 07 00
+to E0 03 01 40 00 => 20E30140  # pitch_bend
+from 20E30140 => E3 01 40
+to E0 03 01 40 0F => 2FE30140  # pitch_bend
+from 2FE30140 => E3 01 40
+to F8 00 00 00 00 => 10F80000  # clock
+from 10F80000 => F8 00 00
+to F8 00 00 00 0F => 1FF80000  # clock
+from 1FF80000 => F8 00 00
+to FA 00 00 00 00 => 10FA0000  # start
+from 10FA0000 => FA 00 00
+to FA 00 00 00 0F => 1FFA0000  # start
+from 1FFA0000 => FA 00 00
+to FB 00 00 00 00 => 10FB0000  # continue
+from 10FB0000 => FB 00 00
+to FB 00 00 00 0F => 1FFB0000  # continue
+from 1FFB0000 => FB 00 00
+to FC 00 00 00 00 => 10FC0000  # stop
+from 10FC0000 => FC 00 00
+to FC 00 00 00 0F => 1FFC0000  # stop
+from 1FFC0000 => FC 00 00
+to F2 00 68 07 00 => 10F26807  # song_position
+from 10F26807 => F2 68 07
+to F2 00 68 07 0F => 1FF26807  # song_position
+from 1FF26807 => F2 68 07
