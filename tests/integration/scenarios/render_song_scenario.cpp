@@ -72,6 +72,9 @@
 ///     preview=<n> late_binds=<n>`: render reads of a manager, the sum and each site's (deluge::players::
 ///     ManagerReadSite); a failure on any site in kMustBeZero.
 ///   - `RS-PLAYER-ROOM misses=<n>`: row sets a clip player's bind had no room for; a failure on any.
+///   - `RS-ADDRESS-INDEX render_lookups=<n> splits=<n>`: address lookups the render made, and lane lookups whose
+///   address
+///     named another collection than the lane's (deluge::players::AddressIndex); a failure on any.
 ///   - `RS-PLAYER-BINDINGS stale=<n>`: blocks in which a player played other sets than its instance renders from with
 ///     no event announced, the walk playBlock no longer makes (host); a failure on any.
 ///   - `RS-STUTTER block=<b> begin|end owner=<o>` and `RS-STUTTER block=<b> rate=<v> owner=<o>`: a stutter begun or
@@ -166,6 +169,7 @@
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/address_index.h"
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"
 #include "processing/players/reaction_counts.h"
@@ -1840,6 +1844,11 @@ void report() {
 	}
 	printf("RS-PLAYER-BINDINGS stale=%u\n", deluge::players::playerStaleBindings);
 	printf("RS-PLAYER-ROOM misses=%u\n", deluge::players::playerRoomMisses);
+	printf("RS-ADDRESS-INDEX render_lookups=%u splits=%u\n", deluge::players::addressIndexRenderLookups,
+	       deluge::players::addressIndexSplits);
+	if (deluge::players::addressIndexRenderLookups != 0 || deluge::players::addressIndexSplits != 0) {
+		g_report.fail("ADDRESS-INDEX the render looked up an address, or a lane's address named another collection");
+	}
 	if (deluge::players::playerRoomMisses != 0) {
 		g_report.fail("PLAYER-ROOM a clip player's bind found no room for a row's set");
 	}

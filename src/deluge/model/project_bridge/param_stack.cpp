@@ -44,6 +44,7 @@
 #include "processing/sound/sound_instrument.h"
 
 #include <initializer_list>
+#include <utility>
 
 namespace deluge::bridge {
 
@@ -404,6 +405,30 @@ std::optional<LaneTarget> lane_at(::Song& song, const project::ParamAddress& add
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	const OwnerStack owner = ownerStackAt(song, address, memory);
 	return lane_of(owner, paramInOwner(owner, address, false, false), address);
+}
+
+std::optional<OwnerLane> owner_lane_at(::Song& song, const project::ParamAddress& address) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	const OwnerStack found = ownerOrBackedStack(song, address, memory);
+	if (found.stack == nullptr) {
+		return std::nullopt;
+	}
+	return OwnerLane{.lane = LaneTarget{.address = address,
+	                                    .song = found.stack->song,
+	                                    .timeline = found.stack->getTimelineCounterAllowNull(),
+	                                    .note_row_id = found.stack->noteRowId,
+	                                    .note_row = found.stack->getNoteRowAllowNull(),
+	                                    .owner = found.owner,
+	                                    .manager = found.stack->paramManager},
+	                 .holder = std::to_underlying(found.holder)};
+}
+
+std::optional<LaneTarget> lane_in(const OwnerLane& owner, const project::ParamAddress& address) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	const OwnerStack found{.stack = owner_stack_of(owner.lane, memory),
+	                       .holder = static_cast<Holder>(owner.holder),
+	                       .owner = owner.lane.owner};
+	return lane_of(found, paramInOwner(found, address, false, false), address);
 }
 
 std::optional<LaneTarget> lane_for_write(::Song& song, project::ParamAddress& address) {

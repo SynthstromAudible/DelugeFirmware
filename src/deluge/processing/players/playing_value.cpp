@@ -22,6 +22,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
+#include "processing/players/address_index.h"
 #include "processing/players/binding.h"
 #include "project/param_edit.h"
 
@@ -33,8 +34,41 @@ std::optional<int32_t> playingValue(const ParamCollection& collection, int32_t k
 }
 
 PLACE_SDRAM_TEXT std::optional<int32_t> playingValue(::Song& song, const project::ParamAddress& address) {
-	const std::optional<bridge::LaneTarget> lane = bridge::lane_at(song, address);
+	const std::optional<bridge::LaneTarget> lane = AddressIndex::instance().lane(song, address);
 	return lane && lane->collection != nullptr ? playingValue(*lane->collection, lane->param_id) : std::nullopt;
+}
+
+PLACE_SDRAM_TEXT int32_t shownValue(::Song& song, const project::ParamAddress& address) {
+	const std::optional<bridge::LaneTarget> lane = AddressIndex::instance().lane(song, address);
+	return lane && lane->collection != nullptr ? shownValue(*lane->collection, lane->param_id) : 0;
+}
+
+PLACE_SDRAM_TEXT ParamCollection* collectionByAddress(const bridge::LaneTarget& lane) {
+	if (!lane.address || lane.song == nullptr) {
+		return lane.collection;
+	}
+	ParamCollection* found = AddressIndex::instance().find(*lane.song, *lane.address);
+#ifdef DELUGE_HOST
+	if (found != lane.collection) {
+		addressIndexSplits++;
+	}
+#endif
+	return found;
+}
+
+PLACE_SDRAM_TEXT int32_t shownValue(const bridge::LaneTarget& lane) {
+	ParamCollection* collection = collectionByAddress(lane);
+	return collection != nullptr ? shownValue(*collection, lane.param_id) : 0;
+}
+
+PLACE_SDRAM_TEXT std::optional<bool> playingOverride(const bridge::LaneTarget& lane) {
+	ParamCollection* collection = collectionByAddress(lane);
+	return collection != nullptr ? playingOverride(*collection, lane.param_id) : std::nullopt;
+}
+
+PLACE_SDRAM_TEXT std::optional<bool> playingOverride(::Song& song, const project::ParamAddress& address) {
+	const std::optional<bridge::LaneTarget> lane = AddressIndex::instance().lane(song, address);
+	return lane && lane->collection != nullptr ? playingOverride(*lane->collection, lane->param_id) : std::nullopt;
 }
 
 namespace {

@@ -17,9 +17,16 @@
 
 #pragma once
 
+#include "project/param_address.h"
+
 #include <cstdint>
 
 class ParamCollection;
+class Song;
+
+namespace deluge::bridge {
+struct LaneTarget;
+}
 
 namespace deluge::players {
 
@@ -48,5 +55,12 @@ struct PlayerCommand {
 ///        Nothing when no player reads it.
 void postPlayed(ParamCollection& collection, int32_t key, PlayerCommand::Kind kind, int32_t value,
                 uint32_t overriding = 0, bool keeps_interpolation = false);
+/// @brief [interaction] As postPlayed() for the lane at @p address in @p song (found through the AddressIndex); nothing
+///        where @p song holds no such lane.
+void postPlayed(::Song& song, const project::ParamAddress& address, PlayerCommand::Kind kind, int32_t value,
+                uint32_t overriding = 0, bool keeps_interpolation = false);
+/// @brief [interaction] As postPlayed() for @p lane: by its address where it has one, else by its collection.
+void postPlayed(const bridge::LaneTarget& lane, PlayerCommand::Kind kind, int32_t value, uint32_t overriding = 0,
+                bool keeps_interpolation = false);
 
 } // namespace deluge::players

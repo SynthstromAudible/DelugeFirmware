@@ -95,6 +95,7 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/players/address_index.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
@@ -1326,6 +1327,7 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 	if (drum->docDrum_ != nullptr) {
 		return;
 	}
+	deluge::players::AddressIndex::instance().mark_stale(); // a drum with its id now: an address may name it
 	// Outside this song's own read, an id another drum's record already holds (a preset that carries drum ids) is not
 	// this drum's: it gets one of its own, so two drums never share a record. The song's read keeps its file's ids,
 	// except a second drum the file names with one id (a song saved while two drums shared a record).
@@ -1429,6 +1431,7 @@ void Song::adoptOutput(Output* output) {
 	if (output->docOutput_ != nullptr) {
 		return;
 	}
+	deluge::players::AddressIndex::instance().mark_stale(); // an output with its id now: an address may name it
 	// Outside this song's own read, an id another output's record already holds (a preset file that names one, which
 	// only a song's own outputs should) is not this output's: it gets one of its own, so two outputs never share a
 	// record. The song's read keeps its file's ids, except a second output the file names with one id (a song saved
@@ -4809,6 +4812,18 @@ bool Song::arrangementHasAnyClipInstances() {
 	return false;
 }
 
+namespace {
+/// Lane @p p of @p song's own unpatched set @p params, by its address (the song's).
+deluge::bridge::LaneTarget songLane(Song& song, UnpatchedParamSet& params, int32_t p) {
+	return {.address = deluge::project::ParamAddress::of(
+	            deluge::project::OwnerId::song(),
+	            {deluge::project::ParamSpace::ENGINE, deluge::bridge::paramIdOf(params.getParamKind(), p)}),
+	        .song = &song,
+	        .collection = &params,
+	        .param_id = p};
+}
+} // namespace
+
 void Song::setParamsInAutomationMode(bool newState) {
 
 	if (runtimeView.paramsInAutomationMode == newState) {
@@ -4824,7 +4839,7 @@ void Song::setParamsInAutomationMode(bool newState) {
 
 		// Back up the unautomated values
 		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
-			live.unautomated_param_values[p] = deluge::players::shownValue(*unpatchedParams, p); // what plays
+			live.unautomated_param_values[p] = deluge::players::shownValue(songLane(*this, *unpatchedParams, p));
 		}
 	}
 
@@ -4835,7 +4850,8 @@ void Song::setParamsInAutomationMode(bool newState) {
 		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
 			if (unpatchedParams->params[p].isAutomated(*unpatchedParams->docForParam(p))) {
 				// where the song's player plays it, as an interaction write reaches it
-				deluge::players::postPlayed(*unpatchedParams, p, deluge::players::PlayerCommand::Kind::TEMPORARY,
+				deluge::players::postPlayed(songLane(*this, *unpatchedParams, p),
+				                            deluge::players::PlayerCommand::Kind::TEMPORARY,
 				                            live.unautomated_param_values[p]);
 			}
 		}

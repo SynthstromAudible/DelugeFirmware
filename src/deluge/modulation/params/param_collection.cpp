@@ -113,6 +113,7 @@ void ParamCollection::forEachLaneAppended(
 }
 
 ParamCollection::~ParamCollection() {
+	noteSetChanged(); // a set gone: what an address resolves to may have moved (players::AddressIndex)
 	deluge::modulation::dropWorkingCopies(*this);
 	deluge::modulation::LanePublication::gone(*this);
 }

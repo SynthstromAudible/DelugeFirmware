@@ -49,8 +49,7 @@ void commonEffects(const bridge::LaneTarget& lane, const LaneChange& change) {
 	// read sees it
 	const bool currentValueChanged = change.before != change.after;
 	if (collection.binding() != nullptr && currentValueChanged && !memory::onRenderTier()) {
-		players::postPlayed(collection, lane.param_id, players::PlayerCommand::Kind::TEMPORARY, change.after, 0,
-		                    change.keeps_interpolation);
+		players::postPlayed(lane, players::PlayerCommand::Kind::TEMPORARY, change.after, 0, change.keeps_interpolation);
 	}
 	if (currentValueChanged || change.automation_changed) {
 		lane.manager->notifyParamModifiedInSomeWay(lane, currentValueChanged, change.automation_changed,
