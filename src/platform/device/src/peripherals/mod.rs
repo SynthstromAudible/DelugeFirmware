@@ -13,6 +13,7 @@ pub(crate) mod flash;
 #[cfg(target_os = "none")]
 pub(crate) mod midi;
 pub mod midi_packets;
+pub mod midi_read;
 pub mod rig_harness;
 #[cfg(target_os = "none")]
 pub(crate) mod signals;
