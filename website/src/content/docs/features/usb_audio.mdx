@@ -175,7 +175,8 @@ A track sent to a bus has its own volume, pan and effects, but not the song's ef
 the same as when recording the song's mix. A few more things to know:
 
 - A routed track's reverb send still goes to the Deluge's reverb, which is in the main mix. So the track arrives on
-  its bus dry, and its reverb arrives on channels 1/2.
+  its bus dry, and its reverb arrives on channels 1/2 - unless the reverb send goes to the computer too (see
+  [Reverb in your DAW](#reverb-in-your-daw)).
 - A routed track isn't heard from the Deluge's own outputs. To hear it, monitor its channels in your DAW, or send them
   back to the Deluge.
 - A routed track isn't in resampling or recordings of the Deluge's mix or output.
@@ -183,6 +184,31 @@ the same as when recording the song's mix. A few more things to know:
 - Songs remember each track's bus even in stereo mode, where it has no effect.
 - On Windows, multitrack shows up as an ordinary 8-channel (7.1) input and a 4-channel (quadraphonic) output. The
   channels are really the stereo pairs above, whatever Windows calls them.
+
+## Reverb in your DAW
+
+In multitrack mode, the song menu's `REVERB SEND TO` (`RSND` on 7SEG) chooses where the reverb send goes - the sum
+of every track's reverb amount, and the song's own. It's only in the menu while the Deluge is in multitrack mode, and
+it's saved with the song:
+
+- **`INTERNAL`** (the default, `INT`): into the Deluge's own reverb, as usual.
+- **`USB 3/4`**, **`USB 5/6`** or **`USB 7/8`** (`U34`, `U56`, `U78`), or **`USB 3`** to **`USB 8`** (`U3` to `U8`):
+  to that pair of channels or that one channel, mixed with any tracks routed there. Channels 1/2 still carry the main
+  mix, without reverb.
+
+Sent to the computer, it's the send itself, before any reverb, for a reverb in your DAW - put one on that channel,
+fully wet. The send is mono, so a pair gets it on both channels. The Deluge's own reverb doesn't run at all, so its
+`REVERB` settings and reverb sidechain (ducking) have no effect until it's back on `INTERNAL`. A track with its reverb
+amount at maximum, at the song's default volume, sends at the level its own sound would arrive at on a track bus in
+mono; the song's volume turns the send up and down too.
+
+To hear your DAW's reverb from the Deluge, play it back to the Deluge over USB with `SETTINGS > USB AUDIO > INPUT` on.
+
+A few more things to know:
+
+- Stem export always uses the Deluge's own reverb, wherever the send is set to go.
+- In stereo mode, or with USB audio off, the reverb send always goes into the Deluge's own reverb. Songs remember the
+  setting for when the Deluge is back in multitrack mode.
 
 ## Latency
 

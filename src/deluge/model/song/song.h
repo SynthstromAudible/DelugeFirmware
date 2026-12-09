@@ -437,6 +437,9 @@ public:
 	int32_t reverbSidechainAttack;
 	int32_t reverbSidechainRelease;
 	SyncLevel reverbSidechainSync;
+	// Where the reverb send bus goes: the Deluge's own reverb, or out to a multitrack USB bus or channel, numbered as a
+	// track's USB routing. Kept whether or not this USB session is multitrack
+	uint8_t reverbSendUSBRouting = 0;
 
 	// START ~ new Automation Arranger View Variables
 	int32_t lastSelectedParamID; // last selected Parameter to be edited in Automation Arranger View

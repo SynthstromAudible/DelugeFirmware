@@ -191,13 +191,16 @@
   "__subsection_02_05_songThresholdRecordingSubmenu": "Subsection: Threshold Recording",
   "songThresholdRecordingSubmenu": "c1.3",
 
-  "__subsection_02_06_configureSongMacrosMenu": "Subsection: Configure Macros",
+  "__subsection_02_06_reverbSendUSBMenu": "Subsection: Reverb send to (multitrack USB only)",
+  "reverbSendUSBMenu": "c1.4",
+
+  "__subsection_02_07_configureSongMacrosMenu": "Subsection: Configure Macros",
   "configureSongMacrosMenu": "c1.2",
 
-  "__subsection_02_07_midiLearnMenu": "Subsection: Midi Learn",
+  "__subsection_02_08_midiLearnMenu": "Subsection: Midi Learn",
   "midiLearnMenu": "c1.3",
 
-  "__subsection_02_08_stemExportMenu": "Subsection: Export Audio",
+  "__subsection_02_09_stemExportMenu": "Subsection: Export Audio",
   "stemExportMenu": "c1.2",
   "startStemExportMenu": "c1.2",
   "configureStemExportMenu": "c1.2",

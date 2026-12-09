@@ -140,7 +140,7 @@ bool multitrackActive();
  * Multitrack's track buses. Channels 1/2 to the host are the usual output (outputSource); 3/4, 5/6 and 7/8 are buses 1
  * to 3, which tracks can be routed to (Output::getUSBBus()). A routed track is rendered into its bus instead of the
  * main mix, at the same level - before the song's FX and volume. Its reverb send still goes to the Deluge's reverb, in
- * the main mix.
+ * the main mix - unless the song's reverb send is routed to a bus too (see kReverbSendShift).
  */
 constexpr uint8_t kNumTrackBuses = 3;
 
@@ -161,8 +161,24 @@ constexpr bool isMonoRouting(uint8_t routing) {
 /// not while exporting stems, which need every track
 extern bool routingToTrackBuses;
 
+/*
+ * Where the song's reverb send bus goes (Song::reverbSendUSBRouting), numbered as a track's routing: 0 into the
+ * Deluge's own reverb, or a multitrack bus or channel. Outside multitrack it always goes into the Deluge's own reverb,
+ * but the song keeps it, for a multitrack session.
+ *
+ * Sent to the host, it's the send itself - every track's, summed in mono - for a reverb there, and the Deluge's reverb
+ * isn't run at all. A mono channel gets it as is, a stereo pair the same in both its channels. It comes
+ * kReverbSendShift doublings up from the reverb's input, which puts a track with its reverb amount at maximum, at the
+ * song's default volume, at the level of its own sound folded to mono on a track bus
+ */
+constexpr int kReverbSendShift = 3;
+
 /// Call at the start of each render, before the song's
 void startRender(bool routeTracks);
+
+/// While routingToTrackBuses, for a song whose reverb send goes to the host (routing 1 to kNumRoutings - 1): after the
+/// song's rendered, adds the reverb send bus (mono) into its bus or channel
+void mixReverbSend(uint8_t routing, std::span<const int32_t> send);
 
 /// A track bus's buffer for this render, bus being 1 to kNumTrackBuses, cleared the first time it's asked for in each
 /// render. Only while routingToTrackBuses

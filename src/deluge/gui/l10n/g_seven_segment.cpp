@@ -91,6 +91,8 @@ Language seven_segment{
         {STRING_FOR_USB_CHANNEL_6, "U6"},
         {STRING_FOR_USB_CHANNEL_7, "U7"},
         {STRING_FOR_USB_CHANNEL_8, "U8"},
+        {STRING_FOR_REVERB_SEND_ROUTING, "RSND"},
+        {STRING_FOR_INTERNAL, "INT"},
         {STRING_FOR_MIX_PRE_FX, "MIX"},
         {STRING_FOR_MIX_POST_FX, "OUTP"},
         {STRING_FOR_TRACK, "TRAK"},

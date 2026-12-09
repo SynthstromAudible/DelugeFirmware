@@ -1233,6 +1233,24 @@ void startRender(bool routeTracks) {
 	trackBusesUsed = 0;
 }
 
+// Only runs while the reverb send goes to the host, so it lives in SDRAM, costing no internal RAM while it doesn't
+PLACE_SDRAM_TEXT void mixReverbSend(uint8_t routing, std::span<const int32_t> send) {
+	if (isMonoRouting(routing)) {
+		uint8_t const channel = routing - kFirstMonoRouting; // 0 for channel 3
+		std::span<StereoSample> const bus = trackBus(channel / 2 + 1, send.size());
+		auto const side = (channel & 1) ? &StereoSample::r : &StereoSample::l;
+		for (size_t i = 0; i < send.size(); i++) {
+			bus[i].*side += signed_saturate<32 - kReverbSendShift>(send[i]) << kReverbSendShift;
+		}
+	}
+	else {
+		std::span<StereoSample> const bus = trackBus(routing, send.size());
+		for (size_t i = 0; i < send.size(); i++) {
+			bus[i].addMono(signed_saturate<32 - kReverbSendShift>(send[i]) << kReverbSendShift);
+		}
+	}
+}
+
 std::span<StereoSample> trackBus(uint8_t bus, size_t numSamples) {
 	uint8_t const bit = 1 << (bus - 1);
 	StereoSample* buffer = mt.trackBuses[bus - 1];
