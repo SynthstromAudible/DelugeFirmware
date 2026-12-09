@@ -116,10 +116,12 @@ and `cancelOverriding()` (each with the render held off), and by four named oper
 
 - `setBase(lane, v)`: an edit, a file read or a setup default; the value is the base and is played.
 - `playBase(lane)`: the cursor projected from the model after a read, a rebuild or a model-first write.
-- `setPlayed(v)`: the played value alone, base untouched: a transient effect (the stutter's restore, a sample preview's
-  adopted volume), or what a lane played carried across a rebuild of its owner.
-- `adoptPlayedAsBase(lane)`: the legacy instrument's rule before a kernel that works on the base (deleting nodes in a
-  region, shifting values, CC to channel pressure): what plays becomes the base, then the result is played.
+- `setPlayed(v)`: the played value alone, base untouched: what a lane played carried across a rebuild of its owner, or
+  a clone's copy of what its source played. A transient (the stutter, an override, the latch) is a player's alone
+  (P5-4a2c2a): the stutter's restore and a sample preview's levels are bases.
+
+Nothing reads the cursor back (P5-4a2c2a; the layer rule `no-cursor-read` holds it at the host poison's floor): every
+cursor write stays until P5-4a2c2b deletes them all at once, and P5-4a2c3 deletes the managers.
 
 ## Recording while playing
 
@@ -286,7 +288,7 @@ structural-edit probe's `PARAM_STORE` render count gates the render's store chan
 param-record-diff per block, edit-undo-redo). edit-undo-redo checks over the corpus, before and after its targets'
 mutations, that every unpatched and patched lane the render's lookup finds is the one the owner's address resolves to.
 
-## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2, P5-4a2c1)
+## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2, P5-4a2c1, P5-4a2c2a)
 
 The render plays each sound-family instance from its player (`processing/players/`): a `SoundPlayer` for each sound
 (a synth, each sound drum: its unpatched, patched, cable and arp sets) and a `TrackPlayer` for each output's own
@@ -362,16 +364,24 @@ render: `AutoParam` has no render step or tick (P5-4a2b2b2), and every set the r
   shown facts, the knob's old value, the automation editor, an edit's old value and its consequence, the delay and
   stutter reactions, a clone's values (`takePlayedValuesFrom`), the old values `AutoParam`'s edits notify with — reads
   the player playing the lane, else the manager (the song's included: its volume, tempo and reverb reads, the
-  performance view's knob positions, the arranger's tempo at a position). Adopting a manager's cursors at a bind sees
-  through the host poison (`PlayedSetCore::adopt_cursors`). An interaction write still writes the manager's cursor (until
-  P5-4a2c); nothing reads it back as a played value.
+  performance view's knob positions, the arranger's tempo at a position). A set no player plays shows its model
+  (P5-4a2c2a): an unautomated lane its base, an automated one its lane where a player last played the set or an unbound
+  seek or grab put it (`ParamCollection::notePositioned`), never positioned its base. A set no player plays has no
+  transient state: a stutter, override or latch on it does nothing, an edit writes its base. A bind derives every slot
+  from the model at the bind position (a MIDI clip's CC block included); the song's set, bound at a load or a swap,
+  plays its automated lanes' bases outside automation mode.
+- **A lane change carries its values** (`model::LaneChange`: before, after, whether the automation changed, whether
+  the lane was and is automated, whether the value keeps interpolating): an edit names the value it wrote, a seek or
+  grab the lane's value there (the lane-play kernel run on a scratch `PlayState`), undo the value it restored, a
+  delete, paste or stolen node what plays on both sides. `model::onLaneChanged` makes its effects from those values
+  alone; a post sends the written value, and a new override the time it was taken (`lane_play::override_stamp`). A
+  region edit with the playhead outside the region posts nothing: the player keeps playing its automation.
 - **The checks.** No manager steps or ticks a set on the render: those paths are gone (P5-4a2b2b2), so every set the
   render plays has a player; `RS-MIDI-OUT` and `RS-CV` pin what a MIDI or CV instrument sends, in order, and
   `RS-REACTIONS` the reactions by kind (LPF, patching, arp rate, reverb flag, expression event, CC sent) whichever path
   made them, recorded with every render-song record; the layer rule `no-cursor-oracle-in-tests` keeps tests reading what
-  plays rather than a manager's cursor. What still reads a cursor: a notify's changed test and post (the write's own
-  value, until P5-4a2c2 makes the writes carry it), `shownValue`'s last fallback for a set no player ever played (cursor-
-  only writers leave it away from its base until P5-4a2c2), and the bend ranges (the expression sets', until P5-4a2c3).
+  plays rather than a manager's cursor (its floor: the tests of the cursor writes themselves), and `no-cursor-read`
+  keeps firmware code from reading one (its floor: the host poison below).
   Host builds
   write `players::kPoison` into a bound set's manager cursors at each bind and block (restored at an unbind), so a reader left reading a manager reads that, not a played value.
   Device builds do neither.
