@@ -18,10 +18,13 @@
 #include "midi/sysex_reassembler.h"
 #include "midi/ump.h"
 
+#include <algorithm>
+#include <array>
 #include <cppspec.hpp>
 #include <cstdint>
 #include <initializer_list>
 #include <optional>
+#include <utility>
 #include <vector>
 
 using namespace deluge::midi;
@@ -117,7 +120,7 @@ describe sysex_reassembler("deluge::midi::SysexReassembler", $ {
 		SysexReassembler r;
 		push_payload(r, SysexReassembler::kCapacity - 2);
 		const auto message = r.push(chunk(Status::End, {}));
-		expect(message.has_value()).to_equal(true);
+		expect(message).to_have_value();
 		expect(message->size()).to_equal(SysexReassembler::kCapacity);
 		expect(message->front()).to_equal(uint8_t{0xF0});
 		expect(message->back()).to_equal(uint8_t{0xF7});
@@ -128,6 +131,21 @@ describe sysex_reassembler("deluge::midi::SysexReassembler", $ {
 		push_payload(r, SysexReassembler::kCapacity - 1);
 		expect(feed(r, {chunk(Status::Continue, {1}), chunk(Status::End, {2}), chunk(Status::Complete, {3})}))
 		    .to_equal(Messages{{0xF0, 3, 0xF7}});
+	});
+
+	it("drops a message that overflows on its End, and answers the next", _ {
+		SysexReassembler r;
+		push_payload(r, SysexReassembler::kCapacity - 2);
+		expect(feed(r, {chunk(Status::End, {1}), chunk(Status::Continue, {2}), chunk(Status::End, {3}),
+		                chunk(Status::Complete, {4})}))
+		    .to_equal(Messages{{0xF0, 4, 0xF7}});
+	});
+
+	it("drops a packet with a reserved status and keeps the open message", _ {
+		SysexReassembler r;
+		expect(feed(r, {chunk(Status::Start, {1, 2}), chunk(static_cast<Status>(4), {9}),
+		                chunk(static_cast<Status>(15), {9}), chunk(Status::End, {3})}))
+		    .to_equal(Messages{{0xF0, 1, 2, 3, 0xF7}});
 	});
 
 	it("drops a malformed packet and keeps the open message", _ {

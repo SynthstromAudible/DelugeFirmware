@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 
 /// @file
 /// @brief Whole SysEx messages rebuilt from UMP SysEx7 packets (type 0x3), one rule for every transport.
@@ -52,7 +53,9 @@ public:
 	}
 
 private:
-	enum class State : uint8_t { Idle, Open, Overflowed };
+	/// An overflowing message closes the reassembler like a finished one: what follows, up to the next Start or
+	/// Complete, has nothing open to join.
+	enum class State : uint8_t { Idle, Open };
 	enum class Status : uint8_t { Complete = 0, Start = 1, Continue = 2, End = 3 };
 
 	static constexpr size_t kMaxChunkBytes = 6;
@@ -77,9 +80,6 @@ inline std::optional<std::span<uint8_t>> SysexReassembler::push(const Ump& packe
 		buffer_[size_++] = 0xF0;
 	}
 	if (state_ != State::Open) {
-		if (ends) {
-			state_ = State::Idle;
-		}
 		return std::nullopt;
 	}
 
@@ -91,7 +91,7 @@ inline std::optional<std::span<uint8_t>> SysexReassembler::push(const Ump& packe
 	for (size_t i = 0; i < count; i++) {
 		// The last place is kept for the closing F7.
 		if (size_ == kCapacity - 1) {
-			state_ = ends ? State::Idle : State::Overflowed;
+			state_ = State::Idle;
 			return std::nullopt;
 		}
 		buffer_[size_++] = bytes[i];

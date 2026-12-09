@@ -28,7 +28,6 @@
 #include "io/midi/midi_follow.h"
 #include "io/midi/sysex.h"
 #include "libdeluge/midi_io.h"
-#include "libdeluge/storage_busy.h"
 #include "libdeluge/system.h"
 #include "mem_functions.h"
 #include "midi/ump.h"
@@ -251,7 +250,7 @@ namespace {
 /// Packets read per port per routine: four full USB transfers, above the one transfer per routine the app once read.
 constexpr uint32_t kPacketsPerRead = 64;
 /// One read's packets, at file scope so the MIDI routine's stack stays as it was.
-std::array<DelugeMidiUmp, kPacketsPerRead> receivedPackets;
+PLACE_SDRAM_BSS std::array<DelugeMidiUmp, kPacketsPerRead> receivedPackets;
 } // namespace
 
 void MidiEngine::receivePacket(MIDICable& cable, const DelugeMidiUmp& packet) {
