@@ -49,6 +49,7 @@
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;
 namespace project = deluge::project;
+using deluge::music::PENTATONIC_MINOR_SCALE;
 using deluge::ui::scenes::spec::RecordingClipCommands;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
@@ -245,7 +246,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
 		expect(deluge::edits::change_scale(*currentSong,
-		                                   deluge::edits::scale::SetPresetScale{.scale = deluge::music::PENTATONIC_MINOR_SCALE}))
+		                                   deluge::edits::scale::SetPresetScale{.scale = PENTATONIC_MINOR_SCALE}))
 		    .to_equal(Error::NONE);
 		const std::string changed = ne::model_digest();
 		expect(changed).to_contain(std::string{"[r1 y=0 p62 "});
