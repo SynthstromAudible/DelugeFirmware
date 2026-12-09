@@ -1,6 +1,6 @@
 # The legacy tree: held by the include layers' file-count ratchet and rewritten by extraction, not linted to the
-# house shape (src/.clang-tidy). This undoes src/.clang-tidy's additions, so the legacy tree reads the repo root's
-# rules.
+# house shape (src/.clang-tidy). This undoes src/.clang-tidy's additions and keeps the legacy tree's UPPER_CASE
+# enumerators, so it reads the repo root's rules otherwise.
 InheritParentConfig: true
 Checks: >
   -modernize-avoid-c-arrays,
