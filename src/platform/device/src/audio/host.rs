@@ -424,7 +424,7 @@ fn script_random_seed() -> u32 {
 }
 
 /// Returns the next scripted DIN byte whose frame the render has passed, if any; the host's
-/// `deluge_midi_din_read_timed` serves it.
+/// `deluge_midi_read_ump` decodes it.
 ///
 /// Handing over the first byte restarts the synth's random stream from `script_random_seed`, so a
 /// note's randomness depends on the script alone, not on how many random numbers boot and loading

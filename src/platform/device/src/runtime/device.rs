@@ -167,11 +167,13 @@ pub fn start() -> ! {
         };
         rtt_target::set_print_channel(channels.up.0);
     }
-    // The rig harness also takes the host's script gestures, on down channel 0.
+    // The rig harness also takes the host's script gestures, on down channel 0. Its up channel is
+    // 1 KB and a cache line smaller than the default's, so both channels fit the RTT region sized to
+    // the default's one buffer (`linker/memory_rtt.x`).
     #[cfg(feature = "rig-harness")]
     {
         let channels = rtt_target::rtt_init! {
-            up: { 0: { size: 16384, name: "Terminal", section: ".rtt_buffer" } }
+            up: { 0: { size: 15296, name: "Terminal", section: ".rtt_buffer" } }
             down: { 0: { size: 1024, name: "Terminal", section: ".rtt_buffer" } }
             section_cb: ".rtt_buffer"
         };

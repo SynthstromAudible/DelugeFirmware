@@ -1,0 +1,20 @@
+# MIDI input over USB: a start, a burst of 48 clocks in one send (more than one USB transfer) and a stop, which the
+# transport follows (the tempo reads FAST while the burst's clocks arrive faster than any tempo, then 120 again); then an
+# identity request and a ping, whose replies the probe host reads back. Record-only: the `midi` steps go to the
+# Deluge's USB-MIDI through amidi, so the snapshots show what the device made of its USB input. MIDI learn from the
+# rig's USB-MIDI does not take a note (the same on the image before UMP input), so notes stay with the host scenario
+# midi-input.
+# card: content/card.img
+100   snapshot boot
+300   button Session down
+320   button Session up
+1000  snapshot song
+1300  midi fa
+1400  midi f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8 f8
+2100  snapshot clocked
+2400  midi fc
+3100  snapshot clock_stopped
+12000 midi f0 7e 7f 06 01 f7
+12300 midi f0 00 21 7b 01 00 f7
+13000 snapshot sysex
+13300 quit
