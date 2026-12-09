@@ -101,6 +101,7 @@ bool songParamsAutomated(::Song& song) {
 		return player.has_automation();
 	}
 	// No block has bound the song's player yet (playBlock binds it at the next): the manager's word, counted
+	noteManagerRead(ManagerReadSite::TickAutomation);
 	return song.paramManager.mightContainAutomation();
 }
 

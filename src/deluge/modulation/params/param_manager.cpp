@@ -33,7 +33,6 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/players/binding.h"
-#include "processing/players/param_reads.h"
 #include <algorithm>
 #include <new>
 #include <span>
@@ -507,7 +506,6 @@ void ParamManagerForTimeline::expectEvent(TimelineCounter* timeline) {
 // Very minimal function - doesn't take a ModelStack, because we use this to decide whether we even need to create /
 // populate the ModelStack.
 bool ParamManagerForTimeline::mightContainAutomation() {
-	deluge::players::noteManagerRead(deluge::players::ManagerReadSite::TickAutomation);
 
 	ParamCollectionSummary* summary = summaries;
 	while (summary->paramCollection) {

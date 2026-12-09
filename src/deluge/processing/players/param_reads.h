@@ -130,7 +130,7 @@ enum class ManagerReadSite : uint8_t {
 	SoundFallback,  ///< a sound's reads, no player playing its manager
 	TrackFallback,  ///< a track chain's reads, no track player playing its manager
 	SongFallback,   ///< the master chain's reads, the song's player not playing its manager
-	TickAutomation, ///< a tick asked a manager whether its sets hold automation
+	TickAutomation, ///< a tick asked a manager whether its sets hold automation (a seek's gate is not a tick)
 	TickStep,       ///< a tick stepped a manager's sets
 	ArpFallback,    ///< an arp took a manager's arp set, no clip player playing it
 	Preview,        ///< the sample preview rendered from its manager
