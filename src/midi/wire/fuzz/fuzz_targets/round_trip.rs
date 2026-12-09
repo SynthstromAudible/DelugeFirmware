@@ -6,7 +6,7 @@
 #![no_main]
 
 use deluge_midi_wire::{
-    DinDecoder, Stamped, Sysex7Status, Ump, UsbDecoder, UsbEncoder, din_encode, sysex7_bytes,
+    DinDecoder, DinEncoder, Stamped, Sysex7Status, Ump, UsbDecoder, UsbEncoder, sysex7_bytes,
     ump_to_message,
 };
 use libfuzzer_sys::fuzz_target;
@@ -54,11 +54,11 @@ fn umps(stamped: impl IntoIterator<Item = Stamped>) -> Vec<Ump> {
 fuzz_target!(|bytes: &[u8]| {
     let mut din = DinDecoder::new();
     let first = umps(bytes.iter().filter_map(|&b| din.push(b, 0)));
-    let mut din = DinDecoder::new();
+    let (mut encoder, mut din) = (DinEncoder::new(), DinDecoder::new());
     let second = umps(
         first
             .iter()
-            .flat_map(din_encode)
+            .flat_map(|u| encoder.push(u))
             .filter_map(|b| din.push(b, 0)),
     );
     assert_eq!(events(second), events(first.iter().copied()), "DIN");

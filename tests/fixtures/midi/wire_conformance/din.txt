@@ -1,15 +1,15 @@
 # DinDecoder: MIDI 1.0 DIN bytes to UMP (group 0). See README.md for the format.
 
 # Voice messages, and running status for voice statuses
-din 90 3C 40
+din= 90 3C 40
 => 20903C40@2
-din 9F 3C 40
+din= 9F 3C 40
 => 209F3C40@2
 din 90 3C 40 3E 40
 => 20903C40@2 20903E40@4
 din C0 05 06
 => 20C00500@1 20C00600@2
-din E3 01 40
+din= E3 01 40
 => 20E30140@2
 
 # A real-time byte goes out at once, inside a message or a SysEx, and disturbs neither
@@ -17,35 +17,35 @@ din 90 F8 3C 40
 => 10F80000@1 20903C40@3
 din 90 3C F8 40
 => 10F80000@2 20903C40@3
-din FA FB FC FE FF
+din= FA FB FC FE FF
 => 10FA0000@0 10FB0000@1 10FC0000@2 10FE0000@3 10FF0000@4
 din F0 01 F8 02 F7
 => 10F80000@2 30020102.00000000@4
 
 # System common messages take their own lengths and keep no running status
-din F1 23
+din= F1 23
 => 10F12300@1
-din F2 01 02
+din= F2 01 02
 => 10F20102@2
 din F2 01 02 03 04
 => 10F20102@2
-din F3 05
+din= F3 05
 => 10F30500@1
-din F6
+din= F6
 => 10F60000@0
 
 # SysEx goes out as type 0x3 chunks of up to 6 bytes, without F0/F7, each stamped with the input that sent it
-din F0 F7
+din= F0 F7
 => 30000000.00000000@1
-din F0 01 F7
+din= F0 01 F7
 => 30010100.00000000@2
-din F0 01 02 03 04 05 06 F7
+din= F0 01 02 03 04 05 06 F7
 => 30060102.03040506@7
-din F0 01 02 03 04 05 06 07 F7
+din= F0 01 02 03 04 05 06 07 F7
 => 30160102.03040506@7 30310700.00000000@8
-din F0 01 02 03 04 05 06 07 08 09 0A 0B 0C F7
+din= F0 01 02 03 04 05 06 07 08 09 0A 0B 0C F7
 => 30160102.03040506@7 30360708.090A0B0C@13
-din F0 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D F7
+din= F0 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D F7
 => 30160102.03040506@7 30260708.090A0B0C@13 30310D00.00000000@14
 # A real-time byte at a chunk boundary goes out alone and does not decide the pending chunk's status
 din F0 01 02 03 04 05 06 F8 07 F7

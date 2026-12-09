@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use deluge_midi_wire::{DinDecoder, Stamped, Ump, UsbDecoder, UsbEncoder, din_encode};
+use deluge_midi_wire::{DinDecoder, DinEncoder, Stamped, Ump, UsbDecoder, UsbEncoder};
 
 fn conformance_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/midi/wire_conformance")
@@ -59,56 +59,99 @@ fn run_usb(input: &[&str]) -> Vec<Stamped> {
     out
 }
 
-fn encode_din(input: &[&str]) -> Vec<u8> {
-    input.iter().flat_map(|f| din_encode(&packet(f))).collect()
+fn encode_din(packets: &[Ump]) -> Vec<u8> {
+    let mut encoder = DinEncoder::new();
+    packets.iter().flat_map(|u| encoder.push(u)).collect()
 }
 
-fn encode_usb(input: &[&str]) -> Vec<u32> {
+fn encode_usb(packets: &[Ump]) -> Vec<u32> {
     let mut encoder = UsbEncoder::new();
-    input
+    packets
         .iter()
-        .flat_map(|f| encoder.push(&packet(f)))
+        .flat_map(|u| encoder.push(u))
         .map(u32::from_be_bytes)
         .collect()
 }
 
-/// One case: its input fields and its expectation's fields (after `=>`).
+fn packets_of(stamped: Vec<Stamped>) -> Vec<Ump> {
+    stamped.into_iter().map(|s| s.ump).collect()
+}
+
+/// One case: its input fields and its expectation's fields (after `=>`). An input kind ending in `=` runs both ways:
+/// the expectation, put back through the opposite codec, must give the input.
 fn check(file: &str, line: usize, input: &[&str], expected: &[&str]) {
     let (kind, args) = input.split_first().expect("an input line");
-    match *kind {
-        "din" => assert_eq!(
-            run_din(args),
-            stamped(expected),
-            "{file}:{line}: din {}",
-            args.join(" ")
-        ),
-        "usb" => assert_eq!(
-            run_usb(args),
-            stamped(expected),
-            "{file}:{line}: usb {}",
-            args.join(" ")
-        ),
-        "ump" => match expected.split_first() {
-            Some((&"din", bytes)) => {
-                let want: Vec<u8> = bytes.iter().map(|b| byte(b)).collect();
-                assert_eq!(
-                    encode_din(args),
-                    want,
-                    "{file}:{line}: ump {} to DIN",
-                    args.join(" ")
-                );
+    let (kind, both_ways) = kind.strip_suffix('=').map_or((*kind, false), |k| (k, true));
+    let at = format!("{file}:{line}: {kind} {}", args.join(" "));
+    match kind {
+        "din" => {
+            let want = stamped(expected);
+            assert_eq!(run_din(args), want, "{at}");
+            if both_ways {
+                let back: Vec<String> = encode_din(&packets_of(want))
+                    .iter()
+                    .map(|b| format!("{b:02X}"))
+                    .collect();
+                assert_eq!(back, args, "{at}: encoding the packets back");
             }
-            Some((&"usb", packets)) => {
-                let want: Vec<u32> = packets.iter().map(|p| hex(p)).collect();
-                assert_eq!(
-                    encode_usb(args),
-                    want,
-                    "{file}:{line}: ump {} to USB",
-                    args.join(" ")
-                );
+        }
+        "usb" => {
+            let want = stamped(expected);
+            assert_eq!(run_usb(args), want, "{at}");
+            if both_ways {
+                let back: Vec<String> = encode_usb(&packets_of(want))
+                    .iter()
+                    .map(|p| format!("{p:08X}"))
+                    .collect();
+                assert_eq!(back, args, "{at}: encoding the packets back");
             }
-            _ => panic!("{file}:{line}: an encoder case expects din or usb"),
-        },
+        }
+        "ump" => {
+            let packets: Vec<Ump> = args.iter().map(|f| packet(f)).collect();
+            match expected.split_first() {
+                Some((&"din", bytes)) => {
+                    assert_eq!(
+                        encode_din(&packets),
+                        bytes.iter().map(|b| byte(b)).collect::<Vec<_>>(),
+                        "{at}: to DIN"
+                    );
+                    if both_ways {
+                        // DIN has no groups: the bytes come back on group 0
+                        let on_group_0: Vec<Ump> = packets
+                            .iter()
+                            .map(|u| Ump {
+                                words: [
+                                    u.words[0] & !0x0F00_0000,
+                                    u.words[1],
+                                    u.words[2],
+                                    u.words[3],
+                                ],
+                            })
+                            .collect();
+                        assert_eq!(
+                            packets_of(run_din(bytes)),
+                            on_group_0,
+                            "{at}: decoding the DIN bytes back"
+                        );
+                    }
+                }
+                Some((&"usb", words)) => {
+                    assert_eq!(
+                        encode_usb(&packets),
+                        words.iter().map(|p| hex(p)).collect::<Vec<_>>(),
+                        "{at}: to USB"
+                    );
+                    if both_ways {
+                        assert_eq!(
+                            packets_of(run_usb(words)),
+                            packets,
+                            "{at}: decoding the USB packets back"
+                        );
+                    }
+                }
+                _ => panic!("{at}: an encoder case expects din or usb"),
+            }
+        }
         other => panic!("{file}:{line}: unknown input {other:?}"),
     }
 }

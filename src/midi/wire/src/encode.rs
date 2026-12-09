@@ -3,37 +3,61 @@
 use crate::fixed::FixedVec;
 use crate::ump::{Sysex7Status, Ump, bytes_per_status, kind, sysex7_bytes};
 
-/// The DIN bytes a packet sends: up to 8, none for a packet that doesn't conform or isn't MIDI 1.0 content.
+/// UMP packets to DIN bytes, which carry no group.
 ///
-/// A voice or system message gives its status byte and the data bytes the status takes, with no running status. A
-/// SysEx chunk gives its bytes, after `F0` for a Start or Complete and before `F7` for an End or Complete. DIN is one
-/// stream, so the caller keeps a SysEx's chunks together, real-time messages aside.
-#[must_use]
-pub fn din_encode(ump: &Ump) -> FixedVec<u8, 8> {
-    let mut out = FixedVec::new();
-    if !ump.is_conforming() {
-        return out;
+/// - A voice or system message gives its status byte and the data bytes the status takes, with no running status.
+/// - A SysEx chunk gives its bytes, after `F0` for a Start or Complete and before `F7` for an End or Complete.
+/// - DIN carries one SysEx at a time. A Continue or End with no SysEx open is dropped: its bytes would otherwise land
+///   under a receiver's running status as phantom messages. A message other than real-time ends the open SysEx, as
+///   its status byte does at the receiver, and the rest of that SysEx is then dropped.
+/// - A packet that doesn't conform, or isn't MIDI 1.0 content, gives nothing.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DinEncoder {
+    /// Whether a Start has gone out with no End yet.
+    sysex_open: bool,
+}
+
+impl DinEncoder {
+    /// An encoder with no SysEx open.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self { sysex_open: false }
     }
-    if let Some((status, bytes)) = sysex7_bytes(ump) {
-        let opens = matches!(status, Sysex7Status::Complete | Sysex7Status::Start);
-        let closes = matches!(status, Sysex7Status::Complete | Sysex7Status::End);
-        if opens {
-            out.push(0xF0);
+
+    /// The DIN bytes `ump` sends: up to 8, a Complete chunk of 6 framed by `F0` and `F7`.
+    pub fn push(&mut self, ump: &Ump) -> FixedVec<u8, 8> {
+        let mut out = FixedVec::new();
+        if !ump.is_conforming() {
+            return out;
         }
-        for byte in bytes {
+        if let Some((status, bytes)) = sysex7_bytes(ump) {
+            let opens = matches!(status, Sysex7Status::Complete | Sysex7Status::Start);
+            let closes = matches!(status, Sysex7Status::Complete | Sysex7Status::End);
+            if !opens && !self.sysex_open {
+                return out; // a Continue or End with no SysEx open
+            }
+            if opens {
+                out.push(0xF0);
+            }
+            for byte in bytes {
+                out.push(byte);
+            }
+            if closes {
+                out.push(0xF7);
+            }
+            self.sysex_open = !closes;
+            return out;
+        }
+        let [status, data1, data2] = message_bytes(ump);
+        if status < 0xF8 {
+            self.sysex_open = false; // its status byte ends the SysEx at the receiver
+        }
+        out.push(status);
+        for &byte in [data1, data2].iter().take(bytes_per_status(status) - 1) {
             out.push(byte);
         }
-        if closes {
-            out.push(0xF7);
-        }
-        return out;
+        out
     }
-    let [status, data1, data2] = message_bytes(ump);
-    out.push(status);
-    for &byte in [data1, data2].iter().take(bytes_per_status(status) - 1) {
-        out.push(byte);
-    }
-    out
 }
 
 /// The status and data bytes of a conforming type 0x1 or 0x2 packet.
@@ -131,7 +155,7 @@ impl UsbEncoder {
 mod tests {
     use std::vec::Vec;
 
-    use super::{UsbEncoder, din_encode};
+    use super::{DinEncoder, UsbEncoder};
     use crate::{DinDecoder, Sysex7Status, Ump, UsbDecoder, message_to_ump, sysex7};
 
     /// A small xorshift generator: the test needs no dependency.
@@ -218,10 +242,10 @@ mod tests {
         for seed in 1..=50u32 {
             let mut rng = Rng(seed.wrapping_mul(2_654_435_761));
             let din_stream = stream(&mut rng, 1);
-            let mut din = DinDecoder::new();
+            let (mut encoder, mut din) = (DinEncoder::new(), DinDecoder::new());
             let back: Vec<Ump> = din_stream
                 .iter()
-                .flat_map(din_encode)
+                .flat_map(|u| encoder.push(u))
                 .filter_map(|b| din.push(b, 0))
                 .map(|s| s.ump)
                 .collect();

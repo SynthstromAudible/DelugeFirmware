@@ -7,7 +7,7 @@
 //! (`tests/fixtures/midi/wire_conformance`) are the permanent tests.
 
 use deluge_midi_wire::{
-    DinDecoder, Stamped, Sysex7Status, Ump, UsbDecoder, UsbEncoder, din_encode, message_to_ump,
+    DinDecoder, DinEncoder, Stamped, Sysex7Status, Ump, UsbDecoder, UsbEncoder, message_to_ump,
     sysex7, sysex7_bytes, ump_to_message,
 };
 use midi_wire_differential::{
@@ -382,7 +382,7 @@ fn every_fix_is_needed() {
 }
 
 #[test]
-fn din_encode_matches_send_serial_midi() {
+fn din_encoder_matches_send_serial_midi() {
     let mut rng = Rng::new(7);
     for status in 0x80..=0xFFu8 {
         for _ in 0..8 {
@@ -391,7 +391,7 @@ fn din_encode_matches_send_serial_midi() {
                 continue;
             };
             assert_eq!(
-                din_encode(&ump).as_slice(),
+                DinEncoder::new().push(&ump).as_slice(),
                 din_send(status, data1, data2),
                 "status {status:02X}"
             );

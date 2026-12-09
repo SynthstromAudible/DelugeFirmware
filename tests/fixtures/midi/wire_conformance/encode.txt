@@ -2,45 +2,45 @@
 # README.md for the format.
 
 # Voice messages: the status and the data bytes it takes, with no running status on output
-ump 20953C64
+ump= 20953C64
 => din 95 3C 64
 => usb 09953C64
-ump 20803C40
+ump= 20803C40
 => din 80 3C 40
 => usb 08803C40
-ump 20A03C09
+ump= 20A03C09
 => din A0 3C 09
 => usb 0AA03C09
-ump 20B94A20
+ump= 20B94A20
 => din B9 4A 20
 => usb 0BB94A20
-ump 21C10500
+ump= 21C10500
 => din C1 05
 => usb 1CC10500
-ump 20D20700
+ump= 20D20700
 => din D2 07
 => usb 0DD20700
-ump 20E30140
+ump= 20E30140
 => din E3 01 40
 => usb 0EE30140
-ump 20903C40 20903E40
+ump= 20903C40 20903E40
 => din 90 3C 40 90 3E 40
 => usb 09903C40 09903E40
 
 # System messages: song position on code index 0x3, F1 and F3 on 0x2 (USB-MIDI 1.0), single bytes on 0xF
-ump 10F26807
+ump= 10F26807
 => din F2 68 07
 => usb 03F26807
-ump 10F12300
+ump= 10F12300
 => din F1 23
 => usb 02F12300
-ump 10F30500
+ump= 10F30500
 => din F3 05
 => usb 02F30500
-ump 10F60000
+ump= 10F60000
 => din F6
 => usb 0FF60000
-ump 10F80000 10FA0000 10FB0000 10FC0000 10FE0000 10FF0000
+ump= 10F80000 10FA0000 10FB0000 10FC0000 10FE0000 10FF0000
 => din F8 FA FB FC FE FF
 => usb 0FF80000 0FFA0000 0FFB0000 0FFC0000 0FFE0000 0FFF0000
 ump 1FF80000
@@ -49,28 +49,28 @@ ump 1FF80000
 
 # SysEx: chunks framed by F0 (Start, Complete) and F7 (End, Complete) on DIN; on USB, packed as sendSysex packs it:
 # code index 0x4 with 3 bytes while more follow, then 0x5–0x7 with the last 1–3
-ump 30000000.00000000
+ump= 30000000.00000000
 => din F0 F7
 => usb 06F0F700
-ump 30010100.00000000
+ump= 30010100.00000000
 => din F0 01 F7
 => usb 07F001F7
-ump 30020102.00000000
+ump= 30020102.00000000
 => din F0 01 02 F7
 => usb 04F00102 05F70000
-ump 30030102.03000000
+ump= 30030102.03000000
 => din F0 01 02 03 F7
 => usb 04F00102 0603F700
-ump 30060102.03040506
+ump= 30060102.03040506
 => din F0 01 02 03 04 05 06 F7
 => usb 04F00102 04030405 0606F700
-ump 30160102.03040506 30310700.00000000
+ump= 30160102.03040506 30310700.00000000
 => din F0 01 02 03 04 05 06 07 F7
 => usb 04F00102 04030405 070607F7
-ump 30160102.03040506 30260708.090A0B0C 30310D00.00000000
+ump= 30160102.03040506 30260708.090A0B0C 30310D00.00000000
 => din F0 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D F7
 => usb 04F00102 04030405 04060708 04090A0B 070C0DF7
-ump 32160102.03040506 32310700.00000000
+ump= 32160102.03040506 32310700.00000000
 => usb 24F00102 24030405 270607F7
 
 # An End or Continue with no Start on its group sends nothing on USB
@@ -95,3 +95,13 @@ ump 10F40000
 ump 20C10501
 => din
 => usb
+
+# DIN keeps one SysEx at a time: an End or Continue with no Start is dropped, so its bytes can't land under a
+# receiver's running status as phantom notes; a message inside a SysEx ends it, and its End is then dropped
+ump 20903C40 30260102.03040506 30310700.00000000
+=> din 90 3C 40
+ump 30160102.03040506 20903E40 30310700.00000000
+=> din F0 01 02 03 04 05 06 90 3E 40
+# A real-time message inside a SysEx leaves it open
+ump 30160102.03040506 10F80000 30310700.00000000
+=> din F0 01 02 03 04 05 06 F8 07 F7
