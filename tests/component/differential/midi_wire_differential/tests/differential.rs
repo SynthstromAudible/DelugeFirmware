@@ -16,7 +16,7 @@ use midi_wire_differential::{
 
 const SEEDS: u32 = 150;
 /// The first stamp, so every run crosses the wrap.
-const FIRST_STAMP: u32 = u32::MAX - 700;
+const FIRST_STAMP: u32 = u32::MAX - 150;
 
 /// The fixes each receive path can show.
 const DIN_FIXES: [u32; 3] = [1, 3, 5];
@@ -315,6 +315,14 @@ fn first_difference(legacy: &[Event], new: &[Event]) -> Option<String> {
     })
 }
 
+/// Every run's stamps pass `u32::MAX` and wrap to 0.
+fn assert_crosses_the_wrap(len: usize) {
+    assert!(
+        len as u64 > u64::from(u32::MAX - FIRST_STAMP) + 1,
+        "{len} inputs from {FIRST_STAMP} never wrap"
+    );
+}
+
 fn fix_name(fix: u32) -> &'static str {
     FIXES[fix as usize].1
 }
@@ -327,9 +335,11 @@ fn run(fixes: u32, din: bool) -> (Option<String>, Vec<u32>) {
         let mut oracle = Oracle::new(fixes);
         let (legacy, new) = if din {
             let bytes = din_stream(&mut rng);
+            assert_crosses_the_wrap(bytes.len());
             (oracle.din(&bytes, &stamps(bytes.len())), new_din(&bytes))
         } else {
             let transfers = usb_stream(&mut rng);
+            assert_crosses_the_wrap(transfers.len());
             (legacy_usb(&mut oracle, &transfers), new_usb(&transfers))
         };
         for (fix, count) in fired.iter_mut().enumerate() {
@@ -462,6 +472,24 @@ fn usb_messages_match_pack_event() {
             } else {
                 assert_eq!(ours, legacy, "status {status:02X} on cable {cable}");
             }
+        }
+    }
+}
+
+/// The oracle is frozen: it compiles against no live header that phase 3 could change under it.
+#[test]
+fn oracle_includes_no_live_header() {
+    let oracle = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("oracle");
+    for entry in std::fs::read_dir(&oracle).expect("the oracle directory") {
+        let path = entry.expect("an oracle file").path();
+        let text = std::fs::read_to_string(&path).expect("a readable oracle file");
+        for line in text.lines().filter(|l| l.starts_with("#include \"")) {
+            let header = line.trim_start_matches("#include \"").trim_end_matches('"');
+            assert!(
+                oracle.join(header).is_file(),
+                "{} includes {header}, outside the oracle",
+                path.display()
+            );
         }
     }
 }

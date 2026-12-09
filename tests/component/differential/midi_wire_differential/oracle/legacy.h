@@ -22,7 +22,8 @@
 ///
 /// A copy of MidiEngine::checkIncomingSerialMidi, MidiEngine::checkIncomingUsbMidi's per-transfer loop,
 /// deluge::midi::decode_event, MidiEngine::checkIncomingUsbSysex, MidiEngine::sendSerialMidi and the packing loop of
-/// MIDICableUSB::sendSysex, as they stood at next e5b75d33d, cut free of MidiEngine and its globals. Every decision is
+/// MIDICableUSB::sendSysex, as they stood at next e5b75d33d, cut free of MidiEngine and its globals; the parts of
+/// src/midi they call are frozen beside them (legacy_midi.h). Every decision is
 /// the legacy code's own, in its order.
 ///
 /// Each fix the wire crate makes (docs/superpowers/specs/2026-12-09-midi-wire-crate-design.md) is a switch at the

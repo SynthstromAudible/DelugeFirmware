@@ -19,15 +19,14 @@
 // once MIDI library phase 3 has shipped in a release.
 
 #include "legacy.h"
-
-#include "midi/message.h"
+#include "legacy_midi.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
-using deluge::midi::bytes_per_status;
-using deluge::midi::Message;
+using legacy_midi::bytes_per_status;
+using legacy_midi::Message;
 
 namespace {
 

@@ -219,4 +219,85 @@ mod tests {
         let mut decoder = UsbDecoder::new();
         assert!(feed(&mut decoder, &[[0x0F, 0x93, 0, 0], [0x0F, 0x01, 0, 0]]).is_empty());
     }
+
+    fn words(out: &[Stamped]) -> Vec<[u32; 2]> {
+        out.iter()
+            .map(|s| [s.ump.words[0], s.ump.words[1]])
+            .collect()
+    }
+
+    /// Fix 5. Legacy abandoned the rest of a transfer at a voice packet with a high data bit; only that packet is
+    /// dropped here, so the note-on after it arrives.
+    #[test]
+    fn fix_5_bad_packet_alone_legacy_vs_new() {
+        let mut decoder = UsbDecoder::new();
+        let out = feed(
+            &mut decoder,
+            &[[0x09, 0x90, 0xFF, 0x40], [0x09, 0x90, 0x3C, 0x40]],
+        );
+        assert_eq!(words(&out), [[0x2090_3C40, 0]]);
+    }
+
+    /// Decision 9. Legacy read code index 0x3 as "system" and took the kind from the status's low nibble, so
+    /// `03 90 3C 40` arrived as a SysEx start (`F0`); a code index 0x2/0x3 packet now needs its matching status.
+    #[test]
+    fn decision_9_cin_mismatch_legacy_vs_new() {
+        let mut decoder = UsbDecoder::new();
+        assert!(
+            feed(
+                &mut decoder,
+                &[[0x03, 0x90, 0x3C, 0x40], [0x02, 0xF2, 0x01, 0x02]]
+            )
+            .is_empty()
+        );
+    }
+
+    /// Fix 13. Legacy copied any byte into its SysEx buffer, so `04 F0 01 F7` then `05 F7` delivered `F0 01 F7 F7`;
+    /// a SysEx holding a byte of 0x80 or above is dropped whole.
+    #[test]
+    fn fix_13_high_bit_sysex_legacy_vs_new() {
+        let mut decoder = UsbDecoder::new();
+        assert!(
+            feed(
+                &mut decoder,
+                &[[0x04, 0xF0, 0x01, 0xF7], [0x05, 0xF7, 0, 0]]
+            )
+            .is_empty()
+        );
+    }
+
+    /// Fix 13. Legacy delivered a SysEx whose end packet's last byte wasn't `F7` (`04 F0 01 02`, `06 03 04` gave
+    /// `F0 01 02 03 04`); it is dropped.
+    #[test]
+    fn fix_13_end_without_f7_legacy_vs_new() {
+        let mut decoder = UsbDecoder::new();
+        assert!(
+            feed(
+                &mut decoder,
+                &[[0x04, 0xF0, 0x01, 0x02], [0x06, 0x03, 0x04, 0]]
+            )
+            .is_empty()
+        );
+    }
+
+    /// Fix 13. Legacy started a SysEx only at a code index 0x4 `F0`, so `07 F0 03 F7` mid-SysEx was appended to the
+    /// old message (`F0 01 02 F0 03 F7`); it starts a new one.
+    #[test]
+    fn fix_13_short_start_legacy_vs_new() {
+        let mut decoder = UsbDecoder::new();
+        let out = feed(
+            &mut decoder,
+            &[[0x04, 0xF0, 0x01, 0x02], [0x07, 0xF0, 0x03, 0xF7]],
+        );
+        assert_eq!(words(&out), [[0x3001_0300, 0]]);
+    }
+
+    /// Fix 13. Legacy checked every data byte for the high bit, padding included, and abandoned the transfer on one;
+    /// only the bytes a message uses are checked, so `0C C1 05 FF` is a program change.
+    #[test]
+    fn fix_13_padding_legacy_vs_new() {
+        let mut decoder = UsbDecoder::new();
+        let out = feed(&mut decoder, &[[0x0C, 0xC1, 0x05, 0xFF]]);
+        assert_eq!(words(&out), [[0x20C1_0500, 0]]);
+    }
 }

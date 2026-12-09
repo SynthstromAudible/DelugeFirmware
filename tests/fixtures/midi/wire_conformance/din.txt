@@ -85,8 +85,8 @@ din 90 3C 40 F8 3E 40
 => 20903C40@2 10F80000@3 20903E40@5
 
 # Fix 12: the data bytes a message does not use are 0 (legacy kept the last message's bytes there)
-din C0 05
-=> 20C00500@1
+din 90 3C 40 C0 05
+=> 20903C40@2 20C00500@4
 din 90 3C 40 F3 02
 => 20903C40@2 10F30200@4
 din 90 3C 40 F6

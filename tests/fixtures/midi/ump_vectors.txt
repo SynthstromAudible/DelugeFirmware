@@ -13,6 +13,11 @@ to F8 00 00 00 00 => 10F80000
 to F2 00 68 07 00 => 10F26807
 # A 2-byte message's unused data byte is 0
 to C0 01 05 00 00 => 20C10500
+# 2-byte system common messages: data2 is unused, written and read as 0
+to F1 00 23 45 00 => 10F12300
+to F3 00 05 45 00 => 10F30500
+from 10F12377 => F1 23 00
+from 10F30577 => F3 05 00
 # The stale data bytes of a 1-byte message are dropped
 to F6 00 12 34 00 => 10F60000
 # The channel, the data bytes and the group are masked

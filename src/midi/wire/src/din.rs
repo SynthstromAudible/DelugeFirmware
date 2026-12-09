@@ -193,4 +193,27 @@ mod tests {
             .collect();
         assert_eq!(notes, [0x2090_3C40]);
     }
+
+    fn words(out: &[Stamped]) -> Vec<u32> {
+        out.iter().map(|s| s.ump.words[0]).collect()
+    }
+
+    /// Fix 12. Legacy kept the last message's bytes in a short message's unused data bytes, so `90 3C 40 F3 02` gave a
+    /// song select carrying a stale 0x40 (`F3 02 40`), and thru forwarded it. UMP writes them as 0.
+    #[test]
+    fn fix_12_unused_bytes_legacy_vs_new() {
+        let mut decoder = DinDecoder::new();
+        let out = feed(&mut decoder, &[0x90, 0x3C, 0x40, 0xF3, 0x02]);
+        assert_eq!(words(&out), [0x2090_3C40, 0x10F3_0200]);
+    }
+
+    /// Decision 9. Legacy delivered the undefined `F4`, `F5`, `F9` and `FD` as messages; this decoder drops them, and
+    /// `F9`/`FD` still disturb nothing in progress.
+    #[test]
+    fn decision_9_undefined_bytes_legacy_vs_new() {
+        let mut decoder = DinDecoder::new();
+        assert!(feed(&mut decoder, &[0xF4, 0xF5, 0xF9, 0xFD]).is_empty());
+        let out = feed(&mut decoder, &[0x90, 0xF9, 0x3C, 0xFD, 0x40]);
+        assert_eq!(words(&out), [0x2090_3C40]);
+    }
 }

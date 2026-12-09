@@ -19,13 +19,11 @@
 // MIDI library phase 3 has shipped in a release.
 
 #include "legacy.h"
-
-#include "midi/message.h"
-#include "midi/usb_event.h"
+#include "legacy_midi.h"
 
 #include <cstdint>
 
-using deluge::midi::Message;
+using legacy_midi::Message;
 
 namespace {
 
@@ -42,7 +40,7 @@ uint32_t legacy_din_send(uint8_t status_byte, uint8_t data1, uint8_t data2, uint
 	// MidiEngine::sendSerialMidi
 	const Message message = Message::from_status(status_byte, data1, data2);
 	const uint8_t statusByte = message.status_byte();
-	const auto messageLength = static_cast<int32_t>(deluge::midi::bytes_per_status(statusByte));
+	const auto messageLength = static_cast<int32_t>(legacy_midi::bytes_per_status(statusByte));
 
 	bytes[0] = statusByte;
 	if (messageLength >= 2) {
@@ -86,8 +84,8 @@ uint32_t legacy_sysex_usb_pack(const uint8_t* data, uint32_t length, uint8_t por
 }
 
 uint32_t legacy_pack_event(uint8_t status, uint8_t data1, uint8_t data2, uint8_t cable) {
-	const deluge::midi::UsbEventPacket packet =
-	    deluge::midi::pack_event(Message::from_status(status, data1, data2), cable);
+	const legacy_midi::UsbEventPacket packet =
+	    legacy_midi::pack_event(Message::from_status(status, data1, data2), cable);
 	return word_of(packet.header, packet.status, packet.data1, packet.data2);
 }
 
