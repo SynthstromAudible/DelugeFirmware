@@ -59,7 +59,7 @@ void postPlayed(ParamCollection& collection, int32_t key, PlayerCommand::Kind ki
 ///        where @p song holds no such lane.
 void postPlayed(::Song& song, const project::ParamAddress& address, PlayerCommand::Kind kind, int32_t value,
                 uint32_t overriding = 0, bool keeps_interpolation = false);
-/// @brief [interaction] As postPlayed() for @p lane: by its address where it has one, else by its collection.
+/// @brief [interaction] As postPlayed() for @p lane, a lane its caller resolved just now: by its collection.
 void postPlayed(const bridge::LaneTarget& lane, PlayerCommand::Kind kind, int32_t value, uint32_t overriding = 0,
                 bool keeps_interpolation = false);
 

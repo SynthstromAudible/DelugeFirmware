@@ -135,6 +135,11 @@ public:
 	void tick_samples(int32_t samples);
 	/// @brief Whether it plays @p manager's sets.
 	[[nodiscard]] bool plays(const ParamManager& manager) const;
+	/// @brief [render] Whether the expression set it reads beside its sets is @p manager's (none where it has none).
+	[[nodiscard]] bool playsExpressionOf(const ParamManager& manager) const;
+	/// @brief [render] Read @p manager's expression set beside the sets it plays: one made or gone after the bind (a
+	///        bend range set, a first pitch bend, a stolen manager's), its sets and values kept.
+	void followExpression(ParamManager& manager);
 
 private:
 	void hold_routing(const modulation::CompiledRouting* routing);
@@ -212,6 +217,11 @@ public:
 	void tick_samples(int32_t samples);
 	/// @brief Whether it plays @p manager's sets.
 	[[nodiscard]] bool plays(const ParamManager& manager) const;
+	/// @brief [render] Whether the expression set it reads beside its sets is @p manager's (none where it has none).
+	[[nodiscard]] bool playsExpressionOf(const ParamManager& manager) const;
+	/// @brief [render] Read @p manager's expression set beside the sets it plays: one made or gone after the bind (a
+	///        bend range set, a first pitch bend, a stolen manager's), its sets and values kept.
+	void followExpression(ParamManager& manager);
 
 	/// @brief Its played values, kept across a rebind.
 	struct Kept {

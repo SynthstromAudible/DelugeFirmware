@@ -4812,18 +4812,6 @@ bool Song::arrangementHasAnyClipInstances() {
 	return false;
 }
 
-namespace {
-/// Lane @p p of @p song's own unpatched set @p params, by its address (the song's).
-deluge::bridge::LaneTarget songLane(Song& song, UnpatchedParamSet& params, int32_t p) {
-	return {.address = deluge::project::ParamAddress::of(
-	            deluge::project::OwnerId::song(),
-	            {deluge::project::ParamSpace::ENGINE, deluge::bridge::paramIdOf(params.getParamKind(), p)}),
-	        .song = &song,
-	        .collection = &params,
-	        .param_id = p};
-}
-} // namespace
-
 void Song::setParamsInAutomationMode(bool newState) {
 
 	if (runtimeView.paramsInAutomationMode == newState) {
@@ -4839,7 +4827,7 @@ void Song::setParamsInAutomationMode(bool newState) {
 
 		// Back up the unautomated values
 		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
-			live.unautomated_param_values[p] = deluge::players::shownValue(songLane(*this, *unpatchedParams, p));
+			live.unautomated_param_values[p] = deluge::players::shownValue(*unpatchedParams, p);
 		}
 	}
 
@@ -4849,9 +4837,9 @@ void Song::setParamsInAutomationMode(bool newState) {
 		// Restore the unautomated values, where automation is present
 		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
 			if (unpatchedParams->params[p].isAutomated(*unpatchedParams->docForParam(p))) {
-				// where the song's player plays it, as an interaction write reaches it
-				deluge::players::postPlayed(songLane(*this, *unpatchedParams, p),
-				                            deluge::players::PlayerCommand::Kind::TEMPORARY,
+				// where the song's player plays it, by the song's own set: this runs on the render too (a song swap
+				// into an arranger song at a launch event), which never reaches the address index
+				deluge::players::postPlayed(*unpatchedParams, p, deluge::players::PlayerCommand::Kind::TEMPORARY,
 				                            live.unautomated_param_values[p]);
 			}
 		}

@@ -52,6 +52,7 @@ uint32_t playerTakeLoopChanges = 0;
 #ifdef DELUGE_HOST
 uint32_t playerStaleBindings = 0;
 uint32_t playerRoomMisses = 0;
+uint32_t playerOwnerMismatches = 0;
 #endif
 
 void noteManagerRead(ManagerReadSite site) {
@@ -298,7 +299,53 @@ void reserveExpressionRoom(::Song& song) {
 	}
 }
 
+#ifdef DELUGE_HOST
+namespace {
+/// Count each bound player of @p song whose owner key names another owner than its owner names now.
+void countOwnerMismatches(::Song& song) {
+	const auto agree = [](const std::optional<project::OwnerKey>& held, const std::optional<project::OwnerId>& now) {
+		if (held.has_value() != now.has_value() || (held && held->owner != *now)) {
+			playerOwnerMismatches++;
+		}
+	};
+	const auto ownerOf = [](const Output& output) -> std::optional<project::OwnerId> {
+		const std::optional<project::OwnerKey> key = ownerKeyOf(output);
+		return key ? std::optional{key->owner} : std::nullopt;
+	};
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type == OutputType::SYNTH) {
+			const SoundPlayer& player = static_cast<SoundInstrument*>(output)->player();
+			if (player.bound()) {
+				agree(player.sources().playing().owner, ownerOf(*output));
+			}
+		}
+		else if (output->type == OutputType::KIT) {
+			auto& kit = *static_cast<Kit*>(output);
+			if (kit.track_player().bound()) {
+				agree(kit.track_player().sources().playing().owner, ownerOf(*output));
+			}
+			for (Drum* drum : kit.drums()) {
+				if (drum->type == DrumType::SOUND && static_cast<SoundDrum*>(drum)->player().bound()) {
+					agree(static_cast<SoundDrum*>(drum)->player().sources().playing().owner,
+					      drum->id() ? std::optional{project::OwnerId::drum(*drum->id())} : std::nullopt);
+				}
+			}
+		}
+		else if (output->type == OutputType::AUDIO) {
+			const TrackPlayer& player = static_cast<AudioOutput*>(output)->track_player();
+			if (player.bound()) {
+				agree(player.sources().playing().owner, ownerOf(*output));
+			}
+		}
+	}
+}
+} // namespace
+#endif
+
 void playBlock(::Song& song) {
+#ifdef DELUGE_HOST
+	countOwnerMismatches(song);
+#endif
 	// Nothing any set plays changed since the last block: the players have nothing to follow
 	static uint32_t followed = ~0u;
 	const uint32_t changes = ParamCollection::anySetChanges();
@@ -322,7 +369,8 @@ void playBlock(::Song& song) {
 		// through ParamCollection::noteSetChanged): every player already plays what it should, so no walk
 #ifdef DELUGE_HOST
 		forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, Clip*, NoteRow*, auto&&) {
-			if (manager != nullptr && manager->containsAnyMainParamCollections() && !player.plays(*manager)) {
+			if (manager != nullptr && manager->containsAnyMainParamCollections()
+			    && (!player.plays(*manager) || !player.playsExpressionOf(*manager))) {
 				playerStaleBindings++; // an edit that changed what a player should play without announcing it
 			}
 		});
@@ -353,6 +401,9 @@ void playBlock(::Song& song) {
 		}
 		else if (changed) {
 			player.follow(positionOf(clip, row)); // a moved row keeps its sets: the player plays on from them
+			if (!player.playsExpressionOf(*manager)) {
+				player.followExpression(*manager); // an expression set made or gone beside them (each announces)
+			}
 		}
 	});
 }

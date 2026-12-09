@@ -17,6 +17,7 @@
 
 #include "processing/players/playing_value.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "memory/heaps.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_stack.h"
 #include "modulation/automation/auto_param.h"
@@ -44,16 +45,14 @@ PLACE_SDRAM_TEXT int32_t shownValue(::Song& song, const project::ParamAddress& a
 }
 
 PLACE_SDRAM_TEXT ParamCollection* collectionByAddress(const bridge::LaneTarget& lane) {
-	if (!lane.address || lane.song == nullptr) {
-		return lane.collection;
-	}
-	ParamCollection* found = AddressIndex::instance().find(*lane.song, *lane.address);
 #ifdef DELUGE_HOST
-	if (found != lane.collection) {
+	// The lane was resolved by its caller just now; its address must name the same collection (host net)
+	if (lane.address && lane.song != nullptr && !memory::onRenderTier()
+	    && AddressIndex::instance().find(*lane.song, *lane.address) != lane.collection) {
 		addressIndexSplits++;
 	}
 #endif
-	return found;
+	return lane.collection;
 }
 
 PLACE_SDRAM_TEXT int32_t shownValue(const bridge::LaneTarget& lane) {

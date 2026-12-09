@@ -58,8 +58,7 @@ struct OwnerLane {
 };
 
 /// @brief The owner @p address names in @p song, found as lane_exact finds it: as lane_at does, and an INSTRUMENT or
-/// DRUM
-///        owner with no clip its held (backed-up) params, which lane_at does not find.
+///        DRUM owner with no clip its held (backed-up) params, which lane_at does not find.
 /// @return The owner, or none where @p song holds no such owner.
 [[nodiscard]] std::optional<OwnerLane> owner_lane_at(::Song& song, const project::ParamAddress& address);
 

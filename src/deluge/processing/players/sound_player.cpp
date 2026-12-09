@@ -410,6 +410,16 @@ bool SoundPlayer::plays(const ParamManager& manager) const {
 	       && sources_.playing().unpatched.collection() == const_cast<ParamManager&>(manager).getUnpatchedParamSet();
 }
 
+bool SoundPlayer::playsExpressionOf(const ParamManager& manager) const {
+	return sources_.playing().expression.collection() == const_cast<ParamManager&>(manager).getExpressionParamSet();
+}
+
+void SoundPlayer::followExpression(ParamManager& manager) {
+	auto& playing = sources_.clip.unpatched.bound() ? sources_.clip : sources_.track;
+	ExpressionParamSet* expression = manager.getExpressionParamSet();
+	playing.expression = expression != nullptr ? PublishedSource{*expression} : PublishedSource{};
+}
+
 TrackPlayer::TrackPlayer(Output& owner) : owner_(&owner) {
 	unpatched_.listen(this, SetKind::UNPATCHED);
 	arp_.listen(this, SetKind::ARP);
@@ -553,6 +563,16 @@ bool TrackPlayer::plays(const ParamManager& manager) const {
 	// moved), its collections do not
 	return bound()
 	       && sources_.playing().unpatched.collection() == const_cast<ParamManager&>(manager).getUnpatchedParamSet();
+}
+
+bool TrackPlayer::playsExpressionOf(const ParamManager& manager) const {
+	return sources_.playing().expression.collection() == const_cast<ParamManager&>(manager).getExpressionParamSet();
+}
+
+void TrackPlayer::followExpression(ParamManager& manager) {
+	auto& playing = sources_.clip.unpatched.bound() ? sources_.clip : sources_.track;
+	ExpressionParamSet* expression = manager.getExpressionParamSet();
+	playing.expression = expression != nullptr ? PublishedSource{*expression} : PublishedSource{};
 }
 
 } // namespace deluge::players

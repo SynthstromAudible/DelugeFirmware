@@ -109,6 +109,9 @@ extern uint32_t playerStaleBindings;
 /// Row sets a clip player's bind found no room for (each left on its manager until room is made): the interaction
 /// tier makes room before a row can be bound, so none.
 extern uint32_t playerRoomMisses;
+/// Blocks' bound players whose owner, as the view knows it, is not their owner's now (an owner that got or changed its
+/// id after the bind: Song::adoptOutput, adoptDrum): adoption precedes every bind, so none.
+extern uint32_t playerOwnerMismatches;
 #endif
 #endif
 

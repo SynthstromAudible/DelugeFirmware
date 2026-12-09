@@ -60,14 +60,14 @@ namespace deluge::players {
 /// @brief [interaction] As playingOverride() for the lane at @p address in @p song; nullopt where it holds none.
 [[nodiscard]] std::optional<bool> playingOverride(::Song& song, const project::ParamAddress& address);
 
-/// @brief [interaction] As shownValue() for @p lane: by its address where it has one (and a song), else by its
-///        collection (a lane with no owner in a song: a sound being set up).
+/// @brief [interaction] As shownValue() for @p lane, a lane its caller resolved just now: by its collection.
 [[nodiscard]] int32_t shownValue(const bridge::LaneTarget& lane);
-/// @brief [interaction] As playingOverride() for @p lane, by its address where it has one, else by its collection.
+/// @brief [interaction] As playingOverride() for @p lane, a lane its caller resolved just now: by its collection.
 [[nodiscard]] std::optional<bool> playingOverride(const bridge::LaneTarget& lane);
 
-/// @brief The collection the interaction hooks read @p lane through: the one its address names, where it has one
-///        (counting, on the host, an address that names another collection than the lane's own), else its own.
+/// @brief The collection the interaction hooks read @p lane through: its own. On the host, off the render, a lane
+///        whose address names another collection through the AddressIndex is counted (addressIndexSplits): the
+///        index's check against a resolution made just now.
 [[nodiscard]] ParamCollection* collectionByAddress(const bridge::LaneTarget& lane);
 
 } // namespace deluge::players

@@ -23,7 +23,6 @@
 #include <optional>
 
 #include <cstdint>
-#include <optional>
 
 class ParamManagerForTimeline;
 

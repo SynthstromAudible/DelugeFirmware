@@ -74,8 +74,9 @@
 ///   - `RS-PLAYER-ROOM misses=<n>`: row sets a clip player's bind had no room for; a failure on any.
 ///   - `RS-ADDRESS-INDEX render_lookups=<n> splits=<n>`: address lookups the render made, and lane lookups whose
 ///     address named another collection than the lane's (deluge::players::AddressIndex); a failure on any.
-///   - `RS-PLAYER-BINDINGS stale=<n>`: blocks in which a player played other sets than its instance renders from with
-///     no event announced, the walk playBlock no longer makes (host); a failure on any.
+///   - `RS-PLAYER-BINDINGS stale=<n> owners=<n>`: blocks in which a player played other sets than its instance renders
+///     from with no event announced, the walk playBlock no longer makes, and bound players whose owner key is not
+///     their owner's now (host); a failure on any.
 ///   - `RS-STUTTER block=<b> begin|end owner=<o>` and `RS-STUTTER block=<b> rate=<v> owner=<o>`: a stutter begun or
 ///     ended, or its rate turned (RENDER_STUTTER, RENDER_STUTTER_RATE). After the run,
 ///     `RS-STUTTER applied=<n> asked=<m> stuttered=<k>`: a failure unless every begin and end was made, an owner
@@ -1843,7 +1844,8 @@ void report() {
 		printf("RS-REACTIONS lpf=%u patching=%u arp_rate=%u reverb_flag=%u expression=%u cc_send=%u\n", r.lpf,
 		       r.patching, r.arp_rate, r.reverb_flag, r.expression, r.cc_send);
 	}
-	printf("RS-PLAYER-BINDINGS stale=%u\n", deluge::players::playerStaleBindings);
+	printf("RS-PLAYER-BINDINGS stale=%u owners=%u\n", deluge::players::playerStaleBindings,
+	       deluge::players::playerOwnerMismatches);
 	printf("RS-PLAYER-ROOM misses=%u\n", deluge::players::playerRoomMisses);
 	printf("RS-ADDRESS-INDEX render_lookups=%u splits=%u\n", deluge::players::addressIndexRenderLookups,
 	       deluge::players::addressIndexSplits);
@@ -1855,6 +1857,9 @@ void report() {
 	}
 	if (deluge::players::playerStaleBindings != 0) {
 		g_report.fail("PLAYER-BINDINGS an edit changed what a player should play without announcing it");
+	}
+	if (deluge::players::playerOwnerMismatches != 0) {
+		g_report.fail("PLAYER-BINDINGS a bound player's owner is not its owner's now (an id given after the bind)");
 	}
 	printf("RS-LANES splits=%u\n", deluge::modulation::laneSplits);
 	if (deluge::modulation::laneSplits != 0) {

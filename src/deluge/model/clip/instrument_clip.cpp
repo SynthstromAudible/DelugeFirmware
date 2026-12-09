@@ -1328,7 +1328,6 @@ void InstrumentClip::stopAllNotesPlaying(ModelStackWithTimelineCounter* modelSta
 	}
 }
 
-// Seed a fresh DocNoteRow from this engine row's current scalars and bind it.
 void InstrumentClip::reserveRowRoom(int32_t rows) {
 	if (output == nullptr || deluge::memory::onRenderTier()) {
 		return;
@@ -1338,6 +1337,13 @@ void InstrumentClip::reserveRowRoom(int32_t rows) {
 	}
 }
 
+NoteRow* InstrumentClip::insertRowWithRoom(int32_t index) {
+	// Room first: the insert announces itself, and a render block that follows may bind the row
+	reserveRowRoom(static_cast<int32_t>(std::ssize(noteRows)) + 1);
+	return noteRows.insertNoteRowAtIndex(index);
+}
+
+// Seed a fresh DocNoteRow from this engine row's current scalars and bind it.
 void InstrumentClip::bindNoteRowStructure(NoteRow& nr) {
 	// A new row has no set yet: room for it now, before one can be bound
 	reserveRowRoom(static_cast<int32_t>(std::ssize(noteRows)));
@@ -1470,7 +1476,7 @@ NoteRow* InstrumentClip::createNewNoteRowForKit(ModelStackWithTimelineCounter* m
 
 	Drum* newDrum = ((Kit*)output)->getFirstUnassignedDrum(this);
 
-	NoteRow* newNoteRow = noteRows.insertNoteRowAtIndex(index);
+	NoteRow* newNoteRow = insertRowWithRoom(index);
 	if (!newNoteRow) {
 		return nullptr;
 	}
@@ -2093,7 +2099,7 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 
 		// If changing from a kit to a kit, we may have ended up with 0 NoteRows. We do need to keep at least 1
 		if (noteRows.empty()) {
-			NoteRow* newNoteRow = noteRows.insertNoteRowAtIndex(0);
+			NoteRow* newNoteRow = insertRowWithRoom(0);
 			if (newNoteRow) {
 				bindNoteRowStructure(*newNoteRow);
 				colour_new_row(*newNoteRow, *modelStack->song);
@@ -2335,7 +2341,7 @@ insertSomeAtBottom:
 			}
 
 			// Create the NoteRow
-			NoteRow* newNoteRow = noteRows.insertNoteRowAtIndex(numNoteRowsInsertedAtBottom);
+			NoteRow* newNoteRow = insertRowWithRoom(numNoteRowsInsertedAtBottom);
 			if (!newNoteRow) {
 				break;
 			}
@@ -2410,7 +2416,7 @@ noUnassignedDrumsLeft:
 
 			// Create the NoteRow
 			int32_t i = std::ssize(noteRows);
-			NoteRow* newNoteRow = noteRows.insertNoteRowAtIndex(i);
+			NoteRow* newNoteRow = insertRowWithRoom(i);
 			if (!newNoteRow) {
 				break;
 			}
@@ -3131,7 +3137,7 @@ loadInstrument:
 					if (rowNode == nullptr) {
 						continue;
 					}
-					NoteRow* newNoteRow = noteRows.insertNoteRowAtIndex(std::ssize(noteRows));
+					NoteRow* newNoteRow = insertRowWithRoom(std::ssize(noteRows));
 					if (!newNoteRow) {
 						goto ramError;
 					}

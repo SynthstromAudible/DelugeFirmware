@@ -395,19 +395,25 @@ The interaction tier reaches a lane by its address. `players::AddressIndex` is t
 owner and the clip whose override it is) and finds a lane in a held owner without finding the owner again. It resolves
 an owner as the write path does (`bridge::owner_lane_at`: as `lane_at`, and an instrument or drum with no clip its held
 params) and lets go of every owner at once when what an owner resolves to may have moved: a set made or gone
-(`ParamCollection::anySetChanges`), a clip, output or drum list changed (`model::topology_generation`), another song, or
-an owner adopting its id (`mark_stale`). The render never asks it (host: `RS-ADDRESS-INDEX`). The hooks by address are
-`shownValue`, `playingValue`, `playingOverride` and `postPlayed` (each with a `bridge::LaneTarget` overload that goes by
-the lane's address where it has one, counting on the host a lane whose address names another collection), and
-`modulation::markLanesChanged(song, OwnerKey, space)`. The collection overloads stay for code that holds the
-collection: the collections themselves, `param_reads`, `AutoParam`, the sample preview (which has no address), and the
-sites that run on the render (a note-on's MPE values, a launch's mono expression values).
+(`ParamCollection::anySetChanges`), a clip, output or drum list changed (`model::topology_generation`), a row's pitch or
+an output's active clip changed (`model::owner_generation`: a melodic row is keyed by its pitch, a MIDI or CV track's own
+params are its active clip's), another song, or an owner adopting its id (`mark_stale`). An owner that resolves to none
+is not held. It refuses the render, where every lookup answers none (host: `RS-ADDRESS-INDEX` counts any). The hooks by
+address are `shownValue`, `playingValue`, `playingOverride` and `postPlayed`, and
+`modulation::markLanesChanged(song, OwnerKey, space)`. Each has a `bridge::LaneTarget` overload for a lane its caller
+resolved just now, which goes by the lane's collection; on the host, off the render, it checks that the lane's address
+names the same collection through the index (`addressIndexSplits`). The collection overloads stay for code that holds
+the collection: the collections themselves, `param_reads`, `AutoParam`, the sample preview (which has no address), and
+the sites that run on the render (a note-on's MPE values, a launch's mono expression values, the song's automation mode,
+which a song swap at a launch event switches).
 
 Identity is by owner, not by manager pointer: the knobs' owner and the sound menu's (`View::knobOwner`,
 `gui::ui::soundMenuOwner`, read lock-free by the render through an `OwnerKeyCell`), the automation notice
 (`View::notifyParamAutomationOccurred(OwnerKey)`), a player's sources (`SoundSources::owner`, with the expression set
 beside them), and a bend range's clip or row. A sound's reactions find the params its owner binds it to afresh
-(`Sound::playedParams`).
+(`Sound::playedParams`). A player reads its manager's expression set beside its sets (the bend ranges), following one
+made or gone after its bind at the next walk (`followExpression`), its sets and values kept. Host builds check every
+block that each bound player's owner key names its owner as it is now (`RS-PLAYER-BINDINGS owners=`).
 
 Still manager-bound until P5-4a2c3b and P5-4a2c3c:
 
