@@ -424,7 +424,6 @@ void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unu
 	}
 }
 
-// After unmuting, or creating, lengthening or changing the Clip of a instance
 void Arrangement::resume_output(Output& output) {
 	if (output.recordingInArrangement) {
 		return;
@@ -452,6 +451,7 @@ void Arrangement::silence_output(Output& output) {
 	}
 }
 
+// After unmuting, or creating, lengthening or changing the Clip of a instance
 void Arrangement::resumeClipInstancePlayback(const deluge::model::InstanceView& instance, bool doingComplete,
                                              bool mayActuallyResumeClip) {
 	Clip* thisClip = instance.clip;
