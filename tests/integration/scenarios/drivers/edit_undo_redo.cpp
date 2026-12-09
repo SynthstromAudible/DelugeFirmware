@@ -4351,6 +4351,7 @@ void pasteTarget(Song* song) {
 	checkLanesPublished(__LINE__);
 	check(clipNotes(clip) == after, "paste: redo re-pastes");
 	actionLogger.deleteAllLogs();
+	std::fprintf(io.out, "LEG-RAN host-paste-undo\n");
 
 	song->setCurrentClip(nullptr);
 }

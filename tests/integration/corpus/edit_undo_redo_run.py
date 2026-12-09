@@ -32,6 +32,7 @@ LEGS = (
     "pingpong-unplayed-binds-reversed",
     "clone-binds-from-model",
     "undo-after-recorded-override",
+    "host-paste-undo",
 )
 
 
