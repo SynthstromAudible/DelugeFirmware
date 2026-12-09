@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use deluge_midi_wire::{DinDecoder, Stamped, Ump, UsbDecoder};
+use deluge_midi_wire::{DinDecoder, Stamped, Ump, UsbDecoder, UsbEncoder, din_encode};
 
 fn conformance_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/midi/wire_conformance")
@@ -59,6 +59,19 @@ fn run_usb(input: &[&str]) -> Vec<Stamped> {
     out
 }
 
+fn encode_din(input: &[&str]) -> Vec<u8> {
+    input.iter().flat_map(|f| din_encode(&packet(f))).collect()
+}
+
+fn encode_usb(input: &[&str]) -> Vec<u32> {
+    let mut encoder = UsbEncoder::new();
+    input
+        .iter()
+        .flat_map(|f| encoder.push(&packet(f)))
+        .map(u32::from_be_bytes)
+        .collect()
+}
+
 /// One case: its input fields and its expectation's fields (after `=>`).
 fn check(file: &str, line: usize, input: &[&str], expected: &[&str]) {
     let (kind, args) = input.split_first().expect("an input line");
@@ -75,6 +88,27 @@ fn check(file: &str, line: usize, input: &[&str], expected: &[&str]) {
             "{file}:{line}: usb {}",
             args.join(" ")
         ),
+        "ump" => match expected.split_first() {
+            Some((&"din", bytes)) => {
+                let want: Vec<u8> = bytes.iter().map(|b| byte(b)).collect();
+                assert_eq!(
+                    encode_din(args),
+                    want,
+                    "{file}:{line}: ump {} to DIN",
+                    args.join(" ")
+                );
+            }
+            Some((&"usb", packets)) => {
+                let want: Vec<u32> = packets.iter().map(|p| hex(p)).collect();
+                assert_eq!(
+                    encode_usb(args),
+                    want,
+                    "{file}:{line}: ump {} to USB",
+                    args.join(" ")
+                );
+            }
+            _ => panic!("{file}:{line}: an encoder case expects din or usb"),
+        },
         other => panic!("{file}:{line}: unknown input {other:?}"),
     }
 }
@@ -92,7 +126,8 @@ fn every_conformance_file_holds() {
         let mut cases = 0;
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         let text = std::fs::read_to_string(path).expect("a readable file");
-        let mut pending: Option<(usize, Vec<&str>)> = None;
+        // The current input: its line, its fields and how many expectations it has had
+        let mut current: Option<(usize, Vec<&str>, usize)> = None;
         for (number, raw) in text.lines().enumerate() {
             let fields: Vec<&str> = raw
                 .split('#')
@@ -100,23 +135,25 @@ fn every_conformance_file_holds() {
                 .unwrap_or("")
                 .split_whitespace()
                 .collect();
-            match (fields.first(), pending.take()) {
-                (None, held) => pending = held,
-                (Some(&"=>"), Some((line, input))) => {
-                    check(&name, line, &input, &fields[1..]);
+            match (fields.first(), current.as_mut()) {
+                (None, _) => {}
+                (Some(&"=>"), Some((line, input, seen))) => {
+                    check(&name, *line, input, &fields[1..]);
+                    *seen += 1;
                     cases += 1;
                 }
                 (Some(&"=>"), None) => {
                     panic!("{name}:{}: an expectation with no input", number + 1)
                 }
-                (Some(_), None) => pending = Some((number + 1, fields)),
-                (Some(_), Some((line, _))) => panic!("{name}:{line}: an input with no expectation"),
+                (Some(_), Some((line, _, 0))) => {
+                    panic!("{name}:{line}: an input with no expectation")
+                }
+                (Some(_), _) => current = Some((number + 1, fields, 0)),
             }
         }
-        assert!(
-            pending.is_none(),
-            "{name}: the last input has no expectation"
-        );
+        if let Some((line, _, 0)) = current {
+            panic!("{name}:{line}: an input with no expectation");
+        }
         assert!(cases > 0, "{name} holds no case");
     }
 }
