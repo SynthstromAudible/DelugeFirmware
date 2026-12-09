@@ -23,7 +23,7 @@ repos:
         entry: cargo fmt --all --check --
         language: system
         types: [rust]
-        files: ^(src/base/alloc/|src/storage/|src/platform/device/|src/platform/host/link/|tests/trees/host/rust/|tests/harness/|tests/component/differential/).*\.rs$
+        files: ^(src/base/alloc/|src/midi/|src/storage/|src/platform/device/|src/platform/host/link/|tests/trees/host/rust/|tests/harness/|tests/component/differential/).*\.rs$
         pass_filenames: false
       - id: check-abi-surface
         name: every declared libdeluge function has a definition, a signature pin, a context tag and DELUGE_NOEXCEPT

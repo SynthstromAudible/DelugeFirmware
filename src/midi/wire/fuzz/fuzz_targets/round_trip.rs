@@ -6,7 +6,8 @@
 #![no_main]
 
 use deluge_midi_wire::{
-    DinDecoder, Stamped, Sysex7Status, Ump, UsbDecoder, UsbEncoder, din_encode, sysex7_bytes, ump_to_message,
+    DinDecoder, Stamped, Sysex7Status, Ump, UsbDecoder, UsbEncoder, din_encode, sysex7_bytes,
+    ump_to_message,
 };
 use libfuzzer_sys::fuzz_target;
 
@@ -37,7 +38,10 @@ fn events(packets: impl IntoIterator<Item = Ump>) -> [(Vec<Event>, Vec<Event>); 
                 sysex.push(Event::Sysex(group, message));
             }
         } else {
-            messages.push(Event::Message(group, ump_to_message(&ump).expect("MIDI 1.0 content")));
+            messages.push(Event::Message(
+                group,
+                ump_to_message(&ump).expect("MIDI 1.0 content"),
+            ));
         }
     }
     out
@@ -51,12 +55,26 @@ fuzz_target!(|bytes: &[u8]| {
     let mut din = DinDecoder::new();
     let first = umps(bytes.iter().filter_map(|&b| din.push(b, 0)));
     let mut din = DinDecoder::new();
-    let second = umps(first.iter().flat_map(din_encode).filter_map(|b| din.push(b, 0)));
+    let second = umps(
+        first
+            .iter()
+            .flat_map(din_encode)
+            .filter_map(|b| din.push(b, 0)),
+    );
     assert_eq!(events(second), events(first.iter().copied()), "DIN");
 
     let mut usb = UsbDecoder::new();
-    let first = umps(bytes.chunks_exact(4).flat_map(|p| usb.push([p[0], p[1], p[2], p[3]], 0)));
+    let first = umps(
+        bytes
+            .chunks_exact(4)
+            .flat_map(|p| usb.push([p[0], p[1], p[2], p[3]], 0)),
+    );
     let (mut encoder, mut usb) = (UsbEncoder::new(), UsbDecoder::new());
-    let second = umps(first.iter().flat_map(|u| encoder.push(u)).flat_map(|p| usb.push(p, 0)));
+    let second = umps(
+        first
+            .iter()
+            .flat_map(|u| encoder.push(u))
+            .flat_map(|p| usb.push(p, 0)),
+    );
     assert_eq!(events(second), events(first.iter().copied()), "USB");
 });

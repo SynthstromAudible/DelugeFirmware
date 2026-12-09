@@ -2,9 +2,9 @@
 //! message, SysEx for SysEx, stamp for stamp and cable for cable. The oracle runs with every listed fix switched on;
 //! each fix must change the legacy outcome somewhere in the run, and the run must differ with any one switched off.
 //!
-//! Gate midi-wire-differential: a migration gate. It proves MIDI library phase 3 changes nothing by accident when it
-//! wires the crate in, and is retired, with the oracle, once phase 3 has shipped in a release; the crate's
-//! conformance vectors (`tests/fixtures/midi/wire_conformance`) are the permanent tests.
+//! A migration gate (the registry's midi-wire-differential, explained in the root Cargo.toml): retired, with the
+//! oracle, once MIDI library phase 3 has shipped in a release. The crate's conformance vectors
+//! (`tests/fixtures/midi/wire_conformance`) are the permanent tests.
 
 use deluge_midi_wire::{
     DinDecoder, Stamped, Sysex7Status, Ump, UsbDecoder, UsbEncoder, din_encode, message_to_ump,
