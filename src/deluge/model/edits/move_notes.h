@@ -71,6 +71,13 @@ public:
 	/// @param clip  The clip.
 	/// @param moves The notes and where they go, taken.
 	MoveNotes(project::ClipAddress clip, std::vector<NoteMove>&& moves) : clip_(clip), moves_(std::move(moves)) {}
+	/// Defined with `apply`, so the destructors the vtable names are the model's, not a copy a caller's translation
+	/// unit placed in SDRAM code.
+	~MoveNotes() override;
+	MoveNotes(const MoveNotes&) = delete;
+	MoveNotes& operator=(const MoveNotes&) = delete;
+	MoveNotes(MoveNotes&&) = delete;
+	MoveNotes& operator=(MoveNotes&&) = delete;
 
 	/// @return Every source and destination row's notes before, as SetRowsNotes; Error::BUG for a gone clip.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;

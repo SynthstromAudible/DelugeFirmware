@@ -94,6 +94,8 @@ void put_down_expression(Song& song, const project::NoteRowAddress& row, int32_t
 	expression = {};
 }
 
+MoveNotes::~MoveNotes() = default;
+
 std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 	const project::ClipId clip_id{clip_.clip_id};
 	::InstrumentClip* clip = bridge::instrument_clip_at(ctx.song, clip_id);
