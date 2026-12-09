@@ -94,17 +94,26 @@ struct Ump {
 /// @brief The MIDI 1.0 message a packet carries. Its group is read apart, with `Ump::group()`.
 /// @param ump The packet.
 /// @return The message of a type 0x2 packet with a voice status, or of a type 0x1 packet with a defined system
-///         status other than SysEx; none for anything else.
+///         status other than SysEx, its unused data bytes 0; none for anything else, or for a data byte with the high
+///         bit set.
 [[nodiscard]] constexpr std::optional<Message> from_ump(const Ump& ump) {
 	const auto status = static_cast<uint8_t>(ump.words[0] >> 16);
 	const auto data1 = static_cast<uint8_t>(ump.words[0] >> 8);
 	const auto data2 = static_cast<uint8_t>(ump.words[0]);
+	if (((data1 | data2) & 0x80) != 0) {
+		return std::nullopt; // data bytes are 7-bit: a set high bit is a corrupt packet
+	}
+	// The data bytes the status does not take are read as 0, so a message round-trips through its packet
+	const auto message = [&] {
+		const size_t bytes = bytes_per_status(status);
+		return Message::from_status(status, bytes >= 2 ? data1 : uint8_t{0}, bytes >= 3 ? data2 : uint8_t{0});
+	};
 	switch (ump.type()) {
 	case UmpType::Midi1ChannelVoice:
 		if (status < 0x80 || status >= 0xF0) {
 			return std::nullopt;
 		}
-		return Message::from_status(status, data1, data2);
+		return message();
 	case UmpType::System:
 		switch (status) {
 		case 0xF1:
@@ -117,7 +126,7 @@ struct Ump {
 		case 0xFC:
 		case 0xFE:
 		case 0xFF:
-			return Message::from_status(status, data1, data2);
+			return message();
 		default:
 			return std::nullopt;
 		}

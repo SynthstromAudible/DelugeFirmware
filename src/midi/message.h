@@ -18,10 +18,8 @@
 #pragma once
 
 #include <cassert>
-#include <cinttypes>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <utility>
 
 namespace deluge::midi {

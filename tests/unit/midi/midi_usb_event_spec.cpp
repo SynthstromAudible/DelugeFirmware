@@ -29,6 +29,11 @@ using namespace deluge::midi;
 
 namespace {
 
+// Packing and decoding happen at compile time when their inputs are known, and inline on the send and receive paths.
+static_assert(pack_event(Message::note_on(5, 60, 100), 1).word() == 0x643C9519u);
+static_assert(decode_event(UsbEventPacket{.header = 0x19, .status = 0x95, .data1 = 60, .data2 = 100})->message
+              == Message::note_on(5, 60, 100));
+
 /// @brief Every message the firmware's factories build, every status byte with data, and note-ons on every channel
 ///        and two out of range.
 std::vector<Message> every_message() {
