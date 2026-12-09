@@ -121,36 +121,6 @@ pub extern "C" fn deluge_midi_usb_port(_controller: u8, device: u8) -> DelugeMid
     1 + device
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_midi_read_timed(
-    port: DelugeMidiPort,
-    dst: *mut u8,
-    max: u32,
-    arrival_ticks: *mut u32,
-) -> u32 {
-    use crate::peripherals::usb_midi_host;
-    // One queued transfer per read, as the device's transfer reader returns; what does not fit waits.
-    if port != 1 || !usb_midi_host::attached() || dst.is_null() {
-        return 0;
-    }
-    let Some(mut transfer) = usb_midi_host::take_transfer() else {
-        return 0;
-    };
-    let fit = transfer.len().min(max as usize / 4);
-    let rest = transfer.split_off(fit);
-    usb_midi_host::put_back(rest);
-    // SAFETY: the app provides `max` writable bytes at `dst`.
-    let dst = unsafe { core::slice::from_raw_parts_mut(dst, fit * 4) };
-    for (d, p) in dst.as_chunks_mut::<4>().0.iter_mut().zip(&transfer) {
-        *d = *p;
-    }
-    if !arrival_ticks.is_null() {
-        // SAFETY: the app passes a valid out-pointer when non-null.
-        unsafe { *arrival_ticks = crate::audio::capture_stamp::now_for(0) };
-    }
-    (fit * 4) as u32
-}
-
 /// The host's decoders, one per input: DIN, and the attachable USB-MIDI connection.
 static HOST_DECODERS: crate::peripherals::midi_read::ReaderState<(
     deluge_midi_wire::DinDecoder,
@@ -244,26 +214,6 @@ pub extern "C" fn deluge_host_midi_out_take(dst: *mut u8, cap: u32) -> u32 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn deluge_midi_din_read_timed(byte: *mut u8, arrival_stamp: *mut u32) -> bool {
-    // A scenario's note script, then a UI script's queued input, else (under `sim`) the simulator's MIDI input.
-    let script =
-        crate::audio::host::din_script_read().or_else(crate::peripherals::ui_harness::midi_in_pop);
-    #[cfg(feature = "sim")]
-    let script = script.or_else(|| crate::sim_panel::panel().and_then(|panel| panel.pop_midi_in()));
-    let Some(b) = script else {
-        return false;
-    };
-    // SAFETY: the app passes valid out-pointers; `arrival_stamp` may be null.
-    unsafe {
-        *byte = b;
-        if !arrival_stamp.is_null() {
-            *arrival_stamp = crate::audio::capture_stamp::now_for(0);
-        }
-    }
-    true
-}
-
-#[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_service() {
     stub_log!("deluge_midi_service");
 }
@@ -334,11 +284,9 @@ abi_pin!(
     deluge_battery_start_conversion,
     deluge_cv_init,
     deluge_gate_init,
-    deluge_midi_din_read_timed,
     deluge_midi_init,
     deluge_midi_poll_usb_host_event,
     deluge_midi_port_count,
-    deluge_midi_read_timed,
     deluge_midi_read_ump,
     deluge_midi_service,
     deluge_midi_usb_is_host,

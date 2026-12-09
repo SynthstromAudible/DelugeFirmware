@@ -74,8 +74,8 @@ void deluge_audio_input_resync(void) DELUGE_NOEXCEPT;
 /// Convert a capture stamp into how many samples after the next one the render produces the event takes effect at.
 ///
 /// A capture stamp is the codec's play position at the moment of the event, in frames counted from the drive's first
-/// block (a wrapping 32-bit count, not a ring position): the `arrival_stamp` of `deluge_midi_din_read_timed()`, or a
-/// trigger-clock handler's argument. Every event takes effect the same fixed latency after it happened (the output
+/// block (a wrapping 32-bit count, not a ring position): a `DelugeMidiUmp`'s `stamp` from `deluge_midi_read_ump()`, or
+/// a trigger-clock handler's argument. Every event takes effect the same fixed latency after it happened (the output
 /// queue plus two blocks), so the spacing between events is exact; one read so late that its place is already rendered
 /// takes effect at once (0), however late. Read `AudioEngine::audioSampleTimer` with it as a pair: the offset counts
 /// from the sample the next render starts with. On the Embassy host every stamp converts to 0 ("now"). [task]

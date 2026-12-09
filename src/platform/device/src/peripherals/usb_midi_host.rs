@@ -29,11 +29,6 @@ pub fn attached() -> bool {
     ATTACHED.load(Ordering::Relaxed)
 }
 
-/// Takes the oldest queued transfer, if any.
-pub fn take_transfer() -> Option<Vec<[u8; PACKET_BYTES]>> {
-    lock(&INPUT).pop_front()
-}
-
 /// Takes the oldest queued packet, if any.
 pub fn take_packet() -> Option<[u8; PACKET_BYTES]> {
     let mut input = lock(&INPUT);
@@ -48,13 +43,6 @@ pub fn take_packet() -> Option<[u8; PACKET_BYTES]> {
 /// Whether an attach or detach happened since the last call, so the reader's decoder must start afresh.
 pub fn take_decoder_reset() -> bool {
     DECODER_RESET.swap(false, Ordering::Relaxed)
-}
-
-/// Puts back what a read could not take of a transfer, to be read first next time.
-pub fn put_back(rest: Vec<[u8; PACKET_BYTES]>) {
-    if !rest.is_empty() {
-        lock(&INPUT).push_front(rest);
-    }
 }
 
 /// Keeps a packet the app sent.

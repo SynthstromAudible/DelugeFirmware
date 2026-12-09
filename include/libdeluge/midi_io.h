@@ -78,25 +78,6 @@ typedef struct DelugeMidiUmp {
 /// count; USB reads every waiting packet that fits. Ports with nothing connected read 0. [task]
 uint32_t deluge_midi_read_ump(DelugeMidiPort port, DelugeMidiUmp* dst, uint32_t max) DELUGE_NOEXCEPT;
 
-/// Read up to `max` received bytes from `port` into `dst`, filling `*arrival_ticks` with the capture
-/// stamp of the drained batch's arrival (see `deluge_audio_stamp_to_render_offset`), as
-/// deluge_midi_din_read_timed() does per byte. Every message in the batch shares that one stamp.
-/// Non-blocking; returns the number of bytes copied (0 if none available). USB-MIDI ports deliver
-/// whole 4-byte USB-MIDI 1.0 event packets exactly as received — every Code Index Number, SysEx
-/// included, cable number in the header's high nibble — so the count is a multiple of 4 and a packet
-/// is never split (with `max` < 4 nothing is read). Decode them with the deluge_midi protocol
-/// library. The BSP arms its own receive transfers — there is nothing to re-arm or poll at this
-/// boundary. [task]
-uint32_t deluge_midi_read_timed(DelugeMidiPort port, uint8_t* dst, uint32_t max,
-                                uint32_t* arrival_ticks) DELUGE_NOEXCEPT;
-
-/// Read the next received DIN/serial MIDI byte together with its capture stamp.
-/// Returns true and fills `*byte` and `*arrival_stamp` when a byte was
-/// available; false (leaving the outputs untouched) when the RX buffer is
-/// empty. `*arrival_stamp` is the event's capture stamp; see
-/// `deluge_audio_stamp_to_render_offset`. Non-blocking. [task]
-bool deluge_midi_din_read_timed(uint8_t* byte, uint32_t* arrival_stamp) DELUGE_NOEXCEPT;
-
 /// Service the MIDI transport: pump all MIDI transport state machines,
 /// non-blocking — USB send/receive arming, enumeration polling, draining
 /// hardware completion events. The application calls this from its MIDI
