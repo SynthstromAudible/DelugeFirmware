@@ -18,6 +18,7 @@
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/iterance.h"
@@ -28,6 +29,7 @@
 #include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
+#include "support/note_expression.h"
 
 #include "cppspec.hpp"
 
@@ -42,6 +44,7 @@
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;
+namespace mpe = deluge::ui::test::note_expression;
 namespace project = deluge::project;
 using deluge::ui::scenes::spec::RecordingClipEdits;
 using deluge::ui::shell::ButtonId;
@@ -76,6 +79,14 @@ void add_note_at(int32_t pitch, int32_t pos) {
 	ModelStackWithNoteRow* row = getCurrentInstrumentClip()->getOrCreateNoteRowForYNote(pitch, clip);
 	(void)row->getNoteRow()->attemptNoteAdd(pos, 24, 40, project::kProbabilityValueCount, project::Iterance{},
 	                                        std::to_underlying(project::FillMode::OFF), row, nullptr);
+}
+
+/// @brief The current clip's row at @p pitch, by its address; an empty address with none.
+project::NoteRowAddress row_of_pitch(int32_t pitch) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	const NoteRow* row = clip->getNoteRowForYNote(pitch);
+	return row != nullptr ? deluge::bridge::address_of(*clip, *row).value_or(project::NoteRowAddress{})
+	                      : project::NoteRowAddress{};
 }
 
 /// @return The newest undo step's type, as a number; none for an empty log.
@@ -123,6 +134,16 @@ describe clip_transpose_group("scenes::bind ClipEdits::transpose_screen, the hos
 		expect(notes_at(65)).to_equal(std::vector<std::string>{"120/80", "288/80"});
 		expect(notes_at(69)).to_equal(std::vector<std::string>{"216/100"});
 		expect(notes_at(64)).to_equal(std::vector<std::string>{});
+	});
+
+	it("carries each moved note's MPE to its new row", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		mpe::set_expression(row_of_pitch(65), mpe::kPressure, 120, 24, mpe::stored(300));
+
+		expect(transpose(0, kScreen, 1)).to_be_true();
+
+		expect(mpe::expression_at(row_of_pitch(67), mpe::kPressure, 120)).to_equal(mpe::stored(300));
 	});
 
 	it("moves only the notes starting on the screen, and a step down for a turn down", _ {
