@@ -1,5 +1,5 @@
-// Host adapters for firmware memory and fatal-error services. Parameter and
-// container algorithms are compiled from src/deluge, not reproduced here.
+// The firmware's allocator, which the tests built on the firmware (../../firmware) don't build: blocks the tests can
+// make fail, check for leaks and check frees against.
 #include "mocks/memory.h"
 
 #include "CppUTest/TestHarness.h"
@@ -7,7 +7,6 @@
 #include "util/functions.h"
 #include <algorithm>
 #include <cstddef>
-#include <cstdio>
 #include <cstdlib>
 #include <limits>
 #include <memory>
@@ -60,11 +59,6 @@ bool contains(void const* address, size_t size) {
 		auto start = addressValue(allocation.memory.get());
 		return value >= start && value - start <= allocation.size && size <= allocation.size - (value - start);
 	});
-}
-size_t finishAllocatorTest() {
-	size_t leaked = allocations.size();
-	allocations.clear();
-	return leaked;
 }
 } // namespace parameter_test
 MemoryRegion::MemoryRegion() : start(0), end(0), name(nullptr), cache_manager_(nullptr) {
@@ -137,12 +131,3 @@ void* GeneralMemoryAllocator::allocExternal(uint32_t size) {
 int32_t GeneralMemoryAllocator::getRegion(void* /*address*/) {
 	return MEMORY_REGION_EXTERNAL;
 }
-extern "C" void freezeWithError(char const* errmsg) {
-	std::fputs("Firmware invariant failed: ", stderr);
-	std::fputs(errmsg, stderr);
-	std::fputc('\n', stderr);
-	std::abort();
-}
-// Matches the production extern array declaration.
-// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
-alignas(CACHE_LINE_SIZE) char miscStringBuffer[kFilenameBufferSize];

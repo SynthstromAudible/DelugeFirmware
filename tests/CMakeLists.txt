@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.24)
 project(DelugeTests)
 
+# A compile database for clangd, which tests/.clangd points at in build/tests.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 if (WIN32 AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Gcc")
     # CPPUTEST_PLATFORM defaults to Gcc, which causes the test binaries to
     # segfault on Windows/Clang builds, since they use the stdlib from MSVC.
@@ -40,6 +43,12 @@ add_subdirectory(oled_handshake)
 add_subdirectory(cv_gate)
 add_subdirectory(spec)
 add_subdirectory(unit)
+# The tests built on the firmware above its hardware: its sources need 32-bit pointers, as the firmware's are.
+if (UNIX AND NOT APPLE)
+    add_subdirectory(unit/firmware)
+    add_subdirectory(unit/instruments)
+    add_subdirectory(unit/parameters)
+endif ()
 add_subdirectory(hardware)
 
 add_subdirectory(section_reorder)
