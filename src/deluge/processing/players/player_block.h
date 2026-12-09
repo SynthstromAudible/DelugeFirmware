@@ -19,8 +19,10 @@
 
 #include "definitions_cxx.hpp"
 #include "processing/players/sound_player.h"
+#include <array>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 class Song;
 class Clip;
@@ -70,8 +72,9 @@ void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip,
 extern uint32_t playerDemandBinds;
 /// Binds playBlock made because no switch routine had: each a switch path that does not call bindPlayer.
 extern uint32_t playerLateBinds;
-/// Render reads that fell back to a manager for want of a player playing it.
+/// Render reads that fell back to a manager for want of a player playing it: the sum, and each site's.
 extern uint32_t playerManagerReads;
+extern std::array<uint32_t, std::to_underlying(ManagerReadSite::Count)> playerManagerReadsBy;
 /// Value changes a player dispatched to its owner (the Sound's reactions, the view flag).
 extern uint32_t playerReactions;
 /// Param LPF reactions the Sound made (notifyValueChangeViaLPF), whoever asked.

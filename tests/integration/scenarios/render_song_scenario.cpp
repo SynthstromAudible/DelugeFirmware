@@ -68,6 +68,9 @@
 ///     (the check requires none), the regions it holds at the end, and how often its job maintained it.
 ///   - `RS-REACTIONS lpf=<n> patching=<n> arp_rate=<n> reverb_flag=<n> expression=<n> cc_send=<n>`: the reactions to
 ///     played values' changes, counted by kind whichever path made them; recorded with the render (`reactions`).
+///   - `RS-PLAYER-READS manager_reads=<n> sound=<n> track=<n> song=<n> tick_automation=<n> tick_step=<n> arp=<n>
+///     preview=<n> late_binds=<n>`: render reads of a manager, the sum and each site's (deluge::players::
+///     ManagerReadSite); a failure on any site in kMustBeZero.
 ///   - `RS-PLAYER-BINDINGS stale=<n>`: blocks in which a player played other sets than its instance renders from with
 ///     no event announced, the walk playBlock no longer makes (host); a failure on any.
 ///   - `RS-STUTTER block=<b> begin|end owner=<o>` and `RS-STUTTER block=<b> rate=<v> owner=<o>`: a stutter begun or
@@ -170,11 +173,13 @@
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // The app's printf.h aliases printf to an implementation that writes through putchar_, which the Rust BSP builds do not
@@ -213,6 +218,11 @@ constexpr int32_t kMaxWaitTicks = 20000;
 
 Stage g_stage = Stage::Open;
 ScenarioReport g_report{"RS"};
+
+/// The sites the render must read players at, never a manager: each a set that has a player by now. P5-4a2c3a's
+/// tasks add theirs as they move them; at the end it is every site.
+constexpr std::array kMustBeZero{deluge::players::ManagerReadSite::SoundFallback,
+                                 deluge::players::ManagerReadSite::TrackFallback};
 /// The wait of the load.
 Wait g_wait{g_report, "LOADED the load", kMaxWaitTicks};
 /// The render's pre-roll: ticks run before the song's load begins. Every render baseline is of a load begun on the
@@ -1802,8 +1812,22 @@ void report() {
 	if (deluge::modulation::laneRequestOverflows != 0) {
 		g_report.fail("SNAPSHOT a lane request the render made found the queue full");
 	}
-	printf("RS-PLAYER-READS manager_reads=%u late_binds=%u\n", deluge::players::playerManagerReads,
-	       deluge::players::playerLateBinds);
+	{
+		using deluge::players::ManagerReadSite;
+		const auto& by = deluge::players::playerManagerReadsBy;
+		const auto at = [&](ManagerReadSite site) { return by[std::to_underlying(site)]; };
+		printf("RS-PLAYER-READS manager_reads=%u sound=%u track=%u song=%u tick_automation=%u tick_step=%u arp=%u "
+		       "preview=%u late_binds=%u\n",
+		       deluge::players::playerManagerReads, at(ManagerReadSite::SoundFallback),
+		       at(ManagerReadSite::TrackFallback), at(ManagerReadSite::SongFallback),
+		       at(ManagerReadSite::TickAutomation), at(ManagerReadSite::TickStep), at(ManagerReadSite::ArpFallback),
+		       at(ManagerReadSite::Preview), deluge::players::playerLateBinds);
+		for (const ManagerReadSite site : kMustBeZero) {
+			if (at(site) != 0) {
+				g_report.fail("PLAYER-READS the render read a manager at a site that must read players only");
+			}
+		}
+	}
 	printf("RS-PLAYER-TAKELOOP loops=%u kept=%u\n", deluge::players::playerTakeLoops,
 	       deluge::players::playerTakeLoopChanges);
 	{
@@ -1814,9 +1838,6 @@ void report() {
 	printf("RS-PLAYER-BINDINGS stale=%u\n", deluge::players::playerStaleBindings);
 	if (deluge::players::playerStaleBindings != 0) {
 		g_report.fail("PLAYER-BINDINGS an edit changed what a player should play without announcing it");
-	}
-	if (deluge::players::playerManagerReads != 0) {
-		g_report.fail("PLAYER-READS the render read a sound-family instance's manager, no player playing it");
 	}
 	printf("RS-LANES splits=%u\n", deluge::modulation::laneSplits);
 	if (deluge::modulation::laneSplits != 0) {

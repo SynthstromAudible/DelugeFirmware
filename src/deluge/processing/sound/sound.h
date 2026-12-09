@@ -261,7 +261,7 @@ public:
 		if (deluge::players::onRenderTier() && player_.plays(manager.manager())) {
 			return player_;
 		}
-		deluge::players::noteManagerRead();
+		deluge::players::noteManagerRead(deluge::players::ManagerReadSite::SoundFallback);
 		return manager;
 	}
 	~Sound() override {

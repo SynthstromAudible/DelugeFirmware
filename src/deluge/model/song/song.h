@@ -100,6 +100,7 @@ public:
 		if (deluge::players::onRenderTier() && trackPlayer_.plays(manager.manager())) {
 			return trackPlayer_;
 		}
+		deluge::players::noteManagerRead(deluge::players::ManagerReadSite::SongFallback);
 		return manager;
 	}
 

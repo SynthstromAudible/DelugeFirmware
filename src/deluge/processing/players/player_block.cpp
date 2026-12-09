@@ -43,6 +43,7 @@ namespace deluge::players {
 uint32_t playerLateBinds = 0;
 uint32_t playerDemandBinds = 0;
 uint32_t playerManagerReads = 0;
+std::array<uint32_t, std::to_underlying(ManagerReadSite::Count)> playerManagerReadsBy{};
 uint32_t playerReactions = 0;
 uint32_t soundLpfReactions = 0;
 uint32_t playerTakeLoops = 0;
@@ -52,10 +53,11 @@ uint32_t playerTakeLoopChanges = 0;
 uint32_t playerStaleBindings = 0;
 #endif
 
-void noteManagerRead() {
+void noteManagerRead(ManagerReadSite site) {
 #if ALPHA_OR_BETA_VERSION
 	if (memory::onRenderTier()) {
 		playerManagerReads++;
+		playerManagerReadsBy[std::to_underlying(site)]++;
 	}
 #endif
 }
@@ -72,6 +74,7 @@ Binding* playerOf(ParamManagerForTimeline& manager) {
 
 std::optional<int32_t> stepParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack,
                                   int32_t ticksSinceLast, bool reversed, bool didPingpong, bool mayInterpolate) {
+	noteManagerRead(ManagerReadSite::TickStep);
 	std::optional<int32_t> next;
 	const auto earliest = [&](std::optional<int32_t> ticks) {
 		if (ticks) {

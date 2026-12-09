@@ -973,6 +973,7 @@ void Kit::renderNonAudioArpPostOutput(std::span<StereoSample> output) {
 			nonAudioDrum->arpSettings.values = *played;
 		}
 		else if (const ArpParamSet* rowArp = thisNoteRow->paramManager.getArpParamSet()) {
+			deluge::players::noteManagerRead(deluge::players::ManagerReadSite::ArpFallback);
 			nonAudioDrum->arpSettings.values = rowArp->values();
 		}
 

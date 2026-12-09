@@ -360,7 +360,7 @@ public:
 		if (deluge::players::onRenderTier() && player != nullptr && player->plays(manager.manager())) {
 			return *player;
 		}
-		deluge::players::noteManagerRead();
+		deluge::players::noteManagerRead(deluge::players::ManagerReadSite::TrackFallback);
 		return manager;
 	}
 	/// @brief [render], or [interaction] with the render held off. The switch routine: bind the players to the sets
