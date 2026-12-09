@@ -6909,6 +6909,71 @@ void laneChangedTarget(Song* song) {
 	}
 }
 
+// A region edit away from the playhead while the clock runs leaves the lane's base alone, and the player playing the
+// lane keeps playing its automation (P5-4a2c2a, decision 4: it once pushed the unchanged base to the player).
+void regionOutsidePlayheadTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target region-outside-playhead\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		Clip* clip = output->getActiveClip();
+		const int32_t length = clip->loopLength();
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* lane =
+		    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, song, clip, 0, nullptr,
+		                                                       deluge::model::owner_of(*output), &clip->paramManager)
+		        ->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
+		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty() || length < 96) {
+			break;
+		}
+		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+		if (!address) {
+			break;
+		}
+		ParamCollection& collection = *lane->paramCollection;
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			(void)deluge::project::setNodeAtPos(*lane->doc(), 0, 1 << 28, false);
+			(void)deluge::project::setNodeAtPos(*lane->doc(), length / 2, 1 << 27, false);
+		}
+		deluge::modulation::markLanesChanged(collection);
+		deluge::modulation::publishDirtyLanes(true);
+		synth.bindPlayer();
+		Clip* const currentBefore = getCurrentClip();
+		song->setCurrentClip(clip); // playback sets up from the current clip
+		playbackHandler.recording = RecordingMode::OFF;
+		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		{
+			AudioExcludedSection section;
+			players::playBlock(*song);
+		}
+		const int32_t playing = players::shownValue(*lane);
+		deluge::edits::Context ctx{*song, song->project};
+		// A held region three quarters in: the playhead is at the clip's start
+		deluge::edits::SetParamValue edit{*address, 0x30000000, length * 3 / 4, length / 8,
+		                                  deluge::edits::SetParamValue::Resolve::WRITE};
+		(void)deluge::edits::apply(ctx, edit);
+		check(players::shownValue(*lane) == playing,
+		      "region-outside-playhead: a region edit away from the playhead leaves the playing automation alone");
+		if (playbackHandler.playbackState) {
+			playbackHandler.endPlayback();
+		}
+		song->setCurrentClip(currentBefore);
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			lane->doc()->nodes.clear();
+		}
+		deluge::modulation::markLanesChanged(collection);
+		deluge::modulation::publishDirtyLanes(true);
+		synth.bindPlayer();
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
 void songParamsTarget(Song* song) {
 	namespace players = deluge::players;
 	using deluge::modulation::params::UNPATCHED_DELAY_AMOUNT;
@@ -8700,6 +8765,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	songParamsTarget(song);
 	unplayedReactionsTarget(song);
 	laneChangedTarget(song);
+	regionOutsidePlayheadTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);

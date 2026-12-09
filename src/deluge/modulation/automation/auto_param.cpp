@@ -554,14 +554,22 @@ void AutoParam::projectRegionFromStore(const deluge::bridge::LaneTarget& lane, i
 		stopInterpolating();
 	}
 	else if (result.currentValueEffect == RegionCurrentValueEffect::NotifyOnly) {
-		// clock-active, playhead outside: the engine leaves current_value alone and notifies the UI of automation.
+		// clock-active, playhead outside: the base did not change and the player plays the lane's automation on; only
+		// the interface hears of it (the value it played once pushed the unchanged base to the player)
 		view.notifyParamAutomationOccurred(modelStack->paramManager);
+		playBase(*modelStack->doc()); // the cursor's write stays until a2c2b deletes it; nothing is posted
+		const bool automatedNow = isAutomated(*modelStack->doc());
+		lane.collection->notifyParamModifiedInSomeWay(lane, {.before = oldValue,
+		                                                     .after = oldValue,
+		                                                     .automation_changed = result.automationChanged,
+		                                                     .automated_before = automatedBefore,
+		                                                     .automated_now = automatedNow});
+		return;
 	}
 	playBase(*modelStack->doc());
 	// The cursor moved here, not by the snapshot: the player is told
 	deluge::players::postPlayed(*lane.collection, lane.param_id, deluge::players::PlayerCommand::Kind::TEMPORARY,
-	                            play_.value, 0,
-	                            result.currentValueEffect != RegionCurrentValueEffect::SetAndResetInterp);
+	                            play_.value, 0, result.currentValueEffect == RegionCurrentValueEffect::Set);
 	bool automatedNow = isAutomated(*modelStack->doc());
 	lane.collection->notifyParamModifiedInSomeWay(
 	    lane, cursorChange(oldValue, result.automationChanged, automatedBefore, automatedNow));
