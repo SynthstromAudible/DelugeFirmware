@@ -8,7 +8,7 @@ guidebook:
   chapter: 6
   pdfPages: [80, 81, 82, 83, 84, 85]
   printedPages: [74, 75, 76, 77, 78, 79]
-  firmware: "C1.0.0"
+  firmware: "c1.0.0"
   communityEquivalent: null
   mergeStatus: "unreviewed"
 ---
@@ -129,7 +129,7 @@ Press pads to assign a value to a step column. i.e ‘A’
 
 Hold :key[Pad]’s ‘X’ Start and Press ‘Y’ End to select a multi-step automation curve. Press :key[Select] to interpolate between steps ON for a smooth step change or OFF to create stepped changes between column steps.
 
-## Automation overview in MIDI clips <Badge text="C1.4" variant="tip" />
+## Automation overview in MIDI clips <Badge text="c1.4" variant="tip" />
 
 In MIDI clips the automation overview shows every MIDI CC that can be automated in number order.
 
@@ -179,7 +179,7 @@ In MIDI clips the automation overview shows every MIDI CC that can be automated 
   - Re-arrange rows in a kit
   - Change root note in a synth/midi/cv clip
 
-## Patch cables, bipolar display and interpolation <Badge text="C1.1" variant="tip" />
+## Patch cables, bipolar display and interpolation <Badge text="c1.1" variant="tip" />
 
 Patch cables (modulation depths) can be automated like any other parameter. Open the patch cable's menu in the sound editor, the one showing `SOURCE -> DESTINATION`, and press :key[Clip] to open the automation editor for that cable. While in the automation editor, :key[Turn Select] also scrolls through every patch cable the sound has, after the regular parameters.
 
@@ -198,7 +198,7 @@ Two shortcut pads in the first column of the grid toggle editing modes, and blin
 - :key[Shift + Interpolation Pad] (second pad from the top) turns interpolation on or off. Interpolation only affects ramps you enter by holding one pad and pressing another. Set whether it starts on in `SETTINGS > DEFAULTS > AUTOMATION > INTERPOLATION`.
 - :key[Shift + Waveform Pad] (the top pad) turns pad selection mode on or off. In pad selection mode, pressing pads selects steps instead of changing them, so you can check a step's value and fine-tune it with the gold knobs.
 
-## MPE expression, vibrato and sidechain cables <Badge text="C1.3" variant="tip" />
+## MPE expression, vibrato and sidechain cables <Badge text="c1.3" variant="tip" />
 
 In synth, MIDI and CV clips, and kit rows with :key[AffectEntire] off, the three channel expression controls can be automated: X (pitch bend), Y (mod wheel) and Z (channel pressure, or aftertouch). They sit on the corner pads of the last two columns in the automation overview: X at the top of the second last column, Y at the top of the last column and Z at the bottom of the last column. These are clip-wide expression values. Per-note MPE recorded from an MPE controller is still not edited in automation view.
 
@@ -206,7 +206,7 @@ Two patch cables have their own shortcut pads in the automation overview and the
 
 The velocity pad in the automation overview now selects Velocity Spread, a randomizer parameter that can be automated (see [Probabilities, spread and lock](/guidebook/08-arpeggiator/01-arpeggiator#probabilities-spread-and-lock)). To edit note velocities, hold an :key[Audition Pad] and press the velocity pad to open [Velocity View](/guidebook/06-automation/03-velocity-view).
 
-## Copying and pasting automation <Badge text="C1.3" variant="tip" />
+## Copying and pasting automation <Badge text="c1.3" variant="tip" />
 
 In the automation editor you can copy the automation of the parameter you're editing and paste it onto another parameter, another clip or another part of the timeline. Only what is visible on the grid is copied, so zoom and scroll first to choose the section you want.
 
