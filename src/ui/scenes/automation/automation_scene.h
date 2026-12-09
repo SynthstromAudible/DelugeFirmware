@@ -111,9 +111,13 @@ public:
 	void on_resume() override;
 	/// @brief None: the shortcut blink re-arms itself through the grid's repaint gate as it fires.
 	[[nodiscard]] std::optional<uint32_t> next_timer() const override;
-	/// @brief The arrangement's frame (`follow_tick`).
+	/// @brief The arrangement's frame (`follow_tick`), once per `shell::kGraphicsRoutineMs`: at the first tick, then
+	///        at the first tick at or past each frame's deadline, which keeps the shell's frame phase while on time and
+	///        starts again a frame from now when late, as the shell's own frame clock does. Input ticks between
+	///        frames run nothing.
 	void tick_at(uint32_t now_ms, uint32_t dt_ms) override;
-	/// @brief While the arrangement plays: its screen may follow the play cursor on any frame.
+	/// @brief The arrangement context, playing or stopped: legacy's graphics routine runs the arranger's frame every
+	///        frame, which keeps the screen on the play cursor and the VU meter and tempo display current.
 	[[nodiscard]] bool frame_driven() const override;
 	[[nodiscard]] bool occludes_grid() const override { return true; }
 	/// @brief The pads as the scene draws them now, main and sidebar, for a transition.
@@ -215,7 +219,8 @@ private:
 	[[nodiscard]] services::ClipLaunch::ArrangerHold arranger_hold(uint8_t y) const;
 	/// @brief The track auditioned from its row let go, the knobs back on the song.
 	void end_track_audition();
-	/// @brief The screen following the play cursor, as the arrangement's follow mode has it, once per frame.
+	/// @brief One frame of the arrangement under the context (`AutomationArrangement::arrangement_frame`); nothing in
+	///        a clip's context. `tick_at` paces it.
 	void follow_tick();
 	/// @}
 	/// @brief The furthest the timeline scrolls and zooms: the clip's, or the arrangement's length and widest zoom.
@@ -263,11 +268,15 @@ private:
 		uint8_t y = 0;
 		project::TrackKind kind = project::TrackKind::SYNTH;
 		bind::TrackScreen screen{};
-		bool blink_restart = true;
+		/// The tick the press came in, whose LED frame restarts the blink's phase as legacy's `blinkLed` does at
+		/// the press: a press taking over another row's hold of the same type finds the LED already blinking.
+		uint32_t pressed_ms = 0;
 	};
 	std::optional<TrackAuditionHold> track_audition_;
 	/// CROSS_SCREEN held with no other button pressed since: its release toggles the follow mode.
 	bool cross_screen_alone_ = false;
+	/// When the arrangement's next frame is due (none before the first tick): `follow_tick` runs on the frame period.
+	std::optional<uint32_t> next_frame_ms_;
 };
 
 /// @brief The scene the registry holds at `kAutomationSceneKind`.

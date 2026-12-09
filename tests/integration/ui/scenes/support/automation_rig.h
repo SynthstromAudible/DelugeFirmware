@@ -583,18 +583,30 @@ public:
 		popups_.clear();
 	}
 
-	/// @brief The arrangement context opened again on the song as it stands, as the arranger's CLIP opens it after
-	///        the arranger beneath has changed the tracks.
-	void reopen_arrangement(uint32_t case_ms) {
-		Clip* const current = currentSong->getCurrentClip();
-		scene().reset();
-		scene().open(
-		    deluge::ui::scenes::bind::AutomationEntry{.from =
-		                                                  deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT},
-		    current != nullptr ? std::optional{deluge::project::ClipAddress{.clip_id = current->id()}} : std::nullopt,
-		    &currentSong->project);
-		shell_.init(deluge::ui::shell::SceneId{deluge::ui::scenes::automation::kAutomationSceneKind, 0});
-		shell_.tick(epoch_ms_ + case_ms);
+	/// @brief How many times the scene ran the arrangement's frame over the shell's ticks every millisecond from
+	///        @p first_ms to @p last_ms of the case, the host's frame counted on its way through.
+	[[nodiscard]] uint32_t arrangement_frames(uint32_t first_ms, uint32_t last_ms) {
+		struct Counting final : deluge::ui::scenes::bind::AutomationArrangement {
+			deluge::ui::scenes::bind::AutomationArrangement* inner = nullptr;
+			uint32_t frames = 0;
+			void arrangement_frame() override {
+				++frames;
+				inner->arrangement_frame();
+			}
+			[[nodiscard]] deluge::ui::scenes::bind::TrackScreen
+			track_screen(deluge::project::TrackId track) const override {
+				return inner->track_screen(track);
+			}
+			[[nodiscard]] bool vu_meter_on() const override { return inner->vu_meter_on(); }
+		};
+		Counting counting;
+		counting.inner = ports_.automation_arrangement;
+		ports_.automation_arrangement = &counting;
+		for (uint32_t ms = first_ms; ms <= last_ms; ++ms) {
+			shell_.tick(epoch_ms_ + ms);
+		}
+		ports_.automation_arrangement = counting.inner;
+		return counting.frames;
 	}
 
 	void feed(const diff::Step& s, uint32_t case_ms) override {

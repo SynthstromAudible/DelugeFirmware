@@ -166,6 +166,11 @@ public:
 	/// @brief What the screen shows of @p track while its row is auditioned.
 	[[nodiscard]] virtual TrackScreen track_screen(project::TrackId track) const = 0;
 	/// @brief Whether the song's VU meter is on, whatever the knobs show: the tracks' sidebar takes no press then.
+	///
+	/// `AutomationView::padAction` refuses an arrangement sidebar press on `View::displayVUMeter` alone, the setting,
+	/// before it looks at the pad. `ArrangementRows::vu_meter()` asks more, whether the meter is drawn (the knobs on
+	/// level and pan, or a clip's knobs already showing it), which is what the sidebar's colours follow; a press
+	/// refused under a meter the knobs hide is legacy's, kept.
 	[[nodiscard]] virtual bool vu_meter_on() const = 0;
 };
 

@@ -619,7 +619,19 @@ const std::vector<Gesture>& gestures() {
 	     }},
 	    {"audition_held_status", 104, 14, bit(K::ARRANGEMENT),
 	     [](K) { return Steps{}.down(kAudition, 0).pad(kMute, 0).pad(kMute, 1).up(kAudition, 0); }},
+	    // A row's audition held: CLIP, SESSION and KEYBOARD leave nothing, the audition still held after them.
+	    {"audition_held_leaves", 71, 14, bit(K::ARRANGEMENT),
+	     [](K) {
+		     return Steps{}
+		         .down(kAudition, 0)
+		         .tap(ButtonId::Clip)
+		         .tap(ButtonId::Session)
+		         .tap(ButtonId::Keyboard)
+		         .up(kAudition, 0);
+	     }},
 	    {"audition_in_editor", 71, 14, bit(K::ARRANGEMENT), [](K k) { return editor(k).pad(kAudition, 0); }},
+	    // An empty row's audition press: `main` makes a new synth track there, the scene does nothing yet
+	    // (`kAwaiting`).
 	    {"audition_empty_row", 71, 14, bit(K::ARRANGEMENT), [](K) { return Steps{}.pad(kAudition, 7); }},
 	    // The editor scrolled past the arrangement's length and zoomed out past its widest zoom.
 	    {"scroll_zoom_limits", 87, 14, bit(K::ARRANGEMENT),
@@ -676,6 +688,10 @@ constexpr std::array kAwaiting{
     Awaiting{"editor_mute_other_drum", bit(K::KIT), "ClipSidebar::rows and NoteRowEdits::mute_pad"},
     Awaiting{"editor_audition_other_drum", bit(K::KIT), "ClipSidebar::rows and the note-edit session's row auditions"},
     Awaiting{"scale_toggle", kInstrument, "the instrument clip screen's scale button, shared with the clip view"},
+    // The rig's legacy side makes no track for the press either, so run now the case would pass without showing the
+    // gap: it waits until the new-track path runs there.
+    Awaiting{"audition_empty_row", bit(K::ARRANGEMENT),
+             "the root-view program's arranger (T21): a new synth track on an empty row's audition press"},
 };
 
 /// @brief The cells `main` decides where `next`'s legacy differs, each tied to its snapshot on `main`.
@@ -1677,9 +1693,9 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		expect(nodes_text(once)).to_equal(nodes_text(written));
 	});
 
-	// The arrangement context's sidebar reads the arrangement's rows as they stand when the context opens again from
-	// the arranger beneath: a track the arranger added after the others takes a row with its status pad, a tap there mutes that track,
-	// and the track moved and then removed leaves its rows as the arrangement now has them.
+	// The arrangement context's sidebar reads the arrangement's rows as they stand at each frame and press, the context
+	// shown throughout: a track added after the others takes a row with its status pad at the next frame, a tap there
+	// mutes that track, and the track moved and then removed leaves its rows as the arrangement now has them.
 	it("follows the arrangement's tracks as they are added, moved and removed beneath it", _ {
 		am::Rig rig{K::ARRANGEMENT};
 		am::LegacySide legacy{rig, false};
@@ -1719,7 +1735,6 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		added->setupWithoutActiveClip(setupModelStackWithSong(memory, currentSong));
 		deluge::model::clip_writes::adopt_all(*currentSong);
 		deluge::bridge::refresh_topology(*currentSong);
-		scene.reopen_arrangement(++at);
 		const project::TrackId track{added->id().value_or(0)};
 		const std::string with = lit();
 		expect(std::ranges::count(with, '#')).to_equal(std::ranges::count(before, '#') + 1, before + " -> " + with);
@@ -1733,7 +1748,6 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 
 		expect(deluge::gui::shell_host::move_track(track, -1)).to_be_true("the track moves down");
 		deluge::bridge::refresh_topology(*currentSong);
-		scene.reopen_arrangement(++at);
 		const std::optional<uint8_t> moved = row_of(track);
 		expect(moved.has_value()).to_be_true("the moved track has a row");
 		if (moved) {
@@ -1745,8 +1759,28 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 
 		expect(deluge::gui::shell_host::delete_track(track).has_value()).to_be_true("the track is removed");
 		deluge::bridge::refresh_topology(*currentSong);
-		scene.reopen_arrangement(++at);
 		expect(lit()).to_equal(before);
+	});
+
+	// Legacy's graphics routine runs the arranger's frame once per frame period, playing or stopped; a tick for input
+	// between frames runs none.
+	it("runs the arrangement's frame once per frame period, stopped, whatever ticks between", _ {
+		am::Rig rig{K::ARRANGEMENT};
+		am::LegacySide legacy{rig, false};
+		am::SceneSide scene{rig, legacy.popups()};
+		scene.enter();
+		expect(am::SceneSide::scene().frame_driven()).to_be_true("the arrangement context is frame-driven");
+		// The entry's tick ran the first frame; ticks every millisecond for ten frame periods run ten more.
+		expect(scene.arrangement_frames(1, 10 * deluge::ui::shell::kGraphicsRoutineMs)).to_equal(10u);
+	});
+
+	it("runs no arrangement frame in a clip's context", _ {
+		am::Rig rig{K::SYNTH};
+		am::LegacySide legacy{rig, false};
+		am::SceneSide scene{rig, legacy.popups()};
+		scene.enter();
+		expect(am::SceneSide::scene().frame_driven()).to_be_false("a clip's context is not frame-driven");
+		expect(scene.arrangement_frames(1, 10 * deluge::ui::shell::kGraphicsRoutineMs)).to_equal(0u);
 	});
 
 	// The song's VU meter on: the arrangement's status and audition pads take no press, the track left as it was.

@@ -15,6 +15,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/shell/profiles/deluge.h"
 
 #include <utility>
 
@@ -80,8 +81,9 @@ void AutomationScene::reset() {
 	restart_blink();
 	pending_entry_.reset();
 	seen_drum_.reset();
-	track_audition_.reset();
+	end_track_audition();
 	cross_screen_alone_ = false;
+	next_frame_ms_.reset();
 	launch_.release_all();
 }
 
@@ -234,13 +236,24 @@ std::optional<uint32_t> AutomationScene::next_timer() const {
 	return std::nullopt;
 }
 
-void AutomationScene::tick_at(uint32_t /*now_ms*/, uint32_t /*dt_ms*/) {
+void AutomationScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
+	if (context_.caps().timeline != Timeline::Arrangement) {
+		next_frame_ms_.reset();
+		return;
+	}
+	// Difference form: the clock wraps.
+	const int32_t late = next_frame_ms_ ? static_cast<int32_t>(now_ms - *next_frame_ms_) : 0;
+	if (late < 0) {
+		return;
+	}
+	next_frame_ms_ = next_frame_ms_ && late < static_cast<int32_t>(shell::kGraphicsRoutineMs)
+	                     ? *next_frame_ms_ + shell::kGraphicsRoutineMs
+	                     : now_ms + shell::kGraphicsRoutineMs;
 	follow_tick();
 }
 
 bool AutomationScene::frame_driven() const {
-	const bind::ArrangementRows* rows = ports_ != nullptr ? ports_->arrangement : nullptr;
-	return context_.caps().timeline == Timeline::Arrangement && rows != nullptr && rows->play_position().has_value();
+	return context_.caps().timeline == Timeline::Arrangement;
 }
 
 Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
@@ -366,7 +379,8 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 		// The scale button is the instrument clip screen's; a context without type buttons refuses it.
 		return context_.caps().type_buttons ? Result::unhandled() : handled();
 	case ButtonId::Keyboard:
-		return context_.caps().keyboard_button == Leave::Refused ? handled() : Result::unhandled();
+		// A row's audition held refuses the leave, as legacy's leaves wait for no UI mode.
+		return context_.caps().keyboard_button == Leave::Refused || track_audition_ ? handled() : Result::unhandled();
 	case ButtonId::Clip:
 	case ButtonId::Session:
 		// SHIFT with either: the overview.
@@ -374,7 +388,7 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 			to_overview();
 			return repainted();
 		}
-		return Result::unhandled();
+		return track_audition_ ? handled() : Result::unhandled();
 	case ButtonId::CrossScreen:
 		return cross_screen(on, ctx);
 	case ButtonId::XEnc:

@@ -13,7 +13,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 
 namespace deluge::ui::scenes::automation {
 
@@ -113,7 +112,7 @@ void AutomationScene::leds(widgets::core::LedFrame& frame) {
 		// The auditioned track's type blinks; an audio track has no type button.
 		const std::optional<shell::ButtonId> type = type_button_of(track_audition_->kind);
 		if (type) {
-			if (std::exchange(track_audition_->blink_restart, false)) {
+			if (frame.now_ms() == track_audition_->pressed_ms) {
 				frame.restart(widgets::core::BlinkRate::Normal);
 			}
 			(void)frame.set(led(*type), widgets::core::LedState::shared(widgets::core::BlinkRate::Normal));
