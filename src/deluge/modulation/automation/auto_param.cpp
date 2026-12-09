@@ -850,21 +850,29 @@ int32_t AutoParam::getValueAtPos(uint32_t pos, ModelStackWithAutoParam const* mo
 }
 
 // Returns whether a change was made to play_.value
-bool AutoParam::grabValueFromPos(uint32_t pos, ModelStackWithAutoParam const* modelStack) {
+void AutoParam::grabValueFromPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, int32_t before) {
 	deluge::playback::notePositionWrite();
-	const bool changed = deluge::project::lane_play::grab(modelStack->laneView(), play_, static_cast<int32_t>(pos),
-	                                                      modelStack->getLoopLength());
+	const deluge::project::LaneView lane = modelStack->laneView();
+	(void)deluge::project::lane_play::grab(lane, play_, static_cast<int32_t>(pos), modelStack->getLoopLength());
 	if (deluge::players::Binding* binding = modelStack->paramCollection->binding()) {
 		binding->grabbed(*modelStack->paramCollection, modelStack->paramId, static_cast<int32_t>(pos),
 		                 modelStack->getLoopLength());
 	}
-	return changed;
+	// The grab's value, from the lane (from what played before, not the cursor)
+	deluge::project::lane_play::PlayState grabbed{.value = before};
+	if (deluge::project::lane_play::grab(lane, grabbed, static_cast<int32_t>(pos), modelStack->getLoopLength())) {
+		deluge::bridge::notify_modified(*modelStack, {.before = before,
+		                                              .after = grabbed.value,
+		                                              .automation_changed = false,
+		                                              .automated_before = true,
+		                                              .automated_now = true});
+	}
 }
 
 void AutoParam::setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed) {
 	deluge::playback::notePositionWrite();
 	const deluge::project::LaneView lane = modelStack->laneView();
-	const int32_t oldValue = play_.value;
+	const int32_t before = deluge::players::shownValue(*modelStack); // what played, before the player is told
 	const deluge::project::lane_play::Context where{
 	    .pos = static_cast<int32_t>(pos),
 	    .length = lane.empty() ? 0 : modelStack->getLoopLength(),
@@ -872,13 +880,20 @@ void AutoParam::setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelSta
 	    .float_interpolation = !lane.empty() && useFloatInterpolation(modelStack),
 	    .now = AudioEngine::audioSampleTimer,
 	};
-	const bool moved = deluge::project::lane_play::seek(lane, play_, where);
+	(void)deluge::project::lane_play::seek(lane, play_, where);
 	// The player plays from where the playhead now is, as the manager does
 	if (deluge::players::Binding* binding = modelStack->paramCollection->binding()) {
 		binding->sought(*modelStack->paramCollection, modelStack->paramId, where);
 	}
-	if (moved) {
-		deluge::bridge::notify_modified(*modelStack, cursorChange(oldValue, false, true, true));
+	// The seek's value and slope, from the lane (a seek derives both from it alone)
+	deluge::project::lane_play::PlayState sought{};
+	if (deluge::project::lane_play::seek(lane, sought, where)) {
+		deluge::bridge::notify_modified(*modelStack, {.before = before,
+		                                              .after = sought.value,
+		                                              .automation_changed = false,
+		                                              .automated_before = true,
+		                                              .automated_now = true,
+		                                              .keeps_interpolation = sought.interpolating()});
 	}
 }
 
@@ -1105,6 +1120,7 @@ void AutoParam::swapState(AutoParamState* state, const deluge::bridge::LaneTarge
 
 	// What plays now (the player's, where one plays the lane): the value a redo puts back, and the change's old value
 	const int32_t oldValueHere = deluge::players::shownValue(*modelStack);
+	const int32_t restoredValue = state->value; // the value the undo (or redo) puts back
 	play_.value = state->value;
 	state->value = oldValueHere;
 	const int32_t oldBase = modelStack->doc()->current_value;
@@ -1114,8 +1130,15 @@ void AutoParam::swapState(AutoParamState* state, const deluge::bridge::LaneTarge
 
 	bool automatedNow = isAutomated(*modelStack->doc());
 
-	lane.collection->notifyParamModifiedInSomeWay(lane,
-	                                              cursorChange(oldValueHere, true, automatedBefore, automatedNow));
+	// The restored value: what the player playing the set plays now; a set no player plays has no transient state, so
+	// what it shows once restored (P5-4a2c2a). It plays from now, its interpolation stopped.
+	const int32_t restored =
+	    lane.collection->binding() != nullptr ? restoredValue : deluge::players::shownValue(*modelStack);
+	lane.collection->notifyParamModifiedInSomeWay(lane, {.before = oldValueHere,
+	                                                     .after = restored,
+	                                                     .automation_changed = true,
+	                                                     .automated_before = automatedBefore,
+	                                                     .automated_now = automatedNow});
 }
 
 void AutoParam::paste(int32_t startPos, int32_t endPos, float scaleFactor, ModelStackWithAutoParam const* modelStack,

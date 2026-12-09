@@ -123,7 +123,9 @@ public:
 	                               bool mayDeleteNodesInLinearRun = true);
 	int32_t getValueAtPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed = false);
 	void setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed);
-	bool grabValueFromPos(uint32_t pos, ModelStackWithAutoParam const* modelStack);
+	/// @brief Take the lane's value at @p pos (a playhead move): the player playing the set is told, and a value other
+	///        than @p before (what played) is notified with its values.
+	void grabValueFromPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, int32_t before);
 	void generateRepeats(deluge::project::DocAutoParam& doc, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong);
 	/// @brief Reverse this param's automation in place (used when flattening a reversed clip on clone).

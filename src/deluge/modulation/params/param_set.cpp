@@ -300,11 +300,7 @@ void ParamSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* mo
 
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 	const int32_t oldValue = deluge::players::shownValue(*modelStackWithAutoParam); // what played before the grab
-	bool shouldNotify = param->grabValueFromPos(pos, modelStackWithAutoParam);
-	if (shouldNotify) {
-		deluge::bridge::notify_modified(*modelStackWithAutoParam,
-		                                modelStackWithAutoParam->autoParam->cursorChange(oldValue, false, true, true));
-	}
+	param->grabValueFromPos(pos, modelStackWithAutoParam, oldValue);
 
 	FOR_EACH_PARAM_END
 }
