@@ -4,6 +4,7 @@
 /// @brief The app's implementations of the scenes' ports, one per file in this directory, and the one set of ports
 ///        built from them. Only these files name the legacy runtime objects the scenes read.
 
+#include "base/error.h"
 #include "model/edits/note_params.h"
 #include "project/note_params.h"
 #include "ui/gfx/grid/rgb.h"
@@ -311,8 +312,43 @@ void follow_made_row(project::PitchRow at, project::NoteRowId made);
 void press_row_mute_pad(project::RowAddress row);
 void scroll_note_rows(project::ClipAddress clip, int32_t rows);
 /// @}
+/// @return Ticks from square @p square's start to the next square's, held within @p effective_length, at the clip
+///         screen's zoom and scroll.
+[[nodiscard]] int32_t square_width(int32_t square, int32_t effective_length);
 /// @brief Note placement (`shell_host/note_writes.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::NoteWrites& note_writes();
+/// @name The clip grid's edit pads, through `note_writes.cpp`'s bodies
+/// @{
+/// @brief What a press found on its square, or made there.
+enum class SquarePress : uint8_t {
+	PLACED,   ///< a note placed on the empty square (a tail reaching in cut there, on a row with no tails)
+	HEAD,     ///< one note starts in the square
+	BLURRED,  ///< several notes start in the square
+	TAIL,     ///< a note's tail reaches into the square
+	EXTENDED, ///< the note before the empty square lengthened through it (X held, on a row with tails)
+};
+/// @brief A press on the square [@p start, @p start + @p width) of @p row, in the press session's NOTE_EDIT step,
+///        which every press opens or joins (a press that writes nothing included). With @p loop_length, a sample's
+///        note on an empty row, the row's own length (or, with none, the clip's) becomes it first. Then a note
+///        @p length long is placed on an empty square; with @p extend_previous, on a row with tails, the note before
+///        an empty square is lengthened through it instead.
+/// @return What the square holds; none when the place found no room (an error to show).
+[[nodiscard]] std::optional<SquarePress> press_square(project::NoteRowAddress row, int32_t start, int32_t width,
+                                                      int32_t length, bool extend_previous,
+                                                      std::optional<int32_t> loop_length);
+/// @brief A second press to the right of a held press on @p row, on the square [@p square_start, @p square_start +
+///        @p square_width), in the hold's NOTE_EDIT step, opened or joined though nothing changes. The held note (at
+///        @p pos, @p length long; a blurred press's: the last note starting before the square's end) is taken up to
+///        the square's start, or through the square when it did not reach it; lengthening stops at the row's next
+///        note. The note at @p pos takes the length when it is there.
+/// @return The held note's length after; none for a blurred press with no note before the square's end.
+[[nodiscard]] std::optional<int32_t> press_tail(project::NoteRowAddress row, bool blurred, int32_t pos, int32_t length,
+                                                int32_t square_start, int32_t square_width);
+/// @brief The held notes, each held press's, nudged by @p offset ticks (clamped to ±1) in the NOTE_NUDGE step, the
+///        presses carried as `NoteWrites::nudge` carries them; an @p offset of 0 marks them turned and moves nothing.
+/// @return Whether a note moved; the error that stopped the nudge, which the caller shows.
+[[nodiscard]] std::expected<bool, Error> nudge_held_notes(int32_t offset);
+/// @}
 /// @name The held notes riding the clip view's scroll, through `note_writes.cpp`'s one body
 /// @{
 /// @brief The ride's start, before the scroll: a press on a blurred square, or whose row is gone, let go; the others

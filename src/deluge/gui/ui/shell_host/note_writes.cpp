@@ -1,10 +1,12 @@
 /// @file
-/// @brief The host's NoteWrites: the instrument clip view's own placement, tail, removal and nudge members, the ones
-///        its pad and encoder arms call, on the notes a span names; the held notes' semitone move and their ride on
-///        the clip view's scroll, each one `MoveNotes` that carries the presses to where their notes went.
+/// @brief The host's NoteWrites and the clip grid's edit pads on the same bodies: a press's square (placed, extended
+///        or read), a tail press, a release's removal and the held notes' nudge, on the rows the presses name; the
+///        held notes' semitone move and their ride on the clip view's scroll, each one `MoveNotes` that carries the
+///        presses to where their notes went.
 
 #include "gui/ui/shell_host/shell_host.h"
 
+#include "base/fixed_vector.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/ui.h"
@@ -14,9 +16,13 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/add_note.h"
+#include "model/edits/clip_length.h"
 #include "model/edits/move_notes.h"
+#include "model/edits/nudge_note.h"
 #include "model/edits/pad_notes.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/set_note_row_length.h"
+#include "model/edits/square.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
@@ -27,13 +33,16 @@
 #include "music/accidental_display.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"
+#include "storage/flash_storage.h"
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <span>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace deluge::gui::shell_host {
@@ -41,19 +50,8 @@ namespace deluge::gui::shell_host {
 namespace bind = deluge::ui::scenes::bind;
 namespace note_edit = deluge::gui::ui::note_edit;
 
-/// @brief The host's NoteWrites; a friend of the instrument clip view, whose placement members it runs.
+/// @brief The host's NoteWrites; a friend of the instrument clip view, whose press bookkeeping it runs.
 class HostNoteWrites final : public bind::NoteWrites {
-	/// @brief The note at @p pos on @p row set @p new_length long, as an Edit in the NOTE_EDIT step.
-	/// @return Whether its length changed.
-	static bool set_length(project::NoteRowAddress row, int32_t pos, int32_t old_length, int32_t new_length) {
-		edits::SetNoteLength edit{row, pos, new_length};
-		edits::Context ctx{*currentSong, currentSong->project};
-		return edits::apply(ctx, edit,
-		                    edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED})
-		           == Error::NONE
-		       && edit.length_set() != old_length;
-	}
-
 public:
 	std::optional<bind::PlacedNote> place(project::RowAddress row, uint32_t pos, uint32_t length,
 	                                      std::optional<uint8_t> velocity) override {
@@ -66,10 +64,10 @@ public:
 			return std::nullopt;
 		}
 		// A new row is as long as the clip: a place beyond that is refused before any row is made
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithNoteRow* stack = instrumentClipView.note_edit_row(memory, row, /*create=*/false);
-		const int32_t row_length =
-		    stack != nullptr && stack->getNoteRowAllowNull() != nullptr ? stack->getLoopLength() : clip->loopLength();
+		const std::optional<deluge::bridge::RowTarget> existing = row_for_edit(row, /*create=*/false);
+		const int32_t row_length = existing.has_value() && existing->row->loopLengthIfIndependent() != 0
+		                               ? existing->row->loopLengthIfIndependent()
+		                               : clip->loopLength();
 		if (pos >= static_cast<uint32_t>(row_length)) {
 			return std::nullopt;
 		}
@@ -83,8 +81,7 @@ public:
 		const auto width = static_cast<int32_t>(std::min<uint32_t>(length, clip->getWrapEditLevel()));
 		edits::PlaceNote edit{row, static_cast<int32_t>(pos), width, width};
 		edits::Context ctx{*currentSong, currentSong->project};
-		const Error error = edits::apply(
-		    ctx, edit, edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED});
+		const Error error = edits::apply(ctx, edit, kNoteEditStep);
 		if (error == Error::INSUFFICIENT_RAM) {
 			display->displayError(Error::INSUFFICIENT_RAM);
 		}
@@ -110,18 +107,17 @@ public:
 	}
 
 	bool remove(project::NoteSpan notes) override {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		if (row_with_note(memory, notes) == nullptr) {
+		// The square is cleared whether or not a note starts in it, as a release clears its square
+		if (currentSong == nullptr || !deluge::bridge::row_target(*currentSong, notes.row).has_value()) {
 			return false;
 		}
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		const bool had_note = row_with_note(memory, notes) != nullptr;
 		edits::RemoveNotes edit{notes};
 		edits::Context ctx{*currentSong, currentSong->project};
-		const bool removed =
-		    edits::apply(ctx, edit,
-		                 edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED})
-		    == Error::NONE;
+		const bool removed = edits::apply(ctx, edit, kNoteEditStep) == Error::NONE;
 		end_step(ActionType::NOTE_EDIT);
-		return removed;
+		return had_note && removed;
 	}
 
 	bool set_tail(project::NoteSpan note, uint32_t end) override {
@@ -131,15 +127,17 @@ public:
 			return false;
 		}
 		Note& tailed = *last_note(*stack->getNoteRow(), note);
-		int32_t new_length = static_cast<int32_t>(end) - tailed.pos;
+		const int32_t pos = tailed.pos;
+		const int32_t old_length = tailed.getLength();
+		int32_t new_length = static_cast<int32_t>(end) - pos;
 		if (new_length < 0) {
 			new_length += stack->getLoopLength(); // a wrapped note
 		}
 		if (new_length == 0) {
 			return false;
 		}
-		const bool changed = set_length(note.row, tailed.pos, tailed.getLength(), new_length);
-		end_step(ActionType::NOTE_EDIT);
+		const bool changed = take_tail(note.row, *stack, pos, old_length, new_length) != old_length;
+		close_step_unless_held(ActionType::NOTE_EDIT);
 		return changed;
 	}
 
@@ -152,41 +150,83 @@ public:
 				continue;
 			}
 			Note& lengthened = *last_note(*stack->getNoteRow(), span);
+			const int32_t pos = lengthened.pos;
 			const int32_t old_length = lengthened.getLength();
-			const int32_t new_length =
-			    old_length
-			    + squares * static_cast<int32_t>(instrumentClipView.getSquareWidth(0, stack->getLoopLength()));
+			const int32_t new_length = old_length + squares * square_width(0, stack->getLoopLength());
 			if (new_length <= 0 || new_length == old_length) {
 				continue;
 			}
-			changed |= set_length(span.row, lengthened.pos, old_length, new_length);
+			changed |= set_length(span.row, pos, new_length).value_or(old_length) != old_length;
 		}
 		end_step(ActionType::NOTE_EDIT);
 		return changed;
 	}
 
 	bool nudge(std::span<const project::NoteSpan> notes, int32_t offset) override {
-		// the nudge drags its automation a tick at a time, as the held-note turn does
-		offset = std::clamp<int32_t>(offset, -1, 1);
-		bool moved = false;
-		for (const project::NoteSpan& span : notes) {
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithNoteRow* stack = row_with_note(memory, span);
-			if (stack == nullptr) {
-				continue;
-			}
-			const InstrumentClipView::NoteNudge nudged =
-			    instrumentClipView.nudge_note(stack, static_cast<int32_t>(span.pos), offset);
-			if (nudged.error != Error::NONE) {
-				display->displayError(nudged.error);
-				break;
-			}
-			moved |= nudged.moved;
-			carry_presses(span, offset, nudged);
+		const Nudged nudged = nudge_spans(notes, offset);
+		if (nudged.error != Error::NONE) {
+			display->displayError(nudged.error);
 		}
 		end_step(ActionType::NOTE_NUDGE);
-		return moved;
+		return nudged.moved;
 	}
+
+	/// @brief Whether a nudge moved a note, and the error that stopped it.
+	struct Nudged {
+		bool moved = false;
+		Error error = Error::NONE;
+	};
+
+	/// @brief @p notes each nudged by @p offset ticks, clamped to ±1 (the automation a nudge drags moves a tick at a
+	///        time), as the held-note horizontal turn nudges them: the presses on each marked turned and, for a move, a
+	///        square from now on so a scroll leaves it, then carried to the note's new place. A note stops where
+	///        another sits; an error stops the rest.
+	static Nudged nudge_spans(std::span<const project::NoteSpan> notes, int32_t offset) {
+		offset = std::clamp<int32_t>(offset, -1, 1);
+		Nudged out;
+		for (const project::NoteSpan& span : notes) {
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			ModelStackWithNoteRow* stack =
+			    currentSong != nullptr ? deluge::bridge::row_stack_at(memory, *currentSong, span.row) : nullptr;
+			if (stack == nullptr || stack->getNoteRowAllowNull() == nullptr) {
+				continue;
+			}
+			const base::FixedVector<uint8_t, note_edit::kSlots> slots = slots_on(span);
+			turn_presses(slots, offset != 0);
+			const NoteNudge nudged = nudge_note(*stack, span.row, static_cast<int32_t>(span.pos), offset);
+			if (nudged.error != Error::NONE) {
+				out.error = nudged.error;
+				return out;
+			}
+			if (nudged.moved) {
+				out.moved = true;
+				move_presses(slots, nudged.pos);
+			}
+		}
+		return out;
+	}
+
+	/// @brief The tail press's write: the note at @p pos on @p stack's row, @p old_length long, made @p new_length long
+	///        (lengthening stopping at the row's next note), in the NOTE_EDIT step, opened or joined though nothing
+	///        changes. A press whose note is no longer at @p pos takes the length all the same.
+	/// @return The length the press holds after.
+	static int32_t take_tail(project::NoteRowAddress row, ModelStackWithNoteRow& stack, int32_t pos, int32_t old_length,
+	                         int32_t new_length) {
+		(void)actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
+		::NoteRow& note_row = *stack.getNoteRow();
+		if (new_length > old_length) {
+			new_length = std::min(new_length, note_row.getDistanceToNextNote(pos, &stack)); // not into the next note
+		}
+		Note* note = note_row.notes.tryGet(note_row.notes.firstAtOrAfter(pos));
+		if (note == nullptr || note->pos != pos || note->getLength() == new_length) {
+			return new_length;
+		}
+		return set_length(row, pos, new_length).value_or(old_length);
+	}
+
+	/// @brief The NOTE_EDIT step a press's write opens or joins.
+	static constexpr edits::StepOpening kNoteEditStep{.type = ActionType::NOTE_EDIT,
+	                                                  .addition = ActionAddition::ALLOWED};
 
 	std::optional<bind::MovedNotes> move_by_semitone(std::span<const project::NoteSpan> notes, int8_t offset) override {
 		::InstrumentClip* clip = current_melodic_clip();
@@ -204,11 +244,7 @@ public:
 		    || !held_slots(notes).has_value()) {
 			return std::nullopt;
 		}
-		return moved_by(*held_slots(notes), [&] {
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			(void)instrumentClipView.scrollVertical(rows, /*draggingNoteRow=*/false,
-			                                        currentSong->setupModelStackWithCurrentClip(memory));
-		});
+		return moved_by(*held_slots(notes), [&] { scroll_note_rows(clip, rows); });
 	}
 
 	/// @brief Drop the MPE kept for the press in @p slot, whose press begins or ends.
@@ -571,24 +607,104 @@ private:
 		return after;
 	}
 
-	/// @brief The held presses on @p span carried with its note, as the held-note turn carries them: turned (no delete
-	///        on release), a square from now on so a scroll leaves it, and at the note's new place when it moved.
-	static void carry_presses(const project::NoteSpan& span, int32_t offset,
-	                          const InstrumentClipView::NoteNudge& nudged) {
+	/// @brief The note at @p pos on @p row set @p length long, as an Edit in the NOTE_EDIT step.
+	/// @return The length set (clamped to the next note); none when the edit did not apply.
+	static std::optional<int32_t> set_length(project::NoteRowAddress row, int32_t pos, int32_t length) {
+		edits::SetNoteLength edit{row, pos, length};
+		edits::Context ctx{*currentSong, currentSong->project};
+		if (edits::apply(ctx, edit, kNoteEditStep) != Error::NONE) {
+			return std::nullopt;
+		}
+		return edit.length_set();
+	}
+
+	/// @return The slots of the held presses on @p span.
+	[[nodiscard]] static base::FixedVector<uint8_t, note_edit::kSlots> slots_on(const project::NoteSpan& span) {
+		base::FixedVector<uint8_t, note_edit::kSlots> slots;
 		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
-			std::optional<note_edit::Press> press = note_edit::at(slot);
-			if (!press.has_value() || note_edit::span_of(*press) != span) {
-				continue;
+			if (const std::optional<note_edit::Press> press = note_edit::at(slot);
+			    press.has_value() && note_edit::span_of(*press) == span) {
+				(void)slots.push_back(slot);
 			}
-			press->delete_on_release = false;
-			if (offset != 0) {
-				press->blurred = true;
+		}
+		return slots;
+	}
+
+	/// @brief The presses in @p slots turned, so a release keeps their notes; a square from now on when @p blur, so a
+	///        scroll leaves them.
+	static void turn_presses(const base::FixedVector<uint8_t, note_edit::kSlots>& slots, bool blur) {
+		for (const uint8_t slot : slots) {
+			if (std::optional<note_edit::Press> press = note_edit::at(slot)) {
+				press->delete_on_release = false;
+				press->blurred = press->blurred || blur;
+				note_edit::update(slot, *press);
 			}
-			if (nudged.moved) {
-				press->pos = static_cast<uint32_t>(nudged.pos);
+		}
+	}
+
+	/// @brief The presses in @p slots carried to their nudged note at @p pos.
+	static void move_presses(const base::FixedVector<uint8_t, note_edit::kSlots>& slots, int32_t pos) {
+		for (const uint8_t slot : slots) {
+			if (std::optional<note_edit::Press> press = note_edit::at(slot)) {
+				press->pos = static_cast<uint32_t>(pos);
 				press->first_note.reset(); // the press is on the moved note now
+				note_edit::update(slot, *press);
 			}
-			note_edit::update(slot, *press);
+		}
+	}
+
+	/// @brief Where a nudged note went: its new position, or its old one when it did not move.
+	struct NoteNudge {
+		int32_t pos = 0;
+		bool moved = false;
+		Error error = Error::NONE; ///< the nudge's own failure, which the caller shows
+	};
+
+	/// @brief The note at @p pos on @p stack's row (@p row) nudged by @p offset ticks, wrapping in the row, with its
+	///        automation (as the flash setting asks) and MPE, in the NOTE_NUDGE step every held note joins; unless a
+	///        note sits where it would land. An @p offset of 0 only answers where it is.
+	static NoteNudge nudge_note(ModelStackWithNoteRow& stack, project::NoteRowAddress row, int32_t pos,
+	                            int32_t offset) {
+		::NoteRow& note_row = *stack.getNoteRow();
+		const int32_t row_length = stack.getLoopLength();
+		int32_t new_pos = pos + offset;
+		if (new_pos < 0) {
+			new_pos += row_length;
+		}
+		else if (new_pos >= row_length) {
+			new_pos -= row_length;
+		}
+		if (offset == 0) {
+			return {.pos = new_pos};
+		}
+		// A note already where this one would land stops it. Nudging left from the row's start looks past the last
+		// note, so it never finds one.
+		const Note* landing = nullptr;
+		if (offset > 0) {
+			landing = note_row.notes.tryGet(new_pos == 0 ? 0 : note_row.notes.firstAtOrAfter(new_pos));
+		}
+		else if (pos != 0) {
+			landing = note_row.notes.tryGet(note_row.notes.firstAtOrAfter(pos) - 1);
+		}
+		if (landing != nullptr && landing->pos == new_pos) {
+			return {.pos = pos};
+		}
+		edits::NudgeNote edit{row, pos, offset, /*nudgeAutomation=*/!FlashStorage::automationNudgeNote,
+		                      /*nudgeMPE=*/true};
+		edits::Context ctx{*currentSong, currentSong->project};
+		const Error error = edits::apply(
+		    ctx, edit, edits::StepOpening{.type = ActionType::NOTE_NUDGE, .addition = ActionAddition::ALLOWED});
+		if (error != Error::NONE) {
+			return {.pos = pos, .error = error};
+		}
+		return {.pos = new_pos, .moved = true};
+	}
+
+	/// @brief Close the @p type step when no edit pad is held, so the next write is a step of its own; a held pad
+	///        keeps it open for the hold's next edit, as legacy's release closes it.
+	static void close_step_unless_held(ActionType type) {
+		if (note_edit::count() == 0) {
+			actionLogger.closeAction(type);
 		}
 	}
 
@@ -597,9 +713,7 @@ private:
 	///        closes it.
 	static void end_step(ActionType type) {
 		actionLogger.drop_newest_step_if_empty();
-		if (note_edit::count() == 0) {
-			actionLogger.closeAction(type);
-		}
+		close_step_unless_held(type);
 	}
 };
 
@@ -607,6 +721,109 @@ bind::NoteWrites& note_writes() {
 	// Constant-initialised, so it links as `.data` into SDRAM with the host's other port objects (`sdram_sections.x`).
 	static constinit HostNoteWrites host;
 	return host;
+}
+
+std::optional<SquarePress> press_square(project::NoteRowAddress row, int32_t start, int32_t width, int32_t length,
+                                        bool extend_previous, std::optional<int32_t> loop_length) {
+	(void)actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
+	if (currentSong == nullptr) {
+		return std::nullopt;
+	}
+	edits::Context ctx{*currentSong, currentSong->project};
+	if (loop_length.has_value()) {
+		// The row's or the clip's length, in the press's step: not a length turn, so no run resumes
+		if (const std::optional<deluge::bridge::RowTarget> target = deluge::bridge::row_target(*currentSong, row)) {
+			if (target->row->loopLengthIfIndependent() != 0) {
+				edits::SetNoteRowLength edit{row, *loop_length};
+				(void)edits::apply(ctx, edit, HostNoteWrites::kNoteEditStep);
+			}
+			else {
+				edits::SetClipLength edit{project::ClipAddress{target->clip->id()},
+				                          static_cast<uint32_t>(*loop_length)};
+				(void)edits::apply(ctx, edit, HostNoteWrites::kNoteEditStep);
+			}
+		}
+	}
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* stack = deluge::bridge::row_stack_at(memory, *currentSong, row);
+	if (stack == nullptr || stack->getNoteRowAllowNull() == nullptr) {
+		return std::nullopt;
+	}
+	::NoteRow& note_row = *stack->getNoteRow();
+	auto& clip = *static_cast<::InstrumentClip*>(stack->getTimelineCounter());
+	const bool allow_tails = clip.allowNoteTails(stack);
+	const edits::Square square = edits::classify_square(note_row, stack->getLoopLength(), start, width, allow_tails);
+	switch (square.kind) {
+	case edits::SquareKind::HEAD:
+		return SquarePress::HEAD;
+	case edits::SquareKind::BLURRED:
+		return SquarePress::BLURRED;
+	case edits::SquareKind::TAIL:
+		return SquarePress::TAIL;
+	default:
+		break;
+	}
+	// X held on the empty square after a note, on a row with tails: that note fills the square
+	if (square.kind == edits::SquareKind::EXTENDABLE && extend_previous && allow_tails) {
+		Note* previous = note_row.notes.tryGet(note_row.notes.firstAtOrAfter(square.first));
+		if (previous == nullptr) {
+			return std::nullopt;
+		}
+		edits::SetNoteLength edit{row, square.first, previous->getLength() + start + width - square.note_end};
+		return edits::apply(ctx, edit, HostNoteWrites::kNoteEditStep) == Error::NONE
+		           ? std::optional{SquarePress::EXTENDED}
+		           : std::nullopt;
+	}
+	edits::PlaceNote edit{row, start, length, width};
+	return edits::apply(ctx, edit, HostNoteWrites::kNoteEditStep) == Error::NONE && edit.placed()
+	           ? std::optional{SquarePress::PLACED}
+	           : std::nullopt;
+}
+
+std::optional<int32_t> press_tail(project::NoteRowAddress row, bool blurred, int32_t pos, int32_t length,
+                                  int32_t square_start, int32_t square_width) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* stack =
+	    currentSong != nullptr ? deluge::bridge::row_stack_at(memory, *currentSong, row) : nullptr;
+	if (stack == nullptr || stack->getNoteRowAllowNull() == nullptr) {
+		return std::nullopt;
+	}
+	if (blurred) {
+		// several notes under the held square: the last before the pressed square's end
+		::NoteRow& note_row = *stack->getNoteRow();
+		Note* note = note_row.notes.tryGet(note_row.notes.firstAtOrAfter(square_start + square_width) - 1);
+		if (note == nullptr) {
+			return std::nullopt;
+		}
+		pos = note->pos;
+		length = note->getLength();
+	}
+	// Up to the pressed square's start; through it when the note did not reach it
+	int32_t new_length = square_start - pos;
+	if (new_length < 0) {
+		new_length += stack->getLoopLength(); // a wrapped note
+	}
+	if (length <= new_length) {
+		new_length += square_width;
+	}
+	if (new_length == 0) {
+		new_length = square_width; // never a note of no length
+	}
+	return HostNoteWrites::take_tail(row, *stack, pos, length, new_length);
+}
+
+std::expected<bool, Error> nudge_held_notes(int32_t offset) {
+	base::FixedVector<project::NoteSpan, note_edit::kSlots> held;
+	for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
+		if (const std::optional<note_edit::Press> press = note_edit::at(slot)) {
+			(void)held.push_back(note_edit::span_of(*press));
+		}
+	}
+	const HostNoteWrites::Nudged nudged = HostNoteWrites::nudge_spans(std::span{held.begin(), held.end()}, offset);
+	if (nudged.error != Error::NONE) {
+		return std::unexpected(nudged.error);
+	}
+	return nudged.moved;
 }
 
 void forget_held_note_expression(uint8_t slot) {

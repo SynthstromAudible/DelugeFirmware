@@ -164,11 +164,6 @@ public:
 	/// OTHER uncategorized (yet)
 	/// @return The column of a press held on pad row @p yDisplay; 0 when none is.
 	uint8_t getEditPadPressXDisplayOnScreen(uint8_t yDisplay);
-	/// @brief A press's write on a square: a note placed, the previous note extended (X held), or none (a note's head,
-	///        a blurred square, a tail), each as an Edit in the held press session's NOTE_EDIT step.
-	/// @return The square's type as the press reads it (SQUARE_*), or 0 when the write failed for room.
-	uint8_t press_square(InstrumentClip& clip, NoteRow& row, ModelStackWithNoteRow* model_stack, int32_t square_start,
-	                     int32_t square_width, int32_t length, bool extend_previous);
 	void editPadAction(bool state, uint8_t yDisplay, uint8_t xDisplay, uint32_t xZoom);
 	void mutePadPress(uint8_t yDisplay);
 	bool ensureNoteRowExistsForYDisplay(uint8_t yDisplay);
@@ -246,7 +241,6 @@ public:
 
 	// made these public so they can be accessed by the automation clip view
 	void setLedStates();
-	uint32_t getSquareWidth(int32_t square, int32_t effectiveLength);
 	void drawNoteCode(uint8_t yDisplay);
 	/// @brief Dispatch the shift/FM "create a new instrument" gesture. Always returns false: the
 	///        acquisition reads the card, so this always either dispatches or is rejected by the
@@ -357,9 +351,6 @@ public:
 	ActionResult handleNoteRowEditorHorizontalEncoderAction(int32_t offset);
 	ActionResult handleNoteRowEditorButtonAction(deluge::hid::Button b, bool on);
 
-	/// @brief The row @p row names on the current clip, its stack built in @p memory (`MODEL_STACK_MAX_SIZE` bytes):
-	///        with @p create, a `PitchRow`'s row is made. Null for a row the current clip does not hold.
-	ModelStackWithNoteRow* note_edit_row(void* memory, deluge::project::RowAddress row, bool create);
 	/// @brief The selected row, for a write to it: its stack built in @p memory, its row made first for a melodic pitch
 	///        with none yet. Null with no row selected or none the clip can hold.
 	ModelStackWithNoteRow* selected_row_for_write(void* memory);
@@ -418,16 +409,6 @@ private:
 	std::array<RGB, kDisplayHeight> rowBlurColour{};
 
 	friend class deluge::gui::shell_host::HostNoteWrites;
-
-	/// @brief Where a nudged note went: its new position, or its old one when it did not move.
-	struct NoteNudge {
-		int32_t pos = 0;
-		bool moved = false;
-		Error error = Error::NONE; ///< the nudge's own failure, which the caller shows
-	};
-	/// @brief The held-note horizontal turn on one note: the note at @p pos nudged by @p offset ticks (wrapping in the
-	///        row) unless a note sits where it would land; an @p offset of 0 only answers where it is.
-	NoteNudge nudge_note(ModelStackWithNoteRow* model_stack, int32_t pos, int32_t offset);
 
 	// note functions
 	void nudgeNotes(int32_t offset);

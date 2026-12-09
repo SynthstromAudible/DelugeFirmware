@@ -852,7 +852,7 @@ struct MainFix {
 	std::string_view field = "model";
 };
 
-/// @brief The cases the live views fix toward main, and the open differences from main below.
+/// @brief The cases the live views fix toward main.
 std::vector<MainFix> main_fixes() {
 	return {
 	    // The length run's return (step 5) keeps its step: two steps, the newest the length edit, where legacy had
@@ -868,20 +868,6 @@ std::vector<MainFix> main_fixes() {
 	            .legacy = "[r1 y=10 p74 ",
 	            .live = "[r1 y=3 p74 ",
 	            .field = "pads"},
-	    // Open differences from main (legacy here shows main's answer), held for Kate. A held note a Vertical turn
-	    // rides, which wraps the clip's end, keeps 264 ticks where main makes it 288 (SetNoteLength's rule for a
-	    // wrapped last note): its tail draws shorter on the pads, the model showing the length.
-	    MainFix{.name = "walk 1 synth",
-	            .step = 32,
-	            .legacy = "216/288/100/20/0/0",
-	            .live = "216/264/100/20/0/0",
-	            .field = "pads"},
-	    // An X-held press in the note editor of a wrap-editing clip that changes no length opens no step; main opens
-	    // one. The run then also differs in the length a held note keeps.
-	    MainFix{.name = "walk 6 wrap_edit",
-	            .step = 87,
-	            .legacy = std::format("undo=14 last={}", static_cast<int32_t>(ActionType::NOTE_EDIT)),
-	            .live = std::format("undo=13 last={}", static_cast<int32_t>(ActionType::MISC))},
 	};
 }
 

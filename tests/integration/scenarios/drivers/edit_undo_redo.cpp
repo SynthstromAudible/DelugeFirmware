@@ -1817,8 +1817,7 @@ void padEntryTarget(Song* song) {
 		for (int32_t square = 0; square + 2 < kDisplayWidth; square++) {
 			const auto empty = [&](int32_t at) {
 				const int32_t start = instrumentClipView.getPosFromSquare(at);
-				const int32_t width =
-				    static_cast<int32_t>(instrumentClipView.getSquareWidth(at, with_row->getLoopLength()));
+				const int32_t width = deluge::gui::shell_host::square_width(at, with_row->getLoopLength());
 				const auto kind =
 				    deluge::edits::classify_square(*row, with_row->getLoopLength(), start, width, true).kind;
 				return width > 0 && start + width <= with_row->getLoopLength()

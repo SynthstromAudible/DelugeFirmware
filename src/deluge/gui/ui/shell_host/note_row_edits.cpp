@@ -65,12 +65,6 @@ constexpr uint32_t kRowLengthAfterRotateMs = 250;
 	return clip != nullptr ? std::optional{project::ClipId{clip->id()}} : std::nullopt;
 }
 
-/// @return Ticks from square @p square's start to the next square's, held within @p effective_length, at the clip
-///         screen's zoom and scroll.
-[[nodiscard]] int32_t square_width(int32_t square, int32_t effective_length) {
-	return std::min(effective_length, views::clip_pos_from_square(square + 1)) - views::clip_pos_from_square(square);
-}
-
 /// @return How many notes @p row has: the index past its last, found by the notes' binary search, as the vector's size
 ///         would divide by a note's size.
 [[nodiscard]] int32_t note_count(const ::NoteRow& row) {
@@ -555,6 +549,10 @@ private:
 };
 
 } // namespace
+
+int32_t square_width(int32_t square, int32_t effective_length) {
+	return std::min(effective_length, views::clip_pos_from_square(square + 1)) - views::clip_pos_from_square(square);
+}
 
 std::optional<deluge::bridge::RowTarget> row_for_edit(const project::RowAddress& row, bool create) {
 	const std::optional<project::ClipId> current = current_clip_id();
