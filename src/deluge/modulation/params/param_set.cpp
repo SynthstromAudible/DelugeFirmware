@@ -141,7 +141,6 @@ void ParamSet::projectFromStoreAfterRead(ParamCollectionSummary* summary) {
 		if (lane == nullptr) {
 			continue;
 		}
-		params[p].playBase(*lane);
 		if (params[p].isAutomated(*lane)) {
 			paramHasAutomationNow(summary, p);
 		}

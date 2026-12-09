@@ -6800,8 +6800,8 @@ void unplayedReactionsTarget(Song* song) {
 		output->mutedInArrangementMode = muted;
 		(void)edit(lane, before);
 
-		// A set a player once played, its lane automated, written on its cursor alone (an override's value): its CC is
-		// the written value's, not the model's at the position it was last played
+		// A set a player once played, its lane automated, given an override's value (no model write): its CC is the
+		// written value's, not the model's at the position it was last played
 		if (song->isOutputActiveInArrangement(output)) {
 			{
 				deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
@@ -6810,22 +6810,14 @@ void unplayedReactionsTarget(Song* song) {
 			deluge::modulation::markLanesChanged(*ccs);
 			deluge::modulation::publishDirtyLanes(true);
 			sent = players::reactionCounts().cc_send;
-			const int32_t held = lane->autoParam->getCurrentValue();
-			{
-				AudioExcludedSection section;
-				lane->autoParam->setPlayed(before ^ 0x40000000);
-			}
+			const int32_t held = players::shownValue(*lane);
 			deluge::bridge::notify_modified(*lane, {.before = held,
 			                                        .after = before ^ 0x40000000, // the write's own value, passed
 			                                        .automation_changed = false,
 			                                        .automated_before = true,
 			                                        .automated_now = true});
 			check(players::reactionCounts().cc_send - sent == 1u,
-			      "unplayed-reactions: a once-played set's cursor-only write sends the written value's CC");
-			{
-				AudioExcludedSection section;
-				lane->autoParam->setPlayed(held);
-			}
+			      "unplayed-reactions: a once-played set's override write sends the written value's CC");
 			{
 				deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
 				lane->doc()->nodes.clear();
@@ -7415,8 +7407,8 @@ void undoAfterRecordedOverrideTarget(Song* song) {
 	}
 }
 
-// A set no player has played reads the model, whatever its manager's cursor holds (P5-4a2c2a): an unautomated lane
-// its base, an automated one its lane where a seek positioned it, never positioned its base.
+// A set no player has played reads the model (P5-4a2c2a): an unautomated lane its base, an automated one its lane
+// where a seek positioned it, never positioned its base.
 void fallbackReadsModelTarget(Song* /*song*/) {
 	namespace players = deluge::players;
 	std::fprintf(io.out, "# target fallback-reads-model\n");
@@ -7434,9 +7426,6 @@ void fallbackReadsModelTarget(Song* /*song*/) {
 		(void)deluge::project::setNodeAtPos(*set.docForParam(kAutomated), 0, 1 << 28, true);
 		(void)deluge::project::setNodeAtPos(*set.docForParam(kAutomated), 96, 1 << 26, true);
 	}
-	// The cursors made stale, as once nothing writes them
-	set.params[kPlain].setPlayed(0x0BADF00D);
-	set.params[kAutomated].setPlayed(0x0BADF00D);
 	std::fprintf(io.out, "LEG-RAN fallback-reads-model\n");
 	check(players::shownValue(set, kPlain) == 0x12340000, "fallback-reads-model: an unautomated lane shows its base");
 	check(players::shownValue(set, kAutomated) == 0x01000000,

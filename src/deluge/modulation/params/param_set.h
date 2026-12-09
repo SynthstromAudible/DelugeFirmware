@@ -91,8 +91,8 @@ public:
 	/// @return The bound store, or nullptr.
 	deluge::project::DocParamSet* domStore();
 
-	/// @brief After a DOM-first read populated `domStore()`, project every engine RT cursor from the store's
-	///        current_value and set the summary's automated bit exactly as the engine reader (readLiveParam) would.
+	/// @brief After a DOM-first read populated `domStore()`, set the summary's automated bit exactly as the engine
+	///        reader (readLiveParam) would.
 	///
 	/// The nodes live in the store, but playback iterates the summary cache.
 	/// @pre A store is bound.

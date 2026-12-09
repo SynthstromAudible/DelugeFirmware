@@ -4835,8 +4835,7 @@ void Song::setParamsInAutomationMode(bool newState) {
 		// Restore the unautomated values, where automation is present
 		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
 			if (unpatchedParams->params[p].isAutomated(*unpatchedParams->docForParam(p))) {
-				unpatchedParams->params[p].setPlayed(live.unautomated_param_values[p]);
-				// ...and where the song's player plays it, as an interaction write reaches it
+				// where the song's player plays it, as an interaction write reaches it
 				deluge::players::postPlayed(*unpatchedParams, p, deluge::players::PlayerCommand::Kind::TEMPORARY,
 				                            live.unautomated_param_values[p]);
 			}

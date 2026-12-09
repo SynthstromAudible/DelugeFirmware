@@ -195,7 +195,6 @@ PatchCable* PatchCableSet::appendCable(const deluge::synth::CableRecord& record)
 	// Every cable has its lane from the start, so a lookup never grows the table under a lane already handed out.
 	deluge::project::DocAutoParam& lane = laneFor(record.source, cable->destination);
 	lane = {};
-	cable->param.playBase(lane);
 	return cable;
 }
 
@@ -213,18 +212,15 @@ bool PatchCableSet::replaceRecords(Sound& sound, ParamManager& paramManager,
                                    const CableDepth* restore) {
 	struct Kept {
 		deluge::synth::CableRecord record;
-		int32_t value;
 		deluge::project::DocAutoParam lane;
 	};
 	std::vector<Kept> kept;
 	kept.reserve(numPatchCables + 1);
 	for (int32_t c = 0; c < numPatchCables; c++) {
-		kept.push_back({records_[c],
-		                deluge::players::shownValue(*this, getParamId(patchCables[c].destination, patchCables[c].from)),
-		                *docForParam(c)});
+		kept.push_back({records_[c], *docForParam(c)});
 	}
 	if (restore != nullptr) {
-		kept.push_back({restore->cable, restore->lane.current_value, restore->lane});
+		kept.push_back({restore->cable, restore->lane});
 	}
 	bool complete = true;
 	{
@@ -243,7 +239,6 @@ bool PatchCableSet::replaceRecords(Sound& sound, ParamManager& paramManager,
 			// The last match wins, so a lane being restored replaces the one the cable had.
 			if (const auto it = std::ranges::find_last_if(kept, same).begin(); it != kept.end()) {
 				*docForParam(numPatchCables - 1) = it->lane;
-				cable->param.setPlayed(it->value);
 			}
 		}
 		setupPatching(sound, paramManager);
