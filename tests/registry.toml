@@ -279,6 +279,22 @@ job = "storage"
 runtime_s = 60
 
 [[harness]]
+name = "midi-wire-fuzz"
+path = "."
+level = "component"
+runner = "script"
+kind = "property"
+status = "gate"
+gates = "no DIN or USB input makes deluge_midi_wire panic, emit a non-conforming packet, or lose a message in a round trip"
+areas = ["model"]
+build = []
+run = ["sh", "-c", "for t in din_decode usb_decode round_trip; do cargo +nightly fuzz run --fuzz-dir src/midi/wire/fuzz $t -- -max_total_time=60 || exit 1; done"]
+requires = ["cargo-fuzz"]
+tier = "manual"
+job = "unit"
+runtime_s = 200
+
+[[harness]]
 name = "midi-wire-differential"
 path = "."
 level = "component"

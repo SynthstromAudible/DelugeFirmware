@@ -1,0 +1,5 @@
+# cargo-fuzz writes these locally: the corpus it grows, crash artifacts, coverage, and its own lock file.
+corpus/
+artifacts/
+coverage/
+Cargo.lock

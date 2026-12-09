@@ -40,6 +40,7 @@ builds only `golden-vt-render`.
 | audio-format-corpus | component | cargo | differential | gate | the audio-format decoder must parse every file of a real WAV/AIFF corpus as the C++ header entry points do (skipped unless DELUGE_AUDIO_CORPUS is set) | storage | pr | unit | ~20s |
 | region-fill-differential | component | cargo | differential | gate | the Rust cluster fill must stay byte-identical to the C++ convert/stitch reference | storage | pr | storage | ~1m |
 | region-read-differential | component | cargo | differential | gate | the sample range-reader must resolve the same frames as the chunk-payload oracle | storage | pr | storage | ~1m |
+| midi-wire-fuzz | component | script | property | gate | no DIN or USB input makes deluge_midi_wire panic, emit a non-conforming packet, or lose a message in a round trip | model | manual | unit | ~200s |
 | midi-wire-differential | component | cargo | differential | gate | deluge_midi_wire decodes and encodes as the frozen legacy MIDI paths do, the listed fixes aside | model | pr | unit | ~30s |
 | region-source-differential | component | cargo | differential | gate | the region cursor must resolve a chunk's payload, not its header, over real streamed backing | storage | pr | storage | ~1m |
 | recorder-roundtrip | integration | scenario | simulation | gate | the SampleRecorder record-then-read-back round trip must be byte-exact on the Embassy host BSP | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | nightly | render | ~5m |

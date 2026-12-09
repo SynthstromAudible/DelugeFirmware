@@ -50,12 +50,12 @@ members = [
     "tests/component/differential/*",
 ]
 # Excluded, so a package there is its own root rather than a stray member of this workspace:
-# - `src/base/alloc/fuzz`, the allocator's cargo-fuzz package, which also declares its own `[workspace]`: it sits under
-#   a member (`src/base/alloc`), and cargo counts a path under a member as one whatever `exclude` says;
+# - `src/base/alloc/fuzz` and `src/midi/wire/fuzz`, cargo-fuzz packages, which also declare their own `[workspace]`:
+#   each sits under a member, and cargo counts a path under a member as one whatever `exclude` says;
 # - `tools/deluge-upgrade`, a desktop tool with its own workspace;
 # - `toolchain`, dbt's CARGO_HOME, whose git checkouts (deluge-sdk's) resolve their own `workspace = true` fields;
 # - `.superpowers`, tools/x86_parity.py's base-revision worktrees, whose older layouts have their own Cargo roots.
-exclude = ["src/base/alloc/fuzz", "tools/deluge-upgrade", "toolchain", ".superpowers"]
+exclude = ["src/base/alloc/fuzz", "src/midi/wire/fuzz", "tools/deluge-upgrade", "toolchain", ".superpowers"]
 
 # The embassy fork that ports the InterruptExecutor to platform-cortex-ar (GIC SGI pender). Same
 # version, so it replaces embassy-executor across the whole graph.
