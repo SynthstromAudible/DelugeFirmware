@@ -3,8 +3,6 @@ title: "21.4 Deluge Pad Colours"
 description: "Deluge has options to change the pad illumination including colours, brightness and refresh rate."
 sidebar:
   order: 3
-banner:
-  content: "Based on the Deluge Manual \u2013 Amadeus Edition (draft). Being updated for community firmware up to C1.3."
 guidebook:
   section: "21.4"
   chapter: 21
@@ -15,9 +13,8 @@ guidebook:
   mergeStatus: "unreviewed"
 ---
 
-import { Steps } from "@astrojs/starlight/components"
+import { Badge, Steps } from "@astrojs/starlight/components"
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -45,12 +42,9 @@ Deluge has options to change the pad illumination including colours, brightness 
 
 </Steps>
 
-{/* TODO(kate): community_features: 3.14; CHANGELOG.mdx: L730 */}
+<span id="saved-pad-brightness"></span>
 
-<VersionNote version="C1.1" label="Saved pad brightness">
-  See [Preserve Pad Brightness Preference Through Power
-  Cycle](/features/community_features#314---preserve-pad-brightness-preference-through-power-cycle).
-</VersionNote>
+To keep a brightness after switching off, set it in `SETTINGS > DEFAULTS > PAD BRIGHTNESS` <Badge text="C1.1" variant="tip" /> (`BRIG` on 7SEG) instead. The default is 100, full brightness. See [Preserve Pad Brightness Preference Through Power Cycle](/features/community_features#314---preserve-pad-brightness-preference-through-power-cycle) for the details.
 
 ## Setting deluge pad colours
 

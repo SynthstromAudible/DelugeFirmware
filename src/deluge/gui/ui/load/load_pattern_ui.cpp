@@ -32,11 +32,13 @@
 
 using namespace deluge;
 
+namespace deluge::gui {
+
 static constexpr const char* PATTERN_RHYTHMIC_KIT_DEFAULT_FOLDER = "PATTERNS/RHYTHMIC/KIT";
 static constexpr const char* PATTERN_RHYTHMIC_DRUM_DEFAULT_FOLDER = "PATTERNS/RHYTHMIC/DRUM";
 static constexpr const char* PATTERN_MELODIC_DEFAULT_FOLDER = "PATTERNS/MELODIC";
 
-PLACE_SDRAM_BSS LoadPatternUI loadPatternUI{};
+LoadPatternUI loadPatternUI{};
 
 bool LoadPatternUI::getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) {
 	// greyout the sidebar, not the main pads
@@ -231,7 +233,8 @@ ActionResult LoadPatternUI::buttonAction(deluge::hid::Button b, bool on, bool in
 	else if (b == PLAY) {
 		// Need to use special preview mode for this as on constant playing, big Midi files can lead to stucked notes
 		FileItem* currentFileItem = getCurrentFileItem();
-		if (!currentFileItem->isFolder) {
+		// No file item when the folder is empty (the PATTERNS folders are created empty)
+		if (currentFileItem && !currentFileItem->isFolder) {
 			if (on) {
 				previewOnly = true;
 
@@ -310,3 +313,5 @@ Error LoadPatternUI::performLoad() {
 
 	return Error::NONE;
 }
+
+} // namespace deluge::gui

@@ -30,6 +30,8 @@ class ModelStack;
 class ModelStackWithThreeMainThings;
 class ModelStackWithAutoParam;
 
+namespace deluge::gui {
+
 struct PadPress {
 	bool isActive = false;
 	int32_t xDisplay = kNoSelection;
@@ -207,3 +209,11 @@ private:
 };
 
 extern PerformanceView performanceView;
+
+} // namespace deluge::gui
+
+using deluge::gui::FXColumnPress;
+using deluge::gui::PadPress;
+using deluge::gui::ParamsForPerformance;
+using deluge::gui::PerformanceView;
+using deluge::gui::performanceView;

@@ -662,8 +662,13 @@ void renderAudioClipExplodeAnimation(int32_t explodedness, bool shouldSendOut) {
 		}
 
 		// Ok, we need the max values between xSourceLeftEdge and xSourceRightEdge
+		// The source columns are 0..kDisplayWidth - 1, and renderOneColForCollapseAnimationZoomedOut() includes both
+		// edges
 		int32_t xSourceLeftEdgeLimited = std::max(xSourceLeftEdge, 0_i32);
-		int32_t xSourceRightEdgeLimited = std::min(xSourceRightEdge, kDisplayWidth);
+		int32_t xSourceRightEdgeLimited = std::min(xSourceRightEdge, kDisplayWidth - 1);
+		if (xSourceLeftEdgeLimited > xSourceRightEdgeLimited) {
+			continue;
+		}
 
 		int32_t xDest = xDestSquareRightEdge - 1;
 		waveformRenderer.renderOneColForCollapseAnimationZoomedOut(
@@ -1081,6 +1086,17 @@ void sendOutMainPadColours() {
 void sendOutMainPadColoursSoon() {
 	needToSendOutMainPadColours = true;
 	setTimerForSoon();
+}
+
+// Sends just the pair of columns holding column x, when nothing else on the grid has changed: an eighth of the bytes
+// of sendOutMainPadColours(). Anything already waiting to go out still goes with the next full send.
+void sendOutMainPadColoursForColumn(int32_t x) {
+	if (x < 0 || x >= kDisplayWidth || uartGetTxBufferSpace(UART_ITEM_PIC_PADS) <= kNumBytesInColUpdateMessage) {
+		sendOutMainPadColoursSoon();
+		return;
+	}
+	sortLedsForCol(x);
+	PIC::flush();
 }
 
 void sendOutSidebarColours() {

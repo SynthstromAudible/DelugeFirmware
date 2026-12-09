@@ -5,7 +5,7 @@ set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_LIST_DIR}/scripts/cmake/CMakeToolchainD
 
 project(Deluge
     LANGUAGES CXX C ASM
-    VERSION 1.3.0
+    VERSION 1.4.0
 )
 include(FetchContent)
 include(ProcessorCount)
@@ -200,6 +200,10 @@ add_compile_options(
     # ASM stuff
     $<$<COMPILE_LANGUAGE:ASM>:-x>
     $<$<COMPILE_LANGUAGE:ASM>:assembler-with-cpp>
+
+    # GCC's NEON builtin types, for CLion's code engine (empty to the compiler: see the header)
+    $<$<COMPILE_LANGUAGE:C,CXX>:-include>
+    $<$<COMPILE_LANGUAGE:C,CXX>:${CMAKE_SOURCE_DIR}/src/clion_neon_builtins.h>
 )
 
 # Add libraries
@@ -266,6 +270,9 @@ set(MAP_FILE $<CONFIG>/deluge${EXECUTABLE_VERSION_SUFFIX}.map)
 # set(OBJDUMP_FILE $<CONFIG>/deluge${EXECUTABLE_VERSION_SUFFIX}.objdump)
 set(NMDUMP_FILE $<CONFIG>/deluge${EXECUTABLE_VERSION_SUFFIX}.nmdump)
 
+# Relink when the linker script changes; it decides which code lives in SDRAM.
+set_property(TARGET deluge APPEND PROPERTY LINK_DEPENDS ${PROJECT_SOURCE_DIR}/linker_script_rz_a1l.ld)
+
 # add link options to generate memory map
 target_link_options(deluge PUBLIC
 
@@ -293,6 +300,10 @@ target_link_options(deluge PUBLIC
     $<$<CONFIG:RELEASE,RELWITHDEBINFO>:-fuse-linker-plugin>
         # this makes the optimization better at the cost of linking being REALLY slow
         $<$<CONFIG:RELEASE>:-flto-partition=none>
+    # LTO code generation uses link-time flags. Keep one section per function so the
+    # linker script can place cold code by name.
+    -ffunction-sections
+    -fdata-sections
 
     # Coloring
     $<$<CXX_COMPILER_ID:GNU>:-fdiagnostics-color=always>

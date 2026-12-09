@@ -1,5 +1,6 @@
 ---
 title: "12.5 Launching"
+description: "Launch countdowns, sections that launch exclusively, and catching notes when clips switch instantly."
 sidebar:
   order: 4
 guidebook:
@@ -13,9 +14,7 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
-import VersionNote from "../../../../components/guidebook/VersionNote.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -23,22 +22,34 @@ import VersionNote from "../../../../components/guidebook/VersionNote.astro"
 
 ## Launch playhead and bars remaining <Badge text="C1.2" variant="tip" />
 
-{/* TODO(kate): community_features: 3.24, 3.25; CHANGELOG.mdx: L560, L561 */}
+When a clip or section is armed to start or stop, the display counts down the bars, then the beats, to the launch. The countdown appears in row view, grid view and performance view.
 
-<Unwritten>
-  See [Render Clip / Section Launch Event Playhead in Song Grid and Performance
-  Views](/features/community_features#324---render-clip--section-launch-event-playhead-in-song-grid-and-performance-views).
-</Unwritten>
+In grid view and performance view a white playhead also runs along the top row of pads for the last 16 sixteenth notes before the launch, so you can see the launch coming without looking at the display.
+
+The playhead is on by default. To turn it off, set `SETTINGS > COMMUNITY FEATURES > LAUNCH EVENT PLAYHEAD` (`PLAY` on 7SEG) to off. See [Render Clip / Section Launch Event Playhead in Song Grid and Performance Views](/features/community_features#324---render-clip--section-launch-event-playhead-in-song-grid-and-performance-views) for the details.
 
 ## Launch exclusively <Badge text="C1.3" variant="tip" />
 
-{/* TODO(kate): community_features: 4.2.10; CHANGELOG.mdx: L263 */}
+Launching a section normally stops the clips of every other section. A section set to launch exclusively is left out of this. Launching another section doesn't stop its clips, and launching it doesn't stop anything else. When a section with a repeat count finishes, the Deluge skips exclusive sections as it moves on to the next one. Use it for a part that should carry on whatever the rest of the song does, such as a drone, a percussion loop or a group of clips you start and stop by hand.
 
-<Unwritten>
-  See [Launch
-  Exclusively](/features/community_features#4210---launch-exclusively).
-</Unwritten>
+<Steps>
 
-{/* TODO(kate): CHANGELOG.mdx: L259 */}
+1. Press and hold the section's :key[Section Pad]. In grid view this is the section pad in the left sidebar column, in blue mode or in green mode with SELECT IN GREEN MODE enabled.
+2. :key[Turn Select] anticlockwise past `INFINITE` and `LAUNCH NON-EXCLUSIVELY` to `LAUNCH EXCLUSIVELY`. The 7SEG display shows this setting as `-2`.
+3. Release the :key[Section Pad].
 
-<VersionNote version="C1.3" label="24 sections" />
+</Steps>
+
+Compare `LAUNCH NON-EXCLUSIVELY`: a non-exclusive section also leaves other sections playing when you launch it, but its own clips are still stopped when another section launches.
+
+<span id="24-sections"></span>
+
+A song can have up to 24 sections <Badge text="C1.3" variant="tip" />, each with its own colour. In row view :key[Shift + Section Pad] steps a clip through the sections already in use and the next free one. In grid view, :key[Turn Vertical] scrolls to the sections beyond the eight on screen.
+
+See [Launch Exclusively](/features/community_features#4210---launch-exclusively) for the details.
+
+## Catch notes <Badge text="C1.0" variant="tip" />
+
+When you launch a clip instantly with :key[Shift + Launch Pad], or a clip starts or unmutes partway through its loop, the playhead often lands in the middle of a note. By default the Deluge catches these notes: it starts them late, from where the playhead is, so a held chord or bass note sounds straight away instead of waiting for the next note.
+
+This suits sustained parts, but on drums and other short percussive sounds a note started late comes out as an extra hit off the beat. Set `SETTINGS > COMMUNITY FEATURES > CATCH NOTES` (`CATC` on 7SEG) to off and the Deluge only plays notes that start after the switch, which makes instant switching between drum clips sound cleaner. It is a setting for the whole Deluge rather than for each song, and it doesn't affect audio clips. See [Catch Notes](/features/community_features#414---catch-notes) for the details.

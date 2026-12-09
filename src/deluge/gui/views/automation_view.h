@@ -47,6 +47,8 @@ class PatchCableSet;
 class Sound;
 class SoundDrum;
 
+namespace deluge::gui {
+
 class AutomationView final : public ClipView, public InstrumentClipMinder {
 public:
 	AutomationView();
@@ -245,6 +247,7 @@ private:
 	void getLastSelectedGlobalParamArrayPosition(Clip* clip);
 
 	void blinkShortcuts();
+	void endNoteEditorPadPresses();
 	void resetParameterShortcutBlinking();
 	bool parameterShortcutBlinking;
 	bool interpolationShortcutBlinking;
@@ -263,3 +266,8 @@ private:
 };
 
 extern AutomationView automationView;
+
+} // namespace deluge::gui
+
+using deluge::gui::AutomationView;
+using deluge::gui::automationView;

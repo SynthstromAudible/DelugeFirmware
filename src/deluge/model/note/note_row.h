@@ -53,7 +53,10 @@ class Action;
 class NoteRow;
 class CopiedNoteRow;
 class Sound;
+namespace deluge::gui {
 class TimelineView;
+} // namespace deluge::gui
+using deluge::gui::TimelineView;
 class ModelStackWithTimelineCounter;
 class ModelStackWithNoteRow;
 class ParamManagerForTimeline;
@@ -65,6 +68,7 @@ struct SquareInfo {
 	int32_t numNotes;
 	uint8_t squareType;
 	int32_t averageVelocity;
+	int32_t maxVelocity; // highest velocity of the notes in the square
 	int32_t probability;
 	Iterance iterance;
 	int32_t fill;

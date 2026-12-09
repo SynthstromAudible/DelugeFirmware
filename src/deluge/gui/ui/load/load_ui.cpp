@@ -18,9 +18,13 @@
 #include "gui/ui/load/load_ui.h"
 #include "hid/led/indicator_leds.h"
 
+namespace deluge::gui {
+
 void LoadUI::focusRegained() {
 	indicator_leds::blinkLed(IndicatorLED::LOAD);
 	indicator_leds::setLedState(IndicatorLED::SAVE,
 	                            false); // In case returning from delete-file context menu, I think...
 	SlotBrowser::focusRegained();
 }
+
+} // namespace deluge::gui

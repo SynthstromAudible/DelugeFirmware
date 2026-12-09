@@ -517,12 +517,12 @@ doLoading:
 		}
 	}
 
-	int32_t sourceBytePos;
+	// Set before the first goto getOut, which passes it to updateClustersForPercLookahead()
+	int32_t sourceBytePos = audioDataStartPosBytes + startPosSamples * bytesPerSample;
 	int32_t numSamples = (endPosSamples - startPosSamples) * playDirection;
 	if (numSamples <= 0) {
 		goto getOut; // This probably would have already been dealt with above - not quite sure
 	}
-	sourceBytePos = audioDataStartPosBytes + startPosSamples * bytesPerSample;
 
 	do {
 
@@ -691,6 +691,9 @@ doLoading:
 			nextPercCacheZone->startPos = percCacheZone->startPos;
 			nextPercCacheZone->samplesAtStartWhichShouldBeReplaced = percCacheZone->samplesAtStartWhichShouldBeReplaced;
 			percCacheZones[reversed].deleteAtIndex(i);
+			// The zones after it (starting with the one we merged into) have moved down one, and the array may have
+			// been shortened, so both pointers are stale. The merged zone is now at i.
+			percCacheZone = (SamplePercCacheZone*)percCacheZones[reversed].getElementAddress(i);
 		}
 
 		// Or if not...

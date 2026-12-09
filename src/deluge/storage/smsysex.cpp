@@ -537,7 +537,10 @@ void smSysex::readBlock(MIDICable& cable, JsonDeserializer& reader) {
 		errCode = FRESULT::FR_NOT_ENABLED;
 	}
 	UINT actuallyRead = 0;
-	uint8_t* srcAddr = (uint8_t*)addr;
+	// Only ever send from our own buffer, and only what was read into it. addr is a position in the file, not memory
+	uint8_t* srcAddr = nullptr;
+	uint32_t sizeRequested = size;
+	size = 0;
 	if (errCode == FRESULT::FR_OK) {
 		if (!readBlockBuffer && fp) {
 			readBlockBuffer = (uint8_t*)GeneralMemoryAllocator::get().allocLowSpeed(blockBufferMax);
@@ -550,7 +553,7 @@ void smSysex::readBlock(MIDICable& cable, JsonDeserializer& reader) {
 				errCode = f_lseek(&fp->file, addr);
 			}
 			if (errCode == FRESULT::FR_OK) {
-				errCode = f_read(&fp->file, readBlockBuffer, size, &actuallyRead);
+				errCode = f_read(&fp->file, readBlockBuffer, sizeRequested, &actuallyRead);
 				size = actuallyRead;
 				srcAddr = readBlockBuffer;
 				fp->fPosition = addr + actuallyRead;
@@ -559,9 +562,9 @@ void smSysex::readBlock(MIDICable& cable, JsonDeserializer& reader) {
 				D_PRINTLN("lseek issue: %d", errCode);
 			}
 		}
-	}
-	else {
-		size = 0;
+		else if (fp) {
+			errCode = FRESULT::FR_NOT_ENOUGH_CORE;
+		}
 	}
 	startReply(jWriter, reader);
 	jWriter.writeOpeningTag("^read", false, true);

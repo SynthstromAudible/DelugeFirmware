@@ -20,6 +20,8 @@
 #include "util/misc.h"
 #include <array>
 #include <cstdint>
+namespace deluge::gui {
+
 enum class TimerName {
 	DISPLAY,
 	MIDI_LEARN_FLASH,
@@ -82,3 +84,10 @@ public:
 };
 
 extern UITimerManager uiTimerManager;
+
+} // namespace deluge::gui
+
+using deluge::gui::Timer;
+using deluge::gui::TimerName;
+using deluge::gui::UITimerManager;
+using deluge::gui::uiTimerManager;

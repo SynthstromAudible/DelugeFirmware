@@ -28,9 +28,17 @@
 void ModFXProcessor::processModFX(std::span<StereoSample> buffer, const ModFXType& modFXType, int32_t modFXRate,
                                   int32_t modFXDepth, int32_t* postFXVolume, UnpatchedParamSet* unpatchedParams,
                                   bool anySoundComingIn) {
-	// if nothing rendered into the clip then we can just return
-	if (anySoundComingIn == false)
+	if (anySoundComingIn) {
+		samplesWithoutInput = 0;
+	}
+	else if (samplesWithoutInput < kModFXTailSamplesWithFeedback) {
+		samplesWithoutInput += buffer.size();
+	}
+	// The delay-based effects need modFXBuffer, which setupBuffer() leaves null if its allocation failed - then just
+	// skip the effect rather than index a null buffer. (Phaser uses its own memory; grain isn't handled here.)
+	if (modFXBuffer == nullptr && modFXType != ModFXType::PHASER && modFXType != ModFXType::GRAIN) [[unlikely]] {
 		return;
+	}
 	if (modFXType != ModFXType::NONE) {
 
 		LFOType modFXLFOWaveType{};
@@ -47,6 +55,16 @@ void ModFXProcessor::processModFX(std::span<StereoSample> buffer, const ModFXTyp
 		         || modFXType == ModFXType::DIMENSION) {
 			setupChorus(modFXType, modFXDepth, postFXVolume, unpatchedParams, modFXLFOWaveType, modFXDelayOffset,
 			            thisModFXDelayDepth);
+		}
+
+		// Once no sound has come in for longer than the tail rings, there's nothing left to render. (Still set up
+		// above, as that sets the volume of what follows, e.g. delay repeats, to match the level while sound was
+		// coming in.)
+		bool hasFeedback =
+		    (modFXType == ModFXType::FLANGER || modFXType == ModFXType::PHASER || modFXType == ModFXType::WARBLE);
+		if (!anySoundComingIn
+		    && samplesWithoutInput > (hasFeedback ? kModFXTailSamplesWithFeedback : kModFXTailSamplesWithoutFeedback)) {
+			return;
 		}
 
 		switch (modFXType) {

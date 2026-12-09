@@ -21,6 +21,7 @@
 #include "model/clip/deferred_note_ons.h"
 #include "model/mod_controllable/mod_controllable_audio.h"
 #include "model/sample/sample_recorder.h"
+#include "model/voice/virtual_analog_controls.h"
 #include "model/voiced.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/envelope_curve.h"
@@ -32,6 +33,7 @@
 #include "modulation/patch/patcher.h"
 #include "modulation/sidechain/sidechain.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/sound/sound_template.h"
 #include "processing/source.h"
 #include "util/misc.h"
 #include <bitset>
@@ -74,6 +76,7 @@ struct ParamLPF {
 constexpr int32_t kDefaultSoundVolumeUserValue = 40;
 /// The depth of the VELOCITY -> LOCAL_VOLUME patch cable that Sound::setupAsSample() installs, as a user value.
 constexpr int32_t kSampleDrumVelocityCableUserValue = 50;
+constexpr int8_t kDefaultUnisonDetune = 8;
 
 class Sound : public ModControllableAudio, public virtual Voiced {
 public:
@@ -140,7 +143,7 @@ public:
 	PhaseIncrementFineTuner fineTuner;
 
 	uint8_t numUnison = 1;
-	int8_t unisonDetune = 8;
+	int8_t unisonDetune = kDefaultUnisonDetune;
 	uint8_t unisonStereoSpread = 0;
 
 	// For sending MIDI notes for SoundDrums
@@ -154,9 +157,22 @@ public:
 
 	PhaseIncrementFineTuner unisonDetuners[kMaxNumVoicesUnison];
 	int32_t unisonPan[kMaxNumVoicesUnison]{};
+	// shouldDoPanning(unisonPan[u]) amplitudes, kept in sync by setupUnisonStereoSpread()
+	int32_t unisonAmplitudeL[kMaxNumVoicesUnison] = {1073741823, 1073741823, 1073741823, 1073741823,
+	                                                 1073741823, 1073741823, 1073741823, 1073741823};
+	int32_t unisonAmplitudeR[kMaxNumVoicesUnison] = {1073741823, 1073741823, 1073741823, 1073741823,
+	                                                 1073741823, 1073741823, 1073741823, 1073741823};
+	static_assert(kMaxNumVoicesUnison == 8, "update the unison amplitude initialisers");
 
 	SynthMode synthMode = SynthMode::SUBTRACTIVE;
 	bool modulator1ToModulator0 = false;
+	/// SynthMode::VIRTUAL_ANALOG: what each modulator's warper does
+	std::array<AnalogWarpType, kNumModulators> analogWarpTypes{AnalogWarpType::FM, AnalogWarpType::FM};
+	/// SynthMode::VIRTUAL_ANALOG: each modulator's pitch as a ratio of its target's, in hundredths (warpRatio()). 0
+	/// until it's set (older saves): then it's the modulator's transpose as a ratio
+	std::array<int32_t, kNumModulators> analogWarpRatios{0, 0};
+	/// SynthMode::VIRTUAL_ANALOG: what its voices share this block, set as it starts rendering them
+	VirtualAnalogBlock analogBlock{};
 
 	int32_t volumeNeutralValueForUnison{0};
 
@@ -189,6 +205,7 @@ public:
 
 	ModFXType getModFXType() override;
 	bool setModFXType(ModFXType newType) final;
+	[[nodiscard]] bool offersLowpassGate() const final { return true; } // its voices run it
 
 	void patchedParamPresetValueChanged(uint8_t p, ModelStackWithSoundFlags* modelStack, int32_t oldValue,
 	                                    int32_t newValue);
@@ -249,9 +266,16 @@ public:
 	int16_t getMinOscTranspose();
 	void setSynthMode(SynthMode value, Song* song);
 	[[nodiscard]] SynthMode getSynthMode() const { return synthMode; }
+	/// Sets the sound up as `soundTemplate`, whatever it was before: envelope 1 and 2 modes, curves and params, the
+	/// default expression cables (removed for MPE, where the envelopes do their job), and for SAMPLE the oscillators,
+	/// filter, tuning and cables a new kit row has. Uses the param manager in `modelStack`. You must update mod knob
+	/// levels after calling this
+	void applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings* modelStack);
 
 	virtual bool isDrum() { return false; }
 	void setupAsSample(ParamManagerForTimeline* paramManager);
+	/// The non-param part of what a new kit row gets, shared by setupAsSample() and the Sample template
+	void setupSampleRowModes();
 	void recalculateAllVoicePhaseIncrements(ModelStackWithSoundFlags* modelStack);
 	void set_cents(int8_t new_cents);
 	Error loadAllAudioFiles(bool mayActuallyReadFiles);
@@ -263,7 +287,8 @@ public:
 	bool renderingOscillatorSyncCurrently(ParamManagerForTimeline* paramManager);
 	bool renderingOscillatorSyncEver(ParamManager* paramManager);
 	void setupAsBlankSynth(ParamManager* paramManager, bool is_dx = false);
-	void setupAsDefaultSynth(ParamManager* paramManager);
+	/// A supersaw with a square an octave down, the filter at 40, and the ADSR template for the rest. For new synths
+	void setupAsNewSynth(ParamManager* paramManager);
 	void modButtonAction(uint8_t whichModButton, bool on, ParamManagerForTimeline* paramManager) final;
 	bool modEncoderButtonAction(uint8_t whichModEncoder, bool on, ModelStackWithThreeMainThings* modelStack) final;
 	static void writeParamsToFile(Serializer& writer, ParamManager* paramManager, bool writeAutomation);

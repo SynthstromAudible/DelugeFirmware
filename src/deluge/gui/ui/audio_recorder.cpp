@@ -46,8 +46,6 @@
 #include <algorithm>
 #include <string.h>
 
-PLACE_SDRAM_BSS AudioRecorder audioRecorder{};
-
 extern "C" void routineForSD(void);
 
 extern "C" {
@@ -56,6 +54,10 @@ extern "C" {
 
 void oledRoutine();
 }
+
+namespace deluge::gui {
+
+AudioRecorder audioRecorder{};
 
 AudioRecorder::AudioRecorder() {
 	recordingSource = AudioInputChannel::NONE;
@@ -441,3 +443,5 @@ bool AudioRecorder::isCurrentlyResampling() {
 	return (recordingSource >= AUDIO_INPUT_CHANNEL_FIRST_INTERNAL_OPTION && recorder
 	        && recorder->status == RecorderStatus::CAPTURING_DATA);
 }
+
+} // namespace deluge::gui

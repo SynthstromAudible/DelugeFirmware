@@ -26,6 +26,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/live/live_pitch_shifter.h"
+#include "processing/sound/synth_mode_traits.h"
 #include "processing/source.h"
 #include "storage/multi_range/multisample_range.h"
 
@@ -37,7 +38,7 @@ bool VoiceUnisonPartSource::noteOn(Voice* voice, Source* source, VoiceSamplePlay
                                    uint32_t oscRetriggerPhase, bool resetEverything, SynthMode synthMode,
                                    uint8_t velocity) {
 
-	if (synthMode != SynthMode::FM && source->oscType == OscType::SAMPLE) {
+	if (synth_mode::mayHaveResourceOscillators(synthMode) && source->oscType == OscType::SAMPLE) {
 
 		if ((guide->audioFileHolder == nullptr) || (guide->audioFileHolder->audioFile == nullptr)
 		    || ((Sample*)guide->audioFileHolder->audioFile)->unplayable) {
@@ -64,12 +65,12 @@ bool VoiceUnisonPartSource::noteOn(Voice* voice, Source* source, VoiceSamplePlay
 		return voiceSample->setupClusersForInitialPlay(guide, (Sample*)guide->audioFileHolder->audioFile, 0, false, 1);
 	}
 
-	if (synthMode != SynthMode::FM
+	if (synth_mode::mayHaveResourceOscillators(synthMode)
 	    && (source->oscType == OscType::SAMPLE || source->oscType == OscType::INPUT_L
 	        || source->oscType == OscType::INPUT_R || source->oscType == OscType::INPUT_STEREO)) {
 		// oscPos = 0;
 	}
-	else if (synthMode != SynthMode::FM && source->oscType == OscType::DX7) [[unlikely]] {
+	else if (synth_mode::mayHaveResourceOscillators(synthMode) && source->oscType == OscType::DX7) [[unlikely]] {
 		DxPatch* patch = source->ensureDxPatch();
 		if (patch == nullptr) {
 			return false;
@@ -87,8 +88,9 @@ bool VoiceUnisonPartSource::noteOn(Voice* voice, Source* source, VoiceSamplePlay
 	else {
 		if (oscRetriggerPhase != 0xFFFFFFFF) {
 			oscPos = getOscInitialPhaseForZero(source->oscType) + oscRetriggerPhase;
-			if (source->oscType == OscType::SUPERSAW) {
-				supersawPhases = deluge::dsp::Supersaw::sidePhasesFrom(oscPos);
+			// (A virtual analog voice's units are in oscAux whatever the osc type: Voice::noteOn starts them)
+			if (source->oscType == OscType::SUPERSAW && !synth_mode::usesAnalogOscillators(synthMode)) {
+				oscAux.supersawPhases = deluge::dsp::fixed::Supersaw::side_phases_from(oscPos);
 			}
 		}
 	}

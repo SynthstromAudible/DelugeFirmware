@@ -41,6 +41,7 @@ class Sound;
 class ParamManagerForTimeline;
 class LiveInputBuffer;
 class SampleRecorder;
+class Sample;
 class Voice;
 class VoiceSample;
 class TimeStretcher;
@@ -211,6 +212,10 @@ void updateReverbParams();
 extern bool headphonesPluggedIn;
 extern bool micPluggedIn;
 extern bool lineInPluggedIn;
+/// The internal speaker is on: nothing in the headphone or line-out jacks (set in inputRoutine(), every 100 ms)
+extern bool speakerOn;
+/// Something is plugged into either line output (likewise)
+extern bool lineOutPluggedIn;
 extern bool renderInStereo;
 extern uint32_t audioSampleTimer;
 // Latches true once enough samples have elapsed since power-on for the codec ADC to settle and input monitoring to
@@ -232,6 +237,17 @@ extern bool routineBeenCalled;
 extern uint8_t numHopsEndedThisRoutineCall;
 extern SideChain reverbSidechain;
 extern uint32_t timeThereWasLastSomeReverb;
+
+/// How close renders have come to not keeping up with the codec, since resetRenderHeadroom()
+struct RenderHeadroom {
+	uint32_t renders;
+	uint32_t minQueued;  // Fewest samples still waiting for the codec when a render started
+	uint32_t nearMisses; // Renders that started with fewer than kRenderNearMissSamples waiting
+	uint32_t underruns;  // Times the codec ran out of rendered samples, so played old ones
+};
+constexpr uint32_t kRenderNearMissSamples = 16;
+extern RenderHeadroom renderHeadroom;
+void resetRenderHeadroom();
 extern deluge::fast_vector<Sound*> sounds;
 extern deluge::dsp::Reverb reverb;
 extern uint32_t nextVoiceState;
@@ -241,6 +257,8 @@ extern int32_t reverbSidechainVolume;
 extern int32_t reverbSidechainShape;
 extern int32_t reverbPan;
 extern SampleRecorder* firstRecorder;
+// Whether any SampleRecorder still refers to this Sample (i.e. is still recording or finishing writing it)
+bool isSampleBeingRecorded(Sample const* sample);
 extern Metronome metronome;
 extern RMSFeedbackCompressor mastercompressor;
 extern uint32_t timeLastSideChainHit;

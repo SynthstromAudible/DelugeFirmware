@@ -20,6 +20,8 @@
 #include "definitions_cxx.hpp"
 #include <cstdint>
 
+namespace deluge::gui {
+
 /// @brief What WaveformRenderData holds for one column.
 enum class ColumnStatus : uint8_t {
 	NOT_INVESTIGATED, ///< Nothing yet. Needs working out.
@@ -38,3 +40,8 @@ struct WaveformRenderData {
 	int32_t minPerCol[kDisplayWidth];
 	ColumnStatus colStatus[kDisplayWidth];
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::ColumnStatus;
+using deluge::gui::WaveformRenderData;

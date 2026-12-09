@@ -7,3 +7,5 @@ How the envelope behaves.
   envelope; automating the level or patching something to it makes the envelope a slew limiter.
 - MPE: like AR, plus an expression input chosen by Follow (pressure or mod wheel). The envelope heads for
   level + (1 - level) x input, kept between zero and full, so the level is where it rests with the input off.
+
+To set envelopes 1 and 2 up for drums or MPE in one step, see Template (../template.md).

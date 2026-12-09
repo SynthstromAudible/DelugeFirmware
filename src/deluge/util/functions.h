@@ -34,9 +34,12 @@
 #include <cstring>
 #include <string>
 
+namespace deluge::gui {
 class UI;
-
-extern UI* getCurrentUI();
+UI* getCurrentUI();
+} // namespace deluge::gui
+using deluge::gui::getCurrentUI;
+using deluge::gui::UI;
 
 extern const uint8_t modButtonX[];
 extern const uint8_t modButtonY[];

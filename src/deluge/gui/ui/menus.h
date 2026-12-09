@@ -38,6 +38,8 @@ class HorizontalMenuGroup;
 class HorizontalMenuContainer;
 } // namespace deluge::gui::menu_item
 
+namespace deluge::gui {
+
 extern gui::menu_item::patched_param::IntegerNonFM noiseMenu;
 extern gui::menu_item::osc::Sync oscSyncMenu;
 extern gui::menu_item::osc::source::WaveIndex source0WaveIndexMenu;
@@ -130,3 +132,88 @@ extern deluge::vector<gui::menu_item::HorizontalMenuContainer*> horizontalMenuCo
 
 extern gui::menu_item::HorizontalMenuGroup sourceMenuGroup;
 extern gui::menu_item::HorizontalMenu audioClipSampleMenu;
+
+} // namespace deluge::gui
+
+using deluge::gui::audioClipSampleMarkerEditorMenuEnd;
+using deluge::gui::audioClipSampleMarkerEditorMenuStart;
+using deluge::gui::audioClipSampleMenu;
+using deluge::gui::drumNameEditMenu;
+using deluge::gui::dxMenu;
+using deluge::gui::editNameMenu;
+using deluge::gui::firmwareVersionMenu;
+using deluge::gui::gateDrumParamShortcuts;
+using deluge::gui::globalModFXMenu;
+using deluge::gui::horizontalMenuContainers;
+using deluge::gui::horizontalMenusChainForAudioClip;
+using deluge::gui::horizontalMenusChainForKit;
+using deluge::gui::horizontalMenusChainForMidiOrCv;
+using deluge::gui::horizontalMenusChainForSong;
+using deluge::gui::horizontalMenusChainForSound;
+using deluge::gui::midiOrCVParamShortcuts;
+using deluge::gui::modFXMenu;
+using deluge::gui::modulator0Volume;
+using deluge::gui::modulator1Volume;
+using deluge::gui::nameEditMenu;
+using deluge::gui::noiseMenu;
+using deluge::gui::noteCustomIteranceDivisor;
+using deluge::gui::noteCustomIteranceStep1;
+using deluge::gui::noteCustomIteranceStep2;
+using deluge::gui::noteCustomIteranceStep3;
+using deluge::gui::noteCustomIteranceStep4;
+using deluge::gui::noteCustomIteranceStep5;
+using deluge::gui::noteCustomIteranceStep6;
+using deluge::gui::noteCustomIteranceStep7;
+using deluge::gui::noteCustomIteranceStep8;
+using deluge::gui::noteEditorRootMenu;
+using deluge::gui::noteFillMenu;
+using deluge::gui::noteIteranceMenu;
+using deluge::gui::noteParamLocksMenu;
+using deluge::gui::noteParamLockValueMenu;
+using deluge::gui::noteProbabilityMenu;
+using deluge::gui::noteRowCustomIteranceDivisor;
+using deluge::gui::noteRowCustomIteranceStep1;
+using deluge::gui::noteRowCustomIteranceStep2;
+using deluge::gui::noteRowCustomIteranceStep3;
+using deluge::gui::noteRowCustomIteranceStep4;
+using deluge::gui::noteRowCustomIteranceStep5;
+using deluge::gui::noteRowCustomIteranceStep6;
+using deluge::gui::noteRowCustomIteranceStep7;
+using deluge::gui::noteRowCustomIteranceStep8;
+using deluge::gui::noteRowEditorRootMenu;
+using deluge::gui::noteRowFillMenu;
+using deluge::gui::noteRowIteranceMenu;
+using deluge::gui::noteRowProbabilityMenu;
+using deluge::gui::noteVelocityMenu;
+using deluge::gui::oscSyncMenu;
+using deluge::gui::paramShortcutsForAudioClips;
+using deluge::gui::paramShortcutsForKitGlobalFX;
+using deluge::gui::paramShortcutsForSongView;
+using deluge::gui::paramShortcutsForSounds;
+using deluge::gui::paramShortcutsForSoundsSecondLayer;
+using deluge::gui::patchCablesMenu;
+using deluge::gui::randomizerLockMenu;
+using deluge::gui::randomizerNoteProbabilityMenuMIDIOrCV;
+using deluge::gui::sample0EndMenu;
+using deluge::gui::sample0RecorderMenu;
+using deluge::gui::sample0StartMenu;
+using deluge::gui::sample1EndMenu;
+using deluge::gui::sample1RecorderMenu;
+using deluge::gui::sample1StartMenu;
+using deluge::gui::sequenceDirectionMenu;
+using deluge::gui::settingsRootMenu;
+using deluge::gui::soundEditorRootMenu;
+using deluge::gui::soundEditorRootMenuAudioClip;
+using deluge::gui::soundEditorRootMenuDrum;
+using deluge::gui::soundEditorRootMenuGateDrum;
+using deluge::gui::soundEditorRootMenuKitGlobalFX;
+using deluge::gui::soundEditorRootMenuMidiDrum;
+using deluge::gui::soundEditorRootMenuMIDIOrCV;
+using deluge::gui::soundEditorRootMenuPerformanceView;
+using deluge::gui::soundEditorRootMenuSongView;
+using deluge::gui::source0WaveIndexMenu;
+using deluge::gui::source1WaveIndexMenu;
+using deluge::gui::sourceMenuGroup;
+using deluge::gui::spreadVelocityMenuMIDIOrCV;
+using deluge::gui::startStemExportMenu;
+using deluge::gui::stemExportMenu;

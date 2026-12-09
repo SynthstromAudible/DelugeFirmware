@@ -159,16 +159,17 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual(sections[lp.TEST_SECTION], "")
 
 
-def pr_event(body_text, draft=False, user_type="User", labels=()):
+SHA = "a" * 40
+
+
+def pr(body_text, draft=False, user_type="User", labels=(), number=9, sha=SHA):
     return {
-        "action": "opened",
-        "pull_request": {
-            "number": 9,
-            "body": body_text,
-            "draft": draft,
-            "user": {"login": "someone", "type": user_type},
-            "labels": [{"name": name} for name in labels],
-        },
+        "number": number,
+        "body": body_text,
+        "draft": draft,
+        "head": {"sha": sha},
+        "user": {"login": "someone", "type": user_type},
+        "labels": [{"name": name} for name in labels],
     }
 
 
@@ -181,19 +182,27 @@ class MainTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_main(
-        self, event, existing_comment=None, current_labels=None, run_override=None
+        self, *prs, existing_comment=None, current_labels=None, run_override=None
     ):
-        path = self.dir / "event.json"
-        path.write_text(json.dumps(event))
+        """Runs main() against a fake gh. Returns (exit code, write calls, $GITHUB_OUTPUT)."""
+        output = self.dir / "output"
+        output.write_text("")
         calls = []
-        if current_labels is None:
-            current_labels = [x["name"] for x in event["pull_request"]["labels"]]
+        self.lookups = []
 
         def run(args):
             if run_override:
                 return run_override(args)
+            if "repos/o/r/pulls" in args:
+                self.lookups.append(args)
+                return "".join(json.dumps(p) + "\n" for p in prs)
             if args[1].endswith("/labels") and "-X" not in args:
-                return "".join(f"{name}\n" for name in current_labels)
+                labels = current_labels
+                if labels is None:
+                    number = int(args[1].split("/")[-2])
+                    match = next(p for p in prs if p["number"] == number)
+                    labels = [x["name"] for x in match["labels"]]
+                return "".join(f"{name}\n" for name in labels)
             if "--paginate" in args:
                 if existing_comment is None:
                     return ""
@@ -204,13 +213,19 @@ class MainTests(unittest.TestCase):
         code = lp.main(
             [],
             run=run,
-            environ={"GITHUB_EVENT_PATH": str(path), "GITHUB_REPOSITORY": "o/r"},
+            environ={
+                "GITHUB_REPOSITORY": "o/r",
+                "GITHUB_OUTPUT": str(output),
+                "HEAD_OWNER": "fork",
+                "HEAD_BRANCH": "fix/thing",
+                "HEAD_SHA": SHA,
+            },
             out=io.StringIO(),
         )
-        return code, calls
+        return code, calls, output.read_text()
 
     def test_complete_pr_gets_type_label_and_no_comment(self):
-        code, calls = self.run_main(pr_event(body()))
+        code, calls, _ = self.run_main(pr(body()))
         self.assertEqual(code, 0)
         self.assertEqual(
             calls,
@@ -227,7 +242,7 @@ class MainTests(unittest.TestCase):
         )
 
     def test_incomplete_pr_gets_one_comment(self):
-        code, calls = self.run_main(pr_event(body(ticked=(), summary="")))
+        code, calls, _ = self.run_main(pr(body(ticked=(), summary="")))
         self.assertEqual(code, 0)
         self.assertEqual(len(calls), 1)
         self.assertEqual(
@@ -236,8 +251,8 @@ class MainTests(unittest.TestCase):
         self.assertIn("body=" + lp.MARKER, calls[0][-1])
 
     def test_existing_comment_is_edited_not_duplicated(self):
-        _, calls = self.run_main(
-            pr_event(body(ticked=())), existing_comment=lp.comment_body(["old"])
+        _, calls, _ = self.run_main(
+            pr(body(ticked=())), existing_comment=lp.comment_body(["old"])
         )
         self.assertEqual(len(calls), 1)
         self.assertEqual(
@@ -246,26 +261,26 @@ class MainTests(unittest.TestCase):
 
     def test_unchanged_comment_makes_no_write(self):
         found = lp.problems(lp.parse_sections(body(ticked=())), has_type_label=False)
-        _, calls = self.run_main(
-            pr_event(body(ticked=())), existing_comment=lp.comment_body(found)
+        _, calls, _ = self.run_main(
+            pr(body(ticked=())), existing_comment=lp.comment_body(found)
         )
         self.assertEqual(calls, [])
 
     def test_resolved_pr_edits_existing_comment_to_thanks(self):
-        _, calls = self.run_main(
-            pr_event(body()), existing_comment=lp.comment_body(["old"])
+        _, calls, _ = self.run_main(
+            pr(body()), existing_comment=lp.comment_body(["old"])
         )
         patches = [c for c in calls if c[2] == "PATCH"]
         self.assertEqual(len(patches), 1)
         self.assertIn("complete", patches[0][-1])
 
     def test_resolved_pr_with_no_comment_stays_quiet(self):
-        _, calls = self.run_main(pr_event(body(), labels=["type: fix"]))
+        _, calls, _ = self.run_main(pr(body(), labels=["type: fix"]))
         self.assertEqual(calls, [])
 
     def test_several_boxes_add_no_label(self):
-        _, calls = self.run_main(
-            pr_event(body(ticked=("Bug fix", "Chore (build, CI, docs, tooling)")))
+        _, calls, _ = self.run_main(
+            pr(body(ticked=("Bug fix", "Chore (build, CI, docs, tooling)")))
         )
         self.assertFalse(
             any(
@@ -276,29 +291,32 @@ class MainTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)  # the comment
 
     def test_existing_type_label_is_never_duplicated_or_contradicted(self):
-        _, calls = self.run_main(
-            pr_event(body(ticked=("Bug fix",)), labels=["type: deps"])
+        _, calls, _ = self.run_main(
+            pr(body(ticked=("Bug fix",)), labels=["type: deps"])
         )
         self.assertEqual(calls, [])
 
     def test_null_body_makes_one_comment_and_no_label(self):
-        code, calls = self.run_main(pr_event(None))
+        code, calls, _ = self.run_main(pr(None))
         self.assertEqual(code, 0)
         self.assertEqual(len(calls), 1)
         self.assertTrue(calls[0][3].endswith("/comments"))
 
     def test_drafts_and_bots_are_skipped(self):
-        for event in (
-            pr_event(body(), draft=True),
-            pr_event(body(), user_type="Bot"),
-            pr_event(None, user_type="Bot"),
+        for draft_or_bot in (
+            pr(body(), draft=True),
+            pr(body(), user_type="Bot"),
+            pr(None, user_type="Bot"),
         ):
-            code, calls = self.run_main(event)
+            code, calls, output = self.run_main(draft_or_bot)
             self.assertEqual((code, calls), (0, []))
+            self.assertEqual(
+                output, "numbers<<EOF\n9\nEOF\n"
+            )  # area labels still apply
 
     def test_label_added_since_the_event_is_respected(self):
-        _, calls = self.run_main(
-            pr_event(body(ticked=("Bug fix",))), current_labels=["type: deps"]
+        _, calls, _ = self.run_main(
+            pr(body(ticked=("Bug fix",))), current_labels=["type: deps"]
         )
         self.assertEqual(calls, [])
 
@@ -309,7 +327,12 @@ class MainTests(unittest.TestCase):
             seen.append(args)
             return ""
 
-        self.run_main(pr_event(body()), run_override=run_override)
+        def run_with_pr(args):
+            if "repos/o/r/pulls" in args:
+                return json.dumps(pr(body())) + "\n"
+            return run_override(args)
+
+        self.run_main(run_override=run_with_pr)
         lookup = next(a for a in seen if "--paginate" in a)
         self.assertIn("github-actions[bot]", lookup[-1])
 
@@ -317,12 +340,44 @@ class MainTests(unittest.TestCase):
         def run_override(args):
             raise subprocess.CalledProcessError(1, ["gh", *args], stderr="HTTP 403")
 
-        code, _ = self.run_main(pr_event(body()), run_override=run_override)
+        code, _, _ = self.run_main(pr(body()), run_override=run_override)
         self.assertEqual(code, 0)
+
+    def test_finds_the_pr_by_head_branch(self):
+        _, _, output = self.run_main(pr(body()))
+        self.assertEqual(len(self.lookups), 1)
+        self.assertIn("head=fork:fix/thing", self.lookups[0])
+        self.assertIn("state=open", self.lookups[0])
+        self.assertEqual(output, "numbers<<EOF\n9\nEOF\n")
+
+    def test_pr_whose_head_moved_on_is_left_to_the_newer_run(self):
+        code, calls, output = self.run_main(pr(body(), sha="b" * 40))
+        self.assertEqual((code, calls), (0, []))
+        self.assertEqual(output, "numbers<<EOF\nEOF\n")
+
+    def test_no_open_pr_does_nothing(self):
+        code, calls, output = self.run_main()
+        self.assertEqual((code, calls), (0, []))
+        self.assertEqual(output, "numbers<<EOF\nEOF\n")
+
+    def test_every_matching_pr_is_handled(self):
+        _, calls, output = self.run_main(pr(body(), number=9), pr(body(), number=10))
+        self.assertEqual(output, "numbers<<EOF\n9\n10\nEOF\n")
+        self.assertEqual(
+            [c[3] for c in calls],
+            ["repos/o/r/issues/9/labels", "repos/o/r/issues/10/labels"],
+        )
+
+    def test_failed_lookup_is_reported_but_never_fails_the_job(self):
+        def run_override(args):
+            raise subprocess.CalledProcessError(1, ["gh", *args], stderr="HTTP 502")
+
+        code, calls, output = self.run_main(run_override=run_override)
+        self.assertEqual((code, calls, output), (0, [], ""))
 
     def test_comment_does_not_echo_the_pr_body(self):
         hostile = "## Summary\n\n@everyone $(rm -rf /) `x`\n\n## Type of change\n\n- [ ] Bug fix\n"
-        _, calls = self.run_main(pr_event(hostile))
+        _, calls, _ = self.run_main(pr(hostile))
         self.assertNotIn("@everyone", calls[-1][-1])
         self.assertNotIn("rm -rf", calls[-1][-1])
 
@@ -362,9 +417,21 @@ class ConfigConsistencyTests(unittest.TestCase):
 class WorkflowSafetyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.path = GITHUB_DIR / "workflows" / "label-prs.yml"
-        cls.text = cls.path.read_text()
+        cls.text = (GITHUB_DIR / "workflows" / "label-prs.yml").read_text()
         cls.workflow = yaml.safe_load(cls.text)
+        cls.trigger = yaml.safe_load(
+            (GITHUB_DIR / "workflows" / "pr-updated.yml").read_text()
+        )
+
+    def label_steps(self):
+        return self.workflow["jobs"]["label"]["steps"]
+
+    def test_no_workflow_uses_pull_request_target(self):
+        for path in (GITHUB_DIR / "workflows").glob("*.yml"):
+            with self.subTest(workflow=path.name):
+                self.assertNotIn(
+                    "pull_request_target", yaml.safe_load(path.read_text())[True]
+                )
 
     def test_privileged_job_never_checks_out_pr_code(self):
         self.assertNotIn("pull_request.head", self.text)
@@ -373,35 +440,65 @@ class WorkflowSafetyTests(unittest.TestCase):
                 if step.get("uses", "").startswith("actions/checkout"):
                     self.assertNotIn("ref", step.get("with", {}))
 
+    def test_privileged_job_reads_no_artifacts(self):
+        self.assertNotIn("download-artifact", self.text)
+        self.assertNotIn("actions", self.workflow["jobs"]["label"]["permissions"])
+
     def test_privileged_trigger_and_least_permissions(self):
-        self.assertIn(
-            "pull_request_target", self.workflow[True]
-        )  # PyYAML parses `on:` as True
-        permissions = self.workflow["jobs"]["label"]["permissions"]
+        # PyYAML parses `on:` as True.
         self.assertEqual(
-            permissions,
+            self.workflow[True]["workflow_run"],
+            {"workflows": [self.trigger["name"]], "types": ["completed"]},
+        )
+        self.assertEqual(
+            self.workflow["jobs"]["label"]["permissions"],
             {"contents": "read", "pull-requests": "write"},
         )
 
+    def test_trigger_workflow_has_no_permissions_and_no_checkout(self):
+        self.assertEqual(self.trigger["permissions"], {})
+        self.assertEqual(
+            self.trigger[True]["pull_request"]["types"],
+            ["opened", "reopened", "ready_for_review", "edited", "synchronize"],
+        )
+        for job in self.trigger["jobs"].values():
+            self.assertNotIn("permissions", job)
+            for step in job["steps"]:
+                self.assertNotIn("uses", step)
+
     def test_privileged_checkout_does_not_persist_credentials(self):
-        steps = self.workflow["jobs"]["label"]["steps"]
-        checkout = next(s for s in steps if s["uses"].startswith("actions/checkout"))
+        checkout = next(
+            s
+            for s in self.label_steps()
+            if s.get("uses", "").startswith("actions/checkout")
+        )
         self.assertIs(checkout["with"]["persist-credentials"], False)
 
-    def test_labeler_is_add_only(self):
-        steps = self.workflow["jobs"]["label"]["steps"]
+    def test_labeler_is_add_only_and_gets_the_found_prs(self):
         labeler = next(
-            s for s in steps if s.get("uses", "").startswith("actions/labeler")
+            s
+            for s in self.label_steps()
+            if s.get("uses", "").startswith("actions/labeler")
         )
         self.assertFalse(labeler["with"]["sync-labels"])
+        self.assertEqual(
+            labeler["with"]["pr-number"], "${{ steps.pr.outputs.numbers }}"
+        )
 
-    def test_tests_run_only_on_plain_pull_request(self):
+    def test_head_reaches_the_script_only_through_env(self):
+        script = next(s for s in self.label_steps() if s.get("id") == "pr")
+        self.assertEqual(script["run"], "python .github/scripts/label_pr.py")
+        self.assertEqual(
+            set(script["env"]), {"GH_TOKEN", "HEAD_OWNER", "HEAD_BRANCH", "HEAD_SHA"}
+        )
+
+    def test_jobs_run_on_the_right_events(self):
         self.assertEqual(
             self.workflow["jobs"]["test"]["if"], "github.event_name == 'pull_request'"
         )
         self.assertEqual(
             self.workflow["jobs"]["label"]["if"],
-            "github.event_name == 'pull_request_target'",
+            "github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'",
         )
 
 

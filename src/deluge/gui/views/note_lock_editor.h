@@ -22,13 +22,22 @@
 #include <optional>
 #include <utility>
 
-class InstrumentClipView;
 class ModelStackWithAutoParam;
 class NoteRow;
 class Sound;
+namespace deluge::gui {
+
+class InstrumentClipView;
+
+} // namespace deluge::gui
+
+using deluge::gui::InstrumentClipView;
+
 namespace deluge::note_locks {
 struct LiveEdit;
 }
+
+namespace deluge::gui {
 
 /// What turning a knob does while note pads are held in the clip view (NoteLockEditor::getHeldValue)
 enum class HeldNoteLock : uint8_t {
@@ -110,3 +119,8 @@ private:
 	InstrumentClipView& clipView_;
 	bool notLockableNoticeDue_{false};
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::HeldNoteLock;
+using deluge::gui::NoteLockEditor;

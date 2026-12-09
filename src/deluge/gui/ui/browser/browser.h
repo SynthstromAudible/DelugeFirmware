@@ -34,9 +34,12 @@ FRESULT f_readdir_get_filepointer(DIR* dp,      /* Pointer to the open directory
 }
 
 class Instrument;
+class Output;
 class FileItem;
 class NumericLayerScrollingText;
 class Song;
+
+namespace deluge::gui {
 
 // FIXME: std::expected<std::pair<bool, FileItem*>, Error>
 struct PresetNavigationResult {
@@ -77,6 +80,8 @@ public:
 	Error createFoldersRecursiveIfNotExists(const char* path);
 	void selectEncoderAction(int8_t offset) override;
 	static FileItem* getCurrentFileItem();
+	/// Clears FileItems' pointers to an Output that is about to be freed
+	static void forgetOutput(Output const* output);
 	Error readFileItemsForFolder(char const* filePrefixHere, bool allowFolders, char const** allowedFileExtensionsHere,
 	                             char const* filenameToStartAt, int32_t newMaxNumFileItems,
 	                             int32_t newCatalogSearchDirection = CATALOG_SEARCH_BOTH);
@@ -187,6 +192,13 @@ protected:
 	char const* filePrefix;
 	bool shouldInterpretNoteNamesForThisBrowser;
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::allowedFileExtensionsXML;
+using deluge::gui::Browser;
+using deluge::gui::PresetNavigationResult;
+using deluge::gui::Slot;
 
 inline void printInstrumentFileList(const char* where) {
 	D_PRINT("\n");

@@ -1,0 +1,22 @@
+name: PR updated
+
+# Does nothing. Its completion starts the `label` job in .github/workflows/label-prs.yml,
+# which runs from main with a write token. GitHub blocks pull_request_target in public
+# repositories, and a pull_request run from a fork only gets a read-only token, so the
+# labeling has to happen in a workflow_run job instead.
+#
+# A PR can change this file in its own runs; that only affects whether its own PR gets
+# labeled. label-prs.yml reads nothing from this run except which branch and commit it ran on.
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, edited, synchronize]
+
+permissions: {}
+
+jobs:
+  record:
+    name: Record PR update
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Labeling runs in label-prs.yml"

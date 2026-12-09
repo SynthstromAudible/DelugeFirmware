@@ -31,7 +31,7 @@ void KeyboardLayoutPiano::evaluatePads(PressedPad presses[kMaxNumKeyboardPadPres
 		if (pressed.active && pressed.x < kDisplayWidth) {
 			auto noteInterval = intervalFromCoords(pressed.x, pressed.y);
 			if (noteInterval != 0) {
-				enableNote(noteFromCoords(pressed.x, pressed.y), velocity);
+				enableNote(noteFromCoords(pressed.x, pressed.y), velocityFor(pressed));
 			}
 		}
 	}
@@ -104,6 +104,7 @@ void KeyboardLayoutPiano::renderPads(RGB image[][kDisplayWidth + kSideBarWidth])
 				// Highlight incomming notes
 				else if (runtimeFeatureSettings.get(RuntimeFeatureSettingType::HighlightIncomingNotes)
 				             == RuntimeFeatureStateToggle::On
+				         && note < kHighestKeyboardNote // The top octaves go past the end of the highlight array
 				         && getHighlightedNotes()[note] != 0) {
 					image[y][x] = colourSource.adjust(getHighlightedNotes()[note], 1);
 				}

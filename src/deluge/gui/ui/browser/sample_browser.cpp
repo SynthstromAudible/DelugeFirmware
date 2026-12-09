@@ -65,6 +65,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include "processing/sound/synth_mode_traits.h"
 #include "processing/source.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
@@ -80,7 +81,9 @@ namespace params = deluge::modulation::params;
 using namespace deluge;
 using namespace gui;
 
-PLACE_SDRAM_BSS SampleBrowser sampleBrowser{};
+namespace deluge::gui {
+
+SampleBrowser sampleBrowser{};
 
 char const* allowedFileExtensionsAudio[] = {"WAV", "AIFF", "AIF", NULL};
 
@@ -413,6 +416,11 @@ void SampleBrowser::enterKeyPress() {
 }
 
 ActionResult SampleBrowser::backButtonAction() {
+	// Stopping the preview frees the preview sample's holder, which a preview cluster load may be using while we're in
+	// the card routine, so defer first
+	if (sdRoutineLock) {
+		return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
+	}
 	AudioEngine::stopAnyPreviewing();
 
 	return Browser::backButtonAction();
@@ -428,11 +436,11 @@ ActionResult SampleBrowser::buttonAction(deluge::hid::Button b, bool on, bool in
 			if (currentFileItem) {
 				if (!currentFileItem->isFolder) { // This is an additional requirement only present in this class
 
-					AudioEngine::stopAnyPreviewing();
-
-					if (inCardRoutine) {
+					if (inCardRoutine) { // Before stopping the preview - see backButtonAction()
 						return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
 					}
+
+					AudioEngine::stopAnyPreviewing();
 
 					// Ensure sample isn't used in current song
 					String filePath;
@@ -477,11 +485,11 @@ ActionResult SampleBrowser::buttonAction(deluge::hid::Button b, bool on, bool in
 		if (!on || currentUIMode != UI_MODE_NONE) {
 			return ActionResult::DEALT_WITH;
 		}
-		AudioEngine::stopAnyPreviewing();
-
-		if (inCardRoutine) {
+		if (inCardRoutine) { // Before stopping the preview - see backButtonAction()
 			return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
 		}
+
+		AudioEngine::stopAnyPreviewing();
 
 		bool success = changeUISideways(&audioRecorder); // If this fails, we will become the current UI again
 		if (success) {
@@ -783,10 +791,10 @@ ActionResult SampleBrowser::padAction(int32_t x, int32_t y, int32_t on) {
 	else if (x == kDisplayWidth) { // !currentlyShowingSamplePreview ||
 possiblyExit:
 		if (on && !currentUIMode) {
-			AudioEngine::stopAnyPreviewing();
-			if (sdRoutineLock) {
+			if (sdRoutineLock) { // Before stopping the preview - see backButtonAction()
 				return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
 			}
+			AudioEngine::stopAnyPreviewing();
 			exitAction();
 		}
 	}
@@ -925,8 +933,9 @@ removeLoadingAnimationAndGetOut:
 
 		soundEditor.currentSound->killAllVoices(); // We used to only do this if osc type wasn't already SAMPLE...
 
-		bool makeWaveTableWorkAtAllCosts = (mayDoWaveTable == 2) || (mayDoSingleCycle == 2)
-		                                   || (soundEditor.currentSound->getSynthMode() == SynthMode::RINGMOD);
+		bool makeWaveTableWorkAtAllCosts =
+		    (mayDoWaveTable == 2) || (mayDoSingleCycle == 2)
+		    || synth_mode::limitsToRingmoddableOscTypes(soundEditor.currentSound->synthMode);
 
 		int32_t numTypesTried = 0;
 
@@ -959,7 +968,7 @@ doLoadAsWaveTable:
 					// If that was what the user really specified they wanted, and we couldn't do it, then we have to
 					// tell them no.
 					if (mayDoWaveTable == 2 || numTypesTried > 1
-					    || (soundEditor.currentSound->getSynthMode() == SynthMode::RINGMOD)) {
+					    || synth_mode::limitsToRingmoddableOscTypes(soundEditor.currentSound->synthMode)) {
 						goto removeLoadingAnimationAndGetOut;
 					}
 
@@ -2203,3 +2212,5 @@ bool SampleBrowser::renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidth
 
 	return (qwertyVisible || currentlyShowingSamplePreview);
 }
+
+} // namespace deluge::gui

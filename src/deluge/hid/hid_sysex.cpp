@@ -159,6 +159,17 @@ void HIDSysex::sendOLEDDataDelta(MIDICable& cable, bool force) {
 	const int32_t data_size = 768;
 	const int32_t max_packed_size = 922;
 
+	// The image to compare with is only allocated once a mirror has been asked for on an OLED - not if the request
+	// came on a 7-segment unit that's since been swapped to OLED, or if the allocation failed
+	if (oledDeltaImage == nullptr) {
+		oledDeltaImage = (uint8_t*)GeneralMemoryAllocator::get().allocMaxSpeed(
+		    sizeof(uint8_t[OLED_MAIN_HEIGHT_PIXELS >> 3][OLED_MAIN_WIDTH_PIXELS]));
+		if (oledDeltaImage == nullptr) {
+			return;
+		}
+		oledDeltaForce = true;
+	}
+
 	uint8_t* current = deluge::hid::display::OLED::oledCurrentImage[0];
 
 	int32_t first_change = 9000;

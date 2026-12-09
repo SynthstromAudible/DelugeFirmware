@@ -70,7 +70,7 @@ public:
 
 	[[nodiscard]] constexpr float getWidth() const override { return width; }
 
-	[[gnu::always_inline]] void ProcessOne(int32_t input, StereoSample& output_sample) {
+	[[gnu::always_inline]] void ProcessOne(int32_t input, ::StereoSample& output_sample) {
 		int32_t out_l = 0;
 		int32_t out_r = 0;
 
@@ -89,7 +89,7 @@ public:
 		output_sample.r += multiply_32x32_rshift32_rounded(out_r, this->getPanRight());
 	}
 
-	void process(std::span<int32_t> input, std::span<StereoSample> output) override;
+	void process(std::span<int32_t> input, std::span<::StereoSample> output) override;
 
 private:
 	void update();

@@ -28,6 +28,8 @@ class Instrument;
 class InstrumentClip;
 class Output;
 
+namespace deluge::gui {
+
 class LoadInstrumentPresetUI final : public LoadUI {
 public:
 	LoadInstrumentPresetUI() = default;
@@ -116,3 +118,8 @@ private:
 };
 
 extern LoadInstrumentPresetUI loadInstrumentPresetUI;
+
+} // namespace deluge::gui
+
+using deluge::gui::LoadInstrumentPresetUI;
+using deluge::gui::loadInstrumentPresetUI;

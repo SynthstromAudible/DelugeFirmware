@@ -53,6 +53,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_instrument.h"
+#include "processing/sound/synth_mode_traits.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multi_wave_table_range.h"
@@ -75,6 +76,79 @@ extern "C" {
 #include "RZA1/mtu/mtu.h"
 }
 
+namespace {
+struct ParamValue {
+	int32_t param;
+	int32_t value;
+};
+
+/// Envelopes 1 and 2 of the ADSR template, which a new synth gets too (setupAsNewSynth)
+constexpr std::array<ParamValue, 8> kDefaultSynthEnvelopes{{
+    {params::LOCAL_ENV_0_ATTACK, static_cast<int32_t>(0x80000000)},
+    {params::LOCAL_ENV_0_DECAY, static_cast<int32_t>(0xE6666654)},
+    {params::LOCAL_ENV_0_SUSTAIN, 0x7FFFFFFF},
+    {params::LOCAL_ENV_0_RELEASE, static_cast<int32_t>(0x851EB851)},
+    {params::LOCAL_ENV_1_ATTACK, static_cast<int32_t>(0xA3D70A37)},
+    {params::LOCAL_ENV_1_DECAY, static_cast<int32_t>(0xA3D70A37)},
+    {params::LOCAL_ENV_1_SUSTAIN, static_cast<int32_t>(0xFFFFFFE9)},
+    {params::LOCAL_ENV_1_RELEASE, static_cast<int32_t>(0xE6666654)},
+}};
+
+/// The params a new kit row gets (setupAsSample), which the Sample template puts back
+std::array<ParamValue, 7> sampleRowParams() {
+	return {{
+	    {params::LOCAL_OSC_B_VOLUME, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_ENV_0_ATTACK, getParamFromUserValue(params::LOCAL_ENV_0_ATTACK, 0)},
+	    {params::LOCAL_ENV_0_DECAY, getParamFromUserValue(params::LOCAL_ENV_0_DECAY, 20)},
+	    {params::LOCAL_ENV_0_SUSTAIN, getParamFromUserValue(params::LOCAL_ENV_0_SUSTAIN, 50)},
+	    {params::LOCAL_ENV_0_RELEASE, getParamFromUserValue(params::LOCAL_ENV_0_RELEASE, 0)},
+	    {params::LOCAL_LPF_RESONANCE, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_LPF_FREQ, std::numeric_limits<int32_t>::max()},
+	}};
+}
+
+/// The params a new DX7 synth gets (setupAsBlankSynth), which the DX7 template puts back
+std::array<ParamValue, 7> dxSynthParams() {
+	return {{
+	    {params::LOCAL_OSC_B_VOLUME, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_LPF_FREQ, std::numeric_limits<int32_t>::max()},
+	    {params::LOCAL_LPF_RESONANCE, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_ENV_0_ATTACK, std::numeric_limits<int32_t>::min()},
+	    {params::LOCAL_ENV_0_DECAY, getParamFromUserValue(params::LOCAL_ENV_0_DECAY, 20)},
+	    {params::LOCAL_ENV_0_SUSTAIN, std::numeric_limits<int32_t>::max()},
+	    {params::LOCAL_ENV_0_RELEASE, std::numeric_limits<int32_t>::max()}, // long: the DX7 has its own envelopes
+	}};
+}
+
+struct CableDefault {
+	PatchSource source;
+	int32_t param;
+	int8_t userAmount;
+};
+
+/// The expression cables a new sound gets: pressure to volume, and Y to the brightness control for the synth mode
+std::array<CableDefault, 2> defaultExpressionCables(SynthMode synthMode) {
+	return {{
+	    {PatchSource::AFTERTOUCH, params::LOCAL_VOLUME, 33},
+	    synth_mode::hasModulators(synthMode) ? CableDefault{PatchSource::Y, params::LOCAL_MODULATOR_0_VOLUME, 15}
+	                                         : CableDefault{PatchSource::Y, params::LOCAL_LPF_FREQ, 20},
+	}};
+}
+
+// A new synth (setupAsNewSynth)
+constexpr int32_t kNewSynthOscBVolume = 0x47AE1457; // what the old default synth had
+constexpr int8_t kNewSynthLpfFreq = 40;             // user value
+constexpr int8_t kNewSynthVelocityCable = 50;       // user value
+
+// Sound templates, as user values (0 to 50)
+constexpr int8_t kDrumTemplateEnv1Hold = 5;
+constexpr int8_t kDrumTemplateEnv1Decay = 14;
+constexpr int8_t kDrumTemplateEnv2Decay = 10;
+constexpr int8_t kMpeTemplateSlewUp = 2;
+constexpr int8_t kMpeTemplateSlewDown = 8;
+constexpr int8_t kMpeTemplateEnv2Level = 25;
+} // namespace
+
 constexpr Patcher::Config kPatcherConfigForSound = {
     .firstParam = params::FIRST_GLOBAL,
     .firstNonVolumeParam = params::FIRST_GLOBAL_NON_VOLUME,
@@ -84,7 +158,7 @@ constexpr Patcher::Config kPatcherConfigForSound = {
     .globality = GLOBALITY_GLOBAL,
 };
 
-Sound::Sound() : patcher(kPatcherConfigForSound, globalSourceValues, paramFinalValues) {
+PLACE_SDRAM_TEXT Sound::Sound() : patcher(kPatcherConfigForSound, globalSourceValues, paramFinalValues) {
 	unpatchedParamKind_ = params::Kind::UNPATCHED_SOUND;
 
 	oscRetriggerPhase.fill(0xFFFFFFFF);
@@ -188,75 +262,58 @@ void Sound::initParams(ParamManager* paramManager) {
 	patchedParams->params[params::LOCAL_MODULATOR_1_PITCH_ADJUST].setCurrentValueBasicForSetup(0); // Don't change
 }
 
-void Sound::setupAsSample(ParamManagerForTimeline* paramManager) {
-
+void Sound::setupSampleRowModes() {
+	using deluge::modulation::EnvelopeMode;
 	polyphonic = PolyphonyMode::AUTO;
-	lpfMode = FilterMode::TRANSISTOR_24DB;
+	// Nothing colours the sample until you ask for it
+	lpfMode = FilterMode::OFF;
+	hpfMode = FilterMode::OFF;
+	// Plays at full level while held and stops on release, with no decay stage to set up
+	envelopeConfig[0] = {.mode = EnvelopeMode::AR};
+	envelopeConfig[1] = {.mode = EnvelopeMode::AR};
+	modKnobs[6][0].paramDescriptor.setToHaveParamOnly(params::LOCAL_PITCH_ADJUST);
+}
+
+void Sound::setupAsSample(ParamManagerForTimeline* paramManager) {
+	setupSampleRowModes();
 
 	sources[0].oscType = OscType::SAMPLE;
 	sources[1].oscType = OscType::SAMPLE;
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
+	for (auto [p, value] : sampleRowParams()) {
+		patchedParams->params[p].setCurrentValueBasicForSetup(value);
+	}
 
-	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_ENV_0_ATTACK].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_ENV_0_ATTACK, 0));
-	patchedParams->params[params::LOCAL_ENV_0_DECAY].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_ENV_0_DECAY, 20));
-	patchedParams->params[params::LOCAL_ENV_0_SUSTAIN].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_ENV_0_SUSTAIN, 50));
-	patchedParams->params[params::LOCAL_ENV_0_RELEASE].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_ENV_0_RELEASE, 0));
-
-	patchedParams->params[params::LOCAL_LPF_RESONANCE].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(2147483647);
-
-	modKnobs[6][0].paramDescriptor.setToHaveParamOnly(params::LOCAL_PITCH_ADJUST);
-
+	// Velocity to volume only: no pressure or Y cables
 	paramManager->getPatchCableSet()->numPatchCables = 1;
 	paramManager->getPatchCableSet()->patchCables[0].setup(
 	    PatchSource::VELOCITY, params::LOCAL_VOLUME,
 	    getParamFromUserValue(params::PATCH_CABLE, kSampleDrumVelocityCableUserValue));
 
-	setupDefaultExpressionPatching(paramManager);
-
 	doneReadingFromFile();
 }
 
-void Sound::setupAsDefaultSynth(ParamManager* paramManager) {
-
-	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
-	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(0x47AE1457);
-	patchedParams->params[params::LOCAL_LPF_RESONANCE].setCurrentValueBasicForSetup(0xA2000000);
-	patchedParams->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(0x10000000);
-	patchedParams->params[params::LOCAL_ENV_0_ATTACK].setCurrentValueBasicForSetup(0x80000000);
-	patchedParams->params[params::LOCAL_ENV_0_DECAY].setCurrentValueBasicForSetup(0xE6666654);
-	patchedParams->params[params::LOCAL_ENV_0_SUSTAIN].setCurrentValueBasicForSetup(0x7FFFFFFF);
-	patchedParams->params[params::LOCAL_ENV_0_RELEASE].setCurrentValueBasicForSetup(0x851EB851);
-	patchedParams->params[params::LOCAL_ENV_1_ATTACK].setCurrentValueBasicForSetup(0xA3D70A37);
-	patchedParams->params[params::LOCAL_ENV_1_DECAY].setCurrentValueBasicForSetup(0xA3D70A37);
-	patchedParams->params[params::LOCAL_ENV_1_SUSTAIN].setCurrentValueBasicForSetup(0xFFFFFFE9);
-	patchedParams->params[params::LOCAL_ENV_1_RELEASE].setCurrentValueBasicForSetup(0xE6666654);
-	patchedParams->params[params::GLOBAL_VOLUME_POST_FX].setCurrentValueBasicForSetup(0x50000000);
-
-	paramManager->getPatchCableSet()->patchCables[0].setup(PatchSource::NOTE, params::LOCAL_LPF_FREQ, 0x08F5C28C);
-	paramManager->getPatchCableSet()->patchCables[1].setup(PatchSource::ENVELOPE_1, params::LOCAL_LPF_FREQ, 0x1C28F5B8);
-	paramManager->getPatchCableSet()->patchCables[2].setup(PatchSource::VELOCITY, params::LOCAL_LPF_FREQ, 0x0F5C28F0);
-	paramManager->getPatchCableSet()->patchCables[3].setup(PatchSource::VELOCITY, params::LOCAL_VOLUME, 0x3FFFFFE8);
-
-	paramManager->getPatchCableSet()->numPatchCables = 4;
-
-	setupDefaultExpressionPatching(paramManager);
-
-	lpfMode = FilterMode::TRANSISTOR_24DB; // Good for samples, I think
-
-	sources[0].oscType = OscType::SAW;
+void Sound::setupAsNewSynth(ParamManager* paramManager) {
+	// A supersaw with a square an octave down under it
+	sources[0].oscType = OscType::SUPERSAW;
+	sources[1].oscType = OscType::SQUARE;
 	sources[1].transpose = -12;
 
-	numUnison = 4;
-	unisonDetune = 10;
+	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
+	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(kNewSynthOscBVolume);
+	patchedParams->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(
+	    getParamFromUserValue(params::LOCAL_LPF_FREQ, kNewSynthLpfFreq));
 
-	transpose = -12;
+	// Everything else is the ADSR template: its envelopes and expression cables, plus velocity to volume
+	for (auto [p, value] : kDefaultSynthEnvelopes) {
+		patchedParams->params[p].setCurrentValueBasicForSetup(value);
+	}
+	PatchCableSet* patchCableSet = paramManager->getPatchCableSet();
+	patchCableSet->numPatchCables = 1;
+	patchCableSet->patchCables[0].setup(PatchSource::VELOCITY, params::LOCAL_VOLUME,
+	                                    getParamFromUserValue(params::PATCH_CABLE, kNewSynthVelocityCable));
+	setupDefaultExpressionPatching(paramManager);
 
 	doneReadingFromFile();
 }
@@ -276,51 +333,30 @@ void Sound::possiblySetupDefaultExpressionPatching(ParamManager* paramManager) {
 
 void Sound::setupDefaultExpressionPatching(ParamManager* paramManager) {
 	PatchCableSet* patchCableSet = paramManager->getPatchCableSet();
-
-	if (patchCableSet->numPatchCables >= kMaxNumPatchCables) {
-		return;
-	}
-	patchCableSet->patchCables[patchCableSet->numPatchCables++].setup(PatchSource::AFTERTOUCH, params::LOCAL_VOLUME,
-	                                                                  getParamFromUserValue(params::PATCH_CABLE, 33));
-
-	if (patchCableSet->numPatchCables >= kMaxNumPatchCables) {
-		return;
-	}
-
-	if (synthMode == SynthMode::FM) {
+	for (auto [source, p, userAmount] : defaultExpressionCables(synthMode)) {
+		if (patchCableSet->numPatchCables >= kMaxNumPatchCables) {
+			display->displayError(Error::TOO_MANY_PATCH_CABLES);
+			return;
+		}
 		patchCableSet->patchCables[patchCableSet->numPatchCables++].setup(
-		    PatchSource::Y, params::LOCAL_MODULATOR_0_VOLUME, getParamFromUserValue(params::PATCH_CABLE, 15));
-	}
-	else {
-		patchCableSet->patchCables[patchCableSet->numPatchCables++].setup(
-		    PatchSource::Y, params::LOCAL_LPF_FREQ, getParamFromUserValue(params::PATCH_CABLE, 20));
+		    source, p, getParamFromUserValue(params::PATCH_CABLE, userAmount));
 	}
 }
 
 void Sound::setupAsBlankSynth(ParamManager* paramManager, bool is_dx) {
+	if (!is_dx) {
+		setupAsNewSynth(paramManager);
+		return;
+	}
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
-	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(2147483647);
-	patchedParams->params[params::LOCAL_LPF_RESONANCE].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_ENV_0_ATTACK].setCurrentValueBasicForSetup(-2147483648);
-	patchedParams->params[params::LOCAL_ENV_0_DECAY].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_ENV_0_DECAY, 20));
-	patchedParams->params[params::LOCAL_ENV_0_SUSTAIN].setCurrentValueBasicForSetup(2147483647);
-	if (is_dx) {
-		sources[0].oscType = OscType::DX7;
-		sources[0].ensureDxPatch(); // initializes DX engine if this is the first dx7patch
-		// velocity is forwarded to dx7 engine, don't do master volume
-		paramManager->getPatchCableSet()->numPatchCables = 0;
-		patchedParams->params[params::LOCAL_ENV_0_RELEASE].setCurrentValueBasicForSetup(2147483647); // 30 ish
+	for (auto [p, value] : dxSynthParams()) {
+		patchedParams->params[p].setCurrentValueBasicForSetup(value);
 	}
-	else {
-		patchedParams->params[params::LOCAL_ENV_0_RELEASE].setCurrentValueBasicForSetup(-2147483648);
-
-		paramManager->getPatchCableSet()->numPatchCables = 1;
-		paramManager->getPatchCableSet()->patchCables[0].setup(PatchSource::VELOCITY, params::LOCAL_VOLUME,
-		                                                       getParamFromUserValue(params::PATCH_CABLE, 50));
-	}
+	sources[0].oscType = OscType::DX7;
+	sources[0].ensureDxPatch(); // initializes DX engine if this is the first dx7patch
+	// velocity is forwarded to dx7 engine, don't do master volume
+	paramManager->getPatchCableSet()->numPatchCables = 0;
 
 	setupDefaultExpressionPatching(paramManager);
 
@@ -552,6 +588,14 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				modulatorRetriggerPhase[0] = reader.readTagOrAttributeValueInt();
 				reader.exitTag("retrigPhase");
 			}
+			else if (!strcmp(tagName, "warp")) {
+				analogWarpTypes[0] = stringToWarpType(reader.readTagOrAttributeValue());
+				reader.exitTag("warp");
+			}
+			else if (!strcmp(tagName, "ratio")) {
+				analogWarpRatios[0] = reader.readTagOrAttributeValueInt();
+				reader.exitTag("ratio");
+			}
 			else {
 				reader.exitTag(tagName);
 			}
@@ -579,6 +623,14 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 			else if (!strcmp(tagName, "retrigPhase")) {
 				modulatorRetriggerPhase[1] = reader.readTagOrAttributeValueInt();
 				reader.exitTag("retrigPhase");
+			}
+			else if (!strcmp(tagName, "warp")) {
+				analogWarpTypes[1] = stringToWarpType(reader.readTagOrAttributeValue());
+				reader.exitTag("warp");
+			}
+			else if (!strcmp(tagName, "ratio")) {
+				analogWarpRatios[1] = reader.readTagOrAttributeValueInt();
+				reader.exitTag("ratio");
 			}
 			else if (!strcmp(tagName, "toModulator1")) {
 				modulator1ToModulator0 = reader.readTagOrAttributeValueInt();
@@ -636,7 +688,8 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		while (*(tagName = reader.readNextTagOrAttributeName())) {
 			if (!strcmp(tagName, "num")) {
 				int32_t contents = reader.readTagOrAttributeValueInt();
-				numUnison = std::max((int32_t)0, std::min((int32_t)kMaxNumVoicesUnison, contents));
+				// At least 1: render indexes unison part numUnison - 1 and divides by sqrt(numUnison)
+				numUnison = std::clamp(contents, 1_i32, (int32_t)kMaxNumVoicesUnison);
 				reader.exitTag("num");
 			}
 			else if (!strcmp(tagName, "detune")) {
@@ -1403,14 +1456,14 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		           : PatchCableAcceptance::DISALLOWED;
 
 	case params::LOCAL_OSC_A_PHASE_WIDTH:
-		if (getSynthMode() == SynthMode::FM) {
+		if (!synth_mode::oscTypeApplies(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		// if (getSynthMode() == SynthMode::FM || (sources[0].oscType != OscType::SQUARE && sources[0].oscType !=
 		// OscType::JUNO60_SUBOSC)) return PatchCableAcceptance::DISALLOWED;
 		break;
 	case params::LOCAL_OSC_A_VOLUME:
-		if (getSynthMode() == SynthMode::RINGMOD) {
+		if (!synth_mode::sourceVolumeApplies(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
 	case params::LOCAL_OSC_A_PITCH_ADJUST:
@@ -1418,7 +1471,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		                                                                      : PatchCableAcceptance::EDITABLE;
 
 	case params::LOCAL_CARRIER_0_FEEDBACK:
-		if (synthMode != SynthMode::FM) {
+		if (!synth_mode::hasCarrierFeedback(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		return (isSourceActiveEver(0, paramManager)
@@ -1427,14 +1480,14 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		           : PatchCableAcceptance::EDITABLE;
 
 	case params::LOCAL_OSC_B_PHASE_WIDTH:
-		if (getSynthMode() == SynthMode::FM) {
+		if (!synth_mode::oscTypeApplies(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		// if (getSynthMode() == SynthMode::FM || (sources[1].oscType != OscType::SQUARE && sources[1].oscType !=
 		// OscType::JUNO60_SUBOSC)) return PatchCableAcceptance::DISALLOWED;
 		break;
 	case params::LOCAL_OSC_B_VOLUME:
-		if (getSynthMode() == SynthMode::RINGMOD) {
+		if (!synth_mode::sourceVolumeApplies(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
 	case params::LOCAL_OSC_B_PITCH_ADJUST:
@@ -1442,7 +1495,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		                                                                      : PatchCableAcceptance::EDITABLE;
 
 	case params::LOCAL_CARRIER_1_FEEDBACK:
-		if (synthMode != SynthMode::FM) {
+		if (!synth_mode::hasCarrierFeedback(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		return (isSourceActiveEver(1, paramManager)
@@ -1451,7 +1504,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		           : PatchCableAcceptance::EDITABLE;
 
 	case params::LOCAL_NOISE_VOLUME:
-		if (synthMode == SynthMode::FM) {
+		if (!synth_mode::hasNoise(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		return (patchedParams->params[params::LOCAL_NOISE_VOLUME].containsSomething(-2147483648))
@@ -1480,7 +1533,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 
 	case params::LOCAL_MODULATOR_0_VOLUME:
 	case params::LOCAL_MODULATOR_0_PITCH_ADJUST:
-		if (synthMode != SynthMode::FM) {
+		if (!synth_mode::hasModulators(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		return (patchedParams->params[params::LOCAL_MODULATOR_0_VOLUME].containsSomething(-2147483648))
@@ -1488,7 +1541,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		           : PatchCableAcceptance::EDITABLE;
 
 	case params::LOCAL_MODULATOR_0_FEEDBACK:
-		if (synthMode != SynthMode::FM) {
+		if (!synth_mode::hasModulators(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		return (patchedParams->params[params::LOCAL_MODULATOR_0_VOLUME].containsSomething(-2147483648)
@@ -1498,7 +1551,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 
 	case params::LOCAL_MODULATOR_1_VOLUME:
 	case params::LOCAL_MODULATOR_1_PITCH_ADJUST:
-		if (synthMode != SynthMode::FM) {
+		if (!synth_mode::hasModulators(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		return (patchedParams->params[params::LOCAL_MODULATOR_1_VOLUME].containsSomething(-2147483648))
@@ -1506,7 +1559,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		           : PatchCableAcceptance::EDITABLE;
 
 	case params::LOCAL_MODULATOR_1_FEEDBACK:
-		if (synthMode != SynthMode::FM) {
+		if (!synth_mode::hasModulators(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		return (patchedParams->params[params::LOCAL_MODULATOR_1_VOLUME].containsSomething(-2147483648)
@@ -1554,7 +1607,7 @@ void Sound::noteOn(ModelStackWithThreeMainThings* modelStack, ArpeggiatorBase* a
 
 	ModelStackWithSoundFlags* modelStackWithSoundFlags = modelStack->addSoundFlags();
 
-	if (!((synthMode == SynthMode::RINGMOD) || (modelStackWithSoundFlags->checkSourceEverActive(0))
+	if (!(!synth_mode::sourceVolumeApplies(synthMode) || (modelStackWithSoundFlags->checkSourceEverActive(0))
 	      || (modelStackWithSoundFlags->checkSourceEverActive(1))
 	      || (paramManager->getPatchedParamSet()->params[params::LOCAL_NOISE_VOLUME].containsSomething(-2147483648))
 	      || VoiceNoteLocks::pendingTurnsOnASource(*this))) [[unlikely]] {
@@ -1676,9 +1729,10 @@ void Sound::noteOnPostArpeggiator(ModelStackWithSoundFlags* modelStack, int32_t 
 				break;
 			}
 
-			// If FM, or no active sources are samples, or still sounding after fast-release, unassign
+			// If no source can be a sample, or no active sources are samples, or still sounding after fast-release,
+			// unassign
 			bool needs_unassign = //<
-			    synthMode == SynthMode::FM
+			    !synth_mode::mayHaveResourceOscillators(synthMode)
 			    || std::ranges::any_of(std::views::iota(0, kNumSources),
 			                           [&](int32_t s) {
 				                           return voice->noteLocks.sourceActiveCurrently(*this, s, paramManager)
@@ -2006,8 +2060,8 @@ bool Sound::allowNoteTails(ModelStackWithSoundFlags* modelStack, bool disregardS
 		return false;
 	}
 
-	// After that if not subtractive (so no samples) or there's some noise, we definitely can have tails
-	if (synthMode != SynthMode::SUBTRACTIVE
+	// After that if there can be no samples or there's some noise, we definitely can have tails
+	if (!synth_mode::allowsSampleOscillators(synthMode)
 	    || modelStack->paramManager->getPatchedParamSet()->params[params::LOCAL_NOISE_VOLUME].containsSomething(
 	        -2147483648)) {
 		return true;
@@ -2033,7 +2087,7 @@ bool Sound::allowNoteTails(ModelStackWithSoundFlags* modelStack, bool disregardS
 
 int32_t Sound::hasAnyTimeStretchSyncing(ParamManagerForTimeline* paramManager, bool getSampleLength, int32_t note) {
 
-	if (synthMode == SynthMode::FM) {
+	if (!synth_mode::mayHaveResourceOscillators(synthMode)) {
 		return 0;
 	}
 
@@ -2056,7 +2110,7 @@ int32_t Sound::hasAnyTimeStretchSyncing(ParamManagerForTimeline* paramManager, b
 // Returns sample length in samples
 int32_t Sound::hasCutOrLoopModeSamples(ParamManagerForTimeline* paramManager, int32_t note, bool* anyLooping) {
 
-	if (synthMode == SynthMode::FM) {
+	if (!synth_mode::mayHaveResourceOscillators(synthMode)) {
 		return 0;
 	}
 
@@ -2097,7 +2151,7 @@ int32_t Sound::hasCutOrLoopModeSamples(ParamManagerForTimeline* paramManager, in
 
 bool Sound::hasCutModeSamples(ParamManagerForTimeline* paramManager) {
 
-	if (synthMode == SynthMode::FM) {
+	if (!synth_mode::mayHaveResourceOscillators(synthMode)) {
 		return false;
 	}
 
@@ -2128,7 +2182,7 @@ bool Sound::allowsVeryLateNoteStart(InstrumentClip* clip, ParamManagerForTimelin
 		return true;
 	}
 
-	if (synthMode == SynthMode::FM) {
+	if (!synth_mode::mayHaveResourceOscillators(synthMode)) {
 		return false;
 	}
 
@@ -2166,26 +2220,26 @@ bool Sound::allowsVeryLateNoteStart(InstrumentClip* clip, ParamManagerForTimelin
 }
 
 bool Sound::isSourceActiveCurrently(int32_t s, ParamManagerForTimeline* paramManager) {
-	return (synthMode == SynthMode::RINGMOD
+	return (!synth_mode::sourceVolumeApplies(synthMode)
 	        || getSmoothedPatchedParamValue(params::LOCAL_OSC_A_VOLUME + s, *paramManager) != -2147483648)
-	       && (synthMode == SynthMode::FM || sources[s].oscType != OscType::SAMPLE
+	       && (!synth_mode::mayHaveResourceOscillators(synthMode) || sources[s].oscType != OscType::SAMPLE
 	           || sources[s].hasAtLeastOneAudioFileLoaded());
 }
 
 bool Sound::isSourceActiveEverDisregardingMissingSample(int32_t s, ParamManager* paramManager) {
-	return (synthMode == SynthMode::RINGMOD
+	return (!synth_mode::sourceVolumeApplies(synthMode)
 	        || paramManager->getPatchedParamSet()->params[params::LOCAL_OSC_A_VOLUME + s].containsSomething(-2147483648)
 	        || renderingOscillatorSyncEver(paramManager));
 }
 
 bool Sound::isSourceActiveEver(int32_t s, ParamManager* paramManager) {
 	return isSourceActiveEverDisregardingMissingSample(s, paramManager)
-	       && (synthMode == SynthMode::FM || sources[s].oscType != OscType::SAMPLE
+	       && (!synth_mode::mayHaveResourceOscillators(synthMode) || sources[s].oscType != OscType::SAMPLE
 	           || sources[s].hasAtLeastOneAudioFileLoaded());
 }
 
 bool Sound::isNoiseActiveEver(ParamManagerForTimeline* paramManager) {
-	return (synthMode != SynthMode::FM
+	return (synth_mode::hasNoise(synthMode)
 	        && paramManager->getPatchedParamSet()->params[params::LOCAL_NOISE_VOLUME].containsSomething(-2147483648));
 }
 
@@ -2193,22 +2247,22 @@ bool Sound::renderingOscillatorSyncCurrently(ParamManagerForTimeline* paramManag
 	if (!oscillatorSync) {
 		return false;
 	}
-	if (synthMode == SynthMode::FM) {
+	if (!synth_mode::allowsOscSync(synthMode)) {
 		return false;
 	}
 	return (getSmoothedPatchedParamValue(params::LOCAL_OSC_B_VOLUME, *paramManager) != -2147483648
-	        || synthMode == SynthMode::RINGMOD);
+	        || !synth_mode::sourceVolumeApplies(synthMode));
 }
 
 bool Sound::renderingOscillatorSyncEver(ParamManager* paramManager) {
 	if (!oscillatorSync) {
 		return false;
 	}
-	if (synthMode == SynthMode::FM) {
+	if (!synth_mode::allowsOscSync(synthMode)) {
 		return false;
 	}
 	return (paramManager->getPatchedParamSet()->params[params::LOCAL_OSC_B_VOLUME].containsSomething(-2147483648)
-	        || synthMode == SynthMode::RINGMOD);
+	        || !synth_mode::sourceVolumeApplies(synthMode));
 }
 
 void Sound::sampleZoneChanged(MarkerType markerType, int32_t s, ModelStackWithSoundFlags* modelStack) {
@@ -2577,6 +2631,10 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	std::span sound_mono{sound_memory, output.size()};
 	std::span sound_stereo{(StereoSample*)sound_memory, output.size()};
 
+	if (synth_mode::usesAnalogOscillators(synthMode) && !voices_.empty()) [[unlikely]] {
+		analogBlock = virtualAnalogBlock(*this);
+	}
+
 	if (!voices_.empty()) {
 
 		// Very often, we'll just apply panning here at the Sound level rather than the Voice level
@@ -2593,6 +2651,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		q31_t hpfFreq = getSmoothedPatchedParamValue(params::LOCAL_HPF_FREQ, *paramManager);
 		bool doLPF = thisHasFilters
 		             && (lpfMode == FilterMode::TRANSISTOR_24DB_DRIVE
+		                 || lpfMode == FilterMode::LPG // the voice's VCA, and its cell is lit by the envelope
 		                 || paramManager->getPatchCableSet()->doesParamHaveSomethingPatchedToIt(params::LOCAL_LPF_FREQ)
 		                 || (lpfFreq < 0x7FFFFFD2) || (lpfMorph > std::numeric_limits<q31_t>::min()));
 		bool doHPF =
@@ -3108,6 +3167,7 @@ void Sound::setupUnisonStereoSpread() {
 			int32_t sign = isOdd ? -1 : 1;
 
 			unisonPan[u] = sign * (lowestVoice + voiceSpacing * u);
+			shouldDoPanning(unisonPan[u], &unisonAmplitudeL[u], &unisonAmplitudeR[u]);
 		}
 	}
 }
@@ -3115,6 +3175,190 @@ void Sound::setupUnisonStereoSpread() {
 void Sound::calculateEffectiveVolume() {
 	// volumeNeutralValueForUnison = (float)getParamNeutralValue(params::LOCAL_VOLUME) / sqrt(numUnison);
 	volumeNeutralValueForUnison = (float)134217728 / sqrtf(numUnison);
+}
+
+void Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings* modelStack) {
+	using deluge::SoundTemplate;
+	using deluge::modulation::EnvelopeFollow;
+	using deluge::modulation::EnvelopeMode;
+
+	// Each cable a template adds where the sound lacks it needs a free slot. Checked before changing anything, so the
+	// template applies whole or not at all. The DX7 and sample templates delete the sound's cables first.
+	if (soundTemplate == SoundTemplate::ADSR || soundTemplate == SoundTemplate::DRUM) {
+		PatchCableSet* cables = modelStack->paramManager->getPatchCableSet();
+		int32_t missing = 0;
+		for (auto [source, p, userAmount] : defaultExpressionCables(synthMode)) {
+			ParamDescriptor destination;
+			destination.setToHaveParamOnly(p);
+			missing += static_cast<int32_t>(cables->getPatchCableIndex(source, destination) == 255);
+		}
+		if (cables->numPatchCables + missing > kMaxNumPatchCables) {
+			display->displayError(Error::TOO_MANY_PATCH_CABLES);
+			return;
+		}
+	}
+
+	// Changing modes, oscillators and cables under sounding notes isn't worth the edge cases - Synth Mode does the same
+	killAllVoices();
+
+	// Fresh configs, so the curves go back to the classic shape too
+	auto setModes = [&](EnvelopeMode mode, EnvelopeFollow env2Follow = EnvelopeFollow::Z) {
+		envelopeConfig[0] = {.mode = mode};
+		envelopeConfig[1] = {.mode = mode, .follow = env2Follow};
+	};
+
+	// Through the model stack, so it records into automation like turning the knob would
+	auto setRawParam = [&](int32_t p, int32_t value) {
+		ModelStackWithAutoParam* modelStackWithParam = modelStack->getPatchedAutoParamFromId(p);
+		if (modelStackWithParam->autoParam != nullptr) {
+			modelStackWithParam->autoParam->setCurrentValueInResponseToUserInput(value, modelStackWithParam);
+		}
+	};
+	auto setParam = [&](int32_t p, int32_t userValue) { setRawParam(p, getParamFromUserValue(p, userValue)); };
+
+	PatchCableSet* patchCableSet = modelStack->paramManager->getPatchCableSet();
+	// The model stacks for params and cables share modelStack's memory, so build this one afresh for each use
+	auto cablesModelStack = [&] {
+		return modelStack->addParamCollectionSummary(modelStack->paramManager->getPatchCableSetSummary());
+	};
+
+	auto cableIndex = [&](PatchSource s, int32_t p) {
+		ParamDescriptor destination;
+		destination.setToHaveParamOnly(p);
+		return patchCableSet->getPatchCableIndex(s, destination);
+	};
+	auto addCable = [&](PatchSource s, int32_t p, int32_t userAmount) {
+		if (cableIndex(s, p) != 255) {
+			return;
+		}
+		ParamDescriptor cable;
+		cable.setToHaveParamAndSource(p, s);
+		ModelStackWithAutoParam* modelStackWithParam =
+		    patchCableSet->getAutoParamFromId(cablesModelStack()->addParamId(cable.data), true);
+		if (modelStackWithParam->autoParam != nullptr) {
+			modelStackWithParam->autoParam->setCurrentValueInResponseToUserInput(
+			    getParamFromUserValue(params::PATCH_CABLE, userAmount), modelStackWithParam);
+		}
+	};
+	auto addExpressionCables = [&] {
+		for (auto [source, p, userAmount] : defaultExpressionCables(synthMode)) {
+			addCable(source, p, userAmount);
+		}
+	};
+	// Deleting re-sorts the cables, so start again after each one
+	auto deleteCablesIf = [&](auto shouldDelete) {
+		for (int32_t c = 0; c < patchCableSet->numPatchCables;) {
+			if (shouldDelete(patchCableSet->patchCables[c])) {
+				patchCableSet->deletePatchCable(cablesModelStack(), c);
+				c = 0;
+			}
+			else {
+				c++;
+			}
+		}
+	};
+
+	switch (soundTemplate) {
+	case SoundTemplate::ADSR:
+		// The envelopes and expression cables a new synth has
+		setModes(EnvelopeMode::ADSR);
+		for (auto [p, value] : kDefaultSynthEnvelopes) {
+			setRawParam(p, value);
+		}
+		addExpressionCables();
+		break;
+
+	case SoundTemplate::DRUM:
+		setModes(EnvelopeMode::AHD);
+		// In AHD, the decay param sets the hold and the release param the decay. Sustain is unused
+		setParam(params::LOCAL_ENV_0_ATTACK, 0);
+		setParam(params::LOCAL_ENV_0_DECAY, kDrumTemplateEnv1Hold);
+		setParam(params::LOCAL_ENV_0_RELEASE, kDrumTemplateEnv1Decay);
+		setParam(params::LOCAL_ENV_1_ATTACK, 0);
+		setParam(params::LOCAL_ENV_1_DECAY, 0);
+		setParam(params::LOCAL_ENV_1_RELEASE, kDrumTemplateEnv2Decay);
+		addExpressionCables();
+		break;
+
+	case SoundTemplate::MPE:
+		setModes(EnvelopeMode::MPE, EnvelopeFollow::Y);
+		// In MPE mode attack and release are how fast the envelope follows its input, and sustain is its level with
+		// no input. Envelope 1 is silent without pressure; envelope 2 sits half way so centred Y leaves it there.
+		// Decay is unused
+		setParam(params::LOCAL_ENV_0_ATTACK, kMpeTemplateSlewUp);
+		setParam(params::LOCAL_ENV_0_SUSTAIN, 0);
+		setParam(params::LOCAL_ENV_0_RELEASE, kMpeTemplateSlewDown);
+		setParam(params::LOCAL_ENV_1_ATTACK, kMpeTemplateSlewUp);
+		setParam(params::LOCAL_ENV_1_SUSTAIN, kMpeTemplateEnv2Level);
+		setParam(params::LOCAL_ENV_1_RELEASE, kMpeTemplateSlewDown);
+
+		// The envelopes now carry the expression, so drop cables that would apply it a second time: pressure to
+		// volume (envelope 1 is the volume envelope), and Y to anything envelope 2 is already patched to. Cables
+		// adjusting those cables' depth go with them
+		deleteCablesIf([&](const PatchCable& cable) {
+			auto doublesUp = [&](PatchSource s, int32_t p) {
+				return (s == PatchSource::AFTERTOUCH && p == params::LOCAL_VOLUME)
+				       || (s == PatchSource::Y && cableIndex(PatchSource::ENVELOPE_1, p) != 255);
+			};
+			const ParamDescriptor& to = cable.destinationParamDescriptor;
+			if (to.isJustAParam()) {
+				return doublesUp(cable.from, to.getJustTheParam());
+			}
+			return to.hasJustOneSource() && doublesUp(to.getTopLevelSource(), to.getJustTheParam());
+		});
+		break;
+
+	case SoundTemplate::DX7:
+		// What a new DX7 synth gets (see setupAsBlankSynth): the DX7 engine on oscillator 1 makes the sound, and
+		// takes velocity itself, so the only cables are the expression ones
+		if (synthMode != SynthMode::SUBTRACTIVE) {
+			setSynthMode(SynthMode::SUBTRACTIVE, modelStack->song);
+		}
+		setModes(EnvelopeMode::ADSR);
+		lpfMode = FilterMode::TRANSISTOR_24DB;
+		hpfMode = FilterMode::HPLADDER;
+		sources[0].setOscType(OscType::DX7); // also makes its patch, if it has none yet
+		for (auto [p, value] : dxSynthParams()) {
+			setRawParam(p, value);
+		}
+		deleteCablesIf([](const PatchCable&) { return true; });
+		addExpressionCables();
+
+		// The filter mode decides which cables are allowed
+		setupPatchingForAllParamManagers(modelStack->song);
+		break;
+
+	case SoundTemplate::SAMPLE: {
+		// What a new kit row gets (see setupAsSample), applied to a sound that already exists. FX, arp and the like
+		// are left alone
+		if (synthMode != SynthMode::SUBTRACTIVE) {
+			setSynthMode(SynthMode::SUBTRACTIVE, modelStack->song);
+		}
+		setupSampleRowModes();
+		for (Source& source : sources) {
+			source.setOscType(OscType::SAMPLE);
+			source.transpose = 0;
+			source.setCents(0);
+		}
+		transpose = 0;
+		set_cents(0);
+		ModelStackWithSoundFlags* modelStackWithSoundFlags = modelStack->addSoundFlags();
+		setNumUnison(1, modelStackWithSoundFlags);
+		setUnisonDetune(kDefaultUnisonDetune, modelStackWithSoundFlags);
+
+		for (auto [p, value] : sampleRowParams()) {
+			setRawParam(p, value);
+		}
+
+		// Only the cable a new kit row has
+		deleteCablesIf([](const PatchCable&) { return true; });
+		addCable(PatchSource::VELOCITY, params::LOCAL_VOLUME, kSampleDrumVelocityCableUserValue);
+
+		// The filter mode decides which cables are allowed
+		setupPatchingForAllParamManagers(modelStack->song);
+		break;
+	}
+	}
 }
 
 // May change mod knob functions. You must update mod knob levels after calling this
@@ -3125,42 +3369,67 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 	SynthMode oldSynthMode = synthMode;
 	synthMode = value;
 
-	// Change mod knob functions over. Switching *to* FM...
-	if (synthMode == SynthMode::FM && oldSynthMode != SynthMode::FM) {
-		for (int32_t f = 0; f < kNumModButtons; f++) {
-			if (modKnobs[f][0].paramDescriptor.isJustAParam() && modKnobs[f][1].paramDescriptor.isJustAParam()) {
-				int32_t p0 = modKnobs[f][0].paramDescriptor.getJustTheParam();
-				int32_t p1 = modKnobs[f][1].paramDescriptor.getJustTheParam();
-
-				if ((p0 == params::LOCAL_LPF_RESONANCE || p0 == params::LOCAL_HPF_RESONANCE
-				     || p0 == params::UNPATCHED_START + params::UNPATCHED_BASS)
-				    && (p1 == params::LOCAL_LPF_FREQ || p1 == params::LOCAL_HPF_FREQ
-				        || p1 == params::UNPATCHED_START + params::UNPATCHED_TREBLE)) {
-					modKnobs[f][0].paramDescriptor.setToHaveParamOnly(params::LOCAL_MODULATOR_1_VOLUME);
-					modKnobs[f][1].paramDescriptor.setToHaveParamOnly(params::LOCAL_MODULATOR_0_VOLUME);
+	if (synthMode != oldSynthMode) {
+		// Change mod knob functions over. Switching *from* FM...
+		switch (oldSynthMode) {
+		case SynthMode::FM:
+			for (int32_t f = 0; f < kNumModButtons; f++) {
+				if (modKnobs[f][0].paramDescriptor.isSetToParamWithNoSource(params::LOCAL_MODULATOR_1_VOLUME)
+				    && modKnobs[f][1].paramDescriptor.isSetToParamWithNoSource(params::LOCAL_MODULATOR_0_VOLUME)) {
+					modKnobs[f][0].paramDescriptor.setToHaveParamOnly(params::LOCAL_LPF_RESONANCE);
+					modKnobs[f][1].paramDescriptor.setToHaveParamOnly(params::LOCAL_LPF_FREQ);
 				}
 			}
-		}
-		// switch the filters off so they don't render unless deliberately enabled
-		lpfMode = FilterMode::OFF;
-		hpfMode = FilterMode::OFF;
-	}
-
-	// ... and switching *from* FM...
-	if (synthMode != SynthMode::FM && oldSynthMode == SynthMode::FM) {
-		for (int32_t f = 0; f < kNumModButtons; f++) {
-			if (modKnobs[f][0].paramDescriptor.isSetToParamWithNoSource(params::LOCAL_MODULATOR_1_VOLUME)
-			    && modKnobs[f][1].paramDescriptor.isSetToParamWithNoSource(params::LOCAL_MODULATOR_0_VOLUME)) {
-				modKnobs[f][0].paramDescriptor.setToHaveParamOnly(params::LOCAL_LPF_RESONANCE);
-				modKnobs[f][1].paramDescriptor.setToHaveParamOnly(params::LOCAL_LPF_FREQ);
+			// switch the filters back on if needed
+			if (lpfMode == FilterMode::OFF) {
+				lpfMode = FilterMode::TRANSISTOR_24DB;
 			}
+			if (hpfMode == FilterMode::OFF) {
+				hpfMode = FilterMode::HPLADDER;
+			}
+			break;
+		case SynthMode::SUBTRACTIVE:
+		case SynthMode::RINGMOD:
+		case SynthMode::VIRTUAL_ANALOG: // keeps the mod knobs and filters as they are
+			break;
 		}
-		// switch the filters back on if needed
-		if (lpfMode == FilterMode::OFF) {
-			lpfMode = FilterMode::TRANSISTOR_24DB;
-		}
-		if (hpfMode == FilterMode::OFF) {
-			hpfMode = FilterMode::HPLADDER;
+
+		// ... and switching *to* FM
+		switch (synthMode) {
+		case SynthMode::FM:
+			for (int32_t f = 0; f < kNumModButtons; f++) {
+				if (modKnobs[f][0].paramDescriptor.isJustAParam() && modKnobs[f][1].paramDescriptor.isJustAParam()) {
+					int32_t p0 = modKnobs[f][0].paramDescriptor.getJustTheParam();
+					int32_t p1 = modKnobs[f][1].paramDescriptor.getJustTheParam();
+
+					if ((p0 == params::LOCAL_LPF_RESONANCE || p0 == params::LOCAL_HPF_RESONANCE
+					     || p0 == params::UNPATCHED_START + params::UNPATCHED_BASS)
+					    && (p1 == params::LOCAL_LPF_FREQ || p1 == params::LOCAL_HPF_FREQ
+					        || p1 == params::UNPATCHED_START + params::UNPATCHED_TREBLE)) {
+						modKnobs[f][0].paramDescriptor.setToHaveParamOnly(params::LOCAL_MODULATOR_1_VOLUME);
+						modKnobs[f][1].paramDescriptor.setToHaveParamOnly(params::LOCAL_MODULATOR_0_VOLUME);
+					}
+				}
+			}
+			// switch the filters off so they don't render unless deliberately enabled
+			lpfMode = FilterMode::OFF;
+			hpfMode = FilterMode::OFF;
+			break;
+		case SynthMode::VIRTUAL_ANALOG:
+			// saw oscillators, each FM'd by its warper at ratio 1.00, through a lowpass gate: a complex oscillator's
+			// classic partner. The HPF slot stays an SVF band, which costs nothing until its knob comes up from the
+			// bottom (Sound::render skips it there)
+			for (Source& source : sources) {
+				source.setOscType(OscType::SAW);
+			}
+			analogWarpTypes.fill(AnalogWarpType::FM);
+			analogWarpRatios.fill(100); // 1.00
+			lpfMode = FilterMode::LPG;
+			hpfMode = FilterMode::SVF_BAND;
+			break;
+		case SynthMode::SUBTRACTIVE:
+		case SynthMode::RINGMOD:
+			break;
 		}
 	}
 
@@ -3198,6 +3467,7 @@ void Sound::recalculateAllVoicePhaseIncrements(ModelStackWithSoundFlags* modelSt
 }
 
 void Sound::setNumUnison(int32_t newNum, ModelStackWithSoundFlags* modelStack) {
+	newNum = std::clamp(newNum, 1_i32, (int32_t)kMaxNumVoicesUnison);
 	int32_t oldNum = numUnison;
 
 	numUnison = newNum;
@@ -3207,31 +3477,45 @@ void Sound::setNumUnison(int32_t newNum, ModelStackWithSoundFlags* modelStack) {
 
 	// Effective volume has changed. Need to pass that change onto Voices
 	for (const ActiveVoice& voice : voices_) {
-		if (synthMode == SynthMode::SUBTRACTIVE) {
+		// Parts from oldNum up weren't set up by this Voice's note-on, so their state is stale or uninitialised (the
+		// count can also jump by more than one, e.g. with affect-entire on a kit). Start them like the last existing
+		// part. Samples and DX7 need per-part resources (a VoiceSample, a DxVoice) that the part doesn't have, so
+		// they start inactive - samples are set up below, a DX7 part sounds from the next note.
+		for (int32_t u = std::max(oldNum, 1_i32); u < newNum; u++) {
+			for (int32_t s = 0; s < kNumSources; s++) {
+				VoiceUnisonPartSource& newPart = voice->unisonParts[u].sources[s];
+				VoiceUnisonPartSource const& oldPart = voice->unisonParts[oldNum - 1].sources[s];
+				bool needsOwnResources = sources[s].oscType == OscType::SAMPLE || sources[s].oscType == OscType::DX7;
+				newPart.active = oldPart.active && !needsOwnResources;
+				newPart.oscPos = oldPart.oscPos;
+				newPart.oscAux = oldPart.oscAux; // a supersaw's side phases, or the virtual analog units
+				newPart.phaseIncrementStoredValue = oldPart.phaseIncrementStoredValue;
+				newPart.carrierFeedback = oldPart.carrierFeedback;
+			}
+		}
+
+		if (synth_mode::allowsSampleOscillators(synthMode)) {
 			for (int32_t s = 0; s < kNumSources; s++) {
 				bool sourceEverActive = voice->noteLocks.sourceEverActive(modelStack, s);
 
-				if (sourceEverActive && synthMode != SynthMode::FM && sources[s].oscType == OscType::SAMPLE
-				    && voice->guides[s].audioFileHolder && voice->guides[s].audioFileHolder->audioFile) {
+				if (sourceEverActive && synth_mode::mayHaveResourceOscillators(synthMode)
+				    && sources[s].oscType == OscType::SAMPLE && voice->guides[s].audioFileHolder
+				    && voice->guides[s].audioFileHolder->audioFile) {
 
 					// Ping-pong only bounces with one unison part (they share the guide), so this note now just loops
 					if (newNum > 1) {
 						voice->guides[s].pingpongAllowed = false;
 					}
 
-					// For samples, set the current play pos for the new unison part, if num unison went up
-					if (newNum > oldNum) {
+					// For samples, set the current play pos for each new unison part, if num unison went up
+					for (int32_t u = std::max(oldNum, 1_i32); u < newNum; u++) {
 
-						VoiceUnisonPartSource* newPart = &voice->unisonParts[oldNum].sources[s];
+						VoiceUnisonPartSource* newPart = &voice->unisonParts[u].sources[s];
 						VoiceUnisonPartSource* oldPart = &voice->unisonParts[oldNum - 1].sources[s];
 
 						newPart->active = oldPart->active;
 
 						if (newPart->active) {
-							newPart->oscPos = oldPart->oscPos;
-							newPart->phaseIncrementStoredValue = oldPart->phaseIncrementStoredValue;
-							newPart->carrierFeedback = oldPart->carrierFeedback;
-
 							newPart->voiceSample = AudioEngine::solicitVoiceSample();
 							if (newPart->voiceSample == nullptr) {
 								newPart->active = false;
@@ -3258,9 +3542,11 @@ void Sound::setNumUnison(int32_t newNum, ModelStackWithSoundFlags* modelStack) {
 							// TODO: should really check success of that...
 						}
 					}
-					else if (newNum < oldNum) {
+
+					// Release the removed parts' samples, if num unison went down
+					for (int32_t u = newNum; u < oldNum; u++) {
 						for (int32_t l = 0; l < kNumClustersLoadedAhead; l++) {
-							voice->unisonParts[newNum].sources[s].unassign(false);
+							voice->unisonParts[u].sources[s].unassign(false);
 						}
 					}
 				}
@@ -3711,13 +3997,14 @@ void Sound::writeSourceToFile(Serializer& writer, int32_t s, char const* tagName
 
 	writer.writeOpeningTagBeginning(tagName);
 
-	if (synthMode != SynthMode::FM) {
+	if (synth_mode::oscTypeApplies(synthMode)) {
 		writer.writeAttribute("type", oscTypeToString(source->oscType));
 	}
 
 	// If (multi)sample...
 	if (source->oscType == OscType::SAMPLE
-	    && synthMode != SynthMode::FM) { // Don't combine this with the above "if" - there's an "else" below
+	    && synth_mode::mayHaveResourceOscillators(
+	        synthMode)) { // Don't combine this with the above "if" - there's an "else" below
 		writer.writeAttribute("loopMode", util::to_underlying(source->repeatMode));
 		if (source->loopCrossfadeMs) {
 			writer.writeAttribute("loopCrossfadeMs", source->loopCrossfadeMs);
@@ -3795,7 +4082,7 @@ void Sound::writeSourceToFile(Serializer& writer, int32_t s, char const* tagName
 		writer.writeAttribute("retrigPhase", oscRetriggerPhase[s]);
 
 		// Sub-option for (multi)wavetable
-		if (source->oscType == OscType::WAVETABLE && synthMode != SynthMode::FM) {
+		if (source->oscType == OscType::WAVETABLE && synth_mode::mayHaveResourceOscillators(synthMode)) {
 
 			int32_t numRanges = source->ranges.getNumElements();
 
@@ -3833,7 +4120,8 @@ void Sound::writeSourceToFile(Serializer& writer, int32_t s, char const* tagName
 			}
 		}
 		else if (source->oscType == OscType::DX7
-		         && synthMode != SynthMode::FM) { // Don't combine this with the above "if" - there's an "else" below
+		         && synth_mode::mayHaveResourceOscillators(
+		             synthMode)) { // Don't combine this with the above "if" - there's an "else" below
 			if (source->dxPatch) {
 				DxPatch* patch = source->dxPatch;
 				writer.writeAttributeHexBytes("dx7patch", patch->params, 156);
@@ -4329,12 +4617,17 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 		writer.closeTag();
 	}
 
-	if (synthMode == SynthMode::FM) {
+	if (synth_mode::hasModulators(synthMode)) {
 
 		writer.writeOpeningTagBeginning("modulator1");
 		writer.writeAttribute("transpose", modulatorTranspose[0]);
 		writer.writeAttribute("cents", modulatorCents[0]);
 		writer.writeAttribute("retrigPhase", modulatorRetriggerPhase[0]);
+		if (synth_mode::usesAnalogOscillators(synthMode)) {
+			writer.writeAttribute("warp", warpTypeToString(analogWarpTypes[0]));
+			writer.writeAttribute("ratio",
+			                      warpRatioHundredths(analogWarpRatios[0], modulatorTranspose[0], modulatorCents[0]));
+		}
 		writer.closeTag();
 
 		writer.writeOpeningTagBeginning("modulator2");
@@ -4342,6 +4635,11 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 		writer.writeAttribute("cents", modulatorCents[1]);
 		writer.writeAttribute("retrigPhase", modulatorRetriggerPhase[1]);
 		writer.writeAttribute("toModulator1", modulator1ToModulator0);
+		if (synth_mode::usesAnalogOscillators(synthMode)) {
+			writer.writeAttribute("warp", warpTypeToString(analogWarpTypes[1]));
+			writer.writeAttribute("ratio",
+			                      warpRatioHundredths(analogWarpRatios[1], modulatorTranspose[1], modulatorCents[1]));
+		}
 		writer.closeTag();
 	}
 
@@ -4401,12 +4699,12 @@ int16_t Sound::getMaxOscTranspose(InstrumentClip* clip) {
 
 	int32_t maxRawOscTranspose = -32768;
 	for (int32_t s = 0; s < kNumSources; s++) {
-		if (getSynthMode() == SynthMode::FM || sources[s].oscType != OscType::SAMPLE) {
+		if (!synth_mode::mayHaveResourceOscillators(synthMode) || sources[s].oscType != OscType::SAMPLE) {
 			maxRawOscTranspose = std::max<int32_t>(maxRawOscTranspose, sources[s].transpose);
 		}
 	}
 
-	if (getSynthMode() == SynthMode::FM) {
+	if (synth_mode::hasModulators(synthMode)) {
 		maxRawOscTranspose = std::max(maxRawOscTranspose, (int32_t)modulatorTranspose[0]);
 		maxRawOscTranspose = std::max(maxRawOscTranspose, (int32_t)modulatorTranspose[1]);
 	}
@@ -4428,12 +4726,12 @@ int16_t Sound::getMinOscTranspose() {
 
 	int32_t minRawOscTranspose = 32767;
 	for (int32_t s = 0; s < kNumSources; s++) {
-		if (getSynthMode() == SynthMode::FM || sources[s].oscType != OscType::SAMPLE) {
+		if (!synth_mode::mayHaveResourceOscillators(synthMode) || sources[s].oscType != OscType::SAMPLE) {
 			minRawOscTranspose = std::min<int32_t>(minRawOscTranspose, sources[s].transpose);
 		}
 	}
 
-	if (getSynthMode() == SynthMode::FM) {
+	if (synth_mode::hasModulators(synthMode)) {
 		minRawOscTranspose = std::min(minRawOscTranspose, (int32_t)modulatorTranspose[0]);
 		minRawOscTranspose = std::min(minRawOscTranspose, (int32_t)modulatorTranspose[1]);
 	}
@@ -4795,7 +5093,7 @@ bool Sound::modEncoderButtonAction(uint8_t whichModEncoder, bool on, ModelStackW
 
 	// Switching between LPF, HPF and EQ
 	else if (ourModKnob->paramDescriptor.isSetToParamWithNoSource(params::LOCAL_LPF_FREQ)) {
-		if (on && synthMode != SynthMode::FM) {
+		if (on && synth_mode::allowsFilterCycling(synthMode)) {
 			ourModKnob->paramDescriptor.setToHaveParamOnly(params::LOCAL_HPF_FREQ);
 			// Switch resonance too
 			if (modKnobs[modKnobMode][1 - whichModEncoder].paramDescriptor.isSetToParamWithNoSource(
@@ -4818,7 +5116,7 @@ bool Sound::modEncoderButtonAction(uint8_t whichModEncoder, bool on, ModelStackW
 	}
 
 	else if (ourModKnob->paramDescriptor.isSetToParamWithNoSource(params::LOCAL_HPF_FREQ)) {
-		if (on && synthMode != SynthMode::FM) {
+		if (on && synth_mode::allowsFilterCycling(synthMode)) {
 			ourModKnob->paramDescriptor.setToHaveParamOnly(params::UNPATCHED_START + params::UNPATCHED_TREBLE);
 			// Switch resonance too
 			if (modKnobs[modKnobMode][1 - whichModEncoder].paramDescriptor.isSetToParamWithNoSource(
@@ -4841,7 +5139,7 @@ bool Sound::modEncoderButtonAction(uint8_t whichModEncoder, bool on, ModelStackW
 	}
 
 	else if (ourModKnob->paramDescriptor.isSetToParamWithNoSource(params::UNPATCHED_START + params::UNPATCHED_TREBLE)) {
-		if (on && synthMode != SynthMode::FM) {
+		if (on && synth_mode::allowsFilterCycling(synthMode)) {
 			ourModKnob->paramDescriptor.setToHaveParamOnly(params::LOCAL_LPF_FREQ);
 			// Switch resonance too
 			if (modKnobs[modKnobMode][1 - whichModEncoder].paramDescriptor.isSetToParamWithNoSource(

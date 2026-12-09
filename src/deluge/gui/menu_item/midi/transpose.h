@@ -17,10 +17,22 @@
 #pragma once
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
+#include "gui/menu_item/midi/input_channel.h"
 #include "gui/menu_item/selection.h"
+#include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
 
 namespace deluge::gui::menu_item::midi {
+class TransposeChannel final : public InputChannel {
+public:
+	using InputChannel::InputChannel;
+
+private:
+	[[nodiscard]] LearnedMIDI& input() const override {
+		return midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::TRANSPOSE)];
+	}
+};
+
 class Transpose final : public Selection {
 public:
 	using Selection::Selection;

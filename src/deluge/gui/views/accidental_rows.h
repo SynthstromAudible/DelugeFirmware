@@ -28,6 +28,8 @@ class InstrumentClip;
 class NoteRow;
 class ModelStackWithTimelineCounter;
 class ModelStackWithNoteRow;
+namespace deluge::gui {
+
 class TimelineView;
 struct EditPadPress;
 
@@ -82,3 +84,10 @@ private:
 	/// Per pad row, the hidden pitch being auditioned on it, if any
 	std::array<std::optional<int16_t>, kDisplayHeight> auditionedHiddenYNote_{};
 };
+
+} // namespace deluge::gui
+
+using deluge::gui::AccidentalRows;
+using deluge::gui::EditPadPress;
+using deluge::gui::TimelineView;
+using deluge::gui::YNoteRange;

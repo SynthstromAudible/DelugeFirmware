@@ -25,6 +25,7 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "definitions.h"
 #include "math_lut.h"
 #include <algorithm>
 
@@ -62,7 +63,7 @@ static inline uint16_t sinLog(uint16_t phi) {
 	}
 }
 
-EngineMkI::EngineMkI() {
+PLACE_SDRAM_TEXT EngineMkI::EngineMkI() {
 	float bitReso = SINLOG_TABLESIZE;
 
 	for (int i = 0; i < SINLOG_TABLESIZE; i++) {

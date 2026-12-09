@@ -22,12 +22,13 @@
 #include "gui/ui/sound_editor.h"
 #include "hid/display/display.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/synth_mode_traits.h"
 #include "processing/source.h"
 #include "storage/file_item.h"
 #include "util/functions.h"
 
 namespace deluge::gui::context_menu::sample_browser {
-PLACE_SDRAM_BSS Synth synth{};
+Synth synth{};
 
 char const* Synth::getTitle() {
 	using enum l10n::String;
@@ -49,7 +50,7 @@ bool Synth::isCurrentOptionAvailable() {
 
 	// Multisamples (load entire folder and auto-detect ranges). Will delete all previous Ranges.
 	if (currentOption == 0) {
-		return (soundEditor.currentSound->getSynthMode() != SynthMode::RINGMOD);
+		return !synth_mode::limitsToRingmoddableOscTypes(soundEditor.currentSound->synthMode);
 	}
 
 	// Apart from that option, none of the other ones are valid if currently sitting on a folder-name.
@@ -60,7 +61,7 @@ bool Synth::isCurrentOptionAvailable() {
 	switch (currentOption) {
 	case 1:
 		// "Basic" Sample - unavailable if ringmod.
-		return (soundEditor.currentSound->getSynthMode() != SynthMode::RINGMOD);
+		return !synth_mode::limitsToRingmoddableOscTypes(soundEditor.currentSound->synthMode);
 
 	case 3:
 		// WaveTable

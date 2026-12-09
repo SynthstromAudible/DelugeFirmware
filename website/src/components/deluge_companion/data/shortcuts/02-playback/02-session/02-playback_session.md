@@ -133,13 +133,15 @@ hold(SHIFT) + hold(X) + press(LAUNCH)
 
 Immediately solos the clip. You can solo more than one clip.
 
-# Clip parameter change (per song)
+# Song (master) parameter change
 
 #OFFICIAL #ARRANGER #SESSION
 
 ```shortcut
 press(ENTIRE), turn(PARAMETER)
 ```
+
+With Affect Entire on in Song or Arranger view, the gold knobs change song-wide master parameters (for example the master filter or FX), not a single clip's settings.
 
 # Change existing clip preset
 
@@ -184,8 +186,10 @@ On an empty clip, pressing CV also changes it to a CV clip.
 #OFFICIAL #SESSION
 
 ```shortcut
-hold(GRID_LIT) + press(SELECT)
+hold(GRID) + press(SELECT)
 ```
+
+Hold an empty clip's pad and press Select to turn it into an audio clip. Only works in the Rows session layout (in Grid layout this opens Clip Settings), and only if the track has no other clips or arranger instances.
 
 # Select and check name and type of non-empty clip
 
@@ -234,3 +238,13 @@ hold(SONG) + turn(SELECT)
 ```
 
 Changes session view layout between rows and grid.
+
+# Move section (grid layout)
+
+#COMMUNITY #SESSION #SESSION_GRID
+
+```shortcut
+hold(AUDITION) + turn(Y)
+```
+
+In the Grid session layout, hold a section pad and turn the vertical encoder to move the section (and all its clips) up or down.

@@ -70,6 +70,12 @@ q31_t tempRenderBuffer[SSI_TX_BUFFER_NUM_SAMPLES * 2]; // * 2 to accomodate ster
 }
 [[gnu::hot]] void FilterSet::renderLong(q31_t* startSample, q31_t* endSample, int32_t numSamples,
                                         int32_t sampleIncrememt) {
+	// A lowpass gate comes last, after any HPF, whatever the route: it's the voice's VCA too, run by its output loop
+	// (Voice::render). So the HPF alone runs here (and renderLPFLong never sees the gate)
+	if (isLPGOn()) {
+		renderHPFLong(startSample, endSample, sampleIncrememt);
+		return;
+	}
 	switch (routing_) {
 	case FilterRoute::HIGH_TO_LOW:
 
@@ -101,6 +107,10 @@ q31_t tempRenderBuffer[SSI_TX_BUFFER_NUM_SAMPLES * 2]; // * 2 to accomodate ster
 }
 // expects to receive an interleaved stereo stream
 [[gnu::hot]] void FilterSet::renderLongStereo(q31_t* startSample, q31_t* endSample) {
+	if (isLPGOn()) { // as renderLong
+		renderHPFLongStereo(startSample, endSample);
+		return;
+	}
 	// Do HPF, if it's on
 	switch (routing_) {
 	case FilterRoute::HIGH_TO_LOW:
@@ -167,6 +177,12 @@ int32_t FilterSet::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMode 
 				lpfilter.svf.reset(lastLPFMode_ == FilterMode::OFF);
 			}
 			filterGain = lpfilter.svf.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain);
+		}
+		else if (lpfMode_ == FilterMode::LPG) {
+			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::LPG) {
+				lpfilter.lpg.reset(lastLPFMode_ == FilterMode::OFF);
+			}
+			filterGain = lpfilter.lpg.configure(lpfFrequency, lpfResonance, lpfMode_, lpfMorph, filterGain);
 		}
 		else {
 			if (SpecificFilter(lastLPFMode_).getFamily() != FilterFamily::LP_LADDER) {

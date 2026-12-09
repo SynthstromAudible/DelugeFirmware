@@ -1,5 +1,6 @@
 ---
 title: "12.6 Song Menu"
+description: "The song menu holds the settings for the whole song including fx, macros, MIDI learn and audio export."
 sidebar:
   order: 5
 guidebook:
@@ -13,8 +14,7 @@ guidebook:
 ---
 
 import StepFocus from "../../../../components/guidebook/StepFocus.astro"
-import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
+import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -22,6 +22,31 @@ import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <Badge text="C1.1" variant="tip" />
 
-{/* TODO(kate): CHANGELOG.mdx: L719, L790 */}
+The song menu gathers the settings that apply to the whole song rather than to one clip. Most of its parameters are the same ones the gold knobs change in session view with :key[AffectEntire] on, but the menu shows exact values and reaches the ones that have no knob.
 
-<Unwritten />
+## Opening the song menu
+
+<Steps>
+
+1. Press :key[Song] to go to session view, or open arranger view.
+2. With no pad held, press :key[Select].
+3. :key[Turn Select] to highlight an item and press :key[Select] to open it.
+4. Press :key[Back] to go up a level or leave the menu.
+
+</Steps>
+
+Important: If a clip or section is armed to launch then :key[Select] in session view cancels the arming instead.
+
+## What's in the song menu
+
+| Item                  | What it does                                                                                                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MASTER`              | `VOLUME` and `PAN` for the whole song.                                                                                                                                               |
+| `FILTERS`             | The song's `LPF` and `HPF` (mode, frequency, resonance and morph) and `FILTER ROUTE`.                                                                                                |
+| `FX`                  | The song's `EQ`, `DELAY`, `REVERB`, `STUTTER`, `MOD-FX` and `DISTORTION` (decimation and bitcrush). See [Effects in Session View](/guidebook/11-effects/10-effects-in-session-view). |
+| `SWING INTERVAL`      | The note length swing applies to. See [Tempo & Swing](/guidebook/04-sequencing/03-tempo-swing).                                                                                      |
+| `ACTIVE SCALES`       | Which scales :key[Shift + Scale] offers in this song. See [Note Scales](/guidebook/04-sequencing/08-note-scales).                                                                    |
+| `THRESHOLD RECORDING` | Views or temporarily changes the threshold recording `MODE`. See [Threshold Recording](/guidebook/16-audio/08-threshold-recording).                                                  |
+| `CONFIGURE MACROS`    | Assigns song macros (session view only). See [Song Macros](/guidebook/12-session-view/07-song-macros).                                                                               |
+| `MIDI LEARN`          | Learns clip and section launches, and in row view instruments, to MIDI (session view only). See [MIDI In](/guidebook/18-midi/03-midi-in#song-midi-learn-menu).                       |
+| `EXPORT AUDIO`        | Starts and configures exporting clips or tracks as audio files. See [Audio Export](/guidebook/15-songs-and-files/04-audio-export).                                                   |

@@ -79,30 +79,46 @@ struct DeferredNoteOn {
 // it's only ever a burst of notes, and a note late by a whole queue's worth of renders would be useless anyway
 constexpr int32_t kMaxDeferred = 256;
 
-// Oldest first
+// Oldest first, in queue[head] to queue[tail - 1]. Starting the oldest just moves head on, rather than moving all the
+// rest along. They're moved back to the front only when a new one needs the room
 PLACE_SDRAM_BSS std::array<DeferredNoteOn, kMaxDeferred> queue;
-int32_t numDeferred = 0;
+int32_t head = 0;
+int32_t tail = 0;
+
+int32_t numDeferred() {
+	return tail - head;
+}
+
+/// Room for one more at the end; the caller has checked the queue isn't full
+DeferredNoteOn& push() {
+	if (tail == kMaxDeferred) {
+		std::move(queue.begin() + head, queue.begin() + tail, queue.begin());
+		tail -= head;
+		head = 0;
+	}
+	return queue[tail++];
+}
 
 // While sendWhatCanStart() sends one, so that what it sends isn't queued again behind the Sound's later notes
 bool sending = false;
 
 template <typename Pred>
 void removeIf(Pred pred) {
-	if (numDeferred == 0) {
+	if (numDeferred() == 0) {
 		return;
 	}
-	auto end = std::remove_if(queue.begin(), queue.begin() + numDeferred, pred);
-	numDeferred = static_cast<int32_t>(end - queue.begin());
+	auto end = std::remove_if(queue.begin() + head, queue.begin() + tail, pred);
+	tail = static_cast<int32_t>(end - queue.begin());
 }
 
 bool anyQueuedFor(Sound const* sound) {
-	return std::any_of(queue.begin(), queue.begin() + numDeferred,
+	return std::any_of(queue.begin() + head, queue.begin() + tail,
 	                   [sound](DeferredNoteOn const& d) { return d.sound == sound; });
 }
 
 /// Whether a note-on must wait: this render can't start another voice, or the Sound still has notes waiting
 bool mustWait(Sound const* sound) {
-	return AudioEngine::wouldRefuseVoiceStart() || (!sending && numDeferred > 0 && anyQueuedFor(sound));
+	return AudioEngine::wouldRefuseVoiceStart() || (!sending && numDeferred() > 0 && anyQueuedFor(sound));
 }
 
 /// Swung ticks have passed since the note was queued, so it's that much later than its ticksLate said. That's what a
@@ -303,12 +319,12 @@ void sendVoice(DeferredNoteOn const& d) {
 } // namespace
 
 void startVoice(ModelStackWithSoundFlags* modelStack, Sound& sound, VoiceStart const& start) {
-	if (!mustWait(&sound) || numDeferred >= kMaxDeferred) {
+	if (!mustWait(&sound) || numDeferred() >= kMaxDeferred) {
 		startVoiceNow(modelStack, sound, start);
 		return;
 	}
 
-	DeferredNoteOn& d = queue[numDeferred++];
+	DeferredNoteOn& d = push();
 	d = DeferredNoteOn{};
 	d.kind = Kind::VOICE;
 	d.invertReversed = start.invertReversed;
@@ -330,7 +346,7 @@ void startVoice(ModelStackWithSoundFlags* modelStack, Sound& sound, VoiceStart c
 }
 
 bool tryDefer(InstrumentClip* clip, PendingNoteOn const& note) {
-	if (numDeferred >= kMaxDeferred) {
+	if (numDeferred() >= kMaxDeferred) {
 		return false;
 	}
 	Sound* sound = soundJustPlayingNote(clip, note.noteRow);
@@ -338,7 +354,7 @@ bool tryDefer(InstrumentClip* clip, PendingNoteOn const& note) {
 		return false;
 	}
 
-	DeferredNoteOn& d = queue[numDeferred++];
+	DeferredNoteOn& d = push();
 	d = DeferredNoteOn{};
 	d.kind = Kind::SEQUENCED;
 	d.velocity = note.velocity;
@@ -357,11 +373,12 @@ bool tryDefer(InstrumentClip* clip, PendingNoteOn const& note) {
 }
 
 void sendWhatCanStart() {
-	while (numDeferred > 0 && !AudioEngine::wouldRefuseVoiceStart()) {
+	while (numDeferred() > 0 && !AudioEngine::wouldRefuseVoiceStart()) {
 		// Take it out first: starting it can end other notes (e.g. mono voice handling), which edits the queue
-		DeferredNoteOn d = queue[0];
-		std::move(queue.begin() + 1, queue.begin() + numDeferred, queue.begin());
-		numDeferred--;
+		DeferredNoteOn d = queue[head++];
+		if (head == tail) {
+			head = tail = 0;
+		}
 
 		sending = true;
 		if (d.kind == Kind::SEQUENCED) {

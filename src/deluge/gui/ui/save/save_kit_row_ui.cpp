@@ -40,7 +40,9 @@
 
 using namespace deluge;
 
-PLACE_SDRAM_BSS SaveKitRowUI saveKitRowUI{};
+namespace deluge::gui {
+
+SaveKitRowUI saveKitRowUI{};
 
 SaveKitRowUI::SaveKitRowUI() {
 	outputTypeToLoad = OutputType::SYNTH;
@@ -162,3 +164,5 @@ fail:
 	close();
 	return true;
 }
+
+} // namespace deluge::gui

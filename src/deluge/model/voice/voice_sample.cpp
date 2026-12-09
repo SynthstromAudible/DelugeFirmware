@@ -342,6 +342,12 @@ void VoiceSample::setupCacheLoopPoints(SamplePlaybackGuide* guide, Sample* sampl
 		        ? loopStartPointBytesRaw - sample->audioDataStartPosBytes
 		        : sample->audioDataStartPosBytes + sample->audioDataLengthBytes - loopStartPointBytesRaw - 1;
 		int32_t loopStartPointSamples = loopStartPointBytes / bytesPerSample - cache->skipSamplesAtStart;
+		// The cache starts at the start marker. A loop start before that (loopStartPos isn't validated against
+		// startPos, e.g. when loaded from a file) would make the loop longer than the cached part, and jumping back
+		// would land before the start of the cache - so loop back to the start of the cache instead.
+		if (loopStartPointSamples < 0) {
+			loopStartPointSamples = 0;
+		}
 
 		// Loop end point
 		int32_t loopEndPointBytesRaw = guide->getLoopEndPlaybackAtByte();
@@ -1994,7 +2000,11 @@ loopBackToStartCached:
 					if (loopingType != LoopType::NONE) {
 loopBackToStartUncached:
 						unassignAllReasons(false);
-						setupClusersForInitialPlay(voiceSource, sample, 0, true, priorityRating);
+						// If this fails, the play position still points into the Clusters whose reasons were just
+						// dropped, so the voice can't carry on
+						if (!setupClusersForInitialPlay(voiceSource, sample, 0, true, priorityRating)) {
+							return false;
+						}
 					}
 
 					// Otherwise, stop it
@@ -2022,7 +2032,9 @@ loopBackToStartTimeStretched:
 		// Must call this before ending time stretching, cos the presence of the TimeStretcher causes the
 		// SampleLowLevelReader to ignore markers, which is how we want it (no, wait, that's wrong I think? I've undone
 		// that for now anyway)
-		setupClusersForInitialPlay(voiceSource, sample, 0, true, priorityRating);
+		if (!setupClusersForInitialPlay(voiceSource, sample, 0, true, priorityRating)) {
+			return false; // See loopBackToStartUncached
+		}
 	}
 
 	return true;

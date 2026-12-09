@@ -1499,6 +1499,7 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	currentSong = preLoadedSong;
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	preLoadedSong = nullptr;
+	preLoadedSongIsComplete = false;
 	loadSongUI.deletedPartsOfOldSong = false;
 
 	currentSong->sendAllMIDIPGMs();
@@ -2891,6 +2892,16 @@ void PlaybackHandler::tapTempoButtonPress(bool useNormalTapTempoBehaviour) {
 	uiTimerManager.setTimer(TimerName::TAP_TEMPO_SWITCH_OFF, 1100);
 }
 
+static bool matchesTransposeChannel(MIDICable& cable, int32_t channel) {
+	auto& input = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::TRANSPOSE)];
+	if (channel < 16
+	    && (input.channelOrZone == MIDI_CHANNEL_MPE_LOWER_ZONE || input.channelOrZone == MIDI_CHANNEL_MPE_UPPER_ZONE)) {
+		return input.checkMatch(&cable, channel) != MIDIMatchType::NO_MATCH;
+	}
+	// Exact matching also preserves CC and program-change assignments saved by the old command menu.
+	return input.equalsChannelOrZone(&cable, channel);
+}
+
 // Returns whether the message has been used up by a command
 bool PlaybackHandler::tryGlobalMIDICommands(MIDICable& cable, int32_t channel, int32_t note) {
 
@@ -2899,8 +2910,7 @@ bool PlaybackHandler::tryGlobalMIDICommands(MIDICable& cable, int32_t channel, i
 	for (int32_t c = 0; c < kNumGlobalMIDICommands; c++) {
 		GlobalMIDICommand command = static_cast<GlobalMIDICommand>(c);
 
-		if (midiEngine.globalMIDICommands[c].equalsChannelOrZone(&cable, channel)
-		    && command == GlobalMIDICommand::TRANSPOSE) {
+		if (command == GlobalMIDICommand::TRANSPOSE && matchesTransposeChannel(cable, channel)) {
 			foundAnything = true;
 			MIDITranspose::doTranspose(true, note);
 		}
@@ -2983,8 +2993,7 @@ bool PlaybackHandler::tryGlobalMIDICommandsOff(MIDICable& cable, int32_t channel
 
 	bool foundAnything = false;
 
-	if (midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::TRANSPOSE)].equalsChannelOrZone(&cable,
-	                                                                                                         channel)) {
+	if (matchesTransposeChannel(cable, channel)) {
 		MIDITranspose::doTranspose(false, note);
 		foundAnything = true;
 	}

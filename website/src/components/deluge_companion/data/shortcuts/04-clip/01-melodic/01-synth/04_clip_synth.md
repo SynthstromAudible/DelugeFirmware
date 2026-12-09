@@ -54,7 +54,7 @@ hold(SAVE) + press(SYNTH), turn(SELECT), press(SELECT)
 #COMMUNITY #SYNTH
 
 ```shortcut
-hold(PARAMBUTTON7) + press(SYNTH)
+hold(MOD_CUSTOM1) + press(SYNTH)
 ```
 
 With the DX7 community feature enabled, this creates a new DX7 synth.

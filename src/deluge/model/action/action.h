@@ -31,7 +31,10 @@ class AutoParam;
 class ConsequenceParamChange;
 class Note;
 class ActionClipState;
+namespace deluge::gui {
 class RootUI;
+} // namespace deluge::gui
+using deluge::gui::RootUI;
 class Instrument;
 class ClipInstance;
 class Song;
@@ -72,9 +75,8 @@ enum class ActionType {
 	NOTEROW_ROTATE,
 	NOTEROW_LENGTH_EDIT,
 	NOTEROW_HORIZONTAL_SHIFT,
+	SECTION_REORDER,
 };
-
-extern EnumStringMap<ActionType, 28> actionTypeMap;
 
 class Action {
 public:

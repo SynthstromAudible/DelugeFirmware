@@ -31,6 +31,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "storage/audio/sample_folder_index.h"
 #include "storage/cluster/cluster.h"
 #include "storage/storage_manager.h"
 #include "storage/wave_table/wave_table.h"
@@ -88,7 +89,7 @@ void AudioFileManager::firstCardRead() {
 	}
 }
 
-void AudioFileManager::init() {
+PLACE_SDRAM_TEXT void AudioFileManager::init() {
 
 	clusterBeingLoaded = nullptr;
 	sd_async_init(SD_PORT, sdAsyncNextRead, sdAsyncReadDone);
@@ -113,6 +114,8 @@ void AudioFileManager::init() {
 void AudioFileManager::cardReinserted() {
 
 	cardDisabled = false;
+	sampleFolderIndex.clear(); // Its folders were on the old card, in blocks sized for its Clusters
+
 	for (int32_t i = 0; i < kNumAudioRecordingFolders; i++) {
 		highestUsedAudioRecordingNumberNeedsReChecking[i] = true;
 	}
@@ -233,8 +236,11 @@ void AudioFileManager::deleteAnyTempRecordedSamplesFromMemory() {
 		AudioFile* audioFile = (AudioFile*)audioFiles.getElement(e);
 
 		if (audioFile->type == AudioFileType::SAMPLE) {
-			// If it's a temp-recorded one
-			if (!((Sample*)audioFile)->tempFilePathForRecording.isEmpty()) {
+			// If it's a temp-recorded one - and its SampleRecorder isn't still writing it (see below). A recorder
+			// that's still finishing the file keeps a pointer to the Sample and writes its clusters, so the Sample
+			// stays until the recorder is done; it no longer belongs to any Song, so it'll be freed once unused.
+			if (!((Sample*)audioFile)->tempFilePathForRecording.isEmpty()
+			    && !AudioEngine::isSampleBeingRecorded((Sample*)audioFile)) {
 
 				// if (ALPHA_OR_BETA_VERSION && audioFile->numReasons) FREEZE_WITH_ERROR("E281"); // It definitely
 				// shouldn't still have any reasons
@@ -357,25 +363,36 @@ Error AudioFileManager::getUnusedAudioRecordingFilePath(String& filePath, String
 		char namedPath[255]{0};
 		char tempPath[255]{0};
 		int i = 0;
+		// If the name's too long to fit, snprintf() cuts off the number, every try gives the same name, and once that
+		// file exists we'd look for a free one forever
+		auto formatPath = [&](char* path, char const* folder) {
+			int length =
+			    snprintf(path, sizeof(namedPath), "%s/%s/%s_%03d.wav", folder, songName->get(), channelName, i);
+			return length >= 0 && length < (int)sizeof(namedPath) && i < 10000;
+		};
 		bool changed = true;
 		// iterate through the main and temp folders until we find a path that's free in both
 		while (changed) {
 			changed = false;
-			snprintf(namedPath, sizeof(namedPath), "%s/%s/%s_%03d.wav", filePath.get(), songName->get(), channelName,
-			         i);
+			if (!formatPath(namedPath, filePath.get())) {
+				return Error::UNSPECIFIED;
+			}
 			while (StorageManager::fileExists(namedPath)) {
-				snprintf(namedPath, sizeof(namedPath), "%s/%s/%s_%03d.wav", filePath.get(), songName->get(),
-				         channelName, i);
+				if (!formatPath(namedPath, filePath.get())) {
+					return Error::UNSPECIFIED;
+				}
 				i++;
 				changed = true;
 			}
 			if (doingTempFolder) {
-				snprintf(tempPath, sizeof(tempPath), "%s/%s/%s_%03d.wav", tempFilePathForRecording->get(),
-				         songName->get(), channelName, i);
+				if (!formatPath(tempPath, tempFilePathForRecording->get())) {
+					return Error::UNSPECIFIED;
+				}
 
 				while (StorageManager::fileExists(tempPath)) {
-					snprintf(tempPath, sizeof(tempPath), "%s/%s/%s_%03d.wav", tempFilePathForRecording->get(),
-					         songName->get(), channelName, i);
+					if (!formatPath(tempPath, tempFilePathForRecording->get())) {
+						return Error::UNSPECIFIED;
+					}
 					i++;
 					changed = true;
 				}
@@ -493,6 +510,25 @@ Error AudioFileManager::setupAlternateAudioFilePath(String& newPath, int32_t dir
 
 	return Error::NONE;
 }
+
+namespace {
+/// Finds a sample file through SampleFolderIndex, without opening it. Returns false if it doesn't know the file.
+bool findInSampleFolderIndex(char const* filePath, FilePointer& filePointer) {
+	std::optional<FilePointer> found = sampleFolderIndex.find(filePath);
+	if (!found) {
+		return false;
+	}
+	filePointer = *found;
+#ifdef SAMPLE_FOLDER_INDEX_VERIFY // Testing only: check against the normal way
+	if (f_open(&smDeserializer.readFIL, filePath, FA_READ) != FR_OK
+	    || smDeserializer.readFIL.obj.sclust != filePointer.sclust
+	    || smDeserializer.readFIL.obj.objsize != filePointer.objsize) {
+		FREEZE_WITH_ERROR("SFI1");
+	}
+#endif
+	return true;
+}
+} // namespace
 
 AudioFile* AudioFileManager::getAudioFileFromFilename(String& filePath, bool mayReadCard, Error* error,
                                                       FilePointer* suppliedFilePointer, AudioFileType type,
@@ -751,33 +787,37 @@ tryNextAlternate:
 		// Otherwise, try the regular file path
 		else {
 tryRegular:
-			result = f_open(&smDeserializer.readFIL, filePath.get(), FA_READ);
+			// Quicker when lots of files are being loaded from one folder - and if it can't help, the normal way below
+			if (!findInSampleFolderIndex(filePath.get(), effectiveFilePointer)) {
+				result = f_open(&smDeserializer.readFIL, filePath.get(), FA_READ);
 
-			// If that didn't work, try the alternate load directory, if we didn't already and it potentially exists
-			if (result != FR_OK) {
+				// If that didn't work, try the alternate load directory, if we didn't already and it potentially
+				// exists
+				if (result != FR_OK) {
 
-				if (alternateLoadDirStatus == AlternateLoadDirStatus::MIGHT_EXIST) {
+					if (alternateLoadDirStatus == AlternateLoadDirStatus::MIGHT_EXIST) {
 
-					result = f_opendir(&alternateLoadDir, alternateAudioFileLoadPath.get());
-					if (result != FR_OK) {
-						alternateLoadDirStatus = AlternateLoadDirStatus::NOT_FOUND;
-						goto notFound;
+						result = f_opendir(&alternateLoadDir, alternateAudioFileLoadPath.get());
+						if (result != FR_OK) {
+							alternateLoadDirStatus = AlternateLoadDirStatus::NOT_FOUND;
+							goto notFound;
+						}
+
+						alternateLoadDirStatus = AlternateLoadDirStatus::DOES_EXIST;
+
+						alreadyTriedRegular = true;
+						goto tryAlternateDoesExist;
 					}
 
-					alternateLoadDirStatus = AlternateLoadDirStatus::DOES_EXIST;
-
-					alreadyTriedRegular = true;
-					goto tryAlternateDoesExist;
+notFound:
+					*error = Error::FILE_UNREADABLE;
+					return NULL;
 				}
 
-notFound:
-				*error = Error::FILE_UNREADABLE;
-				return NULL;
+				// Ok, found file.
+				effectiveFilePointer.sclust = activeDeserializer->readFIL.obj.sclust;
+				effectiveFilePointer.objsize = activeDeserializer->readFIL.obj.objsize;
 			}
-
-			// Ok, found file.
-			effectiveFilePointer.sclust = activeDeserializer->readFIL.obj.sclust;
-			effectiveFilePointer.objsize = activeDeserializer->readFIL.obj.objsize;
 		}
 	}
 
@@ -1414,10 +1454,19 @@ void AudioFileManager::finishClusterReads() {
 void AudioFileManager::finishClusterRead(Cluster& cluster, int32_t error) {
 	bool unloadable = cluster.unloadable || cluster.sample->unloadable;
 
+	// Converting the data (finishLoadingCluster()) runs the audio routine, which can add and drop reasons on this
+	// Cluster. If its last reason went then, removeReasonFromCluster() would make it stealable while it's still being
+	// converted. So hold a reason of our own meanwhile, as loadCluster() does.
+
 	// Its last reason was removed while it was being read, and removeReasonFromCluster() left it to us
 	if (cluster.numReasonsToBeLoaded <= 0) {
 		if (error == SD_OK && !unloadable) {
+			cluster.addReason();
 			finishLoadingCluster(cluster);
+			cluster.numReasonsToBeLoaded--; // Ours. Not through removeReasonFromCluster(): we file it away below
+			if (cluster.numReasonsToBeLoaded > 0) {
+				return; // Something wanted it while it was converting, and holds it now
+			}
 		}
 		recycleUnwantedCluster(cluster);
 		return;
@@ -1439,7 +1488,9 @@ void AudioFileManager::finishClusterRead(Cluster& cluster, int32_t error) {
 		return;
 	}
 
+	cluster.addReason();
 	finishLoadingCluster(cluster);
+	removeReasonFromCluster(cluster, "E463");
 }
 
 void AudioFileManager::recycleUnwantedCluster(Cluster& cluster) {
@@ -1512,6 +1563,13 @@ void AudioFileManager::removeReasonFromCluster(Cluster& cluster, char const* err
 		// Bug hunting
 		if (ALPHA_OR_BETA_VERSION && cluster.numReasonsHeldBySampleRecorder) {
 			FREEZE_WITH_ERROR("E364");
+		}
+
+		// A loaded Cluster can't be in the load queue or being read: it's only marked loaded after its read has
+		// finished and been retired. So most of the time there's nothing to search for with interrupts off
+		if (cluster.loaded && !deletingSong) {
+			GeneralMemoryAllocator::get().putStealableInAppropriateQueue(&cluster);
+			return;
 		}
 
 		// If it's still in the load queue, remove it from there. (We know that loadCluster() isn't loading it right

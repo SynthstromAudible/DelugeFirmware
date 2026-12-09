@@ -16,6 +16,7 @@
  */
 #include "oscillator.h"
 #include "basic_waves.h"
+#include "dsp/core/buffer_view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/render_wave.h"
 #include "storage/wave_table/wave_table.h"
@@ -29,7 +30,7 @@ Oscillator::renderOsc(OscType type, int32_t amplitude, int32_t* bufferStart, int
                       uint32_t phaseIncrement, uint32_t pulseWidth, uint32_t* startPhase, bool applyAmplitude,
                       int32_t amplitudeIncrement, bool doOscSync, uint32_t resetterPhase,
                       uint32_t resetterPhaseIncrement, uint32_t retriggerPhase, int32_t waveIndexIncrement,
-                      int sourceWaveIndexLastTime, WaveTable* waveTable, Supersaw::SidePhases* supersawPhases) {
+                      int sourceWaveIndexLastTime, WaveTable* waveTable, OscAuxData* auxData) {
 
 	// The supersaw does its own thing. Pulse width sets the number of saws, and there's no osc sync
 	if (type == OscType::SUPERSAW) {
@@ -37,8 +38,9 @@ Oscillator::renderOsc(OscType type, int32_t amplitude, int32_t* bufferStart, int
 		bool bandLimit = dsp::getTableNumber(phaseIncrement).first >= AudioEngine::cpuDireness + 6;
 		int32_t spread = sourceWaveIndexLastTime + waveIndexIncrement * numSamples;
 		int32_t* renderBuffer = applyAmplitude ? oscSyncRenderingBuffer : bufferStart;
-		Supersaw::render(renderBuffer, numSamples, phaseIncrement, spread, Supersaw::numSawsFromPulseWidth(pulseWidth),
-		                 *startPhase, *supersawPhases, bandLimit);
+		fixed::Supersaw::render(typed_view(std::span<int32_t>{renderBuffer, static_cast<size_t>(numSamples)}),
+		                        phaseIncrement, spread, fixed::Supersaw::num_saws_from_pulse_width(pulseWidth),
+		                        *startPhase, auxData->supersawPhases, bandLimit);
 		if (applyAmplitude) {
 			// Supersaw comes out at a quarter of a saw's level
 			applyAmplitudeVectorToBuffer(amplitude << 2, numSamples, amplitudeIncrement << 2, bufferStart,

@@ -1,10 +1,12 @@
 #! /usr/bin/env python3
 """Label a pull request from its description and leave one self-updating checklist comment.
 
-Run by .github/workflows/label-prs.yml. Reads the PR from the event payload
-($GITHUB_EVENT_PATH), adds the `type:` label for the ticked "Type of change" box, and
-creates or edits a single comment listing anything missing from the description.
-Never blocks a PR, skips drafts and bots, and only adds labels from a fixed mapping.
+Run by the workflow_run job in .github/workflows/label-prs.yml. Finds the open PRs whose
+head is $HEAD_OWNER:$HEAD_BRANCH at commit $HEAD_SHA (the triggering run's head), writes
+their numbers to $GITHUB_OUTPUT as `numbers` for actions/labeler, and for each one adds
+the `type:` label for the ticked "Type of change" box and creates or edits a single
+comment listing anything missing from the description. Never blocks a PR, skips drafts
+and bots, and only adds labels from a fixed mapping.
 
 Requires an authenticated `gh` (GH_TOKEN).
 """
@@ -18,7 +20,6 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
-from pathlib import Path
 
 MARKER = "<!-- pr-checklist -->"
 BOT_LOGIN = "github-actions[bot]"
@@ -118,6 +119,39 @@ def find_comment(
     return None
 
 
+def find_prs(
+    run: Callable[[list[str]], str], repo: str, owner: str, branch: str, sha: str
+) -> list[dict]:
+    """The open PRs into `repo` from `owner:branch` whose head is still `sha`.
+
+    Checking the commit drops a run that finished after a newer push; the newer push's
+    run handles the PR instead.
+    """
+    output = run(
+        [
+            "api",
+            "-X",
+            "GET",
+            "--paginate",
+            f"repos/{repo}/pulls",
+            "-f",
+            "state=open",
+            "-f",
+            f"head={owner}:{branch}",
+            "--jq",
+            ".[] | @json",
+        ]
+    )
+    prs = [json.loads(line) for line in output.splitlines() if line.strip()]
+    return [pr for pr in prs if pr["head"]["sha"] == sha]
+
+
+def write_output(environ: Mapping[str, str], name: str, lines: list[str]) -> None:
+    if path := environ.get("GITHUB_OUTPUT"):
+        with open(path, "a") as output:
+            output.write(f"{name}<<EOF\n" + "".join(f"{l}\n" for l in lines) + "EOF\n")
+
+
 def main(
     argv: list[str] | None = None,
     run: Callable[[list[str]], str] = run_gh,
@@ -128,24 +162,36 @@ def main(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     ).parse_args(argv)
 
-    pr = json.loads(Path(environ["GITHUB_EVENT_PATH"]).read_text())["pull_request"]
-    number, repo = pr["number"], environ["GITHUB_REPOSITORY"]
-    if pr.get("draft") or pr["user"]["type"] == "Bot":
-        print(f"#{number}: draft or bot PR, skipping", file=out)
-        return 0
-
+    repo = environ["GITHUB_REPOSITORY"]
+    head = environ["HEAD_OWNER"], environ["HEAD_BRANCH"], environ["HEAD_SHA"]
     try:
-        update_pr(pr, repo, run, out)
+        prs = find_prs(run, repo, *head)
     except subprocess.CalledProcessError as error:
-        # Never fail the job over a PR description; the log has the details.
-        print(f"::warning::#{number}: {error} {error.stderr or ''}".strip(), file=out)
+        print(f"::warning::{error} {error.stderr or ''}".strip(), file=out)
+        return 0
+    if not prs:
+        print("No open PR at {}:{} {}, skipping".format(*head), file=out)
+    write_output(environ, "numbers", [str(pr["number"]) for pr in prs])
+
+    for pr in prs:
+        number = pr["number"]
+        if pr.get("draft") or pr["user"]["type"] == "Bot":
+            print(f"#{number}: draft or bot PR, skipping", file=out)
+            continue
+        try:
+            update_pr(pr, repo, run, out)
+        except subprocess.CalledProcessError as error:
+            # Never fail the job over a PR description; the log has the details.
+            print(
+                f"::warning::#{number}: {error} {error.stderr or ''}".strip(), file=out
+            )
     return 0
 
 
 def update_pr(pr: dict, repo: str, run: Callable[[list[str]], str], out) -> None:
     number = pr["number"]
     sections = parse_sections(pr.get("body"))
-    # The event payload can be stale after a quick second edit, so ask for the current labels.
+    # The PR listing can be stale after a quick second edit, so ask for the current labels.
     current = run(["api", f"repos/{repo}/issues/{number}/labels", "--jq", ".[].name"])
     has_type_label = any(name.startswith("type: ") for name in current.splitlines())
     chosen = checked_types(sections)

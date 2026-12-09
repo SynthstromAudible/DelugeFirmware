@@ -2,11 +2,12 @@
   "headwords": [
     {
       "head": "Accessibility",
-      "match": ["accessibility"]
+      "match": ["accessibility"],
+      "sections": ["2.8"]
     },
     {
       "head": "Accidentals",
-      "match": ["sharps", "flats"],
+      "match": ["sharps", "flats", "accidentals"],
       "refs": [
         {
           "label": "Sharps or flats",
@@ -17,7 +18,14 @@
     },
     {
       "head": "Affect entire",
-      "match": ["affect-entire", "affect entire"]
+      "match": ["affect-entire", "affect entire"],
+      "refs": [
+        {
+          "label": "Editing every note row at once",
+          "href": "/guidebook/06-automation/03-velocity-view#editing-every-note-row-at-once",
+          "section": "6.3"
+        }
+      ]
     },
     {
       "head": "Affect group",
@@ -59,7 +67,8 @@
     },
     {
       "head": "Audio export",
-      "match": ["audio export"]
+      "match": ["audio export"],
+      "sections": ["15.4"]
     },
     {
       "head": "Audio input",
@@ -102,6 +111,11 @@
       ]
     },
     {
+      "head": "Bipolar",
+      "match": ["bipolar", "unipolar"],
+      "also": ["Patch cables"]
+    },
+    {
       "head": "Bitcrush",
       "match": ["bitcrush"]
     },
@@ -137,7 +151,7 @@
         },
         {
           "label": "New-clip picker",
-          "href": "/guidebook/12-session-view/04-working-in-session-grid-view#new-clip-picker",
+          "href": "/guidebook/12-session-view/04-working-in-session-grid-view#choosing-the-type-of-a-new-track",
           "section": "12.4"
         },
         {
@@ -183,7 +197,9 @@
         "controls",
         "operating controls",
         "custom parameter",
-        "affect controls"
+        "affect controls",
+        "mod button",
+        "mod buttons"
       ]
     },
     {
@@ -257,7 +273,8 @@
           "href": "/guidebook/07-synthesizers/08-dx7-synth#dx7-in-kits",
           "section": "7.8"
         }
-      ]
+      ],
+      "sections": ["7.8"]
     },
     {
       "head": "Effects",
@@ -312,11 +329,16 @@
     },
     {
       "head": "Folder",
-      "match": ["folder"]
+      "match": ["folder", "folders"]
     },
     {
       "head": "Foot controller",
       "match": ["foot controller", "foot switch"]
+    },
+    {
+      "head": "Gold knobs",
+      "match": ["gold knob", "gold knobs", "gold encoder", "gold encoders"],
+      "also": ["Controls"]
     },
     {
       "head": "Grain",
@@ -356,7 +378,7 @@
     },
     {
       "head": "Iteration",
-      "match": ["iteration"]
+      "match": ["iteration", "iterance"]
     },
     {
       "head": "Keyboard view",
@@ -418,7 +440,7 @@
     },
     {
       "head": "Macros",
-      "match": ["macro pads", "song macros"],
+      "match": ["macro pads", "song macros", "macros"],
       "refs": [
         {
           "label": "Bright and dim macro pads",
@@ -437,6 +459,10 @@
           "section": "4.4"
         }
       ]
+    },
+    {
+      "head": "Mic velocity",
+      "match": ["mic velocity"]
     },
     {
       "head": "MIDI",
@@ -590,12 +616,24 @@
       ]
     },
     {
+      "head": "Parameter locks",
+      "match": ["parameter lock", "parameter locks", "param locks"],
+      "refs": [
+        {
+          "label": "Locking a sound setting on a note",
+          "href": "/guidebook/04-sequencing/05-note-characteristics#locking-a-sound-setting-on-a-note",
+          "section": "4.5"
+        }
+      ]
+    },
+    {
       "head": "Patch cables",
       "match": ["patch cables", "cables"]
     },
     {
       "head": "Performance view",
-      "match": ["performance view"]
+      "match": ["performance view"],
+      "sections": ["13.1"]
     },
     {
       "head": "Pitch",
@@ -694,7 +732,8 @@
           "href": "/guidebook/09-kits/04-kit-presets-samples#new-drum-randomizer-shortcuts",
           "section": "9.4"
         }
-      ]
+      ],
+      "sections": ["A"]
     },
     {
       "head": "Randomize",
@@ -847,6 +886,10 @@
       ]
     },
     {
+      "head": "Shift",
+      "match": ["shift button", "sticky shift"]
+    },
+    {
       "head": "Slicing",
       "match": ["chop", "lazy chop", "slice", "slicing"],
       "refs": [
@@ -904,12 +947,21 @@
       ]
     },
     {
+      "head": "Sound templates",
+      "match": ["sound template", "sound templates"],
+      "also": ["Envelope"]
+    },
+    {
       "head": "Stutter",
       "match": ["stutter"]
     },
     {
       "head": "Subtractive synthesis",
       "match": ["subtractive"]
+    },
+    {
+      "head": "Supersaw",
+      "match": ["supersaw"]
     },
     {
       "head": "Swing",
@@ -922,6 +974,7 @@
         "FM synthesis",
         "Oscillator",
         "Subtractive synthesis",
+        "Supersaw",
         "Wavetable"
       ]
     },
@@ -948,6 +1001,10 @@
         "pitch / speed",
         "grabbing tempo"
       ]
+    },
+    {
+      "head": "Track",
+      "match": ["track", "tracks"]
     },
     {
       "head": "Trimming",
@@ -980,7 +1037,7 @@
     },
     {
       "head": "USB",
-      "match": ["usb", "usb host"]
+      "match": ["usb", "usb host", "multitrack"]
     },
     {
       "head": "Velocity",
@@ -991,7 +1048,8 @@
           "href": "/guidebook/04-sequencing/05-note-characteristics#velocity-shown-as-brightness",
           "section": "4.5"
         }
-      ]
+      ],
+      "sections": ["6.3"]
     },
     {
       "head": "Views",

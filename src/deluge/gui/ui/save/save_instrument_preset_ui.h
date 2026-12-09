@@ -21,6 +21,8 @@
 class Song;
 class Instrument;
 
+namespace deluge::gui {
+
 class SaveInstrumentPresetUI final : public SaveUI {
 public:
 	SaveInstrumentPresetUI() = default;
@@ -44,3 +46,8 @@ protected:
 };
 
 extern SaveInstrumentPresetUI saveInstrumentPresetUI;
+
+} // namespace deluge::gui
+
+using deluge::gui::SaveInstrumentPresetUI;
+using deluge::gui::saveInstrumentPresetUI;
