@@ -23,6 +23,7 @@
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_view.h"
 #include "model/action/action.h"
@@ -352,8 +353,10 @@ public:
 	/// @param rig The context's song.
 	/// @param legacy_extras Whether each frame's model carries legacy's UI mode and LEDs (`ui_digest`): off where the
 	///        frames are compared with the scene's.
-	explicit LegacySide(Rig& rig, bool legacy_extras = true)
-	    : rig_(rig), live_(rig.base), legacy_extras_(legacy_extras) {}
+	/// @param blank_over_view Whether a UI over the view (the menu) is drawn as `SceneSide` draws it, the shared
+	///        guest's own frames left to the menu's specs: on where the frames are compared with the scene's.
+	explicit LegacySide(Rig& rig, bool legacy_extras = true, bool blank_over_view = false)
+	    : rig_(rig), live_(rig.base), legacy_extras_(legacy_extras), blank_over_view_(blank_over_view) {}
 
 	/// @brief The popups this side records.
 	[[nodiscard]] deluge::ui::scenes::spec::PopupCapture& popups() { return live_.popups(); }
@@ -380,6 +383,11 @@ public:
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		diff::Frame out = live_.frame(at_ms);
 		draw_range_ends(out);
+		if (blank_over_view_ && getCurrentUI() != getRootUI()) {
+			// A UI over the view is the shared shell's guest on every side: the menu and browser specs compare it.
+			out.oled = session::kUiOverView;
+			out.pads = {};
+		}
 		out.model = lane_digest(legacy_type()) + " | " + ui_digest(legacy_view_state(), legacy_extras_);
 		return out;
 	}
@@ -422,6 +430,7 @@ private:
 	Rig& rig_;
 	ne::LiveSide live_;
 	bool legacy_extras_;
+	bool blank_over_view_;
 };
 
 /// @brief `AutomationScene` as the root of a shell over fake surfaces, fed through a real input lowering on the case's
@@ -527,6 +536,10 @@ public:
 	void feed(const diff::Step& s, uint32_t case_ms) override {
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
+		if (over_view()) {
+			feed_over_view(s, at_ms);
+			return;
+		}
 		lowering_->begin_tick(at_ms);
 		using deluge::ui::shell::UiEvent;
 		switch (s.kind) {
@@ -574,6 +587,7 @@ public:
 		}
 		lowering_->end_tick(at_ms);
 		deluge::gui::shell_host::dispatchRootViewOpens();
+		settle_guest();
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t case_ms) override {
@@ -581,6 +595,9 @@ public:
 		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
+		if (over_view()) {
+			settle_guest();
+		}
 		shell_.boot();
 		shell_.tick(at_ms);
 		// A knob's value popup is taken down before the frame is read: legacy draws it on its own popup layer, which
@@ -623,7 +640,7 @@ public:
 		                  .interpolation = s.interpolation(),
 		                  .pad_selection = s.pad_selection_mode(),
 		                  .menu_view = s.menu_view(),
-		                  .leds = scene_owned_leds()};
+		                  .leds = over ? legacy_owned_leds() : scene_owned_leds()};
 		out.model = lane_digest(mode == 'n' ? 'V' : 'P') + " | " + ui_digest(v, false);
 		out.popups = diff::popups_text(popups_.events());
 		popups_.clear();
@@ -632,6 +649,74 @@ public:
 
 private:
 	static constexpr uint32_t kSamplesPerMs = 44;
+
+	/// @brief Whether a UI the host opened stands over the view's slot (the menu the scene's SELECT opened): the
+	///        shared shell's guest, which takes the input on every side.
+	[[nodiscard]] static bool over_view() { return getCurrentUI() != getRootUI() || getRootUI() != &automationView; }
+
+	/// @brief A step into the UI over the view, as legacy's side feeds its current UI, then the guest's tick and the
+	///        roots it asked for. The scene's lowering still follows the held buttons and pads, its events dropped.
+	void feed_over_view(const diff::Step& s, uint32_t at_ms) {
+		UI* const ui = getCurrentUI();
+		lowering_->begin_tick(at_ms);
+		switch (s.kind) {
+		case diff::Step::Kind::Button: {
+			session::legacy_hold(s.button, s.down);
+			if (s.button == ButtonId::None || s.button == ButtonId::Play) {
+				break;
+			}
+			const auto [x, y] = session::matrix_xy(s.button);
+			lowering_->on_board_event(
+			    DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, static_cast<int16_t>(s.down ? 255 : 0)}, at_ms);
+			(void)ui->buttonAction(session::legacy_button(s.button), s.down);
+			break;
+		}
+		case diff::Step::Kind::Pad:
+			matrixDriver.padStates[s.x][s.y] = s.down;
+			lowering_->note_live_pad(s.x, s.y, s.down ? 64 : 0);
+			(void)ui->padAction(s.x, s.y, s.down ? 64 : 0);
+			break;
+		case diff::Step::Kind::Encoder:
+			switch (s.encoder) {
+			case EncoderRole::Select:
+				ui->selectEncoderAction(s.detents);
+				break;
+			case EncoderRole::Horizontal:
+				(void)ui->horizontalEncoderAction(s.detents);
+				break;
+			case EncoderRole::Vertical:
+				(void)ui->verticalEncoderAction(s.detents);
+				break;
+			case EncoderRole::GoldLower:
+				ui->modEncoderAction(0, s.detents);
+				break;
+			case EncoderRole::GoldUpper:
+				ui->modEncoderAction(1, s.detents);
+				break;
+			default:
+				break;
+			}
+			break;
+		}
+		deluge::ui::shell::UiEvent dropped{deluge::ui::shell::UiEvent::Kind::AllReleased};
+		while (lowering_->next(dropped)) {}
+		lowering_->end_tick(at_ms);
+		settle_guest();
+	}
+
+	/// @brief The guest's tick (its input waits for it) and the roots it asked for, as legacy's side settles.
+	static void settle_guest() {
+		for (int32_t i = 0; i < 4; ++i) {
+			UI* const ui = getCurrentUI();
+			if (ui == &shellHostUI) {
+				(void)ui->timerCallback();
+			}
+			deluge::gui::shell_host::dispatchRootViewOpens();
+			if (getCurrentUI() == ui) {
+				break;
+			}
+		}
+	}
 
 	/// @brief The owned LEDs the shell left lit on the fake board.
 	[[nodiscard]] std::string scene_owned_leds() const {

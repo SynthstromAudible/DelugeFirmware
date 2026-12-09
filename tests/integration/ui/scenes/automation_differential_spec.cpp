@@ -36,6 +36,7 @@
 #include "project/owner_plugin.h"
 #include "project/param_node.h"
 #include "project/song.h"
+#include "ui/scenes/automation/automation_scene.h"
 
 #include "cppspec.hpp"
 
@@ -487,11 +488,16 @@ const std::vector<Gesture>& gestures() {
 		         .turn(EncoderRole::Select, 1);
 	     }},
 	    {"select_push_menu", 40, 13, kAll, [](K k) { return editor(k).tap(ButtonId::SelectEnc).tap(ButtonId::Back); }},
-	    {"shift_select_push", 41, 13, kAll,
+	    // The settings the global controls push land on the shell the scene is the root of, which the root view's shell
+	    // carries.
+	    {"shift_select_push", 41, 18, kAll,
 	     [](K k) { return editor(k).chord(ButtonId::Shift, ButtonId::SelectEnc).tap(ButtonId::Back); }},
-	    {"menu_view", 11, 13, kClips,
+	    // CLIP on the menu's param seats the view under the menu through the menu's glue, which reaches the scene
+	    // through the root view's members.
+	    {"menu_view", 11, 18, kClips,
 	     [](K) { return menu_view().turn(EncoderRole::Select, 2).pad(4, 3).tap(ButtonId::Back); }},
-	    {"cable_lane_reentry", 8, 13, kSound,
+	    // CLIP out to the clip view and back is the exits' and entries'.
+	    {"cable_lane_reentry", 8, 17, kSound,
 	     [](K) { return Steps{}.pad(kCableX, kCableY).tap(ButtonId::Clip).tap(ButtonId::Clip); }},
 	    // The rename scene is pushed on the shell the scene is the root of, which the root view's shell carries.
 	    {"rename_midi_cc", 180, 18, bit(K::MIDI), [](K k) { return editor(k).shift_pad(11, 5).tap(ButtonId::Back); }},
@@ -702,7 +708,8 @@ std::vector<LedgerCase> fix_cases() {
 		               .task = task});
 	};
 	// The menu's value write over the param editor after a ramped range: the lane's nodes after each write.
-	add("menu_write_over_editor_steps", K::SYNTH, 300, 13,
+	// The menu view reaches the scene through the root view's members.
+	add("menu_write_over_editor_steps", K::SYNTH, 300, 18,
 	    editor(K::SYNTH)
 	        .then(range())
 	        .then(menu_view())
@@ -889,7 +896,7 @@ constexpr int kFirstFixRow = 300;
 constexpr int kLastFixRow = 305;
 
 /// @brief The last task whose cases run against the scene.
-constexpr uint8_t kPortedThrough = 12;
+constexpr uint8_t kPortedThrough = 13;
 
 /// @brief Whether a case runs against the scene: its task has landed, it waits on no other lane, and legacy decides it.
 bool ported(const LedgerCase& lc) {
@@ -900,9 +907,18 @@ bool ported(const LedgerCase& lc) {
 ///        instrument clip lane's `ClipSidebar::rows`: masked in the instrument clip contexts.
 constexpr uint16_t kClipSidebarRow = 125;
 
-/// @brief What a case leaves out of the comparison: an instrument clip's sidebar columns.
+/// @brief The ledger row a CV clip's param editor screen stands for: `next`'s legacy draws it blank for an expression
+///        lane the walk selected, where `main` draws the param's three lines (a01-automation-cv's walk snapshots).
+constexpr uint16_t kCvEditorScreenRow = 218;
+
+/// @brief What a case leaves out of the comparison: an instrument clip's sidebar columns, and a CV clip's screen in a
+///        case whose select turn walks into its param editor.
 diff::Mask mask_of(const LedgerCase& lc) {
 	diff::Mask mask = lc.c.mask;
+	const diff::Step walk_step = editor(K::CV).s.front();
+	if (lc.song == K::CV && std::ranges::find(lc.c.steps, walk_step) != lc.c.steps.end()) {
+		mask.oled_d_row = kCvEditorScreenRow;
+	}
 	if ((bit(lc.song) & kInstrument) != 0 || lc.song == K::KIT_NO_ROW) {
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 			mask.mask_pad(kMute, y, kClipSidebarRow);
@@ -1122,6 +1138,20 @@ void send_learned_cc(uint8_t value) {
 
 // clang-format off
 describe automation_differential("scenes/automation AutomationScene against AutomationView's frames", $ {
+	it("lands a select turn where legacy's walk does, wrapping both ways and entering from nothing selected", _ {
+		using deluge::ui::scenes::automation::walk_index;
+		expect(walk_index(5, 1, 1).value_or(99)).to_equal(size_t{2});
+		expect(walk_index(5, 4, 1).value_or(99)).to_equal(size_t{0});
+		expect(walk_index(5, 0, -1).value_or(99)).to_equal(size_t{4});
+		expect(walk_index(5, 2, -12).value_or(99)).to_equal(size_t{0});
+		expect(walk_index(5, 3, 635).value_or(99)).to_equal(size_t{3});
+		expect(walk_index(5, std::nullopt, 1).value_or(99)).to_equal(size_t{0});
+		expect(walk_index(5, std::nullopt, -1).value_or(99)).to_equal(size_t{4});
+		expect(walk_index(5, std::nullopt, 7).value_or(99)).to_equal(size_t{1});
+		expect(walk_index(0, 0, 1).has_value()).to_be_false();
+		expect(walk_index(5, 2, 0).has_value()).to_be_false();
+	});
+
 	it("plays every case into legacy, stopped and playing, each opening on the view in its context", _ {
 		am::Rig rig{K::SYNTH};
 		am::LegacySide legacy{rig};
@@ -1154,7 +1184,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 
 	it("agrees with legacy's frames on every ported case, stopped and playing, on the scene's own shell", _ {
 		am::Rig rig{K::SYNTH};
-		am::LegacySide legacy{rig, false};
+		am::LegacySide legacy{rig, false, true};
 		am::SceneSide scene{rig, legacy.popups()};
 		size_t ran = 0;
 		for (const bool playing : {false, true}) {
@@ -1278,6 +1308,43 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		session.end_auditions();
 		expect(row_colour()).to_equal(legacy_after, "the same row's colour after");
 		expect(undo_step_filed()).to_equal(legacy_logged, "an undo step filed as legacy files one");
+	});
+
+	// Another drum selected under a kit row's param editor sends the editor back to the overview, the clip's
+	// selection cleared. Legacy's audition on another row selects it; the scene's sidebar that auditions is not this
+	// scene's yet, so its side selects the drum as that audition does.
+	it("goes back to the overview when another drum is selected under the editor, as legacy does", _ {
+		const uint8_t other = note_row(K::KIT, 1);
+		std::string legacy_after;
+		{
+			LegacyRun run{K::KIT};
+			run.feed(editor(K::KIT));
+			expect(run.last.model).to_contain(std::string{" mode=p "}, "legacy's editor");
+			run.feed(Steps{}.pad(kAudition, other));
+			legacy_after = run.last.model;
+		}
+		expect(legacy_after).to_contain(std::string{" mode=o "}, "legacy's overview");
+		expect(legacy_after).to_contain(std::string{" c0=- "}, "legacy clears the clip's selection");
+
+		am::Rig rig{K::KIT};
+		am::LegacySide legacy{rig, false};
+		am::SceneSide scene{rig, legacy.popups()};
+		scene.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		for (const diff::Step& step : editor(K::KIT).s) {
+			scene.feed(step, ++at);
+		}
+		expect(scene.frame(++at).model).to_contain(std::string{" mode=p "}, "the scene's editor");
+		::NoteRow* const row = getCurrentInstrumentClip()->getNoteRowOnScreen(other, currentSong);
+		const bool has_drum = row != nullptr && row->drum != nullptr;
+		expect(has_drum).to_be_true("the other row's drum");
+		if (!has_drum) {
+			return;
+		}
+		static_cast<Kit*>(getCurrentClip()->output)->select_drum(row->drum);
+		const std::string after = scene.frame(++at).model;
+		expect(after).to_contain(std::string{" mode=o "}, "the scene's overview");
+		expect(after).to_contain(std::string{" c0=- "}, "the scene clears the clip's selection");
 	});
 
 	it("names the ledger row and the task each case waits on", _ {

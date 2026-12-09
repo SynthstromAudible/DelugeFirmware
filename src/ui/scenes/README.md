@@ -202,7 +202,7 @@ rest to units it owns by value. A unit is given the context and state per call (
 | `MenuState`, `MenuTick`, `MenuWalkState` | `menu_state.h` | the path, the widgets' state, the tick's observations and the walk's choices, each reset by value |
 | presentation | `menu/present.{h,cpp}` | node text, horizontal columns, notifications, row icons |
 | chains | `chains.{h,cpp}` | the horizontal-menu chains and where a named node lands |
-| `MenuWalk` | `walk.{h,cpp}` | re-rooting, descending, ascending, the range picker, the remembered rows, saved state |
+| `MenuWalk` | `menu/walk.{h,cpp}` | re-rooting, descending, ascending, the range picker, the remembered rows, saved state |
 | surface present | `menu/surface_present.{h,cpp}` | each page kind's present function (the struct its `views::oled::menu_*` view draws, the overlay's pads, the blink's step), and `owned_input`, the claims the draw makes |
 | `ValueSession` | `value_session.{h,cpp}` | loading a leaf's value into the edit storage and committing it |
 | `MenuLearn` | `menu/learn.{h,cpp}` | learn mode, the LEARN button and LED, learn delivery |

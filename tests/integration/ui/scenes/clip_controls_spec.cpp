@@ -48,7 +48,7 @@ struct RecordingScreen final : bind::ClipScreen {
 	bool open_preset_load(TrackKind k) override {
 		return log.add("preset_load:" + std::to_string(static_cast<int>(k))), true;
 	}
-	bool open_menu() override { return log.add("menu"), true; }
+	bool open_menu(bind::MenuOpening /*opening*/) override { return log.add("menu"), true; }
 	void clear_clip() override { log.add("clear"); }
 	void navigate_presets(int8_t offset) override { log.add("presets:" + std::to_string(offset)); }
 	[[nodiscard]] bool selecting_midi_cc() const override { return selecting; }

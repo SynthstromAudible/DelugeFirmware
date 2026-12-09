@@ -76,6 +76,7 @@ void AutomationScene::reset() {
 	x_holding_ = false;
 	restart_blink();
 	pending_entry_.reset();
+	seen_drum_.reset();
 }
 
 std::optional<project::ClipAddress> AutomationScene::clip() const {
@@ -109,6 +110,7 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 	pad_selection_mode_ = false;
 	editor_ = Overview{};
 	restart_blink();
+	seen_drum_.reset();
 	refresh();
 	switch (entry.mode) {
 	case bind::AutomationEntry::Mode::RESUME:
@@ -141,6 +143,16 @@ void AutomationScene::refresh() {
 		sync_timeline();
 	}
 	context_.kind = context_of(context_.owner, arrangement);
+	// Another drum of the same kit clip selected under its row's param editor (an audition on another row): back to
+	// the overview, the clip's selection cleared.
+	const bool kit_row = context_.owner.source == ParamSource::KitRow;
+	const bool another = kit_row && seen_drum_ && seen_drum_->clip_id == context_.owner.clip_id
+	                     && seen_drum_->owner != context_.owner.owner;
+	seen_drum_ = kit_row ? std::optional{context_.owner} : std::nullopt;
+	if (another && mode() == Mode::Param) {
+		to_overview();
+		return;
+	}
 	// A selected param is the param editor's lane, whatever selected it.
 	if (const std::optional<project::ParamTarget> target = f->selected(context_.owner)) {
 		const project::ParamAddress address =
@@ -339,6 +351,9 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 		return context_.kind != ContextKind::Arrangement && mode() != Mode::Note ? handled() : Result::unhandled();
 	case ButtonId::XEnc:
 		return context_.kind == ContextKind::Arrangement ? Result::unhandled() : x_enc_button(on, ctx);
+	case ButtonId::SelectEnc:
+		return context_.kind == ContextKind::Arrangement || mode() == Mode::Note ? Result::unhandled()
+		                                                                         : select_push(on, ctx);
 	case ButtonId::Back:
 		return x_holding_ && context_.kind != ContextKind::Arrangement ? clear_button(on) : Result::unhandled();
 	case ButtonId::ModEnc0:
@@ -380,6 +395,8 @@ Result AutomationScene::turn(const UiEvent& event, const UiContext& ctx) {
 		           : Result::unhandled();
 	case EncoderRole::Vertical:
 		return vertical(event.delta, ctx);
+	case EncoderRole::Select:
+		return context_.kind == ContextKind::Arrangement ? Result::unhandled() : select_turn(event.delta, ctx);
 	default:
 		return Result::unhandled();
 	}

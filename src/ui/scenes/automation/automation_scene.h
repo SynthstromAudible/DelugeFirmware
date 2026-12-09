@@ -26,6 +26,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <variant>
@@ -72,6 +73,11 @@ struct NoteEditor {
 };
 using Editor = std::variant<Overview, ParamEditor, NoteEditor>;
 /// @}
+
+/// @brief Where a select turn of @p offset lands on a walk of @p size params: @p from stepped on, wrapping; from none
+///        (nothing selected, or a param the walk does not hold) a right turn enters at the first, a left one at the
+///        last. None for an empty walk or no turn.
+[[nodiscard]] std::optional<size_t> walk_index(size_t size, std::optional<size_t> from, int32_t offset);
 
 class AutomationScene final : public shell::Scene {
 public:
@@ -179,6 +185,16 @@ private:
 	shell::Result audio_length_without_stretch(int32_t offset);
 	/// @}
 
+	/// @name The select encoder (`automation/walk.cpp`)
+	/// @{
+	/// @brief A select turn: the owner's next param (five on with SHIFT), the pads held or selected kept; a MIDI
+	///        clip's gold knob CC while one is being chosen.
+	shell::Result select_turn(int8_t detents, const shell::UiContext& ctx);
+	/// @brief SELECT's push: the selection cleared and the menu opened; with SHIFT, pad selection ended before the
+	///        settings.
+	shell::Result select_push(bool on, const shell::UiContext& ctx);
+	/// @}
+
 	/// @brief A vertical turn: an instrument clip's key with Y_ENC held, its colours with SHIFT, else its rows.
 	shell::Result vertical(int8_t offset, const shell::UiContext& ctx);
 	/// @brief The rename scene on the MIDI clip's CC the editor shows.
@@ -215,6 +231,8 @@ private:
 	std::optional<uint32_t> blink_anchor_ms_{};
 	uint32_t blink_fired_step_ = UINT32_MAX;
 	std::optional<bind::AutomationEntry> pending_entry_{};
+	/// The kit row the scene last showed: its param editor goes back to the overview when another drum is selected.
+	std::optional<bind::LaneOwner> seen_drum_;
 };
 
 /// @brief The scene the registry holds at `kAutomationSceneKind`.
