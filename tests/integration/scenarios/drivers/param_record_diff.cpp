@@ -56,6 +56,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
+#include "processing/players/player_commands.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -603,7 +604,7 @@ void overriddenAtRecordStartCase(InstrumentClip* clip, ModelStackWithAutoParam* 
 	AudioEngine::audioSampleTimer += 100;
 	lane->autoParam->setCurrentValueInResponseToUserInput(500000000, deluge::bridge::target_of(*lane, std::nullopt),
 	                                                      true, len / 8, true, false);
-	const bool overriding = lane->autoParam->overriding() != 0
+	const bool overriding = deluge::players::playingOverride(*lane->paramCollection, lane->paramId).value_or(false)
 	                        && deluge::modulation::workingCopy(*lane->paramCollection, lane->paramId) == nullptr;
 	const Take beforeTake = takeOf(lane);
 	actionLogger.firstAction[BEFORE] = nullptr;
@@ -712,14 +713,15 @@ void undoWhileOverridingCase(InstrumentClip* clip, ModelStackWithAutoParam* lane
 	recordAt(lane, 300000000, len / 8);
 	actionLogger.closeAction(ActionType::RECORD);
 	actionLogger.revert(BEFORE, false, false);
-	const bool overriding = lane->autoParam->overriding() != 0
+	const bool overriding = deluge::players::playingOverride(*lane->paramCollection, lane->paramId).value_or(false)
 	                        && deluge::modulation::workingCopy(*lane->paramCollection, lane->paramId) == nullptr;
 	deluge::modulation::commitBeforeJob(*currentSong);
 	const bool copied = deluge::modulation::workingCopy(*lane->paramCollection, lane->paramId) != nullptr;
 	std::fprintf(io.err, "undo-while-overriding: %s\n",
 	             !overriding ? "NOT OVERRIDING" : (copied ? "copied again" : "NOT COPIED AGAIN"));
 	probeFailed |= !overriding || !copied;
-	lane->autoParam->cancelOverriding();
+	deluge::players::postPlayed(*lane->paramCollection, lane->paramId,
+	                            deluge::players::PlayerCommand::Kind::CANCEL_OVERRIDES, 0);
 }
 
 // Clip lanes recorded under RecordingMode::NORMAL: a synth's patched param, a kit row's, a MIDI CC, an MPE lane and a

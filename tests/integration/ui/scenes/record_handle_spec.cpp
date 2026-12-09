@@ -10,6 +10,7 @@
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/param.h"
 #include "playback/playback_handler.h"
+#include "processing/players/player_commands.h"
 #include "processing/sound/sound_instrument.h"
 
 #include <optional>
@@ -106,7 +107,8 @@ describe record_handle("a working copy's handle", ${
 			}
 			expect(found).to_be_true();
 			playbackHandler.recording = RecordingMode::OFF;
-			lane->auto_param->cancelOverriding(); // the recorded write latched the lane
+			deluge::players::postPlayed(*lane->collection, lane->param_id,
+			                            deluge::players::PlayerCommand::Kind::CANCEL_OVERRIDES, 0); // the write latched it
 			wc::releaseWorkingCopies();
 			(void)wc::takeEndedSinceLastAsked(); // no later commit takes the release for a take's end
 			f.clip->activeIfNoSolo = savedActive;

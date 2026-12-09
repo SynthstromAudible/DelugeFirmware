@@ -6701,19 +6701,13 @@ void midiClipCCsTarget(Song* song) {
 		check(deluge::output_trace::midi.count - sentBefore == (song->isOutputActiveInArrangement(&midi) ? 1u : 0u),
 		      "midi-clip-ccs: one CC sent for one edit");
 		check(players::shownValue(*lane) == value, "midi-clip-ccs: the player plays the edit");
-		// Released (a launch of another clip), the CC set's manager cursor holds what played: a later launch's seek
-		// compares against it to decide which CCs to send, as next's cursor, which the manager stepped, did
-		// (the cursor made stale, as a device's is once the player steps the lane and no manager does)
+		// Released (a launch of another clip), then bound again by the walk
 		block();
-		const int32_t played = midi.clip_player().played(*ccs, 74).value_or(value);
 		{
 			AudioExcludedSection section;
-			lane->autoParam->setPlayed(played ^ 0x1000);
 			midi.clip_player().unbind();
 		}
-		check(lane->autoParam->play_state().value == played,
-		      "midi-clip-ccs: a released CC block leaves its manager cursor where it played");
-		ccs->noteSetChanged(); // the walk binds it again
+		ccs->noteSetChanged();
 		block();
 		actionLogger.deleteAllLogs();
 		return;
@@ -7049,6 +7043,64 @@ void overrideCarriesValueTarget(Song* song) {
 		}
 		deluge::modulation::markLanesChanged(collection);
 		deluge::modulation::publishDirtyLanes(true);
+		synth.bindPlayer();
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
+// A cable added to a playing sound, then given a depth: the player plays the depth from the next block (P5-4a2c2b,
+// Review Focus 4: the edit writes the model and posts the value; no cursor carries it).
+void newCableDepthPlaysTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target new-cable-depth-plays\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr
+		    || output->getActiveClip()->type != ClipType::INSTRUMENT) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		auto* clip = static_cast<InstrumentClip*>(output->getActiveClip());
+		PatchCableSet& cables = *clip->paramManager.getPatchCableSet();
+		const deluge::synth::CableTarget cutoff = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
+		if (cables.records().find(PatchSource::Random, cutoff).has_value()) {
+			continue;
+		}
+		synth.bindPlayer();
+		if (!synth.player().plays(clip->paramManager)) {
+			continue;
+		}
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
+		ModelStackWithThreeMainThings* owner = setupModelStackWithThreeMainThingsButNoNoteRow(
+		    memory, song, deluge::model::owner_of(*output), clip, &clip->paramManager);
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::EditCable add =
+		    deluge::edits::EditCable::add(owner, {PatchSource::Random, cutoff, deluge::synth::CablePolarity::Bipolar});
+		if (deluge::edits::apply(ctx, add) != Error::NONE) {
+			continue;
+		}
+		// The cable's runtime index (the player's), and its lane by param id
+		const int32_t at = cables.getPatchCableIndex(PatchSource::Random, cutoff);
+		ModelStackWithAutoParam* lane = cables.getAutoParamFromId(
+		    owner->addParamCollectionAndId(&cables, clip->paramManager.getPatchCableSetSummary(),
+		                                   PatchCableSet::getParamId(cutoff, PatchSource::Random)),
+		    false);
+		const std::optional<deluge::project::ParamAddress> address =
+		    lane != nullptr && at != 255 ? deluge::edits::addressFor(*lane) : std::nullopt;
+		if (address) {
+			constexpr int32_t kDepth = 0x2345678;
+			deluge::edits::SetParamValue edit{*address, kDepth, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+			(void)deluge::edits::apply(ctx, edit);
+			std::fprintf(io.out, "LEG-RAN new-cable-depth-plays\n");
+			check(cables.docForParam(at)->current_value == kDepth, "new-cable-depth-plays: the depth is the model's");
+			{
+				AudioExcludedSection section;
+				players::playBlock(*song);
+			}
+			check(synth.player().depth(at) == kDepth, "new-cable-depth-plays: the player plays it from the next block");
+		}
+		actionLogger.revert(BEFORE, false, false);
+		actionLogger.revert(BEFORE, false, false);
 		synth.bindPlayer();
 		actionLogger.deleteAllLogs();
 		return;
@@ -7474,8 +7526,7 @@ void playerReactionTarget(Song* song) {
 	}
 }
 
-// The value shown is the one that plays: a playing set's from its player (whatever its manager holds), a set no
-// player plays from its manager.
+// The value shown is the one that plays: a playing set's from its player, a set no player plays from its model.
 void playerShownTarget(Song* song) {
 	namespace players = deluge::players;
 	std::fprintf(io.out, "# target player-shown\n");
@@ -7491,13 +7542,10 @@ void playerShownTarget(Song* song) {
 		                                    memory, song, deluge::model::owner_of(synth), output->getActiveClip(),
 		                                    &output->getActiveClip()->paramManager)
 		                                    ->getPatchedAutoParamFromId(kKey);
-		const int32_t held = deluge::players::shownValue(*lane);
-		lane->autoParam->setPlayed(synth.player().patched(kKey) ^ 0x2468);
 		check(players::shownValue(*lane) == synth.player().patched(kKey),
 		      "player-shown: a playing set shows its player");
 		check(players::shownValue(*lane->paramCollection, kKey) == synth.player().patched(kKey),
 		      "player-shown: by collection too");
-		lane->autoParam->setPlayed(held);
 		break;
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -7687,9 +7735,6 @@ void unplayedClipShowsLaneTarget(Song* song) {
 		clip->lastProcessedPos = pos;
 		synth.bindPlayer();      // played there
 		synth.player().unbind(); // and no longer
-		patched.params[key].setPlayed(deluge::project::getValueAtPos(deluge::project::LaneView::of(lane),
-		                                                             static_cast<uint32_t>(pos), length, false)
-		                              ^ 0x01234567); // a cursor no step moved
 		const int32_t expected = deluge::project::getValueAtPos(deluge::project::LaneView::of(lane),
 		                                                        static_cast<uint32_t>(pos), length, false);
 		check(players::shownValue(patched, key) == expected,
@@ -9081,6 +9126,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	laneChangedTarget(song);
 	regionOutsidePlayheadTarget(song);
 	overrideCarriesValueTarget(song);
+	newCableDepthPlaysTarget(song);
 	fallbackReadsModelTarget(song);
 	ccBindTakesModelBaseTarget(song);
 	previewLevelsFromBasesTarget(song);

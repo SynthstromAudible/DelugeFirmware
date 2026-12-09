@@ -26,6 +26,7 @@ LEGS = (
     "preview-levels-from-bases",
     "stutter-end-posts-base",
     "delete-empties-lane",
+    "new-cable-depth-plays",
 )
 
 

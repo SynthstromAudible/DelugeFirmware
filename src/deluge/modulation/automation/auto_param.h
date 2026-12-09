@@ -185,11 +185,8 @@ public:
 	inline int32_t getCurrentValue() const { return play_.value; }
 	void notifyPingpongOccurred();
 
-	/// @brief Write @p lane's base (the model's value) and play it: edits, file reads, setup defaults.
-	void setBase(deluge::project::DocAutoParam& lane, int32_t value) {
-		deluge::project::set_base(lane, value);
-		play_.value = value;
-	}
+	/// @brief Write @p lane's base (the model's value): edits, file reads, setup defaults.
+	void setBase(deluge::project::DocAutoParam& lane, int32_t value) { deluge::project::set_base(lane, value); }
 	/// @brief Play @p lane's base: the cursor projected from the model after a read or a rebuild.
 	void playBase(const deluge::project::DocAutoParam& lane) { play_.value = lane.current_value; }
 	/// @brief Play @p value without touching the base: a transient effect (stutter, a sample preview's adopted
@@ -203,9 +200,9 @@ public:
 
 	/// @brief Stop overriding the lane, and latching. The render's cursor state: see stopInterpolating().
 	void cancelOverriding();
-	/// @brief Override the lane from now, after a value set by hand while it plays: the render holds the value for a
-	///        moment before following the lane again. The render's cursor state: see stopInterpolating(). While
-	///        recording, the latch may write the lane as it drifts back, so its working copy is made.
+	/// @brief Ready the lane for an override from now, after a value set by hand while it plays (the player holds the
+	///        value for a moment before following the lane again): while recording, the latch may write the lane as it
+	///        drifts back, so its working copy is made.
 	/// @param lane This param's lane.
 	void overrideFromNow(const deluge::bridge::LaneTarget& lane);
 	/// @brief Stop interpolating. The render's cursor state, which it writes as it plays: the interaction tier writes
