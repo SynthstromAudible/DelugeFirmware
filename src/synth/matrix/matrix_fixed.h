@@ -21,7 +21,7 @@
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "synth/matrix/descriptors.h"
-#include "synth/matrix/param_functions.h" // getFinalParameterValueExpWithDumbEnvelopeHack
+#include "synth/matrix/param_functions.h" // final_parameter_value_exp_with_dumb_envelope_hack
 #include "synth/modulation/cable_depth.h" // apply_range
 
 #include <argon.hpp>
@@ -68,13 +68,13 @@ struct MatrixFixed {
 	[[gnu::always_inline]] static Source convert(Conversion conversion, Source value) {
 		constexpr Source kHalf = halve_floor(Source::max());
 		switch (conversion) {
-		case Conversion::AS_IS:
+		case Conversion::AsIs:
 			return value;
-		case Conversion::UNIPOLAR: // half the bipolar value, rounded toward zero, centred one LSB under a half
+		case Conversion::Unipolar: // half the bipolar value, rounded toward zero, centred one LSB under a half
 			return add_wrap(halve_toward_zero(value), kHalf);
-		case Conversion::AFTERTOUCH_BIPOLAR: // the unipolar value centred and doubled, wrapping
+		case Conversion::AftertouchBipolar: // the unipolar value centred and doubled, wrapping
 			return scale_shl_wrap<1>(sub_wrap(value, kHalf));
-		case Conversion::AFTERTOUCH_DEPTH: // the same about the true half
+		case Conversion::AftertouchDepth: // the same about the true half
 			return scale_shl_wrap<1>(sub_wrap(value, q<31>(0.5)));
 		}
 		return value;
@@ -82,7 +82,7 @@ struct MatrixFixed {
 
 	/// A cable's depth, shaped by @p mode.
 	[[gnu::always_inline]] static Depth depth(DepthMode mode, Depth d) {
-		if (mode == DepthMode::PLAIN) {
+		if (mode == DepthMode::Plain) {
 			return d;
 		}
 		// The depth squared to Q29, its sign kept: raw, an integer product of the two truncated factors
@@ -92,10 +92,10 @@ struct MatrixFixed {
 		}
 		// The square's word is the shaped depth, as modified_depth's (cable_depth.h)
 		const auto squared = Q<29>::from_raw(output);
-		if (mode == DepthMode::SQUARED_PITCH_VELOCITY) { // times 2/3
+		if (mode == DepthMode::SquaredPitchVelocity) { // times 2/3
 			return dsp::reinterpret_bits<Depth>(mul_r_as_wrap<Q<29>>(squared, q<31>(2.0 / 3.0)));
 		}
-		if (mode == DepthMode::SQUARED_PITCH_OTHER) { // times 1/√2
+		if (mode == DepthMode::SquaredPitchOther) { // times 1/√2
 			return dsp::reinterpret_bits<Depth>(mul_r_as_wrap<Q<29>>(squared, q<31>(1.0 / std::numbers::sqrt2)));
 		}
 		return dsp::reinterpret_bits<Depth>(squared);
@@ -151,7 +151,7 @@ struct MatrixFixed {
 		case CurveKind::EXPONENTIAL:
 		case CurveKind::EXPONENTIAL_INVERTED:
 		case CurveKind::RELEASE_TABLE:
-			return getFinalParameterValueExpWithDumbEnvelopeHack(neutral, combination, p);
+			return final_parameter_value_exp_with_dumb_envelope_hack(neutral, combination, p);
 		}
 		return combination.raw();
 	}

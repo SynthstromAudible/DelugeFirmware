@@ -224,17 +224,6 @@ src/serialization/semver.h	readability-identifier-naming	6
 src/serialization/value.h	house-enumerator-case	3
 src/serialization/value.h	readability-identifier-naming	8
 src/serialization/write_json.cpp	modernize-avoid-c-arrays	1
-src/synth/matrix/descriptors.h	house-enumerator-case	6
-src/synth/matrix/descriptors.h	readability-identifier-naming	5
-src/synth/matrix/param_functions.h	readability-identifier-naming	1
-src/synth/matrix_float/descriptors.h	house-enumerator-case	7
-src/synth/matrix_float/descriptors.h	readability-identifier-naming	18
-src/synth/matrix_float/envelope.h	house-enumerator-case	4
-src/synth/matrix_float/envelope.h	readability-identifier-naming	2
-src/synth/matrix_float/lfo.h	house-enumerator-case	11
-src/synth/matrix_float/lfo.h	readability-identifier-naming	2
-src/synth/matrix_float/program.h	house-enumerator-case	1
-src/synth/matrix_float/program.h	readability-identifier-naming	6
 src/ui/gfx/contract.h	cppcoreguidelines-macro-usage	1
 src/ui/gfx/grid/exp_table.cpp	modernize-avoid-c-arrays	1
 src/ui/gfx/grid/exp_table.h	modernize-avoid-c-arrays	1

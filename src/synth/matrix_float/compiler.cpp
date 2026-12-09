@@ -42,17 +42,17 @@ struct Layer {
 	[[nodiscard]] std::pair<int, CompileError> reached(const Cable& cable) const {
 		if (!cable.to_depth) {
 			const int d = dest_index(cable.target);
-			return {d, d < 0 ? CompileError::UNKNOWN_TARGET : CompileError::NONE};
+			return {d, d < 0 ? CompileError::UnknownTarget : CompileError::None};
 		}
 		if (cable.target >= kDepthSlots || slot_cable[cable.target] < 0) {
-			return {-1, CompileError::UNKNOWN_TARGET};
+			return {-1, CompileError::UnknownTarget};
 		}
 		const Cable& controlled = cables[slot_cable[cable.target]];
 		if (controlled.to_depth) {
-			return {-1, CompileError::DEPTH_ON_DEPTH};
+			return {-1, CompileError::DepthOnDepth};
 		}
 		const int d = dest_index(controlled.target);
-		return {d, d < 0 ? CompileError::UNKNOWN_TARGET : CompileError::NONE};
+		return {d, d < 0 ? CompileError::UnknownTarget : CompileError::None};
 	}
 };
 
@@ -62,28 +62,28 @@ CompileError check_slots(Layer& layer) {
 	for (std::size_t c = 0; c < layer.cables.size(); ++c) {
 		const uint8_t slot = layer.cables[c].slot;
 		if (slot >= kDepthSlots) {
-			return CompileError::SLOT_RANGE;
+			return CompileError::SlotRange;
 		}
 		if (layer.slot_cable[slot] >= 0) {
-			return CompileError::SLOT_TWICE;
+			return CompileError::SlotTwice;
 		}
 		layer.slot_cable[slot] = static_cast<int>(c);
 	}
-	return CompileError::NONE;
+	return CompileError::None;
 }
 
 /// Each cable reaching a destination, a layer destination by a layer source alone.
 CompileError check_targets(const Layer& layer, const ModulatorScopes& scopes) {
 	for (const Cable& cable : layer.cables) {
 		const auto [d, error] = layer.reached(cable);
-		if (error != CompileError::NONE) {
+		if (error != CompileError::None) {
 			return error;
 		}
 		if (layer.dests[d].scope == ModScope::Layer && is_part_source(cable.source, scopes)) {
-			return CompileError::PART_SOURCE_ON_LAYER;
+			return CompileError::PartSourceOnLayer;
 		}
 	}
-	return CompileError::NONE;
+	return CompileError::None;
 }
 
 /// @p cable into @p pass at @p at, reaching @p target.
@@ -95,7 +95,7 @@ void put(Program::Pass& pass, std::size_t at, const Cable& cable, uint8_t target
 	pass.invert[at] = cable.invert;
 	pass.bipolar[at] = native_bipolar(cable.source);
 	pass.bipolar_shaped[at] =
-	    cable.polarity == Polarity::BIPOLAR || (cable.polarity == Polarity::AS_IS && native_bipolar(cable.source));
+	    cable.polarity == Polarity::Bipolar || (cable.polarity == Polarity::AsIs && native_bipolar(cable.source));
 	pass.exponent[at] = curve_exponent(cable.curve);
 }
 
@@ -133,11 +133,11 @@ void mark_pooled(const ModulatorScopes& scopes, Program& out) {
 	int env1_cables = 0;
 	for (std::size_t c = pass.num_depth; c < pass.num_depth + pass.num_param; ++c) {
 		const auto s = static_cast<Source>(pass.source[c]);
-		if (!out.dests[pass.target[c]].pool_gain || s != Source::ENV_1) {
+		if (!out.dests[pass.target[c]].pool_gain || s != Source::Env1) {
 			continue;
 		}
 		++env1_cables;
-		const bool plain = pass.polarity[c] != Polarity::BIPOLAR && !pass.invert[c] && pass.exponent[c] == 1.f;
+		const bool plain = pass.polarity[c] != Polarity::Bipolar && !pass.invert[c] && pass.exponent[c] == 1.f;
 		if (plain && scopes.envs[0] == ModScope::Part) {
 			candidate = static_cast<int>(c);
 		}
@@ -151,7 +151,7 @@ void mark_pooled(const ModulatorScopes& scopes, Program& out) {
 		bool slot_reached = false;
 		for (const Program::Pass& p : out.pass) {
 			for (std::size_t c = 0; c < p.num_depth + p.num_param; ++c) {
-				env1_reads += static_cast<Source>(p.source[c]) == Source::ENV_1 ? 1 : 0;
+				env1_reads += static_cast<Source>(p.source[c]) == Source::Env1 ? 1 : 0;
 				slot_reached = slot_reached || (c < p.num_depth && p.target[c] == out.pooled_slot);
 			}
 		}
@@ -161,9 +161,9 @@ void mark_pooled(const ModulatorScopes& scopes, Program& out) {
 		for (std::size_t c = p.num_depth; c < p.num_depth + p.num_param; ++c) {
 			const auto s = std::to_underlying(static_cast<Source>(p.source[c]));
 			const bool pooled = &p == &pass && static_cast<int>(c) == out.pooled;
-			if (out.dests[p.target[c]].pool_gain && !pooled && s >= std::to_underlying(Source::ENV_1)
-			    && s <= std::to_underlying(Source::ENV_4)) {
-				out.gain_envs |= static_cast<uint8_t>(1U << (s - std::to_underlying(Source::ENV_1)));
+			if (out.dests[p.target[c]].pool_gain && !pooled && s >= std::to_underlying(Source::Env1)
+			    && s <= std::to_underlying(Source::Env4)) {
+				out.gain_envs |= static_cast<uint8_t>(1U << (s - std::to_underlying(Source::Env1)));
 			}
 		}
 	}
@@ -173,11 +173,11 @@ void mark_pooled(const ModulatorScopes& scopes, Program& out) {
 
 bool is_part_source(Source source, const ModulatorScopes& scopes) {
 	const auto s = std::to_underlying(source);
-	if (s >= std::to_underlying(Source::LFO_1) && s <= std::to_underlying(Source::LFO_4)) {
-		return scopes.lfos[s - std::to_underlying(Source::LFO_1)] == ModScope::Part;
+	if (s >= std::to_underlying(Source::Lfo1) && s <= std::to_underlying(Source::Lfo4)) {
+		return scopes.lfos[s - std::to_underlying(Source::Lfo1)] == ModScope::Part;
 	}
-	if (s >= std::to_underlying(Source::ENV_1) && s <= std::to_underlying(Source::ENV_4)) {
-		return scopes.envs[s - std::to_underlying(Source::ENV_1)] == ModScope::Part;
+	if (s >= std::to_underlying(Source::Env1) && s <= std::to_underlying(Source::Env4)) {
+		return scopes.envs[s - std::to_underlying(Source::Env1)] == ModScope::Part;
 	}
 	return part_source(source);
 }
@@ -186,14 +186,14 @@ CompileError compile(std::span<const Cable> cables, std::span<const Destination>
                      Program& out) {
 	out = Program{};
 	if (cables.size() > kMaxCables || dests.size() > kMaxDestinations) {
-		return CompileError::TOO_MANY;
+		return CompileError::TooMany;
 	}
 	Layer layer{.cables = cables, .dests = dests};
 	CompileError error = check_slots(layer);
-	if (error == CompileError::NONE) {
+	if (error == CompileError::None) {
 		error = check_targets(layer, scopes);
 	}
-	if (error != CompileError::NONE) {
+	if (error != CompileError::None) {
 		return error;
 	}
 	out.num_dests = static_cast<uint8_t>(dests.size());
@@ -203,7 +203,7 @@ CompileError compile(std::span<const Cable> cables, std::span<const Destination>
 	}
 	place(layer, out);
 	mark_pooled(scopes, out);
-	return CompileError::NONE;
+	return CompileError::None;
 }
 
 } // namespace deluge::synth::matrix_float

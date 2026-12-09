@@ -64,14 +64,14 @@ uint32_t digest() {
 // clang-format off
 describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
 	it("gives each lane of a bank of four what it gives alone, every shape, bit for bit", _ {
-		const std::array<mf::LfoSettings, 4> first{{{.shape = LfoShape::SINE},
-		                                            {.shape = LfoShape::TRIANGLE, .phase = 0.3f},
-		                                            {.shape = LfoShape::WARBLER},
-		                                            {.shape = LfoShape::SAMPLE_AND_HOLD, .phase = 0.9f}}};
-		const std::array<mf::LfoSettings, 4> second{{{.shape = LfoShape::SQUARE, .phase = 0.1f},
-		                                             {.shape = LfoShape::SAW},
-		                                             {.shape = LfoShape::RANDOM_WALK},
-		                                             {.shape = LfoShape::SINE, .phase = 0.7f}}};
+		const std::array<mf::LfoSettings, 4> first{{{.shape = LfoShape::Sine},
+		                                            {.shape = LfoShape::Triangle, .phase = 0.3f},
+		                                            {.shape = LfoShape::Warbler},
+		                                            {.shape = LfoShape::SampleAndHold, .phase = 0.9f}}};
+		const std::array<mf::LfoSettings, 4> second{{{.shape = LfoShape::Square, .phase = 0.1f},
+		                                             {.shape = LfoShape::Saw},
+		                                             {.shape = LfoShape::RandomWalk},
+		                                             {.shape = LfoShape::Sine, .phase = 0.7f}}};
 		std::size_t differ = 0;
 		for (const auto& set : {first, second}) {
 			mf::LfoBank<deluge::dsp::Pack<f32, 4>> bank;
@@ -97,8 +97,8 @@ describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
 
 	it("gives each part of a one-LFO bank what it gives alone, every shape, bit for bit", _ {
 		std::size_t differ = 0;
-		for (const LfoShape shape : {LfoShape::SINE, LfoShape::TRIANGLE, LfoShape::SQUARE, LfoShape::SAW,
-		                             LfoShape::SAMPLE_AND_HOLD, LfoShape::RANDOM_WALK, LfoShape::WARBLER}) {
+		for (const LfoShape shape : {LfoShape::Sine, LfoShape::Triangle, LfoShape::Square, LfoShape::Saw,
+		                             LfoShape::SampleAndHold, LfoShape::RandomWalk, LfoShape::Warbler}) {
 			const mf::LfoSettings s{.shape = shape, .phase = 0.2f};
 			mf::LfoBank<deluge::dsp::Pack<f32, 4>> parts;
 			std::array<mf::LfoState, 4> alone{};
@@ -120,16 +120,16 @@ describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
 	});
 
 	it("draws each periodic shape from its phase", _ {
-		expect(at(LfoShape::SINE, 0.f)).to_equal(0.f);
-		expect(at(LfoShape::SINE, 0.25f)).to_be_within(1e-6f).of(1.f);
-		expect(at(LfoShape::TRIANGLE, 0.f)).to_equal(0.f);
-		expect(at(LfoShape::TRIANGLE, 0.25f)).to_equal(1.f);
-		expect(at(LfoShape::TRIANGLE, 0.5f)).to_equal(0.f);
-		expect(at(LfoShape::TRIANGLE, 0.75f)).to_equal(-1.f);
-		expect(at(LfoShape::SQUARE, 0.25f)).to_equal(1.f);
-		expect(at(LfoShape::SQUARE, 0.75f)).to_equal(-1.f);
-		expect(at(LfoShape::SAW, 0.f)).to_equal(-1.f);
-		expect(at(LfoShape::SAW, 0.5f)).to_equal(0.f);
+		expect(at(LfoShape::Sine, 0.f)).to_equal(0.f);
+		expect(at(LfoShape::Sine, 0.25f)).to_be_within(1e-6f).of(1.f);
+		expect(at(LfoShape::Triangle, 0.f)).to_equal(0.f);
+		expect(at(LfoShape::Triangle, 0.25f)).to_equal(1.f);
+		expect(at(LfoShape::Triangle, 0.5f)).to_equal(0.f);
+		expect(at(LfoShape::Triangle, 0.75f)).to_equal(-1.f);
+		expect(at(LfoShape::Square, 0.25f)).to_equal(1.f);
+		expect(at(LfoShape::Square, 0.75f)).to_equal(-1.f);
+		expect(at(LfoShape::Saw, 0.f)).to_equal(-1.f);
+		expect(at(LfoShape::Saw, 0.5f)).to_equal(0.f);
 	});
 	it("runs a free LFO at its rate", _ {
 		const mf::LfoSettings s{};
@@ -144,8 +144,8 @@ describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
 	it("takes a synced rate from the tempo, straight, triplet or dotted", _ {
 		const mf::Clock clock{.tempo = 120.f, .valid = true};
 		expect(mf::lfo_hz({.sync = LfoSync::D4}, 0.1f, clock)).to_equal(2.f);
-		expect(mf::lfo_hz({.sync = LfoSync::D4, .feel = mf::LfoFeel::TRIPLET}, 0.1f, clock)).to_be_within(1e-6f).of(3.f);
-		expect(mf::lfo_hz({.sync = LfoSync::D4, .feel = mf::LfoFeel::DOTTED}, 0.1f, clock)).to_be_within(1e-6f).of(4.f / 3.f);
+		expect(mf::lfo_hz({.sync = LfoSync::D4, .feel = mf::LfoFeel::Triplet}, 0.1f, clock)).to_be_within(1e-6f).of(3.f);
+		expect(mf::lfo_hz({.sync = LfoSync::D4, .feel = mf::LfoFeel::Dotted}, 0.1f, clock)).to_be_within(1e-6f).of(4.f / 3.f);
 		expect(mf::lfo_hz({.sync = LfoSync::D1}, 0.1f, clock)).to_equal(0.5f);
 		expect(mf::lfo_hz({.sync = LfoSync::D4}, 0.1f, {})).to_equal(2.f); // no clock: 120 BPM
 		expect(mf::lfo_hz({}, 0.3f, clock)).to_equal(0.3f);
@@ -161,11 +161,11 @@ describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
 		mf::lfo_advance(s, state, 2.f, 11025, kRate, {.tempo = 120.f, .beat = 3.0, .playing = false, .valid = true});
 		expect(state.phase).to_be_within(1e-6f).of(0.75f);
 		// A note-triggered LFO never locks
-		expect(mf::locks_to_beat({.trigger = mf::LfoTrigger::NOTE, .sync = LfoSync::D4},
+		expect(mf::locks_to_beat({.trigger = mf::LfoTrigger::Note, .sync = LfoSync::D4},
 		                         {.playing = true, .valid = true})).to_equal(false);
 	});
 	it("holds a sample through its cycle and takes a new one at the next", _ {
-		const mf::LfoSettings s{.shape = LfoShape::SAMPLE_AND_HOLD};
+		const mf::LfoSettings s{.shape = LfoShape::SampleAndHold};
 		mf::LfoState state;
 		mf::lfo_start(s, state, 99, {});
 		const f32 first = mf::lfo_value(s, state);
@@ -179,10 +179,10 @@ describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
 		expect(mf::lfo_value(s, state)).to_be_less_than(1.f);
 	});
 	it("draws a new sample at each cycle's start, whatever the start phase", _ {
-		const mf::LfoSettings s{.shape = LfoShape::SAMPLE_AND_HOLD};
+		const mf::LfoSettings s{.shape = LfoShape::SampleAndHold};
 		for (const f32 start : {0.f, 0.6f}) {
 			mf::LfoState state;
-			mf::lfo_start(mf::LfoSettings{.shape = LfoShape::SAMPLE_AND_HOLD, .phase = start}, state, 3, {});
+			mf::lfo_start(mf::LfoSettings{.shape = LfoShape::SampleAndHold, .phase = start}, state, 3, {});
 			const f32 first = mf::lfo_value(s, state);
 			const f32 to_end = (1.f - start) - 0.01f;
 			mf::lfo_advance(s, state, 1.f, static_cast<uint32_t>(to_end * kRate), kRate, {}); // just short of the cycle
@@ -192,7 +192,7 @@ describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
 		}
 	});
 	it("locks to a beat before the song's start, and takes a tempo without a beat", _ {
-		const mf::LfoSettings s{.sync = LfoSync::D4, .shape = LfoShape::SAW};
+		const mf::LfoSettings s{.sync = LfoSync::D4, .shape = LfoShape::Saw};
 		mf::LfoState state;
 		mf::lfo_start(s, state, 1, {.tempo = 120.f, .beat = -0.25, .playing = true, .valid = true, .beat_valid = true});
 		expect(state.phase).to_equal(0.75f);
@@ -202,7 +202,7 @@ describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
 		expect(mf::lfo_hz(s, 0.1f, {.tempo = 1e9f, .valid = true})).to_be_less_than(17.f); // a wild tempo clamped
 	});
 	it("eases the warbler into each target, the same at any block length", _ {
-		const mf::LfoSettings s{.shape = LfoShape::WARBLER};
+		const mf::LfoSettings s{.shape = LfoShape::Warbler};
 		mf::LfoState state;
 		mf::lfo_start(s, state, 5, {});
 		mf::lfo_advance(s, state, 1.f, 22050 - 4, kRate, {}); // just short of a half cycle

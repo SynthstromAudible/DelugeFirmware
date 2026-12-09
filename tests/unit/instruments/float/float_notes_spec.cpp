@@ -1,5 +1,5 @@
-// The layer's note sources and its slot program: LAST_NOTE (the latest note a layer started, with its tuning) and
-// LOWEST_HELD_NOTE (its held keys only, keeping the last value when every key lifts), in semitones / 127, so a depth-1
+// The layer's note sources and its slot program: LastNote (the latest note a layer started, with its tuning) and
+// LowestHeldNote (its held keys only, keeping the last value when every key lifts), in semitones / 127, so a depth-1
 // cable onto a 0–127 param gives the note exactly; cables onto a layer's slot params compile into a program of their
 // own, leaving the part program as it was.
 
@@ -74,10 +74,10 @@ constexpr std::array<plugin::FloatParam, 3> kPitchKind{
 // clang-format off
 describe float_notes("a layer's note sources and slot program", ${
 	it("names the note sources and reads them as unipolar layer sources", _ {
-		expect(std::string{mf::kSourceNames[std::to_underlying(mf::Source::LAST_NOTE)]}).to_equal(std::string{"lastNote"});
-		expect(std::string{mf::kSourceNames[std::to_underlying(mf::Source::LOWEST_HELD_NOTE)]}).to_equal(std::string{"lowestNote"});
-		expect(mf::native_bipolar(mf::Source::LAST_NOTE)).to_be_false();
-		expect(mf::part_source(mf::Source::LOWEST_HELD_NOTE)).to_be_false();
+		expect(std::string{mf::kSourceNames[std::to_underlying(mf::Source::LastNote)]}).to_equal(std::string{"lastNote"});
+		expect(std::string{mf::kSourceNames[std::to_underlying(mf::Source::LowestHeldNote)]}).to_equal(std::string{"lowestNote"});
+		expect(mf::native_bipolar(mf::Source::LastNote)).to_be_false();
+		expect(mf::part_source(mf::Source::LowestHeldNote)).to_be_false();
 	});
 
 	it("takes LAST_NOTE from the latest note a layer started, with its tuning, and keeps it when the note ends", _ {
@@ -107,17 +107,17 @@ describe float_notes("a layer's note sources and slot program", ${
 
 	it("gives the note exactly through a depth-1 cable from LAST_NOTE onto a 0–127 param", _ {
 		Direct::State::Layer layer;
-		layer.cables[layer.cable_count++] = {.source = mf::Source::LAST_NOTE, .target = static_cast<uint16_t>(slot_param_id(3, 0)), .slot = 1};
+		layer.cables[layer.cable_count++] = {.source = mf::Source::LastNote, .target = static_cast<uint16_t>(slot_param_id(3, 0)), .slot = 1};
 		const std::array<SlotParams, 1> chain{SlotParams{.slot = 3, .params = kPitchKind}};
 		mf::Program program;
-		expect(compile_slots(layer, chain, program)).to_equal(mf::CompileError::NONE);
+		expect(compile_slots(layer, chain, program)).to_equal(mf::CompileError::None);
 		expect(program.pass[std::to_underlying(mf::ModScope::Layer)].num_param).to_equal(uint8_t{1});
 		std::array<float, mf::kDepthSlots> depths{};
 		depths[1] = 1.f;
 		std::array<float, mf::kMaxDestinations> bases{};
 		for (int note = 0; note < 128; ++note) {
 			mf::Sources sources{};
-			sources[std::to_underlying(mf::Source::LAST_NOTE)] = static_cast<float>(note) / 127.f;
+			sources[std::to_underlying(mf::Source::LastNote)] = static_cast<float>(note) / 127.f;
 			std::array<float, mf::kMaxDestinations> values{};
 			mf::evaluate(program, mf::ModScope::Layer, sources, depths, bases, values);
 			expect(values[0]).to_equal(static_cast<float>(note));
@@ -127,23 +127,23 @@ describe float_notes("a layer's note sources and slot program", ${
 	it("compiles a cable to a slot param into the slot program, the part program unchanged", _ {
 		Direct::State::Layer plain;
 		Direct::State::Layer cabled = plain;
-		cabled.cables[cabled.cable_count++] = {.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(slot_param_id(3, 31)), .slot = 2};
-		cabled.cables[cabled.cable_count++] = {.source = mf::Source::LFO_1, .to_depth = true, .target = 2, .slot = 3};
+		cabled.cables[cabled.cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(slot_param_id(3, 31)), .slot = 2};
+		cabled.cables[cabled.cable_count++] = {.source = mf::Source::Lfo1, .to_depth = true, .target = 2, .slot = 3};
 		mf::Program a;
 		mf::Program b;
-		expect(compile_layer<WarpRow>(plain, a)).to_equal(mf::CompileError::NONE);
-		expect(compile_layer<WarpRow>(cabled, b)).to_equal(mf::CompileError::NONE);
+		expect(compile_layer<WarpRow>(plain, a)).to_equal(mf::CompileError::None);
+		expect(compile_layer<WarpRow>(cabled, b)).to_equal(mf::CompileError::None);
 		expect(same_program(a, b)).to_be_true();
 		const std::array<SlotParams, 1> chain{SlotParams{.slot = 3, .params = kPitchKind}};
 		mf::Program slots;
-		expect(compile_slots(cabled, chain, slots)).to_equal(mf::CompileError::NONE);
+		expect(compile_slots(cabled, chain, slots)).to_equal(mf::CompileError::None);
 		const auto& pass = slots.pass[std::to_underlying(mf::ModScope::Layer)];
 		expect(pass.num_param).to_equal(uint8_t{1});
 		expect(pass.num_depth).to_equal(uint8_t{1});
 		expect(slots.dests[pass.cabled[0]].id).to_equal(static_cast<uint16_t>(slot_param_id(3, 31)));
 		Direct::State::Layer per_note = plain;
-		per_note.cables[per_note.cable_count++] = {.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(slot_param_id(3, 0)), .slot = 2};
-		expect(compile_slots(per_note, chain, slots)).to_equal(mf::CompileError::PART_SOURCE_ON_LAYER);
+		per_note.cables[per_note.cable_count++] = {.source = mf::Source::Velocity, .target = static_cast<uint16_t>(slot_param_id(3, 0)), .slot = 2};
+		expect(compile_slots(per_note, chain, slots)).to_equal(mf::CompileError::PartSourceOnLayer);
 	});
 });
 // clang-format on

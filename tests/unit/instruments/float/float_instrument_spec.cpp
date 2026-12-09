@@ -634,10 +634,10 @@ describe float_instrument("the float instrument", ${
 	it("lets a layer-wide LFO on level shape it, the knob its peak", _ {
 		namespace mf = deluge::synth::matrix_float;
 		const auto st =
-		    with_cables({{.source = mf::Source::LFO_1,
+		    with_cables({{.source = mf::Source::Lfo1,
 		                  .target = static_cast<uint16_t>(kLevelParam),
 		                  .slot = 1,
-		                  .polarity = mf::Polarity::UNIPOLAR}});
+		                  .polarity = mf::Polarity::Unipolar}});
 		Script s;
 		s[0] = {own(kLevelParam, 0.5f), own(kDepthParam + 1, 1.f), own(kLfoRateParam, 20.f), note_on(0, 1, 60)};
 		Script plain;
@@ -661,7 +661,7 @@ describe float_instrument("the float instrument", ${
 		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::Cutoff);
 		Script s;
 		s[0] = {param(WarpParam::Cutoff, 200.f), own(kDepthParam + 1, 0.5f), note_on(0, 1, 60)};
-		const Run r = both(with_cables({{.source = mf::Source::VELOCITY, .target = cutoff, .slot = 1}}), s, 6);
+		const Run r = both(with_cables({{.source = mf::Source::Velocity, .target = cutoff, .slot = 1}}), s, 6);
 		expect(r.paths_differ).to_equal(std::size_t{0});
 		const mf::Space space{.kind = deluge::plugin::ModSpace::Log, .min = 20.f, .max = 20000.f};
 		auto opened = defaults();
@@ -674,7 +674,7 @@ describe float_instrument("the float instrument", ${
 
 	it("moves a macro's destination from the block its value arrives", _ {
 		namespace mf = deluge::synth::matrix_float;
-		const auto st = with_cables({{.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1}});
+		const auto st = with_cables({{.source = mf::Source::Macro1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1}});
 		Script still;
 		still[0] = {param(WarpParam::Cutoff, 200.f), own(kDepthParam + 1, 0.5f), note_on(0, 1, 60)};
 		Script moved = still;
@@ -693,7 +693,7 @@ describe float_instrument("the float instrument", ${
 	it("runs a layer LFO at its rate, which a macro can raise an octave", _ {
 		namespace mf = deluge::synth::matrix_float;
 		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::Cutoff);
-		const mf::Cable lfo{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1};
+		const mf::Cable lfo{.source = mf::Source::Lfo1, .target = cutoff, .slot = 1};
 		const float octave = 1.f / (mf::log2(50.f) - mf::log2(0.01f));
 		Script fast;
 		fast[0] = {param(WarpParam::Cutoff, 800.f), own(kDepthParam + 1, 0.2f), own(kLfoRateParam, 8.f), note_on(0, 1, 60)};
@@ -703,7 +703,7 @@ describe float_instrument("the float instrument", ${
 		Script slow;
 		slow[0] = {param(WarpParam::Cutoff, 800.f), own(kDepthParam + 1, 0.2f), own(kLfoRateParam, 4.f), note_on(0, 1, 60)};
 		const Run a = both(with_cables({lfo}), fast, 60);
-		const Run b = both(with_cables({lfo, {.source = mf::Source::MACRO_1,
+		const Run b = both(with_cables({lfo, {.source = mf::Source::Macro1,
 		                                      .target = static_cast<uint16_t>(kLfoRateParam), .slot = 2}}),
 		                   raised, 60);
 		const Run c = both(with_cables({lfo}), slow, 60);
@@ -719,19 +719,19 @@ describe float_instrument("the float instrument", ${
 		synced_lfos[0].sync = mf::LfoSync::D4;
 		Script s;
 		s[0] = {param(WarpParam::Cutoff, 800.f), own(kDepthParam + 1, 0.2f), note_on(0, 1, 60)};
-		DirectRig synced{with_cables({{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1}}, synced_lfos)};
+		DirectRig synced{with_cables({{.source = mf::Source::Lfo1, .target = cutoff, .slot = 1}}, synced_lfos)};
 		// Half a beat in: a quarter-note LFO locked to the beat is half a cycle on
 		synced.transport = {.tempo = 60.f, .beat = 0.5, .playing = true, .valid = true, .beat_valid = true};
 		auto half_lfos = kDefaultLfos;
 		half_lfos[0].phase = 0.5f;
 		Script free = s;
 		free[0].push_back(own(kLfoRateParam, 1.f));
-		DirectRig half{with_cables({{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1}}, half_lfos)};
-		DirectRig from_zero{with_cables({{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1}})};
+		DirectRig half{with_cables({{.source = mf::Source::Lfo1, .target = cutoff, .slot = 1}}, half_lfos)};
+		DirectRig from_zero{with_cables({{.source = mf::Source::Lfo1, .target = cutoff, .slot = 1}})};
 		Script faster = s;
 		faster[0].push_back(own(kLfoRateParam, 2.f));
 		auto half_two_hz = half_lfos;
-		DirectRig two_hz{with_cables({{.source = mf::Source::LFO_1, .target = cutoff, .slot = 1}}, half_two_hz)};
+		DirectRig two_hz{with_cables({{.source = mf::Source::Lfo1, .target = cutoff, .slot = 1}}, half_two_hz)};
 		const Run a = run(synced, s, 80);
 		const Run b = run(half, free, 80);
 		const Run z = run(from_zero, free, 80);
@@ -743,7 +743,7 @@ describe float_instrument("the float instrument", ${
 
 	it("restarts a part LFO with each note", _ {
 		namespace mf = deluge::synth::matrix_float;
-		const mf::Cable lfo{.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1};
+		const mf::Cable lfo{.source = mf::Source::Lfo2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1};
 		Script first;
 		first[0] = {param(WarpParam::Cutoff, 800.f), own(kEnvParam + 4, 0.005f), own(kDepthParam + 1, 0.3f),
 		            note_on(0, 1, 60)};
@@ -763,8 +763,8 @@ describe float_instrument("the float instrument", ${
 	it("restarts a layer LFO triggered by notes at each new note", _ {
 		namespace mf = deluge::synth::matrix_float;
 		auto lfos = kDefaultLfos;
-		lfos[0].trigger = mf::LfoTrigger::NOTE;
-		const mf::Cable lfo{.source = mf::Source::LFO_1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1};
+		lfos[0].trigger = mf::LfoTrigger::Note;
+		const mf::Cable lfo{.source = mf::Source::Lfo1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1};
 		Script first;
 		first[0] = {param(WarpParam::Cutoff, 800.f), own(kEnvParam + 4, 0.005f), own(kDepthParam + 1, 0.3f),
 		            own(kLfoRateParam, 3.f), note_on(0, 1, 60)};
@@ -784,7 +784,7 @@ describe float_instrument("the float instrument", ${
 	it("opens and closes a note's loudness by an envelope on its gain", _ {
 		namespace mf = deluge::synth::matrix_float;
 		const auto st =
-		    with_cables({{.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kGainParam), .slot = 1}});
+		    with_cables({{.source = mf::Source::Env2, .target = static_cast<uint16_t>(kGainParam), .slot = 1}});
 		Script s;
 		s[0] = {own(kEnvParam + 4, 2.f), own(kDepthParam + 1, 1.f), own(kEnvParam + 5, 0.01f),
 		        own(kEnvParam + 7, 0.05f), own(kEnvParam + 8, 0.3f), own(kEnvParam + 9, 0.02f), note_on(0, 1, 60)};
@@ -802,7 +802,7 @@ describe float_instrument("the float instrument", ${
 	it("reaches a fast attack's peak within its first block", _ {
 		namespace mf = deluge::synth::matrix_float;
 		const auto st =
-		    with_cables({{.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kGainParam), .slot = 1}});
+		    with_cables({{.source = mf::Source::Env2, .target = static_cast<uint16_t>(kGainParam), .slot = 1}});
 		Script s;
 		s[0] = {own(kDepthParam + 1, 1.f), own(kEnvParam + 5, 0.0005f), note_on(0, 1, 60)};
 		Script plain;
@@ -815,7 +815,7 @@ describe float_instrument("the float instrument", ${
 	it("opens a layer-wide envelope on the first note and releases it on the last, legato or not", _ {
 		namespace mf = deluge::synth::matrix_float;
 		for (const bool legato : {false, true}) {
-			auto st = with_cables({{.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kLevelParam), .slot = 1}});
+			auto st = with_cables({{.source = mf::Source::Env2, .target = static_cast<uint16_t>(kLevelParam), .slot = 1}});
 			st.layers[0].envelopes[1] = {.scope = deluge::plugin::ModScope::Layer, .legato = legato};
 			Script s;
 			s[0] = {own(kEnvParam + 4, 2.f), own(kDepthParam + 1, 1.f), own(kEnvParam + 5, 0.005f),
@@ -845,7 +845,7 @@ describe float_instrument("the float instrument", ${
 	it("keeps an envelope running through a new state that keeps its pool", _ {
 		namespace mf = deluge::synth::matrix_float;
 		const auto st =
-		    with_cables({{.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kGainParam), .slot = 1}});
+		    with_cables({{.source = mf::Source::Env2, .target = static_cast<uint16_t>(kGainParam), .slot = 1}});
 		Script s;
 		s[0] = {own(kDepthParam + 1, 1.f), own(kEnvParam + 5, 0.02f), own(kEnvParam + 7, 0.1f), own(kEnvParam + 8, 0.2f),
 		        note_on(0, 1, 60)};
@@ -878,7 +878,7 @@ describe float_instrument("the float instrument", ${
 
 	it("lets velocity lengthen a note's attack from its start", _ {
 		namespace mf = deluge::synth::matrix_float;
-		const auto st = with_cables({{.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(kEnvParam), .slot = 1}});
+		const auto st = with_cables({{.source = mf::Source::Velocity, .target = static_cast<uint16_t>(kEnvParam), .slot = 1}});
 		const auto peak_block = [&](float velocity) {
 			Script s;
 			s[0] = {own(kDepthParam + 1, 0.1f), note_on(0, 1, 60, velocity)};
@@ -921,7 +921,7 @@ describe float_instrument("the float instrument", ${
 	it("ends a note when the block-rate envelope on its gain rests, or at note-off with none", _ {
 		namespace mf = deluge::synth::matrix_float;
 		Direct::State env2 = state_of(routed_sound());
-		env2.layers[0].cables[1] = {.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kGainParam), .slot = 15};
+		env2.layers[0].cables[1] = {.source = mf::Source::Env2, .target = static_cast<uint16_t>(kGainParam), .slot = 15};
 		Direct::State none = state_of(routed_sound());
 		none.layers[0].cable_count = 1;
 		Script s;
@@ -941,7 +941,7 @@ describe float_instrument("the float instrument", ${
 
 	it("keeps a layer-wide envelope running, at its params, through a new state that keeps its pool", _ {
 		namespace mf = deluge::synth::matrix_float;
-		auto st = with_cables({{.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kLevelParam), .slot = 1}});
+		auto st = with_cables({{.source = mf::Source::Env2, .target = static_cast<uint16_t>(kLevelParam), .slot = 1}});
 		st.layers[0].envelopes[1].scope = deluge::plugin::ModScope::Layer;
 		Script s;
 		s[0] = {own(kDepthParam + 1, 1.f), own(kEnvParam + 5, 0.02f), own(kEnvParam + 7, 0.05f), own(kEnvParam + 8, 0.4f),
@@ -963,7 +963,7 @@ describe float_instrument("the float instrument", ${
 		const Run before = run(rig, s, 20);
 		expect(before.ends.size()).to_equal(std::size_t{0});
 		Direct::State ad = state_of(routed_sound());
-		ad.layers[0].envelopes[0].kind = deluge::synth::matrix_float::EnvKind::AD;
+		ad.layers[0].envelopes[0].kind = deluge::synth::matrix_float::EnvKind::Ad;
 		expect(rig.inst.set_state(ad)).to_equal(true);
 		const Run after = run(rig, {}, 10);
 		expect(after.ends.size()).to_equal(std::size_t{1});
@@ -1008,9 +1008,9 @@ describe float_instrument("the float instrument", ${
 	it("runs four notes in one bank as each note alone, lane by lane", _ {
 		namespace mf = deluge::synth::matrix_float;
 		// Per-note modulation that differs by lane: velocity and a part LFO onto the cutoff, ENV 2 onto the gain
-		const auto st = with_cables({{.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1},
-		                             {.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 2},
-		                             {.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(kGainParam), .slot = 3}});
+		const auto st = with_cables({{.source = mf::Source::Velocity, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1},
+		                             {.source = mf::Source::Lfo2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 2},
+		                             {.source = mf::Source::Env2, .target = static_cast<uint16_t>(kGainParam), .slot = 3}});
 		const auto setup = [](Script& s) {
 			s[0] = {param(WarpParam::Cutoff, 600.f), own(kDepthParam + 1, 0.3f), own(kDepthParam + 2, 0.2f),
 			        own(kDepthParam + 3, 1.f), own(kEnvParam + 5, 0.01f), own(kEnvParam + 8, 0.4f)};
@@ -1042,7 +1042,7 @@ describe float_instrument("the float instrument", ${
 
 	it("moves a part LFO through a held note, and restarts it when a new state changes its kind", _ {
 		namespace mf = deluge::synth::matrix_float;
-		const mf::Cable lfo{.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1};
+		const mf::Cable lfo{.source = mf::Source::Lfo2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1};
 		const auto st = with_cables({lfo});
 		const auto at_rate = [&](float hz) {
 			Script s;
@@ -1074,7 +1074,7 @@ describe float_instrument("the float instrument", ${
 
 	it("keeps a layer LFO running through a new state that keeps its pool", _ {
 		namespace mf = deluge::synth::matrix_float;
-		const auto st = with_cables({{.source = mf::Source::LFO_1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1}});
+		const auto st = with_cables({{.source = mf::Source::Lfo1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1}});
 		Script s;
 		s[0] = {param(WarpParam::Cutoff, 800.f), own(kDepthParam + 1, 0.3f), own(kLfoRateParam, 0.7f), note_on(0, 1, 60)};
 		DirectRig plain{st};
@@ -1089,7 +1089,7 @@ describe float_instrument("the float instrument", ${
 
 	it("lets the host modulate a macro and a depth as it modulates any param", _ {
 		namespace mf = deluge::synth::matrix_float;
-		const auto st = with_cables({{.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1}});
+		const auto st = with_cables({{.source = mf::Source::Macro1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1}});
 		Script set;
 		set[0] = {param(WarpParam::Cutoff, 200.f), own(kDepthParam + 1, 0.5f), own(kMacroParam, 0.75f), note_on(0, 1, 60)};
 		Script modulated;
@@ -1106,7 +1106,7 @@ describe float_instrument("the float instrument", ${
 	it("refuses a state with bad cables whether active or not, the state it had kept", _ {
 		namespace mf = deluge::synth::matrix_float;
 		Direct::State bad = state_of(routed_sound());
-		bad.layers[0].cables[0] = {.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(kLfoRateParam), .slot = 0};
+		bad.layers[0].cables[0] = {.source = mf::Source::Velocity, .target = static_cast<uint16_t>(kLfoRateParam), .slot = 0};
 		Direct idle;
 		expect(idle.set_state(bad)).to_equal(false);
 		expect(idle.state().layers[0].cables[0] == kVelocityCable).to_equal(true);
@@ -1136,9 +1136,9 @@ describe float_instrument("the float instrument", ${
 		const uint16_t transpose = static_cast<uint16_t>(WarpParam::Osc2Transpose);
 		Direct::State::Layer layer;
 		layer.engine = routed_sound();
-		layer.cables[1] = {.source = mf::Source::VELOCITY, .target = transpose, .slot = 1};
-		layer.cables[2] = {.source = mf::Source::MACRO_1, .to_depth = true, .target = 1, .slot = 2};
-		layer.cables[3] = {.source = mf::Source::UNISON, .target = transpose, .slot = 3};
+		layer.cables[1] = {.source = mf::Source::Velocity, .target = transpose, .slot = 1};
+		layer.cables[2] = {.source = mf::Source::Macro1, .to_depth = true, .target = 1, .slot = 2};
+		layer.cables[3] = {.source = mf::Source::Unison, .target = transpose, .slot = 3};
 		layer.cable_count = 4;
 		LayerRun<WarpRow> run;
 		LayerMod mod; // a pool's allocation holds it
@@ -1195,12 +1195,12 @@ describe float_instrument("the float instrument", ${
 		namespace mf = deluge::synth::matrix_float;
 		Direct::State st = state_of(routed_sound());
 		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::Cutoff);
-		st.layers[0].cables[1] = {.source = mf::Source::LFO_1, .target = cutoff, .slot = 2,
-		                          .polarity = mf::Polarity::UNIPOLAR, .invert = true, .curve = 0.5f};
-		st.layers[0].cables[2] = {.source = mf::Source::MACRO_1, .to_depth = true, .target = 2, .slot = 3};
+		st.layers[0].cables[1] = {.source = mf::Source::Lfo1, .target = cutoff, .slot = 2,
+		                          .polarity = mf::Polarity::Unipolar, .invert = true, .curve = 0.5f};
+		st.layers[0].cables[2] = {.source = mf::Source::Macro1, .to_depth = true, .target = 2, .slot = 3};
 		st.layers[0].cable_count = 3;
 		st.layers[0].lfos[0] = {.scope = deluge::plugin::ModScope::Layer, .sync = mf::LfoSync::D8,
-		                        .feel = mf::LfoFeel::TRIPLET, .shape = mf::LfoShape::WARBLER, .phase = 0.25f};
+		                        .feel = mf::LfoFeel::Triplet, .shape = mf::LfoShape::Warbler, .phase = 0.25f};
 		const auto value = Direct::encode(st, {});
 		Direct::State back;
 		back.layers[0].cable_count = 0;
@@ -1216,12 +1216,12 @@ describe float_instrument("the float instrument", ${
 	it("round-trips a layer's envelopes by name, and refuses a kind it does not know", _ {
 		namespace mf = deluge::synth::matrix_float;
 		Direct::State st = state_of(routed_sound());
-		const mf::EnvSettings want{.kind = mf::EnvKind::AHD,
+		const mf::EnvSettings want{.kind = mf::EnvKind::Ahd,
 		                           .scope = deluge::plugin::ModScope::Layer,
 		                           .attack_curve = 2.f,
 		                           .decay_curve = 6.f,
 		                           .release_curve = 7.f,
-		                           .retrigger = mf::EnvRetrigger::FROM_ZERO,
+		                           .retrigger = mf::EnvRetrigger::FromZero,
 		                           .legato = true};
 		st.layers[0].envelopes[2] = want;
 		const auto value = Direct::encode(st, {});
@@ -1284,7 +1284,7 @@ describe float_instrument("the float instrument", ${
 				return false;
 			}
 			mf::Program program;
-			return compile_layer<WarpRow>(layer, program) == mf::CompileError::NONE;
+			return compile_layer<WarpRow>(layer, program) == mf::CompileError::None;
 		};
 		expect(takes({cable("lfo1", "cutoff", "depth1")})).to_equal(true);
 		expect(takes({cable("env3", "env1Decay", "depth1")})).to_equal(true);
@@ -1303,7 +1303,7 @@ describe float_instrument("the float instrument", ${
 		expect(takes({cable("velocity", "gain", "depth1")})).to_equal(true);
 		// A whole state with a bad cable is refused
 		Direct::State st = state_of(routed_sound());
-		st.layers[0].cables[0] = {.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(kLfoRateParam), .slot = 0};
+		st.layers[0].cables[0] = {.source = mf::Source::Velocity, .target = static_cast<uint16_t>(kLfoRateParam), .slot = 0};
 		Direct::State back;
 		expect(Direct::decode(Direct::encode(st, {}), back, {}).has_value()).to_equal(false);
 	});

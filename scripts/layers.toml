@@ -83,6 +83,7 @@ path = "storage"
 
 [[directory]]
 path = "synth"
+clean = true
 
 [[directory]]
 path = "ui"

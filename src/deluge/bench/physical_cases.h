@@ -173,7 +173,7 @@ private:
 
 /// @brief deluge.fx.sympathetic at its defaults over the noise stream, a stereo block processed in place: its eight
 /// strings' lines in SDRAM (the Large placement it asks), its scratch on-chip; with @p Glide the root moves every block
-/// (a cabled LOWEST_HELD_NOTE moving), so every string glides. Cycles per frame: the kind's cost_per_sample.
+/// (a cabled LowestHeldNote moving), so every string glides. Cycles per frame: the kind's cost_per_sample.
 template <bool Glide>
 class SympatheticCase {
 public:

@@ -205,7 +205,7 @@ describe float_resonator("the float instrument's resonator layers", ${
 			if (cabled) {
 				auto& layer = st.layers[0];
 				layer.cables[layer.cable_count++] =
-				    mf::Cable{.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(kResonatorDecay), .slot = 1};
+				    mf::Cable{.source = mf::Source::Velocity, .target = static_cast<uint16_t>(kResonatorDecay), .slot = 1};
 			}
 			ResRig rig{st};
 			Script s;
@@ -352,7 +352,7 @@ describe float_resonator("the float instrument's resonator layers", ${
 		Resonant::State st = resonator_state();
 		auto& layer = st.layers[0];
 		layer.cables[layer.cable_count++] =
-		    mf::Cable{.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(kResonatorExciter), .slot = 1};
+		    mf::Cable{.source = mf::Source::Velocity, .target = static_cast<uint16_t>(kResonatorExciter), .slot = 1};
 		expect(rig.inst.set_state(st)).to_equal(false);
 	});
 

@@ -327,7 +327,7 @@ template <class Layer>
 		for (std::size_t p = 0; p < split.part_count; ++p) {
 			if (split.slot[s].slot == split.part[p].slot) {
 				out = {};
-				return mf::CompileError::SLOT_TWICE;
+				return mf::CompileError::SlotTwice;
 			}
 		}
 	}
@@ -648,8 +648,8 @@ template <class R, class Layer>
 		}
 	}
 	mf::Program program;
-	return compile_layer<R>(layer, program) == mf::CompileError::NONE
-	       && compile_slots(layer, program) == mf::CompileError::NONE;
+	return compile_layer<R>(layer, program) == mf::CompileError::None
+	       && compile_slots(layer, program) == mf::CompileError::None;
 }
 
 /// @brief Whether every layer of @p state has cables the matrix takes, its slot program's included.

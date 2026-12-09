@@ -278,8 +278,8 @@ struct LayerRun {
 		for (auto& slot : slot_sent) {
 			slot.fill(std::numeric_limits<float>::quiet_NaN());
 		}
-		return compile_layer<R>(layer, program) == mf::CompileError::NONE
-		       && compile_slots(layer, slots.view(), slot_program) == mf::CompileError::NONE;
+		return compile_layer<R>(layer, program) == mf::CompileError::None
+		       && compile_slots(layer, slots.view(), slot_program) == mf::CompileError::None;
 	}
 
 	/// @brief The slots' values this block (audio tier, after the layer pass): each slot param's value plus the host's
@@ -663,7 +663,7 @@ struct LayerRun {
 
 	/// Whether a cable reads LFO @p k: one no cable reads is neither started nor moved on.
 	[[nodiscard]] bool reads_lfo(std::size_t k) const {
-		return program.reads(static_cast<mf::Source>(std::to_underlying(mf::Source::LFO_1) + k));
+		return program.reads(static_cast<mf::Source>(std::to_underlying(mf::Source::Lfo1) + k));
 	}
 	/// Whether layer envelope @p k runs: a layer-wide one a cable reads.
 	[[nodiscard]] bool layer_envelope_runs(std::size_t k) const {
@@ -671,7 +671,7 @@ struct LayerRun {
 	}
 	/// Whether a cable reads envelope @p k: one no cable reads is neither started nor moved on.
 	[[nodiscard]] bool reads_env(std::size_t k) const {
-		return program.reads(static_cast<mf::Source>(std::to_underlying(mf::Source::ENV_1) + k));
+		return program.reads(static_cast<mf::Source>(std::to_underlying(mf::Source::Env1) + k));
 	}
 	/// Envelope @p k 's program from its params in @p values (by destination).
 	[[nodiscard]] dsp::fp::Program env_program_of(std::size_t k, std::span<const float> values,
@@ -701,8 +701,8 @@ struct LayerRun {
 	                              const mf::Clock& clock, std::size_t held, const NoteMap& notes) {
 		Pass pass;
 		// The layer's note sources, in semitones / 127: a depth-1 cable onto a 0–127 param gives the note
-		pass.sources[std::to_underlying(mf::Source::LAST_NOTE)] = notes.last_note(l) / 127.f;
-		pass.sources[std::to_underlying(mf::Source::LOWEST_HELD_NOTE)] = notes.lowest_held(l) / 127.f;
+		pass.sources[std::to_underlying(mf::Source::LastNote)] = notes.last_note(l) / 127.f;
+		pass.sources[std::to_underlying(mf::Source::LowestHeldNote)] = notes.lowest_held(l) / 127.f;
 		for (std::size_t d = 0; d < program.num_dests; ++d) {
 			const mf::Destination& dest = program.dests[d];
 			const float v = dest.id < kMaxRowParams
@@ -715,7 +715,7 @@ struct LayerRun {
 			pass.depths[k] = std::clamp(values.own[l][2 + k] + values.own_mod[l][2 + k], -1.f, 1.f);
 		}
 		for (std::size_t k = 0; k < 4; ++k) {
-			pass.sources[std::to_underlying(mf::Source::MACRO_1) + k] =
+			pass.sources[std::to_underlying(mf::Source::Macro1) + k] =
 			    std::clamp(values.own[l][18 + k] + values.own_mod[l][18 + k], 0.f, 1.f);
 		}
 		LayerMod& mod = *layer_mod;
@@ -726,7 +726,7 @@ struct LayerRun {
 				continue;
 			}
 			any_layer_lfo = true;
-			if (!mod.started[k] || !(mod.kinds[k] == lfo) || (note_started && lfo.trigger == mf::LfoTrigger::NOTE)) {
+			if (!mod.started[k] || !(mod.kinds[k] == lfo) || (note_started && lfo.trigger == mf::LfoTrigger::Note)) {
 				const uint32_t seed = mf::hash32(static_cast<uint32_t>((l << 8U) | k) ^ (++mod.restarts * 0x9E3779B9U));
 				mf::lfo_start(lfo, mod.lfos, seed, clock, k);
 				mod.kinds[k] = lfo;
@@ -737,7 +737,7 @@ struct LayerRun {
 			const std::array<float, 4> v = mf::lfo_values(lfos, mod.lfos);
 			for (std::size_t k = 0; k < 4; ++k) {
 				if (lfos[k].scope == mf::ModScope::Layer && reads_lfo(k)) {
-					pass.sources[std::to_underlying(mf::Source::LFO_1) + k] = v[k];
+					pass.sources[std::to_underlying(mf::Source::Lfo1) + k] = v[k];
 				}
 			}
 		}
@@ -799,7 +799,7 @@ struct LayerRun {
 		dsp::fp::env_advance<dsp::Pack<float, 4>>(programs, mod.envs, n, release_at);
 		for (std::size_t k = 0; k < 4; ++k) {
 			if (layer_envelope_runs(k)) {
-				pass.sources[std::to_underlying(mf::Source::ENV_1) + k] = mod.envs.level.get(k);
+				pass.sources[std::to_underlying(mf::Source::Env1) + k] = mod.envs.level.get(k);
 			}
 		}
 	}
@@ -850,15 +850,15 @@ struct LayerRun {
 			const PartInput& input = lanes[k].input;
 			const synth::fp::NoteOn& on = input.on;
 			const uint32_t voice = lanes[k].voice;
-			dsp::fp::put_lane(at(mf::Source::VELOCITY), k, on.velocity);
-			dsp::fp::put_lane(at(mf::Source::NOTE), k, std::clamp((on.note - 60.f) / 64.f, -1.f, 1.f));
-			dsp::fp::put_lane(at(mf::Source::MPE_X), k, std::clamp(input.tuning / 48.f, -1.f, 1.f));
-			dsp::fp::put_lane(at(mf::Source::MPE_Y), k, input.brightness);
-			dsp::fp::put_lane(at(mf::Source::MPE_Z), k, input.pressure);
-			dsp::fp::put_lane(at(mf::Source::RANDOM), k,
+			dsp::fp::put_lane(at(mf::Source::Velocity), k, on.velocity);
+			dsp::fp::put_lane(at(mf::Source::Note), k, std::clamp((on.note - 60.f) / 64.f, -1.f, 1.f));
+			dsp::fp::put_lane(at(mf::Source::MpeX), k, std::clamp(input.tuning / 48.f, -1.f, 1.f));
+			dsp::fp::put_lane(at(mf::Source::MpeY), k, input.brightness);
+			dsp::fp::put_lane(at(mf::Source::MpeZ), k, input.pressure);
+			dsp::fp::put_lane(at(mf::Source::Random), k,
 			                  mf::draw(mf::hash32((voice * 0x9E3779B9U) ^ on.unison_part), 0));
 			dsp::fp::put_lane(
-			    at(mf::Source::UNISON), k,
+			    at(mf::Source::Unison), k,
 			    on.unison_count > 1
 			        ? ((2.f * static_cast<float>(on.unison_part)) / static_cast<float>(on.unison_count - 1)) - 1.f
 			        : 0.f);
@@ -888,7 +888,7 @@ struct LayerRun {
 					dsp::fp::put_lane(state.lfo_started[e], k, 1.f);
 				}
 			}
-			sources[std::to_underlying(mf::Source::LFO_1) + e] = mf::lfo_values(lfos[e], state.lfos[e]);
+			sources[std::to_underlying(mf::Source::Lfo1) + e] = mf::lfo_values(lfos[e], state.lfos[e]);
 		}
 	}
 	/// The part LFOs of a bank's lanes on by a block of @p n at each lane's modulated rate.
@@ -945,7 +945,7 @@ struct LayerRun {
 				}
 			}
 			dsp::fp::env_advance<V>(programs, state.envs[e], n, release_at);
-			sources[std::to_underlying(mf::Source::ENV_1) + e] = state.envs[e].level;
+			sources[std::to_underlying(mf::Source::Env1) + e] = state.envs[e].level;
 		}
 	}
 

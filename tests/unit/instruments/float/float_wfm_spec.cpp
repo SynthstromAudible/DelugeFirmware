@@ -159,7 +159,7 @@ describe float_wfm("the float instrument's Wavetable FM layers", ${
 			WarpWfm::State st = wfm_state();
 			if (cabled) {
 				auto& layer = st.layers[0];
-				layer.cables[layer.cable_count++] = mf::Cable{.source = mf::Source::VELOCITY,
+				layer.cables[layer.cable_count++] = mf::Cable{.source = mf::Source::Velocity,
 				                                              .target = static_cast<uint16_t>(kWfmPhaseDepthBase + 6),
 				                                              .slot = 1};
 			}

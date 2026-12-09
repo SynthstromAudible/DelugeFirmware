@@ -31,27 +31,27 @@ namespace deluge::synth::matrix_float {
 
 /// @brief An envelope's stages.
 enum class EnvKind : uint8_t {
-	ADSR, ///< Attack, decay to the sustain level, held while the gate is, release.
-	AD,   ///< Attack, decay to 0; a gate-off is ignored.
-	AHD,  ///< Attack, a hold at 1, decay to 0; a gate-off is ignored.
-	ASR,  ///< Attack, held at 1 while the gate is, release.
+	Adsr, ///< Attack, decay to the sustain level, held while the gate is, release.
+	Ad,   ///< Attack, decay to 0; a gate-off is ignored.
+	Ahd,  ///< Attack, a hold at 1, decay to 0; a gate-off is ignored.
+	Asr,  ///< Attack, held at 1 while the gate is, release.
 };
 /// @brief What a gate-on starts from.
 enum class EnvRetrigger : uint8_t {
-	FROM_LEVEL, ///< The level there is: a retrigger never jumps.
-	FROM_ZERO,  ///< 0.
+	FromLevel, ///< The level there is: a retrigger never jumps.
+	FromZero,  ///< 0.
 };
 inline constexpr std::array<std::string_view, 4> kEnvKindNames{"adsr", "ad", "ahd", "asr"};
 inline constexpr std::array<std::string_view, 2> kEnvRetriggerNames{"level", "zero"};
 
 /// @brief One envelope's kind and settings: a layer holds four.
 struct EnvSettings {
-	EnvKind kind = EnvKind::ADSR;
+	EnvKind kind = EnvKind::Adsr;
 	ModScope scope = ModScope::Part; ///< One per part (gated by its note), or one for the layer (by its held notes).
 	f32 attack_curve = 4.f;          ///< Octaves, as dsp::fp::Curves.
 	f32 decay_curve = 8.f;
 	f32 release_curve = 8.f;
-	EnvRetrigger retrigger = EnvRetrigger::FROM_LEVEL;
+	EnvRetrigger retrigger = EnvRetrigger::FromLevel;
 	bool legato = false; ///< A layer envelope: a note restarts it only when no note was held.
 	bool operator==(const EnvSettings&) const = default;
 };
@@ -76,20 +76,20 @@ struct EnvParams {
 	const f32 r = params.release * sample_rate;
 	dsp::fp::Program p;
 	switch (settings.kind) {
-	case EnvKind::AD:
+	case EnvKind::Ad:
 		p = dsp::fp::ad(a, d, curves);
 		break;
-	case EnvKind::AHD:
+	case EnvKind::Ahd:
 		p = dsp::fp::ahd(a, params.hold * sample_rate, d, curves);
 		break;
-	case EnvKind::ASR:
+	case EnvKind::Asr:
 		p = dsp::fp::asr(a, r, curves);
 		break;
-	case EnvKind::ADSR:
+	case EnvKind::Adsr:
 		p = dsp::fp::adsr(a, d, params.sustain, r, curves);
 		break;
 	}
-	p.restart = settings.retrigger == EnvRetrigger::FROM_ZERO ? 0.f : dsp::fp::kOff;
+	p.restart = settings.retrigger == EnvRetrigger::FromZero ? 0.f : dsp::fp::kOff;
 	return p;
 }
 

@@ -37,16 +37,16 @@
 namespace deluge::synth::matrix_float {
 
 /// @brief An LFO's wave.
-enum class LfoShape : uint8_t { SINE, TRIANGLE, SQUARE, SAW, SAMPLE_AND_HOLD, RANDOM_WALK, WARBLER };
+enum class LfoShape : uint8_t { Sine, Triangle, Square, Saw, SampleAndHold, RandomWalk, Warbler };
 /// @brief When an LFO restarts.
 enum class LfoTrigger : uint8_t {
-	FREE, ///< Never: it runs on.
-	NOTE, ///< At a part's start (a part LFO), or at each new note (a layer LFO).
+	Free, ///< Never: it runs on.
+	Note, ///< At a part's start (a part LFO), or at each new note (a layer LFO).
 };
 /// @brief An LFO's rate: its rate param, or a note division at the tempo.
-enum class LfoSync : uint8_t { FREE, D1, D2, D4, D8, D16, D32 };
+enum class LfoSync : uint8_t { Free, D1, D2, D4, D8, D16, D32 };
 /// @brief A synced division's feel.
-enum class LfoFeel : uint8_t { STRAIGHT, TRIPLET, DOTTED };
+enum class LfoFeel : uint8_t { Straight, Triplet, Dotted };
 
 inline constexpr std::array<std::string_view, 7> kLfoShapeNames{"sine",          "triangle",   "square", "saw",
                                                                 "sampleAndHold", "randomWalk", "warbler"};
@@ -57,10 +57,10 @@ inline constexpr std::array<std::string_view, 3> kLfoFeelNames{"straight", "trip
 /// @brief An LFO's kind.
 struct LfoSettings {
 	ModScope scope = ModScope::Layer;
-	LfoTrigger trigger = LfoTrigger::FREE;
-	LfoSync sync = LfoSync::FREE;
-	LfoFeel feel = LfoFeel::STRAIGHT;
-	LfoShape shape = LfoShape::SINE;
+	LfoTrigger trigger = LfoTrigger::Free;
+	LfoSync sync = LfoSync::Free;
+	LfoFeel feel = LfoFeel::Straight;
+	LfoShape shape = LfoShape::Sine;
 	f32 phase = 0.f; ///< 0 to 1: where a restart begins, and a synced free LFO's offset from the beat.
 	bool operator==(const LfoSettings&) const = default;
 };
@@ -114,11 +114,11 @@ using LfoState = LfoBank<f32>;
 	constexpr std::array<f32, 7> kBeats{0.f, 4.f, 2.f, 1.f, 0.5f, 0.25f, 0.125f};
 	const f32 beats = kBeats[static_cast<std::size_t>(sync)];
 	switch (feel) {
-	case LfoFeel::TRIPLET:
+	case LfoFeel::Triplet:
 		return beats * (2.f / 3.f);
-	case LfoFeel::DOTTED:
+	case LfoFeel::Dotted:
 		return beats * 1.5f;
-	case LfoFeel::STRAIGHT:
+	case LfoFeel::Straight:
 		break;
 	}
 	return beats;
@@ -127,7 +127,7 @@ using LfoState = LfoBank<f32>;
 /// @brief The LFO's rate in Hz: its rate param, or its division at the clock's tempo (120 BPM with no clock).
 [[nodiscard]] inline f32 lfo_hz(const LfoSettings& s, f32 rate_param, const Clock& clock) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	if (s.sync == LfoSync::FREE) {
+	if (s.sync == LfoSync::Free) {
 		return rate_param;
 	}
 	const f32 tempo = clock.valid ? std::clamp(clock.tempo, 1.f, 999.f) : 120.f;
@@ -136,7 +136,7 @@ using LfoState = LfoBank<f32>;
 
 /// @brief Whether the LFO's phase follows the clock's beat: synced, free-running, and the song playing.
 [[nodiscard]] inline bool locks_to_beat(const LfoSettings& s, const Clock& clock) {
-	return s.sync != LfoSync::FREE && s.trigger == LfoTrigger::FREE && clock.valid && clock.beat_valid && clock.playing;
+	return s.sync != LfoSync::Free && s.trigger == LfoTrigger::Free && clock.valid && clock.beat_valid && clock.playing;
 }
 
 namespace detail {
@@ -161,15 +161,15 @@ void move(const LfoSettings& s, LfoBank<V>& b, std::size_t l, f32 cycles) {
 	for (uint32_t h = halves_before; h < halves_after; ++h) {
 		const uint32_t n = dsp::fp::lane_of(b.halves, l) + 1U;
 		dsp::fp::put_lane(b.halves, l, n);
-		if (s.shape == LfoShape::WARBLER) {
+		if (s.shape == LfoShape::Warbler) {
 			dsp::fp::put_lane(b.from, l, dsp::fp::lane_of(b.to, l));
 			dsp::fp::put_lane(b.to, l, draw(dsp::fp::lane_of(b.seed, l), n));
 		}
 		else if (((h + 1U) & 1U) == 0U) { // a whole cycle
-			if (s.shape == LfoShape::SAMPLE_AND_HOLD) {
+			if (s.shape == LfoShape::SampleAndHold) {
 				dsp::fp::put_lane(b.held, l, draw(dsp::fp::lane_of(b.seed, l), n));
 			}
-			else if (s.shape == LfoShape::RANDOM_WALK) {
+			else if (s.shape == LfoShape::RandomWalk) {
 				dsp::fp::put_lane(
 				    b.held, l,
 				    std::clamp(dsp::fp::lane_of(b.held, l) + (0.5f * draw(dsp::fp::lane_of(b.seed, l), n)), -1.f, 1.f));
@@ -205,18 +205,18 @@ template <class V>
 template <class V>
 [[nodiscard]] f32 pick(LfoShape shape, const Shapes<V>& all, const LfoBank<V>& b, std::size_t l) {
 	switch (shape) {
-	case LfoShape::SINE:
+	case LfoShape::Sine:
 		return dsp::fp::lane_of(all.sine, l);
-	case LfoShape::TRIANGLE:
+	case LfoShape::Triangle:
 		return dsp::fp::lane_of(all.triangle, l);
-	case LfoShape::SQUARE:
+	case LfoShape::Square:
 		return dsp::fp::lane_of(all.square, l);
-	case LfoShape::SAW:
+	case LfoShape::Saw:
 		return dsp::fp::lane_of(all.saw, l);
-	case LfoShape::SAMPLE_AND_HOLD:
-	case LfoShape::RANDOM_WALK:
+	case LfoShape::SampleAndHold:
+	case LfoShape::RandomWalk:
 		return dsp::fp::lane_of(b.held, l);
-	case LfoShape::WARBLER:
+	case LfoShape::Warbler:
 		return dsp::fp::lane_of(all.warble, l);
 	}
 	return 0.f;
@@ -233,12 +233,12 @@ void lfo_start(const LfoSettings& s, LfoBank<V>& b, uint32_t seed, const Clock& 
 	if (locks_to_beat(s, clock)) {
 		phase = detail::locked_phase(s, clock);
 	}
-	else if (s.scope == ModScope::Part && s.trigger == LfoTrigger::FREE) {
+	else if (s.scope == ModScope::Part && s.trigger == LfoTrigger::Free) {
 		phase = phase + ((draw(seed, 0x5CA7U) + 1.f) * 0.5f);
 		phase = phase - static_cast<f32>(static_cast<int32_t>(phase));
 	}
 	dsp::fp::put_lane(b.phase, l, phase);
-	dsp::fp::put_lane(b.held, l, s.shape == LfoShape::SAMPLE_AND_HOLD ? draw(seed, 0) : 0.f);
+	dsp::fp::put_lane(b.held, l, s.shape == LfoShape::SampleAndHold ? draw(seed, 0) : 0.f);
 	dsp::fp::put_lane(b.from, l, draw(seed, 0));
 	dsp::fp::put_lane(b.to, l, draw(seed, 1));
 	dsp::fp::put_lane(b.seed, l, seed);
@@ -257,20 +257,20 @@ template <class V>
 	using dsp::select;
 	const V p = b.phase;
 	switch (s.shape) {
-	case LfoShape::SINE:
+	case LfoShape::Sine:
 		return sine(p);
-	case LfoShape::TRIANGLE: {
+	case LfoShape::Triangle: {
 		const V four = V{4.f} * p;
 		return select(p < V{0.25f}, four, select(p < V{0.75f}, V{2.f} - four, four - V{4.f}));
 	}
-	case LfoShape::SQUARE:
+	case LfoShape::Square:
 		return select(p < V{0.5f}, V{1.f}, V{-1.f});
-	case LfoShape::SAW:
+	case LfoShape::Saw:
 		return (V{2.f} * p) - V{1.f};
-	case LfoShape::SAMPLE_AND_HOLD:
-	case LfoShape::RANDOM_WALK:
+	case LfoShape::SampleAndHold:
+	case LfoShape::RandomWalk:
 		return b.held;
-	case LfoShape::WARBLER:
+	case LfoShape::Warbler:
 		break;
 	}
 	return detail::shapes(b).warble;

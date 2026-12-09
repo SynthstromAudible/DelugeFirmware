@@ -92,30 +92,30 @@ struct Space {
 
 /// @brief What a cable reads.
 enum class Source : uint8_t {
-	VELOCITY, ///< The note's, 0 to 1.
-	NOTE,     ///< (note − 60) / 64, −1 to 1.
-	MPE_X,    ///< The note's tuning / 48 semitones, −1 to 1.
-	MPE_Y,    ///< Brightness, 0 to 1.
-	MPE_Z,    ///< Pressure, 0 to 1.
-	RANDOM,   ///< Fixed for the part, −1 to 1.
-	UNISON,   ///< The part's place in its voice's spread, −1 to 1 (0 alone).
-	MACRO_1,  ///< The layer's macros, 0 to 1.
-	MACRO_2,
-	MACRO_3,
-	MACRO_4,
-	LFO_1, ///< The layer's LFOs, −1 to 1.
-	LFO_2,
-	LFO_3,
-	LFO_4,
-	ENV_1, ///< The layer's envelopes, 0 to 1.
-	ENV_2,
-	ENV_3,
-	ENV_4,
-	LAST_NOTE,        ///< The latest note the layer started, with its tuning: semitones / 127, 0 to 1.
-	LOWEST_HELD_NOTE, ///< The layer's lowest held key, with its tuning (the last while none is held): semitones / 127.
-	COUNT,
+	Velocity, ///< The note's, 0 to 1.
+	Note,     ///< (note − 60) / 64, −1 to 1.
+	MpeX,     ///< The note's tuning / 48 semitones, −1 to 1.
+	MpeY,     ///< Brightness, 0 to 1.
+	MpeZ,     ///< Pressure, 0 to 1.
+	Random,   ///< Fixed for the part, −1 to 1.
+	Unison,   ///< The part's place in its voice's spread, −1 to 1 (0 alone).
+	Macro1,   ///< The layer's macros, 0 to 1.
+	Macro2,
+	Macro3,
+	Macro4,
+	Lfo1, ///< The layer's LFOs, −1 to 1.
+	Lfo2,
+	Lfo3,
+	Lfo4,
+	Env1, ///< The layer's envelopes, 0 to 1.
+	Env2,
+	Env3,
+	Env4,
+	LastNote,       ///< The latest note the layer started, with its tuning: semitones / 127, 0 to 1.
+	LowestHeldNote, ///< The layer's lowest held key, with its tuning (the last while none is held): semitones / 127.
+	Count,
 };
-inline constexpr std::size_t kSourceCount = std::to_underlying(Source::COUNT);
+inline constexpr std::size_t kSourceCount = std::to_underlying(Source::Count);
 
 /// @brief Each source's name in files, in Source order.
 inline constexpr std::array<std::string_view, kSourceCount> kSourceNames{
@@ -126,14 +126,14 @@ inline constexpr std::array<std::string_view, kSourceCount> kSourceNames{
 /// @brief Whether @p s is bipolar (−1 to 1) as it comes; else unipolar (0 to 1).
 [[nodiscard]] constexpr bool native_bipolar(Source s) {
 	switch (s) {
-	case Source::NOTE:
-	case Source::MPE_X:
-	case Source::RANDOM:
-	case Source::UNISON:
-	case Source::LFO_1:
-	case Source::LFO_2:
-	case Source::LFO_3:
-	case Source::LFO_4:
+	case Source::Note:
+	case Source::MpeX:
+	case Source::Random:
+	case Source::Unison:
+	case Source::Lfo1:
+	case Source::Lfo2:
+	case Source::Lfo3:
+	case Source::Lfo4:
 		return true;
 	default:
 		return false;
@@ -143,23 +143,23 @@ inline constexpr std::array<std::string_view, kSourceCount> kSourceNames{
 /// @brief Whether @p s is the note's own: a part source, which a layer destination cannot read. (An LFO or an
 /// envelope is one when its scope is PART: see is_part_source.)
 [[nodiscard]] constexpr bool part_source(Source s) {
-	return std::to_underlying(s) < std::to_underlying(Source::MACRO_1);
+	return std::to_underlying(s) < std::to_underlying(Source::Macro1);
 }
 
 /// @brief How a cable reads its source.
 enum class Polarity : uint8_t {
-	AS_IS,    ///< As the source comes.
-	BIPOLAR,  ///< A unipolar u as 2u − 1 (a bipolar source as it comes).
-	UNIPOLAR, ///< A bipolar b as (b + 1) / 2 (a unipolar source as it comes).
+	AsIs,     ///< As the source comes.
+	Bipolar,  ///< A unipolar u as 2u − 1 (a bipolar source as it comes).
+	Unipolar, ///< A bipolar b as (b + 1) / 2 (a unipolar source as it comes).
 };
 
 /// @brief One routing: @p source, shaped, times its slot's depth, onto a destination or another cable's depth slot.
 struct Cable {
-	Source source = Source::VELOCITY;
+	Source source = Source::Velocity;
 	bool to_depth = false; ///< target is a depth slot (0 to 15), not a param.
 	uint16_t target = 0;   ///< The destination param's local id, or the depth slot.
 	uint8_t slot = 0;      ///< Its own depth slot, 0 to 15.
-	Polarity polarity = Polarity::AS_IS;
+	Polarity polarity = Polarity::AsIs;
 	bool invert = false; ///< −x for a bipolar reading, 1 − x for a unipolar one.
 	f32 curve = 0.f;     ///< −1 to 1: the shape's exponent is 4^curve (0 straight).
 	bool operator==(const Cable&) const = default;
@@ -173,11 +173,11 @@ template <class V>
 [[nodiscard]] inline V shape_lanes(V x, bool bipolar, Polarity polarity, bool invert, f32 exponent) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	using dsp::select;
-	if (polarity == Polarity::BIPOLAR && !bipolar) {
+	if (polarity == Polarity::Bipolar && !bipolar) {
 		x = (V{2.f} * x) - V{1.f};
 		bipolar = true;
 	}
-	else if (polarity == Polarity::UNIPOLAR && bipolar) {
+	else if (polarity == Polarity::Unipolar && bipolar) {
 		x = (x + V{1.f}) * V{0.5f};
 		bipolar = false;
 	}
