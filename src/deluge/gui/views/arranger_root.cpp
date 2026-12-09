@@ -23,6 +23,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/context_menu/audio_input_selector.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_clock.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/instance_lookup.h"
@@ -35,6 +36,7 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/view.h"
 #include "gui/waveform/waveform_renderer.h"
+#include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -47,6 +49,7 @@
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "processing/engines/audio_engine.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/services/follow.h"
 #include "util/pattern_load_open.h"
@@ -248,12 +251,37 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 	}
 }
 
+/// @return When RECORD's current press began, on the shell's clock that reads @p now_ms now: legacy stamps the press
+///         in audio samples (`Buttons::timeRecordButtonPressed`), counted here at the clock's samples a millisecond to
+///         the nearest, divided on the FPU (the A9 has no integer divide).
+[[nodiscard]] uint32_t record_pressed_ms(uint32_t now_ms) {
+	constexpr float kMsPerSample = 1.0f / static_cast<float>(deluge::gui::ui::SampleClockMs::kSamplesPerMs);
+	const uint32_t samples = AudioEngine::audioSampleTimer - Buttons::timeRecordButtonPressed;
+	return now_ms - static_cast<uint32_t>((static_cast<float>(samples) * kMsPerSample) + 0.5f);
+}
+
+/// @brief The record-arming view's mode is the UI's under another root that draws the arranger's sidebar, as the
+///        arranger's view holds it: the root's pads, buttons and follow answer to it while the view is open. A mode the
+///        root holds of its own is left as it is.
+void arming_mode_follows_scene() {
+	const bool arming = arranger_scene().mode() == deluge::ui::scenes::arranger::Mode::ARMING_VIEW;
+	if (arming && currentUIMode == UI_MODE_NONE) {
+		currentUIMode = UI_MODE_VIEWING_RECORD_ARMING;
+	}
+	else if (!arming && currentUIMode == UI_MODE_VIEWING_RECORD_ARMING) {
+		currentUIMode = UI_MODE_NONE;
+	}
+}
+
 /// @brief RECORD and the scene's timers brought to the scene while another root draws the arranger's sidebar, which
 ///        hands the scene neither: the record-arming view opens, blinks and ends as under the arranger.
 /// @return Whether the sidebar changed.
 bool unhosted_record_and_timers() {
-	return deluge::gui::ui::shellRuntime().with_legacy_context(
-	    [](const auto& ctx) { return arranger_scene().unhosted_record_and_timers(ctx); });
+	const bool changed = deluge::gui::ui::shellRuntime().with_legacy_context([](const auto& ctx) {
+		return arranger_scene().unhosted_record_and_timers(ctx, record_pressed_ms(ctx.now_ms));
+	});
+	arming_mode_follows_scene();
+	return changed;
 }
 
 /// @brief A sidebar pad of the arranger's taken by the scene while another root draws the sidebar: the buttons held
@@ -284,6 +312,7 @@ ActionResult unhosted_sidebar_pad(uint8_t x, int32_t y, int32_t velocity, UI* ui
 	    [&](const auto& ctx) { return scene.performance_sidebar_pad(x, static_cast<uint8_t>(y), velocity != 0, ctx); });
 	scene.performance_x_button(false);
 	held_track_changed(held_before);
+	arming_mode_follows_scene();
 	uiNeedsRendering(ui, 0, 0xFFFFFFFF);
 	return ActionResult::DEALT_WITH;
 }

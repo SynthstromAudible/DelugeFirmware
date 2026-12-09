@@ -48,12 +48,17 @@ constexpr uint8_t kNameY = 5;
 
 } // namespace
 
-bool ArrangerScene::unhosted_record_and_timers(const UiContext& ctx) {
+bool ArrangerScene::unhosted_record_and_timers(const UiContext& ctx, uint32_t record_pressed_ms) {
 	const bool was_arming = launch_.arming_view();
 	const bool was_lit = launch_.arming_blink_on();
-	if (const bool held = ctx.held.has(ButtonId::Record) && !ctx.held.has(ButtonId::Save); held != record_down_) {
-		record_down_ = held;
-		(void)launch_.record_button(held, ctx);
+	if (const bool held = ctx.held.has(ButtonId::Record); held != std::exchange(unhosted_record_held_, held)) {
+		// SAVE counts at RECORD's press alone, as the arranger's RECORD case reads it: a release always ends the hold.
+		if ((!held || !ctx.held.has(ButtonId::Save)) && held != record_down_) {
+			record_down_ = held;
+			UiContext press = ctx;
+			press.now_ms = record_pressed_ms;
+			(void)launch_.record_button(held, held ? press : ctx);
+		}
 	}
 	tick_at(ctx.now_ms, 0);
 	publish_mode();

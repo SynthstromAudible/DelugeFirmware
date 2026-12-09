@@ -197,10 +197,12 @@ public:
 	void own_render_seen() { own_render_pending_ = false; }
 	/// @brief Under a root that draws the arranger's sidebar but hands the scene neither its buttons nor its ticks (the
 	///        automation view's arranger context): RECORD as @p ctx holds it, then the timers run to @p ctx's clock.
-	///        RECORD held 500 ms opens the record-arming view, its blink steps, and RECORD's release ends it, as under
-	///        the arranger. With SAVE held RECORD is the stem export's chord, which that root takes: no arming timer.
+	///        RECORD held 500 ms from @p record_pressed_ms (its press, on @p ctx's clock) opens the record-arming view,
+	///        its blink steps, and RECORD's release ends it, as under the arranger. A press with SAVE held is the stem
+	///        export's chord, which that root takes: no arming timer, and SAVE's release later leaves RECORD unpressed
+	///        here, as the arranger's own buttons do.
 	/// @return Whether the sidebar changed: the arming view opened, blinked or ended.
-	bool unhosted_record_and_timers(const shell::UiContext& ctx);
+	bool unhosted_record_and_timers(const shell::UiContext& ctx, uint32_t record_pressed_ms);
 	/// @brief The view drew over a held track's names (an FX display, its own display after a knob turn).
 	/// @return Whether names were showing.
 	bool hide_names_under_performance() { return std::exchange(names_drawn_, false) && held_track_.has_value(); }
@@ -410,10 +412,13 @@ private:
 	bool blink_restart_ = false; ///< a hold began: the LEDs' shared blink restarts
 	bool hold_carries_ = false;  ///< the performance view leaves for this scene: a held track stays held
 	bool record_down_ = false;   ///< RECORD held: its 500 ms opens the record-arming view
-	bool vu_shown_ = false;      ///< the sidebar last drawn as the VU meter
-	bool export_shown_ = false;  ///< the screen last drawn as a stem export's count
-	bool names_drawn_ = false;   ///< the screen shows a hold's names, until the root's whole-screen render ends them
-	bool landed_names_ = false;  ///< those names are a track's that landed over another row's hold
+	/// RECORD as the last poll under another root found it (`unhosted_record_and_timers`): its presses and releases
+	/// are the changes from it.
+	bool unhosted_record_held_ = false;
+	bool vu_shown_ = false;     ///< the sidebar last drawn as the VU meter
+	bool export_shown_ = false; ///< the screen last drawn as a stem export's count
+	bool names_drawn_ = false;  ///< the screen shows a hold's names, until the root's whole-screen render ends them
+	bool landed_names_ = false; ///< those names are a track's that landed over another row's hold
 	/// The scene asked for the next whole-screen render itself. Under a UI over the view that render draws the UI, so
 	/// the view's return (or entry) drops the ask: the render the UI's closing brings is the root's own.
 	bool own_render_pending_ = false;

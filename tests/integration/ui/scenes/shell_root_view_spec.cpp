@@ -1592,6 +1592,103 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		expect(arming()).to_be_false("not open in the arranger");
 		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
 	});
+
+	it("times RECORD's 500 ms under the automation view's arranger context from the press, holds the arranger's arming "
+	   "mode while the view is open, and reads SAVE at RECORD's press alone", _ {
+		using deluge::ui::scenes::arranger::Mode;
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		opened(side);
+		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
+		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+		expect(address(getRootUI())).to_equal(address(&automationView));
+		constexpr uint32_t kSamplesPerMs = 44;
+		const uint32_t base = AudioEngine::audioSampleTimer - (diff::kFirstFrameMs + 2) * kSamplesPerMs;
+		uint32_t ms = diff::kFirstFrameMs + 2;
+		// The automation view's graphics routine runs the arranger's every 15 ms, up to @p to.
+		const auto routine_until = [&](uint32_t to) {
+			while (ms < to) {
+				ms = std::min(ms + 15, to);
+				ar::Rig::run_ticks_until(base + ms * kSamplesPerMs);
+				arrangerView.graphicsRoutine();
+			}
+		};
+		const auto arming = [] { return arranger_scene().mode() == Mode::ARMING_VIEW; };
+		const auto mode = [] { return static_cast<int>(currentUIMode); };
+		// RECORD pressed, the routine first seeing it 14 ms on: the view opens 500 ms from the press, not the poll.
+		const uint32_t pressed = ms + 1;
+		side.feed(diff::Step::press(ButtonId::Record, true), pressed);
+		routine_until(pressed + 14);
+		routine_until(pressed + 499);
+		expect(arming()).to_be_false("not before 500 ms from the press");
+		routine_until(pressed + 500);
+		expect(arming()).to_be_true("open 500 ms from the press");
+		expect(mode()).to_equal(static_cast<int>(UI_MODE_VIEWING_RECORD_ARMING));
+		// CLIP leaves the automation view only with no mode held, as the arranger's arming view keeps it.
+		side.feed(diff::Step::press(ButtonId::Clip, true), ms + 1);
+		side.feed(diff::Step::press(ButtonId::Clip, false), ms + 2);
+		routine_until(ms + 2);
+		expect(address(getRootUI())).to_equal(address(&automationView));
+		// SAVE pressed and let go with RECORD held: RECORD still held, the view still open.
+		side.feed(diff::Step::press(ButtonId::Save, true), ms + 1);
+		routine_until(ms + 30);
+		expect(arming()).to_be_true("SAVE's press is not RECORD's release");
+		side.feed(diff::Step::press(ButtonId::Save, false), ms + 1);
+		routine_until(ms + 30);
+		expect(arming()).to_be_true("still open after SAVE's release");
+		side.feed(diff::Step::press(ButtonId::Record, false), ms + 1);
+		routine_until(ms + 1);
+		expect(arming()).to_be_false("ended by RECORD's release");
+		expect(mode()).to_equal(static_cast<int>(UI_MODE_NONE));
+		side.feed(diff::Step::press(ButtonId::Clip, true), ms + 1);
+		side.feed(diff::Step::press(ButtonId::Clip, false), ms + 2);
+		expect(address(getRootUI())).to_equal(address(&arrangerView));
+	});
+
+	it("ends RECORD's hold begun under the automation view's arranger context when the performance view opens from "
+	   "there, the arranger opening later with no arming view and its status pad muting", _ {
+		using deluge::ui::scenes::arranger::Mode;
+		ar::Rig rig;
+		ar::ShimSide side{rig};
+		opened(side);
+		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
+		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+		expect(address(getRootUI())).to_equal(address(&automationView));
+		constexpr uint32_t kSamplesPerMs = 44;
+		const uint32_t base = AudioEngine::audioSampleTimer - (diff::kFirstFrameMs + 2) * kSamplesPerMs;
+		uint32_t ms = diff::kFirstFrameMs + 2;
+		const auto run_until = [&](uint32_t to, bool routine) {
+			while (ms < to) {
+				ms = std::min(ms + 15, to);
+				ar::Rig::run_ticks_until(base + ms * kSamplesPerMs);
+				if (routine) {
+					arrangerView.graphicsRoutine();
+				}
+			}
+		};
+		// RECORD held and seen there, then KEYBOARD to the performance view before its 500 ms, RECORD let go there.
+		side.feed(diff::Step::press(ButtonId::Record, true), ms + 1);
+		run_until(ms + 100, true);
+		side.feed(diff::Step::press(ButtonId::Keyboard, true), ms + 1);
+		side.feed(diff::Step::press(ButtonId::Keyboard, false), ms + 2);
+		expect(address(getRootUI())).to_equal(address(&performanceView));
+		const auto arming = [] { return arranger_scene().mode() == Mode::ARMING_VIEW; };
+		expect(arming()).to_be_false("no arming view under the performance view");
+		side.feed(diff::Step::press(ButtonId::Record, false), ms + 3);
+		run_until(ms + 100, false);
+		// The arranger opens: no arming view at its 500 ms, and a status pad mutes rather than arms.
+		changeRootUI(&arrangerView);
+		expect(address(getRootUI())).to_equal(address(&arrangerView));
+		run_until(ms + 700, false);
+		(void)arrangerView.timerCallback();
+		expect(arming()).to_be_false("no arming view");
+		const bool armed_before = currentSong->getOutputFromIndex(0)->armedForRecording;
+		const bool muted_before = currentSong->getOutputFromIndex(0)->mutedInArrangementMode;
+		(void)arrangerView.padAction(kDisplayWidth, 0, 64);
+		(void)arrangerView.padAction(kDisplayWidth, 0, 0);
+		expect(currentSong->getOutputFromIndex(0)->armedForRecording).to_equal(armed_before);
+		expect(currentSong->getOutputFromIndex(0)->mutedInArrangementMode).to_equal(!muted_before);
+	});
 });
 // clang-format on
 
