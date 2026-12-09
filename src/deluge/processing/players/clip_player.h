@@ -175,6 +175,21 @@ private:
 	uint32_t pointed_{~0u}; ///< the announcement count the row pointers were last checked at
 };
 
+/// @brief The row room an instrument of @p type needs for @p rows rows: a kit's row may give two sets (a MIDI or gate
+///        drum's arp and expression), any other row one; none for an output with no clip player.
+[[nodiscard]] constexpr int32_t rowRoomFor(OutputType type, int32_t rows) {
+	switch (type) {
+	case OutputType::KIT:
+		return 2 * rows;
+	case OutputType::SYNTH:
+	case OutputType::MIDI_OUT:
+	case OutputType::CV:
+		return rows;
+	default:
+		return 0;
+	}
+}
+
 /// @brief Whether a row of @p clip has its expression played by its instrument's clip player: a melodic clip's row,
 ///        or a kit row with a drum.
 [[nodiscard]] bool rowExpressionPlayed(const InstrumentClip& clip, const NoteRow& row);

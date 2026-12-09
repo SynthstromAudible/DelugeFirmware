@@ -51,6 +51,7 @@ uint32_t playerTakeLoopChanges = 0;
 #endif
 #ifdef DELUGE_HOST
 uint32_t playerStaleBindings = 0;
+uint32_t playerRoomMisses = 0;
 #endif
 
 void noteManagerRead(ManagerReadSite site) {
@@ -262,16 +263,10 @@ void reserveExpressionRoom(::Song& song) {
 		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr) {
 			continue;
 		}
-		const OutputType type = clip->output->type;
-		if (type == OutputType::SYNTH || type == OutputType::KIT || type == OutputType::MIDI_OUT
-		    || type == OutputType::CV) {
-			// A kit's row may give two sets (a MIDI or gate drum's arp and expression)
-			const int32_t perRow = type == OutputType::KIT ? 2 : 1;
-			grew = static_cast<Instrument*>(clip->output)
-			           ->clip_player()
-			           .reserve_rows(perRow
-			                         * static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(clip)->noteRows)))
-			       || grew;
+		const int32_t room = rowRoomFor(clip->output->type,
+		                                static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(clip)->noteRows)));
+		if (room > 0) {
+			grew = static_cast<Instrument*>(clip->output)->clip_player().reserve_rows(room) || grew;
 		}
 	}
 	if (grew) {

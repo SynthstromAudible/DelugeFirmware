@@ -97,6 +97,9 @@ extern uint32_t playerTakeLoopChanges;
 /// Blocks in which a player played other sets than its instance renders from, with no event announced (host net for
 /// the walk playBlock no longer makes each block: RS-PLAYER-BINDINGS).
 extern uint32_t playerStaleBindings;
+/// Row sets a clip player's bind found no room for (each left on its manager until room is made): the interaction
+/// tier makes room before a row can be bound, so none.
+extern uint32_t playerRoomMisses;
 #endif
 #endif
 

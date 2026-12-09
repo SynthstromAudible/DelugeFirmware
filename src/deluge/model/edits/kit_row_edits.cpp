@@ -265,6 +265,7 @@ std::expected<Inverse, Error> AddNoteRow::apply(Context& ctx) {
 	Inverse inverse = make_inverse<RemoveNoteRow>(clip_, id, std::optional{clip->colourOffset()});
 	model::RecordOperation operation{ctx.song};
 	const int32_t at = std::clamp<int32_t>(at_, 0, static_cast<int32_t>(std::ssize(clip->noteRows)));
+	clip->reserveRowRoom(static_cast<int32_t>(std::ssize(clip->noteRows)) + 1); // a held row comes back with its sets
 	NoteRow* row = clip->noteRows.insertNoteRowAtIndex(at);
 	if (row == nullptr) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);

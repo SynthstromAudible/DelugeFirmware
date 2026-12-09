@@ -1329,7 +1329,18 @@ void InstrumentClip::stopAllNotesPlaying(ModelStackWithTimelineCounter* modelSta
 }
 
 // Seed a fresh DocNoteRow from this engine row's current scalars and bind it.
+void InstrumentClip::reserveRowRoom(int32_t rows) {
+	if (output == nullptr || deluge::memory::onRenderTier()) {
+		return;
+	}
+	if (const int32_t room = deluge::players::rowRoomFor(output->type, rows); room > 0) {
+		(void)static_cast<Instrument*>(output)->clip_player().reserve_rows(room);
+	}
+}
+
 void InstrumentClip::bindNoteRowStructure(NoteRow& nr) {
+	// A new row has no set yet: room for it now, before one can be bound
+	reserveRowRoom(static_cast<int32_t>(std::ssize(noteRows)));
 	if (docClip_ == nullptr) {
 		return;
 	}
@@ -1395,6 +1406,7 @@ NoteRow InstrumentClip::detachNoteRowAtIndex(int32_t index) {
 
 NoteRow* InstrumentClip::attachNoteRow(NoteRow&& row, std::optional<deluge::project::NoteRowId> id) {
 	const auto at = static_cast<int32_t>(std::distance(noteRows.begin(), noteRows.lower_bound(row.y())));
+	reserveRowRoom(static_cast<int32_t>(std::ssize(noteRows)) + 1); // the row comes back with its sets
 	if (!noteRows.insertAt(at)) {
 		return nullptr;
 	}

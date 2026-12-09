@@ -972,10 +972,6 @@ void Kit::renderNonAudioArpPostOutput(std::span<StereoSample> output) {
 		if (const std::optional<deluge::arp::Values> played = clip_player().row_arp_values(*thisNoteRow)) {
 			nonAudioDrum->arpSettings.values = *played;
 		}
-		else if (const ArpParamSet* rowArp = thisNoteRow->paramManager.getArpParamSet()) {
-			deluge::players::noteManagerRead(deluge::players::ManagerReadSite::ArpFallback);
-			nonAudioDrum->arpSettings.values = rowArp->values();
-		}
 
 		if (nonAudioDrum->arpSettings.mode != ArpMode::OFF) {
 			uint32_t gateThreshold = nonAudioDrum->arpSettings.values.unsigned_word(deluge::arp::param::kGate);

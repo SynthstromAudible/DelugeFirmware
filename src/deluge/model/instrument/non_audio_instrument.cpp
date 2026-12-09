@@ -24,7 +24,6 @@
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param.h"
 #include "processing/engines/cv_engine.h"
-#include "processing/players/param_reads.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
 #include "storage/storage_manager.h"
 #include "util/functions.h"
@@ -57,10 +56,6 @@ void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSa
 		// The clip's arp plays its own set's values: its instrument's clip player's, where it plays them
 		if (const std::optional<deluge::arp::Values> played = clip_player().arp_values()) {
 			activeInstrumentClip->arpSettings.values = *played;
-		}
-		else if (const ArpParamSet* arp = activeInstrumentClip->paramManager.getArpParamSet()) {
-			deluge::players::noteManagerRead(deluge::players::ManagerReadSite::ArpFallback);
-			activeInstrumentClip->arpSettings.values = arp->values();
 		}
 
 		if (activeInstrumentClip->arpSettings.mode != ArpMode::OFF) {

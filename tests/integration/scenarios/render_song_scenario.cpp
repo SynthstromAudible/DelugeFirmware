@@ -71,6 +71,7 @@
 ///   - `RS-PLAYER-READS manager_reads=<n> sound=<n> track=<n> song=<n> tick_automation=<n> tick_step=<n> arp=<n>
 ///     preview=<n> late_binds=<n>`: render reads of a manager, the sum and each site's (deluge::players::
 ///     ManagerReadSite); a failure on any site in kMustBeZero.
+///   - `RS-PLAYER-ROOM misses=<n>`: row sets a clip player's bind had no room for; a failure on any.
 ///   - `RS-PLAYER-BINDINGS stale=<n>`: blocks in which a player played other sets than its instance renders from with
 ///     no event announced, the walk playBlock no longer makes (host); a failure on any.
 ///   - `RS-STUTTER block=<b> begin|end owner=<o>` and `RS-STUTTER block=<b> rate=<v> owner=<o>`: a stutter begun or
@@ -223,8 +224,8 @@ ScenarioReport g_report{"RS"};
 /// tasks add theirs as they move them; at the end it is every site.
 constexpr std::array kMustBeZero{
     deluge::players::ManagerReadSite::SoundFallback, deluge::players::ManagerReadSite::TrackFallback,
-    deluge::players::ManagerReadSite::SongFallback, deluge::players::ManagerReadSite::TickAutomation,
-    deluge::players::ManagerReadSite::TickStep};
+    deluge::players::ManagerReadSite::SongFallback,  deluge::players::ManagerReadSite::TickAutomation,
+    deluge::players::ManagerReadSite::TickStep,      deluge::players::ManagerReadSite::ArpFallback};
 /// The wait of the load.
 Wait g_wait{g_report, "LOADED the load", kMaxWaitTicks};
 /// The render's pre-roll: ticks run before the song's load begins. Every render baseline is of a load begun on the
@@ -1838,6 +1839,10 @@ void report() {
 		       r.patching, r.arp_rate, r.reverb_flag, r.expression, r.cc_send);
 	}
 	printf("RS-PLAYER-BINDINGS stale=%u\n", deluge::players::playerStaleBindings);
+	printf("RS-PLAYER-ROOM misses=%u\n", deluge::players::playerRoomMisses);
+	if (deluge::players::playerRoomMisses != 0) {
+		g_report.fail("PLAYER-ROOM a clip player's bind found no room for a row's set");
+	}
 	if (deluge::players::playerStaleBindings != 0) {
 		g_report.fail("PLAYER-BINDINGS an edit changed what a player should play without announcing it");
 	}

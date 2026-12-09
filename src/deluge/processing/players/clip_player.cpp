@@ -276,8 +276,15 @@ void ClipPlayer::bind(InstrumentClip* clip) {
 	}
 	// New rows into free blocks, while there is room
 	forEachRowSet(*clip_, [&](NoteRow& row, ParamCollection& set, const BlockKind& kind) {
-		// No room: the rest stay on their managers until room is made (reserveExpressionRoom announces it)
-		if (block_of(set) != nullptr || rows_bound_ >= row_capacity()) {
+		if (block_of(set) != nullptr) {
+			return;
+		}
+		// No room: the rest stay on their managers until room is made (counted: the interaction tier makes room before
+		// a row can be bound)
+		if (rows_bound_ >= row_capacity()) {
+#ifdef DELUGE_HOST
+			playerRoomMisses++;
+#endif
 			return;
 		}
 		bind_block(*rows_[rows_bound_], kind, set, &row);

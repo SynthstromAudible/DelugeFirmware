@@ -8207,6 +8207,55 @@ void commandKeepsPublishTarget(Song* song) {
 	}
 }
 
+// Every row of a playing clip plays from its clip player: rows added past the room the load made (to three times as
+// many), each given its own expression, are all bound at the next block, none left on its manager.
+void everyRowPlaysFromPlayerTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target every-row-plays-from-player\n");
+	for (Clip* candidate : song->live.clips.session_clips) {
+		if (candidate->type != ClipType::INSTRUMENT || candidate->output == nullptr
+		    || candidate->output->type != OutputType::SYNTH || candidate->output->getActiveClip() != candidate) {
+			continue;
+		}
+		auto* clip = static_cast<InstrumentClip*>(candidate);
+		players::ClipPlayer& player = static_cast<Instrument*>(clip->output)->clip_player();
+		const auto block = [&] {
+			AudioExcludedSection section;
+			players::playBlock(*song);
+		};
+		block();
+		const int32_t wanted = 2 * std::max<int32_t>(player.row_capacity(), 4);
+		std::vector<int32_t> added;
+		for (int32_t y = 0; y < 128 && std::ssize(added) < wanted; y++) {
+			if (clip->getNoteRowForYNote(y) != nullptr) {
+				continue;
+			}
+			NoteRow* row = clip->make_row_at(y);
+			if (row == nullptr) {
+				break;
+			}
+			(void)row->paramManager.ensureExpressionParamSetExists(); // MPE on the new row, while it plays
+			added.push_back(y);
+		}
+		ParamCollection::noteSetChanged();
+		const uint32_t missesBefore = players::playerRoomMisses;
+		block();
+		check(players::playerRoomMisses == missesBefore,
+		      "every-row: a row added while playing found room in its clip player");
+		check(player.plays(*clip), "every-row: the clip player plays every row of the clip, each from its row");
+		for (const int32_t y : added) {
+			int32_t index = -1;
+			if (clip->getNoteRowForYNote(y, &index) != nullptr) {
+				(void)clip->detachNoteRowAtIndex(index);
+			}
+		}
+		ParamCollection::noteSetChanged();
+		block();
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
 // A sound drum's row of a kit clip that is not the kit's active one does not bind the drum's player when it steps: the
 // player plays the active clip's row, and a bind there would rebind (and re-patch) at every step.
 void inactiveRowBindsNothingTarget(Song* song) {
@@ -9547,6 +9596,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	unplayedClipShowsLaneTarget(song);
 	commandKeepsPublishTarget(song);
 	inactiveRowBindsNothingTarget(song);
+	everyRowPlaysFromPlayerTarget(song);
 	basePublishedTarget(song);
 	routingPublishedTarget(song);
 	cliplessPublishedTarget(song);
