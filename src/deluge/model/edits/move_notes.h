@@ -1,11 +1,18 @@
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "model/edits/reversible_edit.h"
+#include "modulation/params/param_node.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
+#include "project/note_params.h"
 
+#include <array>
 #include <cstdint>
 #include <expected>
+#include <optional>
+#include <span>
+#include <utility>
 #include <vector>
 
 namespace deluge::edits {
@@ -14,11 +21,51 @@ namespace deluge::edits {
 struct NoteMove {
 	project::NoteRowAddress from; ///< The row the note is on.
 	int32_t pos;                  ///< Its position.
-	int32_t to_y;                 ///< The y of the row it goes to (made if the clip has none there).
+	/// The row it goes to: a row, or a melodic pitch (its row, made when the clip has none there); none takes the note
+	/// off, as a kit's pad over no row does.
+	std::optional<project::RowAddress> to;
+	/// The length it is put down with, clamped to the gap it goes into; none keeps its own. A held note's move puts
+	/// it down at the length its press holds, which a note placed on its row since may have cut short.
+	std::optional<int32_t> length;
 };
 
-/// @brief Moves notes between rows of one clip, their MPE with them (the screen transpose). A row the move makes is
-///        left empty by its undo.
+/// @brief A note's MPE taken up off its row, owned: its nodes are freed with it.
+class StolenExpression {
+public:
+	StolenExpression() = default;
+	StolenExpression(StolenExpression&& other) noexcept : dimensions_{std::exchange(other.dimensions_, {})} {}
+	StolenExpression& operator=(StolenExpression&& other) noexcept {
+		if (this != &other) {
+			release();
+			dimensions_ = std::exchange(other.dimensions_, {});
+		}
+		return *this;
+	}
+	StolenExpression(const StolenExpression&) = delete;
+	StolenExpression& operator=(const StolenExpression&) = delete;
+	~StolenExpression() { release(); }
+
+	/// @return Whether it holds no node in any dimension.
+	[[nodiscard]] bool empty() const noexcept;
+	/// @return Each expression dimension's nodes, for `AutoParam::stealNodes` and `insertStolenNodes`.
+	[[nodiscard]] std::array<StolenParamNodes, kNumExpressionDimensions>& dimensions() noexcept { return dimensions_; }
+
+private:
+	void release() noexcept;
+	std::array<StolenParamNodes, kNumExpressionDimensions> dimensions_{};
+};
+
+/// @brief Where one move left its note.
+struct MovedNote {
+	std::optional<project::NoteRowAddress> row; ///< The row it went to; none when there was none to have or make.
+	bool landed = false;                        ///< Whether the note is on it: false where a note was in the way.
+	/// A note that did not land: the MPE it was taken up with, for the caller to put down with it later.
+	StolenExpression expression;
+};
+
+/// @brief Moves notes between rows of one clip, their MPE with them (the screen transpose, the held notes' semitone
+///        move and scroll ride). Every note is taken off before any is put down, so notes can trade rows. A note that
+///        finds no place is gone; its MPE is handed back in `moved()`. A row the move makes is left empty by its undo.
 class MoveNotes final : public ReversibleEdit {
 public:
 	/// @param clip  The clip.
@@ -29,12 +76,23 @@ public:
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return The bytes it holds, itself included.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
-		return sizeof(*this) + moves_.capacity() * sizeof(NoteMove);
+		return sizeof(*this) + moves_.capacity() * sizeof(NoteMove) + moved_.capacity() * sizeof(MovedNote);
 	}
+	/// @return Where each move left its note, in the moves' order, once applied.
+	[[nodiscard]] std::span<const MovedNote> moved() const noexcept { return moved_; }
+	/// @return The same, for the caller to take an unlanded note's MPE from.
+	[[nodiscard]] std::span<MovedNote> moved() noexcept { return moved_; }
 
 private:
 	project::ClipAddress clip_;
 	std::vector<NoteMove> moves_;
+	std::vector<MovedNote> moved_;
 };
+
+/// @brief @p expression put down on the note at @p pos of @p row, recorded into @p step (none: unrecorded); it is
+///        emptied. Puts down what an earlier `MoveNotes` handed back for a note that found no place, once the note is
+///        placed again.
+void put_down_expression(Song& song, const project::NoteRowAddress& row, int32_t pos, Action* step,
+                         StolenExpression& expression);
 
 } // namespace deluge::edits

@@ -7,6 +7,7 @@
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/output.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
@@ -15,21 +16,23 @@
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_set.h"
 
+#include <algorithm>
 #include <array>
+#include <variant>
 
 namespace deluge::edits {
 
 namespace {
 
-/// @brief A note on its way: its values, and its MPE stolen from the source row.
+/// @brief A note on its way: which move it is, its values, and its MPE stolen from the source row.
 struct Moving {
-	int32_t to_y;
+	size_t move;
 	Note note;
-	std::array<StolenParamNodes, kNumExpressionDimensions> stolen{};
+	StolenExpression stolen;
 };
 
 /// @brief Steals (@p steal) or puts back (!@p steal) the MPE of the note at @p pos on @p stack's row.
-void move_mpe(ModelStackWithNoteRow& stack, int32_t pos, Action* step, Moving& moving, bool steal) {
+void move_mpe(ModelStackWithNoteRow& stack, int32_t pos, Action* step, StolenExpression& stolen, bool steal) {
 	NoteRow& row = *stack.getNoteRow();
 	ParamCollectionSummary* summary = row.paramManager.getExpressionParamSetSummary();
 	auto* mpe = static_cast<ExpressionParamSet*>(summary->paramCollection);
@@ -44,15 +47,52 @@ void move_mpe(ModelStackWithNoteRow& stack, int32_t pos, Action* step, Moving& m
 		AutoParam* param = &mpe->params[m];
 		ModelStackWithAutoParam* with_param = collection->addAutoParam(m, param);
 		if (steal) {
-			param->stealNodes(with_param, pos, distance, loop_length, step, &moving.stolen[m]);
+			param->stealNodes(with_param, pos, distance, loop_length, step, &stolen.dimensions()[m]);
 		}
 		else {
-			param->insertStolenNodes(with_param, pos, distance, loop_length, step, &moving.stolen[m]);
+			param->insertStolenNodes(with_param, pos, distance, loop_length, step, &stolen.dimensions()[m]);
 		}
 	}
 }
 
+/// @return The row @p to names on @p clip: a named row of the clip, or the row at a pitch; null for none.
+NoteRow* destination(Song& song, ::InstrumentClip& clip, const project::RowAddress& to) {
+	if (const auto* row = std::get_if<project::NoteRowAddress>(&to)) {
+		const std::optional<bridge::RowTarget> target = bridge::row_target(song, *row);
+		return target && target->clip == &clip ? target->row : nullptr;
+	}
+	return clip.getNoteRowForYNote(std::get<project::PitchRow>(to).pitch);
+}
+
 } // namespace
+
+bool StolenExpression::empty() const noexcept {
+	return std::ranges::all_of(dimensions_, [](const StolenParamNodes& s) { return s.num == 0; });
+}
+
+void StolenExpression::release() noexcept {
+	for (StolenParamNodes& stolen : dimensions_) {
+		if (stolen.num != 0) {
+			delugeDealloc(stolen.nodes);
+		}
+		stolen = {};
+	}
+}
+
+void put_down_expression(Song& song, const project::NoteRowAddress& row, int32_t pos, Action* step,
+                         StolenExpression& expression) {
+	if (expression.empty()) {
+		return;
+	}
+	const std::optional<bridge::RowTarget> target = bridge::row_target(song, row);
+	alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* stack = target ? bridge::row_stack_of(memory, song, *target->clip, *target->row) : nullptr;
+	if (stack != nullptr) {
+		target->row->paramManager.ensureExpressionParamSetExists(target->clip->output->type == OutputType::KIT);
+		move_mpe(*stack, pos, step, expression, false);
+	}
+	expression = {};
+}
 
 std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 	const project::ClipId clip_id{clip_.clip_id};
@@ -60,11 +100,17 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
+	try {
+		moved_.clear();
+		moved_.resize(moves_.size());
+	} catch (deluge::exception&) {
+		return std::unexpected(Error::INSUFFICIENT_RAM);
+	}
 	// The rows before: every source, and every destination that is there already
 	std::vector<project::NoteRowId> ids;
 	for (const NoteMove& move : moves_) {
 		ids.push_back(move.from.row);
-		if (NoteRow* to = clip->getNoteRowForYNote(move.to_y)) {
+		if (NoteRow* to = move.to ? destination(ctx.song, *clip, *move.to) : nullptr) {
 			if (const std::optional<project::NoteRowId> id = to->row_id()) {
 				ids.push_back(*id);
 			}
@@ -82,7 +128,8 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
 	// First, each note's values and MPE, taken from its source row
-	for (const NoteMove& move : moves_) {
+	for (size_t m = 0; m < moves_.size(); m++) {
+		const NoteMove& move = moves_[m];
 		const std::optional<bridge::RowTarget> from = bridge::row_target(ctx.song, move.from);
 		if (!from) {
 			continue;
@@ -96,11 +143,12 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 		if (stack == nullptr) {
 			continue;
 		}
-		Moving& taken = moving.emplace_back(Moving{.to_y = move.to_y, .note = *note});
-		move_mpe(*stack, move.pos, ctx.step, taken, true);
+		Moving& taken = moving.emplace_back(Moving{.move = m, .note = *note});
+		move_mpe(*stack, move.pos, ctx.step, taken.stolen, true);
 	}
 	// Then every note off its source row: not while the rows are walked
-	for (const NoteMove& move : moves_) {
+	for (const Moving& taken : moving) {
+		const NoteMove& move = moves_[taken.move];
 		const std::optional<bridge::RowTarget> from = bridge::row_target(ctx.song, move.from);
 		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* stack = from ? bridge::row_stack_of(memory, ctx.song, *from->clip, *from->row) : nullptr;
@@ -108,43 +156,53 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 			from->row->deleteNoteByPos(stack, move.pos, ctx.step);
 		}
 	}
-	// Then onto the destination rows, made where the clip has none
+	// Then onto the destination rows, a pitch's made where the clip has none
 	for (Moving& taken : moving) {
-		NoteRow* to = clip->getNoteRowForYNote(taken.to_y);
+		const std::optional<project::RowAddress>& where = moves_[taken.move].to;
+		if (!where) {
+			continue;
+		}
+		NoteRow* to = destination(ctx.song, *clip, *where);
 		if (to == nullptr) {
+			const auto* pitch = std::get_if<project::PitchRow>(&*where);
+			if (pitch == nullptr) {
+				continue;
+			}
 			{
 				model::RecordOperation operation{ctx.song};
-				to = clip->make_row_at(taken.to_y);
+				to = clip->make_row_at(pitch->pitch);
 			}
 			if (to == nullptr) {
 				continue;
 			}
 			if (const std::optional<project::NoteRowId> id = to->row_id(); id && rows != nullptr) {
-				rows->add({.id = *id, .y = taken.to_y, .kit = false, .notes = {}}); // undo empties the row it made
+				rows->add({.id = *id, .y = pitch->pitch, .kit = false, .notes = {}}); // undo empties the row it made
 			}
 		}
+		MovedNote& result = moved_[taken.move];
+		result.row = bridge::address_of(*clip, *to);
 		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *clip, *to);
 		if (stack == nullptr) {
 			continue;
 		}
 		const Note& note = taken.note;
-		if (to->attemptNoteAdd(note.pos, note.length, note.velocity, note.probability, note.iterance, note.fill, stack,
+		const int32_t length = moves_[taken.move].length.value_or(note.length);
+		if (to->attemptNoteAdd(note.pos, length, note.velocity, note.probability, note.iterance, note.fill, stack,
 		                       ctx.step)
 		    == 0) {
 			continue;
 		}
-		if (std::ranges::any_of(taken.stolen, [](const StolenParamNodes& s) { return s.num != 0; })) {
-			to->paramManager.ensureExpressionParamSetExists(false);
+		result.landed = true;
+		if (!taken.stolen.empty()) {
+			to->paramManager.ensureExpressionParamSetExists(clip->output->type == OutputType::KIT);
 		}
-		move_mpe(*stack, note.pos, ctx.step, taken, false);
+		move_mpe(*stack, note.pos, ctx.step, taken.stolen, false);
 	}
-	// The put-back copies the stolen nodes: theirs to free, a note that found no place included
+	// The put-back copies the stolen nodes, which go with `moving`; a note that found no place hands its MPE back
 	for (Moving& taken : moving) {
-		for (StolenParamNodes& stolen : taken.stolen) {
-			if (stolen.num != 0) {
-				delugeDealloc(stolen.nodes);
-			}
+		if (!moved_[taken.move].landed) {
+			moved_[taken.move].expression = std::move(taken.stolen);
 		}
 	}
 	clip->expectEvent();
