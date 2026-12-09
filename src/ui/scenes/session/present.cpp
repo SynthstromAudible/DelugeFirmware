@@ -25,7 +25,6 @@
 
 #include <array>
 #include <string>
-#include <variant>
 
 namespace deluge::ui::scenes::session {
 
@@ -46,26 +45,6 @@ widgets::grid::LaunchStyle launch_style(project::LaunchStyle style) {
 	default:
 		return widgets::grid::LaunchStyle::Default;
 	}
-}
-
-/// @brief What an unnamed MIDI or CV track shows in its name's place (`View::drawOutputNameFromDetails`): its
-///        channel counted from one, an MPE zone's "Lower" or "Upper", an internal destination's "Transpose", a CV
-///        track on both outputs "1 and 2".
-std::string unnamed_track_text(const project::TrackKindDetail& detail) {
-	if (const auto* const channel = std::get_if<project::MidiChannel>(&detail)) {
-		return int_text(channel->index + 1);
-	}
-	if (const auto* const zone = std::get_if<project::MpeZone>(&detail)) {
-		return *zone == project::MpeZone::LOWER ? "Lower" : "Upper";
-	}
-	if (std::holds_alternative<project::MidiInternalDestination>(detail)) {
-		return "Transpose";
-	}
-	if (const auto* const cv = std::get_if<project::CvChannel>(&detail)) {
-		return *cv == project::CvChannel::BOTH ? std::string{"1 and 2"}
-		                                       : int_text(*cv == project::CvChannel::ONE ? 1 : 2);
-	}
-	return {};
 }
 
 /// @brief The texts the present step words, which a view only borrows: they live until the next present.
@@ -207,12 +186,6 @@ views::oled::SessionMain SessionScene::present_oled() const {
 			w.track_name = c.track_name;
 			w.info = c.clip_name.empty() ? "Section " + int_text(c.section + 1)
 			                             : int_text(c.section + 1) + ": " + c.clip_name;
-			// An unnamed MIDI or CV track shows its channel in the name's place, the clip line under it as for a named
-			// one (legacy's `drawOutputNameFromDetails` jumps into the named branch's drawing).
-			if (w.track_name.empty() && !c.audio
-			    && (c.kind == project::TrackKind::MIDI_OUT || c.kind == project::TrackKind::CV)) {
-				w.track_name = unnamed_track_text(c.kind_detail);
-			}
 			return views::oled::ClipNameScreen{
 			    .type_text = project::track_kind_name(c.audio ? project::TrackKind::AUDIO : c.kind, c.kind_detail),
 			    .name = w.track_name,

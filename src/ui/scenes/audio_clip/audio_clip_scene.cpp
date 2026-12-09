@@ -212,14 +212,9 @@ std::string AudioClipScene::track_row(deluge::project::SettingGroupId group, std
 	return value ? value->str() : std::string{};
 }
 
-int32_t AudioClipScene::audio_mode() const {
-	const std::string word = track_row(deluge::project::SettingGroupId::AUDIO_INPUT, "mode");
-	for (size_t i = 0; i < std::size(deluge::project::kAudioModeWords); i++) {
-		if (deluge::project::kAudioModeWords[i] == word) {
-			return static_cast<int32_t>(i);
-		}
-	}
-	return 0;
+deluge::project::AudioMode AudioClipScene::audio_mode() const {
+	return deluge::project::audio_mode_of_word(track_row(deluge::project::SettingGroupId::AUDIO_INPUT, "mode"))
+	    .value_or(deluge::project::AudioMode::PLAYER);
 }
 
 bool AudioClipScene::on_enter(const SceneId& id) {
@@ -836,7 +831,8 @@ bool AudioClipScene::select_encoder_action(int32_t offset, bool shift) {
 		return false;
 	}
 	constexpr auto kModes = static_cast<int32_t>(std::size(deluge::project::kAudioModeWords));
-	const int32_t mode = std::clamp((audio_mode() + static_cast<int8_t>(offset)) % kModes, 0, kModes - 1);
+	const int32_t mode =
+	    std::clamp((std::to_underlying(audio_mode()) + static_cast<int8_t>(offset)) % kModes, 0, kModes - 1);
 	deluge::ui::scenes::bind::Addresses where{};
 	where.track = *at;
 	(void)sink->write({.target = {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,

@@ -40,6 +40,7 @@
 
 #include "project/device_settings.h"
 #include "project/setting_group.h"
+#include "project/track_kind.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -299,8 +300,8 @@ private:
 	[[nodiscard]] std::optional<deluge::project::TrackAddress> track() const;
 	/// @return Row @p path of @p group on the clip's track, as text; empty where there is none.
 	[[nodiscard]] std::string track_row(deluge::project::SettingGroupId group, std::string_view path) const;
-	/// @return The track's audio mode, an index of `project::kAudioModeWords`.
-	[[nodiscard]] int32_t audio_mode() const;
+	/// @return The track's audio mode, as its record's word names it; the player where the word names none.
+	[[nodiscard]] deluge::project::AudioMode audio_mode() const;
 	/// @}
 
 	/// @name The installed ports, each null with no set installed or none in it

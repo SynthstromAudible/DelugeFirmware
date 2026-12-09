@@ -26,6 +26,7 @@
 
 #include <cstdint>
 #include <iterator>
+#include <optional>
 #include <string_view>
 #include <variant>
 
@@ -41,10 +42,24 @@ enum class TrackKind : uint8_t {
 };
 
 /// @brief One of the sixteen ordinary MIDI channels a MIDI track plays on, numbered from 0 as a message's channel.
-struct MidiChannel {
-	uint8_t index{0}; ///< 0 to 15
+///        Only `of` makes one, so its index is always in range.
+class MidiChannel {
+public:
+	/// @brief How many ordinary channels there are.
+	static constexpr int32_t kCount = 16;
+	/// @return The channel numbered @p index from 0; none outside 0 to 15.
+	[[nodiscard]] static constexpr std::optional<MidiChannel> of(int32_t index) {
+		return index >= 0 && index < kCount ? std::optional{MidiChannel{static_cast<uint8_t>(index)}} : std::nullopt;
+	}
+	/// @return The channel's number from 0, 0 to 15.
+	[[nodiscard]] constexpr uint8_t index() const { return index_; }
 	friend constexpr bool operator==(MidiChannel, MidiChannel) = default;
+
+private:
+	explicit constexpr MidiChannel(uint8_t index) : index_{index} {}
+	uint8_t index_;
 };
+static_assert(MidiChannel::kCount == kMidiChannelLowerZone);
 
 /// @brief An MPE zone a MIDI track plays to.
 enum class MpeZone : uint8_t {
@@ -72,6 +87,14 @@ enum class AudioMode : uint8_t {
 };
 static_assert(std::size(kAudioModeWords) == static_cast<size_t>(AudioMode::LOOPER) + 1);
 
+/// @return The audio mode @p word names in a track's file (kAudioModeWords); none for a word it does not hold.
+[[nodiscard]] constexpr std::optional<AudioMode> audio_mode_of_word(std::string_view word) {
+	if (const std::optional<int32_t> index = index_of_word(kAudioModeWords, word)) {
+		return AudioMode{static_cast<uint8_t>(*index)};
+	}
+	return std::nullopt;
+}
+
 /// @brief What tells tracks of one kind apart, as the track's screen names them: a MIDI track's channel, MPE zone or
 ///        internal destination, a CV track's outputs, an audio track's mode; none for a synth or a kit track.
 using TrackKindDetail =
@@ -80,11 +103,11 @@ using TrackKindDetail =
 /// @brief The detail a track's stored value names, as the engine holds it: a MIDI or CV track's channel number
 ///        (`NonAudioInstrument::getChannel`), an audio track's mode (`AudioOutput::mode`).
 /// @param kind The track's kind.
-/// @param value For a MIDI track: an ordinary channel below kMidiChannelLowerZone (a value below 0, which no save
-///              holds, reads as the first), an MPE zone at it or kMidiChannelUpperZone, an internal destination
-///              above them. For a CV track: CvChannel's value, anything past BOTH reading as BOTH (below 0 as ONE).
-///              For an audio track: its mode, read as its low byte, as the engine's enum holds it.
-/// @return The detail; none for a synth or kit track, and for an audio mode past the last.
+/// @param value For a MIDI track: an ordinary channel from 0 below kMidiChannelLowerZone, an MPE zone at it or
+///              kMidiChannelUpperZone, an internal destination above them. For a CV track: CvChannel's value. For an
+///              audio track: its mode, read as its low byte, as the engine's enum holds it.
+/// @return The detail; none for a synth or kit track, and for a value that names none of its kind's (a channel
+///         below 0, a CV value past BOTH, an audio mode past the last).
 [[nodiscard]] constexpr TrackKindDetail track_kind_detail_of(TrackKind kind, int32_t value) {
 	switch (kind) {
 	case TrackKind::MIDI_OUT:
@@ -97,11 +120,15 @@ using TrackKindDetail =
 		if (value > kMidiChannelUpperZone) {
 			return MidiInternalDestination::TRANSPOSE;
 		}
-		return MidiChannel{.index = static_cast<uint8_t>(value < 0 ? 0 : value)};
+		if (const std::optional<MidiChannel> channel = MidiChannel::of(value)) {
+			return *channel;
+		}
+		return std::monostate{};
 	case TrackKind::CV:
-		return value >= static_cast<int32_t>(CvChannel::BOTH) ? CvChannel::BOTH
-		       : value <= 0                                   ? CvChannel::ONE
-		                                                      : CvChannel::TWO;
+		if (value >= 0 && value <= static_cast<int32_t>(CvChannel::BOTH)) {
+			return CvChannel{static_cast<uint8_t>(value)};
+		}
+		return std::monostate{};
 	case TrackKind::AUDIO:
 		if (const auto mode = static_cast<uint8_t>(value); mode <= static_cast<uint8_t>(AudioMode::LOOPER)) {
 			return AudioMode{mode};

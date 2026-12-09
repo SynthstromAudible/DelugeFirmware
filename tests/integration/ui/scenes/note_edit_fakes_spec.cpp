@@ -4,12 +4,17 @@
 ///        (`note_edits_port_spec`, `note_row_edits_spec`, `note_writes_spec`, `clip_commands_spec`).
 
 #include "project/topology/ids.h"
+#include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/track_audition.h"
+#include "ui/scenes/services/follow.h"
 
 #include "support/note_edit_fakes.h"
+
+#include "fakes.h"
 
 #include "cppspec.hpp"
 
@@ -24,6 +29,7 @@
 
 namespace project = deluge::project;
 namespace bind = deluge::ui::scenes::bind;
+using deluge::ui::scenes::bind::test::FakeTransport;
 using deluge::ui::scenes::spec::FakeArrangementRows;
 using deluge::ui::scenes::spec::RecordingArrangementEdits;
 using deluge::ui::scenes::spec::RecordingArrangementScroll;
@@ -68,6 +74,33 @@ describe note_edit_fakes_group("the arrangement fakes the lanes' specs reuse", $
 		expect(rows.rows_on_screen()[2].has_value()).to_be_false();
 		expect(rows.any_soloing()).to_be_true();
 		expect(rows.vu_meter()).to_be_true();
+	});
+
+	it("takes the arranger's playback start from FakeTransport, which the playback's end scrolls back by", _ {
+		FakeArrangementRows rows;
+		rows.nav = {.x_scroll = 0, .x_zoom = 24, .y_scroll = 0};
+		RecordingArrangementScroll scroll;
+		scroll.rows = &rows;
+		FakeTransport transport;
+		deluge::ui::scenes::services::Follow follow;
+		follow.playback_started(0);
+		follow.reassess(true, 5 * 24, rows.nav); // following, the cursor five squares from the left edge
+		bind::Ports ports{};
+		ports.arrangement = &rows;
+		ports.arrangement_scroll = &scroll;
+		ports.transport = &transport;
+		ports.follow = &follow;
+		deluge::ui::scenes::arranger::ArrangerScene scene;
+		scene.set_ports(&ports);
+
+		scene.playback_ended(false); // the transport names no arrangement playback: nothing scrolls
+		expect(scroll.calls).to_equal(std::vector<std::string>{});
+
+		// Begun at square 30: the screen goes to the cursor's there, five squares behind it.
+		transport.playback_start = 30 * 24;
+		scene.playback_ended(false);
+		expect(scroll.calls).to_equal(std::vector<std::string>{"set_navigation 600 24 0"});
+		scene.set_ports(nullptr);
 	});
 
 	it("records RecordingArrangementScroll's writes, and moves the rows fake's navigation they name", _ {
