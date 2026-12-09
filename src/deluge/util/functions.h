@@ -121,6 +121,19 @@ template <uint8_t lshift>
 [[gnu::always_inline]] constexpr uint16_t charsToIntegerConstant(char a, char b) {
 	return (static_cast<uint16_t>(a)) | (static_cast<uint16_t>(b) << 8);
 }
+
+/// A string's first four characters as one number, which a switch compares with charsToIntegerConstant()'s. They're
+/// copied out, as the string needn't be aligned for a 32-bit read.
+[[gnu::always_inline]] inline uint32_t firstFourChars(char const* string) {
+	uint32_t chars = 0;
+	std::memcpy(&chars, string, sizeof(chars));
+	return chars;
+}
+
+/// Whether a value read from a file begins "0x", as a hex number does.
+[[gnu::always_inline]] inline bool startsHex(char const* chars) {
+	return std::memcmp(chars, "0x", 2) == 0;
+}
 /**
  * replace single asterix with a single digit
  * single asterix works for single digits only
