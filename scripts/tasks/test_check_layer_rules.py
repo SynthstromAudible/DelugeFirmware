@@ -168,6 +168,41 @@ class NoNewModelStackInParams(unittest.TestCase):
         self.assertNotIn("no-new-model-stack-in-params", counts)
 
 
+class InteractionModelStacks(unittest.TestCase):
+    counts = ScenesRows.counts
+
+    def test_interaction_model_stacks_refuses_new_build(self):
+        text = "ModelStackWithAutoParam* s = stack_of(lane, memory);\nauto* o = owner_stack_of(lane, memory);\n"
+        for rel in (
+            "src/deluge/model/edits/x.cpp",
+            "src/deluge/gui/views/x.cpp",
+            "src/deluge/modulation/automation/x.cpp",
+            "src/deluge/io/midi/x.cpp",
+        ):
+            with self.subTest(rel=rel):
+                self.assertEqual(
+                    self.counts(rel, text).get("interaction-model-stacks"), 2
+                )
+
+    def test_the_bridge_builders_are_not(self):
+        text = "ModelStackWithAutoParam* s = stack_of(lane, memory);\n"
+        for rel in (
+            "src/deluge/model/project_bridge/lane_target.cpp",
+            "src/deluge/model/project_bridge/row_stack.h",
+            "src/deluge/model/model_stack.h",
+            "src/deluge/processing/players/x.cpp",
+        ):
+            with self.subTest(rel=rel):
+                self.assertNotIn("interaction-model-stacks", self.counts(rel, text))
+
+    def test_a_row_stack_or_a_longer_name_is_not(self):
+        counts = self.counts(
+            "src/deluge/model/edits/x.cpp",
+            "auto* r = row_stack_of(song, clip, row);\nbuild_stack_of_x();\n",
+        )
+        self.assertNotIn("interaction-model-stacks", counts)
+
+
 class LegacyEffectsOwnerRows(unittest.TestCase):
     counts = ScenesRows.counts
 

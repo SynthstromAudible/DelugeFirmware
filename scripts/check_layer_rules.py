@@ -315,6 +315,9 @@ AUTOMATION_VIEW_NAMES = (
     r"\b(?:automationView|AutomationView)\b|\bgui/views/automation(?:_view\.h\b|/)"
 )
 
+# A ModelStack name, or a call that builds or walks one, on the interaction tier (the interaction-model-stacks rows).
+INTERACTION_STACKS_RX = r"\bModelStack\w*\b|\b(?:owner_stack_of|stack_of|setupModelStackWith\w*|addOtherTwoThings\w*)\s*\("
+
 RULES = [
     (
         # The symbol half of `legacy-includes-port`, for exactly the reason `scenes-no-root-ui` is
@@ -456,6 +459,44 @@ RULES = [
         "symbol",
         r"\bModelStack\w*\b",
         "2026-11-25-modelstack-stage1-design.md",
+    ),
+    (
+        # The interaction tier (UI, menus, edits, the bridge, MIDI learn and follow, undo recording) reaches a param lane
+        # by its address, through free functions over a bridge::LaneTarget, not through a ModelStack: each stack name or
+        # stack-building call here is counted per file, and the count may only fall. The bridge's own builders
+        # (row_stack, lane_target) and the type itself (model_stack) are left out; the render trees (processing/**) are outside it. What is left at
+        # P5-4a2c3b1's exit is clip-wide edits, patching and the render's binding (a2c3c), and Consequence::revert.
+        "interaction-model-stacks",
+        ("src/deluge/gui/**",),
+        "symbol",
+        INTERACTION_STACKS_RX,
+        "2026-12-09-p5-4a2c3b1-lanes-off-stacks-design.md",
+    ),
+    (
+        "interaction-model-stacks",
+        (
+            "src/deluge/model/**",
+            "src/deluge/model/project_bridge/row_stack.*",
+            "src/deluge/model/project_bridge/lane_target.*",
+            "src/deluge/model/model_stack.*",
+        ),
+        "symbol",
+        INTERACTION_STACKS_RX,
+        "2026-12-09-p5-4a2c3b1-lanes-off-stacks-design.md",
+    ),
+    (
+        "interaction-model-stacks",
+        ("src/deluge/modulation/automation/**",),
+        "symbol",
+        INTERACTION_STACKS_RX,
+        "2026-12-09-p5-4a2c3b1-lanes-off-stacks-design.md",
+    ),
+    (
+        "interaction-model-stacks",
+        ("src/deluge/io/midi/**",),
+        "symbol",
+        INTERACTION_STACKS_RX,
+        "2026-12-09-p5-4a2c3b1-lanes-off-stacks-design.md",
     ),
     (
         # A clip's row is named by its address (project::NoteRowAddress) and a kit lane by its KitRowId; the row bridge
