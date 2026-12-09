@@ -478,27 +478,10 @@ void ClipPlayer::for_each_of(const NoteRow* row, Fn fn) {
 		return;
 	}
 	repoint(); // the row each row block is in now, if rows moved since
-	// How many of the row's sets this player plays (its expression set, a MIDI or gate drum row's arp set): the scan
-	// stops once it has them, and a row with none costs nothing
-	auto& params = const_cast<NoteRow*>(row)->paramManager;
-	int32_t wanted = 0;
-	for (const ParamCollection* set : {static_cast<const ParamCollection*>(params.getExpressionParamSet()),
-	                                   static_cast<const ParamCollection*>(params.getArpParamSet())}) {
-		wanted += set != nullptr && set->binding() == this ? 1 : 0;
-	}
-	// From the last row's first block: rows tick in order and are bound in order, so the next row's blocks follow
-	const int32_t start = rows_bound_ > 0 ? row_hint_.load(std::memory_order_relaxed) % rows_bound_ : 0;
-	bool first = true;
-	for (int32_t n = 0; n < rows_bound_ && wanted > 0; n++) {
-		const int32_t i = (start + n) % rows_bound_;
+	for (int32_t i = 0; i < rows_bound_; i++) {
 		Block& block = *rows_[i];
 		if (block.is_row && block.row == row && block.set().bound()) {
-			if (first) {
-				row_hint_.store(i, std::memory_order_relaxed); // the same row asked again starts here
-				first = false;
-			}
 			fn(block);
-			wanted--;
 		}
 	}
 }

@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include <atomic>
-
 #include "arp/params.h"
 #include "arp/values.h"
 #include "definitions_cxx.hpp"
@@ -175,8 +173,6 @@ private:
 	std::vector<std::unique_ptr<RowBlock>> rows_; ///< room made off the render; the first rows_bound_ are bound
 	int32_t rows_bound_{};
 	uint32_t pointed_{~0u}; ///< the announcement count the row pointers were last checked at
-	/// Where the last row's blocks began (for_each_of's scan starts there): a hint, read and written on either tier.
-	std::atomic<int32_t> row_hint_{0};
 };
 
 /// @brief The row room an instrument of @p type needs for @p rows rows: a kit's row may give two sets (a MIDI or gate
