@@ -172,22 +172,6 @@ public:
 		return arrangement.hasPlaybackActive() ? std::optional{arrangement.getLivePos()} : std::nullopt;
 	}
 
-	[[nodiscard]] std::optional<project::TrackId> track_at(int32_t place) const override {
-		if (currentSong == nullptr || currentSong->live.media.first_output == nullptr) {
-			return std::nullopt;
-		}
-		// A place past either end names the first track, as the song's own lookup by place answers.
-		::Output* at = currentSong->live.media.first_output;
-		int32_t i = 0;
-		for (::Output* output = at; output != nullptr; output = output->next, ++i) {
-			if (i == place) {
-				at = output;
-				break;
-			}
-		}
-		return track_of(*at);
-	}
-
 	[[nodiscard]] int32_t length() const override { return currentSong != nullptr ? arrangement_end(*currentSong) : 0; }
 
 	[[nodiscard]] uint32_t max_zoom() const override {
