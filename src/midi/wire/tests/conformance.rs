@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use deluge_midi_wire::{DinDecoder, Stamped, Ump};
+use deluge_midi_wire::{DinDecoder, Stamped, Ump, UsbDecoder};
 
 fn conformance_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/midi/wire_conformance")
@@ -50,6 +50,15 @@ fn run_din(input: &[&str]) -> Vec<Stamped> {
     out
 }
 
+fn run_usb(input: &[&str]) -> Vec<Stamped> {
+    let mut decoder = UsbDecoder::new();
+    let mut out = Vec::new();
+    for (stamp, field) in (0u32..).zip(input) {
+        out.extend(decoder.push(hex(field).to_be_bytes(), stamp));
+    }
+    out
+}
+
 /// One case: its input fields and its expectation's fields (after `=>`).
 fn check(file: &str, line: usize, input: &[&str], expected: &[&str]) {
     let (kind, args) = input.split_first().expect("an input line");
@@ -58,6 +67,12 @@ fn check(file: &str, line: usize, input: &[&str], expected: &[&str]) {
             run_din(args),
             stamped(expected),
             "{file}:{line}: din {}",
+            args.join(" ")
+        ),
+        "usb" => assert_eq!(
+            run_usb(args),
+            stamped(expected),
+            "{file}:{line}: usb {}",
             args.join(" ")
         ),
         other => panic!("{file}:{line}: unknown input {other:?}"),

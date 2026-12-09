@@ -11,6 +11,7 @@ extern crate std;
 mod din;
 mod fixed;
 mod ump;
+mod usb;
 
 pub use din::DinDecoder;
 pub use fixed::FixedVec;
@@ -18,3 +19,4 @@ pub use ump::{
     Stamped, Sysex7Status, Ump, bytes_per_status, is_defined_system, kind, message_to_ump, sysex7,
     sysex7_bytes, ump_to_message,
 };
+pub use usb::UsbDecoder;
