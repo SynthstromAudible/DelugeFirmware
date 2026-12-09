@@ -33,6 +33,7 @@
 #include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
+#include "support/note_expression.h"
 
 #include "cppspec.hpp"
 
@@ -49,6 +50,10 @@
 namespace bind = deluge::ui::scenes::bind;
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;
+using deluge::ui::test::note_expression::expression_at;
+using deluge::ui::test::note_expression::kPressure;
+using deluge::ui::test::note_expression::set_expression;
+using deluge::ui::test::note_expression::stored;
 namespace project = deluge::project;
 using deluge::ui::scenes::spec::RecordingNoteWrites;
 using deluge::ui::shell::ButtonId;
@@ -101,14 +106,6 @@ int32_t last_step_type() {
 	return last != nullptr ? static_cast<int32_t>(last->type) : -1;
 }
 
-/// @brief The expression dimension the MPE examples write.
-constexpr int32_t kPressure = 2;
-
-/// @return A 16-bit reading as the expression param stores it.
-constexpr int32_t stored(int32_t reading) {
-	return reading << 16;
-}
-
 /// @brief The current clip's row at @p pitch, by its address; an empty address with none.
 project::NoteRowAddress row_of_pitch(int32_t pitch) {
 	InstrumentClip* clip = getCurrentInstrumentClip();
@@ -135,38 +132,6 @@ void add_note_at(int32_t pitch, int32_t pos, int32_t length, int32_t velocity) {
 	ModelStackWithNoteRow* row = getCurrentInstrumentClip()->getOrCreateNoteRowForYNote(pitch, clip);
 	(void)row->getNoteRow()->attemptNoteAdd(pos, length, velocity, project::kProbabilityValueCount, project::Iterance{},
 	                                        std::to_underlying(project::FillMode::OFF), row, nullptr);
-}
-
-/// @brief Expression dimension @p dimension of @p row set to @p value over [@p pos, @p pos + @p length).
-void set_expression(project::NoteRowAddress row, int32_t dimension, uint32_t pos, uint32_t length, int32_t value) {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithNoteRow* stack = deluge::bridge::row_stack_at(memory, *currentSong, row);
-	NoteRow* note_row = stack->getNoteRow();
-	(void)note_row->paramManager.ensureExpressionParamSetExists(false);
-	ParamCollectionSummary* summary = note_row->paramManager.getExpressionParamSetSummary();
-	auto* params = static_cast<ExpressionParamSet*>(summary->paramCollection);
-	ModelStackWithAutoParam* lane = stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParam(
-	    params, summary, dimension, &params->params[dimension]);
-	lane->autoParam->setValuePossiblyForRegion(value, deluge::bridge::target_of(*lane, std::nullopt),
-	                                           static_cast<int32_t>(pos), static_cast<int32_t>(length));
-}
-
-/// @return Expression dimension @p dimension's value on @p row at @p pos; 0 where the row has no expression.
-int32_t expression_at(project::NoteRowAddress row, int32_t dimension, int32_t pos) {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithNoteRow* stack = deluge::bridge::row_stack_at(memory, *currentSong, row);
-	NoteRow* note_row = stack != nullptr ? stack->getNoteRowAllowNull() : nullptr;
-	if (note_row == nullptr) {
-		return 0;
-	}
-	ParamCollectionSummary* summary = note_row->paramManager.getExpressionParamSetSummary();
-	auto* params = static_cast<ExpressionParamSet*>(summary->paramCollection);
-	if (params == nullptr) {
-		return 0;
-	}
-	ModelStackWithAutoParam* lane = stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParam(
-	    params, summary, dimension, &params->params[dimension]);
-	return lane->autoParam->getValuePossiblyAtPos(pos, lane);
 }
 
 /// @return The one held press.
@@ -579,6 +544,38 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 
 		expect(notes_at(69)).to_equal(std::vector<std::string>{"120/24/80", "216/24/100"});
 		expect(expression_at(row_of_pitch(69), kPressure, 120)).to_equal(stored(300));
+		run.feed({Step::pad(5, kRowB, false)});
+	});
+
+	it("puts a ridden note's whole MPE down on a roomy row, though a close note on the row between cut it short", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		add_note_at(67, 132, 12, 33);
+		run.feed({Step::pad(5, kRowB, true)});
+		set_expression(address_at(kRowB), kPressure, 120, 12, stored(300));
+		set_expression(address_at(kRowB), kPressure, 132, 12, stored(500));
+
+		(void)ride(1);
+		expect(notes_at(67)).to_equal(std::vector<std::string>{"120/12/80", "132/12/33"});
+		(void)ride(1);
+
+		expect(notes_at(69)).to_equal(std::vector<std::string>{"120/24/80", "216/24/100"});
+		expect(expression_at(row_of_pitch(69), kPressure, 120)).to_equal(stored(300));
+		expect(expression_at(row_of_pitch(69), kPressure, 132)).to_equal(stored(500));
+		run.feed({Step::pad(5, kRowB, false)});
+	});
+
+	it("puts a held press's note back down on the ride's row when its note went from under it", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(5, kRowB, true)});
+		NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRowB));
+		row->notes.erase(row->notes.begin()); // the note at 120, outside any step
+
+		(void)ride(1);
+
+		expect(notes_at(67)).to_equal(std::vector<std::string>{"120/24/80"});
+		expect(static_cast<int32_t>(deluge::gui::ui::note_edit::count())).to_equal(1);
+		expect(held_press().delete_on_scroll).to_be_true();
 		run.feed({Step::pad(5, kRowB, false)});
 	});
 

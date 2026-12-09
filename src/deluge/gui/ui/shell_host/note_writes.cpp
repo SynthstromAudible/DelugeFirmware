@@ -260,12 +260,12 @@ public:
 				moves.push_back({.from = press->row,
 				                 .pos = static_cast<int32_t>(press->pos),
 				                 .to = to[slot],
-				                 .length = static_cast<int32_t>(press->length)});
+				                 .length = static_cast<int32_t>(press->length),
+				                 .expression = std::move(left_behind()[slot])});
 			}
 		}
-		const bool has_moves = !moves.empty();
 		deluge::edits::MoveNotes edit{{.clip_id = clip.id()}, std::move(moves)};
-		apply_moves(edit, has_moves, step);
+		apply_moves(edit, step);
 		size_t moved = 0;
 		for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
 			const std::optional<note_edit::Press> press = note_edit::at(slot);
@@ -273,7 +273,7 @@ public:
 				continue;
 			}
 			const deluge::edits::MovedNote landed = press->delete_on_scroll
-			                                            ? take_result(edit, moved++, slot)
+			                                            ? take_result(edit, moved++, *press, to[slot], slot, step)
 			                                            : land_noteless(*press, to[slot], slot, step);
 			carry(slot, landed, std::nullopt, /*no_row_is_error=*/!kit);
 		}
@@ -329,12 +329,9 @@ private:
 			}
 			const int32_t loop_length =
 			    row->loopLengthIfIndependent() != 0 ? row->loopLengthIfIndependent() : clip.loopLength();
-			int32_t left = row->notes.firstAtOrAfter(pos + 1) - 1;
-			const bool wrapping = left == -1;
-			if (wrapping) {
-				left = std::ssize(row->notes) - 1;
-			}
-			const Note& note = row->notes[left];
+			const int32_t right = row->notes.firstAtOrAfter(pos + 1);
+			const bool wrapping = right == 0;
+			const Note& note = wrapping ? *row->notes.tryGetLast() : row->notes[right - 1];
 			const int32_t left_end = note.pos + note.length - (wrapping ? loop_length : 0);
 			return left_end > pos;
 		};
@@ -353,20 +350,19 @@ private:
 		std::vector<deluge::edits::NoteMove> moves;
 		for (size_t i = 0; i < slots.size(); i++) {
 			const note_edit::Press press = *note_edit::at(slots[i]);
-			moves.push_back(
-			    {.from = press.row,
-			     .pos = static_cast<int32_t>(press.pos),
-			     .to = project::PitchRow{.clip = press.row.clip, .pitch = static_cast<int16_t>(held[i].pitch + offset)},
-			     .length = static_cast<int32_t>(press.length)});
+			moves.push_back({.from = press.row,
+			                 .pos = static_cast<int32_t>(press.pos),
+			                 .to = destination(press, held[i].pitch + offset),
+			                 .length = static_cast<int32_t>(press.length),
+			                 .expression = std::move(left_behind()[slots[i]])});
 		}
-		const bool has_moves = !moves.empty();
 		deluge::edits::MoveNotes edit{{.clip_id = clip.id()}, std::move(moves)};
-		apply_moves(edit, has_moves, step);
+		apply_moves(edit, step);
 		for (size_t i = 0; i < slots.size(); i++) {
 			const note_edit::Press press = *note_edit::at(slots[i]);
 			const int32_t pitch = held[i].pitch + offset;
 			const bool under_pad = pitch == clip.getYNoteFromYDisplay(press.y, currentSong);
-			carry(slots[i], take_result(edit, i, slots[i]),
+			carry(slots[i], take_result(edit, i, press, destination(press, pitch), slots[i], step),
 			      under_pad ? std::nullopt : std::optional{static_cast<int16_t>(pitch)},
 			      /*no_row_is_error=*/true);
 		}
@@ -391,35 +387,45 @@ private:
 		return step;
 	}
 
+	/// @return The row a semitone move takes @p press's note to: the melodic row at @p pitch.
+	[[nodiscard]] static project::RowAddress destination(const note_edit::Press& press, int32_t pitch) {
+		return project::PitchRow{.clip = press.row.clip, .pitch = static_cast<int16_t>(pitch)};
+	}
+
 	/// @brief @p edit applied into @p step (none: unrecorded) when it has moves, so a ride that carries no note adds
 	///        nothing to the step.
-	static void apply_moves(deluge::edits::MoveNotes& edit, bool has_moves, Action* step) {
-		if (!has_moves) {
+	static void apply_moves(deluge::edits::MoveNotes& edit, Action* step) {
+		if (edit.empty()) {
 			return;
 		}
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		(void)deluge::edits::apply(ctx, edit, step);
 	}
 
-	/// @brief Per press slot, the MPE of the note a ride or move found no place for, put down with it when the press
-	///        lands it again; dropped when the press ends.
+	/// @brief Per press slot, the whole MPE of the note a ride or move found no place for, or whose new gap cut its
+	///        MPE short: put down with the note on the press's next move. Dropped when the press ends.
 	[[nodiscard]] static std::array<deluge::edits::StolenExpression, note_edit::kSlots>& left_behind() {
 		static std::array<deluge::edits::StolenExpression, note_edit::kSlots> expressions;
 		return expressions;
 	}
 
-	/// @return Where @p edit's move @p i, the note of the press in @p slot, left its note (nowhere when the edit did
-	/// not
-	///         run); a note that found no place leaves its MPE with the slot.
-	[[nodiscard]] static deluge::edits::MovedNote take_result(deluge::edits::MoveNotes& edit, size_t i, uint8_t slot) {
+	/// @brief The whole MPE @p edit's move @p i hands back kept in @p slot, the slot of @p press, whose note the move
+	///        was; a note that was not on its row any more put down on @p to from the press's values instead, into
+	///        @p step.
+	/// @return Where the note went; nowhere when the edit did not run.
+	[[nodiscard]] static deluge::edits::MovedNote take_result(deluge::edits::MoveNotes& edit, size_t i,
+	                                                          const note_edit::Press& press,
+	                                                          const std::optional<project::RowAddress>& to,
+	                                                          uint8_t slot, Action* step) {
 		if (edit.moved().empty()) {
 			return {}; // one answer per move once it ran; none when it did not
 		}
-		deluge::edits::MovedNote& result = edit.moved()[i];
-		if (!result.landed) {
-			left_behind()[slot] = std::move(result.expression);
+		left_behind()[slot] = edit.take_expression(i);
+		const deluge::edits::MovedNote& result = edit.moved()[i];
+		if (!result.row.has_value() && to.has_value()) {
+			return land_noteless(press, to, slot, step); // its note went from under it: put back from the press
 		}
-		return {.row = result.row, .landed = result.landed};
+		return result;
 	}
 
 	/// @return The row under pad row @p y of @p clip now: a kit's row (none past its rows), or a melodic clip's pitch.
@@ -432,8 +438,9 @@ private:
 		                         .pitch = static_cast<int16_t>(clip.getYNoteFromYDisplay(y, currentSong))};
 	}
 
-	/// @brief The note of @p press, in @p slot, which holds none since its note found its row taken, put on @p to (a
-	///        pitch's row made) from the values the press keeps, with the MPE the slot kept, into @p step.
+	/// @brief The note of @p press, in @p slot, which holds none (its note found its row taken, or went from under it),
+	///        put on @p to (a pitch's row made) from the values the press keeps, with the MPE the slot kept, into
+	///        @p step.
 	/// @return Where it went.
 	static deluge::edits::MovedNote land_noteless(const note_edit::Press& press,
 	                                              const std::optional<project::RowAddress>& to, uint8_t slot,

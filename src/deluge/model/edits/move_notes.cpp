@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <array>
+#include <span>
 #include <variant>
 
 namespace deluge::edits {
@@ -32,12 +33,13 @@ struct Moving {
 };
 
 /// @brief Steals (@p steal) or puts back (!@p steal) the MPE of the note at @p pos on @p stack's row.
-void move_mpe(ModelStackWithNoteRow& stack, int32_t pos, Action* step, StolenExpression& stolen, bool steal) {
+/// @return Whether a put-back left nodes out, the note's gap being shorter than what @p stolen holds.
+bool move_mpe(ModelStackWithNoteRow& stack, int32_t pos, Action* step, StolenExpression& stolen, bool steal) {
 	NoteRow& row = *stack.getNoteRow();
 	ParamCollectionSummary* summary = row.paramManager.getExpressionParamSetSummary();
 	auto* mpe = static_cast<ExpressionParamSet*>(summary->paramCollection);
 	if (mpe == nullptr) {
-		return;
+		return false;
 	}
 	const int32_t distance = row.getDistanceToNextNote(pos, &stack);
 	const int32_t loop_length = stack.getLoopLength();
@@ -53,6 +55,11 @@ void move_mpe(ModelStackWithNoteRow& stack, int32_t pos, Action* step, StolenExp
 			param->insertStolenNodes(with_param, pos, distance, loop_length, step, &stolen.dimensions()[m]);
 		}
 	}
+	// The stolen nodes' positions are relative to the note; the put-back keeps those before its gap's end
+	return !steal && std::ranges::any_of(stolen.dimensions(), [&](const StolenParamNodes& nodes) {
+		return std::ranges::any_of(std::span{nodes.nodes, static_cast<size_t>(nodes.num)},
+		                           [&](const ParamNode& node) { return node.pos >= distance; });
+	});
 }
 
 /// @return The row @p to names on @p clip: a named row of the clip, or the row at a pitch; null for none.
@@ -87,11 +94,14 @@ void put_down_expression(Song& song, const project::NoteRowAddress& row, int32_t
 	const std::optional<bridge::RowTarget> target = bridge::row_target(song, row);
 	alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* stack = target ? bridge::row_stack_of(memory, song, *target->clip, *target->row) : nullptr;
-	if (stack != nullptr) {
-		target->row->paramManager.ensureExpressionParamSetExists(target->clip->output->type == OutputType::KIT);
-		move_mpe(*stack, pos, step, expression, false);
+	if (stack == nullptr) {
+		expression = {};
+		return;
 	}
-	expression = {};
+	target->row->paramManager.ensureExpressionParamSetExists(target->clip->output->type == OutputType::KIT);
+	if (!move_mpe(*stack, pos, step, expression, false)) {
+		expression = {};
+	}
 }
 
 MoveNotes::~MoveNotes() = default;
@@ -105,8 +115,14 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 	try {
 		moved_.clear();
 		moved_.resize(moves_.size());
+		kept_.clear();
+		kept_.resize(moves_.size());
 	} catch (deluge::exception&) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
+	}
+	// A move given a whole MPE keeps it here until its note is taken up; a note that is not there hands it back
+	for (size_t m = 0; m < moves_.size(); m++) {
+		kept_[m] = std::move(moves_[m].expression);
 	}
 	// The rows before: every source, and every destination that is there already
 	std::vector<project::NoteRowId> ids;
@@ -146,7 +162,10 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 			continue;
 		}
 		Moving& taken = moving.emplace_back(Moving{.move = m, .note = *note});
-		move_mpe(*stack, move.pos, ctx.step, taken.stolen, true);
+		(void)move_mpe(*stack, move.pos, ctx.step, taken.stolen, true);
+		if (!kept_[m].empty()) {
+			taken.stolen = std::move(kept_[m]); // the whole MPE an earlier move cut short, in place of what is left
+		}
 	}
 	// Then every note off its source row: not while the rows are walked
 	for (const Moving& taken : moving) {
@@ -199,13 +218,13 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 		if (!taken.stolen.empty()) {
 			to->paramManager.ensureExpressionParamSetExists(clip->output->type == OutputType::KIT);
 		}
-		move_mpe(*stack, note.pos, ctx.step, taken.stolen, false);
-	}
-	// The put-back copies the stolen nodes, which go with `moving`; a note that found no place hands its MPE back
-	for (Moving& taken : moving) {
-		if (!moved_[taken.move].landed) {
-			moved_[taken.move].expression = std::move(taken.stolen);
+		if (!move_mpe(*stack, note.pos, ctx.step, taken.stolen, false)) {
+			taken.stolen = {}; // all of it put down
 		}
+	}
+	// The put-back copies the stolen nodes; what was not all put down goes back to the caller whole
+	for (Moving& taken : moving) {
+		kept_[taken.move] = std::move(taken.stolen);
 	}
 	clip->expectEvent();
 	return inverse;
