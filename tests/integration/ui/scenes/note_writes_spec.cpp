@@ -346,7 +346,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		expect(ne::model_digest()).to_equal(legacy);
 	});
 
-	it("opens the tail press's NOTE_EDIT step though the tail already ends where the press takes it", _ {
+	it("opens the tail press's NOTE_EDIT step when the length, clamped at the row's next note, stays as it was", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		// row B's note at square 5 runs up to its next note, at square 12, and the hold's step closes
 		run.begin({Step::pad(5, kRowB, true).then_wait(kHeldMs), Step::pad(13, kRowB, true),
@@ -368,6 +368,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin({Step::pad(5, kRowB, true).then_wait(kHeldMs)});
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
+		// stands in for a ride that took the note off this row (walk 1 covers the real path)
 		deluge::bridge::row_at(*currentSong, address_at(kRowB))->notes.deleteAtKey(static_cast<int32_t>(5 * square()));
 		const int32_t steps = ne::undo_steps();
 
@@ -393,6 +394,41 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		NoteRow* row = deluge::bridge::row_at(*currentSong, note.row);
 		Note* lengthened = row->notes.tryGet(row->notes.firstAtOrAfter(static_cast<int32_t>(note.pos)));
 		expect(lengthened->getLength()).to_equal(static_cast<int32_t>(3 * square()));
+	});
+
+	it("clears a shortening tail press's ticks on its row though the press's note left its place, as main does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		// the press takes its note to the row's next note, at square 12: the press holds 168 ticks
+		run.begin({Step::pad(5, kRowB, true).then_wait(kHeldMs), Step::pad(13, kRowB, true),
+		           Step::pad(13, kRowB, false)});
+		// stands in for a ride that took the note off this row (walk 1 covers the real path); another note lands in
+		// the press's ticks
+		deluge::bridge::row_at(*currentSong, address_at(kRowB))->notes.deleteAtKey(static_cast<int32_t>(5 * square()));
+		add_note_at(65, static_cast<int32_t>(8 * square()), static_cast<int32_t>(square()), 80);
+
+		// square 7: the press shortens to 48 ticks, clearing [168, 288)
+		run.feed({Step::pad(7, kRowB, true), Step::pad(7, kRowB, false)});
+
+		expect(held_press().length).to_equal(2 * square());
+		expect(notes_at(65)).to_equal(std::vector<std::string>{"288/24/80"});
+		run.feed({Step::pad(5, kRowB, false)});
+	});
+
+	it("clears a shortening tail press's ticks though its note already has the new length, as main does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(5, kRowB, true).then_wait(kHeldMs), Step::pad(13, kRowB, true),
+		           Step::pad(13, kRowB, false)});
+		// the note cut to 48 ticks behind the press, which still holds 168; another note lands in the press's ticks
+		NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRowB));
+		row->notes.tryGet(row->notes.firstAtOrAfter(static_cast<int32_t>(5 * square())))
+		    ->setLength(static_cast<int32_t>(2 * square()));
+		add_note_at(65, static_cast<int32_t>(8 * square()), static_cast<int32_t>(square()), 80);
+
+		run.feed({Step::pad(7, kRowB, true), Step::pad(7, kRowB, false)});
+
+		expect(held_press().length).to_equal(2 * square());
+		expect(notes_at(65)).to_equal(std::vector<std::string>{"120/48/80", "288/24/80"});
+		run.feed({Step::pad(5, kRowB, false)});
 	});
 
 	it("lengthens a held note by squares up to its row's next note, two turns in the hold's one step", _ {

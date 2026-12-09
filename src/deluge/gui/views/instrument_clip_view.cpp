@@ -1646,7 +1646,7 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 
 				uint32_t desiredNoteLength = squareWidth;
 				// A time-synced sample's note on an empty row first makes the row (or the clip) its length
-				std::optional<int32_t> stretchTo;
+				std::optional<int32_t> stretch_to;
 				if (sound) {
 
 					int32_t yNote;
@@ -1679,7 +1679,7 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 						// independent length, do that instead).
 						if (noteRow->hasNoNotes() && !clip->wrapEditing && desiredNoteLength > effectiveLength) {
 							squareStart = 0;
-							stretchTo = static_cast<int32_t>(desiredNoteLength);
+							stretch_to = static_cast<int32_t>(desiredNoteLength);
 							if (noteRow->loopLengthIfIndependent() == 0) {
 								// Clip length changing may visually change other rows too, so must re-render them all
 								whichRowsToReRender = 0xFFFFFFFF;
@@ -1714,14 +1714,14 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 				desiredNoteLength = std::min(desiredNoteLength, maxNoteLengthHere);
 
 				using deluge::gui::shell_host::SquarePress;
-				const std::optional<project::NoteRowAddress> pressedRow = deluge::bridge::address_of(*clip, *noteRow);
+				const std::optional<project::NoteRowAddress> pressed_row = deluge::bridge::address_of(*clip, *noteRow);
 				// The press session's step opens on every press, a select press's included
 				const std::optional<SquarePress> squareType =
-				    pressedRow.has_value()
+				    pressed_row.has_value()
 				        ? deluge::gui::shell_host::press_square(
-				              *pressedRow, static_cast<int32_t>(squareStart), static_cast<int32_t>(squareWidth),
+				              *pressed_row, static_cast<int32_t>(squareStart), static_cast<int32_t>(squareWidth),
 				              static_cast<int32_t>(desiredNoteLength),
-				              isUIModeActive(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON), stretchTo)
+				              isUIModeActive(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON), stretch_to)
 				        : std::nullopt;
 				// The notes the press reaches, found again after any write
 				const deluge::edits::Square reached = deluge::edits::classify_square(
@@ -1753,7 +1753,7 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 					const note_edit::Press press{
 					    .x = xDisplay,
 					    .y = yDisplay,
-					    .row = deluge::bridge::address_of(*clip, *noteRow).value_or(project::NoteRowAddress{}),
+					    .row = pressed_row.value_or(project::NoteRowAddress{}),
 					    .accidental_pitch = yNoteOverride,
 					    .blurred = blurred,
 					    .pos = blurred ? squareStart : static_cast<uint32_t>(lastNote->pos),
@@ -4522,11 +4522,7 @@ void InstrumentClipView::nudgeNotes(int32_t offset) {
 		}
 	}
 	const std::expected<bool, Error> nudged = deluge::gui::shell_host::nudge_held_notes(offset);
-	if (!nudged.has_value()) {
-		display->displayError(nudged.error());
-		return;
-	}
-	const bool didAnySuccessfulNudging = *nudged;
+	const bool didAnySuccessfulNudging = nudged.value_or(false);
 
 	int32_t resultingTotalOffset = 0;
 
@@ -4580,6 +4576,11 @@ void InstrumentClipView::nudgeNotes(int32_t offset) {
 				}
 			}
 		}
+	}
+	// A nudge that failed part way stops after the presses it moved have their squares read again
+	if (!nudged.has_value()) {
+		display->displayError(nudged.error());
+		return;
 	}
 
 	// Now, decide what message to display ---------------------------------------------------
