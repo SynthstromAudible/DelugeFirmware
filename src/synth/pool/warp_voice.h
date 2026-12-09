@@ -48,16 +48,16 @@ namespace warp = dsp::fp::warp;
 
 /// @brief Where a warp slot's signal comes from.
 enum class Modulator : uint8_t {
-	OTHER_OSC, ///< The other oscillator's dry render (before its own warps); its dry phasor is a hard sync's master.
-	SELF,      ///< The slot's own output: FM_PHASE only (feedback).
-	NOISE,     ///< The part's noise; a hard sync resets on its rising crossings.
-	SINE,      ///< A sine at the slot's ratio times the oscillator's pitch.
+	OtherOsc, ///< The other oscillator's dry render (before its own warps); its dry phasor is a hard sync's master.
+	Self,     ///< The slot's own output: FM_PHASE only (feedback).
+	Noise,    ///< The part's noise; a hard sync resets on its rising crossings.
+	Sine,     ///< A sine at the slot's ratio times the oscillator's pitch.
 };
 
 /// @brief A slot's sound-level choices.
 struct WarpSlotSound {
-	warp::Mode mode = warp::Mode::OFF;          ///< Its type and mode.
-	Modulator modulator = Modulator::OTHER_OSC; ///< Its signal; ignored by the modes that read none.
+	warp::Mode mode = warp::Mode::OFF;         ///< Its type and mode.
+	Modulator modulator = Modulator::OtherOsc; ///< Its signal; ignored by the modes that read none.
 };
 /// @brief An oscillator's sound-level choices.
 struct WarpOscSound {
@@ -81,7 +81,7 @@ struct WarpPartControlsT {
 	std::array<warp::OscSettingsT<V>, 2> osc{};                   ///< Each oscillator's pitch and pulse width.
 	std::array<std::array<warp::SlotSettingsT<V>, 2>, 2> slots{}; ///< Each slot's depth, ratio and dry/wet.
 	std::array<std::array<V, 2>, 2> sine_ratio{
-	    {{V{1.f}, V{1.f}}, {V{1.f}, V{1.f}}}}; ///< A SINE modulator's ratio, 1/16 to 16.
+	    {{V{1.f}, V{1.f}}, {V{1.f}, V{1.f}}}}; ///< A Sine modulator's ratio, 1/16 to 16.
 	V level1{1.f};                             ///< Osc 1 in the mix.
 	V level2{0.f};                             ///< Osc 2 in the mix.
 	V noise_level{0.f};                        ///< Noise in the mix.
@@ -95,11 +95,11 @@ namespace detail {
 	return mode == warp::Mode::FM_LINEAR || mode == warp::Mode::FM_PHASE || mode == warp::Mode::SYNC_HARD
 	       || mode == warp::Mode::RING || mode == warp::Mode::AM || mode == warp::Mode::SCAN;
 }
-/// @p slot's mode as @p osc renders it: SCAN off a wavetable shape, or from SELF (no signal), does nothing, so it is
+/// @p slot's mode as @p osc renders it: SCAN off a wavetable shape, or from Self (no signal), does nothing, so it is
 /// off, and costs neither the 2× rate nor a dry render.
 [[nodiscard]] constexpr warp::Mode resolved_mode(const WarpOscSound& osc, const WarpSlotSound& slot) {
 	const bool table_shape = osc.shape == warp::Shape::WAVETABLE || osc.shape == warp::Shape::WAVETABLE_2D;
-	if (slot.mode == warp::Mode::SCAN && (!table_shape || slot.modulator == Modulator::SELF)) {
+	if (slot.mode == warp::Mode::SCAN && (!table_shape || slot.modulator == Modulator::Self)) {
 		return warp::Mode::OFF;
 	}
 	return slot.mode;
@@ -292,21 +292,21 @@ private:
 		warp::Inputs<V> in;
 		for (std::size_t sl = 0; sl < 2; ++sl) {
 			switch (shared.modulator[k][sl]) {
-			case Modulator::OTHER_OSC:
+			case Modulator::OtherOsc:
 				in.signal[sl] = std::span<const V>{s.dry[1 - k]}.first(m);
 				in.master[sl] = std::span<const P>{s.dry_phase[1 - k]}.first(m);
 				break;
-			case Modulator::NOISE:
+			case Modulator::Noise:
 				in.signal[sl] = std::span<const V>{s.noise}.first(m);
 				break;
-			case Modulator::SINE:
+			case Modulator::Sine:
 				for (std::size_t i = 0; i < m; ++i) {
 					state.sine_phase[k][sl] = state.sine_phase[k][sl] + block.sine_inc[k][sl];
 					s.sine[sl][i] = sine_at<V>(state.sine_phase[k][sl]);
 				}
 				in.signal[sl] = std::span<const V>{s.sine[sl]}.first(m);
 				break;
-			case Modulator::SELF:
+			case Modulator::Self:
 				break;
 			}
 		}
@@ -383,16 +383,16 @@ private:
 			const WarpSlotSound& slot = sound.osc[k].slots[s];
 			const warp::Mode mode = detail::resolved_mode(sound.osc[k], slot);
 			modes.slot[s] = mode;
-			// A slot that reads no signal takes none: SELF's input does no work (no sine rendered for it).
-			shared.modulator[k][s] = detail::reads_signal(mode) ? slot.modulator : Modulator::SELF;
+			// A slot that reads no signal takes none: Self's input does no work (no sine rendered for it).
+			shared.modulator[k][s] = detail::reads_signal(mode) ? slot.modulator : Modulator::Self;
 			has_slots[k] = has_slots[k] || mode != warp::Mode::OFF;
-			if (slot.modulator == Modulator::SELF && mode == warp::Mode::FM_PHASE) {
+			if (slot.modulator == Modulator::Self && mode == warp::Mode::FM_PHASE) {
 				modes.feedback_slot = static_cast<int8_t>(s);
 			}
-			if (slot.modulator == Modulator::OTHER_OSC && detail::reads_signal(mode)) {
+			if (slot.modulator == Modulator::OtherOsc && detail::reads_signal(mode)) {
 				read_by_other[1 - k] = true;
 			}
-			if (slot.modulator == Modulator::NOISE && detail::reads_signal(mode)) {
+			if (slot.modulator == Modulator::Noise && detail::reads_signal(mode)) {
 				shared.noise = true;
 			}
 		}
@@ -409,7 +409,7 @@ private:
 /// @brief The warp voice: the warp source, an SVF, an envelope amplifier.
 using WarpVoiceChain = std::tuple<WarpStage, SvfStage, AmpStage>;
 
-/// @brief The warp row's voice: the warp source, the shaper slot, the filter/amp. On NONE and SVF_AMP it renders as
+/// @brief The warp row's voice: the warp source, the shaper slot, the filter/amp. On None and SvfAmp it renders as
 /// WarpVoiceChain does, bit for bit.
 using WarpToneChain = std::tuple<WarpStage, ShaperStage, FilterAmpStage>;
 

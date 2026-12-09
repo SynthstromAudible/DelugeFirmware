@@ -2664,7 +2664,7 @@ enum class WfmRecipe : uint8_t {
 /// @brief One wfm case: a recipe under a schedule.
 struct WfmConfig {
 	WfmRecipe recipe = WfmRecipe::ADDITIVE;
-	synth::fp::Schedule schedule = synth::fp::Schedule::SPLIT;
+	synth::fp::Schedule schedule = synth::fp::Schedule::Split;
 };
 
 /// @brief The Wavetable FM stage (synth::fp::WfmStage) over N parts, a block at a time.

@@ -49,9 +49,9 @@ void release(LiveInput<Frame>* input) {
 	switch (type) {
 	case OscType::InputL:
 	case OscType::InputStereo:
-		return InputChannel::LEFT;
+		return InputChannel::Left;
 	case OscType::InputR:
-		return InputChannel::RIGHT;
+		return InputChannel::Right;
 	default:
 		return std::nullopt;
 	}
@@ -69,7 +69,7 @@ LiveInputStore LiveInputStore::for_type(OscType type) {
 		store.inputs_.mono = make<dsp::Q<31>>(*channel);
 	}
 	if (type == OscType::InputStereo) {
-		store.inputs_.stereo = make<dsp::StereoSample>(InputChannel::STEREO);
+		store.inputs_.stereo = make<dsp::StereoSample>(InputChannel::Stereo);
 	}
 	return store;
 }

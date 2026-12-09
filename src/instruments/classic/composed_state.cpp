@@ -50,21 +50,21 @@ OscType type_of(synth::VaShape shape) {
 synth::InputChannel channel_of(OscType type) {
 	switch (type) {
 	case OscType::InputR:
-		return synth::InputChannel::RIGHT;
+		return synth::InputChannel::Right;
 	case OscType::InputStereo:
-		return synth::InputChannel::STEREO;
+		return synth::InputChannel::Stereo;
 	default:
-		return synth::InputChannel::LEFT;
+		return synth::InputChannel::Left;
 	}
 }
 
 OscType type_of(synth::InputChannel channel) {
 	switch (channel) {
-	case synth::InputChannel::RIGHT:
+	case synth::InputChannel::Right:
 		return OscType::InputR;
-	case synth::InputChannel::STEREO:
+	case synth::InputChannel::Stereo:
 		return OscType::InputStereo;
-	case synth::InputChannel::LEFT:
+	case synth::InputChannel::Left:
 		break;
 	}
 	return OscType::InputL;
@@ -119,7 +119,7 @@ synth::SlotState pack_kind(const SourceState& src, uint32_t phase, SourceState& 
 	case OscType::Dx7:
 		// No slot plays a DX7: it is an engine of its own, and the codec refuses one on an oscillator
 		keep_no_tuning();
-		return synth::VaState{.pitch = pitch, .shape = synth::VaShape::SQUARE};
+		return synth::VaState{.pitch = pitch, .shape = synth::VaShape::Square};
 	default:
 		keep_no_tuning();
 		return synth::InputState{.pitch = pitch, .channel = channel_of(src.osc_type)};

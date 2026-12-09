@@ -34,7 +34,7 @@ public:
 			block.osc_buffer[i] = add_wrap(block.osc_buffer[i], level_);
 		}
 		renders++;
-		return SourceRenderResult::ACTIVE;
+		return SourceRenderResult::Active;
 	}
 	int32_t renders = 0;
 

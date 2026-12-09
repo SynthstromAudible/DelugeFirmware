@@ -41,27 +41,27 @@ namespace deluge::synth::fp {
 
 /// @brief What a sound's shaper slot runs.
 enum class ShaperKind : uint8_t {
-	NONE,      ///< The signal as it is.
-	FOLD,      ///< fp::Folder FOLD: MI's sine fold into an arctangent.
-	FOLD_2,    ///< fp::Folder FOLD_2: MI's five-stage diode folder.
-	PARABOLIC, ///< fp::Folder PARABOLIC: the layered drum's parabolic fold.
-	TABLE,     ///< fp::TableShaper: MI's waveshaper morph.
-	CRUSH,     ///< fp::BitCrush: a quantiser to a whole number of levels.
-	DRIVE,     ///< fp::ClipDrive: the layered drum's hard-clipped drive.
+	None,      ///< The signal as it is.
+	Fold,      ///< fp::Folder FOLD: MI's sine fold into an arctangent.
+	Fold2,     ///< fp::Folder FOLD_2: MI's five-stage diode folder.
+	Parabolic, ///< fp::Folder PARABOLIC: the layered drum's parabolic fold.
+	Table,     ///< fp::TableShaper: MI's waveshaper morph.
+	Crush,     ///< fp::BitCrush: a quantiser to a whole number of levels.
+	Drive,     ///< fp::ClipDrive: the layered drum's hard-clipped drive.
 };
 /// The kinds a stage's block loop is made for.
-using ShaperKinds = dsp::ModeList<ShaperKind::NONE, ShaperKind::FOLD, ShaperKind::FOLD_2, ShaperKind::PARABOLIC,
-                                  ShaperKind::TABLE, ShaperKind::CRUSH, ShaperKind::DRIVE>;
+using ShaperKinds = dsp::ModeList<ShaperKind::None, ShaperKind::Fold, ShaperKind::Fold2, ShaperKind::Parabolic,
+                                  ShaperKind::Table, ShaperKind::Crush, ShaperKind::Drive>;
 
 /// @brief One shaping kernel, its kind per sound and its amount per block, blended into the dry signal by the amount:
 /// `x + wet·(shaped − x)`, so amount 0 is the input exactly (from note-on and after a sweep back to 0; a −0.0 sample
 /// comes out as +0.0) and amount 1 the kernel at full depth, fully wet.
 /// @details The amount (clamped to [0, 1], NaN taking 0) sets both: wet rises to 1 by amount 0.25, and the depth runs
-/// over the kernel's range, Folder's gain (FOLD, FOLD_2) or amount (PARABOLIC) to 0.5, TableShaper's shape and
+/// over the kernel's range, Folder's gain (Fold, Fold2) or amount (Parabolic) to 0.5, TableShaper's shape and
 /// ClipDrive's drive to 1, BitCrush's levels from 2^24 − 1 down to 6 on a log scale. Each kernel ramps its own
-/// targets per sample, and the wet ramps beside them. The input is not normalised: FOLD, FOLD_2, TABLE and PARABOLIC
-/// hold it to ±1 (PARABOLIC by the stage: its kernel's ±2 would fold a loud input back far past full scale), CRUSH to
-/// ±2, DRIVE to ±4, so a louder source clips into the shaper.
+/// targets per sample, and the wet ramps beside them. The input is not normalised: Fold, Fold2, Table and Parabolic
+/// hold it to ±1 (Parabolic by the stage: its kernel's ±2 would fold a loud input back far past full scale), Crush to
+/// ±2, Drive to ±4, so a louder source clips into the shaper.
 struct ShaperStage {
 	using Folder = dsp::fp::Folder;
 	using Table = dsp::fp::TableShaper;
@@ -70,7 +70,7 @@ struct ShaperStage {
 
 	/// @brief The sound's kind.
 	struct Shared {
-		ShaperKind kind = ShaperKind::NONE; ///< What every part's slot runs.
+		ShaperKind kind = ShaperKind::None; ///< What every part's slot runs.
 		bool operator==(const Shared&) const = default;
 	};
 	template <class V>
@@ -85,10 +85,10 @@ struct ShaperStage {
 	/// @brief Every kernel's ramps and the wet's: only the kind's are stepped.
 	template <class V>
 	struct StateT {
-		Folder::StateT<V> folder{}; ///< FOLD, FOLD_2 and PARABOLIC.
-		Table::StateT<V> table{};   ///< TABLE.
-		Crush::StateT<V> crush{};   ///< CRUSH.
-		Drive::StateT<V> drive{};   ///< DRIVE.
+		Folder::StateT<V> folder{}; ///< Fold, Fold2 and Parabolic.
+		Table::StateT<V> table{};   ///< Table.
+		Crush::StateT<V> crush{};   ///< Crush.
+		Drive::StateT<V> drive{};   ///< Drive.
 		V wet{};                    ///< The blend, ramping.
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 		static constexpr auto fields =
@@ -109,11 +109,11 @@ struct ShaperStage {
 	[[nodiscard]] static StateT<dsp::f32> start(const Shared& /*shared*/, const NoteOn& /*on*/) { return {}; }
 
 	/// @brief @p io shaped in place, a whole block: the stage has no per-sample form, so a pool renders it before its
-	/// fused tail and compiles that tail for the stages after it alone. NONE leaves @p io as it is.
+	/// fused tail and compiles that tail for the stages after it alone. None leaves @p io as it is.
 	template <class V>
 	static void render_block(const Shared& shared, const CoefficientsT<V>& coefficients, const BlockT<V>& block,
 	                         StateT<V>& state, std::span<V> io) {
-		if (shared.kind == ShaperKind::NONE) {
+		if (shared.kind == ShaperKind::None) {
 			return;
 		}
 		const StepT<V> prepared = begin(shared, coefficients, block, state, io.size());
@@ -144,23 +144,23 @@ private:
 		StepT<V> step{};
 		step.wet = dsp::fp::ramp_step(dsp::clamp_lanes(a * V{4.F}, 0.F, 1.F), state.wet, dsp::fp::ramp_inverse(n));
 		switch (shared.kind) {
-		case ShaperKind::FOLD:
-		case ShaperKind::FOLD_2:
-		case ShaperKind::PARABOLIC: {
+		case ShaperKind::Fold:
+		case ShaperKind::Fold2:
+		case ShaperKind::Parabolic: {
 			const V depth = a * V{0.5F};
 			step.folder = Folder::prepare(Folder::CoefficientsT<V>{.gain = depth, .amount = depth}, state.folder, n);
 			break;
 		}
-		case ShaperKind::TABLE:
+		case ShaperKind::Table:
 			step.table = Table::prepare(Table::CoefficientsT<V>{.shape = a}, state.table, n);
 			break;
-		case ShaperKind::CRUSH:
+		case ShaperKind::Crush:
 			step.crush = Crush::prepare(Crush::CoefficientsT<V>{.levels = crush_levels(a)}, state.crush, n);
 			break;
-		case ShaperKind::DRIVE:
+		case ShaperKind::Drive:
 			step.drive = Drive::prepare(Drive::CoefficientsT<V>{.drive = a}, state.drive, n);
 			break;
-		case ShaperKind::NONE:
+		case ShaperKind::None:
 			break;
 		}
 		return step;
@@ -173,7 +173,7 @@ private:
 		                                                const BlockT<V>& /*block*/, const StepT<V>& prepared,
 		                                                StateT<V>& state, V x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-			if constexpr (K == ShaperKind::NONE) {
+			if constexpr (K == ShaperKind::None) {
 				return x;
 			}
 			else {
@@ -187,22 +187,22 @@ private:
 		template <class V>
 		[[nodiscard, gnu::always_inline]] static V shape(const StepT<V>& prepared, StateT<V>& state, V x) {
 			const Folder::CoefficientsT<V> folder_c{}; // the folds read their ramps, not their coefficients
-			if constexpr (K == ShaperKind::FOLD) {
+			if constexpr (K == ShaperKind::Fold) {
 				return Folder::template step<Folder::Mode::FOLD, V>(folder_c, prepared.folder, state.folder, x);
 			}
-			else if constexpr (K == ShaperKind::FOLD_2) {
+			else if constexpr (K == ShaperKind::Fold2) {
 				return Folder::template step<Folder::Mode::FOLD_2, V>(folder_c, prepared.folder, state.folder, x);
 			}
-			else if constexpr (K == ShaperKind::PARABOLIC) {
+			else if constexpr (K == ShaperKind::Parabolic) {
 				// Its own ±2 hold lets an input past ±1 fold back to about 18× full scale at depth 0.5; the layered
 				// drum it comes from never feeds it past ±1, where it peaks under 0.85, so the slot holds it there.
 				const V held = dsp::clamp_lanes(x, -1.F, 1.F);
 				return Folder::template step<Folder::Mode::PARABOLIC, V>(folder_c, prepared.folder, state.folder, held);
 			}
-			else if constexpr (K == ShaperKind::TABLE) {
+			else if constexpr (K == ShaperKind::Table) {
 				return Table::template step<V>(Table::CoefficientsT<V>{}, prepared.table, state.table, x);
 			}
-			else if constexpr (K == ShaperKind::CRUSH) {
+			else if constexpr (K == ShaperKind::Crush) {
 				return Crush::template step<V>(Crush::CoefficientsT<V>{}, prepared.crush, state.crush, x);
 			}
 			else {

@@ -1222,29 +1222,29 @@ std::span<const Case> wfm_list() {
 		CaseArray<30> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, wfm_additive_split_1,
-		                  WfmCase<1>{{.recipe = WfmRecipe::ADDITIVE, .schedule = synth::fp::Schedule::SPLIT}});
+		                  WfmCase<1>{{.recipe = WfmRecipe::ADDITIVE, .schedule = synth::fp::Schedule::Split}});
 		DELUGE_BENCH_CASE(list, wfm_additive_split_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::ADDITIVE, .schedule = synth::fp::Schedule::SPLIT}});
+		                  WfmCase<4>{{.recipe = WfmRecipe::ADDITIVE, .schedule = synth::fp::Schedule::Split}});
 		DELUGE_BENCH_CASE(list, wfm_stack_split_1,
-		                  WfmCase<1>{{.recipe = WfmRecipe::STACK, .schedule = synth::fp::Schedule::SPLIT}});
+		                  WfmCase<1>{{.recipe = WfmRecipe::STACK, .schedule = synth::fp::Schedule::Split}});
 		DELUGE_BENCH_CASE(list, wfm_stack_split_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::STACK, .schedule = synth::fp::Schedule::SPLIT}});
+		                  WfmCase<4>{{.recipe = WfmRecipe::STACK, .schedule = synth::fp::Schedule::Split}});
 		DELUGE_BENCH_CASE(list, wfm_fb2_split_1,
-		                  WfmCase<1>{{.recipe = WfmRecipe::FB2, .schedule = synth::fp::Schedule::SPLIT}});
+		                  WfmCase<1>{{.recipe = WfmRecipe::FB2, .schedule = synth::fp::Schedule::Split}});
 		DELUGE_BENCH_CASE(list, wfm_fb2_split_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::FB2, .schedule = synth::fp::Schedule::SPLIT}});
+		                  WfmCase<4>{{.recipe = WfmRecipe::FB2, .schedule = synth::fp::Schedule::Split}});
 		DELUGE_BENCH_CASE(list, wfm_fb_all_split_1,
-		                  WfmCase<1>{{.recipe = WfmRecipe::FB_ALL, .schedule = synth::fp::Schedule::SPLIT}});
+		                  WfmCase<1>{{.recipe = WfmRecipe::FB_ALL, .schedule = synth::fp::Schedule::Split}});
 		DELUGE_BENCH_CASE(list, wfm_fb_all_split_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::FB_ALL, .schedule = synth::fp::Schedule::SPLIT}});
+		                  WfmCase<4>{{.recipe = WfmRecipe::FB_ALL, .schedule = synth::fp::Schedule::Split}});
 		DELUGE_BENCH_CASE(list, wfm_posfb_split_1,
-		                  WfmCase<1>{{.recipe = WfmRecipe::POSFB, .schedule = synth::fp::Schedule::SPLIT}});
+		                  WfmCase<1>{{.recipe = WfmRecipe::POSFB, .schedule = synth::fp::Schedule::Split}});
 		DELUGE_BENCH_CASE(list, wfm_posfb_split_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::POSFB, .schedule = synth::fp::Schedule::SPLIT}});
+		                  WfmCase<4>{{.recipe = WfmRecipe::POSFB, .schedule = synth::fp::Schedule::Split}});
 		DELUGE_BENCH_CASE(list, wfm_posmod_split_1,
-		                  WfmCase<1>{{.recipe = WfmRecipe::POSMOD, .schedule = synth::fp::Schedule::SPLIT}});
+		                  WfmCase<1>{{.recipe = WfmRecipe::POSMOD, .schedule = synth::fp::Schedule::Split}});
 		DELUGE_BENCH_CASE(list, wfm_posmod_split_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::POSMOD, .schedule = synth::fp::Schedule::SPLIT}});
+		                  WfmCase<4>{{.recipe = WfmRecipe::POSMOD, .schedule = synth::fp::Schedule::Split}});
 		DELUGE_BENCH_CASE(list, fp_pool_wfm_base_1, WfmPoolCase<1, WfmPoolRecipe::BASE>{});
 		DELUGE_BENCH_CASE(list, fp_pool_wfm_base_2, WfmPoolCase<2, WfmPoolRecipe::BASE>{});
 		DELUGE_BENCH_CASE(list, fp_pool_wfm_base_4, WfmPoolCase<4, WfmPoolRecipe::BASE>{});
@@ -1538,33 +1538,33 @@ std::span<const Case> float_pool_stages_list() {
 		DELUGE_BENCH_CASE(list, fp_pool_warp_1, FloatWarpPoolCase<1>{});
 		DELUGE_BENCH_CASE(list, fp_pool_warp_2, FloatWarpPoolCase<2>{});
 		DELUGE_BENCH_CASE(list, fp_pool_warp_4, FloatWarpPoolCase<4>{});
-		DELUGE_BENCH_CASE(list, fp_tone_plain_1, FloatTonePoolCase<1, Kind::NONE, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_plain_2, FloatTonePoolCase<2, Kind::NONE, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_plain_4, FloatTonePoolCase<4, Kind::NONE, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_follow_1, FloatTonePoolCase<1, Kind::NONE, Path::LPG_FOLLOW>{});
-		DELUGE_BENCH_CASE(list, fp_tone_follow_2, FloatTonePoolCase<2, Kind::NONE, Path::LPG_FOLLOW>{});
-		DELUGE_BENCH_CASE(list, fp_tone_follow_4, FloatTonePoolCase<4, Kind::NONE, Path::LPG_FOLLOW>{});
-		DELUGE_BENCH_CASE(list, fp_tone_strike_1, FloatTonePoolCase<1, Kind::NONE, Path::LPG_STRIKE>{});
-		DELUGE_BENCH_CASE(list, fp_tone_strike_2, FloatTonePoolCase<2, Kind::NONE, Path::LPG_STRIKE>{});
-		DELUGE_BENCH_CASE(list, fp_tone_strike_4, FloatTonePoolCase<4, Kind::NONE, Path::LPG_STRIKE>{});
-		DELUGE_BENCH_CASE(list, fp_tone_fold_1, FloatTonePoolCase<1, Kind::FOLD, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_fold_2, FloatTonePoolCase<2, Kind::FOLD, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_fold_4, FloatTonePoolCase<4, Kind::FOLD, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_fold2_1, FloatTonePoolCase<1, Kind::FOLD_2, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_fold2_2, FloatTonePoolCase<2, Kind::FOLD_2, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_fold2_4, FloatTonePoolCase<4, Kind::FOLD_2, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_parabolic_1, FloatTonePoolCase<1, Kind::PARABOLIC, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_parabolic_2, FloatTonePoolCase<2, Kind::PARABOLIC, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_parabolic_4, FloatTonePoolCase<4, Kind::PARABOLIC, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_table_1, FloatTonePoolCase<1, Kind::TABLE, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_table_2, FloatTonePoolCase<2, Kind::TABLE, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_table_4, FloatTonePoolCase<4, Kind::TABLE, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_crush_1, FloatTonePoolCase<1, Kind::CRUSH, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_crush_2, FloatTonePoolCase<2, Kind::CRUSH, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_crush_4, FloatTonePoolCase<4, Kind::CRUSH, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_drive_1, FloatTonePoolCase<1, Kind::DRIVE, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_drive_2, FloatTonePoolCase<2, Kind::DRIVE, Path::SVF_AMP>{});
-		DELUGE_BENCH_CASE(list, fp_tone_drive_4, FloatTonePoolCase<4, Kind::DRIVE, Path::SVF_AMP>{});
+		DELUGE_BENCH_CASE(list, fp_tone_plain_1, FloatTonePoolCase<1, Kind::None, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_plain_2, FloatTonePoolCase<2, Kind::None, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_plain_4, FloatTonePoolCase<4, Kind::None, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_follow_1, FloatTonePoolCase<1, Kind::None, Path::LpgFollow>{});
+		DELUGE_BENCH_CASE(list, fp_tone_follow_2, FloatTonePoolCase<2, Kind::None, Path::LpgFollow>{});
+		DELUGE_BENCH_CASE(list, fp_tone_follow_4, FloatTonePoolCase<4, Kind::None, Path::LpgFollow>{});
+		DELUGE_BENCH_CASE(list, fp_tone_strike_1, FloatTonePoolCase<1, Kind::None, Path::LpgStrike>{});
+		DELUGE_BENCH_CASE(list, fp_tone_strike_2, FloatTonePoolCase<2, Kind::None, Path::LpgStrike>{});
+		DELUGE_BENCH_CASE(list, fp_tone_strike_4, FloatTonePoolCase<4, Kind::None, Path::LpgStrike>{});
+		DELUGE_BENCH_CASE(list, fp_tone_fold_1, FloatTonePoolCase<1, Kind::Fold, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_fold_2, FloatTonePoolCase<2, Kind::Fold, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_fold_4, FloatTonePoolCase<4, Kind::Fold, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_fold2_1, FloatTonePoolCase<1, Kind::Fold2, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_fold2_2, FloatTonePoolCase<2, Kind::Fold2, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_fold2_4, FloatTonePoolCase<4, Kind::Fold2, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_parabolic_1, FloatTonePoolCase<1, Kind::Parabolic, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_parabolic_2, FloatTonePoolCase<2, Kind::Parabolic, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_parabolic_4, FloatTonePoolCase<4, Kind::Parabolic, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_table_1, FloatTonePoolCase<1, Kind::Table, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_table_2, FloatTonePoolCase<2, Kind::Table, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_table_4, FloatTonePoolCase<4, Kind::Table, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_crush_1, FloatTonePoolCase<1, Kind::Crush, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_crush_2, FloatTonePoolCase<2, Kind::Crush, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_crush_4, FloatTonePoolCase<4, Kind::Crush, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_drive_1, FloatTonePoolCase<1, Kind::Drive, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_drive_2, FloatTonePoolCase<2, Kind::Drive, Path::SvfAmp>{});
+		DELUGE_BENCH_CASE(list, fp_tone_drive_4, FloatTonePoolCase<4, Kind::Drive, Path::SvfAmp>{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_analog, DelayFeedbackChainAnalogCase{});
 		DELUGE_BENCH_CASE(list, delay_feedback_chain_digital, DelayFeedbackChainDigitalCase{});
 		return list;

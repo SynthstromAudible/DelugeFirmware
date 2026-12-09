@@ -28,10 +28,10 @@ namespace warp = deluge::dsp::fp::warp;
 [[nodiscard]] sfp::WarpSound routed_sound() {
 	sfp::WarpSound s;
 	s.osc[0] = {.shape = warp::Shape::SAW,
-	            .slots = {sfp::WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = sfp::Modulator::OTHER_OSC},
+	            .slots = {sfp::WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = sfp::Modulator::OtherOsc},
 	                      sfp::WarpSlotSound{.mode = warp::Mode::FOLD}}};
 	s.osc[1] = {.shape = warp::Shape::TRIANGLE,
-	            .slots = {sfp::WarpSlotSound{.mode = warp::Mode::RING, .modulator = sfp::Modulator::NOISE},
+	            .slots = {sfp::WarpSlotSound{.mode = warp::Mode::RING, .modulator = sfp::Modulator::Noise},
 	                      sfp::WarpSlotSound{}}};
 	return s;
 }
@@ -285,8 +285,8 @@ describe float_instrument("the float instrument", ${
 				pool.set_shared(WarpRow::shared_for(other, defaults(), {.sample_rate = 44100.f, .max_block = kBlock}), change);
 			};
 		};
-		expect(differing(got, pool_mix(0, 4, edit(sfp::Change::CROSSFADE), 6))).to_equal(std::size_t{0});
-		expect(differing(got, pool_mix(0, 4, edit(sfp::Change::IN_PLACE), 6))).to_be_greater_than(kBlock / 2);
+		expect(differing(got, pool_mix(0, 4, edit(sfp::Change::Crossfade), 6))).to_equal(std::size_t{0});
+		expect(differing(got, pool_mix(0, 4, edit(sfp::Change::InPlace), 6))).to_be_greater_than(kBlock / 2);
 	});
 
 	it("applies an attack edit to a new note's attack, a held note in its sustain playing on", _ {

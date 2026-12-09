@@ -45,12 +45,12 @@ namespace deluge::synth::fp {
 
 /// @brief What a sound's filter/amp runs.
 enum class FilterAmpPath : uint8_t {
-	SVF_AMP,    ///< The SVF, then the envelope amplifier: SvfStage then AmpStage, bit for bit.
-	LPG_FOLLOW, ///< The envelope times the level is the vactrol's target; the vactrol opens the low-pass gate.
-	LPG_STRIKE, ///< Note-on pings the vactrol, the gate's output times the level; the envelope is not used.
+	SvfAmp,    ///< The SVF, then the envelope amplifier: SvfStage then AmpStage, bit for bit.
+	LpgFollow, ///< The envelope times the level is the vactrol's target; the vactrol opens the low-pass gate.
+	LpgStrike, ///< Note-on pings the vactrol, the gate's output times the level; the envelope is not used.
 };
 /// The paths a stage's step is made for.
-using FilterAmpPaths = dsp::ModeList<FilterAmpPath::SVF_AMP, FilterAmpPath::LPG_FOLLOW, FilterAmpPath::LPG_STRIKE>;
+using FilterAmpPaths = dsp::ModeList<FilterAmpPath::SvfAmp, FilterAmpPath::LpgFollow, FilterAmpPath::LpgStrike>;
 
 /// @brief A vactrol's per-sample falling rates for a decay and a colour, both 0 to 1.
 struct VactrolRates {
@@ -71,25 +71,25 @@ struct VactrolRates {
 }
 
 /// @brief The filter and amplifier as one stage, its path per sound (Shared).
-/// @details **SVF_AMP** steps `SvfStage`'s filter then `AmpStage`'s `(y·e)·gain`, in their operation order, so it is
-/// those two stages bit for bit. **LPG_FOLLOW**: the envelope (the amp program the instrument hands the row: ENV 1's
+/// @details **SvfAmp** steps `SvfStage`'s filter then `AmpStage`'s `(y·e)·gain`, in their operation order, so it is
+/// those two stages bit for bit. **LpgFollow**: the envelope (the amp program the instrument hands the row: ENV 1's
 /// when POOLED, a hold under HOLD, a gate under GATE) times the level is fp::Vactrol LEVEL's target; its state opens
 /// fp::LowPassGate on the input. Under HOLD the target is the hold, so the gate sits open and the envelopes act after
-/// the pool. **LPG_STRIKE**: the part's start sets the vactrol rising (fp::Vactrol PING's rise by its attack, to 1,
+/// the pool. **LpgStrike**: the part's start sets the vactrol rising (fp::Vactrol PING's rise by its attack, to 1,
 /// then its fall); the gate's output times the level. The vactrol's rates, the gate's colour and the strike's attack
 /// come per block. **The LPG paths run at a control rate** (kControlRate, 8 samples): at each control point the vactrol
-/// steps once with MI's rates over the chunk (FOLLOW toward the envelope's last value times the level), and the gate's
-/// gain, filter g and h, and bleed ramp linearly to the new point across the chunk, so no tangent or reciprocal runs
-/// per sample. Against the per-sample kernels: 0.7 % RMS on a gated note; over the SVF and amplifier, one part's gate
-/// costs 108 (FOLLOW) and 111 (STRIKE) cycles a sample where per sample it cost 207 and 261
+/// steps once with MI's rates over the chunk (LpgFollow toward the envelope's last value times the level), and the
+/// gate's gain, filter g and h, and bleed ramp linearly to the new point across the chunk, so no tangent or reciprocal
+/// runs per sample. Against the per-sample kernels: 0.7 % RMS on a gated note; over the SVF and amplifier, one part's
+/// gate costs 108 (LpgFollow) and 111 (LpgStrike) cycles a sample where per sample it cost 207 and 261
 /// (docs/dev/a9_dsp_performance.md, "Pool stages"). Each lane keeps its own chunk phase; a run stops at any lane's
 /// control point.
 /// **A Shared change restarts the stage** (the pool rebuilds a stage whose Shared changed): a held part re-attacks, a
 /// released one restarts its release, a struck one is struck again. Unlike today's AmpStage, whose empty Shared no
-/// edit changes. A released part switched to SVF_AMP or LPG_FOLLOW restarts its release from 0: it is cut over the
+/// edit changes. A released part switched to SvfAmp or LpgFollow restarts its release from 0: it is cut over the
 /// crossfade block.
 /// **Finished** from the state alone, whatever the path: the envelope at rest and the vactrol closed (its level under
-/// kSilent, not rising, no strike pending). On SVF_AMP the vactrol never leaves rest, so that is AmpStage's test.
+/// kSilent, not rising, no strike pending). On SvfAmp the vactrol never leaves rest, so that is AmpStage's test.
 struct FilterAmpStage {
 	using Envelope = dsp::fp::Envelope;
 	using Svf = dsp::fp::Svf;
@@ -103,8 +103,8 @@ struct FilterAmpStage {
 
 	/// @brief The sound's path and the SVF's response.
 	struct Shared {
-		FilterAmpPath path = FilterAmpPath::SVF_AMP; ///< Every part's path.
-		Svf::Mode svf = Svf::Mode::LOW_PASS;         ///< The SVF's response on SVF_AMP.
+		FilterAmpPath path = FilterAmpPath::SvfAmp; ///< Every part's path.
+		Svf::Mode svf = Svf::Mode::LOW_PASS;        ///< The SVF's response on SvfAmp.
 		bool operator==(const Shared&) const = default;
 	};
 	/// @brief The amp program, which a part takes at its start (as AmpStage's).
@@ -114,13 +114,13 @@ struct FilterAmpStage {
 	/// @brief Every path's block values, written by the row every block.
 	template <class V>
 	struct BlockT {
-		V gain{};                    ///< SVF_AMP's gain after the envelope (1 from the rows).
-		Svf::CoefficientsT<V> svf{}; ///< SVF_AMP's filter.
-		V level{};                   ///< The LPG's level: FOLLOW's target scale, STRIKE's output gain.
+		V gain{};                    ///< SvfAmp's gain after the envelope (1 from the rows).
+		Svf::CoefficientsT<V> svf{}; ///< SvfAmp's filter.
+		V level{};                   ///< The LPG's level: LpgFollow's target scale, LpgStrike's output gain.
 		V colour{};                  ///< The gate's colour, 0 to 1.
 		V short_decay{};             ///< The vactrol's falling rate (vactrol_rates).
 		V decay_tail{};              ///< Its tail (vactrol_rates).
-		V attack{};                  ///< STRIKE's rise per sample: MI's 2·f0/fs for the part's note.
+		V attack{};                  ///< LpgStrike's rise per sample: MI's 2·f0/fs for the part's note.
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 		static constexpr auto fields =
 		    std::tuple{&BlockT::gain,        &BlockT::svf,        &BlockT::level, &BlockT::colour,
@@ -136,7 +136,7 @@ struct FilterAmpStage {
 	struct GateT {
 		V level{};  ///< The vactrol's s.
 		V rising{}; ///< 1 while a strike rises, else 0.
-		V e_last{}; ///< FOLLOW: the envelope's last value, the vactrol's target at the next control point.
+		V e_last{}; ///< LpgFollow: the envelope's last value, the vactrol's target at the next control point.
 		V gain{};   ///< The gate's gain, ramping.
 		V g{};      ///< The filter's g, ramping.
 		V h{};      ///< The filter's h, ramping.
@@ -154,7 +154,7 @@ struct FilterAmpStage {
 		V tail_rate{};   ///< Its tail over a chunk.
 		V attack_rate{}; ///< A strike's rise over a chunk.
 		V colour{};      ///< The gate's colour.
-		V out_level{};   ///< The level: FOLLOW's target scale, STRIKE's output gain.
+		V out_level{};   ///< The level: LpgFollow's target scale, LpgStrike's output gain.
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 		static constexpr auto fields =
 		    std::tuple{&GateT::level,      &GateT::rising,     &GateT::e_last,    &GateT::gain,        &GateT::g,
@@ -166,8 +166,8 @@ struct FilterAmpStage {
 	/// @brief Every path's state; only the path's is stepped.
 	template <class V>
 	struct StateT {
-		Envelope::StateT<V> envelope{}; ///< SVF_AMP's and FOLLOW's envelope.
-		Svf::StateT<V> svf{};           ///< SVF_AMP's filter.
+		Envelope::StateT<V> envelope{}; ///< SvfAmp's and LpgFollow's envelope.
+		Svf::StateT<V> svf{};           ///< SvfAmp's filter.
 		GateT<V> gate{};                ///< The LPG paths' vactrol and gate.
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 		static constexpr auto fields = std::tuple{&StateT::envelope, &StateT::svf, &StateT::gate};
@@ -181,11 +181,11 @@ struct FilterAmpStage {
 	                                                          const NoteOn& /*on*/) {
 		return settings.program;
 	}
-	/// @brief From rest: SVF_AMP and FOLLOW gate the envelope on, STRIKE starts the vactrol rising at its first control
-	/// point.
+	/// @brief From rest: SvfAmp and LpgFollow gate the envelope on, LpgStrike starts the vactrol rising at its first
+	/// control point.
 	[[nodiscard]] static StateT<dsp::f32> start(const Shared& shared, const SettingsT& settings, const NoteOn& /*on*/) {
 		StateT<dsp::f32> state{};
-		if (shared.path == FilterAmpPath::LPG_STRIKE) {
+		if (shared.path == FilterAmpPath::LpgStrike) {
 			state.gate.rising = 1.F;
 		}
 		else {
@@ -194,7 +194,7 @@ struct FilterAmpStage {
 		return state;
 	}
 	/// @brief Gated off as AmpStage is, at once for @p at 0, else on sample @p at of the next block, on every path:
-	/// STRIKE does not read its envelope, but a part gated on under another path and switched without a restart must
+	/// LpgStrike does not read its envelope, but a part gated on under another path and switched without a restart must
 	/// still come to rest, or it would never finish.
 	static void release(const Shared& /*shared*/, const CoefficientsT<dsp::f32>& coefficients, StateT<dsp::f32>& state,
 	                    uint32_t at) {
@@ -219,7 +219,7 @@ struct FilterAmpStage {
 	                                    const BlockT<V>& block, StateT<V>& state, std::size_t n) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		static_cast<void>(dsp::kernel_ops::prepare_block<Envelope>(coefficients, state.envelope, n));
-		if (shared.path == FilterAmpPath::SVF_AMP) {
+		if (shared.path == FilterAmpPath::SvfAmp) {
 			return {};
 		}
 		constexpr auto kChunk = static_cast<dsp::f32>(kControlRate);
@@ -245,7 +245,7 @@ struct FilterAmpStage {
 	template <class V>
 	[[nodiscard]] static std::size_t run_length(const Shared& shared, const CoefficientsT<V>& coefficients,
 	                                            const StateT<V>& state, std::size_t n) {
-		if (shared.path == FilterAmpPath::SVF_AMP) {
+		if (shared.path == FilterAmpPath::SvfAmp) {
 			return dsp::kernel_ops::run_length<Envelope>(coefficients, state.envelope, n);
 		}
 		std::size_t m = envelope_due(state.gate)
@@ -264,7 +264,7 @@ struct FilterAmpStage {
 	template <class V>
 	static void prepare_run(const Shared& shared, const CoefficientsT<V>& coefficients, StateT<V>& state,
 	                        std::size_t m) {
-		if (shared.path == FilterAmpPath::SVF_AMP) {
+		if (shared.path == FilterAmpPath::SvfAmp) {
 			dsp::kernel_ops::prepare_run<Envelope>(coefficients, state.envelope, m);
 			return;
 		}
@@ -275,30 +275,30 @@ struct FilterAmpStage {
 			dsp::kernel_ops::prepare_run<Envelope>(coefficients, state.envelope, run);
 			gate.env_left = V{static_cast<dsp::f32>(run)};
 		}
-		control_point(shared.path == FilterAmpPath::LPG_STRIKE, gate);
+		control_point(shared.path == FilterAmpPath::LpgStrike, gate);
 		const V samples{static_cast<dsp::f32>(m)};
 		gate.chunk_left = gate.chunk_left - samples;
 		gate.env_left = gate.env_left - samples;
 		gate.block_left = gate.block_left - samples;
 	}
 
-	/// @brief One sample on path @p P (with the SVF's response @p M on SVF_AMP).
+	/// @brief One sample on path @p P (with the SVF's response @p M on SvfAmp).
 	template <FilterAmpPath P, Svf::Mode M>
 	struct Stepper {
 		template <class V>
 		[[nodiscard, gnu::always_inline]] static V step(const CoefficientsT<V>& coefficients, const BlockT<V>& block,
 		                                                const StepT<V>& /*prepared*/, StateT<V>& state, V x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-			if constexpr (P == FilterAmpPath::SVF_AMP) {
+			if constexpr (P == FilterAmpPath::SvfAmp) {
 				const V y = Svf::template step<M, V>(block.svf, dsp::EmptyBlock{}, state.svf, x);
 				return (y * Envelope::template step<V>(coefficients, dsp::EmptyBlock{}, state.envelope)) * block.gain;
 			}
 			else {
-				if constexpr (P == FilterAmpPath::LPG_FOLLOW) {
+				if constexpr (P == FilterAmpPath::LpgFollow) {
 					state.gate.e_last = Envelope::template step<V>(coefficients, dsp::EmptyBlock{}, state.envelope);
 				}
 				const V y = gate_step(state.gate, x);
-				return P == FilterAmpPath::LPG_STRIKE ? y * state.gate.out_level : y;
+				return P == FilterAmpPath::LpgStrike ? y * state.gate.out_level : y;
 			}
 		}
 	};
@@ -309,7 +309,7 @@ struct FilterAmpStage {
 		    shared.path,
 		    // NOLINTNEXTLINE(readability-redundant-lambda-parameter-list): the attribute needs the list
 		    [&]<FilterAmpPath P>() __attribute__((always_inline)) {
-			    if constexpr (P == FilterAmpPath::SVF_AMP) {
+			    if constexpr (P == FilterAmpPath::SvfAmp) {
 				    dsp::with_mode<Svf::Modes>(
 				        shared.svf,
 				        // NOLINTNEXTLINE(readability-redundant-lambda-parameter-list): the attribute needs the list
@@ -363,7 +363,7 @@ private:
 	static_assert(kControlRate == 8, "kRiseRate is worked out for a chunk of 8");
 
 	/// @brief The lanes at a control point (chunk_left 0) step their vactrol once, MI's rates over the chunk: a strike
-	/// rises by its attack to 1 then falls; FOLLOW falls or rises toward the envelope's last value times the level.
+	/// rises by its attack to 1 then falls; LpgFollow falls or rises toward the envelope's last value times the level.
 	/// Their gain, g, h and bleed then ramp from where they are to the new point's over the chunk.
 	template <class V>
 	[[gnu::always_inline]] static void control_point(bool strike, GateT<V>& gate) {

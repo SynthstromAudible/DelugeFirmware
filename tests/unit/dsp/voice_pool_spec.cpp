@@ -264,7 +264,7 @@ Mixed mixed(std::size_t parts, const typename P::Shared& shared = kShared) {
 	pool_harness::bank_order_mix(*b, kBlock, want_l, want_r);
 	const Shapes shapes = b->shapes();
 	const std::size_t remainder_lanes =
-	    shapes.remainder == Width::POLY2 ? 2 : (shapes.remainder == Width::MONO ? 1 : 0);
+	    shapes.remainder == Width::Poly2 ? 2 : (shapes.remainder == Width::Mono ? 1 : 0);
 	m.parked_lanes = (4 * shapes.poly4_banks()) + remainder_lanes - b->live_parts();
 	for (std::size_t i = 0; i < kBlock; ++i) {
 		f32 slot_l = 0.f;
@@ -1130,7 +1130,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			fake_controls(Pool::Part{.on = on}, blocks);
 			pool->render(kBlock, fake_controls);
 			std::ignore = solo.block(blocks);
-			pool->set_shared(kFlipped, Change::IN_PLACE);
+			pool->set_shared(kFlipped, Change::InPlace);
 			pool->render(kBlock, fake_controls);
 			const auto want = solo.switched(kFlipped).block(blocks);
 			std::size_t differ = 0;
@@ -1471,7 +1471,7 @@ describe voice_pool_spec_body("float voice pool", ${
 			pool_harness::bank_order_mix(*b, kBlock, want_l, want_r);
 			std::size_t entries = 0;
 			b->for_each_part([&](std::size_t, const Pool::Part& part) {
-				if (part.at.width != Width::NONE) {
+				if (part.at.width != Width::None) {
 					return;
 				}
 				++entries;

@@ -1069,8 +1069,8 @@ lines there count as run in the table above; they never ran (the render always f
 |---|---|---|---|---|---|
 | `fudge->output_frames_to_loop != 0` | false | 112 / 0 | OPEN | a fudge offered with no frames to the loop (AudioClip::render at a swung loop tick whose render starts on it): it begins plain, as the legacy's init did | sample_stretcher_spec: begins a fudge with no frames to the loop as a plain begin |
 | `(start - first) * d < 0` | true | 0 / 112 | DEF | AudioClip::render offers a fudge only when the frames to the loop are within the pre-margin it measured |  |
-| `seat == SeatResult::NOT_READY` | true | 0 / 112 | RES | a fudge's seat not ready, or its walk failing: the begin fails and the voice is unassigned (H1) | kSeatFaults |
-| `seat == SeatResult::STARTED` | false | 112 / 0 | DEF | seat_and_swap returns STARTED_EMPTY only after ReadHead::walk returned true, and walk returns true only from SampleReadLease::span, which is nullopt without a held chunk |  |
+| `seat == SeatResult::NotReady` | true | 0 / 112 | RES | a fudge's seat not ready, or its walk failing: the begin fails and the voice is unassigned (H1) | kSeatFaults |
+| `seat == SeatResult::Started` | false | 112 / 0 | DEF | seat_and_swap returns STARTED_EMPTY only after ReadHead::walk returned true, and walk returns true only from SampleReadLease::span, which is nullopt without a held chunk |  |
 | `frames > 0` | false | 580 / 0 | OPEN | cache_tail_frames giving 0: the read position in a cache chunk's last byte at the switch (its written-end check is DEF, as above) | kCacheTailLimitSweep |
 | `loan` | false | 580 / 0 | MEM | all eight tail buffers lent (TailBuffers::lend): the begin stays plain, no crossfade (decision 2), as the legacy when its allocation fails | kAllocationFaults |
 
@@ -1084,7 +1084,7 @@ lines there count as run in the table above; they never ran (the render always f
 
 | Condition | Side not taken | True / false | Category | Why | Pinned by |
 |---|---|---|---|---|---|
-| `seat == SeatResult::NOT_READY` | true | 0 / 8894 | RES | a hop's seat not ready or its walk failing (S4): the newer reads on and the hop comes again in 500 frames | kSeatFaults |
+| `seat == SeatResult::NotReady` | true | 0 / 8894 | RES | a hop's seat not ready or its walk failing (S4): the newer reads on and the hop comes again in 500 frames | kSeatFaults |
 | `!resident(start)` | both | 0 / 0 | RES | inside a failed seat (S4): the hop-retry reservation kept where the start is not resident, let go where it is | sample_stretcher_spec ("keeps the newer head and retries in 500 frames when a seat is not ready (S4)") |
 
 **deluge::synth::SampleStretcher::read_heads**

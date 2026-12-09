@@ -37,7 +37,7 @@ inline constexpr std::size_t kFadeSlots = 4;
 
 /// @brief How a pool takes a new Shared: an edit crosses held parts over to it in one block; a change the budget makes
 /// switches them where they are.
-enum class Change : uint8_t { CROSSFADE, IN_PLACE };
+enum class Change : uint8_t { Crossfade, InPlace };
 
 /// @brief What a stage starts a part from.
 struct NoteOn {

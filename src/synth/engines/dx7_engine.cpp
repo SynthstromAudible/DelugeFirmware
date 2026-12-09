@@ -161,7 +161,7 @@ EngineRenderResult Dx7Engine::render(const EngineBlock& block) {
 			    .sample = {},
 			    .input = {},
 			};
-			if (part.dx7.render(source_block) == SourceRenderResult::UNASSIGN) {
+			if (part.dx7.render(source_block) == SourceRenderResult::Unassign) {
 				part_ended = true;
 				part.active = false;
 				part.dx7.unassign(false);

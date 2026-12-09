@@ -108,7 +108,7 @@ constexpr std::array<std::string_view, 4> kModulatorWords{"otherOsc", "self", "n
 
 static_assert(static_cast<std::size_t>(warp::Shape::WAVETABLE_2D) + 1 == kShapeWords.size());
 static_assert(static_cast<std::size_t>(warp::Mode::SCAN) + 1 == kModeWords.size());
-static_assert(static_cast<std::size_t>(Modulator::SINE) + 1 == kModulatorWords.size());
+static_assert(static_cast<std::size_t>(Modulator::Sine) + 1 == kModulatorWords.size());
 
 template <class E, std::size_t N>
 [[nodiscard]] serialization::Value word(const std::array<std::string_view, N>& words, E value) {
@@ -161,7 +161,7 @@ synth::fp::WarpPartControlsT<V> detail::warp_controls(std::span<const V> values,
 void WarpRow::prepare() {
 	dsp::fp::build_saw_bands();
 	dsp::fp::build_tri_bands();
-	dsp::fp::build_macro_curves(); // the shaper's FOLD, FOLD_2 and TABLE read them
+	dsp::fp::build_macro_curves(); // the shaper's Fold, Fold2 and Table read them
 }
 
 std::span<const FloatParam> WarpRow::params() {

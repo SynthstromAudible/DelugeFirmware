@@ -118,10 +118,10 @@ describe stretch_position_spec_body("deluge::synth::SourcePosition", ${
 			const LoopStep step = deluge::synth::loop_step(SourcePosition(row.position), row.combined, row.frames,
 			                                               direction(row.direction), bytes);
 			bad += static_cast<uint8_t>(step.kind) == row.kind ? 0 : 1;
-			if (step.kind == LoopStep::Kind::READ || step.kind == LoopStep::Kind::SHORTEN) {
+			if (step.kind == LoopStep::Kind::Read || step.kind == LoopStep::Kind::Shorten) {
 				bad += step.frames == row.frames_after ? 0 : 1;
 			}
-			if (step.kind == LoopStep::Kind::RESTART) {
+			if (step.kind == LoopStep::Kind::Restart) {
 				bad += step.restart.raw() == row.restart ? 0 : 1;
 			}
 		}

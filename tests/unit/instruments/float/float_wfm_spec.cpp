@@ -71,7 +71,7 @@ namespace mf = deluge::synth::matrix_float;
 	sfp::WfmSound sound;
 	for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {
 		sound.ops[k].on = true;
-		sound.ops[k].shape = sfp::WfmShape::WAVETABLE;
+		sound.ops[k].shape = sfp::WfmShape::Wavetable;
 	}
 	WarpWfm::State s = wfm_state(sound);
 	for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {

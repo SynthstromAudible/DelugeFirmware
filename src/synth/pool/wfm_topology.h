@@ -33,8 +33,8 @@ using CellMask = std::array<std::array<bool, kWfmOps>, kWfmOps>;
 
 /// @brief How the active operators are scheduled.
 enum class Schedule : uint8_t {
-	SPLIT,  ///< Each operator outside a feedback loop on its own, op-major; each loop's members sample by sample.
-	SINGLE, ///< Every active operator in one sample-by-sample loop (the probe's alternative).
+	Split,  ///< Each operator outside a feedback loop on its own, op-major; each loop's members sample by sample.
+	Single, ///< Every active operator in one sample-by-sample loop (the probe's alternative).
 };
 
 /// @brief One input of an operator: a source operator and the cells it sends through.
@@ -70,10 +70,10 @@ struct WfmTopology {
 };
 
 /// @brief The topology of the operators @p on with the cells @p phase_cells and @p position_cells: cells to or from an
-/// operator that is off are ignored; under SPLIT the components are the grid's strongly connected components, in
+/// operator that is off are ignored; under Split the components are the grid's strongly connected components, in
 /// topological order (among those free to go, the one with the lowest operator first).
 [[nodiscard]] WfmTopology compile_topology(const std::array<bool, kWfmOps>& on, const CellMask& phase_cells,
-                                           const CellMask& position_cells, Schedule schedule = Schedule::SPLIT);
+                                           const CellMask& position_cells, Schedule schedule = Schedule::Split);
 
 namespace detail::topology {
 
@@ -199,7 +199,7 @@ inline WfmTopology compile_topology(const std::array<bool, kWfmOps>& on, const C
 	t.active = on;
 	CellMask edge{};
 	collect_inputs(on, phase_cells, position_cells, t, edge);
-	if (schedule == Schedule::SINGLE) {
+	if (schedule == Schedule::Single) {
 		schedule_single(on, t);
 		return t;
 	}

@@ -17,7 +17,7 @@ describe component_states("what a sound's components save, as a new synth starts
 		for (const SlotState& slot : engine.oscillators.slots) {
 			expect(std::holds_alternative<VaState>(slot)).to_be_true();
 			const auto& va = std::get<VaState>(slot);
-			expect(va.shape).to_equal(VaShape::SQUARE);
+			expect(va.shape).to_equal(VaShape::Square);
 			expect(va.pitch.retrigger.has_value()).to_be_false();
 			expect(int{va.pitch.tuning.transpose}).to_equal(0);
 		}

@@ -28,7 +28,7 @@ SourceRenderResult DX7Source::render(const SourceBlock& block) {
 	std::span<const dsp::Q<24>> fm = dx_->render(block.num_samples, block.phase_increment.raw(),
 	                                             block.dx7.amp_mod_param, block.dx7.patch_changed, block.dx7.note_code);
 	if (fm.empty()) {
-		return SourceRenderResult::UNASSIGN;
+		return SourceRenderResult::Unassign;
 	}
 
 	using dsp::Q;
@@ -53,7 +53,7 @@ SourceRenderResult DX7Source::render(const SourceBlock& block) {
 			add_into(&block.osc_buffer[i], amplified);
 		}
 	}
-	return SourceRenderResult::ACTIVE;
+	return SourceRenderResult::Active;
 }
 
 } // namespace deluge::synth

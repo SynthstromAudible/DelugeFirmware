@@ -53,7 +53,7 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 
 	bool still_ok = get_pitch_and_speed_params(&phase_increment, &time_stretch_ratio, &note_length_in_samples);
 	if (!still_ok) {
-		return SourceRenderResult::UNASSIGN;
+		return SourceRenderResult::Unassign;
 	}
 
 	// If user unmuted mid-note...
@@ -89,11 +89,11 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 		}
 
 		switch (port_->attempt_late_start(raw_samples_late, num_samples)) {
-		case SamplePlaybackPort::LateStartOutcome::FAILURE:
-			return SourceRenderResult::UNASSIGN;
-		case SamplePlaybackPort::LateStartOutcome::WAIT:
-			return SourceRenderResult::SKIP;
-		case SamplePlaybackPort::LateStartOutcome::OK:
+		case SamplePlaybackPort::LateStartOutcome::Failure:
+			return SourceRenderResult::Unassign;
+		case SamplePlaybackPort::LateStartOutcome::Wait:
+			return SourceRenderResult::Skip;
+		case SamplePlaybackPort::LateStartOutcome::Ok:
 			break; // it started fine!
 		}
 	}
@@ -119,6 +119,7 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 
 			// If looping, make sure the loop isn't too short. If so, caching just wouldn't sound good /
 			// accurate
+			bool use_cache = true;
 			if (looping_type != LoopType::NONE) {
 				SamplePlaybackPort::LoopPoints loop = port_->loop_points();
 
@@ -130,7 +131,7 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 				    static_cast<int32_t>((static_cast<uint64_t>(static_cast<uint32_t>(loop_length)) << 24)
 				                         / phase_increment_times_time_stretch_ratio);
 				if (loop_length_cached < 2205) {
-					goto dontUseCache; // Limit is 50mS i.e. 20hZ
+					use_cache = false; // Limit is 50mS i.e. 20hZ
 				}
 			}
 
@@ -138,20 +139,18 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 			// block.sample.pitch_mod_disallows_cache (it reaches the patch cables + the aftertouch/sidechain source
 			// values), so render needn't reach paramManager / the param planes.
 			if (block.sample.pitch_mod_disallows_cache) {
-				goto dontUseCache;
+				use_cache = false;
 			}
 
-			{
-				// If still here, we can use cache
+			if (use_cache) {
+				// Nothing rules the cache out: use it
 				bool everything_ok = port_->possibly_set_up_cache(static_cast<int32_t>(phase_increment),
 				                                                  static_cast<int32_t>(time_stretch_ratio),
 				                                                  block.sample.priority_rating, looping_type);
 				if (!everything_ok) {
-					return SourceRenderResult::UNASSIGN;
+					return SourceRenderResult::Unassign;
 				}
 			}
-
-dontUseCache: {}
 		}
 	}
 
@@ -194,9 +193,9 @@ dontUseCache: {}
 	}
 
 	if (!still_active) {
-		return SourceRenderResult::UNASSIGN;
+		return SourceRenderResult::Unassign;
 	}
-	return SourceRenderResult::ACTIVE;
+	return SourceRenderResult::Active;
 }
 
 // Sync to the sequence and the pitch/speed modes, each a branch:

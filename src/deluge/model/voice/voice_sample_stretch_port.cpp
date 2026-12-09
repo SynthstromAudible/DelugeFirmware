@@ -123,7 +123,7 @@ using deluge::dsp::fixed::sample_read::Residency;
 } // namespace
 
 uint8_t VoiceSampleStretchPort::slot(Head head) const {
-	return head == Head::NEWER ? voice_->newer_ : static_cast<uint8_t>(1 - voice_->newer_);
+	return head == Head::Newer ? voice_->newer_ : static_cast<uint8_t>(1 - voice_->newer_);
 }
 
 SampleReadLease& VoiceSampleStretchPort::bound(uint8_t which) {
@@ -133,7 +133,7 @@ SampleReadLease& VoiceSampleStretchPort::bound(uint8_t which) {
 
 void VoiceSampleStretchPort::shadow() {
 	// A level copy with its own lease on the shared chunk and no region-port cursor (R10), its width last time 0 (H1)
-	const uint8_t spare = slot(Head::OLDER);
+	const uint8_t spare = slot(Head::Older);
 	voice_->heads_[spare] = ReadHead::level_copy(voice_->heads_[voice_->newer_]);
 	voice_->heads_[spare].width_last = 0;
 	voice_->leases_[spare] = voice_->leases_[voice_->newer_].copy_without_cursor();
@@ -143,14 +143,14 @@ SeatResult VoiceSampleStretchPort::seat_and_swap(int32_t frame, deluge::dsp::UQ<
 	// The spare is seated at the start (H1); the roles swap only once it has started, so a failed seat leaves the
 	// newer untouched (S4). The spare's lease starts afresh, its old chunk let go and its cursor closed, and opens a
 	// cursor of its own on the seat, as the legacy's hop handed the newer's cursor to the older and opened another
-	const uint8_t spare = slot(Head::OLDER);
+	const uint8_t spare = slot(Head::Older);
 	voice_->leases_[spare] = SampleReadLease{};
 	SampleReadLease& lease = bound(spare);
 	const Direction direction = guide_->playDirection == 1 ? Direction::FORWARD : Direction::REVERSE;
 	ReadHead::State& head = voice_->heads_[spare];
 	if (ReadHead::seat(head, lease, frame, phase, direction) != Residency::READY) {
 		voice_->leases_[spare] = SampleReadLease{};
-		return SeatResult::NOT_READY;
+		return SeatResult::NotReady;
 	}
 	const ReadHead::ReadBounds bounds{.loop_start_frame =
 	                                      loop == LoopType::LOW_LEVEL
@@ -159,10 +159,10 @@ SeatResult VoiceSampleStretchPort::seat_and_swap(int32_t frame, deluge::dsp::UQ<
 	                                  .endless_silence = false};
 	if (!ReadHead::walk(head, lease, bounds, direction)) {
 		voice_->leases_[spare] = SampleReadLease{};
-		return SeatResult::NOT_READY;
+		return SeatResult::NotReady;
 	}
 	voice_->newer_ = spare;
-	return lease.holds_chunk() ? SeatResult::STARTED : SeatResult::STARTED_EMPTY;
+	return lease.holds_chunk() ? SeatResult::Started : SeatResult::StartedEmpty;
 }
 
 bool VoiceSampleStretchPort::read(Head head, std::span<deluge::dsp::Q<31>> out, int32_t frames, HeadGain gain) {

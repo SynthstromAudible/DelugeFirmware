@@ -81,7 +81,7 @@ public:
 			}
 		});
 	}
-	/// The Solo after an IN_PLACE change to @p next: every stage carries on under it.
+	/// The Solo after an InPlace change to @p next: every stage carries on under it.
 	[[nodiscard]] Solo switched(const Shared& next) const {
 		Solo out = *this;
 		out.shared_ = next;
@@ -299,7 +299,7 @@ struct Harness {
 			}
 			typename Pool::Blocks blocks{};
 			controls(part, blocks);
-			if (part.at.width == deluge::synth::fp::Width::NONE) {
+			if (part.at.width == deluge::synth::fp::Width::None) {
 				std::ignore = entry->second.block(blocks, kBlock - part.entry); // ran ahead from part.entry
 				return;
 			}
@@ -393,7 +393,7 @@ void bank_order_mix(const P& pool, std::size_t n, std::span<f32> left, std::span
 	};
 	std::vector<Placed> placed;
 	pool.for_each_part([&](std::size_t slot, const typename P::Part& part) {
-		const std::size_t bank = part.at.width == deluge::synth::fp::Width::POLY4 ? part.at.bank : 1000;
+		const std::size_t bank = part.at.width == deluge::synth::fp::Width::Poly4 ? part.at.bank : 1000;
 		placed.push_back({bank, part.at.lane, slot, test_gain(part.on)});
 	});
 	std::sort(placed.begin(), placed.end(),
@@ -449,7 +449,7 @@ struct Twin {
 	}
 	/// Both pools' Shared from the next block.
 	void set_shared(const typename A::Shared& shared,
-	                deluge::synth::fp::Change change = deluge::synth::fp::Change::CROSSFADE) {
+	                deluge::synth::fp::Change change = deluge::synth::fp::Change::Crossfade) {
 		pool.a->set_shared(shared, change);
 		pool.b->set_shared(shared, change);
 	}
@@ -480,7 +480,7 @@ struct Twin {
 		pool.b->render(block_length, controls);
 		pool.layout_differs += pool.a->live_parts() != pool.b->live_parts() ? 1 : 0;
 		pool.a->for_each_part([&](std::size_t slot, const typename A::Part& part) {
-			if (part.at.width == deluge::synth::fp::Width::NONE) {
+			if (part.at.width == deluge::synth::fp::Width::None) {
 				return; // not placed: it keeps no block (mix_both compares a part running ahead)
 			}
 			for (std::size_t i = 0; i < block_length; ++i) {

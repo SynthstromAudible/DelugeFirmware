@@ -96,10 +96,10 @@ struct BlockControls {
 
 /// @brief The uniform outcome of rendering one @ref Source for one unison part, folding the per-engine return
 /// conventions (sample's status / DX7's active-bool / the void oscillator paths) into one: keep sounding
-/// (ACTIVE), unassign this source now (UNASSIGN), or skip this unison part without unassigning (SKIP — the
+/// (Active), unassign this source now (Unassign), or skip this unison part without unassigning (Skip — the
 /// sample late-start "wait" + the osc-sync freq-too-high cases). The single uniform seam the per-source dispatch
 /// folds onto.
-enum class SourceRenderResult { ACTIVE, UNASSIGN, SKIP };
+enum class SourceRenderResult { Active, Unassign, Skip };
 
 /// @brief A source's start at a note-on: what any source may read; each reads its own.
 struct SourceNote {

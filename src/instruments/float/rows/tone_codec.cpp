@@ -33,8 +33,8 @@ using synth::fp::ShaperKind;
 constexpr std::array<std::string_view, 7> kShaperWords{"none", "fold", "fold2", "parabolic", "table", "crush", "drive"};
 constexpr std::array<std::string_view, 3> kFilterAmpWords{"svfAmp", "lpgFollow", "lpgStrike"};
 
-static_assert(static_cast<std::size_t>(ShaperKind::DRIVE) + 1 == kShaperWords.size());
-static_assert(static_cast<std::size_t>(FilterAmpPath::LPG_STRIKE) + 1 == kFilterAmpWords.size());
+static_assert(static_cast<std::size_t>(ShaperKind::Drive) + 1 == kShaperWords.size());
+static_assert(static_cast<std::size_t>(FilterAmpPath::LpgStrike) + 1 == kFilterAmpWords.size());
 
 /// The enum value @p node names, or nullopt.
 template <class E, std::size_t N>
@@ -61,10 +61,10 @@ template <class E, std::size_t N>
 } // namespace
 
 void encode_tone(const synth::fp::ToneSound& tone, serialization::Value& map) {
-	if (tone.shaper != ShaperKind::NONE) {
+	if (tone.shaper != ShaperKind::None) {
 		map.set("shaper", word(kShaperWords, tone.shaper));
 	}
-	if (tone.filter_amp != FilterAmpPath::SVF_AMP) {
+	if (tone.filter_amp != FilterAmpPath::SvfAmp) {
 		map.set("filterAmp", word(kFilterAmpWords, tone.filter_amp));
 	}
 }

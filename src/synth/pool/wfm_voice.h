@@ -52,16 +52,16 @@ namespace deluge::synth::fp {
 
 /// @brief An operator's wave.
 enum class WfmShape : uint8_t {
-	SINE,      ///< The saw set's last band, rescaled: no table.
-	WAVETABLE, ///< A user table, read flat at its frame position.
+	Sine,      ///< The saw set's last band, rescaled: no table.
+	Wavetable, ///< A user table, read flat at its frame position.
 };
 
 /// @brief An operator's sound-level choices.
 struct WfmOpSound {
 	bool on = false;                                 ///< It runs.
-	WfmShape shape = WfmShape::SINE;                 ///< Its wave.
+	WfmShape shape = WfmShape::Sine;                 ///< Its wave.
 	bool fixed = false;                              ///< Pitched in Hz, not as a ratio of the note (the row's).
-	const dsp::fp::wavetable::View* table = nullptr; ///< WAVETABLE: its table (shared by every part); null is silence.
+	const dsp::fp::wavetable::View* table = nullptr; ///< Wavetable: its table (shared by every part); null is silence.
 	bool operator==(const WfmOpSound&) const = default;
 };
 
@@ -113,7 +113,7 @@ struct WfmStage {
 	struct Shared {
 		WfmTopology topology{};                                       ///< The grid compiled.
 		std::array<WfmShape, kWfmOps> shape{};                        ///< Each operator's wave.
-		std::array<const dsp::fp::wavetable::View*, kWfmOps> table{}; ///< Each WAVETABLE operator's table.
+		std::array<const dsp::fp::wavetable::View*, kWfmOps> table{}; ///< Each Wavetable operator's table.
 		std::array<bool, kWfmOps> fixed{};                            ///< Each operator pitched in Hz (the row's).
 		dsp::fp::warp::Rate rate = dsp::fp::warp::Rate::X1;           ///< 2× when any cell is on, unless dire.
 		bool operator==(const Shared&) const = default;
@@ -126,11 +126,11 @@ struct WfmStage {
 	template <class V>
 	struct OpBlockT {
 		dsp::fp::U32Of<V> inc{uint32_t{0}};        ///< Phase step a render sample.
-		dsp::fp::U32Of<V> band_index{uint32_t{0}}; ///< WAVETABLE: the band read.
-		dsp::fp::U32Of<V> band{uint32_t{0}};       ///< WAVETABLE: the band's byte offset in the table.
-		dsp::fp::U32Of<V> bits{uint32_t{11}};      ///< WAVETABLE: log2 of the band's size.
-		V row_bytes{};                             ///< WAVETABLE: the band's row in bytes, as f32.
-		V gain{};                                  ///< WAVETABLE: the band's gain.
+		dsp::fp::U32Of<V> band_index{uint32_t{0}}; ///< Wavetable: the band read.
+		dsp::fp::U32Of<V> band{uint32_t{0}};       ///< Wavetable: the band's byte offset in the table.
+		dsp::fp::U32Of<V> bits{uint32_t{11}};      ///< Wavetable: log2 of the band's size.
+		V row_bytes{};                             ///< Wavetable: the band's row in bytes, as f32.
+		V gain{};                                  ///< Wavetable: the band's gain.
 		V position{};                              ///< Frame position, clamped.
 		V out{};                                   ///< Output level.
 		V mod{};                                   ///< Mod amount.
@@ -192,7 +192,7 @@ struct WfmStage {
 		state.release = static_cast<dsp::f32>(at) + 1.f;
 	}
 
-	/// @brief The band a WAVETABLE operator reads at @p render_frequency cycles a render sample.
+	/// @brief The band a Wavetable operator reads at @p render_frequency cycles a render sample.
 	[[nodiscard]] static std::size_t band_for(dsp::f32 render_frequency) {
 		return dsp::fp::saw_band_for(render_frequency);
 	}
@@ -212,7 +212,7 @@ struct WfmStage {
 			const V render_frequency = clamp_lanes(or_if_nan(c.frequency, 0.f), 0.f, 0.45f) * per_render;
 			o.inc = dsp::fp::increment_of(render_frequency);
 			const dsp::fp::wavetable::View* t = shared.table[k];
-			if (shared.shape[k] == WfmShape::WAVETABLE && t != nullptr) {
+			if (shared.shape[k] == WfmShape::Wavetable && t != nullptr) {
 				for (std::size_t l = 0; l < dsp::fp::kLanesOf<V>; ++l) {
 					const std::size_t band = band_for(dsp::fp::lane_of(render_frequency, l));
 					dsp::fp::put_lane(o.band_index, l, static_cast<uint32_t>(band));
@@ -326,7 +326,7 @@ private:
 		Held<V> h;
 		for (std::size_t k = 0; k < kWfmOps; ++k) {
 			const dsp::fp::wavetable::View* t = shared.table[k];
-			if (!shared.topology.active[k] || shared.shape[k] != WfmShape::WAVETABLE || t == nullptr) {
+			if (!shared.topology.active[k] || shared.shape[k] != WfmShape::Wavetable || t == nullptr) {
 				continue;
 			}
 			const OpBlockT<V>& o = block.op[k];
@@ -356,22 +356,22 @@ private:
 
 	/// How an operator reads its wave, resolved once a chunk.
 	enum class Path : uint8_t {
-		SINE,   ///< The saw set's last band.
-		HELD,   ///< A table at its block's frame.
-		MOVING, ///< A table at a frame its position cells move.
-		SILENT, ///< A table that has not arrived.
+		Sine,   ///< The saw set's last band.
+		Held,   ///< A table at its block's frame.
+		Moving, ///< A table at a frame its position cells move.
+		Silent, ///< A table that has not arrived.
 	};
 	static constexpr std::size_t kAnyInputs = kWfmOps + 1; ///< run_op's input count read at run time.
 
 	/// Operator @p k 's read path.
 	[[nodiscard]] static Path path_of(const Shared& shared, std::size_t k) {
-		if (shared.shape[k] == WfmShape::SINE) {
-			return Path::SINE;
+		if (shared.shape[k] == WfmShape::Sine) {
+			return Path::Sine;
 		}
 		if (shared.table[k] == nullptr) {
-			return Path::SILENT;
+			return Path::Silent;
 		}
-		return shared.topology.moving[k] ? Path::MOVING : Path::HELD;
+		return shared.topology.moving[k] ? Path::Moving : Path::Held;
 	}
 
 	/// An op-major operator's inputs in locals: up to kMax, kCount of them (or `count` at run time).
@@ -480,19 +480,19 @@ private:
 			rows = c.held->rows[k];
 			frame = c.held->frame[k];
 		}
-		/// The read at @p phase, @p pp the position modulation (a MOVING path's).
+		/// The read at @p phase, @p pp the position modulation (a Moving path's).
 		template <Path kPath>
 		[[nodiscard]] [[gnu::always_inline]] V read(P phase, V pp) const {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-			if constexpr (kPath == Path::SINE) {
+			if constexpr (kPath == Path::Sine) {
 				return wfm::sine_read<V>(phase);
 			}
-			else if constexpr (kPath == Path::SILENT) {
+			else if constexpr (kPath == Path::Silent) {
 				return V{0.f};
 			}
 			else {
 				dsp::fp::wavetable::Frame<V> at_frame = frame;
-				if constexpr (kPath == Path::MOVING) {
+				if constexpr (kPath == Path::Moving) {
 					at_frame = dsp::fp::wavetable::frame_at<V>(row_bytes, stored, wfm::clamp_position(position + pp));
 				}
 				if constexpr (kN == 4) {
@@ -629,16 +629,16 @@ private:
 		const dsp::fp::U32Of<V> at = phase[q] + wfm::phase_offset(pm);
 		V raw{0.f};
 		switch (path[q]) {
-		case Path::SINE:
-			raw = rd[q].template read<Path::SINE>(at, pp);
+		case Path::Sine:
+			raw = rd[q].template read<Path::Sine>(at, pp);
 			break;
-		case Path::HELD:
-			raw = rd[q].template read<Path::HELD>(at, pp);
+		case Path::Held:
+			raw = rd[q].template read<Path::Held>(at, pp);
 			break;
-		case Path::MOVING:
-			raw = rd[q].template read<Path::MOVING>(at, pp);
+		case Path::Moving:
+			raw = rd[q].template read<Path::Moving>(at, pp);
 			break;
-		case Path::SILENT:
+		case Path::Silent:
 			break;
 		}
 		out[q][i] = raw * wfm::env_at(from[q], glide[q], fi);
@@ -725,17 +725,17 @@ private:
 			}
 			const std::size_t k = t.order[run.first];
 			switch (path_of(*c.shared, k)) {
-			case Path::SINE:
-				run_op_for<V, Path::SINE>(c, k, m);
+			case Path::Sine:
+				run_op_for<V, Path::Sine>(c, k, m);
 				break;
-			case Path::HELD:
-				run_op_for<V, Path::HELD>(c, k, m);
+			case Path::Held:
+				run_op_for<V, Path::Held>(c, k, m);
 				break;
-			case Path::MOVING:
-				run_op_for<V, Path::MOVING>(c, k, m);
+			case Path::Moving:
+				run_op_for<V, Path::Moving>(c, k, m);
 				break;
-			case Path::SILENT:
-				run_op_for<V, Path::SILENT>(c, k, m);
+			case Path::Silent:
+				run_op_for<V, Path::Silent>(c, k, m);
 				break;
 			}
 		}
@@ -792,13 +792,13 @@ private:
 
 /// @brief The pool's Shared for @p sound: the grid's topology under @p schedule, each operator's wave and table, the
 /// rate (2× when any cell is on, unless dire).
-[[nodiscard]] inline WfmStage::Shared wfm_shared_for(const WfmSound& sound, Schedule schedule = Schedule::SPLIT) {
+[[nodiscard]] inline WfmStage::Shared wfm_shared_for(const WfmSound& sound, Schedule schedule = Schedule::Split) {
 	WfmStage::Shared shared;
 	std::array<bool, kWfmOps> on{};
 	for (std::size_t k = 0; k < kWfmOps; ++k) {
 		on[k] = sound.ops[k].on;
 		shared.shape[k] = sound.ops[k].shape;
-		shared.table[k] = sound.ops[k].shape == WfmShape::WAVETABLE ? sound.ops[k].table : nullptr;
+		shared.table[k] = sound.ops[k].shape == WfmShape::Wavetable ? sound.ops[k].table : nullptr;
 		shared.fixed[k] = sound.ops[k].fixed;
 	}
 	shared.topology = compile_topology(on, sound.phase_cells, sound.position_cells, schedule);
@@ -809,7 +809,7 @@ private:
 /// @brief The Wavetable FM voice: the operators, an SVF, an envelope amplifier.
 using WfmVoiceChain = std::tuple<WfmStage, SvfStage, AmpStage>;
 
-/// @brief The WFM row's voice: the Wavetable FM stage, the shaper slot, the filter/amp. On NONE and SVF_AMP it renders
+/// @brief The WFM row's voice: the Wavetable FM stage, the shaper slot, the filter/amp. On None and SvfAmp it renders
 /// as WfmVoiceChain does, bit for bit.
 using WfmToneChain = std::tuple<WfmStage, ShaperStage, FilterAmpStage>;
 

@@ -54,12 +54,12 @@ struct Pitch {
 };
 
 /// @brief A virtual-analog oscillator's wave.
-enum class VaShape : uint8_t { SINE, TRIANGLE, SQUARE, ANALOG_SQUARE, SAW, ANALOG_SAW, SUPERSAW };
+enum class VaShape : uint8_t { Sine, Triangle, Square, AnalogSquare, Saw, AnalogSaw, Supersaw };
 
 /// @brief What a virtual-analog oscillator saves.
 struct VaState {
 	Pitch pitch;
-	VaShape shape{VaShape::SQUARE};
+	VaShape shape{VaShape::Square};
 	bool operator==(const VaState&) const = default;
 };
 
@@ -126,7 +126,7 @@ struct Dx7State {
 /// @brief What a live-input oscillator saves.
 struct InputState {
 	Pitch pitch;
-	InputChannel channel{InputChannel::LEFT};
+	InputChannel channel{InputChannel::Left};
 	bool operator==(const InputState&) const = default;
 };
 

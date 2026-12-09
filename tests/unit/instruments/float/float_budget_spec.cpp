@@ -145,7 +145,7 @@ describe float_budget("the float instrument in the host's budget", ${
 		sfp::WfmSound six;
 		for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {
 			six.ops[k].on = true;
-			six.ops[k].shape = sfp::WfmShape::WAVETABLE;
+			six.ops[k].shape = sfp::WfmShape::Wavetable;
 			six.position_cells[(k + 1) % sfp::kWfmOps][k] = true;
 		}
 		sfp::WfmSound two;

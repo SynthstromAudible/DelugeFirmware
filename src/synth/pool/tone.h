@@ -34,8 +34,8 @@ namespace deluge::synth::fp {
 
 /// @brief A sound's tone choices: what its shaper slot runs and which filter/amp path it takes.
 struct ToneSound {
-	ShaperKind shaper = ShaperKind::NONE;              ///< The shaper slot's kind.
-	FilterAmpPath filter_amp = FilterAmpPath::SVF_AMP; ///< The filter/amp's path.
+	ShaperKind shaper = ShaperKind::None;             ///< The shaper slot's kind.
+	FilterAmpPath filter_amp = FilterAmpPath::SvfAmp; ///< The filter/amp's path.
 	bool operator==(const ToneSound&) const = default;
 };
 
@@ -43,25 +43,25 @@ struct ToneSound {
 // (the LPG paths at their control rate) (docs/dev/a9_dsp_performance.md, "Pool stages"): each a case less its
 // reference, times its parts.
 
-/// @brief What the tone chain costs over today's SVF and amp stages with nothing chosen (NONE, SVF_AMP):
+/// @brief What the tone chain costs over today's SVF and amp stages with nothing chosen (None, SvfAmp):
 /// fp_tone_plain_N less fp_pool_warp_N.
 inline constexpr CostTable kToneChainCosts{.mono = 2.22f, .poly2 = 3.82f, .poly4 = 4.80f};
-/// @brief What each shaper kind adds over NONE, by ShaperKind: fp_tone_<kind>_N less fp_tone_plain_N.
+/// @brief What each shaper kind adds over None, by ShaperKind: fp_tone_<kind>_N less fp_tone_plain_N.
 inline constexpr std::array<CostTable, 7> kToneShaperCosts{{
-    {},                                                    // NONE
-    {.mono = 137.12f, .poly2 = 196.80f, .poly4 = 234.04f}, // FOLD
-    {.mono = 136.67f, .poly2 = 194.32f, .poly4 = 235.48f}, // FOLD_2
-    {.mono = 91.29f, .poly2 = 122.22f, .poly4 = 135.52f},  // PARABOLIC
-    {.mono = 117.95f, .poly2 = 153.72f, .poly4 = 232.44f}, // TABLE
-    {.mono = 122.22f, .poly2 = 169.52f, .poly4 = 157.76f}, // CRUSH
-    {.mono = 62.64f, .poly2 = 97.68f, .poly4 = 106.88f},   // DRIVE
+    {},                                                    // None
+    {.mono = 137.12f, .poly2 = 196.80f, .poly4 = 234.04f}, // Fold
+    {.mono = 136.67f, .poly2 = 194.32f, .poly4 = 235.48f}, // Fold2
+    {.mono = 91.29f, .poly2 = 122.22f, .poly4 = 135.52f},  // Parabolic
+    {.mono = 117.95f, .poly2 = 153.72f, .poly4 = 232.44f}, // Table
+    {.mono = 122.22f, .poly2 = 169.52f, .poly4 = 157.76f}, // Crush
+    {.mono = 62.64f, .poly2 = 97.68f, .poly4 = 106.88f},   // Drive
 }};
-/// @brief What each filter/amp path adds over SVF_AMP, by FilterAmpPath: fp_tone_follow_N and fp_tone_strike_N less
+/// @brief What each filter/amp path adds over SvfAmp, by FilterAmpPath: fp_tone_follow_N and fp_tone_strike_N less
 /// fp_tone_plain_N.
 inline constexpr std::array<CostTable, 3> kToneFilterAmpCosts{{
-    {},                                                    // SVF_AMP
-    {.mono = 107.99f, .poly2 = 137.38f, .poly4 = 182.64f}, // LPG_FOLLOW
-    {.mono = 111.21f, .poly2 = 112.60f, .poly4 = 157.80f}, // LPG_STRIKE
+    {},                                                    // SvfAmp
+    {.mono = 107.99f, .poly2 = 137.38f, .poly4 = 182.64f}, // LpgFollow
+    {.mono = 111.21f, .poly2 = 112.60f, .poly4 = 157.80f}, // LpgStrike
 }};
 
 /// @brief What a row's tone chain adds to its bank costs over today's SVF and amp stages: the chain's own, then its
@@ -88,7 +88,7 @@ struct ToneParamsT {
 /// @brief The shaper's and the filter/amp's blocks from @p p for a sound on @p path: the shaper's amount, the SVF's
 /// cutoff over the sample rate as a multiply by its reciprocal (as the rows built it before the tone stages) and unit
 /// gain (velocity reaches the level by the layer's matrix); on the LPG paths also the level, colour, strike attack and
-/// the vactrol's rates, lane by lane. SVF_AMP leaves the LPG fields as they were: it reads none of them, and their
+/// the vactrol's rates, lane by lane. SvfAmp leaves the LPG fields as they were: it reads none of them, and their
 /// rates cost two exp2 a lane.
 template <class V>
 void tone_blocks(const ToneParamsT<V>& p, float sample_rate, FilterAmpPath path, ShaperStage::BlockT<V>& shaper,
@@ -98,7 +98,7 @@ void tone_blocks(const ToneParamsT<V>& p, float sample_rate, FilterAmpPath path,
 	filter_amp.gain = V{1.F};
 	filter_amp.svf =
 	    dsp::fp::Svf::coefficients(dsp::fp::Svf::SettingsT<V>{.cutoff = p.cutoff_hz * V{1.F / sample_rate}, .q = p.q});
-	if (path == FilterAmpPath::SVF_AMP) {
+	if (path == FilterAmpPath::SvfAmp) {
 		return;
 	}
 	filter_amp.level = p.level;

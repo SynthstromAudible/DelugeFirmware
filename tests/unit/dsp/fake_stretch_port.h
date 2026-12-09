@@ -142,20 +142,20 @@ public:
 	}
 	SeatResult seat_and_swap(int32_t frame, UQ<24> phase, LoopType loop) override {
 		seat_calls.push_back({.frame = frame, .phase = phase.raw(), .loop = loop});
-		SeatResult result = SeatResult::STARTED;
+		SeatResult result = SeatResult::Started;
 		if (!seats.empty()) {
 			result = seats.front();
 			seats.pop_front();
 		}
-		if (result != SeatResult::NOT_READY) {
+		if (result != SeatResult::NotReady) {
 			older_alive = newer_alive;
-			newer_alive = result == SeatResult::STARTED;
+			newer_alive = result == SeatResult::Started;
 		}
 		return result;
 	}
 	bool read(Head head, std::span<Q<31>> /*out*/, int32_t frames, HeadGain gain) override {
 		reads.push_back({.head = head, .frames = frames, .gain = gain});
-		return head == Head::NEWER ? newer_alive : older_alive;
+		return head == Head::Newer ? newer_alive : older_alive;
 	}
 	[[nodiscard]] HeadMark mark(Head /*head*/) const override {
 		marks_++;

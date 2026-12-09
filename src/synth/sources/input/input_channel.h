@@ -26,9 +26,9 @@ namespace deluge::synth {
 /// not carry an `OscType`. @ref Stereo is the *configured* intent; when the host has no stereo input the source
 /// still folds down to the left channel at render time (a runtime concern, not this enum).
 enum class InputChannel : uint8_t {
-	LEFT,   ///< the left input channel (also the internal-mic / mono case)
-	RIGHT,  ///< the right input channel
-	STEREO, ///< both channels (configured); folds to @ref LEFT when no stereo input is present
+	Left,   ///< the left input channel (also the internal-mic / mono case)
+	Right,  ///< the right input channel
+	Stereo, ///< both channels (configured); folds to @ref Left when no stereo input is present
 };
 
 } // namespace deluge::synth

@@ -112,7 +112,7 @@ struct WfmRow {
 	static bool decode_sound(const serialization::Value& value, Sound& sound);
 	/// @return Whether operator @p k of @p sound reads a user wavetable: one that is on and a WAVETABLE.
 	[[nodiscard]] static bool reads_table(const Sound& sound, std::size_t k) {
-		return k < sound.ops.size() && sound.ops[k].on && sound.ops[k].shape == synth::fp::WfmShape::WAVETABLE;
+		return k < sound.ops.size() && sound.ops[k].on && sound.ops[k].shape == synth::fp::WfmShape::Wavetable;
 	}
 	/// @brief Gives operator @p k of @p sound its table's view (a `const dsp::fp::wavetable::View*`), or none.
 	static void set_table(Sound& sound, std::size_t k, const void* view) {

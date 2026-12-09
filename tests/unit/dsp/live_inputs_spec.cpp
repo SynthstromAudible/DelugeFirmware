@@ -44,21 +44,21 @@ std::optional<InputChannel> mono_channel(const LiveInputStore& store) {
 describe live_inputs("deluge::synth::LiveInputStore", ${
 	it("holds the left history for the left input", _ {
 		const LiveInputStore store = LiveInputStore::for_type(OscType::InputL);
-		expect(mono_channel(store)).to_equal(InputChannel::LEFT);
+		expect(mono_channel(store)).to_equal(InputChannel::Left);
 		expect(store.inputs().stereo).to_be_null();
 	});
 
 	it("holds the right history for the right input", _ {
 		const LiveInputStore store = LiveInputStore::for_type(OscType::InputR);
-		expect(mono_channel(store)).to_equal(InputChannel::RIGHT);
+		expect(mono_channel(store)).to_equal(InputChannel::Right);
 		expect(store.inputs().stereo).to_be_null();
 	});
 
 	it("holds the stereo history and the left one for the stereo input", _ {
 		const LiveInputStore store = LiveInputStore::for_type(OscType::InputStereo);
 		expect(store.inputs().stereo).not_().to_be_null();
-		expect(store.inputs().stereo->channel()).to_equal(InputChannel::STEREO);
-		expect(mono_channel(store)).to_equal(InputChannel::LEFT);
+		expect(store.inputs().stereo->channel()).to_equal(InputChannel::Stereo);
+		expect(mono_channel(store)).to_equal(InputChannel::Left);
 	});
 
 	it("holds nothing for a type that is not an input", _ {
