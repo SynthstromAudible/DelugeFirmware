@@ -441,8 +441,19 @@ RULES = [
         "no-cursor-oracle-in-tests",
         "tests/**",
         "symbol",
-        r"(->|\.)\s*(played|getCurrentValue)\(\)",
+        r"(->|\.)\s*(played|getCurrentValue)\(\)|(->|\.)\s*(getValue|getKnob)\(|(->|\.)\s*depth\(\)",
         "2026-12-08-p5-4a2c-managers-gone-design.md",
+    ),
+    (
+        # No firmware code reads a manager's cursor (P5-4a2c2a): a lane change carries its values, the fallback and a
+        # player's bind read the model, transients live in players. Counted per file, the count may only fall; its floor
+        # is the host instrumentation (the poison and its restore). AutoParam's own play_ fields (written and read
+        # inside it) are not counted here.
+        "no-cursor-read",
+        "src/deluge/**",
+        "symbol",
+        r"(->|\.)\s*(getCurrentValue|played|play_state|getValuePossiblyAtPos)\(\)",
+        "2026-12-08-p5-4a2c2-cursors-unread-design.md",
     ),
     (
         # The engine stack names left in the param path, counted per file: the count may only fall. modulation/ still
