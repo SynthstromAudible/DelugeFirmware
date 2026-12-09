@@ -61,6 +61,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <etl/string.h>
@@ -87,6 +88,16 @@ public:
 	NoteRun() = default;
 	/// @param count How many notes, each value-initialised.
 	explicit NoteRun(size_t count) : notes_(count != 0 ? std::make_unique<Note[]>(count) : nullptr), count_(count) {}
+	/// @brief Takes @p other's notes, leaving it empty: no count over a null pointer.
+	NoteRun(NoteRun&& other) noexcept : notes_(std::move(other.notes_)), count_(std::exchange(other.count_, 0)) {}
+	NoteRun& operator=(NoteRun&& other) noexcept {
+		notes_ = std::move(other.notes_);
+		count_ = std::exchange(other.count_, 0);
+		return *this;
+	}
+	NoteRun(const NoteRun&) = delete;
+	NoteRun& operator=(const NoteRun&) = delete;
+	~NoteRun() = default;
 
 	[[nodiscard]] std::span<Note> notes() { return {notes_.get(), count_}; }
 	[[nodiscard]] std::span<const Note> notes() const { return {notes_.get(), count_}; }

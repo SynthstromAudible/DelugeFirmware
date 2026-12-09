@@ -448,12 +448,14 @@ describe note_edits("the note Edits and their inverses", ${
 		spec::add_note(f.clip, 60, 24, 48);
 		NoteRow& row = *f.clip->getNoteRowForYNote(60);
 		const int32_t loop = f.clip->loopLength();
-		expect(std::to_underlying(classify_square(row, loop, 0, 6, true).kind)).to_equal(std::to_underlying(SquareKind::HEAD));
+		expect(std::to_underlying(classify_square(row, loop, 0, 6, true).kind))
+		    .to_equal(std::to_underlying(SquareKind::HEAD));
 		const auto blurred = classify_square(row, loop, 0, 48, true);
 		expect(std::to_underlying(blurred.kind)).to_equal(std::to_underlying(SquareKind::BLURRED));
 		expect(blurred.first).to_equal(0);
 		expect(blurred.last).to_equal(24);
-		expect(std::to_underlying(classify_square(row, loop, 30, 6, true).kind)).to_equal(std::to_underlying(SquareKind::TAIL));
+		expect(std::to_underlying(classify_square(row, loop, 30, 6, true).kind))
+		    .to_equal(std::to_underlying(SquareKind::TAIL));
 		expect(std::to_underlying(classify_square(row, loop, 30, 6, false).kind))
 		    .to_equal(std::to_underlying(SquareKind::TAIL_CUT));
 		const auto after = classify_square(row, loop, 12, 6, true);

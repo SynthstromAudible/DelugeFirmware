@@ -46,9 +46,8 @@ public:
 	virtual std::optional<PlacedNote> place(project::RowAddress row, uint32_t pos, uint32_t length,
 	                                        std::optional<uint8_t> velocity = std::nullopt) = 0;
 	/// @brief @p notes removed (a note, or a blurred square's notes), on every screen when the clip wrap-edits: the
-	/// span
-	///        is cleared whenever its row exists, a tail reaching into it cut there, and its NOTE_EDIT step recorded
-	///        even when no note starts in it, as a release clears its square.
+	///        span is cleared whenever its row exists, a tail reaching into it cut there, and its NOTE_EDIT step
+	///        recorded even when no note starts in it, as a release clears its square.
 	/// @return Whether a note was there to remove.
 	virtual bool remove(project::NoteSpan notes) = 0;
 	/// @brief The held notes' lengths: a tail to @p end ticks, or each lengthened by @p squares at the clip's zoom.

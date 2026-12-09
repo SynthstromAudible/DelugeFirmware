@@ -29,10 +29,9 @@ public:
 	/// @return Whether the window had a width to copy.
 	virtual bool copy_notes(ClipWindow window, bool selected_drum_only) = 0;
 	/// @brief The copied notes pasted over the window from its start, scaled from the copied window's width to its
-	///        own: a kit's on
-	///        the rows the copy's rows were on, a melodic clip's on the same scale steps (the same pitches when one
-	///        clip has a scale and the other does not), the window's notes first cleared when @p overwrite. One
-	///        `NOTES_PASTE` undo step; a popup says so.
+	///        own: a kit's on the rows the copy's rows were on, a melodic clip's on the same scale steps (the same
+	///        pitches when one clip has a scale and the other does not), the window's notes first cleared when
+	///        @p overwrite. One `NOTES_PASTE` undo step; a popup says so.
 	/// @return Whether anything was pasted: false with nothing copied or a window of no width, which change nothing.
 	virtual bool paste_notes(ClipWindow window, bool overwrite) = 0;
 	/// @brief The automation of the param on @p mod_encoder (the gold knob of the selected pair) over the window
