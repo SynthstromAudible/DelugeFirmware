@@ -105,6 +105,10 @@ public:
 	/// @param p Index into the set's params array.
 	/// @return The param's DOM store slot (never null; the store is created on first use).
 	deluge::project::DocAutoParam* docForParam(int32_t p);
+	/// @brief Param @p p's base, as the model holds it, as a knob value.
+	[[nodiscard]] deluge::dsp::Q<31> baseKnob(int32_t p) {
+		return deluge::dsp::Q<31>::from_raw(docForParam(p)->current_value);
+	}
 	deluge::project::DocAutoParam* docParamForId(int32_t paramId) override { return docForParam(paramId); }
 	/// @copydoc ParamCollection::findDocParamForKey
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t index) override;
@@ -118,9 +122,7 @@ public:
 	deluge::project::DocAutoParam* laneToAppendTo(int32_t paramId) override;
 	[[nodiscard]] bool domStoreIsExternal() const override { return domStore_ == nullptr && domStoreRef_ != nullptr; }
 
-	inline int32_t getValue(int32_t p) { return params[p].getCurrentValue(); }
-	/// @brief Param @p p's stored word, a knob position: −1 to just under 1.
-	[[nodiscard]] deluge::dsp::Q<31> getKnob(int32_t p) { return deluge::dsp::Q<31>::from_raw(getValue(p)); }
+	/// @brief Param @p p's value at @p pos of its lane, as automation reads it there.
 	int32_t getValueAtPos(int32_t p, uint32_t pos, TimelineCounter* playPositionCounter);
 	void writeParamAsAttribute(Serializer& writer, char const* name, int32_t p, bool writeAutomation,
 	                           bool onlyIfContainsSomething = false, int32_t* valuesForOverride = nullptr);
@@ -131,6 +133,9 @@ public:
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong) final;
 	void stripAutomation() override;
+	/// @brief Clear every lane's automation, each keeping as its base what @p playedFrom plays for it (this set, or
+	///        the set it was cloned from).
+	void stripAutomationKeeping(const ParamSet& playedFrom);
 	/// @brief Each param's cursor takes what @p from plays for it now (its player's value where one plays it): a copy
 	///        holds the values playing, not @p from's manager cursors, which a player playing @p from does not step.
 	void takePlayedValuesFrom(const ParamSet& from);
@@ -204,8 +209,7 @@ public:
 	/// only
 	///        this manager's patching changes. Seen for a set a player plays too: a player's report cannot see
 	///        automation appear.
-	void noteSilenceCrossing(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automatedBefore,
-	                         bool automatedNow);
+	void noteSilenceCrossing(const deluge::bridge::LaneTarget& lane, const deluge::model::LaneChange& change);
 	bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) override;
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Patched; }
 

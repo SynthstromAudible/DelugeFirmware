@@ -667,13 +667,9 @@ void PatchCableSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollectio
 
 	AutoParam* param = &patchCables[c].param;
 	int32_t paramId = getParamId(patchCables[c].destination, patchCables[c].from);
-	const int32_t oldValue =
-	    param->getCurrentValue(); // the cursor the grab writes (the notify's old value, until a2c2)
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
-	bool shouldNotify = param->grabValueFromPos(pos, modelStackWithAutoParam);
-	if (shouldNotify) {
-		deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
-	}
+	// What played before the grab
+	param->grabValueFromPos(pos, modelStackWithAutoParam, deluge::players::shownValue(*modelStackWithAutoParam));
 
 	FOR_EACH_PARAM_END
 }
@@ -894,7 +890,9 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 		writer.printIndents();
 		writer.writeTagNameAndSeperator("amount");
 		writer.write("\"");
-		patchCables[c].param.writeToFile(*docForParam(c), writer, writeAutomation);
+		patchCables[c].param.writeToFile(
+		    *docForParam(c), writer, writeAutomation,
+		    deluge::players::shownValue(*this, getParamId(patchCables[c].destination, patchCables[c].from)));
 		writer.write("\"");
 
 		// See if another cable(s) controls the range/depth of this cable
@@ -917,7 +915,9 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 				writer.printIndents();
 				writer.writeTagNameAndSeperator("amount");
 				writer.write("\"");
-				patchCables[d].param.writeToFile(*docForParam(d), writer, writeAutomation);
+				patchCables[d].param.writeToFile(
+				    *docForParam(d), writer, writeAutomation,
+				    deluge::players::shownValue(*this, getParamId(patchCables[d].destination, patchCables[d].from)));
 				writer.write("\"");
 				writer.closeTag(true);
 			}

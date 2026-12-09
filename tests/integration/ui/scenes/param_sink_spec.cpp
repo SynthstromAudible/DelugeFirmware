@@ -5,6 +5,7 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "processing/players/playing_value.h"
+#include "support/param_values.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -220,7 +221,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		expect(made).not_().to_be_null();
 		if (made != nullptr) {
 			expect(made->polarity).to_equal(Polarity::Bipolar);
-			expect(made->param.getCurrentValue()).to_equal(0x12345678);
+			expect(cableValueForTest(*synth.clip->paramManager.getPatchCableSet(), *made)).to_equal(0x12345678);
 		}
 	});
 
@@ -241,7 +242,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		expect(existing).not_().to_be_null();
 		if (existing != nullptr) {
 			expect(existing->polarity).to_equal(Polarity::Unipolar);
-			expect(existing->param.getCurrentValue()).to_equal(0x12345678);
+			expect(cableValueForTest(*synth.clip->paramManager.getPatchCableSet(), *existing)).to_equal(0x12345678);
 		}
 	});
 

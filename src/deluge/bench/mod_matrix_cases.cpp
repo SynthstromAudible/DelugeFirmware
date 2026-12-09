@@ -59,19 +59,19 @@ MatrixBlock control_block(MatrixRig& r, bool all_presets) {
 	block.program = r.cables.program();
 	if (all_presets) {
 		for (int32_t p = 0; p < params::kNumParams; p++) {
-			block.preset_values[p] = r.patched.getKnob(p);
+			block.preset_values[p] = r.patched.baseKnob(p); // the model's preset
 		}
 	}
 	else {
 		for (const deluge::synth::matrix::ScopeView& scope : block.program->scopes) {
 			for (int32_t k = scope.num_depth_destinations; k < scope.num_destinations; k++) {
 				const int32_t p = scope.destinations[k].param;
-				block.preset_values[p] = r.patched.getKnob(p);
+				block.preset_values[p] = r.patched.baseKnob(p); // the model's preset
 			}
 		}
 	}
 	for (int32_t c = 0; c < r.cables.numUsablePatchCables; c++) {
-		block.depths[c] = r.cables.patchCables[c].depth();
+		block.depths[c] = depthOf(*r.cables.docForParam(c)); // the model's depth
 	}
 	return block;
 }
@@ -109,7 +109,7 @@ void build(MatrixRig& r) {
 		r.cables.patchCables[c].param.setBase(*r.cables.docForParam(c), w.amount);
 	}
 	for (const mm::WorkloadDestination& d : mm::kDestinations) {
-		r.patched.params[d.param].setPlayed(d.preset_q31);
+		r.patched.params[d.param].setBase(*r.patched.docForParam(d.param), d.preset_q31); // the model's preset
 	}
 	for (VoiceParams& plane : r.voice_planes) {
 		for (const auto& [source, value] : mm::kStaticSources) {

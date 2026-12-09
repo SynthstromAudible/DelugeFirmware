@@ -111,6 +111,7 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "support/param_values.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/browser/browser_scene.h"
@@ -1087,10 +1088,10 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		const uint8_t added = set->getPatchCableIndex(PatchSource::Envelope1, destination);
 		expect(added).not_().to_equal(kNoSelection);
 		expect(added).not_().to_equal(uint8_t{0}); // not the row the cursor opens on
-		const int32_t added_before = set->patchCables[added].param.getCurrentValue();
+		const int32_t added_before = cableValueForTest(*set, set->patchCables[added]);
 		// `PatchCablesItem` builds one row per `patchCables` entry in array order, so the cursor's
 		// own row -- the one a select press with no turn before it opens -- is entry 0.
-		const int32_t selected_before = set->patchCables[0].param.getCurrentValue();
+		const int32_t selected_before = cableValueForTest(*set, set->patchCables[0]);
 
 		menu_scene().open(nodes::patch_cables, ctx);
 		uitest::RunOptions opts = opts_for(nodes::patch_cables);
@@ -1114,10 +1115,10 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// `show_decimal` claims no gold input. The script's two turns are `encoder Select` turns
 		// sized `+4` and `-64` -- a select detent is not doubled by `edges_per_detent` the way an
 		// `Accelerating` gold knob's magnitude is, so the cable the press selected moves.
-		expect(set->patchCables[0].param.getCurrentValue()).not_().to_equal(selected_before);
+		expect(cableValueForTest(*set, set->patchCables[0])).not_().to_equal(selected_before);
 		// The other cable never had a turn aimed at it either way, which is still worth pinning: a
 		// port that somehow wrote through the wrong `patch_cables_chain` entry would show up here.
-		expect(set->patchCables[added].param.getCurrentValue()).to_equal(added_before);
+		expect(cableValueForTest(*set, set->patchCables[added])).to_equal(added_before);
 		expect(menu_scene().focused()).to_equal(&nodes::patch_cables);
 		currentSong = previous_song;
 	});

@@ -2085,16 +2085,18 @@ void soundPreview(PreviewVolume const& volume) {
 	// Adopt the volume of the instrument / kit-row the sample will be loaded into, so the preview sounds the same
 	// before and after selecting it (issue #1591). The song master volume is applied downstream in renderSongFX().
 	PatchedParamSet* previewParams = paramManagerForSamplePreview->getPatchedParamSet();
-	previewParams->params[deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolumePostFX)].setPlayed(
-	    volume.volumePostFX);
-	previewParams->params[deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume)].setPlayed(
-	    volume.localVolume);
+	// As bases: the preview has no player (until P5-4a2c3), and a set no player plays shows its bases
+	const auto setLevel = [&](int32_t p, int32_t value) {
+		previewParams->params[p].setBase(*previewParams->docForParam(p), value);
+	};
+	setLevel(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolumePostFX), volume.volumePostFX);
+	setLevel(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume), volume.localVolume);
 
 	// setupAsSample() gives the preview drum one patch cable, VELOCITY -> the volume (kVolume), unless it ran out of
 	// memory.
 	PatchCableSet* previewCables = paramManagerForSamplePreview->getPatchCableSet();
 	if (previewCables->numPatchCables != 0) {
-		previewCables->patchCables[0].param.setPlayed(volume.velocityCableDepth);
+		previewCables->patchCables[0].param.setBase(*previewCables->docForParam(0), volume.velocityCableDepth);
 		previewCables->setPolarity(0, volume.velocityCablePolarity);
 	}
 

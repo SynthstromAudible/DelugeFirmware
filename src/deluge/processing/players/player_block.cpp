@@ -276,14 +276,17 @@ void playBlock(::Song& song) {
 	const uint32_t changes = ParamCollection::anySetChanges();
 	const bool changed = changes != followed;
 	followed = changes;
-	// The song's own params: its track player, bound to the song's manager (adopting its cursors: the song's manager
-	// is stepped only in the arranger, so they hold what plays elsewhere). Checked every block, as nothing may announce
-	// a song swapped in (a load publishes before an armed swap, whose old song's blocks take the announcements)
+	// The song's own params: its track player, bound to the song's manager, its slots derived from the model (outside
+	// automation mode its automated lanes play their bases: the song's manager is stepped only in the arranger).
+	// Checked every block, as nothing may announce a song swapped in (a load publishes before an armed swap, whose old
+	// song's blocks take the announcements)
 	if (song.paramManager.containsAnyMainParamCollections() && !song.track_player().plays(song.paramManager)) {
-		song.track_player().unbind(); // its cursors back first (host: what the poison covered), then adopted
+		song.track_player().unbind(); // host: what the poison covered goes back first
 		bindTo(song.track_player(), &song.paramManager, false,
 		       Position{.pos = song.getLastProcessedPos(), .length = song.getLoopLength()});
-		song.track_player().adopt_manager_cursors();
+		if (!song.runtimeView.paramsInAutomationMode) {
+			song.track_player().play_automated_bases();
+		}
 	}
 	if (!changed) {
 		// Nothing was published and no structure changed (a row, a drum, a clip's sets: each edit announces itself

@@ -46,6 +46,7 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/param_defaults_reference.h"
@@ -476,9 +477,9 @@ void checkInitState(Checker& check) {
 		}
 		for (int32_t p = 0; p < set.getNumParams(); ++p) {
 			const deluge::project::DocAutoParam* lane = set.findDocParamForKey(p);
-			if (lane == nullptr || lane->current_value != set.getValue(p)) {
-				std::fprintf(check.io.err, "init %s %d: cursor %d, lane %d\n", owner, p, set.getValue(p),
-				             lane == nullptr ? 0 : lane->current_value);
+			if (lane == nullptr || lane->current_value != set.params[p].play_state().value) {
+				std::fprintf(check.io.err, "init %s %d: cursor %d, lane %d\n", owner, p,
+				             set.params[p].play_state().value, lane == nullptr ? 0 : lane->current_value);
 				++check.disagreements;
 			}
 		}
@@ -497,9 +498,9 @@ void checkInitState(Checker& check) {
 	clip.setupUnpatched();
 	deluge::model::initAudioClipParams(&clip);
 	check_set("audio clip", *clip.getUnpatchedParamSet(), params::Kind::UnpatchedGlobal, kRecordedStoreFirst);
-	if (clip.getUnpatchedParamSet()->getValue(params::UNPATCHED_VOLUME) != -536870912) {
+	if (deluge::players::shownValue(*clip.getUnpatchedParamSet(), params::UNPATCHED_VOLUME) != -536870912) {
 		std::fprintf(check.io.err, "init audio clip: volume %d, recorded -536870912\n",
-		             clip.getUnpatchedParamSet()->getValue(params::UNPATCHED_VOLUME));
+		             deluge::players::shownValue(*clip.getUnpatchedParamSet(), params::UNPATCHED_VOLUME));
 		++check.disagreements;
 	}
 }

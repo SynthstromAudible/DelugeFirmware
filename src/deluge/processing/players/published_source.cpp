@@ -37,9 +37,7 @@ int32_t PublishedSource::base(int32_t key) const {
 	if (const project::DocAutoParam* lane = collection_->findDocParamForKey(key)) {
 		return lane->current_value;
 	}
-	// A lane the model does not hold (a default never written): what the engine plays for it, as the render played
-	const AutoParam* cursor = collection_->cursorFor(key);
-	return cursor != nullptr ? cursor->getCurrentValue() : 0;
+	return 0; // a lane neither the model nor its publication holds
 }
 
 bool PublishedSource::reads_model() const {

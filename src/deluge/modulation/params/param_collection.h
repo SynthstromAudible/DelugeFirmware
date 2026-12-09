@@ -18,6 +18,7 @@
 #pragma once
 
 #include "base/function_ref.h"
+#include "model/lane_change.h"
 #include "modulation/params/cable_structure.h"
 #include "modulation/params/param.h"
 #include "processing/players/set_kind.h"
@@ -130,8 +131,7 @@ public:
 	                                             ModelStackWithParamCollection* modelStack) = 0;
 	/// @brief A lane of this set changed: forwards to deluge::model::onLaneChanged, which makes what follows. Watch the
 	///        heck out! This might delete the AutoParam in question.
-	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
-	                                  bool automatedBefore, bool automatedNow);
+	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, const deluge::model::LaneChange& change);
 	/// @brief Which kind of set this is (a player's slot layout and a change's reactions follow it).
 	[[nodiscard]] virtual deluge::players::SetKind kind() const { return deluge::players::SetKind::UNPATCHED; }
 	/// @brief Whether this is a ParamSet (whose summary bits a change sets); a collection that is not has none.
@@ -219,12 +219,20 @@ public:
 	void scheduleNow();
 	/// @brief A player no longer plays this set, which it last played at @p pos of a loop @p length long: where a
 	///        reader finds its values (its lanes there) now no player plays it.
-	void notePlayedTo(int32_t pos, int32_t length) {
+	void notePlayedTo(int32_t pos, int32_t length, bool reversed) { notePositioned(pos, length, reversed); }
+	/// @brief [interaction] A seek or grab of this set, no player playing it, put it at @p pos of a loop @p length
+	///        long, played @p reversed or not: where a reader finds its automated lanes' values.
+	void notePositioned(int32_t pos, int32_t length, bool reversed) {
 		lastPlayedPos_ = pos;
 		lastPlayedLength_ = length;
+		lastPlayedReversed_ = reversed;
+		positioned_ = true;
 	}
+	/// @brief Whether a player played this set or a seek or grab positioned it: its automated lanes read there.
+	[[nodiscard]] bool positioned() const { return positioned_ || playedByPlayers_; }
 	[[nodiscard]] int32_t lastPlayedPos() const { return lastPlayedPos_; }
 	[[nodiscard]] int32_t lastPlayedLength() const { return lastPlayedLength_; }
+	[[nodiscard]] bool lastPlayedReversed() const { return lastPlayedReversed_; }
 	/// @brief Whether a player has ever been bound to this set: a sound family's, which its manager no longer steps.
 	[[nodiscard]] bool playedByPlayers() const { return playedByPlayers_; }
 
@@ -265,6 +273,8 @@ private:
 	/// The player reading this set; a copy starts with none.
 	deluge::players::Binding* binding_{};
 	bool playedByPlayers_{};
+	bool positioned_{};
 	int32_t lastPlayedPos_{};
 	int32_t lastPlayedLength_{2147483647};
+	bool lastPlayedReversed_{};
 };

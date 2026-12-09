@@ -38,7 +38,7 @@ Error ArpParamSet::clone(ParamCollection*& result, bool copy_automation, int32_t
 	}
 	clone->takePlayedValuesFrom(*this);
 	if (!copy_automation) {
-		clone->stripAutomation();
+		clone->stripAutomationKeeping(*this); // each lane keeps what this set plays
 	}
 	else if (reverse_direction_with_length != 0) {
 		try {

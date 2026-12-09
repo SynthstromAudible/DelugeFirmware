@@ -19,6 +19,7 @@
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/mapping_table.h"
 #include "storage/storage_manager.h"
@@ -87,7 +88,7 @@ void seedPitch(ParamManager& manager) {
 
 /// @brief @p manager's preset value of patched param @p p.
 int32_t valueOf(ParamManager& manager, int32_t p) {
-	return manager.getPatchedParamSet()->getValue(p);
+	return deluge::players::shownValue(*manager.getPatchedParamSet(), p);
 }
 
 void activate(spec::SongFixture& f) {

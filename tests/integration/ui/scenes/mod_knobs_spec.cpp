@@ -38,6 +38,7 @@
 #include "modulation/automation/record_events.h"
 #include "modulation/params/arp_param_set.h"
 #include "processing/players/playing_value.h"
+#include "support/param_values.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
@@ -181,12 +182,12 @@ std::vector<int32_t> param_snapshot(ParamManager& pm) {
 	std::vector<int32_t> out;
 	if (PatchedParamSet* patched = pm.getPatchedParamSet(); patched != nullptr) {
 		for (int32_t i = 0; i < patched->getNumParams(); i++) {
-			out.push_back(patched->getValue(i));
+			out.push_back(deluge::players::shownValue(*patched, i));
 		}
 	}
 	if (UnpatchedParamSet* unpatched = pm.getUnpatchedParamSet(); unpatched != nullptr) {
 		for (int32_t i = 0; i < unpatched->getNumParams(); i++) {
-			out.push_back(unpatched->getValue(i));
+			out.push_back(deluge::players::shownValue(*unpatched, i));
 		}
 	}
 	return out;
@@ -239,12 +240,12 @@ std::string sole_change(const std::vector<int32_t>& before, const std::vector<in
 void seed_params(ParamManager& pm, int32_t value) {
 	if (PatchedParamSet* patched = pm.getPatchedParamSet(); patched != nullptr) {
 		for (int32_t i = 0; i < patched->getNumParams(); i++) {
-			patched->params[i].setPlayed(value);
+			setValueForTest(*patched, i, value);
 		}
 	}
 	if (UnpatchedParamSet* unpatched = pm.getUnpatchedParamSet(); unpatched != nullptr) {
 		for (int32_t i = 0; i < unpatched->getNumParams(); i++) {
-			unpatched->params[i].setPlayed(value);
+			setValueForTest(*unpatched, i, value);
 		}
 	}
 }

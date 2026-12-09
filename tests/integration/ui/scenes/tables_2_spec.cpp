@@ -23,6 +23,7 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "support/main_numbering.h"
+#include "support/param_values.h"
 #include "support/sound_fixtures.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -1087,7 +1088,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		const uint8_t after = set->getPatchCableIndex(kSource, destination);
 		expect(static_cast<int>(set->patchCables[after].polarity)).to_equal(static_cast<int>(flipped));
 		expect(static_cast<int>(set->records()[after].polarity)).to_equal(static_cast<int>(flipped));
-		expect(set->patchCables[after].param.getCurrentValue()).not_().to_equal(0); // the strength stays
+		expect(cableValueForTest(*set, set->patchCables[after])).not_().to_equal(0); // the strength stays
 	});
 
 	it("refuses a strength write on a full cable set, creating nothing", _ {
@@ -1470,9 +1471,9 @@ describe tables_2_writes("scenes::menu sound-editor tables: writes", $ {
 		if (row_b != nullptr) {
 			PatchedParamSet* params_b = row_b->paramManager.getPatchedParamSet();
 			namespace mp = deluge::modulation::params;
-			params_b->params[mp::LOCAL_ENV_0_SUSTAIN].setPlayed(-2147483648);
-			params_b->params[mp::LOCAL_ENV_0_DECAY].setPlayed(-2147483648);
-			params_b->params[mp::LOCAL_ENV_0_RELEASE].setPlayed(2147483647);
+			setValueForTest(*params_b, mp::LOCAL_ENV_0_SUSTAIN, -2147483648);
+			setValueForTest(*params_b, mp::LOCAL_ENV_0_DECAY, -2147483648);
+			setValueForTest(*params_b, mp::LOCAL_ENV_0_RELEASE, 2147483647);
 		}
 
 		const MenuContext ctx_a = select_drum(k, k.drum_a);

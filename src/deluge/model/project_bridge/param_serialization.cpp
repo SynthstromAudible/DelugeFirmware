@@ -409,12 +409,11 @@ void serializeMidiParams(const std::vector<DocMidiParam>& midiParams, Serializer
 
 DocAutoParam readDocAutoParam(Deserializer& in, int32_t readAutomationUpToPos) {
 	// Reuse the engine's leaf parser (hex blob, node reading, back-compat) on a throwaway AutoParam, reading the
-	// nodes straight into a local DocAutoParam (an AutoParam has no inline node storage). readFromFile sets tmp's RT
-	// cursor; the nodes land in `result`.
+	// nodes straight into a local DocAutoParam (an AutoParam has no inline node storage). readFromFile writes the base
+	// and the nodes into `result`.
 	AutoParam tmp;
 	DocAutoParam result;
 	tmp.readFromFile(result, in, readAutomationUpToPos);
-	deluge::project::set_base(result, tmp.played());
 	return result;
 }
 
@@ -432,7 +431,7 @@ void readLiveParam(Deserializer& in, ParamSet& set, ParamCollectionSummary& summ
 	// Land the value in the played cursor and the nodes in the set's owner-resolved DOM store.
 	int32_t value = 0;
 	fromDocAutoParam(doc, value, set.docForParam(p)->nodes);
-	set.params[p].setPlayed(value);
+	set.params[p].setBase(*set.docForParam(p), value); // the base read, which readers of an unplayed set take
 	if (set.params[p].isAutomated(*set.docForParam(p))) {
 		set.paramHasAutomationNow(&summary, p);
 	}

@@ -919,6 +919,9 @@ int param_record_diff_main(int argc, char** argv, Io driverIo) {
 
 	const uint32_t undoBefore = renderUndoCallsNow();
 	const uint32_t growthsBefore = renderNodeGrowthsNow();
+	// The song's set plays from its track player while the arrangement records, as on the device: the latch the script
+	// takes is the player's (a set no player plays has no transient state)
+	deluge::players::playBlock(*song);
 	recordScript(msap, 0, false);
 	probeFailed |= renderLoggedUndo(undoBefore, "song-global");
 	probeFailed |= renderGrewNodes(growthsBefore, "song-global");

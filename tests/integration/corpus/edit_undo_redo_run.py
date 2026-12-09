@@ -17,9 +17,22 @@ import sys
 
 import driver
 
+# The legs that skip a song with nothing to check: each must reach its checks in some song of the corpus
+LEGS = (
+    "region-outside-playhead",
+    "override-carries-value",
+    "fallback-reads-model",
+    "cc-bind-takes-model-base",
+    "preview-levels-from-bases",
+    "stutter-end-posts-base",
+    "delete-empties-lane",
+)
+
 
 def main(argv=None):
-    return driver.self_checking_sweep("edit_undo_redo", argv, description=__doc__)
+    return driver.self_checking_sweep(
+        "edit_undo_redo", argv, description=__doc__, legs=LEGS
+    )
 
 
 if __name__ == "__main__":
