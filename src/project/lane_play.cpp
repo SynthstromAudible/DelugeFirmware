@@ -464,8 +464,12 @@ bool delete_redundant_node_in_linear_run(DocAutoParam& lane, int32_t last_i, int
 	return redundant;
 }
 
+uint32_t override_stamp(uint32_t now) {
+	return (now <= 1) ? 0xFFFFFFFF : now; // 0 and 1 mean off and latched
+}
+
 void override_from(PlayState& state, uint32_t now) {
-	state.overriding = (now <= 1) ? 0xFFFFFFFF : now; // 0 and 1 mean off and latched
+	state.overriding = override_stamp(now);
 }
 
 void latch(PlayState& state) {

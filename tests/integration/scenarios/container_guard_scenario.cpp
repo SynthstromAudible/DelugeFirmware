@@ -718,8 +718,11 @@ void automateVolume() {
 	for (int32_t eighth = 1; eighth < 8; eighth += 2) {
 		(void)deluge::project::setNodeAtPos(*doc, loop * eighth / 8, (eighth - 4) << 27, eighth == 3);
 	}
-	deluge::bridge::notify_modified(
-	    *volume, volume->autoParam->cursorChange(deluge::players::shownValue(*volume), true, false, true));
+	deluge::bridge::notify_modified(*volume, deluge::model::LaneChange{.before = deluge::players::shownValue(*volume),
+	                                                                   .after = deluge::players::shownValue(*volume),
+	                                                                   .automation_changed = true,
+	                                                                   .automated_before = false,
+	                                                                   .automated_now = true});
 }
 
 /// @return How many automation stores the song's backed params hold for @p owner.

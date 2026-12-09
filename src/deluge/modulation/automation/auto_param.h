@@ -70,18 +70,6 @@ struct StolenParamNodes;
 
 class AutoParam {
 public:
-	/// @brief A change whose after is this cursor's value (and its interpolation), from @p before: for the writers that
-	///        still carry their value through the cursor until they pass it themselves (P5-4a2c2a's no-cursor-read
-	///        counts every use).
-	[[nodiscard]] deluge::model::LaneChange cursorChange(int32_t before, bool automationChanged, bool automatedBefore,
-	                                                     bool automatedNow) const {
-		return {.before = before,
-		        .after = play_.value,
-		        .automation_changed = automationChanged,
-		        .automated_before = automatedBefore,
-		        .automated_now = automatedNow,
-		        .keeps_interpolation = play_.interpolating()};
-	}
 	AutoParam();
 	// Copies carry the current value and reset the transient interpolation/override state; moves carry all of it.
 	// No node storage is held here, so neither touches automation nodes.

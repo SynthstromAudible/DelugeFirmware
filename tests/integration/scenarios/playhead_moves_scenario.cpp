@@ -302,8 +302,12 @@ void automateVolume(InstrumentClip* clip) {
 	for (int32_t eighth = 1; eighth < 8; eighth += 2) {
 		(void)deluge::project::setNodeAtPos(*doc, loop * eighth / 8, (eighth - 4) << 27, eighth == 3);
 	}
-	deluge::bridge::notify_modified(
-	    *volume, volume->autoParam->cursorChange(volume->autoParam->getCurrentValue(), true, false, true));
+	const int32_t unchanged = volume->autoParam->getCurrentValue(); // the value stays: only automation arrived
+	deluge::bridge::notify_modified(*volume, deluge::model::LaneChange{.before = unchanged,
+	                                                                   .after = unchanged,
+	                                                                   .automation_changed = true,
+	                                                                   .automated_before = false,
+	                                                                   .automated_now = true});
 }
 
 /// A row of four notes in @p clip.

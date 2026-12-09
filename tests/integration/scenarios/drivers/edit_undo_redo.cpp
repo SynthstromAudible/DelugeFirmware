@@ -6974,6 +6974,82 @@ void regionOutsidePlayheadTarget(Song* song) {
 	}
 }
 
+// A knob turned over a playing automated lane (not recording) overrides the lane on its player with the turned value
+// from now (P5-4a2c2a: the override carries the edit's value and time, not the cursor's).
+void overrideCarriesValueTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target override-carries-value\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		// A clip the session can play (an arrangement-only clip plays only in the arranger)
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr
+		    || output->getActiveClip()->isArrangementOnlyClip()) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		Clip* clip = output->getActiveClip();
+		const int32_t length = clip->loopLength();
+		constexpr int32_t kKey = deluge::modulation::params::LOCAL_LPF_FREQ;
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* lane =
+		    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, song, clip, 0, nullptr,
+		                                                       deluge::model::owner_of(*output), &clip->paramManager)
+		        ->getPatchedAutoParamFromId(kKey);
+		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty() || length < 96) {
+			break;
+		}
+		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+		if (!address) {
+			break;
+		}
+		ParamCollection& collection = *lane->paramCollection;
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			(void)deluge::project::setNodeAtPos(*lane->doc(), 0, 1 << 28, false);
+			(void)deluge::project::setNodeAtPos(*lane->doc(), length / 2, 1 << 27, false);
+		}
+		deluge::modulation::markLanesChanged(collection);
+		deluge::modulation::publishDirtyLanes(true);
+		synth.bindPlayer();
+		Clip* const currentBefore = getCurrentClip();
+		const bool activeBefore = clip->activeIfNoSolo;
+		clip->activeIfNoSolo = true; // the clip plays, so its automation plays (Clip::isPlayingAutomationNow)
+		song->setCurrentClip(clip);
+		const int32_t arrangerPosBefore = song->persistentView.lastClipInstanceEnteredStartPos;
+		song->persistentView.lastClipInstanceEnteredStartPos =
+		    -1; // the session plays, not a song saved in the arranger
+		playbackHandler.recording = RecordingMode::OFF;
+		playbackHandler.setupPlaybackUsingInternalClock(0, false);
+		playbackHandler.ticksLeftInCountIn = 0; // past any count-in: the edit is made while the automation plays
+		{
+			AudioExcludedSection section;
+			players::playBlock(*song);
+		}
+		constexpr int32_t kTurned = 0x30000000;
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::SetParamValue edit{*address, kTurned, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		(void)deluge::edits::apply(ctx, edit);
+		check(synth.player().patched(kKey) == kTurned,
+		      "override-carries-value: the player plays the turned value over its automation");
+		check(players::playingOverride(collection, kKey).value_or(false),
+		      "override-carries-value: the player overrides its automation from now");
+		if (playbackHandler.playbackState) {
+			playbackHandler.endPlayback();
+		}
+		song->setCurrentClip(currentBefore);
+		clip->activeIfNoSolo = activeBefore;
+		song->persistentView.lastClipInstanceEnteredStartPos = arrangerPosBefore;
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			lane->doc()->nodes.clear();
+		}
+		deluge::modulation::markLanesChanged(collection);
+		deluge::modulation::publishDirtyLanes(true);
+		synth.bindPlayer();
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
 void songParamsTarget(Song* song) {
 	namespace players = deluge::players;
 	using deluge::modulation::params::UNPATCHED_DELAY_AMOUNT;
@@ -8766,6 +8842,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	unplayedReactionsTarget(song);
 	laneChangedTarget(song);
 	regionOutsidePlayheadTarget(song);
+	overrideCarriesValueTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);
