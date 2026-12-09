@@ -107,6 +107,25 @@ std::optional<int32_t> stepParams(ParamManagerForTimeline& manager, ModelStackWi
 	return next;
 }
 
+bool songParamsAutomated(::Song& song) {
+	TrackPlayer& player = song.track_player();
+	if (player.plays(song.paramManager)) {
+		return player.has_automation();
+	}
+	// No block has bound the song's player yet (playBlock binds it at the next): the manager's word, counted
+	return song.paramManager.mightContainAutomation();
+}
+
+std::optional<int32_t> stepSongParams(::Song& song, int32_t ticksSinceLast) {
+	TrackPlayer& player = song.track_player();
+	if (!player.plays(song.paramManager)) {
+		return std::nullopt; // nothing plays the song's sets yet: there is nothing to step
+	}
+	alignas(ModelStackWithThreeMainThings) char memory[MODEL_STACK_MAX_SIZE];
+	const ModelStackWithThreeMainThings& stack = *song.addToModelStack(setupModelStackWithSong(memory, &song));
+	return player.advance(advanceAt(stack, ticksSinceLast, false, false, true));
+}
+
 project::lane_play::Recording recordingAt(const ModelStackWithNoteRow& stack) {
 	namespace lane_play = project::lane_play;
 	const bool recording = playbackHandler.isCurrentlyRecording();

@@ -127,18 +127,9 @@ void Arrangement::doTickForward(int32_t posIncrement) {
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
 
-	bool songParamManagerMightContainAutomation = currentSong->paramManager.mightContainAutomation();
 	std::optional<int32_t> songParamsNext;
-
-	if (songParamManagerMightContainAutomation) {
-		ModelStackWithThreeMainThings* modelStackStackWithThreeMainThing =
-		    modelStack->addTimelineCounter(modelStack->song)
-		        ->addOtherTwoThingsButNoNoteRow(&modelStack->song->live.master_channel,
-		                                        &modelStack->song->paramManager);
-
-		// The song's params play from its track player
-		songParamsNext = deluge::players::stepParams(currentSong->paramManager, *modelStackStackWithThreeMainThing,
-		                                             posIncrement, false, false, true);
+	if (deluge::players::songParamsAutomated(*currentSong)) {
+		songParamsNext = deluge::players::stepSongParams(*currentSong, posIncrement);
 		currentSong->updateBPMFromAutomation();
 	}
 

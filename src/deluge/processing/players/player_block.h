@@ -64,6 +64,12 @@ void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip,
 /// @brief The recording facts a lane stepped at @p stack takes.
 [[nodiscard]] project::lane_play::Recording recordingAt(const ModelStackWithNoteRow& stack);
 /// @brief What a clip or row at @p stack hands its player: the arguments its manager took, and the recording facts.
+/// @brief [render] Whether the song's own params hold automation a tick must step.
+[[nodiscard]] bool songParamsAutomated(::Song& song);
+/// @brief [render] Step the song's own params @p ticksSinceLast ticks forward (the arranger's tick, or the session's
+///        while it records the arrangement).
+/// @return Ticks until the song's params next change, if they do.
+[[nodiscard]] std::optional<int32_t> stepSongParams(::Song& song, int32_t ticksSinceLast);
 [[nodiscard]] Advance advanceAt(const ModelStackWithNoteRow& stack, int32_t ticksSinceLast, bool reversed,
                                 bool didPingpong, bool mayInterpolate);
 

@@ -222,7 +222,8 @@ ScenarioReport g_report{"RS"};
 /// The sites the render must read players at, never a manager: each a set that has a player by now. P5-4a2c3a's
 /// tasks add theirs as they move them; at the end it is every site.
 constexpr std::array kMustBeZero{deluge::players::ManagerReadSite::SoundFallback,
-                                 deluge::players::ManagerReadSite::TrackFallback};
+                                 deluge::players::ManagerReadSite::TrackFallback,
+                                 deluge::players::ManagerReadSite::SongFallback};
 /// The wait of the load.
 Wait g_wait{g_report, "LOADED the load", kMaxWaitTicks};
 /// The render's pre-roll: ticks run before the song's load begins. Every render baseline is of a load begun on the

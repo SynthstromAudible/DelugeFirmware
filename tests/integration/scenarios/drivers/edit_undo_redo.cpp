@@ -44,6 +44,7 @@
 #include "model/edits/clip_address_for.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/clip_length.h"
+#include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
 #include "model/edits/instance_edits.h"
@@ -7739,6 +7740,101 @@ void songParamsTarget(Song* song) {
 	actionLogger.deleteAllLogs();
 }
 
+// The arranger's tick steps the song's own params through its track player, never the manager: a song tempo lane with
+// two steps, ticked two bars, moves the tempo as the lane says and reads no manager on the way.
+void songTickPlaysFromPlayerTarget(Song* song) {
+	namespace players = deluge::players;
+	using players::ManagerReadSite;
+	std::fprintf(io.out, "# target song-tick-plays-from-player\n");
+	if (!song->paramManager.containsAnyMainParamCollections()) {
+		return;
+	}
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithAutoParam* lane = song->setupModelStackWithSongAsTimelineCounter(memory)->getUnpatchedAutoParamFromId(
+	    deluge::modulation::params::UNPATCHED_TEMPO);
+	if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
+		return;
+	}
+	const auto block = [&] {
+		AudioExcludedSection section;
+		players::playBlock(*song);
+	};
+	ParamCollection& globals = *lane->paramCollection;
+	const auto publish = [&] {
+		deluge::modulation::markLanesChanged(globals);
+		deluge::modulation::publishDirtyLanes(true);
+		block();
+	};
+	const float bpmBefore = song->calculateBPM();
+	const int32_t posBefore = arrangement.lastProcessedPos;
+	const auto bar = static_cast<int32_t>(song->getBarLength());
+	constexpr int32_t kFirst = 12000;  // 120 BPM
+	constexpr int32_t kSecond = 14000; // 140 BPM, from the second bar
+	const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane);
+	if (!address) {
+		return;
+	}
+	// Two regions, as a knob turned over each bar writes them
+	deluge::edits::Context ctx{*song, song->project};
+	deluge::edits::SetParamValue first{*address, kFirst, 0, bar, deluge::edits::SetParamValue::Resolve::WRITE};
+	deluge::edits::SetParamValue second{*address, kSecond, bar, bar, deluge::edits::SetParamValue::Resolve::WRITE};
+	if (deluge::edits::apply(ctx, first) != Error::NONE || deluge::edits::apply(ctx, second) != Error::NONE) {
+		check(false, "song-tick: the tempo regions are written");
+		return;
+	}
+	song->setParamsInAutomationMode(true); // the arranger plays the song's automation
+	publish();
+	check(song->track_player().plays(song->paramManager), "song-tick: the song's sets play from its track player");
+
+	const auto& by = players::playerManagerReadsBy;
+	const auto at = [&](ManagerReadSite site) { return by[std::to_underlying(site)]; };
+	const uint32_t songBefore = at(ManagerReadSite::SongFallback);
+	const uint32_t automationBefore = at(ManagerReadSite::TickAutomation);
+	const uint32_t stepBefore = at(ManagerReadSite::TickStep);
+	int32_t tempoInFirstBar = 0;
+	int32_t tempoInSecondBar = 0;
+	constexpr int32_t kStep = 24;
+	// The arranger's start: the playhead to 0, the song's params sought there
+	arrangement.lastProcessedPos = 0;
+	{
+		alignas(ModelStackWithThreeMainThings) char seekMemory[MODEL_STACK_MAX_SIZE];
+		song->paramManager.setPlayPos(0, song->setupModelStackWithSongAsTimelineCounter(seekMemory), false);
+	}
+	block();
+	deluge::memory::noteRenderBlock(true);
+	for (int32_t pos = kStep; pos <= 2 * bar - kStep; pos += kStep) {
+		arrangement.lastProcessedPos = pos; // as the arranger's tick moves it before stepping the song
+		if (players::songParamsAutomated(*song)) {
+			(void)players::stepSongParams(*song, kStep);
+			song->updateBPMFromAutomation();
+		}
+		if (pos == bar / 2) {
+			tempoInFirstBar = static_cast<int32_t>(std::lround(song->calculateBPM()));
+		}
+		if (pos == bar + bar / 2) {
+			tempoInSecondBar = static_cast<int32_t>(std::lround(song->calculateBPM()));
+		}
+	}
+	deluge::memory::noteRenderBlock(false);
+	check(at(ManagerReadSite::SongFallback) == songBefore, "song-tick: the song's reads took no manager");
+	check(at(ManagerReadSite::TickAutomation) == automationBefore,
+	      "song-tick: the tick asked the player, not the manager, whether the song's params are automated");
+	check(at(ManagerReadSite::TickStep) == stepBefore, "song-tick: the tick stepped the player, not the manager");
+	if (tempoInFirstBar != kFirst / 100 || tempoInSecondBar != kSecond / 100) {
+		std::fprintf(io.err, "song-tick: tempos %d and %d BPM\n", tempoInFirstBar, tempoInSecondBar);
+	}
+	check(tempoInFirstBar == kFirst / 100, "song-tick: the first bar plays the lane's first tempo");
+	check(tempoInSecondBar == kSecond / 100, "song-tick: the second bar plays the lane's second tempo");
+
+	deluge::edits::DeleteParamAutomation clear{*address};
+	check(deluge::edits::apply(ctx, clear) == Error::NONE, "song-tick: the tempo automation is deleted after");
+	song->setParamsInAutomationMode(false);
+	publish();
+	arrangement.lastProcessedPos = posBefore;
+	song->setBPM(bpmBefore, false);
+	actionLogger.deleteAllLogs();
+}
+
 // A kit's MIDI and gate drum rows play their arp and expression sets from the kit's clip player, and keep doing so
 // when a row loses its drum and gets it back (a drum change announces itself).
 void drumRowsTarget(Song* song) {
@@ -9432,6 +9528,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	midiClipCCsTarget(song);
 	drumRowsTarget(song);
 	songParamsTarget(song);
+	songTickPlaysFromPlayerTarget(song);
 	unplayedReactionsTarget(song);
 	laneChangedTarget(song);
 	regionOutsidePlayheadTarget(song);
