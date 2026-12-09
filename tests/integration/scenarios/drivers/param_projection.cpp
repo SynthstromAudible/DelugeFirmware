@@ -489,7 +489,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			for (const auto& tc : transposeCases) {
 				AutoParam ap;
 				deluge::project::DocAutoParam apDoc;
-				ap.setPlayed(tc.currentValue);
+				ap.setBase(apDoc, tc.currentValue); // as a lane just read holds it: base and cursor alike
 				DocAutoParam doc{};
 				doc.current_value = tc.currentValue;
 				for (const N& n : tc.cfg) {

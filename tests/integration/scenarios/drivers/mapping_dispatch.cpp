@@ -96,6 +96,7 @@
 #include "modulation/params/param_set.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/playing_value.h"
 #include "project/arrangement.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
@@ -1406,27 +1407,27 @@ std::string knobLeg(Stage& s) {
 		return "the synth has no clip";
 	}
 	PatchedParamSet& patched = *active->paramManager.getPatchedParamSet();
-	const int32_t freq = patched.getValue(params::LOCAL_LPF_FREQ);
-	const int32_t pan = patched.getValue(params::LOCAL_PAN);
+	const int32_t freq = deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ);
+	const int32_t pan = deluge::players::shownValue(patched, params::LOCAL_PAN);
 	std::string what;
 	// A value in the middle of the range: absolute, whether or not the knob was learned as sending relative changes.
 	send(*s.cables[0], kCC, 0, 20, 32);
-	if (patched.getValue(params::LOCAL_LPF_FREQ) == freq) {
+	if (deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ) == freq) {
 		what = "the CC did not move its knob's param";
 	}
-	else if (patched.getValue(params::LOCAL_PAN) != pan) {
+	else if (deluge::players::shownValue(patched, params::LOCAL_PAN) != pan) {
 		what = "the CC moved another knob's param";
 	}
 	// Its top is what the CC at 127 leaves, whatever the fixture started at: a second round lands on the same value.
 	send(*s.cables[0], kCC, 0, 20, 127);
-	const int32_t top = patched.getValue(params::LOCAL_LPF_FREQ);
+	const int32_t top = deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ);
 	send(*s.cables[0], kCC, 0, 20, 32);
-	const int32_t middle = patched.getValue(params::LOCAL_LPF_FREQ);
+	const int32_t middle = deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ);
 	send(*s.cables[0], kCC, 0, 20, 127);
 	if (what.empty() && middle == top) {
 		what = "the CC in the middle left the param at its top";
 	}
-	else if (what.empty() && patched.getValue(params::LOCAL_LPF_FREQ) != top) {
+	else if (what.empty() && deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ) != top) {
 		what = "the CC at its top did not put the param back at its top";
 	}
 	midiEngine.midiTakeover = takeover;
@@ -1478,10 +1479,12 @@ std::string drumKnobLeg(Stage& s) {
 	if (row == nullptr || s.kit.drum_at(0)->type != DrumType::SOUND) {
 		return "the kit's first row is not a sound row of the kit clip";
 	}
-	return ccMovesParam(s,
-	                    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::DRUM, *s.kit.drum_at(0)->id()},
-	                                                      knobParam(params::LOCAL_LPF_FREQ)},
-	                    30, [&] { return row->paramManager.getPatchedParamSet()->getValue(params::LOCAL_LPF_FREQ); });
+	return ccMovesParam(
+	    s,
+	    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::DRUM, *s.kit.drum_at(0)->id()},
+	                                      knobParam(params::LOCAL_LPF_FREQ)},
+	    30,
+	    [&] { return deluge::players::shownValue(*row->paramManager.getPatchedParamSet(), params::LOCAL_LPF_FREQ); });
 }
 
 /// A CC learned to a kit's own knob (an output owner of global params) moves the kit clip's param.
@@ -1494,7 +1497,10 @@ std::string kitKnobLeg(Stage& s) {
 	    s,
 	    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::OUTPUT, *s.kit.id()},
 	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)},
-	    31, [&] { return c->kit->paramManager.getUnpatchedParamSet()->getValue(params::UNPATCHED_LPF_FREQ); });
+	    31, [&] {
+		    return deluge::players::shownValue(*c->kit->paramManager.getUnpatchedParamSet(),
+		                                       params::UNPATCHED_LPF_FREQ);
+	    });
 }
 
 /// A CC learned to the song's knob moves the song's param.
@@ -1503,7 +1509,9 @@ std::string songKnobLeg(Stage& s) {
 	    s,
 	    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::SONG, 0},
 	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)},
-	    32, [&] { return s.song.paramManager.getUnpatchedParamSet()->getValue(params::UNPATCHED_LPF_FREQ); });
+	    32, [&] {
+		    return deluge::players::shownValue(*s.song.paramManager.getUnpatchedParamSet(), params::UNPATCHED_LPF_FREQ);
+	    });
 }
 
 /// A pitch bend learned to a knob (CC number 128) sets its param from the 14-bit value, and no other knob's.
@@ -1522,25 +1530,25 @@ std::string pitchBendKnobLeg(Stage& s) {
 		return "the synth has no clip";
 	}
 	PatchedParamSet& patched = *active->paramManager.getPatchedParamSet();
-	const int32_t freq = patched.getValue(params::LOCAL_LPF_FREQ);
+	const int32_t freq = deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ);
 	// The 14-bit value (data1 low, data2 high) scaled over the whole range.
 	const auto expected = [](uint8_t low, uint8_t high) {
 		const uint32_t value14 = uint32_t{low} | (uint32_t{high} << 7);
 		return static_cast<int32_t>((value14 << 18) - 0x80000000u);
 	};
 	send(*s.cables[0], 0x0E, 0, 0x10, 0x60);
-	if (patched.getValue(params::LOCAL_PAN) != expected(0x10, 0x60)) {
+	if (deluge::players::shownValue(patched, params::LOCAL_PAN) != expected(0x10, 0x60)) {
 		return "the pitch bend did not set its knob's param";
 	}
 	send(*s.cables[0], 0x0E, 0, 0, 0);
-	if (patched.getValue(params::LOCAL_PAN) != expected(0, 0)) {
+	if (deluge::players::shownValue(patched, params::LOCAL_PAN) != expected(0, 0)) {
 		return "the pitch bend at its bottom did not put the param at its bottom";
 	}
 	send(*s.cables[0], 0x0E, 1, 0x10, 0x60);
-	if (patched.getValue(params::LOCAL_PAN) != expected(0, 0)) {
+	if (deluge::players::shownValue(patched, params::LOCAL_PAN) != expected(0, 0)) {
 		return "a pitch bend on another channel moved the param";
 	}
-	if (patched.getValue(params::LOCAL_LPF_FREQ) != freq) {
+	if (deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ) != freq) {
 		return "the pitch bend moved another param";
 	}
 	return {};

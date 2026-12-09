@@ -105,6 +105,10 @@ public:
 	/// @param p Index into the set's params array.
 	/// @return The param's DOM store slot (never null; the store is created on first use).
 	deluge::project::DocAutoParam* docForParam(int32_t p);
+	/// @brief Param @p p's base, as the model holds it, as a knob value.
+	[[nodiscard]] deluge::dsp::Q<31> baseKnob(int32_t p) {
+		return deluge::dsp::Q<31>::from_raw(docForParam(p)->current_value);
+	}
 	deluge::project::DocAutoParam* docParamForId(int32_t paramId) override { return docForParam(paramId); }
 	/// @copydoc ParamCollection::findDocParamForKey
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t index) override;
@@ -118,9 +122,7 @@ public:
 	deluge::project::DocAutoParam* laneToAppendTo(int32_t paramId) override;
 	[[nodiscard]] bool domStoreIsExternal() const override { return domStore_ == nullptr && domStoreRef_ != nullptr; }
 
-	inline int32_t getValue(int32_t p) { return params[p].getCurrentValue(); }
 	/// @brief Param @p p's stored word, a knob position: −1 to just under 1.
-	[[nodiscard]] deluge::dsp::Q<31> getKnob(int32_t p) { return deluge::dsp::Q<31>::from_raw(getValue(p)); }
 	int32_t getValueAtPos(int32_t p, uint32_t pos, TimelineCounter* playPositionCounter);
 	void writeParamAsAttribute(Serializer& writer, char const* name, int32_t p, bool writeAutomation,
 	                           bool onlyIfContainsSomething = false, int32_t* valuesForOverride = nullptr);

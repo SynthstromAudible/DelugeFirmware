@@ -6,6 +6,7 @@
 // supersede legs.
 
 #include "gui/ui/browser/sample_preview.h"
+#include "processing/players/playing_value.h"
 #include "support/param_values.h"
 
 #include "model/clip/instrument_clip.h"
@@ -42,8 +43,8 @@ Sound* sound_of(const deluge::ui::scenes::spec::SongFixture& f) {
 
 /// The song's volume stage at the fixture song's volume, as the preview folds it in.
 int32_t song_stage(const deluge::ui::scenes::spec::SongFixture& f) {
-	const int32_t volume =
-	    f.song->paramManager.getUnpatchedParamSet()->getValue(deluge::modulation::params::UNPATCHED_VOLUME);
+	const int32_t volume = deluge::players::shownValue(*f.song->paramManager.getUnpatchedParamSet(),
+	                                                   deluge::modulation::params::UNPATCHED_VOLUME);
 	return multiplyGainPos(volumeParamToGainPos(volume), songOutputStageGainPos());
 }
 
@@ -131,9 +132,9 @@ describe sample_preview_spec_body("gui/ui/browser SamplePreviewer", ${
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_kit_song();
 		SoundDrum* drum = deluge::ui::scenes::spec::add_drum<SoundDrum>(fx);
 		ParamManagerForTimeline* manager = &fx.clip->getNoteRowForDrum(drum)->paramManager;
-		const int32_t local = manager->getPatchedParamSet()->getValue(deluge::modulation::params::LOCAL_VOLUME);
+		const int32_t local = deluge::players::shownValue(*manager->getPatchedParamSet(), deluge::modulation::params::LOCAL_VOLUME);
 		const int32_t kitVolume =
-		    fx.clip->paramManager.getUnpatchedParamSet()->getValue(deluge::modulation::params::UNPATCHED_VOLUME);
+		    deluge::players::shownValue(*fx.clip->paramManager.getUnpatchedParamSet(), deluge::modulation::params::UNPATCHED_VOLUME);
 		const int32_t stages =
 		    multiplyGainPos(song_stage(fx), multiplyGainPos(volumeParamToGainPos(kitVolume), kitOutputStageGainPos()));
 		const AudioEngine::PreviewVolume volume = deluge::gui::ui::targetPreviewVolume(

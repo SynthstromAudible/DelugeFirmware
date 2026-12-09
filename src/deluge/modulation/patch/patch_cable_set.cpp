@@ -890,7 +890,9 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 		writer.printIndents();
 		writer.writeTagNameAndSeperator("amount");
 		writer.write("\"");
-		patchCables[c].param.writeToFile(*docForParam(c), writer, writeAutomation);
+		patchCables[c].param.writeToFile(
+		    *docForParam(c), writer, writeAutomation,
+		    deluge::players::shownValue(*this, getParamId(patchCables[c].destination, patchCables[c].from)));
 		writer.write("\"");
 
 		// See if another cable(s) controls the range/depth of this cable
@@ -913,7 +915,9 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 				writer.printIndents();
 				writer.writeTagNameAndSeperator("amount");
 				writer.write("\"");
-				patchCables[d].param.writeToFile(*docForParam(d), writer, writeAutomation);
+				patchCables[d].param.writeToFile(
+				    *docForParam(d), writer, writeAutomation,
+				    deluge::players::shownValue(*this, getParamId(patchCables[d].destination, patchCables[d].from)));
 				writer.write("\"");
 				writer.closeTag(true);
 			}

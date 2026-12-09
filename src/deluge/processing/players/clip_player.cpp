@@ -140,13 +140,9 @@ void ClipPlayer::bind_block(Block& block, const BlockKind& kind, ParamCollection
 	block.set().listen(&block, kind.kind);
 	block.set().bind(PublishedSource{collection}, keys, at, {});
 	if (kind.keeps_manager_schedule) {
-		// The manager's interpolating flag as its summary holds it: the next step's tick by ticks follows it
-		ParamManagerForTimeline& manager = row != nullptr ? row->paramManager : clip_->paramManager;
-		for (ParamCollectionSummary* summary = manager.summaries; summary->paramCollection != nullptr; summary++) {
-			if (summary->paramCollection == &collection) {
-				block.set().mirror_interpolating(summary->whichParamsAreInterpolating[0] != 0u);
-			}
-		}
+		// The manager's interpolating flag as its summary held it, which a MIDI collection never sets: the set's
+		// first tick by ticks follows a still flag, as the manager's did
+		block.set().mirror_interpolating(false);
 	}
 	collection.setBinding(this);
 }

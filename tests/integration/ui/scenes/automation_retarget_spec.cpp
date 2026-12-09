@@ -21,6 +21,7 @@
 #include "model/instrument/kit.h"
 #include "model/project_bridge/param_selection.h"
 #include "modulation/params/param.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/menu/context.h"
@@ -409,9 +410,9 @@ describe automation_encoders("the knobs and encoders under the menu", $ {
 		view.setActiveModControllableTimelineCounter(fx.clip); // as the clip view leaves it
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_HPF_FREQ);
 		expect(deluge::gui::ui::automationEditorTakesKnobs()).to_be_true();
-		const int32_t before = fx.clip->paramManager.getPatchedParamSet()->getValue(params::LOCAL_HPF_FREQ);
+		const int32_t before = deluge::players::shownValue(*fx.clip->paramManager.getPatchedParamSet(), params::LOCAL_HPF_FREQ);
 		shellHostUI.modEncoderAction(1, 8);
-		expect(fx.clip->paramManager.getPatchedParamSet()->getValue(params::LOCAL_HPF_FREQ)).not_().to_equal(before);
+		expect(deluge::players::shownValue(*fx.clip->paramManager.getPatchedParamSet(), params::LOCAL_HPF_FREQ)).not_().to_equal(before);
 	});
 
 	it("leaves the gold knobs to the menu's knobs on the view's overview", _ {
@@ -422,9 +423,9 @@ describe automation_encoders("the knobs and encoders under the menu", $ {
 		expect(open_shortcut_over_automation(fx.clip, 9, 7)).to_be_true();
 		view.setActiveModControllableTimelineCounter(fx.clip); // as the clip view leaves it
 		expect(deluge::gui::ui::automationEditorTakesKnobs()).to_be_false();
-		const int32_t before = fx.clip->paramManager.getPatchedParamSet()->getValue(params::LOCAL_HPF_FREQ);
+		const int32_t before = deluge::players::shownValue(*fx.clip->paramManager.getPatchedParamSet(), params::LOCAL_HPF_FREQ);
 		shellHostUI.modEncoderAction(1, 8);
-		expect(fx.clip->paramManager.getPatchedParamSet()->getValue(params::LOCAL_HPF_FREQ)).to_equal(before);
+		expect(deluge::players::shownValue(*fx.clip->paramManager.getPatchedParamSet(), params::LOCAL_HPF_FREQ)).to_equal(before);
 	});
 
 	it("passes a vertical turn to the root, and keeps it with SHIFT held", _ {

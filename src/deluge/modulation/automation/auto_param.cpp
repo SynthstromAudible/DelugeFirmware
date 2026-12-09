@@ -871,15 +871,6 @@ int32_t AutoParam::homogenizeRegion(const deluge::bridge::LaneTarget& lane, int3
 	                                         posAtWhichClipWillCut);
 }
 
-int32_t AutoParam::getValuePossiblyAtPos(int32_t pos, ModelStackWithAutoParam* modelStack) {
-	if (pos < 0) {
-		return getCurrentValue();
-	}
-	else {
-		return getValueAtPos(pos, modelStack);
-	}
-}
-
 // The reason for specifying whether we're reversing is that at the exact pos of a non-interpolating node, where the
 // value abruptly changes, well whether we want the value to the left or the right depends on which direction we're
 // going.
@@ -1065,12 +1056,12 @@ addNewNodeAt0IfNecessary:
 }
 
 void AutoParam::writeToFile(deluge::project::DocAutoParam const& doc, Serializer& writer, bool writeAutomation,
-                            int32_t* valueForOverride) {
+                            int32_t value, int32_t* valueForOverride) {
 	char buffer[9];
 
 	writer.write("0x");
 
-	int32_t valueNow = (valueForOverride && isAutomated(doc)) ? *valueForOverride : play_.value;
+	int32_t valueNow = (valueForOverride && isAutomated(doc)) ? *valueForOverride : value;
 
 	intToHex(valueNow, buffer);
 	writer.write(buffer);
@@ -1126,18 +1117,6 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, Deserializer& 
 		return Error::INSUFFICIENT_RAM;
 	}
 	return Error::NONE;
-}
-
-bool AutoParam::containsSomething(const deluge::project::DocAutoParam& doc, uint32_t neutralValue) {
-	return containsSomething(deluge::project::LaneView::of(doc), neutralValue);
-}
-
-bool AutoParam::containsSomething(deluge::project::LaneView lane, uint32_t neutralValue) {
-	if (isAutomated(lane)) {
-		return true;
-	}
-	uint32_t* a = (uint32_t*)&play_.value;
-	return (*a != (uint32_t)neutralValue);
 }
 
 bool AutoParam::containedSomethingBefore(bool wasAutomatedBefore, uint32_t valueBefore, uint32_t neutralValue) {
@@ -1413,8 +1392,7 @@ Error AutoParam::makeInterpolationGoodAgain(deluge::project::DocAutoParam& doc, 
 }
 
 void AutoParam::transposeCCValuesToChannelPressureValues(deluge::project::DocAutoParam& doc) {
-	adoptPlayedAsBase(doc); // as shiftValues
-	deluge::project::transposeCCValuesToChannelPressure(doc);
+	deluge::project::transposeCCValuesToChannelPressure(doc); // just read: the base is what the file held
 	playBase(doc);
 }
 

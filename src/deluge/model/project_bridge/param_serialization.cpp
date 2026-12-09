@@ -409,12 +409,11 @@ void serializeMidiParams(const std::vector<DocMidiParam>& midiParams, Serializer
 
 DocAutoParam readDocAutoParam(Deserializer& in, int32_t readAutomationUpToPos) {
 	// Reuse the engine's leaf parser (hex blob, node reading, back-compat) on a throwaway AutoParam, reading the
-	// nodes straight into a local DocAutoParam (an AutoParam has no inline node storage). readFromFile sets tmp's RT
-	// cursor; the nodes land in `result`.
+	// nodes straight into a local DocAutoParam (an AutoParam has no inline node storage). readFromFile writes the base
+	// and the nodes into `result`.
 	AutoParam tmp;
 	DocAutoParam result;
 	tmp.readFromFile(result, in, readAutomationUpToPos);
-	deluge::project::set_base(result, tmp.played());
 	return result;
 }
 

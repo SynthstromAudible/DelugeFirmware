@@ -24,6 +24,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "processing/audio_output.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/fx_chain.h"
 #include "project/mapping_table.h"
@@ -250,7 +251,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, 0);
 			expect(deluge::bridge::stutterAt(*f.song, instrumentAddress(f), false)).to_be_true();
 			expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
-			expect(unpatched->getValue(params::UNPATCHED_STUTTER_RATE)).to_equal(began_at);
+			expect(deluge::players::shownValue(*unpatched, params::UNPATCHED_STUTTER_RATE)).to_equal(began_at);
 			spec::make_current(nullptr);
 		});
 

@@ -12,6 +12,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
 #include "support/param_values.h"
 
@@ -36,7 +37,7 @@ int32_t stutter_rate(spec::SongFixture& f) {
 /// The rate a free stutter takes with the stutter-rate knob at @p knob_pos.
 int32_t rate_at(spec::SongFixture& f, int32_t knob_pos) {
 	UnpatchedParamSet* unpatched = f.clip->paramManager.getUnpatchedParamSet();
-	const int32_t held = unpatched->getValue(params::UNPATCHED_STUTTER_RATE);
+	const int32_t held = deluge::players::shownValue(*unpatched, params::UNPATCHED_STUTTER_RATE);
 	setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, unpatched->knobPosToParamValue(knob_pos, nullptr));
 	const int32_t at = deluge::model::stutterRate(&f.clip->paramManager, 0, currentSong->getInputTickMagnitude(),
 	                                              playbackHandler.getTimePerInternalTickInverse());
@@ -76,7 +77,7 @@ describe stutter_automation("a quantized stutter's rate, with the stutter-rate p
 
 		deluge::model::endStutter(&f.clip->paramManager);
 		exitUIMode(UI_MODE_AUDITIONING);
-		expect(unpatched->getValue(params::UNPATCHED_STUTTER_RATE)).to_equal(began_at);
+		expect(deluge::players::shownValue(*unpatched, params::UNPATCHED_STUTTER_RATE)).to_equal(began_at);
 		currentSong = saved;
 	});
 });

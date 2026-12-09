@@ -265,7 +265,7 @@ void ParamSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStac
 
 void ParamSet::writeParamAsAttribute(Serializer& writer, char const* name, int32_t p, bool writeAutomation,
                                      bool onlyIfContainsSomething, int32_t* valuesForOverride) {
-	if (onlyIfContainsSomething && !params[p].containsSomething(*docForParam(p))) {
+	if (onlyIfContainsSomething && !deluge::players::containsSomething(*this, p, 0)) {
 		return;
 	}
 
@@ -275,7 +275,8 @@ void ParamSet::writeParamAsAttribute(Serializer& writer, char const* name, int32
 	writer.printIndents();
 	writer.writeTagNameAndSeperator(name);
 	writer.write("\"");
-	params[p].writeToFile(*docForParam(p), writer, writeAutomation, valueForOverride);
+	params[p].writeToFile(*docForParam(p), writer, writeAutomation, deluge::players::shownValue(*this, p),
+	                      valueForOverride);
 	writer.write("\"");
 }
 

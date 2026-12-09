@@ -433,8 +433,8 @@ bool changesBlock(deluge::model::LaneOwner owner, ParamManager& params, ModFXTyp
 	    .active = type,
 	    .rate = kModFxRate,
 	    .depth = kModFxDepth,
-	    .offset = unpatched->getValue(deluge::modulation::params::UNPATCHED_MOD_FX_OFFSET),
-	    .feedback = unpatched->getValue(deluge::modulation::params::UNPATCHED_MOD_FX_FEEDBACK),
+	    .offset = deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_MOD_FX_OFFSET),
+	    .feedback = deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_MOD_FX_FEEDBACK),
 	    .stereo = AudioEngine::renderInStereo,
 	    .sound = true,
 	};
