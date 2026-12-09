@@ -127,8 +127,6 @@ public:
 	void tick_samples(int32_t samples);
 	/// @brief Whether it plays @p manager's sets.
 	[[nodiscard]] bool plays(const ParamManager& manager) const;
-	/// @brief Host builds: poison its bound sets' manager cursors (PlayedSetCore::poison_cursors); else nothing.
-	void poison() const;
 	/// @brief The sets it plays are now held by @p manager (a row moved): nothing else changes.
 	void repoint(ParamManagerForTimeline* manager);
 
@@ -207,8 +205,6 @@ public:
 	void tick_samples(int32_t samples);
 	/// @brief Whether it plays @p manager's sets.
 	[[nodiscard]] bool plays(const ParamManager& manager) const;
-	/// @brief Host builds: poison its bound sets' manager cursors (PlayedSetCore::poison_cursors); else nothing.
-	void poison() const;
 	/// @brief The sets it plays are now held by @p manager (a row moved): nothing else changes.
 	void repoint(ParamManagerForTimeline* manager);
 

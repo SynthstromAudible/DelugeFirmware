@@ -227,16 +227,6 @@ void SoundPlayer::bind(const Bound<SoundSources>& sources, const Position& at) {
 	bind_cables(playing.cables, at);
 	mark(sources_.track, this, this);
 	mark(sources_.clip, this, this);
-	poison();
-}
-
-void SoundPlayer::poison() const {
-#ifdef DELUGE_HOST
-	for (const PlayedSetCore* set :
-	     std::initializer_list<const PlayedSetCore*>{&unpatched_, &patched_, &cables_, &arp_}) {
-		set->poison_cursors();
-	}
-#endif
 }
 
 void SoundPlayer::bind_cables(const PublishedSource& source, const Position& at) {
@@ -456,14 +446,6 @@ void TrackPlayer::bind(const Bound<TrackSources>& sources, const Position& at) {
 	bind_params(arp_, playing.arp, at, false);
 	mark(sources_.track, this, this);
 	mark(sources_.clip, this, this);
-	poison();
-}
-
-void TrackPlayer::poison() const {
-#ifdef DELUGE_HOST
-	unpatched_.poison_cursors();
-	arp_.poison_cursors();
-#endif
 }
 
 void TrackPlayer::unbind() {

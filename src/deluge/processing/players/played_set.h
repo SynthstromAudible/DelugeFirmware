@@ -29,9 +29,6 @@
 namespace deluge::players {
 namespace lane_play = project::lane_play;
 
-/// @brief What a host build writes into a bound set's manager cursors: no played value a scene could take for it.
-inline constexpr int32_t kPoison = 0x5EED5EED;
-
 /// @brief Where and how a player is played: the timeline position and direction, the lane facts aside.
 struct Position {
 	int32_t pos{};
@@ -59,10 +56,6 @@ struct PlayedSlot {
 	int32_t base{};             ///< the published base when last looked at
 	bool float_interpolation{}; ///< the lane interpolates in float
 	bool stale{}; ///< derived by a bind and not yet stepped at a node (or taken); all-zero, so a set clears by memset
-#ifdef DELUGE_HOST
-	mutable int32_t unpoisoned{}; ///< host: the manager cursor's value the poison last covered (restored at unbind)
-	mutable bool poisoned{};
-#endif
 };
 
 /// @brief Each slot's key and cursor, kept across a rebind.
@@ -87,9 +80,6 @@ public:
 	          std::span<const bool> float_slots = {});
 	/// @brief Bind to nothing: the slots keep their values and are no longer stepped.
 	void unbind() {
-#ifdef DELUGE_HOST
-		restore_cursors(); // a set no player plays again holds what a device's cursor would (never the sentinel)
-#endif
 		source_ = {};
 		count_ = 0;
 		automated_ = 0;
@@ -183,17 +173,6 @@ public:
 	[[nodiscard]] int32_t ticks_til_next() const { return ticks_til_next_; }
 	/// @brief The set steps at its next advance (its manager's countdown was cut short).
 	void schedule_now() { ticks_til_next_ = 0; }
-#ifdef DELUGE_HOST
-	/// @brief Host test instrumentation: the manager's cursor of each slot whose base is held apart from it takes
-	///        kPoison, so an interaction reader left reading a bound set's manager reads that, not a played value.
-	void poison_cursors() const;
-	/// @brief Host test instrumentation: put back what the poison covered in each manager cursor (an unbind).
-	void restore_cursors() const;
-#endif
-	/// @brief Each manager cursor takes its slot's state: a set released by a player
-	///        whose switch work reads its manager (a MIDI clip's CCs: a later seek sends what differs from it) leaves
-	///        it where it played, as next's manager, which stepped it, did.
-	void return_cursors() const;
 	/// @brief Turn each interpolating cursor round (a ping-pong), as a manager's set turns its interpolating params.
 	void reverse_interpolations();
 	/// @brief Move each interpolating cursor on by @p samples (or @p ticks), looking only at slots that may be moving.

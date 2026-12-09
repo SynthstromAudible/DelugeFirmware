@@ -89,8 +89,6 @@ public:
 	void tick_samples(int32_t samples);
 	/// @brief [render] Take what was published since: each set at its row's position.
 	void follow();
-	/// @brief Host test instrumentation: each bound set's manager cursors read the sentinel (see PlayedSetCore).
-	void poison() const;
 	[[nodiscard]] InstrumentClip* clip() const { return clip_; }
 	/// The values the clip's own arp set plays (a MIDI or CV clip's), where this player plays it.
 	[[nodiscard]] std::optional<arp::Values> arp_values() const;
