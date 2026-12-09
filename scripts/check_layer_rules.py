@@ -453,7 +453,7 @@ RULES = [
         "no-cursor-read",
         "src/deluge/**",
         "symbol",
-        r"(->|\.)\s*(getCurrentValue|played|play_state|getValuePossiblyAtPos)\(\)",
+        r"(->|\.)\s*(getCurrentValue|played|play_state|getValuePossiblyAtPos|overriding)\(\)",
         "2026-12-08-p5-4a2c2-cursors-unread-design.md",
     ),
     (

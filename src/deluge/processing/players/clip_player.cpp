@@ -171,7 +171,7 @@ void ClipPlayer::bind_clip_block(Block& block, const BlockKind& kind, ParamColle
 			return;
 		}
 		ParamCollection* old = block.set().source().collection();
-		old->notePlayedTo(block.engine.at().pos, block.engine.at().length);
+		old->notePlayedTo(block.engine.at().pos, block.engine.at().length, block.engine.at().reversed);
 		if (block.kind != nullptr && block.kind->keeps_manager_schedule) {
 			block.set().return_cursors(); // a later seek sends what differs from where it played
 		}
@@ -274,7 +274,7 @@ void ClipPlayer::bind(InstrumentClip* clip) {
 		}
 		if (block.set().bound()) {
 			ParamCollection* old = block.set().source().collection();
-			old->notePlayedTo(block.engine.at().pos, block.engine.at().length);
+			old->notePlayedTo(block.engine.at().pos, block.engine.at().length, block.engine.at().reversed);
 			if (old->binding() == this) {
 				old->setBinding(nullptr);
 			}
@@ -329,7 +329,7 @@ void ClipPlayer::unbind() {
 			return;
 		}
 		ParamCollection* collection = block.set().source().collection();
-		collection->notePlayedTo(block.engine.at().pos, block.engine.at().length);
+		collection->notePlayedTo(block.engine.at().pos, block.engine.at().length, block.engine.at().reversed);
 		if (block.kind != nullptr && block.kind->keeps_manager_schedule) {
 			block.set().return_cursors(); // a later seek sends what differs from where it played
 		}

@@ -6959,6 +6959,7 @@ void regionOutsidePlayheadTarget(Song* song) {
 		deluge::edits::SetParamValue edit{*address, 0x30000000, length * 3 / 4, length / 8,
 		                                  deluge::edits::SetParamValue::Resolve::WRITE};
 		(void)deluge::edits::apply(ctx, edit);
+		std::fprintf(io.out, "LEG-RAN region-outside-playhead\n");
 		check(players::shownValue(*lane) == playing,
 		      "region-outside-playhead: a region edit away from the playhead leaves the playing automation alone");
 		if (playbackHandler.playbackState) {
@@ -7031,6 +7032,7 @@ void overrideCarriesValueTarget(Song* song) {
 		deluge::edits::Context ctx{*song, song->project};
 		deluge::edits::SetParamValue edit{*address, kTurned, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
 		(void)deluge::edits::apply(ctx, edit);
+		std::fprintf(io.out, "LEG-RAN override-carries-value\n");
 		check(synth.player().patched(kKey) == kTurned,
 		      "override-carries-value: the player plays the turned value over its automation");
 		check(players::playingOverride(collection, kKey).value_or(false),
@@ -7075,14 +7077,31 @@ void fallbackReadsModelTarget(Song* /*song*/) {
 	// The cursors made stale, as once nothing writes them
 	set.params[kPlain].setPlayed(0x0BADF00D);
 	set.params[kAutomated].setPlayed(0x0BADF00D);
+	std::fprintf(io.out, "LEG-RAN fallback-reads-model\n");
 	check(players::shownValue(set, kPlain) == 0x12340000, "fallback-reads-model: an unautomated lane shows its base");
 	check(players::shownValue(set, kAutomated) == 0x01000000,
 	      "fallback-reads-model: an automated lane never positioned shows its base");
-	set.notePositioned(48, 192);
+	set.notePositioned(48, 192, false);
 	const int32_t at =
 	    deluge::project::getValueAtPos(deluge::project::LaneView::of(*set.docForParam(kAutomated)), 48, 192, false);
 	check(players::shownValue(set, kAutomated) == at,
 	      "fallback-reads-model: an automated lane shows its lane where a seek positioned it");
+	// Played backwards, a step node's value is the segment's before it, as a reversed seek takes it
+	{
+		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		(void)deluge::project::setNodeAtPos(*set.docForParam(kAutomated), 120, 1 << 25, false);
+	}
+	set.notePositioned(120, 192, true);
+	const int32_t reversed =
+	    deluge::project::getValueAtPos(deluge::project::LaneView::of(*set.docForParam(kAutomated)), 120, 192, true);
+	const int32_t forwards =
+	    deluge::project::getValueAtPos(deluge::project::LaneView::of(*set.docForParam(kAutomated)), 120, 192, false);
+	check(reversed != forwards && players::shownValue(set, kAutomated) == reversed,
+	      "fallback-reads-model: a lane positioned playing backwards shows its value that way");
+	// A copy shows its lanes where its source was positioned, as the source does
+	UnpatchedParamSet copy{set};
+	check(copy.positioned() && copy.lastPlayedPos() == 120 && copy.lastPlayedReversed(),
+	      "fallback-reads-model: a copy carries where its source was positioned");
 }
 
 // An unautomated CC lane edited while its MIDI clip plays nowhere, then played: the bind takes the model's base, not
@@ -7124,9 +7143,12 @@ void ccBindTakesModelBaseTarget(Song* song) {
 		const int32_t value = original ^ 0x20000000;
 		deluge::edits::Context ctx{*song, song->project};
 		deluge::edits::SetParamValue edit{*address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		const uint32_t sentBeforeEdit = players::reactionCounts().cc_send;
 		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
 			continue;
 		}
+		const uint32_t sentByEdit = players::reactionCounts().cc_send - sentBeforeEdit;
+		std::fprintf(io.out, "LEG-RAN cc-bind-takes-model-base\n");
 		check(lane->doc()->current_value == value, "cc-bind-takes-model-base: the edit wrote the lane's base");
 		lane->autoParam->setPlayed(value ^ 0x1000); // the cursor made stale, as once nothing writes it
 		ccs->noteSetChanged();
@@ -7138,7 +7160,11 @@ void ccBindTakesModelBaseTarget(Song* song) {
 			AudioExcludedSection section;
 			midi.clip_player().unbind();
 		}
+		const uint32_t sentBeforeUndo = players::reactionCounts().cc_send;
 		check(actionLogger.revert(BEFORE, false, false), "undo-unplayed-shows-model: the edit undoes");
+		// It sends as the edit did for the value it now shows: one CC for one change, none for a value it doesn't show
+		check(players::reactionCounts().cc_send - sentBeforeUndo == sentByEdit && sentByEdit <= 1,
+		      "undo-unplayed-shows-model: the undo sends one CC for the change it shows, as the edit did");
 		check(lane->doc()->current_value == original && players::shownValue(*lane) == original,
 		      "undo-unplayed-shows-model: the unplayed set shows the restored base");
 		ccs->noteSetChanged();
@@ -7163,6 +7189,7 @@ void previewLevelsFromBasesTarget(Song* /*song*/) {
 	volume.volumePostFX = 0x1A000000;
 	volume.localVolume = -0x05000000;
 	AudioEngine::soundPreview(volume);
+	std::fprintf(io.out, "LEG-RAN preview-levels-from-bases\n");
 	check(params.docForParam(postFx)->current_value == 0x1A000000 && players::shownValue(params, postFx) == 0x1A000000,
 	      "preview-levels-from-bases: the post-FX volume is the preview's base and what it shows");
 	check(params.docForParam(local)->current_value == -0x05000000 && players::shownValue(params, local) == -0x05000000,
@@ -7198,6 +7225,7 @@ void stutterEndPostsBaseTarget(Song* song) {
 		currentSong = song;
 		deluge::model::endStutter(&clip->paramManager);
 		currentSong = currentBefore;
+		std::fprintf(io.out, "LEG-RAN stutter-end-posts-base\n");
 		check(unpatched.docForParam(kRate)->current_value == restored,
 		      "stutter-end-posts-base: the restored rate is the lane's base");
 		check(synth.player().unpatched(kRate) == restored,
@@ -7206,6 +7234,56 @@ void stutterEndPostsBaseTarget(Song* song) {
 		deluge::project::set_base(*unpatched.docForParam(kRate), baseBefore);
 		deluge::modulation::markLanesChanged(unpatched);
 		deluge::players::postPlayed(unpatched, kRate, deluge::players::PlayerCommand::Kind::TEMPORARY, baseBefore);
+		return;
+	}
+}
+
+// A delete of a region holding every node of a playing lane empties it, and the kernel zeroes its base: the player
+// plays 0 from now, not its old value until the next publish.
+void deleteEmptiesLaneTarget(Song* song) {
+	std::fprintf(io.out, "# target delete-empties-lane\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		auto& synth = *static_cast<SoundInstrument*>(output);
+		Clip* clip = output->getActiveClip();
+		const int32_t length = clip->loopLength();
+		constexpr int32_t kKey = deluge::modulation::params::LOCAL_LPF_FREQ;
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* lane =
+		    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, song, clip, 0, nullptr,
+		                                                       deluge::model::owner_of(*output), &clip->paramManager)
+		        ->getPatchedAutoParamFromId(kKey);
+		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty() || length < 96) {
+			continue;
+		}
+		ParamCollection& collection = *lane->paramCollection;
+		const int32_t baseBefore = lane->doc()->current_value;
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			(void)deluge::project::setNodeAtPos(*lane->doc(), 8, 1 << 28, false);
+			(void)deluge::project::setNodeAtPos(*lane->doc(), 16, 1 << 27, false);
+		}
+		deluge::modulation::markLanesChanged(collection);
+		deluge::modulation::publishDirtyLanes(true);
+		synth.bindPlayer();
+		if (!synth.player().plays(clip->paramManager) || synth.player().patched(kKey) == 0) {
+			continue;
+		}
+		std::fprintf(io.out, "LEG-RAN delete-empties-lane\n");
+		lane->autoParam->deleteNodesWithinRegion(lane, 0, length / 2);
+		check(lane->laneView().empty() && lane->doc()->current_value == 0,
+		      "delete-empties-lane: the emptied lane's base is zeroed");
+		check(synth.player().patched(kKey) == 0, "delete-empties-lane: the player plays the zeroed base from now");
+		{
+			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+			deluge::project::set_base(*lane->doc(), baseBefore);
+		}
+		deluge::modulation::markLanesChanged(collection);
+		deluge::modulation::publishDirtyLanes(true);
+		synth.bindPlayer();
+		actionLogger.deleteAllLogs();
 		return;
 	}
 }
@@ -9007,6 +9085,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	ccBindTakesModelBaseTarget(song);
 	previewLevelsFromBasesTarget(song);
 	stutterEndPostsBaseTarget(song);
+	deleteEmptiesLaneTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
 	playerCommandRaceTarget(song);

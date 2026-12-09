@@ -127,7 +127,7 @@ arp::Values values_of(const PlayedSetCore& set) {
 void note_played_to(std::initializer_list<PlayedSetCore*> sets, const Position& at) {
 	for (PlayedSetCore* set : sets) {
 		if (set->bound()) {
-			set->source().collection()->notePlayedTo(at.pos, at.length);
+			set->source().collection()->notePlayedTo(at.pos, at.length, at.reversed);
 		}
 	}
 }
@@ -412,6 +412,20 @@ TrackPlayer::TrackPlayer(Output& owner) : owner_(&owner) {
 TrackPlayer::TrackPlayer() {
 	unpatched_.listen(this, SetKind::UNPATCHED);
 	arp_.listen(this, SetKind::ARP);
+}
+
+void TrackPlayer::play_automated_bases() {
+	ParamCollection* collection = unpatched_.source().collection();
+	if (!unpatched_.bound() || collection == nullptr) {
+		return;
+	}
+	unpatched_.for_each_automated([&](int32_t key, int32_t base) {
+		apply(PlayerCommand{.kind = PlayerCommand::Kind::TEMPORARY,
+		                    .collection = collection,
+		                    .serial = collection->serial(),
+		                    .key = key,
+		                    .value = base});
+	});
 }
 
 void TrackPlayer::changed(SetKind kind, int32_t key, int32_t old_value, int32_t new_value) {

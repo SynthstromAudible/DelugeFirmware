@@ -100,6 +100,15 @@ public:
 	/// @brief Whether it has followed every publish of its source (nothing published since it last looked).
 	[[nodiscard]] bool current() const { return !source_.bound() || source_.generation() == generation_; }
 	[[nodiscard]] int32_t key(int32_t slot) const { return slots_[slot].key; }
+	/// @brief Visit each slot whose lane is automated with its key and the base the bind derived it with.
+	template <class Fn>
+	void for_each_automated(Fn fn) const {
+		for (const PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
+			if (slot.lane_size != 0) {
+				fn(slot.key, slot.base);
+			}
+		}
+	}
 
 	/// @brief Follow what the source plays now, if it changed since the last look: a lane whose nodes changed (newly
 	///        automated, recorded, edited, republished) keeps its cursor, which meets the new nodes at the next one it

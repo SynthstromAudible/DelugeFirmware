@@ -55,7 +55,10 @@ ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* 
 }
 
 ParamCollection::ParamCollection(const ParamCollection& other)
-    : objectSize(other.objectSize), serial_(g_nextSerial.fetch_add(1, std::memory_order_relaxed)) {
+    : objectSize(other.objectSize), serial_(g_nextSerial.fetch_add(1, std::memory_order_relaxed)),
+      positioned_(other.positioned()), lastPlayedPos_(other.lastPlayedPos_), lastPlayedLength_(other.lastPlayedLength_),
+      lastPlayedReversed_(other.lastPlayedReversed_) {
+	// A copy shows its lanes where its source was last played or positioned, as the source does
 	deluge::modulation::LanePublication::made(*this);
 }
 

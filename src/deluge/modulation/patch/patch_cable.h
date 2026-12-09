@@ -47,6 +47,4 @@ public:
 	/// The depth's interpolation cursor, within [-2^30, 2^30]; the depth's value and automation are the host's lane,
 	/// PatchCableSet::docForParam.
 	AutoParam param;
-
-	/// @brief The cable's current depth, −1 to 1 (the cursor's word).
 };

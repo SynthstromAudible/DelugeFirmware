@@ -133,7 +133,8 @@ public:
 	void writeToFile(deluge::project::DocAutoParam const& doc, Serializer& writer, bool writeAutomation, int32_t value,
 	                 int32_t* valueForOverride = nullptr);
 	Error readFromFile(deluge::project::DocAutoParam& doc, Deserializer& reader, int32_t readAutomationUpToPos);
-	/// @brief Whether @p lane is automated or this param plays other than @p neutralValue.
+	/// @brief Whether a lane that was automated (@p wasAutomatedBefore) or held @p valueBefore held other than
+	///        @p neutralValue.
 	static bool containedSomethingBefore(bool wasAutomatedBefore, uint32_t valueBefore, uint32_t neutralValue = 0);
 	void shiftValues(deluge::project::DocAutoParam& doc, int32_t offset, int32_t played);
 	void shiftHorizontally(deluge::project::DocAutoParam& doc, int32_t amount, int32_t effectiveLength);

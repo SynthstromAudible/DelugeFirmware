@@ -46,7 +46,7 @@ int32_t unplayedValue(const ParamCollection& collection, int32_t key) {
 		return lane.empty() || !collection.positioned()
 		           ? base
 		           : project::getValueAtPos(lane, static_cast<uint32_t>(collection.lastPlayedPos()),
-		                                    collection.lastPlayedLength(), false);
+		                                    collection.lastPlayedLength(), collection.lastPlayedReversed());
 	};
 	// The model's lane, else the published one (a set whose model holds no store of its own)
 	if (const project::DocAutoParam* lane = const_cast<ParamCollection&>(collection).findDocParamForKey(key)) {

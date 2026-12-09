@@ -122,7 +122,8 @@ describe sample_preview_spec_body("gui/ui/browser SamplePreviewer", ${
 		ParamManagerForTimeline* manager = &fx.clip->paramManager;
 		const int32_t neutral =
 		    deluge::gui::ui::targetPreviewVolume(PreviewSound{.sound = sound, .params = manager}).localVolume;
-		setValueForTest(*fx.song->paramManager.getUnpatchedParamSet(), deluge::modulation::params::UNPATCHED_VOLUME, -536870912);
+		setValueForTest(*fx.song->paramManager.getUnpatchedParamSet(), deluge::modulation::params::UNPATCHED_VOLUME,
+		                -536870912);
 		const int32_t lowered =
 		    deluge::gui::ui::targetPreviewVolume(PreviewSound{.sound = sound, .params = manager}).localVolume;
 		expect(lowered).to_be_less_than(neutral);
@@ -132,9 +133,11 @@ describe sample_preview_spec_body("gui/ui/browser SamplePreviewer", ${
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_kit_song();
 		SoundDrum* drum = deluge::ui::scenes::spec::add_drum<SoundDrum>(fx);
 		ParamManagerForTimeline* manager = &fx.clip->getNoteRowForDrum(drum)->paramManager;
-		const int32_t local = deluge::players::shownValue(*manager->getPatchedParamSet(), deluge::modulation::params::LOCAL_VOLUME);
+		const int32_t local =
+		    deluge::players::shownValue(*manager->getPatchedParamSet(), deluge::modulation::params::LOCAL_VOLUME);
 		const int32_t kitVolume =
-		    deluge::players::shownValue(*fx.clip->paramManager.getUnpatchedParamSet(), deluge::modulation::params::UNPATCHED_VOLUME);
+		    deluge::players::shownValue(*fx.clip->paramManager.getUnpatchedParamSet(),
+		                                deluge::modulation::params::UNPATCHED_VOLUME);
 		const int32_t stages =
 		    multiplyGainPos(song_stage(fx), multiplyGainPos(volumeParamToGainPos(kitVolume), kitOutputStageGainPos()));
 		const AudioEngine::PreviewVolume volume = deluge::gui::ui::targetPreviewVolume(
