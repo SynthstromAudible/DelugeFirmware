@@ -65,6 +65,8 @@ public:
 	/// @brief What this output's own chain plays, held for the render.
 	[[nodiscard]] deluge::players::TrackPlayer& track_player() { return track_player_; }
 	[[nodiscard]] const deluge::players::TrackPlayer* trackPlayer() const override { return &track_player_; }
+	/// @brief [render] The track's player where it plays @p clip's sets.
+	[[nodiscard]] deluge::players::OwnerPlayers playersFor(Clip& clip) override;
 	bool setActiveClip(ModelStackWithTimelineCounter* modelStack,
 	                   PgmChangeSend maySendMIDIPGMs = PgmChangeSend::ONCE) override;
 	bool isSkippingRendering() override;

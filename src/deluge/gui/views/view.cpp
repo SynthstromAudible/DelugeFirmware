@@ -16,6 +16,7 @@
  */
 
 #include "gui/views/view.h"
+#include "model/edits/param_address_for.h"
 #include "model/project_bridge/param_held.h"
 
 #include "board_controls.hpp"
@@ -1092,7 +1093,7 @@ void View::setKnobIndicatorLevels() {
 		return;
 	}
 
-	refreshKnobParamManager();
+	refreshKnobOwner();
 	deluge::gui::ui::root_knobs::refresh_indicators();
 }
 
@@ -1258,15 +1259,12 @@ void View::setModLedStates() {
 	}
 }
 
-void View::notifyParamAutomationOccurred(ParamManager* paramManager, bool updateModLevels) {
-	if (paramManager == nullptr) {
-		return;
-	}
+void View::notifyParamAutomationOccurred(const deluge::project::OwnerKey& owner, bool updateModLevels) {
 	const uint8_t modLevels = updateModLevels ? kParamNoticeModLevels : 0;
-	if (paramManager == knobParamManager_.load(std::memory_order_relaxed)) {
+	if (knobOwner_.load() == owner) {
 		paramAutomationNotice_.fetch_or(kParamNoticeKnobs | modLevels, std::memory_order_relaxed);
 	}
-	else if (paramManager == deluge::gui::ui::soundMenuParamManager()) {
+	else if (deluge::gui::ui::soundMenuOwner() == owner) {
 		paramAutomationNotice_.fetch_or(kParamNoticeSoundMenu | modLevels, std::memory_order_relaxed);
 	}
 }
@@ -1510,7 +1508,7 @@ void View::releaseActiveModControllable() {
 	knobFocus_.owner = std::monostate{};
 	knobSong_ = nullptr;
 	knobsOnClipContext_ = false;
-	knobParamManager_.store(nullptr, std::memory_order_relaxed);
+	knobOwner_.store(std::nullopt);
 }
 
 void View::setKnobFocusFrom(const ModelStackWithThreeMainThings* stack) {
@@ -1524,7 +1522,7 @@ void View::setKnobFocusFrom(const ModelStackWithThreeMainThings* stack) {
 	}
 	knobsOnClipContext_ = stack != nullptr && !deluge::model::is_none(stack->owner) && stack->timelineCounterIsSet()
 	                      && stack->getTimelineCounter() != currentSong;
-	refreshKnobParamManager();
+	refreshKnobOwner();
 }
 
 const deluge::ui::controls::CompView& View::knobComp() const {
@@ -1536,7 +1534,7 @@ void View::knobFocusChanged() {
 	knobSong_ = currentSong;
 	compSong_ = currentSong;
 	knobsOnClipContext_ = knobsClipId().has_value();
-	refreshKnobParamManager();
+	refreshKnobOwner();
 }
 
 bool View::knobsOnCurrentSong() const {
@@ -1553,10 +1551,12 @@ TimelineCounter* View::knobTimelineCounter() const {
 	return stack != nullptr ? stack->getTimelineCounterAllowNull() : nullptr;
 }
 
-void View::refreshKnobParamManager() {
+void View::refreshKnobOwner() {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithThreeMainThings* stack = knobOwnerStack(memory);
-	knobParamManager_.store(stack != nullptr ? stack->paramManager : nullptr, std::memory_order_relaxed);
+	const std::optional<deluge::project::ParamAddress> owner =
+	    stack != nullptr ? deluge::edits::ownerAddressFor(*stack) : std::nullopt;
+	knobOwner_.store(owner ? std::optional{deluge::project::OwnerKey::of(*owner)} : std::nullopt);
 }
 
 std::optional<uint32_t> View::knobsClipId() const {

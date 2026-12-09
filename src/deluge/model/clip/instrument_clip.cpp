@@ -845,15 +845,15 @@ bool InstrumentClip::wantsToBeginLinearRecording(Song* song) {
 	return !containsAnyNotes();
 }
 
-void InstrumentClip::pingpongOccurred(ModelStackWithTimelineCounter* modelStack) {
-	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-		NoteRow* thisNoteRow = &noteRows[i];
-
-		if (thisNoteRow->paramManager.containsAnyParamCollectionsIncludingExpression()
-		    && !thisNoteRow->hasIndependentPlayPos()) {
-			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-			    modelStack->addNoteRowAndExtraStuff(i, thisNoteRow);
-			thisNoteRow->paramManager.notifyPingpongOccurred(modelStackWithThreeMainThings);
+void InstrumentClip::pingpongOccurred(ModelStackWithTimelineCounter* /*modelStack*/) {
+	// Each row that plays from the clip's position turns round with it, in the players its sets play from
+	Instrument& instrument = *static_cast<Instrument*>(output);
+	for (NoteRow& row : noteRows) {
+		if (!row.hasIndependentPlayPos()) {
+			if (const deluge::players::OwnerPlayers players = instrument.playersFor(*this, row);
+			    players.has_automation()) {
+				players.pingponged();
+			}
 		}
 	}
 }
@@ -1300,31 +1300,13 @@ void InstrumentClip::expectNoFurtherTicks(Song* song, bool actuallySoundChange) 
 
 	stopAllNotesPlaying(modelStack, actuallySoundChange && !currentlyRecordingLinearly); // Stop all sound
 
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-	    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
-
-	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
-		paramManager.expectNoFurtherTicks(modelStackWithThreeMainThings);
-	}
-
-	if (output->type == OutputType::KIT) {
-		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-			NoteRow* thisNoteRow = &noteRows[i];
-			if (thisNoteRow->drum && thisNoteRow->paramManager.containsAnyParamCollectionsIncludingExpression()) {
-				ModelStackWithThreeMainThings* modelStackWithThreeMainThingsForNoteRow =
-				    modelStack->addNoteRow(i, thisNoteRow)
-				        ->addOtherTwoThings(deluge::model::owner_of(*thisNoteRow->drum), &thisNoteRow->paramManager);
-				thisNoteRow->paramManager.expectNoFurtherTicks(modelStackWithThreeMainThingsForNoteRow);
-			}
-		}
-	}
-
-	else if constexpr (PLAYBACK_STOP_SHOULD_CLEAR_MONO_EXPRESSION) {
+	if constexpr (PLAYBACK_STOP_SHOULD_CLEAR_MONO_EXPRESSION) {
 		if (output->type == OutputType::SYNTH || output->type == OutputType::CV) {
 			ParamCollectionSummary* expressionParamsSummary = paramManager.getExpressionParamSetSummary();
 			if (expressionParamsSummary->paramCollection) {
 				ModelStackWithParamCollection* modelStackWithParamCollection =
-				    modelStackWithThreeMainThings->addParamCollectionSummary(expressionParamsSummary);
+				    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager)
+				        ->addParamCollectionSummary(expressionParamsSummary);
 
 				((ExpressionParamSet*)modelStackWithParamCollection->paramCollection)
 				    ->clearValues(modelStackWithParamCollection);
@@ -1346,8 +1328,25 @@ void InstrumentClip::stopAllNotesPlaying(ModelStackWithTimelineCounter* modelSta
 	}
 }
 
+void InstrumentClip::reserveRowRoom(int32_t rows) {
+	if (output == nullptr || deluge::memory::onRenderTier()) {
+		return;
+	}
+	if (const int32_t room = deluge::players::rowRoomFor(output->type, rows); room > 0) {
+		(void)static_cast<Instrument*>(output)->clip_player().reserve_rows(room);
+	}
+}
+
+NoteRow* InstrumentClip::insertRowWithRoom(int32_t index) {
+	// Room first: the insert announces itself, and a render block that follows may bind the row
+	reserveRowRoom(static_cast<int32_t>(std::ssize(noteRows)) + 1);
+	return noteRows.insertNoteRowAtIndex(index);
+}
+
 // Seed a fresh DocNoteRow from this engine row's current scalars and bind it.
 void InstrumentClip::bindNoteRowStructure(NoteRow& nr) {
+	// A new row has no set yet: room for it now, before one can be bound
+	reserveRowRoom(static_cast<int32_t>(std::ssize(noteRows)));
 	if (docClip_ == nullptr) {
 		return;
 	}
@@ -1413,6 +1412,7 @@ NoteRow InstrumentClip::detachNoteRowAtIndex(int32_t index) {
 
 NoteRow* InstrumentClip::attachNoteRow(NoteRow&& row, std::optional<deluge::project::NoteRowId> id) {
 	const auto at = static_cast<int32_t>(std::distance(noteRows.begin(), noteRows.lower_bound(row.y())));
+	reserveRowRoom(static_cast<int32_t>(std::ssize(noteRows)) + 1); // the row comes back with its sets
 	if (!noteRows.insertAt(at)) {
 		return nullptr;
 	}
@@ -1476,7 +1476,7 @@ NoteRow* InstrumentClip::createNewNoteRowForKit(ModelStackWithTimelineCounter* m
 
 	Drum* newDrum = ((Kit*)output)->getFirstUnassignedDrum(this);
 
-	NoteRow* newNoteRow = noteRows.insertNoteRowAtIndex(index);
+	NoteRow* newNoteRow = insertRowWithRoom(index);
 	if (!newNoteRow) {
 		return nullptr;
 	}
@@ -2099,7 +2099,7 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 
 		// If changing from a kit to a kit, we may have ended up with 0 NoteRows. We do need to keep at least 1
 		if (noteRows.empty()) {
-			NoteRow* newNoteRow = noteRows.insertNoteRowAtIndex(0);
+			NoteRow* newNoteRow = insertRowWithRoom(0);
 			if (newNoteRow) {
 				bindNoteRowStructure(*newNoteRow);
 				colour_new_row(*newNoteRow, *modelStack->song);
@@ -2341,7 +2341,7 @@ insertSomeAtBottom:
 			}
 
 			// Create the NoteRow
-			NoteRow* newNoteRow = noteRows.insertNoteRowAtIndex(numNoteRowsInsertedAtBottom);
+			NoteRow* newNoteRow = insertRowWithRoom(numNoteRowsInsertedAtBottom);
 			if (!newNoteRow) {
 				break;
 			}
@@ -2416,7 +2416,7 @@ noUnassignedDrumsLeft:
 
 			// Create the NoteRow
 			int32_t i = std::ssize(noteRows);
-			NoteRow* newNoteRow = noteRows.insertNoteRowAtIndex(i);
+			NoteRow* newNoteRow = insertRowWithRoom(i);
 			if (!newNoteRow) {
 				break;
 			}
@@ -3137,7 +3137,7 @@ loadInstrument:
 					if (rowNode == nullptr) {
 						continue;
 					}
-					NoteRow* newNoteRow = noteRows.insertNoteRowAtIndex(std::ssize(noteRows));
+					NoteRow* newNoteRow = insertRowWithRoom(std::ssize(noteRows));
 					if (!newNoteRow) {
 						goto ramError;
 					}

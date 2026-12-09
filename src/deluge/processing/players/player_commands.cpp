@@ -17,9 +17,12 @@
 
 #include "processing/players/player_commands.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "model/project_bridge/lane_target.h"
 #include "modulation/params/param_collection.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/address_index.h"
 #include "processing/players/binding.h"
+#include "processing/players/playing_value.h"
 
 namespace deluge::players {
 
@@ -40,6 +43,21 @@ void postPlayed(ParamCollection& collection, int32_t key, PlayerCommand::Kind ki
 	// edit's old value) is what plays; the render plays it from its next block
 	AudioExcludedSection section;
 	binding->apply(command);
+}
+
+void postPlayed(::Song& song, const project::ParamAddress& address, PlayerCommand::Kind kind, int32_t value,
+                uint32_t overriding, bool keeps_interpolation) {
+	if (const std::optional<bridge::LaneTarget> lane = AddressIndex::instance().lane(song, address);
+	    lane && lane->collection != nullptr) {
+		postPlayed(*lane->collection, lane->param_id, kind, value, overriding, keeps_interpolation);
+	}
+}
+
+void postPlayed(const bridge::LaneTarget& lane, PlayerCommand::Kind kind, int32_t value, uint32_t overriding,
+                bool keeps_interpolation) {
+	if (ParamCollection* collection = collectionByAddress(lane)) {
+		postPlayed(*collection, lane.param_id, kind, value, overriding, keeps_interpolation);
+	}
 }
 
 } // namespace deluge::players

@@ -65,6 +65,9 @@ public:
 	/// @brief The countdown to the manager's next event was cut short: the player looks at its sets at its next
 	/// advance.
 	virtual void schedule_all_now() = 0;
+	/// @brief [render] Play turned round on every set it plays (a ping-pong of its owner): each set's interpolations
+	///        turn and each set steps at the next advance. Default: the step alone.
+	virtual void pingponged_all() { schedule_all_now(); }
 	/// @brief The manager sought lane @p key of @p collection at @p where (a playhead move, a clip's position set): the
 	///        player seeks its cursor there too. [interaction] only with the render held off.
 	virtual void sought(const ParamCollection& collection, int32_t key, const project::lane_play::Context& where) = 0;

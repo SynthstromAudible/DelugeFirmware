@@ -125,8 +125,20 @@ private:
 	ParamManager* manager_;
 };
 
-/// @brief A render read fell back to a manager: counted in alpha builds, on the render tier (playerManagerReads).
-void noteManagerRead();
+/// @brief Where the render read a manager rather than a player: each counted on its own (playerManagerReadsBy).
+enum class ManagerReadSite : uint8_t {
+	SoundFallback,  ///< a sound's reads, no player playing its manager
+	TrackFallback,  ///< a track chain's reads, no track player playing its manager
+	SongFallback,   ///< the master chain's reads, the song's player not playing its manager
+	TickAutomation, ///< a tick asked a manager whether its sets hold automation (a seek's gate is not a tick)
+	TickStep,       ///< a tick stepped a manager's sets
+	ArpFallback,    ///< an arp took a manager's arp set, no clip player playing it
+	Preview,        ///< the sample preview rendered from its manager
+	Count,
+};
+/// @brief A render read fell back to a manager at @p site: counted in alpha builds, on the render tier
+///        (playerManagerReads, and playerManagerReadsBy per site).
+void noteManagerRead(ManagerReadSite site);
 /// @brief Whether the caller is the render: it reads players; the interaction tier keeps reading its managers.
 [[nodiscard]] bool onRenderTier();
 

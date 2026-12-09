@@ -382,8 +382,9 @@ void MelodicInstrument::offerBendRangeUpdate(ModelStack* modelStack, MIDICable& 
 						}
 					}
 				}
-				deluge::edits::bendRangeFor(static_cast<InstrumentClip*>(activeClip), *paramManager, whichBendRange,
-				                            bendSemitones);
+				// The active clip's own params where there is one (getParamManager): no row
+				deluge::edits::bendRangeFor(static_cast<InstrumentClip*>(activeClip), nullptr, *paramManager,
+				                            whichBendRange, bendSemitones);
 			}
 		}
 	}

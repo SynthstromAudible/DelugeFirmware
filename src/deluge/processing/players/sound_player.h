@@ -25,8 +25,11 @@
 #include "processing/players/lane_engine.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/played_set.h"
+#include "processing/players/published_source.h"
+#include "project/owner_key.h"
 #include <array>
 #include <cstdint>
+#include <optional>
 
 class ParamManager;
 class Sound;
@@ -38,19 +41,23 @@ class CompiledRouting;
 
 namespace deluge::players {
 
-/// @brief The sets a sound plays: its unpatched, patched, cable and arp sets, and (until a2c) their manager.
+/// @brief The sets a sound plays: its unpatched, patched, cable and arp sets, the expression set beside them (which
+///        its clip player plays), and their owner as the view knows it (none: an owner with no address).
 struct SoundSources {
 	PublishedSource unpatched;
 	PublishedSource patched;
 	PublishedSource cables;
 	PublishedSource arp;
-	ParamManagerForTimeline* manager{};
+	PublishedSource expression;
+	std::optional<project::OwnerKey> owner;
 };
-/// @brief The sets a track plays (a kit's own FX and arp, an audio track's): unpatched, and arp for a kit.
+/// @brief The sets a track plays (a kit's own FX and arp, an audio track's): unpatched, and arp for a kit; the
+///        expression set beside them, and their owner as the view knows it.
 struct TrackSources {
 	PublishedSource unpatched;
 	PublishedSource arp;
-	ParamManagerForTimeline* manager{};
+	PublishedSource expression;
+	std::optional<project::OwnerKey> owner;
 };
 
 /// @brief The track set and the clip set a player binds to: it plays the clip set when it has one, else the track set
@@ -117,6 +124,7 @@ public:
 	void schedule_now(const ParamCollection& collection) override;
 	void schedule_all_now() override { engine_.schedule_now(); }
 	void pingponged(const ParamCollection& collection) override;
+	void pingponged_all() override;
 	void sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) override;
 	void grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) override;
 	[[nodiscard]] std::optional<int32_t> played(const ParamCollection& collection, int32_t key) const override;
@@ -127,8 +135,11 @@ public:
 	void tick_samples(int32_t samples);
 	/// @brief Whether it plays @p manager's sets.
 	[[nodiscard]] bool plays(const ParamManager& manager) const;
-	/// @brief The sets it plays are now held by @p manager (a row moved): nothing else changes.
-	void repoint(ParamManagerForTimeline* manager);
+	/// @brief [render] Whether the expression set it reads beside its sets is @p manager's (none where it has none).
+	[[nodiscard]] bool playsExpressionOf(const ParamManager& manager) const;
+	/// @brief [render] Read @p manager's expression set beside the sets it plays: one made or gone after the bind (a
+	///        bend range set, a first pitch bend, a stolen manager's), its sets and values kept.
+	void followExpression(ParamManager& manager);
 
 private:
 	void hold_routing(const modulation::CompiledRouting* routing);
@@ -195,6 +206,7 @@ public:
 	void schedule_now(const ParamCollection& collection) override;
 	void schedule_all_now() override { engine_.schedule_now(); }
 	void pingponged(const ParamCollection& collection) override;
+	void pingponged_all() override;
 	void sought(const ParamCollection& collection, int32_t key, const lane_play::Context& where) override;
 	void grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) override;
 	[[nodiscard]] std::optional<int32_t> played(const ParamCollection& collection, int32_t key) const override;
@@ -205,8 +217,11 @@ public:
 	void tick_samples(int32_t samples);
 	/// @brief Whether it plays @p manager's sets.
 	[[nodiscard]] bool plays(const ParamManager& manager) const;
-	/// @brief The sets it plays are now held by @p manager (a row moved): nothing else changes.
-	void repoint(ParamManagerForTimeline* manager);
+	/// @brief [render] Whether the expression set it reads beside its sets is @p manager's (none where it has none).
+	[[nodiscard]] bool playsExpressionOf(const ParamManager& manager) const;
+	/// @brief [render] Read @p manager's expression set beside the sets it plays: one made or gone after the bind (a
+	///        bend range set, a first pitch bend, a stolen manager's), its sets and values kept.
+	void followExpression(ParamManager& manager);
 
 	/// @brief Its played values, kept across a rebind.
 	struct Kept {

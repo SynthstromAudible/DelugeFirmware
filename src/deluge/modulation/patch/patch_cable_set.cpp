@@ -641,9 +641,6 @@ void PatchCableSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* mode
 	ParamCollection::setPlayPos(pos, modelStack, reversed);
 }
 
-void PatchCableSet::playbackHasEnded(ModelStackWithParamCollection* modelStack) {
-}
-
 void PatchCableSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) {
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated)

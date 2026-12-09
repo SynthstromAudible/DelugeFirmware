@@ -20,6 +20,7 @@
 #include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "modulation/params/param_collection_summary.h"
+#include "project/owner_key.h"
 #include <cstdint>
 #include <optional>
 
@@ -199,9 +200,6 @@ public:
 		return (PatchCableSet*)summaries[2].paramCollection;
 	}
 
-	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t currentValueChanged,
-	                                  bool automationChanged, bool paramAutomatedNow);
-
 	virtual ParamManagerForTimeline* toForTimeline();
 
 	uint8_t expressionParamSetOffset{};
@@ -238,8 +236,7 @@ public:
 	ParamManagerForTimeline& operator=(ParamManagerForTimeline&&) noexcept = default;
 
 	void setPlayPos(uint32_t pos, ModelStackWithThreeMainThings* modelStack, bool reversed);
-	void expectNoFurtherTicks(ModelStackWithThreeMainThings* modelStack);
-	/// @brief Cut the countdown to its next event short, and the countdowns of the players playing its sets.
+	/// @brief Cut short the countdowns of the players playing its sets.
 	void scheduleNow();
 	void grabValuesFromPos(uint32_t pos, ModelStackWithThreeMainThings* modelStack);
 	void generateRepeats(ModelStackWithThreeMainThings* modelStack, uint32_t oldLength, uint32_t newLength,
@@ -249,7 +246,6 @@ public:
 
 	void expectEvent(TimelineCounter* timeline);
 
-	void shiftHorizontally(ModelStackWithThreeMainThings* modelStack, int32_t amount, int32_t effectiveLength);
 	void nudgeAutomationHorizontallyAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                      ModelStackWithThreeMainThings* modelStack, bool nudgeAutomation,
 	                                      bool nudgeMPE, int32_t moveMPEDataWithinRegionLength = 0);
@@ -257,12 +253,11 @@ public:
 	void notifyPingpongOccurred(ModelStackWithThreeMainThings* modelStack);
 	void ensureSomeParamCollections(); // Freezes if empty - the DEFINITELY_SOME loops require at least one
 	bool mightContainAutomation();
-	/// @brief A value played from these params changed: the view hears of it (a player's reactions, which may not
-	///        include the UI themselves).
-	void tellViewPlayedValueChanged();
-
 	ParamManagerForTimeline* toForTimeline() override;
-
-	int32_t ticksTilNextEvent;
-	int32_t ticksSkipped;
 };
+
+namespace deluge::modulation {
+/// @brief [render] or [interaction] A value played from @p owner's params changed: the view hears of it (a player's
+///        reactions, which may not include the UI themselves). Nothing for none (an owner with no address).
+void tellViewPlayedValueChanged(const std::optional<deluge::project::OwnerKey>& owner);
+} // namespace deluge::modulation

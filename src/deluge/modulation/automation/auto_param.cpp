@@ -526,7 +526,9 @@ void AutoParam::projectRegionFromStore(const deluge::bridge::LaneTarget& lane, i
 	if (result.currentValueEffect == RegionCurrentValueEffect::NotifyOnly) {
 		// clock-active, playhead outside: the base did not change and the player plays the lane's automation on; only
 		// the interface hears of it (the value it played once pushed the unchanged base to the player)
-		view.notifyParamAutomationOccurred(modelStack->paramManager);
+		if (lane.address) {
+			view.notifyParamAutomationOccurred(deluge::project::OwnerKey::of(*lane.address));
+		}
 		const bool automatedNow = isAutomated(*modelStack->doc());
 		lane.collection->notifyParamModifiedInSomeWay(lane, {.before = oldValue,
 		                                                     .after = oldValue,
@@ -758,8 +760,8 @@ void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value, 
 			after = value;
 			keeps = !clockActive;
 		}
-		else {
-			view.notifyParamAutomationOccurred(lane.manager);
+		else if (lane.address) {
+			view.notifyParamAutomationOccurred(deluge::project::OwnerKey::of(*lane.address));
 		}
 	}
 

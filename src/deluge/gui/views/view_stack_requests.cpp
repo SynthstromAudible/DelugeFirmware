@@ -43,8 +43,8 @@ int32_t View::renderStackWrites() {
 View::RenderBlockStackWatch::RenderBlockStackWatch()
     : watching_{g_watchRenderStackWrites.load(std::memory_order_acquire)} {
 	if (watching_) {
-		before_[0] = view.knobSong_;
-		before_[1] = view.knobParamManager_.load(std::memory_order_relaxed);
+		songBefore_ = view.knobSong_;
+		ownerBefore_ = view.knobOwner_.load();
 	}
 }
 
@@ -52,8 +52,7 @@ View::RenderBlockStackWatch::~RenderBlockStackWatch() {
 	if (!watching_) {
 		return;
 	}
-	void const* after[2]{view.knobSong_, view.knobParamManager_.load(std::memory_order_relaxed)};
-	if (!std::equal(std::begin(before_), std::end(before_), std::begin(after))) {
+	if (songBefore_ != view.knobSong_ || ownerBefore_ != view.knobOwner_.load()) {
 		g_renderStackWrites.fetch_add(1, std::memory_order_relaxed);
 	}
 }

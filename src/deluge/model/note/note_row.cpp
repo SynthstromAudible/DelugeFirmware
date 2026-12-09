@@ -1836,32 +1836,32 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 
 	int32_t ticksTilNextParamManagerEvent = 2147483647;
 
-	// Do paramManager. A sound drum's sets are its player's: one no switch has bound yet is bound now, where it stands
-	if (drum != nullptr && drum->type == DrumType::SOUND && deluge::players::playerOf(paramManager) == nullptr
+	// The players the row's sets play from. A sound drum's player no switch has bound yet is bound now, where it stands
+	Instrument& instrument = *static_cast<Instrument*>(clip->output);
+	deluge::players::OwnerPlayers players = instrument.playersFor(*clip, *this);
+	if (drum != nullptr && drum->type == DrumType::SOUND && players.instance == nullptr
 	    && clip->output->type == OutputType::KIT && clip->output->getActiveClip() == clip) {
 #if ALPHA_OR_BETA_VERSION
 		deluge::players::playerDemandBinds++;
 #endif
 		static_cast<Kit*>(clip->output)->bindDrum(*static_cast<SoundDrum*>(drum));
+		players = instrument.playersFor(*clip, *this);
 	}
-	// Stepped where there is automation to step, as a manager was: its own sets', or the player's
-	const bool automated = paramManager.mightContainAutomation();
-	deluge::players::Binding* const player = deluge::players::playerOf(paramManager);
-	if (automated || (player != nullptr && player->has_automation())) {
+	// Stepped where a player has automation to step
+	if (players.has_automation()) {
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 		    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
 
-		if (didPingpong && automated) {
-			paramManager.notifyPingpongOccurred(modelStackWithThreeMainThings);
+		if (didPingpong) {
+			players.pingponged();
 		}
 
 		bool mayInterpolate = drum ? drum->type == DrumType::SOUND : (clip->output->type == OutputType::SYNTH);
 		// We'll not interpolate for CV, just for efficiency. Since our CV output steps are limited anyway, this
 		// is probably reasonably reasonable.
 
-		if (const std::optional<int32_t> next =
-		        deluge::players::stepParams(paramManager, *modelStackWithThreeMainThings, ticksSinceLast,
-		                                    playingReversedNow, didPingpong, mayInterpolate)) {
+		if (const std::optional<int32_t> next = players.advance(deluge::players::advanceAt(
+		        *modelStackWithThreeMainThings, ticksSinceLast, playingReversedNow, didPingpong, mayInterpolate))) {
 			ticksTilNextParamManagerEvent = *next;
 		}
 	}
