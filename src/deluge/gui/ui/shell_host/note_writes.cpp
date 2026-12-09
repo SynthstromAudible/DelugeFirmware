@@ -412,8 +412,8 @@ private:
 	/// not
 	///         run); a note that found no place leaves its MPE with the slot.
 	[[nodiscard]] static deluge::edits::MovedNote take_result(deluge::edits::MoveNotes& edit, size_t i, uint8_t slot) {
-		if (i >= edit.moved().size()) {
-			return {};
+		if (edit.moved().empty()) {
+			return {}; // one answer per move once it ran; none when it did not
 		}
 		deluge::edits::MovedNote& result = edit.moved()[i];
 		if (!result.landed) {

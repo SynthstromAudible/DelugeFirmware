@@ -11,7 +11,6 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
-#include <span>
 #include <utility>
 #include <vector>
 
@@ -85,10 +84,10 @@ public:
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
 		return sizeof(*this) + moves_.capacity() * sizeof(NoteMove) + moved_.capacity() * sizeof(MovedNote);
 	}
-	/// @return Where each move left its note, in the moves' order, once applied.
-	[[nodiscard]] std::span<const MovedNote> moved() const noexcept { return moved_; }
+	/// @return Where each move left its note, in the moves' order: one per move once applied, none before.
+	[[nodiscard]] const std::vector<MovedNote>& moved() const noexcept { return moved_; }
 	/// @return The same, for the caller to take an unlanded note's MPE from.
-	[[nodiscard]] std::span<MovedNote> moved() noexcept { return moved_; }
+	[[nodiscard]] std::vector<MovedNote>& moved() noexcept { return moved_; }
 
 private:
 	project::ClipAddress clip_;
