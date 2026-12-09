@@ -100,7 +100,5 @@ src/deluge/storage/audio/blocking_sample_load.cpp	model-calls-ui	1
 src/deluge/storage/flash_storage.cpp	model-calls-ui	3
 src/deluge/util/functions.h	model-calls-ui	1
 tests/integration/scenarios/drivers/edit_undo_redo.cpp	no-cursor-oracle-in-tests	1
-tests/integration/scenarios/drivers/param_clone.cpp	no-cursor-oracle-in-tests	2
 tests/integration/scenarios/drivers/param_table_check.cpp	no-cursor-oracle-in-tests	2
-tests/integration/scenarios/drivers/song_edit_roundtrip.cpp	no-cursor-oracle-in-tests	3
 tests/integration/ui/scenes/marker_scene_spec.cpp	no-cursor-oracle-in-tests	11

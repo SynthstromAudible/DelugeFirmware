@@ -36,7 +36,6 @@ Error ArpParamSet::clone(ParamCollection*& result, bool copy_automation, int32_t
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
-	clone->takePlayedValuesFrom(*this);
 	if (!copy_automation) {
 		clone->stripAutomationKeeping(*this); // each lane keeps what this set plays
 	}

@@ -136,11 +136,7 @@ public:
 	/// @brief Clear every lane's automation, each keeping as its base what @p playedFrom plays for it (this set, or
 	///        the set it was cloned from).
 	void stripAutomationKeeping(const ParamSet& playedFrom);
-	/// @brief Each param's cursor takes what @p from plays for it now (its player's value where one plays it): a copy
-	///        holds the values playing, not @p from's manager cursors, which a player playing @p from does not step.
-	void takePlayedValuesFrom(const ParamSet& from);
 	void flattenReverseAutomation(int32_t reverseDirectionWithLength) override;
-	void copyOverridingFrom(ParamSet* otherParamSet);
 	/// Knob positions through the param's mapping kind in its plugin table; STANDARD for a param with none.
 	int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) override;
 	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;

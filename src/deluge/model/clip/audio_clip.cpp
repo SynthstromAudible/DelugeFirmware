@@ -1024,7 +1024,6 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 
 		newClip->setPos(modelStack, 0, false); // Tell it to *not* use "live pos"
 
-		newClip->paramManager.getUnpatchedParamSet()->copyOverridingFrom(paramManager.getUnpatchedParamSet());
 		const int32_t lost = player.keep(played);
 #if ALPHA_OR_BETA_VERSION
 		deluge::players::playerTakeLoops++;

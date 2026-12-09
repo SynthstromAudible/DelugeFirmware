@@ -174,12 +174,6 @@ deluge::project::DocAutoParam* ParamSet::findDocParamForKey(int32_t index) {
 	return lane ? &domStoreRef_->params[*lane] : nullptr;
 }
 
-void ParamSet::takePlayedValuesFrom(const ParamSet& from) {
-	for (int32_t p = 0; p < getNumParams(); p++) {
-		params[p].setPlayed(deluge::players::shownValue(from, p));
-	}
-}
-
 void ParamSet::stripAutomation() {
 	stripAutomationKeeping(*this);
 }
@@ -202,14 +196,6 @@ void ParamSet::flattenReverseAutomation(int32_t reverseDirectionWithLength) {
 	int32_t numParams = getNumParams();
 	for (int32_t p = 0; p < numParams; p++) {
 		params[p].flattenReverse(*docForParam(p), reverseDirectionWithLength);
-	}
-}
-
-void ParamSet::copyOverridingFrom(ParamSet* otherParamSet) {
-
-	int32_t numParams = getNumParams();
-	for (int32_t p = 0; p < numParams; p++) {
-		params[p].copyOverridingFrom(&otherParamSet->params[p]);
 	}
 }
 
@@ -458,7 +444,6 @@ Error UnpatchedParamSet::clone(ParamCollection*& result, bool copyAutomation,
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
-	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
 		clone->stripAutomationKeeping(*this); // each lane keeps what this set plays
 	}
@@ -491,7 +476,6 @@ Error PatchedParamSet::clone(ParamCollection*& result, bool copyAutomation, int3
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
-	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
 		clone->stripAutomationKeeping(*this); // each lane keeps what this set plays
 	}
@@ -526,7 +510,6 @@ Error ExpressionParamSet::clone(ParamCollection*& result, bool copyAutomation,
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
-	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
 		clone->stripAutomationKeeping(*this); // each lane keeps what this set plays
 	}

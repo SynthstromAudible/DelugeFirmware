@@ -806,7 +806,6 @@ Error PatchCableSet::clone(ParamCollection*& result, bool copyAutomation, int32_
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
-	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
 		clone->stripAutomation();
 	}
@@ -821,13 +820,6 @@ Error PatchCableSet::clone(ParamCollection*& result, bool copyAutomation, int32_
 	}
 	result = clone;
 	return Error::NONE;
-}
-
-void PatchCableSet::takePlayedValuesFrom(const PatchCableSet& from) {
-	for (int32_t c = 0; c < numPatchCables; c++) {
-		patchCables[c].param.setPlayed(
-		    deluge::players::shownValue(from, getParamId(patchCables[c].destination, patchCables[c].from)));
-	}
 }
 
 void PatchCableSet::stripAutomation() {

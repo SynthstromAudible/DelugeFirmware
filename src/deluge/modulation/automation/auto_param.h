@@ -71,8 +71,7 @@ struct StolenParamNodes;
 class AutoParam {
 public:
 	AutoParam();
-	// Copies carry the current value and reset the transient interpolation/override state; moves carry all of it.
-	// No node storage is held here, so neither touches automation nodes.
+	// Copies and moves carry nothing: what plays lives in players. No node storage is held here either.
 	AutoParam(AutoParam const& other);
 	AutoParam& operator=(AutoParam const& other);
 	AutoParam(AutoParam&& other) noexcept;
@@ -124,7 +123,6 @@ public:
 	/// @param reverseDirectionWithLength  The loop length to reverse within.
 	/// @throws deluge::exception::BAD_ALLOC if the node buffer cannot be re-grown.
 	void flattenReverse(deluge::project::DocAutoParam& doc, int32_t reverseDirectionWithLength);
-	void copyOverridingFrom(AutoParam* otherParam);
 	void trimToLength(uint32_t newLength, Action* action, ModelStackWithAutoParam const* modelStack);
 	void deleteAutomation(Action* action, ModelStackWithAutoParam const* modelStack, bool shouldNotify = true);
 	void deleteAutomationBasicForSetup(deluge::project::DocAutoParam& doc);

@@ -30,6 +30,8 @@ LEGS = (
     "seek-grab-carry-values",
     "relaunch-after-stop-seeks",
     "pingpong-unplayed-binds-reversed",
+    "clone-binds-from-model",
+    "undo-after-recorded-override",
 )
 
 

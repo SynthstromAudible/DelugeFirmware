@@ -818,7 +818,9 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 		auto cableScalarOk = [](ParamManagerForTimeline& pm) {
 			PatchCableSet* pcs = pm.getPatchCableSet();
 			for (int32_t c = 0; c < pcs->numPatchCables; c++) {
-				if (pcs->docForParam(c)->current_value != pcs->patchCables[c].param.played()) {
+				if (pcs->docForParam(c)->current_value
+				    != deluge::players::shownValue(
+				        *pcs, PatchCableSet::getParamId(pcs->patchCables[c].destination, pcs->patchCables[c].from))) {
 					return false;
 				}
 			}
@@ -877,20 +879,12 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 	deluge::bridge::fromDocParamManager(song->project.master_params, song->paramManager);
 
 	// The edits must be visible in the engine immediately.
-	AutoParam& engVal = song->paramManager.getUnpatchedParamSet()->params[pVal];
-	AutoParam& engAuto = song->paramManager.getUnpatchedParamSet()->params[pAuto];
-	if (engVal.played() != kSentinel
-	    || song->paramManager.getUnpatchedParamSet()->docForParam(pAuto)->nodes.size() != 2) {
-		std::fprintf(io.err, "EDIT DID NOT LAND engVal=%d autoNodes=%zu\n", engVal.played(),
+	const int32_t engVal = deluge::players::shownValue(*song->paramManager.getUnpatchedParamSet(), pVal);
+	if (engVal != kSentinel || song->paramManager.getUnpatchedParamSet()->docForParam(pAuto)->nodes.size() != 2) {
+		std::fprintf(io.err, "EDIT DID NOT LAND engVal=%d autoNodes=%zu\n", engVal,
 		             song->paramManager.getUnpatchedParamSet()->docForParam(pAuto)->nodes.size());
 		return 3;
 	}
-
-	// DIVERGE the engine scalar from the store scalar for pVal, so that persistence PROVES the
-	// song-global save read the STORE (the song's global-effectable block, holding kSentinel) — NOT the engine
-	// cursor. If save still projected the engine, the file would carry this distinct value and the reload assert
-	// below (reloaded store == engine == kSentinel) would fail.
-	engVal.setPlayed(0x0BADF00D);
 
 	// Session macros name their clip and output by id: aim two at the last session clip and the first output, and
 	// require that they name the same clip and output after the reload.

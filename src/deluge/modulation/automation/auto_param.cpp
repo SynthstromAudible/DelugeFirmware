@@ -78,22 +78,17 @@
 // the owner (ModelStackWithAutoParam::doc()). play_.value is the RT cursor.
 AutoParam::AutoParam() = default;
 
-AutoParam::AutoParam(AutoParam const& other) : play_{.value = other.play_.value} {
+AutoParam::AutoParam(AutoParam const& /*other*/) {
 }
 
-AutoParam& AutoParam::operator=(AutoParam const& other) {
-	if (this == &other) {
-		return *this;
-	}
-	play_ = deluge::project::lane_play::PlayState{.value = other.play_.value};
+AutoParam& AutoParam::operator=(AutoParam const& /*other*/) {
 	return *this;
 }
 
-AutoParam::AutoParam(AutoParam&& other) noexcept : play_{other.play_} {
+AutoParam::AutoParam(AutoParam&& /*other*/) noexcept {
 }
 
-AutoParam& AutoParam::operator=(AutoParam&& other) noexcept {
-	play_ = other.play_;
+AutoParam& AutoParam::operator=(AutoParam&& /*other*/) noexcept {
 	return *this;
 }
 
@@ -194,14 +189,6 @@ bool isUnheldLane(const deluge::project::DocAutoParam& lane) {
 
 void AutoParam::init(deluge::project::DocAutoParam& doc) {
 	doc.nodes.init();
-}
-
-void AutoParam::copyOverridingFrom(AutoParam* otherParam) {
-	if (otherParam->play_.overriding) {
-		play_.overriding = otherParam->play_.overriding;
-		resetInterpolationIncrement();
-	}
-	play_.value = otherParam->play_.value;
 }
 
 // This is mostly for "expression" params, which we frequently want to bump back to 0 - often when there is no
@@ -1124,7 +1111,6 @@ void AutoParam::swapState(AutoParamState* state, const deluge::bridge::LaneTarge
 	// What plays now (the player's, where one plays the lane): the value a redo puts back, and the change's old value
 	const int32_t oldValueHere = deluge::players::shownValue(*modelStack);
 	const int32_t restoredValue = state->value; // the value the undo (or redo) puts back
-	play_.value = state->value;
 	state->value = oldValueHere;
 	const int32_t oldBase = modelStack->doc()->current_value;
 	deluge::project::set_base(*modelStack->doc(), state->base);
