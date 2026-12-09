@@ -223,6 +223,9 @@ class Tree:
     scan_roots: tuple[str, ...]
     directories: tuple[str, ...]
     root_files: tuple[str, ...]
+    # The [[directory]] entries marked clean: check_shape.py holds every file under src/<path>/ at no finding, for a
+    # directory not yet a [[library]] (the synth, until its legacy includes are cut).
+    clean_directories: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -241,6 +244,9 @@ def load_config(path: Path) -> Config:
         legacy_shrinks=t.get("legacy_shrinks", True),
         scan_roots=tuple(t.get("scan_roots", ("src", "tests"))),
         directories=tuple(d["path"] for d in raw.get("directory", [])),
+        clean_directories=tuple(
+            d["path"] for d in raw.get("directory", []) if d.get("clean", False)
+        ),
         root_files=tuple(t.get("root_files", ())),
     )
     libraries = tuple(
@@ -323,6 +329,17 @@ def owner(config: Config, rel_path: str) -> Library | None:
         ):
             best = library
     return best
+
+
+def is_clean(config: Config, rel_path: str) -> bool:
+    """Whether @p rel_path is held at no shape finding: its library is clean, or it is under a clean directory."""
+    library = owner(config, rel_path)
+    if library is not None and library.clean:
+        return True
+    return any(
+        rel_path.startswith(f"src/{d.rstrip('/')}/")
+        for d in config.tree.clean_directories
+    )
 
 
 def logical_of(repo: Path, config: Config, resolved: Path) -> str | None:
