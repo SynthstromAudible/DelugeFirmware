@@ -20,12 +20,6 @@
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
 
-ActionClipState::ActionClipState() {
-}
-
-ActionClipState::~ActionClipState() {
-}
-
 void ActionClipState::grabFromClip(Clip* thisClip) {
 	// modKnobMode = thisClip->modKnobMode;
 

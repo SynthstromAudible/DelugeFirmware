@@ -288,7 +288,7 @@ test("a version badge in a heading stays out of the index", () => {
       {
         depth: 2,
         slug: "arming",
-        text: 'Arming a clip <Badge text="C1.3" variant="tip" />',
+        text: 'Arming a clip <Badge text="c1.3" variant="tip" />',
       },
     ],
   }

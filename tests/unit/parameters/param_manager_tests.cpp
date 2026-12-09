@@ -52,13 +52,23 @@ void populateCollections(ParamManager& manager) {
 // CppUTest macros generate owning factories, static registration, and assertion
 // branches. These diagnostics describe framework expansion rather than test logic.
 // NOLINTBEGIN(cppcoreguidelines-owning-memory,bugprone-throwing-static-initialization,readability-function-cognitive-complexity)
-TEST_GROUP(ParamManagerTests){};
+TEST_GROUP(ParamManagerTests) {
+	// The firmware's global objects keep allocations of their own, made as they're constructed. A test counts those it
+	// holds.
+	size_t live_at_start = liveAllocations();
+	[[nodiscard]] size_t held() const {
+		return liveAllocations() - live_at_start;
+	}
+};
 
+// A sound's unpatched, patched and patch cable collections are set up in one allocation
+// (ParamManager::setupWithPatching()), each aligned and in its own part of it, so they hold their values
+// independently. Overlapping or misaligned collections would corrupt each other's parameters or fault on access.
 TEST(ParamManagerTests, PatchedSetupUsesOneAlignedAllocation) {
 	ParamManager manager;
 	CHECK(manager.setupWithPatching() == Error::NONE);
 	CHECK_EQUAL(1, allocationAttempts());
-	CHECK_EQUAL(1, liveAllocations());
+	CHECK_EQUAL(1, held());
 	checkPatchedLayout(manager);
 	manager.getUnpatchedParamSet()->params[0].setCurrentValueBasicForSetup(123);
 	manager.getPatchedParamSet()->params[0].setCurrentValueBasicForSetup(456);
@@ -67,6 +77,8 @@ TEST(ParamManagerTests, PatchedSetupUsesOneAlignedAllocation) {
 	CHECK_EQUAL(0, manager.getPatchCableSet()->numPatchCables);
 }
 
+// Destroying a manager frees its shared block, every collection's automation, the cable set's destination tables and
+// the expression set, each exactly once, so discarding a clip neither leaks memory nor frees anything twice.
 TEST(ParamManagerTests, DestructionReleasesAllCollectionsAndSharedBlock) {
 	{
 		ParamManager manager;
@@ -79,12 +91,15 @@ TEST(ParamManagerTests, DestructionReleasesAllCollectionsAndSharedBlock) {
 			destination = static_cast<Destination*>(GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(Destination)));
 			CHECK(destination != nullptr);
 		}
-		CHECK(liveAllocations() > 2);
+		CHECK(held() > 2);
 	}
-	CHECK_EQUAL(0, liveAllocations());
+	CHECK_EQUAL(0, held());
 	CHECK_EQUAL(allocationAttempts(), freeCount());
 }
 
+// Setting a manager up again for another layout frees the previous main collections and moves the same expression set,
+// with its values and automated flags, to the new layout's expression slot. Otherwise each change of layout would leak
+// the old collections or lose the clip's expression parameters.
 TEST(ParamManagerTests, RepeatedSetupPreservesExpressionAndReleasesOldCollections) {
 	ParamManager manager;
 	CHECK(manager.setupWithPatching() == Error::NONE);
@@ -94,17 +109,19 @@ TEST(ParamManagerTests, RepeatedSetupPreservesExpressionAndReleasesOldCollection
 	expression->params[0].setCurrentValueBasicForSetup(77);
 	manager.getExpressionParamSetSummary()->whichParamsAreAutomated[0] = 1;
 	CHECK(manager.setupUnpatched() == Error::NONE);
-	CHECK_EQUAL(2, liveAllocations());
+	CHECK_EQUAL(2, held());
 	CHECK_EQUAL(1, manager.getExpressionParamSetOffset());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
 	CHECK(manager.setupWithPatching() == Error::NONE);
-	CHECK_EQUAL(2, liveAllocations());
+	CHECK_EQUAL(2, held());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
 	CHECK_EQUAL(77, expression->getValue(0));
 	CHECK_EQUAL(1, manager.getExpressionParamSetSummary()->whichParamsAreAutomated[0]);
 	checkPatchedLayout(manager);
 }
 
+// Removing only the main collections (ParamManager::destructAndForgetMainParamCollections()) keeps the expression set
+// and its automation; removing the rest frees it, and destroying the manager afterwards frees nothing twice.
 TEST(ParamManagerTests, RemovingMainCollectionsRetainsExpression) {
 	ParamManager manager;
 	CHECK(manager.setupWithPatching() == Error::NONE);
@@ -117,17 +134,19 @@ TEST(ParamManagerTests, RemovingMainCollectionsRetainsExpression) {
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
 	CHECK_EQUAL(44, expression->params[0].nodes.getFirst()->value);
 	manager.destructAndForgetParamCollections();
-	CHECK_EQUAL(0, liveAllocations());
+	CHECK_EQUAL(0, held());
 	// Destruction after explicit cleanup must be harmless.
 }
 
+// A clone with automation, as of a duplicated clip, owns its own copy of every collection, cable and automation node.
+// Shared nodes would let editing the copy change the original, and destroying either would free the other's.
 TEST(ParamManagerTests, CloneOwnsIndependentCollectionsAndAutomation) {
 	ParamManager source;
 	CHECK(source.setupWithPatching() == Error::NONE);
 	populateCollections(source);
 	CHECK(source.ensureExpressionParamSetExists());
 	addNode(source.getExpressionParamSet()->params[0], 44);
-	size_t original_live = liveAllocations();
+	size_t original_live = held();
 	{
 		ParamManager clone;
 		CHECK(clone.cloneParamCollectionsFrom(&source, true, true) == Error::NONE);
@@ -141,7 +160,7 @@ TEST(ParamManagerTests, CloneOwnsIndependentCollectionsAndAutomation) {
 		clone.getPatchedParamSet()->params[0].nodes.getFirst()->value = 99;
 		CHECK_EQUAL(22, source.getPatchedParamSet()->params[0].nodes.getFirst()->value);
 	}
-	CHECK_EQUAL(original_live, liveAllocations());
+	CHECK_EQUAL(original_live, held());
 	CHECK_EQUAL(11, source.getUnpatchedParamSet()->params[0].nodes.getFirst()->value);
 }
 
@@ -157,6 +176,9 @@ TEST(ParamManagerTests, CloneAllocatesOneMainBlockAndSeparateExpressionBlock) {
 	checkPatchedLayout(clone);
 }
 
+// Cloning into a manager which already has collections frees its main ones, takes copies of the source's and keeps its
+// own expression set rather than the source's, clearing the slots left over from its longer layout. Otherwise the old
+// collections would leak, or the clip would lose its expression parameters or keep stale collection pointers.
 TEST(ParamManagerTests, CloneReplacesDestinationMainCollectionsButRetainsExpression) {
 	ParamManager source;
 	CHECK(source.setupUnpatched() == Error::NONE);
@@ -170,7 +192,7 @@ TEST(ParamManagerTests, CloneReplacesDestinationMainCollectionsButRetainsExpress
 	CHECK(destination.cloneParamCollectionsFrom(&source, true, true) == Error::NONE);
 	POINTERS_EQUAL(expression, destination.getExpressionParamSet());
 	CHECK_EQUAL(55, destination.getUnpatchedParamSet()->getValue(0));
-	CHECK_EQUAL(4, liveAllocations());
+	CHECK_EQUAL(4, held());
 	CHECK_EQUAL(1, destination.getExpressionParamSetOffset());
 	for (int i = 2; i < PARAM_COLLECTIONS_STORAGE_NUM; ++i) {
 		POINTERS_EQUAL(nullptr, destination.summaries[i].paramCollection);
@@ -201,6 +223,8 @@ TEST(ParamManagerTests, StealReleasesDestinationAndKeepsBothExpressionsByDefault
 	CHECK_EQUAL(11, destination.getUnpatchedParamSet()->params[0].nodes.getFirst()->value);
 }
 
+// Stealing with expression parameters into a manager without any moves the source's expression set across with its
+// main collections, leaving the source empty, so the clip's expression parameters are neither lost nor leaked.
 TEST(ParamManagerTests, StealTransfersExpressionWhenDestinationHasNone) {
 	ParamManager source;
 	CHECK(source.setupWithPatching() == Error::NONE);
@@ -210,9 +234,11 @@ TEST(ParamManagerTests, StealTransfersExpressionWhenDestinationHasNone) {
 	destination.stealParamCollectionsFrom(&source, true);
 	POINTERS_EQUAL(expression, destination.getExpressionParamSet());
 	CHECK(!source.containsAnyParamCollectionsIncludingExpression());
-	CHECK_EQUAL(2, liveAllocations());
+	CHECK_EQUAL(2, held());
 }
 
+// Stealing with expression parameters into a manager which already has them keeps the destination's and frees the
+// source's, leaving the source empty rather than leaking its expression set.
 TEST(ParamManagerTests, StealDiscardsSourceExpressionWhenDestinationAlreadyHasOne) {
 	ParamManager source;
 	CHECK(source.setupWithPatching() == Error::NONE);
@@ -224,21 +250,25 @@ TEST(ParamManagerTests, StealDiscardsSourceExpressionWhenDestinationAlreadyHasOn
 	destination.stealParamCollectionsFrom(&source, true);
 	POINTERS_EQUAL(expression, destination.getExpressionParamSet());
 	CHECK(!source.containsAnyParamCollectionsIncludingExpression());
-	CHECK_EQUAL(2, liveAllocations());
+	CHECK_EQUAL(2, held());
 }
 
+// A manager stealing from itself keeps its collections and frees nothing: releasing its own collections first would
+// leave it pointing at freed memory.
 TEST(ParamManagerTests, SelfStealDoesNothing) {
 	ParamManager manager;
 	CHECK(manager.setupWithPatching() == Error::NONE);
 	populateCollections(manager);
 	auto* main = manager.getUnpatchedParamSet();
-	size_t live = liveAllocations();
+	size_t live = held();
 	manager.stealParamCollectionsFrom(&manager, true);
 	POINTERS_EQUAL(main, manager.getUnpatchedParamSet());
-	CHECK_EQUAL(live, liveAllocations());
+	CHECK_EQUAL(live, held());
 	CHECK_EQUAL(0, freeCount());
 }
 
+// When there is no memory for a new layout, setting up fails without freeing anything, leaving the existing main and
+// expression collections in place, rather than a clip with none of its parameters.
 TEST(ParamManagerTests, SetupFailurePreservesExistingCollections) {
 	ParamManager manager;
 	CHECK(manager.setupUnpatched() == Error::NONE);
@@ -249,20 +279,24 @@ TEST(ParamManagerTests, SetupFailurePreservesExistingCollections) {
 	CHECK(manager.setupWithPatching() == Error::INSUFFICIENT_RAM);
 	POINTERS_EQUAL(main, manager.getUnpatchedParamSet());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
-	CHECK_EQUAL(2, liveAllocations());
+	CHECK_EQUAL(2, held());
 	CHECK_EQUAL(0, freeCount());
 }
 
+// Failing to allocate an expression set reports the failure and leaves no expression set, with the main collections
+// and their layout untouched.
 TEST(ParamManagerTests, ExpressionAllocationFailureLeavesMainCollectionsIntact) {
 	ParamManager manager;
 	CHECK(manager.setupWithPatching() == Error::NONE);
 	failAllocationAfter(0);
 	CHECK(!manager.ensureExpressionParamSetExists());
 	POINTERS_EQUAL(nullptr, manager.getExpressionParamSet());
-	CHECK_EQUAL(1, liveAllocations());
+	CHECK_EQUAL(1, held());
 	checkPatchedLayout(manager);
 }
 
+// A clone failing for lack of memory, at either the main block or the expression set, frees what it had allocated and
+// leaves both the destination's existing collections and the source untouched, so neither leaks nor loses parameters.
 TEST(ParamManagerTests, CloneAllocationFailuresPreserveSourceAndDestination) {
 	// Fail either the main block or the subsequent expression allocation.
 	for (size_t successful = 0; successful < 2; ++successful) {
@@ -272,21 +306,24 @@ TEST(ParamManagerTests, CloneAllocationFailuresPreserveSourceAndDestination) {
 		ParamManager destination;
 		CHECK(destination.setupUnpatched() == Error::NONE);
 		auto* old_main = destination.getUnpatchedParamSet();
-		size_t live = liveAllocations();
+		size_t live = held();
 		failAllocationAfter(successful);
 		CHECK(destination.cloneParamCollectionsFrom(&source, true, true) == Error::INSUFFICIENT_RAM);
 		POINTERS_EQUAL(old_main, destination.getUnpatchedParamSet());
-		CHECK_EQUAL(live, liveAllocations());
+		CHECK_EQUAL(live, held());
 		checkPatchedLayout(source);
 	}
 }
 
+// A byte-wise copy of a manager, as a cloned clip's note rows are, gets its own collections and expression set from
+// ParamManager::beenCloned(), with the automation copied. Destroying the copy then frees only its own collections, not
+// the original's.
 TEST(ParamManagerTests, BeenClonedRepairsShallowCopyWithoutFreeingOriginal) {
 	ParamManager source;
 	CHECK(source.setupWithPatching() == Error::NONE);
 	populateCollections(source);
 	CHECK(source.ensureExpressionParamSetExists());
-	size_t live = liveAllocations();
+	size_t live = held();
 	{
 		// Firmware uses this shallow-copy-then-beenCloned protocol for NoteRows.
 		ParamManager clone = source;
@@ -295,16 +332,19 @@ TEST(ParamManagerTests, BeenClonedRepairsShallowCopyWithoutFreeingOriginal) {
 		CHECK(clone.getExpressionParamSet() != source.getExpressionParamSet());
 		CHECK_EQUAL(22, clone.getPatchedParamSet()->params[0].nodes.getFirst()->value);
 	}
-	CHECK_EQUAL(live, liveAllocations());
+	CHECK_EQUAL(live, held());
 	CHECK_EQUAL(22, source.getPatchedParamSet()->params[0].nodes.getFirst()->value);
 }
 
+// When ParamManager::beenCloned() runs out of memory, the byte-wise copy forgets every collection pointer it borrowed
+// from the original, expression set included. Keeping any would free the original's collections when the copy is
+// destroyed, leaving the original clip with freed parameters.
 TEST(ParamManagerTests, FailedBeenClonedClearsBorrowedPointers) {
 	for (size_t successful = 0; successful < 2; ++successful) {
 		ParamManager source;
 		CHECK(source.setupWithPatching() == Error::NONE);
 		CHECK(source.ensureExpressionParamSetExists());
-		size_t live = liveAllocations();
+		size_t live = held();
 		{
 			ParamManager clone = source;
 			failAllocationAfter(successful);
@@ -312,11 +352,14 @@ TEST(ParamManagerTests, FailedBeenClonedClearsBorrowedPointers) {
 			CHECK(!clone.containsAnyParamCollectionsIncludingExpression());
 			CHECK_EQUAL(0, clone.getExpressionParamSetOffset());
 		}
-		CHECK_EQUAL(live, liveAllocations());
+		CHECK_EQUAL(live, held());
 		checkPatchedLayout(source);
 	}
 }
 
+// Setting a sound's manager up for MIDI frees its patched block and keeps its expression set after the new MIDI
+// collection, and a clone of the result gets its own MIDI collection and expression set. Otherwise a clip changed to a
+// MIDI instrument would leak its old parameters or lose its expression parameters.
 TEST(ParamManagerTests, MIDISetupReplacesPatchedBlockAndPreservesExpression) {
 	ParamManager manager;
 	CHECK(manager.setupWithPatching() == Error::NONE);
@@ -325,11 +368,11 @@ TEST(ParamManagerTests, MIDISetupReplacesPatchedBlockAndPreservesExpression) {
 	auto* expression = manager.getExpressionParamSet();
 	CHECK(manager.setupMIDI() == Error::NONE);
 	CHECK_EQUAL(1, manager.getExpressionParamSetOffset());
-	CHECK_EQUAL(2, liveAllocations());
+	CHECK_EQUAL(2, held());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
 	ParamManager clone;
 	CHECK(clone.cloneParamCollectionsFrom(&manager, true, true) == Error::NONE);
-	CHECK_EQUAL(4, liveAllocations());
+	CHECK_EQUAL(4, held());
 	CHECK(clone.getMIDIParamCollection() != manager.getMIDIParamCollection());
 	CHECK(clone.getExpressionParamSet() != expression);
 }

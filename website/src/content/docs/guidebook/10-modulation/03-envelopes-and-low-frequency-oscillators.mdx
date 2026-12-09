@@ -3,14 +3,12 @@ title: "10.3 Envelopes and Low Frequency Oscillators"
 description: "Envelopes are used to shape the sound typically over one cycle of the envelope."
 sidebar:
   order: 2
-banner:
-  content: "Based on the Deluge Manual – Amadeus Edition (draft). Being updated for community firmware up to C1.3."
 guidebook:
   section: "10.3"
   chapter: 10
   pdfPages: [146, 147]
   printedPages: [140, 141]
-  firmware: "C1.0.0"
+  firmware: "c1.0.0"
   communityEquivalent: null
   mergeStatus: "unreviewed"
 ---
@@ -45,7 +43,7 @@ LFO1 does not retrigger and covers all voices. LFO2 is retriggerable and exists 
   alt="The LFO shapes: sine, triangle, square, saw, sample and hold, random walk and warbler, each plotted as amplitude over time."
 />
 
-## Envelopes 3 and 4 <Badge text="C1.3" variant="tip" />
+## Envelopes 3 and 4 <Badge text="c1.3" variant="tip" />
 
 Synths and kit rows have four envelopes. Envelopes 3 and 4 are freely assignable, like envelope 2: they do nothing
 until you patch them to a destination.
@@ -57,7 +55,7 @@ modulation source pads are layered too: press one twice to choose envelope 3 or 
 See [Layered shortcuts](/guidebook/02-basics/04-menus#layered-shortcuts) and [More
 envelopes](/features/community_features#458---more-envelopes) for the details.
 
-## Envelope modes and curve <Badge text="C1.4" variant="tip" />
+## Envelope modes and curve <Badge text="c1.4" variant="tip" />
 
 Each of the four envelopes has a MODE and a CURVE setting, found in the envelope's menu after attack, decay, sustain and release (on OLED, on the second page). The other settings, their gold knobs and the envelope graph are renamed to match the mode.
 
@@ -82,7 +80,7 @@ TEMPLATE, in the sound's MASTER menu next to SYNTH MODE, sets a sound up for a s
 
 In a kit, hold :key[AffectEntire] while pressing the select encoder to apply a template to every sound row.
 
-## LFOs 3 and 4 <Badge text="C1.3" variant="tip" />
+## LFOs 3 and 4 <Badge text="c1.3" variant="tip" />
 
 There are four LFOs. LFO3 works like LFO1: it is global, so one LFO is shared by all voices and doesn't retrigger.
 LFO4 works like LFO2: each voice has its own, restarting with each note. Each has the same `SHAPE`, `SYNC` and `RATE`
@@ -93,7 +91,7 @@ press it again to switch to LFO3. The LFO2 pads switch between LFO2 and LFO4, an
 pads are layered in the same way when patching. LFO3 and LFO4 are also in the sound menu as `LFO 3` and `LFO 4`.
 See [More LFOs](/features/community_features#459---more-lfos) for the details.
 
-### LFO2 sync <Badge text="C1.2" variant="tip" />
+### LFO2 sync <Badge text="c1.2" variant="tip" />
 
 LFO2 can be synced too, using the LFO2 SYNC shortcut pad or `LFO 2 > SYNC` in the menu. LFO1 syncs to the song's
 grid, so its cycle lines up with the beat whenever notes start. LFO2 syncs relative to each note instead: its cycle
@@ -101,7 +99,7 @@ starts when the note starts and runs at the chosen note value from there. LFO3 s
 [New LFO Synchronization
 Options](/features/community_features#432---new-lfo-synchronization-options) for the details.
 
-### Warble LFO shape <Badge text="C1.3" variant="tip" />
+### Warble LFO shape <Badge text="c1.3" variant="tip" />
 
 `WARBLE` is the randomly drifting wave at the heart of the Warbler mod FX, made available as an LFO shape. Each cycle
 it picks a new random target and glides smoothly towards it, so it gives slow, organic, unpredictable movement,

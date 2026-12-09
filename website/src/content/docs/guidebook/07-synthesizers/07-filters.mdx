@@ -3,14 +3,12 @@ title: "7.7 Filters"
 description: "Deluge has a high-pass and low-pass filter."
 sidebar:
   order: 6
-banner:
-  content: "Based on the Deluge Manual \u2013 Amadeus Edition (draft). Being updated for community firmware up to C1.3."
 guidebook:
   section: "7.7"
   chapter: 7
   pdfPages: [114]
   printedPages: [108]
-  firmware: "C1.0.0"
+  firmware: "c1.0.0"
   communityEquivalent: null
   mergeStatus: "unreviewed"
 ---
@@ -20,7 +18,6 @@ import fig_fig_7_7_1 from "../../../../assets/guidebook/figs/07-synthesizers__07
 import fig_fig_7_7_2 from "../../../../assets/guidebook/figs/07-synthesizers__07-filters--2.svg?raw"
 import fig_fig_7_7_3 from "../../../../assets/guidebook/figs/07-synthesizers__07-filters--3.svg?raw"
 import { Badge } from "@astrojs/starlight/components"
-import Unwritten from "../../../../components/guidebook/Unwritten.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
@@ -105,8 +102,6 @@ MORPH: Adjusts smoothly from a setting of 0 at lowpass through bandpass/ notch t
 
 FILTER ROUTE: Only accessible via the SOUND menu. Adjusts the filter order from HPF to LPF, LPF to HPF, or Filters operate in Parallel.
 
-## FM filters <Badge text="C1.2" variant="tip" />
+## FM filters <Badge text="c1.2" variant="tip" />
 
-{/* TODO(kate): CHANGELOG.mdx: L493 */}
-
-<Unwritten />
+Switching a sound to FM turns both filters OFF. To use them, set the LPF or HPF mode to anything else from the filter menu or with the dB/Oct shortcut. They then work as they do in the other modes. Filters use more processing power, so an FM sound with filters on may play fewer voices. Using the LPG can be a good compromise as it's particularly fast.

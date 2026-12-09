@@ -21,10 +21,10 @@ export const collections = {
               printedPages: z.array(z.number().int()),
               firmware: z.enum([
                 "4.1.0",
-                "C1.0.0",
-                "C1.1.0",
-                "C1.2.0",
-                "C1.3.0",
+                "c1.0.0",
+                "c1.1.0",
+                "c1.2.0",
+                "c1.3.0",
               ]),
               communityEquivalent: z.string().nullable().default(null),
               mergeStatus: z

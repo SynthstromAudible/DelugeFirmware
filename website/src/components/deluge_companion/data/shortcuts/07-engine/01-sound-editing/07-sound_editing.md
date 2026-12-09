@@ -28,3 +28,13 @@ press(SAVE)
 ```
 
 While in the Sound Editor (from clip view), press Save to save the current preset.
+
+# Set maximum voices for a polyphonic sound
+
+#COMMUNITY #SYNTH #KIT
+
+```shortcut
+hold(SHIFT) + press(VOICE_POLYPHONY), hold(SHIFT) + press(VOICE_POLYPHONY), turn(SELECT)
+```
+
+With polyphony set to Polyphonic, hold Shift and press the Polyphony pad twice to open Max Voices. Turn Select to set a limit of 1 to 16 voices, or Off for no limit.

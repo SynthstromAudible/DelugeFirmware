@@ -1281,6 +1281,15 @@ For a detailed description of this feature, please refer to the feature document
   In case of drums, it is like having a Sound row + a Midi row together triggering at the same time. And in case of synths, it is like
   having a Synth clip + a Midi clip together triggering at the same time. This feature is limited to regular MIDI (that is, not for MPE).
 
+### 4.5.11 - Round-Robin Sample Variants <Badge text="c1.4" variant="tip" />
+
+- Each oscillator sample zone in Synth and Kit sound sources can now hold up to 4 sample variants: the primary
+  sample plus up to 3 alternates, played in rotation each time the zone is triggered - the classic
+  multi-sample-per-pad workflow known from MPC-style samplers, useful for removing the "machine gun" effect on
+  repeated drum hits.
+- For a detailed description of this feature, please refer to the feature documentation:
+  [Round-Robin Sample Variants Documentation](/features/round_robin_sample_variants)
+
 ### 4.5.12 - Loop Crossfade <Badge text="c1.4" variant="tip" />
 
 - (#5308) Added a `LOOP XFADE` setting to each sample oscillator, right after `REPEAT MODE`
@@ -1556,8 +1565,7 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
 - `Allow Insecure Develop Sysex Messages (SYSX)` <Badge text="c1.0" variant="tip" />
   - When On, the ability to load firmware over USB is enabled.
 - `Sync Scaling Action (SCAL)` <Badge text="c1.0" variant="tip" />
-  - When set to Fill, it changes the behaviour of the "SYNC-SCALING" button is changed to activate "FILL" mode. The
-    original Sync Scaling button function is moved to "SHIFT" + "SYNC-SCALING".
+  - When set to Fill, hold Sync Scaling to activate Fill mode. To use the button for sync scaling again, change this setting back to Sync Scaling.
 - `Highlight Incoming Notes (HIGH)` <Badge text="c1.0" variant="tip" />
   - When On, In-Key and Isometric Keyboard layouts display incoming MIDI notes with their velocity.
 - `Display Norns Layout (NORN)` <Badge text="c1.0" variant="tip" />
