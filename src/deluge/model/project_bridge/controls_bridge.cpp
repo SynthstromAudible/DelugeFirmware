@@ -58,12 +58,12 @@ deluge::project::ParamTarget controlTargetOf(const deluge::modulation::KnobTarge
 	if (p >= params::UNPATCHED_START) {
 		return deluge::project::engine_target(paramIdOf(unpatchedKind, p - params::UNPATCHED_START).value);
 	}
-	return deluge::project::engine_target(paramIdOf(params::Kind::PATCHED, p).value);
+	return deluge::project::engine_target(paramIdOf(params::Kind::Patched, p).value);
 }
 
 deluge::project::ParamTarget controlTargetOf(const deluge::modulation::KnobTarget& knob, OwnerPlugin owner) {
-	return controlTargetOf(knob, owner == OwnerPlugin::INSTRUMENT ? params::Kind::UNPATCHED_SOUND
-	                                                              : params::Kind::UNPATCHED_GLOBAL);
+	return controlTargetOf(knob, owner == OwnerPlugin::INSTRUMENT ? params::Kind::UnpatchedSound
+	                                                              : params::Kind::UnpatchedGlobal);
 }
 
 std::vector<ControllerMapping> controlsOf(::Sound& sound) {
@@ -71,7 +71,7 @@ std::vector<ControllerMapping> controlsOf(::Sound& sound) {
 	for (uint8_t button = 0; button < kNumModButtons; ++button) {
 		for (uint8_t knob = 0; knob < kNumPhysicalModKnobs; ++knob) {
 			controls.push_back({ModKnobControl{button, knob},
-			                    controlTargetOf(sound.modKnobs[button][knob].target, params::Kind::UNPATCHED_SOUND)});
+			                    controlTargetOf(sound.modKnobs[button][knob].target, params::Kind::UnpatchedSound)});
 		}
 	}
 	return controls;
@@ -193,7 +193,7 @@ deluge::modulation::KnobTarget knobOfControl(deluge::plugin::ParamId target, par
 	if ((target.value & deluge::instruments::classic::kCableDepthFlag) != 0) { // a cable's depth
 		return deluge::modulation::knobTargetOf({cableWordOf(target)});
 	}
-	if (const std::optional<int32_t> patched = runtimeIndexOf(params::Kind::PATCHED, target)) {
+	if (const std::optional<int32_t> patched = runtimeIndexOf(params::Kind::Patched, target)) {
 		return deluge::modulation::knobParam(static_cast<uint32_t>(*patched));
 	}
 	if (const std::optional<int32_t> unpatched = runtimeIndexOf(unpatchedKind, target)) {
@@ -352,8 +352,7 @@ void applyControls(::Sound& sound, const std::vector<ControllerMapping>& control
 	for (const ControllerMapping& mapping : controls) {
 		const ModKnobControl& knob = mapping.control;
 		if (knob.button < kNumModButtons && knob.knob < kNumPhysicalModKnobs) {
-			sound.modKnobs[knob.button][knob.knob].target =
-			    knobOfControl(mapping.target, params::Kind::UNPATCHED_SOUND);
+			sound.modKnobs[knob.button][knob.knob].target = knobOfControl(mapping.target, params::Kind::UnpatchedSound);
 		}
 	}
 }

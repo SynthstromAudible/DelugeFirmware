@@ -19,6 +19,8 @@
 
 #include "cppspec.hpp"
 
+#include "modulation/params/lane_publication.h"
+#include "processing/players/playing_value.h"
 #include "support/spec_main.h"
 
 #include <cstddef>
@@ -333,8 +335,11 @@ describe clip_edits("the clip Edits and their inverses", ${
 		Context ctx{*f.song, f.song->project};
 		const ParamSet* params = f.clip->paramManager.getUnpatchedParamSet();
 		constexpr int32_t kVolume = 123456789; // not the default: one the clip's own params hold
-		f.clip->paramManager.getUnpatchedParamSet()->params[deluge::modulation::params::UNPATCHED_VOLUME].setPlayed(
-		    kVolume);
+		UnpatchedParamSet& unpatched = *f.clip->paramManager.getUnpatchedParamSet();
+		unpatched.params[deluge::modulation::params::UNPATCHED_VOLUME].setBase(
+		    *unpatched.docForParam(deluge::modulation::params::UNPATCHED_VOLUME), kVolume);
+		deluge::modulation::markLanesChanged(unpatched); // the render plays it from its next publish, as an edit's
+		deluge::modulation::publishDirtyLanes(true);
 		const int32_t volume = kVolume;
 		SetClipTrack move{ClipId{f.clip->id()}, track_of(*other)};
 		Inverse undo = applied(ctx, move);
@@ -345,7 +350,8 @@ describe clip_edits("the clip Edits and their inverses", ${
 		expect(f.clip->output).to_equal(static_cast<Output*>(f.output));
 		expect(f.song->project.topology.track_of(ClipId{f.clip->id()})).to_equal(std::optional{track_of(*f.output)});
 		expect(static_cast<const ParamSet*>(f.clip->paramManager.getUnpatchedParamSet())).to_equal(params);
-		expect(f.clip->paramManager.getUnpatchedParamSet()->getValue(deluge::modulation::params::UNPATCHED_VOLUME))
+		expect(deluge::players::shownValue(*f.clip->paramManager.getUnpatchedParamSet(),
+		                                   deluge::modulation::params::UNPATCHED_VOLUME))
 		    .to_equal(volume);
 	});
 

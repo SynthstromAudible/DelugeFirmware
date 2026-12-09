@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "processing/players/param_reads.h"
+
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/curves/param_curve.h"
@@ -55,52 +57,71 @@ class TrackChannel;
 
 /// @brief A host chain's filter params for one block: each filter's final values from its unpatched params, the
 /// params' own values, and whether the CPU allows the drive ladder to oversample.
-/// @param unpatched The owner's unpatched param set.
+/// @param reads The owner's params as the render plays them.
 /// @param conversions The owner's remembered conversions.
 /// @return The block's filter params.
-[[nodiscard]] effects::FilterParams chainFilterParams(UnpatchedParamSet& unpatched, ChainConversions& conversions);
+[[nodiscard]] effects::FilterParams chainFilterParams(const players::ParamReads& reads, ChainConversions& conversions);
 
 /// @brief The mod FX, EQ and delay inputs a host chain reads from its unpatched params: the type in effect (NONE in its
 /// soft off), the rate and depth finals and the knobs.
 /// @param binding The chain's effects binding, whose render copy of its settings and view it reads.
 /// @param activeType The mod FX type in effect this block (see activeModFXType).
-/// @param paramManager The owner's param manager.
+/// @param reads The owner's params as the render plays them.
 /// @param delay The block's delay working state, set up on the owner's chain's delay.
 /// @param grainSend The granular's reverb send.
 /// @param conversions The owner's remembered conversions.
 /// @return The block's mod FX, EQ and delay inputs.
 [[nodiscard]] effects::FxInputs hostFxInputs(const EffectsBinding& binding, ModFXType activeType,
-                                             ParamManager& paramManager, const effects::Delay::State& delay,
+                                             const players::ParamReads& reads, const effects::Delay::State& delay,
                                              dsp::Q<31> grainSend, ChainConversions& conversions);
+/// @brief As hostFxInputs() with reads, on a manager's params.
+[[nodiscard]] inline effects::FxInputs hostFxInputs(const EffectsBinding& binding, ModFXType activeType,
+                                                    ParamManager& paramManager, const effects::Delay::State& delay,
+                                                    dsp::Q<31> grainSend, ChainConversions& conversions) {
+	return hostFxInputs(binding, activeType, players::ManagerReads{paramManager}, delay, grainSend, conversions);
+}
 
 /// @brief The mod FX type a host chain runs this block: NONE while its selected mod FX knob is at its minimum (the soft
 /// off), else its setting.
 /// @param binding The chain's effects binding, whose render copy of its settings and view it reads.
-/// @param paramManager The owner's param manager.
+/// @param reads The owner's params as the render plays them.
 /// @return The mod FX type in effect.
-[[nodiscard]] ModFXType activeModFXType(const EffectsBinding& binding, ParamManager& paramManager);
+[[nodiscard]] ModFXType activeModFXType(const EffectsBinding& binding, const players::ParamReads& reads);
+/// @brief As activeModFXType() with reads, on a manager's params.
+[[nodiscard]] inline ModFXType activeModFXType(const EffectsBinding& binding, ParamManager& paramManager) {
+	return activeModFXType(binding, players::ManagerReads{paramManager});
+}
 
 /// @brief A host chain's delay working state for one block, from its unpatched params, set up on @p delay.
-/// @param paramManager The owner's param manager.
+/// @param reads The owner's params as the render plays them.
 /// @param delay The chain's delay.
 /// @param settings The delay's settings, from the chain's render copy.
 /// @param shouldLimitDelayFeedback Whether the feedback is capped below self-oscillation.
 /// @param soundComingIn Whether the content rendered last block: the delay starts or stops on it.
 /// @param conversions The owner's remembered conversions.
 /// @return The block's delay working state.
-[[nodiscard]] effects::Delay::State delayWorkingState(ParamManager& paramManager, effects::Delay& delay,
+[[nodiscard]] effects::Delay::State delayWorkingState(const players::ParamReads& reads, effects::Delay& delay,
                                                       const effects::DelayState& settings,
                                                       bool shouldLimitDelayFeedback, bool soundComingIn,
                                                       ChainConversions& conversions);
+/// @brief As delayWorkingState() with reads, on a manager's params.
+[[nodiscard]] inline effects::Delay::State delayWorkingState(ParamManager& paramManager, effects::Delay& delay,
+                                                             const effects::DelayState& settings,
+                                                             bool shouldLimitDelayFeedback, bool soundComingIn,
+                                                             ChainConversions& conversions) {
+	return delayWorkingState(players::ManagerReads{paramManager}, delay, settings, shouldLimitDelayFeedback,
+	                         soundComingIn, conversions);
+}
 
 /// @brief A track chain's sidechain volume param as a patch cable's depth.
-/// @param paramManager The owner's param manager.
+/// @param reads The owner's params as the render plays them.
 /// @return The depth: the knob plus one.
-[[nodiscard]] dsp::Q<29> sidechainDepth(ParamManager& paramManager);
+[[nodiscard]] dsp::Q<29> sidechainDepth(const players::ParamReads& reads);
 
 /// @brief A kit's or an audio track's chain inputs for one block, from its unpatched params.
 /// @param channel The kit's or audio track's channel.
-/// @param paramManager The owner's param manager.
+/// @param reads The owner's params as the render plays them.
+/// @param paramManager The owner's param manager, whose stutter-rate conversions the stutter reads.
 /// @param volumeAdjustment The output's volume, as the drums are rendered at (volume_from_knob).
 /// @param reverbAmountAdjust The song's reverb send scaling for this output, Q31.
 /// @param sideChainHitPending The sidechain hit pending this block, Q31; 0 for none.
@@ -108,9 +129,9 @@ class TrackChannel;
 /// @param outputType KIT or AUDIO; selects the volume headroom factor applied after the filters.
 /// @param conversions The channel's remembered conversions.
 /// @return The block's track-chain inputs.
-[[nodiscard]] effects::TrackChainInputs trackChainInputs(const TrackChannel& channel, ParamManager& paramManager,
-                                                         dsp::Q<27> volumeAdjustment, int32_t reverbAmountAdjust,
-                                                         int32_t sideChainHitPending,
+[[nodiscard]] effects::TrackChainInputs trackChainInputs(const TrackChannel& channel, const players::ParamReads& reads,
+                                                         ParamManager& paramManager, dsp::Q<27> volumeAdjustment,
+                                                         int32_t reverbAmountAdjust, int32_t sideChainHitPending,
                                                          const effects::Delay::State& delay, OutputType outputType,
                                                          ChainConversions& conversions);
 

@@ -12,15 +12,26 @@ deluge_specs_driver(bench_specs TREES host arm NEON
     ${_app}/bench/compressor_cases.cpp
     ${_app}/bench/float_filter_cases.cpp
     ${_app}/bench/float_voice_cases.cpp
+    ${_app}/bench/float_warp_cases.cpp
+    ${_app}/bench/float_wavetable_cases.cpp
+    ${_app}/bench/float_pool_cases.cpp
+    ${_app}/bench/physical_cases.cpp
+    ${_app}/bench/macro_cases.cpp
+    ${_app}/bench/layered_drum_cases.cpp
+    ${_app}/bench/analog_drum_cases.cpp
+    ${_app}/bench/wfm_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/mod_fx_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/granular_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/stutter_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/pitch_shift_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/reverb_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/dx7_cases_host.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/fm_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/mod_matrix_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/va_shape_cases_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/fft_cases_host.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/float_instrument_cases_host.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/heaps_host.cpp
     ${CMAKE_CURRENT_LIST_DIR}/chain_cases_host.cpp
   LIBRARIES deluge_dsp_fixed deluge_dsp_float deluge_test_dsp_closure
   INCLUDES ${_app} ${DELUGE_REPO_ROOT}/src)

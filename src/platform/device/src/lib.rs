@@ -136,8 +136,8 @@ mod services;
 /// The emulator's panel, plugged into deluge-bsp's host-panel hook.
 #[cfg(feature = "sim")]
 mod sim_panel;
-#[cfg(any(test, feature = "sim"))]
-mod sim_version;
+// `deluge_build_identity()` is this crate's export: linked in by name, whatever build references nothing else in it.
+use deluge_platform_build_identity as _;
 pub mod tier;
 pub mod tier_meter;
 pub mod work_cycles;

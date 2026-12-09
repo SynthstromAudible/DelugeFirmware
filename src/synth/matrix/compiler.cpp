@@ -88,7 +88,7 @@ uint8_t compile_cables(const RoutingBuild& routing, const RoutedDestination& rou
 		tables.range[cable] =
 		    (depth || routed_cable.range_index < 0) ? kNoRange : static_cast<uint8_t>(routed_cable.range_index);
 		tables.mode[cable] =
-		    dest.chain == ChainKind::ADD ? depth_mode_of(routed_cable.source, param) : DepthMode::PLAIN;
+		    dest.chain == ChainKind::Add ? depth_mode_of(routed_cable.source, param) : DepthMode::Plain;
 	}
 	return cable;
 }
@@ -131,10 +131,10 @@ void compile_scope(const RoutingBuild& routing, int32_t g, Carver& carve, ScopeV
 		Destination& dest = destinations[d];
 		dest.first_cable = cable;
 		dest.num_cables = routed.end_cable - routed.first_cable;
-		dest.chain = depth ? ChainKind::DEPTH : chain_of(param);
+		dest.chain = depth ? ChainKind::Depth : chain_of(param);
 		dest.curve = depth ? CurveKind::LINEAR : curve_of(param);
 		dest.param = depth ? num_depth++ : static_cast<uint8_t>(param);
-		dest.wave_index_double = !depth && dest.chain == ChainKind::ADD && is_wave_index(param);
+		dest.wave_index_double = !depth && dest.chain == ChainKind::Add && is_wave_index(param);
 		dest.sources = routed.sources;
 		if (!depth) {
 			const auto bit = static_cast<uint32_t>(param - first_param);

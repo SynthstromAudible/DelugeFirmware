@@ -23,17 +23,17 @@ namespace deluge::synth {
 // exhaustive over the closed va_shape::Wave — no default, so -Wswitch flags any future wave that isn't handled.
 VirtualAnalogSource::Shape VirtualAnalogSource::make_shape(va_shape::Wave wave, deluge::dsp::Phasor seed) {
 	switch (wave) {
-	case va_shape::Wave::SINE:
+	case va_shape::Wave::Sine:
 		return va_shape::Sine{seed};
-	case va_shape::Wave::TRIANGLE:
+	case va_shape::Wave::Triangle:
 		return va_shape::Triangle{seed};
-	case va_shape::Wave::SQUARE:
+	case va_shape::Wave::Square:
 		return va_shape::Square{seed};
-	case va_shape::Wave::SAW:
+	case va_shape::Wave::Saw:
 		return va_shape::Saw{seed};
-	case va_shape::Wave::ANALOG_SAW:
+	case va_shape::Wave::AnalogSaw:
 		return va_shape::AnalogSaw{seed};
-	case va_shape::Wave::ANALOG_SQUARE:
+	case va_shape::Wave::AnalogSquare:
 		return va_shape::AnalogSquare{seed};
 	}
 	return va_shape::Sine{seed}; // unreachable: Wave is closed (the switch above is exhaustive).

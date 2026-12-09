@@ -46,11 +46,6 @@ public:
 	/// @param other The collection to copy.
 	MIDIParamCollection(MIDIParamCollection const& other);
 	~MIDIParamCollection() override;
-	/// to avoid spamming midi we interpolate in ticks instead of in samples like internal synths. This is mostly
-	/// unnoticeable but limits the amount of data sent
-	void tickTicks(int32_t numSamples, ModelStackWithParamCollection* modelStack) override;
-
-	void tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) override {};
 	void setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) override;
 	void playbackHasEnded(ModelStackWithParamCollection* modelStack) override {}
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
@@ -58,8 +53,6 @@ public:
 	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
 	                  bool maySetupPatching) override;
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount, int32_t effectiveLength) override;
-	void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,
-	                       bool didPingpong, bool mayInterpolate) override;
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
 	Error makeInterpolatedCCsGoodAgain(int32_t clipLength);
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) override;
@@ -72,16 +65,14 @@ public:
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength = 0) const override;
 	void stripAutomation() override;
 	void flattenReverseAutomation(int32_t reverseDirectionWithLength) override;
-	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
-	                                  bool automatedBefore, bool automatedNow) override;
+	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::CCS; }
 	bool mayParamInterpolate(int32_t paramId) override;
 	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;
-	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) override;
 
 	void writeToFile(Serializer& writer);
 	int32_t moveAutomationToDifferentCC(int32_t oldCC, int32_t newCC, ModelStackWithParamCollection* modelStack);
 
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::MIDI; }
+	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Midi; }
 
 	MIDIParamVector params;
 
@@ -116,8 +107,9 @@ public:
 	deluge::project::DocAutoParam* docParamForId(int32_t paramId) override;
 	/// @copydoc ParamCollection::findDocParamForKey
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t paramId) override;
-	/// @copydoc ParamCollection::forEachLane
-	void forEachLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;
+	/// @copydoc ParamCollection::forEachStoredLane
+	void
+	forEachStoredLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;
 	/// @copydoc ParamCollection::forEachAppendedKey
 	void forEachAppendedKey(ParamCollection& other, const ParamCollectionSummary& otherSummary,
 	                        deluge::base::function_ref<void(int32_t)> visit) override;
@@ -131,8 +123,8 @@ private:
 	/// this engine collection. See bindDomMidiExternal().
 	std::vector<deluge::project::DocMidiParam>* domMidiRef_ = nullptr;
 
-	/// @brief The tree entry for @p cc in the bound external store, created (growable; the AutoParam is a pure
-	///        cursor holding no pointer into the store) if this is a runtime-learned CC not yet mirrored.
+	/// @brief The tree entry for @p cc in the bound external store, created (growable; the AutoParam holds no
+	///        state, so no pointer into the store) if this is a runtime-learned CC not yet mirrored.
 	/// @pre domMidiRef_ != nullptr.
 	/// @param cc The CC number.
 	/// @return The entry.

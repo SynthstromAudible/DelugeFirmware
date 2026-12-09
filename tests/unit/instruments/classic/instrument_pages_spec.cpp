@@ -40,11 +40,11 @@ Knobs with_pair(Knobs base, size_t button, plugin::ParamId lower, plugin::ParamI
 const Knobs kFm = with_pair(device_knobs(), 1, ip::kModulator2Volume, ip::kModulator1Volume);
 
 Knobs into_fm(const Knobs& knobs) {
-	return instruments::classic::remap_for_mode(SynthMode::SUBTRACTIVE, SynthMode::FM, knobs);
+	return instruments::classic::remap_for_mode(SynthMode::Subtractive, SynthMode::Fm, knobs);
 }
 
 Knobs out_of_fm(const Knobs& knobs) {
-	return instruments::classic::remap_for_mode(SynthMode::FM, SynthMode::SUBTRACTIVE, knobs);
+	return instruments::classic::remap_for_mode(SynthMode::Fm, SynthMode::Subtractive, knobs);
 }
 
 } // namespace
@@ -66,32 +66,32 @@ describe instrument_pages("the Deluge instrument's pages", ${
 		    .to_equal(effects::setting::kDelaySyncLevel);
 	});
 	it("steps a filter's mode from its resonance", _{
-		expect(instruments::classic::slot_for(ip::kLpfResonance, {}).press).to_equal(plugin::PressAction::STEP_SETTING);
+		expect(instruments::classic::slot_for(ip::kLpfResonance, {}).press).to_equal(plugin::PressAction::StepSetting);
 		expect(*instruments::classic::slot_for(ip::kLpfResonance, {}).press_param).to_equal(effects::setting::kLpfMode);
 		expect(*instruments::classic::slot_for(ip::kHpfResonance, {}).press_param).to_equal(effects::setting::kHpfMode);
 	});
 	it("moves to the next reverb preset from the reverb amount", _{
-		expect(instruments::classic::slot_for(ip::kReverbAmount, {}).press).to_equal(plugin::PressAction::REVERB_PRESET);
+		expect(instruments::classic::slot_for(ip::kReverbAmount, {}).press).to_equal(plugin::PressAction::ReverbPreset);
 	});
 	it("cycles the filter page from each filter's frequency knob and the treble, but not in FM", _{
 		for (const plugin::ParamId id : {ip::kLpfFrequency, ip::kHpfFrequency, ip::kTreble}) {
-			expect(instruments::classic::slot_for(id, {}).press).to_equal(plugin::PressAction::NEXT_PAGE);
-			expect(instruments::classic::slot_for(id, {.fm = true}).press).to_equal(plugin::PressAction::NONE);
+			expect(instruments::classic::slot_for(id, {}).press).to_equal(plugin::PressAction::NextPage);
+			expect(instruments::classic::slot_for(id, {.fm = true}).press).to_equal(plugin::PressAction::None);
 		}
 	});
 	it("holds the stutter from the stutter rate", _{
-		expect(instruments::classic::slot_for(ip::kStutterRate, {}).press).to_equal(plugin::PressAction::HOLD_STUTTER);
+		expect(instruments::classic::slot_for(ip::kStutterRate, {}).press).to_equal(plugin::PressAction::HoldStutter);
 	});
 	it("names a cable's depth, a patched param and an unpatched one by their ids", _{
-		const auto depth = instruments::classic::cable_depth_id(instruments::classic::PatchSource::SIDECHAIN, ip::kVolumePostReverbSend);
+		const auto depth = instruments::classic::cable_depth_id(instruments::classic::PatchSource::Sidechain, ip::kVolumePostReverbSend);
 		expect(*instruments::classic::slot_for(*depth, {}).param).to_equal(*depth);
-		expect(instruments::classic::slot_for(*depth, {}).press).to_equal(plugin::PressAction::STEP_SETTING);
+		expect(instruments::classic::slot_for(*depth, {}).press).to_equal(plugin::PressAction::StepSetting);
 		expect(*instruments::classic::slot_for(ip::kPan, {}).param).to_equal(ip::kPan);
 		expect(*instruments::classic::slot_for(ip::kBitcrushAmount, {}).param).to_equal(ip::kBitcrushAmount);
 	});
 	it("pins every default knob: the lower and upper param of each mod button", _{
-		const auto sidechain = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::SIDECHAIN, ip::kVolumePostReverbSend);
-		const auto lfo_pitch = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LFO_GLOBAL_1, ip::kPitch);
+		const auto sidechain = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::Sidechain, ip::kVolumePostReverbSend);
+		const auto lfo_pitch = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LfoGlobal1, ip::kPitch);
 		const plugin::ParamId expected[8][2] = {
 			{ip::kPan, ip::kVolumePostFX},
 			{ip::kLpfResonance, ip::kLpfFrequency},
@@ -126,7 +126,7 @@ describe instrument_pages("the Deluge instrument's pages", ${
 		expect(*instruments::classic::kSamplePages[6].slots[1].param).to_equal(ip::kStutterRate);
 	});
 	it("gives oscillator 1's wavetable claim its wave index on the upper knob and the LFO's depth on it below", _{
-		const auto lfo_depth = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LFO_LOCAL_1, ip::kOscAWavetablePosition);
+		const auto lfo_depth = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LfoLocal1, ip::kOscAWavetablePosition);
 		const Knobs got = instruments::classic::wavetable_claimed(device_knobs(), 0);
 		expect(got[7]).to_equal(instruments::classic::KnobPair{.lower = lfo_depth, .upper = ip::kOscAWavetablePosition});
 		for (size_t button = 0; button < 7; button++) {
@@ -151,7 +151,7 @@ describe instrument_pages("the Deluge instrument's pages", ${
 		expect(instruments::classic::wavetable_released(two, 1)).to_equal(device_knobs());
 	});
 	it("releases a knob on a cable's depth to its oscillator's wave index, and no other oscillator's", _{
-		const auto depth = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LFO_LOCAL_1, ip::kOscBWavetablePosition);
+		const auto depth = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LfoLocal1, ip::kOscBWavetablePosition);
 		const Knobs held = with_pair(device_knobs(), 7, depth, ip::kOscAWavetablePosition);
 		const Knobs got = instruments::classic::wavetable_released(held, 1);
 		expect(got[7])
@@ -160,7 +160,7 @@ describe instrument_pages("the Deluge instrument's pages", ${
 		    .to_equal(instruments::classic::KnobPair{.lower = depth, .upper = ip::kSampleRateReduction});
 	});
 	it("releases an upper knob on a cable's depth to its oscillator's wave index, and not the lower knob beside it", _{
-		const auto depth = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LFO_LOCAL_1, ip::kOscAWavetablePosition);
+		const auto depth = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LfoLocal1, ip::kOscAWavetablePosition);
 		const Knobs held = with_pair(device_knobs(), 7, ip::kOscBWavetablePosition, depth);
 		expect(instruments::classic::wavetable_released(held, 0)[7])
 		    .to_equal(instruments::classic::KnobPair{.lower = ip::kOscBWavetablePosition, .upper = ip::kSampleRateReduction});
@@ -168,7 +168,7 @@ describe instrument_pages("the Deluge instrument's pages", ${
 		    .to_equal(instruments::classic::KnobPair{.lower = ip::kBitcrushAmount, .upper = depth});
 	});
 	it("gives oscillator 2's claim its wave index over a lower knob already on oscillator 1's LFO depth", _{
-		const auto depth = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LFO_LOCAL_1, ip::kOscAWavetablePosition);
+		const auto depth = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LfoLocal1, ip::kOscAWavetablePosition);
 		const Knobs held = with_pair(device_knobs(), 7, depth, ip::kOscAWavetablePosition);
 		expect(instruments::classic::wavetable_claimed(held, 1)[7])
 		    .to_equal(instruments::classic::KnobPair{.lower = ip::kOscBWavetablePosition, .upper = ip::kOscAWavetablePosition});
@@ -224,10 +224,10 @@ describe instrument_pages("the Deluge instrument's pages", ${
 	it("decorates a param as slot_for does, reading FM from the owner's state and alt delay from the context", _{
 		const auto& record = instruments::classic::kRemoteControls;
 		const auto fm = plugin::StateHandle::of<instruments::classic::DelugeSynth>(
-		    instruments::classic::switch_engine(instruments::classic::SoundState{}, instruments::classic::SynthMode::FM));
+		    instruments::classic::switch_engine(instruments::classic::SoundState{}, instruments::classic::SynthMode::Fm));
 		const auto subtractive = plugin::StateHandle::of<instruments::classic::DelugeSynth>({});
-		const auto lfo_pitch = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LFO_GLOBAL_1, ip::kPitch);
-		const auto sidechain = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::SIDECHAIN, ip::kVolumePostReverbSend);
+		const auto lfo_pitch = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LfoGlobal1, ip::kPitch);
+		const auto sidechain = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::Sidechain, ip::kVolumePostReverbSend);
 		const plugin::ParamId params[] = {ip::kPan,           ip::kLpfFrequency,  ip::kHpfFrequency,
 		                                  ip::kTreble,        ip::kLpfResonance,  ip::kHpfResonance,
 		                                  ip::kDelayRate,     ip::kDelayFeedback, ip::kReverbAmount,
@@ -268,7 +268,7 @@ describe instrument_pages("the Deluge instrument's pages", ${
 			expect(into_fm(on_7)).to_equal(with_pair(kFm, 7, ip::kModulator2Volume, ip::kModulator1Volume));
 		});
 		it("passes over a button with a cable's depth on it, though the cable's param would match", _{
-			const auto depth = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LFO_LOCAL_1, ip::kLpfResonance);
+			const auto depth = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LfoLocal1, ip::kLpfResonance);
 			const Knobs cable = with_pair(device_knobs(), 1, depth, ip::kLpfFrequency);
 			expect(into_fm(cable)).to_equal(cable);
 		});
@@ -279,27 +279,27 @@ describe instrument_pages("the Deluge instrument's pages", ${
 		it("changes nothing staying in FM, staying out of it, or between subtractive and ring modulation", _{
 			const Knobs learned = with_pair(kFm, 3, ip::kModulator2Volume, ip::kModulator1Volume);
 			for (const Knobs& knobs : {device_knobs(), learned}) {
-				expect(instruments::classic::remap_for_mode(SynthMode::FM, SynthMode::FM, knobs)).to_equal(knobs);
-				expect(instruments::classic::remap_for_mode(SynthMode::SUBTRACTIVE, SynthMode::RINGMOD, knobs)).to_equal(knobs);
-				expect(instruments::classic::remap_for_mode(SynthMode::RINGMOD, SynthMode::SUBTRACTIVE, knobs)).to_equal(knobs);
+				expect(instruments::classic::remap_for_mode(SynthMode::Fm, SynthMode::Fm, knobs)).to_equal(knobs);
+				expect(instruments::classic::remap_for_mode(SynthMode::Subtractive, SynthMode::Ringmod, knobs)).to_equal(knobs);
+				expect(instruments::classic::remap_for_mode(SynthMode::Ringmod, SynthMode::Subtractive, knobs)).to_equal(knobs);
 			}
 		});
 		it("moves oscillator A's volume, pulse width and pitch knobs onto the DX7's own into DX7 mode, and back", _{
-			const auto depth = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LFO_GLOBAL_1, ip::kOscAVolume);
+			const auto depth = *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LfoGlobal1, ip::kOscAVolume);
 			const Knobs osc = with_pair(with_pair(device_knobs(), 2, ip::kOscAVolume, ip::kOscAPhaseWidth), 3, ip::kOscAPitch, depth);
 			const Knobs dx7 = with_pair(with_pair(device_knobs(), 2, ip::kDx7Level, ip::kDx7AmpMod), 3, ip::kDx7Pitch,
-			                            *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LFO_GLOBAL_1, ip::kDx7Level));
-			expect(instruments::classic::remap_for_mode(SynthMode::SUBTRACTIVE, SynthMode::DX7, osc)).to_equal(dx7);
-			expect(instruments::classic::remap_for_mode(SynthMode::DX7, SynthMode::SUBTRACTIVE, dx7)).to_equal(osc);
+			                            *instruments::classic::cable_depth_id(instruments::classic::PatchSource::LfoGlobal1, ip::kDx7Level));
+			expect(instruments::classic::remap_for_mode(SynthMode::Subtractive, SynthMode::Dx7, osc)).to_equal(dx7);
+			expect(instruments::classic::remap_for_mode(SynthMode::Dx7, SynthMode::Subtractive, dx7)).to_equal(osc);
 			// A knob on a parked param with no DX7 counterpart stays (it turns nothing while parked)
 			const Knobs osc_b = with_pair(device_knobs(), 2, ip::kOscBVolume, ip::kOscAVolume);
-			expect(instruments::classic::remap_for_mode(SynthMode::SUBTRACTIVE, SynthMode::DX7, osc_b))
+			expect(instruments::classic::remap_for_mode(SynthMode::Subtractive, SynthMode::Dx7, osc_b))
 			    .to_equal(with_pair(device_knobs(), 2, ip::kOscBVolume, ip::kDx7Level));
-			expect(instruments::classic::remap_for_mode(SynthMode::SUBTRACTIVE, SynthMode::DX7, device_knobs())).to_equal(device_knobs());
+			expect(instruments::classic::remap_for_mode(SynthMode::Subtractive, SynthMode::Dx7, device_knobs())).to_equal(device_knobs());
 		});
 		it("goes into FM from ring modulation and out to it as from and to subtractive", _{
-			expect(instruments::classic::remap_for_mode(SynthMode::RINGMOD, SynthMode::FM, device_knobs())).to_equal(kFm);
-			expect(instruments::classic::remap_for_mode(SynthMode::FM, SynthMode::RINGMOD, kFm)).to_equal(device_knobs());
+			expect(instruments::classic::remap_for_mode(SynthMode::Ringmod, SynthMode::Fm, device_knobs())).to_equal(kFm);
+			expect(instruments::classic::remap_for_mode(SynthMode::Fm, SynthMode::Ringmod, kFm)).to_equal(device_knobs());
 		});
 	});
 });

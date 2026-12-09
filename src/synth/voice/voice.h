@@ -30,7 +30,7 @@
 #include "synth/modulation/envelope.h"
 #include "synth/modulation/lfo.h"
 #include "synth/modulation/param_plane.h"
-#include "synth/modulation/patch_routing.h" // GLOBALITY_*
+#include "synth/modulation/patch_routing.h" // Globality*
 #include "synth/voice/block_values.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison_part.h"
@@ -104,9 +104,9 @@ public:
 	void expression_event_immediate(int32_t monophonic_value, int32_t voice_level_value, int32_t s);
 	bool has_release_stage();
 	/// @brief Whether the amplitude envelope is releasing, or past its release.
-	[[nodiscard]] bool releasing() const { return envelopes_[0].stage() >= Envelope::Stage::RELEASE; }
+	[[nodiscard]] bool releasing() const { return envelopes_[0].stage() >= Envelope::Stage::Release; }
 	/// @brief Whether the amplitude envelope is in its fast release.
-	[[nodiscard]] bool fast_releasing() const { return envelopes_[0].stage() == Envelope::Stage::FAST_RELEASE; }
+	[[nodiscard]] bool fast_releasing() const { return envelopes_[0].stage() == Envelope::Stage::FastRelease; }
 	/// @brief Each envelope's output level now, for a re-triggered note to resume from.
 	/// @return The levels, by envelope.
 	[[nodiscard]] std::array<dsp::Q<31>, kNumEnvelopes> envelope_levels() const {
@@ -156,7 +156,7 @@ public:
 	/// Already fading at (or faster than) the soft-cull rate. Cull victim selection and the voice limit
 	/// must treat such a voice as already gone, or it soaks up culls meant for live voices (issue #4721).
 	[[nodiscard]] bool is_cull_fading() const {
-		return envelopes_[0].stage() >= Envelope::Stage::FAST_RELEASE
+		return envelopes_[0].stage() >= Envelope::Stage::FastRelease
 		       && envelopes_[0].fast_release_rate() >= kSoftCullIncrement;
 	}
 
@@ -175,7 +175,7 @@ private:
 	using Evaluator = matrix::Evaluator<matrix::MatrixFixed>;
 	/// The voice's patching pass over its param plane: the local params from every source.
 	[[nodiscard]] matrix::ScopePass matrix_pass() {
-		return {.scope = GLOBALITY_LOCAL, .sources = params_.source_values, .final_values = params_.param_final_values};
+		return {.scope = GlobalityLocal, .sources = params_.source_values, .final_values = params_.param_final_values};
 	}
 
 	// The per-voice modulation data plane: the *local* param final values (specific to this Voice) plus the patch

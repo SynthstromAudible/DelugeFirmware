@@ -112,8 +112,8 @@ Topology read_topology(::Song& song, Topology& ids) {
 void refresh_topology(::Song& song) {
 	Topology& records = song.project.topology;
 	Topology read = read_topology(song, records);
-	// The clip lists are the records' own. A clip's track is still read from its output, since device replace and the
-	// arranger's drag of an audio instance move a clip to another output without an Edit.
+	// The clip lists are the records' own. A clip's track is still read from its output, since device replace moves a
+	// clip to another output without an Edit (the arranger's audio drag is `SetClipTrack`).
 	read.session_clips = records.session_clips;
 	read.arrangement_only_clips = records.arrangement_only_clips;
 	decltype(read.clips) clips;

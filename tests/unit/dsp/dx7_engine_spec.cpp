@@ -106,7 +106,7 @@ int32_t dummy_patch = 0;
 /// The DX7 engine's setup: the DX7's level full, its amplitude modulation and pitch adjust at their middle, as the
 /// rig's oscillator A.
 NoteSetup dx7_setup() {
-	NoteSetup setup = note_setup(OscType::DX7);
+	NoteSetup setup = note_setup(OscType::Dx7);
 	setup.dx7 = {.patch = &dummy_patch, .ever_active = true};
 	setup.initial_patching.preset_values[params::LOCAL_DX7_LEVEL] = deluge::dsp::Q<31>::from_raw(kMax);
 	return setup;
@@ -121,7 +121,7 @@ Played play(SynthMode mode, const NoteSetup& setup, const std::function<void(Ren
 	quieter.initial_patching.preset_values[params::LOCAL_DX7_LEVEL] = deluge::dsp::Q<31>::from_raw(0x40000000);
 	DxRig dx;
 	Rig& rig = *dx.rig;
-	RenderConfig cfg = config(mode, OscType::DX7);
+	RenderConfig cfg = config(mode, OscType::Dx7);
 	shape(cfg);
 	cfg.values.dx7_active_currently = cfg.values.source_active_currently[0];
 	rig.voice.randomize_osc_phases(cfg.sound, rig.noise);
@@ -177,7 +177,7 @@ std::string fingerprint(const Played& played) {
 std::string pinned_difference(std::string_view pin, const NoteSetup& setup,
                               const std::function<void(RenderConfig&)>& shape, bool patch_change = false,
                               bool level_change = false) {
-	const Played dx7 = play(SynthMode::DX7, setup, shape, patch_change, level_change);
+	const Played dx7 = play(SynthMode::Dx7, setup, shape, patch_change, level_change);
 	if (dx7.calls.size() <= 8) {
 		return "the DX7 barely played";
 	}
@@ -232,7 +232,7 @@ describe dx7_engine_spec_body("the DX7 engine", ${
 	it("plays no noise source: a DX7 with the noise up plays as the subtractive DX7 without it", _{
 		NoteSetup noisy = dx7_setup();
 		noisy.initial_patching.preset_values[params::LOCAL_NOISE_VOLUME] = deluge::dsp::Q<31>::from_raw(0x20000000);
-		const Played dx7 = play(SynthMode::DX7, noisy,
+		const Played dx7 = play(SynthMode::Dx7, noisy,
 		                        [](RenderConfig& cfg) { cfg.values.noise_volume_contains_something = true; });
 		expect(fingerprint(dx7)).to_equal(std::string{kFreeRunning});
 	});
@@ -240,15 +240,15 @@ describe dx7_engine_spec_body("the DX7 engine", ${
 	it("reads its pitch from its own setup, not osc 1's", _{
 		NoteSetup up = dx7_setup();
 		up.dx7.transpose = 7;
-		const Played transposed = play(SynthMode::DX7, up, as_is);
-		const Played plain = play(SynthMode::DX7, dx7_setup(), as_is);
+		const Played transposed = play(SynthMode::Dx7, up, as_is);
+		const Played plain = play(SynthMode::Dx7, dx7_setup(), as_is);
 		expect(transposed.calls == plain.calls).to_equal(false);
 	});
 
 	it("plays at its own level, whatever oscillator A's volume", _{
 		NoteSetup osc_a_silent = dx7_setup();
 		osc_a_silent.initial_patching.preset_values[params::LOCAL_OSC_A_VOLUME] = deluge::dsp::Q<31>::from_raw(kMin);
-		expect(fingerprint(play(SynthMode::DX7, osc_a_silent, as_is))).to_equal(std::string{kFreeRunning});
+		expect(fingerprint(play(SynthMode::Dx7, osc_a_silent, as_is))).to_equal(std::string{kFreeRunning});
 	});
 
 	it("never sounds osc 2, whatever its setup", _{
@@ -259,7 +259,7 @@ describe dx7_engine_spec_body("the DX7 engine", ${
 			cfg.values.source_ever_active = {true, true};
 			cfg.values.source_active_currently = {true, true};
 		};
-		const Played dx7 = play(SynthMode::DX7, with_osc2, osc2_on);
+		const Played dx7 = play(SynthMode::Dx7, with_osc2, osc2_on);
 		expect(fingerprint(dx7)).to_equal(std::string{kFreeRunning});
 	});
 });

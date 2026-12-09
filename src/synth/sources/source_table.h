@@ -65,7 +65,7 @@ struct SampleKind {
 	static constexpr bool kOwnsNote = true;
 	static constexpr bool kOwnRate = true;
 	/// @brief Whether this row plays @p type.
-	[[nodiscard]] static constexpr bool plays(OscType type) noexcept { return type == OscType::SAMPLE; }
+	[[nodiscard]] static constexpr bool plays(OscType type) noexcept { return type == OscType::Sample; }
 	/// @brief Binds @p source to its port in @p ports.
 	static void bind(Source& source, const SourcePorts& ports) { source.bind_port(ports.sample); }
 	/// @brief Starts @p note on @p source.
@@ -86,7 +86,7 @@ struct InputKind {
 	static constexpr bool kOwnRate = true;
 	/// @brief Whether this row plays @p type.
 	[[nodiscard]] static constexpr bool plays(OscType type) noexcept {
-		return type == OscType::INPUT_L || type == OscType::INPUT_R || type == OscType::INPUT_STEREO;
+		return type == OscType::InputL || type == OscType::InputR || type == OscType::InputStereo;
 	}
 	/// @brief Binds @p source to its port in @p ports.
 	static void bind(Source& source, const SourcePorts& ports) { source.bind_port(ports.input, ports.live_inputs); }
@@ -132,7 +132,7 @@ struct WavetableKind {
 	static constexpr bool kHeld = true;
 	static constexpr bool kOwnRate = false;
 	/// @brief Whether this row plays @p type.
-	[[nodiscard]] static constexpr bool plays(OscType type) noexcept { return type == OscType::WAVETABLE; }
+	[[nodiscard]] static constexpr bool plays(OscType type) noexcept { return type == OscType::Wavetable; }
 	/// @brief As the virtual-analog waves, with no wave to choose.
 	/// @param held The slot's held oscillator.
 	/// @param build What the note's build reads.
@@ -153,7 +153,7 @@ struct SupersawKind {
 	static constexpr bool kHeld = true;
 	static constexpr bool kOwnRate = false;
 	/// @brief Whether this row plays @p type.
-	[[nodiscard]] static constexpr bool plays(OscType type) noexcept { return type == OscType::SUPERSAW; }
+	[[nodiscard]] static constexpr bool plays(OscType type) noexcept { return type == OscType::Supersaw; }
 	/// @brief A retrigger starts the side saws at fixed offsets from the centre one, so every note starts the same way;
 	/// a free-running one on a new voice draws random side saws like the centre one, else every note's side saws would
 	/// start from the same place and sweep the same way.

@@ -219,7 +219,7 @@ describe dx_pages("the DX7 menu pages", ${
 		deluge::project::SlotAddress nowhere = r.slot();
 		nowhere.id += 1000;
 		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(nowhere, want)).to_be_false();
-		deluge::test::setSynthMode(*r.sound, deluge::instruments::classic::SynthMode::SUBTRACTIVE);
+		deluge::test::setSynthMode(*r.sound, deluge::instruments::classic::SynthMode::Subtractive);
 		expect(deluge::gui::shell_host::host_ports().sound_writes->write_dx_patch(r.slot(), want)).to_be_false();
 	});
 
@@ -240,7 +240,7 @@ describe dx_pages("the DX7 menu pages", ${
 
 	it("goes up on SELECT from any other synth mode, as main's mode answers nothing", _ {
 		MenuRig r;
-		deluge::test::setSynthMode(*r.sound, deluge::instruments::classic::SynthMode::SUBTRACTIVE);
+		deluge::test::setSynthMode(*r.sound, deluge::instruments::classic::SynthMode::Subtractive);
 		r.open(nodes::sound_master);
 		r.select();
 		expect(r.focused()).not_().to_equal(&nodes::dx_menu);
@@ -258,7 +258,7 @@ describe dx_pages("the DX7 menu pages", ${
 		const std::vector<const Node*> columns(listed.begin(), listed.begin() + static_cast<std::ptrdiff_t>(n));
 		expect(columns).to_equal(std::vector<const Node*>{&nodes::dx7_engine, &nodes::dx7_transpose, &nodes::dx7_amp_mod,
 		                                                  &nodes::dx7_phase, &nodes::dx7_level});
-		deluge::test::setSynthMode(*r.sound, deluge::instruments::classic::SynthMode::SUBTRACTIVE);
+		deluge::test::setSynthMode(*r.sound, deluge::instruments::classic::SynthMode::Subtractive);
 		const MenuContext subtractive = r.menu_context();
 		expect(menu::bindings::relevant(nodes::source1, subtractive)).to_be_true();
 		const size_t m =
@@ -685,7 +685,7 @@ describe dx_pages("the DX7 menu pages", ${
 		r.tick();
 		expect(r.focused()).to_equal(&nodes::dx_param);
 		expect(static_cast<int32_t>(r.state().dx.param)).to_equal(40);
-		deluge::test::setSynthMode(*r.sound, deluge::instruments::classic::SynthMode::SUBTRACTIVE);
+		deluge::test::setSynthMode(*r.sound, deluge::instruments::classic::SynthMode::Subtractive);
 		expect(nodes::dx_shortcut_fallback(nodes::modulator0_volume, r.menu_context(), 4)).to_be_null();
 	});
 
@@ -693,7 +693,7 @@ describe dx_pages("the DX7 menu pages", ${
 		MenuRig r;
 		expect(nodes::dx_shortcut_fallback(nodes::osc0_type, r.menu_context(), 2)).to_equal(&nodes::dx7_engine);
 		expect(nodes::dx_shortcut_fallback(nodes::osc1_type, r.menu_context(), 3)).to_be_null();
-		deluge::test::setSynthMode(*r.sound, deluge::instruments::classic::SynthMode::SUBTRACTIVE);
+		deluge::test::setSynthMode(*r.sound, deluge::instruments::classic::SynthMode::Subtractive);
 		expect(nodes::dx_shortcut_fallback(nodes::osc0_type, r.menu_context(), 2)).to_be_null();
 	});
 

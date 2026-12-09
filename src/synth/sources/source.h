@@ -35,8 +35,9 @@ namespace deluge::synth {
 /// Instrument): one @ref Source renders one voice's worth of a single sound source (an oscillator, the wavetable,
 /// FM, a sample, …) into a block, given the already-modulated control values for that block. This is the seam that
 /// renders every `OscType` through composable, host-constructible
-/// objects — the Plaits "engine" idea at the right altitude ("Engine" itself is reserved for the *coordinator*
-/// tier above). Per-source state (phase, feedback, sample position) lives *in the concrete source* (e.g. a
+/// objects — the MI macro-oscillator "engine" idea at the right altitude ("Engine" itself is reserved for the
+/// *coordinator* tier above). Per-source state (phase, feedback, sample position) lives *in the concrete source* (e.g.
+/// a
 /// @ref deluge::dsp::Phasor member); the app hands down only the modulated numbers, never references upward.
 
 /// @brief Adds @p value into the buffer sample at @p sample, wrapping.
@@ -95,10 +96,10 @@ struct BlockControls {
 
 /// @brief The uniform outcome of rendering one @ref Source for one unison part, folding the per-engine return
 /// conventions (sample's status / DX7's active-bool / the void oscillator paths) into one: keep sounding
-/// (ACTIVE), unassign this source now (UNASSIGN), or skip this unison part without unassigning (SKIP — the
+/// (Active), unassign this source now (Unassign), or skip this unison part without unassigning (Skip — the
 /// sample late-start "wait" + the osc-sync freq-too-high cases). The single uniform seam the per-source dispatch
 /// folds onto.
-enum class SourceRenderResult { ACTIVE, UNASSIGN, SKIP };
+enum class SourceRenderResult { Active, Unassign, Skip };
 
 /// @brief A source's start at a note-on: what any source may read; each reads its own.
 struct SourceNote {
@@ -200,9 +201,9 @@ public:
 	[[nodiscard]] virtual std::optional<typename B::Phase> current_phase() const { return std::nullopt; }
 	/// Advances an oscillator source's phase by @p delta (a skipped osc-sync master still runs).
 	virtual void advance_phase(B::Phase /*delta*/) {}
-	/// Whether the source processes the other slot's audio rather than generating its own (a resonator excited by
-	/// the other slot, Rings-style). Declared for the exciter→resonator engines to come; no source is one yet, and
-	/// no engine hands one audio.
+	/// Whether the source processes the other slot's audio rather than generating its own (a modal resonator
+	/// excited by the other slot). Declared for the exciter→resonator engines to come; no source is one yet, and no
+	/// engine hands one audio.
 	[[nodiscard]] virtual bool takes_input() const { return false; }
 };
 using Source = BasicSource<Fixed>;

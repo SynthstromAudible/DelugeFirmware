@@ -37,20 +37,20 @@ inline constexpr std::size_t kRemoteControlsCount = 8;
 /// @brief What pressing a slot's knob does. CLAP's pages carry no press; these stay on the Deluge side of the L3
 ///        adapter.
 enum class PressAction : uint8_t {
-	NONE,           ///< a press does nothing
-	STEP_SETTING,   ///< step the setting param @c press_param to its next choice
-	HOLD_STUTTER,   ///< stutter while held
-	NEXT_PAGE,      ///< the section's next page in its group
-	TOGGLE_GROUP,   ///< the section's page in its other group
-	MIDI_CC_SELECT, ///< pick the knob's CC with the select encoder while held
-	REVERB_PRESET,  ///< the song's next reverb preset
+	None,         ///< a press does nothing
+	StepSetting,  ///< step the setting param @c press_param to its next choice
+	HoldStutter,  ///< stutter while held
+	NextPage,     ///< the section's next page in its group
+	ToggleGroup,  ///< the section's page in its other group
+	MidiCcSelect, ///< pick the knob's CC with the select encoder while held
+	ReverbPreset, ///< the song's next reverb preset
 };
 
 /// @brief One control of a page.
 struct RemoteSlot {
 	std::optional<ParamId> param;         ///< what a turn moves; none for an empty slot
-	PressAction press{PressAction::NONE}; ///< what a press does
-	std::optional<ParamId> press_param;   ///< the setting a STEP_SETTING press steps
+	PressAction press{PressAction::None}; ///< what a press does
+	std::optional<ParamId> press_param;   ///< the setting a StepSetting press steps
 	/// @brief Whether two slots turn, and press, alike: every field equal.
 	[[nodiscard]] constexpr bool operator==(const RemoteSlot&) const = default;
 };
@@ -59,7 +59,7 @@ struct RemoteSlot {
 struct RemotePage {
 	uint32_t section{0};   ///< the section; on the Deluge, the mod button
 	uint32_t page_id{0};   ///< stable within the owner's section
-	uint8_t group{0};      ///< pages TOGGLE_GROUP moves between; NEXT_PAGE stays within one
+	uint8_t group{0};      ///< pages ToggleGroup moves between; NextPage stays within one
 	std::string_view name; ///< the page's name
 	std::array<RemoteSlot, kRemoteControlsCount> slots{};
 	bool for_preset{false}; ///< the sound's own page (its saved knobs), not the device's default

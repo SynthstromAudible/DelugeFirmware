@@ -28,6 +28,7 @@ const STRUCTS: &[(&str, &str)] = &[
     ("DelugeSampleStreamGeometry", "deluge_storage_stream::DelugeSampleStreamGeometry"),
     ("DelugeFileIdentity", "deluge_storage_stream::DelugeFileIdentity"),
     ("DelugeResourceStats", "deluge_storage_resource::manager::Stats"),
+    ("DelugeBuildIdentity", "deluge_platform_build_identity::DelugeBuildIdentity"),
 ];
 
 /// Enums, likewise. `sys_layout` generates each as a Rust enum, so `abi_layout!` can match on its

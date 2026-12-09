@@ -32,15 +32,15 @@ namespace deluge::ui::controls {
 
 /// @brief How a controller that does not match the knob's position takes it over.
 enum class TakeoverMode : uint8_t {
-	JUMP,     ///< the knob goes to the controller's value
-	PICKUP,   ///< the knob stays until the controller crosses it
-	SCALE,    ///< the knob moves toward its end as the controller moves toward its own
-	RELATIVE, ///< the controller's value is an offset
+	Jump,     ///< the knob goes to the controller's value
+	Pickup,   ///< the knob stays until the controller crosses it
+	Scale,    ///< the knob moves toward its end as the controller moves toward its own
+	Relative, ///< the controller's value is an offset
 };
 
 /// @brief What a takeover reads besides the knob: the global mode, and what forces a jump or a relative reading.
 struct TakeoverInputs {
-	TakeoverMode mode{TakeoverMode::JUMP};
+	TakeoverMode mode{TakeoverMode::Jump};
 	bool cable_relative{false}; ///< the cable sends relative values
 	bool knob_relative{false};  ///< the knob's own mapping is relative
 	bool recording{false};      ///< a clock runs and the song records: jump
@@ -57,9 +57,9 @@ struct TakeoverState {
 ///
 /// A relative reading (the cable's, the knob's or the global mode's) adds the value as a signed offset and keeps the
 /// knob from falling below -64 or its current position, whichever is lower. A jump (the JUMP mode, a recording song, a
-/// held step region) takes the controller's position. PICKUP and SCALE take it once the controller has met the knob's
-/// position from either side; until then PICKUP holds still and SCALE moves the knob so both reach an end together.
-/// The first value of a PICKUP or SCALE reading seeds @p state and takes the controller's position.
+/// held step region) takes the controller's position. Pickup and Scale take it once the controller has met the knob's
+/// position from either side; until then Pickup holds still and Scale moves the knob so both reach an end together.
+/// The first value of a Pickup or Scale reading seeds @p state and takes the controller's position.
 /// @param knob_pos The knob's position, -64..64.
 /// @param value    The controller's value, 0..127; 127 reads as +64 where a position is wanted.
 /// @param inputs   The mode and what forces a jump or a relative reading.

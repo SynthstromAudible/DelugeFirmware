@@ -19,9 +19,12 @@
 #include "model/fx/song_stutter.h"
 #include "model/fx/stutter_ui.h"
 #include "model/song/song.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
+#include "processing/players/player_commands.h"
+#include "processing/players/playing_value.h"
 
 namespace deluge::model {
 
@@ -36,7 +39,7 @@ void beginStutter(EffectsOwner owner, ParamManagerForTimeline& paramManager) {
 	                                            ? currentSong->live.master_channel.binding().effects().stutter
 	                                            : owner.effects().stutter;
 	UnpatchedParamSet* unpatchedParams = paramManager.getUnpatchedParamSet();
-	const int32_t paramValue = unpatchedParams->getValue(params::UNPATCHED_STUTTER_RATE);
+	const int32_t paramValue = deluge::players::shownValue(*unpatchedParams, params::UNPATCHED_STUTTER_RATE);
 	const int32_t knobDiffBefore = stutter.lastQuantizedKnobDiff;
 	if (settings.quantized) {
 		const int32_t basePos = unpatchedParams->paramValueToKnobPos(paramValue, nullptr);
@@ -76,6 +79,17 @@ void beginStutter(EffectsOwner owner, ParamManagerForTimeline& paramManager) {
 	stutter_ui::began(&paramManager);
 }
 
+namespace {
+/// The stutter's end puts the rate knob back where the gesture expects it: the lane's base (a set no player plays has
+/// no transient state, so a base is what it shows), and the player playing the set plays it from now.
+void restoreRate(UnpatchedParamSet& unpatchedParams, int32_t value) {
+	constexpr int32_t kRate = params::UNPATCHED_STUTTER_RATE;
+	unpatchedParams.params[kRate].setBase(*unpatchedParams.docForParam(kRate), value);
+	deluge::modulation::markLanesChanged(unpatchedParams);
+	deluge::players::postPlayed(unpatchedParams, kRate, deluge::players::PlayerCommand::Kind::TEMPORARY, value);
+}
+} // namespace
+
 void endStutter(ParamManagerForTimeline* paramManager) {
 	// A song being read (none is current yet) has no stutter to end.
 	if (currentSong != nullptr) {
@@ -85,13 +99,13 @@ void endStutter(ParamManagerForTimeline* paramManager) {
 			UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
 			if (stutter.playing.quantized) {
 				// Set back the value it had just before stuttering so orange LEDs are redrawn.
-				unpatchedParams->params[params::UNPATCHED_STUTTER_RATE].setPlayed(stutter.valueBeforeStuttering);
+				restoreRate(*unpatchedParams, stutter.valueBeforeStuttering);
 			}
 			else {
 				// Regular Stutter FX (if below middle value, reset it back to middle). Not an Edit: like the quantized
 				// restore above, it puts the knob back where the gesture expects it, and records nothing
-				if (unpatchedParams->getValue(params::UNPATCHED_STUTTER_RATE) < 0) {
-					unpatchedParams->params[params::UNPATCHED_STUTTER_RATE].setPlayed(0);
+				if (deluge::players::shownValue(*unpatchedParams, params::UNPATCHED_STUTTER_RATE) < 0) {
+					restoreRate(*unpatchedParams, 0);
 				}
 			}
 		}

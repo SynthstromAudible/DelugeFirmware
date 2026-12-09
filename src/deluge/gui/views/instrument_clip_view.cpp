@@ -52,7 +52,6 @@
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/consequence/consequence_note_array_change.h"
 #include "model/drum/drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/change_scale.h"
@@ -79,18 +78,20 @@
 #include "model/note/copied_note_row.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
-#include "model/scale/utils.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/record_events.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "music/spelling.h"
+#include "music/utils.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/move_section.h"
@@ -3886,6 +3887,9 @@ void InstrumentClipView::setSelectedDrum(Drum* drum, bool shouldRedrawStuff, Kit
 }
 
 ActionResult InstrumentClipView::auditionPadAction(int32_t velocity, int32_t yDisplay, bool shiftButtonDown) {
+	if (playbackHandler.shouldRecordNotesNow()) {
+		deluge::modulation::commit_take(*currentSong); // what the render changed in the take, before a row is found
+	}
 	exitUIMode(UI_MODE_DRAGGING_KIT_NOTEROW);
 	if (note_edit::row_edited() && !velocity) {
 		actionLogger.closeAction(ActionType::NOTE_NUDGE);
@@ -4336,7 +4340,8 @@ doDisplayError:
 	SoundDrum* newDrum = new (memory) SoundDrum();
 	newDrum->setupAsSample(&paramManager);
 
-	modelStack->song->live.param_backup.backUp(newDrum, modelStack->song->getCurrentClip(), &paramManager, true);
+	// Its default params, parked in the model under (drum, clip) for the row's setDrum to take
+	deluge::bridge::park_params(*modelStack->song, newDrum, *modelStack->song->getCurrentClip(), paramManager, false);
 
 	newDrum->nameIsDiscardable = true;
 
@@ -4466,7 +4471,7 @@ int32_t InstrumentClipView::setupForEnteringScaleMode(int32_t newRootNote, int32
 		// If there's a root-note (or its octave) currently onscreen, pin animation to that
 		for (int32_t i = 0; i < kDisplayHeight; i++) {
 			int32_t thisNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(i, currentSong);
-			if (isSameNote(newRootNote, thisNote)) {
+			if (deluge::music::isSameNote(newRootNote, thisNote)) {
 				pinAnimationToYDisplay = i;
 				pinAnimationToYNote = thisNote;
 				goto doneLookingForRootNoteOnScreen;
@@ -4585,7 +4590,7 @@ int32_t InstrumentClipView::setupForExitingScaleMode() {
 	bool foundRootNoteOnScreen = false;
 	for (int32_t i = 0; i < kDisplayHeight; i++) {
 		int32_t yNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(i, currentSong);
-		if (isSameNote(currentSong->project.scale.key.rootNote, yNote)) {
+		if (deluge::music::isSameNote(currentSong->project.scale.key.rootNote, yNote)) {
 			scrollAdjust = yNote - i - getCurrentInstrumentClip()->yScroll;
 			foundRootNoteOnScreen = true;
 			break;
@@ -4854,7 +4859,7 @@ drawNormally:
 			if (currentUIMode == UI_MODE_SCALE_MODE_BUTTON_PRESSED) {
 				if (flashDefaultRootNoteOn) {
 					int32_t yNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(yDisplay, currentSong);
-					if (isSameNote(yNote, defaultRootNote)) {
+					if (deluge::music::isSameNote(yNote, defaultRootNote)) {
 						thisColour = rowColour[yDisplay];
 						return;
 					}
@@ -4865,7 +4870,7 @@ drawNormally:
 				{
 					// If this is the root note, indicate
 					int32_t yNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(yDisplay, currentSong);
-					if (isSameNote(yNote, currentSong->project.scale.key.rootNote)) {
+					if (deluge::music::isSameNote(yNote, currentSong->project.scale.key.rootNote)) {
 						thisColour = rowColour[yDisplay];
 					}
 					else {
@@ -5620,7 +5625,7 @@ void InstrumentClipView::fillOffScreenImageStores() {
 		// state that only exists for onscreen rows.
 		if (getCurrentOutputType() != OutputType::KIT) {
 			int32_t yNote = getCurrentInstrumentClip()->getYNoteFromYDisplay(yDisplay, currentSong);
-			if (isSameNote(yNote, currentSong->project.scale.key.rootNote)) {
+			if (deluge::music::isSameNote(yNote, currentSong->project.scale.key.rootNote)) {
 				int32_t colourOffset = 0;
 				if (NoteRow* noteRow = getCurrentInstrumentClip()->getNoteRowOnScreen(yDisplay, currentSong)) {
 					colourOffset = noteRow->getColourOffset(getCurrentInstrumentClip());

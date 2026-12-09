@@ -182,7 +182,7 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 
 model 202
-clips=0a:AUDIO1::18:0 repeats=macros=- - - - - - - - layout=0 yScroll=-7 grid=0,0 undo=0 | launch=0a-----/0/0 queued=0 repeats=0 lastArmed=255 play=5 rec=0 | root=s anim=- current=0 | leds=b1 b3 b18 m0 
+clips=0a:AUDIO1::12:0 repeats=macros=- - - - - - - - layout=0 yScroll=-7 grid=0,0 undo=0 | launch=0a-----/0/0 queued=0 repeats=0 lastArmed=255 play=5 rec=0 | root=s anim=- current=0 | leds=b1 b3 b18 m0 
 @ 6
 oled 1597
 P1hex 128 48
@@ -236,13 +236,13 @@ P1hex 128 48
 00000000000000000000000000000000
 
 model 196
-clips=0a:AUDIO1::18:0 repeats=macros=- - - - - - - - layout=0 yScroll=-7 grid=0,0 undo=0 | launch=0a-----/0/0 queued=0 repeats=0 lastArmed=255 play=5 rec=0 | root=s anim=- current=0 | leds=b2 b18 
+clips=0a:AUDIO1::12:0 repeats=macros=- - - - - - - - layout=0 yScroll=-7 grid=0,0 undo=0 | launch=0a-----/0/0 queued=0 repeats=0 lastArmed=255 play=5 rec=0 | root=s anim=- current=0 | leds=b2 b18 
 @ 13
 model 202
-clips=0a:AUDIO1::18:0 repeats=macros=- - - - - - - - layout=0 yScroll=-7 grid=0,0 undo=0 | launch=0a-----/0/0 queued=0 repeats=0 lastArmed=255 play=5 rec=0 | root=s anim=- current=0 | leds=b1 b2 b18 m1 
+clips=0a:AUDIO1::12:0 repeats=macros=- - - - - - - - layout=0 yScroll=-7 grid=0,0 undo=0 | launch=0a-----/0/0 queued=0 repeats=0 lastArmed=255 play=5 rec=0 | root=s anim=- current=0 | leds=b1 b2 b18 m1 
 @ 14
 model 206
-clips=0a:AUDIO1::18:0 repeats=macros=- - - - - - - - layout=0 yScroll=-7 grid=0,0 undo=0 | launch=0a-----/0/0 queued=0 repeats=0 lastArmed=255 play=5 rec=0 | root=s anim=- current=0 | leds=b1 b2 b12 b18 m1 
+clips=0a:AUDIO1::12:0 repeats=macros=- - - - - - - - layout=0 yScroll=-7 grid=0,0 undo=0 | launch=0a-----/0/0 queued=0 repeats=0 lastArmed=255 play=5 rec=0 | root=s anim=- current=0 | leds=b1 b2 b12 b18 m1 
 @ 35
 oled 20
 (a UI over the view)
@@ -257,7 +257,7 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 
 model 181
-clips=0a:AUDIO1::18:0 repeats=macros=- - - - - - - - layout=0 yScroll=-7 grid=0,0 undo=0 | launch=0a-----/0/0 queued=0 repeats=0 lastArmed=255 play=5 rec=0 | root=s anim=- current=0
+clips=0a:AUDIO1::12:0 repeats=macros=- - - - - - - - layout=0 yScroll=-7 grid=0,0 undo=0 | launch=0a-----/0/0 queued=0 repeats=0 lastArmed=255 play=5 rec=0 | root=s anim=- current=0
 popups 7
 cancel
 

@@ -25,9 +25,9 @@
 namespace deluge::synth::va_shape {
 
 /// @brief The virtual-analog engine's wave set — closed over exactly the shapes below (unlike the app's open
-/// `OscType`, which also has SAMPLE/DX7/INPUT/WAVETABLE that never reach this engine). The adapter maps the
+/// `OscType`, which also has Sample/Dx7/Input*/Wavetable that never reach this engine). The adapter maps the
 /// post-downgrade `OscType` to one of these; the engine's factory switch is then exhaustive (`-Wswitch`).
-enum class Wave : uint8_t { SINE, TRIANGLE, SQUARE, SAW, ANALOG_SAW, ANALOG_SQUARE };
+enum class Wave : uint8_t { Sine, Triangle, Square, Saw, AnalogSaw, AnalogSquare };
 
 /// @file
 /// @brief The virtual-analog engine's shape vocabulary: one encapsulated stateful oscillator per wave. Each owns
@@ -121,8 +121,8 @@ public:
 	void render_block(const BlockControls& controls, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch);
 };
 
-/// @brief Whether @p type is one of the six virtual-analog waves (the first OscType entries, up to ANALOG_SAW_2);
-/// WAVETABLE, SAMPLE, DX7 and the inputs are not. Decides whether a source's phase lives in the VA engine.
+/// @brief Whether @p type is one of the six virtual-analog waves (the first OscType entries, up to AnalogSaw2);
+/// Wavetable, Sample, Dx7 and the inputs are not. Decides whether a source's phase lives in the VA engine.
 [[nodiscard]] bool is_virtual_analog(OscType type);
 
 /// @brief The VA wave for @p type. Only meaningful when @ref is_virtual_analog; anything else maps to Sine.

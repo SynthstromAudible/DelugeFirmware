@@ -57,7 +57,7 @@ bool SamplePlaybackAdapter::note_on(uint32_t samplesLate, int32_t priorityRating
 		// The chunk is reserved and its fill is in flight; it is not loaded YET. Admit the voice and let the
 		// late-start machinery start it as soon as the data lands: a non-zero pendingSamplesLate makes SampleSource's
 		// late start fire on the next render, which calls attempt_late_start -> SUCCESS starts the note,
-		// WAIT retries, FAILURE unassigns. 1 sample is inaudible, and each WAIT advances the position in real time,
+		// Wait retries, Failure unassigns. 1 sample is inaudible, and each Wait advances the position in real time,
 		// so the note sounds from where it would have been.
 		//
 		// Dropping the voice here instead is what made a still-loading first cluster fire a false E199.
@@ -146,7 +146,7 @@ int32_t SamplePlaybackAdapter::sample_length_at_system_sample_rate() const {
 }
 
 bool SamplePlaybackAdapter::is_stretch_repeat_mode() const {
-	return settings_->repeat_mode == SampleRepeatMode::STRETCH;
+	return settings_->repeat_mode == SampleRepeatMode::Stretch;
 }
 
 bool SamplePlaybackAdapter::pitch_and_speed_independent() const {
@@ -205,11 +205,11 @@ SamplePlaybackAdapter::LateStartOutcome SamplePlaybackAdapter::attempt_late_star
 	Sample* sample = (Sample*)guide_->audioFileHolder->audioFile;
 	switch (voiceSample_->attemptLateSampleStart(guide_, sample, rawSamplesLate, numSamples)) {
 	case LateStartAttemptStatus::SUCCESS:
-		return LateStartOutcome::OK;
+		return LateStartOutcome::Ok;
 	case LateStartAttemptStatus::WAIT:
-		return LateStartOutcome::WAIT;
+		return LateStartOutcome::Wait;
 	default:
-		return LateStartOutcome::FAILURE;
+		return LateStartOutcome::Failure;
 	}
 }
 

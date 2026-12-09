@@ -23,14 +23,14 @@ std::optional<CableDelta> begin_add(const CableRecords& cables, CableRecord cabl
 	    || cables.find(cable.source, cable.target).has_value()) {
 		return std::nullopt;
 	}
-	return CableDelta{.op = CableDelta::Op::ADD, .after = cable, .records_before = cables};
+	return CableDelta{.op = CableDelta::Op::Add, .after = cable, .records_before = cables};
 }
 
 std::optional<CableDelta> begin_remove(const CableRecords& cables, size_t index) {
 	if (index >= cables.size()) {
 		return std::nullopt;
 	}
-	return CableDelta{.op = CableDelta::Op::REMOVE,
+	return CableDelta{.op = CableDelta::Op::Remove,
 	                  .index = static_cast<uint8_t>(index),
 	                  .before = cables[index],
 	                  .records_before = cables};
@@ -40,7 +40,7 @@ std::optional<CableDelta> begin_set_polarity(const CableRecords& cables, size_t 
 	if (index >= cables.size() || cables[index].polarity == polarity) {
 		return std::nullopt;
 	}
-	return CableDelta{.op = CableDelta::Op::SET_POLARITY,
+	return CableDelta{.op = CableDelta::Op::SetPolarity,
 	                  .index = static_cast<uint8_t>(index),
 	                  .before = cables[index],
 	                  .after = {cables[index].source, cables[index].target, polarity},
@@ -51,7 +51,7 @@ std::optional<CableDelta> begin_reroute(const CableRecords& cables, size_t index
 	if (index >= cables.size() || target.is_null() || cables.find(cables[index].source, target).has_value()) {
 		return std::nullopt;
 	}
-	return CableDelta{.op = CableDelta::Op::REROUTE,
+	return CableDelta{.op = CableDelta::Op::Reroute,
 	                  .index = static_cast<uint8_t>(index),
 	                  .before = cables[index],
 	                  .after = {cables[index].source, target, cables[index].polarity},

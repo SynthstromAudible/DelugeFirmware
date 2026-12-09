@@ -16,11 +16,11 @@
 namespace deluge::ui::scenes::menu::fan_out {
 
 namespace detail {
-inline constexpr std::array<int32_t, 1> kPoly{std::to_underlying(instruments::classic::PolyphonyMode::POLY)};
-inline constexpr std::array<int32_t, 1> kFm{std::to_underlying(instruments::classic::SynthMode::FM)};
-inline constexpr std::array<int32_t, 1> kSample{std::to_underlying(instruments::classic::OscType::SAMPLE)};
+inline constexpr std::array<int32_t, 1> kPoly{std::to_underlying(instruments::classic::PolyphonyMode::Poly)};
+inline constexpr std::array<int32_t, 1> kFm{std::to_underlying(instruments::classic::SynthMode::Fm)};
+inline constexpr std::array<int32_t, 1> kSample{std::to_underlying(instruments::classic::OscType::Sample)};
 inline constexpr auto kRingable = [] {
-	std::array<int32_t, std::to_underlying(instruments::classic::OscType::WAVETABLE) + 1> types{};
+	std::array<int32_t, std::to_underlying(instruments::classic::OscType::Wavetable) + 1> types{};
 	for (size_t i = 0; i < types.size(); ++i) {
 		types[i] = static_cast<int32_t>(i);
 	}

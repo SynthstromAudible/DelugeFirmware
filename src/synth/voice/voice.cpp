@@ -74,13 +74,13 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup, const SoundConfig& co
 	override_amplitude_envelope_release_rate_ = 0;
 
 	if (event.note_after_arp >= 128) {
-		params_.source_values[util::to_underlying(PatchSource::NOTE)] = kQ31Max;
+		params_.source_values[util::to_underlying(PatchSource::Note)] = kQ31Max;
 	}
 	else if (event.note_after_arp <= 0) {
-		params_.source_values[util::to_underlying(PatchSource::NOTE)] = kQ31Min;
+		params_.source_values[util::to_underlying(PatchSource::Note)] = kQ31Min;
 	}
 	else {
-		params_.source_values[util::to_underlying(PatchSource::NOTE)] = (event.note_after_arp - 64) * 33554432;
+		params_.source_values[util::to_underlying(PatchSource::Note)] = (event.note_after_arp - 64) * 33554432;
 	}
 
 	// Setup "half-baked" envelope output values. These need to exist before we do the initial patching below - and it's
@@ -93,18 +93,18 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup, const SoundConfig& co
 	// Setup and render local LFO
 	lfo2_.set_local_initial_phase(config.lfos[LFO2_ID]);
 	// The source values are Q31 words
-	params_.source_values[util::to_underlying(PatchSource::LFO_LOCAL_1)] =
+	params_.source_values[util::to_underlying(PatchSource::LfoLocal1)] =
 	    lfo2_.render(0, config.lfos[LFO2_ID], dsp::UQ<32>{}, *noise_).raw();
 	lfo4_.set_local_initial_phase(config.lfos[LFO4_ID]);
-	params_.source_values[util::to_underlying(PatchSource::LFO_LOCAL_2)] =
+	params_.source_values[util::to_underlying(PatchSource::LfoLocal2)] =
 	    lfo4_.render(0, config.lfos[LFO4_ID], dsp::UQ<32>{}, *noise_).raw();
 
 	// Setup some sources which won't change for the duration of this note
-	params_.source_values[util::to_underlying(PatchSource::VELOCITY)] =
+	params_.source_values[util::to_underlying(PatchSource::Velocity)] =
 	    (event.velocity == 128) ? kQ31Max : (static_cast<int32_t>(event.velocity) - 64) * 33554432;
 
 	// "Random" source
-	params_.source_values[util::to_underlying(PatchSource::RANDOM)] = next_noise();
+	params_.source_values[util::to_underlying(PatchSource::Random)] = next_noise();
 
 	for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
 		local_expression_source_values_before_smoothing_[m] = event.mpe[m] << 16;
@@ -146,9 +146,9 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup, const SoundConfig& co
 		    matrix::param_value_at<params::LOCAL_ENV_0_SUSTAIN, kNumEnvelopes>(params_.param_final_values, e);
 		bool directly_to_decay = (attack > 245632); // Skip a (near-)instant attack straight to decay.
 		// The source values are Q31 words
-		params_.source_values[util::to_underlying(PatchSource::ENVELOPE_0) + e] =
+		params_.source_values[util::to_underlying(PatchSource::Envelope0) + e] =
 		    envelopes_[e].note_on(directly_to_decay, sustain, config.envelopes[e]).raw();
-		envelope_sources_unpatched_ |= 1U << (util::to_underlying(PatchSource::ENVELOPE_0) + e);
+		envelope_sources_unpatched_ |= 1U << (util::to_underlying(PatchSource::Envelope0) + e);
 	}
 	stamp_envelope0_stage_entry(clock);
 
@@ -272,7 +272,7 @@ void Voice::note_off(const deluge::synth::ReleaseInfo& release, bool allow_relea
 
 		// If no release-stage, we'll stop as soon as we can
 		if (!allow_release_stage || !has_release_stage()) {
-			envelopes_[0].unconditional_release(Envelope::Stage::FAST_RELEASE);
+			envelopes_[0].unconditional_release(Envelope::Stage::FastRelease);
 		}
 
 		// Or, do the release-stage
@@ -300,7 +300,7 @@ void Voice::note_off(const deluge::synth::ReleaseInfo& release, bool allow_relea
 
 dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge::modulation::params::Local param,
                                                  dsp::UQ<32> synced_phase_increment) {
-	if (config.sync_level == deluge::plugin::SyncLevel::NONE) {
+	if (config.sync_level == deluge::plugin::SyncLevel::None) {
 		// The LFO rate params' words are phase increments (param_format.h)
 		return dsp::UQ<32>::from_raw(static_cast<uint32_t>(params_.param_final_values[param]));
 	}
@@ -339,7 +339,7 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge:
 	// The volume times envelope 0 made unipolar (halved, plus a half): the high word, held to 30 bits and quadrupled
 	// in the volume's units, so twice the volume at the envelope's top. The source values are Q31 words
 	const Q<31> envelope =
-	    add_wrap(halve_floor(Q<31>::from_raw(params_.source_values[util::to_underlying(PatchSource::ENVELOPE_0)])),
+	    add_wrap(halve_floor(Q<31>::from_raw(params_.source_values[util::to_underlying(PatchSource::Envelope0)])),
 	             dsp::q<31>(0.5));
 	const Q<30> product = mul(matrix::param_value<params::LOCAL_VOLUME>(params_.param_final_values), envelope);
 	// The quadrupled Q30 product's word is the voice's amplitude
@@ -371,7 +371,7 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge:
 	Q<31> overall_oscillator_amplitude_increment{};
 	const bool first_render = !done_first_render_;
 
-	if (synth_mode == SynthMode::FM) {
+	if (synth_mode == SynthMode::Fm) {
 		// FM works the overall amplitude, compensated for unison, into each carrier's, saving a multiplication per
 		// sample at the end
 		// The amplitude times the unison's neutral (2^27 for one part): the rounded high word, Q30 of the amplitude's
@@ -413,11 +413,11 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge:
 	    .noise = noise_,
 	    .controls = {},
 	};
-	if (synth_mode == SynthMode::FM) {
+	if (synth_mode == SynthMode::Fm) {
 		engine_block.controls =
 		    fm_controls(overall_osc_amplitude, filter_gain, overall_pitch_adjust, first_render, stereo_unison);
 	}
-	else if (synth_mode == SynthMode::DX7) {
+	else if (synth_mode == SynthMode::Dx7) {
 		engine_block.controls = dx7_controls(block, filter_gain, overall_pitch_adjust, first_render, stereo_unison);
 	}
 	else {
@@ -437,7 +437,7 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge:
 	    .sound_buffer = sound_buffer,
 	    .amplitude_start = overall_osc_amplitude_last_time_,
 	    .amplitude_increment = overall_oscillator_amplitude_increment,
-	    .fm = synth_mode == SynthMode::FM,
+	    .fm = synth_mode == SynthMode::Fm,
 	    .pan = pan,
 	    .sound_in_stereo = sound_rendering_in_stereo,
 	    .clipping_amount = cfg.clipping_amount,
@@ -484,9 +484,9 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block, const So
 	// Do envelopes - if they're patched to something (always do the first one though)
 	for (int32_t e = 0; e < kNumEnvelopes; e++) {
 		if (e == 0
-		    || ((cfg.local_sources_patched_to_anything & (1 << (util::to_underlying(PatchSource::ENVELOPE_0) + e)))
+		    || ((cfg.local_sources_patched_to_anything & (1 << (util::to_underlying(PatchSource::Envelope0) + e)))
 		        != 0u)) {
-			int32_t old = params_.source_values[util::to_underlying(PatchSource::ENVELOPE_0) + e];
+			int32_t old = params_.source_values[util::to_underlying(PatchSource::Envelope0) + e];
 			int32_t release =
 			    matrix::param_value_at<params::LOCAL_ENV_0_RELEASE, kNumEnvelopes>(params_.param_final_values, e);
 			if (e == 0 && (override_amplitude_envelope_release_rate_ != 0)) {
@@ -494,9 +494,9 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block, const So
 			}
 			// What MPE mode follows: pressure (aftertouch, MPE Z) or Y (the mod wheel, MPE Y), as main reads them
 			const PatchSource follow =
-			    config.envelopes[e].follow == EnvelopeFollow::Y ? PatchSource::Y : PatchSource::AFTERTOUCH;
+			    config.envelopes[e].follow == EnvelopeFollow::Y ? PatchSource::Y : PatchSource::Aftertouch;
 			// The source values are Q31 words, the follow input's among them
-			params_.source_values[util::to_underlying(PatchSource::ENVELOPE_0) + e] =
+			params_.source_values[util::to_underlying(PatchSource::Envelope0) + e] =
 			    envelopes_[e]
 			        .render(
 			            num_samples,
@@ -509,8 +509,8 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block, const So
 			            Q<31>::from_raw(params_.source_values[util::to_underlying(follow)]))
 			        .raw();
 			const auto any_change =
-			    static_cast<uint32_t>(old != params_.source_values[util::to_underlying(PatchSource::ENVELOPE_0) + e]);
-			sources_changed |= any_change << (util::to_underlying(PatchSource::ENVELOPE_0) + e);
+			    static_cast<uint32_t>(old != params_.source_values[util::to_underlying(PatchSource::Envelope0) + e]);
+			sources_changed |= any_change << (util::to_underlying(PatchSource::Envelope0) + e);
 		}
 	}
 	// The note-on's levels came after its initial patching: patch from them now, though they may not have moved
@@ -518,17 +518,17 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block, const So
 	envelope_sources_unpatched_ = 0;
 	stamp_envelope0_stage_entry(block.clock);
 
-	const bool envelope_ended = (envelopes_[0].stage() == Envelope::Stage::OFF)
-	                            || (envelopes_[0].stage() > Envelope::Stage::DECAY
-	                                && params_.source_values[util::to_underlying(PatchSource::ENVELOPE_0)]
+	const bool envelope_ended = (envelopes_[0].stage() == Envelope::Stage::Off)
+	                            || (envelopes_[0].stage() > Envelope::Stage::Decay
+	                                && params_.source_values[util::to_underlying(PatchSource::Envelope0)]
 	                                       == std::numeric_limits<int32_t>::min());
 	// Local LFO
-	if ((cfg.local_sources_patched_to_anything & (1 << util::to_underlying(PatchSource::LFO_LOCAL_1))) != 0u) {
-		int32_t old = params_.source_values[util::to_underlying(PatchSource::LFO_LOCAL_1)];
+	if ((cfg.local_sources_patched_to_anything & (1 << util::to_underlying(PatchSource::LfoLocal1))) != 0u) {
+		int32_t old = params_.source_values[util::to_underlying(PatchSource::LfoLocal1)];
 		// TODO: Same as with LFO1, there should be no reason to recompute the phase increment
 		// for every sample.
 		// The source values are Q31 words
-		params_.source_values[util::to_underlying(PatchSource::LFO_LOCAL_1)] =
+		params_.source_values[util::to_underlying(PatchSource::LfoLocal1)] =
 		    lfo2_
 		        .render(num_samples, config.lfos[LFO2_ID],
 		                get_local_lfo_phase_increment(config.lfos[LFO2_ID], params::LOCAL_LFO_LOCAL_FREQ_1,
@@ -536,15 +536,15 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block, const So
 		                *noise_)
 		        .raw();
 		const auto any_change =
-		    static_cast<uint32_t>(old != params_.source_values[util::to_underlying(PatchSource::LFO_LOCAL_1)]);
-		sources_changed |= any_change << util::to_underlying(PatchSource::LFO_LOCAL_1);
+		    static_cast<uint32_t>(old != params_.source_values[util::to_underlying(PatchSource::LfoLocal1)]);
+		sources_changed |= any_change << util::to_underlying(PatchSource::LfoLocal1);
 	}
-	if ((cfg.local_sources_patched_to_anything & (1 << util::to_underlying(PatchSource::LFO_LOCAL_2))) != 0u) {
-		int32_t old = params_.source_values[util::to_underlying(PatchSource::LFO_LOCAL_2)];
+	if ((cfg.local_sources_patched_to_anything & (1 << util::to_underlying(PatchSource::LfoLocal2))) != 0u) {
+		int32_t old = params_.source_values[util::to_underlying(PatchSource::LfoLocal2)];
 		// TODO: Same as with LFO1, there should be no reason to recompute the phase increment
 		// for every sample.
 		// The source values are Q31 words
-		params_.source_values[util::to_underlying(PatchSource::LFO_LOCAL_2)] =
+		params_.source_values[util::to_underlying(PatchSource::LfoLocal2)] =
 		    lfo4_
 		        .render(num_samples, config.lfos[LFO4_ID],
 		                get_local_lfo_phase_increment(config.lfos[LFO4_ID], params::LOCAL_LFO_LOCAL_FREQ_2,
@@ -552,8 +552,8 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block, const So
 		                *noise_)
 		        .raw();
 		const auto any_change =
-		    static_cast<uint32_t>(old != params_.source_values[util::to_underlying(PatchSource::LFO_LOCAL_2)]);
-		sources_changed |= any_change << util::to_underlying(PatchSource::LFO_LOCAL_2);
+		    static_cast<uint32_t>(old != params_.source_values[util::to_underlying(PatchSource::LfoLocal2)]);
+		sources_changed |= any_change << util::to_underlying(PatchSource::LfoLocal2);
 	}
 
 	// MPE params
@@ -739,9 +739,9 @@ uint32_t Voice::play_once_sample_sources(const SoundConfig& config, const BlockV
 			continue;
 		}
 
-		// Not for anything but a play-once sample (STRETCH is too hard to calculate), nor for one whose loop end is
+		// Not for anything but a play-once sample (Stretch is too hard to calculate), nor for one whose loop end is
 		// still obeyed
-		if (config.sources[s].osc_type != OscType::SAMPLE || config.sources[s].repeat_mode != SampleRepeatMode::ONCE
+		if (config.sources[s].osc_type != OscType::Sample || config.sources[s].repeat_mode != SampleRepeatMode::Once
 		    || !block.sample_can_auto_release[s]) {
 			return 0;
 		}
@@ -756,8 +756,8 @@ bool Voice::end_with_parts() {
 	if (!filter_set_.is_on()) {
 		return true;
 	}
-	if (envelopes_[0].stage() < Envelope::Stage::FAST_RELEASE) {
-		envelopes_[0].unconditional_release(Envelope::Stage::FAST_RELEASE);
+	if (envelopes_[0].stage() < Envelope::Stage::FastRelease) {
+		envelopes_[0].unconditional_release(Envelope::Stage::FastRelease);
 	}
 	return false;
 }
@@ -767,7 +767,7 @@ bool Voice::end_with_parts() {
 void Voice::auto_release_if_due(const SoundConfig& config, const BlockValues& cfg, const VoiceBlock& block,
                                 Q<24> overall_pitch_adjust) {
 	// Not if already releasing, or with no release set, or a noise source
-	if (config.engine.mode == SynthMode::FM || envelopes_[0].stage() >= Envelope::Stage::RELEASE || !has_release_stage()
+	if (config.engine.mode == SynthMode::Fm || envelopes_[0].stage() >= Envelope::Stage::Release || !has_release_stage()
 	    || cfg.noise_volume_contains_something) {
 		return;
 	}
@@ -871,7 +871,7 @@ DualSourceControls Voice::dual_source_controls(const matrix::MatrixBlock& contro
 		controls.phase_width[s] = params_.param_final_values[params::LOCAL_OSC_A_PHASE_WIDTH + s];
 		controls.wave_index[s] = params_.param_final_values[params::LOCAL_OSC_A_WAVE_INDEX + s];
 		controls.pitch_mod_disallows_cache[s] =
-		    config.sources[s].osc_type == OscType::SAMPLE && pitch_mod_disallows_cache(control_block, cfg, s);
+		    config.sources[s].osc_type == OscType::Sample && pitch_mod_disallows_cache(control_block, cfg, s);
 	}
 	return controls;
 }
@@ -931,7 +931,7 @@ bool Voice::pitch_mod_disallows_cache(const matrix::MatrixBlock& control_block, 
 	if (control_block.program == nullptr) {
 		return false;
 	}
-	const matrix::ScopeView& scope = control_block.program->scopes[GLOBALITY_LOCAL];
+	const matrix::ScopeView& scope = control_block.program->scopes[GlobalityLocal];
 	for (int32_t k = scope.num_depth_destinations; k < scope.num_destinations; k++) {
 		const matrix::Destination& d = scope.destinations[k];
 		if (d.param != params::LOCAL_PITCH_ADJUST && d.param != params::LOCAL_OSC_A_PITCH_ADJUST + s) {
@@ -939,13 +939,13 @@ bool Voice::pitch_mod_disallows_cache(const matrix::MatrixBlock& control_block, 
 		}
 		for (int32_t c = d.first_cable; c < d.first_cable + d.num_cables; c++) {
 			const auto from = static_cast<PatchSource>(scope.read_source[scope.cable_read[c]]);
-			if (from == PatchSource::ENVELOPE_0 || from == PatchSource::ENVELOPE_1 || from == PatchSource::LFO_GLOBAL_1
-			    || from == PatchSource::LFO_LOCAL_1 || from == PatchSource::LFO_GLOBAL_2
-			    || from == PatchSource::LFO_LOCAL_2 || from == PatchSource::RANDOM
-			    || (from == PatchSource::AFTERTOUCH
-			        && (params_.source_values[util::to_underlying(PatchSource::AFTERTOUCH)] != 0))
-			    || (from == PatchSource::SIDECHAIN
-			        && (cfg.global_source_values[util::to_underlying(PatchSource::SIDECHAIN)] != 0))) {
+			if (from == PatchSource::Envelope0 || from == PatchSource::Envelope1 || from == PatchSource::LfoGlobal1
+			    || from == PatchSource::LfoLocal1 || from == PatchSource::LfoGlobal2 || from == PatchSource::LfoLocal2
+			    || from == PatchSource::Random
+			    || (from == PatchSource::Aftertouch
+			        && (params_.source_values[util::to_underlying(PatchSource::Aftertouch)] != 0))
+			    || (from == PatchSource::Sidechain
+			        && (cfg.global_source_values[util::to_underlying(PatchSource::Sidechain)] != 0))) {
 				return true;
 			}
 		}
@@ -955,7 +955,7 @@ bool Voice::pitch_mod_disallows_cache(const matrix::MatrixBlock& control_block, 
 
 bool Voice::do_fast_release(uint32_t release_increment, deluge::synth::VoiceClock clock) {
 	if (done_first_render_) {
-		envelopes_[0].unconditional_release(Envelope::Stage::FAST_RELEASE, release_increment);
+		envelopes_[0].unconditional_release(Envelope::Stage::FastRelease, release_increment);
 		stamp_envelope0_stage_entry(clock);
 		return true;
 	}
@@ -971,19 +971,19 @@ bool Voice::speed_up_release(deluge::synth::VoiceClock clock, uint32_t min_fast_
 	}
 
 	auto current_stage = envelopes_[0].stage();
-	if (current_stage == Envelope::Stage::RELEASE) {
+	if (current_stage == Envelope::Stage::Release) {
 		auto current_release = matrix::param_value<params::LOCAL_ENV_0_RELEASE>(params_.param_final_values);
-		envelopes_[0].unconditional_release(Envelope::Stage::FAST_RELEASE,
+		envelopes_[0].unconditional_release(Envelope::Stage::FastRelease,
 		                                    std::max<uint32_t>(current_release * 2, min_fast_release_increment));
 	}
-	else if (current_stage == Envelope::Stage::FAST_RELEASE) {
+	else if (current_stage == Envelope::Stage::FastRelease) {
 		auto current_release = envelopes_[0].fast_release_rate();
-		envelopes_[0].unconditional_release(Envelope::Stage::FAST_RELEASE,
+		envelopes_[0].unconditional_release(Envelope::Stage::FastRelease,
 		                                    std::max<uint32_t>(current_release * 2, min_fast_release_increment));
 	}
 	// Cull-driven release must not inherit a patch's long musical release, or culled voices can stack up.
 	else {
-		envelopes_[0].unconditional_release(Envelope::Stage::FAST_RELEASE, min_fast_release_increment);
+		envelopes_[0].unconditional_release(Envelope::Stage::FastRelease, min_fast_release_increment);
 	}
 	stamp_envelope0_stage_entry(clock);
 	return true;
@@ -1034,7 +1034,7 @@ void Voice::stamp_envelope0_stage_entry(deluge::synth::VoiceClock clock) {
 }
 
 void Voice::reset_envelope0_time_entered(deluge::synth::VoiceClock clock) {
-	if (envelopes_[0].stage() == Envelope::Stage::SUSTAIN) {
+	if (envelopes_[0].stage() == Envelope::Stage::Sustain) {
 		envelope0_time_entered_ = clock.tick();
 	}
 }

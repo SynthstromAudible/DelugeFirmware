@@ -19,7 +19,7 @@
 // synths and plays fixed note scripts on them; after each step the driver lists every sounding voice (sound, place in
 // its list, note, envelope stage, cull rating), and compares the whole listing with voice_pins_records.h. The cases:
 // the backstop's kill, terminate and force-release across sounds; the budget's admit; a sound's voice limit; MONO and
-// LEGATO reuse; the steal when no voice can be allocated; the newest voice, as the play-position readers pick it.
+// Legato reuse; the steal when no voice can be allocated; the newest voice, as the play-position readers pick it.
 //
 // Gate voice-pins:
 //     each step's voices must match the record: which voice each cull, steal and admit takes, across sounds
@@ -34,6 +34,7 @@
 #include "model/edits/setting_edit.h"
 #include "model/fx/chain_params.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
 #include "modulation/params/param_manager.h"
@@ -262,7 +263,7 @@ void reuseCase(std::string_view kase, PolyphonyMode mode) {
 		renderBlocks(1);
 		listVoices(kase, ++step);
 	}
-	setting(1, "polyphonic", deluge::instruments::classic::to_string(PolyphonyMode::POLY));
+	setting(1, "polyphonic", deluge::instruments::classic::to_string(PolyphonyMode::Poly));
 }
 
 /// The note-on that finds no memory for a voice starts its note on one of the sound's own voices.
@@ -326,11 +327,11 @@ NoteFacts factsOf(Sound& sound, InstrumentClip& clip) {
 	ModelStackWithSoundFlags* modelStack = stackFor(memory, sound, clip)->addSoundFlags();
 	const ArpeggiatorSettings* arp = sound.getArpSettings();
 	NoteFacts facts{.note_tails_allowed = sound.allowNoteTails(modelStack, true),
-	                .fm = sound.getSynthMode() == SynthMode::FM,
+	                .fm = sound.getSynthMode() == SynthMode::Fm,
 	                .note_tails_counting_loops = sound.allowNoteTails(modelStack),
 	                .arpeggiating = arp != nullptr && arp->mode != ArpMode::OFF};
 	const PolyphonyMode mode = sound.config().voicing.polyphony;
-	facts.falls_back = (mode == PolyphonyMode::LEGATO || mode == PolyphonyMode::MONO) && !sound.isDrum()
+	facts.falls_back = (mode == PolyphonyMode::Legato || mode == PolyphonyMode::Mono) && !sound.isDrum()
 	                   && facts.note_tails_counting_loops;
 	for (int32_t s = 0; s < kNumSources; s++) {
 		facts.source_active_now[s] = sound.isSourceActiveCurrently(s, &clip.paramManager);
@@ -398,7 +399,7 @@ int32_t factsCase(Io io) {
 			std::fprintf(io.err, "voice_pins: no clip for %s after %d presets\n", path.c_str(), checked);
 			return -1;
 		}
-		for (const PolyphonyMode mode : {PolyphonyMode::MONO, PolyphonyMode::LEGATO, PolyphonyMode::POLY}) {
+		for (const PolyphonyMode mode : {PolyphonyMode::Mono, PolyphonyMode::Legato, PolyphonyMode::Poly}) {
 			sound.killAllVoices();
 			deluge::edits::settingFor(sound, "polyphonic",
 			                          Value::makeScalar(std::string(deluge::instruments::classic::to_string(mode))));
@@ -444,7 +445,7 @@ int voice_pins_main(int /*argc*/, char** /*argv*/, Io io) {
 			return 1;
 		}
 		synth.sound = static_cast<SoundInstrument*>(instrument);
-		song->live.param_backup.backUp(*synth.sound, nullptr, &params, true);
+		deluge::bridge::hold_params(*synth.sound, nullptr, &params, true);
 		synth.clip = attachClip(synth.sound);
 		if (synth.clip == nullptr) {
 			std::fprintf(io.err, "voice_pins: no clip for a synth\n");
@@ -460,8 +461,8 @@ int voice_pins_main(int /*argc*/, char** /*argv*/, Io io) {
 	acrossCase("force-release-across", &AudioEngine::forceReleaseOneVoice);
 	admitCase();
 	polyLimitCase();
-	reuseCase("mono", PolyphonyMode::MONO);
-	reuseCase("legato", PolyphonyMode::LEGATO);
+	reuseCase("mono", PolyphonyMode::Mono);
+	reuseCase("legato", PolyphonyMode::Legato);
 	const bool oom = outOfMemoryCase(io);
 	readersCase();
 	silenceAll();

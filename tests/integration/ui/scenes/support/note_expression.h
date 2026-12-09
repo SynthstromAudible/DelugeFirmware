@@ -11,6 +11,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_set.h"
+#include "processing/players/playing_value.h"
 #include "project/note_address.h"
 
 #include <cstdint>
@@ -56,7 +57,7 @@ inline int32_t expression_at(project::NoteRowAddress row, int32_t dimension, int
 	}
 	ModelStackWithAutoParam* lane = stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParam(
 	    params, summary, dimension, &params->params[dimension]);
-	return lane->autoParam->getValuePossiblyAtPos(pos, lane);
+	return deluge::players::valuePossiblyAtPos(*lane, pos);
 }
 
 } // namespace deluge::ui::test::note_expression

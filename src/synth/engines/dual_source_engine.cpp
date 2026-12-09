@@ -165,7 +165,7 @@ bool DualSourceEngine::render_source(const EngineBlock& block, int32_t s, bool s
 		    render_part(block, u, s, stereo_buffer, source_amplitude, amplitude_increment, phase_increment, do_osc_sync,
 		                sync_pos, sync_increments, wave_index_increment, stereo_unison, unison_pan_amplitudes.left,
 		                unison_pan_amplitudes.right);
-		if (result == SourceRenderResult::UNASSIGN) {
+		if (result == SourceRenderResult::Unassign) {
 			unison_part_became_inactive = true;
 			slot.unassign(false);
 		}
@@ -236,7 +236,7 @@ SourceRenderResult DualSourceEngine::render_part(const EngineBlock& block, int32
 	// mode change under a live voice) renders nothing this block.
 	Source* component = slot.source_for(block.config->sources[s].osc_type);
 	if (component == nullptr) [[unlikely]] {
-		return SourceRenderResult::SKIP;
+		return SourceRenderResult::Skip;
 	}
 	return component->render(source_block);
 }

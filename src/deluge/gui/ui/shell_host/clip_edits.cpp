@@ -204,7 +204,7 @@ public:
 	KitRowStep& operator=(const KitRowStep&) = delete;
 	~KitRowStep() {
 		if (InstrumentClip* clip = instrument_clip_at(clip_); step_ != nullptr && clip != nullptr) {
-			step_->updateYScrollClipViewAfter(clip);
+			step_->updateYScrollClipViewAfter(*clip);
 		}
 	}
 

@@ -26,10 +26,10 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
-#include "model/scale/utils.h"
 #include "model/song/song.h"
 #include "music/accidental_display.h"
 #include "music/spelling.h"
+#include "music/utils.h"
 #include "playback/playback_handler.h"
 #include "project/iterance.h"
 #include "ui/views/grid/clip_sidebar.h"
@@ -172,7 +172,7 @@ private:
 		const auto& persistent = currentSong->persistentView;
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory);
-		const MusicalKey& key = currentSong->project.scale.key;
+		const deluge::music::MusicalKey& key = currentSong->project.scale.key;
 		const std::optional<deluge::music::SpelledKey> spelled =
 		    clip->isScaleModeClip() && !kit ? std::optional<deluge::music::SpelledKey>{key} : std::nullopt;
 
@@ -269,7 +269,7 @@ private:
 			a.affect_entire_hidden =
 			    kit && getCurrentUI()->getUIContextType() != UIType::INSTRUMENT_CLIP && clip->affectEntire;
 			a.scale_mode_button = currentUIMode == UI_MODE_SCALE_MODE_BUTTON_PRESSED;
-			a.root_note = !kit && isSameNote(pitch, key.rootNote);
+			a.root_note = !kit && deluge::music::isSameNote(pitch, key.rootNote);
 			a.selecting_ranges = selecting_ranges;
 			a.within_range = selecting_ranges && deluge::gui::ui::noteWithinCurrentRange(pitch);
 			s.blink = in_note_editor && y == InstrumentClipView::selected_row_y();
@@ -424,7 +424,7 @@ void wrap_and_short_row() {
 	const int32_t end = clip->loopLength();
 	(void)first->getNoteRow()->attemptNoteAdd(end - zoom, 3 * zoom, 100, deluge::project::kProbabilityValueCount,
 	                                          deluge::project::Iterance{},
-	                                          std::to_underlying(deluge::project::FillMode::OFF), first, nullptr);
+	                                          std::to_underlying(deluge::project::FillMode::OFF), first);
 	NoteRow* third = clip->getNoteRowOnScreen(ne::kNoteRows[2], currentSong);
 	third->setLoopLengthIfIndependent(10 * zoom);
 }

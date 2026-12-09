@@ -16,6 +16,7 @@
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
+#include "playback/recording_pass.h"
 #include "project/setting_group.h"
 #include "util/exceptions.h"
 
@@ -34,14 +35,10 @@ bool trimmed_by(NoteRow& row, uint32_t length) {
 	return last != nullptr && last->length > static_cast<int32_t>(length) - last->pos;
 }
 
-/// @brief The clip's length set, its marker moved first when given: the data under the record guard, the runtime
-///        after.
+/// @brief The clip's length set: the data, then the runtime.
 void set_length(Context& ctx, ::Clip& clip, uint32_t length, bool may_resync, Action* step) {
 	const uint32_t old_length = clip.loopLength();
-	{
-		NoteRecordsByEdit quiet; // the inverse restores length and trims; the clip's automation trims into the step
-		ctx.song.set_clip_length_data(&clip, length, step);
-	}
+	ctx.song.set_clip_length_data(&clip, length, step);
 	runtime::clip_length_changed(ctx.song, clip, old_length, may_resync);
 }
 
@@ -99,6 +96,9 @@ std::expected<Inverse, Error> ClipLengthState::apply(Context& ctx) {
 		}
 	}
 	Inverse before = of(*clip, length_, marker_ ? std::optional{marker_->which} : std::nullopt);
+	if (before) {
+		static_cast<ClipLengthState&>(*before).merges_ = merges_; // its redo merges as it did
+	}
 	if (marker_ && clip->type == ClipType::AUDIO) {
 		auto& audio = static_cast<::AudioClip&>(*clip);
 		if (marker_->which == AudioMarker::Which::START) {
@@ -199,6 +199,14 @@ uint64_t SetAudioClipLength::merge_scope() const noexcept {
 	return clip_scope(project::ClipId{clip_.clip_id});
 }
 
+Error set_recorded_length(Context& ctx, project::ClipId clip, uint32_t length) {
+	SetClipLength edit{project::ClipAddress{std::to_underlying(clip)}, length, /*may_resync=*/false};
+	return apply(ctx, edit,
+	             StepOpening{.type = ActionType::RECORD,
+	                         .addition = ActionAddition::ALLOWED,
+	                         .owner = playback::current_pass()});
+}
+
 bool resume_trimmed_clip_run(Context& ctx, project::ClipId clip) {
 	(void)ctx;
 	::Action* newest = actionLogger.firstAction[BEFORE];
@@ -234,10 +242,10 @@ Error apply_clip_length(Context& ctx, ReversibleEdit& edit, project::ClipId clip
 	const ::Action* newest = actionLogger.firstAction[BEFORE];
 	// A paste being built takes the turn: a lengthening of another clip than the paste's opens a step of its own
 	const bool pasting = newest != nullptr && newest->type == ActionType::PATTERN_PASTE;
-	const ActionAddition paste_addition =
-	    type == ActionType::CLIP_LENGTH_INCREASE && newest != nullptr && newest->currentClip != found
-	        ? ActionAddition::NOT_ALLOWED
-	        : ActionAddition::ALLOWED;
+	const ActionAddition paste_addition = type == ActionType::CLIP_LENGTH_INCREASE && newest != nullptr
+	                                              && newest->current_clip != deluge::project::ClipId{found->id()}
+	                                          ? ActionAddition::NOT_ALLOWED
+	                                          : ActionAddition::ALLOWED;
 	const StepOpening opening =
 	    pasting ? StepOpening{.type = ActionType::PATTERN_PASTE, .addition = paste_addition}
 	            : StepOpening{.type = type, .addition = ActionAddition::ALLOWED, .join_same_scope_only = true};

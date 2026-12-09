@@ -10,6 +10,7 @@
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/param.h"
 #include "playback/playback_handler.h"
+#include "processing/players/player_commands.h"
 #include "processing/sound/sound_instrument.h"
 
 #include <optional>
@@ -29,7 +30,7 @@ namespace {
 /// @brief The synth fixture's filter-frequency lane in its clip.
 std::optional<bridge::LaneTarget> filter_lane(spec::SongFixture& f) {
 	const deluge::project::ParamAddress address =
-	    bridge::addressOf(deluge::project::OwnerId::instrument(*f.instrument->id()), params::Kind::PATCHED,
+	    bridge::addressOf(deluge::project::OwnerId::instrument(*f.instrument->id()), params::Kind::Patched,
 	                      params::LOCAL_LPF_FREQ, f.clip->id());
 	return bridge::lane_exact(*f.song, address);
 }
@@ -106,7 +107,8 @@ describe record_handle("a working copy's handle", ${
 			}
 			expect(found).to_be_true();
 			playbackHandler.recording = RecordingMode::OFF;
-			lane->auto_param->cancelOverriding(); // the recorded write latched the lane
+			deluge::players::postPlayed(*lane->collection, lane->param_id,
+			                            deluge::players::PlayerCommand::Kind::CANCEL_OVERRIDES, 0); // the write latched it
 			wc::releaseWorkingCopies();
 			(void)wc::takeEndedSinceLastAsked(); // no later commit takes the release for a take's end
 			f.clip->activeIfNoSolo = savedActive;

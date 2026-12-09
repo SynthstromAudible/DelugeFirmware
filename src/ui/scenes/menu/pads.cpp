@@ -101,7 +101,7 @@ bool is_randomizer_pad(uint8_t x, uint8_t y) {
 	return x == kShortcutCols - 1 && y >= 1 && y <= 3;
 }
 
-/// `getParamKind() == Kind::PATCH_CABLE` for @p node.
+/// `getParamKind() == Kind::PatchCable` for @p node.
 bool is_patch_cable_item(const Node* node) {
 	return node != nullptr && node->custom != nullptr && node->custom->is_patch_cable();
 }
@@ -151,13 +151,13 @@ std::optional<Result> MenuPads::source_press(MenuCore core, MenuWalk& walk, Valu
 	if (blink.freq_mask == 0 && blink.colour != deluge::ui::widgets::grid::FlashColour::Yellow
 	    && is_patch_cable_item(focused_value(ctx, st))) {
 		if (const PatchSource second = patching::mod_source_shortcut(version, sx, y, true);
-		    second != PatchSource::NOT_AVAILABLE) {
+		    second != PatchSource::NotAvailable) {
 			source = second;
 		}
 	}
 	Result handled;
 	handled.handled = true;
-	if (source >= PatchSource::NONE) {
+	if (source >= PatchSource::None) {
 		return handled;
 	}
 	const bool previous_held = other_source_pad_held(ui.held_pads, x, y);

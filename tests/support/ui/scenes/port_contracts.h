@@ -65,7 +65,7 @@ namespace deluge::ui::scenes::bind::contract {
 	const plugin::SyncType type = audio.reverb_sidechain_sync_type();
 	const int32_t other_threshold = threshold == 2 ? 1 : 2;
 	const plugin::SyncType other_type =
-	    type == plugin::SyncType::TRIPLET ? plugin::SyncType::DOTTED : plugin::SyncType::TRIPLET;
+	    type == plugin::SyncType::Triplet ? plugin::SyncType::Dotted : plugin::SyncType::Triplet;
 	writes.set_song_threshold_recording(other_threshold);
 	writes.set_reverb_sidechain_sync_type(other_type);
 	const bool read_back =
@@ -160,7 +160,7 @@ namespace deluge::ui::scenes::bind::contract {
 ///        refuses only with `accept` false, so set that first.
 [[nodiscard]] inline bool unknown_param_write_is_refused(ui::controls::Sink& sink,
                                                          const project::ParamAddress& nowhere) {
-	return !sink.write_param(nowhere, 1, 0, 0, ui::controls::Resolution::KNOB) && !sink.make_param(nowhere);
+	return !sink.write_param(nowhere, 1, 0, 0, ui::controls::Resolution::Knob) && !sink.make_param(nowhere);
 }
 
 /// @brief Every connected device has a name and settings, and no device names none.
@@ -345,7 +345,7 @@ namespace deluge::ui::scenes::bind::contract {
 	const auto before = device_values(device);
 	bool refused = true;
 	for (const plugin::SettingKind kind :
-	     {plugin::SettingKind::INTEGER, plugin::SettingKind::CHOICE, plugin::SettingKind::BOOL}) {
+	     {plugin::SettingKind::Integer, plugin::SettingKind::Choice, plugin::SettingKind::Bool}) {
 		const plugin::SettingInfo* row = first_device_row(kind);
 		refused = refused && row != nullptr
 		          && device.write(row->path, plugin::menu_range(*row).second + 1) == DeviceWrite::REFUSED;
@@ -383,9 +383,9 @@ namespace deluge::ui::scenes::bind::contract {
 /// @brief A write in range is stored and reads back as written: for the first BOOL, INTEGER and CHOICE row, which the
 ///        group has each of.
 [[nodiscard]] inline bool device_write_reads_back(DeviceSettings& device) {
-	const plugin::SettingInfo* boolean = first_device_row(plugin::SettingKind::BOOL);
-	const plugin::SettingInfo* choice = first_device_row(plugin::SettingKind::CHOICE);
-	const plugin::SettingInfo* integer = first_device_row(plugin::SettingKind::INTEGER);
+	const plugin::SettingInfo* boolean = first_device_row(plugin::SettingKind::Bool);
+	const plugin::SettingInfo* choice = first_device_row(plugin::SettingKind::Choice);
+	const plugin::SettingInfo* integer = first_device_row(plugin::SettingKind::Integer);
 	return boolean != nullptr && choice != nullptr && integer != nullptr && device_row_reads_back(device, boolean->path)
 	       && device_row_reads_back(device, choice->path) && device_row_reads_back(device, integer->path);
 }
@@ -395,7 +395,7 @@ namespace deluge::ui::scenes::bind::contract {
 	const plugin::SettingReader reader = device.reader();
 	bool same = reader("no/such/row") == device.read("no/such/row");
 	for (const plugin::SettingKind kind :
-	     {plugin::SettingKind::BOOL, plugin::SettingKind::INTEGER, plugin::SettingKind::CHOICE}) {
+	     {plugin::SettingKind::Bool, plugin::SettingKind::Integer, plugin::SettingKind::Choice}) {
 		const plugin::SettingInfo* row = first_device_row(kind);
 		same = same && row != nullptr && reader(row->path).has_value() && reader(row->path) == device.read(row->path);
 	}

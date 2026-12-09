@@ -1,0 +1,44 @@
+# cargo-fuzz targets for the MIDI wire layer: `din_decode` and `usb_decode` (no input panics or gives a packet that
+# doesn't conform to UMP) and `round_trip` (decode, encode and decode again keeps every message and whole SysEx).
+[package]
+name = "deluge_midi_wire-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Its own workspace root, as cargo-fuzz lays a fuzz crate out: it sits inside a member of the repo's workspace, where
+# the root's `exclude` cannot reach it.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.deluge_midi_wire]
+path = ".."
+
+[[bin]]
+name = "din_decode"
+path = "fuzz_targets/din_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "usb_decode"
+path = "fuzz_targets/usb_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "round_trip"
+path = "fuzz_targets/round_trip.rs"
+test = false
+doc = false
+bench = false
+
+[profile.release]
+debug = 1

@@ -19,7 +19,7 @@ struct OtherEffects : DelugeEffects {
 	static constexpr deluge::plugin::PluginDescriptor descriptor() {
 		return {.id = deluge::plugin::PluginId{"test.other-effects"},
 		        .version = 1,
-		        .kind = deluge::plugin::PluginKind::EFFECT};
+		        .kind = deluge::plugin::PluginKind::Effect};
 	}
 };
 } // namespace

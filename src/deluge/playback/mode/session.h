@@ -18,6 +18,7 @@
 #pragma once
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
+#include "playback/mode/launch_command.h"
 #include "playback/mode/playback_mode.h"
 
 class InstrumentClip;
@@ -52,6 +53,9 @@ public:
 	void reSyncClipToSongTicks(Clip* clip);
 	void reSyncClip(ModelStackWithTimelineCounter* modelStack, bool mustSetPosToSomething = false,
 	                bool mayResumeClip = true) override;
+	/// @brief [interaction] Applies @p command to its clip: the one way launch state changes from outside the engine. A
+	///        clip the song does not hold makes the command do nothing.
+	void apply(const deluge::playback::LaunchCommand& command);
 	void userWantsToUnsoloClip(Clip* clip, bool forceLateStart, int32_t buttonPressLatency);
 	void toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, int32_t buttonPressLatency);
 	void soloClipAction(Clip* clip, bool doInstant, int32_t buttonPressLatency);

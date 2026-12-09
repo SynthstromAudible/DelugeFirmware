@@ -27,6 +27,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
@@ -56,6 +57,7 @@
 
 #include "cppspec.hpp"
 
+#include "processing/players/playing_value.h"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
@@ -84,7 +86,7 @@ project::ParamTarget depthOf(int32_t p, PatchSource source) {
 	return project::engine_target(
 	    deluge::bridge::controlTargetOf(
 	        deluge::modulation::knobTargetOf(deluge::synth::CableTarget::depth_of(static_cast<uint8_t>(p), source)),
-	        params::Kind::UNPATCHED_SOUND)
+	        params::Kind::UnpatchedSound)
 	        .id.value);
 }
 
@@ -96,7 +98,7 @@ ParamAddress filterOf(const spec::SongFixture& f, deluge::plugin::ParamId id, co
 
 /// @brief The address of a cable depth on @p f's synth, in @p clip.
 ParamAddress cableOf(const spec::SongFixture& f, const Clip& clip) {
-	const project::ParamTarget depth = depthOf(params::LOCAL_LPF_FREQ, PatchSource::LFO_GLOBAL_1);
+	const project::ParamTarget depth = depthOf(params::LOCAL_LPF_FREQ, PatchSource::LfoGlobal1);
 	return ParamAddress{
 	    .owner = OwnerId::instrument(*f.instrument->id()), .space = depth.space, .id = depth.id, .clip_id = clip.id()};
 }
@@ -105,7 +107,7 @@ ParamAddress cableOf(const spec::SongFixture& f, const Clip& clip) {
 std::optional<int32_t> valueOf(Song& song, const ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	const ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
-	return stack != nullptr && stack->autoParam != nullptr ? std::optional<int32_t>{stack->autoParam->getCurrentValue()}
+	return stack != nullptr && stack->autoParam != nullptr ? std::optional<int32_t>{deluge::players::shownValue(*stack)}
 	                                                       : std::nullopt;
 }
 
@@ -167,7 +169,7 @@ World makeWorld() {
 	ParamManagerForTimeline loose;
 	w.asleep = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &loose));
 	w.asleep->setupAsDefaultSynth(&loose);
-	w.song->live.param_backup.backUp(w.asleep, nullptr, &loose, true);
+	deluge::bridge::hold_params(w.asleep, nullptr, &loose, true);
 	w.song->addOutput(w.asleep);
 	w.idle = addSynth(w.song);
 	w.audioClip = spec::detail::place<AudioClip>(*w.song);
@@ -299,10 +301,10 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		const ParamAddress cable = cableOf(f, *f.clip);
 		RootView root;
 		controls::Sink& sink = *deluge::gui::shell_host::host_ports().controls_sink;
-		expect(sink.write_param(cable, 1 << 26, 0, 0, controls::Resolution::LEARNED)).to_be_true();
+		expect(sink.write_param(cable, 1 << 26, 0, 0, controls::Resolution::Learned)).to_be_true();
 		expect(valueOf(*f.song, cable)).to_equal(std::optional<int32_t>{1 << 26}, "the cable depth");
 		expect(static_cast<Instrument*>(f.instrument)->editedByUser).to_be_false();
-		expect(sink.write_param(lpf, 1 << 26, 0, 0, controls::Resolution::KNOB)).to_be_true();
+		expect(sink.write_param(lpf, 1 << 26, 0, 0, controls::Resolution::Knob)).to_be_true();
 		expect(static_cast<Instrument*>(f.instrument)->editedByUser).to_be_true();
 		deluge::ui::scenes::spec::make_current(saved);
 	});
@@ -397,13 +399,13 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		const ParamAddress lpf = filterOf(f, deluge::instruments::classic::param::kLpfFrequency, *f.clip);
 		const project::ParamTarget volume = project::engine_target(
 		    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(params::UNPATCHED_START + params::UNPATCHED_VOLUME),
-		                                    params::Kind::UNPATCHED_GLOBAL).id.value);
+		                                    params::Kind::UnpatchedGlobal).id.value);
 		const ParamAddress songVolume{.owner = OwnerId::song(), .space = volume.space, .id = volume.id};
 		const auto lane = [&](const ParamAddress& address) {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(*f.song, address, memory);
 			return stack != nullptr ? std::pair{stack->paramId, stack->paramCollection->getParamKind()}
-			                        : std::pair{-1, params::Kind::NONE};
+			                        : std::pair{-1, params::Kind::None};
 		};
 		const auto [lpfId, lpfKind] = lane(lpf);
 		const auto [volId, volKind] = lane(songVolume);
@@ -485,17 +487,17 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 			using PlayingOutput = controls::PlayingOutput;
 			expect(outputs[0]).to_equal(PlayingOutput{.owner = ControlsAddress{Kind::OUTPUT, *w.synth.instrument->id()},
 			                                          .param_owner = OwnerId::instrument(*w.synth.instrument->id()),
-			                                          .kind = PlayingOutput::Kind::SYNTH,
+			                                          .kind = PlayingOutput::Kind::Synth,
 			                                          .clip_id = w.synth.clip->id()},
 			                            "the first output");
 			expect(outputs[1]).to_equal(PlayingOutput{.owner = ControlsAddress{Kind::OUTPUT, *w.kit.instrument->id()},
 			                                          .param_owner = OwnerId::instrument(*w.kit.instrument->id()),
-			                                          .kind = PlayingOutput::Kind::KIT,
+			                                          .kind = PlayingOutput::Kind::Kit,
 			                                          .clip_id = w.kit.clip->id()},
 			                            "the second output");
 			expect(outputs[2]).to_equal(PlayingOutput{.owner = ControlsAddress{Kind::OUTPUT, *w.audio->id()},
 			                                          .param_owner = OwnerId::clip(w.audioClip->id()),
-			                                          .kind = PlayingOutput::Kind::AUDIO,
+			                                          .kind = PlayingOutput::Kind::Audio,
 			                                          .clip_id = w.audioClip->id()},
 			                            "the third output");
 		}
@@ -534,7 +536,7 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 		for (const controls::PlayingOutput& output : outputs) {
 			const auto rows = facts.sound_rows(output.clip_id);
 			rowCount += rows.size();
-			if (output.kind == controls::PlayingOutput::Kind::KIT) {
+			if (output.kind == controls::PlayingOutput::Kind::Kit) {
 				kitRows.assign(rows.begin(), rows.end());
 			}
 		}
@@ -568,7 +570,7 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 			TakeoverSetting mode{MIDITakeoverMode::SCALE};
 			Transport transport{RecordingMode::NORMAL};
 			const controls::TakeoverInputs inputs = facts.takeover_inputs(true);
-			expect(int(inputs.mode)).to_equal(int(controls::TakeoverMode::SCALE), "the takeover mode");
+			expect(int(inputs.mode)).to_equal(int(controls::TakeoverMode::Scale), "the takeover mode");
 			expect(inputs.cable_relative).to_be_true("the cable's relative flag");
 			expect(inputs.recording).to_be_true("the recording flag");
 			expect(inputs.step_editing).to_be_false("the step editing flag");
@@ -578,7 +580,7 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 			TakeoverSetting mode{MIDITakeoverMode::PICKUP};
 			Transport transport{RecordingMode::OFF};
 			const controls::TakeoverInputs inputs = facts.takeover_inputs(false);
-			expect(int(inputs.mode)).to_equal(int(controls::TakeoverMode::PICKUP), "the takeover mode");
+			expect(int(inputs.mode)).to_equal(int(controls::TakeoverMode::Pickup), "the takeover mode");
 			expect(inputs.cable_relative).to_be_false("the cable's relative flag");
 			expect(inputs.recording).to_be_false("the recording flag");
 		}
@@ -612,7 +614,7 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 		const deluge::plugin::ParamInfo* chain = facts.param_info(
 		    deluge::plugin::kGlobalEffectable, {.space = ParamSpace::ENGINE, .id = deluge::host::chains::kParams[0].id});
 		expect(chain).to_equal(&deluge::host::chains::kParams[0], "the chain's first param info");
-		expect(facts.param_info(deluge::plugin::kDelugeInstrument, depthOf(params::LOCAL_LPF_FREQ, PatchSource::LFO_GLOBAL_1)))
+		expect(facts.param_info(deluge::plugin::kDelugeInstrument, depthOf(params::LOCAL_LPF_FREQ, PatchSource::LfoGlobal1)))
 		    .to_be_null("a cable depth's info");
 		expect(facts.param_info(deluge::plugin::kDelugeEffects, lpf)).to_be_null("the effects' LPF info");
 		expect(facts.param_info(deluge::plugin::kDelugeInstrument, {.space = ParamSpace::EXPRESSION, .id = lpf.id}))

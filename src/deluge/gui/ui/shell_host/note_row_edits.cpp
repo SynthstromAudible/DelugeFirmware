@@ -459,8 +459,11 @@ public:
 			else {
 				const int32_t to = back.has_value() ? back->count : count;
 				edits::Context ctx{*currentSong, currentSong->project};
-				edits::RepeatNoteEdit edit{
-				    target->address, to - old_count, square_start, width, to, target->clip->getWrapEditLevel()};
+				edits::RepeatNoteEdit edit{{.row = target->address,
+				                            .pos = static_cast<uint32_t>(square_start),
+				                            .length = static_cast<uint32_t>(width)},
+				                           to - old_count,
+				                           to};
 				::Action* step = nullptr;
 				const Error error = edits::apply(ctx, edit,
 				                                 edits::StepOpening{.type = ActionType::NOTE_REPEAT_EDIT,

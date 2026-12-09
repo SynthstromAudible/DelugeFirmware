@@ -60,8 +60,8 @@ constexpr std::array<std::string_view, N> names_of() {
 
 constexpr auto kPolyphony = names_of<PolyphonyMode, 5>();
 constexpr auto kSynthModes = names_of<SynthMode, 4>();
-// INPUT_STEREO is the last type, so the list grows with the enum.
-constexpr auto kOscTypes = names_of<OscType, static_cast<size_t>(OscType::INPUT_STEREO) + 1>();
+// InputStereo is the last type, so the list grows with the enum.
+constexpr auto kOscTypes = names_of<OscType, static_cast<size_t>(OscType::InputStereo) + 1>();
 constexpr auto kLfoTypes = names_of<LFOType, 7>();
 /// A synced rate's type, as its stored number (even, triplet, dotted).
 constexpr std::array<std::string_view, 3> kSyncTypes{"0", "10", "19"};
@@ -85,21 +85,21 @@ constexpr std::array<plugin::SettingSentinel, 1> kMaxVoicesSentinels{{{.user = 0
 
 /// A sample's repeat mode as its stored number, in SampleRepeatMode's order (cut, once, loop, stretch).
 constexpr std::array<std::string_view, 4> kLoopModes{"0", "1", "2", "3"};
-static_assert(std::to_underlying(SampleRepeatMode::STRETCH) + 1 == kLoopModes.size());
+static_assert(std::to_underlying(SampleRepeatMode::Stretch) + 1 == kLoopModes.size());
 
 /// The owners a kit lane stands for.
-constexpr std::array<int32_t, 1> kKitLaneOwner{std::to_underlying(plugin::SettingContext::Owner::KIT_LANE)};
+constexpr std::array<int32_t, 1> kKitLaneOwner{std::to_underlying(plugin::SettingContext::Owner::KitLane)};
 /// A kit lane: it alone offers choke (which shares a kit's voices among its lanes).
 constexpr std::array kOnKitLane{plugin::owner_is(kKitLaneOwner)};
 constexpr std::array kPolyphonyWhen{
-    plugin::ChoiceCondition{.choice = std::to_underlying(PolyphonyMode::CHOKE), .when = kOnKitLane}};
+    plugin::ChoiceCondition{.choice = std::to_underlying(PolyphonyMode::Choke), .when = kOnKitLane}};
 constexpr plugin::SettingDescriptorExtras kPolyphonyExtras{.choice_when = kPolyphonyWhen};
 
 /// The synth modes, as the "mode" row stores them.
-constexpr std::array<int32_t, 1> kSubtractiveValue{std::to_underlying(SynthMode::SUBTRACTIVE)};
-constexpr std::array<int32_t, 1> kFmValue{std::to_underlying(SynthMode::FM)};
-constexpr std::array<int32_t, 1> kRingModeValue{std::to_underlying(SynthMode::RINGMOD)};
-constexpr std::array<int32_t, 1> kDx7Value{std::to_underlying(SynthMode::DX7)};
+constexpr std::array<int32_t, 1> kSubtractiveValue{std::to_underlying(SynthMode::Subtractive)};
+constexpr std::array<int32_t, 1> kFmValue{std::to_underlying(SynthMode::Fm)};
+constexpr std::array<int32_t, 1> kRingModeValue{std::to_underlying(SynthMode::Ringmod)};
+constexpr std::array<int32_t, 1> kDx7Value{std::to_underlying(SynthMode::Dx7)};
 
 /// The DX7's own rows apply in DX7 mode; the oscillators' outside it.
 constexpr std::array kIsDx7{plugin::setting_is("mode", kDx7Value)};
@@ -114,11 +114,11 @@ constexpr std::array kNeverOffered{plugin::never()};
 
 /// The oscillator type menu's conditions; the choice list is shared, since stored indices are what files hold.
 constexpr std::array<plugin::ChoiceCondition, 5> kOscTypeWhen{
-    {{.choice = std::to_underlying(OscType::SAMPLE), .when = kNotRingMode},
-     {.choice = std::to_underlying(OscType::DX7), .when = kNeverOffered},
-     {.choice = std::to_underlying(OscType::INPUT_L), .when = kNotRingMode},
-     {.choice = std::to_underlying(OscType::INPUT_R), .when = kInputConditions},
-     {.choice = std::to_underlying(OscType::INPUT_STEREO), .when = kInputConditions}}};
+    {{.choice = std::to_underlying(OscType::Sample), .when = kNotRingMode},
+     {.choice = std::to_underlying(OscType::Dx7), .when = kNeverOffered},
+     {.choice = std::to_underlying(OscType::InputL), .when = kNotRingMode},
+     {.choice = std::to_underlying(OscType::InputR), .when = kInputConditions},
+     {.choice = std::to_underlying(OscType::InputStereo), .when = kInputConditions}}};
 /// FM's carriers are sines, and the DX7 plays no oscillator: an oscillator's type menu shows outside both.
 constexpr std::array kNotFmNorDx7{plugin::setting_is_not("mode", kFmValue), plugin::setting_is_not("mode", kDx7Value)};
 constexpr std::array kOscTypeExtras{
@@ -127,7 +127,7 @@ constexpr std::array kOscTypeExtras{
 
 /// The oscillator types ring mod can ring, as allows_setting has them: every type up to the wavetable.
 constexpr auto kRingableTypes = [] {
-	std::array<int32_t, std::to_underlying(OscType::WAVETABLE) + 1> types{};
+	std::array<int32_t, std::to_underlying(OscType::Wavetable) + 1> types{};
 	for (std::size_t i = 0; i < types.size(); ++i) {
 		types[i] = static_cast<int32_t>(i);
 	}
@@ -138,19 +138,19 @@ constexpr auto kRingableTypes = [] {
 constexpr std::array kRingable{plugin::setting_is("osc1/type", kRingableTypes),
                                plugin::setting_is("osc2/type", kRingableTypes)};
 constexpr std::array kModeWhen{
-    plugin::ChoiceCondition{.choice = std::to_underlying(SynthMode::RINGMOD), .when = kRingable}};
+    plugin::ChoiceCondition{.choice = std::to_underlying(SynthMode::Ringmod), .when = kRingable}};
 constexpr plugin::SettingDescriptorExtras kModeExtras{.choice_when = kModeWhen};
 
 /// The polyphony that has a voice count to limit.
-constexpr std::array<int32_t, 1> kPolyValue{std::to_underlying(PolyphonyMode::POLY)};
+constexpr std::array<int32_t, 1> kPolyValue{std::to_underlying(PolyphonyMode::Poly)};
 constexpr std::array kPolyConditions{plugin::setting_is("polyphonic", kPolyValue)};
 
 /// A stored limit past the menu's (none a menu writes) shows as off; the limit shows for a polyphonic sound alone.
 constexpr plugin::SettingDescriptorExtras kMaxVoicesExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::CLAMP_HIGH, .clamp_to = 0}, .applies_when = kPolyConditions};
+    .mapping = {.kind = plugin::DisplayMappingKind::ClampHigh, .clamp_to = 0}, .applies_when = kPolyConditions};
 
 /// An oscillator's sample playback rows: a subtractive sound's sample source with a file loaded.
-constexpr std::array<int32_t, 1> kSampleValue{std::to_underlying(OscType::SAMPLE)};
+constexpr std::array<int32_t, 1> kSampleValue{std::to_underlying(OscType::Sample)};
 constexpr std::array<std::array<plugin::SettingCondition, 3>, 2> kSamplePlaybackConditions{{
     {plugin::setting_is("mode", kSubtractiveValue), plugin::setting_is("osc1/type", kSampleValue),
      plugin::source_loaded(0)},
@@ -174,11 +174,11 @@ constexpr plugin::SettingDescriptorExtras kFmExtras{.applies_when = kFmCondition
 /// Each oscillator's type row, and the conditions on it and on its file that its tuning, phase and interpolation menus
 /// show under: an oscillator playing a file shows them only once the file is loaded.
 constexpr std::array<std::string_view, 2> kOscTypePaths{"osc1/type", "osc2/type"};
-constexpr std::array<int32_t, 2> kFileTypes{std::to_underlying(OscType::SAMPLE),
-                                            std::to_underlying(OscType::WAVETABLE)};
-constexpr std::array<int32_t, 1> kWavetableValue{std::to_underlying(OscType::WAVETABLE)};
-constexpr std::array<int32_t, 3> kInputTypes{std::to_underlying(OscType::INPUT_L), std::to_underlying(OscType::INPUT_R),
-                                             std::to_underlying(OscType::INPUT_STEREO)};
+constexpr std::array<int32_t, 2> kFileTypes{std::to_underlying(OscType::Sample),
+                                            std::to_underlying(OscType::Wavetable)};
+constexpr std::array<int32_t, 1> kWavetableValue{std::to_underlying(OscType::Wavetable)};
+constexpr std::array<int32_t, 3> kInputTypes{std::to_underlying(OscType::InputL), std::to_underlying(OscType::InputR),
+                                             std::to_underlying(OscType::InputStereo)};
 constexpr std::array kSubtractiveConditions{plugin::setting_is("mode", kSubtractiveValue)};
 
 /// Per oscillator (index 0 the first): its type plays no file; its file is loaded; it plays a loaded wavetable; it
@@ -217,7 +217,8 @@ constexpr std::array<std::array<Alternatives, 2>, 2> kModulatorPhaseAny{
     {{kNotWavetable[0], kFileLoaded[0]}, {kNotWavetable[1], kFileLoaded[1]}}};
 
 /// A retrigger phase menu: degrees, or −1 for free-running.
-constexpr plugin::DisplayMapping kPhaseMapping{.kind = plugin::DisplayMappingKind::PHASE_DEGREES};
+constexpr plugin::DisplayMapping kPhaseMapping =
+    plugin::DisplayMapping::of_kind(plugin::DisplayMappingKind::PhaseDegrees);
 constexpr std::array kOscPhaseExtras{
     plugin::SettingDescriptorExtras{.mapping = kPhaseMapping, .applies_when = kNotDx7, .applies_any = kOscPhaseAny[0]},
     plugin::SettingDescriptorExtras{.mapping = kPhaseMapping, .applies_when = kNotDx7, .applies_any = kOscPhaseAny[1]}};
@@ -229,7 +230,8 @@ constexpr std::array kModulatorPhaseExtras{
     plugin::SettingDescriptorExtras{
         .mapping = kPhaseMapping, .applies_when = kFmConditions, .applies_any = kModulatorPhaseAny[1]}};
 /// The interpolation menu lists linear first: menu 0 stores 1.
-constexpr plugin::DisplayMapping kInterpolationMapping{.kind = plugin::DisplayMappingKind::INVERTED_BOOL};
+constexpr plugin::DisplayMapping kInterpolationMapping =
+    plugin::DisplayMapping::of_kind(plugin::DisplayMappingKind::InvertedBool);
 constexpr std::array kInterpolationExtras{
     plugin::SettingDescriptorExtras{
         .mapping = kInterpolationMapping, .applies_when = kSubtractiveConditions, .applies_any = kInterpolationAny[0]},
@@ -240,7 +242,7 @@ constexpr std::array kInterpolationExtras{
 constexpr plugin::SettingDescriptorExtras transpose_extras(std::string_view partner,
                                                            std::span<const plugin::SettingCondition> when = {},
                                                            std::span<const Alternatives> any = {}) {
-	return {.mapping = {.kind = plugin::DisplayMappingKind::TRANSPOSE_CENTS, .partner = partner},
+	return {.mapping = {.kind = plugin::DisplayMappingKind::TransposeCents, .partner = partner},
 	        .applies_when = when,
 	        .applies_any = any};
 }
@@ -266,19 +268,19 @@ constexpr int32_t kFreeRunning = -1;
 
 #define OSC_ROWS(n)                                                                                                    \
 	SettingInfo{.path = "osc" #n "/type",                                                                              \
-	            .kind = CHOICE,                                                                                        \
+	            .kind = Choice,                                                                                        \
 	            .choices = kOscTypes,                                                                                  \
-	            .default_value = std::to_underlying(OscType::SQUARE),                                                  \
+	            .default_value = std::to_underlying(OscType::Square),                                                  \
 	            .extras = &kOscTypeExtras[n - 1]},                                                                     \
 	    SettingInfo{.path = "osc" #n "/transpose",                                                                     \
 	                .min = -kTransposeRange,                                                                           \
 	                .max = kTransposeRange,                                                                            \
-	                .units = plugin::SettingUnits::CENTS,                                                              \
+	                .units = plugin::SettingUnits::Cents,                                                              \
 	                .extras = &kOscTransposeExtras[n - 1]},                                                            \
 	    SettingInfo{.path = "osc" #n "/cents",                                                                         \
 	                .min = -kCentsRange,                                                                               \
 	                .max = kCentsRange,                                                                                \
-	                .units = plugin::SettingUnits::CENTS,                                                              \
+	                .units = plugin::SettingUnits::Cents,                                                              \
 	                .extras = &kOscCentsExtras[n - 1]},                                                                \
 	    SettingInfo{.path = "osc" #n "/retrigPhase",                                                                   \
 	                .min = kPhaseMin,                                                                                  \
@@ -286,23 +288,23 @@ constexpr int32_t kFreeRunning = -1;
 	                .default_value = kFreeRunning,                                                                     \
 	                .extras = &kOscPhaseExtras[n - 1]},                                                                \
 	    SettingInfo{.path = "osc" #n "/loopMode",                                                                      \
-	                .kind = CHOICE,                                                                                    \
+	                .kind = Choice,                                                                                    \
 	                .choices = kLoopModes,                                                                             \
-	                .extras = &kSamplePlaybackExtras[n - 1]},                                                          \
-	    SettingInfo{.path = "osc" #n "/reversed", .kind = BOOL, .extras = &kSamplePlaybackExtras[n - 1]},              \
-	    SettingInfo{.path = "osc" #n "/timeStretchEnable", .kind = BOOL, .extras = &kSamplePlaybackExtras[n - 1]},     \
+	                .extras = &kSamplePlaybackExtras[(n) - 1]},                                                        \
+	    SettingInfo{.path = "osc" #n "/reversed", .kind = Bool, .extras = &kSamplePlaybackExtras[(n) - 1]},            \
+	    SettingInfo{.path = "osc" #n "/timeStretchEnable", .kind = Bool, .extras = &kSamplePlaybackExtras[(n) - 1]},   \
 	    SettingInfo{                                                                                                   \
-	        .path = "osc" #n "/timeStretchAmount", .min = -48, .max = 48, .extras = &kSamplePlaybackExtras[n - 1]},    \
-	    SettingInfo{.path = "osc" #n "/linearInterpolation", .kind = BOOL, .extras = &kInterpolationExtras[n - 1]},    \
-	    SettingInfo{.path = "osc" #n "/sampleRanges", .kind = STRUCTURED},                                             \
-	    SettingInfo{.path = "osc" #n "/wavetableRanges", .kind = STRUCTURED},                                          \
-	    SettingInfo{.path = "osc" #n "/fileName", .kind = STRUCTURED}, SettingInfo {                                   \
-		.path = "osc" #n "/zone", .kind = STRUCTURED                                                                   \
+	        .path = "osc" #n "/timeStretchAmount", .min = -48, .max = 48, .extras = &kSamplePlaybackExtras[(n) - 1]},  \
+	    SettingInfo{.path = "osc" #n "/linearInterpolation", .kind = Bool, .extras = &kInterpolationExtras[(n) - 1]},  \
+	    SettingInfo{.path = "osc" #n "/sampleRanges", .kind = Structured},                                             \
+	    SettingInfo{.path = "osc" #n "/wavetableRanges", .kind = Structured},                                          \
+	    SettingInfo{.path = "osc" #n "/fileName", .kind = Structured}, SettingInfo {                                   \
+		.path = "osc" #n "/zone", .kind = Structured                                                                   \
 	}
 
 /// An LFO's sync menu: one value over its level and its type row, @p partner.
 constexpr plugin::SettingDescriptorExtras lfo_sync_extras(std::string_view partner) {
-	return {.mapping = {.kind = plugin::DisplayMappingKind::COMBINED_SYNC, .partner = partner}};
+	return {.mapping = {.kind = plugin::DisplayMappingKind::CombinedSync, .partner = partner}};
 }
 constexpr std::array kLfoSyncExtras{lfo_sync_extras("lfo1/syncType"), lfo_sync_extras("lfo2/syncType"),
                                     lfo_sync_extras("lfo3/syncType"), lfo_sync_extras("lfo4/syncType")};
@@ -312,20 +314,20 @@ constexpr std::array kLfoSyncExtras{lfo_sync_extras("lfo1/syncType"), lfo_sync_e
 // writes.
 #define LFO_ROWS(n)                                                                                                    \
 	SettingInfo{.path = "lfo" #n "/type",                                                                              \
-	            .kind = CHOICE,                                                                                        \
+	            .kind = Choice,                                                                                        \
 	            .choices = kLfoTypes,                                                                                  \
-	            .default_value = std::to_underlying(LFOType::TRIANGLE)},                                               \
+	            .default_value = std::to_underlying(LFOType::Triangle)},                                               \
 	    SettingInfo{.path = "lfo" #n "/syncLevel",                                                                     \
 	                .min = 0,                                                                                          \
 	                .max = plugin::kMaxSyncLevel,                                                                      \
-	                .units = plugin::SettingUnits::SYNC_LEVEL,                                                         \
+	                .units = plugin::SettingUnits::SyncLevel,                                                          \
 	                .extras = &kLfoSyncExtras[n - 1]},                                                                 \
 	    SettingInfo {                                                                                                  \
-		.path = "lfo" #n "/syncType", .kind = CHOICE, .choices = kSyncTypes                                            \
+		.path = "lfo" #n "/syncType", .kind = Choice, .choices = kSyncTypes                                            \
 	}
 
 /// The follow input shows for an MPE envelope alone.
-constexpr std::array<int32_t, 1> kMpeValue{std::to_underlying(synth::EnvelopeMode::MPE)};
+constexpr std::array<int32_t, 1> kMpeValue{std::to_underlying(synth::EnvelopeMode::Mpe)};
 constexpr std::array<std::array<plugin::SettingCondition, 1>, 4> kEnvelopeIsMpe{
     {{plugin::setting_is("envelope1Settings/mode", kMpeValue)},
      {plugin::setting_is("envelope2Settings/mode", kMpeValue)},
@@ -339,14 +341,14 @@ constexpr std::array<plugin::SettingDescriptorExtras, 4> kEnvelopeFollowExtras{{
 // An envelope's settings are main's `envelopeNSettings` attributes: its mode, its one curve control (classic 32) and
 // what MPE mode follows.
 #define ENVELOPE_ROWS(n)                                                                                               \
-	SettingInfo{.path = "envelope" #n "Settings/mode", .kind = CHOICE, .choices = kEnvelopeModes},                     \
+	SettingInfo{.path = "envelope" #n "Settings/mode", .kind = Choice, .choices = kEnvelopeModes},                     \
 	    SettingInfo{.path = "envelope" #n "Settings/curve",                                                            \
 	                .choices = {},                                                                                     \
 	                .min = synth::kMinCurve,                                                                           \
 	                .max = synth::kMaxCurve,                                                                           \
 	                .default_value = synth::kClassicCurve},                                                            \
 	    SettingInfo {                                                                                                  \
-		.path = "envelope" #n "Settings/follow", .kind = CHOICE, .choices = kEnvelopeFollows,                          \
+		.path = "envelope" #n "Settings/follow", .kind = Choice, .choices = kEnvelopeFollows,                          \
 		.extras = &kEnvelopeFollowExtras[(n) - 1]                                                                      \
 	}
 
@@ -355,12 +357,12 @@ constexpr std::array<plugin::SettingDescriptorExtras, 4> kEnvelopeFollowExtras{{
 	            .min = -kTransposeRange,                                                                               \
 	            .max = kTransposeRange,                                                                                \
 	            .default_value = kDefaultModulatorTranspose[n - 1],                                                    \
-	            .units = plugin::SettingUnits::CENTS,                                                                  \
+	            .units = plugin::SettingUnits::Cents,                                                                  \
 	            .extras = &kModulatorTransposeExtras[n - 1]},                                                          \
 	    SettingInfo{.path = "modulator" #n "/cents",                                                                   \
 	                .min = -kCentsRange,                                                                               \
 	                .max = kCentsRange,                                                                                \
-	                .units = plugin::SettingUnits::CENTS,                                                              \
+	                .units = plugin::SettingUnits::Cents,                                                              \
 	                .extras = &kFmExtras},                                                                             \
 	    SettingInfo {                                                                                                  \
 		.path = "modulator" #n "/retrigPhase", .min = kPhaseMin, .max = kPhaseMax,                                     \
@@ -369,21 +371,21 @@ constexpr std::array<plugin::SettingDescriptorExtras, 4> kEnvelopeFollowExtras{{
 
 constexpr std::array kRows{
     SettingInfo{.path = "polyphonic",
-                .kind = CHOICE,
+                .kind = Choice,
                 .choices = kPolyphony,
-                .default_value = std::to_underlying(PolyphonyMode::POLY),
+                .default_value = std::to_underlying(PolyphonyMode::Poly),
                 .extras = &kPolyphonyExtras},
     SettingInfo{.path = "voicePriority",
-                .kind = CHOICE,
+                .kind = Choice,
                 .choices = plugin::kVoicePriorityWords,
-                .default_value = std::to_underlying(plugin::VoicePriority::MEDIUM)},
-    SettingInfo{.path = "mode", .kind = CHOICE, .choices = kSynthModes, .extras = &kModeExtras},
+                .default_value = std::to_underlying(plugin::VoicePriority::Medium)},
+    SettingInfo{.path = "mode", .kind = Choice, .choices = kSynthModes, .extras = &kModeExtras},
     SettingInfo{.path = "transpose",
                 .min = -kTransposeRange,
                 .max = kTransposeRange,
-                .units = plugin::SettingUnits::CENTS,
+                .units = plugin::SettingUnits::Cents,
                 .extras = &kTransposeExtras},
-    SettingInfo{.path = "cents", .min = -kCentsRange, .max = kCentsRange, .units = plugin::SettingUnits::CENTS},
+    SettingInfo{.path = "cents", .min = -kCentsRange, .max = kCentsRange, .units = plugin::SettingUnits::Cents},
     // A file holds any limit 1–127; the menu offers 0 (off) to kMaxVoicesMenu.
     SettingInfo{.path = "maxVoices",
                 .min = 1,
@@ -397,18 +399,18 @@ constexpr std::array kRows{
                 .extras = &kMaxVoicesExtras},
     OSC_ROWS(1),
     OSC_ROWS(2),
-    SettingInfo{.path = "osc2/oscillatorSync", .kind = BOOL, .extras = &kOscSyncExtras},
+    SettingInfo{.path = "osc2/oscillatorSync", .kind = Bool, .extras = &kOscSyncExtras},
     SettingInfo{.path = "dx7/transpose",
                 .choices = {},
                 .min = -kTransposeRange,
                 .max = kTransposeRange,
-                .units = plugin::SettingUnits::CENTS,
+                .units = plugin::SettingUnits::Cents,
                 .extras = &kDx7TransposeExtras},
     SettingInfo{.path = "dx7/cents",
                 .choices = {},
                 .min = -kCentsRange,
                 .max = kCentsRange,
-                .units = plugin::SettingUnits::CENTS,
+                .units = plugin::SettingUnits::Cents,
                 .extras = &kDx7Extras},
     SettingInfo{.path = "dx7/retrigPhase",
                 .choices = {},
@@ -426,7 +428,7 @@ constexpr std::array kRows{
     ENVELOPE_ROWS(4),
     MODULATOR_ROWS(1),
     MODULATOR_ROWS(2),
-    SettingInfo{.path = "modulator2/toModulator1", .kind = BOOL, .extras = &kFmExtras},
+    SettingInfo{.path = "modulator2/toModulator1", .kind = Bool, .extras = &kFmExtras},
     SettingInfo{.path = "unison/num", .min = 1, .max = kMaxUnisonVoices, .default_value = 1},
     SettingInfo{.path = "unison/detune", .min = 0, .max = kMaxUnisonDetune, .default_value = kDefaultUnisonDetune},
     SettingInfo{.path = "unison/spread", .min = 0, .max = kMaxUnisonSpread},
@@ -456,7 +458,7 @@ Answer phase(uint32_t value) {
 }
 
 /// The digit after a family's prefix as an index from 0, or nothing when @p path has no `<digit>/` there.
-std::optional<size_t> indexAfter(std::string_view path, size_t at, char last) {
+std::optional<size_t> index_after(std::string_view path, size_t at, char last) {
 	if (path.size() <= at + 1 || path[at] < '1' || path[at] > last || path[at + 1] != '/') {
 		return std::nullopt;
 	}
@@ -483,7 +485,7 @@ std::optional<serialization::Value> canonical_setting(std::string_view path, con
 	if (!check_setting(path, value)) {
 		return std::nullopt;
 	}
-	if (plugin::find_setting(kSettings, path)->kind == INTEGER) {
+	if (plugin::find_setting(kSettings, path)->kind == Integer) {
 		return serialization::Value::makeNumber(*plugin::whole_number(*serialization::text_of(&value)));
 	}
 	return value;
@@ -491,7 +493,7 @@ std::optional<serialization::Value> canonical_setting(std::string_view path, con
 
 namespace {
 
-int32_t intOf(const serialization::Value& value) {
+int32_t int_or_zero(const serialization::Value& value) {
 	return serialization::int_of(&value).value_or(0);
 }
 
@@ -531,7 +533,7 @@ Answer top_level_value(const SoundState& state, std::string_view path) {
 // One branch per oscillator key, each read where the source's kind and the engine say it applies:
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 Answer oscillator_value(const SoundState& state, std::string_view path, bool held) {
-	const std::optional<size_t> s = indexAfter(path, 3, '2');
+	const std::optional<size_t> s = index_after(path, 3, '2');
 	if (!s) {
 		return std::nullopt;
 	}
@@ -539,11 +541,11 @@ Answer oscillator_value(const SoundState& state, std::string_view path, bool hel
 	const OscType type = source_type(state, id);
 	const SamplePlayback playback = sample_playback(state, id);
 	const std::string_view rest = path.substr(5);
-	const bool fm = !held && synth_mode(state) == SynthMode::FM;
-	const bool sample = held || type == OscType::SAMPLE;
-	const bool input = held || type == OscType::INPUT_L || type == OscType::INPUT_R || type == OscType::INPUT_STEREO;
+	const bool fm = !held && synth_mode(state) == SynthMode::Fm;
+	const bool sample = held || type == OscType::Sample;
+	const bool input = held || type == OscType::InputL || type == OscType::InputR || type == OscType::InputStereo;
 	if (rest == "linearInterpolation") {
-		return !fm && (sample || input) ? flag(playback.interpolation == plugin::InterpolationMode::LINEAR)
+		return !fm && (sample || input) ? flag(playback.interpolation == plugin::InterpolationMode::Linear)
 		                                : std::nullopt;
 	}
 	if (rest == "loopMode" || rest == "reversed" || rest == "timeStretchEnable" || rest == "timeStretchAmount") {
@@ -581,7 +583,7 @@ Answer oscillator_value(const SoundState& state, std::string_view path, bool hel
 }
 
 Answer lfo_value(const SoundState& state, std::string_view path) {
-	const std::optional<size_t> l = indexAfter(path, 3, '4');
+	const std::optional<size_t> l = index_after(path, 3, '4');
 	if (!l) {
 		return std::nullopt;
 	}
@@ -629,8 +631,8 @@ Answer envelope_value(const SoundState& state, std::string_view path) {
 }
 
 Answer modulator_value(const SoundState& state, std::string_view path, bool held) {
-	const std::optional<size_t> m = indexAfter(path, 9, '2');
-	if (!m || (!held && synth_mode(state) != SynthMode::FM)) {
+	const std::optional<size_t> m = index_after(path, 9, '2');
+	if (!m || (!held && synth_mode(state) != SynthMode::Fm)) {
 		return std::nullopt; // only FM writes its modulators
 	}
 	const synth::Pitch pitch = modulators(state)[*m];
@@ -652,7 +654,7 @@ Answer modulator_value(const SoundState& state, std::string_view path, bool held
 
 /// The DX7's pitch, read in DX7 mode (or @p held, whatever the mode).
 Answer dx7_value(const SoundState& state, std::string_view path, bool held) {
-	if (!held && synth_mode(state) != SynthMode::DX7) {
+	if (!held && synth_mode(state) != SynthMode::Dx7) {
 		return std::nullopt;
 	}
 	const synth::Pitch pitch = dx7_pitch(state);
@@ -687,7 +689,7 @@ Answer unison_value(const SoundState& state, std::string_view path) {
 /// A row's answer, by the family its path's prefix names (an effect's row by the effects' own reader).
 Answer any_value(const SoundState& state, std::string_view path, bool held = false) {
 	const SettingInfo* row = plugin::find_setting(kSettings, path);
-	if (row == nullptr || row->kind == STRUCTURED) {
+	if (row == nullptr || row->kind == Structured) {
 		return std::nullopt;
 	}
 	if (plugin::find_setting(effects::kEffectSettings, path) != nullptr) {
@@ -715,7 +717,7 @@ Answer any_value(const SoundState& state, std::string_view path, bool held = fal
 }
 
 bool write_top_level(SoundState& state, std::string_view path, const serialization::Value& value) {
-	const int32_t n = intOf(value);
+	const int32_t n = int_or_zero(value);
 	synth::VoicingState& v = state.plays.voicing;
 	if (path == "polyphonic") {
 		v.polyphony = parse_polyphony_mode(value.str());
@@ -745,12 +747,12 @@ bool write_top_level(SoundState& state, std::string_view path, const serializati
 // whole source:
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 bool write_oscillator(SoundState& state, std::string_view path, const serialization::Value& value) {
-	const std::optional<size_t> s = indexAfter(path, 3, '2');
+	const std::optional<size_t> s = index_after(path, 3, '2');
 	if (!s) {
 		return false;
 	}
 	const std::string_view rest = path.substr(5);
-	const int32_t n = intOf(value);
+	const int32_t n = int_or_zero(value);
 	constexpr std::array<std::string_view, 9> kSlotKeys{
 	    "linearInterpolation", "loopMode", "reversed",   "timeStretchEnable", "timeStretchAmount", "type",
 	    "transpose",           "cents",    "retrigPhase"};
@@ -780,7 +782,7 @@ bool write_oscillator(SoundState& state, std::string_view path, const serializat
 	}
 	synth::SamplePlayback& playback = sample_playback_of(state, *s);
 	if (rest == "linearInterpolation") {
-		playback.interpolation = n != 0 ? plugin::InterpolationMode::LINEAR : plugin::InterpolationMode::SMOOTH;
+		playback.interpolation = n != 0 ? plugin::InterpolationMode::Linear : plugin::InterpolationMode::Smooth;
 	}
 	else if (rest == "loopMode") {
 		playback.repeat_mode = static_cast<SampleRepeatMode>(n);
@@ -798,7 +800,7 @@ bool write_oscillator(SoundState& state, std::string_view path, const serializat
 }
 
 bool write_lfo(SoundState& state, std::string_view path, const serialization::Value& value) {
-	const std::optional<size_t> l = indexAfter(path, 3, '4');
+	const std::optional<size_t> l = index_after(path, 3, '4');
 	if (!l) {
 		return false;
 	}
@@ -808,10 +810,10 @@ bool write_lfo(SoundState& state, std::string_view path, const serialization::Va
 		lfo_state.shape = parse_lfo_type(value.str());
 	}
 	else if (rest == "syncLevel") {
-		lfo_state.sync_level = plugin::sync_level_from_index(intOf(value));
+		lfo_state.sync_level = plugin::sync_level_from_index(int_or_zero(value));
 	}
 	else if (rest == "syncType") {
-		lfo_state.sync_type = static_cast<plugin::SyncType>(intOf(value));
+		lfo_state.sync_type = static_cast<plugin::SyncType>(int_or_zero(value));
 	}
 	else {
 		return false;
@@ -829,7 +831,7 @@ bool write_envelope(SoundState& state, std::string_view path, const serializatio
 		e.mode = synth::envelope_mode_from(value.str());
 	}
 	else if (at->second == "curve") {
-		e.curve = synth::EnvelopeState::clamped_curve(intOf(value));
+		e.curve = synth::EnvelopeState::clamped_curve(int_or_zero(value));
 	}
 	else if (at->second == "follow") {
 		e.follow = synth::envelope_follow_from(value.str());
@@ -841,13 +843,13 @@ bool write_envelope(SoundState& state, std::string_view path, const serializatio
 }
 
 bool write_modulator(SoundState& state, std::string_view path, const serialization::Value& value) {
-	const std::optional<size_t> m = indexAfter(path, 9, '2');
+	const std::optional<size_t> m = index_after(path, 9, '2');
 	if (!m) {
 		return false;
 	}
 	synth::Pitch& pitch = modulators_of(state)[*m];
 	const std::string_view rest = path.substr(11);
-	const int32_t n = intOf(value);
+	const int32_t n = int_or_zero(value);
 	if (rest == "transpose") {
 		pitch.tuning.transpose = static_cast<int16_t>(n);
 	}
@@ -869,7 +871,7 @@ bool write_modulator(SoundState& state, std::string_view path, const serializati
 bool write_dx7(SoundState& state, std::string_view path, const serialization::Value& value) {
 	synth::Pitch& pitch = dx7_pitch_of(state);
 	const std::string_view rest = path.substr(4);
-	const int32_t n = intOf(value);
+	const int32_t n = int_or_zero(value);
 	if (rest == "transpose") {
 		pitch.tuning.transpose = static_cast<int16_t>(n);
 	}
@@ -888,7 +890,7 @@ bool write_dx7(SoundState& state, std::string_view path, const serialization::Va
 bool write_unison(SoundState& state, std::string_view path, const serialization::Value& value) {
 	synth::UnisonState& u = state.plays.voicing.unison;
 	const std::string_view rest = path.substr(7);
-	const int32_t n = intOf(value);
+	const int32_t n = int_or_zero(value);
 	if (rest == "num") {
 		u.count = static_cast<uint8_t>(n);
 	}
@@ -916,7 +918,7 @@ std::optional<int32_t> held_setting(const SoundState& state, std::string_view pa
 	if (!value) {
 		return std::nullopt;
 	}
-	if (row->kind == CHOICE) {
+	if (row->kind == Choice) {
 		return plugin::stored_value(*row, value->str());
 	}
 	const std::optional<int64_t> n = plugin::whole_number(value->str());
@@ -924,11 +926,11 @@ std::optional<int32_t> held_setting(const SoundState& state, std::string_view pa
 }
 
 bool allows_setting(const SoundState& state, std::string_view path, const serialization::Value& value) {
-	const auto ringable = [](OscType type) { return type <= OscType::WAVETABLE; };
-	if (path == "mode" && parse_synth_mode(value.str()) == SynthMode::RINGMOD) {
+	const auto ringable = [](OscType type) { return type <= OscType::Wavetable; };
+	if (path == "mode" && parse_synth_mode(value.str()) == SynthMode::Ringmod) {
 		return ringable(source_type(state, SourceId::A)) && ringable(source_type(state, SourceId::B));
 	}
-	if (synth_mode(state) == SynthMode::RINGMOD && path.starts_with("osc") && path.ends_with("/type")) {
+	if (synth_mode(state) == SynthMode::Ringmod && path.starts_with("osc") && path.ends_with("/type")) {
 		return ringable(parse_osc_type(value.str()));
 	}
 	return true;
@@ -941,7 +943,7 @@ bool takes_setting(const SoundState& state, std::string_view path) {
 std::vector<std::string_view> write_setting(SoundState& state, std::string_view path,
                                             const serialization::Value& value) {
 	const SettingInfo* row = plugin::find_setting(kSettings, path);
-	if (row == nullptr || row->kind == STRUCTURED) {
+	if (row == nullptr || row->kind == Structured) {
 		return {};
 	}
 	const SoundState before = state;

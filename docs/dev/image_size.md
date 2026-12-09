@@ -105,8 +105,8 @@ goes from 39 KB to **386 KB** (+346.5 KB).
 
 Applied with per-source `COMPILE_OPTIONS` to `gui/`, `hid/`, `storage/`, `io/debug/`,
 `model/{project_bridge,edits,action,consequence,favourite}/` and `processing/stem_export/`, plus `target_compile_options`
-on `deluge_project`, `deluge_serialization` and `deluge_music`. DSP, voices, playback, modulation and the clip
-model stay at `-O2`.
+on `deluge_project` (except `lane_play.cpp`, the lane cursor the render steps, which stays at `-O2`),
+`deluge_serialization` and `deluge_music`. DSP, voices, playback, modulation and the clip model stay at `-O2`.
 
 The `optsize`/`minsize` function attributes survive ThinLTO, so per-source levels work. An earlier `-Os` trial on the
 model libraries saved only 2.7 KB because those libraries are small.

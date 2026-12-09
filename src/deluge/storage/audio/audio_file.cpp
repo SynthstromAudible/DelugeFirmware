@@ -21,6 +21,7 @@
 #include "model/sample/sample.h"
 #include "storage/audio/audio_byte_source.h"
 #include "storage/audio/audio_file_format.h"
+#include "storage/wave_table/float_wave_table.h"
 #include "storage/wave_table/wave_table.h"
 
 #include "deluge_storage_resource.h" // resource manager: adopted AudioFile objects route reasons to leases
@@ -31,12 +32,18 @@
 // the type-dispatch the old fake-polymorphic casts hid, plus lowering the parser's optionals to Sample's
 // legacy defaults.
 Error AudioFile::loadFile(AudioByteSource& source, bool makeWaveTableWorkAtAllCosts, FileByteSource* wtSource) {
-	if (type == AudioFileType::WAVETABLE) {
+	const bool float_table = type == AudioFileType::FLOAT_WAVETABLE || type == AudioFileType::FLOAT_WAVETABLE_2D;
+	if (type == AudioFileType::WAVETABLE || float_table) {
 		const std::expected<WaveTableHeader, Error> header = parseWaveTableHeader(source, makeWaveTableWorkAtAllCosts);
 		if (!header) {
 			return header.error();
 		}
 		numChannels = header->numChannels;
+		if (float_table) {
+			return static_cast<deluge::storage::FloatWaveTable*>(this)->setupFromFile(
+			    *wtSource, header->cycleSize, header->audioDataStartPosBytes, header->audioDataLengthBytes,
+			    header->byteDepth, header->rawDataFormat);
+		}
 		return static_cast<WaveTable*>(this)->setupFromFile(
 		    *wtSource, header->cycleSize, header->audioDataStartPosBytes, header->audioDataLengthBytes,
 		    header->byteDepth, header->rawDataFormat);

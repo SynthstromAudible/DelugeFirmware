@@ -17,6 +17,7 @@
 
 #include "mock_slicer_env.h"
 #include "instruments/classic/state_access.h"
+#include "model/project_bridge/param_held.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/sound_target.h"
@@ -87,8 +88,6 @@ public:
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength) const override {
 		return Error::INSUFFICIENT_RAM;
 	}
-	void tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) override {}
-	void tickTicks(int32_t numSamples, ModelStackWithParamCollection* modelStack) override {}
 	void playbackHasEnded(ModelStackWithParamCollection* modelStack) override {}
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) override {}
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
@@ -97,12 +96,10 @@ public:
 	                  bool maySetupPatching) override {}
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
 	                       int32_t effectiveLength) override {}
-	void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSinceLast, bool reversed,
-	                       bool didPingpong, bool mayInterpolate) override {}
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override {}
 	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                     ModelStackWithParamCollection* modelStack) override {}
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::PATCHED; }
+	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Patched; }
 };
 
 FakeParamCollection* g_paramCollection = nullptr;
@@ -322,14 +319,17 @@ DELUGE_STUB_FN(stub_releaseDelayMemory, "_ZN6deluge5model18releaseDelayMemoryERN
 DELUGE_STUB_FN(stub_endStutterIfStuttering, "_ZN6deluge5model22endStutterIfStutteringERKNS_7effects9ChainCoreE")
 DELUGE_STUB_FN(stub_modFxDtor, "_ZN6deluge7effects5ModFxD1Ev")
 DELUGE_STUB_FN(stub_granularDtor, "_ZN6deluge7effects8GranularD1Ev")
+// ~Sound lets its player go; the slicer never binds one.
+DELUGE_STUB_FN(stub_soundPlayerDtor, "_ZN6deluge7players11SoundPlayerD1Ev")
 DELUGE_STUB_FN(stub_sampleHolderForVoiceClaimClusterReasons, "_ZN20SampleHolderForVoice19claimClusterReasonsEbi")
 DELUGE_STUB_FN(stub_paramManagerForTimelineCtor, "_ZN23ParamManagerForTimelineC1Ev")
 DELUGE_STUB_RET(stub_kitDrumAt, "_ZNK3Kit7drum_atEi", Drum*, static_cast<Drum*>(g_drum.get()))
 DELUGE_STUB_FN(stub_kitResetDrumTempValues, "_ZN3Kit19resetDrumTempValuesEv")
 DELUGE_STUB_FN(stub_kitAddDrum, "_ZN3Kit7addDrumEP4DrumP4Song")
 DELUGE_STUB_FN(stub_drumCtor, "_ZN4DrumC2EN6deluge7project8DrumTypeE")
-DELUGE_STUB_FN(stub_paramBackupBackUp,
-               "_ZN6deluge6bridge11ParamBackup6backUpENS0_11BackupOwnerEPK4ClipP23ParamManagerForTimelineb")
+DELUGE_STUB_FN(stub_holdParams, "_ZN6deluge6bridge11hold_paramsENS0_11ParamHolderEPK4ClipP23ParamManagerForTimelineb")
+DELUGE_STUB_FN(stub_parkParams,
+               "_ZN6deluge6bridge11park_paramsER4SongRKSt7variantIJP6OutputP4DrumEER4ClipR23ParamManagerForTimelineb")
 DELUGE_STUB_FN(stub_drumSetNameCString, "_ZN4Drum7setNameEPKc")
 DELUGE_STUB_FN(stub_drumSetNameString, "_ZN4Drum7setNameEONSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE")
 // A drum the slicer builds is in no song's record: a lane name goes to the drum alone (laneSettingFor's unbound arm),
@@ -395,8 +395,8 @@ ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* 
 ParamCollection::~ParamCollection() = default;
 void ParamCollection::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) {
 }
-void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                                   bool automationChanged, bool automatedBefore, bool automatedNow) {
+void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane,
+                                                   const deluge::model::LaneChange& change) {
 }
 bool ParamCollection::mayParamInterpolate(int32_t paramId) {
 	return false;

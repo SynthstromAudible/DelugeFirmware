@@ -30,6 +30,7 @@
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/chain_params.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
@@ -97,9 +98,8 @@ Counts count(Song& song) {
 			}
 		}
 	}
-	for (auto& [key, manager] : song.live.param_backup.map) {
-		counts.add(manager);
-	}
+	deluge::bridge::for_each_held(
+	    song, [&](deluge::bridge::ParamHolder, uint32_t, ParamManager& manager) { counts.add(manager); });
 	return counts;
 }
 

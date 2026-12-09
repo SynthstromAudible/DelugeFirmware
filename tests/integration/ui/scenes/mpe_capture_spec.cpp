@@ -21,6 +21,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/playing_value.h"
 
 #include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
@@ -77,7 +78,7 @@ int32_t expression_at(project::NoteRowAddress row, int32_t dimension, int32_t po
 	}
 	ModelStackWithAutoParam* lane = stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParam(
 	    params, summary, dimension, &params->params[dimension]);
-	return lane->autoParam->getValuePossiblyAtPos(pos, lane);
+	return deluge::players::valuePossiblyAtPos(*lane, pos);
 }
 
 /// @brief A 16-bit reading as the expression param stores it.

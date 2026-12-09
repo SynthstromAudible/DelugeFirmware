@@ -10,6 +10,8 @@
 # which refuses to raise a count or add a counted file; --allow-growth overrides it, for a growth justified in review.
 #
 # <path> raw=<n> [view=<n>] boundary=<n>
+src/deluge/bench/analog_drum_cases.cpp raw=0 boundary=1
+src/deluge/bench/analog_drums.h raw=0 boundary=5
 src/deluge/bench/cases.cpp raw=0 boundary=7
 src/deluge/bench/cases.h raw=0 boundary=21
 src/deluge/bench/delay_cases.cpp raw=0 boundary=2
@@ -40,7 +42,7 @@ src/deluge/model/voice/sample_playback_adapter.cpp raw=0 boundary=2
 src/deluge/model/voice/voice_sample.cpp raw=0 boundary=27
 src/deluge/model/voice/voice_sample_stretch_port.cpp raw=0 boundary=1
 src/deluge/modulation/arpeggiator.cpp raw=0 boundary=7
-src/deluge/modulation/automation/auto_param.cpp raw=0 boundary=8
+src/deluge/modulation/automation/auto_param.cpp raw=0 boundary=2
 src/deluge/modulation/params/param_set.h raw=0 boundary=1
 src/deluge/modulation/patch/patch_cable.h raw=0 boundary=1
 src/deluge/playback/playback_handler.cpp raw=0 boundary=2
@@ -48,6 +50,7 @@ src/deluge/processing/audio_output.cpp raw=0 boundary=5
 src/deluge/processing/engines/audio_engine.cpp raw=0 boundary=26
 src/deluge/processing/engines/input_monitor.h raw=0 boundary=2
 src/deluge/processing/metronome/metronome.cpp raw=0 boundary=2
+src/deluge/processing/players/param_reads.h raw=0 boundary=4
 src/deluge/processing/sound/sound.cpp raw=0 boundary=9
 src/deluge/processing/sound/sound_voices.cpp raw=0 boundary=1
 src/deluge/storage/audio/stream/convert.cpp raw=0 boundary=1
@@ -82,6 +85,8 @@ src/dsp/fixed/dynamics/duck_gain.h raw=0 boundary=2
 src/dsp/fixed/dynamics/hit_strength.h raw=0 boundary=4
 src/dsp/fixed/dynamics/rms_feedback_compressor.h raw=0 boundary=2
 src/dsp/fixed/envelope/curve.h raw=0 boundary=14
+src/dsp/fixed/envelope/expo_decay.h raw=0 boundary=1
+src/dsp/fixed/envelope/strike.h raw=0 boundary=1
 src/dsp/fixed/fft/radix.h raw=0 boundary=15
 src/dsp/fixed/fft/real_dft.cpp raw=0 boundary=6
 src/dsp/fixed/filter/filter_modes.h raw=0 boundary=2
@@ -100,7 +105,8 @@ src/dsp/fixed/mod_fx/mod_fx_kernel.h raw=0 boundary=32
 src/dsp/fixed/osc/band_limited_table_oscillator.h raw=0 boundary=4
 src/dsp/fixed/osc/crude_oscillators.h raw=0 boundary=7
 src/dsp/fixed/osc/pulse_oscillator.h raw=0 boundary=8
-src/dsp/fixed/osc/sine.cpp raw=1 boundary=6
+src/dsp/fixed/osc/sine.cpp raw=1 boundary=4
+src/dsp/fixed/osc/sine.h raw=1 boundary=6
 src/dsp/fixed/osc/supersaw.cpp raw=0 view=1 boundary=7
 src/dsp/fixed/osc/table_oscillator.h raw=0 boundary=3
 src/dsp/fixed/pitch/fine_tune.h raw=0 boundary=3
@@ -115,6 +121,7 @@ src/dsp/fixed/sample_read/mixed_in.h raw=0 boundary=2
 src/dsp/fixed/sample_read/native_quads.h raw=15 boundary=3
 src/dsp/fixed/sample_read/quad_mix.h raw=14 boundary=17
 src/dsp/fixed/sample_read/read_head.h raw=0 boundary=25
+src/dsp/fixed/shaping/analog_drum_overdrive.h raw=0 boundary=2
 src/dsp/fixed/shaping/antialiased_tanh.h raw=0 boundary=6
 src/dsp/fixed/shaping/bit_depth.h raw=0 boundary=6
 src/dsp/fixed/shaping/sample_rate_reducer.h raw=0 boundary=16
@@ -156,7 +163,7 @@ src/instruments/classic/composed_state.cpp raw=0 boundary=2
 src/synth/engines/block_controls.h raw=0 boundary=2
 src/synth/engines/dual_source_engine.cpp raw=0 boundary=3
 src/synth/engines/dx7_engine.cpp raw=0 boundary=6
-src/synth/engines/fm_engine.cpp raw=0 boundary=29
+src/synth/engines/fm_engine.cpp raw=2 boundary=34
 src/synth/engines/pitch.h raw=0 boundary=2
 src/synth/engines/ring_mod_engine.cpp raw=0 boundary=1
 src/synth/engines/slot_engine.cpp raw=0 boundary=5

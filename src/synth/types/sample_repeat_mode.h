@@ -23,10 +23,10 @@ namespace deluge::synth {
 
 /// @brief How a sample source plays past its end.
 enum class SampleRepeatMode {
-	CUT,
-	ONCE,
-	LOOP,
-	STRETCH,
+	Cut,
+	Once,
+	Loop,
+	Stretch,
 };
 
 } // namespace deluge::synth

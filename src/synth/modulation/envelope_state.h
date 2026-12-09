@@ -29,10 +29,10 @@ namespace deluge::synth {
 
 /// @brief How an envelope runs; the numbers are main's.
 enum class EnvelopeMode : uint8_t {
-	ADSR, ///< attack, decay, sustain, release
-	AHD,  ///< attack, a hold at full level (the decay param), a decay to 0 (the release param), ignoring note-off
-	AR,   ///< while held, slews to the sustain param's level at the attack and release rates; releases on note-off
-	MPE,  ///< AR, its target raised by the follow input
+	Adsr, ///< attack, decay, sustain, release
+	Ahd,  ///< attack, a hold at full level (the decay param), a decay to 0 (the release param), ignoring note-off
+	Ar,   ///< while held, slews to the sustain param's level at the attack and release rates; releases on note-off
+	Mpe,  ///< Ar, its target raised by the follow input
 };
 
 /// @brief What MPE mode follows.
@@ -64,7 +64,7 @@ inline constexpr EnvelopeEighths kAudioClipEighths{.attack = 32, .decay = 64, .r
 
 /// @brief An envelope's mode, curve and follow input.
 struct EnvelopeState {
-	EnvelopeMode mode{EnvelopeMode::ADSR};
+	EnvelopeMode mode{EnvelopeMode::Adsr};
 	EnvelopeFollow follow{EnvelopeFollow::Z};
 	int8_t curve{static_cast<int8_t>(kClassicCurve)}; ///< in [kMinCurve, kMaxCurve]
 
@@ -81,11 +81,11 @@ struct EnvelopeState {
 /// @brief main's word for @p mode: `adsr`, `ahd`, `ar` or `mpe`.
 [[nodiscard]] constexpr std::string_view to_string(EnvelopeMode mode) {
 	switch (mode) {
-	case EnvelopeMode::AHD:
+	case EnvelopeMode::Ahd:
 		return "ahd";
-	case EnvelopeMode::AR:
+	case EnvelopeMode::Ar:
 		return "ar";
-	case EnvelopeMode::MPE:
+	case EnvelopeMode::Mpe:
 		return "mpe";
 	default:
 		return "adsr";
@@ -95,15 +95,15 @@ struct EnvelopeState {
 /// @brief The mode main's word @p word names; any other word is ADSR, as main reads it.
 [[nodiscard]] constexpr EnvelopeMode envelope_mode_from(std::string_view word) {
 	if (word == "ahd") {
-		return EnvelopeMode::AHD;
+		return EnvelopeMode::Ahd;
 	}
 	if (word == "ar") {
-		return EnvelopeMode::AR;
+		return EnvelopeMode::Ar;
 	}
 	if (word == "mpe") {
-		return EnvelopeMode::MPE;
+		return EnvelopeMode::Mpe;
 	}
-	return EnvelopeMode::ADSR;
+	return EnvelopeMode::Adsr;
 }
 
 /// @brief main's word for @p follow: `z` or `y`.

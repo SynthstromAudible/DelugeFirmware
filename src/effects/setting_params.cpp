@@ -38,14 +38,14 @@ std::optional<Stepped> step_setting(plugin::ParamId id, const EffectStates& fx, 
 	EffectStates after = fx;
 	if (id == setting::kDelaySyncType) {
 		switch (fx.delay.sync_type) {
-		case plugin::SyncType::TRIPLET:
-			after.delay.sync_type = plugin::SyncType::DOTTED;
+		case plugin::SyncType::Triplet:
+			after.delay.sync_type = plugin::SyncType::Dotted;
 			break;
-		case plugin::SyncType::DOTTED:
-			after.delay.sync_type = plugin::SyncType::EVEN;
+		case plugin::SyncType::Dotted:
+			after.delay.sync_type = plugin::SyncType::Even;
 			break;
 		default:
-			after.delay.sync_type = plugin::SyncType::TRIPLET;
+			after.delay.sync_type = plugin::SyncType::Triplet;
 			break;
 		}
 		return numbered(after, std::to_underlying(after.delay.sync_type));
@@ -55,7 +55,7 @@ std::optional<Stepped> step_setting(plugin::ParamId id, const EffectStates& fx, 
 		return numbered(after, after.delay.ping_pong ? 1 : 0);
 	}
 	if (id == setting::kDelaySyncLevel) {
-		// SyncLevel::NONE is skipped: the cycle runs 1 to kMaxSyncLevel.
+		// SyncLevel::None is skipped: the cycle runs 1 to kMaxSyncLevel.
 		const int32_t level = plugin::index_of(fx.delay.sync_level) % plugin::kMaxSyncLevel + 1;
 		after.delay.sync_level = plugin::sync_level_from_index(level);
 		return numbered(after, level);

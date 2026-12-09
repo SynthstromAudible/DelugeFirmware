@@ -26,7 +26,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/project_bridge/param_backup.h"
+#include "model/project_bridge/param_held.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
@@ -36,6 +36,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "util/functions.h"
@@ -63,7 +64,7 @@ bool paramLifted(ParamSet& set, int32_t id, const ParamBefore& before) {
 	if (&param == before.param) {
 		return before.value != kFeedbackMinimum || before.automated;
 	}
-	if (param.getCurrentValue() != kFeedbackMinimum) {
+	if (deluge::players::shownValue(set, id) != kFeedbackMinimum) {
 		return true;
 	}
 	const deluge::project::DocAutoParam* doc = set.docForParam(id);
@@ -130,31 +131,40 @@ void forEachChain(Song& song, const std::function<void(EffectsOwner, ParamManage
 		    output->type == OutputType::SYNTH || output->type == OutputType::KIT || output->type == OutputType::AUDIO;
 		return hasChain ? deluge::model::effects_owner_of(deluge::model::owner_of(*output)) : std::nullopt;
 	};
-	// A backup's owner by its address, or (not yet adopted) itself.
-	const auto engineOf = [&](deluge::project::OwnerId owner) -> std::optional<EffectsOwner> {
-		if (owner.kind == deluge::project::OwnerId::Kind::DRUM) {
-			Drum* drum = deluge::bridge::drumWithId(song, owner.id);
-			return drum != nullptr && drum->type == DrumType::SOUND ? static_cast<SoundDrum*>(drum)->effectsOwner()
-			                                                        : std::nullopt;
-		}
-		Output* output = deluge::bridge::outputWithId(song, owner.id); // hibernating instruments too
-		return output != nullptr ? audioOwnerOf(output) : std::nullopt;
-	};
-	for (auto& [key, paramManager] : song.live.param_backup.map) {
-		if (const std::optional<EffectsOwner> owner = engineOf(key.owner)) {
-			visit(*owner, paramManager);
-		}
-	}
-	for (deluge::bridge::ParamBackup::Pending& entry : song.live.param_backup.pending) {
-		if (Output* output = entry.owner.output()) {
-			if (const std::optional<EffectsOwner> owner = audioOwnerOf(output)) {
-				visit(*owner, entry.params);
+	// Each track's clipless set, and each sound drum's, held by the owner (hibernating instruments too)
+	const auto clipless_of = [&](Output& output) {
+		if (ParamManagerForTimeline* clipless = output.clipless_params()) {
+			if (const std::optional<EffectsOwner> owner = audioOwnerOf(&output)) {
+				visit(*owner, *clipless);
 			}
 		}
-		else if (Drum* drum = entry.owner.drum(); drum->type == DrumType::SOUND) {
-			visit(*static_cast<SoundDrum*>(drum)->effectsOwner(), entry.params);
+		if (output.type == OutputType::KIT) {
+			for (Drum* drum : static_cast<Kit&>(output).drums()) {
+				if (drum->type == DrumType::SOUND) {
+					if (ParamManagerForTimeline* clipless = static_cast<SoundDrum*>(drum)->clipless_params()) {
+						visit(*static_cast<SoundDrum*>(drum)->effectsOwner(), *clipless);
+					}
+				}
+			}
 		}
+	};
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		clipless_of(*output);
 	}
+	for (Output* output = song.live.media.first_hibernating_instrument; output != nullptr; output = output->next) {
+		clipless_of(*output);
+	}
+	// Each set an owner holds for a clip
+	deluge::bridge::for_each_held(song, [&](deluge::bridge::ParamHolder owner, uint32_t, ParamManager& params) {
+		if (Output* output = owner.output()) {
+			if (const std::optional<EffectsOwner> chain = audioOwnerOf(output)) {
+				visit(*chain, params);
+			}
+		}
+		else if (Drum* drum = owner.drum(); drum->type == DrumType::SOUND) {
+			visit(*static_cast<SoundDrum*>(drum)->effectsOwner(), params);
+		}
+	});
 }
 
 namespace {
@@ -210,20 +220,20 @@ DelayParamRole delayParamRole(const deluge::bridge::LaneTarget& lane) {
 	if (deluge::model::is_none(lane.owner)) {
 		return DelayParamRole::NONE;
 	}
-	const bool rate = (lane.kind == params::Kind::PATCHED && lane.param_id == params::GLOBAL_DELAY_RATE)
-	                  || (lane.kind == params::Kind::UNPATCHED_GLOBAL && lane.param_id == params::UNPATCHED_DELAY_RATE);
+	const bool rate = (lane.kind == params::Kind::Patched && lane.param_id == params::GLOBAL_DELAY_RATE)
+	                  || (lane.kind == params::Kind::UnpatchedGlobal && lane.param_id == params::UNPATCHED_DELAY_RATE);
 	if (rate) {
 		return DelayParamRole::RATE;
 	}
 	bool reaches = false;
 	switch (lane.kind) {
-	case params::Kind::PATCHED:
+	case params::Kind::Patched:
 		reaches = lane.param_id == params::GLOBAL_DELAY_FEEDBACK;
 		break;
-	case params::Kind::UNPATCHED_GLOBAL:
+	case params::Kind::UnpatchedGlobal:
 		reaches = lane.param_id == params::UNPATCHED_DELAY_AMOUNT;
 		break;
-	case params::Kind::PATCH_CABLE: {
+	case params::Kind::PatchCable: {
 		deluge::synth::CableTarget destination;
 		PatchSource source{};
 		PatchCableSet::dissectParamId(lane.param_id, &destination, &source);
@@ -282,8 +292,9 @@ std::size_t reserveIn(ParamManager& paramManager, bool sound, const deluge::effe
 		return 0;
 	}
 	// The render's rate with no cable or modulation on it.
-	const int32_t value = sound ? paramManager.getPatchedParamSet()->getValue(params::GLOBAL_DELAY_RATE)
-	                            : paramManager.getUnpatchedParamSet()->getValue(params::UNPATCHED_DELAY_RATE);
+	const int32_t value =
+	    sound ? deluge::players::shownValue(*paramManager.getPatchedParamSet(), params::GLOBAL_DELAY_RATE)
+	          : deluge::players::shownValue(*paramManager.getUnpatchedParamSet(), params::UNPATCHED_DELAY_RATE);
 	const int32_t userRate = deluge::effects::final_value(deluge::effects::Delay::kRate, value);
 	const int32_t rate = deluge::effects::synced_delay_rate(userRate, settings, timePerInternalTickInverse);
 	return deluge::effects::tape_shape(static_cast<uint32_t>(rate), true).frames;

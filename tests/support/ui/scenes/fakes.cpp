@@ -264,7 +264,7 @@ FakeDeviceSettings::FakeDeviceSettings() {
 	for (const plugin::SettingInfo& row : project::device_table()) {
 		std::array<char, 12> digits{};
 		const std::optional<std::string_view> text = plugin::stored_text(row, row.default_value, digits);
-		values.emplace(std::string{row.path}, row.kind == plugin::SettingKind::CHOICE && text
+		values.emplace(std::string{row.path}, row.kind == plugin::SettingKind::Choice && text
 		                                          ? serialization::Value::makeScalar(std::string{*text})
 		                                          : serialization::Value::makeNumber(row.default_value));
 	}

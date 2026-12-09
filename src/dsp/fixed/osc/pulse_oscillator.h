@@ -34,7 +34,7 @@ namespace deluge::dsp::fixed {
 /// @brief The perfect (mathematical) pulse / variable-width-square oscillator: a stateful
 /// generator that reads a band-limited square @ref Table twice — once at the phase, once at a
 /// phase offset by the pulse width — and ring-modulates the two, giving a square whose duty
-/// cycle is set by the offset. Backs OscType::SQUARE when a pulse width is set.
+/// cycle is set by the offset. Backs OscType::Square when a pulse width is set.
 ///
 /// render() is the exact legacy `waveRenderingFunctionPulse` math, raw (no amplitude/mix —
 /// that is the Amplitude mixer's job, applied with the same vqdmulhq arithmetic as the

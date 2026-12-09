@@ -102,18 +102,18 @@ it) and the reads beside an edit, both for the model stack's retirement to move.
 ## Base and played value
 
 A lane's base (`DocAutoParam::current_value`, written only through `project::set_base`) is the model's: what the param
-plays where it has no automation, and what a file saves. Its played value (`AutoParam::played()`) is the engine
-cursor's: the lane at the playhead, interpolated, latched or overridden. The cursor is written by the executor
-(playback, interpolation, the latch), by the interaction tier's playhead moves (each with the render held off, reading
-lanes the render's way: [playback_moves.md](playback_moves.md)), by an edit's `stopInterpolating()`, `overrideFromNow()`
-and `cancelOverriding()` (each with the render held off), and by four named operations:
+plays where it has no automation, and what a file saves. Its played value is a player's: the lane at the playhead,
+interpolated, latched or overridden (`players::shownValue` reads it, or the model where no player plays the set). How a
+lane is played is one kernel, `project/lane_play.h`: a `PlayState` (the played value, the interpolation, the override
+or latch) stepped over a `LaneView` with a `Context` (position, loop length, direction, the sample time and the
+recording facts) — `seek`, `grab`, `step` (which, while recording, writes the drift-back into the lane's working copy),
+`tick_samples`, `tick_ticks` and the override calls. It reaches no collection and notifies nothing; the players hold
+the `PlayState`s and call it.
 
-- `setBase(lane, v)`: an edit, a file read or a setup default; the value is the base and is played.
-- `playBase(lane)`: the cursor projected from the model after a read, a rebuild or a model-first write.
-- `setPlayed(v)`: the played value alone, base untouched: a transient effect (the stutter's restore, a sample preview's
-  adopted volume), or what a lane played carried across a rebuild of its owner.
-- `adoptPlayedAsBase(lane)`: the legacy instrument's rule before a kernel that works on the base (deleting nodes in a
-  region, shifting values, CC to channel pressure): what plays becomes the base, then the result is played.
+`AutoParam` holds no state (P5-4a2c2b): it is the node operations on a lane the owner resolves, and `setBase(lane, v)`,
+the base an edit, a file read or a setup default writes. What plays (value, interpolation, override, latch) lives only
+in players: an edit's value reaches them by `postPlayed` or a lane change's TEMPORARY post, a new or moved lane by the
+publish at the next block. A set no player plays has no playing state and shows its model.
 
 ## Recording while playing
 
@@ -145,8 +145,8 @@ later commit frees them.
 
 The latch's drift-back writes the working copy and logs no undo: whoever made the copy took the take's snapshot. A
 lane a knob overrides while recording gets its copy when the knob turns (the latch may drift back on it, armed clip or
-not); when recording starts, and before the job after a take ended, the lanes a knob is overriding get theirs, their
-cursors read with the render held off one param manager at a time. Only the commit before a job makes these copies: an
+not); when recording starts, and before the job after a take ended, the lanes a knob is overriding get theirs, which lanes
+are overriding read from the players with the render held off one param manager at a time. Only the commit before a job makes these copies: an
 edit that ends a take and commits along the way gets none before it is whole. A latch on a lane without a copy plays on
 and writes nothing.
 
@@ -216,8 +216,16 @@ recording, every collection's published lanes its model's, and no model read, wr
 
 The render plays lanes it cannot change: each collection's published snapshot
 (`modulation/params/lane_snapshot.h`), an immutable copy of its lanes with nodes, one SDRAM allocation per lane and
-one per snapshot, keyed by paramId (which no re-patch or MIDI learn changes). Every lane read on the render -- the
-cursor's next node, the value at a position, whether a param is automated -- goes through `ParamCollection::playedLane()`
+one per snapshot, keyed by paramId (which no re-patch or MIDI learn changes). The snapshot also holds every lane's
+base, nodes or not (`LaneSnapshot::bases()`, by the same key: a set's params by param id, cables by the paramId of
+their source and destination, CCs by CC number), and a sound's cable snapshot holds the cable records in their routing
+order and the compiled routing (`CompiledRouting`, `modulation/patch/compiled_routing.h`). The routing is immutable and
+shared: `PatchCableSet::setupPatching()` compiles a new one with the render held off and lets go of the old, a cable
+set's copy (the render's arrangement-take clones among them) holds the same one, and each snapshot holds the one it
+was built with; the count is atomic, as holders come and go on both tiers, and the last holder frees it. A sound-family
+instance's render reads them through its player ("The players" below); the rest of the render plays the engine's
+played values and the set's routing. Every lane read on the render -- the
+lane's next node, the value at a position, whether a param is automated -- goes through `ParamCollection::playedLane()`
 (or `ModelStackWithAutoParam::laneView()`), a read-only `project::LaneView`. A lane with no nodes is an empty view,
 base 0; every reader stops there. A lane being recorded plays its working copy instead ("Recording while playing"
 above). The interaction tier reads the model, a playhead move's section included: the render is held off for it, and
@@ -231,10 +239,11 @@ The interaction tier publishes (`modulation/params/lane_publication.h`). Every p
 to write, or rebinds its store, marks the collection. The outermost `LaneOperation` -- an Edit applied, an undo or
 redo -- publishes when it ends, and each app-loop job's end publishes and settles the marks: between the steps of an
 operation a collection's storage may be mid-change, and a caller may hold a lane across several writes. Publishing
-walks the song's param managers (the song's, each clip's, each note row's), so a collection parked in undo history is
-never read; for each marked collection whose lanes differ from its snapshot it builds a new one, sharing the lanes that
-did not change, swaps it in with the render held off, and brings the collection's next event forward so the render
-re-reads at its next block. A song is published before it is handed to the render (the load's arm, a cleared song's
+walks every param manager the render can play (the song's, each clip's, each note row's, each track's and sound drum's
+clipless set, the sample preview's), so a collection parked in undo history, or a hibernating instrument's, is never
+read; for each marked collection whose lanes, bases, cable records or routing differ from its snapshot it builds a
+new one, sharing the lanes that did not change, swaps it in with the render held off, and brings the collection's
+next event forward so the render re-reads at its next block. A song is published before it is handed to the render (the load's arm, a cleared song's
 swap, the boot song). The replaced snapshot and lanes are retired (`AudioEngine::retireMemory`, freed two blocks on);
 a destroyed collection's are freed at once, being out of the render's reach with it. Out of memory, the old snapshot
 stays published and the collection stays marked.
@@ -270,6 +279,103 @@ either; edit-undo-redo also drives a render-tier miss on an unbound set and chec
 structural-edit probe's `PARAM_STORE` render count gates the render's store changes (`RP-STORE`, `RS-STORE`,
 param-record-diff per block, edit-undo-redo). edit-undo-redo checks over the corpus, before and after its targets'
 mutations, that every unpatched and patched lane the render's lookup finds is the one the owner's address resolves to.
+
+## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2, P5-4a2c1, P5-4a2c2a)
+
+The render plays each sound-family instance from its player (`processing/players/`): a `SoundPlayer` for each sound
+(a synth, each sound drum: its unpatched, patched, cable and arp sets) and a `TrackPlayer` for each output's own
+chain (a kit's FX and arp, an audio track's), and the song holds a `TrackPlayer` for its own params, the master's
+chain (`Song::track_player()`; `Song::reads()` gives it on the render). A player holds a `lane_play::PlayState` per param, in fixed arrays sized
+by the engine's counts, stepped over the lanes of the sets it is bound to through `PublishedSource` handles: lanes as
+`playedLane()` gives them (the working copy while recording, the published snapshot, or in record mode the model's),
+bases from the published bases, a cable set's records and routing from its snapshot (the routing held while bound).
+Each instrument (a synth, a MIDI or CV track, a kit) also holds a `ClipPlayer` for its active clip: a block per set
+it plays outside the sound family, each on its own schedule since a row may play from its own position. A block's
+kind is data, the sink it reports to and how its slots are keyed: `kMonoExpression` (a clip's own expression),
+`kRowExpression` (each melodic row's and each kit row's, the receiver the row's drum), `kClipCCs` (a MIDI clip's CC
+lanes, keyed by CC number with room for every CC, sending each change through `MIDIInstrument::ccValueChanged` and
+taking the manager's schedule at its bind), `kClipArp` (a MIDI or CV clip's own arp set, which
+`NonAudioInstrument::renderOutput` reads) and `kRowArp` (a MIDI or gate drum row's arp set, which the kit's per-row arp
+reads). Every player steps on one `LaneEngine` (its countdowns, the step
+of each due lane, the tick interpolation, the drift-back): an owner differs only in its sets, how it indexes their
+slots and what it does with their changes. Each collection records the player bound to it (`ParamCollection::binding()`,
+and `playedByPlayers()` once one ever was); a collection that goes unbinds it first. No manager steps or ticks a set on the
+render: `AutoParam` has no render step or tick (P5-4a2b2b2), and every set the render plays is bound to a player.
+
+- **What reads it.** Every render reader takes `players::ParamReads` (`unpatched(p)`, `patched(p)`, `depth(c)`, the arp
+  values, the routing's program and destinations, ...). `Sound::reads()` and `Output::track_reads()` give the player on
+  the render tier when it plays the sets the render would read. Elsewhere they give `ManagerReads`, whose structure
+  (routing, cable order, automation) is the model's as it stands (a cable just made routes before its publish) and
+  whose values are the player's where one plays the sets (`players::shownValue`). A render read that finds no player
+  playing it is counted (`playerManagerReads`, alpha).
+- **The switch routine.** `Output::bindPlayer()` (a synth, a kit's `bindTrack`/`bindDrum`, an audio track) binds the
+  players to the sets the output now plays (its active clip's, a row's, else its clipless set), derives every value
+  where the clip stands (an automated lane `seek`s, any other takes its base; overrides cleared), then does the switch
+  work from the player (`performInitialPatching`, the reverb). `setActiveClip` and `setupWithoutActiveClip` call it;
+  a clip or row whose player no switch has bound binds it when it next steps. Players bind on events, not by polling:
+  a row inserted, deleted or swapped (`NoteRowVector`'s primitives), an expression set created and a publish each
+  announce themselves (`ParamCollection::noteSetChanged`), and only a block that follows an announcement walks the
+  players (`players::playBlock`: late binds, counted as `playerLateBinds`; re-points; follows; the clip players
+  refreshed, each row keeping where it stands). Host builds re-check the old walk every block and count a player left
+  on sets nobody announced (`RS-PLAYER-BINDINGS`). A player plays a set, not a manager: a row added, deleted or moved
+  moves its manager, and the player only re-points to it, keeping its cursors. A clip player's room for rows
+  is made off the render (`players::reserveExpressionRoom`, the most rows of any of the instrument's clips), so a launch
+  on the render binds into it with no allocation. The audio take loop keeps every played value across its rebind (`TrackPlayer::keep`), and a
+  cable relayout (a cable added, removed or re-polarised) each surviving cable's cursor.
+- **Stepping.** A clip's or row's `processCurrentPos` hands its player what its manager took (`players::stepParams`,
+  an `Advance`): each binding of the manager's sets steps (an instance's player once for all it plays, the clip player
+  each of its sets: `Binding::advance_set`), keeping its own countdown, stepping each automated lane due and reporting
+  its next event, and the clip comes back at the earliest. The song's set steps where the song's manager stepped (the
+  arranger; in session only while recording to the arrangement) and ticks at the song's tick. Every site that cuts a manager's or a collection's countdown short (an
+  automation edit, a seek, a publish, a staged repeat) calls `scheduleNow()`, which tells the player
+  (`Binding::schedule_now` / `schedule_all_now`); a ping-pong turns its interpolations (`Binding::pingponged`); a set
+  read from the model recounts its automated lanes before each advance (a recording changes them with no publish). It
+  follows the managers' seeks and grabs (a playhead move, `Binding::sought`/`grabbed`). While recording it writes the
+  drift-back into the lane's working copy, with the checks around it: the stray trailing node, the latch with no copy,
+  E483. It ticks at the block's tick sites (the clip player once per block for all its sets). A lane whose nodes change keeps its cursor and meets them at the next node, as a manager's does.
+- **The reactions: one owner each.** A change to a value a player plays (a step, a tick, a seek or grab, a command, a
+  follow) is reported to its owner (`ChangeSink`): a `SoundPlayer`'s Sound runs `playedValueChanged` (the view flag,
+  then `Sound::reactToValueChange`: the param LPF and reverb flag of a patched param, a cable's patching, the arp rate),
+  a `TrackPlayer`'s output the view flag, a clip player's block its kind's reaction (`ccReaction`, through the
+  instrument while its output plays in the arrangement; `expressionReaction`, to `expressionReceiverOf`: the
+  instrument's poly or mono event, or the row's drum). A set no player plays reacts through the same bodies
+  (`players::reactUnplayed`, behind the gates the managers kept: the clip active on its output, the output active in
+  the arrangement). What the interface shows or schedules comes from the lane's change in the model:
+  `model::onLaneChanged`, to which every lane write's notify forwards, makes, in the order the managers' notifies made
+  them per set kind (`ParamCollection::kind`), the automation summary, the written value posted to a player that plays
+  the set, the view flag and next event (`expectEvent`, `scheduleNow`), the delay's reaction (deferred inside a playhead
+  move), a source volume's silence crossing (`PatchedParamSet::noteSilenceCrossing`, the model's to see: a player
+  cannot see automation appear), the cable summary and reverb flag, and `reactUnplayed`. No collection overrides the
+  notify any more; no change reacts twice. A note-on takes its MPE values from what plays (`NoteRow::getMPEValues`
+  through `shownValue`), and a note's release cancels its row's overrides on the player too.
+- **What the snapshot does not carry** reaches the player as a `PlayerCommand` (`OVERRIDE`, `LATCH`, `TEMPORARY`,
+  `CANCEL_OVERRIDES`): every interaction-tier write of a played value, applied at once with the render held off (the
+  binding found from the collection), the command first following any publish the render has not followed yet, so the
+  interaction tier's next read is what plays.
+- **The value playing now** (`players::shownValue`, `playingValue`): every interaction reader of a played value — the
+  shown facts, the knob's old value, the automation editor, an edit's old value and its consequence, the delay and
+  stutter reactions, the old values `AutoParam`'s edits notify with — reads the player playing the lane, else the
+  model (the song's included: its volume, tempo and reverb reads, the
+  performance view's knob positions, the arranger's tempo at a position). A set no player plays shows its model
+  (P5-4a2c2a): an unautomated lane its base, an automated one its lane where a player last played the set or an unbound
+  seek or grab put it (`ParamCollection::notePositioned`), never positioned its base. A set no player plays has no
+  transient state: a stutter, override or latch on it does nothing, an edit writes its base. A bind derives every slot
+  from the model at the bind position (a MIDI clip's CC block included); the song's set, bound at a load or a swap,
+  plays its automated lanes' bases outside automation mode.
+- **A lane change carries its values** (`model::LaneChange`: before, after, whether the automation changed, whether
+  the lane was and is automated, whether the value keeps interpolating): an edit names the value it wrote, a seek or
+  grab the lane's value there (the lane-play kernel run on a scratch `PlayState`), undo the value it restored, a
+  delete, paste or stolen node what plays on both sides. `model::onLaneChanged` makes its effects from those values
+  alone; a post sends the written value, and a new override the time it was taken (`lane_play::override_stamp`). A
+  region edit with the playhead outside the region posts nothing: the player keeps playing its automation.
+- **The checks.** No manager steps or ticks a set on the render: those paths are gone (P5-4a2b2b2), so every set the
+  render plays has a player; `RS-MIDI-OUT` and `RS-CV` pin what a MIDI or CV instrument sends, in order, and
+  `RS-REACTIONS` the reactions by kind (LPF, patching, arp rate, reverb flag, expression event, CC sent) whichever path
+  made them, recorded with every render-song record. A manager holds no cursor to read (P5-4a2c2b): tests read what
+  plays (`players::shownValue`) or the model, and the compiler refuses anything else.
+
+Still the managers': a MIDI clip's CCs and MIDI and gate drum rows (P5-4a2b2b2); bend ranges, read from the expression
+set's model field; the interaction tier's writes, undo by address and the managers themselves (P5-4a2c).
 
 ## The descriptor
 
@@ -332,7 +438,7 @@ of its owner's table: the shared ids 90–115 for a sound and a host chain, then
 `host::chains::kNotInitialised` (the tempo, which the song writes).
 
 param_table_check holds the effect params to the runtime: a curved param's neutral and curve are the instrument's for
-the same param. It also checks each chain's init state: every cursor at its lane's base, the set's kind and its store.
+the same param. It also checks each chain's init state: a lane for every param, the set's kind and its store.
 
 ## Controls
 
@@ -364,9 +470,9 @@ the same as no focus (`std::monostate`): the focus still carries the track, drum
 `ui::controls::has_no_knobs` is true for both.
 
 The settings a press steps or the song's compressor knobs turn are setting params (`effects::kSettingParams`, ids from
-`effects::kFirstSettingId`, clear of both plugins' tables): each row carries `ParamFlag::SETTING` and its file name.
+`effects::kFirstSettingId`, clear of both plugins' tables): each row carries `ParamFlag::Setting` and its file name.
 The eight a press steps (the filter modes, the delay's type, ping-pong and sync, the sidechain's sync, the mod FX type)
-are also `STEPPED | ENUM` and have a stepper (`effects::step_setting`); the six compressor rows are `SETTING` only,
+are also `Stepped | Enum` and have a stepper (`effects::step_setting`); the six compressor rows are `Setting` only,
 continuous, with no stepper. Settings have no storage of their own yet: a stepped setting is written by its row's file
 name through `ui::controls::Sink::write_effect`, as a menu writes it, and a compressor knob's turn by its path.
 
@@ -403,7 +509,7 @@ message itself, so a hit's take is made before the output reads its active clip.
 rows come from `ui::controls::Facts::playing_outputs` and `sound_rows`: an output with no active clip hears nothing.
 `ui::controls::resolve_learned` turns a knob's target into the `ParamAddress` on the owner that plays it (a target outside
 the owner's engine params moves nothing), and `ui::controls::move_by_cc` turns the knob through takeover and writes through
-`ui::controls::Sink::write_param` with `Resolution::LEARNED` (`SetParamValue::Resolve::LEARNED`). As with a gold knob's
+`ui::controls::Sink::write_param` with `Resolution::Learned` (`SetParamValue::Resolve::LEARNED`). As with a gold knob's
 write, the take is made while the arrangement records and a missing cable is made; unlike a gold knob's write, no
 instrument or drum is marked edited. The write keeps the default `Write::USER`, so it makes an undo step and records
 automation. The app reaches the dispatch through `learnedCcToSong`, `learnedCcToOutput` and `learnedPitchBendToOutput`
@@ -438,14 +544,14 @@ combine.
 An arp's sixteen values (gate, rate, rhythm, sequence length, chord polyphony, ratchet amount, the probabilities, the
 spreads) are its own params: one table, `arp::kParams` (`src/arp/params.h`), for every owner. A param is
 `ParamTarget{ParamSpace::ARP, id}` on a sound, a kit, a kit row, or a MIDI or CV clip alike; at run time it is
-`Kind::ARP` in the owner's `ArpParamSet` (`modulation/params/arp_param_set.h`), the last main collection of the owner's
+`Kind::Arp` in the owner's `ArpParamSet` (`modulation/params/arp_param_set.h`), the last main collection of the owner's
 `ParamManager` (a MIDI or gate kit row's and a CV clip's manager holds it alone, which counts as no main collection).
 The owner's starting values differ only for a kit's own arp, whose gate starts fully open (`arp::default_value`). The
 engine plays a per-block snapshot of the set (`ArpeggiatorSettings::values`).
 A sound's arp rate is its arp's `kRate` too, but the mod matrix computes the rate a sound's arp plays: its arp-rate
 destination (`GLOBAL_ARP_RATE`) takes its base from the arp set (`Sound::matrixBlock`), adds its cables and applies its
 curve, and an edit of the arp's rate repatches it (`ArpParamSet::notifyParamModifiedInSomeWay`). The instrument's row 54
-(`arpRate`) is that destination only (`ParamFlag::DESTINATION_ONLY`): cables name it, and a plain `arpRate` (a learned
+(`arpRate`) is that destination only (`ParamFlag::DestinationOnly`): cables name it, and a plain `arpRate` (a learned
 knob, a MIDI follow entry) names the arp's rate. Its slot in a patched set stays, unread, so the patched ids keep their
 places. A menu item's patch destination is its binding's own
 (`Binding::patch_destination`), so the arp-rate item patches to row 54 while it edits the arp's rate.

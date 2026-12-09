@@ -15,7 +15,7 @@ SoundState sample_on_b() {
 	SoundState s;
 	deluge::test::set(s, "osc1/transpose", "7");
 	deluge::test::set(s, "osc1/cents", "-3");
-	s = deluge::test::with_kind(s, SourceId::B, OscType::SAMPLE);
+	s = deluge::test::with_kind(s, SourceId::B, OscType::Sample);
 	deluge::test::set(s, "osc2/loopMode", "2"); // LOOP
 	deluge::test::set(s, "osc2/reversed", "1");
 	return with_ranges(std::move(s), SourceId::B,
@@ -34,10 +34,10 @@ bool same_slot(const SoundState& a, const SoundState& b, SourceId id) {
 describe state_access("the Deluge instrument's state, as code outside the instrument reads it", ${
 	it("reads each slot's type, tuning and playback", _ {
 		const SoundState s = sample_on_b();
-		expect(source_type(s, SourceId::A)).to_equal(OscType::SQUARE);
-		expect(source_type(s, SourceId::B)).to_equal(OscType::SAMPLE);
+		expect(source_type(s, SourceId::A)).to_equal(OscType::Square);
+		expect(source_type(s, SourceId::B)).to_equal(OscType::Sample);
 		expect(source_tuning(s, SourceId::A)).to_equal(Tuning{.transpose = 7, .cents = -3});
-		expect(sample_playback(s, SourceId::B).repeat_mode).to_equal(SampleRepeatMode::LOOP);
+		expect(sample_playback(s, SourceId::B).repeat_mode).to_equal(SampleRepeatMode::Loop);
 		expect(sample_playback(s, SourceId::B).reversed).to_equal(true);
 		expect(sample_playback(s, SourceId::A)).to_equal(SamplePlayback{});
 	});
@@ -79,9 +79,9 @@ describe state_access("the Deluge instrument's state, as code outside the instru
 	});
 
 	it("reads the mode and the sound's effects", _ {
-		SoundState s = deluge::test::with(SoundState{}, "mode", to_string(SynthMode::FM));
+		SoundState s = deluge::test::with(SoundState{}, "mode", to_string(SynthMode::Fm));
 		sound_effects(s).saturation.clipping_amount = 3;
-		expect(synth_mode(s)).to_equal(SynthMode::FM);
+		expect(synth_mode(s)).to_equal(SynthMode::Fm);
 		expect(int{sound_effects(s).saturation.clipping_amount}).to_equal(3);
 	});
 });

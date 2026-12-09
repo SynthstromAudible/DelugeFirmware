@@ -83,8 +83,8 @@ constexpr int32_t transpose_to_menu(int32_t transpose, int32_t cents) {
 bool transposes_in_range(const deluge::instruments::classic::SoundState& state,
                          deluge::instruments::classic::SourceId id) {
 	using namespace deluge::instruments::classic;
-	return !source_ranges(state, id).empty() && synth_mode(state) != SynthMode::FM
-	       && source_type(state, id) == OscType::SAMPLE;
+	return !source_ranges(state, id).empty() && synth_mode(state) != SynthMode::Fm
+	       && source_type(state, id) == OscType::Sample;
 }
 
 int32_t get_osc_transpose(const MenuContext& ctx, uint8_t index) {

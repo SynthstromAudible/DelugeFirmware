@@ -95,6 +95,11 @@ void applyRecordQueue();
 /// them. Before every job, and before the interaction tier reads or edits lanes, so it sees every value it recorded.
 void commitRecording(::Song& song);
 
+/// @brief [task] Commit a take where no gesture holds a step: its values (commitRecording(), which hands in an overdub
+/// the render made), then the changes the render made to it, then the recordings begun, recorded in that order: a
+/// launch's end of one take's step comes before the next take's start.
+void commit_take(::Song& song);
+
 /// @brief [task] Before every job: once recording has begun or a take has ended, make working copies for the lanes a
 /// knob is overriding (copyOverriddenLanes()), then commit (commitRecording()).
 void commitBeforeJob(::Song& song);
@@ -115,6 +120,9 @@ extern uint32_t unheldLaneWrites;
 extern uint32_t laneSplits;
 /// `ActionLogger::getNewAction` and `Action::recordParamChange` calls made on the render tier.
 extern uint32_t renderUndoCalls;
+/// Undo steps closed, trimmed to the budget or deleted on the render tier (`closeAction`, `enforce_budget`,
+/// `deleteLastAction`).
+extern uint32_t renderUndoCloses;
 /// Recorded writes the render had to grow a lane's node vector for: the reserved room ran out.
 extern uint32_t renderNodeGrowths;
 #endif

@@ -94,11 +94,11 @@ describe stale_choice_scene("the menu scene over a stored choice that no longer 
 		const int second = stored_mode();
 		r.turn(-1, 40);
 		const int third = stored_mode();
-		expect("stored " + std::to_string(first)).to_equal("stored " + std::to_string(static_cast<int>(PolyphonyMode::CHOKE)));
+		expect("stored " + std::to_string(first)).to_equal("stored " + std::to_string(static_cast<int>(PolyphonyMode::Choke)));
 		expect("one turn " + std::to_string(second))
-		    .to_equal("one turn " + std::to_string(static_cast<int>(PolyphonyMode::LEGATO)));
+		    .to_equal("one turn " + std::to_string(static_cast<int>(PolyphonyMode::Legato)));
 		expect("two turns " + std::to_string(third))
-		    .to_equal("two turns " + std::to_string(static_cast<int>(PolyphonyMode::MONO)));
+		    .to_equal("two turns " + std::to_string(static_cast<int>(PolyphonyMode::Mono)));
 	});
 });
 // clang-format on

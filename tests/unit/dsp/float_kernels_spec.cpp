@@ -23,6 +23,7 @@
 #include "dsp/core/mono.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/fixed/filter/one_pole.h"
+#include "dsp/float/filter/dc_blocker.h"
 #include "dsp/float/filter/one_pole.h"
 #include "dsp/float/filter/smoother.h"
 #include "dsp/float/filter/svf.h"
@@ -45,7 +46,7 @@
 
 using namespace deluge::dsp;
 
-// The spec's own float arithmetic rounds as written, as the kernels' does, so its twin built with the device's float
+// The spec's own float arithmetic rounds as written, as the kernels' does, so its twin built with unsafe-math float
 // flags (float_kernels_unsafe_math_spec) holds the kernels to the same records. The headers above pin themselves.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
@@ -152,7 +153,8 @@ struct NoFields {
 
 } // namespace
 
-static_assert(poly_kernel<fp::OnePole> && poly_kernel<fp::Smoother> && poly_kernel<fp::Svf>);
+static_assert(poly_kernel<fp::OnePole> && poly_kernel<fp::Smoother> && poly_kernel<fp::Svf>
+              && poly_kernel<fp::DcBlocker>);
 static_assert(processor_kernel<NoFields> && !poly_kernel<NoFields>);
 static_assert(!poly_kernel<fixed::OnePole>);
 
@@ -308,6 +310,46 @@ describe float_kernels_spec_body("float kernels", ${
 				s.render_block(fp::Signal{unused}, fp::Buffer{out}.subspan(b * kBlock, kBlock));
 			}
 			expect(digest(out)).to_equal(records::kSmootherLinear);
+		});
+	});
+	context("DcBlocker", _ {
+		it("removes DC", _ {
+			fp::FlushToZero ftz;
+			Mono<fp::DcBlocker> dc{fp::DcBlocker::Settings{}};
+			const std::vector<f32> in(44100, 1.f);
+			std::vector<f32> out(in.size());
+			dc.render_block(fp::Signal{in}, fp::Buffer{out});
+			expect(std::fabs(out.back())).to_be_less_than(1e-3f);
+		});
+		it("passes 1 kHz at 44.1 kHz within 0.1 dB", _ {
+			fp::FlushToZero ftz;
+			Mono<fp::DcBlocker> dc{fp::DcBlocker::Settings{}};
+			// The pole's time constant is 2205 samples, so the start-up transient takes a second to settle.
+			std::vector<f32> in(88200), out(88200);
+			for (std::size_t i = 0; i < in.size(); ++i) {
+				in[i] = std::sin(2.f * std::numbers::pi_v<f32> * (1000.f / 44100.f) * static_cast<f32>(i % 441));
+			}
+			dc.render_block(fp::Signal{in}, fp::Buffer{out});
+			f32 peak = 0.f;
+			for (std::size_t i = 44100; i < out.size(); ++i) {
+				peak = std::max(peak, std::fabs(out[i]));
+			}
+			expect(std::fabs(20.f * std::log10(peak))).to_be_less_than(0.1f);
+		});
+		it("clamps a NaN pole to 0.9 and the pole to [0.9, 0.99999]", _ {
+			const auto pole = [](f32 p) { return fp::DcBlocker::coefficients({.pole = p}).pole; };
+			expect(pole(std::nanf(""))).to_equal(0.9f);
+			expect(pole(0.5f)).to_equal(0.9f);
+			expect(pole(1.f)).to_equal(0.99999f);
+			expect(pole(0.95f)).to_equal(0.95f);
+		});
+		it("matches its record", _ {
+			fp::FlushToZero ftz;
+			Mono<fp::DcBlocker> dc{fp::DcBlocker::Settings{}};
+			const auto in = noise(kBlock * 4, 7);
+			std::vector<f32> out(in.size());
+			dc.render_block(fp::Signal{in}, fp::Buffer{out});
+			expect(digest(out)).to_equal(records::kDcBlocker);
 		});
 	});
 	context("Svf", _ {

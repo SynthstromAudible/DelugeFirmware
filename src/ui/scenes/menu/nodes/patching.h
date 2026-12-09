@@ -32,7 +32,7 @@ bool source_is_patched(const MenuContext& ctx, PatchSource source, deluge::synth
 /// @param sx           The pad's column, 0 or 1, counted from column 14.
 /// @param y            The pad's row.
 /// @param second_layer Take the pad's second-layer source.
-/// @return The source, or `PatchSource::NOT_AVAILABLE` for a pad with none.
+/// @return The source, or `PatchSource::NotAvailable` for a pad with none.
 PatchSource mod_source_shortcut(project::ShortcutsVersion version, uint8_t sx, uint8_t y, bool second_layer);
 
 } // namespace deluge::ui::scenes::menu::patching

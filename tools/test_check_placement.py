@@ -194,6 +194,18 @@ class RootTests(unittest.TestCase):
         with self.assertRaises(cp.ConfigError):
             cp.match_roots(["^nothing_here$"], {"boot_root": "boot_root"})
 
+    def test_a_stale_known_entry_fails_only_a_product_image(self):
+        self.assertEqual(cp.verdict(findings=0, stale=1, bench_image=False), 1)
+        self.assertEqual(cp.verdict(findings=0, stale=1, bench_image=True), 0)
+        self.assertEqual(cp.verdict(findings=1, stale=0, bench_image=True), 1)
+
+    def test_a_bench_image_leaves_out_the_app_tiers_roots(self):
+        config = {"hot": {"roots": ["^irq$"], "app_roots": ["render_task"]}}
+        self.assertEqual(
+            cp.hot_patterns(config, bench_image=False), ["^irq$", "render_task"]
+        )
+        self.assertEqual(cp.hot_patterns(config, bench_image=True), ["^irq$"])
+
     def test_rust_disambiguators_are_stripped_before_matching(self):
         names = {"_RNvMs_x": "deluge_bsp[1a2b3c4d]::Board::new"}
         self.assertEqual(

@@ -86,14 +86,14 @@ inline namespace menu_tables {
 constexpr SettingInfo choice(std::string_view path, std::span<const std::string_view> words, int32_t default_value = 0,
                              const SettingDescriptorExtras* extras = nullptr) {
 	return SettingInfo{
-	    .path = path, .kind = SettingKind::CHOICE, .choices = words, .default_value = default_value, .extras = extras};
+	    .path = path, .kind = SettingKind::Choice, .choices = words, .default_value = default_value, .extras = extras};
 }
 
 constexpr SettingInfo integer(std::string_view path, int32_t min, int32_t max, int32_t default_value,
-                              SettingUnits units = SettingUnits::NONE,
+                              SettingUnits units = SettingUnits::None,
                               const SettingDescriptorExtras* extras = nullptr) {
 	return SettingInfo{.path = path,
-	                   .kind = SettingKind::INTEGER,
+	                   .kind = SettingKind::Integer,
 	                   .min = min,
 	                   .max = max,
 	                   .default_value = default_value,
@@ -103,25 +103,25 @@ constexpr SettingInfo integer(std::string_view path, int32_t min, int32_t max, i
 
 /// The sync menu: one value over the level and the type row.
 inline constexpr SettingDescriptorExtras kSyncExtras{
-    .mapping = {.kind = DisplayMappingKind::COMBINED_SYNC, .partner = "arpeggiator/syncType"}};
+    .mapping = {.kind = DisplayMappingKind::CombinedSync, .partner = "arpeggiator/syncType"}};
 
 using Instrument = SettingContext::Instrument;
 using Owner = SettingContext::Owner;
 
-inline constexpr std::array<int32_t, 1> kKitLaneOwner{static_cast<int32_t>(Owner::KIT_LANE)};
+inline constexpr std::array<int32_t, 1> kKitLaneOwner{static_cast<int32_t>(Owner::KitLane)};
 /// A gate row plays a gate, with no pitch, octave or velocity to arpeggiate.
-inline constexpr std::array<int32_t, 1> kGateDrum{static_cast<int32_t>(Instrument::GATE_DRUM)};
+inline constexpr std::array<int32_t, 1> kGateDrum{static_cast<int32_t>(Instrument::GateDrum)};
 /// What plays an arp with no sound: a MIDI or CV track, or a MIDI or gate kit row.
 inline constexpr std::array<int32_t, 4> kNonSound{
-    static_cast<int32_t>(Instrument::MIDI), static_cast<int32_t>(Instrument::CV),
-    static_cast<int32_t>(Instrument::MIDI_DRUM), static_cast<int32_t>(Instrument::GATE_DRUM)};
+    static_cast<int32_t>(Instrument::Midi), static_cast<int32_t>(Instrument::Cv),
+    static_cast<int32_t>(Instrument::MidiDrum), static_cast<int32_t>(Instrument::GateDrum)};
 /// What plays an arp with no sound and a pitch: a MIDI or CV track, or a MIDI kit row.
-inline constexpr std::array<int32_t, 3> kPitchedNonSound{static_cast<int32_t>(Instrument::MIDI),
-                                                         static_cast<int32_t>(Instrument::CV),
-                                                         static_cast<int32_t>(Instrument::MIDI_DRUM)};
+inline constexpr std::array<int32_t, 3> kPitchedNonSound{static_cast<int32_t>(Instrument::Midi),
+                                                         static_cast<int32_t>(Instrument::Cv),
+                                                         static_cast<int32_t>(Instrument::MidiDrum)};
 /// A MIDI or CV track: what plays chords.
-inline constexpr std::array<int32_t, 2> kMidiOrCv{static_cast<int32_t>(Instrument::MIDI),
-                                                  static_cast<int32_t>(Instrument::CV)};
+inline constexpr std::array<int32_t, 2> kMidiOrCv{static_cast<int32_t>(Instrument::Midi),
+                                                  static_cast<int32_t>(Instrument::Cv)};
 inline constexpr std::array<int32_t, 1> kArpOffValue{kArpModeOff};
 
 /// As-played and pattern order the notes a whole instrument holds, so a kit lane's note mode menu stops before them.
@@ -140,8 +140,8 @@ inline constexpr std::array kNoteModeWhen{
 /// A row a gate row's arp has no use for.
 inline constexpr std::array kNotOnGate{instrument_is_not(kGateDrum)};
 /// What plays a gate row's arp, or the whole kit's (its MPE, octave and chord rows are not the kit's).
-inline constexpr std::array<int32_t, 2> kGateDrumOrWholeKit{static_cast<int32_t>(Instrument::GATE_DRUM),
-                                                            static_cast<int32_t>(Instrument::KIT)};
+inline constexpr std::array<int32_t, 2> kGateDrumOrWholeKit{static_cast<int32_t>(Instrument::GateDrum),
+                                                            static_cast<int32_t>(Instrument::Kit)};
 /// A row neither a gate row's arp nor the whole kit's offers.
 inline constexpr std::array kNotOnGateOrWholeKit{instrument_is_not(kGateDrumOrWholeKit)};
 /// A kit row's own arp row: off a gate row.
@@ -164,18 +164,18 @@ inline constexpr std::array kPitchedOffSound{instrument_is(kPitchedNonSound)};
 inline constexpr std::array kPitchedOffSoundArpOn{instrument_is(kPitchedNonSound),
                                                   setting_is_not("arpeggiator/arpMode", kArpOffValue)};
 inline constexpr std::array kChordsArpOn{instrument_is(kMidiOrCv), setting_is_not("arpeggiator/arpMode", kArpOffValue)};
-inline constexpr SettingDescriptorExtras kStandardExtras{.mapping = {.kind = DisplayMappingKind::STANDARD},
-                                                         .applies_when = kOffSound};
-inline constexpr SettingDescriptorExtras kUnsignedExtras{.mapping = {.kind = DisplayMappingKind::UNSIGNED},
-                                                         .applies_when = kOffSound};
-inline constexpr SettingDescriptorExtras kUnsignedArpOnExtras{.mapping = {.kind = DisplayMappingKind::UNSIGNED},
-                                                              .applies_when = kOffSoundArpOn};
-inline constexpr SettingDescriptorExtras kUnsignedPitchedExtras{.mapping = {.kind = DisplayMappingKind::UNSIGNED},
-                                                                .applies_when = kPitchedOffSound};
-inline constexpr SettingDescriptorExtras kUnsignedPitchedArpOnExtras{.mapping = {.kind = DisplayMappingKind::UNSIGNED},
-                                                                     .applies_when = kPitchedOffSoundArpOn};
-inline constexpr SettingDescriptorExtras kUnsignedChordsExtras{.mapping = {.kind = DisplayMappingKind::UNSIGNED},
-                                                               .applies_when = kChordsArpOn};
+inline constexpr SettingDescriptorExtras kStandardExtras{
+    .mapping = DisplayMapping::of_kind(DisplayMappingKind::Standard), .applies_when = kOffSound};
+inline constexpr SettingDescriptorExtras kUnsignedExtras{
+    .mapping = DisplayMapping::of_kind(DisplayMappingKind::Unsigned), .applies_when = kOffSound};
+inline constexpr SettingDescriptorExtras kUnsignedArpOnExtras{
+    .mapping = DisplayMapping::of_kind(DisplayMappingKind::Unsigned), .applies_when = kOffSoundArpOn};
+inline constexpr SettingDescriptorExtras kUnsignedPitchedExtras{
+    .mapping = DisplayMapping::of_kind(DisplayMappingKind::Unsigned), .applies_when = kPitchedOffSound};
+inline constexpr SettingDescriptorExtras kUnsignedPitchedArpOnExtras{
+    .mapping = DisplayMapping::of_kind(DisplayMappingKind::Unsigned), .applies_when = kPitchedOffSoundArpOn};
+inline constexpr SettingDescriptorExtras kUnsignedChordsExtras{
+    .mapping = DisplayMapping::of_kind(DisplayMappingKind::Unsigned), .applies_when = kChordsArpOn};
 
 constexpr SettingInfo host(std::string_view path, int32_t default_value = 0,
                            const SettingDescriptorExtras* extras = &kUnsignedExtras) {
@@ -192,18 +192,18 @@ inline constexpr std::array kRows{
     choice("arpeggiator/octaveMode", kArpOctaveModeWords, 0, &kNotOnGateOrWholeKitExtras),
     choice("arpeggiator/noteMode", kArpNoteModeWords, 0, &kNoteModeExtras),
     choice("arpeggiator/mpeVelocity", kArpMpeVelocityWords, 0, &kNotOnGateOrWholeKitExtras),
-    integer("arpeggiator/numOctaves", 1, 8, 2, SettingUnits::NONE, &kNotOnGateOrWholeKitExtras),
-    integer("arpeggiator/stepRepeat", 1, 8, 1, SettingUnits::NONE, &kNotOnGateExtras),
-    integer("arpeggiator/chordType", 0, kArpChordTypes - 1, 0, SettingUnits::NONE, &kChordTypeExtras),
+    integer("arpeggiator/numOctaves", 1, 8, 2, SettingUnits::None, &kNotOnGateOrWholeKitExtras),
+    integer("arpeggiator/stepRepeat", 1, 8, 1, SettingUnits::None, &kNotOnGateExtras),
+    integer("arpeggiator/chordType", 0, kArpChordTypes - 1, 0, SettingUnits::None, &kChordTypeExtras),
     // The level itself (1–9, 0 = off), whatever the song's tick magnitude; a sound's element holds it relative.
     SettingInfo{.path = "arpeggiator/syncLevel",
                 .min = 0,
                 .max = kMaxSyncLevel,
-                .units = SettingUnits::SYNC_LEVEL,
+                .units = SettingUnits::SyncLevel,
                 .extras = &kSyncExtras},
     choice("arpeggiator/syncType", kArpSyncTypeWords),
-    SettingInfo{.path = "arpeggiator/randomizerLock", .kind = SettingKind::BOOL},
-    SettingInfo{.path = "arpeggiator/kitArp", .kind = SettingKind::BOOL, .default_value = 1, .extras = &kKitArpExtras},
+    SettingInfo{.path = "arpeggiator/randomizerLock", .kind = SettingKind::Bool},
+    SettingInfo{.path = "arpeggiator/kitArp", .kind = SettingKind::Bool, .default_value = 1, .extras = &kKitArpExtras},
     // A command: writing one writes the mode, octave mode and note mode it stands for; reading derives it from them.
     choice("arpeggiator/preset", kArpPresetWords),
     // The host rows.

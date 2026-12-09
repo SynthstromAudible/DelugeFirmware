@@ -53,7 +53,7 @@ void add_note_at(InstrumentClip* clip, int32_t pitch, int32_t pos, int32_t lengt
 	ModelStackWithNoteRow* row = clip->getOrCreateNoteRowForYNote(pitch, stack);
 	(void)row->getNoteRow()->attemptNoteAdd(pos, length, velocity, deluge::project::kProbabilityValueCount,
 	                                        deluge::project::Iterance{},
-	                                        std::to_underlying(deluge::project::FillMode::OFF), row, nullptr);
+	                                        std::to_underlying(deluge::project::FillMode::OFF), row);
 }
 
 /// @brief A row's notes windowed into columns, as the view's zoom and scroll show them.

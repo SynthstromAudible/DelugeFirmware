@@ -17,9 +17,9 @@ struct FakeView {
 		return deluge::dsp::Q<31>::from_raw(unpatched(param));
 	}
 	[[nodiscard]] bool modulated(int32_t param) const { return param == 3; }
-	[[nodiscard]] bool wired(PatchSource source) const { return source == PatchSource::LFO_GLOBAL_1; }
+	[[nodiscard]] bool wired(PatchSource source) const { return source == PatchSource::LfoGlobal1; }
 	[[nodiscard]] uint32_t sources_wired(Globality scope) const {
-		return scope == GLOBALITY_GLOBAL ? 1u << util::to_underlying(PatchSource::LFO_GLOBAL_1) : 0u;
+		return scope == GlobalityGlobal ? 1u << util::to_underlying(PatchSource::LfoGlobal1) : 0u;
 	}
 	[[nodiscard]] bool can_sound(int32_t param) const { return param == 3; }
 	[[nodiscard]] std::array<uint8_t, 2> bend_ranges() const { return {2, 48}; }
@@ -52,7 +52,7 @@ describe param_view_reads("the reads a sound's render makes of its params", ${
 		expect(needs_work(view, 3)).to_be_true();
 		expect(needs_work(view, 4)).to_be_false();
 		expect(view.unpatched(5)).to_equal(7);
-		expect(view.wired(PatchSource::LFO_GLOBAL_1)).to_be_true();
+		expect(view.wired(PatchSource::LfoGlobal1)).to_be_true();
 	});
 });
 // clang-format on

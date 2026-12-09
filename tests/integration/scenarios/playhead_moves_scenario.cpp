@@ -29,6 +29,7 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "model/project_bridge/param_held.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -46,6 +47,9 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_address_for.h"
+#include "model/edits/note_address_for.h"
+#include "model/edits/remove_note.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/shift_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -64,6 +68,7 @@
 #include "playback/playhead_checks.h"
 #include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
@@ -153,8 +158,9 @@ int32_t g_arrangementClipsBefore = 0;
 uint32_t g_laneWritesBefore = 0;
 /// Collections found publishing lanes that differ from the model, after every leg.
 int32_t g_lanesStale = 0;
-/// CLIPSHIFT: whether, right after the shift, the volume cursor played the shifted lane's value at the playhead.
-bool g_cursorOnShiftedLane = false;
+/// CLIPSHIFT: whether, right after the shift, the volume showed the shifted lane's value at the playhead (the record's
+/// `cursor` key).
+bool g_playsShiftedLane = false;
 /// Blocks a leg plays long enough to reach a node event or a launch: some 2.3 s. A stimulus the leg's own lines judge,
 /// not a wait.
 constexpr int32_t kBlocksToEvent = 800;
@@ -269,7 +275,7 @@ InstrumentClip* makeSynthClip() {
 	}
 	auto* synth = static_cast<SoundInstrument*>(instrument);
 	synth->setupAsBlankSynth(&paramManager, false);
-	currentSong->live.param_backup.backUp(*synth, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*synth, nullptr, &paramManager, true);
 	deluge::storage::AcquireResult acquired;
 	acquired.instrument = synth;
 	acquired.loadedFromFile = true;
@@ -297,7 +303,12 @@ void automateVolume(InstrumentClip* clip) {
 	for (int32_t eighth = 1; eighth < 8; eighth += 2) {
 		(void)deluge::project::setNodeAtPos(*doc, loop * eighth / 8, (eighth - 4) << 27, eighth == 3);
 	}
-	deluge::bridge::notify_modified(*volume, volume->autoParam->getCurrentValue(), true, false, true);
+	const int32_t unchanged = deluge::players::shownValue(*volume); // the value stays: only automation arrived
+	deluge::bridge::notify_modified(*volume, deluge::model::LaneChange{.before = unchanged,
+	                                                                   .after = unchanged,
+	                                                                   .automation_changed = true,
+	                                                                   .automated_before = false,
+	                                                                   .automated_now = true});
 }
 
 /// A row of four notes in @p clip.
@@ -313,7 +324,7 @@ NoteRow* addNotes(InstrumentClip* clip, int32_t* index) {
 	for (int32_t n = 0; n < 4; n++) {
 		(void)row->attemptNoteAdd(n * (clip->loopLength() / 4), clip->loopLength() / 8, kVelocity,
 		                          row->getDefaultProbability(), row->getDefaultIterance(),
-		                          row->getDefaultFill(rowStack), rowStack, nullptr);
+		                          row->getDefaultFill(rowStack), rowStack);
 	}
 	return row;
 }
@@ -673,19 +684,28 @@ void move() {
 		playbackHandler.switchToSession();
 		break;
 	case Leg::Undo: {
-		Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED);
-		if (action == nullptr) {
-			setupFailed("no action for the undo");
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		const std::optional<deluge::project::NoteRowAddress> address =
+		    deluge::edits::noteRowAddressFor(*rowStack(memory));
+		deluge::edits::Context context{*currentSong, currentSong->project};
+		deluge::edits::RemoveNote remove{address.value_or(deluge::project::NoteRowAddress{}), 0};
+		Action* step = nullptr;
+		if (!address
+		    || deluge::edits::apply(
+		           context, remove,
+		           deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::NOT_ALLOWED},
+		           &step)
+		           != Error::NONE
+		    || step == nullptr) {
+			setupFailed("no step for the undo");
 			break;
 		}
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		g_row->deleteNoteByPos(rowStack(memory), 0, action);
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 		(void)actionLogger.undo();
 		break;
 	}
 	case Leg::ClipLength:
-		currentSong->setClipLength(g_clip, g_clip->loopLength() * 2, nullptr);
+		currentSong->setClipLength(g_clip, g_clip->loopLength() * 2);
 		break;
 	case Leg::ClipShift: {
 		// A quarter of the loop moves the volume lane's step under the playhead
@@ -695,12 +715,12 @@ void move() {
 		(void)deluge::edits::apply(
 		    context, edit,
 		    deluge::edits::StepOpening{.type = ActionType::CLIP_HORIZONTAL_SHIFT, .addition = ActionAddition::ALLOWED});
-		// The move positioned the cursor on the shifted lane, not the one published before the shift
+		// The move positioned what plays on the shifted lane, not the one published before the shift
 		alignas(ModelStackWithAutoParam) char laneMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* volume = volumeLane(laneMemory);
-		g_cursorOnShiftedLane = volume->autoParam->played()
-		                        == deluge::project::getValueAtPos(
-		                            *volume->doc(), static_cast<uint32_t>(g_clip->getLivePos()), g_clip->loopLength());
+		g_playsShiftedLane = deluge::players::shownValue(*volume)
+		                     == deluge::project::getValueAtPos(
+		                         *volume->doc(), static_cast<uint32_t>(g_clip->getLivePos()), g_clip->loopLength());
 		break;
 	}
 	case Leg::RowMute: {
@@ -760,8 +780,8 @@ void move() {
 		break;
 	case Leg::ClipStop: {
 		// Armed to stop: the render stops it at the next launch
-		int32_t index = static_cast<int32_t>(currentSong->live.clips.session_clips.getIndexForClip(g_clip));
-		session.toggleClipStatus(g_clip, &index, false, 0);
+		session.apply(
+		    {.kind = deluge::playback::LaunchCommand::Kind::TOGGLE, .clip = deluge::project::ClipId{g_clip->id()}});
 		for (int32_t block = 0; block < kBlocksToEvent; block++) {
 			renderBlock(false);
 		}
@@ -829,12 +849,13 @@ void printLine() {
 		else {
 			ModelStackWithAutoParam* expression = expressionLane(memory);
 			used += snprintf(line + used, sizeof(line) - used, " render_writes=%u stopped=%d played=%d base=%d", writes,
-			                 currentSong->isClipActive(g_clip) ? 0 : 1, expression->autoParam->played() == 0 ? 0 : 1,
+			                 currentSong->isClipActive(g_clip) ? 0 : 1,
+			                 deluge::players::shownValue(*expression) == 0 ? 0 : 1,
 			                 expression->doc()->current_value == 0 ? 0 : 1);
 		}
 	}
 	if (g_leg == Leg::ClipShift) {
-		used += snprintf(line + used, sizeof(line) - used, " cursor=%d", g_cursorOnShiftedLane ? 1 : 0);
+		used += snprintf(line + used, sizeof(line) - used, " cursor=%d", g_playsShiftedLane ? 1 : 0);
 	}
 	if (g_leg == Leg::ArrangerRecord) {
 		const auto clips = static_cast<int32_t>(currentSong->live.clips.arrangement_only_clips.size());

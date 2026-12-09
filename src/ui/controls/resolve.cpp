@@ -115,16 +115,16 @@ Target resolve_press(const KnobFocus& focus, const SectionPages& pages, int32_t 
 	}
 	if (!on) {
 		switch (at->press) {
-		case PressAction::HOLD_STUTTER:
-			return HostCommand::STUTTER_END;
-		case PressAction::MIDI_CC_SELECT:
-			return HostCommand::MIDI_CC_SELECT_OFF;
+		case PressAction::HoldStutter:
+			return HostCommand::StutterEnd;
+		case PressAction::MidiCcSelect:
+			return HostCommand::MidiCcSelectOff;
 		default:
 			return {};
 		}
 	}
 	switch (at->press) {
-	case PressAction::STEP_SETTING: {
+	case PressAction::StepSetting: {
 		const std::optional<project::ParamAddress> owner = knob_owner(focus);
 		if (!owner || !at->press_param) {
 			return {};
@@ -133,17 +133,17 @@ Target resolve_press(const KnobFocus& focus, const SectionPages& pages, int32_t 
 		    .address = project::ParamAddress::of(
 		        owner->owner, {.space = project::ParamSpace::ENGINE, .id = *at->press_param}, owner->clip_id)};
 	}
-	case PressAction::HOLD_STUTTER:
-		return HostCommand::STUTTER_BEGIN;
-	case PressAction::MIDI_CC_SELECT:
-		return HostCommand::MIDI_CC_SELECT_ON;
-	case PressAction::REVERB_PRESET:
-		return HostCommand::REVERB_PRESET;
-	case PressAction::NEXT_PAGE:
+	case PressAction::HoldStutter:
+		return HostCommand::StutterBegin;
+	case PressAction::MidiCcSelect:
+		return HostCommand::MidiCcSelectOn;
+	case PressAction::ReverbPreset:
+		return HostCommand::ReverbPreset;
+	case PressAction::NextPage:
 		return next_page(pages, static_cast<size_t>(slot));
-	case PressAction::TOGGLE_GROUP:
+	case PressAction::ToggleGroup:
 		return toggle_group(pages);
-	case PressAction::NONE:
+	case PressAction::None:
 		break;
 	}
 	return {};

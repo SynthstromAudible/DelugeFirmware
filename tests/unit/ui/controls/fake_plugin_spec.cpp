@@ -38,7 +38,7 @@ struct FakeState {
 struct Fake {
 	using State = FakeState;
 	static constexpr plugin::PluginDescriptor descriptor() {
-		return {.id = plugin::PluginId{"test.fake"}, .version = 1, .kind = plugin::PluginKind::INSTRUMENT};
+		return {.id = plugin::PluginId{"test.fake"}, .version = 1, .kind = plugin::PluginKind::Instrument};
 	}
 	static serialization::Value encode(const State& /*state*/, const plugin::CodecContext& /*context*/) {
 		return serialization::Value::makeMap();
@@ -59,7 +59,7 @@ constexpr plugin::ParamId kShapeKind{21};
 constexpr plugin::ParamId kWidth{22};
 constexpr plugin::ParamId kRepeat{30};
 
-constexpr RemoteSlot knob(plugin::ParamId id, PressAction press = PressAction::NONE) {
+constexpr RemoteSlot knob(plugin::ParamId id, PressAction press = PressAction::None) {
 	return {.param = id, .press = press, .press_param = std::nullopt};
 }
 constexpr RemotePage fake_page(uint32_t section, uint32_t page_id, RemoteSlot lower, RemoteSlot upper,
@@ -73,12 +73,12 @@ constexpr RemotePage fake_page(uint32_t section, uint32_t page_id, RemoteSlot lo
 
 /// The fake's 3 sections: two pages on NEXT_PAGE, a STEP_SETTING slot, and a stutter its section keeps running.
 constexpr std::array<RemotePage, 4> kFakePages{
-    fake_page(0, 0, knob(kGain, PressAction::NEXT_PAGE), knob(kTone)),
-    fake_page(0, 1, knob(kDrive, PressAction::NEXT_PAGE), knob(kColour)),
+    fake_page(0, 0, knob(kGain, PressAction::NextPage), knob(kTone)),
+    fake_page(0, 1, knob(kDrive, PressAction::NextPage), knob(kColour)),
     fake_page(1, 0, RemoteSlot{.param = kShape,
-                               .press = PressAction::STEP_SETTING, .press_param = kShapeKind},
+                               .press = PressAction::StepSetting, .press_param = kShapeKind},
               knob(kWidth)),
-    fake_page(2, 0, knob(kRepeat, PressAction::HOLD_STUTTER), RemoteSlot{}, true),
+    fake_page(2, 0, knob(kRepeat, PressAction::HoldStutter), RemoteSlot{}, true),
 };
 
 /// The fake serves its pages only to its own state: a record reached with another plugin's state serves nothing.
@@ -163,7 +163,7 @@ describe fake_plugin("a second plugin's controls, on a second board", ${
 				const ui::controls::Page page = ui::controls::current_page(fake_song(0), kFake, sources(board));
 				expect(turned(page, 0)).to_equal(std::optional{kGain.value});
 				expect(turned(page, 1)).to_equal(std::optional{kTone.value});
-				expect(page.slots[0].press).to_equal(PressAction::NEXT_PAGE);
+				expect(page.slots[0].press).to_equal(PressAction::NextPage);
 			});
 			it("turns the fake's param on the fake's owner", _{
 				const project::Song song = fake_song(0);
@@ -195,7 +195,7 @@ describe fake_plugin("a second plugin's controls, on a second board", ${
 				const project::Song song = fake_song(2);
 				const ui::controls::Target t =
 				    ui::controls::resolve_press(kFake, ui::controls::section_pages(song, kFake, sources(board)), 0, true);
-				expect(std::get<ui::controls::HostCommand>(t)).to_equal(ui::controls::HostCommand::STUTTER_BEGIN);
+				expect(std::get<ui::controls::HostCommand>(t)).to_equal(ui::controls::HostCommand::StutterBegin);
 				const bool keeps = ui::controls::section_keeps_stutter(song, kFake, 2, sources(board));
 				expect(keeps).to_be_true();
 				expect(ui::controls::resolve_section(kFake, 2, 2, true, {.keeps_stutter = keeps}).end_stutter).to_be_false();
@@ -206,9 +206,9 @@ describe fake_plugin("a second plugin's controls, on a second board", ${
 		});
 	}
 	it("refuses a section past the 3-section board's last", _{
-		expect(ui::controls::map_input(kSmallBoard, {ui::controls::Physical::Kind::SECTION_BUTTON, 3}).has_value()).to_be_false();
-		expect(ui::controls::map_input(kSmallBoard, {ui::controls::Physical::Kind::SECTION_BUTTON, 2}).has_value()).to_be_true();
-		expect(ui::controls::map_input(kSmallBoard, {ui::controls::Physical::Kind::SLOT_ENCODER, 1}).has_value()).to_be_false();
+		expect(ui::controls::map_input(kSmallBoard, {ui::controls::Physical::Kind::SectionButton, 3}).has_value()).to_be_false();
+		expect(ui::controls::map_input(kSmallBoard, {ui::controls::Physical::Kind::SectionButton, 2}).has_value()).to_be_true();
+		expect(ui::controls::map_input(kSmallBoard, {ui::controls::Physical::Kind::SlotEncoder, 1}).has_value()).to_be_false();
 		// A mode saved past the board's last section is its last section.
 		const project::Song song = fake_song(5);
 		expect(int{ui::controls::knob_mode(song, kFake, kSmallBoard)}).to_equal(2);

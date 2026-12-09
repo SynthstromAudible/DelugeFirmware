@@ -5,6 +5,7 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/cable_acceptance.h"
+#include "processing/players/playing_value.h"
 
 #include "instruments/classic/params.h"
 #include "instruments/classic/settings.h"
@@ -53,7 +54,7 @@ int32_t disagreements(Sound& sound, ParamManager& manager, deluge::project::Slot
 		return 1;
 	}
 	int32_t found = 0;
-	for (uint8_t s = 0; s < static_cast<uint8_t>(PatchSource::NONE); ++s) {
+	for (uint8_t s = 0; s < static_cast<uint8_t>(PatchSource::None); ++s) {
 		for (int32_t p = 0; p < params::kNumParams; ++p) {
 			const bool legacy =
 			    sound.maySourcePatchToParam(static_cast<PatchSource>(s), static_cast<uint8_t>(p), &manager)
@@ -97,7 +98,7 @@ bool set_setting(Sound& sound, Song& song, deluge::project::SlotAddress slot, st
 /// Syncs @p sound's LFO @p lfo (1–4) evenly to @p level, through its slot's Edits.
 void set_lfo_sync(Sound& sound, Song& song, deluge::project::SlotAddress slot, int32_t lfo, SyncLevel level) {
 	const std::string prefix = "lfo" + std::to_string(lfo) + "/";
-	set_setting(sound, song, slot, prefix + "syncType", std::to_string(std::to_underlying(SyncType::EVEN)));
+	set_setting(sound, song, slot, prefix + "syncType", std::to_string(std::to_underlying(SyncType::Even)));
 	set_setting(sound, song, slot, prefix + "syncLevel", std::to_string(std::to_underlying(level)));
 }
 
@@ -107,12 +108,12 @@ int32_t disagreements_everywhere(Sound& sound, Song& song, ParamManager& manager
 	int32_t found = 0;
 	// Ring mod takes ring-moddable oscillators; acceptance reads no oscillator type, so both are saws throughout.
 	for (const char* path : {"osc1/type", "osc2/type"}) {
-		if (!set_setting(sound, song, slot, path, deluge::instruments::classic::to_string(OscType::SAW))) {
+		if (!set_setting(sound, song, slot, path, deluge::instruments::classic::to_string(OscType::Saw))) {
 			first = std::string(path) + " refused";
 			return 1;
 		}
 	}
-	for (const SynthMode mode : {SynthMode::SUBTRACTIVE, SynthMode::FM, SynthMode::RINGMOD, SynthMode::DX7}) {
+	for (const SynthMode mode : {SynthMode::Subtractive, SynthMode::Fm, SynthMode::Ringmod, SynthMode::Dx7}) {
 		if (!set_setting(sound, song, slot, "mode", deluge::instruments::classic::to_string(mode))) {
 			first = "mode " + std::to_string(static_cast<int>(mode)) + " refused";
 			return found + 1;
@@ -123,9 +124,9 @@ int32_t disagreements_everywhere(Sound& sound, Song& song, ParamManager& manager
 			for (const FilterMode hpf : {FilterMode::HPLADDER, FilterMode::OFF}) {
 				deluge::model::changeEffects(*sound.effectsOwner(),
 				                             [&](deluge::effects::EffectStates& e) { e.filter.hpf_mode = hpf; });
-				for (const SyncLevel lfo1 : {SyncLevel::NONE, SyncLevel::QUARTER}) {
+				for (const SyncLevel lfo1 : {SyncLevel::None, SyncLevel::Quarter}) {
 					set_lfo_sync(sound, song, slot, 1, lfo1);
-					for (const SyncLevel lfo3 : {SyncLevel::NONE, SyncLevel::QUARTER}) {
+					for (const SyncLevel lfo3 : {SyncLevel::None, SyncLevel::Quarter}) {
 						set_lfo_sync(sound, song, slot, 3, lfo3);
 						std::string here;
 						const int32_t n = disagreements(sound, manager, slot, is_drum, here);
@@ -187,37 +188,33 @@ describe cable_acceptance_coherence("a sound's cable acceptance, against the run
 		const auto set_value = [&](int32_t p, int32_t value) {
 			patched->params[p].setBase(*patched->docForParam(p), value);
 		};
-		expect(mode(SynthMode::SUBTRACTIVE)).to_equal(true);
+		expect(mode(SynthMode::Subtractive)).to_equal(true);
 		set_value(params::LOCAL_OSC_A_VOLUME, 0x12345678);
-		manager.getPatchCableSet()->appendCable({PatchSource::LFO_GLOBAL_1,
+		manager.getPatchCableSet()->appendCable({PatchSource::LfoGlobal1,
 		                                         deluge::synth::CableTarget::param(params::LOCAL_OSC_A_VOLUME),
-		                                         deluge::synth::CablePolarity::BIPOLAR});
-		expect(mode(SynthMode::DX7)).to_equal(true);
+		                                         deluge::synth::CablePolarity::Bipolar});
+		expect(mode(SynthMode::Dx7)).to_equal(true);
 		set_value(params::LOCAL_DX7_LEVEL, 0x23456789);
-		manager.getPatchCableSet()->appendCable({PatchSource::LFO_GLOBAL_2,
+		manager.getPatchCableSet()->appendCable({PatchSource::LfoGlobal2,
 		                                         deluge::synth::CableTarget::param(params::LOCAL_DX7_LEVEL),
-		                                         deluge::synth::CablePolarity::BIPOLAR});
+		                                         deluge::synth::CablePolarity::Bipolar});
 		// Parked: kept, but no cable reaches it
-		expect(patched->params[params::LOCAL_OSC_A_VOLUME].played()).to_equal(0x12345678);
-		expect(holds_cable(manager, PatchSource::LFO_GLOBAL_1, params::LOCAL_OSC_A_VOLUME)).to_equal(true);
-		expect(sound.maySourcePatchToParam(PatchSource::LFO_GLOBAL_1, params::LOCAL_OSC_A_VOLUME, &manager)
-		       == PatchCableAcceptance::DISALLOWED)
-		    .to_equal(true);
-		expect(mode(SynthMode::SUBTRACTIVE)).to_equal(true);
-		expect(patched->params[params::LOCAL_DX7_LEVEL].played()).to_equal(0x23456789);
-		expect(holds_cable(manager, PatchSource::LFO_GLOBAL_2, params::LOCAL_DX7_LEVEL)).to_equal(true);
-		expect(sound.maySourcePatchToParam(PatchSource::LFO_GLOBAL_2, params::LOCAL_DX7_LEVEL, &manager)
-		       == PatchCableAcceptance::DISALLOWED)
-		    .to_equal(true);
-		expect(sound.maySourcePatchToParam(PatchSource::LFO_GLOBAL_1, params::LOCAL_OSC_A_VOLUME, &manager)
-		       == PatchCableAcceptance::DISALLOWED)
-		    .to_equal(false);
-		expect(mode(SynthMode::DX7)).to_equal(true);
-		expect(patched->params[params::LOCAL_OSC_A_VOLUME].played()).to_equal(0x12345678);
-		expect(patched->params[params::LOCAL_DX7_LEVEL].played()).to_equal(0x23456789);
-		expect(sound.maySourcePatchToParam(PatchSource::LFO_GLOBAL_2, params::LOCAL_DX7_LEVEL, &manager)
-		       == PatchCableAcceptance::DISALLOWED)
-		    .to_equal(false);
+		expect(deluge::players::shownValue(*patched, params::LOCAL_OSC_A_VOLUME)).to_equal(0x12345678);
+		expect(holds_cable(manager, PatchSource::LfoGlobal1, params::LOCAL_OSC_A_VOLUME)).to_equal(true);
+		expect(sound.maySourcePatchToParam(PatchSource::LfoGlobal1, params::LOCAL_OSC_A_VOLUME, &manager))
+		    .to_equal(PatchCableAcceptance::DISALLOWED);
+		expect(mode(SynthMode::Subtractive)).to_equal(true);
+		expect(deluge::players::shownValue(*patched, params::LOCAL_DX7_LEVEL)).to_equal(0x23456789);
+		expect(holds_cable(manager, PatchSource::LfoGlobal2, params::LOCAL_DX7_LEVEL)).to_equal(true);
+		expect(sound.maySourcePatchToParam(PatchSource::LfoGlobal2, params::LOCAL_DX7_LEVEL, &manager))
+		    .to_equal(PatchCableAcceptance::DISALLOWED);
+		expect(sound.maySourcePatchToParam(PatchSource::LfoGlobal1, params::LOCAL_OSC_A_VOLUME, &manager)).not_()
+		    .to_equal(PatchCableAcceptance::DISALLOWED);
+		expect(mode(SynthMode::Dx7)).to_equal(true);
+		expect(deluge::players::shownValue(*patched, params::LOCAL_OSC_A_VOLUME)).to_equal(0x12345678);
+		expect(deluge::players::shownValue(*patched, params::LOCAL_DX7_LEVEL)).to_equal(0x23456789);
+		expect(sound.maySourcePatchToParam(PatchSource::LfoGlobal2, params::LOCAL_DX7_LEVEL, &manager)).not_()
+		    .to_equal(PatchCableAcceptance::DISALLOWED);
 	});
 
 	it("patches the DX7's level and pitch adjust only while the DX7 can sound, as oscillator A's", _ {
@@ -227,10 +224,10 @@ describe cable_acceptance_coherence("a sound's cable acceptance, against the run
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
 		ParamManager& manager = f.clip->paramManager;
 		PatchedParamSet* patched = manager.getPatchedParamSet();
-		expect(set_setting(sound, *f.song, slot, "mode", deluge::instruments::classic::to_string(SynthMode::DX7)))
+		expect(set_setting(sound, *f.song, slot, "mode", deluge::instruments::classic::to_string(SynthMode::Dx7)))
 		    .to_equal(true);
 		const auto acceptance = [&](uint8_t p) {
-			return static_cast<int>(sound.maySourcePatchToParam(PatchSource::LFO_GLOBAL_1, p, &manager));
+			return static_cast<int>(sound.maySourcePatchToParam(PatchSource::LfoGlobal1, p, &manager));
 		};
 		patched->params[params::LOCAL_DX7_LEVEL].setBase(*patched->docForParam(params::LOCAL_DX7_LEVEL), INT32_MIN);
 		expect(acceptance(params::LOCAL_DX7_LEVEL)).to_equal(static_cast<int>(PatchCableAcceptance::EDITABLE));
@@ -248,7 +245,7 @@ describe cable_acceptance_coherence("a sound's cable acceptance, against the run
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
 		ParamManager& manager = f.clip->paramManager;
 		PatchedParamSet* patched = manager.getPatchedParamSet();
-		expect(set_setting(sound, *f.song, slot, "mode", deluge::instruments::classic::to_string(SynthMode::DX7)))
+		expect(set_setting(sound, *f.song, slot, "mode", deluge::instruments::classic::to_string(SynthMode::Dx7)))
 		    .to_equal(true);
 		patched->params[params::LOCAL_DX7_PITCH_ADJUST].setBase(*patched->docForParam(params::LOCAL_DX7_PITCH_ADJUST),
 		                                                        0x100);
@@ -267,13 +264,13 @@ describe cable_acceptance_coherence("a sound's cable acceptance, against the run
 			                                         deluge::project::engine_target(id.value));
 		};
 		const deluge::ui::controls::Facts& facts = deluge::midi::followFacts();
-		expect(set_setting(sound, *f.song, slot, "mode", deluge::instruments::classic::to_string(SynthMode::DX7)))
+		expect(set_setting(sound, *f.song, slot, "mode", deluge::instruments::classic::to_string(SynthMode::Dx7)))
 		    .to_equal(true);
 		expect(facts.playing_address(at(ip::kOscAVolume))->id.value).to_equal(ip::kDx7Level.value);
 		expect(facts.playing_address(at(ip::kOscAPitch))->id.value).to_equal(ip::kDx7Pitch.value);
 		expect(facts.playing_address(at(ip::kOscBVolume)).has_value()).to_equal(false);
 		expect(facts.playing_address(at(ip::kLpfFrequency))->id.value).to_equal(ip::kLpfFrequency.value);
-		expect(set_setting(sound, *f.song, slot, "mode", deluge::instruments::classic::to_string(SynthMode::SUBTRACTIVE)))
+		expect(set_setting(sound, *f.song, slot, "mode", deluge::instruments::classic::to_string(SynthMode::Subtractive)))
 		    .to_equal(true);
 		expect(facts.playing_address(at(ip::kOscBVolume))->id.value).to_equal(ip::kOscBVolume.value);
 	});

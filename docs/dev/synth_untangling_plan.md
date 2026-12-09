@@ -14,7 +14,7 @@ PR #3366 and is re-scoped to a decoupling/extraction phase in
 Goal: extract the synthesizer/oscillator/DSP machinery into a clean, modern,
 portable, and *testable* library (`libdeluge-synth`), structured so that:
 
-- foreign synthesis engines (Mutable Instruments Plaits, Rings, …) can be
+- foreign synthesis engines (Mutable Instruments' float engines, …) can be
   hosted as first-class peers of the native engines, and
 - the instrument boundary is CLAP-shaped, enabling eventual loading of
   external `.clap` plugins on hardware (spark's bare-metal loader proves
@@ -90,7 +90,7 @@ which conflates true oscillators (`SINE` … `WAVETABLE`) with `SAMPLE`,
 `DX7`, and `INPUT_L/R/STEREO`. `Oscillator::renderOsc` is a 13-argument
 static function switching on type. The DX7 integration shows what adding an
 engine costs today: special cases scattered through Voice, Sound, the menu
-system, and serialization. Adding Plaits this way would scatter another set.
+system, and serialization. Adding an MI-style engine this way would scatter another set.
 
 ### 1.5 What's already in our favour
 
@@ -108,7 +108,7 @@ system, and serialization. Adding Plaits this way would scatter another set.
 
 ### 1.6 Reference architecture takeaways
 
-**Plaits** (`~/GitHub/mutable-eurorack/plaits/dsp/engine/engine.h`):
+**Mutable Instruments' macro-oscillator engines** (MI's `dsp/engine/engine.h`):
 
 ```cpp
 struct EngineParameters { int trigger; float note, timbre, morph, harmonics, accent; };
@@ -126,7 +126,7 @@ Lessons: allocator injection instead of globals; a small normalized
 macro-parameter surface; out+aux dual bus; engines declare envelope/gain
 behaviour and the *voice* owns the envelope/LPG; an `EngineRegistry` makes
 engines pluggable; every engine is unit-testable in isolation. Caveat: the
-tiny parameter surface is a Plaits product decision — it maps to the Deluge's
+tiny parameter surface is an MI product decision — it maps to the Deluge's
 *source/oscillator slot*, not to the whole voice. The Deluge's per-voice
 patch-cable system is much richer and must live a layer above.
 
@@ -143,7 +143,7 @@ per-note-id polyphonic parameter modulation.
 1. **Numerics: q31 core, float at the edges.** The L2 voice kernel and
    native engines stay q31 — that *is* the Deluge sound, and it keeps
    golden-master tests bit-exact against current firmware. Float engines
-   (Plaits etc.) and CLAP adapt at the boundary (q31↔f32 is one NEON
+   (MI-style ones) and CLAP adapt at the boundary (q31↔f32 is one NEON
    instruction per vector). Interfaces are designed numeric-agnostic so the
    engine infrastructure (envelopes, LFOs, patch cables) can *eventually*
    migrate to float32 as an implementation swap, not an interface change.
@@ -183,7 +183,7 @@ per-note-id polyphonic parameter modulation.
 │  L2 voice kernel: voice pool, patcher, envelopes, LFOs, filters,  │
 │      unison, MPE smoothing — q31, numeric-agnostic interfaces     │
 │  L1 source engines: VA, wavetable, FM, noise, ringmod, DX7 — q31  │
-│      native; Plaits/Rings-style float engines via adapter;        │
+│      native; MI-style float engines via adapter;                  │
 │      SampleSource port (implementation stays app-side for now)    │
 │  L0 deluge::dsp primitives: freestanding, no globals              │
 └───────────────────────────────────────────────────────────────────┘
@@ -192,7 +192,7 @@ per-note-id polyphonic parameter modulation.
 ### Where the layers live
 
 "Engine" means only an L1 per-voice timbre generator inside the Deluge instrument (subtractive, FM, ring-mod, DX7,
-sample, input, a Plaits-style foreign engine). What the host loads on a track, a kit row or a chain is a **plugin**,
+sample, input, an MI-style foreign engine). What the host loads on a track, a kit row or a chain is a **plugin**,
 an instrument or an effect; the Deluge instrument is the first instrument plugin. Every library below the app is built
 with the library flags (`cmake/deluge_library.cmake`: unity, `-marm`, `-finline-functions`, no LTO); only the app keeps
 Thumb and a low inline threshold (5).
@@ -220,7 +220,7 @@ oscillator kernels, filters, envelope/LFO cores, FX kernels, interpolators.
 No globals, no allocator (caller provides buffers), no OS, no storage. This
 is mostly what `dsp_legacy/` already was, after scrubbing.
 
-**L1 — Source engines.** The Plaits lesson applied at the right altitude:
+**L1 — Source engines.** The MI engine lesson applied at the right altitude:
 a `SourceEngine` renders one voice-block given pitch/phase plus a small block
 of *already-modulated* parameter values. Per-voice state is engine-owned and
 allocator-injected at init. Engines are q31-native; a float adapter wraps
@@ -232,7 +232,7 @@ sample path hides. An engine registry replaces the `OscType` megaswitch.
 > **Refinement (see `synth_l1_engine_architecture.md`).** The swappable unit is
 > drawn *above* the single-oscillator level: an **engine** is a complete
 > per-voice timbre generator (Subtractive / RingMod / FM / DX7 / sample / input
-> / future Plaits), and hard-sync / ring-mod / FM-topology are its *private
+> / future MI-style), and hard-sync / ring-mod / FM-topology are its *private
 > composition*, not contract surface. The Phase-3 `*Engine` objects (VA,
 > wavetable) are really *source components* one layer below. The registry
 > dispatches engines, not oscillators.
@@ -285,7 +285,7 @@ engines wrapped in a C-ABI, so building the stack once yields both, and they
 inherits from the Deluge and what it must bring itself.
 
 - **Engine API (L1) — "bring a source, inherit the Deluge."** A foreign source
-  engine (a Plaits macro-osc, a physical model, a new wavetable engine) slots in
+  engine (an MI-style macro-osc, a physical model, a new wavetable engine) slots in
   where VA/FM/sample sources live and *still flows through* the Deluge's
   envelopes, LFOs, patch matrix, MPE/aftertouch-as-patch-sources, unison,
   filters and FX. This is the Deluge-native path: it makes a new timbre *feel
@@ -327,7 +327,7 @@ source-engine and whole-instrument plug points so the layering stays clean.
 ### Cross-cutting rules
 
 - No globals below L3. Scratch buffers and allocators injected
-  (Plaits `BufferAllocator` pattern). `spareRenderingBuffer` dies.
+  (MI's `BufferAllocator` pattern). `spareRenderingBuffer` dies.
 - q31 is an implementation detail, never a public type: boundaries use typed
   aliases (`Sample`, `ModValue`, `ControlValue`) so the float migration is
   contained.
@@ -442,7 +442,7 @@ culling, render-skipping) stay app-side behind explicit hooks.
 ### Phase 5 — L3 boundary + first foreign engine
 
 Define the CLAP-shaped C-ABI `process()`; move voice allocation inside the
-instrument. Port one Plaits engine through the float adapter as proof the
+instrument. Port one MI-style engine through the float adapter as proof the
 architecture earns its keep. External `.clap` hosting via the spark
 `deluge-clap-loader` approach becomes its own follow-on project — the
 boundary will be ready for it.

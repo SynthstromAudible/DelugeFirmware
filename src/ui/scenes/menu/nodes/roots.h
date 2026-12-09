@@ -1,7 +1,7 @@
 #pragma once
 
 /// @brief The nine non-settings roots as data, plus the shared "global"
-///        (host chain, `UNPATCHED_GLOBAL`) pages they hang off.
+///        (host chain, `UnpatchedGlobal`) pages they hang off.
 ///
 /// The generated subtrees and the sound-editor root are declared elsewhere. This file declares
 /// everything `SoundEditor::setup` can open that is *not* that root and not the settings root
@@ -12,7 +12,7 @@
 /// **Why the global pages are new nodes and not the sound-editor root's.** A global effectable's and a sound's
 /// unpatched params both start after the shared ones, so the global filter frequency and the sound's portamento are the
 /// *same integer* in two different numbering spaces -- only `ParamRef::kind` separates them. A page whose params are a
-/// host chain's therefore needs its own nodes, carrying `Kind::UNPATCHED_GLOBAL`. Where a legacy page uses a **shared**
+/// host chain's therefore needs its own nodes, carrying `Kind::UnpatchedGlobal`. Where a legacy page uses a **shared**
 /// param (the ids both `instruments::classic::param` and `host::chains::param` name alike -- the stutter rate, the EQ
 /// four, the compressor shape, the arp params, the bitcrush and decimation) the id is identical on both sides and this
 /// file names the sound-editor root's node rather than declaring a second one, exactly as `sound_actions.h` names

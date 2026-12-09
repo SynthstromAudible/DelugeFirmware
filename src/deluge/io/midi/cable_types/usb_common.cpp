@@ -17,6 +17,7 @@
 
 #include "usb_common.h"
 #include "io/midi/midi_engine.h"
+#include "midi/usb_event.h"
 
 void MIDICableUSB::connectedNow(int32_t midiDeviceNum) {
 	connectionFlags |= (1 << midiDeviceNum);
@@ -32,20 +33,20 @@ void MIDICableUSB::sendMCMsNowIfNeeded() {
 	}
 }
 
-void MIDICableUSB::sendMessage(MIDIMessage message) {
+void MIDICableUSB::sendMessage(deluge::midi::Message message) {
 	if (!connectionFlags) {
 		return;
 	}
 
 	int32_t ip = 0;
 
-	uint32_t fullMessage = setupUSBMessage(message);
+	// On this cable's port of each connected device
+	const uint32_t channeledMessage = deluge::midi::pack_event(message, portNumber).word();
 
 	for (int32_t d = 0; d < MAX_NUM_USB_MIDI_DEVICES; d++) {
 		if (connectionFlags & (1 << d)) {
 			ConnectedUSBMIDIDevice* connectedDevice = &connectedUSBMIDIDevices[ip][d];
 			if (connectedDevice->canHaveMIDISent) {
-				uint32_t channeledMessage = fullMessage | (portNumber << 4);
 				connectedDevice->bufferMessage(channeledMessage);
 			}
 		}
@@ -134,8 +135,8 @@ void MIDICableUSB::sendSysex(const uint8_t* data, int32_t len) {
 	}
 }
 
-bool MIDICableUSB::wantsToOutputMIDIOnChannel(MIDIMessage message, int32_t filter) const {
-	if (message.isSystemMessage()) {
+bool MIDICableUSB::wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_t filter) const {
+	if (message.is_system()) {
 		return sendClock;
 	}
 	else {

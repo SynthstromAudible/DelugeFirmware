@@ -27,16 +27,19 @@
 #include "model/instrument/instrument.h"
 #include "model/output.h"
 #include "model/project_bridge/song_live.h"
-#include "model/scale/musical_key.h"
-#include "model/scale/note_set.h"
-#include "model/scale/preset_scales.h"
-#include "model/scale/scale_change.h"
-#include "model/scale/scale_mapper.h"
 #include "model/song/song_view_state.h"
 #include "model/timeline_counter.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/sync.h"
+#include "music/musical_key.h"
+#include "music/note_set.h"
+#include "music/preset_scales.h"
+#include "music/scale_change.h"
+#include "music/scale_mapper.h"
+#include "processing/players/param_reads.h"
+#include "processing/players/player_block.h"
+#include "processing/players/sound_player.h"
 #include "project/owner_plugin.h"
 #include "project/song.h"
 #include "storage/flash_storage.h"
@@ -89,6 +92,17 @@ public:
 	Song();
 	~Song() override;
 
+	/// @brief What plays the song's own params (the master's chain): a track player bound to the song's manager.
+	[[nodiscard]] deluge::players::TrackPlayer& track_player() { return trackPlayer_; }
+	/// @brief What the master's chain plays from: on the render, the song's track player when it plays @p manager's
+	///        sets; else @p manager's reads.
+	[[nodiscard]] const deluge::players::ParamReads& reads(const deluge::players::ManagerReads& manager) const {
+		if (deluge::players::onRenderTier() && trackPlayer_.plays(manager.manager())) {
+			return trackPlayer_;
+		}
+		return manager;
+	}
+
 	/// @brief How many Songs have been destroyed while the render could still reach them, since boot: the Song was
 	///        still currentSong, or a Sound of one of its outputs (a synth, or a kit's sound drum) was still in the
 	///        Sound registry. Checked at the top of ~Song's body, before anything is torn down.
@@ -136,7 +150,7 @@ public:
 	void rotateMusicalMode(int8_t change, int32_t pendingTranspose = 0, DetachedRowsSink* sink = nullptr);
 	/// Changes the musical mode of all scale mode clips: their notes move (NoteRegrouper), and the key's scale becomes
 	/// the change's target. @return The first clip's error, whose notes then stay where they were.
-	Error replaceMusicalMode(const ScaleChange& changes, bool affectMIDITranspose,
+	Error replaceMusicalMode(const deluge::music::ScaleChange& changes, bool affectMIDITranspose,
 	                         deluge::music::AccidentalHandling accidentalHandling, int32_t pendingTranspose = 0,
 	                         DetachedRowsSink* sink = nullptr);
 	ParamManagerForTimeline* findParamManagerForDrum(Kit* kit, Drum* drum, Clip* stopTraversalAtClip = nullptr);
@@ -153,14 +167,14 @@ public:
 	// Scale-related methods
 
 	/// Changes to next applicable scale.
-	Scale cycleThroughScales(DetachedRowsSink* sink = nullptr);
+	deluge::music::Scale cycleThroughScales(DetachedRowsSink* sink = nullptr);
 	/// Returns current scale
 	/// Changes to requested scale, will return the scale if successfull, or NO_SCALE if change
 	/// could not be completed.
-	Scale setScale(Scale newScale, DetachedRowsSink* sink = nullptr);
+	deluge::music::Scale setScale(deluge::music::Scale newScale, DetachedRowsSink* sink = nullptr);
 	/// Changes scale to the requested notes. Returns true if successful. If the notes are not a preset
 	/// scale, defines the scale as the new user scale.
-	bool setScaleNotes(NoteSet newScale, DetachedRowsSink* sink = nullptr);
+	bool setScaleNotes(deluge::music::NoteSet newScale, DetachedRowsSink* sink = nullptr);
 	/// Learns a user scale from notes in scale mode clips.
 	/// Returns true if the song has a user scale.
 	/// Sets root note of key. If the previous scale no longer fits, changes to a new implied scale, which
@@ -172,11 +186,12 @@ public:
 	void setRootNoteForClipEnteringScaleMode(int32_t newRootNote, InstrumentClip& clip);
 	/// Returns a NoteSet with every pitch in use in scale mode clips, accidentals included, as intervals above the
 	/// root.
-	NoteSet notesInScaleModeClips();
+	deluge::music::NoteSet notesInScaleModeClips();
 	/// Returns a NoteSet with the in-key notes in use in scale mode clips, as intervals above the root: each note
 	/// counts as its lineage anchor under @p lineageKey (music/accidentals.h), so an accidental counts as the in-key
 	/// note it hangs off. @p clipToSkip, if given, is not counted.
-	NoteSet anchorsInScaleModeClips(const MusicalKey& lineageKey, InstrumentClip* clipToSkip = nullptr);
+	deluge::music::NoteSet anchorsInScaleModeClips(const deluge::music::MusicalKey& lineageKey,
+	                                               InstrumentClip* clipToSkip = nullptr);
 
 	void setTempoFromNumSamples(double newTempoSamples, bool shouldLogAction);
 	void setupDefault();
@@ -250,6 +265,11 @@ public:
 	// View/UI state used at runtime but never serialized (selection, transient flags).
 	RuntimeViewState runtimeView;
 
+	/// @brief The seed this song's new clips and rows take their colours from (`project::colour_offset_for`); not
+	///        saved, so a loaded song starts from `deluge::initial_colour_seed()` as a new one does.
+	[[nodiscard]] uint32_t colour_seed() const { return colourSeed_; }
+	void set_colour_seed(uint32_t seed) { colourSeed_ = seed; }
+
 	bool getAnyClipsSoloing() const;
 	Clip* getCurrentClip();
 	void setCurrentClip(Clip* clip) {
@@ -272,12 +292,12 @@ public:
 	inline bool isFillModeActive() { return runtimeView.fillModeActive; }
 	void changeFillMode(bool on);
 	void loadNextSong();
-	void setClipLength(Clip* clip, uint32_t newLength, Action* action, bool mayReSyncClip = true);
+	void setClipLength(Clip* clip, uint32_t newLength, bool mayReSyncClip = true);
 	/// @brief [interaction] The data part of a clip length change: the length (and the input tick scale for the clip
 	///        that scales it), then a shortening's trims, recording into @p action. The runtime follows separately
 	///        (edits::runtime::clip_length_changed).
 	void set_clip_length_data(Clip* clip, uint32_t new_length, Action* action);
-	void doubleClipLength(InstrumentClip* clip, Action* action = nullptr);
+	void doubleClipLength(InstrumentClip* clip);
 	Clip* getClipWithOutput(Output* output, bool mustBeActive = false, Clip* excludeClip = nullptr);
 	/// @brief Read the engine's part of a song document; the model's parts are decoded before (bridge::loadSong).
 	/// @param reader           The song file reader.
@@ -575,6 +595,7 @@ public:
 	ThresholdRecordingMode thresholdRecordingMode;
 
 private:
+	uint32_t colourSeed_{};
 	void changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor,
 	                    InstrumentClip* clipEnteringScaleMode);
 	void inputTickScalePotentiallyJustChanged(uint32_t oldScale);
@@ -598,9 +619,16 @@ private:
 	/// The drum ids this song's read has given out so far: a second drum the file names with one gets its own.
 	std::vector<uint32_t> drumIdsRead_;
 	uint32_t drumIdCounter_{1};
+
+private:
+	deluge::players::TrackPlayer trackPlayer_; ///< plays the song's own params (P5-4a2b2b2)
 };
 
 extern Song* currentSong;
+
+/// @brief Pins the colour seed (see `deluge::pin_colour_seed`) and gives it to the current song, if there is one.
+///        Apart from `deluge_seed_noise`, so varying the audio's seed never moves a colour.
+extern "C" void deluge_seed_colours(uint32_t seed);
 extern Song* preLoadedSong;
 /// [interaction] -> [render] Whether preLoadedSong is complete and may be swapped in. preLoadedSong is published while
 /// it is still being built (code that runs during loading looks at it), and the render's launch-event swap can run at

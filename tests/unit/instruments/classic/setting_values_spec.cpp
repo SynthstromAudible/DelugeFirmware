@@ -15,17 +15,17 @@ using deluge::serialization::Value;
 namespace {
 
 SoundState fmState() {
-	return deluge::test::with(SoundState{}, "mode", to_string(SynthMode::FM));
+	return deluge::test::with(SoundState{}, "mode", to_string(SynthMode::Fm));
 }
 
 SoundState sampleState() {
-	SoundState state = deluge::test::with_kind(SoundState{}, SourceId::A, OscType::SAMPLE);
+	SoundState state = deluge::test::with_kind(SoundState{}, SourceId::A, OscType::Sample);
 	return with_ranges(std::move(state), SourceId::A,
 	                   {deluge::synth::SourceRange{.top_note = 32767, .file_path = "SAMPLES/x.wav"}});
 }
 
 SoundState wavetableState() {
-	SoundState state = deluge::test::with_kind(SoundState{}, SourceId::A, OscType::WAVETABLE);
+	SoundState state = deluge::test::with_kind(SoundState{}, SourceId::A, OscType::Wavetable);
 	return with_ranges(std::move(state), SourceId::A,
 	                   {deluge::synth::SourceRange{.top_note = 32767, .file_path = "WAVETABLES/x.wav"}});
 }
@@ -33,7 +33,7 @@ SoundState wavetableState() {
 /// The first non-structured row whose answer for @p state is one check_setting refuses, or empty.
 std::string firstUncheckedAnswer(const SoundState& state) {
 	for (const deluge::plugin::SettingInfo& row : kSettings) {
-		if (row.kind == SettingKind::STRUCTURED) {
+		if (row.kind == SettingKind::Structured) {
 			continue;
 		}
 		if (const std::optional<Value> value = setting_value(state, row.path)) {

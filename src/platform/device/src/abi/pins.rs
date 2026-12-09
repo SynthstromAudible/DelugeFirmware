@@ -12,6 +12,7 @@ abi_pin!(in fs_alloc::abi: deluge_heap_create, deluge_alloc, deluge_heap_registe
     deluge_slab_release);
 #[cfg(target_os = "none")]
 abi_pin!(in fs_alloc: deluge_heap_destroy, deluge_heap_check, deluge_heap_stats);
+abi_pin!(in deluge_platform_build_identity: deluge_build_identity);
 #[cfg(target_os = "none")]
 abi_pin!(in fs_alloc::section: deluge_heap_set_section_hooks);
 #[cfg(target_os = "none")]
@@ -105,6 +106,7 @@ abi_layout!(deluge_storage_sample_fill::FillContext => DelugeStreamingFillContex
     efatfs_handle, audio_data_start_pos_bytes, audio_data_length_bytes, first_cluster_index_with_no_audio_data,
     cluster_size, cluster_size_magnitude, raw_data_format, byte_depth, num_channels });
 abi_layout!(deluge_storage_sample_fill::FileLocation => DelugeFileLocation { context, mount_generation, valid });
+abi_layout!(deluge_platform_build_identity::DelugeBuildIdentity => DelugeBuildIdentity { commit, dirty });
 abi_layout!(deluge_storage_sample_fill::StreamingFillDescriptor => StreamingFillDescriptor {
     dest, num_sectors, ok, handle, byte_offset });
 

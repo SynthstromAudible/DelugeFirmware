@@ -49,7 +49,7 @@ constexpr Node lpf_freq_node = menu::param(
 constexpr Node bass_node = menu::param(
     static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_BASS),
     deluge::ui::scenes::menu::sound_param(deluge::instruments::classic::param_id(
-        {deluge::instruments::classic::RuntimeSet::UNPATCHED, static_cast<uint8_t>(params::UNPATCHED_BASS)})));
+        {deluge::instruments::classic::RuntimeSet::Unpatched, static_cast<uint8_t>(params::UNPATCHED_BASS)})));
 
 /// @brief The `Kind::Enum` names table -- two real l10n ids.
 constexpr uint16_t kEnumNames[] = {

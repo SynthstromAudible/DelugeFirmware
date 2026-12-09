@@ -137,7 +137,7 @@ Topology randomTopology(uint32_t seed) {
 		if (exists(from, target)) {
 			continue;
 		}
-		t.cables.push_back({from, target, rng.below(2) != 0 ? Polarity::BIPOLAR : Polarity::UNIPOLAR});
+		t.cables.push_back({from, target, rng.below(2) != 0 ? Polarity::Bipolar : Polarity::Unipolar});
 	}
 	for (TopologyCable& c : t.cables) {
 		c.target = runtimeTarget(c.target);
@@ -151,7 +151,7 @@ bool usableIn(const Topology& t, PatchSource from, deluge::synth::CableTarget ta
 		return false;
 	}
 	PatchSource s = target.top_source();
-	if (s == PatchSource::NOT_AVAILABLE) {
+	if (s == PatchSource::NotAvailable) {
 		s = from;
 	}
 	return t.usable[std::to_underlying(s)][deluge::instruments::classic::flat_param_id(target.param_index()).value];
@@ -182,8 +182,9 @@ uint32_t foldSet(uint32_t h, const PatchCableSet& set) {
 		h = fold(h, static_cast<uint32_t>(rangeLink(set, c)));
 	}
 	for (int32_t g = 0; g < 2; g++) {
-		h = fold(h, set.sourcesPatchedToAnything[g]);
-		for (const deluge::synth::RoutedDestination* d = set.destinations[g]; d != nullptr && d->sources != 0; d++) {
+		h = fold(h, set.sourcesPatchedToAnything(g));
+		for (const deluge::synth::RoutedDestination* d = set.routing().destinations[g]; d != nullptr && d->sources != 0;
+		     d++) {
 			h = fold(h, idWord(d->target.word));
 			h = fold(h, d->sources);
 			h = fold(h, d->first_cable);
@@ -252,10 +253,10 @@ bool agrees(const Topology& t, const PatchCableSet& set, int32_t seed) {
 		}
 	}
 	for (int32_t g = 0; g < 2; g++) {
-		if (b.sources_patched[g] != set.sourcesPatchedToAnything[g]) {
+		if (b.sources_patched[g] != set.sourcesPatchedToAnything(g)) {
 			return fail("sources patched");
 		}
-		const deluge::synth::RoutedDestination* d = set.destinations[g];
+		const deluge::synth::RoutedDestination* d = set.routing().destinations[g];
 		for (int32_t k = 0; k < b.num_destinations[g]; k++, d++) {
 			const deluge::synth::RoutedDestination& r = b.destinations[g][k];
 			if (d == nullptr || r.target.word != d->target.word || r.sources != d->sources

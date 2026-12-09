@@ -28,18 +28,18 @@ namespace {
 
 /// Whether @p source is a voice's own (an envelope, a local LFO, the note's expression, velocity, note, random).
 constexpr bool is_local(PatchSource source) {
-	return source >= PatchSource::ENVELOPE_0 && source != PatchSource::NONE;
+	return source >= PatchSource::Envelope0 && source != PatchSource::None;
 }
 
 /// Whether @p id is a param of each voice (its row's scope): the only params a voice's own source reaches.
 constexpr bool is_per_voice(plugin::ParamId id) {
 	const plugin::ParamInfo* row = plugin::find_param(kParams, id);
-	return row != nullptr && row->scope == plugin::ParamScope::PER_VOICE;
+	return row != nullptr && row->scope == plugin::ParamScope::PerVoice;
 }
 
 /// Whether @p source is one of the four envelopes.
 constexpr bool is_envelope(PatchSource source) {
-	return source >= PatchSource::ENVELOPE_0 && source <= PatchSource::ENVELOPE_3;
+	return source >= PatchSource::Envelope0 && source <= PatchSource::Envelope3;
 }
 
 /// What a cable's acceptance reads of a sound: its engine, its filters' modes and LFO1's and LFO3's sync.
@@ -52,7 +52,7 @@ struct CableFacts {
 };
 
 bool allowed_by(PatchSource source, plugin::ParamId destination, const CableFacts& state, bool is_drum) {
-	if (source == PatchSource::NOTE && is_drum) {
+	if (source == PatchSource::Note && is_drum) {
 		return false;
 	}
 	if (destination == kAnyDestination) {
@@ -65,14 +65,14 @@ bool allowed_by(PatchSource source, plugin::ParamId destination, const CableFact
 	if (!param_is_live(state.mode, destination)) {
 		return false;
 	}
-	const bool fm = state.mode == SynthMode::FM;
+	const bool fm = state.mode == SynthMode::Fm;
 	// The DX7's own params take the sources their oscillator A counterparts take in DX7 mode
 	if (const std::optional<plugin::ParamId> osc_a = osc_a_counterpart(destination)) {
 		destination = *osc_a;
 	}
 	const auto is = [&](plugin::ParamId id) { return destination == id; };
 	if (is(param::kVolume)) {
-		return !is_envelope(source) && source != PatchSource::SIDECHAIN;
+		return !is_envelope(source) && source != PatchSource::Sidechain;
 	}
 	if (is(param::kOscAPhaseWidth)) {
 		return !fm;
@@ -81,10 +81,10 @@ bool allowed_by(PatchSource source, plugin::ParamId destination, const CableFact
 		return !fm;
 	}
 	if (is(param::kOscAVolume)) {
-		return state.mode != SynthMode::RINGMOD;
+		return state.mode != SynthMode::Ringmod;
 	}
 	if (is(param::kOscBVolume)) {
-		return state.mode != SynthMode::RINGMOD;
+		return state.mode != SynthMode::Ringmod;
 	}
 	if (is(param::kCarrier1Feedback) || is(param::kCarrier2Feedback) || is(param::kModulator1Volume)
 	    || is(param::kModulator2Volume) || is(param::kModulator1Pitch) || is(param::kModulator2Pitch)
@@ -98,10 +98,10 @@ bool allowed_by(PatchSource source, plugin::ParamId destination, const CableFact
 		return state.hpf_mode != effects::FilterMode::OFF;
 	}
 	if (is(param::kLfo1Rate)) {
-		return state.lfo1_sync == plugin::SyncLevel::NONE;
+		return state.lfo1_sync == plugin::SyncLevel::None;
 	}
 	if (is(param::kLfo3Rate)) {
-		return state.lfo3_sync == plugin::SyncLevel::NONE;
+		return state.lfo3_sync == plugin::SyncLevel::None;
 	}
 	if (is(param::kVolumePostFX)) {
 		return false;
@@ -110,7 +110,7 @@ bool allowed_by(PatchSource source, plugin::ParamId destination, const CableFact
 		return source != PatchSource::X;
 	}
 	if (is(param::kVolumePostReverbSend)) {
-		return source == PatchSource::SIDECHAIN;
+		return source == PatchSource::Sidechain;
 	}
 	return true;
 }

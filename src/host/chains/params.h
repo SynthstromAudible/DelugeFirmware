@@ -90,8 +90,8 @@ inline constexpr std::array<plugin::ParamInfo, 27> kParams{{
     effects::row(param::kDelayFeedback, effects::params::kDelayFeedback, {.default_value = detail::kMin}),
     {.id = param::kPan,
      .file_name = "pan",
-     .mapping = plugin::MappingKind::PAN,
-     .flags = plugin::ParamFlag::CENTRED | plugin::ParamFlag::MIDDLE_DETENT},
+     .mapping = plugin::MappingKind::Pan,
+     .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     effects::row(param::kLpfFrequency, effects::params::kLpfFrequency, {.default_value = detail::kMax}),
     effects::row(param::kLpfResonance, effects::params::kLpfResonance, {.default_value = detail::kMin}),
     effects::row(param::kLpfMorph, effects::params::kLpfMorph, {.default_value = detail::kMin}),
@@ -105,10 +105,10 @@ inline constexpr std::array<plugin::ParamInfo, 27> kParams{{
      .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kPitchAdjust,
      .file_name = "pitchAdjust",
-     .flags = plugin::ParamFlag::CENTRED | plugin::ParamFlag::MIDDLE_DETENT},
+     .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     {.id = param::kTempo,
      .file_name = "tempo",
-     .flags = plugin::ParamFlag::NO_UNDO | plugin::ParamFlag::FLOAT_INTERPOLATION},
+     .flags = plugin::ParamFlag::NoUndo | plugin::ParamFlag::FloatInterpolation},
 }};
 
 /// @brief The filters' ids, in the filter's param order (effects::params::kFilterParams).
@@ -163,12 +163,12 @@ inline constexpr plugin::ParamBlock kParamBlock{plugin::ParamId{kFirstId}, 27};
 static_assert(kParams.size() == kParamBlock.count);
 
 /// @brief Does the chain's param @p id swing both ways around a middle value: is its row flagged
-/// @c ParamFlag::CENTRED?
+/// @c ParamFlag::Centred?
 /// @param id A param id of the host chain.
 /// @return True for a bipolar param.
 [[nodiscard]] constexpr bool is_bipolar(plugin::ParamId id) {
 	const plugin::ParamInfo* row = plugin::find_param(kParams, id);
-	return row != nullptr && row->flags.has(plugin::ParamFlag::CENTRED);
+	return row != nullptr && row->flags.has(plugin::ParamFlag::Centred);
 }
 
 /// @brief Is the chain's param @p id the stutter rate?

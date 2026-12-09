@@ -12,7 +12,7 @@ struct TestPlugin {
 	static constexpr deluge::plugin::PluginDescriptor descriptor() {
 		return {.id = deluge::plugin::PluginId{"test.plugin"},
 		        .version = 1,
-		        .kind = deluge::plugin::PluginKind::INSTRUMENT};
+		        .kind = deluge::plugin::PluginKind::Instrument};
 	}
 	static deluge::serialization::Value encode(const State& s, const deluge::plugin::CodecContext&) {
 		auto map = deluge::serialization::Value::makeMap();
@@ -22,7 +22,7 @@ struct TestPlugin {
 	static std::expected<void, deluge::plugin::StateError> decode(const deluge::serialization::Value& v, State& s,
 	                                                              const deluge::plugin::CodecContext&) {
 		if (!v.isMap()) {
-			return std::unexpected(deluge::plugin::StateError::NOT_A_MAP);
+			return std::unexpected(deluge::plugin::StateError::NotAMap);
 		}
 		s.value = deluge::serialization::int_of(v.find("value")).value_or(s.value);
 		return {};
@@ -33,7 +33,7 @@ struct TestPlugin {
 // clang-format off
 describe plugin_api("a plugin's state shape", ${
 	it("is satisfied by a plugin with a descriptor and a state codec", _ {
-		expect(deluge::plugin::InstrumentPlugin<TestPlugin>).to_be_true();
+		expect(deluge::plugin::instrument_plugin<TestPlugin>).to_be_true();
 	});
 
 	it("round-trips its state through a Value", _ {

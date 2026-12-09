@@ -43,8 +43,8 @@ struct PercFill {
 	std::array<PercChunk, 2> touched{};
 	uint8_t touched_count = 0;
 	/// What becomes of the stretcher's lookahead reservation of source audio.
-	enum class Lookahead : uint8_t { UNCHANGED, LET_GO, MOVE_TO } lookahead = Lookahead::UNCHANGED;
-	/// For MOVE_TO: the source byte the reservation moves to.
+	enum class Lookahead : uint8_t { Unchanged, LetGo, MoveTo } lookahead = Lookahead::Unchanged;
+	/// For MoveTo: the source byte the reservation moves to.
 	int32_t lookahead_byte = 0;
 
 	/// Notes @p chunk as touched, once.

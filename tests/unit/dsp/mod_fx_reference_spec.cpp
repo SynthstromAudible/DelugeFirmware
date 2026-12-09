@@ -216,13 +216,13 @@ describe reference_mod_fx("the mod FX reference", ${
 			lfo.tick(1, 0xFFFF0000U); // so that the first warbler render crosses its period boundary and draws a target
 			int32_t value = 0;
 			for (int i = 0; i < 50; ++i) {
-				value = lfo.render(1, LFOType::WARBLER, kInc);
+				value = lfo.render(1, LFOType::Warbler, kInc);
 			}
 			held = value;
 			if (change_wave) {
-				std::ignore = lfo.render(1, LFOType::TRIANGLE, kInc);
+				std::ignore = lfo.render(1, LFOType::Triangle, kInc);
 			}
-			return lfo.render(1, LFOType::WARBLER, kInc);
+			return lfo.render(1, LFOType::Warbler, kInc);
 		};
 		expect(warbled(false)).not_().to_equal(0);
 		expect(held).not_().to_equal(0);

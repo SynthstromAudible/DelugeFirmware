@@ -1,6 +1,7 @@
 #pragma once
 
 #include "memory/heaps.h"
+#include "model/action/step_owner.h"
 #include "model/edits/edit.h"
 #include "modulation/action/action_type.h"
 #include <concepts>
@@ -38,6 +39,9 @@ enum class MergeKey : uint8_t {
 	NOTE_PARAMS,    ///< A held turn on a set of notes: the step keeps the oldest snapshot (scoped by their rows).
 	ROW_PARAMS,     ///< A run of turns on one row's params: the step keeps the oldest state (scoped by the row).
 	CLIP_LENGTH, ///< A run of one clip's length turns: the step gathers its states, the oldest kept (scoped by clip).
+	RECORDED_NOTES,    ///< A take's recorded notes on one row: exact changes, the newest first (scoped by row).
+	CLIP_SECTION,      ///< A run of one clip's section turns: the step keeps the oldest section (scoped by clip).
+	CLIP_LAUNCH_STYLE, ///< A run of one clip's launch-style moves: the step keeps the oldest style (scoped by clip).
 };
 
 /// @brief An Edit that applies and returns its own inverse, as model data.
@@ -108,6 +112,11 @@ template <std::derived_from<ReversibleEdit> T, class... Args>
 /// @return The inverse in @p step that edits keyed @p key and scoped @p scope merge into (a run's oldest), or null.
 [[nodiscard]] ReversibleEdit* run_in_step(const Action& step, MergeKey key, uint64_t scope);
 
+/// @brief Records @p inverse, of a change already made (the render's, at the commit), into @p step as an Edit's is:
+///        merged into its run when its key and scope match one there, else added. An empty inverse, or no room,
+///        breaks the history.
+void record_inverse(Action& step, Inverse inverse);
+
 /// @brief The undo step a gesture's edit records into: what ActionLogger::getNewAction() is asked for.
 struct StepOpening {
 	ActionType type;         ///< The step's type.
@@ -121,6 +130,12 @@ struct StepOpening {
 	/// Refuse the edit, with nothing changed, when no step can open (a menu is up, the arrangement records, no room): a
 	/// gesture that was never made without its undo.
 	bool require_step = false;
+	/// The edit is a menu's (made with the menu up): its step opens though a menu is up, as a legacy menu edit's does
+	/// not.
+	bool from_menu = false;
+	/// What the step belongs to: with it, the step is the owner's (ActionLogger::step_for()), and @ref addition and
+	/// @ref join_same_scope_only do not apply.
+	std::optional<StepOwner> owner;
 };
 
 /// @brief As apply(Context&, ReversibleEdit&, Action*), opening the step after the take's values are committed.

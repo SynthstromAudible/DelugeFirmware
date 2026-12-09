@@ -12,12 +12,12 @@
 #include "io/midi/sysex.h"
 #include "io/stall_bound.h"
 #include "libdeluge/file_directory.h"
+#include "libdeluge/storage_busy.h"
 #include "memory/general_memory_allocator.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/byte_channel.h"
 #include "storage/fs_status.h"
 #include "storage/smsysex_pending.h"
-#include "sync/sd_access.h"
 #include "util/boot.h"
 #include "util/containers.h"
 #include "util/pack.h"
@@ -989,7 +989,7 @@ void smSysex::handleNextSysEx() {
 	if (SysExQ.empty()) {
 		return;
 	}
-	if (deluge::sync::sd_busy()) {
+	if (deluge_storage_fs_busy()) {
 		// Not refused for good: the back-off is on the card being busy, not on this request, so ask for
 		// another run once that has had a chance to pass.
 		deluge::runtime::appLoop.requestAt(jobId, deluge::runtime::nowUs() + 1000);

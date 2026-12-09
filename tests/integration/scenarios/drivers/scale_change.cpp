@@ -144,7 +144,7 @@ void add_note(ClipStack& at, int32_t pitch, int32_t pos) {
 	check(noteRow != nullptr, "a row is made for a note");
 	if (noteRow != nullptr) {
 		noteRow->attemptNoteAdd(pos, 24, 100, deluge::project::kProbabilityValueCount, deluge::project::Iterance{}, 0,
-		                        row, nullptr);
+		                        row);
 	}
 }
 

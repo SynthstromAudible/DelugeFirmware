@@ -39,7 +39,6 @@
 #include <string_view>
 
 extern "C" {
-#include "gui/fonts/fonts.h"
 extern void v7_dma_flush_range(uint32_t start, uint32_t end);
 }
 

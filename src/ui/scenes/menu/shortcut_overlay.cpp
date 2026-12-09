@@ -168,13 +168,13 @@ void fill_source_column(deluge::ui::views::grid::PadImage& image, const MenuCont
 	           == deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolume)
 	                  .param_index();
 	const auto allowed = [&](PatchSource source, bool edits_range) {
-		if (source >= PatchSource::NONE) {
+		if (source >= PatchSource::None) {
 			return false;
 		}
 		if (edits_range) {
 			// `PatchCableStrength::checkPermissionToBeginSession`
 			// (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`) for a cable's range.
-			return source < PatchSource::ENVELOPE_0
+			return source < PatchSource::Envelope0
 			       || param < deluge::instruments::classic::cable_target_of(
 			                      deluge::instruments::classic::kFirstGlobalParam)
 			                      .param_index();

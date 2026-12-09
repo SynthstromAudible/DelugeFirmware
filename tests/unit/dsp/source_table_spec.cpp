@@ -32,11 +32,11 @@ using namespace deluge::synth;
 
 namespace {
 
-constexpr std::array kTypes{OscType::SINE,        OscType::TRIANGLE,     OscType::SQUARE,   OscType::ANALOG_SQUARE,
-                            OscType::SAW,         OscType::ANALOG_SAW_2, OscType::SUPERSAW, OscType::WAVETABLE,
-                            OscType::SAMPLE,      OscType::DX7,          OscType::INPUT_L,  OscType::INPUT_R,
-                            OscType::INPUT_STEREO};
-constexpr std::array kModes{SynthMode::SUBTRACTIVE, SynthMode::FM, SynthMode::RINGMOD, SynthMode::DX7};
+constexpr std::array kTypes{OscType::Sine,       OscType::Triangle,   OscType::Square,   OscType::AnalogSquare,
+                            OscType::Saw,        OscType::AnalogSaw2, OscType::Supersaw, OscType::Wavetable,
+                            OscType::Sample,     OscType::Dx7,        OscType::InputL,   OscType::InputR,
+                            OscType::InputStereo};
+constexpr std::array kModes{SynthMode::Subtractive, SynthMode::Fm, SynthMode::Ringmod, SynthMode::Dx7};
 
 std::string name(SampleKind) {
 	return "sample";
@@ -57,29 +57,29 @@ std::string name(SupersawKind) {
 /// Whether a slot plays a source of its own in @p mode: in subtractive and ring-mod (FM's slots are its carriers; the
 /// DX7 engine plays its DX7 itself).
 bool slot_mode(SynthMode mode) {
-	return mode == SynthMode::SUBTRACTIVE || mode == SynthMode::RINGMOD;
+	return mode == SynthMode::Subtractive || mode == SynthMode::Ringmod;
 }
 
 /// The source a slot of @p type plays in @p mode, written out from the rule itself: a port-backed source (sample,
 /// live input) or a wave the engines build, in the modes whose slots play, else none (a DX7 is no slot's: it is an
 /// engine of its own).
 std::string expected_source(OscType type, SynthMode mode) {
-	if (slot_mode(mode) && type == OscType::SAMPLE) {
+	if (slot_mode(mode) && type == OscType::Sample) {
 		return "sample";
 	}
-	if (slot_mode(mode) && (type == OscType::INPUT_L || type == OscType::INPUT_R || type == OscType::INPUT_STEREO)) {
+	if (slot_mode(mode) && (type == OscType::InputL || type == OscType::InputR || type == OscType::InputStereo)) {
 		return "input";
 	}
 	const bool engine_mode = slot_mode(mode);
-	const bool va = type == OscType::SINE || type == OscType::TRIANGLE || type == OscType::SQUARE
-	                || type == OscType::ANALOG_SQUARE || type == OscType::SAW || type == OscType::ANALOG_SAW_2;
+	const bool va = type == OscType::Sine || type == OscType::Triangle || type == OscType::Square
+	                || type == OscType::AnalogSquare || type == OscType::Saw || type == OscType::AnalogSaw2;
 	if (engine_mode && va) {
 		return "va";
 	}
-	if (engine_mode && type == OscType::WAVETABLE) {
+	if (engine_mode && type == OscType::Wavetable) {
 		return "wavetable";
 	}
-	if (engine_mode && type == OscType::SUPERSAW) {
+	if (engine_mode && type == OscType::Supersaw) {
 		return "supersaw";
 	}
 	return "none";
@@ -167,8 +167,8 @@ describe source_table_spec_body("the source table", ${
 			for (const OscType type : kTypes) {
 				const bool before =
 				    slot_mode(mode)
-				    && (type == OscType::SAMPLE || type == OscType::INPUT_L || type == OscType::INPUT_R
-				        || type == OscType::INPUT_STEREO);
+				    && (type == OscType::Sample || type == OscType::InputL || type == OscType::InputR
+				        || type == OscType::InputStereo);
 				expect(std::format("{} {} {}", std::to_underlying(mode), std::to_underlying(type),
 				                   plays_at_own_rate(type, mode)))
 				    .to_equal(std::format("{} {} {}", std::to_underlying(mode), std::to_underlying(type), before));
@@ -183,7 +183,7 @@ describe source_table_spec_body("the source table", ${
 			SourceSlot slot;
 			bind_with_feedback(slot, port);
 			deluge::dsp::fixed::Cong noise{7};
-			expect(start(slot, OscType::SAMPLE, SynthMode::SUBTRACTIVE, noise)).to_equal(starts);
+			expect(start(slot, OscType::Sample, SynthMode::Subtractive, noise)).to_equal(starts);
 			expect(port.note_ons).to_equal(1);
 			expect(slot.carrier_feedback.raw()).to_equal(12345);
 			expect(noise.state()).to_equal(uint32_t{7});
@@ -195,7 +195,7 @@ describe source_table_spec_body("the source table", ${
 		SourceSlot slot;
 		bind_with_feedback(slot, port);
 		deluge::dsp::fixed::Cong noise{7};
-		expect(start(slot, OscType::SAMPLE, SynthMode::FM, noise)).to_equal(true);
+		expect(start(slot, OscType::Sample, SynthMode::Fm, noise)).to_equal(true);
 		expect(port.note_ons).to_equal(0);
 		expect(std::holds_alternative<std::monostate>(slot.oscillator())).to_equal(true);
 		expect(slot.carrier_feedback.raw()).to_equal(0);
@@ -206,7 +206,7 @@ describe source_table_spec_body("the source table", ${
 		SourceSlot va;
 		bind_with_feedback(va, port);
 		deluge::dsp::fixed::Cong noise{7};
-		expect(start(va, OscType::SAW, SynthMode::SUBTRACTIVE, noise)).to_equal(true);
+		expect(start(va, OscType::Saw, SynthMode::Subtractive, noise)).to_equal(true);
 		expect(std::holds_alternative<VirtualAnalogSource>(va.oscillator())).to_equal(true);
 		expect(noise.state()).to_equal(uint32_t{7});
 
@@ -216,7 +216,7 @@ describe source_table_spec_body("the source table", ${
 		for (size_t i = 0; i < std::tuple_size_v<deluge::dsp::fixed::Supersaw::SidePhases>; i++) {
 			(void)drawn.next();
 		}
-		expect(start(supersaw, OscType::SUPERSAW, SynthMode::SUBTRACTIVE, noise)).to_equal(true);
+		expect(start(supersaw, OscType::Supersaw, SynthMode::Subtractive, noise)).to_equal(true);
 		expect(std::holds_alternative<SupersawSource>(supersaw.oscillator())).to_equal(true);
 		expect(noise.state()).to_equal(drawn.state());
 	});
@@ -226,14 +226,14 @@ describe source_table_spec_body("the source table", ${
 		port.keeps_going = false;
 		SourceSlot slot;
 		bind_with_feedback(slot, port);
-		slot.release(OscType::SAMPLE, {.priority_rating = 3});
+		slot.release(OscType::Sample, {.priority_rating = 3});
 		expect(port.releases).to_equal(0);
 		slot.active = true;
-		slot.release(OscType::SAMPLE, {.priority_rating = 3});
+		slot.release(OscType::Sample, {.priority_rating = 3});
 		expect(port.releases).to_equal(1);
 		expect(slot.active).to_equal(false);
 		slot.active = true;
-		slot.release(OscType::SAW, {.priority_rating = 3});
+		slot.release(OscType::Saw, {.priority_rating = 3});
 		expect(slot.active).to_equal(true);
 	});
 

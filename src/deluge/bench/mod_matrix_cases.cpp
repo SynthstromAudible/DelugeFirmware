@@ -59,19 +59,19 @@ MatrixBlock control_block(MatrixRig& r, bool all_presets) {
 	block.program = r.cables.program();
 	if (all_presets) {
 		for (int32_t p = 0; p < params::kNumParams; p++) {
-			block.preset_values[p] = r.patched.getKnob(p);
+			block.preset_values[p] = r.patched.baseKnob(p); // the model's preset
 		}
 	}
 	else {
 		for (const deluge::synth::matrix::ScopeView& scope : block.program->scopes) {
 			for (int32_t k = scope.num_depth_destinations; k < scope.num_destinations; k++) {
 				const int32_t p = scope.destinations[k].param;
-				block.preset_values[p] = r.patched.getKnob(p);
+				block.preset_values[p] = r.patched.baseKnob(p); // the model's preset
 			}
 		}
 	}
 	for (int32_t c = 0; c < r.cables.numUsablePatchCables; c++) {
-		block.depths[c] = r.cables.patchCables[c].depth();
+		block.depths[c] = depthOf(*r.cables.docForParam(c)); // the model's depth
 	}
 	return block;
 }
@@ -90,7 +90,7 @@ void build(MatrixRig& r) {
 		usable[r.cables.numPatchCables] = true;
 		r.cables.appendCable(
 		    {static_cast<PatchSource>(w.source), target,
-		     w.unipolar ? deluge::synth::CablePolarity::UNIPOLAR : deluge::synth::CablePolarity::BIPOLAR});
+		     w.unipolar ? deluge::synth::CablePolarity::Unipolar : deluge::synth::CablePolarity::Bipolar});
 	}
 	r.cables.setupPatching(r.cables_summary, usable);
 	if (r.cables.numUsablePatchCables != mm::kCables.size()) {
@@ -109,7 +109,7 @@ void build(MatrixRig& r) {
 		r.cables.patchCables[c].param.setBase(*r.cables.docForParam(c), w.amount);
 	}
 	for (const mm::WorkloadDestination& d : mm::kDestinations) {
-		r.patched.params[d.param].setPlayed(d.preset_q31);
+		r.patched.params[d.param].setBase(*r.patched.docForParam(d.param), d.preset_q31); // the model's preset
 	}
 	for (VoiceParams& plane : r.voice_planes) {
 		for (const auto& [source, value] : mm::kStaticSources) {
@@ -137,13 +137,13 @@ void take_globals_and_advance(MatrixRig& r, std::size_t v) {
 }
 
 ScopePass sound_pass(MatrixRig& r) {
-	return {.scope = GLOBALITY_GLOBAL,
+	return {.scope = GlobalityGlobal,
 	        .sources = r.global_plane.source_values,
 	        .final_values = r.global_plane.param_final_values};
 }
 
 ScopePass voice_pass(MatrixRig& r, std::size_t v) {
-	return {.scope = GLOBALITY_LOCAL,
+	return {.scope = GlobalityLocal,
 	        .sources = r.voice_planes[v].source_values,
 	        .final_values = r.voice_planes[v].param_final_values};
 }

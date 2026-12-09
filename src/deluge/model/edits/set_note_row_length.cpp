@@ -34,7 +34,6 @@ std::expected<Inverse, Error> SetNoteRowLength::apply(Context& ctx) {
 	const int32_t oldPos = played_ ? played_->first : stack->getLastProcessedPos();
 	const bool hadIndependentPlayPosBefore = played_ ? played_->second : row->hasIndependentPlayPos();
 	Inverse inverse = SetRowNotes::for_run(ctx, *target, true, newLength_ - oldLength);
-	NoteRecordsByEdit quiet; // trimmed notes are in the snapshot; trimmed automation records into ctx.step
 	row->setLength(stack, newLength_, ctx.step, oldPos, hadIndependentPlayPosBefore); // might resume playback
 	return inverse;
 }

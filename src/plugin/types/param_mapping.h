@@ -27,30 +27,30 @@ namespace deluge::plugin {
 /// these functions and never switches on a param.
 enum class MappingKind : uint8_t {
 	/// Most params: the knob is the word's top 7 bits around zero, the menu 0..50 spans every word.
-	STANDARD,
+	Standard,
 	/// Phase widths and the compressor threshold, which use only the non-negative words: the knob is the word's top
 	/// 8 bits, offset to −64..+64, and the menu 0..50 spans the non-negative words.
-	UNIPOLAR,
-	/// Pan: STANDARD's knob, and a menu −25..25 centred on zero.
-	PAN,
+	Unipolar,
+	/// Pan: Standard's knob, and a menu −25..25 centred on zero.
+	Pan,
 	/// A cable's depth, stored −2^30..2^30 (Q30: 2^30 is a depth of 1): the knob is the word's top bits in steps of
 	/// 2^23 (+64 at 2^30), the menu −5000..5000 hundredths.
-	CABLE_DEPTH,
+	CableDepth,
 };
 
 /// @brief One named property of a param.
 enum class ParamFlag : uint16_t {
-	CENTRED = 1 << 0,             ///< shown around zero (pan, pitch)
-	MIDDLE_DETENT = 1 << 1,       ///< the UI marks the middle position
-	NO_UNDO = 1 << 2,             ///< changes to its unautomated value aren't kept for undo
-	FLOAT_INTERPOLATION = 1 << 3, ///< automation interpolates in float
-	SMOOTHED = 1 << 4,            ///< value changes pass the param smoother, from automation too
-	SMOOTHED_USER_ONLY = 1 << 5,  ///< only a user's changes pass the smoother; automation steps land at once
-	STEPPED = 1 << 6,             ///< takes whole steps: a choice index or a count, never a knob word between
-	ENUM = 1 << 7,                ///< each step is a named choice
-	SETTING = 1 << 8,             ///< a setting the host stores at its file name's path, not automated and not undone
-	DESTINATION_ONLY = 1 << 9, ///< a cable destination only: its base value lives in another store, so its name alone
-	                           ///< names that store's param, and only a cable's ref names this row
+	Centred = 1 << 0,            ///< shown around zero (pan, pitch)
+	MiddleDetent = 1 << 1,       ///< the UI marks the middle position
+	NoUndo = 1 << 2,             ///< changes to its unautomated value aren't kept for undo
+	FloatInterpolation = 1 << 3, ///< automation interpolates in float
+	Smoothed = 1 << 4,           ///< value changes pass the param smoother, from automation too
+	SmoothedUserOnly = 1 << 5,   ///< only a user's changes pass the smoother; automation steps land at once
+	Stepped = 1 << 6,            ///< takes whole steps: a choice index or a count, never a knob word between
+	Enum = 1 << 7,               ///< each step is a named choice
+	Setting = 1 << 8,            ///< a setting the host stores at its file name's path, not automated and not undone
+	DestinationOnly = 1 << 9,    ///< a cable destination only: its base value lives in another store, so its name alone
+	                             ///< names that store's param, and only a cable's ref names this row
 };
 
 /// @brief A set of ParamFlag.
@@ -83,7 +83,7 @@ constexpr int32_t kPanMenuMax = 25;
 constexpr int32_t kWordMax = std::numeric_limits<int32_t>::max();
 constexpr int32_t kWordMin = std::numeric_limits<int32_t>::min();
 constexpr int64_t kHalfWordSpan = int64_t{1} << 31;
-/// 2^32 / 50, rounded down: one STANDARD menu step in words.
+/// 2^32 / 50, rounded down: one Standard menu step in words.
 constexpr uint32_t kMenuStep = 85899345;
 constexpr int32_t kCableDepthOne = 1 << 30;
 } // namespace mapping_detail
@@ -95,12 +95,12 @@ constexpr int32_t kCableDepthOne = 1 << 30;
 [[nodiscard]] constexpr int32_t to_knob(MappingKind kind, int32_t word) {
 	using namespace mapping_detail;
 	switch (kind) {
-	case MappingKind::UNIPOLAR:
+	case MappingKind::Unipolar:
 		return (word >> 24) - kKnobMax;
-	case MappingKind::CABLE_DEPTH:
+	case MappingKind::CableDepth:
 		return (word >> 23) - kKnobMax;
-	case MappingKind::STANDARD:
-	case MappingKind::PAN:
+	case MappingKind::Standard:
+	case MappingKind::Pan:
 	default:
 		// The top position rounds every word within half a step of the top to +64.
 		if (word >= kWordMax - (1 << 24) + 1) {
@@ -117,12 +117,12 @@ constexpr int32_t kCableDepthOne = 1 << 30;
 [[nodiscard]] constexpr int32_t from_knob(MappingKind kind, int32_t knob) {
 	using namespace mapping_detail;
 	switch (kind) {
-	case MappingKind::UNIPOLAR:
+	case MappingKind::Unipolar:
 		return knob < kKnobMax ? (knob + kKnobMax) << 24 : kWordMax;
-	case MappingKind::CABLE_DEPTH:
+	case MappingKind::CableDepth:
 		return knob < kKnobMax ? (knob + kKnobMax) << 23 : kCableDepthOne;
-	case MappingKind::STANDARD:
-	case MappingKind::PAN:
+	case MappingKind::Standard:
+	case MappingKind::Pan:
 	default:
 		return knob < kKnobMax ? knob << 25 : kWordMax;
 	}
@@ -135,13 +135,13 @@ constexpr int32_t kCableDepthOne = 1 << 30;
 [[nodiscard]] constexpr int32_t to_menu(MappingKind kind, int32_t word) {
 	using namespace mapping_detail;
 	switch (kind) {
-	case MappingKind::UNIPOLAR:
+	case MappingKind::Unipolar:
 		return static_cast<int32_t>((int64_t{word} * (int64_t{kMenuMax} * 2) + kHalfWordSpan) >> 32);
-	case MappingKind::PAN:
+	case MappingKind::Pan:
 		return static_cast<int32_t>((int64_t{word} * (int64_t{kPanMenuMax} * 2) + kHalfWordSpan) >> 32);
-	case MappingKind::CABLE_DEPTH:
+	case MappingKind::CableDepth:
 		return static_cast<int32_t>((int64_t{word} * kCableMenuMax + (1 << 29)) >> 30);
-	case MappingKind::STANDARD:
+	case MappingKind::Standard:
 	default:
 		return static_cast<int32_t>(((int64_t{word} + kHalfWordSpan) * kMenuMax + kHalfWordSpan) >> 32);
 	}
@@ -154,7 +154,7 @@ constexpr int32_t kCableDepthOne = 1 << 30;
 [[nodiscard]] constexpr int32_t from_menu(MappingKind kind, int32_t menu) {
 	using namespace mapping_detail;
 	switch (kind) {
-	case MappingKind::UNIPOLAR:
+	case MappingKind::Unipolar:
 		if (menu == kMenuMax) {
 			return kWordMax;
 		}
@@ -162,7 +162,7 @@ constexpr int32_t kCableDepthOne = 1 << 30;
 			return 0;
 		}
 		return static_cast<int32_t>((int64_t{static_cast<uint32_t>(menu)} * kMenuStep) >> 1);
-	case MappingKind::PAN:
+	case MappingKind::Pan:
 		if (menu == kPanMenuMax) {
 			return kWordMax;
 		}
@@ -170,10 +170,10 @@ constexpr int32_t kCableDepthOne = 1 << 30;
 			return kWordMin;
 		}
 		return static_cast<int32_t>(int64_t{menu} * (kHalfWordSpan / (int64_t{kPanMenuMax} * 2)) * 2);
-	case MappingKind::CABLE_DEPTH:
+	case MappingKind::CableDepth:
 		// 2^62 / 5000: one hundredth of a depth in words, with 32 fraction bits.
 		return static_cast<int32_t>((int64_t{922337203685477} * menu) >> 32);
-	case MappingKind::STANDARD:
+	case MappingKind::Standard:
 	default:
 		if (menu == kMenuMax) {
 			return kWordMax;
@@ -189,9 +189,9 @@ constexpr int32_t kCableDepthOne = 1 << 30;
 [[nodiscard]] constexpr int32_t menu_min(MappingKind kind) {
 	using namespace mapping_detail;
 	switch (kind) {
-	case MappingKind::PAN:
+	case MappingKind::Pan:
 		return -kPanMenuMax;
-	case MappingKind::CABLE_DEPTH:
+	case MappingKind::CableDepth:
 		return -kCableMenuMax;
 	default:
 		return 0;
@@ -202,9 +202,9 @@ constexpr int32_t kCableDepthOne = 1 << 30;
 [[nodiscard]] constexpr int32_t menu_max(MappingKind kind) {
 	using namespace mapping_detail;
 	switch (kind) {
-	case MappingKind::PAN:
+	case MappingKind::Pan:
 		return kPanMenuMax;
-	case MappingKind::CABLE_DEPTH:
+	case MappingKind::CableDepth:
 		return kCableMenuMax;
 	default:
 		return kMenuMax;
@@ -213,17 +213,17 @@ constexpr int32_t kCableDepthOne = 1 << 30;
 
 /// @brief The number a host shows for a knob: the menu's 0..50 scale, or −25..25 for a centred param, rounded half away
 /// from zero.
-/// @param flags The param's flags (CENTRED moves the scale).
+/// @param flags The param's flags (Centred moves the scale).
 /// @param knob  The knob position offset to 0..128 (a cable's reaches past both ends).
 /// @return The number shown.
 [[nodiscard]] constexpr int32_t knob_display_number(ParamFlags flags, int32_t knob) {
 	using namespace mapping_detail;
 	constexpr int32_t kKnobSpan = kKnobMax * 2;
-	const int32_t scaled = (knob * kMenuMax) - (flags.has(ParamFlag::CENTRED) ? kPanMenuMax * kKnobSpan : 0);
+	const int32_t scaled = (knob * kMenuMax) - (flags.has(ParamFlag::Centred) ? kPanMenuMax * kKnobSpan : 0);
 	return scaled >= 0 ? (scaled + (kKnobSpan / 2)) / kKnobSpan : -((-scaled + (kKnobSpan / 2)) / kKnobSpan);
 }
 
-/// @brief The word a preset's 0..50 number gives a STANDARD param. Unlike from_menu it doesn't snap the ends: 50 is
+/// @brief The word a preset's 0..50 number gives a Standard param. Unlike from_menu it doesn't snap the ends: 50 is
 /// 2147483602, not INT32_MAX, and new sounds' defaults depend on that.
 /// @param number The preset number.
 /// @return The stored word.

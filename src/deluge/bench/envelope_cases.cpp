@@ -36,9 +36,9 @@ Envelopes& envelopes() {
 constexpr synth::EnvelopeState state_of(EnvelopeKind kind) {
 	switch (kind) {
 	case EnvelopeKind::HOLD:
-		return {.mode = synth::EnvelopeMode::AHD};
+		return {.mode = synth::EnvelopeMode::Ahd};
 	case EnvelopeKind::SLEW:
-		return {.mode = synth::EnvelopeMode::AR};
+		return {.mode = synth::EnvelopeMode::Ar};
 	default:
 		return {};
 	}

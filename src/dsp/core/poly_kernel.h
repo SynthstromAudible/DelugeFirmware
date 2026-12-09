@@ -21,8 +21,10 @@
 #include "dsp/core/sample.h"
 
 #include <array>
+#include <cassert>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <tuple>
 #include <type_traits>
@@ -40,8 +42,8 @@ template <class T>
 concept declares_fields = requires { std::tuple_size_v<std::remove_cvref_t<decltype(T::fields)>>; };
 } // namespace detail
 
-/// @brief A float processor or generator kernel whose coefficients and state are written over V (f32 or Pack<f32, N>),
-/// with `fields` naming each V member, and whose step is a template over V.
+/// @brief A float processor, generator or mixer kernel whose coefficients and state are written over V (f32 or
+/// Pack<f32, N>), with `fields` naming each V member, and whose step is a template over V.
 /// @details `Coefficients` is `CoefficientsT<f32>` and `State` is `StateT<f32>`, as Mono and Linked read them. A
 /// coefficient member that is not a V (the mode) is not a field: every lane of one Poly or Bank shares it. A `prepare`
 /// the kernel declares is a template over V, so it runs on a packed state as on a scalar one. It declares no
@@ -49,14 +51,15 @@ concept declares_fields = requires { std::tuple_size_v<std::remove_cvref_t<declt
 /// A State of a kernel with runs may name what its step touches, `step_fields`: a loop then has those alone, and must
 /// read and write no other field (debug builds fill the rest with NaN, so that a step that does shows it).
 template <class K>
-concept poly_kernel = (processor_kernel<K> || generator_kernel<K>) && std::same_as<typename K::value_type, f32>
-                      && std::same_as<typename K::Coefficients, typename K::template CoefficientsT<f32>>
-                      && std::same_as<typename K::State, typename K::template StateT<f32>>
-                      && detail::declares_fields<typename K::template CoefficientsT<f32>>
-                      && detail::declares_fields<typename K::template CoefficientsT<Pack<f32, 4>>>
-                      && detail::declares_fields<typename K::template StateT<f32>>
-                      && detail::declares_fields<typename K::template StateT<Pack<f32, 4>>>
-                      && !detail::declares_context<K> && !detail::declares_loop_state<K>;
+concept poly_kernel =
+    (processor_kernel<K> || generator_kernel<K> || mixer_kernel<K>) && std::same_as<typename K::value_type, f32>
+    && std::same_as<typename K::Coefficients, typename K::template CoefficientsT<f32>>
+    && std::same_as<typename K::State, typename K::template StateT<f32>>
+    && detail::declares_fields<typename K::template CoefficientsT<f32>>
+    && detail::declares_fields<typename K::template CoefficientsT<Pack<f32, 4>>>
+    && detail::declares_fields<typename K::template StateT<f32>>
+    && detail::declares_fields<typename K::template StateT<Pack<f32, 4>>> && !detail::declares_context<K>
+    && !detail::declares_loop_state<K>;
 
 namespace detail {
 /// Whether @p T declares `step_fields`, a tuple of member pointers.
@@ -115,11 +118,17 @@ inline void poison([[maybe_unused]] S& s) {
 /// copies and writes back only what it steps.
 template <class S>
 [[gnu::always_inline]] inline void copy_stepped(S& to, const S& from) {
+	// Expanded here, not through std::apply: an out-of-line apply would take the loop's copy by address, and a loop
+	// whose state copy escapes keeps it in memory, storing and reloading it every sample.
 	if constexpr (declares_step_fields<S>) {
-		std::apply([&](auto... field) { ((to.*field = from.*field), ...); }, S::step_fields);
+		[&]<std::size_t... I>(std::index_sequence<I...>) __attribute__((always_inline)) {
+			((to.*std::get<I>(S::step_fields) = from.*std::get<I>(S::step_fields)), ...);
+		}(std::make_index_sequence<std::tuple_size_v<std::remove_cvref_t<decltype(S::step_fields)>>>{});
 	}
 	else if constexpr (kNamesStepFields<S>) {
-		std::apply([&](auto... field) { (copy_stepped(to.*field, from.*field), ...); }, S::fields);
+		[&]<std::size_t... I>(std::index_sequence<I...>) __attribute__((always_inline)) {
+			(copy_stepped(to.*std::get<I>(S::fields), from.*std::get<I>(S::fields)), ...);
+		}(std::make_index_sequence<std::tuple_size_v<std::remove_cvref_t<decltype(S::fields)>>>{});
 	}
 	else {
 		to = from;
@@ -153,8 +162,20 @@ void get_field(const P& packed, std::size_t lane, S& scalar);
 
 /// A V field: one lane.
 template <class P>
-requires requires(P p, std::size_t l, f32 x) { p.set(l, x); }
+requires requires(P p, const P cp, std::size_t l, f32 x) {
+	p.set(l, x);
+	{ cp.get(l) } -> std::same_as<f32>;
+}
 void set_field(P& packed, std::size_t lane, const f32& scalar) {
+	packed.set(lane, scalar);
+}
+/// A u32 field (a phase, a table index): one lane, exactly.
+template <class P>
+requires requires(P p, const P cp, std::size_t l, uint32_t x) {
+	p.set(l, x);
+	{ cp.get(l) } -> std::same_as<uint32_t>;
+}
+void set_field(P& packed, std::size_t lane, const uint32_t& scalar) {
 	packed.set(lane, scalar);
 }
 /// An array of fields: element by element.
@@ -177,6 +198,14 @@ requires requires(const P p, std::size_t l) {
 	{ p.get(l) } -> std::same_as<f32>;
 }
 void get_field(const P& packed, std::size_t lane, f32& scalar) {
+	scalar = packed.get(lane);
+}
+/// A u32 field: one lane, exactly.
+template <class P>
+requires requires(const P p, std::size_t l) {
+	{ p.get(l) } -> std::same_as<uint32_t>;
+}
+void get_field(const P& packed, std::size_t lane, uint32_t& scalar) {
 	scalar = packed.get(lane);
 }
 /// An array of fields: element by element.
@@ -214,6 +243,23 @@ void get_lane_at(const P& packed, std::size_t lane, S& scalar, std::index_sequen
 template <class S, class P>
 void set_lane(P& packed, std::size_t lane, const S& scalar) {
 	detail::set_lane_at(packed, lane, scalar, std::make_index_sequence<std::tuple_size_v<decltype(S::fields)>>{});
+}
+
+/// @brief Writes @p scalar into lane @p lane of @p packed, whatever its width: the whole of it for one lane (a Mono
+/// bank's plain struct, @p lane 0), one f32 lane, or set_lane's fields.
+template <class P, class S>
+void place_lane(P& packed, std::size_t lane, const S& scalar) {
+	if constexpr (std::same_as<P, S>) {
+		assert(lane == 0);
+		static_cast<void>(lane);
+		packed = scalar;
+	}
+	else if constexpr (std::same_as<S, f32>) {
+		packed.set(lane, scalar);
+	}
+	else {
+		set_lane(packed, lane, scalar);
+	}
 }
 
 /// @brief Lane @p lane of @p packed's fields, written over @p scalar: the fields, at every depth, are the lane's; the

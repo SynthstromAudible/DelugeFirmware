@@ -10,6 +10,7 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
@@ -63,7 +64,7 @@ SoundDrum* add_rowless_sound(spec::SongFixture& f) {
 	params.setupWithPatching();
 	Sound::initParams(&params);
 	drum->setupAsSample(&params);
-	f.song->live.param_backup.backUp(drum, f.clip, &params, true);
+	deluge::bridge::hold_params(drum, f.clip, &params, true);
 	static_cast<Kit*>(f.instrument)->addDrum(drum);
 	return drum;
 }
@@ -164,7 +165,7 @@ describe drum_stack("the row bridge's drum stacks", ${
 		const DrumStack got = drum_stack_of(f, f.clip, *drum->lane());
 		expect(got.built).to_be_true();
 		expect(got.row).to_be_null();
-		expect(got.params).to_equal(f.song->live.param_backup.getPreferablyWithClip(*drum, nullptr));
+		expect(got.params).to_equal(deluge::bridge::held_params(*drum, nullptr));
 		expect(got.params).not_().to_be_null();
 	});
 

@@ -78,7 +78,7 @@ void add_note_at(int32_t pitch, int32_t pos) {
 	ModelStackWithTimelineCounter* clip = currentSong->setupModelStackWithCurrentClip(memory);
 	ModelStackWithNoteRow* row = getCurrentInstrumentClip()->getOrCreateNoteRowForYNote(pitch, clip);
 	(void)row->getNoteRow()->attemptNoteAdd(pos, 24, 40, project::kProbabilityValueCount, project::Iterance{},
-	                                        std::to_underlying(project::FillMode::OFF), row, nullptr);
+	                                        std::to_underlying(project::FillMode::OFF), row);
 }
 
 /// @brief The current clip's row at @p pitch, by its address; an empty address with none.

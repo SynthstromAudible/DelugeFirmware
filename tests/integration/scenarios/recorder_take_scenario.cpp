@@ -273,7 +273,7 @@ bool startTake(const char* marker) {
 	if (!frontClip(marker)) {
 		return false;
 	}
-	deluge::test::setOscType(*static_cast<SoundInstrument*>(g_clip->output), 0, OscType::SAW);
+	deluge::test::setOscType(*static_cast<SoundInstrument*>(g_clip->output), 0, OscType::Saw);
 	g_recordingPath.clear();
 	openRecorder();
 	const bool onTop = guestTop(kRecorderSceneKind);
@@ -431,7 +431,7 @@ void stepMidiEnding() {
 	const SourceResources& source = g_sound->sourceResources[0];
 	AudioFileHolder* holder = g_range->getAudioFileHolder();
 	const auto* sample = holder != nullptr ? static_cast<const Sample*>(holder->audioFile) : nullptr;
-	const bool isSample = g_sound->oscType(0) == OscType::SAMPLE;
+	const bool isSample = g_sound->oscType(0) == OscType::Sample;
 	const bool pathsAgree = sample != nullptr && holder->filePath == sample->filePath;
 	const uint64_t frames = sample != nullptr ? sample->lengthInSamples : 0;
 	printf("RT-ATTACH osc=%d attached=%d pathsAgree=%d frames=%llu path=%s editorOnTop=%d steps=%d\n",
@@ -522,7 +522,7 @@ void stepClosedWait() {
 	printf("RT-CLOSED source=%d osc=%d path=%s leases=%lld steps=%d\n",
 	       static_cast<int>(AudioEngine::foregroundRecordingSource()), static_cast<int>(g_sound->oscType(0)),
 	       g_recordingPath.c_str(), static_cast<long long>(leases), g_wait.ticks());
-	if (g_sound->oscType(0) == OscType::SAMPLE) {
+	if (g_sound->oscType(0) == OscType::Sample) {
 		g_report.fail("CLOSED a take whose recorder screen was closed under it switched the source to SAMPLE");
 	}
 	if (g_recordingPath.empty() || leases > 0) {
@@ -544,7 +544,7 @@ void stepSecondEnding() {
 	if (!waitOver()) {
 		return;
 	}
-	const bool attached = g_sound->oscType(0) == OscType::SAMPLE && g_range->getAudioFileHolder() != nullptr
+	const bool attached = g_sound->oscType(0) == OscType::Sample && g_range->getAudioFileHolder() != nullptr
 	                      && g_range->getAudioFileHolder()->audioFile != nullptr;
 	printf("RT-SECOND attached=%d\n", attached ? 1 : 0);
 	if (!attached) {
@@ -621,7 +621,7 @@ void stepReplacedEnding() {
 	const bool replaced = g_clip->output != g_outputBefore;
 	const bool oldAlive = hibernating(g_outputBefore);
 	// Read only while it is known to be alive.
-	const OscType oldOsc = oldAlive ? g_sound->oscType(0) : OscType::SAW;
+	const OscType oldOsc = oldAlive ? g_sound->oscType(0) : OscType::Saw;
 	const int64_t leases = leasesOn(g_recordingPath);
 	printf("RT-REPLACED replaced=%d oldHibernating=%d oldOsc=%d path=%s leases=%lld steps=%d\n", replaced ? 1 : 0,
 	       oldAlive ? 1 : 0, static_cast<int>(oldOsc), g_recordingPath.c_str(), static_cast<long long>(leases),
@@ -629,7 +629,7 @@ void stepReplacedEnding() {
 	if (!replaced || !oldAlive) {
 		g_report.fail("REPLACED the synth was not replaced and kept alive, so nothing was tested");
 	}
-	if (oldOsc == OscType::SAMPLE) {
+	if (oldOsc == OscType::Sample) {
 		g_report.fail("REPLACED the replaced synth's source was switched to SAMPLE");
 	}
 	// Attaching takes a lease on the recording; a dropped take holds none.
@@ -744,7 +744,7 @@ void stepNextEnding() {
 	}
 	// The sound is read only while its song is still the current one.
 	const bool sameSong = currentSong == g_songBefore;
-	const bool attached = sameSong && g_sound->oscType(0) == OscType::SAMPLE && g_range->getAudioFileHolder() != nullptr
+	const bool attached = sameSong && g_sound->oscType(0) == OscType::Sample && g_range->getAudioFileHolder() != nullptr
 	                      && g_range->getAudioFileHolder()->audioFile != nullptr;
 	printf("RT-NEXT-ATTACH sameSong=%d attached=%d loadSeen=%d steps=%d\n", sameSong ? 1 : 0, attached ? 1 : 0,
 	       g_loadSeen ? 1 : 0, g_wait.ticks());

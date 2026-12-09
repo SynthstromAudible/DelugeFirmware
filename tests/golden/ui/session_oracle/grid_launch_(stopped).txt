@@ -145,7 +145,7 @@ P1hex 128 48
 00000000000000000000000000000000
 
 model 391
-clips=0s:0::38:7 1s:0::-60:0 2s:0::-60:1 3s:1::-60:2 4k:2::-60:0 5k:2::-60:1 6m:::-60:1 7c:::-60:2 8a:AUDIO1::-60:0 repeats=macros=- - - - - - - - layout=1 yScroll=0 grid=0,0 undo=0 | launch=0s-----/0/7 1sA----/0/0 2s-----/0/1 3sA----/0/2 4kA----/0/0 5k-----/0/1 6mA----/0/1 7cA----/0/2 8aA----/0/0 queued=0 repeats=0 lastArmed=255 play=0 rec=0 | root=s anim=- current=0 | leds=b1 b3 b4* m1 
+clips=0s:0::18:7 1s:0::-60:0 2s:0::-60:1 3s:1::-60:2 4k:2::-60:0 5k:2::-60:1 6m:::-60:1 7c:::-60:2 8a:AUDIO1::-60:0 repeats=macros=- - - - - - - - layout=1 yScroll=0 grid=0,0 undo=0 | launch=0s-----/0/7 1sA----/0/0 2s-----/0/1 3sA----/0/2 4kA----/0/0 5k-----/0/1 6mA----/0/1 7cA----/0/2 8aA----/0/0 queued=0 repeats=0 lastArmed=255 play=0 rec=0 | root=s anim=- current=0 | leds=b1 b3 b4* m1 
 popups 7
 cancel
 
@@ -202,7 +202,7 @@ P1hex 128 48
 00000000000000000000000000000000
 
 model 381
-clips=0s:0::38:7 1s:0::-60:0 2s:0::-60:1 3s:1::-60:2 4k:2::-60:0 5k:2::-60:1 6m:::-60:1 7c:::-60:2 8a:AUDIO1::-60:0 repeats=macros=- - - - - - - - layout=1 yScroll=0 grid=0,0 undo=0 | launch=0s-----/0/7 1sA----/0/0 2s-----/0/1 3sA----/0/2 4kA----/0/0 5k-----/0/1 6mA----/0/1 7cA----/0/2 8aA----/0/0 queued=0 repeats=0 lastArmed=255 play=0 rec=0 | root=s anim=- current=0 | leds=b2 
+clips=0s:0::18:7 1s:0::-60:0 2s:0::-60:1 3s:1::-60:2 4k:2::-60:0 5k:2::-60:1 6m:::-60:1 7c:::-60:2 8a:AUDIO1::-60:0 repeats=macros=- - - - - - - - layout=1 yScroll=0 grid=0,0 undo=0 | launch=0s-----/0/7 1sA----/0/0 2s-----/0/1 3sA----/0/2 4kA----/0/0 5k-----/0/1 6mA----/0/1 7cA----/0/2 8aA----/0/0 queued=0 repeats=0 lastArmed=255 play=0 rec=0 | root=s anim=- current=0 | leds=b2 
 @ 8
 oled 1597
 P1hex 128 48
@@ -266,7 +266,7 @@ pads 1008
 000009 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 ea1500 000000
 
 model 414
-clips=0s:1::15:6 1s:0::38:7 2s:0::-60:0 3s:0::-60:1 4s:1::-60:2 5k:2::-60:0 6k:2::-60:1 7m:::-60:1 8c:::-60:2 9a:AUDIO1::-60:0 repeats=macros=- - - - - - - - layout=1 yScroll=0 grid=0,0 undo=0 | launch=0s-----/0/6 1s-----/0/7 2sA----/0/0 3s-----/0/1 4sA----/0/2 5kA----/0/0 6k-----/0/1 7mA----/0/1 8cA----/0/2 9aA----/0/0 queued=0 repeats=0 lastArmed=255 play=0 rec=0 | root=s anim=- current=0 | leds=b1 b3 b4* m1 
+clips=0s:1::57:6 1s:0::18:7 2s:0::-60:0 3s:0::-60:1 4s:1::-60:2 5k:2::-60:0 6k:2::-60:1 7m:::-60:1 8c:::-60:2 9a:AUDIO1::-60:0 repeats=macros=- - - - - - - - layout=1 yScroll=0 grid=0,0 undo=0 | launch=0s-----/0/6 1s-----/0/7 2sA----/0/0 3s-----/0/1 4sA----/0/2 5kA----/0/0 6k-----/0/1 7mA----/0/1 8cA----/0/2 9aA----/0/0 queued=0 repeats=0 lastArmed=255 play=0 rec=0 | root=s anim=- current=0 | leds=b1 b3 b4* m1 
 popups 7
 cancel
 
@@ -323,7 +323,7 @@ P1hex 128 48
 00000000000000000000000000000000
 
 model 404
-clips=0s:1::15:6 1s:0::38:7 2s:0::-60:0 3s:0::-60:1 4s:1::-60:2 5k:2::-60:0 6k:2::-60:1 7m:::-60:1 8c:::-60:2 9a:AUDIO1::-60:0 repeats=macros=- - - - - - - - layout=1 yScroll=0 grid=0,0 undo=0 | launch=0s-----/0/6 1s-----/0/7 2sA----/0/0 3s-----/0/1 4sA----/0/2 5kA----/0/0 6k-----/0/1 7mA----/0/1 8cA----/0/2 9aA----/0/0 queued=0 repeats=0 lastArmed=255 play=0 rec=0 | root=s anim=- current=0 | leds=b2 
+clips=0s:1::57:6 1s:0::18:7 2s:0::-60:0 3s:0::-60:1 4s:1::-60:2 5k:2::-60:0 6k:2::-60:1 7m:::-60:1 8c:::-60:2 9a:AUDIO1::-60:0 repeats=macros=- - - - - - - - layout=1 yScroll=0 grid=0,0 undo=0 | launch=0s-----/0/6 1s-----/0/7 2sA----/0/0 3s-----/0/1 4sA----/0/2 5kA----/0/0 6k-----/0/1 7mA----/0/1 8cA----/0/2 9aA----/0/0 queued=0 repeats=0 lastArmed=255 play=0 rec=0 | root=s anim=- current=0 | leds=b2 
 @ 10
 oled 1597
 P1hex 128 48
@@ -387,7 +387,7 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 ea1500 000000
 
 model 414
-clips=0s:1::15:6 1s:0::38:7 2s:0::-60:0 3s:0::-60:1 4s:1::-60:2 5k:2::-60:0 6k:2::-60:1 7m:::-60:1 8c:::-60:2 9a:AUDIO1::-60:0 repeats=macros=- - - - - - - - layout=1 yScroll=0 grid=0,0 undo=0 | launch=0s-----/0/6 1s-----/0/7 2sA----/0/0 3s-----/0/1 4sA----/0/2 5kA----/0/0 6k-----/0/1 7mA----/0/1 8cA----/0/2 9aA----/0/0 queued=0 repeats=0 lastArmed=255 play=0 rec=0 | root=s anim=- current=1 | leds=b1 b3 b4* m1 
+clips=0s:1::57:6 1s:0::18:7 2s:0::-60:0 3s:0::-60:1 4s:1::-60:2 5k:2::-60:0 6k:2::-60:1 7m:::-60:1 8c:::-60:2 9a:AUDIO1::-60:0 repeats=macros=- - - - - - - - layout=1 yScroll=0 grid=0,0 undo=0 | launch=0s-----/0/6 1s-----/0/7 2sA----/0/0 3s-----/0/1 4sA----/0/2 5kA----/0/0 6k-----/0/1 7mA----/0/1 8cA----/0/2 9aA----/0/0 queued=0 repeats=0 lastArmed=255 play=0 rec=0 | root=s anim=- current=1 | leds=b1 b3 b4* m1 
 @ 11
 oled 1597
 P1hex 128 48
@@ -451,4 +451,4 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 ea1500 000000
 
 model 404
-clips=0s:1::15:6 1s:0::38:7 2s:0::-60:0 3s:0::-60:1 4s:1::-60:2 5k:2::-60:0 6k:2::-60:1 7m:::-60:1 8c:::-60:2 9a:AUDIO1::-60:0 repeats=macros=- - - - - - - - layout=1 yScroll=0 grid=0,0 undo=0 | launch=0s-----/0/6 1sA----/0/7 2s-----/0/0 3s-----/0/1 4sA----/0/2 5kA----/0/0 6k-----/0/1 7mA----/0/1 8cA----/0/2 9aA----/0/0 queued=0 repeats=0 lastArmed=255 play=0 rec=0 | root=s anim=- current=1 | leds=b2 
+clips=0s:1::57:6 1s:0::18:7 2s:0::-60:0 3s:0::-60:1 4s:1::-60:2 5k:2::-60:0 6k:2::-60:1 7m:::-60:1 8c:::-60:2 9a:AUDIO1::-60:0 repeats=macros=- - - - - - - - layout=1 yScroll=0 grid=0,0 undo=0 | launch=0s-----/0/6 1sA----/0/7 2s-----/0/0 3s-----/0/1 4sA----/0/2 5kA----/0/0 6k-----/0/1 7mA----/0/1 8cA----/0/2 9aA----/0/0 queued=0 repeats=0 lastArmed=255 play=0 rec=0 | root=s anim=- current=1 | leds=b2 

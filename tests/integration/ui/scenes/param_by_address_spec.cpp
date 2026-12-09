@@ -25,6 +25,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "project/param_address.h"
 
@@ -53,7 +54,7 @@ ParamAddress address_of(OwnerId owner, params::Kind kind, int32_t index, std::op
 std::optional<int32_t> engine_value(Song& song, const ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
-	return stack != nullptr && stack->autoParam != nullptr ? std::optional{stack->autoParam->getCurrentValue()}
+	return stack != nullptr && stack->autoParam != nullptr ? std::optional{deluge::players::shownValue(*stack)}
 	                                                       : std::nullopt;
 }
 
@@ -130,8 +131,8 @@ describe param_by_address("a param set by its address", ${
 	it("resolves and writes a synth's patched param and its sound's unpatched one", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		const OwnerId synth = OwnerId::instrument(*f.instrument->id());
-		const ParamAddress lpf = address_of(synth, params::Kind::PATCHED, params::LOCAL_LPF_FREQ, f.clip->id());
-		const ParamAddress bass = address_of(synth, params::Kind::UNPATCHED_SOUND, params::UNPATCHED_BASS, f.clip->id());
+		const ParamAddress lpf = address_of(synth, params::Kind::Patched, params::LOCAL_LPF_FREQ, f.clip->id());
+		const ParamAddress bass = address_of(synth, params::Kind::UnpatchedSound, params::UNPATCHED_BASS, f.clip->id());
 		expect(round_trips(*f.song, lpf)).to_be_true();
 		expect(round_trips(*f.song, bass)).to_be_true();
 		expect(lands(*f.song, lpf)).to_be_true();
@@ -142,7 +143,7 @@ describe param_by_address("a param set by its address", ${
 		spec::SongFixture f = spec::make_kit_song();
 		auto* drum = spec::add_drum<SoundDrum>(f);
 		const ParamAddress lpf =
-		    address_of(OwnerId::drum(*drum->id()), params::Kind::PATCHED, params::LOCAL_LPF_FREQ, f.clip->id());
+		    address_of(OwnerId::drum(*drum->id()), params::Kind::Patched, params::LOCAL_LPF_FREQ, f.clip->id());
 		expect(round_trips(*f.song, lpf)).to_be_true();
 		expect(lands(*f.song, lpf)).to_be_true();
 	});
@@ -150,19 +151,19 @@ describe param_by_address("a param set by its address", ${
 	it("resolves and writes a kit's own effects param, an audio clip's and the song's", _ {
 		spec::SongFixture kit = spec::make_kit_song();
 		const ParamAddress kit_lpf = address_of(OwnerId::instrument(*kit.instrument->id()),
-		                                        params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ, kit.clip->id());
+		                                        params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ, kit.clip->id());
 		expect(round_trips(*kit.song, kit_lpf)).to_be_true();
 		expect(lands(*kit.song, kit_lpf)).to_be_true();
 
 		spec::AudioSongFixture audio = spec::make_audio_clip_song();
 		const ParamAddress audio_lpf =
-		    address_of(OwnerId::clip(audio.clip->id()), params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ,
+		    address_of(OwnerId::clip(audio.clip->id()), params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ,
 		               std::nullopt);
 		expect(round_trips(*audio.song, audio_lpf)).to_be_true();
 		expect(lands(*audio.song, audio_lpf)).to_be_true();
 
 		const ParamAddress song_lpf =
-		    address_of(OwnerId::song(), params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ, std::nullopt);
+		    address_of(OwnerId::song(), params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ, std::nullopt);
 		expect(round_trips(*kit.song, song_lpf)).to_be_true();
 		expect(lands(*kit.song, song_lpf)).to_be_true();
 	});
@@ -172,7 +173,7 @@ describe param_by_address("a param set by its address", ${
 #if ALPHA_OR_BETA_VERSION
 		const uint32_t fallbacks = deluge::edits::docFallbackHits;
 #endif
-		const ParamAddress lpf = address_of(OwnerId::instrument(*f.instrument->id()), params::Kind::PATCHED,
+		const ParamAddress lpf = address_of(OwnerId::instrument(*f.instrument->id()), params::Kind::Patched,
 		                                    params::LOCAL_LPF_FREQ, f.clip->id());
 		expect(lands(*f.song, lpf)).to_be_true();
 #if ALPHA_OR_BETA_VERSION
@@ -183,7 +184,7 @@ describe param_by_address("a param set by its address", ${
 	it("raises the reverb's recompute after a sidechain shape write", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = false;
-		const ParamAddress shape = address_of(OwnerId::instrument(*f.instrument->id()), params::Kind::UNPATCHED_SOUND,
+		const ParamAddress shape = address_of(OwnerId::instrument(*f.instrument->id()), params::Kind::UnpatchedSound,
 		                                      params::UNPATCHED_SIDECHAIN_SHAPE, f.clip->id());
 		expect(set(*f.song, shape, 0x30000000)).to_equal(Error::NONE);
 		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
@@ -192,7 +193,7 @@ describe param_by_address("a param set by its address", ${
 	it("records automation for a turn while recording", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		actionLogger.deleteAllLogs();
-		const ParamAddress lpf = address_of(OwnerId::instrument(*f.instrument->id()), params::Kind::PATCHED,
+		const ParamAddress lpf = address_of(OwnerId::instrument(*f.instrument->id()), params::Kind::Patched,
 		                                    params::LOCAL_LPF_FREQ, f.clip->id());
 		const auto recording = playbackHandler.recording;
 		const auto state = playbackHandler.playbackState;
@@ -217,7 +218,7 @@ describe param_by_address("a param set by its address", ${
 
 	it("clears a param's automation by its address", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		const ParamAddress lpf = address_of(OwnerId::instrument(*f.instrument->id()), params::Kind::PATCHED,
+		const ParamAddress lpf = address_of(OwnerId::instrument(*f.instrument->id()), params::Kind::Patched,
 		                                    params::LOCAL_LPF_FREQ, f.clip->id());
 		expect(set(*f.song, lpf, 0x18000000, 0, 48)).to_equal(Error::NONE); // a region: automation
 		const deluge::project::DocAutoParam* record = f.song->project.resolveParam(lpf);
@@ -236,7 +237,7 @@ describe param_by_address("a param set by its address", ${
 		auto* sound = static_cast<SoundInstrument*>(synth.instrument);
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* cable =
-		    legacy_cable(*synth.song, synth.clip, sound, &synth.clip->paramManager, 0, nullptr, PatchSource::LFO_GLOBAL_1,
+		    legacy_cable(*synth.song, synth.clip, sound, &synth.clip->paramManager, 0, nullptr, PatchSource::LfoGlobal1,
 		                 params::LOCAL_PITCH_ADJUST, true, memory);
 		expect(cable).not_().to_be_null();
 		if (cable != nullptr) {
@@ -249,7 +250,7 @@ describe param_by_address("a param set by its address", ${
 		int32_t row_index = 0;
 		NoteRow* row = kit.clip->getNoteRowForDrum(drum, &row_index);
 		ModelStackWithAutoParam* drum_cable = legacy_cable(*kit.song, kit.clip, drum, &row->paramManager, row_index, row,
-		                                                   PatchSource::ENVELOPE_0, params::LOCAL_LPF_FREQ, true, memory);
+		                                                   PatchSource::Envelope0, params::LOCAL_LPF_FREQ, true, memory);
 		expect(drum_cable).not_().to_be_null();
 		if (drum_cable != nullptr) {
 			expect(drum_cable->autoParam).not_().to_be_null();
@@ -277,7 +278,7 @@ describe param_by_address("a param set by its address", ${
 		spec::SongFixture f = spec::make_synth_song();
 		PatchCableSet* set = f.clip->paramManager.getPatchCableSet();
 		const uint8_t cables = set->numPatchCables;
-		const ParamAddress absent = cable_address(OwnerId::instrument(*f.instrument->id()), PatchSource::LFO_GLOBAL_2,
+		const ParamAddress absent = cable_address(OwnerId::instrument(*f.instrument->id()), PatchSource::LfoGlobal2,
 		                                          params::LOCAL_OSC_A_VOLUME, f.clip->id());
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		expect(deluge::bridge::paramStackAt(*f.song, absent, memory)).to_be_null();
@@ -286,9 +287,9 @@ describe param_by_address("a param set by its address", ${
 
 	it("creates a cable with the polarity asked", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		const PatchSource source = PatchSource::ENVELOPE_1;
+		const PatchSource source = PatchSource::Envelope1;
 		const Polarity asked =
-		    PatchCable::getDefaultPolarity(source) == Polarity::BIPOLAR ? Polarity::UNIPOLAR : Polarity::BIPOLAR;
+		    PatchCable::getDefaultPolarity(source) == Polarity::Bipolar ? Polarity::Unipolar : Polarity::Bipolar;
 		const ParamAddress address =
 		    cable_address(OwnerId::instrument(*f.instrument->id()), source, params::LOCAL_LPF_RESONANCE, f.clip->id());
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -316,25 +317,25 @@ describe param_by_address("a param set by its address", ${
 		PatchCableSet* set = f.clip->paramManager.getPatchCableSet();
 		const OwnerId owner = OwnerId::instrument(*f.instrument->id());
 		// Fill the set with distinct cables, from a few sources to the patched params.
-		for (const PatchSource source : {PatchSource::RANDOM, PatchSource::VELOCITY, PatchSource::NOTE}) {
+		for (const PatchSource source : {PatchSource::Random, PatchSource::Velocity, PatchSource::Note}) {
 			for (int32_t p = 0; set->numPatchCables < kMaxNumPatchCables && p < params::kNumParams; ++p) {
 				alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 				(void)deluge::bridge::cableStackAt(*f.song, cable_address(owner, source, p, f.clip->id()),
-				                                   Polarity::UNIPOLAR, memory);
+				                                   Polarity::Unipolar, memory);
 			}
 		}
 		expect(set->numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		const ParamAddress one_more =
-		    cable_address(owner, PatchSource::AFTERTOUCH, params::LOCAL_LPF_FREQ, f.clip->id());
-		expect(deluge::bridge::cableStackAt(*f.song, one_more, Polarity::UNIPOLAR, memory)).to_be_null();
+		    cable_address(owner, PatchSource::Aftertouch, params::LOCAL_LPF_FREQ, f.clip->id());
+		expect(deluge::bridge::cableStackAt(*f.song, one_more, Polarity::Unipolar, memory)).to_be_null();
 		expect(set->numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
 	});
 
 	it("refuses an address that names nothing", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		const ParamAddress nowhere =
-		    address_of(OwnerId::instrument(*f.instrument->id() + 1000), params::Kind::PATCHED, params::LOCAL_LPF_FREQ,
+		    address_of(OwnerId::instrument(*f.instrument->id() + 1000), params::Kind::Patched, params::LOCAL_LPF_FREQ,
 		               f.clip->id());
 		expect(set(*f.song, nowhere, 0x10000000)).to_equal(Error::UNSPECIFIED);
 	});

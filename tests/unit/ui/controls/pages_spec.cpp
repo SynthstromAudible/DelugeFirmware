@@ -65,7 +65,7 @@ const ui::controls::PageSources kSources{.publishers = kPublishers, .board = kDe
 
 /// A synth on output 3 in mode @p mode, its lower knob there the low-pass cutoff and its upper the resonance, playing a
 /// sound in @p synth_mode.
-project::Song filter_on_lower_knob(uint8_t mode, SynthMode synth_mode = SynthMode::SUBTRACTIVE) {
+project::Song filter_on_lower_knob(uint8_t mode, SynthMode synth_mode = SynthMode::Subtractive) {
 	project::Song song{};
 	project::DocOutput& output = song.output_structure.getOrCreate(3);
 	output.mod_knob_mode = mode;
@@ -116,7 +116,7 @@ describe pages("the pages a press moves between, from the published records and 
 		}
 	});
 	it("does not cycle an FM sound's filter knob", _{
-		const project::Song song = filter_on_lower_knob(1, SynthMode::FM);
+		const project::Song song = filter_on_lower_knob(1, SynthMode::Fm);
 		const ui::controls::Target target =
 		    ui::controls::resolve_press(kSynth, ui::controls::section_pages(song, kSynth, kSources), 0, true);
 		expect(std::holds_alternative<std::monostate>(target)).to_be_true();
@@ -124,7 +124,7 @@ describe pages("the pages a press moves between, from the published records and 
 	it("gives an owner with no controls the empty layout: no pages, no cycle, no allocation", _{
 		const project::Song song = song_in_mode(1);
 		const ui::controls::KnobFocus drum{.owner = ui::controls::NoControlsFocus{
-		    .kind = ui::controls::NoControlsFocus::Kind::GATE_DRUM, .track = {2}, .drum = project::KitRowAddress{2, 9}}};
+		    .kind = ui::controls::NoControlsFocus::Kind::GateDrum, .track = {2}, .drum = project::KitRowAddress{2, 9}}};
 		const ui::controls::SectionPages pages = ui::controls::section_pages(song, drum, kSources);
 		expect(pages.current).to_equal(ui::controls::Page{});
 		expect(pages.cycle.empty()).to_be_true();
@@ -136,7 +136,7 @@ describe pages("the pages a press moves between, from the published records and 
 		const ui::controls::KnobFocus midi{.owner = ui::controls::MidiFocus{.track = {5}}};
 		const ui::controls::Target target =
 		    ui::controls::resolve_press(midi, ui::controls::section_pages(song, midi, kSources), 1, true);
-		expect(std::get<ui::controls::HostCommand>(target)).to_equal(ui::controls::HostCommand::MIDI_CC_SELECT_ON);
+		expect(std::get<ui::controls::HostCommand>(target)).to_equal(ui::controls::HostCommand::MidiCcSelectOn);
 	});
 	it("puts a chain's knobs on the page its view reading names, found through its publisher", _{
 		project::Song song = song_in_mode(1);
@@ -221,7 +221,7 @@ describe pages("the pages a press moves between, from the published records and 
 	it("builds the page the knobs are on with no allocation, for every owner and every mod button", _{
 		using Cc = project::ModKnobCc;
 		const ui::controls::KnobFocus midi{.owner = ui::controls::MidiFocus{.track = {5}, .clip = project::ClipAddress{}}};
-		const ui::controls::KnobFocus none{.owner = ui::controls::NoControlsFocus{.kind = ui::controls::NoControlsFocus::Kind::CV_TRACK,
+		const ui::controls::KnobFocus none{.owner = ui::controls::NoControlsFocus{.kind = ui::controls::NoControlsFocus::Kind::CvTrack,
 		                                                                   .track = {6}}};
 		ui::controls::KnobFocus comp = kSong;
 		comp.comp = {.editing = true, .param = 1};

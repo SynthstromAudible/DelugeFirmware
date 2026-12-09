@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "model/output.h"
+#include "processing/players/clip_player.h"
 #include "storage/flash_storage.h"
 
 namespace deluge::dsp {
@@ -46,6 +47,10 @@ class ModelStackWithThreeMainThings;
 class Instrument : public Output {
 public:
 	Instrument(OutputType newType) : Output(newType) {}
+	bool setActiveClip(ModelStackWithTimelineCounter* modelStack,
+	                   PgmChangeSend maySendMIDIPGMs = PgmChangeSend::ONCE) override;
+	/// @brief What this instrument's active clip plays of its expression (its own set, its rows').
+	[[nodiscard]] deluge::players::ClipPlayer& clip_player() { return clipPlayer_; }
 	// This needs to be initialized / defaulted to "SYNTHS" or "KITS" (for those Instrument types). The constructor does
 	// not do this, partly because I don't want it doing memory allocation, and also because in many cases, the function
 	// creating the object hard-sets this anyway.
@@ -110,4 +115,7 @@ public:
 
 protected:
 	Clip* createNewClipForArrangementRecording(ModelStack* modelStack) final;
+
+private:
+	deluge::players::ClipPlayer clipPlayer_{*this};
 };

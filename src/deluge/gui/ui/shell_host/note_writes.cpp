@@ -382,7 +382,7 @@ private:
 	static Action* open_step(::InstrumentClip& clip) {
 		Action* step = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 		if (step != nullptr) {
-			step->updateYScrollClipViewAfter(&clip);
+			step->updateYScrollClipViewAfter(clip);
 		}
 		return step;
 	}

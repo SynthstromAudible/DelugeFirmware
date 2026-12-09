@@ -133,63 +133,63 @@ std::optional<uint32_t> named_clip(const ScaleChangeRequest& request) {
 
 /// Applies @p request. @return Error::NONE, or the error with nothing changed.
 Error apply_request(::Song& song, const ScaleChangeRequest& request, DetachedRowsSink* sink) {
-	return std::visit(Overloaded{
-	                      [&](const scale::SetScale& r) {
-		                      return song.setScaleNotes(r.target, sink) ? Error::NONE : Error::UNSPECIFIED;
-	                      },
-	                      [&](const scale::SetPresetScale& r) {
-		                      return song.setScale(r.scale, sink) != NO_SCALE ? Error::NONE : Error::UNSPECIFIED;
-	                      },
-	                      [&](const scale::CycleScale&) {
-		                      (void)song.cycleThroughScales(sink);
-		                      return Error::NONE;
-	                      },
-	                      [&](const scale::LearnUserScale&) {
-		                      const music::NoteSet notes = song.anchorsInScaleModeClips(song.project.scale.key);
-		                      return song.setScaleNotes(notes, sink) ? Error::NONE : Error::UNSPECIFIED;
-	                      },
-	                      [&](const scale::RotateMode& r) {
-		                      song.rotateMusicalMode(r.steps, 0, sink);
-		                      return Error::NONE;
-	                      },
-	                      [&](const scale::ChangeDegree& r) {
-		                      song.changeMusicalMode(r.y_visual_within_octave, r.by, sink);
-		                      return Error::NONE;
-	                      },
-	                      [&](const scale::ChangeRoot& r) {
-		                      InstrumentClip* keeping =
-		                          r.clip_keeping_scroll ? clip_with_id(song, r.clip_keeping_scroll->clip_id) : nullptr;
-		                      song.setRootNote(r.root, keeping);
-		                      return Error::NONE;
-	                      },
-	                      [&](const scale::EnterScaleMode& r) {
-		                      InstrumentClip* clip = clip_with_id(song, r.clip.clip_id);
-		                      if (clip == nullptr) {
-			                      return Error::BUG;
-		                      }
-		                      clip->inScaleMode = true;
-		                      song.setRootNoteForClipEnteringScaleMode(r.root, *clip);
-		                      return Error::NONE;
-	                      },
-	                      [&](const scale::Transpose& r) {
-		                      song.transposeAllScaleModeClips(r.amount, r.chromatic, sink);
-		                      return Error::NONE;
-	                      },
-	                      [&](const scale::NudgeRows& r) {
-		                      InstrumentClip* clip = clip_with_id(song, r.clip.clip_id);
-		                      if (clip == nullptr) {
-			                      return Error::BUG;
-		                      }
-		                      alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
-		                      ModelStackWithTimelineCounter* stack =
-		                          setupModelStackWithSong(memory, &song)->addTimelineCounter(clip);
-		                      const bool nudged = clip->nudgeNotesVertically(
-		                          r.direction, r.by_octave ? VerticalNudgeType::OCTAVE : VerticalNudgeType::ROW, stack,
-		                          sink != nullptr ? sink->rows_for(*clip) : nullptr);
-		                      return nudged ? Error::NONE : Error::UNSPECIFIED; // out of range: nothing changed
-	                      },
-	                  },
-	                  request);
+	return std::visit(
+	    Overloaded{
+	        [&](const scale::SetScale& r) {
+		        return song.setScaleNotes(r.target, sink) ? Error::NONE : Error::UNSPECIFIED;
+	        },
+	        [&](const scale::SetPresetScale& r) {
+		        return song.setScale(r.scale, sink) != deluge::music::NO_SCALE ? Error::NONE : Error::UNSPECIFIED;
+	        },
+	        [&](const scale::CycleScale&) {
+		        (void)song.cycleThroughScales(sink);
+		        return Error::NONE;
+	        },
+	        [&](const scale::LearnUserScale&) {
+		        const music::NoteSet notes = song.anchorsInScaleModeClips(song.project.scale.key);
+		        return song.setScaleNotes(notes, sink) ? Error::NONE : Error::UNSPECIFIED;
+	        },
+	        [&](const scale::RotateMode& r) {
+		        song.rotateMusicalMode(r.steps, 0, sink);
+		        return Error::NONE;
+	        },
+	        [&](const scale::ChangeDegree& r) {
+		        song.changeMusicalMode(r.y_visual_within_octave, r.by, sink);
+		        return Error::NONE;
+	        },
+	        [&](const scale::ChangeRoot& r) {
+		        InstrumentClip* keeping =
+		            r.clip_keeping_scroll ? clip_with_id(song, r.clip_keeping_scroll->clip_id) : nullptr;
+		        song.setRootNote(r.root, keeping);
+		        return Error::NONE;
+	        },
+	        [&](const scale::EnterScaleMode& r) {
+		        InstrumentClip* clip = clip_with_id(song, r.clip.clip_id);
+		        if (clip == nullptr) {
+			        return Error::BUG;
+		        }
+		        clip->inScaleMode = true;
+		        song.setRootNoteForClipEnteringScaleMode(r.root, *clip);
+		        return Error::NONE;
+	        },
+	        [&](const scale::Transpose& r) {
+		        song.transposeAllScaleModeClips(r.amount, r.chromatic, sink);
+		        return Error::NONE;
+	        },
+	        [&](const scale::NudgeRows& r) {
+		        InstrumentClip* clip = clip_with_id(song, r.clip.clip_id);
+		        if (clip == nullptr) {
+			        return Error::BUG;
+		        }
+		        alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		        ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, &song)->addTimelineCounter(clip);
+		        const bool nudged = clip->nudgeNotesVertically(
+		            r.direction, r.by_octave ? VerticalNudgeType::OCTAVE : VerticalNudgeType::ROW, stack,
+		            sink != nullptr ? sink->rows_for(*clip) : nullptr);
+		        return nudged ? Error::NONE : Error::UNSPECIFIED; // out of range: nothing changed
+	        },
+	    },
+	    request);
 }
 
 } // namespace

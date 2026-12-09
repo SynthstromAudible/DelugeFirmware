@@ -25,6 +25,7 @@
 #include "model/clip/clip.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/new_colour.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
@@ -162,7 +163,7 @@ bool new_track_for_instrument_clip(OutputType type, InstrumentClip& clip, bool c
 /// @brief A new clip's own state: a colour, stopped and unarmed; a bar long in the grid (and not playing), the
 ///        rows' zoomed width (at least a bar) otherwise; an audio clip's overdub cloning from the song's default.
 void setup_new_clip(Clip& clip) {
-	clip.setColourOffset(random(72));
+	clip.setColourOffset(new_clip_colour(*currentSong, clip));
 	clip.soloingInSessionMode = false;
 	clip.wasActiveBefore = false;
 	clip.isPendingOverdub = false;
@@ -394,7 +395,10 @@ std::expected<Clip*, EditRefusal> pending_overdub(Clip& source, int32_t index, O
 	// A source recording linearly (not tempoless) is armed to stop.
 	if (playbackHandler.isEitherClockActive() && source.getCurrentlyRecordingLinearly()
 	    && source.armState == ArmState::OFF) {
-		session.toggleClipStatus(&source, &index, false, kInternalButtonPressLatency);
+		// No pending overdub of its output exists (above), so the stop takes no clip out of the list: index holds
+		session.apply({.kind = playback::LaunchCommand::Kind::TOGGLE,
+		               .clip = project::ClipId{source.id()},
+		               .button_latency = kInternalButtonPressLatency});
 	}
 	Clip* overdub = currentSong->createPendingNextOverdubBelowClip(&source, index, nature);
 	if (overdub == nullptr) {

@@ -39,9 +39,9 @@ using real_fft_workloads::Direction;
 
 static_assert(!std::is_polymorphic_v<RealFft>);
 
-#if REAL_FFT_SHIPPING
-// built as the firmware builds float code, so its twiddle tables are the device's: the device's records
-constexpr const auto& kRecords = real_fft_records::kRecordsShipping;
+#if REAL_FFT_UNSAFE_MATH
+// built with unsafe-math float flags: the records made under them
+constexpr const auto& kRecords = real_fft_records::kRecordsUnsafeMath;
 #else
 using real_fft_records::kRecords;
 #endif

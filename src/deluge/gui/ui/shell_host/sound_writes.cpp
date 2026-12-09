@@ -77,7 +77,7 @@ public:
 		}
 		// A new sample range's end is unset until a file gives it one, as a runtime range starts; a wavetable range
 		// has no zone
-		const bool sample = instruments::classic::source_type(sound->state(), id) == OscType::SAMPLE;
+		const bool sample = instruments::classic::source_type(sound->state(), id) == OscType::Sample;
 		ranges.insert(
 		    ranges.begin() + at,
 		    synth::SourceRange{.top_note = top_note, .zone = {.end = sample ? instruments::classic::kUnsetEndPos : 0}});
@@ -121,7 +121,7 @@ public:
 
 	bool write_dx_patch(project::SlotAddress slot, const instruments::classic::DxPatchState& patch) override {
 		::Sound* sound = sound_at(slot);
-		if (sound == nullptr || sound->getSynthMode() != SynthMode::DX7) {
+		if (sound == nullptr || sound->getSynthMode() != SynthMode::Dx7) {
 			return false;
 		}
 		// The `SetDxPatch` Edit legacy's DX7 pages write through (`DxParam::setValue`,
@@ -133,7 +133,7 @@ public:
 	bool load_dx_program(project::SlotAddress slot, int32_t program) override {
 		::Sound* sound = sound_at(slot);
 		DX7Cartridge* bank = dxCartridgeBank();
-		if (sound == nullptr || bank == nullptr || sound->getSynthMode() != SynthMode::DX7 || program < 0
+		if (sound == nullptr || bank == nullptr || sound->getSynthMode() != SynthMode::Dx7 || program < 0
 		    || program >= bank->numPatches()) {
 			return false;
 		}
@@ -160,8 +160,8 @@ public:
 			const instruments::classic::SoundState& state = sound->state();
 			const auto id = static_cast<instruments::classic::SourceId>(source);
 			const std::vector<synth::SourceRange> held = instruments::classic::source_ranges(state, id);
-			if (!held.empty() && instruments::classic::synth_mode(state) != instruments::classic::SynthMode::FM
-			    && instruments::classic::source_type(state, id) == instruments::classic::OscType::SAMPLE) {
+			if (!held.empty() && instruments::classic::synth_mode(state) != instruments::classic::SynthMode::Fm
+			    && instruments::classic::source_type(state, id) == instruments::classic::OscType::Sample) {
 				std::vector<synth::SourceRange> ranges{held.begin(), held.end()};
 				const size_t r = in_range && *in_range < ranges.size() ? *in_range : 0;
 				ranges[r].tuning.transpose = static_cast<int16_t>(transpose);

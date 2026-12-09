@@ -27,6 +27,7 @@
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 
@@ -129,10 +130,10 @@ describe lane_target("a lane target", ${
 			ModelStackWithThreeMainThings* owner = setupModelStackWithThreeMainThingsButNoNoteRow(
 			    a, f.song, deluge::model::owner_of(*f.instrument), f.clip, &f.clip->paramManager);
 			ModelStackWithAutoParam* patched = owner->getPatchedAutoParamFromId(params::LOCAL_LPF_FREQ);
-			expect(int(bridge::target_of(*patched, std::nullopt).kind)).to_equal(int(params::Kind::PATCHED));
+			expect(int(bridge::target_of(*patched, std::nullopt).kind)).to_equal(int(params::Kind::Patched));
 			ModelStackWithAutoParam* unpatched = owner->getUnpatchedAutoParamFromId(params::UNPATCHED_STUTTER_RATE);
-			expect(int(unpatched->kind)).to_equal(int(params::Kind::UNPATCHED_SOUND), "the stack's own kind");
-			expect(int(bridge::target_of(*unpatched, std::nullopt).kind)).to_equal(int(params::Kind::UNPATCHED_SOUND));
+			expect(int(unpatched->kind)).to_equal(int(params::Kind::UnpatchedSound), "the stack's own kind");
+			expect(int(bridge::target_of(*unpatched, std::nullopt).kind)).to_equal(int(params::Kind::UnpatchedSound));
 			spec::make_current(nullptr);
 		});
 
@@ -174,7 +175,7 @@ describe lane_target("a lane target", ${
 			spec::SongFixture f = spec::make_synth_song();
 			spec::make_current(f.song);
 			const project::ParamAddress address = bridge::addressOf(
-			    project::OwnerId::instrument(*f.instrument->id()), params::Kind::PATCHED, params::LOCAL_LPF_FREQ,
+			    project::OwnerId::instrument(*f.instrument->id()), params::Kind::Patched, params::LOCAL_LPF_FREQ,
 			    f.clip->id());
 			alignas(ModelStackWithAutoParam) char a[MODEL_STACK_MAX_SIZE];
 			alignas(ModelStackWithAutoParam) char b[MODEL_STACK_MAX_SIZE];
@@ -193,7 +194,7 @@ describe lane_target("a lane target", ${
 			spec::SongFixture f = spec::make_synth_song();
 			spec::make_current(f.song);
 			const project::ParamAddress address =
-			    bridge::addressOf(project::OwnerId::song(), params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_VOLUME);
+			    bridge::addressOf(project::OwnerId::song(), params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME);
 			const std::optional<bridge::LaneTarget> lane = bridge::lane_at(*f.song, address);
 			expect(lane.has_value()).to_be_true();
 			if (lane) {
@@ -208,7 +209,7 @@ describe lane_target("a lane target", ${
 			spec::make_current(f.song);
 			auto* drum = spec::add_drum<SoundDrum>(f);
 			const project::ParamAddress address = bridge::addressOf(
-			    project::OwnerId::drum(*drum->id()), params::Kind::PATCHED, params::LOCAL_LPF_FREQ, f.clip->id());
+			    project::OwnerId::drum(*drum->id()), params::Kind::Patched, params::LOCAL_LPF_FREQ, f.clip->id());
 			alignas(ModelStackWithAutoParam) char a[MODEL_STACK_MAX_SIZE];
 			alignas(ModelStackWithAutoParam) char b[MODEL_STACK_MAX_SIZE];
 			const std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*f.song, address);
@@ -241,7 +242,7 @@ describe lane_target("a lane target", ${
 			spec::SongFixture f = spec::make_synth_song();
 			spec::make_current(f.song);
 			const project::ParamAddress address = bridge::addressOf(
-			    project::OwnerId::instrument(0xFFFF'FFF0U), params::Kind::PATCHED, params::LOCAL_LPF_FREQ,
+			    project::OwnerId::instrument(0xFFFF'FFF0U), params::Kind::Patched, params::LOCAL_LPF_FREQ,
 			    f.clip->id());
 			expect(bridge::lane_at(*f.song, address).has_value()).to_be_false();
 			spec::make_current(nullptr);
@@ -252,19 +253,19 @@ describe lane_target("a lane target", ${
 			spec::SongFixture f = spec::make_synth_song();
 			spec::make_current(f.song);
 			const project::ParamAddress address = bridge::addressOf(
-			    project::OwnerId::instrument(*f.instrument->id()), params::Kind::PATCHED, params::LOCAL_LPF_FREQ,
+			    project::OwnerId::instrument(*f.instrument->id()), params::Kind::Patched, params::LOCAL_LPF_FREQ,
 			    f.clip->id());
 			const std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*f.song, address);
 			expect(lane.has_value()).to_be_true();
 			if (lane) {
-				const int32_t before = lane->auto_param->getCurrentValue();
+				const int32_t before = deluge::players::shownValue(*lane->collection, lane->param_id);
 				AutoParamState state;
 				state.value = before + 1000;
 				state.base = before + 1000;
 				lane->auto_param->swapState(&state, *lane);
-				expect(lane->auto_param->getCurrentValue()).to_equal(before + 1000);
+				expect(deluge::players::shownValue(*lane->collection, lane->param_id)).to_equal(before + 1000);
 				lane->auto_param->swapState(&state, *lane);
-				expect(lane->auto_param->getCurrentValue()).to_equal(before);
+				expect(deluge::players::shownValue(*lane->collection, lane->param_id)).to_equal(before);
 			}
 			spec::make_current(nullptr);
 		});
@@ -278,25 +279,25 @@ describe lane_target("a lane target", ${
 			    deluge::synth::CableTarget::param(static_cast<uint8_t>(params::LOCAL_PITCH_ADJUST));
 			const project::ParamAddress address{.owner = project::OwnerId::drum(*drum->id()),
 			                                    .space = project::ParamSpace::ENGINE,
-			                                    .id = bridge::cable_depth(PatchSource::LFO_GLOBAL_1, pitch),
+			                                    .id = bridge::cable_depth(PatchSource::LfoGlobal1, pitch),
 			                                    .clip_id = f.clip->id()};
 			deluge::edits::Context ctx{*f.song, f.song->project};
-			deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::BIPOLAR};
+			deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::Bipolar};
 			expect(deluge::edits::apply(ctx, made)).to_equal(Error::NONE);
 			changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 			actionLogger.deleteAllLogs();
-			deluge::edits::SetCablePolarity flip{address, Polarity::UNIPOLAR};
+			deluge::edits::SetCablePolarity flip{address, Polarity::Unipolar};
 			expect(deluge::edits::apply(ctx, flip)).to_equal(Error::NONE);
 			PatchCableSet& set = *f.clip->getNoteRowForDrum(drum)->paramManager.getPatchCableSet();
-			const uint8_t index = set.getPatchCableIndex(PatchSource::LFO_GLOBAL_1, pitch);
+			const uint8_t index = set.getPatchCableIndex(PatchSource::LfoGlobal1, pitch);
 			expect(index).not_().to_equal(uint8_t{255});
 			if (index != 255) {
-				expect(set.patchCables[index].polarity).to_equal(Polarity::UNIPOLAR);
+				expect(set.patchCables[index].polarity).to_equal(Polarity::Unipolar);
 				expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
-				const uint8_t after = set.getPatchCableIndex(PatchSource::LFO_GLOBAL_1, pitch);
+				const uint8_t after = set.getPatchCableIndex(PatchSource::LfoGlobal1, pitch);
 				expect(after).not_().to_equal(uint8_t{255});
 				if (after != 255) {
-					expect(set.patchCables[after].polarity).to_equal(Polarity::BIPOLAR);
+					expect(set.patchCables[after].polarity).to_equal(Polarity::Bipolar);
 				}
 			}
 			actionLogger.deleteAllLogs();
@@ -315,7 +316,7 @@ describe lane_target("a lane target", ${
 			if (drum->id()) {
 				alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 				const project::ParamAddress address = bridge::addressOf(
-				    project::OwnerId::drum(*drum->id()), params::Kind::PATCHED, params::LOCAL_LPF_FREQ, f.clip->id());
+				    project::OwnerId::drum(*drum->id()), params::Kind::Patched, params::LOCAL_LPF_FREQ, f.clip->id());
 				ModelStackWithAutoParam* stack = bridge::paramStackExact(*f.song, address, memory);
 				expect(stack).not_().to_be_null();
 				if (stack != nullptr) {
@@ -370,7 +371,7 @@ describe lane_target("a lane target", ${
 			spec::make_current(f.song);
 			auto* drum = spec::add_drum<SoundDrum>(f);
 			const project::ParamAddress address = bridge::addressOf(
-			    project::OwnerId::drum(*drum->id()), params::Kind::PATCHED, params::LOCAL_LPF_FREQ, f.clip->id());
+			    project::OwnerId::drum(*drum->id()), params::Kind::Patched, params::LOCAL_LPF_FREQ, f.clip->id());
 			const std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*f.song, address);
 			expect(lane.has_value()).to_be_true();
 			if (lane && lane->note_row != nullptr) {

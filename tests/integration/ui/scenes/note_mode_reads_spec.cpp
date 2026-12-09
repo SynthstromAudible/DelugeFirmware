@@ -247,8 +247,7 @@ struct LegacyViewGuard {
 		ModelStackWithNoteRow* with_row =
 		    stack->addNoteRow(getCurrentInstrumentClip()->getNoteRowId(row, row_index), row);
 		(void)row->attemptNoteAdd(pos, length, /*velocity=*/80, probability, Iterance{},
-		                          std::to_underlying(deluge::project::FillMode::OFF), with_row,
-		                          /*action=*/nullptr);
+		                          std::to_underlying(deluge::project::FillMode::OFF), with_row);
 	}
 
 	/// @brief A note filling square (@p x, @p y) at the clip's zoom.

@@ -19,6 +19,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 
 ModMatrixHost::ModMatrixHost(Sound& sound, ParamManager& paramManager)
@@ -32,7 +33,7 @@ std::optional<size_t> ModMatrixHost::find(const deluge::synth::CableRecord& cabl
 CableEdit ModMatrixHost::finish(deluge::instruments::classic::CableDelta delta, deluge::project::DocAutoParam lane) {
 	delta.records_after = cables_.records();
 	if (const std::optional<size_t> i =
-	        find(delta.op == deluge::instruments::classic::CableDelta::Op::REMOVE ? delta.before : delta.after)) {
+	        find(delta.op == deluge::instruments::classic::CableDelta::Op::Remove ? delta.before : delta.after)) {
 		delta.index = static_cast<uint8_t>(*i);
 	}
 	return {std::move(delta), std::move(lane)};
@@ -85,23 +86,23 @@ void ModMatrixHost::apply(CableEdit& edit, TimeType time) {
 	using Op = deluge::instruments::classic::CableDelta::Op;
 	using deluge::instruments::classic::CableSide;
 	const deluge::instruments::classic::CableDelta& delta = edit.delta;
-	const CableSide side = time == AFTER ? CableSide::AFTER : CableSide::BEFORE;
+	const CableSide side = time == AFTER ? CableSide::After : CableSide::Before;
 	// A rerouted cable changes identity across the edit, so its depth is carried from one identity to the other; an
 	// added or removed one takes its depth with it while it is out of the clip.
-	const deluge::synth::CableRecord& leaving = side == CableSide::AFTER ? delta.before : delta.after;
-	const deluge::synth::CableRecord& arriving = side == CableSide::AFTER ? delta.after : delta.before;
-	if (delta.op == Op::REROUTE || !delta.present_at(side)) {
-		if (const std::optional<size_t> i = find(delta.op == Op::REROUTE ? leaving : delta.cable())) {
+	const deluge::synth::CableRecord& leaving = side == CableSide::After ? delta.before : delta.after;
+	const deluge::synth::CableRecord& arriving = side == CableSide::After ? delta.after : delta.before;
+	if (delta.op == Op::Reroute || !delta.present_at(side)) {
+		if (const std::optional<size_t> i = find(delta.op == Op::Reroute ? leaving : delta.cable())) {
 			edit.lane = *cables_.docForParam(static_cast<int32_t>(*i));
 		}
 	}
-	const bool restores = delta.op == Op::REROUTE || (delta.present_at(side) && delta.op != Op::SET_POLARITY);
-	const CableDepth restored{delta.op == Op::REROUTE ? arriving : delta.cable(), edit.lane};
-	cables_.replaceRecords(sound_, paramManager_, side == CableSide::AFTER ? delta.records_after : delta.records_before,
+	const bool restores = delta.op == Op::Reroute || (delta.present_at(side) && delta.op != Op::SetPolarity);
+	const CableDepth restored{delta.op == Op::Reroute ? arriving : delta.cable(), edit.lane};
+	cables_.replaceRecords(sound_, paramManager_, side == CableSide::After ? delta.records_after : delta.records_before,
 	                       restores ? &restored : nullptr);
 	// The param the cable goes to recomputes with its depth back (or gone).
 	sound_.recalculatePatchingToParam(delta.cable().target.param_index(), &paramManager_);
-	if (delta.op == Op::REROUTE) {
+	if (delta.op == Op::Reroute) {
 		sound_.recalculatePatchingToParam(delta.after.target.param_index(), &paramManager_);
 	}
 }
@@ -118,8 +119,8 @@ std::optional<CableEdit> ModMatrixHost::settleDepth(size_t index, bool clipActiv
 	if (index >= cables_.records().size()) {
 		return std::nullopt;
 	}
-	const bool holdsSomething =
-	    cables_.patchCables[index].param.containsSomething(*cables_.docForParam(static_cast<int32_t>(index)), 0);
+	const bool holdsSomething = deluge::players::containsSomething(
+	    cables_, PatchCableSet::getParamId(cables_.patchCables[index].destination, cables_.patchCables[index].from), 0);
 	if (!deluge::instruments::classic::settles(holdsSomething, clipActive)) {
 		return std::nullopt;
 	}

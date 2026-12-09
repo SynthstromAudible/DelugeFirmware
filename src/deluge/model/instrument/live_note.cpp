@@ -1,5 +1,6 @@
 #include "model/instrument/live_note.h"
 
+#include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
@@ -8,6 +9,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "modulation/automation/record_events.h"
 #include "modulation/params/param_manager.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
@@ -56,10 +58,19 @@ void release_expression(NoteRow* row) {
 	}
 }
 
+/// @brief Before a recorded note finds its row: what the render changed in the take is recorded (and a row it waited
+///        for made) first, where no gesture holds a step.
+void commit_take_before(bool record) {
+	if (record && !deluge::memory::onRenderTier() && currentSong != nullptr) {
+		deluge::modulation::commit_take(*currentSong);
+	}
+}
+
 } // namespace
 
 bool melodic_on(ModelStackWithTimelineCounter& stack, MelodicInstrument& instrument, int32_t note, const NoteOn& on,
                 bool record) {
+	commit_take_before(record);
 	auto* clip = static_cast<InstrumentClip*>(stack.getTimelineCounterAllowNull());
 	ModelStackWithNoteRow* with_row =
 	    clip != nullptr ? clip->getNoteRowForYNote(note, &stack) : stack.addNoteRow(0, nullptr);
@@ -108,6 +119,7 @@ bool melodic_on(ModelStackWithTimelineCounter& stack, MelodicInstrument& instrum
 
 void melodic_off(ModelStackWithTimelineCounter& stack, MelodicInstrument& instrument, int32_t note, int32_t velocity,
                  bool record) {
+	commit_take_before(record);
 	auto* clip = static_cast<InstrumentClip*>(stack.getTimelineCounterAllowNull());
 	ModelStackWithNoteRow* with_row =
 	    clip != nullptr ? clip->getNoteRowForYNote(note, &stack) : stack.addNoteRow(0, nullptr);
@@ -124,6 +136,7 @@ void melodic_off(ModelStackWithTimelineCounter& stack, MelodicInstrument& instru
 }
 
 bool drum_on(ModelStackWithTimelineCounter& stack, Kit& kit, Drum& drum, const NoteOn& on, bool record) {
+	commit_take_before(record);
 	auto* clip = static_cast<InstrumentClip*>(stack.getTimelineCounterAllowNull());
 
 	bool early = false;
@@ -170,6 +183,7 @@ bool drum_on(ModelStackWithTimelineCounter& stack, Kit& kit, Drum& drum, const N
 }
 
 void drum_off(ModelStackWithTimelineCounter& stack, Kit& kit, Drum& drum, int32_t velocity, bool record) {
+	commit_take_before(record);
 	auto* clip = static_cast<InstrumentClip*>(stack.getTimelineCounterAllowNull());
 	if (!drum.lane()) {
 		return;

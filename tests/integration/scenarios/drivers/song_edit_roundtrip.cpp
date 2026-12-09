@@ -6,7 +6,7 @@
 // This exercises the whole DOM-authoritative edit loop off-hardware — the piece the golden load->save harness
 // structurally cannot see (it never edits). We:
 //   1. load(original)                                             -> song + populated DOM store
-//   2. setUnpatchedValueDomFirst(store, p, SENTINEL, engineParam) -> write DOM store lane + reproject engine
+//   2. setUnpatchedValueDomFirst(store, p, SENTINEL)              -> write the DOM store lane
 //   3. save                                                       -> gen1
 //   4. load(gen1)                                                 -> reload
 //   5. require reloaded store[p] == SENTINEL AND reloaded engine[p] == SENTINEL
@@ -37,6 +37,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/audio_output.h"
@@ -60,6 +61,9 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/patch_cable_words.h"
+#include "processing/players/player_block.h"
+#include "processing/players/player_commands.h"
+#include "processing/players/playing_value.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/param_stores.h"
 #include "scenarios/drivers/tree_load.h"
@@ -291,12 +295,12 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 		sounds++;
 		probe = (probe != nullptr) ? probe : &sound;
 		const bool ringable = std::ranges::all_of(kSourceIds, [&](instruments::classic::SourceId id) {
-			return instruments::classic::source_type(d(), id) <= OscType::WAVETABLE;
+			return instruments::classic::source_type(d(), id) <= OscType::Wavetable;
 		});
-		if (modeProbe == nullptr && instruments::classic::synth_mode(d()) != SynthMode::FM && ringable) {
+		if (modeProbe == nullptr && instruments::classic::synth_mode(d()) != SynthMode::Fm && ringable) {
 			modeProbe = &sound;
 		}
-		if (fmProbe == nullptr && instruments::classic::synth_mode(d()) == SynthMode::FM) {
+		if (fmProbe == nullptr && instruments::classic::synth_mode(d()) == SynthMode::Fm) {
 			fmProbe = &sound;
 		}
 		if (sound.getTranspose() != instruments::classic::voicing(d()).master.transpose) {
@@ -386,7 +390,7 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 		          "osc2/oscillatorSync");
 		setThrough(sound, "osc2/oscillatorSync", before.engine.osc_sync ? "1" : "0");
 		const VoicePriority otherPriority =
-		    before.voicing.priority == VoicePriority::HIGH ? VoicePriority::LOW : VoicePriority::HIGH;
+		    before.voicing.priority == VoicePriority::High ? VoicePriority::Low : VoicePriority::High;
 		roundTrip(setThrough(sound, "voicePriority", std::to_string(std::to_underlying(otherPriority)))
 		              && sound.config().voicing.priority == otherPriority
 		              && static_cast<VoicePriority>(instruments::classic::voicing(d()).priority) == otherPriority,
@@ -403,7 +407,7 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 		          "osc2/retrigPhase");
 		setThrough(sound, "osc2/retrigPhase", phaseText(before.engine.osc_retrigger_phase[1]));
 		const deluge::synth::LfoState lfo = before.lfos[LFO2_ID];
-		const LFOType otherWave = lfo.shape == LFOType::SQUARE ? LFOType::SAW : LFOType::SQUARE;
+		const LFOType otherWave = lfo.shape == LFOType::Square ? LFOType::Saw : LFOType::Square;
 		roundTrip(setThrough(sound, "lfo2/type", instruments::classic::to_string(otherWave))
 		              && sound.config().lfos[LFO2_ID].shape == otherWave
 		              && static_cast<LFOType>(instruments::classic::lfo(d(), LFO2_ID).shape) == otherWave,
@@ -473,7 +477,7 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 		Sound& sound = *modeProbe;
 		const auto d = [&sound]() -> const instruments::classic::SoundState& { return *sound.state_; }; // read live
 		const SynthMode mode = sound.getSynthMode();
-		const SynthMode other = (mode == SynthMode::RINGMOD) ? SynthMode::SUBTRACTIVE : SynthMode::RINGMOD;
+		const SynthMode other = (mode == SynthMode::Ringmod) ? SynthMode::Subtractive : SynthMode::Ringmod;
 		const bool landed = setThrough(sound, "mode", instruments::classic::to_string(other));
 		if (!landed || sound.getSynthMode() != other
 		    || static_cast<SynthMode>(instruments::classic::synth_mode(d())) != other) {
@@ -618,19 +622,22 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 			}
 			return true;
 		};
-		// Each cable's store current_value must equal the engine cursor — the
-		// read sources the persisted scalar from the store (docForParam), not the engine.
+		// Each unautomated cable's store current_value must equal what plays — the
+		// read sources the persisted scalar from the store (docForParam), and what plays derives from it.
 		auto cableScalarOk = [](ParamManagerForTimeline& pm) {
 			PatchCableSet* pcs = pm.getPatchCableSet();
 			for (int32_t c = 0; c < pcs->numPatchCables; c++) {
-				if (pcs->docForParam(c)->current_value != pcs->patchCables[c].param.played()) {
+				const int32_t key =
+				    PatchCableSet::getParamId(pcs->patchCables[c].destination, pcs->patchCables[c].from);
+				const deluge::project::DocAutoParam* lane = pcs->docForParam(c);
+				if (lane->nodes.empty() && lane->current_value != deluge::players::shownValue(*pcs, key)) {
 					return false;
 				}
 			}
 			return true;
 		};
 		// The DOM-first read makes the store's current_value authoritative — it must
-		// equal the engine cursor for every param. On a no-id song (e.g. Sampling for audio) the post-load
+		// equal what plays for every unautomated param. On a no-id song (e.g. Sampling for audio) the post-load
 		// engine-seed is skipped, so the store scalar comes ONLY from the read, isolating read-authority; on
 		// id songs it also guards the store<->engine consistency the seed/relocate must preserve.
 		auto scalarOkSet = [](ParamSet* s) {
@@ -639,7 +646,10 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 			}
 			for (int32_t p = 0; p < s->getNumParams(); p++) {
 				const deluge::project::DocAutoParam* lane = s->findDocParamForKey(p);
-				if (lane == nullptr || lane->current_value != s->params[p].played()) {
+				// The scalar is what plays where the lane has no nodes (a bound set's player's, else the model's); an
+				// automated lane plays its nodes at the clip's position instead
+				if (lane == nullptr
+				    || (lane->nodes.empty() && lane->current_value != deluge::players::shownValue(*s, p))) {
 					return false;
 				}
 			}
@@ -734,7 +744,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 							midiIdSeen++;
 							deluge::project::ParamAddress addr =
 							    deluge::bridge::addressOf(deluge::project::OwnerId::clip(clip->id()),
-							                              params::Kind::MIDI, midi->params[i].cc, std::nullopt);
+							                              params::Kind::Midi, midi->params[i].cc, std::nullopt);
 							midiIdOk += (song->project.resolveParam(addr) == midi->docForParam(i)) ? 1 : 0;
 						}
 					}
@@ -800,7 +810,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 		auto setScalarOk = [](ParamManagerForTimeline& pm) {
 			auto ok = [](ParamSet* s) {
 				for (int32_t p = 0; p < s->getNumParams(); p++) {
-					if (s->docForParam(p)->current_value != s->params[p].played()) {
+					if (s->docForParam(p)->current_value != deluge::players::shownValue(*s, p)) {
 						return false;
 					}
 				}
@@ -811,7 +821,9 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 		auto cableScalarOk = [](ParamManagerForTimeline& pm) {
 			PatchCableSet* pcs = pm.getPatchCableSet();
 			for (int32_t c = 0; c < pcs->numPatchCables; c++) {
-				if (pcs->docForParam(c)->current_value != pcs->patchCables[c].param.played()) {
+				if (pcs->docForParam(c)->current_value
+				    != deluge::players::shownValue(
+				        *pcs, PatchCableSet::getParamId(pcs->patchCables[c].destination, pcs->patchCables[c].from))) {
 					return false;
 				}
 			}
@@ -869,21 +881,32 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 	// Reproject the store into the engine (+ refresh automation summary flags) so save serializes the edits.
 	deluge::bridge::fromDocParamManager(song->project.master_params, song->paramManager);
 
-	// The edits must be visible in the engine immediately.
-	AutoParam& engVal = song->paramManager.getUnpatchedParamSet()->params[pVal];
-	AutoParam& engAuto = song->paramManager.getUnpatchedParamSet()->params[pAuto];
-	if (engVal.played() != kSentinel
-	    || song->paramManager.getUnpatchedParamSet()->docForParam(pAuto)->nodes.size() != 2) {
-		std::fprintf(io.err, "EDIT DID NOT LAND engVal=%d autoNodes=%zu\n", engVal.played(),
-		             song->paramManager.getUnpatchedParamSet()->docForParam(pAuto)->nodes.size());
+	// The edits must reach what plays: the song's track player, bound at a block, plays the edited value.
+	UnpatchedParamSet& songUnpatched = *song->paramManager.getUnpatchedParamSet();
+	deluge::modulation::markLanesChanged(songUnpatched); // published, as the app loop publishes after a job
+	deluge::modulation::publishDirtyLanes(true);
+	{
+		AudioExcludedSection section;
+		deluge::players::playBlock(*song);
+	}
+	const int32_t engVal = deluge::players::shownValue(songUnpatched, pVal);
+	if (!song->track_player().plays(song->paramManager) || engVal != kSentinel
+	    || songUnpatched.docForParam(pAuto)->nodes.size() != 2) {
+		std::fprintf(io.err, "EDIT DID NOT LAND bound=%d engVal=%d autoNodes=%zu\n",
+		             static_cast<int>(song->track_player().plays(song->paramManager)), engVal,
+		             songUnpatched.docForParam(pAuto)->nodes.size());
 		return 3;
 	}
 
-	// DIVERGE the engine scalar from the store scalar for pVal, so that persistence PROVES the
-	// song-global save read the STORE (the song's global-effectable block, holding kSentinel) — NOT the engine
-	// cursor. If save still projected the engine, the file would carry this distinct value and the reload assert
-	// below (reloaded store == engine == kSentinel) would fail.
-	engVal.setPlayed(0x0BADF00D);
+	// DIVERGE what plays from the store for pVal, so that persistence PROVES the song-global save read the STORE (the
+	// song's global-effectable block, holding kSentinel), not what plays. If save projected what plays, the file would
+	// carry this distinct value and the reload assert below (reloaded store == kSentinel) would fail.
+	constexpr int32_t kPlaying = 0x0BADF00D;
+	deluge::players::postPlayed(songUnpatched, pVal, deluge::players::PlayerCommand::Kind::TEMPORARY, kPlaying);
+	if (deluge::players::shownValue(songUnpatched, pVal) != kPlaying) {
+		std::fprintf(io.err, "DIVERGE DID NOT TAKE: plays %d\n", deluge::players::shownValue(songUnpatched, pVal));
+		return 3;
+	}
 
 	// Session macros name their clip and output by id: aim two at the last session clip and the first output, and
 	// require that they name the same clip and output after the reload.
@@ -1297,7 +1320,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 			for (int32_t c = 0; c < pcs->numPatchCables; c++) {
 				int32_t packedId = PatchCableSet::getParamId(pcs->patchCables[c].destination, pcs->patchCables[c].from);
 				deluge::project::ParamAddress addr =
-				    deluge::bridge::addressOf(owner, deluge::modulation::params::Kind::PATCH_CABLE, packedId, clipId);
+				    deluge::bridge::addressOf(owner, deluge::modulation::params::Kind::PatchCable, packedId, clipId);
 				if (reloaded->project.resolveParam(addr) != pcs->docForParam(c)) {
 					misOwned = true;
 					return;
@@ -1374,7 +1397,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 					int32_t cc = midi->params[i].cc;
 					deluge::project::ParamAddress addr =
 					    deluge::bridge::addressOf(deluge::project::OwnerId::clip(*clipId),
-					                              deluge::modulation::params::Kind::MIDI, cc, std::nullopt);
+					                              deluge::modulation::params::Kind::Midi, cc, std::nullopt);
 					if (reloaded->project.resolveParam(addr) != midi->docForParam(i)) {
 						std::fprintf(io.err, "S4c FAIL: MIDI doc() != bound store (mis-keyed cc)\n");
 						return 3;
@@ -1545,7 +1568,7 @@ opsChecked:;
 	}
 	deluge::project::DocParamSet& rstore = *unpatchedStore(reloaded->project.master_params);
 	int32_t storeVal = rstore.params[pVal].current_value;
-	int32_t engineVal = reloaded->paramManager.getUnpatchedParamSet()->params[pVal].played();
+	int32_t engineVal = deluge::players::shownValue(*reloaded->paramManager.getUnpatchedParamSet(), pVal);
 
 	const auto& storeNodes = rstore.params[pAuto].nodes;
 	const auto& engNodes = reloaded->paramManager.getUnpatchedParamSet()->docForParam(pAuto)->nodes;

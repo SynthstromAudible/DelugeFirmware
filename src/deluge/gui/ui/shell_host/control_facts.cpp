@@ -1,4 +1,5 @@
 #include "gui/ui/shell_host/shell_host.h"
+#include "processing/players/playing_value.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/views/view.h"
@@ -150,8 +151,10 @@ std::optional<int32_t> HostControlFacts::param_value(const deluge::project::Para
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* stack = deluge::bridge::paramStackFollowingTake(*currentSong, address, memory);
 	// A param the owner does not hold yet (a cable not made) comes back as a stack with no lane.
-	return stack != nullptr && stack->autoParam != nullptr ? std::optional{stack->autoParam->getCurrentValue()}
-	                                                       : std::nullopt;
+	if (stack == nullptr || stack->autoParam == nullptr) {
+		return std::nullopt;
+	}
+	return deluge::players::shownValue(*stack); // what plays now: the player's, where one plays the lane
 }
 
 bool HostControlFacts::param_automated(const deluge::project::ParamAddress& address) const {
@@ -173,8 +176,10 @@ std::optional<int32_t> HostControlFacts::clip_param_value(const deluge::project:
 	if (stack == nullptr || stack->autoParam == nullptr) {
 		return std::nullopt;
 	}
-	return pos ? stack->autoParam->getValuePossiblyAtPos(static_cast<int32_t>(*pos), stack)
-	           : stack->autoParam->getCurrentValue();
+	if (pos) {
+		return deluge::players::valuePossiblyAtPos(*stack, static_cast<int32_t>(*pos));
+	}
+	return deluge::players::shownValue(*stack);
 }
 
 std::span<const deluge::ui::controls::PlayingOutput> HostControlFacts::playing_outputs() const {
@@ -188,17 +193,17 @@ std::span<const deluge::ui::controls::PlayingOutput> HostControlFacts::playing_o
 		if (active == nullptr || !output->id()) {
 			continue;
 		}
-		Kind kind = Kind::OTHER;
+		Kind kind = Kind::Other;
 		deluge::project::OwnerId param_owner = deluge::project::OwnerId::instrument(*output->id());
 		switch (output->type) {
 		case OutputType::SYNTH:
-			kind = Kind::SYNTH;
+			kind = Kind::Synth;
 			break;
 		case OutputType::KIT:
-			kind = Kind::KIT;
+			kind = Kind::Kit;
 			break;
 		case OutputType::AUDIO:
-			kind = Kind::AUDIO;
+			kind = Kind::Audio;
 			param_owner = deluge::project::OwnerId::clip(active->id());
 			break;
 		default:

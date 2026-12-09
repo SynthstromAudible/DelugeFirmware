@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "plugin/types/cull_kind.h"
 #include "plugin/types/voice_priority.h"
 #include "synth/voice/voice_clock.h"
 
@@ -33,12 +34,8 @@
 
 namespace deluge::synth {
 
-/// @brief How the host's cull takes the voice an instrument rates highest.
-enum class CullKind : uint8_t {
-	IMMEDIATE,    ///< Stopped within the block; may click.
-	FAST_RELEASE, ///< Released at a given increment.
-	SPEED_UP,     ///< Released, or its release sped up.
-};
+/// @brief How the host's cull takes the voice an instrument rates highest (the plugin types' word).
+using plugin::CullKind;
 
 /// @brief What a note-on or note-off reads of its sound as the note arrives, beside its voices.
 struct NoteFacts {
@@ -48,7 +45,7 @@ struct NoteFacts {
 	/// As note_tails_allowed, but a one-shot sample with a loop end counts as sustaining
 	bool note_tails_counting_loops{};
 	bool arpeggiating{}; ///< The sound's arpeggiator is on
-	/// A released note falls back to one still held: LEGATO or MONO, not a drum, and note_tails_counting_loops
+	/// A released note falls back to one still held: Legato or Mono, not a drum, and note_tails_counting_loops
 	bool falls_back{};
 	bool operator==(const NoteFacts&) const = default; ///< Field by field
 };
@@ -92,7 +89,7 @@ concept voice_host = requires(H& host, H::Slot& slot, H::Context context, uint32
 /// files kept; renew() rebuilds a voice in place for a steal; cycles() is the counter the admit cost is read from;
 /// note_started() follows the kernel's note-on (the parameter dump); steal_increment() is the voice-limit steal's
 /// fade; timed() runs a note-on inside the host's bench bracket; prepare_release() builds a note-off's release, the
-/// voice marked as let go; note_released() follows the kernel's note-off; last_note() takes a LEGATO fall-back's note,
+/// voice marked as let go; note_released() follows the kernel's note-off; last_note() takes a Legato fall-back's note,
 /// for the next glide.
 template <class H>
 concept note_host = requires(H& host, H::Slot& slot, H::Context context, const H::Event& event, uint32_t length,

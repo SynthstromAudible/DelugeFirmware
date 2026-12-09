@@ -16,6 +16,7 @@
  */
 
 #include "processing/audio_output.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
@@ -29,6 +30,7 @@
 #include "model/fx/chain_codec.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_reads.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/song/song.h"
@@ -37,6 +39,7 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "project/audio_input.h"
 #include "project/doc_output.h" // complete DocOutput type for the identity record
 #include "storage/audio/audio_file.h"
@@ -181,20 +184,23 @@ void AudioOutput::renderOutput(ModelStack* modelStack, std::span<StereoSample> o
 
 	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(activeClip);
 
-	channel_.render(modelStackWithTimelineCounter, *paramManager, output,
+	const deluge::players::ManagerReads managerReads{*paramManager};
+	channel_.render(modelStackWithTimelineCounter, track_reads(managerReads), *paramManager, output,
 	                {.reverb_buffer = reverbBuffer,
 	                 .reverb_amount_adjust = reverbAmountAdjust,
 	                 .side_chain_hit_pending = sideChainHitPending,
 	                 .should_limit_delay_feedback = shouldLimitDelayFeedback,
 	                 .is_clip_active = isClipActive,
 	                 .output_type = OutputType::AUDIO,
-	                 .recorder = recorder,
-	                 .tick_owner = this},
+	                 .recorder = recorder},
 	                [&](const deluge::model::ContentBlock& c) {
 		                return renderContent(modelStackWithTimelineCounter, c.buffer, nullptr, c.reverb_buffer,
 		                                     *c.adjustments, c.side_chain_hit_pending, c.should_limit_delay_feedback,
 		                                     c.is_clip_active, deluge::dsp::q<30>(0.125), deluge::dsp::q<30>(0.125));
 	                });
+	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
+		track_player().tick_samples(static_cast<int32_t>(output.size()));
+	}
 }
 
 void AudioOutput::resetEnvelope() {
@@ -254,7 +260,7 @@ renderEnvelope:
 			    halve_floor(envelope.render_audio_clip(render.size(), attack, 8388608, deluge::dsp::Q<31>::max(), 0)),
 			    deluge::dsp::q<31>(0.5));
 
-			if (envelope.stage() >= Envelope::Stage::OFF) {
+			if (envelope.stage() >= Envelope::Stage::Off) {
 				if (activeAudioClip.doingLateStart) {
 					resetEnvelope();
 					goto renderEnvelope;
@@ -404,7 +410,11 @@ void AudioOutput::cutAllSound() {
 }
 
 deluge::model::ReverbCandidate AudioOutput::reverbCandidate(deluge::model::ReverbCandidate best) {
-	return activeClip ? channel_.reverbCandidate(best, activeClip->paramManager) : best;
+	if (activeClip == nullptr) {
+		return best;
+	}
+	const deluge::players::ManagerReads managerReads{activeClip->paramManager};
+	return channel_.reverbCandidate(best, track_reads(managerReads));
 }
 
 // Unlike for Instruments, AudioOutputs will only be written as part of a Song, so clipForSavingOutputOnly will always
@@ -438,7 +448,7 @@ bool AudioOutput::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputO
 	// If no activeClip, that means no Clip has this Instrument, so there should be a backedUpParamManager that we
 	// should use / save
 	if (!activeClip) {
-		paramManager = song->live.param_backup.getPreferablyWithClip(this, NULL);
+		paramManager = deluge::bridge::held_params(this, NULL);
 	}
 
 	deluge::model::writeEffectTags(writer, *effectsOwner(), paramManager, true, song, ownControlsAddress());
@@ -499,14 +509,14 @@ Error AudioOutput::readFromFile(Deserializer& reader, Song* song, Clip* clip, in
 	deluge::model::readEffectsFromElement(*effectsOwner(), *element, song->getInputTickMagnitude());
 
 	if (paramManager.containsAnyMainParamCollections()) {
-		song->live.param_backup.backUp(this, NULL, &paramManager);
+		deluge::bridge::hold_params(this, NULL, &paramManager);
 	}
 
 	return Error::NONE;
 }
 
 void AudioOutput::deleteBackedUpParamManagers(Song* song) {
-	song->live.param_backup.deleteFor(this);
+	deluge::bridge::drop_held_params(this);
 }
 
 Clip* AudioOutput::createNewClipForArrangementRecording(ModelStack* modelStack) {
@@ -549,10 +559,19 @@ bool AudioOutput::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmCh
 	bool clipChanged = Output::setActiveClip(modelStack, maySendMIDIPGMs);
 
 	if (clipChanged) {
-		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+		bindPlayer();
 	}
 
 	return clipChanged;
+}
+
+void AudioOutput::bindPlayer() {
+	auto* sets = activeClip != nullptr
+	                 ? &activeClip->paramManager
+	                 : static_cast<ParamManagerForTimeline*>(deluge::bridge::held_params(*this, nullptr));
+	deluge::players::bindTo(track_player(), sets, activeClip != nullptr,
+	                        deluge::players::positionOf(activeClip, nullptr));
+	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 }
 
 bool AudioOutput::isSkippingRendering() {

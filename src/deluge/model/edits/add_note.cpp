@@ -25,9 +25,8 @@ std::expected<Inverse, Error> AddNote::apply(Context& ctx) {
 	if (stack == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	NoteRecordsByEdit quiet; // the snapshot above restores the notes; automation still records into ctx.step
 	NoteRow* row = target->row;
-	added_ = row->attemptNoteAdd(pos_, length_, velocity_, probability_, iterance_, fill_, stack, ctx.step) != 0;
+	added_ = row->attemptNoteAdd(pos_, length_, velocity_, probability_, iterance_, fill_, stack) != 0;
 	return inverse;
 }
 

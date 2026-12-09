@@ -208,20 +208,20 @@ void set_engine(SoundState& state, SynthMode mode) {
 		return;
 	}
 	// FM and the DX7 each enter from a dual-source engine and leave to one: between the two, through subtractive
-	const bool dual_to = mode != SynthMode::FM && mode != SynthMode::DX7;
-	if (from == SynthMode::FM) {
-		leave_fm(state, dual_to ? mode : SynthMode::SUBTRACTIVE);
+	const bool dual_to = mode != SynthMode::Fm && mode != SynthMode::Dx7;
+	if (from == SynthMode::Fm) {
+		leave_fm(state, dual_to ? mode : SynthMode::Subtractive);
 	}
-	else if (from == SynthMode::DX7) {
-		leave_dx7(state, dual_to ? mode : SynthMode::SUBTRACTIVE);
+	else if (from == SynthMode::Dx7) {
+		leave_dx7(state, dual_to ? mode : SynthMode::Subtractive);
 	}
 	else if (dual_to) {
 		play_dual(state.plays, mode, std::move(*dual_of(state.plays)));
 	}
-	if (mode == SynthMode::FM) {
+	if (mode == SynthMode::Fm) {
 		enter_fm(state);
 	}
-	else if (mode == SynthMode::DX7) {
+	else if (mode == SynthMode::Dx7) {
 		enter_dx7(state);
 	}
 }

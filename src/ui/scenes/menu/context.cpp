@@ -314,19 +314,19 @@ MenuContext context_for(const project::Song& model, const bind::Ports* ports, co
 		using Instrument = deluge::plugin::SettingContext::Instrument;
 		switch (view.kind) {
 		case TrackKind::SYNTH:
-			ctx.addresses.instrument = Instrument::SYNTH;
+			ctx.addresses.instrument = Instrument::Synth;
 			break;
 		case TrackKind::KIT:
-			ctx.addresses.instrument = Instrument::KIT;
+			ctx.addresses.instrument = Instrument::Kit;
 			break;
 		case TrackKind::MIDI_OUT:
-			ctx.addresses.instrument = Instrument::MIDI;
+			ctx.addresses.instrument = Instrument::Midi;
 			break;
 		case TrackKind::CV:
-			ctx.addresses.instrument = Instrument::CV;
+			ctx.addresses.instrument = Instrument::Cv;
 			break;
 		case TrackKind::AUDIO:
-			ctx.addresses.instrument = Instrument::AUDIO;
+			ctx.addresses.instrument = Instrument::Audio;
 			break;
 		}
 		if (ctx.is_drum && view.selected_row) {
@@ -343,9 +343,15 @@ MenuContext context_for(const project::Song& model, const bind::Ports* ports, co
 	// The chain an effect target edits when no sound is: the whole kit's, an audio track's or the master's.
 	if (ctx.resolved && !ctx.addresses.slot && chain) {
 		ctx.addresses.chain = chain;
-		ctx.addresses.chain_owner = ctx.is_song_view    ? bind::ChainOwner::SONG
-		                            : ctx.is_audio_clip ? bind::ChainOwner::AUDIO_TRACK
-		                                                : bind::ChainOwner::KIT;
+		if (ctx.is_song_view) {
+			ctx.addresses.chain_owner = bind::ChainOwner::Song;
+		}
+		else if (ctx.is_audio_clip) {
+			ctx.addresses.chain_owner = bind::ChainOwner::AudioTrack;
+		}
+		else {
+			ctx.addresses.chain_owner = bind::ChainOwner::Kit;
+		}
 	}
 
 	return ctx;

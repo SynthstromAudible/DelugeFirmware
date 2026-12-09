@@ -409,11 +409,11 @@ inline void ReferenceInputBuffer::give_input(int32_t num_samples, const Referenc
 
 		int32_t this_sample_read;
 
-		if (channel == InputChannel::LEFT) {
+		if (channel == InputChannel::Left) {
 			this_sample_read = input_read_pos[0] >> 2;
 			raw_buffer[num_raw_samples_processed & (kInputRawBufferSize - 1)] = input_read_pos[0];
 		}
-		else if (channel == InputChannel::RIGHT) {
+		else if (channel == InputChannel::Right) {
 			this_sample_read = input_read_pos[1] >> 2;
 			raw_buffer[num_raw_samples_processed & (kInputRawBufferSize - 1)] = input_read_pos[1];
 		}
@@ -639,7 +639,7 @@ inline void ReferencePlayHead::fill_interpolation_buffer(ReferenceInputBuffer* l
 
 inline ReferenceLivePitchShifter::ReferenceLivePitchShifter(InputChannel new_channel, int32_t phase_increment) {
 	channel = new_channel;
-	num_channels = (new_channel == InputChannel::STEREO) ? 2 : 1;
+	num_channels = (new_channel == InputChannel::Stereo) ? 2 : 1;
 
 	if (phase_increment < kMaxSampleValue) {
 		next_crossfade_length = samples_til_hop_end = kInterpolationMaxNumSamples * 2;

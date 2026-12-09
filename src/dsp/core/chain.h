@@ -579,6 +579,12 @@ struct Chain
       detail::ChainPrepare<(detail::declares_prepare<Ks> || ...), typename detail::ChainTypes<Ks...>::Over, Ks...>,
       detail::ChainRuns<(runs_kernel<Ks> || ...), typename detail::ChainTypes<Ks...>::Over, Ks...>,
       detail::ChainReset<(detail::declares_reset<Ks> || ...), Ks...> {
+	static_assert((!stereo_output_kernel<Ks> && ...),
+	              "Chain does not take stereo-output kernels: a part's two outputs have no next part to feed");
+	static_assert((!has_memory<Ks> && ...), "Chain does not take kernels with Memory: the chain has no set_memory");
+	static_assert((!requires { typename Ks::template BlockT<f32>; } && ...),
+	              "Chain does not take kernels whose Block is written over V: its Block is one per part");
+
 private:
 	/// @brief The chain's mode types, Coefficients and value forms.
 	using Types = detail::ChainTypes<Ks...>;

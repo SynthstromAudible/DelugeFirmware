@@ -58,15 +58,15 @@ std::string parked_reached(descriptor_cases::Where where, deluge::instruments::c
 // clang-format off
 describe engine_params_menu("a sound's menu, by the params its engine owns", $ {
 	it("reaches no oscillator engine param in DX7 mode", _ {
-		expect(parked_reached(descriptor_cases::Where::SYNTH_DX7, deluge::instruments::classic::SynthMode::DX7))
+		expect(parked_reached(descriptor_cases::Where::SYNTH_DX7, deluge::instruments::classic::SynthMode::Dx7))
 		    .to_equal(std::string{});
 	});
 	it("reaches none of the DX7's params in the oscillator engines' modes", _ {
-		expect(parked_reached(descriptor_cases::Where::SYNTH, deluge::instruments::classic::SynthMode::SUBTRACTIVE))
+		expect(parked_reached(descriptor_cases::Where::SYNTH, deluge::instruments::classic::SynthMode::Subtractive))
 		    .to_equal(std::string{});
-		expect(parked_reached(descriptor_cases::Where::SYNTH_FM, deluge::instruments::classic::SynthMode::FM))
+		expect(parked_reached(descriptor_cases::Where::SYNTH_FM, deluge::instruments::classic::SynthMode::Fm))
 		    .to_equal(std::string{});
-		expect(parked_reached(descriptor_cases::Where::SYNTH_RINGMOD, deluge::instruments::classic::SynthMode::RINGMOD))
+		expect(parked_reached(descriptor_cases::Where::SYNTH_RINGMOD, deluge::instruments::classic::SynthMode::Ringmod))
 		    .to_equal(std::string{});
 	});
 });

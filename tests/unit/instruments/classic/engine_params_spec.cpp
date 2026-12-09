@@ -11,7 +11,7 @@ using deluge::plugin::ParamId;
 
 namespace {
 
-constexpr std::array kModes{SynthMode::SUBTRACTIVE, SynthMode::RINGMOD, SynthMode::FM, SynthMode::DX7};
+constexpr std::array kModes{SynthMode::Subtractive, SynthMode::Ringmod, SynthMode::Fm, SynthMode::Dx7};
 
 /// What the voice's DX7 controls read (synth/voice/voice.cpp `dx7_controls`), and the source-activity rules read in
 /// DX7 mode: the DX7's own params and the first envelope's attack.
@@ -54,15 +54,15 @@ bool owned(ParamId id) {
 describe engine_params("which engine owns each of the Deluge instrument's params", ${
 	it("keeps every param the DX7 reads live in DX7 mode, and none of the oscillator engines'", _ {
 		for (const ParamId id : kDx7Reads) {
-			expect(param_is_live(SynthMode::DX7, id)).to_equal(true);
+			expect(param_is_live(SynthMode::Dx7, id)).to_equal(true);
 		}
 		for (const ParamId id : kOscillatorEngineParams) {
-			expect(param_is_live(SynthMode::DX7, id)).to_equal(false);
+			expect(param_is_live(SynthMode::Dx7, id)).to_equal(false);
 		}
 	});
 
 	it("keeps every param the oscillator engines read live in their modes, and none of the DX7's", _ {
-		for (const SynthMode mode : {SynthMode::SUBTRACTIVE, SynthMode::RINGMOD, SynthMode::FM}) {
+		for (const SynthMode mode : {SynthMode::Subtractive, SynthMode::Ringmod, SynthMode::Fm}) {
 			for (const ParamId id : kOscillatorReads) {
 				expect(param_is_live(mode, id)).to_equal(true);
 			}
@@ -76,8 +76,8 @@ describe engine_params("which engine owns each of the Deluge instrument's params
 		for (const deluge::plugin::ParamInfo& row : kParams) {
 			const bool oscillator = std::ranges::find(kPinnedOscillatorIds, row.id.value) != kPinnedOscillatorIds.end();
 			const bool dx7 = std::ranges::find(kPinnedDx7Ids, row.id.value) != kPinnedDx7Ids.end();
-			expect(std::string{row.file_name} + (param_is_live(SynthMode::FM, row.id) ? " fm" : " -")
-			       + (param_is_live(SynthMode::DX7, row.id) ? " dx7" : " -"))
+			expect(std::string{row.file_name} + (param_is_live(SynthMode::Fm, row.id) ? " fm" : " -")
+			       + (param_is_live(SynthMode::Dx7, row.id) ? " dx7" : " -"))
 			    .to_equal(std::string{row.file_name} + (dx7 ? " -" : " fm") + (oscillator ? " -" : " dx7"));
 		}
 	});
@@ -94,25 +94,25 @@ describe engine_params("which engine owns each of the Deluge instrument's params
 	});
 
 	it("names a parked oscillator A volume, pulse width or pitch by the DX7's own in DX7 mode, and back", _ {
-		expect(playing_param(SynthMode::DX7, param::kOscAVolume)->value).to_equal(param::kDx7Level.value);
-		expect(playing_param(SynthMode::DX7, param::kOscAPhaseWidth)->value).to_equal(param::kDx7AmpMod.value);
-		expect(playing_param(SynthMode::DX7, param::kOscAPitch)->value).to_equal(param::kDx7Pitch.value);
-		expect(playing_param(SynthMode::DX7, param::kOscBVolume).has_value()).to_equal(false);
-		expect(playing_param(SynthMode::SUBTRACTIVE, param::kDx7Level)->value).to_equal(param::kOscAVolume.value);
-		expect(playing_param(SynthMode::SUBTRACTIVE, param::kOscAVolume)->value).to_equal(param::kOscAVolume.value);
-		const ParamId on_osc = *cable_depth_id(PatchSource::LFO_GLOBAL_1, param::kOscAVolume);
-		expect(playing_target(SynthMode::DX7, on_osc)->value)
-		    .to_equal(cable_depth_id(PatchSource::LFO_GLOBAL_1, param::kDx7Level)->value);
+		expect(playing_param(SynthMode::Dx7, param::kOscAVolume)->value).to_equal(param::kDx7Level.value);
+		expect(playing_param(SynthMode::Dx7, param::kOscAPhaseWidth)->value).to_equal(param::kDx7AmpMod.value);
+		expect(playing_param(SynthMode::Dx7, param::kOscAPitch)->value).to_equal(param::kDx7Pitch.value);
+		expect(playing_param(SynthMode::Dx7, param::kOscBVolume).has_value()).to_equal(false);
+		expect(playing_param(SynthMode::Subtractive, param::kDx7Level)->value).to_equal(param::kOscAVolume.value);
+		expect(playing_param(SynthMode::Subtractive, param::kOscAVolume)->value).to_equal(param::kOscAVolume.value);
+		const ParamId on_osc = *cable_depth_id(PatchSource::LfoGlobal1, param::kOscAVolume);
+		expect(playing_target(SynthMode::Dx7, on_osc)->value)
+		    .to_equal(cable_depth_id(PatchSource::LfoGlobal1, param::kDx7Level)->value);
 	});
 
 	it("keeps a cable's depth live while the param it roots at is", _ {
-		const ParamId on_osc = *cable_depth_id(PatchSource::LFO_GLOBAL_1, param::kOscAVolume);
-		const ParamId on_dx7 = *cable_depth_id(PatchSource::ENVELOPE_1, *cable_depth_id(PatchSource::LFO_GLOBAL_1,
+		const ParamId on_osc = *cable_depth_id(PatchSource::LfoGlobal1, param::kOscAVolume);
+		const ParamId on_dx7 = *cable_depth_id(PatchSource::Envelope1, *cable_depth_id(PatchSource::LfoGlobal1,
 		                                                                                param::kDx7Level));
-		expect(target_is_live(SynthMode::DX7, on_osc)).to_equal(false);
-		expect(target_is_live(SynthMode::DX7, on_dx7)).to_equal(true);
-		expect(target_is_live(SynthMode::FM, on_osc)).to_equal(true);
-		expect(target_is_live(SynthMode::FM, on_dx7)).to_equal(false);
+		expect(target_is_live(SynthMode::Dx7, on_osc)).to_equal(false);
+		expect(target_is_live(SynthMode::Dx7, on_dx7)).to_equal(true);
+		expect(target_is_live(SynthMode::Fm, on_osc)).to_equal(true);
+		expect(target_is_live(SynthMode::Fm, on_dx7)).to_equal(false);
 	});
 });
 

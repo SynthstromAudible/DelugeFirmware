@@ -99,7 +99,7 @@ describe arp_param_set("an arp's param set", ${
 		expect(clone.getArpParamSet()->word(arp::param::kRhythm)).to_equal(12345);
 
 		ParamManager thief;
-		thief.stealParamCollectionsFrom(&source);
+		thief.receiveMains(source);
 		expect(thief.getArpParamSet() != nullptr).to_equal(true);
 		expect(thief.getArpParamSet()->word(arp::param::kRhythm)).to_equal(12345);
 		expect(source.getArpParamSet() == nullptr).to_equal(true);
@@ -112,10 +112,10 @@ describe arp_param_set("an arp's param set", ${
 				const std::optional<RuntimeParam> runtime = deluge::bridge::runtimeParamOf(owner, target);
 				expect(runtime.has_value()).to_equal(true);
 				if (runtime) {
-					expect(*runtime == RuntimeParam{params::Kind::ARP, static_cast<int32_t>(i)}).to_equal(true);
+					expect(*runtime).to_equal(RuntimeParam{params::Kind::Arp, static_cast<int32_t>(i)});
 				}
 				const std::optional<ParamTarget> back =
-				    deluge::bridge::targetOf(owner, params::Kind::ARP, static_cast<int32_t>(i));
+				    deluge::bridge::targetOf(owner, params::Kind::Arp, static_cast<int32_t>(i));
 				expect(back.has_value() && *back == target).to_equal(true);
 			}
 			const ParamTarget past{.space = ParamSpace::ARP, .id = arp::id_at(arp::kParamCount)};

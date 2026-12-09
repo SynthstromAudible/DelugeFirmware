@@ -22,10 +22,18 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/playing_value.h"
 #include "project/param_automation.h" // DocAutoParam::nodes
 #include "project/song.h"             // Song::resolveParam
 
 namespace deluge::edits {
+
+namespace {
+/// The value the lane plays now: its player's where one plays it, else its manager's.
+int32_t playingNow(const ModelStackWithAutoParam& stack) {
+	return players::shownValue(stack);
+}
+} // namespace
 
 namespace {
 // Gather the timeline/playback context the region patch needs, reading it from the borrowed engine stack at exactly
@@ -64,7 +72,7 @@ bool copiedByReverbSidechain(const ModelStackWithAutoParam& stack) {
 		return id == chains::param::kCompressorShape || id == chains::param::kSidechainCompressorVolume;
 	}
 	if (const std::optional<classic::CableRoute> route = classic::cable_route(id)) {
-		return route->source == PatchSource::SIDECHAIN && route->destination == classic::param::kVolumePostReverbSend;
+		return route->source == PatchSource::Sidechain && route->destination == classic::param::kVolumePostReverbSend;
 	}
 	return id == classic::param::kCompressorShape;
 }
@@ -152,8 +160,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane, ModelSt
 		                            && stack->getTimelineCounter()->armedForRecording;
 		recordingActive = isPlaying && recordingArmed;
 
-		if (newValue_ != stack->autoParam->getCurrentValue() && !recordingActive
-		    && (stack->doc()->nodes.empty() || !isPlaying)) {
+		if (newValue_ != playingNow(*stack) && !recordingActive && (stack->doc()->nodes.empty() || !isPlaying)) {
 			actionLogger.recordUnautomatedParamChange(stack);
 		}
 	}
@@ -164,7 +171,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane, ModelSt
 	// lanes keep the in-line poke as the writer (it resolves via doc() with the relocate/engine-store fallback, so
 	// no lane is dropped).
 	if (scalarPath && !recordingActive && ctx.model.resolveParam(address_) != nullptr) {
-		const int32_t oldValue = stack->autoParam->getCurrentValue();
+		const int32_t oldValue = playingNow(*stack);
 		deluge::snapshot::ParamSnapshot::applyPatch(ctx.model, address_, newValue_, 0, 0, std::nullopt);
 		stack->autoParam->projectScalarFromStore(lane, oldValue, isPlaying);
 		deluge::modulation::postLaneCommand(
@@ -184,7 +191,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane, ModelSt
 		if (pos_ >= stack->getLoopLength()) {
 			return Error::NONE;
 		}
-		const int32_t oldValue = stack->autoParam->getCurrentValue();
+		const int32_t oldValue = playingNow(*stack);
 		const bool automatedBefore = stack->autoParam->isAutomated(*stack->doc());
 		Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 		if (action != nullptr) {

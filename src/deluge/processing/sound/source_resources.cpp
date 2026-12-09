@@ -80,9 +80,9 @@ bool SourceResources::renderInStereo(OscType oscType, uint8_t unisonStereoSpread
 		return true;
 	}
 
-	return (oscType == OscType::SAMPLE && sampleHolder && sampleHolder->audioFile
+	return (oscType == OscType::Sample && sampleHolder && sampleHolder->audioFile
 	        && sampleHolder->audioFile->numChannels == 2)
-	       || (oscType == OscType::INPUT_STEREO && (AudioEngine::micPluggedIn || AudioEngine::lineInPluggedIn));
+	       || (oscType == OscType::InputStereo && (AudioEngine::micPluggedIn || AudioEngine::lineInPluggedIn));
 }
 
 void SourceResources::detachAllAudioFiles() {
@@ -192,7 +192,7 @@ bool SourceResources::hasAnyLoopEndPoint() {
 void SourceResources::setOscType(OscType newType) {
 
 	int32_t multiRangeSize;
-	if (newType == OscType::SAMPLE) {
+	if (newType == OscType::Sample) {
 		multiRangeSize = sizeof(MultisampleRange);
 possiblyDeleteRanges:
 		if (ranges.currentElementSize() != multiRangeSize) {
@@ -210,7 +210,7 @@ doChangeType:
 			RangesRetypeWatch::rangesRetyped(*this, cleared);
 		}
 	}
-	else if (newType == OscType::WAVETABLE) {
+	else if (newType == OscType::Wavetable) {
 		multiRangeSize = sizeof(MultiWaveTableRange);
 		goto possiblyDeleteRanges;
 	}

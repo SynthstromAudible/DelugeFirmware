@@ -29,7 +29,7 @@ constexpr int32_t kMaxValue = 127;
 constexpr int32_t kKnobMax = 64;
 constexpr int32_t kKnobMin = -64;
 
-/// SCALE's step: the knob moves along its runway by the share of the controller's runway the controller just covered.
+/// Scale's step: the knob moves along its runway by the share of the controller's runway the controller just covered.
 int32_t scaled(int32_t knob_pos, int32_t midi_pos, int32_t previous) {
 	const int32_t change = midi_pos - previous;
 	if (change == 0) {
@@ -62,7 +62,7 @@ int32_t scaled(int32_t knob_pos, int32_t midi_pos, int32_t previous) {
 int32_t knob_pos_after(int32_t knob_pos, uint8_t value, TakeoverInputs inputs, TakeoverState& state) {
 	const int32_t midi_pos = value < kMaxValue ? value - 64 : kKnobMax;
 
-	if (inputs.cable_relative || inputs.knob_relative || inputs.mode == TakeoverMode::RELATIVE) {
+	if (inputs.cable_relative || inputs.knob_relative || inputs.mode == TakeoverMode::Relative) {
 		int32_t offset = value;
 		if (offset >= 64) {
 			offset -= 128;
@@ -72,7 +72,7 @@ int32_t knob_pos_after(int32_t knob_pos, uint8_t value, TakeoverInputs inputs, T
 		state.previous = moved;
 		return moved;
 	}
-	if (inputs.mode == TakeoverMode::JUMP || inputs.recording || inputs.step_editing) {
+	if (inputs.mode == TakeoverMode::Jump || inputs.recording || inputs.step_editing) {
 		state.previous = midi_pos;
 		return midi_pos;
 	}
@@ -82,7 +82,7 @@ int32_t knob_pos_after(int32_t knob_pos, uint8_t value, TakeoverInputs inputs, T
 	if ((previous <= knob_pos && midi_pos >= knob_pos) || (previous >= knob_pos && midi_pos <= knob_pos)) {
 		result = midi_pos;
 	}
-	else if (inputs.mode == TakeoverMode::SCALE) {
+	else if (inputs.mode == TakeoverMode::Scale) {
 		result = scaled(knob_pos, midi_pos, previous);
 	}
 	state.previous = midi_pos;

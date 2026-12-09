@@ -39,23 +39,29 @@ bool refused_while_recording_arrangement() {
 	return true;
 }
 
+using playback::LaunchCommand;
+
 class HostLaunchActions final : public ui::scenes::bind::LaunchActions {
 public:
 	void toggle(project::ClipAddress address, bool immediate) override {
-		if (::Clip* clip = clip_at(address)) {
-			session.toggleClipStatus(clip, nullptr, immediate, kInternalButtonPressLatency);
-		}
+		session.apply({.kind = LaunchCommand::Kind::TOGGLE,
+		               .clip = project::ClipId{address.clip_id},
+		               .immediate = immediate,
+		               .button_latency = kInternalButtonPressLatency});
 	}
 
 	void solo(project::ClipAddress address, bool immediate) override {
-		if (::Clip* clip = clip_at(address)) {
-			session.soloClipAction(clip, immediate, kInternalButtonPressLatency);
-		}
+		session.apply({.kind = LaunchCommand::Kind::SOLO,
+		               .clip = project::ClipId{address.clip_id},
+		               .immediate = immediate,
+		               .button_latency = kInternalButtonPressLatency});
 	}
 
 	void toggle_record_arm(project::ClipAddress address) override {
-		if (::Clip* clip = clip_at(address)) {
-			clip->armedForRecording = !clip->armedForRecording;
+		if (const ::Clip* clip = clip_at(address)) {
+			session.apply({.kind = LaunchCommand::Kind::SET_RECORD_ARM,
+			               .clip = project::ClipId{address.clip_id},
+			               .armed = !clip->armedForRecording});
 		}
 	}
 
@@ -64,8 +70,13 @@ public:
 		if (clip == nullptr) {
 			return false;
 		}
+		const auto set_armed = [&](bool armed) {
+			session.apply({.kind = LaunchCommand::Kind::SET_RECORD_ARM,
+			               .clip = project::ClipId{address.clip_id},
+			               .armed = armed});
+		};
 		if (!clip->armedForRecording) {
-			clip->armedForRecording = true;
+			set_armed(true);
 			if (clip->type == ClipType::AUDIO) {
 				edits::audioClipSettingFor(*static_cast<AudioClip*>(clip), "overdubsShouldCloneAudioTrack",
 				                           serialization::Value::makeNumber(0));
@@ -79,7 +90,7 @@ public:
 			currentSong->defaultAudioClipOverdubOutputCloning = 1;
 			return false;
 		}
-		clip->armedForRecording = false;
+		set_armed(false);
 		return true;
 	}
 
@@ -92,13 +103,17 @@ public:
 		}
 		currentSong->turnSoloingIntoJustPlaying(currentSong->project.arrangement.sections[section].num_repetitions
 		                                        > -1);
-		for (::Clip* clip : currentSong->live.clips.session_clips) {
-			if ((clip->section() == section) != clip->activeIfNoSolo) {
-				session.toggleClipStatus(clip, nullptr, true, kInternalButtonPressLatency);
-			}
-			else {
-				clip->armState = ArmState::OFF;
-			}
+		ClipArray& clips = currentSong->live.clips.session_clips;
+		for (int32_t i = 0; i < std::ssize(clips); i++) {
+			::Clip* clip = clips[i];
+			const bool toggles = (clip->section() == section) != clip->activeIfNoSolo;
+			session.apply({.kind = toggles ? LaunchCommand::Kind::TOGGLE : LaunchCommand::Kind::DISARM,
+			               .clip = project::ClipId{clip->id()},
+			               .immediate = true,
+			               .button_latency = kInternalButtonPressLatency});
+			// A launch can take a pending overdub out of the list, this clip too: go on after it, wherever it is now
+			const int32_t at = clips.getIndexForClip(clip);
+			i = at >= 0 ? at : i - 1;
 		}
 		session.launchSchedulingMightNeedCancelling();
 	}
@@ -108,7 +123,6 @@ public:
 		if (clip == nullptr || refused_while_recording_arrangement()) {
 			return;
 		}
-		actionLogger.deleteAllLogs();
 		// The sections in use (this clip's own aside), and the first unused one, are where the clip may go next.
 		std::array<bool, kMaxNumSections> used{};
 		for (::Clip* other : currentSong->live.clips.session_clips) {
@@ -124,8 +138,11 @@ public:
 			next = next + 1 == kMaxNumSections ? 0 : next + 1;
 		} while (!used[next]);
 		edits::Context ctx{*currentSong, currentSong->project};
-		edits::SetClipSection edit{clip, next};
-		edits::apply(ctx, edit);
+		edits::SetClipSection edit{address, next};
+		(void)edits::apply(ctx, edit,
+		                   edits::StepOpening{.type = ActionType::CLIP_EDIT,
+		                                      .addition = ActionAddition::ALLOWED,
+		                                      .join_same_scope_only = true});
 	}
 
 	void set_section_repeats(uint8_t section, int32_t repeats) override {
@@ -153,10 +170,15 @@ public:
 	}
 
 	void set_launch_style(project::ClipAddress address, project::LaunchStyle style) override {
-		if (::Clip* clip = clip_at(address)) {
+		if (clip_at(address) != nullptr) {
 			edits::Context ctx{*currentSong, currentSong->project};
-			edits::SetClipLaunchStyle edit{clip, style};
-			edits::apply(ctx, edit);
+			edits::SetClipLaunchStyle edit{address, style};
+			// The clip-mode menu's: it follows the cursor, so a run of its moves on one clip is one step
+			(void)edits::apply(ctx, edit,
+			                   edits::StepOpening{.type = ActionType::CLIP_EDIT,
+			                                      .addition = ActionAddition::ALLOWED,
+			                                      .join_same_scope_only = true,
+			                                      .from_menu = true});
 		}
 	}
 
@@ -166,9 +188,7 @@ public:
 	}
 
 	void disarm(project::ClipAddress address) override {
-		if (::Clip* clip = clip_at(address)) {
-			clip->armState = ArmState::OFF;
-		}
+		session.apply({.kind = LaunchCommand::Kind::DISARM, .clip = project::ClipId{address.clip_id}});
 	}
 
 	void switch_to_session() override { playbackHandler.switchToSession(); }

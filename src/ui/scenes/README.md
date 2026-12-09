@@ -1005,7 +1005,7 @@ which the host's registry (`io/midi/device_registry.h`) maps to its cable.
 ### The DEVICE setting group
 
 The device's own settings are a setting group, `project::SettingGroupId::DEVICE`, with its own owner
-(`SettingContext::Owner::DEVICE`, `project::DeviceAddress`), so no song reader evaluates a DEVICE row.
+(`SettingContext::Owner::Device`, `project::DeviceAddress`), so no song reader evaluates a DEVICE row.
 
 * **The rows** are `project::device_table()` (`src/project/device_settings.{h,cpp}`), with their paths as
   typed `project::DevicePath` constants there. They cover the defaults, the pads and screen, the recording and

@@ -24,6 +24,7 @@
 #include "processing/engines/audio_engine.h"
 #include "util/comparison.h"
 #include "util/functions.h"
+#include "util/output_trace.h"
 #include <math.h>
 #include <string.h>
 // #include <algorithm>
@@ -134,6 +135,7 @@ void CVEngine::sendNote(bool on, uint8_t channel, int16_t note) {
 }
 
 void CVEngine::sendVoltageOut(uint8_t channel, uint16_t voltage) {
+	deluge::output_trace::noteCv(channel, voltage);
 	(void)deluge_out_cv_at(channel, voltage, AudioEngine::cvGateStamp());
 }
 

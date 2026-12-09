@@ -1,0 +1,145 @@
+# UsbDecoder: USB-MIDI 1.0 event packets to UMP; the cable is the group. See README.md for the format.
+
+# Voice code indexes 0x8–0xE: the kind from the code index, the channel from the status byte
+usb= 09903C40
+=> 20903C40@0
+usb= 08803C40
+=> 20803C40@0
+usb 09803C40
+=> 20903C40@0
+usb= 0AA03C09
+=> 20A03C09@0
+usb= 0BB94A20
+=> 20B94A20@0
+usb= 0DD20700
+=> 20D20700@0
+usb= 0EE30140
+=> 20E30140@0
+usb= 19953C64
+=> 21953C64@0
+usb= F9903C40
+=> 2F903C40@0
+# Fix 5: a used data byte with the high bit set drops that packet alone; the next still decodes
+usb 0990FF40 09903C40
+=> 20903C40@1
+usb 09903CFF 0BB94A20
+=> 20B94A20@1
+
+# Code indexes 0x2 and 0x3 only with the matching system-common status (decision 9)
+usb= 02F12300
+=> 10F12300@0
+usb= 02F30500
+=> 10F30500@0
+usb= 03F20102
+=> 10F20102@0
+usb 03903C40
+=>
+usb 02F20102
+=>
+usb 03F12300
+=>
+usb 02F60000
+=>
+
+# Code index 0xF: F6 and the defined real-time bytes only (fix 13)
+usb= 0FF60000
+=> 10F60000@0
+usb= 0FF80000 0FFA0000 0FFB0000 0FFC0000 0FFE0000 0FFF0000
+=> 10F80000@0 10FA0000@1 10FB0000@2 10FC0000@3 10FE0000@4 10FF0000@5
+usb 0F930000
+=>
+usb 0F010000
+=>
+usb 0FF12300
+=>
+usb 0FF70000
+=>
+usb 0FF90000 0FFD0000 0FF40000
+=>
+
+# Code index 0x5: real-time (decision 7), a tune request (fix 11), the end of a SysEx; anything else is dropped
+usb 05F80000
+=> 10F80000@0
+usb 05F90000
+=>
+usb 05F60000
+=> 10F60000@0
+usb 05F10000
+=>
+usb 05F70000
+=>
+usb 05400000
+=>
+# A real-time byte inside a SysEx disturbs nothing
+usb 04F00102 05F80000 05F70000
+=> 10F80000@1 30020102.00000000@2
+# A tune request inside a SysEx is delivered and aborts it
+usb 04F00102 05F60000 05F70000
+=> 10F60000@1
+# Any other end byte drops the SysEx (fix 13)
+usb 04F00102 05F10000 05F70000
+=>
+
+# SysEx as type 0x3 chunks of up to 6 bytes; every packet a USB packet gives carries its stamp
+usb= 06F0F700
+=> 30000000.00000000@0
+usb= 07F001F7
+=> 30010100.00000000@0
+usb= 04F00102 05F70000
+=> 30020102.00000000@1
+usb= 04F00102 0603F700
+=> 30030102.03000000@1
+usb= 04F00102 04030405 0606F700
+=> 30060102.03040506@2
+usb= 04F00102 04030405 070607F7
+=> 30160102.03040506@2 30310700.00000000@2
+usb= 04F00102 04030405 04060708 0609F700
+=> 30160102.03040506@2 30330708.09000000@3
+# Each cable keeps its own SysEx
+usb 04F00102 14F01112 05F70000 1613F700
+=> 30020102.00000000@2 31031112.13000000@3
+# A voice message between SysEx packets passes and leaves the SysEx going
+usb 04F00102 09903C40 05F70000
+=> 20903C40@1 30020102.00000000@2
+# A continuation with no start is dropped
+usb 04010203 05F70000
+=>
+usb 0601F700
+=>
+
+# Fix 13: malformed SysEx is dropped whole
+# a byte of 0x80 or above inside the payload
+usb 04F001F7 05F70000
+=>
+usb 04F00102 04039004 05F70000
+=>
+usb 04F001F7 06F0F700
+=> 30000000.00000000@1
+# an end packet whose last byte isn't F7
+usb 04F00102 06030400
+=>
+usb 04F00102 07030405
+=>
+# F0 starting a code index 0x6/0x7 packet starts a new short SysEx; the one in progress is discarded
+usb 04F00102 07F003F7
+=> 30010300.00000000@1
+usb 04F00102 04030405 04060708 06F0F700
+=> 30160102.03040506@2 30000000.00000000@3
+usb 06F00100
+=>
+
+# Reserved code indexes 0x0 and 0x1 carry nothing
+usb 00903C40 01903C40
+=>
+
+# Fix 12: unused bytes are 0, and an unused byte is never checked for the high bit (fix 13)
+usb 0CC10577
+=> 20C10500@0
+usb 0CC105FF
+=> 20C10500@0
+usb 02F305FF
+=> 10F30500@0
+usb 0FF8FFFF
+=> 10F80000@0
+usb 05F8FFFF
+=> 10F80000@0

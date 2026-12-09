@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
@@ -39,6 +40,21 @@ Instrument::~Instrument() {
 
 // Called (via virtual dispatch, since Output::seedDocOutputIdentity() is virtual) from adoptOutput's load-bridge seed
 // and the clone/replace blocks in song.cpp that bulk-copy fields between Outputs without going through a setter.
+bool Instrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) {
+	const bool clipChanged = Output::setActiveClip(modelStack, maySendMIDIPGMs);
+	if (clipChanged) {
+		auto* clip = static_cast<InstrumentClip*>(activeClip);
+		// Room for the clip's rows where the render is not running this (a launch on the render binds into the room
+		// the interaction tier made for the instrument's clips: players::reserveExpressionRoom)
+		if (clip != nullptr && !deluge::memory::onRenderTier()) {
+			clipPlayer_.reserve_rows((type == OutputType::KIT ? 2 : 1)
+			                         * static_cast<int32_t>(std::ssize(clip->noteRows)));
+		}
+		clipPlayer_.bind(clip);
+	}
+	return clipChanged;
+}
+
 void Instrument::seedDocOutputIdentity() {
 	Output::seedDocOutputIdentity();
 	if (docOutput_ != nullptr) {

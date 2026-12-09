@@ -16,6 +16,7 @@
  */
 
 #include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/param_held.h"
 
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -97,7 +98,7 @@ std::optional<project::NoteRowAddress> address_of(const ::InstrumentClip& clip, 
 		params = &row->paramManager;
 	}
 	else if (drum->type == DrumType::SOUND) {
-		params = stack.song->live.param_backup.getPreferablyWithClip(*drum, nullptr);
+		params = deluge::bridge::held_params(*drum, nullptr);
 	}
 	return stack.addNoteRow(row != nullptr ? clip->getNoteRowId(row, index) : 0, row)
 	    ->addOtherTwoThings(model::owner_of(*drum), params);

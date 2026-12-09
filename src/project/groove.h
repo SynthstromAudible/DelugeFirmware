@@ -29,7 +29,7 @@ struct Groove {
 	int8_t swing_amount{0}; ///< -49..49; 0 = no swing
 	/// The sync level the swing is applied at (set from defaults by the controller). Between parsing and the end of a
 	/// song load it holds the file value, which the song converts once the tick magnitude is known.
-	plugin::SyncLevel swing_interval{plugin::SyncLevel::NONE};
+	plugin::SyncLevel swing_interval{plugin::SyncLevel::None};
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;
 

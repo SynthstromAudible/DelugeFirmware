@@ -148,9 +148,10 @@ inline constexpr std::array<TwiddleRecord, 11> kTwiddleRecords{{
     {13, 0x620e24f7ac5409b2ULL},
 }};
 
-/// @brief kRecords' transforms built as the firmware builds float code (-funsafe-math-optimizations): the device's
-/// arithmetic. Its twiddle tables differ from 32 points up, and so do most transforms.
-inline constexpr std::array<Record, 84> kRecordsShipping{{
+/// @brief kRecords' transforms built with -funsafe-math-optimizations (the unsafe-math twins; the firmware builds
+/// without it, so kRecords is the device's arithmetic). Its twiddle tables differ from 32 points up, and so do most
+/// transforms.
+inline constexpr std::array<Record, 84> kRecordsUnsafeMath{{
     {Direction::Forward, 4, InputSet::Random, 0xf729ab3e8f64ff56ULL},
     {Direction::Forward, 4, InputSet::Impulses, 0x4f6a412f57407d58ULL},
     {Direction::Forward, 4, InputSet::FullScale, 0x0653af95e0f35eadULL},
@@ -237,8 +238,8 @@ inline constexpr std::array<Record, 84> kRecordsShipping{{
     {Direction::Inverse, 13, InputSet::RealCycles, 0x2066e6f9c277f39dULL},
 }};
 
-/// @brief m = 3..13, built as the firmware builds float code.
-inline constexpr std::array<TwiddleRecord, 11> kTwiddleRecordsShipping{{
+/// @brief m = 3..13, built with unsafe-math float flags.
+inline constexpr std::array<TwiddleRecord, 11> kTwiddleRecordsUnsafeMath{{
     {3, 0xdf21c92641c73e0bULL},
     {4, 0xd48b3ffab3194266ULL},
     {5, 0x18ba11044f43ac3cULL},

@@ -29,10 +29,12 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
 #include "model/clip/clip_writes.h"
+#include "model/project_bridge/param_held.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
+#include "support/param_values.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -62,7 +64,9 @@
 #include "model/edits/edit_cable.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/note_address_for.h"
 #include "model/edits/param_address_for.h"
+#include "model/edits/remove_note.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/fx/chain_inputs.h"
@@ -89,6 +93,8 @@
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_commands.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -125,6 +131,14 @@ extern void setUIForLoadedSong(Song* song);
 DELUGE_SCENARIO_DECLARE(container_guard);
 
 namespace {
+
+/// Put @p unpatched's stutter rate at @p value as an interaction write does: in its base and in the player playing
+/// it.
+void seedStutterRate(UnpatchedParamSet& unpatched, int32_t value) {
+	setValueForTest(unpatched, deluge::modulation::params::UNPATCHED_STUTTER_RATE, value);
+	deluge::players::postPlayed(unpatched, deluge::modulation::params::UNPATCHED_STUTTER_RATE,
+	                            deluge::players::PlayerCommand::Kind::TEMPORARY, value);
+}
 
 using deluge::StructuralContainer;
 using deluge::scenarios::ScenarioReport;
@@ -419,8 +433,8 @@ bool changesBlock(deluge::model::LaneOwner owner, ParamManager& params, ModFXTyp
 	    .active = type,
 	    .rate = kModFxRate,
 	    .depth = kModFxDepth,
-	    .offset = unpatched->getValue(deluge::modulation::params::UNPATCHED_MOD_FX_OFFSET),
-	    .feedback = unpatched->getValue(deluge::modulation::params::UNPATCHED_MOD_FX_FEEDBACK),
+	    .offset = deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_MOD_FX_OFFSET),
+	    .feedback = deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_MOD_FX_FEEDBACK),
 	    .stereo = AudioEngine::renderInStereo,
 	    .sound = true,
 	};
@@ -503,7 +517,7 @@ InstrumentClip* makeSynthClip() {
 	}
 	auto* synth = static_cast<SoundInstrument*>(instrument);
 	synth->setupAsBlankSynth(&paramManager, false);
-	currentSong->live.param_backup.backUp(*synth, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*synth, nullptr, &paramManager, true);
 	deluge::storage::AcquireResult acquired;
 	acquired.instrument = synth;
 	acquired.loadedFromFile = true;
@@ -532,7 +546,7 @@ SoundDrum* makeDrum(Kit* kit) {
 	Sound::initParams(&paramManager);
 	kit->addDrum(drum);
 	drum->setupAsBlankSynth(&paramManager);
-	currentSong->live.param_backup.backUp(drum, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(drum, nullptr, &paramManager, true);
 	return drum;
 }
 
@@ -545,7 +559,7 @@ InstrumentClip* makeKitClip() {
 		return nullptr;
 	}
 	auto* kit = static_cast<Kit*>(instrument);
-	currentSong->live.param_backup.backUp(*kit, nullptr, &kitParams, true);
+	deluge::bridge::hold_params(*kit, nullptr, &kitParams, true);
 	if (makeDrum(kit) == nullptr) {
 		return nullptr;
 	}
@@ -705,7 +719,11 @@ void automateVolume() {
 	for (int32_t eighth = 1; eighth < 8; eighth += 2) {
 		(void)deluge::project::setNodeAtPos(*doc, loop * eighth / 8, (eighth - 4) << 27, eighth == 3);
 	}
-	deluge::bridge::notify_modified(*volume, volume->autoParam->getCurrentValue(), true, false, true);
+	deluge::bridge::notify_modified(*volume, deluge::model::LaneChange{.before = deluge::players::shownValue(*volume),
+	                                                                   .after = deluge::players::shownValue(*volume),
+	                                                                   .automation_changed = true,
+	                                                                   .automated_before = false,
+	                                                                   .automated_now = true});
 }
 
 /// @return How many automation stores the song's backed params hold for @p owner.
@@ -737,20 +755,20 @@ void auditionSynth(int32_t note) {
 }
 
 /// Add a note to g_row through the note-add entry point the pad press uses.
-void addNote(int32_t pos, Action* action) {
+void addNote(int32_t pos) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* ms = setupModelStackWithTimelineCounter(memory, currentSong, g_clip);
 	ModelStackWithNoteRow* rowStack = ms->addNoteRow(g_rowIndex, g_row);
 	(void)g_row->attemptNoteAdd(pos, kNoteLength, kVelocity, g_row->getDefaultProbability(),
-	                            g_row->getDefaultIterance(), g_row->getDefaultFill(rowStack), rowStack, action);
+	                            g_row->getDefaultIterance(), g_row->getDefaultFill(rowStack), rowStack);
 }
 
 /// Delete g_row's note at @p pos through the entry point the pad press uses.
-void deleteNote(int32_t pos, Action* action) {
+void deleteNote(int32_t pos) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* ms = setupModelStackWithTimelineCounter(memory, currentSong, g_clip);
 	ModelStackWithNoteRow* rowStack = ms->addNoteRow(g_rowIndex, g_row);
-	g_row->deleteNoteByPos(rowStack, pos, action);
+	g_row->deleteNoteByPos(rowStack, pos);
 }
 
 /// Everything a leg needs before playback starts. Setup edits are not counted: the counts are taken after it.
@@ -774,8 +792,8 @@ bool setupLeg() {
 		clip->activeIfNoSolo = true;
 		g_audio = static_cast<AudioClip*>(clip);
 		auto* output = static_cast<AudioOutput*>(clip->output);
-		clip->paramManager.getUnpatchedParamSet()->params[deluge::modulation::params::UNPATCHED_MOD_FX_DEPTH].setPlayed(
-		    0);
+		setValueForTest(*clip->paramManager.getUnpatchedParamSet(), deluge::modulation::params::UNPATCHED_MOD_FX_DEPTH,
+		                0);
 		deluge::edits::changeView(output, "modFXCurrentParam", modFXParamToString(ModFXParam::DEPTH));
 		deluge::edits::changeEffect(
 		    output, "modFXType",
@@ -823,8 +841,7 @@ bool setupLeg() {
 			ModelStackWithTimelineCounter* ms = setupModelStackWithTimelineCounter(memory, currentSong, g_clip);
 			ModelStackWithNoteRow* rowStack = ms->addNoteRow(g_rowIndex, g_row);
 			(void)g_row->attemptNoteAdd(n * (g_clip->loopLength() / 4), 1, kVelocity, g_row->getDefaultProbability(),
-			                            g_row->getDefaultIterance(), g_row->getDefaultFill(rowStack), rowStack,
-			                            nullptr);
+			                            g_row->getDefaultIterance(), g_row->getDefaultFill(rowStack), rowStack);
 		}
 		return true;
 	}
@@ -835,7 +852,7 @@ bool setupLeg() {
 			return false;
 		}
 		const deluge::serialization::Value choke = deluge::serialization::Value::makeScalar(
-		    std::string(deluge::instruments::classic::to_string(PolyphonyMode::CHOKE)));
+		    std::string(deluge::instruments::classic::to_string(PolyphonyMode::Choke)));
 		deluge::edits::settingFor(*static_cast<SoundDrum*>(g_kit->drum_at(0)), "polyphonic", choke);
 		deluge::edits::settingFor(*second, "polyphonic", choke);
 		// Saws, which sound until something ends them: a choke is what ends one
@@ -849,7 +866,7 @@ bool setupLeg() {
 		// MONO: a second note re-triggers the voice the render is already playing.
 		deluge::edits::settingFor(*static_cast<SoundInstrument*>(g_clip->output), "polyphonic",
 		                          deluge::serialization::Value::makeScalar(
-		                              std::string(deluge::instruments::classic::to_string(PolyphonyMode::MONO))));
+		                              std::string(deluge::instruments::classic::to_string(PolyphonyMode::Mono))));
 		auditionSynth(kRowNote);
 		return true;
 	case Leg::VoiceKill:
@@ -861,8 +878,8 @@ bool setupLeg() {
 		auto* synth = static_cast<SoundInstrument*>(g_clip->output);
 		deluge::edits::settingFor(*synth, "mode",
 		                          deluge::serialization::Value::makeScalar(
-		                              std::string(deluge::instruments::classic::to_string(SynthMode::RINGMOD))));
-		deluge::test::setOscType(*synth, 0, OscType::WAVETABLE);
+		                              std::string(deluge::instruments::classic::to_string(SynthMode::Ringmod))));
+		deluge::test::setOscType(*synth, 0, OscType::Wavetable);
 		return true;
 	}
 	case Leg::VoiceMultiRange: {
@@ -910,8 +927,8 @@ bool setupLeg() {
 		if (g_row == nullptr) {
 			return false;
 		}
-		addNote(kNotePos + 3, nullptr);
-		addNote(kNotePos + 29, nullptr);
+		addNote(kNotePos + 3);
+		addNote(kNotePos + 29);
 		return true;
 	case Leg::NoteAdd:
 	case Leg::NoteDel:
@@ -921,7 +938,7 @@ bool setupLeg() {
 			return false;
 		}
 		if (g_leg != Leg::NoteAdd) {
-			addNote(kNotePos, nullptr);
+			addNote(kNotePos);
 		}
 		return true;
 	case Leg::RowDel: {
@@ -949,11 +966,11 @@ void editLeg() {
 	switch (g_leg) {
 	case Leg::NoteAdd:
 		g_step = "attemptNoteAdd";
-		addNote(kNotePos, nullptr);
+		addNote(kNotePos);
 		break;
 	case Leg::NoteDel:
 		g_step = "deleteNoteByPos";
-		deleteNote(kNotePos, nullptr);
+		deleteNote(kNotePos);
 		break;
 	case Leg::RowAdd:
 		g_step = "getOrCreateNoteRowForYNote";
@@ -1024,9 +1041,9 @@ void editLeg() {
 		    deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		deluge::edits::EditCable add = deluge::edits::EditCable::add(
-		    three, {PatchSource::ENVELOPE_1, pitch, deluge::synth::CablePolarity::BIPOLAR});
+		    three, {PatchSource::Envelope1, pitch, deluge::synth::CablePolarity::Bipolar});
 		const std::optional<size_t> c = deluge::edits::apply(ctx, add) == Error::NONE
-		                                    ? cables->records().find(PatchSource::ENVELOPE_1, pitch)
+		                                    ? cables->records().find(PatchSource::Envelope1, pitch)
 		                                    : std::nullopt;
 		if (!c.has_value() || cables->numPatchCables != before + 1) {
 			setupFailed("the patch cable was not added");
@@ -1065,13 +1082,13 @@ void editLeg() {
 		break;
 	}
 	case Leg::Relocate: {
-		// Automation in a synth's own store that never went through doc(), as a preset or a clone brings it: the
-		// render reaches it first. It must read it where it is and leave the relocation into the song's stores to the
-		// knob turned after.
+		// Automation written into a synth clip's store, as a preset or a clone brings it: the store is already the
+		// song's (every manager is bound to its tree key when made), the render reads it there and changes no store,
+		// and the knob turned after edits it in place.
 		g_step = "relocate";
 		constexpr int32_t kVolume = deluge::modulation::params::LOCAL_VOLUME;
-		if (paramResident(kVolume)) {
-			setupFailed("the synth's volume was already in the song's stores");
+		if (!paramResident(kVolume)) {
+			setupFailed("the synth's volume was not in the song's stores: its manager was made unbound");
 			break;
 		}
 		auto* synth = static_cast<SoundInstrument*>(g_clip->output);
@@ -1085,7 +1102,6 @@ void editLeg() {
 			}
 		}
 		params->paramHasAutomationNow(summary, kVolume);
-		params->ticksTilNextEvent = 0;
 		ModelStackWithThreeMainThings* three =
 		    setupModelStackWithThreeMainThingsButNoNoteRow(memory, currentSong, synth, g_clip, &g_clip->paramManager);
 		g_clip->paramManager.expectEvent(three->getTimelineCounterAllowNull());
@@ -1129,11 +1145,11 @@ void editLeg() {
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		const auto add = [&](PatchSource source) -> std::optional<size_t> {
 			deluge::edits::EditCable edit =
-			    deluge::edits::EditCable::add(three, {source, pitch, deluge::synth::CablePolarity::BIPOLAR});
+			    deluge::edits::EditCable::add(three, {source, pitch, deluge::synth::CablePolarity::Bipolar});
 			return deluge::edits::apply(ctx, edit) == Error::NONE ? cables->records().find(source, pitch)
 			                                                      : std::nullopt;
 		};
-		const std::optional<size_t> first = add(PatchSource::ENVELOPE_1);
+		const std::optional<size_t> first = add(PatchSource::Envelope1);
 		if (!first.has_value()) {
 			setupFailed("the first cable was not added");
 			break;
@@ -1147,7 +1163,7 @@ void editLeg() {
 		    deluge::project::OwnerId::instrument(synth->id().value_or(0)), g_clip->id());
 		const bool resident = store != nullptr && cables->depthsRelocated();
 		g_step = "addSecondCable";
-		const std::optional<size_t> second = add(PatchSource::ENVELOPE_2);
+		const std::optional<size_t> second = add(PatchSource::Envelope2);
 		if (!second.has_value()) {
 			setupFailed("the second cable was not added");
 			break;
@@ -1244,18 +1260,28 @@ void editLeg() {
 		}
 		auto* synth = static_cast<SoundInstrument*>(fresh);
 		synth->setupAsBlankSynth(&paramManager, false);
-		currentSong->live.param_backup.backUp(*synth, nullptr, &paramManager, true);
+		deluge::bridge::hold_params(*synth, nullptr, &paramManager, true);
 		currentSong->replaceInstrument(static_cast<Instrument*>(g_clip->output), fresh);
 		break;
 	}
 	case Leg::Undo: {
-		g_step = "deleteNoteByPos";
-		Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED);
-		if (action == nullptr) {
-			setupFailed("no action for the undo");
+		g_step = "RemoveNote";
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		const std::optional<deluge::project::NoteRowAddress> address = deluge::edits::noteRowAddressFor(
+		    *setupModelStackWithTimelineCounter(memory, currentSong, g_clip)->addNoteRow(g_rowIndex, g_row));
+		deluge::edits::Context context{*currentSong, currentSong->project};
+		deluge::edits::RemoveNote remove{address.value_or(deluge::project::NoteRowAddress{}), kNotePos};
+		Action* step = nullptr;
+		if (!address
+		    || deluge::edits::apply(
+		           context, remove,
+		           deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::NOT_ALLOWED},
+		           &step)
+		           != Error::NONE
+		    || step == nullptr) {
+			setupFailed("no step for the undo");
 			break;
 		}
-		deleteNote(kNotePos, action);
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 		g_step = "undo";
 		(void)actionLogger.undo();
@@ -1362,7 +1388,7 @@ void editLeg() {
 		// The oscillator-type menu's shape (gui/menu_item/osc/type.h): end the voices, then change the type.
 		auto* synth = static_cast<SoundInstrument*>(g_clip->output);
 		synth->killAllVoices();
-		deluge::test::setOscType(*synth, 0, OscType::SQUARE);
+		deluge::test::setOscType(*synth, 0, OscType::Square);
 		break;
 	}
 	case Leg::VoiceFail: {
@@ -1461,9 +1487,8 @@ void editLeg() {
 		// The song master's chorus with its ring's allocation made to fail: the type is set and its blocks pass the
 		// signal through. A change to the dimension then takes a ring, and the master's render runs the effect over it.
 		auto* fx = &currentSong->live.master_channel;
-		currentSong->paramManager.getUnpatchedParamSet()
-		    ->params[deluge::modulation::params::UNPATCHED_MOD_FX_DEPTH]
-		    .setPlayed(0);
+		setValueForTest(*currentSong->paramManager.getUnpatchedParamSet(),
+		                deluge::modulation::params::UNPATCHED_MOD_FX_DEPTH, 0);
 		// Which mod FX parameter gates the effect on: the song's default names feedback, which sits at its minimum.
 		const ModFXParam paramBefore = fx->effectsOwner()->view->modFXParam();
 		deluge::edits::changeView(fx, "modFXCurrentParam", modFXParamToString(ModFXParam::DEPTH));
@@ -1541,9 +1566,8 @@ void editLeg() {
 		// The song master's grain with its ring's allocation made to fail: the type is set and its blocks pass the
 		// signal through. Setting the grain again takes a ring, and the master's render runs the effect over it.
 		auto* fx = &currentSong->live.master_channel;
-		currentSong->paramManager.getUnpatchedParamSet()
-		    ->params[deluge::modulation::params::UNPATCHED_MOD_FX_DEPTH]
-		    .setPlayed(0);
+		setValueForTest(*currentSong->paramManager.getUnpatchedParamSet(),
+		                deluge::modulation::params::UNPATCHED_MOD_FX_DEPTH, 0);
 		const ModFXParam paramBefore = fx->effectsOwner()->view->modFXParam();
 		deluge::edits::changeView(fx, "modFXCurrentParam", modFXParamToString(ModFXParam::DEPTH));
 		if (fx->effectsOwner()->effects().mod_fx.type != ModFXType::NONE) {
@@ -1780,14 +1804,13 @@ void editLeg() {
 		// stutter, no stutter UI mode, and the snap of the stutter-rate param undone.
 		deluge::model::SongStutter& stutter = currentSong->live.stutter;
 		UnpatchedParamSet* unpatched = g_clip->paramManager.getUnpatchedParamSet();
-		auto& rateParam = unpatched->params[deluge::modulation::params::UNPATCHED_STUTTER_RATE];
 		// A knob position of 20 snaps to 32nds: the rate of knob position 8.
 		const int32_t before = unpatched->knobPosToParamValue(20, nullptr);
-		rateParam.setPlayed(0);
+		seedStutterRate(*unpatched, 0);
 		const auto rate = static_cast<uint32_t>(
 		    deluge::model::stutterRate(&g_clip->paramManager, 8, currentSong->getInputTickMagnitude(),
 		                               playbackHandler.getTimePerInternalTickInverse()));
-		rateParam.setPlayed(before);
+		seedStutterRate(*unpatched, before);
 		const bool quantized = currentSong->live.master_channel.binding().effects().stutter.quantized
 		                       && g_kit->effectsOwner()->effects().stutter.use_song_stutter;
 		deluge::memory::failNextAllocationOfSize(deluge::effects::tape_shape(rate, true).frames
@@ -1796,8 +1819,9 @@ void editLeg() {
 		const bool injected = quantized && !deluge::memory::allocationFailurePending();
 		const bool stuttering = stutter.active();
 		const bool uiMode = isUIModeActive(UI_MODE_STUTTERING);
-		const bool restored = unpatched->getValue(deluge::modulation::params::UNPATCHED_STUTTER_RATE) == before
-		                      && stutter.lastQuantizedKnobDiff == 0;
+		const bool restored =
+		    deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_STUTTER_RATE) == before
+		    && stutter.lastQuantizedKnobDiff == 0;
 		renderBlocks(2);
 		printf("CG-STUTTEROOM injected=%d stuttering=%d uiMode=%d restored=%d\n", injected ? 1 : 0, stuttering ? 1 : 0,
 		       uiMode ? 1 : 0, restored ? 1 : 0);
@@ -1818,8 +1842,7 @@ void editLeg() {
 		}
 		UnpatchedParamSet* unpatched = paramManager.getUnpatchedParamSet();
 		// A knob position of 20 snaps to 32nds, knob position 8: the snap's offset from the param is -12.
-		unpatched->params[deluge::modulation::params::UNPATCHED_STUTTER_RATE].setPlayed(
-		    unpatched->knobPosToParamValue(20, nullptr));
+		seedStutterRate(*unpatched, unpatched->knobPosToParamValue(20, nullptr));
 		deluge::model::beginStutter(*lone->effectsOwner(), paramManager);
 		const bool began = stutter.isStuttering(lone->core()) && stutter.lastQuantizedKnobDiff == 8 - 20;
 		AudioEngine::retire(static_cast<Output*>(lone));

@@ -61,17 +61,17 @@ std::size_t hop_check_mismatches() {
 		HopBudget budget = budget_at(row.hops);
 		HopClock clock = HopClock::at(row.to_hop, row.passed_over);
 		const HopClock::Segment s = clock.segment(budget, row.rest);
-		const bool due = s.turn != HopClock::Turn::NOT_DUE;
+		const bool due = s.turn != HopClock::Turn::NotDue;
 		bad += (due != row.due) ? 1 : 0;
 		int32_t frames = s.frames;
-		if (s.turn == HopClock::Turn::HOP) {
+		if (s.turn == HopClock::Turn::Hop) {
 			// The hop replaces the clock with its own; the segment then runs to it
 			bad += row.allowed ? 0 : 1;
 			clock = HopClock::after(row.to_hop_after + row.segment);
 			frames = clock.frames(row.rest);
 		}
 		else if (due) {
-			bad += row.allowed == (s.turn == HopClock::Turn::HOP) ? 0 : 1;
+			bad += row.allowed == (s.turn == HopClock::Turn::Hop) ? 0 : 1;
 		}
 		bad += frames == row.segment ? 0 : 1;
 		clock.advance(frames);
@@ -115,9 +115,9 @@ describe hop_clock_spec_body("deluge::synth::HopClock", ${
 	it("passes a waiting hop over until twice the routine's hops", _ {
 		HopBudget one = budget_at(1);
 		HopClock clock = HopClock::at(0, 1);
-		expect(static_cast<int32_t>(clock.segment(one, 128).turn)).to_equal(static_cast<int32_t>(HopClock::Turn::WAIT));
+		expect(static_cast<int32_t>(clock.segment(one, 128).turn)).to_equal(static_cast<int32_t>(HopClock::Turn::Wait));
 		expect(static_cast<int32_t>(clock.passed_over())).to_equal(2);
-		expect(static_cast<int32_t>(clock.segment(one, 128).turn)).to_equal(static_cast<int32_t>(HopClock::Turn::HOP));
+		expect(static_cast<int32_t>(clock.segment(one, 128).turn)).to_equal(static_cast<int32_t>(HopClock::Turn::Hop));
 		expect(static_cast<int32_t>(clock.passed_over())).to_equal(0);
 		expect(one.culling_bypassed ? 1 : 0).to_equal(1);
 		expect(static_cast<int32_t>(one.hops)).to_equal(2);
@@ -125,14 +125,14 @@ describe hop_clock_spec_body("deluge::synth::HopClock", ${
 		HopBudget three = budget_at(3);
 		HopClock waiting = HopClock::at(-5, 200);
 		const HopClock::Segment s = waiting.segment(three, 128);
-		expect(static_cast<int32_t>(s.turn)).to_equal(static_cast<int32_t>(HopClock::Turn::WAIT));
+		expect(static_cast<int32_t>(s.turn)).to_equal(static_cast<int32_t>(HopClock::Turn::Wait));
 		expect(s.frames).to_equal(128); // not allowed: the rest of the block, so the clock runs on past 0
 		expect(three.culling_bypassed ? 1 : 0).to_equal(0);
 
 		HopBudget fresh;
 		HopClock early = HopClock::at(40, 0);
 		const HopClock::Segment n = early.segment(fresh, 128);
-		expect(static_cast<int32_t>(n.turn)).to_equal(static_cast<int32_t>(HopClock::Turn::NOT_DUE));
+		expect(static_cast<int32_t>(n.turn)).to_equal(static_cast<int32_t>(HopClock::Turn::NotDue));
 		expect(n.frames).to_equal(40);
 		fresh.spend();
 		fresh.new_routine();

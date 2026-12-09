@@ -20,6 +20,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/fx/chain_params.h"
+#include "model/project_bridge/param_held.h"
 #include <cstdio>
 
 #include "memory/general_memory_allocator.h"
@@ -90,6 +91,7 @@
 #include "processing/audio_output.h"
 #include "processing/dx7/dx_patch.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/instrument_slot.h"
@@ -171,16 +173,16 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 	alignas(ModelStackWithAutoParam) char buf[MODEL_STACK_MAX_SIZE]{};
 	ModelStackWithAutoParam* ms = songStack(buf, ctx.song, kParam);
 
-	int32_t oldValue = ms->autoParam->getCurrentValue();
+	int32_t oldValue = deluge::players::shownValue(*ms);
 	int32_t newValue = oldValue + 100;
 
-	// 1. Mutation: engine value + owner store scalar both updated; scalar path (length 0).
+	// 1. Mutation: shown value + owner store scalar both updated; scalar path (length 0).
 	{
 		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms), newValue, 0, 0,
 		                                  deluge::edits::SetParamValue::Resolve::EXACT};
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "pilot: apply succeeds");
 	}
-	check(ms->autoParam->getCurrentValue() == newValue, "pilot: engine currentValue updated");
+	check(deluge::players::shownValue(*ms) == newValue, "pilot: the param shows the value");
 	check(ms->doc()->current_value == newValue, "pilot: DOM store scalar updated");
 
 	// 2. Undo record: one open Action of the right type, holding a param Consequence.
@@ -203,7 +205,7 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 	check(actionLogger.firstAction[BEFORE] == action, "pilot: second turn coalesced into same Action");
 	check(action->nextAction == nullptr, "pilot: still exactly one Action");
 	check(action->firstConsequence == firstCons, "pilot: before-state not re-snapshotted");
-	check(ms->autoParam->getCurrentValue() == newValue + 100, "pilot: second value applied");
+	check(deluge::players::shownValue(*ms) == newValue + 100, "pilot: second value applied");
 	// Invariant: the Edit's pre-log recorded exactly one ConsequenceParamChange, and the
 	// interior log at auto_param.cpp did NOT add a second (containsConsequenceParamChange dedupe).
 	// This is why the interior log is redundant for every Edit path — only the recorded-input MPE
@@ -217,10 +219,10 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 	check(paramConsequences == 1, "pilot/S6: interior log did not double-record (dedupe holds)");
 
 	// 4. Undo restores the ORIGINAL value (the single snapshot is the pre-first-turn state). Undo runs
-	// ConsequenceParamChange::revert, which swaps back the engine value + automation nodes; it does not
-	// restore the DOM store scalar (step 1 pins the forward store sync).
+	// ConsequenceParamChange::revert, which swaps the store's value and automation nodes back and posts the restored
+	// value to the player.
 	actionLogger.revert(BEFORE, /*updateVisually=*/false, /*doNavigation=*/false);
-	check(ms->autoParam->getCurrentValue() == oldValue, "pilot: undo restores engine value");
+	check(deluge::players::shownValue(*ms) == oldValue, "pilot: undo restores the shown value");
 	check(actionLogger.firstAction[BEFORE] == nullptr, "pilot: undo emptied the do-queue");
 
 	// 5. No-op guard: re-applying the restored current value changes nothing, so no interior
@@ -228,7 +230,7 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 	//    pumps AudioEngine::routine, which this bare unit harness does not initialise; the redo-queue
 	//    Action is simply left to leak at process exit.)
 	{
-		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms), ms->autoParam->getCurrentValue(), 0, 0,
+		deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*ms), deluge::players::shownValue(*ms), 0, 0,
 		                                  deluge::edits::SetParamValue::Resolve::EXACT};
 		deluge::edits::apply(ctx, edit);
 	}
@@ -247,11 +249,11 @@ void testSetParamValueRegionAndFlag(deluge::edits::Context& ctx) {
 	alignas(ModelStackWithAutoParam) char buf[MODEL_STACK_MAX_SIZE]{};
 	ModelStackWithAutoParam* ms = songStack(buf, ctx.song, kParam);
 
-	int32_t target = ms->autoParam->getCurrentValue() + 250;
+	int32_t target = deluge::players::shownValue(*ms) + 250;
 	deluge::edits::SetParamValue edit{
 	    *deluge::edits::addressFor(*ms), target, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT, false};
 	check(deluge::edits::apply(ctx, edit) == Error::NONE, "region/flag: apply succeeds");
-	check(ms->autoParam->getCurrentValue() == target, "region/flag: value applied");
+	check(deluge::players::shownValue(*ms) == target, "region/flag: value applied");
 }
 
 // DeleteParamAutomation funnels the AUTOMATION_DELETE sites. Seed automation, delete via the Edit,
@@ -287,7 +289,7 @@ void testParamEditsByAddressUndo(deluge::edits::Context& ctx) {
 	const deluge::project::ParamAddress address{
 	    .owner = deluge::project::OwnerId::song(),
 	    .space = deluge::project::ParamSpace::ENGINE,
-	    .id = deluge::bridge::paramIdOf(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ)};
+	    .id = deluge::bridge::paramIdOf(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ)};
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::SetParamValue turn{address, 0x12345678};
@@ -298,7 +300,7 @@ void testParamEditsByAddressUndo(deluge::edits::Context& ctx) {
 	// The bare song's own params have no record yet: the engine's view of the lane (doc()) holds what it plays.
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane = deluge::bridge::paramStackAt(ctx.song, address, memory);
-	check(lane != nullptr && lane->autoParam->getCurrentValue() == 0x12345678, "by address: the param plays the turn");
+	check(lane != nullptr && deluge::players::shownValue(*lane) == 0x12345678, "by address: the param plays the turn");
 	if (lane == nullptr) {
 		return;
 	}
@@ -360,7 +362,7 @@ void testParamUndoDedupByAddress(deluge::edits::Context& ctx) {
 void testSetupWrite(deluge::edits::Context& ctx) {
 	namespace params = deluge::modulation::params;
 	const deluge::project::ParamAddress address = deluge::bridge::addressOf(
-	    deluge::project::OwnerId::song(), params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_VOLUME);
+	    deluge::project::OwnerId::song(), params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME);
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::SetParamValue edit{address,
@@ -374,7 +376,7 @@ void testSetupWrite(deluge::edits::Context& ctx) {
 	check(actionLogger.firstAction[BEFORE] == nullptr, "setup: no undo step");
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane = deluge::bridge::paramStackExact(ctx.song, address, memory);
-	check(lane != nullptr && lane->autoParam->getCurrentValue() == 123456789, "setup: the value is written");
+	check(lane != nullptr && deluge::players::shownValue(*lane) == 123456789, "setup: the value is written");
 	check(lane != nullptr && lane->doc()->nodes.empty(), "setup: no automation");
 }
 
@@ -411,9 +413,9 @@ void testPasteParamAutomation(deluge::edits::Context& ctx) {
 	check(a != nullptr && a->type == ActionType::AUTOMATION_PASTE, "paste: AUTOMATION_PASTE Action opened");
 }
 
-// Characterizes what the in-line poke does to the engine cursor AND the model store
+// Characterizes what the in-line poke does to the value shown AND the model store
 // (project DocAutoParam) for a SCALAR edit and a REGION edit, driven through the real
-// deluge::edits::apply. This PINS the {engine cursor, model current_value, model nodes} transition
+// deluge::edits::apply. This PINS the {shown value, model current_value, model nodes} transition
 // ParamSnapshot::applyPatch must reproduce, on the harness audio clip's own param (a real Clip: homogenizeRegion
 // casts the timeline counter to read getCurrentlyRecordingLinearly()).
 void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
@@ -432,7 +434,7 @@ void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
 		                                  deluge::edits::SetParamValue::Resolve::EXACT};
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "characterize/scalar: apply succeeds");
 	}
-	check(ms->autoParam->getCurrentValue() == 0x40000000, "characterize/scalar: engine cursor == value");
+	check(deluge::players::shownValue(*ms) == 0x40000000, "characterize/scalar: shows the value");
 	// FINDING: the in-line SCALAR poke keeps the model store's current_value in sync (also asserted by the
 	// SetParamValue edit's step 1). So applyPatch's scalar path is a plain current_value write; no nodes are created
 	// for an unautomated param.
@@ -451,7 +453,7 @@ void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "characterize/region: apply succeeds");
 	}
 	deluge::project::DocAutoParam* doc = ms->doc();
-	check(ms->autoParam->getCurrentValue() == 0x20000000, "characterize/region: engine cursor == value");
+	check(deluge::players::shownValue(*ms) == 0x20000000, "characterize/region: shows the value");
 	check(doc->current_value == 0x20000000, "characterize/region: model current_value synced");
 	// Region write homogenizes [0,96) to a flat segment. PIN the exact node vector the event-patch must reproduce
 	// (values below filled from the actual run — this spec locks the true current transition).
@@ -466,7 +468,7 @@ void testInlinePokeCharacterization(deluge::edits::Context& ctx) {
 // ParamSnapshot::applyPatch (the model-first event-patch) must land the model store in the SAME
 // state the in-line poke does. `clipTC` is a real Clip with an id and a loop length, so the edit's
 // ParamAddress resolves (song set) and doc() relocates the touched store into the model tree — the realistic
-// on-device situation where the engine cursor and the model store are the same DocAutoParam.
+// on-device situation.
 void testParamSnapshotEquivalence(deluge::edits::Context& ctx, ::Song* engineSong, TimelineCounter* clipTC) {
 	// Leak-reset (crash-safe: no consequence freeing -> no headless audio pump).
 	actionLogger.firstAction[BEFORE] = nullptr;
@@ -508,21 +510,12 @@ void testParamSnapshotEquivalence(deluge::edits::Context& ctx, ::Song* engineSon
 	check(store->nodes[0].pos == 0 && store->nodes[0].value == 0x20000000, "applyPatch region: node0 == pinned");
 	check(store->nodes[1].pos == 96 && store->nodes[1].value == 0x40000000, "applyPatch region: node1 == pinned");
 	check(store->current_value == 0x20000000, "applyPatch region: model current_value == pinned");
-
-	// projectScalarFromStore derives the engine cursor from the store. Clear the nodes so
-	// this is the scalar shape, write a fresh store current_value, then project — the engine cursor must track it.
-	store->nodes.erase(store->nodes.begin(), store->nodes.end());
-	int32_t prev = ms->autoParam->getCurrentValue();
-	store->current_value = 0x33333333;
-	ms->autoParam->projectScalarFromStore(deluge::bridge::target_of(*ms, addr), prev,
-	                                      /*isPlaying=*/false);
-	check(ms->autoParam->getCurrentValue() == 0x33333333, "projectScalarFromStore: engine cursor synced from store");
 }
 
 // SetParamValue::apply writes the STOPPED-TRANSPORT region store model-first: it
 // opens the same Action + snapshots the pre-state, calls ParamSnapshot::applyPatch (nodes + current_value via the DOM
-// kernel), then projectRegionFromStore to sync the engine cursor. Asserts the homogenized node vector + synced
-// cursor, and that undo (the snapshot taken before applyPatch) restores the pre-mutation state.
+// kernel), then projectRegionFromStore to tell what plays. Asserts the homogenized node vector + the shown
+// value, and that undo (the snapshot taken before applyPatch) restores the pre-mutation state.
 void testRegionFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, TimelineCounter* clipTC) {
 	// Leak-reset (crash-safe): orphan any prior actions rather than freeing them here.
 	actionLogger.firstAction[BEFORE] = nullptr;
@@ -538,7 +531,7 @@ void testRegionFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 	deluge::project::DocAutoParam* store = ms->doc(); // relocate the lane into the model tree
 	check(store != nullptr && ctx.model.resolveParam(addr) == store, "region-flip: store resolves (model-first path)");
 
-	// Seed a CONSISTENT scalar baseline (engine cursor AND store, as they'd be on-device) so the region's far-edge
+	// Seed a scalar baseline in the store so the region's far-edge
 	// node value and the undo target are predictable.
 	store->nodes.erase(store->nodes.begin(), store->nodes.end());
 	ms->autoParam->setBase(*store, 0x40000000);
@@ -547,23 +540,23 @@ void testRegionFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 		deluge::edits::SetParamValue edit{addr, 0x20000000, 0, 96, deluge::edits::SetParamValue::Resolve::EXACT};
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "region-flip: apply succeeds");
 	}
-	// Model-first: applyPatch homogenized [0,96); projectRegionFromStore synced the cursor (clock inactive).
+	// Model-first: applyPatch homogenized [0,96); projectRegionFromStore told what plays (clock inactive).
 	check(store->nodes.size() == 2, "region-flip: node count (homogenized)");
 	check(store->nodes[0].pos == 0 && store->nodes[0].value == 0x20000000, "region-flip: node0 == value");
 	check(store->nodes[1].pos == 96 && store->nodes[1].value == 0x40000000, "region-flip: node1 == pre-region value");
 	check(store->current_value == 0x20000000, "region-flip: model current_value synced");
-	check(ms->autoParam->getCurrentValue() == 0x20000000, "region-flip: engine cursor synced");
+	check(deluge::players::shownValue(*ms) == 0x20000000, "region-flip: shows the value");
 
 	// Undo restores the pre-mutation state (the snapshot was captured before applyPatch): nodes cleared.
 	actionLogger.revert(BEFORE, /*updateVisually=*/false, /*doNavigation=*/false);
 	check(store->nodes.empty(), "region-flip: undo cleared the nodes");
-	check(ms->autoParam->getCurrentValue() == 0x40000000, "region-flip: undo restored engine value");
+	check(deluge::players::shownValue(*ms) == 0x40000000, "region-flip: undo restores the shown value");
 }
 
 // SetParamValue::apply writes the SCALAR store model-first: on a resolvable lane it calls
-// ParamSnapshot::applyPatch (the sole scalar-store writer) then projectScalarFromStore to sync the engine cursor.
-// Asserts both the model store and the engine cursor track the edit, and undo (the
-// pre-log path) restores the engine value.
+// ParamSnapshot::applyPatch (the sole scalar-store writer) then projectScalarFromStore to tell what plays.
+// Asserts both the model store and the shown value track the edit, and undo (the
+// pre-log path) restores the shown value.
 void testScalarFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, TimelineCounter* clipTC) {
 	// Leak-reset (crash-safe): orphan any prior actions rather than freeing them here.
 	actionLogger.firstAction[BEFORE] = nullptr;
@@ -579,22 +572,22 @@ void testScalarFlipViaApply(deluge::edits::Context& ctx, ::Song* engineSong, Tim
 	deluge::project::DocAutoParam* store = ms->doc(); // relocate the lane into the model tree
 	check(store != nullptr && ctx.model.resolveParam(addr) == store, "scalar-flip: store resolves (model-first path)");
 
-	int32_t oldValue = ms->autoParam->getCurrentValue();
+	int32_t oldValue = deluge::players::shownValue(*ms);
 	int32_t newValue = oldValue + 12345;
 
 	{
 		deluge::edits::SetParamValue edit{addr, newValue, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
 		check(deluge::edits::apply(ctx, edit) == Error::NONE, "scalar-flip: apply succeeds");
 	}
-	// Model-first: applyPatch wrote the store; projectScalarFromStore synced the engine cursor from it.
+	// Model-first: applyPatch wrote the store; the value shown is the model's.
 	check(store->current_value == newValue,
 	      "scalar-flip: model store current_value updated (applyPatch is the writer)");
-	check(ms->autoParam->getCurrentValue() == newValue, "scalar-flip: engine cursor synced (projectScalarFromStore)");
+	check(deluge::players::shownValue(*ms) == newValue, "scalar-flip: shows the value");
 	check(store->nodes.empty(), "scalar-flip: unautomated scalar -> no nodes");
 
-	// Undo path: the Edit's pre-log recorded the before-state, so revert restores the engine value.
+	// Undo path: the Edit's pre-log recorded the before-state, so revert restores the shown value.
 	actionLogger.revert(BEFORE, /*updateVisually=*/false, /*doNavigation=*/false);
-	check(ms->autoParam->getCurrentValue() == oldValue, "scalar-flip: undo restores engine value");
+	check(deluge::players::shownValue(*ms) == oldValue, "scalar-flip: undo restores the shown value");
 }
 
 } // namespace
@@ -624,7 +617,7 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 
 	deluge::edits::SetEngineSetting edit{*slot, "voicePriority", Value::makeNumber(2)};
 	check(deluge::edits::apply(ctx, edit) == Error::NONE, "setting: a mapped path is applied");
-	check(sound.config().voicing.priority == VoicePriority::HIGH, "setting: the sound takes the value");
+	check(sound.config().voicing.priority == VoicePriority::High, "setting: the sound takes the value");
 	const Value slotNow = *deluge::harness::encodedSlot(ctx.song, *slot);
 	const std::string* held = deluge::serialization::text_of(slotNow.find("voicePriority"));
 	check(held != nullptr && *held == "2", "setting: the slot holds the value");
@@ -638,7 +631,7 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 	check(deluge::edits::apply(ctx, outOfRange) != Error::NONE, "setting: a value out of range is refused");
 	check(deluge::serialization::first_difference((*deluge::harness::encodedSlot(ctx.song, *slot)), before).empty(),
 	      "setting: a refused Edit leaves the slot");
-	check(sound.config().voicing.priority == VoicePriority::HIGH, "setting: a refused Edit leaves the sound");
+	check(sound.config().voicing.priority == VoicePriority::High, "setting: a refused Edit leaves the sound");
 
 	// An LFO's sync level is the level itself, whatever the song's tick magnitude: every level the sync menu offers
 	// is taken and lands as chosen.
@@ -675,7 +668,7 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 	check(deluge::edits::apply(ctx, input) == Error::NONE, "setting: an oscillator becomes live input");
 	deluge::edits::SetEngineSetting linear{*slot, "osc1/linearInterpolation", Value::makeNumber(1)};
 	check(deluge::edits::apply(ctx, linear) == Error::NONE
-	          && sound.config().sources[0].interpolation_mode == InterpolationMode::LINEAR,
+	          && sound.config().sources[0].interpolation_mode == InterpolationMode::Linear,
 	      "setting: a live-input oscillator takes linear interpolation");
 }
 
@@ -966,12 +959,12 @@ void testBlankDxSynth(deluge::edits::Context& ctx) {
 	static_cast<SoundInstrument*>(synth)->setupAsBlankSynth(&paramManager, true);
 	const deluge::instruments::classic::SoundState& state = sound.state();
 	const deluge::instruments::classic::DxPatchState* patch = deluge::instruments::classic::dx7_patch(state);
-	check(deluge::instruments::classic::synth_mode(state) == SynthMode::DX7 && patch != nullptr
+	check(deluge::instruments::classic::synth_mode(state) == SynthMode::Dx7 && patch != nullptr
 	          && patch->params == deluge::instruments::classic::kDx7InitVoice,
 	      "blank dx: its state is a DX7-mode sound on the init voice");
-	check(sound.getSynthMode() == SynthMode::DX7 && sound.dx7Patch.get() != nullptr,
+	check(sound.getSynthMode() == SynthMode::Dx7 && sound.dx7Patch.get() != nullptr,
 	      "blank dx: its runtime plays the DX7 engine");
-	ctx.song.live.param_backup.backUp(*synth, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*synth, nullptr, &paramManager, true);
 	ctx.song.addOutput(synth);
 	check(deluge::harness::soundIncoherence(sound, ctx.song).empty(), "blank dx: its record is what it plays");
 }
@@ -983,7 +976,7 @@ void testSetDxPatch(deluge::edits::Context& ctx) {
 	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &paramManager);
 	Sound& sound = *static_cast<SoundInstrument*>(synth);
 	static_cast<SoundInstrument*>(synth)->setupAsBlankSynth(&paramManager, true);
-	ctx.song.live.param_backup.backUp(*synth, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*synth, nullptr, &paramManager, true);
 	ctx.song.addOutput(synth);
 	const auto slot = deluge::bridge::slotAddressOf(sound);
 	check(slot.has_value(), "dx: the synth has a slot");
@@ -1026,7 +1019,7 @@ void testSetDxPatch(deluge::edits::Context& ctx) {
 
 	ParamManagerForTimeline otherParams;
 	Instrument* other = StorageManager::createNewInstrument(OutputType::SYNTH, &otherParams);
-	ctx.song.live.param_backup.backUp(*other, nullptr, &otherParams, true);
+	deluge::bridge::hold_params(*other, nullptr, &otherParams, true);
 	ctx.song.addOutput(other);
 	if (const auto otherSlot = deluge::bridge::slotAddressOf(*static_cast<SoundInstrument*>(other))) {
 		deluge::edits::SetDxPatch refused{*otherSlot, *patch};
@@ -1043,16 +1036,16 @@ void testKnobTargets(deluge::edits::Context& /*ctx*/) {
 	for (int32_t button = 0; button < kNumModButtons; button++) {
 		for (int32_t knob = 0; knob < kNumPhysicalModKnobs; knob++) {
 			const deluge::modulation::KnobTarget d = sound.modKnobs[button][knob].target;
-			check(deluge::bridge::knobOfControl(deluge::bridge::controlTargetOf(d, params::Kind::UNPATCHED_SOUND),
-			                                    params::Kind::UNPATCHED_SOUND)
+			check(deluge::bridge::knobOfControl(deluge::bridge::controlTargetOf(d, params::Kind::UnpatchedSound),
+			                                    params::Kind::UnpatchedSound)
 			          == d,
 			      "knobs: a default knob's target leads back to its descriptor");
 		}
 	}
 	const deluge::modulation::KnobTarget cable = deluge::modulation::knobTargetOf(
-	    deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_FREQ, PatchSource::LFO_LOCAL_1));
-	check(deluge::bridge::knobOfControl(deluge::bridge::controlTargetOf(cable, params::Kind::UNPATCHED_SOUND),
-	                                    params::Kind::UNPATCHED_SOUND)
+	    deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_FREQ, PatchSource::LfoLocal1));
+	check(deluge::bridge::knobOfControl(deluge::bridge::controlTargetOf(cable, params::Kind::UnpatchedSound),
+	                                    params::Kind::UnpatchedSound)
 	          == cable,
 	      "knobs: a cable depth's target leads back to its descriptor");
 }
@@ -1080,12 +1073,12 @@ void testSetControls(deluge::edits::Context& ctx) {
 	std::vector<ControllerMapping> controls = *record;
 	for (ControllerMapping& mapping : controls) {
 		if (mapping.control.button == 2 && mapping.control.knob == 1) {
-			mapping.target = deluge::bridge::controlTargetOf(resonance, params::Kind::UNPATCHED_SOUND);
+			mapping.target = deluge::bridge::controlTargetOf(resonance, params::Kind::UnpatchedSound);
 		}
 	}
 	const deluge::project::OwnerParamTarget knobTarget{
 	    address, deluge::project::engine_target(
-	                 deluge::bridge::controlTargetOf(resonance, params::Kind::UNPATCHED_SOUND).id.value)};
+	                 deluge::bridge::controlTargetOf(resonance, params::Kind::UnpatchedSound).id.value)};
 	const deluge::project::MidiCommand knobSource{.channel_or_zone = 0, .note_or_cc = 74};
 	deluge::edits::LearnMapping learnKnob{deluge::project::Mapping{.source = knobSource, .target = knobTarget}};
 	check(deluge::edits::apply(ctx, learnKnob) == Error::NONE, "controls: a MIDI knob is learned into the table");
@@ -1096,12 +1089,12 @@ void testSetControls(deluge::edits::Context& ctx) {
 	const std::vector<deluge::project::Mapping> knobs = ctx.model.mappings.params_of(address);
 	check(knobs.size() == 1 && knobs[0].source.note_or_cc == 74 && knobs[0].relative
 	          && std::get<deluge::project::OwnerParamTarget>(knobs[0].target).param
-	                 == deluge::bridge::controlTargetOf(resonance, params::Kind::UNPATCHED_SOUND),
+	                 == deluge::bridge::controlTargetOf(resonance, params::Kind::UnpatchedSound),
 	      "controls: the table holds the learned knob");
 
 	deluge::midi::takeoverStore().at(knobTarget, knobSource).previous = 77;
 	const deluge::modulation::KnobTarget cutoff = deluge::modulation::knobParam(params::LOCAL_LPF_FREQ);
-	controls[2 * 2 + 1].target = deluge::bridge::controlTargetOf(cutoff, params::Kind::UNPATCHED_SOUND);
+	controls[2 * 2 + 1].target = deluge::bridge::controlTargetOf(cutoff, params::Kind::UnpatchedSound);
 	deluge::edits::SetControls other{address, controls};
 	check(deluge::edits::apply(ctx, other) == Error::NONE, "controls: another knob's edit is applied");
 	const deluge::ui::controls::TakeoverState* kept =
@@ -1175,7 +1168,7 @@ void testPresetChangeHandsOverKnobs(deluge::edits::Context& ctx) {
 	ParamManagerForTimeline oldParams;
 	Instrument* oldSynth = StorageManager::createNewInstrument(OutputType::SYNTH, &oldParams);
 	// Their params go to the song's backups, as an instrument with no clip keeps them.
-	ctx.song.live.param_backup.backUp(*oldSynth, nullptr, &oldParams, true);
+	deluge::bridge::hold_params(*oldSynth, nullptr, &oldParams, true);
 	ctx.song.addOutput(oldSynth);
 	Sound& oldSound = *static_cast<SoundInstrument*>(oldSynth);
 	const auto oldAddress = deluge::bridge::controlsAddressOf(oldSound);
@@ -1188,13 +1181,13 @@ void testPresetChangeHandsOverKnobs(deluge::edits::Context& ctx) {
 	    .source = {.channel_or_zone = 0, .note_or_cc = 71},
 	    .target = deluge::project::OwnerParamTarget{
 	        *oldAddress, deluge::project::engine_target(
-	                         deluge::bridge::controlTargetOf(resonance, params::Kind::UNPATCHED_SOUND).id.value)}}};
+	                         deluge::bridge::controlTargetOf(resonance, params::Kind::UnpatchedSound).id.value)}}};
 	check(deluge::edits::apply(ctx, learn) == Error::NONE && ctx.model.mappings.params_of(*oldAddress).size() == 1,
 	      "handover: the old synth learns a knob");
 
 	ParamManagerForTimeline newParams;
 	Instrument* newSynth = StorageManager::createNewInstrument(OutputType::SYNTH, &newParams);
-	ctx.song.live.param_backup.backUp(*newSynth, nullptr, &newParams, true);
+	deluge::bridge::hold_params(*newSynth, nullptr, &newParams, true);
 	oldSynth->editedByUser = true; // so it hibernates, keeping its record
 	ctx.song.replaceInstrument(oldSynth, newSynth);
 	check(ctx.song.live.media.first_hibernating_instrument == oldSynth, "handover: the old synth hibernates");
@@ -1231,7 +1224,7 @@ void testClonedAudioTrackRecordsKnobs(deluge::edits::Context& ctx) {
 	    .source = {.channel_or_zone = 0, .note_or_cc = 72},
 	    .target = deluge::project::OwnerParamTarget{
 	        *address, deluge::project::engine_target(
-	                      deluge::bridge::controlTargetOf(volume, params::Kind::UNPATCHED_GLOBAL).id.value)}}};
+	                      deluge::bridge::controlTargetOf(volume, params::Kind::UnpatchedGlobal).id.value)}}};
 	check(deluge::edits::apply(ctx, learn) == Error::NONE && ctx.model.mappings.params_of(*address).size() == 1,
 	      "clone: the source track learns a knob");
 	const auto cloneAddress = deluge::bridge::controlsAddressOf(clone, ctx.song);
@@ -1632,7 +1625,7 @@ void testReshapingWrites(deluge::edits::Context& ctx) {
 				continue;
 			}
 			std::array<char, 16> scratch{};
-			const auto word = row.kind == deluge::plugin::SettingKind::CHOICE
+			const auto word = row.kind == deluge::plugin::SettingKind::Choice
 			                      ? deluge::plugin::stored_text(row, stored->first, scratch)
 			                      : std::nullopt;
 			found.push_back(word ? Value::makeScalar(std::string(*word)) : Value::makeNumber(stored->first));
@@ -1795,10 +1788,8 @@ int edit_substrate_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	deluge::model::initGlobalParams(&song->paramManager);
 	currentSong = song;
 
-	// ActionLogger::getNewAction snapshots an ActionClipState per clip and sizes that allocation to the clip
-	// count — a zero-clip song makes it a 0-byte alloc (=> nullptr => no Action opens). A real song always has
-	// clips; give the harness one AUDIO clip (grabFromClip is a no-op for non-instrument clips) so the undo path
-	// the SetParamValue edit exercises behaves as it does on-device.
+	// A real song always has clips: give the harness one AUDIO clip (it keeps no view state in an undo step) so the
+	// undo path the SetParamValue edit exercises behaves as it does on-device.
 	auto* audioClip = new AudioClip(*song);
 	audioClip->setLoopLength(128); // give the region-edit timeline counter a loop length (getLoopLength())
 	(void)song->live.clips.session_clips.insertClipAt(audioClip, 0);

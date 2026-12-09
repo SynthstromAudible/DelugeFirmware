@@ -41,7 +41,7 @@ class Song;
 namespace deluge::ui::controls {
 
 /// @brief Which kind of output holds a chain: the model's ChainAddress cannot tell a kit from an audio track.
-enum class ChainOwner : uint8_t { KIT, AUDIO_TRACK, SONG };
+enum class ChainOwner : uint8_t { Kit, AudioTrack, Song };
 
 /// @brief The gold knobs on the song's own chain (the song view with affect-entire, the arranger, performance view).
 struct SongFocus {
@@ -60,7 +60,7 @@ struct SoundFocus {
 /// @brief The gold knobs on a host chain: a kit's with affect-entire, or an audio track's.
 struct ChainFocus {
 	project::ChainAddress chain;
-	ChainOwner owner{ChainOwner::KIT};
+	ChainOwner owner{ChainOwner::Kit};
 	std::optional<project::ClipAddress> clip; ///< none for an arranger row with no clip
 	bool operator==(const ChainFocus&) const = default;
 };
@@ -74,7 +74,7 @@ struct MidiFocus {
 
 /// @brief An owner with no knobs: its knobs turn nothing and its mod buttons choose nothing.
 struct NoControlsFocus {
-	enum class Kind : uint8_t { CV_TRACK, MIDI_DRUM, GATE_DRUM } kind{Kind::CV_TRACK};
+	enum class Kind : uint8_t { CvTrack, MidiDrum, GateDrum } kind{Kind::CvTrack};
 	project::TrackAddress track;                ///< the CV track, or the drum's kit
 	std::optional<project::KitRowAddress> drum; ///< a drum's kit and durable drum id; none for a CV track. Only
 	                                            ///< operator== reads it: two drums of one kit are different focuses

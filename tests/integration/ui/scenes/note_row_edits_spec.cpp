@@ -136,8 +136,7 @@ project::NoteRowAddress add_row(int32_t pitch, std::initializer_list<int32_t> sq
 	ModelStackWithNoteRow* made = clip->getOrCreateNoteRowForYNote(pitch, stack);
 	for (const int32_t x : squares) {
 		(void)made->getNoteRow()->attemptNoteAdd(x * square, square, 64, project::kProbabilityValueCount,
-		                                         project::Iterance{}, std::to_underlying(project::FillMode::OFF), made,
-		                                         nullptr);
+		                                         project::Iterance{}, std::to_underlying(project::FillMode::OFF), made);
 	}
 	return deluge::bridge::address_of(*clip, *made->getNoteRow()).value_or(project::NoteRowAddress{});
 }
@@ -585,7 +584,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
 		InstrumentClip* clip = getCurrentInstrumentClip();
-		MusicalKey& key = currentSong->project.scale.key;
+		deluge::music::MusicalKey& key = currentSong->project.scale.key;
 		const int16_t root = key.rootNote;
 		for (const bool flats : {false, true}) {
 			// the first root, from the song's, in the spelling wanted

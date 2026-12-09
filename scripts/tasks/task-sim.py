@@ -14,6 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import build_identity
 import util
 
 test_builds = importlib.import_module("test_builds")
@@ -116,6 +117,8 @@ def build(root: Path) -> int:
             env=dict(
                 os.environ,
                 DELUGE_HOSTAPP_BUILD_DIR=str(root / test_builds.HOST_APP_TREE),
+                # The commit and dirty flag, rewritten only when they change, so a rerun with nothing changed is fresh.
+                **build_identity.identity_env(root, root / "build"),
             ),
             check=False,
         ).returncode

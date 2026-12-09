@@ -139,7 +139,7 @@ void turn(int32_t knob, int32_t offset) {
 		return;
 	}
 	const std::optional<deluge::ui::controls::Logical> slot = deluge::ui::controls::map_input(
-	    sharedModKnobs().board(), {deluge::ui::controls::Physical::Kind::SLOT_ENCODER, static_cast<uint8_t>(knob)});
+	    sharedModKnobs().board(), {deluge::ui::controls::Physical::Kind::SlotEncoder, static_cast<uint8_t>(knob)});
 	if (!slot) {
 		return;
 	}
@@ -150,7 +150,7 @@ void turn(int32_t knob, int32_t offset) {
 
 void push(uint8_t knob, bool on) {
 	const std::optional<deluge::ui::controls::Logical> slot = deluge::ui::controls::map_input(
-	    sharedModKnobs().board(), {deluge::ui::controls::Physical::Kind::SLOT_PRESS, knob});
+	    sharedModKnobs().board(), {deluge::ui::controls::Physical::Kind::SlotPress, knob});
 	if (!slot) {
 		return;
 	}
@@ -170,7 +170,7 @@ void push(uint8_t knob, bool on) {
 
 void mod_button(uint8_t button, bool on) {
 	const std::optional<deluge::ui::controls::Logical> section = deluge::ui::controls::map_input(
-	    sharedModKnobs().board(), {deluge::ui::controls::Physical::Kind::SECTION_BUTTON, button});
+	    sharedModKnobs().board(), {deluge::ui::controls::Physical::Kind::SectionButton, button});
 	if (!section) {
 		return;
 	}

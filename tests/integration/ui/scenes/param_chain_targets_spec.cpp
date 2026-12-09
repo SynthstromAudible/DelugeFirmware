@@ -3,6 +3,7 @@
 // where the chain's filter is on, and a kit's own-effects write reaches no drum.
 
 #include "gui/ui/menu_view_of.h"
+#include "processing/players/playing_value.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/roots.h"
@@ -48,7 +49,7 @@ std::optional<int32_t> playing(Song& song, OwnerId owner, params::Kind kind, int
 	                           .clip_id = clip};
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
-	return stack != nullptr ? std::optional{stack->autoParam->getCurrentValue()} : std::nullopt;
+	return stack != nullptr ? std::optional{deluge::players::shownValue(*stack)} : std::nullopt;
 }
 
 /// Writes the menu's greatest value (or its least, when it holds that already) through @p node at @p ctx; the value
@@ -71,11 +72,11 @@ describe param_chain_targets("a param node a sound and a host chain share", ${
 		const MenuContext on_row = spec::ctx_of(*kit.song, deluge::gui::menuViewOf(kit.clip), 0, false, false, false, false);
 		const MenuContext on_fx = spec::ctx_of(*kit.song, deluge::gui::menuViewOf(kit.clip), 0, false, false, false, true);
 		const auto row_bass = [&] {
-			return playing(*kit.song, OwnerId::drum(*drum->id()), params::Kind::UNPATCHED_SOUND, params::UNPATCHED_BASS,
+			return playing(*kit.song, OwnerId::drum(*drum->id()), params::Kind::UnpatchedSound, params::UNPATCHED_BASS,
 			               kit.clip->id());
 		};
 		const auto kit_bass = [&] {
-			return playing(*kit.song, OwnerId::instrument(*kit.instrument->id()), params::Kind::UNPATCHED_GLOBAL,
+			return playing(*kit.song, OwnerId::instrument(*kit.instrument->id()), params::Kind::UnpatchedGlobal,
 			               params::UNPATCHED_BASS, kit.clip->id());
 		};
 		const auto fx_before = kit_bass();
@@ -93,11 +94,11 @@ describe param_chain_targets("a param node a sound and a host chain share", ${
 		audio.song->setCurrentClip(audio.clip);
 		const MenuContext on_audio = spec::ctx_of(*audio.song, deluge::gui::menuViewOf(audio.clip), 0, false, false, false, false);
 		const auto clip_bass = [&] {
-			return playing(*audio.song, OwnerId::clip(audio.clip->id()), params::Kind::UNPATCHED_GLOBAL,
+			return playing(*audio.song, OwnerId::clip(audio.clip->id()), params::Kind::UnpatchedGlobal,
 			               params::UNPATCHED_BASS, std::nullopt);
 		};
 		const auto song_bass = [&] {
-			return playing(*audio.song, OwnerId::song(), params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_BASS,
+			return playing(*audio.song, OwnerId::song(), params::Kind::UnpatchedGlobal, params::UNPATCHED_BASS,
 			               std::nullopt);
 		};
 		const auto song_before = song_bass();

@@ -41,7 +41,9 @@
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
+#include "playback/recording_pass.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/playing_value.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -219,6 +221,8 @@ bool release(Pick pick) {
 
 void WorkingCopies::count(ParamCollection& collection, int32_t delta) {
 	collection.workingCopies_ = static_cast<uint8_t>(collection.workingCopies_ + delta);
+	collection.workingCopyChanges_++;
+	ParamCollection::noteSetChanged();
 }
 
 WorkingCopy makeWorkingCopy(const bridge::LaneTarget& lane, size_t room, Hold hold) {
@@ -235,7 +239,7 @@ WorkingCopy makeWorkingCopy(const bridge::LaneTarget& lane, size_t room, Hold ho
 		return {};
 	}
 	// The take's undo restores the lane as it was before the render wrote anything into its copy
-	if (Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED)) {
+	if (Action* action = actionLogger.step_for(ActionType::RECORD, playback::current_pass())) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		action->recordParamChangeIfNotAlreadySnapshotted(bridge::stack_of(lane, memory));
 	}
@@ -391,7 +395,7 @@ void dropWorkingCopies(ParamCollection& collection) {
 }
 
 void copyOverriddenLanes(Song& song) {
-	// Which lanes are overriding is the render's cursor state: read with it held off, one owner at a time; the copies
+	// Which lanes are overriding is the players' state: read with the render held off, one owner at a time; the copies
 	// are made after.
 	struct Overridden {
 		ParamCollectionSummary* summary;
@@ -409,7 +413,10 @@ void copyOverriddenLanes(Song& song) {
 				}
 				summary.paramCollection->forEachLane([&](int32_t paramId, const project::DocAutoParam&) {
 					const std::optional<bridge::LaneTarget> lane = laneIn(owner, summary, paramId);
-					if (lane && lane->auto_param->renewedOverridingAtTime != 0) {
+					// The player's cursor, where one plays the lane: overrides are the executor's
+					if (lane
+					    && players::playingOverride(*summary.paramCollection, paramId)
+					           .value_or(false)) { // a set no player plays has no override (P5-4a2c2a)
 						overridden.push_back({&summary, paramId});
 					}
 				});

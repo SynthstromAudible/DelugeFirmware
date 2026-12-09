@@ -153,9 +153,9 @@ const char* delay_type_name(effects::DelayType type) {
 
 const char* sync_type_name(plugin::SyncType type) {
 	switch (type) {
-	case plugin::SyncType::TRIPLET:
+	case plugin::SyncType::Triplet:
 		return "Triplet";
-	case plugin::SyncType::DOTTED:
+	case plugin::SyncType::Dotted:
 		return "Dotted";
 	default:
 		return "Even";
@@ -386,16 +386,16 @@ void host_command_push(KnobPush& out, const project::Song& song, const bind::Kno
                        ui::controls::HostCommand command, const Reads& inputs) {
 	using ui::controls::HostCommand;
 	switch (command) {
-	case HostCommand::STUTTER_BEGIN:
-	case HostCommand::STUTTER_END:
-		out.stutter = command == HostCommand::STUTTER_BEGIN;
+	case HostCommand::StutterBegin:
+	case HostCommand::StutterEnd:
+		out.stutter = command == HostCommand::StutterBegin;
 		return;
-	case HostCommand::MIDI_CC_SELECT_ON:
-	case HostCommand::MIDI_CC_SELECT_OFF:
+	case HostCommand::MidiCcSelectOn:
+	case HostCommand::MidiCcSelectOff:
 		out.midi_cc_select = true;
-		out.edited = command == HostCommand::MIDI_CC_SELECT_ON;
+		out.edited = command == HostCommand::MidiCcSelectOn;
 		return;
-	case HostCommand::REVERB_PRESET:
+	case HostCommand::ReverbPreset:
 		push_reverb(out, song);
 		if (std::holds_alternative<bind::SongFocus>(focus.owner)) {
 			say(out, inputs, std::string{"Comp Mode: ONE\n"} + pushed_reverb_name(song), pushed_reverb_name(song));
@@ -455,13 +455,13 @@ std::string knob_name(const project::Song& song, const bind::KnobFocus& focus, i
 		const auto first = static_cast<PatchSource>(instruments::classic::detail::source_field(id.value, 0) - 1);
 		const auto second =
 		    level > 1 ? static_cast<PatchSource>(instruments::classic::detail::source_field(id.value, level - 1) - 1)
-		              : PatchSource::NONE;
+		              : PatchSource::None;
 		const plugin::ParamId root = instruments::classic::cable_root(id);
 		const plugin::ParamId destination = instruments::classic::runtime_slot(root) ? root : plugin::ParamId{0};
-		std::string out = second == PatchSource::NONE ? std::string{text(source_display_string(first))}
+		std::string out = second == PatchSource::None ? std::string{text(source_display_string(first))}
 		                                              : std::string{source_short_name(first)};
 		out += " -> ";
-		if (second != PatchSource::NONE) {
+		if (second != PatchSource::None) {
 			out += source_short_name(second);
 			out += " -> ";
 		}

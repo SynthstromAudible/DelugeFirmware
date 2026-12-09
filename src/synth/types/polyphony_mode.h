@@ -23,11 +23,11 @@ namespace deluge::synth {
 
 /// @brief How a sound shares voices among its notes.
 enum class PolyphonyMode : uint8_t {
-	AUTO,
-	POLY,
-	MONO,
-	LEGATO,
-	CHOKE,
+	Auto,
+	Poly,
+	Mono,
+	Legato,
+	Choke,
 };
 
 } // namespace deluge::synth

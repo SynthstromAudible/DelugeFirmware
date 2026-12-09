@@ -67,16 +67,16 @@ std::vector<std::string> disagreements(::Song& song, const bind::KnobFocus& focu
 			const std::string at = label + " mode " + std::to_string(mode) + " knob " + std::to_string(knob) + ": ";
 			knob_recorded::NamedParam want = recorded[next++];
 			// Main named its unpatched params past the arp's 15 (16) higher.
-			const bool unpatched = want.kind == static_cast<int8_t>(deluge::plugin::ParamKind::UNPATCHED_SOUND)
-			                       || want.kind == static_cast<int8_t>(deluge::plugin::ParamKind::UNPATCHED_GLOBAL);
+			const bool unpatched = want.kind == static_cast<int8_t>(deluge::plugin::ParamKind::UnpatchedSound)
+			                       || want.kind == static_cast<int8_t>(deluge::plugin::ParamKind::UnpatchedGlobal);
 			if (unpatched && want.space == 0
 			    && want.id >= deluge::ui::scenes::spec::main_numbering::kUnpatchedFirstId) {
 				const deluge::project::ParamTarget ours = deluge::ui::scenes::spec::main_numbering::target_of_id(
-				    want.kind == static_cast<int8_t>(deluge::plugin::ParamKind::UNPATCHED_GLOBAL), want.id);
+				    want.kind == static_cast<int8_t>(deluge::plugin::ParamKind::UnpatchedGlobal), want.id);
 				want.space = static_cast<int8_t>(ours.space);
 				want.id = ours.id.value;
 				if (ours.space == deluge::project::ParamSpace::ARP) {
-					want.kind = static_cast<int8_t>(deluge::plugin::ParamKind::ARP);
+					want.kind = static_cast<int8_t>(deluge::plugin::ParamKind::Arp);
 				}
 			}
 			if (const auto* named = std::get_if<deluge::project::ParamAddress>(&port.target)) {
@@ -173,7 +173,7 @@ describe knob_assignment("what a gold knob moves, from the records", ${
 		auto* kit = static_cast<Kit*>(f.instrument);
 		const bind::KnobFocus focus{.owner = bind::ChainFocus{
 		    .chain = {deluge::project::ChainAddress::Kind::OUTPUT, *kit->id()},
-		    .owner = bind::ChainOwner::KIT,
+		    .owner = bind::ChainOwner::Kit,
 		    .clip = deluge::project::ClipAddress{f.clip->id()}}};
 		size_t next = 0;
 		const auto found = over_views(kit, [&](const std::string& view) {
@@ -194,7 +194,7 @@ describe knob_assignment("what a gold knob moves, from the records", ${
 		AudioOutput* audio = f.output;
 		const bind::KnobFocus focus{.owner = bind::ChainFocus{
 		    .chain = {deluge::project::ChainAddress::Kind::OUTPUT, *audio->id()},
-		    .owner = bind::ChainOwner::AUDIO_TRACK,
+		    .owner = bind::ChainOwner::AudioTrack,
 		    .clip = deluge::project::ClipAddress{f.clip->id()}}};
 		size_t next = 0;
 		const auto found = over_views(audio, [&](const std::string& view) {

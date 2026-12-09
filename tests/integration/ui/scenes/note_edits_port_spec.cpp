@@ -111,7 +111,7 @@ project::NoteRowAddress row_with_notes(uint8_t y, std::initializer_list<std::pai
 	for (const auto& [x, velocity] : squares) {
 		(void)row->getNoteRow()->attemptNoteAdd(static_cast<int32_t>(x * square()), static_cast<int32_t>(square()),
 		                                        velocity, project::kProbabilityValueCount, project::Iterance{},
-		                                        std::to_underlying(project::FillMode::OFF), row, nullptr);
+		                                        std::to_underlying(project::FillMode::OFF), row);
 	}
 	InstrumentClip* clip = getCurrentInstrumentClip();
 	return deluge::bridge::address_of(*clip, *row->getNoteRow()).value_or(project::NoteRowAddress{});

@@ -14,6 +14,8 @@
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_commands.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
 #include "util/structural_edit_probe.h"
 
@@ -144,9 +146,10 @@ describe notify_target("a param notify through a lane target", ${
 			alignas(ModelStackWithAutoParam) char a[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* stack = patched_param(f, a, params::GLOBAL_REVERB_AMOUNT);
 			AudioEngine::mustUpdateReverbParamsBeforeNextRender = false;
-			stack->paramCollection->notifyParamModifiedInSomeWay(bridge::target_of(*stack, std::nullopt),
-			                                                     stack->autoParam->getCurrentValue(), false, false,
-			                                                     false);
+			// The playing sound's player makes its reactions: a change it plays asks for the refresh
+			deluge::players::postPlayed(*stack->paramCollection, params::GLOBAL_REVERB_AMOUNT,
+			                            deluge::players::PlayerCommand::Kind::TEMPORARY,
+			                            deluge::players::shownValue(*stack) ^ 0x10000);
 			expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
 			AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 			spec::make_current(nullptr);
@@ -157,14 +160,19 @@ describe notify_target("a param notify through a lane target", ${
 			spec::make_current(f.song);
 			make_clip_active(f);
 			const deluge::project::ParamAddress address =
-			    bridge::addressOf(deluge::project::OwnerId::instrument(*f.instrument->id()), params::Kind::PATCHED,
+			    bridge::addressOf(deluge::project::OwnerId::instrument(*f.instrument->id()), params::Kind::Patched,
 			                      params::GLOBAL_REVERB_AMOUNT, f.clip->id());
 			const std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*f.song, address);
 			expect(lane.has_value()).to_be_true();
 			if (lane) {
 				AudioEngine::mustUpdateReverbParamsBeforeNextRender = false;
-				lane->collection->notifyParamModifiedInSomeWay(*lane, lane->auto_param->getCurrentValue(), false,
-				                                               false, false);
+				// A set a player plays: its manager's notify makes no Sound reaction (the player does)
+				const int32_t shown = deluge::players::shownValue(*lane->collection, lane->param_id);
+				lane->collection->notifyParamModifiedInSomeWay(*lane, {.before = shown, .after = shown});
+				expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_false();
+				deluge::players::postPlayed(*lane->collection, params::GLOBAL_REVERB_AMOUNT,
+				                            deluge::players::PlayerCommand::Kind::TEMPORARY,
+				                            shown ^ 0x10000);
 				expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
 				AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 			}
@@ -207,15 +215,20 @@ describe notify_target("a param notify through a lane target", ${
 			alignas(ModelStackWithAutoParam) char a[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* stack = patched_param(f, a, params::LOCAL_OSC_A_VOLUME);
 			stack->autoParam->setCurrentValueWithNoReversionOrRecording(stack, std::numeric_limits<int32_t>::max());
-			const bridge::LaneTarget lane = bridge::target_of(*stack, std::nullopt);
+			// A write's crossing is the model's: its notify re-patches, for a set a player plays too
+			const auto play = [&](int32_t value) {
+				stack->autoParam->setCurrentValueWithNoReversionOrRecording(stack, value);
+			};
 			const uint32_t before = deluge::notedStructuralEdits(deluge::StructuralContainer::PATCH_CABLES);
-			stack->paramCollection->notifyParamModifiedInSomeWay(lane, 0, false, false, false);
+			play(std::numeric_limits<int32_t>::max() - 1);
 			expect(deluge::notedStructuralEdits(deluge::StructuralContainer::PATCH_CABLES))
 			    .to_equal(before, "sounding before and after: no re-patch");
-			stack->paramCollection->notifyParamModifiedInSomeWay(lane, std::numeric_limits<int32_t>::min(), false,
-			                                                     false, false);
+			play(std::numeric_limits<int32_t>::min());
 			expect(deluge::notedStructuralEdits(deluge::StructuralContainer::PATCH_CABLES))
-			    .to_equal(before + 1, "silent before, sounding now: one re-patch");
+			    .to_equal(before + 1, "sounding before, silent now: one re-patch");
+			play(std::numeric_limits<int32_t>::max());
+			expect(deluge::notedStructuralEdits(deluge::StructuralContainer::PATCH_CABLES))
+			    .to_equal(before + 2, "silent before, sounding now: one re-patch");
 			spec::make_current(nullptr);
 		});
 	});

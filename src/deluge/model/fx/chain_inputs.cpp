@@ -42,10 +42,10 @@ namespace params = deluge::modulation::params;
 
 namespace deluge::model {
 
-effects::FilterParams chainFilterParams(UnpatchedParamSet& unpatched, ChainConversions& conversions) {
+effects::FilterParams chainFilterParams(const players::ParamReads& reads, ChainConversions& conversions) {
 	return conversions.filter(
 	    {
-	        .words = filterWords(unpatched, host::chains::kFilterIds),
+	        .words = filterWords(reads, host::chains::kFilterIds),
 	        .allow_oversampling = AudioEngine::cpuDireness < 14,
 	    },
 	    [](const FilterWordsAndOversampling& in) {
@@ -53,37 +53,34 @@ effects::FilterParams chainFilterParams(UnpatchedParamSet& unpatched, ChainConve
 	    });
 }
 
-ModFXType activeModFXType(const EffectsBinding& binding, ParamManager& paramManager) {
+ModFXType activeModFXType(const EffectsBinding& binding, const players::ParamReads& reads) {
 	ModFXType modFXTypeNow = binding.renderEffects().mod_fx.type;
 
-	UnpatchedParamSet* unpatchedParams = paramManager.getUnpatchedParamSet();
-
 	if ((binding.renderModFXParam() == ModFXParam::DEPTH
-	     && unpatchedParams->getValue(unpatchedIndex(host::chains::param::kModFXDepth)) == -2147483648)
+	     && reads.unpatched(unpatchedIndex(host::chains::param::kModFXDepth)) == -2147483648)
 	    || (binding.renderModFXParam() == ModFXParam::FEEDBACK
-	        && unpatchedParams->getValue(unpatchedIndex(host::chains::param::kModFXFeedback)) == -2147483648)
+	        && reads.unpatched(unpatchedIndex(host::chains::param::kModFXFeedback)) == -2147483648)
 	    || (binding.renderModFXParam() == ModFXParam::OFFSET
-	        && unpatchedParams->getValue(unpatchedIndex(host::chains::param::kModFXOffset)) == -2147483648)) {
+	        && reads.unpatched(unpatchedIndex(host::chains::param::kModFXOffset)) == -2147483648)) {
 		modFXTypeNow = ModFXType::NONE;
 	}
 	return modFXTypeNow;
 }
 
-effects::Delay::State delayWorkingState(ParamManager& paramManager, effects::Delay& delay,
+effects::Delay::State delayWorkingState(const players::ParamReads& reads, effects::Delay& delay,
                                         const effects::DelayState& settings, bool shouldLimitDelayFeedback,
                                         bool soundComingIn, ChainConversions& conversions) {
 	effects::Delay::State delayWorkingState;
-	UnpatchedParamSet* unpatchedParams = paramManager.getUnpatchedParamSet();
 
 	delayWorkingState.delayFeedbackAmount =
-	    conversions.delay_feedback(unpatchedParams->getValue(unpatchedIndex(host::chains::param::kDelayFeedback)),
+	    conversions.delay_feedback(reads.unpatched(unpatchedIndex(host::chains::param::kDelayFeedback)),
 	                               [](int32_t word) { return effects::final_value(effects::Delay::kFeedback, word); });
 	if (shouldLimitDelayFeedback) {
 		delayWorkingState.delayFeedbackAmount =
 		    std::min(delayWorkingState.delayFeedbackAmount, (int32_t)(1 << 30) - (1 << 26));
 	}
 	delayWorkingState.userDelayRate =
-	    conversions.delay_rate(unpatchedParams->getValue(unpatchedIndex(host::chains::param::kDelayRate)),
+	    conversions.delay_rate(reads.unpatched(unpatchedIndex(host::chains::param::kDelayRate)),
 	                           [](int32_t word) { return effects::final_value(effects::Delay::kRate, word); });
 	uint32_t timePerTickInverse = playbackHandler.getTimePerInternalTickInverse(true);
 	delay.setupWorkingState(delayWorkingState, settings, timePerTickInverse, soundComingIn);
@@ -91,18 +88,16 @@ effects::Delay::State delayWorkingState(ParamManager& paramManager, effects::Del
 	return delayWorkingState;
 }
 
-dsp::Q<29> sidechainDepth(ParamManager& paramManager) {
-	const dsp::Q<31> knob =
-	    paramManager.getUnpatchedParamSet()->getKnob(unpatchedIndex(host::chains::param::kSidechainCompressorVolume));
+dsp::Q<29> sidechainDepth(const players::ParamReads& reads) {
+	const dsp::Q<31> knob = reads.knob(unpatchedIndex(host::chains::param::kSidechainCompressorVolume));
 	return add_wrap(as_floor<dsp::Q<29>>(knob), dsp::Q<29>::one());
 }
 
-effects::FxInputs hostFxInputs(const EffectsBinding& binding, ModFXType activeType, ParamManager& paramManager,
+effects::FxInputs hostFxInputs(const EffectsBinding& binding, ModFXType activeType, const players::ParamReads& reads,
                                const effects::Delay::State& delay, dsp::Q<31> grainSend,
                                ChainConversions& conversions) {
-	UnpatchedParamSet* unpatched = paramManager.getUnpatchedParamSet();
 	const effects::ModFx::Params modFx =
-	    conversions.mod_fx(modFxWords(*unpatched, host::chains::kModFxIds),
+	    conversions.mod_fx(modFxWords(reads, host::chains::kModFxIds),
 	                       [](const effects::ModFx::Words& words) { return effects::ModFx::params_from(words); });
 	return {
 	    .settings = &binding.renderEffects(),
@@ -111,7 +106,7 @@ effects::FxInputs hostFxInputs(const EffectsBinding& binding, ModFXType activeTy
 	    .mod_fx_depth = modFx.depth,
 	    .mod_fx_offset = modFx.offset,
 	    .mod_fx_feedback = modFx.feedback,
-	    .eq = eqKnobs(*unpatched, host::chains::kEqIds),
+	    .eq = eqKnobs(reads, host::chains::kEqIds),
 	    .delay = delay,
 	    .stereo = AudioEngine::renderInStereo,
 	    .grain_send = grainSend,
@@ -119,11 +114,11 @@ effects::FxInputs hostFxInputs(const EffectsBinding& binding, ModFXType activeTy
 	};
 }
 
-effects::TrackChainInputs trackChainInputs(const TrackChannel& channel, ParamManager& paramManager,
-                                           dsp::Q<27> volumeAdjustment, int32_t reverbAmountAdjust,
-                                           int32_t sideChainHitPending, const effects::Delay::State& delay,
-                                           OutputType outputType, ChainConversions& conversions) {
-	UnpatchedParamSet* unpatched = paramManager.getUnpatchedParamSet();
+effects::TrackChainInputs trackChainInputs(const TrackChannel& channel, const players::ParamReads& reads,
+                                           ParamManager& paramManager, dsp::Q<27> volumeAdjustment,
+                                           int32_t reverbAmountAdjust, int32_t sideChainHitPending,
+                                           const effects::Delay::State& delay, OutputType outputType,
+                                           ChainConversions& conversions) {
 
 	// Make it a bit bigger so that default filter resonance doesn't reduce volume overall. Kits add a quarter of the
 	// volume; audio tracks add the exact factor 471633397 / 2^32: the rounded high word of the volume times the
@@ -135,29 +130,28 @@ effects::TrackChainInputs trackChainInputs(const TrackChannel& channel, ParamMan
 	const dsp::Q<27> volumePostFX = add_wrap(volumeAdjustment, headroom);
 
 	// The send's final value is Q31
-	const auto reverbSendAmount = dsp::Q<31>::from_raw(effects::final_value(
-	    effects::Reverb::kSend, unpatched->getValue(unpatchedIndex(host::chains::param::kReverbAmount)),
-	    reverbAmountAdjust));
-	const StutterInput stutter = stutterInput(channel.core(), &paramManager);
+	const auto reverbSendAmount = dsp::Q<31>::from_raw(
+	    effects::final_value(effects::Reverb::kSend,
+	                         reads.unpatched(unpatchedIndex(host::chains::param::kReverbAmount)), reverbAmountAdjust));
+	const StutterInput stutter = stutterInput(channel.core(), reads, &paramManager);
 	const EffectsBinding& binding = channel.binding();
 
 	return {
-	    .fx = hostFxInputs(binding, activeModFXType(binding, paramManager), paramManager, delay, reverbSendAmount,
-	                       conversions),
-	    .bitcrush = bitcrushKnobs(*unpatched, host::chains::kBitcrushIds),
-	    .filter = chainFilterParams(*unpatched, conversions),
+	    .fx = hostFxInputs(binding, activeModFXType(binding, reads), reads, delay, reverbSendAmount, conversions),
+	    .bitcrush = bitcrushKnobs(reads, host::chains::kBitcrushIds),
+	    .filter = chainFilterParams(reads, conversions),
 	    .filter_scratch = render::filter_scratch(),
 	    .volume_post_fx = volumePostFX,
 	    .reverb_send = reverbSendAmount,
-	    .pan = halve_floor(unpatched->getKnob(unpatchedIndex(host::chains::param::kPan))),
-	    .sidechain_on = unpatched->getValue(unpatchedIndex(host::chains::param::kSidechainCompressorVolume))
+	    .pan = halve_floor(reads.knob(unpatchedIndex(host::chains::param::kPan))),
+	    .sidechain_on = reads.unpatched(unpatchedIndex(host::chains::param::kSidechainCompressorVolume))
 	                    != std::numeric_limits<int32_t>::min(),
 	    .sidechain_hit = dsp::Q<31>::from_raw(sideChainHitPending), // the engine's pending hit word
-	    .sidechain_shape = unpatched->getKnob(unpatchedIndex(host::chains::param::kCompressorShape)),
-	    .sidechain_depth = sidechainDepth(paramManager),
+	    .sidechain_shape = reads.knob(unpatchedIndex(host::chains::param::kCompressorShape)),
+	    .sidechain_depth = sidechainDepth(reads),
 	    .tick_inverse = playbackHandler.getTimePerInternalTickInverse(),
 	    .post_reverb_volume_neutral = synth::matrix::param_neutral<params::GLOBAL_VOLUME_POST_REVERB_SEND>(),
-	    .compressor_threshold = unpatched->getKnob(unpatchedIndex(host::chains::param::kCompressorThreshold)),
+	    .compressor_threshold = reads.knob(unpatchedIndex(host::chains::param::kCompressorThreshold)),
 	    .stutter = stutter.stutter,
 	    .stutter_rate = stutter.rate,
 	};
@@ -165,17 +159,17 @@ effects::TrackChainInputs trackChainInputs(const TrackChannel& channel, ParamMan
 
 effects::MasterChainInputs masterChainInputs(Song& song, dsp::Q<27> volumePostFX) {
 	MasterChannel& master = song.live.master_channel;
-	ParamManager& paramManager = song.paramManager;
+	const players::ManagerReads manager{song.paramManager};
+	const players::ParamReads& reads = song.reads(manager); // the song's track player on the render
 	const EffectsBinding& binding = master.binding();
-	const effects::Delay::State delay = delayWorkingState(
-	    paramManager, master.core().delay(), binding.renderEffects().delay, false, true, master.conversions());
+	const effects::Delay::State delay = delayWorkingState(reads, master.core().delay(), binding.renderEffects().delay,
+	                                                      false, true, master.conversions());
 	// The send's final value is Q31
 	const auto reverbSendAmount = dsp::Q<31>::from_raw(effects::final_value(
-	    effects::Reverb::kSend,
-	    paramManager.getUnpatchedParamSet()->getValue(unpatchedIndex(host::chains::param::kReverbAmount))));
+	    effects::Reverb::kSend, reads.unpatched(unpatchedIndex(host::chains::param::kReverbAmount))));
 	return {
-	    .fx = hostFxInputs(binding, activeModFXType(binding, paramManager), paramManager, delay,
-	                       scale_shr_floor<3>(reverbSendAmount), master.conversions()),
+	    .fx = hostFxInputs(binding, activeModFXType(binding, reads), reads, delay, scale_shr_floor<3>(reverbSendAmount),
+	                       master.conversions()),
 	    .volume_post_fx = volumePostFX,
 	    .post_reverb_volume = synth::matrix::param_neutral<params::GLOBAL_VOLUME_POST_REVERB_SEND>(),
 	    .reverb_send = halve_floor(reverbSendAmount),
@@ -183,12 +177,13 @@ effects::MasterChainInputs masterChainInputs(Song& song, dsp::Q<27> volumePostFX
 }
 
 effects::MasterPostInputs masterPostInputs(Song& song) {
-	UnpatchedParamSet* unpatched = song.paramManager.getUnpatchedParamSet();
+	const players::ManagerReads manager{song.paramManager};
+	const players::ParamReads& reads = song.reads(manager); // the song's track player on the render
 	MasterChannel& master = song.live.master_channel;
-	const StutterInput stutter = stutterInput(master.core(), &song.paramManager);
+	const StutterInput stutter = stutterInput(master.core(), reads, &song.paramManager);
 
 	// The pan applies after the reverb, in stereo only.
-	const dsp::Q<31> pan = halve_floor(unpatched->getKnob(unpatchedIndex(host::chains::param::kPan)));
+	const dsp::Q<31> pan = halve_floor(reads.knob(unpatchedIndex(host::chains::param::kPan)));
 	dsp::fixed::PanAmplitudes amplitudes{};
 	const bool doPanning = pan != dsp::Q<31>{} && AudioEngine::renderInStereo;
 	if (doPanning) {
@@ -196,16 +191,16 @@ effects::MasterPostInputs masterPostInputs(Song& song) {
 	}
 
 	return {
-	    .filter = chainFilterParams(*unpatched, master.conversions()),
+	    .filter = chainFilterParams(reads, master.conversions()),
 	    .filter_scratch = render::filter_scratch(),
 	    .noise = &synth_noise,
-	    .bitcrush = bitcrushKnobs(*unpatched, host::chains::kBitcrushIds),
+	    .bitcrush = bitcrushKnobs(reads, host::chains::kBitcrushIds),
 	    .master_volume = effects::kMasterVolume,
 	    .do_pan = doPanning,
 	    .pan_l = amplitudes.left,
 	    .pan_r = amplitudes.right,
-	    .song_volume = master.conversions().volume(unpatched->getKnob(unpatchedIndex(host::chains::param::kVolume)),
-	                                               volume_from_knob),
+	    .song_volume =
+	        master.conversions().volume(reads.knob(unpatchedIndex(host::chains::param::kVolume)), volume_from_knob),
 	    .stutter = stutter.stutter,
 	    .stutter_rate = stutter.rate,
 	};
