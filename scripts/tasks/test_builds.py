@@ -7,6 +7,7 @@ its ninja step, which is a no-op when nothing changed, before anything links its
 A ctest entry's own tree is not a product here: its runner configures and builds it.
 """
 
+import os
 import re
 import shutil
 from dataclasses import dataclass, field
@@ -83,24 +84,13 @@ def cache_has(tree: Path, name: str, value: str) -> bool:
     )
 
 
-# The trees the runner builds embed a constant version: asking git would rebuild them whenever the work tree's state
-# changes, though nothing they test depends on it.
-TEST_TREE_DEFINES = ["-DDELUGE_VERSION_FROM_GIT=OFF"]
-
-
-def _needs_test_tree_configure(tree: Path, source: Path, cxx: str) -> bool:
-    """Whether a test tree must be configured: `needs_configure`, or a tree configured without `TEST_TREE_DEFINES`."""
-    return needs_configure(tree, source, cxx) or not cache_has(
-        tree, "DELUGE_VERSION_FROM_GIT", "OFF"
-    )
-
-
 HOST_APP_TARGETS = [
     "deluge_app",
     "deluge_scenarios",
     "eyalroz_printf",
     "deluge_dsp_fixed",
     "deluge_dsp_float",
+    "deluge_instruments_float",
     "deluge_synth",
     "deluge_base",
     "deluge_serialization",
@@ -110,7 +100,6 @@ HOST_APP_TARGETS = [
     "deluge_instruments_classic",
     "deluge_effects",
     "deluge_host_chains",
-    "deluge_midi",
     "deluge_ui_gfx_oled",
     "deluge_ui_gfx_grid",
     "deluge_ui_widgets_core",
@@ -151,11 +140,20 @@ class Product:
         return []
 
 
+def ninja_build(tree: Path) -> list[str]:
+    """ninja's command for the host-app targets in `tree`, as wide as CMAKE_BUILD_PARALLEL_LEVEL says when it is a
+    positive count (the width `cmake --build` takes from it), else ninja's own default (every core, which a memory-capped
+    build can't fit)."""
+    level = os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL", "")
+    jobs = ["-j", level] if level.isdigit() and int(level) > 0 else []
+    return ["ninja", "-C", str(tree), *jobs, *HOST_APP_TARGETS]
+
+
 class HostApp(Product):
     def steps(self, root: Path) -> list[Step]:
         tree = root / HOST_APP_TREE
         steps = []
-        if _needs_test_tree_configure(tree, root / "src/platform/host", "clang++"):
+        if needs_configure(tree, root / "src/platform/host", "clang++"):
             # clang, because the firmware ships built with it: the host renders the golden masters record must take
             # the same code generation.
             steps.append(
@@ -171,12 +169,11 @@ class HostApp(Product):
                         "Ninja",
                         "-DCMAKE_C_COMPILER=clang",
                         "-DCMAKE_CXX_COMPILER=clang++",
-                        *TEST_TREE_DEFINES,
                     ],
                     root,
                 )
             )
-        steps.append(Step("build", ["ninja", "-C", str(tree), *HOST_APP_TARGETS], root))
+        steps.append(Step("build", ninja_build(tree), root))
         return steps
 
 
@@ -186,7 +183,7 @@ class HostAppAsan(Product):
     def steps(self, root: Path) -> list[Step]:
         tree = root / HOST_APP_ASAN_TREE
         steps = []
-        if _needs_test_tree_configure(tree, root / "src/platform/host", "clang++"):
+        if needs_configure(tree, root / "src/platform/host", "clang++"):
             steps.append(
                 Step(
                     "configure",
@@ -201,12 +198,11 @@ class HostAppAsan(Product):
                         "-DCMAKE_C_COMPILER=clang",
                         "-DCMAKE_CXX_COMPILER=clang++",
                         "-DDELUGE_SIM_SANITIZE=ON",
-                        *TEST_TREE_DEFINES,
                     ],
                     root,
                 )
             )
-        steps.append(Step("build", ["ninja", "-C", str(tree), *HOST_APP_TARGETS], root))
+        steps.append(Step("build", ninja_build(tree), root))
         return steps
 
 
@@ -216,7 +212,7 @@ class HostAppArm(Product):
     def steps(self, root: Path) -> list[Step]:
         tree = root / HOST_APP_ARM_TREE
         steps = []
-        if _needs_test_tree_configure(tree, root / "src/platform/host", "clang++"):
+        if needs_configure(tree, root / "src/platform/host", "clang++"):
             steps.append(
                 Step(
                     "configure",
@@ -229,12 +225,11 @@ class HostAppArm(Product):
                         "-G",
                         "Ninja",
                         f"-DCMAKE_TOOLCHAIN_FILE={root / 'src/platform/host/arm-linux-toolchain.cmake'}",
-                        *TEST_TREE_DEFINES,
                     ],
                     root,
                 )
             )
-        steps.append(Step("build", ["ninja", "-C", str(tree), *HOST_APP_TARGETS], root))
+        steps.append(Step("build", ninja_build(tree), root))
         return steps
 
 

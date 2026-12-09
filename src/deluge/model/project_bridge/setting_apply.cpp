@@ -17,6 +17,7 @@
 
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/source_bridge.h"
 
 #include "effects/settings.h"
@@ -77,15 +78,14 @@ ModelStackWithSoundFlags* modelStackFor(void* memory, ::Sound& sound, ::Song& so
 			                                                          &noteRow->paramManager)
 			    ->addSoundFlags();
 		}
-		ParamManager* params = song.live.param_backup.getPreferablyWithClip(&drum, nullptr);
+		ParamManager* params = deluge::bridge::held_params(&drum, nullptr);
 		return params != nullptr
 		           ? setupModelStackWithThreeMainThingsButNoNoteRow(memory, &song, &drum, clip, params)->addSoundFlags()
 		           : nullptr;
 	}
 	auto& synth = static_cast<SoundInstrument&>(sound);
 	Clip* clip = synth.getActiveClip();
-	ParamManager* params =
-	    clip != nullptr ? &clip->paramManager : song.live.param_backup.getPreferablyWithClip(&synth, nullptr);
+	ParamManager* params = clip != nullptr ? &clip->paramManager : deluge::bridge::held_params(&synth, nullptr);
 	return params != nullptr
 	           ? setupModelStackWithThreeMainThingsButNoNoteRow(memory, &song, &synth, clip, params)->addSoundFlags()
 	           : nullptr;
@@ -175,16 +175,16 @@ std::optional<deluge::effects::EffectStates> withEffectValue(deluge::effects::Ef
 } // namespace
 
 bool runtimeTakes(const ::Sound& sound, std::string_view path) {
-	const bool fm = sound.getSynthMode() == SynthMode::FM;
+	const bool fm = sound.getSynthMode() == SynthMode::Fm;
 	std::string_view rest;
 	if (const int32_t s = oscillatorOf(path, rest); s >= 0) {
 		const OscType type = sound.oscType(s);
 		if (isSamplePlayback(rest)) {
-			const bool input = type == OscType::INPUT_L || type == OscType::INPUT_R || type == OscType::INPUT_STEREO;
-			return !fm && (type == OscType::SAMPLE || (input && rest == "linearInterpolation"));
+			const bool input = type == OscType::InputL || type == OscType::InputR || type == OscType::InputStereo;
+			return !fm && (type == OscType::Sample || (input && rest == "linearInterpolation"));
 		}
 		if (rest == "transpose" || rest == "cents") {
-			return fm || type != OscType::SAMPLE;
+			return fm || type != OscType::Sample;
 		}
 		return true;
 	}
@@ -202,31 +202,31 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 	const auto slotPart = [](Part a, int32_t s) { return static_cast<Part>(std::to_underlying(a) + s); };
 	const auto playsFiles = [](OscType type) {
 		return util::one_of(
-		    type, {OscType::INPUT_L, OscType::INPUT_R, OscType::INPUT_STEREO, OscType::SAMPLE, OscType::WAVETABLE});
+		    type, {OscType::InputL, OscType::InputR, OscType::InputStereo, OscType::Sample, OscType::Wavetable});
 	};
 
 	// Voices stop first, as each setting's menu stops them before it changes anything.
-	bool stopVoices = changed(Part::MODE);
+	bool stopVoices = changed(Part::Mode);
 	bool reshapesRanges = false;
 	for (int32_t s = 0; s < kNumSources; s++) {
 		const auto id = static_cast<deluge::instruments::classic::SourceId>(s);
 		// A source that becomes a sample or a wavetable gets a ranges array of that kind: the old one is freed.
 		reshapesRanges = reshapesRanges
-		                 || (changed(slotPart(Part::SOURCE_A_TYPE, s))
+		                 || (changed(slotPart(Part::SourceAType, s))
 		                     && util::one_of(deluge::instruments::classic::source_type(after, id),
-		                                     {OscType::SAMPLE, OscType::WAVETABLE}));
+		                                     {OscType::Sample, OscType::Wavetable}));
 		const deluge::instruments::classic::SamplePlayback was =
 		    deluge::instruments::classic::sample_playback(before, id);
 		const deluge::instruments::classic::SamplePlayback now =
 		    deluge::instruments::classic::sample_playback(after, id);
 		stopVoices =
 		    stopVoices
-		    || (changed(slotPart(Part::SOURCE_A_TYPE, s))
+		    || (changed(slotPart(Part::SourceAType, s))
 		        && (playsFiles(deluge::instruments::classic::source_type(before, id))
 		            || playsFiles(deluge::instruments::classic::source_type(after, id))))
 		    || was.reversed != now.reversed
 		    || (was.repeat_mode != now.repeat_mode
-		        && (was.repeat_mode == SampleRepeatMode::STRETCH || now.repeat_mode == SampleRepeatMode::STRETCH));
+		        && (was.repeat_mode == SampleRepeatMode::Stretch || now.repeat_mode == SampleRepeatMode::Stretch));
 	}
 	// A voice points into its source's ranges. One started between the voices stopping and the ranges being freed would
 	// go on reading the freed array, so no render block may run in between. A tick hold, not an exclusion: retyping can
@@ -245,11 +245,11 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 		SourceResources& source = sound.sourceResources[s];
 		const auto id = static_cast<deluge::instruments::classic::SourceId>(s);
 		const bool reversedNow = deluge::instruments::classic::sample_playback(after, id).reversed;
-		if (changed(slotPart(Part::SOURCE_A_TYPE, s))) {
+		if (changed(slotPart(Part::SourceAType, s))) {
 			const OscType type = deluge::instruments::classic::source_type(after, id);
 			squareCameOrWent = squareCameOrWent
-			                   || deluge::instruments::classic::source_type(before, id) == OscType::SQUARE
-			                   || type == OscType::SQUARE;
+			                   || deluge::instruments::classic::source_type(before, id) == OscType::Square
+			                   || type == OscType::Square;
 			source.setOscType(type);
 			// The render reads the type from the config: it learns the new one as soon as the ranges have it. Retyping
 			// itself can release clusters, which must not happen with the render excluded.
@@ -269,24 +269,24 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 		// The render sees the new config with its voices already retuned and re-voiced.
 		AudioExcludedSection section;
 		sound.deriveConfig();
-		if (changed(Part::TUNING) || changed(Part::UNISON_COUNT) || changed(Part::UNISON_DETUNE)
-		    || changed(Part::MODULATOR_TUNING) || changed(Part::SOURCE_A_TUNING) || changed(Part::SOURCE_B_TUNING)
-		    || changed(Part::DX7_TUNING)) {
+		if (changed(Part::Tuning) || changed(Part::UnisonCount) || changed(Part::UnisonDetune)
+		    || changed(Part::ModulatorTuning) || changed(Part::SourceATuning) || changed(Part::SourceBTuning)
+		    || changed(Part::Dx7Tuning)) {
 			sound.recalculateAllVoicePhaseIncrements(modelStack);
 		}
-		if (changed(Part::UNISON_COUNT)) {
+		if (changed(Part::UnisonCount)) {
 			// After the retune: a new part plays on from its neighbour, increment included
 			sound.revoiceUnison(deluge::instruments::classic::unison(before).count,
 			                    deluge::instruments::classic::unison(after).count, modelStack);
 		}
 	}
-	if (changed(Part::EFFECTS)) {
+	if (changed(Part::Effects)) {
 		deluge::model::storeEffects(*sound.effectsOwner(), deluge::instruments::classic::sound_effects(after));
 	}
-	if (changed(Part::MODE) || squareCameOrWent || changed(Part::LFO_SYNC)) {
+	if (changed(Part::Mode) || squareCameOrWent || changed(Part::LfoSync)) {
 		sound.setupPatchingForAllParamManagers(&song);
 	}
-	if (changed(Part::LFO_WAVE) || changed(Part::LFO_SYNC)) {
+	if (changed(Part::LfoWave) || changed(Part::LfoSync)) {
 		sound.resyncGlobalLFOs();
 	}
 
@@ -295,7 +295,7 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 	// the runtime holds, in the record too.
 	for (int32_t s = 0; s < kNumSources; s++) {
 		const auto id = static_cast<deluge::instruments::classic::SourceId>(s);
-		const bool retyped = changed(slotPart(Part::SOURCE_A_TYPE, s));
+		const bool retyped = changed(slotPart(Part::SourceAType, s));
 		// Ranges are copied only when they may differ: a retyped slot's runtime reshaped its own
 		const bool rangesDiffer =
 		    retyped ? sound.sourceResources[s].heldRanges() != deluge::instruments::classic::source_ranges(after, id)
@@ -313,7 +313,7 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 	}
 	// The DX7 engine's voice follows the change's while the DX7 plays; one the runtime cannot make keeps what it holds
 	if (const deluge::instruments::classic::DxPatchState* wanted = deluge::instruments::classic::dx7_patch(after);
-	    wanted != nullptr && deluge::instruments::classic::synth_mode(after) == SynthMode::DX7
+	    wanted != nullptr && deluge::instruments::classic::synth_mode(after) == SynthMode::Dx7
 	    && sound.dx7Patch.state() != *wanted && !sound.dx7Patch.assign(*wanted)) {
 		sound.recordHeldDx7Patch();
 		return Error::INSUFFICIENT_RAM;

@@ -75,9 +75,9 @@ AutomationGrid synth_overview() {
 	AutomationGrid::Overview o;
 	for (const auto& [x, y] :
 	     std::array<std::array<uint8_t, 2>, 6>{{{8, 6}, {6, 3}, {6, 2}, {0, 7}, {11, 7}, {14, 7}}}) {
-		o.pads.marks[x][y] = ShortcutMark::PRESENT;
+		o.pads.marks[x][y] = ShortcutMark::Present;
 	}
-	o.pads.marks[8][7] = ShortcutMark::AUTOMATED;
+	o.pads.marks[8][7] = ShortcutMark::Automated;
 	return {.body = o, .sidebar = kNoMacros};
 }
 
@@ -135,13 +135,13 @@ describe automation_grid_v("ui::views::grid::automation", $ {
 	it("draws a MIDI clip's overview in main's CC gradient, an automated CC white", _ {
 		uitest::GridRig r;
 		AutomationGrid::Overview o;
-		o.pads.marks[0][0] = ShortcutMark::PRESENT;
+		o.pads.marks[0][0] = ShortcutMark::Present;
 		o.pads.cc[0][0] = 0;
-		o.pads.marks[11][7] = ShortcutMark::PRESENT;
+		o.pads.marks[11][7] = ShortcutMark::Present;
 		o.pads.cc[11][7] = 119;
-		o.pads.marks[3][2] = ShortcutMark::AUTOMATED;
+		o.pads.marks[3][2] = ShortcutMark::Automated;
 		o.pads.cc[3][2] = 19;
-		o.pads.marks[14][7] = ShortcutMark::PRESENT; // pitch bend
+		o.pads.marks[14][7] = ShortcutMark::Present; // pitch bend
 		o.pads.cc[14][7] = 120;
 		automation(r.frame, {.body = o, .sidebar = kNoMacros});
 		Pads want{};

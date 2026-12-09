@@ -202,8 +202,9 @@ bool ModelStackWithParamId::isParam(Kind kind, ParamType id) {
 bool ModelStackWithSoundFlags::checkSourceEverActiveDisregardingMissingSample(int32_t s) {
 	int32_t flagValue = soundFlags[SOUND_FLAG_SOURCE_0_ACTIVE_DISREGARDING_MISSING_SAMPLE + s];
 	if (flagValue == FLAG_TBD) {
-		flagValue = (&deluge::model::sound_of(owner))
-		                ->isSourceActiveEverDisregardingMissingSample(s, (ParamManagerForTimeline*)paramManager);
+		Sound& sound = deluge::model::sound_of(owner);
+		const deluge::players::ManagerReads managerReads{*paramManager};
+		flagValue = sound.isSourceActiveEverDisregardingMissingSample(s, sound.reads(managerReads));
 		soundFlags[SOUND_FLAG_SOURCE_0_ACTIVE_DISREGARDING_MISSING_SAMPLE + s] = flagValue;
 	}
 	return flagValue;
@@ -216,7 +217,7 @@ bool ModelStackWithSoundFlags::checkSourceEverActive(int32_t s) {
 		if (flagValue) { // Does an &&
 			Sound* sound = &deluge::model::sound_of(owner);
 			flagValue = !sound->playsSlots()
-			            || (sound->oscType(s) != OscType::SAMPLE && sound->oscType(s) != OscType::WAVETABLE)
+			            || (sound->oscType(s) != OscType::Sample && sound->oscType(s) != OscType::Wavetable)
 			            || sound->sourceResources[s].hasAtLeastOneAudioFileLoaded();
 		}
 		soundFlags[SOUND_FLAG_SOURCE_0_ACTIVE + s] = flagValue;

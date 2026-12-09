@@ -35,6 +35,7 @@
 #include "model/song/song.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "processing/players/playing_value.h"
 #include "project/interpolation.h"
 #include "util/etl_string.h"
 
@@ -176,7 +177,7 @@ void AutomationEditorLayoutModControllable::renderAutomationBipolarSquare(
 	int32_t middleKnobPos;
 
 	// for patch cable that has a range of -128 to + 128, the middle point is 0
-	if (kind == params::Kind::PATCH_CABLE) {
+	if (kind == params::Kind::PatchCable) {
 		middleKnobPos = 0;
 	}
 	// for non-patch cable that has a range of 0 to 128, the middle point is 64
@@ -194,7 +195,7 @@ void AutomationEditorLayoutModControllable::renderAutomationBipolarSquare(
 
 	// determine whether or not you should render a row based on current value
 	if (knobPos != middleKnobPos) {
-		if (kind == params::Kind::PATCH_CABLE) {
+		if (kind == params::Kind::PatchCable) {
 			if (knobPos > middleKnobPos) {
 				doRender = (knobPos >= patchCableMinPadDisplayValues[yDisplay]);
 			}
@@ -366,9 +367,9 @@ void AutomationEditorLayoutModControllable::renderAutomationEditorDisplay(
 void AutomationEditorLayoutModControllable::getAutomationParameterName(Clip* clip, OutputType outputType,
                                                                        etl::istring& parameterName) {
 	if (getOnArrangerView() || outputType != OutputType::MIDI_OUT) {
-		params::Kind lastSelectedParamKind = params::Kind::NONE;
+		params::Kind lastSelectedParamKind = params::Kind::None;
 		int32_t lastSelectedParamID = params::kNoParamID;
-		PatchSource lastSelectedPatchSource = PatchSource::NONE;
+		PatchSource lastSelectedPatchSource = PatchSource::None;
 		if (getOnArrangerView()) {
 			lastSelectedParamKind = runtimePairOf(currentSong->selectedParam).kind;
 			lastSelectedParamID = runtimePairOf(currentSong->selectedParam).index;
@@ -378,12 +379,12 @@ void AutomationEditorLayoutModControllable::getAutomationParameterName(Clip* cli
 			lastSelectedParamID = runtimePairOf(clip->selectedParam).index;
 			lastSelectedPatchSource = clip->lastSelectedPatchSource;
 		}
-		if (lastSelectedParamKind == params::Kind::PATCH_CABLE) {
+		if (lastSelectedParamKind == params::Kind::PatchCable) {
 			// a range cable (onto another cable's depth) also names the source of the innermost cable, the one
 			// onto the param
-			PatchSource source2 = PatchSource::NONE;
+			PatchSource source2 = PatchSource::None;
 			std::optional<deluge::project::ParamTarget> cable = deluge::bridge::targetOf(
-			    deluge::bridge::OwnerPlugin::INSTRUMENT, params::Kind::PATCH_CABLE, lastSelectedParamID);
+			    deluge::bridge::OwnerPlugin::INSTRUMENT, params::Kind::PatchCable, lastSelectedParamID);
 			if (cable) {
 				std::optional<deluge::instruments::classic::CableRoute> route =
 				    deluge::instruments::classic::cable_route(cable->id);
@@ -400,7 +401,7 @@ void AutomationEditorLayoutModControllable::getAutomationParameterName(Clip* cli
 
 			parameterName.append(" -> ");
 
-			if (source2 != PatchSource::NONE) {
+			if (source2 != PatchSource::None) {
 				parameterName.append(sourceToStringShort(source2));
 				parameterName.append(" -> ");
 			}
@@ -790,7 +791,7 @@ int32_t AutomationEditorLayoutModControllable::getAutomationParameterKnobPos(Mod
 	// obtain value corresponding to the two pads that were pressed in a multi pad press action; a cable that does not
 	// exist yet reads zero
 	int32_t currentValue =
-	    modelStack->autoParam != nullptr ? modelStack->autoParam->getValuePossiblyAtPos(squareStart, modelStack) : 0;
+	    modelStack->autoParam != nullptr ? deluge::players::valuePossiblyAtPos(*modelStack, squareStart) : 0;
 	int32_t knobPos = modelStack->paramCollection->paramValueToKnobPos(currentValue, modelStack);
 
 	return knobPos;
@@ -838,7 +839,7 @@ void AutomationEditorLayoutModControllable::setAutomationKnobIndicatorLevels(Mod
 
 	// if you're dealing with a patch cable which has a -128 to +128 range
 	// we'll need to convert it to a 0 - 128 range for purpose of rendering on knob indicators
-	if (kind == params::Kind::PATCH_CABLE) {
+	if (kind == params::Kind::PatchCable) {
 		knobPosLeft = view.convertPatchCableKnobPosToIndicatorLevel(knobPosLeft);
 		knobPosRight = view.convertPatchCableKnobPosToIndicatorLevel(knobPosRight);
 	}
@@ -978,7 +979,7 @@ int32_t AutomationEditorLayoutModControllable::calculateAutomationKnobPosForMidd
 	int32_t minKnobPos = 0;
 	int32_t maxKnobPos = 0;
 
-	if (kind == params::Kind::PATCH_CABLE) {
+	if (kind == params::Kind::PatchCable) {
 		minKnobPos = patchCableMinPadDisplayValues[yMin];
 		maxKnobPos = patchCableMaxPadDisplayValues[yMax];
 	}
@@ -998,7 +999,7 @@ int32_t AutomationEditorLayoutModControllable::calculateAutomationKnobPosForSing
 	int32_t newKnobPos = 0;
 
 	// patch cable
-	if (kind == params::Kind::PATCH_CABLE) {
+	if (kind == params::Kind::PatchCable) {
 		newKnobPos = patchCablePadPressValues[yDisplay];
 	}
 	// non patch cable

@@ -74,15 +74,16 @@ public:
 
 	void checkIncomingUsbSysex(uint8_t const* message, int32_t ip, int32_t d, int32_t cable);
 
-	void sendMidi(MIDISource source, MIDIMessage message, int32_t filter = kMIDIOutputFilterNoMPE, bool sendUSB = true);
+	void sendMidi(MIDISource source, deluge::midi::Message message, int32_t filter = kMIDIOutputFilterNoMPE,
+	              bool sendUSB = true);
 	void sendClock(MIDISource source, bool sendUSB = true, int32_t howMany = 1);
 	void sendStart(MIDISource source);
 	void sendStop(MIDISource source);
 	void sendPositionPointer(MIDISource source, uint16_t positionPointer);
 	void sendContinue(MIDISource source);
 
-	void sendUsbMidi(MIDIMessage message, int32_t filter);
-	void sendSerialMidi(MIDIMessage message);
+	void sendUsbMidi(deluge::midi::Message message, int32_t filter);
+	void sendSerialMidi(deluge::midi::Message message);
 
 	void sendPGMChange(MIDISource source, int32_t channel, int32_t pgm, int32_t filter);
 	void sendAllNotesOff(MIDISource source, int32_t channel, int32_t filter);
@@ -123,14 +124,10 @@ public:
 	/// Inject a MIDI message for processing into the event stream
 	///
 	/// @param cable Source cable for MIDI message
-	/// @param statusType MIDI status byte
-	/// @param channel source MIDI channel
-	/// @param data1 Optional data byte. Validity depends on statusType
-	/// @param data2 Optional data byte. Validity depends on statusType
+	/// @param message The message, as it arrived (MIDI thru forwards it unchanged)
 	/// @param timer Timestamp corresponding to this byte reception. Null if the source device doesn't provide timing
 	/// data.
-	void midiMessageReceived(MIDICable& cable, uint8_t statusType, uint8_t channel, uint8_t data1, uint8_t data2,
-	                         uint32_t* timer = nullptr);
+	void midiMessageReceived(MIDICable& cable, const deluge::midi::Message& message, uint32_t* timer = nullptr);
 
 	/// Notify reception of a MIDI sysex block.
 	///
@@ -159,8 +156,6 @@ private:
 
 /// @brief Whether the USB stack is open; `MidiEngine::checkIncomingUsbMidi` reads USB-MIDI only while it is.
 extern uint8_t usbCurrentlyInitialized;
-
-uint32_t setupUSBMessage(MIDIMessage message);
 
 extern MidiEngine midiEngine;
 

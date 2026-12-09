@@ -104,7 +104,7 @@ bool schedules(const pw::Workload& w, Tally& tally, pw::Fnv& record) {
 				frames[i] = {.l = Q<31>::from_raw(f[0]), .r = Q<31>::from_raw(f[1])};
 			}
 			else {
-				frames[i] = Q<31>::from_raw(f[w.channel == InputChannel::RIGHT ? 1 : 0]);
+				frames[i] = Q<31>::from_raw(f[w.channel == InputChannel::Right ? 1 : 0]);
 			}
 		}
 		history->write(frames);
@@ -189,7 +189,7 @@ describe hop_scheduler("deluge::dsp::fixed::pitch_shift::HopScheduler", ${
 				continue;
 			}
 			pw::Fnv record;
-			const bool held = w.channel == InputChannel::STEREO ? schedules<StereoSample>(w, tally, record)
+			const bool held = w.channel == InputChannel::Stereo ? schedules<StereoSample>(w, tally, record)
 			                                                    : schedules<Q<31>>(w, tally, record);
 			expect(held).to_be_true();
 			if (updating) {

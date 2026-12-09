@@ -33,6 +33,7 @@
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -46,10 +47,9 @@
 #include "util/notify.h"
 
 #include "etl/string.h"
-#include "util/firmware_version.h"
+#include "serialization/release_version.h"
 #include "util/functions.h"
 #include "util/try.h"
-#include "version.h"
 #include <string.h>
 
 #include "libdeluge/display.h"
@@ -340,7 +340,7 @@ deleteInstrumentAndGetOut:
 	}
 
 	// Check that a ParamManager was actually loaded for the Instrument, cos if not, that'd spell havoc
-	if (!song->live.param_backup.getPreferablyWithClip(*newInstrument, nullptr)) {
+	if (!deluge::bridge::held_params(*newInstrument, nullptr)) {
 
 		if (outputType == OutputType::MIDI_OUT) {
 			// midi instruments make the param manager later
@@ -361,7 +361,7 @@ paramManagersMissing:
 				SoundDrum* soundDrum = (SoundDrum*)thisDrum;
 
 				// If no backedUpParamManager...
-				if (!currentSong->live.param_backup.getPreferablyWithClip(soundDrum, NULL)) {
+				if (!deluge::bridge::held_params(soundDrum, NULL)) {
 					goto paramManagersMissing;
 				}
 			}
@@ -452,7 +452,7 @@ Error StorageManager::parseSynthDrumDocument(deluge::storage::TreeDocument& docu
 	// If that somehow didn't work...
 	if (error != Error::NONE) {
 		// readFromFile() may already have backed up a ParamManager keyed by this drum
-		song->live.param_backup.deleteFor(newDrum);
+		deluge::bridge::drop_held_params(newDrum);
 		void* toDealloc = static_cast<void*>(newDrum);
 		newDrum->~SoundDrum();
 		deluge::memory::dealloc(toDealloc);

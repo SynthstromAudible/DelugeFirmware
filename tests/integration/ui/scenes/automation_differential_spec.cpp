@@ -29,6 +29,7 @@
 #include "model/project_bridge/param_stack.h"
 #include "modulation/params/param_targets.h"
 #include "playback/playback_handler.h"
+#include "processing/players/playing_value.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
@@ -1088,7 +1089,7 @@ Probe probe(const project::ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	if (ModelStackWithAutoParam* stack = deluge::bridge::paramStackExact(*currentSong, address, memory);
 	    stack != nullptr && stack->autoParam != nullptr) {
-		out.value = stack->autoParam->getCurrentValue();
+		out.value = deluge::players::shownValue(*stack);
 	}
 	if (const Action* last = actionLogger.firstAction[BEFORE]) {
 		out.last = static_cast<int32_t>(last->type);
@@ -1236,11 +1237,19 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 			return row != nullptr ? std::optional<int32_t>{row->colourOffset()} : std::nullopt;
 		};
 		const auto undo_step_filed = [] { return actionLogger.firstAction[BEFORE] != nullptr; };
+		// The row starts at 18 on each side, whatever colour the song's seed gave it, so the second turn passes zero
+		// and wraps.
+		const auto pin_colour = [y] {
+			if (::NoteRow* const row = getCurrentInstrumentClip()->getNoteRowOnScreen(y, currentSong)) {
+				row->setColourOffset(18);
+			}
+		};
 		std::optional<int32_t> legacy_before;
 		std::optional<int32_t> legacy_after;
 		bool legacy_logged = false;
 		{
 			LegacyRun run{K::KIT};
+			pin_colour();
 			legacy_before = row_colour();
 			run.feed(Steps{}
 			             .down(kAudition, y)
@@ -1253,13 +1262,13 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 			legacy_logged = undo_step_filed();
 		}
 		expect(legacy_before.has_value()).to_be_true("legacy's row");
-		// The kit's first row starts at 18: the second turn passes zero and wraps.
 		expect(legacy_after).to_equal(std::optional<int32_t>{70}, "legacy moves the row's colour, wrapping at 72");
 
 		am::Rig rig{K::KIT};
 		am::LegacySide legacy{rig, false};
 		am::SceneSide scene{rig, legacy.popups()};
 		scene.enter();
+		pin_colour();
 		const std::optional<int32_t> scene_before = row_colour();
 		auto& session = deluge::gui::ui::shared_note_edit_session();
 		session.audition_press(y, deluge::gui::views::clip_row_address_at(y));
@@ -1467,8 +1476,8 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		ModelStackWithTimelineCounter* const stack = currentSong->setupModelStackWithCurrentClip(memory);
 		ModelStackWithAutoParam* const param =
 		    automationView.getModelStackWithParamForClip(stack, getCurrentClip(), true);
-		const int32_t left = param->autoParam->getValuePossiblyAtPos(start - kNodeWidth, param);
-		const int32_t right = param->autoParam->getValuePossiblyAtPos(start + kNodeWidth, param);
+		const int32_t left = deluge::players::valuePossiblyAtPos(*param, start - kNodeWidth);
+		const int32_t right = deluge::players::valuePossiblyAtPos(*param, start + kNodeWidth);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		using Resolve = deluge::edits::SetParamValue::Resolve;
 		deluge::edits::SetParamValue left_edit{*lpf, left, start - kNodeWidth, kNodeWidth, Resolve::EXACT};

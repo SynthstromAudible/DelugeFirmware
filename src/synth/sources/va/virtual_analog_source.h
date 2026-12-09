@@ -24,8 +24,8 @@
 
 namespace deluge::synth {
 
-/// @brief The virtual-analog source engine: the classic non-sampled waves (SINE/TRIANGLE/SQUARE/ANALOG_SQUARE/
-/// SAW/ANALOG_SAW_2). It holds the **active shape** (a properly-encapsulated stateful oscillator that owns its
+/// @brief The virtual-analog source engine: the classic non-sampled waves (Sine/Triangle/Square/AnalogSquare/
+/// Saw/AnalogSaw2). It holds the **active shape** (a properly-encapsulated stateful oscillator that owns its
 /// phase — see @ref va_shape) in a `std::variant`, chosen once at construction from the OscType, and dispatches
 /// per block with `std::visit`. The wave is fixed for the note's life, so there is no per-block `switch`; the
 /// crude↔band-limited choice, pulse-width-as-sync, the retrigger/analog-saw-downgrade tweaks, hard sync, scale

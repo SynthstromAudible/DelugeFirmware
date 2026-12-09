@@ -56,7 +56,6 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/consequence/consequence_note_array_change.h"
 #include "model/drum/drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/clear_note_row.h"
@@ -76,6 +75,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/record_events.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_node.h"
@@ -227,7 +227,7 @@ std::optional<RuntimeParam> cellParam(OwnerPlugin owner, const std::optional<Par
 bool isShortcutCable(int32_t paramID) {
 	for (const auto& column : params::kSoundParamShortcuts) {
 		for (const std::optional<ParamTarget>& cell : column) {
-			if (cellIndex(cellParam(OwnerPlugin::INSTRUMENT, cell), params::Kind::PATCH_CABLE) == paramID) {
+			if (cellIndex(cellParam(OwnerPlugin::INSTRUMENT, cell), params::Kind::PatchCable) == paramID) {
 				return true;
 			}
 		}
@@ -422,7 +422,7 @@ void AutomationView::focusRegained() {
 		else {
 			// check if patch cable previously selected is still valid
 			// if not we'll reset parameter selection and go back to overview
-			if (runtimePairOf(clip->selectedParam).kind == params::Kind::PATCH_CABLE) {
+			if (runtimePairOf(clip->selectedParam).kind == params::Kind::PatchCable) {
 				bool patchCableExists = false;
 				ParamManagerForTimeline* paramManager = clip->getCurrentParamManager();
 				if (paramManager) {
@@ -642,7 +642,7 @@ void AutomationView::performActualRender(RGB image[][kDisplayWidth + kSideBarWid
 		effectiveLength = getEffectiveLength(modelStackWithTimelineCounter);
 	}
 
-	params::Kind kind = params::Kind::NONE;
+	params::Kind kind = params::Kind::None;
 	bool isBipolar = false;
 
 	// if we have a valid model stack with param
@@ -733,7 +733,7 @@ void AutomationView::renderAutomationOverview(ModelStackWithTimelineCounter* mod
 				if (const std::optional<ParamTarget>& cell = params::kGlobalParamShortcuts[xDisplay][yDisplay]) {
 					const RuntimeParam cellParam = globalParam(*cell);
 					const int32_t paramID = cellParam.index;
-					const bool isArp = cellParam.kind == params::Kind::ARP;
+					const bool isArp = cellParam.kind == params::Kind::Arp;
 					if (onArrangerView) {
 						// don't make pitch adjust, sidechain or the arp available for automation in arranger
 						if ((paramID == params::UNPATCHED_PITCH_ADJUST)
@@ -894,7 +894,7 @@ void AutomationView::renderDisplay(int32_t knobPosLeft, int32_t knobPosRight, bo
 
 	// if you're not in a MIDI instrument clip, convert the knobPos to the same range as the menu (0-50)
 	if (inAutomationEditor() && (onArrangerView || outputType != OutputType::MIDI_OUT)) {
-		params::Kind lastSelectedParamKind = params::Kind::NONE;
+		params::Kind lastSelectedParamKind = params::Kind::None;
 		int32_t lastSelectedParamID = params::kNoParamID;
 		if (onArrangerView) {
 			lastSelectedParamKind = runtimePairOf(currentSong->selectedParam).kind;
@@ -1799,13 +1799,13 @@ void AutomationView::handleParameterSelection(Clip* clip, Output* output, Output
 		// ParamID
 		const RuntimeParam selected = soundParam(*target);
 		clip->selectedParam = deluge::bridge::pluginParamOf(selected.kind, selected.index);
-		if (selected.kind == params::Kind::PATCH_CABLE) {
+		if (selected.kind == params::Kind::PatchCable) {
 			// a cable shortcut has one source, nearest the param in the cable word
 			clip->lastSelectedPatchSource =
 			    static_cast<PatchSource>((static_cast<uint32_t>(selected.index) >> 8) & 0xFF);
 		}
 
-		if (runtimePairOf(clip->selectedParam).kind != params::Kind::PATCH_CABLE) {
+		if (runtimePairOf(clip->selectedParam).kind != params::Kind::PatchCable) {
 			getLastSelectedNonGlobalParamArrayPosition(clip);
 		}
 	}
@@ -1822,10 +1822,10 @@ void AutomationView::handleParameterSelection(Clip* clip, Output* output, Output
 		// don't allow automation of pitch adjust, sidechain or the arp in arranger, nor the arp on an audio clip
 		if (onArrangerView
 		    && ((paramID == params::UNPATCHED_PITCH_ADJUST) || (paramID == params::UNPATCHED_SIDECHAIN_SHAPE)
-		        || (paramID == params::UNPATCHED_SIDECHAIN_VOLUME) || paramKind == params::Kind::ARP)) {
+		        || (paramID == params::UNPATCHED_SIDECHAIN_VOLUME) || paramKind == params::Kind::Arp)) {
 			return; // no parameter selected, don't re-render grid;
 		}
-		else if (outputType == OutputType::AUDIO && paramKind == params::Kind::ARP) {
+		else if (outputType == OutputType::AUDIO && paramKind == params::Kind::Arp) {
 			return; // no parameter selected, don't re-render grid;
 		}
 
@@ -1984,6 +1984,9 @@ ActionResult AutomationView::handleAuditionPadAction(InstrumentClip* instrumentC
 // not used with Audio Clip Automation View or Arranger Automation View
 ActionResult AutomationView::auditionPadAction(InstrumentClip* clip, Output* output, OutputType outputType,
                                                int32_t yDisplay, int32_t velocity, bool shiftButtonDown) {
+	if (playbackHandler.shouldRecordNotesNow()) {
+		deluge::modulation::commit_take(*currentSong); // what the render changed in the take, before a row is found
+	}
 	if (note_edit::row_edited() && !velocity) {
 		// in case we were editing quantize/humanize
 		actionLogger.closeAction(ActionType::NOTE_NUDGE);
@@ -2527,7 +2530,7 @@ void AutomationView::selectEncoderAction(int8_t offset) {
 			selectNonGlobalParam(offset, clip);
 		}
 		// don't have patch cable blinking logic figured out yet
-		if (runtimePairOf(clip->selectedParam).kind == params::Kind::PATCH_CABLE) {
+		if (runtimePairOf(clip->selectedParam).kind == params::Kind::PatchCable) {
 			clip->lastSelectedParamShortcutX = kNoSelection;
 			clip->lastSelectedParamShortcutY = kNoSelection;
 		}
@@ -2585,7 +2588,7 @@ void AutomationView::selectGlobalParam(int32_t offset, Clip* clip) {
 		{
 			while ((id == params::UNPATCHED_PITCH_ADJUST || id == params::UNPATCHED_SIDECHAIN_SHAPE
 			        || id == params::UNPATCHED_SIDECHAIN_VOLUME || id == params::UNPATCHED_COMPRESSOR_THRESHOLD
-			        || kind == params::Kind::ARP)) {
+			        || kind == params::Kind::Arp)) {
 
 				if (offset < 0) {
 					offset -= 1;
@@ -2608,7 +2611,7 @@ void AutomationView::selectGlobalParam(int32_t offset, Clip* clip) {
 		                                             kNumGlobalParamsForAutomation);
 		auto [kind, id] = globalParam(params::kGlobalParamsForAutomation[idx]);
 		{
-			while (kind == params::Kind::ARP) {
+			while (kind == params::Kind::Arp) {
 
 				if (offset < 0) {
 					offset -= 1;
@@ -2645,7 +2648,7 @@ void AutomationView::selectNonGlobalParam(int32_t offset, Clip* clip) {
 		foundPatchCable = selectPatchCable(offset, clip);
 	}
 	// if we previously selected a patch cable, we'll see if there are any more to scroll through
-	else if (runtimePairOf(clip->selectedParam).kind == params::Kind::PATCH_CABLE) {
+	else if (runtimePairOf(clip->selectedParam).kind == params::Kind::PatchCable) {
 		foundPatchCable = selectPatchCable(offset, clip);
 		// did we find another patch cable?
 		if (!foundPatchCable) {
@@ -2673,7 +2676,7 @@ void AutomationView::selectNonGlobalParam(int32_t offset, Clip* clip) {
 		const auto skipped = [&](int32_t at) {
 			const ParamTarget target = params::kSoundParamsForAutomation[at];
 			auto [kind, id] = soundParam(target);
-			return ((clip->output->type == OutputType::KIT) && (kind == params::Kind::UNPATCHED_SOUND)
+			return ((clip->output->type == OutputType::KIT) && (kind == params::Kind::UnpatchedSound)
 			        && (id == params::UNPATCHED_PORTAMENTO))
 			       || !offered(sound, target).has_value();
 		};
@@ -2691,7 +2694,7 @@ void AutomationView::selectNonGlobalParam(int32_t offset, Clip* clip) {
 		// did we reach beginning or end of list?
 		// if yes, then let's scroll through patch cables
 		// but only if we haven't already scrolled through patch cables already above
-		if (!onAutomationOverview() && (runtimePairOf(clip->selectedParam).kind != params::Kind::PATCH_CABLE)
+		if (!onAutomationOverview() && (runtimePairOf(clip->selectedParam).kind != params::Kind::PatchCable)
 		    && (((offset > 0) && (idx < clip->lastSelectedParamArrayPosition))
 		        || ((offset < 0) && (idx > clip->lastSelectedParamArrayPosition)))) {
 			foundPatchCable = selectPatchCable(offset, clip);
@@ -2778,10 +2781,10 @@ bool AutomationView::selectPatchCableAtIndex(Clip* clip, PatchCableSet* set, int
 	// if we found the patch cable we previously selected and we found another one
 	// or we hadn't selected a patch cable previously and found a patch cable
 	// select the one we found
-	else if ((foundCurrentPatchCable || (runtimePairOf(clip->selectedParam).kind != params::Kind::PATCH_CABLE))
+	else if ((foundCurrentPatchCable || (runtimePairOf(clip->selectedParam).kind != params::Kind::PatchCable))
 	         && (desc.word != runtimePairOf(clip->selectedParam).index)) {
 		clip->lastSelectedPatchSource = cable->from;
-		clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PATCH_CABLE, desc.word);
+		clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PatchCable, desc.word);
 		return true;
 	}
 	return false;
@@ -2791,7 +2794,7 @@ bool AutomationView::selectPatchCableAtIndex(Clip* clip, PatchCableSet* set, int
 void AutomationView::selectExpressionParam(int32_t offset, Clip* clip) {
 	// Start just outside the list so either direction enters at its respective end.
 	int32_t id = offset > 0 ? -1 : 0;
-	if (!onAutomationOverview() && runtimePairOf(clip->selectedParam).kind == params::Kind::EXPRESSION
+	if (!onAutomationOverview() && runtimePairOf(clip->selectedParam).kind == params::Kind::Expression
 	    && runtimePairOf(clip->selectedParam).index < kNumExpressionDimensions) {
 		id = static_cast<int32_t>(runtimePairOf(clip->selectedParam).index);
 	}
@@ -2799,7 +2802,7 @@ void AutomationView::selectExpressionParam(int32_t offset, Clip* clip) {
 	if (id < 0) {
 		id += kNumExpressionDimensions;
 	}
-	clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::EXPRESSION, id);
+	clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Expression, id);
 	set_param_type(AutomationParamType::PER_SOUND);
 }
 
@@ -2837,7 +2840,7 @@ void AutomationView::getLastSelectedParamShortcut(Clip* clip) {
 			if (onArrangerView) {
 				std::optional<RuntimeParam> cell =
 				    cellParam(OwnerPlugin::GLOBAL_EFFECTABLE, params::kGlobalParamShortcuts[x][y]);
-				if (cellIndex(cell, params::Kind::UNPATCHED_GLOBAL) == selected.index) {
+				if (cellIndex(cell, params::Kind::UnpatchedGlobal) == selected.index) {
 					currentSong->lastSelectedParamShortcutX = x;
 					currentSong->lastSelectedParamShortcutY = y;
 					paramShortcutFound = true;
@@ -2863,11 +2866,11 @@ void AutomationView::getLastSelectedParamShortcut(Clip* clip) {
 				    cellParam(OwnerPlugin::GLOBAL_EFFECTABLE, params::kGlobalParamShortcuts[x][y]);
 				std::optional<RuntimeParam> expression =
 				    cellParam(OwnerPlugin::INSTRUMENT, params::expressionShortcut(x, y));
-				if ((kind == params::Kind::PATCHED && cellIndex(sound, kind) == id)
-				    || (kind == params::Kind::UNPATCHED_SOUND && cellIndex(sound, kind) == id)
-				    || (kind == params::Kind::UNPATCHED_GLOBAL && cellIndex(global, kind) == id)
-				    || (kind == params::Kind::EXPRESSION && cellIndex(expression, kind) == id)
-				    || (kind == params::Kind::ARP && (cellIndex(sound, kind) == id || cellIndex(global, kind) == id))) {
+				if ((kind == params::Kind::Patched && cellIndex(sound, kind) == id)
+				    || (kind == params::Kind::UnpatchedSound && cellIndex(sound, kind) == id)
+				    || (kind == params::Kind::UnpatchedGlobal && cellIndex(global, kind) == id)
+				    || (kind == params::Kind::Expression && cellIndex(expression, kind) == id)
+				    || (kind == params::Kind::Arp && (cellIndex(sound, kind) == id || cellIndex(global, kind) == id))) {
 					clip->lastSelectedParamShortcutX = x;
 					clip->lastSelectedParamShortcutY = y;
 					paramShortcutFound = true;
@@ -2976,7 +2979,7 @@ void AutomationView::initParameterSelection(bool updateDisplay) {
 		clip->selectedParam.reset();
 		clip->lastSelectedParamShortcutX = kNoSelection;
 		clip->lastSelectedParamShortcutY = kNoSelection;
-		clip->lastSelectedPatchSource = PatchSource::NONE;
+		clip->lastSelectedPatchSource = PatchSource::None;
 		clip->lastSelectedParamArrayPosition = 0;
 
 		// if you're on automation overview, turn led off if it's on
@@ -3072,7 +3075,7 @@ void AutomationView::selectParam(ModelStackWithAutoParam* modelStack, bool clipM
 	}
 	// not blinking any shortcuts for patch cables
 	// no scroll selection for patch cables
-	if (kind != params::Kind::PATCH_CABLE) {
+	if (kind != params::Kind::PatchCable) {
 		getLastSelectedParamShortcut(clip);
 		getLastSelectedParamArrayPosition(clip);
 	}
@@ -3082,7 +3085,7 @@ void AutomationView::selectParam(ModelStackWithAutoParam* modelStack, bool clipM
 
 bool AutomationView::laneAwaitsCable(const ModelStackWithAutoParam* modelStack) {
 	return modelStack != nullptr && modelStack->autoParam == nullptr && modelStack->paramCollection != nullptr
-	       && modelStack->paramCollection->getParamKind() == params::Kind::PATCH_CABLE;
+	       && modelStack->paramCollection->getParamKind() == params::Kind::PatchCable;
 }
 
 // this function obtains a parameters value and converts it to a knobPos

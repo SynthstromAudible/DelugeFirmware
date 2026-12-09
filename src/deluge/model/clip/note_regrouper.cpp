@@ -68,7 +68,7 @@ std::optional<AnchorMarker> lead_marker(const NoteRow& row) {
 /// Adds a copy of @p note to @p row, keeping its lift and marker. Adds nothing if it overlaps a note already there.
 void add_moved_note(NoteRow& row, const Note& note, ModelStackWithNoteRow* modelStackWithRow) {
 	if (row.attemptNoteAdd(note.pos, note.length, note.velocity, note.probability, note.iterance, note.fill,
-	                       modelStackWithRow, nullptr)
+	                       modelStackWithRow)
 	    == 0) {
 		return;
 	}

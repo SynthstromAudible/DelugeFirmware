@@ -17,6 +17,7 @@
 #pragma once
 
 #include "model/clip/clip_writes.h"
+#include "playback/recording_pass.h"
 #include "project/topology/ids.h"
 
 #include <array>
@@ -178,11 +179,26 @@ void forget_recording_start(const Clip& clip);
 /// @brief [interaction] Forgets every noted recording start: their song goes.
 void forget_recording_starts();
 
-/// @brief [interaction] Records each noted recording start into the RECORD step, at its oldest end, by id: a clip's
+/// @brief [interaction] Records each noted recording start into its pass's RECORD step, at its oldest end, by id: a
+/// clip's
 ///        begin; an overdub's play state, then its existence (the RemoveClip inverse, oldest); an overdub that made an
 ///        output, a clip the model does not hold, or more starts than were noted, break the history. Only where no
 ///        gesture holds a step: the commit before every job, and an undo's or redo's.
 void record_recording_starts(::Song& song);
+/// @brief [interaction] Takes the noted recording starts off the channel for record_taken_recording_starts(). The
+///        caller holds the render off, so they are taken in one moment with the take's changes.
+void take_recording_starts();
+/// @brief [interaction] Records the starts take_recording_starts() took, as record_recording_starts() does, each
+///        pass's into its step, earliest pass first.
+void record_taken_recording_starts(::Song& song);
+/// @return The earliest pass after @p after (any, after none) among the starts take_recording_starts() took.
+[[nodiscard]] std::optional<playback::RecordingPass>
+taken_start_pass_after(std::optional<playback::RecordingPass> after);
+/// @brief [interaction] Records the taken starts of @p pass into its step, as record_taken_recording_starts() does.
+void record_taken_recording_starts_of(::Song& song, playback::RecordingPass pass);
+/// @brief [interaction] Lets go of the taken starts, all recorded; more noted than there was room for break the
+///        history.
+void end_taken_recording_starts();
 
 /// @brief [interaction] Forgets the take on @p output's added ids, recording no undo for them (a spec's teardown).
 void forget_take_added(const Output& output);

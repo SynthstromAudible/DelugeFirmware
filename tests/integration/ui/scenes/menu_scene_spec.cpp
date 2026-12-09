@@ -60,7 +60,8 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 
-#include <version.h> // kFirmwareVersionString -- the real firmware_version CustomItem's own draw
+#include "serialization/display_version.h"
+#include "serialization/release_version.h"
 
 #include <algorithm>
 #include <array>
@@ -94,6 +95,12 @@ using deluge::ui::shell::UiEvent;
 extern uint16_t batteryMV;
 
 namespace {
+
+/// What a host test build's UI shows: the release version, and the fixed identity every host build but the emulator
+/// reports (commit "test", clean).
+const deluge::serialization::DisplayVersion kTestFirmwareVersion =
+    deluge::serialization::display_version(deluge::serialization::kReleaseVersion, deluge::serialization::kPrerelease,
+                                           deluge::serialization::kIsRelease, "test", false);
 
 namespace nodes = deluge::ui::scenes::menu::nodes;
 
@@ -657,7 +664,7 @@ describe menu_scene_info_and_custom("scenes::menu::MenuScene Kind::Custom input,
 		// Legacy: `MenuItem::renderOLED()` (title, then `drawPixelsForOled()`) ->
 		// `firmware::Version::drawPixelsForOled`'s `drawStringCentredShrinkIfNecessary(str, 22, 18, 20)`.
 		rig.reference.draw_screen_title(deluge::l10n::getView(String::STRING_FOR_FIRMWARE_VER_MENU_TITLE));
-		rig.reference.draw_string_centred_shrink_if_necessary(kFirmwareVersionString, 22, 18, 20);
+		rig.reference.draw_string_centred_shrink_if_necessary(std::string{kTestFirmwareVersion.view()}.c_str(), 22, 18, 20);
 		expect(rig.pbm()).to_equal(rig.reference_pbm());
 	});
 
@@ -2624,7 +2631,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			return deluge::project::ParamAddress{
 			    .owner = deluge::project::OwnerId::instrument(*s.instrument->id()),
 			    .space = deluge::project::ParamSpace::ENGINE,
-			    .id = deluge::bridge::paramIdOf(deluge::modulation::params::Kind::PATCHED,
+			    .id = deluge::bridge::paramIdOf(deluge::modulation::params::Kind::Patched,
 			                                    deluge::modulation::params::LOCAL_LPF_FREQ),
 			    .clip_id = s.clip->id()};
 		};
@@ -2635,7 +2642,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			(void)r.open(nodes::lpf_freq);
 			r.shell.tick(0);
 			const auto lpf = lpf_of(r.song);
-			expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::KNOB)).to_be_true();
+			expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
 			expect(r.song.song->project.resolveParam(lpf)->nodes.empty()).to_be_false();
 			changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 			actionLogger.deleteAllLogs();
@@ -2669,7 +2676,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			r.shell.tick(215);
 			expect(static_cast<int>(menu_scene().state().columns[0].focused)).to_equal(1);
 			const auto lpf = lpf_of(r.song);
-			expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::KNOB)).to_be_true();
+			expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
 			r.button(kShiftX, kShiftY, true, 230);
 			r.enter(240);
 			r.shell.tick(250);

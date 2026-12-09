@@ -181,9 +181,9 @@ std::string legacy_lane_text(const project::PluginParam& param, bind::LaneWindow
 		return "none";
 	}
 	const params::Kind kind = stack->paramCollection->getParamKind();
-	const bind::LaneShape shape = kind == params::Kind::PATCH_CABLE              ? bind::LaneShape::CABLE_DEPTH
-	                              : params::isParamBipolar(kind, stack->paramId) ? bind::LaneShape::BIPOLAR
-	                                                                             : bind::LaneShape::UNIPOLAR;
+	const bind::LaneShape shape = kind == params::Kind::PatchCable               ? bind::LaneShape::CableDepth
+	                              : params::isParamBipolar(kind, stack->paramId) ? bind::LaneShape::Bipolar
+	                                                                             : bind::LaneShape::Unipolar;
 	alignas(ModelStackWithAutoParam) char clip_memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* const clip_stack =
 	    automationView.onArrangerView ? nullptr : currentSong->setupModelStackWithCurrentClip(clip_memory);
@@ -212,9 +212,9 @@ std::string legacy_lane_text(const project::PluginParam& param, bind::LaneWindow
 bind::ShortcutMark legacy_mark(const diff::Frame& frame, uint8_t x, uint8_t y) {
 	const diff::Frame::Rgb pixel = frame.pads[y][x];
 	if (pixel == kAutomatedPad) {
-		return bind::ShortcutMark::AUTOMATED;
+		return bind::ShortcutMark::Automated;
 	}
-	return pixel == diff::Frame::Rgb{} ? bind::ShortcutMark::ABSENT : bind::ShortcutMark::PRESENT;
+	return pixel == diff::Frame::Rgb{} ? bind::ShortcutMark::Absent : bind::ShortcutMark::Present;
 }
 
 /// @brief An owner as text: its kind and id.
@@ -376,19 +376,19 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		expect(text(lane)).to_equal(legacy_lane_text(*selected, view_window(), true));
 		if (lane) {
 			expect(std::to_underlying(lane->shape))
-			    .to_equal(std::to_underlying(bind::LaneShape::BIPOLAR), "pitch bend swings both ways");
+			    .to_equal(std::to_underlying(bind::LaneShape::Bipolar), "pitch bend swings both ways");
 		}
 		run.to_overview();
 		expect(std::to_underlying(facts().overview(owner)[14][7]))
-		    .to_equal(std::to_underlying(bind::ShortcutMark::AUTOMATED));
+		    .to_equal(std::to_underlying(bind::ShortcutMark::Automated));
 	});
 
 	it("answers pan bipolar and a cable not yet held as an unautomated depth of zero", _ {
 		LegacyRun run{K::SYNTH};
 		const bind::LaneOwner owner = owner_in(K::SYNTH);
-		for (const auto& [x, y, shape] : {std::tuple{kPanX, kPanY, bind::LaneShape::BIPOLAR},
-		                                  std::tuple{kCableX, kCableY, bind::LaneShape::CABLE_DEPTH},
-		                                  std::tuple{kLpfX, kLpfY, bind::LaneShape::UNIPOLAR}}) {
+		for (const auto& [x, y, shape] : {std::tuple{kPanX, kPanY, bind::LaneShape::Bipolar},
+		                                  std::tuple{kCableX, kCableY, bind::LaneShape::CableDepth},
+		                                  std::tuple{kLpfX, kLpfY, bind::LaneShape::Unipolar}}) {
 			const project::PluginParam param{.plugin = project::OwnerPlugin::INSTRUMENT,
 			                                 .target = *params::kSoundParamShortcuts[x][y]};
 			const std::optional<project::ParamAddress> address = legacy_address(param);
@@ -424,9 +424,9 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 					expect(std::to_underlying(marks[x][y]))
 					    .to_equal(std::to_underlying(legacy_mark(run.last, x, y)),
 					              std::format("{} pad ({},{})", name_of(kind), x, y));
-					automated += marks[x][y] == bind::ShortcutMark::AUTOMATED ? 1 : 0;
-					present += marks[x][y] == bind::ShortcutMark::PRESENT ? 1 : 0;
-					absent += marks[x][y] == bind::ShortcutMark::ABSENT ? 1 : 0;
+					automated += marks[x][y] == bind::ShortcutMark::Automated ? 1 : 0;
+					present += marks[x][y] == bind::ShortcutMark::Present ? 1 : 0;
+					absent += marks[x][y] == bind::ShortcutMark::Absent ? 1 : 0;
 				}
 			}
 			expect(automated).to_equal(1, std::string{name_of(kind)});
@@ -603,23 +603,23 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		auto* const kit = static_cast<Kit*>(getCurrentClip()->output);
 		auto* const clip = static_cast<InstrumentClip*>(getCurrentClip());
 		const bind::LaneOwner row = owner_in(K::KIT);
-		expect(std::to_underlying(row.source)).to_equal(std::to_underlying(bind::ParamSource::KIT_ROW));
+		expect(std::to_underlying(row.source)).to_equal(std::to_underlying(bind::ParamSource::KitRow));
 		expect(std::to_underlying(row.owner.kind)).to_equal(std::to_underlying(project::OwnerId::Kind::DRUM), "the selected drum's row");
 		kit->select_drum(nullptr);
 		clip->affectEntire = false;
 		const bind::LaneOwner none = owner_in(K::KIT);
-		expect(std::to_underlying(none.source)).to_equal(std::to_underlying(bind::ParamSource::KIT_ROW));
+		expect(std::to_underlying(none.source)).to_equal(std::to_underlying(bind::ParamSource::KitRow));
 		expect(text(none.owner)).to_equal(text(project::OwnerId::instrument(*kit->id())), "the kit, no row");
 		expect(facts().walk(none).empty()).to_be_true();
 		for (uint8_t x = 0; x < kDisplayWidth; ++x) {
 			for (uint8_t y = 0; y < kDisplayHeight; ++y) {
 				expect(std::to_underlying(facts().overview(none)[x][y]))
-				    .to_equal(std::to_underlying(bind::ShortcutMark::ABSENT), std::format("pad ({},{})", x, y));
+				    .to_equal(std::to_underlying(bind::ShortcutMark::Absent), std::format("pad ({},{})", x, y));
 			}
 		}
 		clip->affectEntire = true;
 		const bind::LaneOwner entire = owner_in(K::KIT);
-		expect(std::to_underlying(entire.source)).to_equal(std::to_underlying(bind::ParamSource::KIT_AFFECT_ENTIRE));
+		expect(std::to_underlying(entire.source)).to_equal(std::to_underlying(bind::ParamSource::KitAffectEntire));
 		expect(text(entire.owner)).to_equal(text(project::OwnerId::instrument(*kit->id())), "the kit");
 		expect(std::to_underlying(entire.plugin)).to_equal(std::to_underlying(project::OwnerPlugin::GLOBAL_EFFECTABLE));
 		expect(entire.clip_id).to_equal(std::optional<uint32_t>{clip->id()});
@@ -774,7 +774,7 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		for (uint8_t x = 0; x < kDisplayWidth; ++x) {
 			for (uint8_t y = 0; y < kDisplayHeight; ++y) {
 				const std::optional<project::ParamTarget> cell = params::kGlobalParamShortcuts[x][y];
-				if (!cell || cell->space != project::ParamSpace::ENGINE || marks[x][y] != bind::ShortcutMark::ABSENT) {
+				if (!cell || cell->space != project::ParamSpace::ENGINE || marks[x][y] != bind::ShortcutMark::Absent) {
 					continue;
 				}
 				++excluded;

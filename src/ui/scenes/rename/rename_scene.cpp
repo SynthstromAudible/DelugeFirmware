@@ -156,7 +156,7 @@ std::optional<CcRename> cc_rename(const menu::MenuContext& ctx) {
 		return std::nullopt;
 	}
 	const bind::LaneOwner owner = ctx.ports.automation->owner_of(ctx.addresses.clip, /*arrangement=*/false);
-	if (owner.source != bind::ParamSource::MIDI) {
+	if (owner.source != bind::ParamSource::Midi) {
 		return std::nullopt;
 	}
 	return CcRename{.owner = owner, .cc = cc};

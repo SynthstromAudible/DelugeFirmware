@@ -24,10 +24,12 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "processing/audio_output.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/fx_chain.h"
 #include "project/mapping_table.h"
 #include "storage/storage_manager.h"
+#include "support/param_values.h"
 
 #include <cstdint>
 #include <string>
@@ -241,15 +243,15 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			deluge::edits::changeEffect(*f.song, &kit, "stutter/quantized", Value::makeNumber(1));
 			UnpatchedParamSet* unpatched = f.clip->paramManager.getUnpatchedParamSet();
 			const int32_t began_at = unpatched->knobPosToParamValue(20, nullptr);
-			unpatched->params[params::UNPATCHED_STUTTER_RATE].setPlayed(began_at);
+			setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, began_at);
 			UiMode pressed{UI_MODE_CLIP_PRESSED_IN_SONG_VIEW};
 			expect(deluge::bridge::stutterAt(*f.song, instrumentAddress(f), true)).to_be_true();
 			expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
 			expect(f.song->live.stutter.isStuttering(kit.channel().core())).to_be_true();
-			unpatched->params[params::UNPATCHED_STUTTER_RATE].setPlayed(0);
+			setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, 0);
 			expect(deluge::bridge::stutterAt(*f.song, instrumentAddress(f), false)).to_be_true();
 			expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
-			expect(unpatched->getValue(params::UNPATCHED_STUTTER_RATE)).to_equal(began_at);
+			expect(deluge::players::shownValue(*unpatched, params::UNPATCHED_STUTTER_RATE)).to_equal(began_at);
 			spec::make_current(nullptr);
 		});
 

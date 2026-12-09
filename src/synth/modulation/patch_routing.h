@@ -28,8 +28,8 @@
 /// per-scope arrays throughout the app.
 // NOLINTNEXTLINE(cppcoreguidelines-use-enum-class)
 enum Globality {
-	GLOBALITY_LOCAL = 0,
-	GLOBALITY_GLOBAL = 1,
+	GlobalityLocal = 0,
+	GlobalityGlobal = 1,
 };
 
 namespace deluge::synth {
@@ -46,8 +46,8 @@ struct RoutedDestination {
 /// @brief One routed cable as the matrix compiler reads it: its source, polarity and which range value scales its
 /// depth.
 struct RoutedCable {
-	PatchSource source{PatchSource::NONE};
-	CablePolarity polarity{CablePolarity::BIPOLAR};
+	PatchSource source{PatchSource::None};
+	CablePolarity polarity{CablePolarity::Bipolar};
 	/// The range value (a depth destination's result, counted per globality) that scales this cable's depth;
 	/// -1 for none.
 	int8_t range_index{-1};
@@ -100,7 +100,7 @@ template <class Usable>
 			continue;
 		}
 		const PatchSource top = cable.target.top_source();
-		bits[c] = usable(top == PatchSource::NOT_AVAILABLE ? cable.source : top, cable.target);
+		bits[c] = usable(top == PatchSource::NotAvailable ? cable.source : top, cable.target);
 	}
 	return bits;
 }

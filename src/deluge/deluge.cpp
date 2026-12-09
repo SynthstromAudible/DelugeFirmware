@@ -58,6 +58,9 @@
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
 #endif
+#if DELUGE_WAVETABLE_LOAD_BENCH
+#include "bench/wavetable_load_bench.h"
+#endif
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
@@ -82,6 +85,7 @@
 #include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/players/player_block.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/stem_export/stem_export.h"
 #include "runtime/app_loop.h"
@@ -552,6 +556,8 @@ void registerJobs() {
 #if DELUGE_STREAM_BENCH
 	// The benchmark zeroes and reads the job stats itself, per phase.
 	deluge::bench::registerStreamBench();
+#elif DELUGE_WAVETABLE_LOAD_BENCH
+	deluge::bench::registerWavetableLoadBench();
 #elif ENABLE_TEXT_OUTPUT
 	appLoop.add("job stats", &reportJobStats, us(10.0), 0);
 #endif
@@ -750,6 +756,9 @@ extern "C" uint64_t deluge_app_service(uint64_t now_us, DelugeWake reasons) noex
 		const uint64_t next = appLoop.service(now_us, reasons);
 		// The lanes the jobs changed, published for the render now the jobs are done with them
 		deluge::modulation::publishDirtyLanes(true);
+		if (currentSong != nullptr) {
+			deluge::players::reserveExpressionRoom(*currentSong); // room for the rows a launch may bind on the render
+		}
 #ifdef DELUGE_HOST
 		// Every instance write the jobs made published the track table: held to the store before the refresh below
 		// republishes it anyway

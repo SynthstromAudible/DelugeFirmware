@@ -32,8 +32,8 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 	const std::optional<project::ParamAddress> address = lane_address();
 	if (f == nullptr || !address) {
 		// A kit with no row selected and affect-entire off has no lanes: the popup asks for one.
-		const bool no_row = context_.kind == ContextKind::INSTRUMENT_CLIP
-		                    && context_.owner.source == bind::ParamSource::KIT_ROW
+		const bool no_row = context_.kind == ContextKind::InstrumentClip
+		                    && context_.owner.source == bind::ParamSource::KitRow
 		                    && context_.owner.owner.kind != project::OwnerId::Kind::DRUM;
 		if (no_row) {
 			views::oled::value_editor(frame,
@@ -69,17 +69,17 @@ void AutomationScene::leds(widgets::core::LedFrame& frame) {
 	constexpr widgets::core::LedState kOff{widgets::core::LedState::Kind::Off, 0, 0};
 	const auto led = [](shell::ButtonId b) { return static_cast<widgets::core::LedId>(b); };
 	const bind::ParamSource source = context_.owner.source;
-	const bool instrument = context_.kind == ContextKind::INSTRUMENT_CLIP;
-	const bool kit = source == bind::ParamSource::KIT_ROW || source == bind::ParamSource::KIT_AFFECT_ENTIRE;
-	(void)frame.set(led(shell::ButtonId::Synth), instrument && source == bind::ParamSource::SOUND ? kOn : kOff);
+	const bool instrument = context_.kind == ContextKind::InstrumentClip;
+	const bool kit = source == bind::ParamSource::KitRow || source == bind::ParamSource::KitAffectEntire;
+	(void)frame.set(led(shell::ButtonId::Synth), instrument && source == bind::ParamSource::Sound ? kOn : kOff);
 	(void)frame.set(led(shell::ButtonId::Kit), instrument && kit ? kOn : kOff);
-	(void)frame.set(led(shell::ButtonId::Midi), instrument && source == bind::ParamSource::MIDI ? kOn : kOff);
-	(void)frame.set(led(shell::ButtonId::Cv), instrument && source == bind::ParamSource::CV ? kOn : kOff);
+	(void)frame.set(led(shell::ButtonId::Midi), instrument && source == bind::ParamSource::Midi ? kOn : kOff);
+	(void)frame.set(led(shell::ButtonId::Cv), instrument && source == bind::ParamSource::Cv ? kOn : kOff);
 	(void)frame.set(led(shell::ButtonId::Back), kOff);
 	// The clip's own affect-entire, as the clip screens light it.
 	const bind::AutomationFacts* f = facts();
 	const bool affect_entire =
-	    context_.kind != ContextKind::ARRANGEMENT && f != nullptr && f->affect_entire(context_.clip);
+	    context_.kind != ContextKind::Arrangement && f != nullptr && f->affect_entire(context_.clip);
 	(void)frame.set(led(shell::ButtonId::AffectEntire), affect_entire ? kOn : kOff);
 }
 

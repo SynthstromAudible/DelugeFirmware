@@ -72,7 +72,7 @@ Result& with_popup(Result& r, l10n::String id) {
 /// @brief The knob position a gold turn of @p offset leaves @p knob at: a lane's floor is its own value when that
 ///        lies below the knob's range.
 constexpr int32_t turned_knob(const bind::LaneFacts& lane, int32_t knob, int32_t offset) {
-	const int32_t floor = std::min(lane.shape == LaneShape::CABLE_DEPTH ? kCableKnobMin : kKnobMin, knob);
+	const int32_t floor = std::min(lane.shape == LaneShape::CableDepth ? kCableKnobMin : kKnobMin, knob);
 	return std::clamp(knob + offset, floor, lane.knob_max);
 }
 
@@ -202,7 +202,7 @@ void AutomationScene::show_bars_and_beats(uint32_t ticks, bool count_from_one) c
 // ---- the pads ----
 
 std::optional<Result> AutomationScene::toggle_shortcut(uint8_t x, uint8_t y) {
-	if (mode() == Mode::NOTE) {
+	if (mode() == Mode::Note) {
 		return std::nullopt;
 	}
 	if (x == kInterpolationX && y == kInterpolationY) {
@@ -473,7 +473,7 @@ Result AutomationScene::x_enc_button(bool on, const UiContext& ctx) {
 		}
 		return repainted();
 	}
-	if (context_.kind == ContextKind::AUDIO_CLIP) {
+	if (context_.kind == ContextKind::AudioClip) {
 		if (ctx.held.has(ButtonId::YEnc) && idle_now) {
 			return audio_length_to_sample();
 		}
@@ -481,7 +481,7 @@ Result AutomationScene::x_enc_button(bool on, const UiContext& ctx) {
 			return handled();
 		}
 	}
-	else if (context_.kind == ContextKind::INSTRUMENT_CLIP && ctx.shift && mode() != Mode::OVERVIEW
+	else if (context_.kind == ContextKind::InstrumentClip && ctx.shift && mode() != Mode::Overview
 	         && !(pressed && !s->auditioning() && !held_x)) {
 		// SHIFT: the clip zoomed out to its whole length, or once there, doubled.
 		if (idle_now && context_.clip) {
@@ -509,7 +509,7 @@ Result AutomationScene::clear_button(bool on) {
 	if (!on || edits == nullptr) {
 		return handled();
 	}
-	if (mode() == Mode::OVERVIEW) {
+	if (mode() == Mode::Overview) {
 		edits->clear_all(context_.owner);
 	}
 	else if (const ParamEditor* editor = param_editor()) {
@@ -539,7 +539,7 @@ Result AutomationScene::editor_horizontal(int8_t offset, const UiContext& ctx) {
 		}
 		return with_popup(r, offset < 0 ? l10n::String::STRING_FOR_SHIFT_LEFT : l10n::String::STRING_FOR_SHIFT_RIGHT);
 	}
-	if (context_.kind == ContextKind::AUDIO_CLIP && no_mode && ctx.held.has(ButtonId::XEnc) && ctx.shift) {
+	if (context_.kind == ContextKind::AudioClip && no_mode && ctx.held.has(ButtonId::XEnc) && ctx.shift) {
 		return audio_length_without_stretch(offset);
 	}
 	const bind::TimelineLimits limits =

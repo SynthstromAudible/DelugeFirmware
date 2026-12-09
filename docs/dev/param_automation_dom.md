@@ -48,7 +48,7 @@ not re-define it).
 ```cpp
 // The automation leaf — value form of AutoParam.
 struct DocAutoParam {
-    int32_t current_value;        // the base (project::set_base); AutoParam::played() is the cursor
+    int32_t current_value;        // the base (project::set_base); what plays is a player's
     Vec<ParamNode> nodes;         // AutoParam::nodes (empty => unautomated, use current_value)
 };
 
@@ -142,6 +142,14 @@ resonance/morph`, `hpf.*`) and has special blocks (patch cables, MPE). So the co
   with no engine/allocator coupling may still use a CppSpec in `tests/unit`. (The projection itself is
   integer/POD field copying with no arch-dependent behaviour, so the x86 run is the substantive gate;
   the ARM run is for parity once build-sim-arm's Rust staticlib is built for ARM.)
+
+## Binding when made (P5-4a1)
+
+Every played manager's collections read their lanes from the model's tree from the moment the manager is made (clone,
+instrument and output setters, `setDrum`, the clip records' adopt and the load's), not on their first touch; only an
+expression set, made on demand, binds on its first touch. `relocateAndResolve` finding any other clip collection unbound
+freezes (`PBND`) under alpha. A clip's patch cables live in `DocParamManager::cables` (`DocCable`: depth id and
+polarity, in the routing compile's order), written through by `PatchCableSet` once relocated.
 
 ## Risks / open questions (resolve as phases hit them)
 

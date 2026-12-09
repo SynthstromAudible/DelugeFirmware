@@ -58,20 +58,20 @@ struct WorkloadDestination {
 }
 
 inline constexpr std::array<WorkloadCable, 14> kCables{{
-    {src(PatchSource::AFTERTOUCH), params::LOCAL_PITCH_ADJUST, 9, false, 0x2000'0000}, // depth of cable 9
+    {src(PatchSource::Aftertouch), params::LOCAL_PITCH_ADJUST, 9, false, 0x2000'0000}, // depth of cable 9
     {src(PatchSource::Y), params::LOCAL_LPF_FREQ, 7, false, 0x1800'0000},              // depth of cable 7
-    {src(PatchSource::AFTERTOUCH), params::LOCAL_OSC_A_VOLUME, -1, false, 0x2000'0000},
-    {src(PatchSource::VELOCITY), params::LOCAL_VOLUME, -1, false, 0x3000'0000},
+    {src(PatchSource::Aftertouch), params::LOCAL_OSC_A_VOLUME, -1, false, 0x2000'0000},
+    {src(PatchSource::Velocity), params::LOCAL_VOLUME, -1, false, 0x3000'0000},
     {src(PatchSource::Y), params::LOCAL_LPF_RESONANCE, -1, false, 0x1000'0000},
-    {src(PatchSource::RANDOM), params::LOCAL_OSC_A_PHASE_WIDTH, -1, false, 0x0800'0000},
-    {src(PatchSource::LFO_GLOBAL_1), params::LOCAL_PAN, -1, false, 0x2000'0000},
-    {src(PatchSource::ENVELOPE_1), params::LOCAL_LPF_FREQ, -1, false, 0x3000'0000},
-    {src(PatchSource::NOTE), params::LOCAL_LPF_FREQ, -1, false, 0x1000'0000},
-    {src(PatchSource::LFO_LOCAL_1), params::LOCAL_PITCH_ADJUST, -1, false, 0x0400'0000},
+    {src(PatchSource::Random), params::LOCAL_OSC_A_PHASE_WIDTH, -1, false, 0x0800'0000},
+    {src(PatchSource::LfoGlobal1), params::LOCAL_PAN, -1, false, 0x2000'0000},
+    {src(PatchSource::Envelope1), params::LOCAL_LPF_FREQ, -1, false, 0x3000'0000},
+    {src(PatchSource::Note), params::LOCAL_LPF_FREQ, -1, false, 0x1000'0000},
+    {src(PatchSource::LfoLocal1), params::LOCAL_PITCH_ADJUST, -1, false, 0x0400'0000},
     {src(PatchSource::X), params::LOCAL_PITCH_ADJUST, -1, false, 0x2000'0000},
-    {src(PatchSource::ENVELOPE_2), params::LOCAL_OSC_B_PITCH_ADJUST, -1, false, -0x1000'0000},
-    {src(PatchSource::SIDECHAIN), params::GLOBAL_VOLUME_POST_FX, -1, false, -0x2000'0000},
-    {src(PatchSource::LFO_GLOBAL_2), params::GLOBAL_DELAY_RATE, -1, false, 0x1000'0000},
+    {src(PatchSource::Envelope2), params::LOCAL_OSC_B_PITCH_ADJUST, -1, false, -0x1000'0000},
+    {src(PatchSource::Sidechain), params::GLOBAL_VOLUME_POST_FX, -1, false, -0x2000'0000},
+    {src(PatchSource::LfoGlobal2), params::GLOBAL_DELAY_RATE, -1, false, 0x1000'0000},
 }};
 
 inline constexpr std::array<WorkloadDestination, 10> kDestinations{{
@@ -89,18 +89,18 @@ inline constexpr std::array<WorkloadDestination, 10> kDestinations{{
 
 /// Sources a held note leaves alone, at fixed q31 values (aftertouch is stored unipolar: 0 to INT32_MAX).
 inline constexpr std::array<std::pair<uint8_t, int32_t>, 6> kStaticSources{{
-    {src(PatchSource::VELOCITY), 0x3000'0000},
-    {src(PatchSource::NOTE), 0x0800'0000},
+    {src(PatchSource::Velocity), 0x3000'0000},
+    {src(PatchSource::Note), 0x0800'0000},
     {src(PatchSource::X), 0},
     {src(PatchSource::Y), 0x1000'0000},
-    {src(PatchSource::AFTERTOUCH), 0x2000'0000},
-    {src(PatchSource::RANDOM), 0x0ABC'DEF0},
+    {src(PatchSource::Aftertouch), 0x2000'0000},
+    {src(PatchSource::Random), 0x0ABC'DEF0},
 }};
 
 /// Sources that move every block of a held note. The first three are the instrument's (global) sources.
 inline constexpr std::array<uint8_t, 6> kMovingSources{
-    src(PatchSource::LFO_GLOBAL_1), src(PatchSource::LFO_GLOBAL_2), src(PatchSource::SIDECHAIN),
-    src(PatchSource::ENVELOPE_1),   src(PatchSource::ENVELOPE_2),   src(PatchSource::LFO_LOCAL_1),
+    src(PatchSource::LfoGlobal1), src(PatchSource::LfoGlobal2), src(PatchSource::Sidechain),
+    src(PatchSource::Envelope1),  src(PatchSource::Envelope2),  src(PatchSource::LfoLocal1),
 };
 inline constexpr std::size_t kNumGlobalMoving = 3;
 

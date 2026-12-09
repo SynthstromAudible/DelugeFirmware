@@ -16,16 +16,16 @@ namespace {
 /// @return The value, or nullopt for a choice the row does not have, or a TEXT or STRUCTURED row.
 std::optional<serialization::Value> file_value(const plugin::SettingInfo& row, int32_t stored) {
 	switch (row.kind) {
-	case plugin::SettingKind::CHOICE: {
+	case plugin::SettingKind::Choice: {
 		std::array<char, 1> unused{};
 		const std::optional<std::string_view> word = plugin::stored_text(row, stored, unused);
 		return word ? std::optional{serialization::Value::makeScalar(std::string{*word})} : std::nullopt;
 	}
-	case plugin::SettingKind::BOOL:
-	case plugin::SettingKind::INTEGER:
+	case plugin::SettingKind::Bool:
+	case plugin::SettingKind::Integer:
 		return serialization::Value::makeNumber(stored);
-	case plugin::SettingKind::TEXT:
-	case plugin::SettingKind::STRUCTURED:
+	case plugin::SettingKind::Text:
+	case plugin::SettingKind::Structured:
 		break;
 	}
 	return std::nullopt;
@@ -53,7 +53,7 @@ int32_t DeviceSettings::read(const plugin::SettingInfo& row) const {
 	// A CHOICE index past the row's choices (a byte the flash held that no menu offers) is clamped into them, as a
 	// choice item's widget shows one (`show_enum` in `ui/widgets/oled/values.cpp`).
 	if (const std::optional<int64_t> index = plugin::whole_number(*text);
-	    index && row.kind == plugin::SettingKind::CHOICE && !row.choices.empty()) {
+	    index && row.kind == plugin::SettingKind::Choice && !row.choices.empty()) {
 		return static_cast<int32_t>(std::clamp<int64_t>(*index, 0, static_cast<int64_t>(row.choices.size()) - 1));
 	}
 	// Anything else the row cannot name reads as its default, so a row the device holds never reads as nothing.

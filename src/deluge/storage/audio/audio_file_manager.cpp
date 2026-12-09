@@ -48,6 +48,7 @@
 #include "deluge_storage_sample_peaks.h"
 #include "deluge_storage_sample_reader.h"
 #include "deluge_storage_sample_source.h"
+#include "libdeluge/storage_busy.h"
 #include "model/sample/sample_cache.h"
 #include "model/sample/sample_reader_bridge.h"
 #include "model/song/song.h"
@@ -61,8 +62,8 @@
 #include "storage/cluster/cluster.h"
 #include "storage/existence_policy.h"
 #include "storage/storage_manager.h"
+#include "storage/wave_table/float_wave_table.h"
 #include "storage/wave_table/wave_table.h"
-#include "sync/sd_access.h"
 #include "util/boot.h"
 #include "util/string.h"
 #include "util/try.h"
@@ -740,27 +741,12 @@ bool AudioFileManager::resolveAlternateLoadDirStatus(deluge::storage::AudioLoadC
 	return false; // unreachable -- silences -Wreturn-type on the (exhaustive) enum switch above
 }
 
-AudioFile* AudioFileManager::matchingResidentAudioFile(int32_t audioFileI, const std::string& filePath,
+AudioFile* AudioFileManager::matchingResidentAudioFile([[maybe_unused]] int32_t audioFileI, const std::string& filePath,
                                                        AudioFileType type) const {
-	// Correct type at the found index...
-	AudioFile* foundAudioFile = audioFiles[audioFileI];
-	if (foundAudioFile->type == type) {
-		return foundAudioFile;
-	}
-
-	// ...or at an immediate same-path neighbour (the vector is sorted by path, so a Sample and a WaveTable of
-	// the same file sit adjacent). Try the one before, then the one after.
-	for (const int32_t neighbourI : {audioFileI - 1, audioFileI + 1}) {
-		if (neighbourI < 0 || neighbourI >= static_cast<int32_t>(audioFiles.size())) {
-			continue;
-		}
-		AudioFile* neighbour = audioFiles[neighbourI];
-		if (neighbour->type == type && strcasecmp(filePath.c_str(), neighbour->filePath.c_str()) == 0) {
-			return neighbour;
-		}
-	}
-
-	return nullptr;
+	// The vector is sorted by path, so every file of this path (one per type: a Sample, a WaveTable, each float
+	// kind) sits in one run: AudioFileVector::searchForType looks through all of it.
+	const int32_t found = audioFiles.searchForType(filePath.c_str(), type);
+	return found >= 0 ? audioFiles[found] : nullptr;
 }
 
 std::optional<AudioFile*> AudioFileManager::tryConvertResidentSample(Sample& sample, bool makeWaveTableWorkAtAllCosts,
@@ -936,9 +922,11 @@ AudioFile* AudioFileManager::getAudioFileFromFilenameUntraced(deluge::storage::A
 		// We found the path but not the wanted type. A WaveTable wanted over a resident Sample is converted from
 		// memory when every cluster of it is cached; otherwise it is built from the card, as when no Sample is
 		// resident.
-		if (type == AudioFileType::WAVETABLE && audioFiles[audioFileI]->type == AudioFileType::SAMPLE) {
+		const int32_t residentSampleI =
+		    type == AudioFileType::WAVETABLE ? audioFiles.searchForType(filePath.c_str(), AudioFileType::SAMPLE) : -1;
+		if (residentSampleI >= 0) {
 			if (std::optional<AudioFile*> converted = tryConvertResidentSample(
-			        static_cast<Sample&>(*audioFiles[audioFileI]), makeWaveTableWorkAtAllCosts, error)) {
+			        static_cast<Sample&>(*audioFiles[residentSampleI]), makeWaveTableWorkAtAllCosts, error)) {
 				return *converted;
 			}
 		}
@@ -1568,14 +1556,17 @@ AudioFile* AudioFileManager::buildAudioFileFromCard(const std::string& filePath,
 		return finishSampleFromCard(sampleFile, sizeBytes, error);
 	}
 	else {
-		const int32_t memorySizeNeeded = sizeof(WaveTable);
+		const std::optional<deluge::dsp::fp::wavetable::Kind> floatKind = deluge::storage::float_kind_of(type);
+		const int32_t memorySizeNeeded = floatKind ? sizeof(deluge::storage::FloatWaveTable) : sizeof(WaveTable);
 		void* audioFileMemory = deluge::memory::alloc_external(memorySizeNeeded, 16);
 		if (audioFileMemory == nullptr) {
 			*error = Error::INSUFFICIENT_RAM;
 			return nullptr;
 		}
 
-		AudioFile* audioFile = new (audioFileMemory) WaveTable;
+		AudioFile* audioFile =
+		    floatKind ? static_cast<AudioFile*>(new (audioFileMemory) deluge::storage::FloatWaveTable(*floatKind))
+		              : static_cast<AudioFile*>(new (audioFileMemory) WaveTable);
 		adoptAudioFileObject(audioFile); // resource-manager evictable object (before addReason)
 		audioFile->addReason();          // So it's protected while setting up.
 
@@ -1615,7 +1606,7 @@ AudioFile* AudioFileManager::buildAudioFileFromCard(const std::string& filePath,
 			destroyAudioFileObject(*audioFile);
 			return nullptr;
 		}
-		waveTablesBuiltFromCard_++;
+		(floatKind ? floatWaveTablesLoadedFromCard_ : waveTablesBuiltFromCard_)++;
 
 		audioFile->finalizeAfterLoad(sizeBytes);
 
@@ -1720,7 +1711,7 @@ void AudioFileManager::backgroundWaveformScan() {
 	}
 	if (sidecarsEnabled_) {
 		const bool cardReady =
-		    !cardEjected && !cardDisabled && !deluge::sync::sd_busy() && !AudioEngine::audioTicksHeld();
+		    !cardEjected && !cardDisabled && !deluge_storage_fs_busy() && !AudioEngine::audioTicksHeld();
 		peakSidecars_.tick(audioFiles, cardReady);
 	}
 }

@@ -28,17 +28,22 @@
 #include "io/midi/midi_follow.h"
 #include "io/midi/sysex.h"
 #include "libdeluge/midi_io.h"
+#include "libdeluge/storage_busy.h"
 #include "libdeluge/system.h"
 #include "mem_functions.h"
 #include "midi/usb_event.h" // deluge_midi protocol lib: USB-MIDI event-packet decode
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
 #include "processing/engines/audio_engine.h"
+#include "serialization/release_version.h"
 #include "storage/smsysex.h"
-#include "sync/sd_access.h"
 #include "util/notify.h"
-#include "version.h"
+#include "util/output_trace.h"
 #include <algorithm>
+#include <utility>
+
+using deluge::midi::Kind;
+using deluge::midi::Message;
 
 extern "C" {
 
@@ -92,15 +97,15 @@ void MidiEngine::sendNote(MIDISource source, bool on, int32_t note, uint8_t velo
 	velocity = std::min((uint8_t)127, velocity);
 
 	if (on) {
-		sendMidi(source, MIDIMessage::noteOn(channel, note, velocity), filter);
+		sendMidi(source, Message::note_on(channel, note, velocity), filter);
 	}
 	else {
-		sendMidi(source, MIDIMessage::noteOff(channel, note, velocity), filter);
+		sendMidi(source, Message::note_off(channel, note, velocity), filter);
 	}
 }
 
 void MidiEngine::sendAllNotesOff(MIDISource source, int32_t channel, int32_t filter) {
-	sendMidi(source, MIDIMessage::cc(channel, 123, 0), filter);
+	sendMidi(source, Message::control_change(channel, 123, 0), filter);
 }
 
 /// Saturate a value into the 7 bits a MIDI data byte gets. Callers derive these from internal 32-bit parameter values,
@@ -111,31 +116,31 @@ static uint8_t toDataByte(int32_t value) {
 }
 
 void MidiEngine::sendCC(MIDISource source, int32_t channel, int32_t cc, int32_t value, int32_t filter) {
-	sendMidi(source, MIDIMessage::cc(channel, cc, toDataByte(value)), filter);
+	sendMidi(source, Message::control_change(channel, cc, toDataByte(value)), filter);
 }
 
 void MidiEngine::sendClock(MIDISource source, bool sendUSB, int32_t howMany) {
 	while (howMany--) {
-		sendMidi(source, MIDIMessage::realtimeClock(), kMIDIOutputFilterNoMPE, sendUSB);
+		sendMidi(source, Message::clock(), kMIDIOutputFilterNoMPE, sendUSB);
 	}
 }
 
 void MidiEngine::sendStart(MIDISource source) {
 	playbackHandler.timeLastMIDIStartOrContinueMessageSent = AudioEngine::audioSampleTimer;
-	sendMidi(source, MIDIMessage::realtimeStart());
+	sendMidi(source, Message::start());
 }
 
 void MidiEngine::sendContinue(MIDISource source) {
 	playbackHandler.timeLastMIDIStartOrContinueMessageSent = AudioEngine::audioSampleTimer;
-	sendMidi(source, MIDIMessage::realtimeContinue());
+	sendMidi(source, Message::continue_playback());
 }
 
 void MidiEngine::sendStop(MIDISource source) {
-	sendMidi(source, MIDIMessage::realtimeStop());
+	sendMidi(source, Message::stop());
 }
 
 void MidiEngine::sendPositionPointer(MIDISource source, uint16_t positionPointer) {
-	sendMidi(source, MIDIMessage::systemPositionPointer(positionPointer));
+	sendMidi(source, Message::song_position(positionPointer));
 }
 
 void MidiEngine::sendBank(MIDISource source, int32_t channel, int32_t num, int32_t filter) {
@@ -147,23 +152,23 @@ void MidiEngine::sendSubBank(MIDISource source, int32_t channel, int32_t num, in
 }
 
 void MidiEngine::sendPGMChange(MIDISource source, int32_t channel, int32_t pgm, int32_t filter) {
-	sendMidi(source, MIDIMessage::programChange(channel, pgm), filter);
+	sendMidi(source, Message::program_change(channel, pgm), filter);
 }
 
 void MidiEngine::sendPitchBend(MIDISource source, int32_t channel, uint16_t bend, int32_t filter) {
-	sendMidi(source, MIDIMessage::pitchBend(channel, bend), filter);
+	sendMidi(source, Message::pitch_bend(channel, bend), filter);
 }
 
 void MidiEngine::sendChannelAftertouch(MIDISource source, int32_t channel, int32_t value, int32_t filter) {
-	sendMidi(source, MIDIMessage::channelAftertouch(channel, toDataByte(value)), filter);
+	sendMidi(source, Message::channel_aftertouch(channel, toDataByte(value)), filter);
 }
 
 void MidiEngine::sendPolyphonicAftertouch(MIDISource source, int32_t channel, int32_t value, uint8_t noteCode,
                                           int32_t filter) {
-	sendMidi(source, MIDIMessage::polyphonicAftertouch(channel, noteCode, toDataByte(value)), filter);
+	sendMidi(source, Message::poly_aftertouch(channel, noteCode, toDataByte(value)), filter);
 }
 
-void MidiEngine::sendMidi(MIDISource source, MIDIMessage message, int32_t filter, bool sendUSB) {
+void MidiEngine::sendMidi(MIDISource source, Message message, int32_t filter, bool sendUSB) {
 	if (eventStackTop_ == eventStack_.end()) {
 		// We're somehow 16 messages deep, reject this message.
 		return;
@@ -179,6 +184,10 @@ void MidiEngine::sendMidi(MIDISource source, MIDIMessage message, int32_t filter
 	}
 	*eventStackTop_ = source;
 	++eventStackTop_;
+	// The trace keeps its words: the status nibble, and the channel or (for a system message) the function nibble
+	const uint8_t kind = std::to_underlying(message.kind);
+	deluge::output_trace::noteMidi(kind >> 4, message.is_system() ? kind & 0x0F : message.channel, message.data1,
+	                               message.data2);
 
 	bool sendDIN = MIDIDeviceManager::dinMIDIPorts.wantsToOutputMIDIOnChannel(message, filter);
 	if (sendUSB || sendDIN) {
@@ -193,30 +202,8 @@ void MidiEngine::sendMidi(MIDISource source, MIDIMessage message, int32_t filter
 	--eventStackTop_;
 }
 
-uint32_t setupUSBMessage(MIDIMessage message) {
-	// format message per USB midi spec on virtual cable 0
-	uint8_t cin;
-	uint8_t firstByte = (message.channel & 15) | (message.statusType << 4);
-
-	switch (firstByte) {
-	case 0xF2: // Position pointer
-		cin = 0x03;
-		break;
-
-	default:
-		cin = message.statusType; // Good for voice commands
-		break;
-	}
-
-	return ((uint32_t)message.data2 << 24) | ((uint32_t)message.data1 << 16) | ((uint32_t)firstByte << 8) | cin;
-}
-
-void MidiEngine::sendUsbMidi(MIDIMessage message, int32_t filter) {
+void MidiEngine::sendUsbMidi(Message message, int32_t filter) {
 	// TODO: Differentiate between ports on usb midi
-	bool isSystemMessage = message.isSystemMessage();
-
-	// formats message per USB midi spec on virtual cable 0
-	uint32_t fullMessage = setupUSBMessage(message);
 	for (int32_t ip = 0; ip < DELUGE_USB_NUM_CONTROLLERS; ip++) {
 		int32_t potentialNumDevices = getPotentialNumConnectedUSBMIDIDevices(ip);
 
@@ -234,10 +221,8 @@ void MidiEngine::sendUsbMidi(MIDIMessage message, int32_t filter) {
 					// or if it's a message that this channel wants
 					if (connectedDevice->cable[p]->wantsToOutputMIDIOnChannel(message, filter)) {
 
-						// Or with the port to add the cable number to the full message. This
-						// is a bit hacky but it works
-						uint32_t channeled_message = fullMessage | (p << 4);
-						connectedDevice->bufferMessage(channeled_message);
+						// The message per the USB-MIDI spec, on this port's virtual cable
+						connectedDevice->bufferMessage(deluge::midi::pack_event(message, p).word());
 					}
 				}
 			}
@@ -245,10 +230,10 @@ void MidiEngine::sendUsbMidi(MIDIMessage message, int32_t filter) {
 	}
 }
 
-void MidiEngine::sendSerialMidi(MIDIMessage message) {
+void MidiEngine::sendSerialMidi(Message message) {
 
-	uint8_t statusByte = message.channel | (message.statusType << 4);
-	int32_t messageLength = bytesPerStatusMessage(statusByte);
+	const uint8_t statusByte = message.status_byte();
+	const auto messageLength = static_cast<int32_t>(deluge::midi::bytes_per_status(statusByte));
 
 	uint8_t bytes[3];
 	bytes[0] = statusByte;
@@ -279,7 +264,7 @@ bool MidiEngine::checkIncomingSerialMidi() {
 			// If it's a realtime message, we have to obey it right now, separately from any other message it was
 			// inserted into the middle of
 			case 0xF8 ... 0xFF:
-				midiMessageReceived(cable, thisSerialByte >> 4, thisSerialByte & 0x0F, 0, 0, timer);
+				midiMessageReceived(cable, Message::from_status(thisSerialByte, 0, 0), timer);
 				return true;
 
 			// Or if it's a SysEx start...
@@ -334,11 +319,10 @@ bool MidiEngine::checkIncomingSerialMidi() {
 		numSerialMidiInput++;
 
 		// If we've received the whole MIDI message, deal with it
-		if (bytesPerStatusMessage(serialMidiInput[0]) == numSerialMidiInput) {
-			uint8_t channel = serialMidiInput[0] & 0x0F;
-
-			midiMessageReceived(MIDIDeviceManager::dinMIDIPorts, serialMidiInput[0] >> 4, channel, serialMidiInput[1],
-			                    serialMidiInput[2], timer);
+		if (deluge::midi::bytes_per_status(serialMidiInput[0]) == numSerialMidiInput) {
+			midiMessageReceived(MIDIDeviceManager::dinMIDIPorts,
+			                    Message::from_status(serialMidiInput[0], serialMidiInput[1], serialMidiInput[2]),
+			                    timer);
 
 			// If message was more than 1 byte long, and was a voice or mode message, then allow for running status
 			if (numSerialMidiInput > 1 && ((serialMidiInput[0] & 0xF0) != 0xF0)) {
@@ -417,7 +401,8 @@ void MidiEngine::midiSysexReceived(MIDICable& cable, uint8_t* data, int32_t len)
 			    // 14bit device family member LSB, MSB
 			    0, 0,
 			    // Four byte firmware version in human readable order
-			    FIRMWARE_VERSION_MAJOR, FIRMWARE_VERSION_MINOR, FIRMWARE_VERSION_PATCH, 0, SysEx::SYSEX_END};
+			    deluge::serialization::kReleaseVersion.major, deluge::serialization::kReleaseVersion.minor,
+			    deluge::serialization::kReleaseVersion.patch, 0, SysEx::SYSEX_END};
 			cable.sendSysex(reply, sizeof(reply));
 		}
 		return;
@@ -491,7 +476,7 @@ void MidiEngine::check_incoming_usb() {
 void MidiEngine::checkIncomingUsbMidi() {
 
 	if (!usbCurrentlyInitialized
-	    || deluge::sync::sd_busy()) { // hack to avoid SysEx handlers clashing with other sd-card activity.
+	    || deluge_storage_fs_busy()) { // hack to avoid SysEx handlers clashing with other sd-card activity.
 		// D_PRINTLN("checkIncomingUsbMidi seeing sd_busy()"); -- left commented out on purpose. This is
 		// the "midi routine" task, scheduled at a 0.001s target / 0.0005s backoff (deluge.cpp:544-545),
 		// i.e. close to 1kHz -- and ENABLE_TEXT_OUTPUT is on for Debug/RelWithDebInfo (CMakeLists.txt),
@@ -550,7 +535,7 @@ void MidiEngine::checkIncomingUsbMidi() {
 					// high data bit — a transmission error — so abandon the rest of the
 					// frame, as before. Everything else (SysEx start/continue/end, or
 					// reserved CINs) goes to the streaming SysEx parser.
-					uint8_t cin = packet.codeIndexNumber();
+					uint8_t cin = packet.code_index_number();
 					if (cin == 0x02 || cin == 0x03 || cin >= 0x08) {
 						break;
 					}
@@ -564,8 +549,7 @@ void MidiEngine::checkIncomingUsbMidi() {
 					// fallback to cable 0 since we don't support more than one port on hosted devices yet
 					cable = 0;
 				}
-				midiMessageReceived(*connectedUSBMIDIDevices[ip][d].cable[cable], event->message.statusType,
-				                    event->message.channel, event->message.data1, event->message.data2, &rxTicks);
+				midiMessageReceived(*connectedUSBMIDIDevices[ip][d].cable[cable], event->message, &rxTicks);
 			}
 		}
 	}
@@ -577,36 +561,35 @@ void MidiEngine::checkIncomingUsbMidi() {
 bool lastWasNoteOn = false;
 #endif
 
-void MidiEngine::midiMessageReceived(MIDICable& cable, uint8_t statusType, uint8_t channel, uint8_t data1,
-                                     uint8_t data2, uint32_t* timer) {
+void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, uint32_t* timer) {
 
 	bool shouldDoMidiThruNow = cable.midi_thru;
 
-	// Make copies of these, cos we might modify the variables, and we need the originals to do MIDI thru at the end.
-	uint8_t originalStatusType = statusType;
-	uint8_t originalData2 = data2;
+	const uint8_t channel = message.channel;
+	const uint8_t data1 = message.data1;
+	const uint8_t data2 = message.data2;
 
-	if (statusType == 0x0F && cable.receiveClock) {
-		if (channel == 0x02) {
+	if (message.is_system() && cable.receiveClock) {
+		switch (message.kind) {
+		case Kind::SongPosition:
 			if (currentSong) {
 				playbackHandler.positionPointerReceived(data1, data2);
 			}
-		}
-		else if (channel == 0x0A) {
+			break;
+		case Kind::Start:
 			playbackHandler.startMessageReceived();
-		}
-		else if (channel == 0x0B) {
+			break;
+		case Kind::Continue:
 			playbackHandler.continueMessageReceived();
-		}
-		else if (channel == 0x0C) {
+			break;
+		case Kind::Stop:
 			playbackHandler.stopMessageReceived();
-		}
-		else if (channel == 0x08) {
-			uint32_t time = 0;
-			if (timer) {
-				time = *timer;
-			}
-			playbackHandler.clockMessageReceived(time);
+			break;
+		case Kind::Clock:
+			playbackHandler.clockMessageReceived(timer != nullptr ? *timer : 0);
+			break;
+		default:
+			break;
 		}
 	}
 	else {
@@ -616,30 +599,27 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, uint8_t statusType, uint8
 			// Learned bindings are matched through the mapping index: bring it up to date with what changed since.
 			deluge::midi::refreshMappingIndex();
 
-			switch (statusType) {
+			switch (message.kind) {
 
-			case 0x09: // Note on
-				// If velocity 0, interpret that as a note-off.
-				if (!data2) {
-					data2 = kDefaultLiftValue;
-					statusType = 0x08;
-				}
-				// No break
-
-			case 0x08: // Note off, and note on continues here too
-				playbackHandler.noteMessageReceived(cable, statusType & 1, channel, data1, data2, &shouldDoMidiThruNow);
+			case Kind::NoteOn:
+			case Kind::NoteOff: {
+				// A note-on of velocity 0 is a note-off, at the default lift velocity
+				const bool on = message.kind == Kind::NoteOn && data2 != 0;
+				const uint8_t velocity = (message.kind == Kind::NoteOn && data2 == 0) ? kDefaultLiftValue : data2;
+				playbackHandler.noteMessageReceived(cable, on, channel, data1, velocity, &shouldDoMidiThruNow);
 #if MISSING_MESSAGE_CHECK
-				if (lastWasNoteOn == (bool)(statusType & 1))
+				if (lastWasNoteOn == on)
 					FREEZE_WITH_ERROR("MISSED!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-				lastWasNoteOn = statusType & 1;
+				lastWasNoteOn = on;
 #endif
 				break;
+			}
 
-			case 0x0A: // Polyphonic aftertouch
+			case Kind::PolyAftertouch:
 				playbackHandler.aftertouchReceived(cable, channel, data2, data1, &shouldDoMidiThruNow);
 				break;
 
-			case 0x0B: // CC or channel mode message
+			case Kind::ControlChange: // CC or channel mode message
 				// CC
 				if (data1 < 120) {
 
@@ -682,16 +662,19 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, uint8_t statusType, uint8
 				}
 				break;
 
-			case 0x0C: // Program change message
+			case Kind::ProgramChange:
 				playbackHandler.programChangeReceived(cable, channel, data1);
 				break;
 
-			case 0x0D: // Channel pressure
+			case Kind::ChannelAftertouch:
 				playbackHandler.aftertouchReceived(cable, channel, data1, -1, &shouldDoMidiThruNow);
 				break;
 
-			case 0x0E: // Pitch bend
+			case Kind::PitchBend:
 				playbackHandler.pitchBendReceived(cable, channel, data1, data2, &shouldDoMidiThruNow);
+				break;
+
+			default: // system messages, when this cable does not receive clock
 				break;
 			}
 		}
@@ -703,13 +686,6 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, uint8_t statusType, uint8
 		// Only send out on USB if it didn't originate from USB
 		bool shouldSendUSB = (&cable == &MIDIDeviceManager::dinMIDIPorts);
 		// TODO: reconsider interaction with MPE?
-		sendMidi(cable,
-		         MIDIMessage{
-		             .statusType = originalStatusType,
-		             .channel = channel,
-		             .data1 = data1,
-		             .data2 = originalData2,
-		         },
-		         kMIDIOutputFilterNoMPE, shouldSendUSB);
+		sendMidi(cable, message, kMIDIOutputFilterNoMPE, shouldSendUSB);
 	}
 }

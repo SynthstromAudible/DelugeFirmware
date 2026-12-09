@@ -19,9 +19,13 @@
 #include "clip.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
+#include "memory/heaps.h"
+#include "model/channel/recording_changes.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
+#include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/sample/clip_increment.h"
 #include "modulation/params/staged_repeat.h"
 #include "project/doc_audio_clip.h"
@@ -50,8 +54,10 @@
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
+#include "playback/recording_pass.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/storage_manager.h"
 #include "synth/sources/sample/sample_stretcher.h"
@@ -143,6 +149,7 @@ Error AudioClip::clone(ModelStackWithTimelineCounter* modelStack, bool shouldFla
 	newClip->activeIfNoSolo = false;
 	newClip->soloingInSessionMode = false;
 	newClip->output = output;
+	deluge::bridge::bind_clip_to_tree(modelStack->song->project, *newClip);
 
 	newClip->setAttack(attack());
 
@@ -251,13 +258,17 @@ void AudioClip::finishLinearRecording(ModelStackWithTimelineCounter* modelStack,
 		return;
 	}
 
-	// Have to do this before setting currentlyRecordingLinearly to false, for vertical scroll reasons
-	Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-
-	if (!isUnfinishedAutoOverdub) {
-
-		if (action) {
-			// Must happen before sampleHolder.filePath.set()
+	// The sample record before the take, for its undo: before sampleHolder.filePath is set. The render notes it for
+	// the commit; the interaction tier records it at once, before the take's length (the tempoless finish)
+	if (deluge::memory::onRenderTier()) {
+		if (!isUnfinishedAutoOverdub) {
+			deluge::channel::note_audio_take_finished(*this);
+		}
+	}
+	else {
+		// Have to do this before setting currentlyRecordingLinearly to false, for vertical scroll reasons
+		Action* action = actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass());
+		if (action != nullptr && !isUnfinishedAutoOverdub) {
 			action->recordAudioClipSampleChange(this);
 		}
 	}
@@ -404,7 +415,7 @@ void AudioClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack, uin
 			// the envelope finishes releasing), then we'd absolutely better reset that envelope because there's no
 			// other way any sound's going to come out!
 			bool shouldResetEnvelope = !voiceSample
-			                           || (((AudioOutput*)output)->envelope.stage() >= Envelope::Stage::RELEASE
+			                           || (((AudioOutput*)output)->envelope.stage() >= Envelope::Stage::Release
 			                               && !doingLateStart); // Come to think of it, would doingLateStart ever (or
 			                                                    // normally) be true if we're at play pos 0?
 
@@ -564,7 +575,7 @@ void AudioClip::resumePlayback(ModelStackWithTimelineCounter* modelStack, bool m
 	// Also can only do this if envelope not releasing, which (possibly not anymore since I fixed other bug) it can
 	// still be if this is our second quick successive <>+play starting playback partway through Clip
 	if (voiceSample && voiceSample->stretching()
-	    && ((AudioOutput*)output)->envelope.stage() < Envelope::Stage::RELEASE) {
+	    && ((AudioOutput*)output)->envelope.stage() < Envelope::Stage::Release) {
 		return;
 	}
 
@@ -579,7 +590,7 @@ void AudioClip::resumePlayback(ModelStackWithTimelineCounter* modelStack, bool m
 		// TODO: probably not super necessary now we've got time-stretching taking care of sorta doing a crossfade,
 		// above. We'd only actually need to do any such fade manually if we weren't time-stretching before, and we're
 		// also not going to be after (though it'd be hard to predict whether we're going to be after)
-		((AudioOutput*)output)->envelope.unconditional_release(Envelope::Stage::FAST_RELEASE);
+		((AudioOutput*)output)->envelope.unconditional_release(Envelope::Stage::FastRelease);
 	}
 
 	// Otherwise, get a new VoiceSample
@@ -648,7 +659,7 @@ void AudioClip::render(ModelStackWithTimelineCounter* modelStack, std::span<delu
 
 	// First, if we're still attempting to do a "late start", see if we can do that (perhaps not if relevant audio data
 	// hasn't loaded yet)
-	if (doingLateStart && static_cast<AudioOutput*>(this->output)->envelope.stage() < Envelope::Stage::FAST_RELEASE) {
+	if (doingLateStart && static_cast<AudioOutput*>(this->output)->envelope.stage() < Envelope::Stage::FastRelease) {
 		uint64_t numSamplesIn = guide.getSyncedNumSamplesIn();
 
 		LateStartAttemptStatus result = voiceSample->attemptLateSampleStart(&guide, sample, numSamplesIn);
@@ -822,7 +833,7 @@ justDontTimeStretch:
 		// after the end isn't heard.
 		// NOTE: only do this if there actually is some waveform "margin" after the end or before the beginning (if
 		// reversed) that we want to avoid hearing. Otherwise just do the release right at the start/end
-		if (static_cast<AudioOutput*>(this->output)->envelope.stage() < Envelope::Stage::FAST_RELEASE
+		if (static_cast<AudioOutput*>(this->output)->envelope.stage() < Envelope::Stage::FastRelease
 		    && ((guide.playDirection == 1) ? (sampleHolder.endPos < sample->lengthInSamples)
 		                                   : (sampleHolder.startPos != 0))) {
 
@@ -838,7 +849,7 @@ justDontTimeStretch:
 
 				if (timeTilLoop < 1024) {
 					static_cast<AudioOutput*>(this->output)
-					    ->envelope.unconditional_release(Envelope::Stage::FAST_RELEASE,
+					    ->envelope.unconditional_release(Envelope::Stage::FastRelease,
 					                                     8192); // Let's make it extra fast?
 				}
 			}
@@ -939,7 +950,7 @@ void AudioClip::expectNoFurtherTicks(Song* song, bool actuallySoundChange) {
 			if (doingLateStart) {
 				// If waiting to do a late start, and we're not waiting for a past bit to fade out, well there's no
 				// sound right now, so just cut out.
-				if (((AudioOutput*)output)->envelope.stage() < Envelope::Stage::FAST_RELEASE) {
+				if (((AudioOutput*)output)->envelope.stage() < Envelope::Stage::FastRelease) {
 					unassignVoiceSample(false);
 				}
 
@@ -951,7 +962,7 @@ void AudioClip::expectNoFurtherTicks(Song* song, bool actuallySoundChange) {
 			}
 			else {
 				// Or normal case - do a fade when we weren't going to before. And no late start is or was happening.
-				((AudioOutput*)output)->envelope.unconditional_release(Envelope::Stage::FAST_RELEASE);
+				((AudioOutput*)output)->envelope.unconditional_release(Envelope::Stage::FastRelease);
 			}
 		}
 	}
@@ -1006,11 +1017,20 @@ void AudioClip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 		(void)deluge::channel::begin_take_instance(*output, *newClip, arrangementRecordPos, loopLength());
 
 		newClip->activeIfNoSolo = false; // And now, we want it to actually be false
+		// The next take plays on as this one played: every played value, not only the overrides
+		deluge::players::TrackPlayer& player = static_cast<AudioOutput*>(output)->track_player();
+		const deluge::players::TrackPlayer::Kept played = player.kept();
 		output->setActiveClip(modelStack, PgmChangeSend::NEVER);
 
 		newClip->setPos(modelStack, 0, false); // Tell it to *not* use "live pos"
 
-		newClip->paramManager.getUnpatchedParamSet()->copyOverridingFrom(paramManager.getUnpatchedParamSet());
+		const int32_t lost = player.keep(played);
+#if ALPHA_OR_BETA_VERSION
+		deluge::players::playerTakeLoops++;
+		deluge::players::playerTakeLoopChanges += static_cast<uint32_t>(lost);
+#else
+		(void)lost;
+#endif
 	}
 }
 
@@ -1034,15 +1054,14 @@ void AudioClip::detachAudioClipFromOutput(Song* song, bool shouldRetainLinksToOu
 	// Normal case, where we're leaving ParamManager behind with old Output
 	if (!shouldTakeParamManagerWith) {
 doNormal:
-		song->live.param_backup.backUp(*output, this, &paramManager);
+		deluge::bridge::park_params(*song, output, *this, paramManager); // its lanes stay in the model, by the clip
 	}
 
 	// Or, special case where we're keeping the ParamManager
 	else {
 
 		// If our ParamManager was the only one that the old Output had, we have to clone it
-		if (!song->live.param_backup.getPreferablyWithClip(*output, this)
-		    && !song->getClipWithOutput(output, false, this)) {
+		if (output->clipless_params() == nullptr && !song->getClipWithOutput(output, false, this)) {
 
 			ParamManagerForTimeline newParamManager;
 			Error error = newParamManager.cloneParamCollectionsFrom(&paramManager, true);
@@ -1050,7 +1069,8 @@ doNormal:
 				goto doNormal; // If out of RAM, leave ParamManager behind
 			}
 
-			song->live.param_backup.backUp(*output, nullptr, &newParamManager);
+			output->clipless_slot().receive(newParamManager); // the old track's clipless set, its own copy
+			deluge::bridge::bind_clipless(*song, output);
 			// Obscure bug fixed, Oct 2022. Previously, we filed it away under not just the AudioOutput, but also
 			// this Clip. Perhaps that's still theoretically what we'd like to do? But, it caused an E170 because when
 			// we do a song swap and call Song::deleteSoundsWhichWontSound(), that calls
@@ -1304,7 +1324,7 @@ void AudioClip::writeDataToFile(Serializer& writer, Song* song) {
 	// is the stored value (docAudioClip_->reversed); for an AudioClip invertReversed is only ever false
 	// (Voice/Sound/arp toggle it for sound sources, never clips), so this equals isCurrentlyReversed().
 	writer.writeAttribute("pitchSpeedIndependent", docAudioClip_->pitch_and_speed_independent);
-	if (docAudioClip_->interpolation_mode == InterpolationMode::LINEAR) {
+	if (docAudioClip_->interpolation_mode == InterpolationMode::Linear) {
 		writer.writeAttribute("linearInterpolation", 1);
 	}
 	if (docAudioClip_->reversed) {
@@ -1401,7 +1421,7 @@ someError:
 
 		else if (!strcmp(tagName, "linearInterpolation")) {
 			if (reader.readTagOrAttributeValueInt()) {
-				docAudioClip_->interpolation_mode = InterpolationMode::LINEAR;
+				docAudioClip_->interpolation_mode = InterpolationMode::Linear;
 			}
 		}
 
@@ -1490,13 +1510,14 @@ Error AudioClip::setOutput(ModelStackWithTimelineCounter* modelStack, Output* ne
 	}
 
 	// Bind the (freshly set up / cloned-from-favour) unpatched params to a DOM store. bindDomStore is
-	// idempotent, so a manager restored from ParamBackup (already bound, its store travelled with the ParamSet)
+	// idempotent, so a manager built from the model (already bound to its lanes)
 	// is left untouched.
 	if (paramManager.containsAnyMainParamCollections()) {
 		paramManager.getUnpatchedParamSet()->bindDomStore();
 	}
 
 	outputChanged(modelStack, newOutput);
+	deluge::bridge::bind_clip_to_tree(modelStack->song->project, *this);
 
 	return Error::NONE;
 }

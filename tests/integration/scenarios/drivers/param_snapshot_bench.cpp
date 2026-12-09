@@ -88,7 +88,7 @@ int param_snapshot_bench_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	constexpr int32_t kParam = 4;
 	ParamManagerForTimeline pm;
 	pm.setupUnpatched();
-	pm.getUnpatchedParamSet()->kind = deluge::modulation::params::Kind::UNPATCHED_GLOBAL;
+	pm.getUnpatchedParamSet()->kind = deluge::modulation::params::Kind::UnpatchedGlobal;
 	alignas(ModelStackWithAutoParam) char buf[MODEL_STACK_MAX_SIZE]{};
 	ModelStackWithAutoParam* ms = makeResolvableStack(buf, pm, kParam, song, audioClip);
 

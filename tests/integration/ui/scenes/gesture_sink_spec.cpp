@@ -66,7 +66,7 @@ std::string recorded_name(Song& song, deluge::project::SettingGroupId group, con
 deluge::project::ParamAddress audio_lpf(const spec::AudioSongFixture& audio) {
 	return {.owner = deluge::project::OwnerId::clip(audio.clip->id()),
 	        .space = deluge::project::ParamSpace::ENGINE,
-	        .id = deluge::bridge::paramIdOf(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ)};
+	        .id = deluge::bridge::paramIdOf(params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ)};
 }
 
 } // namespace
@@ -100,7 +100,7 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		currentSong = audio.song;
 		audio.song->setCurrentClip(audio.clip);
 		const deluge::project::ParamAddress lpf = audio_lpf(audio);
-		expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::KNOB)).to_be_true();
+		expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
 		expect(audio.song->project.resolveParam(lpf)->nodes.empty()).to_be_false();
 		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();

@@ -53,8 +53,11 @@ void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSa
 	// MIDI / CV arpeggiator
 	if (activeClip) {
 		InstrumentClip* activeInstrumentClip = (InstrumentClip*)activeClip;
-		// The clip's arp plays its own set's values.
-		if (const ArpParamSet* arp = activeInstrumentClip->paramManager.getArpParamSet()) {
+		// The clip's arp plays its own set's values: its instrument's clip player's, where it plays them
+		if (const std::optional<deluge::arp::Values> played = clip_player().arp_values()) {
+			activeInstrumentClip->arpSettings.values = *played;
+		}
+		else if (const ArpParamSet* arp = activeInstrumentClip->paramManager.getArpParamSet()) {
 			activeInstrumentClip->arpSettings.values = arp->values();
 		}
 

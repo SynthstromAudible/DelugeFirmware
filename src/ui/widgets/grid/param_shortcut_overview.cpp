@@ -6,14 +6,14 @@ namespace deluge::ui::widgets::grid {
 
 RGB shortcut_mark_colour(ShortcutMark mark, std::optional<uint8_t> cc) {
 	switch (mark) {
-	case ShortcutMark::AUTOMATED:
+	case ShortcutMark::Automated:
 		return kAutomatedMark;
-	case ShortcutMark::PRESENT:
+	case ShortcutMark::Present:
 		if (cc.has_value() && *cc < kGradientCcs) {
 			return kCcGradient[*cc];
 		}
 		return gui::colours::grey;
-	case ShortcutMark::ABSENT:
+	case ShortcutMark::Absent:
 		break;
 	}
 	return gui::colours::black;

@@ -10,8 +10,8 @@ pad 16 4 6 65 8
 pad 16 5 6 65 8
 pad 16 6 6 65 8
 pad 16 7 6 65 8
-pad 17 0 6 7 64
-pad 17 7 6 43 28
-pad 2 4 71 84 99
+pad 17 0 24 46 6
+pad 17 7 63 8 6
+pad 2 4 77 58 48
 indicator lower 72 0 0 0
 indicator upper 255 255 64 0

@@ -57,10 +57,10 @@ using Owner = plugin::SettingContext::Owner;
 using Instrument = plugin::SettingContext::Instrument;
 /// The song's own effects: its sidechain is the reverb's, and it has no compressor or saturation menu. A scope rule:
 /// the song's effects are the song owner's.
-inline constexpr std::array<int32_t, 1> kSongOwner{static_cast<int32_t>(Owner::SONG)};
+inline constexpr std::array<int32_t, 1> kSongOwner{static_cast<int32_t>(Owner::Song)};
 /// The whole kit's own effects, which a kit plays through: they have no saturation menu, as the song's have none. Read
 /// off what plays (plugin::SettingContext's host contract), so it holds whichever scope a host passes for them.
-inline constexpr std::array<int32_t, 1> kKitInstrument{static_cast<int32_t>(Instrument::KIT)};
+inline constexpr std::array<int32_t, 1> kKitInstrument{static_cast<int32_t>(Instrument::Kit)};
 inline constexpr std::array kOffSong{plugin::owner_is_not(kSongOwner)};
 inline constexpr std::array kOffSongAndWholeKit{plugin::owner_is_not(kSongOwner),
                                                 plugin::instrument_is_not(kKitInstrument)};
@@ -75,11 +75,11 @@ inline constexpr plugin::SettingDescriptorExtras kQuantizeExtras{.applies_any = 
 
 /// The delay's sync menu: one value over the level and its type row, every type offered.
 inline constexpr plugin::SettingDescriptorExtras kDelaySyncExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::COMBINED_SYNC, .partner = "delay/syncType"}};
+    .mapping = {.kind = plugin::DisplayMappingKind::CombinedSync, .partner = "delay/syncType"}};
 /// The sidechain's sync menu: one value over the level and its type row; its user range offers off and the nine
 /// levels, with no triplet or dotted.
 inline constexpr plugin::SettingDescriptorExtras kSidechainSyncExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::COMBINED_SYNC, .partner = "sidechain/syncType"},
+    .mapping = {.kind = plugin::DisplayMappingKind::CombinedSync, .partner = "sidechain/syncType"},
     .applies_when = kOffSong};
 /// The sidechain sync menu's values: off and the nine levels, with no triplet or dotted.
 /// The row's UserScale carries the COMBINED_SYNC menu's range, which from_menu honours.
@@ -88,17 +88,17 @@ inline constexpr plugin::UserScale kSidechainSyncMenu{
 
 /// The sidechain's attack and release menus: a step of the rate table, the stored rate the entry shifted.
 inline constexpr plugin::SettingDescriptorExtras kSidechainAttackExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::TABLE, .table_shift = 2, .table = plugin::kSidechainAttackRates},
+    .mapping = {.kind = plugin::DisplayMappingKind::Table, .table_shift = 2, .table = plugin::kSidechainAttackRates},
     .applies_when = kOffSong};
 inline constexpr plugin::SettingDescriptorExtras kSidechainReleaseExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::TABLE, .table_shift = 3, .table = plugin::kSidechainReleaseRates},
+    .mapping = {.kind = plugin::DisplayMappingKind::Table, .table_shift = 3, .table = plugin::kSidechainReleaseRates},
     .applies_when = kOffSong};
 /// A compressor knob's menu, 0..128: its top seven bits; the top step stores the 127th, as the menu clamps it.
 inline constexpr plugin::SettingDescriptorExtras kCompressorKnobExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::KNOB_POSITION, .clamp_to = 127 << 24}, .applies_when = kOffSong};
+    .mapping = {.kind = plugin::DisplayMappingKind::KnobPosition, .clamp_to = 127 << 24}, .applies_when = kOffSong};
 /// The compressor blend's menu: as a knob's, but its top step stores the whole blend.
 inline constexpr plugin::SettingDescriptorExtras kCompressorBlendExtras{
-    .mapping = {.kind = plugin::DisplayMappingKind::KNOB_POSITION, .clamp_to = kQ31Max}, .applies_when = kOffSong};
+    .mapping = {.kind = plugin::DisplayMappingKind::KnobPosition, .clamp_to = kQ31Max}, .applies_when = kOffSong};
 
 /// A new owner's effect settings: the song's defaults.
 inline constexpr EffectStates kDefaults{};
@@ -117,21 +117,21 @@ inline namespace menu_tables {
 ///
 /// The context each effect host passes is plugin::SettingContext's host contract.
 inline constexpr std::array<plugin::SettingInfo, 23> kEffectSettings{{
-    {.path = "modFXType", .kind = detail::CHOICE, .choices = detail::kModFxTypeNames},
+    {.path = "modFXType", .kind = detail::Choice, .choices = detail::kModFxTypeNames},
     // 24dB, HPLadder: the filters' default circuits.
-    {.path = "lpfMode", .kind = detail::CHOICE, .choices = detail::kLpfModeNames, .default_value = 1},
-    {.path = "hpfMode", .kind = detail::CHOICE, .choices = detail::kHpfModeNames, .default_value = 2},
-    {.path = "filterRoute", .kind = detail::CHOICE, .choices = detail::kFilterRouteNames},
+    {.path = "lpfMode", .kind = detail::Choice, .choices = detail::kLpfModeNames, .default_value = 1},
+    {.path = "hpfMode", .kind = detail::Choice, .choices = detail::kHpfModeNames, .default_value = 2},
+    {.path = "filterRoute", .kind = detail::Choice, .choices = detail::kFilterRouteNames},
     {.path = "clippingAmount", .choices = {}, .min = 0, .max = kMaxClippingAmount, .extras = &detail::kClippingExtras},
-    {.path = "delay/pingPong", .kind = detail::BOOL, .default_value = detail::kDefaults.delay.ping_pong ? 1 : 0},
-    {.path = "delay/type", .kind = detail::CHOICE, .choices = detail::kDelayTypeNames},
+    {.path = "delay/pingPong", .kind = detail::Bool, .default_value = detail::kDefaults.delay.ping_pong ? 1 : 0},
+    {.path = "delay/type", .kind = detail::Choice, .choices = detail::kDelayTypeNames},
     {.path = "delay/syncLevel",
      .min = 0,
      .max = plugin::kMaxSyncLevel,
      .default_value = plugin::index_of(detail::kDefaults.delay.sync_level),
-     .units = plugin::SettingUnits::SYNC_LEVEL,
+     .units = plugin::SettingUnits::SyncLevel,
      .extras = &detail::kDelaySyncExtras},
-    {.path = "delay/syncType", .kind = detail::CHOICE, .choices = detail::kSyncTypeNames},
+    {.path = "delay/syncType", .kind = detail::Choice, .choices = detail::kSyncTypeNames},
     {.path = "sidechain/attack",
      .min = 0,
      .max = detail::kQ31Max,
@@ -147,10 +147,10 @@ inline constexpr std::array<plugin::SettingInfo, 23> kEffectSettings{{
      .max = plugin::kMaxSyncLevel,
      .user = detail::kSidechainSyncMenu,
      .default_value = detail::kDefaultSidechainSyncLevel,
-     .units = plugin::SettingUnits::SYNC_LEVEL,
+     .units = plugin::SettingUnits::SyncLevel,
      .extras = &detail::kSidechainSyncExtras},
     {.path = "sidechain/syncType",
-     .kind = detail::CHOICE,
+     .kind = detail::Choice,
      .choices = detail::kSyncTypeNames,
      .extras = &detail::kOffSongExtras},
     {.path = "audioCompressor/attack",
@@ -183,13 +183,13 @@ inline constexpr std::array<plugin::SettingInfo, 23> kEffectSettings{{
      .default_value = detail::kDefaults.compressor.blend,
      .extras = &detail::kCompressorBlendExtras},
     {.path = "stutter/quantized",
-     .kind = detail::BOOL,
+     .kind = detail::Bool,
      .default_value = detail::kDefaults.stutter.quantized ? 1 : 0,
      .extras = &detail::kQuantizeExtras},
-    {.path = "stutter/reverse", .kind = detail::BOOL},
-    {.path = "stutter/pingPong", .kind = detail::BOOL},
+    {.path = "stutter/reverse", .kind = detail::Bool},
+    {.path = "stutter/pingPong", .kind = detail::Bool},
     {.path = "stutter/useSongStutter",
-     .kind = detail::BOOL,
+     .kind = detail::Bool,
      .default_value = detail::kDefaults.stutter.use_song_stutter ? 1 : 0},
 }};
 } // namespace menu_tables

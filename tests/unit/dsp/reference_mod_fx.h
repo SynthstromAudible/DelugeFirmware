@@ -100,9 +100,9 @@ public:
 	/// @return The variant index of @p type: the same order as `LFO`'s, restricted to the waves mod FX uses.
 	[[nodiscard]] static constexpr std::size_t wave_index(LFOType type) {
 		switch (type) {
-		case LFOType::TRIANGLE:
+		case LFOType::Triangle:
 			return 1;
-		case LFOType::WARBLER:
+		case LFOType::Warbler:
 			return 2;
 		default:
 			return 0;
@@ -276,10 +276,10 @@ private:
 		modFXDelayOffset = multiply_32x32_rshift32(kModFXMaxDelay, (modFXOffset >> 1) + 1073741824);
 		thisModFXDelayDepth = multiply_32x32_rshift32(modFXDelayOffset, modFXDepth) << 2;
 		if (modFXType == ModFXType::DIMENSION) {
-			modFXLFOWaveType = LFOType::TRIANGLE;
+			modFXLFOWaveType = LFOType::Triangle;
 		}
 		else {
-			modFXLFOWaveType = LFOType::SINE;
+			modFXLFOWaveType = LFOType::Sine;
 		}
 
 		*postFXVolume = multiply_32x32_rshift32(*postFXVolume, 1518500250) << 1; // Divide by sqrt(2)
@@ -309,18 +309,18 @@ private:
 			*postFXVolume <<= 1;
 			modFXDelayOffset = kFlangerOffset;
 			thisModFXDelayDepth = kFlangerAmplitude;
-			modFXLFOWaveType = LFOType::TRIANGLE;
+			modFXLFOWaveType = LFOType::Triangle;
 		}
 		else if (modFXType == ModFXType::WARBLE) {
 			*postFXVolume <<= 1;
 			modFXDelayOffset = kFlangerOffset;
 			modFXDelayOffset += multiply_32x32_rshift32(kFlangerOffset, modFXOffset);
 			thisModFXDelayDepth = multiply_32x32_rshift32(modFXDelayOffset, modFXDepth) << 1;
-			modFXLFOWaveType = LFOType::WARBLER;
+			modFXLFOWaveType = LFOType::Warbler;
 		}
 
 		else { // Phaser
-			modFXLFOWaveType = LFOType::SINE;
+			modFXLFOWaveType = LFOType::Sine;
 		}
 	}
 

@@ -5,6 +5,7 @@
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "model/project_bridge/param_held.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -75,7 +76,7 @@ SoundDrum* add_drum_without_note_row(spec::SongFixture& f) {
 	params.setupWithPatching();
 	Sound::initParams(&params);
 	drum->setupAsSample(&params);
-	f.song->live.param_backup.backUp(drum, f.clip, &params, true);
+	deluge::bridge::hold_params(drum, f.clip, &params, true);
 	kit->addDrum(drum);
 	kit->select_drum(drum);
 	return drum;
@@ -201,10 +202,10 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		static_cast<Kit*>(f.instrument)->select_drum(saw);
 		const MenuContext ctx = whole_kit(f);
 		sink_write(menu::nodes::synth_mode, ctx,
-		           menu_of("mode", std::to_underlying(deluge::instruments::classic::SynthMode::SUBTRACTIVE)));
-		expect(static_cast<int>(deluge::instruments::classic::synth_mode(sampled->state()))).to_equal(static_cast<int>(deluge::instruments::classic::SynthMode::FM));
+		           menu_of("mode", std::to_underlying(deluge::instruments::classic::SynthMode::Subtractive)));
+		expect(static_cast<int>(deluge::instruments::classic::synth_mode(sampled->state()))).to_equal(static_cast<int>(deluge::instruments::classic::SynthMode::Fm));
 		expect(static_cast<int>(deluge::instruments::classic::synth_mode(saw->state())))
-		    .to_equal(static_cast<int>(deluge::instruments::classic::SynthMode::SUBTRACTIVE));
+		    .to_equal(static_cast<int>(deluge::instruments::classic::SynthMode::Subtractive));
 	});
 
 	it("routes the filters only on drums with both filters on, under affect-entire", _ {
@@ -244,7 +245,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 			const MenuContext ctx =
 			    entire ? whole_kit(f) : spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 			sink_write(menu::nodes::sample0_repeat, ctx,
-			           menu_of("osc1/loopMode", std::to_underlying(deluge::instruments::classic::SampleRepeatMode::ONCE)));
+			           menu_of("osc1/loopMode", std::to_underlying(deluge::instruments::classic::SampleRepeatMode::Once)));
 			expect(kit->arpeggiator.hasAnyInputNotesActive()).to_be_false();
 			OutputPeek::active_clip(*kit) = nullptr;
 		}
@@ -266,7 +267,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		deluge::gui::shell_host::host_ports().writes->write(
 		    {.target = menu::nodes::sample0_repeat.bind.target,
 		     .where = bind::Addresses{.kit_output = kit->id(), .affect_entire = true},
-		     .menu_value = menu_of("osc1/loopMode", std::to_underlying(deluge::instruments::classic::SampleRepeatMode::ONCE))});
+		     .menu_value = menu_of("osc1/loopMode", std::to_underlying(deluge::instruments::classic::SampleRepeatMode::Once))});
 		expect(kit->arpeggiator.hasAnyInputNotesActive()).to_be_true();
 		OutputPeek::active_clip(*kit) = nullptr;
 	});
@@ -300,7 +301,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		ctx.affect_entire_held = true;
 		ctx.addresses.affect_entire = bindings::writes_whole_kit(ctx);
 		bindings::write(menu::nodes::osc0_type, ctx, 4); // the fifth listed type: saw
-		expect(deluge::instruments::classic::source_type(selected->state(), deluge::instruments::classic::SourceId::A)).to_equal(deluge::instruments::classic::OscType::SAW);
+		expect(deluge::instruments::classic::source_type(selected->state(), deluge::instruments::classic::SourceId::A)).to_equal(deluge::instruments::classic::OscType::Saw);
 		expect(deluge::instruments::classic::source_type(other->state(), deluge::instruments::classic::SourceId::A)).to_equal(before);
 	});
 

@@ -13,54 +13,54 @@
 
 namespace deluge::ui::scenes::automation {
 
-enum class ContextKind : uint8_t { INSTRUMENT_CLIP, AUDIO_CLIP, ARRANGEMENT };
+enum class ContextKind : uint8_t { InstrumentClip, AudioClip, Arrangement };
 /// @brief What the scene is showing now.
-enum class Mode : uint8_t { OVERVIEW, PARAM, NOTE };
-enum class SidebarKind : uint8_t { CLIP, AUDIO_CLIP, TRACKS };
-enum class Timeline : uint8_t { CLIP, ARRANGEMENT };
+enum class Mode : uint8_t { Overview, Param, Note };
+enum class SidebarKind : uint8_t { Clip, AudioClip, Tracks };
+enum class Timeline : uint8_t { Clip, Arrangement };
 /// @brief Where a button leaves to.
 enum class Leave : uint8_t {
-	INSTRUMENT_CLIP,
-	AUDIO_CLIP,
-	ARRANGER,
-	KEYBOARD,            ///< the keyboard screen
-	PERFORMANCE,         ///< the performance view
-	SESSION_OR_ARRANGER, ///< the arranger when the clip was entered from it, otherwise the session
-	REFUSED,             ///< the button does nothing here
+	InstrumentClip,
+	AudioClip,
+	Arranger,
+	Keyboard,          ///< the keyboard screen
+	Performance,       ///< the performance view
+	SessionOrArranger, ///< the arranger when the clip was entered from it, otherwise the session
+	Refused,           ///< the button does nothing here
 };
 
 /// @brief What a context allows, asked where legacy tested `onArrangerView` or the clip's type.
 struct Capabilities {
 	bool note_editor = false;
-	SidebarKind sidebar = SidebarKind::CLIP;
-	Timeline timeline = Timeline::CLIP;
+	SidebarKind sidebar = SidebarKind::Clip;
+	Timeline timeline = Timeline::Clip;
 	bool type_buttons = false; ///< SCALE, SYNTH, KIT, MIDI, CV change the track or its scale
 	bool length_arms = false;  ///< the audio clip's two length edits
-	Leave keyboard_button = Leave::REFUSED;
-	Leave clip_button = Leave::INSTRUMENT_CLIP;
-	Leave session_button = Leave::SESSION_OR_ARRANGER;
+	Leave keyboard_button = Leave::Refused;
+	Leave clip_button = Leave::InstrumentClip;
+	Leave session_button = Leave::SessionOrArranger;
 	bool operator==(const Capabilities&) const = default;
 };
 
 inline constexpr std::array<Capabilities, 3> kCapabilities{{
     {.note_editor = true,
-     .sidebar = SidebarKind::CLIP,
-     .timeline = Timeline::CLIP,
+     .sidebar = SidebarKind::Clip,
+     .timeline = Timeline::Clip,
      .type_buttons = true,
-     .keyboard_button = Leave::KEYBOARD,
-     .clip_button = Leave::INSTRUMENT_CLIP,
-     .session_button = Leave::SESSION_OR_ARRANGER},
-    {.sidebar = SidebarKind::AUDIO_CLIP,
-     .timeline = Timeline::CLIP,
+     .keyboard_button = Leave::Keyboard,
+     .clip_button = Leave::InstrumentClip,
+     .session_button = Leave::SessionOrArranger},
+    {.sidebar = SidebarKind::AudioClip,
+     .timeline = Timeline::Clip,
      .length_arms = true,
-     .keyboard_button = Leave::REFUSED,
-     .clip_button = Leave::AUDIO_CLIP,
-     .session_button = Leave::SESSION_OR_ARRANGER},
-    {.sidebar = SidebarKind::TRACKS,
-     .timeline = Timeline::ARRANGEMENT,
-     .keyboard_button = Leave::PERFORMANCE,
-     .clip_button = Leave::ARRANGER,
-     .session_button = Leave::ARRANGER},
+     .keyboard_button = Leave::Refused,
+     .clip_button = Leave::AudioClip,
+     .session_button = Leave::SessionOrArranger},
+    {.sidebar = SidebarKind::Tracks,
+     .timeline = Timeline::Arrangement,
+     .keyboard_button = Leave::Performance,
+     .clip_button = Leave::Arranger,
+     .session_button = Leave::Arranger},
 }};
 
 [[nodiscard]] constexpr const Capabilities& capabilities(ContextKind kind) {
@@ -71,11 +71,11 @@ inline constexpr std::array<Capabilities, 3> kCapabilities{{
 ///        rebuilt on resume (undo, boot). A MIDI owner's 127 top is the owner's fact (`LaneFacts::midi_range`), not
 ///        the context's.
 struct AutomationContext {
-	ContextKind kind = ContextKind::INSTRUMENT_CLIP;
+	ContextKind kind = ContextKind::InstrumentClip;
 	std::optional<project::ClipAddress> clip{};
 	bind::LaneOwner owner{};
 	[[nodiscard]] constexpr const Capabilities& caps() const { return capabilities(kind); }
-	[[nodiscard]] constexpr bool allows(Mode mode) const { return mode != Mode::NOTE || caps().note_editor; }
+	[[nodiscard]] constexpr bool allows(Mode mode) const { return mode != Mode::Note || caps().note_editor; }
 	bool operator==(const AutomationContext&) const = default;
 };
 

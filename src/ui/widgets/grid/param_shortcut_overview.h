@@ -24,9 +24,9 @@ inline constexpr size_t kOverviewRows = 8;
 
 /// @brief What the overview shows on one shortcut pad.
 enum class ShortcutMark : uint8_t {
-	ABSENT,    ///< the pad names no param of the owner: black
-	PRESENT,   ///< the owner has the pad's param, unautomated: grey, or a CC's gradient
-	AUTOMATED, ///< the owner's lane for the pad's param holds automation
+	Absent,    ///< the pad names no param of the owner: black
+	Present,   ///< the owner has the pad's param, unautomated: grey, or a CC's gradient
+	Automated, ///< the owner's lane for the pad's param holds automation
 };
 
 /// @brief An automated param's pad.

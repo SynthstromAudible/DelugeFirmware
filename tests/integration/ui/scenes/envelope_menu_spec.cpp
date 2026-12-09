@@ -136,7 +136,7 @@ describe envelope_menu("an envelope's page", ${
 		menu::bindings::write(nodes::env1_curve, s.ctx(), -50);
 		menu::bindings::write(nodes::env1_follow, s.ctx(), 1);
 		expect(s.envelope(0)).to_equal(deluge::synth::EnvelopeState{
-		    .mode = EnvelopeMode::MPE, .follow = deluge::synth::EnvelopeFollow::Y, .curve = -50});
+		    .mode = EnvelopeMode::Mpe, .follow = deluge::synth::EnvelopeFollow::Y, .curve = -50});
 		const menu::IntRange range = menu::bindings::range(nodes::env1_curve, s.ctx());
 		expect(range.min).to_equal(-50);
 		expect(range.max).to_equal(50);
@@ -155,24 +155,24 @@ describe envelope_param_names("an envelope param's name", ${
 		const auto at = [](uint32_t param, EnvelopeMode mode, bool brief) {
 			deluge::l10n::EnvelopeModes modes{};
 			modes[1] = mode;
-			const auto got = deluge::l10n::envelope_param_name_at(ParamKind::PATCHED, param, modes, brief);
+			const auto got = deluge::l10n::envelope_param_name_at(ParamKind::Patched, param, modes, brief);
 			return got ? std::string{*got} : std::string{"(usual)"};
 		};
 		const uint32_t decay = uint32_t{classic::runtime_index(classic::param::kEnv1Decay)} + 1;
 		const uint32_t sustain = uint32_t{classic::runtime_index(classic::param::kEnv1Sustain)} + 1;
 		const uint32_t release = uint32_t{classic::runtime_index(classic::param::kEnv1Release)} + 1;
-		expect(at(decay, EnvelopeMode::ADSR, false)).to_equal(std::string{"(usual)"});
-		expect(at(decay, EnvelopeMode::AHD, false)).to_equal(std::string{"Env2 hold"});
-		expect(at(release, EnvelopeMode::AHD, false))
-		    .to_equal(std::string{deluge::l10n::param_name_at(ParamKind::PATCHED, decay)});
-		expect(at(release, EnvelopeMode::AHD, true)).to_equal(std::string{"Env2 decay"});
-		expect(at(sustain, EnvelopeMode::AHD, false)).to_equal(std::string{"(usual)"});
-		for (const EnvelopeMode mode : {EnvelopeMode::AR, EnvelopeMode::MPE}) {
+		expect(at(decay, EnvelopeMode::Adsr, false)).to_equal(std::string{"(usual)"});
+		expect(at(decay, EnvelopeMode::Ahd, false)).to_equal(std::string{"Env2 hold"});
+		expect(at(release, EnvelopeMode::Ahd, false))
+		    .to_equal(std::string{deluge::l10n::param_name_at(ParamKind::Patched, decay)});
+		expect(at(release, EnvelopeMode::Ahd, true)).to_equal(std::string{"Env2 decay"});
+		expect(at(sustain, EnvelopeMode::Ahd, false)).to_equal(std::string{"(usual)"});
+		for (const EnvelopeMode mode : {EnvelopeMode::Ar, EnvelopeMode::Mpe}) {
 			expect(at(sustain, mode, false)).to_equal(std::string{"Env2 level"});
 			expect(at(decay, mode, false)).to_equal(std::string{"(usual)"});
 		}
 		// Envelope 1 is still ADSR
-		expect(at(classic::runtime_index(classic::param::kEnv1Decay), EnvelopeMode::AHD, false)).to_equal(std::string{"(usual)"});
+		expect(at(classic::runtime_index(classic::param::kEnv1Decay), EnvelopeMode::Ahd, false)).to_equal(std::string{"(usual)"});
 	});
 });
 // clang-format on

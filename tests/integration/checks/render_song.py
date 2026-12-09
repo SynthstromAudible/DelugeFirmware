@@ -57,6 +57,12 @@ adds what depends on the song, and why each check is here:
                       unswitched must render differently, or the switches never reached the render.
     RS-PCM            the rendered output, against its record in tests/golden/render/songs.json: the same
                       record the synth golden masters keep (sha256, frames, peak, rms_db).
+    RS-MIDI-OUT/RS-CV a gate that records its outputs (RENDER_RECORD_OUTPUTS=1) only: every MIDI message and CV
+                      voltage the firmware sent while playing, as a count and an order-sensitive digest, kept in the
+                      same record (midi, cv). A MIDI or CV instrument renders no audio, so its PCM alone pins nothing.
+    RS-REACTIONS      the reactions to played values' changes, counted by kind whichever path made them (lpf, patching,
+                      arp_rate, reverb_flag, expression, cc_send), kept in the same record (reactions): a reaction
+                      that runs twice, or not at all, is a finding even where the sound does not show it.
 
 By default the song is generated for each run by tests/golden/render/songs/make_render_song.py, so the card holds
 exactly the bytes the record was made from. An entry that names its own RENDER_SONG plays that song from its
@@ -103,6 +109,29 @@ SWITCHES = (
     "RENDER_CLIP_RESIZE",
     "RENDER_PLAY_FROM",
 )
+
+
+def _output_records(gate, result) -> dict | None:
+    """The MIDI and CV outputs' digests (RS-MIDI-OUT, RS-CV), for an entry that records them (RENDER_RECORD_OUTPUTS=1):
+    every message and voltage the render sent, in order, so a change of what is sent or of its order is a finding."""
+    out = {}
+    for tag, key, count_name in (
+        ("RS-MIDI-OUT ", "midi", "messages"),
+        ("RS-CV ", "cv", "writes"),
+    ):
+        line = result.last(tag)
+        count = int_field(line, count_name)
+        digest = field(line, "hash")
+        if count is None or digest is None:
+            gate.fail(f"{tag.strip()} — no {tag}{count_name}= hash= line")
+            return None
+        out[key] = f"{count}:{digest}"
+    if out["midi"].startswith("0:") and out["cv"].startswith("0:"):
+        gate.fail(
+            "RS-MIDI-OUT/RS-CV — the entry records outputs but the render sent no MIDI and no CV"
+        )
+        return None
+    return out
 
 
 def _pcm_record(pcm: bytes) -> dict:
@@ -532,7 +561,18 @@ def run(gate):
         if not gate.require_standard(dry_result):
             return
         _check_width(gate, dry_result, dry)
-        if dry_path.read_bytes() == pcm:
+        if gate.env.get("RENDER_RECORD_OUTPUTS") == "1":
+            # A MIDI or CV instrument's expression changes what is sent, not the audio: the twins' outputs must differ
+            sent = [
+                (r.last("RS-MIDI-OUT "), r.last("RS-CV ")) for r in (result, dry_result)
+            ]
+            if sent[0] == sent[1]:
+                gate.fail(
+                    f"RS-FX — the expression changed nothing sent: {generated} sends as {dry}"
+                )
+            else:
+                gate.say(f"RS-FX {generated} sends differently from {dry}")
+        elif dry_path.read_bytes() == pcm:
             gate.fail(
                 f"RS-FX — the effects changed nothing: {generated} renders as {dry}"
             )
@@ -548,9 +588,19 @@ def run(gate):
             )
 
     record = _pcm_record(pcm)
+    reactions = result.last("RS-REACTIONS ")
+    if reactions is None:
+        gate.fail("RS-REACTIONS — the scenario printed no reaction counts")
+        return
+    record["reactions"] = reactions.split(" ", 1)[1].strip()
     gate.say(
         f"RS-PCM sha256={record['sha256']} frames={record['frames']} peak={record['peak']} rms_db={record['rms_db']}"
     )
+    if gate.env.get("RENDER_RECORD_OUTPUTS") == "1":
+        outputs = _output_records(gate, result)
+        if outputs is None:
+            return
+        record.update(outputs)
     records_path = gate.root / RECORDS
     if golden_update.updating(gate.env):
         if not gate.failures:
@@ -564,7 +614,14 @@ def run(gate):
         gate.fail(
             f"RS-PCM — no record for {record_name}; ./dbt test --update {gate.name} records one"
         )
-    elif expected != record:
-        gate.fail(
-            f"RS-PCM — the rendered output changed: recorded {expected}, rendered {record}"
-        )
+    else:
+        sound = {k: v for k, v in record.items() if k != "reactions"}
+        expected_sound = {k: v for k, v in expected.items() if k != "reactions"}
+        if expected_sound != sound:
+            gate.fail(
+                f"RS-PCM — the rendered output changed: recorded {expected_sound}, rendered {sound}"
+            )
+        elif expected.get("reactions") != record["reactions"]:
+            gate.fail(
+                f"RS-REACTIONS — the reactions changed: recorded {expected.get('reactions')}, made {record['reactions']}"
+            )

@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "processing/players/param_reads.h"
+
 #include "effects/fx_section.h"
 
 #include <cstdint>
@@ -33,6 +35,7 @@ class Sound;
 /// @param anyVoices Whether the sound has voices.
 /// @param reverbSendAmount The sound's reverb send amount.
 /// @return The inputs for the sound's FxSection for this block.
-[[nodiscard]] deluge::effects::FxSectionInputs fxSectionInputs(Sound& sound, ParamManager& paramManager,
+[[nodiscard]] deluge::effects::FxSectionInputs fxSectionInputs(Sound& sound, const deluge::players::ParamReads& reads,
+                                                               ParamManager& paramManager,
                                                                const deluge::effects::Delay::State& delay,
                                                                bool anyVoices, deluge::dsp::Q<31> reverbSendAmount);

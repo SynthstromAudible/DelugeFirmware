@@ -35,7 +35,7 @@ char const* MIDICableDINPorts::getDisplayName() {
 	return deluge::l10n::get(deluge::l10n::String::STRING_FOR_DIN_PORTS);
 }
 
-void MIDICableDINPorts::sendMessage(MIDIMessage message) {
+void MIDICableDINPorts::sendMessage(deluge::midi::Message message) {
 	midiEngine.sendSerialMidi(message);
 }
 
@@ -52,6 +52,6 @@ void MIDICableDINPorts::sendSysex(const uint8_t* data, int32_t len) {
 	(void)deluge_out_midi_at(DELUGE_MIDI_DIN, data, len, midiEngine.outputStamp());
 }
 
-bool MIDICableDINPorts::wantsToOutputMIDIOnChannel(MIDIMessage message, int32_t filter) const {
-	return message.isSystemMessage() || MIDICable::wantsToOutputMIDIOnChannel(message, filter);
+bool MIDICableDINPorts::wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_t filter) const {
+	return message.is_system() || MIDICable::wantsToOutputMIDIOnChannel(message, filter);
 }

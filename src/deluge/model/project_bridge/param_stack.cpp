@@ -17,6 +17,8 @@
 
 #include "model/project_bridge/param_stack.h"
 #include "model/fx/stutter_gesture.h"
+#include "model/project_bridge/param_held.h"
+#include "processing/players/playing_value.h"
 
 #include "instruments/classic/cables.h"
 #include "model/clip/audio_clip.h"
@@ -57,7 +59,7 @@ ModelStackWithAutoParam* paramIn(ModelStackWithThreeMainThings* stack, plugin::P
 		if (!index) {
 			continue;
 		}
-		ModelStackWithAutoParam* found = kind == params::Kind::PATCHED ? stack->getPatchedAutoParamFromId(*index)
+		ModelStackWithAutoParam* found = kind == params::Kind::Patched ? stack->getPatchedAutoParamFromId(*index)
 		                                                               : stack->getUnpatchedAutoParamFromId(*index);
 		return found != nullptr && found->autoParam != nullptr ? found : nullptr;
 	}
@@ -207,9 +209,9 @@ ModelStackWithAutoParam* paramInOwner(const OwnerStack& owner, const project::Pa
 		if (owner.holder == Holder::SOUND) {
 			return instruments::classic::is_cable_depth(address.id)
 			           ? cableIn(owner.stack, address.id, create && make_cable)
-			           : paramIn(owner.stack, address.id, {params::Kind::PATCHED, params::Kind::UNPATCHED_SOUND});
+			           : paramIn(owner.stack, address.id, {params::Kind::Patched, params::Kind::UnpatchedSound});
 		}
-		return owner.holder == Holder::EFFECTABLE ? paramIn(owner.stack, address.id, {params::Kind::UNPATCHED_GLOBAL})
+		return owner.holder == Holder::EFFECTABLE ? paramIn(owner.stack, address.id, {params::Kind::UnpatchedGlobal})
 		                                          : nullptr;
 	case project::ParamSpace::MIDI_CC:
 		return owner.holder == Holder::MIDI_CLIP
@@ -277,7 +279,7 @@ OwnerStack backed_owner_stack_untyped(::Song& song, const project::ParamAddress&
 			return {};
 		}
 		auto* sound = static_cast<SoundDrum*>(drum);
-		ParamManager* params = song.live.param_backup.getPreferablyWithClip(*drum, nullptr);
+		ParamManager* params = deluge::bridge::held_params(*drum, nullptr);
 		return params != nullptr
 		           ? OwnerStack{setupModelStackWithThreeMainThingsButNoNoteRow(memory, &song, sound, nullptr, params),
 		                        Holder::SOUND}
@@ -298,7 +300,7 @@ OwnerStack backed_owner_stack_untyped(::Song& song, const project::ParamAddress&
 		                                   output->type == OutputType::MIDI_OUT ? Holder::MIDI_CLIP : Holder::NOTE_CLIP}
 		                      : OwnerStack{};
 	}
-	ParamManager* params = song.live.param_backup.getPreferablyWithClip(*output, nullptr);
+	ParamManager* params = deluge::bridge::held_params(*output, nullptr);
 	if (params == nullptr) {
 		return {};
 	}
@@ -530,7 +532,7 @@ std::optional<int32_t> paramValueAt(::Song& song, const project::ParamAddress& a
 	if (stack == nullptr || stack->autoParam == nullptr) {
 		return std::nullopt;
 	}
-	return stack->autoParam->getValuePossiblyAtPos(static_cast<int32_t>(pos), stack);
+	return players::valuePossiblyAtPos(*stack, static_cast<int32_t>(pos));
 }
 
 ModelStackWithThreeMainThings* knobOwnerStackAt(::Song& song, const ui::controls::KnobFocus& focus, void* memory) {

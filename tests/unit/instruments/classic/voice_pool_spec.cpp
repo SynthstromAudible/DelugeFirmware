@@ -17,7 +17,7 @@ using Log = std::vector<std::string>;
 
 namespace {
 
-constexpr VoicePriority kPriority = VoicePriority::MEDIUM;
+constexpr VoicePriority kPriority = VoicePriority::Medium;
 constexpr int32_t kContext = 7;
 constexpr std::array<int16_t, 3> kMpe{};
 
@@ -154,30 +154,30 @@ describe voice_pool("a sound's voices", ${
 	it("names the first voice of the highest rating, by a strict comparison", _{
 		Rig rig({5, 9, 9, 3});
 		expect(rig.pool.cull_rating(kPriority, true)).to_equal(std::optional<uint32_t>{9});
-		rig.pool.cull(kPriority, CullKind::IMMEDIATE, 0);
+		rig.pool.cull(kPriority, CullKind::Immediate, 0);
 		expect(rig.ids()).to_equal(std::vector<int32_t>{0, 2, 3});
 	});
 
 	it("passes over cull-fading voices for terminate and force-release, not for kill", _{
 		const std::vector<bool> fading{false, true, false};
 		Rig kill({5, 10, 7}, fading);
-		kill.pool.cull(kPriority, CullKind::IMMEDIATE, 0);
+		kill.pool.cull(kPriority, CullKind::Immediate, 0);
 		expect(kill.ids()).to_equal(std::vector<int32_t>{0, 2});
 
 		Rig terminate({5, 10, 7}, fading);
 		expect(terminate.pool.cull_rating(kPriority, true)).to_equal(std::optional<uint32_t>{7});
-		terminate.pool.cull(kPriority, CullKind::FAST_RELEASE, 512);
+		terminate.pool.cull(kPriority, CullKind::FastRelease, 512);
 		expect(terminate.ids()).to_equal(std::vector<int32_t>{0, 1});
 
 		Rig release({5, 10, 7}, fading);
-		release.pool.cull(kPriority, CullKind::SPEED_UP, 0);
+		release.pool.cull(kPriority, CullKind::SpeedUp, 0);
 		expect(release.ids()).to_equal(std::vector<int32_t>{0, 1});
 	});
 
 	it("culls the voice it named with the release asked for, freeing it only when that stops it", _{
 		Rig rig({5, 9});
 		rig.pool.for_each([](FakeHost::Slot& slot) { slot.kernel.releases_to_stop = 2; });
-		rig.pool.cull(kPriority, CullKind::FAST_RELEASE, 512);
+		rig.pool.cull(kPriority, CullKind::FastRelease, 512);
 		expect(rig.ids()).to_equal(std::vector<int32_t>{0, 1});
 		std::string kind;
 		rig.pool.for_each([&](FakeHost::Slot& slot) {
@@ -186,13 +186,13 @@ describe voice_pool("a sound's voices", ${
 			}
 		});
 		expect(kind).to_equal(std::string{"fast 512"});
-		rig.pool.cull(kPriority, CullKind::FAST_RELEASE, 512);
+		rig.pool.cull(kPriority, CullKind::FastRelease, 512);
 		expect(rig.ids()).to_equal(std::vector<int32_t>{0});
 	});
 
 	it("frees the voice a cull stops while it is still listed, its slot released before the list shrinks", _{
 		Rig rig({5, 9});
-		rig.pool.cull(kPriority, CullKind::IMMEDIATE, 0);
+		rig.pool.cull(kPriority, CullKind::Immediate, 0);
 		expect(rig.host.log).to_equal(
 		    std::vector<std::string>{"unassign 1 listed 2", "edit depth 2", "release 1 listed 2"});
 		expect(rig.ids()).to_equal(std::vector<int32_t>{0});
@@ -201,7 +201,7 @@ describe voice_pool("a sound's voices", ${
 	it("answers none with no voices, and with only cull-fading ones when passing over them", _{
 		Rig none;
 		expect(none.pool.cull_rating(kPriority, false)).to_equal(std::optional<uint32_t>{});
-		none.pool.cull(kPriority, CullKind::IMMEDIATE, 0);
+		none.pool.cull(kPriority, CullKind::Immediate, 0);
 		expect(none.host.log).to_equal(std::vector<std::string>{});
 
 		Rig fading({4, 8}, {true, true});
@@ -222,7 +222,7 @@ describe voice_pool("a sound's voices", ${
 
 	it("starts a POLY note on a new voice outside any exclusion, then admits and publishes it", _{
 		Rig rig;
-		expect(rig.pool.note_on(config(PolyphonyMode::POLY), NoteFacts{}, event(60), 0, 0, kContext)).to_equal(true);
+		expect(rig.pool.note_on(config(PolyphonyMode::Poly), NoteFacts{}, event(60), 0, 0, kContext)).to_equal(true);
 		expect(rig.host.log).to_equal(Log{"acquire 0", "randomize", "starting", "cycles", "timed", "order 0",
 		                                  "prepare 0 note 60", "note_on 60 reset 1 count 0", "started 0", "cycles",
 		                                  "admit 5", "edit depth 2", "changed ctx 7"});
@@ -233,7 +233,7 @@ describe voice_pool("a sound's voices", ${
 	it("fast-releases the highest voice at the voice limit instead of admitting", _{
 		Rig rig({5, 9});
 		rig.pool.for_each([](FakeHost::Slot& slot) { slot.kernel.releases_to_stop = 2; });
-		FakeConfig limited = config(PolyphonyMode::POLY);
+		FakeConfig limited = config(PolyphonyMode::Poly);
 		limited.voicing.max_voices = 2;
 		rig.pool.note_on(limited, NoteFacts{}, event(60), 0, 0, kContext);
 		expect(rig.host.log).to_equal(Log{"acquire 2", "randomize", "starting", "cycles", "timed", "order 0",
@@ -246,7 +246,7 @@ describe voice_pool("a sound's voices", ${
 	it("releases a new voice whose note fails, never listing it", _{
 		Rig rig;
 		rig.host.starts = false;
-		expect(rig.pool.note_on(config(PolyphonyMode::POLY), NoteFacts{}, event(60), 0, 0, kContext)).to_equal(true);
+		expect(rig.pool.note_on(config(PolyphonyMode::Poly), NoteFacts{}, event(60), 0, 0, kContext)).to_equal(true);
 		expect(rig.host.log).to_equal(Log{"acquire 0", "randomize", "starting", "cycles", "timed", "order 0",
 		                                  "prepare 0 note 60", "note_on 60 reset 1 count 0", "started 0", "cycles",
 		                                  "release 0 listed 0"});
@@ -256,7 +256,7 @@ describe voice_pool("a sound's voices", ${
 	it("with no memory restarts the sound's highest voice in place, or answers that the note cannot sound", _{
 		Rig rig({5, 9});
 		rig.host.acquire_fails = true;
-		expect(rig.pool.note_on(config(PolyphonyMode::POLY), NoteFacts{}, event(64), 0, 0, kContext)).to_equal(true);
+		expect(rig.pool.note_on(config(PolyphonyMode::Poly), NoteFacts{}, event(64), 0, 0, kContext)).to_equal(true);
 		expect(rig.host.log).to_equal(Log{"acquire none", "unassign 1 listed 2", "renew 1 listed 2", "changed ctx 7",
 		                                  "randomize", "starting", "timed", "order 0", "prepare 1 note 64",
 		                                  "note_on 64 reset 1 count 2", "started 1"});
@@ -264,14 +264,14 @@ describe voice_pool("a sound's voices", ${
 
 		Rig none;
 		none.host.acquire_fails = true;
-		expect(none.pool.note_on(config(PolyphonyMode::POLY), NoteFacts{}, event(64), 0, 0, kContext)).to_equal(false);
+		expect(none.pool.note_on(config(PolyphonyMode::Poly), NoteFacts{}, event(64), 0, 0, kContext)).to_equal(false);
 		expect(none.host.log).to_equal(Log{"acquire none"});
 	});
 
 	it("reuses a MONO sound's voice a fast release ends, discarding the rest, and resumes its envelopes", _{
 		Rig rig({5, 6});
 		rig.pool.for_each([](FakeHost::Slot& slot) { slot.kernel.levels = {3, 4}; });
-		rig.pool.note_on(config(PolyphonyMode::MONO), tails(), event(60), 0, 0, kContext);
+		rig.pool.note_on(config(PolyphonyMode::Mono), tails(), event(60), 0, 0, kContext);
 		expect(rig.host.log).to_equal(Log{"unassign_sources 1 0", "unassign 1 listed 2 ctx 7", "edit depth 2",
 		                                  "release 1 listed 1", "starting", "timed", "order 0", "prepare 0 note 60",
 		                                  "note_on 60 reset 0 count 1", "started 0", "resume 3 4"});
@@ -282,15 +282,15 @@ describe voice_pool("a sound's voices", ${
 
 	it("asks no fast release of a MONO voice when an active source is not a sample, or it is fast-releasing", _{
 		Rig synth({5});
-		FakeConfig saw = config(PolyphonyMode::MONO);
-		saw.sources[0].osc_type = OscType::SAW;
+		FakeConfig saw = config(PolyphonyMode::Mono);
+		saw.sources[0].osc_type = OscType::Saw;
 		synth.pool.note_on(saw, tails(), event(60), 0, 0, kContext);
 		expect(lastRelease(synth, 0)).to_equal(std::string{});
 		expect(synth.host.log.front()).to_equal(std::string{"unassign_sources 1 0"});
 
 		Rig fading({5});
 		fading.pool.for_each([](FakeHost::Slot& slot) { slot.kernel.in_fast_release = true; });
-		fading.pool.note_on(config(PolyphonyMode::MONO), tails(), event(60), 0, 0, kContext);
+		fading.pool.note_on(config(PolyphonyMode::Mono), tails(), event(60), 0, 0, kContext);
 		expect(lastRelease(fading, 0)).to_equal(std::string{});
 		expect(fading.host.log.front()).to_equal(std::string{"acquire 1"});
 		expect(fading.ids()).to_equal(std::vector<int32_t>{0, 1});
@@ -299,7 +299,7 @@ describe voice_pool("a sound's voices", ${
 	it("frees a reused voice whose note fails, while it is still listed", _{
 		Rig rig({5});
 		rig.pool.for_each([](FakeHost::Slot& slot) { slot.kernel.starts = false; });
-		rig.pool.note_on(config(PolyphonyMode::MONO), tails(), event(60), 0, 0, kContext);
+		rig.pool.note_on(config(PolyphonyMode::Mono), tails(), event(60), 0, 0, kContext);
 		expect(rig.host.log).to_equal(Log{"unassign_sources 1 0", "starting", "timed", "order 0", "prepare 0 note 60",
 		                                  "note_on 60 reset 0 count 1", "started 0", "unassign 0 listed 1 ctx 7",
 		                                  "edit depth 2", "release 0 listed 1"});
@@ -310,7 +310,7 @@ describe voice_pool("a sound's voices", ${
 		Rig rig({5, 6});
 		rig.pool.for_each([](FakeHost::Slot& slot) { slot.kernel.in_release = slot.part == 0; });
 		rig.pool.for_each([](FakeHost::Slot& slot) { slot.kernel.releases_to_stop = 2; });
-		expect(rig.pool.note_on(config(PolyphonyMode::LEGATO), tails(), event(62, 61), 0, 0, kContext))
+		expect(rig.pool.note_on(config(PolyphonyMode::Legato), tails(), event(62, 61), 0, 0, kContext))
 		    .to_equal(true);
 		expect(rig.host.log).to_equal(Log{"prepare_change 1 note 62", "change 62 61 62 ch 3"});
 		expect(lastRelease(rig, 0)).to_equal(std::string{"fast 128"});
@@ -321,7 +321,7 @@ describe voice_pool("a sound's voices", ${
 		Rig rig({5, 9});
 		rig.host.acquire_fails = true;
 		rig.host.starts = false;
-		rig.pool.note_on(config(PolyphonyMode::POLY), NoteFacts{}, event(64), 0, 0, kContext);
+		rig.pool.note_on(config(PolyphonyMode::Poly), NoteFacts{}, event(64), 0, 0, kContext);
 		expect(rig.host.log).to_equal(Log{"acquire none", "unassign 1 listed 2", "renew 1 listed 2", "changed ctx 7",
 		                                  "randomize", "starting", "timed", "order 0", "prepare 1 note 64",
 		                                  "note_on 64 reset 1 count 2", "started 1", "unassign 1 listed 2 ctx 7",
@@ -332,7 +332,7 @@ describe voice_pool("a sound's voices", ${
 	it("reuses rather than glides a LEGATO sound's voice when note tails are not allowed", _{
 		Rig rig({5});
 		const NoteFacts noTails{.source_active_now = {true, false}};
-		rig.pool.note_on(config(PolyphonyMode::LEGATO), noTails, event(60), 0, 0, kContext);
+		rig.pool.note_on(config(PolyphonyMode::Legato), noTails, event(60), 0, 0, kContext);
 		expect(rig.host.log.front()).to_equal(std::string{"unassign_sources 1 0"});
 		expect(rig.host.log.back()).to_equal(std::string{"resume 0 0"});
 	});
@@ -340,7 +340,7 @@ describe voice_pool("a sound's voices", ${
 	it("starts a MONO note on a new voice under the walk's exclusion when no voice is free to reuse", _{
 		Rig rig({5});
 		rig.pool.for_each([](FakeHost::Slot& slot) { slot.kernel.releases_to_stop = 2; });
-		rig.pool.note_on(config(PolyphonyMode::MONO), tails(), event(60), 0, 0, kContext);
+		rig.pool.note_on(config(PolyphonyMode::Mono), tails(), event(60), 0, 0, kContext);
 		expect(rig.host.prepared_depth).to_equal(1);
 		expect(rig.ids()).to_equal(std::vector<int32_t>{0, 1});
 	});
@@ -349,7 +349,7 @@ describe voice_pool("a sound's voices", ${
 		Rig rig({1, 2, 3});
 		play(rig, {60, 62, 60});
 		rig.pool.for_each([](FakeHost::Slot& slot) { slot.kernel.in_release = slot.part == 2; });
-		const auto start = rig.pool.note_off(config(PolyphonyMode::POLY), NoteFacts{}, 60, false, std::nullopt,
+		const auto start = rig.pool.note_off(config(PolyphonyMode::Poly), NoteFacts{}, 60, false, std::nullopt,
 		                                     kContext);
 		expect(start.has_value()).to_equal(false);
 		expect(rig.host.log).to_equal(Log{"prepare_release 0", "note_off tails 0 stage 1", "released 0"});
@@ -359,7 +359,7 @@ describe voice_pool("a sound's voices", ${
 	it("matches every voice for all notes", _{
 		Rig rig({1, 2});
 		play(rig, {60, 62});
-		rig.pool.note_off(config(PolyphonyMode::POLY), tails(), 0, true, std::nullopt, kContext);
+		rig.pool.note_off(config(PolyphonyMode::Poly), tails(), 0, true, std::nullopt, kContext);
 		expect(rig.host.log).to_equal(Log{"prepare_release 0", "note_off tails 1 stage 1", "released 0",
 		                                  "prepare_release 1", "note_off tails 1 stage 1", "released 1"});
 	});
@@ -367,7 +367,7 @@ describe voice_pool("a sound's voices", ${
 	it("glides a LEGATO sound's voice to the held note, going on to the rest", _{
 		Rig rig({1, 2});
 		play(rig, {60, 60});
-		const auto start = rig.pool.note_off(config(PolyphonyMode::LEGATO), fallingBack(), 60, false, held(), kContext);
+		const auto start = rig.pool.note_off(config(PolyphonyMode::Legato), fallingBack(), 60, false, held(), kContext);
 		expect(start.has_value()).to_equal(false);
 		expect(rig.host.log).to_equal(Log{"prepare_change 0 note 64", "change 64 64 64 ch 2", "last_note 64",
 		                                  "prepare_change 1 note 64", "change 64 64 64 ch 2", "last_note 64"});
@@ -376,7 +376,7 @@ describe voice_pool("a sound's voices", ${
 	it("hands a MONO sound's held note back to start as a note-on, releasing nothing", _{
 		Rig rig({1});
 		play(rig, {60});
-		const auto start = rig.pool.note_off(config(PolyphonyMode::MONO), fallingBack(), 60, false, held(), kContext);
+		const auto start = rig.pool.note_off(config(PolyphonyMode::Mono), fallingBack(), 60, false, held(), kContext);
 		expect(start.has_value()).to_equal(true);
 		expect(start->note).to_equal(64);
 		expect(rig.host.log).to_equal(Log{});
@@ -385,7 +385,7 @@ describe voice_pool("a sound's voices", ${
 		play(past, {62, 60, 60});
 		past.pool.for_each([](FakeHost::Slot& slot) { slot.kernel.in_release = slot.part == 1; });
 		const auto again =
-		    past.pool.note_off(config(PolyphonyMode::MONO), fallingBack(), 60, false, held(), kContext);
+		    past.pool.note_off(config(PolyphonyMode::Mono), fallingBack(), 60, false, held(), kContext);
 		expect(again.has_value()).to_equal(true);
 		expect(past.host.log).to_equal(Log{});
 	});
@@ -393,21 +393,21 @@ describe voice_pool("a sound's voices", ${
 	it("releases instead of falling back with no held note, or when arpeggiating", _{
 		Rig none({1});
 		play(none, {60});
-		none.pool.note_off(config(PolyphonyMode::MONO), fallingBack(), 60, false, std::nullopt, kContext);
+		none.pool.note_off(config(PolyphonyMode::Mono), fallingBack(), 60, false, std::nullopt, kContext);
 		expect(none.host.log).to_equal(Log{"prepare_release 0", "note_off tails 1 stage 1", "released 0"});
 
 		Rig arp({1});
 		play(arp, {60});
 		NoteFacts arpeggiating = fallingBack();
 		arpeggiating.arpeggiating = true;
-		arp.pool.note_off(config(PolyphonyMode::MONO), arpeggiating, 60, false, held(), kContext);
+		arp.pool.note_off(config(PolyphonyMode::Mono), arpeggiating, 60, false, held(), kContext);
 		expect(arp.host.log).to_equal(Log{"prepare_release 0", "note_off tails 1 stage 1", "released 0"});
 	});
 
 	it("renders a voice only after its first call, which marks it created, reading the sources once per voice", _{
 		Rig rig({5});
 		const auto render = [&] {
-			return rig.pool.render(FakeControl{}, config(PolyphonyMode::POLY), FakeValues{}, FakeArgs{}, kContext);
+			return rig.pool.render(FakeControl{}, config(PolyphonyMode::Poly), FakeValues{}, FakeArgs{}, kContext);
 		};
 		expect(render()).to_equal(uint32_t{0});
 		expect(rig.host.log).to_equal(Log{"sources 0", "timed_voice 0", "edit depth 1"});
@@ -423,12 +423,12 @@ describe voice_pool("a sound's voices", ${
 			slot.just_created = true;
 			slot.kernel.ignored_note_off = slot.part == 0;
 		});
-		rig.pool.render(FakeControl{}, config(PolyphonyMode::POLY), FakeValues{}, FakeArgs{}, kContext);
+		rig.pool.render(FakeControl{}, config(PolyphonyMode::Poly), FakeValues{}, FakeArgs{}, kContext);
 		expect(rig.host.log).to_equal(Log{"sources 0", "timed_voice 1", "voice_block 0", "render sources 0",
 		                                  "rendered 0", "sources 1", "timed_voice 1", "voice_block 1",
 		                                  "render sources 1", "rendered 1", "edit depth 1"});
 		rig.host.log.clear();
-		rig.pool.render(FakeControl{}, config(PolyphonyMode::POLY), FakeValues{.note_tails_allowed = true}, FakeArgs{},
+		rig.pool.render(FakeControl{}, config(PolyphonyMode::Poly), FakeValues{.note_tails_allowed = true}, FakeArgs{},
 		                kContext);
 		expect(rig.host.log).to_equal(Log{"prepare_release 0", "note_off tails 1 stage 1", "released 0", "sources 2",
 		                                  "timed_voice 1", "voice_block 0", "render sources 2", "rendered 0",
@@ -439,7 +439,7 @@ describe voice_pool("a sound's voices", ${
 	it("leaves an ignored note-off to a voice's first call, which only marks it created", _{
 		Rig rig({5});
 		rig.pool.for_each([](FakeHost::Slot& slot) { slot.kernel.ignored_note_off = true; });
-		rig.pool.render(FakeControl{}, config(PolyphonyMode::POLY), FakeValues{.note_tails_allowed = true}, FakeArgs{},
+		rig.pool.render(FakeControl{}, config(PolyphonyMode::Poly), FakeValues{.note_tails_allowed = true}, FakeArgs{},
 		                kContext);
 		expect(rig.host.log).to_equal(Log{"sources 0", "timed_voice 0", "edit depth 1"});
 	});
@@ -450,7 +450,7 @@ describe voice_pool("a sound's voices", ${
 			slot.just_created = true;
 			slot.kernel.keeps = slot.part != 0;
 		});
-		expect(rig.pool.render(FakeControl{}, config(PolyphonyMode::POLY), FakeValues{}, FakeArgs{}, kContext))
+		expect(rig.pool.render(FakeControl{}, config(PolyphonyMode::Poly), FakeValues{}, FakeArgs{}, kContext))
 		    .to_equal(uint32_t{2});
 		expect(rig.host.log).to_equal(Log{"sources 0", "timed_voice 1", "voice_block 0", "render sources 0",
 		                                  "rendered 0", "unassign 0 listed 2 ctx 7", "sources 1", "timed_voice 1",

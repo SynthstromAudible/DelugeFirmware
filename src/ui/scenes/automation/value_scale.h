@@ -41,16 +41,16 @@ struct RowPress {
 };
 
 /// @brief Each row's display range minimum: the grid widgets' own table, so the bars and the writes read one set (the
-///        cable-depth table for LaneShape::CABLE_DEPTH, the unipolar one for the other shapes).
+///        cable-depth table for LaneShape::CableDepth, the unipolar one for the other shapes).
 [[nodiscard]] constexpr std::span<const int32_t, kRows> row_min(LaneShape shape) {
-	return shape == LaneShape::CABLE_DEPTH ? std::span<const int32_t, kRows>{widgets::grid::kPatchCableRowMin}
-	                                       : std::span<const int32_t, kRows>{widgets::grid::kUnipolarRowMin};
+	return shape == LaneShape::CableDepth ? std::span<const int32_t, kRows>{widgets::grid::kPatchCableRowMin}
+	                                      : std::span<const int32_t, kRows>{widgets::grid::kUnipolarRowMin};
 }
 
-/// @brief Each row's display range maximum (the cable-depth table for LaneShape::CABLE_DEPTH, else the unipolar one).
+/// @brief Each row's display range maximum (the cable-depth table for LaneShape::CableDepth, else the unipolar one).
 [[nodiscard]] constexpr std::span<const int32_t, kRows> row_max(LaneShape shape) {
-	return shape == LaneShape::CABLE_DEPTH ? std::span<const int32_t, kRows>{widgets::grid::kPatchCableRowMax}
-	                                       : std::span<const int32_t, kRows>{widgets::grid::kUnipolarRowMax};
+	return shape == LaneShape::CableDepth ? std::span<const int32_t, kRows>{widgets::grid::kPatchCableRowMax}
+	                                      : std::span<const int32_t, kRows>{widgets::grid::kUnipolarRowMax};
 }
 
 /// @brief The display position a press writes: the row's own, or for a two-row press the mean of the lower row's
@@ -65,7 +65,7 @@ struct RowPress {
 		display = (row_min(shape)[lower] + row_max(shape)[upper]) >> 1;
 	}
 	else {
-		display = (shape == LaneShape::CABLE_DEPTH ? kCablePressDisplay : kPressDisplay)[press.y];
+		display = (shape == LaneShape::CableDepth ? kCablePressDisplay : kPressDisplay)[press.y];
 	}
 	return midi_range && display == 128 ? 127 : display;
 }
@@ -80,10 +80,10 @@ struct RowPress {
 ///        bipolar lane or a cable outward from its middle, 64 or 0, nothing at the middle).
 /// @pre `y < kRows`.
 [[nodiscard]] constexpr bool row_lit(LaneShape shape, int32_t display, uint8_t y) {
-	if (shape == LaneShape::UNIPOLAR) {
+	if (shape == LaneShape::Unipolar) {
 		return display != 0 && display >= row_min(shape)[y];
 	}
-	const int32_t middle = shape == LaneShape::CABLE_DEPTH ? 0 : kKnobOffset;
+	const int32_t middle = shape == LaneShape::CableDepth ? 0 : kKnobOffset;
 	if (display == middle) {
 		return false;
 	}

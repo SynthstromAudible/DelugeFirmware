@@ -28,6 +28,7 @@
 #include "instruments/classic/params.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/param_held.h"
 #include "processing/sound/sound_drum.h"
 #include "project/device_settings.h"
 #include "support/peak_seed.h"
@@ -153,7 +154,7 @@ shell::SceneId opened_on() {
 struct SpecCable final : ::MIDICable {
 	void writeToFlash(uint8_t*) override {}
 	char const* getDisplayName() override { return "entry"; }
-	void sendMessage(MIDIMessage) override {}
+	void sendMessage(deluge::midi::Message) override {}
 	void sendSysex(const uint8_t*, int32_t) override {}
 	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
 
@@ -476,7 +477,7 @@ describe menu_entry_roots("openMenu resolves the root each site's arguments name
 		params.setupWithPatching();
 		Sound::initParams(&params);
 		drum->setupAsSample(&params);
-		f.song->live.param_backup.backUp(drum, f.clip, &params, true);
+		deluge::bridge::hold_params(drum, f.clip, &params, true);
 		kit->addDrum(drum);
 		expect(kit->getFirstUnassignedDrum(static_cast<InstrumentClip*>(f.clip))).to_equal(drum);
 		setRootUILowLevel(&instrumentClipView);
@@ -572,7 +573,7 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 		// `InstrumentClipMinder::createNewInstrument`'s `soundEditor.setup(clip, &dxMenu, 0)`: a named item, so no wipe.
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Sound* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*f.instrument))->sound;
-		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::DX7);
+		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::Dx7);
 		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
@@ -591,7 +592,7 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 		// `setup(getCurrentClip(), &dxParam, 0)`.
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Sound* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*f.instrument))->sound;
-		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::DX7);
+		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::Dx7);
 		f.song->setCurrentClip(f.clip);
 		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
 		actionLogger.deleteAllLogs();
@@ -732,7 +733,7 @@ describe menu_entry_shortcut("site 9: a shortcut pad from a clip view opens the 
 		// `setup()` refuses it, and on a DX7 source `setup(clip, &dxParam, 0)` opens the page as `dxParam.param` stands.
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Sound* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*f.instrument))->sound;
-		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::DX7);
+		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::Dx7);
 		deluge::ui::scenes::menu_scene().land_dx(menu::DxState{.param = 3 * 21 + 2});
 		expect(menu::shortcut_node(menu::MenuContext::Root::Sound, deluge::project::ShortcutsVersion::V3, false, 4, 0)).to_equal(&nodes::modulator0_volume);
 
@@ -745,7 +746,7 @@ describe menu_entry_shortcut("site 9: a shortcut pad from a clip view opens the 
 		closeGuest();
 
 		// The same pad on a sound that is not DX7 is refused, with setup()'s popup.
-		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::SUBTRACTIVE);
+		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::Subtractive);
 		expect(entry::openMenuAtShortcut(f.clip, 4, 0, false, false, false, false)).to_be_false();
 		expect(isUIOpen(&shellHostUI)).to_be_false();
 	});
@@ -1805,7 +1806,7 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Sound* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*f.instrument))->sound;
-		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::DX7);
+		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::Dx7);
 		expect(menu::shortcut_node(menu::MenuContext::Root::Sound, deluge::project::ShortcutsVersion::V3, false, 5, 0)).to_equal(&nodes::modulator1_volume);
 		setRootUILowLevel(&instrumentClipView);
 		{
@@ -1814,7 +1815,7 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 		}
 		expect(isUIOpen(&shellHostUI)).to_be_false();
 		expect(popups.last_popup()).to_equal(text(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
-		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::SUBTRACTIVE);
+		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::Subtractive);
 		nullifyUIs();
 	});
 
@@ -2062,7 +2063,7 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, k.f.song, k.f.clip);
 		ModelStackWithAutoParam* param = automationView.getModelStackWithParamForClip(
 		    stack, k.f.clip, /*forEdit=*/false, deluge::modulation::params::UNPATCHED_STUTTER_RATE,
-		    deluge::modulation::params::Kind::UNPATCHED_GLOBAL);
+		    deluge::modulation::params::Kind::UnpatchedGlobal);
 		expect(param).not_().to_be_null();
 		if (param != nullptr) {
 			expect(param->paramManager).to_equal(&static_cast<InstrumentClip*>(k.f.clip)->paramManager);

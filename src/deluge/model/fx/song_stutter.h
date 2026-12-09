@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "processing/players/param_reads.h"
+
 #include "definitions_cxx.hpp" // Error
 #include "dsp/core/stereo_sample.h"
 #include "effects/chain_core.h"
@@ -99,6 +101,10 @@ struct StutterInput {
 /// @param paramManager The owner's param manager, which holds its stutter-rate param.
 /// @return The stutter and its rate; a null stutter when @p owner is not stuttering.
 [[nodiscard]] StutterInput stutterInput(const deluge::effects::ChainCore& owner, ParamManager* paramManager);
+/// @brief As stutterInput() on a manager, with the stutter-rate param's value from @p reads (the conversions from
+/// @p paramManager).
+[[nodiscard]] StutterInput stutterInput(const deluge::effects::ChainCore& owner,
+                                        const deluge::players::ParamReads& reads, ParamManager* paramManager);
 
 /// @brief Whether the stutter-rate knob shows its middle position: a free stutter's rate has a centre, a quantized
 /// stutter's note lengths don't, except while stuttering.
@@ -117,6 +123,9 @@ struct StutterInput {
 /// @param timePerTickInverse Tempo scale from PlaybackHandler::getTimePerInternalTickInverse().
 /// @return The rate, 8.24 on the delay's rate scale.
 [[nodiscard]] int32_t stutterRate(ParamManager* paramManager, int32_t knobDiff, int32_t magnitude,
+                                  uint32_t timePerTickInverse);
+/// @brief As stutterRate(), from the stutter-rate param's value @p paramValue, with @p paramManager's conversions.
+[[nodiscard]] int32_t stutterRate(int32_t paramValue, ParamManager* paramManager, int32_t knobDiff, int32_t magnitude,
                                   uint32_t timePerTickInverse);
 
 } // namespace deluge::model

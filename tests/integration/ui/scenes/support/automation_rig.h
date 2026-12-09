@@ -612,12 +612,12 @@ public:
 			out.pads = {};
 		}
 		const auto& s = scene();
-		const char mode = s.mode() == deluge::ui::scenes::automation::Mode::NOTE    ? 'n'
-		                  : s.mode() == deluge::ui::scenes::automation::Mode::PARAM ? 'p'
+		const char mode = s.mode() == deluge::ui::scenes::automation::Mode::Note    ? 'n'
+		                  : s.mode() == deluge::ui::scenes::automation::Mode::Param ? 'p'
 		                                                                            : 'o';
 		const ViewState v{.mode = mode,
 		                  .arrangement =
-		                      s.automation_context().kind == deluge::ui::scenes::automation::ContextKind::ARRANGEMENT,
+		                      s.automation_context().kind == deluge::ui::scenes::automation::ContextKind::Arrangement,
 		                  .root = ne::ui_letter(getRootUI()),
 		                  .current = ne::ui_letter(getCurrentUI()),
 		                  .interpolation = s.interpolation(),

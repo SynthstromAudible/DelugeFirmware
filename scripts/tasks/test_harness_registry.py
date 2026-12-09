@@ -1091,6 +1091,40 @@ class BuildsTest(unittest.TestCase):
         self.assertIsNotNone(cases["fails"].find("failure"))
         self.assertIn("is not built", cases["blocked"].find("failure").get("message"))
 
+    def test_host_app_builds_take_the_build_parallel_level(self):
+        # A bare ninja builds on every core, which no memory cap fits: the host-app trees take the width cmake --build
+        # takes, CMAKE_BUILD_PARALLEL_LEVEL, and ninja's own default without it
+        root = Path("/repo")
+        names = ["host-app", "host-app-asan", "host-app-arm"]
+        with mock.patch.dict(os.environ, {"CMAKE_BUILD_PARALLEL_LEVEL": "6"}):
+            for name in names:
+                build = next(
+                    s for s in tb.products(root)[name].steps(root) if s.what == "build"
+                )
+                self.assertEqual(
+                    build.argv[:5],
+                    ["ninja", "-C", str(root / f"build/{name}"), "-j", "6"],
+                    name,
+                )
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)
+            for name in names:
+                build = next(
+                    s for s in tb.products(root)[name].steps(root) if s.what == "build"
+                )
+                self.assertNotIn("-j", build.argv, name)
+
+    def test_host_app_builds_ignore_a_parallel_level_not_a_count(self):
+        root = Path("/repo")
+        for bad in ["", "0", "-2", "lots"]:
+            with mock.patch.dict(os.environ, {"CMAKE_BUILD_PARALLEL_LEVEL": bad}):
+                build = next(
+                    s
+                    for s in tb.products(root)["host-app"].steps(root)
+                    if s.what == "build"
+                )
+                self.assertNotIn("-j", build.argv, bad)
+
     def test_order_puts_dependencies_first_and_each_once(self):
         known = tb.products(Path("/repo"))
         self.assertEqual(
@@ -1133,28 +1167,21 @@ class BuildsTest(unittest.TestCase):
             "CMAKE_CXX_COMPILER:FILEPATH=/usr/bin/clang++\n" + extra
         )
 
-    def test_test_trees_configure_version_off(self):
+    def test_test_trees_pass_no_version_define(self):
+        # The trees once embedded a constant version through -DDELUGE_VERSION_FROM_GIT=OFF; no option is left to set.
         root = Path(tempfile.mkdtemp())
         known = tb.products(root)
         for name in self.TEST_TREES:
             configure = known[name].steps(root)[0]
             self.assertEqual(configure.what, "configure", name)
-            self.assertIn("-DDELUGE_VERSION_FROM_GIT=OFF", configure.argv, name)
+            self.assertFalse(
+                any("DELUGE_VERSION_FROM_GIT" in arg for arg in configure.argv), name
+            )
 
-    def test_existing_tree_without_the_define_reconfigures(self):
+    def test_a_configured_tree_does_not_reconfigure(self):
         root = Path(tempfile.mkdtemp())
         (root / "src/platform/host").mkdir(parents=True)
         self._configured_tree(root, tb.HOST_APP_TREE)
-        steps = tb.products(root)["host-app"].steps(root)
-        self.assertEqual([s.what for s in steps], ["configure", "build"])
-        self.assertTrue((root / tb.HOST_APP_TREE).is_dir())
-
-    def test_tree_with_the_define_does_not_reconfigure(self):
-        root = Path(tempfile.mkdtemp())
-        (root / "src/platform/host").mkdir(parents=True)
-        self._configured_tree(
-            root, tb.HOST_APP_TREE, "DELUGE_VERSION_FROM_GIT:BOOL=OFF\n"
-        )
         steps = tb.products(root)["host-app"].steps(root)
         self.assertEqual([s.what for s in steps], ["build"])
 

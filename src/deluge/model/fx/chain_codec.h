@@ -104,7 +104,7 @@ void writeGlobalParamAttributes(Serializer& writer, ParamManager* paramManager, 
 /// @param valuesForOverride When given, overrides each param's value.
 void writeGlobalParamTags(Serializer& writer, ParamManager* paramManager, bool writeAutomation,
                           int32_t* valuesForOverride = nullptr);
-/// @brief Reads the param block into the owner's DOM store, then projects each engine RT cursor from the store. The
+/// @brief Reads the param block into the owner's DOM store, then sets the automated bits from the store. The
 /// defaults must already be in the store (initGlobalParams), so the DOM holds the authoritative current value, not just
 /// the automation nodes. Used by audio and kit clips.
 /// @param reader                Source of the param block.

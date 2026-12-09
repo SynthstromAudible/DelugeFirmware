@@ -158,7 +158,7 @@ inline constexpr std::array<std::pair<plugin::ParamId, plugin::ParamId>, 3> kDx7
 	if (param_is_live(mode, id)) {
 		return id;
 	}
-	const std::optional<plugin::ParamId> other = mode == SynthMode::DX7 ? dx7_counterpart(id) : osc_a_counterpart(id);
+	const std::optional<plugin::ParamId> other = mode == SynthMode::Dx7 ? dx7_counterpart(id) : osc_a_counterpart(id);
 	if (other && param_is_live(mode, *other)) {
 		return other;
 	}

@@ -147,7 +147,7 @@ describe equality_sabotage("the model-equality gate", ${
 			for (auto& [id, output] : document.outputs) {
 				if (output.instrument) {
 					deluge::test::set(*output.instrument->state.as<deluge::instruments::classic::DelugeSynth>(), "mode",
-					                  deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::FM));
+					                  deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::Fm));
 					return;
 				}
 			}
@@ -193,7 +193,7 @@ describe equality_sabotage("the model-equality gate", ${
 			for (auto& [id, drum] : document.drums) {
 				if (drum.instrument) {
 					deluge::test::set(*drum.instrument->state.as<deluge::instruments::classic::DelugeSynth>(), "mode",
-					                  deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::FM));
+					                  deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::Fm));
 					return;
 				}
 			}

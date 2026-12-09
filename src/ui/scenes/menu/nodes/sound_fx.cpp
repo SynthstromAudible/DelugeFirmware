@@ -65,7 +65,7 @@ enum StutterOption : uint8_t { kUseSong = 0, kForward, kReversed, kForwardPingPo
 ///        menu edits a stutter of -- a sound, a kit's or an audio track's chain -- is not the song's.
 bool show_use_song(const MenuContext& ctx) {
 	return ctx.addresses.slot.has_value()
-	       || (ctx.addresses.chain && ctx.addresses.chain_owner != bind::ChainOwner::SONG);
+	       || (ctx.addresses.chain && ctx.addresses.chain_owner != bind::ChainOwner::Song);
 }
 
 /// @brief The stutter the context edits, as its record holds it: its sound's, else its chain's.

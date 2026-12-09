@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cable_records.h"
 #include "modulation/params/param_collection.h"
+#include "modulation/patch/compiled_routing.h"
 #include "modulation/patch/patch_cable.h"
 #include "project/param_automation.h"
 #include "synth/matrix/program.h"
@@ -64,6 +65,17 @@ public:
 	/// @brief Move the set's own depth lanes into @p slot, the owner's table, and resolve from it from now on.
 	void relocateDepthsInto(std::vector<deluge::project::DocCableDepth>& slot);
 	[[nodiscard]] bool depthsRelocated() const { return externalDepths_ != nullptr; }
+	/// @brief Write the records into @p slot, the owner's cable list, and keep it equal to them from now on: every
+	/// change to the records is written through. The slot's capacity is reserved for kMaxNumPatchCables, so a write
+	/// never allocates.
+	void relocateRecordsInto(std::vector<deluge::project::DocCable>& slot);
+	[[nodiscard]] bool recordsRelocated() const { return externalCables_ != nullptr; }
+	/// @brief Resolve the depths from @p slot, the owner's table, as they stand there: the model is the truth (a set
+	/// built from it). The set's own depths are dropped.
+	void bindDepthsExternal(std::vector<deluge::project::DocCableDepth>& slot);
+	/// @brief Resolve the depths from a copy this set owns, and stop writing the records through: the set no longer
+	/// depends on the owner's table (an owner without a tree key yet).
+	void ownExternalStores();
 	/// @brief The lanes of the cables' depths, keyed by depth id.
 	[[nodiscard]] const std::vector<deluge::project::DocCableDepth>& depthStore() const {
 		return externalDepths_ != nullptr ? *externalDepths_ : ownDepths_;
@@ -71,14 +83,17 @@ public:
 	deluge::project::DocAutoParam* docParamForId(int32_t paramId) override;
 	/// @copydoc ParamCollection::findDocParamForKey
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t paramId) override;
-	/// @copydoc ParamCollection::forEachLane
-	void forEachLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;
+	/// @copydoc ParamCollection::cableStructure
+	[[nodiscard]] deluge::modulation::CableStructure cableStructure() const override;
+	/// @copydoc ParamCollection::forEachStoredLane
+	void
+	forEachStoredLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;
 	/// @copydoc ParamCollection::forEachAppendedKey
 	void forEachAppendedKey(ParamCollection& other, const ParamCollectionSummary& otherSummary,
 	                        deluge::base::function_ref<void(int32_t)> visit) override;
 
-	/// @brief Compile the records into the routing the render walks, reordering the records (and the cables'
-	/// automation cursors) into the compiled order.
+	/// @brief Compile the records into the routing the render walks, reordering the records (and the cables
+	/// with them) into the compiled order.
 	/// @param sound        The sound whose sources and params decide which cables may be patched.
 	/// @param paramManager The sound's params, which that decision reads.
 	void setupPatching(Sound& sound, ParamManager& paramManager);
@@ -97,7 +112,7 @@ public:
 	/// @return The new cable; nullptr at kMaxNumPatchCables cables, or if out of memory.
 	PatchCable* appendDefaultCable(PatchSource from, uint8_t to, int32_t amount);
 	/// @brief Take @p records as the clip's cables, as an undo or redo of a topology edit puts them: each cable keeps
-	/// its depth (its lane and its cursor's value) by its source and target, a cable new to the set starts at depth 0,
+	/// its depth (its lane) by its source and target, a cable new to the set starts at depth 0,
 	/// and a cable no longer present loses its lane. Recompiles.
 	/// @param restore A cable's depth to put back with it (an undo or redo bringing a cable back), or null.
 	/// @return False when a cable could not be added for want of memory: the set holds the cables before it.
@@ -118,8 +133,6 @@ public:
 	bool isSourcePatchedToSomethingManuallyCheckCables(PatchSource s);
 	bool doesParamHaveSomethingPatchedToIt(int32_t p);
 
-	void tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) override;
-	void tickTicks(int32_t numSamples, ModelStackWithParamCollection* modelStack) override {};
 	void setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) override;
 	void playbackHasEnded(ModelStackWithParamCollection* modelStack) override;
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) override;
@@ -128,8 +141,6 @@ public:
 	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
 	                  bool maySetupPatching) override;
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount, int32_t effectiveLength) override;
-	void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,
-	                       bool didPingpong, bool mayInterpolate) override;
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength = 0) const override;
 	void stripAutomation() override;
 	void flattenReverseAutomation(int32_t reverseDirectionWithLength) override;
@@ -147,9 +158,9 @@ public:
 
 	AutoParam* getParam(int32_t paramId);
 
-	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
-	                                  bool automatedBefore, bool automatedNow) override;
-	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) override;
+	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::CABLES; }
+	/// @brief The summary's flags of the cable lane @p paramId: automated now, or neither automated nor interpolating.
+	void noteCableAutomation(ParamCollectionSummary& summary, int32_t paramId, bool automatedBefore, bool automatedNow);
 
 	int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) override;
 	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;
@@ -159,20 +170,25 @@ public:
 	void grabVelocityToLevelFromMIDICable(MIDICable& cable);
 	PatchCable* getPatchCableFromVelocityToLevel();
 
-	deluge::synth::RoutedDestination* getDestinationForParam(int32_t p);
-	/// @brief The compiled routing, as the matrix compiler reads it.
+	const deluge::synth::RoutedDestination* getDestinationForParam(int32_t p);
+	/// @brief The compiled routing, as the matrix compiler reads it; empty when there is none.
 	[[nodiscard]] deluge::synth::PatchRouting routing() const {
-		return {{destinations[0], destinations[1]},
-		        {sourcesPatchedToAnything[0], sourcesPatchedToAnything[1]},
-		        routedCables_};
+		return compiled_ != nullptr ? compiled_->routing() : deluge::synth::PatchRouting{};
+	}
+	/// @brief The routing setupPatching() last compiled, which the set's published snapshot shares.
+	/// @return It, or nullptr before setupPatching(), after it found no memory, or after a drop of a usable cable.
+	[[nodiscard]] const deluge::modulation::CompiledRouting* compiled() const { return compiled_; }
+
+	/// @brief The cables compiled for the matrix evaluator; null when there is no compiled routing.
+	[[nodiscard]] const deluge::synth::matrix::MatrixProgram* program() const {
+		return compiled_ != nullptr ? compiled_->program() : nullptr;
+	}
+	/// @brief The sources any cable of @p globality reads, one bit per source; 0 with no compiled routing.
+	[[nodiscard]] uint32_t sourcesPatchedToAnything(int32_t globality) const {
+		return compiled_ != nullptr ? compiled_->sources_patched(globality) : 0;
 	}
 
-	/// @brief The cables compiled for the matrix evaluator; null when the compile found no storage.
-	[[nodiscard]] const deluge::synth::matrix::MatrixProgram* program() const { return program_; }
-
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::PATCH_CABLE; }
-
-	uint32_t sourcesPatchedToAnything[2]{}; // Only valid after setupPatching()
+	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::PatchCable; }
 
 	/// @brief The cables, numPatchCables of them, in storage sized to fit; null when there are none.
 	///
@@ -183,13 +199,6 @@ public:
 	uint8_t numUsablePatchCables{};
 	/// How many cables there are. Changed only through appendCable() and truncateCables().
 	uint8_t numPatchCables{};
-
-	deluge::synth::RoutedDestination* destinations[2]{};
-	/// One per cable, as the compile routed it: its source, polarity and range link. Fitted to the cables, freed with
-	/// the Destinations.
-	deluge::synth::RoutedCable* routedCables_{};
-	/// The matrix program compiled with the routing, in a block sized to fit it; freed with the Destinations.
-	const deluge::synth::matrix::MatrixProgram* program_{};
 
 	/// @brief Drop every cable from index @p count on, shrinking the storage to fit the rest.
 	///
@@ -214,6 +223,10 @@ private:
 
 	std::vector<deluge::project::DocCableDepth> ownDepths_;
 	std::vector<deluge::project::DocCableDepth>* externalDepths_ = nullptr;
+	/// The owner's cable list the records are written through to; null until relocateRecordsInto().
+	std::vector<deluge::project::DocCable>* externalCables_ = nullptr;
+	/// @brief Write the records through to the owner's cable list, when relocated and when they differ from it.
+	void publishRecords();
 	std::vector<deluge::project::DocCableDepth>& depths() {
 		return externalDepths_ != nullptr ? *externalDepths_ : ownDepths_;
 	}
@@ -225,17 +238,17 @@ private:
 	/// any dropped. @return false, with nothing changed, if the storage couldn't be allocated.
 	bool resizeCables(uint8_t count);
 	void swapCables(int32_t c1, int32_t c2);
-	void freeDestinationMemory(bool destructing);
-	/// @brief Deep-copy a sentinel-terminated Destination array (terminated by an entry with sources == 0).
-	/// @param src The array to copy; may be nullptr.
-	/// @return The copy, or nullptr if @p src is nullptr.
-	/// @note Throws deluge::exception::BAD_ALLOC on OOM.
-	static deluge::synth::RoutedDestination* cloneDestinations(deluge::synth::RoutedDestination const* src);
+	/// @brief Let go of the compiled routing, leaving none, with the render held off or on a set it cannot reach.
+	/// @details The set's snapshot is republished at the next publish point.
+	void dropRouting();
+
+	/// The routing setupPatching() compiled, held by this set; shared with its published snapshots.
+	const deluge::modulation::CompiledRouting* compiled_{};
 };
 
 /// @brief The record of a runtime cable's topology.
 [[nodiscard]] inline deluge::synth::CableRecord recordOf(const PatchCable& cable) {
 	return {cable.from, cable.destination, static_cast<deluge::synth::CablePolarity>(cable.polarity)};
 }
-static_assert(std::to_underlying(Polarity::UNIPOLAR) == std::to_underlying(deluge::synth::CablePolarity::UNIPOLAR));
-static_assert(std::to_underlying(Polarity::BIPOLAR) == std::to_underlying(deluge::synth::CablePolarity::BIPOLAR));
+static_assert(std::to_underlying(Polarity::Unipolar) == std::to_underlying(deluge::synth::CablePolarity::Unipolar));
+static_assert(std::to_underlying(Polarity::Bipolar) == std::to_underlying(deluge::synth::CablePolarity::Bipolar));

@@ -35,6 +35,9 @@ public:
 	/// Returns -1 if not found. All times this is called, it actually should get found - but some bugs remain, and
 	/// the caller must deal with these.
 	int32_t searchForExactObject(AudioFile* audioFile) const;
+	/// @brief The index of the resident file of @p type at @p filePath (compared case-insensitively), or -1. Every
+	///        file of one path sits in one run, one per type, in any order: the whole run is searched.
+	[[nodiscard]] int32_t searchForType(char const* filePath, AudioFileType type) const;
 
 	/// Inserts at the sorted position for the file's path.
 	std::expected<void, Error> insertElement(AudioFile* audioFile);

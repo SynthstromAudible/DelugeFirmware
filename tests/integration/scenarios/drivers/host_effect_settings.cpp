@@ -19,6 +19,7 @@
 #include "model/output.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
@@ -121,24 +122,24 @@ std::vector<Value> legalValues(const deluge::plugin::SettingInfo& row, const std
 	using Kind = deluge::plugin::SettingKind;
 	std::vector<Value> values;
 	switch (row.kind) {
-	case Kind::INTEGER:
+	case Kind::Integer:
 		values.push_back(Value::makeNumber(row.min));
 		values.push_back(Value::makeNumber(row.max));
 		if (current) {
 			values.push_back(*current);
 		}
 		break;
-	case Kind::CHOICE:
+	case Kind::Choice:
 		for (std::string_view name : row.choices) {
 			values.push_back(Value::makeScalar(std::string(name)));
 		}
 		break;
-	case Kind::BOOL:
+	case Kind::Bool:
 		values.push_back(Value::makeNumber(0));
 		values.push_back(Value::makeNumber(1));
 		break;
-	case Kind::STRUCTURED:
-	case Kind::TEXT:
+	case Kind::Structured:
+	case Kind::Text:
 		break;
 	}
 	return values;
@@ -394,7 +395,7 @@ void hibernationLeg(Song& song) {
 		failed++;
 		return;
 	}
-	song.live.param_backup.backUp(*kit, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*kit, nullptr, &paramManager, true);
 	song.addOutput(kit);
 	const HostOwner owner{.address = {.kind = ChainAddress::Kind::OUTPUT, .id = kit->id().value_or(0)},
 	                      .name = "hibernating kit"};

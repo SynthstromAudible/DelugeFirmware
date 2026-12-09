@@ -4,7 +4,9 @@
 #include "gui/ui/ui.h"
 #include "ui/scenes/performance/performance_scene.h"
 
-#include <version.h>
+#include "libdeluge/build_identity.h"
+#include "serialization/display_version.h"
+#include "serialization/release_version.h"
 
 #include <cstdint>
 #include <string_view>
@@ -51,7 +53,13 @@ public:
 		return PerformanceEditing::Disabled;
 	}
 	[[nodiscard]] int32_t battery_millivolts() const override { return batteryMV; }
-	[[nodiscard]] std::string_view firmware_version() const override { return kFirmwareVersionString; }
+	[[nodiscard]] std::string_view firmware_version() const override { return firmwareVersion_.view(); }
+
+private:
+	/// The release version and the identity the image was built from, composed once: a stable view.
+	deluge::serialization::DisplayVersion firmwareVersion_ = deluge::serialization::display_version(
+	    deluge::serialization::kReleaseVersion, deluge::serialization::kPrerelease, deluge::serialization::kIsRelease,
+	    deluge_build_identity()->commit, deluge_build_identity()->dirty);
 };
 
 } // namespace

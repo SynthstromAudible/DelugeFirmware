@@ -17,7 +17,7 @@
 
 #include "storage/value_tree_deserializer.h"
 
-#include "util/firmware_version.h"
+#include "serialization/release_version.h"
 
 #include <charconv>
 #include <cstring>

@@ -30,8 +30,8 @@ namespace deluge::project {
 /// @brief The DOM-owned structural record for one engine NoteRow.
 ///
 /// Owned by its DocClip's `note_rows` pool (stable address); the engine NoteRow holds a non-owning pointer back to
-/// it. Field values are seeded from the engine row at bind time (NoteRow's colourOffset is random() at creation),
-/// not from these defaults.
+/// it. Field values are seeded from the engine row at bind time, not from these defaults; a new row's colourOffset is
+/// set after the bind (`InstrumentClip::colour_new_row`), a loaded or cloned row's comes with it.
 struct DocNoteRow {
 	int16_t y{0};
 	int32_t loop_length_if_independent{0}; ///< 0 = obeys the parent clip's loop length

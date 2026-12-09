@@ -87,14 +87,14 @@ describe envelope_settings("an envelope's mode, curve and follow input", ${
 	it("reads a sound main wrote", _ {
 		const SoundState s =
 		    read(R"(<sound mode="subtractive"><envelope2Settings mode="ahd" curve="-12" follow="y"/></sound>)");
-		expect(envelope(s, 1)).to_equal(EnvelopeState{.mode = EnvelopeMode::AHD, .follow = EnvelopeFollow::Y, .curve = -12});
+		expect(envelope(s, 1)).to_equal(EnvelopeState{.mode = EnvelopeMode::Ahd, .follow = EnvelopeFollow::Y, .curve = -12});
 		expect(envelope(s, 0)).to_equal(EnvelopeState{});
 	});
 
 	it("reads an unknown mode as ADSR and clamps a curve past its range", _ {
 		const SoundState s =
 		    read(R"(<sound mode="subtractive"><envelope1Settings mode="banana" curve="99"/></sound>)");
-		expect(envelope(s, 0).mode).to_equal(EnvelopeMode::ADSR);
+		expect(envelope(s, 0).mode).to_equal(EnvelopeMode::Adsr);
 		expect(envelope(s, 0).curve).to_equal(int8_t{50});
 		const SoundPieces p = encode_pieces(s, kContext);
 		expect(text(*p.body.find("envelope1Settings"), "curve")).to_equal(std::string("50"));
@@ -129,7 +129,7 @@ describe envelope_settings("an envelope's mode, curve and follow input", ${
 		deluge::test::set(s, "envelope3Settings/mode", "mpe");
 		deluge::test::set(s, "envelope3Settings/curve", "-20");
 		const deluge::synth::SoundConfig config = DelugeSynth::derive(s);
-		expect(config.envelopes[2]).to_equal(EnvelopeState{.mode = EnvelopeMode::MPE, .curve = -20});
+		expect(config.envelopes[2]).to_equal(EnvelopeState{.mode = EnvelopeMode::Mpe, .curve = -20});
 		expect(config.envelopes[0]).to_equal(EnvelopeState{});
 	});
 });

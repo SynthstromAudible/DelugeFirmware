@@ -23,7 +23,10 @@
 #include "mem_functions.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
@@ -75,7 +78,7 @@ void SoundDrum::noteOn(ModelStackWithThreeMainThings* modelStack, uint8_t veloci
                        int32_t fromMIDIChannel, uint32_t sampleSyncLength, int32_t ticksLate, uint32_t samplesLate) {
 
 	// If part of a Kit, and in choke mode, choke other drums
-	if (config().voicing.polyphony == PolyphonyMode::CHOKE && (kit != nullptr)) {
+	if (config().voicing.polyphony == PolyphonyMode::Choke && (kit != nullptr)) {
 		kit->choke();
 	}
 
@@ -176,7 +179,7 @@ Error SoundDrum::readFromFile(Deserializer& reader, Song* song, Clip* clip, int3
 
 // modelStack may be NULL
 void SoundDrum::choke(ModelStackWithSoundFlags* modelStack) {
-	if (config().voicing.polyphony == PolyphonyMode::CHOKE) {
+	if (config().voicing.polyphony == PolyphonyMode::Choke) {
 
 		// Don't choke it if it's auditioned
 		if ((getRootUI() == &instrumentClipView || getRootUI() == &automationView)
@@ -218,4 +221,12 @@ void SoundDrum::drumWontBeRenderedForAWhile() {
 
 std::string SoundDrum::getDrumName() {
 	return name();
+}
+
+ModelStackWithThreeMainThings* SoundDrum::playerOwnerStack(void* memory, ParamManager* manager) {
+	// The kit's active clip (the reactions read the params and the sound, not the row)
+	Clip* clip = kit != nullptr ? kit->getActiveClip() : nullptr;
+	return setupModelStackWithSong(memory, currentSong)
+	    ->addTimelineCounter(clip)
+	    ->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*static_cast<Drum*>(this)), manager);
 }

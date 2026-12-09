@@ -379,6 +379,58 @@ response's history as the last analog block did and the analog blocks after resu
 synths, compared with its record in tests/golden/render/songs.json; the same song rendered unswitched must render
 differently (RS-SWITCH), so the switches reach the render
 
+## render-mpe-automation
+
+a synth whose cutoff its player steps and whose clip expression its manager steps renders as recorded: a generated song
+(tests/golden/render/songs/make_render_song.py --song RS_MPE_AUTOMATION) holding one synth note for the whole clip, its
+low-pass cutoff ramping over the first half bar and its clip's pitch bend ramping and pressure stepping beside it. The
+cutoff is the synth's player's to step and the expression its manager's, so the clip comes back at the earlier of their
+next events; the record was made on the managers' stepping, so a player that came back late changes the render. Its dry twin RS_MPE_AUTOMATION_DRY holds the cutoff where
+it starts, with no expression.
+
+## render-midi-mpe
+
+a MIDI instrument's per-row MPE and mono expression, stepped and interpolated across a launch between its clips, sends
+the MIDI recorded: a generated song (tests/golden/render/songs/make_render_song.py --song RS_MIDI_MPE) whose MIDI
+instrument on the lower MPE zone plays a clip holding two notes whose rows bend and slide under a clip-wide channel
+pressure, then a second clip of it (RENDER_LAUNCH) with its own row and pressure ramps. A MIDI instrument renders no
+audio, so the gate records its outputs (RENDER_RECORD_OUTPUTS): RS-MIDI-OUT, every message sent in order, against the
+record made on next, where the managers stepped the expression; a message sent twice, late or reordered changes it. Its
+dry twin RS_MIDI_MPE_DRY has no expression and must send differently.
+
+## render-midi-cc
+
+a MIDI clip's CC lanes, stepped and interpolated across a launch between its clips, send the CCs recorded: a generated
+song (tests/golden/render/songs/make_render_song.py --song RS_MIDI_CC) whose MIDI instrument plays a clip with CC 74
+ramping and CC 1 stepping, then a second clip of it (RENDER_LAUNCH) whose lanes sit at other values, so the launch's
+seek sends each CC that differs at the new position, as next does. The gate records its outputs
+(RENDER_RECORD_OUTPUTS, RS-MIDI-OUT) against the record made on next. Its dry twin RS_MIDI_CC_DRY has no CC lanes and
+must send differently.
+
+## render-cv-arp
+
+a CV clip's arpeggiator, reading its clip's arp set, sets the voltages recorded: a generated song
+(tests/golden/render/songs/make_render_song.py --song RS_CV_ARP) whose CV instrument's clip holds two notes under its
+arpeggiator. The gate records its outputs (RS-CV) against the record made on next. Its dry twin RS_CV_ARP_DRY has the
+arpeggiator off and must write differently.
+
+## render-cv-expression
+
+a CV instrument's mono pitch bend and row Y set the voltages recorded: a generated song
+(tests/golden/render/songs/make_render_song.py --song RS_CV_EXPRESSION) whose CV instrument's clip ramps its pitch bend
+(mono expression) and steps its row's Y (CV 2 follows Y). The gate records its outputs (RENDER_RECORD_OUTPUTS): RS-CV,
+every voltage written in order, against the record made on next. Its dry twin RS_CV_EXPRESSION_DRY has no expression
+and must write differently.
+
+## player-launch-seek
+
+a synth clip launched mid-way up its cutoff's ramp plays the ramp from there, as the switch routine seeks it: a generated
+song (tests/golden/render/songs/make_render_song.py --song RS_LAUNCH_SEEK) whose synth plays a clip with its cutoff open
+while a second clip of the same synth waits, its cutoff ramping down over the second half of the loop and back up across
+the loop point. Launched (RENDER_LAUNCH), it starts at its loop point, mid-way up that ramp: the switch routine binds the
+synth's player to it and seeks there (the value and how it moves toward the next node), where the managers took the
+value alone and held it to the next node. Its dry twin RS_LAUNCH_SEEK_DRY holds the cutoff.
+
 ## render-pingpong-stereo-sweep
 
 ping-pong delays render as recorded in stereo, crossing channels while their rates step through new buffers: a generated
@@ -663,3 +715,12 @@ moves its render is seen beside the render-song re-records; it needs the backup.
 
 Cordae, its 19 sampled drums rebuilt from their records (RENDER_REBUILD_DRUMS=1, as render-kit-fx-rebuilt), compared
 with render-song-corpus's record: the sample-backed proof that a drum built from its record plays as the loaded one.
+
+## render-kit-midi-rows
+
+a kit's MIDI and gate drum rows, arpeggiating, their arp rate and expression automated, send the MIDI and voltages
+recorded: a generated song (tests/golden/render/songs/make_render_song.py --song RS_KIT_MIDI_ROWS) whose kit holds a MIDI
+drum and a gate drum, both with their arpeggiator on, the MIDI row's pressure stepping (a MIDI drum sends expression as
+polyphonic aftertouch alone) and its arp rate stepping, the gate row's arp rate ramping (a gate drum sends no
+expression). The gate records its outputs against the record made on next. Its dry twin RS_KIT_MIDI_ROWS_DRY has no row
+automation and must send differently.

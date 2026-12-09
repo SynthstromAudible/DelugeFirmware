@@ -421,7 +421,7 @@ ModelStackWithModControllable::addParamManager(ParamManagerForTimeline* newParam
 /// @param paramCollection The collection to query; may be null.
 /// @return The collection's Kind, or Kind::NONE for a null collection.
 inline deluge::modulation::params::Kind paramKindOf(ParamCollection* paramCollection) {
-	return (paramCollection != nullptr) ? paramCollection->getParamKind() : deluge::modulation::params::Kind::NONE;
+	return (paramCollection != nullptr) ? paramCollection->getParamKind() : deluge::modulation::params::Kind::None;
 }
 
 // Although the ParamCollection is referenced inside the Summary, this is to call when you've already grabbed that

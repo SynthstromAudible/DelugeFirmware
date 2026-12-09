@@ -230,5 +230,30 @@ class CrateHeaderLists(unittest.TestCase):
         )
 
 
+class Libraries(unittest.TestCase):
+    """Which workspace members are library crates, scanned for definitions and pinned by package name."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.checker = load_in(Path(self.tmp.name))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_the_device_crate_and_the_host_link_are_not(self):
+        self.assertFalse(self.checker._library("src/platform/device"))
+        self.assertFalse(self.checker._library("src/platform/host/link"))
+
+    def test_the_harnesses_are_not(self):
+        self.assertFalse(self.checker._library("tests/harness/golden_vt_render"))
+        self.assertFalse(self.checker._library("tests/component/differential/fs"))
+
+    def test_a_crate_beside_the_device_crate_is(self):
+        self.assertTrue(self.checker._library("src/platform/device/build_identity"))
+
+    def test_a_library_under_src_is(self):
+        self.assertTrue(self.checker._library("src/storage/stream"))
+
+
 if __name__ == "__main__":
     unittest.main()

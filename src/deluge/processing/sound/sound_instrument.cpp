@@ -16,12 +16,15 @@
  */
 
 #include "processing/sound/sound_instrument.h"
+#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions_cxx.hpp"
 #include "dsp/core/stereo_sample.h"
 #include "gui/views/view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/param_held.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
 #include "modulation/arpeggiator.h"
@@ -31,6 +34,8 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
+#include "processing/players/playing_value.h"
 #include "project/doc_clip.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
@@ -61,7 +66,7 @@ bool SoundInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOut
 		// If no activeClip, that means no Clip has this Output, so there should be a backedUpParamManager that we
 		// should use
 		if (!activeClip) {
-			paramManager = song->live.param_backup.getPreferablyWithClip(this, NULL);
+			paramManager = deluge::bridge::held_params(this, NULL);
 		}
 		else {
 			paramManager = nullptr;
@@ -124,97 +129,9 @@ void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSampl
 	}
 
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
-
-		// No time to call the proper function and do error checking, sorry.
-		ParamCollectionSummary* patchedParamsSummary = &modelStackWithThreeMainThings->paramManager->summaries[1];
-		bool anyInterpolating = false;
-		if constexpr (params::kNumParams > 64) {
-			anyInterpolating = patchedParamsSummary->whichParamsAreInterpolating[0]
-			                   || patchedParamsSummary->whichParamsAreInterpolating[1]
-			                   || patchedParamsSummary->whichParamsAreInterpolating[2];
-		}
-		else {
-			anyInterpolating = patchedParamsSummary->whichParamsAreInterpolating[0]
-			                   || patchedParamsSummary->whichParamsAreInterpolating[1];
-		}
-		if (anyInterpolating) {
-yesTickParamManagerForClip:
-			modelStackWithThreeMainThings->paramManager->toForTimeline()->tickSamples(output.size(),
-			                                                                          modelStackWithThreeMainThings);
-		}
-		else {
-
-			// Try other options too.
-
-			// No time to call the proper function and do error checking, sorry.
-			ParamCollectionSummary* unpatchedParamsSummary = &modelStackWithThreeMainThings->paramManager->summaries[0];
-			if constexpr (params::UNPATCHED_SOUND_MAX_NUM > 32) {
-				if (unpatchedParamsSummary->whichParamsAreInterpolating[0]
-				    || unpatchedParamsSummary->whichParamsAreInterpolating[1]) {
-					goto yesTickParamManagerForClip;
-				}
-			}
-			else {
-				if (unpatchedParamsSummary->whichParamsAreInterpolating[0]) {
-					goto yesTickParamManagerForClip;
-				}
-			}
-
-			// No time to call the proper function and do error checking, sorry.
-			ParamCollectionSummary* patchCablesSummary = &modelStackWithThreeMainThings->paramManager->summaries[2];
-			if constexpr (kMaxNumPatchCables > 32) {
-				if (patchCablesSummary->whichParamsAreInterpolating[0]
-				    || patchCablesSummary->whichParamsAreInterpolating[1]) {
-					goto yesTickParamManagerForClip;
-				}
-			}
-			else {
-				if (patchCablesSummary->whichParamsAreInterpolating[0]) {
-					goto yesTickParamManagerForClip;
-				}
-			}
-
-			// The arp's params interpolate as the unpatched ones do.
-			if (ParamCollectionSummary* arpSummary =
-			        modelStackWithThreeMainThings->paramManager->getArpParamSetSummary();
-			    arpSummary != nullptr && arpSummary->whichParamsAreInterpolating[0]) {
-				goto yesTickParamManagerForClip;
-			}
-
-			ParamCollectionSummary* expressionParamsSummary =
-			    modelStackWithThreeMainThings->paramManager->getExpressionParamSetSummary();
-			if constexpr (kNumExpressionDimensions > 32) {
-				if (expressionParamsSummary->whichParamsAreInterpolating[0]
-				    || expressionParamsSummary->whichParamsAreInterpolating[1]) {
-					goto yesTickParamManagerForClip;
-				}
-			}
-			else {
-				if (expressionParamsSummary->whichParamsAreInterpolating[0]) {
-					goto yesTickParamManagerForClip;
-				}
-			}
-		}
-
-		// Do the ParamManagers of each NoteRow, too
-		for (int32_t i = 0; i < std::ssize(((InstrumentClip*)activeClip)->noteRows); i++) {
-			NoteRow* thisNoteRow = &((InstrumentClip*)activeClip)->noteRows[i];
-			// No time to call the proper function and do error checking, sorry.
-			ParamCollectionSummary* expressionParamsSummary = &thisNoteRow->paramManager.summaries[0];
-			bool result = false;
-			if constexpr (kNumExpressionDimensions > 32) {
-				result = expressionParamsSummary->whichParamsAreInterpolating[0]
-				         || expressionParamsSummary->whichParamsAreInterpolating[1];
-			}
-			else {
-				result = expressionParamsSummary->whichParamsAreInterpolating[0];
-			}
-			if (result) {
-				modelStackWithThreeMainThings->setNoteRow(thisNoteRow, thisNoteRow->y());
-				modelStackWithThreeMainThings->paramManager = &thisNoteRow->paramManager;
-				thisNoteRow->paramManager.tickSamples(output.size(), modelStackWithThreeMainThings);
-			}
-		}
+		player().tick_samples(static_cast<int32_t>(output.size()));
+		// The clip's and its rows' expression: the instrument's expression player ticks it
+		clip_player().tick_samples(static_cast<int32_t>(output.size()));
 	}
 }
 
@@ -244,7 +161,7 @@ void SoundInstrument::setupPatching(ModelStackWithTimelineCounter* modelStack) {
 		ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(modelStackWithThreeMainThings);
 	}
 	else {
-		paramManager = (ParamManagerForTimeline*)modelStack->song->live.param_backup.getPreferablyWithClip(this, NULL);
+		paramManager = (ParamManagerForTimeline*)deluge::bridge::held_params(this, NULL);
 		ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(paramManager, modelStack->song);
 	}
 
@@ -261,18 +178,21 @@ bool SoundInstrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, P
 
 	bool clipChanged = MelodicInstrument::setActiveClip(modelStack, maySendMIDIPGMs);
 
+	if (clipChanged && modelStack == nullptr) {
+		bindPlayer(); // no clip: the player leaves the old clip's sets
+	}
 	if (clipChanged) {
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 
 		if (modelStack) {
 			ParamManager* paramManager = &modelStack->getTimelineCounter()->paramManager;
-			performInitialPatching(matrixBlock(*paramManager, PresetGather::ALL));
+			bindPlayer();
 
 			// Grab mono expression params
 			ExpressionParamSet* expressionParams = paramManager->getExpressionParamSet();
 			if (expressionParams) {
 				for (int32_t i = 0; i < kNumExpressionDimensions; i++) {
-					monophonicExpressionValues[i] = expressionParams->params[i].getCurrentValue();
+					monophonicExpressionValues[i] = deluge::players::shownValue(*expressionParams, i); // what plays
 				}
 			}
 			else {
@@ -292,12 +212,11 @@ void SoundInstrument::setupWithoutActiveClip(ModelStack* modelStack) {
 
 	setupPatching(modelStackWithTimelineCounter);
 
-	ParamManager* paramManager =
-	    modelStackWithTimelineCounter->song->live.param_backup.getPreferablyWithClip(this, NULL);
+	ParamManager* paramManager = deluge::bridge::held_params(this, NULL);
 	if (!paramManager) {
 		FREEZE_WITH_ERROR("E173");
 	}
-	performInitialPatching(matrixBlock(*paramManager, PresetGather::ALL));
+	bindPlayer();
 
 	// Clear mono expression params
 	for (int32_t i = 0; i < kNumExpressionDimensions; i++) {
@@ -306,6 +225,23 @@ void SoundInstrument::setupWithoutActiveClip(ModelStack* modelStack) {
 	expressionSourcesChangedAtSynthLevel.set();
 
 	Instrument::setupWithoutActiveClip(modelStack);
+}
+
+ModelStackWithThreeMainThings* SoundInstrument::playerOwnerStack(void* memory, ParamManager* manager) {
+	return setupModelStackWithSong(memory, currentSong)
+	    ->addTimelineCounter(activeClip)
+	    ->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*static_cast<Output*>(this)), manager);
+}
+
+void SoundInstrument::bindPlayer() {
+	auto* sets = activeClip != nullptr
+	                 ? &activeClip->paramManager
+	                 : static_cast<ParamManagerForTimeline*>(deluge::bridge::held_params(this, nullptr));
+	deluge::players::bindTo(player(), sets, activeClip != nullptr, deluge::players::positionOf(activeClip, nullptr));
+	if (player().bound()) {
+		performInitialPatching(matrixBlock(player(), PresetGather::ALL));
+	}
+	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 }
 
 void SoundInstrument::prepareForHibernationOrDeletion() {
@@ -317,13 +253,13 @@ void SoundInstrument::setupPatchingForAllParamManagers(Song* song) {
 }
 
 void SoundInstrument::deleteBackedUpParamManagers(Song* song) {
-	song->live.param_backup.deleteFor(this);
+	deluge::bridge::drop_held_params(this);
 	// Also retire this instrument's tree-resident automation stores (keyed by Output::id), so the persistent tree
 	// stays a faithful mirror of live owners. Safe here: deleteForModControllable above destroyed every parked
 	// ParamManager, and the instrument's clips are gone by the time an Output is deleted, so nothing is still bound
 	// to these stores. No-op when the instrument was never saved (no id).
 	if (std::optional<uint32_t> ownId = id()) {
-		song->project.backed_params.removeOwner(deluge::project::OwnerId::instrument(*ownId));
+		deluge::bridge::release_owner_lanes(*song, deluge::project::OwnerId::instrument(*ownId));
 	}
 }
 
@@ -424,7 +360,8 @@ int32_t SoundInstrument::doTickForwardForArp(ModelStack* modelStack, int32_t cur
 	        ->addOtherTwoThingsButNoNoteRow(this, getParamManager(modelStack->song));
 
 	ArpeggiatorSettings* arpSettings = getArpSettings();
-	arpSettings->values = modelStackWithThreeMainThings->paramManager->getArpParamSet()->values();
+	const deluge::players::ManagerReads managerReads{*modelStackWithThreeMainThings->paramManager};
+	arpSettings->values = reads(managerReads).arp_values();
 
 	ArpReturnInstruction instruction;
 
@@ -470,8 +407,8 @@ bool SoundInstrument::noteIsOn(int32_t noteCode, bool resetTimeEntered) {
 	ArpeggiatorSettings* arpSettings = getArpSettings();
 
 	if (arpSettings != nullptr
-	    && (arpSettings->mode != ArpMode::OFF || config().voicing.polyphony == PolyphonyMode::LEGATO
-	        || config().voicing.polyphony == PolyphonyMode::MONO)) {
+	    && (arpSettings->mode != ArpMode::OFF || config().voicing.polyphony == PolyphonyMode::Legato
+	        || config().voicing.polyphony == PolyphonyMode::Mono)) {
 		int32_t n = searchArpNotes(arpeggiator.notes, noteCode);
 		if (n >= static_cast<int32_t>(arpeggiator.notes.size())) {
 			return false;
@@ -484,7 +421,7 @@ bool SoundInstrument::noteIsOn(int32_t noteCode, bool resetTimeEntered) {
 	// is reset under the same exclusion it was found in.
 	return voicePool().read([&](const SoundVoiceHost::List& voices) {
 		for (SoundVoice* voice : voices) {
-			if (voice->kernel.note_code() == noteCode && voice->kernel.envelope(0).stage() < Envelope::Stage::RELEASE) {
+			if (voice->kernel.note_code() == noteCode && voice->kernel.envelope(0).stage() < Envelope::Stage::Release) {
 				if (resetTimeEntered) {
 					voice->kernel.reset_envelope0_time_entered(AudioEngine::voiceClock());
 				}

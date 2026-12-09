@@ -1,16 +1,22 @@
 # The include layers: the directories under src/, what each library may include, and the include rules whose
 # counts scripts/layers_baseline.txt holds. scripts/check_layers.py checks the tree against it, and
 # docs/dev/code_layout_north_star.md is the layout it moves towards: a directory with a `target` is not yet at its
-# place in it.
+# place in it. A directory or library marked `clean = true` is held at no shape finding (scripts/check_shape.py); a
+# directory takes it while it is not yet a library (its includes still reach the legacy tree).
 
 [tree]
 # The roots the build searches for a quoted include, in the build's order: the legacy tree comes before src/.
 include_roots = ["src/deluge", "src"]
 legacy = "src/deluge"
+# Whether the legacy tree's source-file count may only fall (rule legacy-shrinks). Off while the core refactoring still
+# adds new code to the legacy tree (the players, P5-4); set true again to hold the count to its baseline.
+legacy_shrinks = false
 # The trees the rules' globs are matched over: the firmware and the specs and tests that drive it.
 scan_roots = ["src", "tests"]
-# The files at the src/ root. Each is dissolved into its owner.
+# The files at the src/ root. Each is dissolved into its owner, but for the build's list and the house shape's
+# clang-tidy config (src/.clang-tidy, which every library outside the legacy tree inherits).
 root_files = [
+    ".clang-tidy",
     "CMakeLists.txt",
     "arm_neon_shim.h",
     "board_config.h",
@@ -20,6 +26,14 @@ root_files = [
     "definitions_cxx.hpp",
     "mem_functions.h",
 ]
+
+# Files that leave the legacy tree as they are, which the move gate lets through (scripts/check_moves.py). Only a
+# vendor file into third_party/ or platform/, or new code written in the legacy tree, belongs here; rows are only
+# removed.
+# [[moved]]
+# from = "src/deluge/…"
+# to = "src/…"
+# reason = "…"
 
 [[directory]]
 path = "deluge"
@@ -51,6 +65,7 @@ path = "instruments"
 
 [[directory]]
 path = "midi"
+clean = true
 
 [[directory]]
 path = "music"
@@ -69,6 +84,7 @@ path = "storage"
 
 [[directory]]
 path = "synth"
+clean = true
 
 [[directory]]
 path = "ui"
@@ -88,6 +104,7 @@ system = ["stdbool.h", "stddef.h", "stdint.h", "string.h"]
 name = "plugin-types"
 root = "src/plugin/types"
 prefix = "plugin/types/"
+clean = true
 
 # The L0 DSP library: the kernels reach only the base, the plugin contract's types and the SIMD headers. The legacy
 # headers below hold vocabulary that leaves the legacy tree with the DSP library's next move.
@@ -118,9 +135,22 @@ system = [
 name = "plugin"
 root = "src/plugin"
 prefix = "plugin/"
+clean = true
 may_include = [
     "serialization/",
     "base/panic.h",
+]
+# The vendored CLAP headers, the plugin boundary's ABI (plugin/clap includes them as <clap/...>).
+system = [
+    "clap/ext/audio-ports.h",
+    "clap/ext/note-ports.h",
+    "clap/ext/params.h",
+    "clap/ext/state.h",
+    "clap/ext/tail.h",
+    "clap/events.h",
+    "clap/host.h",
+    "clap/plugin.h",
+    "clap/process.h",
 ]
 
 # The arpeggiator's params: one table for every arp's owner, and the values an arp plays by.
@@ -142,11 +172,19 @@ may_include = [
     "base/panic.h",
     "dsp/",
 ]
+# The slot chain hosts its effects across CLAP's ABI.
+system = [
+    "clap/ext/params.h",
+    "clap/host.h",
+    "clap/plugin.h",
+    "clap/process.h",
+]
 
 [[library]]
 name = "instruments-classic"
 root = "src/instruments/classic"
 prefix = "instruments/classic/"
+clean = true
 may_include = [
     "plugin/",
     "effects/",
@@ -255,10 +293,20 @@ may_include = [
     "base/divide.h",
 ]
 
+# The float instrument: behind the instrument boundary, over the float voice pool, its engine rows and the float DSP
+# library.
+[[library]]
+name = "instruments-float"
+root = "src/instruments/float"
+prefix = "instruments/float/"
+clean = true
+may_include = ["plugin/", "synth/", "dsp/", "base/", "serialization/", "effects/"]
+
 [[library]]
 name = "ui-controls"
 root = "src/ui/controls"
 prefix = "ui/controls/"
+clean = true
 may_include = [
     "project/",
     "plugin/",
@@ -352,7 +400,7 @@ reason = "the legacy tree reaches the scenes and the shell only through the host
 
 [[rule]]
 name = "model-includes-ui"
-files = ["src/deluge/{model,playback,processing,storage,io,modulation,memory,sync,util}/**"]
+files = ["src/deluge/{model,playback,processing,storage,io,modulation,memory,util}/**"]
 pattern = '^(gui/(?!l10n/)|hid/)'
 reason = "the model and the engine raise notifications; they do not include the UI"
 

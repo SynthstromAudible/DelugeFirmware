@@ -58,10 +58,10 @@ const KnobFocus kKitRow{.owner = SoundFocus{.slot = {project::SlotAddress::Kind:
                                             .row = project::NoteRowAddress{.clip = project::ClipId{12}, .row = project::NoteRowId{5}},
                                             .kit = 2}};
 const KnobFocus kKitEntire{.owner = ChainFocus{.chain = {project::ChainAddress::Kind::OUTPUT, 2},
-                                               .owner = ChainOwner::KIT,
+                                               .owner = ChainOwner::Kit,
                                                .clip = project::ClipAddress{12}}};
 const KnobFocus kAudio{.owner = ChainFocus{.chain = {project::ChainAddress::Kind::OUTPUT, 3},
-                                           .owner = ChainOwner::AUDIO_TRACK,
+                                           .owner = ChainOwner::AudioTrack,
                                            .clip = project::ClipAddress{13}}};
 const KnobFocus kSong{.owner = SongFocus{}};
 } // namespace
@@ -100,7 +100,7 @@ describe follow("MIDI follow's params", ${
 	});
 	it("names nothing for a MIDI or CV track, a drum with no knobs, no focus, or a CC nothing follows", _{
 		const KnobFocus midi{.owner = MidiFocus{.track = {4}, .clip = project::ClipAddress{14}}};
-		const KnobFocus cv{.owner = NoControlsFocus{.kind = NoControlsFocus::Kind::CV_TRACK, .track = {5}, .clip_id = 15}};
+		const KnobFocus cv{.owner = NoControlsFocus{.kind = NoControlsFocus::Kind::CvTrack, .track = {5}, .clip_id = 15}};
 		for (const KnobFocus& focus : {midi, cv, KnobFocus{}}) {
 			expect(name(resolve_follow(focus, view, kSoundCc))).to_equal(std::string{"none"});
 		}

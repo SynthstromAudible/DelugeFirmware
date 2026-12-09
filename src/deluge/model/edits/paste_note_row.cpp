@@ -25,9 +25,8 @@ std::expected<Inverse, Error> PasteNoteRow::apply(Context& ctx) {
 	if (stack == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	NoteRecordsByEdit quiet; // the snapshot above restores the notes; automation still records into ctx.step
 	NoteRow* row = target->row;
-	if (!row->paste(stack, &copiedRow_, scaleFactor_, screenEndPos_, ctx.step)) {
+	if (!row->paste(stack, &copiedRow_, scaleFactor_, screenEndPos_)) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
 	return inverse;

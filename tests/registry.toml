@@ -279,6 +279,38 @@ job = "storage"
 runtime_s = 60
 
 [[harness]]
+name = "midi-wire-fuzz"
+path = "src/midi/wire/fuzz"
+level = "component"
+runner = "script"
+kind = "property"
+status = "gate"
+gates = "no DIN or USB input makes deluge_midi_wire panic, emit a non-conforming packet, or lose a message in a round trip"
+areas = ["model"]
+build = []
+run = ["./run.sh"]
+requires = ["cargo-fuzz"]
+tier = "manual"
+job = "unit"
+runtime_s = 200
+
+[[harness]]
+name = "midi-wire-differential"
+path = "."
+level = "component"
+runner = "cargo"
+kind = "differential"
+status = "gate"
+gates = "deluge_midi_wire decodes and encodes as the frozen legacy MIDI paths do, the listed fixes aside"
+areas = ["model"]
+build = ["cargo", "test", "--no-run", "-p", "midi-wire-differential"]
+run = ["cargo", "test", "-p", "midi-wire-differential"]
+requires = ["cargo", "clang"]
+tier = "pr"
+job = "unit"
+runtime_s = 30
+
+[[harness]]
 name = "region-source-differential"
 path = "."
 level = "component"
@@ -967,6 +999,13 @@ gates = "a song must play as the device plays it"
 areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
 
 [[harness]]
+name = "render-kit-midi-rows"
+template = "render-song"
+gates = "a kit's MIDI and gate drum rows, arpeggiating, their arp rate and expression automated, send the MIDI and voltages recorded"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+env = { RENDER_GENERATED = "RS_KIT_MIDI_ROWS", RENDER_RECORD_OUTPUTS = "1" }
+
+[[harness]]
 name = "render-kit-fx"
 template = "render-song"
 gates = "a kit's effect chain renders as recorded"
@@ -1257,6 +1296,48 @@ areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", 
 markers = ["RS-LOADED", "RS-RENDER", "RS-VOICES", "RS-TIER-SYNC-AUDIO", "RS-STREAM", "RS-UNDERRUN", "RS-DELAY-SWITCH", "RS-CAPTURE"]
 env = { RENDER_GENERATED = "RS_AUDIO_DELAY_SWITCH", RENDER_DELAY_SWITCH = "600,1000" }
 runtime_s = 40
+
+[[harness]]
+name = "render-mpe-automation"
+template = "render-song"
+gates = "a synth whose cutoff its player steps and whose clip expression its manager steps renders as recorded"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+env = { RENDER_GENERATED = "RS_MPE_AUTOMATION" }
+
+[[harness]]
+name = "render-midi-mpe"
+template = "render-song"
+gates = "a MIDI instrument's per-row MPE and mono expression, stepped and interpolated across a launch between its clips, sends the MIDI recorded"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+env = { RENDER_GENERATED = "RS_MIDI_MPE", RENDER_LAUNCH = "300:3", RENDER_RECORD_OUTPUTS = "1" }
+
+[[harness]]
+name = "render-midi-cc"
+template = "render-song"
+gates = "a MIDI clip's CC lanes, stepped and interpolated across a launch between its clips, send the CCs recorded"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+env = { RENDER_GENERATED = "RS_MIDI_CC", RENDER_LAUNCH = "300:3", RENDER_RECORD_OUTPUTS = "1" }
+
+[[harness]]
+name = "render-cv-arp"
+template = "render-song"
+gates = "a CV clip's arpeggiator, reading its clip's arp set, sets the voltages and gates recorded"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+env = { RENDER_GENERATED = "RS_CV_ARP", RENDER_RECORD_OUTPUTS = "1" }
+
+[[harness]]
+name = "render-cv-expression"
+template = "render-song"
+gates = "a CV instrument's mono pitch bend and row Y set the voltages recorded"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+env = { RENDER_GENERATED = "RS_CV_EXPRESSION", RENDER_RECORD_OUTPUTS = "1" }
+
+[[harness]]
+name = "player-launch-seek"
+template = "render-song"
+gates = "a synth clip launched mid-way up its cutoff's ramp plays the ramp from there, as the switch routine seeks it"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+env = { RENDER_GENERATED = "RS_LAUNCH_SEEK", RENDER_LAUNCH = "300:3" }
 
 [[harness]]
 name = "render-pingpong-stereo-sweep"
@@ -1649,9 +1730,9 @@ level = "unit"
 runner = "cargo"
 kind = "unit"
 status = "gate"
-gates = "every #[test] in the core libraries: the allocator, the resource manager and the sample crates"
-areas = ["platform", "storage"]
-run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream"]
+gates = "every #[test] in the core libraries: the allocator, the resource manager, the sample crates, the build identity and the MIDI wire layer"
+areas = ["platform", "storage", "model"]
+run = ["cargo", "nextest", "run", "--profile", "ci", "-p", "deluge_base_alloc", "-p", "deluge_midi_wire", "-p", "deluge_storage_resource", "-p", "deluge_test_rust", "-p", "deluge_storage_sample_source", "-p", "deluge_storage_sample_fill", "-p", "deluge_storage_sample_reader", "-p", "deluge_storage_sample_peaks", "-p", "deluge_storage_stream", "-p", "deluge_platform_build_identity"]
 junit = "${CARGO_TARGET_DIR}/nextest/ci/junit.xml"
 requires = ["cargo", "cargo-nextest"]
 tier = "pr"
@@ -2140,6 +2221,21 @@ job = "render"
 runtime_s = 20
 
 [[harness]]
+name = "player-override"
+template = "scenario"
+kind = "regression"
+gates = "a knob turned over a kit row's automation while playing overrides it in the row's player at once"
+areas = ["platform", "host-app", "storage", "model", "dsp", "synth", "effects", "ui-browser", "render-data"]
+scenario = "render_song"
+markers = ["RS-LOADED", "RS-RENDER", "RS-SOURCE-EDIT", "RS-KNOB"]
+result = "RS-RESULT failures=0"
+check = "tests/integration/checks/player_override.py"
+env = { RENDER_SOURCE_EDIT = "50", RENDER_KNOB = "300:row:lpf:536870912,700:row:lpf:-536870912" }
+tier = "pr"
+job = "render"
+runtime_s = 20
+
+[[harness]]
 name = "arrangement-take-undo-mid"
 template = "scenario"
 kind = "regression"
@@ -2239,6 +2335,32 @@ path = "scripts"
 gates = "the UI docs lint flags history breadcrumbs, any line number in a citation, and a backticked path naming no one file or a symbol that file lacks"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_doc_hygiene"]
+
+[[harness]]
+name = "float-autovec"
+path = "."
+level = "unit"
+runner = "script"
+kind = "regression"
+status = "gate"
+gates = "no float loop in the device build is left scalar by Clang's ARMv7 rule: each is vectorized or marked DELUGE_VECTORIZE_FLOAT_LOOP or vectorize(disable)"
+areas = ["tooling", "dsp", "effects"]
+build = []
+run = ["python3", "scripts/check_float_autovec.py"]
+requires = ["cmake", "clang"]
+tier = "nightly"
+job = "tooling"
+# Every Release unit of the device build compiled once at -j16, its tree configured.
+runtime_s = 240
+
+[[harness]]
+name = "float-autovec-selftest"
+template = "unittest"
+path = "scripts"
+gates = "the float-autovec check compiles the Release units without ThinLTO and counts Clang's unsafe-FP remark, which a plain float loop draws and a marked one does not"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_check_float_autovec"]
+requires = ["clang"]
 
 [[harness]]
 name = "spec-comparisons-selftest"
@@ -2365,12 +2487,48 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_layers"]
 
 [[harness]]
+name = "gates-selftest"
+template = "unittest"
+path = "scripts"
+gates = "the shape gate holds each file to its baseline per check, and the move gate refuses a copy out of src/deluge"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_tidy_scope", "test_check_shape", "test_check_moves", "test_enumerator_case", "test_rename_enumerators", "test_check_model_words"]
+
+[[harness]]
+name = "shape"
+path = "."
+level = "unit"
+runner = "script"
+kind = "unit"
+status = "gate"
+gates = "every library outside the legacy tree only loses principle-3 findings (house names, C arrays, mutable globals, macros, unscoped enums), over whole files"
+areas = ["all"]
+run = ["python3", "scripts/check_shape.py", "--all"]
+tier = "pr"
+job = "tooling"
+runtime_s = 260
+
+[[harness]]
+name = "moves"
+path = "."
+level = "unit"
+runner = "script"
+kind = "unit"
+status = "gate"
+gates = "no file on the branch is a copy of a file in src/deluge: code leaves the legacy tree by rewrite"
+areas = ["all"]
+run = ["python3", "scripts/check_moves.py", "--branch", "next"]
+tier = "pr"
+job = "tooling"
+runtime_s = 5
+
+[[harness]]
 name = "registry-selftest"
 template = "unittest"
 path = "scripts/tasks"
 gates = "this registry's loader, selection and probes, the SDRAM packer, four source checkers, Cargo members, crate-header lists, temp-dir removal, coverage-tool seams"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_harness_registry", "test_test_selection", "test_golden_update", "test_sdram_pack", "test_check_setting_menus", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_stretcher_coverage", "test_placement"]
+run = ["python3", "-m", "unittest", "test_harness_registry", "test_test_selection", "test_golden_update", "test_sdram_pack", "test_check_setting_menus", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_stretcher_coverage", "test_placement", "test_build_identity", "test_release_version_cmake"]
 
 [[harness]]
 name = "render-preset-selftest"
@@ -2660,7 +2818,7 @@ run = ["python3", "-m", "unittest", "discover", "-p", "test_*.py"]
 # change.
 [area.platform]
 paths = ["src/platform/**", "include/libdeluge/**", "src/base/**", "src/deluge/memory/**", "src/deluge/runtime/**", "src/deluge/harness/**",
-         "src/deluge/version/**", "src/deluge/deluge.*", "src/deluge/extern.h", "src/*.h", "src/*.hpp",
+         "src/deluge/deluge.*", "src/deluge/extern.h", "src/*.h", "src/*.hpp",
          "tests/unit/base/**", "tests/unit/harness/**", "tests/component/fuzz/**"]
 # Shared by the golden_vt_render gates: the host app harness, the scenario table and its helpers, the default card.
 # Each gate's own driver, card and check reach only it.
@@ -2678,10 +2836,11 @@ paths = ["src/storage/**", "src/deluge/storage/**", "src/deluge/io/**", "tests/u
          "tests/component/differential/**", "tests/integration/scenarios/audio_header_dump*"]
 [area.model]
 paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
-         "src/deluge/playback/**", "src/deluge/sync/**", "src/deluge/util/**", "src/music/**", "src/midi/**",
+         "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**",
          "tests/unit/project/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",
-         "tests/fixtures/midi-devices/**"]
+         "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**",
+         "tests/component/differential/midi_wire_differential/**"]
 [area.synth]
 paths = ["src/synth/**", "src/arp/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",
          "src/deluge/modulation/**", "tests/unit/instruments/**", "tests/unit/plugin/**",
@@ -2712,7 +2871,7 @@ paths = ["tools/deluge-upgrade/**", "tests/golden/upgrade/**"]
 [area.test-support]
 paths = ["tests/support/**", "tests/trees/**"]
 [area.tooling]
-paths = ["scripts/**", "tools/*.py", "tools/testdata/**", "tools/audible_window/**", "tools/deluge_trace/**",
+paths = ["scripts/**", "src/.clang-tidy", "src/deluge/.clang-tidy", "tools/*.py", "tools/testdata/**", "tools/audible_window/**", "tools/deluge_trace/**",
          "tools/envelope_records/**"]
 
 [no-gate]

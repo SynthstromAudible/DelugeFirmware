@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "dsp/core/supersaw_tuning.h"
 #include "dsp/core/types.h" // deluge::dsp::fixed::Buffer
 #include <algorithm>
 #include <array>
@@ -24,28 +25,12 @@
 
 namespace deluge::dsp::fixed {
 
-/// The supersaw's tuning: in the header so the spec's reference can use the same numbers
+/// The supersaw's tuning (dsp/core/supersaw_tuning.h), under the names the kernel and its spec use.
 namespace supersaw_internal {
-
-// Frequency offset of each saw at full detune (from Adam Szabo's measurements of a JP-8000, "How to Emulate the Super
-// Saw", 2010), and a spare lane so the increments can be worked out as two vectors. Ordered as saws get added: the
-// centre saw, then the outer pair, so that a few saws still spread as wide as seven, then the middle pair, then the
-// inner pair
-alignas(16) inline constexpr std::array<float, 8> kDetuneOffsets = {
-    0.f, -0.11002313f, 0.10745242f, -0.06288439f, 0.06216538f, -0.01952356f, 0.01991221f, 0.f,
-};
-
-// Spread at the top of the wave index param, so wave 50 gives what spread 0.6 (wave 30) used to
-inline constexpr float kMaxSpread = 0.6f;
-
-// As spread goes up the centre saw fades down and the side saws come up (Szabo's mix curves), before normalising
-constexpr float centre_mix(float spread) {
-	return 0.99785f - 0.55366f * spread;
-}
-constexpr float side_mix(float spread) {
-	return (1.2841f - 0.73764f * spread) * spread + 0.044372f;
-}
-
+using supersaw::centre_mix;
+using supersaw::kDetuneOffsets;
+using supersaw::kMaxSpread;
+using supersaw::side_mix;
 } // namespace supersaw_internal
 
 /// JP-8000 style supersaw: a centre saw plus up to six detuned side saws, band limited with polyBLEP. Spread sets both
@@ -62,7 +47,7 @@ public:
 	static constexpr SidePhases side_phases_from(uint32_t centre_phase) {
 		SidePhases phases{};
 		for (size_t i = 0; i < phases.size(); i++) {
-			phases[i] = centre_phase + static_cast<uint32_t>(i + 1) * 0x9E3779B9u;
+			phases[i] = supersaw::side_phase(centre_phase, i);
 		}
 		return phases;
 	}

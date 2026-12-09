@@ -30,9 +30,9 @@ describe knob_focus("the gold knobs' focus", ${
 	});
 	it("names no owner and no mode owner for an owner with no controls, and mode 0 though its output has one", _{
 		const ui::controls::KnobFocus cv{.owner = ui::controls::NoControlsFocus{
-		    .kind = ui::controls::NoControlsFocus::Kind::CV_TRACK, .track = {2}, .clip_id = 7}};
+		    .kind = ui::controls::NoControlsFocus::Kind::CvTrack, .track = {2}, .clip_id = 7}};
 		const ui::controls::KnobFocus drum{.owner = ui::controls::NoControlsFocus{
-		    .kind = ui::controls::NoControlsFocus::Kind::MIDI_DRUM, .track = {4}, .drum = project::KitRowAddress{4, 11}}};
+		    .kind = ui::controls::NoControlsFocus::Kind::MidiDrum, .track = {4}, .drum = project::KitRowAddress{4, 11}}};
 		for (const ui::controls::KnobFocus& focus : {cv, drum}) {
 			expect(ui::controls::knob_owner(focus).has_value()).to_be_false();
 			expect(ui::controls::knob_mode_owner(focus).has_value()).to_be_false();
@@ -79,10 +79,10 @@ describe knob_focus("the gold knobs' focus", ${
 	});
 	it("writes an audio track's chain on its clip, or on the track with no clip", _{
 		const ui::controls::KnobFocus clip{.owner = ui::controls::ChainFocus{.chain = {project::ChainAddress::Kind::OUTPUT, 2},
-		                                                             .owner = ui::controls::ChainOwner::AUDIO_TRACK,
+		                                                             .owner = ui::controls::ChainOwner::AudioTrack,
 		                                                             .clip = kClip}};
 		const ui::controls::KnobFocus track{.owner = ui::controls::ChainFocus{.chain = {project::ChainAddress::Kind::OUTPUT, 2},
-		                                                              .owner = ui::controls::ChainOwner::AUDIO_TRACK}};
+		                                                              .owner = ui::controls::ChainOwner::AudioTrack}};
 		expect(ui::controls::knob_owner(clip)->owner).to_equal(project::OwnerId::clip(7));
 		expect(ui::controls::knob_owner(track)->owner).to_equal(project::OwnerId::instrument(2));
 		expect(int{ui::controls::knob_mode(song_with_modes(), clip, kDelugeControls)}).to_equal(3);

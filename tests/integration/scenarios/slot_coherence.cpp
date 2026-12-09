@@ -72,7 +72,7 @@ deluge::instruments::classic::SoundState heldBy(const ::Sound& sound, deluge::in
 		record =
 		    deluge::instruments::classic::with_ranges(std::move(record), id, sound.sourceResources[s].heldRanges());
 	}
-	if (sound.getSynthMode() == SynthMode::DX7) {
+	if (sound.getSynthMode() == SynthMode::Dx7) {
 		record = deluge::instruments::classic::with_dx7_patch(std::move(record), sound.dx7Patch.state());
 	}
 	return record;
@@ -274,7 +274,7 @@ std::string parkedIn(ParamManager& manager, deluge::instruments::classic::SynthM
 	if (auto* patched = static_cast<PatchedParamSet*>(manager.summaries[1].paramCollection)) {
 		for (const deluge::plugin::ParamInfo& row : classic::kParams) {
 			const std::optional<classic::RuntimeSlot> slot = classic::runtime_slot(row.id);
-			if (!slot || slot->set != classic::RuntimeSet::PATCHED || classic::param_is_live(mode, row.id)) {
+			if (!slot || slot->set != classic::RuntimeSet::Patched || classic::param_is_live(mode, row.id)) {
 				continue;
 			}
 			const deluge::project::DocAutoParam* lane = patched->findDocParamForKey(slot->index);

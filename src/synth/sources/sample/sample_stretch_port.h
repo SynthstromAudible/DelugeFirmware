@@ -48,7 +48,7 @@ struct SourceFacts {
 };
 
 /// @brief How a seat went (H1): started; not started, its chunk not ready; started, but holding no chunk.
-enum class SeatResult : uint8_t { STARTED, NOT_READY, STARTED_EMPTY };
+enum class SeatResult : uint8_t { Started, NotReady, StartedEmpty };
 
 /// @brief A head's level for a read, and its step before each frame.
 struct HeadGain {
@@ -70,7 +70,7 @@ struct Reservation {
 /// @brief The stretcher's port to its sample.
 class SampleStretchPort {
 public:
-	enum class Head : uint8_t { NEWER, OLDER };
+	enum class Head : uint8_t { Newer, Older };
 	using Direction = dsp::fixed::sample_read::Direction;
 
 	SampleStretchPort() = default;

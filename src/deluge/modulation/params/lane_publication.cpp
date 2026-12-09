@@ -23,6 +23,7 @@
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/clip_iterators.h"
@@ -36,6 +37,8 @@
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/binding.h"
+#include "processing/sound/sound_drum.h"
 #include "project/edit_guard.h"
 #include "util/spsc_ring.h"
 
@@ -102,9 +105,10 @@ void retireReserved(const LaneSnapshot& snapshot, const LaneSnapshot* kept) {
 	AudioEngine::retireMemory(const_cast<LaneSnapshot*>(&snapshot), &LaneSnapshot::destroy);
 }
 
-/// Call @p visit with every collection of every param manager @p song plays -- its own, each clip's and each note
-/// row's -- and that manager. A collection parked in undo history or awaiting retirement is not among them: its stores
-/// may already be gone.
+/// Call @p visit with every collection of every param manager the render can play -- @p song's own, each clip's, each
+/// note row's, each track's and sound drum's clipless set, and the sample preview's -- and that manager. A collection
+/// parked in undo history or awaiting retirement is not among them: its stores may already be gone. Nor is a
+/// hibernating instrument's clipless set: nothing plays it.
 void forEachPlayedCollection(Song& song,
                              deluge::base::function_ref<void(ParamCollection&, ParamManagerForTimeline&)> visit) {
 	auto visitManager = [&](ParamManagerForTimeline& manager) {
@@ -129,6 +133,19 @@ void forEachPlayedCollection(Song& song,
 	}
 	for (Clip* clip : deluge::channel::pending_made_clips(song)) {
 		visitClip(clip); // a take the render made since the last commit plays too
+	}
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		visitManager(output->clipless_slot());
+		if (output->type == OutputType::KIT) {
+			for (Drum* drum : static_cast<Kit*>(output)->drums()) {
+				if (drum->type == DrumType::SOUND) {
+					visitManager(static_cast<SoundDrum*>(drum)->clipless_slot());
+				}
+			}
+		}
+	}
+	if (AudioEngine::paramManagerForSamplePreview != nullptr) {
+		visitManager(*AudioEngine::paramManagerForSamplePreview);
 	}
 }
 /// What the render asks the interaction tier to do to a lane.
@@ -254,20 +271,20 @@ void LanePublication::made(ParamCollection& /*collection*/) {
 }
 
 void LanePublication::gone(ParamCollection& collection) {
+	// The player reading this set stops before its snapshots are freed
+	if (deluge::players::Binding* binding = collection.binding()) {
+		AudioExcludedSection section;
+		binding->sourceGone(collection);
+	}
 	// Freed now, not retired: the render reaches a snapshot only through its collection, within a block, and a
 	// collection being destroyed is already out of the render's reach (or the collection itself would be read freed).
 	// Retiring would also hold back a load's wait for the outgoing song, whose collections go when it is freed.
 	// The staged and superseded snapshots share lanes with the published one, and the superseded one with the staged:
-	// each lane is freed with the first snapshot holding it.
+	// each lane is freed with the last snapshot holding it, so each check still reads the snapshots it compares with
+	// (the superseded first, then the staged, then the published).
 	const LaneSnapshot* published = collection.published_.exchange(nullptr);
 	const LaneSnapshot* staged = collection.staged_.exchange(nullptr);
 	const LaneSnapshot* superseded = collection.superseded_.exchange(nullptr);
-	if (published != nullptr) {
-		discardSnapshot(published, nullptr);
-	}
-	if (staged != nullptr) {
-		discardSnapshot(staged, published);
-	}
 	if (superseded != nullptr) {
 		for (const LaneSnapshot::Entry& entry : superseded->entries()) {
 			if (!shares(published, entry) && !shares(staged, entry)) {
@@ -275,6 +292,12 @@ void LanePublication::gone(ParamCollection& collection) {
 			}
 		}
 		LaneSnapshot::destroy(const_cast<LaneSnapshot*>(superseded));
+	}
+	if (staged != nullptr) {
+		discardSnapshot(staged, published);
+	}
+	if (published != nullptr) {
+		discardSnapshot(published, nullptr);
 	}
 }
 
@@ -288,7 +311,10 @@ bool LanePublication::stage(ParamCollection& collection, LaneSource lanes, uint3
 		return false;
 	}
 	// Nothing is staged now, so the render cannot swap: the published snapshot stays as it is while this builds
-	LaneSnapshot* staged = buildSnapshot(lanes, collection.published());
+	// The bases are the collection's own: a repeat appends nodes, never a base
+	LaneSnapshot* staged = buildSnapshot(
+	    lanes, [&](BaseVisit visit) { collection.forEachBase(visit); }, collection.published(),
+	    collection.cableStructure());
 	if (staged == nullptr) {
 		return false;
 	}
@@ -307,6 +333,7 @@ void LanePublication::swap(ParamCollection& collection) {
 	collection.superseded_.store(collection.published_.exchange(staged, std::memory_order_acq_rel),
 	                             std::memory_order_release);
 	collection.publications_.fetch_add(1, std::memory_order_release);
+	ParamCollection::noteSetChanged();
 }
 
 bool LanePublication::settleStaged(ParamCollection& collection) {
@@ -342,23 +369,57 @@ void LanePublication::mark(ParamCollection& collection) {
 
 bool LanePublication::matches(ParamCollection& collection) {
 	const LaneSnapshot* published = collection.published();
+	if (published == nullptr) {
+		return false;
+	}
+	// One walk of every lane: its base against the base table, in step while the walk visits keys in the table's
+	// (ascending) order and looked up when it does not (a cable set's cables), and a lane with nodes against its entry
+	const std::span<const LaneSnapshot::Base> table = published->bases();
+	size_t next = 0;
 	uint32_t lanes = 0;
+	uint32_t bases = 0;
 	bool same = true;
-	collection.forEachLane([&](int32_t key, const project::DocAutoParam& lane) {
-		lanes++;
-		const PublishedLane* mine = (published != nullptr) ? published->find(key) : nullptr;
-		same = same && mine != nullptr && mine->equals(lane);
+	collection.forEachStoredLane([&](int32_t key, const project::DocAutoParam& lane) {
+		if (!same) {
+			return;
+		}
+		bases++;
+		if (next < table.size() && table[next].key == key) {
+			same = table[next++].value == lane.current_value;
+		}
+		else {
+			same = published->base(key) == std::optional<int32_t>{lane.current_value};
+		}
+		if (same && !lane.nodes.empty()) {
+			lanes++;
+			const PublishedLane* mine = published->find(key);
+			same = mine != nullptr && mine->equals(lane);
+		}
 	});
-	return published != nullptr && same && lanes == published->count;
+	if (!same || lanes != published->count || bases != published->baseCount) {
+		return false;
+	}
+	const CableStructure cables = collection.cableStructure();
+	return published->routing() == cables.routing && std::ranges::equal(published->cables(), cables.records);
 }
 
-LaneSnapshot* buildSnapshot(LaneSource lanes, const LaneSnapshot* old) {
+LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapshot* old, CableStructure cables) {
 	uint32_t count = 0;
 	lanes([&](int32_t, const project::DocAutoParam&) { count++; });
-	LaneSnapshot* next = LaneSnapshot::make(count);
+	uint32_t baseCount = 0;
+	bases([&](int32_t, int32_t) { baseCount++; });
+	LaneSnapshot* next = LaneSnapshot::make(count, baseCount, cables);
 	if (next == nullptr) {
 		return nullptr;
 	}
+	std::span<LaneSnapshot::Base> baseTable = next->basesToFill();
+	uint32_t basesFilled = 0;
+	bases([&](int32_t key, int32_t base) {
+		if (basesFilled < baseTable.size()) {
+			baseTable[basesFilled++] = {.key = key, .value = base};
+		}
+	});
+	std::ranges::sort(baseTable, {}, &LaneSnapshot::Base::key);
 	// Each lane the old snapshot holds unchanged is shared; the rest are copied
 	std::span<LaneSnapshot::Entry> entries = next->entriesToFill();
 	uint32_t filled = 0;
@@ -406,7 +467,9 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 		return true;
 	}
 	const LaneSnapshot* old = collection.published();
-	LaneSnapshot* next = buildSnapshot([&](LaneVisit visit) { collection.forEachLane(visit); }, old);
+	LaneSnapshot* next =
+	    buildSnapshot([&](LaneVisit visit) { collection.forEachLane(visit); },
+	                  [&](BaseVisit visit) { collection.forEachBase(visit); }, old, collection.cableStructure());
 	if (next == nullptr) {
 		return false;
 	}
@@ -427,9 +490,10 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 		deluge::playback::MaskedSpan span{"publishLanes"};
 		collection.published_.store(next, std::memory_order_release);
 		collection.publications_.fetch_add(1, std::memory_order_release);
+		ParamCollection::noteSetChanged();
 		if (old != nullptr) { // a first publish replaces the model the render read, which holds the same lanes
-			collection.ticksTilNextEvent = 0;
-			manager.ticksTilNextEvent = 0;
+			collection.scheduleNow();
+			manager.scheduleNow();
 		}
 	}
 

@@ -67,8 +67,8 @@ plugin::SyncLevel sync_level_read(const Value& value, const plugin::CodecContext
 }
 
 void read_delay(const Value& delay, DelayState& state, const plugin::CodecContext& context) {
-	state.sync_type = plugin::SyncType::EVEN;
-	state.sync_level = plugin::SyncLevel::NONE;
+	state.sync_type = plugin::SyncType::Even;
+	state.sync_level = plugin::SyncLevel::None;
 	state.type = DelayType::DIGITAL;
 	if (!delay.isMap()) {
 		return;
@@ -98,8 +98,8 @@ void read_delay(const Value& delay, DelayState& state, const plugin::CodecContex
 }
 
 void read_sidechain(const Value& sidechain, SidechainState& state, const plugin::CodecContext& context) {
-	state.sync_type = plugin::SyncType::EVEN;
-	state.sync_level = plugin::SyncLevel::NONE;
+	state.sync_type = plugin::SyncType::Even;
+	state.sync_level = plugin::SyncLevel::None;
 	if (!sidechain.isMap()) {
 		return;
 	}

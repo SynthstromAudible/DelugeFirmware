@@ -111,7 +111,7 @@ describe effect_targets("an effect target's write reaches the owner its menu nam
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, /*kit_global_fx=*/true);
 		expect(ctx.addresses.slot.has_value()).to_be_false();
 		expect(ctx.addresses.chain).to_equal(std::optional{output_chain(*kit)});
-		expect(ctx.addresses.chain_owner).to_equal(ChainOwner::KIT);
+		expect(ctx.addresses.chain_owner).to_equal(ChainOwner::Kit);
 		const FilterMode row = lpf_of(drum);
 		write_notch(ctx);
 		expect(lpf_of(deluge::bridge::chain_owner_at(output_chain(*kit), *f.song))).to_equal(FilterMode::SVF_NOTCH);
@@ -124,7 +124,7 @@ describe effect_targets("an effect target's write reaches the owner its menu nam
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		expect(ctx.addresses.chain).to_equal(std::optional{output_chain(*f.output)});
-		expect(ctx.addresses.chain_owner).to_equal(ChainOwner::AUDIO_TRACK);
+		expect(ctx.addresses.chain_owner).to_equal(ChainOwner::AudioTrack);
 		write_notch(ctx);
 		expect(lpf_of(deluge::bridge::chain_owner_at(output_chain(*f.output), *f.song))).to_equal(FilterMode::SVF_NOTCH);
 		expect(chain_coherent(*f.song, output_chain(*f.output))).to_be_true();
@@ -135,7 +135,7 @@ describe effect_targets("an effect target's write reaches the owner its menu nam
 		spec::SongFixture f = spec::make_synth_song();
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(nullptr), 0, false, true, false, false);
 		expect(ctx.addresses.chain).to_equal(std::optional{ChainAddress{.kind = ChainAddress::Kind::SONG}});
-		expect(ctx.addresses.chain_owner).to_equal(ChainOwner::SONG);
+		expect(ctx.addresses.chain_owner).to_equal(ChainOwner::Song);
 		const FilterMode synth = lpf_of(static_cast<SoundInstrument*>(f.instrument));
 		write_notch(ctx);
 		expect(lpf_of(&f.song->live.master_channel)).to_equal(FilterMode::SVF_NOTCH);

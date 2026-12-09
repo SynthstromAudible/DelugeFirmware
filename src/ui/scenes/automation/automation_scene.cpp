@@ -47,13 +47,13 @@ Result repainted() {
 /// @brief The context a model owner plays in: the arrangement's, an audio clip's, or an instrument clip's.
 constexpr ContextKind context_of(const bind::LaneOwner& owner, bool arrangement) {
 	if (arrangement) {
-		return ContextKind::ARRANGEMENT;
+		return ContextKind::Arrangement;
 	}
-	return owner.source == ParamSource::AUDIO_CLIP ? ContextKind::AUDIO_CLIP : ContextKind::INSTRUMENT_CLIP;
+	return owner.source == ParamSource::AudioClip ? ContextKind::AudioClip : ContextKind::InstrumentClip;
 }
 
 constexpr bool kit_source(ParamSource source) {
-	return source == ParamSource::KIT_ROW || source == ParamSource::KIT_AFFECT_ENTIRE;
+	return source == ParamSource::KitRow || source == ParamSource::KitAffectEntire;
 }
 
 } // namespace
@@ -84,9 +84,9 @@ std::optional<project::ClipAddress> AutomationScene::clip() const {
 
 Mode AutomationScene::mode() const {
 	if (std::holds_alternative<ParamEditor>(editor_)) {
-		return Mode::PARAM;
+		return Mode::Param;
 	}
-	return std::holds_alternative<NoteEditor>(editor_) ? Mode::NOTE : Mode::OVERVIEW;
+	return std::holds_alternative<NoteEditor>(editor_) ? Mode::Note : Mode::Overview;
 }
 
 void AutomationScene::open(std::optional<project::ClipAddress> clip, const project::Song* model) {
@@ -101,7 +101,7 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 	x_holding_ = false;
 	const bool arrangement = entry.from == bind::AutomationEntry::From::ARRANGEMENT;
 	context_.clip = arrangement ? std::nullopt : clip;
-	context_.kind = arrangement ? ContextKind::ARRANGEMENT : ContextKind::INSTRUMENT_CLIP;
+	context_.kind = arrangement ? ContextKind::Arrangement : ContextKind::InstrumentClip;
 	// Each opening starts from the device's interpolation default with pad selection off, as legacy's
 	// `initializeView` does.
 	interpolation_ = bind::read_device_flag(ports_ != nullptr ? ports_->device : nullptr,
@@ -122,7 +122,7 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 		}
 		break;
 	case bind::AutomationEntry::Mode::NOTE_VELOCITY:
-		if (context_.allows(Mode::NOTE)) {
+		if (context_.allows(Mode::Note)) {
 			to_overview();
 			editor_ = NoteEditor{};
 		}
@@ -135,7 +135,7 @@ void AutomationScene::refresh() {
 	if (f == nullptr) {
 		return;
 	}
-	const bool arrangement = context_.kind == ContextKind::ARRANGEMENT;
+	const bool arrangement = context_.kind == ContextKind::Arrangement;
 	context_.owner = f->owner_of(context_.clip, arrangement);
 	if (!arrangement) {
 		sync_timeline();
@@ -169,7 +169,7 @@ void AutomationScene::restart_blink() {
 }
 
 bind::LaneWindow AutomationScene::window() const {
-	if (context_.caps().timeline == Timeline::ARRANGEMENT) {
+	if (context_.caps().timeline == Timeline::Arrangement) {
 		if (ports_ != nullptr && ports_->arrangement != nullptr) {
 			const bind::ArrangementNavigation nav = ports_->arrangement->navigation();
 			return {.x_scroll = nav.x_scroll, .x_zoom = nav.x_zoom};
@@ -238,13 +238,13 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 	if (event.x >= kMainColumns) {
 		// The audio clip's sidebar shows nothing to press. The instrument clip's mute and audition columns and the
 		// arrangement's status and audition columns are their sidebars' own, which this scene does not take.
-		return context_.kind == ContextKind::AUDIO_CLIP ? handled() : Result::unhandled();
+		return context_.kind == ContextKind::AudioClip ? handled() : Result::unhandled();
 	}
-	if (mode() == Mode::PARAM && (!ctx.shift || !on)) {
+	if (mode() == Mode::Param && (!ctx.shift || !on)) {
 		return editor_pad(event, ctx);
 	}
-	if (on && ctx.shift && mode() == Mode::PARAM && event.x == kRenameX && event.y == kRenameY
-	    && context_.owner.source == ParamSource::MIDI) {
+	if (on && ctx.shift && mode() == Mode::Param && event.x == kRenameX && event.y == kRenameY
+	    && context_.owner.source == ParamSource::Midi) {
 		// SHIFT + the name shortcut over a MIDI clip's lane: its CC's name, once nothing else is held.
 		return idle() ? open_cc_rename() : handled();
 	}
@@ -258,7 +258,7 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 		}
 	}
 	// A press on the overview, or with SHIFT anywhere, selects the pad's param.
-	if (mode() != Mode::OVERVIEW && !ctx.shift) {
+	if (mode() != Mode::Overview && !ctx.shift) {
 		return handled();
 	}
 	const bind::AutomationFacts* f = facts();
@@ -325,7 +325,7 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 		// The scale button is the instrument clip screen's; a context without type buttons refuses it.
 		return context_.caps().type_buttons ? Result::unhandled() : handled();
 	case ButtonId::Keyboard:
-		return context_.caps().keyboard_button == Leave::REFUSED ? handled() : Result::unhandled();
+		return context_.caps().keyboard_button == Leave::Refused ? handled() : Result::unhandled();
 	case ButtonId::Clip:
 	case ButtonId::Session:
 		// SHIFT with either: the overview.
@@ -336,24 +336,24 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 		return Result::unhandled();
 	case ButtonId::CrossScreen:
 		// Wrap editing is the note editor's; the clip contexts' param editor and overview refuse it.
-		return context_.kind != ContextKind::ARRANGEMENT && mode() != Mode::NOTE ? handled() : Result::unhandled();
+		return context_.kind != ContextKind::Arrangement && mode() != Mode::Note ? handled() : Result::unhandled();
 	case ButtonId::XEnc:
-		return context_.kind == ContextKind::ARRANGEMENT ? Result::unhandled() : x_enc_button(on, ctx);
+		return context_.kind == ContextKind::Arrangement ? Result::unhandled() : x_enc_button(on, ctx);
 	case ButtonId::Back:
-		return x_holding_ && context_.kind != ContextKind::ARRANGEMENT ? clear_button(on) : Result::unhandled();
+		return x_holding_ && context_.kind != ContextKind::Arrangement ? clear_button(on) : Result::unhandled();
 	case ButtonId::ModEnc0:
 	case ButtonId::ModEnc1:
 		// The gold knobs' pushes are the param editor's; the overview leaves them to the knobs.
-		return mode() == Mode::PARAM ? knob_push(on, ctx) : Result::unhandled();
+		return mode() == Mode::Param ? knob_push(on, ctx) : Result::unhandled();
 	case ButtonId::AffectEntire:
 		if (!on) {
 			return Result::unhandled();
 		}
 		// A kit's affect-entire toggles; whatever the context, the selection goes back to the overview.
-		if (context_.kind == ContextKind::INSTRUMENT_CLIP && kit_source(context_.owner.source) && idle()
-		    && context_.clip && ports_ != nullptr && ports_->clip_edits != nullptr) {
+		if (context_.kind == ContextKind::InstrumentClip && kit_source(context_.owner.source) && idle() && context_.clip
+		    && ports_ != nullptr && ports_->clip_edits != nullptr) {
 			ports_->clip_edits->set_affect_entire(*context_.clip,
-			                                      context_.owner.source != ParamSource::KIT_AFFECT_ENTIRE);
+			                                      context_.owner.source != ParamSource::KitAffectEntire);
 		}
 		refresh();
 		to_overview();
@@ -367,15 +367,15 @@ Result AutomationScene::turn(const UiEvent& event, const UiContext& ctx) {
 	switch (event.encoder) {
 	case EncoderRole::Horizontal:
 		// The overview's layout is fixed: a horizontal turn there moves nothing.
-		if (mode() == Mode::OVERVIEW) {
+		if (mode() == Mode::Overview) {
 			return handled();
 		}
-		return mode() == Mode::PARAM && context_.kind != ContextKind::ARRANGEMENT ? editor_horizontal(event.delta, ctx)
+		return mode() == Mode::Param && context_.kind != ContextKind::Arrangement ? editor_horizontal(event.delta, ctx)
 		                                                                          : Result::unhandled();
 	case EncoderRole::GoldLower:
 	case EncoderRole::GoldUpper:
 		// The gold knobs are the param editor's; the overview leaves them to the knobs.
-		return mode() == Mode::PARAM && context_.kind != ContextKind::ARRANGEMENT
+		return mode() == Mode::Param && context_.kind != ContextKind::Arrangement
 		           ? editor_knob(event.encoder, event.delta, ctx)
 		           : Result::unhandled();
 	case EncoderRole::Vertical:
@@ -386,11 +386,11 @@ Result AutomationScene::turn(const UiEvent& event, const UiContext& ctx) {
 }
 
 Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
-	if (context_.kind == ContextKind::ARRANGEMENT) {
+	if (context_.kind == ContextKind::Arrangement) {
 		// The arrangement's lanes have no rows to scroll; Y_ENC held transposes the song.
 		return ctx.held.has(ButtonId::YEnc) ? Result::unhandled() : handled();
 	}
-	if (context_.kind != ContextKind::INSTRUMENT_CLIP || !context_.clip || ports_ == nullptr) {
+	if (context_.kind != ContextKind::InstrumentClip || !context_.clip || ports_ == nullptr) {
 		// The audio clip's lanes have no rows.
 		return handled();
 	}
@@ -426,7 +426,7 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 			}
 		}
 	}
-	else if ((!blocked || (!pressed && !auditioning)) && !(pressed && mode() == Mode::NOTE)
+	else if ((!blocked || (!pressed && !auditioning)) && (!pressed || mode() != Mode::Note)
 	         && ports_->note_row_edits != nullptr) {
 		// The rows scroll unless a press has taken the turn, or a note is held in the note editor.
 		ports_->note_row_edits->scroll_rows(clip, offset);

@@ -1,6 +1,4 @@
-configure_file(util/firmware_version.h.in util/firmware_version.h @ONLY)
 add_subdirectory(gui/l10n)
-add_subdirectory(version)
 
 # Add the sources to the target
 file(GLOB_RECURSE deluge_SOURCES CONFIGURE_DEPENDS
@@ -22,6 +20,12 @@ if(DELUGE_STREAM_BENCH AND NOT DELUGE_HOST)
   set(_stream_bench_on TRUE)
   list(APPEND deluge_SOURCES ${CMAKE_CURRENT_LIST_DIR}/bench/stream_bench.cpp)
 endif()
+# The float wavetable load check (bench/wavetable_load_bench.h): a device build with DELUGE_WAVETABLE_LOAD_BENCH.
+set(_wavetable_load_bench_on FALSE)
+if(DELUGE_WAVETABLE_LOAD_BENCH AND NOT DELUGE_HOST)
+  set(_wavetable_load_bench_on TRUE)
+  list(APPEND deluge_SOURCES ${CMAKE_CURRENT_LIST_DIR}/bench/wavetable_load_bench.cpp)
+endif()
 set(_dsp_bench_on FALSE)
 if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
   set(_dsp_bench_on TRUE)
@@ -39,10 +43,21 @@ if(DELUGE_DSP_BENCH AND NOT DELUGE_HOST)
     ${CMAKE_CURRENT_LIST_DIR}/bench/stretch_voice_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/float_filter_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/float_voice_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/float_warp_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/float_wavetable_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/float_pool_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/float_instrument_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/physical_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/macro_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/layered_drum_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/analog_drum_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/reverb_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/dx7_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/fm_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/wfm_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/fft_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/mod_matrix_cases.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/bench/publish_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/envelope_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/va_shape_cases.cpp
     ${CMAKE_CURRENT_LIST_DIR}/bench/chain_cases.cpp
@@ -74,7 +89,6 @@ endif()
 add_library(deluge_app OBJECT
   ${deluge_SOURCES}
 )
-add_dependencies(deluge_app deluge_version)
 
 # The UI, input, file and project-edit code, and stem export, are built for size: none runs per sample.
 # Excluded: storage's sample streaming, cluster cache and multisample ranges, which voices read while they
@@ -97,7 +111,6 @@ if(NOT DELUGE_HOST)
 endif()
 
 target_include_directories(deluge_app PUBLIC
-    ${deluge_version_INCLUDES}
     ${CMAKE_CURRENT_BINARY_DIR}
     ${CMAKE_CURRENT_LIST_DIR}
     ${SHARED_INCLUDE}
@@ -119,6 +132,7 @@ target_link_libraries(deluge_app PUBLIC
     deluge_plugin_types # the host–plugin contract's data-only types
     deluge_plugin # the host–plugin contract's interface
     deluge_instruments_classic # the Deluge instrument's state, words and codec
+    deluge_instruments_float # the float instrument behind the CLAP boundary
     deluge_effects # the effects' words, state and codec
     deluge_host_chains # the host chain's param table and pages
     deluge_arp # the arpeggiator's param table and the values an arp plays by
@@ -169,6 +183,8 @@ if(_dsp_bench_on)
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_REVERB=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "dx7")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_DX7=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "fm")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FM=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "fx_chains")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FX_CHAINS=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "fft_forward")
@@ -185,12 +201,49 @@ if(_dsp_bench_on)
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_FILTERS=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_voice")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_VOICE=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_warp")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_WARP=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_wavetable")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_WAVETABLE=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_pool")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_POOL=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_pool_warp")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_POOL_WARP=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_instrument")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_INSTRUMENT=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "physical")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_PHYSICAL=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "resonator")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_RESONATOR=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "macro")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_MACRO=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_pool_stages")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_POOL_STAGES=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "layered_drum")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_LAYERED_DRUM=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "analog_drum")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_ANALOG_DRUM=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "wfm")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_WFM=1)
     elseif(NOT DELUGE_DSP_BENCH_CASES STREQUAL "kernels")
         message(FATAL_ERROR "DELUGE_DSP_BENCH_CASES is kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, \
-reverb, dx7, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters or float_voice, \
+reverb, dx7, fm, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool, float_pool_warp, float_instrument, physical, resonator, macro, float_pool_stages, layered_drum, analog_drum or wfm, \
 not '${DELUGE_DSP_BENCH_CASES}'")
     endif()
     message(STATUS "DSP bench case list: ${DELUGE_DSP_BENCH_CASES}")
+    # The Wavetable FM probe's chunk length (WfmStage::kChunk), for an image that times another
+    if(DEFINED DELUGE_WFM_CHUNK AND NOT DELUGE_WFM_CHUNK STREQUAL "")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_WFM_CHUNK=${DELUGE_WFM_CHUNK})
+        message(STATUS "Wavetable FM chunk: ${DELUGE_WFM_CHUNK}")
+    endif()
+    if(NOT DELUGE_DSP_BENCH_ONLY STREQUAL "")
+        target_compile_definitions(deluge_app PRIVATE "DELUGE_DSP_BENCH_ONLY=\"${DELUGE_DSP_BENCH_ONLY}\"")
+        message(STATUS "DSP bench cases containing: ${DELUGE_DSP_BENCH_ONLY}")
+    endif()
+    if(NOT DELUGE_DSP_BENCH_SKIP STREQUAL "")
+        target_compile_definitions(deluge_app PRIVATE "DELUGE_DSP_BENCH_SKIP=\"${DELUGE_DSP_BENCH_SKIP}\"")
+        message(STATUS "DSP bench cases skipping: ${DELUGE_DSP_BENCH_SKIP}")
+    endif()
 endif()
 
 if(_stream_bench_on)
@@ -198,6 +251,10 @@ if(_stream_bench_on)
     target_compile_definitions(deluge_app PRIVATE DELUGE_STREAM_BENCH=1
         DELUGE_STREAM_BENCH_SONG_A="${DELUGE_STREAM_BENCH_SONG_A}"
         DELUGE_STREAM_BENCH_SONG_B="${DELUGE_STREAM_BENCH_SONG_B}")
+endif()
+if(_wavetable_load_bench_on)
+    message(STATUS "Float wavetable load check runs after boot (DELUGE_WAVETABLE_LOAD_BENCH)")
+    target_compile_definitions(deluge_app PRIVATE DELUGE_WAVETABLE_LOAD_BENCH=1)
 endif()
 
 if(ENABLE_MATRIX_DEBUG)

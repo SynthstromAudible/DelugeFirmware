@@ -43,15 +43,15 @@ public:
 	/// The stage. Values are deliberate and ordered: @ref deluge::synth::Voice::priority_rating packs the stage into 3
 	/// bits (later stages = lower voice priority), so the numbering must not change.
 	enum class Stage : uint8_t {
-		ATTACK,
-		HOLD, ///< AHD's hold
-		DECAY,
-		SUSTAIN, ///< ADSR's sustain; AR and MPE while held
-		RELEASE,
-		FAST_RELEASE,
-		OFF,
+		Attack,
+		Hold, ///< AHD's hold
+		Decay,
+		Sustain, ///< ADSR's sustain; AR and MPE while held
+		Release,
+		FastRelease,
+		Off,
 	};
-	static constexpr int32_t kNumStages = static_cast<int32_t>(Stage::OFF) + 1;
+	static constexpr int32_t kNumStages = static_cast<int32_t>(Stage::Off) + 1;
 
 	/// A stage's length in position steps.
 	static constexpr uint32_t kStageEnd = deluge::dsp::fixed::kEnvelopeStageEnd;
@@ -80,7 +80,7 @@ public:
 	void note_off(bool has_sustain);
 	/// @brief Enters @p release_stage from the current level; a fast release runs at @p fast_release_rate or twice
 	/// the release rate, whichever is faster.
-	void unconditional_release(Stage release_stage = Stage::RELEASE, uint32_t fast_release_rate = kSoftCullIncrement);
+	void unconditional_release(Stage release_stage = Stage::Release, uint32_t fast_release_rate = kSoftCullIncrement);
 	/// @brief Stops at once.
 	void unconditional_off();
 	/// @brief On a note-on, carries on from @p resume_level: the attack from where its curve reaches it, AR and MPE
@@ -94,7 +94,7 @@ public:
 	/// @brief The fast release's per-sample step.
 	[[nodiscard]] uint32_t fast_release_rate() const { return fast_release_rate_; }
 	/// @brief Whether the note has just started its attack and not yet moved.
-	[[nodiscard]] bool is_at_attack_start() const { return stage_ == Stage::ATTACK && position_.position == 0; }
+	[[nodiscard]] bool is_at_attack_start() const { return stage_ == Stage::Attack && position_.position == 0; }
 	/// @brief True once per stage change; returns and clears.
 	bool take_stage_changed() {
 		const bool changed = stage_changed_;
@@ -148,8 +148,8 @@ private:
 	int32_t level_rest_{
 	    0}; ///< a slew's level below `level_`'s last bit, in 2^-62: a slow one moves less than a bit a block
 	uint32_t fast_release_rate_{1024};
-	Stage stage_{Stage::OFF};
-	deluge::synth::EnvelopeMode mode_{deluge::synth::EnvelopeMode::ADSR};
+	Stage stage_{Stage::Off};
+	deluge::synth::EnvelopeMode mode_{deluge::synth::EnvelopeMode::Adsr};
 	int8_t curve_{static_cast<int8_t>(deluge::synth::kClassicCurve)}; ///< the note's curve control, for a resume
 	bool ignored_note_off_{false};
 	bool stage_changed_{false};

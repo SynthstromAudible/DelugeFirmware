@@ -2,7 +2,7 @@
 
 The render ticks the sequencer: `PlaybackHandler::actionTimerTick` and `actionSwungTick` run inside the audio render
 (`tickSongFinalizeWindows`, `processing/engines/audio_engine.cpp`). So the playback position state is the render's: the
-lane cursors (`AutoParam` played value and interpolation), each clip's position (`lastProcessedPos`, `repeatCount`,
+players' lane state (each played value and its interpolation), each clip's position (`lastProcessedPos`, `repeatCount`,
 `currentlyPlayingReversed`), each note row's independent position, the next-event schedule (`swungTicksTilNextEvent`,
 the scheduled swung tick), and what decides what the tick walks (the playback mode, the playback state, each clip's
 activeness and its output's active clip).

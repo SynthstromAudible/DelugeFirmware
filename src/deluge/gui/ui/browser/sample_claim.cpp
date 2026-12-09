@@ -107,7 +107,7 @@ void autoDetectSideChainSending(SoundDrum* drum, int32_t s, char const* fileName
 	if (deluge::instruments::classic::sample_playback(*drum->state_,
 	                                                  static_cast<deluge::instruments::classic::SourceId>(s))
 	            .repeat_mode
-	        == SampleRepeatMode::ONCE
+	        == SampleRepeatMode::Once
 	    && (strcasestr(fileName, "kick") || strcasestr(fileName, "bd"))) {
 		deluge::edits::routingSettingFor(
 		    *drum, "sideChainSend", deluge::serialization::Value::makeNumber(deluge::project::SoundRouting::kFullSend));
@@ -255,11 +255,11 @@ bool SampleClaim::stepStart() {
 	current_.target.sound->killAllVoices(); // We used to only do this if osc type wasn't already SAMPLE...
 
 	makeWaveTable_ = (current_.mayDoWaveTable == 2) || (current_.mayDoSingleCycle == 2)
-	                 || (current_.target.sound->getSynthMode() == SynthMode::RINGMOD);
+	                 || (current_.target.sound->getSynthMode() == SynthMode::Ringmod);
 
 	if (makeWaveTable_
 	    || (current_.mayDoWaveTable == 1
-	        && current_.target.sound->oscType(current_.target.sourceIndex) == OscType::WAVETABLE)) {
+	        && current_.target.sound->oscType(current_.target.sourceIndex) == OscType::Wavetable)) {
 		phase_ = Phase::PrepareWavetable;
 	}
 	else {
@@ -276,7 +276,7 @@ bool SampleClaim::stepPrepareSample() {
 		reversed = getCurrentAudioClip()->sampleControls.isCurrentlyReversed();
 	}
 	else {
-		setOscTypeFor(current_.target, OscType::SAMPLE);
+		setOscTypeFor(current_.target, OscType::Sample);
 		reversed = current_.target.sound->playsReversed(current_.target.sourceIndex);
 	}
 	AudioFileHolder* holder = prepareHolder(current_.target, current_.path);
@@ -385,7 +385,7 @@ bool SampleClaim::stepDecideSample() {
 		}
 
 		// Otherwise, set play mode to LOOP, and we'll just do single-cycle as a sample. (This is now pretty rare.)
-		setClaimRepeatMode(current_.target, SampleRepeatMode::LOOP);
+		setClaimRepeatMode(current_.target, SampleRepeatMode::Loop);
 		doingSingleCycle_ = true;
 	}
 
@@ -395,7 +395,7 @@ bool SampleClaim::stepDecideSample() {
 	            *current_.target.sound->state_,
 	            static_cast<deluge::instruments::classic::SourceId>(current_.target.sourceIndex))
 	            .repeat_mode;
-	    repeatMode == SampleRepeatMode::STRETCH || repeatMode == SampleRepeatMode::LOOP) {}
+	    repeatMode == SampleRepeatMode::Stretch || repeatMode == SampleRepeatMode::Loop) {}
 
 	// Otherwise...
 	else {
@@ -404,15 +404,15 @@ bool SampleClaim::stepDecideSample() {
 			// If this led to an actual loop end pos, with more waveform after it, and the sample's not too long, we can
 			// do a ONCE.
 			if (((MultisampleRange*)current_.target.range)->sampleHolder.loopEndPos && mSec < 2002) {
-				setClaimRepeatMode(current_.target, SampleRepeatMode::ONCE);
+				setClaimRepeatMode(current_.target, SampleRepeatMode::Once);
 			}
 			else {
-				setClaimRepeatMode(current_.target, SampleRepeatMode::LOOP);
+				setClaimRepeatMode(current_.target, SampleRepeatMode::Loop);
 			}
 		}
 		else {
 			// If 2 seconds or less, set play mode to ONCE. Otherwise, CUT.
-			setClaimRepeatMode(current_.target, (mSec < 2002) ? SampleRepeatMode::ONCE : SampleRepeatMode::CUT);
+			setClaimRepeatMode(current_.target, (mSec < 2002) ? SampleRepeatMode::Once : SampleRepeatMode::Cut);
 		}
 	}
 
@@ -463,7 +463,7 @@ bool SampleClaim::stepDecideSample() {
 bool SampleClaim::stepPrepareWavetable() {
 	numTypesTried_++;
 	oldOscType_ = current_.target.sound->oscType(current_.target.sourceIndex);
-	setOscTypeFor(current_.target, OscType::WAVETABLE);
+	setOscTypeFor(current_.target, OscType::Wavetable);
 	waveTableHolder_ = prepareHolder(current_.target, current_.path);
 	// A wavetable still loads synchronously. Blocking on the storage tier is permitted here, and song load's
 	// AsyncSampleLoad makes this same lookup on this tier.
@@ -483,7 +483,7 @@ bool SampleClaim::stepDecideWavetable() {
 			// If that was what the user really specified they wanted, and we couldn't do it, then we have to tell them
 			// no. Or if they don't really mind, just load it as a Sample.
 			if (current_.mayDoWaveTable == 2 || numTypesTried_ > 1
-			    || current_.target.sound->getSynthMode() == SynthMode::RINGMOD) {
+			    || current_.target.sound->getSynthMode() == SynthMode::Ringmod) {
 				end(false, error);
 			}
 			else {
@@ -503,7 +503,7 @@ bool SampleClaim::stepDecideWavetable() {
 	}
 
 	// if oscillator wasn't already a wavetable, update custom knob assignments, otherwise leave as is
-	if (oldOscType_ != OscType::WAVETABLE) {
+	if (oldOscType_ != OscType::Wavetable) {
 		const auto osc = static_cast<uint8_t>(current_.target.sourceIndex);
 		deluge::bridge::writeKnobPairs(*current_.target.sound, *currentSong, [osc](auto knobs) {
 			return deluge::instruments::classic::wavetable_claimed(knobs, osc);

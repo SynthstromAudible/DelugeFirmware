@@ -151,22 +151,22 @@ inline const std::vector<Fixture>& fixtures() {
 	    {"a synth playing a sample and a wavetable", Where::SYNTH, kSoundFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
-		     osc_types(c, s, OscType::SAMPLE, OscType::WAVETABLE);
+		     osc_types(c, s, OscType::Sample, OscType::Wavetable);
 	     }},
 	    {"a synth playing wavetables", Where::SYNTH, kSoundFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
-		     osc_types(c, s, OscType::WAVETABLE, OscType::SINE);
+		     osc_types(c, s, OscType::Wavetable, OscType::Sine);
 	     }},
 	    {"a synth playing the inputs", Where::SYNTH, kSoundFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
-		     osc_types(c, s, OscType::INPUT_L, OscType::INPUT_STEREO);
+		     osc_types(c, s, OscType::InputL, OscType::InputStereo);
 	     }},
 	    {"a synth playing the right input", Where::SYNTH, kSoundFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
-		     osc_types(c, s, OscType::INPUT_R, OscType::SQUARE);
+		     osc_types(c, s, OscType::InputR, OscType::Square);
 	     }},
 	    {"a synth with its own stutter", Where::SYNTH, kSoundFamilies,
 	     [](const MenuContext& c, Song& s) {
@@ -177,7 +177,7 @@ inline const std::vector<Fixture>& fixtures() {
 	    {"a synth with a DX7", Where::SYNTH, kSoundFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
-		     osc_types(c, s, OscType::SQUARE, OscType::SAW);
+		     osc_types(c, s, OscType::Square, OscType::Saw);
 		     set_word(*spec::menu_engine(c, s).sound, "mode", "dx7");
 	     }},
 	    {"a synth with its arp on", Where::SYNTH, kSoundFamilies,
@@ -189,55 +189,55 @@ inline const std::vector<Fixture>& fixtures() {
 	     [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     set_word(*spec::menu_engine(c, s).sound, "lfo1/type",
-		              deluge::instruments::classic::to_string(LFOType::SINE));
+		              deluge::instruments::classic::to_string(LFOType::Sine));
 		     set_word(*spec::menu_engine(c, s).sound, "lfo2/type",
-		              deluge::instruments::classic::to_string(LFOType::RANDOM_WALK));
+		              deluge::instruments::classic::to_string(LFOType::RandomWalk));
 		     set_word(*spec::menu_engine(c, s).sound, "lfo3/type",
-		              deluge::instruments::classic::to_string(LFOType::WARBLER));
+		              deluge::instruments::classic::to_string(LFOType::Warbler));
 	     }},
 	    {"an FM synth whose first oscillator holds a sample", Where::SYNTH, kSoundFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
-		     osc_types(c, s, OscType::SAMPLE, OscType::SQUARE);
+		     osc_types(c, s, OscType::Sample, OscType::Square);
 		     set_word(*spec::menu_engine(c, s).sound, "mode", "fm");
 	     }},
 	    {"an FM synth whose oscillators hold wavetables", Where::SYNTH, kSoundFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
-		     osc_types(c, s, OscType::WAVETABLE, OscType::WAVETABLE);
+		     osc_types(c, s, OscType::Wavetable, OscType::Wavetable);
 		     set_word(*spec::menu_engine(c, s).sound, "mode", "fm");
 	     }},
 	    {"a synth playing loaded samples", Where::SYNTH, kSoundFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
-		     osc_types(c, s, OscType::SAMPLE, OscType::SAMPLE);
+		     osc_types(c, s, OscType::Sample, OscType::Sample);
 		     load_file(c, s, 0);
 		     load_file(c, s, 1);
 	     }},
 	    {"a synth playing a loaded wavetable and a sample with no file", Where::SYNTH, kSoundFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
-		     osc_types(c, s, OscType::WAVETABLE, OscType::SAMPLE);
+		     osc_types(c, s, OscType::Wavetable, OscType::Sample);
 		     load_file(c, s, 0);
 	     }},
 	    {"a synth with a loaded file on a square oscillator", Where::SYNTH, kSoundFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
-		     osc_types(c, s, OscType::SAMPLE, OscType::WAVETABLE);
+		     osc_types(c, s, OscType::Sample, OscType::Wavetable);
 		     load_file(c, s, 0);
-		     osc_types(c, s, OscType::SQUARE, OscType::WAVETABLE);
+		     osc_types(c, s, OscType::Square, OscType::Wavetable);
 	     }},
 	    {"an FM synth whose oscillators hold a loaded wavetable and an empty one", Where::SYNTH, kSoundFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
-		     osc_types(c, s, OscType::WAVETABLE, OscType::WAVETABLE);
+		     osc_types(c, s, OscType::Wavetable, OscType::Wavetable);
 		     load_file(c, s, 1);
 		     set_word(*spec::menu_engine(c, s).sound, "mode", "fm");
 	     }},
 	    {"an FM synth whose first oscillator holds a loaded sample", Where::SYNTH, kSoundFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
-		     osc_types(c, s, OscType::SAMPLE, OscType::SQUARE);
+		     osc_types(c, s, OscType::Sample, OscType::Square);
 		     load_file(c, s, 0);
 		     set_word(*spec::menu_engine(c, s).sound, "mode", "fm");
 	     }},
@@ -250,7 +250,7 @@ inline const std::vector<Fixture>& fixtures() {
 	    {"a kit's sound row playing a loaded sample", Where::KIT_LANE, kLaneFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
-		     osc_types(c, s, OscType::SAMPLE, OscType::SQUARE);
+		     osc_types(c, s, OscType::Sample, OscType::Square);
 		     load_file(c, s, 0);
 	     }},
 	    {"a kit's sound row in FM", Where::KIT_LANE, kLaneFamilies,

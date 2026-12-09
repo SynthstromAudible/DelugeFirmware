@@ -30,7 +30,7 @@ dsp::fixed::DuckEnvelope::Settings Sidechain::settings(const SidechainState& sta
 	    .shape = shape,
 	    .instant_attack = state.attack == kInstantAttack,
 	};
-	if (state.sync_level == plugin::SyncLevel::NONE) {
+	if (state.sync_level == plugin::SyncLevel::None) {
 		return out;
 	}
 

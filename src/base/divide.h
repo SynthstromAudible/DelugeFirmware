@@ -8,7 +8,7 @@
 /// bits). These helpers divide the operands' magnitudes in double, then correct the quotient with one integer step.
 ///
 /// **Exactness.** Each helper is exact for every @p a and @p b but `INT64_MIN`, with @p b never 0. Each conversion
-/// to double, the division, and a reciprocal's two roundings (the device builds with `-funsafe-math-optimizations`)
+/// to double, the division, and a reciprocal's two roundings (as `-funsafe-math-optimizations` may compile it)
 /// each err by at most 2^-53 relative, so the double quotient of the magnitudes is within 2^-51 of the true one,
 /// whether or not the operands are exact as doubles. Below 2^50 that is within one of the true quotient, and one
 /// integer step corrects it. A larger estimate is within 2^12 + 1 of it, so the helper first divides what the estimate

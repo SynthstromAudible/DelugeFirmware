@@ -83,37 +83,37 @@ describe vae_spec("deluge::synth::VirtualAnalogSource", ${
 	constexpr uint32_t kInc = 0x02000000u; // low pitch ⇒ low table number ⇒ crude arms (with cpu_direness 7)
 
 	it("crude SAW is the phase ramp halved (standalone)", _ {
-		auto got = renderEngine(Wave::SAW, kPhase, kInc, standalone(7));
+		auto got = renderEngine(Wave::Saw, kPhase, kInc, standalone(7));
 		auto raw = renderKernel(deluge::dsp::fixed::CrudeSaw{Phasor{UQ<32>::from_raw(kPhase), UQ<32>::from_raw(kInc)}});
 		for (std::size_t i = 0; i < kN; ++i) {
-			expect(got[i]).to_equal(raw[i] >> 1); // Standalone::HALVE
+			expect(got[i]).to_equal(raw[i] >> 1); // Standalone::Halve
 		}
 	});
 
 	it("crude SQUARE is the square halved (standalone)", _ {
-		auto got = renderEngine(Wave::SQUARE, kPhase, kInc, standalone(7));
+		auto got = renderEngine(Wave::Square, kPhase, kInc, standalone(7));
 		auto raw = renderKernel(deluge::dsp::fixed::CrudeSquare{Phasor{UQ<32>::from_raw(kPhase), UQ<32>::from_raw(kInc)}, 2147483648u});
 		for (std::size_t i = 0; i < kN; ++i) {
-			expect(got[i]).to_equal(raw[i] >> 1); // Standalone::HALVE
+			expect(got[i]).to_equal(raw[i] >> 1); // Standalone::Halve
 		}
 	});
 
 	it("crude TRIANGLE is the triangle doubled (standalone)", _ {
-		auto got = renderEngine(Wave::TRIANGLE, kPhase, kInc, standalone(7));
+		auto got = renderEngine(Wave::Triangle, kPhase, kInc, standalone(7));
 		auto raw = renderKernel(deluge::dsp::fixed::CrudeTriangle{Phasor{UQ<32>::from_raw(kPhase), UQ<32>::from_raw(kInc)}});
 		for (std::size_t i = 0; i < kN; ++i) {
-			expect(got[i]).to_equal(raw[i] << 1); // Standalone::DOUBLE
+			expect(got[i]).to_equal(raw[i] << 1); // Standalone::Double
 		}
 	});
 
 	it("SINE reads the sine band directly (no scale)", _ {
 		static const deluge::dsp::fixed::Band kSineBand[] = {{deluge::dsp::fixed::tables::kSineSmall.data(), 8, 0xFFFFFFFFu}};
 		static const deluge::dsp::fixed::BandlimitedTable kSineTable{kSineBand};
-		auto got = renderEngine(Wave::SINE, kPhase, kInc, standalone(7));
+		auto got = renderEngine(Wave::Sine, kPhase, kInc, standalone(7));
 		auto raw = renderKernel(deluge::dsp::fixed::BandLimitedTableOscillator{kSineTable, UQ<32>::from_raw(kPhase), UQ<32>::from_raw(kInc),
 		                                                                 UQ<32>::from_raw(kInc)});
 		for (std::size_t i = 0; i < kN; ++i) {
-			expect(got[i]).to_equal(raw[i]); // Standalone::DIRECT
+			expect(got[i]).to_equal(raw[i]); // Standalone::Direct
 		}
 	});
 
@@ -121,20 +121,20 @@ describe vae_spec("deluge::synth::VirtualAnalogSource", ${
 	// shape now owns internally — to the crude *digital* saw (kHalve, no retrigger tweak); with fine CPU it
 	// stays band-limited.
 	it("analog SAW downgrades to the crude digital saw at dire CPU", _ {
-		auto got = renderEngine(Wave::ANALOG_SAW, kPhase, kInc, standalone(7));
+		auto got = renderEngine(Wave::AnalogSaw, kPhase, kInc, standalone(7));
 		auto raw = renderKernel(deluge::dsp::fixed::CrudeSaw{Phasor{UQ<32>::from_raw(kPhase), UQ<32>::from_raw(kInc)}});
 		for (std::size_t i = 0; i < kN; ++i) {
-			expect(got[i]).to_equal(raw[i] >> 1); // Standalone::HALVE
+			expect(got[i]).to_equal(raw[i] >> 1); // Standalone::Halve
 		}
 	});
 
 	it("analog SAW stays band-limited when CPU is fine", _ {
-		auto got = renderEngine(Wave::ANALOG_SAW, kPhase, kInc, standalone(0));
+		auto got = renderEngine(Wave::AnalogSaw, kPhase, kInc, standalone(0));
 		auto raw = renderKernel(deluge::dsp::fixed::BandLimitedTableOscillator{
 		    deluge::dsp::fixed::analog_saw_bandlimited_table(), UQ<32>::from_raw(kPhase), UQ<32>::from_raw(kInc),
 		    UQ<32>::from_raw(kInc)});
 		for (std::size_t i = 0; i < kN; ++i) {
-			expect(got[i]).to_equal(raw[i]); // Standalone::DIRECT
+			expect(got[i]).to_equal(raw[i]); // Standalone::Direct
 		}
 	});
 
@@ -142,7 +142,7 @@ describe vae_spec("deluge::synth::VirtualAnalogSource", ${
 	// phase by increment·numSamples per block, so a second block equals a fresh engine seeded at the advanced
 	// phase — this is what lets Voice retire oscPos and hold the engine across render blocks.
 	it("phase persists across blocks (== reseed each block)", _ {
-		VirtualAnalogSource persistent{Wave::SAW, Phasor{UQ<32>::from_raw(kPhase), UQ<32>::from_raw(kInc)}};
+		VirtualAnalogSource persistent{Wave::Saw, Phasor{UQ<32>::from_raw(kPhase), UQ<32>::from_raw(kInc)}};
 		std::array<int32_t, kN> out1{};
 		std::array<int32_t, kN> scratch1{};
 		persistent.render_block(standalone(7), deluge::dsp::typed_view(std::span<int32_t>{out1}), deluge::dsp::typed_view(std::span<int32_t>{scratch1}));
@@ -152,14 +152,14 @@ describe vae_spec("deluge::synth::VirtualAnalogSource", ${
 		std::array<int32_t, kN> scratch2{};
 		persistent.render_block(standalone(7), deluge::dsp::typed_view(std::span<int32_t>{out2}), deluge::dsp::typed_view(std::span<int32_t>{scratch2}));
 
-		auto fresh = renderEngine(Wave::SAW, kPhase + kInc * kN, kInc, standalone(7));
+		auto fresh = renderEngine(Wave::Saw, kPhase + kInc * kN, kInc, standalone(7));
 		for (std::size_t i = 0; i < kN; ++i) {
 			expect(out2[i]).to_equal(fresh[i]);
 		}
 	});
 
 	it("set_increment sets the per-block pitch (and the self-advance follows it)", _ {
-		VirtualAnalogSource engine{Wave::SAW, Phasor{UQ<32>::from_raw(kPhase), UQ<32>::from_raw(0)}};
+		VirtualAnalogSource engine{Wave::Saw, Phasor{UQ<32>::from_raw(kPhase), UQ<32>::from_raw(0)}};
 		engine.set_increment(UQ<32>::from_raw(kInc));
 		expect(engine.increment().raw()).to_equal(kInc);
 		std::array<int32_t, kN> out{};
@@ -173,7 +173,7 @@ describe vae_spec("deluge::synth::VirtualAnalogSource", ${
 		constexpr uint32_t kResetInc = 0x01000000u;
 		auto controls = standalone(7, 0, Phasor{UQ<32>::from_raw(kResetPhase), UQ<32>::from_raw(kResetInc)});
 
-		VirtualAnalogSource engine{Wave::SAW, Phasor{UQ<32>::from_raw(kPhase), UQ<32>::from_raw(kInc)}};
+		VirtualAnalogSource engine{Wave::Saw, Phasor{UQ<32>::from_raw(kPhase), UQ<32>::from_raw(kInc)}};
 		std::array<int32_t, kN> out{};
 		std::array<int32_t, kN> scratch{};
 		engine.render_block(controls, deluge::dsp::typed_view(std::span<int32_t>{out}), deluge::dsp::typed_view(std::span<int32_t>{scratch}));
@@ -194,7 +194,7 @@ describe vae_spec("deluge::synth::VirtualAnalogSource", ${
 	// guard can see; an explicit sync can pass a stalled master straight through. Either divides by zero unless the
 	// sync machinery treats the stalled resetter as never crossing. Returning at all is the assertion.
 	it("renders a zero increment on the pulse-width path of every wave", _ {
-		for (Wave wave : {Wave::SINE, Wave::TRIANGLE, Wave::SQUARE, Wave::SAW, Wave::ANALOG_SAW, Wave::ANALOG_SQUARE}) {
+		for (Wave wave : {Wave::Sine, Wave::Triangle, Wave::Square, Wave::Saw, Wave::AnalogSaw, Wave::AnalogSquare}) {
 			for (int32_t direness : {0, 7}) {
 				renderEngine(wave, 0, 0, standalone(direness, 1u << 30));
 			}
@@ -202,7 +202,7 @@ describe vae_spec("deluge::synth::VirtualAnalogSource", ${
 	});
 
 	it("renders against a stalled sync master at low and band-limited increments", _ {
-		for (Wave wave : {Wave::SINE, Wave::TRIANGLE, Wave::SQUARE, Wave::SAW, Wave::ANALOG_SAW, Wave::ANALOG_SQUARE}) {
+		for (Wave wave : {Wave::Sine, Wave::Triangle, Wave::Square, Wave::Saw, Wave::AnalogSaw, Wave::AnalogSquare}) {
 			for (uint32_t increment : {1u << 20, 1u << 26}) {
 				renderEngine(wave, 0, increment, standalone(0, 0, Phasor{UQ<32>::from_raw(0), UQ<32>::from_raw(0)}));
 			}

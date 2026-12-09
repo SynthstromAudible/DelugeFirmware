@@ -13,6 +13,7 @@
 #include "gui/views/knob_focus_from_stack.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
+#include "model/project_bridge/param_held.h"
 
 #include "effects/reverb_presets.h"
 #include "gui/l10n/effect_names.h"
@@ -210,7 +211,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		view.setActiveModControllableTimelineCounter(f.clip, false);
 		const ui::controls::KnobFocus chain{.owner = ui::controls::ChainFocus{
 		    .chain = {project::ChainAddress::Kind::OUTPUT, *kit->id()},
-		    .owner = ui::controls::ChainOwner::KIT,
+		    .owner = ui::controls::ChainOwner::Kit,
 		    .clip = project::ClipAddress{f.clip->id()}}};
 		expect(focus().owner).to_equal(chain.owner);
 		view.releaseActiveModControllable();
@@ -223,7 +224,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		view.setActiveModControllableTimelineCounter(f.clip, false);
 		const ui::controls::KnobFocus want{.owner = ui::controls::ChainFocus{
 		    .chain = {project::ChainAddress::Kind::OUTPUT, *f.output->id()},
-		    .owner = ui::controls::ChainOwner::AUDIO_TRACK,
+		    .owner = ui::controls::ChainOwner::AudioTrack,
 		    .clip = project::ClipAddress{f.clip->id()}}};
 		expect(focus().owner).to_equal(want.owner);
 		view.releaseActiveModControllable();
@@ -250,7 +251,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(cv.song);
 		view.setActiveModControllableTimelineCounter(cv.clip, false);
 		const ui::controls::KnobFocus empty{.owner = ui::controls::NoControlsFocus{
-		    .kind = ui::controls::NoControlsFocus::Kind::CV_TRACK,
+		    .kind = ui::controls::NoControlsFocus::Kind::CvTrack,
 		    .track = project::TrackAddress{*cv.instrument->id()},
 		    .clip_id = cv.clip->id()}};
 		expect(focus().owner).to_equal(empty.owner);
@@ -277,13 +278,13 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		};
 		const ui::controls::KnobFocus midi_in_clip = focus_on(*midi, true);
 		const ui::controls::KnobFocus want_midi{.owner = ui::controls::NoControlsFocus{
-		    .kind = ui::controls::NoControlsFocus::Kind::MIDI_DRUM,
+		    .kind = ui::controls::NoControlsFocus::Kind::MidiDrum,
 		    .track = project::TrackAddress{kit},
 		    .drum = project::KitRowAddress{kit, *midi->id()},
 		    .clip_id = f.clip->id()}};
 		expect(midi_in_clip.owner).to_equal(want_midi.owner);
 		const ui::controls::KnobFocus want_gate{.owner = ui::controls::NoControlsFocus{
-		    .kind = ui::controls::NoControlsFocus::Kind::GATE_DRUM,
+		    .kind = ui::controls::NoControlsFocus::Kind::GateDrum,
 		    .track = project::TrackAddress{kit},
 		    .drum = project::KitRowAddress{kit, *gate->id()}}};
 		const ui::controls::KnobFocus gate_no_clip = focus_on(*gate, false);
@@ -301,9 +302,9 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		ParamManagerForTimeline params;
 		auto* row = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 		row->setupAsDefaultSynth(&params);
-		f.song->live.param_backup.backUp(*row, nullptr, &params, true);
+		deluge::bridge::hold_params(*row, nullptr, &params, true);
 		f.song->addOutput(row);
-		view.setActiveModControllableWithoutTimelineCounter(row, f.song->live.param_backup.getPreferablyWithClip(*row, nullptr));
+		view.setActiveModControllableWithoutTimelineCounter(row, deluge::bridge::held_params(*row, nullptr));
 		const ui::controls::KnobFocus want{.owner = ui::controls::SoundFocus{.slot = {project::SlotAddress::Kind::OUTPUT, *row->id()}}};
 		expect(focus().owner).to_equal(want.owner);
 		view.releaseActiveModControllable();
@@ -485,12 +486,12 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		ParamManagerForTimeline params;
 		auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 		synth->setupAsDefaultSynth(&params);
-		f.song->live.param_backup.backUp(*synth, nullptr, &params, true);
+		deluge::bridge::hold_params(*synth, nullptr, &params, true);
 		f.song->addOutput(synth);
 		const spec::SongFixture row{.song = f.song, .clip = nullptr, .instrument = synth};
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*synth->id()}, 0);
 		view.setActiveModControllableWithoutTimelineCounter(synth,
-		                                                    f.song->live.param_backup.getPreferablyWithClip(*synth, nullptr));
+		                                                    deluge::bridge::held_params(*synth, nullptr));
 		const std::optional<int32_t> before = panOn(row, std::nullopt);
 		deluge::gui::ui::root_knobs::turn(0, 7);
 		expect(before.has_value()).to_be_true();
@@ -570,7 +571,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		ParamManagerForTimeline params;
 		auto* row = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 		row->setupAsDefaultSynth(&params);
-		f.song->live.param_backup.backUp(*row, nullptr, &params, true);
+		deluge::bridge::hold_params(*row, nullptr, &params, true);
 		f.song->addOutput(row);
 		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
 		arrangerView.yPressedEffective = 2;
@@ -997,7 +998,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 			    *f.song,
 			    {.owner = project::OwnerId::instrument(*f.instrument->id()),
 			     .space = project::ParamSpace::ENGINE,
-			     .id = deluge::bridge::paramIdOf(params::Kind::PATCHED, id),
+			     .id = deluge::bridge::paramIdOf(params::Kind::Patched, id),
 			     .clip_id = f.clip->id()},
 			    memory);
 			expect(stack).not_().to_be_null("the param's stack");

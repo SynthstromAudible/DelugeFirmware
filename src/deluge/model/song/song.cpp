@@ -37,9 +37,11 @@
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
+#include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/new_colour.h"
 #include "model/clip/note_regrouper.h"
 #include "model/drum/midi_drum.h"
 #include "model/drum/non_audio_drum.h"
@@ -64,14 +66,13 @@
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_reads.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/sample/sample_recorder.h"
-#include "model/scale/preset_scales.h"
-#include "model/scale/scale_change.h"
-#include "model/scale/utils.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/note_spelling.h"
@@ -82,7 +83,10 @@
 #include "modulation/params/staged_repeat.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "modulation/sidechain/sidechain.h"
+#include "music/preset_scales.h"
+#include "music/scale_change.h"
 #include "music/scale_changes.h"
+#include "music/utils.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
@@ -91,6 +95,8 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/players/player_commands.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
@@ -106,6 +112,7 @@
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
+#include "util/colour_seed.h"
 #include "util/etl_string.h"
 #include "util/lookuptables/lookuptables.h"
 #include "util/notify.h"
@@ -122,6 +129,13 @@
 #include <type_traits>
 
 extern "C" {}
+
+extern "C" void deluge_seed_colours(uint32_t seed) {
+	deluge::pin_colour_seed(seed);
+	if (currentSong != nullptr) {
+		currentSong->set_colour_seed(seed);
+	}
+}
 
 namespace params = deluge::modulation::params;
 
@@ -202,6 +216,7 @@ Song::Song() {
 	g_retiredPendingAtLastConstruction.store(static_cast<int32_t>(AudioEngine::retiredPending()),
 	                                         std::memory_order_relaxed);
 	arrangementClipsMayLackInstances = false;
+	colourSeed_ = deluge::initial_colour_seed();
 	project.transport.inside_world_tick_magnitude = FlashStorage::defaultMagnitude;
 	project.transport.inside_world_tick_magnitude_offset_from_bpm = 0;
 	setSyncScalingClipRaw(nullptr);
@@ -225,7 +240,7 @@ Song::Song() {
 
 	runtimeView.fillModeActive = false;
 
-	project.scale.key.modeNotes = presetScaleNotes[MAJOR_SCALE];
+	project.scale.key.modeNotes = deluge::music::presetScaleNotes[deluge::music::MAJOR_SCALE];
 	project.scale.disabled_preset_scales = FlashStorage::defaultDisabledPresetScales;
 
 	project.groove.swing_amount = 0;
@@ -319,11 +334,12 @@ int32_t Song::retiredPendingAtLastConstruction() {
 
 Song::~Song() {
 	deluge::modulation::forgetRecordEvents(*this);
-	live.drum_hibernation.let_go_all(*this);         // nothing can re-add their rows now
-	live.unlisted_clips.let_go_all(*this);           // nor any clip under its id
-	deluge::channel::free_pending_made_clips(*this); // nor a take's clip the render made since the last commit
-	deluge::channel::forget_recording_starts();      // nor a recording begun whose undo it will not hold
-	deluge::channel::forget_dropped_clips();         // nor a discard of a clip it frees with itself
+	live.drum_hibernation.let_go_all(*this);             // nothing can re-add their rows now
+	live.unlisted_clips.let_go_all(*this);               // nor any clip under its id
+	deluge::channel::free_pending_made_clips(*this);     // nor a take's clip the render made since the last commit
+	deluge::channel::forget_recording_starts();          // nor a recording begun whose undo it will not hold
+	deluge::channel::forget_recording_changes_of(*this); // nor what a take of it changed
+	deluge::channel::forget_dropped_clips();             // nor a discard of a clip it frees with itself
 	if (currentSong == this || anySoundRegistered(live.media.first_output)
 	    || anySoundRegistered(live.media.first_hibernating_instrument)) {
 		g_songsDestroyedWhileReachable.fetch_add(1, std::memory_order_relaxed);
@@ -367,7 +383,7 @@ Song::~Song() {
 namespace {
 // Relocate a ParamSet's read-populated own DOM store into the project tree `dest`, then re-bind the engine set to the
 // tree copy. initParams and the DOM-first read already put the authoritative scalar and nodes in the own store, so
-// this moves them into the tree with no engine-to-store copy (unlike toDocParamSet, which reads the engine cursor for
+// this moves them into the tree with no engine-to-store copy (unlike toDocParamSet, which reads what plays for
 // current_value): the engine is never the source of the persisted scalar. The set's kind picks its store in `mgr`.
 void relocateParamStoreToTree(ParamSet* set, deluge::project::DocParamManager& mgr) {
 	std::optional<deluge::project::DocParamSet>& dest = *deluge::bridge::storeFor(mgr, set->getParamKind());
@@ -386,6 +402,7 @@ void Song::setupDefault() {
 	runtimeView.inClipMinderViewOnLoad = true;
 
 	seedRandom();
+	colourSeed_ = deluge::initial_colour_seed();
 
 	setBPM(FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_TEMPO), false);
 	project.groove.swing_amount = FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_SWING_AMOUNT) - 50;
@@ -393,14 +410,14 @@ void Song::setupDefault() {
 
 	// Do scale
 	project.scale.disabled_preset_scales = FlashStorage::defaultDisabledPresetScales;
-	ensureNotAllPresetScalesDisabled(project.scale.disabled_preset_scales);
-	Scale whichScale = flashStorageCodeToScale(FlashStorage::defaultScale);
-	if (whichScale == RANDOM_SCALE) {
+	deluge::music::ensureNotAllPresetScalesDisabled(project.scale.disabled_preset_scales);
+	deluge::music::Scale whichScale = deluge::music::flashStorageCodeToScale(FlashStorage::defaultScale);
+	if (whichScale == deluge::music::RANDOM_SCALE) {
 		do {
-			whichScale = static_cast<Scale>(random(LAST_PRESET_SCALE));
+			whichScale = static_cast<deluge::music::Scale>(random(deluge::music::LAST_PRESET_SCALE));
 		} while (project.scale.disabled_preset_scales[whichScale]);
 	}
-	else if (whichScale > LAST_PRESET_SCALE) {
+	else if (whichScale > deluge::music::LAST_PRESET_SCALE) {
 		// Both USER_SCALE and NO_SCALE, and any bogus values. Same handling for different reasons.
 		//
 		// - USER_SCALE isn't yet stored, so though you can set it as default, we can't
@@ -409,13 +426,13 @@ void Song::setupDefault() {
 		// - for NO_SCALE *song* still needs a scale.
 		//
 		// - bogus values just need ignoring
-		whichScale = MAJOR_SCALE;
+		whichScale = deluge::music::MAJOR_SCALE;
 	}
 
 	// Whichever scale we ended up with, make sure it's enabled.
 	project.scale.disabled_preset_scales[whichScale] = false;
 
-	project.scale.key.modeNotes = presetScaleNotes[whichScale];
+	project.scale.key.modeNotes = deluge::music::presetScaleNotes[whichScale];
 
 	thresholdRecordingMode = FlashStorage::defaultThresholdRecordingMode;
 }
@@ -467,29 +484,18 @@ void Song::deleteAllOutputs(Output** prevPointer) {
 }
 
 void Song::deleteAllBackedUpParamManagers() {
-	while (!live.param_backup.map.empty()) {
-		live.param_backup.map.erase(live.param_backup.map.begin());
-	}
-	while (!live.param_backup.pending.empty()) {
-		live.param_backup.pending.pop_front();
+	// The song is going: its clips may be gone already and its model goes whole, so only the sets owners hold for
+	// clips are let go here (the clipless sets go with their owners)
+	std::vector<deluge::bridge::ParamHolder> owners;
+	deluge::bridge::for_each_held(
+	    *this, [&](deluge::bridge::ParamHolder owner, uint32_t, ParamManager&) { owners.push_back(owner); });
+	for (deluge::bridge::ParamHolder owner : owners) {
+		deluge::bridge::held_of(owner)->clear();
 	}
 }
 
 void Song::deleteAllBackedUpParamManagersWithClips() {
-	for (auto it = live.param_backup.map.begin(); it != live.param_backup.map.end();) {
-		if (it->first.clip_id.has_value()) {
-			it = live.param_backup.map.erase(it);
-		}
-		else {
-			++it;
-		}
-	}
-	std::erase_if(live.param_backup.pending, [](const deluge::bridge::ParamBackup::Pending& entry) {
-		if (!entry.clip_id.has_value()) {
-			return false;
-		}
-		return true;
-	});
+	deluge::bridge::drop_clip_keyed_params(*this);
 }
 
 bool Song::completeBlankPreset(const deluge::storage::AcquireResult& acquired) {
@@ -613,7 +619,7 @@ void Song::transposeAllScaleModeClips(int32_t offset, bool chromatic, DetachedRo
 	int32_t yNoteOnBottomRow;
 
 	if (!chromatic) {
-		const MusicalKey oldKey = project.scale.key;
+		const deluge::music::MusicalKey oldKey = project.scale.key;
 		// The mode is rotated, then every note and the root shifted, so that accidentals keep their place beside their
 		// anchors; their markers are chosen against the key as it will be once shifted.
 		const deluge::music::InKeyTranspose inKey = deluge::music::in_key_transpose(oldKey.modeNotes, offset);
@@ -623,7 +629,7 @@ void Song::transposeAllScaleModeClips(int32_t offset, bool chromatic, DetachedRo
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
-		MusicalKey newKey = project.scale.key;
+		deluge::music::MusicalKey newKey = project.scale.key;
 		newKey.rootNote += semitones;
 
 		ClipArray* clipArray = &live.clips.session_clips;
@@ -696,8 +702,8 @@ bool Song::anyScaleModeClips() {
 	return false;
 }
 
-NoteSet Song::notesInScaleModeClips() {
-	NoteSet notes;
+deluge::music::NoteSet Song::notesInScaleModeClips() {
+	deluge::music::NoteSet notes;
 	for (InstrumentClip* instrumentClip : InstrumentClips::everywhere(this)) {
 		if (instrumentClip->isScaleModeClip()) {
 			instrumentClip->seeWhatNotesWithinOctaveArePresent(notes, project.scale.key);
@@ -706,8 +712,9 @@ NoteSet Song::notesInScaleModeClips() {
 	return notes;
 }
 
-NoteSet Song::anchorsInScaleModeClips(const MusicalKey& lineageKey, InstrumentClip* clipToSkip) {
-	NoteSet notes;
+deluge::music::NoteSet Song::anchorsInScaleModeClips(const deluge::music::MusicalKey& lineageKey,
+                                                     InstrumentClip* clipToSkip) {
+	deluge::music::NoteSet notes;
 	for (InstrumentClip* instrumentClip : InstrumentClips::everywhere(this)) {
 		if (instrumentClip != clipToSkip && instrumentClip->isScaleModeClip()) {
 			instrumentClip->seeWhatAnchorsWithinOctaveArePresent(notes, project.scale.key, lineageKey);
@@ -729,11 +736,11 @@ void Song::changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjust
 	// Setting the new root affects how anchorsInScaleModeClips() reads the notes, so it comes first. Accidentals
 	// (notes outside the old key) must not influence the new scale: they count as the old key's notes they hang off.
 	int32_t oldRootNote = project.scale.key.rootNote;
-	const MusicalKey oldKey = project.scale.key;
+	const deluge::music::MusicalKey oldKey = project.scale.key;
 	project.scale.key.rootNote = newRootNote;
 
 	int32_t oldNumModeNotes = project.scale.key.modeNotes.count();
-	NoteSet notesWithinOctavePresent = anchorsInScaleModeClips(oldKey, clipEnteringScaleMode);
+	deluge::music::NoteSet notesWithinOctavePresent = anchorsInScaleModeClips(oldKey, clipEnteringScaleMode);
 	if (clipEnteringScaleMode != nullptr) {
 		// A clip entering scale mode takes on the key: its notes outside it become accidentals rather than changing
 		// the scale. They are judged against the new root, the key the clip is entering.
@@ -744,7 +751,7 @@ void Song::changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjust
 	// We don't want to reuse "OTHER SCALE", we want the Deluge to guess a new scale. If the previous scale fits the
 	// notes present in the clips, go back to it. Entering scale mode keeps a user scale too.
 	bool previousScaleFits =
-	    (project.scale.key.getCurrentScale() < NUM_PRESET_SCALES || clipEnteringScaleMode != nullptr)
+	    (project.scale.key.getCurrentScale() < deluge::music::NUM_PRESET_SCALES || clipEnteringScaleMode != nullptr)
 	    && notesWithinOctavePresent.isSubsetOf(project.scale.key.modeNotes);
 	if (!previousScaleFits) {
 		project.scale.key.modeNotes = notesWithinOctavePresent.toImpliedScale();
@@ -790,7 +797,7 @@ void Song::rotateMusicalMode(int8_t change, int32_t pendingTranspose, DetachedRo
 
 /* Changes the musical mode of all scale mode clips, by
    supplying an array of deltas in semitones */
-Error Song::replaceMusicalMode(const ScaleChange& changes, bool affectMIDITranspose,
+Error Song::replaceMusicalMode(const deluge::music::ScaleChange& changes, bool affectMIDITranspose,
                                deluge::music::AccidentalHandling accidentalHandling, int32_t pendingTranspose,
                                DetachedRowsSink* sink) {
 
@@ -955,11 +962,11 @@ void Song::loadNextSong() {
 	songLoader.queueLoadNextSongIfAvailable(1);
 }
 
-// If action is NULL, that means this is being called as part of an undo, so don't do any extra stuff.
-// Currently mayReSyncClip is only set to false in a call that happens when we've just finished recording that Clip.
-void Song::setClipLength(Clip* clip, uint32_t newLength, Action* action, bool mayReSyncClip) {
+// The data part records into no undo step (a shortening's trims included); the runtime follows, resyncing the clip
+// unless mayReSyncClip is false.
+void Song::setClipLength(Clip* clip, uint32_t newLength, bool mayReSyncClip) {
 	const uint32_t oldLength = clip->loopLength();
-	set_clip_length_data(clip, newLength, action);
+	set_clip_length_data(clip, newLength, nullptr);
 	deluge::edits::runtime::clip_length_changed(*this, *clip, oldLength, mayReSyncClip);
 }
 
@@ -973,9 +980,6 @@ void Song::set_clip_length_data(Clip* clip, uint32_t new_length, Action* action)
 	else {
 		clip->setLoopLength(new_length);
 	}
-	if (action != nullptr) {
-		action->recordClipLengthChange(clip, static_cast<int32_t>(old_length)); // only that the length changed
-	}
 	if (new_length < old_length) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, this)->addTimelineCounter(clip);
@@ -983,7 +987,7 @@ void Song::set_clip_length_data(Clip* clip, uint32_t new_length, Action* action)
 	}
 }
 
-void Song::doubleClipLength(InstrumentClip* clip, Action* action) {
+void Song::doubleClipLength(InstrumentClip* clip) {
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStack =
@@ -993,8 +997,7 @@ void Song::doubleClipLength(InstrumentClip* clip, Action* action) {
 
 	uint32_t oldScale = getInputTickScale();
 
-	clip->increaseLengthWithRepeats(modelStack, oldLength << 1, IndependentNoteRowLengthIncrease::DOUBLE, false,
-	                                action);
+	clip->increaseLengthWithRepeats(modelStack, oldLength << 1, IndependentNoteRowLengthIncrease::DOUBLE, false);
 
 	if (clip == live.sync_scaling_clip) {
 		inputTickScalePotentiallyJustChanged(oldScale);
@@ -1362,7 +1365,7 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 	if (arrive) {
 		drum_arrived(*drum);
 	}
-	live.param_backup.adopt(*drum); // its backups, made before it had its id here, go under its id now
+	deluge::bridge::bind_clipless(*this, drum); // its clipless set reads its (drum, none) lanes from here
 }
 
 bool Song::bind_drum_record(Drum& drum) {
@@ -1380,7 +1383,6 @@ bool Song::bind_drum_record(Drum& drum) {
 			static_cast<Sound&>(static_cast<SoundDrum&>(drum)).bindState(*state, record->instrument->routing);
 		}
 	}
-	live.param_backup.adopt(drum);
 	return true;
 }
 
@@ -1469,7 +1471,7 @@ void Song::adoptOutput(Output* output) {
 		deluge::bridge::recordArrivingOutput(*output, *this);
 	}
 	deluge::bridge::recordOutputChain(*output, *this); // a kit's or an audio track's effects are its record's too
-	live.param_backup.adopt(*output); // its backups, made before it had its id here, go under its id now
+	deluge::bridge::bind_clipless(*this, output);      // its clipless set reads its (output, none) lanes from here
 }
 
 // Drop an output's identity record on genuine destruction. Callers guard on currentSong && docOutput_
@@ -1956,8 +1958,7 @@ loadOutput:
 						reader.exitTag(paramTag);
 					}
 				}
-				// Each engine cursor takes the store's current value, and each param with nodes is marked automated, so
-				// the arranger plays it.
+				// Each param with nodes is marked automated, so the arranger plays it.
 				songUnpatched->projectFromStoreAfterRead(paramManager.getUnpatchedParamSetSummary());
 				reader.exitTag("songParams", true);
 			}
@@ -2050,7 +2051,7 @@ loadOutput:
 
 	// Bind each AudioClip's unpatched automation node storage to a DOM-owned store, like the song-global one below.
 	// Every edit and undo then operates on DOM-owned data and save reads it directly. The store lives on the
-	// heap-stable, never-relocating ParamSet, so it survives the clip through ParamBackup steal/restore. AudioClips
+	// heap-stable, never-relocating ParamSet, so it survives the clip. AudioClips
 	// carry a single unpatched set (a host chain's); instrument clips are bound further below.
 	for (ClipArray* clipArray : arrays) {
 		for (int32_t c = 0; c < std::ssize(*clipArray); c++) {
@@ -2067,9 +2068,9 @@ loadOutput:
 				}
 			}
 			// Relocate instrument-shared clip-level automation into the persistent tree, keyed by
-			// (instrument(output), clip), the persistent form of ParamBackup. Synth = unpatched + patched; kit
+			// (instrument(output), clip), the model's lanes for that clip. Synth = unpatched + patched; kit
 			// clip-level FX = unpatched only (a host chain's). Expression (MPE) is relocated too. Because
-			// stealParamCollectionsFrom moves only collection pointers, this external binding rides the ParamSet
+			// receive() moves only collection pointers, this external binding rides the ParamSet
 			// through every park / restore / clip-death re-key, so resolution survives all of it. MIDI CC stores stay
 			// inline until the per-clip binding below.
 			else if (thisClip->type == ClipType::INSTRUMENT && thisClip->output != nullptr
@@ -2099,6 +2100,7 @@ loadOutput:
 						// edits share it.
 						if (PatchCableSet* pcs = thisClip->paramManager.getPatchCableSet()) {
 							pcs->relocateDepthsInto(mgr.cable_depths);
+							pcs->relocateRecordsInto(mgr.cables);
 						}
 					}
 					// Relocate this manager's expression (MPE) automation into the tree at the same (instrument, clip)
@@ -2110,7 +2112,7 @@ loadOutput:
 					seedBendRangesFromEngine(*thisClip);
 					// Per-drum (NoteRow) automation for a kit clip, keyed (drum(drum id), clip). Each SoundDrum NoteRow
 					// holds its own manager (independent automation per (drum, clip) pair), parked as (SoundDrum, clip)
-					// in ParamBackup. The binding rides the ParamSet, as above.
+					// held for it. The binding rides the ParamSet, as above.
 					if (thisClip->output->type == OutputType::KIT) {
 						InstrumentClip* ic = static_cast<InstrumentClip*>(thisClip);
 						for (int32_t n = 0; n < std::ssize(ic->noteRows); n++) {
@@ -2138,6 +2140,7 @@ loadOutput:
 							// Per-drum cable depth lanes: the same (drum, clip) key.
 							if (PatchCableSet* dpcs = nr.paramManager.getPatchCableSet()) {
 								dpcs->relocateDepthsInto(dmgr.cable_depths);
+								dpcs->relocateRecordsInto(dmgr.cables);
 							}
 						}
 					}
@@ -2159,8 +2162,7 @@ loadOutput:
 			anyOutputsSoloingInArrangement = true;
 		}
 
-		if (thisOutput->loaded_instances.empty()
-		    && live.param_backup.getPreferablyWithClip(*thisOutput, nullptr) == nullptr
+		if (thisOutput->loaded_instances.empty() && deluge::bridge::held_params(*thisOutput, nullptr) == nullptr
 		    && thisOutput->type == OutputType::AUDIO) {
 			// This clip has no way to get a param manager, and no clips to help it out. Need to create a backup or
 			// things will go wrong later.
@@ -2169,7 +2171,7 @@ loadOutput:
 			paramManager.setupUnpatched();
 			deluge::model::initGlobalParams(&paramManager);
 
-			this->live.param_backup.backUp(*thisOutput, nullptr, &paramManager);
+			deluge::bridge::hold_params(*thisOutput, nullptr, &paramManager);
 		}
 
 		// Each instance the file held, its clip found by its index; one the file names wrongly is dropped
@@ -2301,7 +2303,7 @@ loadOutput:
 	// by now. bindMainParamSetDomStores binds unpatched (always) + patched (synth/drum only) and no-ops for MIDI/CV.
 	// For KIT clips the drum params live per-NoteRow, so bind each row's manager too (the kit clip-level manager is
 	// its unpatched-only global FX). ParamSets are heap-allocated, so their stores survive NoteRow relocation and
-	// ParamBackup steal.
+	// receive().
 	{
 		std::array<ClipArray*, 2> const instClipArrays{&live.clips.session_clips, &live.clips.arrangement_only_clips};
 		for (ClipArray* clipArray : instClipArrays) {
@@ -2330,9 +2332,9 @@ loadOutput:
 					// A MIDI_OUT clip manager holds a MIDIParamCollection (variable per-CC AutoParams) at
 					// summaries[0], not a ParamSet. Relocate its CC automation into the clip's per-clip tree store,
 					// keyed by Clip::id in project.clip_params like audio clips, because MIDI CC automation is
-					// per-clip (each InstrumentClip owns it; never instrument-shared, never in ParamBackup). doc()
-					// builds an OwnerId::clip(clip) / Kind::MIDI address for these. CV has no MIDIParamCollection and
-					// is skipped.
+					// per-clip (each InstrumentClip owns it; never instrument-shared, never held by an instrument).
+					// doc() builds an OwnerId::clip(clip) / Kind::MIDI address for these. CV has no MIDIParamCollection
+					// and is skipped.
 					if (thisClip->paramManager.containsAnyParamCollectionsIncludingExpression()) {
 						MIDIParamCollection* midi = thisClip->paramManager.getMIDIParamCollection();
 						// Clips always have a durable id (ctor-minted), so relocate keyed by it.
@@ -2602,9 +2604,9 @@ void Song::deleteSoundsWhichWontSound() {
 deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> outputBuffer,
                                                      deluge::dsp::Q<31>* reverbBuffer, int32_t sideChainHitPending) {
 
+	const deluge::players::ManagerReads songParams{paramManager}; // what plays: the song's track player
 	const deluge::dsp::Q<27> volumePostFX = live.master_channel.conversions().volume(
-	    paramManager.getUnpatchedParamSet()->getKnob(
-	        deluge::bridge::unpatchedIndex(deluge::host::chains::param::kVolume)),
+	    reads(songParams).knob(deluge::bridge::unpatchedIndex(deluge::host::chains::param::kVolume)),
 	    deluge::model::volume_from_knob);
 	// The outputs take the halved volume's word as their reverb adjust
 	const int32_t reverbAmountAdjust = halve_floor(volumePostFX).raw();
@@ -2657,14 +2659,8 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn
 	    && currentPlaybackMode == &arrangement) {
-		const bool result = params::kMaxNumUnpatchedParams > 32
-		                        ? paramManager.getUnpatchedParamSetSummary()->whichParamsAreInterpolating[0]
-		                              || paramManager.getUnpatchedParamSetSummary()->whichParamsAreInterpolating[1]
-		                        : paramManager.getUnpatchedParamSetSummary()->whichParamsAreInterpolating[0];
-		if (result) {
-			ModelStackWithThreeMainThings* modelStackWithThreeMainThings = addToModelStack(modelStack);
-			paramManager.tickSamples(outputBuffer.size(), modelStackWithThreeMainThings);
-		}
+		// The song's track player ticks its params
+		trackPlayer_.tick_samples(static_cast<int32_t>(outputBuffer.size()));
 	}
 	AudioEngine::logAction("done render");
 	return master;
@@ -3147,15 +3143,15 @@ void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(MIDICab
 	}
 }
 
-Scale Song::cycleThroughScales(DetachedRowsSink* sink) {
+deluge::music::Scale Song::cycleThroughScales(DetachedRowsSink* sink) {
 	auto startScale = project.scale.key.getCurrentScale();
 	auto currentScale = startScale;
 	auto newScale = currentScale;
 	// Try next scale until one works, or we've tried all.
 	// NUM_PRESET_SCALES stands for the user scale.
 	do {
-		newScale = static_cast<Scale>(mod(newScale + 1, NUM_PRESET_SCALES + 1));
-		if (newScale == USER_SCALE || !project.scale.disabled_preset_scales[newScale]) {
+		newScale = static_cast<deluge::music::Scale>(mod(newScale + 1, deluge::music::NUM_PRESET_SCALES + 1));
+		if (newScale == deluge::music::USER_SCALE || !project.scale.disabled_preset_scales[newScale]) {
 			currentScale = setScale(newScale, sink);
 		}
 	} while (newScale != currentScale && newScale != startScale);
@@ -3163,21 +3159,22 @@ Scale Song::cycleThroughScales(DetachedRowsSink* sink) {
 }
 
 /// Returns CUSTOM_SCALE_WITH_MORE_THAN_7_NOTES we can't use the newScale
-Scale Song::setScale(Scale newScale, DetachedRowsSink* sink) {
+deluge::music::Scale Song::setScale(deluge::music::Scale newScale, DetachedRowsSink* sink) {
 	// Make sure newScale is a legal one
-	if (0 <= newScale && newScale < NUM_PRESET_SCALES && setScaleNotes(presetScaleNotes[newScale], sink)) {
+	if (0 <= newScale && newScale < deluge::music::NUM_PRESET_SCALES
+	    && setScaleNotes(deluge::music::presetScaleNotes[newScale], sink)) {
 		return newScale;
 	}
-	else if (newScale == NUM_PRESET_SCALES && !project.scale.user_scale_notes.isEmpty()
+	else if (newScale == deluge::music::NUM_PRESET_SCALES && !project.scale.user_scale_notes.isEmpty()
 	         && setScaleNotes(project.scale.user_scale_notes, sink)) {
 		return newScale;
 	}
 	else {
-		return NO_SCALE;
+		return deluge::music::NO_SCALE;
 	}
 }
 
-bool Song::setScaleNotes(NoteSet newScaleNotes, DetachedRowsSink* sink) {
+bool Song::setScaleNotes(deluge::music::NoteSet newScaleNotes, DetachedRowsSink* sink) {
 	newScaleNotes.add(0); // ensure root
 
 	// Scales of up to 7 notes map every note by its degree letter, which never refuses: notes on a letter the new scale
@@ -3185,7 +3182,7 @@ bool Song::setScaleNotes(NoteSet newScaleNotes, DetachedRowsSink* sink) {
 	// its anchor, so accidentals do not alter the mapping.
 	const deluge::music::NotesInUse inUse{.anchors = anchorsInScaleModeClips(project.scale.key),
 	                                      .pitches = notesInScaleModeClips()};
-	const std::optional<ScaleChange> changes =
+	const std::optional<deluge::music::ScaleChange> changes =
 	    deluge::music::scale_change_to(project.scale.key, newScaleNotes, inUse, project.scale.scale_mapper);
 	if (!changes) {
 		return false;
@@ -4171,54 +4168,8 @@ void Song::setupPatchingForAllParamManagers() {
 }
 
 void Song::deleteBackedUpParamManagersForClip(Clip* clip) {
-
 	AudioEngine::logAction("Song::deleteBackedUpParamManagersForClip");
-
-	const uint32_t clipId = clip->id();
-	for (auto it = live.param_backup.map.begin(); it != live.param_backup.map.end();) {
-		if (it->first.clip_id != clipId) {
-			++it;
-			continue;
-		}
-
-		const deluge::project::OwnerId owner = it->first.owner;
-
-		auto itNull = live.param_backup.map.find({owner, std::nullopt});
-
-		// If a no-Clip backup already exists for this owner, replace its contents with this one's
-		if (itNull != live.param_backup.map.end()) {
-			itNull->second.destructAndForgetParamCollections();
-			itNull->second.stealParamCollectionsFrom(&it->second);
-			it = live.param_backup.map.erase(it);
-		}
-
-		// Otherwise, just re-key this entry to the null Clip. extract() re-links the node without moving the
-		// ParamManager, and the re-inserted entry sorts before the current position, so it won't be revisited.
-		else {
-			auto node = live.param_backup.map.extract(it++);
-			node.key().clip_id = std::nullopt;
-			live.param_backup.map.insert(std::move(node));
-		}
-	}
-	// An owner not yet adopted keeps its clip's backups pending: the same, by the owner itself.
-	auto& pending = live.param_backup.pending;
-	for (auto it = pending.begin(); it != pending.end();) {
-		if (it->clip_id != clipId) {
-			++it;
-			continue;
-		}
-		auto itNull = std::ranges::find_if(pending, [&](const deluge::bridge::ParamBackup::Pending& entry) {
-			return entry.owner.is(it->owner) && !entry.clip_id;
-		});
-		if (itNull != pending.end()) {
-			itNull->params.destructAndForgetParamCollections();
-			itNull->params.stealParamCollectionsFrom(&it->params);
-			it = pending.erase(it);
-		}
-		else {
-			(it++)->clip_id = std::nullopt;
-		}
-	}
+	deluge::bridge::clip_destroyed(*this, *clip); // each owner's lanes for it become the owner's clipless lanes
 }
 
 // TODO: should we also check whether any arranger clips active and playing in session mode? For next function
@@ -4520,7 +4471,7 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 		// Ok, back to the main task - if there's no activeClip...
 		else {
 			if (output->type == OutputType::SYNTH || output->type == OutputType::KIT) {
-				if (!live.param_backup.getPreferablyWithClip(*output, nullptr)) {
+				if (!deluge::bridge::held_params(*output, nullptr)) {
 #if ALPHA_OR_BETA_VERSION
 					deluge::base::notify::notice("E044");
 #endif
@@ -4541,8 +4492,8 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 			for (Drum* thisDrum : kit->drums()) {
 				if (thisDrum->type == DrumType::SOUND) {
 					SoundDrum* soundDrum = (SoundDrum*)thisDrum;
-					if (!live.param_backup.getPreferablyWithClip(soundDrum,
-					                                             NULL)) { // If no backedUpParamManager...
+					if (!deluge::bridge::held_params(soundDrum,
+					                                 NULL)) { // If no backedUpParamManager...
 						if (!findParamManagerForDrum(kit,
 						                             soundDrum)) { // If no ParamManager with a NoteRow somewhere...
 							FREEZE_WITH_ERROR("E102");
@@ -4701,7 +4652,7 @@ void Song::ensureAllInstrumentsHaveAClipOrBackedUpParamManager(char const* error
 		if (getClipWithOutput(thisOutput)) {}
 
 		else {
-			if (!live.param_backup.getPreferablyWithClip(*thisOutput, nullptr)) {
+			if (!deluge::bridge::has_params(*this, thisOutput)) {
 				FREEZE_WITH_ERROR(errorMessageNormal);
 			}
 		}
@@ -4721,7 +4672,7 @@ void Song::ensureAllInstrumentsHaveAClipOrBackedUpParamManager(char const* error
 		}
 
 		else {
-			if (!live.param_backup.getPreferablyWithClip(*thisInstrument, nullptr)) {
+			if (!deluge::bridge::has_params(*this, static_cast<Output*>(thisInstrument))) {
 				FREEZE_WITH_ERROR(errorMessageHibernating);
 			}
 		}
@@ -4873,7 +4824,7 @@ void Song::setParamsInAutomationMode(bool newState) {
 
 		// Back up the unautomated values
 		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
-			live.unautomated_param_values[p] = unpatchedParams->params[p].getCurrentValue();
+			live.unautomated_param_values[p] = deluge::players::shownValue(*unpatchedParams, p); // what plays
 		}
 	}
 
@@ -4883,7 +4834,9 @@ void Song::setParamsInAutomationMode(bool newState) {
 		// Restore the unautomated values, where automation is present
 		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
 			if (unpatchedParams->params[p].isAutomated(*unpatchedParams->docForParam(p))) {
-				unpatchedParams->params[p].setPlayed(live.unautomated_param_values[p]);
+				// where the song's player plays it, as an interaction write reaches it
+				deluge::players::postPlayed(*unpatchedParams, p, deluge::players::PlayerCommand::Kind::TEMPORARY,
+				                            live.unautomated_param_values[p]);
 			}
 		}
 	}
@@ -5300,7 +5253,7 @@ AudioOutput* Song::createNewAudioOutput(Output* replaceOutput) {
 
 	deluge::model::initAudioClipParams(&newParamManager);
 
-	live.param_backup.backUp(*newOutput, nullptr, &newParamManager, true);
+	deluge::bridge::hold_params(*newOutput, nullptr, &newParamManager, true);
 
 	if (replaceOutput) {
 		replaceOutputLowLevel(newOutput, replaceOutput);
@@ -6058,7 +6011,7 @@ Clip* Song::replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex)
 	deluge::bridge::applyPendingMappingOps(*this);                 // the render's writes land first
 	project.mappings.copy_clip_mute(oldClip->id(), newClip->id()); // the mute command it took
 	deluge::markMappingIndexStale();
-	newClip->setColourOffset(random(72));
+	newClip->setColourOffset(new_clip_colour(*this, *newClip));
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 	newClip->setOutput(modelStack->addTimelineCounter(newClip), newOutput);
@@ -6361,8 +6314,10 @@ ModelStackWithAutoParam* Song::getModelStackWithParam(ModelStackWithThreeMainThi
 void Song::updateBPMFromAutomation() {
 	// There seems to be a param manager bug where it occasionally reports unautomated params as 0 so just ignore
 	// that
-	int32_t currentTempo = currentSong->paramManager.getUnpatchedParamSet()->getValue(
-	    deluge::bridge::unpatchedIndex(deluge::host::chains::param::kTempo));
+	// What plays: the song's track player where it plays the song's params
+	const deluge::players::ManagerReads manager{currentSong->paramManager};
+	int32_t currentTempo =
+	    currentSong->reads(manager).unpatched(deluge::bridge::unpatchedIndex(deluge::host::chains::param::kTempo));
 	if (currentTempo && currentTempo != intBPM) {
 		setBPMInner((float)currentTempo / 100, false);
 		intBPM = currentTempo;

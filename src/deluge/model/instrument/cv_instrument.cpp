@@ -21,6 +21,7 @@
 #include "model/timeline_counter.h"
 #include "modulation/params/param_set.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/players/playing_value.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
 #include "storage/storage_manager.h"
 #include <cstring>
@@ -163,7 +164,7 @@ bool CVInstrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmC
 			ParamManager* paramManager = &modelStack->getTimelineCounter()->paramManager;
 			ExpressionParamSet* expressionParams = paramManager->getExpressionParamSet();
 			if (expressionParams) {
-				monophonicPitchBendValue = expressionParams->params[0].getCurrentValue();
+				monophonicPitchBendValue = deluge::players::shownValue(*expressionParams, 0); // what plays
 
 				cachedBendRanges[BEND_RANGE_MAIN] = expressionParams->bendRanges[BEND_RANGE_MAIN];
 				cachedBendRanges[BEND_RANGE_FINGER_LEVEL] = expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL];

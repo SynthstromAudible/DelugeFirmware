@@ -23,10 +23,10 @@
 #include "hid/display/display.h"
 #include "io/debug/log.h"
 #include "processing/engines/audio_engine.h"
+#include "serialization/release_version.h"
 #include "storage/cluster/cluster.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
-#include "util/firmware_version.h"
 #include <string.h>
 
 /*******************************************************************************

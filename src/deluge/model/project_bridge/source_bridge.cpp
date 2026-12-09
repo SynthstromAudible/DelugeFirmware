@@ -156,7 +156,7 @@ Error applyRanges(::Sound& sound, int32_t s, const std::vector<synth::SourceRang
 			holder.loopEndPos = ranges[i].zone.loop_end;
 			holder.transpose = ranges[i].tuning.transpose;
 			holder.setCents(ranges[i].tuning.cents);
-			if (zoneMoved && holder.audioFile != nullptr && sound.oscType(s) == OscType::SAMPLE) {
+			if (zoneMoved && holder.audioFile != nullptr && sound.oscType(s) == OscType::Sample) {
 				moved.push_back(&holder);
 			}
 		}
@@ -171,7 +171,7 @@ Error applyRanges(::Sound& sound, int32_t s, const std::vector<synth::SourceRang
 }
 
 Error applyDx7Patch(::Sound& sound, const deluge::instruments::classic::DxPatchState& patch) {
-	if (sound.getSynthMode() != SynthMode::DX7) {
+	if (sound.getSynthMode() != SynthMode::Dx7) {
 		return Error::UNSPECIFIED;
 	}
 	if (sound.dx7Patch.state() != patch && !sound.dx7Patch.assign(patch)) {

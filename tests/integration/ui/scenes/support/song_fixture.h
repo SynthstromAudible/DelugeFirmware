@@ -45,6 +45,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
@@ -253,7 +254,7 @@ inline T* add_drum(SongFixture& f) {
 		params.setupWithPatching();
 		Sound::initParams(&params);
 		drum->setupAsSample(&params);
-		f.song->live.param_backup.backUp(drum, f.clip, &params, true);
+		deluge::bridge::hold_params(drum, f.clip, &params, true);
 	}
 
 	kit->addDrum(drum);

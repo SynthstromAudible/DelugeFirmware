@@ -85,14 +85,14 @@ describe bind_dispatch("a sound target's value, range, choices, names and applic
 	it("shows a stored choice that no longer applies as a marked entry the menu cannot write", _ {
 		ModelFixture fixture;
 		deluge::instruments::classic::SoundState state = fixture.host.sound.states.at(kDrum.id);
-		deluge::test::set(state, "osc1/type", deluge::instruments::classic::to_string(OscType::INPUT_R));
+		deluge::test::set(state, "osc1/type", deluge::instruments::classic::to_string(OscType::InputR));
 		fixture.set_state(kDrum, state);
 		const auto shown = view(sound("osc1/type"), &fixture.song, at(kDrum), fixture.ports());
 		expect(shown->stale.has_value()).to_be_true();
 		expect(shown->value).to_equal(*shown->stale);
 		const auto names = names_of(fixture, "osc1/type", kDrum);
 		const auto* table = deluge::l10n::setting_names(deluge::plugin::kDelugeInstrument, "osc1/type");
-		const auto input_r = -static_cast<int64_t>(table->choices[static_cast<size_t>(OscType::INPUT_R)]);
+		const auto input_r = -static_cast<int64_t>(table->choices[static_cast<size_t>(OscType::InputR)]);
 		expect(names[static_cast<size_t>(*shown->stale)]).to_equal(input_r);
 		expect(request_for(sound("osc1/type"), &fixture.song, at(kDrum), fixture.ports(), *shown->stale).has_value())
 		    .to_be_false();
@@ -101,14 +101,14 @@ describe bind_dispatch("a sound target's value, range, choices, names and applic
 		const auto stored = deluge::plugin::from_menu(row_at("osc1/type"), next->menu_value);
 		expect(stored.has_value()).to_be_true();
 		if (stored.has_value()) {
-			expect(stored->first).not_().to_equal(static_cast<int32_t>(OscType::INPUT_R));
+			expect(stored->first).not_().to_equal(static_cast<int32_t>(OscType::InputR));
 		}
 	});
 
 	it("reads a stored value the menu never writes as legacy shows it", _ {
 		ModelFixture fixture;
 		deluge::instruments::classic::SoundState state = fixture.host.sound.states.at(kSynth.id);
-		deluge::test::set(state, "polyphonic", deluge::instruments::classic::to_string(deluge::instruments::classic::PolyphonyMode::POLY));
+		deluge::test::set(state, "polyphonic", deluge::instruments::classic::to_string(deluge::instruments::classic::PolyphonyMode::Poly));
 		deluge::test::set(state, "maxVoices", "20");
 		fixture.set_state(kSynth, state);
 		const auto shown = view(sound("maxVoices"), &fixture.song, at(kSynth), fixture.ports());
@@ -121,7 +121,7 @@ describe bind_dispatch("a sound target's value, range, choices, names and applic
 		deluge::test::set(state, "transpose", "-3");
 		deluge::test::set(state, "cents", "25");
 		deluge::test::set(state, "lfo1/syncLevel", "4");
-		deluge::test::set(state, "lfo1/syncType", std::to_string(std::to_underlying(deluge::plugin::SyncType::TRIPLET)));
+		deluge::test::set(state, "lfo1/syncType", std::to_string(std::to_underlying(deluge::plugin::SyncType::Triplet)));
 		fixture.set_state(kSynth, state);
 		const SlotReader reader{fixture.song, kSynth, fixture.host.sound};
 		expect(view(sound("transpose"), &fixture.song, at(kSynth), fixture.ports())->value).to_equal(-275);
@@ -132,10 +132,10 @@ describe bind_dispatch("a sound target's value, range, choices, names and applic
 	it("says a row does not apply where its conditions fail", _ {
 		ModelFixture fixture;
 		deluge::instruments::classic::SoundState state = fixture.host.sound.states.at(kSynth.id);
-		deluge::test::set(state, "polyphonic", deluge::instruments::classic::to_string(deluge::instruments::classic::PolyphonyMode::MONO));
+		deluge::test::set(state, "polyphonic", deluge::instruments::classic::to_string(deluge::instruments::classic::PolyphonyMode::Mono));
 		fixture.set_state(kSynth, state);
 		expect(view(sound("maxVoices"), &fixture.song, at(kSynth), fixture.ports())->applies).to_be_false();
-		deluge::test::set(state, "polyphonic", deluge::instruments::classic::to_string(deluge::instruments::classic::PolyphonyMode::POLY));
+		deluge::test::set(state, "polyphonic", deluge::instruments::classic::to_string(deluge::instruments::classic::PolyphonyMode::Poly));
 		fixture.set_state(kSynth, state);
 		expect(view(sound("maxVoices"), &fixture.song, at(kSynth), fixture.ports())->applies).to_be_true();
 	});
@@ -145,7 +145,7 @@ describe bind_dispatch("a sound target's value, range, choices, names and applic
 		ModelFixture fixture;
 		std::string unresolved;
 		for (const deluge::plugin::SettingInfo& row : deluge::instruments::classic::kSettings) {
-			if (row.kind == deluge::plugin::SettingKind::STRUCTURED || row.kind == deluge::plugin::SettingKind::TEXT) {
+			if (row.kind == deluge::plugin::SettingKind::Structured || row.kind == deluge::plugin::SettingKind::Text) {
 				continue;
 			}
 			if (!view(sound(row.path), &fixture.song, at(kSynth), fixture.ports())) {

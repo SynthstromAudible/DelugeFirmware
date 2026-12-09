@@ -59,9 +59,9 @@
 // whoever built the firmware.
 #include "io/debug/fault_pattern.h"
 #include "base/panic.h"
+#include "libdeluge/build_identity.h" // the commit, stamped into the crash dump
 #include "libdeluge/fault.h"
 #include <stddef.h>
-#include <version.h> // kCommitShort — stamped into the crash dump
 
 // io/debug/log.h is C++ (it pulls in <cstddef>) and this translation unit is C, so
 // declare the logger's C-linkage entry point directly rather than including it. Same
@@ -281,7 +281,7 @@ static FaultColour faultColour(DelugeCpuFault type) {
 
 	// Print first 4 byte of commit ID, in the fault type's colour
 	sendToPIC(1 + currentColumnPairIndex);
-	char const* commitShort = kCommitShort;
+	char const* commitShort = deluge_build_identity()->commit;
 	const FaultColour colour = faultColour(type);
 
 	uint8_t firstByte = (getHexCharValue(commitShort[0]) << 4) | getHexCharValue(commitShort[1]);
@@ -290,7 +290,7 @@ static FaultColour faultColour(DelugeCpuFault type) {
 	drawByte(secondByte, colour.r, colour.g, colour.b);
 
 #if ENABLE_TEXT_OUTPUT
-	D_PRINTLN("fault COMMIT: %s", kCommitShort);
+	D_PRINTLN("fault COMMIT: %s", commitShort);
 #endif
 
 	// Hand the transport to the board: push everything out and block until the wire is

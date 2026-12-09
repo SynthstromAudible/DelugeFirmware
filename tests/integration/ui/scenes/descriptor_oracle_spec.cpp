@@ -212,7 +212,7 @@ describe descriptor_oracle_applicability("Where each row's menu shows, against t
 		// main offered DX7 there (`osc::Type::mayUseDx`); the DX7 is a sound's engine, the synth mode's to choose.
 		const SettingInfo& row = *deluge::plugin::find_setting(deluge::instruments::classic::kSettings, "osc1/type");
 		const MenuContext& ctx = enter(Where::SYNTH);
-		const SettingContext whole_kit{.owner = Owner::KIT, .instrument = SettingContext::Instrument::KIT};
+		const SettingContext whole_kit{.owner = Owner::Kit, .instrument = SettingContext::Instrument::Kit};
 		expect(list_of(applicable(row, whole_kit, ctx, Where::SYNTH))).to_equal(std::string{"0,1,2,3,4,5,6,7,8,10,"});
 	});
 });

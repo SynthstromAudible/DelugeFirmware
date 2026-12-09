@@ -29,7 +29,7 @@
 
 using namespace deluge::dsp;
 
-// The spec's own float arithmetic rounds as written, as the kernels' does, so its twin built with the device's float
+// The spec's own float arithmetic rounds as written, as the kernels' does, so its twin built with unsafe-math float
 // flags (poly_unsafe_math_spec) compares the kernels against IEEE order. The headers above pin themselves.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
@@ -107,6 +107,47 @@ struct LevelLoopState : ResetToOne {
 static_assert(processor_kernel<LevelLoopState>);
 static_assert(!poly_kernel<LevelLoopState>);
 } // namespace quirk_test
+
+namespace mix_test {
+/// A two-input mixer with a leaky memory: y = a·ga + b·gb + 0.5·y. Poly must feed each lane both of its inputs.
+struct TestMix {
+	using value_type = f32;
+	using step_type = f32;
+
+	struct Settings {
+		f32 ga = 1.f;
+		f32 gb = 1.f;
+	};
+	template <class V>
+	struct CoefficientsT {
+		V ga{};
+		V gb{};
+		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
+		static constexpr auto fields = std::tuple{&CoefficientsT::ga, &CoefficientsT::gb};
+	};
+	using Coefficients = CoefficientsT<f32>;
+	template <class V>
+	struct StateT {
+		V y{};
+		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
+		static constexpr auto fields = std::tuple{&StateT::y};
+	};
+	using State = StateT<f32>;
+
+	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+		return {.ga = settings.ga, .gb = settings.gb};
+	}
+	template <class V>
+	[[nodiscard]] [[gnu::always_inline]] static V step(const CoefficientsT<V>& c, const EmptyBlock& /*b*/, StateT<V>& s,
+	                                                   std::type_identity_t<V> a, std::type_identity_t<V> b) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		s.y = (a * c.ga) + (b * c.gb) + (V{0.5f} * s.y);
+		return s.y;
+	}
+};
+static_assert(mixer_kernel<TestMix>);
+static_assert(poly_kernel<TestMix>);
+} // namespace mix_test
 
 namespace {
 
@@ -306,6 +347,62 @@ void expect_decay_equals_mono(auto& self, SettingsFor settings_for, std::size_t 
 	}
 }
 
+/// Runs three blocks of @p block samples through a Poly of TestMix and N Monos, each lane with its own gains and seeded
+/// inputs, and expects every unparked lane's output and state to equal its Mono's bit for bit, and a parked lane's
+/// output to stay unwritten.
+template <std::size_t N>
+void expect_mixer_lanes_equal_mono(auto& self, uint32_t seed, std::size_t block, std::size_t parked_lane = N) {
+	using K = mix_test::TestMix;
+	constexpr std::size_t kBlocks = 3;
+	constexpr f32 kUnwritten = 1234.5f;
+	fp::FlushToZero ftz;
+	Poly<K, N> poly;
+	std::array<Mono<K>, N> mono{};
+	std::array<std::vector<f32>, N> a{}, b{}, out{}, ref{};
+	std::mt19937 rng{seed};
+	std::uniform_real_distribution<f32> d{-1.f, 1.f};
+	for (std::size_t l = 0; l < N; ++l) {
+		const K::Settings settings{.ga = 0.25f * static_cast<f32>(l + 1), .gb = -0.5f + (0.3f * static_cast<f32>(l))};
+		poly.configure(l, settings);
+		mono[l].configure(settings);
+		a[l].resize(block * kBlocks);
+		b[l].resize(block * kBlocks);
+		for (std::size_t i = 0; i < a[l].size(); ++i) {
+			a[l][i] = d(rng);
+			b[l][i] = d(rng);
+		}
+		out[l].assign(a[l].size(), kUnwritten);
+		ref[l].resize(a[l].size());
+	}
+	if (parked_lane < N) {
+		poly.park(parked_lane);
+	}
+	for (std::size_t k = 0; k < kBlocks; ++k) {
+		std::array<fp::Signal, N> as{}, bs{};
+		std::array<fp::Buffer, N> os{};
+		for (std::size_t l = 0; l < N; ++l) {
+			as[l] = fp::Signal{a[l]}.subspan(k * block, block);
+			bs[l] = fp::Signal{b[l]}.subspan(k * block, block);
+			os[l] = fp::Buffer{out[l]}.subspan(k * block, block);
+			mono[l].render_block(as[l], bs[l], fp::Buffer{ref[l]}.subspan(k * block, block));
+		}
+		poly.render_block(as, bs, os);
+	}
+	for (std::size_t l = 0; l < N; ++l) {
+		if (l == parked_lane) {
+			for (const f32 x : out[l]) {
+				expect(x).to_equal(kUnwritten);
+			}
+			expect(same_bits(poly.state(l), K::State{})).to_be_true();
+			continue;
+		}
+		for (std::size_t i = 0; i < out[l].size(); ++i) {
+			expect(std::bit_cast<uint32_t>(out[l][i])).to_equal(std::bit_cast<uint32_t>(ref[l][i]));
+		}
+		expect(same_bits(poly.state(l), mono[l].state())).to_be_true();
+	}
+}
+
 template <std::size_t N>
 void poly_specs(auto& self) {
 	// clang-format off
@@ -432,6 +529,15 @@ void poly_specs(auto& self) {
 			    },
 			    block);
 		}
+	});
+	it("steps a mixer lane exactly as Mono, each lane with its own two inputs", _ {
+		expect_mixer_lanes_equal_mono<N>(self, 21, 128);
+		expect_mixer_lanes_equal_mono<N>(self, 22, 7);
+		expect_mixer_lanes_equal_mono<N>(self, 23, 0);
+	});
+	it("feeds a parked mixer lane zero and leaves its output unwritten", _ {
+		expect_mixer_lanes_equal_mono<N>(self, 24, 128, 1);
+		expect_mixer_lanes_equal_mono<N>(self, 25, 7, 0);
 	});
 	it("leaves the other lanes unchanged when one is parked", _ {
 		expect_lanes_equal_mono<fp::OnePole, N>(self,

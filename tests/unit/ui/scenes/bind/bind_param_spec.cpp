@@ -25,7 +25,7 @@ namespace {
 constexpr int32_t kMin = std::numeric_limits<int32_t>::min();
 constexpr int32_t kMax = std::numeric_limits<int32_t>::max();
 
-constexpr std::array<int32_t, 1> kFm{1}; // SynthMode::FM, as the "mode" row stores it
+constexpr std::array<int32_t, 1> kFm{1}; // SynthMode::Fm, as the "mode" row stores it
 constexpr std::array kOnFm{deluge::plugin::setting_is("mode", kFm)};
 constexpr std::array<int32_t, 1> kLpfOff{5}; // "Off" in the "lpfMode" row
 constexpr std::array kLpfOn{deluge::plugin::setting_is_not("lpfMode", kLpfOff)};
@@ -51,35 +51,35 @@ constexpr Target kChainLpfOn{.kind = Target::Kind::PARAM,
 
 const Addresses kOnSynth{.slot = kSynth, .clip = kSynthClip};
 const Addresses kOnKitRow{.slot = kDrum, .clip = kKitClip};
-const Addresses kOnKitFx{.chain = kKitChain, .chain_owner = ChainOwner::KIT, .clip = kKitClip};
-const Addresses kOnAudio{.chain = kAudioChain, .chain_owner = ChainOwner::AUDIO_TRACK, .clip = kAudioClip};
-const Addresses kOnSong{.chain = kMasterChain, .chain_owner = ChainOwner::SONG};
+const Addresses kOnKitFx{.chain = kKitChain, .chain_owner = ChainOwner::Kit, .clip = kKitClip};
+const Addresses kOnAudio{.chain = kAudioChain, .chain_owner = ChainOwner::AudioTrack, .clip = kAudioClip};
+const Addresses kOnSong{.chain = kMasterChain, .chain_owner = ChainOwner::Song};
 
 } // namespace
 
 // clang-format off
 describe bind_param("a param target", ${
 	it("converts each display's stored words and menu values as legacy's value scaling does", _ {
-		expect(menu_of(MappingKind::STANDARD, kMin)).to_equal(0);
-		expect(menu_of(MappingKind::STANDARD, 0)).to_equal(25);
-		expect(menu_of(MappingKind::STANDARD, kMax)).to_equal(50);
-		expect(stored_of(MappingKind::STANDARD, 0)).to_equal(kMin);
-		expect(stored_of(MappingKind::STANDARD, 25)).to_equal(-23);
-		expect(stored_of(MappingKind::STANDARD, 50)).to_equal(kMax);
-		expect(menu_of(MappingKind::UNIPOLAR, 0)).to_equal(0);
-		expect(menu_of(MappingKind::UNIPOLAR, kMax)).to_equal(50);
-		expect(stored_of(MappingKind::UNIPOLAR, 0)).to_equal(0);
-		expect(stored_of(MappingKind::UNIPOLAR, 25)).to_equal(1073741812);
-		expect(stored_of(MappingKind::UNIPOLAR, 50)).to_equal(kMax);
-		expect(menu_of(MappingKind::PAN, kMin)).to_equal(-25);
-		expect(menu_of(MappingKind::PAN, 0)).to_equal(0);
-		expect(menu_of(MappingKind::PAN, kMax)).to_equal(25);
-		expect(stored_of(MappingKind::PAN, -25)).to_equal(kMin);
-		expect(stored_of(MappingKind::PAN, 10)).to_equal(858993440);
-		expect(stored_of(MappingKind::PAN, 25)).to_equal(kMax);
-		expect(menu_range(MappingKind::STANDARD)).to_equal(std::pair{0, 50});
-		expect(menu_range(MappingKind::UNIPOLAR)).to_equal(std::pair{0, 50});
-		expect(menu_range(MappingKind::PAN)).to_equal(std::pair{-25, 25});
+		expect(menu_of(MappingKind::Standard, kMin)).to_equal(0);
+		expect(menu_of(MappingKind::Standard, 0)).to_equal(25);
+		expect(menu_of(MappingKind::Standard, kMax)).to_equal(50);
+		expect(stored_of(MappingKind::Standard, 0)).to_equal(kMin);
+		expect(stored_of(MappingKind::Standard, 25)).to_equal(-23);
+		expect(stored_of(MappingKind::Standard, 50)).to_equal(kMax);
+		expect(menu_of(MappingKind::Unipolar, 0)).to_equal(0);
+		expect(menu_of(MappingKind::Unipolar, kMax)).to_equal(50);
+		expect(stored_of(MappingKind::Unipolar, 0)).to_equal(0);
+		expect(stored_of(MappingKind::Unipolar, 25)).to_equal(1073741812);
+		expect(stored_of(MappingKind::Unipolar, 50)).to_equal(kMax);
+		expect(menu_of(MappingKind::Pan, kMin)).to_equal(-25);
+		expect(menu_of(MappingKind::Pan, 0)).to_equal(0);
+		expect(menu_of(MappingKind::Pan, kMax)).to_equal(25);
+		expect(stored_of(MappingKind::Pan, -25)).to_equal(kMin);
+		expect(stored_of(MappingKind::Pan, 10)).to_equal(858993440);
+		expect(stored_of(MappingKind::Pan, 25)).to_equal(kMax);
+		expect(menu_range(MappingKind::Standard)).to_equal(std::pair{0, 50});
+		expect(menu_range(MappingKind::Unipolar)).to_equal(std::pair{0, 50});
+		expect(menu_range(MappingKind::Pan)).to_equal(std::pair{-25, 25});
 	});
 
 	it("addresses the param on the owner each root names", _ {
@@ -171,10 +171,10 @@ describe bind_param("a param target", ${
 			const auto shown = view(t, &f.song, where, f.ports());
 			return shown.has_value() && shown->applies;
 		};
-		deluge::test::set(f.host.sound.states[kSynth.id], "mode", deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::SUBTRACTIVE));
+		deluge::test::set(f.host.sound.states[kSynth.id], "mode", deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::Subtractive));
 		expect(applies(kFmOnly, kOnSynth)).to_be_false();
 		expect(applies(kWithFm, kOnSynth)).to_be_false();
-		deluge::test::set(f.host.sound.states[kSynth.id], "mode", deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::FM));
+		deluge::test::set(f.host.sound.states[kSynth.id], "mode", deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::Fm));
 		expect(applies(kFmOnly, kOnSynth)).to_be_true();
 		expect(applies(kWithFm, kOnSynth)).to_be_true();
 		f.host.tracks.chains[FakeTrackFacts::chain_key(kKitChain)].filter.lpf_mode = deluge::effects::FilterMode::OFF;

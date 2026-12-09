@@ -28,14 +28,14 @@ constexpr uint8_t kParamBlinkFrequency = 10;
 /// @brief The widget's mark for the facts' mark.
 constexpr widgets::grid::ShortcutMark widget_mark(bind::ShortcutMark mark) {
 	switch (mark) {
-	case bind::ShortcutMark::ABSENT:
-		return widgets::grid::ShortcutMark::ABSENT;
-	case bind::ShortcutMark::PRESENT:
-		return widgets::grid::ShortcutMark::PRESENT;
-	case bind::ShortcutMark::AUTOMATED:
-		return widgets::grid::ShortcutMark::AUTOMATED;
+	case bind::ShortcutMark::Absent:
+		return widgets::grid::ShortcutMark::Absent;
+	case bind::ShortcutMark::Present:
+		return widgets::grid::ShortcutMark::Present;
+	case bind::ShortcutMark::Automated:
+		return widgets::grid::ShortcutMark::Automated;
 	}
-	return widgets::grid::ShortcutMark::ABSENT;
+	return widgets::grid::ShortcutMark::Absent;
 }
 
 static_assert(bind::kLaneColumns == widgets::grid::kOverviewColumns
@@ -53,7 +53,7 @@ views::grid::AutomationGrid::Overview AutomationScene::present_overview() const 
 	}
 	const bind::ShortcutMarks marks = f->overview(context_.owner);
 	// A MIDI clip's unautomated CCs show their gradient; the arrangement shows the song's own params, never a CC's.
-	const bool gradient = context_.owner.source == ParamSource::MIDI && context_.kind != ContextKind::ARRANGEMENT;
+	const bool gradient = context_.owner.source == ParamSource::Midi && context_.kind != ContextKind::Arrangement;
 	for (uint8_t x = 0; x < bind::kLaneColumns; ++x) {
 		for (uint8_t y = 0; y < bind::kShortcutRows; ++y) {
 			d.pads.marks[x][y] = widget_mark(marks[x][y]);
@@ -97,8 +97,8 @@ views::grid::AutomationGrid::Editor AutomationScene::present_editor() const {
 		}
 		d.columns[x] = widgets::grid::AutomationData{
 		    .knob_pos = column->display,
-		    .patch_cable = lane->shape == bind::LaneShape::CABLE_DEPTH,
-		    .bipolar = lane->shape != bind::LaneShape::UNIPOLAR,
+		    .patch_cable = lane->shape == bind::LaneShape::CableDepth,
+		    .bipolar = lane->shape != bind::LaneShape::Unipolar,
 		    .automated = lane->automated,
 		    .pad_selected = x == left || x == right,
 		};
@@ -136,13 +136,13 @@ views::grid::TrackSidebar AutomationScene::present_tracks() const {
 views::grid::AutomationGrid AutomationScene::present_grid() const {
 	views::grid::AutomationGrid d{.body = views::grid::AutomationGrid::Overview{},
 	                              .sidebar = views::grid::ClipSidebar{.macros = false, .cells = {}}};
-	if (mode() == Mode::PARAM) {
+	if (mode() == Mode::Param) {
 		d.body = present_editor();
 	}
 	else {
 		d.body = present_overview();
 	}
-	if (context_.caps().sidebar == SidebarKind::TRACKS) {
+	if (context_.caps().sidebar == SidebarKind::Tracks) {
 		d.sidebar = present_tracks();
 	}
 	return d;

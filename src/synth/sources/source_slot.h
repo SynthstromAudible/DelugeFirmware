@@ -87,7 +87,7 @@ public:
 	[[nodiscard]] SampleSource& sample() { return std::get<SampleSource>(ported_); }
 
 private:
-	/// Builds or keeps the oscillator for a SUBTRACTIVE or RINGMOD note of @p osc_type; else holds none.
+	/// Builds or keeps the oscillator for a Subtractive or Ringmod note of @p osc_type; else holds none.
 	void build_oscillator(OscType osc_type, bool engine_mode, uint32_t osc_retrigger_phase, bool reset_everything,
 	                      dsp::fixed::Cong& noise);
 

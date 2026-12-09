@@ -1,5 +1,5 @@
 // divide.h against the integer operators, which are exact on the host and on qemu. unsafe_math/ runs it again under
-// the device's float flags.
+// unsafe-math float flags.
 #include "base/divide.h"
 
 #include <array>

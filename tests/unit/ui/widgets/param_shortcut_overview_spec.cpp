@@ -38,26 +38,26 @@ constexpr RGB kBlack{};
 // clang-format off
 describe param_shortcut_overview_v("ui::widgets::grid param_shortcut_overview", $ {
 	it("colours an automated pad {130, 120, 130}, whether or not it names a CC", _ {
-		expect(shortcut_mark_colour(ShortcutMark::AUTOMATED, std::nullopt)).to_equal(RGB{.r = 130, .g = 120, .b = 130});
-		expect(shortcut_mark_colour(ShortcutMark::AUTOMATED, uint8_t{40})).to_equal(RGB{.r = 130, .g = 120, .b = 130});
+		expect(shortcut_mark_colour(ShortcutMark::Automated, std::nullopt)).to_equal(RGB{.r = 130, .g = 120, .b = 130});
+		expect(shortcut_mark_colour(ShortcutMark::Automated, uint8_t{40})).to_equal(RGB{.r = 130, .g = 120, .b = 130});
 	});
 
 	it("colours a present pad grey, and an absent one black even where it names a CC", _ {
-		expect(shortcut_mark_colour(ShortcutMark::PRESENT, std::nullopt)).to_equal(kMainGrey);
-		expect(shortcut_mark_colour(ShortcutMark::ABSENT, std::nullopt)).to_equal(kBlack);
-		expect(shortcut_mark_colour(ShortcutMark::ABSENT, uint8_t{40})).to_equal(kBlack);
+		expect(shortcut_mark_colour(ShortcutMark::Present, std::nullopt)).to_equal(kMainGrey);
+		expect(shortcut_mark_colour(ShortcutMark::Absent, std::nullopt)).to_equal(kBlack);
+		expect(shortcut_mark_colour(ShortcutMark::Absent, uint8_t{40})).to_equal(kBlack);
 	});
 
 	it("colours a present CC's pad at main's gradient, worked by hand", _ {
 		// o = cc * 51 / 119, rounded down: 0, 0, 1, 3, 25, 31, 50, 51
-		expect(shortcut_mark_colour(ShortcutMark::PRESENT, uint8_t{0})).to_equal(RGB{.r = 2, .g = 53, .b = 2});
-		expect(shortcut_mark_colour(ShortcutMark::PRESENT, uint8_t{2})).to_equal(RGB{.r = 2, .g = 53, .b = 2});
-		expect(shortcut_mark_colour(ShortcutMark::PRESENT, uint8_t{3})).to_equal(RGB{.r = 3, .g = 52, .b = 2});
-		expect(shortcut_mark_colour(ShortcutMark::PRESENT, uint8_t{7})).to_equal(RGB{.r = 5, .g = 50, .b = 2});
-		expect(shortcut_mark_colour(ShortcutMark::PRESENT, uint8_t{59})).to_equal(RGB{.r = 27, .g = 28, .b = 2});
-		expect(shortcut_mark_colour(ShortcutMark::PRESENT, uint8_t{74})).to_equal(RGB{.r = 33, .g = 22, .b = 2});
-		expect(shortcut_mark_colour(ShortcutMark::PRESENT, uint8_t{118})).to_equal(RGB{.r = 52, .g = 3, .b = 2});
-		expect(shortcut_mark_colour(ShortcutMark::PRESENT, uint8_t{119})).to_equal(RGB{.r = 53, .g = 2, .b = 2});
+		expect(shortcut_mark_colour(ShortcutMark::Present, uint8_t{0})).to_equal(RGB{.r = 2, .g = 53, .b = 2});
+		expect(shortcut_mark_colour(ShortcutMark::Present, uint8_t{2})).to_equal(RGB{.r = 2, .g = 53, .b = 2});
+		expect(shortcut_mark_colour(ShortcutMark::Present, uint8_t{3})).to_equal(RGB{.r = 3, .g = 52, .b = 2});
+		expect(shortcut_mark_colour(ShortcutMark::Present, uint8_t{7})).to_equal(RGB{.r = 5, .g = 50, .b = 2});
+		expect(shortcut_mark_colour(ShortcutMark::Present, uint8_t{59})).to_equal(RGB{.r = 27, .g = 28, .b = 2});
+		expect(shortcut_mark_colour(ShortcutMark::Present, uint8_t{74})).to_equal(RGB{.r = 33, .g = 22, .b = 2});
+		expect(shortcut_mark_colour(ShortcutMark::Present, uint8_t{118})).to_equal(RGB{.r = 52, .g = 3, .b = 2});
+		expect(shortcut_mark_colour(ShortcutMark::Present, uint8_t{119})).to_equal(RGB{.r = 53, .g = 2, .b = 2});
 	});
 
 	it("holds main's gradient for every real CC", _ {
@@ -67,20 +67,20 @@ describe param_shortcut_overview_v("ui::widgets::grid param_shortcut_overview", 
 	});
 
 	it("colours a present pad past the real CCs grey: pitch bend, aftertouch and Y", _ {
-		expect(shortcut_mark_colour(ShortcutMark::PRESENT, uint8_t{120})).to_equal(kMainGrey);
-		expect(shortcut_mark_colour(ShortcutMark::PRESENT, uint8_t{122})).to_equal(kMainGrey);
+		expect(shortcut_mark_colour(ShortcutMark::Present, uint8_t{120})).to_equal(kMainGrey);
+		expect(shortcut_mark_colour(ShortcutMark::Present, uint8_t{122})).to_equal(kMainGrey);
 	});
 
 	it("paints each main pad its mark's colour, column first, row 0 at the bottom", _ {
 		uitest::GridRig r;
 		ShortcutOverview d;
-		d.marks[8][7] = ShortcutMark::AUTOMATED;
-		d.marks[6][3] = ShortcutMark::PRESENT;
-		d.marks[0][0] = ShortcutMark::PRESENT;
+		d.marks[8][7] = ShortcutMark::Automated;
+		d.marks[6][3] = ShortcutMark::Present;
+		d.marks[0][0] = ShortcutMark::Present;
 		d.cc[0][0] = 0;
-		d.marks[15][7] = ShortcutMark::PRESENT;
+		d.marks[15][7] = ShortcutMark::Present;
 		d.cc[15][7] = 119;
-		d.marks[14][7] = ShortcutMark::PRESENT;
+		d.marks[14][7] = ShortcutMark::Present;
 		d.cc[14][7] = 120;
 		param_shortcut_overview(r.frame, d);
 		expect(r.grid.at(8, 7)).to_equal(RGB{.r = 130, .g = 120, .b = 130});

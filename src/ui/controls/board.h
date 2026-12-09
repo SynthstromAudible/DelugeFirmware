@@ -39,13 +39,13 @@ struct Board {
 
 /// @brief A physical control, numbered as the board numbers it.
 struct Physical {
-	enum class Kind : uint8_t { SECTION_BUTTON, SLOT_ENCODER, SLOT_PRESS } kind = Kind::SECTION_BUTTON;
+	enum class Kind : uint8_t { SectionButton, SlotEncoder, SlotPress } kind = Kind::SectionButton;
 	uint8_t index = 0;
 };
 
 /// @brief The logical control a physical one drives.
 struct Logical {
-	enum class Kind : uint8_t { SECTION, SLOT, SLOT_PRESS } kind = Kind::SECTION;
+	enum class Kind : uint8_t { Section, Slot, SlotPress } kind = Kind::Section;
 	uint8_t index = 0;
 };
 

@@ -22,6 +22,7 @@
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 #include "project/structure_codec.h"
 #include "storage/storage_manager.h"
@@ -396,6 +397,8 @@ describe knob_records("the knob records, by Edit", ${
 		MIDIParamCollection* second_ccs = second->paramManager.getMIDIParamCollection();
 		MIDIParam* plain = second_ccs->params.getOrCreateParamFromCC(75, 1234);
 		expect(plain).not_().to_be_null();
+		// The model's base: a collection bound to the project tree keeps its CCs' lanes there
+		second_ccs->docForParam(second_ccs->params.firstAtOrAfter(75))->current_value = 1234;
 		expect(second_ccs->params.getParamFromCC(74)).to_be_null();
 
 		const std::optional<int32_t> moved =
@@ -404,7 +407,7 @@ describe knob_records("the knob records, by Edit", ${
 		MIDIParam* after = second_ccs->params.getParamFromCC(75);
 		expect(after).not_().to_be_null();
 		if (after != nullptr) {
-			expect(after->param.getCurrentValue()).to_equal(1234);
+			expect(deluge::players::shownValue(*second_ccs, 75)).to_equal(1234); // the model's base, carried
 		}
 		expect(second_ccs->params.getParamFromCC(74)).to_be_null();
 		currentSong = before;

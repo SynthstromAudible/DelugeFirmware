@@ -260,8 +260,8 @@ Findings compare(const Case& c, const Node& node, const NodeException* exception
 	const deluge::ui::scenes::menu::MenuContext& ctx = enter(c.where, c.source);
 	const SettingInfo& row = row_of(c);
 	const SettingContext shown = context_of(c.where, c.family);
-	const bool listed_choice = row.kind == SettingKind::CHOICE
-	                           && deluge::plugin::mapping_of(row).kind == deluge::plugin::DisplayMappingKind::LINEAR;
+	const bool listed_choice = row.kind == SettingKind::Choice
+	                           && deluge::plugin::mapping_of(row).kind == deluge::plugin::DisplayMappingKind::Linear;
 	const std::vector<int32_t> choices = listed_choice ? applicable(row, shown, ctx, c.where) : std::vector<int32_t>{};
 
 	// The range. A named-only group's row is a plain field the menu lists or toggles by its own encoding, so its
@@ -795,8 +795,8 @@ describe descriptor_coherence_body("The scenes' menu tables against the setting 
 			}
 			const auto runtime = deluge::ui::scenes::spec::runtime_of(ref);
 			const deluge::plugin::ParamId id = deluge::bridge::paramIdOf(runtime.kind, runtime.index);
-			const bool global = runtime.kind == deluge::modulation::params::Kind::UNPATCHED_GLOBAL;
-			const bool arp = runtime.kind == deluge::modulation::params::Kind::ARP;
+			const bool global = runtime.kind == deluge::modulation::params::Kind::UnpatchedGlobal;
+			const bool arp = runtime.kind == deluge::modulation::params::Kind::Arp;
 			const std::span<const deluge::plugin::ParamInfo> table =
 			    arp      ? std::span<const deluge::plugin::ParamInfo>{deluge::arp::kParamInfos}
 			    : global ? std::span<const deluge::plugin::ParamInfo>{deluge::host::chains::kParams}
@@ -809,7 +809,7 @@ describe descriptor_coherence_body("The scenes' menu tables against the setting 
 			const deluge::l10n::ParamNameContext state{.lpf_mode = deluge::effects::FilterMode::SVF_NOTCH,
 			                                           .hpf_mode = deluge::effects::FilterMode::SVF_BAND};
 			const std::string table_name =
-			    arp ? std::string{deluge::l10n::param_name(deluge::plugin::ParamKind::ARP, id)}
+			    arp ? std::string{deluge::l10n::param_name(deluge::plugin::ParamKind::Arp, id)}
 			        : deluge::l10n::get(deluge::l10n::param_name(
 			              global ? plugin::kGlobalEffectable : plugin::kDelugeInstrument, id, state));
 			if (folded(node_text(node->title)) == folded(table_name)) {

@@ -29,6 +29,7 @@ class ModelStackWithThreeMainThings;
 
 class SoundInstrument final : public Sound, public MelodicInstrument {
 public:
+	ModelStackWithThreeMainThings* playerOwnerStack(void* memory, ParamManager* manager) override;
 	SoundInstrument();
 	bool writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song) override;
 	Error readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) override;
@@ -64,6 +65,7 @@ public:
 	void beenEdited(bool shouldMoveToEmptySlot = true) override;
 	int32_t doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) override;
 	void setupWithoutActiveClip(ModelStack* modelStack) override;
+	void bindPlayer() override;
 	[[nodiscard]] deluge::model::ReverbCandidate reverbCandidate(deluge::model::ReverbCandidate best) override;
 	ArpeggiatorBase* getArp() override;
 	char const* getXMLTag() override { return "sound"; }

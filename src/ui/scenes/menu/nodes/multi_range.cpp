@@ -162,7 +162,7 @@ size_t transpose_range_suffix(const MenuContext& ctx, int32_t source, std::span<
 	    ctx.ports.sound != nullptr && ctx.addresses.slot ? ctx.ports.sound->sound_state(*ctx.addresses.slot) : nullptr;
 	if (sound == nullptr
 	    || instruments::classic::source_type(*sound, static_cast<instruments::classic::SourceId>(source))
-	           != instruments::classic::OscType::SAMPLE) {
+	           != instruments::classic::OscType::Sample) {
 		return 0;
 	}
 	char* buf = out.data();

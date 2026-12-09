@@ -37,8 +37,8 @@ namespace deluge::synth::test::raw_matrix {
 	return synth::modified_depth(dsp::Q<30>::from_raw(depth), from, p).raw();
 }
 [[nodiscard]] inline int32_t final_value_exp(int32_t neutral, int32_t combination, int32_t p) {
-	return getFinalParameterValueExpWithDumbEnvelopeHack(dsp::Q<31>::from_raw(neutral),
-	                                                     dsp::Q<29>::from_raw(combination), p);
+	return final_parameter_value_exp_with_dumb_envelope_hack(dsp::Q<31>::from_raw(neutral),
+	                                                         dsp::Q<29>::from_raw(combination), p);
 }
 
 /// The raw words as format @p T: a case's presets (Q31) or depths (Q30) for a MatrixBlock.

@@ -16,7 +16,7 @@ namespace colours = deluge::gui::colours;
 namespace {
 
 int32_t display_lo(LaneShape s) {
-	return s == LaneShape::CABLE_DEPTH ? -128 : 0;
+	return s == LaneShape::CableDepth ? -128 : 0;
 }
 
 } // namespace
@@ -24,22 +24,22 @@ int32_t display_lo(LaneShape s) {
 // clang-format off
 describe value_scale_press("automation::ValueScale presses", ${
 	it("gives a single pad its row's value, the top 127 for a MIDI owner", _ {
-		expect(press_display(LaneShape::UNIPOLAR, {.y = 0}, false)).to_equal(0);
-		expect(press_display(LaneShape::UNIPOLAR, {.y = 3}, false)).to_equal(55);
-		expect(press_display(LaneShape::BIPOLAR, {.y = 7}, false)).to_equal(128);
-		expect(press_display(LaneShape::BIPOLAR, {.y = 7}, true)).to_equal(127);
-		expect(press_display(LaneShape::CABLE_DEPTH, {.y = 4}, false)).to_equal(30);
-		expect(press_display(LaneShape::CABLE_DEPTH, {.y = 0}, false)).to_equal(-128);
+		expect(press_display(LaneShape::Unipolar, {.y = 0}, false)).to_equal(0);
+		expect(press_display(LaneShape::Unipolar, {.y = 3}, false)).to_equal(55);
+		expect(press_display(LaneShape::Bipolar, {.y = 7}, false)).to_equal(128);
+		expect(press_display(LaneShape::Bipolar, {.y = 7}, true)).to_equal(127);
+		expect(press_display(LaneShape::CableDepth, {.y = 4}, false)).to_equal(30);
+		expect(press_display(LaneShape::CableDepth, {.y = 0}, false)).to_equal(-128);
 	});
 
 	it("gives a two-row press the mean of the lower minimum and the upper maximum, rounded down", _ {
-		expect(press_display(LaneShape::UNIPOLAR, {.y = 5, .held_y = 2}, false)).to_equal(64);  // (33 + 96) >> 1
-		expect(press_display(LaneShape::UNIPOLAR, {.y = 2, .held_y = 5}, false)).to_equal(64);  // either order
-		expect(press_display(LaneShape::CABLE_DEPTH, {.y = 1, .held_y = 0}, false)).to_equal(-97); // (-128 + -65) >> 1
+		expect(press_display(LaneShape::Unipolar, {.y = 5, .held_y = 2}, false)).to_equal(64);  // (33 + 96) >> 1
+		expect(press_display(LaneShape::Unipolar, {.y = 2, .held_y = 5}, false)).to_equal(64);  // either order
+		expect(press_display(LaneShape::CableDepth, {.y = 1, .held_y = 0}, false)).to_equal(-97); // (-128 + -65) >> 1
 	});
 
 	it("offsets every display position by 64 into a knob position", _ {
-		for (const auto shape : {LaneShape::UNIPOLAR, LaneShape::BIPOLAR, LaneShape::CABLE_DEPTH}) {
+		for (const auto shape : {LaneShape::Unipolar, LaneShape::Bipolar, LaneShape::CableDepth}) {
 			for (uint8_t y = 0; y < kRows; ++y) {
 				expect(press_knob(shape, {.y = y}, false)).to_equal(press_display(shape, {.y = y}, false) - 64);
 			}
@@ -49,33 +49,33 @@ describe value_scale_press("automation::ValueScale presses", ${
 
 describe value_scale_rows("automation::ValueScale rows lit", ${
 	it("lights nothing for a unipolar lane at 0, and from each row's minimum up", _ {
-		expect(row_lit(LaneShape::UNIPOLAR, 0, 0)).to_be_false();
-		expect(row_lit(LaneShape::UNIPOLAR, 16, 1)).to_be_false();
-		expect(row_lit(LaneShape::UNIPOLAR, 17, 1)).to_be_true();
+		expect(row_lit(LaneShape::Unipolar, 0, 0)).to_be_false();
+		expect(row_lit(LaneShape::Unipolar, 16, 1)).to_be_false();
+		expect(row_lit(LaneShape::Unipolar, 17, 1)).to_be_true();
 	});
 
 	it("lights a bipolar lane outward from 64 and nothing at it", _ {
 		for (uint8_t y = 0; y < kRows; ++y) {
-			expect(row_lit(LaneShape::BIPOLAR, 64, y)).to_be_false();
-			expect(row_lit(LaneShape::BIPOLAR, 128, y)).to_equal(y >= 4);
-			expect(row_lit(LaneShape::BIPOLAR, 0, y)).to_equal(y < 4);
+			expect(row_lit(LaneShape::Bipolar, 64, y)).to_be_false();
+			expect(row_lit(LaneShape::Bipolar, 128, y)).to_equal(y >= 4);
+			expect(row_lit(LaneShape::Bipolar, 0, y)).to_equal(y < 4);
 		}
-		expect(row_lit(LaneShape::BIPOLAR, 70, 4)).to_be_true();
-		expect(row_lit(LaneShape::BIPOLAR, 70, 5)).to_be_false();
+		expect(row_lit(LaneShape::Bipolar, 70, 4)).to_be_true();
+		expect(row_lit(LaneShape::Bipolar, 70, 5)).to_be_false();
 	});
 
 	it("lights a cable's depth outward from 0", _ {
-		expect(row_lit(LaneShape::CABLE_DEPTH, 0, 4)).to_be_false();
-		expect(row_lit(LaneShape::CABLE_DEPTH, 1, 4)).to_be_true();
-		expect(row_lit(LaneShape::CABLE_DEPTH, -1, 3)).to_be_true();
+		expect(row_lit(LaneShape::CableDepth, 0, 4)).to_be_false();
+		expect(row_lit(LaneShape::CableDepth, 1, 4)).to_be_true();
+		expect(row_lit(LaneShape::CableDepth, -1, 3)).to_be_true();
 	});
 
 	it("agrees with the automation bar for every shape, value and row", _ {
-		for (const auto shape : {LaneShape::UNIPOLAR, LaneShape::BIPOLAR, LaneShape::CABLE_DEPTH}) {
+		for (const auto shape : {LaneShape::Unipolar, LaneShape::Bipolar, LaneShape::CableDepth}) {
 			for (int32_t v = display_lo(shape); v <= 128; ++v) {
 				const grid::AutomationData d{.knob_pos = v,
-				                             .patch_cable = shape == LaneShape::CABLE_DEPTH,
-				                             .bipolar = shape != LaneShape::UNIPOLAR,
+				                             .patch_cable = shape == LaneShape::CableDepth,
+				                             .bipolar = shape != LaneShape::Unipolar,
 				                             .automated = true};
 				for (uint8_t y = 0; y < kRows; ++y) {
 					expect(row_lit(shape, v, y)).to_equal(grid::automation_colour(d, y) != colours::black);

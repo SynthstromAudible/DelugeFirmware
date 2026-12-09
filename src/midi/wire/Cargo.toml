@@ -1,0 +1,13 @@
+# The MIDI wire layer: DIN bytes and USB-MIDI 1.0 event packets to stamped Universal MIDI Packets, and back.
+# A plain `no_std` rlib with no dependencies and no allocation. Nothing in the firmware calls it yet (MIDI library
+# phase 2); phase 3 wires it into the board code.
+[package]
+name = "deluge_midi_wire"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "deluge_midi_wire"
+crate-type = ["rlib"]

@@ -445,7 +445,7 @@ struct CcPorts {
 	spec::RecordingAutomationEdits edits;
 	CcPorts() {
 		facts.owner = {.owner = deluge::project::OwnerId::clip(7),
-		               .source = deluge::ui::scenes::bind::ParamSource::MIDI};
+		               .source = deluge::ui::scenes::bind::ParamSource::Midi};
 	}
 	[[nodiscard]] MenuContext ctx(uint8_t cc) {
 		MenuContext out{};
@@ -597,7 +597,7 @@ describe rename_targets("scenes::rename target table", $ {
 		MenuContext no_clip = p.ctx(74);
 		no_clip.addresses.clip.reset();
 		expect(cc.can(no_clip)).to_be_false();
-		p.facts.owner.source = deluge::ui::scenes::bind::ParamSource::SOUND;
+		p.facts.owner.source = deluge::ui::scenes::bind::ParamSource::Sound;
 		expect(cc.can(p.ctx(74))).to_be_false();
 	});
 

@@ -27,7 +27,7 @@ std::vector<SoundRouting> routings() {
 std::vector<instrument::SoundState> sounds() {
 	instrument::SoundState fm = deluge::test::with(instrument::SoundState{}, "mode", "fm");
 	instrument::SoundState sample =
-	    deluge::test::with_kind(instrument::SoundState{}, instrument::SourceId::A, instrument::OscType::SAMPLE);
+	    deluge::test::with_kind(instrument::SoundState{}, instrument::SourceId::A, instrument::OscType::Sample);
 	return {instrument::SoundState{}, fm, sample};
 }
 

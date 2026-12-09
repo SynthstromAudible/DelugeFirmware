@@ -27,9 +27,9 @@ using namespace deluge::synth::test;
 describe synth_voice_spec_body("synth::Voice", ${
 	it("plays a virtual-analog note and releases it to silence", _{
 		auto rig = std::make_unique<Rig>();
-		const NoteSetup setup = note_setup(OscType::SAW);
-		const RenderConfig cfg = config(SynthMode::SUBTRACTIVE, OscType::SAW);
-		expect(rig->voice.note_on(setup, snapshot(SynthMode::SUBTRACTIVE), note(60), rig->clock(), 1, rig->noise)).to_be_true();
+		const NoteSetup setup = note_setup(OscType::Saw);
+		const RenderConfig cfg = config(SynthMode::Subtractive, OscType::Saw);
+		expect(rig->voice.note_on(setup, snapshot(SynthMode::Subtractive), note(60), rig->clock(), 1, rig->noise)).to_be_true();
 		int64_t peak = 0;
 		for (int32_t i = 0; i < 4; i++) {
 			render_block(*rig, setup, cfg, &peak);
@@ -41,9 +41,9 @@ describe synth_voice_spec_body("synth::Voice", ${
 
 	it("plays an FM note", _{
 		auto rig = std::make_unique<Rig>();
-		const NoteSetup setup = note_setup(OscType::SINE);
-		const RenderConfig cfg = config(SynthMode::FM, OscType::SINE);
-		expect(rig->voice.note_on(setup, snapshot(SynthMode::FM), note(60), rig->clock(), 1, rig->noise)).to_be_true();
+		const NoteSetup setup = note_setup(OscType::Sine);
+		const RenderConfig cfg = config(SynthMode::Fm, OscType::Sine);
+		expect(rig->voice.note_on(setup, snapshot(SynthMode::Fm), note(60), rig->clock(), 1, rig->noise)).to_be_true();
 		int64_t peak = 0;
 		for (int32_t i = 0; i < 4; i++) {
 			render_block(*rig, setup, cfg, &peak);
@@ -54,12 +54,12 @@ describe synth_voice_spec_body("synth::Voice", ${
 	// The FM modulator's pitch splits the note into an octave and a note within it, which indexes the frequency table
 	it("plays an FM note whose modulator is transposed far below the lowest note", _{
 		auto rig = std::make_unique<Rig>();
-		const NoteSetup setup = note_setup(OscType::SINE);
-		SoundConfig at_note_on = snapshot(SynthMode::FM);
+		const NoteSetup setup = note_setup(OscType::Sine);
+		SoundConfig at_note_on = snapshot(SynthMode::Fm);
 		at_note_on.voicing.transpose = -96;
 		at_note_on.engine.modulators[0].transpose = -96;
 		expect(rig->voice.note_on(setup, at_note_on, note(0), rig->clock(), 1, rig->noise)).to_be_true();
-		RenderConfig cfg = config(SynthMode::FM, OscType::SINE);
+		RenderConfig cfg = config(SynthMode::Fm, OscType::Sine);
 		cfg.sound.voicing.transpose = -96;
 		cfg.sound.engine.modulators[0].transpose = -96;
 		expect(render_block(*rig, setup, cfg)).to_be_true();
@@ -69,20 +69,20 @@ describe synth_voice_spec_body("synth::Voice", ${
 	it("glides from a note more than 120 semitones away", _{
 		for (const int32_t last : {0, 127}) {
 			auto rig = std::make_unique<Rig>();
-			NoteSetup setup = note_setup(OscType::SAW);
+			NoteSetup setup = note_setup(OscType::Saw);
 			setup.porta = true;
 			setup.last_note_code = last;
-			expect(rig->voice.note_on(setup, snapshot(SynthMode::SUBTRACTIVE), note(127 - last), rig->clock(), 1, rig->noise)).to_be_true();
-			expect(render_block(*rig, setup, config(SynthMode::SUBTRACTIVE, OscType::SAW))).to_be_true();
+			expect(rig->voice.note_on(setup, snapshot(SynthMode::Subtractive), note(127 - last), rig->clock(), 1, rig->noise)).to_be_true();
+			expect(render_block(*rig, setup, config(SynthMode::Subtractive, OscType::Saw))).to_be_true();
 		}
 	});
 
 	it("plays a sample through its port and releases a play-once sample before its end", _{
 		auto rig = std::make_unique<Rig>();
 		rig->samples[0][0] = FakeSamplePort{4000};
-		const NoteSetup setup = note_setup(OscType::SAMPLE);
-		const RenderConfig cfg = config(SynthMode::SUBTRACTIVE, OscType::SAMPLE);
-		expect(rig->voice.note_on(setup, snapshot(SynthMode::SUBTRACTIVE), note(60), rig->clock(), 1, rig->noise)).to_be_true();
+		const NoteSetup setup = note_setup(OscType::Sample);
+		const RenderConfig cfg = config(SynthMode::Subtractive, OscType::Sample);
+		expect(rig->voice.note_on(setup, snapshot(SynthMode::Subtractive), note(60), rig->clock(), 1, rig->noise)).to_be_true();
 		int64_t peak = 0;
 		int64_t loudest = 0;
 		bool released_before_end = false;
@@ -92,7 +92,7 @@ describe synth_voice_spec_body("synth::Voice", ${
 			}
 			loudest = std::max(loudest, peak);
 			released_before_end = released_before_end
-			    || (rig->voice.envelope(0).stage() >= Envelope::Stage::RELEASE
+			    || (rig->voice.envelope(0).stage() >= Envelope::Stage::Release
 			        && rig->samples[0][0].bytes_left_to_end() > 0);
 		}
 		expect(loudest).to_be_greater_than(int64_t{1} << 16);
@@ -102,20 +102,20 @@ describe synth_voice_spec_body("synth::Voice", ${
 	it("does not auto-release a sample whose loop end it still obeys", _{
 		auto rig = std::make_unique<Rig>();
 		rig->samples[0][0] = FakeSamplePort{4000};
-		const NoteSetup setup = note_setup(OscType::SAMPLE);
-		const RenderConfig cfg = config(SynthMode::SUBTRACTIVE, OscType::SAMPLE);
-		expect(rig->voice.note_on(setup, snapshot(SynthMode::SUBTRACTIVE), note(60), rig->clock(), 1, rig->noise)).to_be_true();
+		const NoteSetup setup = note_setup(OscType::Sample);
+		const RenderConfig cfg = config(SynthMode::Subtractive, OscType::Sample);
+		expect(rig->voice.note_on(setup, snapshot(SynthMode::Subtractive), note(60), rig->clock(), 1, rig->noise)).to_be_true();
 		for (int32_t i = 0; i < 20; i++) {
 			render_block(*rig, setup, cfg, nullptr, false);
 		}
-		expect(rig->voice.envelope(0).stage()).to_be_less_than(Envelope::Stage::RELEASE);
+		expect(rig->voice.envelope(0).stage()).to_be_less_than(Envelope::Stage::Release);
 	});
 
 	it("fast-releases to silence", _{
 		auto rig = std::make_unique<Rig>();
-		const NoteSetup setup = note_setup(OscType::SAW);
-		const RenderConfig cfg = config(SynthMode::SUBTRACTIVE, OscType::SAW);
-		expect(rig->voice.note_on(setup, snapshot(SynthMode::SUBTRACTIVE), note(60), rig->clock(), 1, rig->noise)).to_be_true();
+		const NoteSetup setup = note_setup(OscType::Saw);
+		const RenderConfig cfg = config(SynthMode::Subtractive, OscType::Saw);
+		expect(rig->voice.note_on(setup, snapshot(SynthMode::Subtractive), note(60), rig->clock(), 1, rig->noise)).to_be_true();
 		render_block(*rig, setup, cfg);
 		render_block(*rig, setup, cfg);
 		expect(rig->voice.do_fast_release(kSoftCullIncrement, rig->clock())).to_be_true();
@@ -124,19 +124,19 @@ describe synth_voice_spec_body("synth::Voice", ${
 
 	it("fails a ring-mod note whose second source cannot play", _{
 		auto rig = std::make_unique<Rig>();
-		NoteSetup setup = note_setup(OscType::SAW);
-		setup.sources[1] = {.osc_type = OscType::WAVETABLE, .ever_active = true, .playable = false};
-		expect(rig->voice.note_on(setup, snapshot(SynthMode::RINGMOD), note(60), rig->clock(), 1, rig->noise)).to_be_false();
+		NoteSetup setup = note_setup(OscType::Saw);
+		setup.sources[1] = {.osc_type = OscType::Wavetable, .ever_active = true, .playable = false};
+		expect(rig->voice.note_on(setup, snapshot(SynthMode::Ringmod), note(60), rig->clock(), 1, rig->noise)).to_be_false();
 	});
 
 	// The voice patches its params at note-on before its envelopes give their note-on levels, so its first render must
 	// patch from them, even where an envelope's level does not move in that render (an instant attack held at full)
 	it("patches from the envelopes' note-on levels on its first render, though they do not move", _{
 		auto rig = std::make_unique<Rig>();
-		NoteSetup setup = note_setup(OscType::SAW);
-		const std::array records{CableRecord{.source = PatchSource::ENVELOPE_1,
+		NoteSetup setup = note_setup(OscType::Saw);
+		const std::array records{CableRecord{.source = PatchSource::Envelope1,
 		                                     .target = CableTarget::param(params::LOCAL_OSC_A_PITCH_ADJUST),
-		                                     .polarity = CablePolarity::BIPOLAR}};
+		                                     .polarity = CablePolarity::Bipolar}};
 		RoutingBuild build;
 		compile_routing(records, std::bitset<kMaxCables>{1}, build);
 		std::vector<std::byte> storage(matrix::program_size(build) + alignof(matrix::MatrixProgram));
@@ -149,9 +149,9 @@ describe synth_voice_spec_body("synth::Voice", ${
 		setup.initial_patching.preset_values[params::LOCAL_ENV_1_ATTACK] = deluge::dsp::Q<31>::from_raw(kMin);
 		setup.initial_patching.preset_values[params::LOCAL_ENV_1_SUSTAIN] = deluge::dsp::Q<31>::from_raw(kMax);
 		setup.attack_is_zero[1] = true;
-		RenderConfig cfg = config(SynthMode::SUBTRACTIVE, OscType::SAW);
-		cfg.values.local_sources_patched_to_anything = 1U << util::to_underlying(PatchSource::ENVELOPE_1);
-		expect(rig->voice.note_on(setup, snapshot(SynthMode::SUBTRACTIVE), note(60), rig->clock(), 1, rig->noise)).to_be_true();
+		RenderConfig cfg = config(SynthMode::Subtractive, OscType::Saw);
+		cfg.values.local_sources_patched_to_anything = 1U << util::to_underlying(PatchSource::Envelope1);
+		expect(rig->voice.note_on(setup, snapshot(SynthMode::Subtractive), note(60), rig->clock(), 1, rig->noise)).to_be_true();
 		const int32_t at_note_on = rig->voice.param_final_values()[params::LOCAL_OSC_A_PITCH_ADJUST];
 		render_block(*rig, setup, cfg);
 		expect(rig->voice.param_final_values()[params::LOCAL_OSC_A_PITCH_ADJUST]).to_be_less_than(at_note_on);
@@ -159,18 +159,18 @@ describe synth_voice_spec_body("synth::Voice", ${
 
 	// A sound of AHD allows no note tails, so the note-off never reaches the envelope
 	it("ends a held note whose envelope turns AHD, though the sound then ignores its note-off", _{
-		for (const EnvelopeMode from : {EnvelopeMode::ADSR, EnvelopeMode::AR, EnvelopeMode::MPE}) {
+		for (const EnvelopeMode from : {EnvelopeMode::Adsr, EnvelopeMode::Ar, EnvelopeMode::Mpe}) {
 			auto rig = std::make_unique<Rig>();
-			const NoteSetup setup = note_setup(OscType::SAW);
-			RenderConfig cfg = config(SynthMode::SUBTRACTIVE, OscType::SAW);
+			const NoteSetup setup = note_setup(OscType::Saw);
+			RenderConfig cfg = config(SynthMode::Subtractive, OscType::Saw);
 			cfg.sound.envelopes[0].mode = from;
-			SoundConfig at_note_on = snapshot(SynthMode::SUBTRACTIVE);
+			SoundConfig at_note_on = snapshot(SynthMode::Subtractive);
 			at_note_on.envelopes[0].mode = from;
 			expect(rig->voice.note_on(setup, at_note_on, note(60), rig->clock(), 1, rig->noise)).to_be_true();
 			for (int32_t i = 0; i < 8; i++) {
 				render_block(*rig, setup, cfg);
 			}
-			cfg.sound.envelopes[0].mode = EnvelopeMode::AHD;
+			cfg.sound.envelopes[0].mode = EnvelopeMode::Ahd;
 			cfg.values.note_tails_allowed = false;
 			ReleaseInfo off = release(cfg);
 			off.note_tails_allowed = false;
@@ -182,12 +182,12 @@ describe synth_voice_spec_body("synth::Voice", ${
 
 	it("ranks a voice of a sound with more voices sooner in the cull order", _{
 		auto rig = std::make_unique<Rig>();
-		const NoteSetup setup = note_setup(OscType::SAW);
-		expect(rig->voice.note_on(setup, snapshot(SynthMode::SUBTRACTIVE), note(60), rig->clock(), 1, rig->noise)).to_be_true();
-		expect(rig->voice.priority_rating(VoicePriority::MEDIUM, 3))
-		    .to_be_greater_than(rig->voice.priority_rating(VoicePriority::MEDIUM, 1));
-		expect(rig->voice.priority_rating(VoicePriority::LOW, 1))
-		    .to_be_greater_than(rig->voice.priority_rating(VoicePriority::HIGH, 7));
+		const NoteSetup setup = note_setup(OscType::Saw);
+		expect(rig->voice.note_on(setup, snapshot(SynthMode::Subtractive), note(60), rig->clock(), 1, rig->noise)).to_be_true();
+		expect(rig->voice.priority_rating(VoicePriority::Medium, 3))
+		    .to_be_greater_than(rig->voice.priority_rating(VoicePriority::Medium, 1));
+		expect(rig->voice.priority_rating(VoicePriority::Low, 1))
+		    .to_be_greater_than(rig->voice.priority_rating(VoicePriority::High, 7));
 	});
 });
 // clang-format on

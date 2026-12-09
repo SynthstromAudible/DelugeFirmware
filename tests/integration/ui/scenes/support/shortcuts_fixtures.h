@@ -130,13 +130,12 @@ inline bool seed_blink_cables(const menu::MenuContext& ctx) {
 	}
 	seeded = true;
 	bool ok = true;
-	ok = seed_cable(ctx, CableTarget::depth_of(p::LOCAL_LPF_FREQ, PatchSource::ENVELOPE_1), 1000) && ok;
-	ok = seed_cable(ctx, CableTarget::depth_of(p::LOCAL_LPF_FREQ, PatchSource::ENVELOPE_3), 1000) && ok;
-	ok = seed_cable(ctx, CableTarget::depth_of(p::LOCAL_LPF_FREQ, PatchSource::LFO_GLOBAL_1), 900) && ok;
-	ok = seed_cable(ctx, CableTarget::depth_of(p::LOCAL_VOLUME, PatchSource::AFTERTOUCH), 800) && ok;
-	ok = seed_cable(ctx, CableTarget::depth_of(p::LOCAL_ENV_2_ATTACK, PatchSource::RANDOM), 700) && ok;
-	ok = seed_cable(ctx,
-	                CableTarget::depth_of_depth(p::LOCAL_LPF_FREQ, PatchSource::ENVELOPE_1, PatchSource::LFO_LOCAL_1),
+	ok = seed_cable(ctx, CableTarget::depth_of(p::LOCAL_LPF_FREQ, PatchSource::Envelope1), 1000) && ok;
+	ok = seed_cable(ctx, CableTarget::depth_of(p::LOCAL_LPF_FREQ, PatchSource::Envelope3), 1000) && ok;
+	ok = seed_cable(ctx, CableTarget::depth_of(p::LOCAL_LPF_FREQ, PatchSource::LfoGlobal1), 900) && ok;
+	ok = seed_cable(ctx, CableTarget::depth_of(p::LOCAL_VOLUME, PatchSource::Aftertouch), 800) && ok;
+	ok = seed_cable(ctx, CableTarget::depth_of(p::LOCAL_ENV_2_ATTACK, PatchSource::Random), 700) && ok;
+	ok = seed_cable(ctx, CableTarget::depth_of_depth(p::LOCAL_LPF_FREQ, PatchSource::Envelope1, PatchSource::LfoLocal1),
 	                600)
 	     && ok;
 	return ok;

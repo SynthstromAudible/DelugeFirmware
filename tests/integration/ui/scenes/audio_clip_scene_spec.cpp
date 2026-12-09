@@ -813,7 +813,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		Rig r;
 		r.reseed(Sentinel{});
 		r.f.clip->setName("TAKE");
-		ConsequenceAudioClipSetSample undo{r.f.clip};
+		ConsequenceAudioClipSetSample undo{*r.f.clip};
 		// What a clear does after recording that consequence (`AudioClip::clearSample`).
 		r.f.clip->setSampleFilePath("");
 		r.f.clip->setName("");

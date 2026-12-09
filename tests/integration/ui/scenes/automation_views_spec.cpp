@@ -211,7 +211,7 @@ void add_note(int32_t pos, int32_t length, int32_t velocity) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* const row = editor_row(memory);
 	(void)row->getNoteRow()->attemptNoteAdd(pos, length, velocity, project::kProbabilityValueCount, project::Iterance{},
-	                                        std::to_underlying(project::FillMode::OFF), row, nullptr);
+	                                        std::to_underlying(project::FillMode::OFF), row);
 }
 
 } // namespace
@@ -284,8 +284,8 @@ describe automation_views("scenes/automation the automation views against the le
 			const auto column = static_cast<int32_t>(x);
 			editor.columns[x] = wgrid::AutomationData{
 			    .knob_pos = lane->columns[x]->display,
-			    .patch_cable = lane->shape == bind::LaneShape::CABLE_DEPTH,
-			    .bipolar = lane->shape != bind::LaneShape::UNIPOLAR,
+			    .patch_cable = lane->shape == bind::LaneShape::CableDepth,
+			    .bipolar = lane->shape != bind::LaneShape::Unipolar,
 			    .automated = lane->automated,
 			    .pad_selected = automationView.padSelectionOn
 			                    && (column == automationView.leftPadSelectedX || column == automationView.rightPadSelectedX)};

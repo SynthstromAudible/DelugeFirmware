@@ -41,7 +41,7 @@ struct LaneColumn {
 
 /// @brief A lane over the 16 columns of a window.
 struct LaneFacts {
-	LaneShape shape = LaneShape::UNIPOLAR;
+	LaneShape shape = LaneShape::Unipolar;
 	bool automated = false;
 	bool midi_range = false;                                       ///< the owner sends MIDI
 	std::array<std::optional<LaneColumn>, kLaneColumns> columns{}; ///< none past the effective length

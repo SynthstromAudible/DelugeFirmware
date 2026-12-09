@@ -37,6 +37,7 @@
 #include "modulation/params/param_targets.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "plugin/types/param_mapping.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 #include "project/owner_plugin.h"
 #include "synth/modulation/cable.h"
@@ -148,24 +149,24 @@ bool automated(const bridge::LaneTarget& lane) {
 int32_t knob_of(const bridge::LaneTarget& lane, int32_t pos) {
 	alignas(::ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	::ModelStackWithAutoParam* const stack = bridge::stack_of(lane, memory);
-	const int32_t value = lane.auto_param->getValuePossiblyAtPos(pos, stack);
+	const int32_t value = players::valuePossiblyAtPos(*stack, pos);
 	return lane.collection->paramValueToKnobPos(value, stack);
 }
 
 /// The knob position a cable not held yet reads: a depth of zero.
-constexpr int32_t kAbsentCableKnob = plugin::to_knob(plugin::MappingKind::CABLE_DEPTH, 0);
+constexpr int32_t kAbsentCableKnob = plugin::to_knob(plugin::MappingKind::CableDepth, 0);
 
 /// The sound @p owner's params are a sound's of: a synth, or a kit row's sound drum; null for any other owner.
 ::Sound* sound_of(const LaneOwner& owner) {
 	if (currentSong == nullptr) {
 		return nullptr;
 	}
-	if (owner.source == ParamSource::SOUND) {
+	if (owner.source == ParamSource::Sound) {
 		::Output* const output = currentSong->outputForId(owner.owner.id);
 		return output != nullptr && output->type == OutputType::SYNTH ? &model::sound_of(model::owner_of(*output))
 		                                                              : nullptr;
 	}
-	if (owner.source == ParamSource::KIT_ROW && owner.owner.kind == OwnerId::Kind::DRUM) {
+	if (owner.source == ParamSource::KitRow && owner.owner.kind == OwnerId::Kind::DRUM) {
 		::Drum* const drum = currentSong->drumForId(owner.owner.id);
 		return drum != nullptr && drum->type == DrumType::SOUND ? &model::sound_of(model::owner_of(*drum)) : nullptr;
 	}
@@ -218,36 +219,36 @@ std::optional<uint8_t> midi_cc_on(uint8_t x, uint8_t y) {
 /// The param on pad (@p x, @p y) for @p owner, as the overview reads it and a press selects it.
 std::optional<ParamTarget> pad_param(const LaneOwner& owner, uint8_t x, uint8_t y) {
 	switch (owner.source) {
-	case ParamSource::SOUND:
-	case ParamSource::KIT_ROW: {
+	case ParamSource::Sound:
+	case ParamSource::KitRow: {
 		const ::Sound* const sound = sound_of(owner);
 		if (sound == nullptr) {
 			return std::nullopt;
 		}
 		if (const std::optional<ParamTarget>& cell = params::kSoundParamShortcuts[x][y]) {
-			if (owner.source == ParamSource::KIT_ROW && *cell == kPortamento) {
+			if (owner.source == ParamSource::KitRow && *cell == kPortamento) {
 				return std::nullopt;
 			}
 			return offered(*sound, *cell);
 		}
 		return params::expressionShortcut(x, y);
 	}
-	case ParamSource::KIT_AFFECT_ENTIRE:
-	case ParamSource::AUDIO_CLIP:
-	case ParamSource::SONG: {
+	case ParamSource::KitAffectEntire:
+	case ParamSource::AudioClip:
+	case ParamSource::Song: {
 		const std::optional<ParamTarget>& cell = params::kGlobalParamShortcuts[x][y];
-		if (!cell || (owner.source == ParamSource::SONG && song_overview_excludes(*cell))
-		    || (owner.source == ParamSource::AUDIO_CLIP && cell->space == ParamSpace::ARP)) {
+		if (!cell || (owner.source == ParamSource::Song && song_overview_excludes(*cell))
+		    || (owner.source == ParamSource::AudioClip && cell->space == ParamSpace::ARP)) {
 			return std::nullopt;
 		}
 		return cell;
 	}
-	case ParamSource::MIDI:
+	case ParamSource::Midi:
 		if (const std::optional<uint8_t> cc = midi_cc_on(x, y)) {
 			return project::midi_cc_param(*cc).target;
 		}
 		return std::nullopt;
-	case ParamSource::CV:
+	case ParamSource::Cv:
 		return params::expressionShortcut(x, y);
 	}
 	return std::nullopt;
@@ -286,9 +287,9 @@ public:
 		// A MIDI clip's pitch bend is its expression lane, which swings both ways.
 		const project::PluginParam param{.plugin = plugin_of(address), .target = lane_address(address).target()};
 		bind::LaneFacts out{
-		    .shape = bind::is_cable(param)     ? bind::LaneShape::CABLE_DEPTH
-		             : bind::is_bipolar(param) ? bind::LaneShape::BIPOLAR
-		                                       : bind::LaneShape::UNIPOLAR,
+		    .shape = bind::is_cable(param)     ? bind::LaneShape::CableDepth
+		             : bind::is_bipolar(param) ? bind::LaneShape::Bipolar
+		                                       : bind::LaneShape::Unipolar,
 		    .automated = lane && automated(*lane),
 		    .midi_range = midi_of(address.owner) != nullptr,
 		    .effective_length = effective_length(address, lane),
@@ -330,7 +331,7 @@ public:
 		}
 		int32_t x = kNoSelection;
 		int32_t y = kNoSelection;
-		if (owner.source == ParamSource::SONG) {
+		if (owner.source == ParamSource::Song) {
 			x = currentSong->lastSelectedParamShortcutX;
 			y = currentSong->lastSelectedParamShortcutY;
 		}
@@ -367,10 +368,10 @@ public:
 				}
 				const ParamAddress address = address_on(owner, *target);
 				if (const std::optional<bridge::LaneTarget> lane = lane_of(address)) {
-					marks[x][y] = automated(*lane) ? ShortcutMark::AUTOMATED : ShortcutMark::PRESENT;
+					marks[x][y] = automated(*lane) ? ShortcutMark::Automated : ShortcutMark::Present;
 				}
 				else if (awaits_cable(address)) {
-					marks[x][y] = ShortcutMark::PRESENT;
+					marks[x][y] = ShortcutMark::Present;
 				}
 			}
 		}
@@ -402,14 +403,14 @@ public:
 	[[nodiscard]] std::vector<ParamTarget> walk(const LaneOwner& owner) const override {
 		std::vector<ParamTarget> out;
 		switch (owner.source) {
-		case ParamSource::SOUND:
-		case ParamSource::KIT_ROW: {
+		case ParamSource::Sound:
+		case ParamSource::KitRow: {
 			const ::Sound* const sound = sound_of(owner);
 			if (sound == nullptr) {
 				break;
 			}
 			for (const ParamTarget& target : params::kSoundParamsForAutomation) {
-				if (owner.source == ParamSource::KIT_ROW && target == kPortamento) {
+				if (owner.source == ParamSource::KitRow && target == kPortamento) {
 					continue;
 				}
 				if (const std::optional<ParamTarget> playing = offered(*sound, target)) {
@@ -420,18 +421,18 @@ public:
 			out.insert(out.end(), cables.begin(), cables.end());
 			break;
 		}
-		case ParamSource::KIT_AFFECT_ENTIRE:
-		case ParamSource::AUDIO_CLIP:
-		case ParamSource::SONG:
+		case ParamSource::KitAffectEntire:
+		case ParamSource::AudioClip:
+		case ParamSource::Song:
 			for (const ParamTarget& target : params::kGlobalParamsForAutomation) {
-				if ((owner.source == ParamSource::SONG && song_walk_excludes(target))
-				    || (owner.source == ParamSource::AUDIO_CLIP && target.space == ParamSpace::ARP)) {
+				if ((owner.source == ParamSource::Song && song_walk_excludes(target))
+				    || (owner.source == ParamSource::AudioClip && target.space == ParamSpace::ARP)) {
 					continue;
 				}
 				out.push_back(target);
 			}
 			break;
-		case ParamSource::MIDI:
+		case ParamSource::Midi:
 			if (::MIDIInstrument* const midi = midi_of(owner.owner)) {
 				// The CCs the instrument offers, from the overview's entry on a right turn round to it again.
 				const int32_t first = midi->getNextSelectableCC(kNumCCExpression - 1, 1);
@@ -442,7 +443,7 @@ public:
 				} while (cc != first && std::ssize(out) < kNumCCExpression);
 			}
 			break;
-		case ParamSource::CV:
+		case ParamSource::Cv:
 			for (uint32_t dimension = 0; dimension < kNumExpressionDimensions; ++dimension) {
 				out.push_back({.space = ParamSpace::EXPRESSION, .id = plugin::ParamId{dimension}});
 			}
@@ -464,29 +465,29 @@ public:
 
 	[[nodiscard]] LaneOwner owner_of(std::optional<project::ClipAddress> clip, bool arrangement) const override {
 		if (arrangement || currentSong == nullptr) {
-			return {.owner = OwnerId::song(), .plugin = OwnerPlugin::GLOBAL_EFFECTABLE, .source = ParamSource::SONG};
+			return {.owner = OwnerId::song(), .plugin = OwnerPlugin::GLOBAL_EFFECTABLE, .source = ParamSource::Song};
 		}
 		::Clip* const at = clip ? currentSong->clipForId(clip->clip_id) : currentSong->getCurrentClip();
 		if (at == nullptr || at->output == nullptr) {
-			return {.owner = OwnerId::song(), .plugin = OwnerPlugin::GLOBAL_EFFECTABLE, .source = ParamSource::SONG};
+			return {.owner = OwnerId::song(), .plugin = OwnerPlugin::GLOBAL_EFFECTABLE, .source = ParamSource::Song};
 		}
 		::Output& output = *at->output;
 		if (at->type == ClipType::AUDIO) {
 			return {.owner = OwnerId::clip(at->id()),
 			        .plugin = OwnerPlugin::GLOBAL_EFFECTABLE,
-			        .source = ParamSource::AUDIO_CLIP};
+			        .source = ParamSource::AudioClip};
 		}
 		switch (output.type) {
 		case OutputType::MIDI_OUT:
-			return {.owner = OwnerId::clip(at->id()), .source = ParamSource::MIDI};
+			return {.owner = OwnerId::clip(at->id()), .source = ParamSource::Midi};
 		case OutputType::CV:
-			return {.owner = OwnerId::clip(at->id()), .source = ParamSource::CV};
+			return {.owner = OwnerId::clip(at->id()), .source = ParamSource::Cv};
 		default:
 			break;
 		}
 		if (!output.id()) {
 			// An output no song has adopted names no owner's lanes: an owner with no params here.
-			return {.owner = OwnerId::clip(at->id()), .clip_id = at->id(), .source = ParamSource::KIT_ROW};
+			return {.owner = OwnerId::clip(at->id()), .clip_id = at->id(), .source = ParamSource::KitRow};
 		}
 		const uint32_t output_id = *output.id();
 		switch (output.type) {
@@ -495,16 +496,16 @@ public:
 				return {.owner = OwnerId::instrument(output_id),
 				        .plugin = OwnerPlugin::GLOBAL_EFFECTABLE,
 				        .clip_id = at->id(),
-				        .source = ParamSource::KIT_AFFECT_ENTIRE};
+				        .source = ParamSource::KitAffectEntire};
 			}
 			const ::Drum* const drum = static_cast<::Kit&>(output).selected_drum();
 			const std::optional<uint32_t> drum_id = drum != nullptr ? drum->id() : std::nullopt;
 			return {.owner = drum_id ? OwnerId::drum(*drum_id) : OwnerId::instrument(output_id),
 			        .clip_id = at->id(),
-			        .source = ParamSource::KIT_ROW};
+			        .source = ParamSource::KitRow};
 		}
 		default:
-			return {.owner = OwnerId::instrument(output_id), .clip_id = at->id(), .source = ParamSource::SOUND};
+			return {.owner = OwnerId::instrument(output_id), .clip_id = at->id(), .source = ParamSource::Sound};
 		}
 	}
 
@@ -512,7 +513,7 @@ public:
 		if (currentSong == nullptr) {
 			return std::nullopt;
 		}
-		if (owner.source == ParamSource::SONG) {
+		if (owner.source == ParamSource::Song) {
 			return currentSong->selectedParam ? std::optional{currentSong->selectedParam->target} : std::nullopt;
 		}
 		const ::Clip* const clip = clip_of(owner);
@@ -612,11 +613,11 @@ private:
 	                                         ParamTarget target) {
 		const std::optional<ParamTarget>& global = params::kGlobalParamShortcuts[x][y];
 		switch (owner.source) {
-		case ParamSource::SONG:
+		case ParamSource::Song:
 			// Every global pad, the overview's left-out ones included: a song param selected another way (the menu
 			// over the arranger) blinks its pad, as main's getLastSelectedParamShortcut finds it.
 			return target.space == ParamSpace::ENGINE && global == target;
-		case ParamSource::MIDI:
+		case ParamSource::Midi:
 			return target.space == ParamSpace::MIDI_CC && midi_cc_on(x, y) == target.id.value;
 		default:
 			break;
@@ -637,10 +638,10 @@ private:
 class HostAutomationSelection final : public bind::AutomationSelection {
 public:
 	void select_param(const LaneOwner& owner, ParamTarget target, std::optional<bind::ShortcutPad> pad) override {
-		gui::ui::select_automation_param({.plugin = owner.plugin, .target = target}, owner.source != ParamSource::SONG);
+		gui::ui::select_automation_param({.plugin = owner.plugin, .target = target}, owner.source != ParamSource::Song);
 		// A MIDI clip names each lane by its CC, pitch bend, Y and aftertouch included, with the pad its overview
 		// shows it on, as a press there selects it.
-		if (owner.source == ParamSource::MIDI && target.space == ParamSpace::MIDI_CC) {
+		if (owner.source == ParamSource::Midi && target.space == ParamSpace::MIDI_CC) {
 			if (::Clip* const clip = clip_of(owner)) {
 				clip->selectedParam = project::PluginParam{.plugin = owner.plugin, .target = target};
 				const std::optional<bind::ShortcutPad> shown = automation_facts().shortcut_of(owner, target);
@@ -650,7 +651,7 @@ public:
 		}
 		// The pad it was pressed on is its shortcut's, which blinks while it is selected.
 		if (pad) {
-			if (owner.source == ParamSource::SONG && currentSong != nullptr) {
+			if (owner.source == ParamSource::Song && currentSong != nullptr) {
 				currentSong->lastSelectedParamShortcutX = pad->x;
 				currentSong->lastSelectedParamShortcutY = pad->y;
 			}
@@ -665,7 +666,7 @@ public:
 		if (currentSong == nullptr) {
 			return;
 		}
-		if (owner.source == ParamSource::SONG) {
+		if (owner.source == ParamSource::Song) {
 			currentSong->selectedParam.reset();
 			currentSong->lastSelectedParamShortcutX = kNoSelection;
 			currentSong->lastSelectedParamShortcutY = kNoSelection;
@@ -675,7 +676,7 @@ public:
 			clip->selectedParam.reset();
 			clip->lastSelectedParamShortcutX = kNoSelection;
 			clip->lastSelectedParamShortcutY = kNoSelection;
-			clip->lastSelectedPatchSource = PatchSource::NONE;
+			clip->lastSelectedPatchSource = PatchSource::None;
 			clip->lastSelectedParamArrayPosition = 0;
 		}
 		view.setKnobIndicatorLevels();

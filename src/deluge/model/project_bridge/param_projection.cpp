@@ -27,6 +27,7 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "processing/players/playing_value.h"
 #include <algorithm>
 #include <cstdint>
 
@@ -38,7 +39,7 @@ using namespace deluge::project;
 // storage.
 DocParamSet toDocParamSet(ParamSet& paramSet) {
 	// Owner-resolve each param's node store (docForParam) so a bound set serialises the DOM store's nodes. The
-	// scalar comes from the engine cursor here; the save path uses toDocParamSetFromStore (below) to read the
+	// scalar is what plays here; the save path uses toDocParamSetFromStore (below) to read the
 	// store's authoritative scalar instead.
 	DocParamSet doc;
 	doc.first = firstParamId(paramSet.getParamKind());
@@ -47,7 +48,7 @@ DocParamSet toDocParamSet(ParamSet& paramSet) {
 	// The doc holds its lanes in id order; p is the runtime's index
 	for (int32_t p = 0; p < numParams; p++) {
 		doc.params[*laneIndexOf(doc, paramSet.getParamKind(), p)] =
-		    toDocAutoParam(paramSet.params[p].played(), paramSet.docForParam(p)->nodes);
+		    toDocAutoParam(deluge::players::shownValue(paramSet, p), paramSet.docForParam(p)->nodes);
 	}
 	return doc;
 }
@@ -77,7 +78,7 @@ void fromDocParamSet(const DocParamSet& doc, ParamSet& paramSet) {
 		}
 		int32_t value = 0;
 		fromDocAutoParam(doc.params[*lane], value, paramSet.docForParam(p)->nodes);
-		paramSet.params[p].setPlayed(value);
+		paramSet.params[p].setBase(*paramSet.docForParam(p), value); // the base, which readers take
 	}
 }
 
@@ -89,7 +90,7 @@ using deluge::modulation::params::Kind;
 // first is projected here. The unpatched set's own `kind` is often still NONE (the owner sets UNPATCHED_SOUND/GLOBAL
 // later), so identify it positionally: present and neither of the others.
 bool isUnpatchedSetSlot(ParamCollection* c) {
-	return c != nullptr && c->getParamKind() != Kind::MIDI && c->getParamKind() != Kind::ARP;
+	return c != nullptr && c->getParamKind() != Kind::Midi && c->getParamKind() != Kind::Arp;
 }
 
 // Recompute a collection summary's automation flags from the live params after projection. The flags are
@@ -116,8 +117,8 @@ DocParamManager toDocParamManager(ParamManager& paramManager) {
 		*storeFor(doc, c->getParamKind()) = toDocParamSet(*static_cast<ParamSet*>(c));
 	}
 	if (ParamCollection* c = paramManager.summaries[1].paramCollection;
-	    c != nullptr && c->getParamKind() == Kind::PATCHED) {
-		*storeFor(doc, Kind::PATCHED) = toDocParamSet(*static_cast<ParamSet*>(c));
+	    c != nullptr && c->getParamKind() == Kind::Patched) {
+		*storeFor(doc, Kind::Patched) = toDocParamSet(*static_cast<ParamSet*>(c));
 	}
 	if (paramManager.getExpressionParamSetOffset() != 0) {
 		if (ExpressionParamSet* e = paramManager.getExpressionParamSet(); e != nullptr) {
@@ -129,7 +130,7 @@ DocParamManager toDocParamManager(ParamManager& paramManager) {
 	}
 	// Slot [2]: patch cables.
 	if (ParamCollection* c = paramManager.summaries[2].paramCollection;
-	    c != nullptr && c->getParamKind() == Kind::PATCH_CABLE) {
+	    c != nullptr && c->getParamKind() == Kind::PatchCable) {
 		doc.cable_depths = static_cast<PatchCableSet*>(c)->depthStore();
 	}
 	return doc;
@@ -138,14 +139,14 @@ DocParamManager toDocParamManager(ParamManager& paramManager) {
 DocParamManager toDocParamManagerFromStore(ParamManager& paramManager) {
 	// Patched/unpatched/expression scalars from the DOM store (toDocParamSetFromStore); the cable depths are the
 	// set's lanes either way. Used by the Sound save path so the persisted values come from the authoritative store,
-	// never the engine cursor.
+	// never what plays.
 	DocParamManager doc;
 	if (ParamCollection* c = paramManager.summaries[0].paramCollection; isUnpatchedSetSlot(c)) {
 		*storeFor(doc, c->getParamKind()) = toDocParamSetFromStore(*static_cast<ParamSet*>(c));
 	}
 	if (ParamCollection* c = paramManager.summaries[1].paramCollection;
-	    c != nullptr && c->getParamKind() == Kind::PATCHED) {
-		*storeFor(doc, Kind::PATCHED) = toDocParamSetFromStore(*static_cast<ParamSet*>(c));
+	    c != nullptr && c->getParamKind() == Kind::Patched) {
+		*storeFor(doc, Kind::Patched) = toDocParamSetFromStore(*static_cast<ParamSet*>(c));
 	}
 	if (paramManager.getExpressionParamSetOffset() != 0) {
 		if (ExpressionParamSet* e = paramManager.getExpressionParamSet(); e != nullptr) {
@@ -156,7 +157,7 @@ DocParamManager toDocParamManagerFromStore(ParamManager& paramManager) {
 		doc.arp = toDocParamSetFromStore(*arp);
 	}
 	if (ParamCollection* c = paramManager.summaries[2].paramCollection;
-	    c != nullptr && c->getParamKind() == Kind::PATCH_CABLE) {
+	    c != nullptr && c->getParamKind() == Kind::PatchCable) {
 		doc.cable_depths = static_cast<PatchCableSet*>(c)->depthStore();
 	}
 	return doc;
@@ -171,7 +172,7 @@ std::vector<DocMidiParam> toDocMidiParams(MIDIParamCollection& midi) {
 	for (int32_t i = 0; i < std::ssize(midi.params); i++) {
 		// Value and nodes both come from the CC's current store via docForParam (the bound tree entry when bound,
 		// where the read seeds current_value and runtime edits land, else the inline nodes_). Reading
-		// param.currentValue (the engine cursor) would make the engine the source of the scalar.
+		// what plays would make the players the source of the scalar.
 		deluge::project::DocAutoParam* d = midi.docForParam(i);
 		out.push_back(DocMidiParam{
 		    .cc = midi.params[i].cc,
@@ -189,9 +190,9 @@ void fromDocParamManager(const DocParamManager& doc, ParamManager& paramManager)
 			refreshAutomationFlags(set, paramManager.summaries[0]);
 		}
 	}
-	if (const std::optional<DocParamSet>& patched = *storeFor(doc, Kind::PATCHED)) {
+	if (const std::optional<DocParamSet>& patched = *storeFor(doc, Kind::Patched)) {
 		if (ParamCollection* c = paramManager.summaries[1].paramCollection;
-		    c != nullptr && c->getParamKind() == Kind::PATCHED) {
+		    c != nullptr && c->getParamKind() == Kind::Patched) {
 			ParamSet& set = *static_cast<ParamSet*>(c);
 			fromDocParamSet(*patched, set);
 			refreshAutomationFlags(set, paramManager.summaries[1]);
@@ -213,7 +214,7 @@ void fromDocParamManager(const DocParamManager& doc, ParamManager& paramManager)
 	}
 	// Cable depths: the topology is the instrument's records; the projection carries the depth lanes.
 	if (ParamCollection* c = paramManager.summaries[2].paramCollection;
-	    c != nullptr && c->getParamKind() == Kind::PATCH_CABLE) {
+	    c != nullptr && c->getParamKind() == Kind::PatchCable) {
 		PatchCableSet* pcs = static_cast<PatchCableSet*>(c);
 		for (int32_t i = 0; i < pcs->numPatchCables; i++) {
 			const deluge::plugin::ParamId id = cable_depth(pcs->patchCables[i].from, pcs->patchCables[i].destination);
@@ -221,21 +222,21 @@ void fromDocParamManager(const DocParamManager& doc, ParamManager& paramManager)
 				if (lane.depth == id) {
 					int32_t value = 0;
 					fromDocAutoParam(lane.amount, value, pcs->docForParam(i)->nodes);
-					pcs->patchCables[i].param.setPlayed(value);
+					pcs->patchCables[i].param.setBase(*pcs->docForParam(i), value); // the base, which readers take
 				}
 			}
 		}
 	}
 }
 
-bool setUnpatchedValueDomFirst(DocParamManager& store, int32_t p, int32_t value, AutoParam& engineParam) {
-	std::optional<DocParamSet>& unpatched = *storeFor(store, Kind::UNPATCHED_GLOBAL);
+bool setUnpatchedValueDomFirst(DocParamManager& store, int32_t p, int32_t value) {
+	std::optional<DocParamSet>& unpatched = *storeFor(store, Kind::UnpatchedGlobal);
 	if (!unpatched || p < 0 || p >= static_cast<int32_t>(unpatched->params.size())) {
 		return false;
 	}
-	// The base (params[p] is the runtime's index p: a global effectable's store keeps its lanes in runtime order) and
-	// what plays. Only the value changed, not the nodes, which the engine owner-resolves from this same store.
-	engineParam.setBase(unpatched->params[p], value);
+	// The base (params[p] is the runtime's index p: a global effectable's store keeps its lanes in runtime order). Only
+	// the value changed, not the nodes.
+	deluge::project::set_base(unpatched->params[p], value);
 	return true;
 }
 

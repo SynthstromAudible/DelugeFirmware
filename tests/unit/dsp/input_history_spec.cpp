@@ -83,7 +83,7 @@ bool ingests_as_the_buffer(InputChannel channel, pw::Signal signal, std::size_t 
 	RingPort port;
 	auto input = std::make_unique<deluge::synth::LiveInput<Frame>>(channel);
 	pw::PooledBuffer<ref::ReferenceInputBuffer> reference(channel);
-	const int channels = channel == InputChannel::STEREO ? 2 : 1;
+	const int channels = channel == InputChannel::Stereo ? 2 : 1;
 	uint32_t time = 0;
 	for (std::size_t b = 0; b < blocks; ++b) {
 		const int32_t* read_pos = ring.write(signal, time, block_length);
@@ -133,9 +133,9 @@ describe input_history("deluge::dsp::fixed::pitch_shift::InputHistory and deluge
 	it("ingests each channel as the input buffer did, for every block length", _ {
 		for (const std::size_t block : {std::size_t{1}, std::size_t{7}, std::size_t{128}, std::size_t{300}}) {
 			const std::size_t blocks = (3 * ps::kHistoryFrames) / block + 1; // past three laps of the ring
-			expect(ingests_as_the_buffer<Q<31>>(InputChannel::LEFT, pw::Signal::PERCUSSIVE, block, blocks)).to_be_true();
-			expect(ingests_as_the_buffer<Q<31>>(InputChannel::RIGHT, pw::Signal::SINE, block, blocks)).to_be_true();
-			expect(ingests_as_the_buffer<StereoSample>(InputChannel::STEREO, pw::Signal::PERCUSSIVE, block, blocks))
+			expect(ingests_as_the_buffer<Q<31>>(InputChannel::Left, pw::Signal::PERCUSSIVE, block, blocks)).to_be_true();
+			expect(ingests_as_the_buffer<Q<31>>(InputChannel::Right, pw::Signal::SINE, block, blocks)).to_be_true();
+			expect(ingests_as_the_buffer<StereoSample>(InputChannel::Stereo, pw::Signal::PERCUSSIVE, block, blocks))
 			    .to_be_true();
 		}
 	});
@@ -143,7 +143,7 @@ describe input_history("deluge::dsp::fixed::pitch_shift::InputHistory and deluge
 	it("ingests a block once however many voices ask, and starts over when blocks are missed", _ {
 		pw::InputRing ring;
 		RingPort port;
-		auto input = std::make_unique<deluge::synth::MonoLiveInput>(InputChannel::LEFT);
+		auto input = std::make_unique<deluge::synth::MonoLiveInput>(InputChannel::Left);
 		const int32_t* first = ring.write(pw::Signal::SAW, 0, 128);
 		port.at(0, first, ring.end());
 		input->ingest(128, port);

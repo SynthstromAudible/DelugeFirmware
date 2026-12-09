@@ -184,7 +184,7 @@ RulesPatcher::combine_cables_linear_for_range_param(const deluge::synth::RoutedD
 		// Special exception: If we're patching aftertouch to range. Normally, unlike other sources, aftertouch goes
 		// from 0 to 2147483647. This is because we want it to have no effect at its negative extreme, which isn't
 		// normally what we want. However, when patched to range, we do want this again, so "transpose" it here.
-		if (source == PatchSource::AFTERTOUCH) {
+		if (source == PatchSource::Aftertouch) {
 			source_value = (source_value - 1073741824) << 1;
 		}
 		else {

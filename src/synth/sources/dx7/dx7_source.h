@@ -55,7 +55,7 @@ public:
 	}
 
 	/// Renders this DX7 source's contribution into @c block.osc_buffer (the per-unison amplitude/stereo sum over the
-	/// port's FM block), reporting UNASSIGN once the FM voice has ended.
+	/// port's FM block), reporting Unassign once the FM voice has ended.
 	SourceRenderResult render(const SourceBlock& block) override;
 };
 

@@ -100,7 +100,7 @@ inline constexpr const Node* kPolyphonyChain[] = {&voice_count};
 inline constexpr deluge::ui::scenes::bind::Target kPolyphonic{.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,
                                                               .path = "polyphonic"};
 inline const Node* polyphony_chain(const MenuContext& ctx, const MenuState&) {
-	return bindings::stored(kPolyphonic, ctx) == static_cast<int32_t>(instruments::classic::PolyphonyMode::POLY)
+	return bindings::stored(kPolyphonic, ctx) == static_cast<int32_t>(instruments::classic::PolyphonyMode::Poly)
 	           ? &voice_count
 	           : nullptr;
 }

@@ -18,6 +18,7 @@
 #include "modulation/params/lane_snapshot.h"
 
 #include "memory/heaps.h"
+#include "modulation/patch/compiled_routing.h"
 
 #include <algorithm>
 #include <cstring>
@@ -29,6 +30,9 @@ namespace deluge::modulation {
 static_assert(std::is_trivially_copyable_v<project::ParamNode>);
 static_assert(sizeof(PublishedLane) % alignof(project::ParamNode) == 0);
 static_assert(sizeof(LaneSnapshot) % alignof(LaneSnapshot::Entry) == 0);
+static_assert(sizeof(LaneSnapshot::Entry) % alignof(LaneSnapshot::Base) == 0);
+static_assert(sizeof(LaneSnapshot::Base) % alignof(synth::CableRecord) == 0);
+static_assert(std::is_trivially_copyable_v<synth::CableRecord>);
 
 #if ALPHA_OR_BETA_VERSION
 std::atomic<uint32_t> publishedBytes{0};
@@ -43,8 +47,9 @@ size_t laneBytes(uint32_t count) {
 	return sizeof(PublishedLane) + (count * sizeof(project::ParamNode));
 }
 
-size_t snapshotBytes(uint32_t count) {
-	return sizeof(LaneSnapshot) + (count * sizeof(LaneSnapshot::Entry));
+size_t snapshotBytes(uint32_t count, uint32_t baseCount, uint32_t cableCount) {
+	return sizeof(LaneSnapshot) + (count * sizeof(LaneSnapshot::Entry)) + (baseCount * sizeof(LaneSnapshot::Base))
+	       + (cableCount * sizeof(synth::CableRecord));
 }
 
 void countBytes([[maybe_unused]] int64_t bytes) {
@@ -105,19 +110,52 @@ std::span<LaneSnapshot::Entry> LaneSnapshot::entriesToFill() {
 	return {reinterpret_cast<Entry*>(this + 1), count};
 }
 
-LaneSnapshot* LaneSnapshot::make(uint32_t count) {
-	void* memory = deluge::memory::alloc_sdram(snapshotBytes(count));
+std::span<const LaneSnapshot::Base> LaneSnapshot::bases() const {
+	return {reinterpret_cast<const Base*>(entries().data() + count), baseCount};
+}
+
+std::optional<int32_t> LaneSnapshot::base(int32_t key) const {
+	const std::span<const Base> all = bases();
+	auto it = std::ranges::lower_bound(all, key, {}, &Base::key);
+	return (it != all.end() && it->key == key) ? std::optional<int32_t>{it->value} : std::nullopt;
+}
+
+std::span<const synth::CableRecord> LaneSnapshot::cables() const {
+	return {reinterpret_cast<const synth::CableRecord*>(bases().data() + baseCount), cableCount};
+}
+
+std::span<LaneSnapshot::Base> LaneSnapshot::basesToFill() {
+	return {reinterpret_cast<Base*>(entriesToFill().data() + count), baseCount};
+}
+
+LaneSnapshot* LaneSnapshot::make(uint32_t count, uint32_t baseCount, CableStructure cables) {
+	const auto cableCount = static_cast<uint32_t>(cables.records.size());
+	const size_t bytes = snapshotBytes(count, baseCount, cableCount);
+	void* memory = deluge::memory::alloc_sdram(bytes);
 	if (memory == nullptr) {
 		return nullptr;
 	}
-	countBytes(static_cast<int64_t>(snapshotBytes(count)));
+	countBytes(static_cast<int64_t>(bytes));
 	auto* snapshot = new (memory) LaneSnapshot{};
 	snapshot->count = count;
+	snapshot->baseCount = baseCount;
+	snapshot->cableCount = cableCount;
+	if (cableCount != 0) {
+		std::ranges::copy(cables.records, const_cast<synth::CableRecord*>(snapshot->cables().data()));
+	}
+	snapshot->routing_ = cables.routing;
+	if (cables.routing != nullptr) {
+		cables.routing->hold();
+	}
 	return snapshot;
 }
 
 void LaneSnapshot::destroy(void* snapshot) {
-	countBytes(-static_cast<int64_t>(snapshotBytes(static_cast<LaneSnapshot*>(snapshot)->count)));
+	const auto* gone = static_cast<LaneSnapshot*>(snapshot);
+	if (gone->routing_ != nullptr) {
+		gone->routing_->let_go();
+	}
+	countBytes(-static_cast<int64_t>(snapshotBytes(gone->count, gone->baseCount, gone->cableCount)));
 	deluge::memory::dealloc(snapshot);
 }
 

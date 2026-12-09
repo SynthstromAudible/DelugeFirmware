@@ -245,7 +245,7 @@ std::string copy_then_paste_right(bind::AutomationEdits& edits, const project::P
 
 /// @brief The knob position a single pad on row @p y writes to a unipolar lane.
 constexpr int32_t row_knob(uint8_t y) {
-	return scale::press_knob(bind::LaneShape::UNIPOLAR, {.y = y}, false);
+	return scale::press_knob(bind::LaneShape::Unipolar, {.y = y}, false);
 }
 
 /// @brief A pad's own write at square @p x, row @p y, through the port: its square, its row's value, a step.
@@ -382,7 +382,7 @@ const std::vector<OracleCase>& oracle_cases() {
 	     [](LegacyRun& run) { run.feed(Steps{}.pad(4, 5)); },
 	     [](bind::AutomationEdits& edits) {
 		     edits.write_region(selected_lane(), ClipColumns{}.square(4),
-		                        scale::press_knob(bind::LaneShape::CABLE_DEPTH, {.y = 5}, false),
+		                        scale::press_knob(bind::LaneShape::CableDepth, {.y = 5}, false),
 		                        project::Interpolation::step());
 		     return std::string{};
 	     }},
@@ -575,7 +575,7 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 		const bind::LaneOwner midi = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
 		expect(edits.rename_cc(midi, CC_EXTERNAL_MOD_WHEEL, kCcLabel)).to_be_false();
 		expect(edits.rename_cc(midi, kNumRealCCNumbers, kCcLabel)).to_be_false();
-		expect(edits.rename_cc(bind::LaneOwner{.owner = project::OwnerId::song(), .source = bind::ParamSource::SONG},
+		expect(edits.rename_cc(bind::LaneOwner{.owner = project::OwnerId::song(), .source = bind::ParamSource::Song},
 		                       kRenamedCc, kCcLabel))
 		    .to_be_false();
 	});

@@ -25,24 +25,29 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
+#include "model/channel/recording_changes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
+#include "model/edits/clip_length.h"
 #include "model/note/note_row.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
+#include "playback/recording_pass.h"
 #include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/players/player_block.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
 #include <iterator>
 #include <optional>
 #include <string.h>
+#include <utility>
 // #include <algorithm>
 #include "gui/ui/load/song_loader.h"
 #include "hid/buttons.h"
@@ -573,9 +578,9 @@ stopOnlyIfOutputTaken:
 		}
 	}
 
-	// Now's the point where old linear recording has ended, and new is yet to begin. So separate any Actions, for
-	// separate undoability
-	actionLogger.closeAction(ActionType::RECORD);
+	// Now's the point where old linear recording has ended, and new is yet to begin: the next pass, so what was noted
+	// of the old take goes in its step and what the new takes record in one of their own
+	deluge::playback::begin_pass();
 
 	bool sectionWasJustLaunched = (lastSectionArmed < SECTION_OUT_OF_RANGE);
 	bool anyLinearRecordingAfter = false;
@@ -801,7 +806,7 @@ void Session::justAbortedSomeLinearRecording() {
 
 		// Exit RECORD mode, as indicated on LED
 		if (playbackHandler.recording == RecordingMode::NORMAL) {
-			playbackHandler.recording = RecordingMode::OFF;
+			playbackHandler.switch_recording_off();
 			playbackHandler.setLedStates();
 		}
 	}
@@ -1179,9 +1184,9 @@ void Session::toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, i
 						if (clip->getCurrentlyRecordingLinearly()) {
 							cancelAllArming();
 							cancelAllLaunchScheduling();
-							Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-							currentSong->setClipLength(clip, clip->getLivePos() + 1, action,
-							                           false); // Tell it not to resync
+							deluge::edits::Context ctx{*currentSong, currentSong->project};
+							(void)deluge::edits::set_recorded_length(ctx, deluge::project::ClipId{clip->id()},
+							                                         clip->getLivePos() + 1);
 							armClipToStopAction(clip);
 
 							clip->notify_content_changed();
@@ -1227,6 +1232,28 @@ void Session::toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, i
 	}
 
 	armingChanged();
+}
+
+void Session::apply(const deluge::playback::LaunchCommand& command) {
+	using Kind = deluge::playback::LaunchCommand::Kind;
+	Clip* clip = currentSong->clipForId(std::to_underlying(command.clip));
+	if (clip == nullptr) {
+		return; // its clip went before the command reached the engine
+	}
+	switch (command.kind) {
+	case Kind::TOGGLE:
+		toggleClipStatus(clip, nullptr, command.immediate, command.button_latency);
+		break;
+	case Kind::SOLO:
+		soloClipAction(clip, command.immediate, command.button_latency);
+		break;
+	case Kind::SET_RECORD_ARM:
+		clip->armedForRecording = command.armed;
+		break;
+	case Kind::DISARM:
+		clip->armState = ArmState::OFF;
+		break;
+	}
 }
 
 // Beware - calling this might insert a Clip!
@@ -2584,9 +2611,11 @@ void Session::doTickForward(int32_t posIncrement) {
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings = currentSong->addToModelStack(modelStack);
 
 		if (currentSong->paramManager.mightContainAutomation()) {
-			currentSong->paramManager.processCurrentPos(modelStackWithThreeMainThings, posIncrement, false);
-			playbackHandler.swungTicksTilNextEvent =
-			    std::min(playbackHandler.swungTicksTilNextEvent, currentSong->paramManager.ticksTilNextEvent);
+			// The song's params play from its track player
+			if (const std::optional<int32_t> next = deluge::players::stepParams(
+			        currentSong->paramManager, *modelStackWithThreeMainThings, posIncrement, false, false, true)) {
+				playbackHandler.swungTicksTilNextEvent = std::min(playbackHandler.swungTicksTilNextEvent, *next);
+			}
 		}
 	}
 

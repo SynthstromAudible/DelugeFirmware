@@ -66,7 +66,7 @@ std::vector<int32_t> attackAndRelease(const DuckEnvelope::Settings& settings) {
 
 /// Three blocks of 128 at @p shape, a hit kReleaseAge samples ago, three more at @p shape: through a Sidechain.
 std::vector<int32_t> lateHitBetweenBlocks(deluge::dsp::Q<31> shape) {
-	const SidechainState synced = state(SyncLevel::EIGHTH);
+	const SidechainState synced = state(SyncLevel::Eighth);
 	Sidechain sidechain;
 	std::vector<int32_t> out;
 	for (int i = 0; i < 3; i++) {
@@ -84,43 +84,43 @@ std::vector<int32_t> lateHitBetweenBlocks(deluge::dsp::Q<31> shape) {
 // clang-format off
 describe sidechain("an owner's sidechain on the DSP library duck envelope", ${
 	it("passes the attack and release through unsynced, whatever the tempo", _ {
-		const DuckEnvelope::Settings settings = Sidechain::settings(state(SyncLevel::NONE), kFastInverse, deluge::dsp::Q<31>{});
+		const DuckEnvelope::Settings settings = Sidechain::settings(state(SyncLevel::None), kFastInverse, deluge::dsp::Q<31>{});
 		expect(settings.attack).to_equal(kAttack);
 		expect(settings.release).to_equal(kRelease);
 		expect(settings.instant_attack).to_be_false();
-		expect(attackAndRelease(Sidechain::settings(state(SyncLevel::NONE), kSlowInverse, deluge::dsp::Q<31>{})))
+		expect(attackAndRelease(Sidechain::settings(state(SyncLevel::None), kSlowInverse, deluge::dsp::Q<31>{})))
 		    .to_equal(std::vector<int32_t>{kAttack, kRelease});
 	});
 
 	it("follows the tempo synced, the attack shifted right at the eighth level", _ {
-		expect(attackAndRelease(Sidechain::settings(state(SyncLevel::EIGHTH), kFastInverse, deluge::dsp::Q<31>{}))).to_equal(kFastEighth);
-		expect(attackAndRelease(Sidechain::settings(state(SyncLevel::EIGHTH), kSlowInverse, deluge::dsp::Q<31>{}))).to_equal(kSlowEighth);
+		expect(attackAndRelease(Sidechain::settings(state(SyncLevel::Eighth), kFastInverse, deluge::dsp::Q<31>{}))).to_equal(kFastEighth);
+		expect(attackAndRelease(Sidechain::settings(state(SyncLevel::Eighth), kSlowInverse, deluge::dsp::Q<31>{}))).to_equal(kSlowEighth);
 	});
 
 	it("follows the tempo synced, the attack shifted left at the 1/256 level", _ {
-		expect(attackAndRelease(Sidechain::settings(state(SyncLevel::TWO_HUNDRED_FIFTY_SIXTH), kFastInverse, deluge::dsp::Q<31>{})))
+		expect(attackAndRelease(Sidechain::settings(state(SyncLevel::TwoHundredFiftySixth), kFastInverse, deluge::dsp::Q<31>{})))
 		    .to_equal(kFastTwoFiftySixth);
-		expect(attackAndRelease(Sidechain::settings(state(SyncLevel::TWO_HUNDRED_FIFTY_SIXTH), kSlowInverse, deluge::dsp::Q<31>{})))
+		expect(attackAndRelease(Sidechain::settings(state(SyncLevel::TwoHundredFiftySixth), kSlowInverse, deluge::dsp::Q<31>{})))
 		    .to_equal(kSlowTwoFiftySixth);
 	});
 
 	it("skips the attack exactly at the attack param's minimum", _ {
 		expect(Sidechain::kInstantAttack).to_equal(attackRateTable[0] << 2);
-		expect(Sidechain::settings(state(SyncLevel::NONE, Sidechain::kInstantAttack), kFastInverse, deluge::dsp::Q<31>{}).instant_attack)
+		expect(Sidechain::settings(state(SyncLevel::None, Sidechain::kInstantAttack), kFastInverse, deluge::dsp::Q<31>{}).instant_attack)
 		    .to_be_true();
-		expect(Sidechain::settings(state(SyncLevel::EIGHTH, Sidechain::kInstantAttack), kFastInverse, deluge::dsp::Q<31>{}).instant_attack)
+		expect(Sidechain::settings(state(SyncLevel::Eighth, Sidechain::kInstantAttack), kFastInverse, deluge::dsp::Q<31>{}).instant_attack)
 		    .to_be_true();
-		expect(Sidechain::settings(state(SyncLevel::NONE, Sidechain::kInstantAttack + 1), kFastInverse, deluge::dsp::Q<31>{})
+		expect(Sidechain::settings(state(SyncLevel::None, Sidechain::kInstantAttack + 1), kFastInverse, deluge::dsp::Q<31>{})
 		           .instant_attack)
 		    .to_be_false();
-		expect(Sidechain::settings(state(SyncLevel::NONE, Sidechain::kInstantAttack - 1), kFastInverse, deluge::dsp::Q<31>{})
+		expect(Sidechain::settings(state(SyncLevel::None, Sidechain::kInstantAttack - 1), kFastInverse, deluge::dsp::Q<31>{})
 		           .instant_attack)
 		    .to_be_false();
 	});
 
 	it("passes the shape through to the duck's settings", _ {
-		expect(Sidechain::settings(state(SyncLevel::NONE), kFastInverse, kStraightShape).shape.raw()).to_equal(kStraightShape.raw());
-		expect(Sidechain::settings(state(SyncLevel::EIGHTH), kFastInverse, deluge::dsp::q<31>(0.5)).shape.raw()).to_equal(0x40000000);
+		expect(Sidechain::settings(state(SyncLevel::None), kFastInverse, kStraightShape).shape.raw()).to_equal(kStraightShape.raw());
+		expect(Sidechain::settings(state(SyncLevel::Eighth), kFastInverse, deluge::dsp::q<31>(0.5)).shape.raw()).to_equal(0x40000000);
 	});
 
 	it("renders a synced duck exactly", _ {
@@ -128,13 +128,13 @@ describe sidechain("an owner's sidechain on the DSP library duck envelope", ${
 		sidechain.register_hit(kHit);
 		std::vector<int32_t> out;
 		for (int i = 0; i < 50; i++) {
-			out.push_back(sidechain.render(128, deluge::dsp::Q<31>{}, state(SyncLevel::EIGHTH), kFastInverse));
+			out.push_back(sidechain.render(128, deluge::dsp::Q<31>{}, state(SyncLevel::Eighth), kFastInverse));
 		}
 		expect(out).to_equal(kSyncedRender);
 	});
 
 	it("renders as the duck envelope does at the same settings", _ {
-		const SidechainState synced = state(SyncLevel::TWO_HUNDRED_FIFTY_SIXTH);
+		const SidechainState synced = state(SyncLevel::TwoHundredFiftySixth);
 		Sidechain sidechain;
 		Control<DuckEnvelope> duck;
 		sidechain.register_hit(kHit);
@@ -151,7 +151,7 @@ describe sidechain("an owner's sidechain on the DSP library duck envelope", ${
 	});
 
 	it("renders a late hit between blocks as the duck envelope does, each block at the shape it renders at", _ {
-		const SidechainState synced = state(SyncLevel::EIGHTH);
+		const SidechainState synced = state(SyncLevel::Eighth);
 		Control<DuckEnvelope> duck;
 		std::vector<int32_t> through_duck;
 		for (int i = 0; i < 3; i++) {
@@ -175,7 +175,7 @@ describe sidechain("an owner's sidechain on the DSP library duck envelope", ${
 		// the whole level resolves to the tick inverse >> 19: a zero rate from a configured sidechain.
 		const SidechainState longest{.attack = attackRateTable[50] << 2,
 		                             .release = releaseRateTable[50] << 3,
-		                             .sync_level = SyncLevel::WHOLE};
+		                             .sync_level = SyncLevel::Whole};
 		expect(attackAndRelease(Sidechain::settings(longest, kZeroRateInverse, deluge::dsp::Q<31>{})))
 		    .to_equal(std::vector<int32_t>{0, 0});
 		expect(attackAndRelease(Sidechain::settings(longest, kZeroRateInverse + 1, deluge::dsp::Q<31>{})))
@@ -185,7 +185,7 @@ describe sidechain("an owner's sidechain on the DSP library duck envelope", ${
 	it("holds a hit at a zero attack at its attack's start, and places a late hit there without dividing", _ {
 		// A song file's attack of 0 reads as 0: the attack never ends, so the duck stays at its start, where the
 		// level is two LSBs under no duck.
-		const SidechainState zero_attack = state(SyncLevel::NONE, 0);
+		const SidechainState zero_attack = state(SyncLevel::None, 0);
 		Sidechain sidechain;
 		sidechain.register_hit(kHit);
 		std::vector<int32_t> out;
@@ -194,7 +194,7 @@ describe sidechain("an owner's sidechain on the DSP library duck envelope", ${
 		}
 		expect(out).to_equal(std::vector<int32_t>(8, kAttackStart));
 		// Still in the attack, at its start: with a rate again, the next block is a fresh hit's first.
-		expect(sidechain.render(128, deluge::dsp::Q<31>{}, state(SyncLevel::NONE), kFastInverse)).to_equal(kUnsyncedFirstBlock);
+		expect(sidechain.render(128, deluge::dsp::Q<31>{}, state(SyncLevel::None), kFastInverse)).to_equal(kUnsyncedFirstBlock);
 
 		Sidechain late;
 		late.registerHitRetrospectively(kHit, kReleaseAge, zero_attack, kFastInverse);
@@ -203,15 +203,15 @@ describe sidechain("an owner's sidechain on the DSP library duck envelope", ${
 			late_out.push_back(late.render(128, deluge::dsp::Q<31>{}, zero_attack, kFastInverse));
 		}
 		expect(late_out).to_equal(std::vector<int32_t>(4, kAttackStart));
-		expect(late.render(128, deluge::dsp::Q<31>{}, state(SyncLevel::NONE), kFastInverse)).to_equal(kUnsyncedFirstBlock);
+		expect(late.render(128, deluge::dsp::Q<31>{}, state(SyncLevel::None), kFastInverse)).to_equal(kUnsyncedFirstBlock);
 	});
 
 	it("places a late hit at the synced rates", _ {
 		Sidechain sidechain;
-		sidechain.registerHitRetrospectively(kHit, 300, state(SyncLevel::EIGHTH), kFastInverse);
+		sidechain.registerHitRetrospectively(kHit, 300, state(SyncLevel::Eighth), kFastInverse);
 		std::vector<int32_t> out;
 		for (int i = 0; i < 4; i++) {
-			out.push_back(sidechain.render(128, deluge::dsp::Q<31>{}, state(SyncLevel::EIGHTH), kFastInverse));
+			out.push_back(sidechain.render(128, deluge::dsp::Q<31>{}, state(SyncLevel::Eighth), kFastInverse));
 		}
 		expect(out).to_equal(kSyncedLate);
 	});
@@ -219,7 +219,7 @@ describe sidechain("an owner's sidechain on the DSP library duck envelope", ${
 	it("gives the duck as a level: the block's pending hit, the envelope's advance and the gain", _ {
 		using deluge::dsp::fixed::DuckScale;
 		using deluge::dsp::fixed::duck_gain;
-		for (const SyncLevel level : {SyncLevel::NONE, SyncLevel::EIGHTH}) {
+		for (const SyncLevel level : {SyncLevel::None, SyncLevel::Eighth}) {
 			const SidechainState s = state(level);
 			Sidechain by_level;
 			Sidechain by_hand;

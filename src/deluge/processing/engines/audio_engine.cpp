@@ -25,6 +25,7 @@
 #include "model/fx/chain_inputs.h"
 #include "model/project_bridge/param_reads.h"
 #include "modulation/params/staged_repeat.h"
+#include "processing/players/player_block.h"
 #include "util/notify.h"
 
 #include "chrono"
@@ -75,6 +76,7 @@
 #include "playback/render_requests.h"
 #include "plugin/types/param_mapping.h"
 #include "processing/audio_output.h"
+#include "processing/engines/cull_participants.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
 #include "processing/sound/sound.h"
@@ -454,7 +456,15 @@ constexpr int32_t direnessThreshold = 50;
 // to the limit
 constexpr int MIN_VOICES = 7;
 
-deluge::effects::Reverb reverb{};
+// A DSP bench image runs its case list at boot and parks: it never renders through the engine, so the engine's
+// largest statics give their on-chip room to the cases. The reverb list times the engine's own reverb, which stays.
+#if DELUGE_DSP_BENCH && !defined(DELUGE_DSP_BENCH_REVERB)
+#define PLACE_ENGINE_STATIC PLACE_SDRAM_BSS
+#else
+#define PLACE_ENGINE_STATIC
+#endif
+
+PLACE_ENGINE_STATIC deluge::effects::Reverb reverb{};
 deluge::effects::SidechainState reverbSidechainSettings = deluge::modulation::default_sidechain_state();
 int32_t reverbSidechainVolume;
 int32_t reverbSidechainShape;
@@ -508,7 +518,7 @@ namespace {
 deluge::synth::HopBudget g_hopBudget;
 /// Decision 2: the cache-tail buffers a stretcher leaving a cache is lent, made with the engine so the render
 /// allocates none.
-deluge::synth::TailBuffers g_tailBuffers;
+PLACE_ENGINE_STATIC deluge::synth::TailBuffers g_tailBuffers;
 /// The sample reads' staging, in on-chip memory with the engine: 4 KB the audio routine's interrupt stack could not
 /// spare.
 deluge::dsp::fixed::sample_read::Staging g_readStaging;
@@ -576,7 +586,12 @@ deluge::AudioOwnedList<Sound, deluge::fast_vector<Sound*>> sounds;
 std::atomic<bool> renderDrivenByTier{false};
 
 // You must set up dynamic memory allocation before calling this, because of its call to setupWithPatching()
+namespace {
+void registerLegacySounds();
+} // namespace
+
 void init() {
+	registerLegacySounds();
 	paramManagerForSamplePreview = new ((void*)paramManagerForSamplePreviewMemory) ParamManagerForTimeline();
 	paramManagerForSamplePreview->setupWithPatching(); // Shouldn't be an error at init time...
 	Sound::initParams(paramManagerForSamplePreview);
@@ -671,66 +686,127 @@ Sound* soundToCull(const deluge::fast_vector<Sound*>& all, bool skipCullFading) 
 	}
 	return best;
 }
+
+/// The legacy sounds as one budget participant: its rating is the sound soundToCull() picks, kept for the cull that
+/// follows under the same exclusion; its cull is that sound's, as each kind always culled it.
+Sound* legacyPicked = nullptr;
+
+const deluge::plugin::clap::DelugeBudget kLegacyBudget{
+    // The legacy sounds book their notes through admitVoice() themselves.
+    .marginal_cost = [](const clap_plugin_t* /*plugin*/) { return 0U; },
+    .cull_rating =
+        [](const clap_plugin_t* /*plugin*/, bool skipCullFading, uint32_t* rating) {
+	        return sounds.walk([&](const auto& all) {
+		        legacyPicked = soundToCull(all, skipCullFading);
+		        if (legacyPicked == nullptr) {
+			        return false;
+		        }
+		        *rating = *legacyPicked->cullRating(skipCullFading);
+		        return true;
+	        });
+        },
+    .cull =
+        [](const clap_plugin_t* /*plugin*/, uint8_t kind) {
+	        Sound* sound = std::exchange(legacyPicked, nullptr);
+	        sounds.walk([&](const auto& all) {
+		        if (sound == nullptr || std::ranges::find(all, sound) == all.end()) {
+			        return;
+		        }
+		        switch (static_cast<deluge::plugin::CullKind>(kind)) {
+		        case deluge::plugin::CullKind::Immediate:
+			        sound->cull(deluge::synth::CullKind::Immediate);
+			        break;
+		        case deluge::plugin::CullKind::FastRelease:
+			        sound->cull(deluge::synth::CullKind::FastRelease, 2 * kSoftCullIncrement);
+			        break;
+		        case deluge::plugin::CullKind::SpeedUp:
+			        sound->cull(deluge::synth::CullKind::SpeedUp);
+			        break;
+		        }
+	        });
+        },
+    .voice_count =
+        [](const clap_plugin_t* /*plugin*/) {
+	        return sounds.walk([](const auto& all) {
+		        return static_cast<uint32_t>(std::transform_reduce(
+		            all.cbegin(), all.cend(), 0, std::plus{}, [](const Sound* s) { return s->numActiveVoices(); }));
+	        });
+        },
+};
+
+/// The legacy sounds' plugin: only an address for the walk; it is never called as a plugin.
+const clap_plugin_t kLegacySounds{};
+
+/// The cull walks every budget participant: the legacy sounds first, then each hosted instrument.
+deluge::audio::CullParticipants cullParticipants;
+
+/// The legacy sounds join the cull's walk first, at engine start.
+void registerLegacySounds() {
+	std::ignore = cullParticipants.add(&kLegacySounds, &kLegacyBudget);
+}
+
+/// Culls one voice of the participant whose victim rates highest. @return Whether there was one.
+bool cullOne(bool skipLeaving, deluge::plugin::CullKind kind) {
+	AudioExcludedSection section; // the pick and the cull see the same voices
+	const std::optional<std::size_t> pick = cullParticipants.best(skipLeaving);
+	if (!pick) {
+		return false;
+	}
+	cullParticipants.cull(*pick, kind);
+	return true;
+}
 } // namespace
+
+void registerBudgetParticipant(const clap_plugin_t* plugin, const deluge::plugin::clap::DelugeBudget* budget) {
+	AudioExcludedSection section;
+	std::ignore = cullParticipants.add(plugin, budget);
+}
+
+void unregisterBudgetParticipant(const clap_plugin_t* plugin) {
+	AudioExcludedSection section;
+	cullParticipants.remove(plugin);
+}
 
 /// Force a voice to stop within this render window. Will click slightly, especially if multiple are stopped in the
 /// same render. Will stop an audio clip if there are no voices to kill
 void killOneVoice(size_t num_samples) {
 	logAction("kill");
-	sounds.walk([&](const auto& all) {
-		AudioExcludedSection section; // the pick and the cull see the same voices
-		Sound* sound = soundToCull(all, false);
-		if (sound == nullptr) {
-			// no active voices found, try to cull an audio clip instead
-			if (currentSong) {
-				currentSong->cullAudioClipVoice();
-			}
-			return;
+	if (!cullOne(false, deluge::plugin::CullKind::Immediate)) {
+		// no active voices found, try to cull an audio clip instead
+		if (currentSong) {
+			currentSong->cullAudioClipVoice();
 		}
-		sound->cull(deluge::synth::CullKind::IMMEDIATE);
-
-		D_PRINTLN("killed 1 voice.  numSamples:  %d. Voices left: %d. Audio clips left: %d", num_samples,
-		          getNumVoices(), getNumAudio());
-	});
+		return;
+	}
+	D_PRINTLN("killed 1 voice.  numSamples:  %d. Voices left: %d. Audio clips left: %d", num_samples, getNumVoices(),
+	          getNumAudio());
 }
 
 /// Force a voice to release very quickly - will be almost instant but not click
 void terminateOneVoice(size_t numSamples) {
 	logAction("terminate");
-	sounds.walk([&](const auto& all) {
-		AudioExcludedSection section; // the pick and the cull see the same voices
-		// Voices already fading at the cull rate are passed over, so one already fast-releasing does not absorb every
-		// cull in the window.
-		Sound* sound = soundToCull(all, true);
-		if (sound == nullptr) {
-			return;
-		}
-		sound->cull(deluge::synth::CullKind::FAST_RELEASE, 2 * kSoftCullIncrement);
-
-		D_PRINTLN("terminated 1 voice.  numSamples:  %d. Voices left: %d. Audio clips left: %d", numSamples,
-		          getNumVoices(), getNumAudio());
-	});
+	// Voices already fading at the cull rate are passed over, so one already fast-releasing does not absorb every cull
+	// in the window.
+	if (!cullOne(true, deluge::plugin::CullKind::FastRelease)) {
+		return;
+	}
+	D_PRINTLN("terminated 1 voice.  numSamples:  %d. Voices left: %d. Audio clips left: %d", numSamples, getNumVoices(),
+	          getNumAudio());
 }
 
 /// Force a voice to release, or speed up its release if the oldest voice is already releasing
 void forceReleaseOneVoice(size_t num_samples) {
 	logAction("force release");
-	sounds.walk([&](const auto& all) {
-		AudioExcludedSection section; // the pick and the cull see the same voices
-		// Don't spend another soft cull on a voice that's already disappearing at the cull fade rate. FAST_RELEASE has
-		// a high priority rating, so without this filter repeated soft culls can chase the same fading voice while long
-		// musical-release tails keep stacking up. A voice fading more slowly than the cull rate stays eligible: its
-		// release is sped up toward that rate, so a slow fade does not linger under load.
-		Sound* sound = soundToCull(all, true);
-		if (sound == nullptr) {
-			return;
-		}
-		sound->cull(deluge::synth::CullKind::SPEED_UP);
-
-		D_PRINTLN("force released or sped up the release of 1 voice.  numSamples:  %d. Voices left: %d. Audio clips "
-		          "left: %d",
-		          num_samples, getNumVoices(), getNumAudio());
-	});
+	// Don't spend another soft cull on a voice that's already disappearing at the cull fade rate. FAST_RELEASE has a
+	// high priority rating, so without this filter repeated soft culls can chase the same fading voice while long
+	// musical-release tails keep stacking up. A voice fading more slowly than the cull rate stays eligible: its release
+	// is sped up toward that rate, so a slow fade does not linger under load.
+	if (!cullOne(true, deluge::plugin::CullKind::SpeedUp)) {
+		return;
+	}
+	D_PRINTLN("force released or sped up the release of 1 voice.  numSamples:  %d. Voices left: %d. Audio clips "
+	          "left: %d",
+	          num_samples, getNumVoices(), getNumAudio());
 }
 
 int32_t getNumAudio() {
@@ -738,10 +814,8 @@ int32_t getNumAudio() {
 }
 
 int32_t getNumVoices() {
-	return sounds.walk([](const auto& all) {
-		return std::transform_reduce(all.cbegin(), all.cend(), 0, std::plus{},
-		                             [](const Sound* sound) { return sound->numActiveVoices(); });
-	});
+	AudioExcludedSection section;
+	return static_cast<int32_t>(cullParticipants.voices());
 }
 
 void runRoutine() {
@@ -1075,6 +1149,13 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 		size_t numSamples = frames - produced;
 		if (currentSong != nullptr) {
 			deluge::modulation::applyRecordEvents(*currentSong);
+#if defined(DELUGE_STREAM_BENCH)
+			const uint32_t playersStart = deluge::bench::render_profile::cycles();
+#endif
+			deluge::players::playBlock(*currentSong);
+#if defined(DELUGE_STREAM_BENCH)
+			deluge::bench::render_profile::g_totals.players += deluge::bench::render_profile::cycles() - playersStart;
+#endif
 		}
 		tickSongFinalizeWindows(numSamples);
 
@@ -1199,8 +1280,9 @@ deluge::dsp::Q<27> metronomeVolumePostFx() {
 	if (currentSong == nullptr) {
 		return deluge::dsp::q<27>(1.0); // playback triggers the click only with a song, so this is defensive
 	}
-	return deluge::model::volume_from_knob(currentSong->paramManager.getUnpatchedParamSet()->getKnob(
-	    deluge::bridge::unpatchedIndex(deluge::host::chains::param::kVolume)));
+	const deluge::players::ManagerReads manager{currentSong->paramManager}; // what plays: the song's track player
+	return deluge::model::volume_from_knob(
+	    currentSong->reads(manager).knob(deluge::bridge::unpatchedIndex(deluge::host::chains::param::kVolume)));
 }
 
 } // namespace
@@ -1680,6 +1762,7 @@ uint32_t routine() {
 				deluge::memory::RenderBlock renderBlock;
 				if (currentSong != nullptr) {
 					deluge::modulation::applyRecordEvents(*currentSong);
+					deluge::players::playBlock(*currentSong);
 				}
 				useImmediateOutputStamps();
 				tickSongFinalizeWindows(numSamples);
@@ -1958,9 +2041,10 @@ void updateReverbParams() {
 
 		// The song's own send starts the search: the sidechain can't duck it, so if nothing sends more, the reverb
 		// isn't ducked.
+		const deluge::players::ManagerReads songParams{currentSong->paramManager}; // the song's track player plays them
 		deluge::model::ReverbCandidate best{
-		    .amount = currentSong->paramManager.getUnpatchedParamSet()->getValue(
-		        deluge::bridge::unpatchedIndex(deluge::host::chains::param::kReverbAmount))};
+		    .amount = currentSong->reads(songParams)
+		                  .unpatched(deluge::bridge::unpatchedIndex(deluge::host::chains::param::kReverbAmount))};
 		deluge::model::for_each_output(*currentSong, [&](Output& output) { best = output.reverbCandidate(best); });
 
 		deluge::effects::ReturnDuck duck{};
@@ -1993,7 +2077,7 @@ PreviewVolume PreviewVolume::neutral() {
 	                        ->default_value,
 	    .localVolume = 0,
 	    .velocityCableDepth = cableDepthFromPreset(kSampleDrumVelocityCableUserValue),
-	    .velocityCablePolarity = PatchCable::getDefaultPolarity(PatchSource::VELOCITY),
+	    .velocityCablePolarity = PatchCable::getDefaultPolarity(PatchSource::Velocity),
 	};
 }
 
@@ -2001,16 +2085,18 @@ void soundPreview(PreviewVolume const& volume) {
 	// Adopt the volume of the instrument / kit-row the sample will be loaded into, so the preview sounds the same
 	// before and after selecting it (issue #1591). The song master volume is applied downstream in renderSongFX().
 	PatchedParamSet* previewParams = paramManagerForSamplePreview->getPatchedParamSet();
-	previewParams->params[deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolumePostFX)].setPlayed(
-	    volume.volumePostFX);
-	previewParams->params[deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume)].setPlayed(
-	    volume.localVolume);
+	// As bases: the preview has no player (until P5-4a2c3), and a set no player plays shows its bases
+	const auto setLevel = [&](int32_t p, int32_t value) {
+		previewParams->params[p].setBase(*previewParams->docForParam(p), value);
+	};
+	setLevel(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolumePostFX), volume.volumePostFX);
+	setLevel(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume), volume.localVolume);
 
 	// setupAsSample() gives the preview drum one patch cable, VELOCITY -> the volume (kVolume), unless it ran out of
 	// memory.
 	PatchCableSet* previewCables = paramManagerForSamplePreview->getPatchCableSet();
 	if (previewCables->numPatchCables != 0) {
-		previewCables->patchCables[0].param.setPlayed(volume.velocityCableDepth);
+		previewCables->patchCables[0].param.setBase(*previewCables->docForParam(0), volume.velocityCableDepth);
 		previewCables->setPolarity(0, volume.velocityCablePolarity);
 	}
 

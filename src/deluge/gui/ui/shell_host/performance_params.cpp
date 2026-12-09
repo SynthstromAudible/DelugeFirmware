@@ -21,6 +21,7 @@
 #include "modulation/params/param_collection.h"
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/plugin_id.h"
+#include "processing/players/playing_value.h"
 #include "project/owner_plugin.h"
 #include "ui/controls/knob_focus.h"
 
@@ -54,7 +55,7 @@ public:
 		if (param == nullptr || !knobs_on_song()) {
 			return std::nullopt;
 		}
-		const int32_t value = param->autoParam->getValuePossiblyAtPos(view.modPos(), param);
+		const int32_t value = deluge::players::valuePossiblyAtPos(*param, view.modPos()); // what plays, or the lane
 		return param->paramCollection->paramValueToKnobPos(value, param);
 	}
 

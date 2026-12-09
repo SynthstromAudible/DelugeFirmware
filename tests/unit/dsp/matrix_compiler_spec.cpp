@@ -66,7 +66,7 @@ int32_t mismatches(const Compiled& c) {
 			bad += (depth && params_started) ? 1 : 0;
 			params_started = params_started || !depth;
 			bad +=
-			    (depth ? dest.chain != ChainKind::DEPTH : dest.chain != chain_of(routed.target.param_index())) ? 1 : 0;
+			    (depth ? dest.chain != ChainKind::Depth : dest.chain != chain_of(routed.target.param_index())) ? 1 : 0;
 			bad += (depth ? dest.param != num_depth++ : dest.param != routed.target.param_index()) ? 1 : 0;
 			bad += dest.num_cables != routed.end_cable - routed.first_cable ? 1 : 0;
 			bad += dest.sources != routed.sources ? 1 : 0;
@@ -84,9 +84,9 @@ int32_t mismatches(const Compiled& c) {
 				const uint8_t range =
 				    (depth || cable.range_index < 0) ? kNoRange : static_cast<uint8_t>(cable.range_index);
 				bad += scope.cable_range[at] != range ? 1 : 0;
-				const DepthMode mode = dest.chain == ChainKind::ADD
+				const DepthMode mode = dest.chain == ChainKind::Add
 				                           ? depth_mode_of(cable.source, routed.target.param_index())
-				                           : DepthMode::PLAIN;
+				                           : DepthMode::Plain;
 				bad += scope.cable_mode[at] != mode ? 1 : 0;
 			}
 		}
@@ -107,7 +107,7 @@ int32_t mismatches(const Compiled& c) {
 /// The chains the params had by their position in the enum, kept to show the table sets every param as they did.
 ChainKind region_chain(int32_t p) {
 	const int32_t first_hybrid = scope_of(p) == 0 ? int32_t{regions::kLocalBipolar} : int32_t{regions::kGlobalBipolar};
-	return p < first_hybrid ? ChainKind::MULTIPLY : ChainKind::ADD;
+	return p < first_hybrid ? ChainKind::Multiply : ChainKind::Add;
 }
 
 /// The curves the params had by their position in the enum.
@@ -314,8 +314,8 @@ describe matrix_compiler_spec_body("the matrix compiler", ${
 		expect(curve_of(params::LOCAL_ENV_0_RELEASE)).to_equal(CurveKind::RELEASE_TABLE);
 		expect(curve_of(params::GLOBAL_VOLUME_POST_FX)).to_equal(CurveKind::SQUARE);
 		expect(curve_of(params::GLOBAL_DELAY_RATE)).to_equal(CurveKind::EXPONENTIAL);
-		expect(chain_of(params::LOCAL_VOLUME)).to_equal(ChainKind::MULTIPLY);
-		expect(chain_of(params::LOCAL_PAN)).to_equal(ChainKind::ADD);
+		expect(chain_of(params::LOCAL_VOLUME)).to_equal(ChainKind::Multiply);
+		expect(chain_of(params::LOCAL_PAN)).to_equal(ChainKind::Add);
 	});
 });
 // clang-format on

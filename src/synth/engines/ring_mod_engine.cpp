@@ -137,10 +137,10 @@ dsp::Q<31> RingModEngine::level(bool has_filters, dsp::Q<28> filter_gain, OscTyp
 	}
 	// Sine and triangle waves come out bigger in fixed-amplitude rendering, so the others are compensated
 	for (const OscType type : {source0, source1}) {
-		if (type == OscType::SAW || type == OscType::ANALOG_SAW_2) {
+		if (type == OscType::Saw || type == OscType::AnalogSaw2) {
 			amplitude = scale_shl_sat<1>(amplitude);
 		}
-		else if (type == OscType::WAVETABLE || type == OscType::SUPERSAW) {
+		else if (type == OscType::Wavetable || type == OscType::Supersaw) {
 			amplitude = scale_shl_sat<2>(amplitude);
 		}
 	}

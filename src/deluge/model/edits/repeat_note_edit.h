@@ -2,6 +2,7 @@
 
 #include "model/edits/reversible_edit.h"
 #include "project/note_address.h"
+#include "project/note_params.h"
 
 #include <cstdint>
 #include <expected>
@@ -9,20 +10,17 @@
 
 namespace deluge::edits {
 
-/// @brief Sets how many times a held square's note repeats within the square, in every screen of a width.
+/// @brief Sets how many times a held square's note repeats within the square, on every screen the clip's wrap editing
+///        spans (a setting of the clip).
 class RepeatNoteEdit final : public ReversibleEdit {
 public:
-	/// @param address       The row.
-	/// @param offset        The turn (+1 or -1).
-	/// @param squareStart   The square's start, in ticks.
-	/// @param squareWidth   Its width, in ticks.
-	/// @param newNumNotes   The notes the square holds after.
-	/// @param wrapEditLevel Screen width in ticks: the edit applies at the same place in every screen of this width.
-	RepeatNoteEdit(project::NoteRowAddress address, int32_t offset, int32_t squareStart, int32_t squareWidth,
-	               int32_t newNumNotes, uint32_t wrapEditLevel)
-	    : address_(address), offset_(offset), squareStart_(squareStart), squareWidth_(squareWidth),
-	      newNumNotes_(newNumNotes), wrapEditLevel_(wrapEditLevel) {}
-	/// @return SetRowNotes of the row's notes before, carrying the turn; Error::BUG for a row that is gone.
+	/// @param square    The held square: its row, start and width.
+	/// @param offset    The turn (+1 or -1).
+	/// @param new_count The notes the square holds after.
+	RepeatNoteEdit(project::NoteSpan square, int32_t offset, int32_t new_count)
+	    : square_(square), offset_(offset), new_count_(new_count) {}
+	/// @return SetRowNotes of the row's notes before, carrying the turn; Error::BUG for a row that is gone, and
+	///         Error::INSUFFICIENT_RAM with nothing changed when the repeats find no room.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds no notes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
@@ -35,14 +33,11 @@ public:
 
 private:
 	/// @return The tag that scopes a run to the held square (never 0).
-	[[nodiscard]] uint32_t square_tag() const noexcept { return static_cast<uint32_t>(squareStart_) + 1; }
+	[[nodiscard]] uint32_t square_tag() const noexcept { return square_.pos + 1; }
 
-	project::NoteRowAddress address_;
+	project::NoteSpan square_;
 	int32_t offset_;
-	int32_t squareStart_;
-	int32_t squareWidth_;
-	int32_t newNumNotes_;
-	uint32_t wrapEditLevel_;
+	int32_t new_count_;
 };
 
 } // namespace deluge::edits

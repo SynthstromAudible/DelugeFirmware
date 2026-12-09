@@ -46,7 +46,7 @@ src/dsp/
   kernels migrate here.
 - **`float/`** is the float32 track. It is **not** bit-exact with `fixed/`
   (different numerics, validated by tolerance/perceptual, not SHA) and is used
-  at the edges (Plaits-style engines, CLAP). Phase 1 stands `float/` up
+  at the edges (MI-style float engines, CLAP). Phase 1 stands `float/` up
   structurally and lands the conversion helpers + one reference primitive as
   proof; **populating it is later work** (decision 3 keeps the core q31 for
   now) — the point here is that the home exists and the interface is shared.

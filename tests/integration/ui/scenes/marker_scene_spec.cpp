@@ -369,7 +369,7 @@ struct FakeMarkerRig {
 	      shell(fake, deluge_profile(), reg, deluge::ui::shell::Services{}, ShellConfig{}) {
 		using deluge::instruments::classic::SourceId;
 		const deluge::instruments::classic::SoundState sample = deluge::test::with_kind(
-		    deluge::instruments::classic::SoundState{}, SourceId::A, deluge::instruments::classic::OscType::SAMPLE);
+		    deluge::instruments::classic::SoundState{}, SourceId::A, deluge::instruments::classic::OscType::Sample);
 		fakes.hold_synth(deluge::instruments::classic::with_ranges(
 		    sample, SourceId::A,
 		    {deluge::synth::SourceRange{.top_note = deluge::instruments::classic::kOpenTopNote,
@@ -1429,7 +1429,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithTimelineCounter* stack = r.song.song->setupModelStackWithCurrentClip(memory);
 			ModelStackWithNoteRow* with_row = r.song.clip->getNoteRowForYNote(row->y(), stack);
-			(void)row->attemptNoteAdd(0, 24, 64, deluge::project::kProbabilityValueCount, row->getDefaultIterance(), 0, with_row, nullptr);
+			(void)row->attemptNoteAdd(0, 24, 64, deluge::project::kProbabilityValueCount, row->getDefaultIterance(), 0, with_row);
 		}
 		r.song.song->persistentView.xScroll[NAVIGATION_CLIP] = 0;
 		r.song.song->persistentView.xZoom[NAVIGATION_CLIP] = 48;

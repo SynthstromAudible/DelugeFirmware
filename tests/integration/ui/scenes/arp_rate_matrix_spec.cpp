@@ -24,6 +24,7 @@
 
 #include "cppspec.hpp"
 
+#include "processing/players/player_commands.h"
 #include "support/spec_main.h"
 
 #include <cstdint>
@@ -87,6 +88,11 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 		manager.getArpParamSet()->set_word(arp::param::kRate, kArpWord);
 		PatchedParamSet& patched = *manager.getPatchedParamSet();
 		patched.params[params::GLOBAL_ARP_RATE].setBase(*patched.docForParam(params::GLOBAL_ARP_RATE), kPatchedWord);
+		// The writes reach the player playing the sets, as an interaction write's do
+		deluge::players::postPlayed(*manager.getArpParamSet(), static_cast<int32_t>(arp::param::kRate.value),
+		                            deluge::players::PlayerCommand::Kind::TEMPORARY, kArpWord);
+		deluge::players::postPlayed(patched, params::GLOBAL_ARP_RATE, deluge::players::PlayerCommand::Kind::TEMPORARY,
+		                            kPatchedWord);
 		const deluge::synth::matrix::MatrixBlock block = synth->matrixBlock(manager, Sound::PresetGather::ALL);
 		expect(block.preset_value(params::GLOBAL_ARP_RATE).raw()).to_equal(kArpWord);
 		currentSong = before;
@@ -126,7 +132,7 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 		currentSong = f.song;
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		const std::optional<deluge::plugin::ParamId> depth =
-		    classic::cable_depth_id(classic::PatchSource::LFO_GLOBAL_1, classic::param::kArpRate);
+		    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::param::kArpRate);
 		expect(depth.has_value()).to_be_true();
 		if (depth) {
 			const ParamAddress cable{.owner = OwnerId::instrument(*f.instrument->id()),
@@ -134,7 +140,7 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 			                         .id = *depth,
 			                         .clip_id = f.clip->id()};
 			deluge::edits::Context ctx{*f.song, f.song->project};
-			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::BIPOLAR};
+			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::Bipolar};
 			expect(deluge::edits::apply(ctx, make)).to_equal(Error::NONE);
 			const deluge::synth::RoutedDestination* destination =
 			    f.clip->paramManager.getPatchCableSet()->getDestinationForParam(params::GLOBAL_ARP_RATE);

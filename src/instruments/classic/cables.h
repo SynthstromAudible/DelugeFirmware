@@ -56,24 +56,24 @@ inline constexpr std::array<std::string_view, 16> kSourceNames{
 			return static_cast<PatchSource>(s);
 		}
 	}
-	return PatchSource::NONE;
+	return PatchSource::None;
 }
 
 /// @brief Whether a cable's modulation swings both ways around zero or only up from it.
-enum class Polarity : uint8_t { UNIPOLAR, BIPOLAR };
+enum class Polarity : uint8_t { Unipolar, Bipolar };
 
 /// @brief The name a file gives @p polarity.
 /// @param polarity The polarity.
 /// @return The polarity's file name.
 [[nodiscard]] constexpr std::string_view to_string(Polarity polarity) {
-	return polarity == Polarity::UNIPOLAR ? "unipolar" : "bipolar";
+	return polarity == Polarity::Unipolar ? "unipolar" : "bipolar";
 }
 
-/// @brief The polarity a file's @p name names; BIPOLAR for any other name.
+/// @brief The polarity a file's @p name names; Bipolar for any other name.
 /// @param name A polarity name from a file.
 /// @return The named polarity.
 [[nodiscard]] constexpr Polarity parse_polarity(std::string_view name) {
-	return name == "unipolar" ? Polarity::UNIPOLAR : Polarity::BIPOLAR;
+	return name == "unipolar" ? Polarity::Unipolar : Polarity::Bipolar;
 }
 
 /// @brief Whether a cable from @p source has a polarity: X and Y cannot be converted, so they ignore the setting.
@@ -90,11 +90,11 @@ enum class Polarity : uint8_t { UNIPOLAR, BIPOLAR };
 /// @param source The cable's source.
 /// @return The source's fixed polarity, or nullopt for the device's default.
 [[nodiscard]] constexpr std::optional<Polarity> fixed_polarity(PatchSource source) {
-	if (source == PatchSource::AFTERTOUCH) {
-		return Polarity::UNIPOLAR;
+	if (source == PatchSource::Aftertouch) {
+		return Polarity::Unipolar;
 	}
-	if (source == PatchSource::X || source == PatchSource::Y || source == PatchSource::SIDECHAIN) {
-		return Polarity::BIPOLAR;
+	if (source == PatchSource::X || source == PatchSource::Y || source == PatchSource::Sidechain) {
+		return Polarity::Bipolar;
 	}
 	return std::nullopt;
 }
@@ -103,7 +103,7 @@ enum class Polarity : uint8_t { UNIPOLAR, BIPOLAR };
 /// @param polarity The polarity.
 /// @return "UPLR" or "BPLR".
 [[nodiscard]] constexpr std::string_view to_short_string(Polarity polarity) {
-	return polarity == Polarity::BIPOLAR ? "BPLR" : "UPLR";
+	return polarity == Polarity::Bipolar ? "BPLR" : "UPLR";
 }
 
 /// @brief The bit every cable depth id has and no param id has: plugin::kCableDepthFlag, which the controls library
@@ -122,13 +122,13 @@ static_assert(!runtime_slot(kUnknownDestination).has_value());
 
 /// @brief A cable's ends: its source and its destination (a param, or another cable's depth).
 struct CableRoute {
-	PatchSource source{PatchSource::NONE};
+	PatchSource source{PatchSource::None};
 	plugin::ParamId destination{};
 	[[nodiscard]] constexpr bool operator==(const CableRoute&) const = default;
 };
 
 namespace detail {
-inline constexpr uint32_t kSourceShift[3] = {8, 14, 20};
+inline constexpr std::array<uint32_t, 3> kSourceShift{8, 14, 20};
 [[nodiscard]] constexpr uint32_t source_field(uint32_t id, int level) {
 	return (id >> kSourceShift[level]) & 0x3Fu;
 }

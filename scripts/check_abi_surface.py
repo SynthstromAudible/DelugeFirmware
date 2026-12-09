@@ -176,11 +176,16 @@ def source_files(*roots: str, suffixes: tuple[str, ...]) -> list[Path]:
 WORKSPACE = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]
 # Root-workspace members outside the library crates: the device crate and the harnesses are scanned by path
 # (BSP_SRC, HARNESS), the host link helper is a build dependency with no C ABI, and the differential crates are tests.
-NOT_LIBRARIES = ("src/platform/", "tests/harness/", "tests/component/")
+# The members that are not library crates: the device crate (scanned as src/platform/device/src, its pins beside what
+# they pin), the host link, and the harnesses. A crate beside the device crate (build_identity) is a library.
+NOT_LIBRARIES = ("src/platform/device", "src/platform/host/link")
+NOT_LIBRARY_TREES = ("tests/harness/", "tests/component/")
 
 
 def _library(relative: str) -> bool:
-    return not f"{relative}/".startswith(NOT_LIBRARIES)
+    return relative not in NOT_LIBRARIES and not f"{relative}/".startswith(
+        NOT_LIBRARY_TREES
+    )
 
 
 def workspace_members() -> dict[Path, str]:

@@ -43,6 +43,7 @@
 #include "modulation/params/param_manager.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
+#include "processing/players/playing_value.h"
 #include "project/interpolation.h"
 #include "project/param_automation.h"
 #include "serialization/value.h"
@@ -129,7 +130,7 @@ public:
 
 	/// The lane's knob position at @p pos.
 	[[nodiscard]] int32_t knob_at(int32_t pos) const {
-		return lane_.collection->paramValueToKnobPos(lane_.auto_param->getValuePossiblyAtPos(pos, stack_), stack_);
+		return lane_.collection->paramValueToKnobPos(players::valuePossiblyAtPos(*stack_, pos), stack_);
 	}
 
 	/// The effective length the lane spans.
@@ -140,12 +141,10 @@ public:
 	void write_pinned(bind::LaneRegion region, int32_t value, Interpolation interpolation) {
 		const Interpolation pins{.ramp_in = node_ramps(region.pos, true), .ramp_out = node_ramps(region.pos, false)};
 		if (const int32_t left = region.pos - kParamNodeWidth; left >= 0) {
-			write({.pos = left, .length = kParamNodeWidth}, lane_.auto_param->getValuePossiblyAtPos(left, stack_),
-			      pins);
+			write({.pos = left, .length = kParamNodeWidth}, players::valuePossiblyAtPos(*stack_, left), pins);
 		}
 		if (const int32_t right = region.pos + kParamNodeWidth; right < length()) {
-			write({.pos = right, .length = kParamNodeWidth}, lane_.auto_param->getValuePossiblyAtPos(right, stack_),
-			      pins);
+			write({.pos = right, .length = kParamNodeWidth}, players::valuePossiblyAtPos(*stack_, right), pins);
 		}
 		write(region, value, interpolation);
 	}

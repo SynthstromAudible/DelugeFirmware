@@ -33,8 +33,8 @@ public:
 
 	/// @brief Show the value popup for @p turn.
 	/// @param turn    The turn, with `new_knob_pos` set.
-	/// @param source1 The cable's bottom source, or `PatchSource::NONE`.
-	/// @param source2 The cable's top source, or `PatchSource::NONE`.
+	/// @param source1 The cable's bottom source, or `PatchSource::None`.
+	/// @param source2 The cable's top source, or `PatchSource::None`.
 	/// @param context What the popup reads of the owner.
 	/// @param now_ms  The gesture's clock.
 	virtual void show_value_popup(const ModTurn& turn, deluge::synth::PatchSource source1,

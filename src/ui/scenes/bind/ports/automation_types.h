@@ -15,28 +15,28 @@ namespace deluge::ui::scenes::bind {
 
 /// @brief The value shape of an automation lane, which decides its row table and where its bar starts.
 enum class LaneShape : uint8_t {
-	UNIPOLAR,    ///< 0..128 display, a bar rising from the bottom row
-	BIPOLAR,     ///< 0..128 display, a bar outward from the middle (64)
-	CABLE_DEPTH, ///< -128..128 display, a bar outward from the middle (0)
+	Unipolar,   ///< 0..128 display, a bar rising from the bottom row
+	Bipolar,    ///< 0..128 display, a bar outward from the middle (64)
+	CableDepth, ///< -128..128 display, a bar outward from the middle (0)
 };
 
 /// @brief Where a lane owner's params come from.
-enum class ParamSource : uint8_t { SOUND, KIT_ROW, KIT_AFFECT_ENTIRE, MIDI, CV, AUDIO_CLIP, SONG };
+enum class ParamSource : uint8_t { Sound, KitRow, KitAffectEntire, Midi, Cv, AudioClip, Song };
 
 /// @brief Whose lanes the scene edits, by model address.
 struct LaneOwner {
 	project::OwnerId owner{};
 	project::OwnerPlugin plugin{project::OwnerPlugin::INSTRUMENT};
 	std::optional<uint32_t> clip_id{}; ///< the clip whose override an instrument or drum owner's lane is
-	ParamSource source = ParamSource::SOUND;
+	ParamSource source = ParamSource::Sound;
 	bool operator==(const LaneOwner&) const = default;
 };
 
 /// @brief What the overview shows on one shortcut pad.
 enum class ShortcutMark : uint8_t {
-	ABSENT,    ///< the pad names no param of this owner here
-	PRESENT,   ///< the owner has the pad's param, unautomated
-	AUTOMATED, ///< the owner's lane for the pad's param holds automation
+	Absent,    ///< the pad names no param of this owner here
+	Present,   ///< the owner has the pad's param, unautomated
+	Automated, ///< the owner's lane for the pad's param holds automation
 };
 
 /// @brief The part of a timeline a lane is read over: the scroll and zoom of the view's navigation, in ticks, and its

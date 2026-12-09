@@ -54,10 +54,10 @@ struct Lane {
 };
 
 constexpr Lane kLanes[] = {
-    {"unipolar (low-pass frequency)", K::SYNTH, 8, 7, LaneShape::UNIPOLAR, false},
-    {"bipolar (pan)", K::SYNTH, 6, 3, LaneShape::BIPOLAR, false},
-    {"cable depth (vibrato)", K::SYNTH, 6, 2, LaneShape::CABLE_DEPTH, false},
-    {"MIDI CC", K::MIDI, 8, 7, LaneShape::UNIPOLAR, true},
+    {"unipolar (low-pass frequency)", K::SYNTH, 8, 7, LaneShape::Unipolar, false},
+    {"bipolar (pan)", K::SYNTH, 6, 3, LaneShape::Bipolar, false},
+    {"cable depth (vibrato)", K::SYNTH, 6, 2, LaneShape::CableDepth, false},
+    {"MIDI CC", K::MIDI, 8, 7, LaneShape::Unipolar, true},
 };
 
 struct Run {

@@ -19,13 +19,15 @@ endfunction()
 
 FetchContent_Declare(argon
         GIT_REPOSITORY https://github.com/stellar-aria/argon
-        GIT_TAG 8ad157c1dd3ccc31490a6e9ab5474c1d73b130e4
+        GIT_TAG ad8e9fcf7f479a267126a128e8bbac34a641cbc2
 )
 # NEON intrinsics on non-ARM hosts: argon's <arm/neon.h> and src/platform/host/compat's <arm_neon.h> resolve into it.
+# stellar-aria's fork, its deluge branch: upstream master (bf2fb00) with vabs_f32/vabs_f64/vabsh_f16 clearing the sign
+# bit as FPAbs does and vcvtq_u32_f32/vcvtq_u64_f64 converting their high range on SSE2 (both offered upstream); back
+# to simd-everywhere once they land.
 FetchContent_Declare(simde
-        GIT_REPOSITORY https://github.com/simd-everywhere/simde
-        GIT_TAG v0.8.4-rc3
-        GIT_SHALLOW TRUE
+        GIT_REPOSITORY https://github.com/stellar-aria/simde
+        GIT_TAG f8768bd93b7c2790937c83c05762ace78cbe4c7d
 )
 FetchContent_Declare(CppSpec
         URL https://github.com/toroidal-code/cppspec/archive/refs/tags/v1.1.0.tar.gz

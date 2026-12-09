@@ -94,12 +94,12 @@ describe knob_math("the gold knob's position, from the param's descriptor", ${
 		}
 		// A cable: LFO 1 to pitch, made first.
 		const std::optional<deluge::plugin::ParamId> depth = deluge::instruments::classic::cable_depth_id(
-		    deluge::instruments::classic::PatchSource::LFO_GLOBAL_1, deluge::instruments::classic::param::kPitch);
+		    deluge::instruments::classic::PatchSource::LfoGlobal1, deluge::instruments::classic::param::kPitch);
 		expect(depth.has_value()).to_be_true();
 		if (depth) {
 			const ParamAddress cable{.owner = synth, .space = ParamSpace::ENGINE, .id = *depth, .clip_id = f.clip->id()};
 			deluge::edits::Context ctx{*f.song, f.song->project};
-			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::BIPOLAR};
+			deluge::edits::SetPatchCable make{cable, 1 << 28, Polarity::Bipolar};
 			expect(deluge::edits::apply(ctx, make)).to_equal(Error::NONE);
 			if (std::string why = disagreement(*f.song, cable, nullptr); !why.empty()) {
 				found.push_back("cable " + why);
@@ -169,14 +169,14 @@ describe knob_math("the gold knob's position, from the param's descriptor", ${
 
 	it("turns as the gold knob does", _ {
 		using controls::KnobKind;
-		expect(controls::turn(KnobKind::PARAM, 0, 1)).to_equal(1);
-		expect(controls::turn(KnobKind::PARAM, 64, 1)).to_equal(64);
-		expect(controls::turn(KnobKind::PARAM, -64, -1)).to_equal(-64);
-		expect(controls::turn(KnobKind::MIDI_CC, 63, 1)).to_equal(63);
-		expect(controls::turn(KnobKind::CABLE, -192, -1)).to_equal(-192);
-		expect(controls::turn(KnobKind::CABLE, -100, -1)).to_equal(-101);
+		expect(controls::turn(KnobKind::Param, 0, 1)).to_equal(1);
+		expect(controls::turn(KnobKind::Param, 64, 1)).to_equal(64);
+		expect(controls::turn(KnobKind::Param, -64, -1)).to_equal(-64);
+		expect(controls::turn(KnobKind::MidiCc, 63, 1)).to_equal(63);
+		expect(controls::turn(KnobKind::Cable, -192, -1)).to_equal(-192);
+		expect(controls::turn(KnobKind::Cable, -100, -1)).to_equal(-101);
 		const ParamAddress cc{.space = ParamSpace::MIDI_CC, .id = {74}};
-		expect(controls::knob_kind(cc)).to_equal(KnobKind::MIDI_CC);
+		expect(controls::knob_kind(cc)).to_equal(KnobKind::MidiCc);
 	});
 });
 // clang-format on

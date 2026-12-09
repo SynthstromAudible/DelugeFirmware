@@ -26,9 +26,9 @@ public:
 		needsToSendMCMs = 0;
 	}
 
-	[[nodiscard]] bool wantsToOutputMIDIOnChannel(MIDIMessage message, int32_t filter) const override;
+	[[nodiscard]] bool wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_t filter) const override;
 
-	void sendMessage(MIDIMessage message) override;
+	void sendMessage(deluge::midi::Message message) override;
 	void sendSysex(const uint8_t* data, int32_t len) override;
 	size_t sendBufferSpace() const override;
 

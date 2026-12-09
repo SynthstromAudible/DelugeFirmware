@@ -43,13 +43,14 @@ struct TableOscillator {
 		f32 frequency = 0.01f; ///< f0/fs, clamped to [1e-6, 0.45].
 	};
 
-	/// @brief The phase increment and the band's offset, over V.
+	/// @brief The phase increment and the band's offset and size, over V.
 	template <class V>
 	struct CoefficientsT {
 		V inc{};    ///< f0/fs.
 		V offset{}; ///< The band's first sample index in saw_bands(), as f32.
+		V size{};   ///< The band's samples per cycle, as f32.
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
-		static constexpr auto fields = std::tuple{&CoefficientsT::inc, &CoefficientsT::offset};
+		static constexpr auto fields = std::tuple{&CoefficientsT::inc, &CoefficientsT::offset, &CoefficientsT::size};
 	};
 	using Coefficients = CoefficientsT<f32>;
 
@@ -62,11 +63,12 @@ struct TableOscillator {
 	};
 	using State = StateT<f32>;
 
-	/// @brief The increment and the band offset for @p settings.
+	/// @brief The increment and the band's offset and size for @p settings.
 	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const f32 inc = std::clamp(settings.frequency, 1e-6f, 0.45f);
-		return {.inc = inc, .offset = static_cast<f32>(saw_band_for(inc) * (kSawBandSize + 1))};
+		const std::size_t band = saw_band_for(inc);
+		return {.inc = inc, .offset = static_cast<f32>(band_offset(band)), .size = static_cast<f32>(band_size(band))};
 	}
 
 	/// @brief One sample over V: f32 for one copy, Pack<f32, N> for one per lane.
@@ -74,7 +76,7 @@ struct TableOscillator {
 	[[nodiscard]] [[gnu::always_inline]] static V step(const CoefficientsT<V>& c, const EmptyBlock& /*b*/,
 	                                                   StateT<V>& st) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const V position = st.phase * V{static_cast<f32>(kSawBandSize)};
+		const V position = st.phase * c.size;
 		const V whole = trunc_nonnegative(position);
 		const V frac = position - whole;
 		const V index = c.offset + whole;

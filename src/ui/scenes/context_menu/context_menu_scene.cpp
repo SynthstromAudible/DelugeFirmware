@@ -846,7 +846,7 @@ static_assert(
 size_t sample_browser_synth_options(const menu::MenuContext& ctx, bool is_folder, std::span<uint8_t> out) {
 	const deluge::instruments::classic::SoundState* state =
 	    ctx.ports.sound != nullptr && ctx.addresses.slot ? ctx.ports.sound->sound_state(*ctx.addresses.slot) : nullptr;
-	const bool ringmod = state != nullptr && deluge::instruments::classic::synth_mode(*state) == SynthMode::RINGMOD;
+	const bool ringmod = state != nullptr && deluge::instruments::classic::synth_mode(*state) == SynthMode::Ringmod;
 	const bool available[] = {!ringmod, !is_folder && !ringmod, !is_folder, !is_folder};
 	size_t n = 0;
 	for (uint8_t i = 0; i < std::size(available) && n < out.size(); i++) {

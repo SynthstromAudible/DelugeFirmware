@@ -253,7 +253,7 @@ describe song_settings_edit("SetSetting", $ {
 				continue; // a range needs a sample: marker_scene_spec moves the markers
 			}
 			// Away from the default, so a write the engine never sees shows.
-			const int32_t v = row.kind == deluge::plugin::SettingKind::BOOL ? 1 - row.default_value
+			const int32_t v = row.kind == deluge::plugin::SettingKind::Bool ? 1 - row.default_value
 			                  : row.default_value == row.max                  ? row.min
 			                                                                  : row.max;
 			deluge::edits::audioClipSettingFor(*f.clip, row.path, Value::makeNumber(v));
@@ -628,11 +628,11 @@ describe song_settings_edit("SetSetting", $ {
 	it("keeps an arp's other settings when one changes on a clip whose arp was never recorded", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		f.clip->docClip_->values.arp.reset();
-		f.clip->arpSettings.syncLevel = SyncLevel::SIXTY_FOURTH;
+		f.clip->arpSettings.syncLevel = SyncLevel::SixtyFourth;
 		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/numOctaves", Value::makeNumber(3));
 		const SettingAddress arp{SettingGroupId::CLIP_ARP, *deluge::bridge::clipAddressOf(*f.clip, *f.song)};
 		expect(recorded(*f.song, arp, "arpeggiator/syncLevel")).to_equal(std::string{"7"});
-		expect(f.clip->arpSettings.syncLevel).to_equal(SyncLevel::SIXTY_FOURTH);
+		expect(f.clip->arpSettings.syncLevel).to_equal(SyncLevel::SixtyFourth);
 	});
 
 	it("records a new kit row's arp as the row holds it", _ {
@@ -684,8 +684,8 @@ describe song_settings_edit("SetSetting", $ {
 		const auto ctx = deluge::ui::scenes::spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		const deluge::instruments::classic::SoundState* const state = &spec::menu_engine(ctx, *f.song).sound->state();
 		expect(state).not_().to_be_null();
-		deluge::ui::scenes::menu::bindings::write(deluge::ui::scenes::menu::nodes::polyphony, ctx, static_cast<int32_t>(PolyphonyMode::LEGATO));
-		expect(deluge::instruments::classic::voicing(*state).polyphony).to_equal(PolyphonyMode::LEGATO);
+		deluge::ui::scenes::menu::bindings::write(deluge::ui::scenes::menu::nodes::polyphony, ctx, static_cast<int32_t>(PolyphonyMode::Legato));
+		expect(deluge::instruments::classic::voicing(*state).polyphony).to_equal(PolyphonyMode::Legato);
 		deluge::ui::scenes::menu::bindings::write(deluge::ui::scenes::menu::nodes::voice_count, ctx, 5);
 		expect(static_cast<int>(deluge::instruments::classic::voicing(*state).max_voices)).to_equal(5);
 		deluge::ui::scenes::menu::bindings::write(deluge::ui::scenes::menu::nodes::voice_count, ctx, 0);

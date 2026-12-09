@@ -26,4 +26,4 @@ RS-OVERDUB end clip=1 type=0 pending=0 recording=0 active=0 len=384 notes=14
 RS-OVERDUB end clip=2 type=0 pending=0 recording=0 active=0 len=384 notes=11
 RS-OVERDUB end clip=3 type=0 pending=0 recording=0 active=1 len=384 notes=3
 RS-OVERDUB end clip=4 type=1 pending=0 recording=0 active=1 len=384 notes=0
-RS-PCM sha256=51fc7eb0d692cb150170d0637d58215a28ba8b19a6db680d1cb674f0f5f88431 frames=384000 peak=2137123328 rms_db=-13.27
+RS-PCM sha256=9ef5ffe7d99637f07f620816a882926b0f5c07dc87b0375589e97cdabef29c19 frames=384000 peak=2025186560 rms_db=-13.29

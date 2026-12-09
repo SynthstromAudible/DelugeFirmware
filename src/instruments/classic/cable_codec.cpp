@@ -48,18 +48,18 @@ std::string_view text(const Value* node) {
 }
 
 /// Append the cables controlling an outer cable's depth (their destination is set once the outer cable is kept).
-void decode_depth_controllers(const Value& depthControlledBy, size_t first, std::vector<CableState>& cables,
+void decode_depth_controllers(const Value& depth_controlled_by, size_t first, std::vector<CableState>& cables,
                               const AmountTest& contains_something) {
-	for (const serialization::NamedChild& nested : serialization::children(depthControlledBy)) {
+	for (const serialization::NamedChild& nested : serialization::children(depth_controlled_by)) {
 		if (cables.size() >= kMaxCables - 1) {
 			break;
 		}
 		if (nested.name != "patchCable" || !nested.node->isMap()) {
 			continue;
 		}
-		PatchSource source = PatchSource::NONE;
+		PatchSource source = PatchSource::None;
 		const Value* amount = nullptr;
-		Polarity polarity = Polarity::BIPOLAR;
+		Polarity polarity = Polarity::Bipolar;
 		for (const auto& [key, value] : nested.node->entries()) {
 			if (key == "source") {
 				source = parse_patch_source(text(&value));
@@ -71,7 +71,7 @@ void decode_depth_controllers(const Value& depthControlledBy, size_t first, std:
 				polarity = parse_polarity(text(&value));
 			}
 		}
-		if (source == PatchSource::NONE || amount == nullptr || !contains_something(*amount)) {
+		if (source == PatchSource::None || amount == nullptr || !contains_something(*amount)) {
 			continue;
 		}
 		const bool repeated = std::any_of(cables.begin() + static_cast<std::ptrdiff_t>(first), cables.end(),
@@ -84,9 +84,9 @@ void decode_depth_controllers(const Value& depthControlledBy, size_t first, std:
 
 } // namespace
 
-std::vector<CableState> decode_cables(const Value& patchCables, const AmountTest& contains_something) {
+std::vector<CableState> decode_cables(const Value& patch_cables, const AmountTest& contains_something) {
 	std::vector<CableState> cables;
-	for (const serialization::NamedChild& entry : serialization::children(patchCables)) {
+	for (const serialization::NamedChild& entry : serialization::children(patch_cables)) {
 		if (cables.size() >= kMaxCables) {
 			break;
 		}
@@ -94,15 +94,15 @@ std::vector<CableState> decode_cables(const Value& patchCables, const AmountTest
 			continue;
 		}
 		const size_t first = cables.size();
-		PatchSource source = PatchSource::NONE;
+		PatchSource source = PatchSource::None;
 		std::optional<plugin::ParamId> destination;
 		const Value* amount = nullptr;
-		Polarity polarity = Polarity::BIPOLAR;
+		Polarity polarity = Polarity::Bipolar;
 		for (const auto& [key, value] : entry.node->entries()) {
 			if (key == "source") {
 				source = parse_patch_source(text(&value));
-				if (source == PatchSource::AFTERTOUCH) {
-					polarity = Polarity::UNIPOLAR;
+				if (source == PatchSource::Aftertouch) {
+					polarity = Polarity::Unipolar;
 				}
 			}
 			else if (key == "destination") {
@@ -119,7 +119,7 @@ std::vector<CableState> decode_cables(const Value& patchCables, const AmountTest
 			}
 		}
 		const auto earlier = cables.begin() + static_cast<std::ptrdiff_t>(first);
-		const bool keep = source != PatchSource::NONE && destination.has_value() && amount != nullptr
+		const bool keep = source != PatchSource::None && destination.has_value() && amount != nullptr
 		                  && contains_something(*amount) && !(source == PatchSource::X && *destination == param::kPitch)
 		                  && std::none_of(cables.begin(), earlier, [&](const CableState& kept) {
 			                     return kept.source == source && kept.destination == *destination;
@@ -128,9 +128,9 @@ std::vector<CableState> decode_cables(const Value& patchCables, const AmountTest
 			cables.resize(first);
 			continue;
 		}
-		const plugin::ParamId cableDepth = cable_depth_id(source, *destination).value_or(plugin::ParamId{});
+		const plugin::ParamId cable_depth = cable_depth_id(source, *destination).value_or(plugin::ParamId{});
 		for (auto it = earlier; it != cables.end(); ++it) {
-			it->destination = cableDepth;
+			it->destination = cable_depth;
 		}
 		cables.push_back({source, *destination, polarity, amount});
 	}
