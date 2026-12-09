@@ -242,7 +242,7 @@ tuned to a root plus a tuning's intervals (Octaves, the four doubled 5 cents sha
 fundamental falling 60 dB in the decay at any pitch and brightness (its loop gain makes up what the damping takes from
 it each pass); even strings left and odd right, times the level, through the soft clip (a held note at a 30 s decay
 blooms toward 2000×; the clip keeps it under 2), added to the dry signal. A root or tuning change glides the strings
-over a block; the lines (64 KB) are Large, once per layer. A drone that follows the bass: pitch 0 and `LOWEST_HELD_NOTE`
+over a block; the lines (64 KB) are Large, once per layer. A drone that follows the bass: pitch 0 and `LowestHeldNote`
 cabled into it at depth 1. `SlotChain::build` (interaction tier) keeps every slot whose id and kind match from the chain
 it replaces, its instance, memory and state handed on as a kept pool is; a new slot is created, given its state and
 activated, and a slot that cannot be is a refused build, nothing changed; a kind the list does not know is an empty slot
@@ -252,7 +252,7 @@ layer buffer, runs the chain over it and adds it to the output; a layer without 
 before, bit for bit. On the block a new generation takes over, a changed chain crossfades from the old chain's output
 over one block (a slot the new chain kept runs once, in it). Slot params are the layer's params at `0x200 + 32·slot id +
 index` (a kind's params by position, dry/wet at 31), stable across reorders; a layer pass evaluates the cables onto them
-as a second program (layer scope only), with two layer sources for resonators, `LAST_NOTE` and `LOWEST_HELD_NOTE`
+as a second program (layer scope only), with two layer sources for resonators, `LastNote` and `LowestHeldNote`
 (semitones / 127, so a depth-1 cable onto a 0–127 pitch gives the note exactly), and hands each slot its changed values
 as `ParamValue` events. A kind change resets that slot's params to the new kind's defaults, drops the cables onto it,
 and changes the param list: on a CLAP host the instrument asks for a restart and rescans (`params()` is the instance's).
@@ -294,7 +294,7 @@ changes it marks each part that sounded and is not leaving, and each bank holdin
 block's controls, under the old `Shared`, its crossing lanes falling 1 → 0 over the block, then the bank itself with
 those lanes' changed stages started afresh for their notes, rising 0 → 1 (stages whose `Shared` is equal carry on).
 Parts admitted at that edge start under the new `Shared`; a part still to run ahead has its changed stages started
-afresh under it; leaving parts switch in place. `Change::IN_PLACE` switches every part in place, for a change the
+afresh under it; leaving parts switch in place. `Change::InPlace` switches every part in place, for a change the
 budget would make (none is wired yet: the warp row's dire rate is not set by the instrument). A new state that changes
 only a layer's sound keeps its pool and crosses its notes over; one whose new table is not ready yet crosses to silence
 and back when it is. A pool refuses a note (`note_on` returns 0) only when the voices it has dropped before they

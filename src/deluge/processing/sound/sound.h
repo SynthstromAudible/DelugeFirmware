@@ -47,7 +47,7 @@
 #include "synth/matrix/matrix_block.h"
 #include "synth/modulation/lfo.h"
 #include "synth/modulation/param_plane.h"
-#include "synth/modulation/patch_routing.h" // GLOBALITY_*
+#include "synth/modulation/patch_routing.h" // Globality*
 #include "synth/voice/sound_config.h"
 #include "util/misc.h"
 #include <atomic>

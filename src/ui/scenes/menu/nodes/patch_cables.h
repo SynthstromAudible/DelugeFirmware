@@ -343,11 +343,11 @@ inline const PatchCableStrengthItem kSidechainVolumeItem{
     PatchSource::Sidechain};
 /// @}
 
-/// @brief The menu-unit strength of the cable `kVibratoItem` edits (LFO_GLOBAL_1 -> LOCAL_PITCH_ADJUST):
+/// @brief The menu-unit strength of the cable `kVibratoItem` edits (LfoGlobal1 -> LOCAL_PITCH_ADJUST):
 ///        `PatchCableStrength::readCurrentValue` (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`), 0
 ///        where there is no cable.
 int32_t vibrato_strength(const MenuContext& ctx);
-/// @brief The same for `kSidechainVolumeItem`'s cable (SIDECHAIN -> GLOBAL_VOLUME_POST_REVERB_SEND).
+/// @brief The same for `kSidechainVolumeItem`'s cable (Sidechain -> GLOBAL_VOLUME_POST_REVERB_SEND).
 int32_t ducking_strength(const MenuContext& ctx);
 
 /// @brief @p n as a fixed cable's column on a horizontal page: it reads @p get, ranges over +/-50.00

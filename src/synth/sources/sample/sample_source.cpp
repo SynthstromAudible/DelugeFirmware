@@ -117,9 +117,9 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 		// velocity or note is affecting pitch), and stretch-syncing.
 		if (!port_->done_first_render_yet() && !try_to_start_mid_note && block.sample.porta_envelope_pos == kNoPorta) {
 
+			bool use_cache = true;
 			// If looping, make sure the loop isn't too short. If so, caching just wouldn't sound good /
 			// accurate
-			bool use_cache = true;
 			if (looping_type != LoopType::NONE) {
 				SamplePlaybackPort::LoopPoints loop = port_->loop_points();
 

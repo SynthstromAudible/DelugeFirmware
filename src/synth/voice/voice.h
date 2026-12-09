@@ -30,7 +30,7 @@
 #include "synth/modulation/envelope.h"
 #include "synth/modulation/lfo.h"
 #include "synth/modulation/param_plane.h"
-#include "synth/modulation/patch_routing.h" // GLOBALITY_*
+#include "synth/modulation/patch_routing.h" // Globality*
 #include "synth/voice/block_values.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison_part.h"

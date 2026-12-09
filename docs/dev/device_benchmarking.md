@@ -236,8 +236,8 @@ and SCAN, the 2D shape with SUPER alone and with SUPER beside a blended warp), e
 
 The `float_pool_stages` list times the warp row's voice through the pool with the tone stages (`WarpToneChain`: the
 warp source, `ShaperStage`, `FilterAmpStage`): the PLAIN sound at 1, 2 and 4 parts on today's chain (`fp_pool_warp_N`,
-`WarpVoiceChain`) and on the tone chain at NONE and SVF_AMP (`fp_tone_plain_N`), the LPG followed and struck
-(`fp_tone_follow_N`, `fp_tone_strike_N`) and each shaper kind on SVF_AMP (`fp_tone_<kind>_N`), per voice-sample. The first
+`WarpVoiceChain`) and on the tone chain at None and SvfAmp (`fp_tone_plain_N`), the LPG followed and struck
+(`fp_tone_follow_N`, `fp_tone_strike_N`) and each shaper kind on SvfAmp (`fp_tone_<kind>_N`), per voice-sample. The first
 two show what the tone chain costs when unused; the rest less `fp_tone_plain_N` are the deltas `synth::fp::tone_costs`
 books (`kToneShaperCosts`, `kToneFilterAmpCosts`). The figures are in `docs/dev/a9_dsp_performance.md`, "Pool stages".
 

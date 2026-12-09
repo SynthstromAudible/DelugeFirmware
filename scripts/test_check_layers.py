@@ -251,6 +251,19 @@ class TableLoading(unittest.TestCase):
         finally:
             repo.close()
 
+    def test_a_clean_directory_covers_an_unflagged_library_inside_it(self):
+        repo = Repo(
+            TABLE.replace('target = "src/lib"', 'target = "src/lib"\nclean = true')
+        )
+        try:
+            config = repo.config()
+            library = cl.owner(config, "src/lib/inner/x.h")
+            self.assertIsNotNone(library)
+            self.assertFalse(library.clean)
+            self.assertTrue(cl.is_clean(config, "src/lib/inner/x.h"))
+        finally:
+            repo.close()
+
     def test_is_clean_by_library(self):
         repo = Repo(
             TABLE.replace(

@@ -15,8 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The filter/amp stage: SVF_AMP is SvfStage then AmpStage bit for bit; LPG_FOLLOW is the envelope into a vactrol into
-// a low-pass gate; LPG_STRIKE a struck vactrol into the gate; each finishes when it should and stays finite on wild
+// The filter/amp stage: SvfAmp is SvfStage then AmpStage bit for bit; LpgFollow is the envelope into a vactrol into
+// a low-pass gate; LpgStrike a struck vactrol into the gate; each finishes when it should and stays finite on wild
 // blocks; MI's vactrol rates.
 
 #include "dsp/core/flush_to_zero.h"

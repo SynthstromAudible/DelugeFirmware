@@ -2186,7 +2186,7 @@ direct-4 slot cases. Cycles a frame, three rounds, every spread under 2.5 cycles
   carry are mostly `FirString`'s own per-render setup (~1.15 k a string, as the FIR-line cases show).
 - **A glide** adds ~137 a frame: `FirString`'s gliding loop, in every string at once.
 - **The budget's figure:** `cost_per_sample()` is 410, the held cost at a 128 block, as the string slot's 540 was set
-  from its held case. A root cabled from `LOWEST_HELD_NOTE` glides only on the blocks the note changes.
+  from its held case. A root cabled from `LowestHeldNote` glides only on the blocks the note changes.
 - **Against the design's ~220:** that figure was the spike's strings alone; the strings are ~269 in SDRAM.
 
 ## Wavetable FM
@@ -2471,7 +2471,7 @@ medians of three runs of one image, n = 128, cycles per voice-sample; the runs a
 | Case | 1 part | 2 parts | 4 parts |
 |---|---:|---:|---:|
 | `fp_pool_warp_N` (today's chain) | 609.88 | 403.61 | 265.05 |
-| `fp_tone_plain_N` (NONE, SVF_AMP) | 612.10 | 405.52 | 266.25 |
+| `fp_tone_plain_N` (None, SvfAmp) | 612.10 | 405.52 | 266.25 |
 | `fp_tone_follow_N` (LPG followed) | 720.09 | 474.21 | 311.91 |
 | `fp_tone_strike_N` (LPG struck) | 723.31 | 461.82 | 305.70 |
 | `fp_tone_fold_N` | 749.22 | 503.92 | 324.76 |

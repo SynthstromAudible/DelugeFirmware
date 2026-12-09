@@ -93,10 +93,14 @@ describe engine_table_spec_body("the engine table", ${
 	});
 
 	it("plays two slots as the mode's engine, and as subtractive where the mode keeps none", _{
-		expect(dual_state_for(SynthMode::Ringmod, a_dual())).to_equal(EngineState{RingModState{.oscillators = a_dual()}});
-		expect(dual_state_for(SynthMode::Subtractive, a_dual())).to_equal(EngineState{SubtractiveState{.oscillators = a_dual()}});
-		expect(dual_state_for(SynthMode::Fm, a_dual())).to_equal(EngineState{SubtractiveState{.oscillators = a_dual()}});
-		expect(dual_state_for(SynthMode::Dx7, a_dual())).to_equal(EngineState{SubtractiveState{.oscillators = a_dual()}});
+		expect(dual_state_for(SynthMode::Ringmod, a_dual()))
+		    .to_equal(EngineState{RingModState{.oscillators = a_dual()}});
+		expect(dual_state_for(SynthMode::Subtractive, a_dual()))
+		    .to_equal(EngineState{SubtractiveState{.oscillators = a_dual()}});
+		expect(dual_state_for(SynthMode::Fm, a_dual()))
+		    .to_equal(EngineState{SubtractiveState{.oscillators = a_dual()}});
+		expect(dual_state_for(SynthMode::Dx7, a_dual()))
+		    .to_equal(EngineState{SubtractiveState{.oscillators = a_dual()}});
 		expect(dual_state_for(kUnnamedMode, a_dual()) == EngineState{SubtractiveState{.oscillators = a_dual()}})
 		    .to_equal(true);
 	});

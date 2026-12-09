@@ -27,7 +27,7 @@ namespace deluge::synth {
 class AudioInputPort;
 struct LiveInputs;
 
-/// @brief The live-input source (INPUT_L / INPUT_R / INPUT_STEREO) for one voice-source — a @ref synth::Source.
+/// @brief The live-input source (InputL / InputR / InputStereo) for one voice-source — a @ref synth::Source.
 ///
 /// Reads the host's live-input ring (through the injected @ref AudioInputPort — the ring + frame
 /// clock + plug-state) and sums it into the voice's oscBuffer, pitch-shifting from the oscillator's own histories

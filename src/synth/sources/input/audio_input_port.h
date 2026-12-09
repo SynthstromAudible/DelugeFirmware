@@ -34,7 +34,7 @@ public:
 	[[nodiscard]] virtual uint32_t sample_time() const = 0;
 
 	/// Is a stereo external input live? (`micPluggedIn || lineInPluggedIn`) — drives the STEREO→L fallback and the
-	/// `INPUT_R` channel offset, re-read per block so mid-note plug/unplug behaves as before.
+	/// `InputR` channel offset, re-read per block so mid-note plug/unplug behaves as before.
 	[[nodiscard]] virtual bool stereo_input_available() const = 0;
 
 	/// The live-input ring read cursor: the first of the current block's interleaved-stereo frames. Step by
