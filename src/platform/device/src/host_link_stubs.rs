@@ -141,8 +141,8 @@ pub extern "C" fn deluge_midi_read_timed(
     usb_midi_host::put_back(rest);
     // SAFETY: the app provides `max` writable bytes at `dst`.
     let dst = unsafe { core::slice::from_raw_parts_mut(dst, fit * 4) };
-    for (d, p) in dst.chunks_exact_mut(4).zip(&transfer) {
-        d.copy_from_slice(p);
+    for (d, p) in dst.as_chunks_mut::<4>().0.iter_mut().zip(&transfer) {
+        *d = *p;
     }
     if !arrival_ticks.is_null() {
         // SAFETY: the app passes a valid out-pointer when non-null.
