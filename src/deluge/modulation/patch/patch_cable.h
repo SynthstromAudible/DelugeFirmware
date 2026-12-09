@@ -44,7 +44,7 @@ public:
 	PatchSource from{PatchSource::None};
 	Polarity polarity{Polarity::Bipolar};
 	deluge::synth::CableTarget destination{0}; ///< an unused cable slot holds word 0
-	/// The depth's interpolation cursor, within [-2^30, 2^30]; the depth's value and automation are the host's lane,
+	/// The depth's node operations; the depth's value (within [-2^30, 2^30]) and automation are the host's lane,
 	/// PatchCableSet::docForParam.
 	AutoParam param;
 };

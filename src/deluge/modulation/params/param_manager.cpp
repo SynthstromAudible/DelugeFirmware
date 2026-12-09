@@ -386,7 +386,7 @@ void ParamManager::flattenReverseAutomation(int32_t reverseDirectionWithLength) 
 
 // Does *not* forget MPE params
 void ParamManager::forgetParamCollections() {
-	// Copy the whole summary, not just the pointer - otherwise the expression set inherits the automated/interpolating
+	// Copy the whole summary, not just the pointer - otherwise the expression set inherits the automated
 	// flags of whatever main collection was in slot 0, and FOR_EACH_FLAGGED_PARAM would index past its params
 	summaries[0] = *getExpressionParamSetSummary();
 	for (int32_t i = 1; i < PARAM_COLLECTIONS_STORAGE_NUM; i++) {

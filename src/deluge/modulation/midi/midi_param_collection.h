@@ -68,7 +68,6 @@ public:
 	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::CCS; }
 	bool mayParamInterpolate(int32_t paramId) override;
 	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;
-	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) override;
 
 	void writeToFile(Serializer& writer);
 	int32_t moveAutomationToDifferentCC(int32_t oldCC, int32_t newCC, ModelStackWithParamCollection* modelStack);
@@ -124,8 +123,8 @@ private:
 	/// this engine collection. See bindDomMidiExternal().
 	std::vector<deluge::project::DocMidiParam>* domMidiRef_ = nullptr;
 
-	/// @brief The tree entry for @p cc in the bound external store, created (growable; the AutoParam is a pure
-	///        cursor holding no pointer into the store) if this is a runtime-learned CC not yet mirrored.
+	/// @brief The tree entry for @p cc in the bound external store, created (growable; the AutoParam holds no
+	///        state, so no pointer into the store) if this is a runtime-learned CC not yet mirrored.
 	/// @pre domMidiRef_ != nullptr.
 	/// @param cc The CC number.
 	/// @return The entry.

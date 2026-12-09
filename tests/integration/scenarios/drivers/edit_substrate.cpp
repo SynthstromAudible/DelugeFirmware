@@ -219,8 +219,8 @@ void testSetParamValuePilot(deluge::edits::Context& ctx) {
 	check(paramConsequences == 1, "pilot/S6: interior log did not double-record (dedupe holds)");
 
 	// 4. Undo restores the ORIGINAL value (the single snapshot is the pre-first-turn state). Undo runs
-	// ConsequenceParamChange::revert, which swaps back the engine value + automation nodes; it does not
-	// restore the DOM store scalar (step 1 pins the forward store sync).
+	// ConsequenceParamChange::revert, which swaps the store's value and automation nodes back and posts the restored
+	// value to the player.
 	actionLogger.revert(BEFORE, /*updateVisually=*/false, /*doNavigation=*/false);
 	check(deluge::players::shownValue(*ms) == oldValue, "pilot: undo restores the shown value");
 	check(actionLogger.firstAction[BEFORE] == nullptr, "pilot: undo emptied the do-queue");

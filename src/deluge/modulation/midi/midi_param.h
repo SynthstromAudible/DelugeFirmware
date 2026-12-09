@@ -29,6 +29,6 @@ public:
 	/// This CC's automation node storage, owned inline by the MIDIParam (its lifecycle is the CC's). The
 	/// MIDIParamVector reorders and relocates by CC on every learn, and this store rides with the element through
 	/// those moves, so owner-resolution (MIDIParamCollection::docForParam -> `&nodes_`) stays correct without a
-	/// pointer stored on the AutoParam. `param` is just the RT interpolation cursor.
+	/// pointer stored on the AutoParam. `param` holds no state: it is the lane's node operations.
 	deluge::project::DocAutoParam nodes_{};
 };

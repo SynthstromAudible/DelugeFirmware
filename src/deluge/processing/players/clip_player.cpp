@@ -140,8 +140,8 @@ void ClipPlayer::bind_block(Block& block, const BlockKind& kind, ParamCollection
 	block.set().listen(&block, kind.kind);
 	block.set().bind(PublishedSource{collection}, keys, at, {});
 	if (kind.keeps_manager_schedule) {
-		// The manager's interpolating flag as its summary held it, which a MIDI collection never sets: the set's
-		// first tick by ticks follows a still flag, as the manager's did
+		// The interpolating flag a MIDI collection's summary never set: the set's first tick by ticks follows a still
+		// flag, as the manager's did
 		block.set().mirror_interpolating(false);
 	}
 	collection.setBinding(this);

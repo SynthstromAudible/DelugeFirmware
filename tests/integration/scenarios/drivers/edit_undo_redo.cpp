@@ -6125,7 +6125,7 @@ void playerBindTarget(Song* song) {
 	int32_t bound = 0;
 	int32_t mismatches = 0;
 	// An automated lane is compared with its value at the position, the rest with their base (the managers no longer
-	// play them: a bound set's cursor holds nothing played)
+	// play them)
 	const auto expected = [](ParamCollection& set, int32_t key, const players::Position& at) {
 		const deluge::project::LaneView lane = set.playedLane(key);
 		return lane.empty() ? players::PublishedSource{set}.base(key)
@@ -7037,7 +7037,7 @@ void overrideCarriesValueTarget(Song* song) {
 }
 
 // A cable added to a playing sound, then given a depth: the player plays the depth from the next block (P5-4a2c2b,
-// Review Focus 4: the edit writes the model and posts the value; no cursor carries it).
+// Review Focus 4: the edit writes the model, and the publish at the next block carries the depth; no cursor does).
 void newCableDepthPlaysTarget(Song* song) {
 	namespace players = deluge::players;
 	std::fprintf(io.out, "# target new-cable-depth-plays\n");
@@ -7223,13 +7223,21 @@ void relaunchAfterStopSeeksTarget(Song* song) {
 	const int32_t positionBefore = at->clip->lastProcessedPos;
 	const bool reversedBefore = at->clip->currentlyPlayingReversed;
 	ParamManagerForTimeline& params = at->clip->paramManager;
+	int32_t onRamp = 0;
 	{
 		AudioExcludedSection section;
-		params.setPlayPos(at->length / 8, at->three, false);     // inside the ramp: interpolating
-		params.expectNoFurtherTicks(at->three);                  // stopped there
-		params.setPlayPos(at->length * 6 / 8, at->three, false); // relaunched on the flat stretch
+		params.setPlayPos(at->length / 8, at->three, false); // inside the ramp
+		onRamp = at->synth->player().patched(kKey);
+		at->synth->player().tick_samples(256);
 	}
 	std::fprintf(io.out, "LEG-RAN relaunch-after-stop-seeks\n");
+	check(at->synth->player().patched(kKey) != onRamp,
+	      "relaunch-after-stop-seeks: the player was moving along the ramp when the clip stopped");
+	{
+		AudioExcludedSection section;
+		at->clip->expectNoFurtherTicks(song, false);             // stopped there, as a clip's stop does
+		params.setPlayPos(at->length * 6 / 8, at->three, false); // relaunched on the flat stretch
+	}
 	check(at->synth->player().patched(kKey) == seekLaneAt(*at, 6),
 	      "relaunch-after-stop-seeks: the player plays the lane's value where it was relaunched");
 	{
@@ -7369,10 +7377,17 @@ void undoAfterRecordedOverrideTarget(Song* song) {
 			deluge::memory::RenderBlock block;
 			deluge::modulation::applyRecordEvents(*song);
 		}
+		// Through the turn: a block and its samples render before anything is read
+		{
+			AudioExcludedSection section;
+			players::playBlock(*song);
+			synth.player().tick_samples(128);
+		}
 		std::fprintf(io.out, "LEG-RAN undo-after-recorded-override\n");
-		check(synth.player().patched(kKey) == kTurned, "undo-after-recorded-override: the player plays the turn");
+		check(synth.player().patched(kKey) == kTurned,
+		      "undo-after-recorded-override: the player plays the turn through a rendered block");
 		check(players::playingOverride(collection, kKey).value_or(false),
-		      "undo-after-recorded-override: the player latches the turn over its automation");
+		      "undo-after-recorded-override: the player latches the turn over its automation through a rendered block");
 		playbackHandler.recording = RecordingMode::OFF;
 		deluge::modulation::commitBeforeJob(*song);
 		actionLogger.closeAction(ActionType::RECORD);
@@ -7453,8 +7468,8 @@ void fallbackReadsModelTarget(Song* /*song*/) {
 	      "fallback-reads-model: a copy carries where its source was positioned");
 }
 
-// An unautomated CC lane edited while its MIDI clip plays nowhere, then played: the bind takes the model's base, not
-// its manager's cursor (P5-4a2c2a, Review Focus 1).
+// An unautomated CC lane edited while its MIDI clip plays nowhere, then played: the bind takes the model's base
+// (P5-4a2c2a, Review Focus 1).
 void ccBindTakesModelBaseTarget(Song* song) {
 	namespace players = deluge::players;
 	std::fprintf(io.out, "# target cc-bind-takes-model-base\n");
@@ -7698,7 +7713,7 @@ void songParamsTarget(Song* song) {
 	block();
 
 	// Leaving automation mode (the arranger stopped, session played) puts the master's unautomated values back where
-	// the player plays them, not only in the manager's cursor
+	// the player plays them
 	song->setParamsInAutomationMode(true); // backs up `before`
 	ParamCollection& globals = *lane->paramCollection;
 	{
@@ -8002,8 +8017,7 @@ void cableReverbTarget(Song* song) {
 }
 
 // A clip a player played and plays no longer (another clip of its synth launched) shows its lanes at the position it
-// was last played: an automated lane's value there, any other its base, never its manager's cursor (which no step has
-// moved since the bind).
+// was last played: an automated lane's value there, any other its base.
 void unplayedClipShowsLaneTarget(Song* song) {
 	namespace players = deluge::players;
 	std::fprintf(io.out, "# target unplayed-clip-shows-lane\n");

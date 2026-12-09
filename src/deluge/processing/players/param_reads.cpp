@@ -40,8 +40,7 @@ std::array<uint8_t, 2> ParamReads::bend_ranges() const {
 	return {ranges[BEND_RANGE_MAIN], ranges[BEND_RANGE_FINGER_LEVEL]};
 }
 
-// The played values are the player's where one plays the manager's sets (the manager no longer steps them), else its
-// cursors'
+// The played values are the player's where one plays the manager's sets, else the model's
 
 int32_t ManagerReads::unpatched(int32_t p) const {
 	return shownValue(*manager_->getUnpatchedParamSet(), p);

@@ -76,9 +76,9 @@ public:
 	                                          bool mayDeleteNodesInLinearRun = true, bool isMPE = false);
 	/// @brief Model-first projection half of the scalar poke.
 	///
-	/// The persistent store `current_value` has already been written (ParamSnapshot::applyPatch); this derives the
-	/// engine's RT state from it, reproducing setCurrentValueInResponseToUserInput's non-recording scalar tail
-	/// (interpolation reset, the playing latch, cursor sync, notify) but sourcing the value from the store.
+	/// The persistent store `current_value` has already been written (ParamSnapshot::applyPatch); this tells the player
+	/// and the interface, reproducing setCurrentValueInResponseToUserInput's non-recording scalar tail (the playing
+	/// latch, the value posted to the player, notify) with the value taken from the store.
 	///
 	/// @param lane      The param's lane, resolved for this call.
 	/// @param oldValue  The value before the edit.
@@ -87,8 +87,8 @@ public:
 	/// @brief Model-first projection half of the region poke, for every clock state.
 	///
 	/// The store (nodes and current_value) has already been written (ParamSnapshot::applyPatch's region kernel); this
-	/// reproduces setValueForRegion's post-mutation tail: cursor sync, then the interpolation reset (clock active,
-	/// playhead in region) or UI notify (clock active, playhead outside), then notify. The branch is the one
+	/// reproduces setValueForRegion's post-mutation tail: the value posted to the player (clock active, playhead in
+	/// region) or the interface told (clock active, playhead outside), then notify. The branch is the one
 	/// `result.currentValueEffect` names; the kernel decides it and this tail replays it.
 	///
 	/// @param lane            The param's lane, resolved for this call.

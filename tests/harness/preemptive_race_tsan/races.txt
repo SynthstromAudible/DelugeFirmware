@@ -94,8 +94,6 @@ open	src/deluge/model/song/song.h	^Song::Song\(\)$	audio×interaction	state: glo
 open	src/deluge/playback/playback_handler.cpp	^PlaybackHandler::setupPlaybackUsingInternalClock\(int, bool, bool, bool\)$	audio×interaction	state: global 'playbackHandler' (first seen after the sound retirement, 2026-09-27)
 open	src/deluge/hid/led/pad_leds.cpp	^PadLEDs::reassessGreyout\(bool\)$	audio×interaction	state: global 'AudioEngine::audioSampleTimer' (first seen after the host render block became one excluded section, 2026-09-27)
 open	src/deluge/model/fx/track_channel.cpp	^deluge::model::TrackChannel::render\(ModelStackWithTimelineCounter\*, ParamManager&, std::span<(deluge::dsp::)?StereoSample, [0-9]+ul>, deluge::model::ChannelBlock const&, deluge::base::function_ref<bool \(deluge::model::ContentBlock const&\)>\)$	audio×interaction	state: global 'playbackHandler' (ticksLeftInCountIn; first seen after the rendering-drums list, 2026-09-27)
-open	src/deluge/modulation/params/param_manager.cpp	^ParamManagerForTimeline::processCurrentPos\(ModelStackWithThreeMainThings\*, int, bool, bool, bool\)$	audio×interaction	state: a param manager's play position, set by setupPlayback while the render's tick reads it (first seen after the heap exclusion, 2026-09-28)
-open	src/deluge/modulation/params/param_set.cpp	^ParamSet::processCurrentPos\(ModelStackWithParamCollection\*, int, bool, bool, bool\)$	audio×interaction	state: a param set's play position, set by setupPlayback while the render's tick reads it (first seen after the heap exclusion, 2026-09-28)
 open	src/deluge/gui/ui/ui.cpp	^uiStackEmpty\(\)$	audio×interaction	state: global 'numUIsOpen' (the render's getCurrentUI() read, from renderSamplePreview, reaches it through uiStackEmpty())
 open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::renderAppBlock\(DelugeStereoSample const\*, DelugeStereoSample\*, unsigned int, unsigned int\)$	audio×interaction	state: global 'AudioEngine::audioSampleTimer' (the render's per-block advance; read by the interaction tier's input and timer routines)
 open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::setDireness\(\)$	audio×interaction	state: global 'AudioEngine::bypassCulling' (the render's culling decision, read against the interaction tier's write; first seen 2026-11-28, once in 5 runs)
@@ -127,10 +125,8 @@ open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::setDireness\(\
 #     scheduleNextTimerTick, isExternalClockActive, actionSwungTick, isEitherClockActive, Arrangement::doTickForward,
 #     getPosAtWhichClipWillCut, Clip/InstrumentClip/NoteRow::processCurrentPos, Song::isClipActive, Kit::getArpSettings,
 #     AudioEngine::tickSongFinalizeWindows, getActualSwungTickCount, getNumSwungTicksInSinceLast*, Arrangement::setupPlayback,
-#     Arrangement::getLivePos, Kit::renderContent, TrackChannel::render,
-#     AutoParam/ParamSet/ParamManagerForTimeline::processCurrentPos, AutoParam::resetInterpolationIncrement,
-#     ParamCollectionSummary::resetInterpolationRecord (setupPlayback's setPlayPos against the render's tick; the
-#     AutoParam and summary rows removed with the cursor, P5-4a2c2b: the functions are gone)
+#     Arrangement::getLivePos, Kit::renderContent, TrackChannel::render (setupPlayback's setPlayPos against the
+#     render's tick)
 #   The heap's arena (TLSF) and MEM_GUARD's side table: fixed by the heap exclusion (2026-09-28); rows removed after
 #     10 Lens 2 runs reached none of them.
 

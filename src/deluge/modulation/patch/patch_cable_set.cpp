@@ -506,7 +506,7 @@ void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<k
 	permuteCables(std::span{build.order}.first(build.num_cables));
 	numUsablePatchCables = build.num_usable;
 
-	// The cables have moved, so which are automated or interpolating is found again.
+	// The cables have moved, so which are automated is found again.
 	summary.resetAutomationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
 	for (int32_t c = 0; c < numUsablePatchCables; c++) {
 		if (patchCables[c].param.isAutomated(*docForParam(c))) {
@@ -955,11 +955,6 @@ int32_t PatchCableSet::paramValueToKnobPos(int32_t paramValue, ModelStackWithAut
 
 int32_t PatchCableSet::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) {
 	return deluge::plugin::from_knob(deluge::plugin::MappingKind::CableDepth, knobPos);
-}
-
-void PatchCableSet::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
-
-	ParamCollection::notifyPingpongOccurred(modelStack);
 }
 
 void PatchCableSet::grabVelocityToLevelFromMIDIInput(LearnedMIDI* midiInput) {

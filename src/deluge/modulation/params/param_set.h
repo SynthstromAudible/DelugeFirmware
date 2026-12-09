@@ -154,7 +154,6 @@ public:
 	void insertTime(ModelStackWithParamCollection* modelStack, int32_t pos, int32_t lengthToInsert);
 	void deleteTime(ModelStackWithParamCollection* modelStack, int32_t startPos, int32_t lengthToDelete);
 	void backUpAllAutomatedParamsToAction(Action* action, ModelStackWithParamCollection* modelStack);
-	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) final;
 
 	int32_t getNumParams() { return numParams_; }
 

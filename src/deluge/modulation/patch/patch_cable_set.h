@@ -92,8 +92,8 @@ public:
 	void forEachAppendedKey(ParamCollection& other, const ParamCollectionSummary& otherSummary,
 	                        deluge::base::function_ref<void(int32_t)> visit) override;
 
-	/// @brief Compile the records into the routing the render walks, reordering the records (and the cables'
-	/// automation cursors) into the compiled order.
+	/// @brief Compile the records into the routing the render walks, reordering the records (and the cables
+	/// with them) into the compiled order.
 	/// @param sound        The sound whose sources and params decide which cables may be patched.
 	/// @param paramManager The sound's params, which that decision reads.
 	void setupPatching(Sound& sound, ParamManager& paramManager);
@@ -161,7 +161,6 @@ public:
 	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::CABLES; }
 	/// @brief The summary's flags of the cable lane @p paramId: automated now, or neither automated nor interpolating.
 	void noteCableAutomation(ParamCollectionSummary& summary, int32_t paramId, bool automatedBefore, bool automatedNow);
-	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) override;
 
 	int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) override;
 	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;

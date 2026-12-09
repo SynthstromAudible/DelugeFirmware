@@ -339,10 +339,6 @@ int32_t MIDIParamCollection::knobPosToParamValue(int32_t knobPos, ModelStackWith
 	return ParamCollection::knobPosToParamValue(knobPos, modelStack);
 }
 
-void MIDIParamCollection::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
-	ParamCollection::notifyPingpongOccurred(modelStack);
-}
-
 void MIDIParamCollection::writeToFile(Serializer& writer) {
 	// Serialize from the value DOM (deluge::project). toDocMidiParams reads each CC's live nodes via docForParam (the
 	// bound tree entry when bound).

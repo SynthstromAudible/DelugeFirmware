@@ -403,11 +403,6 @@ ModelStackWithAutoParam* ParamSet::getAutoParamFromId(ModelStackWithParamId* mod
 	return modelStack->addAutoParam(&params[modelStack->paramId]);
 }
 
-void ParamSet::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
-
-	ParamCollection::notifyPingpongOccurred(modelStack);
-}
-
 // UnpatchedParamSet --------------------------------------------------------------------------------------------
 
 UnpatchedParamSet::UnpatchedParamSet(ParamCollectionSummary* summary) : ParamSet(sizeof(UnpatchedParamSet), summary) {

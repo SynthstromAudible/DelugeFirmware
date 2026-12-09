@@ -159,8 +159,8 @@ void expectSameDoc(const deluge::project::DocAutoParam& a, const deluge::project
 	}
 }
 
-// Compare a param at index `idx` across two ParamSets — the RT cursor (currentValue) plus the owner-resolved
-// node store. Replaces expectSameNodes for params that live in a set.
+// Compare a param at index `idx` across two ParamSets — what plays plus the owner-resolved node store. Replaces
+// expectSameNodes for params that live in a set.
 void expectSameParamInSet(ParamSet* a, ParamSet* b, int32_t idx, const char* name) {
 	check(deluge::players::shownValue(*a, idx) == deluge::players::shownValue(*b, idx), name);
 	expectSameDoc(*a->docForParam(idx), *b->docForParam(idx), name);
@@ -835,7 +835,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		PatchCableSet* pcs = pm.getPatchCableSet();
 		pcs->appendCable(
 		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
-		setValueForTest(*pcs, 0, 536870912);                  // amount, patch-cable range (engine cursor)
+		setValueForTest(*pcs, 0, 536870912);                  // amount, patch-cable range (the lane's base)
 		pcs->docForParam(0)->current_value = 536870912;       // store holds the persisted scalar
 		setNodeIn(*pcs->docForParam(0), 0, -536870912, true); // cable nodes live in the cable's own store
 
@@ -2121,7 +2121,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// unconditionally ends in modelStack->paramCollection->notifyParamModifiedInSomeWay(...), which needs a real
 		// ParamCollection the light NoteRow harness doesn't have (same reason the deleteNodesWithinRegion block above
 		// uses a hand replica instead of calling the engine method directly). So this block transcribes the method's
-		// control flow (auto_param.cpp's AutoParam::setValueForRegion, minus Action/notify/interpolation-cursor
+		// control flow (auto_param.cpp's AutoParam::setValueForRegion, minus Action/notify/player
 		// wiring) into a local lambda, but that lambda still calls the REAL ap.homogenizeRegion for the region-collapse
 		// step, so that half stays genuinely engine-exercised (on top of its own dedicated oracle block above).
 		using deluge::project::DocAutoParam;

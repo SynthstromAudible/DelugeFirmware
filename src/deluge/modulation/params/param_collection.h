@@ -149,7 +149,8 @@ public:
 	virtual bool shouldRecordUnautomatedParamChange(ModelStackWithParamId const* modelStack) { return true; }
 	virtual int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack);
 	virtual int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack);
-	virtual void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack);
+	/// @brief A ping-pong turned the clip round: its player turns too, and the set steps at its next advance.
+	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack);
 	virtual deluge::modulation::params::Kind getParamKind() = 0;
 
 	/// @brief [interaction] Call @p visit with each of this collection's lanes, nodes or not, by its paramId (the key

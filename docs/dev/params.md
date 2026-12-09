@@ -354,8 +354,8 @@ render: `AutoParam` has no render step or tick (P5-4a2b2b2), and every set the r
   interaction tier's next read is what plays.
 - **The value playing now** (`players::shownValue`, `playingValue`): every interaction reader of a played value — the
   shown facts, the knob's old value, the automation editor, an edit's old value and its consequence, the delay and
-  stutter reactions, a clone's values (`takePlayedValuesFrom`), the old values `AutoParam`'s edits notify with — reads
-  the player playing the lane, else the manager (the song's included: its volume, tempo and reverb reads, the
+  stutter reactions, the old values `AutoParam`'s edits notify with — reads the player playing the lane, else the
+  model (the song's included: its volume, tempo and reverb reads, the
   performance view's knob positions, the arranger's tempo at a position). A set no player plays shows its model
   (P5-4a2c2a): an unautomated lane its base, an automated one its lane where a player last played the set or an unbound
   seek or grab put it (`ParamCollection::notePositioned`), never positioned its base. A set no player plays has no

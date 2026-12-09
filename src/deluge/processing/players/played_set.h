@@ -148,8 +148,9 @@ public:
 	[[nodiscard]] bool any_automated() const { return automated_ != 0; }
 	/// @brief Whether any of the first 32 slots is interpolating: the manager's check before it ticks by ticks.
 	[[nodiscard]] bool interpolating_low() const;
-	/// @brief Mirror a manager's interpolating flag (as its summary kept it: set at a step's end, read before the
-	///        next step's tick by ticks) instead of reading the slots: @p now is the flag as it stands.
+	/// @brief Keep an interpolating flag the way a manager's summary once kept it (set at a step's end, read before the
+	///        next step's tick by ticks) instead of reading the slots, so a MIDI clip's CCs tick as they always have:
+	///        @p now is the flag to start from.
 	void mirror_interpolating(bool now) { interpolating_flag_ = now ? 1 : 0; }
 	/// @brief A step of the set ended: a mirrored flag takes what its slots now hold, as the manager's summary did.
 	void note_stepped() {

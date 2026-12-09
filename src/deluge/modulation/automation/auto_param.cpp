@@ -493,8 +493,8 @@ void AutoParam::projectScalarFromStore(const deluge::bridge::LaneTarget& lane, i
 	// The lane's store is read through the engine stack.
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam const* modelStack = deluge::bridge::stack_of(lane, memory);
-	// The store's current_value was already written model-first (ParamSnapshot::applyPatch); this derives the
-	// engine's RT state from it, reproducing setCurrentValueInResponseToUserInput's non-recording scalar tail. A
+	// The store's current_value was already written model-first (ParamSnapshot::applyPatch); this tells the
+	// player and the interface, reproducing setCurrentValueInResponseToUserInput's non-recording scalar tail. A
 	// scalar patch never touches nodes, so isAutomated is invariant across the write (automatedBefore ==
 	// automatedNow) and the notify's automationChanged is false, matching the getOut: tail.
 	auto& nodesRef = modelStack->doc()->nodes;
