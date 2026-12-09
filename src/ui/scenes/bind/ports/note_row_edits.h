@@ -2,7 +2,7 @@
 
 /// @file
 /// @brief The held-audition row edits both clip scenes run: a row's length, rotation, Euclidean events and note
-///        repeats, a melodic pitch's row made, the mute pad and the rows' scroll.
+///        repeats, a melodic pitch's row made, the mute pad, the rows' scroll and a row's colour.
 
 #include "project/clip_address.h"
 #include "project/note_address.h"
@@ -36,6 +36,9 @@ public:
 	virtual void mute_pad(project::RowAddress row) = 0;
 	/// @brief The clip's rows scrolled by @p rows, the selected row following its drum.
 	virtual void scroll_rows(project::ClipAddress clip, int32_t rows) = 0;
+	/// @brief The row's own colour moved by @p offset hue steps, wrapping at 72, and its pads' colours recomputed, as
+	///        SHIFT + a vertical turn moves a kit's auditioned row. Files no undo step.
+	virtual void shift_colour(project::RowAddress row, int32_t offset) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

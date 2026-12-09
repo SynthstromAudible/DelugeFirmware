@@ -154,6 +154,25 @@ describe note_edit_audition("services::NoteEditSession audition and targets", ${
 		expect(s.auditioning()).to_be_false();
 	});
 
+	it("names each held audition's row until it is let go", _ {
+		NoteEditSession s;
+		s.audition_press(2, row(2));
+		s.audition_press(5, row(5));
+		const auto held_row = [&s](uint8_t y) {
+			const std::optional<deluge::project::RowAddress> held = s.auditioned_row(y);
+			return held ? std::get<NoteRowAddress>(*held) : NoteRowAddress{};
+		};
+		expect(held_row(2)).to_equal(row(2));
+		expect(held_row(5)).to_equal(row(5));
+		expect(s.auditioned_row(3).has_value()).to_be_false("row 3 is not held");
+		expect(s.auditioned_row(kNoteRowsOnScreen).has_value()).to_be_false("off the screen");
+		s.audition_release(5);
+		expect(s.auditioned_row(5).has_value()).to_be_false("row 5 let go");
+		expect(s.auditioned_row(2).has_value()).to_be_true("row 2 still held");
+		s.end_auditions();
+		expect(s.auditioned_row(2).has_value()).to_be_false("every audition ended");
+	});
+
 	it("selects a melodic pitch with no row by its pitch", _ {
 		NoteEditSession s;
 		s.audition_press(3, PitchRow{.clip = ClipId{7}, .pitch = 64});

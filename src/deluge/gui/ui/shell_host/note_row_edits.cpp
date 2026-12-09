@@ -80,6 +80,11 @@ public:
 		(void)instrumentClipView.scrollVertical(rows, /*draggingNoteRow=*/false,
 		                                        currentSong->setupModelStackWithCurrentClip(memory));
 	}
+
+	// The scene repaints its own pads; the colour the clip view caches for the row is recalculated with it.
+	void shift_colour(project::RowAddress row, int32_t offset) override {
+		(void)instrumentClipView.shift_row_colour(row, offset);
+	}
 };
 
 } // namespace

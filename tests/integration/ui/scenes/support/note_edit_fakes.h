@@ -185,6 +185,9 @@ struct RecordingNoteRowEdits final : bind::NoteRowEdits {
 	void scroll_rows(project::ClipAddress clip, int32_t rows) override {
 		calls.push_back(std::format("scroll_rows {} {:+}", clip.clip_id, rows));
 	}
+	void shift_colour(project::RowAddress row, int32_t offset) override {
+		calls.push_back(std::format("shift_colour {} {:+}", describe(row), offset));
+	}
 };
 
 /// @brief A recording `bind::NoteWrites`: every call is a line in `calls`; each answers from its public field.

@@ -6313,29 +6313,35 @@ shiftAllColour:
 
 uint32_t InstrumentClipView::shift_auditioned_row_colours(int32_t offset) {
 	uint32_t rows = 0;
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-
-	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
-		if (note_edit::row_auditioned(yDisplay)) {
-			ModelStackWithNoteRow* modelStackWithNoteRow =
-			    getCurrentInstrumentClip()->getNoteRowOnScreen(yDisplay, modelStack);
-			NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-			if (noteRow) { // This is fine. If we were in Kit mode, we could only be auditioning if
-				           // there was a NoteRow already
-				noteRow->setColourOffset(noteRow->colourOffset() + offset);
-				if (noteRow->colourOffset() >= 72) {
-					noteRow->setColourOffset(noteRow->colourOffset() - 72);
-				}
-				if (noteRow->colourOffset() < 0) {
-					noteRow->setColourOffset(noteRow->colourOffset() + 72);
-				}
-				recalculateColour(yDisplay);
-				rows |= (1 << yDisplay);
-			}
+	for (uint8_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
+		// A kit row can only be auditioned while it has a NoteRow, so each one here moves.
+		if (note_edit::row_auditioned(yDisplay) && shift_row_colour(row_address_at(yDisplay), offset).has_value()) {
+			rows |= (1 << yDisplay);
 		}
 	}
 	return rows;
+}
+
+std::optional<int32_t> InstrumentClipView::shift_row_colour(project::RowAddress row, int32_t offset) {
+	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* modelStackWithNoteRow = note_edit_row(modelStackMemory, row, /*create=*/false);
+	NoteRow* noteRow = modelStackWithNoteRow != nullptr ? modelStackWithNoteRow->getNoteRowAllowNull() : nullptr;
+	if (noteRow == nullptr) {
+		return std::nullopt;
+	}
+	int32_t colourOffset = noteRow->colourOffset() + offset;
+	if (colourOffset >= 72) {
+		colourOffset -= 72;
+	}
+	if (colourOffset < 0) {
+		colourOffset += 72;
+	}
+	noteRow->setColourOffset(static_cast<int8_t>(colourOffset));
+	const std::optional<int32_t> y = row_display_y(row);
+	if (y.has_value() && *y >= 0 && *y < kDisplayHeight) {
+		recalculateColour(static_cast<uint8_t>(*y));
+	}
+	return y;
 }
 
 static const uint32_t noteNudgeUIModes[] = {UI_MODE_NOTES_PRESSED, UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON, 0};

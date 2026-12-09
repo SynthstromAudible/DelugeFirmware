@@ -413,10 +413,17 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 			ports_->note_session->mark_row_edited();
 		}
 		// The clip's colours with nothing pressed; with a row auditioned, a melodic clip's too unless the press has
-		// taken the turn (a kit's auditioned rows have colours of their own, which their row edits move).
+		// taken the turn. A kit's auditioned rows have colours of their own, which move instead.
 		const bool whole = (!pressed && !auditioning) || (auditioning && !blocked && !kit);
 		if (whole && ports_->clip_edits != nullptr) {
 			ports_->clip_edits->shift_colour(clip, offset);
+		}
+		else if (auditioning && !blocked && kit && ports_->note_row_edits != nullptr) {
+			for (uint8_t y = 0; y < services::kNoteRowsOnScreen; ++y) {
+				if (const std::optional<project::RowAddress> row = s->auditioned_row(y)) {
+					ports_->note_row_edits->shift_colour(*row, offset);
+				}
+			}
 		}
 	}
 	else if ((!blocked || (!pressed && !auditioning)) && !(pressed && mode() == Mode::NOTE)

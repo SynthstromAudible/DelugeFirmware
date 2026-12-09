@@ -15,6 +15,7 @@
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 
+#include "gui/views/instrument_clip_helpers.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/drum/gate_drum.h"
@@ -24,6 +25,7 @@
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_param_value.h"
 #include "model/model_stack.h"
+#include "model/note/note_row.h"
 #include "model/project_bridge/param_stack.h"
 #include "modulation/params/param_targets.h"
 #include "playback/playback_handler.h"
@@ -1219,6 +1221,54 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		scene.feed(diff::Step::press(ButtonId::Shift, false), ++at);
 		expect(session.row_edited()).to_be_true("after the turn");
 		session.end_auditions();
+	});
+
+	// SHIFT + a vertical turn with a kit row auditioned moves that row's own colour, wrapping at 72, and files no undo
+	// step (main's `commandShiftColour`). Legacy's audition is its sidebar's; the scene's is the session's, as the
+	// sidebar that begins one is not this scene's yet.
+	it("moves an auditioned kit row's own colour on a SHIFT turn, wrapping, as main does", _ {
+		const uint8_t y = note_row(K::KIT, 0);
+		const auto row_colour = [y] {
+			const ::NoteRow* const row = getCurrentInstrumentClip()->getNoteRowOnScreen(y, currentSong);
+			return row != nullptr ? std::optional<int32_t>{row->colourOffset()} : std::nullopt;
+		};
+		const auto undo_depth = [] { return actionLogger.firstAction[BEFORE] != nullptr; };
+		std::optional<int32_t> legacy_before;
+		std::optional<int32_t> legacy_after;
+		bool legacy_logged = false;
+		{
+			LegacyRun run{K::KIT};
+			legacy_before = row_colour();
+			run.feed(Steps{}
+			             .down(kAudition, y)
+			             .hold(ButtonId::Shift)
+			             .turn(EncoderRole::Vertical, -10)
+			             .turn(EncoderRole::Vertical, -10)
+			             .release(ButtonId::Shift)
+			             .up(kAudition, y));
+			legacy_after = row_colour();
+			legacy_logged = undo_depth();
+		}
+		expect(legacy_before.has_value()).to_be_true("legacy's row");
+		// The kit's first row starts at 18: the second turn passes zero and wraps.
+		expect(legacy_after).to_equal(std::optional<int32_t>{70}, "legacy moves the row's colour, wrapping at 72");
+
+		am::Rig rig{K::KIT};
+		am::LegacySide legacy{rig, false};
+		am::SceneSide scene{rig, legacy.popups()};
+		scene.enter();
+		const std::optional<int32_t> scene_before = row_colour();
+		auto& session = deluge::gui::ui::shared_note_edit_session();
+		session.audition_press(y, deluge::gui::views::clip_row_address_at(y));
+		uint32_t at = diff::kFirstFrameMs;
+		scene.feed(diff::Step::press(ButtonId::Shift, true), ++at);
+		scene.feed(diff::Step::turn(EncoderRole::Vertical, -10), ++at);
+		scene.feed(diff::Step::turn(EncoderRole::Vertical, -10), ++at);
+		scene.feed(diff::Step::press(ButtonId::Shift, false), ++at);
+		session.end_auditions();
+		expect(scene_before).to_equal(legacy_before, "the same row's colour before");
+		expect(row_colour()).to_equal(legacy_after, "the same row's colour after");
+		expect(undo_depth()).to_equal(legacy_logged, "an undo step filed as legacy files one");
 	});
 
 	it("names the ledger row and the task each case waits on", _ {
