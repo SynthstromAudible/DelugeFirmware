@@ -453,10 +453,7 @@ ModelStackWithParamCollection* ParamManager::getPatchCableSet(ModelStackWithThre
 	return modelStack->addParamCollection(summaries[2].paramCollection, &summaries[2]);
 }
 
-ParamManagerForTimeline::ParamManagerForTimeline() {
-	ticksSkipped = 0;
-	ticksTilNextEvent = 0;
-}
+ParamManagerForTimeline::ParamManagerForTimeline() = default;
 
 // Even if it's just expression params.
 void ParamManagerForTimeline::ensureSomeParamCollections() {
@@ -533,7 +530,6 @@ void ParamManagerForTimeline::setPlayPos(uint32_t pos, ModelStackWithThreeMainTh
 	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_END
 
 	expectEvent(modelStack->getTimelineCounterAllowNull());
-	ticksSkipped = 0;
 }
 
 void ParamManagerForTimeline::grabValuesFromPos(uint32_t pos, ModelStackWithThreeMainThings* modelStack) {
@@ -557,18 +553,6 @@ void ParamManager::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget
 	if (currentValueChanged) {
 		view.notifyParamAutomationOccurred(this);
 	}
-}
-
-void ParamManagerForTimeline::shiftHorizontally(ModelStackWithThreeMainThings* modelStack, int32_t amount,
-                                                int32_t effectiveLength) {
-	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
-	                              // with its "while".
-
-	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START
-
-	summary->paramCollection->shiftHorizontally(modelStackWithParamCollection, amount, effectiveLength);
-
-	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_END
 }
 
 void ParamManagerForTimeline::deleteAllAutomation(Action* action, ModelStackWithThreeMainThings* modelStack) {
@@ -650,23 +634,11 @@ void ParamManagerForTimeline::notifyPingpongOccurred(ModelStackWithThreeMainThin
 }
 
 void ParamManagerForTimeline::scheduleNow() {
-	ticksTilNextEvent = 0;
 	for (ParamCollectionSummary* summary = summaries; summary->paramCollection != nullptr; summary++) {
 		if (deluge::players::Binding* binding = summary->paramCollection->binding()) {
 			binding->schedule_all_now();
 		}
 	}
-}
-
-void ParamManagerForTimeline::expectNoFurtherTicks(ModelStackWithThreeMainThings* modelStack) {
-	ensureSomeParamCollections(); // If you're going to delete this and allow none, make sure you replace the "do" below
-	                              // with its "while".
-
-	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START
-
-	summary->paramCollection->playbackHasEnded(modelStackWithParamCollection);
-
-	FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_END
 }
 
 /*

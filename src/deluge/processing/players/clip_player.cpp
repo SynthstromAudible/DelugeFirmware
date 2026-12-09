@@ -130,16 +130,10 @@ void ClipPlayer::bind_block(Block& block, const BlockKind& kind, ParamCollection
 	block.row = row;
 	block.is_row = row != nullptr;
 	const Position at = positionOf(clip_, row);
-	if (ParamManagerForTimeline& manager = row != nullptr ? row->paramManager : clip_->paramManager;
-	    kind.keeps_manager_schedule) {
-		block.engine.take_schedule(at, manager.ticksTilNextEvent, manager.ticksSkipped);
-	}
-	else {
-		block.engine.reset(at);
-	}
+	block.engine.reset(at);
 	block.set().listen(&block, kind.kind);
 	block.set().bind(PublishedSource{collection}, keys, at, {});
-	if (kind.keeps_manager_schedule) {
+	if (kind.kind == SetKind::CCS) {
 		// The interpolating flag a MIDI collection's summary never set: the set's first tick by ticks follows a still
 		// flag, as the manager's did
 		block.set().mirror_interpolating(false);
@@ -597,12 +591,10 @@ void react_expression(ClipPlayer& player, NoteRow* row, int32_t key, int32_t old
 }
 } // namespace
 
-const BlockKind kMonoExpression{
-    .kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression, .keeps_manager_schedule = false};
-const BlockKind kRowExpression{
-    .kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression, .keeps_manager_schedule = false};
-const BlockKind kClipCCs{.kind = SetKind::CCS, .keys = &cc_keys, .react = &react_cc, .keeps_manager_schedule = true};
-const BlockKind kClipArp{.kind = SetKind::ARP, .keys = &arp_keys, .react = &react_arp, .keeps_manager_schedule = false};
-const BlockKind kRowArp{.kind = SetKind::ARP, .keys = &arp_keys, .react = &react_arp, .keeps_manager_schedule = false};
+const BlockKind kMonoExpression{.kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression};
+const BlockKind kRowExpression{.kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression};
+const BlockKind kClipCCs{.kind = SetKind::CCS, .keys = &cc_keys, .react = &react_cc};
+const BlockKind kClipArp{.kind = SetKind::ARP, .keys = &arp_keys, .react = &react_arp};
+const BlockKind kRowArp{.kind = SetKind::ARP, .keys = &arp_keys, .react = &react_arp};
 
 } // namespace deluge::players

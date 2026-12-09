@@ -3256,12 +3256,6 @@ void PlaybackHandler::switchToSession() {
 		deluge::playback::notePositionWrite();
 		currentPlaybackMode = &session;
 
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithThreeMainThings* modelStack =
-		    currentSong->setupModelStackWithSongAsTimelineCounter(modelStackMemory);
-
-		currentSong->paramManager.expectNoFurtherTicks(modelStack);
-
 		session.setupPlayback();
 	}
 	stopOutputRecordingAtLoopEnd = false;

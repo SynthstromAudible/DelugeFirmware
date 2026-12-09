@@ -89,11 +89,6 @@ bool Arrangement::endPlayback() {
 	uint32_t timeRemainder;
 	int32_t actualPos = getLivePos(&timeRemainder);
 
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithThreeMainThings* modelStack = currentSong->setupModelStackWithSongAsTimelineCounter(modelStackMemory);
-
-	currentSong->paramManager.expectNoFurtherTicks(modelStack);
-
 	for (Output* output = currentSong->live.media.first_output; output; output = output->next) {
 		if (!currentSong->isOutputActiveInArrangement(output)) {
 			continue;
@@ -354,9 +349,7 @@ justDoArp:
 	playbackHandler.swungTicksTilNextEvent = std::min(playbackHandler.swungTicksTilNextEvent, nearestArpTickTime);
 	if (songParamsNext) {
 		playbackHandler.swungTicksTilNextEvent = std::min(playbackHandler.swungTicksTilNextEvent, *songParamsNext);
-		// Yes we could only do that if songParamManagerMightContainAutomation, which means that we did call
-		// processCurrentPos() on that paramManager above. Because otherwise, its ticksTilNextEvent would be an invalid
-		// value - often 0, which causes a freeze / infinite loop.
+		// Only when the song's params were stepped above: an unstepped countdown would be 0, a freeze.
 	}
 }
 

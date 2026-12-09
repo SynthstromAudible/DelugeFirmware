@@ -39,15 +39,12 @@ namespace deluge::players {
 class ClipPlayer;
 
 /// @brief What a clip player's block plays and how it reacts, as data: its set kind, the keys of its slots for a
-///        collection, its reaction to a change it plays (the clip's or row's receiver, a CC send, ...), and whether a
-///        bind takes its manager's schedule as it stands (the CCs: the step after a launch, and the CC it sends, come
-///        when the manager's would have).
+///        collection, and its reaction to a change it plays (the clip's or row's receiver, a CC send, ...).
 struct BlockKind {
 	SetKind kind;
 	/// The keys of @p collection's slots, written into @p scratch where they are not fixed.
 	std::span<const int32_t> (*keys)(const ParamCollection& collection, std::span<int32_t> scratch);
 	void (*react)(ClipPlayer& player, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value);
-	bool keeps_manager_schedule;
 };
 
 /// The clip's own expression set (mono expression) and a row's (per-note expression).

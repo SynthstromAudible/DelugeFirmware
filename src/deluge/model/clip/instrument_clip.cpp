@@ -1300,31 +1300,13 @@ void InstrumentClip::expectNoFurtherTicks(Song* song, bool actuallySoundChange) 
 
 	stopAllNotesPlaying(modelStack, actuallySoundChange && !currentlyRecordingLinearly); // Stop all sound
 
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-	    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
-
-	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
-		paramManager.expectNoFurtherTicks(modelStackWithThreeMainThings);
-	}
-
-	if (output->type == OutputType::KIT) {
-		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
-			NoteRow* thisNoteRow = &noteRows[i];
-			if (thisNoteRow->drum && thisNoteRow->paramManager.containsAnyParamCollectionsIncludingExpression()) {
-				ModelStackWithThreeMainThings* modelStackWithThreeMainThingsForNoteRow =
-				    modelStack->addNoteRow(i, thisNoteRow)
-				        ->addOtherTwoThings(deluge::model::owner_of(*thisNoteRow->drum), &thisNoteRow->paramManager);
-				thisNoteRow->paramManager.expectNoFurtherTicks(modelStackWithThreeMainThingsForNoteRow);
-			}
-		}
-	}
-
-	else if constexpr (PLAYBACK_STOP_SHOULD_CLEAR_MONO_EXPRESSION) {
+	if constexpr (PLAYBACK_STOP_SHOULD_CLEAR_MONO_EXPRESSION) {
 		if (output->type == OutputType::SYNTH || output->type == OutputType::CV) {
 			ParamCollectionSummary* expressionParamsSummary = paramManager.getExpressionParamSetSummary();
 			if (expressionParamsSummary->paramCollection) {
 				ModelStackWithParamCollection* modelStackWithParamCollection =
-				    modelStackWithThreeMainThings->addParamCollectionSummary(expressionParamsSummary);
+				    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager)
+				        ->addParamCollectionSummary(expressionParamsSummary);
 
 				((ExpressionParamSet*)modelStackWithParamCollection->paramCollection)
 				    ->clearValues(modelStackWithParamCollection);

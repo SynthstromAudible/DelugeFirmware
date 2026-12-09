@@ -238,8 +238,7 @@ public:
 	ParamManagerForTimeline& operator=(ParamManagerForTimeline&&) noexcept = default;
 
 	void setPlayPos(uint32_t pos, ModelStackWithThreeMainThings* modelStack, bool reversed);
-	void expectNoFurtherTicks(ModelStackWithThreeMainThings* modelStack);
-	/// @brief Cut the countdown to its next event short, and the countdowns of the players playing its sets.
+	/// @brief Cut short the countdowns of the players playing its sets.
 	void scheduleNow();
 	void grabValuesFromPos(uint32_t pos, ModelStackWithThreeMainThings* modelStack);
 	void generateRepeats(ModelStackWithThreeMainThings* modelStack, uint32_t oldLength, uint32_t newLength,
@@ -249,7 +248,6 @@ public:
 
 	void expectEvent(TimelineCounter* timeline);
 
-	void shiftHorizontally(ModelStackWithThreeMainThings* modelStack, int32_t amount, int32_t effectiveLength);
 	void nudgeAutomationHorizontallyAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                      ModelStackWithThreeMainThings* modelStack, bool nudgeAutomation,
 	                                      bool nudgeMPE, int32_t moveMPEDataWithinRegionLength = 0);
@@ -262,7 +260,4 @@ public:
 	void tellViewPlayedValueChanged();
 
 	ParamManagerForTimeline* toForTimeline() override;
-
-	int32_t ticksTilNextEvent;
-	int32_t ticksSkipped;
 };

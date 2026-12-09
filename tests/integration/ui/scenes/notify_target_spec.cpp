@@ -14,6 +14,7 @@
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/binding.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
@@ -33,6 +34,38 @@ namespace bridge = deluge::bridge;
 namespace fx = deluge::effects;
 
 namespace {
+
+/// A player that only counts how often its whole schedule was cut short: what a lane change brings forward.
+class ScheduleCounter final : public deluge::players::Binding {
+public:
+	int32_t all_now{};
+	void sourceGone(const ParamCollection&) override {}
+	std::optional<int32_t> advance(const deluge::players::Advance&) override { return std::nullopt; }
+	bool has_automation() override { return false; }
+	void schedule_now(const ParamCollection&) override {}
+	void pingponged(const ParamCollection&) override {}
+	void schedule_all_now() override { ++all_now; }
+	void sought(const ParamCollection&, int32_t, const deluge::project::lane_play::Context&) override {}
+	void grabbed(const ParamCollection&, int32_t, int32_t, int32_t) override {}
+	std::optional<int32_t> played(const ParamCollection&, int32_t) const override { return std::nullopt; }
+	bool overriding(const ParamCollection&, int32_t) const override { return false; }
+	void apply(const deluge::players::PlayerCommand&) override {}
+};
+
+/// Puts @p counter on @p set for the scope, and gives the set back its own binding after.
+class CountedSet {
+public:
+	CountedSet(ParamCollection& set, ScheduleCounter& counter) : set_(set), saved_(set.binding()) {
+		set.setBinding(&counter);
+	}
+	~CountedSet() { set_.setBinding(saved_); }
+	CountedSet(const CountedSet&) = delete;
+	CountedSet& operator=(const CountedSet&) = delete;
+
+private:
+	ParamCollection& set_;
+	deluge::players::Binding* saved_;
+};
 
 /// @brief The synth fixture's patched param @p id, as a stack in @p memory.
 ModelStackWithAutoParam* patched_param(spec::SongFixture& f, void* memory, int32_t id) {
@@ -92,9 +125,10 @@ describe notify_target("a param notify through a lane target", ${
 			lane.timeline = nullptr; // an owner's own lane: the clock alone decides
 			const uint8_t saved = playbackHandler.playbackState;
 			playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
-			manager->ticksTilNextEvent = 1000;
+			ScheduleCounter counter;
+			const CountedSet counted{*manager->getPatchedParamSet(), counter};
 			manager->notifyParamModifiedInSomeWay(lane, 0, true, true);
-			expect(manager->ticksTilNextEvent).to_equal(0);
+			expect(counter.all_now).to_equal(1);
 			playbackHandler.playbackState = saved;
 			spec::make_current(nullptr);
 		});
@@ -111,12 +145,13 @@ describe notify_target("a param notify through a lane target", ${
 			const bool savedActive = f.clip->activeIfNoSolo;
 			playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 			f.clip->activeIfNoSolo = false;
-			manager->ticksTilNextEvent = 1000;
+			ScheduleCounter counter;
+			const CountedSet counted{*manager->getPatchedParamSet(), counter};
 			manager->notifyParamModifiedInSomeWay(lane, 0, true, true);
-			expect(manager->ticksTilNextEvent).to_equal(1000, "a clip not playing is not told");
+			expect(counter.all_now).to_equal(0, "a clip not playing is not told");
 			f.clip->activeIfNoSolo = true;
 			manager->notifyParamModifiedInSomeWay(lane, 0, true, true);
-			expect(manager->ticksTilNextEvent).to_equal(0, "a playing clip is told");
+			expect(counter.all_now).to_equal(1, "a playing clip is told");
 			f.clip->activeIfNoSolo = savedActive;
 			playbackHandler.playbackState = saved;
 			spec::make_current(nullptr);
@@ -130,9 +165,10 @@ describe notify_target("a param notify through a lane target", ${
 			auto* manager = static_cast<ParamManagerForTimeline*>(stack->paramManager);
 			const uint8_t saved = playbackHandler.playbackState;
 			playbackHandler.playbackState = 0;
-			manager->ticksTilNextEvent = 1000;
+			ScheduleCounter counter;
+			const CountedSet counted{*manager->getPatchedParamSet(), counter};
 			manager->notifyParamModifiedInSomeWay(bridge::target_of(*stack, std::nullopt), 0, true, true);
-			expect(manager->ticksTilNextEvent).to_equal(1000);
+			expect(counter.all_now).to_equal(0);
 			playbackHandler.playbackState = saved;
 			spec::make_current(nullptr);
 		});
