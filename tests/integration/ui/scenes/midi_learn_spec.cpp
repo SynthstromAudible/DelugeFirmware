@@ -243,7 +243,7 @@ struct SpecCable final : ::MIDICableUSBHosted {
 	explicit SpecCable(const char* n) : display{n} { name = n; }
 	void writeToFlash(uint8_t*) override {}
 	char const* getDisplayName() override { return display; }
-	void sendMessage(MIDIMessage) override {}
+	void sendMessage(deluge::midi::Message) override {}
 	void sendSysex(const uint8_t*, int32_t) override {}
 	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
 
@@ -258,7 +258,7 @@ protected:
 struct UnnamedCable final : ::MIDICable {
 	void writeToFlash(uint8_t*) override {}
 	char const* getDisplayName() override { return "UNNAMED"; }
-	void sendMessage(MIDIMessage) override {}
+	void sendMessage(deluge::midi::Message) override {}
 	void sendSysex(const uint8_t*, int32_t) override {}
 	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
 

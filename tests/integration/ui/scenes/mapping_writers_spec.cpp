@@ -141,7 +141,7 @@ struct SpecCable final : ::MIDICableUSBHosted {
 	}
 	void writeToFlash(uint8_t*) override {}
 	char const* getDisplayName() override { return name.c_str(); }
-	void sendMessage(MIDIMessage) override {}
+	void sendMessage(deluge::midi::Message) override {}
 	void sendSysex(const uint8_t*, int32_t) override {}
 	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
 

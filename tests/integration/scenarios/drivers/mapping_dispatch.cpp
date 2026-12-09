@@ -71,6 +71,7 @@
 #include "io/midi/midi_engine.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
+#include "midi/message.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_writes.h"
@@ -106,6 +107,7 @@
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
+#include "util/output_trace.h"
 
 #include <algorithm>
 #include <array>
@@ -116,6 +118,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+using deluge::midi::Message;
 
 // The USB host stack's reports of a hosted device being set up, configured and detached. The Rust BSP has no USB host
 // stack calling them yet, so the legs stand in for it; in the shipping app only the device list's own mark (an entry
@@ -763,6 +767,37 @@ std::string hosted_send_policy_leg(Stage& /*s*/) {
 	return what;
 }
 
+/// MIDI thru forwards what arrived, as it arrived: a note-on of velocity 0 (played as a note-off) as a note-on, a
+/// 1-byte message with the data bytes a DIN parser left in its buffer, an undefined system byte, and a clock. The
+/// output trace records each, the system ones with their function in the channel field.
+std::string thru_forwards_what_arrived_leg(Stage& /*s*/) {
+	MIDICable& din = MIDIDeviceManager::dinMIDIPorts;
+	const bool thru = din.midi_thru;
+	const bool receive_clock = din.receiveClock;
+	din.midi_thru = true;
+	din.receiveClock = false;
+	deluge::output_trace::midi.reset();
+	midiEngine.midiMessageReceived(din, Message::note_on(15, 60, 0));
+	midiEngine.midiMessageReceived(din, Message::from_status(0xF6, 0x12, 0x34));
+	midiEngine.midiMessageReceived(din, Message::from_status(0xF9, 0, 0));
+	midiEngine.midiMessageReceived(din, Message::clock());
+	const deluge::output_trace::Digest sent = deluge::output_trace::midi;
+	din.midi_thru = thru;
+	din.receiveClock = receive_clock;
+
+	deluge::output_trace::Digest expected;
+	for (const uint32_t word : {0x003C0F09u, 0x3412060Fu, 0x0000090Fu, 0x0000080Fu}) {
+		expected.add(word);
+	}
+	if (sent.count != expected.count) {
+		return "thru sent " + std::to_string(sent.count) + " messages, not " + std::to_string(expected.count);
+	}
+	if (sent.hash != expected.hash) {
+		return "thru sent other words than those that arrived";
+	}
+	return {};
+}
+
 /// A binding learned from any device matches every cable: DIN, upstream USB and a hosted device.
 std::string anyDeviceLeg(Stage& s) {
 	const ControlsAddress kitKnobs{ControlsAddress::Kind::OUTPUT, *s.kit.id()};
@@ -1235,8 +1270,8 @@ std::string songSwapLeg(Stage& s) {
 // ---- The dispatch: what a learned binding does when its message arrives ----
 
 /// Send a message in through the app's MIDI input, as one arriving on @p cable is.
-void send(MIDICable& cable, uint8_t status, uint8_t channel, uint8_t data1, uint8_t data2) {
-	midiEngine.midiMessageReceived(cable, status, channel, data1, data2);
+void send(MIDICable& cable, const Message& message) {
+	midiEngine.midiMessageReceived(cable, message);
 }
 
 /// The session's clips and whether each plays, put back as they were when it goes out of scope.
@@ -1296,10 +1331,6 @@ std::optional<DispatchClips> dispatchClips(Stage& s) {
 	return c;
 }
 
-constexpr uint8_t kNoteOn = 0x09;
-constexpr uint8_t kNoteOff = 0x08;
-constexpr uint8_t kCC = 0x0B;
-
 /// A note learned to a session clip's mute toggles the clip; its note-off does not.
 std::string clipToggleLeg(Stage& s) {
 	const std::optional<DispatchClips> c = dispatchClips(s);
@@ -1312,15 +1343,15 @@ std::string clipToggleLeg(Stage& s) {
 		return "a learn was refused";
 	}
 	c->x->activeIfNoSolo = false;
-	send(*s.cables[0], kNoteOn, 0, 72, 100);
+	send(*s.cables[0], Message::note_on(0, 72, 100));
 	if (!c->x->activeIfNoSolo) {
 		return "the note did not start the clip";
 	}
-	send(*s.cables[0], kNoteOff, 0, 72, 0);
+	send(*s.cables[0], Message::note_off(0, 72, 0));
 	if (!c->x->activeIfNoSolo) {
 		return "the note-off stopped the clip";
 	}
-	send(*s.cables[0], kNoteOn, 0, 72, 100);
+	send(*s.cables[0], Message::note_on(0, 72, 100));
 	if (c->x->activeIfNoSolo) {
 		return "the second note did not stop the clip";
 	}
@@ -1338,7 +1369,7 @@ std::string sectionArmLeg(Stage& s) {
 	                    .target = deluge::project::SectionLaunchTarget{1}})) {
 		return "a learn was refused";
 	}
-	send(*s.cables[0], kNoteOn, 0, 73, 100);
+	send(*s.cables[0], Message::note_on(0, 73, 100));
 	if (!c->s->activeIfNoSolo || !c->y->activeIfNoSolo) {
 		return "the section's clips do not play";
 	}
@@ -1367,15 +1398,15 @@ std::string rowMuteLeg(Stage& s) {
 	                    .target = deluge::project::DrumMuteTarget{*s.kit.drum_at(0)->id()}})) {
 		return "a learn was refused";
 	}
-	send(*s.cables[0], kNoteOn, 0, 74, 100);
+	send(*s.cables[0], Message::note_on(0, 74, 100));
 	if (!row->muted()) {
 		return "the note did not mute the row";
 	}
-	send(*s.cables[0], kNoteOff, 0, 74, 0);
+	send(*s.cables[0], Message::note_off(0, 74, 0));
 	if (!row->muted()) {
 		return "the note-off unmuted the row";
 	}
-	send(*s.cables[0], kNoteOn, 0, 74, 100);
+	send(*s.cables[0], Message::note_on(0, 74, 100));
 	if (row->muted()) {
 		return "the second note did not unmute the row";
 	}
@@ -1394,15 +1425,15 @@ std::string rowSoundLeg(Stage& s) {
 	if (drum->auditioned) {
 		return "the row sounds before its note";
 	}
-	send(*s.cables[1], kNoteOn, 0, 75, 100);
+	send(*s.cables[1], Message::note_on(0, 75, 100));
 	if (drum->auditioned) {
 		return "a note from another device sounded the row";
 	}
-	send(*s.cables[0], kNoteOn, 0, 75, 100);
+	send(*s.cables[0], Message::note_on(0, 75, 100));
 	if (!drum->auditioned) {
 		return "the note did not sound the row";
 	}
-	send(*s.cables[0], kNoteOff, 0, 75, 0);
+	send(*s.cables[0], Message::note_off(0, 75, 0));
 	if (drum->auditioned) {
 		return "the note-off did not stop the row";
 	}
@@ -1436,7 +1467,7 @@ std::string knobLeg(Stage& s) {
 	const int32_t pan = deluge::players::shownValue(patched, params::LOCAL_PAN);
 	std::string what;
 	// A value in the middle of the range: absolute, whether or not the knob was learned as sending relative changes.
-	send(*s.cables[0], kCC, 0, 20, 32);
+	send(*s.cables[0], Message::control_change(0, 20, 32));
 	if (deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ) == freq) {
 		what = "the CC did not move its knob's param";
 	}
@@ -1444,11 +1475,11 @@ std::string knobLeg(Stage& s) {
 		what = "the CC moved another knob's param";
 	}
 	// Its top is what the CC at 127 leaves, whatever the fixture started at: a second round lands on the same value.
-	send(*s.cables[0], kCC, 0, 20, 127);
+	send(*s.cables[0], Message::control_change(0, 20, 127));
 	const int32_t top = deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ);
-	send(*s.cables[0], kCC, 0, 20, 32);
+	send(*s.cables[0], Message::control_change(0, 20, 32));
 	const int32_t middle = deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ);
-	send(*s.cables[0], kCC, 0, 20, 127);
+	send(*s.cables[0], Message::control_change(0, 20, 127));
 	if (what.empty() && middle == top) {
 		what = "the CC in the middle left the param at its top";
 	}
@@ -1473,13 +1504,13 @@ std::string ccMovesParam(Stage& s, const MappingTarget& target, uint8_t cc, Read
 	else {
 		const int32_t start = read();
 		// A value in the middle of the range: absolute, whether or not the knob was learned as relative.
-		send(*s.cables[0], kCC, 0, cc, 32);
+		send(*s.cables[0], Message::control_change(0, cc, 32));
 		const int32_t middle = read();
-		send(*s.cables[0], kCC, 0, cc, 127);
+		send(*s.cables[0], Message::control_change(0, cc, 127));
 		const int32_t top = read();
-		send(*s.cables[0], kCC, 0, cc, 32);
+		send(*s.cables[0], Message::control_change(0, cc, 32));
 		const int32_t again = read();
-		send(*s.cables[0], kCC, 0, cc, 127);
+		send(*s.cables[0], Message::control_change(0, cc, 127));
 		if (middle == start && middle == top) {
 			what = "the CC did not move its knob's param";
 		}
@@ -1561,15 +1592,15 @@ std::string pitchBendKnobLeg(Stage& s) {
 		const uint32_t value14 = uint32_t{low} | (uint32_t{high} << 7);
 		return static_cast<int32_t>((value14 << 18) - 0x80000000u);
 	};
-	send(*s.cables[0], 0x0E, 0, 0x10, 0x60);
+	send(*s.cables[0], Message::pitch_bend(0, 0x10 | (0x60 << 7)));
 	if (deluge::players::shownValue(patched, params::LOCAL_PAN) != expected(0x10, 0x60)) {
 		return "the pitch bend did not set its knob's param";
 	}
-	send(*s.cables[0], 0x0E, 0, 0, 0);
+	send(*s.cables[0], Message::pitch_bend(0, 0));
 	if (deluge::players::shownValue(patched, params::LOCAL_PAN) != expected(0, 0)) {
 		return "the pitch bend at its bottom did not put the param at its bottom";
 	}
-	send(*s.cables[0], 0x0E, 1, 0x10, 0x60);
+	send(*s.cables[0], Message::pitch_bend(1, 0x10 | (0x60 << 7)));
 	if (deluge::players::shownValue(patched, params::LOCAL_PAN) != expected(0, 0)) {
 		return "a pitch bend on another channel moved the param";
 	}
@@ -1591,17 +1622,16 @@ std::string programChangeLeg(Stage& s) {
 	                    .target = deluge::project::SectionLaunchTarget{1}})) {
 		return "a learn was refused";
 	}
-	constexpr uint8_t kProgramChange = 0x0C;
 	const auto sectionPlays = [&] { return c->s->activeIfNoSolo && c->y->activeIfNoSolo; };
 	if (sectionPlays()) {
 		return "the section plays before its program";
 	}
-	send(*s.cables[0], kProgramChange, 0, 8, 0);
-	send(*s.cables[0], kNoteOn, 0, 9, 100);
+	send(*s.cables[0], Message::program_change(0, 8));
+	send(*s.cables[0], Message::note_on(0, 9, 100));
 	if (sectionPlays()) {
 		return "another program, or a note of its number, launched the section";
 	}
-	send(*s.cables[0], kProgramChange, 0, 9, 0);
+	send(*s.cables[0], Message::program_change(0, 9));
 	if (!sectionPlays()) {
 		return "the program did not launch the section";
 	}
@@ -1623,19 +1653,19 @@ std::string ccClipToggleLeg(Stage& s) {
 		return "a learn was refused";
 	}
 	c->x->activeIfNoSolo = false;
-	send(*s.cables[0], kCC, 0, 33, 0);
+	send(*s.cables[0], Message::control_change(0, 33, 0));
 	if (c->x->activeIfNoSolo) {
 		return "the CC at zero started the clip";
 	}
-	send(*s.cables[0], kCC, 0, 33, 100);
+	send(*s.cables[0], Message::control_change(0, 33, 100));
 	if (!c->x->activeIfNoSolo) {
 		return "the CC above zero did not start the clip";
 	}
-	send(*s.cables[0], kCC, 0, 33, 0);
+	send(*s.cables[0], Message::control_change(0, 33, 0));
 	if (!c->x->activeIfNoSolo) {
 		return "the CC at zero stopped the clip";
 	}
-	send(*s.cables[0], kCC, 0, 33, 1);
+	send(*s.cables[0], Message::control_change(0, 33, 1));
 	if (c->x->activeIfNoSolo) {
 		return "the next CC above zero did not stop the clip";
 	}
@@ -1656,7 +1686,7 @@ std::string sectionAndClipLeg(Stage& s) {
 			return "a learn was refused";
 		}
 	}
-	send(*s.cables[0], kNoteOn, 0, 76, 100);
+	send(*s.cables[0], Message::note_on(0, 76, 100));
 	if (!c->kit->activeIfNoSolo) {
 		return "the section did not launch";
 	}
@@ -1704,7 +1734,7 @@ std::string sessionChangesMidLoopLeg(Stage& s) {
 		}
 	}
 	if (what.empty()) {
-		send(*s.cables[0], kNoteOn, 0, 70, 100);
+		send(*s.cables[0], Message::note_on(0, 70, 100));
 		bool pendingGone = true;
 		for (Clip* clip : AllClips::everywhere(&s.song)) {
 			pendingGone = pendingGone && clip->id() != pendingId;
@@ -1732,7 +1762,7 @@ std::string sessionChangesMidLoopLeg(Stage& s) {
 			}
 		}
 		if (what.empty()) {
-			send(*s.cables[0], kNoteOn, 0, 71, 100);
+			send(*s.cables[0], Message::note_on(0, 71, 100));
 			if (!c->z->activeIfNoSolo || c->s->activeIfNoSolo) {
 				what = "one track's clips were not toggled from the session's end: the first does not play";
 			}
@@ -1761,7 +1791,7 @@ int32_t runLegs(const Fixture& f, std::array<MIDICable*, 2> cables, deluge::scen
 	const bool differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
 	MIDIDeviceManager::differentiatingInputsByDevice = true;
 	Stage stage{song, *kit, *synth, cables};
-	constexpr std::array<std::pair<const char*, std::string (*)(Stage&)>, 24> kLegs{{
+	constexpr std::array<std::pair<const char*, std::string (*)(Stage&)>, 25> kLegs{{
 	    {"dispatch-clip-toggle", clipToggleLeg},
 	    {"dispatch-cc-clip-toggle", ccClipToggleLeg},
 	    {"dispatch-section-arm", sectionArmLeg},
@@ -1777,6 +1807,7 @@ int32_t runLegs(const Fixture& f, std::array<MIDICable*, 2> cables, deluge::scen
 	    {"dispatch-session-changes-mid-loop", sessionChangesMidLoopLeg},
 	    {"late-device", lateDeviceLeg},
 	    {"hosted-send-policy", hosted_send_policy_leg},
+	    {"thru-forwards-what-arrived", thru_forwards_what_arrived_leg},
 	    {"any-device", anyDeviceLeg},
 	    {"hibernation", hibernationLeg},
 	    {"session-order", sessionOrderLeg},

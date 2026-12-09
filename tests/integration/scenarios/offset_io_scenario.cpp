@@ -72,7 +72,7 @@ class LoopbackCable final : public MIDICable {
 public:
 	void writeToFlash(uint8_t* /*memory*/) override {}
 	char const* getDisplayName() override { return "OI-LOOPBACK"; }
-	void sendMessage(MIDIMessage /*message*/) override {}
+	void sendMessage(deluge::midi::Message /*message*/) override {}
 
 	void sendSysex(const uint8_t* data, int32_t len) override {
 		lastReply.assign(reinterpret_cast<const char*>(data), static_cast<size_t>(len));

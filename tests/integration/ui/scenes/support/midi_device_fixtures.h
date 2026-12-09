@@ -41,7 +41,7 @@ struct SpecCable final : ::MIDICable {
 	explicit SpecCable(const char* n) : display{n} {}
 	void writeToFlash(uint8_t*) override {}
 	char const* getDisplayName() override { return display; }
-	void sendMessage(MIDIMessage message) override {
+	void sendMessage(deluge::midi::Message message) override {
 		sent.push_back(std::to_string(message.channel) + ":" + std::to_string(message.data1) + "="
 		               + std::to_string(message.data2));
 	}

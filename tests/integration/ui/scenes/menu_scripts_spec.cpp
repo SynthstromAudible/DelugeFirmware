@@ -272,7 +272,7 @@ uitest::RunOptions opts_for(const Node& node) {
 struct FakeCable final : ::MIDICable {
 	void writeToFlash(uint8_t*) override {}
 	char const* getDisplayName() override { return "SPEC CABLE"; }
-	void sendMessage(MIDIMessage) override {}
+	void sendMessage(deluge::midi::Message) override {}
 	void sendSysex(const uint8_t*, int32_t) override {}
 	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
 

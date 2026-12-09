@@ -17,27 +17,36 @@
 
 #include "midi/usb_event.h"
 
+#include <utility>
+
 namespace deluge::midi {
 
 namespace {
-constexpr uint8_t kCinSongPositionPointer = 0x3;
-constexpr uint8_t kStatusSongPositionPointer = 0xF2;
-// Code index numbers below 0x8 are SysEx / system-common framing rather than a
-// status nibble; the two we still decode as standalone messages are the 2- and
-// 3-byte system-common ones, reported (as the legacy decoder did) as 0xF.
+constexpr uint8_t kCinSongPosition = 0x3;
+constexpr uint8_t kCinSystem = 0xF;
+// Code index numbers below 0x8 are SysEx / system-common framing rather than a status nibble; the two still decoded
+// as standalone messages are the 2- and 3-byte system-common ones, whose kind (as the legacy decoder read it) is
+// 0xF0 with the status byte's low nibble.
 constexpr uint8_t kCinTwoByteSystemCommon = 0x2;
 constexpr uint8_t kCinThreeByteSystemCommon = 0x3;
-constexpr uint8_t kSystemStatusType = 0x0F;
 constexpr uint8_t kFirstVoiceCin = 0x8;
 constexpr uint8_t kCinSingleByteSystemCommon = 0x5;
 constexpr uint8_t kFirstSystemRealTime = 0xF8;
 } // namespace
 
-UsbEventPacket pack_event(MIDIMessage message, uint8_t cable) {
-	uint8_t status = static_cast<uint8_t>((message.channel & 0x0F) | (message.statusType << 4));
-	uint8_t cin = (status == kStatusSongPositionPointer) ? kCinSongPositionPointer : message.statusType;
+UsbEventPacket pack_event(Message message, uint8_t cable) {
+	const uint8_t kind = std::to_underlying(message.kind);
+	uint8_t status = kind;
+	uint8_t cin = kCinSystem;
+	if (!message.is_system()) {
+		status = static_cast<uint8_t>(kind | (message.channel & 0x0F));
+		cin = kind >> 4;
+	}
+	else if (message.kind == Kind::SongPosition) {
+		cin = kCinSongPosition;
+	}
 	return UsbEventPacket{
-	    .header = static_cast<uint8_t>((cable << 4) | (cin & 0x0F)),
+	    .header = static_cast<uint8_t>((cable << 4) | cin),
 	    .status = status,
 	    .data1 = message.data1,
 	    .data2 = message.data2,
@@ -45,27 +54,18 @@ UsbEventPacket pack_event(MIDIMessage message, uint8_t cable) {
 }
 
 std::optional<DecodedEvent> decode_event(UsbEventPacket packet) {
-	uint8_t cin = packet.codeIndexNumber();
+	const uint8_t cin = packet.code_index_number();
 
-	uint8_t statusType = cin;
+	uint8_t type = cin;
 	if (cin < kFirstVoiceCin) {
 		if (cin == kCinTwoByteSystemCommon || cin == kCinThreeByteSystemCommon) {
-			statusType = kSystemStatusType;
+			type = kCinSystem;
 		}
 		else if (cin == kCinSingleByteSystemCommon && packet.status >= kFirstSystemRealTime) {
 			// System Real-Time should come with CIN 0xF, but some hosts send it with CIN 0x5 (single-byte system
 			// common, or SysEx end): the Windows 11 USB MIDI 2 class driver among them. Taken as real-time, so clock,
 			// start and stop are not lost and the byte does not end a SysEx in progress; its data bytes carry nothing
-			return DecodedEvent{
-			    .cable = packet.cable(),
-			    .message =
-			        MIDIMessage{
-			            .statusType = kSystemStatusType,
-			            .channel = static_cast<uint8_t>(packet.status & 0x0F),
-			            .data1 = 0,
-			            .data2 = 0,
-			        },
-			};
+			return DecodedEvent{.cable = packet.cable(), .message = Message::from_status(packet.status, 0, 0)};
 		}
 		else {
 			// SysEx fragment, reserved, or single-byte/misc — not a standalone
@@ -79,15 +79,11 @@ std::optional<DecodedEvent> decode_event(UsbEventPacket packet) {
 		return std::nullopt;
 	}
 
+	// The kind comes from the code index number, as it always has; the channel from the status byte.
 	return DecodedEvent{
 	    .cable = packet.cable(),
-	    .message =
-	        MIDIMessage{
-	            .statusType = statusType,
-	            .channel = static_cast<uint8_t>(packet.status & 0x0F),
-	            .data1 = packet.data1,
-	            .data2 = packet.data2,
-	        },
+	    .message = Message::from_status(static_cast<uint8_t>((type << 4) | (packet.status & 0x0F)), packet.data1,
+	                                    packet.data2),
 	};
 }
 

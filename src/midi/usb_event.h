@@ -23,7 +23,7 @@
 
 /// USB-MIDI 1.0 event-packet (de)serialization — pure protocol, no hardware or
 /// transport. The USB transport (BSP) moves opaque 4-byte groups; this library
-/// turns them into and out of `MIDIMessage`s. Part of the dependency-free
+/// turns them into and out of `Message`s. Part of the dependency-free
 /// `deluge_midi` library.
 namespace deluge::midi {
 
@@ -32,12 +32,12 @@ namespace deluge::midi {
 /// (low nibble); bytes 1..3 are the MIDI status + data bytes.
 struct UsbEventPacket {
 	uint8_t header{}; ///< (cable << 4) | code index number
-	uint8_t status{}; ///< MIDI status byte: (statusType << 4) | channel
+	uint8_t status{}; ///< MIDI status byte: the kind, with the channel for a voice kind
 	uint8_t data1{};
 	uint8_t data2{};
 
 	[[nodiscard]] constexpr uint8_t cable() const { return header >> 4; }
-	[[nodiscard]] constexpr uint8_t codeIndexNumber() const { return header & 0x0F; }
+	[[nodiscard]] constexpr uint8_t code_index_number() const { return header & 0x0F; }
 
 	/// The little-endian 32-bit word as the SPI/DMA engine reads and writes it
 	/// (byte 0 is the least-significant byte).
@@ -45,7 +45,7 @@ struct UsbEventPacket {
 		return uint32_t{header} | (uint32_t{status} << 8) | (uint32_t{data1} << 16) | (uint32_t{data2} << 24);
 	}
 
-	[[nodiscard]] static constexpr UsbEventPacket fromWord(uint32_t w) {
+	[[nodiscard]] static constexpr UsbEventPacket from_word(uint32_t w) {
 		return UsbEventPacket{
 		    .header = static_cast<uint8_t>(w),
 		    .status = static_cast<uint8_t>(w >> 8),
@@ -61,12 +61,12 @@ static_assert(sizeof(UsbEventPacket) == 4);
 /// Pack a channel/system `message` into a USB-MIDI event packet on virtual
 /// `cable`. The code index number follows the message's status, with the one
 /// special case the spec calls for (a song-position-pointer uses CIN 0x3).
-[[nodiscard]] UsbEventPacket pack_event(MIDIMessage message, uint8_t cable = 0);
+[[nodiscard]] UsbEventPacket pack_event(Message message, uint8_t cable = 0);
 
 /// A decoded USB-MIDI event: the message and the virtual cable it arrived on.
 struct DecodedEvent {
 	uint8_t cable;
-	MIDIMessage message;
+	Message message;
 
 	friend constexpr bool operator==(DecodedEvent, DecodedEvent) = default;
 };

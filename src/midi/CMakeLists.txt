@@ -6,7 +6,6 @@
 # not link it. Used by the application and by the host test build (cppspec), so it
 # is written as modern STL-based C++26.
 add_library(deluge_midi STATIC
-    message.cpp
     usb_event.cpp
 )
 

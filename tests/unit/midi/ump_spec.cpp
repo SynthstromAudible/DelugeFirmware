@@ -17,6 +17,7 @@
 
 #include "midi/message.h"
 #include "midi/ump.h"
+#include "support/printers/midi_message_printer.h"
 
 #include <array>
 #include <cppspec.hpp>
