@@ -1,6 +1,8 @@
 # RECORD held alone for a second under the automation view's arranger context (CLIP from the arranger), let go, then
 # CLIP back to the arranger and a status pad pressed there: the record-arming view opens 500 ms into the hold, blinks,
 # and ends at RECORD's release, so CLIP takes the view back to the arranger and the synth's status pad mutes it.
+# With no track armed the arming view draws nothing of its own, so main, which opens none there, matches it apart from
+# D194's (12,7).
 # The song is the boot song (one synth track, on the arranger's top row). Inputs follow a01's timing (a press 120 ms,
 # inputs 250-300 ms apart, a snapshot 300 ms after its input); views that animate get 1000 ms.
 # card: content/bare.img
