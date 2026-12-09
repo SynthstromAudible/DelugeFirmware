@@ -175,8 +175,10 @@ describe session_facts("scenes/session the host's SessionFacts", $ {
 		ss::SceneSide scene{enter_eight_clips_on_channels, popups};
 		// main: a MIDI channel below 16 is `slotToString(channel + 1, channelSuffix, …)`, the zones "Lower" and
 		// "Upper", anything else "Transpose"; a CV channel below `both` is `intToString(channel + 1)`, else "1 and 2".
+		// A CV track's channel stays within 0 to `both`: `CVInstrument::setChannel` makes it a mode, which has no value
+		// below 0.
 		const std::vector<UnnamedChannels> rounds{{.midi = 0, .suffix = -1, .cv = 0},  {.midi = 0, .suffix = 0, .cv = 1},
-		                                          {.midi = 15, .suffix = 2, .cv = 2},  {.midi = -1, .suffix = -1, .cv = -1},
+		                                          {.midi = 15, .suffix = 2, .cv = 2},  {.midi = -1, .suffix = -1, .cv = 0},
 		                                          {.midi = 16, .suffix = -1, .cv = 0}, {.midi = 17, .suffix = -1, .cv = 0},
 		                                          {.midi = 55, .suffix = -1, .cv = 0}};
 		std::string seen;
@@ -191,7 +193,7 @@ describe session_facts("scenes/session the host's SessionFacts", $ {
 			seen += held_name() + "; ";
 			scene.feed(diff::Step::pad(0, 6, false), diff::kFirstFrameMs + 2);
 		}
-		expect(seen).to_equal(std::string{"1 / 1; 1A / 2; 16C / 1 and 2; 0 / 0; Lower / 1; Upper / 1; Transpose / 1; "});
+		expect(seen).to_equal(std::string{"1 / 1; 1A / 2; 16C / 1 and 2; 0 / 1; Lower / 1; Upper / 1; Transpose / 1; "});
 		g_channels = {};
 		g_rig = nullptr;
 	});
