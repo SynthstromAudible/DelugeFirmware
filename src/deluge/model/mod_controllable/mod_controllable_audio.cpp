@@ -1622,8 +1622,6 @@ int32_t ModControllableAudio::getSamplesUntilFXTailsEnd(ModFXType modFXType) con
 		break;
 	case ModFXType::CHORUS:
 		[[fallthrough]];
-	case ModFXType::CHORUS_STEREO:
-		[[fallthrough]];
 	case ModFXType::DIMENSION:
 		modFXSamples = kModFXTailSamplesWithoutFeedback;
 		break;

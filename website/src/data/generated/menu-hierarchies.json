@@ -4730,14 +4730,6 @@
                     },
                     {
                       "varName": "virtualSelector_modFXTypeMenu_4",
-                      "token": "STRING_FOR_STEREO_CHORUS",
-                      "oled": "Stereo Chorus",
-                      "code": "S.CHORUS",
-                      "children": [],
-                      "tag": "c1.0"
-                    },
-                    {
-                      "varName": "virtualSelector_modFXTypeMenu_5",
                       "token": "STRING_FOR_WARBLE",
                       "oled": "Warble",
                       "code": "WARB",
@@ -4745,7 +4737,7 @@
                       "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_6",
+                      "varName": "virtualSelector_modFXTypeMenu_5",
                       "token": "STRING_FOR_DIMENSION",
                       "oled": "Dimension",
                       "code": "DIMC",
@@ -4753,7 +4745,7 @@
                       "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_7",
+                      "varName": "virtualSelector_modFXTypeMenu_6",
                       "token": "STRING_FOR_GRAIN",
                       "oled": "Grain",
                       "code": "Grain",
@@ -6268,14 +6260,6 @@
                     },
                     {
                       "varName": "virtualSelector_modFXTypeMenu_4",
-                      "token": "STRING_FOR_STEREO_CHORUS",
-                      "oled": "Stereo Chorus",
-                      "code": "S.CHORUS",
-                      "children": [],
-                      "tag": "c1.0"
-                    },
-                    {
-                      "varName": "virtualSelector_modFXTypeMenu_5",
                       "token": "STRING_FOR_WARBLE",
                       "oled": "Warble",
                       "code": "WARB",
@@ -6283,7 +6267,7 @@
                       "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_6",
+                      "varName": "virtualSelector_modFXTypeMenu_5",
                       "token": "STRING_FOR_DIMENSION",
                       "oled": "Dimension",
                       "code": "DIMC",
@@ -6291,7 +6275,7 @@
                       "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_7",
+                      "varName": "virtualSelector_modFXTypeMenu_6",
                       "token": "STRING_FOR_GRAIN",
                       "oled": "Grain",
                       "code": "Grain",
@@ -7414,14 +7398,6 @@
                     },
                     {
                       "varName": "virtualSelector_modFXTypeMenu_4",
-                      "token": "STRING_FOR_STEREO_CHORUS",
-                      "oled": "Stereo Chorus",
-                      "code": "S.CHORUS",
-                      "children": [],
-                      "tag": "c1.0"
-                    },
-                    {
-                      "varName": "virtualSelector_modFXTypeMenu_5",
                       "token": "STRING_FOR_WARBLE",
                       "oled": "Warble",
                       "code": "WARB",
@@ -7429,7 +7405,7 @@
                       "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_6",
+                      "varName": "virtualSelector_modFXTypeMenu_5",
                       "token": "STRING_FOR_DIMENSION",
                       "oled": "Dimension",
                       "code": "DIMC",
@@ -7437,7 +7413,7 @@
                       "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_7",
+                      "varName": "virtualSelector_modFXTypeMenu_6",
                       "token": "STRING_FOR_GRAIN",
                       "oled": "Grain",
                       "code": "Grain",
@@ -9539,14 +9515,6 @@
                     },
                     {
                       "varName": "virtualSelector_modFXTypeMenu_4",
-                      "token": "STRING_FOR_STEREO_CHORUS",
-                      "oled": "Stereo Chorus",
-                      "code": "S.CHORUS",
-                      "children": [],
-                      "tag": "c1.0"
-                    },
-                    {
-                      "varName": "virtualSelector_modFXTypeMenu_5",
                       "token": "STRING_FOR_WARBLE",
                       "oled": "Warble",
                       "code": "WARB",
@@ -9554,7 +9522,7 @@
                       "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_6",
+                      "varName": "virtualSelector_modFXTypeMenu_5",
                       "token": "STRING_FOR_DIMENSION",
                       "oled": "Dimension",
                       "code": "DIMC",
@@ -9562,7 +9530,7 @@
                       "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_7",
+                      "varName": "virtualSelector_modFXTypeMenu_6",
                       "token": "STRING_FOR_GRAIN",
                       "oled": "Grain",
                       "code": "Grain",
@@ -17759,14 +17727,6 @@
                     },
                     {
                       "varName": "virtualSelector_modFXTypeMenu_4",
-                      "token": "STRING_FOR_STEREO_CHORUS",
-                      "oled": "Stereo Chorus",
-                      "code": "S.CHORUS",
-                      "children": [],
-                      "tag": "c1.0"
-                    },
-                    {
-                      "varName": "virtualSelector_modFXTypeMenu_5",
                       "token": "STRING_FOR_WARBLE",
                       "oled": "Warble",
                       "code": "WARB",
@@ -17774,7 +17734,7 @@
                       "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_6",
+                      "varName": "virtualSelector_modFXTypeMenu_5",
                       "token": "STRING_FOR_DIMENSION",
                       "oled": "Dimension",
                       "code": "DIMC",
@@ -17782,7 +17742,7 @@
                       "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_7",
+                      "varName": "virtualSelector_modFXTypeMenu_6",
                       "token": "STRING_FOR_GRAIN",
                       "oled": "Grain",
                       "code": "Grain",
@@ -19732,14 +19692,6 @@
                     },
                     {
                       "varName": "virtualSelector_modFXTypeMenu_4",
-                      "token": "STRING_FOR_STEREO_CHORUS",
-                      "oled": "Stereo Chorus",
-                      "code": "S.CHORUS",
-                      "children": [],
-                      "tag": "c1.0"
-                    },
-                    {
-                      "varName": "virtualSelector_modFXTypeMenu_5",
                       "token": "STRING_FOR_WARBLE",
                       "oled": "Warble",
                       "code": "WARB",
@@ -19747,7 +19699,7 @@
                       "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_6",
+                      "varName": "virtualSelector_modFXTypeMenu_5",
                       "token": "STRING_FOR_DIMENSION",
                       "oled": "Dimension",
                       "code": "DIMC",
@@ -19755,7 +19707,7 @@
                       "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_7",
+                      "varName": "virtualSelector_modFXTypeMenu_6",
                       "token": "STRING_FOR_GRAIN",
                       "oled": "Grain",
                       "code": "Grain",

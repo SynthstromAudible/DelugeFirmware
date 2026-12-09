@@ -25,11 +25,11 @@ MOD FX adds movement to a sound: a swirl, a whoosh, a wobble or a cloud of grain
 
 ## Mod FX types and their controls
 
-TYPE chooses the effect: DISABLED, FLANGER, CHORUS, PHASER, STEREO CHORUS, WARBLE, DIMENSION or GRAIN. The menu only shows the controls the chosen type uses. Each control goes from 0 to 50.
+TYPE chooses the effect: DISABLED, FLANGER, CHORUS, PHASER, WARBLE, DIMENSION or GRAIN. The menu only shows the controls the chosen type uses. Each control goes from 0 to 50.
 
 | Type                     | RATE                   | DEPTH       | FEEDBACK             | OFFSET            |
 | ------------------------ | ---------------------- | ----------- | -------------------- | ----------------- |
-| Chorus and stereo chorus | Sweep speed            | Sweep size  | –                    | Delay length      |
+| Chorus                   | Sweep speed            | Sweep size  | –                    | Delay length      |
 | Dimension                | Sweep speed            | Sweep size  | –                    | Delay length      |
 | Flanger                  | Sweep speed            | –           | Amount and resonance | –                 |
 | Phaser                   | Sweep speed            | Sweep range | Resonance            | –                 |
@@ -44,9 +44,7 @@ Chorus mixes the sound with a copy of itself delayed by a few milliseconds, and 
 - `DEPTH`: how far the delay sweeps, so how much the pitch wavers and how wide the sound gets. At 0 the delay stays still, so there's no movement.
 - `OFFSET`: the length of the delay that the sweep is centred on. Short settings sound tighter, long ones more like a doubled part. The sweep grows with the delay, so a longer OFFSET also makes the same DEPTH waver more.
 
-### Stereo chorus
-
-STEREO CHORUS has the same controls as chorus and sounds the same, because chorus already sweeps the left and right sides in opposite directions.
+Older firmware also had a STEREO CHORUS type, which sounded the same as chorus. Songs and presets saved with it load as CHORUS.
 
 ### Dimension <Badge text="C1.3" variant="tip" />
 
@@ -113,9 +111,9 @@ See [Grain FX](/features/community_features#425---grain-fx) for the details.
 2. Press :key[Shift] + MOD-FX pad, Mod-FX shortcuts are as below. The availability of options is dependant on the selected type.
    - :key[Type Pad]
    - :key[Rate Pad]
-   - :key[Offset Pad] - chorus, stereo chorus, warble, dimension and grain only
+   - :key[Offset Pad] - chorus, warble, dimension and grain only
    - :key[Feedback Pad] - flanger, phaser, warble and grain only
-   - :key[Depth Pad] - chorus, stereo chorus, phaser, warble, dimension and grain only
+   - :key[Depth Pad] - chorus, phaser, warble, dimension and grain only
 3. For the selected parameter, :key[Turn Select] to adjust the value.
 
 </Steps>
@@ -139,8 +137,8 @@ or
 1. Press :key[Kit] to select. Button lit orange.
 2. Press :key[AffectEntire]. Button lit orange.
 3. Press :key[ModRateDepth] affect button. Button illuminates orange.
-4. Press :key[Upper Gold] to step through the Mod FX types: disabled, flanger, chorus, phaser, stereo chorus,
-   warble, dimension and grain.
+4. Press :key[Upper Gold] to step through the Mod FX types: disabled, flanger, chorus, phaser, warble, dimension
+   and grain.
 5. Press :key[Lower Gold] to step the lower control through the parameters the selected type uses, from DEPTH,
    FEEDBACK and OFFSET. For example:
    - DEPTH and OFFSET for chorus.
@@ -158,8 +156,8 @@ or
 1. Select :key[Song] view. Button lit blue.
 2. Press :key[AffectEntire]. Button lit orange.
 3. Press :key[ModRateDepth] button. Button illuminates orange.
-4. Press :key[Upper Gold] to step through the Mod FX types: disabled, flanger, chorus, phaser, stereo chorus,
-   warble, dimension and grain.
+4. Press :key[Upper Gold] to step through the Mod FX types: disabled, flanger, chorus, phaser, warble, dimension
+   and grain.
 5. Press :key[Lower Gold] to step the lower control through the parameters the selected type uses, from DEPTH,
    FEEDBACK and OFFSET. For example:
    - DEPTH and OFFSET for chorus.

@@ -732,13 +732,12 @@ void GlobalEffectable::ensureModFXParamIsValid() {
 			}
 		}
 		else if (currentModFXParam == ModFXParam::OFFSET) {
-			if (modFXType_ != ModFXType::CHORUS && modFXType_ != ModFXType::CHORUS_STEREO
-			    && modFXType_ != ModFXType::GRAIN) {
+			if (modFXType_ != ModFXType::CHORUS && modFXType_ != ModFXType::GRAIN) {
 				goto ohNo;
 			}
 		}
 		else { // ModFXParam::FEEDBACK
-			if (modFXType_ == ModFXType::CHORUS || modFXType_ == ModFXType::CHORUS_STEREO) {
+			if (modFXType_ == ModFXType::CHORUS) {
 				goto ohNo;
 			}
 		}
@@ -1177,8 +1176,7 @@ void GlobalEffectable::processFXForGlobalEffectable(std::span<StereoSample> buff
 	// like "depth".
 	// TODO: this saves a tiny amount of memory at the cost of needing allocations during the audio render cycle...
 	// seems kinda dumb
-	if (util::one_of(modFXTypeNow, {ModFXType::CHORUS_STEREO, ModFXType::CHORUS, ModFXType::FLANGER, ModFXType::WARBLE,
-	                                ModFXType::DIMENSION})) {
+	if (util::one_of(modFXTypeNow, {ModFXType::CHORUS, ModFXType::FLANGER, ModFXType::WARBLE, ModFXType::DIMENSION})) {
 		modfx.setupBuffer();
 		disableGrain();
 	}
@@ -1202,11 +1200,10 @@ deluge::vector<std::string_view> getModNames() {
 	using enum deluge::l10n::String;
 	using namespace deluge;
 	return {
-	    l10n::getView(STRING_FOR_DISABLED),      //<
-	    l10n::getView(STRING_FOR_FLANGER),       //<
-	    l10n::getView(STRING_FOR_CHORUS),        //<
-	    l10n::getView(STRING_FOR_PHASER),        //<
-	    l10n::getView(STRING_FOR_STEREO_CHORUS), //<
+	    l10n::getView(STRING_FOR_DISABLED), //<
+	    l10n::getView(STRING_FOR_FLANGER),  //<
+	    l10n::getView(STRING_FOR_CHORUS),   //<
+	    l10n::getView(STRING_FOR_PHASER),   //<
 	    l10n::getView(STRING_FOR_WARBLE),
 	    l10n::getView(STRING_FOR_DIMENSION), //<
 	    l10n::getView(STRING_FOR_GRAIN),     //<
@@ -1256,8 +1253,6 @@ const char* modFXToString(ModFXType type) {
 		return l10n::get(STRING_FOR_PHASER);
 	case ModFXType::CHORUS:
 		return l10n::get(STRING_FOR_CHORUS);
-	case ModFXType::CHORUS_STEREO:
-		return l10n::get(STRING_FOR_STEREO_CHORUS);
 	case ModFXType::DIMENSION:
 		return l10n::get(STRING_FOR_DIMENSION);
 	case ModFXType::GRAIN:

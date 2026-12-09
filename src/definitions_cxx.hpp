@@ -413,7 +413,6 @@ enum class ModFXType : uint8_t {
 	FLANGER,
 	CHORUS,
 	PHASER,
-	CHORUS_STEREO,
 	WARBLE,
 	DIMENSION,
 	GRAIN, // Look below if you want to add another one
