@@ -1,0 +1,632 @@
+/// @file
+/// @brief The param editor's gestures over a clip: a pad's write, a two-pad range and its line, a pad pressed in a held
+///        pad's column, the gold knobs over a held pad, a range's ends or the knobs' region, the interpolation and
+///        pad-selection toggles, copy, paste and delete, the lane's shift and clear, the scroll and zoom, and the audio
+///        clip's two length arms.
+///
+/// Positions are ticks; a knob position is the display position less 64 (`ValueScale`'s units, not fixed point). The
+/// lane's stored word stays in the hosts. Nothing here divides on the integer unit: a column's middle is a shift.
+
+#include "ui/scenes/automation/automation_scene.h"
+
+#include "base/notify/notice_queue.h"
+#include "gui/l10n/strings.h"
+#include "music/note_length.h"
+#include "project/song.h"
+#include "project/timeline_limits.h"
+#include "ui/gfx/grid/exp_table.h"
+#include "ui/scenes/automation/value_scale.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/clip_commands.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_writes.h"
+#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/services/note_edit_session.h"
+#include "ui/widgets/oled/detail/int_to_string.h"
+
+#include <algorithm>
+#include <string_view>
+
+namespace deluge::ui::scenes::automation {
+
+namespace {
+
+using shell::ButtonId;
+using shell::Result;
+using shell::UiContext;
+using shell::UiEvent;
+using widgets::core::EncoderRole;
+
+/// @brief The ticks one automation node spans: a range's ends are written one node wide.
+constexpr int32_t kNodeWidth = 3;
+/// @brief SHIFT + these pads: interpolation, and pad-selection mode.
+constexpr uint8_t kInterpolationX = 0;
+constexpr uint8_t kInterpolationY = 6;
+constexpr uint8_t kPadSelectionX = 0;
+constexpr uint8_t kPadSelectionY = 7;
+/// @brief The lowest knob position a gold turn reaches: a cable's depth swings to -192.
+constexpr int32_t kKnobMin = -64;
+constexpr int32_t kCableKnobMin = -192;
+
+Result handled() {
+	Result r;
+	r.handled = true;
+	return r;
+}
+
+Result repainted() {
+	Result r = handled();
+	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	return r;
+}
+
+/// @brief @p r with main's popup @p id raised.
+Result& with_popup(Result& r, l10n::String id) {
+	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::Popup,
+	                                        .surface = shell::SurfaceRole::Main,
+	                                        .popup_string = static_cast<uint16_t>(id)});
+	return r;
+}
+
+/// @brief The knob position a gold turn of @p offset leaves @p knob at: a lane's floor is its own value when that
+///        lies below the knob's range.
+constexpr int32_t turned_knob(const bind::LaneFacts& lane, int32_t knob, int32_t offset) {
+	const int32_t floor = std::min(lane.shape == LaneShape::CABLE_DEPTH ? kCableKnobMin : kKnobMin, knob);
+	return std::clamp(knob + offset, floor, lane.knob_max);
+}
+
+/// @brief The held press on pad (@p x, @p y); none when that pad holds none.
+std::optional<services::PressSlot> slot_of(const services::NoteEditSession& session, uint8_t x, uint8_t y) {
+	const auto presses = session.presses();
+	for (size_t i = 0; i < presses.size(); ++i) {
+		if (presses[i] && presses[i]->x == x && presses[i]->y == y) {
+			return static_cast<services::PressSlot>(i);
+		}
+	}
+	return std::nullopt;
+}
+
+/// @brief The held press in the highest slot: the pad a gold knob edits with no range selected.
+std::optional<services::EditPress> last_held(const services::NoteEditSession& session) {
+	std::optional<services::EditPress> out;
+	for (const std::optional<services::EditPress>& press : session.presses()) {
+		if (press) {
+			out = press;
+		}
+	}
+	return out;
+}
+
+} // namespace
+
+// ---- the timeline ----
+
+void AutomationScene::sync_timeline() {
+	if (ports_ == nullptr || ports_->clips == nullptr) {
+		return;
+	}
+	if (const std::optional<bind::ClipNavigation> nav = ports_->clips->clip_navigation()) {
+		timeline_.adopt(*nav);
+	}
+}
+
+void AutomationScene::publish_timeline() {
+	if (ports_ != nullptr && ports_->clip_writes != nullptr) {
+		ports_->clip_writes->set_clip_navigation(timeline_.x_scroll, timeline_.x_zoom);
+	}
+}
+
+int32_t AutomationScene::column_width(uint8_t x, int32_t length) const {
+	return std::min(length, timeline_.pos_from_square(x + 1)) - timeline_.pos_from_square(x);
+}
+
+int32_t AutomationScene::column_middle(uint8_t x, int32_t length) const {
+	const int32_t width = column_width(x, length);
+	const int32_t start = timeline_.pos_from_square(x);
+	return width != kNodeWidth ? start + (width >> 1) : start;
+}
+
+int32_t AutomationScene::range_end(const Range& range, int32_t length) const {
+	return std::min(length, timeline_.pos_from_square(range.second.x + 1)) - kNodeWidth;
+}
+
+void AutomationScene::point_knobs_at_range(const project::ParamAddress& address, const bind::LaneFacts& lane,
+                                           const Range& range, uint8_t x) {
+	const bool clocks = ports_ != nullptr && ports_->transport != nullptr && ports_->transport->clocks_active();
+	const int32_t length = lane.effective_length;
+	if ((clocks && !pad_selection_mode_) || ports_->automation_selection == nullptr || length <= 0
+	    || timeline_.pos_from_square(range.second.x) > length) {
+		return;
+	}
+	const int32_t pos = x == range.first.x ? timeline_.pos_from_square(x) : range_end(range, length);
+	ports_->automation_selection->point_knobs(address, pos);
+}
+
+// ---- the screen ----
+
+bind::ValueText AutomationScene::shown_value(const project::ParamAddress& address) const {
+	const bind::AutomationFacts* f = facts();
+	if (f == nullptr) {
+		return {};
+	}
+	const ParamEditor* editor = param_editor();
+	if (const Range* range = editor != nullptr ? std::get_if<Range>(&editor->selection) : nullptr) {
+		const std::optional<bind::LaneFacts> lane = f->lane(address, window());
+		if (lane && lane->effective_length > 0
+		    && timeline_.pos_from_square(range->second.x) <= lane->effective_length) {
+			const std::optional<int32_t> left = f->knob_at(address, timeline_.pos_from_square(range->first.x));
+			const std::optional<int32_t> right = f->knob_at(address, range_end(*range, lane->effective_length));
+			if (left && right) {
+				return f->value_text(address, *left, *right);
+			}
+		}
+	}
+	if (const std::optional<int32_t> knob = f->shown_knob(address)) {
+		return f->value_text(address, *knob, std::nullopt);
+	}
+	return {};
+}
+
+void AutomationScene::show_zoom_level() const {
+	if (model_ == nullptr) {
+		return;
+	}
+	const music::NoteLengthName name = music::note_length_name(
+	    music::note_magnitude(timeline_.x_zoom, model_->transport.input_tick_magnitude()), "-notes", true);
+	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .severity = base::notify::Notice::Severity::Warn};
+	const std::string_view text = name.view();
+	const size_t len = std::min(text.size(), sizeof(n.text) - 1);
+	std::copy_n(text.data(), len, n.text);
+	n.text[len] = 0;
+	(void)base::notify::notices().push(n);
+}
+
+void AutomationScene::show_bars_and_beats(uint32_t ticks, bool count_from_one) const {
+	if (model_ == nullptr) {
+		return;
+	}
+	const auto one_bar =
+	    static_cast<uint32_t>(gfx::grid::increase_magnitude(96, model_->transport.input_tick_magnitude()));
+	if (one_bar == 0) {
+		return;
+	}
+	const timeline::BarsBeats b = timeline::TimelineState::bars_and_beats(ticks, one_bar, count_from_one);
+	using widgets::oled::detail::int_text;
+	base::notify::notice_text(int_text(static_cast<int32_t>(b.bar)) + " : " + int_text(static_cast<int32_t>(b.beat))
+	                          + " : " + int_text(static_cast<int32_t>(b.sub_beat)));
+}
+
+// ---- the pads ----
+
+std::optional<Result> AutomationScene::toggle_shortcut(uint8_t x, uint8_t y) {
+	if (mode() == Mode::NOTE) {
+		return std::nullopt;
+	}
+	if (x == kInterpolationX && y == kInterpolationY) {
+		interpolation_ = !interpolation_;
+		Result r = repainted();
+		return with_popup(r, interpolation_ ? l10n::String::STRING_FOR_INTERPOLATION_ENABLED
+		                                    : l10n::String::STRING_FOR_INTERPOLATION_DISABLED);
+	}
+	ParamEditor* editor = param_editor();
+	if (editor == nullptr || x != kPadSelectionX || y != kPadSelectionY) {
+		return std::nullopt;
+	}
+	Result r = repainted();
+	if (pad_selection_mode_) {
+		pad_selection_mode_ = false;
+		editor->selection = std::monostate{};
+		return with_popup(r, l10n::String::STRING_FOR_PAD_SELECTION_OFF);
+	}
+	pad_selection_mode_ = true;
+	editor->selection = Column{};
+	// The first column selected, the knobs on its middle.
+	const bind::AutomationFacts* f = facts();
+	if (const std::optional<bind::LaneFacts> lane = f != nullptr ? f->lane(editor->address, window()) : std::nullopt;
+	    lane && ports_->automation_selection != nullptr) {
+		ports_->automation_selection->point_knobs(editor->address, column_middle(0, lane->effective_length));
+	}
+	return with_popup(r, l10n::String::STRING_FOR_PAD_SELECTION_ON);
+}
+
+Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
+	ParamEditor* editor = param_editor();
+	services::NoteEditSession* session = ports_ != nullptr ? ports_->note_session : nullptr;
+	const bind::AutomationFacts* f = facts();
+	if (editor == nullptr || session == nullptr || f == nullptr) {
+		return handled();
+	}
+	const uint8_t x = event.x;
+	const uint8_t y = event.y;
+	bind::AutomationEdits* edits = ports_->automation_edits;
+	const project::ParamAddress address = editor->address;
+	std::optional<bind::LaneFacts> lane = f->lane(address, window());
+	if (lane && !lane->held && edits != nullptr) {
+		// Any pad of the editor makes the shortcut's cable, the release of the press that selected it included.
+		edits->make_lane(address);
+		lane = f->lane(address, window());
+	}
+
+	if (event.velocity == 0) {
+		if (const std::optional<services::PressSlot> slot = slot_of(*session, x, y)) {
+			(void)session->release(*slot);
+			if (session->count() == 0 && edits != nullptr) {
+				edits->end_hold();
+			}
+		}
+		if (session->count() != 0) {
+			return repainted();
+		}
+		const Range* range = std::get_if<Range>(&editor->selection);
+		const bool tap = ctx.now_ms - session->last_press_ms().value_or(0) < timeline::kShortPressMs;
+		if (pad_selection_mode_ && range != nullptr && (range->from_hold || !tap) && lane) {
+			// The range kept: the knobs on the end let go, as its screen points them.
+			point_knobs_at_range(address, *lane, *range, x);
+		}
+		if (!pad_selection_mode_ && range != nullptr) {
+			// Out of pad selection, a range lasts while its hold does.
+			editor->selection = std::monostate{};
+		}
+		else if (pad_selection_mode_ && range != nullptr && !range->from_hold && tap) {
+			// A tap in pad selection selects its own column in place of the range.
+			editor->selection = Column{.x = x, .y = y};
+		}
+		return repainted();
+	}
+
+	// A press: none while the zoom is held, nor on a triplets column that holds no time. An owner with no such lane
+	// (a kit's MIDI or gate drum) still holds the press, writing nothing.
+	if (x_holding_ || !timeline_.square_defined(x)) {
+		return handled();
+	}
+	const int32_t length = lane ? lane->effective_length : 0;
+	const services::EditPress press{.x = x, .y = y, .pressed_ms = ctx.now_ms};
+	std::optional<uint8_t> held_y{};
+	if (session->count() == 1) {
+		const std::optional<services::EditPress> first = last_held(*session);
+		if (first && first->x != x) {
+			// A second pad in another column: the range between the two, left to right.
+			(void)session->press(press);
+			const Column a{.x = first->x, .y = first->y};
+			const Column b{.x = x, .y = y};
+			const Range range = first->x < x ? Range{.first = a, .second = b} : Range{.first = b, .second = a};
+			editor->selection = range;
+			if (!pad_selection_mode_ && lane) {
+				fill_range(address, *lane, range, false);
+			}
+			// The knobs on the end just pressed, as the range's screen points them.
+			if (const std::optional<bind::LaneFacts> now = f->lane(address, window())) {
+				point_knobs_at_range(address, *now, range, x);
+			}
+			return repainted();
+		}
+		if (first) {
+			// A second pad in the held pad's column: the middle of the two rows.
+			held_y = first->y;
+		}
+	}
+	if (!session->press(press)) {
+		return handled();
+	}
+	if (Range* range = std::get_if<Range>(&editor->selection)) {
+		range->from_hold = false;
+	}
+	if (pad_selection_mode_) {
+		// The column selected: the knobs on its value, a range's ends on their own nodes.
+		const Range* range = std::get_if<Range>(&editor->selection);
+		int32_t pos = column_middle(x, length);
+		if (range != nullptr && range->first.x == x) {
+			pos = timeline_.pos_from_square(x);
+		}
+		else if (range != nullptr && range->second.x == x) {
+			pos = range_end(*range, length);
+		}
+		if (lane && ports_->automation_selection != nullptr) {
+			ports_->automation_selection->point_knobs(address, pos);
+		}
+		if (range == nullptr) {
+			editor->selection = Column{.x = x, .y = y};
+		}
+		return repainted();
+	}
+	const int32_t start = timeline_.pos_from_square(x);
+	if (lane && start < length && edits != nullptr) {
+		const int32_t knob = press_knob(lane->shape, {.y = y, .held_y = held_y}, lane->midi_range);
+		const int32_t width = std::holds_alternative<Range>(editor->selection) ? kNodeWidth : column_width(x, length);
+		// The pad's own square steps; the nodes pinned beside it keep the lane's joins.
+		edits->write_region(address, {.pos = start, .length = width}, knob, Interpolation::step());
+	}
+	return repainted();
+}
+
+void AutomationScene::fill_range(const project::ParamAddress& address, const bind::LaneFacts& lane, const Range& range,
+                                 bool from_lane) {
+	bind::AutomationEdits* edits = ports_ != nullptr ? ports_->automation_edits : nullptr;
+	const bind::AutomationFacts* f = facts();
+	const int32_t length = lane.effective_length;
+	const int32_t first_pos = timeline_.pos_from_square(range.first.x);
+	const int32_t second_pos = timeline_.pos_from_square(range.second.x);
+	if (edits == nullptr || f == nullptr || length <= 0 || second_pos > length) {
+		return;
+	}
+	int32_t from = 0;
+	int32_t to = 0;
+	if (from_lane) {
+		from = f->knob_at(address, first_pos).value_or(0);
+		to = f->knob_at(address, range_end(range, length)).value_or(0);
+	}
+	else {
+		from = press_knob(lane.shape, {.y = range.first.y}, lane.midi_range);
+		to = press_knob(lane.shape, {.y = range.second.y}, lane.midi_range);
+	}
+	edits->fill_linear(address, {.pos = first_pos, .knob = from}, {.pos = second_pos, .knob = to}, window(),
+	                   Interpolation::from_toggle(interpolation_));
+}
+
+// ---- the gold knobs ----
+
+Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const UiContext& ctx) {
+	ParamEditor* editor = param_editor();
+	const bind::AutomationFacts* f = facts();
+	bind::AutomationEdits* edits = ports_ != nullptr ? ports_->automation_edits : nullptr;
+	const services::NoteEditSession* s = session();
+	if (editor == nullptr || f == nullptr || edits == nullptr || offset == 0) {
+		return handled();
+	}
+	const project::ParamAddress address = editor->address;
+	const std::optional<bind::LaneFacts> lane = f->lane(address, window());
+	if (!lane) {
+		return handled();
+	}
+	const bool held = s != nullptr && s->count() != 0;
+	if (!held && !pad_selection_mode_) {
+		// No pad held: the knobs' region, the playhead's while the song plays.
+		if (const std::optional<int32_t> knob = f->shown_knob(address)) {
+			edits->write_at_knobs(address, turned_knob(*lane, *knob, offset));
+		}
+		return repainted();
+	}
+	if (!pad_selection_mode_ && !s->held_long_enough(ctx.now_ms)) {
+		return repainted();
+	}
+	// The selected column: a range's end by the knob turned, pad selection's column, else the pad held last.
+	const Range* range = std::get_if<Range>(&editor->selection);
+	const bool upper = encoder == EncoderRole::GoldUpper;
+	uint8_t x = 0;
+	if (range != nullptr) {
+		x = upper ? range->second.x : range->first.x;
+	}
+	else if (pad_selection_mode_) {
+		const Column* column = std::get_if<Column>(&editor->selection);
+		x = column != nullptr ? column->x : 0;
+	}
+	else if (const std::optional<services::EditPress> last = last_held(*s)) {
+		x = last->x;
+	}
+	const int32_t length = lane->effective_length;
+	const int32_t start = range != nullptr && upper ? range_end(*range, length) : timeline_.pos_from_square(x);
+	if (start >= length) {
+		return repainted();
+	}
+	const int32_t knob = turned_knob(*lane, f->knob_at(address, start).value_or(0), offset);
+	edits->write_region(address, {.pos = start, .length = range != nullptr ? kNodeWidth : column_width(x, length)},
+	                    knob, Interpolation::step());
+	if (range != nullptr) {
+		// The line between the range's ends again, from their new values.
+		if (const std::optional<bind::LaneFacts> now = f->lane(address, window())) {
+			fill_range(address, *now, *range, true);
+			point_knobs_at_range(address, *now, *range, x);
+		}
+	}
+	return repainted();
+}
+
+Result AutomationScene::knob_push(bool on, const UiContext& ctx) {
+	const ParamEditor* editor = param_editor();
+	bind::AutomationEdits* edits = ports_ != nullptr ? ports_->automation_edits : nullptr;
+	if (!on) {
+		// A release ends a stutter or a CC assignment the knobs began before the param was selected.
+		return Result::unhandled();
+	}
+	if (editor == nullptr || edits == nullptr) {
+		return handled();
+	}
+	const bool learn = ctx.held.has(ButtonId::Learn);
+	if (learn && !ctx.shift) {
+		(void)edits->copy(editor->address, window());
+	}
+	else if (learn) {
+		(void)edits->paste(editor->address, window());
+	}
+	else if (ctx.shift) {
+		edits->clear(editor->address);
+	}
+	return repainted();
+}
+
+// ---- the horizontal encoder ----
+
+Result AutomationScene::x_enc_button(bool on, const UiContext& ctx) {
+	const bool held_x = x_holding_;
+	if (!on) {
+		x_holding_ = false;
+		if (held_x) {
+			base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+		}
+		return handled();
+	}
+	const services::NoteEditSession* s = session();
+	const bool pressed = s != nullptr && s->count() != 0;
+	const bool idle_now = idle() && !held_x;
+	if (ctx.held.has(ButtonId::Learn)) {
+		// LEARN copies the lane; with SHIFT it pastes.
+		if (const ParamEditor* editor = param_editor(); editor != nullptr && ports_->automation_edits != nullptr) {
+			if (ctx.shift) {
+				(void)ports_->automation_edits->paste(editor->address, window());
+			}
+			else {
+				(void)ports_->automation_edits->copy(editor->address, window());
+			}
+		}
+		return repainted();
+	}
+	if (context_.kind == ContextKind::AUDIO_CLIP) {
+		if (ctx.held.has(ButtonId::YEnc) && idle_now) {
+			return audio_length_to_sample();
+		}
+		if (ctx.shift) {
+			return handled();
+		}
+	}
+	else if (context_.kind == ContextKind::INSTRUMENT_CLIP && ctx.shift && mode() != Mode::OVERVIEW
+	         && !(pressed && !s->auditioning() && !held_x)) {
+		// SHIFT: the clip zoomed out to its whole length, or once there, doubled.
+		if (idle_now && context_.clip) {
+			if (timeline_.zoom_to_max(facts() != nullptr ? facts()->timeline_limits(context_.clip).max_zoom : 0)) {
+				publish_timeline();
+				show_zoom_level();
+			}
+			else if (ports_->clip_commands != nullptr) {
+				(void)ports_->clip_commands->double_length(*context_.clip);
+			}
+		}
+		x_holding_ = true;
+		return repainted();
+	}
+	// The zoom held: its level shown while nothing else is held.
+	if (idle_now) {
+		show_zoom_level();
+	}
+	x_holding_ = true;
+	return handled();
+}
+
+Result AutomationScene::clear_button(bool on) {
+	bind::AutomationEdits* edits = ports_ != nullptr ? ports_->automation_edits : nullptr;
+	if (!on || edits == nullptr) {
+		return handled();
+	}
+	if (mode() == Mode::OVERVIEW) {
+		edits->clear_all(context_.owner);
+	}
+	else if (const ParamEditor* editor = param_editor()) {
+		edits->clear(editor->address);
+	}
+	return repainted();
+}
+
+Result AutomationScene::editor_horizontal(int8_t offset, const UiContext& ctx) {
+	ParamEditor* editor = param_editor();
+	if (editor == nullptr) {
+		return handled();
+	}
+	// A turn ends a range; pad selection keeps its first column.
+	if (const Range* range = std::get_if<Range>(&editor->selection)) {
+		editor->selection = pad_selection_mode_ ? PadSelection{range->first} : PadSelection{std::monostate{}};
+	}
+	const services::NoteEditSession* s = session();
+	const bool pressed = s != nullptr && s->count() != 0;
+	const bool no_mode = !pressed && !x_holding_ && (s == nullptr || !s->auditioning());
+	Result r = repainted();
+	if ((no_mode && ctx.held.has(ButtonId::YEnc)) || (x_holding_ && !pressed && ctx.held.has(ButtonId::Clip))) {
+		// The lane shifted by whole columns.
+		const int32_t square = timeline_.pos_from_square(1) - timeline_.pos_from_square(0);
+		if (ports_->automation_edits != nullptr) {
+			ports_->automation_edits->shift(editor->address, offset * square);
+		}
+		return with_popup(r, offset < 0 ? l10n::String::STRING_FOR_SHIFT_LEFT : l10n::String::STRING_FOR_SHIFT_RIGHT);
+	}
+	if (context_.kind == ContextKind::AUDIO_CLIP && no_mode && ctx.held.has(ButtonId::XEnc) && ctx.shift) {
+		return audio_length_without_stretch(offset);
+	}
+	const bind::TimelineLimits limits =
+	    facts() != nullptr ? facts()->timeline_limits(context_.clip) : bind::TimelineLimits{};
+	if (x_holding_) {
+		if (!pressed && timeline_.zoom(offset, limits.max_zoom, ctx.now_ms) == timeline::ZoomOutcome::Zoomed) {
+			publish_timeline();
+			show_zoom_level();
+		}
+		return r;
+	}
+	if (no_mode && !ctx.shift) {
+		if (timeline_.scroll(offset, limits.max_length)) {
+			publish_timeline();
+		}
+		show_bars_and_beats(static_cast<uint32_t>(timeline_.x_scroll), true);
+	}
+	return r;
+}
+
+// ---- the audio clip's length ----
+
+Result AutomationScene::audio_length_to_sample() {
+	bind::ClipWrites* writes = ports_ != nullptr ? ports_->clip_writes : nullptr;
+	const bind::AutomationFacts* f = facts();
+	Result r = repainted();
+	if (!context_.clip || writes == nullptr || f == nullptr) {
+		return r;
+	}
+	const auto length_now = [&] {
+		const bind::TimelineLimits limits = f->timeline_limits(context_.clip);
+		return static_cast<int32_t>(limits.max_length);
+	};
+	const int32_t old_length = length_now();
+	if (!writes->resize_audio_clip(*context_.clip, bind::ResizeKind::TO_SAMPLE_LENGTH, 0, old_length)) {
+		return with_popup(r, l10n::String::STRING_FOR_NO_SAMPLE);
+	}
+	const int32_t new_length = length_now();
+	if (new_length != old_length) {
+		sync_timeline();
+		if (new_length < old_length && new_length > 0 && !timeline_.scroll_left_if_too_far_right(new_length)) {
+			(void)timeline_.zoom_to_max(f->timeline_limits(context_.clip).max_zoom, true);
+		}
+		publish_timeline();
+		show_bars_and_beats(static_cast<uint32_t>(new_length), false);
+		writes->set_undo_scroll_after(*context_.clip, timeline_.x_scroll);
+	}
+	return with_popup(r, l10n::String::STRING_FOR_CLIP_LENGTH_ADJUSTED);
+}
+
+Result AutomationScene::audio_length_without_stretch(int32_t offset) {
+	bind::ClipWrites* writes = ports_ != nullptr ? ports_->clip_writes : nullptr;
+	const bind::AutomationFacts* f = facts();
+	Result r = repainted();
+	if (!context_.clip || writes == nullptr || f == nullptr) {
+		return r;
+	}
+	const auto old_length = static_cast<int32_t>(f->timeline_limits(context_.clip).max_length);
+	if (timeline_.scroll_right_to_end_of_length_if_necessary(old_length)) {
+		publish_timeline();
+		return r;
+	}
+	bool right_on_square = false;
+	const int32_t end_square = timeline_.square_from_pos(old_length, &right_on_square);
+	int32_t new_length = 0;
+	if (offset > 0) {
+		new_length = timeline_.pos_from_square(end_square) + timeline_.length_extend_amount(end_square);
+		if (new_length > project::kMaxSequenceLength) {
+			return r;
+		}
+	}
+	else {
+		new_length = right_on_square ? old_length - timeline_.length_chop_amount(end_square)
+		                             : timeline_.pos_from_square(end_square);
+		if (new_length <= 0) {
+			return r;
+		}
+	}
+	(void)writes->resize_audio_clip(*context_.clip, bind::ResizeKind::NO_STRETCH, new_length, old_length);
+	if (offset > 0) {
+		(void)timeline_.scroll_right_to_end_of_length_if_necessary(new_length);
+	}
+	else if (!timeline_.scroll_left_if_too_far_right(new_length)) {
+		(void)timeline_.zoom_to_max(f->timeline_limits(context_.clip).max_zoom, true);
+	}
+	publish_timeline();
+	show_bars_and_beats(static_cast<uint32_t>(new_length), false);
+	writes->set_undo_scroll_after(*context_.clip, timeline_.x_scroll);
+	return r;
+}
+
+} // namespace deluge::ui::scenes::automation

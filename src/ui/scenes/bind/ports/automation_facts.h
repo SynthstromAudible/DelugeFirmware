@@ -47,6 +47,7 @@ struct LaneFacts {
 	std::array<std::optional<LaneColumn>, kLaneColumns> columns{}; ///< none past the effective length
 	int32_t effective_length = 0;                                  ///< ticks
 	int32_t knob_max = 64; ///< the highest knob position a gold turn reaches: 63 on a MIDI CC's own lane
+	bool held = true;      ///< the model holds the lane; false for a cable its sound does not hold yet
 	bool operator==(const LaneFacts&) const = default;
 };
 
@@ -112,6 +113,9 @@ public:
 	/// @param clip        The clip; none for the current clip.
 	/// @param arrangement The song's own params, whatever @p clip names.
 	[[nodiscard]] virtual LaneOwner owner_of(std::optional<project::ClipAddress> clip, bool arrangement) const = 0;
+	/// @brief The shortcut pad the owner's selected param blinks on: the pad it was selected by, or its shortcut;
+	///        none where it has none (a cable the walk selected).
+	[[nodiscard]] virtual std::optional<ShortcutPad> selected_shortcut(const LaneOwner& owner) const = 0;
 	/// @brief The clip's (or the song's) last selected param, which the scene opens on.
 	[[nodiscard]] virtual std::optional<project::ParamTarget> selected(const LaneOwner& owner) const = 0;
 	[[nodiscard]] virtual ParamLabel label(const project::ParamAddress& address) const = 0;
@@ -132,7 +136,8 @@ public:
 	virtual ~AutomationSelection() = default;
 	/// @brief Select @p target on @p owner's clip (on the song for the song's owner), as a menu on it selects it in
 	///        the view: the knob indicators on its value, its shortcut pad remembered.
-	virtual void select_param(const LaneOwner& owner, project::ParamTarget target) = 0;
+	/// @param pad The pad it was pressed on, kept as its shortcut (a shortcut cable's too); none to find its shortcut.
+	virtual void select_param(const LaneOwner& owner, project::ParamTarget target, std::optional<ShortcutPad> pad) = 0;
 	/// @brief Clear @p owner's clip's (or the song's) selection, as the view going back to its overview clears it: no
 	///        param, no shortcut pad, the knob indicators and mod LEDs on the knobs' own params.
 	virtual void clear_param(const LaneOwner& owner) = 0;

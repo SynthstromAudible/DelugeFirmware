@@ -294,6 +294,7 @@ public:
 		    .effective_length = effective_length(address, lane),
 		    // A MIDI CC's own lane stops a turn at 127; its pitch bend, Y and aftertouch are expression lanes.
 		    .knob_max = lane_address(address).space == ParamSpace::MIDI_CC ? 63 : 64,
+		    .held = lane.has_value(),
 		};
 		const Columns columns = Columns::over(window);
 		for (size_t x = 0; x < bind::kLaneColumns; ++x) {
@@ -321,6 +322,27 @@ public:
 	[[nodiscard]] std::optional<int32_t> shown_knob(const ParamAddress& address) const override {
 		// The value the lane plays now while the song plays, else its value at the knobs' region.
 		return knob_at(address, static_cast<int32_t>(view.modPos()));
+	}
+
+	[[nodiscard]] std::optional<bind::ShortcutPad> selected_shortcut(const LaneOwner& owner) const override {
+		if (currentSong == nullptr) {
+			return std::nullopt;
+		}
+		int32_t x = kNoSelection;
+		int32_t y = kNoSelection;
+		if (owner.source == ParamSource::SONG) {
+			x = currentSong->lastSelectedParamShortcutX;
+			y = currentSong->lastSelectedParamShortcutY;
+		}
+		else if (const ::Clip* const clip = clip_of(owner)) {
+			x = clip->lastSelectedParamShortcutX;
+			y = clip->lastSelectedParamShortcutY;
+		}
+		if (x < 0 || y < 0 || x >= static_cast<int32_t>(bind::kLaneColumns)
+		    || y >= static_cast<int32_t>(bind::kShortcutRows)) {
+			return std::nullopt;
+		}
+		return bind::ShortcutPad{.x = static_cast<uint8_t>(x), .y = static_cast<uint8_t>(y)};
 	}
 
 	[[nodiscard]] bind::TimelineLimits timeline_limits(std::optional<project::ClipAddress> clip) const override {
@@ -614,16 +636,27 @@ private:
 
 class HostAutomationSelection final : public bind::AutomationSelection {
 public:
-	void select_param(const LaneOwner& owner, ParamTarget target) override {
+	void select_param(const LaneOwner& owner, ParamTarget target, std::optional<bind::ShortcutPad> pad) override {
 		gui::ui::select_automation_param({.plugin = owner.plugin, .target = target}, owner.source != ParamSource::SONG);
 		// A MIDI clip names each lane by its CC, pitch bend, Y and aftertouch included, with the pad its overview
 		// shows it on, as a press there selects it.
 		if (owner.source == ParamSource::MIDI && target.space == ParamSpace::MIDI_CC) {
 			if (::Clip* const clip = clip_of(owner)) {
 				clip->selectedParam = project::PluginParam{.plugin = owner.plugin, .target = target};
-				const std::optional<bind::ShortcutPad> pad = automation_facts().shortcut_of(owner, target);
-				clip->lastSelectedParamShortcutX = pad ? pad->x : kNoSelection;
-				clip->lastSelectedParamShortcutY = pad ? pad->y : kNoSelection;
+				const std::optional<bind::ShortcutPad> shown = automation_facts().shortcut_of(owner, target);
+				clip->lastSelectedParamShortcutX = shown ? shown->x : kNoSelection;
+				clip->lastSelectedParamShortcutY = shown ? shown->y : kNoSelection;
+			}
+		}
+		// The pad it was pressed on is its shortcut's, which blinks while it is selected.
+		if (pad) {
+			if (owner.source == ParamSource::SONG && currentSong != nullptr) {
+				currentSong->lastSelectedParamShortcutX = pad->x;
+				currentSong->lastSelectedParamShortcutY = pad->y;
+			}
+			else if (::Clip* const clip = clip_of(owner)) {
+				clip->lastSelectedParamShortcutX = pad->x;
+				clip->lastSelectedParamShortcutY = pad->y;
 			}
 		}
 	}

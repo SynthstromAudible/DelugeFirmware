@@ -9,6 +9,8 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include <utility>
@@ -25,6 +27,9 @@ using shell::UiEvent;
 using widgets::core::EncoderRole;
 
 constexpr uint8_t kMainColumns = static_cast<uint8_t>(views::grid::kAutomationColumns);
+/// @brief SHIFT + this pad over a MIDI clip's lane renames its CC.
+constexpr uint8_t kRenameX = 11;
+constexpr uint8_t kRenameY = 5;
 
 Result handled() {
 	Result r;
@@ -68,6 +73,7 @@ void AutomationScene::reset() {
 	editor_ = Overview{};
 	pad_selection_mode_ = false;
 	menu_view_ = false;
+	x_holding_ = false;
 	restart_blink();
 	pending_entry_.reset();
 }
@@ -90,7 +96,9 @@ void AutomationScene::open(std::optional<project::ClipAddress> clip, const proje
 }
 
 void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<project::ClipAddress> clip,
-                           const project::Song* /*model*/) {
+                           const project::Song* model) {
+	model_ = model;
+	x_holding_ = false;
 	const bool arrangement = entry.from == bind::AutomationEntry::From::ARRANGEMENT;
 	context_.clip = arrangement ? std::nullopt : clip;
 	context_.kind = arrangement ? ContextKind::ARRANGEMENT : ContextKind::INSTRUMENT_CLIP;
@@ -110,7 +118,7 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 		break;
 	case bind::AutomationEntry::Mode::PARAM:
 		if (entry.param) {
-			select(entry.param->target());
+			select(entry.param->target(), std::nullopt);
 		}
 		break;
 	case bind::AutomationEntry::Mode::NOTE_VELOCITY:
@@ -129,6 +137,9 @@ void AutomationScene::refresh() {
 	}
 	const bool arrangement = context_.kind == ContextKind::ARRANGEMENT;
 	context_.owner = f->owner_of(context_.clip, arrangement);
+	if (!arrangement) {
+		sync_timeline();
+	}
 	context_.kind = context_of(context_.owner, arrangement);
 	// A selected param is the param editor's lane, whatever selected it.
 	if (const std::optional<project::ParamTarget> target = f->selected(context_.owner)) {
@@ -176,9 +187,9 @@ bind::LaneWindow AutomationScene::window() const {
 	return {};
 }
 
-void AutomationScene::select(project::ParamTarget target) {
+void AutomationScene::select(project::ParamTarget target, std::optional<bind::ShortcutPad> pad) {
 	if (ports_ != nullptr && ports_->automation_selection != nullptr) {
-		ports_->automation_selection->select_param(context_.owner, target);
+		ports_->automation_selection->select_param(context_.owner, target, pad);
 	}
 	refresh();
 }
@@ -229,8 +240,22 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 		// arrangement's status and audition columns are their sidebars' own, which this scene does not take.
 		return context_.kind == ContextKind::AUDIO_CLIP ? handled() : Result::unhandled();
 	}
+	if (mode() == Mode::PARAM && (!ctx.shift || !on)) {
+		return editor_pad(event, ctx);
+	}
+	if (on && ctx.shift && mode() == Mode::PARAM && event.x == kRenameX && event.y == kRenameY
+	    && context_.owner.source == ParamSource::MIDI) {
+		// SHIFT + the name shortcut over a MIDI clip's lane: its CC's name, once nothing else is held.
+		return idle() ? open_cc_rename() : handled();
+	}
 	if (!on) {
 		return handled();
+	}
+	// SHIFT + the interpolation or pad-selection shortcut toggles it.
+	if (ctx.shift) {
+		if (std::optional<Result> toggled = toggle_shortcut(event.x, event.y)) {
+			return *toggled;
+		}
 	}
 	// A press on the overview, or with SHIFT anywhere, selects the pad's param.
 	if (mode() != Mode::OVERVIEW && !ctx.shift) {
@@ -244,8 +269,32 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 	if (!target) {
 		return handled();
 	}
-	select(*target);
+	select(*target, bind::ShortcutPad{.x = event.x, .y = event.y});
 	return repainted();
+}
+
+Result AutomationScene::open_cc_rename() {
+	const auto* editor = std::get_if<ParamEditor>(&editor_);
+	if (editor == nullptr || ports_ == nullptr || !context_.clip) {
+		return handled();
+	}
+	namespace rename = scenes::rename;
+	menu::MenuContext ctx{};
+	ctx.model = model_;
+	ctx.ports = *ports_;
+	ctx.addresses.clip = context_.clip;
+	if (editor->address.space == project::ParamSpace::MIDI_CC && editor->address.id.value <= UINT8_MAX) {
+		ctx.midi_cc = static_cast<uint8_t>(editor->address.id.value);
+	}
+	if (!rename::target(rename::TargetId::MidiCc).can(ctx)) {
+		return handled();
+	}
+	rename::rename_scene().open(ctx);
+	Result r = handled();
+	(void)r.actions.push_back(shell::Action{
+	    .kind = shell::Action::Kind::Push,
+	    .id = shell::SceneId{.kind = rename::kRenameSceneKind, .arg = std::to_underlying(rename::TargetId::MidiCc)}});
+	return r;
 }
 
 Result AutomationScene::type_button(project::TrackKind kind, bool on, const UiContext& ctx) {
@@ -285,6 +334,17 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 			return repainted();
 		}
 		return Result::unhandled();
+	case ButtonId::CrossScreen:
+		// Wrap editing is the note editor's; the clip contexts' param editor and overview refuse it.
+		return context_.kind != ContextKind::ARRANGEMENT && mode() != Mode::NOTE ? handled() : Result::unhandled();
+	case ButtonId::XEnc:
+		return context_.kind == ContextKind::ARRANGEMENT ? Result::unhandled() : x_enc_button(on, ctx);
+	case ButtonId::Back:
+		return x_holding_ && context_.kind != ContextKind::ARRANGEMENT ? clear_button(on) : Result::unhandled();
+	case ButtonId::ModEnc0:
+	case ButtonId::ModEnc1:
+		// The gold knobs' pushes are the param editor's; the overview leaves them to the knobs.
+		return mode() == Mode::PARAM ? knob_push(on, ctx) : Result::unhandled();
 	case ButtonId::AffectEntire:
 		if (!on) {
 			return Result::unhandled();
@@ -307,7 +367,17 @@ Result AutomationScene::turn(const UiEvent& event, const UiContext& ctx) {
 	switch (event.encoder) {
 	case EncoderRole::Horizontal:
 		// The overview's layout is fixed: a horizontal turn there moves nothing.
-		return mode() == Mode::OVERVIEW ? handled() : Result::unhandled();
+		if (mode() == Mode::OVERVIEW) {
+			return handled();
+		}
+		return mode() == Mode::PARAM && context_.kind != ContextKind::ARRANGEMENT ? editor_horizontal(event.delta, ctx)
+		                                                                          : Result::unhandled();
+	case EncoderRole::GoldLower:
+	case EncoderRole::GoldUpper:
+		// The gold knobs are the param editor's; the overview leaves them to the knobs.
+		return mode() == Mode::PARAM && context_.kind != ContextKind::ARRANGEMENT
+		           ? editor_knob(event.encoder, event.delta, ctx)
+		           : Result::unhandled();
 	case EncoderRole::Vertical:
 		return vertical(event.delta, ctx);
 	default:

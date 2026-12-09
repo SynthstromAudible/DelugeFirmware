@@ -274,6 +274,8 @@ public:
 		mark_edited(at);
 	}
 
+	void make_lane(const ParamAddress& address) override { (void)lane_for_edit(lane_address(address)); }
+
 	void end_hold() override {
 		view.setModRegion();
 		actionLogger.closeAction(ActionType::NOTE_EDIT);

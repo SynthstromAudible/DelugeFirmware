@@ -667,7 +667,7 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			const bind::LaneOwner owner = owner_in(kind);
 			const project::ParamTarget pan = kind == K::SYNTH ? *params::kSoundParamShortcuts[kPanX][kPanY]
 			                                                  : *params::kGlobalParamShortcuts[kPanX][kPanY];
-			deluge::gui::shell_host::automation_selection().select_param(owner, pan);
+			deluge::gui::shell_host::automation_selection().select_param(owner, pan, std::nullopt);
 			const std::optional<project::PluginParam> selected = legacy_selected();
 			expect(text(selected ? std::optional{selected->target} : std::nullopt)).to_equal(text(std::optional{pan}));
 			expect(text(facts().selected(owner))).to_equal(text(std::optional{pan}), std::string{name_of(kind)});
@@ -681,7 +681,7 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			const bind::LaneOwner owner = owner_in(kind);
 			const project::ParamTarget pan = kind == K::SYNTH ? *params::kSoundParamShortcuts[kPanX][kPanY]
 			                                                  : *params::kGlobalParamShortcuts[kPanX][kPanY];
-			deluge::gui::shell_host::automation_selection().select_param(owner, pan);
+			deluge::gui::shell_host::automation_selection().select_param(owner, pan, std::nullopt);
 			expect(facts().selected(owner).has_value()).to_be_true(std::string{name_of(kind)});
 			deluge::gui::shell_host::automation_selection().clear_param(owner);
 			expect(legacy_selected().has_value()).to_be_false(std::string{name_of(kind)});
@@ -702,7 +702,7 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			LegacyRun run{K::MIDI};
 			const bind::LaneOwner owner = owner_in(K::MIDI);
 			const project::ParamTarget target = project::midi_cc_param(c.cc).target;
-			deluge::gui::shell_host::automation_selection().select_param(owner, target);
+			deluge::gui::shell_host::automation_selection().select_param(owner, target, std::nullopt);
 			const std::optional<project::PluginParam> selected = legacy_selected();
 			expect(text(selected ? std::optional{selected->target} : std::nullopt))
 			    .to_equal(text(std::optional{target}), std::format("CC {}", c.cc));

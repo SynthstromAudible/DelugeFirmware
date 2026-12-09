@@ -75,7 +75,7 @@ describe automation_fakes_group("the automation fakes the lane's specs reuse", $
 	it("keeps the fake's selection as its recording selection writes it", _ {
 		FakeAutomationFacts fake;
 		RecordingAutomationSelection selection{fake};
-		selection.select_param(fake.owner, kTarget);
+		selection.select_param(fake.owner, kTarget, std::nullopt);
 		expect(fake.selected(fake.owner)).to_equal(std::optional{kTarget});
 		expect(selection.calls.size()).to_equal(size_t{1});
 	});

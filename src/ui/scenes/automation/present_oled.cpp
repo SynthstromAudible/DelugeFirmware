@@ -46,13 +46,15 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 		}
 		return;
 	}
-	const bind::ParamLabel label = f->label(*address);
 	const std::optional<bind::LaneFacts> lane = f->lane(*address, window());
-	const bool automated = lane && lane->automated;
-	bind::ValueText value{};
-	if (const std::optional<int32_t> knob = f->shown_knob(*address)) {
-		value = f->value_text(*address, *knob, std::nullopt);
+	if (!lane || !lane->held) {
+		// No lane to show: the owner holds no such param (a kit's MIDI or gate drum), or a cable its sound does not
+		// hold until a pad of the editor makes it. The screen stays clear.
+		return;
 	}
+	const bind::ParamLabel label = f->label(*address);
+	const bool automated = lane && lane->automated;
+	const bind::ValueText value = shown_value(*address);
 	views::oled::value_editor(frame,
 	                          {.screen = views::oled::ValueEditor::Param{
 	                               .name = label.name,

@@ -19,6 +19,7 @@
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/track_ops.h"
+#include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/automation.h"
 #include "ui/widgets/core/led_frame.h"
@@ -45,9 +46,12 @@ struct Column {
 	uint8_t y = 0;
 	bool operator==(const Column&) const = default;
 };
+/// @brief Two pads' columns, the first left of the second, as a two-pad hold leaves them selected. `from_hold` is set
+///        while no single press has followed the hold that made it: pad selection's tap then selects one column.
 struct Range {
 	Column first;
 	Column second;
+	bool from_hold = true;
 	bool operator==(const Range&) const = default;
 };
 using PadSelection = std::variant<std::monostate, Column, Range>;
@@ -118,16 +122,67 @@ private:
 	void restart_blink();
 	/// @brief The window the lanes are read over: the clip's navigation, or the arrangement's.
 	[[nodiscard]] bind::LaneWindow window() const;
-	/// @brief Select @p target on the owner and show its lane.
-	void select(project::ParamTarget target);
+	/// @brief Select @p target on the owner and show its lane; @p pad the shortcut pad it was pressed on, if any.
+	void select(project::ParamTarget target, std::optional<bind::ShortcutPad> pad);
 	/// @brief Back to the overview, the owner's selection cleared and any popup taken down.
 	void to_overview();
 
 	shell::Result button(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result pad(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result turn(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @name The param editor's gestures (`param_gestures.cpp`)
+	/// @{
+	/// @brief A main pad in the param editor: a column written, a range filled, or a column selected.
+	shell::Result editor_pad(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief SHIFT + (0,6) or (0,7): interpolation, or the editor's pad-selection mode; none for another pad.
+	std::optional<shell::Result> toggle_shortcut(uint8_t x, uint8_t y);
+	/// @brief A gold knob's turn in the param editor: the held or selected column, a range's end, or the knobs' region.
+	shell::Result editor_knob(widgets::core::EncoderRole encoder, int8_t offset, const shell::UiContext& ctx);
+	/// @brief A gold knob's push in the param editor: copy with LEARN, paste with LEARN and SHIFT, delete with SHIFT.
+	shell::Result knob_push(bool on, const shell::UiContext& ctx);
+	/// @brief The horizontal encoder's button: copy and paste, the audio clip's length to its sample's, the clip
+	///        doubled, else the zoom held.
+	shell::Result x_enc_button(bool on, const shell::UiContext& ctx);
+	/// @brief BACK with the horizontal encoder held: the lane cleared, or every lane from the overview.
+	shell::Result clear_button(bool on);
+	/// @brief A horizontal turn in the param editor: the lane shifted, the audio clip's length, the zoom or the scroll.
+	shell::Result editor_horizontal(int8_t offset, const shell::UiContext& ctx);
+	/// @brief A range's line written again: between the pads' rows, or between the lane's values at its ends.
+	void fill_range(const project::ParamAddress& address, const bind::LaneFacts& lane, const Range& range,
+	                bool from_lane);
+	/// @brief The knobs on the range's end at column @p x (its first end's first node, else its second's last), as
+	///        the range's screen points them while the song is stopped or pad selection is on.
+	void point_knobs_at_range(const project::ParamAddress& address, const bind::LaneFacts& lane, const Range& range,
+	                          uint8_t x);
+	/// @brief The tick a range's second end edits: its column's last node, cut at the effective length.
+	[[nodiscard]] int32_t range_end(const Range& range, int32_t length) const;
+	/// @brief The tick a column's single pad reads: its middle, or its start for a column one node wide.
+	[[nodiscard]] int32_t column_middle(uint8_t x, int32_t length) const;
+	/// @brief The ticks column @p x spans, cut at @p length.
+	[[nodiscard]] int32_t column_width(uint8_t x, int32_t length) const;
+	/// @brief The value the screen shows: a range's two ends, else the lane's at the knobs' region.
+	[[nodiscard]] bind::ValueText shown_value(const project::ParamAddress& address) const;
+	/// @brief The editor's state; null off the param editor.
+	[[nodiscard]] ParamEditor* param_editor() { return std::get_if<ParamEditor>(&editor_); }
+	[[nodiscard]] const ParamEditor* param_editor() const { return std::get_if<ParamEditor>(&editor_); }
+	/// @brief The timeline the lanes are read over, from the song's navigation, its zoom delay kept.
+	void sync_timeline();
+	/// @brief Keep the timeline as the song's clip navigation.
+	void publish_timeline();
+	/// @brief The zoom as a note length per column, shown while the horizontal encoder is held.
+	void show_zoom_level() const;
+	/// @brief The timeline's position as bars, beats and sub-beats.
+	void show_bars_and_beats(uint32_t ticks, bool count_from_one) const;
+	/// @brief The audio clip's length set to its sample's.
+	shell::Result audio_length_to_sample();
+	/// @brief The audio clip's length moved a square with its sample's end, so the audio keeps its speed.
+	shell::Result audio_length_without_stretch(int32_t offset);
+	/// @}
+
 	/// @brief A vertical turn: an instrument clip's key with Y_ENC held, its colours with SHIFT, else its rows.
 	shell::Result vertical(int8_t offset, const shell::UiContext& ctx);
+	/// @brief The rename scene on the MIDI clip's CC the editor shows.
+	shell::Result open_cc_rename();
 	/// @brief A type button on an instrument clip: the selection cleared, then the track's type through `TrackOps`.
 	shell::Result type_button(project::TrackKind kind, bool on, const shell::UiContext& ctx);
 	/// @brief No note pressed or row auditioned: what legacy's `currentUIMode == UI_MODE_NONE` asks of the scene.
@@ -145,6 +200,7 @@ private:
 	}
 
 	const bind::Ports* ports_ = nullptr;
+	const project::Song* model_ = nullptr;
 	services::TrackOps track_ops_;
 	services::ClipLaunch launch_;
 
@@ -153,6 +209,9 @@ private:
 	bool interpolation_ = true;
 	bool pad_selection_mode_ = false;
 	bool menu_view_ = false;
+	/// The horizontal encoder's button held for the zoom (legacy's `UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON`).
+	bool x_holding_ = false;
+	timeline::TimelineState timeline_{};
 	std::optional<uint32_t> blink_anchor_ms_{};
 	uint32_t blink_fired_step_ = UINT32_MAX;
 	std::optional<bind::AutomationEntry> pending_entry_{};

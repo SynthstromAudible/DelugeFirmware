@@ -76,6 +76,18 @@ views::grid::AutomationGrid::Editor AutomationScene::present_editor() const {
 	if (!lane) {
 		return d;
 	}
+	// Pad selection's cursor: its column, or a range's two ends.
+	std::optional<uint8_t> left{};
+	std::optional<uint8_t> right{};
+	if (const ParamEditor* editor = param_editor(); editor != nullptr && pad_selection_mode_) {
+		if (const auto* column = std::get_if<Column>(&editor->selection)) {
+			left = column->x;
+		}
+		else if (const auto* range = std::get_if<Range>(&editor->selection)) {
+			left = range->first.x;
+			right = range->second.x;
+		}
+	}
 	for (size_t x = 0; x < bind::kLaneColumns; ++x) {
 		const std::optional<bind::LaneColumn>& column = lane->columns[x];
 		if (!column) {
@@ -88,7 +100,7 @@ views::grid::AutomationGrid::Editor AutomationScene::present_editor() const {
 		    .patch_cable = lane->shape == bind::LaneShape::CABLE_DEPTH,
 		    .bipolar = lane->shape != bind::LaneShape::UNIPOLAR,
 		    .automated = lane->automated,
-		    .pad_selected = false,
+		    .pad_selected = x == left || x == right,
 		};
 	}
 	return d;
@@ -146,7 +158,7 @@ void AutomationScene::render_grid(widgets::grid::GridFrame& frame) {
 	if (f == nullptr || !address) {
 		return;
 	}
-	const std::optional<bind::ShortcutPad> pad = f->shortcut_of(context_.owner, address->target());
+	const std::optional<bind::ShortcutPad> pad = f->selected_shortcut(context_.owner);
 	if (!pad) {
 		return;
 	}

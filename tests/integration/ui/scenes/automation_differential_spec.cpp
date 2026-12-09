@@ -17,6 +17,8 @@
 
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
+#include "model/drum/gate_drum.h"
+#include "model/drum/midi_drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
 #include "model/edits/param_address_for.h"
@@ -356,7 +358,8 @@ const std::vector<Gesture>& gestures() {
 	    {"clear_lane", 37, 12, kAll, [](K k) { return editor(k).pad(4, 3).chord(ButtonId::XEnc, ButtonId::Back); }},
 	    {"clear_all_from_overview", 36, 12, kAll,
 	     [](K k) { return editor(k).pad(4, 3).then(to_overview()).chord(ButtonId::XEnc, ButtonId::Back); }},
-	    {"copy_paste_x_enc", 32, 12, kAll,
+	    // The select turn between the copy and the paste is the walk's.
+	    {"copy_paste_x_enc", 32, 13, kAll,
 	     [](K k) {
 		     return editor(k)
 		         .pad(4, 3)
@@ -366,12 +369,33 @@ const std::vector<Gesture>& gestures() {
 		         .chord(ButtonId::Shift, ButtonId::XEnc)
 		         .release(ButtonId::Learn);
 	     }},
-	    {"copy_paste_gold", 101, 12, kAll,
+	    // The select turn between the copy and the paste is the walk's.
+	    {"copy_paste_gold", 101, 13, kAll,
 	     [](K k) {
 		     return editor(k)
 		         .pad(4, 3)
 		         .chord(ButtonId::Learn, ButtonId::ModEnc1)
 		         .turn(EncoderRole::Select, 1)
+		         .hold(ButtonId::Learn)
+		         .chord(ButtonId::Shift, ButtonId::ModEnc1)
+		         .release(ButtonId::Learn);
+	     }},
+	    {"copy_paste_x_enc_same_lane", 32, 12, kAll,
+	     [](K k) {
+		     return editor(k)
+		         .pad(4, 3)
+		         .chord(ButtonId::Learn, ButtonId::XEnc)
+		         .pad(9, 6)
+		         .hold(ButtonId::Learn)
+		         .chord(ButtonId::Shift, ButtonId::XEnc)
+		         .release(ButtonId::Learn);
+	     }},
+	    {"copy_paste_gold_same_lane", 101, 12, kAll,
+	     [](K k) {
+		     return editor(k)
+		         .pad(4, 3)
+		         .chord(ButtonId::Learn, ButtonId::ModEnc1)
+		         .pad(9, 6)
 		         .hold(ButtonId::Learn)
 		         .chord(ButtonId::Shift, ButtonId::ModEnc1)
 		         .release(ButtonId::Learn);
@@ -406,9 +430,11 @@ const std::vector<Gesture>& gestures() {
 		         .tap(ButtonId::XEnc)
 		         .release(ButtonId::YEnc);
 	     }},
-	    {"held_pad_through_select", 110, 12, kAll,
+	    // A select turn over a hold is the walk's.
+	    {"held_pad_through_select", 110, 13, kAll,
 	     [](K k) { return editor(k).down(4, 3).turn(EncoderRole::Select, 1).up(4, 3); }},
-	    {"range_held_through_select", 110, 12, kAll,
+	    // A select turn over a hold is the walk's.
+	    {"range_held_through_select", 110, 13, kAll,
 	     [](K k) {
 		     return editor(k)
 		         .down(2, 1)
@@ -462,8 +488,8 @@ const std::vector<Gesture>& gestures() {
 	     [](K) { return menu_view().turn(EncoderRole::Select, 2).pad(4, 3).tap(ButtonId::Back); }},
 	    {"cable_lane_reentry", 8, 13, kSound,
 	     [](K) { return Steps{}.pad(kCableX, kCableY).tap(ButtonId::Clip).tap(ButtonId::Clip); }},
-	    // SHIFT + (11,5) is the param editor's own press.
-	    {"rename_midi_cc", 180, 12, bit(K::MIDI), [](K k) { return editor(k).shift_pad(11, 5).tap(ButtonId::Back); }},
+	    // The rename scene is pushed on the shell the scene is the root of, which the root view's shell carries.
+	    {"rename_midi_cc", 180, 18, bit(K::MIDI), [](K k) { return editor(k).shift_pad(11, 5).tap(ButtonId::Back); }},
 	    // The note editor.
 	    {"note_entry", 56, 15, kNoteEditor, [](K k) { return note_editor(k); }},
 	    {"note_velocity_set", 166, 15, kNoteEditor, [](K k) { return note_editor(k).pad(2, 6); }},
@@ -618,6 +644,8 @@ std::vector<LedgerCase> cell_cases() {
 }
 
 void automate_lpf();
+void select_midi_drum();
+void select_gate_drum();
 
 /// @brief The cases a context or a song of their own pins: a kit with no row selected, and a lane automated before
 ///        the view opens.
@@ -641,6 +669,18 @@ std::vector<LedgerCase> own_song_cases() {
 	               .ledger_row = 126,
 	               .task = 11,
 	               .prepare = automate_lpf});
+	// A kit's MIDI or gate drum has no lanes: the param the clip had selected stays selected, its lane drawn black and
+	// its screen clear.
+	out.push_back({.c = {.name = "midi_drum_selected kit_row", .steps = Steps{}.idle(100).pad(4, 3).s},
+	               .song = K::KIT,
+	               .ledger_row = 121,
+	               .task = 12,
+	               .prepare = select_midi_drum});
+	out.push_back({.c = {.name = "gate_drum_selected kit_row", .steps = Steps{}.idle(100).pad(kLpfX, kLpfY).s},
+	               .song = K::KIT,
+	               .ledger_row = 121,
+	               .task = 12,
+	               .prepare = select_gate_drum});
 	return out;
 }
 
@@ -655,7 +695,7 @@ std::vector<LedgerCase> fix_cases() {
 		               .task = task});
 	};
 	// The menu's value write over the param editor after a ramped range: the lane's nodes after each write.
-	add("menu_write_over_editor_steps", K::SYNTH, 300, 12,
+	add("menu_write_over_editor_steps", K::SYNTH, 300, 13,
 	    editor(K::SYNTH)
 	        .then(range())
 	        .then(menu_view())
@@ -681,6 +721,7 @@ std::vector<LedgerCase> fix_cases() {
 	        .down(2, 1)
 	        .wait(600)
 	        .down(10, 6)
+	        .wait(600)
 	        .up(10, 6)
 	        .turn(EncoderRole::GoldUpper, 2)
 	        .turn(EncoderRole::GoldLower, -2)
@@ -841,7 +882,7 @@ constexpr int kFirstFixRow = 300;
 constexpr int kLastFixRow = 305;
 
 /// @brief The last task whose cases run against the scene.
-constexpr uint8_t kPortedThrough = 11;
+constexpr uint8_t kPortedThrough = 12;
 
 /// @brief Whether a case runs against the scene: its task has landed, it waits on no other lane, and legacy decides it.
 bool ported(const LedgerCase& lc) {
@@ -958,6 +999,37 @@ void automate_lpf() {
 	actionLogger.deleteAllLogs();
 }
 
+/// @brief A drum of type @p T added to the kit's clip on a row of its own and selected, the clip's selection left on
+///        the low-pass filter it had for the sound drum before.
+template <typename T>
+void select_drum_of_type() {
+	auto* const clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
+	auto* const kit = static_cast<Kit*>(clip->output);
+	clip->selectedParam =
+	    project::PluginParam{.plugin = project::OwnerPlugin::INSTRUMENT,
+	                         .target = *deluge::modulation::params::kSoundParamShortcuts[kLpfX][kLpfY]};
+	clip->lastSelectedParamShortcutX = kLpfX;
+	clip->lastSelectedParamShortcutY = kLpfY;
+	// The view last opened on this kit, so its opening keeps the selection.
+	clip->lastSelectedOutputType = OutputType::KIT;
+	T* const drum = deluge::ui::scenes::spec::detail::place<T>();
+	kit->addDrum(drum);
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* const stack = setupModelStackWithTimelineCounter(memory, currentSong, clip);
+	int32_t index = 0;
+	NoteRow* const row = clip->createNewNoteRowForKit(stack, /*atStart=*/false, &index);
+	row->setDrum(drum, kit, stack->addNoteRow(index, row));
+	kit->select_drum(drum);
+}
+
+void select_midi_drum() {
+	select_drum_of_type<MIDIDrum>();
+}
+
+void select_gate_drum() {
+	select_drum_of_type<GateDrum>();
+}
+
 /// @brief The nodes of the lane @p address names.
 std::vector<project::ParamNode> nodes_of(const project::ParamAddress& address) {
 	std::vector<project::ParamNode> out;
@@ -1061,9 +1133,12 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 						            frames[i].model);
 					}
 				}
-				// The case starts on the automation view's overview, in its context, as the root.
+				// The case starts on the automation view's overview, in its context, as the root; a case whose song
+				// leaves a param selected starts on its editor.
 				const std::string& first = frames.front().model;
-				expect(first).to_contain(std::format(" mode=o ctx={} ", expected_context(lc.song)), c.name);
+				const bool selected = lc.prepare == select_midi_drum || lc.prepare == select_gate_drum;
+				expect(first).to_contain(std::format(" mode={} ctx={} ", selected ? 'p' : 'o', expected_context(lc.song)),
+				                         c.name);
 				expect(first).to_contain(std::string{" root=t "}, c.name);
 			}
 		}
@@ -1107,7 +1182,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 			frames.push_back(side.frame(at));
 			const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
 			const project::ParamTarget pan = *deluge::modulation::params::kSoundParamShortcuts[kPanX][kPanY];
-			deluge::gui::shell_host::automation_selection().select_param(owner, pan);
+			deluge::gui::shell_host::automation_selection().select_param(owner, pan, std::nullopt);
 			frames.push_back(side.frame(at += 10));
 			deluge::gui::shell_host::automation_selection().clear_param(owner);
 			frames.push_back(side.frame(at += 10));
@@ -1150,7 +1225,8 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		for (const LedgerCase& lc : all_cases()) {
 			expect(lc.ledger_row).to_be_greater_than(0);
 			expect(static_cast<int>(lc.task)).to_be_greater_than(9, lc.c.name + " waits on " + pending(lc));
-			expect(static_cast<int>(lc.task)).to_be_less_than(18, lc.c.name + " waits on " + pending(lc));
+			// A pushed scene (the CC rename) lies on the shell the root view carries.
+			expect(static_cast<int>(lc.task)).to_be_less_than(19, lc.c.name + " waits on " + pending(lc));
 		}
 	});
 
@@ -1267,6 +1343,32 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		run.feed(Steps{}.up(5, 3).down(8, 5).down(12, 5));
 		turn("Select -3 with (8,5) and (12,5) held");
 		run.feed(Steps{}.up(12, 5).up(8, 5).tap(ButtonId::Back));
+	});
+
+	// A range lasts while its first pad is held: the upper knob edits its second end after that pad is let go. Once
+	// the hold ends, the range is gone: a knob writes the knobs' region, and no end of the range is edited again.
+	it("keeps a range while its hold lasts and no end of it after, as main does", _ {
+		LegacyRun run{K::SYNTH};
+		run.feed(editor(K::SYNTH).down(2, 1).wait(600).down(10, 6).wait(600).up(10, 6));
+		const std::optional<project::ParamAddress> lpf = lpf_address();
+		expect(lpf.has_value()).to_be_true("the low-pass filter's lane");
+		if (!lpf) {
+			return;
+		}
+		expect(automationView.multiPadPressSelected).to_be_true("the range lasts while (2,1) is held");
+		const std::vector<project::ParamNode> ranged = nodes_of(*lpf);
+		run.feed(Steps{}.turn(EncoderRole::GoldUpper, 2));
+		const std::vector<project::ParamNode> turned = nodes_of(*lpf);
+		note_digest("range kept: the upper knob over the released end:" + new_nodes(ranged, turned), run.last.model);
+		expect(new_nodes(ranged, turned).empty()).to_be_false("the range's second end is edited");
+		run.feed(Steps{}.up(2, 1));
+		expect(automationView.multiPadPressSelected).to_be_false("the range ends with its hold");
+		expect(automationView.rightPadSelectedX).to_equal(int32_t{kNoSelection});
+		const std::vector<project::ParamNode> released = nodes_of(*lpf);
+		run.feed(Steps{}.turn(EncoderRole::GoldUpper, 1));
+		const std::vector<project::ParamNode> after = nodes_of(*lpf);
+		note_digest("range gone: the upper knob after the hold:" + new_nodes(released, after), run.last.model);
+		expect(nodes_text(after)).to_equal(nodes_text(released));
 	});
 
 	// One pad's write is one undo step, and its lane is what one write of the same region makes: `main` writes the

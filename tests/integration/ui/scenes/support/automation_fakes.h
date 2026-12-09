@@ -81,6 +81,9 @@ struct FakeAutomationFacts final : bind::AutomationFacts {
 	                                       bool /*arrangement*/) const override {
 		return owner;
 	}
+	[[nodiscard]] std::optional<bind::ShortcutPad> selected_shortcut(const bind::LaneOwner& owner) const override {
+		return selection ? shortcut_of(owner, *selection) : std::nullopt;
+	}
 	[[nodiscard]] std::optional<project::ParamTarget> selected(const bind::LaneOwner& /*owner*/) const override {
 		return selection;
 	}
@@ -124,8 +127,12 @@ private:
 struct RecordingAutomationSelection final : bind::AutomationSelection {
 	explicit RecordingAutomationSelection(FakeAutomationFacts& facts) : facts_(facts) {}
 	std::vector<std::string> calls;
+	/// The pad the last selection named.
+	std::optional<bind::ShortcutPad> shortcut;
 
-	void select_param(const bind::LaneOwner& owner, project::ParamTarget target) override {
+	void select_param(const bind::LaneOwner& owner, project::ParamTarget target,
+	                  std::optional<bind::ShortcutPad> pad) override {
+		shortcut = pad;
 		calls.push_back(std::format("select {}:{} on {}:{}", std::to_underlying(target.space), target.id.value,
 		                            std::to_underlying(owner.owner.kind), owner.owner.id));
 		facts_.selection = target;
@@ -165,6 +172,7 @@ struct RecordingAutomationEdits final : bind::AutomationEdits {
 	void write_at_knobs(const project::ParamAddress& address, int32_t knob) override {
 		calls.push_back(std::format("write_at_knobs {} knob={}", text(address), knob));
 	}
+	void make_lane(const project::ParamAddress& address) override { calls.push_back("make_lane " + text(address)); }
 	void end_hold() override { calls.emplace_back("end_hold"); }
 	void shift(const project::ParamAddress& address, int32_t ticks) override {
 		calls.push_back(std::format("shift {} {}", text(address), ticks));

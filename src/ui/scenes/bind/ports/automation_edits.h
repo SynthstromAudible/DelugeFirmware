@@ -50,6 +50,9 @@ public:
 	///        region the knobs act on (the playhead's while the song plays, else the whole clip), joined as a step,
 	///        the owner's instrument marked edited. Nothing is written where the knobs are on another owner.
 	virtual void write_at_knobs(const project::ParamAddress& address, int32_t knob) = 0;
+	/// @brief The cable a shortcut lane names made in its sound, its depth zero, as any pad of the param editor makes
+	///        it; recorded as a parameter change. Nothing happens where the lane is held already or is no cable.
+	virtual void make_lane(const project::ParamAddress& address) = 0;
 	/// @brief The editor's last held pad let go: the gesture's undo step closed, so the next press opens its own, and
 	///        the knobs back on the whole clip.
 	virtual void end_hold() = 0;

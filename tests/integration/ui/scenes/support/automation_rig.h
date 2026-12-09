@@ -379,11 +379,46 @@ public:
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		diff::Frame out = live_.frame(at_ms);
+		draw_range_ends(out);
 		out.model = lane_digest(legacy_type()) + " | " + ui_digest(legacy_view_state(), legacy_extras_);
 		return out;
 	}
 
 private:
+	/// @brief A selected range's two ends on the screen, as the view draws them at each of the range's gestures and
+	///        leaves them drawn while the range lasts. The frame's own render draws the screen afresh, which shows the
+	///        knobs' single value; this redraws it as the device shows it, through the view's own drawing.
+	static void draw_range_ends(diff::Frame& out) {
+		if (getCurrentUI() != &automationView || automationView.onArrangerView || !automationView.inAutomationEditor()
+		    || !automationView.multiPadPressSelected) {
+			return;
+		}
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* const stack = currentSong->setupModelStackWithCurrentClip(memory);
+		ModelStackWithAutoParam* const param =
+		    automationView.getModelStackWithParamForClip(stack, getCurrentClip(), false);
+		if (param == nullptr || param->autoParam == nullptr) {
+			return;
+		}
+		const int32_t length = automationView.getEffectiveLength(stack);
+		const int32_t scroll = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
+		const uint32_t zoom = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
+		const int32_t right = automationView.rightPadSelectedX;
+		if (length <= 0 || automationView.getPosFromSquare(right, scroll, zoom) > length) {
+			return;
+		}
+		constexpr int32_t kNodeWidth = 3;
+		constexpr int32_t kOffset = 64;
+		const int32_t left_pos = automationView.getPosFromSquare(automationView.leftPadSelectedX, scroll, zoom);
+		const int32_t right_pos =
+		    std::min(length, automationView.getPosFromSquare(right + 1, scroll, zoom)) - kNodeWidth;
+		const int32_t left_knob = automationView.getAutomationParameterKnobPos(param, left_pos) + kOffset;
+		const int32_t right_knob = automationView.getAutomationParameterKnobPos(param, right_pos) + kOffset;
+		deluge::hid::display::OLED::clearMainImage();
+		automationView.renderDisplay(left_knob, right_knob);
+		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
+	}
+
 	Rig& rig_;
 	ne::LiveSide live_;
 	bool legacy_extras_;
