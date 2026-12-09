@@ -211,13 +211,13 @@ describe param_sink("a param menu's writes and reads through the app", ${
 
 	it("creates and sets a cable through a CABLE request", _ {
 		spec::SongFixture synth = spec::make_synth_song();
-		const Target cable = cable_target(PatchSource::ENVELOPE_1, deluge::modulation::params::LOCAL_LPF_RESONANCE);
+		const Target cable = cable_target(PatchSource::Envelope1, deluge::modulation::params::LOCAL_LPF_RESONANCE);
 		expect(deluge::gui::shell_host::host_ports().writes->write({.target = cable,
 		                                      .where = on_synth(synth),
 		                                      .param_value = 0x12345678,
 		                                      .polarity = deluge::instruments::classic::Polarity::Bipolar}))
 		    .to_be_true();
-		PatchCable* made = engine_cable(synth, PatchSource::ENVELOPE_1, deluge::modulation::params::LOCAL_LPF_RESONANCE);
+		PatchCable* made = engine_cable(synth, PatchSource::Envelope1, deluge::modulation::params::LOCAL_LPF_RESONANCE);
 		expect(made).not_().to_be_null();
 		if (made != nullptr) {
 			expect(made->polarity).to_equal(Polarity::Bipolar);
@@ -227,7 +227,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 
 	it("flips an existing cable's polarity through a polarity-only CABLE request, leaving its strength", _ {
 		spec::SongFixture synth = spec::make_synth_song();
-		const Target cable = cable_target(PatchSource::ENVELOPE_1, deluge::modulation::params::LOCAL_LPF_RESONANCE);
+		const Target cable = cable_target(PatchSource::Envelope1, deluge::modulation::params::LOCAL_LPF_RESONANCE);
 		(void)deluge::gui::shell_host::host_ports().writes->write({.target = cable,
 		                                     .where = on_synth(synth),
 		                                     .param_value = 0x12345678,
@@ -238,7 +238,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		                                      .polarity_only = true}))
 		    .to_be_true();
 		PatchCable* existing =
-		    engine_cable(synth, PatchSource::ENVELOPE_1, deluge::modulation::params::LOCAL_LPF_RESONANCE);
+		    engine_cable(synth, PatchSource::Envelope1, deluge::modulation::params::LOCAL_LPF_RESONANCE);
 		expect(existing).not_().to_be_null();
 		if (existing != nullptr) {
 			expect(existing->polarity).to_equal(Polarity::Unipolar);
@@ -286,7 +286,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		nowhere.slot->id += 1000;
 		ParamAddress lpf = synth_lpf(synth);
 		lpf.owner.id += 1000;
-		const Target cable = cable_target(PatchSource::ENVELOPE_1, deluge::modulation::params::LOCAL_LPF_RESONANCE);
+		const Target cable = cable_target(PatchSource::Envelope1, deluge::modulation::params::LOCAL_LPF_RESONANCE);
 		expect(deluge::gui::shell_host::host_ports().writes->write({.target = cable, .where = nowhere, .param_value = 1})).to_be_false();
 		expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x10000000, 0, 0, deluge::ui::controls::Resolution::Knob)).to_be_false();
 		expect(deluge::gui::shell_host::host_ports().writes->delete_automation(lpf)).to_be_false();
@@ -297,7 +297,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		spec::SongFixture b = spec::make_synth_song();
 		Song* const saved = currentSong;
 		deluge::ui::scenes::spec::make_current(a.song);
-		(void)deluge::gui::shell_host::host_ports().writes->write({.target = cable_target(PatchSource::ENVELOPE_1,
+		(void)deluge::gui::shell_host::host_ports().writes->write({.target = cable_target(PatchSource::Envelope1,
 		                                                            deluge::modulation::params::LOCAL_LPF_RESONANCE),
 		                                     .where = on_synth(a),
 		                                     .param_value = 0x01000000});
@@ -309,7 +309,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		}
 		deluge::ui::scenes::spec::make_current(b.song);
 		deluge::synth::CableTarget other = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_HPF_RESONANCE);
-		(void)deluge::gui::shell_host::host_ports().writes->write({.target = cable_target(PatchSource::RANDOM,
+		(void)deluge::gui::shell_host::host_ports().writes->write({.target = cable_target(PatchSource::Random,
 		                                                            deluge::modulation::params::LOCAL_HPF_RESONANCE),
 		                                     .where = on_synth(b),
 		                                     .param_value = 0x01000000});

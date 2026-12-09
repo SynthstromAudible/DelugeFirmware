@@ -24,9 +24,9 @@ describe naming("the Deluge instrument's names for its params", ${
 	});
 
 	it("names a cable's depth by its param and sources, nearest the param first", _ {
-		const uint32_t pitchDepth = depth(PatchSource::LFO_GLOBAL_1, param::kPitch);
+		const uint32_t pitchDepth = depth(PatchSource::LfoGlobal1, param::kPitch);
 		expect(kNaming.id_of({"pitch", "lfo1"})->value).to_equal(pitchDepth);
-		const uint32_t nested = depth(PatchSource::ENVELOPE_1, ParamId{pitchDepth});
+		const uint32_t nested = depth(PatchSource::Envelope1, ParamId{pitchDepth});
 		expect(kNaming.id_of({"pitch", "lfo1", "envelope2"})->value).to_equal(nested);
 		const ParamRef ref = kNaming.ref_of(ParamId{nested});
 		expect(ref.param).to_equal(std::string_view("pitch"));
@@ -41,8 +41,8 @@ describe naming("the Deluge instrument's names for its params", ${
 			expect(row->flags.has(deluge::plugin::ParamFlag::DestinationOnly)).to_be_true();
 		}
 		expect(kNaming.id_of({"arpRate"})).not_().to_have_value();
-		expect(kNaming.id_of({"arpRate", "lfo1"})->value).to_equal(depth(PatchSource::LFO_GLOBAL_1, param::kArpRate));
-		expect(kNaming.ref_of(ParamId{depth(PatchSource::LFO_GLOBAL_1, param::kArpRate)}).param)
+		expect(kNaming.id_of({"arpRate", "lfo1"})->value).to_equal(depth(PatchSource::LfoGlobal1, param::kArpRate));
+		expect(kNaming.ref_of(ParamId{depth(PatchSource::LfoGlobal1, param::kArpRate)}).param)
 		    .to_equal(std::string_view("arpRate"));
 	});
 
@@ -54,10 +54,10 @@ describe naming("the Deluge instrument's names for its params", ${
 	it("points a mod knob at the volume the runtime uses", _ {
 		expect(kNaming.mod_knob_target(param::kVolume).value).to_equal(param::kVolumePostFX.value);
 		expect(kNaming.mod_knob_target(param::kVolumePostReverbSend).value).to_equal(param::kVolumePostFX.value);
-		expect(kNaming.mod_knob_target(ParamId{depth(PatchSource::SIDECHAIN, param::kVolumePostFX)}).value)
-		    .to_equal(depth(PatchSource::SIDECHAIN, param::kVolumePostReverbSend));
-		expect(kNaming.mod_knob_target(ParamId{depth(PatchSource::LFO_GLOBAL_1, param::kVolumePostFX)}).value)
-		    .to_equal(depth(PatchSource::LFO_GLOBAL_1, param::kVolume));
+		expect(kNaming.mod_knob_target(ParamId{depth(PatchSource::Sidechain, param::kVolumePostFX)}).value)
+		    .to_equal(depth(PatchSource::Sidechain, param::kVolumePostReverbSend));
+		expect(kNaming.mod_knob_target(ParamId{depth(PatchSource::LfoGlobal1, param::kVolumePostFX)}).value)
+		    .to_equal(depth(PatchSource::LfoGlobal1, param::kVolume));
 		expect(kNaming.mod_knob_target(param::kPan).value).to_equal(param::kPan.value);
 	});
 });

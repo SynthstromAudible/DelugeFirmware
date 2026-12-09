@@ -35,7 +35,7 @@ namespace deluge::synth {
 /// @brief How a sound's voices are allocated and tuned.
 struct Voicing {
 	VoicePriority priority{VoicePriority::Medium}; ///< ranks the sound's voices for stealing
-	PolyphonyMode polyphony{PolyphonyMode::POLY};
+	PolyphonyMode polyphony{PolyphonyMode::Poly};
 	uint8_t max_voices{8};
 	int16_t transpose{0};      ///< the master transpose, semitones
 	int8_t cents{0};           ///< the master fine tune, −50..50
@@ -57,7 +57,7 @@ struct ModulatorSettings {
 
 /// @brief What the engines read: the mode, oscillator sync, each oscillator's retrigger phase, and FM's modulators.
 struct EngineSettings {
-	SynthMode mode{SynthMode::SUBTRACTIVE};
+	SynthMode mode{SynthMode::Subtractive};
 	bool osc_sync{false};
 	/// Each oscillator's retrigger phase, a fraction of 2^32; kFreeRunningPhase = free-running
 	std::array<uint32_t, kNumSources> osc_retrigger_phase{kFreeRunningPhase, kFreeRunningPhase};
@@ -69,11 +69,11 @@ struct EngineSettings {
 
 /// @brief One oscillator's playback settings, as its voices play them.
 struct SourceConfig {
-	OscType osc_type{OscType::SQUARE}; ///< what the oscillator plays
+	OscType osc_type{OscType::Square}; ///< what the oscillator plays
 	int32_t transpose{0};              ///< semitones; a sample oscillator's ranges carry their own
 	int32_t cents{0};                  ///< a sample oscillator's ranges carry their own
 	dsp::fixed::FineTune tune;         ///< the cents as a phase-increment multiplier
-	SampleRepeatMode repeat_mode{SampleRepeatMode::CUT};
+	SampleRepeatMode repeat_mode{SampleRepeatMode::Cut};
 	int32_t time_stretch_amount{0}; ///< a stretched sample's speed offset
 	InterpolationMode interpolation_mode{InterpolationMode::Linear};
 	bool pitch_and_speed_independent{false};

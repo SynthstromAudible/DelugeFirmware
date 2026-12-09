@@ -94,7 +94,7 @@ int source_memory_main(int /*argc*/, char** /*argv*/, Io io) {
 		return 0;
 	}
 	auto& synth = *static_cast<SoundInstrument*>(instrument);
-	deluge::test::setOscType(synth, 0, OscType::SAMPLE);
+	deluge::test::setOscType(synth, 0, OscType::Sample);
 	if (MultiRange* range = synth.getOrCreateFirstRange(0); range != nullptr) {
 		range->getAudioFileHolder()->filePath = "SAMPLES/SM/TONE.WAV";
 	}

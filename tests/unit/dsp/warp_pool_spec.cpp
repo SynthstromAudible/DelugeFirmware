@@ -58,10 +58,10 @@ constexpr f32 kRelativeBound = 0x1p-16f;
 [[nodiscard]] WarpSound sound() {
 	WarpSound s;
 	s.osc[0] = {.shape = warp::Shape::SAW,
-	            .slots = {WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = Modulator::OTHER_OSC},
+	            .slots = {WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = Modulator::OtherOsc},
 	                      WarpSlotSound{.mode = warp::Mode::FOLD}}};
 	s.osc[1] = {.shape = warp::Shape::TRIANGLE,
-	            .slots = {WarpSlotSound{.mode = warp::Mode::RING, .modulator = Modulator::NOISE}, WarpSlotSound{}}};
+	            .slots = {WarpSlotSound{.mode = warp::Mode::RING, .modulator = Modulator::Noise}, WarpSlotSound{}}};
 	return s;
 }
 const WarpStage::Shared kWarpShared = warp_shared_for(sound());
@@ -71,7 +71,7 @@ const WarpStage::Shared kWarpShared = warp_shared_for(sound());
 	WarpSound s;
 	s.osc[0] = {.shape = warp::Shape::SAW,
 	            .slots = {WarpSlotSound{.mode = warp::Mode::SUPER},
-	                      WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = Modulator::OTHER_OSC}},
+	                      WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = Modulator::OtherOsc}},
 	            .super_count = 5};
 	s.osc[1] = {.shape = warp::Shape::TRIANGLE};
 	return s;
@@ -419,7 +419,7 @@ describe warp_pool_spec_body("warp voice through the pool", ${
 		flat_super.osc[0].shape = warp::Shape::WAVETABLE;
 		expect(same(warp_costs_for(flat_super), kWarpSuperWavetableVoiceCosts)).to_equal(true); // 2D's: the dearer
 		WarpSound super_scan = super_wavetable_sound();
-		super_scan.osc[0].slots[1] = WarpSlotSound{.mode = warp::Mode::SCAN, .modulator = Modulator::OTHER_OSC};
+		super_scan.osc[0].slots[1] = WarpSlotSound{.mode = warp::Mode::SCAN, .modulator = Modulator::OtherOsc};
 		expect(same(warp_costs_for(super_scan), kWarpSuperWarpedWavetableVoiceCosts)).to_equal(true); // a 2x sound
 	});
 	it("books a sound of several classes as their sum, never as its dearest alone", _ {

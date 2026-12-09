@@ -33,26 +33,26 @@ namespace params = deluge::modulation::params;
 describe patcher_spec_body("today's patching", ${
 	context("polarity", _{
 		it("halves a bipolar source to unipolar with C's truncating division", _{
-			expect(to_polarity(PatchSource::ENVELOPE_0, CablePolarity::UNIPOLAR, -3)).to_equal(1073741822);
-			expect(to_polarity(PatchSource::ENVELOPE_0, CablePolarity::UNIPOLAR, 3)).to_equal(1073741824);
+			expect(to_polarity(PatchSource::Envelope0, CablePolarity::Unipolar, -3)).to_equal(1073741822);
+			expect(to_polarity(PatchSource::Envelope0, CablePolarity::Unipolar, 3)).to_equal(1073741824);
 		});
 		it("reads aftertouch bipolar by recentring and doubling", _{
-			expect(to_polarity(PatchSource::AFTERTOUCH, CablePolarity::BIPOLAR, 1073741823)).to_equal(0);
-			expect(to_polarity(PatchSource::AFTERTOUCH, CablePolarity::UNIPOLAR, 5)).to_equal(5);
+			expect(to_polarity(PatchSource::Aftertouch, CablePolarity::Bipolar, 1073741823)).to_equal(0);
+			expect(to_polarity(PatchSource::Aftertouch, CablePolarity::Unipolar, 5)).to_equal(5);
 		});
 		it("never converts Y", _{
-			expect(to_polarity(PatchSource::Y, CablePolarity::UNIPOLAR, -5)).to_equal(-5);
+			expect(to_polarity(PatchSource::Y, CablePolarity::Unipolar, -5)).to_equal(-5);
 		});
 	});
 
 	context("depth modes", _{
 		it("squares a pitch depth, keeping its sign", _{
-			expect(modified_depth(-(1 << 30), PatchSource::LFO_LOCAL_1, params::LOCAL_OSC_A_PITCH_ADJUST))
+			expect(modified_depth(-(1 << 30), PatchSource::LfoLocal1, params::LOCAL_OSC_A_PITCH_ADJUST))
 			    .to_equal(-(1 << 29));
-			expect(modified_depth(1 << 30, PatchSource::LFO_LOCAL_1, params::GLOBAL_DELAY_RATE)).to_equal(1 << 29);
+			expect(modified_depth(1 << 30, PatchSource::LfoLocal1, params::GLOBAL_DELAY_RATE)).to_equal(1 << 29);
 		});
 		it("leaves other params' depths alone", _{
-			expect(modified_depth(12345, PatchSource::LFO_LOCAL_1, params::LOCAL_LPF_FREQ)).to_equal(12345);
+			expect(modified_depth(12345, PatchSource::LfoLocal1, params::LOCAL_LPF_FREQ)).to_equal(12345);
 		});
 	});
 

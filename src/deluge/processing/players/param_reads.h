@@ -86,7 +86,7 @@ public:
 	}
 	[[nodiscard]] bool modulated(int32_t p) const { return destination(p) != nullptr; }
 	[[nodiscard]] bool wired(PatchSource s) const {
-		return ((sources_patched(GLOBALITY_LOCAL) | sources_patched(GLOBALITY_GLOBAL)) >> util::to_underlying(s)) & 1u;
+		return ((sources_patched(GlobalityLocal) | sources_patched(GlobalityGlobal)) >> util::to_underlying(s)) & 1u;
 	}
 	[[nodiscard]] uint32_t sources_wired(Globality scope) const { return sources_patched(scope); }
 	/// @brief Whether a patched param can sound: its value or automation rises above its minimum somewhere.

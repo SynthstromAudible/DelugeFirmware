@@ -36,7 +36,7 @@ struct SourceRig {
 	SoundTarget target{};
 
 	SourceRig(int32_t count, int16_t index) {
-		deluge::test::setOscType(*sound, 0, OscType::SAMPLE);
+		deluge::test::setOscType(*sound, 0, OscType::Sample);
 		(void)sound->getOrCreateFirstRange(0);
 		while (std::ssize(source->ranges) < count) {
 			(void)source->ranges.insertMultiRange(std::ssize(source->ranges));
@@ -65,8 +65,8 @@ struct SourceRig {
 describe sound_target_retype("gui::retargetRangeAfterRetype over SourceResources::setOscType", $ {
 	it("re-points the range by its index after a retype that reallocates the ranges", _ {
 		SourceRig r{2, 1};
-		deluge::gui::setOscTypeFor(r.target, OscType::WAVETABLE);
-		expect(r.sound->oscType(0)).to_equal(OscType::WAVETABLE);
+		deluge::gui::setOscTypeFor(r.target, OscType::Wavetable);
+		expect(r.sound->oscType(0)).to_equal(OscType::Wavetable);
 		expect(static_cast<int32_t>(r.target.rangeIndex)).to_equal(1);
 		expect(r.target.range).to_equal(r.source->ranges.getElement(1));
 	});
@@ -74,7 +74,7 @@ describe sound_target_retype("gui::retargetRangeAfterRetype over SourceResources
 	it("re-points range 0 too, whatever range the target was left pointing at", _ {
 		SourceRig r{2, 0};
 		r.target.range = r.source->ranges.getElement(1);
-		deluge::gui::setOscTypeFor(r.target, OscType::WAVETABLE);
+		deluge::gui::setOscTypeFor(r.target, OscType::Wavetable);
 		expect(static_cast<int32_t>(r.target.rangeIndex)).to_equal(0);
 		expect(r.target.range).to_equal(r.source->ranges.getElement(0));
 	});
@@ -82,18 +82,18 @@ describe sound_target_retype("gui::retargetRangeAfterRetype over SourceResources
 	it("leaves the range alone after a retype that does not reallocate them", _ {
 		SourceRig r{2, 1};
 		::MultiRange* const before = r.target.range;
-		deluge::gui::setOscTypeFor(r.target, OscType::SAMPLE);
+		deluge::gui::setOscTypeFor(r.target, OscType::Sample);
 		expect(static_cast<int32_t>(r.target.rangeIndex)).to_equal(1);
 		expect(r.target.range).to_equal(before);
 	});
 
 	it("reports a reallocation of the watched source, and no clear, through the source's setting Edit", _ {
 		SourceRig r{2, 1};
-		const RangesRetype retype = r.watchedRetype(OscType::WAVETABLE);
+		const RangesRetype retype = r.watchedRetype(OscType::Wavetable);
 		expect(retype.reallocated).to_be_true();
 		expect(retype.cleared).to_be_false();
 		SourceRig same{2, 1};
-		expect(same.watchedRetype(OscType::SAMPLE).reallocated).to_be_false();
+		expect(same.watchedRetype(OscType::Sample).reallocated).to_be_false();
 	});
 
 	it("starts again from range 0 after a reallocation that cleared the ranges, whatever index it held", _ {

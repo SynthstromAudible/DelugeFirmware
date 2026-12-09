@@ -62,7 +62,7 @@ uint32_t digest() {
 		mix(mf::power(t, 0.25f + (t * 3.75f)));
 		mix(mf::sine(t));
 		mix(mf::root(t * 100.f));
-		mix(mf::shape((2.f * t) - 1.f, true, Polarity::UNIPOLAR, true, mf::curve_exponent((2.f * t) - 1.f)));
+		mix(mf::shape((2.f * t) - 1.f, true, Polarity::Unipolar, true, mf::curve_exponent((2.f * t) - 1.f)));
 	}
 	return h;
 }
@@ -125,17 +125,17 @@ describe matrix_float_math_spec_body("float mod matrix numbers", ${
 	it("shapes a source by polarity, invert and curve", _ {
 		const f32 straight = mf::curve_exponent(0.f);
 		expect(straight).to_equal(1.f);
-		expect(mf::shape(0.25f, false, Polarity::AS_IS, false, straight)).to_equal(0.25f);
-		expect(mf::shape(0.25f, false, Polarity::BIPOLAR, false, straight)).to_equal(-0.5f);
-		expect(mf::shape(-0.5f, true, Polarity::UNIPOLAR, false, straight)).to_equal(0.25f);
-		expect(mf::shape(0.25f, false, Polarity::AS_IS, true, straight)).to_equal(0.75f);
-		expect(mf::shape(-0.5f, true, Polarity::AS_IS, true, straight)).to_equal(0.5f);
+		expect(mf::shape(0.25f, false, Polarity::AsIs, false, straight)).to_equal(0.25f);
+		expect(mf::shape(0.25f, false, Polarity::Bipolar, false, straight)).to_equal(-0.5f);
+		expect(mf::shape(-0.5f, true, Polarity::Unipolar, false, straight)).to_equal(0.25f);
+		expect(mf::shape(0.25f, false, Polarity::AsIs, true, straight)).to_equal(0.75f);
+		expect(mf::shape(-0.5f, true, Polarity::AsIs, true, straight)).to_equal(0.5f);
 		expect(mf::curve_exponent(1.f)).to_equal(4.f);
 		expect(mf::curve_exponent(-1.f)).to_equal(0.25f);
-		expect(mf::shape(0.5f, false, Polarity::AS_IS, false, 4.f)).to_be_within(1e-7f).of(0.0625f);
-		expect(mf::shape(-0.5f, true, Polarity::AS_IS, false, 4.f)).to_be_within(1e-7f).of(-0.0625f);
-		expect(mf::shape(0.0625f, false, Polarity::AS_IS, false, 0.25f)).to_be_within(1e-6f).of(0.5f);
-		expect(mf::shape(1.f, false, Polarity::AS_IS, false, 4.f)).to_equal(1.f);
+		expect(mf::shape(0.5f, false, Polarity::AsIs, false, 4.f)).to_be_within(1e-7f).of(0.0625f);
+		expect(mf::shape(-0.5f, true, Polarity::AsIs, false, 4.f)).to_be_within(1e-7f).of(-0.0625f);
+		expect(mf::shape(0.0625f, false, Polarity::AsIs, false, 0.25f)).to_be_within(1e-6f).of(0.5f);
+		expect(mf::shape(1.f, false, Polarity::AsIs, false, 4.f)).to_equal(1.f);
 	});
 	it("raises two over four lanes as the scalar does, bit for bit", _ {
 		std::size_t differ = 0;

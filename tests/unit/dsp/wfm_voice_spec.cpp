@@ -113,7 +113,7 @@ template <class V>
 		s.ops[static_cast<std::size_t>(k)].on = true;
 	}
 	for (const int k : tables) {
-		s.ops[static_cast<std::size_t>(k)].shape = WfmShape::WAVETABLE;
+		s.ops[static_cast<std::size_t>(k)].shape = WfmShape::Wavetable;
 		s.ops[static_cast<std::size_t>(k)].table = &table64().view;
 	}
 	for (const auto& c : phase) {
@@ -135,7 +135,7 @@ struct StageRun {
 
 template <class V>
 [[nodiscard]] StageRun<V> run_stage(const WfmSound& sound, std::span<const Part> parts, std::size_t blocks,
-                                    std::size_t n = kBlock, Schedule schedule = Schedule::SPLIT,
+                                    std::size_t n = kBlock, Schedule schedule = Schedule::Split,
                                     std::size_t release_block = SIZE_MAX) {
 	constexpr std::size_t kN = dfp::kLanesOf<V>;
 	const WfmStage::Shared shared = wfm_shared_for(sound, schedule);
@@ -191,7 +191,7 @@ template <class V>
 	for (std::size_t k = 0; k < kWfmOps; ++k) {
 		const auto& b = block.op[k];
 		v.ops[k] = wfm_test::RefOp{.on = sound.ops[k].on,
-		                           .sine = sound.ops[k].shape == WfmShape::SINE,
+		                           .sine = sound.ops[k].shape == WfmShape::Sine,
 		                           .table = sound.ops[k].table,
 		                           .band = dfp::lane_of(b.band_index, l),
 		                           .inc = dfp::lane_of(b.inc, l),
@@ -209,7 +209,7 @@ template <class V>
 
 /// How many samples of each lane of the stage's render of @p sound differ from the reference's, bit for bit.
 template <class V>
-[[nodiscard]] std::size_t differing(const WfmSound& sound, std::size_t blocks = 4, Schedule schedule = Schedule::SPLIT,
+[[nodiscard]] std::size_t differing(const WfmSound& sound, std::size_t blocks = 4, Schedule schedule = Schedule::Split,
                                     std::size_t n = kBlock, f32 scale = 1.f) {
 	constexpr std::size_t kN = dfp::kLanesOf<V>;
 	std::array<Part, kN> parts{};
@@ -270,13 +270,13 @@ describe wfm_voice_spec_body("Wavetable FM stage", ${
 
 	it("renders the same under SINGLE as under SPLIT", _ {
 		const WfmSound s = sound_of({0, 1, 2, 3}, {2}, {{3, 2}, {2, 1}, {0, 0}}, {{1, 2}});
-		expect(at_every_width([&]<class V> { return differing<V>(s, 4, Schedule::SINGLE); })).to_equal(std::size_t{0});
+		expect(at_every_width([&]<class V> { return differing<V>(s, 4, Schedule::Single); })).to_equal(std::size_t{0});
 	});
 
 	it("renders a block in chunks as it renders it whole", _ {
 		const WfmSound s = sound_of({0, 1, 2}, {0}, {{1, 0}, {2, 2}}, {{2, 0}});
 		// 100 samples is six 16-sample chunks and a 4-sample one
-		expect(at_every_width([&]<class V> { return differing<V>(s, 3, Schedule::SPLIT, 100); })).to_equal(std::size_t{0});
+		expect(at_every_width([&]<class V> { return differing<V>(s, 3, Schedule::Split, 100); })).to_equal(std::size_t{0});
 	});
 
 	it("renders at 1× with no cells on, and at 1× under dire with the grid kept", _ {
@@ -385,7 +385,7 @@ describe wfm_voice_spec_body("Wavetable FM stage", ${
 		for (Part& p : parts) {
 			p.release = 200.f;
 		}
-		const StageRun<Pack<f32, 4>> r = run_stage<Pack<f32, 4>>(s, parts, 80, kBlock, Schedule::SPLIT, 40);
+		const StageRun<Pack<f32, 4>> r = run_stage<Pack<f32, 4>>(s, parts, 80, kBlock, Schedule::Split, 40);
 		// Held, the envelopes sit at the sustain; released for 40 blocks (5,120 samples) at 200, they are at rest
 		for (std::size_t l = 0; l < 4; ++l) {
 			for (std::size_t k = 0; k < 2; ++k) {

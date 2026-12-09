@@ -174,9 +174,9 @@ struct MenuWalkState {
 	/// `soundEditor.patchingParamSelected`; `deluge::modulation::params::kNoParamID` for none.
 	uint8_t patching_param = 255;
 	/// `source_selection::regularMenu.s` -- the cable's own source.
-	PatchSource patch_source = PatchSource::NOT_AVAILABLE;
+	PatchSource patch_source = PatchSource::NotAvailable;
 	/// `source_selection::rangeMenu.s` -- the source modulating *that* cable's depth.
-	PatchSource patch_range_source = PatchSource::NOT_AVAILABLE;
+	PatchSource patch_range_source = PatchSource::NotAvailable;
 	/// @brief `PatchCableStrength::polarity_in_the_ui_`
 	///        (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.h`): the polarity the page is *showing*,
 	///        which a cable that does not exist yet has no home for.

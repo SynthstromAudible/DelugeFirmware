@@ -239,10 +239,10 @@ void decode_op(const serialization::Value& o, synth::fp::WfmOpSound& op) {
 	}
 	if (const std::string* shape = serialization::text_of(o.find("shape"))) {
 		if (*shape == kShapeWords[0]) {
-			op.shape = synth::fp::WfmShape::SINE;
+			op.shape = synth::fp::WfmShape::Sine;
 		}
 		else if (*shape == kShapeWords[1]) {
-			op.shape = synth::fp::WfmShape::WAVETABLE;
+			op.shape = synth::fp::WfmShape::Wavetable;
 		}
 	}
 	if (const auto fixed = serialization::int_of(o.find("fixed"))) {
@@ -298,7 +298,7 @@ detail::wfm_controls(const synth::fp::WfmStage::Shared& shared, std::span<const 
 
 void WfmRow::prepare() {
 	dsp::fp::build_saw_bands();
-	dsp::fp::build_macro_curves(); // the shaper's FOLD, FOLD_2 and TABLE read them
+	dsp::fp::build_macro_curves(); // the shaper's Fold, Fold2 and Table read them
 }
 
 std::span<const FloatParam> WfmRow::params() {

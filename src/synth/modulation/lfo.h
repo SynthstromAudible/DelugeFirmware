@@ -210,7 +210,7 @@ public:
 
 	/// Advance the phase without producing output (used while rendering is skipped). Waveform-agnostic.
 	void tick(int32_t num_samples, deluge::dsp::UQ<32> phase_increment) {
-		// Note: if this overflows and we're using SAMPLE_AND_HOLD or RANDOM_WALK, the next render() won't know
+		// Note: if this overflows and we're using SampleAndHold or RandomWalk, the next render() won't know
 		// it has overflown. Probably not an issue.
 		lfo_wave::advance(phase_, phase_increment, num_samples);
 	}
@@ -223,7 +223,7 @@ public:
 private:
 	// Force a fresh waveform of `type`, resetting its accumulators (note-on / re-sync).
 	void emplace_wave(LFOType type);
-	// Reseat the waveform only on an actual type change, so SAMPLE_AND_HOLD / RANDOM_WALK / WARBLER state
+	// Reseat the waveform only on an actual type change, so SampleAndHold / RandomWalk / Warbler state
 	// persists across same-type render blocks.
 	void select_wave(LFOType type) {
 		if (wave_.index() != static_cast<std::size_t>(type)) {

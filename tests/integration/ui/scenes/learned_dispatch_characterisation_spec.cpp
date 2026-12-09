@@ -889,7 +889,7 @@ describe learned_writes("how a learned write lands", $ {
 		Takeover takeover{MIDITakeoverMode::JUMP};
 		spec::SongFixture f = spec::make_synth_song();
 		activate(*f.song, *f.instrument, *f.clip);
-		const deluge::project::ParamTarget depth = depthOf(params::LOCAL_LPF_FREQ, PatchSource::LFO_GLOBAL_1);
+		const deluge::project::ParamTarget depth = depthOf(params::LOCAL_LPF_FREQ, PatchSource::LfoGlobal1);
 		const OwnerParamTarget cable{{Kind::OUTPUT, *f.instrument->id()}, depth};
 		deluge::edits::learnMappingFor(source(kChannel, kCc), cable);
 		const ParamAddress address = addressOf(OwnerId::instrument(*f.instrument->id()), depth, f.clip);
@@ -906,7 +906,7 @@ describe learned_writes("how a learned write lands", $ {
 		Takeover takeover{MIDITakeoverMode::JUMP};
 		spec::SongFixture f = spec::make_synth_song();
 		activate(*f.song, *f.instrument, *f.clip);
-		const deluge::project::ParamTarget depth = depthOf(params::LOCAL_LPF_FREQ, PatchSource::LFO_GLOBAL_1);
+		const deluge::project::ParamTarget depth = depthOf(params::LOCAL_LPF_FREQ, PatchSource::LfoGlobal1);
 		const OwnerParamTarget cable{{Kind::OUTPUT, *f.instrument->id()}, depth};
 		deluge::edits::learnMappingFor(source(kChannel, kCc), cable);
 		const ParamAddress address = addressOf(OwnerId::instrument(*f.instrument->id()), depth, f.clip);

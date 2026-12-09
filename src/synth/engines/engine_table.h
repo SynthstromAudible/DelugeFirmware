@@ -41,7 +41,7 @@ class Dx7Engine;
 struct SubtractiveRow {
 	using Engine = SubtractiveEngine;
 	using State = SubtractiveState;
-	static constexpr SynthMode kMode = SynthMode::SUBTRACTIVE;
+	static constexpr SynthMode kMode = SynthMode::Subtractive;
 	static constexpr bool kHoldsOscillators = true; ///< its state is the two oscillator slots
 };
 
@@ -49,7 +49,7 @@ struct SubtractiveRow {
 struct RingModRow {
 	using Engine = RingModEngine;
 	using State = RingModState;
-	static constexpr SynthMode kMode = SynthMode::RINGMOD;
+	static constexpr SynthMode kMode = SynthMode::Ringmod;
 	static constexpr bool kHoldsOscillators = true; ///< its state is the two oscillator slots
 };
 
@@ -57,7 +57,7 @@ struct RingModRow {
 struct FmRow {
 	using Engine = FMEngine;
 	using State = FmState;
-	static constexpr SynthMode kMode = SynthMode::FM;
+	static constexpr SynthMode kMode = SynthMode::Fm;
 	static constexpr bool kHoldsOscillators = false; ///< its carriers keep only the slots' pitch
 };
 
@@ -65,7 +65,7 @@ struct FmRow {
 struct Dx7Row {
 	using Engine = Dx7Engine;
 	using State = Dx7State;
-	static constexpr SynthMode kMode = SynthMode::DX7;
+	static constexpr SynthMode kMode = SynthMode::Dx7;
 	static constexpr bool kHoldsOscillators = false; ///< it plays no oscillator slot's source
 };
 

@@ -292,12 +292,12 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 		sounds++;
 		probe = (probe != nullptr) ? probe : &sound;
 		const bool ringable = std::ranges::all_of(kSourceIds, [&](instruments::classic::SourceId id) {
-			return instruments::classic::source_type(d(), id) <= OscType::WAVETABLE;
+			return instruments::classic::source_type(d(), id) <= OscType::Wavetable;
 		});
-		if (modeProbe == nullptr && instruments::classic::synth_mode(d()) != SynthMode::FM && ringable) {
+		if (modeProbe == nullptr && instruments::classic::synth_mode(d()) != SynthMode::Fm && ringable) {
 			modeProbe = &sound;
 		}
-		if (fmProbe == nullptr && instruments::classic::synth_mode(d()) == SynthMode::FM) {
+		if (fmProbe == nullptr && instruments::classic::synth_mode(d()) == SynthMode::Fm) {
 			fmProbe = &sound;
 		}
 		if (sound.getTranspose() != instruments::classic::voicing(d()).master.transpose) {
@@ -404,7 +404,7 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 		          "osc2/retrigPhase");
 		setThrough(sound, "osc2/retrigPhase", phaseText(before.engine.osc_retrigger_phase[1]));
 		const deluge::synth::LfoState lfo = before.lfos[LFO2_ID];
-		const LFOType otherWave = lfo.shape == LFOType::SQUARE ? LFOType::SAW : LFOType::SQUARE;
+		const LFOType otherWave = lfo.shape == LFOType::Square ? LFOType::Saw : LFOType::Square;
 		roundTrip(setThrough(sound, "lfo2/type", instruments::classic::to_string(otherWave))
 		              && sound.config().lfos[LFO2_ID].shape == otherWave
 		              && static_cast<LFOType>(instruments::classic::lfo(d(), LFO2_ID).shape) == otherWave,
@@ -474,7 +474,7 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 		Sound& sound = *modeProbe;
 		const auto d = [&sound]() -> const instruments::classic::SoundState& { return *sound.state_; }; // read live
 		const SynthMode mode = sound.getSynthMode();
-		const SynthMode other = (mode == SynthMode::RINGMOD) ? SynthMode::SUBTRACTIVE : SynthMode::RINGMOD;
+		const SynthMode other = (mode == SynthMode::Ringmod) ? SynthMode::Subtractive : SynthMode::Ringmod;
 		const bool landed = setThrough(sound, "mode", instruments::classic::to_string(other));
 		if (!landed || sound.getSynthMode() != other
 		    || static_cast<SynthMode>(instruments::classic::synth_mode(d())) != other) {

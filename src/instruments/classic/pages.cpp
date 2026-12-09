@@ -61,7 +61,7 @@ plugin::RemoteSlot decorate_slot(const plugin::PageContext& ctx, plugin::ParamId
 	bool fm = false;
 	if (ctx.state != nullptr) {
 		if (const SoundState* sound = ctx.state->as<DelugeSynth>()) {
-			fm = synth_mode(*sound) == SynthMode::FM;
+			fm = synth_mode(*sound) == SynthMode::Fm;
 		}
 	}
 	return slot_for(param, {.fm = fm, .alt_delay = ctx.alt_delay});
@@ -71,10 +71,10 @@ plugin::RemoteSlot decorate_slot(const plugin::PageContext& ctx, plugin::ParamId
 
 KnobPairs remap_for_mode(SynthMode from, SynthMode to, KnobPairs knobs) {
 	std::span<const KnobRemap> rows;
-	if (to == SynthMode::FM && from != SynthMode::FM) {
+	if (to == SynthMode::Fm && from != SynthMode::Fm) {
 		rows = kIntoFm;
 	}
-	else if (from == SynthMode::FM && to != SynthMode::FM) {
+	else if (from == SynthMode::Fm && to != SynthMode::Fm) {
 		rows = kOutOfFm;
 	}
 	for (KnobPair& pair : knobs) {
@@ -101,8 +101,8 @@ namespace {
 constexpr size_t kWavetableButton = 7;
 
 /// The depth of the first local LFO's cable to oscillator 1's wave index.
-static_assert(cable_depth_id(PatchSource::LFO_LOCAL_1, param::kOscAWavetablePosition).has_value());
-constexpr plugin::ParamId kLfoOnWaveA = *cable_depth_id(PatchSource::LFO_LOCAL_1, param::kOscAWavetablePosition);
+static_assert(cable_depth_id(PatchSource::LfoLocal1, param::kOscAWavetablePosition).has_value());
+constexpr plugin::ParamId kLfoOnWaveA = *cable_depth_id(PatchSource::LfoLocal1, param::kOscAWavetablePosition);
 
 [[nodiscard]] plugin::ParamId wave_index_of(uint8_t osc) {
 	return osc == 0 ? param::kOscAWavetablePosition : param::kOscBWavetablePosition;

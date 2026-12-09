@@ -60,14 +60,14 @@ struct OscCase {
 };
 
 inline constexpr OscCase kOscCases[] = {
-    {"subtractive+sample+loaded", ::SynthMode::SUBTRACTIVE, OscType::SAMPLE, true},
-    {"subtractive+sample+empty", ::SynthMode::SUBTRACTIVE, OscType::SAMPLE, false},
-    {"subtractive+wavetable+loaded", ::SynthMode::SUBTRACTIVE, OscType::WAVETABLE, true},
-    {"subtractive+square", ::SynthMode::SUBTRACTIVE, OscType::SQUARE, false},
-    {"ringmod+sample+loaded", ::SynthMode::RINGMOD, OscType::SAMPLE, true},
-    {"ringmod+wavetable+loaded", ::SynthMode::RINGMOD, OscType::WAVETABLE, true},
-    {"fm+sample+loaded", ::SynthMode::FM, OscType::SAMPLE, true},
-    {"fm+wavetable+loaded", ::SynthMode::FM, OscType::WAVETABLE, true},
+    {"subtractive+sample+loaded", ::SynthMode::Subtractive, OscType::Sample, true},
+    {"subtractive+sample+empty", ::SynthMode::Subtractive, OscType::Sample, false},
+    {"subtractive+wavetable+loaded", ::SynthMode::Subtractive, OscType::Wavetable, true},
+    {"subtractive+square", ::SynthMode::Subtractive, OscType::Square, false},
+    {"ringmod+sample+loaded", ::SynthMode::Ringmod, OscType::Sample, true},
+    {"ringmod+wavetable+loaded", ::SynthMode::Ringmod, OscType::Wavetable, true},
+    {"fm+sample+loaded", ::SynthMode::Fm, OscType::Sample, true},
+    {"fm+wavetable+loaded", ::SynthMode::Fm, OscType::Wavetable, true},
 };
 
 /// @brief Configure @p sound as @p c says for oscillator @p which (the other one a square wave, empty), and record it
@@ -79,7 +79,7 @@ inline void seed_osc_case(Sound& sound, Song& song, Sample* sample, const OscCas
 	for (int32_t i = 0; i < 2; i++) {
 		SourceResources& s = sound.sourceResources[i];
 		*sound.state_ = deluge::test::with_kind(*sound.state_, static_cast<deluge::instruments::classic::SourceId>(i),
-		                                        i == which ? c.osc_type : OscType::SQUARE);
+		                                        i == which ? c.osc_type : OscType::Square);
 		sound.deriveConfig();
 		auto* range = static_cast<MultisampleRange*>(sound.getOrCreateFirstRange(i));
 		range->sampleHolder.audioFile = (i == which && c.load_file) ? sample : nullptr;

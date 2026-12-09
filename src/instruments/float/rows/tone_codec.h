@@ -24,7 +24,7 @@
 namespace deluge::instruments::fp {
 
 /// @brief Writes @p tone into the sound's @p map: `"shaper"` and `"filterAmp"`, each only when not its default, so a
-/// sound on NONE and SVF_AMP saves as it did before the tone stages.
+/// sound on None and SvfAmp saves as it did before the tone stages.
 void encode_tone(const synth::fp::ToneSound& tone, serialization::Value& map);
 
 /// @brief Reads `"shaper"` and `"filterAmp"` from @p map into @p tone, keeping a field whose key is missing or whose

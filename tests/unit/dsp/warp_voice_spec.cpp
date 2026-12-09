@@ -119,7 +119,7 @@ constexpr std::size_t kBlock = 128;
 	return out;
 }
 
-[[nodiscard]] WarpSound sound_with(std::array<warp::Mode, 2> osc1_modes, Modulator modulator = Modulator::OTHER_OSC,
+[[nodiscard]] WarpSound sound_with(std::array<warp::Mode, 2> osc1_modes, Modulator modulator = Modulator::OtherOsc,
                                    std::size_t super_count = warp::kSuperCopies) {
 	WarpSound s;
 	s.osc[0] = {.shape = warp::Shape::SAW,
@@ -138,7 +138,7 @@ constexpr std::size_t kBlock = 128;
 
 /// Osc 1 of @p shape on table64 with @p modes from osc 2's dry render, osc 2 a triangle with no slots.
 [[nodiscard]] WarpSound wavetable_sound(warp::Shape shape, std::array<warp::Mode, 2> modes,
-                                        Modulator modulator = Modulator::OTHER_OSC) {
+                                        Modulator modulator = Modulator::OtherOsc) {
 	WarpSound s = sound_with(modes, modulator);
 	s.osc[0].shape = shape;
 	s.osc[0].table = &table64();
@@ -225,7 +225,7 @@ describe warp_voice_spec_body("warp stage", ${
 	it("keeps full-depth feedback finite and bounded for a second", _ {
 		WarpPartControls c = controls();
 		c.slots[0][0].depth = 1.f;
-		const std::vector<f32> y = stage(sound_with({warp::Mode::FM_PHASE, warp::Mode::OFF}, Modulator::SELF), c, 375);
+		const std::vector<f32> y = stage(sound_with({warp::Mode::FM_PHASE, warp::Mode::OFF}, Modulator::Self), c, 375);
 		f32 peak = 0.f;
 		bool finite = true;
 		for (const f32 x : y) {
@@ -303,7 +303,7 @@ describe warp_voice_spec_body("warp stage", ${
 	});
 	it("gives each oscillator its sound's copy count", _ {
 		const WarpStage::Shared shared =
-		    warp_shared_for(sound_with({warp::Mode::SUPER, warp::Mode::OFF}, Modulator::OTHER_OSC, 3));
+		    warp_shared_for(sound_with({warp::Mode::SUPER, warp::Mode::OFF}, Modulator::OtherOsc, 3));
 		expect(static_cast<int>(shared.osc[0].super_count)).to_equal(3);
 	});
 	it("renders SUPER alone as its warp::Osc at 1x, mixed", _ {
@@ -333,7 +333,7 @@ describe warp_voice_spec_body("warp stage", ${
 		WarpPartControls c = controls();
 		c.level1 = 0.f; // only osc 2 heard: its modulator must be osc 1's plain saw
 		WarpSound super = sound_with({warp::Mode::SUPER, warp::Mode::OFF});
-		super.osc[1].slots[0] = WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = Modulator::OTHER_OSC};
+		super.osc[1].slots[0] = WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = Modulator::OtherOsc};
 		WarpSound plain = super;
 		plain.osc[0].slots = {};
 		expect(stage(super, c, 4) == stage(plain, c, 4)).to_equal(true);
@@ -368,14 +368,14 @@ describe warp_voice_spec_body("warp stage", ${
 		});
 		it("ignores SCAN on a VA shape, and SCAN from SELF", _ {
 			const WarpSound va_scan = sound_with({warp::Mode::SCAN, warp::Mode::OFF});
-			WarpSound self_scan = wavetable_sound(warp::Shape::WAVETABLE, {warp::Mode::SCAN, warp::Mode::OFF}, Modulator::SELF);
+			WarpSound self_scan = wavetable_sound(warp::Shape::WAVETABLE, {warp::Mode::SCAN, warp::Mode::OFF}, Modulator::Self);
 			expect(static_cast<int>(warp_shared_for(va_scan).rate)).to_equal(static_cast<int>(warp::Rate::X1));
 			expect(static_cast<int>(warp_shared_for(self_scan).rate)).to_equal(static_cast<int>(warp::Rate::X1));
 			expect(warp_shared_for(va_scan).own_is_dry[1]).to_be_false();
 			// A slot that reads no signal does no modulator work: a SINE beside a resolved-off SCAN is not rendered.
-			WarpSound va_sine = sound_with({warp::Mode::SCAN, warp::Mode::FOLD}, Modulator::SINE);
-			expect(static_cast<int>(warp_shared_for(va_sine).modulator[0][0])).to_equal(static_cast<int>(Modulator::SELF));
-			expect(static_cast<int>(warp_shared_for(va_sine).modulator[0][1])).to_equal(static_cast<int>(Modulator::SELF));
+			WarpSound va_sine = sound_with({warp::Mode::SCAN, warp::Mode::FOLD}, Modulator::Sine);
+			expect(static_cast<int>(warp_shared_for(va_sine).modulator[0][0])).to_equal(static_cast<int>(Modulator::Self));
+			expect(static_cast<int>(warp_shared_for(va_sine).modulator[0][1])).to_equal(static_cast<int>(Modulator::Self));
 			const std::vector<f32> a = stage(va_scan, c, 2);
 			const std::vector<f32> b = stage(sound_with({warp::Mode::OFF, warp::Mode::OFF}), c, 2);
 			for (std::size_t i = 0; i < a.size(); ++i) { expect(a[i]).to_equal(b[i]); }

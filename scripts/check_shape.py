@@ -15,11 +15,10 @@ its counts, because no findings from it prove nothing.
 
 --update rewrites the baseline from a full sweep. It lowers rows and drops fixed ones; it refuses to raise a row, to
 write a row for a file that had none (unless the file is a rename of one that had it, or no baseline file exists yet:
-the first recording), and to write any row for a library the table marks clean. --adopt CHECK records a house check's
+the first recording), and to write any row for a library or directory the table marks clean. --adopt CHECK records a house check's
 rows once, as a first recording for that check alone, and only while the baseline holds none of them and the check
-is not in enumerator_case.ADOPTED_CHECKS, which names it for good once its rows are recorded. A library marked
-clean allows no
-finding at all, whatever rows remain. Rows of files that no longer exist fail the check; --prune drops them.
+is not in enumerator_case.ADOPTED_CHECKS, which names it for good once its rows are recorded. A library or
+directory marked clean allows no finding at all, whatever rows remain. Rows of files that no longer exist fail the check; --prune drops them.
 
 Needs build/compile_commands.json (`./dbt configure`) and clang-tidy at tidy_scope.TIDY_VERSION ($CLANG_TIDY, else
 the one on PATH; the pre-commit hook installs it).
@@ -35,7 +34,7 @@ Usage:
 Gate shape:
     every library outside the legacy tree, checked whole file by whole file with clang-tidy's principle-3 checks and
     the house checks (one-word ALL-CAPS enumerators), has no more findings per file and check than scripts/tidy_baseline.txt holds; a file clang-tidy cannot parse, a
-    row for a file that no longer exists, and any finding in a library marked clean all fail
+    row for a file that no longer exists, and any finding in a library or directory marked clean all fail
 """
 
 from __future__ import annotations
@@ -157,7 +156,7 @@ def updated(
             continue
         if file in clean:
             refused.append(
-                f"{file}: {check} count {count} in a library marked clean, which allows none"
+                f"{file}: {check} count {count} in a library or directory marked clean, which allows none"
             )
             continue
         allowed = baseline.get((file, check))
@@ -322,11 +321,7 @@ def main(argv: list[str] | None = None, run: Runner | None = None) -> int:
             print(f"{file}\t{check}\t{count}")
         return 0
 
-    clean = {
-        f
-        for f in files
-        if (library := check_layers.owner(config, f)) is not None and library.clean
-    }
+    clean = {f for f in files if check_layers.is_clean(config, f)}
     if args.update:
         first = not baseline_path.exists()
         new, refused = updated(

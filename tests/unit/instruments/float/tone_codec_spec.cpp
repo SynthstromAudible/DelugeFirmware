@@ -52,11 +52,11 @@ describe tone_codec("a row sound's tone codec", ${
 	});
 
 	it("round trips every kind and path", _ {
-		for (const auto shaper : {sfp::ShaperKind::NONE, sfp::ShaperKind::FOLD, sfp::ShaperKind::FOLD_2,
-		                          sfp::ShaperKind::PARABOLIC, sfp::ShaperKind::TABLE, sfp::ShaperKind::CRUSH,
-		                          sfp::ShaperKind::DRIVE}) {
-			for (const auto path : {sfp::FilterAmpPath::SVF_AMP, sfp::FilterAmpPath::LPG_FOLLOW,
-			                        sfp::FilterAmpPath::LPG_STRIKE}) {
+		for (const auto shaper : {sfp::ShaperKind::None, sfp::ShaperKind::Fold, sfp::ShaperKind::Fold2,
+		                          sfp::ShaperKind::Parabolic, sfp::ShaperKind::Table, sfp::ShaperKind::Crush,
+		                          sfp::ShaperKind::Drive}) {
+			for (const auto path : {sfp::FilterAmpPath::SvfAmp, sfp::FilterAmpPath::LpgFollow,
+			                        sfp::FilterAmpPath::LpgStrike}) {
 				const sfp::ToneSound tone{.shaper = shaper, .filter_amp = path};
 				const sfp::ToneSound back = round_trip(tone);
 				expect(static_cast<int>(back.shaper)).to_equal(static_cast<int>(shaper));
@@ -71,11 +71,11 @@ describe tone_codec("a row sound's tone codec", ${
 		map.set("filterAmp", ser::Value::makeScalar(std::string{"lpgStrike"}));
 		sfp::ToneSound tone{};
 		decode_tone(map, tone);
-		expect(static_cast<int>(tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::NONE));
-		expect(static_cast<int>(tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::LPG_STRIKE));
-		sfp::ToneSound kept{.shaper = sfp::ShaperKind::FOLD};
+		expect(static_cast<int>(tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::None));
+		expect(static_cast<int>(tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::LpgStrike));
+		sfp::ToneSound kept{.shaper = sfp::ShaperKind::Fold};
 		decode_tone(ser::Value::makeMap(), kept);
-		expect(static_cast<int>(kept.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::FOLD));
+		expect(static_cast<int>(kept.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::Fold));
 	});
 });
 // clang-format on

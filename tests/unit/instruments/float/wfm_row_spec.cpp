@@ -69,7 +69,7 @@ void set(std::vector<float>& values, std::size_t op, WfmOpParam p, float v) {
 	sfp::WfmSound s;
 	for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {
 		s.ops[k].on = true;
-		s.ops[k].shape = k % 2 == 1 ? sfp::WfmShape::WAVETABLE : sfp::WfmShape::SINE;
+		s.ops[k].shape = k % 2 == 1 ? sfp::WfmShape::Wavetable : sfp::WfmShape::Sine;
 	}
 	s.ops[4].fixed = true;
 	s.phase_cells[1][0] = true;
@@ -210,7 +210,7 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		values[kWfmCutoff] = 1200.f;
 		values[kWfmResonance] = 3.f;
 		sfp::WfmSound lpg = busy_sound();
-		lpg.tone.filter_amp = sfp::FilterAmpPath::LPG_STRIKE;
+		lpg.tone.filter_amp = sfp::FilterAmpPath::LpgStrike;
 		const WfmRow::Shared shared = WfmRow::shared_for(lpg, values, kContext);
 		const PartInput part{.on = {.note = 60.f}, .tuning = 0.5f};
 		WfmRow::Blocks blocks{};
@@ -220,7 +220,7 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		const float pitch = 440.f * std::exp2((60.5f - 69.f) / 12.f) / kContext.sample_rate;
 		sfp::tone_blocks<float>({.cutoff_hz = 1200.f, .q = 3.f, .shaper_amount = 0.3f, .level = 0.8f, .colour = 0.25f,
 		                         .decay = 0.6f, .pitch = pitch},
-		                        kContext.sample_rate, sfp::FilterAmpPath::LPG_STRIKE, shaper, filter_amp);
+		                        kContext.sample_rate, sfp::FilterAmpPath::LpgStrike, shaper, filter_amp);
 		expect(std::get<1>(blocks).amount).to_equal(shaper.amount);
 		const auto bits = [](float x) { return std::bit_cast<uint32_t>(x); };
 		expect(deluge::test::filter_amp_is(std::get<2>(blocks), filter_amp, bits)).to_equal(true);
@@ -233,17 +233,17 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		expect(old.find("filterAmp")).to_equal(none);
 		sfp::WfmSound plain{};
 		expect(WfmRow::decode_sound(old, plain)).to_equal(true);
-		expect(static_cast<int>(plain.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::NONE));
-		expect(static_cast<int>(plain.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::SVF_AMP));
+		expect(static_cast<int>(plain.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::None));
+		expect(static_cast<int>(plain.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::SvfAmp));
 		sfp::WfmSound toned = busy_sound();
-		toned.tone = {.shaper = sfp::ShaperKind::TABLE, .filter_amp = sfp::FilterAmpPath::LPG_STRIKE};
+		toned.tone = {.shaper = sfp::ShaperKind::Table, .filter_amp = sfp::FilterAmpPath::LpgStrike};
 		sfp::WfmSound back{};
 		expect(WfmRow::decode_sound(WfmRow::encode_sound(toned), back)).to_equal(true);
-		expect(static_cast<int>(back.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::TABLE));
-		expect(static_cast<int>(back.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::LPG_STRIKE));
+		expect(static_cast<int>(back.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::Table));
+		expect(static_cast<int>(back.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::LpgStrike));
 		const WfmRow::Shared shared = WfmRow::shared_for(toned, defaults(), kContext);
-		expect(static_cast<int>(std::get<1>(shared).kind)).to_equal(static_cast<int>(sfp::ShaperKind::TABLE));
-		expect(static_cast<int>(std::get<2>(shared).path)).to_equal(static_cast<int>(sfp::FilterAmpPath::LPG_STRIKE));
+		expect(static_cast<int>(std::get<1>(shared).kind)).to_equal(static_cast<int>(sfp::ShaperKind::Table));
+		expect(static_cast<int>(std::get<2>(shared).path)).to_equal(static_cast<int>(sfp::FilterAmpPath::LpgStrike));
 	});
 
 	it("builds a bank's controls as each part's, lane by lane", _ {
@@ -299,7 +299,7 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		sfp::WfmSound back;
 		expect(WfmRow::decode_sound(WfmRow::encode_sound(s), back)).to_equal(true);
 		expect(back.ops[4].fixed).to_equal(true);
-		expect(static_cast<int>(back.ops[3].shape)).to_equal(static_cast<int>(sfp::WfmShape::WAVETABLE));
+		expect(static_cast<int>(back.ops[3].shape)).to_equal(static_cast<int>(sfp::WfmShape::Wavetable));
 		expect(back.phase_cells[2][2]).to_equal(true);
 		expect(back.position_cells[3][1]).to_equal(true);
 		expect(back.phase_cells[0][1]).to_equal(false);
@@ -321,7 +321,7 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 	it("books a tone's measured cost over the sound's", _ {
 		const sfp::WfmSound plain = busy_sound();
 		sfp::WfmSound toned = plain;
-		toned.tone = {.shaper = sfp::ShaperKind::FOLD, .filter_amp = sfp::FilterAmpPath::LPG_STRIKE};
+		toned.tone = {.shaper = sfp::ShaperKind::Fold, .filter_amp = sfp::FilterAmpPath::LpgStrike};
 		const sfp::CostTable a = WfmRow::costs_for(plain);
 		const sfp::CostTable b = WfmRow::costs_for(toned);
 		const sfp::CostTable chain = sfp::tone_costs(sfp::ToneSound{});
@@ -336,7 +336,7 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		additive.phase_cells = {};
 		sfp::WfmSound fm;
 		sfp::WfmSound moving = fm;
-		moving.ops[0].shape = sfp::WfmShape::WAVETABLE;
+		moving.ops[0].shape = sfp::WfmShape::Wavetable;
 		moving.position_cells[1][0] = true;
 		const sfp::CostTable a = WfmRow::costs_for(additive);
 		const sfp::CostTable f = WfmRow::costs_for(fm);

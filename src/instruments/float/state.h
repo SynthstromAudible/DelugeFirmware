@@ -57,7 +57,7 @@ inline constexpr std::size_t kLayerParamCount = 47; ///< A layer's own: level, p
 
 /// @brief A new layer's cable: velocity onto its parts' gain (a SCALE param, 1 unmodulated) on depth slot 1 (1 by
 /// default), squared by its curve of a half: a factor of velocity², times the layer's level.
-inline constexpr synth::matrix_float::Cable kVelocityCable{.source = synth::matrix_float::Source::VELOCITY,
+inline constexpr synth::matrix_float::Cable kVelocityCable{.source = synth::matrix_float::Source::Velocity,
                                                            .target = static_cast<uint16_t>(kGainParam),
                                                            .slot = 0,
                                                            .curve = 0.5f};
@@ -65,7 +65,7 @@ inline constexpr synth::matrix_float::Cable kVelocityCable{.source = synth::matr
 /// @brief A new layer's second cable: ENV 1 onto its parts' gain on the last depth slot, 16 (1 by default), which
 /// the pool applies sample by sample: the amp envelope. Slots 2 to 15 stay free for a layer's own cables.
 inline constexpr synth::matrix_float::Cable kEnvelopeCable{
-    .source = synth::matrix_float::Source::ENV_1, .target = static_cast<uint16_t>(kGainParam), .slot = 15};
+    .source = synth::matrix_float::Source::Env1, .target = static_cast<uint16_t>(kGainParam), .slot = 15};
 
 /// @brief A new layer's envelopes: four ADSRs, one per part.
 inline constexpr std::array<synth::matrix_float::EnvSettings, 4> kDefaultEnvelopes{};
@@ -75,12 +75,12 @@ inline constexpr std::array<synth::matrix_float::EnvSettings, 4> kDefaultEnvelop
 inline constexpr std::array<synth::matrix_float::LfoSettings, 4> kDefaultLfos{{
     {.scope = plugin::ModScope::Layer},
     {.scope = plugin::ModScope::Part,
-     .trigger = synth::matrix_float::LfoTrigger::NOTE,
-     .shape = synth::matrix_float::LfoShape::TRIANGLE},
+     .trigger = synth::matrix_float::LfoTrigger::Note,
+     .shape = synth::matrix_float::LfoShape::Triangle},
     {.scope = plugin::ModScope::Layer},
     {.scope = plugin::ModScope::Part,
-     .trigger = synth::matrix_float::LfoTrigger::NOTE,
-     .shape = synth::matrix_float::LfoShape::TRIANGLE},
+     .trigger = synth::matrix_float::LfoTrigger::Note,
+     .shape = synth::matrix_float::LfoShape::Triangle},
 }};
 
 /// @brief The keys a layer plays, inclusive.

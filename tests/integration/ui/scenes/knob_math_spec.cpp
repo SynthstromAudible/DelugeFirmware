@@ -94,7 +94,7 @@ describe knob_math("the gold knob's position, from the param's descriptor", ${
 		}
 		// A cable: LFO 1 to pitch, made first.
 		const std::optional<deluge::plugin::ParamId> depth = deluge::instruments::classic::cable_depth_id(
-		    deluge::instruments::classic::PatchSource::LFO_GLOBAL_1, deluge::instruments::classic::param::kPitch);
+		    deluge::instruments::classic::PatchSource::LfoGlobal1, deluge::instruments::classic::param::kPitch);
 		expect(depth.has_value()).to_be_true();
 		if (depth) {
 			const ParamAddress cable{.owner = synth, .space = ParamSpace::ENGINE, .id = *depth, .clip_id = f.clip->id()};

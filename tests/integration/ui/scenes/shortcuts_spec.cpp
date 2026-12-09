@@ -1069,8 +1069,8 @@ describe shortcut_blink_plan("scenes::menu shortcut blink plan against main's sh
 		// The source pickers and strength pages, over params on both layers and the volume triple.
 		const uint8_t kParams[] = {p::LOCAL_LPF_FREQ, p::GLOBAL_VOLUME_POST_FX, p::LOCAL_VOLUME,
 		                           p::GLOBAL_VOLUME_POST_REVERB_SEND, p::LOCAL_ENV_2_ATTACK, p::LOCAL_PITCH_ADJUST};
-		const PatchSource kSources[] = {PatchSource::ENVELOPE_1, PatchSource::ENVELOPE_3, PatchSource::LFO_GLOBAL_1,
-		                                PatchSource::AFTERTOUCH, PatchSource::RANDOM};
+		const PatchSource kSources[] = {PatchSource::Envelope1, PatchSource::Envelope3, PatchSource::LfoGlobal1,
+		                                PatchSource::Aftertouch, PatchSource::Random};
 		for (const uint8_t param : kParams) {
 			// Main's rows name the param by its number there, which is its id
 			const uint32_t id = deluge::instruments::classic::flat_param_id(param).value;
@@ -1085,7 +1085,7 @@ describe shortcut_blink_plan("scenes::menu shortcut blink plan against main's sh
 				check("regular strength" + tag, nodes::patch_cable_strength_regular, st);
 				st.path[0] = &nodes::source_selection_range;
 				check("range source list" + tag, nodes::source_selection_range, st);
-				for (const PatchSource range : {PatchSource::LFO_LOCAL_1, PatchSource::VELOCITY}) {
+				for (const PatchSource range : {PatchSource::LfoLocal1, PatchSource::Velocity}) {
 					st.walk.patch_range_source = range;
 					st.path[0] = &nodes::patch_cable_strength_range;
 					check("range strength" + tag + " r" + std::to_string(static_cast<int>(range)),
@@ -1135,7 +1135,7 @@ describe shortcut_blink_plan("scenes::menu shortcut blink plan against main's sh
 		const MenuContext& ctx = install_sound_context();
 		MenuState post_fx{};
 		post_fx.walk.patching_param = p::GLOBAL_VOLUME_POST_FX;
-		post_fx.walk.patch_source = PatchSource::AFTERTOUCH;
+		post_fx.walk.patch_source = PatchSource::Aftertouch;
 		const menu::BlinkPlan want = menu::plan_blinks(ctx, post_fx, nodes::patch_cable_strength_regular);
 		expect(want.param.valid).to_be_true();
 		for (const uint8_t param : {uint8_t{p::LOCAL_VOLUME}, uint8_t{p::GLOBAL_VOLUME_POST_REVERB_SEND}}) {

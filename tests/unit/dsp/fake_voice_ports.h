@@ -57,7 +57,7 @@ public:
 	bool note_off_at_loop_end(int32_t /*priority_rating*/) override { return true; }
 	void unassign(bool /*deleting_song*/) override {}
 	LateStartOutcome attempt_late_start(int64_t /*raw_samples_late*/, int32_t /*num_samples*/) override {
-		return LateStartOutcome::OK;
+		return LateStartOutcome::Ok;
 	}
 	bool possibly_set_up_cache(int32_t /*phase_increment*/, int32_t /*time_stretch_ratio*/, int32_t /*priority_rating*/,
 	                           LoopType /*looping_type*/) override {

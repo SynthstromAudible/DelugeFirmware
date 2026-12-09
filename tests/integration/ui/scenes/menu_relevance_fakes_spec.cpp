@@ -54,18 +54,18 @@ describe menu_relevance_fakes("the menu's relevance over the ports' fakes and a 
 		expect(listed(nodes::sound_root, nodes::modulator0, ctx)).to_be_false();
 		expect(listed(nodes::sound_root, nodes::modulator1, ctx)).to_be_false();
 
-		deluge::test::set(synth_state(fakes), "mode", deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::FM));
+		deluge::test::set(synth_state(fakes), "mode", deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::Fm));
 		expect(listed(nodes::sound_root, nodes::modulator0, ctx)).to_be_true();
 		expect(listed(nodes::sound_root, nodes::modulator1, ctx)).to_be_true();
 
-		deluge::test::set(synth_state(fakes), "mode", deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::SUBTRACTIVE));
+		deluge::test::set(synth_state(fakes), "mode", deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::Subtractive));
 		expect(listed(nodes::sound_root, nodes::modulator0, ctx)).to_be_false();
 	});
 
 	it("offers a sample source's transpose only while the sound fake says its file is loaded", _ {
 		spec::FakeHostRig fakes;
 		fakes.hold_synth(deluge::test::with_kind(deluge::instruments::classic::SoundState{}, deluge::instruments::classic::SourceId::A,
-		                                         deluge::instruments::classic::OscType::SAMPLE));
+		                                         deluge::instruments::classic::OscType::Sample));
 		const MenuContext ctx = fakes.synth_context();
 		fakes.host.sound.loaded[spec::FakeHostRig::kSynthSlot.id] = 0;
 		expect(menu::bindings::relevant(nodes::source0_transpose, ctx)).to_be_false();

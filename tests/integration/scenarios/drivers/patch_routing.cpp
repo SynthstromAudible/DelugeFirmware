@@ -151,7 +151,7 @@ bool usableIn(const Topology& t, PatchSource from, deluge::synth::CableTarget ta
 		return false;
 	}
 	PatchSource s = target.top_source();
-	if (s == PatchSource::NOT_AVAILABLE) {
+	if (s == PatchSource::NotAvailable) {
 		s = from;
 	}
 	return t.usable[std::to_underlying(s)][deluge::instruments::classic::flat_param_id(target.param_index()).value];

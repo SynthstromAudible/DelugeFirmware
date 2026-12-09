@@ -59,7 +59,7 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 				guide.noteOffReceived = false;
 				guide.sequenceSyncLengthTicks = 0;
 				if (sound.playsSlots()
-				    && (sound.oscType(s) == OscType::SAMPLE || sound.oscType(s) == OscType::WAVETABLE)) {
+				    && (sound.oscType(s) == OscType::Sample || sound.oscType(s) == OscType::Wavetable)) {
 					MultiRange* range = sound.sourceResources[s].getRange(noteAfterArpeggiation + sound.getTranspose());
 					AudioFileHolder* holder = range != nullptr ? range->getAudioFileHolder() : nullptr;
 					if (holder == nullptr || holder->audioFile == nullptr) {
@@ -67,8 +67,8 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 					}
 					else {
 						guide.audioFileHolder = holder;
-						if (sound.oscType(s) == OscType::SAMPLE
-						    && sound.config().sources[s].repeat_mode == SampleRepeatMode::STRETCH) {
+						if (sound.oscType(s) == OscType::Sample
+						    && sound.config().sources[s].repeat_mode == SampleRepeatMode::Stretch) {
 							guide.sequenceSyncLengthTicks = sampleSyncLength;
 							// lastSwungTickActioned, not getActualSwungTickCount(): ticksLate counts from it
 							guide.sequenceSyncStartedAtTick = playbackHandler.lastSwungTickActioned - ticksLate;
@@ -77,7 +77,7 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 				}
 			}
 			setup.sources[s].playable = playable;
-			ringModFails = ringModFails || (!playable && synthMode == SynthMode::RINGMOD);
+			ringModFails = ringModFails || (!playable && synthMode == SynthMode::Ringmod);
 			if (ringModFails) {
 				break; // the note fails here, before any later source is set up
 			}
@@ -86,7 +86,7 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 		// A sample plays the way the sound reverses it for this note, between the bounds that sets.
 		for (int32_t s = 0; s < kNumSources && !ringModFails; s++) {
 			SourceResources& source = sound.sourceResources[s];
-			if (sound.playsSlots() && sound.oscType(s) == OscType::SAMPLE && voice.part.guides[s].audioFileHolder
+			if (sound.playsSlots() && sound.oscType(s) == OscType::Sample && voice.part.guides[s].audioFileHolder
 			    && flags.checkSourceEverActive(s)) {
 				source.invertReversed = sound.invertReversed;
 				voice.part.guides[s].setupPlaybackBounds(sound.playsReversed(s));
@@ -94,7 +94,7 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 		}
 
 		setup.porta =
-		    sound.config().voicing.polyphony != PolyphonyMode::LEGATO
+		    sound.config().voicing.polyphony != PolyphonyMode::Legato
 		    && reads->unpatched(deluge::bridge::unpatchedIndex(deluge::instruments::classic::param::kPortamento))
 		           != -2147483648
 		    && sound.lastNoteCode != deluge::synth::kNoLastNote;
@@ -118,7 +118,7 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 		out.osc_type = sound.oscType(s);
 		out.ever_active = flags.checkSourceEverActive(s);
 		// Not a wavetable's file: a wavetable plays at the source's own pitch
-		const auto* sampleHolder = sound.oscType(s) == OscType::SAMPLE
+		const auto* sampleHolder = sound.oscType(s) == OscType::Sample
 		                               ? static_cast<const SampleHolderForVoice*>(voice.part.guides[s].audioFileHolder)
 		                               : nullptr;
 		const deluge::synth::SourceConfig& settings = sound.config().sources[s];
@@ -128,7 +128,7 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 		out.neutral_phase_increment = sampleHolder != nullptr ? sampleHolder->neutralPhaseIncrement : kMaxSampleValue;
 	}
 
-	if (synthMode == SynthMode::DX7) {
+	if (synthMode == SynthMode::Dx7) {
 		// The DX7 is source 0 in DX7 mode, active by its own level
 		const deluge::synth::Dx7Config& dx7 = sound.config().dx7;
 		setup.dx7 = {.patch = nullptr,
@@ -140,7 +140,7 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 		}
 	}
 
-	if (synthMode == SynthMode::FM) {
+	if (synthMode == SynthMode::Fm) {
 		for (int32_t m = 0; m < kNumModulators; m++) {
 			setup.modulator_audible[m] =
 			    sound.getSmoothedPatchedParamValue(

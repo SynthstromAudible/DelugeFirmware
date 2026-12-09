@@ -404,7 +404,7 @@ std::optional<Value> encode_entry(const SoundState& state, std::string_view key,
 	if (std::optional<Value> scalar = scalar_entry(state, key)) {
 		return scalar;
 	}
-	const bool dx7 = synth_mode(state) == SynthMode::DX7;
+	const bool dx7 = synth_mode(state) == SynthMode::Dx7;
 	if (key == "osc1" || key == "osc2") {
 		if (dx7) {
 			return std::nullopt; // the DX7 plays no oscillator
@@ -570,17 +570,17 @@ RangeState& first_range(SourceState& src) {
 }
 
 void set_osc_type(SourceState& src, SourceReading& reading, OscType type) {
-	if (type == OscType::SAMPLE) {
+	if (type == OscType::Sample) {
 		change_range_kind(src, reading, false);
 	}
-	else if (type == OscType::WAVETABLE) {
+	else if (type == OscType::Wavetable) {
 		change_range_kind(src, reading, true);
 	}
 	src.osc_type = type;
 }
 
 SampleRepeatMode repeat_mode_of(const Value& value) {
-	const int32_t mode = std::clamp(int_or_zero(value), 0, static_cast<int32_t>(SampleRepeatMode::STRETCH));
+	const int32_t mode = std::clamp(int_or_zero(value), 0, static_cast<int32_t>(SampleRepeatMode::Stretch));
 	return static_cast<SampleRepeatMode>(mode);
 }
 
@@ -611,7 +611,7 @@ void read_zone(const Value& zone, RangeState& range, bool reset_positions) {
 }
 
 std::expected<void, plugin::StateError> read_ranges(const Value& list, SourceState& src, bool refuse_duplicates) {
-	const bool wavetable = src.osc_type == OscType::WAVETABLE;
+	const bool wavetable = src.osc_type == OscType::Wavetable;
 	for (const serialization::NamedChild& child : serialization::children(list)) {
 		if ((child.name != "sampleRange" && child.name != "wavetableRange") || !child.node->isMap()) {
 			continue;
@@ -667,7 +667,7 @@ std::expected<void, plugin::StateError> read_source(const Value& osc, FlatSoundS
 	for (const auto& [key, value] : osc.entries()) {
 		if (key == "type") {
 			const OscType type = parse_osc_type(text_of(value));
-			if (type == OscType::DX7) {
+			if (type == OscType::Dx7) {
 				// The DX7 is a sound's engine, not an oscillator: tools/deluge-upgrade converts the released form
 				return std::unexpected(plugin::StateError::LegacyForm);
 			}
@@ -901,19 +901,19 @@ std::expected<void, plugin::StateError> decode_impl(const Value& element, FlatSo
 		}
 	}
 	// A DX7 read without its own patch plays the init voice, as released firmware gave one
-	if (state.synth_mode == SynthMode::DX7 && !state.dx7.patch) {
+	if (state.synth_mode == SynthMode::Dx7 && !state.dx7.patch) {
 		state.dx7.patch.emplace(DxPatchState{.params = kDx7InitVoice});
 	}
 	// What finishing a read does to each source: FM plays sines, ring modulation takes nothing past a wavetable, and a
 	// sample source's own transpose and cents move into each of its ranges.
 	for (SourceState& src : state.sources) {
-		if (state.synth_mode == SynthMode::FM) {
-			src.osc_type = OscType::SINE;
+		if (state.synth_mode == SynthMode::Fm) {
+			src.osc_type = OscType::Sine;
 		}
-		else if (state.synth_mode == SynthMode::RINGMOD && file_read) {
-			src.osc_type = std::min(src.osc_type, OscType::WAVETABLE);
+		else if (state.synth_mode == SynthMode::Ringmod && file_read) {
+			src.osc_type = std::min(src.osc_type, OscType::Wavetable);
 		}
-		if (state.synth_mode != SynthMode::FM && src.osc_type == OscType::SAMPLE) {
+		if (state.synth_mode != SynthMode::Fm && src.osc_type == OscType::Sample) {
 			for (RangeState& range : src.ranges) {
 				range.transpose = static_cast<int16_t>(range.transpose + src.transpose);
 				range.cents = static_cast<int8_t>(std::clamp(range.cents + src.cents, -kMaxCents, kMaxCents));
@@ -924,7 +924,7 @@ std::expected<void, plugin::StateError> decode_impl(const Value& element, FlatSo
 	}
 	// A range holds a zone and tuning only in a sample source.
 	for (SourceState& src : state.sources) {
-		if (src.osc_type != OscType::SAMPLE) {
+		if (src.osc_type != OscType::Sample) {
 			for (RangeState& range : src.ranges) {
 				range = RangeState{.top_note = range.top_note, .file_path = std::move(range.file_path)};
 			}
@@ -1025,7 +1025,7 @@ std::expected<void, plugin::StateError> decode(const Value& element, FlatSoundSt
 }
 
 void keep_unwritten(FlatSoundState& state, const FlatSoundState& from) {
-	if (state.synth_mode == SynthMode::DX7) {
+	if (state.synth_mode == SynthMode::Dx7) {
 		// The DX7 writes nothing of the slots it parks, nor FM's modulators
 		state.sources = from.sources;
 		state.osc_retrigger_phase = from.osc_retrigger_phase;
@@ -1037,7 +1037,7 @@ void keep_unwritten(FlatSoundState& state, const FlatSoundState& from) {
 		return;
 	}
 	state.dx7 = from.dx7; // written only while the DX7 plays
-	const bool fm = state.synth_mode == SynthMode::FM;
+	const bool fm = state.synth_mode == SynthMode::Fm;
 	if (!fm) {
 		state.modulator_transpose = from.modulator_transpose;
 		state.modulator_cents = from.modulator_cents;
@@ -1060,7 +1060,7 @@ void keep_unwritten(FlatSoundState& state, const FlatSoundState& from) {
 			src.ranges = old.ranges;
 			continue;
 		}
-		if (src.osc_type == OscType::SAMPLE) {
+		if (src.osc_type == OscType::Sample) {
 			// A sample source's own tuning: the file holds its ranges', and reading folds the source's into them.
 			src.transpose = old.transpose;
 			src.cents = old.cents;
@@ -1071,7 +1071,7 @@ void keep_unwritten(FlatSoundState& state, const FlatSoundState& from) {
 			continue;
 		}
 		keep_playback();
-		if (src.osc_type != OscType::WAVETABLE) {
+		if (src.osc_type != OscType::Wavetable) {
 			src.ranges = old.ranges;
 		}
 	}
@@ -1135,9 +1135,9 @@ std::expected<FlatSlotChange, plugin::StateError> decode_change(const Value& ele
 		const OscType type = decoded.sources[s].osc_type;
 		const OscType was = current.sources[s].osc_type;
 		const std::string_view key = s == 0 ? "osc1" : "osc2";
-		const bool ranged = type == OscType::SAMPLE || type == OscType::WAVETABLE;
-		const bool other_kind = (was == OscType::SAMPLE || was == OscType::WAVETABLE) && was != type;
-		if (source_kept[s] || decoded.synth_mode == SynthMode::FM || decoded.synth_mode == SynthMode::DX7 || !ranged
+		const bool ranged = type == OscType::Sample || type == OscType::Wavetable;
+		const bool other_kind = (was == OscType::Sample || was == OscType::Wavetable) && was != type;
+		if (source_kept[s] || decoded.synth_mode == SynthMode::Fm || decoded.synth_mode == SynthMode::Dx7 || !ranged
 		    || other_kind) {
 			continue;
 		}
@@ -1300,7 +1300,7 @@ serialization::Value dump_state(const SoundState& state) {
 }
 
 void settle_as_written(SoundState& state, const FirmwareVersion& firmware) {
-	if (synth_mode(state) == SynthMode::FM
+	if (synth_mode(state) == SynthMode::Fm
 	    && firmware < FirmwareVersion::community({.major = 1, .minor = 2, .patch = 0})) {
 		sound_effects(state).filter.hpf_mode = effects::FilterMode::OFF;
 		sound_effects(state).filter.lpf_mode = effects::FilterMode::OFF;

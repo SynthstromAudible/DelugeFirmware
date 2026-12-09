@@ -1,5 +1,5 @@
 // A float layer's post-sum slot chain: the layer's voices summed into a buffer, run through its slots' CLAP effects,
-// added to the output; slot params published by stable id and modulated from the layer pass (LAST_NOTE included); a
+// added to the output; slot params published by stable id and modulated from the layer pass (LastNote included); a
 // ringing slot keeps the layer live; a kind change rescans and crossfades; a chain the host cannot allocate is refused.
 
 #include "effects/kinds/string.h"
@@ -117,7 +117,7 @@ describe float_slots("a float layer's post-sum slot chain", ${
 
 	it("tracks the played note at depth 1 from LAST_NOTE on a string slot's pitch", _ {
 		Direct::State st = with_slots({slot(1, "deluge.fx.string")});
-		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::LAST_NOTE, .target = static_cast<uint16_t>(slot_param_id(1, 0)), .slot = 1};
+		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::LastNote, .target = static_cast<uint16_t>(slot_param_id(1, 0)), .slot = 1};
 		DirectRig rig{st};
 		const auto pitch = [&] { return rig.inst.slot_chain(0)->slot(1)->param(StringFx::kPitch).value_or(-1.0); };
 		std::vector<double> seen;
@@ -164,7 +164,7 @@ describe float_slots("a float layer's post-sum slot chain", ${
 		unknown.set("knob", serialization::Value::makeNumber(3));
 		Direct::State st = with_slots({slot(2, "deluge.fx.svf"), effects::SlotState{.id = 5, .kind = "acme.fx.thing", .state = unknown}});
 		st.layers[0].slots.next_id = 9;
-		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(slot_param_id(2, 1)), .slot = 3};
+		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(slot_param_id(2, 1)), .slot = 3};
 		Direct::State back;
 		expect(Direct::decode(Direct::encode(st, {}), back, {}).has_value()).to_be_true();
 		expect(back.layers[0].slots).to_equal(st.layers[0].slots);
@@ -189,7 +189,7 @@ describe float_slots("a float layer's post-sum slot chain", ${
 
 	it("rescans on a kind change (a CLAP host is asked to restart) and drops the cables to the old kind's params", _ {
 		Direct::State st = with_slots({slot(1, "deluge.fx.svf")});
-		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(slot_param_id(1, 1)), .slot = 3};
+		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(slot_param_id(1, 1)), .slot = 3};
 		ClapRig rig{st};
 		expect(rig.host.restarts_asked).to_equal(0U);
 		const Direct::State changed = with_slot_kind(st, 0, 1, "deluge.fx.ladder");
@@ -226,9 +226,9 @@ describe float_slots("a float layer's post-sum slot chain", ${
 
 	it("keeps a preset's own slot cables when it is loaded over a different kind at the same slot id", _ {
 		Direct::State a = with_slots({slot(1, "deluge.fx.svf")});
-		a.layers[0].cables[a.layers[0].cable_count++] = {.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(slot_param_id(1, 1)), .slot = 3};
+		a.layers[0].cables[a.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(slot_param_id(1, 1)), .slot = 3};
 		Direct::State b = with_slots({slot(1, "deluge.fx.string")});
-		b.layers[0].cables[b.layers[0].cable_count++] = {.source = mf::Source::LAST_NOTE, .target = static_cast<uint16_t>(slot_param_id(1, 0)), .slot = 4};
+		b.layers[0].cables[b.layers[0].cable_count++] = {.source = mf::Source::LastNote, .target = static_cast<uint16_t>(slot_param_id(1, 0)), .slot = 4};
 		DirectRig rig{a};
 		Direct::State loaded = rig.inst.state(); // a load decodes into the current state, as the adapter does
 		expect(Direct::decode(Direct::encode(b, {}), loaded, {}).has_value()).to_be_true();
@@ -240,11 +240,11 @@ describe float_slots("a float layer's post-sum slot chain", ${
 	it("still refuses a patch whose depth cable names a slot no cable uses", _ {
 		DirectRig rig{with_slots({})};
 		Direct::State bad = with_slots({});
-		bad.layers[0].cables[bad.layers[0].cable_count++] = {.source = mf::Source::MACRO_1, .to_depth = true, .target = 5, .slot = 6};
+		bad.layers[0].cables[bad.layers[0].cable_count++] = {.source = mf::Source::Macro1, .to_depth = true, .target = 5, .slot = 6};
 		expect(rig.inst.set_state(bad)).to_be_false();
 		Direct::State gone = with_slots({slot(1, "deluge.fx.svf")});
-		gone.layers[0].cables[gone.layers[0].cable_count++] = {.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(slot_param_id(1, 1)), .slot = 3};
-		gone.layers[0].cables[gone.layers[0].cable_count++] = {.source = mf::Source::LFO_1, .to_depth = true, .target = 3, .slot = 4};
+		gone.layers[0].cables[gone.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(slot_param_id(1, 1)), .slot = 3};
+		gone.layers[0].cables[gone.layers[0].cable_count++] = {.source = mf::Source::Lfo1, .to_depth = true, .target = 3, .slot = 4};
 		const Direct::State removed = with_slot_removed(gone, 0, 1); // its cable goes, and the depth cable onto it
 		expect(removed.layers[0].cable_count).to_equal(uint8_t{2});
 		expect(rig.inst.set_state(removed)).to_be_true();
@@ -252,8 +252,8 @@ describe float_slots("a float layer's post-sum slot chain", ${
 
 	it("refuses a depth slot that a part cable and a slot cable both use", _ {
 		Direct::State st = with_slots({slot(1, "deluge.fx.svf")});
-		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::MACRO_1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 3};
-		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::MACRO_2, .target = static_cast<uint16_t>(slot_param_id(1, 1)), .slot = 3};
+		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 3};
+		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::Macro2, .target = static_cast<uint16_t>(slot_param_id(1, 1)), .slot = 3};
 		auto inst = std::make_unique<Direct>();
 		expect(inst->set_state(st)).to_be_false();
 	});

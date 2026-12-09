@@ -834,7 +834,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// A patch cable: source -> destination param, with an automatable amount.
 		PatchCableSet* pcs = pm.getPatchCableSet();
 		pcs->appendCable(
-		    {PatchSource::ENVELOPE_0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::BIPOLAR});
+		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
 		setValueForTest(*pcs, 0, 536870912);                  // amount, patch-cable range (engine cursor)
 		pcs->docForParam(0)->current_value = 536870912;       // store holds the persisted scalar
 		setNodeIn(*pcs->docForParam(0), 0, -536870912, true); // cable nodes live in the cable's own store
@@ -855,7 +855,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 		PatchCableSet* pcs2 = pm2.getPatchCableSet();
 		check(pcs2->numPatchCables == 1, "pm2 patch cable count");
-		check(pcs2->patchCables[0].from == PatchSource::ENVELOPE_0, "pm2 cable source");
+		check(pcs2->patchCables[0].from == PatchSource::Envelope0, "pm2 cable source");
 		check(pcs2->patchCables[0].destination.word == pcs->patchCables[0].destination.word, "pm2 cable destination");
 		check(pcs2->patchCables[0].polarity == Polarity::Bipolar, "pm2 cable polarity");
 		check(pcs2->docForParam(0)->current_value == pcs->docForParam(0)->current_value, "pm2 cable amount value");
@@ -942,16 +942,16 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "pc-ser setup");
 		PatchCableSet* pcs = pm.getPatchCableSet();
-		// flat cable 0: ENVELOPE_0 -> param 7
+		// flat cable 0: Envelope0 -> param 7
 		pcs->appendCable(
-		    {PatchSource::ENVELOPE_0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::BIPOLAR});
-		// flat cable 1: LFO_LOCAL_1 -> param 3
+		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
+		// flat cable 1: LfoLocal1 -> param 3
 		pcs->appendCable(
-		    {PatchSource::LFO_LOCAL_1, deluge::synth::CableTarget::param(3), deluge::synth::CablePolarity::UNIPOLAR});
-		// range cable 2: LFO_LOCAL_2 controls the depth of cable 0 (param 7 + source ENVELOPE_0); a range cable has
+		    {PatchSource::LfoLocal1, deluge::synth::CableTarget::param(3), deluge::synth::CablePolarity::Unipolar});
+		// range cable 2: LfoLocal2 controls the depth of cable 0 (param 7 + source Envelope0); a range cable has
 		// its own polarity, not the outer cable's
-		pcs->appendCable({PatchSource::LFO_LOCAL_2, deluge::synth::CableTarget::depth_of(7, PatchSource::ENVELOPE_0),
-		                  deluge::synth::CablePolarity::UNIPOLAR});
+		pcs->appendCable({PatchSource::LfoLocal2, deluge::synth::CableTarget::depth_of(7, PatchSource::Envelope0),
+		                  deluge::synth::CablePolarity::Unipolar});
 		setValueForTest(*pcs, 0, 536870912);
 		pcs->docForParam(0)->current_value = 536870912;       // store holds the persisted scalar
 		setNodeIn(*pcs->docForParam(0), 0, -536870912, true); // cable nodes live in the cable's own store
@@ -1403,8 +1403,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 		// A patch cable so the <patchCables> block is exercised within the Sound layout.
 		PatchCableSet* pcs = pm.getPatchCableSet();
-		pcs->appendCable({PatchSource::LFO_GLOBAL_1, deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ),
-		                  deluge::synth::CablePolarity::BIPOLAR});
+		pcs->appendCable({PatchSource::LfoGlobal1, deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ),
+		                  deluge::synth::CablePolarity::Bipolar});
 		setValueForTest(*pcs, 0, 268435456);
 		// The Sound::writeParamsToFile reads the store for params AND the cable amount.
 		authorStoreFromEngine(pm);
@@ -1420,13 +1420,13 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 		smSerializer.setMemoryBuffer(engBuf, sizeof(engBuf));
 		smSerializer.reset();
-		drum.writeParamsToFile(smSerializer, &pm, true, SynthMode::SUBTRACTIVE);
+		drum.writeParamsToFile(smSerializer, &pm, true, SynthMode::Subtractive);
 		int32_t engLen = smSerializer.bytesWritten();
 		smSerializer.setMemoryBuffer(domBuf, sizeof(domBuf));
 		smSerializer.reset();
 		deluge::bridge::serializeSoundParams(*patchedStore(doc), *unpatchedStore(doc), pcs->records().records(),
 		                                     doc.cable_depths, smSerializer, true, doc.arp ? &*doc.arp : nullptr,
-		                                     SynthMode::SUBTRACTIVE);
+		                                     SynthMode::Subtractive);
 		int32_t domLen = smSerializer.bytesWritten();
 		check(engLen == domLen && std::memcmp(engBuf, domBuf, engLen) == 0, "Sound params byte-identical");
 	}
@@ -1454,7 +1454,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		smSerializer.reset();
 		smSerializer.writeOpeningTagBeginning("soundParams");
 		deluge::bridge::serializeSoundParams(*patchedStore(doc), *unpatchedStore(doc), {}, {}, smSerializer, true,
-		                                     nullptr, SynthMode::SUBTRACTIVE);
+		                                     nullptr, SynthMode::Subtractive);
 		smSerializer.writeClosingTag("soundParams", true);
 		int32_t rtLen = smSerializer.bytesWritten();
 		rtBuf[rtLen] = '\0';
@@ -1547,9 +1547,9 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			outBuf[smSerializer.bytesWritten()] = '\0';
 			return std::string(outBuf);
 		};
-		check(written(SynthMode::SUBTRACTIVE).find("dx7") == std::string::npos,
+		check(written(SynthMode::Subtractive).find("dx7") == std::string::npos,
 		      "dx7 params not written outside DX7 mode");
-		const std::string dx7Written = written(SynthMode::DX7);
+		const std::string dx7Written = written(SynthMode::Dx7);
 		check(dx7Written.find("dx7Level=\"0x40000000\"") != std::string::npos
 		          && dx7Written.find("dx7AmpMod=\"0x20000000\"") != std::string::npos
 		          && dx7Written.find("dx7PitchAdjust=\"0x10000000\"") != std::string::npos,
@@ -1558,7 +1558,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(dx7Written.find("oscAVolume") == std::string::npos && dx7Written.find("noiseVolume") == std::string::npos
 		          && dx7Written.find("modulator1Amount") == std::string::npos,
 		      "oscillator params not written in DX7 mode");
-		check(written(SynthMode::SUBTRACTIVE).find("oscAVolume") != std::string::npos,
+		check(written(SynthMode::Subtractive).find("oscAVolume") != std::string::npos,
 		      "oscillator params written outside DX7 mode");
 	}
 
@@ -1765,7 +1765,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// A patch cable so the cable path is exercised.
 		PatchCableSet* pcs = pm.getPatchCableSet();
 		pcs->appendCable(
-		    {PatchSource::ENVELOPE_0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::BIPOLAR});
+		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
 		setNodeIn(*pcs->docForParam(0), 0, 424242, true);
 
 		pm.bindMainParamSetDomStores();

@@ -3135,7 +3135,7 @@ void NoteRow::writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, I
 
 			writer.writeOpeningTagBeginning("soundParams");
 			const SynthMode mode =
-			    drum->type == DrumType::SOUND ? static_cast<SoundDrum*>(drum)->getSynthMode() : SynthMode::SUBTRACTIVE;
+			    drum->type == DrumType::SOUND ? static_cast<SoundDrum*>(drum)->getSynthMode() : SynthMode::Subtractive;
 			Sound::writeParamsToFile(writer, &paramManager, true, mode);
 			writer.writeClosingTag("soundParams", true);
 		}

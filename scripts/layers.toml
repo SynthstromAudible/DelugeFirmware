@@ -1,7 +1,8 @@
 # The include layers: the directories under src/, what each library may include, and the include rules whose
 # counts scripts/layers_baseline.txt holds. scripts/check_layers.py checks the tree against it, and
 # docs/dev/code_layout_north_star.md is the layout it moves towards: a directory with a `target` is not yet at its
-# place in it.
+# place in it. A directory or library marked `clean = true` is held at no shape finding (scripts/check_shape.py); a
+# directory takes it while it is not yet a library (its includes still reach the legacy tree).
 
 [tree]
 # The roots the build searches for a quoted include, in the build's order: the legacy tree comes before src/.
@@ -82,6 +83,7 @@ path = "storage"
 
 [[directory]]
 path = "synth"
+clean = true
 
 [[directory]]
 path = "ui"

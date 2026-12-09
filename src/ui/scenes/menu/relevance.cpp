@@ -71,8 +71,8 @@ bool loaded(const MenuContext& ctx, uint8_t index) {
 /// @brief `isSampleModeSample` (`origin/main:src/deluge/gui/menu_item/sample/utils.cpp`).
 bool is_sample_mode_sample(const MenuContext& ctx, uint8_t index) {
 	const deluge::instruments::classic::SoundState* state = sound_state(ctx);
-	return state != nullptr && synth_mode(*state) == SynthMode::SUBTRACTIVE
-	       && source_type(*state, static_cast<SourceId>(index)) == OscType::SAMPLE && loaded(ctx, index);
+	return state != nullptr && synth_mode(*state) == SynthMode::Subtractive
+	       && source_type(*state, static_cast<SourceId>(index)) == OscType::Sample && loaded(ctx, index);
 }
 
 /// @brief `FileSelector::isRelevant` (`origin/main:src/deluge/gui/menu_item/file_selector.cpp`): browsing can load a
@@ -86,19 +86,19 @@ bool file_selector(const MenuContext& ctx, uint8_t index) {
 	if (state == nullptr) {
 		return false;
 	}
-	return synth_mode(*state) == SynthMode::SUBTRACTIVE
-	       || (synth_mode(*state) == SynthMode::RINGMOD
-	           && source_type(*state, static_cast<SourceId>(index)) == OscType::WAVETABLE);
+	return synth_mode(*state) == SynthMode::Subtractive
+	       || (synth_mode(*state) == SynthMode::Ringmod
+	           && source_type(*state, static_cast<SourceId>(index)) == OscType::Wavetable);
 }
 
 /// @brief `sample::Transpose::isRelevant` (`origin/main:src/deluge/gui/menu_item/sample/transpose.h`).
 bool transpose(const MenuContext& ctx, uint8_t index) {
 	const deluge::instruments::classic::SoundState* state = sound_state(ctx);
-	if (state == nullptr || synth_mode(*state) == SynthMode::DX7) {
+	if (state == nullptr || synth_mode(*state) == SynthMode::Dx7) {
 		return false; // the DX7 plays no oscillator
 	}
 	const OscType type = source_type(*state, static_cast<SourceId>(index));
-	if (type == OscType::SAMPLE || type == OscType::WAVETABLE) {
+	if (type == OscType::Sample || type == OscType::Wavetable) {
 		return loaded(ctx, index);
 	}
 	return true;
@@ -111,15 +111,15 @@ bool transpose(const MenuContext& ctx, uint8_t index) {
 
 bool is_fm(const MenuContext& ctx) {
 	const deluge::instruments::classic::SoundState* state = sound_state(ctx);
-	return state != nullptr && synth_mode(*state) == SynthMode::FM;
+	return state != nullptr && synth_mode(*state) == SynthMode::Fm;
 }
 bool is_subtractive(const MenuContext& ctx) {
 	const deluge::instruments::classic::SoundState* state = sound_state(ctx);
-	return state != nullptr && synth_mode(*state) == SynthMode::SUBTRACTIVE;
+	return state != nullptr && synth_mode(*state) == SynthMode::Subtractive;
 }
 bool is_dx7(const MenuContext& ctx) {
 	const deluge::instruments::classic::SoundState* state = sound_state(ctx);
-	return state != nullptr && synth_mode(*state) == SynthMode::DX7;
+	return state != nullptr && synth_mode(*state) == SynthMode::Dx7;
 }
 bool not_dx7(const MenuContext& ctx) {
 	return !is_dx7(ctx);

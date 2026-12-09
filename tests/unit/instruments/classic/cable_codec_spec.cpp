@@ -31,16 +31,16 @@ uint32_t depth(PatchSource source, ParamId destination) {
 describe cable_codec("the Deluge instrument's cable decoder", ${
 	it("encodes each cable to a param with the cables controlling its depth beneath it, in order", _ {
 		const ParamId cutoff = param::kLpfFrequency;
-		const ParamId depth = *cable_depth_id(PatchSource::ENVELOPE_0, cutoff);
+		const ParamId depth = *cable_depth_id(PatchSource::Envelope0, cutoff);
 		const std::vector<CableState> records{
 		    {PatchSource::X, depth, Polarity::Bipolar, nullptr},
-		    {PatchSource::ENVELOPE_0, cutoff, Polarity::Bipolar, nullptr},
-		    {PatchSource::VELOCITY, param::kVolume, Polarity::Unipolar, nullptr},
+		    {PatchSource::Envelope0, cutoff, Polarity::Bipolar, nullptr},
+		    {PatchSource::Velocity, param::kVolume, Polarity::Unipolar, nullptr},
 		    {PatchSource::Y, depth, Polarity::Unipolar, nullptr},
 		};
 		const std::vector<EncodedCable> encoded = encode_cables(records);
 		expect(encoded.size()).to_equal(size_t{2});
-		expect(encoded[0].route).to_equal(CableRoute{PatchSource::ENVELOPE_0, cutoff});
+		expect(encoded[0].route).to_equal(CableRoute{PatchSource::Envelope0, cutoff});
 		expect(encoded[0].record).to_equal(size_t{1});
 		expect(encoded[0].depth_controllers.size()).to_equal(size_t{2});
 		expect(encoded[0].depth_controllers[0].record).to_equal(size_t{0});
@@ -51,7 +51,7 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 	});
 
 	it("writes no depth cable whose cable is absent", _ {
-		const ParamId depth = *cable_depth_id(PatchSource::ENVELOPE_0, param::kLpfFrequency);
+		const ParamId depth = *cable_depth_id(PatchSource::Envelope0, param::kLpfFrequency);
 		const std::vector<CableState> records{{PatchSource::X, depth, Polarity::Bipolar, nullptr}};
 		expect(encode_cables(records).empty()).to_equal(true);
 	});
@@ -62,11 +62,11 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 		// the nested envelope2 first (the second envelope2 repeats its source and is dropped), then lfo1
 		expect(cables.size()).to_equal(size_t{4});
 		expect(to_string(cables[0].source)).to_equal(std::string_view("envelope2"));
-		expect(cables[0].destination.value).to_equal(depth(PatchSource::LFO_GLOBAL_1, param::kLpfFrequency));
+		expect(cables[0].destination.value).to_equal(depth(PatchSource::LfoGlobal1, param::kLpfFrequency));
 		expect(to_string(cables[0].polarity)).to_equal(std::string_view("unipolar"));
 		expect(to_string(cables[1].source)).to_equal(std::string_view("lfo1"));
 		expect(cables[1].destination.value).to_equal(param::kLpfFrequency.value);
-		expect(cables[1].depth().value).to_equal(depth(PatchSource::LFO_GLOBAL_1, param::kLpfFrequency));
+		expect(cables[1].depth().value).to_equal(depth(PatchSource::LfoGlobal1, param::kLpfFrequency));
 		expect(to_string(cables[2].source)).to_equal(std::string_view("aftertouch"));
 		expect(to_string(cables[2].polarity)).to_equal(std::string_view("unipolar")); // aftertouch's default
 		expect(cables[3].destination.value).to_equal(param::kVolume.value);
@@ -129,11 +129,11 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 	it("gives a depth lane to each cable whose depth has an id, and none to one whose has none", _ {
 		const Value amount = Value::makeScalar(std::string{"0x10000000"});
 		const std::vector<CableState> cables{
-		    {.source = PatchSource::LFO_GLOBAL_1, .destination = param::kPitch, .amount = &amount},
-		    {.source = PatchSource::LFO_GLOBAL_1, .destination = ParamId{300}, .amount = &amount}};
+		    {.source = PatchSource::LfoGlobal1, .destination = param::kPitch, .amount = &amount},
+		    {.source = PatchSource::LfoGlobal1, .destination = ParamId{300}, .amount = &amount}};
 		const std::vector<CableDepthLeaf> leaves = depth_leaves(cables);
 		expect(leaves.size()).to_equal(std::size_t{1});
-		expect(leaves[0].depth).to_equal(*cable_depth_id(PatchSource::LFO_GLOBAL_1, param::kPitch));
+		expect(leaves[0].depth).to_equal(*cable_depth_id(PatchSource::LfoGlobal1, param::kPitch));
 		expect(leaves[0].amount).to_equal(&amount);
 	});
 });

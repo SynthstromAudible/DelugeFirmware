@@ -87,27 +87,27 @@ std::optional<ArtColumn> osc_type_art(const Node& node, const MenuContext& ctx, 
 	const auto type = static_cast<OscType>(choice_of(node, ctx, value));
 	const Icon* icon = &icons::sine;
 	switch (type) {
-	case OscType::TRIANGLE:
+	case OscType::Triangle:
 		icon = &icons::triangle;
 		break;
-	case OscType::SQUARE:
-	case OscType::ANALOG_SQUARE:
+	case OscType::Square:
+	case OscType::AnalogSquare:
 		icon = &icons::square;
 		break;
-	case OscType::SAW:
-	case OscType::ANALOG_SAW_2:
-	case OscType::SUPERSAW:
+	case OscType::Saw:
+	case OscType::AnalogSaw2:
+	case OscType::Supersaw:
 		icon = &icons::saw;
 		break;
-	case OscType::SAMPLE:
+	case OscType::Sample:
 		icon = &icons::sample;
 		break;
-	case OscType::INPUT_STEREO:
-	case OscType::INPUT_L:
-	case OscType::INPUT_R:
+	case OscType::InputStereo:
+	case OscType::InputL:
+	case OscType::InputR:
 		icon = ctx.ports.audio != nullptr && ctx.ports.audio->line_in_plugged() ? &icons::input : &icons::mic;
 		break;
-	case OscType::WAVETABLE:
+	case OscType::Wavetable:
 		icon = &icons::wavetable;
 		break;
 	default:
@@ -116,10 +116,10 @@ std::optional<ArtColumn> osc_type_art(const Node& node, const MenuContext& ctx, 
 	// The analog and supersaw shapes carry a letter in the region's corner (`Type::renderInHorizontalMenu` in
 	// `origin/main:src/deluge/gui/menu_item/osc/type.h`).
 	char badge = 0;
-	if (type == OscType::ANALOG_SQUARE || type == OscType::ANALOG_SAW_2) {
+	if (type == OscType::AnalogSquare || type == OscType::AnalogSaw2) {
 		badge = 'A';
 	}
-	else if (type == OscType::SUPERSAW) {
+	else if (type == OscType::Supersaw) {
 		badge = 'S';
 	}
 	return ArtColumn{.icon = icon, .dy = 2, .badge = badge};
@@ -186,22 +186,22 @@ std::optional<ArtColumn> lfo_type_art(const MenuContext&, int32_t value) {
 	using instruments::classic::LFOType;
 	const Icon* icon = &icons::sine;
 	switch (static_cast<LFOType>(value)) {
-	case LFOType::TRIANGLE:
+	case LFOType::Triangle:
 		icon = &icons::triangle;
 		break;
-	case LFOType::SQUARE:
+	case LFOType::Square:
 		icon = &icons::square;
 		break;
-	case LFOType::SAW:
+	case LFOType::Saw:
 		icon = &icons::saw;
 		break;
-	case LFOType::SAMPLE_AND_HOLD:
+	case LFOType::SampleAndHold:
 		icon = &icons::sampleHold;
 		break;
-	case LFOType::RANDOM_WALK:
+	case LFOType::RandomWalk:
 		icon = &icons::randomWalk;
 		break;
-	case LFOType::WARBLER:
+	case LFOType::Warbler:
 		icon = &icons::warbler;
 		break;
 	default:
@@ -243,13 +243,13 @@ std::optional<ArtColumn> repeat_art(const MenuContext&, int32_t value) {
 	using instruments::classic::SampleRepeatMode;
 	const Icon* icon = &icons::sampleModeCut;
 	switch (static_cast<SampleRepeatMode>(value)) {
-	case SampleRepeatMode::ONCE:
+	case SampleRepeatMode::Once:
 		icon = &icons::sampleModeOnce;
 		break;
-	case SampleRepeatMode::LOOP:
+	case SampleRepeatMode::Loop:
 		icon = &icons::sampleModeLoop;
 		break;
-	case SampleRepeatMode::STRETCH:
+	case SampleRepeatMode::Stretch:
 		icon = &icons::sampleModeStretch;
 		break;
 	default:
@@ -637,7 +637,7 @@ ValueText source_page_title(const MenuContext& ctx, uint8_t page, std::span<char
 		return kValueTextFallback;
 	}
 	const auto type = static_cast<OscType>(choice_of(type_node, ctx, bindings::read(type_node, ctx)));
-	if (type != OscType::SAMPLE) {
+	if (type != OscType::Sample) {
 		return kValueTextFallback;
 	}
 	const std::string_view title = deluge::l10n::getView(String::STRING_FOR_OSC_SAMPLE_MENU_TITLE);

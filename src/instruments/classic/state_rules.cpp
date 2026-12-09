@@ -40,8 +40,8 @@ namespace {
 void apply_osc_type(SourceState& source, OscType type, std::span<const synth::SourceRange> held,
                     bool held_are_wavetable) {
 	source.osc_type = type;
-	const bool plays_ranges = type == OscType::SAMPLE || type == OscType::WAVETABLE;
-	if (plays_ranges && held_are_wavetable != (type == OscType::WAVETABLE)) {
+	const bool plays_ranges = type == OscType::Sample || type == OscType::Wavetable;
+	if (plays_ranges && held_are_wavetable != (type == OscType::Wavetable)) {
 		for (RangeState& range : source.ranges) {
 			range = only_top_note(range.top_note);
 		}
@@ -59,10 +59,10 @@ void apply_osc_type(SourceState& source, OscType type, std::span<const synth::So
 
 /// Slot @p source's loop mode set: stretching makes pitch and speed independent, leaving it gives that up.
 void apply_loop_mode(SourceState& source, SampleRepeatMode mode) {
-	if (mode == SampleRepeatMode::STRETCH) {
+	if (mode == SampleRepeatMode::Stretch) {
 		source.pitch_and_speed_independent = true;
 	}
-	else if (source.repeat_mode == SampleRepeatMode::STRETCH) {
+	else if (source.repeat_mode == SampleRepeatMode::Stretch) {
 		source.pitch_and_speed_independent = false;
 	}
 	source.repeat_mode = mode;
@@ -71,11 +71,11 @@ void apply_loop_mode(SourceState& source, SampleRepeatMode mode) {
 /// The filters as a switch from @p from to @p to leaves them: into FM both go off; out of it one that is off comes
 /// back on (the low-pass as the 24 dB transistor ladder, the high-pass as the ladder).
 void switch_filters(effects::FilterState& filter, SynthMode from, SynthMode to) {
-	if (to == SynthMode::FM && from != SynthMode::FM) {
+	if (to == SynthMode::Fm && from != SynthMode::Fm) {
 		filter.lpf_mode = effects::FilterMode::OFF;
 		filter.hpf_mode = effects::FilterMode::OFF;
 	}
-	else if (to != SynthMode::FM && from == SynthMode::FM) {
+	else if (to != SynthMode::Fm && from == SynthMode::Fm) {
 		if (filter.lpf_mode == effects::FilterMode::OFF) {
 			filter.lpf_mode = effects::FilterMode::TRANSISTOR_24DB;
 		}
@@ -111,17 +111,17 @@ SoundState with_song_defaults(SoundState state, const effects::SongDefaults& def
 }
 
 SoundState as_sample_sound(SoundState state) {
-	state.plays.voicing.polyphony = PolyphonyMode::AUTO;
+	state.plays.voicing.polyphony = PolyphonyMode::Auto;
 	state.plays.fx.filter.lpf_mode = effects::FilterMode::TRANSISTOR_24DB;
 	for (size_t s = 0; s < 2; s++) {
-		edit_slot(state, s, [](SlotEdit& edit) { edit.source.osc_type = OscType::SAMPLE; });
+		edit_slot(state, s, [](SlotEdit& edit) { edit.source.osc_type = OscType::Sample; });
 	}
 	return state;
 }
 
 SoundState as_default_synth(SoundState state) {
 	state.plays.fx.filter.lpf_mode = effects::FilterMode::TRANSISTOR_24DB;
-	edit_slot(state, 0, [](SlotEdit& edit) { edit.source.osc_type = OscType::SAW; });
+	edit_slot(state, 0, [](SlotEdit& edit) { edit.source.osc_type = OscType::Saw; });
 	edit_slot(state, 1, [](SlotEdit& edit) { edit.source.transpose = -12; });
 	state.plays.voicing.unison.count = 4;
 	state.plays.voicing.unison.detune = 10;
@@ -131,7 +131,7 @@ SoundState as_default_synth(SoundState state) {
 
 SoundState as_blank_synth(SoundState state, bool dx) {
 	if (dx) {
-		set_engine(state, SynthMode::DX7);
+		set_engine(state, SynthMode::Dx7);
 		if (dx7_patch(state) == nullptr) {
 			state = with_dx7_patch(std::move(state), DxPatchState{.params = kDx7InitVoice});
 		}

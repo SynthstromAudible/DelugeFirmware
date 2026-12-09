@@ -59,7 +59,7 @@ plugin::ParamId mod_knob_target(plugin::ParamId id) {
 	// The source of the cable nearest the param sits in the first source field, as its value + 1.
 	const auto nearest = static_cast<PatchSource>(((id.value >> 8) & 0x3Fu) - 1);
 	const uint32_t volume =
-	    nearest == PatchSource::SIDECHAIN ? param::kVolumePostReverbSend.value : param::kVolume.value;
+	    nearest == PatchSource::Sidechain ? param::kVolumePostReverbSend.value : param::kVolume.value;
 	return plugin::ParamId{(id.value & ~0xFFu) | volume};
 }
 

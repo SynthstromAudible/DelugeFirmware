@@ -48,9 +48,9 @@ public:
 
 	/// The outcome of a late sample start — the library mapping of the firmware's `LateStartAttemptStatus`.
 	enum class LateStartOutcome : uint8_t {
-		OK,      ///< started fine — carry on rendering this block
-		WAIT,    ///< not yet — skip this unison part this block without unassigning
-		FAILURE, ///< can't start — unassign this source
+		Ok,      ///< started fine — carry on rendering this block
+		Wait,    ///< not yet — skip this unison part this block without unassigning
+		Failure, ///< can't start — unassign this source
 	};
 
 	// --- Note-stable facts (constant for the life of the note) -----------------------------------------------

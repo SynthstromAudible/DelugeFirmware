@@ -20,7 +20,7 @@
 #include "synth/sources/source.h"                      // deluge::synth::Source, SourceBlock, SourceRenderResult
 #include <cstdint>
 
-/// @brief The sample-playback source (OscType::SAMPLE) for one voice-source — the library-resident render
+/// @brief The sample-playback source (OscType::Sample) for one voice-source — the library-resident render
 /// orchestration of @ref deluge::synth::Source.
 ///
 /// Drives one pooled voice-sample reader through a @ref SamplePlaybackPort: derives this block's

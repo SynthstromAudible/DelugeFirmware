@@ -363,7 +363,7 @@ describe mapping_table("the song's mapping table", ${
 		expect(m.target).to_equal(MappingTarget{OwnerParamTarget{
 		    {ControlsAddress::Kind::DRUM, 3},
 		    deluge::project::engine_target(
-		        deluge::instruments::classic::cable_depth_id(deluge::instruments::classic::PatchSource::LFO_GLOBAL_1,
+		        deluge::instruments::classic::cable_depth_id(deluge::instruments::classic::PatchSource::LfoGlobal1,
 		                                           deluge::instruments::classic::param::kPitch)
 		            ->value)}});
 	});

@@ -183,7 +183,7 @@ public:
 	///        still counts).
 	/// @param priority The sound's voice priority.
 	/// @param kind How it is culled; every kind but IMMEDIATE passes over voices already cull-fading.
-	/// @param increment The release increment, for FAST_RELEASE.
+	/// @param increment The release increment, for FastRelease.
 	void cull(plugin::VoicePriority priority, synth::CullKind kind, uint32_t increment) {
 		const Exclusion excluded;
 		const bool skip = kind != synth::CullKind::Immediate;
@@ -209,7 +209,7 @@ public:
 		}
 	}
 
-	/// @brief A note-on's voice half: a MONO or LEGATO sound's reuse or glide of a voice it plays, else a new voice,
+	/// @brief A note-on's voice half: a Mono or Legato sound's reuse or glide of a voice it plays, else a new voice,
 	///        the voice limit's steal and the budget's admit; with no memory, one of the sound's own voices restarted.
 	/// @param config The sound's config, handed to the kernel.
 	/// @param facts What the note reads of the sound; read only when the sound is not POLY and has voices.
@@ -222,13 +222,13 @@ public:
 	requires synth::note_host<H>
 	bool note_on(const Config& config, const synth::NoteFacts& facts, H::Event event, uint32_t sample_sync_length,
 	             int32_t ticks_late, Context context) {
-		const bool poly = config.voicing.polyphony == PolyphonyMode::POLY;
+		const bool poly = config.voicing.polyphony == PolyphonyMode::Poly;
 		std::optional<Exclusion> non_poly; // reuse and glide act on voices the render plays
 		if (!poly) {
 			non_poly.emplace();
 		}
 		const Found found = poly || voices_.empty() ? Found{} : find_reusable(config, facts, context);
-		if (config.voicing.polyphony == PolyphonyMode::LEGATO && found.legato != nullptr) {
+		if (config.voicing.polyphony == PolyphonyMode::Legato && found.legato != nullptr) {
 			found.legato->kernel.change_note(host_->prepare_change(*found.legato, context, event.note_after_arp),
 			                                 config, event.note_before_arp, event.note_after_arp, event.midi_channel,
 			                                 event.mpe);
@@ -248,7 +248,7 @@ public:
 		return true;
 	}
 
-	/// @brief A note held under a released one, which a LEGATO or MONO sound falls back to.
+	/// @brief A note held under a released one, which a Legato or Mono sound falls back to.
 	struct HeldNote {
 		int32_t note;                ///< Its note code
 		int32_t midi_channel;        ///< The channel it came on
@@ -256,7 +256,7 @@ public:
 	};
 
 	/// @brief A note-off's voice half: each voice playing @p note_code and not yet releasing is released, or, for a
-	///        LEGATO sound falling back to @p held, glides to it.
+	///        Legato sound falling back to @p held, glides to it.
 	/// @param config The sound's config, handed to the kernel.
 	/// @param facts What the note-off reads of the sound.
 	/// @param note_code The note released.
@@ -275,7 +275,7 @@ public:
 				continue;
 			}
 			if (falls_back) {
-				if (config.voicing.polyphony != PolyphonyMode::LEGATO) {
+				if (config.voicing.polyphony != PolyphonyMode::Legato) {
 					return held; // MONO: the held note starts as a new note-on
 				}
 				voice->kernel.change_note(host_->prepare_change(*voice, context, held->note), config, held->note,
@@ -335,7 +335,7 @@ private:
 	/// @brief What a non-POLY note-on's walk found: a voice to re-trigger, or a voice to glide.
 	struct Found {
 		Slot* reuse{};  ///< A voice whose sources were unassigned, to re-trigger
-		Slot* legato{}; ///< A voice not releasing, for a LEGATO sound to glide
+		Slot* legato{}; ///< A voice not releasing, for a Legato sound to glide
 	};
 
 	/// @brief A non-POLY note-on's walk: the first voice to glide, else the first to unassign and reuse, the rest of
@@ -349,7 +349,7 @@ private:
 		Found found;
 		for (auto it = voices_.begin(); it != voices_.end();) {
 			Slot& voice = **it;
-			if (config.voicing.polyphony != PolyphonyMode::MONO && !voice.kernel.releasing()
+			if (config.voicing.polyphony != PolyphonyMode::Mono && !voice.kernel.releasing()
 			    && facts.note_tails_allowed) {
 				found.legato = &voice;
 				break;
@@ -378,7 +378,7 @@ private:
 	template <class Config>
 	bool needs_unassign(Slot& voice, const Config& config, const synth::NoteFacts& facts) {
 		const auto plays_non_sample = [&](size_t s) {
-			return facts.source_active_now[s] && config.sources[s].osc_type != OscType::SAMPLE;
+			return facts.source_active_now[s] && config.sources[s].osc_type != OscType::Sample;
 		};
 		return facts.fm
 		       || std::ranges::any_of(std::views::iota(size_t{0}, facts.source_active_now.size()), plays_non_sample)

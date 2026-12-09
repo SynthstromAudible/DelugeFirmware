@@ -114,7 +114,7 @@ void selectParam(const AutomationParam& param, bool clipMinder) {
 		const PatchSource source =
 		    runtime.kind == params::Kind::PatchCable
 		        ? deluge::synth::CableTarget{static_cast<uint32_t>(runtime.index)}.bottom_source()
-		        : PatchSource::NONE;
+		        : PatchSource::None;
 		automationView.selectParam(modelStack, clipMinder, source);
 	}
 }

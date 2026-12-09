@@ -569,7 +569,7 @@ struct MenuState;
 /// overrides: `arpeggiator::PresetMode` opens the custom octave-mode page only on `ArpPreset::CUSTOM`, and on the drum
 /// twin of it when a kit row is being edited (`PresetMode::selectButtonPress` in
 /// `origin/main:src/deluge/gui/menu_item/arpeggiator/preset_mode.h`); `voice::PolyphonyType` opens the voice count only
-/// in `PolyphonyMode::POLY` (`PolyphonyType::selectButtonPress` in
+/// in `PolyphonyMode::Poly` (`PolyphonyType::selectButtonPress` in
 /// `origin/main:src/deluge/gui/menu_item/voice/polyphony.h`). The hook reads the *committed* value through
 /// `bindings::read`, not `MenuState`'s in-flight edit copy, because legacy's own overrides call `getValue()` after
 /// `writeCurrentValue()` has already run.

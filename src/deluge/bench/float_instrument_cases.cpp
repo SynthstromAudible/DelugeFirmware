@@ -141,20 +141,20 @@ using Direct = WarpInstrument<BenchHost>;
 	Direct::State state = plain_state();
 	auto& layer = state.layers[0];
 	const std::array<mf::Cable, 14> cables{{
-	    {.source = mf::Source::LFO_1, .target = param(WarpParam::Cutoff), .slot = 1},
-	    {.source = mf::Source::LFO_2, .target = static_cast<uint16_t>(ifp::kLevelParam), .slot = 2},
-	    {.source = mf::Source::LFO_3, .target = param(WarpParam::Slot1aDepth), .slot = 3},
-	    {.source = mf::Source::LFO_4, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 4},
-	    {.source = mf::Source::MACRO_1, .to_depth = true, .target = 1, .slot = 5},
-	    {.source = mf::Source::NOTE, .target = param(WarpParam::Cutoff), .slot = 6},
-	    {.source = mf::Source::MPE_X, .target = param(WarpParam::Osc2Transpose), .slot = 7},
-	    {.source = mf::Source::RANDOM, .target = param(WarpParam::Slot1bDepth), .slot = 8},
-	    {.source = mf::Source::MACRO_2, .target = static_cast<uint16_t>(ifp::kLfoRateParam), .slot = 9},
-	    {.source = mf::Source::VELOCITY, .target = param(WarpParam::Resonance), .slot = 10},
-	    {.source = mf::Source::MPE_Z, .target = static_cast<uint16_t>(ifp::kLevelParam), .slot = 11},
-	    {.source = mf::Source::UNISON, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 12},
-	    {.source = mf::Source::MACRO_3, .target = param(WarpParam::NoiseLevel), .slot = 13},
-	    {.source = mf::Source::LFO_1, .target = param(WarpParam::Osc1Level), .slot = 14, .curve = 0.5f},
+	    {.source = mf::Source::Lfo1, .target = param(WarpParam::Cutoff), .slot = 1},
+	    {.source = mf::Source::Lfo2, .target = static_cast<uint16_t>(ifp::kLevelParam), .slot = 2},
+	    {.source = mf::Source::Lfo3, .target = param(WarpParam::Slot1aDepth), .slot = 3},
+	    {.source = mf::Source::Lfo4, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 4},
+	    {.source = mf::Source::Macro1, .to_depth = true, .target = 1, .slot = 5},
+	    {.source = mf::Source::Note, .target = param(WarpParam::Cutoff), .slot = 6},
+	    {.source = mf::Source::MpeX, .target = param(WarpParam::Osc2Transpose), .slot = 7},
+	    {.source = mf::Source::Random, .target = param(WarpParam::Slot1bDepth), .slot = 8},
+	    {.source = mf::Source::Macro2, .target = static_cast<uint16_t>(ifp::kLfoRateParam), .slot = 9},
+	    {.source = mf::Source::Velocity, .target = param(WarpParam::Resonance), .slot = 10},
+	    {.source = mf::Source::MpeZ, .target = static_cast<uint16_t>(ifp::kLevelParam), .slot = 11},
+	    {.source = mf::Source::Unison, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 12},
+	    {.source = mf::Source::Macro3, .target = param(WarpParam::NoiseLevel), .slot = 13},
+	    {.source = mf::Source::Lfo1, .target = param(WarpParam::Osc1Level), .slot = 14, .curve = 0.5f},
 	}};
 	for (const mf::Cable& c : cables) {
 		layer.cables[layer.cable_count++] = c;
@@ -170,10 +170,10 @@ using Direct = WarpInstrument<BenchHost>;
 	Direct::State state = plain_state();
 	auto& layer = state.layers[0];
 	const std::array<mf::Cable, 4> cables{{
-	    {.source = mf::Source::ENV_2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1},
-	    {.source = mf::Source::ENV_3, .target = static_cast<uint16_t>(WarpParam::Slot1aDepth), .slot = 2},
-	    {.source = mf::Source::ENV_4, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 3},
-	    {.source = mf::Source::VELOCITY, .target = static_cast<uint16_t>(ifp::kEnvParam), .slot = 4},
+	    {.source = mf::Source::Env2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1},
+	    {.source = mf::Source::Env3, .target = static_cast<uint16_t>(WarpParam::Slot1aDepth), .slot = 2},
+	    {.source = mf::Source::Env4, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 3},
+	    {.source = mf::Source::Velocity, .target = static_cast<uint16_t>(ifp::kEnvParam), .slot = 4},
 	}};
 	for (const mf::Cable& c : cables) {
 		layer.cables[layer.cable_count++] = c;

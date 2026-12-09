@@ -40,13 +40,13 @@ struct Destination {
 
 /// @brief Why compile refused a layer's cables.
 enum class CompileError : uint8_t {
-	NONE,
-	UNKNOWN_TARGET,       ///< A cable's destination is not a destination, or its depth slot names no cable.
-	SLOT_RANGE,           ///< A slot past kDepthSlots.
-	SLOT_TWICE,           ///< Two cables on one slot.
-	DEPTH_ON_DEPTH,       ///< A depth cable on a depth cable's slot.
-	PART_SOURCE_ON_LAYER, ///< A part source (the note's, or a part LFO) on a layer destination.
-	TOO_MANY,             ///< More than kMaxCables cables.
+	None,
+	UnknownTarget,     ///< A cable's destination is not a destination, or its depth slot names no cable.
+	SlotRange,         ///< A slot past kDepthSlots.
+	SlotTwice,         ///< Two cables on one slot.
+	DepthOnDepth,      ///< A depth cable on a depth cable's slot.
+	PartSourceOnLayer, ///< A part source (the note's, or a part LFO) on a layer destination.
+	TooMany,           ///< More than kMaxCables cables.
 };
 
 /// @brief A layer's compiled cables.

@@ -295,12 +295,12 @@ using deluge::plugin::VoicePriority;
 constexpr size_t kNumVoicePriorities = util::to_underlying(VoicePriority::High) + 1;
 
 using deluge::synth::PatchSource;
-constexpr PatchSource kLastPatchSource = PatchSource::NONE;
+constexpr PatchSource kLastPatchSource = PatchSource::None;
 constexpr int32_t kNumPatchSources = static_cast<int32_t>(kLastPatchSource);
 
-// constexpr PatchSource kFirstGlobalSourceWithChangedStatusAutomaticallyUpdated = PatchSource::ENVELOPE_0;
-constexpr PatchSource kFirstLocalSource = PatchSource::ENVELOPE_0;
-// constexpr PatchSource kFirstUnchangeableSource = PatchSource::VELOCITY;
+// constexpr PatchSource kFirstGlobalSourceWithChangedStatusAutomaticallyUpdated = PatchSource::Envelope0;
+constexpr PatchSource kFirstLocalSource = PatchSource::Envelope0;
+// constexpr PatchSource kFirstUnchangeableSource = PatchSource::Velocity;
 
 // Menu Min Max Values
 
@@ -335,9 +335,9 @@ enum class PerformanceEditingMode : uint8_t {
 
 using deluge::synth::OscType;
 
-constexpr OscType kLastRingmoddableOscType = OscType::WAVETABLE;
+constexpr OscType kLastRingmoddableOscType = OscType::Wavetable;
 constexpr int32_t kNumOscTypesRingModdable = util::to_underlying(kLastRingmoddableOscType) + 1;
-constexpr int32_t kNumOscTypes = util::to_underlying(OscType::INPUT_STEREO) + 1;
+constexpr int32_t kNumOscTypes = util::to_underlying(OscType::InputStereo) + 1;
 
 /** Integer index into a sound's four LFOs (`SoundConfig::lfos`, the record's in file order).
  *
@@ -361,13 +361,13 @@ enum LFO_ID {
 
 using deluge::synth::LFOType;
 
-constexpr int32_t kNumLFOTypes = util::to_underlying(LFOType::WARBLER) + 1;
+constexpr int32_t kNumLFOTypes = util::to_underlying(LFOType::Warbler) + 1;
 
 using deluge::effects::kNumModFXTypes;
 using deluge::effects::ModFXType;
 
 using deluge::synth::SynthMode;
-constexpr int kNumSynthModes = util::to_underlying(::SynthMode::DX7) + 1;
+constexpr int kNumSynthModes = util::to_underlying(::SynthMode::Dx7) + 1;
 
 constexpr int32_t SAMPLE_MAX_TRANSPOSE = 24;
 constexpr int32_t SAMPLE_MIN_TRANSPOSE = (-96);
@@ -379,7 +379,7 @@ enum WavFormat : uint8_t {
 
 using deluge::synth::PolyphonyMode;
 
-constexpr auto kNumPolyphonyModes = util::to_underlying(PolyphonyMode::CHOKE) + 1;
+constexpr auto kNumPolyphonyModes = util::to_underlying(PolyphonyMode::Choke) + 1;
 
 constexpr int32_t kMaxGoldKnobIndicatorLEDValue = kMaxKnobPos / 4;
 
@@ -390,7 +390,7 @@ constexpr int32_t kNumAllpassFiltersPhaser = 6;
 using Error = deluge::Error;
 
 using deluge::synth::SampleRepeatMode;
-constexpr auto kNumRepeatModes = util::to_underlying(SampleRepeatMode::STRETCH) + 1;
+constexpr auto kNumRepeatModes = util::to_underlying(SampleRepeatMode::Stretch) + 1;
 
 using FilterType = deluge::effects::FilterType;
 constexpr int32_t kNumFilterTypes = deluge::effects::kNumFilterTypes;

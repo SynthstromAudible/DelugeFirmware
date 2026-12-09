@@ -33,7 +33,7 @@ inline constexpr size_t kMaxCables = 32;
 
 /// @brief One cable as a file holds it: its route, its polarity, and its depth's automation leaf, which the host reads.
 struct CableState {
-	PatchSource source{PatchSource::NONE};
+	PatchSource source{PatchSource::None};
 	/// A param, another cable's depth, or kUnknownDestination.
 	plugin::ParamId destination{};
 	Polarity polarity{Polarity::Bipolar};
@@ -81,7 +81,7 @@ struct EncodedCable {
 	Polarity polarity{Polarity::Bipolar};
 	size_t record{};
 	struct Controller {
-		PatchSource source{PatchSource::NONE};
+		PatchSource source{PatchSource::None};
 		Polarity polarity{Polarity::Bipolar};
 		size_t record{};
 	};

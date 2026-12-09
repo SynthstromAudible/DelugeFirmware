@@ -32,6 +32,7 @@
 #include "dsp/fixed/tables/sine_small.h"
 #include "dsp/fixed/vca/amplitude.h"
 #include "dsp/fixed/vca/crude_amplitude.h"
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -69,7 +70,7 @@ constexpr int32_t kAnalogSawDowngradeBand = 8;
 /// How a shape's un-amplified ("standalone") output relates to the raw value its VCA consumes: band-limited /
 /// pulse waves emit final-scale directly; the crude saw/square emit double (standalone >> 1); the crude triangle
 /// emits half (standalone << 1).
-enum class Standalone { DIRECT, HALVE, DOUBLE };
+enum class Standalone { Direct, Halve, Double };
 
 /// @brief The per-block resolution of pulse-width + hard-sync into the values the render path actually consumes.
 ///
@@ -175,12 +176,12 @@ void render_through_vca(Osc& osc, MakeVca make_vca, Standalone scale, bool apply
 	}
 	else {
 		osc.render_block(output);
-		if (scale == Standalone::HALVE) {
+		if (scale == Standalone::Halve) {
 			for (auto& sample : output) {
 				sample = halve_floor(sample);
 			}
 		}
-		else if (scale == Standalone::DOUBLE) {
+		else if (scale == Standalone::Double) {
 			for (auto& sample : output) {
 				sample = scale_shl_wrap<1>(sample);
 			}
@@ -207,7 +208,7 @@ void render_band_limited(const fixed::BandlimitedTable& bands, UQ<32> selection_
 	else {
 		fixed::BandLimitedTableOscillator osc{bands, phasor.phase(), phasor.increment(), selection_increment};
 		render_through_vca(
-		    osc, [&] { return fixed::Amplitude{amplitude}; }, Standalone::DIRECT, apply_amplitude, output, scratch);
+		    osc, [&] { return fixed::Amplitude{amplitude}; }, Standalone::Direct, apply_amplitude, output, scratch);
 	}
 }
 
@@ -253,8 +254,9 @@ void render_perfect_pulse(Ramp amplitude, uint32_t pulse_width, UQ<32> band_sele
 
 void Sine::render_block(const BlockControls& controls, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
 	// Sine has no aliasing — a single band (the small sine table) covers every pitch.
-	static const fixed::Band kSineBand[] = {{deluge::dsp::fixed::tables::kSineSmall.data(), 8, 0xFFFFFFFFu}};
-	static const fixed::BandlimitedTable kSineTable{kSineBand};
+	static constexpr std::array<fixed::Band, 1> kSineBand{
+	    {{.table = deluge::dsp::fixed::tables::kSineSmall.data(), .magnitude = 8, .max_phase_increment = 0xFFFFFFFFu}}};
+	static constexpr fixed::BandlimitedTable kSineTable{kSineBand};
 	// Retrigger shifts a quarter-cycle past half (3/4 cycle); its pulse-as-sync self-sync master shifts back 3/4.
 	const uint32_t retrigger = controls.retrigger_phase + kThreeQuarterCycle;
 	Resolved r = resolve_multiply(phasor_, controls, retrigger, 0u - kThreeQuarterCycle);
@@ -272,12 +274,12 @@ void Triangle::render_block(const BlockControls& controls, std::span<dsp::Q<31>>
 		auto make_vca = [&] { return fixed::CrudeAmplitude{scale_shl_wrap<1>(controls.amplitude)}; };
 		if (r.sync) {
 			fixed::CrudeTriangle osc{fixed::SyncedPhasor{r.render, *r.sync, r.retrigger}};
-			render_through_vca(osc, make_vca, Standalone::DOUBLE, controls.apply_amplitude, output, scratch);
+			render_through_vca(osc, make_vca, Standalone::Double, controls.apply_amplitude, output, scratch);
 			phasor_.seek(osc.phase());
 		}
 		else {
 			fixed::CrudeTriangle osc{r.render};
-			render_through_vca(osc, make_vca, Standalone::DOUBLE, controls.apply_amplitude, output, scratch);
+			render_through_vca(osc, make_vca, Standalone::Double, controls.apply_amplitude, output, scratch);
 		}
 		return;
 	}
@@ -296,12 +298,12 @@ void Saw::render_block(const BlockControls& controls, std::span<dsp::Q<31>> outp
 		auto make_vca = [&] { return fixed::CrudeAmplitude{controls.amplitude}; };
 		if (r.sync) {
 			fixed::CrudeSaw osc{fixed::SyncedPhasor{r.render, *r.sync, r.retrigger}};
-			render_through_vca(osc, make_vca, Standalone::HALVE, controls.apply_amplitude, output, scratch);
+			render_through_vca(osc, make_vca, Standalone::Halve, controls.apply_amplitude, output, scratch);
 			phasor_.seek(osc.phase());
 		}
 		else {
 			fixed::CrudeSaw osc{r.render};
-			render_through_vca(osc, make_vca, Standalone::HALVE, controls.apply_amplitude, output, scratch);
+			render_through_vca(osc, make_vca, Standalone::Halve, controls.apply_amplitude, output, scratch);
 		}
 		return;
 	}
@@ -325,12 +327,12 @@ void Square::render_block(const BlockControls& controls, std::span<dsp::Q<31>> o
 		if (controls.sync) {
 			fixed::CrudeSquare osc{fixed::SyncedPhasor{phasor_, *controls.sync, uq32(controls.retrigger_phase)},
 			                       square_pulse_width};
-			render_through_vca(osc, make_vca, Standalone::HALVE, controls.apply_amplitude, output, scratch);
+			render_through_vca(osc, make_vca, Standalone::Halve, controls.apply_amplitude, output, scratch);
 			phasor_.seek(osc.phase());
 		}
 		else {
 			fixed::CrudeSquare osc{phasor_, square_pulse_width};
-			render_through_vca(osc, make_vca, Standalone::HALVE, controls.apply_amplitude, output, scratch);
+			render_through_vca(osc, make_vca, Standalone::Halve, controls.apply_amplitude, output, scratch);
 		}
 		return;
 	}
@@ -358,12 +360,12 @@ void AnalogSaw::render_block(const BlockControls& controls, std::span<dsp::Q<31>
 		auto make_vca = [&] { return fixed::CrudeAmplitude{controls.amplitude}; };
 		if (r.sync) {
 			fixed::CrudeSaw osc{fixed::SyncedPhasor{r.render, *r.sync, r.retrigger}};
-			render_through_vca(osc, make_vca, Standalone::HALVE, controls.apply_amplitude, output, scratch);
+			render_through_vca(osc, make_vca, Standalone::Halve, controls.apply_amplitude, output, scratch);
 			phasor_.seek(osc.phase());
 		}
 		else {
 			fixed::CrudeSaw osc{r.render};
-			render_through_vca(osc, make_vca, Standalone::HALVE, controls.apply_amplitude, output, scratch);
+			render_through_vca(osc, make_vca, Standalone::Halve, controls.apply_amplitude, output, scratch);
 		}
 		return;
 	}
@@ -388,29 +390,29 @@ void AnalogSquare::render_block(const BlockControls& controls, std::span<dsp::Q<
 }
 
 bool is_virtual_analog(OscType type) {
-	// The six VA waves are the first OscType entries, up to ANALOG_SAW_2; WAVETABLE and above are not.
-	return std::to_underlying(type) <= std::to_underlying(OscType::ANALOG_SAW_2);
+	// The six VA waves are the first OscType entries, up to AnalogSaw2; Wavetable and above are not.
+	return std::to_underlying(type) <= std::to_underlying(OscType::AnalogSaw2);
 }
 
 Wave wave_for(OscType type) {
 	switch (type) {
-	case OscType::TRIANGLE:
-		return Wave::TRIANGLE;
-	case OscType::SQUARE:
-		return Wave::SQUARE;
-	case OscType::SAW:
-		return Wave::SAW;
-	case OscType::ANALOG_SAW_2:
-		return Wave::ANALOG_SAW;
-	case OscType::ANALOG_SQUARE:
-		return Wave::ANALOG_SQUARE;
+	case OscType::Triangle:
+		return Wave::Triangle;
+	case OscType::Square:
+		return Wave::Square;
+	case OscType::Saw:
+		return Wave::Saw;
+	case OscType::AnalogSaw2:
+		return Wave::AnalogSaw;
+	case OscType::AnalogSquare:
+		return Wave::AnalogSquare;
 	default: // SINE
-		return Wave::SINE;
+		return Wave::Sine;
 	}
 }
 
 uint32_t initial_phase_for_zero(OscType type) {
-	return type == OscType::TRIANGLE ? 1073741824u : 0u;
+	return type == OscType::Triangle ? 1073741824u : 0u;
 }
 
 } // namespace deluge::synth::va_shape

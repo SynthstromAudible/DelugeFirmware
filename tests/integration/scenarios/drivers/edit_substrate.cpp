@@ -967,10 +967,10 @@ void testBlankDxSynth(deluge::edits::Context& ctx) {
 	static_cast<SoundInstrument*>(synth)->setupAsBlankSynth(&paramManager, true);
 	const deluge::instruments::classic::SoundState& state = sound.state();
 	const deluge::instruments::classic::DxPatchState* patch = deluge::instruments::classic::dx7_patch(state);
-	check(deluge::instruments::classic::synth_mode(state) == SynthMode::DX7 && patch != nullptr
+	check(deluge::instruments::classic::synth_mode(state) == SynthMode::Dx7 && patch != nullptr
 	          && patch->params == deluge::instruments::classic::kDx7InitVoice,
 	      "blank dx: its state is a DX7-mode sound on the init voice");
-	check(sound.getSynthMode() == SynthMode::DX7 && sound.dx7Patch.get() != nullptr,
+	check(sound.getSynthMode() == SynthMode::Dx7 && sound.dx7Patch.get() != nullptr,
 	      "blank dx: its runtime plays the DX7 engine");
 	deluge::bridge::hold_params(*synth, nullptr, &paramManager, true);
 	ctx.song.addOutput(synth);
@@ -1051,7 +1051,7 @@ void testKnobTargets(deluge::edits::Context& /*ctx*/) {
 		}
 	}
 	const deluge::modulation::KnobTarget cable = deluge::modulation::knobTargetOf(
-	    deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_FREQ, PatchSource::LFO_LOCAL_1));
+	    deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_FREQ, PatchSource::LfoLocal1));
 	check(deluge::bridge::knobOfControl(deluge::bridge::controlTargetOf(cable, params::Kind::UnpatchedSound),
 	                                    params::Kind::UnpatchedSound)
 	          == cable,

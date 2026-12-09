@@ -72,10 +72,10 @@ struct RangeState {
 
 /// @brief One of a sound's two sources.
 struct SourceState {
-	OscType osc_type{OscType::SQUARE};
+	OscType osc_type{OscType::Square};
 	int16_t transpose{0}; ///< semitones; non-sample types only
 	int8_t cents{0};      ///< non-sample types only
-	SampleRepeatMode repeat_mode{SampleRepeatMode::CUT};
+	SampleRepeatMode repeat_mode{SampleRepeatMode::Cut};
 	int8_t time_stretch_amount{0};
 	plugin::InterpolationMode interpolation_mode{plugin::InterpolationMode::Smooth};
 	bool pitch_and_speed_independent{false};
@@ -100,8 +100,8 @@ struct FlatSoundState {
 	plugin::VoicePriority voice_priority{plugin::VoicePriority::Medium};
 	uint8_t max_voice_count{8};
 	bool oscillator_sync{false};
-	PolyphonyMode polyphonic{PolyphonyMode::POLY};
-	SynthMode synth_mode{SynthMode::SUBTRACTIVE};
+	PolyphonyMode polyphonic{PolyphonyMode::Poly};
+	SynthMode synth_mode{SynthMode::Subtractive};
 	int16_t transpose{0}; ///< semitones
 	int8_t cents{0};      ///< master fine tune, −50..50
 	uint8_t num_unison{1};
@@ -112,7 +112,7 @@ struct FlatSoundState {
 	std::array<int8_t, 2> modulator_cents{};
 	std::array<uint32_t, 2> osc_retrigger_phase{kFreeRunningPhase, kFreeRunningPhase};
 	std::array<uint32_t, 2> modulator_retrigger_phase{}; ///< kFreeRunningPhase where a modulator runs free
-	std::array<LFOType, 4> lfo_wave_type{LFOType::TRIANGLE, LFOType::TRIANGLE, LFOType::TRIANGLE, LFOType::TRIANGLE};
+	std::array<LFOType, 4> lfo_wave_type{LFOType::Triangle, LFOType::Triangle, LFOType::Triangle, LFOType::Triangle};
 	std::array<plugin::SyncType, 4> lfo_sync_type{};
 	std::array<plugin::SyncLevel, 4> lfo_sync_level{};
 	std::array<synth::EnvelopeState, kNumEnvelopes> envelopes{}; ///< each envelope's mode, curve and follow input

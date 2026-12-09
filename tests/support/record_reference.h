@@ -198,7 +198,7 @@ inline std::string encode_text(const in::SoundState& state, int32_t magnitude) {
 inline std::string cables_text(const in::SoundState& state) {
 	std::string bits;
 	for (const bool drum : {false, true}) {
-		for (uint8_t s = 0; s < static_cast<uint8_t>(in::PatchSource::NONE); ++s) {
+		for (uint8_t s = 0; s < static_cast<uint8_t>(in::PatchSource::None); ++s) {
 			for (int32_t d = 0; d <= 255; ++d) {
 				bits += in::cable_allowed(static_cast<in::PatchSource>(s), plugin::ParamId{static_cast<uint8_t>(d)},
 				                          state, drum)
@@ -269,13 +269,13 @@ inline std::string change_to_text(const in::SoundState& state) {
 	const plugin::CodecContext context{.input_tick_magnitude = 1};
 	std::vector<in::SoundState> nexts;
 	for (const in::SynthMode mode :
-	     {in::SynthMode::SUBTRACTIVE, in::SynthMode::RINGMOD, in::SynthMode::FM, in::SynthMode::DX7}) {
+	     {in::SynthMode::Subtractive, in::SynthMode::Ringmod, in::SynthMode::Fm, in::SynthMode::Dx7}) {
 		nexts.push_back(in::switch_engine(state, mode));
 	}
 	for (const in::OscType type :
-	     {in::OscType::SAW, in::OscType::WAVETABLE, in::OscType::SAMPLE, in::OscType::INPUT_L}) {
+	     {in::OscType::Saw, in::OscType::Wavetable, in::OscType::Sample, in::OscType::InputL}) {
 		nexts.push_back(in::switch_source(state, in::SourceId::B, type, in::source_ranges(state, in::SourceId::B),
-		                                  in::source_type(state, in::SourceId::B) == in::OscType::WAVETABLE));
+		                                  in::source_type(state, in::SourceId::B) == in::OscType::Wavetable));
 	}
 	std::string text;
 	for (const in::SoundState& next : nexts) {
@@ -301,7 +301,7 @@ inline std::string change_to_text(const in::SoundState& state) {
 	answers.push_back({"sound", text_of(sound)});
 	answers.push_back({"readers", reference_detail::readers_text(sound)});
 	for (const in::SynthMode mode :
-	     {in::SynthMode::SUBTRACTIVE, in::SynthMode::RINGMOD, in::SynthMode::FM, in::SynthMode::DX7}) {
+	     {in::SynthMode::Subtractive, in::SynthMode::Ringmod, in::SynthMode::Fm, in::SynthMode::Dx7}) {
 		answers.push_back(
 		    {std::format("switch_engine {}", std::to_underlying(mode)), text_of(in::switch_engine(sound, mode))});
 	}
@@ -314,8 +314,8 @@ inline std::string change_to_text(const in::SoundState& state) {
 				                   text_of(in::switch_source(sound, id, type, ranges, wavetable))});
 			}
 		}
-		for (const in::SampleRepeatMode mode : {in::SampleRepeatMode::CUT, in::SampleRepeatMode::ONCE,
-		                                        in::SampleRepeatMode::LOOP, in::SampleRepeatMode::STRETCH}) {
+		for (const in::SampleRepeatMode mode : {in::SampleRepeatMode::Cut, in::SampleRepeatMode::Once,
+		                                        in::SampleRepeatMode::Loop, in::SampleRepeatMode::Stretch}) {
 			answers.push_back({std::format("with_loop_mode {} {}", in::slot_index(id), std::to_underlying(mode)),
 			                   text_of(in::with_loop_mode(sound, id, mode))});
 		}

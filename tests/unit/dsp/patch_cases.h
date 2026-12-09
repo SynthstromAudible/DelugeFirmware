@@ -84,7 +84,7 @@ inline PatchCase random_case(uint32_t seed) {
 		r.source = static_cast<PatchSource>(global ? below(kNumGlobalSources) : below(kNumPatchSources));
 		r.target = CableTarget::param(static_cast<uint8_t>(global ? params::FIRST_GLOBAL + below(kNumGlobalParams)
 		                                                          : below(regions::kVoiceRegionsEnd)));
-		r.polarity = below(2) == 0 ? CablePolarity::UNIPOLAR : CablePolarity::BIPOLAR;
+		r.polarity = below(2) == 0 ? CablePolarity::Unipolar : CablePolarity::Bipolar;
 		if (!has(r)) {
 			c.records.push_back(r);
 		}
@@ -100,7 +100,7 @@ inline PatchCase random_case(uint32_t seed) {
 		CableRecord r;
 		r.source = static_cast<PatchSource>(global ? below(kNumGlobalSources) : below(kNumPatchSources));
 		r.target = CableTarget::depth_of(modulated.target.param_index(), modulated.source);
-		r.polarity = below(2) == 0 ? CablePolarity::UNIPOLAR : CablePolarity::BIPOLAR;
+		r.polarity = below(2) == 0 ? CablePolarity::Unipolar : CablePolarity::Bipolar;
 		if (!has(r)) {
 			c.records.push_back(r);
 		}
@@ -112,7 +112,7 @@ inline PatchCase random_case(uint32_t seed) {
 		for (int32_t s = 0; s < kNumPatchSources; ++s) {
 			const auto v = static_cast<int32_t>(rng.next());
 			block[s] =
-			    static_cast<PatchSource>(s) == PatchSource::AFTERTOUCH ? (v & std::numeric_limits<int32_t>::max()) : v;
+			    static_cast<PatchSource>(s) == PatchSource::Aftertouch ? (v & std::numeric_limits<int32_t>::max()) : v;
 		}
 	}
 	for (int32_t& p : c.presets) {

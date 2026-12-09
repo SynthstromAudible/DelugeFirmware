@@ -87,7 +87,7 @@ bool Dx7Engine::note_on(const EngineNote& note) {
 	    .velocity = note.velocity,
 	    .priority_rating = note.priority_rating,
 	    .dx_patch = dx7.patch,
-	    .osc_type = OscType::DX7,
+	    .osc_type = OscType::Dx7,
 	};
 	for (int32_t u = 0; u < count; u++) {
 		if (parts_[u].active && !parts_[u].dx7.note_on(source_note)) [[unlikely]] {
@@ -161,7 +161,7 @@ EngineRenderResult Dx7Engine::render(const EngineBlock& block) {
 			    .sample = {},
 			    .input = {},
 			};
-			if (part.dx7.render(source_block) == SourceRenderResult::UNASSIGN) {
+			if (part.dx7.render(source_block) == SourceRenderResult::Unassign) {
 				part_ended = true;
 				part.active = false;
 				part.dx7.unassign(false);

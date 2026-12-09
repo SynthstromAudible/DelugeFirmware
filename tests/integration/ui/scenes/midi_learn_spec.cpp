@@ -504,7 +504,7 @@ std::optional<int32_t> recorded_velocity_cable(::Song& song, deluge::project::Ow
 	deluge::synth::CableTarget volume = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_VOLUME);
 	const deluge::project::ParamAddress cable{.owner = owner,
 	                                          .space = deluge::project::ParamSpace::ENGINE,
-	                                          .id = deluge::bridge::cable_depth(PatchSource::VELOCITY, volume),
+	                                          .id = deluge::bridge::cable_depth(PatchSource::Velocity, volume),
 	                                          .clip_id = clip};
 	const deluge::project::DocAutoParam* doc = song.project.resolveParam(cable);
 	return doc != nullptr ? std::optional<int32_t>{doc->current_value} : std::nullopt;

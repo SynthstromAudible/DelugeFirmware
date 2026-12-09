@@ -43,7 +43,7 @@ constexpr RGB kUndrawn{1, 2, 3};
 
 /// The vibrato shortcut's cable, in the view's numbering: its descriptor word.
 constexpr int32_t kVibratoCable =
-    static_cast<int32_t>(CableTarget::depth_of(params::LOCAL_PITCH_ADJUST, PatchSource::LFO_GLOBAL_1).word);
+    static_cast<int32_t>(CableTarget::depth_of(params::LOCAL_PITCH_ADJUST, PatchSource::LfoGlobal1).word);
 
 bool cable_exists(InstrumentClip* clip, PatchSource source, uint8_t param) {
 	PatchCableSet* set = clip->paramManager.getPatchCableSetAllowJibberish();
@@ -51,11 +51,11 @@ bool cable_exists(InstrumentClip* clip, PatchSource source, uint8_t param) {
 }
 
 bool vibrato_exists(InstrumentClip* clip) {
-	return cable_exists(clip, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST);
+	return cable_exists(clip, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
 }
 
 bool sidechain_volume_exists(InstrumentClip* clip) {
-	return cable_exists(clip, PatchSource::SIDECHAIN, params::GLOBAL_VOLUME_POST_REVERB_SEND);
+	return cable_exists(clip, PatchSource::Sidechain, params::GLOBAL_VOLUME_POST_REVERB_SEND);
 }
 
 /// Render the main pads into @p image, every cell first set to `kUndrawn`.
@@ -80,7 +80,7 @@ void on_overview(InstrumentClip* clip) {
 void on_vibrato(InstrumentClip* clip) {
 	on_overview(clip);
 	clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PatchCable, kVibratoCable);
-	clip->lastSelectedPatchSource = PatchSource::LFO_GLOBAL_1;
+	clip->lastSelectedPatchSource = PatchSource::LfoGlobal1;
 }
 
 } // namespace

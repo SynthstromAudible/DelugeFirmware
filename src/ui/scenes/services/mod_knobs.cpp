@@ -338,8 +338,8 @@ void ModKnobs::turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms,
 
 void ModKnobs::show_popup(const ModTurn& turn, uint32_t now_ms, KnobPresentation& out) {
 	// The two patch sources, then the popup itself.
-	PatchSource source1 = PatchSource::NONE;
-	PatchSource source2 = PatchSource::NONE;
+	PatchSource source1 = PatchSource::None;
+	PatchSource source2 = PatchSource::None;
 	if (bind::is_cable(turn.param)) {
 		const deluge::synth::CableTarget descriptor{deluge::instruments::classic::cable_word_of(turn.param.target.id)};
 		source1 = descriptor.bottom_source();

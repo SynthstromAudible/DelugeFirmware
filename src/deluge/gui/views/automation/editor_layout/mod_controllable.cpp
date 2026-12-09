@@ -359,7 +359,7 @@ void AutomationEditorLayoutModControllable::getAutomationParameterName(Clip* cli
 	if (getOnArrangerView() || outputType != OutputType::MIDI_OUT) {
 		params::Kind lastSelectedParamKind = params::Kind::None;
 		int32_t lastSelectedParamID = params::kNoParamID;
-		PatchSource lastSelectedPatchSource = PatchSource::NONE;
+		PatchSource lastSelectedPatchSource = PatchSource::None;
 		if (getOnArrangerView()) {
 			lastSelectedParamKind = runtimePairOf(currentSong->selectedParam).kind;
 			lastSelectedParamID = runtimePairOf(currentSong->selectedParam).index;
@@ -372,7 +372,7 @@ void AutomationEditorLayoutModControllable::getAutomationParameterName(Clip* cli
 		if (lastSelectedParamKind == params::Kind::PatchCable) {
 			// a range cable (onto another cable's depth) also names the source of the innermost cable, the one
 			// onto the param
-			PatchSource source2 = PatchSource::NONE;
+			PatchSource source2 = PatchSource::None;
 			std::optional<deluge::project::ParamTarget> cable = deluge::bridge::targetOf(
 			    deluge::bridge::OwnerPlugin::INSTRUMENT, params::Kind::PatchCable, lastSelectedParamID);
 			if (cable) {
@@ -391,7 +391,7 @@ void AutomationEditorLayoutModControllable::getAutomationParameterName(Clip* cli
 
 			parameterName.append(" -> ");
 
-			if (source2 != PatchSource::NONE) {
+			if (source2 != PatchSource::None) {
 				parameterName.append(sourceToStringShort(source2));
 				parameterName.append(" -> ");
 			}

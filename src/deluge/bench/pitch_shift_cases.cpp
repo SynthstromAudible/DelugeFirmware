@@ -162,11 +162,11 @@ public:
 		// Placed in the storage above, destroyed by drop_input
 		if (stereo) {
 			stereo_input_storage.fill(0);
-			stereo_ = new (stereo_input_storage.data()) synth::StereoLiveInput(synth::InputChannel::STEREO); // NOLINT
+			stereo_ = new (stereo_input_storage.data()) synth::StereoLiveInput(synth::InputChannel::Stereo); // NOLINT
 		}
 		else {
 			mono_input_storage.fill(0);
-			mono_ = new (mono_input_storage.data()) synth::MonoLiveInput(synth::InputChannel::LEFT); // NOLINT
+			mono_ = new (mono_input_storage.data()) synth::MonoLiveInput(synth::InputChannel::Left); // NOLINT
 		}
 	}
 	void advance(std::size_t n) { time_ += static_cast<uint32_t>(n); }
@@ -257,7 +257,7 @@ void PitchShiftCase::setup(std::size_t /*n*/) {
 		         : static_cast<int32_t>(f * 0x0100'0000U);
 	}
 	rig.port.make_input(config_.stereo);
-	const auto channel = config_.stereo ? synth::InputChannel::STEREO : synth::InputChannel::LEFT;
+	const auto channel = config_.stereo ? synth::InputChannel::Stereo : synth::InputChannel::Left;
 	rig.shifter.destroy();
 	std::ignore = rig.shifter.create(channel, config_.phase_increment);
 	rig.noise.seed(0x1234'5678);

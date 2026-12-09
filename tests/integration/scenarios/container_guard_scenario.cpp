@@ -852,7 +852,7 @@ bool setupLeg() {
 			return false;
 		}
 		const deluge::serialization::Value choke = deluge::serialization::Value::makeScalar(
-		    std::string(deluge::instruments::classic::to_string(PolyphonyMode::CHOKE)));
+		    std::string(deluge::instruments::classic::to_string(PolyphonyMode::Choke)));
 		deluge::edits::settingFor(*static_cast<SoundDrum*>(g_kit->drum_at(0)), "polyphonic", choke);
 		deluge::edits::settingFor(*second, "polyphonic", choke);
 		// Saws, which sound until something ends them: a choke is what ends one
@@ -866,7 +866,7 @@ bool setupLeg() {
 		// MONO: a second note re-triggers the voice the render is already playing.
 		deluge::edits::settingFor(*static_cast<SoundInstrument*>(g_clip->output), "polyphonic",
 		                          deluge::serialization::Value::makeScalar(
-		                              std::string(deluge::instruments::classic::to_string(PolyphonyMode::MONO))));
+		                              std::string(deluge::instruments::classic::to_string(PolyphonyMode::Mono))));
 		auditionSynth(kRowNote);
 		return true;
 	case Leg::VoiceKill:
@@ -878,8 +878,8 @@ bool setupLeg() {
 		auto* synth = static_cast<SoundInstrument*>(g_clip->output);
 		deluge::edits::settingFor(*synth, "mode",
 		                          deluge::serialization::Value::makeScalar(
-		                              std::string(deluge::instruments::classic::to_string(SynthMode::RINGMOD))));
-		deluge::test::setOscType(*synth, 0, OscType::WAVETABLE);
+		                              std::string(deluge::instruments::classic::to_string(SynthMode::Ringmod))));
+		deluge::test::setOscType(*synth, 0, OscType::Wavetable);
 		return true;
 	}
 	case Leg::VoiceMultiRange: {
@@ -1041,9 +1041,9 @@ void editLeg() {
 		    deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		deluge::edits::EditCable add = deluge::edits::EditCable::add(
-		    three, {PatchSource::ENVELOPE_1, pitch, deluge::synth::CablePolarity::BIPOLAR});
+		    three, {PatchSource::Envelope1, pitch, deluge::synth::CablePolarity::Bipolar});
 		const std::optional<size_t> c = deluge::edits::apply(ctx, add) == Error::NONE
-		                                    ? cables->records().find(PatchSource::ENVELOPE_1, pitch)
+		                                    ? cables->records().find(PatchSource::Envelope1, pitch)
 		                                    : std::nullopt;
 		if (!c.has_value() || cables->numPatchCables != before + 1) {
 			setupFailed("the patch cable was not added");
@@ -1145,11 +1145,11 @@ void editLeg() {
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		const auto add = [&](PatchSource source) -> std::optional<size_t> {
 			deluge::edits::EditCable edit =
-			    deluge::edits::EditCable::add(three, {source, pitch, deluge::synth::CablePolarity::BIPOLAR});
+			    deluge::edits::EditCable::add(three, {source, pitch, deluge::synth::CablePolarity::Bipolar});
 			return deluge::edits::apply(ctx, edit) == Error::NONE ? cables->records().find(source, pitch)
 			                                                      : std::nullopt;
 		};
-		const std::optional<size_t> first = add(PatchSource::ENVELOPE_1);
+		const std::optional<size_t> first = add(PatchSource::Envelope1);
 		if (!first.has_value()) {
 			setupFailed("the first cable was not added");
 			break;
@@ -1163,7 +1163,7 @@ void editLeg() {
 		    deluge::project::OwnerId::instrument(synth->id().value_or(0)), g_clip->id());
 		const bool resident = store != nullptr && cables->depthsRelocated();
 		g_step = "addSecondCable";
-		const std::optional<size_t> second = add(PatchSource::ENVELOPE_2);
+		const std::optional<size_t> second = add(PatchSource::Envelope2);
 		if (!second.has_value()) {
 			setupFailed("the second cable was not added");
 			break;
@@ -1388,7 +1388,7 @@ void editLeg() {
 		// The oscillator-type menu's shape (gui/menu_item/osc/type.h): end the voices, then change the type.
 		auto* synth = static_cast<SoundInstrument*>(g_clip->output);
 		synth->killAllVoices();
-		deluge::test::setOscType(*synth, 0, OscType::SQUARE);
+		deluge::test::setOscType(*synth, 0, OscType::Square);
 		break;
 	}
 	case Leg::VoiceFail: {

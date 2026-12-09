@@ -57,9 +57,9 @@ static_assert(!has_finished<ShaperStage> && !has_release<ShaperStage>);
 namespace {
 
 constexpr std::size_t kBlock = 128;
-constexpr std::array<ShaperKind, 7> kKinds{ShaperKind::NONE,      ShaperKind::FOLD,  ShaperKind::FOLD_2,
-                                           ShaperKind::PARABOLIC, ShaperKind::TABLE, ShaperKind::CRUSH,
-                                           ShaperKind::DRIVE};
+constexpr std::array<ShaperKind, 7> kKinds{ShaperKind::None,      ShaperKind::Fold,  ShaperKind::Fold2,
+                                           ShaperKind::Parabolic, ShaperKind::Table, ShaperKind::Crush,
+                                           ShaperKind::Drive};
 
 [[nodiscard]] std::vector<f32> noise(std::size_t n, uint32_t seed, f32 scale = 1.f) {
 	std::mt19937 rng{seed};
@@ -134,24 +134,24 @@ describe shaper_stage_spec_body("ShaperStage", ${
 	});
 
 	it("is the input in NONE at any amount", _ {
-		expect(through_stage(ShaperKind::NONE, 1.f, in)).to_equal(in);
-		expect(through_stage(ShaperKind::NONE, 0.4f, in)).to_equal(in);
+		expect(through_stage(ShaperKind::None, 1.f, in)).to_equal(in);
+		expect(through_stage(ShaperKind::None, 0.4f, in)).to_equal(in);
 	});
 
 	it("at amount 1 is its kernel at full depth, fully wet", _ {
 		using dsp::fp::Folder;
-		to_be_at_most(expect(settled_error(through_stage(ShaperKind::FOLD, 1.f, in),
+		to_be_at_most(expect(settled_error(through_stage(ShaperKind::Fold, 1.f, in),
 		                                   through_mono<Folder>({.gain = 0.5f, .mode = Folder::Mode::FOLD}, in))), 1e-6f);
-		to_be_at_most(expect(settled_error(through_stage(ShaperKind::FOLD_2, 1.f, in),
+		to_be_at_most(expect(settled_error(through_stage(ShaperKind::Fold2, 1.f, in),
 		                                   through_mono<Folder>({.gain = 0.5f, .mode = Folder::Mode::FOLD_2}, in))), 1e-6f);
-		to_be_at_most(expect(settled_error(through_stage(ShaperKind::PARABOLIC, 1.f, in),
+		to_be_at_most(expect(settled_error(through_stage(ShaperKind::Parabolic, 1.f, in),
 		                                   through_mono<Folder>({.mode = Folder::Mode::PARABOLIC, .amount = 0.5f}, in))),
 		              1e-6f);
-		to_be_at_most(expect(settled_error(through_stage(ShaperKind::TABLE, 1.f, in),
+		to_be_at_most(expect(settled_error(through_stage(ShaperKind::Table, 1.f, in),
 		                                   through_mono<dsp::fp::TableShaper>({.shape = 1.f}, in))), 1e-6f);
-		to_be_at_most(expect(settled_error(through_stage(ShaperKind::CRUSH, 1.f, in),
+		to_be_at_most(expect(settled_error(through_stage(ShaperKind::Crush, 1.f, in),
 		                                   through_mono<dsp::fp::BitCrush>({.levels = 6.f}, in))), 1e-6f);
-		to_be_at_most(expect(settled_error(through_stage(ShaperKind::DRIVE, 1.f, in),
+		to_be_at_most(expect(settled_error(through_stage(ShaperKind::Drive, 1.f, in),
 		                                   through_mono<dsp::fp::ClipDrive>({.drive = 1.f}, in))), 1e-6f);
 	});
 

@@ -2664,7 +2664,7 @@ enum class WfmRecipe : uint8_t {
 /// @brief One wfm case: a recipe under a schedule.
 struct WfmConfig {
 	WfmRecipe recipe = WfmRecipe::ADDITIVE;
-	synth::fp::Schedule schedule = synth::fp::Schedule::SPLIT;
+	synth::fp::Schedule schedule = synth::fp::Schedule::Split;
 };
 
 /// @brief The Wavetable FM stage (synth::fp::WfmStage) over N parts, a block at a time.
@@ -3064,8 +3064,8 @@ enum class CaseList : uint8_t {
 	/// the feedback chain's two cases from the chain list, as in the delay list.
 	MACRO,
 	/// The calibration loop, the warp voice's PLAIN sound through the pool at 1, 2 and 4 parts on today's chain
-	/// (fp_pool_warp_N) and on the tone chain per tone: NONE and SVF_AMP, the LPG followed and struck, each shaper kind
-	/// on SVF_AMP; then the feedback chain's two cases from the chain list.
+	/// (fp_pool_warp_N) and on the tone chain per tone: None and SvfAmp, the LPG followed and struck, each shaper kind
+	/// on SvfAmp; then the feedback chain's two cases from the chain list.
 	FLOAT_POOL_STAGES,
 	/// The calibration loop, the layered drum's kernels: the input comb, the saturating loop and the bore in Mono and
 	/// Poly at 4, the through-zero FM carrier (sine, saw) in Mono and Poly at 4, the random slope, the Chamberlin

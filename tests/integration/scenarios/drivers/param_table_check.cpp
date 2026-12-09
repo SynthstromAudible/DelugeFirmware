@@ -257,7 +257,7 @@ struct Checker {
 /// The instrument's cable words against the runtime's: each source's name, and every packed cable word the runtime
 /// can form (a param with one, two or three sources) round-tripping through its depth id.
 void checkCables(Checker& check) {
-	for (uint8_t s = 0; s <= static_cast<uint8_t>(PatchSource::NONE); ++s) {
+	for (uint8_t s = 0; s <= static_cast<uint8_t>(PatchSource::None); ++s) {
 		std::string_view ours =
 		    deluge::instruments::classic::to_string(static_cast<deluge::instruments::classic::PatchSource>(s));
 		std::string_view runtime = sourceToString(static_cast<PatchSource>(s));

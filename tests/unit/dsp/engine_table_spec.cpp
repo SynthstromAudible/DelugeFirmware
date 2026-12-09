@@ -34,7 +34,7 @@ using deluge::instruments::classic::to_string;
 
 namespace {
 
-constexpr std::array kModes{SynthMode::SUBTRACTIVE, SynthMode::FM, SynthMode::RINGMOD, SynthMode::DX7};
+constexpr std::array kModes{SynthMode::Subtractive, SynthMode::Fm, SynthMode::Ringmod, SynthMode::Dx7};
 /// A value no row names.
 constexpr auto kUnnamedMode = static_cast<SynthMode>(200);
 
@@ -65,17 +65,17 @@ describe engine_table_spec_body("the engine table", ${
 	});
 
 	it("reads a state's mode from its row", _{
-		expect(mode_of(SubtractiveState{})).to_equal(SynthMode::SUBTRACTIVE);
-		expect(mode_of(RingModState{})).to_equal(SynthMode::RINGMOD);
-		expect(mode_of(FmState{})).to_equal(SynthMode::FM);
-		expect(mode_of(Dx7State{})).to_equal(SynthMode::DX7);
+		expect(mode_of(SubtractiveState{})).to_equal(SynthMode::Subtractive);
+		expect(mode_of(RingModState{})).to_equal(SynthMode::Ringmod);
+		expect(mode_of(FmState{})).to_equal(SynthMode::Fm);
+		expect(mode_of(Dx7State{})).to_equal(SynthMode::Dx7);
 	});
 
 	it("plays the oscillator slots in subtractive and ring-mod only", _{
-		expect(holds_oscillators(SynthMode::SUBTRACTIVE)).to_equal(true);
-		expect(holds_oscillators(SynthMode::RINGMOD)).to_equal(true);
-		expect(holds_oscillators(SynthMode::FM)).to_equal(false);
-		expect(holds_oscillators(SynthMode::DX7)).to_equal(false);
+		expect(holds_oscillators(SynthMode::Subtractive)).to_equal(true);
+		expect(holds_oscillators(SynthMode::Ringmod)).to_equal(true);
+		expect(holds_oscillators(SynthMode::Fm)).to_equal(false);
+		expect(holds_oscillators(SynthMode::Dx7)).to_equal(false);
 		expect(holds_oscillators(kUnnamedMode)).to_equal(false);
 	});
 
@@ -93,15 +93,14 @@ describe engine_table_spec_body("the engine table", ${
 	});
 
 	it("plays two slots as the mode's engine, and as subtractive where the mode keeps none", _{
-		expect(dual_state_for(SynthMode::RINGMOD, a_dual()) == EngineState{RingModState{.oscillators = a_dual()}})
-		    .to_equal(true);
-		expect(dual_state_for(SynthMode::SUBTRACTIVE, a_dual())
-		       == EngineState{SubtractiveState{.oscillators = a_dual()}})
-		    .to_equal(true);
-		expect(dual_state_for(SynthMode::FM, a_dual()) == EngineState{SubtractiveState{.oscillators = a_dual()}})
-		    .to_equal(true);
-		expect(dual_state_for(SynthMode::DX7, a_dual()) == EngineState{SubtractiveState{.oscillators = a_dual()}})
-		    .to_equal(true);
+		expect(dual_state_for(SynthMode::Ringmod, a_dual()))
+		    .to_equal(EngineState{RingModState{.oscillators = a_dual()}});
+		expect(dual_state_for(SynthMode::Subtractive, a_dual()))
+		    .to_equal(EngineState{SubtractiveState{.oscillators = a_dual()}});
+		expect(dual_state_for(SynthMode::Fm, a_dual()))
+		    .to_equal(EngineState{SubtractiveState{.oscillators = a_dual()}});
+		expect(dual_state_for(SynthMode::Dx7, a_dual()))
+		    .to_equal(EngineState{SubtractiveState{.oscillators = a_dual()}});
 		expect(dual_state_for(kUnnamedMode, a_dual()) == EngineState{SubtractiveState{.oscillators = a_dual()}})
 		    .to_equal(true);
 	});
@@ -116,7 +115,7 @@ describe engine_table_spec_body("the engine table", ${
 				expect(&set.for_mode(kModes[a]) != &set.for_mode(kModes[b])).to_equal(true);
 			}
 		}
-		expect(&set.for_mode(SynthMode::FM) == static_cast<Engine*>(&set.fm())).to_equal(true);
+		expect(&set.for_mode(SynthMode::Fm)).to_equal(static_cast<Engine*>(&set.fm()));
 		expect(&set.for_mode(kUnnamedMode) == static_cast<Engine*>(&set.of<SubtractiveRow>())).to_equal(true);
 	});
 

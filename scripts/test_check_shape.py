@@ -266,6 +266,27 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertNotIn("inner", self.baseline.read_text())
 
+    def mark_lib_directory_clean(self) -> None:
+        table = self.repo.root / "scripts" / "layers.toml"
+        table.write_text(
+            table.read_text().replace(
+                'target = "src/lib"', 'target = "src/lib"\nclean = true'
+            )
+        )
+
+    def test_a_clean_directorys_file_allows_none_whatever_its_rows(self):
+        self.mark_lib_directory_clean()
+        self.baseline.write_text(f"# header\nsrc/lib/a.h\t{NAMING}\t1\n")
+        self.assertEqual(
+            self.run_main("src/lib/a.h", findings=[f("src/lib/a.h", NAMING)]), 1
+        )
+
+    def test_update_refuses_a_row_in_a_clean_directory(self):
+        self.mark_lib_directory_clean()
+        self.baseline.write_text(f"# header\nsrc/lib/a.h\t{NAMING}\t1\n")
+        rc = self.run_main("--all", "--update", findings=[f("src/lib/a.h", NAMING)])
+        self.assertEqual(rc, 1)
+
     def test_update_needs_all(self):
         self.assertEqual(self.run_main("src/lib/a.h", "--update"), 2)
 

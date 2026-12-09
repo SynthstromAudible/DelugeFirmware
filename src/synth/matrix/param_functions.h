@@ -27,5 +27,5 @@
 /// @param combination The combination.
 /// @param p The patched param.
 /// @return The final value, as the param's word.
-int32_t getFinalParameterValueExpWithDumbEnvelopeHack(deluge::dsp::Q<31> neutral, deluge::dsp::Q<29> combination,
-                                                      int32_t p);
+int32_t final_parameter_value_exp_with_dumb_envelope_hack(deluge::dsp::Q<31> neutral, deluge::dsp::Q<29> combination,
+                                                          int32_t p);

@@ -369,7 +369,7 @@ struct FakeMarkerRig {
 	      shell(fake, deluge_profile(), reg, deluge::ui::shell::Services{}, ShellConfig{}) {
 		using deluge::instruments::classic::SourceId;
 		const deluge::instruments::classic::SoundState sample = deluge::test::with_kind(
-		    deluge::instruments::classic::SoundState{}, SourceId::A, deluge::instruments::classic::OscType::SAMPLE);
+		    deluge::instruments::classic::SoundState{}, SourceId::A, deluge::instruments::classic::OscType::Sample);
 		fakes.hold_synth(deluge::instruments::classic::with_ranges(
 		    sample, SourceId::A,
 		    {deluge::synth::SourceRange{.top_note = deluge::instruments::classic::kOpenTopNote,

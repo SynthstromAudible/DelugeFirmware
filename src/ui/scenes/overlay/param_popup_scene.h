@@ -118,8 +118,8 @@ struct ShownPopup {
 	/// display needs to tell a later draw of the same param and value from a change.
 	deluge::project::PluginParam param{};
 	int32_t display_value{0};
-	deluge::synth::PatchSource source1{deluge::synth::PatchSource::NONE};
-	deluge::synth::PatchSource source2{deluge::synth::PatchSource::NONE};
+	deluge::synth::PatchSource source1{deluge::synth::PatchSource::None};
+	deluge::synth::PatchSource source2{deluge::synth::PatchSource::None};
 };
 
 /// @brief The mod-encoder value popup. One instance for the whole application (`registry.h`).
@@ -133,7 +133,7 @@ public:
 	/// @param param_id The param id within @p kind.
 	/// @param knob_pos The raw knob position (legacy's pre-offset `newKnobPos`).
 	/// @param source1  The first patch source, for `Kind::PatchCable`.
-	/// @param source2  The second patch source (a double patch cable), or `PatchSource::NONE`.
+	/// @param source2  The second patch source (a double patch cable), or `PatchSource::None`.
 	/// @param now_ms   The tick's wall clock, exactly as `UiContext::now_ms` reaches `handle()`.
 	/// @param context  The model context legacy reads off `View` and the current output; see
 	///                 `PopupContext` and the class doc. Defaulted to "none", which reproduces the
@@ -230,14 +230,14 @@ private:
 	// `gui/views/view.cpp`).
 	std::optional<deluge::project::PluginParam> last_param_{};
 	int32_t last_display_value_ = INT32_MIN;
-	deluge::synth::PatchSource last_source1_ = deluge::synth::PatchSource::NONE;
-	deluge::synth::PatchSource last_source2_ = deluge::synth::PatchSource::NONE;
+	deluge::synth::PatchSource last_source1_ = deluge::synth::PatchSource::None;
+	deluge::synth::PatchSource last_source2_ = deluge::synth::PatchSource::None;
 
 	// `display_owner_*`/`display_ownership_start_time`/`last_display_update_time`/
 	// `last_actual_display_time`: the arbitration ("juggling ball") statics (`View::displayModEncoderValuePopup`).
 	std::optional<deluge::project::PluginParam> display_owner_param_{};
-	deluge::synth::PatchSource display_owner_source1_ = deluge::synth::PatchSource::NONE;
-	deluge::synth::PatchSource display_owner_source2_ = deluge::synth::PatchSource::NONE;
+	deluge::synth::PatchSource display_owner_source1_ = deluge::synth::PatchSource::None;
+	deluge::synth::PatchSource display_owner_source2_ = deluge::synth::PatchSource::None;
 	uint32_t display_ownership_start_ms_ = 0;
 	uint32_t last_display_update_ms_ = 0;
 	uint32_t last_actual_display_ms_ = 0;
@@ -246,8 +246,8 @@ private:
 	bool has_pending_ = false;
 	deluge::project::PluginParam pending_param_{};
 	int32_t pending_knob_pos_ = 0;
-	deluge::synth::PatchSource pending_source1_ = deluge::synth::PatchSource::NONE;
-	deluge::synth::PatchSource pending_source2_ = deluge::synth::PatchSource::NONE;
+	deluge::synth::PatchSource pending_source1_ = deluge::synth::PatchSource::None;
+	deluge::synth::PatchSource pending_source2_ = deluge::synth::PatchSource::None;
 	/// Cached alongside the rest of the deferred call: legacy's pending replay re-reads the same
 	/// `View` state the original call did, so the port must replay the same context too.
 	PopupContext pending_context_{};

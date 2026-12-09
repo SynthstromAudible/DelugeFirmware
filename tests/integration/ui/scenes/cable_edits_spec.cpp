@@ -102,7 +102,7 @@ Polarity other_than(Polarity polarity) {
 describe cable_edits("a patch cable set by its address", ${
 	it("creates a missing cable with the polarity asked, then sets its strength", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		const PatchSource source = PatchSource::ENVELOPE_1;
+		const PatchSource source = PatchSource::Envelope1;
 		const Polarity asked = other_than(PatchCable::getDefaultPolarity(source));
 		const ParamAddress address = cable(f, source, params::LOCAL_LPF_RESONANCE);
 		deluge::edits::SetPatchCable edit{address, 0x12345678, asked};
@@ -123,12 +123,12 @@ describe cable_edits("a patch cable set by its address", ${
 
 	it("sets an existing cable's strength without touching its polarity", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		const ParamAddress address = cable(f, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST);
+		const ParamAddress address = cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
 		deluge::edits::SetPatchCable first{address, 0x01000000, Polarity::Bipolar};
 		expect(apply(f, first)).to_equal(Error::NONE);
 		deluge::edits::SetPatchCable second{address, 0x02000000, Polarity::Unipolar};
 		expect(apply(f, second)).to_equal(Error::NONE);
-		PatchCable* existing = engine_cable(f, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST);
+		PatchCable* existing = engine_cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
 		expect(existing).not_().to_be_null();
 		if (existing != nullptr) {
 			expect(existing->polarity).to_equal(Polarity::Bipolar);
@@ -138,23 +138,23 @@ describe cable_edits("a patch cable set by its address", ${
 
 	it("refuses a cable on a full set, leaving the set as it was", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		for (const PatchSource source : {PatchSource::RANDOM, PatchSource::VELOCITY, PatchSource::NOTE}) {
+		for (const PatchSource source : {PatchSource::Random, PatchSource::Velocity, PatchSource::Note}) {
 			for (int32_t p = 0; cables_of(f).numPatchCables < kMaxNumPatchCables && p < params::kNumParams; ++p) {
 				deluge::edits::SetPatchCable fill{cable(f, source, p), 0, Polarity::Unipolar};
 				(void)apply(f, fill);
 			}
 		}
 		expect(cables_of(f).numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
-		deluge::edits::SetPatchCable one_more{cable(f, PatchSource::AFTERTOUCH, params::LOCAL_LPF_FREQ), 0x01000000,
+		deluge::edits::SetPatchCable one_more{cable(f, PatchSource::Aftertouch, params::LOCAL_LPF_FREQ), 0x01000000,
 		                                      Polarity::Unipolar};
 		expect(apply(f, one_more)).to_equal(Error::UNSPECIFIED);
 		expect(cables_of(f).numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
-		expect(engine_cable(f, PatchSource::AFTERTOUCH, params::LOCAL_LPF_FREQ)).to_be_null();
+		expect(engine_cable(f, PatchSource::Aftertouch, params::LOCAL_LPF_FREQ)).to_be_null();
 	});
 
 	it("is one undo step for a strength write, which restores the strength", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		const ParamAddress address = cable(f, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST);
+		const ParamAddress address = cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
 		deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::Bipolar};
 		expect(apply(f, made)).to_equal(Error::NONE);
 		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
@@ -167,7 +167,7 @@ describe cable_edits("a patch cable set by its address", ${
 			expect(action->nextAction).to_be_null();
 		}
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
-		expect(cableValueForTest(cables_of(f), *engine_cable(f, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST)))
+		expect(cableValueForTest(cables_of(f), *engine_cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST)))
 		    .to_equal(0x01000000);
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
@@ -175,7 +175,7 @@ describe cable_edits("a patch cable set by its address", ${
 
 	it("flips an existing cable's polarity in the engine and the record, as an undo step", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		const ParamAddress address = cable(f, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST);
+		const ParamAddress address = cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
 		deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::Bipolar};
 		expect(apply(f, made)).to_equal(Error::NONE);
 		changeRootUI(&sessionView);
@@ -183,9 +183,9 @@ describe cable_edits("a patch cable set by its address", ${
 		deluge::edits::SetCablePolarity flip{address, Polarity::Unipolar};
 		expect(apply(f, flip)).to_equal(Error::NONE);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
-		expect(engine_cable(f, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST)->polarity)
+		expect(engine_cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST)->polarity)
 		    .to_equal(Polarity::Unipolar);
-		const std::optional<Recorded> entry = recorded(f, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST);
+		const std::optional<Recorded> entry = recorded(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
 		expect(entry.has_value()).to_be_true();
 		if (entry) {
 			expect(entry->polarity).to_equal(Polarity::Unipolar);
@@ -201,14 +201,14 @@ describe cable_edits("a patch cable set by its address", ${
 		    memory, f.song, f.clip, 0, nullptr, static_cast<SoundInstrument*>(f.instrument), &f.clip->paramManager);
 		ParamCollectionSummary* summary = f.clip->paramManager.getPatchCableSetSummary();
 		ModelStackWithParamId* with_id = stack->addParamCollectionSummary(summary)->addParamId(
-		    PatchCableSet::getParamId(just(params::LOCAL_PITCH_ADJUST), PatchSource::LFO_GLOBAL_1));
+		    PatchCableSet::getParamId(just(params::LOCAL_PITCH_ADJUST), PatchSource::LfoGlobal1));
 		expect(summary->paramCollection->getAutoParamFromId(with_id, true)->autoParam).not_().to_be_null();
-		const ParamAddress address = cable(f, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST);
+		const ParamAddress address = cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
 		const Polarity flipped =
-		    other_than(engine_cable(f, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST)->polarity);
+		    other_than(engine_cable(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST)->polarity);
 		deluge::edits::SetCablePolarity flip{address, flipped};
 		expect(apply(f, flip)).to_equal(Error::NONE);
-		const std::optional<Recorded> entry = recorded(f, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST);
+		const std::optional<Recorded> entry = recorded(f, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
 		expect(entry.has_value()).to_be_true();
 		if (entry) {
 			expect(entry->polarity).to_equal(flipped);
@@ -217,16 +217,16 @@ describe cable_edits("a patch cable set by its address", ${
 
 	it("refuses a polarity change on a cable that does not exist", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		deluge::edits::SetCablePolarity flip{cable(f, PatchSource::LFO_GLOBAL_2, params::LOCAL_OSC_A_VOLUME),
+		deluge::edits::SetCablePolarity flip{cable(f, PatchSource::LfoGlobal2, params::LOCAL_OSC_A_VOLUME),
 		                                     Polarity::Unipolar};
 		expect(apply(f, flip)).to_equal(Error::UNSPECIFIED);
-		expect(engine_cable(f, PatchSource::LFO_GLOBAL_2, params::LOCAL_OSC_A_VOLUME)).to_be_null();
+		expect(engine_cable(f, PatchSource::LfoGlobal2, params::LOCAL_OSC_A_VOLUME)).to_be_null();
 	});
 
 	it("raises the reverb's recompute after a write to the sidechain-to-reverb cable", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = false;
-		deluge::edits::SetPatchCable send{cable(f, PatchSource::SIDECHAIN, params::GLOBAL_VOLUME_POST_REVERB_SEND),
+		deluge::edits::SetPatchCable send{cable(f, PatchSource::Sidechain, params::GLOBAL_VOLUME_POST_REVERB_SEND),
 		                                  0x01000000, Polarity::Unipolar};
 		expect(apply(f, send)).to_equal(Error::NONE);
 		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();

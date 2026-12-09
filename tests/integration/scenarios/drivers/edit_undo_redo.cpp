@@ -730,7 +730,7 @@ void cableTarget(Song* song) {
 		actionLogger.firstAction[AFTER] = nullptr;
 	};
 	const deluge::synth::CableTarget cutoff = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
-	if (cables.records().find(PatchSource::RANDOM, cutoff).has_value()) {
+	if (cables.records().find(PatchSource::Random, cutoff).has_value()) {
 		return; // the script needs RANDOM -> cutoff absent to start
 	}
 
@@ -738,7 +738,7 @@ void cableTarget(Song* song) {
 	freshAction();
 	const deluge::instruments::classic::CableRecords before = cables.records();
 	deluge::edits::EditCable add =
-	    deluge::edits::EditCable::add(ms, {PatchSource::RANDOM, cutoff, deluge::synth::CablePolarity::BIPOLAR});
+	    deluge::edits::EditCable::add(ms, {PatchSource::Random, cutoff, deluge::synth::CablePolarity::Bipolar});
 	check(apply_checked(ctx, add) == Error::NONE, "cable add: applies");
 	checkLanesPublished(__LINE__);
 	const deluge::instruments::classic::CableRecords after = cables.records();
@@ -756,68 +756,68 @@ void cableTarget(Song* song) {
 
 	// SET_POLARITY
 	freshAction();
-	const size_t added = *cables.records().find(PatchSource::RANDOM, cutoff);
+	const size_t added = *cables.records().find(PatchSource::Random, cutoff);
 	deluge::edits::EditCable polarity =
-	    deluge::edits::EditCable::setPolarity(ms, added, deluge::synth::CablePolarity::UNIPOLAR);
+	    deluge::edits::EditCable::setPolarity(ms, added, deluge::synth::CablePolarity::Unipolar);
 	check(apply_checked(ctx, polarity) == Error::NONE, "cable polarity: applies");
 	checkLanesPublished(__LINE__);
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
-	check(cables.records()[*cables.records().find(PatchSource::RANDOM, cutoff)].polarity
-	          == deluge::synth::CablePolarity::BIPOLAR,
+	check(cables.records()[*cables.records().find(PatchSource::Random, cutoff)].polarity
+	          == deluge::synth::CablePolarity::Bipolar,
 	      "cable polarity: undo");
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
-	check(cables.records()[*cables.records().find(PatchSource::RANDOM, cutoff)].polarity
-	          == deluge::synth::CablePolarity::UNIPOLAR,
+	check(cables.records()[*cables.records().find(PatchSource::Random, cutoff)].polarity
+	          == deluge::synth::CablePolarity::Unipolar,
 	      "cable polarity: redo");
 
 	// REROUTE, with a depth on the cable: the depth moves with it, both ways.
 	freshAction();
 	const deluge::synth::CableTarget resonance = deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE);
-	size_t at = *cables.records().find(PatchSource::RANDOM, cutoff);
+	size_t at = *cables.records().find(PatchSource::Random, cutoff);
 	cables.patchCables[at].param.setBase(*cables.docForParam(static_cast<int32_t>(at)), 98765);
-	if (!cables.records().find(PatchSource::RANDOM, resonance).has_value()) {
+	if (!cables.records().find(PatchSource::Random, resonance).has_value()) {
 		deluge::edits::EditCable reroute = deluge::edits::EditCable::reroute(ms, at, resonance);
 		check(apply_checked(ctx, reroute) == Error::NONE, "cable reroute: applies");
 		checkLanesPublished(__LINE__);
-		const size_t moved = *cables.records().find(PatchSource::RANDOM, resonance);
+		const size_t moved = *cables.records().find(PatchSource::Random, resonance);
 		check(cables.docForParam(static_cast<int32_t>(moved))->current_value == 98765, "cable reroute: depth moves");
 		revert_checked(BEFORE, false, false);
 		checkLanesPublished(__LINE__);
-		at = *cables.records().find(PatchSource::RANDOM, cutoff);
+		at = *cables.records().find(PatchSource::Random, cutoff);
 		check(cables.docForParam(static_cast<int32_t>(at))->current_value == 98765,
 		      "cable reroute: undo moves it back");
 		revert_checked(AFTER, false, false);
 		checkLanesPublished(__LINE__);
-		check(cables.records().find(PatchSource::RANDOM, resonance).has_value(), "cable reroute: redo");
+		check(cables.records().find(PatchSource::Random, resonance).has_value(), "cable reroute: redo");
 		revert_checked(BEFORE, false, false);
 		checkLanesPublished(__LINE__);
 	}
 
 	// REMOVE, with a depth on the cable
 	freshAction();
-	at = *cables.records().find(PatchSource::RANDOM, cutoff);
+	at = *cables.records().find(PatchSource::Random, cutoff);
 	cables.patchCables[at].param.setBase(*cables.docForParam(static_cast<int32_t>(at)), 123456);
 	const deluge::instruments::classic::CableRecords withCable = cables.records();
 	deluge::edits::EditCable remove = deluge::edits::EditCable::remove(ms, at);
 	check(apply_checked(ctx, remove) == Error::NONE, "cable remove: applies");
 	checkLanesPublished(__LINE__);
-	check(!cables.records().find(PatchSource::RANDOM, cutoff).has_value(), "cable remove: removes");
+	check(!cables.records().find(PatchSource::Random, cutoff).has_value(), "cable remove: removes");
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
 	check(cables.records() == withCable, "cable remove: undo restores the records in order");
-	const size_t restored = *cables.records().find(PatchSource::RANDOM, cutoff);
+	const size_t restored = *cables.records().find(PatchSource::Random, cutoff);
 	check(cables.docForParam(static_cast<int32_t>(restored))->current_value == 123456,
 	      "cable remove: undo restores the depth");
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
-	check(!cables.records().find(PatchSource::RANDOM, cutoff).has_value(), "cable remove: redo removes");
+	check(!cables.records().find(PatchSource::Random, cutoff).has_value(), "cable remove: redo removes");
 
 	// Create-on-edit: a depth written to a missing cable adds it; one undo takes back both.
 	freshAction();
 	const deluge::instruments::classic::CableRecords bare = cables.records();
-	ModelStackWithAutoParam* depth = deluge::edits::cableDepthForEdit(ms, PatchSource::RANDOM, cutoff);
+	ModelStackWithAutoParam* depth = deluge::edits::cableDepthForEdit(ms, PatchSource::Random, cutoff);
 	check(depth != nullptr, "create-on-edit: the write finds its cable");
 	if (depth == nullptr) {
 		return;
@@ -832,7 +832,7 @@ void cableTarget(Song* song) {
 	check(cables.records() == bare, "create-on-edit: one undo removes the cable");
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
-	const std::optional<size_t> created = cables.records().find(PatchSource::RANDOM, cutoff);
+	const std::optional<size_t> created = cables.records().find(PatchSource::Random, cutoff);
 	check(created.has_value()
 	          && deluge::players::shownValue(cables, PatchCableSet::getParamId(cables.patchCables[*created].destination,
 	                                                                           cables.patchCables[*created].from))
@@ -842,7 +842,7 @@ void cableTarget(Song* song) {
 	// Delete-at-zero: depth 0, no automation, active clip; one undo restores the cable and its depth.
 	freshAction();
 	const deluge::instruments::classic::CableRecords live = cables.records();
-	ModelStackWithAutoParam* zero = deluge::edits::cableDepthForEdit(ms, PatchSource::RANDOM, cutoff);
+	ModelStackWithAutoParam* zero = deluge::edits::cableDepthForEdit(ms, PatchSource::Random, cutoff);
 	if (zero == nullptr || zero->autoParam->isAutomated(*zero->doc())) {
 		return;
 	}
@@ -851,11 +851,11 @@ void cableTarget(Song* song) {
 	apply_checked(ctx, clear);
 	checkLanesPublished(__LINE__);
 	if (clip->isActiveOnOutput()) {
-		check(!cables.records().find(PatchSource::RANDOM, cutoff).has_value(), "delete-at-zero: removes the cable");
+		check(!cables.records().find(PatchSource::Random, cutoff).has_value(), "delete-at-zero: removes the cable");
 		revert_checked(BEFORE, false, false);
 		checkLanesPublished(__LINE__);
 		check(cables.records() == live, "delete-at-zero: one undo restores the cable in order");
-		const std::optional<size_t> back = cables.records().find(PatchSource::RANDOM, cutoff);
+		const std::optional<size_t> back = cables.records().find(PatchSource::Random, cutoff);
 		check(
 		    back.has_value()
 		        && deluge::players::shownValue(cables, PatchCableSet::getParamId(cables.patchCables[*back].destination,
@@ -864,7 +864,7 @@ void cableTarget(Song* song) {
 		    "delete-at-zero: undo restores the depth");
 	}
 	else {
-		check(cables.records().find(PatchSource::RANDOM, cutoff).has_value(),
+		check(cables.records().find(PatchSource::Random, cutoff).has_value(),
 		      "delete-at-zero: keeps it on an inactive clip");
 	}
 }
@@ -6290,7 +6290,7 @@ void playerSwitchTarget(Song* song) {
 		// A cable added while playing lays the cables out again: a cable already there plays on from its cursor
 		PatchCableSet& cables = *manager.getPatchCableSet();
 		const std::optional<deluge::plugin::ParamId> depth = deluge::instruments::classic::cable_depth_id(
-		    deluge::instruments::classic::PatchSource::LFO_GLOBAL_1, deluge::instruments::classic::param::kArpRate);
+		    deluge::instruments::classic::PatchSource::LfoGlobal1, deluge::instruments::classic::param::kArpRate);
 		if (cables.numPatchCables > 0 && depth && output->id()) {
 			const int32_t held =
 			    PatchCableSet::getParamId(cables.patchCables[0].destination, cables.patchCables[0].from);
@@ -7566,7 +7566,7 @@ void sourceSilenceTarget(Song* song) {
 			continue;
 		}
 		auto& synth = *static_cast<SoundInstrument*>(output);
-		if (synth.getSynthMode() != SynthMode::SUBTRACTIVE) {
+		if (synth.getSynthMode() != SynthMode::Subtractive) {
 			continue;
 		}
 		Clip* clip = output->getActiveClip();
@@ -7600,7 +7600,7 @@ void sourceSilenceTarget(Song* song) {
 		                                     deluge::edits::SetParamValue::Resolve::EXACT};
 		applied += apply_checked(ctx, silence) == Error::NONE ? 1 : 0;
 		fresh();
-		ModelStackWithAutoParam* depth = deluge::edits::cableDepthForEdit(ms, PatchSource::LFO_LOCAL_1, target);
+		ModelStackWithAutoParam* depth = deluge::edits::cableDepthForEdit(ms, PatchSource::LfoLocal1, target);
 		if (depth == nullptr) {
 			return;
 		}
@@ -7609,7 +7609,7 @@ void sourceSilenceTarget(Song* song) {
 		applied += apply_checked(ctx, cable) == Error::NONE ? 1 : 0;
 		deluge::modulation::publishDirtyLanes(true);
 		const auto usable = [&] {
-			const std::optional<size_t> c = cables.records().find(PatchSource::LFO_LOCAL_1, target);
+			const std::optional<size_t> c = cables.records().find(PatchSource::LfoLocal1, target);
 			return c.has_value() && static_cast<int32_t>(*c) < cables.numUsablePatchCables;
 		};
 		check(!usable(), "source-silence: a cable into a silent source is not usable");
@@ -7946,7 +7946,7 @@ void routingPublishedTarget(Song* song) {
 	loaded->let_go();
 
 	const deluge::synth::CableTarget cutoff = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
-	if (cables.records().find(PatchSource::RANDOM, cutoff).has_value()) {
+	if (cables.records().find(PatchSource::Random, cutoff).has_value()) {
 		std::fprintf(io.out, "# random-to-cutoff-present-for-routing-published\n");
 		return;
 	}
@@ -7954,7 +7954,7 @@ void routingPublishedTarget(Song* song) {
 	const modulation::CompiledRouting* held = before != nullptr ? before->routing() : nullptr;
 	const uint8_t heldUsable = held != nullptr ? held->num_usable() : 0;
 	deluge::edits::EditCable add =
-	    deluge::edits::EditCable::add(ms, {PatchSource::RANDOM, cutoff, deluge::synth::CablePolarity::BIPOLAR});
+	    deluge::edits::EditCable::add(ms, {PatchSource::Random, cutoff, deluge::synth::CablePolarity::Bipolar});
 	{
 		// Held off the publish: the compile has replaced the set's routing, the old snapshot still holds its own
 		const modulation::LaneOperation operation;
@@ -7965,22 +7965,22 @@ void routingPublishedTarget(Song* song) {
 	}
 	agrees("routing-published: an added cable publishes its routing and records");
 
-	const size_t added = *cables.records().find(PatchSource::RANDOM, cutoff);
+	const size_t added = *cables.records().find(PatchSource::Random, cutoff);
 	deluge::edits::EditCable polarity =
-	    deluge::edits::EditCable::setPolarity(ms, added, deluge::synth::CablePolarity::UNIPOLAR);
+	    deluge::edits::EditCable::setPolarity(ms, added, deluge::synth::CablePolarity::Unipolar);
 	apply_checked(ctx, polarity);
 	agrees("routing-published: a polarity change publishes");
 
 	const deluge::synth::CableTarget resonance = deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE);
-	if (!cables.records().find(PatchSource::RANDOM, resonance).has_value()) {
+	if (!cables.records().find(PatchSource::Random, resonance).has_value()) {
 		deluge::edits::EditCable reroute =
-		    deluge::edits::EditCable::reroute(ms, *cables.records().find(PatchSource::RANDOM, cutoff), resonance);
+		    deluge::edits::EditCable::reroute(ms, *cables.records().find(PatchSource::Random, cutoff), resonance);
 		apply_checked(ctx, reroute);
 		agrees("routing-published: a reroute publishes");
 	}
-	const std::optional<size_t> last = cables.records().find(PatchSource::RANDOM, resonance).has_value()
-	                                       ? cables.records().find(PatchSource::RANDOM, resonance)
-	                                       : cables.records().find(PatchSource::RANDOM, cutoff);
+	const std::optional<size_t> last = cables.records().find(PatchSource::Random, resonance).has_value()
+	                                       ? cables.records().find(PatchSource::Random, resonance)
+	                                       : cables.records().find(PatchSource::Random, cutoff);
 	if (last) {
 		deluge::edits::EditCable remove = deluge::edits::EditCable::remove(ms, *last);
 		apply_checked(ctx, remove);

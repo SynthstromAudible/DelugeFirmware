@@ -68,7 +68,7 @@ describe param_facts("a param's facts by plugin and id", ${
 		}
 	});
 	it("holds a cable's depth bipolar, unpatched and rowless", _ {
-		const ParamId depth = classic::cable_depth_of(synth::PatchSource::LFO_GLOBAL_1,
+		const ParamId depth = classic::cable_depth_of(synth::PatchSource::LfoGlobal1,
 		                                              classic::cable_target_of(classic::param::kLpfFrequency));
 		const PluginParam p = engine(OwnerPlugin::INSTRUMENT, depth);
 		expect(bind::is_cable(p)).to_be_true();

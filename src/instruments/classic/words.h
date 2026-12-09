@@ -40,13 +40,13 @@ using synth::SynthMode;
 /// @return The name a file writes.
 [[nodiscard]] constexpr std::string_view to_string(SynthMode mode) noexcept {
 	switch (mode) {
-	case SynthMode::FM:
+	case SynthMode::Fm:
 		return "fm";
-	case SynthMode::RINGMOD:
+	case SynthMode::Ringmod:
 		return "ringmod";
-	case SynthMode::DX7:
+	case SynthMode::Dx7:
 		return "dx7";
-	case SynthMode::SUBTRACTIVE:
+	case SynthMode::Subtractive:
 		break;
 	}
 	return "subtractive";
@@ -57,15 +57,15 @@ using synth::SynthMode;
 /// @return The named mode.
 [[nodiscard]] constexpr SynthMode parse_synth_mode(std::string_view text) noexcept {
 	if (text == "fm") {
-		return SynthMode::FM;
+		return SynthMode::Fm;
 	}
 	if (text == "ringmod") {
-		return SynthMode::RINGMOD;
+		return SynthMode::Ringmod;
 	}
 	if (text == "dx7") {
-		return SynthMode::DX7;
+		return SynthMode::Dx7;
 	}
-	return SynthMode::SUBTRACTIVE;
+	return SynthMode::Subtractive;
 }
 
 /// @brief The file name of @p type.
@@ -73,31 +73,31 @@ using synth::SynthMode;
 /// @return The name a file writes.
 [[nodiscard]] constexpr std::string_view to_string(OscType type) noexcept {
 	switch (type) {
-	case OscType::SQUARE:
+	case OscType::Square:
 		return "square";
-	case OscType::SAW:
+	case OscType::Saw:
 		return "saw";
-	case OscType::ANALOG_SAW_2:
+	case OscType::AnalogSaw2:
 		return "analogSaw";
-	case OscType::SUPERSAW:
+	case OscType::Supersaw:
 		return "supersaw";
-	case OscType::ANALOG_SQUARE:
+	case OscType::AnalogSquare:
 		return "analogSquare";
-	case OscType::SINE:
+	case OscType::Sine:
 		return "sine";
-	case OscType::TRIANGLE:
+	case OscType::Triangle:
 		return "triangle";
-	case OscType::SAMPLE:
+	case OscType::Sample:
 		return "sample";
-	case OscType::WAVETABLE:
+	case OscType::Wavetable:
 		return "wavetable";
-	case OscType::INPUT_L:
+	case OscType::InputL:
 		return "inLeft";
-	case OscType::INPUT_R:
+	case OscType::InputR:
 		return "inRight";
-	case OscType::INPUT_STEREO:
+	case OscType::InputStereo:
 		return "inStereo";
-	case OscType::DX7:
+	case OscType::Dx7:
 		return "dx7";
 	}
 	return "triangle";
@@ -107,14 +107,14 @@ using synth::SynthMode;
 /// @param text An oscillator type name from a file.
 /// @return The named type.
 [[nodiscard]] constexpr OscType parse_osc_type(std::string_view text) noexcept {
-	for (OscType t : {OscType::SQUARE, OscType::ANALOG_SQUARE, OscType::ANALOG_SAW_2, OscType::SAW, OscType::SUPERSAW,
-	                  OscType::SINE, OscType::SAMPLE, OscType::WAVETABLE, OscType::INPUT_L, OscType::INPUT_R,
-	                  OscType::INPUT_STEREO, OscType::DX7}) {
+	for (OscType t :
+	     {OscType::Square, OscType::AnalogSquare, OscType::AnalogSaw2, OscType::Saw, OscType::Supersaw, OscType::Sine,
+	      OscType::Sample, OscType::Wavetable, OscType::InputL, OscType::InputR, OscType::InputStereo, OscType::Dx7}) {
 		if (text == to_string(t)) {
 			return t;
 		}
 	}
-	return OscType::TRIANGLE;
+	return OscType::Triangle;
 }
 
 /// @brief The file name of @p type.
@@ -122,19 +122,19 @@ using synth::SynthMode;
 /// @return The name a file writes.
 [[nodiscard]] constexpr std::string_view to_string(LFOType type) noexcept {
 	switch (type) {
-	case LFOType::SQUARE:
+	case LFOType::Square:
 		return "square";
-	case LFOType::SAW:
+	case LFOType::Saw:
 		return "saw";
-	case LFOType::SINE:
+	case LFOType::Sine:
 		return "sine";
-	case LFOType::SAMPLE_AND_HOLD:
+	case LFOType::SampleAndHold:
 		return "sah";
-	case LFOType::RANDOM_WALK:
+	case LFOType::RandomWalk:
 		return "rwalk";
-	case LFOType::WARBLER:
+	case LFOType::Warbler:
 		return "warbler";
-	case LFOType::TRIANGLE:
+	case LFOType::Triangle:
 		break;
 	}
 	return "triangle";
@@ -144,13 +144,13 @@ using synth::SynthMode;
 /// @param text An LFO shape name from a file.
 /// @return The named shape.
 [[nodiscard]] constexpr LFOType parse_lfo_type(std::string_view text) noexcept {
-	for (LFOType t : {LFOType::SQUARE, LFOType::SAW, LFOType::SINE, LFOType::SAMPLE_AND_HOLD, LFOType::WARBLER,
-	                  LFOType::RANDOM_WALK}) {
+	for (LFOType t : {LFOType::Square, LFOType::Saw, LFOType::Sine, LFOType::SampleAndHold, LFOType::Warbler,
+	                  LFOType::RandomWalk}) {
 		if (text == to_string(t)) {
 			return t;
 		}
 	}
-	return LFOType::TRIANGLE;
+	return LFOType::Triangle;
 }
 
 /// @brief The file name of @p mode.
@@ -158,15 +158,15 @@ using synth::SynthMode;
 /// @return The name a file writes.
 [[nodiscard]] constexpr std::string_view to_string(PolyphonyMode mode) noexcept {
 	switch (mode) {
-	case PolyphonyMode::MONO:
+	case PolyphonyMode::Mono:
 		return "mono";
-	case PolyphonyMode::AUTO:
+	case PolyphonyMode::Auto:
 		return "auto";
-	case PolyphonyMode::LEGATO:
+	case PolyphonyMode::Legato:
 		return "legato";
-	case PolyphonyMode::CHOKE:
+	case PolyphonyMode::Choke:
 		return "choke";
-	case PolyphonyMode::POLY:
+	case PolyphonyMode::Poly:
 		break;
 	}
 	return "poly";
@@ -177,18 +177,18 @@ using synth::SynthMode;
 /// @return The named mode.
 [[nodiscard]] constexpr PolyphonyMode parse_polyphony_mode(std::string_view text) noexcept {
 	if (text == "mono") {
-		return PolyphonyMode::MONO;
+		return PolyphonyMode::Mono;
 	}
 	if (text == "auto") {
-		return PolyphonyMode::AUTO;
+		return PolyphonyMode::Auto;
 	}
 	if (text == "legato") {
-		return PolyphonyMode::LEGATO;
+		return PolyphonyMode::Legato;
 	}
 	if (text == "choke") {
-		return PolyphonyMode::CHOKE;
+		return PolyphonyMode::Choke;
 	}
-	return PolyphonyMode::POLY;
+	return PolyphonyMode::Poly;
 }
 
 } // namespace deluge::instruments::classic

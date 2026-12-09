@@ -32,11 +32,11 @@ describe pool_shapes_spec_body("pool bank shapes", ${
 	it("fills Poly4 banks and puts the rest in one bank", _ {
 		struct Row { std::size_t parts; Shapes shapes; };
 		const std::array<Row, 10> rows{{
-		    {0, {.poly4 = 0, .remainder = Width::NONE}},  {1, {.poly4 = 0, .remainder = Width::MONO}},
-		    {2, {.poly4 = 0, .remainder = Width::POLY2}}, {3, {.poly4 = 0, .remainder = Width::POLY4}},
-		    {4, {.poly4 = 1, .remainder = Width::NONE}},  {5, {.poly4 = 1, .remainder = Width::MONO}},
-		    {6, {.poly4 = 1, .remainder = Width::POLY2}}, {7, {.poly4 = 1, .remainder = Width::POLY4}},
-		    {8, {.poly4 = 2, .remainder = Width::NONE}},  {9, {.poly4 = 2, .remainder = Width::MONO}},
+		    {0, {.poly4 = 0, .remainder = Width::None}},  {1, {.poly4 = 0, .remainder = Width::Mono}},
+		    {2, {.poly4 = 0, .remainder = Width::Poly2}}, {3, {.poly4 = 0, .remainder = Width::Poly4}},
+		    {4, {.poly4 = 1, .remainder = Width::None}},  {5, {.poly4 = 1, .remainder = Width::Mono}},
+		    {6, {.poly4 = 1, .remainder = Width::Poly2}}, {7, {.poly4 = 1, .remainder = Width::Poly4}},
+		    {8, {.poly4 = 2, .remainder = Width::None}},  {9, {.poly4 = 2, .remainder = Width::Mono}},
 		}};
 		for (const Row& row : rows) {
 			expect(shapes_for(row.parts) == row.shapes).to_equal(true);

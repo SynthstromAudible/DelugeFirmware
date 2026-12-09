@@ -222,6 +222,61 @@ class TableLoading(unittest.TestCase):
         finally:
             repo.close()
 
+    def test_a_directory_marked_clean_is_read(self):
+        repo = Repo(
+            TABLE.replace('target = "src/lib"', 'target = "src/lib"\nclean = true')
+        )
+        try:
+            self.assertEqual(repo.config().tree.clean_directories, ("lib",))
+        finally:
+            repo.close()
+
+    def test_no_directory_is_clean_by_default(self):
+        repo = Repo()
+        try:
+            self.assertEqual(repo.config().tree.clean_directories, ())
+        finally:
+            repo.close()
+
+    def test_is_clean_by_directory(self):
+        repo = Repo(
+            TABLE.replace('target = "src/lib"', 'target = "src/lib"\nclean = true')
+        )
+        try:
+            config = repo.config()
+            self.assertTrue(cl.is_clean(config, "src/lib/x.h"))
+            self.assertTrue(cl.is_clean(config, "src/lib/deep/x.h"))
+            self.assertFalse(cl.is_clean(config, "src/library/x.h"))
+            self.assertFalse(cl.is_clean(config, "src/other/x.h"))
+        finally:
+            repo.close()
+
+    def test_a_clean_directory_covers_an_unflagged_library_inside_it(self):
+        repo = Repo(
+            TABLE.replace('target = "src/lib"', 'target = "src/lib"\nclean = true')
+        )
+        try:
+            config = repo.config()
+            library = cl.owner(config, "src/lib/inner/x.h")
+            self.assertIsNotNone(library)
+            self.assertFalse(library.clean)
+            self.assertTrue(cl.is_clean(config, "src/lib/inner/x.h"))
+        finally:
+            repo.close()
+
+    def test_is_clean_by_library(self):
+        repo = Repo(
+            TABLE.replace(
+                'prefix = "lib/inner/"', 'prefix = "lib/inner/"\nclean = true'
+            )
+        )
+        try:
+            config = repo.config()
+            self.assertTrue(cl.is_clean(config, "src/lib/inner/x.h"))
+            self.assertFalse(cl.is_clean(config, "src/lib/x.h"))
+        finally:
+            repo.close()
+
     def test_the_directories_come_from_the_directory_entries(self):
         repo = Repo()
         try:

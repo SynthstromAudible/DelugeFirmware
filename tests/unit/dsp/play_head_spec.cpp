@@ -82,7 +82,7 @@ struct Histories {
 template <typename Frame>
 bool renders_as_the_old_head(ps::HeadKind kind, bool linear, uint32_t phase_increment, uint32_t seed) {
 	constexpr int32_t kChannels = std::is_same_v<Frame, StereoSample> ? 2 : 1;
-	const InputChannel channel = kChannels == 2 ? InputChannel::STEREO : InputChannel::LEFT;
+	const InputChannel channel = kChannels == 2 ? InputChannel::Stereo : InputChannel::Left;
 	Histories<Frame> h(channel, 20000);
 	std::mt19937 rng(seed);
 	const auto cursor = static_cast<uint32_t>(std::uniform_int_distribution<int>(0, 2000)(rng));

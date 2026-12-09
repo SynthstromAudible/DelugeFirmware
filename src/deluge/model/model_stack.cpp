@@ -217,7 +217,7 @@ bool ModelStackWithSoundFlags::checkSourceEverActive(int32_t s) {
 		if (flagValue) { // Does an &&
 			Sound* sound = &deluge::model::sound_of(owner);
 			flagValue = !sound->playsSlots()
-			            || (sound->oscType(s) != OscType::SAMPLE && sound->oscType(s) != OscType::WAVETABLE)
+			            || (sound->oscType(s) != OscType::Sample && sound->oscType(s) != OscType::Wavetable)
 			            || sound->sourceResources[s].hasAtLeastOneAudioFileLoaded();
 		}
 		soundFlags[SOUND_FLAG_SOURCE_0_ACTIVE + s] = flagValue;

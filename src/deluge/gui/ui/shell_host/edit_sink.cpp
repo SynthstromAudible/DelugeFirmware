@@ -90,7 +90,7 @@ bool silences_kit_arp(const deluge::ui::scenes::bind::Target& target, const plug
 		return false;
 	}
 	return stored
-	       == std::to_underlying(instruments::classic::SampleRepeatMode::ONCE); // a loop mode is saved as its index
+	       == std::to_underlying(instruments::classic::SampleRepeatMode::Once); // a loop mode is saved as its index
 }
 
 /// @brief Whether @p kit has a sound drum: legacy's loop-mode note-off is sent from inside its loop over them.

@@ -322,7 +322,7 @@ void tone_pool_controls(const FloatTonePool::Part& part, FloatTonePool::Blocks& 
 	                                  .level = 0.8f,
 	                                  .colour = 1.f,
 	                                  .decay = 1.f,
-	                                  .pitch = kPath == synth::fp::FilterAmpPath::SVF_AMP ? 0.f : f},
+	                                  .pitch = kPath == synth::fp::FilterAmpPath::SvfAmp ? 0.f : f},
 	                                 kRate, kPath, std::get<1>(blocks), std::get<2>(blocks));
 }
 } // namespace
@@ -421,8 +421,7 @@ void resonator_pool_controls(const FloatResonatorPool::Part& part, FloatResonato
 	                                  .colour = 1.f,
 	                                  .decay = 1.f,
 	                                  .pitch = 0.f},
-	                                 kRate, synth::fp::FilterAmpPath::SVF_AMP, std::get<1>(blocks),
-	                                 std::get<2>(blocks));
+	                                 kRate, synth::fp::FilterAmpPath::SvfAmp, std::get<1>(blocks), std::get<2>(blocks));
 }
 } // namespace
 
@@ -436,8 +435,8 @@ void FloatResonatorPoolCase<kParts, kGlide, kKind>::setup(std::size_t n) {
 	                .scratch = reinterpret_cast<dsp::f32*>( // NOLINT(*-reinterpret-cast)
 	                    resonator_lines() + ((4 + synth::fp::kFadeSlots) * kResonatorStride))});
 	pool.set_shared({synth::fp::ResonatorStage::Shared{},
-	                 synth::fp::ShaperStage::Shared{.kind = synth::fp::ShaperKind::NONE},
-	                 synth::fp::FilterAmpStage::Shared{.path = synth::fp::FilterAmpPath::SVF_AMP}});
+	                 synth::fp::ShaperStage::Shared{.kind = synth::fp::ShaperKind::None},
+	                 synth::fp::FilterAmpStage::Shared{.path = synth::fp::FilterAmpPath::SvfAmp}});
 	pool.set_settings(
 	    {synth::fp::ResonatorStage::SettingsT{.exciter = resonator_pool_exciter(kKind), .resonator = kKind},
 	     synth::fp::NoSettings{},
@@ -491,15 +490,15 @@ template class FloatResonatorPoolCase<4, true, synth::fp::ResonatorKind::Body>;
 	template class FloatTonePoolCase<1, synth::fp::ShaperKind::KIND, synth::fp::FilterAmpPath::PATH>;                  \
 	template class FloatTonePoolCase<2, synth::fp::ShaperKind::KIND, synth::fp::FilterAmpPath::PATH>;                  \
 	template class FloatTonePoolCase<4, synth::fp::ShaperKind::KIND, synth::fp::FilterAmpPath::PATH>;
-DELUGE_TONE_CASES(NONE, SVF_AMP)
-DELUGE_TONE_CASES(NONE, LPG_FOLLOW)
-DELUGE_TONE_CASES(NONE, LPG_STRIKE)
-DELUGE_TONE_CASES(FOLD, SVF_AMP)
-DELUGE_TONE_CASES(FOLD_2, SVF_AMP)
-DELUGE_TONE_CASES(PARABOLIC, SVF_AMP)
-DELUGE_TONE_CASES(TABLE, SVF_AMP)
-DELUGE_TONE_CASES(CRUSH, SVF_AMP)
-DELUGE_TONE_CASES(DRIVE, SVF_AMP)
+DELUGE_TONE_CASES(None, SvfAmp)
+DELUGE_TONE_CASES(None, LpgFollow)
+DELUGE_TONE_CASES(None, LpgStrike)
+DELUGE_TONE_CASES(Fold, SvfAmp)
+DELUGE_TONE_CASES(Fold2, SvfAmp)
+DELUGE_TONE_CASES(Parabolic, SvfAmp)
+DELUGE_TONE_CASES(Table, SvfAmp)
+DELUGE_TONE_CASES(Crush, SvfAmp)
+DELUGE_TONE_CASES(Drive, SvfAmp)
 #undef DELUGE_TONE_CASES
 
 template <std::size_t kParts>

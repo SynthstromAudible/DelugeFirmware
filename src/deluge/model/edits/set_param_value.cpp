@@ -72,7 +72,7 @@ bool copiedByReverbSidechain(const ModelStackWithAutoParam& stack) {
 		return id == chains::param::kCompressorShape || id == chains::param::kSidechainCompressorVolume;
 	}
 	if (const std::optional<classic::CableRoute> route = classic::cable_route(id)) {
-		return route->source == PatchSource::SIDECHAIN && route->destination == classic::param::kVolumePostReverbSend;
+		return route->source == PatchSource::Sidechain && route->destination == classic::param::kVolumePostReverbSend;
 	}
 	return id == classic::param::kCompressorShape;
 }

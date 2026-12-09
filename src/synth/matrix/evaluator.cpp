@@ -120,7 +120,7 @@ int32_t patched_value(const ScopeView& scope, const MatrixBlock& block, const Wo
 	const int32_t p = d.param;
 	const int32_t end = d.first_cable + d.num_cables;
 	typename B::Combination combination{};
-	if (d.chain == ChainKind::MULTIPLY) {
+	if (d.chain == ChainKind::Multiply) {
 		typename B::Combination total = B::multiply_step(B::kOne, B::preset_term(block.preset_value(p), p));
 		for (int32_t c = d.first_cable; c < end; ++c) {
 			total = B::multiply_step(total, term_of<B>(scope, block, w, c, false));
@@ -144,7 +144,7 @@ int32_t patched_value(const ScopeView& scope, const MatrixBlock& block, const Wo
 template <class B>
 B::Combination uncabled_combination(const MatrixBlock& block, int32_t p) {
 	const typename B::Combination term = B::preset_term(block.preset_value(p), p);
-	return chain_of(p) == ChainKind::MULTIPLY ? sub_wrap(B::multiply_step(B::kOne, term), B::kOne)
+	return chain_of(p) == ChainKind::Multiply ? sub_wrap(B::multiply_step(B::kOne, term), B::kOne)
 	                                          : B::add_step(typename B::Combination{}, term);
 }
 
@@ -174,7 +174,7 @@ void uncabled_params(const ScopePass& pass, const MatrixBlock& block, uint64_t c
 	const ScopeRuns& runs = kRuns[pass.scope];
 	for (size_t k = 0; k < runs.count; ++k) {
 		const CurveRun& run = runs.runs[k];
-		const bool multiply = run.chain == ChainKind::MULTIPLY;
+		const bool multiply = run.chain == ChainKind::Multiply;
 		auto combination = [multiply](C terms) { return multiply ? B::uncabled_multiply(terms) : terms; };
 		switch (run.curve) {
 		case CurveKind::SQUARE:

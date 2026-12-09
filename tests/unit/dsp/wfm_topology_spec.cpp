@@ -135,7 +135,7 @@ describe wfm_topology_spec_body("Wavetable FM topology", ${
 	});
 
 	it("puts every active operator in one loop under SINGLE", _ {
-		const WfmTopology t = compile_topology(on({0, 2, 5}), cells({{0, 2}}), CellMask{}, Schedule::SINGLE);
+		const WfmTopology t = compile_topology(on({0, 2, 5}), cells({{0, 2}}), CellMask{}, Schedule::Single);
 		expect(static_cast<int>(t.component_count)).to_equal(1);
 		expect(t.components[0].loop).to_equal(true);
 		expect(members(t, 0)).to_equal(std::string{"0 2 5"});

@@ -92,7 +92,7 @@ alignas(16) PLACE_SDRAM_BSS std::array<int16_t, wt::table_samples(kTableFrames)>
 		s.ops[static_cast<std::size_t>(k)].on = true;
 	}
 	for (const int k : tables) {
-		s.ops[static_cast<std::size_t>(k)].shape = WfmShape::WAVETABLE;
+		s.ops[static_cast<std::size_t>(k)].shape = WfmShape::Wavetable;
 		s.ops[static_cast<std::size_t>(k)].table = wfm_table();
 	}
 	for (const auto& c : phase) {

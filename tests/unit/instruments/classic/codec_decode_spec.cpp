@@ -51,9 +51,9 @@ describe codec_decode("the Deluge instrument reads every format a sound was save
 		    R"(<fileName>SAMPLES/A.WAV</fileName></sound>)");
 		SoundState state;
 		expect(decode(*doc->find("sound"), state, kNewSong)).to_have_value();
-		expect(synth_mode(state)).to_equal(SynthMode::FM);
+		expect(synth_mode(state)).to_equal(SynthMode::Fm);
 		expect(phase_word(source_retrigger(state, SourceId::B))).to_equal(uint32_t{0}); // as every decode starts it: not freed
-		expect(voicing(state).polyphony).to_equal(PolyphonyMode::POLY);
+		expect(voicing(state).polyphony).to_equal(PolyphonyMode::Poly);
 		expect(source_tuning(state, SourceId::A).transpose).to_equal(int16_t{0});
 	});
 	it("reads a zone only in samples", _ {
@@ -105,7 +105,7 @@ describe codec_decode("the Deluge instrument reads every format a sound was save
 	it("reads back a wavetable split into ranges", _ {
 		SoundState written;
 		deluge::test::set(written, "modulator2/transpose", "0"); // a subtractive sound's file holds no modulators; a read starts them at 0
-		written = deluge::test::with_kind(written, SourceId::A, OscType::WAVETABLE);
+		written = deluge::test::with_kind(written, SourceId::A, OscType::Wavetable);
 		written = with_ranges(std::move(written), SourceId::A,
 		                      {deluge::synth::SourceRange{.top_note = 48, .file_path = "WAVETABLES/A.WAV"},
 		                       deluge::synth::SourceRange{.top_note = 32767, .file_path = "WAVETABLES/B.WAV"}});

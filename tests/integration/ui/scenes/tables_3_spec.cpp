@@ -1046,16 +1046,16 @@ describe tables_3_writes("scenes::menu settings and other roots tables: writes",
 		{ // --- synth_mode: the mode Edit on the target, not just a stored int --------------------
 			const TablesRoot& sound = installed_root("sound");
 			const SynthMode before = spec::menu_engine(sound.ctx, *sound.song).sound->getSynthMode();
-			// The model refuses RINGMOD unless both oscillators can be ring-modulated, as legacy's
+			// The model refuses Ringmod unless both oscillators can be ring-modulated, as legacy's
 			// relevance does; SAW on both, and the fixture's own types put back after.
 			const OscType before_osc[] = {spec::menu_engine(sound.ctx, *sound.song).sound->oscType(0),
 			                              spec::menu_engine(sound.ctx, *sound.song).sound->oscType(1)};
-			deluge::test::setOscType(*spec::menu_engine(sound.ctx, *sound.song).sound, 0, OscType::SAW);
-			deluge::test::setOscType(*spec::menu_engine(sound.ctx, *sound.song).sound, 1, OscType::SAW);
-			menu::bindings::write(nodes::synth_mode, sound.ctx, static_cast<int32_t>(SynthMode::RINGMOD));
-			expect(spec::menu_engine(sound.ctx, *sound.song).sound->getSynthMode()).to_equal(SynthMode::RINGMOD);
-			menu::bindings::write(nodes::synth_mode, sound.ctx, static_cast<int32_t>(SynthMode::SUBTRACTIVE));
-			expect(spec::menu_engine(sound.ctx, *sound.song).sound->getSynthMode()).to_equal(SynthMode::SUBTRACTIVE);
+			deluge::test::setOscType(*spec::menu_engine(sound.ctx, *sound.song).sound, 0, OscType::Saw);
+			deluge::test::setOscType(*spec::menu_engine(sound.ctx, *sound.song).sound, 1, OscType::Saw);
+			menu::bindings::write(nodes::synth_mode, sound.ctx, static_cast<int32_t>(SynthMode::Ringmod));
+			expect(spec::menu_engine(sound.ctx, *sound.song).sound->getSynthMode()).to_equal(SynthMode::Ringmod);
+			menu::bindings::write(nodes::synth_mode, sound.ctx, static_cast<int32_t>(SynthMode::Subtractive));
+			expect(spec::menu_engine(sound.ctx, *sound.song).sound->getSynthMode()).to_equal(SynthMode::Subtractive);
 			menu::bindings::write(nodes::synth_mode, sound.ctx, static_cast<int32_t>(before));
 			deluge::test::setOscType(*spec::menu_engine(sound.ctx, *sound.song).sound, 0, before_osc[0]);
 			deluge::test::setOscType(*spec::menu_engine(sound.ctx, *sound.song).sound, 1, before_osc[1]);

@@ -192,8 +192,8 @@ public:
 
 	/// @brief Where a part's lane is.
 	struct Address {
-		Width width = Width::NONE; ///< NONE while unplaced.
-		uint8_t bank = 0;          ///< The Poly4 bank's index; 0 for MONO and POLY2.
+		Width width = Width::None; ///< None while unplaced.
+		uint8_t bank = 0;          ///< The Poly4 bank's index; 0 for Mono and Poly2.
 		uint8_t lane = 0;          ///< The lane in the bank.
 	};
 
@@ -262,12 +262,12 @@ public:
 
 	/// @brief The sound's code-path choices for every stage, which every bank reads, from the next edge (the last
 	/// call before it wins).
-	/// @param change CROSSFADE (an edit): each held part that sounded crosses over the next block from the old Shared
-	/// to this one, its changed stages started afresh; IN_PLACE (a change the budget makes): every part switches.
-	void set_shared(const Shared& shared, Change change = Change::CROSSFADE) {
+	/// @param change Crossfade (an edit): each held part that sounded crosses over the next block from the old Shared
+	/// to this one, its changed stages started afresh; InPlace (a change the budget makes): every part switches.
+	void set_shared(const Shared& shared, Change change = Change::Crossfade) {
 		next_shared_ = shared;
 		// An edit since the last edge still crosses over, whatever change follows it in the same block
-		next_change_ = shared_due_ && next_change_ == Change::CROSSFADE ? Change::CROSSFADE : change;
+		next_change_ = shared_due_ && next_change_ == Change::Crossfade ? Change::Crossfade : change;
 		shared_due_ = true;
 	}
 	/// @brief A part's own settings, which a controls callable that takes a third argument may set each block: when
@@ -473,13 +473,13 @@ public:
 #endif
 		const Address at = parts_[slot].at;
 		switch (at.width) {
-		case Width::POLY4:
+		case Width::Poly4:
 			return poly4_[at.bank].buffer[i].get(at.lane);
-		case Width::POLY2:
+		case Width::Poly2:
 			return poly2_.buffer[i].get(at.lane);
-		case Width::MONO:
+		case Width::Mono:
 			return mono_.buffer[i];
-		case Width::NONE:
+		case Width::None:
 			break;
 		}
 		return 0.f;
@@ -672,16 +672,16 @@ private:
 	template <class F>
 	void with_bank(Address at, const F& f) {
 		switch (at.width) {
-		case Width::POLY4:
+		case Width::Poly4:
 			f(poly4_[at.bank]);
 			break;
-		case Width::POLY2:
+		case Width::Poly2:
 			f(poly2_);
 			break;
-		case Width::MONO:
+		case Width::Mono:
 			f(mono_);
 			break;
-		case Width::NONE:
+		case Width::None:
 			break;
 		}
 	}
@@ -750,10 +750,10 @@ private:
 
 	/// Whether a lane at @p at survives into @p target.
 	[[nodiscard]] static bool survives(Address at, Shapes target) {
-		if (at.width == Width::POLY4) {
+		if (at.width == Width::Poly4) {
 			return at.bank < target.poly4_banks();
 		}
-		return at.width != Width::NONE && at.width == target.remainder;
+		return at.width != Width::None && at.width == target.remainder;
 	}
 
 	/// Vacates @p at: the lane gets the quiet value-initialised parts.
@@ -769,19 +769,19 @@ private:
 		for (std::size_t b = 0; b < target.poly4_banks(); ++b) {
 			for (std::size_t l = 0; l < 4; ++l) {
 				if (poly4_[b].part[l] == kEmpty) {
-					return {.width = Width::POLY4, .bank = static_cast<uint8_t>(b), .lane = static_cast<uint8_t>(l)};
+					return {.width = Width::Poly4, .bank = static_cast<uint8_t>(b), .lane = static_cast<uint8_t>(l)};
 				}
 			}
 		}
-		if (target.remainder == Width::POLY2) {
+		if (target.remainder == Width::Poly2) {
 			for (std::size_t l = 0; l < 2; ++l) {
 				if (poly2_.part[l] == kEmpty) {
-					return {.width = Width::POLY2, .lane = static_cast<uint8_t>(l)};
+					return {.width = Width::Poly2, .lane = static_cast<uint8_t>(l)};
 				}
 			}
 		}
-		if (target.remainder == Width::MONO && mono_.part[0] == kEmpty) {
-			return {.width = Width::MONO};
+		if (target.remainder == Width::Mono && mono_.part[0] == kEmpty) {
+			return {.width = Width::Mono};
 		}
 		assert(false && "the target shapes hold every live part");
 		return {};
@@ -802,7 +802,7 @@ private:
 				continue;
 			}
 			Part& part = parts_[s];
-			if (part.at.width == Width::NONE) {
+			if (part.at.width == Width::None) {
 				moves_[s] = true;
 			}
 			else if (!survives(part.at, target)) {
@@ -832,7 +832,7 @@ private:
 	template <class F>
 	void apply_to_state(std::size_t slot, const F& f) {
 		const Address at = parts_[slot].at;
-		if (at.width == Width::NONE) {
+		if (at.width == Width::None) {
 			f(pending_[slot]);
 			return;
 		}
@@ -1134,7 +1134,7 @@ private:
 		shared_due_ = false;
 		old_shared_ = shared_;
 		shared_ = next_shared_;
-		if (next_change_ == Change::IN_PLACE || old_shared_ == shared_) {
+		if (next_change_ == Change::InPlace || old_shared_ == shared_) {
 			return;
 		}
 		for (std::size_t s = 0; s < capacity_; ++s) {
@@ -1352,10 +1352,10 @@ private:
 		for (std::size_t b = 0; b < shapes_.poly4_banks(); ++b) {
 			f(poly4_[b]);
 		}
-		if (shapes_.remainder == Width::POLY2) {
+		if (shapes_.remainder == Width::Poly2) {
 			f(poly2_);
 		}
-		else if (shapes_.remainder == Width::MONO) {
+		else if (shapes_.remainder == Width::Mono) {
 			f(mono_);
 		}
 	}
@@ -1622,7 +1622,7 @@ private:
 	Shared shared_{};
 	Shared old_shared_{};  ///< The Shared before the last edge's change: a crossing bank's old render reads it.
 	Shared next_shared_{}; ///< set_shared's, taken at the next edge.
-	Change next_change_ = Change::IN_PLACE;
+	Change next_change_ = Change::InPlace;
 	bool shared_due_ = false;   ///< set_shared since the last edge.
 	bool crossfading_ = false;  ///< A part crosses over this block.
 	bool releases_due_ = false; ///< A part's release_due is set.

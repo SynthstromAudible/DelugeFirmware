@@ -408,12 +408,12 @@ void checkDx7Automation(Checker& check) {
 	const std::pair<deluge::plugin::ParamId, deluge::plugin::ParamId> kStandsFor[] = {
 	    {ip::kOscAVolume, ip::kDx7Level}, {ip::kOscAPhaseWidth, ip::kDx7AmpMod}, {ip::kOscAPitch, ip::kDx7Pitch}};
 	for (const auto& [osc, dx7] : kStandsFor) {
-		const std::optional<ParamTarget> target = offered(SynthMode::DX7, osc);
+		const std::optional<ParamTarget> target = offered(SynthMode::Dx7, osc);
 		if (!target || target->id != dx7) {
 			check.fail("DX7 automation counterpart", static_cast<int>(osc.value),
 			           target ? static_cast<int>(target->id.value) : -1, static_cast<int>(dx7.value));
 		}
-		if (offered(SynthMode::SUBTRACTIVE, osc) != deluge::project::engine_target(osc.value)) {
+		if (offered(SynthMode::Subtractive, osc) != deluge::project::engine_target(osc.value)) {
 			check.fail("subtractive automation target", static_cast<int>(osc.value), 0, 0);
 		}
 		// The entry is on a shortcut pad and in the list, so the DX7's param has a place in both
@@ -430,7 +430,7 @@ void checkDx7Automation(Checker& check) {
 		}
 	}
 	for (const deluge::plugin::ParamId parked : {ip::kOscBVolume, ip::kNoiseVolume, ip::kModulator1Volume}) {
-		if (offered(SynthMode::DX7, parked)) {
+		if (offered(SynthMode::Dx7, parked)) {
 			check.fail("DX7 automation offers a parked param", static_cast<int>(parked.value), 0, 0);
 		}
 	}

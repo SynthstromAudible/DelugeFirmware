@@ -35,7 +35,7 @@ namespace deluge::synth {
 /// @brief What one voice of a sound renders from, beyond its sound's config: what differs between the sound's voices,
 /// or changes from one voice's render to the next.
 struct VoiceBlock {
-	/// Each WAVETABLE source's band data (empty for any other source, or a source with no table loaded).
+	/// Each Wavetable source's band data (empty for any other source, or a source with no table loaded).
 	std::array<dsp::fixed::WaveTableData, kNumSources> wave_tables{};
 	/// Per source: a play-once sample may release itself before its end. False when no sample is playing, or while its
 	/// loop end is still obeyed (until the note-off).
@@ -68,9 +68,9 @@ inline constexpr int32_t kNoLastNote = std::numeric_limits<int32_t>::min();
 
 /// @brief One source as a note starts or changes.
 struct SourceSetup {
-	OscType osc_type{OscType::SINE}; ///< The source's type as set; FM renders sines whatever it is
+	OscType osc_type{OscType::Sine}; ///< The source's type as set; FM renders sines whatever it is
 	bool ever_active{};              ///< The source can sound at all at the sound's current settings
-	/// A SAMPLE or WAVETABLE source found a range holding a loaded file for the note. Always true for other sources.
+	/// A Sample or Wavetable source found a range holding a loaded file for the note. Always true for other sources.
 	bool playable{true};
 	int32_t transpose{};             ///< Semitones: the playing sample's own, else the source's
 	dsp::fixed::FineTune fine_tuner; ///< Cents: the playing sample's own, else the source's
@@ -117,7 +117,7 @@ struct ReleaseInfo {
 	std::array<bool, kNumEnvelopes> envelope_has_sustain{};
 	bool note_tails_allowed{};                    ///< When false, the note-off is only remembered
 	std::array<OscType, kNumSources> osc_types{}; ///< Each source's type as set
-	SynthMode synth_mode{SynthMode::SUBTRACTIVE};
+	SynthMode synth_mode{SynthMode::Subtractive};
 	uint8_t num_unison{1};
 	VoicePriority voice_priority{VoicePriority::Medium}; ///< With @ref num_active_voices, ranks the voice to cull
 	size_t num_active_voices{};                          ///< The sound's voice count

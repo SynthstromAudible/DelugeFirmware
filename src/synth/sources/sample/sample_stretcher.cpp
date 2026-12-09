@@ -149,13 +149,13 @@ bool SampleStretcher::begin(SampleStretchPort& port, StretchContext& context, So
 			return false;
 		}
 		const SeatResult seat = port.seat_and_swap(start, dsp::UQ<24>{}, loop);
-		if (seat == SeatResult::NOT_READY) {
+		if (seat == SeatResult::NotReady) {
 			phase_ = Silent{};
 			return false;
 		}
 		clock_ = HopClock::never();
 		const ts::CrossfadeRamp ramp = ts::CrossfadeRamp::over_fudge(into);
-		if (seat == SeatResult::STARTED) {
+		if (seat == SeatResult::Started) {
 			phase_ = Crossfading{.ramp = ramp, .older = SpareHead{}, .tail = std::nullopt};
 		}
 		else {
@@ -211,10 +211,10 @@ void SampleStretcher::prepare(SampleStretchPort& port, StretchContext& /*context
 	for (uint8_t i = 0; i < fill.touched_count; i++) {
 		remember(port, fill.touched[i]);
 	}
-	if (fill.lookahead == PercFill::Lookahead::LET_GO) {
+	if (fill.lookahead == PercFill::Lookahead::LetGo) {
 		port.let_go(leases_.lookahead);
 	}
-	else if (fill.lookahead == PercFill::Lookahead::MOVE_TO) {
+	else if (fill.lookahead == PercFill::Lookahead::MoveTo) {
 		const SourceFacts facts = port.facts();
 		port.keep(leases_.lookahead, frame_of(facts, fill.lookahead_byte), motion.direction);
 	}
@@ -225,7 +225,7 @@ void SampleStretcher::hop(SampleStretchPort& port, StretchContext& context, cons
 	const Motion& m = part.motion;
 	// The older head takes the newer's activity before the new head starts
 	const bool older_reads = newer_reading();
-	const HeadMark old = port.mark(SampleStretchPort::Head::NEWER);
+	const HeadMark old = port.mark(SampleStretchPort::Head::Newer);
 	const SourceFacts facts = port.facts();
 	const int32_t bytes = frame_bytes(facts);
 
@@ -300,7 +300,7 @@ void SampleStretcher::hop(SampleStretchPort& port, StretchContext& context, cons
 	}
 
 	const SeatResult seat = port.seat_and_swap(start, phase, part.loop);
-	if (seat == SeatResult::NOT_READY) {
+	if (seat == SeatResult::NotReady) {
 		// S4: the newer head reads on, the spare stops, and the hop comes again in 500 frames
 		clock_ = HopClock::retry();
 		set_heads({.newer = older_reads,
@@ -318,7 +318,7 @@ void SampleStretcher::hop(SampleStretchPort& port, StretchContext& context, cons
 	}
 	else {
 		port.let_go(leases_.hop_retry);
-		set_heads({.newer = seat == SeatResult::STARTED,
+		set_heads({.newer = seat == SeatResult::Started,
 		           .older = older_reads,
 		           .ramp = plan.ramp,
 		           .older_head = SpareHead{},
@@ -340,7 +340,7 @@ void SampleStretcher::read_heads(SampleStretchPort& port, StretchContext& contex
 		older_gain = {.level = gains.older, .step = gains.older_step};
 	}
 	if (h.newer) {
-		h.newer = port.read(SampleStretchPort::Head::NEWER, segment, frames, newer_gain);
+		h.newer = port.read(SampleStretchPort::Head::Newer, segment, frames, newer_gain);
 	}
 	if (h.older) {
 		if (auto* tail = std::get_if<ts::CacheTail>(&h.older_head); tail != nullptr && older_audible) {
@@ -349,8 +349,8 @@ void SampleStretcher::read_heads(SampleStretchPort& port, StretchContext& contex
 		else {
 			// The older head's read; a plain begin's shadow copy reads here once at level 0 (X3)
 			const SampleStretchPort::Head where = std::holds_alternative<NewerSlot>(h.older_head)
-			                                          ? SampleStretchPort::Head::NEWER
-			                                          : SampleStretchPort::Head::OLDER;
+			                                          ? SampleStretchPort::Head::Newer
+			                                          : SampleStretchPort::Head::Older;
 			h.older = port.read(where, segment, frames, older_gain);
 		}
 		if (h.ramp.done()) {
@@ -370,7 +370,7 @@ SampleStretcher::PartOutcome SampleStretcher::render(SampleStretchPort& port, St
 		int32_t frames = rest;
 		if (newer_reading()) {
 			const HopClock::Segment s = clock_.segment(*context.budget, rest);
-			if (s.turn == HopClock::Turn::HOP) {
+			if (s.turn == HopClock::Turn::Hop) {
 				hop(port, context, part);
 				if (!part.writing_cache && part.loop == LoopType::NONE && !sounding()) {
 					return {.note_ended = true, .amplitude = amplitude};

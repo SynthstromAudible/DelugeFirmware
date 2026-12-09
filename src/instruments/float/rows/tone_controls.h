@@ -48,7 +48,7 @@ void tone_controls(synth::fp::FilterAmpPath path, const ToneIds& ids, std::span<
                    synth::fp::ShaperStage::BlockT<V>& shaper, synth::fp::FilterAmpStage::BlockT<V>& filter_amp) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	V pitch{};
-	if (path != synth::fp::FilterAmpPath::SVF_AMP) {
+	if (path != synth::fp::FilterAmpPath::SvfAmp) {
 		for (std::size_t l = 0; l < parts.size(); ++l) {
 			const float note = parts[l].on.note + parts[l].tuning;
 			dsp::fp::put_lane(pitch, l, 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate);

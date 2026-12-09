@@ -3015,7 +3015,7 @@ void AutomationView::initParameterSelection(bool updateDisplay) {
 		clip->selectedParam.reset();
 		clip->lastSelectedParamShortcutX = kNoSelection;
 		clip->lastSelectedParamShortcutY = kNoSelection;
-		clip->lastSelectedPatchSource = PatchSource::NONE;
+		clip->lastSelectedPatchSource = PatchSource::None;
 		clip->lastSelectedParamArrayPosition = 0;
 
 		// if you're on automation overview, turn led off if it's on

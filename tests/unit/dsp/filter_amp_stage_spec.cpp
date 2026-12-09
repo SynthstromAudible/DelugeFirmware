@@ -15,8 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The filter/amp stage: SVF_AMP is SvfStage then AmpStage bit for bit; LPG_FOLLOW is the envelope into a vactrol into
-// a low-pass gate; LPG_STRIKE a struck vactrol into the gate; each finishes when it should and stays finite on wild
+// The filter/amp stage: SvfAmp is SvfStage then AmpStage bit for bit; LpgFollow is the envelope into a vactrol into
+// a low-pass gate; LpgStrike a struck vactrol into the gate; each finishes when it should and stays finite on wild
 // blocks; MI's vactrol rates.
 
 #include "dsp/core/flush_to_zero.h"
@@ -129,7 +129,7 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 		for (const auto mode : {dsp::fp::Svf::Mode::LOW_PASS, dsp::fp::Svf::Mode::BAND_PASS,
 		                        dsp::fp::Svf::Mode::HIGH_PASS, dsp::fp::Svf::Mode::NOTCH}) {
 			std::vector<bool> fa_finished;
-			const std::vector<f32> fa = through_stage({.path = FilterAmpPath::SVF_AMP, .svf = mode}, in, 20, &fa_finished);
+			const std::vector<f32> fa = through_stage({.path = FilterAmpPath::SvfAmp, .svf = mode}, in, 20, &fa_finished);
 			const NoteOn on{.note = 60.f};
 			const SvfStage::Shared svf_shared{.mode = mode};
 			const AmpStage::Shared amp_shared{};
@@ -155,7 +155,7 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 
 	it("is SVF_AMP over Poly4 as each lane alone", _ {
 		using P4 = dsp::Pack<f32, 4>;
-		const FA::Shared shared{.path = FilterAmpPath::SVF_AMP};
+		const FA::Shared shared{.path = FilterAmpPath::SvfAmp};
 		const NoteOn on{.note = 60.f};
 		FA::CoefficientsT<P4> c{};
 		FA::StateT<P4> state{};
@@ -191,7 +191,7 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 	});
 
 	it("follows the per-sample envelope, vactrol and gate on LPG_FOLLOW, at its 8-sample control rate", _ {
-		const std::vector<f32> fa = through_stage({.path = FilterAmpPath::LPG_FOLLOW}, in, 20);
+		const std::vector<f32> fa = through_stage({.path = FilterAmpPath::LpgFollow}, in, 20);
 		const NoteOn on{.note = 60.f};
 		const AmpStage::Shared amp_shared{};
 		const auto amp_c = AmpStage::coefficients(amp_shared, settings(), on);
@@ -219,7 +219,7 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 	});
 
 	it("strikes at note-on on LPG_STRIKE as the per-sample vactrol and gate do, at its control rate; release changes nothing", _ {
-		const FA::Shared shared{.path = FilterAmpPath::LPG_STRIKE};
+		const FA::Shared shared{.path = FilterAmpPath::LpgStrike};
 		const std::vector<f32> fa = through_stage(shared, in, 3);
 		expect(fa).to_equal(through_stage(shared, in, 1000));
 		const FA::BlockT<f32> b = block();
@@ -242,7 +242,7 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 	});
 
 	it("steps FOLLOW's envelope in the envelope's own runs, as AmpStage's, bit for bit, whatever its control points", _ {
-		const FA::Shared shared{.path = FilterAmpPath::LPG_FOLLOW};
+		const FA::Shared shared{.path = FilterAmpPath::LpgFollow};
 		const NoteOn on{.note = 60.f};
 		const auto c = FA::coefficients(shared, settings(), on);
 		auto state = FA::start(shared, settings(), on);
@@ -265,7 +265,7 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 	it("reads the envelope at its control points: a followed part's first 8 samples are silent", _ {
 		{
 			const std::vector<f32> ones(kBlock, 1.f);
-			const std::vector<f32> out = through_stage({.path = FilterAmpPath::LPG_FOLLOW}, ones, 1000);
+			const std::vector<f32> out = through_stage({.path = FilterAmpPath::LpgFollow}, ones, 1000);
 			for (std::size_t i = 0; i < FA::kControlRate; ++i) {
 				expect(out[i]).to_equal(0.f);
 			}
@@ -282,7 +282,7 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 	// for bit; FOLLOW within 2^-16 of each lane's peak, the pool specs' bound for an enveloped part.
 	it("renders lanes at different control phases each as it would alone: STRIKE bit for bit, FOLLOW within 2^-16 of its peak", _ {
 		using P4 = dsp::Pack<f32, 4>;
-		for (const auto path : {FilterAmpPath::LPG_STRIKE, FilterAmpPath::LPG_FOLLOW}) {
+		for (const auto path : {FilterAmpPath::LpgStrike, FilterAmpPath::LpgFollow}) {
 			const FA::Shared shared{.path = path};
 			const NoteOn on{.note = 60.f};
 			const auto c = FA::coefficients(shared, settings(), on);
@@ -318,7 +318,7 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 					for (std::size_t i = 0; i < kBlock; ++i) {
 						peak = std::max(peak, std::fabs(solo[i]));
 						worst = std::max(worst, std::fabs(io[i].get(l) - solo[i]));
-						if (path == FilterAmpPath::LPG_STRIKE) {
+						if (path == FilterAmpPath::LpgStrike) {
 							expect(std::bit_cast<uint32_t>(io[i].get(l))).to_equal(std::bit_cast<uint32_t>(solo[i]));
 						}
 					}
@@ -329,7 +329,7 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 	});
 
 	it("finishes on STRIKE once the gate has closed, and not on its first block", _ {
-		const FA::Shared shared{.path = FilterAmpPath::LPG_STRIKE};
+		const FA::Shared shared{.path = FilterAmpPath::LpgStrike};
 		const NoteOn on{.note = 60.f};
 		expect(FA::finished(FA::start(shared, settings(), on))).to_equal(false);
 		FA::BlockT<f32> b = block();
@@ -362,8 +362,8 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 
 	it("releases its envelope on every path, so a part gated before a switch to STRIKE still ends", _ {
 		const NoteOn on{.note = 60.f};
-		auto state = FA::start({.path = FilterAmpPath::LPG_FOLLOW}, settings(), on);
-		const FA::Shared strike{.path = FilterAmpPath::LPG_STRIKE};
+		auto state = FA::start({.path = FilterAmpPath::LpgFollow}, settings(), on);
+		const FA::Shared strike{.path = FilterAmpPath::LpgStrike};
 		const auto c = FA::coefficients(strike, settings(), on);
 		FA::release(strike, c, state, 0);
 		std::vector<f32> io(kBlock, 0.f);
@@ -387,7 +387,7 @@ describe filter_amp_stage_spec_body("FilterAmpStage", ${
 		constexpr f32 kNaN = std::numeric_limits<f32>::quiet_NaN();
 		constexpr f32 kInf = std::numeric_limits<f32>::infinity();
 		for (const f32 wild : {kNaN, kInf, -kInf}) {
-			for (const auto path : {FilterAmpPath::SVF_AMP, FilterAmpPath::LPG_FOLLOW, FilterAmpPath::LPG_STRIKE}) {
+			for (const auto path : {FilterAmpPath::SvfAmp, FilterAmpPath::LpgFollow, FilterAmpPath::LpgStrike}) {
 				FA::BlockT<f32> b = block();
 				b.level = wild;
 				b.colour = wild;

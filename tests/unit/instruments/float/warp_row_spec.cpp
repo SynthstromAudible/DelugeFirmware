@@ -45,7 +45,7 @@ using deluge::test::filter_amp_is;
 [[nodiscard]] sfp::WarpSound sound() {
 	sfp::WarpSound s;
 	s.osc[0] = {.shape = warp::Shape::SAW,
-	            .slots = {sfp::WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = sfp::Modulator::OTHER_OSC},
+	            .slots = {sfp::WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = sfp::Modulator::OtherOsc},
 	                      sfp::WarpSlotSound{.mode = warp::Mode::FOLD}}};
 	s.osc[1] = {.shape = warp::Shape::TRIANGLE};
 	return s;
@@ -209,7 +209,7 @@ describe warp_row("the warp engine row", ${
 		set(values, WarpParam::Resonance, 3.f);
 		const RowContext rc{.sample_rate = 48000.f};
 		sfp::WarpSound lpg = sound();
-		lpg.tone.filter_amp = sfp::FilterAmpPath::LPG_FOLLOW;
+		lpg.tone.filter_amp = sfp::FilterAmpPath::LpgFollow;
 		const WarpRow::Shared shared = WarpRow::shared_for(lpg, values, rc);
 		const PartInput part{.on = {.note = 60.f}, .tuning = 0.5f};
 		WarpRow::Blocks blocks{};
@@ -219,7 +219,7 @@ describe warp_row("the warp engine row", ${
 		const float pitch = 440.f * std::exp2((60.5f - 69.f) / 12.f) / 48000.f;
 		sfp::tone_blocks<float>({.cutoff_hz = 1200.f, .q = 3.f, .shaper_amount = 0.3f, .level = 0.8f, .colour = 0.25f,
 		                         .decay = 0.6f, .pitch = pitch},
-		                        48000.f, sfp::FilterAmpPath::LPG_FOLLOW, shaper, filter_amp);
+		                        48000.f, sfp::FilterAmpPath::LpgFollow, shaper, filter_amp);
 		expect(std::get<1>(blocks).amount).to_equal(shaper.amount);
 		const auto bits = [](float x) { return std::bit_cast<uint32_t>(x); };
 		expect(filter_amp_is(std::get<2>(blocks), filter_amp, bits)).to_equal(true);
@@ -242,10 +242,10 @@ describe warp_row("the warp engine row", ${
 
 	it("builds Shared from the sound's tone", _ {
 		sfp::WarpSound s = sound();
-		s.tone = {.shaper = sfp::ShaperKind::FOLD, .filter_amp = sfp::FilterAmpPath::LPG_STRIKE};
+		s.tone = {.shaper = sfp::ShaperKind::Fold, .filter_amp = sfp::FilterAmpPath::LpgStrike};
 		const WarpRow::Shared shared = WarpRow::shared_for(s, defaults(), RowContext{});
-		expect(static_cast<int>(std::get<1>(shared).kind)).to_equal(static_cast<int>(sfp::ShaperKind::FOLD));
-		expect(static_cast<int>(std::get<2>(shared).path)).to_equal(static_cast<int>(sfp::FilterAmpPath::LPG_STRIKE));
+		expect(static_cast<int>(std::get<1>(shared).kind)).to_equal(static_cast<int>(sfp::ShaperKind::Fold));
+		expect(static_cast<int>(std::get<2>(shared).path)).to_equal(static_cast<int>(sfp::FilterAmpPath::LpgStrike));
 	});
 
 	it("saves the tone with the sound and reads an old sound as NONE and SVF_AMP", _ {
@@ -255,14 +255,14 @@ describe warp_row("the warp engine row", ${
 		expect(old.find("filterAmp")).to_equal(none);
 		sfp::WarpSound plain{};
 		expect(WarpRow::decode_sound(old, plain)).to_equal(true);
-		expect(static_cast<int>(plain.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::NONE));
-		expect(static_cast<int>(plain.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::SVF_AMP));
+		expect(static_cast<int>(plain.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::None));
+		expect(static_cast<int>(plain.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::SvfAmp));
 		sfp::WarpSound toned = sound();
-		toned.tone = {.shaper = sfp::ShaperKind::CRUSH, .filter_amp = sfp::FilterAmpPath::LPG_FOLLOW};
+		toned.tone = {.shaper = sfp::ShaperKind::Crush, .filter_amp = sfp::FilterAmpPath::LpgFollow};
 		sfp::WarpSound back{};
 		expect(WarpRow::decode_sound(WarpRow::encode_sound(toned), back)).to_equal(true);
-		expect(static_cast<int>(back.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::CRUSH));
-		expect(static_cast<int>(back.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::LPG_FOLLOW));
+		expect(static_cast<int>(back.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::Crush));
+		expect(static_cast<int>(back.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::LpgFollow));
 	});
 
 	it("keeps a re-attacked part sounding when its filter/amp path changes, held and released", _ {
@@ -275,11 +275,11 @@ describe warp_row("the warp engine row", ${
 			bool released;
 			sfp::FilterAmpPath to;
 		};
-		for (const Switch sw : {Switch{.released = false, .to = sfp::FilterAmpPath::LPG_FOLLOW},
-		                        Switch{.released = true, .to = sfp::FilterAmpPath::LPG_STRIKE},
-		                        Switch{.released = true, .to = sfp::FilterAmpPath::LPG_FOLLOW}}) {
+		for (const Switch sw : {Switch{.released = false, .to = sfp::FilterAmpPath::LpgFollow},
+		                        Switch{.released = true, .to = sfp::FilterAmpPath::LpgStrike},
+		                        Switch{.released = true, .to = sfp::FilterAmpPath::LpgFollow}}) {
 			const bool released = sw.released;
-			const bool to_follow = released && sw.to == sfp::FilterAmpPath::LPG_FOLLOW;
+			const bool to_follow = released && sw.to == sfp::FilterAmpPath::LpgFollow;
 			sfp::WarpSound s = sound();
 			sfp::OwnedPool<WarpRow::Chain, 8, kToneBlock> pool{WarpRow::costs_for(s)};
 			WarpRow::Shared shared = WarpRow::shared_for(s, values, rc);
@@ -358,14 +358,14 @@ describe warp_row("the warp engine row", ${
 		expect(chain.poly4).to_equal(sfp::kToneChainCosts.poly4);
 		to_be_at_least(expect(chain.mono), 0.f);
 		const sfp::CostTable plain = sfp::kWarpVoiceCosts;
-		for (const auto tone : {sfp::ToneSound{.filter_amp = sfp::FilterAmpPath::LPG_FOLLOW},
-		                        sfp::ToneSound{.filter_amp = sfp::FilterAmpPath::LPG_STRIKE},
-		                        sfp::ToneSound{.shaper = sfp::ShaperKind::FOLD},
-		                        sfp::ToneSound{.shaper = sfp::ShaperKind::FOLD_2},
-		                        sfp::ToneSound{.shaper = sfp::ShaperKind::PARABOLIC},
-		                        sfp::ToneSound{.shaper = sfp::ShaperKind::TABLE},
-		                        sfp::ToneSound{.shaper = sfp::ShaperKind::CRUSH},
-		                        sfp::ToneSound{.shaper = sfp::ShaperKind::DRIVE}}) {
+		for (const auto tone : {sfp::ToneSound{.filter_amp = sfp::FilterAmpPath::LpgFollow},
+		                        sfp::ToneSound{.filter_amp = sfp::FilterAmpPath::LpgStrike},
+		                        sfp::ToneSound{.shaper = sfp::ShaperKind::Fold},
+		                        sfp::ToneSound{.shaper = sfp::ShaperKind::Fold2},
+		                        sfp::ToneSound{.shaper = sfp::ShaperKind::Parabolic},
+		                        sfp::ToneSound{.shaper = sfp::ShaperKind::Table},
+		                        sfp::ToneSound{.shaper = sfp::ShaperKind::Crush},
+		                        sfp::ToneSound{.shaper = sfp::ShaperKind::Drive}}) {
 			sfp::WarpSound toned = sound();
 			toned.tone = tone;
 			const sfp::CostTable got = WarpRow::costs_for(toned);

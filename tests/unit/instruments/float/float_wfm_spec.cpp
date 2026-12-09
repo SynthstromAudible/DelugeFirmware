@@ -71,7 +71,7 @@ namespace mf = deluge::synth::matrix_float;
 	sfp::WfmSound sound;
 	for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {
 		sound.ops[k].on = true;
-		sound.ops[k].shape = sfp::WfmShape::WAVETABLE;
+		sound.ops[k].shape = sfp::WfmShape::Wavetable;
 	}
 	WarpWfm::State s = wfm_state(sound);
 	for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {
@@ -159,7 +159,7 @@ describe float_wfm("the float instrument's Wavetable FM layers", ${
 			WarpWfm::State st = wfm_state();
 			if (cabled) {
 				auto& layer = st.layers[0];
-				layer.cables[layer.cable_count++] = mf::Cable{.source = mf::Source::VELOCITY,
+				layer.cables[layer.cable_count++] = mf::Cable{.source = mf::Source::Velocity,
 				                                              .target = static_cast<uint16_t>(kWfmPhaseDepthBase + 6),
 				                                              .slot = 1};
 			}

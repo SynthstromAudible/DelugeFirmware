@@ -384,7 +384,7 @@ void resetSettings() {
 
 	defaultStartupSongMode = StartupSongMode::BLANK;
 
-	defaultSliceMode = SampleRepeatMode::CUT;
+	defaultSliceMode = SampleRepeatMode::Cut;
 
 	highCPUUsageIndicator = false;
 
@@ -786,7 +786,7 @@ void readSettings() {
 	}
 
 	if (buffer[167] >= kNumRepeatModes) {
-		defaultSliceMode = SampleRepeatMode::CUT;
+		defaultSliceMode = SampleRepeatMode::Cut;
 	}
 	else {
 		defaultSliceMode = static_cast<SampleRepeatMode>(buffer[167]);

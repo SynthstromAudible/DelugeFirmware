@@ -144,10 +144,10 @@ public:
 		const int spare = 1 - newer_;
 		if (ReadHead::seat(heads_[spare], sources_[spare], frame, phase, Direction::FORWARD) != sr::Residency::READY
 		    || !ReadHead::walk(heads_[spare], sources_[spare], {}, Direction::FORWARD)) {
-			return synth::SeatResult::NOT_READY;
+			return synth::SeatResult::NotReady;
 		}
 		newer_ = spare;
-		return synth::SeatResult::STARTED;
+		return synth::SeatResult::Started;
 	}
 	bool read(Head head, std::span<Q<31>> out, int32_t frames, synth::HeadGain gain) override {
 		const int which = slot(head);
@@ -186,7 +186,7 @@ public:
 	void drop(synth::PercChunk /*chunk*/) override {}
 
 private:
-	[[nodiscard]] int slot(Head head) const { return head == Head::NEWER ? newer_ : 1 - newer_; }
+	[[nodiscard]] int slot(Head head) const { return head == Head::Newer ? newer_ : 1 - newer_; }
 
 	uint32_t increment_;
 	std::array<ReadHead::State, 2> heads_{};

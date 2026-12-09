@@ -58,7 +58,7 @@ const mf::ModulatorScopes kLfoScopes{.lfos = {ModScope::Layer, ModScope::Part, M
                                      .envs = {ModScope::Part, ModScope::Layer, ModScope::Part, ModScope::Part}};
 
 struct Run {
-	CompileError error = CompileError::NONE;
+	CompileError error = CompileError::None;
 	std::array<f32, 4> values{};
 };
 
@@ -93,7 +93,7 @@ struct ScaleCable {
 	f32 depth;
 	f32 value;
 	f32 curve = 0.f;
-	Polarity polarity = Polarity::AS_IS;
+	Polarity polarity = Polarity::AsIs;
 };
 /// A SCALE destination (0 to 1) at @p base with @p cables, each on its own slot.
 f32 eval_scale(f32 base, std::vector<ScaleCable> cables) {
@@ -113,7 +113,7 @@ f32 eval_scale(f32 base, std::vector<ScaleCable> cables) {
 		depths[k] = c.depth;
 	}
 	mf::Program program;
-	if (mf::compile(cs, dests, kLfoScopes, program) != CompileError::NONE) {
+	if (mf::compile(cs, dests, kLfoScopes, program) != CompileError::None) {
 		return -1.f; // no factor gives it: a refusal fails the spec
 	}
 	const std::array<f32, 1> bases{base};
@@ -126,50 +126,50 @@ f32 eval_scale(f32 base, std::vector<ScaleCable> cables) {
 // clang-format off
 describe matrix_float_spec_body("float mod matrix", ${
 	it("writes no destination it has no cable for: the caller's bases stand, exactly", _ {
-		const Run r = run({}, sources_with(Source::VELOCITY, 1.f), depth_at(0, 1.f));
-		expect(r.error == CompileError::NONE).to_equal(true);
+		const Run r = run({}, sources_with(Source::Velocity, 1.f), depth_at(0, 1.f));
+		expect(r.error).to_equal(CompileError::None);
 		for (std::size_t d = 0; d < 3; ++d) {
 			expect(r.values[d]).to_equal(kBases[d]);
 		}
 	});
 	it("adds depth × span × source in each destination's space", _ {
-		const mf::Sources s = sources_with(Source::NOTE, 0.5f);
+		const mf::Sources s = sources_with(Source::Note, 0.5f);
 		// Plain: 96 semitones of span, a quarter of it times a half
-		Run r = run({{.source = Source::NOTE, .target = kTranspose, .slot = 0}}, s, depth_at(0, 0.25f));
+		Run r = run({{.source = Source::Note, .target = kTranspose, .slot = 0}}, s, depth_at(0, 0.25f));
 		expect(r.values[0]).to_equal(12.f);
 		// Octaves: cutoff's span is log2(1000) octaves; a cable reaching one octave doubles it
 		const f32 octave = 1.f / (mf::log2(20000.f) - mf::log2(20.f));
-		r = run({{.source = Source::NOTE, .target = kCutoff, .slot = 0}}, sources_with(Source::NOTE, 1.f), depth_at(0, octave));
+		r = run({{.source = Source::Note, .target = kCutoff, .slot = 0}}, sources_with(Source::Note, 1.f), depth_at(0, octave));
 		expect(r.values[1]).to_be_within(2000.f * 1e-5f).of(2000.f);
 		// A level's root: 0.25 is 0.5 in the space; +0.25 makes 0.75, squared
-		r = run({{.source = Source::NOTE, .target = kLevel, .slot = 0}}, s, depth_at(0, 0.5f));
+		r = run({{.source = Source::Note, .target = kLevel, .slot = 0}}, s, depth_at(0, 0.5f));
 		expect(r.values[2]).to_equal(0.75f * 0.75f);
 	});
 	it("sums two cables on one destination", _ {
 		mf::Sources s{};
-		s[static_cast<std::size_t>(Source::NOTE)] = 0.5f;
-		s[static_cast<std::size_t>(Source::RANDOM)] = -0.25f;
+		s[static_cast<std::size_t>(Source::Note)] = 0.5f;
+		s[static_cast<std::size_t>(Source::Random)] = -0.25f;
 		std::array<f32, 16> depths{};
 		depths[0] = 0.25f;
 		depths[1] = 0.5f;
-		const Run r = run({{.source = Source::NOTE, .target = kTranspose, .slot = 0},
-		                   {.source = Source::RANDOM, .target = kTranspose, .slot = 1}},
+		const Run r = run({{.source = Source::Note, .target = kTranspose, .slot = 0},
+		                   {.source = Source::Random, .target = kTranspose, .slot = 1}},
 		                  s, depths);
 		expect(r.values[0]).to_equal(12.f - 12.f);
 	});
 	it("clamps to the destination's range", _ {
-		const Run r = run({{.source = Source::NOTE, .target = kTranspose, .slot = 0}}, sources_with(Source::NOTE, 1.f),
+		const Run r = run({{.source = Source::Note, .target = kTranspose, .slot = 0}}, sources_with(Source::Note, 1.f),
 		                  depth_at(0, 1.f));
 		expect(r.values[0]).to_equal(48.f);
 	});
 	it("lets a depth cable scale another cable, clamping the depth it makes", _ {
 		mf::Sources s{};
-		s[static_cast<std::size_t>(Source::NOTE)] = 1.f;
-		s[static_cast<std::size_t>(Source::MACRO_1)] = 0.5f;
+		s[static_cast<std::size_t>(Source::Note)] = 1.f;
+		s[static_cast<std::size_t>(Source::Macro1)] = 0.5f;
 		std::array<f32, 16> depths{};
 		depths[1] = 0.5f; // the depth cable's own depth
-		const std::vector<Cable> cables{{.source = Source::NOTE, .target = kTranspose, .slot = 0},
-		                                {.source = Source::MACRO_1, .to_depth = true, .target = 0, .slot = 1}};
+		const std::vector<Cable> cables{{.source = Source::Note, .target = kTranspose, .slot = 0},
+		                                {.source = Source::Macro1, .to_depth = true, .target = 0, .slot = 1}};
 		Run r = run(cables, s, depths); // slot 0 starts at 0: the macro gives it 0.25
 		expect(r.values[0]).to_equal(0.25f * 96.f);
 		depths[0] = 0.9f;
@@ -177,11 +177,11 @@ describe matrix_float_spec_body("float mod matrix", ${
 		expect(r.values[0]).to_equal(48.f);
 	});
 	it("evaluates the layer's destinations in the layer pass only", _ {
-		const std::vector<Cable> cables{{.source = Source::MACRO_1, .target = kRate, .slot = 0},
-		                                {.source = Source::NOTE, .target = kTranspose, .slot = 1}};
+		const std::vector<Cable> cables{{.source = Source::Macro1, .target = kRate, .slot = 0},
+		                                {.source = Source::Note, .target = kTranspose, .slot = 1}};
 		mf::Sources s{};
-		s[static_cast<std::size_t>(Source::MACRO_1)] = 1.f;
-		s[static_cast<std::size_t>(Source::NOTE)] = 1.f;
+		s[static_cast<std::size_t>(Source::Macro1)] = 1.f;
+		s[static_cast<std::size_t>(Source::Note)] = 1.f;
 		std::array<f32, 16> depths{};
 		depths[0] = 1.f / (mf::log2(50.f) - mf::log2(0.01f)); // an octave
 		depths[1] = 0.125f;
@@ -199,11 +199,11 @@ describe matrix_float_spec_body("float mod matrix", ${
 		}};
 		const auto pooled = [&](Cable env1) {
 			mf::Program p;
-			const std::vector<Cable> cables{{.source = Source::VELOCITY, .target = 0x11A, .slot = 0}, env1};
+			const std::vector<Cable> cables{{.source = Source::Velocity, .target = 0x11A, .slot = 0}, env1};
 			std::ignore = mf::compile(cables, dests, kLfoScopes, p);
 			return static_cast<int>(p.pooled);
 		};
-		const Cable plain{.source = Source::ENV_1, .target = 0x11A, .slot = 5};
+		const Cable plain{.source = Source::Env1, .target = 0x11A, .slot = 5};
 		expect(pooled(plain)).to_equal(1); // after the velocity cable in the part pass
 		Cable inverted = plain;
 		inverted.invert = true;
@@ -212,14 +212,14 @@ describe matrix_float_spec_body("float mod matrix", ${
 		curved.curve = 0.2f;
 		expect(pooled(curved)).to_equal(-1);
 		Cable bipolar = plain;
-		bipolar.polarity = Polarity::BIPOLAR;
+		bipolar.polarity = Polarity::Bipolar;
 		expect(pooled(bipolar)).to_equal(-1);
 		// Left out of the product, its depth reported
 		mf::Program p;
 		const std::vector<Cable> cables{plain};
 		std::ignore = mf::compile(cables, dests, kLfoScopes, p);
 		mf::Sources s{};
-		s[static_cast<std::size_t>(Source::ENV_1)] = 0.25f;
+		s[static_cast<std::size_t>(Source::Env1)] = 0.25f;
 		std::array<f32, 16> depths{};
 		depths[5] = 0.75f;
 		const std::array<f32, 2> bases{0.5f, 1000.f};
@@ -237,7 +237,7 @@ describe matrix_float_spec_body("float mod matrix", ${
 		expect(static_cast<int>(p.gain_envs)).to_equal(0);
 		// An ENV 2 cable on the gain is the evaluator's, and names its envelope
 		mf::Program q;
-		const std::vector<Cable> two{{.source = Source::ENV_2, .target = 0x11A, .slot = 1}};
+		const std::vector<Cable> two{{.source = Source::Env2, .target = 0x11A, .slot = 1}};
 		std::ignore = mf::compile(two, dests, kLfoScopes, q);
 		expect(static_cast<int>(q.gain_envs)).to_equal(2);
 	});
@@ -252,13 +252,13 @@ describe matrix_float_spec_body("float mod matrix", ${
 		    {.id = kRate, .space = {.kind = ModSpace::Log, .min = 0.01f, .max = 50.f}, .scope = ModScope::Layer},
 		}};
 		const std::vector<Cable> cables{
-		    {.source = Source::NOTE, .target = kTranspose, .slot = 0},
-		    {.source = Source::VELOCITY, .target = kCutoff, .slot = 1, .polarity = Polarity::BIPOLAR, .curve = 0.3f},
-		    {.source = Source::MPE_Z, .target = kLevel, .slot = 2, .invert = true},
-		    {.source = Source::VELOCITY, .target = 0x11A, .slot = 3, .curve = 0.5f},
-		    {.source = Source::ENV_1, .target = 0x11A, .slot = 15},
-		    {.source = Source::RANDOM, .to_depth = true, .target = 15, .slot = 4},
-		    {.source = Source::LFO_2, .target = kCutoff, .slot = 5, .polarity = Polarity::UNIPOLAR, .curve = -0.4f},
+		    {.source = Source::Note, .target = kTranspose, .slot = 0},
+		    {.source = Source::Velocity, .target = kCutoff, .slot = 1, .polarity = Polarity::Bipolar, .curve = 0.3f},
+		    {.source = Source::MpeZ, .target = kLevel, .slot = 2, .invert = true},
+		    {.source = Source::Velocity, .target = 0x11A, .slot = 3, .curve = 0.5f},
+		    {.source = Source::Env1, .target = 0x11A, .slot = 15},
+		    {.source = Source::Random, .to_depth = true, .target = 15, .slot = 4},
+		    {.source = Source::Lfo2, .target = kCutoff, .slot = 5, .polarity = Polarity::Unipolar, .curve = -0.4f},
 		};
 		mf::Program p;
 		expect(static_cast<int>(mf::compile(cables, dests, kLfoScopes, p))).to_equal(0);
@@ -304,42 +304,42 @@ describe matrix_float_spec_body("float mod matrix", ${
 			mf::Program p;
 			return static_cast<int>(mf::compile(cables, kDests, kLfoScopes, p));
 		};
-		expect(error({{.source = Source::NOTE, .target = 99, .slot = 0}})).to_equal(static_cast<int>(CompileError::UNKNOWN_TARGET));
-		expect(error({{.source = Source::NOTE, .target = kCutoff, .slot = 16}})).to_equal(static_cast<int>(CompileError::SLOT_RANGE));
-		expect(error({{.source = Source::NOTE, .target = kCutoff, .slot = 2}, {.source = Source::NOTE, .target = kLevel, .slot = 2}}))
-		    .to_equal(static_cast<int>(CompileError::SLOT_TWICE));
-		expect(error({{.source = Source::NOTE, .target = kCutoff, .slot = 0},
-		              {.source = Source::MACRO_1, .to_depth = true, .target = 0, .slot = 1},
-		              {.source = Source::MACRO_2, .to_depth = true, .target = 1, .slot = 2}}))
-		    .to_equal(static_cast<int>(CompileError::DEPTH_ON_DEPTH));
-		expect(error({{.source = Source::MACRO_1, .to_depth = true, .target = 5, .slot = 1}})).to_equal(static_cast<int>(CompileError::UNKNOWN_TARGET));
-		expect(error({{.source = Source::VELOCITY, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::PART_SOURCE_ON_LAYER));
-		expect(error({{.source = Source::LFO_2, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::PART_SOURCE_ON_LAYER));
-		expect(error({{.source = Source::LFO_1, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::NONE));
+		expect(error({{.source = Source::Note, .target = 99, .slot = 0}})).to_equal(static_cast<int>(CompileError::UnknownTarget));
+		expect(error({{.source = Source::Note, .target = kCutoff, .slot = 16}})).to_equal(static_cast<int>(CompileError::SlotRange));
+		expect(error({{.source = Source::Note, .target = kCutoff, .slot = 2}, {.source = Source::Note, .target = kLevel, .slot = 2}}))
+		    .to_equal(static_cast<int>(CompileError::SlotTwice));
+		expect(error({{.source = Source::Note, .target = kCutoff, .slot = 0},
+		              {.source = Source::Macro1, .to_depth = true, .target = 0, .slot = 1},
+		              {.source = Source::Macro2, .to_depth = true, .target = 1, .slot = 2}}))
+		    .to_equal(static_cast<int>(CompileError::DepthOnDepth));
+		expect(error({{.source = Source::Macro1, .to_depth = true, .target = 5, .slot = 1}})).to_equal(static_cast<int>(CompileError::UnknownTarget));
+		expect(error({{.source = Source::Velocity, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::PartSourceOnLayer));
+		expect(error({{.source = Source::Lfo2, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::PartSourceOnLayer));
+		expect(error({{.source = Source::Lfo1, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::None));
 		// A per-note envelope is the note's: refused on a layer destination; a layer-wide one is not
-		expect(error({{.source = Source::ENV_1, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::PART_SOURCE_ON_LAYER));
-		expect(error({{.source = Source::ENV_2, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::NONE));
-		expect(error({{.source = Source::NOTE, .target = kCutoff, .slot = 0},
-		              {.source = Source::VELOCITY, .to_depth = true, .target = 0, .slot = 1}}))
-		    .to_equal(static_cast<int>(CompileError::NONE)); // a part source on a part cable's depth
+		expect(error({{.source = Source::Env1, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::PartSourceOnLayer));
+		expect(error({{.source = Source::Env2, .target = kRate, .slot = 0}})).to_equal(static_cast<int>(CompileError::None));
+		expect(error({{.source = Source::Note, .target = kCutoff, .slot = 0},
+		              {.source = Source::Velocity, .to_depth = true, .target = 0, .slot = 1}}))
+		    .to_equal(static_cast<int>(CompileError::None)); // a part source on a part cable's depth
 	});
 	it("multiplies its base by 1 + depth·(s − 1) for each unipolar cable", _ {
-		expect(eval_scale(0.8f, {{Source::VELOCITY, 1.f, 0.5f}, {Source::MACRO_1, 0.5f, 0.25f}}))
+		expect(eval_scale(0.8f, {{Source::Velocity, 1.f, 0.5f}, {Source::Macro1, 0.5f, 0.25f}}))
 		    .to_equal((0.8f * 0.5f) * ((0.5f * 0.25f) + (1.f - 0.5f)));
 	});
 	it("multiplies by 1 + depth·s for a bipolar reading: tremolo", _ {
-		expect(eval_scale(0.5f, {{Source::LFO_1, 0.5f, -1.f}})).to_equal(0.25f);
-		expect(eval_scale(0.5f, {{Source::VELOCITY, 0.5f, 0.f, 0.f, Polarity::BIPOLAR}})).to_equal(0.25f);
+		expect(eval_scale(0.5f, {{Source::Lfo1, 0.5f, -1.f}})).to_equal(0.25f);
+		expect(eval_scale(0.5f, {{Source::Velocity, 0.5f, 0.f, 0.f, Polarity::Bipolar}})).to_equal(0.25f);
 	});
 	it("boosts with a negative depth, clamped to the range", _ {
-		expect(eval_scale(0.8f, {{Source::VELOCITY, -1.f, 0.f}})).to_equal(1.f);
+		expect(eval_scale(0.8f, {{Source::Velocity, -1.f, 0.f}})).to_equal(1.f);
 	});
 	it("never cancels: velocity 0.5 squared by its curve and a 0.5 factor give an eighth", _ {
-		expect(eval_scale(1.f, {{Source::VELOCITY, 1.f, 0.5f, 0.5f}, {Source::MACRO_1, 1.f, 0.5f}})).to_equal(0.125f);
+		expect(eval_scale(1.f, {{Source::Velocity, 1.f, 0.5f, 0.5f}, {Source::Macro1, 1.f, 0.5f}})).to_equal(0.125f);
 	});
 	it("squares exactly at a curve of a half", _ {
 		expect(mf::curve_exponent(0.5f)).to_equal(2.f);
-		expect(mf::shape(0.3f, false, Polarity::AS_IS, false, 2.f)).to_equal(0.3f * 0.3f);
+		expect(mf::shape(0.3f, false, Polarity::AsIs, false, 2.f)).to_equal(0.3f * 0.3f);
 	});
 });
 // clang-format on

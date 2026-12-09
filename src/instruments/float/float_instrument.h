@@ -57,8 +57,8 @@ inline constexpr plugin::PluginId kFloatInstrument{"deluge.float-instrument"};
 /// id: a layer's row params are the row's ids plus `layer << kLayerShift`; its level and pan are kLevelParam and
 /// kPanParam plus the same; its slots' params slot_param_id(slot id, index) plus the same. **Events** inside a block
 /// act at its edge. **Slots.** A layer whose state names slots renders its voices into a layer buffer, runs its chain
-/// of CLAP effects over it in place (their params handed each block from the slot program, LAST_NOTE and
-/// LOWEST_HELD_NOTE among its sources) and adds it to the output; the instrument is its effects' host, their memory
+/// of CLAP effects over it in place (their params handed each block from the slot program, LastNote and
+/// LowestHeldNote among its sources) and adds it to the output; the instrument is its effects' host, their memory
 /// its host's. A layer without slots renders straight into the output.
 template <plugin::instrument_host H, class... Rows>
 class FloatInstrument {

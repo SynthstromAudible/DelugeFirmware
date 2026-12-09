@@ -25,7 +25,7 @@ namespace {
 constexpr int32_t kMin = std::numeric_limits<int32_t>::min();
 constexpr int32_t kMax = std::numeric_limits<int32_t>::max();
 
-constexpr std::array<int32_t, 1> kFm{1}; // SynthMode::FM, as the "mode" row stores it
+constexpr std::array<int32_t, 1> kFm{1}; // SynthMode::Fm, as the "mode" row stores it
 constexpr std::array kOnFm{deluge::plugin::setting_is("mode", kFm)};
 constexpr std::array<int32_t, 1> kLpfOff{5}; // "Off" in the "lpfMode" row
 constexpr std::array kLpfOn{deluge::plugin::setting_is_not("lpfMode", kLpfOff)};
@@ -171,10 +171,10 @@ describe bind_param("a param target", ${
 			const auto shown = view(t, &f.song, where, f.ports());
 			return shown.has_value() && shown->applies;
 		};
-		deluge::test::set(f.host.sound.states[kSynth.id], "mode", deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::SUBTRACTIVE));
+		deluge::test::set(f.host.sound.states[kSynth.id], "mode", deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::Subtractive));
 		expect(applies(kFmOnly, kOnSynth)).to_be_false();
 		expect(applies(kWithFm, kOnSynth)).to_be_false();
-		deluge::test::set(f.host.sound.states[kSynth.id], "mode", deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::FM));
+		deluge::test::set(f.host.sound.states[kSynth.id], "mode", deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::Fm));
 		expect(applies(kFmOnly, kOnSynth)).to_be_true();
 		expect(applies(kWithFm, kOnSynth)).to_be_true();
 		f.host.tracks.chains[FakeTrackFacts::chain_key(kKitChain)].filter.lpf_mode = deluge::effects::FilterMode::OFF;

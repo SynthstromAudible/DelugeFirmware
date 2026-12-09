@@ -531,7 +531,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		r.tick(10);
 
 		// `AudioRecorder::process`'s success arm, every statement of it.
-		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::SAMPLE));
+		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::Sample));
 		AudioFileHolder* holder = r.range->getAudioFileHolder();
 		expect(holder->audioFile).to_equal(static_cast<AudioFile*>(captured));
 		expect(holder->filePath).to_equal(std::string("SAMPLES/RECORD/REC000.WAV"));
@@ -554,7 +554,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 
 		r.tick(10);
 
-		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::SAMPLE));
+		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::Sample));
 		expect(deluge::harness::soundIncoherence(*r.sound, *r.song.song)).to_equal(std::string{});
 	});
 
@@ -579,7 +579,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 				expect(attach.text).to_equal(std::string{"SAMPLES/RECORD/REC002.WAV"});
 			}
 			// Only the request: the port took it and nothing else wrote.
-			expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::SQUARE));
+			expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::Square));
 			expect(r.on_stack()).to_be_false();
 		}
 		Rig r;
@@ -594,7 +594,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		if (state != nullptr) {
 			const std::vector<deluge::synth::SourceRange> ranges =
 			    deluge::instruments::classic::source_ranges(*state, deluge::instruments::classic::SourceId::A);
-			expect(deluge::instruments::classic::source_type(*state, deluge::instruments::classic::SourceId::A)).to_equal(OscType::SAMPLE);
+			expect(deluge::instruments::classic::source_type(*state, deluge::instruments::classic::SourceId::A)).to_equal(OscType::Sample);
 			expect(ranges.empty()).to_be_false();
 			if (!ranges.empty()) {
 				expect(ranges[0].file_path).to_equal("SAMPLES/RECORD/REC003.WAV");
@@ -607,12 +607,12 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		Rig r;
 		deluge::bridge::recordLoadedSound(*r.sound, *r.song.song);
 		expect(deluge::gui::shell_host::host_ports().sound_writes->attach_recording(r.slot(), 0, 0, "SAMPLES/RECORD/NOWHERE.WAV")).to_be_false();
-		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::SQUARE));
+		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::Square));
 		expect(r.range->getAudioFileHolder()->audioFile).to_be_null();
 		const deluge::instruments::classic::SoundState* state = deluge::gui::shell_host::host_ports().sound->sound_state(r.slot());
 		expect(state).not_().to_be_null();
 		if (state != nullptr) {
-			expect(deluge::instruments::classic::source_type(*state, deluge::instruments::classic::SourceId::A)).to_equal(OscType::SQUARE);
+			expect(deluge::instruments::classic::source_type(*state, deluge::instruments::classic::SourceId::A)).to_equal(OscType::Square);
 		}
 	});
 
@@ -945,7 +945,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		expect(rec->settled()).to_be_true();
 		r.tick(20);
 		expect(r.range->getAudioFileHolder()->audioFile).to_be_null();
-		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::SQUARE));
+		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::Square));
 		expect(recorder_scene().recording()).to_be_false();
 		expect(r.on_stack()).to_be_false();
 	});
@@ -1055,7 +1055,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		    .to_equal(static_cast<int32_t>(AudioInputChannel::NONE));
 		expect(AudioEngine::foregroundRecorder()).to_be_null();
 		expect(r.range->getAudioFileHolder()->audioFile).to_be_null();
-		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::SQUARE));
+		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::Square));
 	});
 
 	it("leaves up an animation it did not show when it frees a torn-down take", _ {
@@ -1173,7 +1173,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		r.tick(10);
 		expect(r.on_stack()).to_be_false();
 		expect(r.source->ranges.getElement(0)->getAudioFileHolder()->audioFile).to_be_null();
-		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::SQUARE));
+		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::Square));
 		expect(errors_seen(popups)).to_equal(size_t{0});
 	});
 
@@ -1196,8 +1196,8 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		rec->status = RecorderStatus::COMPLETE;
 		r.tick(10);
 		expect(r.on_stack()).to_be_false();
-		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::SQUARE));
-		expect(replacement->oscType(0)).not_().to_equal(OscType::SAMPLE);
+		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::Square));
+		expect(replacement->oscType(0)).not_().to_equal(OscType::Sample);
 		expect(errors_seen(popups)).to_equal(size_t{0});
 	});
 
@@ -1220,7 +1220,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		currentSong = r.song.song;
 		expect(r.on_stack()).to_be_false();
 		expect(static_cast<int32_t>(other_sound->oscType(0))).to_equal(static_cast<int32_t>(before));
-		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::SQUARE));
+		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::Square));
 		expect(errors_seen(popups)).to_equal(size_t{0});
 	});
 
