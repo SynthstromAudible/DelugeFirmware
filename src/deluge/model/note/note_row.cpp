@@ -3459,7 +3459,7 @@ doReadNoteData:
 
 			{
 				char const* firstChars = reader.readNextCharsOfTagOrAttributeValue(2);
-				if (!firstChars || *(uint16_t*)firstChars != charsToIntegerConstant('0', 'x')) {
+				if (firstChars == nullptr || !startsHex(firstChars)) {
 					goto getOut;
 				}
 			}
@@ -3643,7 +3643,7 @@ getOut: {}
 		else if (!strcmp(tagName, "noteAnchors")) {
 			if (reader.prepareToReadTagOrAttributeValueOneCharAtATime()) {
 				char const* firstChars = reader.readNextCharsOfTagOrAttributeValue(2);
-				if (firstChars && *(uint16_t*)firstChars == charsToIntegerConstant('0', 'x')) {
+				if (firstChars != nullptr && startsHex(firstChars)) {
 					int32_t numMarkers = 0;
 					while (true) {
 						char const* hexChars = reader.readNextCharsOfTagOrAttributeValue(2);
