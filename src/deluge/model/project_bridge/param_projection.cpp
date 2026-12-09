@@ -39,7 +39,7 @@ using namespace deluge::project;
 // storage.
 DocParamSet toDocParamSet(ParamSet& paramSet) {
 	// Owner-resolve each param's node store (docForParam) so a bound set serialises the DOM store's nodes. The
-	// scalar comes from the engine cursor here; the save path uses toDocParamSetFromStore (below) to read the
+	// scalar is what plays here; the save path uses toDocParamSetFromStore (below) to read the
 	// store's authoritative scalar instead.
 	DocParamSet doc;
 	doc.first = firstParamId(paramSet.getParamKind());
@@ -139,7 +139,7 @@ DocParamManager toDocParamManager(ParamManager& paramManager) {
 DocParamManager toDocParamManagerFromStore(ParamManager& paramManager) {
 	// Patched/unpatched/expression scalars from the DOM store (toDocParamSetFromStore); the cable depths are the
 	// set's lanes either way. Used by the Sound save path so the persisted values come from the authoritative store,
-	// never the engine cursor.
+	// never what plays.
 	DocParamManager doc;
 	if (ParamCollection* c = paramManager.summaries[0].paramCollection; isUnpatchedSetSlot(c)) {
 		*storeFor(doc, c->getParamKind()) = toDocParamSetFromStore(*static_cast<ParamSet*>(c));
@@ -172,7 +172,7 @@ std::vector<DocMidiParam> toDocMidiParams(MIDIParamCollection& midi) {
 	for (int32_t i = 0; i < std::ssize(midi.params); i++) {
 		// Value and nodes both come from the CC's current store via docForParam (the bound tree entry when bound,
 		// where the read seeds current_value and runtime edits land, else the inline nodes_). Reading
-		// param.currentValue (the engine cursor) would make the engine the source of the scalar.
+		// what plays would make the players the source of the scalar.
 		deluge::project::DocAutoParam* d = midi.docForParam(i);
 		out.push_back(DocMidiParam{
 		    .cc = midi.params[i].cc,
@@ -229,14 +229,14 @@ void fromDocParamManager(const DocParamManager& doc, ParamManager& paramManager)
 	}
 }
 
-bool setUnpatchedValueDomFirst(DocParamManager& store, int32_t p, int32_t value, AutoParam& engineParam) {
+bool setUnpatchedValueDomFirst(DocParamManager& store, int32_t p, int32_t value) {
 	std::optional<DocParamSet>& unpatched = *storeFor(store, Kind::UnpatchedGlobal);
 	if (!unpatched || p < 0 || p >= static_cast<int32_t>(unpatched->params.size())) {
 		return false;
 	}
-	// The base (params[p] is the runtime's index p: a global effectable's store keeps its lanes in runtime order) and
-	// what plays. Only the value changed, not the nodes, which the engine owner-resolves from this same store.
-	engineParam.setBase(unpatched->params[p], value);
+	// The base (params[p] is the runtime's index p: a global effectable's store keeps its lanes in runtime order). Only
+	// the value changed, not the nodes.
+	deluge::project::set_base(unpatched->params[p], value);
 	return true;
 }
 

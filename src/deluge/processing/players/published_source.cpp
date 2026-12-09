@@ -44,12 +44,6 @@ bool PublishedSource::reads_model() const {
 	return modulation::snapshotToPlay(*collection_) == nullptr;
 }
 
-bool PublishedSource::base_held(int32_t key) const {
-	const modulation::LaneSnapshot* published = collection_->published();
-	return (published != nullptr && published->base(key).has_value())
-	       || collection_->findDocParamForKey(key) != nullptr;
-}
-
 const modulation::LaneSnapshot* PublishedSource::snapshot() const {
 	return collection_->published();
 }

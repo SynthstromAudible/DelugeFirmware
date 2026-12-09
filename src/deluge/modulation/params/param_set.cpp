@@ -141,7 +141,6 @@ void ParamSet::projectFromStoreAfterRead(ParamCollectionSummary* summary) {
 		if (lane == nullptr) {
 			continue;
 		}
-		params[p].playBase(*lane);
 		if (params[p].isAutomated(*lane)) {
 			paramHasAutomationNow(summary, p);
 		}
@@ -174,12 +173,6 @@ deluge::project::DocAutoParam* ParamSet::findDocParamForKey(int32_t index) {
 	return lane ? &domStoreRef_->params[*lane] : nullptr;
 }
 
-void ParamSet::takePlayedValuesFrom(const ParamSet& from) {
-	for (int32_t p = 0; p < getNumParams(); p++) {
-		params[p].setPlayed(deluge::players::shownValue(from, p));
-	}
-}
-
 void ParamSet::stripAutomation() {
 	stripAutomationKeeping(*this);
 }
@@ -205,14 +198,6 @@ void ParamSet::flattenReverseAutomation(int32_t reverseDirectionWithLength) {
 	}
 }
 
-void ParamSet::copyOverridingFrom(ParamSet* otherParamSet) {
-
-	int32_t numParams = getNumParams();
-	for (int32_t p = 0; p < numParams; p++) {
-		params[p].copyOverridingFrom(&otherParamSet->params[p]);
-	}
-}
-
 void ParamSet::shiftParamValues(int32_t p, int32_t offset) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	params[p].shiftValues(*docForParam(p), offset, deluge::players::shownValue(*this, p));
@@ -225,7 +210,6 @@ void ParamSet::paramHasAutomationNow(ParamCollectionSummary* summary, int32_t p)
 void ParamSet::paramHasNoAutomationNow(ParamCollectionSummary* summary, int32_t p) {
 	uint32_t mask = ~((uint32_t)1 << (p & 31));
 	summary->whichParamsAreAutomated[p >> 5] &= mask;
-	summary->whichParamsAreInterpolating[p >> 5] &= mask;
 }
 
 #define FOR_EACH_FLAGGED_PARAM(whichParams)                                                                            \
@@ -240,23 +224,14 @@ void ParamSet::paramHasNoAutomationNow(ParamCollectionSummary* summary, int32_t 
 	}                                                                                                                  \
 	}
 
-inline void ParamSet::checkWhetherParamHasInterpolationNow(ModelStackWithParamCollection const* modelStack, int32_t p) {
-	if (params[p].hasInterpolationIncrement()) {
-		modelStack->summary->whichParamsAreInterpolating[p >> 5] |= ((uint32_t)1 << (p & 31));
-	}
-}
-
 void ParamSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) {
-	modelStack->summary->resetInterpolationRecord(topUintToRepParams);
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
 
 	AutoParam* param = &params[p];
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 
-	param->setPlayPos(pos, modelStackWithAutoParam, reversed); // May change interpolation state
-
-	checkWhetherParamHasInterpolationNow(modelStack, p);
+	param->setPlayPos(pos, modelStackWithAutoParam, reversed);
 
 	FOR_EACH_PARAM_END
 
@@ -289,12 +264,6 @@ void ParamSet::readParam(Deserializer& reader, ParamCollectionSummary* summary, 
 }
 
 void ParamSet::playbackHasEnded(ModelStackWithParamCollection* modelStack) {
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating);
-	params[p].resetInterpolationIncrement();
-	FOR_EACH_PARAM_END
-
-	modelStack->summary->resetInterpolationRecord(topUintToRepParams);
 }
 
 void ParamSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) {
@@ -365,8 +334,6 @@ void ParamSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection
 	for (int32_t i = 0; i <= topUintToRepParams; i++) {
 		modelStack->summary->whichParamsAreAutomated[i] = 0;
 	}
-
-	modelStack->summary->resetInterpolationRecord(topUintToRepParams);
 }
 
 /// this is used in arranger view to insert time between automation nodes (shift = <>)
@@ -436,17 +403,6 @@ ModelStackWithAutoParam* ParamSet::getAutoParamFromId(ModelStackWithParamId* mod
 	return modelStack->addAutoParam(&params[modelStack->paramId]);
 }
 
-void ParamSet::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
-
-	ParamCollection::notifyPingpongOccurred(modelStack);
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating);
-
-	params[p].notifyPingpongOccurred();
-
-	FOR_EACH_PARAM_END
-}
-
 // UnpatchedParamSet --------------------------------------------------------------------------------------------
 
 UnpatchedParamSet::UnpatchedParamSet(ParamCollectionSummary* summary) : ParamSet(sizeof(UnpatchedParamSet), summary) {
@@ -477,7 +433,6 @@ Error UnpatchedParamSet::clone(ParamCollection*& result, bool copyAutomation,
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
-	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
 		clone->stripAutomationKeeping(*this); // each lane keeps what this set plays
 	}
@@ -510,7 +465,6 @@ Error PatchedParamSet::clone(ParamCollection*& result, bool copyAutomation, int3
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
-	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
 		clone->stripAutomationKeeping(*this); // each lane keeps what this set plays
 	}
@@ -545,7 +499,6 @@ Error ExpressionParamSet::clone(ParamCollection*& result, bool copyAutomation,
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
-	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
 		clone->stripAutomationKeeping(*this); // each lane keeps what this set plays
 	}
@@ -639,7 +592,7 @@ void ExpressionParamSet::readFromFile(Deserializer& reader, ParamCollectionSumma
                                       int32_t readAutomationUpToPos) {
 
 	// Read MPE params INTO the DOM store (defaults are zero, so an unwritten store slot
-	// is already correct), then project each engine RT cursor from the store — the DOM holds the authoritative
+	// is already correct), then set the automated bits from the store — the DOM holds the authoritative
 	// current_value, not just the nodes. The <channelPressure> legacy alias is folded into the DOM reader.
 	bindDomStore();
 	deluge::project::DocParamSet* store = domStore();
@@ -677,8 +630,6 @@ void ExpressionParamSet::clearValues(ModelStackWithParamCollection const* modelS
 
 void ExpressionParamSet::cancelAllOverriding() {
 	for (int32_t p = 0; p < kNumExpressionDimensions; p++) {
-		AutoParam* param = &params[p];
-		param->cancelOverriding();
 		// A note's release: where a player plays the row, it lets go there (the lane is retaken at the next step)
 		deluge::players::postPlayed(*this, p, deluge::players::PlayerCommand::Kind::CANCEL_OVERRIDES, 0);
 	}

@@ -52,7 +52,6 @@ MIDIParamCollection::MIDIParamCollection(ParamCollectionSummary* summary)
 	// Just to indicate there could be some automation, cos we don't actually use this variable properly.
 	// TODO: at least make this go to 0 when no MIDIParams present.
 	summary->whichParamsAreAutomated[0] = 1;
-	summary->whichParamsAreInterpolating[0] = 0;
 }
 
 // domStore_ / domMidiRef_ are intentionally left null: a cloned collection starts unbound (owns its nodes) until
@@ -338,14 +337,6 @@ bool MIDIParamCollection::mayParamInterpolate(int32_t paramId) {
 
 int32_t MIDIParamCollection::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) {
 	return ParamCollection::knobPosToParamValue(knobPos, modelStack);
-}
-
-void MIDIParamCollection::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
-	ParamCollection::notifyPingpongOccurred(modelStack);
-
-	for (MIDIParam& midiParam : params) {
-		midiParam.param.notifyPingpongOccurred();
-	}
 }
 
 void MIDIParamCollection::writeToFile(Serializer& writer) {

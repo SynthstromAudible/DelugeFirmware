@@ -54,11 +54,6 @@ public:
 	                  bool maySetupPatching) override;
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount, int32_t effectiveLength) override;
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
-	/// @brief The cursor of CC @p key's lane (a CC set is keyed by CC number), or nullptr where it has none.
-	[[nodiscard]] const AutoParam* cursorFor(int32_t key) const override {
-		MIDIParam* lane = const_cast<MIDIParamVector&>(params).getParamFromCC(key);
-		return lane != nullptr ? &lane->param : nullptr;
-	}
 	Error makeInterpolatedCCsGoodAgain(int32_t clipLength);
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) override;
 	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
@@ -73,7 +68,6 @@ public:
 	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::CCS; }
 	bool mayParamInterpolate(int32_t paramId) override;
 	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;
-	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) override;
 
 	void writeToFile(Serializer& writer);
 	int32_t moveAutomationToDifferentCC(int32_t oldCC, int32_t newCC, ModelStackWithParamCollection* modelStack);
@@ -129,8 +123,8 @@ private:
 	/// this engine collection. See bindDomMidiExternal().
 	std::vector<deluge::project::DocMidiParam>* domMidiRef_ = nullptr;
 
-	/// @brief The tree entry for @p cc in the bound external store, created (growable; the AutoParam is a pure
-	///        cursor holding no pointer into the store) if this is a runtime-learned CC not yet mirrored.
+	/// @brief The tree entry for @p cc in the bound external store, created (growable; the AutoParam holds no
+	///        state, so no pointer into the store) if this is a runtime-learned CC not yet mirrored.
 	/// @pre domMidiRef_ != nullptr.
 	/// @param cc The CC number.
 	/// @return The entry.

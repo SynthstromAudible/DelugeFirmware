@@ -140,8 +140,8 @@ void ClipPlayer::bind_block(Block& block, const BlockKind& kind, ParamCollection
 	block.set().listen(&block, kind.kind);
 	block.set().bind(PublishedSource{collection}, keys, at, {});
 	if (kind.keeps_manager_schedule) {
-		// The manager's interpolating flag as its summary held it, which a MIDI collection never sets: the set's
-		// first tick by ticks follows a still flag, as the manager's did
+		// The interpolating flag a MIDI collection's summary never set: the set's first tick by ticks follows a still
+		// flag, as the manager's did
 		block.set().mirror_interpolating(false);
 	}
 	collection.setBinding(this);
@@ -172,9 +172,6 @@ void ClipPlayer::bind_clip_block(Block& block, const BlockKind& kind, ParamColle
 		}
 		ParamCollection* old = block.set().source().collection();
 		old->notePlayedTo(block.engine.at().pos, block.engine.at().length, block.engine.at().reversed);
-		if (block.kind != nullptr && block.kind->keeps_manager_schedule) {
-			block.set().return_cursors(); // a later seek sends what differs from where it played
-		}
 		if (old->binding() == this) {
 			old->setBinding(nullptr);
 		}
@@ -330,9 +327,6 @@ void ClipPlayer::unbind() {
 		}
 		ParamCollection* collection = block.set().source().collection();
 		collection->notePlayedTo(block.engine.at().pos, block.engine.at().length, block.engine.at().reversed);
-		if (block.kind != nullptr && block.kind->keeps_manager_schedule) {
-			block.set().return_cursors(); // a later seek sends what differs from where it played
-		}
 		if (collection->binding() == this) {
 			collection->setBinding(nullptr);
 		}
@@ -444,12 +438,6 @@ bool ClipPlayer::current(const ParamCollection& collection) const {
 void ClipPlayer::follow() {
 	repoint();
 	for_each_bound([&](Block& block) { block.set().follow(positionOf(clip_, block.row)); });
-}
-
-void ClipPlayer::poison() const {
-#ifdef DELUGE_HOST
-	const_cast<ClipPlayer*>(this)->for_each_bound([](Block& block) { block.set().poison_cursors(); });
-#endif
 }
 
 ClipPlayer::Block* ClipPlayer::block_of(const ParamCollection& collection) {

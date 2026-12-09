@@ -174,8 +174,8 @@ InstrumentClip* add_synth_clip(Song* song, const char* name) {
 
 /// @brief Every stored param value in @p pm, by identity: the patched set then the unpatched set.
 ///
-/// The model-side readback the central example compares. `ParamSet::getValue` is `AutoParam::getCurrentValue()` -- what
-/// is actually in the model, not what either side reported having put there.
+/// The model-side readback the central example compares: what is actually in the model, not what either side reported
+/// having put there.
 /// @param pm The param manager to read.
 /// @return One entry per param, patched set first.
 std::vector<int32_t> param_snapshot(ParamManager& pm) {

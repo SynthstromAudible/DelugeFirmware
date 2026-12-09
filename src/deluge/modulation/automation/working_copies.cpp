@@ -395,7 +395,7 @@ void dropWorkingCopies(ParamCollection& collection) {
 }
 
 void copyOverriddenLanes(Song& song) {
-	// Which lanes are overriding is the render's cursor state: read with it held off, one owner at a time; the copies
+	// Which lanes are overriding is the players' state: read with the render held off, one owner at a time; the copies
 	// are made after.
 	struct Overridden {
 		ParamCollectionSummary* summary;

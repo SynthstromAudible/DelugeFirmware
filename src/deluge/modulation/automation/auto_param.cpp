@@ -59,6 +59,7 @@
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
 #include "project/edit_guard.h"
+#include "project/lane_play.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h" // the DOM kernels the engine edit ops forward to
 #include "storage/storage_manager.h"
@@ -73,29 +74,6 @@
 #include <utility>
 
 #define TIME_TO_INTERPOLATE_WITHIN 6615 // 150ms
-
-// AutoParam is a pure interpolation cursor: it holds no node storage. Node data lives in the DOM, resolved per-op via
-// the owner (ModelStackWithAutoParam::doc()). play_.value is the RT cursor.
-AutoParam::AutoParam() = default;
-
-AutoParam::AutoParam(AutoParam const& other) : play_{.value = other.play_.value} {
-}
-
-AutoParam& AutoParam::operator=(AutoParam const& other) {
-	if (this == &other) {
-		return *this;
-	}
-	play_ = deluge::project::lane_play::PlayState{.value = other.play_.value};
-	return *this;
-}
-
-AutoParam::AutoParam(AutoParam&& other) noexcept : play_{other.play_} {
-}
-
-AutoParam& AutoParam::operator=(AutoParam&& other) noexcept {
-	play_ = other.play_;
-	return *this;
-}
 
 namespace {
 /// The lane the render reads for a param nothing holds yet: no nodes, so it plays as unautomated. Constant-initialised,
@@ -196,14 +174,6 @@ void AutoParam::init(deluge::project::DocAutoParam& doc) {
 	doc.nodes.init();
 }
 
-void AutoParam::copyOverridingFrom(AutoParam* otherParam) {
-	if (otherParam->play_.overriding) {
-		play_.overriding = otherParam->play_.overriding;
-		resetInterpolationIncrement();
-	}
-	play_.value = otherParam->play_.value;
-}
-
 // This is mostly for "expression" params, which we frequently want to bump back to 0 - often when there is no
 // automation, or when playback is stopped.
 void AutoParam::setCurrentValueWithNoReversionOrRecording(ModelStackWithAutoParam const* modelStack, int32_t value) {
@@ -213,7 +183,6 @@ void AutoParam::setCurrentValueWithNoReversionOrRecording(ModelStackWithAutoPara
 		// render's working copy; any other asks the interaction tier to make it the base. The base the render sees is
 		// the published one, or, for a lane with no nodes, what it plays.
 		const deluge::project::LaneView lane = modelStack->laneView();
-		setPlayed(value);
 		if (deluge::project::DocAutoParam* copy =
 		        deluge::modulation::workingCopy(*modelStack->paramCollection, modelStack->paramId)) {
 			deluge::project::set_base(*copy, value);
@@ -269,7 +238,6 @@ void freezeOnRejectedRegion([[maybe_unused]] const deluge::project::DocAutoParam
 } // namespace
 
 // Clip not required, but if you don't supply it, you can't record anything.
-// You can assume that this will always change the play_.value.
 // livePos may be supplied as -1, meaning get it live. Or, you can override this by specifying one.
 // The main purpose of mayDeleteNodesInLinearRun is so that it can be prevented from happening for MPE recording - even
 // though MPE will normally interpolate for internal synths, we want to preserve the original MIDI as closely as
@@ -290,7 +258,6 @@ void AutoParam::setCurrentValueInResponseToUserInput(int32_t value, const deluge
 	bool automationChanged = false;
 	bool recorded = false;      // the write went to the render as a recorded value
 	uint32_t overrideSince = 0; // the override time the playing-over-nodes override takes, when it does
-	stopInterpolating();
 
 	bool isPlaying = (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn
 	                  && (lane.timeline == nullptr || lane.timeline->isPlayingAutomationNow()));
@@ -379,12 +346,8 @@ void AutoParam::setCurrentValueInResponseToUserInput(int32_t value, const deluge
 					           : deluge::modulation::recordWritesWithoutAddress);
 #endif
 				}
-				if (!doMPEMode) {
-					play_.overriding = 1; // Latch - until we come to the next node
-				}
-				// Played now, before the render can move it on. Its base is the kernel's to write, after it has read
-				// the old one for where the cleared stretch returns to.
-				setPlayed(value);
+				// Played now, latched until the next node (MPE: for now), before the render can move it on. Its base
+				// is the kernel's to write, after it has read the old one for where the cleared stretch returns to.
 				deluge::players::postPlayed(*lane.collection, lane.param_id,
 				                            doMPEMode ? deluge::players::PlayerCommand::Kind::TEMPORARY
 				                                      : deluge::players::PlayerCommand::Kind::LATCH,
@@ -427,7 +390,7 @@ getOut:
 		// publish. Over the lane's nodes while playing, the value plays until the override ends, which no snapshot
 		// holds
 		// A new override taken here carries its time; otherwise the player keeps whatever override or latch it holds
-		// (a TEMPORARY leaves it), as the cursor's carried it
+		// (a TEMPORARY leaves it)
 		const bool overrides = isPlaying && !deluge::bridge::doc_of(lane)->nodes.empty() && overrideSince != 0;
 		deluge::players::postPlayed(*lane.collection, lane.param_id,
 		                            overrides ? deluge::players::PlayerCommand::Kind::OVERRIDE
@@ -530,17 +493,15 @@ void AutoParam::projectScalarFromStore(const deluge::bridge::LaneTarget& lane, i
 	// The lane's store is read through the engine stack.
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam const* modelStack = deluge::bridge::stack_of(lane, memory);
-	// The store's current_value was already written model-first (ParamSnapshot::applyPatch); this derives the
-	// engine's RT state from it, reproducing setCurrentValueInResponseToUserInput's non-recording scalar tail. A
+	// The store's current_value was already written model-first (ParamSnapshot::applyPatch); this tells the
+	// player and the interface, reproducing setCurrentValueInResponseToUserInput's non-recording scalar tail. A
 	// scalar patch never touches nodes, so isAutomated is invariant across the write (automatedBefore ==
 	// automatedNow) and the notify's automationChanged is false, matching the getOut: tail.
 	auto& nodesRef = modelStack->doc()->nodes;
-	stopInterpolating();
 	// The playing-non-recording latch (the else-branch of the recording check): held until we hit some nodes.
 	if (isPlaying && !nodesRef.empty()) {
 		overrideFromNow(lane);
 	}
-	playBase(*modelStack->doc());
 	const int32_t written = modelStack->doc()->current_value; // the base the patch wrote
 	const bool overrides = isPlaying && !nodesRef.empty();
 	deluge::players::postPlayed(
@@ -562,15 +523,10 @@ void AutoParam::projectRegionFromStore(const deluge::bridge::LaneTarget& lane, i
 	// the kernel took (result.currentValueEffect). Playing the base is uniform: the value-taking
 	// branches wrote the new value into the store; NotifyOnly left it unchanged.
 	using deluge::project::RegionCurrentValueEffect;
-	if (result.currentValueEffect == RegionCurrentValueEffect::SetAndResetInterp) {
-		// clock-active, playhead inside the edited region: the engine resets the interpolation cursor here.
-		stopInterpolating();
-	}
-	else if (result.currentValueEffect == RegionCurrentValueEffect::NotifyOnly) {
+	if (result.currentValueEffect == RegionCurrentValueEffect::NotifyOnly) {
 		// clock-active, playhead outside: the base did not change and the player plays the lane's automation on; only
 		// the interface hears of it (the value it played once pushed the unchanged base to the player)
 		view.notifyParamAutomationOccurred(modelStack->paramManager);
-		playBase(*modelStack->doc()); // the cursor's write stays until a2c2b deletes it; nothing is posted
 		const bool automatedNow = isAutomated(*modelStack->doc());
 		lane.collection->notifyParamModifiedInSomeWay(lane, {.before = oldValue,
 		                                                     .after = oldValue,
@@ -579,7 +535,6 @@ void AutoParam::projectRegionFromStore(const deluge::bridge::LaneTarget& lane, i
 		                                                     .automated_now = automatedNow});
 		return;
 	}
-	playBase(*modelStack->doc());
 	const int32_t written = modelStack->doc()->current_value; // the base the region kernel wrote
 	const bool keeps = result.currentValueEffect == RegionCurrentValueEffect::Set;
 	// The base moved here, not by the snapshot: the player is told
@@ -623,8 +578,6 @@ void AutoParam::deleteAutomation(Action* action, ModelStackWithAutoParam const* 
 		                                    {.kind = deluge::modulation::LaneCommand::Kind::CLEAR}, 0);
 	}
 
-	stopInterpolating();
-	cancelOverriding();
 	if (!deluge::memory::onRenderTier()) {
 		deluge::players::postPlayed(*modelStack->paramCollection, modelStack->paramId,
 		                            deluge::players::PlayerCommand::Kind::CANCEL_OVERRIDES, 0);
@@ -643,25 +596,6 @@ void AutoParam::deleteAutomation(Action* action, ModelStackWithAutoParam const* 
 // I.e. a ParamSet must be notified if automation is deleted.
 void AutoParam::deleteAutomationBasicForSetup(deluge::project::DocAutoParam& doc) {
 	doc.nodes.clear();
-	resetInterpolationIncrement();
-	play_.overriding = 0;
-}
-
-namespace {
-/// @brief Run @p write, a write of the render's cursor state: as it is on the render, else with the render held off.
-template <typename Write>
-void writeCursor(Write write) {
-	if (deluge::memory::onRenderTier()) {
-		write();
-		return;
-	}
-	AudioExcludedSection section;
-	write();
-}
-} // namespace
-
-void AutoParam::cancelOverriding() {
-	writeCursor([&] { deluge::project::lane_play::cancel_override(play_); });
 }
 
 void AutoParam::overrideFromNow(const deluge::bridge::LaneTarget& lane) {
@@ -669,16 +603,6 @@ void AutoParam::overrideFromNow(const deluge::bridge::LaneTarget& lane) {
 	if (playbackHandler.recording != RecordingMode::OFF && !deluge::memory::onRenderTier()) {
 		(void)deluge::modulation::makeWorkingCopy(lane, deluge::modulation::kNodesPerRecordedWrite);
 	}
-	writeCursor([&] { deluge::project::lane_play::override_from(play_, AudioEngine::audioSampleTimer); });
-}
-
-void AutoParam::stopInterpolating() {
-	writeCursor([&] { resetInterpolationIncrement(); });
-}
-
-/// Reverse the interpolation, now moving back toward the previous node.
-void AutoParam::reverseInterpolationIncrement() {
-	deluge::project::lane_play::reverse_interpolation(play_);
 }
 
 /// Whether the param interpolates in float (tempo): those that need more accuracy or have a small value range.
@@ -719,7 +643,6 @@ void AutoParam::deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStac
 		deluge::project::DocAutoParam* doc = modelStack->doc();
 		deluge::project::set_base(*doc, oldValue); // the value playing becomes the base
 		deluge::project::deleteNodesWithinRegion(*doc, pos, length, effectiveLength);
-		playBase(*doc);
 		after = doc->current_value; // the base, or 0 where the delete emptied the lane (the kernel's MPE safety)
 	}
 	// The whole loop's automation went (the value is unchanged), or the value playing became the base
@@ -831,9 +754,6 @@ void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value, 
 		automationChanged = true;
 
 		if (!clockActive || inRegionNow) {
-			if (clockActive) {
-				stopInterpolating();
-			}
 			setBase(*deluge::bridge::doc_of(lane), value);
 			after = value;
 			keeps = !clockActive;
@@ -886,7 +806,6 @@ int32_t AutoParam::getValueAtPos(uint32_t pos, ModelStackWithAutoParam const* mo
 void AutoParam::grabValueFromPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, int32_t before) {
 	deluge::playback::notePositionWrite();
 	const deluge::project::LaneView lane = modelStack->laneView();
-	(void)deluge::project::lane_play::grab(lane, play_, static_cast<int32_t>(pos), modelStack->getLoopLength());
 	if (deluge::players::Binding* binding = modelStack->paramCollection->binding()) {
 		binding->grabbed(*modelStack->paramCollection, modelStack->paramId, static_cast<int32_t>(pos),
 		                 modelStack->getLoopLength());
@@ -920,10 +839,7 @@ void AutoParam::setPlayPos(uint32_t pos, ModelStackWithAutoParam const* modelSta
 	};
 	// The seek's value and slope, from the lane alone (a seek derives both from it: nothing prior is read)
 	deluge::project::lane_play::PlayState sought{};
-	const bool moved = deluge::project::lane_play::seek(lane, sought, where);
-	if (moved) {
-		play_ = sought; // a lane with no nodes keeps its value
-	}
+	const bool moved = deluge::project::lane_play::seek(lane, sought, where); // a lane with no nodes moves nothing
 	// The player plays from where the playhead now is, as the manager does
 	if (deluge::players::Binding* binding = modelStack->paramCollection->binding()) {
 		binding->sought(*modelStack->paramCollection, modelStack->paramId, where);
@@ -1056,8 +972,7 @@ addNewNodeAt0IfNecessary:
 		if (action) {
 			action->recordParamChangeIfNotAlreadySnapshotted(modelStack, true); // Steal
 		}
-		nodesRef.clear();    // Delete them - either if no action, or if the above chose not to steal them.
-		stopInterpolating(); // In case we were interpolating.
+		nodesRef.clear(); // Delete them - either if no action, or if the above chose not to steal them.
 	}
 }
 
@@ -1130,11 +1045,10 @@ bool AutoParam::containedSomethingBefore(bool wasAutomatedBefore, uint32_t value
 }
 
 // The kernel works on the lane's base. The legacy instrument runs it on what the param plays now, so the played value
-// becomes the base first, and the result is played.
+// becomes the base first.
 void AutoParam::shiftValues(deluge::project::DocAutoParam& doc, int32_t offset, int32_t played) {
 	deluge::project::set_base(doc, played);
 	deluge::project::shiftValues(doc, offset);
-	playBase(doc);
 }
 
 void AutoParam::shiftHorizontally(deluge::project::DocAutoParam& doc, int32_t amount, int32_t effectiveLength) {
@@ -1153,7 +1067,6 @@ void AutoParam::swapState(AutoParamState* state, const deluge::bridge::LaneTarge
 	// What plays now (the player's, where one plays the lane): the value a redo puts back, and the change's old value
 	const int32_t oldValueHere = deluge::players::shownValue(*modelStack);
 	const int32_t restoredValue = state->value; // the value the undo (or redo) puts back
-	play_.value = state->value;
 	state->value = oldValueHere;
 	const int32_t oldBase = modelStack->doc()->current_value;
 	deluge::project::set_base(*modelStack->doc(), state->base);
@@ -1302,8 +1215,6 @@ void AutoParam::paste(int32_t startPos, int32_t endPos, float scaleFactor, Model
 		}
 	}
 
-	// TODO: should play_.value instantly change if we're playing?
-
 	nodesRef.testSequentiality("E440");
 
 	deluge::bridge::notify_modified(*modelStack,
@@ -1400,7 +1311,6 @@ Error AutoParam::makeInterpolationGoodAgain(deluge::project::DocAutoParam& doc, 
 
 void AutoParam::transposeCCValuesToChannelPressureValues(deluge::project::DocAutoParam& doc) {
 	deluge::project::transposeCCValuesToChannelPressure(doc); // just read: the base is what the file held
-	playBase(doc);
 }
 
 /// this is used in arranger view to delete time between automation nodes (shift + <>)
@@ -1432,18 +1342,11 @@ void AutoParam::moveRegionHorizontally(ModelStackWithAutoParam const* modelStack
 void AutoParam::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
                                                 ModelStackWithAutoParam const* modelStack) {
 	// The Action snapshot fires whenever a node exists at pos, regardless of whether the node is interpolated;
-	// forward the node mutation to the DOM kernel, then reset the RT interpolation.
+	// forward the node mutation to the DOM kernel.
 	if (action && modelStack->doc()->nodes.find_key(pos) != modelStack->doc()->nodes.end()) {
 		action->recordParamChangeDefinitely(modelStack, false);
 	}
 	deluge::project::nudgeNonInterpolatingNodesAtPos(*modelStack->doc(), pos, offset, lengthBeforeLoop);
-	if (modelStack->doc()->nodes.empty()) {
-		stopInterpolating(); // In case we were interpolating.
-	}
-}
-
-void AutoParam::notifyPingpongOccurred() {
-	reverseInterpolationIncrement();
 }
 
 void AutoParam::stealNodes(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t regionLength,

@@ -32,12 +32,6 @@ public:
 		}
 	}
 
-	inline void resetInterpolationRecord(int32_t topUintToRepParams) {
-		for (int32_t i = topUintToRepParams; i >= 0; i--) {
-			whichParamsAreInterpolating[i] = 0;
-		}
-	}
-
 	inline void resetAutomationRecord(int32_t topUintToRepParams) {
 		for (int32_t i = topUintToRepParams; i >= 0; i--) {
 			whichParamsAreAutomated[i] = 0;
@@ -48,15 +42,10 @@ public:
 		for (int32_t i = 0; i < kMaxNumUnsignedIntegerstoRepAllParams; i++) {
 			whichParamsAreAutomated[i] = other->whichParamsAreAutomated[i];
 		}
-
-		for (int32_t i = 0; i < kMaxNumUnsignedIntegerstoRepAllParams; i++) {
-			whichParamsAreInterpolating[i] = other->whichParamsAreInterpolating[i];
-		}
 	}
 
 	ParamCollection* paramCollection;
 	uint32_t whichParamsAreAutomated[kMaxNumUnsignedIntegerstoRepAllParams];
-	uint32_t whichParamsAreInterpolating[kMaxNumUnsignedIntegerstoRepAllParams];
 
 	// The list of these ParamCollectionSummarys, in ParamManager, must be terminated by one whose values are *all*
 	// zero. This helps because if we know this, we can check for stuff faster.

@@ -91,8 +91,8 @@ public:
 	/// @return The bound store, or nullptr.
 	deluge::project::DocParamSet* domStore();
 
-	/// @brief After a DOM-first read populated `domStore()`, project every engine RT cursor from the store's
-	///        current_value and set the summary's automated bit exactly as the engine reader (readLiveParam) would.
+	/// @brief After a DOM-first read populated `domStore()`, set the summary's automated bit exactly as the engine
+	///        reader (readLiveParam) would.
 	///
 	/// The nodes live in the store, but playback iterates the summary cache.
 	/// @pre A store is bound.
@@ -136,11 +136,7 @@ public:
 	/// @brief Clear every lane's automation, each keeping as its base what @p playedFrom plays for it (this set, or
 	///        the set it was cloned from).
 	void stripAutomationKeeping(const ParamSet& playedFrom);
-	/// @brief Each param's cursor takes what @p from plays for it now (its player's value where one plays it): a copy
-	///        holds the values playing, not @p from's manager cursors, which a player playing @p from does not step.
-	void takePlayedValuesFrom(const ParamSet& from);
 	void flattenReverseAutomation(int32_t reverseDirectionWithLength) override;
-	void copyOverridingFrom(ParamSet* otherParamSet);
 	/// Knob positions through the param's mapping kind in its plugin table; STANDARD for a param with none.
 	int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) override;
 	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;
@@ -158,12 +154,8 @@ public:
 	void insertTime(ModelStackWithParamCollection* modelStack, int32_t pos, int32_t lengthToInsert);
 	void deleteTime(ModelStackWithParamCollection* modelStack, int32_t startPos, int32_t lengthToDelete);
 	void backUpAllAutomatedParamsToAction(Action* action, ModelStackWithParamCollection* modelStack);
-	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) final;
 
 	int32_t getNumParams() { return numParams_; }
-	[[nodiscard]] const AutoParam* cursorFor(int32_t key) const override {
-		return (key >= 0 && key < numParams_) ? &params[key] : nullptr;
-	}
 
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = true) final;
 
@@ -171,7 +163,6 @@ public:
 
 private:
 	void backUpParamToAction(int32_t p, Action* action, ModelStackWithParamCollection* modelStack);
-	void checkWhetherParamHasInterpolationNow(ModelStackWithParamCollection const* modelStack, int32_t p);
 };
 
 /// @brief Sets each of @p paramIds in @p set to its default in @p kind's plugin table, in the order given.

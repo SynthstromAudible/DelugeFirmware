@@ -6,7 +6,7 @@
 // This exercises the whole DOM-authoritative edit loop off-hardware — the piece the golden load->save harness
 // structurally cannot see (it never edits). We:
 //   1. load(original)                                             -> song + populated DOM store
-//   2. setUnpatchedValueDomFirst(store, p, SENTINEL, engineParam) -> write DOM store lane + reproject engine
+//   2. setUnpatchedValueDomFirst(store, p, SENTINEL)              -> write the DOM store lane
 //   3. save                                                       -> gen1
 //   4. load(gen1)                                                 -> reload
 //   5. require reloaded store[p] == SENTINEL AND reloaded engine[p] == SENTINEL
@@ -37,6 +37,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/audio_output.h"
@@ -60,6 +61,8 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/patch_cable_words.h"
+#include "processing/players/player_block.h"
+#include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/param_stores.h"
@@ -619,8 +622,8 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 			}
 			return true;
 		};
-		// Each cable's store current_value must equal the engine cursor — the
-		// read sources the persisted scalar from the store (docForParam), not the engine.
+		// Each unautomated cable's store current_value must equal what plays — the
+		// read sources the persisted scalar from the store (docForParam), and what plays derives from it.
 		auto cableScalarOk = [](ParamManagerForTimeline& pm) {
 			PatchCableSet* pcs = pm.getPatchCableSet();
 			for (int32_t c = 0; c < pcs->numPatchCables; c++) {
@@ -634,7 +637,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 			return true;
 		};
 		// The DOM-first read makes the store's current_value authoritative — it must
-		// equal the engine cursor for every param. On a no-id song (e.g. Sampling for audio) the post-load
+		// equal what plays for every unautomated param. On a no-id song (e.g. Sampling for audio) the post-load
 		// engine-seed is skipped, so the store scalar comes ONLY from the read, isolating read-authority; on
 		// id songs it also guards the store<->engine consistency the seed/relocate must preserve.
 		auto scalarOkSet = [](ParamSet* s) {
@@ -643,8 +646,8 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 			}
 			for (int32_t p = 0; p < s->getNumParams(); p++) {
 				const deluge::project::DocAutoParam* lane = s->findDocParamForKey(p);
-				// The scalar is what plays where the lane has no nodes: a bound set's player's (its manager's cursor is
-				// not read once a player plays it); an automated lane plays its nodes at the clip's position instead
+				// The scalar is what plays where the lane has no nodes (a bound set's player's, else the model's); an
+				// automated lane plays its nodes at the clip's position instead
 				if (lane == nullptr
 				    || (lane->nodes.empty() && lane->current_value != deluge::players::shownValue(*s, p))) {
 					return false;
@@ -818,7 +821,9 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 		auto cableScalarOk = [](ParamManagerForTimeline& pm) {
 			PatchCableSet* pcs = pm.getPatchCableSet();
 			for (int32_t c = 0; c < pcs->numPatchCables; c++) {
-				if (pcs->docForParam(c)->current_value != pcs->patchCables[c].param.played()) {
+				if (pcs->docForParam(c)->current_value
+				    != deluge::players::shownValue(
+				        *pcs, PatchCableSet::getParamId(pcs->patchCables[c].destination, pcs->patchCables[c].from))) {
 					return false;
 				}
 			}
@@ -876,21 +881,32 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 	// Reproject the store into the engine (+ refresh automation summary flags) so save serializes the edits.
 	deluge::bridge::fromDocParamManager(song->project.master_params, song->paramManager);
 
-	// The edits must be visible in the engine immediately.
-	AutoParam& engVal = song->paramManager.getUnpatchedParamSet()->params[pVal];
-	AutoParam& engAuto = song->paramManager.getUnpatchedParamSet()->params[pAuto];
-	if (engVal.played() != kSentinel
-	    || song->paramManager.getUnpatchedParamSet()->docForParam(pAuto)->nodes.size() != 2) {
-		std::fprintf(io.err, "EDIT DID NOT LAND engVal=%d autoNodes=%zu\n", engVal.played(),
-		             song->paramManager.getUnpatchedParamSet()->docForParam(pAuto)->nodes.size());
+	// The edits must reach what plays: the song's track player, bound at a block, plays the edited value.
+	UnpatchedParamSet& songUnpatched = *song->paramManager.getUnpatchedParamSet();
+	deluge::modulation::markLanesChanged(songUnpatched); // published, as the app loop publishes after a job
+	deluge::modulation::publishDirtyLanes(true);
+	{
+		AudioExcludedSection section;
+		deluge::players::playBlock(*song);
+	}
+	const int32_t engVal = deluge::players::shownValue(songUnpatched, pVal);
+	if (!song->track_player().plays(song->paramManager) || engVal != kSentinel
+	    || songUnpatched.docForParam(pAuto)->nodes.size() != 2) {
+		std::fprintf(io.err, "EDIT DID NOT LAND bound=%d engVal=%d autoNodes=%zu\n",
+		             static_cast<int>(song->track_player().plays(song->paramManager)), engVal,
+		             songUnpatched.docForParam(pAuto)->nodes.size());
 		return 3;
 	}
 
-	// DIVERGE the engine scalar from the store scalar for pVal, so that persistence PROVES the
-	// song-global save read the STORE (the song's global-effectable block, holding kSentinel) — NOT the engine
-	// cursor. If save still projected the engine, the file would carry this distinct value and the reload assert
-	// below (reloaded store == engine == kSentinel) would fail.
-	engVal.setPlayed(0x0BADF00D);
+	// DIVERGE what plays from the store for pVal, so that persistence PROVES the song-global save read the STORE (the
+	// song's global-effectable block, holding kSentinel), not what plays. If save projected what plays, the file would
+	// carry this distinct value and the reload assert below (reloaded store == kSentinel) would fail.
+	constexpr int32_t kPlaying = 0x0BADF00D;
+	deluge::players::postPlayed(songUnpatched, pVal, deluge::players::PlayerCommand::Kind::TEMPORARY, kPlaying);
+	if (deluge::players::shownValue(songUnpatched, pVal) != kPlaying) {
+		std::fprintf(io.err, "DIVERGE DID NOT TAKE: plays %d\n", deluge::players::shownValue(songUnpatched, pVal));
+		return 3;
+	}
 
 	// Session macros name their clip and output by id: aim two at the last session clip and the first output, and
 	// require that they name the same clip and output after the reload.

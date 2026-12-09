@@ -149,7 +149,8 @@ public:
 	virtual bool shouldRecordUnautomatedParamChange(ModelStackWithParamId const* modelStack) { return true; }
 	virtual int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack);
 	virtual int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack);
-	virtual void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack);
+	/// @brief A ping-pong turned the clip round: its player turns too, and the set steps at its next advance.
+	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack);
 	virtual deluge::modulation::params::Kind getParamKind() = 0;
 
 	/// @brief [interaction] Call @p visit with each of this collection's lanes, nodes or not, by its paramId (the key
@@ -166,8 +167,6 @@ public:
 	/// @brief [interaction] What a snapshot of this collection holds beside its lanes.
 	/// @return A sound's cable set's routing and records; nothing for any other collection.
 	[[nodiscard]] virtual deluge::modulation::CableStructure cableStructure() const { return {}; }
-	/// @brief [render] The engine's cursor on lane @p key (what this collection's manager plays), or nullptr.
-	[[nodiscard]] virtual const AutoParam* cursorFor(int32_t key) const { return nullptr; }
 
 	/// @brief [render] or [interaction] Call @p visit with the key of each lane of this collection that a repeat of
 	///        @p other, a collection of the same kind, appends to: each lane @p other has to repeat. Reads no lane.

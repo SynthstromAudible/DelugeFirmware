@@ -159,8 +159,8 @@ void expectSameDoc(const deluge::project::DocAutoParam& a, const deluge::project
 	}
 }
 
-// Compare a param at index `idx` across two ParamSets — the RT cursor (currentValue) plus the owner-resolved
-// node store. Replaces expectSameNodes for params that live in a set.
+// Compare a param at index `idx` across two ParamSets — what plays plus the owner-resolved node store. Replaces
+// expectSameNodes for params that live in a set.
 void expectSameParamInSet(ParamSet* a, ParamSet* b, int32_t idx, const char* name) {
 	check(deluge::players::shownValue(*a, idx) == deluge::players::shownValue(*b, idx), name);
 	expectSameDoc(*a->docForParam(idx), *b->docForParam(idx), name);
@@ -189,9 +189,9 @@ void roundTrip(const char* name, int32_t currentValue, const std::vector<Node>& 
 	}
 }
 
-// The engine save wrappers (the Sound, host chain and ExpressionParamSet writers) read
-// the DOM store's scalar, not the engine cursor. A test that authors state via params[p].played() must seed
-// the store to match — exactly as a real read/edit does. (docForParam resolves the set's own store here.)
+// The engine save wrappers (the Sound, host chain and ExpressionParamSet writers) read the DOM store's scalar. A test
+// that authors state through what plays must seed the store to match — exactly as a real read/edit does.
+// (docForParam resolves the set's own store here.)
 void authorStoreFromEngine(ParamSet& s) {
 	for (int32_t p = 0; p < s.getNumParams(); p++) {
 		s.docForParam(p)->current_value = deluge::players::shownValue(s, p);
@@ -461,7 +461,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			for (int32_t offset : shiftValueOffsets) {
 				AutoParam ap;
 				deluge::project::DocAutoParam apDoc;
-				ap.setPlayed(vc.currentValue);
+				apDoc.current_value = vc.currentValue;
 				DocAutoParam doc{};
 				doc.current_value = vc.currentValue;
 				for (const N& n : vc.cfg) {
@@ -470,7 +470,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				}
 				ap.shiftValues(*(&apDoc), offset, vc.currentValue);
 				deluge::project::shiftValues(doc, offset);
-				check(ap.played() == doc.current_value, "shiftValues: current_value matches engine oracle");
+				check(apDoc.current_value == doc.current_value, "shiftValues: current_value matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "shiftValues: nodes match engine oracle");
 			}
 		}
@@ -489,7 +489,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			for (const auto& tc : transposeCases) {
 				AutoParam ap;
 				deluge::project::DocAutoParam apDoc;
-				ap.setBase(apDoc, tc.currentValue); // as a lane just read holds it: base and cursor alike
+				ap.setBase(apDoc, tc.currentValue); // as a lane just read holds it
 				DocAutoParam doc{};
 				doc.current_value = tc.currentValue;
 				for (const N& n : tc.cfg) {
@@ -498,7 +498,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				}
 				ap.transposeCCValuesToChannelPressureValues(*(&apDoc));
 				deluge::project::transposeCCValuesToChannelPressure(doc);
-				check(ap.played() == doc.current_value, "transposeCC: current_value matches engine oracle");
+				check(apDoc.current_value == doc.current_value, "transposeCC: current_value matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "transposeCC: nodes match engine oracle");
 			}
 		}
@@ -835,7 +835,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		PatchCableSet* pcs = pm.getPatchCableSet();
 		pcs->appendCable(
 		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
-		setValueForTest(*pcs, 0, 536870912);                  // amount, patch-cable range (engine cursor)
+		setValueForTest(*pcs, 0, 536870912);                  // amount, patch-cable range (the lane's base)
 		pcs->docForParam(0)->current_value = 536870912;       // store holds the persisted scalar
 		setNodeIn(*pcs->docForParam(0), 0, -536870912, true); // cable nodes live in the cable's own store
 
@@ -1698,21 +1698,18 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		}
 	}
 
-	// The DOM-first value edit primitive writes the store lane (authoritative) and reprojects it
-	// into the engine runtime param, so both hold the new value; out-of-range is a safe no-op.
+	// The DOM-first value edit primitive writes the store lane; out-of-range is a safe no-op.
 	{
 		deluge::project::DocParamManager store;
 		unpatchedStore(store).emplace();
 		unpatchedStore(store)->params.resize(10);
-		AutoParam eng;
-		bool ok = deluge::bridge::setUnpatchedValueDomFirst(store, 3, 42424, eng);
+		bool ok = deluge::bridge::setUnpatchedValueDomFirst(store, 3, 42424);
 		check(ok, "setUnpatchedValueDomFirst: applied");
 		check(unpatchedStore(store)->params[3].current_value == 42424, "setUnpatchedValueDomFirst: store lane written");
-		check(eng.getCurrentValue() == 42424, "setUnpatchedValueDomFirst: engine reprojected from store");
-		check(!deluge::bridge::setUnpatchedValueDomFirst(store, 99, 1, eng),
+		check(!deluge::bridge::setUnpatchedValueDomFirst(store, 99, 1),
 		      "setUnpatchedValueDomFirst: out-of-range is a no-op");
 		deluge::project::DocParamManager empty;
-		check(!deluge::bridge::setUnpatchedValueDomFirst(empty, 0, 1, eng),
+		check(!deluge::bridge::setUnpatchedValueDomFirst(empty, 0, 1),
 		      "setUnpatchedValueDomFirst: unpopulated store is a no-op");
 	}
 
@@ -1896,7 +1893,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			for (int32_t length : reverseLengths) {
 				AutoParam ap;
 				deluge::project::DocAutoParam apDoc;
-				ap.setPlayed(42);
+				apDoc.current_value = 42;
 				DocAutoParam doc{};
 				doc.current_value = 42;
 				for (const N& n : cfg) {
@@ -1905,7 +1902,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				}
 				ap.flattenReverse(*(&apDoc), length);
 				deluge::project::flattenReverse(doc, length);
-				check(ap.played() == doc.current_value,
+				check(apDoc.current_value == doc.current_value,
 				      "flattenReverse: current_value untouched, matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "flattenReverse: matches engine oracle");
 			}
@@ -1915,14 +1912,14 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		{
 			AutoParam ap;
 			deluge::project::DocAutoParam apDoc;
-			ap.setPlayed(7);
+			apDoc.current_value = 7;
 			DocAutoParam doc{};
 			doc.current_value = 7;
 			setNodeIn(apDoc, 8, 5, true);
 			deluge::project::setNodeAtPos(doc, 8, 5, true);
 			ap.flattenReverse(*(&apDoc), 0);
 			deluge::project::flattenReverse(doc, 0);
-			check(ap.played() == doc.current_value, "flattenReverse: length==0 leaves current_value alone");
+			check(apDoc.current_value == doc.current_value, "flattenReverse: length==0 leaves current_value alone");
 			expectDocMatchesEngine(apDoc, doc, "flattenReverse: reverseDirectionWithLength==0 is a no-op");
 		}
 
@@ -2040,7 +2037,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 						ap.appendParam(*(&apDoc), *(&otherApDoc), oldLength, reverseLen, pingpong);
 						deluge::project::appendParam(doc, otherDoc, oldLength, reverseLen, pingpong);
 
-						check(ap.played() == doc.current_value,
+						check(apDoc.current_value == doc.current_value,
 						      "appendParam: current_value untouched, matches engine oracle");
 						expectDocMatchesEngine(apDoc, doc, "appendParam: matches engine oracle");
 					}
@@ -2124,7 +2121,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// unconditionally ends in modelStack->paramCollection->notifyParamModifiedInSomeWay(...), which needs a real
 		// ParamCollection the light NoteRow harness doesn't have (same reason the deleteNodesWithinRegion block above
 		// uses a hand replica instead of calling the engine method directly). So this block transcribes the method's
-		// control flow (auto_param.cpp's AutoParam::setValueForRegion, minus Action/notify/interpolation-cursor
+		// control flow (auto_param.cpp's AutoParam::setValueForRegion, minus Action/notify/player
 		// wiring) into a local lambda, but that lambda still calls the REAL ap.homogenizeRegion for the region-collapse
 		// step, so that half stays genuinely engine-exercised (on top of its own dedicated oracle block above).
 		using deluge::project::DocAutoParam;
@@ -2148,7 +2145,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			}
 			if (length == static_cast<uint32_t>(effLen)) {
 				(&apDoc)->nodes.erase((&apDoc)->nodes.begin(), (&apDoc)->nodes.end());
-				ap.setPlayed(value);
+				apDoc.current_value = value;
 				return RegionCurrentValueEffect::Set;
 			}
 			int32_t firstI =
@@ -2158,7 +2155,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				return std::nullopt;
 			}
 			if (!clockActive) {
-				ap.setPlayed(value);
+				apDoc.current_value = value;
 				return RegionCurrentValueEffect::Set;
 			}
 			int32_t mostRecentI = (&apDoc)->nodes.firstAtOrAfter(livePos + static_cast<int32_t>(!reversed)) - 1;
@@ -2166,7 +2163,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				mostRecentI = static_cast<int32_t>((&apDoc)->nodes.size()) - 1;
 			}
 			if (mostRecentI == firstI) {
-				ap.setPlayed(value);
+				apDoc.current_value = value;
 				return RegionCurrentValueEffect::SetAndResetInterp;
 			}
 			return RegionCurrentValueEffect::NotifyOnly;
@@ -2238,7 +2235,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 							      "setValueForRegion: has_value matches engine oracle");
 							check(!domRet.has_value() || domRet->currentValueEffect == *expectedEffect,
 							      "setValueForRegion: currentValueEffect matches engine branch");
-							check(ap.played() == doc.current_value,
+							check(apDoc.current_value == doc.current_value,
 							      "setValueForRegion: current_value matches engine oracle");
 							expectDocMatchesEngine(apDoc, doc, "setValueForRegion: nodes match engine oracle");
 						}
@@ -2519,7 +2516,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				// --- insertStolenNodes: splice the stolen record back in at a (possibly different) destination.
 				engineInsertStolen(ap, apDoc, ms, c.dstPos, c.dstLen, loopLen, &engineRecord);
 				deluge::project::insertStolenNodes(doc, c.dstPos, c.dstLen, loopLen, domRecord);
-				check(ap.played() == doc.current_value,
+				check(apDoc.current_value == doc.current_value,
 				      "insertStolenNodes: current_value untouched, matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "insertStolenNodes: matches engine oracle");
 			}
@@ -2605,7 +2602,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 					(&apDoc)->nodes[iFurtherRight].interpolated = true;
 				}
 			}
-			ap.setPlayed(value);
+			apDoc.current_value = value;
 			return leftI;
 		};
 
@@ -2659,7 +2656,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				                                                  c.interpL, effLen, c.reversed,
 				                                                  /*recordingLinearly=*/false, c.cut);
 				check(engRet == domRet, "recordLiveValue: return index matches engine oracle");
-				check(ap.played() == doc.current_value, "recordLiveValue: current_value matches engine");
+				check(apDoc.current_value == doc.current_value, "recordLiveValue: current_value matches engine");
 				expectDocMatchesEngine(apDoc, doc, "recordLiveValue: nodes match engine oracle");
 			}
 		}

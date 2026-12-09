@@ -461,8 +461,8 @@ void checkDefaults(Checker& check) {
 	}
 }
 
-/// What a chain's init leaves: every unpatched cursor at its lane's base, the set's kind and its store's first id as
-/// recorded, and an audio clip's volume below a host chain's.
+/// What a chain's init leaves: a lane for every unpatched param, the set's kind and its store's first id as recorded,
+/// and an audio clip's volume below a host chain's.
 void checkInitState(Checker& check) {
 	auto check_set = [&](const char* owner, UnpatchedParamSet& set, params::Kind kind, uint32_t first) {
 		if (set.kind != kind) {
@@ -477,9 +477,8 @@ void checkInitState(Checker& check) {
 		}
 		for (int32_t p = 0; p < set.getNumParams(); ++p) {
 			const deluge::project::DocAutoParam* lane = set.findDocParamForKey(p);
-			if (lane == nullptr || lane->current_value != set.params[p].play_state().value) {
-				std::fprintf(check.io.err, "init %s %d: cursor %d, lane %d\n", owner, p,
-				             set.params[p].play_state().value, lane == nullptr ? 0 : lane->current_value);
+			if (lane == nullptr) {
+				std::fprintf(check.io.err, "init %s %d: no lane\n", owner, p);
 				++check.disagreements;
 			}
 		}

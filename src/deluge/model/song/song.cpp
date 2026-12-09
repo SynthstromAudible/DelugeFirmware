@@ -383,7 +383,7 @@ Song::~Song() {
 namespace {
 // Relocate a ParamSet's read-populated own DOM store into the project tree `dest`, then re-bind the engine set to the
 // tree copy. initParams and the DOM-first read already put the authoritative scalar and nodes in the own store, so
-// this moves them into the tree with no engine-to-store copy (unlike toDocParamSet, which reads the engine cursor for
+// this moves them into the tree with no engine-to-store copy (unlike toDocParamSet, which reads what plays for
 // current_value): the engine is never the source of the persisted scalar. The set's kind picks its store in `mgr`.
 void relocateParamStoreToTree(ParamSet* set, deluge::project::DocParamManager& mgr) {
 	std::optional<deluge::project::DocParamSet>& dest = *deluge::bridge::storeFor(mgr, set->getParamKind());
@@ -1958,8 +1958,7 @@ loadOutput:
 						reader.exitTag(paramTag);
 					}
 				}
-				// Each engine cursor takes the store's current value, and each param with nodes is marked automated, so
-				// the arranger plays it.
+				// Each param with nodes is marked automated, so the arranger plays it.
 				songUnpatched->projectFromStoreAfterRead(paramManager.getUnpatchedParamSetSummary());
 				reader.exitTag("songParams", true);
 			}
@@ -4835,8 +4834,7 @@ void Song::setParamsInAutomationMode(bool newState) {
 		// Restore the unautomated values, where automation is present
 		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
 			if (unpatchedParams->params[p].isAutomated(*unpatchedParams->docForParam(p))) {
-				unpatchedParams->params[p].setPlayed(live.unautomated_param_values[p]);
-				// ...and where the song's player plays it, as an interaction write reaches it
+				// where the song's player plays it, as an interaction write reaches it
 				deluge::players::postPlayed(*unpatchedParams, p, deluge::players::PlayerCommand::Kind::TEMPORARY,
 				                            live.unautomated_param_values[p]);
 			}

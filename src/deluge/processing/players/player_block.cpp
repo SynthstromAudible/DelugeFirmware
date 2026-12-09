@@ -281,7 +281,7 @@ void playBlock(::Song& song) {
 	// Checked every block, as nothing may announce a song swapped in (a load publishes before an armed swap, whose old
 	// song's blocks take the announcements)
 	if (song.paramManager.containsAnyMainParamCollections() && !song.track_player().plays(song.paramManager)) {
-		song.track_player().unbind(); // host: what the poison covered goes back first
+		song.track_player().unbind();
 		bindTo(song.track_player(), &song.paramManager, false,
 		       Position{.pos = song.getLastProcessedPos(), .length = song.getLoopLength()});
 		if (!song.runtimeView.paramsInAutomationMode) {
@@ -297,14 +297,11 @@ void playBlock(::Song& song) {
 			    && (!player.plays(*manager) || player.sources().playing().manager != manager)) {
 				playerStaleBindings++; // an edit that changed what a player should play without announcing it
 			}
-			player.poison(); // a reader left reading the manager reads the sentinel, every block
 		});
-		song.track_player().poison();
 		forEachClipPlayer(song, [&](ClipPlayer& player, InstrumentClip& clip) {
 			if (!player.plays(clip)) {
 				playerStaleBindings++;
 			}
-			player.poison();
 		});
 #endif
 		return;
@@ -315,9 +312,6 @@ void playBlock(::Song& song) {
 			player.bind(&clip); // its rows changed: the same sets keep where they stand, new rows join
 		}
 		player.follow(); // and what was published in the same window (a kept set's lanes may have moved)
-#ifdef DELUGE_HOST
-		player.poison();
-#endif
 	});
 	forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, Clip* clip, NoteRow* row, auto&& rebind) {
 		if (manager == nullptr || !manager->containsAnyMainParamCollections()) {
@@ -337,9 +331,6 @@ void playBlock(::Song& song) {
 				player.follow(positionOf(clip, row));
 			}
 		}
-#ifdef DELUGE_HOST
-		player.poison(); // a reader left reading the manager reads the sentinel
-#endif
 	});
 }
 

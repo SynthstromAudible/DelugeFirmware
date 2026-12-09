@@ -195,7 +195,6 @@ PatchCable* PatchCableSet::appendCable(const deluge::synth::CableRecord& record)
 	// Every cable has its lane from the start, so a lookup never grows the table under a lane already handed out.
 	deluge::project::DocAutoParam& lane = laneFor(record.source, cable->destination);
 	lane = {};
-	cable->param.playBase(lane);
 	return cable;
 }
 
@@ -213,18 +212,15 @@ bool PatchCableSet::replaceRecords(Sound& sound, ParamManager& paramManager,
                                    const CableDepth* restore) {
 	struct Kept {
 		deluge::synth::CableRecord record;
-		int32_t value;
 		deluge::project::DocAutoParam lane;
 	};
 	std::vector<Kept> kept;
 	kept.reserve(numPatchCables + 1);
 	for (int32_t c = 0; c < numPatchCables; c++) {
-		kept.push_back({records_[c],
-		                deluge::players::shownValue(*this, getParamId(patchCables[c].destination, patchCables[c].from)),
-		                *docForParam(c)});
+		kept.push_back({records_[c], *docForParam(c)});
 	}
 	if (restore != nullptr) {
-		kept.push_back({restore->cable, restore->lane.current_value, restore->lane});
+		kept.push_back({restore->cable, restore->lane});
 	}
 	bool complete = true;
 	{
@@ -243,7 +239,6 @@ bool PatchCableSet::replaceRecords(Sound& sound, ParamManager& paramManager,
 			// The last match wins, so a lane being restored replaces the one the cable had.
 			if (const auto it = std::ranges::find_last_if(kept, same).begin(); it != kept.end()) {
 				*docForParam(numPatchCables - 1) = it->lane;
-				cable->param.setPlayed(it->value);
 			}
 		}
 		setupPatching(sound, paramManager);
@@ -511,15 +506,11 @@ void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<k
 	permuteCables(std::span{build.order}.first(build.num_cables));
 	numUsablePatchCables = build.num_usable;
 
-	// The cables have moved, so which are automated or interpolating is found again.
+	// The cables have moved, so which are automated is found again.
 	summary.resetAutomationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
-	summary.resetInterpolationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
 	for (int32_t c = 0; c < numUsablePatchCables; c++) {
 		if (patchCables[c].param.isAutomated(*docForParam(c))) {
 			flagCable(summary.whichParamsAreAutomated, c);
-			if (patchCables[c].param.hasInterpolationIncrement()) {
-				flagCable(summary.whichParamsAreInterpolating, c);
-			}
 		}
 	}
 }
@@ -651,14 +642,6 @@ void PatchCableSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* mode
 }
 
 void PatchCableSet::playbackHasEnded(ModelStackWithParamCollection* modelStack) {
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating)
-
-	patchCables[c].param.resetInterpolationIncrement();
-
-	FOR_EACH_PARAM_END
-
-	modelStack->summary->resetInterpolationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
 }
 
 void PatchCableSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) {
@@ -699,14 +682,9 @@ void PatchCableSet::trimToLength(uint32_t newLength, ModelStackWithParamCollecti
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(paramId, param);
 	param->trimToLength(newLength, action, modelStackWithAutoParam);
 
-	if (!param->hasInterpolationIncrement()) {
-		unflagCable(modelStack->summary->whichParamsAreInterpolating, c);
-
-		bool stillAutomated = param->isAutomated(*docForParam(c));
-		if (!stillAutomated) {
-			anyStoppedBeingAutomated = true;
-			unflagCable(modelStack->summary->whichParamsAreAutomated, c);
-		}
+	if (!param->isAutomated(*docForParam(c))) {
+		anyStoppedBeingAutomated = true;
+		unflagCable(modelStack->summary->whichParamsAreAutomated, c);
 	}
 
 	FOR_EACH_PARAM_END
@@ -743,15 +721,6 @@ ModelStackWithAutoParam* PatchCableSet::getAutoParamFromId(ModelStackWithParamId
 		}
 	}
 	return modelStack->addAutoParam(index == 255 ? nullptr : &patchCables[index].param);
-}
-
-const AutoParam* PatchCableSet::cursorFor(int32_t key) const {
-	for (int32_t c = 0; c < numPatchCables; c++) {
-		if (getParamId(patchCables[c].destination, patchCables[c].from) == key) {
-			return &patchCables[c].param;
-		}
-	}
-	return nullptr;
 }
 
 PatchCableSet::PatchCableSet(PatchCableSet const& other)
@@ -821,7 +790,6 @@ Error PatchCableSet::clone(ParamCollection*& result, bool copyAutomation, int32_
 		delugeDealloc(mem);
 		return Error::INSUFFICIENT_RAM;
 	}
-	clone->takePlayedValuesFrom(*this);
 	if (!copyAutomation) {
 		clone->stripAutomation();
 	}
@@ -836,13 +804,6 @@ Error PatchCableSet::clone(ParamCollection*& result, bool copyAutomation, int32_
 	}
 	result = clone;
 	return Error::NONE;
-}
-
-void PatchCableSet::takePlayedValuesFrom(const PatchCableSet& from) {
-	for (int32_t c = 0; c < numPatchCables; c++) {
-		patchCables[c].param.setPlayed(
-		    deluge::players::shownValue(from, getParamId(patchCables[c].destination, patchCables[c].from)));
-	}
 }
 
 void PatchCableSet::stripAutomation() {
@@ -959,7 +920,6 @@ void PatchCableSet::deleteAllAutomation(Action* action, ModelStackWithParamColle
 	FOR_EACH_PARAM_END
 
 	modelStack->summary->resetAutomationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
-	modelStack->summary->resetInterpolationRecord(kNumUnsignedIntegersToRepPatchCables - 1);
 }
 
 void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,
@@ -976,14 +936,9 @@ void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset,
 
 	param->nudgeNonInterpolatingNodesAtPos(pos, offset, lengthBeforeLoop, action, modelStackWithParam);
 
-	if (!param->hasInterpolationIncrement()) {
-		unflagCable(modelStack->summary->whichParamsAreInterpolating, c);
-
-		bool stillAutomated = param->isAutomated(*docForParam(c));
-		if (!stillAutomated) {
-			anyStoppedBeingAutomated = true;
-			unflagCable(modelStack->summary->whichParamsAreAutomated, c);
-		}
+	if (!param->isAutomated(*docForParam(c))) {
+		anyStoppedBeingAutomated = true;
+		unflagCable(modelStack->summary->whichParamsAreAutomated, c);
 	}
 
 	FOR_EACH_PARAM_END
@@ -1000,15 +955,6 @@ int32_t PatchCableSet::paramValueToKnobPos(int32_t paramValue, ModelStackWithAut
 
 int32_t PatchCableSet::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) {
 	return deluge::plugin::from_knob(deluge::plugin::MappingKind::CableDepth, knobPos);
-}
-
-void PatchCableSet::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
-
-	ParamCollection::notifyPingpongOccurred(modelStack);
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating)
-	patchCables[c].param.notifyPingpongOccurred();
-	FOR_EACH_PARAM_END
 }
 
 void PatchCableSet::grabVelocityToLevelFromMIDIInput(LearnedMIDI* midiInput) {
@@ -1087,6 +1033,5 @@ void PatchCableSet::noteCableAutomation(ParamCollectionSummary& summary, int32_t
 	}
 	else {
 		unflagCable(summary.whichParamsAreAutomated, c);
-		unflagCable(summary.whichParamsAreInterpolating, c);
 	}
 }

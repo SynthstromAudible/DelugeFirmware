@@ -94,7 +94,7 @@ describe sample_preview_spec_body("gui/ui/browser SamplePreviewer", ${
 		expect(volume.localVolume).not_().to_equal(-98765432);
 	});
 
-	it("matches what the target's player plays, not its manager's cursor", _ {
+	it("matches what the target's player plays, not its model's base", _ {
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		fx.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, fx.song, fx.clip)); // its player binds
@@ -102,13 +102,11 @@ describe sample_preview_spec_body("gui/ui/browser SamplePreviewer", ${
 		ParamManagerForTimeline* manager = &fx.clip->paramManager;
 		PatchedParamSet& patched = *manager->getPatchedParamSet();
 		namespace params = deluge::modulation::params;
-		// The player plays these; the manager's cursors hold others (a manager no longer steps a set a player plays)
+		// The player plays these; the model holds others
 		deluge::players::postPlayed(patched, params::GLOBAL_VOLUME_POST_FX,
 		                            deluge::players::PlayerCommand::Kind::TEMPORARY, 123456789);
 		deluge::players::postPlayed(patched, params::LOCAL_VOLUME, deluge::players::PlayerCommand::Kind::TEMPORARY,
 		                            -98765432);
-		patched.params[params::GLOBAL_VOLUME_POST_FX].setPlayed(0);
-		patched.params[params::LOCAL_VOLUME].setPlayed(0);
 		const AudioEngine::PreviewVolume volume =
 		    deluge::gui::ui::targetPreviewVolume(PreviewSound{.sound = sound, .params = manager});
 		const VolumeParamGain local = applyGainToVolumeParam(-98765432, song_stage(fx));

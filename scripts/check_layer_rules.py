@@ -433,30 +433,6 @@ RULES = [
         "2026-11-25-modelstack-stage1-design.md",
     ),
     (
-        # Tests read what plays (players::shownValue) or the model's base, not a manager's cursor: a2c2 stops the
-        # interaction tier writing cursors, so an oracle on one would stop meaning "what plays". Counted per file, the
-        # count may only fall. Its floor (P5-4a2c2a): the tests of cursor writes themselves (the engine's cursor sync,
-        # AutoParam's kernels and copies, a cursor left where a player played, a lane moved with its cursor), which go
-        # with the writes in a2c2b; a marker record's played() is counted too, as noise the baseline holds. ParamSet's
-        # getValue/getKnob and PatchCable::depth() are gone, so the compiler refuses those reads.
-        "no-cursor-oracle-in-tests",
-        "tests/**",
-        "symbol",
-        r"(->|\.)\s*(played|getCurrentValue|play_state)\(\)",
-        "2026-12-08-p5-4a2c-managers-gone-design.md",
-    ),
-    (
-        # No firmware code reads a manager's cursor (P5-4a2c2a): a lane change carries its values, the fallback and a
-        # player's bind read the model, transients live in players. Counted per file, the count may only fall; its floor
-        # is the host instrumentation (the poison and its restore). AutoParam's own play_ fields (written and read
-        # inside it) are not counted here.
-        "no-cursor-read",
-        "src/deluge/**",
-        "symbol",
-        r"(->|\.)\s*(getCurrentValue|played|play_state|getValuePossiblyAtPos|overriding)\(\)",
-        "2026-12-08-p5-4a2c2-cursors-unread-design.md",
-    ),
-    (
         # The engine stack names left in the param path, counted per file: the count may only fall. modulation/ still
         # threads stacks through playback and recording (ModelStack stage 2); it moves out of src/deluge once its
         # count is zero. The delay hook and the playhead move's deferred notify take a lane (bridge::LaneTarget) and

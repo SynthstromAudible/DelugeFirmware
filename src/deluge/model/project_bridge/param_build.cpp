@@ -110,9 +110,6 @@ bool build_cables(project::DocParamManager& slot, PatchCableSet& cables) {
 	}
 	cables.bindDepthsExternal(slot.cable_depths);
 	cables.relocateRecordsInto(slot.cables);
-	for (int32_t c = 0; c < cables.numPatchCables; c++) {
-		cables.patchCables[c].param.playBase(*cables.docForParam(c)); // its flags are set by the patching's compile
-	}
 	return true;
 }
 
@@ -124,9 +121,6 @@ bool build_ccs(project::DocParamManager& slot, MIDIParamCollection& midi) {
 		}
 	}
 	midi.bindDomMidiExternal(&slot.midi_params);
-	for (int32_t i = 0; i < std::ssize(midi.params); i++) {
-		midi.params[i].param.playBase(*midi.docForParam(i)); // the collection keeps no per-CC flags
-	}
 	return true;
 }
 

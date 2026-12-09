@@ -44,12 +44,8 @@ std::atomic<uint32_t> g_nextSerial{1};
 
 ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* summary)
     : objectSize(newObjectSize), serial_(g_nextSerial.fetch_add(1, std::memory_order_relaxed)) {
-	for (int32_t i = 0; i < kMaxNumUnsignedIntegerstoRepAllParams; i++) { // Just do both even if we're only using one.
+	for (int32_t i = 0; i < kMaxNumUnsignedIntegerstoRepAllParams; i++) {
 		summary->whichParamsAreAutomated[i] = 0;
-	}
-
-	for (int32_t i = 0; i < kMaxNumUnsignedIntegerstoRepAllParams; i++) { // Just do both even if we're only using one.
-		summary->whichParamsAreInterpolating[i] = 0;
 	}
 	deluge::modulation::LanePublication::made(*this);
 }

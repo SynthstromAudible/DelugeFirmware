@@ -20,7 +20,6 @@
 #include "model/lane_change.h"
 #include "modulation/action/action_type.h" // ActionType (used as a default-argument value below)
 #include "modulation/params/param_node_vector.h"
-#include "project/lane_play.h"        // deluge::project::lane_play (the cursor that plays a lane)
 #include "project/lane_view.h"        // deluge::project::LaneView (the lane the render plays)
 #include "project/param_automation.h" // deluge::project::DocAutoParam (held by value)
 #include "project/param_edit.h"       // deluge::project::RegionWriteResult (projectRegionFromStore)
@@ -70,13 +69,6 @@ struct StolenParamNodes;
 
 class AutoParam {
 public:
-	AutoParam();
-	// Copies carry the current value and reset the transient interpolation/override state; moves carry all of it.
-	// No node storage is held here, so neither touches automation nodes.
-	AutoParam(AutoParam const& other);
-	AutoParam& operator=(AutoParam const& other);
-	AutoParam(AutoParam&& other) noexcept;
-	AutoParam& operator=(AutoParam&& other) noexcept;
 	void init(deluge::project::DocAutoParam& doc);
 
 	void setCurrentValueInResponseToUserInput(int32_t value, const deluge::bridge::LaneTarget& lane,
@@ -84,9 +76,9 @@ public:
 	                                          bool mayDeleteNodesInLinearRun = true, bool isMPE = false);
 	/// @brief Model-first projection half of the scalar poke.
 	///
-	/// The persistent store `current_value` has already been written (ParamSnapshot::applyPatch); this derives the
-	/// engine's RT state from it, reproducing setCurrentValueInResponseToUserInput's non-recording scalar tail
-	/// (interpolation reset, the playing latch, cursor sync, notify) but sourcing the value from the store.
+	/// The persistent store `current_value` has already been written (ParamSnapshot::applyPatch); this tells the player
+	/// and the interface, reproducing setCurrentValueInResponseToUserInput's non-recording scalar tail (the playing
+	/// latch, the value posted to the player, notify) with the value taken from the store.
 	///
 	/// @param lane      The param's lane, resolved for this call.
 	/// @param oldValue  The value before the edit.
@@ -95,8 +87,8 @@ public:
 	/// @brief Model-first projection half of the region poke, for every clock state.
 	///
 	/// The store (nodes and current_value) has already been written (ParamSnapshot::applyPatch's region kernel); this
-	/// reproduces setValueForRegion's post-mutation tail: cursor sync, then the interpolation reset (clock active,
-	/// playhead in region) or UI notify (clock active, playhead outside), then notify. The branch is the one
+	/// reproduces setValueForRegion's post-mutation tail: the value posted to the player (clock active, playhead in
+	/// region) or the interface told (clock active, playhead outside), then notify. The branch is the one
 	/// `result.currentValueEffect` names; the kernel decides it and this tail replays it.
 	///
 	/// @param lane            The param's lane, resolved for this call.
@@ -124,7 +116,6 @@ public:
 	/// @param reverseDirectionWithLength  The loop length to reverse within.
 	/// @throws deluge::exception::BAD_ALLOC if the node buffer cannot be re-grown.
 	void flattenReverse(deluge::project::DocAutoParam& doc, int32_t reverseDirectionWithLength);
-	void copyOverridingFrom(AutoParam* otherParam);
 	void trimToLength(uint32_t newLength, Action* action, ModelStackWithAutoParam const* modelStack);
 	void deleteAutomation(Action* action, ModelStackWithAutoParam const* modelStack, bool shouldNotify = true);
 	void deleteAutomationBasicForSetup(deluge::project::DocAutoParam& doc);
@@ -178,56 +169,21 @@ public:
 	int32_t getDistanceToNextNode(ModelStackWithAutoParam const* modelStack, int32_t pos, bool reversed);
 	void setCurrentValueWithNoReversionOrRecording(ModelStackWithAutoParam const* modelStack, int32_t value);
 
-	/// @brief The value the param plays now: its lane at the playhead, else its base, as the cursor last left it.
-	[[nodiscard]] int32_t played() const { return play_.value; }
-	/// @brief [render] The cursor: the value played, its interpolation, its override or latch.
-	[[nodiscard]] const deluge::project::lane_play::PlayState& play_state() const { return play_; }
-	inline int32_t getCurrentValue() const { return play_.value; }
-	void notifyPingpongOccurred();
-
-	/// @brief Write @p lane's base (the model's value) and play it: edits, file reads, setup defaults.
-	void setBase(deluge::project::DocAutoParam& lane, int32_t value) {
-		deluge::project::set_base(lane, value);
-		play_.value = value;
-	}
-	/// @brief Play @p lane's base: the cursor projected from the model after a read or a rebuild.
-	void playBase(const deluge::project::DocAutoParam& lane) { play_.value = lane.current_value; }
-	/// @brief Play @p value without touching the base: a transient effect (stutter, a sample preview's adopted
-	/// volume), or what a lane played carried across a rebuild of its owner.
-	void setPlayed(int32_t value) { play_.value = value; }
-	/// @brief The whole cursor (value, interpolation, override), as a player that played the lane hands it back.
-	void setPlayState(const deluge::project::lane_play::PlayState& state) { play_ = state; }
+	/// @brief Write @p lane's base (the model's value): edits, file reads, setup defaults.
+	void setBase(deluge::project::DocAutoParam& lane, int32_t value) { deluge::project::set_base(lane, value); }
 
 	inline bool isAutomated(const deluge::project::DocAutoParam& doc) { return std::ssize(doc.nodes) != 0; }
 	inline bool isAutomated(deluge::project::LaneView lane) { return !lane.empty(); }
 
-	/// @brief Stop overriding the lane, and latching. The render's cursor state: see stopInterpolating().
-	void cancelOverriding();
-	/// @brief Override the lane from now, after a value set by hand while it plays: the render holds the value for a
-	///        moment before following the lane again. The render's cursor state: see stopInterpolating(). While
-	///        recording, the latch may write the lane as it drifts back, so its working copy is made.
+	/// @brief Ready the lane for an override from now, after a value set by hand while it plays (the player holds the
+	///        value for a moment before following the lane again): while recording, the latch may write the lane as it
+	///        drifts back, so its working copy is made.
 	/// @param lane This param's lane.
 	void overrideFromNow(const deluge::bridge::LaneTarget& lane);
-	/// @brief Stop interpolating. The render's cursor state, which it writes as it plays: the interaction tier writes
-	///        it with the render held off, so no block sees it half made.
-	void stopInterpolating();
 
-	// The AutoParam is a pure interpolation cursor: it holds no node storage. Every node operation receives a
-	// `DocAutoParam&` resolved by the owner (ModelStackWithAutoParam::doc(), or a per-owner docForParam). The DOM owns
-	// all automation node data. If a param has no nodes, its base value is played.
-
-private:
-	/// What the param plays and how it moves: the played value (written by the executor, by projections from the model
-	/// and by setPlayed; the base lives in the lane's `current_value`), its interpolation and its override or latch.
-	/// Stepped by the lane_play kernel.
-	deluge::project::lane_play::PlayState play_{};
-
-public:
-	[[nodiscard]] bool hasInterpolationIncrement() const { return play_.interpolating(); }
-	void resetInterpolationIncrement() { play_.stop_interpolating(); }
-	/// @brief The override: 0 off, 1 latched until a node is reached (which only happens in empty stretches while
-	///        recording), else the sample time it began.
-	[[nodiscard]] uint32_t overriding() const { return play_.overriding; }
+	// AutoParam holds no state: it is the node operations on a lane. Every operation receives a `DocAutoParam&`
+	// resolved by the owner (ModelStackWithAutoParam::doc(), or a per-owner docForParam). The model owns all automation
+	// node data; what plays (value, interpolation, override) lives only in players.
 
 private:
 	friend void deluge::modulation::applyRecordEvents(::Song& song);
@@ -242,5 +198,4 @@ private:
 	                                           int32_t effectiveLength, bool mayLoopAroundBackToEnd = true);
 
 	bool useFloatInterpolation(ModelStackWithAutoParam const* modelStack);
-	void reverseInterpolationIncrement();
 };
