@@ -73,8 +73,7 @@
 ///     ManagerReadSite); a failure on any site in kMustBeZero.
 ///   - `RS-PLAYER-ROOM misses=<n>`: row sets a clip player's bind had no room for; a failure on any.
 ///   - `RS-ADDRESS-INDEX render_lookups=<n> splits=<n>`: address lookups the render made, and lane lookups whose
-///   address
-///     named another collection than the lane's (deluge::players::AddressIndex); a failure on any.
+///     address named another collection than the lane's (deluge::players::AddressIndex); a failure on any.
 ///   - `RS-PLAYER-BINDINGS stale=<n>`: blocks in which a player played other sets than its instance renders from with
 ///     no event announced, the walk playBlock no longer makes (host); a failure on any.
 ///   - `RS-STUTTER block=<b> begin|end owner=<o>` and `RS-STUTTER block=<b> rate=<v> owner=<o>`: a stutter begun or
@@ -224,12 +223,14 @@ constexpr int32_t kMaxWaitTicks = 20000;
 Stage g_stage = Stage::Open;
 ScenarioReport g_report{"RS"};
 
-/// The sites the render must read players at, never a manager: each a set that has a player by now. P5-4a2c3a's
-/// tasks add theirs as they move them; at the end it is every site.
+/// The sites the render must read players at, never a manager: every site (each set has a player).
 constexpr std::array kMustBeZero{
     deluge::players::ManagerReadSite::SoundFallback, deluge::players::ManagerReadSite::TrackFallback,
     deluge::players::ManagerReadSite::SongFallback,  deluge::players::ManagerReadSite::TickAutomation,
-    deluge::players::ManagerReadSite::TickStep,      deluge::players::ManagerReadSite::ArpFallback};
+    deluge::players::ManagerReadSite::TickStep,      deluge::players::ManagerReadSite::ArpFallback,
+    deluge::players::ManagerReadSite::Preview};
+static_assert(kMustBeZero.size() == static_cast<std::size_t>(deluge::players::ManagerReadSite::Count),
+              "every render read of a manager is a missed path: every site must be zero");
 /// The wait of the load.
 Wait g_wait{g_report, "LOADED the load", kMaxWaitTicks};
 /// The render's pre-roll: ticks run before the song's load begins. Every render baseline is of a load begun on the
