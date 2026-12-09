@@ -2,6 +2,7 @@
 
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "processing/players/playing_value.h"
 
 #include <cstdint>
 
@@ -16,4 +17,9 @@ inline void setValueForTest(ParamSet& set, int32_t p, int32_t value) {
 inline void setValueForTest(PatchCableSet& set, int32_t c, int32_t value) {
 	set.patchCables[c].param.setPlayed(value);
 	set.docForParam(c)->current_value = value;
+}
+
+/// What cable @p cable of @p set plays: its player's value where one plays the set, else its model's.
+inline int32_t cableValueForTest(const PatchCableSet& set, const PatchCable& cable) {
+	return deluge::players::shownValue(set, PatchCableSet::getParamId(cable.destination, cable.from));
 }

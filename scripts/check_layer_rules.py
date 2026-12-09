@@ -435,13 +435,14 @@ RULES = [
     (
         # Tests read what plays (players::shownValue) or the model's base, not a manager's cursor: a2c2 stops the
         # interaction tier writing cursors, so an oracle on one would stop meaning "what plays". Counted per file, the
-        # count may only fall; what is left reads the cursor on purpose (the notify's write-carrying contract, a cable's
-        # cursor across a relayout, the engine's cursor sync itself; a marker record's played() is counted too, as noise
-        # the baseline holds) and goes with the cursors in a2c2/a2c3.
+        # count may only fall. Its floor (P5-4a2c2a): the tests of cursor writes themselves (the engine's cursor sync,
+        # AutoParam's kernels and copies, a cursor left where a player played, a lane moved with its cursor), which go
+        # with the writes in a2c2b; a marker record's played() is counted too, as noise the baseline holds. ParamSet's
+        # getValue/getKnob and PatchCable::depth() are gone, so the compiler refuses those reads.
         "no-cursor-oracle-in-tests",
         "tests/**",
         "symbol",
-        r"(->|\.)\s*(played|getCurrentValue)\(\)|(->|\.)\s*(getValue|getKnob)\(|(->|\.)\s*depth\(\)",
+        r"(->|\.)\s*(played|getCurrentValue|play_state)\(\)",
         "2026-12-08-p5-4a2c-managers-gone-design.md",
     ),
     (

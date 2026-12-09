@@ -1088,7 +1088,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		const uint8_t after = set->getPatchCableIndex(kSource, destination);
 		expect(static_cast<int>(set->patchCables[after].polarity)).to_equal(static_cast<int>(flipped));
 		expect(static_cast<int>(set->records()[after].polarity)).to_equal(static_cast<int>(flipped));
-		expect(set->patchCables[after].param.getCurrentValue()).not_().to_equal(0); // the strength stays
+		expect(cableValueForTest(*set, set->patchCables[after])).not_().to_equal(0); // the strength stays
 	});
 
 	it("refuses a strength write on a full cable set, creating nothing", _ {

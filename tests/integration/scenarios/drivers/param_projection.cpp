@@ -849,16 +849,16 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// The topology is the instrument's records; the projection carries the depths into the cables it has.
 		pm2.getPatchCableSet()->appendCable(pcs->records()[0]);
 		deluge::bridge::fromDocParamManager(doc, pm2);
-		check(pm2.getPatchedParamSet()->params[5].played() == 12345, "pm patched currentValue");
+		check(pm2.getPatchedParamSet()->docForParam(5)->current_value == 12345, "pm patched currentValue");
 		expectSameParamInSet(pm2.getPatchedParamSet(), pm.getPatchedParamSet(), 5, "pm patched nodes");
-		check(pm2.getUnpatchedParamSet()->params[2].played() == 678, "pm unpatched currentValue");
+		check(pm2.getUnpatchedParamSet()->docForParam(2)->current_value == 678, "pm unpatched currentValue");
 
 		PatchCableSet* pcs2 = pm2.getPatchCableSet();
 		check(pcs2->numPatchCables == 1, "pm2 patch cable count");
 		check(pcs2->patchCables[0].from == PatchSource::ENVELOPE_0, "pm2 cable source");
 		check(pcs2->patchCables[0].destination.word == pcs->patchCables[0].destination.word, "pm2 cable destination");
 		check(pcs2->patchCables[0].polarity == Polarity::Bipolar, "pm2 cable polarity");
-		check(pcs2->patchCables[0].param.played() == pcs->patchCables[0].param.played(), "pm2 cable amount value");
+		check(pcs2->docForParam(0)->current_value == pcs->docForParam(0)->current_value, "pm2 cable amount value");
 		{
 			const auto& n2 = pcs2->docForParam(0)->nodes;
 			const auto& n1 = pcs->docForParam(0)->nodes;
@@ -898,7 +898,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		ParamManagerForTimeline pm2;
 		check(pm2.setupWithPatching() == Error::NONE, "store pm2 setupWithPatching");
 		deluge::bridge::fromDocParamManager(doc, pm2);
-		check(pm2.getPatchedParamSet()->params[runtime].played() == 4321, "store: projected back to the runtime index");
+		check(pm2.getPatchedParamSet()->docForParam(runtime)->current_value == 4321,
+		      "store: projected back to the runtime index");
 		expectSameParamInSet(pm2.getPatchedParamSet(), set, runtime, "store: projected back with its nodes");
 	}
 
@@ -932,7 +933,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(dst.getPatchedParamSet()->docForParam(9)->nodes.empty(), "5c1 param9 nodes cleared");
 		check((psum->whichParamsAreAutomated[9 >> 5] & (1u << (9 & 31))) == 0, "5c1 param9 flag cleared");
 		// unpatched value restored
-		check(dst.getUnpatchedParamSet()->params[3].played() == 4242, "5c1 unpatched restored");
+		check(dst.getUnpatchedParamSet()->docForParam(3)->current_value == 4242, "5c1 unpatched restored");
 	}
 
 	// The generic patch-cable serializer must be byte-identical to the engine's

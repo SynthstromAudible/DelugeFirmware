@@ -149,7 +149,7 @@ describe notify_target("a param notify through a lane target", ${
 			// The playing sound's player makes its reactions: a change it plays asks for the refresh
 			deluge::players::postPlayed(*stack->paramCollection, params::GLOBAL_REVERB_AMOUNT,
 			                            deluge::players::PlayerCommand::Kind::TEMPORARY,
-			                            stack->autoParam->getCurrentValue() ^ 0x10000);
+			                            deluge::players::shownValue(*stack) ^ 0x10000);
 			expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
 			AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 			spec::make_current(nullptr);
