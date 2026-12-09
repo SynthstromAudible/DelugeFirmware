@@ -20,99 +20,103 @@
 #include "support/printers/midi_message_printer.h"
 
 #include <array>
+#include <charconv>
 #include <cppspec.hpp>
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
 
 using namespace deluge::midi;
 
 namespace {
 
-/// @brief Word 0 of the packet a message converts to, or 0 when it converts to none.
-uint32_t word_of(const Message& m, uint8_t group) {
-	const std::optional<Ump> ump = to_ump(m, group);
-	return ump ? ump->words[0] : 0;
+/// @brief The UMP layout vectors the Rust crate deluge_midi_wire passes too (src/midi/wire/tests/ump_vectors.rs).
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wc23-extensions"
+constexpr char kVectors[] = {
+#embed "../../fixtures/midi/ump_vectors.txt"
+    , '\0'};
+#pragma clang diagnostic pop
+
+/// @brief A line's fields, its comment dropped.
+std::vector<std::string_view> fields_of(std::string_view line) {
+	line = line.substr(0, line.find('#'));
+	std::vector<std::string_view> fields;
+	while (!line.empty()) {
+		const size_t start = line.find_first_not_of(" \t\r");
+		if (start == std::string_view::npos) {
+			break;
+		}
+		line.remove_prefix(start);
+		const size_t end = line.find_first_of(" \t\r");
+		fields.push_back(line.substr(0, end));
+		line.remove_prefix(end == std::string_view::npos ? line.size() : end);
+	}
+	return fields;
 }
 
-/// @brief Every message the firmware's factories build.
-constexpr std::array<Message, 12> kFactoryMessages{
-    Message::note_on(5, 60, 100),
-    Message::note_off(5, 60, 64),
-    Message::poly_aftertouch(1, 60, 9),
-    Message::control_change(9, 74, 32),
-    Message::program_change(1, 5),
-    Message::channel_aftertouch(2, 7),
-    Message::pitch_bend(3, 0x2001),
-    Message::clock(),
-    Message::start(),
-    Message::continue_playback(),
-    Message::stop(),
-    Message::song_position(1000),
-};
+/// @brief A hex field's value.
+uint32_t hex(std::string_view field) {
+	uint32_t value = 0;
+	std::from_chars(field.data(), field.data() + field.size(), value, 16);
+	return value;
+}
+
+uint8_t byte(std::string_view field) {
+	return static_cast<uint8_t>(hex(field));
+}
+
+/// @brief Every vector's line, its fields split on whitespace.
+std::vector<std::vector<std::string_view>> vectors() {
+	std::vector<std::vector<std::string_view>> lines;
+	std::string_view text{kVectors};
+	while (!text.empty()) {
+		const size_t end = text.find('\n');
+		std::vector<std::string_view> fields = fields_of(text.substr(0, end));
+		if (!fields.empty()) {
+			lines.push_back(std::move(fields));
+		}
+		text.remove_prefix(end == std::string_view::npos ? text.size() : end + 1);
+	}
+	return lines;
+}
 
 } // namespace
 
 // clang-format off
 describe ump("deluge::midi::Ump and its MIDI 1.0 conversions", $ {
-	it("puts a voice message in a type 0x2 packet with its group", _ {
-		const std::optional<Ump> ump = to_ump(Message::note_on(5, 60, 100), 3);
-		expect(ump).to_have_value();
-		expect(ump->words[0]).to_equal(0x23953C64u);
-		expect(ump->type()).to_equal(UmpType::Midi1ChannelVoice);
-		expect(ump->group()).to_equal(3);
-		expect(ump->size()).to_equal(size_t{1});
+	it("reads a packet's type, group and size", _ {
+		const Ump ump{.words = {0x23953C64u}};
+		expect(ump.type()).to_equal(UmpType::Midi1ChannelVoice);
+		expect(ump.group()).to_equal(3);
+		expect(ump.size()).to_equal(size_t{1});
 	});
 
-	it("puts system messages in type 0x1 packets", _ {
-		expect(word_of(Message::clock(), 0)).to_equal(0x10F80000u);
-		expect(word_of(Message::song_position(1000), 0)).to_equal(0x10F26807u);
-	});
-
-	it("writes a 2-byte message's unused data byte as 0", _ {
-		expect(word_of(Message::program_change(1, 5), 0)).to_equal(0x20C10500u);
-	});
-
-	it("drops the stale data bytes of a 1-byte message", _ {
-		expect(word_of(Message::from_status(0xF6, 0x12, 0x34), 0)).to_equal(0x10F60000u);
-	});
-
-	it("masks the channel, the data bytes and the group", _ {
-		expect(word_of(Message::note_on(17, 0xBC, 0xFF), 0x13)).to_equal(0x23913C7Fu);
-	});
-
-	it("makes no packet of a SysEx start or end, nor of an undefined system byte", _ {
-		for (const uint8_t status : {0xF0, 0xF4, 0xF5, 0xF7, 0xF9, 0xFD}) {
-			expect(to_ump(Message::from_status(status, 0, 0), 0)).not_().to_have_value();
-		}
-	});
-
-	it("round-trips every factory message at groups 0 and 15", _ {
-		for (const Message& m : kFactoryMessages) {
-			for (const uint8_t group : {0, 15}) {
-				const std::optional<Ump> ump = to_ump(m, group);
-				expect(ump).to_have_value();
-				expect(ump->group()).to_equal(group);
-				expect(from_ump(*ump)).to_equal(std::optional{m});
+	it("holds every shared layout vector", _ {
+		size_t checked = 0;
+		for (const std::vector<std::string_view>& f : vectors()) {
+			if (f.size() == 8 && f[0] == "to" && f[6] == "=>") {
+				const Message m{.kind = Kind{byte(f[1])}, .channel = byte(f[2]), .data1 = byte(f[3]), .data2 = byte(f[4])};
+				const std::optional<Ump> got = to_ump(m, byte(f[5]));
+				const std::optional<uint32_t> word = got ? std::optional{got->words[0]} : std::nullopt;
+				const std::optional<uint32_t> want = f[7] == "none" ? std::nullopt : std::optional{hex(f[7])};
+				expect(word).to_equal(want);
 			}
+			else if (f.size() == 4 && f[0] == "from" && f[2] == "=>" && f[3] == "none") {
+				expect(from_ump(Ump{.words = {hex(f[1])}})).to_equal(std::optional<Message>{});
+			}
+			else if (f.size() == 6 && f[0] == "from" && f[2] == "=>") {
+				expect(from_ump(Ump{.words = {hex(f[1])}}))
+				    .to_equal(std::optional{Message::from_status(byte(f[3]), byte(f[4]), byte(f[5]))});
+			}
+			else {
+				expect(std::string{f[0]}).to_equal(std::string{"a known vector"});
+			}
+			checked++;
 		}
-	});
-
-	it("reads no message from a packet that holds none", _ {
-		expect(from_ump(Ump{.words = {0x30000000u}})).to_equal(std::optional<Message>{});
-		expect(from_ump(Ump{.words = {0x40903C00u}})).to_equal(std::optional<Message>{});
-		expect(from_ump(Ump{.words = {0x10F40000u}})).to_equal(std::optional<Message>{});
-		expect(from_ump(Ump{.words = {0x20F80000u}})).to_equal(std::optional<Message>{});
-		expect(from_ump(Ump{.words = {0x207F0000u}})).to_equal(std::optional<Message>{});
-	});
-
-	it("reads no message from a packet whose data bytes have the high bit set", _ {
-		expect(from_ump(Ump{.words = {0x2090FF40u}})).to_equal(std::optional<Message>{});
-		expect(from_ump(Ump{.words = {0x2090407Fu | 0x80u}})).to_equal(std::optional<Message>{});
-	});
-
-	it("reads the unused data bytes of a packet as 0", _ {
-		expect(from_ump(Ump{.words = {0x10F81234u}})).to_equal(std::optional{Message::clock()});
-		expect(from_ump(Ump{.words = {0x20C10577u}})).to_equal(std::optional{Message::program_change(1, 5)});
+		expect(checked).to_be_greater_than(size_t{60});
 	});
 
 	it("sizes each packet by its type", _ {

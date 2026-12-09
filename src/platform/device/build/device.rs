@@ -199,7 +199,7 @@ fn archive_app_objects(
 /// Emits the app archive and its static libraries as one `--start-group`, because the references
 /// are mutual: the C++ app calls the `deluge_*` services, and this crate calls `deluge_app_init`.
 fn link_app_closure(build_dir: &Path, cfg: &str, app_archives: &[PathBuf]) {
-    let deps: [(&str, &str); 26] = [
+    let deps: [(&str, &str); 25] = [
         ("printf", "libeyalroz_printf.a"),
         ("src/dsp", "libdeluge-dsp-fixed.a"),
         ("src/dsp", "libdeluge-dsp-float.a"),
@@ -213,7 +213,6 @@ fn link_app_closure(build_dir: &Path, cfg: &str, app_archives: &[PathBuf]) {
         ("src/instruments/classic", "libdeluge_instruments_classic.a"),
         ("src/effects", "libdeluge_effects.a"),
         ("src/host/chains", "libdeluge_host_chains.a"),
-        ("src/midi", "libdeluge_midi.a"),
         ("src/ui/gfx", "libdeluge_ui_gfx_oled.a"),
         ("src/ui/gfx", "libdeluge_ui_gfx_grid.a"),
         ("src/ui/widgets", "libdeluge_ui_widgets_core.a"),

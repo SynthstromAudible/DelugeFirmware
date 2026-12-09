@@ -40,6 +40,8 @@ builds only `golden-vt-render`.
 | audio-format-corpus | component | cargo | differential | gate | the audio-format decoder must parse every file of a real WAV/AIFF corpus as the C++ header entry points do (skipped unless DELUGE_AUDIO_CORPUS is set) | storage | pr | unit | ~20s |
 | region-fill-differential | component | cargo | differential | gate | the Rust cluster fill must stay byte-identical to the C++ convert/stitch reference | storage | pr | storage | ~1m |
 | region-read-differential | component | cargo | differential | gate | the sample range-reader must resolve the same frames as the chunk-payload oracle | storage | pr | storage | ~1m |
+| midi-wire-fuzz | component | script | property | gate | no DIN or USB input makes deluge_midi_wire panic, emit a non-conforming packet, or lose a message in a round trip | model | manual | unit | ~200s |
+| midi-wire-differential | component | cargo | differential | gate | deluge_midi_wire decodes and encodes as the frozen legacy MIDI paths do, the listed fixes aside | model | pr | unit | ~30s |
 | region-source-differential | component | cargo | differential | gate | the region cursor must resolve a chunk's payload, not its header, over real streamed backing | storage | pr | storage | ~1m |
 | recorder-roundtrip | integration | scenario | simulation | gate | the SampleRecorder record-then-read-back round trip must be byte-exact on the Embassy host BSP | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | nightly | render | ~5m |
 | audio-load-ab | integration | scenario | differential | gate | the async Rust audio loader must load every file the SAME way the synchronous C++ card path does, loaded in the same process as the reference | platform, host-app, storage, model, ui, synth | pr | app | ~5m |
@@ -171,7 +173,7 @@ builds only `golden-vt-render`.
 | recorder-write | integration | scenario | property | gate | a real recording must still read back byte-correctly | platform, host-app, storage, model, ui, synth | nightly | app | ~10m |
 | unit | unit | ctest | unit | gate | the test directories under tests/unit that name the host tree (the DSP library specs among them), and the gfx-layer and layer-rules checks, on the -m32 host | all | pr | unit-cpp | ~5s |
 | unit-arm | unit | ctest | unit | gate | the DSP library, NEON, model, effects, instrument, music, waveform view, serialization, plugin, host-chain and bench specs and model equality hold on ARM | dsp, synth, effects, model, ui, bench, test-support | pr | unit-cpp-variants | ~5s |
-| crates | unit | cargo | unit | gate | every #[test] in the core libraries: the allocator, the resource manager, the sample crates and the build identity | platform, storage | pr | unit | ~20s |
+| crates | unit | cargo | unit | gate | every #[test] in the core libraries: the allocator, the resource manager, the sample crates, the build identity and the MIDI wire layer | platform, storage, model | pr | unit | ~20s |
 | peaks-loom | unit | cargo | property | gate | the peak index's fold-then-publish protocol under loom: a full mask implies every child's value is folded | storage | nightly | unit | ~30s |
 | bsp-host | unit | cargo | unit | gate | the Rust BSP's host tests and in-crate #[test]s | platform | pr | unit | ~30s |
 | sample-convert | unit | cargo | unit | gate | deluge_storage_sample_convert's sample format conversions agree with the app C++ its build.rs compiles | storage | pr | storage | ~1m |
