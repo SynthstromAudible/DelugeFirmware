@@ -873,6 +873,8 @@ Language english{
         {STRING_FOR_MONOPHONIC, "Monophonic"},
         {STRING_FOR_LEGATO, "Legato"},
         {STRING_FOR_CHOKE, "Choke"},
+        {STRING_FOR_CHOKE_GROUP, "CHOKE GROUP"},
+        {STRING_FOR_CHOKE_GROUP_SHORT, "CGRP"},
         {STRING_FOR_MODULATE_WITH, "Modulate with"},
         {STRING_FOR_MODULATE_DEPTH, "Modulate depth"},
         {STRING_FOR_FORWARD, "Forward"},

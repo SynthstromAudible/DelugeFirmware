@@ -293,6 +293,7 @@ Language seven_segment{
         {STRING_FOR_DEV_MENU_G, "DEVG"},
         {STRING_FOR_VOLUME_LEVEL, "VOLUME"},
         {STRING_FOR_MAX_VOICES, "VCNT"},
+        {STRING_FOR_CHOKE_GROUP, "CGRP"},
         {STRING_FOR_REPEAT_MODE, "MODE"},
         {STRING_FOR_PITCH_SPEED, "PISP"},
         {STRING_FOR_ENVELOPE_MENU_TITLE, "ENV*"},

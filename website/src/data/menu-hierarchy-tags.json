@@ -323,6 +323,7 @@
 
   "__subsection_05_13_voiceMenu": "Subsection: Voice",
   "polyphonicVoiceCountMenu": "c1.1",
+  "chokeGroupMenu": "c1.4",
   "stereoSpreadMenu": "c1.0",
 
   "__subsection_05_14_outputMidiSubmenu": "Subsection: MIDI",
