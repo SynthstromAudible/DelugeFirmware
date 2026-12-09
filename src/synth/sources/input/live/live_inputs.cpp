@@ -47,10 +47,10 @@ void release(LiveInput<Frame>* input) {
 /// @brief The channel of the mono history @p type reads, if it reads one.
 [[nodiscard]] std::optional<InputChannel> mono_channel(OscType type) {
 	switch (type) {
-	case OscType::INPUT_L:
-	case OscType::INPUT_STEREO:
+	case OscType::InputL:
+	case OscType::InputStereo:
 		return InputChannel::LEFT;
-	case OscType::INPUT_R:
+	case OscType::InputR:
 		return InputChannel::RIGHT;
 	default:
 		return std::nullopt;
@@ -68,7 +68,7 @@ LiveInputStore LiveInputStore::for_type(OscType type) {
 	if (const auto channel = mono_channel(type)) {
 		store.inputs_.mono = make<dsp::Q<31>>(*channel);
 	}
-	if (type == OscType::INPUT_STEREO) {
+	if (type == OscType::InputStereo) {
 		store.inputs_.stereo = make<dsp::StereoSample>(InputChannel::STEREO);
 	}
 	return store;
@@ -78,7 +78,7 @@ bool LiveInputStore::holds_for(OscType type) const {
 	const auto channel = mono_channel(type);
 	const bool mono_held =
 	    channel ? inputs_.mono != nullptr && inputs_.mono->channel() == *channel : inputs_.mono == nullptr;
-	const bool stereo_held = (type == OscType::INPUT_STEREO) == (inputs_.stereo != nullptr);
+	const bool stereo_held = (type == OscType::InputStereo) == (inputs_.stereo != nullptr);
 	return mono_held && stereo_held;
 }
 

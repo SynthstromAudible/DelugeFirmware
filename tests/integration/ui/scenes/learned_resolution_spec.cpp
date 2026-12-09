@@ -98,7 +98,7 @@ ParamAddress filterOf(const spec::SongFixture& f, deluge::plugin::ParamId id, co
 
 /// @brief The address of a cable depth on @p f's synth, in @p clip.
 ParamAddress cableOf(const spec::SongFixture& f, const Clip& clip) {
-	const project::ParamTarget depth = depthOf(params::LOCAL_LPF_FREQ, PatchSource::LFO_GLOBAL_1);
+	const project::ParamTarget depth = depthOf(params::LOCAL_LPF_FREQ, PatchSource::LfoGlobal1);
 	return ParamAddress{
 	    .owner = OwnerId::instrument(*f.instrument->id()), .space = depth.space, .id = depth.id, .clip_id = clip.id()};
 }
@@ -614,7 +614,7 @@ describe learned_facts("the facts a learned dispatch reads", $ {
 		const deluge::plugin::ParamInfo* chain = facts.param_info(
 		    deluge::plugin::kGlobalEffectable, {.space = ParamSpace::ENGINE, .id = deluge::host::chains::kParams[0].id});
 		expect(chain).to_equal(&deluge::host::chains::kParams[0], "the chain's first param info");
-		expect(facts.param_info(deluge::plugin::kDelugeInstrument, depthOf(params::LOCAL_LPF_FREQ, PatchSource::LFO_GLOBAL_1)))
+		expect(facts.param_info(deluge::plugin::kDelugeInstrument, depthOf(params::LOCAL_LPF_FREQ, PatchSource::LfoGlobal1)))
 		    .to_be_null("a cable depth's info");
 		expect(facts.param_info(deluge::plugin::kDelugeEffects, lpf)).to_be_null("the effects' LPF info");
 		expect(facts.param_info(deluge::plugin::kDelugeInstrument, {.space = ParamSpace::EXPRESSION, .id = lpf.id}))

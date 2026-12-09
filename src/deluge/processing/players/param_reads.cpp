@@ -127,7 +127,7 @@ const synth::RoutedDestination* destination_in(const modulation::CompiledRouting
 	if (routing == nullptr) {
 		return nullptr;
 	}
-	const int32_t globality = (p < modulation::params::FIRST_GLOBAL) ? GLOBALITY_LOCAL : GLOBALITY_GLOBAL;
+	const int32_t globality = (p < modulation::params::FIRST_GLOBAL) ? GlobalityLocal : GlobalityGlobal;
 	const synth::RoutedDestination* destinations = routing->destinations(globality);
 	if (destinations == nullptr) {
 		return nullptr;

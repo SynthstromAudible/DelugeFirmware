@@ -42,7 +42,7 @@ SoundInstrument* dx_synth() {
 		return nullptr;
 	}
 	auto* sound = static_cast<SoundInstrument*>(instrument);
-	return sound->getSynthMode() == SynthMode::DX7 ? sound : nullptr;
+	return sound->getSynthMode() == SynthMode::Dx7 ? sound : nullptr;
 }
 
 class HostKeyboardColumns final : public deluge::ui::scenes::bind::KeyboardColumns {

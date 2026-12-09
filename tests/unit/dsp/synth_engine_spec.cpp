@@ -60,17 +60,17 @@ public:
 
 /// The noise volume and osc 2's level for a two-source sound with noise.
 NoteSetup two_sources_and_noise() {
-	NoteSetup setup = note_setup(OscType::SAW);
-	setup.sources[1] = {.osc_type = OscType::SQUARE, .ever_active = true};
+	NoteSetup setup = note_setup(OscType::Saw);
+	setup.sources[1] = {.osc_type = OscType::Square, .ever_active = true};
 	setup.initial_patching.preset_values[params::LOCAL_OSC_B_VOLUME] = deluge::dsp::Q<31>::from_raw(0x40000000);
 	setup.initial_patching.preset_values[params::LOCAL_NOISE_VOLUME] = deluge::dsp::Q<31>::from_raw(0x20000000);
 	return setup;
 }
 
 RenderConfig two_source_config(SynthMode mode) {
-	RenderConfig cfg = config(mode, OscType::SAW);
-	cfg.sound.sources[0].osc_type = OscType::SAW;
-	cfg.sound.sources[1].osc_type = OscType::SQUARE;
+	RenderConfig cfg = config(mode, OscType::Saw);
+	cfg.sound.sources[0].osc_type = OscType::Saw;
+	cfg.sound.sources[1].osc_type = OscType::Square;
 	cfg.values.source_ever_active = {true, true};
 	cfg.values.source_active_currently = {true, true};
 	cfg.values.noise_volume_contains_something = true;
@@ -107,9 +107,9 @@ describe synth_engine_spec_body("synth engines", ${
 		it("start the voice's slots for an engine and a source the voice does not know, and render them", _{
 			auto rig = std::make_unique<Rig>();
 			DroneEngine engine;
-			const NoteSetup setup = note_setup(OscType::SAW);
-			const SoundConfig snap = snapshot(SynthMode::SUBTRACTIVE);
-			const RenderConfig cfg = config(SynthMode::SUBTRACTIVE, OscType::SAW);
+			const NoteSetup setup = note_setup(OscType::Saw);
+			const SoundConfig snap = snapshot(SynthMode::Subtractive);
+			const RenderConfig cfg = config(SynthMode::Subtractive, OscType::Saw);
 			expect(engine.note_on({.parts = rig->voice.unison_parts, .setup = &setup, .config = &snap,
 			                       .note_code = 60, .velocity = 100, .reset = true, .noise = &rig->noise}))
 			    .to_be_true();
@@ -134,22 +134,22 @@ describe synth_engine_spec_body("synth engines", ${
 
 	context("subtractive", _{
 		it("mixes both sources and noise, the same each time", _{
-			const auto first = play(SynthMode::SUBTRACTIVE, false, 4);
-			const auto second = play(SynthMode::SUBTRACTIVE, false, 4);
+			const auto first = play(SynthMode::Subtractive, false, 4);
+			const auto second = play(SynthMode::Subtractive, false, 4);
 			expect(any_sound(first)).to_be_true();
 			expect(first).to_equal(second);
 		});
 
 		it("hard-syncs osc 2 to osc 1", _{
-			expect(play(SynthMode::SUBTRACTIVE, true, 4)).not_().to_equal(play(SynthMode::SUBTRACTIVE, false, 4));
+			expect(play(SynthMode::Subtractive, true, 4)).not_().to_equal(play(SynthMode::Subtractive, false, 4));
 		});
 	});
 
 	context("ring-mod", _{
 		it("multiplies the sources rather than mixing them", _{
-			const auto ring_mod = play(SynthMode::RINGMOD, false, 4);
+			const auto ring_mod = play(SynthMode::Ringmod, false, 4);
 			expect(any_sound(ring_mod)).to_be_true();
-			expect(ring_mod).not_().to_equal(play(SynthMode::SUBTRACTIVE, false, 4));
+			expect(ring_mod).not_().to_equal(play(SynthMode::Subtractive, false, 4));
 		});
 	});
 
@@ -157,13 +157,13 @@ describe synth_engine_spec_body("synth engines", ${
 		it("modulates its carriers with an audible modulator", _{
 			auto modulated = std::make_unique<Rig>();
 			auto plain = std::make_unique<Rig>();
-			const NoteSetup with_modulator = note_setup(OscType::SINE);
-			NoteSetup without = note_setup(OscType::SINE);
+			const NoteSetup with_modulator = note_setup(OscType::Sine);
+			NoteSetup without = note_setup(OscType::Sine);
 			without.initial_patching.preset_values[params::LOCAL_MODULATOR_0_VOLUME] = deluge::dsp::Q<31>::from_raw(kMin);
 			without.modulator_audible = {false, false};
-			const RenderConfig cfg = config(SynthMode::FM, OscType::SINE);
-			modulated->voice.note_on(with_modulator, snapshot(SynthMode::FM), note(60), modulated->clock(), 1, modulated->noise);
-			plain->voice.note_on(without, snapshot(SynthMode::FM), note(60), plain->clock(), 1, plain->noise);
+			const RenderConfig cfg = config(SynthMode::Fm, OscType::Sine);
+			modulated->voice.note_on(with_modulator, snapshot(SynthMode::Fm), note(60), modulated->clock(), 1, modulated->noise);
+			plain->voice.note_on(without, snapshot(SynthMode::Fm), note(60), plain->clock(), 1, plain->noise);
 			for (int32_t i = 0; i < 4; i++) {
 				render_block(*modulated, with_modulator, cfg);
 				render_block(*plain, without, cfg);
@@ -176,23 +176,23 @@ describe synth_engine_spec_body("synth engines", ${
 	context("a voice whose sound changes mode while it sounds", _{
 		it("keeps sounding from subtractive to FM and back", _{
 			auto rig = std::make_unique<Rig>();
-			const NoteSetup setup = note_setup(OscType::SINE);
-			rig->voice.note_on(setup, snapshot(SynthMode::SUBTRACTIVE), note(60), rig->clock(), 1, rig->noise);
+			const NoteSetup setup = note_setup(OscType::Sine);
+			rig->voice.note_on(setup, snapshot(SynthMode::Subtractive), note(60), rig->clock(), 1, rig->noise);
 			int64_t peak = 0;
-			render_block(*rig, setup, config(SynthMode::SUBTRACTIVE, OscType::SINE));
-			render_block(*rig, setup, config(SynthMode::FM, OscType::SINE), &peak);
+			render_block(*rig, setup, config(SynthMode::Subtractive, OscType::Sine));
+			render_block(*rig, setup, config(SynthMode::Fm, OscType::Sine), &peak);
 			expect(peak).to_be_greater_than(int64_t{0});
-			render_block(*rig, setup, config(SynthMode::SUBTRACTIVE, OscType::SINE), &peak);
+			render_block(*rig, setup, config(SynthMode::Subtractive, OscType::Sine), &peak);
 			expect(peak).to_be_greater_than(int64_t{1} << 16);
 		});
 
 		it("renders a held FM voice turned subtractive without an oscillator, as silence", _{
 			auto rig = std::make_unique<Rig>();
-			const NoteSetup setup = note_setup(OscType::SAW);
-			rig->voice.note_on(setup, snapshot(SynthMode::FM), note(60), rig->clock(), 1, rig->noise);
-			render_block(*rig, setup, config(SynthMode::FM, OscType::SAW));
+			const NoteSetup setup = note_setup(OscType::Saw);
+			rig->voice.note_on(setup, snapshot(SynthMode::Fm), note(60), rig->clock(), 1, rig->noise);
+			render_block(*rig, setup, config(SynthMode::Fm, OscType::Saw));
 			int64_t peak = -1;
-			expect(render_block(*rig, setup, config(SynthMode::SUBTRACTIVE, OscType::SAW), &peak)).to_be_true();
+			expect(render_block(*rig, setup, config(SynthMode::Subtractive, OscType::Saw), &peak)).to_be_true();
 			expect(peak).to_equal(int64_t{0});
 		});
 	});

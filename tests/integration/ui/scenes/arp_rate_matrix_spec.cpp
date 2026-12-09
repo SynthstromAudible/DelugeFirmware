@@ -132,7 +132,7 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 		currentSong = f.song;
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		const std::optional<deluge::plugin::ParamId> depth =
-		    classic::cable_depth_id(classic::PatchSource::LFO_GLOBAL_1, classic::param::kArpRate);
+		    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::param::kArpRate);
 		expect(depth.has_value()).to_be_true();
 		if (depth) {
 			const ParamAddress cable{.owner = OwnerId::instrument(*f.instrument->id()),

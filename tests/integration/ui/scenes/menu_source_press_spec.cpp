@@ -170,7 +170,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		r.shift_press(15, 1); // VELOCITY
 		expect(menu_scene().focused()).to_equal(&nodes::patch_cable_strength_regular);
 		expect(int(r.st().depth)).to_equal(1);
-		expect(int(r.st().walk.patch_source)).to_equal(int(PatchSource::VELOCITY));
+		expect(int(r.st().walk.patch_source)).to_equal(int(PatchSource::Velocity));
 	});
 
 	it("opens the volume cable the source already drives, not a new POST_FX one", _ {
@@ -190,11 +190,11 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		select_language();
 		Rig r;
 		r.open(nodes::lpf_freq); // ENV1 cannot patch to the volume triple
-		r.shift_press(14, 6); // ENVELOPE_0
-		expect(int(r.st().walk.patch_source)).to_equal(int(PatchSource::ENVELOPE_0));
-		r.shift_press(14, 6); // the active source's pad again: ENVELOPE_2
+		r.shift_press(14, 6); // Envelope0
+		expect(int(r.st().walk.patch_source)).to_equal(int(PatchSource::Envelope0));
+		r.shift_press(14, 6); // the active source's pad again: Envelope2
 		expect(menu_scene().focused()).to_equal(&nodes::patch_cable_strength_regular);
-		expect(int(r.st().walk.patch_source)).to_equal(int(PatchSource::ENVELOPE_2));
+		expect(int(r.st().walk.patch_source)).to_equal(int(PatchSource::Envelope2));
 	});
 
 	it("opens the range page when another source pad is held", _ {
@@ -205,8 +205,8 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		r.pad(15, 1, true); // VELOCITY, held
 		r.pad(15, 2, true); // RANDOM, on that cable's depth
 		expect(menu_scene().focused()).to_equal(&nodes::patch_cable_strength_range);
-		expect(int(r.st().walk.patch_source)).to_equal(int(PatchSource::VELOCITY));
-		expect(int(r.st().walk.patch_range_source)).to_equal(int(PatchSource::RANDOM));
+		expect(int(r.st().walk.patch_source)).to_equal(int(PatchSource::Velocity));
+		expect(int(r.st().walk.patch_range_source)).to_equal(int(PatchSource::Random));
 	});
 
 	it("closes the menu when nothing below depth 0 takes the press", _ {
@@ -220,7 +220,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		menu::MenuState st{};
 		st.path[0] = &nodes::patch_cable_strength_regular;
 		st.walk.patching_param = params::LOCAL_LPF_FREQ;
-		st.walk.patch_source = PatchSource::VELOCITY;
+		st.walk.patch_source = PatchSource::Velocity;
 		menu::MenuPads pads;
 		menu::MenuWalk walk;
 		menu::ValueSession session;
@@ -369,7 +369,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		Rig r;
 		r.open(nodes::master_volume);
 		r.shift_press(15, 1);
-		const std::array<PatchSource, 2> sources{PatchSource::VELOCITY, PatchSource::AFTERTOUCH};
+		const std::array<PatchSource, 2> sources{PatchSource::Velocity, PatchSource::Aftertouch};
 		static nodes::SourceSelectionItem::Rows text;
 		const deluge::ui::views::oled::MenuList m = nodes::kSourceSelectionRegularItem.present(r.st(), sources, text);
 		expect(m.rows.size()).to_equal(size_t{2});
@@ -408,11 +408,11 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		Rig r;
 		r.open_velocity_cable();
 		const int32_t strength = r.st().edit_int;
-		expect(volume_cable(r, PatchSource::VELOCITY)).not_().to_be_null();
+		expect(volume_cable(r, PatchSource::Velocity)).not_().to_be_null();
 		r.button(kSelectEncButtonX, kSelectEncButtonY, true);
 		r.turn(2);
 		r.tick();
-		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		const PatchCable* cable = volume_cable(r, PatchSource::Velocity);
 		expect(cable).not_().to_be_null();
 		if (cable != nullptr) {
 			expect(cable->polarity).to_equal(Polarity::Unipolar);
@@ -426,7 +426,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		Rig r;
 		r.open_velocity_cable();
 		r.press(kCvX, kCvY);
-		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		const PatchCable* cable = volume_cable(r, PatchSource::Velocity);
 		expect(cable).not_().to_be_null();
 		if (cable != nullptr) {
 			expect(cable->polarity).to_equal(Polarity::Unipolar);
@@ -437,7 +437,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		select_language();
 		Rig r;
 		r.open_velocity_cable();
-		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		const PatchCable* cable = volume_cable(r, PatchSource::Velocity);
 		expect(cable).not_().to_be_null();
 		if (cable == nullptr) {
 			return;
@@ -445,9 +445,9 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		expect(cable->polarity).not_().to_equal(Polarity::Unipolar);
 		render_held_turn(1);
 		expect(r.st().walk.patch_polarity).to_equal(Polarity::Unipolar);
-		expect(volume_cable(r, PatchSource::VELOCITY)->polarity).not_().to_equal(Polarity::Unipolar);
+		expect(volume_cable(r, PatchSource::Velocity)->polarity).not_().to_equal(Polarity::Unipolar);
 		(void)menu_scene().after_render();
-		expect(volume_cable(r, PatchSource::VELOCITY)->polarity).to_equal(Polarity::Unipolar);
+		expect(volume_cable(r, PatchSource::Velocity)->polarity).to_equal(Polarity::Unipolar);
 	});
 
 	it("a Select-held turn then BACK on the same tick writes the polarity to the page's cable", _ {
@@ -456,7 +456,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		r.open_velocity_cable();
 		render_held_turn(1, /*back=*/true);
 		(void)menu_scene().after_render();
-		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		const PatchCable* cable = volume_cable(r, PatchSource::Velocity);
 		expect(cable).not_().to_be_null();
 		if (cable != nullptr) {
 			expect(cable->polarity).to_equal(Polarity::Unipolar);
@@ -472,14 +472,14 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		for (const deluge::ui::shell::Action& a : result.actions) {
 			expect(static_cast<int>(a.kind)).not_().to_equal(static_cast<int>(deluge::ui::shell::Action::Kind::RepaintAll));
 		}
-		expect(volume_cable(r, PatchSource::VELOCITY)->polarity).to_equal(Polarity::Unipolar);
+		expect(volume_cable(r, PatchSource::Velocity)->polarity).to_equal(Polarity::Unipolar);
 	});
 
 	it("writes a staged polarity even on a tick that leaves the menu at once", _ {
 		select_language();
 		Rig r;
 		r.open_velocity_cable();
-		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		const PatchCable* cable = volume_cable(r, PatchSource::Velocity);
 		render_held_turn(1);
 		menu_scene().state_for_spec().walk.exit_completely = true;
 		(void)menu_scene().after_render();
@@ -496,7 +496,7 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		render_held_turn(1);
 		nodes::kPatchCableStrengthRegularItem.on_reread(menu_scene().menu_context(), menu_scene().state_for_spec());
 		(void)menu_scene().after_render();
-		const PatchCable* cable = volume_cable(r, PatchSource::VELOCITY);
+		const PatchCable* cable = volume_cable(r, PatchSource::Velocity);
 		expect(cable).not_().to_be_null();
 		if (cable != nullptr) {
 			expect(cable->polarity).to_equal(Polarity::Unipolar);

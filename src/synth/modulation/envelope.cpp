@@ -80,7 +80,7 @@ constexpr Q<31> kFloor = deluge::dsp::q<31>(0x1p-31);
 	smooth_sustain(num_samples, sustain_level);
 	level_ = smoothed_sustain_;
 	if (sustain_level == Q<31>{}) [[unlikely]] { // nothing to hold: as good as off
-		set_state(Stage::OFF);
+		set_state(Stage::Off);
 	}
 	else if (ignored_note_off_) [[unlikely]] {
 		unconditional_release();
@@ -98,30 +98,30 @@ constexpr Q<31> kFloor = deluge::dsp::q<31>(0x1p-31);
 [[gnu::always_inline]] inline Q<31> Envelope::run(uint32_t num_samples, const Rates& rates, Q<31> sustain_level,
                                                   EnvelopeEighths eighths) {
 	switch (stage_) {
-	case Stage::ATTACK:
+	case Stage::Attack:
 		if (moves(rates.attack, num_samples)) [[likely]] {
 			return attack_level(eighths.attack);
 		}
 		break;
-	case Stage::HOLD:
+	case Stage::Hold:
 		if (moves(rates.hold, num_samples)) [[likely]] {
 			level_ = kFullScale;
 			return centred(level_);
 		}
 		break;
-	case Stage::DECAY:
+	case Stage::Decay:
 		if (moves(rates.decay, num_samples)) [[likely]] {
 			return decay_level(num_samples, sustain_level, eighths.decay);
 		}
 		break;
-	case Stage::SUSTAIN:
+	case Stage::Sustain:
 		return sustain(num_samples, sustain_level);
-	case Stage::RELEASE:
+	case Stage::Release:
 		if (moves(rates.release, num_samples)) [[likely]] {
 			return release_level(eighths.release);
 		}
 		break;
-	case Stage::FAST_RELEASE:
+	case Stage::FastRelease:
 		break;
 	default:
 		level_ = Q<31>{};
@@ -136,7 +136,7 @@ Q<31> Envelope::render(uint32_t num_samples, uint32_t attack_rate, uint32_t deca
 	mode_ = state.mode;
 	const Rates rates{.attack = attack_rate, .hold = kStageEnd, .decay = decay_rate, .release = release_rate};
 	const EnvelopeEighths eighths = eighths_of(state.curve);
-	if (mode_ != EnvelopeMode::ADSR) [[unlikely]] {
+	if (mode_ != EnvelopeMode::Adsr) [[unlikely]] {
 		return run_mode(num_samples, rates, sustain_level, eighths, follow_input);
 	}
 	return run(num_samples, rates, sustain_level, eighths);
@@ -151,33 +151,33 @@ Q<31> Envelope::render_audio_clip(uint32_t num_samples, uint32_t attack_rate, ui
 
 [[gnu::noinline]] Q<31> Envelope::run_mode(uint32_t num_samples, Rates rates, Q<31> sustain_level,
                                            EnvelopeEighths eighths, Q<31> follow_input) {
-	if (mode_ == EnvelopeMode::AHD) {
+	if (mode_ == EnvelopeMode::Ahd) {
 		// The ADSR params at other jobs: the hold from decay, the decay from release, no sustain
 		rates.hold = rates.decay >= kStageEnd / kAhdHoldSpeedup ? kStageEnd : rates.decay * kAhdHoldSpeedup;
 		rates.decay = rates.release;
 		return run_out_of_line(num_samples, rates, Q<31>{}, eighths);
 	}
-	if (stage_ < Stage::RELEASE && ignored_note_off_) {
+	if (stage_ < Stage::Release && ignored_note_off_) {
 		unconditional_release(); // its key went up under a mode that had no release
 	}
-	if (stage_ < Stage::RELEASE) {
+	if (stage_ < Stage::Release) {
 		return follow(num_samples, rates, sustain_level, eighths.decay,
-		              mode_ == EnvelopeMode::MPE ? follow_input : Q<31>{});
+		              mode_ == EnvelopeMode::Mpe ? follow_input : Q<31>{});
 	}
 	return run_out_of_line(num_samples, rates, sustain_level, eighths);
 }
 
 uint32_t Envelope::rate_of(Stage stage, const Rates& rates) const {
 	switch (stage) {
-	case Stage::ATTACK:
+	case Stage::Attack:
 		return rates.attack;
-	case Stage::HOLD:
+	case Stage::Hold:
 		return rates.hold;
-	case Stage::DECAY:
+	case Stage::Decay:
 		return rates.decay;
-	case Stage::RELEASE:
+	case Stage::Release:
 		return rates.release;
-	case Stage::FAST_RELEASE:
+	case Stage::FastRelease:
 		return fast_release_rate_;
 	default:
 		return 0;
@@ -191,7 +191,7 @@ uint32_t Envelope::rate_of(Stage stage, const Rates& rates) const {
 
 [[gnu::noinline]] Q<31> Envelope::run_through(uint32_t num_samples, const Rates& rates, Q<31> sustain_level,
                                               EnvelopeEighths eighths) {
-	if (stage_ == Stage::FAST_RELEASE) {
+	if (stage_ == Stage::FastRelease) {
 		fast_release_rate_ = std::max(fast_release_rate_, doubled(rates.release));
 	}
 	const uint32_t rate = rate_of(stage_, rates);
@@ -199,18 +199,18 @@ uint32_t Envelope::rate_of(Stage stage, const Rates& rates) const {
 		go_on(*over, rate, rates);
 	}
 	switch (stage_) {
-	case Stage::ATTACK:
+	case Stage::Attack:
 		return attack_level(eighths.attack);
-	case Stage::HOLD:
+	case Stage::Hold:
 		level_ = kFullScale;
 		return centred(level_);
-	case Stage::DECAY:
+	case Stage::Decay:
 		return decay_level(num_samples, sustain_level, eighths.decay);
-	case Stage::SUSTAIN:
+	case Stage::Sustain:
 		return sustain(num_samples, sustain_level);
-	case Stage::RELEASE:
+	case Stage::Release:
 		return release_level(eighths.release);
-	case Stage::FAST_RELEASE: {
+	case Stage::FastRelease: {
 		// The Q31 sine from its peak, made unipolar: less high-frequency content than a line
 		const Q<31> sine = Q<31>::from_raw(
 		    deluge::dsp::fixed::kSineTable.value(position_.position + (kStageEnd >> 1), 24)); // Raw: a Q31 word
@@ -225,23 +225,23 @@ uint32_t Envelope::rate_of(Stage stage, const Rates& rates) const {
 
 [[gnu::noinline]] void Envelope::go_on(uint64_t over, uint32_t rate, const Rates& rates) {
 	for (;;) {
-		Stage next = Stage::OFF;
+		Stage next = Stage::Off;
 		switch (stage_) {
-		case Stage::ATTACK:
-			next = mode_ == EnvelopeMode::AHD ? Stage::HOLD : Stage::DECAY;
+		case Stage::Attack:
+			next = mode_ == EnvelopeMode::Ahd ? Stage::Hold : Stage::Decay;
 			break;
-		case Stage::HOLD:
-			next = Stage::DECAY;
+		case Stage::Hold:
+			next = Stage::Decay;
 			break;
-		case Stage::DECAY:
-			next = mode_ == EnvelopeMode::AHD ? Stage::OFF : Stage::SUSTAIN;
+		case Stage::Decay:
+			next = mode_ == EnvelopeMode::Ahd ? Stage::Off : Stage::Sustain;
 			break;
 		default: // a release
 			break;
 		}
 		set_state(next);
 		position_.position = 0;
-		if (next == Stage::SUSTAIN || next == Stage::OFF) {
+		if (next == Stage::Sustain || next == Stage::Off) {
 			return;
 		}
 		const uint32_t next_rate = std::min(rate_of(next, rates), kStageEnd);
@@ -258,7 +258,7 @@ uint32_t Envelope::rate_of(Stage stage, const Rates& rates) const {
 Q<31> Envelope::follow(uint32_t num_samples, const Rates& rates, Q<31> sustain_level, int8_t eighths,
                        Q<31> follow_input) {
 	// While the note is held it sits in SUSTAIN, whatever the level does, so culling treats it as a held note
-	set_state(Stage::SUSTAIN);
+	set_state(Stage::Sustain);
 	// The input as stored: 0 to 1 for pressure and the mod wheel, -1 to 1 for per-note MPE Y, which below centre pulls
 	// the target under the level
 	const Q<31> target =
@@ -297,34 +297,34 @@ Q<31> Envelope::note_on(bool directly_to_decay, Q<31> initial_sustain) {
 Q<31> Envelope::note_on(bool directly_to_decay, Q<31> initial_sustain, const deluge::synth::EnvelopeState& state) {
 	mode_ = state.mode;
 	curve_ = state.curve;
-	const bool ahd = mode_ == EnvelopeMode::AHD;
+	const bool ahd = mode_ == EnvelopeMode::Ahd;
 	smoothed_sustain_ = ahd ? Q<31>{} : initial_sustain;
 	ignored_note_off_ = false;
 	position_.position = 0;
 	level_rest_ = 0;
 	// The followers reach their target on the first render even without an attack, whose rate is then huge
-	if (!directly_to_decay || mode_ == EnvelopeMode::AR || mode_ == EnvelopeMode::MPE) {
+	if (!directly_to_decay || mode_ == EnvelopeMode::Ar || mode_ == EnvelopeMode::Mpe) {
 		level_ = Q<31>{};
-		set_state(Stage::ATTACK);
+		set_state(Stage::Attack);
 	}
 	else {
 		level_ = kFullScale;
-		set_state(ahd ? Stage::HOLD : Stage::DECAY);
+		set_state(ahd ? Stage::Hold : Stage::Decay);
 	}
 	return centred(level_);
 }
 
 void Envelope::note_off(bool has_sustain) {
-	if (mode_ == EnvelopeMode::AHD) {
+	if (mode_ == EnvelopeMode::Ahd) {
 		has_sustain = false; // a one-shot
 	}
-	else if (mode_ != EnvelopeMode::ADSR) {
+	else if (mode_ != EnvelopeMode::Adsr) {
 		has_sustain = true; // held while the note is
 	}
 	if (!has_sustain) {
 		ignored_note_off_ = true;
 	}
-	else if (stage_ < Stage::RELEASE) {
+	else if (stage_ < Stage::Release) {
 		unconditional_release();
 	}
 }
@@ -337,7 +337,7 @@ void Envelope::set_state(Stage new_stage) {
 }
 
 void Envelope::unconditional_off() {
-	set_state(Stage::OFF);
+	set_state(Stage::Off);
 }
 
 void Envelope::unconditional_release(Stage release_stage, uint32_t fast_release_rate) {
@@ -350,11 +350,11 @@ void Envelope::unconditional_release(Stage release_stage, uint32_t fast_release_
 }
 
 void Envelope::resume_attack(Q<31> resume_level) {
-	if (stage_ != Stage::ATTACK) {
+	if (stage_ != Stage::Attack) {
 		return;
 	}
 	level_ = resume_level; // the followers carry on from it
-	if (mode_ == EnvelopeMode::ADSR || mode_ == EnvelopeMode::AHD) {
+	if (mode_ == EnvelopeMode::Adsr || mode_ == EnvelopeMode::Ahd) {
 		// Short of the end, so that the attack is what resumes
 		position_.position =
 		    std::min(EnvelopeCurve{eighths_of(curve_).attack}.position_of(resume_level), kStageEnd - 1);

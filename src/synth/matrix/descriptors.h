@@ -182,7 +182,7 @@ inline constexpr std::array<int32_t, modulation::params::kNumParams> kParamRange
 [[nodiscard]] constexpr DepthMode depth_mode_of(PatchSource from, int32_t p) {
 	switch (p) {
 	case modulation::params::LOCAL_PITCH_ADJUST:
-		return from == PatchSource::VELOCITY ? DepthMode::SQUARED_PITCH_VELOCITY : DepthMode::SQUARED_PITCH_OTHER;
+		return from == PatchSource::Velocity ? DepthMode::SQUARED_PITCH_VELOCITY : DepthMode::SQUARED_PITCH_OTHER;
 	case modulation::params::LOCAL_OSC_A_PITCH_ADJUST:
 	case modulation::params::LOCAL_OSC_B_PITCH_ADJUST:
 	case modulation::params::LOCAL_DX7_PITCH_ADJUST:
@@ -198,13 +198,13 @@ inline constexpr std::array<int32_t, modulation::params::kNumParams> kParamRange
 /// How a cable of @p polarity from @p from reads its source; @p depth_cable for a cable that controls another's
 /// depth.
 [[nodiscard]] constexpr Conversion conversion_of(PatchSource from, CablePolarity polarity, bool depth_cable) {
-	if (from == PatchSource::AFTERTOUCH) {
+	if (from == PatchSource::Aftertouch) {
 		if (depth_cable) {
 			return Conversion::AFTERTOUCH_DEPTH;
 		}
-		return polarity == CablePolarity::UNIPOLAR ? Conversion::AS_IS : Conversion::AFTERTOUCH_BIPOLAR;
+		return polarity == CablePolarity::Unipolar ? Conversion::AS_IS : Conversion::AFTERTOUCH_BIPOLAR;
 	}
-	if (from == PatchSource::Y || polarity == CablePolarity::BIPOLAR) {
+	if (from == PatchSource::Y || polarity == CablePolarity::Bipolar) {
 		return Conversion::AS_IS;
 	}
 	return Conversion::UNIPOLAR;

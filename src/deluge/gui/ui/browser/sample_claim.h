@@ -157,7 +157,7 @@ private:
 	bool makeWaveTable_{false};
 	int32_t numTypesTried_{0};
 	bool doingSingleCycle_{false};
-	OscType oldOscType_{OscType::SQUARE};
+	OscType oldOscType_{OscType::Square};
 
 	/// @name The wavetable lookup's result.
 	/// @{

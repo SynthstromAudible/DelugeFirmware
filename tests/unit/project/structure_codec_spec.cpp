@@ -150,7 +150,7 @@ describe structure_codec("the structure records", ${
 		                                           R"( mode="fm"><osc1 type="sine"/><unison num="1"/></sound>)");
 		const deluge::plugin::StateHandle state = test::test_instrument_codec().decode(*doc->find("sound"), 2, FirmwareVersion::official({}));
 		expect(deluge::instruments::classic::synth_mode(*state.as<deluge::instruments::classic::DelugeSynth>()))
-		    .to_equal(deluge::instruments::classic::SynthMode::FM);
+		    .to_equal(deluge::instruments::classic::SynthMode::Fm);
 		deluge::serialization::Value written = deluge::serialization::Value::makeMap();
 		test::test_instrument_codec().encode(state, written, 2);
 		expect(written.find("polyphonic")).not_().to_be_null();

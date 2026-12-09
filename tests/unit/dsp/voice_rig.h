@@ -81,7 +81,7 @@ inline matrix::MatrixBlock presets(int32_t release) {
 inline NoteSetup note_setup(OscType osc, int32_t release = kShortRelease) {
 	NoteSetup setup{};
 	setup.sources[0] = {.osc_type = osc, .ever_active = true};
-	setup.sources[1] = {.osc_type = OscType::SQUARE, .ever_active = false};
+	setup.sources[1] = {.osc_type = OscType::Square, .ever_active = false};
 	setup.attack_is_zero[0] = true;
 	setup.modulator_audible = {true, false};
 	setup.initial_patching = presets(release);
@@ -107,9 +107,9 @@ inline RenderConfig config(SynthMode mode, OscType osc) {
 	RenderConfig cfg{.sound = snapshot(mode), .values = {}};
 	cfg.sound.voicing.unison.level = deluge::dsp::Q<31>::from_raw(134217728);
 	cfg.sound.sources[0].osc_type = osc;
-	cfg.sound.sources[1].osc_type = OscType::SQUARE;
-	cfg.sound.sources[0].repeat_mode = SampleRepeatMode::ONCE;
-	cfg.sound.sources[1].repeat_mode = SampleRepeatMode::ONCE;
+	cfg.sound.sources[1].osc_type = OscType::Square;
+	cfg.sound.sources[0].repeat_mode = SampleRepeatMode::Once;
+	cfg.sound.sources[1].repeat_mode = SampleRepeatMode::Once;
 	cfg.values.note_tails_allowed = true;
 	cfg.values.source_ever_active = {true, false};
 	cfg.values.source_active_currently = {true, false};

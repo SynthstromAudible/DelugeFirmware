@@ -371,7 +371,7 @@ SoundDrum* addSampleDrum(Kit& kit, Clip* clip, const char* name, const char* sam
 	kit.addDrum(drum);
 	drum->setName(name);
 	drum->setupAsSample(&paramManager);
-	deluge::test::setOscType(*drum, 0, OscType::SAMPLE);
+	deluge::test::setOscType(*drum, 0, OscType::Sample);
 	AudioFileHolder* holder = firstHolder(*drum, 0);
 	if (holder == nullptr) {
 		setupFailed("a drum has no sample range");
@@ -400,8 +400,8 @@ bool buildSong() {
 	if (synth == nullptr) {
 		return setupFailed("the boot song has no synth");
 	}
-	deluge::test::setOscType(*synth, 0, OscType::SAMPLE);
-	deluge::test::setOscType(*synth, 1, OscType::WAVETABLE);
+	deluge::test::setOscType(*synth, 0, OscType::Sample);
+	deluge::test::setOscType(*synth, 1, OscType::Wavetable);
 	AudioFileHolder* sampleHolder = firstHolder(*synth, 0);
 	AudioFileHolder* waveTableHolder = firstHolder(*synth, 1);
 	if (sampleHolder == nullptr || waveTableHolder == nullptr) {
@@ -520,7 +520,7 @@ bool writePresets() {
 	}
 	auto* synth = static_cast<SoundInstrument*>(synthBase);
 	synth->setupAsSample(&synthParams);
-	deluge::test::setOscType(*synth, 0, OscType::SAMPLE);
+	deluge::test::setOscType(*synth, 0, OscType::Sample);
 	AudioFileHolder* holder = firstHolder(*synth, 0);
 	if (holder == nullptr) {
 		return setupFailed("the preset synth has no sample range");
@@ -628,7 +628,7 @@ void checkLiveZoneMove() {
 		}
 		auto* synth = static_cast<SoundInstrument*>(output);
 		const auto address = deluge::bridge::slotAddressOf(*synth);
-		if (!address || synth->oscType(0) != OscType::SAMPLE || synth->sourceResources[0].ranges.empty()) {
+		if (!address || synth->oscType(0) != OscType::Sample || synth->sourceResources[0].ranges.empty()) {
 			continue;
 		}
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -664,7 +664,7 @@ void checkSong() {
 	for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
 		if (output->type == OutputType::SYNTH) {
 			auto* synth = static_cast<SoundInstrument*>(output);
-			if (synth->oscType(0) != OscType::SAMPLE) {
+			if (synth->oscType(0) != OscType::Sample) {
 				continue;
 			}
 			sawSynth = true;
@@ -885,7 +885,7 @@ bool buildCrucialSong() {
 	}
 	synthClipBase->activeIfNoSolo = false;
 	auto* synthB = static_cast<SoundInstrument*>(synthClipBase->output);
-	deluge::test::setOscType(*synthB, 0, OscType::SAMPLE);
+	deluge::test::setOscType(*synthB, 0, OscType::Sample);
 	AudioFileHolder* synthBHolder = firstHolder(*synthB, 0);
 	if (synthBHolder == nullptr) {
 		return setupFailed("the second synth has no sample range");

@@ -209,7 +209,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		changeRootUI(&sessionView); // each write logs its undo step, as on the device
 		deluge::synth::CableTarget pitch = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
 		const Target cable{.kind = Target::Kind::CABLE,
-		                   .param = deluge::bridge::cable_depth(PatchSource::LFO_GLOBAL_1, pitch)};
+		                   .param = deluge::bridge::cable_depth(PatchSource::LfoGlobal1, pitch)};
 		report("synth", 0, "cable", time_requests([&](int32_t i) {
 			       (void)deluge::gui::shell_host::host_ports().writes->write({.target = cable,
 			                                            .where = ctx.addresses,

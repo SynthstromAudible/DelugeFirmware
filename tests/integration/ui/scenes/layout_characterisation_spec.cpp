@@ -488,7 +488,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			auto& sound = *static_cast<SoundInstrument*>(f.instrument);
 			set_pair(self, sound, *f.song, 1,
 			         deluge::modulation::knobTargetOf(
-			             deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_RESONANCE, PatchSource::LFO_LOCAL_1)),
+			             deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_RESONANCE, PatchSource::LfoLocal1)),
 			         param_knob(params::LOCAL_LPF_FREQ));
 			// `instruments::classic::remap_for_mode` swaps a knob only when it is on the plain param, never on a cable's depth.
 			constexpr Layout kCable = with_button1(kDefaultSynth, "lpfResonance<lfo2", "lpfFrequency");

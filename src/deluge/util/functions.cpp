@@ -45,43 +45,43 @@ const uint8_t modLedY[8] = {0, 1, 2, 3, 0, 1, 2, 3};
 
 char const* sourceToString(PatchSource source) {
 	switch (source) {
-	case PatchSource::LFO_GLOBAL_1:
+	case PatchSource::LfoGlobal1:
 		return "lfo1";
 
-	case PatchSource::LFO_GLOBAL_2:
+	case PatchSource::LfoGlobal2:
 		return "lfo3";
 
-	case PatchSource::LFO_LOCAL_1:
+	case PatchSource::LfoLocal1:
 		return "lfo2";
 
-	case PatchSource::LFO_LOCAL_2:
+	case PatchSource::LfoLocal2:
 		return "lfo4";
 
-	case PatchSource::ENVELOPE_0:
+	case PatchSource::Envelope0:
 		return "envelope1";
 
-	case PatchSource::ENVELOPE_1:
+	case PatchSource::Envelope1:
 		return "envelope2";
 
-	case PatchSource::ENVELOPE_2:
+	case PatchSource::Envelope2:
 		return "envelope3";
 
-	case PatchSource::ENVELOPE_3:
+	case PatchSource::Envelope3:
 		return "envelope4";
 
-	case PatchSource::VELOCITY:
+	case PatchSource::Velocity:
 		return "velocity";
 
-	case PatchSource::NOTE:
+	case PatchSource::Note:
 		return "note";
 
-	case PatchSource::SIDECHAIN:
+	case PatchSource::Sidechain:
 		return "compressor";
 
-	case PatchSource::RANDOM:
+	case PatchSource::Random:
 		return "random";
 
-	case PatchSource::AFTERTOUCH:
+	case PatchSource::Aftertouch:
 		return "aftertouch";
 
 	case PatchSource::X:
@@ -100,43 +100,43 @@ char const* getSourceDisplayName(PatchSource s) {
 	auto lang = l10n::chosenLanguage;
 
 	switch (s) {
-	case PatchSource::LFO_GLOBAL_1:
+	case PatchSource::LfoGlobal1:
 		return l10n::get(STRING_FOR_PATCH_SOURCE_LFO_GLOBAL_1);
 
-	case PatchSource::LFO_GLOBAL_2:
+	case PatchSource::LfoGlobal2:
 		return l10n::get(STRING_FOR_PATCH_SOURCE_LFO_GLOBAL_2);
 
-	case PatchSource::LFO_LOCAL_1:
+	case PatchSource::LfoLocal1:
 		return l10n::get(STRING_FOR_PATCH_SOURCE_LFO_LOCAL_1);
 
-	case PatchSource::LFO_LOCAL_2:
+	case PatchSource::LfoLocal2:
 		return l10n::get(STRING_FOR_PATCH_SOURCE_LFO_LOCAL_2);
 
-	case PatchSource::ENVELOPE_0:
+	case PatchSource::Envelope0:
 		return l10n::get(STRING_FOR_PATCH_SOURCE_ENVELOPE_0);
 
-	case PatchSource::ENVELOPE_1:
+	case PatchSource::Envelope1:
 		return l10n::get(STRING_FOR_PATCH_SOURCE_ENVELOPE_1);
 
-	case PatchSource::ENVELOPE_2:
+	case PatchSource::Envelope2:
 		return l10n::get(STRING_FOR_PATCH_SOURCE_ENVELOPE_2);
 
-	case PatchSource::ENVELOPE_3:
+	case PatchSource::Envelope3:
 		return l10n::get(STRING_FOR_PATCH_SOURCE_ENVELOPE_3);
 
-	case PatchSource::VELOCITY:
+	case PatchSource::Velocity:
 		return l10n::get(STRING_FOR_PATCH_SOURCE_VELOCITY);
 
-	case PatchSource::NOTE:
+	case PatchSource::Note:
 		return l10n::get(STRING_FOR_PATCH_SOURCE_NOTE);
 
-	case PatchSource::SIDECHAIN:
+	case PatchSource::Sidechain:
 		return l10n::get(STRING_FOR_PATCH_SOURCE_SIDECHAIN);
 
-	case PatchSource::RANDOM:
+	case PatchSource::Random:
 		return l10n::get(STRING_FOR_PATCH_SOURCE_RANDOM);
 
-	case PatchSource::AFTERTOUCH:
+	case PatchSource::Aftertouch:
 		return l10n::get(STRING_FOR_PATCH_SOURCE_AFTERTOUCH);
 
 	case PatchSource::X:
@@ -157,49 +157,49 @@ PatchSource stringToSource(char const* string) {
 			return patchSource;
 		}
 	}
-	return PatchSource::NONE;
+	return PatchSource::None;
 }
 
 // all should be four chars, to fit a fixed column layout
 char const* sourceToStringShort(PatchSource source) {
 	switch (source) {
-	case PatchSource::LFO_GLOBAL_1:
+	case PatchSource::LfoGlobal1:
 		return "lfo1";
 
-	case PatchSource::LFO_GLOBAL_2:
+	case PatchSource::LfoGlobal2:
 		return "lfo3";
 
-	case PatchSource::LFO_LOCAL_1:
+	case PatchSource::LfoLocal1:
 		return "lfo2";
 
-	case PatchSource::LFO_LOCAL_2:
+	case PatchSource::LfoLocal2:
 		return "lfo4";
 
-	case PatchSource::ENVELOPE_0:
+	case PatchSource::Envelope0:
 		return "env1";
 
-	case PatchSource::ENVELOPE_1:
+	case PatchSource::Envelope1:
 		return "env2";
 
-	case PatchSource::ENVELOPE_2:
+	case PatchSource::Envelope2:
 		return "env3";
 
-	case PatchSource::ENVELOPE_3:
+	case PatchSource::Envelope3:
 		return "env4";
 
-	case PatchSource::VELOCITY:
+	case PatchSource::Velocity:
 		return "velo";
 
-	case PatchSource::NOTE:
+	case PatchSource::Note:
 		return "note";
 
-	case PatchSource::SIDECHAIN:
+	case PatchSource::Sidechain:
 		return "side";
 
-	case PatchSource::RANDOM:
+	case PatchSource::Random:
 		return "rand";
 
-	case PatchSource::AFTERTOUCH:
+	case PatchSource::Aftertouch:
 		return "pres";
 
 	case PatchSource::X:

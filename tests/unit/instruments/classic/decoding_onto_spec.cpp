@@ -191,15 +191,15 @@ std::vector<std::string> write_setting_disagreements() {
 /// A subtractive sound whose first source plays two sample ranges and whose second is a saw with a stale range.
 SoundState sampled() {
 	SoundState state;
-	state = deluge::test::with_kind(state, SourceId::A, OscType::SAMPLE);
-	state = with_loop_mode(std::move(state), SourceId::A, SampleRepeatMode::LOOP);
+	state = deluge::test::with_kind(state, SourceId::A, OscType::Sample);
+	state = with_loop_mode(std::move(state), SourceId::A, SampleRepeatMode::Loop);
 	deluge::test::set(state, "osc1/reversed", "1");
 	state = with_ranges(
 	    std::move(state), SourceId::A,
 	    {SourceRange{.top_note = 60, .file_path = "SAMPLES/LOW.WAV", .zone = {.start = 10, .end = 900}},
 	     SourceRange{.top_note = 32767, .file_path = "SAMPLES/HIGH.WAV", .zone = {.start = 0, .end = 700}}});
 	deluge::test::set(state, "osc1/retrigPhase", "12345");
-	state = deluge::test::with_kind(state, SourceId::B, OscType::SAW);
+	state = deluge::test::with_kind(state, SourceId::B, OscType::Saw);
 	state =
 	    with_ranges(std::move(state), SourceId::B, {SourceRange{.top_note = 32767, .file_path = "SAMPLES/OLD.WAV"}});
 	return state;
@@ -223,9 +223,9 @@ describe decoding_onto("a slot decoded onto a sound's current state", ${
 
 	it("keeps an FM sound's oscillator types, samples and DX7, which no file holds", _ {
 		SoundState state = sampled();
-		state = deluge::test::with_kind(state, SourceId::B, OscType::SAW);
+		state = deluge::test::with_kind(state, SourceId::B, OscType::Saw);
 		state = with_dx7_patch(std::move(state), DxPatchState{.params = {}, .engine_mode = 1, .random_detune = 3});
-		state = switch_engine(std::move(state), SynthMode::FM);
+		state = switch_engine(std::move(state), SynthMode::Fm);
 		const auto decoded = decode_onto(encode(state, kContext), state, kContext);
 		expect(decoded.has_value()).to_be_true();
 		expect(*decoded).to_equal(state);
@@ -243,12 +243,12 @@ describe decoding_onto("a slot decoded onto a sound's current state", ${
 	});
 
 	it("keeps a ring-mod sound's sample oscillator, which only reading a file clamps", _ {
-		SoundState state = switch_engine(sampled(), SynthMode::RINGMOD);
+		SoundState state = switch_engine(sampled(), SynthMode::Ringmod);
 		const auto decoded = decode_onto(encode(state, kContext), state, kContext);
-		expect(source_type(*decoded, SourceId::A)).to_equal(OscType::SAMPLE);
+		expect(source_type(*decoded, SourceId::A)).to_equal(OscType::Sample);
 		SoundState fresh;
 		expect(decode(encode(state, kContext), fresh, kContext).has_value()).to_be_true();
-		expect(source_type(fresh, SourceId::A)).to_equal(OscType::WAVETABLE);
+		expect(source_type(fresh, SourceId::A)).to_equal(OscType::Wavetable);
 	});
 
 	it("takes every value the element holds", _ {
@@ -288,14 +288,14 @@ describe decoding_onto("a slot decoded onto a sound's current state", ${
 		SoundState state = sampled();
 		state = with_ranges(std::move(state), SourceId::B,
 		                    {SourceRange{.top_note = 32767, .file_path = "SAMPLES/OLD.WAV", .zone = {.end = 500}}});
-		const SoundState written = deluge::test::with_kind(state, SourceId::B, OscType::SAMPLE);
+		const SoundState written = deluge::test::with_kind(state, SourceId::B, OscType::Sample);
 		const auto decoded = decode_onto(encode(written, kContext), state, kContext);
 		expect(source_ranges(*decoded, SourceId::B)).to_equal(source_ranges(state, SourceId::B));
 	});
 
 	it("reads the ranges a changed oscillator type reshapes", _ {
 		SoundState state = sampled();
-		SoundState written = deluge::test::with_kind(state, SourceId::A, OscType::WAVETABLE);
+		SoundState written = deluge::test::with_kind(state, SourceId::A, OscType::Wavetable);
 		written = with_ranges(std::move(written), SourceId::A, {SourceRange{.top_note = 60}, SourceRange{.top_note = 32767}});
 		const auto decoded = decode_onto(encode(written, kContext), state, kContext);
 		expect(source_ranges(*decoded, SourceId::A)).to_equal(source_ranges(written, SourceId::A));
@@ -304,7 +304,7 @@ describe decoding_onto("a slot decoded onto a sound's current state", ${
 	it("carries no sample range's zone into a wavetable, even one with no file", _ {
 		SoundState state = sampled();
 		state = with_ranges(std::move(state), SourceId::A, {SourceRange{.top_note = 32767, .zone = {.end = 9999999}}});
-		SoundState written = deluge::test::with_kind(state, SourceId::A, OscType::WAVETABLE);
+		SoundState written = deluge::test::with_kind(state, SourceId::A, OscType::Wavetable);
 		written = with_ranges(std::move(written), SourceId::A, {SourceRange{.top_note = 32767}});
 		const auto decoded = decode_onto(encode(written, kContext), state, kContext);
 		expect(source_ranges(*decoded, SourceId::A)).to_equal(source_ranges(written, SourceId::A));
@@ -314,10 +314,10 @@ describe decoding_onto("a slot decoded onto a sound's current state", ${
 		SoundState state = sampled();
 		deluge::test::set(state, "lfo1/syncLevel", "1");
 		SoundState written = state;
-		deluge::test::set(written, "lfo1/type", to_string(LFOType::SAW));
+		deluge::test::set(written, "lfo1/type", to_string(LFOType::Saw));
 		constexpr deluge::plugin::CodecContext kSlow{.input_tick_magnitude = 0};
 		const auto decoded = decode_onto(encode(written, kSlow), state, kSlow);
-		expect(lfo(*decoded, 0).shape).to_equal(LFOType::SAW);
+		expect(lfo(*decoded, 0).shape).to_equal(LFOType::Saw);
 		expect(static_cast<int32_t>(lfo(*decoded, 0).sync_level)).to_equal(1);
 	});
 
@@ -369,7 +369,7 @@ describe decoding_onto("a slot decoded onto a sound's current state", ${
 	it("names each entry whose typed fields differ, in file order", _ {
 		SoundState state = sampled();
 		SoundState written = state;
-		deluge::test::set(written, "lfo2/type", to_string(LFOType::SAW));
+		deluge::test::set(written, "lfo2/type", to_string(LFOType::Saw));
 		deluge::test::set(written, "voicePriority", high_priority());
 		sound_effects(written).delay.ping_pong = !sound_effects(state).delay.ping_pong;
 		deluge::test::set(written, "osc2/retrigPhase", "7");
@@ -380,7 +380,7 @@ describe decoding_onto("a slot decoded onto a sound's current state", ${
 	it("tells which entries a change to the slot touches, and reads them as decoding onto the state does", _ {
 		SoundState state = sampled();
 		SoundState written = state;
-		deluge::test::set(written, "lfo2/type", to_string(LFOType::SAW));
+		deluge::test::set(written, "lfo2/type", to_string(LFOType::Saw));
 		deluge::test::set(written, "voicePriority", high_priority());
 		const Value element = encode(written, kContext);
 		const auto change = decode_change(element, encode(state, kContext), state, kContext);

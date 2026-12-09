@@ -90,7 +90,7 @@ void build(MatrixRig& r) {
 		usable[r.cables.numPatchCables] = true;
 		r.cables.appendCable(
 		    {static_cast<PatchSource>(w.source), target,
-		     w.unipolar ? deluge::synth::CablePolarity::UNIPOLAR : deluge::synth::CablePolarity::BIPOLAR});
+		     w.unipolar ? deluge::synth::CablePolarity::Unipolar : deluge::synth::CablePolarity::Bipolar});
 	}
 	r.cables.setupPatching(r.cables_summary, usable);
 	if (r.cables.numUsablePatchCables != mm::kCables.size()) {
@@ -137,13 +137,13 @@ void take_globals_and_advance(MatrixRig& r, std::size_t v) {
 }
 
 ScopePass sound_pass(MatrixRig& r) {
-	return {.scope = GLOBALITY_GLOBAL,
+	return {.scope = GlobalityGlobal,
 	        .sources = r.global_plane.source_values,
 	        .final_values = r.global_plane.param_final_values};
 }
 
 ScopePass voice_pass(MatrixRig& r, std::size_t v) {
-	return {.scope = GLOBALITY_LOCAL,
+	return {.scope = GlobalityLocal,
 	        .sources = r.voice_planes[v].source_values,
 	        .final_values = r.voice_planes[v].param_final_values};
 }

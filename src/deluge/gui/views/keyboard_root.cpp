@@ -102,7 +102,7 @@ void keyboardInstrumentChanged(Instrument* instrument) {
 		return;
 	}
 	const bool synth = instrument->type == OutputType::SYNTH;
-	const bool dx = synth && static_cast<SoundInstrument*>(instrument)->getSynthMode() == SynthMode::DX7;
+	const bool dx = synth && static_cast<SoundInstrument*>(instrument)->getSynthMode() == SynthMode::Dx7;
 	// The current clip's columns, whichever view is the root, as legacy's `checkNewInstrument` ran.
 	keyboard_scene().instrument_changed(synth, dx);
 	redraw_if_root();

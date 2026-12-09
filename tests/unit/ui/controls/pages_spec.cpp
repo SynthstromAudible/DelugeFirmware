@@ -65,7 +65,7 @@ const ui::controls::PageSources kSources{.publishers = kPublishers, .board = kDe
 
 /// A synth on output 3 in mode @p mode, its lower knob there the low-pass cutoff and its upper the resonance, playing a
 /// sound in @p synth_mode.
-project::Song filter_on_lower_knob(uint8_t mode, SynthMode synth_mode = SynthMode::SUBTRACTIVE) {
+project::Song filter_on_lower_knob(uint8_t mode, SynthMode synth_mode = SynthMode::Subtractive) {
 	project::Song song{};
 	project::DocOutput& output = song.output_structure.getOrCreate(3);
 	output.mod_knob_mode = mode;
@@ -116,7 +116,7 @@ describe pages("the pages a press moves between, from the published records and 
 		}
 	});
 	it("does not cycle an FM sound's filter knob", _{
-		const project::Song song = filter_on_lower_knob(1, SynthMode::FM);
+		const project::Song song = filter_on_lower_knob(1, SynthMode::Fm);
 		const ui::controls::Target target =
 		    ui::controls::resolve_press(kSynth, ui::controls::section_pages(song, kSynth, kSources), 0, true);
 		expect(std::holds_alternative<std::monostate>(target)).to_be_true();

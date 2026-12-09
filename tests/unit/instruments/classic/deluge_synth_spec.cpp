@@ -27,12 +27,12 @@ std::string number(Enum value) {
 SoundState fm_state() {
 	namespace test = deluge::test;
 	SoundState s;
-	test::set(s, "mode", to_string(SynthMode::FM));
+	test::set(s, "mode", to_string(SynthMode::Fm));
 	// The engine switch turned the filters off; set them on, so a later switch of engine leaves them as they are.
 	sound_effects(s).filter.lpf_mode = deluge::effects::FilterMode::TRANSISTOR_24DB;
 	sound_effects(s).filter.hpf_mode = deluge::effects::FilterMode::HPLADDER;
 	test::set(s, "voicePriority", number(deluge::plugin::VoicePriority::High));
-	test::set(s, "polyphonic", to_string(PolyphonyMode::MONO));
+	test::set(s, "polyphonic", to_string(PolyphonyMode::Mono));
 	test::set(s, "maxVoices", "3");
 	test::set(s, "transpose", "5");
 	test::set(s, "cents", "-17");
@@ -49,7 +49,7 @@ SoundState fm_state() {
 	test::set(s, "osc2/retrigPhase", std::to_string(1U << 30));
 	test::set(s, "modulator1/retrigPhase", "3");
 	test::set(s, "modulator2/retrigPhase", std::to_string(static_cast<int32_t>(kFreeRunningPhase)));
-	test::set(s, "lfo3/type", to_string(LFOType::SAW));
+	test::set(s, "lfo3/type", to_string(LFOType::Saw));
 	test::set(s, "lfo2/syncLevel", number(deluge::plugin::SyncLevel::Eighth));
 	return s;
 }
@@ -74,7 +74,7 @@ describe deluge_synth("the Deluge synth's config and its changed parts", ${
 		const SoundState s = fm_state();
 		const deluge::synth::SoundConfig c = DelugeSynth::derive(s);
 		expect(c.voicing.priority).to_equal(deluge::plugin::VoicePriority::High);
-		expect(c.voicing.polyphony).to_equal(PolyphonyMode::MONO);
+		expect(c.voicing.polyphony).to_equal(PolyphonyMode::Mono);
 		expect(int{c.voicing.max_voices}).to_equal(3);
 		expect(int{c.voicing.transpose}).to_equal(5);
 		expect(int{c.voicing.cents}).to_equal(-17);
@@ -82,14 +82,14 @@ describe deluge_synth("the Deluge synth's config and its changed parts", ${
 		expect(c.voicing.unison).to_equal(deluge::synth::derive_unison(5, 30, 25));
 		expect(int{c.voicing.unison_detune}).to_equal(30);
 		expect(int{c.voicing.unison_spread}).to_equal(25);
-		expect(c.engine.mode).to_equal(SynthMode::FM);
+		expect(c.engine.mode).to_equal(SynthMode::Fm);
 		expect(c.engine.osc_sync).to_equal(true);
 		expect(c.engine.modulator1_to_modulator0).to_equal(true);
 		expect(c.engine.osc_retrigger_phase[1]).to_equal(1U << 30);
 		expect(int{c.engine.modulators[0].transpose}).to_equal(7);
 		expect(same_tune(c.engine.modulators[1].tune, FineTune::of_cents(-50))).to_equal(true);
 		expect(c.engine.modulators[1].retrigger_phase).to_equal(kFreeRunningPhase);
-		expect(c.lfos[2].shape).to_equal(LFOType::SAW);
+		expect(c.lfos[2].shape).to_equal(LFOType::Saw);
 		expect(c.lfos[1].sync_level).to_equal(deluge::plugin::SyncLevel::Eighth);
 	});
 
@@ -106,9 +106,9 @@ describe deluge_synth("the Deluge synth's config and its changed parts", ${
 		    {"unison count", [](SoundState& s) { test::set(s, "unison/num", "2"); }, Part::UnisonCount},
 		    {"unison detune", [](SoundState& s) { test::set(s, "unison/detune", "1"); }, Part::UnisonDetune},
 		    {"unison spread", [](SoundState& s) { test::set(s, "unison/spread", "1"); }, Part::UnisonSpread},
-		    {"mode", [](SoundState& s) { test::set(s, "mode", to_string(SynthMode::RINGMOD)); }, Part::Mode},
+		    {"mode", [](SoundState& s) { test::set(s, "mode", to_string(SynthMode::Ringmod)); }, Part::Mode},
 		    {"sync", [](SoundState& s) { test::set(s, "osc2/oscillatorSync", "0"); }, Part::OscSync},
-		    {"osc2 type", [](SoundState& s) { test::set(s, "osc2/type", to_string(OscType::SAW)); }, Part::SourceBType},
+		    {"osc2 type", [](SoundState& s) { test::set(s, "osc2/type", to_string(OscType::Saw)); }, Part::SourceBType},
 		    {"osc1 transpose", [](SoundState& s) { test::set(s, "osc1/transpose", "2"); }, Part::SourceATuning},
 		    {"osc2 reversed", [](SoundState& s) { test::set(s, "osc2/reversed", "1"); }, Part::SourceBPlayback},
 		    {"osc2 ranges", [](SoundState& s) {
@@ -120,7 +120,7 @@ describe deluge_synth("the Deluge synth's config and its changed parts", ${
 		    {"retrigger", [](SoundState& s) { test::set(s, "osc1/retrigPhase", "9"); }, Part::Retrigger},
 		    {"modulator cents", [](SoundState& s) { test::set(s, "modulator1/cents", "1"); }, Part::ModulatorTuning},
 		    {"modulator routing", [](SoundState& s) { test::set(s, "modulator2/toModulator1", "0"); }, Part::ModulatorRouting},
-		    {"lfo wave", [](SoundState& s) { test::set(s, "lfo1/type", to_string(LFOType::SQUARE)); }, Part::LfoWave},
+		    {"lfo wave", [](SoundState& s) { test::set(s, "lfo1/type", to_string(LFOType::Square)); }, Part::LfoWave},
 		    {"lfo sync", [](SoundState& s) { test::set(s, "lfo4/syncType", number(deluge::plugin::SyncType::Triplet)); }, Part::LfoSync},
 		    {"effects", [](SoundState& s) { sound_effects(s).saturation.clipping_amount = 4; }, Part::Effects},
 		};
@@ -137,10 +137,10 @@ describe deluge_synth("the Deluge synth's config and its changed parts", ${
 	it("holds the config its state derives and the sound's voices, empty at first", _{
 		deluge::instruments::classic::test::FakeHost host;
 		DelugeSynth::Instance<deluge::instruments::classic::test::FakeHost> synth{host};
-		expect(synth.config().engine.mode).to_equal(SynthMode::SUBTRACTIVE);
+		expect(synth.config().engine.mode).to_equal(SynthMode::Subtractive);
 		expect(synth.voices().empty()).to_equal(true);
 		synth.configure(fm_state());
-		expect(synth.config().engine.mode).to_equal(SynthMode::FM);
+		expect(synth.config().engine.mode).to_equal(SynthMode::Fm);
 		expect(int{synth.config().voicing.max_voices}).to_equal(3);
 		expect(synth.config().voicing.unison).to_equal(deluge::synth::derive_unison(5, 30, 25));
 	});

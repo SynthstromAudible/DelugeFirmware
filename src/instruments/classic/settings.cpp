@@ -60,8 +60,8 @@ constexpr std::array<std::string_view, N> names_of() {
 
 constexpr auto kPolyphony = names_of<PolyphonyMode, 5>();
 constexpr auto kSynthModes = names_of<SynthMode, 4>();
-// INPUT_STEREO is the last type, so the list grows with the enum.
-constexpr auto kOscTypes = names_of<OscType, static_cast<size_t>(OscType::INPUT_STEREO) + 1>();
+// InputStereo is the last type, so the list grows with the enum.
+constexpr auto kOscTypes = names_of<OscType, static_cast<size_t>(OscType::InputStereo) + 1>();
 constexpr auto kLfoTypes = names_of<LFOType, 7>();
 /// A synced rate's type, as its stored number (even, triplet, dotted).
 constexpr std::array<std::string_view, 3> kSyncTypes{"0", "10", "19"};
@@ -85,21 +85,21 @@ constexpr std::array<plugin::SettingSentinel, 1> kMaxVoicesSentinels{{{.user = 0
 
 /// A sample's repeat mode as its stored number, in SampleRepeatMode's order (cut, once, loop, stretch).
 constexpr std::array<std::string_view, 4> kLoopModes{"0", "1", "2", "3"};
-static_assert(std::to_underlying(SampleRepeatMode::STRETCH) + 1 == kLoopModes.size());
+static_assert(std::to_underlying(SampleRepeatMode::Stretch) + 1 == kLoopModes.size());
 
 /// The owners a kit lane stands for.
 constexpr std::array<int32_t, 1> kKitLaneOwner{std::to_underlying(plugin::SettingContext::Owner::KitLane)};
 /// A kit lane: it alone offers choke (which shares a kit's voices among its lanes).
 constexpr std::array kOnKitLane{plugin::owner_is(kKitLaneOwner)};
 constexpr std::array kPolyphonyWhen{
-    plugin::ChoiceCondition{.choice = std::to_underlying(PolyphonyMode::CHOKE), .when = kOnKitLane}};
+    plugin::ChoiceCondition{.choice = std::to_underlying(PolyphonyMode::Choke), .when = kOnKitLane}};
 constexpr plugin::SettingDescriptorExtras kPolyphonyExtras{.choice_when = kPolyphonyWhen};
 
 /// The synth modes, as the "mode" row stores them.
-constexpr std::array<int32_t, 1> kSubtractiveValue{std::to_underlying(SynthMode::SUBTRACTIVE)};
-constexpr std::array<int32_t, 1> kFmValue{std::to_underlying(SynthMode::FM)};
-constexpr std::array<int32_t, 1> kRingModeValue{std::to_underlying(SynthMode::RINGMOD)};
-constexpr std::array<int32_t, 1> kDx7Value{std::to_underlying(SynthMode::DX7)};
+constexpr std::array<int32_t, 1> kSubtractiveValue{std::to_underlying(SynthMode::Subtractive)};
+constexpr std::array<int32_t, 1> kFmValue{std::to_underlying(SynthMode::Fm)};
+constexpr std::array<int32_t, 1> kRingModeValue{std::to_underlying(SynthMode::Ringmod)};
+constexpr std::array<int32_t, 1> kDx7Value{std::to_underlying(SynthMode::Dx7)};
 
 /// The DX7's own rows apply in DX7 mode; the oscillators' outside it.
 constexpr std::array kIsDx7{plugin::setting_is("mode", kDx7Value)};
@@ -114,11 +114,11 @@ constexpr std::array kNeverOffered{plugin::never()};
 
 /// The oscillator type menu's conditions; the choice list is shared, since stored indices are what files hold.
 constexpr std::array<plugin::ChoiceCondition, 5> kOscTypeWhen{
-    {{.choice = std::to_underlying(OscType::SAMPLE), .when = kNotRingMode},
-     {.choice = std::to_underlying(OscType::DX7), .when = kNeverOffered},
-     {.choice = std::to_underlying(OscType::INPUT_L), .when = kNotRingMode},
-     {.choice = std::to_underlying(OscType::INPUT_R), .when = kInputConditions},
-     {.choice = std::to_underlying(OscType::INPUT_STEREO), .when = kInputConditions}}};
+    {{.choice = std::to_underlying(OscType::Sample), .when = kNotRingMode},
+     {.choice = std::to_underlying(OscType::Dx7), .when = kNeverOffered},
+     {.choice = std::to_underlying(OscType::InputL), .when = kNotRingMode},
+     {.choice = std::to_underlying(OscType::InputR), .when = kInputConditions},
+     {.choice = std::to_underlying(OscType::InputStereo), .when = kInputConditions}}};
 /// FM's carriers are sines, and the DX7 plays no oscillator: an oscillator's type menu shows outside both.
 constexpr std::array kNotFmNorDx7{plugin::setting_is_not("mode", kFmValue), plugin::setting_is_not("mode", kDx7Value)};
 constexpr std::array kOscTypeExtras{
@@ -127,7 +127,7 @@ constexpr std::array kOscTypeExtras{
 
 /// The oscillator types ring mod can ring, as allows_setting has them: every type up to the wavetable.
 constexpr auto kRingableTypes = [] {
-	std::array<int32_t, std::to_underlying(OscType::WAVETABLE) + 1> types{};
+	std::array<int32_t, std::to_underlying(OscType::Wavetable) + 1> types{};
 	for (std::size_t i = 0; i < types.size(); ++i) {
 		types[i] = static_cast<int32_t>(i);
 	}
@@ -138,11 +138,11 @@ constexpr auto kRingableTypes = [] {
 constexpr std::array kRingable{plugin::setting_is("osc1/type", kRingableTypes),
                                plugin::setting_is("osc2/type", kRingableTypes)};
 constexpr std::array kModeWhen{
-    plugin::ChoiceCondition{.choice = std::to_underlying(SynthMode::RINGMOD), .when = kRingable}};
+    plugin::ChoiceCondition{.choice = std::to_underlying(SynthMode::Ringmod), .when = kRingable}};
 constexpr plugin::SettingDescriptorExtras kModeExtras{.choice_when = kModeWhen};
 
 /// The polyphony that has a voice count to limit.
-constexpr std::array<int32_t, 1> kPolyValue{std::to_underlying(PolyphonyMode::POLY)};
+constexpr std::array<int32_t, 1> kPolyValue{std::to_underlying(PolyphonyMode::Poly)};
 constexpr std::array kPolyConditions{plugin::setting_is("polyphonic", kPolyValue)};
 
 /// A stored limit past the menu's (none a menu writes) shows as off; the limit shows for a polyphonic sound alone.
@@ -150,7 +150,7 @@ constexpr plugin::SettingDescriptorExtras kMaxVoicesExtras{
     .mapping = {.kind = plugin::DisplayMappingKind::ClampHigh, .clamp_to = 0}, .applies_when = kPolyConditions};
 
 /// An oscillator's sample playback rows: a subtractive sound's sample source with a file loaded.
-constexpr std::array<int32_t, 1> kSampleValue{std::to_underlying(OscType::SAMPLE)};
+constexpr std::array<int32_t, 1> kSampleValue{std::to_underlying(OscType::Sample)};
 constexpr std::array<std::array<plugin::SettingCondition, 3>, 2> kSamplePlaybackConditions{{
     {plugin::setting_is("mode", kSubtractiveValue), plugin::setting_is("osc1/type", kSampleValue),
      plugin::source_loaded(0)},
@@ -174,11 +174,11 @@ constexpr plugin::SettingDescriptorExtras kFmExtras{.applies_when = kFmCondition
 /// Each oscillator's type row, and the conditions on it and on its file that its tuning, phase and interpolation menus
 /// show under: an oscillator playing a file shows them only once the file is loaded.
 constexpr std::array<std::string_view, 2> kOscTypePaths{"osc1/type", "osc2/type"};
-constexpr std::array<int32_t, 2> kFileTypes{std::to_underlying(OscType::SAMPLE),
-                                            std::to_underlying(OscType::WAVETABLE)};
-constexpr std::array<int32_t, 1> kWavetableValue{std::to_underlying(OscType::WAVETABLE)};
-constexpr std::array<int32_t, 3> kInputTypes{std::to_underlying(OscType::INPUT_L), std::to_underlying(OscType::INPUT_R),
-                                             std::to_underlying(OscType::INPUT_STEREO)};
+constexpr std::array<int32_t, 2> kFileTypes{std::to_underlying(OscType::Sample),
+                                            std::to_underlying(OscType::Wavetable)};
+constexpr std::array<int32_t, 1> kWavetableValue{std::to_underlying(OscType::Wavetable)};
+constexpr std::array<int32_t, 3> kInputTypes{std::to_underlying(OscType::InputL), std::to_underlying(OscType::InputR),
+                                             std::to_underlying(OscType::InputStereo)};
 constexpr std::array kSubtractiveConditions{plugin::setting_is("mode", kSubtractiveValue)};
 
 /// Per oscillator (index 0 the first): its type plays no file; its file is loaded; it plays a loaded wavetable; it
@@ -270,7 +270,7 @@ constexpr int32_t kFreeRunning = -1;
 	SettingInfo{.path = "osc" #n "/type",                                                                              \
 	            .kind = Choice,                                                                                        \
 	            .choices = kOscTypes,                                                                                  \
-	            .default_value = std::to_underlying(OscType::SQUARE),                                                  \
+	            .default_value = std::to_underlying(OscType::Square),                                                  \
 	            .extras = &kOscTypeExtras[n - 1]},                                                                     \
 	    SettingInfo{.path = "osc" #n "/transpose",                                                                     \
 	                .min = -kTransposeRange,                                                                           \
@@ -316,7 +316,7 @@ constexpr std::array kLfoSyncExtras{lfo_sync_extras("lfo1/syncType"), lfo_sync_e
 	SettingInfo{.path = "lfo" #n "/type",                                                                              \
 	            .kind = Choice,                                                                                        \
 	            .choices = kLfoTypes,                                                                                  \
-	            .default_value = std::to_underlying(LFOType::TRIANGLE)},                                               \
+	            .default_value = std::to_underlying(LFOType::Triangle)},                                               \
 	    SettingInfo{.path = "lfo" #n "/syncLevel",                                                                     \
 	                .min = 0,                                                                                          \
 	                .max = plugin::kMaxSyncLevel,                                                                      \
@@ -327,7 +327,7 @@ constexpr std::array kLfoSyncExtras{lfo_sync_extras("lfo1/syncType"), lfo_sync_e
 	}
 
 /// The follow input shows for an MPE envelope alone.
-constexpr std::array<int32_t, 1> kMpeValue{std::to_underlying(synth::EnvelopeMode::MPE)};
+constexpr std::array<int32_t, 1> kMpeValue{std::to_underlying(synth::EnvelopeMode::Mpe)};
 constexpr std::array<std::array<plugin::SettingCondition, 1>, 4> kEnvelopeIsMpe{
     {{plugin::setting_is("envelope1Settings/mode", kMpeValue)},
      {plugin::setting_is("envelope2Settings/mode", kMpeValue)},
@@ -373,7 +373,7 @@ constexpr std::array kRows{
     SettingInfo{.path = "polyphonic",
                 .kind = Choice,
                 .choices = kPolyphony,
-                .default_value = std::to_underlying(PolyphonyMode::POLY),
+                .default_value = std::to_underlying(PolyphonyMode::Poly),
                 .extras = &kPolyphonyExtras},
     SettingInfo{.path = "voicePriority",
                 .kind = Choice,
@@ -541,9 +541,9 @@ Answer oscillator_value(const SoundState& state, std::string_view path, bool hel
 	const OscType type = source_type(state, id);
 	const SamplePlayback playback = sample_playback(state, id);
 	const std::string_view rest = path.substr(5);
-	const bool fm = !held && synth_mode(state) == SynthMode::FM;
-	const bool sample = held || type == OscType::SAMPLE;
-	const bool input = held || type == OscType::INPUT_L || type == OscType::INPUT_R || type == OscType::INPUT_STEREO;
+	const bool fm = !held && synth_mode(state) == SynthMode::Fm;
+	const bool sample = held || type == OscType::Sample;
+	const bool input = held || type == OscType::InputL || type == OscType::InputR || type == OscType::InputStereo;
 	if (rest == "linearInterpolation") {
 		return !fm && (sample || input) ? flag(playback.interpolation == plugin::InterpolationMode::Linear)
 		                                : std::nullopt;
@@ -632,7 +632,7 @@ Answer envelope_value(const SoundState& state, std::string_view path) {
 
 Answer modulator_value(const SoundState& state, std::string_view path, bool held) {
 	const std::optional<size_t> m = index_after(path, 9, '2');
-	if (!m || (!held && synth_mode(state) != SynthMode::FM)) {
+	if (!m || (!held && synth_mode(state) != SynthMode::Fm)) {
 		return std::nullopt; // only FM writes its modulators
 	}
 	const synth::Pitch pitch = modulators(state)[*m];
@@ -654,7 +654,7 @@ Answer modulator_value(const SoundState& state, std::string_view path, bool held
 
 /// The DX7's pitch, read in DX7 mode (or @p held, whatever the mode).
 Answer dx7_value(const SoundState& state, std::string_view path, bool held) {
-	if (!held && synth_mode(state) != SynthMode::DX7) {
+	if (!held && synth_mode(state) != SynthMode::Dx7) {
 		return std::nullopt;
 	}
 	const synth::Pitch pitch = dx7_pitch(state);
@@ -926,11 +926,11 @@ std::optional<int32_t> held_setting(const SoundState& state, std::string_view pa
 }
 
 bool allows_setting(const SoundState& state, std::string_view path, const serialization::Value& value) {
-	const auto ringable = [](OscType type) { return type <= OscType::WAVETABLE; };
-	if (path == "mode" && parse_synth_mode(value.str()) == SynthMode::RINGMOD) {
+	const auto ringable = [](OscType type) { return type <= OscType::Wavetable; };
+	if (path == "mode" && parse_synth_mode(value.str()) == SynthMode::Ringmod) {
 		return ringable(source_type(state, SourceId::A)) && ringable(source_type(state, SourceId::B));
 	}
-	if (synth_mode(state) == SynthMode::RINGMOD && path.starts_with("osc") && path.ends_with("/type")) {
+	if (synth_mode(state) == SynthMode::Ringmod && path.starts_with("osc") && path.ends_with("/type")) {
 		return ringable(parse_osc_type(value.str()));
 	}
 	return true;

@@ -321,7 +321,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		expect(editor()).to_equal('p');
 		expect(static_cast<int32_t>(getCurrentClip()->lastSelectedPatchSource))
 		    .to_equal(static_cast<int32_t>(cable.from));
-		expect(static_cast<int32_t>(cable.from)).not_().to_equal(static_cast<int32_t>(PatchSource::NONE));
+		expect(static_cast<int32_t>(cable.from)).not_().to_equal(static_cast<int32_t>(PatchSource::None));
 	});
 
 	it("opens a kit's own param from the host chain's table, and a kit row's from the instrument's", _ {

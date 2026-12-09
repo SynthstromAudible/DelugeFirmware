@@ -288,7 +288,7 @@ describe boot_services("the three services, installed into the guest's own Shell
 		auto& popup = deluge::ui::scenes::overlay::param_popup_scene();
 		popup.tick(100'000);
 		uiTimerManager.unsetTimer(TimerName::DISPLAY);
-		(void)popup.show(deluge::ui::scenes::spec::plugin_param(deluge::modulation::params::Kind::UnpatchedGlobal, deluge::modulation::params::UNPATCHED_VOLUME), 0, PatchSource::NONE, PatchSource::NONE,
+		(void)popup.show(deluge::ui::scenes::spec::plugin_param(deluge::modulation::params::Kind::UnpatchedGlobal, deluge::modulation::params::UNPATCHED_VOLUME), 0, PatchSource::None, PatchSource::None,
 		                 5'000'000, {});
 		const std::string name{popup.shown_name()};
 		const std::string value{popup.shown_value()};
@@ -329,8 +329,8 @@ describe boot_services("the three services, installed into the guest's own Shell
 		// The guest's popup moves the knob on, and its close hands that popup to legacy's display.
 		auto& popup = deluge::ui::scenes::overlay::param_popup_scene();
 		popup.tick(100'000);
-		(void)popup.show(deluge::ui::scenes::spec::plugin_param(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME), 30, PatchSource::NONE,
-		                 PatchSource::NONE, 6'000'000, {});
+		(void)popup.show(deluge::ui::scenes::spec::plugin_param(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME), 30, PatchSource::None,
+		                 PatchSource::None, 6'000'000, {});
 		deluge::gui::ui::handOffGuestOverlays(6'000'000);
 		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION)).not_().to_equal(legacy_banner);
 

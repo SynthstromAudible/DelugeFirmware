@@ -99,7 +99,7 @@ Clip::Clip(ClipType newType, Song& song, uint32_t loadedId) : type(newType) {
 	lastSelectedParamShortcutY = kNoSelection;
 	lastSelectedParamArrayPosition = 0;
 	lastSelectedOutputType = OutputType::NONE;
-	lastSelectedPatchSource = PatchSource::NONE;
+	lastSelectedPatchSource = PatchSource::None;
 	// end initialize of automation clip view variables
 
 	sequenceDirectionMode = SequenceDirection::FORWARD;

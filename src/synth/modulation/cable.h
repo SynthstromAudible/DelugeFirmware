@@ -28,7 +28,7 @@ inline constexpr std::size_t kMaxCables = 32;
 
 /// @brief Whether a cable's modulation swings both ways around zero or only up from it; numbered as the runtime's
 /// Polarity.
-enum class CablePolarity : uint8_t { UNIPOLAR = 0, BIPOLAR = 1 };
+enum class CablePolarity : uint8_t { Unipolar = 0, Bipolar = 1 };
 
 /// @brief Where a cable goes, as the runtime's descriptor word: bits 0-7 the param, then one byte per source from the
 /// one nearest the param, 0xFF for none. A cable to a param is `p | 0xFFFFFF00`; a cable to the depth of the cable
@@ -49,7 +49,7 @@ struct CableTarget {
 	/// True for a cable to a param (and for no target).
 	[[nodiscard]] constexpr bool is_param() const { return (word & 0xFF00u) == 0xFF00u; }
 	[[nodiscard]] constexpr uint8_t param_index() const { return word & 0xFFu; }
-	/// The source nearest the param; NOT_AVAILABLE for a cable to a param.
+	/// The source nearest the param; NotAvailable for a cable to a param.
 	[[nodiscard]] constexpr PatchSource top_source() const { return static_cast<PatchSource>((word >> 8) & 0xFFu); }
 	/// The source furthest from the param: the source of the cable whose depth this one modulates.
 	[[nodiscard]] constexpr PatchSource bottom_source() const {
@@ -80,7 +80,7 @@ struct CableTarget {
 	}
 	/// True when a second source, next out from the one nearest the param, is set.
 	[[nodiscard]] constexpr bool has_second_source() const { return (word & 0x00FF'0000u) != 0x00FF'0000u; }
-	/// The source second nearest the param; NOT_AVAILABLE when there is none.
+	/// The source second nearest the param; NotAvailable when there is none.
 	[[nodiscard]] constexpr PatchSource second_source_from_top() const {
 		return static_cast<PatchSource>((word >> 16) & 0xFFu);
 	}
@@ -90,9 +90,9 @@ struct CableTarget {
 /// @brief One cable of a clip's patching: its source, where it goes and its polarity. Its depth is a host param keyed
 /// by the cable's depth id, not part of the cable.
 struct CableRecord {
-	PatchSource source{PatchSource::NONE};
+	PatchSource source{PatchSource::None};
 	CableTarget target{};
-	CablePolarity polarity{CablePolarity::BIPOLAR};
+	CablePolarity polarity{CablePolarity::Bipolar};
 	[[nodiscard]] constexpr bool operator==(const CableRecord&) const = default;
 };
 

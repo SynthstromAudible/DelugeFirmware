@@ -40,7 +40,7 @@ namespace deluge::instruments::classic::test {
 /// @brief The sound's config as the pool's note path reads it.
 struct FakeConfig {
 	struct {
-		PolyphonyMode polyphony{PolyphonyMode::POLY};
+		PolyphonyMode polyphony{PolyphonyMode::Poly};
 		uint8_t max_voices{8};
 		plugin::VoicePriority priority{plugin::VoicePriority::Medium};
 		struct {
@@ -48,7 +48,7 @@ struct FakeConfig {
 		} unison;
 	} voicing;
 	struct Source {
-		OscType osc_type{OscType::SAMPLE};
+		OscType osc_type{OscType::Sample};
 	};
 	std::array<Source, 2> sources{};
 };

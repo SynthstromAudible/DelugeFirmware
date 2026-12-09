@@ -72,7 +72,7 @@ deluge::instruments::classic::SoundState heldBy(const ::Sound& sound, deluge::in
 		record =
 		    deluge::instruments::classic::with_ranges(std::move(record), id, sound.sourceResources[s].heldRanges());
 	}
-	if (sound.getSynthMode() == SynthMode::DX7) {
+	if (sound.getSynthMode() == SynthMode::Dx7) {
 		record = deluge::instruments::classic::with_dx7_patch(std::move(record), sound.dx7Patch.state());
 	}
 	return record;

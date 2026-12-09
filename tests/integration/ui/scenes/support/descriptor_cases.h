@@ -1062,11 +1062,11 @@ struct StoredChoiceDifference {
 };
 inline constexpr std::array<StoredChoiceDifference, 2> kStoredChoiceDifferences{{
     {.path = "mode",
-     .stored = static_cast<int32_t>(deluge::instruments::classic::SynthMode::DX7),
+     .stored = static_cast<int32_t>(deluge::instruments::classic::SynthMode::Dx7),
      .added = true,
      .outside_ringmod = false},
     {.path = "osc1/type",
-     .stored = static_cast<int32_t>(deluge::instruments::classic::OscType::DX7),
+     .stored = static_cast<int32_t>(deluge::instruments::classic::OscType::Dx7),
      .added = false,
      .outside_ringmod = true},
 }};

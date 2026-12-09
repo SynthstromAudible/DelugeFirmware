@@ -380,7 +380,7 @@ public:
 
 	/// @brief The sound's own patching pass over its param plane: the global params from the global sources.
 	[[nodiscard]] deluge::synth::matrix::ScopePass matrixPass() {
-		return {.scope = GLOBALITY_GLOBAL, .sources = params.source_values, .final_values = params.param_final_values};
+		return {.scope = GlobalityGlobal, .sources = params.source_values, .final_values = params.param_final_values};
 	}
 	/// @brief A note's first patching of the sound's own params, from every source.
 	void performInitialPatching(const deluge::synth::matrix::MatrixBlock& block);

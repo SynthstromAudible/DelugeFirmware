@@ -97,5 +97,5 @@ LoopType VoiceSamplePlaybackGuide::getLoopingType(SampleRepeatMode repeatMode) c
 	if (loopEndPlaybackAtByte) {
 		return noteOffReceived ? LoopType::NONE : LoopType::LOW_LEVEL;
 	}
-	return (repeatMode == SampleRepeatMode::LOOP) ? LoopType::LOW_LEVEL : LoopType::NONE;
+	return (repeatMode == SampleRepeatMode::Loop) ? LoopType::LOW_LEVEL : LoopType::NONE;
 }

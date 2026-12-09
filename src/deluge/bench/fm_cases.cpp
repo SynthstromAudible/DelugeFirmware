@@ -71,7 +71,7 @@ std::span<synth::UnisonPart> parts(const FmConfig& config) {
 void FmCase::setup(std::size_t /*n*/) {
 	synth::SoundConfig& sound = rig.config;
 	sound = synth::SoundConfig{};
-	sound.engine.mode = synth::SynthMode::FM;
+	sound.engine.mode = synth::SynthMode::Fm;
 	sound.engine.modulator1_to_modulator0 = config_.chain;
 	sound.voicing.unison = synth::derive_unison(config_.unison, kUnisonDetune, config_.stereo ? kUnisonSpread : 0);
 

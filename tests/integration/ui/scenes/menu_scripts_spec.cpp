@@ -1079,12 +1079,12 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// `tables_2_spec`'s own mod-matrix goldens install.
 		Song* const previous_song = currentSong;
 		currentSong = song.song;
-		deluge::synth::CableTarget plain = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::ENVELOPE_1);
+		deluge::synth::CableTarget plain = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::Envelope1);
 		expect(seed_cable(ctx, plain, 1234)).to_be_true();
 		PatchCableSet* const set = spec::menu_engine(ctx, *song.song).params->getPatchCableSetAllowJibberish();
 		expect(set).not_().to_be_null();
 		deluge::synth::CableTarget destination = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_LPF_FREQ);
-		const uint8_t added = set->getPatchCableIndex(PatchSource::ENVELOPE_1, destination);
+		const uint8_t added = set->getPatchCableIndex(PatchSource::Envelope1, destination);
 		expect(added).not_().to_equal(kNoSelection);
 		expect(added).not_().to_equal(uint8_t{0}); // not the row the cursor opens on
 		const int32_t added_before = set->patchCables[added].param.getCurrentValue();

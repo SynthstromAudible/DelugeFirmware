@@ -56,7 +56,7 @@ inline constexpr std::array<std::string_view, 16> kSourceNames{
 			return static_cast<PatchSource>(s);
 		}
 	}
-	return PatchSource::NONE;
+	return PatchSource::None;
 }
 
 /// @brief Whether a cable's modulation swings both ways around zero or only up from it.
@@ -90,10 +90,10 @@ enum class Polarity : uint8_t { Unipolar, Bipolar };
 /// @param source The cable's source.
 /// @return The source's fixed polarity, or nullopt for the device's default.
 [[nodiscard]] constexpr std::optional<Polarity> fixed_polarity(PatchSource source) {
-	if (source == PatchSource::AFTERTOUCH) {
+	if (source == PatchSource::Aftertouch) {
 		return Polarity::Unipolar;
 	}
-	if (source == PatchSource::X || source == PatchSource::Y || source == PatchSource::SIDECHAIN) {
+	if (source == PatchSource::X || source == PatchSource::Y || source == PatchSource::Sidechain) {
 		return Polarity::Bipolar;
 	}
 	return std::nullopt;
@@ -122,7 +122,7 @@ static_assert(!runtime_slot(kUnknownDestination).has_value());
 
 /// @brief A cable's ends: its source and its destination (a param, or another cable's depth).
 struct CableRoute {
-	PatchSource source{PatchSource::NONE};
+	PatchSource source{PatchSource::None};
 	plugin::ParamId destination{};
 	[[nodiscard]] constexpr bool operator==(const CableRoute&) const = default;
 };

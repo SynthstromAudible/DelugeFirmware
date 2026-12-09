@@ -21,28 +21,28 @@
 namespace deluge::synth {
 
 /// @brief What a patch cable carries: the synth's modulation sources, numbered as the runtime and the files number
-/// them. NONE also stands for a source a file names that the instrument does not know.
+/// them. None also stands for a source a file names that the instrument does not know.
 enum class PatchSource : uint8_t {
-	LFO_GLOBAL_1,
-	LFO_GLOBAL_2,
-	SIDECHAIN,
-	ENVELOPE_0,
-	ENVELOPE_1,
-	ENVELOPE_2,
-	ENVELOPE_3,
-	LFO_LOCAL_1,
-	LFO_LOCAL_2,
-	X,
-	Y,
-	AFTERTOUCH,
-	VELOCITY,
-	NOTE,
-	RANDOM,
-	NONE,
+	LfoGlobal1 = 0,
+	LfoGlobal2 = 1,
+	Sidechain = 2,
+	Envelope0 = 3,
+	Envelope1 = 4,
+	Envelope2 = 5,
+	Envelope3 = 6,
+	LfoLocal1 = 7,
+	LfoLocal2 = 8,
+	X = 9,
+	Y = 10,
+	Aftertouch = 11,
+	Velocity = 12,
+	Note = 13,
+	Random = 14,
+	None = 15,
 
 	/// Placeholders the runtime's lookups use, never a cable's source: a source not yet known, and no source at all.
-	SOON = 254,
-	NOT_AVAILABLE = 255,
+	Soon = 254,
+	NotAvailable = 255,
 };
 
 } // namespace deluge::synth

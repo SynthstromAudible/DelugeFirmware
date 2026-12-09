@@ -88,7 +88,7 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 		PatchCableSet* pcs = pm.getPatchCableSet();
 		pcs->appendCable(
-		    {PatchSource::ENVELOPE_0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::BIPOLAR});
+		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
 		pcs->numUsablePatchCables = 1; // beenCloned() only fixes up cables < numUsablePatchCables; the rest it init()s
 		pcs->patchCables[0].param.setPlayed(536870912);
 		setNodeIn(*pcs->docForParam(0), 0, -536870912, true);
@@ -180,10 +180,10 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(pm.setupWithPatching() == Error::NONE, "pcs clone: pm setup");
 		PatchCableSet* pcs = pm.getPatchCableSet();
 		pcs->appendCable(
-		    {PatchSource::ENVELOPE_0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::BIPOLAR});
+		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
 		pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
 		const deluge::modulation::CompiledRouting* routing = pcs->compiled();
-		check(routing != nullptr && routing->destinations(0 /*GLOBALITY_LOCAL*/) != nullptr,
+		check(routing != nullptr && routing->destinations(0 /*GlobalityLocal*/) != nullptr,
 		      "pcs clone: the source has a routing with a local destination");
 		if (routing != nullptr) {
 			routing->hold(); // so a replaced routing cannot be freed and its block handed to the new one
@@ -216,7 +216,7 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(pm.setupWithPatching() == Error::NONE, "pcs snapshot: pm setup");
 		PatchCableSet* pcs = pm.getPatchCableSet();
 		pcs->appendCable(
-		    {PatchSource::ENVELOPE_0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::BIPOLAR});
+		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
 		pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
 		const deluge::modulation::CompiledRouting* routing = pcs->compiled();
 		const deluge::modulation::LaneSnapshot* snapshot = deluge::modulation::buildSnapshot(

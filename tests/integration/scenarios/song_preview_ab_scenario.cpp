@@ -2249,7 +2249,7 @@ Clip* makeDxClip() {
 		return nullptr;
 	}
 	auto* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*clip->output))->sound;
-	deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::DX7);
+	deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::Dx7);
 	currentSong->setCurrentClip(clip);
 	return clip;
 }

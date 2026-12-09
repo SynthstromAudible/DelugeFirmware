@@ -388,21 +388,21 @@ void AnalogSquare::render_block(const BlockControls& controls, std::span<dsp::Q<
 }
 
 bool is_virtual_analog(OscType type) {
-	// The six VA waves are the first OscType entries, up to ANALOG_SAW_2; WAVETABLE and above are not.
-	return std::to_underlying(type) <= std::to_underlying(OscType::ANALOG_SAW_2);
+	// The six VA waves are the first OscType entries, up to AnalogSaw2; Wavetable and above are not.
+	return std::to_underlying(type) <= std::to_underlying(OscType::AnalogSaw2);
 }
 
 Wave wave_for(OscType type) {
 	switch (type) {
-	case OscType::TRIANGLE:
+	case OscType::Triangle:
 		return Wave::TRIANGLE;
-	case OscType::SQUARE:
+	case OscType::Square:
 		return Wave::SQUARE;
-	case OscType::SAW:
+	case OscType::Saw:
 		return Wave::SAW;
-	case OscType::ANALOG_SAW_2:
+	case OscType::AnalogSaw2:
 		return Wave::ANALOG_SAW;
-	case OscType::ANALOG_SQUARE:
+	case OscType::AnalogSquare:
 		return Wave::ANALOG_SQUARE;
 	default: // SINE
 		return Wave::SINE;
@@ -410,7 +410,7 @@ Wave wave_for(OscType type) {
 }
 
 uint32_t initial_phase_for_zero(OscType type) {
-	return type == OscType::TRIANGLE ? 1073741824u : 0u;
+	return type == OscType::Triangle ? 1073741824u : 0u;
 }
 
 } // namespace deluge::synth::va_shape

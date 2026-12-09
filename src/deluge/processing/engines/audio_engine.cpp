@@ -2077,7 +2077,7 @@ PreviewVolume PreviewVolume::neutral() {
 	                        ->default_value,
 	    .localVolume = 0,
 	    .velocityCableDepth = cableDepthFromPreset(kSampleDrumVelocityCableUserValue),
-	    .velocityCablePolarity = PatchCable::getDefaultPolarity(PatchSource::VELOCITY),
+	    .velocityCablePolarity = PatchCable::getDefaultPolarity(PatchSource::Velocity),
 	};
 }
 

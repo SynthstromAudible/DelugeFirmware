@@ -85,7 +85,7 @@ describe dx7_mode("a sound in DX7 mode", ${
 	it("reads its DX7 engine's patch and pitch from its dx7 entry, its slots parked as a new synth's", _ {
 		const std::optional<SoundState> state = fromXml(dx7Sound());
 		expect(state.has_value()).to_equal(true);
-		expect(synth_mode(*state)).to_equal(SynthMode::DX7);
+		expect(synth_mode(*state)).to_equal(SynthMode::Dx7);
 		const DxPatchState* patch = dx7_patch(*state);
 		expect(patch).not_().to_equal(static_cast<const DxPatchState*>(nullptr));
 		expect(patch->params).to_equal(patchBytes());
@@ -94,8 +94,8 @@ describe dx7_mode("a sound in DX7 mode", ${
 		expect(int{dx7_pitch(*state).tuning.transpose}).to_equal(3);
 		expect(int{dx7_pitch(*state).tuning.cents}).to_equal(-7);
 		expect(phase_word(dx7_pitch(*state).retrigger)).to_equal(256U);
-		expect(source_type(*state, SourceId::A)).to_equal(OscType::SQUARE);
-		expect(source_type(*state, SourceId::B)).to_equal(OscType::SQUARE);
+		expect(source_type(*state, SourceId::A)).to_equal(OscType::Square);
+		expect(source_type(*state, SourceId::B)).to_equal(OscType::Square);
 	});
 
 	it("gives a DX7 read without a patch the init voice", _ {
@@ -108,7 +108,7 @@ describe dx7_mode("a sound in DX7 mode", ${
 
 	it("gives a DX7 a switch enters with no patch the init voice, as a read does", _ {
 		SoundState state;
-		set_engine(state, SynthMode::DX7);
+		set_engine(state, SynthMode::Dx7);
 		const DxPatchState* patch = dx7_patch(state);
 		expect(patch).not_().to_equal(static_cast<const DxPatchState*>(nullptr));
 		expect(patch->params).to_equal(kDx7InitVoice);
@@ -131,7 +131,7 @@ describe dx7_mode("a sound in DX7 mode", ${
 		expect(state.has_value()).to_equal(true);
 		expect(difference(to_record(to_flat(*state)), *state)).to_equal(std::string{});
 		SoundState switched = *state;
-		set_engine(switched, SynthMode::SUBTRACTIVE);
+		set_engine(switched, SynthMode::Subtractive);
 		expect(difference(to_record(to_flat(switched)), switched)).to_equal(std::string{});
 	});
 
@@ -156,10 +156,10 @@ describe dx7_mode("a sound in DX7 mode", ${
 		const std::optional<SoundState> state = fromXml(dx7Sound());
 		expect(state.has_value()).to_equal(true);
 		SoundState switched = *state;
-		set_engine(switched, SynthMode::SUBTRACTIVE);
-		expect(synth_mode(switched)).to_equal(SynthMode::SUBTRACTIVE);
+		set_engine(switched, SynthMode::Subtractive);
+		expect(synth_mode(switched)).to_equal(SynthMode::Subtractive);
 		expect(dx7_patch(switched)->params).to_equal(patchBytes());
-		set_engine(switched, SynthMode::DX7);
+		set_engine(switched, SynthMode::Dx7);
 		expect(difference(switched, *state)).to_equal(std::string{});
 	});
 
@@ -167,11 +167,11 @@ describe dx7_mode("a sound in DX7 mode", ${
 		const std::optional<SoundState> state = fromXml(subtractiveSound());
 		expect(state.has_value()).to_equal(true);
 		SoundState switched = *state;
-		set_engine(switched, SynthMode::DX7);
-		expect(synth_mode(switched)).to_equal(SynthMode::DX7);
+		set_engine(switched, SynthMode::Dx7);
+		expect(synth_mode(switched)).to_equal(SynthMode::Dx7);
 		expect(int{source_tuning(switched, SourceId::A).transpose}).to_equal(5);
 		expect(oscillator_sync(switched)).to_equal(true);
-		set_engine(switched, SynthMode::SUBTRACTIVE);
+		set_engine(switched, SynthMode::Subtractive);
 		expect(difference(switched, played_init_voice(*state))).to_equal(std::string{});
 	});
 
@@ -180,22 +180,22 @@ describe dx7_mode("a sound in DX7 mode", ${
 		    R"(<sound mode="fm"><osc1 transpose="4"/><modulator1 transpose="7"/><modulator2 toModulator1="1"/></sound>)");
 		expect(state.has_value()).to_equal(true);
 		SoundState switched = *state;
-		set_engine(switched, SynthMode::DX7);
-		set_engine(switched, SynthMode::FM);
+		set_engine(switched, SynthMode::Dx7);
+		set_engine(switched, SynthMode::Fm);
 		expect(difference(switched, played_init_voice(*state))).to_equal(std::string{});
 	});
 
 	it("edits a parked slot, which a switch back plays", _ {
 		std::optional<SoundState> state = fromXml(subtractiveSound());
 		expect(state.has_value()).to_equal(true);
-		set_engine(*state, SynthMode::DX7);
+		set_engine(*state, SynthMode::Dx7);
 		SlotEdit edit = begin_slot_edit(*state, 0);
 		edit.source.transpose = 11;
 		end_slot_edit(*state, 0, edit);
 		expect(int{source_tuning(*state, SourceId::A).transpose}).to_equal(11);
-		set_engine(*state, SynthMode::SUBTRACTIVE);
+		set_engine(*state, SynthMode::Subtractive);
 		expect(int{source_tuning(*state, SourceId::A).transpose}).to_equal(11);
-		expect(source_type(*state, SourceId::A)).to_equal(OscType::SAW);
+		expect(source_type(*state, SourceId::A)).to_equal(OscType::Saw);
 	});
 });
 // clang-format on

@@ -53,7 +53,7 @@ struct PressInputs {
 		return false;
 	}
 	const std::optional<CableRoute> route = cable_route(id);
-	return route && route->source == PatchSource::SIDECHAIN;
+	return route && route->source == PatchSource::Sidechain;
 }
 
 /// @brief The slot that turns @p target and what its press does.
@@ -113,8 +113,8 @@ inline constexpr std::array<plugin::RemotePage, 8> kDevicePages{{
     detail::knob_page(2, 0, param::kEnv1Release, param::kEnv1Attack),
     detail::knob_page(3, 0, param::kDelayFeedback, param::kDelayRate),
     detail::knob_page(4, 0, param::kReverbAmount,
-                      *cable_depth_id(PatchSource::SIDECHAIN, param::kVolumePostReverbSend)),
-    detail::knob_page(5, 0, *cable_depth_id(PatchSource::LFO_GLOBAL_1, param::kPitch), param::kLfo1Rate),
+                      *cable_depth_id(PatchSource::Sidechain, param::kVolumePostReverbSend)),
+    detail::knob_page(5, 0, *cable_depth_id(PatchSource::LfoGlobal1, param::kPitch), param::kLfo1Rate),
     detail::knob_page(6, 0, param::kPortamento, param::kStutterRate),
     detail::knob_page(7, 0, param::kBitcrushAmount, param::kSampleRateReduction),
 }};

@@ -237,7 +237,7 @@ describe param_by_address("a param set by its address", ${
 		auto* sound = static_cast<SoundInstrument*>(synth.instrument);
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* cable =
-		    legacy_cable(*synth.song, synth.clip, sound, &synth.clip->paramManager, 0, nullptr, PatchSource::LFO_GLOBAL_1,
+		    legacy_cable(*synth.song, synth.clip, sound, &synth.clip->paramManager, 0, nullptr, PatchSource::LfoGlobal1,
 		                 params::LOCAL_PITCH_ADJUST, true, memory);
 		expect(cable).not_().to_be_null();
 		if (cable != nullptr) {
@@ -250,7 +250,7 @@ describe param_by_address("a param set by its address", ${
 		int32_t row_index = 0;
 		NoteRow* row = kit.clip->getNoteRowForDrum(drum, &row_index);
 		ModelStackWithAutoParam* drum_cable = legacy_cable(*kit.song, kit.clip, drum, &row->paramManager, row_index, row,
-		                                                   PatchSource::ENVELOPE_0, params::LOCAL_LPF_FREQ, true, memory);
+		                                                   PatchSource::Envelope0, params::LOCAL_LPF_FREQ, true, memory);
 		expect(drum_cable).not_().to_be_null();
 		if (drum_cable != nullptr) {
 			expect(drum_cable->autoParam).not_().to_be_null();
@@ -278,7 +278,7 @@ describe param_by_address("a param set by its address", ${
 		spec::SongFixture f = spec::make_synth_song();
 		PatchCableSet* set = f.clip->paramManager.getPatchCableSet();
 		const uint8_t cables = set->numPatchCables;
-		const ParamAddress absent = cable_address(OwnerId::instrument(*f.instrument->id()), PatchSource::LFO_GLOBAL_2,
+		const ParamAddress absent = cable_address(OwnerId::instrument(*f.instrument->id()), PatchSource::LfoGlobal2,
 		                                          params::LOCAL_OSC_A_VOLUME, f.clip->id());
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		expect(deluge::bridge::paramStackAt(*f.song, absent, memory)).to_be_null();
@@ -287,7 +287,7 @@ describe param_by_address("a param set by its address", ${
 
 	it("creates a cable with the polarity asked", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		const PatchSource source = PatchSource::ENVELOPE_1;
+		const PatchSource source = PatchSource::Envelope1;
 		const Polarity asked =
 		    PatchCable::getDefaultPolarity(source) == Polarity::Bipolar ? Polarity::Unipolar : Polarity::Bipolar;
 		const ParamAddress address =
@@ -317,7 +317,7 @@ describe param_by_address("a param set by its address", ${
 		PatchCableSet* set = f.clip->paramManager.getPatchCableSet();
 		const OwnerId owner = OwnerId::instrument(*f.instrument->id());
 		// Fill the set with distinct cables, from a few sources to the patched params.
-		for (const PatchSource source : {PatchSource::RANDOM, PatchSource::VELOCITY, PatchSource::NOTE}) {
+		for (const PatchSource source : {PatchSource::Random, PatchSource::Velocity, PatchSource::Note}) {
 			for (int32_t p = 0; set->numPatchCables < kMaxNumPatchCables && p < params::kNumParams; ++p) {
 				alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 				(void)deluge::bridge::cableStackAt(*f.song, cable_address(owner, source, p, f.clip->id()),
@@ -327,7 +327,7 @@ describe param_by_address("a param set by its address", ${
 		expect(set->numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		const ParamAddress one_more =
-		    cable_address(owner, PatchSource::AFTERTOUCH, params::LOCAL_LPF_FREQ, f.clip->id());
+		    cable_address(owner, PatchSource::Aftertouch, params::LOCAL_LPF_FREQ, f.clip->id());
 		expect(deluge::bridge::cableStackAt(*f.song, one_more, Polarity::Unipolar, memory)).to_be_null();
 		expect(set->numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
 	});

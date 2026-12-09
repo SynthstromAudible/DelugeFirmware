@@ -684,8 +684,8 @@ describe song_settings_edit("SetSetting", $ {
 		const auto ctx = deluge::ui::scenes::spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		const deluge::instruments::classic::SoundState* const state = &spec::menu_engine(ctx, *f.song).sound->state();
 		expect(state).not_().to_be_null();
-		deluge::ui::scenes::menu::bindings::write(deluge::ui::scenes::menu::nodes::polyphony, ctx, static_cast<int32_t>(PolyphonyMode::LEGATO));
-		expect(deluge::instruments::classic::voicing(*state).polyphony).to_equal(PolyphonyMode::LEGATO);
+		deluge::ui::scenes::menu::bindings::write(deluge::ui::scenes::menu::nodes::polyphony, ctx, static_cast<int32_t>(PolyphonyMode::Legato));
+		expect(deluge::instruments::classic::voicing(*state).polyphony).to_equal(PolyphonyMode::Legato);
 		deluge::ui::scenes::menu::bindings::write(deluge::ui::scenes::menu::nodes::voice_count, ctx, 5);
 		expect(static_cast<int>(deluge::instruments::classic::voicing(*state).max_voices)).to_equal(5);
 		deluge::ui::scenes::menu::bindings::write(deluge::ui::scenes::menu::nodes::voice_count, ctx, 0);

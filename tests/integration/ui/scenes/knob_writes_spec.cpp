@@ -66,7 +66,7 @@ describe knob_writes("a gold knob's write by address", ${
 		Song* const before = currentSong;
 		currentSong = f.song;
 		const std::optional<deluge::plugin::ParamId> depth = deluge::instruments::classic::cable_depth_id(
-		    deluge::instruments::classic::PatchSource::LFO_GLOBAL_2, deluge::instruments::classic::param::kLpfFrequency);
+		    deluge::instruments::classic::PatchSource::LfoGlobal2, deluge::instruments::classic::param::kLpfFrequency);
 		expect(depth.has_value()).to_be_true();
 		if (depth) {
 			const ParamAddress cable{.owner = OwnerId::instrument(*f.instrument->id()), .space = ParamSpace::ENGINE,

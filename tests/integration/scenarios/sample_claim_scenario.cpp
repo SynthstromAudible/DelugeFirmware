@@ -627,7 +627,7 @@ SoundDrum* addSampleDrum(Kit& kit, const char* name, const char* samplePath) {
 	kit.addDrum(drum);
 	drum->setName(name);
 	drum->setupAsSample(&paramManager);
-	deluge::test::setOscType(*drum, 0, OscType::SAMPLE);
+	deluge::test::setOscType(*drum, 0, OscType::Sample);
 	AudioFileHolder* holder = firstHolder(*drum, 0);
 	if (holder == nullptr) {
 		setupFailed("kit", "a drum has no sample range");
@@ -783,7 +783,7 @@ void checkPreviewPlays() {
 	const deluge::synth::SourceConfig& osc = preview.config().sources[0];
 	if (!derived
 	    || deluge::instruments::classic::source_type(state, deluge::instruments::classic::SourceId::A)
-	           != OscType::SAMPLE
+	           != OscType::Sample
 	    || osc.interpolation_mode != InterpolationMode::Smooth) {
 		g_report.fail("PREVIEW leg=%s the preview does not play its sample sound's config (derived=%d smooth=%d)",
 		              legName(g_leg), derived ? 1 : 0, osc.interpolation_mode == InterpolationMode::Smooth ? 1 : 0);
@@ -1227,42 +1227,42 @@ void prepareLeg() {
 bool openLeg() {
 	switch (g_leg) {
 	case Leg::Synth:
-		return openBrowserOnSynth("synth", OscType::SAMPLE);
+		return openBrowserOnSynth("synth", OscType::Sample);
 	case Leg::WaveTable:
-		return openBrowserOnSynth("wavetable", OscType::SAMPLE);
+		return openBrowserOnSynth("wavetable", OscType::Sample);
 	case Leg::WaveTableResident:
 		// Fills held briefly, so the Sample the preview leaves resident still lacks most of its clusters at the claim.
 		deluge_streaming_set_fill_latency_ms(kPitchHoldMs);
-		return openBrowserOnSynth("wavetable-resident", OscType::SAMPLE);
+		return openBrowserOnSynth("wavetable-resident", OscType::Sample);
 	case Leg::WaveTableConverted:
-		return openBrowserOnSynth("wavetable-converted", OscType::SAMPLE);
+		return openBrowserOnSynth("wavetable-converted", OscType::Sample);
 	case Leg::Fallback:
 		// A wavetable oscillator: the claim tries the file as a wavetable first.
-		return openBrowserOnSynth("fallback", OscType::WAVETABLE);
+		return openBrowserOnSynth("fallback", OscType::Wavetable);
 	case Leg::WaveTableOsc2:
 	case Leg::FallbackOsc2:
 		return openOsc2Claim();
 	case Leg::Gate:
 		deluge_audio_load_set_latency_ms(kGateHoldMs);
-		return openBrowserOnSynth("gate", OscType::SAMPLE);
+		return openBrowserOnSynth("gate", OscType::Sample);
 	case Leg::Stall:
 		deluge_audio_load_set_latency_ms(kStallHoldMs);
-		return openBrowserOnSynth("stall", OscType::SAMPLE);
+		return openBrowserOnSynth("stall", OscType::Sample);
 	case Leg::Supersede:
 		armPitchLeg(kPitchHoldMs);
-		return openBrowserOnSynth("supersede", OscType::SAMPLE);
+		return openBrowserOnSynth("supersede", OscType::Sample);
 	case Leg::SupersedeLoading:
 		armPitchLeg(kPitchHoldMs);
-		return openBrowserOnSynth("supersede-loading", OscType::SAMPLE);
+		return openBrowserOnSynth("supersede-loading", OscType::Sample);
 	case Leg::CancelLoading:
 		deluge_audio_load_set_latency_ms(kGateHoldMs);
-		return openBrowserOnSynth("cancel-loading", OscType::SAMPLE);
+		return openBrowserOnSynth("cancel-loading", OscType::Sample);
 	case Leg::Pitch:
 		armPitchLeg(kPitchHoldMs);
-		return openBrowserOnSynth("pitch", OscType::SAMPLE);
+		return openBrowserOnSynth("pitch", OscType::Sample);
 	case Leg::PitchStall:
 		armPitchLeg(kPitchStallHoldMs);
-		return openBrowserOnSynth("pitch-stall", OscType::SAMPLE);
+		return openBrowserOnSynth("pitch-stall", OscType::Sample);
 	case Leg::Kit:
 		return openBrowserOnKitDrum(legName(g_leg));
 	case Leg::ShellSlice:
@@ -1336,7 +1336,7 @@ bool openLeg() {
 			return setupFailed("import-multi", "no synth clip could be created");
 		}
 		// A wavetable oscillator: the import makes it a sample one, and finds the range it fills again.
-		deluge::test::setOscType(*static_cast<SoundInstrument*>(g_importSynthClip->output), 0, OscType::WAVETABLE);
+		deluge::test::setOscType(*static_cast<SoundInstrument*>(g_importSynthClip->output), 0, OscType::Wavetable);
 		return openBrowser("import-multi", g_importSynthClip, &instrumentClipView);
 	case Leg::AudioClip:
 		if (g_audioClip == nullptr || g_audioClip->type != ClipType::AUDIO) {
@@ -2129,7 +2129,7 @@ void checkLeg() {
 		printf("SC-%s bound=%d path=%s osc=%d modKnobMode=%d ticks=%d\n", wantWaveTable ? "WAVETABLE" : "FALLBACK",
 		       bound ? 1 : 0, holder != nullptr ? holder->filePath.c_str() : "", static_cast<int>(osc),
 		       static_cast<int>(g_synth->modKnobMode), g_wait.ticks());
-		if (!bound || osc != (wantWaveTable ? OscType::WAVETABLE : OscType::SAMPLE)) {
+		if (!bound || osc != (wantWaveTable ? OscType::Wavetable : OscType::Sample)) {
 			g_report.fail("%s the claim did not bind the file as a %s", wantWaveTable ? "WAVETABLE" : "FALLBACK",
 			              wantWaveTable ? "wavetable" : "sample");
 		}
@@ -2151,7 +2151,7 @@ void checkLeg() {
 		const OscType osc = g_synth->oscType(1);
 		printf("SC-OSC2 leg=%s bound=%d osc=%d ticks=%d\n", legName(g_leg), bound ? 1 : 0, static_cast<int>(osc),
 		       g_wait.ticks());
-		if (!bound || osc != (wantWaveTable ? OscType::WAVETABLE : OscType::SAMPLE)) {
+		if (!bound || osc != (wantWaveTable ? OscType::Wavetable : OscType::Sample)) {
 			printf("SC-OSC2 FAIL leg=%s the claim did not bind oscillator 2's file as a %s\n", legName(g_leg),
 			       wantWaveTable ? "wavetable" : "sample");
 			g_report.count();
@@ -2247,7 +2247,7 @@ void checkLeg() {
 			g_report.fail("WAVETABLE-RESIDENT a Sample with clusters not yet cached must be built from the card, not "
 			              "converted");
 		}
-		if (!bound || !isWaveTable || osc != OscType::WAVETABLE) {
+		if (!bound || !isWaveTable || osc != OscType::Wavetable) {
 			g_report.fail("WAVETABLE-RESIDENT a file resident as a Sample, most of its clusters not yet filled, must "
 			              "still be claimed as a wavetable");
 		}
@@ -2524,8 +2524,8 @@ void checkLeg() {
 				g_report.fail("IM-MULTI the menu context was not left on the middle range");
 			}
 			if (ranges != kImportMultiCount || matched != kImportMultiCount
-			    || synth->config().sources[0].repeat_mode != SampleRepeatMode::ONCE
-			    || synth->oscType(0) != OscType::SAMPLE || !browserClosed) {
+			    || synth->config().sources[0].repeat_mode != SampleRepeatMode::Once
+			    || synth->oscType(0) != OscType::Sample || !browserClosed) {
 				g_report.fail(
 				    "IM-MULTI the multisample import did not end with one range per file in pitch order, each "
 				    "bound to its file with the top note today's importer gives it and the transpose its detection "

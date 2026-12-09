@@ -674,9 +674,9 @@ describe tables_2_chaining("scenes::menu sound-editor tables: selectButtonPress 
 		    {&nodes::arp_preset, int32_t(ArpPreset::OFF)},
 		    // POLY opens the voice count, everything else falls through to `Selection::selectButtonPress`, which for the
 		    // open menu is "go up".
-		    {&nodes::polyphony, int32_t(PolyphonyMode::POLY)},
-		    {&nodes::polyphony, int32_t(PolyphonyMode::MONO)},
-		    {&nodes::polyphony, int32_t(PolyphonyMode::AUTO)},
+		    {&nodes::polyphony, int32_t(PolyphonyMode::Poly)},
+		    {&nodes::polyphony, int32_t(PolyphonyMode::Mono)},
+		    {&nodes::polyphony, int32_t(PolyphonyMode::Auto)},
 		    // Unconditional, so two different counts must give the same answer.
 		    {&nodes::unison_count, 1},
 		    {&nodes::unison_count, 4},
@@ -829,11 +829,11 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		menu::MenuState vib{};
 		nodes::kVibratoItem.on_focus(f.ctx, vib);
 		expect(int(vib.walk.patching_param)).to_equal(int(deluge::modulation::params::LOCAL_PITCH_ADJUST));
-		expect(int(vib.walk.patch_source)).to_equal(int(PatchSource::LFO_GLOBAL_1));
+		expect(int(vib.walk.patch_source)).to_equal(int(PatchSource::LfoGlobal1));
 		menu::MenuState duck{};
 		nodes::kSidechainVolumeItem.on_focus(f.ctx, duck);
 		expect(int(duck.walk.patching_param)).to_equal(int(deluge::modulation::params::GLOBAL_VOLUME_POST_REVERB_SEND));
-		expect(int(duck.walk.patch_source)).to_equal(int(PatchSource::SIDECHAIN));
+		expect(int(duck.walk.patch_source)).to_equal(int(PatchSource::Sidechain));
 	});
 
 	it("chains exactly where the legacy items' own selectButtonPress chains", _ {
@@ -844,8 +844,8 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 
 		menu::MenuState st{};
 		st.walk.patching_param = deluge::modulation::params::LOCAL_LPF_FREQ;
-		st.walk.patch_source = PatchSource::ENVELOPE_1;
-		st.walk.patch_range_source = PatchSource::LFO_GLOBAL_1;
+		st.walk.patch_source = PatchSource::Envelope1;
+		st.walk.patch_range_source = PatchSource::LfoGlobal1;
 
 		struct Case {
 			const char* row;
@@ -923,15 +923,15 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		Rigged& f = fixture();
 		install(f.ctx, f.song.song);
 
-		// A cable from ENVELOPE_1 to LPF frequency, created by the port's own write path.
-		deluge::synth::CableTarget learn = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::ENVELOPE_1);
+		// A cable from Envelope1 to LPF frequency, created by the port's own write path.
+		deluge::synth::CableTarget learn = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::Envelope1);
 		expect(seed_cable(f.ctx, learn, 1234)).to_be_true();
 
 		// The port reads it through a `MenuState` filled in independently of main's globals; the row is what main's page
 		// reads off the same cable.
 		menu::MenuState st{};
 		st.walk.patching_param = deluge::modulation::params::LOCAL_LPF_FREQ;
-		st.walk.patch_source = PatchSource::ENVELOPE_1;
+		st.walk.patch_source = PatchSource::Envelope1;
 		nodes::kPatchCableStrengthRegularItem.on_focus(f.ctx, st);
 		expect(st.edit_int).to_equal(spec::int_of(table().find("strength/seed", "read")).value_or(-1));
 		expect(st.edit_int).to_equal(int32_t(1234));
@@ -954,7 +954,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		nodes::kPatchCableStrengthRegularItem.commit(f.ctx, st);
 		menu::MenuState reread{};
 		reread.walk.patching_param = deluge::modulation::params::LOCAL_LPF_FREQ;
-		reread.walk.patch_source = PatchSource::ENVELOPE_1;
+		reread.walk.patch_source = PatchSource::Envelope1;
 		nodes::kPatchCableStrengthRegularItem.on_focus(f.ctx, reread);
 		expect(reread.edit_int).to_equal(spec::int_of(table().find("strength/commit", "write/4321")).value_or(-1));
 	});
@@ -972,7 +972,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		Rigged& f = fixture();
 		install(f.ctx, f.song.song);
 
-		constexpr PatchSource kSource = PatchSource::ENVELOPE_3;
+		constexpr PatchSource kSource = PatchSource::Envelope3;
 		deluge::synth::CableTarget learn = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_HPF_RESONANCE, kSource);
 		PatchCableSet* set = spec::menu_engine(f.ctx, *f.song.song).params->getPatchCableSetAllowJibberish();
 		expect(set).not_().to_be_null();
@@ -1031,13 +1031,13 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		install(f.ctx, f.song.song);
 		menu::MenuState st{};
 		st.walk.patching_param = deluge::modulation::params::LOCAL_LPF_FREQ;
-		st.walk.patch_source = PatchSource::ENVELOPE_1;
+		st.walk.patch_source = PatchSource::Envelope1;
 		deluge::synth::CableTarget destination = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_LPF_FREQ);
 		const auto address = nodes::kPatchCableStrengthRegularItem.automation_address(f.ctx, st);
 		expect(nodes::kPatchCableStrengthRegularItem.is_automation_item()).to_be_true();
 		expect(address.has_value()).to_be_true();
 		if (address.has_value()) {
-			expect(address->id).to_equal(deluge::bridge::cable_depth(PatchSource::ENVELOPE_1, destination));
+			expect(address->id).to_equal(deluge::bridge::cable_depth(PatchSource::Envelope1, destination));
 		}
 		expect(nodes::kPatchCablesItem.is_automation_item()).to_be_false();
 	});
@@ -1048,7 +1048,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		// default.
 		Rigged& f = fixture();
 		install(f.ctx, f.song.song);
-		constexpr PatchSource kSource = PatchSource::LFO_GLOBAL_1;
+		constexpr PatchSource kSource = PatchSource::LfoGlobal1;
 		const Polarity fresh = PatchCable::getDefaultPolarity(kSource);
 		menu::MenuState st{};
 		st.depth = 0;
@@ -1068,7 +1068,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 	it("flips an existing cable's polarity in the engine and the record", _ {
 		Rigged& f = fixture();
 		install(f.ctx, f.song.song);
-		constexpr PatchSource kSource = PatchSource::LFO_GLOBAL_1;
+		constexpr PatchSource kSource = PatchSource::LfoGlobal1;
 		deluge::synth::CableTarget learn = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_OSC_A_PITCH_ADJUST, kSource);
 		expect(seed_cable(f.ctx, learn, 1500)).to_be_true();
 		PatchCableSet* set = spec::menu_engine(f.ctx, *f.song.song).params->getPatchCableSetAllowJibberish();
@@ -1096,7 +1096,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		    spec::ctx_of(*song.song, deluge::gui::menuViewOf(song.clip), 0, false, false, false, /*kit_global_fx=*/false);
 		install(ctx, song.song);
 		PatchCableSet* set = spec::menu_engine(ctx, *song.song).params->getPatchCableSetAllowJibberish();
-		for (const PatchSource source : {PatchSource::RANDOM, PatchSource::VELOCITY, PatchSource::NOTE}) {
+		for (const PatchSource source : {PatchSource::Random, PatchSource::Velocity, PatchSource::Note}) {
 			for (int32_t p = 0; set->numPatchCables < kMaxNumPatchCables && p < deluge::modulation::params::kNumParams;
 			     ++p) {
 				deluge::synth::CableTarget learn = deluge::synth::CableTarget::depth_of(p, source);
@@ -1106,11 +1106,11 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		expect(set->numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
 		menu::MenuState st{};
 		st.walk.patching_param = deluge::modulation::params::LOCAL_LPF_FREQ;
-		st.walk.patch_source = PatchSource::AFTERTOUCH;
+		st.walk.patch_source = PatchSource::Aftertouch;
 		st.edit_int = 2000;
 		nodes::kPatchCableStrengthRegularItem.commit(ctx, st);
 		deluge::synth::CableTarget destination = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_LPF_FREQ);
-		expect(set->getPatchCableIndex(PatchSource::AFTERTOUCH, destination)).to_equal(kNoSelection);
+		expect(set->getPatchCableIndex(PatchSource::Aftertouch, destination)).to_equal(kNoSelection);
 		expect(set->numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
 		install(fixture().ctx, fixture().song.song);
 	});
@@ -1123,10 +1123,10 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 
 		// Two cables: one to a bare param, one to another cable's depth. The page picks a different strength page for
 		// each.
-		deluge::synth::CableTarget plain = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::ENVELOPE_1);
+		deluge::synth::CableTarget plain = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::Envelope1);
 		expect(seed_cable(f.ctx, plain, 1000)).to_be_true();
 		const deluge::synth::CableTarget ranged = deluge::synth::CableTarget::depth_of_depth(
-		    deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::ENVELOPE_1, PatchSource::LFO_GLOBAL_1);
+		    deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::Envelope1, PatchSource::LfoGlobal1);
 		expect(seed_cable(f.ctx, ranged, 900)).to_be_true();
 		to_be_at_least(expect(set->numPatchCables), 2);
 
@@ -1200,7 +1200,7 @@ describe tables_2_pixels("scenes::menu sound-editor tables: pixels", $ {
 		// a 64-row bug once shipped for exactly this reason.
 		Rigged& f = fixture();
 		install(f.ctx, f.song.song);
-		deluge::synth::CableTarget plain = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::ENVELOPE_1);
+		deluge::synth::CableTarget plain = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::Envelope1);
 		expect(seed_cable(f.ctx, plain, 1234)).to_be_true();
 
 		deluge::base::notify::dirty().drain();
@@ -1534,13 +1534,13 @@ describe tables_2_writes("scenes::menu sound-editor tables: writes", $ {
 			// Ring mod takes two ring-moddable oscillators (the model refuses it otherwise, as main's menu does), so
 			// both sources are saws while the hook is driven.
 			const OscType osc_before[2] = {spec::menu_engine(f.ctx, *f.song.song).sound->oscType(0), spec::menu_engine(f.ctx, *f.song.song).sound->oscType(1)};
-			deluge::test::setOscType(*spec::menu_engine(f.ctx, *f.song.song).sound, 0, OscType::SAW);
-			deluge::test::setOscType(*spec::menu_engine(f.ctx, *f.song.song).sound, 1, OscType::SAW);
+			deluge::test::setOscType(*spec::menu_engine(f.ctx, *f.song.song).sound, 0, OscType::Saw);
+			deluge::test::setOscType(*spec::menu_engine(f.ctx, *f.song.song).sound, 1, OscType::Saw);
 			const SynthMode before = spec::menu_engine(f.ctx, *f.song.song).sound->getSynthMode();
-			menu::bindings::write(nodes::synth_mode, f.ctx, static_cast<int32_t>(SynthMode::RINGMOD));
-			expect(spec::menu_engine(f.ctx, *f.song.song).sound->getSynthMode()).to_equal(SynthMode::RINGMOD);
-			menu::bindings::write(nodes::synth_mode, f.ctx, static_cast<int32_t>(SynthMode::SUBTRACTIVE));
-			expect(spec::menu_engine(f.ctx, *f.song.song).sound->getSynthMode()).to_equal(SynthMode::SUBTRACTIVE);
+			menu::bindings::write(nodes::synth_mode, f.ctx, static_cast<int32_t>(SynthMode::Ringmod));
+			expect(spec::menu_engine(f.ctx, *f.song.song).sound->getSynthMode()).to_equal(SynthMode::Ringmod);
+			menu::bindings::write(nodes::synth_mode, f.ctx, static_cast<int32_t>(SynthMode::Subtractive));
+			expect(spec::menu_engine(f.ctx, *f.song.song).sound->getSynthMode()).to_equal(SynthMode::Subtractive);
 			menu::bindings::write(nodes::synth_mode, f.ctx, static_cast<int32_t>(before));
 			deluge::test::setOscType(*spec::menu_engine(f.ctx, *f.song.song).sound, 0, osc_before[0]);
 			deluge::test::setOscType(*spec::menu_engine(f.ctx, *f.song.song).sound, 1, osc_before[1]);

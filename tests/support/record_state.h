@@ -87,7 +87,7 @@ inline instruments::classic::SoundState& set(instruments::classic::SoundState& s
                                                                 instruments::classic::OscType type) {
 	return instruments::classic::switch_source(state, id, type, instruments::classic::source_ranges(state, id),
 	                                           instruments::classic::source_type(state, id)
-	                                               == instruments::classic::OscType::WAVETABLE);
+	                                               == instruments::classic::OscType::Wavetable);
 }
 
 } // namespace deluge::test

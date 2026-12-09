@@ -158,7 +158,7 @@ public:
 	explicit constexpr SourceSelectionItem(Which which) : which_{which} {}
 
 	/// @brief The most sources a picker lists: every `PatchSource` before `NONE`.
-	static constexpr size_t kMaxSources = static_cast<size_t>(PatchSource::NONE);
+	static constexpr size_t kMaxSources = static_cast<size_t>(PatchSource::None);
 	/// @brief The words the source picker's rows point at.
 	struct Rows {
 		deluge::ui::widgets::oled::ListRow rows[kMaxSources];
@@ -222,7 +222,8 @@ public:
 	/// @param which        Which of the three legacy classes this instance is.
 	/// @param param        `Fixed::p` -- the destination param. Ignored unless @p which is `Fixed`.
 	/// @param source       `Fixed::s` -- the cable's source. Ignored unless @p which is `Fixed`.
-	constexpr PatchCableStrengthItem(Which which, uint8_t param = 0, PatchSource source = PatchSource::NOT_AVAILABLE)
+	explicit constexpr PatchCableStrengthItem(Which which, uint8_t param = 0,
+	                                          PatchSource source = PatchSource::NotAvailable) noexcept
 	    : which_{which}, param_{param}, source_{source} {}
 
 	/// @brief `PatchCableStrength::renderOLED`'s data: the diagram's stages, the polarity (staged in
@@ -321,7 +322,7 @@ inline const PatchCableStrengthItem kPatchCableStrengthRangeItem{PatchCableStren
 inline const PatchCableStrengthItem kVibratoItem{
     PatchCableStrengthItem::Which::Fixed,
     deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kPitch).param_index(),
-    PatchSource::LFO_GLOBAL_1};
+    PatchSource::LfoGlobal1};
 /// @brief `PatchCableStrength`'s value text on a fixed cable's column: the notification (`getNotificationValue`,
 ///        `origin/main:src/deluge/gui/menu_item/patch_cable_strength.h`) and the column
 ///        (`Decimal::renderInHorizontalMenu`, `origin/main:src/deluge/gui/menu_item/decimal.cpp`, rendering style
@@ -339,7 +340,7 @@ inline const PatchCableStrengthItem kSidechainVolumeItem{
     PatchCableStrengthItem::Which::Fixed,
     deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolumePostReverbSend)
         .param_index(),
-    PatchSource::SIDECHAIN};
+    PatchSource::Sidechain};
 /// @}
 
 /// @brief The menu-unit strength of the cable `kVibratoItem` edits (LFO_GLOBAL_1 -> LOCAL_PITCH_ADJUST):

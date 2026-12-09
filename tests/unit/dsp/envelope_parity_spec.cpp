@@ -72,7 +72,7 @@ struct Render {
 			env.note_off(s.has_sustain);
 		}
 		if (b == s.fast_release) {
-			env.unconditional_release(Envelope::Stage::FAST_RELEASE, kSoftCullIncrement);
+			env.unconditional_release(Envelope::Stage::FastRelease, kSoftCullIncrement);
 		}
 		if (b == s.retrigger) {
 			const Q<31> old = env.output_level();

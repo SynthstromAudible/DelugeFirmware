@@ -65,10 +65,10 @@ inline std::string osc(size_t s, std::string_view key) {
 
 /// @brief The oscillator kinds the matrix pairs.
 inline constexpr instruments::classic::OscType kMatrixKinds[] = {
-    instruments::classic::OscType::SINE,     instruments::classic::OscType::SAW,
-    instruments::classic::OscType::SUPERSAW, instruments::classic::OscType::WAVETABLE,
-    instruments::classic::OscType::SAMPLE,   instruments::classic::OscType::INPUT_L,
-    instruments::classic::OscType::INPUT_R,  instruments::classic::OscType::INPUT_STEREO};
+    instruments::classic::OscType::Sine,     instruments::classic::OscType::Saw,
+    instruments::classic::OscType::Supersaw, instruments::classic::OscType::Wavetable,
+    instruments::classic::OscType::Sample,   instruments::classic::OscType::InputL,
+    instruments::classic::OscType::InputR,   instruments::classic::OscType::InputStereo};
 
 /// @brief A sound with engine @p mode and kinds @p a and @p b, every oscillator field and the DX7's patch set to a
 /// value its default is not, whatever its kind holds (in DX7 mode the oscillators are parked).
@@ -86,7 +86,7 @@ inline instruments::classic::SoundState plain_sound(instruments::classic::SynthM
 		detail::put(s, detail::osc(i, "type"), to_string(kinds[i]));
 		detail::put(s, detail::osc(i, "transpose"), "5");
 		detail::put(s, detail::osc(i, "cents"), "-7");
-		detail::put(s, detail::osc(i, "loopMode"), std::to_string(std::to_underlying(SampleRepeatMode::LOOP)));
+		detail::put(s, detail::osc(i, "loopMode"), std::to_string(std::to_underlying(SampleRepeatMode::Loop)));
 		detail::put(s, detail::osc(i, "reversed"), "1");
 		std::vector<synth::SourceRange> ranges{
 		    {.top_note = 40, .file_path = "SAMPLES/A.WAV", .zone = {.start = 10, .end = 900}},
@@ -103,7 +103,7 @@ inline instruments::classic::SoundState plain_sound(instruments::classic::SynthM
 	detail::put(s, "modulator2/retrigPhase", "7");
 	detail::put(s, "modulator2/toModulator1", "1");
 	detail::put(s, "lfo2/syncLevel", std::to_string(std::to_underlying(plugin::SyncLevel::Eighth)));
-	if (mode == SynthMode::DX7) {
+	if (mode == SynthMode::Dx7) {
 		set_engine(s, mode); // the mode row offers the DX7 with its pages
 	}
 	else {
@@ -123,7 +123,7 @@ inline instruments::classic::SoundState varied_sound(instruments::classic::Synth
 	SoundState s = plain_sound(mode, a, b);
 	detail::put(s, "osc2/transpose", "-4");
 	detail::put(s, "osc2/cents", "9");
-	detail::put(s, "osc2/loopMode", std::to_string(std::to_underlying(SampleRepeatMode::ONCE)));
+	detail::put(s, "osc2/loopMode", std::to_string(std::to_underlying(SampleRepeatMode::Once)));
 	detail::put(s, "osc2/reversed", "0");
 	s = with_ranges(std::move(s), SourceId::B, {});
 	s = with_dx7_patch(std::move(s), std::nullopt);
@@ -144,7 +144,7 @@ inline std::vector<std::pair<std::string, instruments::classic::SoundState>> cor
 	std::vector<std::pair<std::string, SoundState>> states;
 	states.emplace_back("new", SoundState{});
 
-	SoundState fm = with(SoundState{}, "mode", to_string(SynthMode::FM));
+	SoundState fm = with(SoundState{}, "mode", to_string(SynthMode::Fm));
 	set(fm, "modulator1/transpose", "3");
 	set(fm, "modulator2/transpose", "-2");
 	set(fm, "modulator2/toModulator1", "1");
@@ -152,11 +152,11 @@ inline std::vector<std::pair<std::string, instruments::classic::SoundState>> cor
 	sound_effects(fm).filter = effects::EffectStates{}.filter;
 	states.emplace_back("fm", fm);
 
-	SoundState ring = with(SoundState{}, "osc2/type", to_string(OscType::SAW));
-	set(ring, "mode", to_string(SynthMode::RINGMOD));
+	SoundState ring = with(SoundState{}, "osc2/type", to_string(OscType::Saw));
+	set(ring, "mode", to_string(SynthMode::Ringmod));
 	states.emplace_back("ringmod", ring);
 
-	SoundState sample = with_kind(SoundState{}, SourceId::A, OscType::SAMPLE);
+	SoundState sample = with_kind(SoundState{}, SourceId::A, OscType::Sample);
 	set(sample, "osc1/loopMode", "1"); // ONCE
 	sample =
 	    with_ranges(std::move(sample), SourceId::A,
@@ -166,11 +166,11 @@ inline std::vector<std::pair<std::string, instruments::classic::SoundState>> cor
 
 	DxPatchState patch{.engine_mode = 2, .random_detune = 5};
 	patch.params[7] = 42;
-	SoundState dx = with(SoundState{}, "osc2/type", to_string(OscType::SAW));
-	set_engine(dx, SynthMode::DX7);
+	SoundState dx = with(SoundState{}, "osc2/type", to_string(OscType::Saw));
+	set_engine(dx, SynthMode::Dx7);
 	states.emplace_back("dx7", with_dx7_patch(std::move(dx), patch));
 
-	SoundState wavetable = with_kind(SoundState{}, SourceId::A, OscType::WAVETABLE);
+	SoundState wavetable = with_kind(SoundState{}, SourceId::A, OscType::Wavetable);
 	wavetable = with_ranges(std::move(wavetable), SourceId::A,
 	                        {synth::SourceRange{.top_note = kOpenTopNote, .file_path = "WAVETABLES/w.wav"}});
 	set(wavetable, "osc2/oscillatorSync", "1");
@@ -205,7 +205,7 @@ inline bool is_kind_row(std::string_view name) {
 template <class Check>
 void for_each_named_sound(const Check& check) {
 	using namespace instruments::classic;
-	for (const SynthMode mode : {SynthMode::SUBTRACTIVE, SynthMode::RINGMOD, SynthMode::FM, SynthMode::DX7}) {
+	for (const SynthMode mode : {SynthMode::Subtractive, SynthMode::Ringmod, SynthMode::Fm, SynthMode::Dx7}) {
 		for (const OscType a : kMatrixKinds) {
 			for (const OscType b : kMatrixKinds) {
 				const std::string name =

@@ -455,13 +455,13 @@ std::string knob_name(const project::Song& song, const bind::KnobFocus& focus, i
 		const auto first = static_cast<PatchSource>(instruments::classic::detail::source_field(id.value, 0) - 1);
 		const auto second =
 		    level > 1 ? static_cast<PatchSource>(instruments::classic::detail::source_field(id.value, level - 1) - 1)
-		              : PatchSource::NONE;
+		              : PatchSource::None;
 		const plugin::ParamId root = instruments::classic::cable_root(id);
 		const plugin::ParamId destination = instruments::classic::runtime_slot(root) ? root : plugin::ParamId{0};
-		std::string out = second == PatchSource::NONE ? std::string{text(source_display_string(first))}
+		std::string out = second == PatchSource::None ? std::string{text(source_display_string(first))}
 		                                              : std::string{source_short_name(first)};
 		out += " -> ";
-		if (second != PatchSource::NONE) {
+		if (second != PatchSource::None) {
 			out += source_short_name(second);
 			out += " -> ";
 		}

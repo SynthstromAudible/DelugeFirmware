@@ -407,8 +407,8 @@ bool SoundInstrument::noteIsOn(int32_t noteCode, bool resetTimeEntered) {
 	ArpeggiatorSettings* arpSettings = getArpSettings();
 
 	if (arpSettings != nullptr
-	    && (arpSettings->mode != ArpMode::OFF || config().voicing.polyphony == PolyphonyMode::LEGATO
-	        || config().voicing.polyphony == PolyphonyMode::MONO)) {
+	    && (arpSettings->mode != ArpMode::OFF || config().voicing.polyphony == PolyphonyMode::Legato
+	        || config().voicing.polyphony == PolyphonyMode::Mono)) {
 		int32_t n = searchArpNotes(arpeggiator.notes, noteCode);
 		if (n >= static_cast<int32_t>(arpeggiator.notes.size())) {
 			return false;
@@ -421,7 +421,7 @@ bool SoundInstrument::noteIsOn(int32_t noteCode, bool resetTimeEntered) {
 	// is reset under the same exclusion it was found in.
 	return voicePool().read([&](const SoundVoiceHost::List& voices) {
 		for (SoundVoice* voice : voices) {
-			if (voice->kernel.note_code() == noteCode && voice->kernel.envelope(0).stage() < Envelope::Stage::RELEASE) {
+			if (voice->kernel.note_code() == noteCode && voice->kernel.envelope(0).stage() < Envelope::Stage::Release) {
 				if (resetTimeEntered) {
 					voice->kernel.reset_envelope0_time_entered(AudioEngine::voiceClock());
 				}

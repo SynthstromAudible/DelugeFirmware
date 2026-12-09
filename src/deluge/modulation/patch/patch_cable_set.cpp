@@ -423,7 +423,7 @@ deluge::project::DocAutoParam* PatchCableSet::findDocParamForKey(int32_t paramId
 
 bool PatchCableSet::isSourcePatchedToSomething(PatchSource s) {
 	const uint32_t sourcesPatchedToSomething =
-	    sourcesPatchedToAnything(GLOBALITY_LOCAL) | sourcesPatchedToAnything(GLOBALITY_GLOBAL);
+	    sourcesPatchedToAnything(GlobalityLocal) | sourcesPatchedToAnything(GlobalityGlobal);
 	return sourcesPatchedToSomething & (1 << util::to_underlying(s));
 }
 
@@ -451,7 +451,7 @@ void PatchCableSet::swapCables(int32_t c1, int32_t c2) {
 }
 
 const deluge::synth::RoutedDestination* PatchCableSet::getDestinationForParam(int32_t p) {
-	const int32_t globality = (p < params::FIRST_GLOBAL) ? GLOBALITY_LOCAL : GLOBALITY_GLOBAL;
+	const int32_t globality = (p < params::FIRST_GLOBAL) ? GlobalityLocal : GlobalityGlobal;
 	const deluge::synth::RoutedDestination* destinations =
 	    (compiled_ != nullptr) ? compiled_->destinations(globality) : nullptr;
 	if (destinations == nullptr) {
@@ -1036,8 +1036,8 @@ PatchCable* PatchCableSet::getPatchCableFromVelocityToLevel() {
 	deluge::synth::CableTarget paramDescriptor = deluge::synth::CableTarget::param(params::LOCAL_VOLUME);
 
 	// A new cable is placed by the setupPatching() the MIDI learn's callers run after it.
-	int32_t i = getPatchCableIndex(PatchSource::VELOCITY, paramDescriptor);
-	if (i == 255 && appendDefaultCable(PatchSource::VELOCITY, params::LOCAL_VOLUME, 0) != nullptr) {
+	int32_t i = getPatchCableIndex(PatchSource::Velocity, paramDescriptor);
+	if (i == 255 && appendDefaultCable(PatchSource::Velocity, params::LOCAL_VOLUME, 0) != nullptr) {
 		i = numPatchCables - 1;
 	}
 	if (i == 255) {

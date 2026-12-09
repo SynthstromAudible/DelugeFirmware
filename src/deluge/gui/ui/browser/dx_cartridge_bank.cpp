@@ -113,7 +113,7 @@ bool loadDxCartridgeBytes(std::span<std::byte> bytes) {
 }
 
 void loadDxProgram(::Sound& sound, DX7Cartridge& cartridge, int32_t program) {
-	if (sound.getSynthMode() != SynthMode::DX7 || sound.dx7Patch.ensure() == nullptr) {
+	if (sound.getSynthMode() != SynthMode::Dx7 || sound.dx7Patch.ensure() == nullptr) {
 		return;
 	}
 	std::optional<deluge::instruments::classic::DxPatchState> patch = sound.dx7Patch.state();

@@ -81,7 +81,7 @@ bool view_on(InstrumentClip* clip, params::Kind kind, int32_t id) {
 
 /// The vibrato page's cable, LFO 1 onto pitch, in the view's numbering: its descriptor word.
 constexpr int32_t kVibratoCable = static_cast<int32_t>(
-    deluge::synth::CableTarget::depth_of(params::LOCAL_PITCH_ADJUST, PatchSource::LFO_GLOBAL_1).word);
+    deluge::synth::CableTarget::depth_of(params::LOCAL_PITCH_ADJUST, PatchSource::LfoGlobal1).word);
 
 constexpr uint8_t kKitX = 5, kKitY = 1;
 constexpr uint8_t kMidiX = 5, kMidiY = 2;
@@ -254,7 +254,7 @@ describe automation_retarget("the automation view follows the menu's param", $ {
 		r.open(nodes::sound_filters);
 		r.shortcut(6, 2);
 		expect(view_on(r.song.clip, params::Kind::PatchCable, kVibratoCable)).to_be_true();
-		expect(r.song.clip->lastSelectedPatchSource).to_equal(PatchSource::LFO_GLOBAL_1);
+		expect(r.song.clip->lastSelectedPatchSource).to_equal(PatchSource::LfoGlobal1);
 	});
 
 	it("leaves the view on its param when BACK leaves the menu", _ {

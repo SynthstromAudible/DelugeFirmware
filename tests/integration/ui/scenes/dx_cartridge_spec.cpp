@@ -120,7 +120,7 @@ struct DxSong {
 	DxSong() {
 		deluge::ui::scenes::spec::make_current(song.song);
 		sound = deluge::model::effects_owner_of(deluge::model::owner_of(*song.instrument))->sound;
-		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::DX7);
+		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::Dx7);
 		(void)sound->dx7Patch.ensure();
 	}
 	~DxSong() { deluge::ui::scenes::spec::make_current(saved); }
@@ -317,7 +317,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		expect(deluge::gui::shell_host::host_ports().sound_writes->load_dx_program(s.slot(), 0)).to_be_false();
 		bank() = held;
 		expect(s.patch()).to_equal(before);
-		deluge::test::setSynthMode(*s.sound, deluge::instruments::classic::SynthMode::SUBTRACTIVE);
+		deluge::test::setSynthMode(*s.sound, deluge::instruments::classic::SynthMode::Subtractive);
 		expect(deluge::gui::shell_host::host_ports().sound_writes->load_dx_program(s.slot(), 0)).to_be_false();
 	});
 

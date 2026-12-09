@@ -178,7 +178,7 @@ bool writeSampleSynthPreset(const char* path, const char* samplePath) {
 	}
 	auto* synth = static_cast<SoundInstrument*>(instrument);
 	synth->setupAsBlankSynth(&paramManager, false);
-	deluge::test::setOscType(*synth, 0, OscType::SAMPLE);
+	deluge::test::setOscType(*synth, 0, OscType::Sample);
 	AudioFileHolder* holder = firstHolder(*synth, 0);
 	if (holder == nullptr) {
 		return false;

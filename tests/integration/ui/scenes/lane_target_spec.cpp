@@ -279,7 +279,7 @@ describe lane_target("a lane target", ${
 			    deluge::synth::CableTarget::param(static_cast<uint8_t>(params::LOCAL_PITCH_ADJUST));
 			const project::ParamAddress address{.owner = project::OwnerId::drum(*drum->id()),
 			                                    .space = project::ParamSpace::ENGINE,
-			                                    .id = bridge::cable_depth(PatchSource::LFO_GLOBAL_1, pitch),
+			                                    .id = bridge::cable_depth(PatchSource::LfoGlobal1, pitch),
 			                                    .clip_id = f.clip->id()};
 			deluge::edits::Context ctx{*f.song, f.song->project};
 			deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::Bipolar};
@@ -289,12 +289,12 @@ describe lane_target("a lane target", ${
 			deluge::edits::SetCablePolarity flip{address, Polarity::Unipolar};
 			expect(deluge::edits::apply(ctx, flip)).to_equal(Error::NONE);
 			PatchCableSet& set = *f.clip->getNoteRowForDrum(drum)->paramManager.getPatchCableSet();
-			const uint8_t index = set.getPatchCableIndex(PatchSource::LFO_GLOBAL_1, pitch);
+			const uint8_t index = set.getPatchCableIndex(PatchSource::LfoGlobal1, pitch);
 			expect(index).not_().to_equal(uint8_t{255});
 			if (index != 255) {
 				expect(set.patchCables[index].polarity).to_equal(Polarity::Unipolar);
 				expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
-				const uint8_t after = set.getPatchCableIndex(PatchSource::LFO_GLOBAL_1, pitch);
+				const uint8_t after = set.getPatchCableIndex(PatchSource::LfoGlobal1, pitch);
 				expect(after).not_().to_equal(uint8_t{255});
 				if (after != 255) {
 					expect(set.patchCables[after].polarity).to_equal(Polarity::Bipolar);

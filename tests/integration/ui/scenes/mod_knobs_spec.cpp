@@ -1417,7 +1417,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const deluge::project::ParamAddress vibrato{
 		    .owner = deluge::project::OwnerId::instrument(*synth.instrument->id()),
 		    .space = deluge::project::ParamSpace::ENGINE,
-		    .id = deluge::bridge::cable_depth(PatchSource::LFO_GLOBAL_1, pitch),
+		    .id = deluge::bridge::cable_depth(PatchSource::LfoGlobal1, pitch),
 		    .clip_id = synth.clip->id()};
 		const auto value_at = [](Song& song, const deluge::project::ParamAddress& address) -> std::optional<int32_t> {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -1975,14 +1975,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::effects::EffectStates effects;
 		effects.filter.lpf_mode = FilterMode::TRANSISTOR_24DB;
 		popup_context.filter = effects.filter;
-		overlay::param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::Patched, kMorph), 0, PatchSource::NONE, PatchSource::NONE, 60000,
+		overlay::param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::Patched, kMorph), 0, PatchSource::None, PatchSource::None, 60000,
 		                                  popup_context);
 		const std::string port_named{overlay::param_popup_scene().shown_name()};
 
 		// And with NO context -- the shape that cannot reach the context-aware arms.
 		overlay::param_popup_scene().tick(0); // the tick after a show takes nothing off its lifetime
 		overlay::param_popup_scene().tick(10000);
-		overlay::param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::Patched, kMorph), 0, PatchSource::NONE, PatchSource::NONE, 120000);
+		overlay::param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::Patched, kMorph), 0, PatchSource::None, PatchSource::None, 120000);
 		const std::string port_unnamed{overlay::param_popup_scene().shown_name()};
 
 		expect(legacy_named.empty()).to_be_false();

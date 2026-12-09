@@ -146,7 +146,7 @@ int32_t SamplePlaybackAdapter::sample_length_at_system_sample_rate() const {
 }
 
 bool SamplePlaybackAdapter::is_stretch_repeat_mode() const {
-	return settings_->repeat_mode == SampleRepeatMode::STRETCH;
+	return settings_->repeat_mode == SampleRepeatMode::Stretch;
 }
 
 bool SamplePlaybackAdapter::pitch_and_speed_independent() const {

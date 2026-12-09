@@ -27,7 +27,7 @@ describe slot_from_state("a slot rebuilt from a state", ${
 			mode="subtractive"><defaultParams volume="0x00000000" /><unison num="1" detune="8" spread="0" />
 			<arpeggiator mode="off" /></sound>)")->find("sound");
 		SoundState state;
-		deluge::test::set(state, "polyphonic", to_string(PolyphonyMode::POLY));
+		deluge::test::set(state, "polyphonic", to_string(PolyphonyMode::Poly));
 		deluge::test::set(state, "unison/num", "3");
 		const Value rebuilt = with_state(slot, state, kContext);
 		expect(*deluge::serialization::text_of(rebuilt.find("polyphonic"))).to_equal(std::string("poly"));

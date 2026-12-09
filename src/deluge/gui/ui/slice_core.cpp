@@ -104,7 +104,7 @@ void SliceCore::audition(const Sample& sample, const AuditionTarget& target) {
 	MultisampleRange* range = (MultisampleRange*)drum->getOrCreateFirstRange(0);
 	deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar("1"));
 	deluge::edits::settingFor(*drum, "osc1/loopMode",
-	                          deluge::serialization::Value::makeNumber(std::to_underlying(SampleRepeatMode::ONCE)));
+	                          deluge::serialization::Value::makeNumber(std::to_underlying(SampleRepeatMode::Once)));
 
 	// The path is what says "a different sample is being sliced now"; the null audioFile is what says "its load hasn't
 	// landed yet". Both have to ask: a held load leaves the holder naming a file it does not hold yet.
@@ -322,7 +322,7 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 	// Do the first Drum
 
 	// Ensure osc type is "sample"
-	if (target_.sound->oscType(target_.sourceIndex) != OscType::SAMPLE) {
+	if (target_.sound->oscType(target_.sourceIndex) != OscType::Sample) {
 		target_.sound->killAllVoices();
 		deluge::edits::settingFor(*target_.sound, deluge::edits::oscSettingPath(target_.sourceIndex, "type"),
 		                          deluge::serialization::Value::makeScalar("sample"));
@@ -363,7 +363,7 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 		uint32_t nextDrumStart = lengthInSamples / sliceCount;
 
 		const SampleRepeatMode sliceMode =
-		    (lengthMSPerSlice < 2002) ? SampleRepeatMode::ONCE : FlashStorage::defaultSliceMode;
+		    (lengthMSPerSlice < 2002) ? SampleRepeatMode::Once : FlashStorage::defaultSliceMode;
 		deluge::edits::settingFor(*firstDrum, "osc1/loopMode",
 		                          deluge::serialization::Value::makeNumber(std::to_underlying(sliceMode)));
 

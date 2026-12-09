@@ -62,20 +62,20 @@ ValueText segment_text(size_t e, String name, String title, ValueTextUse use, st
 
 /// @brief `Segment::strings` (`origin/main:src/deluge/gui/menu_item/envelope/segment.h`) for the decay param.
 ValueText decay_text(const MenuContext& ctx, size_t e, ValueTextUse use, std::span<char> out) {
-	return envelope_state(ctx, e).mode == EnvelopeMode::AHD
+	return envelope_state(ctx, e).mode == EnvelopeMode::Ahd
 	           ? segment_text(e, String::STRING_FOR_HOLD, String::STRING_FOR_ENV_HOLD_MENU_TITLE, use, out)
 	           : kValueTextFallback;
 }
 /// @brief As @ref decay_text for the sustain param.
 ValueText sustain_text(const MenuContext& ctx, size_t e, ValueTextUse use, std::span<char> out) {
 	const EnvelopeMode mode = envelope_state(ctx, e).mode;
-	return mode == EnvelopeMode::AR || mode == EnvelopeMode::MPE
+	return mode == EnvelopeMode::Ar || mode == EnvelopeMode::Mpe
 	           ? segment_text(e, String::STRING_FOR_ENV_LEVEL, String::STRING_FOR_ENV_LEVEL_MENU_TITLE, use, out)
 	           : kValueTextFallback;
 }
 /// @brief As @ref decay_text for the release param: an AHD decays at it.
 ValueText release_text(const MenuContext& ctx, size_t e, ValueTextUse use, std::span<char> out) {
-	return envelope_state(ctx, e).mode == EnvelopeMode::AHD
+	return envelope_state(ctx, e).mode == EnvelopeMode::Ahd
 	           ? segment_text(e, String::STRING_FOR_DECAY, String::STRING_FOR_ENV_DECAY_MENU_TITLE, use, out)
 	           : kValueTextFallback;
 }

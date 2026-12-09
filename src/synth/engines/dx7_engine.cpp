@@ -87,7 +87,7 @@ bool Dx7Engine::note_on(const EngineNote& note) {
 	    .velocity = note.velocity,
 	    .priority_rating = note.priority_rating,
 	    .dx_patch = dx7.patch,
-	    .osc_type = OscType::DX7,
+	    .osc_type = OscType::Dx7,
 	};
 	for (int32_t u = 0; u < count; u++) {
 		if (parts_[u].active && !parts_[u].dx7.note_on(source_note)) [[unlikely]] {

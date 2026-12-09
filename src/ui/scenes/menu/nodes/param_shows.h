@@ -42,9 +42,9 @@ inline constexpr std::array kLpfOn{plugin::setting_is_not("lpfMode", kLpfOff)};
 inline constexpr std::array kHpfOn{plugin::setting_is_not("hpfMode", kHpfOff)};
 
 // The synth mode.
-inline constexpr std::array<int32_t, 1> kFm{value_of(instruments::classic::SynthMode::FM)};
-inline constexpr std::array<int32_t, 1> kRingMod{value_of(instruments::classic::SynthMode::RINGMOD)};
-inline constexpr std::array<int32_t, 1> kDx7Mode{value_of(instruments::classic::SynthMode::DX7)};
+inline constexpr std::array<int32_t, 1> kFm{value_of(instruments::classic::SynthMode::Fm)};
+inline constexpr std::array<int32_t, 1> kRingMod{value_of(instruments::classic::SynthMode::Ringmod)};
+inline constexpr std::array<int32_t, 1> kDx7Mode{value_of(instruments::classic::SynthMode::Dx7)};
 inline constexpr std::array kIsFm{plugin::setting_is("mode", kFm)};
 inline constexpr std::array kNotFm{plugin::setting_is_not("mode", kFm)};
 inline constexpr std::array kIsDx7{plugin::setting_is("mode", kDx7Mode)};
@@ -54,11 +54,11 @@ inline constexpr std::array kNotRingMod{plugin::setting_is_not("mode", kRingMod)
 
 // The oscillators' types.
 inline constexpr std::array<std::string_view, 2> kOscType{"osc1/type", "osc2/type"};
-inline constexpr std::array<int32_t, 1> kWavetable{value_of(instruments::classic::OscType::WAVETABLE)};
-inline constexpr std::array<int32_t, 1> kSupersaw{value_of(instruments::classic::OscType::SUPERSAW)};
+inline constexpr std::array<int32_t, 1> kWavetable{value_of(instruments::classic::OscType::Wavetable)};
+inline constexpr std::array<int32_t, 1> kSupersaw{value_of(instruments::classic::OscType::Supersaw)};
 inline constexpr std::array<int32_t, 4> kSampleOrInput{
-    value_of(instruments::classic::OscType::SAMPLE), value_of(instruments::classic::OscType::INPUT_L),
-    value_of(instruments::classic::OscType::INPUT_R), value_of(instruments::classic::OscType::INPUT_STEREO)};
+    value_of(instruments::classic::OscType::Sample), value_of(instruments::classic::OscType::InputL),
+    value_of(instruments::classic::OscType::InputR), value_of(instruments::classic::OscType::InputStereo)};
 
 /// A source's wave index (`origin/main:src/deluge/gui/menu_item/osc/source/wave_index.h`): not FM, and a supersaw (its
 /// spread) or a loaded wavetable.
@@ -128,8 +128,8 @@ inline constexpr std::array kOnSound{plugin::instrument_is(kSoundInstruments)};
 inline constexpr std::array kOnSynth{plugin::instrument_is(kSynthInstrument)};
 
 // An envelope's mode (`envelope::Segment::isRelevant`): AR and MPE have no decay, AHD no sustain.
-inline constexpr std::array<int32_t, 2> kArOrMpe{value_of(synth::EnvelopeMode::AR), value_of(synth::EnvelopeMode::MPE)};
-inline constexpr std::array<int32_t, 1> kAhd{value_of(synth::EnvelopeMode::AHD)};
+inline constexpr std::array<int32_t, 2> kArOrMpe{value_of(synth::EnvelopeMode::Ar), value_of(synth::EnvelopeMode::Mpe)};
+inline constexpr std::array<int32_t, 1> kAhd{value_of(synth::EnvelopeMode::Ahd)};
 inline constexpr std::array<std::string_view, 4> kEnvelopeModePath{"envelope1Settings/mode", "envelope2Settings/mode",
                                                                    "envelope3Settings/mode", "envelope4Settings/mode"};
 inline constexpr std::array<std::array<SettingCondition, 1>, 4> kHasDecay{

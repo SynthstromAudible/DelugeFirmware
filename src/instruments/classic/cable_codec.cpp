@@ -57,7 +57,7 @@ void decode_depth_controllers(const Value& depth_controlled_by, size_t first, st
 		if (nested.name != "patchCable" || !nested.node->isMap()) {
 			continue;
 		}
-		PatchSource source = PatchSource::NONE;
+		PatchSource source = PatchSource::None;
 		const Value* amount = nullptr;
 		Polarity polarity = Polarity::Bipolar;
 		for (const auto& [key, value] : nested.node->entries()) {
@@ -71,7 +71,7 @@ void decode_depth_controllers(const Value& depth_controlled_by, size_t first, st
 				polarity = parse_polarity(text(&value));
 			}
 		}
-		if (source == PatchSource::NONE || amount == nullptr || !contains_something(*amount)) {
+		if (source == PatchSource::None || amount == nullptr || !contains_something(*amount)) {
 			continue;
 		}
 		const bool repeated = std::any_of(cables.begin() + static_cast<std::ptrdiff_t>(first), cables.end(),
@@ -94,14 +94,14 @@ std::vector<CableState> decode_cables(const Value& patch_cables, const AmountTes
 			continue;
 		}
 		const size_t first = cables.size();
-		PatchSource source = PatchSource::NONE;
+		PatchSource source = PatchSource::None;
 		std::optional<plugin::ParamId> destination;
 		const Value* amount = nullptr;
 		Polarity polarity = Polarity::Bipolar;
 		for (const auto& [key, value] : entry.node->entries()) {
 			if (key == "source") {
 				source = parse_patch_source(text(&value));
-				if (source == PatchSource::AFTERTOUCH) {
+				if (source == PatchSource::Aftertouch) {
 					polarity = Polarity::Unipolar;
 				}
 			}
@@ -119,7 +119,7 @@ std::vector<CableState> decode_cables(const Value& patch_cables, const AmountTes
 			}
 		}
 		const auto earlier = cables.begin() + static_cast<std::ptrdiff_t>(first);
-		const bool keep = source != PatchSource::NONE && destination.has_value() && amount != nullptr
+		const bool keep = source != PatchSource::None && destination.has_value() && amount != nullptr
 		                  && contains_something(*amount) && !(source == PatchSource::X && *destination == param::kPitch)
 		                  && std::none_of(cables.begin(), earlier, [&](const CableState& kept) {
 			                     return kept.source == source && kept.destination == *destination;

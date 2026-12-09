@@ -260,7 +260,7 @@ renderEnvelope:
 			    halve_floor(envelope.render_audio_clip(render.size(), attack, 8388608, deluge::dsp::Q<31>::max(), 0)),
 			    deluge::dsp::q<31>(0.5));
 
-			if (envelope.stage() >= Envelope::Stage::OFF) {
+			if (envelope.stage() >= Envelope::Stage::Off) {
 				if (activeAudioClip.doingLateStart) {
 					resetEnvelope();
 					goto renderEnvelope;

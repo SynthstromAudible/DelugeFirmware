@@ -91,7 +91,7 @@ struct WavetableState {
 
 /// @brief How a sample oscillator plays its ranges.
 struct SamplePlayback {
-	SampleRepeatMode repeat_mode{SampleRepeatMode::CUT};
+	SampleRepeatMode repeat_mode{SampleRepeatMode::Cut};
 	int8_t time_stretch_amount{0};
 	plugin::InterpolationMode interpolation{plugin::InterpolationMode::Smooth};
 	bool pitch_and_speed_independent{false};

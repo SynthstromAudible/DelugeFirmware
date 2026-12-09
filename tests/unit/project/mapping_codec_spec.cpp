@@ -86,7 +86,7 @@ describe mapping_codec("an owner's learned knobs as a file holds them", ${
 			<midiKnob channel="0" ccNumber="2" relative="0" controlsParam="volumePostReverbSend" patchAmountFromSource="compressor" />
 			<midiKnob channel="0" ccNumber="3" relative="0" controlsParam="volumePostFX" patchAmountFromSource="compressor" />
 			</midiKnobs></sound>)");
-		const uint32_t sidechain = depth(PatchSource::SIDECHAIN, ip::kVolumePostReverbSend);
+		const uint32_t sidechain = depth(PatchSource::Sidechain, ip::kVolumePostReverbSend);
 		expect(params).to_equal(std::vector<uint32_t>{sidechain, sidechain, sidechain});
 	});
 
@@ -99,12 +99,12 @@ describe mapping_codec("an owner's learned knobs as a file holds them", ${
 			</midiKnobs></sound>)");
 		// A depth's depth follows the source nearest the param, as the runtime's fix-up reads it.
 		expect(params).to_equal(std::vector<uint32_t>{
-		    depth(PatchSource::LFO_GLOBAL_1, ip::kVolume), depth(PatchSource::VELOCITY, ip::kVolume),
-		    deluge::instruments::classic::cable_depth_id(PatchSource::VELOCITY,
-		                                       *deluge::instruments::classic::cable_depth_id(PatchSource::LFO_GLOBAL_1, ip::kVolume))
+		    depth(PatchSource::LfoGlobal1, ip::kVolume), depth(PatchSource::Velocity, ip::kVolume),
+		    deluge::instruments::classic::cable_depth_id(PatchSource::Velocity,
+		                                       *deluge::instruments::classic::cable_depth_id(PatchSource::LfoGlobal1, ip::kVolume))
 		        ->value,
 		    deluge::instruments::classic::cable_depth_id(
-		        PatchSource::LFO_GLOBAL_1, *deluge::instruments::classic::cable_depth_id(PatchSource::SIDECHAIN, ip::kVolumePostReverbSend))
+		        PatchSource::LfoGlobal1, *deluge::instruments::classic::cable_depth_id(PatchSource::Sidechain, ip::kVolumePostReverbSend))
 		        ->value});
 	});
 
@@ -113,7 +113,7 @@ describe mapping_codec("an owner's learned knobs as a file holds them", ${
 			<midiKnob channel="0" ccNumber="1" relative="0" controlsParam="pan" />
 			<midiKnob channel="0" ccNumber="2" relative="0" controlsParam="pitch" patchAmountFromSource="compressor" />
 			</midiKnobs></sound>)");
-		expect(params).to_equal(std::vector<uint32_t>{ip::kPan.value, depth(PatchSource::SIDECHAIN, ip::kPitch)});
+		expect(params).to_equal(std::vector<uint32_t>{ip::kPan.value, depth(PatchSource::Sidechain, ip::kPitch)});
 	});
 
 	it("leaves out a sound's knob on a cable's range, and keeps the knobs around it", _ {

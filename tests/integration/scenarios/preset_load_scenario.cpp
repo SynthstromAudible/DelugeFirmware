@@ -698,7 +698,7 @@ SoundDrum* addSampleDrum(Kit& kit, const char* name, const char* samplePath) {
 	kit.addDrum(drum);
 	drum->setName(name);
 	drum->setupAsSample(&paramManager);
-	deluge::test::setOscType(*drum, 0, OscType::SAMPLE);
+	deluge::test::setOscType(*drum, 0, OscType::Sample);
 	AudioFileHolder* holder = firstHolder(*drum, 0);
 	if (holder == nullptr) {
 		setupFailed(legName(g_leg), "a drum has no sample range");

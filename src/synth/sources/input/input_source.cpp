@@ -40,9 +40,9 @@ namespace {
 /// The input channel a live-input `OscType` names: the note-on boundary is the only place the synth reads it.
 InputChannel channel_from_osc_type(OscType input_type) {
 	switch (input_type) {
-	case OscType::INPUT_R:
+	case OscType::InputR:
 		return InputChannel::RIGHT;
-	case OscType::INPUT_STEREO:
+	case OscType::InputStereo:
 		return InputChannel::STEREO;
 	default:
 		return InputChannel::LEFT;

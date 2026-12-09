@@ -558,15 +558,15 @@ std::optional<std::string_view> envelope_param_name(plugin::ParamId id, const En
 	};
 	static constexpr std::array<std::string_view, 4> kHold{"Env1 hold", "Env2 hold", "Env3 hold", "Env4 hold"};
 	static constexpr std::array<std::string_view, 4> kLevel{"Env1 level", "Env2 level", "Env3 level", "Env4 level"};
-	if (const auto e = envelope_of(kDecay); e && modes[*e] == synth::EnvelopeMode::AHD) {
+	if (const auto e = envelope_of(kDecay); e && modes[*e] == synth::EnvelopeMode::Ahd) {
 		return kHold[*e];
 	}
-	if (const auto e = envelope_of(kRelease); e && modes[*e] == synth::EnvelopeMode::AHD) {
+	if (const auto e = envelope_of(kRelease); e && modes[*e] == synth::EnvelopeMode::Ahd) {
 		const plugin::ParamId decay{kDecay + *e};
 		return brief ? patched_param_short_name(decay) : param_name(project::OwnerPlugin::INSTRUMENT, decay);
 	}
 	if (const auto e = envelope_of(kSustain);
-	    e && (modes[*e] == synth::EnvelopeMode::AR || modes[*e] == synth::EnvelopeMode::MPE)) {
+	    e && (modes[*e] == synth::EnvelopeMode::Ar || modes[*e] == synth::EnvelopeMode::Mpe)) {
 		return kLevel[*e];
 	}
 	return std::nullopt;

@@ -818,14 +818,14 @@ struct ModEncoderPopupState {
 	params::Kind last_param_kind = params::Kind::None;
 	int32_t last_param_id = -1;
 	int32_t last_display_value = INT32_MIN;
-	PatchSource last_source1 = PatchSource::NONE;
-	PatchSource last_source2 = PatchSource::NONE;
+	PatchSource last_source1 = PatchSource::None;
+	PatchSource last_source2 = PatchSource::None;
 
 	// Display arbitration for multiple mod encoders ("juggling ball" system)
 	params::Kind display_owner_kind = params::Kind::None;
 	int32_t display_owner_param_id = -1;
-	PatchSource display_owner_source1 = PatchSource::NONE;
-	PatchSource display_owner_source2 = PatchSource::NONE;
+	PatchSource display_owner_source1 = PatchSource::None;
+	PatchSource display_owner_source2 = PatchSource::None;
 	uint32_t display_ownership_start_time = 0;
 	uint32_t last_display_update_time = 0; // Used for timeout detection in arbitration
 	uint32_t last_actual_display_time = 0; // Used for frequency throttling
@@ -886,7 +886,7 @@ void View::displayModEncoderValuePopup(params::Kind kind, int32_t paramID, int32
 		if (kind == params::Kind::PatchCable) {
 			parameter_name.append(sourceToStringShort(source1));
 			parameter_name.append("->");
-			if (source2 != PatchSource::NONE && source2 != PatchSource::NOT_AVAILABLE) {
+			if (source2 != PatchSource::None && source2 != PatchSource::NotAvailable) {
 				parameter_name.append(sourceToStringShort(source2));
 				parameter_name.append("->");
 			}

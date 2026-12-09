@@ -377,7 +377,7 @@ bool FMEngine::note_on(const EngineNote& note) {
 	}
 	const int32_t num_unison = note.config->voicing.unison.count;
 	const bool reset = note.reset;
-	const uint32_t initial_phase = va_shape::initial_phase_for_zero(OscType::SINE);
+	const uint32_t initial_phase = va_shape::initial_phase_for_zero(OscType::Sine);
 	for (int32_t u = 0; u < num_unison; u++) {
 		for (int32_t m = 0; m < kNumModulators; m++) {
 			const uint32_t retrigger_phase = note.config->engine.modulators[m].retrigger_phase;

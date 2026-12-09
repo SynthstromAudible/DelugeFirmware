@@ -57,7 +57,7 @@ static_assert(std::to_underlying(ShortcutsVersion::V3) == FlashStorage::kShortcu
 static_assert(std::to_underlying(instruments::classic::Polarity::Unipolar) == 0
               && std::to_underlying(instruments::classic::Polarity::Bipolar) == 1);
 static_assert(std::to_underlying(StartupSongMode::LASTSAVED) == 3 && kNumStartupSongMode == 4);
-static_assert(std::to_underlying(SampleRepeatMode::STRETCH) == 3);
+static_assert(std::to_underlying(SampleRepeatMode::Stretch) == 3);
 static_assert(std::to_underlying(ThresholdRecordingMode::OFF) == 0 && kLastThresholdRecordingMode == 3);
 static_assert(std::to_underlying(OutputType::SYNTH) == 0 && std::to_underlying(OutputType::AUDIO) == 4);
 static_assert(std::to_underlying(project::FavouritesLayout::FAVOURITES) == FavouritesDefaultLayoutFavorites

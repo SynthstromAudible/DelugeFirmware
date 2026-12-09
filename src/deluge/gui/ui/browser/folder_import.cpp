@@ -774,9 +774,9 @@ skipOctaveCorrection:
 	int32_t numWithFileLoopPoints = 0;
 	int32_t numWithResultingLoopEndPoints = 0;
 
-	if (request_.target.sound->oscType(request_.target.sourceIndex) != OscType::SAMPLE) {
+	if (request_.target.sound->oscType(request_.target.sourceIndex) != OscType::Sample) {
 		request_.target.sound->killAllVoices();
-		setOscTypeFor(request_.target, OscType::SAMPLE);
+		setOscTypeFor(request_.target, OscType::Sample);
 	}
 
 	D_PRINTLN("creating ranges");
@@ -870,17 +870,17 @@ skipOctaveCorrection:
 		// If this led to an actual loop end pos, with more waveform after it, and the sample's not too long, we can do
 		// a ONCE
 		if (numWithResultingLoopEndPoints * 2 >= numSamples && averageMSec < 2002) {
-			setImportRepeatMode(request_.target, SampleRepeatMode::ONCE);
+			setImportRepeatMode(request_.target, SampleRepeatMode::Once);
 		}
 		else {
-			setImportRepeatMode(request_.target, SampleRepeatMode::LOOP);
+			setImportRepeatMode(request_.target, SampleRepeatMode::Loop);
 		}
 	}
 
 	// Or if no loop points set...
 	else {
 		// If 2 seconds or less, set play mode to ONCE. Otherwise, cut
-		setImportRepeatMode(request_.target, (averageMSec < 2002) ? SampleRepeatMode::ONCE : SampleRepeatMode::CUT);
+		setImportRepeatMode(request_.target, (averageMSec < 2002) ? SampleRepeatMode::Once : SampleRepeatMode::Cut);
 	}
 
 	chooseRange(request_, numSamples >> 1);
@@ -922,7 +922,7 @@ getOut:
 				}
 
 				// Ensure osc type is "sample". For the later drums, calling setupAsSample() does this same thing
-				if (request_.target.sound->oscType(request_.target.sourceIndex) != OscType::SAMPLE) {
+				if (request_.target.sound->oscType(request_.target.sourceIndex) != OscType::Sample) {
 					request_.target.sound->killAllVoices();
 					deluge::edits::settingFor(*request_.target.sound,
 					                          deluge::edits::oscSettingPath(request_.target.sourceIndex, "type"),
@@ -1023,7 +1023,7 @@ skipNameStuff:
 			deluge::edits::settingFor(
 			    *drum, "osc1/loopMode",
 			    deluge::serialization::Value::makeNumber(std::to_underlying(
-			        (thisSample->getLengthInMSec() < 2002) ? SampleRepeatMode::ONCE : SampleRepeatMode::CUT)));
+			        (thisSample->getLengthInMSec() < 2002) ? SampleRepeatMode::Once : SampleRepeatMode::Cut)));
 
 #if ALPHA_OR_BETA_VERSION
 			if (!thisSample->isProjectReferenced()) {

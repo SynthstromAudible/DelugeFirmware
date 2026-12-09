@@ -175,16 +175,16 @@ std::optional<deluge::effects::EffectStates> withEffectValue(deluge::effects::Ef
 } // namespace
 
 bool runtimeTakes(const ::Sound& sound, std::string_view path) {
-	const bool fm = sound.getSynthMode() == SynthMode::FM;
+	const bool fm = sound.getSynthMode() == SynthMode::Fm;
 	std::string_view rest;
 	if (const int32_t s = oscillatorOf(path, rest); s >= 0) {
 		const OscType type = sound.oscType(s);
 		if (isSamplePlayback(rest)) {
-			const bool input = type == OscType::INPUT_L || type == OscType::INPUT_R || type == OscType::INPUT_STEREO;
-			return !fm && (type == OscType::SAMPLE || (input && rest == "linearInterpolation"));
+			const bool input = type == OscType::InputL || type == OscType::InputR || type == OscType::InputStereo;
+			return !fm && (type == OscType::Sample || (input && rest == "linearInterpolation"));
 		}
 		if (rest == "transpose" || rest == "cents") {
-			return fm || type != OscType::SAMPLE;
+			return fm || type != OscType::Sample;
 		}
 		return true;
 	}
@@ -202,7 +202,7 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 	const auto slotPart = [](Part a, int32_t s) { return static_cast<Part>(std::to_underlying(a) + s); };
 	const auto playsFiles = [](OscType type) {
 		return util::one_of(
-		    type, {OscType::INPUT_L, OscType::INPUT_R, OscType::INPUT_STEREO, OscType::SAMPLE, OscType::WAVETABLE});
+		    type, {OscType::InputL, OscType::InputR, OscType::InputStereo, OscType::Sample, OscType::Wavetable});
 	};
 
 	// Voices stop first, as each setting's menu stops them before it changes anything.
@@ -214,7 +214,7 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 		reshapesRanges = reshapesRanges
 		                 || (changed(slotPart(Part::SourceAType, s))
 		                     && util::one_of(deluge::instruments::classic::source_type(after, id),
-		                                     {OscType::SAMPLE, OscType::WAVETABLE}));
+		                                     {OscType::Sample, OscType::Wavetable}));
 		const deluge::instruments::classic::SamplePlayback was =
 		    deluge::instruments::classic::sample_playback(before, id);
 		const deluge::instruments::classic::SamplePlayback now =
@@ -226,7 +226,7 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 		            || playsFiles(deluge::instruments::classic::source_type(after, id))))
 		    || was.reversed != now.reversed
 		    || (was.repeat_mode != now.repeat_mode
-		        && (was.repeat_mode == SampleRepeatMode::STRETCH || now.repeat_mode == SampleRepeatMode::STRETCH));
+		        && (was.repeat_mode == SampleRepeatMode::Stretch || now.repeat_mode == SampleRepeatMode::Stretch));
 	}
 	// A voice points into its source's ranges. One started between the voices stopping and the ranges being freed would
 	// go on reading the freed array, so no render block may run in between. A tick hold, not an exclusion: retyping can
@@ -248,8 +248,8 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 		if (changed(slotPart(Part::SourceAType, s))) {
 			const OscType type = deluge::instruments::classic::source_type(after, id);
 			squareCameOrWent = squareCameOrWent
-			                   || deluge::instruments::classic::source_type(before, id) == OscType::SQUARE
-			                   || type == OscType::SQUARE;
+			                   || deluge::instruments::classic::source_type(before, id) == OscType::Square
+			                   || type == OscType::Square;
 			source.setOscType(type);
 			// The render reads the type from the config: it learns the new one as soon as the ranges have it. Retyping
 			// itself can release clusters, which must not happen with the render excluded.
@@ -313,7 +313,7 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 	}
 	// The DX7 engine's voice follows the change's while the DX7 plays; one the runtime cannot make keeps what it holds
 	if (const deluge::instruments::classic::DxPatchState* wanted = deluge::instruments::classic::dx7_patch(after);
-	    wanted != nullptr && deluge::instruments::classic::synth_mode(after) == SynthMode::DX7
+	    wanted != nullptr && deluge::instruments::classic::synth_mode(after) == SynthMode::Dx7
 	    && sound.dx7Patch.state() != *wanted && !sound.dx7Patch.assign(*wanted)) {
 		sound.recordHeldDx7Patch();
 		return Error::INSUFFICIENT_RAM;

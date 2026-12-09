@@ -23,10 +23,10 @@ namespace deluge::synth {
 
 /// @brief How a sound makes its sound: its two sources subtractive, FM or ring-modulated, or a DX7.
 enum class SynthMode : uint8_t {
-	SUBTRACTIVE,
-	FM,
-	RINGMOD,
-	DX7, ///< One DX7 voice per unison part in place of the oscillators, through the same filters and amp envelope
+	Subtractive,
+	Fm,
+	Ringmod,
+	Dx7, ///< One DX7 voice per unison part in place of the oscillators, through the same filters and amp envelope
 };
 
 } // namespace deluge::synth

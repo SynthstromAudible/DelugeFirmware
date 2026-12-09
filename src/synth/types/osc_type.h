@@ -27,19 +27,19 @@ inline constexpr size_t kSourceCount = 2;
 
 /// @brief A source's oscillator.
 enum class OscType : uint8_t {
-	SINE,
-	TRIANGLE,
-	SQUARE,
-	ANALOG_SQUARE,
-	SAW,
-	ANALOG_SAW_2,
-	SUPERSAW,
-	WAVETABLE,
-	SAMPLE,
-	DX7,
-	INPUT_L,
-	INPUT_R,
-	INPUT_STEREO,
+	Sine,
+	Triangle,
+	Square,
+	AnalogSquare,
+	Saw,
+	AnalogSaw2,
+	Supersaw,
+	Wavetable,
+	Sample,
+	Dx7,
+	InputL,
+	InputR,
+	InputStereo,
 };
 
 } // namespace deluge::synth

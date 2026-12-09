@@ -15,17 +15,17 @@ using deluge::serialization::Value;
 namespace {
 
 SoundState fmState() {
-	return deluge::test::with(SoundState{}, "mode", to_string(SynthMode::FM));
+	return deluge::test::with(SoundState{}, "mode", to_string(SynthMode::Fm));
 }
 
 SoundState sampleState() {
-	SoundState state = deluge::test::with_kind(SoundState{}, SourceId::A, OscType::SAMPLE);
+	SoundState state = deluge::test::with_kind(SoundState{}, SourceId::A, OscType::Sample);
 	return with_ranges(std::move(state), SourceId::A,
 	                   {deluge::synth::SourceRange{.top_note = 32767, .file_path = "SAMPLES/x.wav"}});
 }
 
 SoundState wavetableState() {
-	SoundState state = deluge::test::with_kind(SoundState{}, SourceId::A, OscType::WAVETABLE);
+	SoundState state = deluge::test::with_kind(SoundState{}, SourceId::A, OscType::Wavetable);
 	return with_ranges(std::move(state), SourceId::A,
 	                   {deluge::synth::SourceRange{.top_note = 32767, .file_path = "WAVETABLES/x.wav"}});
 }
