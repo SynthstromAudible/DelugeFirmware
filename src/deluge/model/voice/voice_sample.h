@@ -110,6 +110,7 @@ private:
 	[[nodiscard]] bool isLoopCrossfading() const { return loopCrossfadeLength != 0; }
 	bool finishLoopCrossfade(SamplePlaybackGuide* guide, Sample* sample, LoopType loopingType, int32_t priorityRating);
 	void cancelLoopCrossfade();
+	bool turnTimeStretcherAround(SamplePlaybackGuide* guide, Sample* sample, int32_t priorityRating);
 	void freeLoopIncoming();
 	bool readLoopCrossfadeIncoming(SamplePlaybackGuide* guide, Sample* sample, int32_t* outputBuffer,
 	                               int32_t numSamples, int32_t numChannels, int32_t numChannelsInOutputBuffer,

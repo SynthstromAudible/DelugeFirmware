@@ -144,6 +144,20 @@ bool VoiceSample::finishLoopCrossfade(SamplePlaybackGuide* guide, Sample* sample
 	       && changeClusterIfNecessary(guide, sample, loopingType != LoopType::NONE, priorityRating);
 }
 
+// Ping-pong while time-stretching: turns the guide round at the loop edge. Both play-heads have their Clusters lined up
+// for the old direction, so line them up for the new one. Returns false if this pass has to stop
+bool VoiceSample::turnTimeStretcherAround(SamplePlaybackGuide* guide, Sample* sample, int32_t priorityRating) {
+	guide->turnAround();
+	if (!reassessReassessmentLocation(guide, sample, priorityRating)) {
+		return false;
+	}
+	if (timeStretcher->playHeadStillActive[PLAY_HEAD_OLDER]
+	    && !timeStretcher->olderPartReader.reassessReassessmentLocation(guide, sample, priorityRating)) {
+		timeStretcher->playHeadStillActive[PLAY_HEAD_OLDER] = false; // It was fading out anyway
+	}
+	return true;
+}
+
 void VoiceSample::cancelLoopCrossfade() {
 	if (loopIncoming != nullptr) {
 		loopIncoming->unassignAllReasons(false);
@@ -1240,11 +1254,25 @@ assessLoopPointAgainTimestretched:
 
 							D_PRINTLN("loop point reached, timestretching");
 
+							// Ping-pong: turn round here, so the "loop start" becomes the edge we've just reached
+							bool turnRound = guide->loopPassesAlternate();
+							if (turnRound) {
+								bool stillGoing = turnTimeStretcherAround(guide, sample, priorityRating);
+								if (!stillGoing) {
+									return false;
+								}
+								playDirection = guide->playDirection;
+								jumpAmount = bytesPerSample * playDirection;
+								reassessmentPos = guide->getBytePosToEndOrLoopPlayback();
+							}
+
 							int32_t newSamplePos =
 							    (uint32_t)(guide->getBytePosToStartPlayback(true) - sample->audioDataStartPosBytes)
 							    / (uint8_t)bytesPerSample; // Not including the overshoot yet
+							// The overshoot carries on past the loop start, or after turning round, back from the edge
 							int64_t newSamplePosBigOvershot =
-							    ((int64_t)newSamplePos << 24) - combinedIncrementingLeftToDo;
+							    ((int64_t)newSamplePos << 24)
+							    + (turnRound ? combinedIncrementingLeftToDo : -combinedIncrementingLeftToDo);
 
 							timeStretcher->reInit(newSamplePosBigOvershot, guide, this, sample, sampleSourceNumChannels,
 							                      timeStretchRatio, phaseIncrement, combinedIncrement, playDirection,
