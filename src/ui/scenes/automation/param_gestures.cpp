@@ -133,10 +133,12 @@ int32_t AutomationScene::range_end(const Range& range, int32_t length) const {
 
 void AutomationScene::point_knobs_at_range(const project::ParamAddress& address, const bind::LaneFacts& lane,
                                            const Range& range, uint8_t x) {
-	const bool clocks = ports_ != nullptr && ports_->transport != nullptr && ports_->transport->clocks_active();
+	if (ports_ == nullptr || ports_->automation_selection == nullptr) {
+		return;
+	}
+	const bool clocks = ports_->transport != nullptr && ports_->transport->clocks_active();
 	const int32_t length = lane.effective_length;
-	if ((clocks && !pad_selection_mode_) || ports_->automation_selection == nullptr || length <= 0
-	    || timeline_.pos_from_square(range.second.x) > length) {
+	if ((clocks && !pad_selection_mode_) || length <= 0 || timeline_.pos_from_square(range.second.x) > length) {
 		return;
 	}
 	const int32_t pos = x == range.first.x ? timeline_.pos_from_square(x) : range_end(range, length);

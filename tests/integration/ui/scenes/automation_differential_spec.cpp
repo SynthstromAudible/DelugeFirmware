@@ -78,6 +78,8 @@ struct LedgerCase {
 	std::string_view awaits{};
 	/// Run on each fresh song before the case begins, when the case needs a song the context's does not hold.
 	void (*prepare)() = nullptr;
+	/// The mode the view opens in: the overview, or the editor of a param the prepared song leaves selected.
+	char start_mode = 'o';
 	[[nodiscard]] bool main_decides() const { return !emulator.empty(); }
 };
 
@@ -677,12 +679,14 @@ std::vector<LedgerCase> own_song_cases() {
 	               .song = K::KIT,
 	               .ledger_row = 121,
 	               .task = 12,
-	               .prepare = select_midi_drum});
+	               .prepare = select_midi_drum,
+	               .start_mode = 'p'});
 	out.push_back({.c = {.name = "gate_drum_selected kit_row", .steps = Steps{}.idle(100).pad(kLpfX, kLpfY).s},
 	               .song = K::KIT,
 	               .ledger_row = 121,
 	               .task = 12,
-	               .prepare = select_gate_drum});
+	               .prepare = select_gate_drum,
+	               .start_mode = 'p'});
 	return out;
 }
 
@@ -1138,8 +1142,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 				// The case starts on the automation view's overview, in its context, as the root; a case whose song
 				// leaves a param selected starts on its editor.
 				const std::string& first = frames.front().model;
-				const bool selected = lc.prepare == select_midi_drum || lc.prepare == select_gate_drum;
-				expect(first).to_contain(std::format(" mode={} ctx={} ", selected ? 'p' : 'o', expected_context(lc.song)),
+				expect(first).to_contain(std::format(" mode={} ctx={} ", lc.start_mode, expected_context(lc.song)),
 				                         c.name);
 				expect(first).to_contain(std::string{" root=t "}, c.name);
 			}
@@ -1232,7 +1235,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 			const ::NoteRow* const row = getCurrentInstrumentClip()->getNoteRowOnScreen(y, currentSong);
 			return row != nullptr ? std::optional<int32_t>{row->colourOffset()} : std::nullopt;
 		};
-		const auto undo_depth = [] { return actionLogger.firstAction[BEFORE] != nullptr; };
+		const auto undo_step_filed = [] { return actionLogger.firstAction[BEFORE] != nullptr; };
 		std::optional<int32_t> legacy_before;
 		std::optional<int32_t> legacy_after;
 		bool legacy_logged = false;
@@ -1247,7 +1250,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 			             .release(ButtonId::Shift)
 			             .up(kAudition, y));
 			legacy_after = row_colour();
-			legacy_logged = undo_depth();
+			legacy_logged = undo_step_filed();
 		}
 		expect(legacy_before.has_value()).to_be_true("legacy's row");
 		// The kit's first row starts at 18: the second turn passes zero and wraps.
@@ -1268,14 +1271,14 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		session.end_auditions();
 		expect(scene_before).to_equal(legacy_before, "the same row's colour before");
 		expect(row_colour()).to_equal(legacy_after, "the same row's colour after");
-		expect(undo_depth()).to_equal(legacy_logged, "an undo step filed as legacy files one");
+		expect(undo_step_filed()).to_equal(legacy_logged, "an undo step filed as legacy files one");
 	});
 
 	it("names the ledger row and the task each case waits on", _ {
 		for (const LedgerCase& lc : all_cases()) {
 			expect(lc.ledger_row).to_be_greater_than(0);
 			expect(static_cast<int>(lc.task)).to_be_greater_than(9, lc.c.name + " waits on " + pending(lc));
-			// A pushed scene (the CC rename) lies on the shell the root view carries.
+			// The bound is 19: the CC rename waits on the root view, whose shell carries the scene it pushes.
 			expect(static_cast<int>(lc.task)).to_be_less_than(19, lc.c.name + " waits on " + pending(lc));
 		}
 	});

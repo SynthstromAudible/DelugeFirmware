@@ -53,7 +53,7 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 		return;
 	}
 	const bind::ParamLabel label = f->label(*address);
-	const bool automated = lane && lane->automated;
+	const bool automated = lane->automated;
 	const bind::ValueText value = shown_value(*address);
 	views::oled::value_editor(frame,
 	                          {.screen = views::oled::ValueEditor::Param{

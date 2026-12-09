@@ -158,7 +158,9 @@ public:
 	/// @return The pad rows to redraw, a bit each.
 	uint32_t shift_auditioned_row_colours(int32_t offset);
 	/// @brief @p row's colour offset moved by @p offset, wrapping at 72, and its pad row's colour recalculated when it
-	///        shows. @return The pad row it shows on; none for a row the current clip does not hold.
+	///        shows.
+	/// @return The pad row the moved row shows on, which may lie off screen (outside 0..7); none for a row the current
+	///         clip does not hold, which is left alone.
 	std::optional<int32_t> shift_row_colour(deluge::project::RowAddress row, int32_t offset);
 	ActionResult scrollVertical(int32_t scrollAmount, bool draggingNoteRow = false,
 	                            ModelStackWithTimelineCounter* modelStack = nullptr);
