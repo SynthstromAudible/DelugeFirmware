@@ -71,12 +71,15 @@ public:
 protected:
 	ModelStackWithAutoParam* getModelStack(void* memory, bool allowCreation = false);
 	void getNotificationValue(StringBuf& valueBuf) override { return valueBuf.appendFloat(getValue() / 100.0f, 2, 2); }
+	[[nodiscard]] bool lastEditRefused() const override { return last_edit_refused_; }
 
 private:
 	bool isInHorizontalMenu() const;
 	void setPatchCablePolarity(Polarity newPolarity);
 	void updatePolarityUI();
 	Polarity polarity_in_the_ui_;
+	// Whether the last edit was refused, showing why.
+	bool last_edit_refused_ = false;
 	// if polarity is set before the patch cable is created then we'll need to update the patch cable when it exists
 	bool patch_cable_exists_ = false;
 };
