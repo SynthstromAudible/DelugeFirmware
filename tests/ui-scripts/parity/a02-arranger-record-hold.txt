@@ -1,0 +1,25 @@
+# RECORD held alone for a second under the automation view's arranger context (CLIP from the arranger), let go, then
+# CLIP back to the arranger and a status pad pressed there: the record-arming view opens 500 ms into the hold, blinks,
+# and ends at RECORD's release, so CLIP takes the view back to the arranger and the synth's status pad mutes it.
+# The song is the boot song (one synth track, on the arranger's top row). Inputs follow a01's timing (a press 120 ms,
+# inputs 250-300 ms apart, a snapshot 300 ms after its input); views that animate get 1000 ms.
+# card: content/bare.img
+100     button Session down
+220     button Session up
+1470    button Session down
+1590    button Session up
+2840    snapshot arranger
+3090    button Clip down
+3210    button Clip up
+4210    snapshot automation
+4510    button Record down
+5110    snapshot held_open
+5410    snapshot held_later
+5510    button Record up
+5810    snapshot held_released
+6110    button Clip down
+6230    button Clip up
+7230    snapshot held_back
+7530    pad 16 7 down
+7650    pad 16 7 up
+7950    snapshot status_after
