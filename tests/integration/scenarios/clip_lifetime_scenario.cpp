@@ -1093,8 +1093,10 @@ void runInteractionAfterLoad() {
 	renderBlocks(1); // the timer fires once the render's sample clock has passed its trigger time
 	uiTimerManager.routine();
 	g_step = "midiNoteIn";
-	midiEngine.midiMessageReceived(MIDIDeviceManager::dinMIDIPorts, 0x09, 0, kMidiNote, kMidiVelocity);
-	midiEngine.midiMessageReceived(MIDIDeviceManager::dinMIDIPorts, 0x08, 0, kMidiNote, kMidiVelocity);
+	midiEngine.midiMessageReceived(MIDIDeviceManager::dinMIDIPorts,
+	                               deluge::midi::Message::note_on(0, kMidiNote, kMidiVelocity));
+	midiEngine.midiMessageReceived(MIDIDeviceManager::dinMIDIPorts,
+	                               deluge::midi::Message::note_off(0, kMidiNote, kMidiVelocity));
 	uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
 	printf("CL-AFTER leg=%s uiTimer=1 midiNoteIn=1 song=%d\n", legName(g_leg), currentSong != nullptr ? 1 : 0);
 	fflush(stdout);

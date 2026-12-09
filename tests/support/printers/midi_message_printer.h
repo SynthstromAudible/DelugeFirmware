@@ -22,6 +22,7 @@
 
 #include <format>
 #include <ostream>
+#include <string_view>
 
 /// @file
 /// @brief Prints a MIDI message, a USB-MIDI event packet and a decoded event in a failed CppSpec comparison, alone or
@@ -32,16 +33,79 @@
 /// spec that compares the type includes this header: whether a type streams is decided once per type in a binary, so
 /// a spec linked with others that print the same type must agree with them.
 
-/// @brief Prints a message field by field, e.g. `{status_type 9, channel 5, data1 60, data2 100}`.
+namespace deluge::midi {
+
+/// @brief A kind's enumerator name.
+/// @param kind The kind.
+/// @return Its name, e.g. `NoteOn`.
+inline std::string_view kind_name(Kind kind) {
+	switch (kind) {
+	case Kind::NoteOff:
+		return "NoteOff";
+	case Kind::NoteOn:
+		return "NoteOn";
+	case Kind::PolyAftertouch:
+		return "PolyAftertouch";
+	case Kind::ControlChange:
+		return "ControlChange";
+	case Kind::ProgramChange:
+		return "ProgramChange";
+	case Kind::ChannelAftertouch:
+		return "ChannelAftertouch";
+	case Kind::PitchBend:
+		return "PitchBend";
+	case Kind::SysExStart:
+		return "SysExStart";
+	case Kind::TimeCode:
+		return "TimeCode";
+	case Kind::SongPosition:
+		return "SongPosition";
+	case Kind::SongSelect:
+		return "SongSelect";
+	case Kind::UndefinedF4:
+		return "UndefinedF4";
+	case Kind::UndefinedF5:
+		return "UndefinedF5";
+	case Kind::TuneRequest:
+		return "TuneRequest";
+	case Kind::SysExEnd:
+		return "SysExEnd";
+	case Kind::Clock:
+		return "Clock";
+	case Kind::UndefinedF9:
+		return "UndefinedF9";
+	case Kind::Start:
+		return "Start";
+	case Kind::Continue:
+		return "Continue";
+	case Kind::Stop:
+		return "Stop";
+	case Kind::UndefinedFD:
+		return "UndefinedFD";
+	case Kind::ActiveSensing:
+		return "ActiveSensing";
+	case Kind::Reset:
+		return "Reset";
+	}
+	return "Kind(?)";
+}
+
+/// @brief Prints a kind by name.
+/// @param os The stream to print to.
+/// @param kind The kind.
+/// @return @p os.
+inline std::ostream& operator<<(std::ostream& os, Kind kind) {
+	return os << kind_name(kind);
+}
+
+/// @brief Prints a message field by field, e.g. `{kind NoteOn, channel 5, data1 60, data2 100}`.
 /// @param os The stream to print to.
 /// @param m The message.
 /// @return @p os.
-inline std::ostream& operator<<(std::ostream& os, const MIDIMessage& m) {
-	return os << std::format("{{status_type {}, channel {}, data1 {}, data2 {}}}", m.statusType, m.channel, m.data1,
+inline std::ostream& operator<<(std::ostream& os, const Message& m) {
+	return os << std::format("{{kind {}, channel {}, data1 {}, data2 {}}}", kind_name(m.kind), m.channel, m.data1,
 	                         m.data2);
 }
-
-namespace deluge::midi {
 
 /// @brief Prints a packet's four bytes in hex, e.g. `{header 0x19, status 0x95, data1 0x3c, data2 0x64}`.
 /// @param os The stream to print to.
@@ -52,7 +116,7 @@ inline std::ostream& operator<<(std::ostream& os, const UsbEventPacket& p) {
 	                         p.data1, p.data2);
 }
 
-/// @brief Prints a decoded event as its cable and its message, e.g. `{cable 1, message {status_type 9, …}}`.
+/// @brief Prints a decoded event as its cable and its message, e.g. `{cable 1, message {kind NoteOn, …}}`.
 /// @param os The stream to print to.
 /// @param e The event.
 /// @return @p os.

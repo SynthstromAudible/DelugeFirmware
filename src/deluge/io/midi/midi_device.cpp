@@ -130,7 +130,7 @@ resetBendRanges: // Have to reset pitch bend range for zone, according to MPE sp
 	}
 }
 
-bool MIDICable::wantsToOutputMIDIOnChannel(MIDIMessage message, int32_t filter) const {
+bool MIDICable::wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_t filter) const {
 	auto lowerLastMember = ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].mpeLowerZoneLastMemberChannel;
 	auto upperLastMember = ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].mpeUpperZoneLastMemberChannel;
 
