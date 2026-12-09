@@ -48,7 +48,7 @@ using Pair = std::pair<int32_t, int32_t>;
 
 constexpr std::array<std::string_view, 3> kSyncTypes{"0", "10", "19"};
 constexpr SettingDescriptorExtras kSyncLevelExtras{
-    .mapping = {.kind = DisplayMappingKind::COMBINED_SYNC, .partner = "lfo1/syncType"}};
+    .mapping = {.kind = DisplayMappingKind::CombinedSync, .partner = "lfo1/syncType"}};
 constexpr SettingInfo kSyncLevel{
     .path = "lfo1/syncLevel",
     .min = 0,
@@ -57,7 +57,7 @@ constexpr SettingInfo kSyncLevel{
 };
 
 constexpr SettingDescriptorExtras kTransposeExtras{
-    .mapping = {.kind = DisplayMappingKind::TRANSPOSE_CENTS, .partner = "cents"}};
+    .mapping = {.kind = DisplayMappingKind::TransposeCents, .partner = "cents"}};
 constexpr SettingInfo kTranspose{
     .path = "transpose",
     .min = -96,
@@ -65,7 +65,7 @@ constexpr SettingInfo kTranspose{
     .extras = &kTransposeExtras,
 };
 
-constexpr SettingDescriptorExtras kPhaseExtras{.mapping = {.kind = DisplayMappingKind::PHASE_DEGREES}};
+constexpr SettingDescriptorExtras kPhaseExtras{.mapping = {.kind = DisplayMappingKind::PhaseDegrees}};
 constexpr SettingInfo kPhase{
     .path = "osc1/retrigPhase",
     .min = -2147483647 - 1,
@@ -73,10 +73,10 @@ constexpr SettingInfo kPhase{
     .extras = &kPhaseExtras,
 };
 
-constexpr SettingDescriptorExtras kLinearInterpolationExtras{.mapping = {.kind = DisplayMappingKind::INVERTED_BOOL}};
+constexpr SettingDescriptorExtras kLinearInterpolationExtras{.mapping = {.kind = DisplayMappingKind::InvertedBool}};
 constexpr SettingInfo kLinearInterpolation{
     .path = "osc1/linearInterpolation",
-    .kind = SettingKind::BOOL,
+    .kind = SettingKind::Bool,
     .extras = &kLinearInterpolationExtras,
 };
 
@@ -84,16 +84,16 @@ constexpr std::array<std::string_view, 17> kMidiChannels{"0", "1",  "2",  "3",  
                                                          "9", "10", "11", "12", "13", "14", "15", "255"};
 constexpr std::array<uint8_t, 17> kMidiChannelOrder{16, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
 constexpr SettingDescriptorExtras kMidiChannelExtras{
-    .mapping = {.kind = DisplayMappingKind::CHOICE_ORDER, .order = kMidiChannelOrder}};
+    .mapping = {.kind = DisplayMappingKind::ChoiceOrder, .order = kMidiChannelOrder}};
 constexpr SettingInfo kMidiChannel{
     .path = "midiOutput/channel",
-    .kind = SettingKind::CHOICE,
+    .kind = SettingKind::Choice,
     .choices = kMidiChannels,
     .extras = &kMidiChannelExtras,
 };
 
 constexpr SettingSentinel kOff[] = {{.user = 0, .stored = 127}};
-constexpr SettingDescriptorExtras kMaxVoicesExtras{.mapping = {.kind = DisplayMappingKind::CLAMP_HIGH, .clamp_to = 0}};
+constexpr SettingDescriptorExtras kMaxVoicesExtras{.mapping = {.kind = DisplayMappingKind::ClampHigh, .clamp_to = 0}};
 constexpr SettingInfo kMaxVoices{
     .path = "maxVoices",
     .min = 1,
@@ -104,7 +104,7 @@ constexpr SettingInfo kMaxVoices{
 
 // A sound's MIDI note for a drum: unset is stored 255, outside the row, and the menu shows 60 there.
 constexpr SettingDescriptorExtras kNoteForDrumExtras{
-    .mapping = {.kind = DisplayMappingKind::CLAMP_HIGH, .clamp_to = 60}};
+    .mapping = {.kind = DisplayMappingKind::ClampHigh, .clamp_to = 60}};
 constexpr SettingInfo kNoteForDrum{
     .path = "midiOutput/noteForDrum",
     .min = 0,
@@ -117,7 +117,7 @@ constexpr SettingInfo kNoteForDrum{
 using deluge::plugin::kSidechainAttackRates;
 using deluge::plugin::kSidechainReleaseRates;
 constexpr SettingDescriptorExtras kSidechainAttackExtras{
-    .mapping = {.kind = DisplayMappingKind::TABLE, .table_shift = 2, .table = kSidechainAttackRates}};
+    .mapping = {.kind = DisplayMappingKind::Table, .table_shift = 2, .table = kSidechainAttackRates}};
 constexpr SettingInfo kSidechainAttack{
     .path = "sidechain/attack",
     .min = 0,
@@ -125,7 +125,7 @@ constexpr SettingInfo kSidechainAttack{
     .extras = &kSidechainAttackExtras,
 };
 constexpr SettingDescriptorExtras kSidechainReleaseExtras{
-    .mapping = {.kind = DisplayMappingKind::TABLE, .table_shift = 3, .table = kSidechainReleaseRates}};
+    .mapping = {.kind = DisplayMappingKind::Table, .table_shift = 3, .table = kSidechainReleaseRates}};
 constexpr SettingInfo kSidechainRelease{
     .path = "sidechain/release",
     .min = 0,
@@ -136,26 +136,26 @@ constexpr SettingInfo kSidechainRelease{
 constexpr SettingInfo kPlain{.path = "plain", .min = -5, .max = 5};
 
 constexpr std::array<std::string_view, 5> kPolyphonies{"auto", "poly", "mono", "legato", "choke"};
-constexpr SettingInfo kPolyphony{.path = "polyphonic", .kind = SettingKind::CHOICE, .choices = kPolyphonies};
-constexpr SettingInfo kToggle{.path = "osc2/oscillatorSync", .kind = SettingKind::BOOL};
+constexpr SettingInfo kPolyphony{.path = "polyphonic", .kind = SettingKind::Choice, .choices = kPolyphonies};
+constexpr SettingInfo kToggle{.path = "osc2/oscillatorSync", .kind = SettingKind::Bool};
 
 constexpr int32_t kQ31Min = -2147483647 - 1;
 constexpr int32_t kQ31Max = 2147483647;
-constexpr SettingDescriptorExtras kStandardExtras{.mapping = {.kind = DisplayMappingKind::STANDARD}};
+constexpr SettingDescriptorExtras kStandardExtras{.mapping = {.kind = DisplayMappingKind::Standard}};
 constexpr SettingInfo kGate{.path = "arpeggiator/gate", .min = kQ31Min, .max = kQ31Max, .extras = &kStandardExtras};
-constexpr SettingDescriptorExtras kUnsignedExtras{.mapping = {.kind = DisplayMappingKind::UNSIGNED}};
+constexpr SettingDescriptorExtras kUnsignedExtras{.mapping = {.kind = DisplayMappingKind::Unsigned}};
 constexpr SettingInfo kRhythm{.path = "arpeggiator/rhythm", .min = kQ31Min, .max = kQ31Max, .extras = &kUnsignedExtras};
-constexpr SettingDescriptorExtras kPanExtras{.mapping = {.kind = DisplayMappingKind::PAN}};
+constexpr SettingDescriptorExtras kPanExtras{.mapping = {.kind = DisplayMappingKind::Pan}};
 constexpr SettingInfo kPan{.path = "reverb/pan", .min = kQ31Min, .max = kQ31Max, .extras = &kPanExtras};
-constexpr SettingDescriptorExtras kFiftiethsExtras{.mapping = {.kind = DisplayMappingKind::FIFTIETHS}};
+constexpr SettingDescriptorExtras kFiftiethsExtras{.mapping = {.kind = DisplayMappingKind::Fiftieths}};
 constexpr SettingInfo kSend{.path = "sideChainSend", .min = 0, .max = kQ31Max, .extras = &kFiftiethsExtras};
 constexpr SettingDescriptorExtras kKnobExtras{
-    .mapping = {.kind = DisplayMappingKind::KNOB_POSITION, .clamp_to = 127 << 24}};
+    .mapping = {.kind = DisplayMappingKind::KnobPosition, .clamp_to = 127 << 24}};
 constexpr SettingInfo kKnob{.path = "audioCompressor/attack", .min = 0, .max = kQ31Max, .extras = &kKnobExtras};
 constexpr SettingDescriptorExtras kBlendExtras{
-    .mapping = {.kind = DisplayMappingKind::KNOB_POSITION, .clamp_to = kQ31Max}};
+    .mapping = {.kind = DisplayMappingKind::KnobPosition, .clamp_to = kQ31Max}};
 constexpr UserScale kFiftieths{.user_min = 0, .user_max = 50, .stored_min = 0, .stored_max = kQ31Max};
-constexpr SettingDescriptorExtras kFloatFractionExtras{.mapping = {.kind = DisplayMappingKind::FLOAT_FRACTION}};
+constexpr SettingDescriptorExtras kFloatFractionExtras{.mapping = {.kind = DisplayMappingKind::FloatFraction}};
 constexpr SettingInfo kRoomSize{
     .path = "reverb/roomSize", .min = 0, .max = kQ31Max, .user = kFiftieths, .extras = &kFloatFractionExtras};
 constexpr SettingInfo kBlend{.path = "audioCompressor/compBlend", .min = 0, .max = kQ31Max, .extras = &kBlendExtras};
@@ -192,21 +192,20 @@ static_assert(to_menu(kPlain, 3) == 3 && !from_menu(kPlain, 6));
 template <const auto& Rows>
 concept ValidMappings = requires { typename std::enable_if_t<deluge::plugin::mappings_are_valid(Rows)>; };
 
-constexpr SettingInfo kSyncType{.path = "lfo1/syncType", .kind = SettingKind::CHOICE, .choices = kSyncTypes};
+constexpr SettingInfo kSyncType{.path = "lfo1/syncType", .kind = SettingKind::Choice, .choices = kSyncTypes};
 constexpr SettingInfo kCents{.path = "cents", .min = -50, .max = 50};
 constexpr std::array kGoodMappings{kSyncLevel,       kSyncType,  kTranspose,           kCents, kPhase,
                                    kMidiChannel,     kMaxVoices, kNoteForDrum,         kKnob,  kBlend,
                                    kSidechainAttack, kRoomSize,  kLinearInterpolation, kPlain};
 static_assert(ValidMappings<kGoodMappings>);
 
-constexpr SettingDescriptorExtras kClampNoValueExtras{.mapping = {.kind = DisplayMappingKind::CLAMP_HIGH}};
-constexpr SettingDescriptorExtras kKnobNoValueExtras{.mapping = {.kind = DisplayMappingKind::KNOB_POSITION}};
-constexpr SettingDescriptorExtras kTableNoTableExtras{.mapping = {.kind = DisplayMappingKind::TABLE}};
-constexpr SettingDescriptorExtras kOrderNoOrderExtras{.mapping = {.kind = DisplayMappingKind::CHOICE_ORDER}};
-constexpr SettingDescriptorExtras kClampPastExtras{
-    .mapping = {.kind = DisplayMappingKind::CLAMP_HIGH, .clamp_to = 128}};
+constexpr SettingDescriptorExtras kClampNoValueExtras{.mapping = {.kind = DisplayMappingKind::ClampHigh}};
+constexpr SettingDescriptorExtras kKnobNoValueExtras{.mapping = {.kind = DisplayMappingKind::KnobPosition}};
+constexpr SettingDescriptorExtras kTableNoTableExtras{.mapping = {.kind = DisplayMappingKind::Table}};
+constexpr SettingDescriptorExtras kOrderNoOrderExtras{.mapping = {.kind = DisplayMappingKind::ChoiceOrder}};
+constexpr SettingDescriptorExtras kClampPastExtras{.mapping = {.kind = DisplayMappingKind::ClampHigh, .clamp_to = 128}};
 constexpr SettingDescriptorExtras kLostPartnerExtras{
-    .mapping = {.kind = DisplayMappingKind::COMBINED_SYNC, .partner = "no/such/row"}};
+    .mapping = {.kind = DisplayMappingKind::CombinedSync, .partner = "no/such/row"}};
 constexpr std::array kClampNoValueRows{
     SettingInfo{.path = "x",
                 .min = 0,
@@ -217,7 +216,7 @@ constexpr std::array kKnobNoValueRows{
     SettingInfo{.path = "x", .min = 0, .max = kQ31Max, .extras = &kKnobNoValueExtras}};
 constexpr std::array kTableNoTableRows{SettingInfo{.path = "x", .min = 0, .max = 10, .extras = &kTableNoTableExtras}};
 constexpr std::array kOrderNoOrderRows{
-    SettingInfo{.path = "x", .kind = SettingKind::CHOICE, .choices = kSyncTypes, .extras = &kOrderNoOrderExtras}};
+    SettingInfo{.path = "x", .kind = SettingKind::Choice, .choices = kSyncTypes, .extras = &kOrderNoOrderExtras}};
 constexpr std::array kClampPastRows{
     SettingInfo{.path = "x",
                 .min = 0,
@@ -226,7 +225,7 @@ constexpr std::array kClampPastRows{
                 .extras = &kClampPastExtras}};
 constexpr std::array kLostPartnerRows{SettingInfo{.path = "x", .min = 0, .max = 9, .extras = &kLostPartnerExtras}};
 constexpr SettingDescriptorExtras kKnobFallingExtras{
-    .mapping = {.kind = DisplayMappingKind::KNOB_POSITION, .clamp_to = 126 << 24}};
+    .mapping = {.kind = DisplayMappingKind::KnobPosition, .clamp_to = 126 << 24}};
 constexpr std::array kKnobFallingRows{
     SettingInfo{.path = "x", .min = 0, .max = kQ31Max, .extras = &kKnobFallingExtras}};
 static_assert(!ValidMappings<kClampNoValueRows>); // CLAMP_HIGH without clamp_to reads an inactive member

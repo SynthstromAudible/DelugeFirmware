@@ -151,7 +151,7 @@ struct Rig {
 	deluge::project::ParamAddress patched(int32_t id) const {
 		return deluge::project::ParamAddress{.owner = deluge::project::OwnerId::instrument(*f.instrument->id()),
 		                                     .space = deluge::project::ParamSpace::ENGINE,
-		                                     .id = deluge::bridge::paramIdOf(Kind::PATCHED, id),
+		                                     .id = deluge::bridge::paramIdOf(Kind::Patched, id),
 		                                     .clip_id = f.clip->id()};
 	}
 	/// Set the clip sound's patched param @p id to @p value, without recording.

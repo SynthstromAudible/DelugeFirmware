@@ -37,6 +37,7 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
 #include "model/clip/clip_writes.h"
+#include "model/project_bridge/param_held.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -338,7 +339,7 @@ InstrumentClip* makeSynthClip() {
 	}
 	auto* synth = static_cast<SoundInstrument*>(instrument);
 	synth->setupAsBlankSynth(&paramManager, false);
-	currentSong->live.param_backup.backUp(*synth, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*synth, nullptr, &paramManager, true);
 
 	deluge::storage::AcquireResult acquired;
 	acquired.instrument = synth;
@@ -384,7 +385,7 @@ SoundDrum* makeDrum(Kit* kit) {
 	Sound::initParams(&paramManager);
 	kit->addDrum(drum);
 	drum->setupAsBlankSynth(&paramManager);
-	currentSong->live.param_backup.backUp(drum, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(drum, nullptr, &paramManager, true);
 	return drum;
 }
 
@@ -398,7 +399,7 @@ InstrumentClip* makeKitClip() {
 		return nullptr;
 	}
 	auto* kit = static_cast<Kit*>(instrument);
-	currentSong->live.param_backup.backUp(*kit, nullptr, &kitParams, true);
+	deluge::bridge::hold_params(*kit, nullptr, &kitParams, true);
 	SoundDrum* drum = makeDrum(kit);
 	if (drum == nullptr) {
 		return nullptr;
@@ -432,7 +433,7 @@ bool soundDrum(SoundDrum* drum, InstrumentClip* clip, ParamManager* paramManager
 
 /// SAVEKIT's drum's ParamManager: it has no note row, so the one backed up in the song.
 ParamManager* orphanParamManager() {
-	return currentSong->live.param_backup.getPreferablyWithClip(g_drum, nullptr);
+	return deluge::bridge::held_params(g_drum, nullptr);
 }
 
 /// Write the current song to kSongPath through the song save's own serialiser: Song::writeToFile() over a file the
@@ -1093,8 +1094,10 @@ void runInteractionAfterLoad() {
 	renderBlocks(1); // the timer fires once the render's sample clock has passed its trigger time
 	uiTimerManager.routine();
 	g_step = "midiNoteIn";
-	midiEngine.midiMessageReceived(MIDIDeviceManager::dinMIDIPorts, 0x09, 0, kMidiNote, kMidiVelocity);
-	midiEngine.midiMessageReceived(MIDIDeviceManager::dinMIDIPorts, 0x08, 0, kMidiNote, kMidiVelocity);
+	midiEngine.midiMessageReceived(MIDIDeviceManager::dinMIDIPorts,
+	                               deluge::midi::Message::note_on(0, kMidiNote, kMidiVelocity));
+	midiEngine.midiMessageReceived(MIDIDeviceManager::dinMIDIPorts,
+	                               deluge::midi::Message::note_off(0, kMidiNote, kMidiVelocity));
 	uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
 	printf("CL-AFTER leg=%s uiTimer=1 midiNoteIn=1 song=%d\n", legName(g_leg), currentSong != nullptr ? 1 : 0);
 	fflush(stdout);

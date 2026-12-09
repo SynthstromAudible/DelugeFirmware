@@ -23,12 +23,32 @@
 #include "modulation/arpeggiator.h"
 #include "processing/sound/sound.h"
 #include "util/c_string.h"
+#include <list>
 #include <string>
 
 class ModelStackWithTimelineCounter;
 
 class SoundDrum final : public Sound, public Drum, public RenderingDrumsLink {
 public:
+	ModelStackWithThreeMainThings* playerOwnerStack(void* memory, ParamManager* manager) override;
+	/// @brief The params this drum plays while its kit has no clip with its row, or nullptr when it holds none. Its
+	/// own: built from the model's (owner, none) lanes, or the set a clip left when it went.  [interaction] [audio]
+	[[nodiscard]] ParamManagerForTimeline* clipless_params() {
+		return clipless_params_.containsAnyMainParamCollections() ? &clipless_params_ : nullptr;
+	}
+	/// @brief The slot clipless_params() reads, empty or not: where a clipless set is put and taken from.
+	[[nodiscard]] ParamManagerForTimeline& clipless_slot() { return clipless_params_; }
+	/// Whether the clipless slot holds a view of a clip's parked lanes (main's first backup, played but not taken), not
+	/// the owner's clipless set. Set by bridge::park_params when the owner is left with no clip and no clipless set;
+	/// cleared by any write of the slot (hold_params, held_clip_gone, drop_held_params, a rebuild) and by a clip
+	/// attaching (bridge::take_parked), which discards the view and takes the parked lanes.
+	bool clipless_is_view_ = false;
+	/// Sets held for clips by id where no model key can hold them yet (a file read before the owner had its id, an
+	/// owner not adopted). Filled by bridge::hold_params with a clip; each clip's attach (bridge::take_parked) takes
+	/// its own; a clip gone for good leaves its set as the clipless set (held_clip_gone); drop_held_params and
+	/// drop_clip_keyed_params clear them.
+	std::list<std::pair<uint32_t, ParamManagerForTimeline>> held_for_clips_;
+
 	bool nameIsDiscardable = false;
 
 	/// @brief The folder its preset came from (`path`): its record's once it is part of a song.
@@ -78,4 +98,5 @@ public:
 private:
 	/// The preset folder while the drum has no record to hold it (a preset being read, before the song adopts it).
 	std::string unbound_path_;
+	ParamManagerForTimeline clipless_params_; ///< see clipless_params()
 };

@@ -1217,7 +1217,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		const MenuContext ctx = r.open(horiz_page);
 		menu::ColumnSlot slot;
 		deluge::ui::widgets::oled::Column col;
-		menu::present_column(nodes::lfo1_type, ctx, static_cast<int32_t>(deluge::instruments::classic::LFOType::SAW), slot, col);
+		menu::present_column(nodes::lfo1_type, ctx, static_cast<int32_t>(deluge::instruments::classic::LFOType::Saw), slot, col);
 		expect(col.render == deluge::ui::widgets::oled::art_column).to_equal(true);
 		expect(slot.art.icon == &deluge::ui::gfx::oled::icons::saw).to_equal(true);
 		expect(static_cast<int>(slot.art.dy)).to_equal(2);
@@ -1429,7 +1429,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		expect(menu_scene().focused()).to_equal(&menu::nodes::vibrato);
 		expect(depth_of()).to_equal(1);
 		expect(static_cast<int>(menu_scene().state().walk.patch_source))
-		    .to_equal(static_cast<int>(PatchSource::LFO_GLOBAL_1));
+		    .to_equal(static_cast<int>(PatchSource::LfoGlobal1));
 		r.enter(700);
 		r.shell.tick(800);
 		expect(menu_scene().focused()).to_equal(&menu::nodes::source_selection_range);
@@ -1448,7 +1448,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		expect(menu_scene().focused()).to_equal(&menu::nodes::sidechain_volume);
 		expect(depth_of()).to_equal(1);
 		expect(static_cast<int>(menu_scene().state().walk.patch_source))
-		    .to_equal(static_cast<int>(PatchSource::SIDECHAIN));
+		    .to_equal(static_cast<int>(PatchSource::Sidechain));
 	});
 
 	it("a select turn on the VIBRATO column moves its cable 1.00 a detent, and 0.01 with SHIFT held", _ {
@@ -1801,8 +1801,8 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		Rig r;
 		const MenuContext ctx = r.open_real(menu::nodes::source_group);
 		deluge::edits::settingFor(*spec::menu_engine(ctx, *r.song.song).sound, "mode",
-		                          deluge::serialization::Value::makeScalar(std::string(deluge::instruments::classic::to_string(SynthMode::FM))));
-		expect(spec::menu_engine(ctx, *r.song.song).sound->getSynthMode()).to_equal(SynthMode::FM);
+		                          deluge::serialization::Value::makeScalar(std::string(deluge::instruments::classic::to_string(SynthMode::Fm))));
+		expect(spec::menu_engine(ctx, *r.song.song).sound->getSynthMode()).to_equal(SynthMode::Fm);
 		const Node* listed[menu::kMaxDynamicChildren];
 		const size_t columns = menu::bindings::listed_children(menu::nodes::source_group, menu_scene().menu_context(),
 		                                                       listed, menu::bindings::ListFor::Columns);

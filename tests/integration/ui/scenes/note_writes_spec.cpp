@@ -237,7 +237,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 			for (const uint32_t x : {1u, 3u}) {
 				(void)b->getNoteRow()->attemptNoteAdd(static_cast<int32_t>(x * z), static_cast<int32_t>(z), 64,
 				                                      project::kProbabilityValueCount, project::Iterance{},
-				                                      std::to_underlying(project::FillMode::OFF), b, nullptr);
+				                                      std::to_underlying(project::FillMode::OFF), b);
 			}
 		}
 		currentSong->persistentView.xZoom[NAVIGATION_CLIP] = 4 * z;

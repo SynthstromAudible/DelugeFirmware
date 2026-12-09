@@ -129,7 +129,7 @@ int32_t region_differing(int32_t from, int32_t to, CurveKind kind, Vector vector
 			MF::store_words(vector(MF::load_words(&deluge::synth::matrix::kParamNeutral[p]), terms), out.data());
 			for (int32_t l = 0; l < 4; ++l) {
 				const MF::Combination term = MF::preset_term(Q<31>::from_raw(preset[l]), p + l);
-				const MF::Combination combination = chain_of(p + l) == ChainKind::MULTIPLY
+				const MF::Combination combination = chain_of(p + l) == ChainKind::Multiply
 				                                        ? sub_wrap(MF::multiply_step(MF::kOne, term), MF::kOne)
 				                                        : MF::add_step(MF::Combination{}, term);
 				bad += out[l] != MatrixFixed::curve(kind, p + l, combination) ? 1 : 0;

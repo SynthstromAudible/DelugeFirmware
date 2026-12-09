@@ -578,8 +578,9 @@ def run_image(
             # The interrupt log grows by every interrupt taken; only a faulting run's is worth keeping.
             (out / "int.log").unlink(missing_ok=True)
         except AssertionError:  # delugemu's AbortDetected
-            # The firmware's fault report and log: the RTT up-buffer the device build places at 0x202EB000.
-            dz.q.hmp(f'pmemsave 0x202eb000 16384 "{out / "rtt.bin"}"')
+            # The firmware's fault report and log: the RTT up-buffer, in the region below the stacks (0x202EB000 on
+            # older images, 0x202EBFC0 since the reserve was trimmed): the whole span covers either.
+            dz.q.hmp(f'pmemsave 0x202eb000 20480 "{out / "rtt.bin"}"')
             raise
     return snaps
 

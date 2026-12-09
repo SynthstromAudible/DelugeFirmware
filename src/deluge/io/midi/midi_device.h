@@ -104,7 +104,7 @@ public:
 	void dataEntryMessageReceived(ModelStack* modelStack, int32_t channel, int32_t msb);
 
 	/// Used to decide if the given message should be output on a channel
-	[[nodiscard]] virtual bool wantsToOutputMIDIOnChannel(MIDIMessage message, int32_t filter) const;
+	[[nodiscard]] virtual bool wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_t filter) const;
 
 	/// @name File IO functions
 	/// @{
@@ -119,7 +119,7 @@ public:
 	/// @{
 
 	/// Send a MIDI message
-	virtual void sendMessage(MIDIMessage message) = 0;
+	virtual void sendMessage(deluge::midi::Message message) = 0;
 
 	/// Send a chunk of SYSEX data.
 	///
@@ -137,7 +137,9 @@ public:
 	/// Send MPE control messages
 	void sendAllMCMs();
 
-	inline void sendCC(int32_t channel, int32_t cc, int32_t value) { sendMessage(MIDIMessage::cc(channel, cc, value)); }
+	inline void sendCC(int32_t channel, int32_t cc, int32_t value) {
+		sendMessage(deluge::midi::Message::control_change(channel, cc, value));
+	}
 	void sendRPN(int32_t channel, int32_t rpnMSB, int32_t rpnLSB, int32_t valueMSB);
 	// @}
 

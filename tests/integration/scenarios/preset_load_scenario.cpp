@@ -25,6 +25,7 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "model/project_bridge/param_held.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/slot_coherence.h"
 #include "scenarios/support/scenario_declare.h"
@@ -698,7 +699,7 @@ SoundDrum* addSampleDrum(Kit& kit, const char* name, const char* samplePath) {
 	kit.addDrum(drum);
 	drum->setName(name);
 	drum->setupAsSample(&paramManager);
-	deluge::test::setOscType(*drum, 0, OscType::SAMPLE);
+	deluge::test::setOscType(*drum, 0, OscType::Sample);
 	AudioFileHolder* holder = firstHolder(*drum, 0);
 	if (holder == nullptr) {
 		setupFailed(legName(g_leg), "a drum has no sample range");
@@ -707,7 +708,7 @@ SoundDrum* addSampleDrum(Kit& kit, const char* name, const char* samplePath) {
 	holder->filePath = samplePath;
 	// A bound source saves its ranges from its record: reseed it, as the sample browser's claim does.
 	deluge::edits::recordRanges(*drum, 0);
-	currentSong->live.param_backup.backUp(drum, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(drum, nullptr, &paramManager, true);
 	return drum;
 }
 
@@ -719,7 +720,7 @@ bool writeKitPreset(const char* path, const char* const* names, const char* cons
 		return setupFailed(legName(g_leg), "no kit for a preset");
 	}
 	auto* kit = static_cast<Kit*>(kitBase);
-	currentSong->live.param_backup.backUp(*kit, nullptr, &kitParams, true);
+	deluge::bridge::hold_params(*kit, nullptr, &kitParams, true);
 	for (int32_t i = 0; i < count; i++) {
 		if (addSampleDrum(*kit, names[i], samples[i]) == nullptr) {
 			return false;
@@ -1003,12 +1004,12 @@ int32_t orphanedParamManagers() {
 		for (Output* list : {currentSong->live.media.first_output,
 		                     static_cast<Output*>(currentSong->live.media.first_hibernating_instrument)}) {
 			for (Output* output = list; output != nullptr; output = output->next) {
-				if (matches(deluge::bridge::BackupOwner{output})) {
+				if (matches(deluge::bridge::ParamHolder{output})) {
 					return true;
 				}
 				if (output->type == OutputType::KIT) {
 					for (Drum* drum : static_cast<Kit*>(output)->drums()) {
-						if (matches(deluge::bridge::BackupOwner{drum})) {
+						if (matches(deluge::bridge::ParamHolder{drum})) {
 							return true;
 						}
 					}
@@ -1017,13 +1018,8 @@ int32_t orphanedParamManagers() {
 		}
 		return false;
 	};
-	for (const auto& [key, paramManager] : currentSong->live.param_backup.map) {
-		orphans +=
-		    heldBySong([&](const deluge::bridge::BackupOwner& owner) { return owner.adopted() == key.owner; }) ? 0 : 1;
-	}
-	for (const deluge::bridge::ParamBackup::Pending& entry : currentSong->live.param_backup.pending) {
-		orphans += heldBySong([&](const deluge::bridge::BackupOwner& owner) { return owner.is(entry.owner); }) ? 0 : 1;
-	}
+	// Every held set lives on its owner, so none outlives it: an orphan cannot be made.
+	(void)heldBySong;
 	return orphans;
 }
 

@@ -42,7 +42,7 @@ public:
 	/// @tparam E The plugin; its State must be equality-comparable.
 	/// @param state The state.
 	/// @return The handle.
-	template <InstrumentPlugin E>
+	template <instrument_plugin E>
 	requires std::equality_comparable<typename E::State>
 	[[nodiscard]] static StateHandle of(typename E::State state) {
 		StateHandle handle;
@@ -87,11 +87,11 @@ public:
 	/// @brief Read @p value into the state, as its plugin reads it; what @p value lacks keeps its value.
 	/// @param value   The plugin's encoding.
 	/// @param context The file context.
-	/// @return Nothing, or why it cannot be read (an empty handle reads nothing: NOT_A_MAP).
+	/// @return Nothing, or why it cannot be read (an empty handle reads nothing: NotAMap).
 	[[nodiscard]] std::expected<void, StateError> decode(const serialization::Value& value,
 	                                                     const CodecContext& context) {
 		if (ops_ == nullptr) {
-			return std::unexpected(StateError::NOT_A_MAP);
+			return std::unexpected(StateError::NotAMap);
 		}
 		return ops_->decode(state_, value, context);
 	}
@@ -99,12 +99,12 @@ public:
 	/// @brief The state, for plugin @p E's own code.
 	/// @tparam E The plugin.
 	/// @return The state, or nullptr for an empty handle or another plugin's state.
-	template <InstrumentPlugin E>
+	template <instrument_plugin E>
 	[[nodiscard]] typename E::State* as() {
 		return ops_ == &kOps<E> ? static_cast<typename E::State*>(state_) : nullptr;
 	}
 	/// @copydoc as()
-	template <InstrumentPlugin E>
+	template <instrument_plugin E>
 	[[nodiscard]] const typename E::State* as() const {
 		return ops_ == &kOps<E> ? static_cast<const typename E::State*>(state_) : nullptr;
 	}
@@ -128,7 +128,7 @@ private:
 		std::expected<void, StateError> (*decode)(void*, const serialization::Value&, const CodecContext&);
 	};
 
-	template <InstrumentPlugin E>
+	template <instrument_plugin E>
 	static constexpr Ops kOps{
 	    .id = E::descriptor().id,
 	    .clone = [](const void* s) -> void* {

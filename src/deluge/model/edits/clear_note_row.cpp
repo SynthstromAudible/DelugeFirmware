@@ -25,7 +25,6 @@ std::expected<Inverse, Error> ClearNoteRow::apply(Context& ctx) {
 	if (stack == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	NoteRecordsByEdit quiet; // the snapshot above restores the notes; automation still records into ctx.step
 	NoteRow* row = target->row;
 	row->clear(ctx.step, stack, clearAutomation_, clearSequenceAndMPE_);
 	return inverse;

@@ -47,70 +47,70 @@ describe param_mapping("the param mapping kinds", ${
 	it("converts words to knob positions as the reference does", _{
 		int32_t bad = 0;
 		each_word([&](int32_t v) {
-			bad += to_knob(MappingKind::STANDARD, v) != ref::standard_to_knob(v);
-			bad += to_knob(MappingKind::PAN, v) != ref::standard_to_knob(v);
-			bad += to_knob(MappingKind::UNIPOLAR, v) != ref::unipolar_to_knob(v);
-			bad += to_knob(MappingKind::CABLE_DEPTH, v) != ref::cable_to_knob(v);
+			bad += to_knob(MappingKind::Standard, v) != ref::standard_to_knob(v);
+			bad += to_knob(MappingKind::Pan, v) != ref::standard_to_knob(v);
+			bad += to_knob(MappingKind::Unipolar, v) != ref::unipolar_to_knob(v);
+			bad += to_knob(MappingKind::CableDepth, v) != ref::cable_to_knob(v);
 		});
 		expect(bad).to_equal(0);
 	});
 	it("converts every knob position to a word as the reference does", _{
 		int32_t bad = 0;
 		for (int32_t k = -64; k <= 64; ++k) {
-			bad += from_knob(MappingKind::STANDARD, k) != ref::standard_from_knob(k);
-			bad += from_knob(MappingKind::PAN, k) != ref::standard_from_knob(k);
-			bad += from_knob(MappingKind::UNIPOLAR, k) != ref::unipolar_from_knob(k);
-			bad += from_knob(MappingKind::CABLE_DEPTH, k) != ref::cable_from_knob(k);
+			bad += from_knob(MappingKind::Standard, k) != ref::standard_from_knob(k);
+			bad += from_knob(MappingKind::Pan, k) != ref::standard_from_knob(k);
+			bad += from_knob(MappingKind::Unipolar, k) != ref::unipolar_from_knob(k);
+			bad += from_knob(MappingKind::CableDepth, k) != ref::cable_from_knob(k);
 		}
 		expect(bad).to_equal(0);
 	});
 	it("converts words to menu numbers as the reference does", _{
 		int32_t bad = 0;
 		each_word([&](int32_t v) {
-			bad += to_menu(MappingKind::STANDARD, v) != ref::standard_to_menu(v);
-			bad += to_menu(MappingKind::UNIPOLAR, v) != ref::half_to_menu(v);
-			bad += to_menu(MappingKind::PAN, v) != ref::pan_to_menu(v);
-			bad += to_menu(MappingKind::CABLE_DEPTH, v) != ref::cable_to_menu(v);
+			bad += to_menu(MappingKind::Standard, v) != ref::standard_to_menu(v);
+			bad += to_menu(MappingKind::Unipolar, v) != ref::half_to_menu(v);
+			bad += to_menu(MappingKind::Pan, v) != ref::pan_to_menu(v);
+			bad += to_menu(MappingKind::CableDepth, v) != ref::cable_to_menu(v);
 		});
 		expect(bad).to_equal(0);
 	});
 	it("converts every menu number to a word as the reference does", _{
 		int32_t bad = 0;
 		for (int32_t m = 0; m <= 50; ++m) {
-			bad += from_menu(MappingKind::STANDARD, m) != ref::standard_from_menu(m);
-			bad += from_menu(MappingKind::UNIPOLAR, m) != ref::half_from_menu(m);
+			bad += from_menu(MappingKind::Standard, m) != ref::standard_from_menu(m);
+			bad += from_menu(MappingKind::Unipolar, m) != ref::half_from_menu(m);
 		}
 		for (int32_t m = -25; m <= 25; ++m) {
-			bad += from_menu(MappingKind::PAN, m) != ref::pan_from_menu(m);
+			bad += from_menu(MappingKind::Pan, m) != ref::pan_from_menu(m);
 		}
-		for (int32_t m = menu_min(MappingKind::CABLE_DEPTH); m <= menu_max(MappingKind::CABLE_DEPTH); ++m) {
-			bad += from_menu(MappingKind::CABLE_DEPTH, m) != ref::cable_from_menu(m);
+		for (int32_t m = menu_min(MappingKind::CableDepth); m <= menu_max(MappingKind::CableDepth); ++m) {
+			bad += from_menu(MappingKind::CableDepth, m) != ref::cable_from_menu(m);
 		}
 		expect(bad).to_equal(0);
 	});
 	it("reads back every menu number it writes", _{
 		int32_t bad = 0;
-		for (MappingKind kind : {MappingKind::STANDARD, MappingKind::UNIPOLAR, MappingKind::PAN, MappingKind::CABLE_DEPTH}) {
+		for (MappingKind kind : {MappingKind::Standard, MappingKind::Unipolar, MappingKind::Pan, MappingKind::CableDepth}) {
 			for (int32_t m = menu_min(kind); m <= menu_max(kind); ++m) {
 				bad += to_menu(kind, from_menu(kind, m)) != m;
 			}
 		}
 		expect(bad).to_equal(0);
-		expect(from_menu(MappingKind::STANDARD, 0)).to_equal(INT32_MIN);
-		expect(from_menu(MappingKind::STANDARD, 25)).to_equal(-23);
-		expect(from_menu(MappingKind::STANDARD, 50)).to_equal(INT32_MAX);
-		expect(from_menu(MappingKind::UNIPOLAR, 0)).to_equal(0);
-		expect(from_menu(MappingKind::UNIPOLAR, 25)).to_equal(1073741812);
-		expect(from_menu(MappingKind::UNIPOLAR, 50)).to_equal(INT32_MAX);
-		expect(from_menu(MappingKind::PAN, -25)).to_equal(INT32_MIN);
-		expect(from_menu(MappingKind::PAN, 0)).to_equal(0);
-		expect(from_menu(MappingKind::PAN, 25)).to_equal(INT32_MAX);
+		expect(from_menu(MappingKind::Standard, 0)).to_equal(INT32_MIN);
+		expect(from_menu(MappingKind::Standard, 25)).to_equal(-23);
+		expect(from_menu(MappingKind::Standard, 50)).to_equal(INT32_MAX);
+		expect(from_menu(MappingKind::Unipolar, 0)).to_equal(0);
+		expect(from_menu(MappingKind::Unipolar, 25)).to_equal(1073741812);
+		expect(from_menu(MappingKind::Unipolar, 50)).to_equal(INT32_MAX);
+		expect(from_menu(MappingKind::Pan, -25)).to_equal(INT32_MIN);
+		expect(from_menu(MappingKind::Pan, 0)).to_equal(0);
+		expect(from_menu(MappingKind::Pan, 25)).to_equal(INT32_MAX);
 	});
 	it("shows a knob position as the popup does", _{
 		int32_t bad = 0;
 		for (int32_t k = -300; k <= 300; ++k) {
 			bad += knob_display_number(ParamFlags{}, k) != ref::knob_pos_for_display(false, k);
-			bad += knob_display_number(ParamFlag::CENTRED, k) != ref::knob_pos_for_display(true, k);
+			bad += knob_display_number(ParamFlag::Centred, k) != ref::knob_pos_for_display(true, k);
 		}
 		expect(bad).to_equal(0);
 	});

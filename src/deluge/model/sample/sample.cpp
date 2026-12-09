@@ -576,7 +576,7 @@ doReturnNoError:
 
 				// We're now guaranteed to have a bunch of perc cache secured in RAM, un-stealable. So we can take a
 				// breather and know we won't need access to the source Clusters for it anytime very soon
-				fill.lookahead = deluge::synth::PercFill::Lookahead::LET_GO;
+				fill.lookahead = deluge::synth::PercFill::Lookahead::LetGo;
 				fill.filled_end = percCacheZone->endPos;
 
 				goto doReturnNoError;
@@ -812,7 +812,7 @@ getOut:
 	LOCK_EXIT
 
 	// The stretcher moves its lookahead reservation of source audio on to where the fill stopped
-	fill.lookahead = deluge::synth::PercFill::Lookahead::MOVE_TO;
+	fill.lookahead = deluge::synth::PercFill::Lookahead::MoveTo;
 	fill.lookahead_byte = sourceBytePos;
 
 	AudioEngine::logAction("/fillPercCache");

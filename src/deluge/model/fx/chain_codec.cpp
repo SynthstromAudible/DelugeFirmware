@@ -257,7 +257,7 @@ void readGlobalParamsDomFirst(Deserializer& reader, ParamManagerForTimeline* par
                               int32_t readAutomationUpToPos) {
 	// initGlobalParams already wrote each default straight into the set's own DOM store (via docForParam), so
 	// file-omitted params keep their default with no engine-to-store copy. Read the present params into the store
-	// through the same tables the engine reader uses, then project each engine RT cursor from the store.
+	// through the same tables the engine reader uses, then set the automated bits from the store.
 	UnpatchedParamSet* unpatched = paramManager->getUnpatchedParamSet();
 	ParamCollectionSummary* summary = paramManager->getUnpatchedParamSetSummary();
 	unpatched->bindDomStore();

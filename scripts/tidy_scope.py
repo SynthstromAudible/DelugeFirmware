@@ -1,0 +1,286 @@
+# Copyright © 2026 Synthstrom Audible Limited
+#
+# This file is part of The Synthstrom Audible Deluge Firmware.
+# Licensed under the GNU General Public License v3 or later; see LICENSE.
+"""The clang-tidy gates' shared runner: which files they judge, the flags each compiles with, and what they read out
+of clang-tidy's output.
+
+The scope is every C or C++ file under a src/ directory scripts/layers.toml lists, except the legacy tree: the
+libraries that hold themselves to the house style. check_tidy.py runs general lint over their changed lines;
+check_shape.py counts the principle-3 checks (SHAPE_CHECKS) over whole files.
+"""
+
+from __future__ import annotations
+
+import functools
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+import check_layers
+
+TIDY_VERSION = "23.1.4"
+
+# The checks principle 3 names that a tool can see: the house names, no C arrays, no mutable globals, no macros, no
+# unscoped enums. check_shape.py counts them; check_tidy.py leaves them to it.
+SHAPE_CHECKS: tuple[str, ...] = (
+    "readability-identifier-naming",
+    "modernize-avoid-c-arrays",
+    "cppcoreguidelines-avoid-non-const-global-variables",
+    "cppcoreguidelines-macro-usage",
+    "cppcoreguidelines-use-enum-class",
+)
+
+# The other names clang-tidy runs a shape check under. A config that enables a family (cppcoreguidelines-*) enables
+# the alias too, so turning a shape check off means turning its aliases off.
+SHAPE_ALIASES: dict[str, tuple[str, ...]] = {
+    "modernize-avoid-c-arrays": (
+        "cppcoreguidelines-avoid-c-arrays",
+        "hicpp-avoid-c-arrays",
+    ),
+}
+
+SOURCE_SUFFIXES = frozenset({".c", ".cc", ".cpp", ".cxx"})
+HEADER_SUFFIXES = frozenset({".h", ".hh", ".hpp"})
+# Vendor code, wherever it sits.
+SKIPPED_SEGMENTS = frozenset({"third_party"})
+# Inside a crate (a directory holding Cargo.toml): its C ABI header directory (include/, rule 8) and its build output.
+# C, or generated, not the C++ house style. A C++ library's own include/ is judged.
+CRATE_SEGMENTS = frozenset({"include", "target", "build"})
+# The platform directory holds the device crate and the host BSP's shims of system headers, not a C++ library.
+SKIPPED_DIRECTORIES = frozenset({"platform"})
+
+# Flags the device database carries that clang's front end does not accept.
+DROPPED_FLAGS = frozenset(
+    {"-mthumb-interwork", "-fdevirtualize-at-ltrans", "-fuse-linker-plugin"}
+)
+# Flags whose value follows them, dropped with it.
+DROPPED_WITH_VALUE = frozenset({"-o", "-MF", "-MT", "-MQ"})
+
+DIAGNOSTIC = re.compile(
+    r"^(?P<path>[^:]+):(?P<line>\d+):\d+: (?P<level>warning|error): (?P<message>.*?)(?: \[(?P<check>[\w.,-]+)\])?$"
+)
+
+
+# An error clang-tidy reports with no file position: a missing input, a flag the driver refuses.
+UNLOCATED_ERROR = re.compile(r"^error: .*\[clang-diagnostic-error\]$")
+
+
+@dataclass(frozen=True)
+class Finding:
+    file: str
+    line: int
+    check: str
+    message: str
+
+
+def shape_check_of(check: str) -> str | None:
+    """The shape check @p check is, by its own name or an alias, or None."""
+    if check in SHAPE_CHECKS:
+        return check
+    return next(
+        (shape for shape, aliases in SHAPE_ALIASES.items() if check in aliases), None
+    )
+
+
+def general_checks() -> str:
+    """A --checks value turning off every shape check and its aliases: general lint only."""
+    names = [
+        *SHAPE_CHECKS,
+        *(alias for aliases in SHAPE_ALIASES.values() for alias in aliases),
+    ]
+    return ",".join("-" + name for name in names)
+
+
+def in_scope(config: check_layers.Config, repo: Path, rel_path: str) -> bool:
+    """Whether @p rel_path is a C or C++ file of a src/ directory the table lists, outside the legacy tree."""
+    path = Path(rel_path)
+    parts = path.parts
+    if len(parts) < 3 or parts[0] != "src":
+        return False
+    if path.suffix not in SOURCE_SUFFIXES | HEADER_SUFFIXES:
+        return False
+    if rel_path.startswith(config.tree.legacy.rstrip("/") + "/"):
+        return False
+    if parts[1] not in config.tree.directories or parts[1] in SKIPPED_DIRECTORIES:
+        return False
+    if SKIPPED_SEGMENTS.intersection(parts[2:-1]):
+        return False
+    return not any(
+        part in CRATE_SEGMENTS and (repo.joinpath(*parts[:i]) / "Cargo.toml").is_file()
+        for i, part in enumerate(parts[:-1])
+        if i >= 2
+    )
+
+
+def scope_files(config: check_layers.Config, repo: Path) -> list[str]:
+    """Every file in scope, repo-relative and sorted."""
+    src = repo / "src"
+    if not src.is_dir():
+        return []
+    files = (p.relative_to(repo).as_posix() for p in src.rglob("*") if p.is_file())
+    return sorted(f for f in files if in_scope(config, repo, f))
+
+
+def flags_for(
+    database: list[dict], config: check_layers.Config, rel_path: str
+) -> tuple[str, list[str]]:
+    """The directory and arguments to compile @p rel_path with, minus the input and output.
+
+    The libraries are unity-built, so their own files are not database entries: a file takes an entry naming its
+    library's root in the same language (a C file a C entry, anything else a C++ one), else the app's (an entry under
+    the legacy tree), whose include path sees every library.
+    """
+    library = check_layers.owner(config, rel_path)
+    is_c = Path(rel_path).suffix == ".c"
+    entry = None
+    if library is not None:
+        fragment = "/" + library.root.removeprefix("src/").rstrip("/") + "/"
+        entry = next(
+            (
+                e
+                for e in database
+                if (fragment in e["file"] or fragment in e.get("output", ""))
+                and (Path(e["file"]).suffix == ".c") == is_c
+            ),
+            None,
+        )
+    if entry is None:
+        legacy = "/" + config.tree.legacy.rstrip("/") + "/"
+        entry = next((e for e in database if legacy in e["file"]), None)
+    if entry is None:
+        entry = database[0]
+    args = entry.get("arguments") or shlex.split(entry["command"])
+    kept, skip = [], False
+    for arg in args[1:]:
+        if skip:
+            skip = False
+            continue
+        if arg in DROPPED_WITH_VALUE:
+            skip = True
+            continue
+        if (
+            arg == "-c"
+            or arg in DROPPED_FLAGS
+            or arg == entry["file"]
+            or Path(arg).suffix in SOURCE_SUFFIXES
+        ):
+            continue
+        kept.append(arg)
+    return entry["directory"], kept
+
+
+def find_tidy(env: dict[str, str], on_path: str | None, cache_root: Path) -> str:
+    """The clang-tidy to run: $CLANG_TIDY if set; else the one on PATH at TIDY_VERSION; else the one pre-commit's
+    clang-tidy hook installed at TIDY_VERSION; else the one on PATH (whose version the caller then refuses)."""
+    if env.get("CLANG_TIDY"):
+        return env["CLANG_TIDY"]
+    if on_path and tidy_version(on_path) == TIDY_VERSION:
+        return on_path
+    for candidate in sorted(cache_root.glob("*/py_env-*/bin/clang-tidy")):
+        if tidy_version(str(candidate)) == TIDY_VERSION:
+            return str(candidate)
+    return on_path or "clang-tidy"
+
+
+@functools.cache
+def tidy_binary() -> str:
+    return find_tidy(
+        dict(os.environ),
+        shutil.which("clang-tidy"),
+        Path.home() / ".cache" / "pre-commit",
+    )
+
+
+def tidy_version(binary: str) -> str:
+    try:
+        out = subprocess.run(
+            [binary, "--version"], capture_output=True, text=True, check=True
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+    match = re.search(r"version (\d+\.\d+\.\d+)", out)
+    return match.group(1) if match else ""
+
+
+def tidy_command(
+    repo: Path,
+    rel_path: str,
+    flags: list[str],
+    checks: str | None,
+    line_ranges: list[list[int]] | None,
+) -> list[str]:
+    """The clang-tidy command for @p rel_path: its diagnostics limited to that file, @p checks if given, and no error
+    limit, so error-level warnings past clang's default 20 never stop the file being judged."""
+    absolute = str(repo / rel_path)
+    command = [
+        tidy_binary(),
+        "--quiet",
+        f"--header-filter=^{re.escape(absolute)}$",
+        "--extra-arg=-ferror-limit=0",
+    ]
+    if checks is not None:
+        command.append(f"--checks={checks}")
+    if line_ranges is not None:
+        command.append(
+            "--line-filter=" + json.dumps([{"name": absolute, "lines": line_ranges}])
+        )
+    command += [absolute, "--"]
+    if Path(rel_path).suffix in HEADER_SUFFIXES:
+        command += ["-x", "c++-header"]
+    return command + flags
+
+
+def run_tidy(
+    repo: Path,
+    rel_path: str,
+    directory: str,
+    flags: list[str],
+    checks: str | None,
+    line_ranges: list[list[int]] | None = None,
+) -> str:
+    """clang-tidy's output for @p rel_path (tidy_command's)."""
+    result = subprocess.run(
+        tidy_command(repo, rel_path, flags, checks, line_ranges),
+        cwd=directory,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.stdout + result.stderr
+
+
+def parse_findings(
+    output: str, repo: Path, rel_path: str
+) -> tuple[list[Finding], list[str]]:
+    """The findings clang-tidy reported in @p rel_path, and every compiler error it reported anywhere.
+
+    A compiler error means the file was not judged, so its absence of findings proves nothing.
+    """
+    target = os.path.realpath(repo / rel_path)
+    findings: list[Finding] = []
+    errors: list[str] = []
+    for line in output.splitlines():
+        if UNLOCATED_ERROR.match(line):
+            errors.append(line)
+            continue
+        match = DIAGNOSTIC.match(line)
+        if not match:
+            continue
+        check = match.group("check")
+        if match.group("level") == "error" and (
+            check is None or check == "clang-diagnostic-error"
+        ):
+            errors.append(line)
+            continue
+        if check is None or os.path.realpath(match.group("path")) != target:
+            continue
+        findings.append(
+            Finding(rel_path, int(match.group("line")), check, match.group("message"))
+        )
+    return findings, errors

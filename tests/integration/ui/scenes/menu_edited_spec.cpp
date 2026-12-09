@@ -17,6 +17,7 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/param_held.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/knob_target.h"
@@ -94,7 +95,7 @@ SoundInstrument* loose_synth(::Song& song) {
 	ParamManagerForTimeline params;
 	auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 	synth->setupAsDefaultSynth(&params);
-	song.live.param_backup.backUp(synth, nullptr, &params, true);
+	deluge::bridge::hold_params(synth, nullptr, &params, true);
 	return synth;
 }
 
@@ -416,7 +417,7 @@ describe menu_edited_unlearn("MenuItemWithCCLearning::unlearnAction through the 
 		    {deluge::project::ControlsAddress::Kind::OUTPUT, *fx.instrument->id()},
 		    deluge::project::engine_target(
 		        deluge::bridge::controlTargetOf(deluge::modulation::knobParam(params::LOCAL_VOLUME),
-		                                        params::Kind::UNPATCHED_SOUND)
+		                                        params::Kind::UnpatchedSound)
 		            .id.value)};
 		deluge::edits::learnMappingFor(deluge::project::MidiCommand{.channel_or_zone = 1, .note_or_cc = 74}, knob);
 		expect(fx.song->project.mappings.find(knob)).not_().to_be_null();

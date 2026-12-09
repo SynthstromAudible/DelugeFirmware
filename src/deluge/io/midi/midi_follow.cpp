@@ -813,13 +813,19 @@ void MidiFollow::midiCCReceivedForSpecificTrack(MIDICable& cable, uint8_t channe
 		if (clip != nullptr) {
 			if (ccNumber == MIDI_CC_MUTE) {
 				if (ccValue > 0) {
-					session.toggleClipStatus(clip, nullptr, Buttons::isShiftButtonPressed(), kMIDIKeyInputLatency);
+					session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
+					               .clip = deluge::project::ClipId{clip->id()},
+					               .immediate = Buttons::isShiftButtonPressed(),
+					               .button_latency = kMIDIKeyInputLatency});
 				}
 				return;
 			}
 			else if (ccNumber == MIDI_CC_SOLO) {
 				if (ccValue > 0) {
-					session.soloClipAction(clip, Buttons::isShiftButtonPressed(), kMIDIKeyInputLatency);
+					session.apply({.kind = deluge::playback::LaunchCommand::Kind::SOLO,
+					               .clip = deluge::project::ClipId{clip->id()},
+					               .immediate = Buttons::isShiftButtonPressed(),
+					               .button_latency = kMIDIKeyInputLatency});
 				}
 				return;
 			}
@@ -1480,8 +1486,8 @@ void MidiFollow::writeDefaultMappingsToFile(Serializer& writer) {
 		bool writeTag = false;
 		char const* paramNameSound = nullptr;
 		char const* paramNameGlobal;
-		if (sound && sound->kind == params::Kind::PATCHED) {
-			paramNameSound = params::paramNameForFile(params::Kind::PATCHED, sound->index, true);
+		if (sound && sound->kind == params::Kind::Patched) {
+			paramNameSound = params::paramNameForFile(params::Kind::Patched, sound->index, true);
 			writeTag = true;
 		}
 		else if (sound && ccToSoundTarget[ccNumber]->space == deluge::project::ParamSpace::ARP) {
@@ -1490,7 +1496,7 @@ void MidiFollow::writeDefaultMappingsToFile(Serializer& writer) {
 		}
 		else if (sound) {
 			paramNameSound =
-			    params::paramNameForFile(params::Kind::UNPATCHED_SOUND, params::UNPATCHED_START + sound->index, true);
+			    params::paramNameForFile(params::Kind::UnpatchedSound, params::UNPATCHED_START + sound->index, true);
 			writeTag = true;
 		}
 		if (writeTag) {
@@ -1502,7 +1508,7 @@ void MidiFollow::writeDefaultMappingsToFile(Serializer& writer) {
 			if (global) {
 				paramNameGlobal = ccToGlobalTarget[ccNumber]->space == deluge::project::ParamSpace::ARP
 				                      ? deluge::arp::row(ccToGlobalTarget[ccNumber]->id).info.file_name.data()
-				                      : params::paramNameForFile(params::Kind::UNPATCHED_GLOBAL,
+				                      : params::paramNameForFile(params::Kind::UnpatchedGlobal,
 				                                                 params::UNPATCHED_START + global->index, true);
 				// Reaching here means no sound param claimed this CC (paramNameSound is still null), so the global
 				// mapping should be written. Only compare names when a sound name actually exists, to avoid passing a
@@ -1797,9 +1803,9 @@ void MidiFollow::readDefaultMappingsFromFile(Deserializer& reader) {
 		for (uint8_t paramId = 0; paramId < params::GLOBAL_NONE; paramId++) {
 			const deluge::plugin::ParamInfo* row = deluge::plugin::find_param(
 			    deluge::instruments::classic::kParams, deluge::instruments::classic::flat_param_id(paramId));
-			if ((row == nullptr || !row->flags.has(deluge::plugin::ParamFlag::DESTINATION_ONLY))
-			    && !strcmp(tag_name, params::paramNameForFile(params::Kind::PATCHED, paramId, true))) {
-				mapSound(value, *deluge::bridge::targetOf(OwnerPlugin::INSTRUMENT, params::Kind::PATCHED, paramId));
+			if ((row == nullptr || !row->flags.has(deluge::plugin::ParamFlag::DestinationOnly))
+			    && !strcmp(tag_name, params::paramNameForFile(params::Kind::Patched, paramId, true))) {
+				mapSound(value, *deluge::bridge::targetOf(OwnerPlugin::INSTRUMENT, params::Kind::Patched, paramId));
 				foundParam = true;
 				break;
 			}
@@ -1807,10 +1813,10 @@ void MidiFollow::readDefaultMappingsFromFile(Deserializer& reader) {
 		if (!foundParam) {
 			// Loop through unpatched sound params (if not found before)
 			for (uint8_t paramId = 0; paramId < params::UNPATCHED_SOUND_MAX_NUM; paramId++) {
-				if (!strcmp(tag_name, params::paramNameForFile(params::Kind::UNPATCHED_SOUND,
+				if (!strcmp(tag_name, params::paramNameForFile(params::Kind::UnpatchedSound,
 				                                               params::UNPATCHED_START + paramId, true))) {
-					mapSound(value, *deluge::bridge::targetOf(OwnerPlugin::INSTRUMENT, params::Kind::UNPATCHED_SOUND,
-					                                          paramId));
+					mapSound(value,
+					         *deluge::bridge::targetOf(OwnerPlugin::INSTRUMENT, params::Kind::UnpatchedSound, paramId));
 					foundParam = true;
 					break;
 				}
@@ -1827,10 +1833,10 @@ void MidiFollow::readDefaultMappingsFromFile(Deserializer& reader) {
 		}
 		// Loop through global params
 		for (uint8_t paramId = 0; paramId < params::UNPATCHED_GLOBAL_MAX_NUM; paramId++) {
-			if (!strcmp(tag_name, params::paramNameForFile(params::Kind::UNPATCHED_GLOBAL,
+			if (!strcmp(tag_name, params::paramNameForFile(params::Kind::UnpatchedGlobal,
 			                                               params::UNPATCHED_START + paramId, true))) {
 				mapGlobal(value, *deluge::bridge::targetOf(OwnerPlugin::GLOBAL_EFFECTABLE,
-				                                           params::Kind::UNPATCHED_GLOBAL, paramId));
+				                                           params::Kind::UnpatchedGlobal, paramId));
 				break;
 			}
 		}

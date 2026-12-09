@@ -15,9 +15,9 @@ describe voice_priority("VoicePriority", $ {
 	});
 
 	it("keeps the values the priority attribute saves", _ {
-		expect(std::to_underlying(VoicePriority::LOW)).to_equal(0);
-		expect(std::to_underlying(VoicePriority::MEDIUM)).to_equal(1);
-		expect(std::to_underlying(VoicePriority::HIGH)).to_equal(2);
+		expect(std::to_underlying(VoicePriority::Low)).to_equal(0);
+		expect(std::to_underlying(VoicePriority::Medium)).to_equal(1);
+		expect(std::to_underlying(VoicePriority::High)).to_equal(2);
 	});
 });
 

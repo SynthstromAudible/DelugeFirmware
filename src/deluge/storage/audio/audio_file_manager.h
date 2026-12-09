@@ -328,6 +328,9 @@ public:
 	[[nodiscard]] int32_t waveTablesConverted() const { return waveTablesConverted_; }
 	/// @brief WaveTables built by reading the file from the card, over the process's life.
 	[[nodiscard]] int32_t waveTablesBuiltFromCard() const { return waveTablesBuiltFromCard_; }
+	/// @brief Float wavetables (either kind) loaded from the card, built or from the card cache, over the process's
+	///        life.
+	[[nodiscard]] int32_t floatWaveTablesLoadedFromCard() const { return floatWaveTablesLoadedFromCard_; }
 	/// @brief Clusters held pinned while a conversion ran, summed over conversions: the evidence the pins exist.
 	[[nodiscard]] int32_t conversionPinnedClusters() const { return conversionPinnedClusters_; }
 
@@ -351,6 +354,7 @@ private:
 
 	int32_t waveTablesConverted_ = 0;
 	int32_t waveTablesBuiltFromCard_ = 0;
+	int32_t floatWaveTablesLoadedFromCard_ = 0;
 	int32_t conversionPinnedClusters_ = 0;
 
 	/// @brief getAudioFileFromFilename() without its host-only load trace (see storage/audio/load_trace.h). The

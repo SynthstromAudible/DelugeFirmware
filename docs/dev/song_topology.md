@@ -253,8 +253,9 @@ render does, and when one is not it derives every code again from its lane, ends
 re-sorts; no row writer knows the arpeggiator exists. A lane with no row in the active clip does not play, as on main.
 
 A detached drum is not destroyed: `model::DrumHibernation` (one per song) keeps it whole, bound to its record with its
-params backed up and its automation and mappings kept, so an undo that re-adds its row takes the same drum back. It is
-let go of (record, backed-up params, automation owner, mappings, then the drum retired) when nothing can re-add its row:
+params' lanes kept in the model and its automation and mappings kept, so an undo that re-adds its row takes the same
+drum back. It is let go of (record, its lanes, automation owner, mappings, then the drum retired) when nothing can re-add
+its row:
 the undo record that could is dropped unapplied, its kit is replaced or deleted, or the song goes. A save prunes drums
 no row plays the same way.
 
@@ -317,9 +318,8 @@ bridge's flat `RowTarget` (`model/project_bridge/row_target.h`), as a param reso
 a ModelStack or an undo step. Each records an inverse holding ids and values: the row's notes as they were
 (`SetRowNotes`), or for a rotation the opposite rotation. A clip's notes are still engine data, so the inverse holds a
 copy, shaped like the record write it becomes once notes are records. A gone melodic row is made again at its y under
-its id where no row holds that y; undoing a scale change brings merged-away rows back under their ids. While an Edit
-applies, the engine's own note records are held off (`NoteRecordsByEdit`); the automation it moves records into the
-step it reaches through `Context::step`. Turns of one row (euclidean, repeat, length, rotation) are one step per run:
+its id where no row holds that y; undoing a scale change brings merged-away rows back under their ids. The engine's
+note functions record nothing; the automation an Edit moves records into the step it reaches through `Context::step`. Turns of one row (euclidean, repeat, length, rotation) are one step per run:
 the step joins only its own row's run (`StepOpening::join_same_scope_only`), a run keeps its oldest snapshot, and a
 turn back to where the run began cancels the step. `MultiplyClip` and `ShiftClip` name their clip: undo acts on it,
 never on the current clip.
@@ -342,8 +342,41 @@ and `SetAudioClipLength` (an audio clip's marker and length together) share a `C
 the marker, and the notes and own lengths of the rows a shortening trims or resets. A clip's shortening turns are one
 run whose state gathers every row any turn reached; a lengthening right after resumes it. Runtime reactions to an
 Edit's write (a note placed while playing starting late, a clip's resync) are named follow-ups
-(`model/edits/runtime_follow_ups.h`) the Edit calls after its write. Only live recording still records
-`ConsequenceNoteArrayChange`, `ConsequenceNoteExistence` and `ConsequenceClipLength` (P5-3d3).
+(`model/edits/runtime_follow_ups.h`) the Edit calls after its write. Live recording's
+interaction-tier writes are Edits too (P5-3d3a): `RecordNoteOn` and `RecordNoteOff` write a take's notes, their inverse
+the exact changes (`RecordedNotes`: each note added, removed or changed, with its values), so undo is right in whatever
+order a take's notes and its clip's length changes lie in the step; the instant stop and a tempoless take's length are
+`SetClipLength` without a resync (`set_recorded_length`).
+
+The render records no undo (P5-3d3b). Where it changes a take, it notes the change on the recording-changes channel
+(`model/channel/recording_changes.h`), a fixed table it allocates nothing for:
+- the loop-end extend (`CLIP_EXTENDED`);
+- a finish's held-note lengthen and its move of a past-end note out of the take (`NOTE_LENGTHENED`, `NOTE_MOVED_OUT`);
+- a start's early notes (`NOTE_ADDED`);
+- an audio take's sample, whose record's state before goes in a small table of its own;
+- an aborted audio take.
+
+Each change, and each recording begun, carries the recording pass it was noted in (`playback::RecordingPass`). A
+launch's step end begins the next pass (`playback::begin_pass()` in `Session::doLaunch`), as record start, play start
+and record off do.
+
+The interaction tier drains the channel where no gesture holds a step (`modulation::commit_take`). That is the commit
+before every job, an undo or redo, a live note's or pad's entry before its row is found, and an interaction-tier start.
+It drains after the take's values, pass by pass, earliest first: each pass's changes, then its recordings begun. Each
+change's exact inverse is recorded by id into its pass's RECORD step (`ActionLogger::step_for`), as an Edit's is: a `RecordedNotes` entry merged into the take's
+run on its row, or a `ClipLengthState` that does not merge, so an instant stop later in the step keeps its own place.
+A change drained after the next pass began, or after the next take recorded on the interaction tier, still lands in
+its own pass's step, behind the later pass's. The drain then closes the steps of every pass before the current one:
+nothing is left to note in them.
+
+The render makes no row either. A note whose row the clip lacks (an early note on a new pitch, a moved note's row in
+the next overdub) waits on the channel, and the drain makes the row and adds it; its sound already played from the
+strike. A moved note's add is not recorded: the next overdub's own start undoes that clip.
+
+The engine's legacy note and length records (`ConsequenceNoteArrayChange`, `ConsequenceNoteExistence`,
+`ConsequenceClipLength`) are gone. A probe counts model-record writes on the render
+(`util/render_model_writes.h`), and the recording gate allows only a take's length and an overdub's basics copied at
+a launch.
 
 An audio clip moves to another audio track by `SetClipTrack`: its records name the new track, and the clips stage moves
 the runtime clip (`AudioClip::changeOutput`, which takes its params with it; the output it left picks another active
@@ -352,6 +385,12 @@ clip). The arranger's drag of an audio instance to another row is one `CLIP_INST
 dragged off it, since they would play a clip of another track. Audio-output navigation (SHIFT and the select encoder
 in the audio clip's view) is one `CLIP_EDIT` step per turn. An instrument clip changes track only with its device
 (P5-5).
+
+A launch, solo, record-arm or disarm from outside the engine is a `playback::LaunchCommand` naming its clip by id,
+which `Session::apply` carries out (P5-3e1). Launch state is the engine's runtime state, not model data, and no launch is
+an undo step; the `launch-by-pointer` layer rule keeps gestures from writing it. A clip's section and launch style are
+model data, changed by reversible Edits: a run of section turns on one clip is one step, and so is a run of the
+clip-mode menu's moves on one clip.
 
 A recording begun at a launch records its undo by id: the render notes the start on the channel
 (`channel::note_recording_start`), and the commit before the next job (or an undo's, or at once on the interaction
@@ -399,14 +438,81 @@ arrangement-only clip it made and then a removal of each instance it added, so u
 valid both ways. Undoing a take also restores the song automation the take trimmed from its start. A linear take
 records its own clip's addition and its instance in its RECORD step as the commit applies them.
 
+## Param sets not being played (P5-4a1)
+
+A param set not being played lives only in the model: its lanes stay at their tree key (`BackedParams` by (instrument
+or drum, clip), `ClipParams` by clip), and every manager is bound to its key when it is made
+(`model/project_bridge/param_tree.h`). Patch-cable records live in the model beside their depth lanes.
+
+- **A clip leaving its owner** (a delete, an instrument change, a row losing its drum, a MIDI clip leaving a MIDI track)
+  drops its manager's main collections (`bridge::park_params`); its expression set stays with the clip.
+- **A clip joining an owner** takes its params in main's order (`bridge::take_parked`): its own parked lanes; else the
+  owner's clipless set, moved in; else the first parked lanes of another of the owner's clips, moved to its key; else a
+  clone of the favoured clip's or a sibling's manager. A manager is built from the model by `bridge::build_from_model`.
+- **A track (or sound drum) with no clip** plays a manager it owns (`Output::clipless_params()`,
+  `SoundDrum::clipless_params()`); left with no clip and no clipless set, it plays a view of its first parked lanes,
+  which a clip attaching ends.
+- **A clip gone for good** (`bridge::clip_destroyed`): each owner's lanes for it become the owner's clipless lanes,
+  replacing any (the clip's replaces the none), without its expression; an audio clip's become its track's.
+- **Sets read before an owner has a key** (a preset loaded for a clip) are held by the owner itself
+  (`held_for_clips_`, `model/project_bridge/param_held.h`) until that clip takes them.
+- An owner's death moves every listed clip's binding off its lanes before they go (`bridge::release_owner_lanes`).
+
+No manager moves between owners: `stealParamCollectionsFrom` and the song-wide `ParamBackup` are gone, and the
+`param-backup` layer rule holds them at zero. `ParamManager::receive` takes a manager made for this one (a default, a
+preset's).
+
+## Complete published sets (P5-4a2a)
+
+Every set the render can play is published whole: each snapshot holds every lane's base beside the automated lanes, a
+sound's cable snapshot holds its records and its compiled routing (shared with the set, `CompiledRouting`), and the
+publish walk takes in the tracks' and sound drums' clipless sets and the sample preview's manager
+(`docs/dev/params.md`, "How the render reaches a lane"). The players play from them (below), and the interaction
+tier's played-value writes stop with the per-clip managers (P5-4a2c).
+
+## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2, P5-4a2c1, P5-4a2c2a)
+
+The render plays each sound-family instance — a synth, each sound drum, a kit's own chain, an audio track, the song's
+own chain (the master) — from a player bound to the published sets its instance plays (`docs/dev/params.md`, "The players"): the executor, owning
+only ephemeral state (cursors, overrides, the latch), its values derived from the published model; a set no player
+plays has none of that state and shows its model. One switch routine,
+`Output::bindPlayer()`, binds it where an output's clip changes; what the snapshot does not carry reaches it by
+command; the value shown and an edit's old value are its. It steps and schedules itself, writes the recording's
+drift-back and dispatches the Sound's reactions. Each instrument's clip player plays what its active clip holds outside
+the sound family (the clip's and its rows' expression, a MIDI clip's CCs, a MIDI or CV clip's arp, a MIDI or gate drum
+row's arp), so no manager steps or ticks anything on the render. Each reaction has one owner: what changes the sound runs through the players' reaction code (a set no player plays
+too), what the interface shows comes from the model's lane change (`model::onLaneChanged`); the managers' notifies are
+gone. Players bind on events (a row or set change announced,
+a publish), not by walking every row each block. The binding is shaped
+`Bound{track, clip}` and holds published-set handles, so P5-4b's track-plus-clip resolution and P5-4a2c's table of
+published sets do not change the player.
+
 ## Open
 
-- **Recording's note and length records** (P5-3d3): live recording still records `ConsequenceNoteArrayChange` /
-  `ConsequenceNoteExistence` / `ConsequenceClipLength` (each holding an `InstrumentClip*` or `Clip*`), partly on the
-  render tier.
+- **Gesture runs by owner**: a run of turns still finds its step as the newest step holding its run
+  (`join_same_scope_only`); it moves onto `ActionLogger::step_for` with an owner of its own, beside the recording pass
+  (`undo_architecture.md`).
+- **Launch commands queued to the render** (P5-4): `Session::apply` runs a `LaunchCommand` on the interaction tier,
+  resolving its clip with `clipForId`. P5-4 queues the commands to the render, which resolves ids through its own index.
+  Still writing launch state outside `Session`: a new clip's in `session_edits.cpp`, the arranger's
+  (`arranger_view.cpp`) and the stem export's own play control.
+- **P5-3's moved items:**
+  - the clip → track mirror and the track-crossing list writers: P5-5;
+  - the launch path's row walks and the engine's editing helpers on the `note-row-stacks` ratchet: P5-4;
+  - the views' row stacks: the view branches (`feat/clip-note-edits`, `feat/root-automation`).
+- **The render's allowed model writes** (P5-4). The render still writes these, until the engine's running state is
+  apart from the model's:
+  - a take's extended length;
+  - an overdub's basics copied at a launch (`copyBasicsFrom`);
+  - an arrangement take's clip, rows and ids.
+
+  These render writes are not instrumented yet:
+  - an arrangement take's `setSection` as its clip begins;
+  - an audio take's name and sample sync at its finish;
+  - `songViewYScroll` when the render takes a staged overdub;
+  - `earlyNotes.clear()` freeing on the render.
 - **Runtime follow-ups into the clip stage** (P5): `runtime::note_placed` and `runtime::clip_length_changed` are called
   by the Edits after their writes; the reconciler's clip stage takes them.
-- **`RepeatNoteEdit`** still carries the screen's square and wrap width: to be reshaped like `NudgeNote`.
 
 - **The clip → track mirror** (`refresh_topology` reads each clip's track from its output) goes once P5-5 makes the
   last moves outside Edits into Edits: device replace, preset navigation, the overdub that clones its output. Device

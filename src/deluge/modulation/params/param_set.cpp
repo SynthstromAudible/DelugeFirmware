@@ -41,6 +41,11 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "plugin/types/param.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
+#include "processing/players/player_commands.h"
+#include "processing/players/playing_value.h"
+#include "processing/players/reaction_counts.h"
+#include "processing/players/unplayed_reactions.h"
 #include "processing/sound/sound.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
@@ -58,7 +63,7 @@ namespace {
 deluge::plugin::MappingKind knobMapping(ParamSet& set, ModelStackWithAutoParam const* modelStack) {
 	const deluge::plugin::ParamInfo* info =
 	    modelStack != nullptr ? params::paramInfoFor(set.getParamKind(), modelStack->paramId) : nullptr;
-	return info != nullptr ? info->mapping : deluge::plugin::MappingKind::STANDARD;
+	return info != nullptr ? info->mapping : deluge::plugin::MappingKind::Standard;
 }
 } // namespace
 
@@ -136,7 +141,6 @@ void ParamSet::projectFromStoreAfterRead(ParamCollectionSummary* summary) {
 		if (lane == nullptr) {
 			continue;
 		}
-		params[p].playBase(*lane);
 		if (params[p].isAutomated(*lane)) {
 			paramHasAutomationNow(summary, p);
 		}
@@ -170,10 +174,19 @@ deluge::project::DocAutoParam* ParamSet::findDocParamForKey(int32_t index) {
 }
 
 void ParamSet::stripAutomation() {
+	stripAutomationKeeping(*this);
+}
+
+void ParamSet::stripAutomationKeeping(const ParamSet& playedFrom) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	int32_t numParams = getNumParams();
 	for (int32_t p = 0; p < numParams; p++) {
-		docForParam(p)->nodes.clear();
+		deluge::project::DocAutoParam& lane = *docForParam(p);
+		if (!lane.nodes.empty()) {
+			const int32_t playing = deluge::players::shownValue(playedFrom, p); // it keeps the value played, read first
+			lane.nodes.clear();
+			deluge::project::set_base(lane, playing);
+		}
 	}
 }
 
@@ -185,30 +198,9 @@ void ParamSet::flattenReverseAutomation(int32_t reverseDirectionWithLength) {
 	}
 }
 
-void ParamSet::copyOverridingFrom(ParamSet* otherParamSet) {
-
-	int32_t numParams = getNumParams();
-	for (int32_t p = 0; p < numParams; p++) {
-		params[p].copyOverridingFrom(&otherParamSet->params[p]);
-	}
-}
-
-void ParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                            bool automationChanged, bool automatedBefore, bool automatedNow) {
-	if (automatedBefore != automatedNow) {
-		if (automatedNow) {
-			paramHasAutomationNow(lane.summary, lane.param_id);
-		}
-		else {
-			paramHasNoAutomationNow(lane.summary, lane.param_id);
-		}
-	}
-	ParamCollection::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-}
-
 void ParamSet::shiftParamValues(int32_t p, int32_t offset) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-	params[p].shiftValues(*docForParam(p), offset);
+	params[p].shiftValues(*docForParam(p), offset, deluge::players::shownValue(*this, p));
 }
 
 void ParamSet::paramHasAutomationNow(ParamCollectionSummary* summary, int32_t p) {
@@ -218,7 +210,6 @@ void ParamSet::paramHasAutomationNow(ParamCollectionSummary* summary, int32_t p)
 void ParamSet::paramHasNoAutomationNow(ParamCollectionSummary* summary, int32_t p) {
 	uint32_t mask = ~((uint32_t)1 << (p & 31));
 	summary->whichParamsAreAutomated[p >> 5] &= mask;
-	summary->whichParamsAreInterpolating[p >> 5] &= mask;
 }
 
 #define FOR_EACH_FLAGGED_PARAM(whichParams)                                                                            \
@@ -233,79 +224,14 @@ void ParamSet::paramHasNoAutomationNow(ParamCollectionSummary* summary, int32_t 
 	}                                                                                                                  \
 	}
 
-inline void ParamSet::checkWhetherParamHasInterpolationNow(ModelStackWithParamCollection const* modelStack, int32_t p) {
-	if (params[p].hasInterpolationIncrement()) {
-		modelStack->summary->whichParamsAreInterpolating[p >> 5] |= ((uint32_t)1 << (p & 31));
-	}
-}
-
-void ParamSet::processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t posIncrement, bool reversed,
-                                 bool didPingpong, bool mayInterpolate) {
-
-	ticksTilNextEvent -= posIncrement;
-
-	if (ticksTilNextEvent <= 0) {
-		ticksTilNextEvent = 2147483647;
-
-		modelStack->summary->resetInterpolationRecord(topUintToRepParams);
-
-		FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
-
-		AutoParam* param = &params[p];
-		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-		int32_t ticksTilNextEventThisParam =
-		    param->processCurrentPos(modelStackWithAutoParam, reversed, didPingpong, mayInterpolate);
-		ticksTilNextEvent = std::min(ticksTilNextEvent, ticksTilNextEventThisParam);
-
-		checkWhetherParamHasInterpolationNow(modelStack, p);
-
-		FOR_EACH_PARAM_END
-	}
-}
-
-void ParamSet::tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) {
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating);
-
-	AutoParam* param = &params[p];
-
-	int32_t oldValue = param->getCurrentValue();
-	bool shouldNotify = param->tickSamples(numSamples);
-	if (shouldNotify) { // Should always actually be true...
-		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-		deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
-	}
-
-	FOR_EACH_PARAM_END
-}
-void ParamSet::tickTicks(int32_t numTicks, ModelStackWithParamCollection* modelStack) {
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating);
-
-	AutoParam* param = &params[p];
-
-	int32_t oldValue = param->getCurrentValue();
-	bool shouldNotify = param->tickTicks(numTicks);
-	if (shouldNotify) { // Should always actually be true...
-		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-		deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
-	}
-
-	FOR_EACH_PARAM_END
-}
-
 void ParamSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) {
-	modelStack->summary->resetInterpolationRecord(topUintToRepParams);
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);
 
 	AutoParam* param = &params[p];
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 
-	int32_t oldValue = param->getCurrentValue();
-	param->setPlayPos(pos, modelStackWithAutoParam, reversed); // May change interpolation state
-
-	checkWhetherParamHasInterpolationNow(modelStack, p);
+	param->setPlayPos(pos, modelStackWithAutoParam, reversed);
 
 	FOR_EACH_PARAM_END
 
@@ -314,7 +240,7 @@ void ParamSet::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStac
 
 void ParamSet::writeParamAsAttribute(Serializer& writer, char const* name, int32_t p, bool writeAutomation,
                                      bool onlyIfContainsSomething, int32_t* valuesForOverride) {
-	if (onlyIfContainsSomething && !params[p].containsSomething(*docForParam(p))) {
+	if (onlyIfContainsSomething && !deluge::players::containsSomething(*this, p, 0)) {
 		return;
 	}
 
@@ -324,7 +250,8 @@ void ParamSet::writeParamAsAttribute(Serializer& writer, char const* name, int32
 	writer.printIndents();
 	writer.writeTagNameAndSeperator(name);
 	writer.write("\"");
-	params[p].writeToFile(*docForParam(p), writer, writeAutomation, valueForOverride);
+	params[p].writeToFile(*docForParam(p), writer, writeAutomation, deluge::players::shownValue(*this, p),
+	                      valueForOverride);
 	writer.write("\"");
 }
 
@@ -337,12 +264,6 @@ void ParamSet::readParam(Deserializer& reader, ParamCollectionSummary* summary, 
 }
 
 void ParamSet::playbackHasEnded(ModelStackWithParamCollection* modelStack) {
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating);
-	params[p].resetInterpolationIncrement();
-	FOR_EACH_PARAM_END
-
-	modelStack->summary->resetInterpolationRecord(topUintToRepParams);
 }
 
 void ParamSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) {
@@ -351,12 +272,9 @@ void ParamSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* mo
 
 	AutoParam* param = &params[p];
 
-	int32_t oldValue = param->getCurrentValue();
 	ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
-	bool shouldNotify = param->grabValueFromPos(pos, modelStackWithAutoParam);
-	if (shouldNotify) {
-		deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
-	}
+	const int32_t oldValue = deluge::players::shownValue(*modelStackWithAutoParam); // what played before the grab
+	param->grabValueFromPos(pos, modelStackWithAutoParam, oldValue);
 
 	FOR_EACH_PARAM_END
 }
@@ -385,7 +303,7 @@ void ParamSet::trimToLength(uint32_t newLength, ModelStackWithParamCollection* m
 
 	FOR_EACH_PARAM_END
 
-	ticksTilNextEvent = 0;
+	scheduleNow();
 }
 
 void ParamSet::deleteAutomationForParamBasicForSetup(ModelStackWithParamCollection* modelStack, int32_t p) {
@@ -416,8 +334,6 @@ void ParamSet::deleteAllAutomation(Action* action, ModelStackWithParamCollection
 	for (int32_t i = 0; i <= topUintToRepParams; i++) {
 		modelStack->summary->whichParamsAreAutomated[i] = 0;
 	}
-
-	modelStack->summary->resetInterpolationRecord(topUintToRepParams);
 }
 
 /// this is used in arranger view to insert time between automation nodes (shift = <>)
@@ -487,17 +403,6 @@ ModelStackWithAutoParam* ParamSet::getAutoParamFromId(ModelStackWithParamId* mod
 	return modelStack->addAutoParam(&params[modelStack->paramId]);
 }
 
-void ParamSet::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
-
-	ParamCollection::notifyPingpongOccurred(modelStack);
-
-	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreInterpolating);
-
-	params[p].notifyPingpongOccurred();
-
-	FOR_EACH_PARAM_END
-}
-
 // UnpatchedParamSet --------------------------------------------------------------------------------------------
 
 UnpatchedParamSet::UnpatchedParamSet(ParamCollectionSummary* summary) : ParamSet(sizeof(UnpatchedParamSet), summary) {
@@ -529,7 +434,7 @@ Error UnpatchedParamSet::clone(ParamCollection*& result, bool copyAutomation,
 		return Error::INSUFFICIENT_RAM;
 	}
 	if (!copyAutomation) {
-		clone->stripAutomation();
+		clone->stripAutomationKeeping(*this); // each lane keeps what this set plays
 	}
 	else if (reverseDirectionWithLength != 0) {
 		try {
@@ -561,7 +466,7 @@ Error PatchedParamSet::clone(ParamCollection*& result, bool copyAutomation, int3
 		return Error::INSUFFICIENT_RAM;
 	}
 	if (!copyAutomation) {
-		clone->stripAutomation();
+		clone->stripAutomationKeeping(*this); // each lane keeps what this set plays
 	}
 	else if (reverseDirectionWithLength != 0) {
 		try {
@@ -595,7 +500,7 @@ Error ExpressionParamSet::clone(ParamCollection*& result, bool copyAutomation,
 		return Error::INSUFFICIENT_RAM;
 	}
 	if (!copyAutomation) {
-		clone->stripAutomation();
+		clone->stripAutomationKeeping(*this); // each lane keeps what this set plays
 	}
 	else if (reverseDirectionWithLength != 0) {
 		try {
@@ -611,7 +516,11 @@ Error ExpressionParamSet::clone(ParamCollection*& result, bool copyAutomation,
 }
 
 bool UnpatchedParamSet::shouldInterpolateWithFloat(ModelStackWithParamId const* modelStack) {
-	return params::hasParamFlag(getParamKind(), modelStack->paramId, deluge::plugin::ParamFlag::FLOAT_INTERPOLATION);
+	return interpolatesWithFloat(modelStack->paramId);
+}
+
+bool UnpatchedParamSet::interpolatesWithFloat(int32_t key) {
+	return params::hasParamFlag(getParamKind(), key, deluge::plugin::ParamFlag::FloatInterpolation);
 }
 
 bool UnpatchedParamSet::shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) {
@@ -619,11 +528,11 @@ bool UnpatchedParamSet::shouldParamIndicateMiddleValue(ModelStackWithParamId con
 		return deluge::model::stutterRateIndicatesMiddle(
 		    deluge::model::effects_owner_of(modelStack->owner)->effects().stutter, isUIModeActive(UI_MODE_STUTTERING));
 	}
-	return params::hasParamFlag(getParamKind(), modelStack->paramId, deluge::plugin::ParamFlag::MIDDLE_DETENT);
+	return params::hasParamFlag(getParamKind(), modelStack->paramId, deluge::plugin::ParamFlag::MiddleDetent);
 }
 
 bool UnpatchedParamSet::shouldRecordUnautomatedParamChange(ModelStackWithParamId const* modelStack) {
-	return !params::hasParamFlag(getParamKind(), modelStack->paramId, deluge::plugin::ParamFlag::NO_UNDO);
+	return !params::hasParamFlag(getParamKind(), modelStack->paramId, deluge::plugin::ParamFlag::NoUndo);
 }
 
 // PatchedParamSet --------------------------------------------------------------------------------------------
@@ -634,50 +543,8 @@ PatchedParamSet::PatchedParamSet(ParamCollectionSummary* summary) : ParamSet(siz
 	topUintToRepParams = (numParams_ - 1) >> 5;
 }
 
-void PatchedParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                                   bool automationChanged, bool automatedBefore, bool automatedNow) {
-	ParamSet::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-
-	// If the Clip is active (or there isn't one)...
-	if (lane.timeline == nullptr || static_cast<Clip*>(lane.timeline)->isActiveOnOutput()) {
-		int32_t current_value = lane.auto_param->getCurrentValue();
-		if (oldValue != current_value) {
-			(&deluge::model::sound_of(lane.owner))
-			    ->notifyValueChangeViaLPF(lane.param_id, true, lane, oldValue, current_value, false);
-		}
-
-		if (!automatedNow) {
-			if (lane.param_id == params::GLOBAL_REVERB_AMOUNT) {
-				AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
-			}
-		}
-	}
-
-	// Because some patch cables are marked as "unusable" under certain circumstances, see if those circumstances have
-	// changed
-	switch (lane.param_id) {
-	case params::LOCAL_OSC_A_VOLUME:
-	case params::LOCAL_OSC_B_VOLUME:
-	case params::LOCAL_DX7_LEVEL:
-	case params::LOCAL_NOISE_VOLUME:
-	case params::LOCAL_MODULATOR_0_VOLUME:
-	case params::LOCAL_MODULATOR_1_VOLUME:
-	case params::LOCAL_CARRIER_0_FEEDBACK:
-	case params::LOCAL_CARRIER_1_FEEDBACK:
-	case params::LOCAL_MODULATOR_0_FEEDBACK:
-	case params::LOCAL_MODULATOR_1_FEEDBACK:
-		bool containsSomethingNow = lane.auto_param->containsSomething(*deluge::bridge::doc_of(lane), -2147483648);
-		bool containedSomethingBefore = AutoParam::containedSomethingBefore(automatedBefore, oldValue, -2147483648);
-		if (containedSomethingBefore != containsSomethingNow) {
-
-			// Only this ParamManager's patching changes: its param preset value is the one that moved.
-			lane.manager->getPatchCableSet()->setupPatching(deluge::model::sound_of(lane.owner), *lane.manager);
-		}
-	}
-}
-
 bool PatchedParamSet::shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) {
-	return params::hasParamFlag(params::Kind::PATCHED, modelStack->paramId, deluge::plugin::ParamFlag::MIDDLE_DETENT);
+	return params::hasParamFlag(params::Kind::Patched, modelStack->paramId, deluge::plugin::ParamFlag::MiddleDetent);
 }
 
 // ExpressionParamSet --------------------------------------------------------------------------------------------
@@ -692,41 +559,6 @@ ExpressionParamSet::ExpressionParamSet(ParamCollectionSummary* summary, bool for
 	    forDrum ? bendRanges[BEND_RANGE_MAIN] : FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL];
 }
 
-void ExpressionParamSet::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                                      bool automationChanged, bool automatedBefore, bool automatedNow) {
-	ParamSet::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-
-	if (lane.timeline == nullptr) {
-		// Expression lanes live only in a clip's or a note row's params.
-		FREEZE_WITH_ERROR("E476");
-		return;
-	}
-	auto* clip = static_cast<InstrumentClip*>(lane.timeline);
-	if (!clip->isActiveOnOutput()) {
-		return;
-	}
-
-	NoteRow* noteRow = lane.note_row;
-	int32_t current_value = lane.auto_param->getCurrentValue();
-	deluge::model::ExpressionReceiver receiver = deluge::model::expressionReceiverOf(*clip, noteRow);
-	if (receiver.drum != nullptr) {
-		if (oldValue != current_value) {
-			receiver.drum->polyphonicExpressionEventOnChannelOrNote(current_value, lane.param_id, noteRow->y(),
-			                                                        MIDICharacteristic::NOTE);
-		}
-	}
-	else if (receiver.melodic != nullptr
-	         && receiver.melodic->expressionChangeMatters(oldValue, current_value, lane.param_id)) {
-		if (noteRow != nullptr) {
-			receiver.melodic->polyphonicExpressionEventOnChannelOrNote(current_value, lane.param_id, noteRow->y(),
-			                                                           MIDICharacteristic::NOTE);
-		}
-		else {
-			receiver.melodic->monophonicExpressionEvent(current_value, lane.param_id);
-		}
-	}
-}
-
 /// mono expression only - used just for knobs in midi clips currently. If mpe expression ever gets modified to call
 /// this, the expression set needs to be made MPE aware to treat Y_SLIDE_TIMBRE as bipolar
 int32_t ExpressionParamSet::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) {
@@ -735,7 +567,7 @@ int32_t ExpressionParamSet::knobPosToParamValue(int32_t knobPos, ModelStackWithA
 		return ParamSet::knobPosToParamValue(knobPos, modelStack);
 	}
 
-	return deluge::plugin::from_knob(deluge::plugin::MappingKind::UNIPOLAR, knobPos);
+	return deluge::plugin::from_knob(deluge::plugin::MappingKind::Unipolar, knobPos);
 }
 
 /// mono expression only - used just for knobs in midi clips currently. If mpe expression ever gets modified to call
@@ -746,7 +578,7 @@ int32_t ExpressionParamSet::paramValueToKnobPos(int32_t paramValue, ModelStackWi
 		return ParamSet::paramValueToKnobPos(paramValue, modelStack);
 	}
 
-	return deluge::plugin::to_knob(deluge::plugin::MappingKind::UNIPOLAR, paramValue);
+	return deluge::plugin::to_knob(deluge::plugin::MappingKind::Unipolar, paramValue);
 }
 
 bool ExpressionParamSet::writeToFile(Serializer& writer, bool mustWriteOpeningTagEndFirst) {
@@ -760,7 +592,7 @@ void ExpressionParamSet::readFromFile(Deserializer& reader, ParamCollectionSumma
                                       int32_t readAutomationUpToPos) {
 
 	// Read MPE params INTO the DOM store (defaults are zero, so an unwritten store slot
-	// is already correct), then project each engine RT cursor from the store — the DOM holds the authoritative
+	// is already correct), then set the automated bits from the store — the DOM holds the authoritative
 	// current_value, not just the nodes. The <channelPressure> legacy alias is folded into the DOM reader.
 	bindDomStore();
 	deluge::project::DocParamSet* store = domStore();
@@ -798,8 +630,8 @@ void ExpressionParamSet::clearValues(ModelStackWithParamCollection const* modelS
 
 void ExpressionParamSet::cancelAllOverriding() {
 	for (int32_t p = 0; p < kNumExpressionDimensions; p++) {
-		AutoParam* param = &params[p];
-		param->cancelOverriding();
+		// A note's release: where a player plays the row, it lets go there (the lane is retaken at the next step)
+		deluge::players::postPlayed(*this, p, deluge::players::PlayerCommand::Kind::CANCEL_OVERRIDES, 0);
 	}
 }
 
@@ -866,12 +698,45 @@ deluge::project::DocAutoParam* ParamSet::laneToAppendTo(int32_t paramId) {
 	return paramId >= 0 && paramId < numParams_ ? docForParam(paramId) : nullptr;
 }
 
-void ParamSet::forEachLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
+void ParamSet::forEachStoredLane(
+    deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
 	// The lanes the render's lookup finds: the bound store's, or an unbound set's params' own
 	for (int32_t p = 0; p < numParams_; p++) {
 		const deluge::project::DocAutoParam* lane = findDocParamForKey(p);
-		if (lane != nullptr && !lane->nodes.empty()) {
+		if (lane != nullptr) {
 			visit(p, *lane);
 		}
+	}
+}
+
+/// A source's volume crossing silence (its automation appearing or going, or a value written across it): only this
+/// manager's patching changes. Seen for a set a player plays too: a player's report cannot see automation appear.
+void PatchedParamSet::noteSilenceCrossing(const deluge::bridge::LaneTarget& lane,
+                                          const deluge::model::LaneChange& change) {
+	const int32_t oldValue = change.before;
+	const bool automatedBefore = change.automated_before;
+	const bool automatedNow = change.automated_now;
+	switch (lane.param_id) {
+	case params::LOCAL_OSC_A_VOLUME:
+	case params::LOCAL_OSC_B_VOLUME:
+	case params::LOCAL_DX7_LEVEL:
+	case params::LOCAL_NOISE_VOLUME:
+	case params::LOCAL_MODULATOR_0_VOLUME:
+	case params::LOCAL_MODULATOR_1_VOLUME:
+	case params::LOCAL_CARRIER_0_FEEDBACK:
+	case params::LOCAL_CARRIER_1_FEEDBACK:
+	case params::LOCAL_MODULATOR_0_FEEDBACK:
+	case params::LOCAL_MODULATOR_1_FEEDBACK: {
+		constexpr auto kSilent = static_cast<uint32_t>(std::numeric_limits<int32_t>::min());
+		const bool containsSomethingNow =
+		    automatedNow || static_cast<uint32_t>(change.after) != kSilent /* the value the change leaves */;
+		const bool containedSomethingBefore = AutoParam::containedSomethingBefore(automatedBefore, oldValue, kSilent);
+		if (containedSomethingBefore != containsSomethingNow) {
+			lane.manager->getPatchCableSet()->setupPatching(deluge::model::sound_of(lane.owner), *lane.manager);
+		}
+		break;
+	}
+	default:
+		break;
 	}
 }

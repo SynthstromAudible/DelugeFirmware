@@ -78,7 +78,7 @@ deluge::synth::ReleaseInfo Sound::prepareVoiceRelease(SoundVoice& voice, ParamMa
 void Sound::voiceReleased() {
 	for (int32_t s = 0; s < kNumSources; s++) {
 		SourceResources* source = &sourceResources[s];
-		if (oscType(s) == OscType::SAMPLE) {
+		if (oscType(s) == OscType::Sample) {
 			source->invertReversed = false; // Reset temporary flag back to normal
 		}
 	}
@@ -101,7 +101,7 @@ void Sound::dumpVoiceSources(const SoundVoice& voice, const deluge::synth::matri
 			    .part = static_cast<uint8_t>(u),
 			    .source = static_cast<uint8_t>(s),
 			    .active = slot.active,
-			    .cache = config.sources[s].osc_type == OscType::SAMPLE
+			    .cache = config.sources[s].osc_type == OscType::Sample
 			             && voice.kernel.pitch_mod_disallows_cache(controlBlock, cfg, s),
 			    .phase_increment = slot.phase_increment_stored_value.raw(), // the dump records the word
 			};
@@ -121,18 +121,18 @@ deluge::synth::VoiceBlock Sound::voiceBlock(const SoundVoice& voice) const {
 	for (int32_t s = 0; s < kNumSources; s++) {
 		AudioFileHolder* holder = voice.part.guides[s].audioFileHolder;
 		const OscType type = oscType(s);
-		if (type == OscType::WAVETABLE && holder != nullptr) {
+		if (type == OscType::Wavetable && holder != nullptr) {
 			block.wave_tables[s] = static_cast<WaveTable*>(holder->audioFile)->view();
 		}
 		// A sample with a loop end obeys it until the note-off, so it cannot run out before then
 		block.sample_can_auto_release[s] =
-		    type == OscType::SAMPLE && holder != nullptr
+		    type == OscType::Sample && holder != nullptr
 		    && !(static_cast<SampleHolderForVoice*>(holder)->loopEndPos && !voice.part.guides[s].noteOffReceived);
 		block.source_in_stereo[s] =
 		    SourceResources::renderInStereo(type, synth_.config().voicing.unison_spread,
 		                                    synth_.config().voicing.unison.count, static_cast<SampleHolder*>(holder));
 	}
-	block.dx7_in_stereo = SourceResources::renderInStereo(OscType::DX7, synth_.config().voicing.unison_spread,
+	block.dx7_in_stereo = SourceResources::renderInStereo(OscType::Dx7, synth_.config().voicing.unison_spread,
 	                                                      synth_.config().voicing.unison.count, nullptr);
 	return block;
 }
@@ -186,9 +186,7 @@ bool Sound::voiceSampleZoneChanged(SoundVoice& voice, ModelStackWithSoundFlags& 
 	}
 
 	// If none of this source still active, and no noise, see if the other source still has any...
-	if (!anyStillActive
-	    && !paramManager->getPatchedParamSet()->params[params::LOCAL_NOISE_VOLUME].containsSomething(
-	        paramManager->getPatchedParamSet()->playedLane(params::LOCAL_NOISE_VOLUME), -2147483648)) {
+	if (!anyStillActive && !reads(deluge::players::ManagerReads{*paramManager}).can_sound(params::LOCAL_NOISE_VOLUME)) {
 
 		s = 1 - s;
 
@@ -260,7 +258,7 @@ deluge::synth::NoteSetup SoundVoiceHost::prepare(SoundVoice& voice, Context mode
 	// The samples' ports play this note's source through this voice's guides
 	const deluge::synth::SoundConfig& config = sound->config();
 	for (int32_t s = 0; s < kNumSources; s++) {
-		if (sound->playsSlots() && sound->oscType(s) == OscType::SAMPLE && voice.part.guides[s].audioFileHolder) {
+		if (sound->playsSlots() && sound->oscType(s) == OscType::Sample && voice.part.guides[s].audioFileHolder) {
 			for (int32_t u = 0; u < config.voicing.unison.count; u++) {
 				voice.part.ports(u, s).sample.bind(&config.sources[s], &voice.part.guides[s]);
 			}
@@ -284,7 +282,7 @@ uint32_t SoundVoiceHost::cycles() {
 
 void SoundVoiceHost::note_started(SoundVoice& voice) const {
 	deluge::param_dump::note_on(sound, &voice);
-	deluge::param_dump::plane(GLOBALITY_LOCAL, sound, &voice, voice.kernel.param_final_values());
+	deluge::param_dump::plane(GlobalityLocal, sound, &voice, voice.kernel.param_final_values());
 }
 
 SoundVoiceHost::Noise& SoundVoiceHost::noise() {
@@ -320,7 +318,7 @@ uint32_t SoundVoiceHost::sources_changed() const {
 void SoundVoiceHost::voice_rendered(SoundVoice& voice, const deluge::synth::matrix::MatrixBlock& controlBlock,
                                     const deluge::synth::SoundConfig& config,
                                     const deluge::synth::BlockValues& values) const {
-	deluge::param_dump::plane(GLOBALITY_LOCAL, sound, &voice, voice.kernel.param_final_values());
+	deluge::param_dump::plane(GlobalityLocal, sound, &voice, voice.kernel.param_final_values());
 	sound->dumpVoiceSources(voice, controlBlock, config, values);
 }
 

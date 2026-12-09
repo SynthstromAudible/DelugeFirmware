@@ -1,0 +1,20 @@
+# The house shape for every library outside the legacy tree (docs/dev/code_layout_north_star.md, principle 3 and
+# rule 10). It inherits the repo root's .clang-tidy and adds the checks principle 3 names that a tool can see; the
+# shape gate (scripts/check_shape.py) counts those per file on a baseline that only falls.
+#
+# Names: types CamelCase; enumerators CamelCase (SceneKind::Popup); functions, variables, parameters and members
+# lower_case; private members end in _; every constexpr and static const object kCamelCase; traits, concepts and _v
+# variable templates as the standard library spells them; namespaces lower_case; macros UPPER_CASE, and rare.
+#
+# clang-tidy's CamelCase is `^[A-Z][a-zA-Z0-9]*$`, which a one-word ALL-CAPS enumerator (CONTINUE) matches; the shape
+# gate's house check (scripts/enumerator_case.py) counts those.
+#
+# src/deluge/.clang-tidy turns this back off: the legacy tree is rewritten on the way out, not linted to the shape.
+InheritParentConfig: true
+Checks: >
+  modernize-avoid-c-arrays,
+  cppcoreguidelines-avoid-non-const-global-variables,
+  cppcoreguidelines-macro-usage,
+  cppcoreguidelines-use-enum-class
+CheckOptions:
+  - { key: readability-identifier-naming.EnumConstantCase, value: CamelCase }

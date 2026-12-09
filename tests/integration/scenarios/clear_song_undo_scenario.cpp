@@ -24,6 +24,7 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "model/project_bridge/param_held.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
@@ -177,14 +178,14 @@ bool writeSampleSynthPreset(const char* path, const char* samplePath) {
 	}
 	auto* synth = static_cast<SoundInstrument*>(instrument);
 	synth->setupAsBlankSynth(&paramManager, false);
-	deluge::test::setOscType(*synth, 0, OscType::SAMPLE);
+	deluge::test::setOscType(*synth, 0, OscType::Sample);
 	AudioFileHolder* holder = firstHolder(*synth, 0);
 	if (holder == nullptr) {
 		return false;
 	}
 	holder->filePath = samplePath;
 	deluge::edits::recordRanges(*synth, 0); // the set-up synth plays its state, which the save writes
-	currentSong->live.param_backup.backUp(*instrument, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*instrument, nullptr, &paramManager, true);
 	Error error = StorageManager::createXMLFile(path, smSerializer, /*mayOverwrite=*/true, /*displayErrors=*/false);
 	if (error != Error::NONE) {
 		return false;

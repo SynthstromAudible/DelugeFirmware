@@ -85,10 +85,8 @@ LaneTiming lane_timing(const LaneTarget& lane) {
 	return timing;
 }
 
-void notify_modified(const ::ModelStackWithAutoParam& stack, int32_t oldValue, bool automationChanged,
-                     bool automatedBefore, bool automatedNow) {
-	stack.paramCollection->notifyParamModifiedInSomeWay(target_of(stack, std::nullopt), oldValue, automationChanged,
-	                                                    automatedBefore, automatedNow);
+void notify_modified(const ::ModelStackWithAutoParam& stack, const model::LaneChange& change) {
+	stack.paramCollection->notifyParamModifiedInSomeWay(target_of(stack, std::nullopt), change);
 }
 
 } // namespace deluge::bridge

@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
+#include "model/lane_changes.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
@@ -29,6 +30,9 @@
 #include "modulation/params/param_manager.h"
 #include "playback/move_section.h"
 #include "plugin/types/param_mapping.h"
+#include "processing/players/binding.h"
+#include "processing/players/played_set.h"
+#include "processing/players/player_commands.h"
 #include "project/param_edit.h"
 #include <algorithm>
 #include <vector>
@@ -40,19 +44,17 @@ std::atomic<uint32_t> g_nextSerial{1};
 
 ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* summary)
     : objectSize(newObjectSize), serial_(g_nextSerial.fetch_add(1, std::memory_order_relaxed)) {
-	for (int32_t i = 0; i < kMaxNumUnsignedIntegerstoRepAllParams; i++) { // Just do both even if we're only using one.
+	for (int32_t i = 0; i < kMaxNumUnsignedIntegerstoRepAllParams; i++) {
 		summary->whichParamsAreAutomated[i] = 0;
-	}
-
-	for (int32_t i = 0; i < kMaxNumUnsignedIntegerstoRepAllParams; i++) { // Just do both even if we're only using one.
-		summary->whichParamsAreInterpolating[i] = 0;
 	}
 	deluge::modulation::LanePublication::made(*this);
 }
 
 ParamCollection::ParamCollection(const ParamCollection& other)
-    : objectSize(other.objectSize), ticksTilNextEvent(other.ticksTilNextEvent),
-      serial_(g_nextSerial.fetch_add(1, std::memory_order_relaxed)) {
+    : objectSize(other.objectSize), serial_(g_nextSerial.fetch_add(1, std::memory_order_relaxed)),
+      positioned_(other.positioned()), lastPlayedPos_(other.lastPlayedPos_), lastPlayedLength_(other.lastPlayedLength_),
+      lastPlayedReversed_(other.lastPlayedReversed_) {
+	// A copy shows its lanes where its source was last played or positioned, as the source does
 	deluge::modulation::LanePublication::made(*this);
 }
 
@@ -69,6 +71,19 @@ deluge::project::LaneView ParamCollection::playedLane(int32_t paramId) {
 	deluge::modulation::noteRenderModelRead(); // in record mode, or a collection not yet published
 	const deluge::project::DocAutoParam* lane = findDocParamForKey(paramId);
 	return (lane != nullptr) ? deluge::project::LaneView::of(*lane) : deluge::project::LaneView{};
+}
+
+void ParamCollection::forEachLane(
+    deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
+	forEachStoredLane([&](int32_t key, const deluge::project::DocAutoParam& lane) {
+		if (!lane.nodes.empty()) {
+			visit(key, lane);
+		}
+	});
+}
+
+void ParamCollection::forEachBase(deluge::base::function_ref<void(int32_t key, int32_t base)> visit) {
+	forEachStoredLane([&](int32_t key, const deluge::project::DocAutoParam& lane) { visit(key, lane.current_value); });
 }
 
 void ParamCollection::forEachLaneAppended(
@@ -102,31 +117,9 @@ ParamCollection::~ParamCollection() {
 	deluge::modulation::LanePublication::gone(*this);
 }
 
-void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                                   bool automationChanged, bool automatedBefore, bool automatedNow) {
-
-	bool currentValueChanged = (oldValue != lane.auto_param->getCurrentValue());
-	if (currentValueChanged || automationChanged) {
-		lane.manager->notifyParamModifiedInSomeWay(lane, currentValueChanged, automationChanged, automatedNow);
-	}
-
-	if (automationChanged && automatedNow) {
-		ticksTilNextEvent = 0;
-	}
-
-	// The interaction tier's writes only: a render writer (automation playback) never lifts a delay from OFF, and an
-	// Edit made from the render would allocate there. The host renders on a thread its audio-context check does not
-	// see, so the render block is checked too.
-	if (!deluge_in_audio_context() && !deluge::memory::inRenderBlock()) {
-		// A playhead move holds the render off, and the delay's reaction may grow its reserve or log an Edit: it runs
-		// once the move's section ends.
-		if (deluge::playback::MoveEffects::collecting()
-		    && deluge::model::delayParamRole(lane) != deluge::model::DelayParamRole::NONE
-		    && deluge::playback::MoveEffects::defer({lane, oldValue, automatedBefore})) {
-			return;
-		}
-		deluge::model::onDelayParamModified(lane, oldValue, automatedBefore);
-	}
+void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane,
+                                                   const deluge::model::LaneChange& change) {
+	deluge::model::onLaneChanged(lane, change);
 }
 
 bool ParamCollection::mayParamInterpolate(int32_t paramId) {
@@ -134,17 +127,26 @@ bool ParamCollection::mayParamInterpolate(int32_t paramId) {
 }
 
 int32_t ParamCollection::paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) {
-	return deluge::plugin::to_knob(deluge::plugin::MappingKind::STANDARD, paramValue);
+	return deluge::plugin::to_knob(deluge::plugin::MappingKind::Standard, paramValue);
 }
 
 int32_t ParamCollection::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) {
-	return deluge::plugin::from_knob(deluge::plugin::MappingKind::STANDARD, knobPos);
+	return deluge::plugin::from_knob(deluge::plugin::MappingKind::Standard, knobPos);
+}
+
+void ParamCollection::scheduleNow() {
+	if (binding_ != nullptr) {
+		binding_->schedule_now(*this);
+	}
 }
 
 void ParamCollection::setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) {
-	ticksTilNextEvent = 0;
+	scheduleNow();
 }
 
 void ParamCollection::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
-	ticksTilNextEvent = 0;
+	scheduleNow();
+	if (binding_ != nullptr) {
+		binding_->pingponged(*this);
+	}
 }

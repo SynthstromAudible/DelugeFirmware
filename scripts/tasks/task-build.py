@@ -28,6 +28,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+import build_identity
 import sdram_pack
 import util
 import zero_sections
@@ -38,6 +39,7 @@ CPP_TARGETS = [
     "eyalroz_printf",
     "deluge_dsp_fixed",
     "deluge_dsp_float",
+    "deluge_instruments_float",
     "deluge_synth",
     "deluge_base",
     "deluge_serialization",
@@ -47,7 +49,6 @@ CPP_TARGETS = [
     "deluge_instruments_classic",
     "deluge_effects",
     "deluge_host_chains",
-    "deluge_midi",
     "deluge_ui_gfx_oled",
     "deluge_ui_gfx_grid",
     "deluge_ui_widgets_core",
@@ -184,7 +185,6 @@ def device_cxx_env(root: Path, config: str) -> dict[str, str]:
         "-mfloat-abi=hard",
         "-mthumb",
         "-mlittle-endian",
-        "-funsafe-math-optimizations",
         "-stdlib=libstdc++",
         f"--sysroot={sysroot}",
         f"--gcc-toolchain={gcc}",
@@ -327,6 +327,7 @@ def stage_artifacts(root: Path, config: str) -> int:
             str(root / "tools/check_placement.py"),
             str(elf),
             *(f"--{k}={v}" for k, v in tools.items()),
+            *(["--bench-image"] if bench_tree(root / BUILD_DIR) else []),
         ],
         check=False,
     )
@@ -365,6 +366,24 @@ def stage_artifacts(root: Path, config: str) -> int:
 
     print(f"Staged {elf.relative_to(root)} (+ .bin/.hex/.nmdump)")
     return 0
+
+
+def bench_tree(build_dir: Path) -> bool:
+    """Whether the C++ tree at @p build_dir was configured with DELUGE_DSP_BENCH: its image runs the bench at boot and
+    starts no app tier (the device crate reads the same cache entry for `cfg(dsp_bench)`)."""
+    cache = build_dir / "CMakeCache.txt"
+    if not cache.is_file():
+        return False
+    for line in cache.read_text().splitlines():
+        if line.startswith("DELUGE_DSP_BENCH:"):
+            return line.split("=", 1)[-1].strip().upper() in {
+                "1",
+                "ON",
+                "YES",
+                "TRUE",
+                "Y",
+            }
+    return False
 
 
 def check_tree_is_clang(build_dir: str) -> int:
@@ -490,7 +509,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         # crates) for the device target too, not only the BSP.
         cargo_args += ["--", "-D", "warnings"]
 
-    env = {**os.environ, **device_cxx_env(root, config)}
+    # The commit and dirty flag, rewritten only when they change, so a build with nothing changed stays fresh.
+    env = {
+        **os.environ,
+        **device_cxx_env(root, config),
+        **build_identity.identity_env(root, root / "build"),
+    }
     result = subprocess.run(cargo_args, cwd=root, env=env, check=False).returncode
     if result != 0 or args.clippy:
         return result

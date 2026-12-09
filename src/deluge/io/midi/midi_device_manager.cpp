@@ -41,6 +41,7 @@
 #include "util/sound_menu_open.h"
 #include <algorithm>
 #include <new>
+#include <string_view>
 #include <strings.h>
 
 #pragma GCC diagnostic push
@@ -294,8 +295,9 @@ extern "C" void hostedDeviceConfigured(int32_t ip, int32_t midiDeviceNum) {
 	// App policy, from the device's name. (The transport's own per-slot state —
 	// sequence bit, counters, connected flag — is reset below the boundary, from
 	// the HAL enumeration path.)
-	connectedDevice->canHaveMIDISent = (bool)strcmp(device->name.c_str(), "Synthstrom MIDI Foot Controller");
-	connectedDevice->canHaveMIDISent = (bool)strcmp(device->name.c_str(), "LUMI Keys BLOCK");
+	// Neither the Foot Controller nor the LUMI Keys BLOCK is sent MIDI.
+	const std::string_view name{device->name.c_str()};
+	connectedDevice->canHaveMIDISent = name != "Synthstrom MIDI Foot Controller" && name != "LUMI Keys BLOCK";
 
 	device->connectedNow(midiDeviceNum);
 	recountSmallestMPEZones(); // Must be called after setting device->connectionFlags

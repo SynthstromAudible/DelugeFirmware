@@ -9,8 +9,8 @@ using deluge::plugin::InterpolationMode;
 // clang-format off
 describe interpolation_mode("InterpolationMode", $ {
 	it("keeps the values records and songs store", _ {
-		expect(std::to_underlying(InterpolationMode::LINEAR)).to_equal(0);
-		expect(std::to_underlying(InterpolationMode::SMOOTH)).to_equal(1);
+		expect(std::to_underlying(InterpolationMode::Linear)).to_equal(0);
+		expect(std::to_underlying(InterpolationMode::Smooth)).to_equal(1);
 	});
 });
 

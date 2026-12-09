@@ -99,7 +99,11 @@ public:
 	/// @brief The arp's set alone (a MIDI or gate kit row's): it does not count as a main collection.
 	Error setupArpOnly(deluge::arp::Owner arp);
 
-	void stealParamCollectionsFrom(ParamManager* other, bool stealExpressionParams = false);
+	/// @brief Take the collections of @p made, a manager made for this one (a default, a preset's), emptying it. This
+	/// manager keeps its own expression set if it has one, else takes @p made's.
+	void receive(ParamManager& made);
+	/// @brief receive(), leaving @p made's expression set with it.
+	void receiveMains(ParamManager& made);
 	Error cloneParamCollectionsFrom(ParamManager const* other, bool copyAutomation, bool cloneExpressionParams = false,
 	                                int32_t reverseDirectionWithLength = 0);
 	/// @brief Reverse all collections' automation in place.
@@ -221,6 +225,10 @@ private:
 		other.expressionParamSetOffset = 0;
 		other.arpParamSetOffset = kNoArpSlot;
 	}
+
+private:
+	/// @brief receive()'s and receiveMains()' body.
+	void takeFrom(ParamManager* other, bool stealExpressionParams);
 };
 
 class ParamManagerForTimeline final : public ParamManager { // I want to rename this one to "with automation"
@@ -229,17 +237,16 @@ public:
 	ParamManagerForTimeline(ParamManagerForTimeline&&) noexcept = default;
 	ParamManagerForTimeline& operator=(ParamManagerForTimeline&&) noexcept = default;
 
-	void tickSamples(int32_t numSamples, ModelStackWithThreeMainThings* modelStack);
 	void setPlayPos(uint32_t pos, ModelStackWithThreeMainThings* modelStack, bool reversed);
 	void expectNoFurtherTicks(ModelStackWithThreeMainThings* modelStack);
+	/// @brief Cut the countdown to its next event short, and the countdowns of the players playing its sets.
+	void scheduleNow();
 	void grabValuesFromPos(uint32_t pos, ModelStackWithThreeMainThings* modelStack);
 	void generateRepeats(ModelStackWithThreeMainThings* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong);
 	void trimToLength(uint32_t newLength, ModelStackWithThreeMainThings* modelStack, Action* action,
 	                  bool maySetupPatching = true);
 
-	void processCurrentPos(ModelStackWithThreeMainThings* modelStack, int32_t ticksSinceLast, bool reversed,
-	                       bool didPingpong = false, bool mayInterpolate = true);
 	void expectEvent(TimelineCounter* timeline);
 
 	void shiftHorizontally(ModelStackWithThreeMainThings* modelStack, int32_t amount, int32_t effectiveLength);
@@ -250,6 +257,9 @@ public:
 	void notifyPingpongOccurred(ModelStackWithThreeMainThings* modelStack);
 	void ensureSomeParamCollections(); // Freezes if empty - the DEFINITELY_SOME loops require at least one
 	bool mightContainAutomation();
+	/// @brief A value played from these params changed: the view hears of it (a player's reactions, which may not
+	///        include the UI themselves).
+	void tellViewPlayedValueChanged();
 
 	ParamManagerForTimeline* toForTimeline() override;
 

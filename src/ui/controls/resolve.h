@@ -52,11 +52,11 @@ struct SelectPage {
 
 /// @brief A press the host carries out itself: no param of the owner names it.
 enum class HostCommand : uint8_t {
-	STUTTER_BEGIN,      ///< a stutter knob went down
-	STUTTER_END,        ///< a stutter knob came up
-	MIDI_CC_SELECT_ON,  ///< a MIDI knob went down: the select encoder picks its CC
-	MIDI_CC_SELECT_OFF, ///< a MIDI knob came up
-	REVERB_PRESET,      ///< the song's next reverb preset
+	StutterBegin,    ///< a stutter knob went down
+	StutterEnd,      ///< a stutter knob came up
+	MidiCcSelectOn,  ///< a MIDI knob went down: the select encoder picks its CC
+	MidiCcSelectOff, ///< a MIDI knob came up
+	ReverbPreset,    ///< the song's next reverb preset
 };
 
 /// @brief What a turn or a press does: nothing, a param write, a setting step, another page, or a host command.

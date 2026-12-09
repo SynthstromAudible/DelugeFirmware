@@ -34,10 +34,10 @@ struct Kind {
 	int32_t (*menu)(int32_t);
 };
 constexpr Kind kKinds[] = {
-    {"STANDARD", MappingKind::STANDARD, ref::standard_to_knob, ref::standard_to_menu},
-    {"UNIPOLAR", MappingKind::UNIPOLAR, ref::unipolar_to_knob, ref::half_to_menu},
-    {"PAN", MappingKind::PAN, ref::standard_to_knob, ref::pan_to_menu},
-    {"CABLE_DEPTH", MappingKind::CABLE_DEPTH, ref::cable_to_knob, ref::cable_to_menu},
+    {"STANDARD", MappingKind::Standard, ref::standard_to_knob, ref::standard_to_menu},
+    {"UNIPOLAR", MappingKind::Unipolar, ref::unipolar_to_knob, ref::half_to_menu},
+    {"PAN", MappingKind::Pan, ref::standard_to_knob, ref::pan_to_menu},
+    {"CABLE_DEPTH", MappingKind::CableDepth, ref::cable_to_knob, ref::cable_to_menu},
 };
 } // namespace
 

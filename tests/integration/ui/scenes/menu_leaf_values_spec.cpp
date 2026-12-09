@@ -414,8 +414,8 @@ describe leaf_turns("scenes::menu full-screen turn rules", $ {
 		Rig r;
 		deluge::ui::scenes::bind::CableList cables;
 		for (const PatchSource source :
-		     {PatchSource::LFO_GLOBAL_1, PatchSource::LFO_LOCAL_1, PatchSource::ENVELOPE_0, PatchSource::ENVELOPE_1,
-		      PatchSource::VELOCITY, PatchSource::NOTE, PatchSource::RANDOM}) {
+		     {PatchSource::LfoGlobal1, PatchSource::LfoLocal1, PatchSource::Envelope0, PatchSource::Envelope1,
+		      PatchSource::Velocity, PatchSource::Note, PatchSource::Random}) {
 			cables.items[cables.count++].depth =
 			    deluge::bridge::cable_depth(source, deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_LPF_FREQ));
 		}

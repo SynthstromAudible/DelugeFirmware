@@ -14,4 +14,5 @@ deluge_specs_driver(app_specs TREES host
     ${DELUGE_REPO_ROOT}/src/deluge/playback/clock_output_scheduler.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/util/lookuptables/preset_tables.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/storage/DX7Cartridge.cpp
+    ${DELUGE_REPO_ROOT}/src/deluge/util/colour_seed.cpp
   LIBRARIES deluge_spec deluge_midi deluge_music deluge_project)

@@ -72,7 +72,7 @@ at language seams). That unlocks per-component language choice, CLAP, fault isol
 | P3a to c | Effect components: filters, compressor, sidechain, delay, mod FX, granular, stutter | Done |
 | P3d | Host-chain flip, UI on addresses, param tables, delete MCA/GE | 1b done; 1c done (MCA/GE deleted); 1d done (per-effect param tables) |
 | P4 | Clip player (live input is one mode) | Not started |
-| P5 | Topology + reconciler: track = chain, kit = a `Kit` of `KitRow`s, clip-scoped values, one mapping table | Step 1 records done |
+| P5 | Topology + reconciler: track = chain, kit = a `Kit` of `KitRow`s, clip-scoped values, one mapping table | P5-0 to P5-3 done; P5-4 (param state) in progress: a1 done (the param backup retired); then a2 (the lane player), b (offsets), c (Track Link, Reset), d (P5-3's handed-on items); P5-5 (track list) last |
 | P6 | Interface | Read half begun: `ui/scenes/bind` readers (P3d-1c step 2); see the UI read interface below |
 
 ### P3d-1c execution tree
@@ -266,12 +266,18 @@ budget.
 | 3 | The Deluge synth's state (`instruments::classic::SoundState`, named `DelugeSynth::State` at the split; the state L3 serializes): one state composed of its components' states, one derived render config in place of `SoundSnapshot` and `VoiceConfig`'s settings, a per-block pack, the loaded resources, and one apply path. Five plans, merged: A (query surface), B (config and apply), C (per-block pack), D (resources), E (the composed state, its recorded answers, the routing on the host, the names) | 1b-i |
 | 4 | Part 1, voice ownership (done): the Deluge synth owns its voices. `instruments::classic::VoicePool` (`src/instruments/classic/voice_pool.h`) is the only code that edits a sound's voice list: note on and off with their steals and fall-backs, the render loop, and the culls the host's budget asks for; `DelugeSynth::Instance` holds a sound's derived config and its pool, and `DelugeSynth::begin_block` makes each block's values from `synth::HostBlock` and `instruments::classic::SoundBlockFacts`. The app keeps the cull policy (the voice budget) and implements the pool's host (`SoundVoiceHost`). Part 2 (done): an engine registry in place of the note-on `OscType` dispatch, and the DX7 a sound-level engine only, the synth mode DX7, always on (no community feature); a DX7 on one oscillator slot mixed with another oscillator is dropped, a known breaking change the upgrader converts (D4), and the DX7's UI is the mode's (DIFFERENCES D201–D205). Engine stacking (several engine instances per sound, as layers) is the open idea after it | 3 |
 | 5 | Layout arc 2 (every library directly under `src/`), then the CLAP alignment arc (vendor the headers, `plugin` on CLAP's types; TODO.md) | can run beside 2 to 4 |
-| 6 | Params D (PARAM_MOD, display names, CLAP's double values) and the L3 adapter: a C-ABI `process()`, the reverb send as a second output, the instrument exporting a `clap_plugin`; stutter decided (the synth carries it, or the host stutters after the compressor) | 1 to 5 |
+| 6 | Params D (PARAM_MOD, display names, CLAP's double values) and the L3 adapter: a C-ABI `process()`, the reverb a return bus the song owns (a send is a level on a track's channel; this replaced the reverb send as a second output, 2026-12-04), the instrument exporting a `clap_plugin`; stutter decided (the synth carries it, or the host stutters after the compressor) | 1 to 5 |
 
 ### Track B: the float instrument
 
-1. The voice pool: banks per sound, stage-major render, and a part-level configure (a whole-chain reconfigure costs
-   about 2,700 cycles per lane per block).
+1. The voice pool: banks per sound, a fused bank render (block-only stages whole, then the steppable rest per sample, the mix inside it: F2a), and a part-level configure (a whole-chain reconfigure costs
+   about 2,700 cycles per lane per block). P1 done on `feat/float-voice-pool` (unmerged, stacked on
+   `feat/float-warp-w0`): `fp::VoicePool`, the stage contract and adaptive Mono / Poly2 / Poly4 banks, proven against
+   a fake chain. P2 done: the float voice slice's voice as pool stages, the `float_pool` bench and its bank cost table
+   (on the census's mix of part counts the adaptive banks cost 31 % less than Poly4 banks only). P3, the host side,
+   next. The warp engine's W1 is done on the same branch: its voice source as a pool stage, benched (a Poly4 bank of
+   the warp voice costs 8.5× the BLEP voice's). W2 (params, `WarpControls`, the save record, the settings crossfade,
+   goldens) waits on the float instrument's param and matrix rules.
 2. Ladder oversampling: Kate's call (aliasing measured at −26 to −27 dB at resonance 3.5).
 3. Its rule set: the uniform matrix rules parked on `window/matrix` (Tasks 3 to 5), and a float matrix evaluator.
 4. The instrument itself, built against the L3 interface from the start **(proposed)**: two different instruments
@@ -302,7 +308,8 @@ until the legacy menus are gone; they are deleted, so the model deletions are un
 | Lane | 1 Ship the UI | 2 Retire legacy | 3 Topology, clips | 4 Long term |
 | --- | --- | --- | --- | --- |
 | UI shell | Done: 3b blockers, 3c flip, R1 read ratchet; flash-test 3a | Done: 3d legacy menus deleted, oracle specs frozen; R2 reads behind `bind` | Root-view program (small UIs, the big views with P5, then the shell as root and `ShellHostUI` deleted); kit rows and mapping-table UI; R3 readers on P5 ids | P6 interface (R4) |
-| Model | ModelStack plan, inventory of readers (shared with R1) | Delete MCA/GE, P3d-1d, stack out of param and undo paths | P5 topology + reconciler, stack out of clip and sequencer | ModelStack deleted |
+| Model | ModelStack plan, inventory of readers (shared with R1) | Delete MCA/GE, P3d-1d, stack out of param and undo paths | P5 topology + reconciler, stack out of clip and sequencer | Allocation-free render | 4 | P5-5's exit (structural); the resource families below (not P5) | (proposed) See "The allocation-free render" below |
+| ModelStack deleted |
 | Synth | Done: FM/DX7, wavetable, reverb, voice lift, M3 matrix | Track A 1 to 2 (MCA/GE, C4, C5a and C5b done; D7, C2, C5c and C5d; C3 with P5); Track B voice pool | Track A 3 and 4 done (the synth's state, voice ownership, the engine registry and the DX7 as a sound-level engine); Track A 5 (layout and CLAP arcs), engine stacking; SampleSource and P4 clip player; float instrument | Track A 6: L3 adapter, both instruments behind it; external `.clap` hosting |
 | Platform, storage | Device flash-tests, USB-MIDI fix push, live-bug triage | Tier B sync callers, tier D comments, FS-lock queue wait | Allocator redesign, libdeluge hard wall | Supervisor + MMU, warm restart |
 | Release, features | UI branch into `next`, nightly with both corpora | `next` to `main` PR, port #5049 follow-ups | Merge each phase, merge `main` into `next` often | Faster-than-real-time export |
@@ -326,14 +333,33 @@ until the legacy menus are gone; they are deleted, so the model deletions are un
 | Legacy menus (SoundEditor, menu_item) | 2 | 3b closed, 3a flash-tested, oracle specs frozen | Deleted |
 | `ModControllableAudio`, `GlobalEffectable` | 2 | Legacy menus gone | Deleted |
 | ModelStack stage 1: params by address | 2 | MCA/GE gone; automation recording, the notify chain and AutoParam projection re-keyed; `Consequence::revert` keeps its stack until the new undo | S1a done: a param address resolves to a `bridge::LaneTarget` with a typed owner; the param Edits, param undo, the projections and lane swaps, and the model's cable owner reads use it; owners have their ids from adoption. S1b done: the stack's owner slot is a typed `model::LaneOwner` and `ModControllable` is deleted. S1c done: the notify chain (every `notifyParamModifiedInSomeWay`, the clip's `expectEvent`, the sound's smoothing, the delay's hook and its deferred notify) reads a `LaneTarget` on either tier, and `no-new-model-stack-in-params` counts the stack names left under `modulation/`. S1d done: recording takes a `LaneTarget` on both tiers; a recorded write names its working copy by a slot handle with a generation, so the render resolves no address (`paramStackOnRender` is gone); the clip's timing for a write comes from `bridge::lane_timing`. Stage 1 is complete but for undo's API, which waits for the new undo |
-| ModelStack stage 2: clip, note-row, sequencer chain on ids | 3 | P5 topology and reconciler | kit-row addressing done (P5-2d: row bridge, kit by lane, `note-row-stacks` ratchet); note editing and clip launch (P5-3), lane timing (P5-4) left |
+| ModelStack stage 2: clip, note-row, sequencer chain on ids | 3 | P5 topology and reconciler | kit-row addressing done (P5-2d: row bridge, kit by lane, `note-row-stacks` ratchet); note editing and clip launch (P5-3) done; P5-4a1: no manager moves between owners (the param backup and steals gone); lane timing (P5-4a2, the lane player) left |
 | Scenes' direct runtime reads (54 files) | 2 | 3d (done); R1 ratchet (done) | Readers exist for settings, slots and chains; (proposed) |
 | `ShellHostUI`, the legacy UI hosting the shell | 3 | R2; P5 topology for the big views | The root-view program |
 | ModelStack deleted | 4 | P6; the wave-1 inventory shows no readers left | (proposed) |
-| Patch cable data | Done | n/a | In instrument state, per slot and clip (P2c) |
+| Patch cable data | Done | n/a | Per clip in the model beside the depth lanes (`DocParamManager::cables`, P5-4a1) |
 | Patch cable runtime (Patcher to a replacement mod matrix) | Done | n/a | M3: the q31 matrix program and evaluator, bit-exact (abd530faa) |
 | `OscType` switch to persistent per-voice engines | 3 | Track A step 3; bit-exact, since the q31 sound is frozen **(proposed)** | `renderOsc` deleted; VA and wavetable engines persist per voice-source; the note-on `OscType` dispatch remains until Track A step 4 part 2 |
 | `Voice`, `Sound::render` to `synth::Voice` | Done | n/a | Slices a to f done; the kernel is `deluge::synth::Voice`, held by `SoundVoice` |
+
+### The allocation-free render
+
+The render never allocates: `RP-ALLOC` (golden-synth's render-allocation count, reported but not gated today) becomes
+a gate at 0, and the render-thread allocator guard becomes a hard trap. Two groups of work stand before it; they touch
+different code and can run in parallel.
+
+1. **Structural (P5).** The render stops making or reshaping model objects: an instrument take's clip staged, not
+   cloned on the render ("the render stages, never makes"); linear recording's start at a count-in's end handed to the
+   interaction tier (`TODO.md`); the render's model writes (P5-4d); param state as published per-(instance, clip) sets
+   the lane player swaps by pointer, allocated on the interaction tier (P5-4a2); the render walking only the published
+   topology snapshot, its fallback lists gone (P5-5).
+2. **Resources and DSP (not P5)** (`docs/dev/rt_allocation_audit.md`, `TODO.md`): sample cluster slots on the render
+   (the slab pool); `ObjectPool` misses for voices, voice samples and stretchers; the 62 golden cases that allocate
+   (the pitch shifter's histories, the perc cache's first fill, sample-cache growth); the audio tier never evicting
+   (after the voice budget).
+
+The flat render plan (approach B: no engine object graph, state arrays keyed by id) follows P5's exit; the
+allocation-free render does not need it.
 
 ### Worktrees
 

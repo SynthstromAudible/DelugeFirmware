@@ -18,6 +18,7 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
+#include "dsp/float/osc/u32_pack.h"
 
 #include <bit>
 #include <cstddef>
@@ -38,9 +39,9 @@ namespace detail {
 /// @brief As above, in each lane.
 template <std::size_t N>
 [[nodiscard]] [[gnu::always_inline]] inline Pack<f32, N> exp2_whole(Pack<f32, N> rounded, f32 bias) {
-	using Ints = deluge::dsp::detail::I32Lanes<N>;
-	const Ints w = std::bit_cast<Ints>(rounded.v) - std::bit_cast<int32_t>(bias);
-	return Pack<f32, N>{std::bit_cast<typename Pack<f32, N>::Lanes>((w + 127) << 23)};
+	// As the scalar's: the lanes' int32 bits, in wrapping u32 arithmetic, which is int32's
+	const U32Pack<N> w = bits(rounded) - U32Pack<N>{std::bit_cast<uint32_t>(bias)};
+	return from_bits((w + U32Pack<N>{127U}) << 23);
 }
 } // namespace detail
 

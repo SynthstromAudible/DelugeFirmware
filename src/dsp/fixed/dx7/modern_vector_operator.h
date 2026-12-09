@@ -261,7 +261,7 @@ private:
 	/// @brief @p v as it is, hidden from the optimiser, so a sum of it is not reassociated with what made it.
 	/// @details The gain ramp adds the step once per vector, each sum rounding, and every update goes through this.
 	/// Within one chained step the three sums are visible together, and an unrolled or rotated loop can show two
-	/// steps' sums together; under -funsafe-math-optimizations (the device's flag) the compiler may then fold
+	/// steps' sums together; under -funsafe-math-optimizations (a fast-math build) the compiler may then fold
 	/// (g + d) + d into g + 2d, which rounds differently. The barrier costs nothing on ARM, where the value stays in
 	/// its register.
 	[[nodiscard]] [[gnu::always_inline]] static Argon<float> in_order(Argon<float> v) {

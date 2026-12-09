@@ -394,10 +394,10 @@ bool reachable_by_children(const Node* target) {
 bool raises_reverb(const Node& node) {
 	namespace params = deluge::modulation::params;
 	const auto& p = node.bind.param;
-	return ((deluge::ui::scenes::spec::runtime_of(p).kind == params::Kind::UNPATCHED_SOUND
-	         || deluge::ui::scenes::spec::runtime_of(p).kind == params::Kind::UNPATCHED_GLOBAL)
+	return ((deluge::ui::scenes::spec::runtime_of(p).kind == params::Kind::UnpatchedSound
+	         || deluge::ui::scenes::spec::runtime_of(p).kind == params::Kind::UnpatchedGlobal)
 	        && deluge::ui::scenes::spec::runtime_of(p).index == params::UNPATCHED_SIDECHAIN_SHAPE)
-	       || (deluge::ui::scenes::spec::runtime_of(p).kind == params::Kind::UNPATCHED_GLOBAL
+	       || (deluge::ui::scenes::spec::runtime_of(p).kind == params::Kind::UnpatchedGlobal
 	           && deluge::ui::scenes::spec::runtime_of(p).index == params::UNPATCHED_SIDECHAIN_VOLUME);
 }
 
@@ -555,12 +555,12 @@ describe tables_3_shape("scenes::menu settings and other roots tables: shape", $
 		const auto arp_id_of_main_index = [](std::string_view kind, int32_t index) -> std::optional<int32_t> {
 			namespace numbering = spec::main_numbering;
 			std::optional<uint32_t> arp;
-			if (kind == std::to_string(static_cast<int32_t>(deluge::modulation::params::Kind::PATCHED))) {
+			if (kind == std::to_string(static_cast<int32_t>(deluge::modulation::params::Kind::Patched))) {
 				arp = numbering::arp_id_of_patched(static_cast<uint32_t>(index));
 			}
 			else {
 				const bool chain =
-				    kind == std::to_string(static_cast<int32_t>(deluge::modulation::params::Kind::UNPATCHED_GLOBAL));
+				    kind == std::to_string(static_cast<int32_t>(deluge::modulation::params::Kind::UnpatchedGlobal));
 				arp = numbering::arp_id_of_index(chain, index);
 			}
 			return arp ? std::optional<int32_t>{static_cast<int32_t>(*arp)} : std::nullopt;
@@ -593,7 +593,7 @@ describe tables_3_shape("scenes::menu settings and other roots tables: shape", $
 					const std::string main_kind = kind != nullptr && !kind->empty() ? kind->front() : std::string{};
 					if (got->param.space == deluge::project::ParamSpace::ARP) {
 						const bool patched =
-						    main_kind == std::to_string(static_cast<int32_t>(deluge::modulation::params::Kind::PATCHED));
+						    main_kind == std::to_string(static_cast<int32_t>(deluge::modulation::params::Kind::Patched));
 						if (const std::optional<int32_t> arp =
 						        arp_id_of_main_index(main_kind, patched ? main_id : main_id - 90)) {
 							wanted = std::to_string(*arp);
@@ -626,7 +626,7 @@ describe tables_3_shape("scenes::menu settings and other roots tables: shape", $
 			std::optional<int32_t> index = spec::int_of(table().find(e.path, "param_index"));
 			const std::optional<int32_t> kind = spec::int_of(table().find(e.path, "param_kind"));
 			const auto runtime = spec::runtime_of(e.node->bind.param);
-			if (runtime.kind == deluge::plugin::ParamKind::ARP && index) {
+			if (runtime.kind == deluge::plugin::ParamKind::Arp && index) {
 				// An arp param: main's row names it in an unpatched set
 				index = arp_id_of_main_index(kind ? std::to_string(*kind) : std::string{}, *index);
 				expect(at + " is an arp param in main").to_equal(at + (index ? " is an arp param in main" : " is not"));
@@ -635,27 +635,27 @@ describe tables_3_shape("scenes::menu settings and other roots tables: shape", $
 				continue;
 			}
 			// An unpatched index past main's arp block sits 15 lower here (16 past a chain's arp rate).
-			const bool unpatched_kind = runtime.kind == deluge::plugin::ParamKind::UNPATCHED_SOUND
-			                            || runtime.kind == deluge::plugin::ParamKind::UNPATCHED_GLOBAL;
+			const bool unpatched_kind = runtime.kind == deluge::plugin::ParamKind::UnpatchedSound
+			                            || runtime.kind == deluge::plugin::ParamKind::UnpatchedGlobal;
 			if (index && unpatched_kind && *index >= 26) {
 				index = *index > 30 ? *index - 16 : *index - 15;
 			}
-			if (index && runtime.kind == deluge::plugin::ParamKind::PATCHED) {
+			if (index && runtime.kind == deluge::plugin::ParamKind::Patched) {
 				index = spec::main_numbering::patched_index_of(*index);
 			}
 			expect(at + " index " + std::to_string(runtime.index))
 			    .to_equal(at + " index " + (index ? std::to_string(*index) : std::string{"<no row>"}));
-			if (!kind || *kind == static_cast<int32_t>(deluge::modulation::params::Kind::NONE)) {
+			if (!kind || *kind == static_cast<int32_t>(deluge::modulation::params::Kind::None)) {
 				continue;
 			}
 			const auto want = static_cast<deluge::modulation::params::Kind>(*kind);
-			const bool unpatched = want == deluge::modulation::params::Kind::UNPATCHED_SOUND
-			                       || want == deluge::modulation::params::Kind::UNPATCHED_GLOBAL;
+			const bool unpatched = want == deluge::modulation::params::Kind::UnpatchedSound
+			                       || want == deluge::modulation::params::Kind::UnpatchedGlobal;
 			const auto got = spec::runtime_of(e.node->bind.param).kind;
 			if (unpatched) {
 				expect(got).to_satisfy([](auto kind) {
 					using deluge::modulation::params::Kind;
-					return kind == Kind::UNPATCHED_SOUND || kind == Kind::UNPATCHED_GLOBAL;
+					return kind == Kind::UnpatchedSound || kind == Kind::UnpatchedGlobal;
 				});
 			}
 			else {
@@ -1046,16 +1046,16 @@ describe tables_3_writes("scenes::menu settings and other roots tables: writes",
 		{ // --- synth_mode: the mode Edit on the target, not just a stored int --------------------
 			const TablesRoot& sound = installed_root("sound");
 			const SynthMode before = spec::menu_engine(sound.ctx, *sound.song).sound->getSynthMode();
-			// The model refuses RINGMOD unless both oscillators can be ring-modulated, as legacy's
+			// The model refuses Ringmod unless both oscillators can be ring-modulated, as legacy's
 			// relevance does; SAW on both, and the fixture's own types put back after.
 			const OscType before_osc[] = {spec::menu_engine(sound.ctx, *sound.song).sound->oscType(0),
 			                              spec::menu_engine(sound.ctx, *sound.song).sound->oscType(1)};
-			deluge::test::setOscType(*spec::menu_engine(sound.ctx, *sound.song).sound, 0, OscType::SAW);
-			deluge::test::setOscType(*spec::menu_engine(sound.ctx, *sound.song).sound, 1, OscType::SAW);
-			menu::bindings::write(nodes::synth_mode, sound.ctx, static_cast<int32_t>(SynthMode::RINGMOD));
-			expect(spec::menu_engine(sound.ctx, *sound.song).sound->getSynthMode()).to_equal(SynthMode::RINGMOD);
-			menu::bindings::write(nodes::synth_mode, sound.ctx, static_cast<int32_t>(SynthMode::SUBTRACTIVE));
-			expect(spec::menu_engine(sound.ctx, *sound.song).sound->getSynthMode()).to_equal(SynthMode::SUBTRACTIVE);
+			deluge::test::setOscType(*spec::menu_engine(sound.ctx, *sound.song).sound, 0, OscType::Saw);
+			deluge::test::setOscType(*spec::menu_engine(sound.ctx, *sound.song).sound, 1, OscType::Saw);
+			menu::bindings::write(nodes::synth_mode, sound.ctx, static_cast<int32_t>(SynthMode::Ringmod));
+			expect(spec::menu_engine(sound.ctx, *sound.song).sound->getSynthMode()).to_equal(SynthMode::Ringmod);
+			menu::bindings::write(nodes::synth_mode, sound.ctx, static_cast<int32_t>(SynthMode::Subtractive));
+			expect(spec::menu_engine(sound.ctx, *sound.song).sound->getSynthMode()).to_equal(SynthMode::Subtractive);
 			menu::bindings::write(nodes::synth_mode, sound.ctx, static_cast<int32_t>(before));
 			deluge::test::setOscType(*spec::menu_engine(sound.ctx, *sound.song).sound, 0, before_osc[0]);
 			deluge::test::setOscType(*spec::menu_engine(sound.ctx, *sound.song).sound, 1, before_osc[1]);

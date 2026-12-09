@@ -203,10 +203,10 @@ void velocityCableFor(Context& ctx, project::OwnerId owner, ::Clip& clip, const 
 	    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolume);
 	SetPatchCable write{{.owner = owner,
 	                     .space = project::ParamSpace::ENGINE,
-	                     .id = deluge::bridge::cable_depth(PatchSource::VELOCITY, volume),
+	                     .id = deluge::bridge::cable_depth(PatchSource::Velocity, volume),
 	                     .clip_id = clip.id()},
 	                    cable.defaultVelocityToLevel,
-	                    PatchCable::getDefaultPolarity(PatchSource::VELOCITY),
+	                    PatchCable::getDefaultPolarity(PatchSource::Velocity),
 	                    SetPatchCable::Write::SETUP};
 	(void)deluge::edits::apply(ctx, write);
 }

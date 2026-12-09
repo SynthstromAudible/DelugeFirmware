@@ -102,42 +102,42 @@ namespace plugin = deluge::plugin;
 
 /// The rows written out field for field: the oracle the table's rows must equal, however the table builds them.
 constexpr std::array<plugin::ParamInfo, 22> kRecordedEffectRows{{
-    {.id = param::kLpfResonance, .file_name = "lpfResonance", .scope = plugin::ParamScope::PER_VOICE},
+    {.id = param::kLpfResonance, .file_name = "lpfResonance", .scope = plugin::ParamScope::PerVoice},
     {.id = param::kHpfResonance,
      .file_name = "hpfResonance",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kLpfMorph,
      .file_name = "lpfMorph",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kHpfMorph,
      .file_name = "hpfMorph",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kLpfFrequency,
      .file_name = "lpfFrequency",
-     .scope = plugin::ParamScope::PER_VOICE,
-     .flags = plugin::ParamFlag::SMOOTHED_USER_ONLY},
+     .scope = plugin::ParamScope::PerVoice,
+     .flags = plugin::ParamFlag::SmoothedUserOnly},
     {.id = param::kHpfFrequency,
      .file_name = "hpfFrequency",
-     .scope = plugin::ParamScope::PER_VOICE,
+     .scope = plugin::ParamScope::PerVoice,
      .default_value = std::numeric_limits<int32_t>::min(),
-     .flags = plugin::ParamFlag::SMOOTHED_USER_ONLY},
+     .flags = plugin::ParamFlag::SmoothedUserOnly},
     {.id = param::kReverbAmount,
      .file_name = "reverbAmount",
      .default_value = std::numeric_limits<int32_t>::min(),
-     .flags = plugin::ParamFlag::SMOOTHED_USER_ONLY},
-    {.id = param::kModFXDepth, .file_name = "modFXDepth", .flags = plugin::ParamFlag::SMOOTHED},
+     .flags = plugin::ParamFlag::SmoothedUserOnly},
+    {.id = param::kModFXDepth, .file_name = "modFXDepth", .flags = plugin::ParamFlag::Smoothed},
     {.id = param::kDelayFeedback,
      .file_name = "delayFeedback",
      .default_value = std::numeric_limits<int32_t>::min(),
-     .flags = plugin::ParamFlag::MIDDLE_DETENT | plugin::ParamFlag::SMOOTHED},
-    {.id = param::kDelayRate, .file_name = "delayRate", .flags = plugin::ParamFlag::MIDDLE_DETENT},
+     .flags = plugin::ParamFlag::MiddleDetent | plugin::ParamFlag::Smoothed},
+    {.id = param::kDelayRate, .file_name = "delayRate", .flags = plugin::ParamFlag::MiddleDetent},
     {.id = param::kModFXRate, .file_name = "modFXRate"},
     {.id = param::kStutterRate, .file_name = "stutterRate"},
-    {.id = param::kBass, .file_name = "bass", .flags = plugin::ParamFlag::MIDDLE_DETENT},
-    {.id = param::kTreble, .file_name = "treble", .flags = plugin::ParamFlag::MIDDLE_DETENT},
+    {.id = param::kBass, .file_name = "bass", .flags = plugin::ParamFlag::MiddleDetent},
+    {.id = param::kTreble, .file_name = "treble", .flags = plugin::ParamFlag::MiddleDetent},
     {.id = param::kBassFreq, .file_name = "bassFreq"},
     {.id = param::kTrebleFreq, .file_name = "trebleFreq"},
     {.id = param::kSampleRateReduction,
@@ -147,7 +147,7 @@ constexpr std::array<plugin::ParamInfo, 22> kRecordedEffectRows{{
     {.id = param::kModFXOffset, .file_name = "modFXOffset"},
     {.id = param::kModFXFeedback, .file_name = "modFXFeedback"},
     {.id = param::kCompressorShape, .file_name = "compressorShape", .default_value = -601295438},
-    {.id = param::kCompressorThreshold, .file_name = "compressorThreshold", .mapping = plugin::MappingKind::UNIPOLAR},
+    {.id = param::kCompressorThreshold, .file_name = "compressorThreshold", .mapping = plugin::MappingKind::Unipolar},
 }};
 
 /// Every field of @p row as text, so a failing comparison names the row and shows the field that differs.
@@ -182,13 +182,13 @@ describe params("the Deluge instrument's param table", ${
 				want = row.id + 3;
 			}
 			expect(static_cast<int>(slot->set))
-			    .to_equal(static_cast<int>(row.id < kUnpatchedFirstId ? RuntimeSet::PATCHED : RuntimeSet::UNPATCHED));
+			    .to_equal(static_cast<int>(row.id < kUnpatchedFirstId ? RuntimeSet::Patched : RuntimeSet::Unpatched));
 			expect(static_cast<uint32_t>(slot->index)).to_equal(want);
 			expect(param_id(*slot).value).to_equal(row.id);
 		}
-		expect(*runtime_slot(param::kVolumePostFX)).to_equal(RuntimeSlot{RuntimeSet::PATCHED, 48});
-		expect(*runtime_slot(param::kDx7Level)).to_equal(RuntimeSlot{RuntimeSet::PATCHED, 45});
-		expect(*runtime_slot(param::kArpRate)).to_equal(RuntimeSlot{RuntimeSet::PATCHED, 57});
+		expect(*runtime_slot(param::kVolumePostFX)).to_equal(RuntimeSlot{RuntimeSet::Patched, 48});
+		expect(*runtime_slot(param::kDx7Level)).to_equal(RuntimeSlot{RuntimeSet::Patched, 45});
+		expect(*runtime_slot(param::kArpRate)).to_equal(RuntimeSlot{RuntimeSet::Patched, 57});
 		expect(runtime_slot(ParamId{58})).not_().to_have_value();
 		expect(runtime_slot(ParamId{89})).not_().to_have_value();
 		expect(runtime_slot(ParamId{117})).not_().to_have_value();
@@ -196,17 +196,17 @@ describe params("the Deluge instrument's param table", ${
 
 	it("gives a patched runtime index its param's id, and a host space's index as its own id", _ {
 		using deluge::plugin::ParamKind;
-		expect(runtime_param_id(ParamKind::PATCHED, 45)->value).to_equal(param::kDx7Level.value);
-		expect(runtime_param_id(ParamKind::PATCHED, 48)->value).to_equal(param::kVolumePostFX.value);
-		expect(runtime_param_id(ParamKind::PATCHED, 57)->value).to_equal(param::kArpRate.value);
-		for (const ParamKind kind : {ParamKind::STATIC, ParamKind::MIDI, ParamKind::EXPRESSION, ParamKind::ARP}) {
+		expect(runtime_param_id(ParamKind::Patched, 45)->value).to_equal(param::kDx7Level.value);
+		expect(runtime_param_id(ParamKind::Patched, 48)->value).to_equal(param::kVolumePostFX.value);
+		expect(runtime_param_id(ParamKind::Patched, 57)->value).to_equal(param::kArpRate.value);
+		for (const ParamKind kind : {ParamKind::Static, ParamKind::Midi, ParamKind::Expression, ParamKind::Arp}) {
 			expect(runtime_param_id(kind, 45)->value).to_equal(45u);
 			expect(runtime_param_id(kind, 48)->value).to_equal(48u);
 		}
-		expect(param_row_at(ParamKind::PATCHED, 48)->file_name).to_equal(std::string_view{"volumePostFX"});
-		expect(param_row_at(ParamKind::PATCHED, 45)->file_name).to_equal(std::string_view{"dx7Level"});
-		expect(is_bipolar(ParamKind::PATCHED, param::kDx7Pitch)).to_equal(true);
-		expect(is_bipolar(ParamKind::PATCHED, param::kDelayRate)).to_equal(false);
+		expect(param_row_at(ParamKind::Patched, 48)->file_name).to_equal(std::string_view{"volumePostFX"});
+		expect(param_row_at(ParamKind::Patched, 45)->file_name).to_equal(std::string_view{"dx7Level"});
+		expect(is_bipolar(ParamKind::Patched, param::kDx7Pitch)).to_equal(true);
+		expect(is_bipolar(ParamKind::Patched, param::kDelayRate)).to_equal(false);
 	});
 
 	it("names a param in a packed word by its runtime index, and every other byte as it is", _ {
@@ -234,7 +234,7 @@ describe params("the Deluge instrument's param table", ${
 		for (const auto& row : kParams) {
 			bool perVoice = row.id.value <= 44 || (row.id.value >= 55 && row.id.value <= 57);
 			expect(static_cast<int>(row.scope))
-			    .to_equal(static_cast<int>(perVoice ? ParamScope::PER_VOICE : ParamScope::PER_SOUND));
+			    .to_equal(static_cast<int>(perVoice ? ParamScope::PerVoice : ParamScope::PerSound));
 			expect(is_sound_wide(row.id)).to_equal(!perVoice);
 		}
 	});
@@ -255,7 +255,7 @@ describe params("the Deluge instrument's param table", ${
 	it("marks pan and the pitches centred, and nothing else", _ {
 		for (const auto& row : kParams) {
 			bool centred = std::ranges::find(kCentred, row.id.value) != kCentred.end();
-			expect(row.flags.has(deluge::plugin::ParamFlag::CENTRED)).to_equal(centred);
+			expect(row.flags.has(deluge::plugin::ParamFlag::Centred)).to_equal(centred);
 		}
 	});
 

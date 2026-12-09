@@ -99,7 +99,7 @@ int32_t calculate_knob_pos_for_display(const PluginParam& param, int32_t knob_po
 /// overload and skips the MIDI arm entirely, which is exactly what a context-free caller gets.
 /// @param param   The param.
 /// @param source1 The first patch source, for a cable.
-/// @param source2 The second patch source, or `PatchSource::NONE`.
+/// @param source2 The second patch source, or `PatchSource::None`.
 /// @param context The model context; see `PopupContext`.
 /// @param out     Filled in with the formatted name.
 void format_name(const PluginParam& param, PatchSource source1, PatchSource source2, const PopupContext& context,
@@ -108,7 +108,7 @@ void format_name(const PluginParam& param, PatchSource source1, PatchSource sour
 	if (deluge::ui::scenes::bind::is_cable(param)) {
 		out.append(source_short_name(source1));
 		out.append("->");
-		if (source2 != PatchSource::NONE && source2 != PatchSource::NOT_AVAILABLE) {
+		if (source2 != PatchSource::None && source2 != PatchSource::NotAvailable) {
 			out.append(source_short_name(source2));
 			out.append("->");
 		}

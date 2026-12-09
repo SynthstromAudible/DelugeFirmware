@@ -22,9 +22,11 @@
 #include "dsp/core/stereo_vector.h"
 #include "dsp/core/types.h"
 #include "dsp/core/vector_step.h"
+#include <algorithm>
 #include <argon.hpp>
 #include <argon/vectorize/for_each.hpp>
 #include <array>
+#include <cassert>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -85,6 +87,25 @@ class Mono {
 	using Block = kernel_block_t<K>;                      ///< K's per-block values, or EmptyBlock.
 	using step_type = typename K::step_type;              ///< What one `step` takes and returns.
 	using Context = typename detail::context_of<K>::type; ///< K's per-block context, or detail::NoContext.
+	/// @brief Whether the step may run: always, unless K's Memory reports that it points at nothing yet.
+	[[nodiscard]] [[gnu::always_inline]] bool memory_ready() const {
+		if constexpr (memory_reports_validity<K>) {
+			return memory_.valid();
+		}
+		else {
+			return true;
+		}
+	}
+
+	/// K's Memory, or an empty placeholder for a kernel without one.
+	using MemoryOrNone = decltype([] {
+		if constexpr (has_memory<K>) {
+			return kernel_memory_t<K>{};
+		}
+		else {
+			return detail::NoContext{};
+		}
+	}());
 
 public:
 	using value_type = K::value_type; ///< A block's sample: a Q<F> or StereoSample.
@@ -108,6 +129,22 @@ public:
 	/// declares one.
 	void reset() { detail::reset_state<K>(state_); }
 
+	/// @brief Point the kernel at owner-held storage, which every later step reads and writes. Set it outside the
+	/// render (in the owner's audio-excluded section); Mono never reads, writes or frees what it points at.
+	/// @param memory The view, a default-constructed Memory until set.
+	void set_memory(const MemoryOrNone& memory)
+	requires has_memory<K>
+	{
+		memory_ = memory;
+	}
+
+	/// @brief The storage the kernel is pointed at.
+	[[nodiscard]] const MemoryOrNone& memory() const
+	requires has_memory<K>
+	{
+		return memory_;
+	}
+
 	/// @brief The kernel's state between blocks.
 	/// @return The current State.
 	[[nodiscard]] const State& state() const { return state_; }
@@ -129,7 +166,7 @@ public:
 	/// every call.
 	/// @return The next sample.
 	[[gnu::always_inline]] value_type render()
-	requires generator_kernel<K> && (!has_context<K>)
+	requires generator_kernel<K> && (!has_context<K>) && (!stereo_output_kernel<K>)
 	{
 		value_type out{};
 		render_block(Buffer<value_type>{&out, 1});
@@ -139,9 +176,9 @@ public:
 	/// @brief Fill @p out with the next `out.size()` samples.
 	/// @param out The block to fill, every sample of it.
 	[[gnu::always_inline]] void render_block(Buffer<value_type> out)
-	requires generator_kernel<K> && (!has_context<K>)
+	requires generator_kernel<K> && (!has_context<K>) && (!stereo_output_kernel<K>)
 	{
-		detail::NoContext none;
+		auto none = memory_or_none();
 		run_block(none, out);
 	}
 
@@ -149,7 +186,7 @@ public:
 	/// @param out The block to fill.
 	/// @param context The owner's context: copied in before the block and written back once after it.
 	[[gnu::always_inline]] void render_block(Buffer<value_type> out, Context& context)
-	requires generator_kernel<K> && has_context<K>
+	requires generator_kernel<K> && has_context<K> && (!stereo_output_kernel<K>)
 	{
 		Context local = context;
 		run_block(local, out);
@@ -164,7 +201,7 @@ public:
 	/// @param x The input sample.
 	/// @return The output sample.
 	[[gnu::always_inline]] value_type render(value_type x)
-	requires processor_kernel<K> && (!has_context<K>)
+	requires processor_kernel<K> && (!has_context<K>) && (!stereo_output_kernel<K>)
 	{
 		value_type out{};
 		render_block(Signal<value_type>{&x, 1}, Buffer<value_type>{&out, 1});
@@ -175,7 +212,7 @@ public:
 	/// @param in At least `out.size()` samples; may be the same buffer as @p out.
 	/// @param out The block to fill, every sample of it.
 	[[gnu::always_inline]] void render_block(Signal<value_type> in, Buffer<value_type> out)
-	requires(processor_kernel<K> && !has_context<K>) || staged_kernel<K>
+	requires(processor_kernel<K> && !has_context<K> && !stereo_output_kernel<K>) || staged_kernel<K>
 	{
 		if constexpr (staged_kernel<K>) {
 			kernel_ops::dispatch_mode<K>(coefficients_, [&]<auto M> [[gnu::always_inline]] () {
@@ -183,7 +220,7 @@ public:
 			});
 		}
 		else {
-			detail::NoContext none;
+			auto none = memory_or_none();
 			run_block(none, out, in);
 		}
 	}
@@ -193,7 +230,7 @@ public:
 	/// @param context The owner's context, drawn on and written back.
 	/// @return The output sample.
 	[[gnu::always_inline]] value_type render(value_type x, Context& context)
-	requires processor_kernel<K> && has_context<K>
+	requires processor_kernel<K> && has_context<K> && (!stereo_output_kernel<K>)
 	{
 		value_type out{};
 		render_block(Signal<value_type>{&x, 1}, Buffer<value_type>{&out, 1}, context);
@@ -206,7 +243,7 @@ public:
 	/// @param out The block to fill.
 	/// @param context The owner's context: copied in before the block and written back once after it.
 	[[gnu::always_inline]] void render_block(Signal<value_type> in, Buffer<value_type> out, Context& context)
-	requires processor_kernel<K> && has_context<K>
+	requires processor_kernel<K> && has_context<K> && (!stereo_output_kernel<K>)
 	{
 		Context local = context;
 		run_block(local, out, in);
@@ -221,7 +258,7 @@ public:
 	/// @param a,b The pair of input samples.
 	/// @return The mixed sample.
 	[[gnu::always_inline]] value_type render(value_type a, value_type b)
-	requires mixer_kernel<K> && (!has_context<K>)
+	requires mixer_kernel<K> && (!has_context<K>) && (!stereo_output_kernel<K>)
 	{
 		value_type out{};
 		render_block(Signal<value_type>{&a, 1}, Signal<value_type>{&b, 1}, Buffer<value_type>{&out, 1});
@@ -232,9 +269,9 @@ public:
 	/// @param a,b At least `out.size()` samples each; either may be the same buffer as @p out.
 	/// @param out The block to fill, every sample of it.
 	[[gnu::always_inline]] void render_block(Signal<value_type> a, Signal<value_type> b, Buffer<value_type> out)
-	requires mixer_kernel<K> && (!has_context<K>)
+	requires mixer_kernel<K> && (!has_context<K>) && (!stereo_output_kernel<K>)
 	{
-		detail::NoContext none;
+		auto none = memory_or_none();
 		run_block(none, out, a, b);
 	}
 
@@ -246,14 +283,70 @@ public:
 	/// @param context The owner's context: copied in before the block and written back once after it.
 	[[gnu::always_inline]] void render_block(Signal<value_type> a, Signal<value_type> b, Buffer<value_type> out,
 	                                         Context& context)
-	requires mixer_kernel<K> && has_context<K>
+	requires mixer_kernel<K> && has_context<K> && (!stereo_output_kernel<K>)
 	{
 		Context local = context;
 		run_block(local, out, a, b);
 		context = local;
 	}
 
+	/// @brief Fill @p left and @p right with the next `left.size()` frames of a stereo-output generator.
+	/// @param left,right The blocks to fill, the same length.
+	[[gnu::always_inline]] void render_block(Buffer<value_type> left, Buffer<value_type> right)
+	requires generator_kernel<K> && stereo_output_kernel<K> && (!has_context<K>)
+	{
+		run_stereo_block(left, right);
+	}
+
+	/// @brief Process @p in into @p left and @p right through a stereo-output processor.
+	/// @param in At least `left.size()` samples; may be the same buffer as either output.
+	/// @param left,right The blocks to fill, the same length.
+	[[gnu::always_inline]] void render_block(Signal<value_type> in, Buffer<value_type> left, Buffer<value_type> right)
+	requires processor_kernel<K> && stereo_output_kernel<K> && (!has_context<K>)
+	{
+		run_stereo_block(left, right, in);
+	}
+
+	/// @brief Mix @p a and @p b into @p left and @p right through a stereo-output mixer.
+	/// @param a,b At least `left.size()` samples each; either may be the same buffer as either output.
+	/// @param left,right The blocks to fill, the same length.
+	[[gnu::always_inline]] void render_block(Signal<value_type> a, Signal<value_type> b, Buffer<value_type> left,
+	                                         Buffer<value_type> right)
+	requires mixer_kernel<K> && stereo_output_kernel<K> && (!has_context<K>)
+	{
+		run_stereo_block(left, right, a, b);
+	}
+
 private:
+	/// @brief Render one block of a stereo-output kernel into @p left and @p right, as @ref run_block renders one
+	/// output: `prepare` once, one mode dispatch, one scalar loop on local copies written back after the block.
+	template <typename... In>
+	[[gnu::always_inline]] void run_stereo_block(Buffer<value_type> left, Buffer<value_type> right, In... in) {
+		static_assert(detail::scalar_step_kernel<K>, "a stereo-output kernel steps one f32 per channel");
+		static_assert(!runs_kernel<K>, "a stereo-output block is prepared once: it does not split at runs");
+		assert(right.size() == left.size());
+		if (!memory_ready()) {
+			std::fill(left.begin(), left.end(), value_type{});
+			std::fill(right.begin(), right.end(), value_type{});
+			return;
+		}
+		const Block block = kernel_ops::prepare_block<K>(coefficients_, state_, left.size());
+		const Coefficients c = coefficients_;
+		LoopState s = kernel_ops::loop_state<K>(state_);
+		auto none = memory_or_none();
+		const auto n = static_cast<std::ptrdiff_t>(left.size());
+		kernel_ops::dispatch_mode<K>(c, [&]<auto M> [[gnu::always_inline]] {
+			value_type* l = left.data();
+			value_type* r = right.data();
+			for (std::ptrdiff_t i = 0; i < n; ++i) {
+				const auto y = kernel_ops::step_with<K, M>(c, block, s, none, in.data()[i]...);
+				l[i] = y.left;
+				r[i] = y.right;
+			}
+		});
+		kernel_ops::loop_state<K>(state_) = s;
+	}
+
 	/// @brief Render one block of a stepping kernel: `prepare` once, one mode dispatch, one loop.
 	/// @param out The block to fill.
 	/// @param in The input blocks: none, one or two.
@@ -267,6 +360,10 @@ private:
 	/// store of all of it per block.
 	template <typename Ctx, typename... In>
 	[[gnu::always_inline]] void run_block(Ctx& context, Buffer<value_type> out, In... in) {
+		if (!memory_ready()) {
+			std::fill(out.begin(), out.end(), value_type{});
+			return;
+		}
 		const Block block = kernel_ops::prepare_block<K>(coefficients_, state_, out.size());
 		const Coefficients c = coefficients_;
 		if constexpr (runs_kernel<K>) {
@@ -429,8 +526,20 @@ private:
 		});
 	}
 
-	Coefficients coefficients_{}; ///< K's coefficients for the configured settings.
-	State state_{};               ///< K's state, carried from block to block.
+	/// @brief The step's trailing argument for a kernel without a Context: a copy of its Memory, which @ref
+	/// kernel_ops::step_with appends, or nothing.
+	[[nodiscard]] [[gnu::always_inline]] auto memory_or_none() const {
+		if constexpr (has_memory<K>) {
+			return memory_;
+		}
+		else {
+			return detail::NoContext{};
+		}
+	}
+
+	Coefficients coefficients_{};                 ///< K's coefficients for the configured settings.
+	[[no_unique_address]] MemoryOrNone memory_{}; ///< The owner-held storage K is pointed at, when it has Memory.
+	State state_{};                               ///< K's state, carried from block to block.
 };
 
 } // namespace deluge::dsp

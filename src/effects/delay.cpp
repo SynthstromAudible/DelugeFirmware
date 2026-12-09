@@ -38,7 +38,7 @@ std::atomic<uint32_t> g_offSilencedBlocks{0};
 
 int32_t synced_delay_rate(int32_t userDelayRate, const DelayState& settings, uint32_t timePerInternalTickInverse) {
 	const plugin::SyncLevel syncLevel = settings.sync_level;
-	if (syncLevel == plugin::SyncLevel::NONE) {
+	if (syncLevel == plugin::SyncLevel::None) {
 		return userDelayRate;
 	}
 	// The Q24 rate times the tick inverse read as signed Q31, rounded: Q23, widened for the sync type's 3/2 or 2/3. The
@@ -46,10 +46,10 @@ int32_t synced_delay_rate(int32_t userDelayRate, const DelayState& settings, uin
 	int64_t rate = mul_r(dsp::Q<24>::from_raw(userDelayRate),
 	                     dsp::Q<31>::from_raw(static_cast<int32_t>(timePerInternalTickInverse)))
 	                   .raw();
-	if (settings.sync_type == plugin::SyncType::TRIPLET) {
+	if (settings.sync_type == plugin::SyncType::Triplet) {
 		rate = rate * 3 / 2;
 	}
-	else if (settings.sync_type == plugin::SyncType::DOTTED) {
+	else if (settings.sync_type == plugin::SyncType::Dotted) {
 		rate = rate * 2 / 3;
 	}
 	// Limit to the biggest number we can store, after the sync type's scaling, so the shift below can't overflow.

@@ -171,6 +171,14 @@ DELUGE_DSP_BENCH_CASES=<list>`, run it with `tools/dsp_bench.py --elf IMAGE.elf 
 afterwards `./dbt configure -DDELUGE_DSP_BENCH=OFF -DDELUGE_STREAM_BENCH=OFF`, since the image build leaves the bench
 option cached.
 
+The `fm` list times the q31 4-op FM engine's block (`synth::FMEngine::render`, then the modulator levels stored as the
+voice stores them) over a held note, one case per mix of its kernel paths: `fm_carriers` (the NEON sine, held) and
+`fm_carriers_ramp` (with the amplitude ramp), `fm_mod1` and `fm_mod2_ramp` (modulators into the NEON FM),
+`fm_mod_chain` (modulator 1 into modulator 0, whose loop is scalar), `fm_carrier_fb` and `fm_all_fb` (the scalar
+feedback loops), and `fm_unison4_stereo` and `fm_unison4_all_fb_stereo` (four unison parts panned into stereo),
+beside the calibration loop and the two `delay_feedback_chain` controls. Cycles are per voice-sample, all unison parts
+included.
+
 The `float_filters` list times the float kernels (`fp::OnePole`, `fp::Smoother`, `fp::Svf`) in `Mono`, `Poly` at 2 and
 4 lanes, `Linked` at 2 lanes, and an SVF `Bank` of four bands, beside the calibration loop and the two
 `delay_feedback_chain` controls. On the device each case sets flush-to-zero at setup and keeps it for the run; on the
@@ -186,3 +194,64 @@ before the cases, `BENCH-INFO build_saw_bands_cycles`: the cycles of the one bui
 cold. The list also times `fp::Ladder` in both flavours as a processor over the filters' input, and a ladder voice in
 which every lane's `fp::Drift` reconfigures its whole chain at the start of each block, inside the timed region. The
 figures are in `docs/dev/a9_dsp_performance.md`.
+
+The `wfm` list times the Wavetable FM stage (`synth::fp::WfmStage::render_block`) for six recipes: `additive` (six
+operators heard, no cells, 1×), `stack` (a chain into operator 6), `fb2` (a two-operator loop and a chain of four),
+`fb_all` (all six in a loop), `posfb` (position feedback on two wavetable operators) and `posmod` (four sines moving
+two wavetable carriers' positions); each under the split schedule at 1, 2 and 4 parts (`_split_N`) and under the
+single loop at 4 (`_single_4`), beside the calibration loop and the two `delay_feedback_chain` controls. The wavetable
+operators read a 64-frame table whose samples are a hash (no table builder linked). `--define DELUGE_WFM_CHUNK=<n>`
+builds the stage with another chunk length (`WfmStage::kChunk`). Cycles are per voice-sample.
+
+The `float_warp` list times one warped oscillator (`fp::warp::Osc`) over four voices against today's table saw: with no
+slots at 1x and at 2x with its half-band decimator, each of seven warp modes and two slots stacked at 2x, phase
+modulation on one voice, SUPER (seven copies at 1×, a pulse, three copies, one voice, and beside PM and fold at
+2×), and the engine's decimator and the 47-tap FIR alone, over four voices and one. Cycles are per voice-sample at the output rate. The image prints two
+extra lines before the cases, `BENCH-INFO build_saw_bands_cycles` and `BENCH-INFO build_tri_bands_cycles`. The figures
+are in `docs/dev/a9_dsp_performance.md`.
+
+The `float_wavetable` list holds the table saw and the two controls; before them the image prints the float
+wavetable build's times as `BENCH-INFO` lines (plain and rotating at 256 frames, rotating at 8, plain at 300) and three
+of its parts (the 256-frame map, 256 transforms each way at 2048 points). The wavetable reads are timed in the engine:
+the `float_warp` list's `fp_warp_wt_*` (`Shape::WAVETABLE`) and `fp_warp_wt2d_*` (`Shape::WAVETABLE_2D`, at 45° and
+90°) cases, and SCAN on each (`fp_warp_wt_scan_poly4`, `fp_warp_wt2d_scan_poly4`), over tables the build makes
+from the list's synthetic source. T0's layout probe that the list first held is retired; its figures stay in
+`docs/dev/a9_dsp_performance.md`, "Float wavetable".
+
+The `float_pool` list times the float voice slice's BLEP voice through `fp::VoicePool`: held at 1, 2, 3, 4, 5 and 8
+parts (one bank shape each; 3 parks a lane, 5 and 8 check that a sound costs the sum of its banks), and churning
+between Poly2 and Poly4 (a part started, faded and retired every three blocks, two lanes moved at two of the three
+edges), against the slice's held voice in Mono and Poly4. The pool writes every part's block values inside the timed
+region. Steady cases are per voice-sample, the churn case per pool-sample.
+
+The `float_pool_warp` list times the warp voice (a saw with FM phase from a triangle and a fold, through the same SVF
+and amplifier) through the pool at 1, 2 and 4 parts, and at 4 parts at 1x with its warps kept (CPU pressure), and two SUPER sounds
+(seven copies alone at 1x, and beside FM phase at 2x) at 1, 2 and 4 parts; per voice-sample. Its `fp_pool_warp_wt*`
+cases put osc 1 on a wavetable shape (each class at its costliest recipe: the flat and 2D shapes with a dry blend
+and SCAN, the 2D shape with SUPER alone and with SUPER beside a blended warp), each at 1, 2 and 4 parts; the list no longer fits one image whole, and runs as
+`DELUGE_DSP_BENCH_ONLY=fp_pool_warp_wt` and `DELUGE_DSP_BENCH_SKIP=fp_pool_warp_wt`. It is its own list so its image does not also carry the BLEP pool. The image prints the two band builds'
+`BENCH-INFO` lines first, as `float_warp` does. The figures, and the cost tables they give
+(`synth::fp::kWarpVoiceCosts`, `kWarpSuperVoiceCosts`, `kWarpSuperWarpedVoiceCosts`, and the four wavetable tables), are in
+`docs/dev/a9_dsp_performance.md`.
+
+The `float_pool_stages` list times the warp row's voice through the pool with the tone stages (`WarpToneChain`: the
+warp source, `ShaperStage`, `FilterAmpStage`): the PLAIN sound at 1, 2 and 4 parts on today's chain (`fp_pool_warp_N`,
+`WarpVoiceChain`) and on the tone chain at None and SvfAmp (`fp_tone_plain_N`), the LPG followed and struck
+(`fp_tone_follow_N`, `fp_tone_strike_N`) and each shaper kind on SvfAmp (`fp_tone_<kind>_N`), per voice-sample. The first
+two show what the tone chain costs when unused; the rest less `fp_tone_plain_N` are the deltas `synth::fp::tone_costs`
+books (`kToneShaperCosts`, `kToneFilterAmpCosts`). The figures are in `docs/dev/a9_dsp_performance.md`, "Pool stages".
+
+**The float wavetable load check.** `tools/bench_image.py --out X.elf --no-bench --define DELUGE_WAVETABLE_LOAD_BENCH=ON`
+builds an image that, once the card is ready, writes `DELUGE/WTCACHE/BENCH.WAV`, loads it as each float wavetable kind
+twice (built and cached, then adopted from the cache) through the audio file manager, and deletes its files;
+`DELUGE_PROBE_HOST=pi@pi-top tools/deluge_jlink.py X.elf --select IP=pi-top --until WT-LOAD-DONE --json` collects its
+`WT-LOAD` lines (documented in `src/deluge/bench/wavetable_load_bench.h`). `--no-bench` matters: the streaming bench
+takes the app loop's bench slot first. Reset the option after (`./dbt configure -DDELUGE_WAVETABLE_LOAD_BENCH=OFF`).
+
+**Filters.** A bench image builds one list (`DELUGE_DSP_BENCH_CASES`), and each list owns its cases as statics, so an
+image carries only its own list's code and data. `DELUGE_DSP_BENCH_ONLY` keeps only the cases whose names contain it
+and `DELUGE_DSP_BENCH_SKIP` (a comma-separated list) drops those whose names contain any of its entries (the
+calibration loop always runs); a case left out is
+not built. A list too large for one image runs as two: `float_voice` does not fit whole, and runs as
+`DELUGE_DSP_BENCH_ONLY=ladder` and `DELUGE_DSP_BENCH_SKIP=ladder`. `tools/bench_image.py` keeps the filters in the
+build cache like the case list, so reset them after (`./dbt configure -DDELUGE_DSP_BENCH_ONLY= -DDELUGE_DSP_BENCH_SKIP=`).

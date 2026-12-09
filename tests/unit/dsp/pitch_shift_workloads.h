@@ -135,7 +135,7 @@ class PooledBuffer {
 public:
 	explicit PooledBuffer(InputChannel channel) {
 		const std::size_t size =
-		    sizeof(Buffer) + (channel == InputChannel::STEREO ? kInputRawBufferSize * sizeof(int32_t) : 0);
+		    sizeof(Buffer) + (channel == InputChannel::Stereo ? kInputRawBufferSize * sizeof(int32_t) : 0);
 		storage_.assign(size, std::byte{0});
 		// Placed in the zeroed storage, destroyed by the destructor
 		buffer_ = new (storage_.data())
@@ -275,9 +275,9 @@ inline std::vector<int32_t> glide_phases() {
 /// @brief Every workload, in WorkloadId order.
 inline const std::vector<Workload>& all_workloads() {
 	using enum WorkloadId;
-	constexpr auto kL = InputChannel::LEFT;
-	constexpr auto kR = InputChannel::RIGHT;
-	constexpr auto kS = InputChannel::STEREO;
+	constexpr auto kL = InputChannel::Left;
+	constexpr auto kR = InputChannel::Right;
+	constexpr auto kS = InputChannel::Stereo;
 	constexpr int32_t kSinc = kInterpolationMaxNumSamples;
 	// NOLINTNEXTLINE(bugprone-dynamic-static-initializers): built once, on first use
 	static const std::vector<Workload> w{
@@ -404,7 +404,7 @@ template <typename System>
 	Fnv hops;
 	Fnv lifecycle;
 	deluge::dsp::fixed::Cong noise(kNoiseSeed);
-	const std::size_t channels = w.channel == InputChannel::STEREO ? 2 : 1;
+	const std::size_t channels = w.channel == InputChannel::Stereo ? 2 : 1;
 	std::vector<deluge::dsp::Q<31>> out(static_cast<std::size_t>(w.block_length) * channels);
 	uint32_t time = 0;
 	for (int32_t b = 0; b < w.blocks; ++b) {

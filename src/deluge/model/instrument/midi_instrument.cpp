@@ -36,6 +36,7 @@
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param_set.h"
+#include "processing/players/reaction_counts.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
 #include "storage/storage_manager.h"
 #include "util/etl_string.h"
@@ -227,6 +228,7 @@ void MIDIInstrument::ccValueChanged(int32_t cc, int32_t oldValue, int32_t newVal
 		return;
 	}
 	int32_t newValueSmall = MIDIParamCollection::autoparamValueToCC(newValue);
+	DELUGE_COUNT_REACTION(cc_send);
 	midiEngine.sendCC(this, getOutputMasterChannel(), cc, newValueSmall + 64, getChannel());
 }
 
@@ -836,7 +838,7 @@ Error MIDIInstrument::moveAutomationToDifferentCC(int32_t oldCC, int32_t newCC,
 		}
 	}
 	else {
-		// Zero the store slot too (it's the persisted source), not just the engine cursor.
+		// Zero the store slot (it's the persisted source).
 		auto* eps = (ExpressionParamSet*)modelStackWithAutoParam->paramCollection;
 		int32_t pid = modelStackWithAutoParam->paramId;
 		eps->params[pid].setBase(*eps->docForParam(pid), 0);

@@ -138,7 +138,7 @@ struct RealNoteSelectionGuard {
 		(void)noteRow->attemptNoteAdd(
 		    /*pos=*/0, /*length=*/currentSong->persistentView.xZoom[NAVIGATION_CLIP], velocity,
 		    /*probability=*/deluge::project::kProbabilityValueCount, deluge::project::Iterance{},
-		    std::to_underlying(deluge::project::FillMode::OFF), modelStackWithNoteRow, /*action=*/nullptr);
+		    std::to_underlying(deluge::project::FillMode::OFF), modelStackWithNoteRow);
 
 		// Square 0 at the clip's zoom, where the note above was placed, as the view's own callers pass it.
 		instrumentClipView.editPadAction(/*state=*/true, /*yDisplay=*/0, /*xDisplay=*/0,
@@ -342,7 +342,7 @@ inline void add_note(ModelStackWithNoteRow* row, int32_t x, int32_t velocity) {
 	const uint32_t zoom = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 	(void)row->getNoteRow()->attemptNoteAdd(static_cast<int32_t>(x * zoom), static_cast<int32_t>(zoom), velocity,
 	                                        deluge::project::kProbabilityValueCount, deluge::project::Iterance{},
-	                                        std::to_underlying(deluge::project::FillMode::OFF), row, nullptr);
+	                                        std::to_underlying(deluge::project::FillMode::OFF), row);
 }
 
 /// @brief The notes `kNoteSquares` names on the clip's three rows: the kit's drums' rows, or the melodic clip's rows

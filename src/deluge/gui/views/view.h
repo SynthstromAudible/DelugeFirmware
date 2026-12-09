@@ -263,7 +263,7 @@ public:
 
 	int32_t calculateKnobPosForDisplay(deluge::modulation::params::Kind kind, int32_t paramID, int32_t knobPos);
 	void displayModEncoderValuePopup(deluge::modulation::params::Kind kind, int32_t paramID, int32_t newKnobPos,
-	                                 PatchSource source1 = PatchSource::NONE, PatchSource source2 = PatchSource::NONE);
+	                                 PatchSource source1 = PatchSource::None, PatchSource source2 = PatchSource::None);
 	void flushPendingModEncoderValuePopup();
 	/// @brief Take a param popup another display path drew as this view's own, so the next
 	///        `displayModEncoderValuePopup` compares against it and holds the display for it.
@@ -271,7 +271,7 @@ public:
 	/// @param paramID      The param id within @p kind.
 	/// @param displayValue The value shown, as `displayModEncoderValuePopup` compares it.
 	/// @param source1      The first patch source, for `Kind::PATCH_CABLE`.
-	/// @param source2      The second patch source, or `PatchSource::NONE`.
+	/// @param source2      The second patch source, or `PatchSource::None`.
 	void adoptModEncoderValuePopup(deluge::modulation::params::Kind kind, int32_t paramID, int32_t displayValue,
 	                               PatchSource source1, PatchSource source2);
 	void potentiallyMakeItHarderToTurnKnob(int32_t whichModEncoder, ModelStackWithAutoParam* modelStackWithParam,
@@ -351,11 +351,11 @@ private:
 	static constexpr uint32_t MIN_UPDATE_INTERVAL = kSampleRate / 22;   // ~45ms (minimum perceptible update frequency)
 
 	bool hasPendingModEncoderValuePopup = false;
-	deluge::modulation::params::Kind pendingPopupKind = deluge::modulation::params::Kind::NONE;
+	deluge::modulation::params::Kind pendingPopupKind = deluge::modulation::params::Kind::None;
 	int32_t pendingPopupParamID = -1;
 	int32_t pendingPopupKnobPos = 0;
-	PatchSource pendingPopupSource1 = PatchSource::NONE;
-	PatchSource pendingPopupSource2 = PatchSource::NONE;
+	PatchSource pendingPopupSource1 = PatchSource::None;
+	PatchSource pendingPopupSource2 = PatchSource::None;
 };
 
 extern View view;

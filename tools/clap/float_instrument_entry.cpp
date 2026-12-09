@@ -1,0 +1,82 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/// @file
+/// @brief The float instrument's CLAP entry: one plugin, the float instrument over the warp row, made by the same
+/// adapter the firmware hosts it through.
+
+#include "instruments/float/float_instrument.h"
+#include "instruments/float/rows/resonator_row.h"
+#include "instruments/float/rows/warp_row.h"
+#include "instruments/float/rows/wfm_row.h"
+#include "plugin/clap/clap_host.h"
+#include "plugin/clap/make_plugin.h"
+
+#include <clap/entry.h>
+#include <clap/factory/plugin-factory.h>
+#include <clap/plugin-features.h>
+#include <clap/version.h>
+
+#include <cstring>
+
+namespace {
+
+template <class H>
+using WarpInstrument =
+    deluge::instruments::fp::FloatInstrument<H, deluge::instruments::fp::WarpRow, deluge::instruments::fp::WfmRow,
+                                             deluge::instruments::fp::ResonatorRow>;
+
+constexpr const char* kFeatures[] = {CLAP_PLUGIN_FEATURE_INSTRUMENT, CLAP_PLUGIN_FEATURE_SYNTHESIZER,
+                                     CLAP_PLUGIN_FEATURE_STEREO, nullptr};
+
+const clap_plugin_descriptor_t kDescriptor{.clap_version = CLAP_VERSION,
+                                           .id = "com.synthstrom.deluge.float-instrument",
+                                           .name = "Deluge Float",
+                                           .vendor = "Synthstrom Audible",
+                                           .url = "https://synthstrom.com",
+                                           .manual_url = "",
+                                           .support_url = "",
+                                           .version = "0.1.0",
+                                           .description = "The Deluge's float instrument: the warp engine.",
+                                           .features = kFeatures};
+
+const clap_plugin_factory_t kFactory{
+    .get_plugin_count = [](const clap_plugin_factory_t* /*factory*/) { return 1U; },
+    .get_plugin_descriptor = [](const clap_plugin_factory_t* /*factory*/,
+                                uint32_t index) { return index == 0 ? &kDescriptor : nullptr; },
+    .create_plugin = [](const clap_plugin_factory_t* /*factory*/, const clap_host_t* host,
+                        const char* id) -> const clap_plugin_t* {
+	    if (std::strcmp(id, kDescriptor.id) != 0) {
+		    return nullptr;
+	    }
+	    return deluge::plugin::clap::make_plugin<WarpInstrument>(host, &kDescriptor);
+    },
+};
+
+} // namespace
+
+extern "C" {
+// NOLINTNEXTLINE(readability-identifier-naming): CLAP's entry symbol
+CLAP_EXPORT const clap_plugin_entry_t clap_entry{
+    .clap_version = CLAP_VERSION,
+    .init = [](const char* /*path*/) { return true; },
+    .deinit = [] {},
+    .get_factory = [](const char* id) -> const void* {
+	    return std::strcmp(id, CLAP_PLUGIN_FACTORY_ID) == 0 ? &kFactory : nullptr;
+    },
+};
+}

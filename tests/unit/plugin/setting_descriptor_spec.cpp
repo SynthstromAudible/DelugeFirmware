@@ -29,22 +29,22 @@ using deluge::plugin::UserScale;
 constexpr SettingSentinel kOff[] = {{.user = 0, .stored = 127}};
 constexpr SettingInfo kMaxVoices{
     .path = "maxVoices",
-    .kind = SettingKind::INTEGER,
+    .kind = SettingKind::Integer,
     .min = 1,
     .max = 127,
     .user = {.user_min = 0, .user_max = 16, .stored_min = 0, .stored_max = 16, .sentinels = kOff},
 };
 constexpr SettingInfo kRoom{
     .path = "reverb/roomSize",
-    .kind = SettingKind::INTEGER,
+    .kind = SettingKind::Integer,
     .min = 0,
     .max = 2147483647,
     .user = {.user_min = 0, .user_max = 50, .stored_min = 0, .stored_max = 2147483647},
 };
 constexpr SettingSentinel kAuto[] = {{.user = -1, .stored = -21474836}};
 constexpr SettingInfo kSentinelOnly{
-    .path = "volume", .kind = SettingKind::INTEGER, .min = -21474836, .max = 1073741800, .user = {.sentinels = kAuto}};
-constexpr SettingInfo kPlain{.path = "plain", .kind = SettingKind::INTEGER, .min = -5, .max = 5};
+    .path = "volume", .kind = SettingKind::Integer, .min = -21474836, .max = 1073741800, .user = {.sentinels = kAuto}};
+constexpr SettingInfo kPlain{.path = "plain", .kind = SettingKind::Integer, .min = -5, .max = 5};
 } // namespace
 
 // clang-format off

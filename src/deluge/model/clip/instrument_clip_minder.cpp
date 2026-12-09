@@ -45,11 +45,12 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
-#include "model/scale/preset_scales.h"
+#include "model/project_bridge/param_held.h"
 #include "model/song/note_spelling.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "music/preset_scales.h"
 #include "playback/mode/arrangement.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/sound/sound_instrument.h"
@@ -221,7 +222,7 @@ gotError:
 	if (shouldReplaceWholeInstrument) {
 		// newInstrument->loadAllSamples(true); // There'll be no samples cos it's new and blank
 		//  This is how we feed a ParamManager into the replaceInstrument() function
-		currentSong->live.param_backup.backUp(*newInstrument, nullptr, &newParamManager, true);
+		deluge::bridge::hold_params(*newInstrument, nullptr, &newParamManager, true);
 		currentSong->replaceInstrument((Instrument*)clip->output, newInstrument, false);
 	}
 
@@ -455,10 +456,10 @@ void InstrumentClipMinder::cycleThroughScales() {
 }
 
 // Returns if the scale could be changed or not
-bool InstrumentClipMinder::setScale(Scale newScale) {
+bool InstrumentClipMinder::setScale(deluge::music::Scale newScale) {
 	const Error error = deluge::edits::change_scale(*currentSong, deluge::edits::scale::SetPresetScale{newScale});
-	const Scale result = error == Error::NONE ? newScale : NO_SCALE;
-	if (result == NO_SCALE) {
+	const deluge::music::Scale result = error == Error::NONE ? newScale : deluge::music::NO_SCALE;
+	if (result == deluge::music::NO_SCALE) {
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_CHANGE_SCALE));
 		return false;
 	}
@@ -468,7 +469,7 @@ bool InstrumentClipMinder::setScale(Scale newScale) {
 	}
 }
 
-void InstrumentClipMinder::displayScaleName(Scale scale) {
+void InstrumentClipMinder::displayScaleName(deluge::music::Scale scale) {
 	display->displayPopup(getScaleName(scale));
 }
 

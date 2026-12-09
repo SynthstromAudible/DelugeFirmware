@@ -16,6 +16,8 @@
  */
 
 #include "model/clip/clip_writes.h"
+#include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_tree.h"
 
 #include "libdeluge/system.h"
 #include "model/clip/clip.h"
@@ -76,6 +78,7 @@ void read_list(Topology& topology, const ClipArray& clips, model_vector<ClipId>&
 } // namespace
 
 void adopt(::Song& song, ::Clip& clip) {
+	bridge::bind_clip_to_tree(song.project, clip); // a clip the records take reads its lanes from the model
 	RecordOperation operation{song};
 	Topology& topology = song.project.topology;
 	const ClipId id{clip.id()};
@@ -101,6 +104,12 @@ void forget(::Song& song, ClipId clip) {
 }
 
 void adopt_all(::Song& song) {
+	for (ClipArray* list : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
+		for (::Clip* clip : *list) {
+			bridge::bind_clip_to_tree(song.project, *clip); // as adopt binds one
+		}
+	}
+	bridge::bind_all_clipless(song); // and every owner's clipless set, now every id is final
 	RecordOperation operation{song};
 	Topology& topology = song.project.topology;
 	topology.session_clips.clear();

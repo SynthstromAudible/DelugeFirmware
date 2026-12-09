@@ -120,7 +120,7 @@ struct Addresses {
 	std::optional<project::SlotAddress> slot; ///< the sound edited
 	std::optional<project::ChainAddress>
 	    chain; ///< the chain edited when no sound is: a kit's, an audio track's, the master's
-	ChainOwner chain_owner{ChainOwner::SONG};        ///< which kind of output holds chain
+	ChainOwner chain_owner{ChainOwner::Song};        ///< which kind of output holds chain
 	std::optional<uint32_t> kit_output;              ///< the kit whose drums an affect-entire write fans out over
 	bool affect_entire{false};                       ///< affect-entire is held on a kit
 	std::optional<project::ClipAddress> clip;        ///< the clip edited: its values, arp, direction or audio
@@ -128,7 +128,7 @@ struct Addresses {
 	std::optional<project::LaneAddress> lane;        ///< the kit lane edited: its arp
 	std::optional<project::NoteRowAddress> note_row; ///< the note row edited: a kit row's bend range
 	/// What plays the track or clip, which the model does not hold: the host's root knows it.
-	plugin::SettingContext::Instrument instrument{plugin::SettingContext::Instrument::NONE};
+	plugin::SettingContext::Instrument instrument{plugin::SettingContext::Instrument::None};
 	/// The output a source-indexed target's `*` names: the menu's selector's choice (`MenuContext::source_index`); none
 	/// resolves a source-indexed target to nothing.
 	std::optional<uint8_t> source_index{};

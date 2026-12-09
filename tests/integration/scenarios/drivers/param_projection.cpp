@@ -22,7 +22,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/project_bridge/param_backup.h"
+#include "model/project_bridge/param_held.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h" // engine clipboard type for the copy/paste oracle
 #include "modulation/midi/midi_param.h"
@@ -33,12 +33,14 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "project/backed_params.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "storage/parse_xml.h"
 #include "storage/storage_manager.h"
+#include "support/param_values.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -95,18 +97,15 @@ struct OracleOwner : public ParamCollection {
 	explicit OracleOwner(ParamCollectionSummary* s) : ParamCollection(sizeof(OracleOwner), s) {}
 	deluge::project::DocAutoParam* docParamForId(int32_t) override { return target; }
 	Error clone(ParamCollection*&, bool, int32_t) const override { return Error::NONE; }
-	void tickSamples(int32_t, ModelStackWithParamCollection*) override {}
-	void tickTicks(int32_t, ModelStackWithParamCollection*) override {}
 	void playbackHasEnded(ModelStackWithParamCollection*) override {}
 	void grabValuesFromPos(uint32_t, ModelStackWithParamCollection*) override {}
 	void generateRepeats(ModelStackWithParamCollection*, uint32_t, uint32_t, bool) override {}
 	void trimToLength(uint32_t, ModelStackWithParamCollection*, Action*, bool) override {}
 	void shiftHorizontally(ModelStackWithParamCollection*, int32_t, int32_t) override {}
-	void processCurrentPos(ModelStackWithParamCollection*, int32_t, bool, bool, bool) override {}
 	void deleteAllAutomation(Action*, ModelStackWithParamCollection*) override {}
 	void nudgeNonInterpolatingNodesAtPos(int32_t, int32_t, int32_t, Action*, ModelStackWithParamCollection*) override {}
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId*, bool) override { return nullptr; }
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::NONE; }
+	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::None; }
 };
 
 ParamCollectionSummary g_oracleSummary{};
@@ -160,10 +159,10 @@ void expectSameDoc(const deluge::project::DocAutoParam& a, const deluge::project
 	}
 }
 
-// Compare a param at index `idx` across two ParamSets — the RT cursor (currentValue) plus the owner-resolved
-// node store. Replaces expectSameNodes for params that live in a set.
+// Compare a param at index `idx` across two ParamSets — what plays plus the owner-resolved node store. Replaces
+// expectSameNodes for params that live in a set.
 void expectSameParamInSet(ParamSet* a, ParamSet* b, int32_t idx, const char* name) {
-	check(a->params[idx].played() == b->params[idx].played(), name);
+	check(deluge::players::shownValue(*a, idx) == deluge::players::shownValue(*b, idx), name);
 	expectSameDoc(*a->docForParam(idx), *b->docForParam(idx), name);
 }
 
@@ -190,12 +189,12 @@ void roundTrip(const char* name, int32_t currentValue, const std::vector<Node>& 
 	}
 }
 
-// The engine save wrappers (the Sound, host chain and ExpressionParamSet writers) read
-// the DOM store's scalar, not the engine cursor. A test that authors state via params[p].played() must seed
-// the store to match — exactly as a real read/edit does. (docForParam resolves the set's own store here.)
+// The engine save wrappers (the Sound, host chain and ExpressionParamSet writers) read the DOM store's scalar. A test
+// that authors state through what plays must seed the store to match — exactly as a real read/edit does.
+// (docForParam resolves the set's own store here.)
 void authorStoreFromEngine(ParamSet& s) {
 	for (int32_t p = 0; p < s.getNumParams(); p++) {
-		s.docForParam(p)->current_value = s.params[p].played();
+		s.docForParam(p)->current_value = deluge::players::shownValue(s, p);
 	}
 }
 void authorStoreFromEngine(ParamManagerForTimeline& pm) {
@@ -462,16 +461,16 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			for (int32_t offset : shiftValueOffsets) {
 				AutoParam ap;
 				deluge::project::DocAutoParam apDoc;
-				ap.setPlayed(vc.currentValue);
+				apDoc.current_value = vc.currentValue;
 				DocAutoParam doc{};
 				doc.current_value = vc.currentValue;
 				for (const N& n : vc.cfg) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
 					deluge::project::setNodeAtPos(doc, n.pos, n.value, n.interpolated);
 				}
-				ap.shiftValues(*(&apDoc), offset);
+				ap.shiftValues(*(&apDoc), offset, vc.currentValue);
 				deluge::project::shiftValues(doc, offset);
-				check(ap.played() == doc.current_value, "shiftValues: current_value matches engine oracle");
+				check(apDoc.current_value == doc.current_value, "shiftValues: current_value matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "shiftValues: nodes match engine oracle");
 			}
 		}
@@ -490,7 +489,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			for (const auto& tc : transposeCases) {
 				AutoParam ap;
 				deluge::project::DocAutoParam apDoc;
-				ap.setPlayed(tc.currentValue);
+				ap.setBase(apDoc, tc.currentValue); // as a lane just read holds it
 				DocAutoParam doc{};
 				doc.current_value = tc.currentValue;
 				for (const N& n : tc.cfg) {
@@ -499,7 +498,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				}
 				ap.transposeCCValuesToChannelPressureValues(*(&apDoc));
 				deluge::project::transposeCCValuesToChannelPressure(doc);
-				check(ap.played() == doc.current_value, "transposeCC: current_value matches engine oracle");
+				check(apDoc.current_value == doc.current_value, "transposeCC: current_value matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "transposeCC: nodes match engine oracle");
 			}
 		}
@@ -827,16 +826,16 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	{
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "pm setupWithPatching");
-		pm.getPatchedParamSet()->params[5].setPlayed(12345);
+		setValueForTest(*pm.getPatchedParamSet(), 5, 12345);
 		setNodeIn(*pm.getPatchedParamSet()->docForParam(5), 0, 100, true);
 		setNodeIn(*pm.getPatchedParamSet()->docForParam(5), 32, -500, false);
-		pm.getUnpatchedParamSet()->params[2].setPlayed(678);
+		setValueForTest(*pm.getUnpatchedParamSet(), 2, 678);
 
 		// A patch cable: source -> destination param, with an automatable amount.
 		PatchCableSet* pcs = pm.getPatchCableSet();
 		pcs->appendCable(
-		    {PatchSource::ENVELOPE_0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::BIPOLAR});
-		pcs->patchCables[0].param.setPlayed(536870912);       // amount, patch-cable range (engine cursor)
+		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
+		setValueForTest(*pcs, 0, 536870912);                  // amount, patch-cable range (the lane's base)
 		pcs->docForParam(0)->current_value = 536870912;       // store holds the persisted scalar
 		setNodeIn(*pcs->docForParam(0), 0, -536870912, true); // cable nodes live in the cable's own store
 
@@ -850,16 +849,16 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// The topology is the instrument's records; the projection carries the depths into the cables it has.
 		pm2.getPatchCableSet()->appendCable(pcs->records()[0]);
 		deluge::bridge::fromDocParamManager(doc, pm2);
-		check(pm2.getPatchedParamSet()->params[5].played() == 12345, "pm patched currentValue");
+		check(pm2.getPatchedParamSet()->docForParam(5)->current_value == 12345, "pm patched currentValue");
 		expectSameParamInSet(pm2.getPatchedParamSet(), pm.getPatchedParamSet(), 5, "pm patched nodes");
-		check(pm2.getUnpatchedParamSet()->params[2].played() == 678, "pm unpatched currentValue");
+		check(pm2.getUnpatchedParamSet()->docForParam(2)->current_value == 678, "pm unpatched currentValue");
 
 		PatchCableSet* pcs2 = pm2.getPatchCableSet();
 		check(pcs2->numPatchCables == 1, "pm2 patch cable count");
-		check(pcs2->patchCables[0].from == PatchSource::ENVELOPE_0, "pm2 cable source");
+		check(pcs2->patchCables[0].from == PatchSource::Envelope0, "pm2 cable source");
 		check(pcs2->patchCables[0].destination.word == pcs->patchCables[0].destination.word, "pm2 cable destination");
-		check(pcs2->patchCables[0].polarity == Polarity::BIPOLAR, "pm2 cable polarity");
-		check(pcs2->patchCables[0].param.played() == pcs->patchCables[0].param.played(), "pm2 cable amount value");
+		check(pcs2->patchCables[0].polarity == Polarity::Bipolar, "pm2 cable polarity");
+		check(pcs2->docForParam(0)->current_value == pcs->docForParam(0)->current_value, "pm2 cable amount value");
 		{
 			const auto& n2 = pcs2->docForParam(0)->nodes;
 			const auto& n1 = pcs->docForParam(0)->nodes;
@@ -881,7 +880,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		PatchedParamSet* set = pm.getPatchedParamSet();
 		const int32_t runtime = deluge::modulation::params::GLOBAL_VOLUME_POST_FX;
 		check(runtime != static_cast<int32_t>(ip::kVolumePostFX.value), "store: the runtime index is not the id");
-		set->params[runtime].setPlayed(4321);
+		setValueForTest(*set, runtime, 4321);
 		setNodeIn(*set->docForParam(runtime), 0, 111, true);
 		setNodeIn(*set->docForParam(runtime), 24, -222, false);
 		const deluge::project::DocAutoParam* byId = set->domStore()->find(ip::kVolumePostFX);
@@ -899,7 +898,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		ParamManagerForTimeline pm2;
 		check(pm2.setupWithPatching() == Error::NONE, "store pm2 setupWithPatching");
 		deluge::bridge::fromDocParamManager(doc, pm2);
-		check(pm2.getPatchedParamSet()->params[runtime].played() == 4321, "store: projected back to the runtime index");
+		check(pm2.getPatchedParamSet()->docForParam(runtime)->current_value == 4321,
+		      "store: projected back to the runtime index");
 		expectSameParamInSet(pm2.getPatchedParamSet(), set, runtime, "store: projected back with its nodes");
 	}
 
@@ -909,10 +909,10 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	{
 		ParamManagerForTimeline src;
 		check(src.setupWithPatching() == Error::NONE, "5c1 src setup");
-		src.getPatchedParamSet()->params[5].setPlayed(999);
+		setValueForTest(*src.getPatchedParamSet(), 5, 999);
 		setNodeIn(*src.getPatchedParamSet()->docForParam(5), 0, 100, true); // automated in src
 		setNodeIn(*src.getPatchedParamSet()->docForParam(5), 48, -200, false);
-		src.getUnpatchedParamSet()->params[3].setPlayed(4242); // not automated in src
+		setValueForTest(*src.getUnpatchedParamSet(), 3, 4242); // not automated in src
 
 		deluge::project::DocParamManager doc = deluge::bridge::toDocParamManager(src);
 
@@ -921,7 +921,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(dst.setupWithPatching() == Error::NONE, "5c1 dst setup");
 		setNodeIn(*dst.getPatchedParamSet()->docForParam(9), 0, 7, true);
 		dst.getPatchedParamSet()->paramHasAutomationNow(dst.getPatchedParamSetSummary(), 9);
-		dst.getPatchedParamSet()->params[5].setPlayed(-1); // stale value
+		setValueForTest(*dst.getPatchedParamSet(), 5, -1); // stale value
 
 		deluge::bridge::fromDocParamManager(doc, dst);
 
@@ -933,7 +933,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(dst.getPatchedParamSet()->docForParam(9)->nodes.empty(), "5c1 param9 nodes cleared");
 		check((psum->whichParamsAreAutomated[9 >> 5] & (1u << (9 & 31))) == 0, "5c1 param9 flag cleared");
 		// unpatched value restored
-		check(dst.getUnpatchedParamSet()->params[3].played() == 4242, "5c1 unpatched restored");
+		check(dst.getUnpatchedParamSet()->docForParam(3)->current_value == 4242, "5c1 unpatched restored");
 	}
 
 	// The generic patch-cable serializer must be byte-identical to the engine's
@@ -942,22 +942,22 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "pc-ser setup");
 		PatchCableSet* pcs = pm.getPatchCableSet();
-		// flat cable 0: ENVELOPE_0 -> param 7
+		// flat cable 0: Envelope0 -> param 7
 		pcs->appendCable(
-		    {PatchSource::ENVELOPE_0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::BIPOLAR});
-		// flat cable 1: LFO_LOCAL_1 -> param 3
+		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
+		// flat cable 1: LfoLocal1 -> param 3
 		pcs->appendCable(
-		    {PatchSource::LFO_LOCAL_1, deluge::synth::CableTarget::param(3), deluge::synth::CablePolarity::UNIPOLAR});
-		// range cable 2: LFO_LOCAL_2 controls the depth of cable 0 (param 7 + source ENVELOPE_0); a range cable has
+		    {PatchSource::LfoLocal1, deluge::synth::CableTarget::param(3), deluge::synth::CablePolarity::Unipolar});
+		// range cable 2: LfoLocal2 controls the depth of cable 0 (param 7 + source Envelope0); a range cable has
 		// its own polarity, not the outer cable's
-		pcs->appendCable({PatchSource::LFO_LOCAL_2, deluge::synth::CableTarget::depth_of(7, PatchSource::ENVELOPE_0),
-		                  deluge::synth::CablePolarity::UNIPOLAR});
-		pcs->patchCables[0].param.setPlayed(536870912);
+		pcs->appendCable({PatchSource::LfoLocal2, deluge::synth::CableTarget::depth_of(7, PatchSource::Envelope0),
+		                  deluge::synth::CablePolarity::Unipolar});
+		setValueForTest(*pcs, 0, 536870912);
 		pcs->docForParam(0)->current_value = 536870912;       // store holds the persisted scalar
 		setNodeIn(*pcs->docForParam(0), 0, -536870912, true); // cable nodes live in the cable's own store
-		pcs->patchCables[1].param.setPlayed(-100000);
+		setValueForTest(*pcs, 1, -100000);
 		pcs->docForParam(1)->current_value = -100000;
-		pcs->patchCables[2].param.setPlayed(12345);
+		setValueForTest(*pcs, 2, 12345);
 		pcs->docForParam(2)->current_value = 12345;
 
 		static char engineBuf[16384];
@@ -1031,11 +1031,11 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "attr setup");
 		UnpatchedParamSet* unp = pm.getUnpatchedParamSet();
-		unp->params[2].setPlayed(424242); // automated
+		setValueForTest(*unp, 2, 424242); // automated
 		setNodeIn(*unp->docForParam(2), 0, 10, true);
 		setNodeIn(*unp->docForParam(2), 40, -20, false);
-		unp->params[5].setPlayed(-7); // plain, non-empty
-		unp->params[8].setPlayed(0);  // empty
+		setValueForTest(*unp, 5, -7); // plain, non-empty
+		setValueForTest(*unp, 8, 0);  // empty
 
 		deluge::project::DocParamSet doc = deluge::bridge::toDocParamSet(*unp);
 
@@ -1067,11 +1067,11 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "shared params setup");
 		UnpatchedParamSet* unp = pm.getUnpatchedParamSet();
-		unp->params[params::UNPATCHED_STUTTER_RATE].setPlayed(111);
-		unp->params[params::UNPATCHED_BITCRUSHING].setPlayed(222);
+		setValueForTest(*unp, params::UNPATCHED_STUTTER_RATE, 111);
+		setValueForTest(*unp, params::UNPATCHED_BITCRUSHING, 222);
 		ArpParamSet* arpSet = pm.getArpParamSet();
 		setNodeIn(*arpSet->docForParam(static_cast<int32_t>(deluge::arp::param::kGate.value)), 0, 50, true);
-		unp->params[params::UNPATCHED_BASS].setPlayed(-333); // equalizer group
+		setValueForTest(*unp, params::UNPATCHED_BASS, -333); // equalizer group
 
 		deluge::project::DocParamManager doc = deluge::bridge::toDocParamManager(pm);
 
@@ -1116,15 +1116,15 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "mca-rt setup");
 		UnpatchedParamSet* unp = pm.getUnpatchedParamSet();
-		unp->params[params::UNPATCHED_STUTTER_RATE].setPlayed(111);
-		unp->params[params::UNPATCHED_BITCRUSHING].setPlayed(222);
+		setValueForTest(*unp, params::UNPATCHED_STUTTER_RATE, 111);
+		setValueForTest(*unp, params::UNPATCHED_BITCRUSHING, 222);
 		ArpParamSet* arpSet = pm.getArpParamSet();
 		const auto gate = static_cast<int32_t>(deluge::arp::param::kGate.value);
 		const auto spreadOctave = static_cast<int32_t>(deluge::arp::param::kSpreadOctave.value);
 		setNodeIn(*arpSet->docForParam(gate), 0, 50, true); // automated
 		setNodeIn(*arpSet->docForParam(gate), 48, -99, false);
-		unp->params[params::UNPATCHED_BASS].setPlayed(-333); // equalizer group
-		arpSet->params[spreadOctave].setPlayed(444);
+		setValueForTest(*unp, params::UNPATCHED_BASS, -333); // equalizer group
+		setValueForTest(*arpSet, spreadOctave, 444);
 
 		deluge::project::DocParamSet doc = deluge::bridge::toDocParamSet(*unp);
 		deluge::project::DocParamSet arpDoc = deluge::bridge::toDocParamSet(*arpSet);
@@ -1174,14 +1174,14 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "ge setup");
 		UnpatchedParamSet* unp = pm.getUnpatchedParamSet();
-		unp->params[params::UNPATCHED_REVERB_SEND_AMOUNT].setPlayed(123);
-		unp->params[params::UNPATCHED_VOLUME].setPlayed(456);
-		unp->params[params::UNPATCHED_PITCH_ADJUST].setPlayed(789); // exercises the conditional attr
+		setValueForTest(*unp, params::UNPATCHED_REVERB_SEND_AMOUNT, 123);
+		setValueForTest(*unp, params::UNPATCHED_VOLUME, 456);
+		setValueForTest(*unp, params::UNPATCHED_PITCH_ADJUST, 789); // exercises the conditional attr
 		setNodeIn(*unp->docForParam(params::UNPATCHED_SIDECHAIN_VOLUME), 0, 99, false); // automated ⇒ conditional fires
-		unp->params[params::UNPATCHED_LPF_FREQ].setPlayed(-111);                        // <lpf> group
-		unp->params[params::UNPATCHED_DELAY_RATE].setPlayed(222);                       // <delay> group
-		unp->params[params::UNPATCHED_STUTTER_RATE].setPlayed(333);                     // shared block
-		unp->params[params::UNPATCHED_LPF_MORPH].setPlayed(444);                        // community attr
+		setValueForTest(*unp, params::UNPATCHED_LPF_FREQ, -111);                        // <lpf> group
+		setValueForTest(*unp, params::UNPATCHED_DELAY_RATE, 222);                       // <delay> group
+		setValueForTest(*unp, params::UNPATCHED_STUTTER_RATE, 333);                     // shared block
+		setValueForTest(*unp, params::UNPATCHED_LPF_MORPH, 444);                        // community attr
 		authorStoreFromEngine(pm); // the save wrapper reads the store
 
 		deluge::project::DocParamManager doc = deluge::bridge::toDocParamManager(pm);
@@ -1218,14 +1218,14 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "ge-rt setup");
 		UnpatchedParamSet* unp = pm.getUnpatchedParamSet();
-		unp->params[params::UNPATCHED_REVERB_SEND_AMOUNT].setPlayed(123);
-		unp->params[params::UNPATCHED_PITCH_ADJUST].setPlayed(789);              // conditional attr
+		setValueForTest(*unp, params::UNPATCHED_REVERB_SEND_AMOUNT, 123);
+		setValueForTest(*unp, params::UNPATCHED_PITCH_ADJUST, 789);              // conditional attr
 		setNodeIn(*unp->docForParam(params::UNPATCHED_LPF_FREQ), 0, -111, true); // <lpf> group, automated
-		unp->params[params::UNPATCHED_DELAY_RATE].setPlayed(222);                // <delay> group
-		unp->params[params::UNPATCHED_HPF_RES].setPlayed(-55);                   // <hpf> group
-		unp->params[params::UNPATCHED_LPF_MORPH].setPlayed(444);                 // flat community attr
-		unp->params[params::UNPATCHED_STUTTER_RATE].setPlayed(333);              // shared effects attr
-		unp->params[params::UNPATCHED_BASS].setPlayed(-333);                     // equalizer group
+		setValueForTest(*unp, params::UNPATCHED_DELAY_RATE, 222);                // <delay> group
+		setValueForTest(*unp, params::UNPATCHED_HPF_RES, -55);                   // <hpf> group
+		setValueForTest(*unp, params::UNPATCHED_LPF_MORPH, 444);                 // flat community attr
+		setValueForTest(*unp, params::UNPATCHED_STUTTER_RATE, 333);              // shared effects attr
+		setValueForTest(*unp, params::UNPATCHED_BASS, -333);                     // equalizer group
 
 		deluge::project::DocParamSet doc = deluge::bridge::toDocParamSet(*unp);
 
@@ -1288,7 +1288,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				legacyReader.exitTag();
 			}
 		}
-		check(unp3->params[params::UNPATCHED_LPF_MORPH].played() != 0x5A5A, "ge-rt nested <lpf morph> is not read");
+		check(deluge::players::shownValue(*unp3, params::UNPATCHED_LPF_MORPH) != 0x5A5A,
+		      "ge-rt nested <lpf morph> is not read");
 	}
 
 	// The ExpressionParamSet (MPE) block serializes byte-identical to the engine's
@@ -1298,7 +1299,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(pm.setupWithPatching() == Error::NONE, "expr setup");
 		ExpressionParamSet* e = pm.getOrCreateExpressionParamSet();
 		check(e != nullptr, "expr param set created");
-		e->params[0].setPlayed(12345);                // pitchBend
+		setValueForTest(*e, 0, 12345);                // pitchBend
 		setNodeIn(*e->docForParam(2), 0, 6789, true); // pressure, automated
 		// yExpression (index 1) left neutral ⇒ exercises the per-dimension skip.
 		authorStoreFromEngine(*e); // the ExpressionParamSet::writeToFile reads the store
@@ -1328,7 +1329,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(pm.setupWithPatching() == Error::NONE, "expr-rt setup");
 		ExpressionParamSet* e = pm.getOrCreateExpressionParamSet();
 		check(e != nullptr, "expr-rt set created");
-		e->params[0].setPlayed(12345);                // pitchBend
+		setValueForTest(*e, 0, 12345);                // pitchBend
 		setNodeIn(*e->docForParam(2), 0, 6789, true); // pressure, automated
 
 		deluge::project::DocParamSet doc = deluge::bridge::toDocParamSet(*e);
@@ -1381,7 +1382,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		XMLDeserializer legacyReader(reinterpret_cast<uint8_t*>(legacyBuf), legacyLen);
 		legacyReader.openXMLFile("expressionData");
 		e3->readFromFile(legacyReader, esum3, 2147483647);
-		check(e3->params[2].played() == 0x00001A2B, "expr-rt legacy channelPressure loads");
+		check(deluge::players::shownValue(*e3, 2) == 0x00001A2B, "expr-rt legacy channelPressure loads");
 	}
 
 	// The Sound param block serializes byte-identical to the engine's Sound::writeParamsToFile
@@ -1392,19 +1393,19 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(pm.setupWithPatching() == Error::NONE, "sound setup");
 		PatchedParamSet* pp = pm.getPatchedParamSet();
 		UnpatchedParamSet* up = pm.getUnpatchedParamSet();
-		pp->params[params::LOCAL_OSC_A_VOLUME].setPlayed(12345);
-		pp->params[params::LOCAL_PITCH_ADJUST].setPlayed(678);                  // conditional attr — written
+		setValueForTest(*pp, params::LOCAL_OSC_A_VOLUME, 12345);
+		setValueForTest(*pp, params::LOCAL_PITCH_ADJUST, 678);                  // conditional attr — written
 		setNodeIn(*pp->docForParam(params::LOCAL_ENV_0_ATTACK), 0, 4242, true); // envelope group, automated
-		pp->params[params::GLOBAL_REVERB_AMOUNT].setPlayed(-999);
-		pp->params[params::LOCAL_LPF_MORPH].setPlayed(111); // community attr
-		up->params[params::UNPATCHED_PORTAMENTO].setPlayed(222);
-		up->params[params::UNPATCHED_STUTTER_RATE].setPlayed(333); // shared block
+		setValueForTest(*pp, params::GLOBAL_REVERB_AMOUNT, -999);
+		setValueForTest(*pp, params::LOCAL_LPF_MORPH, 111); // community attr
+		setValueForTest(*up, params::UNPATCHED_PORTAMENTO, 222);
+		setValueForTest(*up, params::UNPATCHED_STUTTER_RATE, 333); // shared block
 
 		// A patch cable so the <patchCables> block is exercised within the Sound layout.
 		PatchCableSet* pcs = pm.getPatchCableSet();
-		pcs->appendCable({PatchSource::LFO_GLOBAL_1, deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ),
-		                  deluge::synth::CablePolarity::BIPOLAR});
-		pcs->patchCables[0].param.setPlayed(268435456);
+		pcs->appendCable({PatchSource::LfoGlobal1, deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ),
+		                  deluge::synth::CablePolarity::Bipolar});
+		setValueForTest(*pcs, 0, 268435456);
 		// The Sound::writeParamsToFile reads the store for params AND the cable amount.
 		authorStoreFromEngine(pm);
 		pcs->docForParam(0)->current_value = 268435456;
@@ -1419,13 +1420,13 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 		smSerializer.setMemoryBuffer(engBuf, sizeof(engBuf));
 		smSerializer.reset();
-		drum.writeParamsToFile(smSerializer, &pm, true, SynthMode::SUBTRACTIVE);
+		drum.writeParamsToFile(smSerializer, &pm, true, SynthMode::Subtractive);
 		int32_t engLen = smSerializer.bytesWritten();
 		smSerializer.setMemoryBuffer(domBuf, sizeof(domBuf));
 		smSerializer.reset();
 		deluge::bridge::serializeSoundParams(*patchedStore(doc), *unpatchedStore(doc), pcs->records().records(),
 		                                     doc.cable_depths, smSerializer, true, doc.arp ? &*doc.arp : nullptr,
-		                                     SynthMode::SUBTRACTIVE);
+		                                     SynthMode::Subtractive);
 		int32_t domLen = smSerializer.bytesWritten();
 		check(engLen == domLen && std::memcmp(engBuf, domBuf, engLen) == 0, "Sound params byte-identical");
 	}
@@ -1438,13 +1439,13 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(pm.setupWithPatching() == Error::NONE, "sound-rt setup");
 		PatchedParamSet* pp = pm.getPatchedParamSet();
 		UnpatchedParamSet* up = pm.getUnpatchedParamSet();
-		pp->params[params::LOCAL_OSC_A_VOLUME].setPlayed(12345);
+		setValueForTest(*pp, params::LOCAL_OSC_A_VOLUME, 12345);
 		setNodeIn(*pp->docForParam(params::LOCAL_ENV_0_ATTACK), 0, 4242, true); // envelope group, automated
-		pp->params[params::GLOBAL_REVERB_AMOUNT].setPlayed(-999);
-		pp->params[params::LOCAL_LPF_MORPH].setPlayed(111); // community attr
-		pp->params[params::LOCAL_PITCH_ADJUST].setPlayed(678);
-		up->params[params::UNPATCHED_PORTAMENTO].setPlayed(222);
-		up->params[params::UNPATCHED_STUTTER_RATE].setPlayed(333); // shared effects attr
+		setValueForTest(*pp, params::GLOBAL_REVERB_AMOUNT, -999);
+		setValueForTest(*pp, params::LOCAL_LPF_MORPH, 111); // community attr
+		setValueForTest(*pp, params::LOCAL_PITCH_ADJUST, 678);
+		setValueForTest(*up, params::UNPATCHED_PORTAMENTO, 222);
+		setValueForTest(*up, params::UNPATCHED_STUTTER_RATE, 333); // shared effects attr
 
 		deluge::project::DocParamManager doc = deluge::bridge::toDocParamManager(pm);
 
@@ -1453,7 +1454,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		smSerializer.reset();
 		smSerializer.writeOpeningTagBeginning("soundParams");
 		deluge::bridge::serializeSoundParams(*patchedStore(doc), *unpatchedStore(doc), {}, {}, smSerializer, true,
-		                                     nullptr, SynthMode::SUBTRACTIVE);
+		                                     nullptr, SynthMode::Subtractive);
 		smSerializer.writeClosingTag("soundParams", true);
 		int32_t rtLen = smSerializer.bytesWritten();
 		rtBuf[rtLen] = '\0';
@@ -1514,9 +1515,9 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			}
 		}
 		PatchedParamSet* set = pm.getPatchedParamSet();
-		check(set->params[params::LOCAL_DX7_LEVEL].played() == 0x40000000, "dx7Level read");
-		check(set->params[params::LOCAL_DX7_AMP_MOD].played() == 0x20000000, "dx7AmpMod read");
-		check(set->params[params::LOCAL_DX7_PITCH_ADJUST].played() == 0x10000000, "dx7PitchAdjust read");
+		check(deluge::players::shownValue(*set, params::LOCAL_DX7_LEVEL) == 0x40000000, "dx7Level read");
+		check(deluge::players::shownValue(*set, params::LOCAL_DX7_AMP_MOD) == 0x20000000, "dx7AmpMod read");
+		check(deluge::players::shownValue(*set, params::LOCAL_DX7_PITCH_ADJUST) == 0x10000000, "dx7PitchAdjust read");
 
 		ParamManagerForTimeline pmDoc;
 		check(pmDoc.setupWithPatching() == Error::NONE, "dx7 doc read setup");
@@ -1546,9 +1547,9 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			outBuf[smSerializer.bytesWritten()] = '\0';
 			return std::string(outBuf);
 		};
-		check(written(SynthMode::SUBTRACTIVE).find("dx7") == std::string::npos,
+		check(written(SynthMode::Subtractive).find("dx7") == std::string::npos,
 		      "dx7 params not written outside DX7 mode");
-		const std::string dx7Written = written(SynthMode::DX7);
+		const std::string dx7Written = written(SynthMode::Dx7);
 		check(dx7Written.find("dx7Level=\"0x40000000\"") != std::string::npos
 		          && dx7Written.find("dx7AmpMod=\"0x20000000\"") != std::string::npos
 		          && dx7Written.find("dx7PitchAdjust=\"0x10000000\"") != std::string::npos,
@@ -1557,7 +1558,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(dx7Written.find("oscAVolume") == std::string::npos && dx7Written.find("noiseVolume") == std::string::npos
 		          && dx7Written.find("modulator1Amount") == std::string::npos,
 		      "oscillator params not written in DX7 mode");
-		check(written(SynthMode::SUBTRACTIVE).find("oscAVolume") != std::string::npos,
+		check(written(SynthMode::Subtractive).find("oscAVolume") != std::string::npos,
 		      "oscillator params written outside DX7 mode");
 	}
 
@@ -1569,7 +1570,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(pm.setupWithPatching() == Error::NONE, "override setup");
 		UnpatchedParamSet* up = pm.getUnpatchedParamSet();
 		setNodeIn(*up->docForParam(params::UNPATCHED_VOLUME), 0, 4242, true); // automated ⇒ override applies
-		up->params[params::UNPATCHED_PAN].setPlayed(555);                     // not automated ⇒ override ignored
+		setValueForTest(*up, params::UNPATCHED_PAN, 555);                     // not automated ⇒ override ignored
 		setNodeIn(*up->docForParam(params::UNPATCHED_BASS), 0, 7, false);     // automated, equalizer group
 		setNodeIn(*up->docForParam(params::UNPATCHED_STUTTER_RATE), 0, 21,
 		          true);           // override-eligible shared effects attr
@@ -1624,15 +1625,15 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "5cB setup");
 		UnpatchedParamSet* unp = pm.getUnpatchedParamSet();
-		unp->params[params::UNPATCHED_REVERB_SEND_AMOUNT].setPlayed(123);
-		unp->params[params::UNPATCHED_PITCH_ADJUST].setPlayed(789);
+		setValueForTest(*unp, params::UNPATCHED_REVERB_SEND_AMOUNT, 123);
+		setValueForTest(*unp, params::UNPATCHED_PITCH_ADJUST, 789);
 		setNodeIn(*unp->docForParam(params::UNPATCHED_LPF_FREQ), 0, -111, true); // <lpf> group, automated
 		setNodeIn(*unp->docForParam(params::UNPATCHED_LPF_FREQ), 48, 222, false);
-		unp->params[params::UNPATCHED_DELAY_RATE].setPlayed(222);   // <delay> group
-		unp->params[params::UNPATCHED_HPF_RES].setPlayed(-55);      // <hpf> group
-		unp->params[params::UNPATCHED_LPF_MORPH].setPlayed(444);    // flat community attr
-		unp->params[params::UNPATCHED_STUTTER_RATE].setPlayed(333); // shared effects attr
-		unp->params[params::UNPATCHED_BASS].setPlayed(-333);        // equalizer group
+		setValueForTest(*unp, params::UNPATCHED_DELAY_RATE, 222);   // <delay> group
+		setValueForTest(*unp, params::UNPATCHED_HPF_RES, -55);      // <hpf> group
+		setValueForTest(*unp, params::UNPATCHED_LPF_MORPH, 444);    // flat community attr
+		setValueForTest(*unp, params::UNPATCHED_STUTTER_RATE, 333); // shared effects attr
+		setValueForTest(*unp, params::UNPATCHED_BASS, -333);        // equalizer group
 
 		deluge::project::DocParamSet src = deluge::bridge::toDocParamSet(*unp);
 		static char rtBuf[16384];
@@ -1697,21 +1698,18 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		}
 	}
 
-	// The DOM-first value edit primitive writes the store lane (authoritative) and reprojects it
-	// into the engine runtime param, so both hold the new value; out-of-range is a safe no-op.
+	// The DOM-first value edit primitive writes the store lane; out-of-range is a safe no-op.
 	{
 		deluge::project::DocParamManager store;
 		unpatchedStore(store).emplace();
 		unpatchedStore(store)->params.resize(10);
-		AutoParam eng;
-		bool ok = deluge::bridge::setUnpatchedValueDomFirst(store, 3, 42424, eng);
+		bool ok = deluge::bridge::setUnpatchedValueDomFirst(store, 3, 42424);
 		check(ok, "setUnpatchedValueDomFirst: applied");
 		check(unpatchedStore(store)->params[3].current_value == 42424, "setUnpatchedValueDomFirst: store lane written");
-		check(eng.getCurrentValue() == 42424, "setUnpatchedValueDomFirst: engine reprojected from store");
-		check(!deluge::bridge::setUnpatchedValueDomFirst(store, 99, 1, eng),
+		check(!deluge::bridge::setUnpatchedValueDomFirst(store, 99, 1),
 		      "setUnpatchedValueDomFirst: out-of-range is a no-op");
 		deluge::project::DocParamManager empty;
-		check(!deluge::bridge::setUnpatchedValueDomFirst(empty, 0, 1, eng),
+		check(!deluge::bridge::setUnpatchedValueDomFirst(empty, 0, 1),
 		      "setUnpatchedValueDomFirst: unpopulated store is a no-op");
 	}
 
@@ -1726,7 +1724,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// First owner-resolved access lazily binds the store; edits land there.
 		setNodeIn(*unp->docForParam(2), 0, 111, false);
 		setNodeIn(*unp->docForParam(2), 48, -222, true);
-		unp->params[5].setPlayed(4242); // unautomated
+		setValueForTest(*unp, 5, 4242); // unautomated
 
 		deluge::project::DocParamSet* store = unp->domStore();
 		check(store != nullptr, "lazy: store bound on first docForParam");
@@ -1764,7 +1762,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// A patch cable so the cable path is exercised.
 		PatchCableSet* pcs = pm.getPatchCableSet();
 		pcs->appendCable(
-		    {PatchSource::ENVELOPE_0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::BIPOLAR});
+		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
 		setNodeIn(*pcs->docForParam(0), 0, 424242, true);
 
 		pm.bindMainParamSetDomStores();
@@ -1806,8 +1804,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		      "midi: automation intact + owner-resolved after vector grow");
 	}
 
-	// The DOM store survives a ParamBackup steal -> restore. The store is anchored
-	// to the ParamSet (its RAII domStore_), and stealParamCollectionsFrom moves only the summary POINTER (the
+	// The DOM store survives being held by an owner and taken back. The store is anchored
+	// to the ParamSet (its RAII domStore_), and receive() moves only the summary POINTER (the
 	// ParamSet object never relocates), so owner-resolution keeps resolving the same store slots while parked and
 	// after restore. This is the golden-blind lifetime the load/save harness cannot see.
 	{
@@ -1830,15 +1828,14 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		setNodeIn(*livePat->docForParam(5), 0, 777, true);
 		void* patSetAddrBefore = livePat;
 
-		deluge::bridge::ParamBackup backup;
 		// An owner no song has adopted: parked by itself, as a row being read is.
 		void* drumMemory = GeneralMemoryAllocator::get().alloc(sizeof(SoundDrum));
 		auto* mc = new (drumMemory) SoundDrum();
 		const Clip* clipKey = nullptr;
 
 		// Steal the live manager's collections into the backup ("park" it, as clip teardown does).
-		backup.backUp(mc, clipKey, &live);
-		ParamManager* parked = backup.getForExactClip(mc, clipKey); // peek, no stealInto
+		deluge::bridge::hold_params(mc, clipKey, &live);
+		ParamManager* parked = deluge::bridge::held_params_exact(mc, clipKey); // peek, no stealInto
 		check(parked != nullptr, "steal: parked entry present");
 		UnpatchedParamSet* parkedUnp = parked->getUnpatchedParamSet();
 		check(static_cast<void*>(parkedUnp) == setAddrBefore, "steal: ParamSet object did not relocate");
@@ -1858,7 +1855,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(patStoreAddr->params[5].nodes.size() == 1, "steal: patched automation intact while parked");
 
 		// Restore back into the (now-emptied) live manager, as solicitParamManager does on re-add.
-		ParamManager* restored = backup.getForExactClip(mc, clipKey, &live); // steals collections back, erases entry
+		ParamManager* restored =
+		    deluge::bridge::held_params_exact(mc, clipKey, &live); // steals collections back, erases entry
 		check(restored == &live, "steal: restored into the live manager");
 		UnpatchedParamSet* restUnp = live.getUnpatchedParamSet();
 		check(static_cast<void*>(restUnp) == setAddrBefore, "steal: restored the same ParamSet object");
@@ -1870,7 +1868,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		      "steal: patched set + its store survived restore");
 		check(restPat->docForParam(5)->nodes.size() == 1 && restPat->docForParam(5)->nodes[0].value == 777,
 		      "steal: patched automation survived restore");
-		check(backup.getForExactClip(mc, clipKey) == nullptr, "steal: backup entry consumed by restore");
+		check(deluge::bridge::held_params_exact(mc, clipKey) == nullptr, "steal: backup entry consumed by restore");
 		// `live` (holding the ParamSet + its RAII DOM store) is destructed at scope exit: params_ die before
 		// domStore_, so nothing outlives the store — a clean teardown (no dangle / double free).
 	}
@@ -1895,7 +1893,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			for (int32_t length : reverseLengths) {
 				AutoParam ap;
 				deluge::project::DocAutoParam apDoc;
-				ap.setPlayed(42);
+				apDoc.current_value = 42;
 				DocAutoParam doc{};
 				doc.current_value = 42;
 				for (const N& n : cfg) {
@@ -1904,7 +1902,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				}
 				ap.flattenReverse(*(&apDoc), length);
 				deluge::project::flattenReverse(doc, length);
-				check(ap.played() == doc.current_value,
+				check(apDoc.current_value == doc.current_value,
 				      "flattenReverse: current_value untouched, matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "flattenReverse: matches engine oracle");
 			}
@@ -1914,14 +1912,14 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		{
 			AutoParam ap;
 			deluge::project::DocAutoParam apDoc;
-			ap.setPlayed(7);
+			apDoc.current_value = 7;
 			DocAutoParam doc{};
 			doc.current_value = 7;
 			setNodeIn(apDoc, 8, 5, true);
 			deluge::project::setNodeAtPos(doc, 8, 5, true);
 			ap.flattenReverse(*(&apDoc), 0);
 			deluge::project::flattenReverse(doc, 0);
-			check(ap.played() == doc.current_value, "flattenReverse: length==0 leaves current_value alone");
+			check(apDoc.current_value == doc.current_value, "flattenReverse: length==0 leaves current_value alone");
 			expectDocMatchesEngine(apDoc, doc, "flattenReverse: reverseDirectionWithLength==0 is a no-op");
 		}
 
@@ -2039,7 +2037,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 						ap.appendParam(*(&apDoc), *(&otherApDoc), oldLength, reverseLen, pingpong);
 						deluge::project::appendParam(doc, otherDoc, oldLength, reverseLen, pingpong);
 
-						check(ap.played() == doc.current_value,
+						check(apDoc.current_value == doc.current_value,
 						      "appendParam: current_value untouched, matches engine oracle");
 						expectDocMatchesEngine(apDoc, doc, "appendParam: matches engine oracle");
 					}
@@ -2123,7 +2121,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// unconditionally ends in modelStack->paramCollection->notifyParamModifiedInSomeWay(...), which needs a real
 		// ParamCollection the light NoteRow harness doesn't have (same reason the deleteNodesWithinRegion block above
 		// uses a hand replica instead of calling the engine method directly). So this block transcribes the method's
-		// control flow (auto_param.cpp's AutoParam::setValueForRegion, minus Action/notify/interpolation-cursor
+		// control flow (auto_param.cpp's AutoParam::setValueForRegion, minus Action/notify/player
 		// wiring) into a local lambda, but that lambda still calls the REAL ap.homogenizeRegion for the region-collapse
 		// step, so that half stays genuinely engine-exercised (on top of its own dedicated oracle block above).
 		using deluge::project::DocAutoParam;
@@ -2147,7 +2145,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			}
 			if (length == static_cast<uint32_t>(effLen)) {
 				(&apDoc)->nodes.erase((&apDoc)->nodes.begin(), (&apDoc)->nodes.end());
-				ap.setPlayed(value);
+				apDoc.current_value = value;
 				return RegionCurrentValueEffect::Set;
 			}
 			int32_t firstI =
@@ -2157,7 +2155,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				return std::nullopt;
 			}
 			if (!clockActive) {
-				ap.setPlayed(value);
+				apDoc.current_value = value;
 				return RegionCurrentValueEffect::Set;
 			}
 			int32_t mostRecentI = (&apDoc)->nodes.firstAtOrAfter(livePos + static_cast<int32_t>(!reversed)) - 1;
@@ -2165,7 +2163,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				mostRecentI = static_cast<int32_t>((&apDoc)->nodes.size()) - 1;
 			}
 			if (mostRecentI == firstI) {
-				ap.setPlayed(value);
+				apDoc.current_value = value;
 				return RegionCurrentValueEffect::SetAndResetInterp;
 			}
 			return RegionCurrentValueEffect::NotifyOnly;
@@ -2237,7 +2235,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 							      "setValueForRegion: has_value matches engine oracle");
 							check(!domRet.has_value() || domRet->currentValueEffect == *expectedEffect,
 							      "setValueForRegion: currentValueEffect matches engine branch");
-							check(ap.played() == doc.current_value,
+							check(apDoc.current_value == doc.current_value,
 							      "setValueForRegion: current_value matches engine oracle");
 							expectDocMatchesEngine(apDoc, doc, "setValueForRegion: nodes match engine oracle");
 						}
@@ -2518,7 +2516,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				// --- insertStolenNodes: splice the stolen record back in at a (possibly different) destination.
 				engineInsertStolen(ap, apDoc, ms, c.dstPos, c.dstLen, loopLen, &engineRecord);
 				deluge::project::insertStolenNodes(doc, c.dstPos, c.dstLen, loopLen, domRecord);
-				check(ap.played() == doc.current_value,
+				check(apDoc.current_value == doc.current_value,
 				      "insertStolenNodes: current_value untouched, matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "insertStolenNodes: matches engine oracle");
 			}
@@ -2604,7 +2602,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 					(&apDoc)->nodes[iFurtherRight].interpolated = true;
 				}
 			}
-			ap.setPlayed(value);
+			apDoc.current_value = value;
 			return leftI;
 		};
 
@@ -2658,7 +2656,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				                                                  c.interpL, effLen, c.reversed,
 				                                                  /*recordingLinearly=*/false, c.cut);
 				check(engRet == domRet, "recordLiveValue: return index matches engine oracle");
-				check(ap.played() == doc.current_value, "recordLiveValue: current_value matches engine");
+				check(apDoc.current_value == doc.current_value, "recordLiveValue: current_value matches engine");
 				expectDocMatchesEngine(apDoc, doc, "recordLiveValue: nodes match engine oracle");
 			}
 		}

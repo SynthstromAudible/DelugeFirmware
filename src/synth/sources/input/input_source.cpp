@@ -40,12 +40,12 @@ namespace {
 /// The input channel a live-input `OscType` names: the note-on boundary is the only place the synth reads it.
 InputChannel channel_from_osc_type(OscType input_type) {
 	switch (input_type) {
-	case OscType::INPUT_R:
-		return InputChannel::RIGHT;
-	case OscType::INPUT_STEREO:
-		return InputChannel::STEREO;
+	case OscType::InputR:
+		return InputChannel::Right;
+	case OscType::InputStereo:
+		return InputChannel::Stereo;
 	default:
-		return InputChannel::LEFT;
+		return InputChannel::Left;
 	}
 }
 } // namespace
@@ -68,12 +68,12 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 
 			// A configured-stereo channel folds to the left channel when the host has no stereo input.
 			InputChannel channel_now = channel_;
-			if (channel_now == InputChannel::STEREO && !in_->stereo_input_available()) {
-				channel_now = InputChannel::LEFT;
+			if (channel_now == InputChannel::Stereo && !in_->stereo_input_available()) {
+				channel_now = InputChannel::Left;
 			}
 			// The oscillator's history of the channel's frame: without one there is nothing to shift
 			const bool have_input = live_inputs_ != nullptr
-			                        && (channel_now == InputChannel::STEREO ? live_inputs_->stereo != nullptr
+			                        && (channel_now == InputChannel::Stereo ? live_inputs_->stereo != nullptr
 			                                                                : live_inputs_->mono != nullptr);
 
 			if (have_input) {
@@ -124,11 +124,11 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 		dsp::Q<31> source_amplitude_this_unison = source_amplitude;
 
 		// Just left, or just right, or if (stereo but there's only the internal, mono mic)
-		if (channel_ != InputChannel::STEREO || !in_->stereo_input_available()) {
+		if (channel_ != InputChannel::Stereo || !in_->stereo_input_available()) {
 
 			int32_t channel_offset = 0;
 			// If right, but not internal mic
-			if (channel_ == InputChannel::RIGHT && in_->stereo_input_available()) {
+			if (channel_ == InputChannel::Right && in_->stereo_input_available()) {
 				channel_offset = 1;
 
 				// Or if left or using internal mic
@@ -216,7 +216,7 @@ SourceRenderResult InputSource::render(const SourceBlock& block) {
 	render_input(block.osc_buffer, block.num_samples, block.phase_increment.raw(), block.source_amplitude,
 	             block.amplitude_increment, block.stereo_buffer, block.stereo_unison, block.amplitude_l,
 	             block.amplitude_r, block.input.interpolation_buffer_size, *block.noise, block.stereo_scratch);
-	return deluge::synth::SourceRenderResult::ACTIVE;
+	return deluge::synth::SourceRenderResult::Active;
 }
 
 void InputSource::unassign(bool /*deleting_song*/) {

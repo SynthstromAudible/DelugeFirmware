@@ -115,7 +115,7 @@ std::string disagreements(const Node& node, const MenuContext& ctx, ::Song& song
 		const auto stored = request ? deluge::plugin::from_menu(row, request->menu_value) : std::nullopt;
 		// What the menu then shows: the position written, or for a number what the stored value reads as (a
 		// compressor knob's top step stores what reads as the step below, as legacy's shows on re-entry).
-		const int32_t shows = row.kind == deluge::plugin::SettingKind::CHOICE || !stored
+		const int32_t shows = row.kind == deluge::plugin::SettingKind::Choice || !stored
 		                          ? v
 		                          : deluge::plugin::to_menu(row, stored->first, stored->second);
 		menu::bindings::write(node, ctx, v);

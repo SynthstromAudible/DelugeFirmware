@@ -198,7 +198,7 @@ deluge::ui::scenes::bind::CableList cables_of(const MenuContext& ctx) {
 /// @brief A cable's two ends, as legacy's `PatchCable` holds them: its source, and its destination descriptor (the
 ///        param, with the source of the cable whose depth it modulates when it modulates one).
 struct CableEnds {
-	PatchSource from{PatchSource::NOT_AVAILABLE};
+	PatchSource from{PatchSource::NotAvailable};
 	deluge::synth::CableTarget destination{};
 };
 
@@ -269,26 +269,15 @@ int32_t cable_value_to_menu(int32_t param_value) {
 }
 
 /// @brief How many sources a cable can name: every `PatchSource` before `NONE`.
-constexpr size_t kNumPatchSources = std::to_underlying(PatchSource::NONE);
+constexpr size_t kNumPatchSources = std::to_underlying(PatchSource::None);
 
 /// @brief `SourceSelection`'s own option order (`origin/main:src/deluge/gui/menu_item/source_selection.cpp`) -- NOT the
 ///        `PatchSource` enumerator order, which is why it is a table rather than a loop over the enum.
 constexpr std::array<PatchSource, kNumPatchSources> kSourceMenuContents{
-    PatchSource::ENVELOPE_0,
-    PatchSource::ENVELOPE_1,
-    PatchSource::ENVELOPE_2,
-    PatchSource::ENVELOPE_3,
-    PatchSource::LFO_GLOBAL_1,
-    PatchSource::LFO_LOCAL_1,
-    PatchSource::LFO_GLOBAL_2,
-    PatchSource::LFO_LOCAL_2,
-    PatchSource::VELOCITY,
-    PatchSource::NOTE,
-    PatchSource::SIDECHAIN,
-    PatchSource::RANDOM,
-    PatchSource::X,
-    PatchSource::Y,
-    PatchSource::AFTERTOUCH,
+    PatchSource::Envelope0,  PatchSource::Envelope1, PatchSource::Envelope2,  PatchSource::Envelope3,
+    PatchSource::LfoGlobal1, PatchSource::LfoLocal1, PatchSource::LfoGlobal2, PatchSource::LfoLocal2,
+    PatchSource::Velocity,   PatchSource::Note,      PatchSource::Sidechain,  PatchSource::Random,
+    PatchSource::X,          PatchSource::Y,         PatchSource::Aftertouch,
 };
 
 /// @brief The destination descriptor a source picker or strength page addresses.
@@ -683,7 +672,7 @@ PatchCableStrengthItem::present(const MenuContext& ctx, const MenuState& state,
 	}
 	m.stages[m.stage_count++] = destination_short_name(ctx, static_cast<uint8_t>(destination.param_index()));
 	m.polarised = instruments::classic::has_polarity(source);
-	m.unipolar = state.walk.patch_polarity == instruments::classic::Polarity::UNIPOLAR;
+	m.unipolar = state.walk.patch_polarity == instruments::classic::Polarity::Unipolar;
 	m.only_polarity = instruments::classic::to_string(default_polarity(ctx, source));
 	m.value = state.edit_int;
 	m.edit_pos = state.decimal_pos;
@@ -715,7 +704,7 @@ deluge::ui::widgets::core::Response PatchCableStrengthItem::draw(deluge::ui::wid
 	if (turn != 0 && f.select_held() && instruments::classic::has_polarity(source)) {
 		// Staged, not written: `after_render` writes it (`commit_pending`), as no draw writes the model.
 		const instruments::classic::Polarity polarity =
-		    turn > 0 ? instruments::classic::Polarity::UNIPOLAR : instruments::classic::Polarity::BIPOLAR;
+		    turn > 0 ? instruments::classic::Polarity::Unipolar : instruments::classic::Polarity::Bipolar;
 		stage_polarity(state, polarity);
 		state.walk.pending_polarity = polarity;
 		state.tick.use_up_select = true;
@@ -814,8 +803,8 @@ deluge::ui::shell::Result PatchCableStrengthItem::handle(const deluge::ui::shell
 	}
 	// An event handler is a commit point (legacy's `buttonAction`): the buttons write at once.
 	const instruments::classic::Polarity polarity = event.button == ButtonId::Midi
-	                                                    ? instruments::classic::Polarity::BIPOLAR
-	                                                    : instruments::classic::Polarity::UNIPOLAR;
+	                                                    ? instruments::classic::Polarity::Bipolar
+	                                                    : instruments::classic::Polarity::Unipolar;
 	stage_polarity(state, polarity);
 	(void)write_polarity(ctx, state, polarity);
 	return deluge::ui::shell::Result{.handled = true};
@@ -829,9 +818,9 @@ void PatchCableStrengthItem::leds(deluge::ui::widgets::core::LedFrame& f, const 
 	constexpr deluge::ui::widgets::core::LedState kOn{deluge::ui::widgets::core::LedState::Kind::On, 0, 0};
 	const bool polarised = instruments::classic::has_polarity(strength_source(state, which_));
 	(void)f.set(static_cast<deluge::ui::widgets::core::LedId>(deluge::ui::shell::ButtonId::Midi),
-	            polarised && state.walk.patch_polarity == instruments::classic::Polarity::BIPOLAR ? kOn : kOff);
+	            polarised && state.walk.patch_polarity == instruments::classic::Polarity::Bipolar ? kOn : kOff);
 	(void)f.set(static_cast<deluge::ui::widgets::core::LedId>(deluge::ui::shell::ButtonId::Cv),
-	            polarised && state.walk.patch_polarity == instruments::classic::Polarity::UNIPOLAR ? kOn : kOff);
+	            polarised && state.walk.patch_polarity == instruments::classic::Polarity::Unipolar ? kOn : kOff);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1057,7 +1046,7 @@ bool source_is_allowed(const MenuContext& ctx, PatchSource source, deluge::synth
 		        deluge::instruments::classic::flat_param_id(destination.param_index()))) {
 			return false;
 		}
-		if (source < PatchSource::ENVELOPE_0) {
+		if (source < PatchSource::Envelope0) {
 			return true;
 		}
 		return destination.param_index() < kFirstGlobal;
@@ -1093,29 +1082,29 @@ namespace {
 
 /// Main's `modSourceShortcuts` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), [column][row].
 constexpr PatchSource kModSources[2][8] = {
-    {PatchSource::NOT_AVAILABLE, PatchSource::NOT_AVAILABLE, PatchSource::NOT_AVAILABLE, PatchSource::NOT_AVAILABLE,
-     PatchSource::NOT_AVAILABLE, PatchSource::LFO_GLOBAL_1, PatchSource::ENVELOPE_0, PatchSource::X},
-    {PatchSource::AFTERTOUCH, PatchSource::VELOCITY, PatchSource::RANDOM, PatchSource::NOTE, PatchSource::SIDECHAIN,
-     PatchSource::LFO_LOCAL_1, PatchSource::ENVELOPE_1, PatchSource::Y},
+    {PatchSource::NotAvailable, PatchSource::NotAvailable, PatchSource::NotAvailable, PatchSource::NotAvailable,
+     PatchSource::NotAvailable, PatchSource::LfoGlobal1, PatchSource::Envelope0, PatchSource::X},
+    {PatchSource::Aftertouch, PatchSource::Velocity, PatchSource::Random, PatchSource::Note, PatchSource::Sidechain,
+     PatchSource::LfoLocal1, PatchSource::Envelope1, PatchSource::Y},
 };
 /// Main's `modSourceShortcutsSecondLayer`.
 constexpr PatchSource kModSourcesSecondLayer[2][8] = {
-    {PatchSource::NOT_AVAILABLE, PatchSource::NOT_AVAILABLE, PatchSource::NOT_AVAILABLE, PatchSource::NOT_AVAILABLE,
-     PatchSource::NOT_AVAILABLE, PatchSource::LFO_GLOBAL_2, PatchSource::ENVELOPE_2, PatchSource::NOT_AVAILABLE},
-    {PatchSource::NOT_AVAILABLE, PatchSource::NOT_AVAILABLE, PatchSource::NOT_AVAILABLE, PatchSource::NOT_AVAILABLE,
-     PatchSource::NOT_AVAILABLE, PatchSource::LFO_LOCAL_2, PatchSource::ENVELOPE_3, PatchSource::NOT_AVAILABLE},
+    {PatchSource::NotAvailable, PatchSource::NotAvailable, PatchSource::NotAvailable, PatchSource::NotAvailable,
+     PatchSource::NotAvailable, PatchSource::LfoGlobal2, PatchSource::Envelope2, PatchSource::NotAvailable},
+    {PatchSource::NotAvailable, PatchSource::NotAvailable, PatchSource::NotAvailable, PatchSource::NotAvailable,
+     PatchSource::NotAvailable, PatchSource::LfoLocal2, PatchSource::Envelope3, PatchSource::NotAvailable},
 };
 
 } // namespace
 
 PatchSource mod_source_shortcut(project::ShortcutsVersion version, uint8_t sx, uint8_t y, bool second_layer) {
 	if (sx >= 2 || y >= 8) {
-		return PatchSource::NOT_AVAILABLE;
+		return PatchSource::NotAvailable;
 	}
 	// `setShortcutsVersion(SHORTCUTS_VERSION_1)` clears the X/Y pads
 	// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`'s V1 arm).
 	if (!second_layer && y == 7 && version == project::ShortcutsVersion::V1) {
-		return PatchSource::NOT_AVAILABLE;
+		return PatchSource::NotAvailable;
 	}
 	return second_layer ? kModSourcesSecondLayer[sx][y] : kModSources[sx][y];
 }

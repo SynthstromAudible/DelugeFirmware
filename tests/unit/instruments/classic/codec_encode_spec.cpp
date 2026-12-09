@@ -35,7 +35,7 @@ std::string text(const Value& map, const char* key) {
 describe codec_encode("the Deluge instrument writes its state", ${
 	it("writes a sound's head without the values that are zero", _ {
 		SoundState s;
-		deluge::test::set(s, "polyphonic", to_string(PolyphonyMode::POLY));
+		deluge::test::set(s, "polyphonic", to_string(PolyphonyMode::Poly));
 		SoundPieces p = encode_pieces(s, {.input_tick_magnitude = 1});
 		expect(keys(p.head)).to_equal(std::vector<std::string>{"polyphonic", "voicePriority", "mode"});
 		expect(text(p.head, "polyphonic")).to_equal(std::string("poly"));
@@ -55,7 +55,7 @@ describe codec_encode("the Deluge instrument writes its state", ${
 		SoundState s;
 		expect(keys(encode_pieces(s, {}).body))
 		    .to_equal(std::vector<std::string>{"osc1", "osc2", "lfo1", "lfo2", "lfo3", "lfo4", "unison"});
-		s = switch_engine(s, SynthMode::FM);
+		s = switch_engine(s, SynthMode::Fm);
 		expect(keys(encode_pieces(s, {}).body))
 		    .to_equal(std::vector<std::string>{"osc1", "osc2", "lfo1", "lfo2", "lfo3", "lfo4", "modulator1",
 		                                       "modulator2", "unison"});
@@ -63,7 +63,7 @@ describe codec_encode("the Deluge instrument writes its state", ${
 
 	it("leaves an FM source's type out", _ {
 		SoundState s;
-		s = switch_engine(s, SynthMode::FM);
+		s = switch_engine(s, SynthMode::Fm);
 		const SoundPieces osc1Pieces = encode_pieces(s, {});
 		const Value& osc1 = *osc1Pieces.body.find("osc1");
 		expect(keys(osc1)).to_equal(std::vector<std::string>{"transpose", "cents", "retrigPhase"});
@@ -71,7 +71,7 @@ describe codec_encode("the Deluge instrument writes its state", ${
 
 	it("writes one sample range on the source itself, with its zone", _ {
 		SoundState s;
-		s = deluge::test::with_kind(s, SourceId::A, OscType::SAMPLE);
+		s = deluge::test::with_kind(s, SourceId::A, OscType::Sample);
 		deluge::test::set(s, "osc1/linearInterpolation", "0"); // smooth
 		add_range(s, SourceId::A, {.file_path = "SAMPLES/A.WAV", .zone = {.start = 0, .end = 1000}});
 		const SoundPieces osc1Pieces = encode_pieces(s, {});
@@ -83,7 +83,7 @@ describe codec_encode("the Deluge instrument writes its state", ${
 
 	it("writes no sample file for a sample source with none, and every range of several in a list", _ {
 		SoundState s;
-		s = deluge::test::with_kind(s, SourceId::A, OscType::SAMPLE);
+		s = deluge::test::with_kind(s, SourceId::A, OscType::Sample);
 		const SoundPieces nonePieces = encode_pieces(s, {});
 		const Value& none = *nonePieces.body.find("osc1");
 		expect(keys(none)).to_equal(std::vector<std::string>{"type", "loopMode", "reversed", "timeStretchEnable",
@@ -103,7 +103,7 @@ describe codec_encode("the Deluge instrument writes its state", ${
 
 	it("writes wavetable ranges by file alone", _ {
 		SoundState s;
-		s = deluge::test::with_kind(s, SourceId::B, OscType::WAVETABLE);
+		s = deluge::test::with_kind(s, SourceId::B, OscType::Wavetable);
 		s = with_ranges(std::move(s), SourceId::B, {deluge::synth::SourceRange{.file_path = "SAMPLES/W.WAV"}});
 		const SoundPieces onePieces = encode_pieces(s, {});
 		const Value& one = *onePieces.body.find("osc2");
@@ -120,7 +120,7 @@ describe codec_encode("the Deluge instrument writes its state", ${
 
 	it("writes the DX7's patch as upper-case hex, with its engine mode", _ {
 		SoundState s;
-		set_engine(s, SynthMode::DX7);
+		set_engine(s, SynthMode::Dx7);
 		DxPatchState patch;
 		patch.params[0] = 0xAB;
 		patch.engine_mode = 2;
@@ -145,7 +145,7 @@ describe codec_encode("the Deluge instrument writes its state", ${
 		SoundState s;
 		deluge::test::set(s, "osc1/retrigPhase", "-1");
 		deluge::test::set(s, "lfo2/syncLevel",
-		                  std::to_string(std::to_underlying(deluge::plugin::SyncLevel::QUARTER)));
+		                  std::to_string(std::to_underlying(deluge::plugin::SyncLevel::Quarter)));
 		SoundPieces p = encode_pieces(s, {.input_tick_magnitude = 3});
 		expect(text(*p.body.find("osc1"), "retrigPhase")).to_equal(std::string("-1"));
 		expect(text(*p.body.find("lfo2"), "syncLevel")).to_equal(std::string("5"));

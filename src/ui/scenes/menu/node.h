@@ -569,7 +569,7 @@ struct MenuState;
 /// overrides: `arpeggiator::PresetMode` opens the custom octave-mode page only on `ArpPreset::CUSTOM`, and on the drum
 /// twin of it when a kit row is being edited (`PresetMode::selectButtonPress` in
 /// `origin/main:src/deluge/gui/menu_item/arpeggiator/preset_mode.h`); `voice::PolyphonyType` opens the voice count only
-/// in `PolyphonyMode::POLY` (`PolyphonyType::selectButtonPress` in
+/// in `PolyphonyMode::Poly` (`PolyphonyType::selectButtonPress` in
 /// `origin/main:src/deluge/gui/menu_item/voice/polyphony.h`). The hook reads the *committed* value through
 /// `bindings::read`, not `MenuState`'s in-flight edit copy, because legacy's own overrides call `getValue()` after
 /// `writeCurrentValue()` has already run.
@@ -921,7 +921,7 @@ struct CustomItem {
 	/// @return Milliseconds; 0 for none.
 	virtual uint16_t blink_delay_ms() const { return 0; }
 
-	/// @brief Is this item a patch cable's strength -- `getParamKind() == Kind::PATCH_CABLE`? Such an item never
+	/// @brief Is this item a patch cable's strength -- `getParamKind() == Kind::PatchCable`? Such an item never
 	///        arms the second shortcut layer, and on it a second press of the active source takes the source's second
 	///        layer.
 	virtual bool is_patch_cable() const { return false; }
@@ -1258,8 +1258,8 @@ constexpr Node with_affect_entire(Node n) {
 }
 
 /// @brief Legacy's `usesAffectEntire()` for one item: every `patched_param::Integer` and `UnpatchedParam` (the
-///        PATCHED and UNPATCHED_SOUND bindings, the learn-only ones of the transposes included, and the
-///        UNPATCHED_GLOBAL bindings whose param is what they edit), and the items marked with `with_affect_entire`.
+///        Patched and UnpatchedSound bindings, the learn-only ones of the transposes included, and the
+///        UnpatchedGlobal bindings whose param is what they edit), and the items marked with `with_affect_entire`.
 ///        The audio clip's transpose only learns its global param: its legacy item is no `UnpatchedParam`.
 constexpr bool node_uses_affect_entire(const Node& n) {
 	using deluge::ui::scenes::bind::ParamTable;

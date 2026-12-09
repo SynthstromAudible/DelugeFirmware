@@ -39,6 +39,7 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/output.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/project_bridge/source_bridge.h"
@@ -250,9 +251,9 @@ bool isSamplePlayback(std::string_view path) {
 /// non-FM sound, or for interpolation a live-input one too.
 bool playsSamples(Sound& sound, std::string_view path) {
 	const OscType type = sound.oscType(path[3] - '1');
-	const bool input = type == OscType::INPUT_L || type == OscType::INPUT_R || type == OscType::INPUT_STEREO;
-	return sound.getSynthMode() != SynthMode::FM
-	       && (type == OscType::SAMPLE || (input && path.ends_with("/linearInterpolation")));
+	const bool input = type == OscType::InputL || type == OscType::InputR || type == OscType::InputStereo;
+	return sound.getSynthMode() != SynthMode::Fm
+	       && (type == OscType::Sample || (input && path.ends_with("/linearInterpolation")));
 }
 
 /// The node at @p path (slash-separated) in @p tree, or nullptr.
@@ -272,7 +273,7 @@ std::vector<Value> legalValues(const deluge::plugin::SettingInfo& row, const std
 	using Kind = deluge::plugin::SettingKind;
 	std::vector<Value> values;
 	switch (row.kind) {
-	case Kind::INTEGER: {
+	case Kind::Integer: {
 		values.push_back(Value::makeNumber(row.min));
 		values.push_back(Value::makeNumber(row.max));
 		int64_t now = 0;
@@ -283,7 +284,7 @@ std::vector<Value> legalValues(const deluge::plugin::SettingInfo& row, const std
 		}
 		break;
 	}
-	case Kind::CHOICE:
+	case Kind::Choice:
 		for (std::string_view name : row.choices) {
 			// The type list keeps DX7's stored index, but no oscillator holds a DX7: it is a sound's engine
 			if (std::string_view{row.path}.ends_with("/type") && name == "dx7") {
@@ -292,12 +293,12 @@ std::vector<Value> legalValues(const deluge::plugin::SettingInfo& row, const std
 			values.push_back(Value::makeScalar(std::string(name)));
 		}
 		break;
-	case Kind::BOOL:
+	case Kind::Bool:
 		values.push_back(Value::makeNumber(0));
 		values.push_back(Value::makeNumber(1));
 		break;
-	case Kind::STRUCTURED:
-	case Kind::TEXT:
+	case Kind::Structured:
+	case Kind::Text:
 		break;
 	}
 	return values;
@@ -360,13 +361,13 @@ bool takes(Sound& sound, std::string_view path) {
 		return playsSamples(sound, path);
 	}
 	if (path.starts_with("osc") && path.ends_with("/type")) {
-		return sound.getSynthMode() != SynthMode::FM;
+		return sound.getSynthMode() != SynthMode::Fm;
 	}
 	if (path.starts_with("osc") && (path.ends_with("/transpose") || path.ends_with("/cents"))) {
-		return sound.getSynthMode() == SynthMode::FM || sound.oscType(path[3] - '1') != OscType::SAMPLE;
+		return sound.getSynthMode() == SynthMode::Fm || sound.oscType(path[3] - '1') != OscType::Sample;
 	}
 	if (path.starts_with("modulator")) {
-		return sound.getSynthMode() == SynthMode::FM;
+		return sound.getSynthMode() == SynthMode::Fm;
 	}
 	return true;
 }
@@ -421,7 +422,7 @@ int settingLegs(Sound& sound, Song& song, const char* name) {
 				// keeps only each range's top note across that change, as the menu always has.
 				const bool rangeKindChanges = (old->str() == "sample" && value.str() == "wavetable")
 				                              || (old->str() == "wavetable" && value.str() == "sample");
-				if (failed.empty() && path.ends_with("/type") && sound.getSynthMode() == SynthMode::SUBTRACTIVE
+				if (failed.empty() && path.ends_with("/type") && sound.getSynthMode() == SynthMode::Subtractive
 				    && !rangeKindChanges) {
 					const Value now = *deluge::harness::encodedSlot(song, *address);
 					if (std::string d = deluge::serialization::first_difference(now, slotBefore); !d.empty()) {
@@ -525,7 +526,7 @@ int modePairLeg(Sound& sound, Song& song, const char* name) {
 /// oscillator), else 3 after printing the first that does not.
 int ringModLeg(Sound& sound, Song& song, const char* name) {
 	const std::optional<deluge::project::SlotAddress> address = deluge::bridge::slotAddressOf(sound);
-	if (!address || sound.getSynthMode() == SynthMode::FM || sound.oscType(0) != OscType::SAMPLE) {
+	if (!address || sound.getSynthMode() == SynthMode::Fm || sound.oscType(0) != OscType::Sample) {
 		return 0;
 	}
 	const std::vector<deluge::synth::SourceRange> ranges =
@@ -537,7 +538,7 @@ int ringModLeg(Sound& sound, Song& song, const char* name) {
 	if (deluge::edits::apply(ctx, ringMod) == Error::NONE) {
 		failed = "taken";
 	}
-	else if (sound.getSynthMode() == SynthMode::RINGMOD || sound.oscType(0) != OscType::SAMPLE
+	else if (sound.getSynthMode() == SynthMode::Ringmod || sound.oscType(0) != OscType::Sample
 	         || deluge::instruments::classic::source_ranges(sound.state(), deluge::instruments::classic::SourceId::A)
 	                != ranges
 	         || !deluge::serialization::first_difference((*deluge::harness::encodedSlot(song, *address)), slotBefore)
@@ -793,7 +794,7 @@ int liveModeLeg(Song& song) {
 			continue; // a source with nothing to play: try the next synth
 		}
 		deluge::edits::Context ctx{song, song.project};
-		const std::string_view to = synth->getSynthMode() == SynthMode::FM ? "subtractive" : "fm";
+		const std::string_view to = synth->getSynthMode() == SynthMode::Fm ? "subtractive" : "fm";
 		const Value value = Value::makeScalar(std::string(to));
 		deluge::edits::SetEngineSetting edit{*address, "mode", value};
 		std::string_view failed =
@@ -840,7 +841,7 @@ int liveRangeLeg(Song& song) {
 			continue;
 		}
 		std::vector<deluge::synth::SourceRange> ranges = deluge::bridge::rangesOf(synth->sourceResources[s]);
-		if (synth->oscType(s) == OscType::SAMPLE) {
+		if (synth->oscType(s) == OscType::Sample) {
 			ranges.back().tuning.transpose = static_cast<int16_t>(ranges.back().tuning.transpose == 0 ? 1 : 0);
 		}
 		else {
@@ -959,7 +960,7 @@ int hibernationLeg(Song& song) {
 	}
 	// Its params go to the song's backups, as an instrument with no clip keeps them; a setting's side effects reach
 	// them.
-	song.live.param_backup.backUp(*synth, nullptr, &paramManager, true);
+	deluge::bridge::hold_params(*synth, nullptr, &paramManager, true);
 	song.addOutput(synth);
 	synth->editedByUser = true;
 	song.deleteOrHibernateOutput(synth);
@@ -1139,7 +1140,7 @@ int loadRulesLeg(Song& song) {
 	         || deluge::instruments::classic::source_ranges(*a, kFirst)[0].tuning.cents != 5) {
 		failed = "a sample oscillator's own tuning is not in its range";
 	}
-	else if (deluge::instruments::classic::source_type(*b, kFirst) != OscType::WAVETABLE) {
+	else if (deluge::instruments::classic::source_type(*b, kFirst) != OscType::Wavetable) {
 		failed = "a ring-mod sound's sample oscillator is not a wavetable one";
 	}
 	if (!failed.empty()) {

@@ -27,6 +27,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
+#include "processing/players/playing_value.h"
 
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -96,7 +97,7 @@ using Layout = std::array<std::string_view, 16>;
 /// @brief @p target named as a preset file names it: the param, then a cable's sources after `<`.
 std::string knob_name(const deluge::modulation::KnobTarget& target) {
 	const deluge::synth::CableTarget word = deluge::modulation::knobWord(target);
-	std::string name = params::paramNameForFile(params::Kind::UNPATCHED_SOUND, word.param_index());
+	std::string name = params::paramNameForFile(params::Kind::UnpatchedSound, word.param_index());
 	if (!word.is_param()) {
 		name += std::string{"<"} + sourceToString(word.top_source());
 		if (word.has_second_source()) {
@@ -265,7 +266,7 @@ void set_pair(auto& self, Sound& sound, Song& song, uint8_t button, deluge::modu
 	for (project::ControllerMapping& mapping : controls) {
 		if (mapping.control.button == button) {
 			mapping.target = deluge::bridge::controlTargetOf(mapping.control.knob == 0 ? lower : upper,
-			                                                 params::Kind::UNPATCHED_SOUND);
+			                                                 params::Kind::UnpatchedSound);
 		}
 	}
 	deluge::edits::Context ctx{song, song.project};
@@ -326,16 +327,16 @@ std::vector<int32_t> param_snapshot(ParamManager* pm) {
 			continue;
 		}
 		switch (collection->getParamKind()) {
-		case params::Kind::MIDI:
+		case params::Kind::Midi:
 			out.push_back(static_cast<int32_t>(std::ssize(static_cast<MIDIParamCollection*>(collection)->params)));
 			break;
-		case params::Kind::PATCH_CABLE:
+		case params::Kind::PatchCable:
 			out.push_back(static_cast<PatchCableSet*>(collection)->numPatchCables);
 			break;
 		default: {
 			auto* set = static_cast<ParamSet*>(collection);
 			for (int32_t i = 0; i < set->getNumParams(); i++) {
-				out.push_back(set->getValue(i));
+				out.push_back(deluge::players::shownValue(*set, i));
 			}
 		}
 		}
@@ -488,7 +489,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			auto& sound = *static_cast<SoundInstrument*>(f.instrument);
 			set_pair(self, sound, *f.song, 1,
 			         deluge::modulation::knobTargetOf(
-			             deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_RESONANCE, PatchSource::LFO_LOCAL_1)),
+			             deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_RESONANCE, PatchSource::LfoLocal1)),
 			         param_knob(params::LOCAL_LPF_FREQ));
 			// `instruments::classic::remap_for_mode` swaps a knob only when it is on the plain param, never on a cable's depth.
 			constexpr Layout kCable = with_button1(kDefaultSynth, "lpfResonance<lfo2", "lpfFrequency");
@@ -622,18 +623,18 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			// This pins only that the clip arm zeroes nothing; the minimal-details pass below is the assertion that tells
 			// a knobbed pitch adjust from one without a knob.
 			kit->setupPatching(setupModelStackWithTimelineCounter(patch_memory, f.song, f.clip));
-			expect(patched->getValue(params::LOCAL_PITCH_ADJUST)).to_equal(1 << 26);
-			expect(patched->getValue(params::LOCAL_OSC_A_PITCH_ADJUST)).to_equal(1 << 26);
+			expect(deluge::players::shownValue(*patched, params::LOCAL_PITCH_ADJUST)).to_equal(1 << 26);
+			expect(deluge::players::shownValue(*patched, params::LOCAL_OSC_A_PITCH_ADJUST)).to_equal(1 << 26);
 			drum->ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(&row->paramManager, f.song);
-			expect(patched->getValue(params::LOCAL_PITCH_ADJUST)).to_equal(1 << 26);
-			expect(patched->getValue(params::LOCAL_OSC_A_PITCH_ADJUST)).to_equal(0);
+			expect(deluge::players::shownValue(*patched, params::LOCAL_PITCH_ADJUST)).to_equal(1 << 26);
+			expect(deluge::players::shownValue(*patched, params::LOCAL_OSC_A_PITCH_ADJUST)).to_equal(0);
 
 			// With the knob moved back to the portamento, the same pass zeroes the pitch adjust too.
 			set_pair(self, *drum, *f.song, 6, unpatched_knob(params::UNPATCHED_PORTAMENTO),
 			         unpatched_knob(params::UNPATCHED_STUTTER_RATE));
 			seed();
 			drum->ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(&row->paramManager, f.song);
-			expect(patched->getValue(params::LOCAL_PITCH_ADJUST)).to_equal(0);
+			expect(deluge::players::shownValue(*patched, params::LOCAL_PITCH_ADJUST)).to_equal(0);
 			deluge::ui::scenes::spec::make_current(nullptr);
 		});
 	});

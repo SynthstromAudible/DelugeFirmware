@@ -27,14 +27,13 @@ std::expected<Inverse, Error> NudgeNote::apply(Context& ctx) {
 	if (stack == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	NoteRecordsByEdit quiet; // the snapshot above restores the notes; automation still records into ctx.step
 	NoteRow* row = target->row;
 	InstrumentClip* clip = target->clip;
 
 	// Distance to the next note must be read BEFORE the nudge (it feeds the note-row MPE move below).
 	const int32_t distanceTilNext = row->getDistanceToNextNote(intendedPos_, stack);
 
-	const Error error = row->nudgeNotesAcrossAllScreens(intendedPos_, stack, ctx.step, clip->getWrapEditLevel(),
+	const Error error = row->nudgeNotesAcrossAllScreens(intendedPos_, stack, clip->getWrapEditLevel(),
 	                                                    offset_); // the clip's wrap editing: a setting of the clip
 	if (error != Error::NONE) {
 		return std::unexpected(error);

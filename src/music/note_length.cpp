@@ -57,10 +57,10 @@ NoteLengthName sync_value_name(int32_t combined_value, int32_t tick_magnitude, S
 
 	const plugin::SyncType type = plugin::kSyncTypeChoices[static_cast<size_t>(type_choice)];
 	std::string_view suffix;
-	if (type == plugin::SyncType::TRIPLET) {
+	if (type == plugin::SyncType::Triplet) {
 		suffix = "-tplts";
 	}
-	else if (type == plugin::SyncType::DOTTED) {
+	else if (type == plugin::SyncType::Dotted) {
 		suffix = "-dtted";
 	}
 	else if (combined_value != 0) {
@@ -68,7 +68,7 @@ NoteLengthName sync_value_name(int32_t combined_value, int32_t tick_magnitude, S
 	}
 	NoteLengthName name = note_length_name(magnitude, suffix, false);
 	// A bar-length name has no suffix of its own, so a triplet or dotted bar gets it here.
-	if (type != plugin::SyncType::EVEN && magnitude >= 0) {
+	if (type != plugin::SyncType::Even && magnitude >= 0) {
 		name.append(suffix);
 	}
 	return name;

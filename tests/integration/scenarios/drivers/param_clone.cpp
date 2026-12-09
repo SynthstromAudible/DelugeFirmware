@@ -21,11 +21,16 @@
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "processing/players/sound_player.h"
+#include "processing/sound/sound.h"
 #include "storage/storage_manager.h"
 
+#include <algorithm>
+#include <bitset>
 #include <cstdint>
 #include <cstdio>
 
@@ -59,33 +64,19 @@ void setNodeIn(deluge::project::DocAutoParam& doc, int32_t pos, int32_t value, b
 
 int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	io = driverIo;
-	// (a) AutoParam is a pure cursor — copy carries only the played value (node storage lives in the DOM, and
-	// is exercised by the ParamManager/ParamSet clone blocks below).
-	{
-		AutoParam src;
-		src.setPlayed(555);
-		AutoParam dst;
-		dst = src; // copy assign
-		check(dst.played() == 555, "autoparam copy assign: played value copied");
-		AutoParam ctor(src); // copy ctor
-		check(ctor.played() == 555, "autoparam copy ctor: played value copied");
-	}
-
 	// (b) ParamManager clone: exercises the polymorphic per-collection clone chain
 	//     (ParamManager::cloneParamCollectionsFrom -> each collection's beenCloned).
 	{
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "pm setupWithPatching");
 
-		pm.getUnpatchedParamSet()->params[2].setPlayed(678);
 		setNodeIn(*pm.getUnpatchedParamSet()->docForParam(2), 16, 321, false);
 		setNodeIn(*pm.getPatchedParamSet()->docForParam(5), 0, 100, true);
 
 		PatchCableSet* pcs = pm.getPatchCableSet();
 		pcs->appendCable(
-		    {PatchSource::ENVELOPE_0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::BIPOLAR});
+		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
 		pcs->numUsablePatchCables = 1; // beenCloned() only fixes up cables < numUsablePatchCables; the rest it init()s
-		pcs->patchCables[0].param.setPlayed(536870912);
 		setNodeIn(*pcs->docForParam(0), 0, -536870912, true);
 
 		ParamManagerForTimeline clone;
@@ -129,7 +120,6 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	{
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "clone(strip): pm setup");
-		pm.getUnpatchedParamSet()->params[2].setPlayed(678);
 		setNodeIn(*pm.getUnpatchedParamSet()->docForParam(2), 16, 321, false);
 
 		ParamCollection* cloned = nullptr;
@@ -168,42 +158,85 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		}
 	}
 
-	// (b5) PatchCableSet::clone() deep-copies the destinations[] pointer arrays (distinct heap, equal contents).
+	// (b5) PatchCableSet::clone() shares the source's compiled routing, which is immutable: the clone holds it, so it
+	//      outlives a recompile of the source.
 	{
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "pcs clone: pm setup");
 		PatchCableSet* pcs = pm.getPatchCableSet();
 		pcs->appendCable(
-		    {PatchSource::ENVELOPE_0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::BIPOLAR});
-		pcs->numUsablePatchCables = 1;
-
-		// Build a sentinel-terminated (sources==0) Destination array on the allocator so the dtor can free it.
-		auto* dests = static_cast<deluge::synth::RoutedDestination*>(
-		    deluge::memory::alloc_fast(sizeof(deluge::synth::RoutedDestination) * 2));
-		check(dests != nullptr, "pcs clone: dests alloc");
-		if (dests != nullptr) {
-			dests[0].sources = 0b101;
-			dests[0].first_cable = 0;
-			dests[0].end_cable = 1;
-			dests[1].sources = 0; // terminator
-			pcs->destinations[0 /*GLOBALITY_LOCAL*/] = dests;
-
-			ParamCollection* cloned = nullptr;
-			Error e = pcs->clone(cloned, /*copyAutomation=*/true);
-			check(e == Error::NONE && cloned != nullptr, "pcs clone: clone ok");
-			if (cloned != nullptr) {
-				PatchCableSet* clonedPcs = static_cast<PatchCableSet*>(cloned);
-				check(clonedPcs->destinations[0 /*GLOBALITY_LOCAL*/] != nullptr, "pcs clone: dests present");
-				check(clonedPcs->destinations[0 /*GLOBALITY_LOCAL*/] != pcs->destinations[0 /*GLOBALITY_LOCAL*/],
-				      "pcs clone: dests distinct pointer");
-				check(clonedPcs->destinations[0 /*GLOBALITY_LOCAL*/][0].sources == 0b101,
-				      "pcs clone: dests contents copied");
-				// Mutate source; clone must not move.
-				pcs->destinations[0 /*GLOBALITY_LOCAL*/][0].sources = 0b111;
-				check(clonedPcs->destinations[0 /*GLOBALITY_LOCAL*/][0].sources == 0b101,
-				      "pcs clone: dests independent");
-			}
+		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
+		pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
+		const deluge::modulation::CompiledRouting* routing = pcs->compiled();
+		check(routing != nullptr && routing->destinations(0 /*GlobalityLocal*/) != nullptr,
+		      "pcs clone: the source has a routing with a local destination");
+		if (routing != nullptr) {
+			routing->hold(); // so a replaced routing cannot be freed and its block handed to the new one
+			pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
+			check(pcs->compiled() == routing && routing->holders() == 2u,
+			      "pcs clone: a recompile that routes the same keeps the routing");
+			routing->let_go();
 		}
+
+		ParamCollection* cloned = nullptr;
+		Error e = pcs->clone(cloned, /*copyAutomation=*/true);
+		check(e == Error::NONE && cloned != nullptr, "pcs clone: clone ok");
+		if (cloned != nullptr && routing != nullptr) {
+			PatchCableSet* clonedPcs = static_cast<PatchCableSet*>(cloned);
+			check(clonedPcs->compiled() == routing, "pcs clone: the clone shares the routing");
+			check(routing->holders() == 2u, "pcs clone: the source and the clone each hold the routing");
+			const uint32_t sources = routing->destinations(0)[0].sources;
+			pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{});
+			check(pcs->compiled() != routing, "pcs clone: a recompile gives the source a new routing");
+			check(clonedPcs->compiled() == routing && routing->destinations(0)[0].sources == sources,
+			      "pcs clone: the clone's routing is untouched by the source's recompile");
+			check(routing->holders() == 1u, "pcs clone: the recompile let go of the source's hold only");
+		}
+	}
+
+	// (b6) A snapshot of a cable set holds its routing: the set's recompile lets go of it, the snapshot keeps it whole,
+	//      and freeing the snapshot lets go last.
+	{
+		ParamManagerForTimeline pm;
+		check(pm.setupWithPatching() == Error::NONE, "pcs snapshot: pm setup");
+		PatchCableSet* pcs = pm.getPatchCableSet();
+		pcs->appendCable(
+		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
+		pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0));
+		const deluge::modulation::CompiledRouting* routing = pcs->compiled();
+		const deluge::modulation::LaneSnapshot* snapshot = deluge::modulation::buildSnapshot(
+		    [&](deluge::modulation::LaneVisit visit) { pcs->forEachLane(visit); },
+		    [&](deluge::modulation::BaseVisit visit) { pcs->forEachBase(visit); }, nullptr, pcs->cableStructure());
+		check(snapshot != nullptr && snapshot->routing() == routing && routing != nullptr,
+		      "pcs snapshot: the snapshot holds the set's routing");
+		check(routing != nullptr && routing->holders() == 2u, "pcs snapshot: the set and the snapshot each hold it");
+		check(snapshot != nullptr && std::ranges::equal(snapshot->cables(), pcs->records().records()),
+		      "pcs snapshot: the snapshot holds the set's records");
+		if (snapshot != nullptr && routing != nullptr) {
+			const uint8_t usable = routing->num_usable();
+			pcs->setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{});
+			check(pcs->compiled() != routing, "pcs snapshot: the recompile replaces the set's routing");
+			check(snapshot->routing()->num_usable() == usable && snapshot->routing()->program() != nullptr,
+			      "pcs snapshot: the replaced routing lives while the snapshot holds it");
+			check(routing->holders() == 1u, "pcs snapshot: only the snapshot holds the replaced routing");
+			deluge::modulation::discardSnapshot(snapshot, nullptr);
+		}
+	}
+
+	// (b7) A player bound to a manager's sets is unbound when they go, before their snapshots are freed: it never reads
+	//      them after (the asan variant catches a read of a freed snapshot or routing)
+	{
+		deluge::players::SoundPlayer player;
+		ParamManagerForTimeline pm;
+		check(pm.setupWithPatching() == Error::NONE, "player lifetime: pm setup");
+		Sound::initParams(&pm);
+		deluge::modulation::publishParamManager(pm);
+		player.bind({.clip = deluge::players::soundSourcesOf(pm)}, {});
+		ParamCollection& patched = *pm.getPatchedParamSet();
+		check(player.bound_to(patched), "player lifetime: bound");
+		pm.destructAndForgetParamCollections();
+		check(!player.bound_to(patched), "player lifetime: unbound when the sets go");
+		player.follow({});
 	}
 
 	// (d) NoteRow deep-copy ctor: notes + param manager deep-copied and independent; drum pointer shared;

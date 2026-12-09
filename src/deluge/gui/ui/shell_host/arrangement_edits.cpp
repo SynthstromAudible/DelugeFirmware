@@ -379,8 +379,7 @@ public:
 		::Clip* const made = audio ? static_cast<::Clip*>(new (memory) AudioClip(*currentSong))
 		                           : static_cast<::Clip*>(new (memory) InstrumentClip(*currentSong));
 		made->setLoopLength(instance->length);
-		made->setSection(255);
-		made->activeIfNoSolo = false; // an arrangement-only clip is always made inactive
+		made->make_arrangement_only();
 
 		alignas(ModelStackWithAutoParam) char stack_memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(stack_memory, currentSong, made);

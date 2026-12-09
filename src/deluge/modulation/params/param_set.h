@@ -51,7 +51,7 @@ protected:
 
 	/// DOM-owned node store this set's AutoParams borrow. nullptr = not created yet (docForParam() creates it
 	/// on first access) or externally owned (see domStoreRef_). RAII-freed with the set; because the set is
-	/// heap-allocated and never relocates (a ParamBackup steal moves only the owning pointer), the store outlives
+	/// heap-allocated and never relocates (a receive() moves only the owning pointer), the store outlives
 	/// the clip and follows the params through backup/restore.
 	std::unique_ptr<deluge::project::DocParamSet> domStore_;
 
@@ -62,6 +62,7 @@ protected:
 	deluge::project::DocParamSet* domStoreRef_ = nullptr;
 
 public:
+	[[nodiscard]] bool isParamSet() const final { return true; }
 	AutoParam* params;
 	ParamSet(int32_t newObjectSize, ParamCollectionSummary* summary);
 	/// @brief Copy-construct a set; a bound source's DOM store is deep-copied, so two sets never alias one store.
@@ -90,8 +91,8 @@ public:
 	/// @return The bound store, or nullptr.
 	deluge::project::DocParamSet* domStore();
 
-	/// @brief After a DOM-first read populated `domStore()`, project every engine RT cursor from the store's
-	///        current_value and set the summary's automated bit exactly as the engine reader (readLiveParam) would.
+	/// @brief After a DOM-first read populated `domStore()`, set the summary's automated bit exactly as the engine
+	///        reader (readLiveParam) would.
 	///
 	/// The nodes live in the store, but playback iterates the summary cache.
 	/// @pre A store is bound.
@@ -104,11 +105,16 @@ public:
 	/// @param p Index into the set's params array.
 	/// @return The param's DOM store slot (never null; the store is created on first use).
 	deluge::project::DocAutoParam* docForParam(int32_t p);
+	/// @brief Param @p p's base, as the model holds it, as a knob value.
+	[[nodiscard]] deluge::dsp::Q<31> baseKnob(int32_t p) {
+		return deluge::dsp::Q<31>::from_raw(docForParam(p)->current_value);
+	}
 	deluge::project::DocAutoParam* docParamForId(int32_t paramId) override { return docForParam(paramId); }
 	/// @copydoc ParamCollection::findDocParamForKey
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t index) override;
-	/// @copydoc ParamCollection::forEachLane
-	void forEachLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;
+	/// @copydoc ParamCollection::forEachStoredLane
+	void
+	forEachStoredLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) override;
 	/// @copydoc ParamCollection::forEachAppendedKey
 	void forEachAppendedKey(ParamCollection& other, const ParamCollectionSummary& otherSummary,
 	                        deluge::base::function_ref<void(int32_t)> visit) override;
@@ -116,25 +122,21 @@ public:
 	deluge::project::DocAutoParam* laneToAppendTo(int32_t paramId) override;
 	[[nodiscard]] bool domStoreIsExternal() const override { return domStore_ == nullptr && domStoreRef_ != nullptr; }
 
-	inline int32_t getValue(int32_t p) { return params[p].getCurrentValue(); }
-	/// @brief Param @p p's stored word, a knob position: −1 to just under 1.
-	[[nodiscard]] deluge::dsp::Q<31> getKnob(int32_t p) { return deluge::dsp::Q<31>::from_raw(getValue(p)); }
+	/// @brief Param @p p's value at @p pos of its lane, as automation reads it there.
 	int32_t getValueAtPos(int32_t p, uint32_t pos, TimelineCounter* playPositionCounter);
-	void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,
-	                       bool didPingpong, bool mayInterpolate) final;
 	void writeParamAsAttribute(Serializer& writer, char const* name, int32_t p, bool writeAutomation,
 	                           bool onlyIfContainsSomething = false, int32_t* valuesForOverride = nullptr);
 	void readParam(Deserializer& reader, ParamCollectionSummary* summary, int32_t p, int32_t readAutomationUpToPos);
-	void tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) final;
-	void tickTicks(int32_t numTicks, ModelStackWithParamCollection* modelStack) final;
 	void setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) final;
 	void playbackHasEnded(ModelStackWithParamCollection* modelStack) final;
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) final;
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong) final;
 	void stripAutomation() override;
+	/// @brief Clear every lane's automation, each keeping as its base what @p playedFrom plays for it (this set, or
+	///        the set it was cloned from).
+	void stripAutomationKeeping(const ParamSet& playedFrom);
 	void flattenReverseAutomation(int32_t reverseDirectionWithLength) override;
-	void copyOverridingFrom(ParamSet* otherParamSet);
 	/// Knob positions through the param's mapping kind in its plugin table; STANDARD for a param with none.
 	int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) override;
 	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;
@@ -152,19 +154,15 @@ public:
 	void insertTime(ModelStackWithParamCollection* modelStack, int32_t pos, int32_t lengthToInsert);
 	void deleteTime(ModelStackWithParamCollection* modelStack, int32_t startPos, int32_t lengthToDelete);
 	void backUpAllAutomatedParamsToAction(Action* action, ModelStackWithParamCollection* modelStack);
-	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) final;
 
 	int32_t getNumParams() { return numParams_; }
 
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = true) final;
-	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
-	                                  bool automatedBefore, bool automatedNow) override;
 
 	uint8_t topUintToRepParams;
 
 private:
 	void backUpParamToAction(int32_t p, Action* action, ModelStackWithParamCollection* modelStack);
-	void checkWhetherParamHasInterpolationNow(ModelStackWithParamCollection const* modelStack, int32_t p);
 };
 
 /// @brief Sets each of @p paramIds in @p set to its default in @p kind's plugin table, in the order given.
@@ -181,11 +179,12 @@ public:
 	UnpatchedParamSet(UnpatchedParamSet const& other);
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength = 0) const override;
 	bool shouldInterpolateWithFloat(ModelStackWithParamId const* modelStack) override;
+	[[nodiscard]] bool interpolatesWithFloat(int32_t key) override;
 	bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) override;
 	bool shouldRecordUnautomatedParamChange(ModelStackWithParamId const* modelStack) override;
 	deluge::modulation::params::Kind getParamKind() override { return kind; }
 
-	deluge::modulation::params::Kind kind = deluge::modulation::params::Kind::NONE;
+	deluge::modulation::params::Kind kind = deluge::modulation::params::Kind::None;
 
 private:
 	std::array<AutoParam, deluge::modulation::params::kMaxNumUnpatchedParams> params_{};
@@ -196,10 +195,14 @@ public:
 	PatchedParamSet(ParamCollectionSummary* summary);
 	PatchedParamSet(PatchedParamSet const& other);
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength = 0) const override;
-	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
-	                                  bool automatedBefore, bool automatedNow) override;
+	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::PATCHED; }
+	/// @brief A source's volume crossing silence (its automation appearing or going, or a value written across it):
+	/// only
+	///        this manager's patching changes. Seen for a set a player plays too: a player's report cannot see
+	///        automation appear.
+	void noteSilenceCrossing(const deluge::bridge::LaneTarget& lane, const deluge::model::LaneChange& change);
 	bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) override;
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::PATCHED; }
+	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Patched; }
 
 private:
 	std::array<AutoParam, deluge::modulation::params::kNumParams> params_{};
@@ -210,8 +213,7 @@ public:
 	ExpressionParamSet(ParamCollectionSummary* summary, bool forDrum = false);
 	ExpressionParamSet(ExpressionParamSet const& other);
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength = 0) const override;
-	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
-	                                  bool automatedBefore, bool automatedNow) override;
+	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::EXPRESSION; }
 	bool mayParamInterpolate(int32_t paramId) override { return false; }
 	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;
 	int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) override;
@@ -222,7 +224,7 @@ public:
 	void clearValues(ModelStackWithParamCollection const* modelStack);
 	void cancelAllOverriding();
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::EXPRESSION; }
+	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Expression; }
 
 	// bendRanges being stored here in ExpressionParamSet still seems like the best option. I was thinking storing them
 	// in the ParamManager would make more sense, except for one thing

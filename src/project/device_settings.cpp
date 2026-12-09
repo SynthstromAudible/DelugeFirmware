@@ -156,18 +156,18 @@ constexpr EndBounds kKeyEnds{.least = 0, .greatest = 11, .reset = 0};
 constexpr int32_t kResetMagnitude = 2;
 
 constexpr SettingInfo boolean(std::string_view path, int32_t default_value) {
-	return SettingInfo{.path = path, .kind = SettingKind::BOOL, .default_value = default_value};
+	return SettingInfo{.path = path, .kind = SettingKind::Bool, .default_value = default_value};
 }
 
 constexpr SettingInfo choice(std::string_view path, std::span<const std::string_view> choices, int32_t default_value) {
-	return SettingInfo{.path = path, .kind = SettingKind::CHOICE, .choices = choices, .default_value = default_value};
+	return SettingInfo{.path = path, .kind = SettingKind::Choice, .choices = choices, .default_value = default_value};
 }
 
 /// An INTEGER row of @p least to @p greatest, counting @p units.
 constexpr SettingInfo integer(std::string_view path, int32_t least, int32_t greatest, int32_t default_value,
-                              SettingUnits units = SettingUnits::NONE) {
+                              SettingUnits units = SettingUnits::None) {
 	return SettingInfo{.path = path,
-	                   .kind = SettingKind::INTEGER,
+	                   .kind = SettingKind::Integer,
 	                   .min = least,
 	                   .max = greatest,
 	                   .default_value = default_value,
@@ -196,7 +196,7 @@ constexpr std::array kDefaultsRows = [] {
 	    integer(device_path::kMagnitude, 0, 6, kResetMagnitude),
 	    // 16th notes at the reset magnitude.
 	    integer(device_path::kSwingInterval, 0, plugin::kNumSwingIntervals - 1, 8 - kResetMagnitude,
-	            SettingUnits::SYNC_LEVEL),
+	            SettingUnits::SyncLevel),
 	    choice(device_path::kScale, kScaleWords, 0),
 	    integer(device_path::kVelocity, 1, 127, 64),
 	    integer(device_path::kBendRange, 0, 96, 2),
@@ -206,8 +206,8 @@ constexpr std::array kDefaultsRows = [] {
 	    boolean(device_path::kCpuIndicator, 0),
 	    integer(device_path::kHoldTime, 1, 20, 2),
 	    // Quantised to 16th notes; no triplet or dotted level.
-	    integer(device_path::kRecordQuantize, 0, std::to_underlying(plugin::SyncType::TRIPLET) - 1, 8,
-	            SettingUnits::SYNC_LEVEL),
+	    integer(device_path::kRecordQuantize, 0, std::to_underlying(plugin::SyncType::Triplet) - 1, 8,
+	            SettingUnits::SyncLevel),
 	    boolean(device_path::kRecordMargins, 1),
 	    choice(device_path::kThresholdRecording, kThresholdWords, 0),
 	    choice(device_path::kNewClipType, kNewClipTypeWords, 0),
@@ -244,7 +244,7 @@ constexpr std::array kPadsAndScreenRows{
     choice(device_path::kFavouritesLayout, kFavouritesLayoutWords, std::to_underlying(FavouritesLayout::FAVOURITES)),
     // A menu shows four times the level, as the pad brightness item does.
     SettingInfo{.path = device_path::kPadBrightness,
-                .kind = SettingKind::INTEGER,
+                .kind = SettingKind::Integer,
                 .min = 0,
                 .max = kBrightestPadLevel,
                 .user = {.user_min = 0,

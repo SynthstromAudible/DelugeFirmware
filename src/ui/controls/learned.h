@@ -99,7 +99,7 @@ struct CcMove {
 };
 
 /// @brief Turn a knob over the param @p move names as its CC says, through takeover, and write the param as a learned
-/// or followed knob writes it (Resolution::LEARNED) where the knob's position moved. A learned knob and MIDI follow
+/// or followed knob writes it (Resolution::Learned) where the knob's position moved. A learned knob and MIDI follow
 /// both move their param this way, each having found the param and read its value in its own order; each tells the UI
 /// of a write by its own rule.
 /// @param move  The param, its value and the CC.

@@ -95,44 +95,44 @@ void checkRoundTrip(Checker& check) {
 		}
 	};
 	for (int32_t p = 0; p < params::kNumParams; ++p) {
-		trip(OwnerPlugin::INSTRUMENT, params::Kind::PATCHED, p);
+		trip(OwnerPlugin::INSTRUMENT, params::Kind::Patched, p);
 	}
 	for (int32_t u = 0; u < params::UNPATCHED_SOUND_MAX_NUM; ++u) {
-		trip(OwnerPlugin::INSTRUMENT, params::Kind::UNPATCHED_SOUND, u);
+		trip(OwnerPlugin::INSTRUMENT, params::Kind::UnpatchedSound, u);
 	}
 	for (int32_t u = 0; u < params::UNPATCHED_GLOBAL_MAX_NUM; ++u) {
-		trip(OwnerPlugin::GLOBAL_EFFECTABLE, params::Kind::UNPATCHED_GLOBAL, u);
+		trip(OwnerPlugin::GLOBAL_EFFECTABLE, params::Kind::UnpatchedGlobal, u);
 	}
 	for (OwnerPlugin owner : {OwnerPlugin::INSTRUMENT, OwnerPlugin::GLOBAL_EFFECTABLE}) {
 		for (int32_t cc = 0; cc <= 122; ++cc) {
-			trip(owner, params::Kind::MIDI, cc);
+			trip(owner, params::Kind::Midi, cc);
 		}
 		for (int32_t e = 0; e < kNumExpressionDimensions; ++e) {
-			trip(owner, params::Kind::EXPRESSION, e);
+			trip(owner, params::Kind::Expression, e);
 		}
 	}
 	// Every cable word the runtime forms: a patched param with one or two sources, and three (a range of a range).
 	constexpr auto kSources = static_cast<uint32_t>(kNumPatchSources);
 	for (uint32_t p = 0; p < params::kNumParams; ++p) {
 		for (uint32_t s1 = 0; s1 < kSources; ++s1) {
-			trip(OwnerPlugin::INSTRUMENT, params::Kind::PATCH_CABLE, static_cast<int32_t>(p | s1 << 8 | 0xFFFF0000u));
+			trip(OwnerPlugin::INSTRUMENT, params::Kind::PatchCable, static_cast<int32_t>(p | s1 << 8 | 0xFFFF0000u));
 			for (uint32_t s2 = 0; s2 < kSources; ++s2) {
-				trip(OwnerPlugin::INSTRUMENT, params::Kind::PATCH_CABLE,
+				trip(OwnerPlugin::INSTRUMENT, params::Kind::PatchCable,
 				     static_cast<int32_t>(p | s1 << 8 | s2 << 16 | 0xFF000000u));
 			}
-			trip(OwnerPlugin::INSTRUMENT, params::Kind::PATCH_CABLE,
+			trip(OwnerPlugin::INSTRUMENT, params::Kind::PatchCable,
 			     static_cast<int32_t>(p | s1 << 8 | s1 << 16 | (kSources - 1 - s1) << 24));
 		}
 	}
 	// An id names a param only in its owner's plugin: a global effectable has no patched params or cables, an
 	// instrument no global-effectable params.
-	if (deluge::bridge::targetOf(OwnerPlugin::GLOBAL_EFFECTABLE, params::Kind::PATCHED, 0)) {
+	if (deluge::bridge::targetOf(OwnerPlugin::GLOBAL_EFFECTABLE, params::Kind::Patched, 0)) {
 		check.fail("global effectable resolved a patched param", 0, 0, 0);
 	}
-	if (deluge::bridge::targetOf(OwnerPlugin::GLOBAL_EFFECTABLE, params::Kind::PATCH_CABLE, 0x00FFFF00)) {
+	if (deluge::bridge::targetOf(OwnerPlugin::GLOBAL_EFFECTABLE, params::Kind::PatchCable, 0x00FFFF00)) {
 		check.fail("global effectable resolved a cable", 0, 0, 0);
 	}
-	if (deluge::bridge::targetOf(OwnerPlugin::INSTRUMENT, params::Kind::UNPATCHED_GLOBAL, 0)) {
+	if (deluge::bridge::targetOf(OwnerPlugin::INSTRUMENT, params::Kind::UnpatchedGlobal, 0)) {
 		check.fail("instrument resolved a global-effectable param", 0, 0, 0);
 	}
 	if (deluge::bridge::runtimeParamOf(OwnerPlugin::GLOBAL_EFFECTABLE, deluge::project::engine_target(0))) {
@@ -156,22 +156,22 @@ void checkSelection(Checker& check) {
 		}
 	};
 	for (int32_t p = 0; p < params::kNumParams; ++p) {
-		trip(params::Kind::PATCHED, p);
+		trip(params::Kind::Patched, p);
 	}
 	for (int32_t u = 0; u < params::UNPATCHED_SOUND_MAX_NUM; ++u) {
-		trip(params::Kind::UNPATCHED_SOUND, u);
+		trip(params::Kind::UnpatchedSound, u);
 	}
 	for (int32_t u = 0; u < params::UNPATCHED_GLOBAL_MAX_NUM; ++u) {
-		trip(params::Kind::UNPATCHED_GLOBAL, u);
+		trip(params::Kind::UnpatchedGlobal, u);
 	}
 	for (int32_t e = 0; e < kNumExpressionDimensions; ++e) {
-		trip(params::Kind::EXPRESSION, e);
+		trip(params::Kind::Expression, e);
 	}
 	for (int32_t a = 0; a < static_cast<int32_t>(deluge::arp::kParamCount); ++a) {
-		trip(params::Kind::ARP, a);
+		trip(params::Kind::Arp, a);
 	}
 	for (int32_t cc = 0; cc < kNumCCExpression; ++cc) {
-		trip(params::Kind::MIDI, cc);
+		trip(params::Kind::Midi, cc);
 	}
 	for (const auto& column : params::kSoundParamShortcuts) {
 		for (const auto& cell : column) {
@@ -179,21 +179,21 @@ void checkSelection(Checker& check) {
 				continue;
 			}
 			const std::optional<RuntimeParam> runtime = deluge::bridge::runtimeParamOf(OwnerPlugin::INSTRUMENT, *cell);
-			if (runtime && runtime->kind == params::Kind::PATCH_CABLE) {
-				trip(params::Kind::PATCH_CABLE, runtime->index);
+			if (runtime && runtime->kind == params::Kind::PatchCable) {
+				trip(params::Kind::PatchCable, runtime->index);
 			}
 		}
 	}
 
 	const RuntimeParam none = runtimePairOf(std::nullopt);
-	if (pluginParamOf(params::Kind::NONE, 5) || none.kind != params::Kind::NONE
+	if (pluginParamOf(params::Kind::None, 5) || none.kind != params::Kind::None
 	    || none.index != static_cast<int32_t>(params::kNoParamID)) {
 		check.fail("no selection", static_cast<int>(none.kind), none.index, 0);
 	}
 
-	constexpr int32_t kExpression = util::to_underlying(params::Kind::EXPRESSION);
-	constexpr int32_t kPatched = util::to_underlying(params::Kind::PATCHED);
-	constexpr int32_t kGlobal = util::to_underlying(params::Kind::UNPATCHED_GLOBAL);
+	constexpr int32_t kExpression = util::to_underlying(params::Kind::Expression);
+	constexpr int32_t kPatched = util::to_underlying(params::Kind::Patched);
+	constexpr int32_t kGlobal = util::to_underlying(params::Kind::UnpatchedGlobal);
 	if (clipSelectionOfFile(0, 74) != midi_cc_param(74)) {
 		check.fail("a MIDI clip's CC, kind none", 0, 74, 0);
 	}
@@ -204,10 +204,10 @@ void checkSelection(Checker& check) {
 	if (!y || y->target.space != ParamSpace::EXPRESSION || y->target.id.value != 1) {
 		check.fail("an expression lane", kExpression, 1, 0);
 	}
-	if (clipSelectionOfFile(kPatched, 24) != pluginParamOf(params::Kind::PATCHED, 24)) {
+	if (clipSelectionOfFile(kPatched, 24) != pluginParamOf(params::Kind::Patched, 24)) {
 		check.fail("a patched param", kPatched, 24, 0);
 	}
-	for (int32_t kind = 0; kind <= util::to_underlying(params::Kind::ARP); ++kind) {
+	for (int32_t kind = 0; kind <= util::to_underlying(params::Kind::Arp); ++kind) {
 		if (clipSelectionOfFile(kind, -1) || songSelectionOfFile(kind, -1)) {
 			check.fail("no id", kind, -1, 0);
 		}
@@ -244,9 +244,9 @@ void checkEditIds(Checker& check) {
 	for (uint32_t p = 0; p < params::UNPATCHED_START + params::UNPATCHED_GLOBAL_MAX_NUM; ++p) {
 		const deluge::modulation::KnobTarget knob = deluge::modulation::knobParam(p);
 		if (deluge::bridge::controlTargetOf(knob, OwnerPlugin::INSTRUMENT)
-		        != deluge::bridge::controlTargetOf(knob, params::Kind::UNPATCHED_SOUND)
+		        != deluge::bridge::controlTargetOf(knob, params::Kind::UnpatchedSound)
 		    || deluge::bridge::controlTargetOf(knob, OwnerPlugin::GLOBAL_EFFECTABLE)
-		           != deluge::bridge::controlTargetOf(knob, params::Kind::UNPATCHED_GLOBAL)) {
+		           != deluge::bridge::controlTargetOf(knob, params::Kind::UnpatchedGlobal)) {
 			check.fail("control target by plugin", static_cast<int>(p), 0, 0);
 		}
 	}
@@ -297,14 +297,14 @@ param_target_tables_reference::Cell recordedCell(Table table, int32_t number) {
 			return cell;
 		}
 	}
-	return {table, number, params::Kind::NONE, -1};
+	return {table, number, params::Kind::None, -1};
 }
 
 /// @p target, for an owner of @p owner's plugin, names the runtime param the recorded @p cell holds (an empty cell no
 /// param).
 void checkCell(Checker& check, const char* table, OwnerPlugin owner, std::optional<ParamTarget> target,
                const param_target_tables_reference::Cell& cell) {
-	if (cell.kind == params::Kind::NONE) {
+	if (cell.kind == params::Kind::None) {
 		if (target) {
 			check.fail(table, cell.cell, static_cast<int>(target->space), static_cast<int>(target->id.value));
 		}
@@ -315,10 +315,10 @@ void checkCell(Checker& check, const char* table, OwnerPlugin owner, std::option
 	// 54, among them) ours by arp id (support/main_numbering.h).
 	params::Kind kind = cell.kind;
 	int32_t index = cell.index;
-	if (kind == params::Kind::PATCHED) {
+	if (kind == params::Kind::Patched) {
 		if (const std::optional<uint32_t> arp =
 		        deluge::ui::scenes::spec::main_numbering::arp_id_of_patched(static_cast<uint32_t>(index))) {
-			kind = params::Kind::ARP;
+			kind = params::Kind::Arp;
 			index = static_cast<int32_t>(*arp);
 		}
 		else {
@@ -326,18 +326,18 @@ void checkCell(Checker& check, const char* table, OwnerPlugin owner, std::option
 			    deluge::instruments::classic::flat_index(deluge::plugin::ParamId{static_cast<uint32_t>(index)}));
 		}
 	}
-	else if (kind == params::Kind::PATCH_CABLE) {
+	else if (kind == params::Kind::PatchCable) {
 		// A cable word names its param by main's patched number, the param's id
 		const deluge::synth::CableTarget word{static_cast<uint32_t>(index)};
 		index = static_cast<int32_t>(word.with_param(static_cast<uint8_t>(deluge::instruments::classic::flat_index(
 		                                                 deluge::plugin::ParamId{word.param_index()})))
 		                                 .word);
 	}
-	else if (kind == params::Kind::UNPATCHED_SOUND || kind == params::Kind::UNPATCHED_GLOBAL) {
+	else if (kind == params::Kind::UnpatchedSound || kind == params::Kind::UnpatchedGlobal) {
 		namespace numbering = deluge::ui::scenes::spec::main_numbering;
 		if (const std::optional<uint32_t> arp =
-		        numbering::arp_id_of_index(kind == params::Kind::UNPATCHED_GLOBAL, index)) {
-			kind = params::Kind::ARP;
+		        numbering::arp_id_of_index(kind == params::Kind::UnpatchedGlobal, index)) {
+			kind = params::Kind::Arp;
 			index = static_cast<int32_t>(*arp);
 		}
 		else {
@@ -356,11 +356,11 @@ void checkShortcutsAndOrders(Checker& check) {
 		for (int32_t y = 0; y < kDisplayHeight; ++y) {
 			const int32_t n = x * kDisplayHeight + y;
 			// The sound grid merges the patched, unpatched and cable shortcuts, which never share a cell.
-			param_target_tables_reference::Cell sound{Table::GRID_PATCHED, n, params::Kind::NONE, -1};
+			param_target_tables_reference::Cell sound{Table::GRID_PATCHED, n, params::Kind::None, -1};
 			int filled = 0;
 			for (Table t : {Table::GRID_PATCHED, Table::GRID_UNPATCHED_SOUND, Table::GRID_CABLE}) {
 				param_target_tables_reference::Cell c = recordedCell(t, n);
-				if (c.kind != params::Kind::NONE) {
+				if (c.kind != params::Kind::None) {
 					sound = c;
 					++filled;
 				}
@@ -408,12 +408,12 @@ void checkDx7Automation(Checker& check) {
 	const std::pair<deluge::plugin::ParamId, deluge::plugin::ParamId> kStandsFor[] = {
 	    {ip::kOscAVolume, ip::kDx7Level}, {ip::kOscAPhaseWidth, ip::kDx7AmpMod}, {ip::kOscAPitch, ip::kDx7Pitch}};
 	for (const auto& [osc, dx7] : kStandsFor) {
-		const std::optional<ParamTarget> target = offered(SynthMode::DX7, osc);
+		const std::optional<ParamTarget> target = offered(SynthMode::Dx7, osc);
 		if (!target || target->id != dx7) {
 			check.fail("DX7 automation counterpart", static_cast<int>(osc.value),
 			           target ? static_cast<int>(target->id.value) : -1, static_cast<int>(dx7.value));
 		}
-		if (offered(SynthMode::SUBTRACTIVE, osc) != deluge::project::engine_target(osc.value)) {
+		if (offered(SynthMode::Subtractive, osc) != deluge::project::engine_target(osc.value)) {
 			check.fail("subtractive automation target", static_cast<int>(osc.value), 0, 0);
 		}
 		// The entry is on a shortcut pad and in the list, so the DX7's param has a place in both
@@ -430,7 +430,7 @@ void checkDx7Automation(Checker& check) {
 		}
 	}
 	for (const deluge::plugin::ParamId parked : {ip::kOscBVolume, ip::kNoiseVolume, ip::kModulator1Volume}) {
-		if (offered(SynthMode::DX7, parked)) {
+		if (offered(SynthMode::Dx7, parked)) {
 			check.fail("DX7 automation offers a parked param", static_cast<int>(parked.value), 0, 0);
 		}
 	}
@@ -447,13 +447,13 @@ void checkMIDICCShortcuts(Checker& check) {
 				if (const auto& cell = deluge::modulation::params::kSoundParamShortcuts[x][y]) {
 					RuntimeParam param = *deluge::bridge::runtimeParamOf(OwnerPlugin::INSTRUMENT, *cell);
 					uint8_t cc = MIDI_CC_NONE;
-					if (param.kind == params::Kind::PATCHED) {
+					if (param.kind == params::Kind::Patched) {
 						cc = follow.soundParamToCC[cell->id.value]; // the sound map is keyed by id
 					}
-					else if (param.kind == params::Kind::UNPATCHED_SOUND) {
+					else if (param.kind == params::Kind::UnpatchedSound) {
 						cc = follow.soundParamToCC[params::UNPATCHED_START + param.index];
 					}
-					else if (param.kind == params::Kind::ARP) {
+					else if (param.kind == params::Kind::Arp) {
 						cc = follow.soundArpParamToCC[param.index];
 					}
 					if (cc != MIDI_CC_NONE) {
@@ -536,9 +536,9 @@ void checkMidiFollow(Checker& check) {
 		}
 		// Main's record names the param by its own kind: a sound's arp rate as patched
 		const int expected =
-		    unpatched ? controlling(Table::FOLLOW_CC_TO_SOUND, params::Kind::UNPATCHED_SOUND,
+		    unpatched ? controlling(Table::FOLLOW_CC_TO_SOUND, params::Kind::UnpatchedSound,
 		                            static_cast<int32_t>(main_id - params::UNPATCHED_START))
-		              : controlling(Table::FOLLOW_CC_TO_SOUND, params::Kind::PATCHED, static_cast<int32_t>(main_id));
+		              : controlling(Table::FOLLOW_CC_TO_SOUND, params::Kind::Patched, static_cast<int32_t>(main_id));
 		std::optional<uint8_t> cc = follow.ccOf(OwnerPlugin::INSTRUMENT, target);
 		if (ccNumber(cc) != expected || ccNumber(cc) != cell.index) {
 			check.fail("follow sound CC", cell.cell, ccNumber(cc), cell.index);
@@ -552,10 +552,10 @@ void checkMidiFollow(Checker& check) {
 			target = ParamTarget{.space = deluge::project::ParamSpace::ARP, .id = deluge::plugin::ParamId{*arp}};
 		}
 		else {
-			target = deluge::bridge::targetOf(OwnerPlugin::GLOBAL_EFFECTABLE, params::Kind::UNPATCHED_GLOBAL,
+			target = deluge::bridge::targetOf(OwnerPlugin::GLOBAL_EFFECTABLE, params::Kind::UnpatchedGlobal,
 			                                  deluge::ui::scenes::spec::main_numbering::index_of(cell.cell));
 		}
-		const int expected = controlling(Table::FOLLOW_CC_TO_GLOBAL, params::Kind::UNPATCHED_GLOBAL, cell.cell);
+		const int expected = controlling(Table::FOLLOW_CC_TO_GLOBAL, params::Kind::UnpatchedGlobal, cell.cell);
 		std::optional<uint8_t> cc = target ? follow.ccOf(OwnerPlugin::GLOBAL_EFFECTABLE, *target) : std::nullopt;
 		// the recorded map is kept but for the EQ, whose feedback went out on the filters' CCs
 		const bool eq = cell.cell == params::UNPATCHED_BASS || cell.cell == params::UNPATCHED_TREBLE
@@ -649,7 +649,7 @@ void checkChainKnobs(Checker& check) {
 		bind::KnobFocus focus;
 		if (clip) {
 			focus.owner = bind::ChainFocus{.chain = {.kind = project::ChainAddress::Kind::OUTPUT, .id = kKit},
-			                               .owner = deluge::ui::controls::ChainOwner::KIT,
+			                               .owner = deluge::ui::controls::ChainOwner::Kit,
 			                               .clip = project::ClipAddress{.clip_id = kClip}};
 		}
 		else {
@@ -679,7 +679,7 @@ void checkChainKnobs(Checker& check) {
 							          address ? std::optional{address->target()} : std::nullopt, cell);
 							// Where the layout has no param on the song's compressor button the page edits the setting.
 							const bool setting = !clip && m == 4 && (k == 1 || comp != 0);
-							if ((arm != nullptr) != (setting && cell.kind == params::Kind::NONE)) {
+							if ((arm != nullptr) != (setting && cell.kind == params::Kind::None)) {
 								check.fail(name, n, arm != nullptr, setting);
 							}
 							// The upper knob edits the threshold; the lower, in the view, the first setting (the
@@ -721,7 +721,7 @@ void checkKnobs(Checker& check) {
 		for (int32_t k = 0; k < kNumPhysicalModKnobs; ++k) {
 			checkCell(
 			    check, "sample pages", OwnerPlugin::INSTRUMENT,
-			    deluge::bridge::knobOfControl(*page.slots[k].param, params::Kind::UNPATCHED_SOUND),
+			    deluge::bridge::knobOfControl(*page.slots[k].param, params::Kind::UnpatchedSound),
 			    recordedCell(Table::SOUND_KNOBS_SAMPLE, static_cast<int32_t>(page.section) * kNumPhysicalModKnobs + k));
 		}
 	}

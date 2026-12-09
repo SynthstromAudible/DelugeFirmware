@@ -68,7 +68,7 @@ public:
 	}
 
 	project::ParamAddress written{};
-	Resolution written_resolution{Resolution::KNOB};
+	Resolution written_resolution{Resolution::Knob};
 	project::ParamAddress followed{};
 	project::ParamAddress made{};
 	int32_t followed_pos{0};
@@ -122,8 +122,8 @@ describe sink("the controls' sink and facts", ${
 		RecordingKnobSink recording;
 		Sink& sink = recording;
 		project::ParamAddress address{};
-		expect(sink.write_param(address, 5, 96, 24, Resolution::LEARNED)).to_be_true();
-		expect(recording.written_resolution).to_equal(Resolution::LEARNED);
+		expect(sink.write_param(address, 5, 96, 24, Resolution::Learned)).to_be_true();
+		expect(recording.written_resolution).to_equal(Resolution::Learned);
 		expect(recording.written_value).to_equal(5);
 		expect(recording.written_pos).to_equal(96);
 		expect(recording.written_length).to_equal(24);

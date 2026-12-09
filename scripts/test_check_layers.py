@@ -70,6 +70,11 @@ class Repo:
     def config(self) -> cl.Config:
         return cl.load_config(self.root / "scripts" / "layers.toml")
 
+    def plant_readmes(self) -> None:
+        """A README for every library the table declares, so a test's counts are its own rule's alone."""
+        for library in self.config().libraries:
+            self.plant(f"{library.root}/README.md", "# readme\n")
+
     def close(self) -> None:
         self._tmp.cleanup()
 
@@ -202,6 +207,73 @@ class TableLoading(unittest.TestCase):
         try:
             with self.assertRaises(ValueError):
                 repo.config()
+        finally:
+            repo.close()
+
+    def test_clean_is_read_and_defaults_false(self):
+        repo = Repo(
+            TABLE.replace(
+                'prefix = "lib/inner/"', 'prefix = "lib/inner/"\nclean = true'
+            )
+        )
+        try:
+            clean = {library.name: library.clean for library in repo.config().libraries}
+            self.assertEqual(clean, {"lib": False, "lib-inner": True})
+        finally:
+            repo.close()
+
+    def test_a_directory_marked_clean_is_read(self):
+        repo = Repo(
+            TABLE.replace('target = "src/lib"', 'target = "src/lib"\nclean = true')
+        )
+        try:
+            self.assertEqual(repo.config().tree.clean_directories, ("lib",))
+        finally:
+            repo.close()
+
+    def test_no_directory_is_clean_by_default(self):
+        repo = Repo()
+        try:
+            self.assertEqual(repo.config().tree.clean_directories, ())
+        finally:
+            repo.close()
+
+    def test_is_clean_by_directory(self):
+        repo = Repo(
+            TABLE.replace('target = "src/lib"', 'target = "src/lib"\nclean = true')
+        )
+        try:
+            config = repo.config()
+            self.assertTrue(cl.is_clean(config, "src/lib/x.h"))
+            self.assertTrue(cl.is_clean(config, "src/lib/deep/x.h"))
+            self.assertFalse(cl.is_clean(config, "src/library/x.h"))
+            self.assertFalse(cl.is_clean(config, "src/other/x.h"))
+        finally:
+            repo.close()
+
+    def test_a_clean_directory_covers_an_unflagged_library_inside_it(self):
+        repo = Repo(
+            TABLE.replace('target = "src/lib"', 'target = "src/lib"\nclean = true')
+        )
+        try:
+            config = repo.config()
+            library = cl.owner(config, "src/lib/inner/x.h")
+            self.assertIsNotNone(library)
+            self.assertFalse(library.clean)
+            self.assertTrue(cl.is_clean(config, "src/lib/inner/x.h"))
+        finally:
+            repo.close()
+
+    def test_is_clean_by_library(self):
+        repo = Repo(
+            TABLE.replace(
+                'prefix = "lib/inner/"', 'prefix = "lib/inner/"\nclean = true'
+            )
+        )
+        try:
+            config = repo.config()
+            self.assertTrue(cl.is_clean(config, "src/lib/inner/x.h"))
+            self.assertFalse(cl.is_clean(config, "src/lib/x.h"))
         finally:
             repo.close()
 
@@ -349,9 +421,47 @@ class CountedRules(unittest.TestCase):
         self.assertEqual(self.counts(), {})
 
 
+class LibraryReadme(unittest.TestCase):
+    def setUp(self):
+        self.repo = Repo()
+        self.config = self.repo.config()
+
+    def tearDown(self):
+        self.repo.close()
+
+    def test_a_library_without_a_readme_counts_one(self):
+        self.assertEqual(
+            cl.all_counts(self.config, self.repo.root)[("src/lib", cl.README_RULE)], 1
+        )
+
+    def test_a_readme_counts_zero(self):
+        self.repo.plant("src/lib/README.md", "# lib\n")
+        self.assertEqual(
+            cl.all_counts(self.config, self.repo.root)[("src/lib", cl.README_RULE)], 0
+        )
+
+    def test_the_readme_count_is_shrink_only(self):
+        self.assertTrue(cl.is_shrink_only(self.config, cl.README_RULE))
+
+    def test_a_new_library_without_a_readme_fails(self):
+        import contextlib
+        import io
+
+        self.repo.plant("src/lib/README.md", "# lib\n")
+        (self.repo.root / "scripts" / "layers_baseline.txt").write_text("# header\n")
+        with (
+            contextlib.redirect_stdout(io.StringIO()) as out,
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            rc = cl.main(["--repo", str(self.repo.root)])
+        self.assertEqual(rc, 1)
+        self.assertIn("src/lib/inner", out.getvalue())
+
+
 class CommandLine(unittest.TestCase):
     def setUp(self):
         self.repo = Repo(TABLE + RULES)
+        self.repo.plant_readmes()
         self.baseline = self.repo.root / "scripts" / "layers_baseline.txt"
 
     def tearDown(self):
@@ -595,6 +705,7 @@ class LegacyRatchet(unittest.TestCase):
         self.repo.plant("src/deluge/a.cpp", "")
         self.repo.plant("src/deluge/model/b.h", "")
         self.repo.plant("src/deluge/README.md", "")
+        self.repo.plant_readmes()
         self.baseline = self.repo.root / "scripts" / "layers_baseline.txt"
 
     def tearDown(self):

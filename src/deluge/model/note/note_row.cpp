@@ -25,7 +25,6 @@
 #include "memory/general_memory_allocator.h"
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
-#include "model/consequence/consequence_note_existence.h"
 #include "model/drum/drum_name.h"
 #include "model/drum/gate_drum.h"
 #include "model/edits/edit.h"
@@ -36,6 +35,8 @@
 #include "model/note/copied_note_row.h"
 #include "model/note/note.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/automation/working_copies.h"
@@ -46,6 +47,8 @@
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_note.h"
@@ -80,7 +83,7 @@ uint32_t NoteRow::nextSerial() {
 NoteRow::NoteRow(int16_t newY) {
 	y_ = newY;
 	muted_ = false;
-	colourOffset_ = random(71);
+	colourOffset_ = 0; // a new row takes its colour when it joins a clip (InstrumentClip::colour_new_row)
 	drum = nullptr;
 	firstOldDrumName = nullptr;
 	sequenced = false;
@@ -432,7 +435,7 @@ void NoteRow::calculateSquareAverages(SquareInfo& squareInfo) {
 }
 
 Error NoteRow::addCorrespondingNotes(int32_t targetPos, int32_t newNotesLength, uint8_t velocity,
-                                     ModelStackWithNoteRow* modelStack, bool allowNoteTails, Action* action) {
+                                     ModelStackWithNoteRow* modelStack, bool allowNoteTails) {
 
 	uint32_t wrapEditLevel = ((InstrumentClip*)modelStack->getTimelineCounter())->getWrapEditLevel();
 	int32_t posWithinEachScreen = (uint32_t)targetPos % wrapEditLevel;
@@ -580,12 +583,6 @@ addNewNote:
 		newNotes.erase(newNotes.begin() + nextIndexToCopyTo, newNotes.begin() + nextIndexToCopyTo + numToDelete);
 	}
 
-	// Record change, stealing the old note data
-	if (action) {
-		action->recordNoteArrayChangeIfNotAlreadySnapshotted((InstrumentClip*)modelStack->getTimelineCounter(),
-		                                                     modelStack->noteRowId, &notes, true);
-	}
-
 	// Swap the new temporary note data into the permanent place
 	notes.swap(newNotes);
 
@@ -615,11 +612,10 @@ int32_t NoteRow::getDefaultFill(ModelStackWithNoteRow* modelStack) {
 	}
 }
 
-// This gets called after we've scrolled and attempted to drag notes. And for recording.
-// If you supply an Action, it'll add an individual ConsequenceNoteExistenceChange. Or, you can supply NULL and do
-// something else yourself. Returns distanceToNextNote, or 0 on fail.
+// This gets called after we've scrolled and attempted to drag notes. And for recording. Returns distanceToNextNote, or
+// 0 on fail.
 int32_t NoteRow::attemptNoteAdd(int32_t pos, int32_t length, int32_t velocity, int32_t probability, Iterance iterance,
-                                int32_t fill, ModelStackWithNoteRow* modelStack, Action* action) {
+                                int32_t fill, ModelStackWithNoteRow* modelStack) {
 
 	int32_t loopLength = modelStack->getLoopLength();
 
@@ -677,13 +673,6 @@ int32_t NoteRow::attemptNoteAdd(int32_t pos, int32_t length, int32_t velocity, i
 	newNote->setProbability(probability);
 	newNote->setIterance(iterance);
 	newNote->setFill(fill);
-
-	// Record consequence
-	if (action) {
-		action->recordNoteExistenceChange(
-		    (InstrumentClip*)modelStack->getTimelineCounter(), modelStack->noteRowId, newNote,
-		    ExistenceChangeType::CREATE); // This only gets called (action is only supplied) when drag-scrolling Notes
-	}
 
 	modelStack->getTimelineCounter()->expectEvent();
 	return distanceToNextNote;
@@ -743,7 +732,7 @@ int32_t NoteRow::attemptNoteAddReversed(ModelStackWithNoteRow* modelStack, int32
 	return distanceToNextNote;
 }
 
-Error NoteRow::clearArea(int32_t areaStart, int32_t areaWidth, ModelStackWithNoteRow* modelStack, Action* action,
+Error NoteRow::clearArea(int32_t areaStart, int32_t areaWidth, ModelStackWithNoteRow* modelStack,
                          uint32_t wrapEditLevel, bool actuallyExtendNoteAtStartOfArea) {
 
 	// If no Notes, nothing to do.
@@ -901,12 +890,6 @@ thatsDone:
 		newNotes.erase(newNotes.begin() + nextIndexToCopyTo, newNotes.begin() + nextIndexToCopyTo + numToDelete);
 	}
 
-	// Record change, stealing the old note data
-	if (action) {
-		action->recordNoteArrayChangeIfNotAlreadySnapshotted((InstrumentClip*)modelStack->getTimelineCounter(),
-		                                                     modelStack->noteRowId, &notes, true);
-	}
-
 	// Swap the new temporary note data into the permanent place
 	notes.swap(newNotes);
 
@@ -919,95 +902,50 @@ thatsDone:
 	return Error::NONE;
 }
 
-void NoteRow::recordNoteOff(uint32_t noteOffPos, ModelStackWithNoteRow* modelStack, Action* action, int32_t velocity) {
-
-	// If we're just about to pass the actual recorded note, though, don't do it.
-	if (noteOffPos < ignoreNoteOnsBefore_) {
-		return;
-	}
-
+std::optional<RecordedNoteEnd> NoteRow::recorded_note_end(uint32_t note_off_pos, ModelStackWithNoteRow* modelStack) {
 	if (notes.empty()) {
-		return;
+		return std::nullopt;
 	}
-
-	int32_t effectiveLength = modelStack->getLoopLength();
-	bool reversed = modelStack->isCurrentlyPlayingReversed();
-	Note* note;
-	int32_t newLength;
-	int32_t newNoteLeftPos;
-
-	int32_t i = notes.firstAtOrAfter(noteOffPos + !reversed) - !reversed;
+	const int32_t effective_length = modelStack->getLoopLength();
+	const bool reversed = modelStack->isCurrentlyPlayingReversed();
+	const auto off = static_cast<int32_t>(note_off_pos);
+	int32_t i = notes.firstAtOrAfter(off + !reversed) - !reversed;
 	bool wrapping = (i == -1 || i == std::ssize(notes));
-	if (wrapping) {
-
-		// If pingponging, do something quite unique
-		if (getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG) {
-			note = &notes[(std::ssize(notes) - 1) * reversed]; // Index will be 0 if playing forwards
-			newNoteLeftPos = note->pos * reversed;             // Will be 0 if playing forwards
-			newLength = reversed ? (effectiveLength - note->pos) : (note->pos + note->length);
-			wrapping = false; // Ensure we don't execute that if-block below
-			goto modifyNote;
-		}
-		i = (std::ssize(notes) - 1) * !reversed;
+	int32_t length = 0;
+	int32_t left = 0;
+	if (wrapping && getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG) {
+		// Pingponging: the end note of the direction the take plays, ended where the bounce reaches
+		i = (std::ssize(notes) - 1) * reversed; // 0 playing forwards
+		const Note& note = notes[i];
+		left = note.pos * reversed; // 0 playing forwards
+		length = reversed ? (effective_length - note.pos) : (note.pos + note.length);
+		wrapping = false;
 	}
-
-	note = &notes[i];
-
-	{
-		int32_t notePos = note->pos;
+	else {
 		if (wrapping) {
-			notePos += reversed ? effectiveLength : -effectiveLength;
+			i = (std::ssize(notes) - 1) * !reversed;
 		}
-		newLength = noteOffPos - notePos;
+		const Note& note = notes[i];
+		int32_t note_pos = note.pos;
+		if (wrapping) {
+			note_pos += reversed ? effective_length : -effective_length;
+		}
+		length = off - note_pos;
+		if (reversed) {
+			length = -length;
+		}
+		left = reversed ? off : note.pos;
 	}
-	if (reversed) {
-		newLength = -newLength;
+	// Never a note the whole loop long: a scenario can lead to that erroneously
+	if (length >= effective_length) {
+		return std::nullopt;
 	}
-	newNoteLeftPos = reversed ? noteOffPos : note->pos;
-
-modifyNote:
-	// Don't allow a note to be created that's the length of the whole Clip. Because there's a scenario that can lead to
-	// this happening erroneously
-	if (newLength < effectiveLength) {
-		if (newLength <= 0) {
-			newLength = 1;
-		}
-		if (action) {
-			action->recordNoteArrayChangeIfNotAlreadySnapshotted((InstrumentClip*)modelStack->getTimelineCounter(),
-			                                                     modelStack->noteRowId, &notes, false);
-		}
-
-		// Doing a wrap while reversed is unique because we have to move our note from one end of the array to the other
-		if (wrapping && reversed) {
-			int32_t probability = note->getProbability();
-			Iterance iterance = note->getIterance();
-			int32_t fill = note->getFill();
-			const deluge::music::AnchorMarker anchor = note->anchor;
-			int32_t noteOnVelocity = note->getVelocity();
-			notes.erase(notes.begin() + 0, notes.begin() + 0 + 1);
-			i = std::ssize(notes);
-			(void)notes.insertAt(i); // Shouldn't be able to fail.
-			note = &notes[i];
-			note->setProbability(probability);
-			note->setVelocity(noteOnVelocity);
-			note->setIterance(iterance);
-			note->setFill(fill);
-			note->anchor = anchor;
-		}
-
-		note->pos = newNoteLeftPos; // This will stay the same if we're pingponging
-		note->setLength(newLength);
-		note->setLift(velocity);
-	}
-
-	ignoreNoteOnsBefore_ = 0;
-
-	((InstrumentClip*)modelStack->getTimelineCounter())->expectEvent();
+	return RecordedNoteEnd{.index = i, .new_pos = left, .length = std::max(length, 1), .moves = wrapping && reversed};
 }
 
 // Caller must call expectEvent on Clip after this
 Error NoteRow::editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWidth, ModelStackWithNoteRow* modelStack,
-                                              Action* action, uint32_t wrapEditLevel, int32_t newNumNotes) {
+                                              uint32_t wrapEditLevel, int32_t newNumNotes) {
 
 	int32_t numSourceNotes = std::ssize(notes);
 
@@ -1177,14 +1115,6 @@ Error NoteRow::editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWid
 		FREEZE_WITH_ERROR("E329");
 	}
 
-	// Record change, stealing the old note data
-	if (action) {
-		// We "definitely" store the change, because unusually, we may want to revert individual Consequences in the
-		// Action one by one
-		action->recordNoteArrayChangeDefinitely((InstrumentClip*)modelStack->getTimelineCounter(),
-		                                        modelStack->noteRowId, &notes, true);
-	}
-
 	// Swap the new temporary note data into the permanent place
 	notes.swap(newNotes);
 
@@ -1195,8 +1125,8 @@ Error NoteRow::editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWid
 	return Error::NONE;
 }
 
-Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow* modelStack, Action* action,
-                                          uint32_t wrapEditLevel, int32_t nudgeOffset) {
+Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow* modelStack, uint32_t wrapEditLevel,
+                                          int32_t nudgeOffset) {
 
 	int32_t numSourceNotes = std::ssize(notes);
 
@@ -1475,14 +1405,6 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 		newNotes.erase(newNotes.begin() + nextIndexToCopyTo, newNotes.begin() + nextIndexToCopyTo + numToDelete);
 	}
 
-	// Record change, stealing the old note data
-	if (action) {
-		// We "definitely" store the change, because unusually, we may want to revert individual Consequences in the
-		// Action one by one
-		action->recordNoteArrayChangeDefinitely((InstrumentClip*)modelStack->getTimelineCounter(),
-		                                        modelStack->noteRowId, &notes, true);
-	}
-
 	// Swap the new temporary note data into the permanent place
 	notes.swap(newNotes);
 
@@ -1623,7 +1545,7 @@ Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, in
 	return Error::NONE;
 }
 
-void NoteRow::deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos, Action* action) {
+void NoteRow::deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos) {
 	if (notes.empty()) {
 		return;
 	}
@@ -1637,20 +1559,16 @@ void NoteRow::deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos, Ac
 		return;
 	}
 
-	deleteNoteByIndex(i, action, modelStack->noteRowId, ((InstrumentClip*)modelStack->getTimelineCounter()));
+	deleteNoteByIndex(i);
 
 	((InstrumentClip*)modelStack->getTimelineCounter())->expectEvent();
 }
 
-void NoteRow::deleteNoteByIndex(int32_t index, Action* action, int32_t noteRowId, InstrumentClip* clip) {
+void NoteRow::deleteNoteByIndex(int32_t index) {
 
 	Note* note = notes.tryGet(index);
 	if (!note) {
 		return;
-	}
-
-	if (action) {
-		action->recordNoteExistenceChange(clip, noteRowId, note, ExistenceChangeType::DELETE);
 	}
 
 	notes.erase(notes.begin() + index);
@@ -1918,12 +1836,22 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 
 	int32_t ticksTilNextParamManagerEvent = 2147483647;
 
-	// Do paramManager
-	if (paramManager.mightContainAutomation()) {
+	// Do paramManager. A sound drum's sets are its player's: one no switch has bound yet is bound now, where it stands
+	if (drum != nullptr && drum->type == DrumType::SOUND && deluge::players::playerOf(paramManager) == nullptr
+	    && clip->output->type == OutputType::KIT && clip->output->getActiveClip() == clip) {
+#if ALPHA_OR_BETA_VERSION
+		deluge::players::playerDemandBinds++;
+#endif
+		static_cast<Kit*>(clip->output)->bindDrum(*static_cast<SoundDrum*>(drum));
+	}
+	// Stepped where there is automation to step, as a manager was: its own sets', or the player's
+	const bool automated = paramManager.mightContainAutomation();
+	deluge::players::Binding* const player = deluge::players::playerOf(paramManager);
+	if (automated || (player != nullptr && player->has_automation())) {
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 		    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
 
-		if (didPingpong) {
+		if (didPingpong && automated) {
 			paramManager.notifyPingpongOccurred(modelStackWithThreeMainThings);
 		}
 
@@ -1931,9 +1859,11 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 		// We'll not interpolate for CV, just for efficiency. Since our CV output steps are limited anyway, this
 		// is probably reasonably reasonable.
 
-		paramManager.processCurrentPos(modelStackWithThreeMainThings, ticksSinceLast, playingReversedNow, didPingpong,
-		                               mayInterpolate);
-		ticksTilNextParamManagerEvent = paramManager.ticksTilNextEvent;
+		if (const std::optional<int32_t> next =
+		        deluge::players::stepParams(paramManager, *modelStackWithThreeMainThings, ticksSinceLast,
+		                                    playingReversedNow, didPingpong, mayInterpolate)) {
+			ticksTilNextParamManagerEvent = *next;
+		}
 	}
 
 	int32_t ticksTilNextNoteEvent = 2147483647;
@@ -2481,14 +2411,12 @@ void NoteRow::trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack
 		paramManager.trimToLength(newLength, modelStackWithThreeMainThings, action);
 	}
 
-	trimNoteDataToNewClipLength(newLength, (InstrumentClip*)modelStack->getTimelineCounter(), action,
-	                            modelStack->noteRowId);
+	trimNoteDataToNewClipLength(newLength);
 
 	((Clip*)modelStack->getTimelineCounter())->expectEvent();
 }
 
-// Action may be NULL
-void NoteRow::trimNoteDataToNewClipLength(uint32_t newLength, InstrumentClip* clip, Action* action, int32_t noteRowId) {
+void NoteRow::trimNoteDataToNewClipLength(uint32_t newLength) {
 
 	// If no notes at all, nothing to do
 	if (notes.empty()) {
@@ -2504,80 +2432,17 @@ void NoteRow::trimNoteDataToNewClipLength(uint32_t newLength, InstrumentClip* cl
 		}
 	}
 
-	int32_t newNumNotes = notes.firstAtOrAfter(newLength);
-
-	// If there'll still be some notes afterwards...
-	if (newNumNotes) {
-
-		// If no action, just basic trim
-		if (!action) {
-basicTrim:
-			int32_t numToDelete = std::ssize(notes) - newNumNotes;
-			if (numToDelete >= 0) {
-				notes.erase(notes.begin() + newNumNotes, notes.begin() + newNumNotes + numToDelete);
-			}
-
-			Note* lastNote = notes.tryGetLast();
-			if (lastNote) { // Should always be one...
-				int32_t maxLengthLastNote = newLength - lastNote->pos;
-				if (lastNote->length > maxLengthLastNote) {
-					lastNote->setLength(maxLengthLastNote);
-				}
-			}
-		}
-
-		// Or if action...
-		else {
-
-			// If action already has a backed up snapshot for this param, can still just do a basic trim
-			if (action->containsConsequenceNoteArrayChange(clip, noteRowId)) {
-				goto basicTrim;
-
-				// Or, if we need to snapshot, work with that
-			}
-			else {
-
-				NoteVector newNotes;
-				Error error = deluge::error_of(newNotes.insertAt(0, newNumNotes));
-				if (error != Error::NONE) {
-					goto basicTrim;
-				}
-
-				for (int32_t i = 0; i < newNumNotes; i++) {
-					Note* __restrict__ sourceNote = &notes[i];
-					Note* __restrict__ destNote = &newNotes[i];
-
-					*destNote = *sourceNote;
-				}
-
-				Note* lastNote = newNotes.tryGetLast();
-				if (lastNote) { // Should always be one...
-					int32_t maxLengthLastNote = newLength - lastNote->pos;
-					if (lastNote->length > maxLengthLastNote) {
-						lastNote->setLength(maxLengthLastNote);
-					}
-				}
-
-				action->recordNoteArrayChangeDefinitely(clip, noteRowId, &notes, true);
-
-				// And, need to swap the new Notes in
-				notes.swap(newNotes);
-			}
-		}
-	}
-
-	// Or if no notes afterwards...
-	else {
-		if (action) {
-			action->recordNoteArrayChangeIfNotAlreadySnapshotted(clip, noteRowId, &notes, true); // Steal them
-		}
-		notes.clear(); // Delete them - in case no action, or the above chose not to steal them
+	const int32_t newNumNotes = notes.firstAtOrAfter(newLength);
+	notes.erase(notes.begin() + newNumNotes, notes.end());
+	if (Note* last = notes.tryGetLast();
+	    last != nullptr && last->length > static_cast<int32_t>(newLength) - last->pos) {
+		last->setLength(newLength - last->pos);
 	}
 }
 
 // Set numRepeatsRounded to 0 to completely flatten iteration dependence
 bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoopLength, uint32_t newLoopLength,
-                              int32_t numRepeatsRounded, Action* action) {
+                              int32_t numRepeatsRounded) {
 
 	bool pingponging = (getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG);
 
@@ -2600,11 +2465,6 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 
 	if (!numNotesBefore) {
 		return true;
-	}
-
-	// Snapshot how Notes were before, in bulk
-	if (action) {
-		action->recordNoteArrayChangeIfNotAlreadySnapshotted(clip, modelStack->noteRowId, &notes, false);
 	}
 
 	// Deal with single droning note case - but don't do this for samples in CUT or STRETCH mode
@@ -3275,7 +3135,7 @@ void NoteRow::writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, I
 
 			writer.writeOpeningTagBeginning("soundParams");
 			const SynthMode mode =
-			    drum->type == DrumType::SOUND ? static_cast<SoundDrum*>(drum)->getSynthMode() : SynthMode::SUBTRACTIVE;
+			    drum->type == DrumType::SOUND ? static_cast<SoundDrum*>(drum)->getSynthMode() : SynthMode::Subtractive;
 			Sound::writeParamsToFile(writer, &paramManager, true, mode);
 			writer.writeClosingTag("soundParams", true);
 		}
@@ -3304,30 +3164,25 @@ int8_t NoteRow::getColourOffset(InstrumentClip* clip) {
 	}
 }
 
-/*
-void NoteRow::setDrumToNull(ModelStackWithTimelineCounter const* modelStack) {
-    if (paramManager.containsAnyParamCollections()) {
-        modelStack->song->live.param_backup.backUp(*drum, (Clip*)modelStack->getTimelineCounter(),
-&paramManager);
-
-        paramManager.forgetParamCollections();
-    }
-
-    drum = NULL;
-}
-*/
-
 // If NULL or a gate drum, no need to supply a Kit
 // song not required if setting to NULL
 // Can handle NULL newParamManager.
 void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack,
                       InstrumentClip* favourClipForCloningParamManager, ParamManager* newParamManager,
                       bool backupOldParamManager) {
+	// The row's sets change with its drum (a MIDI or gate drum's arp set, a sound's): its kit's players take them at
+	// the render's next block start, announced once the change is made (on every way out)
+	struct AnnounceOnExit {
+		AnnounceOnExit() = default;
+		AnnounceOnExit(const AnnounceOnExit&) = delete;
+		AnnounceOnExit& operator=(const AnnounceOnExit&) = delete;
+		~AnnounceOnExit() { ParamCollection::noteSetChanged(); }
+	} announce;
 
 	if (backupOldParamManager && paramManager.containsAnyMainParamCollections()) {
-		modelStack->song->live.param_backup.backUp(
-		    *drum, (Clip*)modelStack->getTimelineCounter(), &paramManager,
-		    false); // Don't steal expression params - we'll keep them here with this NoteRow.
+		// Its lanes stay in the model under (old drum, clip); its expression params stay here with this NoteRow
+		deluge::bridge::park_params(*modelStack->song, drum, *static_cast<Clip*>(modelStack->getTimelineCounter()),
+		                            paramManager);
 	}
 	else {
 		// Nothing else will own the main collections (or a MIDI or gate row's arp set, which is not backed up) - free
@@ -3340,7 +3195,7 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 	                            // set it permanently yet
 
 	if (newParamManager) {
-		paramManager.stealParamCollectionsFrom(newParamManager, true);
+		paramManager.receive(*newParamManager); // made for this row
 		if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
 			trimParamManager(modelStack);
 		}
@@ -3370,8 +3225,8 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 
 				drum = soundDrum; // Better set this temporarily for this call. See comment above for why we
 				                  // can't set it permanently yet
-				bool success = modelStack->song->live.param_backup.getPreferablyWithClip(
-				    soundDrum, (Clip*)modelStack->getTimelineCounter(), &paramManager);
+				bool success = deluge::bridge::take_parked(
+				    *modelStack->song, soundDrum, *static_cast<Clip*>(modelStack->getTimelineCounter()), paramManager);
 				if (success) {
 					trimParamManager(modelStack);
 				}
@@ -3428,7 +3283,7 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 
 		// The SoundDrum's param manager is fully sourced here (steal / clone / restore / fresh): borrow-point its
 		// unpatched + patched sets at DOM stores. Idempotent, so a manager restored
-		// from ParamBackup (already bound; its store travelled with the ParamSet) is left untouched.
+		// from the model (already bound to its lanes) is left untouched.
 		paramManager.bindMainParamSetDomStores();
 
 		Clip* clip = (Clip*)modelStack->getTimelineCounter();
@@ -3455,6 +3310,8 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 
 	drum = newDrum;
 	sync_kit_row(); // `drum` is now the real newDrum (or nullptr) — mirror it into the DOM shadow.
+	deluge::bridge::bind_row_to_tree(modelStack->song->project, *static_cast<Clip*>(modelStack->getTimelineCounter()),
+	                                 *this);
 
 	if (drum) {
 		drum->noteRowAssignedTemp = true;
@@ -3669,11 +3526,6 @@ void NoteRow::clear(Action* action, ModelStackWithNoteRow* modelStack, bool clea
 
 		stopCurrentlyPlayingNote(modelStack);
 
-		if (action) {
-			// A first snapshot steals the notes; a row the action already holds keeps them until emptied below.
-			(void)action->recordNoteArrayChangeIfNotAlreadySnapshotted(
-			    (InstrumentClip*)modelStack->getTimelineCounter(), modelStack->noteRowId, &notes, true);
-		}
 		notes.clear();
 	}
 }
@@ -3696,21 +3548,13 @@ bool NoteRow::doesProbabilityExist(int32_t apartFromPos, int32_t probability, in
 }
 
 bool NoteRow::paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNoteRow, float scaleFactor,
-                    int32_t screenEndPos, Action* action) {
+                    int32_t screenEndPos) {
 
 	int32_t minPos = 0;
 	int32_t effectiveLength = modelStack->getLoopLength();
 	int32_t maxPos = std::min(screenEndPos, effectiveLength);
 
-	if (action) {
-		// Snapshot how Notes were before, in bulk. It's quite likely that this has already been done as the
-		// area was cleared - but not if notes was empty
-		action->recordNoteArrayChangeIfNotAlreadySnapshotted((InstrumentClip*)modelStack->getTimelineCounter(),
-		                                                     modelStack->noteRowId, &notes, false);
-	}
-
-	// TODO: this could be done without all these many inserts, and could be improved further by "stealing" the
-	// data into the action, above
+	// TODO: this could be done without all these many inserts
 	for (int32_t n = 0; n < copiedNoteRow->numNotes; n++) {
 
 		Note* noteSource = &copiedNoteRow->notes[n];
@@ -3730,7 +3574,7 @@ bool NoteRow::paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNote
 
 		// Prevents pasting of overlapping notes, which leads to sequentialTest Error "E319"
 		attemptNoteAdd(newPos, newLength, noteSource->velocity, noteSource->probability, noteSource->iterance,
-		               noteSource->fill, modelStack, nullptr);
+		               noteSource->fill, modelStack);
 
 		minPos = newPos + newLength;
 	}
@@ -4018,7 +3862,7 @@ void NoteRow::getMPEValues(ModelStackWithNoteRow* modelStack, int16_t* mpeValues
 	}
 
 	for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
-		mpeValues[m] = mpeParams->params[m].getCurrentValue() >> 16;
+		mpeValues[m] = deluge::players::shownValue(*mpeParams, m) >> 16; // what plays: the row's player where one does
 	}
 }
 

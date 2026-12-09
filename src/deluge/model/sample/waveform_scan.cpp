@@ -20,11 +20,11 @@
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_peaks.h"
 #include "libdeluge/scheduler.h"
+#include "libdeluge/storage_busy.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_reader_bridge.h"
 #include "model/sample/sample_recorder.h"
 #include "processing/engines/audio_engine.h"
-#include "sync/sd_access.h"
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -223,7 +223,7 @@ PLACE_SDRAM_TEXT bool advance_peak_scan(Sample& sample) {
 		}
 	}
 	// Never compete with the card or the audio routine for a read.
-	if (deluge::sync::sd_busy() || AudioEngine::audioTicksHeld()) {
+	if (deluge_storage_fs_busy() || AudioEngine::audioTicksHeld()) {
 		return true;
 	}
 	if (!fold_block_from_frames(sample, peaks, from)) {

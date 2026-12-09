@@ -72,7 +72,7 @@ std::string stored_text(SettingGroupId group, std::string_view path, int32_t men
 	const auto& row = *deluge::plugin::find_setting(deluge::project::table_of(group), path);
 	const auto stored = deluge::plugin::from_menu(row, menu);
 	std::array<char, 16> scratch{};
-	if (row.kind == deluge::plugin::SettingKind::CHOICE) {
+	if (row.kind == deluge::plugin::SettingKind::Choice) {
 		return std::string{deluge::plugin::stored_text(row, stored->first, scratch).value_or("?")};
 	}
 	return std::to_string(stored->first);
@@ -101,7 +101,7 @@ describe model_targets("a model target's write reaches the record its menu names
 		if (ctx.addresses.track.has_value()) {
 			expect(ctx.addresses.track->output_id).to_equal(*f.instrument->id());
 		}
-		expect(ctx.addresses.instrument).to_equal(SettingContext::Instrument::SYNTH);
+		expect(ctx.addresses.instrument).to_equal(SettingContext::Instrument::Synth);
 		expect(ctx.addresses.lane.has_value()).to_be_false();
 	});
 
@@ -116,7 +116,7 @@ describe model_targets("a model target's write reaches the record its menu names
 		}
 		expect(ctx.addresses.note_row)
 		    .to_equal(deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForDrum(drum)));
-		expect(ctx.addresses.instrument).to_equal(SettingContext::Instrument::KIT);
+		expect(ctx.addresses.instrument).to_equal(SettingContext::Instrument::Kit);
 	});
 
 	it("writes the song's reverb, and the reverb re-reads it", _ {
@@ -147,7 +147,7 @@ describe model_targets("a model target's write reaches the record its menu names
 	it("writes an audio clip's reverse", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		const MenuContext ctx = clip_root(*f.song, f.clip);
-		expect(ctx.addresses.instrument).to_equal(SettingContext::Instrument::AUDIO);
+		expect(ctx.addresses.instrument).to_equal(SettingContext::Instrument::Audio);
 		write(ctx, SettingGroupId::AUDIO_CLIP, "reversed", 1);
 		expect(recorded(*f.song, {SettingGroupId::AUDIO_CLIP, *ctx.addresses.clip}, "reversed")).to_equal("1");
 		expect(f.clip->sampleControls.reversed).to_be_true();

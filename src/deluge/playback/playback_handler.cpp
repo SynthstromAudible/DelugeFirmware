@@ -45,6 +45,7 @@
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_transpose.h"
 #include "libdeluge/audio_io.h"
+#include "libdeluge/storage_busy.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action.h"
@@ -56,6 +57,7 @@
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_begin_playback.h"
 #include "model/consequence/consequence_tempo_change.h"
+#include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_swing.h"
 #include "model/edits/set_tempo.h"
@@ -72,12 +74,14 @@
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
 #include "playback/playhead_checks.h"
+#include "playback/recording_pass.h"
 #include "playback/render_requests.h"
 #include "playback/trigger_clock_input.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
+#include "processing/players/playing_value.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -85,7 +89,6 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "sync/sd_access.h"
 #include "util/cfunctions.h"
 #include "util/etl_string.h"
 #include "util/functions.h"
@@ -214,7 +217,7 @@ void PlaybackHandler::slowRoutine() {
 	}
 
 	// See if any MIDI commands are pending which couldn't be actioned before (see comments in tryGlobalMIDICommands())
-	if (pendingGlobalMIDICommand != GlobalMIDICommand::NONE && deluge::sync::sd_busy()) {
+	if (pendingGlobalMIDICommand != GlobalMIDICommand::NONE && deluge_storage_fs_busy()) {
 		deluge::runtime::appLoop.requestAt(slowJob, deluge::runtime::nowUs() + kSlowRetryUs);
 		return;
 	}
@@ -336,7 +339,7 @@ void PlaybackHandler::recordButtonPressed() {
 	if (isUIModeWithinRange(recordButtonUIModes) && !rootUIRefusesRecordToggle()) {
 
 		if (recording == RecordingMode::OFF) {
-			actionLogger.closeAction(ActionType::RECORD);
+			deluge::playback::begin_pass(); // record start: what follows is a take of its own
 		}
 
 		// Disallow recording to begin if song pre-loaded
@@ -350,7 +353,7 @@ void PlaybackHandler::recordButtonPressed() {
 			recording = RecordingMode::NORMAL;
 		}
 		else {
-			recording = RecordingMode::OFF;
+			switch_recording_off();
 		}
 
 		if (recording == RecordingMode::OFF) {
@@ -618,7 +621,7 @@ void PlaybackHandler::setupPlayback(int32_t newPlaybackState, int32_t playFromPo
                                     bool shouldShiftAccordingToClipInstance,
                                     int32_t buttonPressLatencyForTempolessRecord) {
 
-	actionLogger.closeAction(ActionType::RECORD);
+	deluge::playback::begin_pass(); // play start: what is recorded from here is a take of its own
 
 	if (shouldShiftAccordingToClipInstance && currentPlaybackMode == &arrangement && rootUIIsClipMinderScreen()) {
 		playFromPos += currentSong->persistentView.lastClipInstanceEnteredStartPos;
@@ -2603,7 +2606,7 @@ float PlaybackHandler::getTempoBPMAtArrangementPos(int32_t pos) {
 	    model_stack, deluge::project::engine_target(deluge::host::chains::param::kTempo.value));
 
 	if (tempo_param && tempo_param->autoParam) {
-		return tempo_param->autoParam->getValuePossiblyAtPos(pos, tempo_param) / 100.0f;
+		return deluge::players::valuePossiblyAtPos(*tempo_param, pos) / 100.0f; // what plays, or the lane at pos
 	}
 
 	return calculateBPM(currentSong->getTimePerTimerTickFloat());
@@ -2827,18 +2830,16 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 				}
 				foundAnyYet = true;
 				uint64_t loopLengthSamples = sampleHolder->getDurationInSamples(true);
-				action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
+				action = actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass());
 
 				ticksLong = setTempoFromAudioClipLength(loopLengthSamples, action);
 			}
 
 			// Set length, if different
 			if (clip->loopLength() != ticksLong) {
-
-				uint32_t oldLength = clip->loopLength();
-				clip->setLoopLength(ticksLong);
-
-				action->recordClipLengthChange(clip, oldLength);
+				// In the take's step with its tempo; with no step (a menu up), unrecorded
+				deluge::edits::Context ctx{*currentSong, currentSong->project};
+				(void)deluge::edits::set_recorded_length(ctx, deluge::project::ClipId{clip->id()}, ticksLong);
 			}
 
 			clip->originalLength =
@@ -2856,7 +2857,7 @@ void PlaybackHandler::finishTempolessRecording(bool shouldStartPlaybackAgain, in
 	}
 
 	if (shouldExitRecordMode && recording == RecordingMode::NORMAL) {
-		recording = RecordingMode::OFF;
+		switch_recording_off();
 		setLedStates();
 	}
 
@@ -2907,10 +2908,15 @@ int32_t PlaybackHandler::getTimeLeftInCountIn() {
 	return timeLeft;
 }
 
+void PlaybackHandler::switch_recording_off() {
+	recording = RecordingMode::OFF;
+	deluge::playback::begin_pass(); // record off ends the pass: armed again, a take is one of its own
+}
+
 void PlaybackHandler::stopAnyRecording() {
 	if (playbackState && recording != RecordingMode::OFF) {
 		bool wasRecordingArrangement = (recording == RecordingMode::ARRANGEMENT);
-		recording = RecordingMode::OFF;
+		switch_recording_off();
 
 		setLedStates();
 		if (wasRecordingArrangement) {
@@ -3109,20 +3115,11 @@ bool PlaybackHandler::offerNoteToLearnedThings(MIDICable& cable, bool on, int32_
 			foundAnything = true;
 		}
 		else if (const auto* mute = std::get_if<deluge::project::ClipMuteTarget>(&hit.target)) {
-			// The clip's place now, by its id: a toggle before this one may have deleted a clip below it, or this one.
-			ClipArray& clips = currentSong->live.clips.session_clips;
-			int32_t c = hit.ordinal < clips.size() && clips[hit.ordinal]->id() == mute->clip_id
-			                ? static_cast<int32_t>(hit.ordinal)
-			                : -1;
-			for (int32_t i = 0; c < 0 && i < std::ssize(clips); i++) {
-				if (clips[i]->id() == mute->clip_id) {
-					c = i;
-				}
-			}
-			if (c < 0) {
+			// A session clip, by its id: a toggle before this one may have taken a clip out of the list, this one too
+			if (!std::ranges::any_of(currentSong->live.clips.session_clips,
+			                         [&](const Clip* clip) { return clip->id() == mute->clip_id; })) {
 				continue;
 			}
-			Clip* clip = clips[c];
 
 			if (on) {
 
@@ -3130,8 +3127,10 @@ bool PlaybackHandler::offerNoteToLearnedThings(MIDICable& cable, bool on, int32_
 					switchToSession();
 				}
 
-				// Beware - calling this might insert or delete a Clip!
-				session.toggleClipStatus(clip, &c, Buttons::isShiftButtonPressed(), kMIDIKeyInputLatency);
+				session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
+				               .clip = deluge::project::ClipId{mute->clip_id},
+				               .immediate = Buttons::isShiftButtonPressed(),
+				               .button_latency = kMIDIKeyInputLatency});
 
 				// use root UI in case this is called from performance view
 				sessionRequestRendering(getRootUI(), 0, 0xFFFFFFFF);
@@ -3417,7 +3416,7 @@ void PlaybackHandler::loopCommand(OverDubType overdubNature) {
 probablyExitRecordMode:
 		// Exit RECORD mode, as indicated on LED
 		if (playbackHandler.recording == RecordingMode::NORMAL) {
-			playbackHandler.recording = RecordingMode::OFF;
+			playbackHandler.switch_recording_off();
 			playbackHandler.setLedStates();
 		}
 	}
@@ -3454,12 +3453,21 @@ probablyExitRecordMode:
 		// If any Clips are currently already recording, arm them to stop
 		anyGotArmedToStop = false;
 
-		// For each Clip in session
-		for (int32_t c = std::ssize(currentSong->live.clips.session_clips) - 1; c >= 0; c--) {
-			Clip* clip = currentSong->live.clips.session_clips[c];
-			if (clip->armState == ArmState::OFF && clip->getCurrentlyRecordingLinearly()) {
-				anyGotArmedToStop = true;
-				session.toggleClipStatus(clip, &c, false, kMIDIKeyInputLatency);
+		{
+			// For each Clip in session, from the bottom: arming one to stop can take a pending overdub out of the list,
+			// so the walk goes on from where the clip is after it
+			ClipArray& clips = currentSong->live.clips.session_clips;
+			for (int32_t c = std::ssize(clips) - 1; c >= 0; c--) {
+				Clip* clip = clips[c];
+				if (clip->armState == ArmState::OFF && clip->getCurrentlyRecordingLinearly()) {
+					anyGotArmedToStop = true;
+					session.apply({.kind = deluge::playback::LaunchCommand::Kind::TOGGLE,
+					               .clip = deluge::project::ClipId{clip->id()},
+					               .button_latency = kMIDIKeyInputLatency});
+					if (const int32_t at = clips.getIndexForClip(clip); at >= 0) {
+						c = std::min(c, at);
+					}
+				}
 			}
 		}
 
@@ -3498,7 +3506,7 @@ doCreateNextOverdub:
 
 						// Ron's suggestion - just exit out of record mode.
 						if (recording != RecordingMode::OFF) {
-							recording = RecordingMode::OFF;
+							switch_recording_off();
 						}
 
 						// Or if we weren't in record mode... heck, who knows, maybe just switch it back on?

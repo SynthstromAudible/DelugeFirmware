@@ -296,7 +296,7 @@ LEGACY_PORT_SEAMS = (
 PARAM_KIND_PATTERN = (
     r"\bParamKind\b|\bparams::Kind\b|\bparams::(LOCAL|GLOBAL|UNPATCHED)_\w+|\bruntime_index\("
     r"|\blastSelectedParam(Kind|ID)\b|\bparamInfoFor\("
-    r"|\bKind::(PATCHED|UNPATCHED_SOUND|UNPATCHED_GLOBAL|PATCH_CABLE|EXPRESSION|MIDI|STATIC)\b"
+    r"|\bKind::(Patched|UnpatchedSound|UnpatchedGlobal|PatchCable|Expression|Midi|Static)\b"
 )
 PARAM_KIND_HOMES = (
     "src/instruments/classic/**",
@@ -524,6 +524,36 @@ RULES = [
             r"|\b(?:session_clips|arrangement_only_clips)\s*\[[^\]]*\]\s*=(?!=)"
         ),
         "2026-12-01-p5-3-clips-design.md",
+    ),
+    # A clip's launch state changes only in the engine: a gesture posts a LaunchCommand by id (Session::apply)
+    (
+        "launch-by-pointer",
+        (
+            "src/deluge/**",
+            "src/deluge/playback/**",
+            "src/deluge/model/consequence/**",
+            "src/deluge/model/clip/**",
+            "src/deluge/model/song/**",
+            "src/deluge/model/channel/**",
+            "src/deluge/model/output.*",
+        ),
+        "symbol",
+        (
+            r"(?:->|\.)\s*(?:armState|armedForRecording|activeIfNoSolo|soloingInSessionMode)\s*=(?!=)"
+            r"|\bsession\s*\.\s*(?:toggleClipStatus|soloClipAction|userWantsToUnsoloClip|armClipToStopAction"
+            r"|cancelArmingForClip|armClipLowLevel|unsoloClip|scheduleFillClip|userWantsToArmClipsToStartOrSolo"
+            r"|armClipToStartOrSoloUsingQuantization)\s*\("
+        ),
+        "2026-12-04-p5-3e1-clip-ids-design.md",
+    ),
+    # A param set not being played lives in the model: no song-wide backup of managers, no manager moved between
+    # owners, no MIDI clip parking its own
+    (
+        "param-backup",
+        "src/deluge/**",
+        "symbol",
+        r"\bParamBackup\b|\bparam_backup\b|\bstealParamCollectionsFrom\b|\bbackedUpParamManagerMIDI\b",
+        "2026-12-05-p5-4-param-state-design.md",
     ),
     (
         # Outside the runtime and the bridge a param is named by its plugin id; the bridge alone maps it to the

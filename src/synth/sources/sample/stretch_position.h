@@ -87,9 +87,9 @@ struct LoopBytes {
 /// @brief One turn of Q4's check: read the part as it is, read it shortened to the loop end, restart the position
 /// before the loop end (the caller turns again, at most kMaxLoopTurns times in a block), or end the note.
 struct LoopStep {
-	enum class Kind : uint8_t { READ, SHORTEN, RESTART, END } kind;
-	int32_t frames;         ///< READ and SHORTEN: the part's frames.
-	SourcePosition restart; ///< RESTART: the position overshot past the restart frame.
+	enum class Kind : uint8_t { Read, Shorten, Restart, End } kind;
+	int32_t frames;         ///< Read and Shorten: the part's frames.
+	SourcePosition restart; ///< Restart: the position overshot past the restart frame.
 };
 
 inline constexpr int32_t kMaxLoopTurns = 1024;
@@ -108,7 +108,7 @@ inline constexpr int32_t kMaxLoopTurns = 1024;
 	                                                 * static_cast<uint32_t>(bytes.bytes_per_frame)
 	                                             + static_cast<uint32_t>(bytes.data_start));
 	if ((byte_after - bytes.loop_end_byte) * dir <= 0) {
-		return {.kind = LoopStep::Kind::READ, .frames = frames, .restart = position};
+		return {.kind = LoopStep::Kind::Read, .frames = frames, .restart = position};
 	}
 	const int32_t relative = bytes.loop_end_byte - bytes.data_start;
 	const int32_t end_frame =
@@ -119,16 +119,16 @@ inline constexpr int32_t kMaxLoopTurns = 1024;
 	const int64_t left_ahead = left * dir;
 	if (left_ahead < static_cast<int64_t>(combined)) {
 		if (!bytes.looping) {
-			return {.kind = LoopStep::Kind::END, .frames = 0, .restart = position};
+			return {.kind = LoopStep::Kind::End, .frames = 0, .restart = position};
 		}
 		const auto restart_frame = static_cast<int32_t>(static_cast<uint32_t>(bytes.restart_byte - bytes.data_start)
 		                                                / static_cast<uint8_t>(bytes.bytes_per_frame));
-		return {.kind = LoopStep::Kind::RESTART,
+		return {.kind = LoopStep::Kind::Restart,
 		        .frames = frames,
 		        .restart = SourcePosition((static_cast<int64_t>(restart_frame) << 24) - left)};
 	}
 	const auto to_end = static_cast<int32_t>(static_cast<uint64_t>(left_ahead) / combined);
-	return {.kind = LoopStep::Kind::SHORTEN, .frames = to_end < frames ? to_end : frames, .restart = position};
+	return {.kind = LoopStep::Kind::Shorten, .frames = to_end < frames ? to_end : frames, .restart = position};
 }
 
 /// @brief What E1 reads at a block's start.

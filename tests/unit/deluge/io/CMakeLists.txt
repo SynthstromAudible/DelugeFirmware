@@ -27,6 +27,6 @@ deluge_specs_driver(io_specs TREES host
     ${DELUGE_REPO_ROOT}/include              # libdeluge/file_io.h, libdeluge/types.h
     ${_app}                                  # io/file.hpp
     ${DELUGE_REPO_ROOT}/src                  # definitions_cxx.hpp (storage/storage_manager.h's transitive include)
-    # mock_file_io.h, and the util/firmware_version.h host stub (the real one is generated at build).
+    # mock_file_io.h
     ${DELUGE_REPO_ROOT}/tests/support/mocks
 )

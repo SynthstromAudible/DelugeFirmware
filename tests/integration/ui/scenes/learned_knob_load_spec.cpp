@@ -13,11 +13,13 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/mapping_table.h"
 #include "storage/storage_manager.h"
@@ -58,7 +60,7 @@ constexpr int32_t kSeeded = 1 << 26;
 /// @brief A patched param of a sound, as the table names it.
 deluge::project::ParamTarget patched(int32_t p) {
 	return deluge::project::engine_target(
-	    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(p), params::Kind::UNPATCHED_SOUND).id.value);
+	    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(p), params::Kind::UnpatchedSound).id.value);
 }
 
 /// @brief A knob on the sound pitch adjust, as a file reads it: its owner a placeholder.
@@ -86,7 +88,7 @@ void seedPitch(ParamManager& manager) {
 
 /// @brief @p manager's preset value of patched param @p p.
 int32_t valueOf(ParamManager& manager, int32_t p) {
-	return manager.getPatchedParamSet()->getValue(p);
+	return deluge::players::shownValue(*manager.getPatchedParamSet(), p);
 }
 
 void activate(spec::SongFixture& f) {
@@ -99,7 +101,7 @@ SoundInstrument* makeLooseSynth(::Song& song) {
 	ParamManagerForTimeline params;
 	auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 	synth->setupAsDefaultSynth(&params);
-	song.live.param_backup.backUp(synth, nullptr, &params, true);
+	deluge::bridge::hold_params(synth, nullptr, &params, true);
 	return synth;
 }
 
@@ -168,8 +170,8 @@ describe learned_knob_load("a sound's learned knobs as a load reads them", ${
 		    .to_equal(deluge::project::engine_target(
 		                  deluge::bridge::controlTargetOf(
 		                      deluge::modulation::knobTargetOf(deluge::synth::CableTarget::depth_of(
-		                          params::GLOBAL_VOLUME_POST_REVERB_SEND, PatchSource::SIDECHAIN)),
-		                      params::Kind::UNPATCHED_SOUND)
+		                          params::GLOBAL_VOLUME_POST_REVERB_SEND, PatchSource::Sidechain)),
+		                      params::Kind::UnpatchedSound)
 		                      .id.value),
 		              "the second knob's param");
 		expect(paramOf(knobs[2])).to_equal(patched(params::LOCAL_PITCH_ADJUST), "the third knob's param");
@@ -244,7 +246,7 @@ describe learned_knob_load("a sound's learned knobs as a load reads them", ${
 		                                           .id = deluge::arp::param::kRate},
 		              "the plain knob's param");
 		const std::optional<deluge::plugin::ParamId> depth = deluge::instruments::classic::cable_depth_id(
-		    deluge::instruments::classic::PatchSource::LFO_GLOBAL_1, deluge::instruments::classic::param::kArpRate);
+		    deluge::instruments::classic::PatchSource::LfoGlobal1, deluge::instruments::classic::param::kArpRate);
 		expect(depth.has_value()).to_be_true("the cable's depth id");
 		if (depth) {
 			expect(paramOf(knobs[1])).to_equal(deluge::project::engine_target(depth->value), "the cable knob's param");
@@ -270,7 +272,7 @@ describe learned_knob_load("a sound's learned knobs as a load reads them", ${
 		const ParamTarget gate{.space = ParamSpace::ARP, .id = deluge::arp::param::kGate};
 		const ParamTarget rate{.space = ParamSpace::ARP, .id = deluge::arp::param::kRate};
 		const std::optional<deluge::plugin::ParamId> depth = deluge::instruments::classic::cable_depth_id(
-		    deluge::instruments::classic::PatchSource::LFO_GLOBAL_1, deluge::instruments::classic::param::kArpRate);
+		    deluge::instruments::classic::PatchSource::LfoGlobal1, deluge::instruments::classic::param::kArpRate);
 		expect(depth.has_value()).to_be_true("the cable's depth id");
 		if (!depth) {
 			return;
@@ -279,7 +281,7 @@ describe learned_knob_load("a sound's learned knobs as a load reads them", ${
 		// The sound's own knobs
 		expect(synth->modKnobs[0][0].target.value_or(ParamTarget{})).to_equal(gate, "the sound's knob 0 0");
 		expect(synth->modKnobs[0][1].target.value_or(ParamTarget{})).to_equal(rate, "the sound's knob 0 1");
-		expect(deluge::bridge::controlTargetOf(synth->modKnobs[1][0].target, params::Kind::UNPATCHED_SOUND))
+		expect(deluge::bridge::controlTargetOf(synth->modKnobs[1][0].target, params::Kind::UnpatchedSound))
 		    .to_equal(cable, "the sound's knob 1 0");
 		// The model's
 		const std::vector<deluge::project::ControllerMapping>* controls =
@@ -401,9 +403,9 @@ describe learned_knob_load("a sound's learned knobs as a load reads them", ${
 		expect(int(parked.setupWithPatching())).to_equal(int(Error::NONE), "the parked params' setup");
 		Sound::initParams(&parked);
 		seedPitch(parked);
-		f.song->live.param_backup.backUp(f.instrument, nullptr, &parked, true);
+		deluge::bridge::hold_params(f.instrument, nullptr, &parked, true);
 		ParamManager* backed = nullptr;
-		f.song->live.param_backup.forEachOf(f.instrument, [&](std::optional<uint32_t> clip, ParamManager& manager) {
+		deluge::bridge::for_each_held_of(f.instrument, [&](std::optional<uint32_t> clip, ParamManager& manager) {
 			if (!clip) {
 				backed = &manager;
 			}

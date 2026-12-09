@@ -24,12 +24,12 @@
 #include "gui/views/instrument_clip_view.h"
 #include "model/clip/clip.h"
 #include "model/note/note_row_vector.h"
-#include "model/scale/musical_key.h"
-#include "model/scale/note_set.h"
-#include "model/scale/scale_change.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/params/staged_repeat.h"
 #include "music/accidentals.h"
+#include "music/musical_key.h"
+#include "music/note_set.h"
+#include "music/scale_change.h"
 #include "project/keyboard_state.h"
 #include "project/note_probability.h"
 #include <atomic>
@@ -75,8 +75,7 @@ public:
 	~InstrumentClip() override;
 	void increaseLengthWithRepeats(ModelStackWithTimelineCounter* modelStack, int32_t newLength,
 	                               IndependentNoteRowLengthIncrease independentNoteRowInstruction,
-	                               bool completelyRenderOutIterationDependence = false,
-	                               Action* action = nullptr) override;
+	                               bool completelyRenderOutIterationDependence = false) override;
 	void halveNoteRowsWithIndependentLength(ModelStackWithTimelineCounter* modelStack);
 	void repeatOrChopToExactLength(ModelStackWithTimelineCounter* modelStack, int32_t newLength);
 	void processCurrentPos(ModelStackWithTimelineCounter* modelStack, uint32_t posIncrement) override;
@@ -96,17 +95,19 @@ public:
 	/// @param detached         Receives the rows a merge takes away, whole; null to free them.
 	/// @return Whether rows were restructured (a note changed row, or rows merged); the error, with the notes as they
 	///         were, when there was no room to plan the moves.
-	std::expected<bool, Error> replaceMusicalMode(const ScaleChange& changes, ModelStackWithTimelineCounter* modelStack,
+	std::expected<bool, Error> replaceMusicalMode(const deluge::music::ScaleChange& changes,
+	                                              ModelStackWithTimelineCounter* modelStack,
 	                                              deluge::music::AccidentalHandling accidentalHandling,
 	                                              int32_t pendingTranspose = 0,
 	                                              std::vector<DetachedRow>* detached = nullptr);
 	/// Adds, as intervals above @p key's root, every pitch this clip has notes on. Changes nothing.
-	void seeWhatNotesWithinOctaveArePresent(NoteSet&, MusicalKey) const;
+	void seeWhatNotesWithinOctaveArePresent(deluge::music::NoteSet&, deluge::music::MusicalKey) const;
 	/// @brief Like seeWhatNotesWithinOctaveArePresent(), but adds what each note hangs off rather than its pitch: its
 	///        lineage anchor under @p lineageKey (music/accidentals.h), as an interval above @p key's root. So an
 	///        accidental counts as the in-key note it is displayed on, and a note whose anchor is not in @p lineageKey
 	///        counts for nothing. Changes nothing.
-	void seeWhatAnchorsWithinOctaveArePresent(NoteSet& anchorsWithinOctavePresent, const deluge::music::MusicalKey& key,
+	void seeWhatAnchorsWithinOctaveArePresent(deluge::music::NoteSet& anchorsWithinOctavePresent,
+	                                          const deluge::music::MusicalKey& key,
 	                                          const deluge::music::MusicalKey& lineageKey) const;
 	/// @return The pitch whose row @p yNote is drawn on: the in-key note below it in a sharp key, above it in a flat
 	///         key; @p yNote itself when in key, or when this clip is not in scale mode.
@@ -132,8 +133,8 @@ public:
 	void ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(ModelStackWithTimelineCounter* modelStack,
 	                                                            Sound* sound);
 	bool deleteSoundsWhichWontSound(Song* song) override;
-	void setBackedUpParamManagerMIDI(ParamManagerForTimeline* newOne);
-	void restoreBackedUpParamManagerMIDI(ModelStackWithModControllable* modelStack);
+	void parkMidiLanes(ParamManagerForTimeline* newOne);
+	void takeParkedMidiLanes(ModelStackWithModControllable* modelStack, Output* midiOutput);
 	int32_t getNoteRowId(NoteRow* noteRow, int32_t noteRowIndex);
 	/// @brief The id of the row the ModelStack names by @p stack_id (a kit's row index, a synth's y), for a record that
 	///        must find its row again after the rows move.
@@ -158,7 +159,8 @@ public:
 
 	ArpeggiatorSettings arpSettings;
 
-	ParamManagerForTimeline backedUpParamManagerMIDI;
+	/// Whether this clip's CC lanes are parked in the model (it left a MIDI track), for its return to one to take them.
+	bool midi_lanes_parked_ = false;
 
 	bool inScaleMode; // Probably don't quiz this directly - call isScaleModeClip() instead
 
@@ -263,7 +265,7 @@ public:
 	void clear(Action* action, ModelStackWithTimelineCounter* modelStack, bool clearAutomation,
 	           bool clearSequenceAndMPE) override;
 	bool doesProbabilityExist(int32_t apartFromPos, int32_t probability, int32_t secondProbability = -1);
-	void clearArea(ModelStackWithTimelineCounter* modelStack, int32_t startPos, int32_t endPos, Action* action);
+	void clearArea(ModelStackWithTimelineCounter* modelStack, int32_t startPos, int32_t endPos);
 	ScaleType getScaleType();
 	void backupPresetSlot();
 	void setPosForParamManagers(ModelStackWithTimelineCounter* modelStack, bool useActualPos = true) override;
@@ -371,7 +373,6 @@ private:
 	                                    bool mustKeepLastOne = true, bool keepOnesWithMIDIInput = true);
 	void sendPendingNoteOn(ModelStackWithTimelineCounter* modelStack, PendingNoteOn* pendingNoteOn);
 	Error undoUnassignmentOfAllNoteRowsFromDrums(ModelStackWithTimelineCounter* modelStack);
-	void deleteBackedUpParamManagerMIDI();
 	bool possiblyDeleteEmptyNoteRow(NoteRow* noteRow, bool onlyIfNoDrum, Song* song, bool onlyIfNonNumeric = false,
 	                                bool keepIfHasMIDIInput = true);
 	void actuallyDeleteEmptyNoteRow(ModelStackWithNoteRow* modelStack);
@@ -387,6 +388,10 @@ private:
 	friend class deluge::edits::AddNoteRow;
 	friend class deluge::edits::RemoveNoteRow;
 	void bindNoteRowStructure(NoteRow& nr);
+	/// @brief Gives a new @p row (bound, so its id is minted) its colour: `project::colour_offset_for` under
+	///        @p song's colour seed, keyed by its pitch in this clip, or by its row id in a kit. Not for a row a load,
+	///        a clone or an undo brings back with its own colour.
+	void colour_new_row(NoteRow& row, const Song& song);
 	/// @brief Bind @p nr to a copy of the record it had (its id and link kept): a row put back by an undo.
 	void bind_note_row_record(NoteRow& nr, const deluge::project::DocNoteRow& record);
 	/// @brief Erase a removed engine row's DocNoteRow from the DocClip pool and clear its back-pointer.

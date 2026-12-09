@@ -28,11 +28,11 @@
 #include "io/midi/midi_transpose.h"
 #include "io/usb/usb_audio.h"
 #include "libdeluge/flash.h"
-#include "model/scale/preset_scales.h"
+#include "music/preset_scales.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
-#include "util/firmware_version.h"
+#include "serialization/release_version.h"
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"
@@ -262,12 +262,12 @@ int32_t holdTime;
 
 uint8_t defaultSwingInterval;
 
-std::bitset<NUM_PRESET_SCALES> defaultDisabledPresetScales;
+std::bitset<deluge::music::NUM_PRESET_SCALES> defaultDisabledPresetScales;
 // We're storing the scales in a two-byte bitmask in the flash. Current intent is to not
 // add any more builtin scales, but put all future scales on the SD card, which
 // will have it's own disabled-flags. If we ever add more, we need to spend at least one byte
 // more of flash.
-static_assert(NUM_PRESET_SCALES <= 16);
+static_assert(deluge::music::NUM_PRESET_SCALES <= 16);
 
 bool accessibilityShortcuts = false;
 MenuHighlighting accessibilityMenuHighlighting = MenuHighlighting::FULL_INVERSION;
@@ -277,7 +277,7 @@ bool defaultUseLastClipType = true;
 
 ThresholdRecordingMode defaultThresholdRecordingMode = ThresholdRecordingMode::OFF;
 
-Polarity defaultPatchCablePolarity = Polarity::BIPOLAR;
+Polarity defaultPatchCablePolarity = Polarity::Bipolar;
 
 uint8_t shortcutsVersion = kShortcutsVersion3;
 
@@ -384,7 +384,7 @@ void resetSettings() {
 
 	defaultStartupSongMode = StartupSongMode::BLANK;
 
-	defaultSliceMode = SampleRepeatMode::CUT;
+	defaultSliceMode = SampleRepeatMode::Cut;
 
 	highCPUUsageIndicator = false;
 
@@ -590,7 +590,7 @@ void readSettings() {
 		if (buffer[59] == OFFICIAL_FIRMWARE_RANDOM_SCALE_INDEX) {
 			// If the old value was set to RANDOM,
 			// import it adapting to the new RANDOM index
-			defaultScale = RANDOM_SCALE;
+			defaultScale = deluge::music::RANDOM_SCALE;
 		}
 		else if (buffer[59] == OFFICIAL_FIRMWARE_NONE_SCALE_INDEX) {
 			// If the old value is "NONE"
@@ -786,7 +786,7 @@ void readSettings() {
 	}
 
 	if (buffer[167] >= kNumRepeatModes) {
-		defaultSliceMode = SampleRepeatMode::CUT;
+		defaultSliceMode = SampleRepeatMode::Cut;
 	}
 	else {
 		defaultSliceMode = static_cast<SampleRepeatMode>(buffer[167]);
@@ -811,10 +811,10 @@ void readSettings() {
 	}
 
 	if (savedVersion < FirmwareVersion::community({1, 2, 0})) {
-		defaultDisabledPresetScales = std::bitset<NUM_PRESET_SCALES>(0);
+		defaultDisabledPresetScales = std::bitset<deluge::music::NUM_PRESET_SCALES>(0);
 	}
 	else {
-		defaultDisabledPresetScales = std::bitset<NUM_PRESET_SCALES>((buffer[173] << 8) | buffer[172]);
+		defaultDisabledPresetScales = std::bitset<deluge::music::NUM_PRESET_SCALES>((buffer[173] << 8) | buffer[172]);
 	}
 
 	if (buffer[174] != 0 && buffer[174] != 1) {
@@ -861,9 +861,9 @@ void readSettings() {
 		defaultFavouritesLayout = static_cast<FavouritesDefaultLayout>(buffer[185]);
 	}
 
-	if (buffer[189] != util::to_underlying(Polarity::BIPOLAR)
-	    && buffer[189] != util::to_underlying(Polarity::UNIPOLAR)) {
-		defaultPatchCablePolarity = Polarity::BIPOLAR;
+	if (buffer[189] != util::to_underlying(Polarity::Bipolar)
+	    && buffer[189] != util::to_underlying(Polarity::Unipolar)) {
+		defaultPatchCablePolarity = Polarity::Bipolar;
 	}
 	else {
 		defaultPatchCablePolarity = static_cast<Polarity>(buffer[189]);

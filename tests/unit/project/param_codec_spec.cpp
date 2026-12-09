@@ -73,7 +73,7 @@ describe param_codec("a param element read into a store", ${
 		    "soundParams", false);
 		expect(store.cable_depths.size()).to_equal(std::size_t{1});
 		expect(store.cable_depths[0].depth)
-		    .to_equal(*deluge::instruments::classic::cable_depth_id(deluge::instruments::classic::PatchSource::LFO_GLOBAL_1,
+		    .to_equal(*deluge::instruments::classic::cable_depth_id(deluge::instruments::classic::PatchSource::LfoGlobal1,
 		                                                            ip::kPitch));
 		expect(store.cable_depths[0].amount.current_value).to_equal(0x20000000);
 	});

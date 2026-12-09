@@ -111,7 +111,7 @@ using StereoShifter = LivePitchShifter<dsp::StereoSample>;
 
 bool PitchShifter::create(InputChannel channel, int32_t phase_increment) {
 	destroy();
-	stereo_ = channel == InputChannel::STEREO;
+	stereo_ = channel == InputChannel::Stereo;
 	void* memory = allocMaxSpeed(stereo_ ? sizeof(StereoShifter) : sizeof(MonoShifter));
 	if (memory == nullptr) {
 		return false;

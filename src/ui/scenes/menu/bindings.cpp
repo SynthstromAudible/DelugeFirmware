@@ -557,16 +557,16 @@ std::optional<deluge::project::OwnerParamTarget> learn_target(const Node& node, 
 // The value scaling `get`/`set` items reuse (`bindings.h`'s note)
 
 int32_t standard_to_menu(int32_t stored) {
-	return deluge::ui::scenes::bind::menu_of(deluge::plugin::MappingKind::STANDARD, stored);
+	return deluge::ui::scenes::bind::menu_of(deluge::plugin::MappingKind::Standard, stored);
 }
 int32_t menu_to_standard(int32_t menu_value) {
-	return deluge::ui::scenes::bind::stored_of(deluge::plugin::MappingKind::STANDARD, menu_value);
+	return deluge::ui::scenes::bind::stored_of(deluge::plugin::MappingKind::Standard, menu_value);
 }
 int32_t pan_to_menu(int32_t stored) {
-	return deluge::ui::scenes::bind::menu_of(deluge::plugin::MappingKind::PAN, stored);
+	return deluge::ui::scenes::bind::menu_of(deluge::plugin::MappingKind::Pan, stored);
 }
 int32_t menu_to_pan(int32_t menu_value) {
-	return deluge::ui::scenes::bind::stored_of(deluge::plugin::MappingKind::PAN, menu_value);
+	return deluge::ui::scenes::bind::stored_of(deluge::plugin::MappingKind::Pan, menu_value);
 }
 int32_t unsigned_to_menu(uint32_t stored) {
 	// `computeCurrentValueForUnsignedMenuItem` (`util/value_scaling.cpp`).

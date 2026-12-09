@@ -23,13 +23,13 @@ namespace deluge::synth {
 
 /// @brief An LFO's shape.
 enum class LFOType : uint8_t {
-	SINE,
-	TRIANGLE,
-	SQUARE,
-	SAW,
-	SAMPLE_AND_HOLD,
-	RANDOM_WALK,
-	WARBLER,
+	Sine,
+	Triangle,
+	Square,
+	Saw,
+	SampleAndHold,
+	RandomWalk,
+	Warbler,
 };
 
 } // namespace deluge::synth

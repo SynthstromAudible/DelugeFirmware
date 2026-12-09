@@ -18,6 +18,7 @@
 #include "model/clip/clip_writes.h"
 #include "model/clip/unlisted_clips.h"
 #include "model/edits/clip_edits.h"
+#include "playback/recording_pass.h"
 
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
@@ -133,6 +134,7 @@ std::atomic<uint8_t> g_dropped_count{0};
 struct StartNote {
 	project::ClipId clip{0};
 	RecordingStart kind = RecordingStart::CLIP;
+	playback::RecordingPass pass{}; ///< The pass it began in: its undo goes in that pass's step.
 };
 /// The noted starts: written by the render or the interaction tier, emptied by the commit, with the render held off.
 std::array<StartNote, kPendingMadeClips> g_starts{};
@@ -364,7 +366,7 @@ void commit_instance_copies(::Song& song) {
 		Action* record_step = nullptr;
 		const auto record = [&](std::expected<edits::Inverse, Error>& inverse) {
 			if (record_step == nullptr) {
-				record_step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
+				record_step = actionLogger.step_for(ActionType::RECORD, playback::current_pass());
 			}
 			if (record_step == nullptr || !inverse || !*inverse) {
 				return;
@@ -514,7 +516,7 @@ void note_recording_start(const Clip& clip, RecordingStart kind) {
 		g_starts_overflowed.store(true, std::memory_order_relaxed);
 		return;
 	}
-	g_starts[count] = StartNote{.clip = project::ClipId{clip.id()}, .kind = kind};
+	g_starts[count] = StartNote{.clip = project::ClipId{clip.id()}, .kind = kind, .pass = playback::current_pass()};
 	g_starts_count.store(count + 1, std::memory_order_release);
 }
 
@@ -539,31 +541,51 @@ void forget_recording_starts() {
 	g_starts_overflowed.store(false, std::memory_order_relaxed);
 }
 
+namespace {
+/// The starts taken off the channel for recording: interaction tier only, and filled and read in one drain.
+std::array<StartNote, kPendingMadeClips> g_taken_starts{};
+uint8_t g_taken_starts_count = 0;
+bool g_taken_starts_overflowed = false;
+} // namespace
+
+void take_recording_starts() {
+	g_taken_starts_count = g_starts_count.load(std::memory_order_relaxed);
+	std::copy_n(g_starts.begin(), g_taken_starts_count, g_taken_starts.begin());
+	g_starts_count.store(0, std::memory_order_release);
+	g_taken_starts_overflowed = g_starts_overflowed.exchange(false, std::memory_order_relaxed);
+}
+
 void record_recording_starts(::Song& song) {
 	if (g_starts_count.load(std::memory_order_acquire) == 0 && !g_starts_overflowed.load(std::memory_order_relaxed)) {
 		return;
 	}
-	std::array<StartNote, kPendingMadeClips> starts{};
-	uint8_t count = 0;
-	bool overflowed = false;
 	{
 		AudioExcludedSection section;
-		count = g_starts_count.load(std::memory_order_relaxed);
-		std::copy_n(g_starts.begin(), count, starts.begin());
-		g_starts_count.store(0, std::memory_order_release);
-		overflowed = g_starts_overflowed.exchange(false, std::memory_order_relaxed);
+		take_recording_starts();
 	}
-	if (overflowed) {
-		actionLogger.note_record_failed();
+	record_taken_recording_starts(song);
+}
+
+namespace {
+/// @return Whether @p pass comes after @p after (any pass does, after none).
+bool after_pass(playback::RecordingPass pass, std::optional<playback::RecordingPass> after) {
+	return !after || std::to_underlying(pass) > std::to_underlying(*after);
+}
+} // namespace
+
+std::optional<playback::RecordingPass> taken_start_pass_after(std::optional<playback::RecordingPass> after) {
+	std::optional<playback::RecordingPass> next;
+	for (const StartNote& start : std::span{g_taken_starts.data(), g_taken_starts_count}) {
+		if (after_pass(start.pass, after) && (!next || std::to_underlying(start.pass) < std::to_underlying(*next))) {
+			next = start.pass;
+		}
 	}
-	if (count == 0) {
-		return;
-	}
-	Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-	if (step == nullptr) {
-		actionLogger.note_record_failed();
-		return;
-	}
+	return next;
+}
+
+void record_taken_recording_starts_of(::Song& song, playback::RecordingPass pass) {
+	const std::span<const StartNote> starts{g_taken_starts.data(), g_taken_starts_count};
+	Action* step = nullptr;
 	const auto oldest = [&](ConsequenceRecord record) {
 		if (record) {
 			step->add_consequence_oldest(std::move(record));
@@ -573,11 +595,21 @@ void record_recording_starts(::Song& song) {
 		}
 	};
 	// Newest first, each at the oldest end: the earliest start ends up oldest, as it began
-	for (uint8_t i = count; i > 0; i--) {
+	for (uint8_t i = starts.size(); i > 0; i--) {
 		const StartNote& start = starts[i - 1];
+		if (start.pass != pass) {
+			continue;
+		}
 		if (start.kind == RecordingStart::OVERDUB_NEW_OUTPUT || !song.project.topology.clips.contains(start.clip)) {
 			actionLogger.note_record_failed();
 			continue;
+		}
+		if (step == nullptr) {
+			step = actionLogger.step_for(ActionType::RECORD, pass);
+			if (step == nullptr) {
+				actionLogger.note_record_failed();
+				return;
+			}
 		}
 		if (start.kind == RecordingStart::CLIP) {
 			oldest(make_consequence<ConsequenceClipBeginLinearRecord>(start.clip));
@@ -589,7 +621,24 @@ void record_recording_starts(::Song& song) {
 		step->xScrollClip[BEFORE] = 0; // for undoing looping, as a clip's existence was recorded
 		step->xScrollClip[AFTER] = 0;
 	}
-	actionLogger.updateAction(step); // its view's scroll, now the recording is in it
+	if (step != nullptr && step == actionLogger.firstAction[BEFORE]) {
+		actionLogger.updateAction(step); // its view's scroll, now the recording is in it
+	}
+}
+
+void end_taken_recording_starts() {
+	g_taken_starts_count = 0;
+	if (std::exchange(g_taken_starts_overflowed, false)) {
+		actionLogger.note_record_failed();
+	}
+}
+
+void record_taken_recording_starts(::Song& song) {
+	for (std::optional<playback::RecordingPass> pass = taken_start_pass_after(std::nullopt); pass;
+	     pass = taken_start_pass_after(pass)) {
+		record_taken_recording_starts_of(song, *pass);
+	}
+	end_taken_recording_starts();
 }
 
 bool note_dropped_clip(Clip& clip) {
@@ -739,7 +788,7 @@ void hand_in_made_clips(::Song& song, const Clip* only) {
 #endif
 		if (made[i].kind == MadeKind::LINEAR_TAKE) {
 			// Its take's step: undo, walking back, takes the instance out before the clip goes
-			Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
+			Action* step = actionLogger.step_for(ActionType::RECORD, playback::current_pass());
 			ConsequenceRecord record =
 			    step != nullptr && *inverse ? make_consequence<ConsequenceEdit>(std::move(*inverse)) : nullptr;
 			if (record) {

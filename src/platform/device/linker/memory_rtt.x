@@ -25,9 +25,10 @@ MEMORY {
        moves up with it. Both must change together, which is why the size is a
        symbol used by both.
 
-       0x5000 = 20 KB: the 16,432-byte buffer plus slack, 4 KB-aligned. If the
-       buffer outgrows it, `.rtt_buffer` overflows NCACHE_RTT_RAM and the link
-       fails loudly rather than silently colliding with the stacks.
+       0x4040 = the 16,432-byte buffer rounded up to a 32-byte cache line (no
+       slack: the image needs the SRAM). If the buffer outgrows it, `.rtt_buffer`
+       overflows NCACHE_RTT_RAM and the link fails loudly rather than silently
+       colliding with the stacks.
 
        The uncached mirror is a HARDWARE address alias (+0x40000000), not an MMU
        mapping — the MMU only sets cache attributes, at 1 MB section granularity —
@@ -35,9 +36,9 @@ MEMORY {
        same physical bytes, rounded to a 32-byte cache line so no line straddles
        the boundary between the uncached buffer and cached data above it.
 
-       Cached alias: 0x202EB000–0x202EFFFF; uncached mirror is +0x40000000. */
-    RTT_RAM   (rw) : ORIGIN = 0x202EB000, LENGTH = 0x00005000  /* 20 KB cached   */
-    NCACHE_RTT_RAM (rw): ORIGIN = 0x602EB000, LENGTH = 0x00005000  /* 20 KB uncached */
+       Cached alias: 0x202EBFC0–0x202EFFFF; uncached mirror is +0x40000000. */
+    RTT_RAM   (rw) : ORIGIN = 0x202EBFC0, LENGTH = 0x00004040  /* 16,448 B cached   */
+    NCACHE_RTT_RAM (rw): ORIGIN = 0x602EBFC0, LENGTH = 0x00004040  /* 16,448 B uncached */
 }
 
 /* Stack sizes */

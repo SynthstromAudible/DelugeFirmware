@@ -1,0 +1,19 @@
+# The legacy differential of deluge_midi_wire: a migration gate. Its build.rs compiles a frozen copy of the legacy
+# MIDI receive and send paths (oracle/), and its tests run the same streams through both. Retired, with the oracle,
+# once MIDI library phase 3 has shipped in a release; the crate's conformance vectors are the permanent tests.
+[package]
+name = "midi-wire-differential"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+
+[dev-dependencies]
+deluge_midi_wire = { path = "../../../../src/midi/wire" }
+
+[build-dependencies]
+cc = "1"
+
+[lib]
+name = "midi_wire_differential"
+path = "src/lib.rs"

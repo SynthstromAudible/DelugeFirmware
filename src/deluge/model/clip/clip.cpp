@@ -27,11 +27,13 @@
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
+#include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/output.h"
 #include "model/project_bridge/midi_command.h"
+#include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
@@ -42,10 +44,12 @@
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
+#include "processing/players/player_block.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "util/notify.h"
+#include <algorithm>
 #include <atomic>
 #include <initializer_list>
 #include <new>
@@ -60,6 +64,9 @@ Clip::Clip(ClipType newType, Song& song, uint32_t loadedId) : type(newType) {
 	// Use the loaded file id when known (id-first construction), else mint from the per-song counter. Bind the DOM
 	// structure record under that id in the ctor: docClip_ is authoritative and never null, so the clip works
 	// immediately.
+	if (loadedId == 0) {
+		deluge::note_model_write(deluge::ModelWriteSite::TOPOLOGY_MINT);
+	}
 	id_ = loadedId != 0 ? loadedId : song.generateNewClipId();
 	docClip_ = &song.project.getOrCreateDocClip({.clip_id = id_});
 	topology_ = &song.project.topology;
@@ -92,7 +99,7 @@ Clip::Clip(ClipType newType, Song& song, uint32_t loadedId) : type(newType) {
 	lastSelectedParamShortcutY = kNoSelection;
 	lastSelectedParamArrayPosition = 0;
 	lastSelectedOutputType = OutputType::NONE;
-	lastSelectedPatchSource = PatchSource::NONE;
+	lastSelectedPatchSource = PatchSource::None;
 	// end initialize of automation clip view variables
 
 	sequenceDirectionMode = SequenceDirection::FORWARD;
@@ -196,6 +203,7 @@ void Clip::cloneFrom(Clip const* otherClip) {
 }
 
 void Clip::copyBasicsFrom(Clip const* otherClip) {
+	deluge::note_model_write(deluge::ModelWriteSite::CLIP_BASICS);
 	setLoopLength(otherClip->loopLength());
 	setColourOffset(otherClip->colourOffset());
 	// modKnobMode = otherClip->modKnobMode;
@@ -398,19 +406,31 @@ playingForwardNow:
 		}
 	}
 
-	if (paramManager.mightContainAutomation()) {
+	// A sound-family instance's sets are its player's: one no switch has bound yet is bound now, where it stands
+	const bool soundFamily =
+	    output->type == OutputType::SYNTH || output->type == OutputType::KIT || output->type == OutputType::AUDIO;
+	if (soundFamily && deluge::players::playerOf(paramManager) == nullptr && output->getActiveClip() == this) {
+#if ALPHA_OR_BETA_VERSION
+		deluge::players::playerDemandBinds++;
+#endif
+		output->bindPlayer();
+	}
+	// Stepped where there is automation to step, as a manager was: its own sets', or the player's
+	const bool automated = paramManager.mightContainAutomation();
+	deluge::players::Binding* const player = deluge::players::playerOf(paramManager);
+	if (automated || (player != nullptr && player->has_automation())) {
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 		    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
 
-		if (didPingpong) {
+		if (didPingpong && automated) {
 			paramManager.notifyPingpongOccurred(modelStackWithThreeMainThings);
 		}
 
 		bool mayInterpolate = (output->type != OutputType::MIDI_OUT && output->type != OutputType::CV);
-		paramManager.processCurrentPos(modelStackWithThreeMainThings, ticksSinceLast, currentlyPlayingReversed,
-		                               didPingpong, mayInterpolate);
-		if (paramManager.ticksTilNextEvent < playbackHandler.swungTicksTilNextEvent) {
-			playbackHandler.swungTicksTilNextEvent = paramManager.ticksTilNextEvent;
+		if (const std::optional<int32_t> next =
+		        deluge::players::stepParams(paramManager, *modelStackWithThreeMainThings, ticksSinceLast,
+		                                    currentlyPlayingReversed, didPingpong, mayInterpolate)) {
+			playbackHandler.swungTicksTilNextEvent = std::min(playbackHandler.swungTicksTilNextEvent, *next);
 		}
 	}
 
@@ -513,7 +533,8 @@ bool Clip::opportunityToBeginSessionLinearRecording(ModelStackWithTimelineCounte
 			                                                               : deluge::channel::RecordingStart::CLIP);
 		}
 		if (!deluge::memory::onRenderTier()) {
-			deluge::channel::record_recording_starts(*modelStack->song);
+			// After what the render changed before it; no clip is handed in, as a caller may be walking the lists
+			deluge::channel::record_take(*modelStack->song);
 		}
 
 		return true;
@@ -612,7 +633,7 @@ Error Clip::undoDetachmentFromOutput(ModelStackWithTimelineCounter* modelStack) 
 
 	const deluge::model::LaneOwner owner = deluge::model::owner_of(*output);
 
-	bool success = modelStack->song->live.param_backup.getPreferablyWithClip(*output, this, &paramManager);
+	bool success = deluge::bridge::take_parked(*modelStack->song, output, *this, paramManager);
 
 	if (!success) {
 		if (ALPHA_OR_BETA_VERSION) {
@@ -838,18 +859,10 @@ void Clip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 			// area drawn as being past the end of the Clip just shrank.
 			notify_content_changed();
 
-			// For InstrumentClips only, we record and make undoable the length-change here. For AudioClips, on the
-			// other hand, it happens in one go at the end of the recording - because for those, if recording is aborted
-			// part-way, the whole Clip is deleted. But, don't do this if this Clips still would get deleted as an
-			// "abandoned overdub" (meaning it has no notes), cos if that happened, we definitely don't want to have a
-			// consequence - pointer pointing to it!
-			if (true || type != ClipType::AUDIO) {
-				D_PRINTLN("getting new action");
-				Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-				if (action) {
-					action->recordClipLengthChange(this, oldLength);
-				}
-			}
+			// Undone with the take: the commit records it by id
+			deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::CLIP_EXTENDED,
+			                                        .clip = deluge::project::ClipId{id()},
+			                                        .old_length = static_cast<uint32_t>(oldLength)});
 		}
 	}
 }
@@ -924,6 +937,14 @@ yesMakeItActive:
 	}
 }
 
+namespace {
+/// Whether the model holds lanes for @p clip on @p output: what main's exact backup was.
+bool holdsOwnLanes(Song& song, Output& output, Clip& clip) {
+	const std::optional<deluge::bridge::ParamOwnerKey> key = deluge::bridge::tree_key_for(&output, &clip);
+	return key && deluge::bridge::find_tree_slot(song.project, *key) != nullptr;
+}
+} // namespace
+
 // Obviously don't call this for MIDI clips!
 Error Clip::solicitParamManager(Song* song, ParamManager* newParamManager, Clip* favourClipForCloningParamManager) {
 
@@ -934,7 +955,9 @@ Error Clip::solicitParamManager(Song* song, ParamManager* newParamManager, Clip*
 	}
 
 	if (newParamManager) {
-		paramManager.stealParamCollectionsFrom(newParamManager, true);
+		// A manager made for this clip (a default, a preset's): it becomes the clip's, and its lanes the model's
+		paramManager.receive(*newParamManager);
+		deluge::bridge::bind_clip_to_tree(song->project, *this);
 	}
 
 	if (!paramManager.containsAnyMainParamCollections()) {
@@ -946,7 +969,8 @@ Error Clip::solicitParamManager(Song* song, ParamManager* newParamManager, Clip*
 
 			// Let's first just see if there already was a *perfect* backed-up one for this *exact* Clip, that we could
 			// just have. If so, great, we're done.
-			if (song->live.param_backup.getForExactClip(*output, this, &paramManager)) {
+			if (holdsOwnLanes(*song, *output, *this)
+			    && deluge::bridge::take_parked(*song, output, *this, paramManager)) {
 trimFoundParamManager:
 				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 				ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
@@ -965,7 +989,7 @@ trimFoundParamManager:
 		// If there wasn't one...
 		if (!paramManager.containsAnyMainParamCollections()) {
 
-			bool success = song->live.param_backup.getPreferablyWithClip(*output, this, &paramManager);
+			bool success = deluge::bridge::take_parked(*song, output, *this, paramManager);
 
 			if (success) {
 				goto trimFoundParamManager;

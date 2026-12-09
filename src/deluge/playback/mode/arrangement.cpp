@@ -39,6 +39,7 @@
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/player_block.h"
 #include "processing/recording/foreground_recording.h"
 #include "util/functions.h"
 #include "util/notify.h"
@@ -132,6 +133,7 @@ void Arrangement::doTickForward(int32_t posIncrement) {
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
 
 	bool songParamManagerMightContainAutomation = currentSong->paramManager.mightContainAutomation();
+	std::optional<int32_t> songParamsNext;
 
 	if (songParamManagerMightContainAutomation) {
 		ModelStackWithThreeMainThings* modelStackStackWithThreeMainThing =
@@ -139,7 +141,9 @@ void Arrangement::doTickForward(int32_t posIncrement) {
 		        ->addOtherTwoThingsButNoNoteRow(&modelStack->song->live.master_channel,
 		                                        &modelStack->song->paramManager);
 
-		currentSong->paramManager.processCurrentPos(modelStackStackWithThreeMainThing, posIncrement, false);
+		// The song's params play from its track player
+		songParamsNext = deluge::players::stepParams(currentSong->paramManager, *modelStackStackWithThreeMainThing,
+		                                             posIncrement, false, false, true);
 		currentSong->updateBPMFromAutomation();
 	}
 
@@ -348,9 +352,8 @@ justDoArp:
 	// Make sure we come back at right time for any song-level param automation. Must only do these after checking above
 	// for (playbackHandler.swungTicksTilNextEvent == 2147483647)
 	playbackHandler.swungTicksTilNextEvent = std::min(playbackHandler.swungTicksTilNextEvent, nearestArpTickTime);
-	if (songParamManagerMightContainAutomation) {
-		playbackHandler.swungTicksTilNextEvent =
-		    std::min(playbackHandler.swungTicksTilNextEvent, currentSong->paramManager.ticksTilNextEvent);
+	if (songParamsNext) {
+		playbackHandler.swungTicksTilNextEvent = std::min(playbackHandler.swungTicksTilNextEvent, *songParamsNext);
 		// Yes we could only do that if songParamManagerMightContainAutomation, which means that we did call
 		// processCurrentPos() on that paramManager above. Because otherwise, its ticksTilNextEvent would be an invalid
 		// value - often 0, which causes a freeze / infinite loop.
@@ -422,6 +425,33 @@ void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unu
 }
 
 // After unmuting, or creating, lengthening or changing the Clip of a instance
+void Arrangement::resume_output(Output& output) {
+	if (output.recordingInArrangement) {
+		return;
+	}
+	// Where the render's tick has reached and the clip's move to it, with the render held off between them
+	deluge::playback::MoveSection section{"Arrangement::resume_output"};
+	const int32_t live_pos = getLivePos();
+	const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, output);
+	const int32_t index = instances.first_at_or_after(live_pos + 1) - 1;
+	if (index >= 0 && index < instances.size()) {
+		const deluge::model::InstanceView instance = instances[index];
+		if (instance.pos + instance.length > live_pos) {
+			resumeClipInstancePlayback(instance);
+		}
+	}
+	playbackHandler.expectEvent(); // in case the resume did not ask for it
+}
+
+void Arrangement::silence_output(Output& output) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	output.stopAnyAuditioning(setupModelStackWithSong(memory, currentSong));
+	if (hasPlaybackActive() && output.getActiveClip() != nullptr && !output.recordingInArrangement) {
+		output.getActiveClip()->expectNoFurtherTicks(currentSong);
+		output.getActiveClip()->activeIfNoSolo = false;
+	}
+}
+
 void Arrangement::resumeClipInstancePlayback(const deluge::model::InstanceView& instance, bool doingComplete,
                                              bool mayActuallyResumeClip) {
 	Clip* thisClip = instance.clip;

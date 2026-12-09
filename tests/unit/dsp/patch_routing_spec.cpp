@@ -57,20 +57,20 @@ std::vector<uint8_t> order_of(const RoutingBuild& b) {
 describe patch_routing("the synth library's cable routing", ${
 	it("encodes targets as the runtime's descriptor word", _ {
 		expect(CableTarget::param(kCutoff).word).to_equal(uint32_t{kCutoff} | 0xFFFFFF00u);
-		const CableTarget depth = CableTarget::depth_of(kCutoff, PatchSource::LFO_LOCAL_1);
+		const CableTarget depth = CableTarget::depth_of(kCutoff, PatchSource::LfoLocal1);
 		expect(depth.is_param()).to_equal(false);
-		expect(depth.bottom_source()).to_equal(PatchSource::LFO_LOCAL_1);
+		expect(depth.bottom_source()).to_equal(PatchSource::LfoLocal1);
 		expect(depth.modulated()).to_equal(CableTarget::param(kCutoff));
 		expect(CableTarget{}.is_null()).to_equal(true);
 	});
 
 	it("moves unusable cables behind the usable ones", _ {
 		const CableRecords r = records_of({
-		    {PatchSource::ENVELOPE_0, CableTarget::param(kCutoff), CablePolarity::BIPOLAR},
-		    {PatchSource::VELOCITY, CableTarget::param(kPitch), CablePolarity::BIPOLAR},
-		    {PatchSource::LFO_LOCAL_1, CableTarget::param(kCutoff), CablePolarity::BIPOLAR},
+		    {PatchSource::Envelope0, CableTarget::param(kCutoff), CablePolarity::Bipolar},
+		    {PatchSource::Velocity, CableTarget::param(kPitch), CablePolarity::Bipolar},
+		    {PatchSource::LfoLocal1, CableTarget::param(kCutoff), CablePolarity::Bipolar},
 		});
-		const auto usable = usability_of(r.records(), [](PatchSource s, CableTarget) { return s != PatchSource::ENVELOPE_0; });
+		const auto usable = usability_of(r.records(), [](PatchSource s, CableTarget) { return s != PatchSource::Envelope0; });
 		RoutingBuild b;
 		compile_routing(r.records(), usable, b);
 		expect(int32_t{b.num_usable}).to_equal(2);
@@ -79,8 +79,8 @@ describe patch_routing("the synth library's cable routing", ${
 
 	it("drops a depth cable whose modulated cable is missing", _ {
 		const CableRecords r = records_of({
-		    {PatchSource::X, CableTarget::depth_of(kCutoff, PatchSource::LFO_LOCAL_1), CablePolarity::BIPOLAR},
-		    {PatchSource::ENVELOPE_0, CableTarget::param(kCutoff), CablePolarity::BIPOLAR},
+		    {PatchSource::X, CableTarget::depth_of(kCutoff, PatchSource::LfoLocal1), CablePolarity::Bipolar},
+		    {PatchSource::Envelope0, CableTarget::param(kCutoff), CablePolarity::Bipolar},
 		});
 		RoutingBuild b;
 		compile_routing(r.records(), all_usable(r), b);
@@ -90,10 +90,10 @@ describe patch_routing("the synth library's cable routing", ${
 
 	it("groups each destination's cables and sorts the destinations by their word", _ {
 		const CableRecords r = records_of({
-		    {PatchSource::ENVELOPE_0, CableTarget::param(kPitch), CablePolarity::BIPOLAR},
-		    {PatchSource::LFO_LOCAL_1, CableTarget::param(kCutoff), CablePolarity::BIPOLAR},
-		    {PatchSource::VELOCITY, CableTarget::param(kPitch), CablePolarity::BIPOLAR},
-		    {PatchSource::LFO_GLOBAL_1, CableTarget::param(kGlobalVolume), CablePolarity::BIPOLAR},
+		    {PatchSource::Envelope0, CableTarget::param(kPitch), CablePolarity::Bipolar},
+		    {PatchSource::LfoLocal1, CableTarget::param(kCutoff), CablePolarity::Bipolar},
+		    {PatchSource::Velocity, CableTarget::param(kPitch), CablePolarity::Bipolar},
+		    {PatchSource::LfoGlobal1, CableTarget::param(kGlobalVolume), CablePolarity::Bipolar},
 		});
 		RoutingBuild b;
 		compile_routing(r.records(), all_usable(r), b);
@@ -102,31 +102,31 @@ describe patch_routing("the synth library's cable routing", ${
 		expect(b.destinations[0][0].target.word < b.destinations[0][1].target.word).to_equal(true);
 		expect(b.destinations[0][2].sources).to_equal(0u);
 		expect(int32_t{b.num_destinations[1]}).to_equal(1);
-		expect(b.sources_patched[1]).to_equal(1u << std::to_underlying(PatchSource::LFO_GLOBAL_1));
+		expect(b.sources_patched[1]).to_equal(1u << std::to_underlying(PatchSource::LfoGlobal1));
 	});
 
 	it("links a depth cable's range value to the cable it modulates", _ {
 		const CableRecords r = records_of({
-		    {PatchSource::ENVELOPE_0, CableTarget::param(kCutoff), CablePolarity::BIPOLAR},
-		    {PatchSource::X, CableTarget::depth_of(kCutoff, PatchSource::ENVELOPE_0), CablePolarity::BIPOLAR},
+		    {PatchSource::Envelope0, CableTarget::param(kCutoff), CablePolarity::Bipolar},
+		    {PatchSource::X, CableTarget::depth_of(kCutoff, PatchSource::Envelope0), CablePolarity::Bipolar},
 		});
 		RoutingBuild b;
 		compile_routing(r.records(), all_usable(r), b);
 		// The depth destination sorts first and takes range value 0; the modulated cable reads it.
 		const RoutedDestination& range = b.destinations[0][0];
-		expect(range.target).to_equal(CableTarget::depth_of(kCutoff, PatchSource::ENVELOPE_0));
+		expect(range.target).to_equal(CableTarget::depth_of(kCutoff, PatchSource::Envelope0));
 		const uint8_t modulated = b.destinations[0][1].first_cable;
 		expect(int32_t{b.cables[modulated].range_index}).to_equal(0);
 		expect((b.destinations[0][1].sources >> std::to_underlying(PatchSource::X)) & 1u).to_equal(1u);
-		expect((range.sources >> std::to_underlying(PatchSource::ENVELOPE_0)) & 1u).to_equal(1u);
+		expect((range.sources >> std::to_underlying(PatchSource::Envelope0)) & 1u).to_equal(1u);
 		expect(b.missing_range_link).to_equal(false);
 	});
 
 	it("is idempotent on its own order", _ {
 		CableRecords r = records_of({
-		    {PatchSource::ENVELOPE_0, CableTarget::param(kPitch), CablePolarity::BIPOLAR},
-		    {PatchSource::LFO_LOCAL_1, CableTarget::param(kCutoff), CablePolarity::UNIPOLAR},
-		    {PatchSource::VELOCITY, CableTarget::param(kPitch), CablePolarity::BIPOLAR},
+		    {PatchSource::Envelope0, CableTarget::param(kPitch), CablePolarity::Bipolar},
+		    {PatchSource::LfoLocal1, CableTarget::param(kCutoff), CablePolarity::Unipolar},
+		    {PatchSource::Velocity, CableTarget::param(kPitch), CablePolarity::Bipolar},
 		});
 		RoutingBuild b;
 		compile_routing(r.records(), all_usable(r), b);
@@ -137,14 +137,14 @@ describe patch_routing("the synth library's cable routing", ${
 
 	it("removes a cable by moving the last one into its place", _ {
 		CableRecords r = records_of({
-		    {PatchSource::ENVELOPE_0, CableTarget::param(kPitch), CablePolarity::BIPOLAR},
-		    {PatchSource::LFO_LOCAL_1, CableTarget::param(kCutoff), CablePolarity::BIPOLAR},
-		    {PatchSource::VELOCITY, CableTarget::param(kPitch), CablePolarity::BIPOLAR},
+		    {PatchSource::Envelope0, CableTarget::param(kPitch), CablePolarity::Bipolar},
+		    {PatchSource::LfoLocal1, CableTarget::param(kCutoff), CablePolarity::Bipolar},
+		    {PatchSource::Velocity, CableTarget::param(kPitch), CablePolarity::Bipolar},
 		});
 		r.erase_by_moving_last(0);
 		expect(r.size()).to_equal(size_t{2});
-		expect(r[0].source).to_equal(PatchSource::VELOCITY);
-		expect(r.find(PatchSource::LFO_LOCAL_1, CableTarget::param(kCutoff)).value_or(99)).to_equal(size_t{1});
+		expect(r[0].source).to_equal(PatchSource::Velocity);
+		expect(r.find(PatchSource::LfoLocal1, CableTarget::param(kCutoff)).value_or(99)).to_equal(size_t{1});
 	});
 });
 // clang-format on

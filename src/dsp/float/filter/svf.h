@@ -33,6 +33,22 @@
 /// value type so Poly steps a copy per lane.
 namespace deluge::dsp::fp {
 
+/// @brief One sample of the trapezoidal SVF over V, as fp::Svf steps it: v3 = x − ic2; v1 = a1·ic1 + a2·v3;
+/// v2 = ic2 + a2·ic1 + a3·v3; ic1 ← 2·v1 − ic1; ic2 ← 2·v2 − ic2. Shared by every kernel built on SVF sections (the
+/// modal bank's modes), so that they round as fp::Svf does.
+/// @return v1, the band-pass; @p v2_out receives v2, the low-pass.
+template <class V>
+[[nodiscard]] [[gnu::always_inline]] inline V svf_tick(V a1, V a2, V a3, V& ic1, V& ic2, V x, V& v2_out) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+	const V v3 = x - ic2;
+	const V v1 = mul_add(a1 * ic1, a2, v3);
+	const V v2 = mul_add(mul_add(ic2, a2, ic1), a3, v3);
+	ic1 = (v1 + v1) - ic1;
+	ic2 = (v2 + v2) - ic2;
+	v2_out = v2;
+	return v1;
+}
+
 /// @brief The trapezoidal SVF: g = tan(π·fc/fs), k = 1/Q, a1 = 1/(1 + g(g + k)), a2 = g·a1, a3 = g·a2.
 /// Per sample: v3 = x − ic2; v1 = a1·ic1 + a2·v3; v2 = ic2 + a2·ic1 + a3·v3; ic1 ← 2·v1 − ic1; ic2 ← 2·v2 − ic2.
 /// @details LOW_PASS returns v2, BAND_PASS v1, HIGH_PASS x − k·v1 − v2, NOTCH x − k·v1. Every mode moves the state
@@ -52,11 +68,13 @@ struct Svf {
 	using Modes = ModeList<Mode::LOW_PASS, Mode::BAND_PASS, Mode::HIGH_PASS, Mode::NOTCH>;
 
 	/// @brief What the owner sets.
-	struct Settings {
-		f32 cutoff = 0.25f;         ///< fc/fs, clamped to [1/48000, 0.49].
-		f32 q = 0.70710678f;        ///< Q, clamped to [0.5, 40].
-		Mode mode = Mode::LOW_PASS; ///< What a step returns.
+	template <class V>
+	struct SettingsT {
+		V cutoff{0.25f};            ///< fc/fs, clamped to [1/48000, 0.49].
+		V q{0.70710678f};           ///< Q, clamped to [0.5, 40].
+		Mode mode = Mode::LOW_PASS; ///< What a step returns; every lane's.
 	};
+	using Settings = SettingsT<f32>;
 
 	/// @brief k and the three gains, over V.
 	template <class V>
@@ -82,20 +100,35 @@ struct Svf {
 	};
 	using State = StateT<f32>;
 
-	/// @brief The coefficients for @p settings.
-	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+	/// @brief One filter's coefficients: the f32 lane form (a braced Settings needs no lane type).
+	[[nodiscard]] static Coefficients coefficients(const Settings& settings) { return coefficients<f32>(settings); }
+	/// @brief The coefficients for @p settings, in each lane of V (f32 or a Pack): tan(π·fc) by detail::fast_tan_pi
+	/// (within 4 ulps) and the divisions by dsp::reciprocal; each coefficient within 8 ulps of the double path's, and a
+	/// lane takes the scalar's bits, on the host and the A9.
+	template <class V>
+	[[nodiscard]] static CoefficientsT<V> coefficients(const SettingsT<V>& settings) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		// A NaN cutoff takes the lower bound, so tan_pi only ever sees a valid frequency.
+		using dsp::min;
+		using dsp::select;
+		// A NaN cutoff or Q takes its lower bound (a NaN compares false), so tan_pi only ever sees a valid frequency
 		constexpr f32 kLowest = 1.f / 48000.f;
-		constexpr f32 kHighest = 0.49f;
-		const f32 requested = settings.cutoff;
-		const f32 fc = std::clamp(requested >= kLowest ? requested : kLowest, kLowest, kHighest);
-		const f32 q = std::clamp(settings.q >= 0.5f ? settings.q : 0.5f, 0.5f, 40.f); // NaN takes the lower bound
-		const f32 g = static_cast<f32>(detail::tan_pi(static_cast<double>(fc)));
-		const f32 k = 1.f / q;
-		const f32 a1 = 1.f / (1.f + (g * (g + k)));
-		const f32 a2 = g * a1;
-		return {.k = k, .a1 = a1, .a2 = a2, .a3 = g * a2, .mode = settings.mode};
+		const V fc = min(select(settings.cutoff >= V{kLowest}, settings.cutoff, V{kLowest}), V{0.49f});
+		const V q = min(select(settings.q >= V{0.5f}, settings.q, V{0.5f}), V{40.f});
+		CoefficientsT<V> c = terms(fc, q);
+		c.mode = settings.mode;
+		return c;
+	}
+	/// @brief k and the gains for a clamped @p fc and @p q, in each lane: g = tan(π·fc) (detail::fast_tan_pi), k = 1/q,
+	/// a1 = 1/(1 + g(g + k)), a2 = g·a1, a3 = g·a2, the divisions by dsp::reciprocal. Every SVF-shaped float filter
+	/// takes its gains here.
+	template <class V>
+	[[nodiscard]] static CoefficientsT<V> terms(V fc, V q) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const V g = detail::fast_tan_pi(fc);
+		const V k = reciprocal(q);
+		const V a1 = reciprocal(V{1.f} + (g * (g + k)));
+		const V a2 = g * a1;
+		return {.k = k, .a1 = a1, .a2 = a2, .a3 = g * a2};
 	}
 
 	/// @brief One sample over V: f32 for one copy, Pack<f32, N> for one per lane.
@@ -103,11 +136,8 @@ struct Svf {
 	[[nodiscard]] [[gnu::always_inline]] static V step(const CoefficientsT<V>& c, const EmptyBlock& /*b*/, StateT<V>& s,
 	                                                   std::type_identity_t<V> x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const V v3 = x - s.ic2;
-		const V v1 = mul_add(c.a1 * s.ic1, c.a2, v3);
-		const V v2 = mul_add(mul_add(s.ic2, c.a2, s.ic1), c.a3, v3);
-		s.ic1 = (v1 + v1) - s.ic1;
-		s.ic2 = (v2 + v2) - s.ic2;
+		V v2{};
+		const V v1 = svf_tick(c.a1, c.a2, c.a3, s.ic1, s.ic2, x, v2);
 		if constexpr (M == Mode::LOW_PASS) {
 			return v2;
 		}

@@ -16,6 +16,7 @@
  */
 
 #include "model/output.h"
+#include "model/project_bridge/param_held.h"
 
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
@@ -288,7 +289,7 @@ ParamManager* Output::getParamManager(Song* song) {
 		return &activeClip->paramManager;
 	}
 	else {
-		ParamManager* paramManager = song->live.param_backup.getPreferablyWithClip(*this, nullptr);
+		ParamManager* paramManager = deluge::bridge::held_params(*this, nullptr);
 		if (!paramManager) {
 			FREEZE_WITH_ERROR("E170");
 		}

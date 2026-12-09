@@ -135,15 +135,15 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 		              SampleStretcher::Plain{});
 		(void)blocks(s, rig, motion(), 1);
 		expect(static_cast<int32_t>(rig.port.reads.size())).to_equal(2);
-		expect(static_cast<int32_t>(rig.port.reads[0].head)).to_equal(static_cast<int32_t>(Head::NEWER));
+		expect(static_cast<int32_t>(rig.port.reads[0].head)).to_equal(static_cast<int32_t>(Head::Newer));
 		expect(rig.port.reads[0].gain.level.raw()).to_equal((1 << 26) >> 1);
-		expect(static_cast<int32_t>(rig.port.reads[1].head)).to_equal(static_cast<int32_t>(Head::OLDER));
+		expect(static_cast<int32_t>(rig.port.reads[1].head)).to_equal(static_cast<int32_t>(Head::Older));
 		expect(rig.port.reads[1].gain.level.raw()).to_equal(0);
 		expect(rig.port.reads[1].gain.step.raw()).to_equal(0);
 		// 32 frames more: still before the first hop, 168 frames in at the earliest
 		(void)s.render(rig.port, rig.ctx, part(motion(), 32), rig.out, amplitude());
 		expect(static_cast<int32_t>(rig.port.reads.size())).to_equal(3);
-		expect(static_cast<int32_t>(rig.port.reads[2].head)).to_equal(static_cast<int32_t>(Head::NEWER));
+		expect(static_cast<int32_t>(rig.port.reads[2].head)).to_equal(static_cast<int32_t>(Head::Newer));
 	});
 
 	it("begins a fudge with no draw and no later hop (S2)", _ {
@@ -175,7 +175,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 	it("fails a fudge whose seat fails", _ {
 		Rig rig;
 		rig.port.start_byte = FakeStretchPort::kDataStart + (3000 * 4);
-		rig.port.seats = {SeatResult::NOT_READY};
+		rig.port.seats = {SeatResult::NotReady};
 		SampleStretcher s;
 		expect(s.begin(rig.port, rig.ctx, SourcePosition(int64_t{9000} << 24), motion(1u << 24), LoopType::NONE,
 		               SampleStretcher::Fudge{40}) ? 1 : 0).to_equal(0);
@@ -196,7 +196,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 		const auto before = rig.port.reads.size();
 		(void)blocks(s, rig, motion(), 1);
 		expect(static_cast<int32_t>(rig.port.reads.size() - before) >= 2 ? 1 : 0).to_equal(1);
-		expect(static_cast<int32_t>(rig.port.reads[before + 1].head)).to_equal(static_cast<int32_t>(Head::OLDER));
+		expect(static_cast<int32_t>(rig.port.reads[before + 1].head)).to_equal(static_cast<int32_t>(Head::Older));
 	});
 
 	it("keeps the newer head and retries in 500 frames when a seat is not ready (S4)", _ {
@@ -209,7 +209,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 		}
 		expect(bad).to_equal(std::size_t{0});
 		Rig rig;
-		rig.port.seats = {SeatResult::NOT_READY};
+		rig.port.seats = {SeatResult::NotReady};
 		SampleStretcher s;
 		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::NONE,
 		              SampleStretcher::Plain{});

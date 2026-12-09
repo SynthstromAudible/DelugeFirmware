@@ -8,7 +8,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/shell_host/clip_lookup.h"
-#include "gui/ui/shell_host/instance_lookup.h"
 #include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -17,20 +16,15 @@
 #include "model/edits/set_clip_launch_style.h"
 #include "model/edits/set_clip_section.h"
 #include "model/edits/setting_edit.h"
-#include "model/model_stack.h"
 #include "model/output.h"
 #include "model/song/song.h"
-#include "model/topology/instance_list.h"
-#include "model/topology/render_instances.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
-#include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 
 #include <algorithm>
 #include <array>
-#include <optional>
 
 namespace deluge::gui::shell_host {
 
@@ -45,23 +39,29 @@ bool refused_while_recording_arrangement() {
 	return true;
 }
 
+using playback::LaunchCommand;
+
 class HostLaunchActions final : public ui::scenes::bind::LaunchActions {
 public:
 	void toggle(project::ClipAddress address, bool immediate) override {
-		if (::Clip* clip = clip_at(address)) {
-			session.toggleClipStatus(clip, nullptr, immediate, kInternalButtonPressLatency);
-		}
+		session.apply({.kind = LaunchCommand::Kind::TOGGLE,
+		               .clip = project::ClipId{address.clip_id},
+		               .immediate = immediate,
+		               .button_latency = kInternalButtonPressLatency});
 	}
 
 	void solo(project::ClipAddress address, bool immediate) override {
-		if (::Clip* clip = clip_at(address)) {
-			session.soloClipAction(clip, immediate, kInternalButtonPressLatency);
-		}
+		session.apply({.kind = LaunchCommand::Kind::SOLO,
+		               .clip = project::ClipId{address.clip_id},
+		               .immediate = immediate,
+		               .button_latency = kInternalButtonPressLatency});
 	}
 
 	void toggle_record_arm(project::ClipAddress address) override {
-		if (::Clip* clip = clip_at(address)) {
-			clip->armedForRecording = !clip->armedForRecording;
+		if (const ::Clip* clip = clip_at(address)) {
+			session.apply({.kind = LaunchCommand::Kind::SET_RECORD_ARM,
+			               .clip = project::ClipId{address.clip_id},
+			               .armed = !clip->armedForRecording});
 		}
 	}
 
@@ -70,8 +70,13 @@ public:
 		if (clip == nullptr) {
 			return false;
 		}
+		const auto set_armed = [&](bool armed) {
+			session.apply({.kind = LaunchCommand::Kind::SET_RECORD_ARM,
+			               .clip = project::ClipId{address.clip_id},
+			               .armed = armed});
+		};
 		if (!clip->armedForRecording) {
-			clip->armedForRecording = true;
+			set_armed(true);
 			if (clip->type == ClipType::AUDIO) {
 				edits::audioClipSettingFor(*static_cast<AudioClip*>(clip), "overdubsShouldCloneAudioTrack",
 				                           serialization::Value::makeNumber(0));
@@ -85,7 +90,7 @@ public:
 			currentSong->defaultAudioClipOverdubOutputCloning = 1;
 			return false;
 		}
-		clip->armedForRecording = false;
+		set_armed(false);
 		return true;
 	}
 
@@ -98,13 +103,17 @@ public:
 		}
 		currentSong->turnSoloingIntoJustPlaying(currentSong->project.arrangement.sections[section].num_repetitions
 		                                        > -1);
-		for (::Clip* clip : currentSong->live.clips.session_clips) {
-			if ((clip->section() == section) != clip->activeIfNoSolo) {
-				session.toggleClipStatus(clip, nullptr, true, kInternalButtonPressLatency);
-			}
-			else {
-				clip->armState = ArmState::OFF;
-			}
+		ClipArray& clips = currentSong->live.clips.session_clips;
+		for (int32_t i = 0; i < std::ssize(clips); i++) {
+			::Clip* clip = clips[i];
+			const bool toggles = (clip->section() == section) != clip->activeIfNoSolo;
+			session.apply({.kind = toggles ? LaunchCommand::Kind::TOGGLE : LaunchCommand::Kind::DISARM,
+			               .clip = project::ClipId{clip->id()},
+			               .immediate = true,
+			               .button_latency = kInternalButtonPressLatency});
+			// A launch can take a pending overdub out of the list, this clip too: go on after it, wherever it is now
+			const int32_t at = clips.getIndexForClip(clip);
+			i = at >= 0 ? at : i - 1;
 		}
 		session.launchSchedulingMightNeedCancelling();
 	}
@@ -114,7 +123,6 @@ public:
 		if (clip == nullptr || refused_while_recording_arrangement()) {
 			return;
 		}
-		actionLogger.deleteAllLogs();
 		// The sections in use (this clip's own aside), and the first unused one, are where the clip may go next.
 		std::array<bool, kMaxNumSections> used{};
 		for (::Clip* other : currentSong->live.clips.session_clips) {
@@ -130,8 +138,11 @@ public:
 			next = next + 1 == kMaxNumSections ? 0 : next + 1;
 		} while (!used[next]);
 		edits::Context ctx{*currentSong, currentSong->project};
-		edits::SetClipSection edit{clip, next};
-		edits::apply(ctx, edit);
+		edits::SetClipSection edit{address, next};
+		(void)edits::apply(ctx, edit,
+		                   edits::StepOpening{.type = ActionType::CLIP_EDIT,
+		                                      .addition = ActionAddition::ALLOWED,
+		                                      .join_same_scope_only = true});
 	}
 
 	void set_section_repeats(uint8_t section, int32_t repeats) override {
@@ -159,10 +170,15 @@ public:
 	}
 
 	void set_launch_style(project::ClipAddress address, project::LaunchStyle style) override {
-		if (::Clip* clip = clip_at(address)) {
+		if (clip_at(address) != nullptr) {
 			edits::Context ctx{*currentSong, currentSong->project};
-			edits::SetClipLaunchStyle edit{clip, style};
-			edits::apply(ctx, edit);
+			edits::SetClipLaunchStyle edit{address, style};
+			// The clip-mode menu's: it follows the cursor, so a run of its moves on one clip is one step
+			(void)edits::apply(ctx, edit,
+			                   edits::StepOpening{.type = ActionType::CLIP_EDIT,
+			                                      .addition = ActionAddition::ALLOWED,
+			                                      .join_same_scope_only = true,
+			                                      .from_menu = true});
 		}
 	}
 
@@ -172,9 +188,7 @@ public:
 	}
 
 	void disarm(project::ClipAddress address) override {
-		if (::Clip* clip = clip_at(address)) {
-			clip->armState = ArmState::OFF;
-		}
+		session.apply({.kind = LaunchCommand::Kind::DISARM, .clip = project::ClipId{address.clip_id}});
 	}
 
 	void switch_to_session() override { playbackHandler.switchToSession(); }
@@ -184,39 +198,11 @@ public:
 	void arm_track(project::TrackId track) override { shell_host::arm_track(track); }
 };
 
-/// @brief @p output plays again in the arrangement, now: the instance under the playhead resumes from where the
-///        render's tick has reached, unless the track is recording into the arrangement.
-void output_activated(::Output& output) {
-	if (output.recordingInArrangement) {
-		return;
-	}
-	// Where the render's tick has reached and the clip's move to it, with the render held off between them
-	playback::MoveSection section{"shell_host::output_activated"};
-	const int32_t live_pos = arrangement.getLivePos();
-	const std::optional<model::InstanceView> instance =
-	    instance_at(output, model::instances_of(*currentSong, output).first_at_or_after(live_pos + 1) - 1);
-	if (instance && instance->pos + instance->length > live_pos) {
-		arrangement.resumeClipInstancePlayback(*instance);
-	}
-	playbackHandler.expectEvent(); // in case the resume did not ask for it
-}
-
-/// @brief @p output falls silent in the arrangement: its auditioning ends, and while the arrangement plays its active
-///        clip expects no further ticks and stops (unless the track is recording into the arrangement).
-void output_deactivated(::Output& output) {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	output.stopAnyAuditioning(setupModelStackWithSong(memory, currentSong));
-	if (arrangement.hasPlaybackActive() && output.getActiveClip() != nullptr && !output.recordingInArrangement) {
-		output.getActiveClip()->expectNoFurtherTicks(currentSong);
-		output.getActiveClip()->activeIfNoSolo = false;
-	}
-}
-
 /// @brief @p step run on every unmuted output but @p except, in the song's order.
-void every_other_output(const ::Output& except, void (*step)(::Output&)) {
+void every_other_output(const ::Output& except, void (Arrangement::*step)(::Output&)) {
 	for (::Output* other = currentSong->live.media.first_output; other != nullptr; other = other->next) {
 		if (other != &except && !other->mutedInArrangementMode) {
-			step(*other);
+			(arrangement.*step)(*other);
 		}
 	}
 }
@@ -235,22 +221,22 @@ bool mute_track_in_arrangement(project::TrackId track) {
 		currentSong->reassessWhetherAnyOutputsSoloingInArrangement();
 		const bool ended = !currentSong->anyOutputsSoloingInArrangement;
 		if (currentSong->getAnyOutputsSoloingInArrangement() || output->mutedInArrangementMode) {
-			output_deactivated(*output);
+			arrangement.silence_output(*output);
 		}
 		if (arrangement.hasPlaybackActive() && !currentSong->getAnyOutputsSoloingInArrangement()) {
-			every_other_output(*output, output_activated);
+			every_other_output(*output, &Arrangement::resume_output);
 		}
 		return ended;
 	}
 	if (output->mutedInArrangementMode) {
 		output->setMutedInArrangement(false);
 		if (arrangement.hasPlaybackActive() && !currentSong->getAnyOutputsSoloingInArrangement()) {
-			output_activated(*output);
+			arrangement.resume_output(*output);
 		}
 	}
 	else {
 		if (!currentSong->getAnyOutputsSoloingInArrangement()) {
-			output_deactivated(*output);
+			arrangement.silence_output(*output);
 		}
 		output->setMutedInArrangement(true);
 	}
@@ -268,11 +254,11 @@ bool solo_track_in_arrangement(project::TrackId track) {
 	// It plays now if others were soloing (it was silent) or it was muted.
 	if (arrangement.hasPlaybackActive()
 	    && (currentSong->getAnyOutputsSoloingInArrangement() || output->mutedInArrangementMode)) {
-		output_activated(*output);
+		arrangement.resume_output(*output);
 	}
 	// The first to solo silences every other unmuted track.
 	if (!currentSong->getAnyOutputsSoloingInArrangement()) {
-		every_other_output(*output, output_deactivated);
+		every_other_output(*output, &Arrangement::silence_output);
 	}
 	const bool began = !currentSong->anyOutputsSoloingInArrangement;
 	currentSong->anyOutputsSoloingInArrangement = true;

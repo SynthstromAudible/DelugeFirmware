@@ -135,7 +135,7 @@ describe composed_state("a sound's flat record as the state it plays and what it
 	});
 
 	it("plays an FM sound's tuning and sync on its carriers, and keeps its oscillators' kinds to recall", _ {
-		const SoundState sound = deluge::test::plain_sound(SynthMode::FM, OscType::SAMPLE, OscType::SAW);
+		const SoundState sound = deluge::test::plain_sound(SynthMode::Fm, OscType::Sample, OscType::Saw);
 		const ComposedState& state = sound.plays;
 		const Recall& recall = sound.recall;
 		const auto& fm = std::get<deluge::synth::FmState>(state.engine);
@@ -149,7 +149,7 @@ describe composed_state("a sound's flat record as the state it plays and what it
 	});
 
 	it("keeps the sync for a switch back when the second oscillator is a sample, which the file writes it in", _ {
-		const SoundState sound = deluge::test::plain_sound(SynthMode::SUBTRACTIVE, OscType::SINE, OscType::SAMPLE);
+		const SoundState sound = deluge::test::plain_sound(SynthMode::Subtractive, OscType::Sine, OscType::Sample);
 		const ComposedState& state = sound.plays;
 		const Recall& recall = sound.recall;
 		expect(std::get<deluge::synth::SubtractiveState>(state.engine).oscillators.sync).to_equal(false);
@@ -157,7 +157,7 @@ describe composed_state("a sound's flat record as the state it plays and what it
 	});
 
 	it("gives a sample oscillator its ranges' tuning and no pitch of its own", _ {
-		const SoundState sound = deluge::test::plain_sound(SynthMode::SUBTRACTIVE, OscType::SAMPLE, OscType::SINE);
+		const SoundState sound = deluge::test::plain_sound(SynthMode::Subtractive, OscType::Sample, OscType::Sine);
 		const ComposedState& state = sound.plays;
 		const Recall& recall = sound.recall;
 		const auto& slot = std::get<deluge::synth::SampleState>(

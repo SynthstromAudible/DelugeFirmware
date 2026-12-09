@@ -19,7 +19,7 @@
 
 #include "gui/colour/colour.h"
 #include "io/midi/cable_types/usb_hosted.h"
-#include "model/scale/note_set.h"
+#include "music/note_set.h"
 
 #define MIDI_DEVICE_LUMI_KEYS_VP_COUNT 1
 
@@ -159,7 +159,7 @@ private:
 	void setMPEZone(MPEZone mpeZone);
 	void setMPENumChannels(uint8_t numChannels);
 	void setRootNote(int16_t rootNote);
-	Scale determineScaleAndRootNoteOffsetFromNotes(NoteSet& modeNotes);
+	Scale determineScaleAndRootNoteOffsetFromNotes(deluge::music::NoteSet& modeNotes);
 	void setScale(Scale scale);
 	void setColour(ColourZone zone, RGB rgb);
 };

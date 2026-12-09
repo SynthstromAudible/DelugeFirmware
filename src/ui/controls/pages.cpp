@@ -180,7 +180,7 @@ Page midi_page(const project::Song& song, const MidiFocus& focus, uint8_t mode, 
 	}
 	const size_t knobs = std::min<size_t>(board.slots, out.slots.size());
 	for (size_t knob = 0; knob < knobs; knob++) {
-		out.slots[knob].press = plugin::PressAction::MIDI_CC_SELECT;
+		out.slots[knob].press = plugin::PressAction::MidiCcSelect;
 	}
 	const project::DocOutput* output = song.output_structure.find(focus.track.output_id);
 	if (output == nullptr || !focus.clip) {

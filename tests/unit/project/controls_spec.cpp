@@ -49,7 +49,7 @@ describe controls("a sound's mod knobs as model records", ${
 		// every knob a sound has: the file's five places over the device pages' sixteen
 		expect(controls.size()).to_equal(size_t{16});
 		expect(target_at(controls, 1, 0))
-		    .to_equal(std::optional{engine(*deluge::instruments::classic::cable_depth_id(deluge::instruments::classic::PatchSource::LFO_GLOBAL_1, ip::kPitch))});
+		    .to_equal(std::optional{engine(*deluge::instruments::classic::cable_depth_id(deluge::instruments::classic::PatchSource::LfoGlobal1, ip::kPitch))});
 		// the unnamed fourth knob, (1, 1), stays on its page's; lfo1Rate is button 2, knob 0
 		expect(target_at(controls, 1, 1)).to_equal(std::optional{engine(ip::kLpfFrequency)});
 		expect(target_at(controls, 2, 0)).to_equal(std::optional{engine(ip::kLfo1Rate)});
@@ -79,7 +79,7 @@ describe controls("a sound's mod knobs as model records", ${
 		expect(target_at(controls, 0, 1)).to_equal(std::optional{ParamTarget{.space = ParamSpace::ARP, .id = deluge::arp::param::kRate}});
 		expect(target_at(controls, 1, 0))
 		    .to_equal(std::optional{engine(*deluge::instruments::classic::cable_depth_id(
-		        deluge::instruments::classic::PatchSource::LFO_GLOBAL_1, ip::kArpRate))});
+		        deluge::instruments::classic::PatchSource::LfoGlobal1, ip::kArpRate))});
 
 		Value again = Value::makeMap();
 		encode_controls(controls, deluge::instruments::classic::kNaming, again);

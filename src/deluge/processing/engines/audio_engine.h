@@ -23,6 +23,7 @@
 #include "memory/fast_allocator.h"
 #include "memory/object_pool.h"
 #include "model/output.h"
+#include "plugin/clap/ext/budget.h"
 #include "processing/engines/input_monitor.h"
 #include "processing/engines/voice_budget.h"
 #include "runtime/app_loop.h"
@@ -362,6 +363,8 @@ inline deluge::synth::VoiceClock voiceClock() {
 	return deluge::synth::VoiceClock{&nextVoiceState};
 }
 extern SoundDrum* sampleForPreview;
+/// The params the sample preview plays; set up once at init.
+extern ParamManagerForTimeline* paramManagerForSamplePreview;
 extern int32_t reverbSidechainVolume;
 extern int32_t reverbSidechainShape;
 extern int32_t reverbPan;
@@ -452,6 +455,11 @@ extern deluge::audio::VoiceBudget voiceBudget;
 ///        fast-releases the lowest-priority voice not already fading (the cull's pick), so the new note always
 ///        starts. The caller excludes the render (or is the render).
 void admitVoice(uint32_t cost);
+/// @brief Adds a hosted instrument to the voice cull's walk, after the legacy sounds; its budget table rates and culls
+/// its voices. It must be removed before it is destroyed.
+void registerBudgetParticipant(const clap_plugin_t* plugin, const deluge::plugin::clap::DelugeBudget* budget);
+/// @brief Takes a hosted instrument out of the voice cull's walk.
+void unregisterBudgetParticipant(const clap_plugin_t* plugin);
 
 /// @brief Stops the voice the cull rates highest across every sound within this block (it may click), or an audio
 ///        clip when no sound has a voice: the backstop's hardest cull.

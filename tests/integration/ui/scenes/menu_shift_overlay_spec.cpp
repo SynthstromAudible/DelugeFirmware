@@ -192,7 +192,7 @@ describe menu_shift_overlay("scenes::MenuScene -- the SHIFT shortcut overlay", $
 		menu::MenuState st{};
 		st.path[0] = &nodes::patch_cable_strength_regular;
 		st.walk.patching_param = params::GLOBAL_VOLUME_POST_FX; // a global param: only global sources control a range
-		st.walk.patch_source = PatchSource::VELOCITY;
+		st.walk.patch_source = PatchSource::Velocity;
 		deluge::ui::test::GridRig rig;
 		rig.input.held_pads.set(15, 1, true); // VELOCITY's pad, held
 		deluge::ui::views::grid::PadImage image{};

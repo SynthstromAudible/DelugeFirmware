@@ -35,6 +35,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "processing/players/playing_value.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/param_stores.h"
 #include "scenarios/drivers/tree_load.h"
@@ -69,7 +70,9 @@ static bool scalarOk(ParamSet* s) {
 	}
 	for (int32_t p = 0; p < s->getNumParams(); p++) {
 		const deluge::project::DocAutoParam* lane = s->findDocParamForKey(p);
-		if (lane == nullptr || lane->current_value != s->params[p].played()) {
+		// The scalar is what plays where the lane has no nodes: a bound set's player's (its manager's cursor is not
+		// read once a player plays it); an automated lane plays its nodes at the clip's position instead
+		if (lane == nullptr || (lane->nodes.empty() && lane->current_value != deluge::players::shownValue(*s, p))) {
 			return false;
 		}
 	}

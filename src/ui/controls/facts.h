@@ -39,16 +39,16 @@ namespace deluge::ui::controls {
 struct PlayingOutput {
 	/// What kind of output it is: which of its owners a learned message reaches.
 	enum class Kind : uint8_t {
-		SYNTH, ///< a sound
-		KIT,   ///< a kit: its own knobs, then each of its sound rows'
-		AUDIO, ///< an audio track
-		OTHER, ///< a MIDI or CV track: nothing is learned onto it
+		Synth, ///< a sound
+		Kit,   ///< a kit: its own knobs, then each of its sound rows'
+		Audio, ///< an audio track
+		Other, ///< a MIDI or CV track: nothing is learned onto it
 	};
 	project::ControlsAddress owner; ///< {OUTPUT, id}: whose knobs a message is offered to
 	/// The owner a ParamAddress of its own params names: INSTRUMENT with its id for a synth or a kit, CLIP with the
 	/// active clip's id for an audio track.
 	project::OwnerId param_owner;
-	Kind kind{Kind::OTHER};
+	Kind kind{Kind::Other};
 	uint32_t clip_id{0}; ///< its active clip
 	[[nodiscard]] bool operator==(const PlayingOutput&) const = default;
 };

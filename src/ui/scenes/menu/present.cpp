@@ -361,10 +361,10 @@ void present_column(const Node& node, const MenuContext& ctx, int32_t value, Col
 		std::memcpy(slot.label, label.view().data(), copied);
 		col.label = std::string_view{slot.label, copied};
 		const deluge::ui::gfx::oled::Icon* icon = &deluge::ui::gfx::oled::icons::syncTypeEven;
-		if (sync_type == deluge::plugin::SyncType::DOTTED) {
+		if (sync_type == deluge::plugin::SyncType::Dotted) {
 			icon = &deluge::ui::gfx::oled::icons::syncTypeDotted;
 		}
-		else if (sync_type == deluge::plugin::SyncType::TRIPLET) {
+		else if (sync_type == deluge::plugin::SyncType::Triplet) {
 			icon = &deluge::ui::gfx::oled::icons::syncTypeTriplets;
 		}
 		draw_art({.icon = icon, .dy = -3});

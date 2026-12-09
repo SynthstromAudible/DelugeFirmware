@@ -71,6 +71,7 @@
 #include "io/midi/midi_engine.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
+#include "midi/message.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_writes.h"
@@ -87,6 +88,7 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
@@ -95,6 +97,7 @@
 #include "modulation/params/param_set.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/playing_value.h"
 #include "project/arrangement.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
@@ -104,6 +107,7 @@
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
+#include "util/output_trace.h"
 
 #include <algorithm>
 #include <array>
@@ -114,6 +118,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+using deluge::midi::Message;
 
 // The USB host stack's reports of a hosted device being set up, configured and detached. The Rust BSP has no USB host
 // stack calling them yet, so the legs stand in for it; in the shipping app only the device list's own mark (an entry
@@ -304,7 +310,7 @@ deluge::project::ParamTarget knobParam(int32_t p, std::optional<params::Kind> un
 	    deluge::synth::CableTarget::param(unpatchedKind ? params::UNPATCHED_START + p : p);
 	return deluge::project::engine_target(
 	    deluge::bridge::controlTargetOf(deluge::modulation::knobTargetOf(descriptor),
-	                                    unpatchedKind.value_or(params::Kind::UNPATCHED_SOUND))
+	                                    unpatchedKind.value_or(params::Kind::UnpatchedSound))
 	        .id.value);
 }
 
@@ -506,7 +512,7 @@ MappingTable randomTable(std::mt19937& rng, const Fixture& f) {
 			const deluge::project::ParamTarget param =
 			    f.ownerIsSound[o] ? (rng() % 2 ? knobParam(params::LOCAL_PAN) : knobParam(params::LOCAL_LPF_FREQ))
 			                      : knobParam(rng() % 2 ? params::UNPATCHED_DELAY_AMOUNT : params::UNPATCHED_LPF_FREQ,
-			                                  params::Kind::UNPATCHED_GLOBAL);
+			                                  params::Kind::UnpatchedGlobal);
 			mapping.target = deluge::project::OwnerParamTarget{f.owners[o], param};
 			break;
 		}
@@ -736,6 +742,62 @@ std::string lateDeviceLeg(Stage& s) {
 	return what;
 }
 
+/// Which hosted devices are sent MIDI: none of the Synthstrom Foot Controller and the LUMI Keys BLOCK, which take no
+/// MIDI from the Deluge, and any other device.
+std::string hosted_send_policy_leg(Stage& /*s*/) {
+	constexpr std::array<LateDevice, 3> kDevices{{
+	    {.name = "Synthstrom MIDI Foot Controller", .product = 0x0df1, .slot = 3},
+	    {.name = "LUMI Keys BLOCK", .product = 0x0df2, .slot = 4},
+	    {.name = "MAPPING DISPATCH SEND POLICY", .product = 0x0df3, .slot = 5},
+	}};
+	constexpr std::array<bool, 3> kSent{false, false, true};
+	for (const LateDevice& device : kDevices) {
+		device.plugIn();
+	}
+	std::string what;
+	for (size_t i = 0; i < kDevices.size(); i++) {
+		const bool sent = connectedUSBMIDIDevices[0][kDevices[i].slot].canHaveMIDISent != 0;
+		if (sent != kSent[i] && what.empty()) {
+			what = std::string{kDevices[i].name} + (sent ? " is sent MIDI" : " is not sent MIDI");
+		}
+	}
+	for (const LateDevice& device : kDevices) {
+		device.unplug();
+	}
+	return what;
+}
+
+/// MIDI thru forwards what arrived, as it arrived: a note-on of velocity 0 (played as a note-off) as a note-on, a
+/// 1-byte message with the data bytes a DIN parser left in its buffer, an undefined system byte, and a clock. The
+/// output trace records each, the system ones with their function in the channel field.
+std::string thru_forwards_what_arrived_leg(Stage& /*s*/) {
+	MIDICable& din = MIDIDeviceManager::dinMIDIPorts;
+	const bool thru = din.midi_thru;
+	const bool receive_clock = din.receiveClock;
+	din.midi_thru = true;
+	din.receiveClock = false;
+	deluge::output_trace::midi.reset();
+	midiEngine.midiMessageReceived(din, Message::note_on(15, 60, 0));
+	midiEngine.midiMessageReceived(din, Message::from_status(0xF6, 0x12, 0x34));
+	midiEngine.midiMessageReceived(din, Message::from_status(0xF9, 0, 0));
+	midiEngine.midiMessageReceived(din, Message::clock());
+	const deluge::output_trace::Digest sent = deluge::output_trace::midi;
+	din.midi_thru = thru;
+	din.receiveClock = receive_clock;
+
+	deluge::output_trace::Digest expected;
+	for (const uint32_t word : {0x003C0F09u, 0x3412060Fu, 0x0000090Fu, 0x0000080Fu}) {
+		expected.add(word);
+	}
+	if (sent.count != expected.count) {
+		return "thru sent " + std::to_string(sent.count) + " messages, not " + std::to_string(expected.count);
+	}
+	if (sent.hash != expected.hash) {
+		return "thru sent other words than those that arrived";
+	}
+	return {};
+}
+
 /// A binding learned from any device matches every cable: DIN, upstream USB and a hosted device.
 std::string anyDeviceLeg(Stage& s) {
 	const ControlsAddress kitKnobs{ControlsAddress::Kind::OUTPUT, *s.kit.id()};
@@ -745,7 +807,7 @@ std::string anyDeviceLeg(Stage& s) {
 	                   .target = deluge::project::ClipMuteTarget{s.song.live.clips.session_clips[0]->id()}};
 	const Mapping knob{.source = {.channel_or_zone = 9, .note_or_cc = 10},
 	                   .target = deluge::project::OwnerParamTarget{
-	                       kitKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)}};
+	                       kitKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)}};
 	for (const Mapping& mapping : {section, clip, knob}) {
 		if (!learn(s.song, mapping)) {
 			return "a learn was refused";
@@ -785,7 +847,7 @@ std::string hibernationLeg(Stage& s) {
 	if (kit == nullptr) {
 		return "no kit to put to sleep";
 	}
-	s.song.live.param_backup.backUp(*kit, nullptr, &kitParams, true);
+	deluge::bridge::hold_params(*kit, nullptr, &kitParams, true);
 	s.song.addOutput(kit);
 	static_cast<Kit*>(kit)->addDrum(StorageManager::createNewDrum(DrumType::MIDI), &s.song);
 	const uint32_t kitId = *kit->id();
@@ -795,7 +857,7 @@ std::string hibernationLeg(Stage& s) {
 	    .target = deluge::project::LaneInputTarget{*static_cast<Kit*>(kit)->drum_at(0)->id()}};
 	const Mapping knob{.source = {.channel_or_zone = 11, .note_or_cc = 20},
 	                   .target = deluge::project::OwnerParamTarget{
-	                       knobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UNPATCHED_GLOBAL)}};
+	                       knobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UnpatchedGlobal)}};
 	if (!learn(s.song, rowInput) || !learn(s.song, knob)) {
 		return "a learn was refused";
 	}
@@ -860,7 +922,7 @@ std::string rowRemovedLeg(Stage& s) {
 		return "no kit";
 	}
 	Kit& kit = *static_cast<Kit*>(instrument);
-	s.song.live.param_backup.backUp(kit, nullptr, &kitParams, true);
+	deluge::bridge::hold_params(kit, nullptr, &kitParams, true);
 	s.song.addOutput(&kit);
 	Drum* removed = StorageManager::createNewDrum(DrumType::MIDI);
 	Drum* kept = StorageManager::createNewDrum(DrumType::GATE);
@@ -925,12 +987,11 @@ std::string cloneLeg(Stage& s) {
 	                            .name = "MAPPING DISPATCH CLONE",
 	                            .vendor_id = 0x1209,
 	                            .product_id = 0x0de3};
-	if (!learn(s.song,
-	           Mapping{.source = {.channel_or_zone = 14,
-	                              .note_or_cc = 31,
-	                              .device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN}},
-	                   .target = deluge::project::OwnerParamTarget{
-	                       fromKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)}})) {
+	if (!learn(s.song, Mapping{.source = {.channel_or_zone = 14,
+	                                      .note_or_cc = 31,
+	                                      .device = MidiDeviceRef{.port = MidiDeviceRef::Port::DIN}},
+	                           .target = deluge::project::OwnerParamTarget{
+	                               fromKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)}})) {
 		return "a learn was refused";
 	}
 	// A knob naming a device the Deluge does not know, written to the table alone as a load reads it before anything
@@ -938,7 +999,7 @@ std::string cloneLeg(Stage& s) {
 	s.song.project.mappings.learn(
 	    Mapping{.source = {.channel_or_zone = 14, .note_or_cc = 30, .device = unknown},
 	            .target = deluge::project::OwnerParamTarget{
-	                fromKnobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UNPATCHED_GLOBAL)}});
+	                fromKnobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UnpatchedGlobal)}});
 	std::string what;
 	refresh(what);
 
@@ -965,7 +1026,7 @@ std::string cloneLeg(Stage& s) {
 	if (what.empty()
 	    && !hitOn(knobHits(fromKnobs, *s.cables[0], 14, 31),
 	              deluge::project::OwnerParamTarget{
-	                  fromKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)})) {
+	                  fromKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)})) {
 		what = "the source's knob stopped matching";
 	}
 	if (what.empty() && !deluge::mappingIndexStale()) {
@@ -985,13 +1046,13 @@ std::string cloneLeg(Stage& s) {
 	if (what.empty() && made != nullptr
 	    && !hitOn(knobHits(toKnobs, *made, 14, 30),
 	              deluge::project::OwnerParamTarget{
-	                  toKnobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UNPATCHED_GLOBAL)})) {
+	                  toKnobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UnpatchedGlobal)})) {
 		what = "the index does not offer the clone's knob on the device's entry";
 	}
 	if (what.empty()
 	    && !hitOn(knobHits(toKnobs, *s.cables[0], 14, 31),
 	              deluge::project::OwnerParamTarget{
-	                  toKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)})) {
+	                  toKnobs, knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)})) {
 		what = "the index does not offer the clone's knob";
 	}
 
@@ -1066,7 +1127,7 @@ std::string renderWritesLeg(Stage& s) {
 	        || !learn(s.song, Mapping{.source = {.channel_or_zone = 15, .note_or_cc = 71},
 	                                  .target = deluge::project::OwnerParamTarget{
 	                                      {ControlsAddress::Kind::OUTPUT, *from->id()},
-	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)}}))) {
+	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)}}))) {
 		what = "no audio track learned a knob";
 	}
 	Output* to = from != nullptr ? audioClone(s.song, *from) : nullptr;
@@ -1147,7 +1208,7 @@ std::string appLoopCloneLeg(Stage& s) {
 	}
 	const ControlsAddress fromKnobs{ControlsAddress::Kind::OUTPUT, *from->id()};
 	const deluge::project::OwnerParamTarget knob{fromKnobs,
-	                                             knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)};
+	                                             knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)};
 	if (!learn(s.song, Mapping{.source = {.channel_or_zone = 13, .note_or_cc = 40}, .target = knob})) {
 		return "a learn was refused";
 	}
@@ -1209,8 +1270,8 @@ std::string songSwapLeg(Stage& s) {
 // ---- The dispatch: what a learned binding does when its message arrives ----
 
 /// Send a message in through the app's MIDI input, as one arriving on @p cable is.
-void send(MIDICable& cable, uint8_t status, uint8_t channel, uint8_t data1, uint8_t data2) {
-	midiEngine.midiMessageReceived(cable, status, channel, data1, data2);
+void send(MIDICable& cable, const Message& message) {
+	midiEngine.midiMessageReceived(cable, message);
 }
 
 /// The session's clips and whether each plays, put back as they were when it goes out of scope.
@@ -1270,10 +1331,6 @@ std::optional<DispatchClips> dispatchClips(Stage& s) {
 	return c;
 }
 
-constexpr uint8_t kNoteOn = 0x09;
-constexpr uint8_t kNoteOff = 0x08;
-constexpr uint8_t kCC = 0x0B;
-
 /// A note learned to a session clip's mute toggles the clip; its note-off does not.
 std::string clipToggleLeg(Stage& s) {
 	const std::optional<DispatchClips> c = dispatchClips(s);
@@ -1286,15 +1343,15 @@ std::string clipToggleLeg(Stage& s) {
 		return "a learn was refused";
 	}
 	c->x->activeIfNoSolo = false;
-	send(*s.cables[0], kNoteOn, 0, 72, 100);
+	send(*s.cables[0], Message::note_on(0, 72, 100));
 	if (!c->x->activeIfNoSolo) {
 		return "the note did not start the clip";
 	}
-	send(*s.cables[0], kNoteOff, 0, 72, 0);
+	send(*s.cables[0], Message::note_off(0, 72, 0));
 	if (!c->x->activeIfNoSolo) {
 		return "the note-off stopped the clip";
 	}
-	send(*s.cables[0], kNoteOn, 0, 72, 100);
+	send(*s.cables[0], Message::note_on(0, 72, 100));
 	if (c->x->activeIfNoSolo) {
 		return "the second note did not stop the clip";
 	}
@@ -1312,7 +1369,7 @@ std::string sectionArmLeg(Stage& s) {
 	                    .target = deluge::project::SectionLaunchTarget{1}})) {
 		return "a learn was refused";
 	}
-	send(*s.cables[0], kNoteOn, 0, 73, 100);
+	send(*s.cables[0], Message::note_on(0, 73, 100));
 	if (!c->s->activeIfNoSolo || !c->y->activeIfNoSolo) {
 		return "the section's clips do not play";
 	}
@@ -1341,15 +1398,15 @@ std::string rowMuteLeg(Stage& s) {
 	                    .target = deluge::project::DrumMuteTarget{*s.kit.drum_at(0)->id()}})) {
 		return "a learn was refused";
 	}
-	send(*s.cables[0], kNoteOn, 0, 74, 100);
+	send(*s.cables[0], Message::note_on(0, 74, 100));
 	if (!row->muted()) {
 		return "the note did not mute the row";
 	}
-	send(*s.cables[0], kNoteOff, 0, 74, 0);
+	send(*s.cables[0], Message::note_off(0, 74, 0));
 	if (!row->muted()) {
 		return "the note-off unmuted the row";
 	}
-	send(*s.cables[0], kNoteOn, 0, 74, 100);
+	send(*s.cables[0], Message::note_on(0, 74, 100));
 	if (row->muted()) {
 		return "the second note did not unmute the row";
 	}
@@ -1368,15 +1425,15 @@ std::string rowSoundLeg(Stage& s) {
 	if (drum->auditioned) {
 		return "the row sounds before its note";
 	}
-	send(*s.cables[1], kNoteOn, 0, 75, 100);
+	send(*s.cables[1], Message::note_on(0, 75, 100));
 	if (drum->auditioned) {
 		return "a note from another device sounded the row";
 	}
-	send(*s.cables[0], kNoteOn, 0, 75, 100);
+	send(*s.cables[0], Message::note_on(0, 75, 100));
 	if (!drum->auditioned) {
 		return "the note did not sound the row";
 	}
-	send(*s.cables[0], kNoteOff, 0, 75, 0);
+	send(*s.cables[0], Message::note_off(0, 75, 0));
 	if (drum->auditioned) {
 		return "the note-off did not stop the row";
 	}
@@ -1406,27 +1463,27 @@ std::string knobLeg(Stage& s) {
 		return "the synth has no clip";
 	}
 	PatchedParamSet& patched = *active->paramManager.getPatchedParamSet();
-	const int32_t freq = patched.getValue(params::LOCAL_LPF_FREQ);
-	const int32_t pan = patched.getValue(params::LOCAL_PAN);
+	const int32_t freq = deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ);
+	const int32_t pan = deluge::players::shownValue(patched, params::LOCAL_PAN);
 	std::string what;
 	// A value in the middle of the range: absolute, whether or not the knob was learned as sending relative changes.
-	send(*s.cables[0], kCC, 0, 20, 32);
-	if (patched.getValue(params::LOCAL_LPF_FREQ) == freq) {
+	send(*s.cables[0], Message::control_change(0, 20, 32));
+	if (deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ) == freq) {
 		what = "the CC did not move its knob's param";
 	}
-	else if (patched.getValue(params::LOCAL_PAN) != pan) {
+	else if (deluge::players::shownValue(patched, params::LOCAL_PAN) != pan) {
 		what = "the CC moved another knob's param";
 	}
 	// Its top is what the CC at 127 leaves, whatever the fixture started at: a second round lands on the same value.
-	send(*s.cables[0], kCC, 0, 20, 127);
-	const int32_t top = patched.getValue(params::LOCAL_LPF_FREQ);
-	send(*s.cables[0], kCC, 0, 20, 32);
-	const int32_t middle = patched.getValue(params::LOCAL_LPF_FREQ);
-	send(*s.cables[0], kCC, 0, 20, 127);
+	send(*s.cables[0], Message::control_change(0, 20, 127));
+	const int32_t top = deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ);
+	send(*s.cables[0], Message::control_change(0, 20, 32));
+	const int32_t middle = deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ);
+	send(*s.cables[0], Message::control_change(0, 20, 127));
 	if (what.empty() && middle == top) {
 		what = "the CC in the middle left the param at its top";
 	}
-	else if (what.empty() && patched.getValue(params::LOCAL_LPF_FREQ) != top) {
+	else if (what.empty() && deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ) != top) {
 		what = "the CC at its top did not put the param back at its top";
 	}
 	midiEngine.midiTakeover = takeover;
@@ -1447,13 +1504,13 @@ std::string ccMovesParam(Stage& s, const MappingTarget& target, uint8_t cc, Read
 	else {
 		const int32_t start = read();
 		// A value in the middle of the range: absolute, whether or not the knob was learned as relative.
-		send(*s.cables[0], kCC, 0, cc, 32);
+		send(*s.cables[0], Message::control_change(0, cc, 32));
 		const int32_t middle = read();
-		send(*s.cables[0], kCC, 0, cc, 127);
+		send(*s.cables[0], Message::control_change(0, cc, 127));
 		const int32_t top = read();
-		send(*s.cables[0], kCC, 0, cc, 32);
+		send(*s.cables[0], Message::control_change(0, cc, 32));
 		const int32_t again = read();
-		send(*s.cables[0], kCC, 0, cc, 127);
+		send(*s.cables[0], Message::control_change(0, cc, 127));
 		if (middle == start && middle == top) {
 			what = "the CC did not move its knob's param";
 		}
@@ -1478,10 +1535,12 @@ std::string drumKnobLeg(Stage& s) {
 	if (row == nullptr || s.kit.drum_at(0)->type != DrumType::SOUND) {
 		return "the kit's first row is not a sound row of the kit clip";
 	}
-	return ccMovesParam(s,
-	                    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::DRUM, *s.kit.drum_at(0)->id()},
-	                                                      knobParam(params::LOCAL_LPF_FREQ)},
-	                    30, [&] { return row->paramManager.getPatchedParamSet()->getValue(params::LOCAL_LPF_FREQ); });
+	return ccMovesParam(
+	    s,
+	    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::DRUM, *s.kit.drum_at(0)->id()},
+	                                      knobParam(params::LOCAL_LPF_FREQ)},
+	    30,
+	    [&] { return deluge::players::shownValue(*row->paramManager.getPatchedParamSet(), params::LOCAL_LPF_FREQ); });
 }
 
 /// A CC learned to a kit's own knob (an output owner of global params) moves the kit clip's param.
@@ -1493,8 +1552,11 @@ std::string kitKnobLeg(Stage& s) {
 	return ccMovesParam(
 	    s,
 	    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::OUTPUT, *s.kit.id()},
-	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)},
-	    31, [&] { return c->kit->paramManager.getUnpatchedParamSet()->getValue(params::UNPATCHED_LPF_FREQ); });
+	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)},
+	    31, [&] {
+		    return deluge::players::shownValue(*c->kit->paramManager.getUnpatchedParamSet(),
+		                                       params::UNPATCHED_LPF_FREQ);
+	    });
 }
 
 /// A CC learned to the song's knob moves the song's param.
@@ -1502,8 +1564,10 @@ std::string songKnobLeg(Stage& s) {
 	return ccMovesParam(
 	    s,
 	    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::SONG, 0},
-	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UNPATCHED_GLOBAL)},
-	    32, [&] { return s.song.paramManager.getUnpatchedParamSet()->getValue(params::UNPATCHED_LPF_FREQ); });
+	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)},
+	    32, [&] {
+		    return deluge::players::shownValue(*s.song.paramManager.getUnpatchedParamSet(), params::UNPATCHED_LPF_FREQ);
+	    });
 }
 
 /// A pitch bend learned to a knob (CC number 128) sets its param from the 14-bit value, and no other knob's.
@@ -1522,25 +1586,25 @@ std::string pitchBendKnobLeg(Stage& s) {
 		return "the synth has no clip";
 	}
 	PatchedParamSet& patched = *active->paramManager.getPatchedParamSet();
-	const int32_t freq = patched.getValue(params::LOCAL_LPF_FREQ);
+	const int32_t freq = deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ);
 	// The 14-bit value (data1 low, data2 high) scaled over the whole range.
 	const auto expected = [](uint8_t low, uint8_t high) {
 		const uint32_t value14 = uint32_t{low} | (uint32_t{high} << 7);
 		return static_cast<int32_t>((value14 << 18) - 0x80000000u);
 	};
-	send(*s.cables[0], 0x0E, 0, 0x10, 0x60);
-	if (patched.getValue(params::LOCAL_PAN) != expected(0x10, 0x60)) {
+	send(*s.cables[0], Message::pitch_bend(0, 0x10 | (0x60 << 7)));
+	if (deluge::players::shownValue(patched, params::LOCAL_PAN) != expected(0x10, 0x60)) {
 		return "the pitch bend did not set its knob's param";
 	}
-	send(*s.cables[0], 0x0E, 0, 0, 0);
-	if (patched.getValue(params::LOCAL_PAN) != expected(0, 0)) {
+	send(*s.cables[0], Message::pitch_bend(0, 0));
+	if (deluge::players::shownValue(patched, params::LOCAL_PAN) != expected(0, 0)) {
 		return "the pitch bend at its bottom did not put the param at its bottom";
 	}
-	send(*s.cables[0], 0x0E, 1, 0x10, 0x60);
-	if (patched.getValue(params::LOCAL_PAN) != expected(0, 0)) {
+	send(*s.cables[0], Message::pitch_bend(1, 0x10 | (0x60 << 7)));
+	if (deluge::players::shownValue(patched, params::LOCAL_PAN) != expected(0, 0)) {
 		return "a pitch bend on another channel moved the param";
 	}
-	if (patched.getValue(params::LOCAL_LPF_FREQ) != freq) {
+	if (deluge::players::shownValue(patched, params::LOCAL_LPF_FREQ) != freq) {
 		return "the pitch bend moved another param";
 	}
 	return {};
@@ -1558,17 +1622,16 @@ std::string programChangeLeg(Stage& s) {
 	                    .target = deluge::project::SectionLaunchTarget{1}})) {
 		return "a learn was refused";
 	}
-	constexpr uint8_t kProgramChange = 0x0C;
 	const auto sectionPlays = [&] { return c->s->activeIfNoSolo && c->y->activeIfNoSolo; };
 	if (sectionPlays()) {
 		return "the section plays before its program";
 	}
-	send(*s.cables[0], kProgramChange, 0, 8, 0);
-	send(*s.cables[0], kNoteOn, 0, 9, 100);
+	send(*s.cables[0], Message::program_change(0, 8));
+	send(*s.cables[0], Message::note_on(0, 9, 100));
 	if (sectionPlays()) {
 		return "another program, or a note of its number, launched the section";
 	}
-	send(*s.cables[0], kProgramChange, 0, 9, 0);
+	send(*s.cables[0], Message::program_change(0, 9));
 	if (!sectionPlays()) {
 		return "the program did not launch the section";
 	}
@@ -1590,19 +1653,19 @@ std::string ccClipToggleLeg(Stage& s) {
 		return "a learn was refused";
 	}
 	c->x->activeIfNoSolo = false;
-	send(*s.cables[0], kCC, 0, 33, 0);
+	send(*s.cables[0], Message::control_change(0, 33, 0));
 	if (c->x->activeIfNoSolo) {
 		return "the CC at zero started the clip";
 	}
-	send(*s.cables[0], kCC, 0, 33, 100);
+	send(*s.cables[0], Message::control_change(0, 33, 100));
 	if (!c->x->activeIfNoSolo) {
 		return "the CC above zero did not start the clip";
 	}
-	send(*s.cables[0], kCC, 0, 33, 0);
+	send(*s.cables[0], Message::control_change(0, 33, 0));
 	if (!c->x->activeIfNoSolo) {
 		return "the CC at zero stopped the clip";
 	}
-	send(*s.cables[0], kCC, 0, 33, 1);
+	send(*s.cables[0], Message::control_change(0, 33, 1));
 	if (c->x->activeIfNoSolo) {
 		return "the next CC above zero did not stop the clip";
 	}
@@ -1623,7 +1686,7 @@ std::string sectionAndClipLeg(Stage& s) {
 			return "a learn was refused";
 		}
 	}
-	send(*s.cables[0], kNoteOn, 0, 76, 100);
+	send(*s.cables[0], Message::note_on(0, 76, 100));
 	if (!c->kit->activeIfNoSolo) {
 		return "the section did not launch";
 	}
@@ -1671,7 +1734,7 @@ std::string sessionChangesMidLoopLeg(Stage& s) {
 		}
 	}
 	if (what.empty()) {
-		send(*s.cables[0], kNoteOn, 0, 70, 100);
+		send(*s.cables[0], Message::note_on(0, 70, 100));
 		bool pendingGone = true;
 		for (Clip* clip : AllClips::everywhere(&s.song)) {
 			pendingGone = pendingGone && clip->id() != pendingId;
@@ -1699,7 +1762,7 @@ std::string sessionChangesMidLoopLeg(Stage& s) {
 			}
 		}
 		if (what.empty()) {
-			send(*s.cables[0], kNoteOn, 0, 71, 100);
+			send(*s.cables[0], Message::note_on(0, 71, 100));
 			if (!c->z->activeIfNoSolo || c->s->activeIfNoSolo) {
 				what = "one track's clips were not toggled from the session's end: the first does not play";
 			}
@@ -1728,7 +1791,7 @@ int32_t runLegs(const Fixture& f, std::array<MIDICable*, 2> cables, deluge::scen
 	const bool differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
 	MIDIDeviceManager::differentiatingInputsByDevice = true;
 	Stage stage{song, *kit, *synth, cables};
-	constexpr std::array<std::pair<const char*, std::string (*)(Stage&)>, 23> kLegs{{
+	constexpr std::array<std::pair<const char*, std::string (*)(Stage&)>, 25> kLegs{{
 	    {"dispatch-clip-toggle", clipToggleLeg},
 	    {"dispatch-cc-clip-toggle", ccClipToggleLeg},
 	    {"dispatch-section-arm", sectionArmLeg},
@@ -1743,6 +1806,8 @@ int32_t runLegs(const Fixture& f, std::array<MIDICable*, 2> cables, deluge::scen
 	    {"dispatch-section-and-clip", sectionAndClipLeg},
 	    {"dispatch-session-changes-mid-loop", sessionChangesMidLoopLeg},
 	    {"late-device", lateDeviceLeg},
+	    {"hosted-send-policy", hosted_send_policy_leg},
+	    {"thru-forwards-what-arrived", thru_forwards_what_arrived_leg},
 	    {"any-device", anyDeviceLeg},
 	    {"hibernation", hibernationLeg},
 	    {"session-order", sessionOrderLeg},
@@ -1788,7 +1853,7 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 		std::fprintf(io.err, "MAPPING-DISPATCH FAIL no kit to put to sleep\n");
 		return 1;
 	}
-	song.live.param_backup.backUp(*sleeper, nullptr, &sleeperParams, true);
+	deluge::bridge::hold_params(*sleeper, nullptr, &sleeperParams, true);
 	song.addOutput(sleeper);
 	static_cast<Kit*>(sleeper)->addDrum(StorageManager::createNewDrum(DrumType::MIDI), &song);
 	static_cast<Kit*>(sleeper)->addDrum(StorageManager::createNewDrum(DrumType::GATE), &song);

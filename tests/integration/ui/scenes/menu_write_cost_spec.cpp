@@ -209,12 +209,12 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		changeRootUI(&sessionView); // each write logs its undo step, as on the device
 		deluge::synth::CableTarget pitch = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
 		const Target cable{.kind = Target::Kind::CABLE,
-		                   .param = deluge::bridge::cable_depth(PatchSource::LFO_GLOBAL_1, pitch)};
+		                   .param = deluge::bridge::cable_depth(PatchSource::LfoGlobal1, pitch)};
 		report("synth", 0, "cable", time_requests([&](int32_t i) {
 			       (void)deluge::gui::shell_host::host_ports().writes->write({.target = cable,
 			                                            .where = ctx.addresses,
 			                                            .param_value = (i % 2) != 0 ? 0x08000000 : 0x10000000,
-			                                            .polarity = deluge::instruments::classic::Polarity::BIPOLAR});
+			                                            .polarity = deluge::instruments::classic::Polarity::Bipolar});
 		       }));
 		const deluge::project::ParamAddress lpf{
 		    .owner = deluge::project::OwnerId::instrument(*f.instrument->id()),
@@ -222,7 +222,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		    .id = deluge::instruments::classic::param::kLpfFrequency,
 		    .clip_id = f.clip->id()};
 		report("synth-region", 0, "lpfFrequency", time_requests([&](int32_t i) {
-			       (void)deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, (i % 2) != 0 ? 0x40000000 : -0x40000000, 0, 24, deluge::ui::controls::Resolution::KNOB);
+			       (void)deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, (i % 2) != 0 ? 0x40000000 : -0x40000000, 0, 24, deluge::ui::controls::Resolution::Knob);
 		       }));
 		nullifyUIs();
 	});

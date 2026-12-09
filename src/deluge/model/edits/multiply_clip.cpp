@@ -36,13 +36,11 @@ std::expected<Inverse, Error> MultiplyClip::apply(Context& ctx) {
 		}
 	} catch (deluge::exception&) {
 		rows.clear(); // no room for the snapshot: the inverse below is empty, so the history breaks
-		NoteRecordsByEdit quiet;
-		ctx.song.doubleClipLength(clip, ctx.step);
+		ctx.song.doubleClipLength(clip);
 		return Inverse{};
 	}
 	Inverse inverse = make_inverse<UnmultiplyClip>(clip_, std::move(rows));
-	NoteRecordsByEdit quiet; // the snapshot restores the notes; nothing else in the step is the engine's
-	ctx.song.doubleClipLength(clip, ctx.step);
+	ctx.song.doubleClipLength(clip);
 	return inverse;
 }
 
@@ -51,7 +49,6 @@ std::expected<Inverse, Error> UnmultiplyClip::apply(Context& ctx) {
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	NoteRecordsByEdit quiet;
 	// The notes first, as the multiply's own undo always restored them before halving
 	for (RowNotes& was : rows_) {
 		if (NoteRow* row = clip->find_row(was.row)) {
@@ -60,7 +57,7 @@ std::expected<Inverse, Error> UnmultiplyClip::apply(Context& ctx) {
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
-	ctx.song.setClipLength(clip, clip->loopLength() >> 1, nullptr);
+	ctx.song.setClipLength(clip, clip->loopLength() >> 1);
 	clip->halveNoteRowsWithIndependentLength(stack);
 	clip->expectEvent();
 	return make_inverse<MultiplyClip>(clip_);

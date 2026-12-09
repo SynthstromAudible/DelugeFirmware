@@ -236,7 +236,8 @@ void MIDIDeviceLumiKeys::setRootNote(int16_t rootNote) {
 }
 
 // Efficient binary comparison of notes to Lumi builtin scales
-MIDIDeviceLumiKeys::Scale MIDIDeviceLumiKeys::determineScaleAndRootNoteOffsetFromNotes(NoteSet& modeNotes) {
+MIDIDeviceLumiKeys::Scale
+MIDIDeviceLumiKeys::determineScaleAndRootNoteOffsetFromNotes(deluge::music::NoteSet& modeNotes) {
 	// Turn notes in octave into 12 bit binary
 	uint16_t noteInt = 0;
 	for (uint8_t note = 0; note < modeNotes.count(); note++) {

@@ -388,14 +388,14 @@ bool is_family(effects::FilterMode mode, effects::FilterFamily family) {
 
 /// @brief Whether the param is a low-pass morph.
 bool is_lpf_morph(plugin::ParamKind kind, plugin::ParamId id) {
-	return (kind == plugin::ParamKind::PATCHED && id == instruments::classic::param::kLpfMorph)
-	       || (kind == plugin::ParamKind::UNPATCHED_GLOBAL && id == host::chains::param::kLpfMorph);
+	return (kind == plugin::ParamKind::Patched && id == instruments::classic::param::kLpfMorph)
+	       || (kind == plugin::ParamKind::UnpatchedGlobal && id == host::chains::param::kLpfMorph);
 }
 
 /// @brief Whether the param is a high-pass morph.
 bool is_hpf_morph(plugin::ParamKind kind, plugin::ParamId id) {
-	return (kind == plugin::ParamKind::PATCHED && id == instruments::classic::param::kHpfMorph)
-	       || (kind == plugin::ParamKind::UNPATCHED_GLOBAL && id == host::chains::param::kHpfMorph);
+	return (kind == plugin::ParamKind::Patched && id == instruments::classic::param::kHpfMorph)
+	       || (kind == plugin::ParamKind::UnpatchedGlobal && id == host::chains::param::kHpfMorph);
 }
 
 /// @brief An arp param's name (arp/params.h), whoever holds the arp.
@@ -478,19 +478,19 @@ std::string_view param_name(project::OwnerPlugin plugin, plugin::ParamId id, eff
 std::string_view param_name(plugin::ParamKind kind, plugin::ParamId id) {
 	std::optional<std::string_view> name;
 	switch (kind) {
-	case plugin::ParamKind::PATCHED:
+	case plugin::ParamKind::Patched:
 		name = patched_name(id);
 		break;
-	case plugin::ParamKind::UNPATCHED_SOUND:
+	case plugin::ParamKind::UnpatchedSound:
 		name = unpatched_sound_name(id);
 		break;
-	case plugin::ParamKind::UNPATCHED_GLOBAL:
+	case plugin::ParamKind::UnpatchedGlobal:
 		name = unpatched_global_name(id);
 		break;
-	case plugin::ParamKind::EXPRESSION:
+	case plugin::ParamKind::Expression:
 		name = expression_name(id);
 		break;
-	case plugin::ParamKind::ARP:
+	case plugin::ParamKind::Arp:
 		name = arp_name(id);
 		break;
 	default: // no names: no kind, a static param, a MIDI CC, a cable
@@ -558,15 +558,15 @@ std::optional<std::string_view> envelope_param_name(plugin::ParamId id, const En
 	};
 	static constexpr std::array<std::string_view, 4> kHold{"Env1 hold", "Env2 hold", "Env3 hold", "Env4 hold"};
 	static constexpr std::array<std::string_view, 4> kLevel{"Env1 level", "Env2 level", "Env3 level", "Env4 level"};
-	if (const auto e = envelope_of(kDecay); e && modes[*e] == synth::EnvelopeMode::AHD) {
+	if (const auto e = envelope_of(kDecay); e && modes[*e] == synth::EnvelopeMode::Ahd) {
 		return kHold[*e];
 	}
-	if (const auto e = envelope_of(kRelease); e && modes[*e] == synth::EnvelopeMode::AHD) {
+	if (const auto e = envelope_of(kRelease); e && modes[*e] == synth::EnvelopeMode::Ahd) {
 		const plugin::ParamId decay{kDecay + *e};
 		return brief ? patched_param_short_name(decay) : param_name(project::OwnerPlugin::INSTRUMENT, decay);
 	}
 	if (const auto e = envelope_of(kSustain);
-	    e && (modes[*e] == synth::EnvelopeMode::AR || modes[*e] == synth::EnvelopeMode::MPE)) {
+	    e && (modes[*e] == synth::EnvelopeMode::Ar || modes[*e] == synth::EnvelopeMode::Mpe)) {
 		return kLevel[*e];
 	}
 	return std::nullopt;
@@ -574,7 +574,7 @@ std::optional<std::string_view> envelope_param_name(plugin::ParamId id, const En
 
 std::optional<std::string_view> envelope_param_name_at(plugin::ParamKind kind, uint32_t index,
                                                        const EnvelopeModes& modes, bool brief) {
-	if (kind != plugin::ParamKind::PATCHED) {
+	if (kind != plugin::ParamKind::Patched) {
 		return std::nullopt;
 	}
 	return envelope_param_name(instruments::classic::flat_param_id(index), modes, brief);

@@ -233,7 +233,7 @@ struct SoundRig {
 		source[i] = &sound->sourceResources[i];
 		const std::string osc = "osc" + std::to_string(i + 1) + "/";
 		*sound->state_ = deluge::test::with_kind(*sound->state_, static_cast<deluge::instruments::classic::SourceId>(i),
-		                                         OscType::SAMPLE);
+		                                         OscType::Sample);
 		deluge::test::set(*sound->state_, osc + "loopMode", "1"); // ONCE
 		deluge::test::set(*sound->state_, osc + "reversed", "0");
 		sound->deriveConfig();

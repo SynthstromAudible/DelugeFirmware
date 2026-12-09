@@ -32,7 +32,7 @@ public:
 	SourceRenderResult render(const SourceBlock& block) final {
 		// Osc sync with the master too high to render: skip this unison part without unassigning.
 		if (block.sync.has_value() && block.sync->increment == dsp::UQ<32>{}) {
-			return SourceRenderResult::SKIP;
+			return SourceRenderResult::Skip;
 		}
 
 		// Stereo voices render mono into a scratch buffer, then pan-fold; mono renders straight into oscBuffer.
@@ -50,7 +50,7 @@ public:
 				add_panned(&block.osc_buffer[i << 1], render_buffer[i], block.amplitude_l, block.amplitude_r);
 			}
 		}
-		return SourceRenderResult::ACTIVE;
+		return SourceRenderResult::Active;
 	}
 
 protected:

@@ -158,7 +158,7 @@ bool addFixtureNotes() {
 		for (int32_t square : kSquares) {
 			(void)row->attemptNoteAdd(instrumentClipView.getPosFromSquare(square), length, kVelocity,
 			                          row->getDefaultProbability(), row->getDefaultIterance(),
-			                          row->getDefaultFill(rowStack), rowStack, nullptr);
+			                          row->getDefaultFill(rowStack), rowStack);
 		}
 	}
 	return true;

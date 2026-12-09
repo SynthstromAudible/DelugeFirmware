@@ -35,7 +35,7 @@ template <typename Frame>
 		return {.l = codec_sample(frame), .r = codec_sample(frame + 1)};
 	}
 	else {
-		return codec_sample(channel == InputChannel::RIGHT ? frame + 1 : frame);
+		return codec_sample(channel == InputChannel::Right ? frame + 1 : frame);
 	}
 }
 

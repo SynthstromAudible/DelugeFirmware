@@ -29,15 +29,15 @@ namespace deluge::plugin {
 
 /// @brief Where a plugin plugs in: as a track's or kit row's instrument, or into an effect chain.
 enum class PluginKind : uint8_t {
-	INSTRUMENT,
-	EFFECT,
+	Instrument,
+	Effect,
 };
 
 /// @brief What a plugin is: its id, the version of its state, and its kind.
 struct PluginDescriptor {
 	PluginId id;
 	uint32_t version{1}; ///< raised when the state's meaning changes; decode reads every older version
-	PluginKind kind{PluginKind::INSTRUMENT};
+	PluginKind kind{PluginKind::Instrument};
 };
 
 /// @brief What a plugin's codec needs from the song it is in.
@@ -48,19 +48,20 @@ struct CodecContext {
 
 /// @brief Why a plugin could not read its state.
 enum class StateError : uint8_t {
-	NOT_A_MAP,       ///< the state's node is not a Map
-	DUPLICATE_RANGE, ///< two key-split ranges of one source cover up to the same note
-	LEGACY_FORM,     ///< a form the firmware no longer reads, which tools/deluge-upgrade converts
+	NotAMap,        ///< the state's node is not a Map
+	DuplicateRange, ///< two key-split ranges of one source cover up to the same note
+	LegacyForm,     ///< a form the firmware no longer reads, which tools/deluge-upgrade converts
+	BadValue,       ///< a value the plugin cannot take: a name it does not know, or a routing it refuses
 };
 
 /// @brief A plugin whose state the host stores as a Value: a descriptor, a state type, and a codec that writes the
 /// state's entries in file order and reads them back, keeping any value the Value lacks.
 template <class E>
-concept InstrumentPlugin = requires(const typename E::State& in, typename E::State& out,
-                                    const serialization::Value& value, const CodecContext& context) {
-	{ E::descriptor() } -> std::same_as<PluginDescriptor>;
-	{ E::encode(in, context) } -> std::same_as<serialization::Value>;
-	{ E::decode(value, out, context) } -> std::same_as<std::expected<void, StateError>>;
-};
+concept instrument_plugin =
+    requires(const E::State& in, E::State& out, const serialization::Value& value, const CodecContext& context) {
+	    { E::descriptor() } -> std::same_as<PluginDescriptor>;
+	    { E::encode(in, context) } -> std::same_as<serialization::Value>;
+	    { E::decode(value, out, context) } -> std::same_as<std::expected<void, StateError>>;
+    };
 
 } // namespace deluge::plugin

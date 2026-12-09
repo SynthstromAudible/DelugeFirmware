@@ -39,7 +39,7 @@ struct FakeAudioFacts final : AudioFacts {
 	int32_t voices{0};                                         ///< what `live_voice_count` answers
 	bool line_in{false};                                       ///< what `line_in_plugged` answers
 	int32_t threshold{0};                                      ///< what `song_threshold_recording` answers
-	plugin::SyncType sidechain_type{plugin::SyncType::EVEN};   ///< what `reverb_sidechain_sync_type` answers
+	plugin::SyncType sidechain_type{plugin::SyncType::Even};   ///< what `reverb_sidechain_sync_type` answers
 	bool busy{false};                                          ///< what `audio_busy` answers
 	ForegroundRecording foreground{ForegroundRecording::NONE}; ///< what `foreground_recording` answers
 	bool resample{false};                                      ///< what `resampling` answers
@@ -527,7 +527,7 @@ struct RecordingControlsSink final : ui::controls::Sink {
 		int32_t value{0};                                                    ///< its value
 		int32_t pos{0};                                                      ///< the position written at
 		int32_t length{0};                                                   ///< the length of the region written
-		ui::controls::Resolution resolution{ui::controls::Resolution::KNOB}; ///< how its address resolves
+		ui::controls::Resolution resolution{ui::controls::Resolution::Knob}; ///< how its address resolves
 	};
 	/// @brief One of the knobs' other requests, as recorded.
 	struct Gesture {

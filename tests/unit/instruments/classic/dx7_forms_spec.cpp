@@ -21,7 +21,7 @@ std::expected<void, deluge::plugin::StateError> decodeXml(const std::string& xml
 	auto doc = deluge::serialization::parseXml(xml);
 	SoundState state;
 	if (!doc) {
-		return std::unexpected(deluge::plugin::StateError::NOT_A_MAP);
+		return std::unexpected(deluge::plugin::StateError::NotAMap);
 	}
 	return decode(*doc->find("sound"), state, kNewSong);
 }
@@ -35,7 +35,7 @@ std::string dx7Sound(const std::string& mode, const std::string& slot) {
 }
 
 const std::expected<void, deluge::plugin::StateError> kRefused =
-    std::unexpected(deluge::plugin::StateError::LEGACY_FORM);
+    std::unexpected(deluge::plugin::StateError::LegacyForm);
 
 } // namespace
 

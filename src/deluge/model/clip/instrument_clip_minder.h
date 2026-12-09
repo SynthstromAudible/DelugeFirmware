@@ -21,7 +21,7 @@
 #include "hid/button.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "model/clip/clip_minder.h"
-#include "model/scale/preset_scales.h"
+#include "music/preset_scales.h"
 #include "storage/preset_acquisition.h"
 
 #include <cstdint>
@@ -89,8 +89,8 @@ public:
 	void calculateDefaultRootNote();
 	void drawActualNoteCode(int16_t noteCode);
 	void cycleThroughScales();
-	bool setScale(Scale newScale);
-	void displayScaleName(Scale scale);
+	bool setScale(deluge::music::Scale newScale);
+	void displayScaleName(deluge::music::Scale scale);
 	void displayCurrentScaleName();
 	void selectEncoderAction(int32_t offset);
 	static void drawMIDIControlNumber(int32_t controlNumber, bool automationExists);

@@ -32,6 +32,7 @@
 #include "extern.h"
 #include "model/edits/set_source_ranges.h"
 #include "model/edits/setting_edit.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/source_bridge.h"
 #include "scenarios/slot_coherence.h"
@@ -370,7 +371,7 @@ SoundDrum* addSampleDrum(Kit& kit, Clip* clip, const char* name, const char* sam
 	kit.addDrum(drum);
 	drum->setName(name);
 	drum->setupAsSample(&paramManager);
-	deluge::test::setOscType(*drum, 0, OscType::SAMPLE);
+	deluge::test::setOscType(*drum, 0, OscType::Sample);
 	AudioFileHolder* holder = firstHolder(*drum, 0);
 	if (holder == nullptr) {
 		setupFailed("a drum has no sample range");
@@ -382,7 +383,7 @@ SoundDrum* addSampleDrum(Kit& kit, Clip* clip, const char* name, const char* sam
 	}
 	// A bound source saves its ranges from its record: reseed it, as the sample browser's claim does.
 	deluge::edits::recordRanges(*drum, 0);
-	currentSong->live.param_backup.backUp(drum, clip, &paramManager, true);
+	deluge::bridge::hold_params(drum, clip, &paramManager, true);
 	return drum;
 }
 
@@ -399,8 +400,8 @@ bool buildSong() {
 	if (synth == nullptr) {
 		return setupFailed("the boot song has no synth");
 	}
-	deluge::test::setOscType(*synth, 0, OscType::SAMPLE);
-	deluge::test::setOscType(*synth, 1, OscType::WAVETABLE);
+	deluge::test::setOscType(*synth, 0, OscType::Sample);
+	deluge::test::setOscType(*synth, 1, OscType::Wavetable);
 	AudioFileHolder* sampleHolder = firstHolder(*synth, 0);
 	AudioFileHolder* waveTableHolder = firstHolder(*synth, 1);
 	if (sampleHolder == nullptr || waveTableHolder == nullptr) {
@@ -500,7 +501,7 @@ bool writeKitPreset(const char* path, std::initializer_list<std::pair<const char
 		return setupFailed("no kit for a preset");
 	}
 	auto* kit = static_cast<Kit*>(kitBase);
-	currentSong->live.param_backup.backUp(*kit, nullptr, &kitParams, true);
+	deluge::bridge::hold_params(*kit, nullptr, &kitParams, true);
 	for (const auto& [name, sample] : drums) {
 		if (addSampleDrum(*kit, nullptr, name, sample, /*load=*/false) == nullptr) {
 			return false;
@@ -519,14 +520,14 @@ bool writePresets() {
 	}
 	auto* synth = static_cast<SoundInstrument*>(synthBase);
 	synth->setupAsSample(&synthParams);
-	deluge::test::setOscType(*synth, 0, OscType::SAMPLE);
+	deluge::test::setOscType(*synth, 0, OscType::Sample);
 	AudioFileHolder* holder = firstHolder(*synth, 0);
 	if (holder == nullptr) {
 		return setupFailed("the preset synth has no sample range");
 	}
 	holder->filePath = kSynthPresetSample;
 	deluge::edits::recordRanges(*synth, 0); // the set-up synth plays its state, which the save writes
-	currentSong->live.param_backup.backUp(*synth, nullptr, &synthParams, true);
+	deluge::bridge::hold_params(*synth, nullptr, &synthParams, true);
 	if (!writeInstrumentDocument(*synth, kSynthPresetPath, "\n</sound>\n")) {
 		return false;
 	}
@@ -627,7 +628,7 @@ void checkLiveZoneMove() {
 		}
 		auto* synth = static_cast<SoundInstrument*>(output);
 		const auto address = deluge::bridge::slotAddressOf(*synth);
-		if (!address || synth->oscType(0) != OscType::SAMPLE || synth->sourceResources[0].ranges.empty()) {
+		if (!address || synth->oscType(0) != OscType::Sample || synth->sourceResources[0].ranges.empty()) {
 			continue;
 		}
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -663,7 +664,7 @@ void checkSong() {
 	for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
 		if (output->type == OutputType::SYNTH) {
 			auto* synth = static_cast<SoundInstrument*>(output);
-			if (synth->oscType(0) != OscType::SAMPLE) {
+			if (synth->oscType(0) != OscType::Sample) {
 				continue;
 			}
 			sawSynth = true;
@@ -866,7 +867,7 @@ bool buildCrucialSong() {
 			return setupFailed("a crucial kit drum has no note row");
 		}
 		if (row->attemptNoteAdd(0, 1, 64, row->getDefaultProbability(), row->getDefaultIterance(),
-		                        row->getDefaultFill(rowStack), rowStack, nullptr)
+		                        row->getDefaultFill(rowStack), rowStack)
 		    == 0) {
 			return setupFailed("a note could not be added to a crucial kit row");
 		}
@@ -884,7 +885,7 @@ bool buildCrucialSong() {
 	}
 	synthClipBase->activeIfNoSolo = false;
 	auto* synthB = static_cast<SoundInstrument*>(synthClipBase->output);
-	deluge::test::setOscType(*synthB, 0, OscType::SAMPLE);
+	deluge::test::setOscType(*synthB, 0, OscType::Sample);
 	AudioFileHolder* synthBHolder = firstHolder(*synthB, 0);
 	if (synthBHolder == nullptr) {
 		return setupFailed("the second synth has no sample range");

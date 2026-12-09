@@ -33,6 +33,9 @@
 #include "modulation/midi/midi_param.h"
 #include "modulation/params/lane_publication.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/binding.h"
+#include "processing/players/playing_value.h"
+#include "processing/players/unplayed_reactions.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -49,7 +52,6 @@ MIDIParamCollection::MIDIParamCollection(ParamCollectionSummary* summary)
 	// Just to indicate there could be some automation, cos we don't actually use this variable properly.
 	// TODO: at least make this go to 0 when no MIDIParams present.
 	summary->whichParamsAreAutomated[0] = 1;
-	summary->whichParamsAreInterpolating[0] = 0;
 }
 
 // domStore_ / domMidiRef_ are intentionally left null: a cloned collection starts unbound (owns its nodes) until
@@ -150,21 +152,6 @@ void MIDIParamCollection::deleteAllParams(Action* action, bool deleteStorageToo)
 	params.clear(); // Destructs the params (the deleteStorageToo distinction is moot now this does both)
 }
 
-void MIDIParamCollection::tickTicks(int32_t numTicks, ModelStackWithParamCollection* modelStack) {
-	for (MIDIParam& midiParam : params) {
-		AutoParam* param = &midiParam.param;
-
-		if (param->hasInterpolationIncrement()) {
-			int32_t oldValue = param->getCurrentValue();
-			bool shouldNotify = param->tickTicks(numTicks);
-			if (shouldNotify) { // Should always actually be true...
-				ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(midiParam.cc, param);
-				deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
-			}
-		}
-	}
-}
-
 Error MIDIParamCollection::clone(ParamCollection*& result, bool copyAutomation,
                                  int32_t reverseDirectionWithLength) const {
 	// params is a value member (MIDIParamVector), so the copy ctor deep-copies it (and each embedded AutoParam);
@@ -202,7 +189,12 @@ Error MIDIParamCollection::clone(ParamCollection*& result, bool copyAutomation,
 void MIDIParamCollection::stripAutomation() {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	for (int32_t i = 0; i < std::ssize(params); i++) {
-		docForParam(i)->nodes.clear();
+		deluge::project::DocAutoParam& lane = *docForParam(i);
+		if (!lane.nodes.empty()) {
+			const int32_t playing = deluge::players::shownValue(*this, params[i].cc); // the value it plays, read first
+			lane.nodes.clear();
+			deluge::project::set_base(lane, playing);
+		}
 	}
 }
 
@@ -245,7 +237,6 @@ void MIDIParamCollection::trimToLength(uint32_t newLength, ModelStackWithParamCo
 
 		param->trimToLength(newLength, action, modelStackWithAutoParam);
 	}
-	ticksTilNextEvent = 0;
 }
 
 void MIDIParamCollection::shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
@@ -253,31 +244,6 @@ void MIDIParamCollection::shiftHorizontally(ModelStackWithParamCollection* model
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
 	for (int32_t i = 0; i < std::ssize(params); i++) {
 		params[i].param.shiftHorizontally(*docForParam(i), amount, effectiveLength);
-	}
-}
-
-void MIDIParamCollection::processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped,
-                                            bool reversed, bool didPingpong, bool mayInterpolate) {
-
-	ticksTilNextEvent -= ticksSkipped;
-	if (ticksTilNextEvent <= 0) {
-		bool interpolating = false;
-
-		ticksTilNextEvent = 2147483647;
-
-		for (MIDIParam& midiParam : params) {
-			AutoParam* param = &midiParam.param;
-			ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(midiParam.cc, param);
-
-			// Interpolation is set up here but applied by tickTicks(), since MIDI can't interpolate per sample
-			int32_t ticksTilNextEventThisParam =
-			    param->processCurrentPos(modelStackWithAutoParam, reversed, didPingpong, true, true);
-			ticksTilNextEvent = std::min(ticksTilNextEvent, ticksTilNextEventThisParam);
-			if (param->hasInterpolationIncrement()) {
-				interpolating = true;
-			}
-		}
-		modelStack->summary->whichParamsAreInterpolating[0] = static_cast<uint32_t>(interpolating);
 	}
 }
 
@@ -295,7 +261,11 @@ void MIDIParamCollection::deleteAllAutomation(Action* action, ModelStackWithPara
 ModelStackWithAutoParam* MIDIParamCollection::getAutoParamFromId(ModelStackWithParamId* modelStack,
                                                                  bool allowCreation) {
 	int32_t defaultValue = 0;
+	const std::size_t lanesBefore = params.size();
 	MIDIParam* midiParam = params.getOrCreateParamFromCC(modelStack->paramId, defaultValue, allowCreation);
+	if (params.size() != lanesBefore && binding() != nullptr) {
+		binding()->keys_changed(*this); // a lane made while a player plays the set: it plays it from now
+	}
 	AutoParam* param = NULL;
 	if (midiParam) {
 		param = &midiParam->param;
@@ -341,13 +311,10 @@ void MIDIParamCollection::grabValuesFromPos(uint32_t pos, ModelStackWithParamCol
 		// actually different
 		if (param->isAutomated(playedLane(params[i].cc))) {
 
-			int32_t oldValue = param->getCurrentValue();
 			ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(params[i].cc, param);
-			bool shouldSend = param->grabValueFromPos(pos, modelStackWithAutoParam);
-
-			if (shouldSend) {
-				deluge::bridge::notify_modified(*modelStackWithAutoParam, oldValue, false, true, true);
-			}
+			// What played before the grab
+			param->grabValueFromPos(pos, modelStackWithAutoParam,
+			                        deluge::players::shownValue(*modelStackWithAutoParam));
 		}
 	}
 }
@@ -364,33 +331,12 @@ void MIDIParamCollection::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t o
 	}
 }
 
-void MIDIParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue,
-                                                       bool automationChanged, bool automatedBefore,
-                                                       bool automatedNow) {
-
-	ParamCollection::notifyParamModifiedInSomeWay(lane, oldValue, automationChanged, automatedBefore, automatedNow);
-
-	auto* instrument =
-	    static_cast<MIDIInstrument*>(std::get<NonAudioInstrument*>(lane.owner)); // the collection's owner
-	if (lane.song->isOutputActiveInArrangement(instrument)) {
-		instrument->ccValueChanged(lane.param_id, oldValue, lane.auto_param->getCurrentValue());
-	}
-}
-
 bool MIDIParamCollection::mayParamInterpolate(int32_t paramId) {
 	return true;
 }
 
 int32_t MIDIParamCollection::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) {
 	return ParamCollection::knobPosToParamValue(knobPos, modelStack);
-}
-
-void MIDIParamCollection::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
-	ParamCollection::notifyPingpongOccurred(modelStack);
-
-	for (MIDIParam& midiParam : params) {
-		midiParam.param.notifyPingpongOccurred();
-	}
 }
 
 void MIDIParamCollection::writeToFile(Serializer& writer) {
@@ -417,12 +363,12 @@ void MIDIParamCollection::forEachAppendedKey(ParamCollection& other, const Param
 	}
 }
 
-void MIDIParamCollection::forEachLane(
+void MIDIParamCollection::forEachStoredLane(
     deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {
 	for (int32_t i = 0; i < std::ssize(params); i++) {
 		const int32_t cc = params[i].cc;
 		const deluge::project::DocAutoParam* lane = findDocParamForKey(cc);
-		if (lane != nullptr && !lane->nodes.empty()) {
+		if (lane != nullptr) {
 			visit(cc, *lane);
 		}
 	}

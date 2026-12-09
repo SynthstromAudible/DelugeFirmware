@@ -27,7 +27,7 @@ namespace deluge::synth {
 class AudioInputPort;
 struct LiveInputs;
 
-/// @brief The live-input source (INPUT_L / INPUT_R / INPUT_STEREO) for one voice-source — a @ref synth::Source.
+/// @brief The live-input source (InputL / InputR / InputStereo) for one voice-source — a @ref synth::Source.
 ///
 /// Reads the host's live-input ring (through the injected @ref AudioInputPort — the ring + frame
 /// clock + plug-state) and sums it into the voice's oscBuffer, pitch-shifting from the oscillator's own histories
@@ -41,7 +41,7 @@ class InputSource : public Source {
 	PitchShifter live_pitch_shifter_{};
 	/// Which input channel this source plays — latched once at note-on (see @ref note_on), so the per-block
 	/// render context need not carry it.
-	InputChannel channel_ = InputChannel::LEFT;
+	InputChannel channel_ = InputChannel::Left;
 
 public:
 	explicit InputSource(AudioInputPort* in) : in_(in) {}
@@ -54,7 +54,7 @@ public:
 	/// Latches the input channel for the note about to start, from the source's type.
 	bool note_on(const SourceNote& note) override;
 
-	/// Renders this live-input source's contribution into @c block.osc_buffer (always ACTIVE: live input never
+	/// Renders this live-input source's contribution into @c block.osc_buffer (always Active: live input never
 	/// ends by itself). The channel routing and pitch shift are @ref render_input below.
 	SourceRenderResult render(const SourceBlock& block) override;
 

@@ -453,7 +453,7 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 		const int32_t want = cable.defaultVelocityToLevel;
 		expect(want).not_().to_equal(0);
 		deluge::synth::CableTarget volume = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_VOLUME);
-		const deluge::plugin::ParamId depth = deluge::bridge::cable_depth(PatchSource::VELOCITY, volume);
+		const deluge::plugin::ParamId depth = deluge::bridge::cable_depth(PatchSource::Velocity, volume);
 		const auto recorded = [&](deluge::project::OwnerId owner, const Clip& clip) -> std::optional<int32_t> {
 			const deluge::project::DocAutoParam* param = f.song->project.resolveParam(
 			    {.owner = owner, .space = deluge::project::ParamSpace::ENGINE, .id = depth, .clip_id = clip.id()});

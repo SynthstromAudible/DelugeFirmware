@@ -28,9 +28,9 @@ namespace sch = deluge::serialization::schema;
 /// @return A choice's words, an integer's range; nothing for any other kind.
 [[nodiscard]] constexpr sch::ScalarRule rule_of(const plugin::SettingInfo& row) {
 	switch (row.kind) {
-	case plugin::SettingKind::CHOICE:
+	case plugin::SettingKind::Choice:
 		return {.words = row.choices};
-	case plugin::SettingKind::INTEGER:
+	case plugin::SettingKind::Integer:
 		return {.min = row.min, .max = row.max};
 	default:
 		return {};

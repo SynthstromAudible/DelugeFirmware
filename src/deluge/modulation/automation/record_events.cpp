@@ -20,6 +20,7 @@
 #include "io/debug/log.h"
 #include "libdeluge/system.h"
 #include "model/channel/instance_copy.h"
+#include "model/channel/recording_changes.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/song/song.h"
@@ -43,6 +44,7 @@ uint32_t unheldLaneWrites = 0;
 uint32_t laneSplits = 0;
 uint32_t recordRingFullFallbacks = 0;
 uint32_t renderUndoCalls = 0;
+uint32_t renderUndoCloses = 0;
 uint32_t renderNodeGrowths = 0;
 #endif
 
@@ -188,8 +190,12 @@ void commitBeforeJob(::Song& song) {
 	}
 	takeOpen = recording;
 	channel::remove_dropped_clips(song); // no gesture holds a clip or a place here
+	commit_take(song);
+}
+
+void commit_take(::Song& song) {
 	commitRecording(song);
-	channel::record_recording_starts(song); // no gesture holds a step here
+	channel::record_take(song);
 }
 
 void forgetRecordEvents(const ::Song& song) {

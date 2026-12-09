@@ -10,7 +10,7 @@ buttons are pressed. The scenario prints:
                     and at the end: each clip's place, type, whether it is a pending overdub, recording, active, its
                     length and its notes (no ids: they are minted). Byte-compared with the baseline.
     RS-PCM          the rendered output, against the baseline's.
-    RS-UNDO-RENDER  undo steps opened on the render: none.
+    RS-UNDO-RENDER  undo steps opened or closed on the render: none.
     RS-OVERDUB-CHANNEL  overdubs the render made, and clips listed before the commit: none listed early.
     RS-OVERDUB-SPARE    the render's overdubs that found no staged spare: none.
 
@@ -22,8 +22,8 @@ Gate session-overdub:
     overdub) and undone and redone, must leave the session list and the rendered output as its baseline's
     (tests/golden/session_overdub): each clip's place, kind, recording and active state, length and notes after arming,
     after recording began, after the undo, after the redo and at the end (RS-OVERDUB), and the output (RS-PCM); the
-    render opens no undo step (RS-UNDO-RENDER calls=0), lists no clip itself (RS-OVERDUB-CHANNEL listed_early=0) and
-    finds a staged spare for each overdub it begins (RS-OVERDUB-SPARE missed=0)
+    render opens and closes no undo step (RS-UNDO-RENDER calls=0 closes=0), lists no clip itself
+    (RS-OVERDUB-CHANNEL listed_early=0) and finds a staged spare for each overdub it begins (RS-OVERDUB-SPARE missed=0)
 """
 
 import importlib.util
@@ -64,6 +64,7 @@ def run(gate):
     gate.show(result)
     for prefix, want in (
         ("RS-UNDO-RENDER ", "calls=0"),
+        ("RS-UNDO-RENDER ", "closes=0"),
         ("RS-OVERDUB-CHANNEL ", "listed_early=0"),
         ("RS-OVERDUB-SPARE ", "missed=0"),
     ):

@@ -66,7 +66,7 @@ constexpr bool kRecordsHere = true;
 class WorkloadPort final : public deluge::synth::AudioInputPort {
 public:
 	explicit WorkloadPort(InputChannel channel) {
-		if (channel == InputChannel::STEREO) {
+		if (channel == InputChannel::Stereo) {
 			stereo_ = std::make_unique<deluge::synth::StereoLiveInput>(channel);
 		}
 		else {
@@ -157,7 +157,7 @@ describe live_pitch_shifter("deluge::synth::LivePitchShifter", ${
 		// An input ingested for 20,000 frames, then a shifter made on it: until its first hop its head reads the block
 		// directly, at the direct level (×8 of the rounded high word of the frame times the amplitude)
 		pw::InputRing ring;
-		ShifterSystem system(InputChannel::LEFT);
+		ShifterSystem system(InputChannel::Left);
 		const auto amplitude = deluge::dsp::Q<31>::from_raw(0x3000'0000);
 		uint32_t time = 0;
 		deluge::dsp::fixed::Cong noise(pw::kNoiseSeed);
@@ -171,12 +171,12 @@ describe live_pitch_shifter("deluge::synth::LivePitchShifter", ${
 			return input;
 		};
 		// The first shifter runs the input for 20,000 frames; the second is made after them
-		system.create(0, InputChannel::LEFT, pw::kUp7);
+		system.create(0, InputChannel::Left, pw::kUp7);
 		for (int b = 0; b < 625; ++b) {
 			std::ranges::fill(out, deluge::dsp::Q<31>{});
 			std::ignore = system.render(0, out.data(), 32, block(), noise);
 		}
-		system.create(1, InputChannel::LEFT, pw::kUp7);
+		system.create(1, InputChannel::Left, pw::kUp7);
 		const uint32_t first = time;
 		std::ranges::fill(out, deluge::dsp::Q<31>{});
 		const pw::BlockInput input = block();

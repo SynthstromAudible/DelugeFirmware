@@ -8,7 +8,7 @@
 #
 # Gate crates:
 #     every #[test] in the core libraries: the allocator, the resource manager, the sample fill/reader/source/stream
-#     crates and the deluge_test_rust umbrella
+#     crates, the MIDI wire layer (with its conformance and UMP layout vectors) and the deluge_test_rust umbrella
 #
 # Gate bsp-host:
 #     the Rust BSP's host tests and in-crate #[test]s: the tier meter and tier latch, the file byte/directory/prefix
@@ -30,10 +30,18 @@
 #     Runs the peak index's fold-then-publish protocol (src/storage/sample/peaks/tests/loom.rs) under loom, over every
 #     interleaving of two children folding into a parent's value and then setting their mask bits, so a reader that
 #     sees the full mask also sees both values folded in. Built with `--cfg loom`; the test is empty without it.
+#
+# Gate midi-wire-differential:
+#     Runs seeded DIN and USB streams through deluge_midi_wire and through a frozen copy of the legacy MIDI receive and
+#     send paths (tests/component/differential/midi_wire_differential/oracle), comparing messages, whole SysEx, stamps
+#     and cables. Each listed fix is a switch in the oracle: all on, the two must match; each must fire in the run, and
+#     any one off must make them differ. A migration gate: it proves MIDI library phase 3 changes nothing by accident,
+#     and is retired, with its oracle, once phase 3 has shipped in a release.
 [workspace]
 resolver = "2"
 members = [
     "src/base/alloc",
+    "src/midi/wire",
     "src/storage/resource",
     "src/storage/stream",
     "src/storage/sample/convert",
@@ -42,18 +50,19 @@ members = [
     "src/storage/sample/peaks",
     "src/storage/sample/source",
     "src/platform/device",
+    "src/platform/device/build_identity",
     "src/platform/host/link",
     "tests/trees/host/rust",
     "tests/harness/golden_vt_render",
     "tests/component/differential/*",
 ]
 # Excluded, so a package there is its own root rather than a stray member of this workspace:
-# - `src/base/alloc/fuzz`, the allocator's cargo-fuzz package, which also declares its own `[workspace]`: it sits under
-#   a member (`src/base/alloc`), and cargo counts a path under a member as one whatever `exclude` says;
+# - `src/base/alloc/fuzz` and `src/midi/wire/fuzz`, cargo-fuzz packages, which also declare their own `[workspace]`:
+#   each sits under a member, and cargo counts a path under a member as one whatever `exclude` says;
 # - `tools/deluge-upgrade`, a desktop tool with its own workspace;
 # - `toolchain`, dbt's CARGO_HOME, whose git checkouts (deluge-sdk's) resolve their own `workspace = true` fields;
 # - `.superpowers`, tools/x86_parity.py's base-revision worktrees, whose older layouts have their own Cargo roots.
-exclude = ["src/base/alloc/fuzz", "tools/deluge-upgrade", "toolchain", ".superpowers"]
+exclude = ["src/base/alloc/fuzz", "src/midi/wire/fuzz", "tools/deluge-upgrade", "toolchain", ".superpowers"]
 
 # The embassy fork that ports the InterruptExecutor to platform-cortex-ar (GIC SGI pender). Same
 # version, so it replaces embassy-executor across the whole graph.

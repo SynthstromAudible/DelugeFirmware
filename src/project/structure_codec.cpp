@@ -233,7 +233,7 @@ Value encode(const DocAudioClip& clip) {
 	map.set("startSamplePos", Value::makeNumber(static_cast<int32_t>(clip.start_pos)));
 	map.set("endSamplePos", Value::makeNumber(static_cast<int32_t>(clip.end_pos)));
 	map.set("pitchSpeedIndependent", Value::makeNumber(clip.pitch_and_speed_independent ? 1 : 0));
-	if (clip.interpolation_mode == plugin::InterpolationMode::LINEAR) {
+	if (clip.interpolation_mode == plugin::InterpolationMode::Linear) {
 		map.set("linearInterpolation", Value::makeNumber(1));
 	}
 	if (clip.reversed) {
@@ -271,7 +271,7 @@ std::expected<void, LoadError> decode(const Value& clipElement, DocAudioClip& cl
 		clip.pitch_and_speed_independent = *v != 0;
 	}
 	if (auto v = int_of(clipElement.find("linearInterpolation")); v && *v != 0) {
-		clip.interpolation_mode = plugin::InterpolationMode::LINEAR;
+		clip.interpolation_mode = plugin::InterpolationMode::Linear;
 	}
 	if (auto v = int_of(clipElement.find("attack"))) {
 		clip.attack = *v;

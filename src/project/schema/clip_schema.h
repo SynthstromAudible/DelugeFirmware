@@ -29,10 +29,10 @@ inline constexpr std::array kLaunchStyleWords{to_string(LaunchStyle::DEFAULT), t
 static_assert(kLaunchStyleWords.size() == std::to_underlying(LaunchStyle::ONCE) + 1);
 /// An audio clip's interpolation, by InterpolationMode.
 inline constexpr std::array<std::string_view, 2> kInterpolationWords{"linear", "smooth"};
-static_assert(kInterpolationWords.size() == std::to_underlying(plugin::InterpolationMode::SMOOTH) + 1);
+static_assert(kInterpolationWords.size() == std::to_underlying(plugin::InterpolationMode::Smooth) + 1);
 /// An audio clip's voice priority, by VoicePriority.
 inline constexpr std::array<std::string_view, 3> kClipVoicePriorityWords{"low", "medium", "high"};
-static_assert(kClipVoicePriorityWords.size() == std::to_underlying(plugin::VoicePriority::HIGH) + 1);
+static_assert(kClipVoicePriorityWords.size() == std::to_underlying(plugin::VoicePriority::High) + 1);
 
 /// @brief One clip of a song document, as the clip list walks it.
 struct ClipView {

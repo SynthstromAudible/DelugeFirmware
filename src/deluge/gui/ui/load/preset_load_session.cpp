@@ -15,6 +15,7 @@
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
@@ -431,8 +432,8 @@ Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundD
 	// The old drum stays where it was when the row is gone or the params are not there; the new one never reached the
 	// kit.
 	const bool row_held = row_ && deluge::bridge::row_at(*currentSong, *row_) != nullptr;
-	if (!row_held || currentSong->live.param_backup.getPreferablyWithClip(newDrum, clip_, &paramManager) == nullptr) {
-		currentSong->live.param_backup.deleteFor(newDrum);
+	if (!row_held || deluge::bridge::held_params(newDrum, clip_, &paramManager) == nullptr) {
+		deluge::bridge::drop_held_params(newDrum);
 		AudioEngine::retire(newDrum);
 		return row_held ? Error::FILE_CORRUPTED : Error::BUG;
 	}
@@ -474,7 +475,7 @@ Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundD
 		// Nothing references the old drum now, so it goes.
 		kitToLoadFor->renderingDrums.remove(oldDrum);
 		kitToLoadFor->removeDrum(oldDrum);
-		currentSong->live.param_backup.deleteFor(oldDrum);
+		deluge::bridge::drop_held_params(oldDrum);
 		oldDrum->wontBeRenderedForAWhile();
 		// Out of the kit for good: the render's let-go of the drum must not write back into the kit's renderingDrums,
 		// which may be freed by then (SoundDrum::setSkippingRendering skips a null kit). Erased again first: a

@@ -178,7 +178,7 @@ bool buildFixture() {
 		g_report.fail("the boot song has no synth");
 		return false;
 	}
-	deluge::test::setOscType(*synth, 0, OscType::SAMPLE);
+	deluge::test::setOscType(*synth, 0, OscType::Sample);
 	AudioFileHolder* surviveHolder = firstHolder(*synth, 0);
 	if (surviveHolder == nullptr) {
 		g_report.fail("the synth's source has no range");

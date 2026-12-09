@@ -126,6 +126,14 @@ private:
 	DrumName* first_ = nullptr;
 };
 
+/// @brief Where a live note-off ends the note it ends.
+struct RecordedNoteEnd {
+	int32_t index;   ///< The note's index in its row.
+	int32_t new_pos; ///< Its position after (a reversed take's end moves it).
+	int32_t length;  ///< Its length after.
+	bool moves;      ///< Whether it moves from the row's start to its end (a reversed take's wrap).
+};
+
 class NoteRow {
 	// The container sorts by (and raw-writes at insert) the private y_ key.
 	friend class NoteRowVector;
@@ -152,11 +160,11 @@ public:
 	void renderRow(TimelineView* editorScreen, RGB, RGB, RGB, RGB* image, uint8_t[], bool, uint32_t,
 	               bool allowNoteTails, int32_t imageWidth, int32_t xScroll, uint32_t xZoom, int32_t xStart = 0,
 	               int32_t xEnd = kDisplayWidth, bool drawRepeats = false);
-	void deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos, Action* action);
+	void deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos);
 	void stopCurrentlyPlayingNote(ModelStackWithNoteRow* modelStack, bool actuallySoundChange = true,
 	                              Note* note = nullptr);
 	bool generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLength, uint32_t newLength,
-	                     int32_t numRepeatsRounded, Action* action);
+	                     int32_t numRepeatsRounded);
 	void toggleMute(ModelStackWithNoteRow* modelStack, bool clipIsActiveAndPlaybackIsOn);
 	void maybeStartLateNote(ModelStackWithNoteRow* modelStack, int32_t effectiveActualCurrentPos);
 	bool hasNoNotes() const;
@@ -306,12 +314,11 @@ public:
 	deluge::project::Iterance getDefaultIterance();
 	int32_t getDefaultFill(ModelStackWithNoteRow* modelStack);
 	int32_t attemptNoteAdd(int32_t pos, int32_t length, int32_t velocity, int32_t probability,
-	                       deluge::project::Iterance iterance, int32_t fill, ModelStackWithNoteRow* modelStack,
-	                       Action* action);
+	                       deluge::project::Iterance iterance, int32_t fill, ModelStackWithNoteRow* modelStack);
 	int32_t attemptNoteAddReversed(ModelStackWithNoteRow* modelStack, int32_t pos, int32_t velocity,
 	                               bool allowingNoteTails);
 	Error addCorrespondingNotes(int32_t pos, int32_t length, uint8_t velocity, ModelStackWithNoteRow* modelStack,
-	                            bool allowNoteTails, Action* action);
+	                            bool allowNoteTails);
 	int32_t processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ticksSinceLast,
 	                          PendingNoteOnList* pendingNoteOnList);
 	void initRowSquareInfo(SquareInfo rowSquareInfo[kDisplayWidth], bool anyNotes);
@@ -320,19 +327,22 @@ public:
 	void getSquareInfo(int32_t x, int32_t effectiveLength, SquareInfo& squareInfo);
 	void addNotesToSquareInfo(int32_t effectiveLength, SquareInfo& squareInfo, int32_t& noteIndex, Note** note);
 	void calculateSquareAverages(SquareInfo& squareInfo);
-	Error clearArea(int32_t areaStart, int32_t areaWidth, ModelStackWithNoteRow* modelStack, Action* action,
-	                uint32_t wrapEditLevel, bool actuallyExtendNoteAtStartOfArea = false);
+	Error clearArea(int32_t areaStart, int32_t areaWidth, ModelStackWithNoteRow* modelStack, uint32_t wrapEditLevel,
+	                bool actuallyExtendNoteAtStartOfArea = false);
 	void trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack, Action* action);
-	void trimNoteDataToNewClipLength(uint32_t newLength, InstrumentClip* clip, Action* action, int32_t noteRowId);
-	void recordNoteOff(uint32_t pos, ModelStackWithNoteRow* modelStack, Action* action, int32_t velocity);
+	void trimNoteDataToNewClipLength(uint32_t newLength);
+	/// @brief Where a live note-off at @p note_off_pos ends the note it ends, as the take's direction and the row's
+	///        sequence decide: nothing for an empty row or a length the whole loop long. Writes nothing.
+	[[nodiscard]] std::optional<RecordedNoteEnd> recorded_note_end(uint32_t note_off_pos,
+	                                                               ModelStackWithNoteRow* modelStack);
 	int8_t getColourOffset(InstrumentClip* clip);
 	void rememberDrumName();
 	void shiftHorizontally(int32_t amount, ModelStackWithNoteRow* modelStack, bool shiftAutomation,
 	                       bool shiftSequenceAndMPE);
 	void clear(Action* action, ModelStackWithNoteRow* modelStack, bool clearAutomation, bool clearSequenceAndMPE);
 	bool doesProbabilityExist(int32_t apartFromPos, int32_t probability, int32_t secondProbability = -1);
-	bool paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNoteRow, float scaleFactor, int32_t screenEndPos,
-	           Action* action);
+	bool paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNoteRow, float scaleFactor,
+	           int32_t screenEndPos);
 	void giveMidiCommandsToDrum();
 	void grabMidiCommandsFromDrum();
 	void deleteParamManager(bool shouldUpdatePointer = true);
@@ -355,12 +365,12 @@ public:
 	                                        ModelStackWithNoteRow* modelStackClone);
 	void silentlyResumePlayback(ModelStackWithNoteRow* modelStack);
 	void trimParamManager(ModelStackWithNoteRow* modelStack);
-	void deleteNoteByIndex(int32_t index, Action* action, int32_t noteRowId, InstrumentClip* clip);
+	void deleteNoteByIndex(int32_t index);
 	/// Nudge the note at editPos by either +1 (if nudgeOffset > 0) or -1 (if nudgeOffset < 0)
 	///
 	/// The caller must call Clip::expectEvent on the clip containing this `NoteRow` after this.
-	Error nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow* modelStack, Action* action,
-	                                 uint32_t wrapEditLevel, int32_t nudgeOffset);
+	Error nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow* modelStack, uint32_t wrapEditLevel,
+	                                 int32_t nudgeOffset);
 	/// Quantize the notes in this NoteRow so their positions are within `(kQuantizationPrecision - amount) *
 	/// increment/kQuantizationPrecision` of the grid defined by `n * increment`. If `amount` is negative, the row is
 	/// instead "humanized" by jittering the note positions to `±amount * increment / kQuantizationPrecision` sequencer
@@ -371,7 +381,7 @@ public:
 	///        at random, the draws from @p seed: the same seed humanizes the same way.
 	Error quantize(ModelStackWithNoteRow* modelStack, int32_t increment, int32_t amount, uint32_t seed);
 	Error editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWidth, ModelStackWithNoteRow* modelStack,
-	                                     Action* action, uint32_t wrapEditLevel, int32_t newNumNotes);
+	                                     uint32_t wrapEditLevel, int32_t newNumNotes);
 	void setLength(ModelStackWithNoteRow* modelStack, int32_t newLength, Action* actionToRecordTo, int32_t oldPos,
 	               bool hadIndependentPlayPosBefore);
 	void getMPEValues(ModelStackWithNoteRow* modelStack, int16_t* mpeValues);

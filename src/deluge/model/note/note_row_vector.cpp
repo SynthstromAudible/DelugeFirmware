@@ -17,17 +17,23 @@
 
 #include "model/note/note_row_vector.h"
 #include "libdeluge/system.h"
+#include "modulation/params/param_collection.h"
 #include <utility>
+
+// Each structural change announces itself (ParamCollection::noteSetChanged): the rows after it move, so the players of
+// the drums they play rebind or re-point at the render's next block start, which walks the players only then.
 
 NoteRow* NoteRowVector::insertNoteRowAtIndex(int32_t index) {
 	if (!insertAt(index)) {
 		return nullptr;
 	}
+	ParamCollection::noteSetChanged();
 	return &(*this)[index];
 }
 
 void NoteRowVector::deleteNoteRowAtIndex(int32_t startIndex, int32_t numToDelete) {
 	erase(begin() + startIndex, begin() + startIndex + numToDelete); // Runs the NoteRows' destructors
+	ParamCollection::noteSetChanged();
 }
 
 void NoteRowVector::swapRows(int32_t a, int32_t b) {
@@ -35,6 +41,7 @@ void NoteRowVector::swapRows(int32_t a, int32_t b) {
 	// in both places and the other in neither.
 	deluge::project::EditGuard guard;
 	std::swap((*this)[a], (*this)[b]);
+	ParamCollection::noteSetChanged();
 }
 
 NoteRow* NoteRowVector::insertNoteRowAtY(int32_t y, int32_t* getIndex) {

@@ -23,7 +23,7 @@ using Reference = param_descriptor_reference::ParamDescriptorReference;
 
 namespace {
 
-constexpr uint32_t kSources = static_cast<uint32_t>(PatchSource::NONE) + 1; // NONE included: files can name it
+constexpr uint32_t kSources = static_cast<uint32_t>(PatchSource::None) + 1; // NONE included: files can name it
 
 /// Every word: each param alone, with one source, with two, with three (the outermost from a spread), and no target.
 template <class F>

@@ -30,13 +30,13 @@
 namespace deluge::instruments::classic {
 
 /// @brief Which side of an edit a clip's cables are put back to: before it (undo) or after it (redo).
-enum class CableSide : uint8_t { BEFORE, AFTER };
+enum class CableSide : uint8_t { Before, After };
 
 /// @brief One topology edit's undo record: the op, the cable before and after, its index, and the records before and
 /// after the edit. The whole lists are kept because the compile reorders other cables and the order is saved.
 struct CableDelta {
-	enum class Op : uint8_t { ADD, REMOVE, SET_POLARITY, REROUTE };
-	Op op{Op::ADD};
+	enum class Op : uint8_t { Add, Remove, SetPolarity, Reroute };
+	Op op{Op::Add};
 	uint8_t index{};
 	CableRecord before{};
 	CableRecord after{};
@@ -44,10 +44,10 @@ struct CableDelta {
 	CableRecords records_after{};
 
 	/// @brief The cable the edit is about: the added one for an add, the edited or removed one otherwise.
-	[[nodiscard]] const CableRecord& cable() const { return op == Op::ADD ? after : before; }
+	[[nodiscard]] const CableRecord& cable() const { return op == Op::Add ? after : before; }
 	/// @brief Whether that cable is among the clip's cables at @p side.
 	[[nodiscard]] bool present_at(CableSide side) const {
-		return side == CableSide::AFTER ? op != Op::REMOVE : op != Op::ADD;
+		return side == CableSide::After ? op != Op::Remove : op != Op::Add;
 	}
 };
 

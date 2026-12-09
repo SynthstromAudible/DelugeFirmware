@@ -216,10 +216,10 @@ int audio_clip_edit_diff_main(int argc, char** argv, Io driverIo) {
 	clip->setSampleTranspose(7);
 	clip->setSampleCents(-13);
 	clip->setReversed(!clip->sampleControls.reversed);
-	clip->setInterpolationMode(InterpolationMode::LINEAR);
+	clip->setInterpolationMode(InterpolationMode::Linear);
 	clip->setPitchAndSpeedIndependent(true);
 	clip->setAttack(0x30000000);
-	clip->setVoicePriority(VoicePriority::HIGH);
+	clip->setVoicePriority(VoicePriority::High);
 	clip->setOverdubsShouldCloneOutput(!clip->overdubsShouldCloneOutput);
 	dumpClip("after-edit", 0, clip);
 

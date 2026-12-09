@@ -131,10 +131,10 @@ void plan_sources(const MenuContext& ctx, const MenuState& state, const Node& it
 		for (uint8_t y = 0; y < kShortcutRows; y++) {
 			SourceBlink& blink = plan.sources[sx][y];
 			blink = SourceBlink{};
-			if (const PatchSource s = patching::mod_source_shortcut(version, sx, y, false); s < PatchSource::NONE) {
+			if (const PatchSource s = patching::mod_source_shortcut(version, sx, y, false); s < PatchSource::None) {
 				blink.freq_mask = source_answer(ctx, state, item, s, blink.colour);
 			}
-			if (const PatchSource s = patching::mod_source_shortcut(version, sx, y, true); s < PatchSource::NONE) {
+			if (const PatchSource s = patching::mod_source_shortcut(version, sx, y, true); s < PatchSource::None) {
 				FlashColour unused = FlashColour::Default;
 				const uint8_t second = source_answer(ctx, state, item, s, unused);
 				blink.alternates = second != kNoBlink && second == blink.freq_mask;

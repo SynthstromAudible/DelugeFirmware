@@ -10,7 +10,7 @@ using namespace deluge::ui::controls;
 
 namespace {
 Page page(uint32_t section, uint32_t id, std::optional<uint32_t> lower, std::optional<uint32_t> upper,
-          plugin::PressAction upper_press = plugin::PressAction::NONE) {
+          plugin::PressAction upper_press = plugin::PressAction::None) {
 	Page p{.section = section, .page_id = id};
 	if (lower) { p.slots[0].target = project::ParamTarget{.space = project::ParamSpace::ENGINE, .id = {*lower}}; }
 	if (upper) { p.slots[1].target = project::ParamTarget{.space = project::ParamSpace::ENGINE, .id = {*upper}}; }
@@ -22,9 +22,9 @@ Page page(uint32_t section, uint32_t id, std::optional<uint32_t> lower, std::opt
 SectionPages comp_section(uint32_t current_id, uint32_t comp_entry) {
 	SectionPages out{.group_entry = {0, comp_entry}};
 	for (uint32_t id = 0; id < 4; id++) {
-		Page p = page(4, id, 100 + id, 1032, plugin::PressAction::TOGGLE_GROUP);
+		Page p = page(4, id, 100 + id, 1032, plugin::PressAction::ToggleGroup);
 		p.group = id == 0 ? 0 : 1;
-		p.slots[0].press = id == 0 ? plugin::PressAction::REVERB_PRESET : plugin::PressAction::NEXT_PAGE;
+		p.slots[0].press = id == 0 ? plugin::PressAction::ReverbPreset : plugin::PressAction::NextPage;
 		out.cycle.push_back(p);
 	}
 	out.current = out.cycle[current_id];
@@ -36,7 +36,7 @@ SectionPages mod_fx_section(std::initializer_list<uint32_t> ids, Page current) {
 	SectionPages out{.current = current};
 	for (const uint32_t id : ids) {
 		Page p = page(5, id, 60 + id, 70);
-		p.slots[0].press = plugin::PressAction::NEXT_PAGE;
+		p.slots[0].press = plugin::PressAction::NextPage;
 		out.cycle.push_back(p);
 	}
 	return out;
@@ -44,7 +44,7 @@ SectionPages mod_fx_section(std::initializer_list<uint32_t> ids, Page current) {
 
 Page mod_fx_view(uint32_t id) {
 	Page p = page(5, id, 60 + id, 70);
-	p.slots[0].press = plugin::PressAction::NEXT_PAGE;
+	p.slots[0].press = plugin::PressAction::NextPage;
 	return p;
 }
 } // namespace
@@ -66,9 +66,9 @@ describe resolve("resolving a control", ${
 		expect(std::holds_alternative<std::monostate>(resolve_turn(KnobFocus{.owner = SongFocus{}}, pages, 0))).to_be_true();
 	});
 	it("moves to the next page of the section, the pressed slot and a matching partner with it", _{
-		const Page lpf = page(1, 0, 11, 24, plugin::PressAction::NEXT_PAGE);
-		const Page hpf = page(1, 1, 12, 30, plugin::PressAction::NEXT_PAGE);
-		const Page eq = page(1, 2, 91, 92, plugin::PressAction::NEXT_PAGE);
+		const Page lpf = page(1, 0, 11, 24, plugin::PressAction::NextPage);
+		const Page hpf = page(1, 1, 12, 30, plugin::PressAction::NextPage);
+		const Page eq = page(1, 2, 91, 92, plugin::PressAction::NextPage);
 		const SectionPages pages{.current = lpf, .cycle = {lpf, hpf, eq}};
 		const Target t = resolve_press(KnobFocus{.owner = SongFocus{}}, pages, 1, true);
 		const SelectPage sel = std::get<SelectPage>(t);
@@ -77,24 +77,24 @@ describe resolve("resolving a control", ${
 		expect(sel.slots[0].target->id.value).to_equal(12u);
 	});
 	it("leaves a partner the user mapped elsewhere where it is", _{
-		Page custom = page(1, 0, 47, 24, plugin::PressAction::NEXT_PAGE);   // lower slot: reverb, not the resonance
-		const Page lpf = page(1, 0, 11, 24, plugin::PressAction::NEXT_PAGE);
-		const Page hpf = page(1, 1, 12, 30, plugin::PressAction::NEXT_PAGE);
+		Page custom = page(1, 0, 47, 24, plugin::PressAction::NextPage);   // lower slot: reverb, not the resonance
+		const Page lpf = page(1, 0, 11, 24, plugin::PressAction::NextPage);
+		const Page hpf = page(1, 1, 12, 30, plugin::PressAction::NextPage);
 		const SectionPages pages{.current = custom, .cycle = {lpf, hpf}};
 		const SelectPage sel = std::get<SelectPage>(resolve_press(KnobFocus{.owner = SongFocus{}}, pages, 1, true));
 		expect(sel.slots[0].target->id.value).to_equal(47u);
 	});
 	it("begins a stutter on a press and ends it on the release", _{
 		Page p = page(6, 0, std::nullopt, 90);
-		p.slots[1].press = plugin::PressAction::HOLD_STUTTER;
+		p.slots[1].press = plugin::PressAction::HoldStutter;
 		const SectionPages pages{.current = p};
 		expect(std::get<HostCommand>(resolve_press(KnobFocus{.owner = SongFocus{}}, pages, 1, true)))
-		    .to_equal(HostCommand::STUTTER_BEGIN);
+		    .to_equal(HostCommand::StutterBegin);
 		expect(std::get<HostCommand>(resolve_press(KnobFocus{.owner = SongFocus{}}, pages, 1, false)))
-		    .to_equal(HostCommand::STUTTER_END);
+		    .to_equal(HostCommand::StutterEnd);
 	});
 	it("does nothing on a release except to end a hold or a CC select", _{
-		const SectionPages pages{.current = page(1, 0, 11, 24, plugin::PressAction::NEXT_PAGE)};
+		const SectionPages pages{.current = page(1, 0, 11, 24, plugin::PressAction::NextPage)};
 		expect(std::holds_alternative<std::monostate>(resolve_press(KnobFocus{.owner = SongFocus{}}, pages, 1, false))).to_be_true();
 	});
 	it("enters the compressor group at its entry page, and toggles back to the reverb page", _{
@@ -110,7 +110,7 @@ describe resolve("resolving a control", ${
 		const KnobFocus focus{.owner = SoundFocus{.slot = {project::SlotAddress::Kind::OUTPUT, 7},
 		                                          .clip = project::ClipAddress{12}}};
 		Page p = page(3, 0, 20, 21);
-		p.slots[0].press = plugin::PressAction::STEP_SETTING;
+		p.slots[0].press = plugin::PressAction::StepSetting;
 		p.slots[0].press_param = plugin::ParamId{1025};
 		const StepSetting step = std::get<StepSetting>(resolve_press(focus, SectionPages{.current = p}, 0, true));
 		expect(step.address.owner).to_equal(project::OwnerId::instrument(7));
@@ -121,15 +121,15 @@ describe resolve("resolving a control", ${
 	it("selects a MIDI knob's CC on a press, and ends the selection on the release", _{
 		const KnobFocus focus{.owner = MidiFocus{.track = {5}, .clip = project::ClipAddress{9}}};
 		Page p = page(0, 0, std::nullopt, 74);
-		p.slots[1].press = plugin::PressAction::MIDI_CC_SELECT;
+		p.slots[1].press = plugin::PressAction::MidiCcSelect;
 		const SectionPages pages{.current = p};
-		expect(std::get<HostCommand>(resolve_press(focus, pages, 1, true))).to_equal(HostCommand::MIDI_CC_SELECT_ON);
-		expect(std::get<HostCommand>(resolve_press(focus, pages, 1, false))).to_equal(HostCommand::MIDI_CC_SELECT_OFF);
+		expect(std::get<HostCommand>(resolve_press(focus, pages, 1, true))).to_equal(HostCommand::MidiCcSelectOn);
+		expect(std::get<HostCommand>(resolve_press(focus, pages, 1, false))).to_equal(HostCommand::MidiCcSelectOff);
 	});
 	it("moves to the next reverb preset", _{
 		const KnobFocus song{.owner = SongFocus{}};
 		expect(std::get<HostCommand>(resolve_press(song, comp_section(0, 1), 0, true)))
-		    .to_equal(HostCommand::REVERB_PRESET);
+		    .to_equal(HostCommand::ReverbPreset);
 	});
 	it("walks a group's pages, skipping another group's", _{
 		const KnobFocus song{.owner = SongFocus{}};
@@ -149,7 +149,7 @@ describe resolve("resolving a control", ${
 		expect(std::holds_alternative<std::monostate>(resolve_turn(KnobFocus{.owner = SongFocus{}}, pages, -1))).to_be_true();
 		expect(std::holds_alternative<std::monostate>(resolve_turn(KnobFocus{.owner = MidiFocus{.track = {5}}}, pages, 0))).to_be_true();
 		expect(std::holds_alternative<std::monostate>(resolve_turn(KnobFocus{}, pages, 0))).to_be_true();
-		const KnobFocus cv{.owner = NoControlsFocus{.kind = NoControlsFocus::Kind::CV_TRACK, .track = {5}, .clip_id = 3}};
+		const KnobFocus cv{.owner = NoControlsFocus{.kind = NoControlsFocus::Kind::CvTrack, .track = {5}, .clip_id = 3}};
 		expect(std::holds_alternative<std::monostate>(resolve_turn(cv, pages, 0))).to_be_true();
 		expect(std::holds_alternative<std::monostate>(resolve_press(cv, pages, 1, false))).to_be_true();
 	});

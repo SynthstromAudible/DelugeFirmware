@@ -43,7 +43,7 @@ namespace deluge::synth {
 class HopClock {
 public:
 	/// @brief What a segment's check found: no hop due, a hop to take now, or a due hop the budget makes wait.
-	enum class Turn : uint8_t { NOT_DUE, HOP, WAIT };
+	enum class Turn : uint8_t { NotDue, Hop, Wait };
 	/// @brief A check's turn and the segment's frames. For HOP the caller hops, which replaces the clock, and the
 	/// segment runs to the new clock's hop (frames()); its frames here are 0.
 	struct Segment {
@@ -79,12 +79,12 @@ public:
 			if (allowed) {
 				budget.spend();
 				passed_over_ = 0;
-				return {.turn = Turn::HOP, .frames = 0};
+				return {.turn = Turn::Hop, .frames = 0};
 			}
 			passed_over_++;
-			return {.turn = Turn::WAIT, .frames = rest};
+			return {.turn = Turn::Wait, .frames = rest};
 		}
-		return {.turn = Turn::NOT_DUE, .frames = allowed ? frames(rest) : rest};
+		return {.turn = Turn::NotDue, .frames = allowed ? frames(rest) : rest};
 	}
 	/// @brief The frames to the hop, or @p rest if that is sooner.
 	[[nodiscard]] constexpr int32_t frames(int32_t rest) const { return std::min(rest, to_hop_); }

@@ -17,6 +17,9 @@
 
 #pragma once
 
+#include "base/function_ref.h"
+#include "processing/players/sound_player.h"
+
 #include "bench/render_profile.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
@@ -44,7 +47,7 @@
 #include "synth/matrix/matrix_block.h"
 #include "synth/modulation/lfo.h"
 #include "synth/modulation/param_plane.h"
-#include "synth/modulation/patch_routing.h" // GLOBALITY_*
+#include "synth/modulation/patch_routing.h" // Globality*
 #include "synth/voice/sound_config.h"
 #include "util/misc.h"
 #include <atomic>
@@ -249,6 +252,18 @@ struct SoundVoiceHost {
 class Sound : public virtual Voiced {
 public:
 	Sound();
+	/// @brief What this sound plays, held for the render: bound to its playing clip's (or row's) set, or its track set.
+	[[nodiscard]] deluge::players::SoundPlayer& player() { return player_; }
+	/// @brief What this sound plays from: on the render, its player when it plays @p manager's sets; else (the
+	///        interaction tier, whose routing is the model's now, or no player playing it: counted) @p manager's reads,
+	///        whose values are the player's where one plays the sets.
+	[[nodiscard]] const deluge::players::ParamReads& reads(const deluge::players::ManagerReads& manager) const {
+		if (deluge::players::onRenderTier() && player_.plays(manager.manager())) {
+			return player_;
+		}
+		deluge::players::noteManagerRead();
+		return manager;
+	}
 	~Sound() override {
 		const bool liveVoices = !synth_.voices().empty();
 		if (liveVoices) {
@@ -365,7 +380,7 @@ public:
 
 	/// @brief The sound's own patching pass over its param plane: the global params from the global sources.
 	[[nodiscard]] deluge::synth::matrix::ScopePass matrixPass() {
-		return {.scope = GLOBALITY_GLOBAL, .sources = params.source_values, .final_values = params.param_final_values};
+		return {.scope = GlobalityGlobal, .sources = params.source_values, .final_values = params.param_final_values};
 	}
 	/// @brief A note's first patching of the sound's own params, from every source.
 	void performInitialPatching(const deluge::synth::matrix::MatrixBlock& block);
@@ -485,10 +500,22 @@ public:
 	                 const char* pathAttribute = NULL);
 
 	void voiceUnassigned(ModelStackWithSoundFlags* modelStack);
-	bool isSourceActiveCurrently(int32_t s, ParamManagerForTimeline* paramManager);
-	bool isSourceActiveEverDisregardingMissingSample(int32_t s, ParamManager* paramManager);
-	bool isSourceActiveEver(int32_t s, ParamManager* paramManager);
-	bool isNoiseActiveEver(ParamManagerForTimeline* paramManager);
+	bool isSourceActiveCurrently(int32_t s, const deluge::players::ParamReads& reads);
+	bool isSourceActiveCurrently(int32_t s, ParamManagerForTimeline* paramManager) {
+		return isSourceActiveCurrently(s, reads(deluge::players::ManagerReads{*paramManager}));
+	}
+	bool isSourceActiveEverDisregardingMissingSample(int32_t s, const deluge::players::ParamReads& reads);
+	bool isSourceActiveEverDisregardingMissingSample(int32_t s, ParamManager* paramManager) {
+		return isSourceActiveEverDisregardingMissingSample(s, reads(deluge::players::ManagerReads{*paramManager}));
+	}
+	bool isSourceActiveEver(int32_t s, const deluge::players::ParamReads& reads);
+	bool isSourceActiveEver(int32_t s, ParamManager* paramManager) {
+		return isSourceActiveEver(s, reads(deluge::players::ManagerReads{*paramManager}));
+	}
+	bool isNoiseActiveEver(const deluge::players::ParamReads& reads);
+	bool isNoiseActiveEver(ParamManagerForTimeline* paramManager) {
+		return isNoiseActiveEver(reads(deluge::players::ManagerReads{*paramManager}));
+	}
 	void noteOn(ModelStackWithThreeMainThings* modelStack, ArpeggiatorBase* arpeggiator, int32_t noteCode,
 	            int16_t const* mpeValues, uint32_t sampleSyncLength = 0, int32_t ticksLate = 0,
 	            uint32_t samplesLate = 0, int32_t velocity = 64, int32_t fromMIDIChannel = 16);
@@ -521,10 +548,22 @@ public:
 	/// @param visitor Receives a demand for each source's audio file and a checkpoint before each one.
 	/// @return Walk::Stop if a checkpoint stopped the walk.
 	deluge::storage::Walk walkSourceDemands(deluge::storage::SampleLoadVisitor& visitor);
-	bool envelopeHasSustainCurrently(int32_t e, ParamManagerForTimeline* paramManager);
-	bool envelopeHasSustainEver(int32_t e, ParamManagerForTimeline* paramManager);
-	bool renderingOscillatorSyncCurrently(ParamManagerForTimeline* paramManager);
-	bool renderingOscillatorSyncEver(ParamManager* paramManager);
+	bool envelopeHasSustainCurrently(int32_t e, const deluge::players::ParamReads& reads);
+	bool envelopeHasSustainCurrently(int32_t e, ParamManagerForTimeline* paramManager) {
+		return envelopeHasSustainCurrently(e, reads(deluge::players::ManagerReads{*paramManager}));
+	}
+	bool envelopeHasSustainEver(int32_t e, const deluge::players::ParamReads& reads);
+	bool envelopeHasSustainEver(int32_t e, ParamManagerForTimeline* paramManager) {
+		return envelopeHasSustainEver(e, reads(deluge::players::ManagerReads{*paramManager}));
+	}
+	bool renderingOscillatorSyncCurrently(const deluge::players::ParamReads& reads);
+	bool renderingOscillatorSyncCurrently(ParamManagerForTimeline* paramManager) {
+		return renderingOscillatorSyncCurrently(reads(deluge::players::ManagerReads{*paramManager}));
+	}
+	bool renderingOscillatorSyncEver(const deluge::players::ParamReads& reads);
+	bool renderingOscillatorSyncEver(ParamManager* paramManager) {
+		return renderingOscillatorSyncEver(reads(deluge::players::ManagerReads{*paramManager}));
+	}
 	void setupAsBlankSynth(ParamManager* paramManager, bool is_dx = false);
 	void setupAsDefaultSynth(ParamManager* paramManager);
 	/// @brief Write a sound's params: its patched and unpatched values, envelopes and cables.
@@ -541,6 +580,8 @@ public:
 	bool allowsVeryLateNoteStart(InstrumentClip* clip, ParamManagerForTimeline* paramManager);
 	void fastReleaseAllVoices(ModelStackWithSoundFlags* modelStack);
 	void recalculatePatchingToParam(uint8_t p, ParamManager* paramManager);
+	/// @brief As recalculatePatchingToParam() on a manager, from @p reads.
+	void recalculatePatchingToParam(uint8_t p, const deluge::players::ParamReads& reads);
 	virtual void setupPatchingForAllParamManagers(Song* song) {}
 	// void channelAftertouchReceivedFromInputMIDIChannel(int32_t newValue);
 	void reassessRenderSkippingStatus(ModelStackWithSoundFlags* modelStack, bool shouldJustCutModFX = false);
@@ -550,16 +591,25 @@ public:
 	/// @param paramManager The params the sound plays: its clip's or, for a drum, its note row's.
 	/// @return The new best.
 	[[nodiscard]] deluge::model::ReverbCandidate reverbCandidate(deluge::model::ReverbCandidate best,
-	                                                             ParamManagerForTimeline& paramManager);
+	                                                             const deluge::players::ParamReads& reads);
+	[[nodiscard]] deluge::model::ReverbCandidate reverbCandidate(deluge::model::ReverbCandidate best,
+	                                                             ParamManagerForTimeline& paramManager) {
+		const deluge::players::ManagerReads managerReads{paramManager};
+		return reverbCandidate(best, reads(managerReads));
+	}
 	virtual bool readTagFromFile(Deserializer& reader, char const* tagName) = 0;
 	void detachSourcesFromAudioFiles();
 
 	// Yup, inlining this helped a tiny bit.
-	[[gnu::always_inline]] int32_t getSmoothedPatchedParamValue(int32_t p, ParamManager& paramManager) const {
+	[[gnu::always_inline]] int32_t getSmoothedPatchedParamValue(int32_t p,
+	                                                            const deluge::players::ParamReads& reads) const {
 		if (paramLPF.p == p) {
 			return paramLPF.currentValue;
 		}
-		return paramManager.getPatchedParamSet()->getValue(p);
+		return reads.patched(p);
+	}
+	[[gnu::always_inline]] int32_t getSmoothedPatchedParamValue(int32_t p, ParamManager& paramManager) const {
+		return getSmoothedPatchedParamValue(p, deluge::players::ManagerReads{paramManager});
 	}
 
 	/// @brief Which preset values a MatrixBlock gathers: the routed destinations' (the per-block patching reads only
@@ -570,10 +620,33 @@ public:
 	/// values
 	/// @p gather asks for (the smoothed one for the param being smoothed, as getSmoothedPatchedParamValue gives) and
 	/// each routed cable's depth.
-	deluge::synth::matrix::MatrixBlock matrixBlock(ParamManager& paramManager, PresetGather gather) const;
+	deluge::synth::matrix::MatrixBlock matrixBlock(const deluge::players::ParamReads& reads, PresetGather gather) const;
+	deluge::synth::matrix::MatrixBlock matrixBlock(ParamManager& paramManager, PresetGather gather) const {
+		return matrixBlock(deluge::players::ManagerReads{paramManager}, gather);
+	}
 
 	void notifyValueChangeViaLPF(int32_t p, bool shouldDoParamLPF, const deluge::bridge::LaneTarget& lane,
 	                             int32_t oldValue, int32_t newValue, bool fromAutomation);
+	/// @brief As notifyValueChangeViaLPF() with a lane, the owner stack built by @p ownerStack into the memory given.
+	void notifyValueChangeViaLPF(int32_t p, bool shouldDoParamLPF,
+	                             deluge::base::function_ref<ModelStackWithThreeMainThings*(void*)> ownerStack,
+	                             int32_t oldValue, int32_t newValue, bool fromAutomation);
+	/// @brief A value this sound's player plays changed from @p old_value to @p new_value: the sound's reactions (the
+	///        param LPF, the patching, the arp rate, the reverb, the view), which the managers no longer make for the
+	///        sets a player plays. [render], or [interaction] with the render held off (a command).
+	void playedValueChanged(deluge::players::SetKind kind, int32_t key, int32_t old_value, int32_t new_value);
+	/// @brief The sound's reactions to a value of @p manager's sets changing from @p old_value to @p new_value (the
+	/// param
+	///        LPF and the reverb flag of a patched param, the patching of a cable, the arp rate): the one body both a
+	///        player (playedValueChanged) and a set no player plays (players::reactUnplayed) run.
+	/// @param automated  Whether the param is automated (a reverb send automated leaves the reverb to its lane).
+	/// @param ownerStack Builds the sound's owner stack with @p manager's params into the memory given.
+	void reactToValueChange(deluge::players::SetKind kind, int32_t key, int32_t old_value, int32_t new_value,
+	                        ParamManager& manager, bool automated,
+	                        deluge::base::function_ref<ModelStackWithThreeMainThings*(void*)> ownerStack);
+	/// @brief The stack of this sound as its owner plays it, with @p manager's params, in @p memory
+	/// (MODEL_STACK_MAX_SIZE).
+	[[nodiscard]] virtual ModelStackWithThreeMainThings* playerOwnerStack(void* memory, ParamManager* manager) = 0;
 	void deleteMultiRange(int32_t s, int32_t r);
 	void wontBeRenderedForAWhile();
 	virtual ArpeggiatorBase* getArp() = 0;
@@ -706,4 +779,7 @@ private:
 	deluge::instruments::classic::DelugeSynth::Instance<SoundVoiceHost> synth_{voiceHost_};
 
 	static void noteVoicesEdit();
+
+private:
+	deluge::players::SoundPlayer player_{*this}; ///< see player()
 };

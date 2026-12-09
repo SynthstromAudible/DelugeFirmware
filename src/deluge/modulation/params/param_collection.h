@@ -18,7 +18,10 @@
 #pragma once
 
 #include "base/function_ref.h"
+#include "model/lane_change.h"
+#include "modulation/params/cable_structure.h"
 #include "modulation/params/param.h"
+#include "processing/players/set_kind.h"
 #include "project/lane_view.h"
 
 #include <atomic>
@@ -53,6 +56,9 @@ struct LaneSnapshot;
 class LanePublication;
 class WorkingCopies;
 } // namespace deluge::modulation
+namespace deluge::players {
+class Binding;
+}
 
 class ParamCollection {
 public:
@@ -111,11 +117,6 @@ public:
 	/// @param reverseDirectionWithLength The loop length to reverse within.
 	virtual void flattenReverseAutomation(int32_t reverseDirectionWithLength) {}
 
-	/// tick interpolation by a number of ticks
-	virtual void tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) = 0;
-
-	/// tick interpolation by a number of ticks
-	virtual void tickTicks(int32_t numSamples, ModelStackWithParamCollection* modelStack) = 0;
 	virtual void setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed);
 	virtual void playbackHasEnded(ModelStackWithParamCollection* modelStack) = 0;
 	virtual void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) = 0;
@@ -125,15 +126,16 @@ public:
 	                          bool maySetupPatching) = 0;
 	virtual void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
 	                               int32_t effectiveLength) = 0;
-	virtual void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSinceLast, bool reversed,
-	                               bool didPingpong, bool mayInterpolate) = 0;
 	virtual void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) = 0;
 	virtual void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                             ModelStackWithParamCollection* modelStack) = 0;
-	virtual void
-	notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automationChanged,
-	                             bool automatedBefore,
-	                             bool automatedNow); // Watch the heck out! This might delete the AutoParam in question.
+	/// @brief A lane of this set changed: forwards to deluge::model::onLaneChanged, which makes what follows. Watch the
+	///        heck out! This might delete the AutoParam in question.
+	void notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane, const deluge::model::LaneChange& change);
+	/// @brief Which kind of set this is (a player's slot layout and a change's reactions follow it).
+	[[nodiscard]] virtual deluge::players::SetKind kind() const { return deluge::players::SetKind::UNPATCHED; }
+	/// @brief Whether this is a ParamSet (whose summary bits a change sets); a collection that is not has none.
+	[[nodiscard]] virtual bool isParamSet() const { return false; }
 	virtual ModelStackWithAutoParam* getAutoParamFromId(
 	    ModelStackWithParamId* modelStack,
 	    bool allowCreation = false) = 0; // You must not pass this any child class of ModelStackWithThreeMoreThings
@@ -141,16 +143,30 @@ public:
 
 	virtual bool mayParamInterpolate(int32_t paramId);
 	virtual bool shouldInterpolateWithFloat(ModelStackWithParamId const* modelStack) { return false; }
+	/// @brief Whether lane @p key interpolates in float (tempo): those that need more accuracy or have a small range.
+	[[nodiscard]] virtual bool interpolatesWithFloat(int32_t key) { return false; }
 	virtual bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) { return false; }
 	virtual bool shouldRecordUnautomatedParamChange(ModelStackWithParamId const* modelStack) { return true; }
 	virtual int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack);
 	virtual int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack);
-	virtual void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack);
+	/// @brief A ping-pong turned the clip round: its player turns too, and the set steps at its next advance.
+	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack);
 	virtual deluge::modulation::params::Kind getParamKind() = 0;
 
-	/// @brief [interaction] Call @p visit with each of this collection's lanes that has nodes, by its paramId (the key
+	/// @brief [interaction] Call @p visit with each of this collection's lanes, nodes or not, by its paramId (the key
 	///        its published snapshot is searched by), in any order.
-	virtual void forEachLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {}
+	virtual void
+	forEachStoredLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit) {}
+	/// @brief [interaction] Call @p visit with each of this collection's lanes that has nodes, by its paramId, in any
+	///        order.
+	void forEachLane(deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit);
+	/// @brief [interaction] Call @p visit with every lane's key and base, nodes or not: a set's params by param id, a
+	///        cable set's cables by the paramId of their source and destination (which no reordering changes), a CC
+	///        collection's CCs by CC number.
+	void forEachBase(deluge::base::function_ref<void(int32_t key, int32_t base)> visit);
+	/// @brief [interaction] What a snapshot of this collection holds beside its lanes.
+	/// @return A sound's cable set's routing and records; nothing for any other collection.
+	[[nodiscard]] virtual deluge::modulation::CableStructure cableStructure() const { return {}; }
 
 	/// @brief [render] or [interaction] Call @p visit with the key of each lane of this collection that a repeat of
 	///        @p other, a collection of the same kind, appends to: each lane @p other has to repeat. Reads no lane.
@@ -183,17 +199,49 @@ public:
 	/// @brief [render] or [interaction] How many snapshots this collection has published: a change says its published
 	///        lanes changed.
 	[[nodiscard]] uint32_t publications() const { return publications_.load(std::memory_order_acquire); }
+	/// @brief Changes anywhere to what any set plays (a publish, a staged swap, a working copy made or dropped): one
+	///        number the render reads once a block before looking at each set.
+	[[nodiscard]] static uint32_t anySetChanges() { return anySetChanges_.load(std::memory_order_acquire); }
+	static void noteSetChanged() { anySetChanges_.fetch_add(1, std::memory_order_release); }
 
 	/// @brief Which collection this is, of all made since boot: a request made on the render names it by this and its
 	///        address, so a collection made later at the same address is not taken for it.
 	[[nodiscard]] uint32_t serial() const { return serial_; }
+	/// @brief The player bound to this collection's published set, told before the collection goes.
+	[[nodiscard]] deluge::players::Binding* binding() const { return binding_; }
+	/// @brief [interaction] or [render] Record @p binding as the player reading this set (nullptr: none).
+	void setBinding(deluge::players::Binding* binding) {
+		binding_ = binding;
+		playedByPlayers_ = playedByPlayers_ || binding != nullptr;
+	}
+	/// @brief Cut the countdown to this collection's next event short, and its player's to the set it plays it in.
+	void scheduleNow();
+	/// @brief A player no longer plays this set, which it last played at @p pos of a loop @p length long: where a
+	///        reader finds its values (its lanes there) now no player plays it.
+	void notePlayedTo(int32_t pos, int32_t length, bool reversed) { notePositioned(pos, length, reversed); }
+	/// @brief [interaction] A seek or grab of this set, no player playing it, put it at @p pos of a loop @p length
+	///        long, played @p reversed or not: where a reader finds its automated lanes' values.
+	void notePositioned(int32_t pos, int32_t length, bool reversed) {
+		lastPlayedPos_ = pos;
+		lastPlayedLength_ = length;
+		lastPlayedReversed_ = reversed;
+		positioned_ = true;
+	}
+	/// @brief Whether a player played this set or a seek or grab positioned it: its automated lanes read there.
+	[[nodiscard]] bool positioned() const { return positioned_ || playedByPlayers_; }
+	[[nodiscard]] int32_t lastPlayedPos() const { return lastPlayedPos_; }
+	[[nodiscard]] int32_t lastPlayedLength() const { return lastPlayedLength_; }
+	[[nodiscard]] bool lastPlayedReversed() const { return lastPlayedReversed_; }
+	/// @brief Whether a player has ever been bound to this set: a sound family's, which its manager no longer steps.
+	[[nodiscard]] bool playedByPlayers() const { return playedByPlayers_; }
 
 	/// @brief [render] or [interaction] Whether any of this collection's lanes is being recorded into a working copy
 	///        (modulation/automation/working_copies.h).
 	[[nodiscard]] bool hasWorkingCopies() const { return workingCopies_ != 0; }
+	/// @brief How many times a working copy of one of its lanes was made or dropped (wrapping): what plays changed.
+	[[nodiscard]] uint32_t workingCopyChanges() const { return workingCopyChanges_; }
 
 	const int32_t objectSize;
-	int32_t ticksTilNextEvent{};
 
 private:
 	friend class deluge::modulation::LanePublication;
@@ -214,9 +262,18 @@ private:
 	/// [interaction] or [render] Counted at each snapshot published or swapped in: unlike the snapshot's address, never
 	/// the same for two snapshots.
 	std::atomic<uint32_t> publications_{0};
+	static inline std::atomic<uint32_t> anySetChanges_{0};
 	/// [interaction] Marked changed since the job last settled: the next walk of the song republishes it.
 	bool lanesDirty_ = false;
 	uint32_t serial_; ///< see serial()
 	/// [interaction] -> [render] The working copies of this collection's lanes, changed with the render held off.
 	uint8_t workingCopies_ = 0;
+	uint32_t workingCopyChanges_ = 0;
+	/// The player reading this set; a copy starts with none.
+	deluge::players::Binding* binding_{};
+	bool playedByPlayers_{};
+	bool positioned_{};
+	int32_t lastPlayedPos_{};
+	int32_t lastPlayedLength_{2147483647};
+	bool lastPlayedReversed_{};
 };

@@ -15,6 +15,10 @@ void MatrixCase::setup(std::size_t /*n*/) {
 }
 void MatrixCase::block(std::size_t /*n*/) {
 }
+void PublishCase::setup(std::size_t /*n*/) {
+}
+void PublishCase::block(std::size_t /*n*/) {
+}
 void EnvelopeCase::setup(std::size_t /*n*/) {
 }
 void EnvelopeCase::block(std::size_t /*n*/) {

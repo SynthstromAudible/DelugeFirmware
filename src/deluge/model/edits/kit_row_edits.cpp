@@ -280,6 +280,7 @@ std::expected<Inverse, Error> AddNoteRow::apply(Context& ctx) {
 		if (row->docNoteRow_ != nullptr) {
 			row->docNoteRow_->row_id = id;
 		}
+		clip->colour_new_row(*row, ctx.song); // keyed by the id, so a redo after a removal colours it the same
 	}
 	// Its drum, whose params the song's backup holds for this clip (or a new set)
 	Drum* drum = kit_row_ ? kit.drumWithId(std::to_underlying(*kit_row_)) : nullptr;

@@ -246,7 +246,9 @@ if [[ -z "${SKIP_BUILD:-}" ]]; then
         -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
         -DCMAKE_C_FLAGS="-fsanitize=thread" \
         -DCMAKE_CXX_FLAGS="-fsanitize=thread" >/dev/null
-    ninja -C "$TSAN_BUILD_DIR" deluge_app deluge_scenarios eyalroz_printf \
+    # CMAKE_BUILD_PARALLEL_LEVEL caps the compile jobs as it does every other tree (a bare ninja runs one per core,
+    # which a TSan build's memory cannot afford under a capped scope); unset, ninja's default stands.
+    ninja ${CMAKE_BUILD_PARALLEL_LEVEL:+-j "$CMAKE_BUILD_PARALLEL_LEVEL"} -C "$TSAN_BUILD_DIR" deluge_app deluge_scenarios eyalroz_printf \
         deluge_dsp_fixed deluge_dsp_float deluge_synth deluge_base deluge_serialization deluge_music deluge_project deluge_ui_controls deluge_instruments_classic deluge_effects deluge_host_chains deluge_midi \
         deluge_ui_gfx_oled deluge_ui_gfx_grid deluge_ui_widgets_core deluge_ui_widgets_oled deluge_ui_widgets_grid deluge_ui_views_oled deluge_ui_views_grid deluge_ui_shell deluge_base_notify deluge_ui_scenes deluge_ui_level3 deluge_ui_scenes_spec
 

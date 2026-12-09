@@ -67,7 +67,7 @@ void hold_device(FakeHostRig& fakes, DevicePath path, int32_t menu_value) {
 void hold_sample_synth(FakeHostRig& fakes) {
 	fakes.hold_synth(deluge::test::with_kind(deluge::instruments::classic::SoundState{},
 	                                         deluge::instruments::classic::SourceId::A,
-	                                         deluge::instruments::classic::OscType::SAMPLE));
+	                                         deluge::instruments::classic::OscType::Sample));
 	fakes.host.sound.loaded[FakeHostRig::kSynthSlot.id] = 0b01;
 }
 
@@ -132,7 +132,7 @@ describe menu_shortcuts_fakes("the menu's shortcut pads over the ports' fakes an
 
 	it("blinks the pads of the sources the sound fake patches to the focused param, X only under V3", _ {
 		FakeHostRig fakes;
-		patch_to_cutoff(fakes, {PatchSource::LFO_GLOBAL_1, PatchSource::X});
+		patch_to_cutoff(fakes, {PatchSource::LfoGlobal1, PatchSource::X});
 		const MenuContext ctx = fakes.synth_context();
 		menu::MenuState st{};
 		st.path[0] = &nodes::lpf_freq;

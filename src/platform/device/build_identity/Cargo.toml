@@ -1,0 +1,19 @@
+# The commit and work-tree state the image was built from, behind `deluge_build_identity()`
+# (include/libdeluge/build_identity.h). Its own crate, whose build script reruns only when the identity changes
+# (through dbt's build/build_identity.txt): a build with nothing changed leaves it and the device crate fresh. A new
+# commit or dirty flag recompiles it and, as any dependency's rebuild does in cargo, the device crate.
+[package]
+name = "deluge_platform_build_identity"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+build = "build.rs"
+
+[features]
+## Read git for the identity, and on every build. The device crate enables it for `dbt sim`; a device image
+## (target_os "none") reads git without it. Every other build is the fixed `test`, clean, and never reruns the script.
+git = []
+
+[lib]
+crate-type = ["rlib"]

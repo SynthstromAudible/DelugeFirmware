@@ -43,7 +43,7 @@
 ///     to drive on either side.
 ///   * **The UNDO-vs-REDO choice** in `View::buttonAction`'s BACK arm. `playbackHandler.slowRoutine()`
 ///     there consumes the pending command inside the same call
-///     (`PlaybackHandler::slowRoutine`) and a spec cannot make `deluge::sync::sd_busy()`
+///     (`PlaybackHandler::slowRoutine`) and a spec cannot make `deluge_storage_fs_busy()`
 ///     true, so both spellings read `NONE` by the time control returns. The arm's *body running*
 ///     is covered; which of the two it chose is not. See the BACK example.
 ///
@@ -1091,7 +1091,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// **What is observable, and what is not.** The arm calls `playbackHandler.slowRoutine()` in the same statement
 		// sequence, and that function *consumes* the command it was just handed --
 		// `pendingGlobalMIDICommand = GlobalMIDICommand::NONE` (`PlaybackHandler::slowRoutine`) -- unless
-		// `deluge::sync::sd_busy()` (`sync/sd_access.cpp`) is true, which a spec cannot make true: it reads the host
+		// `deluge_storage_fs_busy()` (`libdeluge/storage_busy.h`) is true, which a spec cannot make true: it reads the host
 		// BSP. So the UNDO-vs-REDO *choice* (the `isShiftButtonPressed()` ternary) is **uncovered here**: by the time
 		// control returns, both spellings read NONE. What IS observable is the
 		// `pendingGlobalMIDICommandNumClustersWritten` assignment, which nothing consumes -- so poisoning it and

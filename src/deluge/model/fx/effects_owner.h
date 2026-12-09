@@ -40,10 +40,9 @@ struct EffectsOwner {
 
 	/// @return The owner's settings.
 	[[nodiscard]] const effects::EffectStates& effects() const { return binding->effects(); }
-	/// @return Whose unpatched params the owner's knobs name: UNPATCHED_SOUND for a sound, else UNPATCHED_GLOBAL.
+	/// @return Whose unpatched params the owner's knobs name: UnpatchedSound for a sound, else UnpatchedGlobal.
 	[[nodiscard]] modulation::params::Kind unpatchedKind() const {
-		return sound != nullptr ? modulation::params::Kind::UNPATCHED_SOUND
-		                        : modulation::params::Kind::UNPATCHED_GLOBAL;
+		return sound != nullptr ? modulation::params::Kind::UnpatchedSound : modulation::params::Kind::UnpatchedGlobal;
 	}
 };
 
