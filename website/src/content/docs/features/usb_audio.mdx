@@ -146,9 +146,9 @@ from the Deluge instead of 2:
 | Channels | What                                                                         |
 | -------- | ---------------------------------------------------------------------------- |
 | 1/2      | Whatever `SETTINGS > USB AUDIO > OUTPUT` is set to: the main mix, or line in |
-| 3/4      | USB bus 1: the tracks routed to `USB 3/4`                                    |
-| 5/6      | USB bus 2: the tracks routed to `USB 5/6`                                    |
-| 7/8      | USB bus 3: the tracks routed to `USB 7/8`                                    |
+| 3/4      | USB bus 1: the tracks routed to `USB 3/4`, `USB 3` or `USB 4`                |
+| 5/6      | USB bus 2: the tracks routed to `USB 5/6`, `USB 5` or `USB 6`                |
+| 7/8      | USB bus 3: the tracks routed to `USB 7/8`, `USB 7` or `USB 8`                |
 
 The computer can also send the Deluge 4 channels instead of 2: two stereo inputs. Channels 1/2 are the usual USB
 input, and work exactly as in stereo mode. Channels 3/4 are a second one, `USB INPUT 3/4` (`USB2` on 7SEG), which an
@@ -166,6 +166,10 @@ is in multitrack mode. It's set per track, so all of a track's clips share it, a
 - **`MAIN MIX`** (the default, `MIX`): the track plays through the Deluge as usual.
 - **`USB 3/4`**, **`USB 5/6`** or **`USB 7/8`** (`U34`, `U56`, `U78`): the track goes to that pair of channels
   instead, and is taken out of the Deluge's main mix. Several tracks routed to the same bus are mixed together there.
+- **`USB 3`** to **`USB 8`** (`U3` to `U8`): the track goes to that one channel in mono instead - its left and right
+  are mixed together at half level each, so a centred sound arrives at the level it would have on either side of a
+  pair. It's mixed with anything else on that channel: a track on `USB 3` and another on `USB 3/4` both end up on
+  channel 3, and it's up to your DAW to treat the channels as mono or stereo.
 
 A track sent to a bus has its own volume, pan and effects, but not the song's effects or master volume - its level is
 the same as when recording the song's mix. A few more things to know:

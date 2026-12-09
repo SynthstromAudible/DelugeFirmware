@@ -2564,19 +2564,24 @@ void Song::renderAudio(std::span<StereoSample> outputBuffer, int32_t* reverbBuff
 
 		bool isClipActiveNow =
 		    (output->getActiveClip() && isClipActive(output->getActiveClip()->getClipBeingRecordedFrom()));
-		// A track routed to a multitrack USB bus renders into that instead of the main mix. Never while multitrack's
-		// off
-		std::span<StereoSample> destination = outputBuffer;
-		if (deluge::usb_audio::routingToTrackBuses) [[unlikely]] {
-			if (uint8_t bus = output->getUSBBus()) {
-				destination = deluge::usb_audio::trackBus(bus, outputBuffer.size());
-			}
-		}
 		if (output->shouldRenderInSong()) {
+			// A track routed to multitrack USB renders into its bus instead of the main mix - or, for a single
+			// channel, into a buffer that's then folded to mono into it. Never while multitrack's off
+			std::span<StereoSample> destination = outputBuffer;
+			uint8_t usbRouting = 0;
+			if (deluge::usb_audio::routingToTrackBuses) [[unlikely]] {
+				usbRouting = output->getUSBBus();
+				if (usbRouting) {
+					destination = deluge::usb_audio::trackDestination(usbRouting, outputBuffer.size());
+				}
+			}
 			// Holds off every interrupt except USB audio's, which can't wait for a render
 			InterruptMaskGuard guard{RENDER_INTERRUPT_MASK};
 			output->renderOutput(modelStack, destination, reverbBuffer, volumePostFX >> 1, sideChainHitPending,
 			                     !isClipActiveNow, isClipActiveNow);
+			if (deluge::usb_audio::isMonoRouting(usbRouting)) [[unlikely]] {
+				deluge::usb_audio::mixToMonoChannel(usbRouting, destination);
+			}
 		}
 #if DO_AUDIO_LOG
 		char buf[64];

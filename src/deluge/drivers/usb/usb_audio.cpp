@@ -232,6 +232,8 @@ bool multitrack = false; // Whether this session is multitrack. active is set to
 struct {
 	// Tracks routed to USB render into these, a render at a time. Cached, and only used by the audio routine
 	std::array<StereoSample*, kNumTrackBuses> trackBuses{};
+	// A track routed to one channel in mono renders here first, to be folded down into its bus
+	StereoSample* monoTrack = nullptr;
 	// The DMA's memory. These are the cached addresses, which is what the DMA takes - the CPU uses uncached()
 	uint8_t* toHostRing = nullptr;
 	uint8_t* fromHostRing = nullptr;
@@ -266,7 +268,7 @@ bool allocateMultitrack() {
 	static_assert(kFromHostRingBytes % CACHE_LINE_SIZE == 0);
 	constexpr size_t kDmaBytes = kToHostRingBytes + kFromHostRingBytes + kStagingBytes;
 	// Plus a line's room to align the start to one
-	constexpr size_t kTotalBytes = CACHE_LINE_SIZE + kTrackBusBytes * kNumTrackBuses + kDmaBytes;
+	constexpr size_t kTotalBytes = CACHE_LINE_SIZE + kTrackBusBytes * (kNumTrackBuses + 1) + kDmaBytes;
 	// Read like the first input ring, which is in SDRAM too
 	constexpr size_t kInputRingBytes = sizeof(inputRing);
 
@@ -286,6 +288,8 @@ bool allocateMultitrack() {
 		bus = reinterpret_cast<StereoSample*>(address);
 		address += kTrackBusBytes;
 	}
+	mt.monoTrack = reinterpret_cast<StereoSample*>(address);
+	address += kTrackBusBytes;
 	uintptr_t const dmaStart = address;
 	mt.toHostRing = reinterpret_cast<uint8_t*>(address);
 	address += kToHostRingBytes;
@@ -1237,6 +1241,23 @@ std::span<StereoSample> trackBus(uint8_t bus, size_t numSamples) {
 		trackBusesUsed |= bit;
 	}
 	return {buffer, numSamples};
+}
+
+std::span<StereoSample> trackDestination(uint8_t routing, size_t numSamples) {
+	if (!isMonoRouting(routing)) {
+		return trackBus(routing, numSamples);
+	}
+	std::memset(mt.monoTrack, 0, numSamples * sizeof(StereoSample));
+	return {mt.monoTrack, numSamples};
+}
+
+void mixToMonoChannel(uint8_t routing, std::span<const StereoSample> rendered) {
+	uint8_t const channel = routing - kFirstMonoRouting; // 0 for channel 3
+	std::span<StereoSample> const bus = trackBus(channel / 2 + 1, rendered.size());
+	auto const side = (channel & 1) ? &StereoSample::r : &StereoSample::l;
+	for (size_t i = 0; i < rendered.size(); i++) {
+		bus[i].*side += (rendered[i].l >> 1) + (rendered[i].r >> 1);
+	}
 }
 
 bool receivingFromHost() {

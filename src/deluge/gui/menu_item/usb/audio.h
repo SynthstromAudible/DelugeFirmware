@@ -81,9 +81,10 @@ public:
 	}
 };
 
-/// Which multitrack USB bus the current track goes to instead of the main mix - or none. Per track, so shared by all
-/// its clips. Only there while multitrack USB audio is on - and not for a kit's row, whose menu is the synth's: the
-/// whole kit is routed, from its affect-entire menu
+/// Where in multitrack USB the current track goes instead of the main mix - or nowhere: a stereo bus, or one of the
+/// buses' channels in mono (usb_audio::kNumRoutings). Per track, so shared by all its clips. Only there while
+/// multitrack USB audio is on - and not for a kit's row, whose menu is the synth's: the whole kit is routed, from its
+/// affect-entire menu
 class TrackBus final : public Selection {
 public:
 	using Selection::Selection;
@@ -95,9 +96,13 @@ public:
 	deluge::vector<std::string_view> getOptions(OptType optType) override {
 		(void)optType;
 		using enum l10n::String;
-		static_assert(usb_audio::kNumTrackBuses == 3);
-		return {l10n::getView(STRING_FOR_MAIN_MIX), l10n::getView(STRING_FOR_USB_BUS_1),
-		        l10n::getView(STRING_FOR_USB_BUS_2), l10n::getView(STRING_FOR_USB_BUS_3)};
+		// In the order they're stored
+		static_assert(usb_audio::kNumTrackBuses == 3 && usb_audio::kNumRoutings == 10);
+		return {l10n::getView(STRING_FOR_MAIN_MIX),      l10n::getView(STRING_FOR_USB_BUS_1),
+		        l10n::getView(STRING_FOR_USB_BUS_2),     l10n::getView(STRING_FOR_USB_BUS_3),
+		        l10n::getView(STRING_FOR_USB_CHANNEL_3), l10n::getView(STRING_FOR_USB_CHANNEL_4),
+		        l10n::getView(STRING_FOR_USB_CHANNEL_5), l10n::getView(STRING_FOR_USB_CHANNEL_6),
+		        l10n::getView(STRING_FOR_USB_CHANNEL_7), l10n::getView(STRING_FOR_USB_CHANNEL_8)};
 	}
 };
 
