@@ -49,6 +49,24 @@ namespace deluge::bridge {
 /// @return The lane, or none where @p song holds no such owner or param.
 [[nodiscard]] std::optional<LaneTarget> lane_at(::Song& song, const project::ParamAddress& address);
 
+/// @brief An owner as owner_lane_at finds it, held so its lanes resolve without finding it again
+/// (players::AddressIndex):
+///        its engine stack's parts (a lane with no collection or param) and how it holds its params.
+struct OwnerLane {
+	LaneTarget lane;
+	uint8_t holder{};
+};
+
+/// @brief The owner @p address names in @p song, found as lane_exact finds it: as lane_at does, and an INSTRUMENT or
+///        DRUM owner with no clip its held (backed-up) params, which lane_at does not find.
+/// @return The owner, or none where @p song holds no such owner.
+[[nodiscard]] std::optional<OwnerLane> owner_lane_at(::Song& song, const project::ParamAddress& address);
+
+/// @brief The lane @p address names in @p owner (an owner_lane_at of the same owner), never made: as lane_at resolves
+///        it where lane_at finds the owner. Use it at once.
+/// @return The lane, or none where the owner holds no such param.
+[[nodiscard]] std::optional<LaneTarget> lane_in(const OwnerLane& owner, const project::ParamAddress& address);
+
 /// @brief The lane a write of @p address lands in, resolved and made as paramStackForWrite does. Use it at once.
 /// @param song    The song holding the owner.
 /// @param address The param's address; on return, the address the write lands at.

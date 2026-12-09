@@ -19,8 +19,10 @@
 
 #include "definitions_cxx.hpp"
 #include "processing/players/sound_player.h"
+#include <array>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 class Song;
 class Clip;
@@ -29,8 +31,11 @@ class ParamManagerForTimeline;
 class ParamCollection;
 class ModelStackWithNoteRow;
 class ModelStackWithThreeMainThings;
+class Output;
 
 namespace deluge::players {
+
+class ClipPlayer;
 
 /// @brief [render] The players' work at the start of each block, with the record events: each sound-family instance
 /// whose player does not play the sets it renders from is bound by its
@@ -45,23 +50,40 @@ void reserveExpressionRoom(::Song& song);
 [[nodiscard]] Position positionOf(Clip* clip, NoteRow* row);
 
 /// @brief Bind @p player to @p manager (nullptr or empty: unbind), a clip's or row's sets when @p of_clip, else a
-///        clipless set, deriving every value at @p at.
-void bindTo(SoundPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at);
-/// @copydoc bindTo(SoundPlayer&, ParamManagerForTimeline*, bool, const Position&)
-void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at);
+///        clipless set, deriving every value at @p at; @p owner is the sets' owner as the view knows it (none: an
+///        owner with no address, the sample preview).
+void bindTo(SoundPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
+            const std::optional<project::OwnerKey>& owner);
+/// @copydoc bindTo(SoundPlayer&, ParamManagerForTimeline*, bool, const Position&, const
+/// std::optional<project::OwnerKey>&)
+void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
+            const std::optional<project::OwnerKey>& owner);
 
-/// @brief The player playing @p manager's sets, or nullptr.
-[[nodiscard]] Binding* playerOf(ParamManagerForTimeline& manager);
-/// @brief [render] Step the sets @p manager holds at @p stack: each binding of them advances (an instance's player once
-///        for all it plays; the clip player each of its sets). No manager steps a set on the render.
-/// @return The ticks to the earliest next event, or nothing when none has automation to step.
-[[nodiscard]] std::optional<int32_t> stepParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack,
-                                                int32_t ticksSinceLast, bool reversed, bool didPingpong,
-                                                bool mayInterpolate);
+/// @brief The owner key of @p output's own sets: its active clip's (an audio clip owns its own), else its clipless
+///        set's; none for an output with no id.
+[[nodiscard]] std::optional<project::OwnerKey> ownerKeyOf(const Output& output);
 
-/// @brief The recording facts a lane stepped at @p stack takes.
-[[nodiscard]] project::lane_play::Recording recordingAt(const ModelStackWithNoteRow& stack);
-/// @brief What a clip or row at @p stack hands its player: the arguments its manager took, and the recording facts.
+/// @brief What a clip's or row's sets play from now: its instance's player (a sound's or a track's; none for MIDI and
+///        CV) and its instrument's clip player (expression, arp, CCs), each null where it plays another owner.
+struct OwnerPlayers {
+	Binding* instance{};
+	ClipPlayer* clip{};
+	const NoteRow* row{}; ///< the row whose sets the clip player plays (null: the clip's own)
+	/// @brief [render] Whether either has an automated lane to step.
+	[[nodiscard]] bool has_automation() const;
+	/// @brief [render] Play turned round on the owner: each set's interpolations turn and it steps at the next advance.
+	void pingponged() const;
+	/// @brief [render] Step the owner's sets: the instance's player, then the clip player's sets of the owner.
+	/// @return The ticks to the earliest next event, if any is automated.
+	[[nodiscard]] std::optional<int32_t> advance(const Advance& advance) const;
+};
+
+/// @brief [render] Whether the song's own params hold automation a tick must step.
+[[nodiscard]] bool songParamsAutomated(::Song& song);
+/// @brief [render] Step the song's own params @p ticksSinceLast ticks forward (the arranger's tick, or the session's
+///        while it records the arrangement).
+/// @return Ticks until the song's params next change, if they do.
+[[nodiscard]] std::optional<int32_t> stepSongParams(::Song& song, int32_t ticksSinceLast);
 [[nodiscard]] Advance advanceAt(const ModelStackWithNoteRow& stack, int32_t ticksSinceLast, bool reversed,
                                 bool didPingpong, bool mayInterpolate);
 
@@ -70,8 +92,9 @@ void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip,
 extern uint32_t playerDemandBinds;
 /// Binds playBlock made because no switch routine had: each a switch path that does not call bindPlayer.
 extern uint32_t playerLateBinds;
-/// Render reads that fell back to a manager for want of a player playing it.
+/// Render reads that fell back to a manager for want of a player playing it: the sum, and each site's.
 extern uint32_t playerManagerReads;
+extern std::array<uint32_t, std::to_underlying(ManagerReadSite::Count)> playerManagerReadsBy;
 /// Value changes a player dispatched to its owner (the Sound's reactions, the view flag).
 extern uint32_t playerReactions;
 /// Param LPF reactions the Sound made (notifyValueChangeViaLPF), whoever asked.
@@ -83,6 +106,12 @@ extern uint32_t playerTakeLoopChanges;
 /// Blocks in which a player played other sets than its instance renders from, with no event announced (host net for
 /// the walk playBlock no longer makes each block: RS-PLAYER-BINDINGS).
 extern uint32_t playerStaleBindings;
+/// Row sets a clip player's bind found no room for (each left on its manager until room is made): the interaction
+/// tier makes room before a row can be bound, so none.
+extern uint32_t playerRoomMisses;
+/// Blocks' bound players whose owner, as the view knows it, is not their owner's now (an owner that got or changed its
+/// id after the bind: Song::adoptOutput, adoptDrum): adoption precedes every bind, so none.
+extern uint32_t playerOwnerMismatches;
 #endif
 #endif
 

@@ -19,6 +19,9 @@
 
 #include "effects/chain_core.h"
 #include "model/fx/effects_owner.h"
+#include "project/owner_key.h"
+
+#include <optional>
 
 class ParamManagerForTimeline;
 
@@ -29,13 +32,16 @@ namespace deluge::model {
 /// the param where it is. The owner's own stutter settings play, or the song master's when it uses the song's.
 /// @param owner        The owner whose chain stutters.
 /// @param paramManager Its params, which hold the stutter-rate param.
-void beginStutter(EffectsOwner owner, ParamManagerForTimeline& paramManager);
+/// @param key          The owner as the view knows it (its automation notice's), or none.
+void beginStutter(EffectsOwner owner, ParamManagerForTimeline& paramManager,
+                  const std::optional<project::OwnerKey>& key = std::nullopt);
 
 /// @brief Ends the current song's stutter, putting the rate param back where the gesture expects it when
 /// @p paramManager is given (a quantized stutter's value before its snap; a free one's below-middle value to middle),
 /// and leaves UI_MODE_STUTTERING.
 /// @param paramManager The params of the owner that stuttered, or null to restore and redraw nothing.
-void endStutter(ParamManagerForTimeline* paramManager);
+/// @param key          The owner as the view knows it (its automation notice's), or none.
+void endStutter(ParamManagerForTimeline* paramManager, const std::optional<project::OwnerKey>& key = std::nullopt);
 
 /// @brief Ends the current song's stutter if @p core plays it, so no later chain at its address plays the tape. An
 /// owner calls it at the end of its destructor's body, while its chain still exists.

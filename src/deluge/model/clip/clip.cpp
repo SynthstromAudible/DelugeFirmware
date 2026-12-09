@@ -406,30 +406,28 @@ playingForwardNow:
 		}
 	}
 
-	// A sound-family instance's sets are its player's: one no switch has bound yet is bound now, where it stands
+	// The players this clip's sets play from. A sound-family instance's player no switch has bound yet is bound now,
+	// where it stands
+	deluge::players::OwnerPlayers players = output->playersFor(*this);
 	const bool soundFamily =
 	    output->type == OutputType::SYNTH || output->type == OutputType::KIT || output->type == OutputType::AUDIO;
-	if (soundFamily && deluge::players::playerOf(paramManager) == nullptr && output->getActiveClip() == this) {
+	if (soundFamily && players.instance == nullptr && output->getActiveClip() == this) {
 #if ALPHA_OR_BETA_VERSION
 		deluge::players::playerDemandBinds++;
 #endif
 		output->bindPlayer();
+		players = output->playersFor(*this);
 	}
-	// Stepped where there is automation to step, as a manager was: its own sets', or the player's
-	const bool automated = paramManager.mightContainAutomation();
-	deluge::players::Binding* const player = deluge::players::playerOf(paramManager);
-	if (automated || (player != nullptr && player->has_automation())) {
-		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-		    modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
-
-		if (didPingpong && automated) {
-			paramManager.notifyPingpongOccurred(modelStackWithThreeMainThings);
+	// Stepped where a player has automation to step
+	if (players.has_automation()) {
+		if (didPingpong) {
+			players.pingponged();
 		}
-
-		bool mayInterpolate = (output->type != OutputType::MIDI_OUT && output->type != OutputType::CV);
-		if (const std::optional<int32_t> next =
-		        deluge::players::stepParams(paramManager, *modelStackWithThreeMainThings, ticksSinceLast,
-		                                    currentlyPlayingReversed, didPingpong, mayInterpolate)) {
+		const ModelStackWithThreeMainThings& stepStack =
+		    *modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
+		const bool mayInterpolate = (output->type != OutputType::MIDI_OUT && output->type != OutputType::CV);
+		if (const std::optional<int32_t> next = players.advance(deluge::players::advanceAt(
+		        stepStack, ticksSinceLast, currentlyPlayingReversed, didPingpong, mayInterpolate))) {
 			playbackHandler.swungTicksTilNextEvent = std::min(playbackHandler.swungTicksTilNextEvent, *next);
 		}
 	}

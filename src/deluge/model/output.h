@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "processing/players/player_block.h"
 #include "processing/players/sound_player.h"
 
 #include "definitions_cxx.hpp"
@@ -360,7 +361,7 @@ public:
 		if (deluge::players::onRenderTier() && player != nullptr && player->plays(manager.manager())) {
 			return *player;
 		}
-		deluge::players::noteManagerRead();
+		deluge::players::noteManagerRead(deluge::players::ManagerReadSite::TrackFallback);
 		return manager;
 	}
 	/// @brief [render], or [interaction] with the render held off. The switch routine: bind the players to the sets
@@ -368,4 +369,6 @@ public:
 	///        automated lane seeks to where the clip stands, any other takes its base; overrides cleared), then the
 	///        switch work from the players (patching, the reverb).
 	virtual void bindPlayer() {}
+	/// @brief [render] The players @p clip's own sets play from now, each null where it plays another clip.
+	[[nodiscard]] virtual deluge::players::OwnerPlayers playersFor(Clip& clip) { return {}; }
 };

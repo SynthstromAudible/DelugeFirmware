@@ -415,8 +415,7 @@ void copyOverriddenLanes(Song& song) {
 					const std::optional<bridge::LaneTarget> lane = laneIn(owner, summary, paramId);
 					// The player's cursor, where one plays the lane: overrides are the executor's
 					if (lane
-					    && players::playingOverride(*summary.paramCollection, paramId)
-					           .value_or(false)) { // a set no player plays has no override (P5-4a2c2a)
+					    && players::playingOverride(*lane).value_or(false)) { // a set no player plays has no override
 						overridden.push_back({&summary, paramId});
 					}
 				});

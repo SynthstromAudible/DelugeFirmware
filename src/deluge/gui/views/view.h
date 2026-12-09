@@ -26,6 +26,7 @@
 #include "processing/audio_output.h"
 #include "storage/preset_acquisition.h"
 #include "ui/controls/knob_focus.h"
+#include "util/owner_key_cell.h"
 #include <atomic>
 #include <cstdint>
 #include <optional>
@@ -140,9 +141,11 @@ public:
 	[[nodiscard]] ModelStackWithThreeMainThings* knobOwnerStack(void* memory) const;
 	/// @brief [interaction] The clip (its take while the arrangement records it) or song the knobs are on, or null.
 	[[nodiscard]] TimelineCounter* knobTimelineCounter() const;
-	/// @brief [interaction] Take the knobs' param manager, which the render compares automation against, from the
-	///        focus now.
-	void refreshKnobParamManager();
+	/// @brief [interaction] Take the knobs' owner, which the render compares automation against, from the focus now.
+	void refreshKnobOwner();
+	/// @brief [render] or [interaction] The owner the knobs move, as the render compares an automation's against it;
+	///        none with no focus (or while it is being set).
+	[[nodiscard]] std::optional<deluge::project::OwnerKey> knobOwner() const { return knobOwner_.load(); }
 	/// @brief [interaction] Let go of the knobs if they are on @p clip, which is about to go.
 	void releaseKnobsIfOn(const Clip& clip);
 	/// @brief [interaction] Let go of the knobs if they are on @p song or anything it owns, which is about to go.
@@ -151,10 +154,11 @@ public:
 	///        expression params when a note is held.
 	void setModRegion(uint32_t pos = 0xFFFFFFFF, uint32_t length = 0,
 	                  std::optional<deluge::project::NoteRowAddress> row = std::nullopt);
-	/// @brief [audio] An automated value of @p paramManager's changed during playback. Only records it, for the UI
-	///        routine to arm the display and MIDI feedback timers (handleParamAutomationNotice()): no UI state is read
-	///        or written on the render tier (main #5362).
-	void notifyParamAutomationOccurred(ParamManager* paramManager, bool updateModLevels = true);
+	/// @brief [audio] An automated value of @p owner's changed during playback. Only records it, for the UI routine to
+	///        arm the display and MIDI feedback timers (handleParamAutomationNotice()): no UI state is read or written
+	///        on the render tier (main #5362). Counts for the knobs when they move @p owner, for the sound menu when it
+	///        edits @p owner.
+	void notifyParamAutomationOccurred(const deluge::project::OwnerKey& owner, bool updateModLevels = true);
 	/// @brief [interaction] Arms the automation display and MIDI feedback timers for the changes recorded since the
 	///        last call; a change to the sound menu's params counts only while the menu is still open.
 	void handleParamAutomationNotice();
@@ -312,7 +316,8 @@ public:
 
 	private:
 		bool watching_;
-		void const* before_[2]{};
+		const Song* songBefore_{};
+		std::optional<deluge::project::OwnerKey> ownerBefore_;
 	};
 #endif
 
@@ -326,8 +331,8 @@ private:
 	/// The song the compressor view was opened in, as an identity only: a new song starts out of it.
 	const Song* compSong_{};
 	bool knobsOnClipContext_{};
-	/// The param manager of the owner the knobs move, as an identity: the render compares an automation's against it.
-	std::atomic<const ParamManager*> knobParamManager_{};
+	/// The owner the knobs move: the render compares an automation's against it.
+	deluge::OwnerKeyCell knobOwner_;
 	static constexpr uint8_t kParamNoticeKnobs = 1;
 	static constexpr uint8_t kParamNoticeSoundMenu = 2;
 	static constexpr uint8_t kParamNoticeModLevels = 4;

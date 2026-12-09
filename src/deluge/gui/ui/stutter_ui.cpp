@@ -34,15 +34,17 @@ bool mayBegin() {
 	return isUIModeWithinRange(kStutterUIModes.data());
 }
 
-void began(ParamManagerForTimeline* paramManager) {
+void began(const std::optional<deluge::project::OwnerKey>& owner) {
 	// Really only for a quantized stutter, but a free one's redraw does no harm.
-	view.notifyParamAutomationOccurred(paramManager);
+	if (owner) {
+		view.notifyParamAutomationOccurred(*owner);
+	}
 	enterUIMode(UI_MODE_STUTTERING);
 }
 
-void ended(ParamManagerForTimeline* paramManager) {
-	if (paramManager != nullptr) {
-		view.notifyParamAutomationOccurred(paramManager);
+void ended(const std::optional<deluge::project::OwnerKey>& owner) {
+	if (owner) {
+		view.notifyParamAutomationOccurred(*owner);
 	}
 	exitUIMode(UI_MODE_STUTTERING);
 }

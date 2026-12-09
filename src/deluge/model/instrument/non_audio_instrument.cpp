@@ -57,9 +57,6 @@ void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSa
 		if (const std::optional<deluge::arp::Values> played = clip_player().arp_values()) {
 			activeInstrumentClip->arpSettings.values = *played;
 		}
-		else if (const ArpParamSet* arp = activeInstrumentClip->paramManager.getArpParamSet()) {
-			activeInstrumentClip->arpSettings.values = arp->values();
-		}
 
 		if (activeInstrumentClip->arpSettings.mode != ArpMode::OFF) {
 			uint32_t gateThreshold = activeInstrumentClip->arpSettings.values.unsigned_word(deluge::arp::param::kGate);

@@ -366,7 +366,7 @@ describe song_settings_edit("SetSetting", $ {
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		NoteRow* row = f.clip->getNoteRowForDrum(drum);
 		expect(row).not_().to_be_null();
-		deluge::edits::bendRangeFor(*f.clip, row->paramManager, BEND_RANGE_FINGER_LEVEL, 24);
+		deluge::edits::bendRangeFor(f.clip, row, row->paramManager, BEND_RANGE_FINGER_LEVEL, 24);
 		const auto address = deluge::bridge::noteRowAddressOf(*row, *f.clip, *f.song);
 		expect(recorded(*f.song, {SettingGroupId::NOTE_ROW, *address}, "bendRange")).to_equal(std::string{"24"});
 		expect(projected(*f.song, {SettingGroupId::NOTE_ROW, *address}, "bendRange")).to_equal(std::string{"24"});

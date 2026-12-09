@@ -25,7 +25,7 @@
 #include <string_view>
 
 /// @file
-/// @brief Prints a MIDI message, a USB-MIDI event packet and a decoded event in a failed CppSpec comparison, alone or
+/// @brief Prints a MIDI message and a USB-MIDI event packet in a failed CppSpec comparison, alone or
 ///        as container elements.
 ///
 /// CppSpec prints a value through `operator<<` when argument-dependent lookup finds one, and a type it cannot stream
@@ -114,14 +114,6 @@ inline std::ostream& operator<<(std::ostream& os, const Message& m) {
 inline std::ostream& operator<<(std::ostream& os, const UsbEventPacket& p) {
 	return os << std::format("{{header {:#04x}, status {:#04x}, data1 {:#04x}, data2 {:#04x}}}", p.header, p.status,
 	                         p.data1, p.data2);
-}
-
-/// @brief Prints a decoded event as its cable and its message, e.g. `{cable 1, message {kind NoteOn, …}}`.
-/// @param os The stream to print to.
-/// @param e The event.
-/// @return @p os.
-inline std::ostream& operator<<(std::ostream& os, const DecodedEvent& e) {
-	return os << "{cable " << int{e.cable} << ", message " << e.message << "}";
 }
 
 } // namespace deluge::midi

@@ -97,7 +97,6 @@ struct OracleOwner : public ParamCollection {
 	explicit OracleOwner(ParamCollectionSummary* s) : ParamCollection(sizeof(OracleOwner), s) {}
 	deluge::project::DocAutoParam* docParamForId(int32_t) override { return target; }
 	Error clone(ParamCollection*&, bool, int32_t) const override { return Error::NONE; }
-	void playbackHasEnded(ModelStackWithParamCollection*) override {}
 	void grabValuesFromPos(uint32_t, ModelStackWithParamCollection*) override {}
 	void generateRepeats(ModelStackWithParamCollection*, uint32_t, uint32_t, bool) override {}
 	void trimToLength(uint32_t, ModelStackWithParamCollection*, Action*, bool) override {}

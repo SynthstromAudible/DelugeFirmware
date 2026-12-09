@@ -130,16 +130,10 @@ void ClipPlayer::bind_block(Block& block, const BlockKind& kind, ParamCollection
 	block.row = row;
 	block.is_row = row != nullptr;
 	const Position at = positionOf(clip_, row);
-	if (ParamManagerForTimeline& manager = row != nullptr ? row->paramManager : clip_->paramManager;
-	    kind.keeps_manager_schedule) {
-		block.engine.take_schedule(at, manager.ticksTilNextEvent, manager.ticksSkipped);
-	}
-	else {
-		block.engine.reset(at);
-	}
+	block.engine.reset(at);
 	block.set().listen(&block, kind.kind);
 	block.set().bind(PublishedSource{collection}, keys, at, {});
-	if (kind.keeps_manager_schedule) {
+	if (kind.kind == SetKind::CCS) {
 		// The interpolating flag a MIDI collection's summary never set: the set's first tick by ticks follows a still
 		// flag, as the manager's did
 		block.set().mirror_interpolating(false);
@@ -282,8 +276,15 @@ void ClipPlayer::bind(InstrumentClip* clip) {
 	}
 	// New rows into free blocks, while there is room
 	forEachRowSet(*clip_, [&](NoteRow& row, ParamCollection& set, const BlockKind& kind) {
-		// No room: the rest stay on their managers until room is made (reserveExpressionRoom announces it)
-		if (block_of(set) != nullptr || rows_bound_ >= row_capacity()) {
+		if (block_of(set) != nullptr) {
+			return;
+		}
+		// No room: the rest stay on their managers until room is made (counted: the interaction tier makes room before
+		// a row can be bound)
+		if (rows_bound_ >= row_capacity()) {
+#ifdef DELUGE_HOST
+			playerRoomMisses++;
+#endif
 			return;
 		}
 		bind_block(*rows_[rows_bound_], kind, set, &row);
@@ -465,6 +466,72 @@ void ClipPlayer::sourceGone(const ParamCollection& collection) {
 	}
 }
 
+template <class Fn>
+void ClipPlayer::for_each_of(const NoteRow* row, Fn fn) {
+	if (row == nullptr) {
+		for (Block* block :
+		     {static_cast<Block*>(&ccs_), static_cast<Block*>(&mono_), static_cast<Block*>(&clip_arp_)}) {
+			if (block->set().bound()) {
+				fn(*block);
+			}
+		}
+		return;
+	}
+	repoint(); // the row each row block is in now, if rows moved since
+	// How many of the row's sets this player plays (its expression set, a MIDI or gate drum row's arp set): the scan
+	// stops once it has them, and a row with none costs nothing
+	auto& params = const_cast<NoteRow*>(row)->paramManager;
+	int32_t wanted = 0;
+	for (const ParamCollection* set : {static_cast<const ParamCollection*>(params.getExpressionParamSet()),
+	                                   static_cast<const ParamCollection*>(params.getArpParamSet())}) {
+		wanted += set != nullptr && set->binding() == this ? 1 : 0;
+	}
+	// From the last row's first block: rows tick in order and are bound in order, so the next row's blocks follow
+	const int32_t start = rows_bound_ > 0 ? row_hint_.load(std::memory_order_relaxed) % rows_bound_ : 0;
+	bool first = true;
+	for (int32_t n = 0; n < rows_bound_ && wanted > 0; n++) {
+		const int32_t i = (start + n) % rows_bound_;
+		Block& block = *rows_[i];
+		if (block.is_row && block.row == row && block.set().bound()) {
+			if (first) {
+				row_hint_.store(i, std::memory_order_relaxed); // the same row asked again starts here
+				first = false;
+			}
+			fn(block);
+			wanted--;
+		}
+	}
+}
+
+bool ClipPlayer::has_automation_of(const NoteRow* row) {
+	bool any = false;
+	for_each_of(row, [&](Block& block) {
+		PlayedSetCore* set = &block.set();
+		any = any || block.engine.has_automation(std::span<PlayedSetCore* const>{&set, 1});
+	});
+	return any;
+}
+
+void ClipPlayer::pingponged_of(const NoteRow* row) {
+	for_each_of(row, [](Block& block) {
+		block.set().reverse_interpolations();
+		block.set().schedule_now();
+		block.engine.schedule_now();
+	});
+}
+
+std::optional<int32_t> ClipPlayer::advance_of(const NoteRow* row, const Advance& advance) {
+	std::optional<int32_t> next;
+	for_each_of(row, [&](Block& block) {
+		PlayedSetCore* set = &block.set();
+		if (const std::optional<int32_t> ticks =
+		        block.engine.advance(advance, std::span<PlayedSetCore* const>{&set, 1})) {
+			next = std::min(next.value_or(*ticks), *ticks);
+		}
+	});
+	return next;
+}
+
 std::optional<int32_t> ClipPlayer::advance(const Advance& /*advance*/) {
 	return std::nullopt; // each set keeps its own schedule: advance_set steps it
 }
@@ -560,13 +627,34 @@ std::span<const int32_t> cc_keys(const ParamCollection& collection, std::span<in
 	return scratch.first(count);
 }
 
+/// The owner of @p clip's sets (@p row's, given one), as the view knows it: a kit row's drum or a melodic row in the
+/// clip, a synth's or kit's clip, a MIDI or CV clip itself. None for one with no id.
+std::optional<project::OwnerKey> ownerKeyOf(const InstrumentClip& clip, const NoteRow* row) {
+	const uint32_t clipId = clip.id();
+	if (row != nullptr) {
+		if (row->drum == nullptr) {
+			return project::OwnerKey{.owner = project::OwnerId::note_row(clipId, row->y())};
+		}
+		const std::optional<uint32_t> drum = row->drum->id();
+		return drum ? std::optional{project::OwnerKey{.owner = project::OwnerId::drum(*drum), .clip_id = clipId}}
+		            : std::nullopt;
+	}
+	if (clip.output != nullptr && (clip.output->type == OutputType::SYNTH || clip.output->type == OutputType::KIT)) {
+		const std::optional<uint32_t> output = clip.output->id();
+		return output
+		           ? std::optional{project::OwnerKey{.owner = project::OwnerId::instrument(*output), .clip_id = clipId}}
+		           : std::nullopt;
+	}
+	return project::OwnerKey{.owner = project::OwnerId::clip(clipId)};
+}
+
 /// A CC change is sent as the collection's notify sent it: through its instrument, while its output plays.
 void react_cc(ClipPlayer& player, NoteRow* /*row*/, int32_t key, int32_t old_value, int32_t new_value) {
 	InstrumentClip& clip = *player.clip();
 	if (currentSong != nullptr) {
 		ccReaction(*currentSong, *static_cast<MIDIInstrument*>(clip.output), key, old_value, new_value);
 	}
-	clip.paramManager.tellViewPlayedValueChanged();
+	modulation::tellViewPlayedValueChanged(ownerKeyOf(clip, nullptr));
 }
 
 constexpr std::array<int32_t, arp::kParamCount> kArpKeys = [] {
@@ -585,7 +673,7 @@ std::span<const int32_t> arp_keys(const ParamCollection& collection, std::span<i
 
 /// A clip's arp set is read each block by its arpeggiator: a change raises the view flag alone.
 void react_arp(ClipPlayer& player, NoteRow* row, int32_t /*key*/, int32_t /*old_value*/, int32_t /*new_value*/) {
-	(row != nullptr ? row->paramManager : player.clip()->paramManager).tellViewPlayedValueChanged();
+	modulation::tellViewPlayedValueChanged(ownerKeyOf(*player.clip(), row));
 }
 
 /// The receiver the set's manager told, as ExpressionParamSet::notifyParamModifiedInSomeWay does: the row's drum, or
@@ -593,16 +681,14 @@ void react_arp(ClipPlayer& player, NoteRow* row, int32_t /*key*/, int32_t /*old_
 void react_expression(ClipPlayer& player, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value) {
 	InstrumentClip& clip = *player.clip();
 	expressionReaction(clip, row, key, old_value, new_value);
-	(row != nullptr ? row->paramManager : clip.paramManager).tellViewPlayedValueChanged();
+	modulation::tellViewPlayedValueChanged(ownerKeyOf(clip, row));
 }
 } // namespace
 
-const BlockKind kMonoExpression{
-    .kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression, .keeps_manager_schedule = false};
-const BlockKind kRowExpression{
-    .kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression, .keeps_manager_schedule = false};
-const BlockKind kClipCCs{.kind = SetKind::CCS, .keys = &cc_keys, .react = &react_cc, .keeps_manager_schedule = true};
-const BlockKind kClipArp{.kind = SetKind::ARP, .keys = &arp_keys, .react = &react_arp, .keeps_manager_schedule = false};
-const BlockKind kRowArp{.kind = SetKind::ARP, .keys = &arp_keys, .react = &react_arp, .keeps_manager_schedule = false};
+const BlockKind kMonoExpression{.kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression};
+const BlockKind kRowExpression{.kind = SetKind::EXPRESSION, .keys = &expression_keys, .react = &react_expression};
+const BlockKind kClipCCs{.kind = SetKind::CCS, .keys = &cc_keys, .react = &react_cc};
+const BlockKind kClipArp{.kind = SetKind::ARP, .keys = &arp_keys, .react = &react_arp};
+const BlockKind kRowArp{.kind = SetKind::ARP, .keys = &arp_keys, .react = &react_arp};
 
 } // namespace deluge::players

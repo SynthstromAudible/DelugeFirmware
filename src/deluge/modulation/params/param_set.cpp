@@ -263,9 +263,6 @@ void ParamSet::readParam(Deserializer& reader, ParamCollectionSummary* summary, 
 	}
 }
 
-void ParamSet::playbackHasEnded(ModelStackWithParamCollection* modelStack) {
-}
-
 void ParamSet::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) {
 
 	FOR_EACH_FLAGGED_PARAM(modelStack->summary->whichParamsAreAutomated);

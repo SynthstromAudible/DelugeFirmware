@@ -29,9 +29,9 @@
 namespace deluge::edits {
 
 namespace {
-/// The value the lane plays now: its player's where one plays it, else its manager's.
-int32_t playingNow(const ModelStackWithAutoParam& stack) {
-	return players::shownValue(stack);
+/// The value @p lane plays now: its player's where one plays it, else its manager's.
+int32_t playingNow(const bridge::LaneTarget& lane) {
+	return players::shownValue(lane);
 }
 } // namespace
 
@@ -160,7 +160,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane, ModelSt
 		                            && stack->getTimelineCounter()->armedForRecording;
 		recordingActive = isPlaying && recordingArmed;
 
-		if (newValue_ != playingNow(*stack) && !recordingActive && (stack->doc()->nodes.empty() || !isPlaying)) {
+		if (newValue_ != playingNow(lane) && !recordingActive && (stack->doc()->nodes.empty() || !isPlaying)) {
 			actionLogger.recordUnautomatedParamChange(stack);
 		}
 	}
@@ -171,7 +171,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane, ModelSt
 	// lanes keep the in-line poke as the writer (it resolves via doc() with the relocate/engine-store fallback, so
 	// no lane is dropped).
 	if (scalarPath && !recordingActive && ctx.model.resolveParam(address_) != nullptr) {
-		const int32_t oldValue = playingNow(*stack);
+		const int32_t oldValue = playingNow(lane);
 		deluge::snapshot::ParamSnapshot::applyPatch(ctx.model, address_, newValue_, 0, 0, std::nullopt);
 		stack->autoParam->projectScalarFromStore(lane, oldValue, isPlaying);
 		deluge::modulation::postLaneCommand(
@@ -191,7 +191,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane, ModelSt
 		if (pos_ >= stack->getLoopLength()) {
 			return Error::NONE;
 		}
-		const int32_t oldValue = playingNow(*stack);
+		const int32_t oldValue = playingNow(lane);
 		const bool automatedBefore = stack->autoParam->isAutomated(*stack->doc());
 		Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 		if (action != nullptr) {

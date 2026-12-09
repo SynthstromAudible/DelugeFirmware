@@ -88,7 +88,6 @@ public:
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength) const override {
 		return Error::INSUFFICIENT_RAM;
 	}
-	void playbackHasEnded(ModelStackWithParamCollection* modelStack) override {}
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) override {}
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong) override {}

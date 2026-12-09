@@ -158,10 +158,8 @@ void PlaybackHandler::midiRoutine() {
 	// Check incoming USB MIDI
 	midiEngine.checkIncomingUsbMidi();
 
-	// Check incoming Serial MIDI
-	for (int32_t i = 0; i < 12 && midiEngine.checkIncomingSerialMidi(); i++) {
-		;
-	}
+	// Check incoming DIN MIDI
+	midiEngine.checkIncomingDinMidi();
 }
 
 // This function will be called repeatedly, at all times, to see if it's time to do a tick, and such
@@ -3253,12 +3251,6 @@ void PlaybackHandler::switchToSession() {
 		deluge::playback::MoveSection section{"PlaybackHandler::switchToSession"};
 		deluge::playback::notePositionWrite();
 		currentPlaybackMode = &session;
-
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithThreeMainThings* modelStack =
-		    currentSong->setupModelStackWithSongAsTimelineCounter(modelStackMemory);
-
-		currentSong->paramManager.expectNoFurtherTicks(modelStack);
 
 		session.setupPlayback();
 	}

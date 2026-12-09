@@ -53,6 +53,7 @@ deluge-bsp = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "
     "zero-init-below-image",
 ] }
 # The USB-MIDI and USB Audio Class 2.0 device classes.
+deluge_midi_wire = { path = "../../midi/wire" }
 usb-classes = { package = "deluge-usb-classes", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "d50b00d9ef4437b13e0ced897d7711760734d61e", features = [
     "device-audio",
     "device-midi",

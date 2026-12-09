@@ -64,24 +64,20 @@ uint8_t deluge_midi_port_count(void) DELUGE_NOEXCEPT;
 /// the port, not by separate ports. [task]
 DelugeMidiPort deluge_midi_usb_port(uint8_t controller, uint8_t device) DELUGE_NOEXCEPT;
 
-/// Read up to `max` received bytes from `port` into `dst`, filling `*arrival_ticks` with the capture
-/// stamp of the drained batch's arrival (see `deluge_audio_stamp_to_render_offset`), as
-/// deluge_midi_din_read_timed() does per byte. Every message in the batch shares that one stamp.
-/// Non-blocking; returns the number of bytes copied (0 if none available). USB-MIDI ports deliver
-/// whole 4-byte USB-MIDI 1.0 event packets exactly as received — every Code Index Number, SysEx
-/// included, cable number in the header's high nibble — so the count is a multiple of 4 and a packet
-/// is never split (with `max` < 4 nothing is read). Decode them with the deluge_midi protocol
-/// library. The BSP arms its own receive transfers — there is nothing to re-arm or poll at this
-/// boundary. [task]
-uint32_t deluge_midi_read_timed(DelugeMidiPort port, uint8_t* dst, uint32_t max,
-                                uint32_t* arrival_ticks) DELUGE_NOEXCEPT;
+/// A received UMP packet and its arrival stamp.
+typedef struct DelugeMidiUmp {
+	/// A whole UMP packet (type 0x1 system, 0x2 MIDI 1.0 voice or 0x3 SysEx7); unused words are 0. The group is the
+	/// USB-MIDI cable number; DIN is group 0.
+	uint32_t words[4];
+	/// The capture stamp of the input that completed it (see `deluge_audio_stamp_to_render_offset`).
+	uint32_t stamp;
+} DelugeMidiUmp;
 
-/// Read the next received DIN/serial MIDI byte together with its capture stamp.
-/// Returns true and fills `*byte` and `*arrival_stamp` when a byte was
-/// available; false (leaving the outputs untouched) when the RX buffer is
-/// empty. `*arrival_stamp` is the event's capture stamp; see
-/// `deluge_audio_stamp_to_render_offset`. Non-blocking. [task]
-bool deluge_midi_din_read_timed(uint8_t* byte, uint32_t* arrival_stamp) DELUGE_NOEXCEPT;
+/// Read up to `max` received packets from `port` into `dst`; returns how many. Non-blocking. The BSP decodes the
+/// port's bytes or USB-MIDI 1.0 packets as it reads: DIN reads at most 12 bytes per call, the app's per-routine
+/// count; USB reads every waiting packet whose packets fit, and one USB-MIDI packet can complete two UMP packets, so a
+/// USB read needs `max` of at least 2 (below that it reads nothing). Ports with nothing connected read 0. [task]
+uint32_t deluge_midi_read_ump(DelugeMidiPort port, DelugeMidiUmp* dst, uint32_t max) DELUGE_NOEXCEPT;
 
 /// Service the MIDI transport: pump all MIDI transport state machines,
 /// non-blocking — USB send/receive arming, enumeration polling, draining
@@ -122,6 +118,22 @@ typedef enum DelugeUsbHostEvent : uint8_t {
 /// polls for them, then decides what to display and localize. The USB stack
 /// does no UI/localization and never calls up into the app. [task]
 DelugeUsbHostEvent deluge_midi_poll_usb_host_event(void) DELUGE_NOEXCEPT;
+
+#ifdef DELUGE_HOST
+/// Host harness only: attach (true) or detach (false) a USB-MIDI peripheral connection. Detached, the default, the
+/// host has no USB-MIDI, as before; attached, port 1 reads as connected, takes the packets queued with
+/// deluge_host_usb_midi_in() and keeps what the app sends for deluge_host_usb_midi_out_take(). Either way the queued
+/// input and kept output are emptied. Defined only by the Rust BSP's `host_app` build. [task]
+void deluge_host_usb_midi_attach(bool attached) DELUGE_NOEXCEPT;
+
+/// Host harness only: queue `count` 4-byte USB-MIDI 1.0 event packets as one transfer on the attached connection.
+/// [task]
+void deluge_host_usb_midi_in(const uint8_t* packets, uint32_t count) DELUGE_NOEXCEPT;
+
+/// Host harness only: move up to `cap` bytes (whole packets) of what the app sent on the attached connection into
+/// `dst`, oldest first; returns how many. [task]
+uint32_t deluge_host_usb_midi_out_take(uint8_t* dst, uint32_t cap) DELUGE_NOEXCEPT;
+#endif
 
 #ifdef __cplusplus
 }
