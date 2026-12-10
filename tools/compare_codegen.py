@@ -74,23 +74,24 @@ symbols at two addresses of one image never share a key. Names at one address (f
 share a key: a reference to either is the same, so an alias set that regroups between the images still pairs.
 
 Data is compared too. Every sized symbol whose bytes a loaded, non-executable section holds (.rodata, .data, the SDRAM
-content, .sdram_init and .sdram_exidx, or an older image's deflated .sdram_init_pack), other than functions and local labels (`.str.N`, `.Lanon.…`, whose names do not
-last), is an object, keyed like functions (renames, aliases, twins); `.init_array` (and any `.fini_array`) is an object
-of its own, an ordered list of functions. Each 4-byte-aligned word that holds an address reads as what it points at: a
-symbol's start (`<f>+1` for a Thumb function), a place inside a named object (`<table>+offset`, a vtable's slots among
-them), the C string that starts there, or a Rust `&str`'s text (as long as the word after it says); any other word
-compares raw, as do the bytes around the aligned words. Two words match when what they read as matches, or, when neither
-reads as a symbol's start, a function or a string, when their raw values do: a value that only looks like an address (a
-sample, a character table) keeps its value while the object it would point into moves. What no sized symbol covers
-(string literals and Rust's format templates, panic locations, a Rust trait object's vtable, exception tables) is text
-that compare_strings compares, and words that shift with that text; there only the words that point at a symbol's start
-or a function are compared, each run of them keyed by the nearest named symbol before it and its ordinal there. So
-vtables, dispatch tables, pointer tables, `.init_array` and the function pointers of unnamed vtables are gated. Not
-compared: the other words of unsymbolled data (a trait vtable's size and alignment, a panic location's line and column),
-the unwind tables (.ARM.exidx, .sdram_exidx: offsets that follow the layout), and anything not loaded (.bss). A pointer
-into another object's interior that is retargeted to the place that now sits at its old address keeps its value, and so
-compares clean; a pointer to a symbol's start, a function or a string cannot. Data objects that differ, appear or go are
-reported as `data changed`, `data added` and `data removed`, and count toward the exit status.
+content, .sdram_init and .sdram_exidx, or an older image's deflated .sdram_init_pack), other than functions and local
+labels (`.str.N`, `.Lanon.…`, whose names do not last), is an object, keyed like functions (renames, aliases, twins);
+`.init_array` (and any `.fini_array`) is an object of its own, an ordered list of functions. Each 4-byte-aligned word
+that holds an address reads as what it points at: a symbol's start (`<f>+1` for a Thumb function), a place inside a
+named object (`<table>+offset`, a vtable's slots among them), the C string that starts there, or a Rust `&str`'s text
+(as long as the word after it says); any other word compares raw, as do the bytes around the aligned words. Two words
+match when what they read as matches, or, when neither reads as a symbol's start, a function or a string, when their raw
+values do: a value that only looks like an address (a sample, a character table) keeps its value while the object it
+would point into moves. What no sized symbol covers (string literals and Rust's format templates, panic locations, a
+Rust trait object's vtable, exception tables) is text that compare_strings compares, and words that shift with that
+text; there only the words that point at a symbol's start or a function are compared, each run of them keyed by the
+nearest named symbol before it and its ordinal there. So vtables, dispatch tables, pointer tables, `.init_array` and the
+function pointers of unnamed vtables are gated. Not compared: the other words of unsymbolled data (a trait vtable's size
+and alignment, a panic location's line and column), the unwind tables (.ARM.exidx, .sdram_exidx: offsets that follow the
+layout), and anything not loaded (.bss). A pointer into another object's interior that is retargeted to the place that
+now sits at its old address keeps its value, and so compares clean; a pointer to a symbol's start, a function or a
+string cannot. Data objects that differ, appear or go are reported as `data changed`, `data added` and `data removed`,
+and count toward the exit status.
 
 The linker folds identical functions into one body that several symbols name. Each such body is registered under every
 one of its names, so two images that print different names for one folded body compare alike while a function that

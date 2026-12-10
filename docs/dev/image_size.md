@@ -9,11 +9,14 @@ it leaves over becomes the internal heap. Measured on 2026-10-11 at `10e2f7133`.
 
 - **Section sizes:** `llvm-size -A -d build/RelWithDebInfo/deluge.elf`.
 - **Headroom:** the SRAM heap, `__sram_heap_end - __sram_heap_start` (`0x202EB000`, the RTT reserve, minus the start).
-  The heap starts where the image's boot-only tail does (see [Applied](#applied)), and rza1l-hal ASSERTs at link time
-  that it is not negative; `src/platform/device/linker/sdram_sections.x` ASSERTs that it is at least `__sram_heap_floor`
+  The heap starts at the image's boot-only tail, the C++ constructor list (see [Applied](#applied)), and rza1l-hal
+  ASSERTs at link time that it is not negative; `src/platform/device/linker/sdram_sections.x` ASSERTs that it is at least `__sram_heap_floor`
   (100 KiB). The heap fills at boot whatever its size (`alloc_fast` falls back to SDRAM), so the floor guards speed,
   not memory: 110,448 B at `6797876da`. The audit below predates that layout: there, the HAL started the heap at the image end rounded
   up to 64 KB, the image had to end at or below `0x202E0000`, and headroom was `0x202E0000 - __exidx_end`.
+- **The flash slot:** `build/<config>/deluge.uf2` holds the image the loader places: a DAPP v2 header and its segments,
+  SDRAM content deflated. Its `image_len` (header offset `0x10`) must fit the app slot, 2,883,584 B (`deluge-bsp`
+  `flash::SLOT_LEN`); `cargo deluge uf2` refuses one that does not. See [The flash slot budget](#the-flash-slot-budget).
 - **Attribution:** `llvm-nm -S --defined-only` for every sized symbol, then `llvm-symbolizer --no-inlines` on its
   address to find the source file. C++ is bucketed by source directory and Rust by crate (from the v0 mangling). Data
   symbols have no line info, so they are bucketed by name instead.
@@ -152,10 +155,8 @@ menu, measured on `RelWithDebInfo`:
 | `.ARM.extab` + `.ARM.exidx` | 130,192 B | 146,612 B |
 | `.sdram_init` (image: its pack) | 72,612 B (72,612 B) | 269,556 B (27,668 B in a 33,950 B reserve) |
 
-- The SDRAM content's load copy is deflated (`scripts/tasks/sdram_pack.py`, at staging) and inflated at boot
-  (`miniz_oxide`, no allocator, about 9 KB of SRAM text and tables). The inflate code stays in `.text`: in the reclaimed
-  tail, `--icf=safe` would fold other crates' identical functions onto its copies, and their callers would run heap
-  memory.
+- SDRAM content costs no SRAM: the loader places it before the app starts (see
+  [The flash slot budget](#the-flash-slot-budget)).
 - In `.sdram_init`: the scenes' menu node and cell tables (118,795 B, `deluge::ui::scenes::menu`, ASSERTed over 64 KB), the
   scenes' vtables, and the code under `src/deluge/gui/` (`libdeluge_app_gui.a`, the guest's `gui/ui/shell_*` among
   it). In `.sdram_bss`: `shellHostUI` (25.7 KB) and the scenes' statics (13 KB). The UI tier alone reads any of them.
@@ -163,12 +164,9 @@ menu, measured on `RelWithDebInfo`:
   [Placement by library](#placement-by-library)).
 - Deleting the legacy menu, measured on `RelWithDebInfo` from `c5b0f7e0d`: the SRAM heap 556,784 B -> 584,592 B
   (+27,808 B). By then the GUI's code ran from SDRAM, so most of what left was SDRAM content: `.sdram_init`
-  783,096 B -> 581,928 B (its pack 325,348 B -> 230,086 B, in a 273,034 B reserve), the SDRAM text 420,138 B ->
+  783,096 B -> 581,928 B, the SDRAM text 420,138 B ->
   289,610 B, and the vtable region 68,172 B -> 1,412 B, the scenes' alone. In SRAM: `.text` -3,332 B, `.rodata`
-  -6,872 B, `.ARM.extab` + `.ARM.exidx` -15,684 B, `.bss` -1,248 B, `.data` -704 B. The pack's reserve is where the
-  heap starts once the content is inflated, so the smaller reserve returns nothing to the heap.
-- Without the compression the image did not link: the load copy of the moved tables alone overflowed SRAM by
-  60,476 B.
+  -6,872 B, `.ARM.extab` + `.ARM.exidx` -15,684 B, `.bss` -1,248 B, `.data` -704 B.
 
 ## Placement waste
 
@@ -180,21 +178,31 @@ Read off the linker scripts and the image's symbols. The load-copy item is built
   not need it. Starting the heap at the unrounded image end returns 0–64 KB (41 KB at `10e2f7133`). It also moves the
   image ceiling from `0x202E0000` to the RTT reserve at `0x202EB000`. The `code_end` metadata can keep the rounded
   value.
-- **The `.sdram_init` load copy is compressed and returned to the heap.** `.sdram_init` is linked at its SDRAM address
-  only; the build's staging deflates it into `.sdram_init_pack`, reserved at the deflated size in the boot-only
-  tail after `.ARM.exidx`, and `__sram_heap_base` is the pack's start. The boot inflates it into SDRAM
-  (`boot_mem.rs`, `sdram_pack.rs`) before the app creates its heaps, so anything placed in SDRAM costs part of its
-  size in the image until the boot (code about half, the setting tables about a tenth), and nothing in steady state
-  (see [Applied](#applied)).
+- **SDRAM content is placed by the loader.** `.sdram_init` and `.sdram_exidx` load at their SDRAM addresses; the
+  app-loader decodes each segment of the DAPP image there, checks its CRC and cleans the caches before it branches
+  (deluge-sdk `deluge_loader::place`). Anything moved to SDRAM frees its SRAM bytes in full and costs flash-slot bytes,
+  deflated.
 - **SDRAM can run code.** The MMU maps it executable and write-back cached (section attribute `0x1DEE`, XN = 0). The
-  `PLACE_SDRAM_TEXT` "problems with execution from SDRAM" note in `board_config.h` dates from the legacy BSP. If the
-  boot copies text into SDRAM with the caches on, it must clean the D-cache and invalidate the I-cache afterwards.
-  Cold code (menus, browsers, song load/save) could move there. Code moved to SDRAM costs SRAM only between the
-  bootloader's copy and the boot's, so the move frees its steady-state bytes. Copying from memory-mapped SPI flash
-  (`0x18000000`, cached) at boot would take it out of the bootloader's copy entirely.
+  `PLACE_SDRAM_TEXT` "problems with execution from SDRAM" note in `board_config.h` dates from the legacy BSP. The
+  loader cleans the caches and invalidates the I-cache before the branch.
+  Cold code (menus, browsers, song load/save) could move there. Code moved to SDRAM costs no SRAM.
 - **Data that could move to SDRAM:** about 47 KB of `deluge_platform_device::channel` task pools and staging buffers (cold,
   not DMA targets; same treatment as `EFATFS_ARENA`), and the efatfs `HANDLES` table (10 KB of `.data`). Reverb's
   128 KB of delay lines is a bench question: random-access taps through the L2.
+
+## The flash slot budget
+
+The app slot holds the image the loader places (2,883,584 B). SRAM segments are stored raw where deflate does not
+shrink them; SDRAM segments are deflated. Measured on `feat/segmented-images` (RelWithDebInfo, both benches off):
+
+| | Before (pack) | After (placed) |
+|---|---:|---:|
+| SRAM heap | <Task 25 step 2: base heap> B | <Task 25 step 2: new heap> B |
+| Image stored in the slot | — | <Task 25 step 3: image_len> B |
+| Slot room left | — | <Task 25 step 3: slot_room> B |
+
+`cargo deluge uf2` fails a build whose image does not fit; the room left is the budget for SDRAM-resident growth
+(at about half its size, deflated) and SRAM-resident growth (at its size).
 
 ## The UI and immediate mode
 
@@ -271,10 +279,8 @@ steps 1 and 2 below except moving the sample-stream `REGISTRY`:
   the audio tier or an interrupt. They are 15,868 B, measured as +18,976 B of SRAM heap together with the row
   shrinks that followed (heap 306,208 → 325,184 B at `8e794a52b`). The script ASSERTs more than 8 KB of them in
   `.sdram_init`, so a rename that stops the pattern matching fails the link.
-- The image ends with its boot-only tail, which `__sram_heap_base` hands to the heap. rza1l-hal starts the heap at
-  that hook, or at the unrounded image end.
-  - This also fixed the `.bin`, which used to begin with the `.sdram_init` load copy instead of the vector table and
-    the bootloader header. A probe loading the ELF never noticed.
+- The image ends with its boot-only tail, the C++ constructor list, which `__sram_heap_base` hands to the heap.
+  rza1l-hal starts the heap at that hook, or at the unrounded image end.
 - `-Oz` on the cold C++ (`cmake/optimise_for_size.cmake`, device builds only).
 - The logger is installed only after `Board::new` turns the MMU on.
 - Rust `opt-level = "z"`, with the sample-streaming crates, the resource manager, both allocators, the HAL and the
@@ -307,7 +313,7 @@ and a sample pool; everything else runs or lives in SDRAM.
   (`libdeluge_app_gui.a`). A force-included `#pragma clang section` was tried and rejected: under ThinLTO it moves
   the prevailing copies of shared header inlines into SDRAM, and 45 hot paths then reached them.
 - **The check.** `tools/check_placement.py` runs in the build's staging. It walks direct calls (and lld's long-branch
-  thunks) from the boot's pre-inflate code, the audio and streaming tiers' tasks and every interrupt handler, and
+  thunks) from the boot's code before SDRAM is restarted, the audio and streaming tiers' tasks and every interrupt handler, and
   fails when one reaches SDRAM code. It cannot see an indirect call; for those it reports every SRAM vtable with an
   entry in SDRAM code, against an allowlist of UI-tier classes. Findings present when it landed are listed with their
   reasons under `[[known]]` in `tools/placement_roots.toml`, and that list only shrinks: an entry that matches nothing
@@ -316,16 +322,6 @@ and a sample pool; everything else runs or lives in SDRAM.
   card routine call it on their deadlines; it is back in SRAM. Three render paths still ask the legacy UI stack
   whether a screen is open (`getCurrentUI`, `getRootUI`, `samplePreviewUIOpen`): known findings to fix with state the
   render reads.
-- **The pack's reserve** is the pack's own size, which only a link can measure. The device link
-  (`scripts/tasks/device_link.py`, the linker cargo runs) links with a trial reserve, deflates the content that link
-  placed, and relinks with `--defsym=__sdram_init_pack_size=` the deflated size until the two agree. The content holds
-  no address past the pack, so one relink settles it; a second is allowed, and a size that still moves fails the link.
-  The trial is the last link's reserve, so an edit that leaves the packed size alone links once, and only the fixed
-  point is accepted, so the image does not depend on the trial. No slack is added: the reserve is the size measured on the
-  ELF the link hands back, and the staging packs with the same zlib and fails the build when the pack does not fit. A relink redoes
-  the Rust half's full-LTO codegen (about 3.5 s), which lld does not cache; the C++ half's ThinLTO modules come from a
-  cache the links share (`target/armv7a-deluge-eabihf/thinlto-cache`). The reserve is image room under the RTT
-  reserve, not runtime SRAM.
 
 Measured on the shipping image (both benches off), from `next` `09dabc8e3`:
 

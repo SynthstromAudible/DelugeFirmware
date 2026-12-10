@@ -4,8 +4,9 @@
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
 """Diffs the printable strings two device images load (.rodata, .data and the SDRAM content, .sdram_init and
-.sdram_exidx, or an older image's deflated .sdram_init_pack), after renaming paths and crates in the first image's strings. A string is a run of printable ASCII of
-at least six characters, or of at least three when a NUL byte ends it (a C string).
+.sdram_exidx, or an older image's deflated .sdram_init_pack), after renaming paths and crates in the first image's
+strings. A string is a run of printable ASCII of at least six characters, or of at least three when a NUL byte ends
+it (a C string).
 
 Data objects are no strings, however their bytes print: an SRAM address ends in `2X 20`, so a vtable, a type-info
 object, a table of pointers or a code literal pool reads as text, with a NUL after it as a C string, and its pointers
@@ -76,7 +77,8 @@ def section(objcopy: str, elf: str, name: str) -> bytes:
 
 
 def sdram(objcopy: str, elf: str) -> bytes:
-    """The SDRAM content the boot runs with: `.sdram_init` then `.sdram_exidx`, as an image that loads them carries them.
+    """The SDRAM content the boot runs with: `.sdram_init` then `.sdram_exidx`, as an image that loads them
+    carries them.
     An older image carries them deflated in `.sdram_init_pack` instead (two little-endian words, inflated size and
     deflated size, then the deflated bytes), and that is read when it is there.
 
