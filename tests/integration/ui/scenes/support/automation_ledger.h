@@ -1351,16 +1351,17 @@ inline bool ported(const LedgerCase& lc) {
 	return lc.task <= kPortedThrough && lc.awaits.empty();
 }
 
-/// @brief The ledger row the instrument clip's sidebar stands for while its mute and audition columns wait on the
-///        instrument clip lane's `ClipSidebar::rows`: masked in the instrument clip contexts.
+/// @brief The ledger row of the instrument clip's sidebar: its mute and audition columns, which the frozen frames of
+/// the
+///        scene's cases in the instrument clip contexts take from legacy's run, and which the scene draws unmasked.
 constexpr uint16_t kClipSidebarRow = 125;
 
 /// @brief The ledger row a CV clip's param editor screen stands for: `next`'s legacy draws it blank for an expression
 ///        lane the walk selected, where `main` draws the param's three lines (a01-automation-cv's walk snapshots).
 constexpr uint16_t kCvEditorScreenRow = 218;
 
-/// @brief What a case leaves out of the comparison: an instrument clip's sidebar columns, and a CV clip's screen while
-///        a param editor its select turn walked into is on it.
+/// @brief What a case leaves out of the comparison: a CV clip's screen while a param editor its select turn walked into
+///        is on it.
 inline diff::Mask mask_of(const LedgerCase& lc) {
 	diff::Mask mask = lc.c.mask;
 	// A walk that leaves the view leaves it for another root, legacy's on both sides, which that root's own specs
@@ -1375,18 +1376,25 @@ inline diff::Mask mask_of(const LedgerCase& lc) {
 		mask.oled_d_row = kCvEditorScreenRow;
 		mask.oled_when = " mode=p ";
 	}
-	// The arrangement's song: an undo from the arranger opens the view on its synth clip, as legacy and `main` do.
+	return mask;
+}
+
+/// @brief The instrument clip sidebar's pads in @p lc's frames: its mute and audition columns in an instrument clip
+///        context, and in the arrangement's song only while the view is on its synth clip (an undo from the arranger
+///        opens it there, as legacy and `main` do); none elsewhere.
+inline diff::Mask clip_sidebar_pads(const LedgerCase& lc) {
+	diff::Mask pads;
 	const bool arrangement = lc.song == K::ARRANGEMENT;
 	if ((bit(lc.song) & kInstrument) != 0 || lc.song == K::KIT_NO_ROW || arrangement) {
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
-			mask.mask_pad(kMute, y, kClipSidebarRow);
-			mask.mask_pad(kAudition, y, kClipSidebarRow);
+			pads.mask_pad(kMute, y, kClipSidebarRow);
+			pads.mask_pad(kAudition, y, kClipSidebarRow);
 		}
 		if (arrangement) {
-			mask.pads_when = " ctx=synth ";
+			pads.pads_when = " ctx=synth ";
 		}
 	}
-	return mask;
+	return pads;
 }
 
 /// @brief A case's name for one run: stopped or playing.
@@ -1431,20 +1439,21 @@ struct FrozenReference {
 /// @brief The upstream `main` the emulator snapshots that decide a case were recorded on.
 inline constexpr std::string_view kMainImage = "main b6d9dafcd";
 
-/// @brief Whether @p lc's comparison leaves out the instrument clip's sidebar columns (`kClipSidebarRow`).
-inline bool masks_clip_sidebar(const LedgerCase& lc) {
-	return mask_of(lc).pads_d_row == kClipSidebarRow;
+/// @brief Whether @p lc's frames show the instrument clip's sidebar columns (`kClipSidebarRow`).
+inline bool shows_clip_sidebar(const LedgerCase& lc) {
+	return clip_sidebar_pads(lc).pads.any();
 }
 
-/// @brief Where @p lc's frozen frames come from: the scene's where `main` decides the case, or where the scene draws a
-///        CV clip's walked param editor as `main` does and legacy draws it blank, with legacy's sidebar columns where
-///        the case masks them; legacy's otherwise.
+/// @brief Where @p lc's frozen frames come from: the scene's where `main` decides the case, sidebar and all (`next`'s
+///        legacy draws an audition held through the velocity fold pressed, where `main` and the scene keep the note
+///        editor's blink); the scene's where it draws a CV clip's walked param editor as `main` does and legacy draws
+///        it blank, with legacy's sidebar columns where the case shows them; legacy's otherwise.
 inline FrozenReference frozen_reference(const LedgerCase& lc) {
 	const FrozenFrom scene = lc.task == kRootViewTask ? FrozenFrom::RootView : FrozenFrom::Scene;
 	FrozenReference ref;
 	if (lc.main_decides()) {
-		ref = {.from = scene,
-		       .evidence = std::format("emulator {} on {}, to confirm at the flip", lc.emulator, kMainImage)};
+		return {.from = scene,
+		        .evidence = std::format("emulator {} on {}, to confirm at the flip", lc.emulator, kMainImage)};
 	}
 	else if (mask_of(lc).oled_d_row == kCvEditorScreenRow) {
 		ref = {.from = scene,
@@ -1458,18 +1467,18 @@ inline FrozenReference frozen_reference(const LedgerCase& lc) {
 		}
 		return ref;
 	}
-	if (masks_clip_sidebar(lc)) {
+	if (shows_clip_sidebar(lc)) {
 		ref.sidebar_from_legacy = true;
 		ref.evidence += std::format("; sidebar from legacy (row {})", kClipSidebarRow);
 	}
 	return ref;
 }
 
-/// @brief @p scene's frames with legacy's sidebar columns from @p legacy, in each frame @p lc's sidebar mask applies
-///        to (the frame's model holding the mask's `pads_when`, when it has one).
+/// @brief @p scene's frames with legacy's sidebar columns from @p legacy, in each frame showing @p lc's
+///        `clip_sidebar_pads` (the frame's model holding their `pads_when`, when they have one).
 inline std::vector<diff::Frame> with_legacy_sidebar(const LedgerCase& lc, std::vector<diff::Frame> scene,
                                                     const std::vector<diff::Frame>& legacy) {
-	const diff::Mask mask = mask_of(lc);
+	const diff::Mask mask = clip_sidebar_pads(lc);
 	for (size_t i = 0; i < std::min(scene.size(), legacy.size()); ++i) {
 		if (!mask.pads_when.empty() && scene[i].model.find(mask.pads_when) == std::string::npos) {
 			continue;
@@ -1486,7 +1495,7 @@ inline std::vector<diff::Frame> with_legacy_sidebar(const LedgerCase& lc, std::v
 }
 
 /// @brief What a case leaves out of its comparison with its frozen frames: `mask_of`'s, less the CV screen where the
-///        frozen frames are the scene's own. The sidebar's mask stays: the scene draws no instrument clip sidebar yet.
+///        frozen frames are the scene's own.
 inline diff::Mask frozen_mask(const LedgerCase& lc) {
 	diff::Mask mask = mask_of(lc);
 	if (frozen_reference(lc).from != FrozenFrom::Legacy && mask.oled_d_row == kCvEditorScreenRow) {
@@ -1497,19 +1506,9 @@ inline diff::Mask frozen_mask(const LedgerCase& lc) {
 }
 
 /// @brief What legacy's live frames leave out against a case's frozen frames: nothing where they are legacy's, and
-///        where they are the scene's, `mask_of`'s less the sidebar columns they took from legacy.
+///        `mask_of`'s where they are the scene's.
 inline diff::Mask legacy_check_mask(const LedgerCase& lc) {
-	const FrozenReference ref = frozen_reference(lc);
-	if (ref.from == FrozenFrom::Legacy) {
-		return {};
-	}
-	diff::Mask mask = mask_of(lc);
-	if (ref.sidebar_from_legacy) {
-		mask.pads.reset();
-		mask.pads_d_row = 0;
-		mask.pads_when = {};
-	}
-	return mask;
+	return frozen_reference(lc).from == FrozenFrom::Legacy ? diff::Mask{} : mask_of(lc);
 }
 
 /// @brief `kReferenceFile`'s text for @p cases: a line a run, `<file><TAB><side><TAB><evidence>`, the side `legacy`,

@@ -118,6 +118,7 @@ struct FakeClipFacts final : ClipFacts {
 	std::pair<int64_t, int64_t> samples{0, 0};     ///< what `audio_clip_samples` answers for a clip in `audio_clips`
 	std::optional<IsomorphicKeyboard> keyboard;    ///< what `isomorphic_keyboard` answers
 	std::optional<ClipNavigation> navigation;      ///< what `clip_navigation` answers
+	std::map<uint32_t, ClipSidebarFact> sidebars;  ///< what `clip_sidebar` answers, by clip id
 	[[nodiscard]] std::optional<AudioClipFact> audio_clip(project::ClipAddress clip) const override;
 	[[nodiscard]] bool clip_playing(project::ClipAddress clip) const override;
 	[[nodiscard]] int32_t clip_live_pos(project::ClipAddress clip) const override;
@@ -127,6 +128,7 @@ struct FakeClipFacts final : ClipFacts {
 	                                                             int32_t zoom) const override;
 	[[nodiscard]] std::optional<IsomorphicKeyboard> isomorphic_keyboard() const override { return keyboard; }
 	[[nodiscard]] std::optional<ClipNavigation> clip_navigation() const override { return navigation; }
+	[[nodiscard]] std::optional<ClipSidebarFact> clip_sidebar(project::ClipAddress clip) const override;
 };
 
 /// @brief TrackFacts a spec sets directly.

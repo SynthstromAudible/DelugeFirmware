@@ -8,6 +8,9 @@
 #include "ui/gfx/grid/palette.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/services/clip_sidebar_rows.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "ui/views/grid/blink.h"
 #include "ui/widgets/grid/param_shortcut_overview.h"
 #include "ui/widgets/grid/shortcut_blink.h"
@@ -26,6 +29,9 @@ using bind::ParamSource;
 /// @brief The blink frequency legacy's `blinkShortcuts` sets a param's shortcut up with: the pad flashes on a cycle
 ///        whose second and fourth bits are clear.
 constexpr uint8_t kParamBlinkFrequency = 10;
+
+/// @brief How long the note editor's selected row stays on or off as it blinks (legacy's `NOTE_ROW_BLINK` timer).
+constexpr uint32_t kRowBlinkMs = 180;
 
 /// @brief A track row's status pad: green while it plays, the muted colour while muted, blue soloing (the others dulled
 ///        then); armed in the arming view, bright red when it would begin recording into the arrangement, else dull.
@@ -165,9 +171,21 @@ views::grid::TrackSidebar AutomationScene::present_tracks() const {
 	return d;
 }
 
+views::grid::ClipSidebar AutomationScene::present_clip_sidebar() const {
+	const bind::ClipFacts* clips = ports_ != nullptr ? ports_->clips : nullptr;
+	const services::NoteEditSession* s = session();
+	if (!context_.clip || clips == nullptr || s == nullptr) {
+		return views::grid::ClipSidebar{.macros = false, .cells = {}, .rows = std::nullopt};
+	}
+	// An audio clip has no rows: both columns stay black.
+	const std::optional<bind::ClipSidebarFact> fact = clips->clip_sidebar(*context_.clip);
+	return fact ? services::clip_sidebar_of(*fact, *s, in_note_editor(), row_blink_ && row_blink_->on,
+	                                        learn_ != nullptr && learn_->flash_on())
+	            : views::grid::ClipSidebar{.macros = false, .cells = {}, .rows = std::nullopt};
+}
+
 views::grid::AutomationGrid AutomationScene::present_grid() const {
-	views::grid::AutomationGrid d{.body = views::grid::AutomationGrid::Overview{},
-	                              .sidebar = views::grid::ClipSidebar{.macros = false, .cells = {}}};
+	views::grid::AutomationGrid d{.body = views::grid::AutomationGrid::Overview{}, .sidebar = present_clip_sidebar()};
 	if (mode() == Mode::Param) {
 		d.body = present_editor();
 	}
@@ -186,8 +204,24 @@ views::grid::AutomationGrid AutomationScene::present_grid() const {
 	return d;
 }
 
+void AutomationScene::blink_selected_row(widgets::grid::GridFrame& frame) {
+	if (!in_note_editor()) {
+		row_blink_.reset();
+		return;
+	}
+	const uint32_t now = frame.now_ms();
+	if (!row_blink_) {
+		row_blink_ = RowBlink{.since_ms = now, .on = true};
+	}
+	else if (now - row_blink_->since_ms >= kRowBlinkMs) {
+		row_blink_ = RowBlink{.since_ms = now, .on = !row_blink_->on};
+	}
+	frame.grid_gate().request_repaint_after(kRowBlinkMs - (now - row_blink_->since_ms), now);
+}
+
 void AutomationScene::render_grid(widgets::grid::GridFrame& frame) {
 	refresh();
+	blink_selected_row(frame);
 	views::grid::automation(frame, present_grid());
 
 	// The toggles' shortcuts, as legacy's `blinkShortcuts`: interpolation's while it is on, outside the note editor;

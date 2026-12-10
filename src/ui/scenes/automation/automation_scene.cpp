@@ -86,6 +86,7 @@ void AutomationScene::reset() {
 	timeline_.delay_zoom_until_ms = 0;
 	restart_blink();
 	stop_toggle_blinks();
+	row_blink_.reset();
 	pending_entry_.reset();
 	resume_from_ = bind::AutomationEntry::From::CLIP;
 	probability_popup_until_ms_.reset();
@@ -131,6 +132,7 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 	                                        project::device_path::kAutomationInterpolate);
 	pad_selection_mode_ = false;
 	editor_ = Overview{};
+	row_blink_.reset();
 	restart_blink();
 	stop_toggle_blinks();
 	seen_drum_.reset();
@@ -151,6 +153,7 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 			ports_->automation_selection->select_note_velocity(
 			    context_.owner, entry.velocity_shortcut.value_or(bind::ShortcutPad{.x = 15, .y = 1}));
 			editor_ = NoteEditor{};
+			row_blink_.reset();
 		}
 		break;
 	}
@@ -194,6 +197,7 @@ void AutomationScene::refresh() {
 	const bool notes = remembers_note_editor();
 	if (notes && std::holds_alternative<Overview>(editor_)) {
 		editor_ = NoteEditor{};
+		row_blink_.reset();
 		restart_blink();
 	}
 	else if (!notes && std::holds_alternative<NoteEditor>(editor_)) {
@@ -399,6 +403,8 @@ bool AutomationScene::idle() const {
 }
 
 void AutomationScene::on_resume() {
+	// Back over the view, the note editor's row blinks afresh, on.
+	row_blink_.reset();
 	refresh();
 	make_selected_row();
 }

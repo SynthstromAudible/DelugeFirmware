@@ -426,9 +426,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		const std::vector<diff::Frame> got = run(scene);
 		expect(got.size()).to_equal(was.size());
 		for (size_t i = 0; i < std::min(was.size(), got.size()); ++i) {
-			// The instrument clip's sidebar, as every synth case masks it.
-			const std::string_view field =
-			    diff::first_difference(was[i], got[i], mask_of(LedgerCase{.song = K::SYNTH}));
+			const std::string_view field = diff::first_difference(was[i], got[i], {});
 			expect(std::string{field}).to_equal(std::string{}, std::format("frame {}: {}", i, got[i].model));
 		}
 		expect(got[1].model).to_contain(std::string{" mode=p "});

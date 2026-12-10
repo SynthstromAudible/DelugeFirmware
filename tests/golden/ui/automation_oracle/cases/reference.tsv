@@ -24,7 +24,7 @@ overview_refused_global_arrangement_(stopped).txt	legacy	-
 expression_shortcut_synth_(stopped).txt	legacy	-
 expression_shortcut_kit_row_(stopped).txt	legacy	-
 expression_shortcut_midi_(stopped).txt	legacy	-
-expression_shortcut_cv_(stopped).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+expression_shortcut_cv_(stopped).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd, to confirm at the flip
 overview_audition_synth_(stopped).txt	legacy	-
 overview_audition_kit_row_(stopped).txt	legacy	-
 overview_audition_kit_entire_(stopped).txt	legacy	-
@@ -542,30 +542,30 @@ menu_view_timer_puts_the_rings_back_(stopped).txt	legacy	ledger row 300, fixed; 
 knob_write_in_note_editor_over_held_note_steps_(stopped).txt	legacy	ledger row 300, fixed; legacy's frames carry it
 single_pad_write_undoes_in_one_step_(stopped).txt	legacy	ledger row 301, fixed; legacy's frames carry it
 range_release_then_knob_leaves_no_stale_end_(stopped).txt	legacy	ledger row 302, fixed; legacy's frames carry it
-note_ramp_(stopped).txt	scene	emulator a01-automation-notes:ramp on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-note_midpoint_stale_default_(stopped).txt	scene	emulator a01-automation-notes:midpoint on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-note_blurred_adjust_(stopped).txt	scene	emulator a01-automation-notes on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-note_square_highest_velocity_(stopped).txt	scene	emulator a01-automation-notes:editor on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_toggle_synth_(stopped).txt	scene	emulator a01-automation-fold:synth_folded on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_toggle_with_audition_(stopped).txt	scene	emulator a01-automation-fold:synth_toggled on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_fine_tune_(stopped).txt	scene	emulator a01-automation-fold:synth_fold_fine on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_entry_kit_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_kit_folded on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_step_press_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_scale_held on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_cross_row_scale_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_scale_row1_value on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_empty_column_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_empty_column on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_column_midpoint_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_held on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_two_pads_one_column_fine_tune_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_fine on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_toggle_kit_audition_held_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_toggle_audition_held on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_ramp_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_held on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_unfold_in_editor_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_kit_unfolded on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_ramp_rounding_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_step7 on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-cv_first_expression_press_selects_lane_(stopped).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-cv_lane_range_value_line_(stopped).txt	scene	emulator a01-automation-cv:lane0_range on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-cv_select_push_opens_cv_menu_(stopped).txt	scene	emulator a01-automation-cv:menu on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-cleared_lane_draws_nothing_(stopped).txt	scene	emulator a01-automation-synth:cleared on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-kit_entire_unautomated_param_bars_(stopped).txt	scene	emulator a01-automation-kit-entire:entire_res on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-arrangement_cross_screen_led_(stopped).txt	scene	emulator a01-automation-arrangement:cleared on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-note_editor_title_and_leds_(stopped).txt	scene	emulator sm31-automation-note-editor:note_editor on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+note_ramp_(stopped).txt	scene	emulator a01-automation-notes:ramp on main b6d9dafcd, to confirm at the flip
+note_midpoint_stale_default_(stopped).txt	scene	emulator a01-automation-notes:midpoint on main b6d9dafcd, to confirm at the flip
+note_blurred_adjust_(stopped).txt	scene	emulator a01-automation-notes on main b6d9dafcd, to confirm at the flip
+note_square_highest_velocity_(stopped).txt	scene	emulator a01-automation-notes:editor on main b6d9dafcd, to confirm at the flip
+fold_toggle_synth_(stopped).txt	scene	emulator a01-automation-fold:synth_folded on main b6d9dafcd, to confirm at the flip
+fold_toggle_with_audition_(stopped).txt	scene	emulator a01-automation-fold:synth_toggled on main b6d9dafcd, to confirm at the flip
+fold_fine_tune_(stopped).txt	scene	emulator a01-automation-fold:synth_fold_fine on main b6d9dafcd, to confirm at the flip
+fold_entry_kit_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_kit_folded on main b6d9dafcd, to confirm at the flip
+fold_step_press_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_scale_held on main b6d9dafcd, to confirm at the flip
+fold_cross_row_scale_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_scale_row1_value on main b6d9dafcd, to confirm at the flip
+fold_empty_column_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_empty_column on main b6d9dafcd, to confirm at the flip
+fold_column_midpoint_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_held on main b6d9dafcd, to confirm at the flip
+fold_two_pads_one_column_fine_tune_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_fine on main b6d9dafcd, to confirm at the flip
+fold_toggle_kit_audition_held_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_toggle_audition_held on main b6d9dafcd, to confirm at the flip
+fold_ramp_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_held on main b6d9dafcd, to confirm at the flip
+fold_unfold_in_editor_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_kit_unfolded on main b6d9dafcd, to confirm at the flip
+fold_ramp_rounding_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_step7 on main b6d9dafcd, to confirm at the flip
+cv_first_expression_press_selects_lane_(stopped).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd, to confirm at the flip
+cv_lane_range_value_line_(stopped).txt	scene	emulator a01-automation-cv:lane0_range on main b6d9dafcd, to confirm at the flip
+cv_select_push_opens_cv_menu_(stopped).txt	scene	emulator a01-automation-cv:menu on main b6d9dafcd, to confirm at the flip
+cleared_lane_draws_nothing_(stopped).txt	scene	emulator a01-automation-synth:cleared on main b6d9dafcd, to confirm at the flip
+kit_entire_unautomated_param_bars_(stopped).txt	scene	emulator a01-automation-kit-entire:entire_res on main b6d9dafcd, to confirm at the flip
+arrangement_cross_screen_led_(stopped).txt	scene	emulator a01-automation-arrangement:cleared on main b6d9dafcd, to confirm at the flip
+note_editor_title_and_leds_(stopped).txt	scene	emulator sm31-automation-note-editor:note_editor on main b6d9dafcd, to confirm at the flip
 audio_first_windows_(stopped).txt	scene	emulator a01-automation-audio:song on main b6d9dafcd, to confirm at the flip
 walk_synth_seed_1_(stopped).txt	legacy	-
 walk_kit_row_seed_2_(stopped).txt	legacy	-
@@ -601,7 +601,7 @@ overview_refused_global_arrangement_(playing).txt	legacy	-
 expression_shortcut_synth_(playing).txt	legacy	-
 expression_shortcut_kit_row_(playing).txt	legacy	-
 expression_shortcut_midi_(playing).txt	legacy	-
-expression_shortcut_cv_(playing).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+expression_shortcut_cv_(playing).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd, to confirm at the flip
 overview_audition_synth_(playing).txt	legacy	-
 overview_audition_kit_row_(playing).txt	legacy	-
 overview_audition_kit_entire_(playing).txt	legacy	-
@@ -1119,30 +1119,30 @@ menu_view_timer_puts_the_rings_back_(playing).txt	legacy	ledger row 300, fixed; 
 knob_write_in_note_editor_over_held_note_steps_(playing).txt	legacy	ledger row 300, fixed; legacy's frames carry it
 single_pad_write_undoes_in_one_step_(playing).txt	legacy	ledger row 301, fixed; legacy's frames carry it
 range_release_then_knob_leaves_no_stale_end_(playing).txt	legacy	ledger row 302, fixed; legacy's frames carry it
-note_ramp_(playing).txt	scene	emulator a01-automation-notes:ramp on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-note_midpoint_stale_default_(playing).txt	scene	emulator a01-automation-notes:midpoint on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-note_blurred_adjust_(playing).txt	scene	emulator a01-automation-notes on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-note_square_highest_velocity_(playing).txt	scene	emulator a01-automation-notes:editor on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_toggle_synth_(playing).txt	scene	emulator a01-automation-fold:synth_folded on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_toggle_with_audition_(playing).txt	scene	emulator a01-automation-fold:synth_toggled on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_fine_tune_(playing).txt	scene	emulator a01-automation-fold:synth_fold_fine on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_entry_kit_(playing).txt	scene	emulator a01-automation-kit-entire:fold_kit_folded on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_step_press_(playing).txt	scene	emulator a01-automation-kit-entire:fold_scale_held on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_cross_row_scale_(playing).txt	scene	emulator a01-automation-kit-entire:fold_scale_row1_value on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_empty_column_(playing).txt	scene	emulator a01-automation-kit-entire:fold_empty_column on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_column_midpoint_(playing).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_held on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_two_pads_one_column_fine_tune_(playing).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_fine on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_toggle_kit_audition_held_(playing).txt	scene	emulator a01-automation-kit-entire:fold_toggle_audition_held on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_ramp_(playing).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_held on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_unfold_in_editor_(playing).txt	scene	emulator a01-automation-kit-entire:fold_kit_unfolded on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-fold_ramp_rounding_(playing).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_step7 on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-cv_first_expression_press_selects_lane_(playing).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-cv_lane_range_value_line_(playing).txt	scene	emulator a01-automation-cv:lane0_range on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-cv_select_push_opens_cv_menu_(playing).txt	scene	emulator a01-automation-cv:menu on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-cleared_lane_draws_nothing_(playing).txt	scene	emulator a01-automation-synth:cleared on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-kit_entire_unautomated_param_bars_(playing).txt	scene	emulator a01-automation-kit-entire:entire_res on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-arrangement_cross_screen_led_(playing).txt	scene	emulator a01-automation-arrangement:cleared on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
-note_editor_title_and_leds_(playing).txt	scene	emulator sm31-automation-note-editor:note_editor on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+note_ramp_(playing).txt	scene	emulator a01-automation-notes:ramp on main b6d9dafcd, to confirm at the flip
+note_midpoint_stale_default_(playing).txt	scene	emulator a01-automation-notes:midpoint on main b6d9dafcd, to confirm at the flip
+note_blurred_adjust_(playing).txt	scene	emulator a01-automation-notes on main b6d9dafcd, to confirm at the flip
+note_square_highest_velocity_(playing).txt	scene	emulator a01-automation-notes:editor on main b6d9dafcd, to confirm at the flip
+fold_toggle_synth_(playing).txt	scene	emulator a01-automation-fold:synth_folded on main b6d9dafcd, to confirm at the flip
+fold_toggle_with_audition_(playing).txt	scene	emulator a01-automation-fold:synth_toggled on main b6d9dafcd, to confirm at the flip
+fold_fine_tune_(playing).txt	scene	emulator a01-automation-fold:synth_fold_fine on main b6d9dafcd, to confirm at the flip
+fold_entry_kit_(playing).txt	scene	emulator a01-automation-kit-entire:fold_kit_folded on main b6d9dafcd, to confirm at the flip
+fold_step_press_(playing).txt	scene	emulator a01-automation-kit-entire:fold_scale_held on main b6d9dafcd, to confirm at the flip
+fold_cross_row_scale_(playing).txt	scene	emulator a01-automation-kit-entire:fold_scale_row1_value on main b6d9dafcd, to confirm at the flip
+fold_empty_column_(playing).txt	scene	emulator a01-automation-kit-entire:fold_empty_column on main b6d9dafcd, to confirm at the flip
+fold_column_midpoint_(playing).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_held on main b6d9dafcd, to confirm at the flip
+fold_two_pads_one_column_fine_tune_(playing).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_fine on main b6d9dafcd, to confirm at the flip
+fold_toggle_kit_audition_held_(playing).txt	scene	emulator a01-automation-kit-entire:fold_toggle_audition_held on main b6d9dafcd, to confirm at the flip
+fold_ramp_(playing).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_held on main b6d9dafcd, to confirm at the flip
+fold_unfold_in_editor_(playing).txt	scene	emulator a01-automation-kit-entire:fold_kit_unfolded on main b6d9dafcd, to confirm at the flip
+fold_ramp_rounding_(playing).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_step7 on main b6d9dafcd, to confirm at the flip
+cv_first_expression_press_selects_lane_(playing).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd, to confirm at the flip
+cv_lane_range_value_line_(playing).txt	scene	emulator a01-automation-cv:lane0_range on main b6d9dafcd, to confirm at the flip
+cv_select_push_opens_cv_menu_(playing).txt	scene	emulator a01-automation-cv:menu on main b6d9dafcd, to confirm at the flip
+cleared_lane_draws_nothing_(playing).txt	scene	emulator a01-automation-synth:cleared on main b6d9dafcd, to confirm at the flip
+kit_entire_unautomated_param_bars_(playing).txt	scene	emulator a01-automation-kit-entire:entire_res on main b6d9dafcd, to confirm at the flip
+arrangement_cross_screen_led_(playing).txt	scene	emulator a01-automation-arrangement:cleared on main b6d9dafcd, to confirm at the flip
+note_editor_title_and_leds_(playing).txt	scene	emulator sm31-automation-note-editor:note_editor on main b6d9dafcd, to confirm at the flip
 audio_first_windows_(playing).txt	scene	emulator a01-automation-audio:song on main b6d9dafcd, to confirm at the flip
 walk_synth_seed_1_(playing).txt	legacy	-
 walk_kit_row_seed_2_(playing).txt	legacy	-

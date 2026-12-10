@@ -57,6 +57,7 @@
 #include "processing/sound/source_resources.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
@@ -561,6 +562,8 @@ void wireShellGuestServices() {
 	// The same for the arranger, which offers its audition pads to learn.
 	deluge::ui::scenes::arranger::arranger_scene().set_learn(&services.learn);
 	deluge::ui::scenes::arranger::arranger_scene().set_controls(&services.controls);
+	// The automation view's clip sidebar flashes its learnable pads with MIDI learn.
+	deluge::ui::scenes::automation::automation_scene().set_learn(&services.learn);
 
 	// Installs the services into the guest's `Shell`. Safe over a live set:
 	// it re-seats `services_`, the `Router`'s copy and the deduplicated tick list together, so a

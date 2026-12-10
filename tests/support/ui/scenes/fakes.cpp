@@ -81,6 +81,11 @@ std::pair<int64_t, int64_t> FakeClipFacts::audio_clip_samples(project::ClipAddre
 	return audio_clips.contains(clip.clip_id) ? samples : std::pair<int64_t, int64_t>{0, 0};
 }
 
+std::optional<ClipSidebarFact> FakeClipFacts::clip_sidebar(project::ClipAddress clip) const {
+	const auto found = sidebars.find(clip.clip_id);
+	return found != sidebars.end() ? std::optional{found->second} : std::nullopt;
+}
+
 uint32_t FakeTrackFacts::chain_key(project::ChainAddress chain) {
 	return chain.kind == project::ChainAddress::Kind::SONG ? UINT32_MAX : chain.id;
 }

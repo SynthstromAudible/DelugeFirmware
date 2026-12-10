@@ -941,6 +941,7 @@ public:
 		services_->song = currentSong;
 		services_->mod_target = arrangement ? static_cast<TimelineCounter*>(currentSong) : current;
 		services_->installer()(shell_);
+		scene().set_learn(&*services_->learn);
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
 		popup_shell_.stack().remove(deluge::ui::shell::SceneKind::Popup);

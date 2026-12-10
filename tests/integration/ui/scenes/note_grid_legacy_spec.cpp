@@ -2,13 +2,14 @@
 /// @brief The note grid and the clip sidebar's rows against the legacy instrument clip view's own frames: for a synth,
 ///        a kit, a scale-mode synth and a CV clip, stopped and playing at two fixed ticks, the legacy view's
 ///        `renderMainPads` and `renderSidebar` with its tick squares substituted as the pad driver sends them
-///        (`PadLEDs::prepareColour`) equal `note_grid` and `clip_sidebar` drawn from a `NoteGrid` and a `ClipSidebar`
-///        built here from the same song, pad for pad.
+///        (`PadLEDs::prepareColour`) equal `note_grid` drawn from a `NoteGrid` built here from the same song, and
+///        `clip_sidebar` drawn from the clip port's `clip_sidebar` and the note-editing session through
+///        `services::clip_sidebar_of`, as the scenes draw it, pad for pad.
 ///
-/// Every field is built from the model and the note-editing session as the scene's present step reads them: the rows
-/// on screen, their notes windowed into columns at the clip's scroll and zoom, the colours the clip gives each pitch,
-/// the hidden pitches of the song's key, the rows' lengths, the play position. No legacy drawing function feeds the
-/// views, so the legacy images are the goldens.
+/// Every grid field is built from the model and the note-editing session as the scene's present step reads them: the
+/// rows on screen, their notes windowed into columns at the clip's scroll and zoom, the colours the clip gives each
+/// pitch, the hidden pitches of the song's key, the rows' lengths, the play position. No legacy drawing function feeds
+/// the views, so the legacy images are the goldens.
 
 #include "support/clip_note_rig.h"
 #include "support/note_edit_rig.h"
@@ -16,6 +17,8 @@
 
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
@@ -32,6 +35,8 @@
 #include "music/utils.h"
 #include "playback/playback_handler.h"
 #include "project/iterance.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/services/clip_sidebar_rows.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/note_grid.h"
 #include "ui/widgets/grid/columns.h"
@@ -188,13 +193,6 @@ private:
 		grid.show_ticks = PadLEDs::flashCursor == FLASH_CURSOR_SLOW && currentUIMode != UI_MODE_HORIZONTAL_SCROLL;
 		grid.muted_tick = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED);
 
-		sidebar.status.active = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_ACTIVE);
-		sidebar.status.stopped = deluge::gui::padColourRGB(FlashStorage::PAD_COLOUR_MUTED);
-		std::array<views::ClipSidebarRow, kDisplayHeight> side{};
-		const bool in_note_editor =
-		    deluge::gui::views::clip_automation_notes_root() || deluge::gui::ui::noteRowEditorOpen();
-		const bool selecting_ranges = deluge::gui::ui::rangeDependentMenuOpen();
-
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			ModelStackWithNoteRow* row_stack = clip->getNoteRowOnScreen(y, stack);
 			NoteRow* row = row_stack->getNoteRowAllowNull();
@@ -242,40 +240,16 @@ private:
 			                                            ? widgets::TickColour::Red
 			                                            : widgets::TickColour::Normal;
 			grid.ticks[y] = {.col = square, .colour = tick_colour};
-
-			Drum* const drum = row != nullptr ? row->drum : nullptr;
-			views::ClipSidebarRow& s = side[y];
-			if (!(kit && row == nullptr)) {
-				widgets::StatusPad mute;
-				mute.active = row == nullptr || !row->muted();
-				mute.midi_flash_on = view.midiLearnFlashOn;
-				mute.has_midi_command = drum != nullptr && drum->muteMIDICommand.containsSomething();
-				mute.midi_learn_selected = view.thingPressedForMidiLearn == MidiLearn::NOTEROW_MUTE && drum != nullptr
-				                           && &drum->muteMIDICommand == view.learnedThing;
-				s.mute = mute;
-			}
-			widgets::AuditionPad& a = s.audition;
-			a.row_colour = colour;
-			a.pressed = note_edit::row_auditioned(static_cast<uint8_t>(y));
-			a.midi_flash_on = view.midiLearnFlashOn;
-			a.midi_assigned = kit ? drum != nullptr && drum->midiInput.containsSomething()
-			                      : static_cast<Instrument*>(clip->output)->midiInput.containsSomething();
-			a.holding_for_learn = view.thingPressedForMidiLearn == MidiLearn::INSTRUMENT_INPUT
-			                      || (view.thingPressedForMidiLearn == MidiLearn::DRUM_INPUT && drum != nullptr
-			                          && &drum->midiInput == view.learnedThing);
-			a.in_note_editor = in_note_editor;
-			a.kit = kit;
-			a.selected_drum = kit && drum != nullptr && drum == static_cast<Kit*>(clip->output)->selected_drum();
-			a.affect_entire_hidden =
-			    kit && getCurrentUI()->getUIContextType() != UIType::INSTRUMENT_CLIP && clip->affectEntire;
-			a.scale_mode_button = currentUIMode == UI_MODE_SCALE_MODE_BUTTON_PRESSED;
-			a.root_note = !kit && deluge::music::isSameNote(pitch, key.rootNote);
-			a.selecting_ranges = selecting_ranges;
-			a.within_range = selecting_ranges && deluge::gui::ui::noteWithinCurrentRange(pitch);
-			s.blink = in_note_editor && y == InstrumentClipView::selected_row_y();
-			s.flash_on = note_edit::flash_on();
 		}
-		sidebar.rows = side;
+
+		const std::optional<deluge::ui::scenes::bind::ClipSidebarFact> side =
+		    deluge::gui::shell_host::clip_facts().clip_sidebar(deluge::project::ClipAddress{.clip_id = clip->id()});
+		// With no fact the sidebar draws black, which legacy's lit sidebar shows up.
+		if (side) {
+			sidebar = deluge::ui::scenes::services::clip_sidebar_of(*side, deluge::gui::ui::shared_note_edit_session(),
+			                                                        deluge::gui::views::clip_automation_notes_root(),
+			                                                        note_edit::flash_on(), view.midiLearnFlashOn);
+		}
 	}
 };
 

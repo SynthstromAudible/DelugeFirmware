@@ -38,6 +38,10 @@ namespace deluge::project {
 struct Song;
 }
 
+namespace deluge::ui::scenes::services {
+class MidiLearn;
+}
+
 namespace deluge::ui::scenes::automation {
 
 /// @brief The automation view's scene kind: `FirstApp + 19` (`registry.h`).
@@ -116,6 +120,8 @@ public:
 		return pending_entry_ ? pending_entry_->from : resume_from_;
 	}
 	void set_ports(const bind::Ports* ports);
+	/// @brief MIDI learn, whose flash the clip sidebar's learnable pads show; none draws them unflashed.
+	void set_learn(const services::MidiLearn* learn) { learn_ = learn; }
 	/// @brief Forget every hold and toggle, as a fresh boot finds the scene.
 	void reset();
 
@@ -400,12 +406,21 @@ private:
 	[[nodiscard]] views::grid::AutomationGrid::Overview present_overview() const;
 	[[nodiscard]] views::grid::AutomationGrid::Editor present_editor() const;
 	[[nodiscard]] views::grid::TrackSidebar present_tracks() const;
+	/// @brief Whether the note editor shows, folded or not: the sidebar's selected row blinks, and its audition pads
+	///        draw as the editor's (`main` keeps the blink through the fold).
+	[[nodiscard]] bool in_note_editor() const { return mode() == Mode::Note; }
+	/// @brief The note editor's selected row blinking on its audition pad: on at once when the editor opens or its row
+	///        changes, then flipping every `kRowBlinkMs`; stopped outside the editor.
+	void blink_selected_row(widgets::grid::GridFrame& frame);
+	/// @brief The instrument clip's sidebar: its rows' mute and audition pads; black for an audio clip.
+	[[nodiscard]] views::grid::ClipSidebar present_clip_sidebar() const;
 
 	[[nodiscard]] const bind::AutomationFacts* facts() const {
 		return ports_ != nullptr ? ports_->automation : nullptr;
 	}
 
 	const bind::Ports* ports_ = nullptr;
+	const services::MidiLearn* learn_ = nullptr;
 	const project::Song* model_ = nullptr;
 	services::TrackOps track_ops_;
 	services::ClipLaunch launch_;
@@ -424,6 +439,13 @@ private:
 	timeline::TimelineState timeline_{};
 	std::optional<uint32_t> blink_anchor_ms_{};
 	uint32_t blink_fired_step_ = UINT32_MAX;
+	/// The note editor's selected row's blink: when it last flashed on or off, and whether it is on.
+	struct RowBlink {
+		uint32_t since_ms = 0;
+		bool on = false;
+	};
+	/// None while the row does not blink: the next note editor frame starts it, on.
+	std::optional<RowBlink> row_blink_;
 	/// When the interpolation and pad-selection shortcuts flash next; none while each is not blinking, so the next
 	/// frame that blinks it flashes at once.
 	/// While the last held pad's hold ends, the refresh its end triggers still counts the hold (`main` moves the

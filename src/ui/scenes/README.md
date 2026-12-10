@@ -996,7 +996,10 @@ which the host's registry (`io/midi/device_registry.h`) maps to its cable.
   take `TakeActions` holds (`input_take`, an `InputTake`, and its file, `input_take_path`), and the audio clock in
   frames (`audio_sample_timer`).
 * **`ClipFacts`** also answers the song's clip navigation (`clip_navigation`: the scroll, the zoom and the triplets
-  view every clip view starts from), which `timeline::TimelineState::adopt` takes.
+  view every clip view starts from), which `timeline::TimelineState::adopt` takes, and an instrument clip's sidebar
+  (`clip_sidebar`: each row on screen's mute, colour, learn and range facts, and the modes and pad colours they draw
+  under), which `services::clip_sidebar_of` turns into `views::grid::ClipSidebar` with the note-edit session's
+  auditions and the selected row's blink.
 * **`Waveforms`** is a waveform by its `WaveformAddress` (a sound's source range, an audio clip, the browser's
   preview or the slicer's file), with three reads: `info` (the length, rate and channels, the centre and span the
   bars are drawn against, whether it is a take still being written, and its identity), `peaks` (the 16 columns at a
