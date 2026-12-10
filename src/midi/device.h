@@ -1,0 +1,216 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+/// @file
+/// @brief A MIDI device as a person configures it and a song names it (L4): its kind and identity, its settings, its
+///        protocol state, its output routes, and the output filter over them. Plain data; the engine does the sending.
+
+#include "midi/message.h"
+#include "midi/protocol/group_protocol.h"
+#include "midi/protocol/mpe_zones.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+
+namespace deluge::midi {
+
+/// @brief What a device is attached through.
+enum class DeviceKind : uint8_t { Din, Upstream, Hosted };
+
+/// @brief Which of the Deluge's own USB ports an upstream device is: port 1 (cable 0), port 2 (cable 1, MPE) or port 3
+/// (cable 2, SysEx).
+enum class UpstreamPort : uint8_t { Midi, Mpe, Sysex };
+
+/// @brief A device's settings: plain, saved.
+struct DeviceSettings {
+	bool send_clock = true;
+	bool receive_clock = true;
+	bool relative = false;         ///< Receives relative CCs (MIDI takeover).
+	bool thru = false;             ///< Its input is sent on to the outputs.
+	int32_t velocity_to_level = 0; ///< 0 means none set.
+};
+
+/// @brief One place a device's output goes: an ABI port (a libdeluge `DelugeMidiPort`) and the group on it.
+struct Route {
+	uint8_t port = 0;
+	uint8_t group = 0;
+	bool may_send = true; ///< Channel and system messages go here (SysEx goes regardless).
+	constexpr bool operator==(const Route&) const = default;
+};
+
+/// @brief A device's output routes, ordered by port then group: the first is where SysEx and buffer space go.
+class Routes {
+public:
+	static constexpr size_t kMaxRoutes = 8;
+
+	[[nodiscard]] constexpr std::span<const Route> entries() const { return {routes_.data(), count_}; }
+
+	/// @brief Adds @p route, replacing one with the same port and group. False, adding nothing, when full.
+	constexpr bool add(Route route) {
+		const auto same = [&](const Route& r) { return r.port == route.port && r.group == route.group; };
+		const auto used = std::span{routes_.data(), count_};
+		if (const auto it = std::ranges::find_if(used, same); it != used.end()) {
+			*it = route;
+			return true;
+		}
+		if (count_ == kMaxRoutes) {
+			return false;
+		}
+		routes_[count_++] = route;
+		std::ranges::sort(std::span{routes_.data(), count_}, [](const Route& a, const Route& b) {
+			return std::pair{a.port, a.group} < std::pair{b.port, b.group};
+		});
+		return true;
+	}
+	/// @brief Removes every route on @p port (it went away).
+	constexpr void remove_on(uint8_t port) {
+		const std::span used{routes_.data(), count_};
+		const auto removed = std::ranges::remove_if(used, [port](const Route& r) { return r.port == port; });
+		count_ = static_cast<size_t>(removed.begin() - used.begin());
+	}
+	constexpr void clear() { count_ = 0; }
+
+private:
+	std::array<Route, kMaxRoutes> routes_{};
+	size_t count_ = 0;
+};
+
+/// @brief A device's connection state: which connected-device slots it is attached through, and what is pending since.
+struct Connection {
+	uint8_t slots = 0;             ///< One bit per connected-device slot (DIN: always 1).
+	uint8_t mcm_countdown = 0;     ///< Routines until the output zones are announced after a USB connection (0: none).
+	bool freshly_connected = true; ///< Set on each connection until the connect hooks have run.
+};
+
+/// @brief One MIDI device: DIN, one of the Deluge's upstream USB ports, or one port of a hosted USB device.
+class Device {
+public:
+	[[nodiscard]] static Device din(bool thru) {
+		Device device{DeviceKind::Din, thru};
+		return device;
+	}
+	[[nodiscard]] static Device upstream(UpstreamPort port, bool thru) {
+		Device device{DeviceKind::Upstream, thru};
+		device.upstream_port_ = port;
+		if (port == UpstreamPort::Mpe) {
+			for (const Direction direction : {Direction::In, Direction::Out}) {
+				(void)device.group_.set_zones(direction, 7, 8);
+			}
+		}
+		device.settings_.receive_clock = port == UpstreamPort::Midi;
+		return device;
+	}
+	/// @param port Which USB-MIDI cable of the hosted endpoint this device is.
+	[[nodiscard]] static Device hosted(std::string name, uint16_t vendor_id, uint16_t product_id, uint8_t port,
+	                                   bool thru) {
+		Device device{DeviceKind::Hosted, thru};
+		device.set_identity(std::move(name), vendor_id, product_id);
+		device.port_ = port;
+		return device;
+	}
+
+	[[nodiscard]] constexpr DeviceKind kind() const { return kind_; }
+	[[nodiscard]] constexpr UpstreamPort upstream_port() const { return upstream_port_; }
+	[[nodiscard]] const std::string& name() const { return name_; }
+	[[nodiscard]] constexpr uint16_t vendor_id() const { return vendor_id_; }
+	[[nodiscard]] constexpr uint16_t product_id() const { return product_id_; }
+	[[nodiscard]] constexpr uint8_t port() const { return port_; }
+	/// @brief A hosted device takes the name and USB ids it is seen with.
+	void set_identity(std::string name, uint16_t vendor_id, uint16_t product_id) {
+		name_ = std::move(name);
+		vendor_id_ = vendor_id;
+		product_id_ = product_id;
+	}
+
+	/// @brief The device's protocol state (one group while a device is one group).
+	[[nodiscard]] constexpr GroupProtocol& group() { return group_; }
+	[[nodiscard]] constexpr const GroupProtocol& group() const { return group_; }
+	/// @brief The group (USB cable) the device sends on: an upstream port's cable, else 0.
+	[[nodiscard]] constexpr uint8_t group_number() const {
+		return kind_ == DeviceKind::Upstream ? std::to_underlying(upstream_port_) : uint8_t{0};
+	}
+
+	[[nodiscard]] constexpr DeviceSettings& settings() { return settings_; }
+	[[nodiscard]] constexpr const DeviceSettings& settings() const { return settings_; }
+	[[nodiscard]] constexpr Routes& routes() { return routes_; }
+	[[nodiscard]] constexpr const Routes& routes() const { return routes_; }
+	[[nodiscard]] constexpr Connection& connection() { return connection_; }
+	[[nodiscard]] constexpr const Connection& connection() const { return connection_; }
+
+private:
+	Device(DeviceKind kind, bool thru) : kind_{kind} {
+		settings_.thru = thru;
+		if (kind == DeviceKind::Din) {
+			connection_.slots = 1;
+		}
+	}
+
+	DeviceSettings settings_;
+	Routes routes_;
+	Connection connection_;
+
+	DeviceKind kind_;
+	UpstreamPort upstream_port_ = UpstreamPort::Midi;
+	std::string name_;
+	uint16_t vendor_id_ = 0;
+	uint16_t product_id_ = 0;
+	uint8_t port_ = 0;
+	GroupProtocol group_;
+};
+
+/// @brief Whether @p device wants @p message, sent for @p zone_filter's output zone or (none) for a channel.
+/// A system message goes to DIN always and to USB only with clock out on. A zone's message goes while that output zone
+/// is on; a channel's goes outside both output zones' channels.
+[[nodiscard]] constexpr bool wants_output(const Device& device, const Message& message,
+                                          std::optional<Zone> zone_filter) {
+	if (message.is_system()) {
+		return device.kind() == DeviceKind::Din || device.settings().send_clock;
+	}
+	const MpeZones& out = device.group().zones(Direction::Out);
+	const uint8_t lower = out.lower_last_member();
+	const uint8_t upper = out.upper_last_member();
+	if (zone_filter) {
+		return *zone_filter == Zone::Lower ? lower != 0 : upper != MpeZones::kChannels - 1;
+	}
+	return (lower == 0 || lower < message.channel) && (upper == MpeZones::kChannels - 1 || upper > message.channel);
+}
+
+/// @brief A received message's device and the group it arrived on.
+class GroupRef {
+public:
+	constexpr GroupRef(Device& device, GroupProtocol& group) : device_{&device}, group_{&group} {}
+	[[nodiscard]] constexpr Device& device() const { return *device_; }
+	[[nodiscard]] constexpr GroupProtocol& group() const { return *group_; }
+
+private:
+	Device* device_;
+	GroupProtocol* group_;
+};
+
+/// @brief @p device and its group.
+[[nodiscard]] inline GroupRef group_of(Device& device) {
+	return GroupRef{device, device.group()};
+}
+
+} // namespace deluge::midi

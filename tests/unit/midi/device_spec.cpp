@@ -1,0 +1,146 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "midi/device.h"
+#include "midi/message.h"
+#include "midi/protocol/mpe_zones.h"
+
+#include <cppspec.hpp>
+#include <cstdint>
+#include <optional>
+#include <ostream>
+#include <vector>
+
+namespace deluge::midi {
+/// A failed comparison prints its routes.
+std::ostream& operator<<(std::ostream& out, const Route& route) {
+	return out << "{" << int{route.port} << "," << int{route.group} << "," << route.may_send << "}";
+}
+} // namespace deluge::midi
+
+using namespace deluge::midi;
+
+namespace {
+
+std::vector<Route> routes_of(const Device& device) {
+	return {device.routes().entries().begin(), device.routes().entries().end()};
+}
+
+} // namespace
+
+// clang-format off
+describe device("device", $ {
+	it("builds each kind as today's cables are constructed", _ {
+		const Device mpe = Device::upstream(UpstreamPort::Mpe, false);
+		expect(mpe.group().zones(Direction::In).lower_last_member()).to_equal(uint8_t{7});
+		expect(mpe.group().zones(Direction::In).upper_last_member()).to_equal(uint8_t{8});
+		expect(mpe.group().zones(Direction::Out).lower_last_member()).to_equal(uint8_t{7});
+		expect(mpe.group().zones(Direction::Out).upper_last_member()).to_equal(uint8_t{8});
+		expect(mpe.settings().receive_clock).to_equal(false);
+		expect(mpe.group_number()).to_equal(uint8_t{1});
+
+		const Device midi = Device::upstream(UpstreamPort::Midi, false);
+		expect(midi.group().zones(Direction::In).lower_last_member()).to_equal(uint8_t{0});
+		expect(midi.group().zones(Direction::In).upper_last_member()).to_equal(uint8_t{15});
+		expect(midi.settings().receive_clock).to_equal(true);
+		expect(midi.group_number()).to_equal(uint8_t{0});
+
+		const Device sysex = Device::upstream(UpstreamPort::Sysex, false);
+		expect(sysex.settings().receive_clock).to_equal(false);
+		expect(sysex.group_number()).to_equal(uint8_t{2});
+
+		expect(Device::din(true).settings().thru).to_equal(true);
+		expect(Device::din(true).kind()).to_equal(DeviceKind::Din);
+
+		const Device lumi = Device::hosted("Lumi", 0x2af4, 0xe00, 0, false);
+		expect(lumi.kind()).to_equal(DeviceKind::Hosted);
+		expect(lumi.vendor_id()).to_equal(uint16_t{0x2af4});
+		expect(lumi.product_id()).to_equal(uint16_t{0xe00});
+		expect(lumi.port()).to_equal(uint8_t{0});
+		expect(lumi.name()).to_equal(std::string{"Lumi"});
+		expect(lumi.group_number()).to_equal(uint8_t{0});
+	});
+
+	it("wants a channel message outside the output zones' member channels", _ {
+		for (Device device : {Device::din(false), Device::upstream(UpstreamPort::Midi, false),
+		                      Device::hosted("x", 1, 2, 0, false)}) {
+			expect(wants_output(device, Message::note_on(3, 60, 100), std::nullopt)).to_equal(true);
+			(void)device.group().set_zones(Direction::Out, 5, 15);
+			expect(wants_output(device, Message::note_on(3, 60, 100), std::nullopt)).to_equal(false);
+			expect(wants_output(device, Message::note_on(6, 60, 100), std::nullopt)).to_equal(true);
+			expect(wants_output(device, Message::note_on(5, 60, 100), std::nullopt)).to_equal(false);
+			(void)device.group().set_zones(Direction::Out, 0, 10);
+			expect(wants_output(device, Message::note_on(12, 60, 100), std::nullopt)).to_equal(false);
+			expect(wants_output(device, Message::note_on(9, 60, 100), std::nullopt)).to_equal(true);
+			expect(wants_output(device, Message::note_on(10, 60, 100), std::nullopt)).to_equal(false);
+		}
+	});
+
+	it("wants a zone's messages only while that output zone is on", _ {
+		Device device = Device::upstream(UpstreamPort::Midi, false);
+		expect(wants_output(device, Message::note_on(1, 60, 100), Zone::Lower)).to_equal(false);
+		expect(wants_output(device, Message::note_on(1, 60, 100), Zone::Upper)).to_equal(false);
+		(void)device.group().set_zones(Direction::Out, 4, 15);
+		expect(wants_output(device, Message::note_on(1, 60, 100), Zone::Lower)).to_equal(true);
+		expect(wants_output(device, Message::note_on(1, 60, 100), Zone::Upper)).to_equal(false);
+		(void)device.group().set_zones(Direction::Out, 0, 11);
+		expect(wants_output(device, Message::note_on(1, 60, 100), Zone::Upper)).to_equal(true);
+	});
+
+	it("sends system messages to DIN always and to USB only with clock out on", _ {
+		Device din = Device::din(false);
+		Device upstream = Device::upstream(UpstreamPort::Midi, false);
+		Device hosted = Device::hosted("x", 1, 2, 0, false);
+		for (Device* device : {&din, &upstream, &hosted}) {
+			device->settings().send_clock = false;
+		}
+		expect(wants_output(din, Message::clock(), std::nullopt)).to_equal(true);
+		expect(wants_output(upstream, Message::clock(), std::nullopt)).to_equal(false);
+		expect(wants_output(hosted, Message::clock(), std::nullopt)).to_equal(false);
+		upstream.settings().send_clock = true;
+		hosted.settings().send_clock = true;
+		expect(wants_output(upstream, Message::clock(), std::nullopt)).to_equal(true);
+		expect(wants_output(hosted, Message::clock(), std::nullopt)).to_equal(true);
+	});
+
+	it("keeps routes ordered by port, replacing one with the same port and group", _ {
+		Device device = Device::hosted("x", 1, 2, 0, false);
+		expect(device.routes().add({.port = 9, .group = 0, .may_send = true})).to_equal(true);
+		expect(device.routes().add({.port = 3, .group = 0, .may_send = false})).to_equal(true);
+		expect(routes_of(device)).to_equal(std::vector<Route>{{3, 0, false}, {9, 0, true}});
+		expect(device.routes().add({.port = 3, .group = 0, .may_send = true})).to_equal(true);
+		expect(routes_of(device)).to_equal(std::vector<Route>{{3, 0, true}, {9, 0, true}});
+		device.routes().remove_on(3);
+		expect(routes_of(device)).to_equal(std::vector<Route>{{9, 0, true}});
+		device.routes().clear();
+		for (uint8_t port = 0; port < Routes::kMaxRoutes; port++) {
+			expect(device.routes().add({.port = port, .group = 0, .may_send = true})).to_equal(true);
+		}
+		expect(device.routes().add({.port = 100, .group = 0, .may_send = true})).to_equal(false);
+		expect(device.routes().entries().size()).to_equal(Routes::kMaxRoutes);
+	});
+
+	it("names a received message's device and group", _ {
+		Device device = Device::din(false);
+		const GroupRef from = group_of(device);
+		expect(&from.device()).to_equal(&device);
+		expect(&from.group()).to_equal(&device.group());
+	});
+});
+// clang-format on
+
+CPPSPEC_SPEC(device);
