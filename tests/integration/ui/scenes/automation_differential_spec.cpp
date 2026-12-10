@@ -15,6 +15,7 @@
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "io/midi/mapping_index.h"
@@ -624,7 +625,9 @@ const std::vector<Gesture>& gestures() {
 	    // The record-arming view open over the param editor: the editor's pads wait, then write after RECORD's release.
 	    {"status_record_hold_editor", 68, 14, bit(K::ARRANGEMENT),
 	     [](K k) { return editor(k).hold(ButtonId::Record).wait(600).pad(3, 3).release(ButtonId::Record).pad(3, 3); }},
-	    // The record-arming view open: CLIP, SESSION and KEYBOARD wait for RECORD's release.
+	    // The record-arming view open: CLIP, SESSION and KEYBOARD wait for RECORD's release. A regression pin: it
+	    // passes
+	    // on a scene that never ran the arming view too, both sides leaving nothing while RECORD is held.
 	    {"status_record_hold_leaves", 68, 14, bit(K::ARRANGEMENT),
 	     [](K) {
 		     return Steps{}
@@ -636,7 +639,8 @@ const std::vector<Gesture>& gestures() {
 		         .release(ButtonId::Record);
 	     }},
 	    // A row auditioned before RECORD's 500 ms: they open no arming view, then or after the audition ends (they come
-	    // once), so the next audition sounds.
+	    // once), so the next audition sounds. A regression pin: it passes on a scene that never ran the arming view
+	    // too.
 	    {"status_record_hold_audition", 68, 14, bit(K::ARRANGEMENT),
 	     [](K) {
 		     return Steps{}
@@ -1996,6 +2000,40 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		// The scene is in the note editor: a press on an empty square inside the row adds its note.
 		feed(Steps{}.down(5, 6).up(5, 6));
 		expect(ne::clip_digest(*getCurrentInstrumentClip())).not_().to_equal(scene_before, "a press inside the row adds");
+	});
+
+	// The audition pad's strike reaches the scene's audition: a row struck at 100 sounds at 100.
+	it("auditions a row at the strike its pad brings, past the rig's usual 64", _ {
+		am::Rig rig{K::SYNTH};
+		am::LegacySide legacy{rig, false};
+		am::SceneSide scene{rig, legacy.popups()};
+		scene.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		const uint8_t row = note_row(K::SYNTH, 0);
+		scene.strike_at(100);
+		scene.feed(diff::Step::pad(kAudition, row, true), ++at);
+		(void)scene.frame(++at);
+		expect(deluge::gui::ui::shared_note_edit_session().row_velocity(row)).to_equal(std::optional<uint8_t>{100});
+		scene.feed(diff::Step::pad(kAudition, row, false), ++at);
+		(void)scene.frame(++at);
+	});
+
+	// An audition pressed while the tempo encoder quantizes sounds nothing, as main's `auditioningSilently` makes it.
+	it("auditions a row silently while the tempo encoder quantizes, as main does", _ {
+		am::Rig rig{K::SYNTH};
+		am::LegacySide legacy{rig, false};
+		am::SceneSide scene{rig, legacy.popups()};
+		scene.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		const uint8_t row = note_row(K::SYNTH, 0);
+		enterUIMode(UI_MODE_QUANTIZE);
+		scene.feed(diff::Step::pad(kAudition, row, true), ++at);
+		(void)scene.frame(++at);
+		expect(deluge::gui::ui::note_edit::silent()).to_be_true("the audition is silent");
+		expect(deluge::gui::ui::shared_note_edit_session().row_velocity(row)).to_equal(std::optional<uint8_t>{});
+		scene.feed(diff::Step::pad(kAudition, row, false), ++at);
+		(void)scene.frame(++at);
+		expect(isUIModeActive(UI_MODE_QUANTIZE)).to_be_false("the release ends the quantize");
 	});
 
 	// CROSS_SCREEN alone toggles the arrangement's follow mode, which keeps the screen on the play cursor as playback

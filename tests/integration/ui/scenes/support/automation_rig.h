@@ -556,6 +556,9 @@ public:
 	SceneSide(const SceneSide&) = delete;
 	SceneSide& operator=(const SceneSide&) = delete;
 
+	/// @brief The velocity the scene's pad presses strike at from here on (64 unless set).
+	void strike_at(uint8_t velocity) { strike_ = velocity; }
+
 	static deluge::ui::scenes::automation::AutomationScene& scene() {
 		return deluge::ui::scenes::automation::automation_scene();
 	}
@@ -699,11 +702,11 @@ public:
 		}
 		case diff::Step::Kind::Pad:
 			matrixDriver.padStates[s.x][s.y] = s.down;
-			lowering_->note_live_pad(s.x, s.y, s.down ? 64 : 0);
+			lowering_->note_live_pad(s.x, s.y, s.down ? strike_ : 0);
 			route(UiEvent{.kind = UiEvent::Kind::Pad,
 			              .x = s.x,
 			              .y = s.y,
-			              .velocity = static_cast<uint8_t>(s.down ? 64 : 0),
+			              .velocity = static_cast<uint8_t>(s.down ? strike_ : 0),
 			              .on = s.down},
 			      at_ms);
 			break;
@@ -777,6 +780,9 @@ public:
 
 private:
 	static constexpr uint32_t kSamplesPerMs = 44;
+
+	/// The velocity a pad press strikes at.
+	uint8_t strike_ = 64;
 
 	/// @brief Whether a UI the host opened stands over the view's slot (the menu the scene's SELECT opened): the
 	///        shared shell's guest, which takes the input on every side.
