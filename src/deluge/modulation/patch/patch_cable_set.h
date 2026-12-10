@@ -52,7 +52,8 @@ struct CableDepth {
 class PatchCableSet final : public ParamCollection {
 public:
 	PatchCableSet(ParamCollectionSummary* summary);
-	/// @brief Deep-copy a set: real-copies each usable cable's automation and the destination arrays (see clone()).
+	/// @brief Deep-copy a set: every cable with its depth lane, the unusable ones included, its list (edit order) and
+	/// its compiled order, sharing the immutable routing (see clone()).
 	/// @param other The set to copy.
 	PatchCableSet(PatchCableSet const& other);
 	~PatchCableSet() override;
@@ -77,6 +78,9 @@ public:
 	/// @brief cableList(), writable: for the model's cable edits and the writers that build a set's list. A caller
 	/// that changes it rebuilds the set (rebuildFromList()) before the set is read again.
 	[[nodiscard]] std::vector<deluge::project::DocCable>& cableListForEdit() { return cables(); }
+	/// @brief cableList() as records, in edit order: what an edit validates against, an undo record keeps and a
+	/// save writes.
+	[[nodiscard]] deluge::instruments::classic::CableRecords cableRecords() const;
 	/// @brief Make the set's cables (records and runtime cables) those of cableList(), in its order, each keeping its
 	/// depth lane by identity. No compile.
 	/// @return False when a cable could not be added for want of memory: the set holds the cables it could build.

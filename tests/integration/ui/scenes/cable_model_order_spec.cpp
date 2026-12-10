@@ -1,6 +1,7 @@
 // A patch cable set's model list: the clip's cables in edit order, which the set compiles from every time and never
 // rewrites with the compile's order (P5-4a2c3b2, decisions 2 and 3).
 
+#include "instruments/classic/cable_codec.h"
 #include "instruments/classic/settings.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -15,6 +16,8 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/instrument_slot.h"
 #include "project/param_automation.h"
+#include "storage/storage_manager.h"
+#include "storage/value_serializer.h"
 
 #include "support/song_fixture.h"
 
@@ -23,8 +26,10 @@
 #include "support/spec_main.h"
 
 #include <algorithm>
+#include <bitset>
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace deluge::ui::scenes;
@@ -66,6 +71,9 @@ std::vector<uint32_t> compiled_ids(const PatchCableSet& set) {
 
 /// The ids of @p list without the cables that were there before the spec added any.
 std::vector<uint32_t> added(std::vector<uint32_t> list, size_t before) {
+	if (list.size() < before) {
+		return list; // fewer than were there: shown whole, so the comparison says so
+	}
 	return {list.begin() + static_cast<std::ptrdiff_t>(before), list.end()};
 }
 
@@ -85,6 +93,55 @@ SoundInstrument& synth_of(spec::SongFixture& f) {
 	return *static_cast<SoundInstrument*>(f.instrument);
 }
 
+/// The cable's depth id, as the codec reads a saved cable back.
+uint32_t depth_of(const CableRecord& record) {
+	return deluge::bridge::cable_depth(record.source, record.target).value;
+}
+
+/// The first member named @p name anywhere in @p value, or null.
+const deluge::serialization::Value* find_member(const deluge::serialization::Value& value, std::string_view name) {
+	if (value.isMap()) {
+		if (const deluge::serialization::Value* found = value.find(name)) {
+			return found;
+		}
+		for (const auto& entry : value.entries()) {
+			if (const deluge::serialization::Value* found = find_member(entry.second, name)) {
+				return found;
+			}
+		}
+	}
+	if (value.isArray()) {
+		for (const deluge::serialization::Value& item : value.items()) {
+			if (const deluge::serialization::Value* found = find_member(item, name)) {
+				return found;
+			}
+		}
+	}
+	return nullptr;
+}
+
+/// The depth ids of the cables @p pm's sound saves, in the saved order.
+std::vector<uint32_t> saved_ids(ParamManager& pm, deluge::instruments::classic::SynthMode mode) {
+	ValueSerializer writer(ValueSerializer::Writes::ITEMS);
+	{
+		ActiveWriterScope scope(writer);
+		writer.writeOpeningTagBeginning("sound", true);
+		Sound::writeParamsToFile(writer, &pm, true, mode);
+		writer.writeClosingTag("sound", true, true);
+	}
+	const std::optional<deluge::serialization::Value> written = writer.finish();
+	std::vector<uint32_t> ids;
+	const deluge::serialization::Value* cables = written ? find_member(*written, "patchCables") : nullptr;
+	if (cables == nullptr) {
+		return ids;
+	}
+	for (const deluge::instruments::classic::CableState& cable : deluge::instruments::classic::decode_cables(
+	         *cables, [](const deluge::serialization::Value&) { return true; })) {
+		ids.push_back(cable.depth().value);
+	}
+	return ids;
+}
+
 // A: always usable. B: a local source to a global param, never usable. C: always usable.
 const CableRecord kA{PatchSource::Random, just(params::LOCAL_LPF_FREQ), CablePolarity::Bipolar};
 const CableRecord kB{PatchSource::Envelope1, just(params::GLOBAL_DELAY_RATE), CablePolarity::Bipolar};
@@ -92,6 +149,7 @@ const CableRecord kC{PatchSource::Random, just(params::LOCAL_PITCH_ADJUST), Cabl
 // P: usable in subtractive, not in FM. Q: always usable.
 const CableRecord kP{PatchSource::Envelope1, just(params::LOCAL_OSC_A_PHASE_WIDTH), CablePolarity::Bipolar};
 const CableRecord kQ{PatchSource::Random, just(params::LOCAL_LPF_RESONANCE), CablePolarity::Bipolar};
+const CableRecord kD{PatchSource::Random, just(params::LOCAL_HPF_FREQ), CablePolarity::Bipolar};
 
 } // namespace
 
@@ -162,6 +220,67 @@ describe cable_model_order("a patch cable set's model list", ${
 		expect(ids_of(slot)).to_equal(model);
 		expect(ids_of(set.cableList())).to_equal(model);
 		expect(compiled_ids(set)).to_equal(model);
+	});
+	it("saves cables in edit order", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const size_t before = f.clip->paramManager.getPatchCableSet()->cableList().size();
+		ModMatrixHost matrix{synth_of(f), f.clip->paramManager};
+		expect(matrix.addCable(kA).has_value()).to_be_true();
+		expect(matrix.addCable(kB).has_value()).to_be_true();
+		expect(matrix.addCable(kC).has_value()).to_be_true();
+		expect(added(saved_ids(f.clip->paramManager, synth_of(f).getSynthMode()), before))
+		    .to_equal(std::vector<uint32_t>{depth_of(kA), depth_of(kB),
+		                                    depth_of(kC)});
+	});
+
+	it("saves an add after a removal of an earlier cable at the end", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		PatchCableSet& set = *f.clip->paramManager.getPatchCableSet();
+		const size_t before = set.cableList().size();
+		ModMatrixHost matrix{synth_of(f), f.clip->paramManager};
+		expect(matrix.addCable(kA).has_value()).to_be_true();
+		expect(matrix.addCable(kB).has_value()).to_be_true();
+		expect(matrix.addCable(kQ).has_value()).to_be_true();
+		expect(matrix.addCable(kC).has_value()).to_be_true();
+		const uint8_t a = set.getPatchCableIndex(kA.source, kA.target);
+		expect(matrix.removeCable(a).has_value()).to_be_true();
+		expect(matrix.addCable(kD).has_value()).to_be_true();
+		expect(added(saved_ids(f.clip->paramManager, synth_of(f).getSynthMode()), before))
+		    .to_equal(std::vector<uint32_t>{depth_of(kB), depth_of(kQ), depth_of(kC), depth_of(kD)});
+	});
+
+	it("saves an unbound manager's own list in edit order, and reads it back in that order", _ {
+		ParamManagerForTimeline pm;
+		expect(pm.setupWithPatching()).to_equal(Error::NONE);
+		PatchCableSet& set = *pm.getPatchCableSet();
+		set.appendCable(kA);
+		set.appendCable(kB);
+		set.appendCable(kC);
+		// Compiled with B unusable: the compile puts it last, the list keeps it second.
+		set.setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0).set(2));
+		const std::vector<uint32_t> order{depth_of(kA), depth_of(kB),
+		                                  depth_of(kC)};
+		expect(saved_ids(pm, deluge::instruments::classic::SynthMode::Subtractive)).to_equal(order);
+	});
+
+	it("duplicates a clip's cables whole, the unusable ones included", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		PatchCableSet& set = *f.clip->paramManager.getPatchCableSet();
+		ModMatrixHost matrix{synth_of(f), f.clip->paramManager};
+		expect(matrix.addCable(kA).has_value()).to_be_true();
+		expect(matrix.addCable(kP).has_value()).to_be_true();
+		// In FM, P can't be patched.
+		expect(set_mode(f, deluge::instruments::classic::SynthMode::Fm)).to_be_true();
+		set.setupPatching(synth_of(f), f.clip->paramManager);
+		ParamCollection* cloned = nullptr;
+		expect(set.clone(cloned, true)).to_equal(Error::NONE);
+		if (cloned != nullptr) {
+			auto* copy = static_cast<PatchCableSet*>(cloned);
+			expect(ids_of(copy->cableList())).to_equal(ids_of(set.cableList()));
+			expect(copy->getPatchCableIndex(kP.source, kP.target)).not_().to_equal(uint8_t{255});
+			copy->~PatchCableSet();
+			delugeDealloc(cloned);
+		}
 	});
 });
 

@@ -31,14 +31,7 @@ std::optional<size_t> ModMatrixHost::find(const deluge::synth::CableRecord& cabl
 }
 
 deluge::instruments::classic::CableRecords ModMatrixHost::listed() const {
-	deluge::instruments::classic::CableRecords records;
-	for (const deluge::project::DocCable& cable : cables_.cableList()) {
-		deluge::synth::CableTarget target;
-		PatchSource source;
-		PatchCableSet::dissectParamId(cable.depth.value, &target, &source);
-		(void)records.append({source, target, static_cast<deluge::synth::CablePolarity>(cable.polarity)});
-	}
-	return records;
+	return cables_.cableRecords();
 }
 
 std::optional<size_t> ModMatrixHost::toList(size_t compiled) const {

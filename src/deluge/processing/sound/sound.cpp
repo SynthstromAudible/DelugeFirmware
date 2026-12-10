@@ -2542,7 +2542,7 @@ void Sound::writeParamsToFile(Serializer& writer, ParamManager* paramManager, bo
 	deluge::project::DocParamManager doc = deluge::bridge::toDocParamManagerFromStore(*paramManager);
 	deluge::bridge::serializeSoundParams(**deluge::bridge::storeFor(doc, params::Kind::Patched),
 	                                     **deluge::bridge::storeFor(doc, params::Kind::UnpatchedSound),
-	                                     paramManager->getPatchCableSet()->records().records(), doc.cable_depths,
+	                                     paramManager->getPatchCableSet()->cableRecords().records(), doc.cable_depths,
 	                                     writer, writeAutomation, doc.arp ? &*doc.arp : nullptr, mode);
 }
 

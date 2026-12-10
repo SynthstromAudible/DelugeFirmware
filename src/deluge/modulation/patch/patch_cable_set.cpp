@@ -174,6 +174,14 @@ deluge::synth::CableRecord recordOfDoc(const deluge::project::DocCable& cable) {
 }
 } // namespace
 
+deluge::instruments::classic::CableRecords PatchCableSet::cableRecords() const {
+	deluge::instruments::classic::CableRecords records;
+	for (const deluge::project::DocCable& cable : cables()) {
+		(void)records.append(recordOfDoc(cable));
+	}
+	return records;
+}
+
 std::vector<deluge::project::DocCable>::iterator PatchCableSet::listEntry(PatchSource from,
                                                                           deluge::synth::CableTarget target) {
 	const uint32_t id = static_cast<uint32_t>(getParamId(target, from));
@@ -826,16 +834,16 @@ PatchCableSet::PatchCableSet(PatchCableSet const& other)
 		}
 	}
 
-	// Real-copy the live cables (deep-copies each cable's AutoParam nodes — may throw); the rest start empty, keeping
-	// no automation. A throw destroys what was built, as the destructor won't run for a constructor that throws.
+	// Real-copy every cable (deep-copies each cable's AutoParam nodes — may throw), the unusable ones too: a copy holds
+	// the source's whole list, so a cable its sound can't use now comes back when it can. A throw destroys what was
+	// built, as the destructor won't run for a constructor that throws.
 	int32_t built = 0;
 	try {
-		for (; built < numUsablePatchCables; built++) {
+		for (; built < numPatchCables; built++) {
 			new (&patchCables[built]) PatchCable(other.patchCables[built]);
 		}
-		// The clone owns a copy of its live cables' lanes, whichever table `other` reads them from; the rest of its
-		// cables start empty, with no lane.
-		for (int32_t c = 0; c < numUsablePatchCables; c++) {
+		// The clone owns a copy of its cables' lanes, whichever table `other` reads them from.
+		for (int32_t c = 0; c < numPatchCables; c++) {
 			const deluge::plugin::ParamId id =
 			    deluge::bridge::cable_depth(patchCables[c].from, patchCables[c].destination);
 			for (const deluge::project::DocCableDepth& lane : other.depthStore()) {
@@ -844,17 +852,10 @@ PatchCableSet::PatchCableSet(PatchCableSet const& other)
 				}
 			}
 		}
-		deluge::project::DocAutoParam empty{};
-		for (; built < numPatchCables; built++) {
-			new (&patchCables[built]) PatchCable();
-			patchCables[built].param.init(empty);
-		}
 
-		// The records are the cables as built: the usable ones copied, the rest empty.
-		for (int32_t c = 0; c < numPatchCables; c++) {
-			records_.append(recordOf(patchCables[c]));
-			ownCables_.push_back(docCableOf(records_[c]));
-		}
+		// The records are the source's compiled order; the list is its list, in edit order.
+		records_ = other.records_;
+		ownCables_ = other.cables();
 
 		// The routing is immutable: the copy shares it. Last, so a throw has nothing more to undo.
 		compiled_ = other.compiled_;
@@ -900,12 +901,15 @@ Error PatchCableSet::clone(ParamCollection*& result, bool copyAutomation, int32_
 
 void PatchCableSet::stripAutomation() {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-	for (int32_t c = 0; c < numUsablePatchCables; c++) {
+	for (int32_t c = 0; c < numPatchCables; c++) {
 		deluge::project::DocAutoParam& lane = *docForParam(c);
 		if (!lane.nodes.empty()) {
-			// it keeps the depth it plays, read before its nodes go
+			// it keeps the depth it plays, read before its nodes go; an unusable cable plays nothing, and keeps its
+			// lane's value
 			const int32_t playing =
-			    deluge::players::shownValue(*this, getParamId(patchCables[c].destination, patchCables[c].from));
+			    c < numUsablePatchCables
+			        ? deluge::players::shownValue(*this, getParamId(patchCables[c].destination, patchCables[c].from))
+			        : lane.current_value;
 			lane.nodes.clear();
 			deluge::project::set_base(lane, playing);
 		}
@@ -914,7 +918,7 @@ void PatchCableSet::stripAutomation() {
 
 void PatchCableSet::flattenReverseAutomation(int32_t reverseDirectionWithLength) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-	for (int32_t c = 0; c < numUsablePatchCables; c++) {
+	for (int32_t c = 0; c < numPatchCables; c++) {
 		patchCables[c].param.flattenReverse(*docForParam(c), reverseDirectionWithLength);
 	}
 }
@@ -924,11 +928,20 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 		return;
 	}
 
+	// The cables in the list's order (edit order), as the save writes them.
+	std::array<int32_t, kMaxNumPatchCables> walk{};
+	int32_t walked = 0;
+	for (const deluge::project::DocCable& cable : cables()) {
+		const deluge::synth::CableRecord record = recordOfDoc(cable);
+		if (const uint8_t c = getPatchCableIndex(record.source, record.target); c != 255) {
+			walk[walked++] = c;
+		}
+	}
+
 	// Patch cables
 	writer.writeArrayStart("patchCables");
-	for (int32_t c = 0; c < numPatchCables;
-	     c++) { // I have a feeling this should actually only do up to "numUsablePatchCables"... otherwise we end up
-		        // with like FM-related cables written to file for a subtractive preset... etc.
+	for (int32_t w = 0; w < walked; w++) {
+		const int32_t c = walk[w];
 		if (!patchCables[c].destination.is_param()) {
 			continue; // If it's a depth-controlling cable, we'll deal with that separately, below.
 		}
@@ -952,7 +965,8 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 		deluge::synth::CableTarget paramDescriptor = patchCables[c].destination;
 		paramDescriptor = paramDescriptor.add_source(patchCables[c].from);
 		bool anyDepthControllingCablesFound = false;
-		for (int32_t d = 0; d < numPatchCables; d++) {
+		for (int32_t v = 0; v < walked; v++) {
+			const int32_t d = walk[v];
 			if (patchCables[d].destination == paramDescriptor) {
 				if (!anyDepthControllingCablesFound) {
 					anyDepthControllingCablesFound = true;
