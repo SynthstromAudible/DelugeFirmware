@@ -193,13 +193,13 @@ Read off the linker scripts and the image's symbols. The loader item is built (s
 ## The flash slot budget
 
 The app slot holds the image the loader places (2,883,584 B). SRAM segments are stored raw where deflate does not
-shrink them; SDRAM segments are deflated. Measured on `<Task 25: commit>` (RelWithDebInfo, both benches off):
+shrink them; SDRAM segments are deflated. Measured on `6b75e0a59` (RelWithDebInfo, both benches off):
 
 | | Before (`80630bf81`) | After (placed) |
 |---|---:|---:|
-| SRAM heap | <Task 25 step 2: base heap> B | <Task 25 step 2: new heap> B |
-| Image stored in the slot | — | <Task 25 step 3: image_len> B |
-| Slot room left | — | <Task 25 step 3: slot_room> B |
+| SRAM heap | 556,048 B | 565,392 B |
+| Image stored in the slot | — | 1,849,393 B |
+| Slot room left | — | 1,034,191 B |
 
 `cargo deluge uf2` fails a build whose image does not fit; the room left is the budget for SDRAM-resident growth
 (at about half its size, deflated) and SRAM-resident growth (at its size).
