@@ -73,7 +73,7 @@ In the sample browser, press Load to turn auto-load on or off. While it's on, ea
 hold(SHIFT) + press(SAVE), press(SAVE)
 ```
 
-In a song, preset or sample browser, highlight the file, press Shift + Save, then press Save or Select to confirm. Folders can't be deleted from the deluge (yet).
+In a song, preset or sample browser, highlight the file, press Shift + Save, then press Save or Select to confirm. Folders can't be deleted.
 
 # Recall browser favourite
 

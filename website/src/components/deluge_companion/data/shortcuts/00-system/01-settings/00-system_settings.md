@@ -82,7 +82,7 @@ New community firmware feature which allows you to emulate another display type.
 - OLED users can use this to emulate the 7SEG hardware on their device.
 - 7SEG users can use this to emulate the OLED hardware on their device when using the remote Sysex Web Display.
 
-Requires Emulated Display (EMUL) community feature setting set to Toggle (TOGL)
+Works whenever the Emulated Display (EMUL) community feature setting is set to anything other than Hardware.
 ```
 
 # Restart playback (accessibility shortcuts)

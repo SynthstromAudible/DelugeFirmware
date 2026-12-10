@@ -1,7 +1,7 @@
+import * as prettier from "prettier"
 import * as fs from "fs"
 import { extname, basename, join } from "node:path"
 import { parseMd } from "../lib/md-convert.js"
-import type { Shortcut } from "../types/shortcut.js"
 import { updateShortcutPages } from "./generate-shortcut-tables.js"
 
 const inputPath = "./src/components/deluge_companion/data/shortcuts/"
@@ -35,23 +35,6 @@ function getShortcutMarkdownFiles(dirPath: string): string[] {
   return files
 }
 
-// Returns JSON text formatted for repo-friendly diffs.
-function stringifyShortcutData(shortcuts: Shortcut[]) {
-  return `${JSON.stringify(shortcuts, null, 2).replace(
-    /^(\s*)"(views|firmware)": \[\n((?:\s+\d+,?\n)+)\1\]/gm,
-    (_, indent: string, key: string, values: string) => {
-      const compactValues = values
-        .trim()
-        .split("\n")
-        .map((line) => line.trim().replace(/,$/, ""))
-        .filter(Boolean)
-        .join(", ")
-
-      return `${indent}"${key}": [${compactValues}]`
-    },
-  )}\n`
-}
-
 // Regenerates the shortcuts JSON file from markdown sources, then the generated shortcut pages.
 // With `check`, nothing is written; returns the generated files that are out of date.
 async function regenerateJson({ check = false } = {}): Promise<string[]> {
@@ -74,7 +57,10 @@ async function regenerateJson({ check = false } = {}): Promise<string[]> {
     })
   })
 
-  const json = stringifyShortcutData(output)
+  const json = await prettier.format(JSON.stringify(output, null, 2), {
+    ...(await prettier.resolveConfig(outputPath)),
+    filepath: outputPath,
+  })
   const jsonIsStale =
     !fs.existsSync(outputPath) || fs.readFileSync(outputPath, "utf-8") !== json
   if (jsonIsStale && !check) fs.writeFileSync(outputPath, json)
