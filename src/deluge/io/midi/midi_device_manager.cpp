@@ -308,6 +308,8 @@ extern "C" void hostedDeviceConfigured(int32_t ip, int32_t midiDeviceNum) {
 	// Neither the Foot Controller nor the LUMI Keys BLOCK is sent MIDI.
 	const std::string_view name{device->name.c_str()};
 	connectedDevice->canHaveMIDISent = name != "Synthstrom MIDI Foot Controller" && name != "LUMI Keys BLOCK";
+	(void)device->routes.add(
+	    {.port = connectedDevice->port, .group = 0, .may_send = connectedDevice->canHaveMIDISent != 0});
 
 	device->connectedNow(midiDeviceNum);
 	recountSmallestMPEZones(); // Must be called after setting device->connectionFlags
@@ -342,11 +344,13 @@ extern "C" void hostedDeviceDetached(int32_t ip, int32_t midiDeviceNum) {
 		MIDICableUSB* device = connectedDevice->cable[i];
 		if (device) { // Surely always has one?
 			device->connectionFlags &= ~(1 << midiDeviceNum);
+			device->routes.remove_on(connectedDevice->port);
 			device->protocol.forget_sysex(); // a SysEx begun before the detach never ends
 			device->protocol.forget_held();  // no note-off comes for a note held when it went
 		}
 		connectedDevice->cable[i] = nullptr;
 	}
+	midiEngine.forget_port(connectedDevice->port);
 	recountSmallestMPEZones();
 	deluge::markMappingDevicesChanged();
 }
@@ -363,6 +367,10 @@ extern "C" void configuredAsPeripheral(int32_t ip) {
 	connectedDevice->cable[2] = &upstreamUSBMIDICable3;
 	connectedDevice->maxPortConnected = 2;
 	connectedDevice->canHaveMIDISent = 1;
+	for (uint8_t cable = 0; cable <= connectedDevice->maxPortConnected; cable++) {
+		(void)connectedDevice->cable[cable]->routes.add(
+		    {.port = connectedDevice->port, .group = cable, .may_send = true});
+	}
 
 	upstreamUSBMIDICable1.connectedNow(0);
 	upstreamUSBMIDICable2.connectedNow(0);
@@ -379,6 +387,7 @@ extern "C" void detachedAsPeripheral(int32_t ip) {
 	}
 	for (MIDICableUSB* cable : {&upstreamUSBMIDICable1, &upstreamUSBMIDICable2, &upstreamUSBMIDICable3}) {
 		cable->connectionFlags = 0;
+		cable->routes.remove_on(connectedUSBMIDIDevices[ip][0].port);
 		cable->protocol.forget_sysex(); // a SysEx begun before the detach never ends
 		cable->protocol.forget_held();  // no note-off comes for a note held when it went
 	}

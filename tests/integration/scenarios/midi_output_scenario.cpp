@@ -27,6 +27,7 @@
 ///     lost to a full queue: one that does not fit waits and goes whole, a DIN SysEx over 1 KB goes, a second SysEx on
 ///     a busy cable is refused rather than mixed in, a clock may go between a paused DIN SysEx's bytes while a note
 ///     waits for its end, F1 and F3 take code index 0x2 on USB, and a USB detach abandons a SysEx in progress.
+#include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/midi_io.h"
@@ -401,9 +402,48 @@ void leg_detach() {
 	check("DETACH", flatten(take_usb()), {0x04, 0xF0, 0x01, 0x02, 0x07, 0x03, 0x04, 0xF7});
 }
 
-constexpr void (*kLegs[])() = {leg_din_kinds,         leg_usb_kinds,  leg_din_sysex,  leg_usb_sysex, leg_0x7d,
-                               leg_clock_after_sysex, leg_din_paused, leg_usb_paused, leg_din_large, leg_f1f3,
-                               leg_din_interleave,    leg_busy,       leg_detach};
+/// A device on a cable no shipped device uses, its route set by the leg.
+MIDICableUSBHosted g_pooled;
+
+// Any route's SysEx gets a sender, not only the shipped cables': a device on cable 3 sends one whole; a detach in the
+// middle of the next abandons it, and after the replug a new one goes out alone.
+void leg_pooled_sysex() {
+	fresh();
+	g_pooled.routes.clear();
+	(void)g_pooled.routes.add({.port = kUsbPort, .group = 3, .may_send = true});
+	const Bytes whole = sysex_of(300);
+	send_sysex(g_pooled, whole);
+	drain(5);
+	check("POOLED-SYSEX", sysex_bytes(on_cable(take_usb(), 3)), whole);
+
+	deluge_host_midi_out_stall(kUsbPort, true);
+	send_sysex(g_pooled, sysex_of(600));
+	deluge_host_usb_midi_attach(false);
+	playbackHandler.midiRoutine();
+	deluge_host_midi_out_stall(kUsbPort, false);
+	deluge_host_usb_midi_attach(true);
+	playbackHandler.midiRoutine();
+	(void)take_usb();
+	send_sysex(g_pooled, {0xF0, 0x01, 0x02, 0x03, 0x04, 0xF7});
+	drain(5);
+	check("POOLED-DETACH", flatten(on_cable(take_usb(), 3)), {0x34, 0xF0, 0x01, 0x02, 0x37, 0x03, 0x04, 0xF7});
+}
+
+// A route that may not send (a device the app sends no MIDI) takes no channel message, but does take a SysEx.
+void leg_no_send() {
+	fresh();
+	g_pooled.routes.clear();
+	(void)g_pooled.routes.add({.port = kUsbPort, .group = 4, .may_send = false});
+	g_pooled.sendMessage(Message::note_on(0, 0x3C, 0x40));
+	send_sysex(g_pooled, {0xF0, 0x01, 0x02, 0x03, 0x04, 0xF7});
+	drain(5);
+	check("NO-SEND", flatten(take_usb()), {0x44, 0xF0, 0x01, 0x02, 0x47, 0x03, 0x04, 0xF7});
+	g_pooled.routes.clear();
+}
+
+constexpr void (*kLegs[])() = {leg_din_kinds,         leg_usb_kinds,  leg_din_sysex,  leg_usb_sysex,    leg_0x7d,
+                               leg_clock_after_sysex, leg_din_paused, leg_usb_paused, leg_din_large,    leg_f1f3,
+                               leg_din_interleave,    leg_busy,       leg_detach,     leg_pooled_sysex, leg_no_send};
 
 void run_tick() {
 	switch (g_stage) {

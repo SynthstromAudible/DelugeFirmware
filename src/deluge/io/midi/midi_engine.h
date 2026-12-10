@@ -96,12 +96,30 @@ public:
 
 	/// @brief Starts sending the SysEx @p head followed by @p tail (framed by `F0` and `F7` between them) on @p port's
 	///        @p cable, and sends what fits now; the MIDI routine sends the rest as the port has room.
-	/// @return False, sending nothing, for a port and cable with no sender (a hosted USB device), while that cable's
-	///         previous SysEx is still going, or for a message over `SysexSender::kCapacity` bytes or unframed.
+	/// @return False, sending nothing, when every sender is taken, while that cable's previous SysEx is still going, or
+	///         for a message over `SysexSender::kCapacity` bytes or unframed.
 	bool sendSysex(DelugeMidiPort port, uint8_t cable, std::span<const uint8_t> head, std::span<const uint8_t> tail);
 
-	/// @brief Sends what fits of each SysEx in progress; while no computer is connected, abandons those on USB.
+	/// @brief Sends what fits of each SysEx in progress; while no computer is connected, abandons those on its port.
 	void pumpOutgoingSysex();
+
+	/// @name Sending to a device: to its routes
+	/// @{
+
+	/// @brief @p message to each of @p device's routes that may send.
+	void send(MIDICable& device, deluge::midi::Message message);
+	/// @brief The SysEx @p data (framed by `F0` and `F7`) to @p device's first route, under the ID its requests use.
+	///        Shorter than a port takes (DIN 3 bytes, USB 6), unframed, or with no route: not sent.
+	void send_sysex(MIDICable& device, const uint8_t* data, int32_t len);
+	/// @brief Room in @p device's first route's port, in bytes of serial MIDI; 0 with no route.
+	[[nodiscard]] size_t send_buffer_space(const MIDICable& device) const;
+	/// @brief Registered parameter @p number on @p channel set to @p value, as its five control changes.
+	void send_rpn(MIDICable& device, uint8_t channel, uint16_t number, uint8_t value);
+	/// @brief The MPE configuration messages for each of @p device's output zones that is on.
+	void announce_output_zones(MIDICable& device);
+	/// @brief Abandons and frees the SysEx senders on @p port: it went away.
+	void forget_port(DelugeMidiPort port);
+	/// @}
 
 	void sendPGMChange(MIDISource source, int32_t channel, int32_t pgm, int32_t filter);
 	void sendAllNotesOff(MIDISource source, int32_t channel, int32_t filter);

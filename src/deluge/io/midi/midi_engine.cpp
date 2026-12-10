@@ -240,29 +240,45 @@ void MidiEngine::sendSerialMidi(Message message) {
 }
 
 namespace {
-/// One SysEx sender per port and cable: DIN, then the USB peripheral's cables 0 to 2. At file scope, in SDRAM: each
-/// holds a whole message.
-PLACE_SDRAM_BSS std::array<deluge::midi::SysexSender, 4> outgoingSysex;
+/// A SysEx sender and the port and cable it is sending on. DIN's is the first, always; the others are taken by the
+/// first SysEx to a port and cable and given back when that port goes: enough for the upstream cables and a hosted
+/// device on each slot.
+struct PooledSender {
+	deluge::midi::SysexSender sender;
+	DelugeMidiPort port;
+	uint8_t cable;
+	bool claimed;
+};
+constexpr size_t kDinSender = 0;
+constexpr size_t kSysexSenders = 1 + 3 + MAX_NUM_USB_MIDI_DEVICES;
+/// At file scope, in SDRAM: each holds a whole message.
+PLACE_SDRAM_BSS std::array<PooledSender, kSysexSenders> outgoingSysex;
 /// A batch on its way across the boundary.
 PLACE_SDRAM_BSS std::array<DelugeUmpPacket, deluge::midi::SysexSender::kMaxBatch> outgoingBatch;
-constexpr size_t kDinSender = 0;
-constexpr size_t kFirstUsbSender = 1;
-constexpr uint8_t kUsbSenderCables = 3;
 
 /// The USB peripheral's port: the connection to a computer.
 DelugeMidiPort usbPeripheralPort() {
 	return deluge_midi_usb_port(0, 0);
 }
 
-/// The sender for @p port's @p cable, or none.
+/// The sender for @p port's @p cable: the one already sending there, else a free one; none when all are taken.
 deluge::midi::SysexSender* senderFor(DelugeMidiPort port, uint8_t cable) {
 	if (port == DELUGE_MIDI_DIN) {
-		return &outgoingSysex[kDinSender];
+		return &outgoingSysex[kDinSender].sender;
 	}
-	if (port == usbPeripheralPort() && cable < kUsbSenderCables) {
-		return &outgoingSysex[kFirstUsbSender + cable];
+	const auto pooled = std::span{outgoingSysex}.subspan(kDinSender + 1);
+	const auto here = [port, cable](const PooledSender& p) { return p.claimed && p.port == port && p.cable == cable; };
+	if (const auto it = std::ranges::find_if(pooled, here); it != pooled.end()) {
+		return &it->sender;
 	}
-	return nullptr;
+	const auto free = std::ranges::find_if(pooled, [](const PooledSender& p) { return !p.claimed; });
+	if (free == pooled.end()) {
+		return nullptr;
+	}
+	free->port = port;
+	free->cable = cable;
+	free->claimed = true;
+	return &free->sender;
 }
 
 DelugeUmpPacket packetOf(const deluge::midi::Ump& ump) {
@@ -299,23 +315,81 @@ bool MidiEngine::sendSysex(DelugeMidiPort port, uint8_t cable, std::span<const u
 
 void MidiEngine::pumpOutgoingSysex() {
 	if (!deluge_midi_usb_peripheral_connected()) {
-		const bool abandoned = std::ranges::any_of(std::span{outgoingSysex}.subspan(kFirstUsbSender),
-		                                           [](const auto& sender) { return sender.busy(); });
+		const DelugeMidiPort peripheral = usbPeripheralPort();
+		const bool abandoned = std::ranges::any_of(outgoingSysex, [peripheral](const PooledSender& p) {
+			return p.claimed && p.port == peripheral && p.sender.busy();
+		});
+		forget_port(peripheral);
 		if (abandoned) {
-			for (auto& sender : std::span{outgoingSysex}.subspan(kFirstUsbSender)) {
-				sender.abandon();
-			}
 			// A write while no computer is connected forgets the board's half-sent SysEx too, so the next one starts
 			// clean.
-			(void)deluge_midi_write_ump(usbPeripheralPort(), nullptr, 0, outputStamp_);
+			(void)deluge_midi_write_ump(peripheral, nullptr, 0, outputStamp_);
 		}
 	}
-	for (size_t i = 0; i < outgoingSysex.size(); i++) {
-		if (outgoingSysex[i].busy()) {
-			pump(outgoingSysex[i], i == kDinSender ? DelugeMidiPort{DELUGE_MIDI_DIN} : usbPeripheralPort(),
-			     outputStamp_);
+	if (outgoingSysex[kDinSender].sender.busy()) {
+		pump(outgoingSysex[kDinSender].sender, DELUGE_MIDI_DIN, outputStamp_);
+	}
+	// By port and cable, not by when each was taken: two cables' SysEx sharing a port interleave as they always have
+	std::array<PooledSender*, kSysexSenders> busy{};
+	size_t count = 0;
+	for (PooledSender& pooled : std::span{outgoingSysex}.subspan(kDinSender + 1)) {
+		if (pooled.claimed && pooled.sender.busy()) {
+			busy[count++] = &pooled;
 		}
 	}
+	std::ranges::sort(std::span{busy.data(), count}, [](const PooledSender* a, const PooledSender* b) {
+		return std::pair{a->port, a->cable} < std::pair{b->port, b->cable};
+	});
+	for (PooledSender* pooled : std::span{busy.data(), count}) {
+		pump(pooled->sender, pooled->port, outputStamp_);
+	}
+}
+
+void MidiEngine::forget_port(DelugeMidiPort port) {
+	for (PooledSender& pooled : std::span{outgoingSysex}.subspan(kDinSender + 1)) {
+		if (pooled.claimed && pooled.port == port) {
+			pooled.sender.abandon();
+			pooled.claimed = false;
+		}
+	}
+}
+
+void MidiEngine::send(MIDICable& device, Message message) {
+	for (const deluge::midi::Route& route : device.routes.entries()) {
+		if (route.may_send) {
+			writeMessage(route.port, message, route.group);
+		}
+	}
+}
+
+void MidiEngine::send_sysex(MIDICable& device, const uint8_t* data, int32_t len) {
+	const auto routes = device.routes.entries();
+	if (routes.empty()) {
+		return;
+	}
+	const deluge::midi::Route& route = routes.front();
+	const int32_t shortest = route.port == DELUGE_MIDI_DIN ? 3 : 6;
+	if (len < shortest || data[0] != 0xf0 || data[len - 1] != 0xf7) {
+		return;
+	}
+	// Under the ID this device's requests use: a tool still on the deprecated developer ID is answered in kind
+	const auto [head, tail] = device.protocol.reply_header(std::span<const uint8_t>{data, static_cast<size_t>(len)});
+	(void)sendSysex(route.port, route.group, head, tail);
+}
+
+size_t MidiEngine::send_buffer_space(const MIDICable& device) const {
+	const auto routes = device.routes.entries();
+	return routes.empty() ? 0 : deluge_midi_write_room(routes.front().port);
+}
+
+void MidiEngine::send_rpn(MIDICable& device, uint8_t channel, uint16_t number, uint8_t value) {
+	for (const Message& message : deluge::midi::rpn_messages(channel, number, value)) {
+		send(device, message);
+	}
+}
+
+void MidiEngine::announce_output_zones(MIDICable& device) {
+	device.protocol.announce_output_zones([this, &device](const Message& message) { send(device, message); });
 }
 
 namespace {

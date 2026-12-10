@@ -28,10 +28,6 @@ public:
 
 	[[nodiscard]] bool wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_t filter) const override;
 
-	void sendMessage(deluge::midi::Message message) override;
-	void sendSysex(const uint8_t* data, int32_t len) override;
-	size_t sendBufferSpace() const override;
-
 	void connectedNow(int32_t midiDeviceNum);
 	void sendMCMsNowIfNeeded();
 	uint8_t needsToSendMCMs;

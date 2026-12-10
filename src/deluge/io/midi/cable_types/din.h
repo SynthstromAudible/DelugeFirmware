@@ -18,11 +18,13 @@
 #pragma once
 
 #include "deluge/io/midi/midi_device.h"
+#include "libdeluge/midi_io.h"
 
 class MIDICableDINPorts final : public MIDICable {
 public:
 	MIDICableDINPorts() {
 		connectionFlags = 1; // DIN ports are always connected
+		(void)routes.add({.port = DELUGE_MIDI_DIN, .group = 0, .may_send = true});
 	}
 
 	[[nodiscard]] bool wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_t filter) const override;
@@ -30,8 +32,4 @@ public:
 	void writeReferenceAttributesToFile(Serializer& writer) override;
 	void writeToFlash(uint8_t* memory) override;
 	char const* getDisplayName() override;
-
-	void sendMessage(deluge::midi::Message message) override;
-	void sendSysex(const uint8_t* data, int32_t len) override;
-	size_t sendBufferSpace() const override;
 };

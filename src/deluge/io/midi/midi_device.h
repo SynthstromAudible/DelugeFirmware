@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "midi/device.h"
 #include "midi/message.h"
 #include "midi/protocol/group_protocol.h"
 #include "model/model_stack.h"
@@ -143,17 +144,17 @@ public:
 	/// @name Low-level Device I/O
 	/// @{
 
-	/// Send a MIDI message
-	virtual void sendMessage(deluge::midi::Message message) = 0;
+	/// Send a MIDI message (to this cable's routes, through the engine)
+	virtual void sendMessage(deluge::midi::Message message);
 
-	/// Send a chunk of SYSEX data.
+	/// Send a chunk of SYSEX data (to this cable's first route, through the engine).
 	///
 	/// @param data Data to send. Should include the 0xf0 and 0xf7 start/stop bytes.
 	/// @param len Number of bytes in data, including the start/stop bytes.
-	virtual void sendSysex(const uint8_t* data, int32_t len) = 0;
+	virtual void sendSysex(const uint8_t* data, int32_t len);
 
 	/// Get the number of bytes available in the send buffer.
-	[[nodiscard]] virtual size_t sendBufferSpace() const = 0;
+	[[nodiscard]] virtual size_t sendBufferSpace() const;
 
 	/// @}
 	/// @name High-level IO functions
@@ -173,6 +174,8 @@ public:
 	/// This cable's MIDI protocol state (one UMP group): registered parameters, held notes, SysEx in and the reply ID,
 	/// and both directions' MPE zones and bend ranges.
 	deluge::midi::GroupProtocol protocol;
+	/// Where this cable's output goes: set as it connects, cleared as it goes.
+	deluge::midi::Routes routes;
 
 	int32_t defaultVelocityToLevel;
 

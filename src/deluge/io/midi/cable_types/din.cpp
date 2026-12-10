@@ -35,25 +35,6 @@ char const* MIDICableDINPorts::getDisplayName() {
 	return deluge::l10n::get(deluge::l10n::String::STRING_FOR_DIN_PORTS);
 }
 
-void MIDICableDINPorts::sendMessage(deluge::midi::Message message) {
-	midiEngine.sendSerialMidi(message);
-}
-
-size_t MIDICableDINPorts::sendBufferSpace() const {
-	return deluge_midi_write_room(DELUGE_MIDI_DIN);
-}
-
-void MIDICableDINPorts::sendSysex(const uint8_t* data, int32_t len) {
-	if (len < 3 || data[0] != 0xf0 || data[len - 1] != 0xf7) {
-		return;
-	}
-
-	// In order with everything else sent now; the MIDI routine sends what doesn't fit yet. Under the ID this cable's
-	// requests use: a tool still on the deprecated developer ID is answered in kind
-	const auto [head, tail] = protocol.reply_header(std::span<const uint8_t>{data, static_cast<size_t>(len)});
-	(void)midiEngine.sendSysex(DELUGE_MIDI_DIN, 0, head, tail);
-}
-
 bool MIDICableDINPorts::wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_t filter) const {
 	return message.is_system() || MIDICable::wantsToOutputMIDIOnChannel(message, filter);
 }

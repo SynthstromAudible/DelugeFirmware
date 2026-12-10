@@ -59,6 +59,18 @@ bool MIDICable::wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_
 	}
 }
 
+void MIDICable::sendMessage(deluge::midi::Message message) {
+	midiEngine.send(*this, message);
+}
+
+void MIDICable::sendSysex(const uint8_t* data, int32_t len) {
+	midiEngine.send_sysex(*this, data, len);
+}
+
+size_t MIDICable::sendBufferSpace() const {
+	return midiEngine.send_buffer_space(*this);
+}
+
 void MIDICable::sendRPN(int32_t channel, int32_t rpnMSB, int32_t rpnLSB, int32_t valueMSB) {
 	for (const auto& message :
 	     deluge::midi::rpn_messages(static_cast<uint8_t>(channel), static_cast<uint16_t>((rpnMSB << 7) | rpnLSB),
