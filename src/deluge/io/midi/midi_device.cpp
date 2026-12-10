@@ -42,8 +42,9 @@ void MIDICable::writeReferenceToFile(Serializer& writer, char const* tagName) {
 }
 
 bool MIDICable::wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_t filter) const {
-	auto lowerLastMember = ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].lowerZoneLastMemberChannel();
-	auto upperLastMember = ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].upperZoneLastMemberChannel();
+	const deluge::midi::MpeZones& out = protocol.zones(deluge::midi::Direction::Out);
+	auto lowerLastMember = out.lower_last_member();
+	auto upperLastMember = out.upper_last_member();
 
 	switch (filter) {
 	case MIDI_CHANNEL_MPE_LOWER_ZONE:
@@ -67,26 +68,17 @@ void MIDICable::sendRPN(int32_t channel, int32_t rpnMSB, int32_t rpnLSB, int32_t
 }
 
 void MIDICable::sendAllMCMs() {
-	MIDIPort* port = &ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE];
-
-	if (port->lowerZoneLastMemberChannel() != 0) {
-		sendRPN(0, 0, 6, port->lowerZoneLastMemberChannel());
-	}
-
-	if (port->upperZoneLastMemberChannel() != 15) {
-		sendRPN(15, 0, 6, 15 - port->upperZoneLastMemberChannel());
-	}
+	protocol.announce_output_zones([this](const deluge::midi::Message& message) { sendMessage(message); });
 }
 
 bool MIDICable::worthWritingToFile() {
-	return (ports[MIDI_DIRECTION_INPUT_TO_DELUGE].worthWritingToFile()
-	        || ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].worthWritingToFile() || hasDefaultVelocityToLevelSet()
-	        || !sendClock || !receiveClock || is_relative || midi_thru);
+	return (portWorthWriting(deluge::midi::Direction::In) || portWorthWriting(deluge::midi::Direction::Out)
+	        || hasDefaultVelocityToLevelSet() || !sendClock || !receiveClock || is_relative || midi_thru);
 }
 
 void MIDICable::writePorts(Serializer& writer) {
-	ports[MIDI_DIRECTION_INPUT_TO_DELUGE].writeToFile(writer, "input");
-	ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].writeToFile(writer, "output");
+	writePort(writer, deluge::midi::Direction::In, "input");
+	writePort(writer, deluge::midi::Direction::Out, "output");
 }
 
 // Not to be called for MIDICableUSBHosted. readAHostedDeviceFromFile() handles that and needs to read the name and
@@ -96,10 +88,10 @@ void MIDICable::readFromFile(Deserializer& reader) {
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
 
 		if (!strcmp(tagName, "input")) {
-			ports[MIDI_DIRECTION_INPUT_TO_DELUGE].readFromFile(reader, nullptr);
+			readPort(reader, deluge::midi::Direction::In);
 		}
 		else if (!strcmp(tagName, "output")) {
-			ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].readFromFile(reader, this);
+			readPort(reader, deluge::midi::Direction::Out);
 		}
 		else if (!strcmp(tagName, "defaultVolumeVelocitySensitivity")) {
 			defaultVelocityToLevel = reader.readTagOrAttributeValueInt();
@@ -144,10 +136,11 @@ void MIDICable::writeToFile(Serializer& writer, char const* tagName) {
 	writer.writeClosingTag(tagName);
 }
 
-void MIDIPort::writeToFile(Serializer& writer, char const* tagName) {
+void MIDICable::writePort(Serializer& writer, deluge::midi::Direction direction, char const* tagName) {
 
-	const uint8_t lowerLastMember = lowerZoneLastMemberChannel();
-	int32_t numUpperMemberChannels = 15 - upperZoneLastMemberChannel();
+	const deluge::midi::MpeZones& zones = protocol.zones(direction);
+	const uint8_t lowerLastMember = zones.lower_last_member();
+	int32_t numUpperMemberChannels = 15 - zones.upper_last_member();
 
 	if (numUpperMemberChannels || lowerLastMember) {
 		writer.writeOpeningTag(tagName);
@@ -167,7 +160,11 @@ void MIDIPort::writeToFile(Serializer& writer, char const* tagName) {
 	}
 }
 
-void MIDIPort::readFromFile(Deserializer& reader, MIDICable* deviceToSendMCMsOn) {
+void MIDICable::readPort(Deserializer& reader, deluge::midi::Direction direction) {
+	deluge::midi::ExpressionInput& expression = protocol.expression(direction);
+	const auto lowerZoneLastMemberChannel = [&] { return expression.zones().lower_last_member(); };
+	const auto upperZoneLastMemberChannel = [&] { return expression.zones().upper_last_member(); };
+	MIDICable* deviceToSendMCMsOn = direction == deluge::midi::Direction::Out ? this : nullptr;
 	char const* tagName;
 	bool sentMPEConfig = false;
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
@@ -226,6 +223,7 @@ void MIDIPort::readFromFile(Deserializer& reader, MIDICable* deviceToSendMCMsOn)
 	}
 }
 
-bool MIDIPort::worthWritingToFile() {
-	return (lowerZoneLastMemberChannel() || upperZoneLastMemberChannel() != 15);
+bool MIDICable::portWorthWriting(deluge::midi::Direction direction) const {
+	const deluge::midi::MpeZones& zones = protocol.zones(direction);
+	return (zones.lower_last_member() || zones.upper_last_member() != 15);
 }

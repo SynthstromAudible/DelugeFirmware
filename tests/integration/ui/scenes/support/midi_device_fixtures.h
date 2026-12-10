@@ -57,7 +57,7 @@ protected:
 
 /// @brief Every field the page can touch, on both cables, as one string.
 ///
-/// Five per-cable settings and both `MIDIPort`s' two member-channel numbers, for cable A **and** cable B. A hook wired
+/// Five per-cable settings and both directions' two member-channel numbers, for cable A **and** cable B. A hook wired
 /// to the wrong field, the wrong port or the wrong cable moves this string; a hook that merely round-trips through
 /// itself does not.
 struct CableState {
@@ -70,8 +70,8 @@ struct CableState {
 		s += " thru=" + std::to_string(int(c.midi_thru));
 		for (int32_t p = 0; p < 2; p++) {
 			s += (p == 0 ? " in[" : " out[");
-			s += std::to_string(c.ports[p].lowerZoneLastMemberChannel()) + ","
-			     + std::to_string(c.ports[p].upperZoneLastMemberChannel()) + "]";
+			s += std::to_string(c.protocol.zones(midiDirection(static_cast<int32_t>(p))).lower_last_member()) + ","
+			     + std::to_string(c.protocol.zones(midiDirection(static_cast<int32_t>(p))).upper_last_member()) + "]";
 		}
 		return s;
 	}
@@ -86,8 +86,8 @@ inline void baseline(SpecCable& a, SpecCable& b) {
 	a.receiveClock = false;
 	a.is_relative = false;
 	a.midi_thru = true;
-	a.ports[0].setZoneLastMemberChannels(3, 12);
-	a.ports[1].setZoneLastMemberChannels(5, 10);
+	(void)a.protocol.set_zones(deluge::midi::Direction::In, 3, 12);
+	(void)a.protocol.set_zones(deluge::midi::Direction::Out, 5, 10);
 	a.sent.clear();
 
 	b.defaultVelocityToLevel = 1073741824;
@@ -95,8 +95,8 @@ inline void baseline(SpecCable& a, SpecCable& b) {
 	b.receiveClock = true;
 	b.is_relative = true;
 	b.midi_thru = false;
-	b.ports[0].setZoneLastMemberChannels(1, 14);
-	b.ports[1].setZoneLastMemberChannels(2, 13);
+	(void)b.protocol.set_zones(deluge::midi::Direction::In, 1, 14);
+	(void)b.protocol.set_zones(deluge::midi::Direction::Out, 2, 13);
 	b.sent.clear();
 }
 

@@ -328,8 +328,8 @@ PLACE_SDRAM_BSS std::array<DelugeMidiUmp, kPacketsPerRead> receivedPackets;
 void MidiEngine::receivePacket(MIDICable& cable, const DelugeMidiUmp& packet) {
 	const deluge::midi::Ump ump{.words = {packet.words[0], packet.words[1], packet.words[2], packet.words[3]}};
 	if (ump.type() == deluge::midi::UmpType::Data64) {
-		if (const auto sysex = cable.incomingSysex.push(ump)) {
-			midiSysexReceived(cable, sysex->data(), static_cast<int32_t>(sysex->size()));
+		if (const auto sysex = cable.protocol.receive_sysex(ump)) {
+			midiSysexReceived(cable, *sysex);
 		}
 		return;
 	}
@@ -348,23 +348,20 @@ void MidiEngine::checkIncomingDinMidi() {
 
 uint8_t usbCurrentlyInitialized = false;
 
-void MidiEngine::midiSysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
+void MidiEngine::midiSysexReceived(MIDICable& cable, const deluge::midi::ReceivedSysex& received) {
 	using namespace deluge::midi;
-	const std::span<const uint8_t> message{data, static_cast<size_t>(std::max<int32_t>(len, 0))};
-	const std::optional<SysexRequest> request = route_sysex(message);
-	if (!request) {
-		return;
-	}
-	if (std::holds_alternative<IdentityRequest>(*request)) {
+	const SysexRequest& request = received.request;
+	if (std::holds_alternative<IdentityRequest>(request)) {
 		const auto& version = deluge::serialization::kReleaseVersion;
 		const auto reply = identity_reply(version.major, version.minor, version.patch);
 		cable.sendSysex(reply.data(), static_cast<int32_t>(reply.size()));
 		return;
 	}
-	const auto& command = std::get<DelugeCommand>(*request);
-	cable.sysexReplyId = command.id;
-	// The handlers take the engine's own buffer, from the command byte through the F7
-	uint8_t* const payloadStart = data + (command.payload.data() - message.data());
+	const auto& command = std::get<DelugeCommand>(request);
+	// The handlers take the cable's own reassembly buffer, writable, from the command byte through the F7: the
+	// command's payload is a read-only view of the same bytes, so its offset into the message picks them out
+	const auto payloadOffset = static_cast<size_t>(command.payload.data() - received.message.data());
+	uint8_t* const payloadStart = received.message.subspan(payloadOffset).data();
 	const auto payloadLength = static_cast<int32_t>(command.payload.size());
 	switch (command.command) {
 	case SysEx::SysexCommands::Ping: { // PING test message, reply
@@ -454,30 +451,20 @@ void MidiEngine::checkIncomingUsbMidi() {
 
 namespace {
 
-/// Releases the notes @p cable holds on the channels in @p moved, while the zones still route them to the instrument
-/// that took their note-on. The note-offs are this cable's own and go out through no MIDI thru.
-void releaseHeldNotes(MIDICable& cable, uint16_t moved) {
-	for (uint8_t channel = 0; channel < deluge::midi::HeldNotes::kChannels; channel++) {
-		if ((moved >> channel & 1u) == 0) {
-			continue;
-		}
-		cable.held.for_each(channel, [&](uint8_t note) {
-			bool noThru = false;
-			playbackHandler.noteMessageReceived(cable, false, channel, note, kDefaultLiftValue, &noThru);
-		});
-		cable.held.clear(channel);
+/// A control change received on @p cable's input, for its registered parameters: the protocol applies one it completes,
+/// first releasing the notes held on the channels an MPE configuration moves (this cable's own note-offs, through no
+/// MIDI thru); the app acts on its effects (the song learns each bend range; an MPE configuration recounts the zones,
+/// marks the devices to save and refreshes the menus).
+void registeredParameterReceived(MIDICable& cable, const Message& message) {
+	const auto release = [&cable](uint8_t channel, uint8_t note) {
+		bool noThru = false;
+		playbackHandler.noteMessageReceived(cable, false, channel, note, kDefaultLiftValue, &noThru);
+	};
+	const std::optional<deluge::midi::Effects> received = cable.protocol.control_change(message, release);
+	if (!received) {
+		return;
 	}
-}
-
-/// A registered parameter received on @p cable's input: the protocol state applies it, the app acts on its effects
-/// (the song learns each bend range; an MPE configuration releases the notes on the channels it moves, recounts the
-/// zones, marks the devices to save and refreshes the menus).
-void registeredParameterReceived(MIDICable& cable, const deluge::midi::Rpn& rpn) {
-	deluge::midi::ExpressionInput& input = cable.expressionInput();
-	if (const uint16_t moved = input.preview(rpn).moved; moved != 0) {
-		releaseHeldNotes(cable, moved);
-	}
-	const deluge::midi::Effects effects = input.apply(rpn);
+	const deluge::midi::Effects& effects = *received;
 	if (effects.bend_ranges.size() == 0 && !effects.configured) {
 		return;
 	}
@@ -540,7 +527,7 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, u
 
 		// All these messages, we should only interpret if there's definitely a song loaded
 		if (currentSong) {
-			cable.held.feed(message);
+			cable.protocol.note(message);
 			// Learned bindings are matched through the mapping index: bring it up to date with what changed since.
 			deluge::midi::refreshMappingIndex();
 
@@ -570,9 +557,7 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, u
 
 					// Interpret RPN stuff, before we additionally try to process the CC within the song, in case it
 					// means something different to the user.
-					if (const auto rpn = cable.rpn.feed(message)) {
-						registeredParameterReceived(cable, *rpn);
-					}
+					registeredParameterReceived(cable, message);
 
 					playbackHandler.midiCCReceived(cable, channel, data1, data2, &shouldDoMidiThruNow);
 				}

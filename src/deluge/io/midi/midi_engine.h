@@ -147,12 +147,11 @@ public:
 	/// data.
 	void midiMessageReceived(MIDICable& cable, const deluge::midi::Message& message, uint32_t* timer = nullptr);
 
-	/// Notify reception of a MIDI sysex block.
+	/// Acts on a SysEx message @p cable completed and its protocol routed.
 	///
 	/// @param cable Source cable for the sysex data
-	/// @param data sysex data block, not including the start and stop bytes
-	/// @param len number of bytes in data
-	void midiSysexReceived(MIDICable& cable, uint8_t* data, int32_t len);
+	/// @param received The message, framed by `F0` and `F7`, in the cable's reassembly buffer, and its request
+	void midiSysexReceived(MIDICable& cable, const deluge::midi::ReceivedSysex& received);
 
 private:
 	using EventStackStorage = std::array<MIDISource, 16>;

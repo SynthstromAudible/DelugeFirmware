@@ -160,7 +160,7 @@ void fresh() {
 	                         static_cast<MIDICable*>(&MIDIDeviceManager::upstreamUSBMIDICable1),
 	                         static_cast<MIDICable*>(&MIDIDeviceManager::upstreamUSBMIDICable2),
 	                         static_cast<MIDICable*>(&MIDIDeviceManager::upstreamUSBMIDICable3)}) {
-		cable->sysexReplyId = deluge::midi::SysexId::Deluge;
+		cable->protocol.set_reply_id(deluge::midi::SysexId::Deluge);
 	}
 	(void)take_din();
 	(void)take_usb();
@@ -273,7 +273,7 @@ Bytes deluge_sysex_of(size_t length) {
 // A cable whose requests use the developer ID sends a Deluge-header message as F0 7D and the rest after the header.
 void leg_0x7d() {
 	fresh();
-	MIDIDeviceManager::upstreamUSBMIDICable1.sysexReplyId = deluge::midi::SysexId::Developer;
+	MIDIDeviceManager::upstreamUSBMIDICable1.protocol.set_reply_id(deluge::midi::SysexId::Developer);
 	Bytes want;
 	for (const size_t length : {20, 200}) {
 		const Bytes sysex = deluge_sysex_of(length);
@@ -284,7 +284,7 @@ void leg_0x7d() {
 	const std::vector<Packet> usb = take_usb();
 	check("0X7D", sysex_bytes(usb), want);
 	record("0X7D", take_din(), usb);
-	MIDIDeviceManager::upstreamUSBMIDICable1.sysexReplyId = deluge::midi::SysexId::Deluge;
+	MIDIDeviceManager::upstreamUSBMIDICable1.protocol.set_reply_id(deluge::midi::SysexId::Deluge);
 }
 
 void leg_clock_after_sysex() {

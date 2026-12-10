@@ -19,7 +19,7 @@
 ///   * **the fixture has two cables**, and every write is checked to leave the other one exactly
 ///     where it was. `MenuContext::midi_device` is the first binding input that is a *selection*
 ///     rather than a global, and a hook that reached for `MIDIDeviceManager::dinMIDIPorts` (or for
-///     the wrong `MIDIPort` of the right cable) would pass a one-cable spec.
+///     the wrong direction of the right cable) would pass a one-cable spec.
 ///   * **each example starts from the asymmetric baseline**, drives the port with a value, and compares the captured
 ///     state string with the frozen one: the port is compared with main's answer, not with a restatement of its own
 ///     rule.
@@ -602,7 +602,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 		}
 		s->zones[std::to_underlying(bind::MidiDirection::OUT)].lower_last_member = 7;
 		expect(midi.write(a, *s)).to_be_true();
-		expect(int(f.a->ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].lowerZoneLastMemberChannel())).to_equal(7);
+		expect(int(f.a->protocol.zones(deluge::midi::Direction::Out).lower_last_member())).to_equal(7);
 		// `sendRPN(0, 0, 6, 7)`: RPN LSB, RPN MSB, the value, then the two null-RPN CCs.
 		expect(f.a->sent).to_equal(std::vector<std::string>{"0:100=6", "0:101=0", "0:6=7", "0:100=127", "0:101=127"});
 
@@ -616,7 +616,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 		f.a->sent.clear();
 		s->zones[std::to_underlying(bind::MidiDirection::IN)].lower_last_member = 9;
 		expect(midi.write(a, *s)).to_be_true();
-		expect(int(f.a->ports[MIDI_DIRECTION_INPUT_TO_DELUGE].lowerZoneLastMemberChannel())).to_equal(9);
+		expect(int(f.a->protocol.zones(deluge::midi::Direction::In).lower_last_member())).to_equal(9);
 		expect(f.a->sent.empty()).to_be_true();
 	});
 
@@ -625,15 +625,15 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 		bind::MidiDevices& midi = *deluge::gui::shell_host::host_ports().midi;
 		MIDICable& din = MIDIDeviceManager::dinMIDIPorts;
 		const uint8_t saved_flags = din.connectionFlags;
-		const MIDIPort saved_out = din.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE];
-		const MIDIPort saved_in = din.ports[MIDI_DIRECTION_INPUT_TO_DELUGE];
+		const deluge::midi::ExpressionInput saved_out = din.protocol.expression(deluge::midi::Direction::Out);
+		const deluge::midi::ExpressionInput saved_in = din.protocol.expression(deluge::midi::Direction::In);
 		const bool saved_dirty = MIDIDeviceManager::anyChangesToSave;
 
 		// DIN connected, with an output lower zone the recount has not seen yet.
 		din.connectionFlags = 1;
-		din.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].setZoneLastMemberChannels(6, din.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].upperZoneLastMemberChannel());
+		(void)din.protocol.set_zones(deluge::midi::Direction::Out, 6, din.protocol.zones(deluge::midi::Direction::Out).upper_last_member());
 		MIDIDeviceManager::recountSmallestMPEZones();
-		din.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].setZoneLastMemberChannels(4, din.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].upperZoneLastMemberChannel());
+		(void)din.protocol.set_zones(deluge::midi::Direction::Out, 4, din.protocol.zones(deluge::midi::Direction::Out).upper_last_member());
 		expect(int(MIDIDeviceManager::lowestLastMemberChannelOfLowerZoneOnConnectedOutput)).to_equal(6);
 
 		// An unchanged write applies nothing.
@@ -652,7 +652,7 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 			expect(MIDIDeviceManager::anyChangesToSave).to_be_true();
 
 			// A clock change marks and does not recount.
-			din.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].setZoneLastMemberChannels(2, din.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].upperZoneLastMemberChannel());
+			(void)din.protocol.set_zones(deluge::midi::Direction::Out, 2, din.protocol.zones(deluge::midi::Direction::Out).upper_last_member());
 			MIDIDeviceManager::anyChangesToSave = false;
 			s = midi.settings(deluge::midi::kDin);
 			if (s) {
@@ -665,8 +665,8 @@ describe midi_device_host_writes("scenes::menu: the host's MIDI devices port app
 		}
 
 		din.connectionFlags = saved_flags;
-		din.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE] = saved_out;
-		din.ports[MIDI_DIRECTION_INPUT_TO_DELUGE] = saved_in;
+		din.protocol.expression(deluge::midi::Direction::Out) = saved_out;
+		din.protocol.expression(deluge::midi::Direction::In) = saved_in;
 		MIDIDeviceManager::recountSmallestMPEZones();
 		MIDIDeviceManager::anyChangesToSave = saved_dirty;
 	});
@@ -837,10 +837,10 @@ describe midi_device_mpe("scenes::menu: the MPE direction, zone and member-chann
 					    "mpe/" + std::to_string(direction) + "/" + std::to_string(zone) + "/" + std::to_string(value);
 					expect(path + " " + CableState::capture(*f.a, *f.b))
 					    .to_equal(path + " " + table().value(path, "state"));
-					const std::vector<std::string> ports{std::to_string(f.a->ports[0].lowerZoneLastMemberChannel()),
-					                                     std::to_string(f.a->ports[0].upperZoneLastMemberChannel()),
-					                                     std::to_string(f.a->ports[1].lowerZoneLastMemberChannel()),
-					                                     std::to_string(f.a->ports[1].upperZoneLastMemberChannel())};
+					const std::vector<std::string> ports{std::to_string(f.a->protocol.zones(deluge::midi::Direction::In).lower_last_member()),
+					                                     std::to_string(f.a->protocol.zones(deluge::midi::Direction::In).upper_last_member()),
+					                                     std::to_string(f.a->protocol.zones(deluge::midi::Direction::Out).lower_last_member()),
+					                                     std::to_string(f.a->protocol.zones(deluge::midi::Direction::Out).upper_last_member())};
 					expect(frozen_list(path, "ports")).to_equal(ports);
 					// The MCM tail: five CCs on the master channel, but only for an OUT port.
 					expect(frozen_list(path, "sent")).to_equal(f.a->sent);
@@ -927,7 +927,7 @@ describe midi_device_mpe("scenes::menu: the MPE direction, zone and member-chann
 		const int32_t before = member_channels(ctx, MIDI_DIRECTION_INPUT_TO_DELUGE, MPE_ZONE_LOWER_NUMBERED_FROM_0);
 		expect(menu_scene().state().edit_int).to_equal(before);
 
-		f.a->ports[MIDI_DIRECTION_INPUT_TO_DELUGE].setZoneLastMemberChannels(7, f.a->ports[MIDI_DIRECTION_INPUT_TO_DELUGE].upperZoneLastMemberChannel());
+		(void)f.a->protocol.set_zones(deluge::midi::Direction::In, 7, f.a->protocol.zones(deluge::midi::Direction::In).upper_last_member());
 		const int32_t after = member_channels(ctx, MIDI_DIRECTION_INPUT_TO_DELUGE, MPE_ZONE_LOWER_NUMBERED_FROM_0);
 		expect(after).not_().to_equal(before);
 		deluge::gui::ui::mpeZonesPotentiallyUpdated();

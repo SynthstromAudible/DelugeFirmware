@@ -142,8 +142,9 @@ public:
 		cable->is_relative = settings.relative;
 		cable->midi_thru = settings.thru;
 		for (size_t dir = 0; dir < settings.zones.size(); dir++) {
-			cable->ports[dir].setZoneLastMemberChannels(settings.zones[dir].lower_last_member,
-			                                            settings.zones[dir].upper_last_member);
+			(void)cable->protocol.set_zones(midiDirection(static_cast<int32_t>(dir)),
+			                                settings.zones[dir].lower_last_member,
+			                                settings.zones[dir].upper_last_member);
 		}
 		// `ZoneNumMemberChannels::writeCurrentValue`
 		// (`origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`): the zone, the recount, the save
@@ -191,8 +192,9 @@ private:
 		    .thru = cable.midi_thru,
 		};
 		for (size_t dir = 0; dir < s.zones.size(); dir++) {
-			s.zones[dir] = {.lower_last_member = cable.ports[dir].lowerZoneLastMemberChannel(),
-			                .upper_last_member = cable.ports[dir].upperZoneLastMemberChannel()};
+			const deluge::midi::MpeZones& zones = cable.protocol.zones(midiDirection(static_cast<int32_t>(dir)));
+			s.zones[dir] = {.lower_last_member = zones.lower_last_member(),
+			                .upper_last_member = zones.upper_last_member()};
 		}
 		return s;
 	}

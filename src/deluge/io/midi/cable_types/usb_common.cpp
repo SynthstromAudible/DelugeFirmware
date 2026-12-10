@@ -94,8 +94,7 @@ void MIDICableUSB::sendSysex(const uint8_t* data, int32_t len) {
 	}
 
 	// Under the ID this cable's requests use: a tool still on the deprecated developer ID is answered in kind
-	const auto [head, tail] =
-	    deluge::midi::reply_header(sysexReplyId, std::span<const uint8_t>{data, static_cast<size_t>(len)});
+	const auto [head, tail] = protocol.reply_header(std::span<const uint8_t>{data, static_cast<size_t>(len)});
 	(void)midiEngine.sendSysex(connectedDevice->port, portNumber, head, tail);
 }
 

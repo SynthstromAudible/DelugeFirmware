@@ -133,10 +133,14 @@ struct Current {
 
 /// @brief An MPE lower zone on the cable's input for one example: channels 1..@p last are member channels.
 struct MpeZone {
-	MIDIPort& port = cable().ports[MIDI_DIRECTION_INPUT_TO_DELUGE];
-	uint8_t saved = port.lowerZoneLastMemberChannel();
-	explicit MpeZone(uint8_t last) { port.setZoneLastMemberChannels(last, port.upperZoneLastMemberChannel()); }
-	~MpeZone() { port.setZoneLastMemberChannels(saved, port.upperZoneLastMemberChannel()); }
+	deluge::midi::ExpressionInput& port = cable().protocol.expression(deluge::midi::Direction::In);
+	uint8_t saved = port.zones().lower_last_member();
+	explicit MpeZone(uint8_t last) {
+		(void)port.set_zones(deluge::midi::MpeZones::with_last_members(last, port.zones().upper_last_member()));
+	}
+	~MpeZone() {
+		(void)port.set_zones(deluge::midi::MpeZones::with_last_members(saved, port.zones().upper_last_member()));
+	}
 };
 
 } // namespace

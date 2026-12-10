@@ -558,10 +558,10 @@ void install(const Fixture& f, MappingTable table) {
 }
 
 /// Random MPE zones on @p port: each zone off half the time.
-void randomZones(std::mt19937& rng, MIDIPort& port) {
+void randomZones(std::mt19937& rng, deluge::midi::ExpressionInput& port) {
 	const auto lower_last = static_cast<uint8_t>(rng() % 2 ? 0 : 1 + rng() % 14);
 	const auto upper_last = static_cast<uint8_t>(rng() % 2 ? 15 : 1 + rng() % 14);
-	port.setZoneLastMemberChannels(lower_last, upper_last);
+	(void)port.set_zones(deluge::midi::MpeZones::with_last_members(lower_last, upper_last));
 }
 
 // ---- The legs: the index follows the song and the devices ----
@@ -1903,8 +1903,8 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 
 	std::array<MIDICable*, 2> cables{&MIDIDeviceManager::dinMIDIPorts, &MIDIDeviceManager::upstreamUSBMIDICable1};
 	const bool differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
-	std::array<MIDIPort, 2> ports{cables[0]->ports[MIDI_DIRECTION_INPUT_TO_DELUGE],
-	                              cables[1]->ports[MIDI_DIRECTION_INPUT_TO_DELUGE]};
+	std::array<deluge::midi::ExpressionInput, 2> ports{cables[0]->protocol.expression(deluge::midi::Direction::In),
+	                                                   cables[1]->protocol.expression(deluge::midi::Direction::In)};
 
 	std::mt19937 rng{kSeed};
 	int32_t cases = 0;
@@ -1947,13 +1947,13 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 		const deluge::midi::MappingIndex& index = deluge::midi::mappingIndex();
 		for (int32_t m = 0; m < kMessagesPerTable; m++) {
 			MIDIDeviceManager::differentiatingInputsByDevice = rng() % 2 != 0;
-			randomZones(rng, cables[0]->ports[MIDI_DIRECTION_INPUT_TO_DELUGE]);
-			randomZones(rng, cables[1]->ports[MIDI_DIRECTION_INPUT_TO_DELUGE]);
+			randomZones(rng, cables[0]->protocol.expression(deluge::midi::Direction::In));
+			randomZones(rng, cables[1]->protocol.expression(deluge::midi::Direction::In));
 			MIDICable& cable = *cables[rng() % 2];
 			constexpr std::array<int32_t, 7> kChannels{0, 1, 2, 3, 13, 14, 15};
 			const int32_t channel = kChannels[rng() % kChannels.size()];
 			const int32_t number = rng() % 8 == 0 ? 128 : static_cast<int32_t>(rng() % 4);
-			MIDIPort& port = cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE];
+			deluge::midi::ExpressionInput& port = cable.protocol.expression(deluge::midi::Direction::In);
 			// A note offers its channel, a CC its channel or zone as a CC, a program change its channel as one.
 			const std::array<int32_t, 3> encoded{channel, ::channelOrZone(port.zones(), channel) + IS_A_CC,
 			                                     channel + IS_A_PC};
@@ -1961,7 +1961,7 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 			char message[96];
 			snprintf(message, sizeof message, "table=%d cable=%s diff=%d zones=%u/%u ch=%d cmdch=%d n=%d", t,
 			         &cable == cables[0] ? "din" : "usb1", MIDIDeviceManager::differentiatingInputsByDevice,
-			         port.lowerZoneLastMemberChannel(), port.upperZoneLastMemberChannel(), channel, commandChannel,
+			         port.zones().lower_last_member(), port.zones().upper_last_member(), channel, commandChannel,
 			         number);
 			cases++;
 
@@ -1999,8 +1999,8 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 	}
 
 	MIDIDeviceManager::differentiatingInputsByDevice = differentiating;
-	cables[0]->ports[MIDI_DIRECTION_INPUT_TO_DELUGE] = ports[0];
-	cables[1]->ports[MIDI_DIRECTION_INPUT_TO_DELUGE] = ports[1];
+	cables[0]->protocol.expression(deluge::midi::Direction::In) = ports[0];
+	cables[1]->protocol.expression(deluge::midi::Direction::In) = ports[1];
 	const int32_t legFailures = runLegs(f, cables, io);
 	deluge::midi::mappingIndex().clear();
 

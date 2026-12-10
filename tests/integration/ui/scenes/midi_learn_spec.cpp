@@ -351,7 +351,7 @@ public:
 /// rather than assuming it equals the channel is what keeps the two sides comparable on an MPE
 /// port, where they would differ.
 uint8_t zone_of(::MIDICable& cable, uint8_t channel) {
-	return static_cast<uint8_t>(::channelOrZone(cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].zones(), channel));
+	return static_cast<uint8_t>(::channelOrZone(cable.protocol.zones(deluge::midi::Direction::In), channel));
 }
 
 /// @brief The `UiEvent` `ShellHostUI::noteOnReceivedForMidiLearn` builds (`gui/ui/shell_host_ui.cpp`).
