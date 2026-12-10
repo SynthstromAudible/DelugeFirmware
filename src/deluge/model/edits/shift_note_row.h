@@ -10,6 +10,8 @@
 namespace deluge::edits {
 
 /// @brief Rotates one row's notes (and its automation and MPE, as asked) by some ticks.
+///
+/// A run of rotations that comes back to where it began keeps its undo step, whose undo then changes nothing.
 class ShiftNoteRow final : public ReversibleEdit {
 public:
 	/// @param address             The row.
@@ -30,10 +32,6 @@ public:
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
 	/// @brief Adds the newer rotation's amount: one inverse undoes the run.
 	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
-	/// @return True: a run back where it began cancels its step.
-	[[nodiscard]] bool cancels_on_return() const noexcept override { return true; }
-	/// @return Whether the run's rotations sum to none.
-	[[nodiscard]] bool run_returned() const noexcept override { return shiftAmount_ == 0; }
 
 private:
 	project::NoteRowAddress address_;

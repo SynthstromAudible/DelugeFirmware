@@ -76,8 +76,6 @@ protected:
 	inline int32_t& getRightPadSelectedY() { return automationView.rightPadSelectedY; }
 	inline int32_t& getLastPadSelectedKnobPos() { return automationView.lastPadSelectedKnobPos; }
 
-	// mod encoder
-
 	// model stack
 	inline ModelStackWithAutoParam*
 	getModelStackWithParamForClip(ModelStackWithTimelineCounter* modelStack, Clip* clip, bool forEdit,

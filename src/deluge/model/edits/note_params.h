@@ -6,13 +6,11 @@
 
 #include "model/edits/reversible_edit.h"
 #include "project/note_params.h"
-#include "project/sequence_direction.h"
 
 #include <cstddef>
 #include <expected>
 #include <optional>
 #include <span>
-#include <variant>
 #include <vector>
 
 class InstrumentClip;
@@ -45,6 +43,19 @@ struct NoteParamTurn {
 [[nodiscard]] std::optional<NoteParamTurn> note_param_turn(::InstrumentClip& clip,
                                                            std::span<const project::NoteSpan> notes,
                                                            const project::NoteParamChange& change, bool changes = true);
+
+/// @brief What a probability, iterance or fill turn @p change makes of a value @p current, as `note_param_turn` turns
+///        the note it starts from: what a held press shows and keeps when its notes are gone.
+/// @param clip    The clip whose equal probabilities before @p pos a single note's probability latches to.
+/// @param current The value turned from: a probability (with its latch bit), an iterance packed, a fill mode.
+/// @param pos     The position of the note the value is from.
+/// @param single  Whether the turn is on one note (not several, nor a square of several).
+/// @param change  The turn (a velocity turn has no shared value: nullopt).
+/// @param changes False for a turn that only shows the value.
+/// @return The turn, or nullopt for a velocity turn or a turn by no detents.
+[[nodiscard]] std::optional<NoteParamTurn> note_value_turn(::InstrumentClip& clip, int32_t current, int32_t pos,
+                                                           bool single, const project::NoteParamChange& change,
+                                                           bool changes = true);
 
 /// @brief What a row param turn @p change makes of a row's value @p current.
 /// @param changes False for a turn that only shows the value.
@@ -103,16 +114,13 @@ private:
 	std::vector<Entry> entries_;
 };
 
-/// @brief What a row change sets: one of its params, or its play direction.
-using RowChange = std::variant<project::RowParamChange, project::SequenceDirection>;
-
-/// @brief A row param or the row's direction changed; a `PitchRow` target creates the row in the same undo step as
-///        the change.
+/// @brief A row param changed, and every note of the row with it; a `PitchRow` target creates the row in the same undo
+///        step as the change. A row's play direction is a plain row setting, which files no step of its own.
 class SetRowParams final : public ReversibleEdit {
 public:
 	/// @param row    The row, or the pitch whose row the edit makes.
-	/// @param change The param or direction and how it changes.
-	SetRowParams(project::RowAddress row, RowChange change);
+	/// @param change The param and how it changes.
+	SetRowParams(project::RowAddress row, project::RowParamChange change);
 	/// @return The edit that puts the row back, removing a row this edit made.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return The bytes it holds, itself included.
@@ -124,7 +132,7 @@ public:
 
 private:
 	project::RowAddress row_;
-	RowChange change_;
+	project::RowParamChange change_;
 	uint64_t scope_ = 0;
 };
 

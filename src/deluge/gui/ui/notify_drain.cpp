@@ -6,7 +6,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -45,9 +45,8 @@ void drain_notifications() {
 		RootUI* root = getRootUI();
 
 		// Re-dispatches the legacy `RootUI::notifyPlaybackBegun()`/`playbackEnded()` hooks, before any
-		// redraw below runs: those overrides mutate state beyond redrawing (ArrangerView sets
-		// mustRedrawTickSquares and can end a held row audition; ArrangerView::playbackEnded()
-		// auto-scrolls; InstrumentClipView/AutomationView re-run reassessAllAuditionStatus()), so
+		// redraw below runs: those overrides mutate state beyond redrawing (the arranger's ends a held
+		// track's audition and its follow; InstrumentClipView/AutomationView re-run reassessAllAuditionStatus()), so
 		// raise(Dirty::PlaybackState) alone can't reproduce them.
 		if (d.has(Dirty::PlaybackState)) {
 			// Every playback start/stop raises PlaybackState unconditionally (playback_handler.cpp
@@ -71,12 +70,10 @@ void drain_notifications() {
 				was_playing = playing;
 			}
 		}
-		// Re-dispatches the legacy `ArrangerView::notifyActiveClipChangedOnOutput()` hook: keeps the
-		// shown mod-controllable target in sync with the held row's active clip. Dirty::OutputChanged
-		// carries no output identity, so re-read the held row's own output instead of being told which
-		// output changed (see ArrangerView::refresh_held_row_mod_target()).
-		if (d.has(Dirty::OutputChanged) && root == &arrangerView) {
-			arrangerView.refresh_held_row_mod_target();
+		// The held track's row may now play another clip: the knobs follow it. Dirty::OutputChanged carries no
+		// output identity, so the held row's own track is read again.
+		if (d.has(Dirty::OutputChanged) && arrangerIs(root)) {
+			arrangerRefreshHeldRowModTarget();
 		}
 
 		if (root && (r.main_rows || r.sidebar_rows)) {

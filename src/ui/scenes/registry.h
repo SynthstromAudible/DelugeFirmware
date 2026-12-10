@@ -25,9 +25,9 @@
 /// `FirstApp + 13` the pattern load browser (`pattern_load::kPatternLoadSceneKind`), `FirstApp + 14` the performance
 /// view
 /// (`performance::kPerformanceSceneKind`), `FirstApp + 15` the keyboard view (`keyboard::kKeyboardSceneKind`) and
-/// `FirstApp + 16` the session view (`session::kSessionSceneKind`) and `FirstApp + 19` the automation view
-/// (`automation::kAutomationSceneKind`). `FirstApp + 17` (the arranger) and `FirstApp + 18` (the instrument clip view)
-/// are reserved for the root scenes still to port; each registers its own kind.
+/// `FirstApp + 16` the session view (`session::kSessionSceneKind`), `FirstApp + 17` the arranger
+/// (`arranger::kArrangerSceneKind`) and `FirstApp + 19` the automation view (`automation::kAutomationSceneKind`).
+/// `FirstApp + 18` (the instrument clip view) is reserved for the root scene still to port; it registers its own kind.
 
 #include "ui/shell/scene.h"
 

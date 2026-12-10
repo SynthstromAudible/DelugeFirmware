@@ -38,6 +38,14 @@ Instrument::~Instrument() {
 }
 */
 
+deluge::players::OwnerPlayers Instrument::playersFor(Clip& clip) {
+	return {.clip = static_cast<Clip*>(clipPlayer_.clip()) == &clip ? &clipPlayer_ : nullptr};
+}
+
+deluge::players::OwnerPlayers Instrument::playersFor(InstrumentClip& clip, NoteRow& row) {
+	return {.clip = clipPlayer_.clip() == &clip ? &clipPlayer_ : nullptr, .row = &row};
+}
+
 // Called (via virtual dispatch, since Output::seedDocOutputIdentity() is virtual) from adoptOutput's load-bridge seed
 // and the clone/replace blocks in song.cpp that bulk-copy fields between Outputs without going through a setter.
 bool Instrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) {
@@ -47,8 +55,8 @@ bool Instrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmCha
 		// Room for the clip's rows where the render is not running this (a launch on the render binds into the room
 		// the interaction tier made for the instrument's clips: players::reserveExpressionRoom)
 		if (clip != nullptr && !deluge::memory::onRenderTier()) {
-			clipPlayer_.reserve_rows((type == OutputType::KIT ? 2 : 1)
-			                         * static_cast<int32_t>(std::ssize(clip->noteRows)));
+			clipPlayer_.reserve_rows(
+			    deluge::players::rowRoomFor(type, static_cast<int32_t>(std::ssize(clip->noteRows))));
 		}
 		clipPlayer_.bind(clip);
 	}

@@ -1,0 +1,478 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/// @file
+/// @brief MIDI input reaches the app as the MIDI 1.0 and USB-MIDI 1.0 specs say, on DIN and on USB: each leg feeds
+/// input, runs the MIDI routine once (DIN legs: until the input is read), and compares what MIDI thru or a SysEx reply
+/// sent (MI-). Legs are named after the MIDI library architecture's bug list.
+///
+/// Gate midi-input:
+///     MIDI input on DIN and USB must reach the app as the MIDI 1.0 and USB-MIDI 1.0 specs say: USB input flows while
+///     the card is busy and every waiting transfer is read in one routine; a message on a cable the connection lacks
+///     is dropped, not moved to cable 0; an overflowing SysEx is dropped on both transports and the next one answered;
+///     one corrupt USB packet costs only itself; undefined statuses and malformed packets are dropped; a SysEx ends
+///     DIN running status; a USB tune request arrives; a short message carries no stale data bytes; SysEx interleaved
+///     on two cables, or with a clock byte inside, still arrives whole; a USB detach abandons the SysEx being rebuilt.
+#include "io/midi/midi_device_manager.h"
+#include "io/midi/midi_engine.h"
+#include "io/midi/sysex.h"
+#include "libdeluge/midi_io.h"
+#include "playback/playback_handler.h"
+#include "scenarios/support/scenario_declare.h"
+#include "scenarios/support/scenario_report.h"
+#include "serialization/release_version.h"
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+// See staging_release_scenario.cpp: the app's printf alias has no provider in this harness.
+#ifdef printf
+#undef printf
+#endif
+
+extern "C" void host_script_push_midi(const uint8_t* bytes, uint32_t len);
+extern "C" uint32_t deluge_host_midi_out_take(uint8_t* dst, uint32_t cap);
+extern "C" void deluge_host_out_flush();
+extern "C" bool deluge_host_storage_hold_fs(bool hold);
+
+DELUGE_SCENARIO_DECLARE(midi_input);
+
+namespace {
+
+using Bytes = std::vector<uint8_t>;
+using Packet = std::array<uint8_t, 4>;
+
+/// Ticks after attaching USB-MIDI before the first leg, so the scheduled MIDI routine has seen the connection and
+/// attached its cables. Part of the stimulus, not a condition to wait for.
+constexpr int32_t kAttachTicks = 10;
+/// MIDI routines a DIN leg runs: each reads at most 12 bytes, so this reads the longest leg's 1,108 bytes.
+constexpr int32_t kDinRoutines = 120;
+
+/// MIDI routines the USB overflow leg runs: enough for its 373 packets at the legacy 16 per routine.
+constexpr int32_t kUsbRoutines = 40;
+
+enum class Stage : uint8_t { Attach, Settle, Legs, Done };
+
+Stage g_stage = Stage::Attach;
+bool g_step_done = false;
+bool g_summary_printed = false;
+deluge::scenarios::ScenarioReport g_report{"MI"};
+int32_t g_ticks = 0;
+size_t g_leg = 0;
+
+std::string hex(const Bytes& bytes) {
+	std::string out;
+	for (const uint8_t b : bytes) {
+		char text[4];
+		std::snprintf(text, sizeof text, out.empty() ? "%02x" : " %02x", b);
+		out += text;
+	}
+	return out.empty() ? "-" : out;
+}
+
+/// Every DIN byte sent since the last take, MIDI not yet due included.
+Bytes take_din() {
+	deluge_host_out_flush();
+	Bytes out;
+	std::array<uint8_t, 256> chunk{};
+	while (const uint32_t n = deluge_host_midi_out_take(chunk.data(), chunk.size())) {
+		out.insert(out.end(), chunk.begin(), chunk.begin() + n);
+	}
+	return out;
+}
+
+/// Every packet sent on the attached USB-MIDI connection since the last take, all cables.
+std::vector<Packet> take_usb() {
+	deluge_host_out_flush();
+	std::vector<Packet> out;
+	std::array<uint8_t, 256> chunk{};
+	while (const uint32_t n = deluge_host_usb_midi_out_take(chunk.data(), chunk.size())) {
+		for (uint32_t i = 0; i + 4 <= n; i += 4) {
+			out.push_back({chunk[i], chunk[i + 1], chunk[i + 2], chunk[i + 3]});
+		}
+	}
+	return out;
+}
+
+/// The packets among @p packets on @p cable.
+std::vector<Packet> on_cable(const std::vector<Packet>& packets, uint8_t cable) {
+	std::vector<Packet> out;
+	for (const Packet& p : packets) {
+		if ((p[0] >> 4) == cable) {
+			out.push_back(p);
+		}
+	}
+	return out;
+}
+
+/// The packets on cable 0 among those sent on the attached USB-MIDI connection since the last take.
+std::vector<Packet> take_usb_cable0() {
+	return on_cable(take_usb(), 0);
+}
+
+Bytes flatten(const std::vector<Packet>& packets) {
+	Bytes out;
+	for (const Packet& p : packets) {
+		out.insert(out.end(), p.begin(), p.end());
+	}
+	return out;
+}
+
+/// The SysEx bytes a run of USB-MIDI 1.0 packets carries (code indexes 0x4 to 0x7), in order.
+Bytes sysex_bytes(const std::vector<Packet>& packets) {
+	Bytes out;
+	for (const Packet& p : packets) {
+		const uint8_t cin = p[0] & 0x0F;
+		const size_t n = cin == 0x4 ? 3 : (cin >= 0x5 && cin <= 0x7) ? cin - 0x4 : 0;
+		out.insert(out.end(), p.begin() + 1, p.begin() + 1 + n);
+	}
+	return out;
+}
+
+/// The identity reply, as MidiEngine::midiSysexReceived builds it.
+Bytes identity_reply() {
+	using namespace SysEx;
+	const auto& v = deluge::serialization::kReleaseVersion;
+	return {SYSEX_START,
+	        SYSEX_UNIVERSAL_NONRT,
+	        0x7F,
+	        SYSEX_UNIVERSAL_IDENTITY,
+	        0x02,
+	        DELUGE_SYSEX_ID_BYTE0,
+	        DELUGE_SYSEX_ID_BYTE1,
+	        DELUGE_SYSEX_ID_BYTE2,
+	        DELUGE_SYSEX_ID_BYTE3,
+	        0,
+	        0,
+	        0,
+	        v.major,
+	        v.minor,
+	        v.patch,
+	        0,
+	        SYSEX_END};
+}
+
+const Bytes kIdentityRequest{0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7};
+
+/// Clears MIDI thru everywhere, then turns it on for @p source alone (none when null).
+void thru_only(MIDICable* source) {
+	MIDICable* cables[] = {&MIDIDeviceManager::dinMIDIPorts, &MIDIDeviceManager::upstreamUSBMIDICable1,
+	                       &MIDIDeviceManager::upstreamUSBMIDICable2, &MIDIDeviceManager::upstreamUSBMIDICable3};
+	for (MIDICable* c : cables) {
+		c->midi_thru = c == source;
+	}
+}
+
+/// Starts a leg from silence, with nothing queued in or out.
+void fresh(MIDICable* thru_source) {
+	deluge_host_usb_midi_attach(true);
+	(void)take_din();
+	(void)take_usb();
+	thru_only(thru_source);
+}
+
+/// Queues @p packets as one USB transfer.
+void usb_in(const std::vector<Packet>& packets) {
+	deluge_host_usb_midi_in(packets.front().data(), static_cast<uint32_t>(packets.size()));
+}
+
+/// Feeds @p bytes to DIN input and runs the MIDI routine until they are read.
+void din_in(const Bytes& bytes) {
+	host_script_push_midi(bytes.data(), static_cast<uint32_t>(bytes.size()));
+	for (int32_t i = 0; i < kDinRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+}
+
+void check(const char* leg, const Bytes& got, const Bytes& want) {
+	printf("MI-%s got=%s want=%s\n", leg, hex(got).c_str(), hex(want).c_str());
+	if (got != want) {
+		g_report.fail("%s: got %s, want %s", leg, hex(got).c_str(), hex(want).c_str());
+	}
+}
+
+std::vector<Packet> sysex_packets(const Bytes& sysex, uint8_t cable) {
+	std::vector<Packet> out;
+	const auto header = [cable](uint8_t cin) { return static_cast<uint8_t>((cable << 4) | cin); };
+	size_t i = 0;
+	while (sysex.size() - i > 3) {
+		out.push_back({header(0x4), sysex[i], sysex[i + 1], sysex[i + 2]});
+		i += 3;
+	}
+	const size_t rest = sysex.size() - i;
+	Packet last{header(static_cast<uint8_t>(0x4 + rest)), 0, 0, 0};
+	for (size_t k = 0; k < rest; k++) {
+		last[1 + k] = sysex[i + k];
+	}
+	out.push_back(last);
+	return out;
+}
+
+/// An identity request padded past the reassembler's 1,024 bytes: delivered cut short, it would be answered.
+Bytes overflowing_sysex() {
+	Bytes sysex{0xF0, 0x7E, 0x7F, 0x06, 0x01};
+	sysex.insert(sysex.end(), 1100, 0x00);
+	sysex.push_back(0xF7);
+	return sysex;
+}
+
+void leg_usb_note() {
+	fresh(&MIDIDeviceManager::upstreamUSBMIDICable1);
+	usb_in({{0x09, 0x90, 0x3C, 0x40}});
+	playbackHandler.midiRoutine();
+	check("USB-NOTE", take_din(), {0x90, 0x3C, 0x40});
+}
+
+// Bug 1: USB input stopped while the card was busy.
+void leg_sd_busy() {
+	fresh(&MIDIDeviceManager::upstreamUSBMIDICable1);
+	const bool held = deluge_host_storage_hold_fs(true);
+	usb_in({{0x09, 0x90, 0x3C, 0x40}});
+	playbackHandler.midiRoutine();
+	const Bytes got = take_din();
+	if (held) {
+		(void)deluge_host_storage_hold_fs(false);
+	}
+	else {
+		g_report.fail("SD-BUSY: could not hold the card");
+	}
+	check("SD-BUSY", got, {0x90, 0x3C, 0x40});
+}
+
+// Bug 2: one transfer per routine.
+void leg_transfers() {
+	fresh(&MIDIDeviceManager::upstreamUSBMIDICable1);
+	usb_in({{0x09, 0x90, 0x3C, 0x40}});
+	usb_in({{0x09, 0x90, 0x3D, 0x40}});
+	usb_in({{0x09, 0x90, 0x3E, 0x40}});
+	playbackHandler.midiRoutine();
+	check("TRANSFERS", take_din(), {0x90, 0x3C, 0x40, 0x90, 0x3D, 0x40, 0x90, 0x3E, 0x40});
+}
+
+// Bug 3: a cable the connection lacks was moved to cable 0.
+void leg_cable() {
+	fresh(&MIDIDeviceManager::upstreamUSBMIDICable1);
+	usb_in({{0x39, 0x90, 0x3C, 0x40}});
+	playbackHandler.midiRoutine();
+	check("CABLE", take_din(), {});
+}
+
+// Bug 4 (no visible change: one rule for both transports).
+void leg_overflow_usb() {
+	fresh(nullptr);
+	usb_in(sysex_packets(overflowing_sysex(), 0));
+	usb_in(sysex_packets(kIdentityRequest, 0));
+	for (int32_t i = 0; i < kUsbRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+	check("OVERFLOW-USB", sysex_bytes(take_usb_cable0()), identity_reply());
+}
+
+void leg_overflow_din() {
+	fresh(nullptr);
+	Bytes input = overflowing_sysex();
+	input.insert(input.end(), kIdentityRequest.begin(), kIdentityRequest.end());
+	din_in(input);
+	check("OVERFLOW-DIN", take_din(), identity_reply());
+}
+
+// Bug 5: one corrupt packet discarded the rest of its transfer.
+void leg_usb_corrupt() {
+	fresh(&MIDIDeviceManager::upstreamUSBMIDICable1);
+	usb_in({{0x09, 0x90, 0xFF, 0x40}, {0x09, 0x90, 0x3C, 0x40}});
+	playbackHandler.midiRoutine();
+	check("USB-CORRUPT", take_din(), {0x90, 0x3C, 0x40});
+}
+
+// Bug 7: a code index 0x2/0x3 packet was decoded whatever its status.
+void leg_cin_mismatch() {
+	fresh(&MIDIDeviceManager::upstreamUSBMIDICable1);
+	usb_in({{0x03, 0x90, 0x3C, 0x40}});
+	playbackHandler.midiRoutine();
+	check("CIN-MISMATCH", take_din(), {});
+}
+
+// Bug 9: DIN running status survived a SysEx.
+void leg_sysex_running_status() {
+	fresh(&MIDIDeviceManager::dinMIDIPorts);
+	din_in({0x90, 0x3C, 0x40, 0xF0, 0x01, 0x02, 0x03, 0xF7, 0x3D, 0x40});
+	check("SYSEX-RS", take_din(), {0x90, 0x3C, 0x40});
+}
+
+// Bug 10: a USB tune request was lost.
+void leg_tune() {
+	fresh(&MIDIDeviceManager::upstreamUSBMIDICable1);
+	usb_in({{0x05, 0xF6, 0x00, 0x00}});
+	playbackHandler.midiRoutine();
+	check("TUNE", take_din(), {0xF6});
+}
+
+// Bug 11: a short DIN message carried the last message's data bytes, which thru sent on.
+void leg_stale() {
+	fresh(&MIDIDeviceManager::dinMIDIPorts);
+	din_in({0x90, 0x3C, 0x40, 0xC0, 0x05});
+	(void)take_din();
+	check("STALE", flatten(take_usb_cable0()), {0x09, 0x90, 0x3C, 0x40, 0x0C, 0xC0, 0x05, 0x00});
+}
+
+// Bug 12: malformed input was accepted or misdecoded; here padding with the high bit set abandoned the transfer.
+void leg_malformed() {
+	fresh(&MIDIDeviceManager::upstreamUSBMIDICable1);
+	usb_in({{0x0C, 0xC1, 0x05, 0xFF}, {0x09, 0x90, 0x3C, 0x40}});
+	playbackHandler.midiRoutine();
+	check("MALFORMED", take_din(), {0xC1, 0x05, 0x90, 0x3C, 0x40});
+}
+
+// Each cable rebuilds its own SysEx: identity requests interleaved packet by packet on cables 0 and 1 are each
+// answered, on the cable they came on. Padded past one UMP packet (six bytes), so each arrives as a Start and an End.
+void leg_interleave() {
+	fresh(nullptr);
+	const Bytes padded{0xF0, 0x7E, 0x7F, 0x06, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xF7};
+	const std::vector<Packet> request = sysex_packets(padded, 0);
+	const std::vector<Packet> other = sysex_packets(padded, 1);
+	std::vector<Packet> mixed;
+	for (size_t i = 0; i < std::max(request.size(), other.size()); i++) {
+		if (i < request.size()) {
+			mixed.push_back(request[i]);
+		}
+		if (i < other.size()) {
+			mixed.push_back(other[i]);
+		}
+	}
+	usb_in(mixed);
+	playbackHandler.midiRoutine();
+	const std::vector<Packet> sent = take_usb();
+	Bytes got = sysex_bytes(on_cable(sent, 0));
+	const Bytes cable1 = sysex_bytes(on_cable(sent, 1));
+	got.insert(got.end(), cable1.begin(), cable1.end());
+	Bytes want = identity_reply();
+	want.insert(want.end(), want.begin(), want.end());
+	check("INTERLEAVE", got, want);
+}
+
+// A clock byte inside a DIN SysEx is a message of its own, delivered at once: DIN thru sends it on to USB and to DIN
+// ahead of the reply. The SysEx around it still arrives whole and is answered.
+void leg_din_realtime() {
+	fresh(&MIDIDeviceManager::dinMIDIPorts);
+	din_in({0xF0, 0x7E, 0xF8, 0x7F, 0x06, 0x01, 0xF7});
+	Bytes got = flatten(take_usb_cable0());
+	const Bytes reply = take_din();
+	got.insert(got.end(), reply.begin(), reply.end());
+	Bytes want{0x0F, 0xF8, 0x00, 0x00, 0xF8};
+	const Bytes identity = identity_reply();
+	want.insert(want.end(), identity.begin(), identity.end());
+	check("DIN-REALTIME", got, want);
+}
+
+/// A SysEx7 packet (UMP type 0x3) on group 0 carrying @p bytes (at most six).
+DelugeMidiUmp sysex7(uint8_t status, const Bytes& bytes) {
+	std::array<uint8_t, 6> b{};
+	std::copy(bytes.begin(), bytes.end(), b.begin());
+	const auto word = [](uint8_t b0, uint8_t b1, uint8_t b2, uint8_t b3) {
+		return (uint32_t{b0} << 24) | (uint32_t{b1} << 16) | (uint32_t{b2} << 8) | b3;
+	};
+	return {.words = {word(0x30, static_cast<uint8_t>((status << 4) | bytes.size()), b[0], b[1]),
+	                  word(b[2], b[3], b[4], b[5]), 0, 0},
+	        .stamp = 0};
+}
+
+// A USB detach abandons the SysEx each cable was rebuilding: the end of a message begun before a replug is not glued
+// onto it. Fed to the engine as packets, as a decoder that missed the replug would deliver them.
+void leg_detach() {
+	fresh(nullptr);
+	constexpr uint8_t kStart = 0x1;
+	constexpr uint8_t kEnd = 0x3;
+	midiEngine.receivePacket(MIDIDeviceManager::upstreamUSBMIDICable1, sysex7(kStart, {0x7E, 0x7F, 0x06, 0x01, 0, 0}));
+	deluge_host_usb_midi_attach(false);
+	playbackHandler.midiRoutine();
+	deluge_host_usb_midi_attach(true);
+	playbackHandler.midiRoutine();
+	midiEngine.receivePacket(MIDIDeviceManager::upstreamUSBMIDICable1, sysex7(kEnd, {0}));
+	check("DETACH", flatten(take_usb()), {});
+}
+
+constexpr void (*kLegs[])() = {leg_usb_note,    leg_sd_busy,      leg_transfers,
+                               leg_cable,       leg_overflow_usb, leg_overflow_din,
+                               leg_usb_corrupt, leg_cin_mismatch, leg_sysex_running_status,
+                               leg_tune,        leg_stale,        leg_malformed,
+                               leg_interleave,  leg_din_realtime, leg_detach};
+
+void run_tick() {
+	switch (g_stage) {
+	case Stage::Attach:
+		deluge_host_usb_midi_attach(true);
+		g_stage = Stage::Settle;
+		break;
+	case Stage::Settle:
+		if (++g_ticks >= kAttachTicks) {
+			g_stage = Stage::Legs;
+		}
+		break;
+	case Stage::Legs:
+		kLegs[g_leg]();
+		if (++g_leg == std::size(kLegs)) {
+			thru_only(nullptr);
+			deluge_host_usb_midi_attach(false);
+			g_report.printResult();
+			g_summary_printed = true;
+			g_stage = Stage::Done;
+		}
+		break;
+	case Stage::Done:
+		break;
+	}
+}
+
+} // namespace
+
+extern "C" {
+
+void deluge_scenario_midi_input_begin(void) {
+	setvbuf(stdout, nullptr, _IOLBF, 0);
+	g_stage = Stage::Attach;
+	g_step_done = false;
+	g_summary_printed = false;
+	g_report.reset();
+	g_ticks = 0;
+	g_leg = 0;
+}
+
+bool deluge_scenario_midi_input_complete(void) {
+	return g_summary_printed;
+}
+
+void deluge_scenario_midi_input_dispatch_step(void) {
+	if (g_summary_printed) {
+		return;
+	}
+	g_step_done = false;
+	run_tick();
+	g_step_done = true;
+}
+
+bool deluge_scenario_midi_input_step_done(void) {
+	return g_step_done;
+}
+
+int32_t deluge_scenario_midi_input_failures(void) {
+	return g_report.failures();
+}
+
+} // extern "C"

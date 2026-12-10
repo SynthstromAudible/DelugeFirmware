@@ -14,7 +14,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_automation_glue.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/view.h"
 #include "instruments/classic/cables.h"
@@ -715,13 +715,14 @@ public:
 	}
 };
 
-/// The arranger's own frame routine, which the automation view's arrangement context runs each frame, and the
+/// The arranger's frame routine for another root (`arrangerFrameUnderAnotherRoot`: the arranger scene and the shared
+/// follow), which the automation view's arrangement context runs each frame, and the
 /// auditioned track's words as `View::displayOutputName` finds them.
 class HostAutomationArrangement final : public bind::AutomationArrangement {
 public:
 	void arrangement_frame() override {
 		if (currentSong != nullptr) {
-			arrangerView.graphicsRoutine();
+			arrangerFrameUnderAnotherRoot();
 		}
 	}
 

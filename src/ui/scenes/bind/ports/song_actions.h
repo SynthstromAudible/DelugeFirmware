@@ -24,6 +24,9 @@ public:
 	virtual void clear_song() = 0;
 	/// @brief Stop the stem export in progress.
 	virtual void cancel_stem_export() = 0;
+	/// @brief Start a stem export of the song's tracks, or its mixdown when the export settings ask for one, as RECORD
+	///        with SAVE held starts it.
+	virtual void start_stem_export() = 0;
 	/// @brief Turn the session view's MIDI learn mode on.
 	/// @return Nothing when it is on; why not otherwise.
 	[[nodiscard]] virtual std::expected<void, Refusal> enter_midi_learn() = 0;

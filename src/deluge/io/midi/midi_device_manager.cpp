@@ -40,6 +40,7 @@
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
 #include <algorithm>
+#include <initializer_list>
 #include <new>
 #include <string_view>
 #include <strings.h>
@@ -332,6 +333,7 @@ extern "C" void hostedDeviceDetached(int32_t ip, int32_t midiDeviceNum) {
 		MIDICableUSB* device = connectedDevice->cable[i];
 		if (device) { // Surely always has one?
 			device->connectionFlags &= ~(1 << midiDeviceNum);
+			device->incomingSysex.reset(); // a SysEx begun before the detach never ends
 		}
 		connectedDevice->cable[i] = nullptr;
 	}
@@ -365,9 +367,10 @@ extern "C" void detachedAsPeripheral(int32_t ip) {
 	for (int32_t i = 0; i <= ports; i++) {
 		connectedUSBMIDIDevices[ip][0].cable[i] = nullptr;
 	}
-	upstreamUSBMIDICable1.connectionFlags = 0;
-	upstreamUSBMIDICable2.connectionFlags = 0;
-	upstreamUSBMIDICable3.connectionFlags = 0;
+	for (MIDICableUSB* cable : {&upstreamUSBMIDICable1, &upstreamUSBMIDICable2, &upstreamUSBMIDICable3}) {
+		cable->connectionFlags = 0;
+		cable->incomingSysex.reset(); // a SysEx begun before the detach never ends
+	}
 
 	recountSmallestMPEZones();
 	deluge::markMappingDevicesChanged();

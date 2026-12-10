@@ -132,7 +132,7 @@ public:
 			const int32_t start = instrumentClipView.getPosFromSquare(x);
 			out.past_end[x] = start >= length || !instrumentClipView.isSquareDefined(x);
 			out.squares[x].start = static_cast<uint32_t>(std::max<int32_t>(start, 0));
-			out.squares[x].width = static_cast<uint32_t>(instrumentClipView.getSquareWidth(x, length));
+			out.squares[x].width = static_cast<uint32_t>(square_width(x, length));
 		}
 		if (stack == nullptr) {
 			return out;
@@ -233,7 +233,7 @@ public:
 		              [&](Note& n) { entries.push_back({.pos = n.pos, .velocity = velocity}); });
 		const bool changed = apply_velocities(note.row, std::move(entries));
 		if (changed) {
-			views::clip_display_velocity(velocity, 0);
+			show_velocity(velocity != 0 ? ShownVelocity{velocity} : std::nullopt, 0);
 			views::clip_reassess_all_audition_status();
 		}
 		return changed;
@@ -251,7 +251,7 @@ public:
 			return std::nullopt;
 		}
 		const uint8_t mean = note_edit::mean_velocity(s.sum, count);
-		views::clip_display_velocity(count > 1 ? 255 : mean, 0);
+		show_velocity(count > 1 ? ShownVelocity{MixedVelocities{}} : mean != 0 ? ShownVelocity{mean} : std::nullopt, 0);
 		views::clip_reassess_all_audition_status();
 		return mean;
 	}

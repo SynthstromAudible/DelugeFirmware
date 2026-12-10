@@ -44,6 +44,7 @@
 #include "processing/sound/sound_instrument.h"
 
 #include <initializer_list>
+#include <utility>
 
 namespace deluge::bridge {
 
@@ -406,6 +407,30 @@ std::optional<LaneTarget> lane_at(::Song& song, const project::ParamAddress& add
 	return lane_of(owner, paramInOwner(owner, address, false, false), address);
 }
 
+std::optional<OwnerLane> owner_lane_at(::Song& song, const project::ParamAddress& address) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	const OwnerStack found = ownerOrBackedStack(song, address, memory);
+	if (found.stack == nullptr) {
+		return std::nullopt;
+	}
+	return OwnerLane{.lane = LaneTarget{.address = address,
+	                                    .song = found.stack->song,
+	                                    .timeline = found.stack->getTimelineCounterAllowNull(),
+	                                    .note_row_id = found.stack->noteRowId,
+	                                    .note_row = found.stack->getNoteRowAllowNull(),
+	                                    .owner = found.owner,
+	                                    .manager = found.stack->paramManager},
+	                 .holder = std::to_underlying(found.holder)};
+}
+
+std::optional<LaneTarget> lane_in(const OwnerLane& owner, const project::ParamAddress& address) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	const OwnerStack found{.stack = owner_stack_of(owner.lane, memory),
+	                       .holder = static_cast<Holder>(owner.holder),
+	                       .owner = owner.lane.owner};
+	return lane_of(found, paramInOwner(found, address, false, false), address);
+}
+
 std::optional<LaneTarget> lane_for_write(::Song& song, project::ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	if (::Clip* clip = clipOf(song, address)) {
@@ -479,17 +504,19 @@ ModelStackWithThreeMainThings* soundStackExact(::Song& song, const project::Para
 
 bool stutterAt(::Song& song, const project::ParamAddress& owner, bool begin) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	const OwnerStack found = ownerOrBackedStack(song, followingTake(song, owner, memory), memory);
+	const project::ParamAddress followed = followingTake(song, owner, memory);
+	const OwnerStack found = ownerOrBackedStack(song, followed, memory);
 	if (found.stack == nullptr || (found.holder != Holder::SOUND && found.holder != Holder::EFFECTABLE)) {
 		return false;
 	}
+	const project::OwnerKey key = project::OwnerKey::of(followed);
 	const model::EffectsOwner effects = *deluge::model::effects_owner_of(found.stack->owner);
 	auto* params = static_cast<ParamManagerForTimeline*>(found.stack->paramManager);
 	if (begin) {
-		model::beginStutter(effects, *params);
+		model::beginStutter(effects, *params, key);
 	}
 	else {
-		model::endStutter(params);
+		model::endStutter(params, key);
 	}
 	if (found.holder == Holder::SOUND) {
 		effects.sound->reassessRenderSkippingStatus(found.stack->addSoundFlags());

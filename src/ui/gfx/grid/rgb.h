@@ -153,8 +153,6 @@ public:
 	/**
 	 * @brief Dull a colour, clamping it to [5, 50]
 	 *
-	 * This is only used by the ArrangerView and its parent, View
-	 * @see ArrangerView#drawMuteSquare
 	 * @see View#getClipMuteSquareColour
 	 *
 	 * @return RGB the dulled colour

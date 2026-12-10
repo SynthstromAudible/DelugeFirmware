@@ -22,6 +22,9 @@
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "hid/button.h"
+#include "hid/buttons.h"
+#include "io/midi/device_registry.h"
 #include "libdeluge/scheduler.h"             // getSystemTime()
 #include "processing/engines/audio_engine.h" // audioSampleTimer
 #include "storage/flash_storage.h"
@@ -50,8 +53,26 @@ ShellRuntime::ShellRuntime(const deluge::ui::shell::SceneRegistry& registry, con
 	surfaces_.observe(shell_.stack());
 }
 
+bool ShellRuntime::legacy_button_held(uint8_t x, uint8_t y) {
+	return Buttons::isButtonPressed(deluge::hid::button::fromXY(x, y));
+}
+
+bool ShellRuntime::legacy_shift_held() {
+	return Buttons::isShiftButtonPressed();
+}
+
 uint32_t ShellRuntime::nowMs() const {
 	return clock_.advance(AudioEngine::audioSampleTimer);
+}
+
+bool ShellRuntime::route_midi_learn(deluge::ui::shell::UiEvent::Kind kind, MIDICable& cable, int32_t channel,
+                                    int32_t data1, int32_t data2) {
+	return shell().route_midi(deluge::ui::shell::UiEvent{.kind = kind,
+	                                                     .channel = static_cast<uint8_t>(channel),
+	                                                     .data1 = static_cast<uint8_t>(data1),
+	                                                     .data2 = static_cast<uint8_t>(data2),
+	                                                     .device = deluge::midi::id_of(cable)},
+	                          nowMs());
 }
 
 uint32_t ShellRuntime::accelerationClockMs() {

@@ -35,15 +35,15 @@ GestureEvent gesture(GridFrame& f, core::Hold& hold, HoldPolicy policy, int32_t&
 	GestureEvent result = GestureEvent::None;
 
 	// Every event, in order: legacy runs SessionView::padAction once per event
-	// (session_view.cpp) and so cannot drop one. Returning early here would lose the rest
-	// of the tick outright -- `local_events()` is rebuilt per frame, never replayed. When more
-	// than one event produces a result, the last one wins; see the header for why.
+	// (`origin/main:src/deluge/gui/views/session_view.cpp`) and so cannot drop one. Returning early here would lose the
+	// rest of the tick outright -- `local_events()` is rebuilt per frame, never replayed. When more than one event
+	// produces a result, the last one wins; see the header for why.
 	for (const core::PadEvent& e : f.local_events()) {
 		if (!hold.held) {
 			if (!e.pressed) {
 				continue; // a release with nothing tracked: not ours
 			}
-			// session_view.cpp -- record the pad and the moment.
+			// `origin/main:src/deluge/gui/views/session_view.cpp` -- record the pad and the moment.
 			hold.held = true;
 			hold.hold_reported = false;
 			hold.down_ms = now;
@@ -60,7 +60,7 @@ GestureEvent gesture(GridFrame& f, core::Hold& hold, HoldPolicy policy, int32_t&
 			if (same_pad) {
 				continue; // a re-press of the pad already held: legacy has no transition for it
 			}
-			// session_view.cpp -- "If Clip previously already pressed, clone it to
+			// `origin/main:src/deluge/gui/views/session_view.cpp` -- "If Clip previously already pressed, clone it to
 			// newly-pressed row", which then ends the press (`goto justEndClipPress`).
 			second_x = e.x;
 			second_y = e.y;
@@ -73,8 +73,9 @@ GestureEvent gesture(GridFrame& f, core::Hold& hold, HoldPolicy policy, int32_t&
 			continue; // a release of some other pad: legacy matches on the pressed coordinates
 		}
 
-		// session_view.cpp (short -> act) against arranger_view.cpp (>= -> exit with
-		// no action). Unsigned subtraction, so a wrapped `now_ms` still measures the elapsed time.
+		// `origin/main:src/deluge/gui/views/session_view.cpp` (short -> act) against
+		// `origin/main:src/deluge/gui/views/arranger_view.cpp` (>= -> exit with no action). Unsigned subtraction, so a
+		// wrapped `now_ms` still measures the elapsed time.
 		const uint32_t elapsed = now - hold.down_ms;
 		hold = core::Hold{};
 		result = elapsed < policy.short_press_ms ? GestureEvent::Tap : GestureEvent::Release;

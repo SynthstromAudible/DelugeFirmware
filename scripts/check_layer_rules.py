@@ -65,7 +65,6 @@ ROOT_UI_GLOBALS = (
     "keyboardScreen",
     # the rename UIs `rename::RenameScene` replaces (`gui/ui/rename/`)
     "renameClipUI",
-    "renameOutputUI",
 )
 # The `StemExport` PROCESS entry points -- the `scenes-no-stem-export-process` row's alternatives,
 # named here for the same reason `LEGACY_WAVEFORM_GLOBALS` is: `--audit-symbols` checks each is a
@@ -272,6 +271,10 @@ LEGACY_PORT_SEAMS = (
     # The one declaration of the shared `NoteEditSession` (`shared_note_edit_session()`), defined in
     # `shell_guest_services.cpp`, on `shell_guest_knobs.h`'s terms: its own header because it names the service's type.
     "src/deluge/gui/ui/shell_guest_note_session.h",
+    # The one declaration of the shared `Follow` (`shared_arrangement_follow()`), defined in `shell_guest_services.cpp`,
+    # on `shell_guest_knobs.h`'s terms. It includes the service's header whole: the arranger's root, the LED driver
+    # and the shell host read and write the follow itself, and a pure value with no seam of its own needs none.
+    "src/deluge/gui/ui/shell_guest_follow.h",
     # The legacy clip views' way into that session: the edit pads they hold. It names the session and its `EditPress`
     # because it converts the views' plain `Press` to and from them, and `shellRuntime()` for the clock the session's
     # times are on. Its HEADER (`note_edit_seam.h`) is deliberately NOT listed: it names no `ui/scenes/` type -- `Press`
@@ -834,6 +837,22 @@ RULES = [
         "symbol",
         r"\.oled\s*=\s*(?!\s*false\b)|RepaintSurfaces\s*\{\s*true\b|return\s*\{\s*true\b",
         "2026-08-26-ui-shell-design.md",
+    ),
+    (
+        # The arranger's root view is the arranger scene: code outside it asks `arranger_root.h`'s functions, or
+        # compares against or roots `arrangerView` by address, and calls none of its members. The automation view's
+        # arranger context and the pad driver's fade still call members by name (the mixin keeps them working until
+        # the automation view is a scene); the arranger's root defines them.
+        "arranger-view-members",
+        (
+            "src/**",
+            "src/deluge/gui/views/automation_view.cpp",
+            "src/deluge/hid/led/pad_leds.cpp",
+            "src/deluge/gui/views/arranger_root.*",
+        ),
+        "symbol",
+        r"\barrangerView\.",
+        "2026-12-02-root-arranger.md",
     ),
 ]
 # Every row is a symbol row: the include rows live in scripts/layers.toml, which scripts/check_layers.py checks.

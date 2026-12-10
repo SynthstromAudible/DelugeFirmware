@@ -22,17 +22,14 @@
 #include <array>
 #include <cppspec.hpp>
 #include <cstdint>
-#include <optional>
 #include <vector>
 
 using namespace deluge::midi;
 
 namespace {
 
-// Packing and decoding happen at compile time when their inputs are known, and inline on the send and receive paths.
+// Packing happens at compile time when its inputs are known, and inline on the send path.
 static_assert(pack_event(Message::note_on(5, 60, 100), 1).word() == 0x643C9519u);
-static_assert(decode_event(UsbEventPacket{.header = 0x19, .status = 0x95, .data1 = 60, .data2 = 100})->message
-              == Message::note_on(5, 60, 100));
 
 /// @brief Every message the firmware's factories build, every status byte with data, and note-ons on every channel
 ///        and two out of range.
@@ -58,16 +55,6 @@ std::vector<Message> every_message() {
 		all.push_back(Message::note_on(channel, 60, 100));
 	}
 	return all;
-}
-
-/// @brief What the new decoder gives, in the legacy decoder's five bytes.
-std::optional<std::array<uint8_t, 5>> decoded_fields(UsbEventPacket packet) {
-	const std::optional<DecodedEvent> event = decode_event(packet);
-	if (!event) {
-		return std::nullopt;
-	}
-	const std::array<uint8_t, 4> f = legacy_oracle::fields(event->message);
-	return std::array<uint8_t, 5>{event->cable, f[0], f[1], f[2], f[3]};
 }
 
 } // namespace
@@ -109,51 +96,6 @@ describe midi_usb_event("deluge::midi USB-MIDI event packets", $ {
 		});
 	});
 
-	context("decode_event", _ {
-		it("decodes a note-on, recovering the message and cable", _ {
-			std::optional decoded = decode_event(UsbEventPacket{.header = 0x19, .status = 0x95, .data1 = 60, .data2 = 100});
-			expect(decoded).to_have_value();
-			expect(decoded->cable).to_equal(1);
-			expect(decoded->message).to_equal(Message::note_on(5, 60, 100));
-		});
-
-		it("round-trips a packed message", _ {
-			Message msg = Message::control_change(9, 74, 32);
-			expect(decode_event(pack_event(msg, 0))->message).to_equal(msg);
-		});
-
-		it("reports 2/3-byte system-common messages as system status 0xF", _ {
-			std::optional decoded = decode_event(UsbEventPacket{.header = 0x03, .status = 0xF2, .data1 = 0x10, .data2 = 0x20});
-			expect(decoded).to_have_value();
-			expect(decoded->message.kind).to_equal(Kind::SongPosition);
-		});
-
-		it("takes System Real-Time sent with code index number 0x5 as real-time, its data bytes dropped", _ {
-			// Some hosts (the Windows 11 USB MIDI 2 class driver among them) send clock, start and stop with CIN 0x5
-			std::optional decoded = decode_event(UsbEventPacket{.header = 0x15, .status = 0xF8, .data1 = 0x33, .data2 = 0x44});
-			expect(decoded).to_have_value();
-			expect(decoded->cable).to_equal(1);
-			expect(decoded->message.kind).to_equal(Kind::Clock);
-			expect(decoded->message.channel).to_equal(0);
-			expect(decoded->message.data1).to_equal(0);
-			expect(decoded->message.data2).to_equal(0);
-		});
-
-		it("leaves a single-byte SysEx end with code index number 0x5 to the SysEx parser", _ {
-			expect(decode_event(UsbEventPacket{.header = 0x05, .status = 0xF7, .data1 = 0x00, .data2 = 0x00}).has_value())
-			    .to_equal(false);
-		});
-
-		it("rejects SysEx fragments (low code index numbers)", _ {
-			expect(decode_event(UsbEventPacket{.header = 0x04, .status = 0xF0, .data1 = 0x7E, .data2 = 0x00}).has_value())
-			    .to_equal(false);
-		});
-
-		it("rejects packets whose data bytes have the high bit set", _ {
-			expect(decode_event(UsbEventPacket{.header = 0x09, .status = 0x90, .data1 = 0x80, .data2 = 0x00}).has_value())
-			    .to_equal(false);
-		});
-	});
 	context("equivalence with the legacy code", _ {
 		it("packs what setupUSBMessage packed", _ {
 			for (const Message& m : every_message()) {
@@ -161,20 +103,6 @@ describe midi_usb_event("deluge::midi USB-MIDI event packets", $ {
 				for (uint8_t cable = 0; cable < 4; cable++) {
 					expect(pack_event(m, cable).word())
 					    .to_equal(legacy_oracle::usb_word(f[0], f[1], f[2], f[3]) | (uint32_t{cable} << 4));
-				}
-			}
-		});
-
-		it("decodes what the legacy decoder decoded", _ {
-			for (int cin = 0; cin < 16; cin++) {
-				for (int status = 0; status <= 0xFF; status++) {
-					for (const std::array<uint8_t, 2> data : {std::array<uint8_t, 2>{0x12, 0x34}, std::array<uint8_t, 2>{0x80, 0x00}}) {
-						const UsbEventPacket p{.header = static_cast<uint8_t>(0x10 | cin),
-						                       .status = static_cast<uint8_t>(status),
-						                       .data1 = data[0],
-						                       .data2 = data[1]};
-						expect(decoded_fields(p)).to_equal(legacy_oracle::decode(p));
-					}
 				}
 			}
 		});

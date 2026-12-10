@@ -1,23 +1,53 @@
 /// @file
-/// @brief The host's NoteRowEdits: each edit is the instrument clip view's own member, the one its encoder arm calls,
-///        on the row the target names.
+/// @brief The host's NoteRowEdits: each held-audition row edit resolved from the row's address and written through its
+///        Edit. Both clip views' encoder arms call these, so each edit has this one body.
+///
+/// The clip screen's own facts a gesture shows itself through stay the screen's (`instrument_clip_helpers.h`): the pad
+/// row a row is drawn on, where its squares fall and its horizontal scroll (which animates as the encoder's other
+/// scrolls do), whether the automation view takes the edit, the selection redrawn after a row is made, and the rows'
+/// scroll with the held auditions following.
 
 #include "gui/ui/shell_host/shell_host.h"
 
+#include "base/divide.h"
+#include "base/fixed_vector.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/clip_lookup.h"
+#include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_view.h"
+#include "hid/display/display.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/repeat_note_edit.h"
+#include "model/edits/row_mute.h"
+#include "model/edits/set_euclidean_events.h"
+#include "model/edits/set_note_row_length.h"
+#include "model/edits/shift_note_row.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "playback/playback_handler.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
+#include "storage/flash_storage.h"
+#include "util/c_string.h"
+#include "util/note_editor_open.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <limits>
 #include <optional>
+#include <utility>
+#include <variant>
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -25,50 +55,486 @@ namespace {
 namespace bind = deluge::ui::scenes::bind;
 namespace note_edit = deluge::gui::ui::note_edit;
 
+/// @brief How long after the horizontal encoder's release a length turn is still taken for the rotation that came
+///        before it: a turn after it sets the length.
+constexpr uint32_t kRowLengthAfterRotateMs = 250;
+
+/// @return The current instrument clip's id, or none when the current clip is not an instrument clip.
+[[nodiscard]] std::optional<project::ClipId> current_clip_id() {
+	const ::InstrumentClip* clip = currentSong != nullptr ? getCurrentInstrumentClip() : nullptr;
+	return clip != nullptr ? std::optional{project::ClipId{clip->id()}} : std::nullopt;
+}
+
+/// @return How many notes @p row has: the index past its last, found by the notes' binary search, as the vector's size
+///         would divide by a note's size.
+[[nodiscard]] int32_t note_count(const ::NoteRow& row) {
+	return row.notes.firstAtOrAfter(std::numeric_limits<int32_t>::max());
+}
+
+/// @brief A held run of Euclidean or repeat turns on one row (and for repeats, one square), as its undo step records
+///        them. A turn of exactly the opposite size to the last turn the step recorded takes the step's newest turn
+///        back instead of recording itself, and taking back its only turn undoes the step; so a run back at its start
+///        by turns of other sizes keeps its step.
+///
+/// The recorded turns are kept as stretches of turns that each changed the count by the same amount, one slot a
+/// stretch: a run of any length with at most `kStretches` changes of turn size is taken back exactly. Past that the
+/// oldest stretch goes, and the run can no longer be taken back to its start (its step then stays).
+class TurnRun {
+public:
+	/// @brief A turn that takes the newest recorded one back: the count before that one, and whether it was the run's
+	///        only one.
+	struct Reversal {
+		int32_t count;
+		bool undoes_step;
+	};
+	/// @return What a turn of @p offset on @p row at @p square takes back of the run in @p newest (the log's newest
+	///         step); none for a turn the step records.
+	[[nodiscard]] std::optional<Reversal> reversal(const ::Action* newest, project::NoteRowAddress row, int32_t square,
+	                                               int32_t offset) const {
+		if (!holds(newest) || row != row_ || square != square_ || offset != -last_offset_ || stretches_.empty()) {
+			return std::nullopt;
+		}
+		const Stretch& newest_stretch = stretches_[stretches_.size() - 1];
+		return Reversal{.count = newest_stretch.first + (newest_stretch.turns - 1) * newest_stretch.change,
+		                .undoes_step = stretches_.size() == 1 && newest_stretch.turns == 1 && !forgot_oldest_};
+	}
+	/// @brief The newest recorded turn taken back.
+	void take_back() {
+		Stretch& newest_stretch = stretches_[stretches_.size() - 1];
+		if (--newest_stretch.turns == 0) {
+			stretches_.pop_back();
+		}
+	}
+	/// @brief A turn of @p offset recorded into @p step, taking the count from @p count_before to @p count_after; a
+	///        step other than the run's starts a new run.
+	void record(const ::Action* step, project::NoteRowAddress row, int32_t square, int32_t offset, int32_t count_before,
+	            int32_t count_after) {
+		if (step == nullptr) {
+			forget();
+			return;
+		}
+		if (!holds(step) || row != row_ || square != square_) {
+			forget();
+			step_ = step;
+			step_type_ = step->type;
+			step_made_ = step->creationTime;
+			row_ = row;
+			square_ = square;
+		}
+		last_offset_ = offset;
+		const int32_t change = count_after - count_before;
+		if (!stretches_.empty()) {
+			Stretch& newest_stretch = stretches_[stretches_.size() - 1];
+			if (newest_stretch.change == change
+			    && newest_stretch.first + newest_stretch.turns * newest_stretch.change == count_before) {
+				newest_stretch.turns++;
+				return;
+			}
+		}
+		if (stretches_.size() == kStretches) {
+			// the oldest stretch goes: the run can no longer be taken back to its start
+			for (size_t i = 1; i < kStretches; i++) {
+				stretches_[i - 1] = stretches_[i];
+			}
+			stretches_.pop_back();
+			forgot_oldest_ = true;
+		}
+		(void)stretches_.push_back(Stretch{.first = count_before, .change = change, .turns = 1});
+	}
+	/// @brief No run.
+	void forget() {
+		step_ = nullptr;
+		stretches_.clear();
+		forgot_oldest_ = false;
+		last_offset_ = 0;
+	}
+
+private:
+	/// @brief Recorded turns that each changed the count by `change`, the first from `first`.
+	struct Stretch {
+		int32_t first = 0;
+		int32_t change = 0;
+		int32_t turns = 0;
+	};
+
+	/// @return Whether @p step is the run's own, still open: the same step, not another made since where it was.
+	[[nodiscard]] bool holds(const ::Action* step) const {
+		return step != nullptr && step == step_ && step->type == step_type_ && step->creationTime == step_made_
+		       && step->openForAdditions;
+	}
+
+	static constexpr size_t kStretches = 64;
+	const ::Action* step_ = nullptr;
+	ActionType step_type_{};
+	uint32_t step_made_ = 0;
+	project::NoteRowAddress row_{};
+	int32_t square_ = 0;
+	int32_t last_offset_ = 0;
+	base::FixedVector<Stretch, kStretches> stretches_{};
+	bool forgot_oldest_ = false;
+};
+
+/// @brief The log's newest step undone and dropped, with nothing to redo: a run taken back to its start.
+void undo_run_step() {
+	if (actionLogger.revert(BEFORE, true, false)) {
+		actionLogger.deleteLog(AFTER);
+	}
+}
+
+/// @return How many squares of @p width cover @p length ticks, the last one partly.
+[[nodiscard]] int32_t squares_covering(int32_t length, int32_t width) {
+	return static_cast<int32_t>(deluge::base::trunc_div(length - 1, width)) + 1;
+}
+
+/// @brief Pad row @p y redrawn on @p ui, when it is on the screen.
+void render_row(UI* ui, int32_t y) {
+	if (y >= 0 && y < kDisplayHeight) {
+		uiNeedsRendering(ui, 1u << y, 0);
+	}
+}
+
+/// @brief @p label and @p number as a temporary popup.
+void popup_number(const char* label, int32_t number) {
+	char buffer[24];
+	std::strcpy(buffer, label);
+	intToString(number, buffer + std::strlen(buffer));
+	display->popupTextTemporary(buffer);
+}
+
+/// @brief @p row's playback resumed from its new length while a clock runs and its clip is active, as a length change
+///        resumes it.
+void resume_row(::InstrumentClip& clip, ::NoteRow& row, ModelStackWithNoteRow* stack) {
+	if (playbackHandler.isEitherClockActive() && currentSong->isClipActive(&clip)) {
+		row.resumePlayback(stack, true);
+	}
+}
+
+/// @brief @p target's length by @p offset squares, the screen scrolled to the row's end first; @p y is the pad row it
+///        is drawn on.
+void turn_length(const deluge::bridge::RowTarget& target, int32_t offset, int32_t y) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* stack = deluge::bridge::row_stack_of(memory, *currentSong, *target.clip, *target.row);
+	if (stack == nullptr) {
+		return;
+	}
+	const int32_t old_length = stack->getLoopLength();
+	// A screen that does not show the row's end scrolls there first, and that is the turn
+	if (views::clip_scroll_right_to_end(old_length)) {
+		return;
+	}
+	const int32_t width = square_width(0, kMaxSequenceLength);
+	const int32_t new_steps = squares_covering(old_length, width) + offset;
+	if (new_steps <= 0) {
+		return;
+	}
+	const int32_t new_length = new_steps * width;
+	if (new_length > kMaxSequenceLength) {
+		return;
+	}
+
+	edits::Context ctx{*currentSong, currentSong->project};
+	// Read before the run's revert below can move them
+	const std::pair<int32_t, bool> played{stack->getLastProcessedPos(), target.row->hasIndependentPlayPos()};
+	// Lengthening into what this run of turns trimmed: the run is undone first, chopped notes and automation back
+	const bool resumed = edits::resume_trimmed_run(ctx, target.address, new_length);
+	const int32_t own_length = target.row->loopLengthIfIndependent();
+	if (resumed && (own_length == new_length || (own_length == 0 && target.clip->loopLength() == new_length))) {
+		resume_row(*target.clip, *target.row, stack); // the revert reached the length
+	}
+	else {
+		edits::SetNoteRowLength edit{target.address, new_length, played};
+		const Error error = edits::apply(ctx, edit,
+		                                 edits::StepOpening{.type = ActionType::NOTEROW_LENGTH_EDIT,
+		                                                    .addition = ActionAddition::ALLOWED,
+		                                                    .join_same_scope_only = true});
+		if (error != Error::NONE) {
+			display->displayError(error);
+			if (resumed) {
+				resume_row(*target.clip, *target.row, stack);
+			}
+			return;
+		}
+	}
+
+	// The screen follows the row's end: right when it grew past the screen, else left when the screen is past it
+	const bool scrolled =
+	    (offset > 0 && views::clip_scroll_right_to_end(new_length)) || views::clip_scroll_left_if_past_end(new_length);
+	popup_number("Steps: ", new_steps);
+	target.clip->expectEvent();
+	if (!scrolled) {
+		render_row(getCurrentUI(), y);
+	}
+}
+
+/// @brief @p target's notes rotated by @p offset squares, or with no row only the direction shown; @p y is the pad row
+///        it is drawn on.
+void turn_rotation(const std::optional<deluge::bridge::RowTarget>& target, int32_t offset, int32_t y) {
+	if (target.has_value()) {
+		const int32_t width = square_width(0, kMaxSequenceLength);
+		// The automation view's note editor rotates the notes and MPE, its params their automation; the clip view
+		// rotates the notes and MPE, and the automation too unless the device keeps that to the automation view
+		const bool in_automation = views::clip_automation_current();
+		const bool in_note_editor = in_automation && views::clip_automation_notes_root();
+		const bool rotate_automation = in_automation ? !in_note_editor : !FlashStorage::automationShift;
+		const bool rotate_notes = !in_automation || in_note_editor;
+		edits::Context ctx{*currentSong, currentSong->project};
+		edits::ShiftNoteRow edit{target->address, offset * width, rotate_automation, rotate_notes};
+		const Error error = edits::apply(ctx, edit,
+		                                 edits::StepOpening{.type = ActionType::NOTEROW_HORIZONTAL_SHIFT,
+		                                                    .addition = ActionAddition::ALLOWED,
+		                                                    .join_same_scope_only = true});
+		if (error != Error::NONE) {
+			display->displayError(error);
+			return;
+		}
+		render_row(getCurrentUI(), y);
+	}
+	display->popupTextTemporary(offset > 0 ? "Rotated right" : "Rotated left");
+}
+
+/// @brief @p target's Euclidean events by @p offset (0, or no row, shows the count); @p y is the pad row it is drawn
+///        on.
+void turn_euclidean(TurnRun& run, const std::optional<deluge::bridge::RowTarget>& target, int32_t offset, int32_t y) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithNoteRow* stack =
+	    target.has_value() ? deluge::bridge::row_stack_of(memory, *currentSong, *target->clip, *target->row) : nullptr;
+	// No row is a pitch's, whose length would be the clip's
+	const int32_t length = stack != nullptr ? stack->getLoopLength() : getCurrentInstrumentClip()->loopLength();
+	const int32_t width = square_width(0, kMaxSequenceLength);
+	const int32_t available = squares_covering(length, width);
+
+	int32_t count = 0;
+	if (stack == nullptr) {
+		if (offset != 0) {
+			return;
+		}
+	}
+	else {
+		const int32_t old_count = note_count(*target->row);
+		count = old_count + offset;
+		// Below none, or above what the row has room for on a turn up, the count stays; a turn down from above the
+		// room comes down to it
+		if (count < 0 || (count > available && offset >= 0)) {
+			count = old_count;
+		}
+		else if (count > available) {
+			count = available;
+		}
+		if (offset != 0 && count != old_count) {
+			const std::optional<TurnRun::Reversal> back =
+			    run.reversal(actionLogger.firstAction[BEFORE], target->address, 0, offset);
+			if (back.has_value() && back->undoes_step) {
+				run.forget();
+				undo_run_step();
+			}
+			else {
+				const int32_t to = back.has_value() ? back->count : count;
+				edits::Context ctx{*currentSong, currentSong->project};
+				edits::SetEuclideanEvents edit{target->address, to, available, length, static_cast<uint32_t>(width)};
+				::Action* step = nullptr;
+				const Error error = edits::apply(ctx, edit,
+				                                 edits::StepOpening{.type = ActionType::EUCLIDEAN_NUM_EVENTS_EDIT,
+				                                                    .addition = ActionAddition::ALLOWED,
+				                                                    .join_same_scope_only = true},
+				                                 &step);
+				if (error != Error::NONE) {
+					display->displayError(error);
+					return;
+				}
+				if (back.has_value()) {
+					run.take_back();
+				}
+				else {
+					run.record(step, target->address, 0, offset, old_count, to);
+				}
+			}
+		}
+	}
+
+	char buffer[34];
+	std::strcpy(buffer, "Events: ");
+	intToString(count, buffer + std::strlen(buffer));
+	std::strcat(buffer, " of ");
+	intToString(available, buffer + std::strlen(buffer));
+	display->popupTextTemporary(buffer);
+	// the automation view's note editor and the menu's note-row editor show this row too
+	render_row(getRootUI(), y);
+}
+
 class HostNoteRowEdits final : public bind::NoteRowEdits {
 public:
 	void change_length(project::RowAddress row, int32_t offset) override {
-		instrumentClipView.editNoteRowLength(row, offset);
+		// A turn soon after a rotation's release is taken for that rotation; later, it sets the length
+		if (note_edit::turns_blocked(note_edit::Axis::HORIZONTAL)) {
+			if (!note_edit::horizontal_quiet_for(kRowLengthAfterRotateMs)) {
+				return;
+			}
+			note_edit::unblock_turns(note_edit::Axis::HORIZONTAL);
+		}
+		if (const std::optional<deluge::bridge::RowTarget> target = row_for_edit(row, /*create=*/true)) {
+			turn_length(*target, offset, views::clip_row_display_y(row).value_or(-1));
+		}
+		note_edit::mark_row_edited();
 	}
 
 	void rotate(project::RowAddress row, int32_t offset) override {
-		instrumentClipView.rotateNoteRowHorizontally(row, offset);
+		const std::optional<int32_t> y = views::clip_row_display_y(row);
+		if (!y.has_value()) {
+			return; // a row the current clip does not hold
+		}
+		turn_rotation(row_for_edit(row, /*create=*/false), offset, *y);
+		// a turn after the encoder's release is not a length turn
+		note_edit::block_turns(note_edit::Axis::HORIZONTAL);
+		note_edit::mark_row_edited();
 	}
 
 	void change_euclidean_events(project::RowAddress row, int32_t offset) override {
 		// a press of the vertical encoder shows the count; a turn changes it
 		if (offset == 0) {
-			instrumentClipView.show_euclidean_events(row);
+			if (const std::optional<int32_t> y = views::clip_row_display_y(row)) {
+				turn_euclidean(euclidean_run_, row_for_edit(row, /*create=*/false), 0, *y);
+			}
+			return;
 		}
-		else {
-			instrumentClipView.commandEuclidean(row, offset);
+		if (const std::optional<deluge::bridge::RowTarget> target = row_for_edit(row, /*create=*/true)) {
+			turn_euclidean(euclidean_run_, target, offset, views::clip_row_display_y(row).value_or(-1));
 		}
+		note_edit::block_turns(note_edit::Axis::VERTICAL);
+		note_edit::mark_row_edited();
 	}
 
 	void change_note_repeat(project::RowAddress row, int32_t offset) override {
 		// The repeats are the one held note's; a single press held on another row is not this row's note.
-		if (note_edit::count() == 1) {
-			for (uint8_t slot = 0; slot < note_edit::kSlots; slot++) {
-				if (const std::optional<note_edit::Press> press = note_edit::at(slot);
-				    press.has_value() && project::RowAddress{press->row} != row) {
+		std::optional<uint8_t> slot;
+		std::optional<note_edit::Press> press;
+		for (uint8_t s = 0; s < note_edit::kSlots && !press.has_value(); s++) {
+			press = note_edit::at(s);
+			slot = s;
+		}
+		if (note_edit::count() == 1 && press.has_value() && project::RowAddress{press->row} != row) {
+			return;
+		}
+		note_edit::block_turns(note_edit::Axis::VERTICAL);
+		if (note_edit::count() != 1 || !press.has_value()) {
+			return; // one press at a time
+		}
+		const std::optional<deluge::bridge::RowTarget> target = deluge::bridge::row_target(*currentSong, press->row);
+		if (!target.has_value() || current_clip_id() != std::optional{press->row.clip}) {
+			return;
+		}
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* stack = deluge::bridge::row_stack_of(memory, *currentSong, *target->clip, *target->row);
+		if (stack == nullptr) {
+			return;
+		}
+
+		const int32_t square_start = views::clip_pos_from_square(press->x);
+		const int32_t width = square_width(press->x, stack->getLoopLength());
+		int32_t search[2]{square_start, square_start + width};
+		int32_t found[2];
+		target->row->notes.searchDual(search, found);
+		const int32_t old_count = found[1] - found[0];
+		int32_t count = old_count + offset;
+
+		// Showing only, or a count the square cannot hold: the count as it is
+		if (offset == 0 || count < 1 || count > width) {
+			count = old_count;
+		}
+		else {
+			const std::optional<TurnRun::Reversal> back =
+			    repeat_run_.reversal(actionLogger.firstAction[BEFORE], target->address, square_start, offset);
+			if (back.has_value() && back->undoes_step) {
+				repeat_run_.forget();
+				undo_run_step();
+			}
+			else {
+				const int32_t to = back.has_value() ? back->count : count;
+				edits::Context ctx{*currentSong, currentSong->project};
+				edits::RepeatNoteEdit edit{{.row = target->address,
+				                            .pos = static_cast<uint32_t>(square_start),
+				                            .length = static_cast<uint32_t>(width)},
+				                           to};
+				::Action* step = nullptr;
+				const Error error = edits::apply(ctx, edit,
+				                                 edits::StepOpening{.type = ActionType::NOTE_REPEAT_EDIT,
+				                                                    .addition = ActionAddition::ALLOWED,
+				                                                    .join_same_scope_only = true},
+				                                 &step);
+				if (error != Error::NONE) {
+					display->displayError(error);
 					return;
 				}
+				if (back.has_value()) {
+					repeat_run_.take_back();
+				}
+				else {
+					repeat_run_.record(step, target->address, square_start, offset, old_count, to);
+				}
 			}
+			if (std::optional<note_edit::Press> pressed = note_edit::at(*slot)) {
+				pressed->blurred = true; // the square now holds several notes
+				note_edit::update(*slot, *pressed);
+			}
+			// the automation view's note editor shows the notes too
+			uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
+			target->clip->expectEvent();
 		}
-		instrumentClipView.editNoteRepeat(offset);
+		popup_number("Note repeats: ", count);
 	}
 
 	std::optional<project::NoteRowAddress> create_row(project::PitchRow at) override {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithNoteRow* stack = instrumentClipView.note_edit_row(memory, at, /*create=*/true);
-		::NoteRow* row = stack != nullptr ? stack->getNoteRowAllowNull() : nullptr;
-		if (row == nullptr) {
+		if (current_clip_id() != std::optional{at.clip}) {
 			return std::nullopt;
 		}
-		return deluge::bridge::address_of(*static_cast<::InstrumentClip*>(stack->getTimelineCounter()), *row);
+		::InstrumentClip* clip = getCurrentInstrumentClip();
+		if (clip->output->type == OutputType::KIT) {
+			return std::nullopt; // a kit's rows are its drums'
+		}
+		if (const ::NoteRow* existing = clip->getNoteRowForYNote(at.pitch)) {
+			return deluge::bridge::address_of(*clip, *existing);
+		}
+		// made by pitch: a hidden accidental gets a row of its own, not the in-scale row it is drawn on. The row is
+		// made directly, as main makes it
+		::NoteRow* made = clip->create_note_row_for_pitch(at.pitch);
+		if (made == nullptr) {
+			display->displayError(Error::INSUFFICIENT_RAM);
+			return std::nullopt;
+		}
+		const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(*clip, *made);
+		if (address.has_value()) {
+			follow_made_row(at, address->row);
+		}
+		return address;
 	}
 
-	void mute_pad(project::RowAddress row) override { instrumentClipView.mute_row(row); }
+	void mute_pad(project::RowAddress row) override {
+		// the pad row only repaints, so it is read before a pitch's row is made
+		const std::optional<int32_t> y = views::clip_row_display_y(row);
+		::InstrumentClip* clip = currentSong != nullptr ? getCurrentInstrumentClip() : nullptr;
+		if (clip == nullptr) {
+			return;
+		}
+		const bool kit = clip->output->type == OutputType::KIT;
+		const bool may_select_drum = !isUIModeActive(UI_MODE_STUTTERING) && !views::clip_automation_notes_root()
+		                             && !deluge::gui::ui::noteRowEditorOpen();
+		// The row is made directly, before the mute's step opens, as main makes it
+		if (const std::optional<deluge::bridge::RowTarget> target = row_for_edit(row, /*create=*/true);
+		    target.has_value() && target->row != nullptr) {
+			deluge::edits::toggle_row_mute(*target->clip, *target->row, *currentSong);
+			if (may_select_drum && kit) {
+				views::clip_set_selected_drum(target->row->drum);
+			}
+			// getRootUI() as the automation view may be the one pressed
+			if (y.has_value() && *y >= 0 && *y < kDisplayHeight) {
+				uiNeedsRendering(getRootUI(), 0, 1 << *y);
+			}
+		}
+		// a kit's pad row with no row: the press deselects the drum
+		else if (kit && may_select_drum && std::holds_alternative<project::NoteRowAddress>(row)
+		         && std::get<project::NoteRowAddress>(row).clip == project::ClipId{clip->id()}) {
+			views::clip_set_selected_drum(nullptr);
+		}
+	}
 
 	void scroll_rows(project::ClipAddress clip, int32_t rows) override {
 		// every row edit acts on the instrument clip the view shows
@@ -76,18 +542,49 @@ public:
 		if (current == nullptr || current->type != ClipType::INSTRUMENT) {
 			return;
 		}
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		(void)instrumentClipView.scrollVertical(rows, /*draggingNoteRow=*/false,
-		                                        currentSong->setupModelStackWithCurrentClip(memory));
+		(void)views::clip_scroll_rows(rows);
 	}
 
 	// The scene repaints its own pads; the colour the clip view caches for the row is recalculated with it.
 	void shift_colour(project::RowAddress row, int32_t offset) override {
-		(void)instrumentClipView.shift_row_colour(row, offset);
+		(void)views::clip_shift_row_colour(row, offset);
 	}
+
+private:
+	TurnRun euclidean_run_{};
+	TurnRun repeat_run_{};
 };
 
 } // namespace
+
+int32_t square_width(int32_t square, int32_t effective_length) {
+	return std::min(effective_length, views::clip_pos_from_square(square + 1)) - views::clip_pos_from_square(square);
+}
+
+std::optional<deluge::bridge::RowTarget> row_for_edit(const project::RowAddress& row, bool create) {
+	const std::optional<project::ClipId> current = current_clip_id();
+	if (!current.has_value()) {
+		return std::nullopt;
+	}
+	std::optional<project::NoteRowAddress> address;
+	if (const auto* named = std::get_if<project::NoteRowAddress>(&row)) {
+		address = named->clip == *current ? std::optional{*named} : std::nullopt;
+	}
+	else {
+		const auto& pitch = std::get<project::PitchRow>(row);
+		::InstrumentClip* clip = getCurrentInstrumentClip();
+		if (pitch.clip != *current || clip->output->type == OutputType::KIT) {
+			return std::nullopt; // a kit's pad rows are its drums'
+		}
+		if (const ::NoteRow* existing = clip->getNoteRowForYNote(pitch.pitch); existing != nullptr) {
+			address = deluge::bridge::address_of(*clip, *existing);
+		}
+		else if (create) {
+			address = create_note_row(pitch);
+		}
+	}
+	return address.has_value() ? deluge::bridge::row_target(*currentSong, *address) : std::nullopt;
+}
 
 bind::NoteRowEdits& note_row_edits() {
 	// Constant-initialised, so it links as `.data` into SDRAM with the host's other port objects (`sdram_sections.x`).
@@ -113,6 +610,16 @@ void change_note_repeat(project::RowAddress row, int32_t offset) {
 
 std::optional<project::NoteRowAddress> create_note_row(project::PitchRow at) {
 	return note_row_edits().create_row(at);
+}
+
+void follow_made_row(project::PitchRow at, project::NoteRowId made) {
+	if (note_edit::selected_row() == project::RowAddress{at}) {
+		// the selection named this pitch, which now has a row: name that row, on the pad row the selection shows
+		note_edit::select_row(note_edit::selected_y().value_or(0), at.clip, made, std::nullopt);
+	}
+	else {
+		views::clip_reselect_display_row(); // the selected pad row's pitch may now have its row
+	}
 }
 
 void press_row_mute_pad(project::RowAddress row) {

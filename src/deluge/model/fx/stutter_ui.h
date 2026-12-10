@@ -17,25 +17,27 @@
 
 #pragma once
 
-class ParamManagerForTimeline;
-
 /// @file
 /// @brief The UI half of a stutter gesture: the UI modes a stutter begins in, and entering and leaving
 /// UI_MODE_STUTTERING with the LED redraw. Declared here for model/fx's stutter functions and defined by the app's UI
 /// (gui/ui/stutter_ui.cpp), so model/ calls no UI of its own.
 
+#include "project/owner_key.h"
+
+#include <optional>
+
 namespace deluge::model::stutter_ui {
 
-/// @return Whether the UI is in a mode a stutter may begin in: a clip held in song view, an arranger row held or
+/// @return Whether the UI is in a mode a stutter may begin in: none, a clip held in song view, an arranger track
 /// auditioned, or auditioning.
 [[nodiscard]] bool mayBegin();
 
-/// @brief A stutter began: the LEDs are redrawn for @p paramManager, then the UI enters UI_MODE_STUTTERING.
-/// @param paramManager The params of the owner stuttering.
-void began(ParamManagerForTimeline* paramManager);
+/// @brief A stutter began: the LEDs are redrawn for @p owner when given, then the UI enters UI_MODE_STUTTERING.
+/// @param owner The owner stuttering, or none.
+void began(const std::optional<project::OwnerKey>& owner);
 
-/// @brief A stutter ended: the LEDs are redrawn for @p paramManager when given, then the UI leaves UI_MODE_STUTTERING.
-/// @param paramManager The params of the owner that stuttered, or null for no redraw.
-void ended(ParamManagerForTimeline* paramManager);
+/// @brief A stutter ended: the LEDs are redrawn for @p owner when given, then the UI leaves UI_MODE_STUTTERING.
+/// @param owner The owner that stuttered, or none for no redraw.
+void ended(const std::optional<project::OwnerKey>& owner);
 
 } // namespace deluge::model::stutter_ui

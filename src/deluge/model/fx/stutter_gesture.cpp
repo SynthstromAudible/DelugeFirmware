@@ -30,7 +30,8 @@ namespace deluge::model {
 
 namespace params = deluge::modulation::params;
 
-void beginStutter(EffectsOwner owner, ParamManagerForTimeline& paramManager) {
+void beginStutter(EffectsOwner owner, ParamManagerForTimeline& paramManager,
+                  const std::optional<project::OwnerKey>& key) {
 	if (!stutter_ui::mayBegin()) {
 		return;
 	}
@@ -76,7 +77,7 @@ void beginStutter(EffectsOwner owner, ParamManagerForTimeline& paramManager) {
 		}
 		return;
 	}
-	stutter_ui::began(&paramManager);
+	stutter_ui::began(key);
 }
 
 namespace {
@@ -90,7 +91,7 @@ void restoreRate(UnpatchedParamSet& unpatchedParams, int32_t value) {
 }
 } // namespace
 
-void endStutter(ParamManagerForTimeline* paramManager) {
+void endStutter(ParamManagerForTimeline* paramManager, const std::optional<project::OwnerKey>& key) {
 	// A song being read (none is current yet) has no stutter to end.
 	if (currentSong != nullptr) {
 		SongStutter& stutter = currentSong->live.stutter;
@@ -111,14 +112,14 @@ void endStutter(ParamManagerForTimeline* paramManager) {
 		}
 		stutter.clearSnap();
 	}
-	stutter_ui::ended(paramManager);
+	stutter_ui::ended(paramManager != nullptr ? key : std::nullopt);
 }
 
 void endStutterIfStuttering(const effects::ChainCore& core) {
 	if (currentSong != nullptr && currentSong->live.stutter.isStuttering(core)) {
 		currentSong->live.stutter.end();
 		currentSong->live.stutter.clearSnap();
-		stutter_ui::ended(nullptr);
+		stutter_ui::ended(std::nullopt);
 	}
 }
 

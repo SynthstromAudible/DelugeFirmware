@@ -1,5 +1,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
@@ -41,6 +42,11 @@ void store(::LearnedMIDI& learned, const std::optional<LearnedBinding>& binding)
 	learned.noteOrCC = binding->note_or_cc.value_or(project::MidiCommand::kNone);
 }
 
+/// @brief A mapping learned or unlearned: the sidebars that flash a track's learned input read the tracks again.
+void learns_changed() {
+	base::notify::raise(base::notify::Dirty::GridSidebar);
+}
+
 /// The learns, applied to the current song.
 class HostLearnSink final : public deluge::ui::scenes::bind::LearnSink {
 public:
@@ -59,6 +65,7 @@ public:
 			if (Instrument* instrument = getCurrentInstrument()) {
 				instrument->beenEdited();
 			}
+			learns_changed();
 			return true;
 		}
 		std::optional<edits::InputLearn> learned_input;
@@ -68,7 +75,11 @@ public:
 		}
 		edits::LearnMapping edit{project::Mapping{.source = std::move(*command), .target = std::move(target)},
 		                         std::nullopt, learned_input};
-		return applied(edit);
+		if (!applied(edit)) {
+			return false;
+		}
+		learns_changed();
+		return true;
 	}
 
 	bool learn_knob(const project::OwnerParamTarget& target, midi::DeviceId device, int32_t which_knob,

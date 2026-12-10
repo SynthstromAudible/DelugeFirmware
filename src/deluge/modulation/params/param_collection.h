@@ -118,7 +118,7 @@ public:
 	virtual void flattenReverseAutomation(int32_t reverseDirectionWithLength) {}
 
 	virtual void setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed);
-	virtual void playbackHasEnded(ModelStackWithParamCollection* modelStack) = 0;
+
 	virtual void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) = 0;
 	virtual void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
 	                             bool shouldPingpong) = 0;

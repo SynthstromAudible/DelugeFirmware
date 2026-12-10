@@ -17,6 +17,7 @@
 
 #include "model/output.h"
 #include "model/project_bridge/param_held.h"
+#include "model/topology/topology_generation.h"
 
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
@@ -148,11 +149,15 @@ bool Output::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeS
 	if (!modelStack) {
 		activeClip = nullptr;
 		inValidState = false;
+		deluge::model::note_owner_move(); // a MIDI or CV track's own params are its active clip's
 		return true;
 	}
 	Clip* newClip = (Clip*)modelStack->getTimelineCounter();
 
 	bool clipChanged = (activeClip != newClip);
+	if (clipChanged) {
+		deluge::model::note_owner_move(); // a MIDI or CV track's own params are its active clip's
+	}
 	activeClip = newClip;
 	inValidState = true;
 	return clipChanged;
@@ -160,6 +165,7 @@ bool Output::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeS
 
 void Output::detachActiveClip(Song* song) {
 	activeClip = nullptr;
+	deluge::model::note_owner_move();
 	inValidState = false;
 
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;

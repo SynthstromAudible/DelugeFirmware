@@ -9,6 +9,7 @@
 
 #include "support/song_fixture.h"
 
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "io/file.hpp"
@@ -83,6 +84,12 @@ inline std::string notes_of(InstrumentClip* clip) {
 	return out.empty() ? "-" : out;
 }
 
+/// @brief The clip view's shown window written to @p w as a pattern file: its selected drum's row alone with
+///        @p selected_drum_only.
+inline void write_shown_pattern(Serializer& w, bool selected_drum_only) {
+	deluge::gui::shell_host::write_pattern(w, deluge::gui::shell_host::shown_clip_window(), selected_drum_only);
+}
+
 // --- the card -------------------------------------------------------------------------------------------
 
 /// @brief Write the document @p body serialises as @p path, replacing one there.
@@ -139,8 +146,7 @@ inline void write_card() {
 			clear_notes(synth.clip);
 			add_note(synth.clip, 60, pos, 24);
 			add_note(synth.clip, 64, pos + 48, 12);
-			write_document(std::format("{}/{}.XML", dir, name),
-			               [](Serializer& w) { instrumentClipView.copyNotesToFile(w, false); });
+			write_document(std::format("{}/{}.XML", dir, name), [](Serializer& w) { write_shown_pattern(w, false); });
 		};
 		pattern(kMelodic, "PAT000", 0);
 		pattern(kMelodic, "PAT001", 24);
@@ -155,10 +161,10 @@ inline void write_card() {
 		add_drum_note(kit.clip, drum, 48, 6);
 		kit.clip->affectEntire = true;
 		write_document(std::format("{}/KPAT000.XML", kKitPatterns),
-		               [](Serializer& w) { instrumentClipView.copyNotesToFile(w, false); });
+		               [](Serializer& w) { write_shown_pattern(w, false); });
 		kit.clip->affectEntire = false;
 		write_document(std::format("{}/DPAT000.XML", kDrumPatterns),
-		               [](Serializer& w) { instrumentClipView.copyNotesToFile(w, true); });
+		               [](Serializer& w) { write_shown_pattern(w, true); });
 	}
 	{
 		SongFixture midi = make_midi_song();

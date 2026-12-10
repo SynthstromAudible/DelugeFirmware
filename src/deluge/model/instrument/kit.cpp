@@ -38,12 +38,14 @@
 #include "model/drum/midi_drum.h"
 #include "model/drum/non_audio_drum.h"
 #include "model/edits/bend_range_for.h"
+#include "model/edits/note_address_for.h"
 #include "model/edits/row_mute.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_inputs.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/instrument/live_note.h"
+#include "model/note/mpe_capture.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
@@ -972,9 +974,6 @@ void Kit::renderNonAudioArpPostOutput(std::span<StereoSample> output) {
 		if (const std::optional<deluge::arp::Values> played = clip_player().row_arp_values(*thisNoteRow)) {
 			nonAudioDrum->arpSettings.values = *played;
 		}
-		else if (const ArpParamSet* rowArp = thisNoteRow->paramManager.getArpParamSet()) {
-			nonAudioDrum->arpSettings.values = rowArp->values();
-		}
 
 		if (nonAudioDrum->arpSettings.mode != ArpMode::OFF) {
 			uint32_t gateThreshold = nonAudioDrum->arpSettings.values.unsigned_word(deluge::arp::param::kGate);
@@ -1175,15 +1174,38 @@ void Kit::bindTrack() {
 	                 ? &activeClip->paramManager
 	                 : static_cast<ParamManagerForTimeline*>(deluge::bridge::held_params(*this, nullptr));
 	deluge::players::bindTo(track_player(), sets, activeClip != nullptr,
-	                        deluge::players::positionOf(activeClip, nullptr));
+	                        deluge::players::positionOf(activeClip, nullptr), deluge::players::ownerKeyOf(*this));
+}
+
+deluge::players::OwnerPlayers Kit::playersFor(Clip& clip) {
+	deluge::players::OwnerPlayers players = Instrument::playersFor(clip);
+	players.instance = track_player_.plays(clip.paramManager) ? &track_player_ : nullptr;
+	return players;
+}
+
+deluge::players::OwnerPlayers Kit::playersFor(InstrumentClip& clip, NoteRow& row) {
+	deluge::players::OwnerPlayers players = Instrument::playersFor(clip, row);
+	if (row.drum != nullptr && row.drum->type == DrumType::SOUND) {
+		deluge::players::SoundPlayer& drum = static_cast<SoundDrum*>(row.drum)->player();
+		players.instance = drum.plays(row.paramManager) ? &drum : nullptr;
+	}
+	return players;
+}
+
+ParamManagerForTimeline* Kit::drumParams(SoundDrum& drum) {
+	NoteRow* row = activeClip != nullptr ? static_cast<InstrumentClip*>(activeClip)->getNoteRowForDrum(&drum) : nullptr;
+	return row != nullptr ? &row->paramManager : activeClip != nullptr ? nullptr : drum.clipless_params();
 }
 
 void Kit::bindDrum(SoundDrum& drum) {
 	NoteRow* row = activeClip != nullptr ? static_cast<InstrumentClip*>(activeClip)->getNoteRowForDrum(&drum) : nullptr;
-	ParamManagerForTimeline* sets = row != nullptr          ? &row->paramManager
-	                                : activeClip != nullptr ? nullptr
-	                                                        : drum.clipless_params();
-	deluge::players::bindTo(drum.player(), sets, row != nullptr, deluge::players::positionOf(activeClip, row));
+	const std::optional<deluge::project::OwnerKey> owner =
+	    drum.id() ? std::optional{deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum.id()),
+	                                                        .clip_id = row != nullptr ? std::optional{activeClip->id()}
+	                                                                                  : std::nullopt}}
+	              : std::nullopt;
+	deluge::players::bindTo(drum.player(), drumParams(drum), row != nullptr,
+	                        deluge::players::positionOf(activeClip, row), owner);
 	if (drum.player().bound()) {
 		drum.performInitialPatching(drum.matrixBlock(drum.player(), Sound::PresetGather::ALL));
 	}
@@ -1571,14 +1593,18 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, MIDICab
 		// MPE stuff - if editing note, we need to take note of the initial values which might have been sent before
 		// this note-on (on the row it played: the arrangement's clone's, if recording cloned the clip).
 		if (ModelStackWithNoteRow* withRow = noteRowFor(); withRow != nullptr) {
-			instrumentClipView.reportMPEInitialValuesForNoteEditing(withRow, noteOn.mpe.data());
+			if (const std::optional<deluge::project::NoteRowAddress> row = deluge::edits::noteRowAddressFor(*withRow)) {
+				deluge::model::mpe_note_on(*row, noteOn.mpe);
+			}
 		}
 	}
 
 	// Note-off
 	else {
-		if (ModelStackWithNoteRow* withRow = noteRowFor(); withRow != nullptr && withRow->getNoteRowAllowNull()) {
-			instrumentClipView.reportNoteOffForMPEEditing(withRow);
+		if (ModelStackWithNoteRow* withRow = noteRowFor(); withRow != nullptr) {
+			if (const std::optional<deluge::project::NoteRowAddress> row = deluge::edits::noteRowAddressFor(*withRow)) {
+				deluge::model::mpe_note_off(*row);
+			}
 		}
 		deluge::model::live_note::drum_off(*modelStack, *this, *thisDrum, velocity, shouldRecordNotes);
 	}
@@ -1887,8 +1913,8 @@ void Kit::offerBendRangeUpdate(ModelStack* modelStack, MIDICable& cable, int32_t
 					ExpressionParamSet* expressionParams = noteRow->paramManager.getOrCreateExpressionParamSet();
 					if (expressionParams) {
 						if (!expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
-							deluge::edits::bendRangeFor(static_cast<InstrumentClip*>(activeClip), noteRow->paramManager,
-							                            whichBendRange, bendSemitones);
+							deluge::edits::bendRangeFor(static_cast<InstrumentClip*>(activeClip), noteRow,
+							                            noteRow->paramManager, whichBendRange, bendSemitones);
 						}
 					}
 				}
@@ -2025,7 +2051,7 @@ ModelStackWithAutoParam* Kit::getModelStackWithParamForKit(ModelStackWithTimelin
 
 	if (useMenuStack) {
 		modelStackWithThreeMainThings = modelStack->addOtherTwoThingsButNoNoteRow(
-		    deluge::gui::ui::sound_menu_owner(), deluge::gui::ui::soundMenuParamManager());
+		    deluge::gui::ui::sound_menu_owner(), deluge::gui::ui::soundMenuStackParams());
 	}
 	else {
 		modelStackWithThreeMainThings =
@@ -2058,7 +2084,7 @@ ModelStackWithAutoParam* Kit::getModelStackWithParamForKitRow(ModelStackWithTime
 
 			if (useMenuStack) {
 				modelStackWithThreeMainThings = modelStackWithNoteRow->addOtherTwoThings(
-				    deluge::gui::ui::sound_menu_owner(), deluge::gui::ui::soundMenuParamManager());
+				    deluge::gui::ui::sound_menu_owner(), deluge::gui::ui::soundMenuStackParams());
 			}
 			else {
 				modelStackWithThreeMainThings = modelStackWithNoteRow->addOtherTwoThingsAutomaticallyGivenNoteRow();

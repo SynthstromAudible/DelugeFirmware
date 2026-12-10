@@ -22,7 +22,7 @@ Error SetPatchCable::apply(Context& ctx) {
 	ModelStackWithAutoParam* stack = deluge::bridge::stack_of(*lane, memory);
 	if (write_ == Write::SETUP) {
 		// The value alone, into the record and the engine's cursor: no undo step, no automation.
-		const int32_t oldValue = deluge::players::shownValue(*stack);
+		const int32_t oldValue = deluge::players::shownValue(*lane);
 		if (ctx.model.resolveParam(cable_) != nullptr) {
 			deluge::snapshot::ParamSnapshot::applyPatch(ctx.model, cable_, value_, 0, 0, std::nullopt);
 			stack->autoParam->projectScalarFromStore(*lane, oldValue, /*isPlaying=*/false);

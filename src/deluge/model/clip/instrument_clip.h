@@ -388,6 +388,12 @@ private:
 	friend class deluge::edits::AddNoteRow;
 	friend class deluge::edits::RemoveNoteRow;
 	void bindNoteRowStructure(NoteRow& nr);
+	/// @brief [interaction] Room in the instrument's clip player for @p rows rows of this clip, made before a row can
+	///        be bound (the render binds only into room made off it). Nothing on the render, or with no clip player.
+	void reserveRowRoom(int32_t rows);
+	/// @brief [interaction] A new engine row at @p index, the instrument's clip player given room for it first.
+	/// @return The row, or nullptr where there was no memory for it.
+	NoteRow* insertRowWithRoom(int32_t index);
 	/// @brief Gives a new @p row (bound, so its id is minted) its colour: `project::colour_offset_for` under
 	///        @p song's colour seed, keyed by its pitch in this clip, or by its row id in a kit. Not for a row a load,
 	///        a clone or an undo brings back with its own colour.

@@ -24,8 +24,11 @@ preset_load_scene_spec tests/fixtures/card-preset-load.card
 pattern_browser_differential_spec tests/fixtures/card-pattern.card
 pattern_load_port_spec tests/fixtures/card-pattern.card
 pattern_load_scene_spec tests/fixtures/card-pattern.card
+note_clipboard_spec tests/fixtures/card-pattern.card
 host_lister_spec tests/fixtures/card-pattern.card
 song_instruments_lister_spec tests/fixtures/card-preset-load.card
 preset_walks_spec tests/fixtures/card-preset-load.card
 session_differential_spec tests/fixtures/card-preset-load.card
+arranger_differential_spec tests/fixtures/card-preset-load.card
 arranger_track_edits_spec tests/fixtures/card-preset-load.card
+performance_differential_spec tests/fixtures/card-preset-load.card

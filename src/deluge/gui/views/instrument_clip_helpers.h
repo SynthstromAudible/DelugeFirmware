@@ -1,8 +1,9 @@
 #pragma once
 
 /// @file
-/// @brief What the legacy automation view still asks of the instrument clip view's code: drawing, the scale,
-///        instrument and mod-encoder buttons, the legacy audition path and the note editor's edit pads.
+/// @brief What the legacy automation view and the shell host's row edits still ask of the instrument clip view's code:
+///        drawing, the scale, instrument and mod-encoder buttons, the legacy audition path, the note editor's edit
+///        pads, and the clip screen's rows and timeline.
 ///
 /// Each is a free function forwarding to the instrument clip view's member of the same job, with that member's
 /// parameters, so the automation view names no view but its own. They are shims: the instrument clip scene re-bodies
@@ -40,6 +41,10 @@ void clip_set_led_states();
 void clip_graphics_routine();
 /// @brief Pad row @p y_display's note or drum name on the display.
 void clip_draw_note_code(uint8_t y_display);
+/// @brief @p drum's name on the display (none: the new-row choice's).
+void clip_draw_drum_name(Drum* drum);
+/// @brief The clip screen's pad rows in @p main_rows and sidebar rows in @p side_rows redrawn, a bit each.
+void clip_needs_rendering(uint32_t main_rows = 0xFFFFFFFF, uint32_t side_rows = 0xFFFFFFFF);
 /// @brief A mod encoder's button: its knob selection, or the copy and paste of its automation.
 void clip_mod_encoder_button(uint8_t which_mod_encoder, bool on);
 /// @brief The SCALE button.
@@ -89,9 +94,37 @@ void clip_blink_selected_row(int32_t which_main_rows = 0);
 void clip_reset_selected_row_blinking();
 /// @return The row pad row @p y shows on the current clip: its address, or the pitch of a melodic pad row with none.
 [[nodiscard]] deluge::project::RowAddress clip_row_address_at(uint8_t y);
+/// @return The pad row the current clip draws @p row on (the selected row where the selection shows it); none for a
+///         row the current clip does not hold.
+[[nodiscard]] std::optional<int32_t> clip_row_display_y(const deluge::project::RowAddress& row);
+/// @brief The selection named again from what its pad row shows now: a pitch's row once it is made.
+void clip_reselect_display_row();
+/// @brief The clip screen's rows scrolled by @p rows as the vertical encoder scrolls them, the held auditions and a
+///        kit's selected drum following.
+ActionResult clip_scroll_rows(int32_t rows);
+/// @return Where square @p square of the clip screen starts, in ticks, at its zoom and scroll.
+[[nodiscard]] int32_t clip_pos_from_square(int32_t square);
+/// @brief The clip screen scrolled right, animated as the encoder's own scrolls, to show the end of @p length ticks,
+///        unless it already shows it or lies past it. @return Whether it scrolls.
+bool clip_scroll_right_to_end(int32_t length);
+/// @brief The clip screen scrolled a screen left, animated, when it starts at or past @p length ticks.
+/// @return Whether it scrolls.
+bool clip_scroll_left_if_past_end(int32_t length);
+/// @brief The clip screen zoomed out to show the whole clip, or only in (@p in_only) when it shows more.
+/// @return Whether it zoomed.
+bool clip_zoom_to_max(bool in_only = false);
+/// @brief The clip screen's zoom level on the display.
+void clip_display_zoom_level();
+/// @return Whether the automation view is the current UI and takes the note edits (its note editor or its params).
+[[nodiscard]] bool clip_automation_current();
+/// @return Whether the automation view's note editor is the root, whatever lies over it.
+[[nodiscard]] bool clip_automation_notes_root();
 /// @brief Each auditioned row's colour offset moved by @p offset (SHIFT and the vertical encoder on a kit).
 /// @return The pad rows to redraw, a bit each.
 uint32_t clip_shift_auditioned_row_colours(int32_t offset);
+/// @brief @p row's colour offset moved by @p offset, wrapping within the 72 colours, its pad row's colour recalculated.
+/// @return The row's pad row; none when the row has no NoteRow.
+std::optional<int32_t> clip_shift_row_colour(project::RowAddress row, int32_t offset);
 /// @}
 
 /// @name The automation note editor's edit pads, until its flip: the note placement stays the instrument clip's code
@@ -105,10 +138,11 @@ std::optional<uint8_t> clip_begin_edit_pad_press(const deluge::gui::ui::note_edi
 std::optional<deluge::gui::ui::note_edit::Press> clip_end_edit_pad_press(uint8_t slot);
 void clip_check_all_edit_pad_presses_ended(bool may_render_sidebar = true);
 void clip_end_all_edit_pad_presses();
-/// @brief @p velocity_value folded with @p new_velocity: taken when it is 0, kept when equal, 255 (mixed) when not.
-void clip_update_velocity_value(int32_t& velocity_value, int32_t new_velocity);
-/// @brief The held notes' velocity on the display, @p velocity_change the turn that moved it.
-void clip_display_velocity(int32_t velocity_value, int32_t velocity_change);
+/// @return The mean velocity of the square under the press in @p slot, as the clip screen last read it; none when it
+///         has not read one.
+[[nodiscard]] std::optional<uint8_t> clip_press_square_velocity(uint8_t slot);
+/// @brief The square under the press in @p slot shows @p velocity: a turn on the press changed its notes to it.
+void clip_set_press_square_velocity(uint8_t slot, uint8_t velocity);
 /// @}
 
 } // namespace deluge::gui::views

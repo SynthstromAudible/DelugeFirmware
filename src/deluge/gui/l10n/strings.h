@@ -1152,8 +1152,8 @@ enum class String : size_t {
 	STRING_FOR_CHORD_KEYBOARD_MODE_COLUMN,
 
 	// The rename scene's box titles: the drum's (`rename::TargetId::Drum`) and the track's
-	// (`RenameOutputUI renameOutputUI{"Track name"}`, `rename_output_ui.cpp`), which main hard-codes as
-	// English literals; `RenameClipUI`'s "Clip Name" already had an id (STRING_FOR_CLIP_NAME).
+	// (`RenameOutputUI renameOutputUI{"Track name"}`, `origin/main:src/deluge/gui/ui/rename/rename_output_ui.cpp`),
+	// which main hard-codes as English literals; `RenameClipUI`'s "Clip Name" already had an id (STRING_FOR_CLIP_NAME).
 	// Appended at the end so no existing enumerator's value moves.
 	STRING_FOR_DRUM_NAME,
 	STRING_FOR_TRACK_NAME,

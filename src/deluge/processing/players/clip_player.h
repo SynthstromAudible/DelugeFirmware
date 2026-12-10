@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include <atomic>
+
 #include "arp/params.h"
 #include "arp/values.h"
 #include "definitions_cxx.hpp"
@@ -39,15 +41,12 @@ namespace deluge::players {
 class ClipPlayer;
 
 /// @brief What a clip player's block plays and how it reacts, as data: its set kind, the keys of its slots for a
-///        collection, its reaction to a change it plays (the clip's or row's receiver, a CC send, ...), and whether a
-///        bind takes its manager's schedule as it stands (the CCs: the step after a launch, and the CC it sends, come
-///        when the manager's would have).
+///        collection, and its reaction to a change it plays (the clip's or row's receiver, a CC send, ...).
 struct BlockKind {
 	SetKind kind;
 	/// The keys of @p collection's slots, written into @p scratch where they are not fixed.
 	std::span<const int32_t> (*keys)(const ParamCollection& collection, std::span<int32_t> scratch);
 	void (*react)(ClipPlayer& player, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value);
-	bool keeps_manager_schedule;
 };
 
 /// The clip's own expression set (mono expression) and a row's (per-note expression).
@@ -96,6 +95,15 @@ public:
 	[[nodiscard]] std::optional<arp::Values> row_arp_values(const NoteRow& row) const;
 	/// @brief The row the set played from @p collection reacts for (null: the clip's own set, or not played here).
 	[[nodiscard]] const NoteRow* row_of(const ParamCollection& collection) const;
+	/// @brief [render] Whether a set of @p row's (null: the clip's own) has an automated lane to step.
+	[[nodiscard]] bool has_automation_of(const NoteRow* row);
+	/// @brief [render] Play turned round on @p row's sets (null: the clip's own): each turns its interpolations and
+	///        steps at the next advance.
+	void pingponged_of(const NoteRow* row);
+	/// @brief [render] Step @p row's sets (null: the clip's own), each on its own schedule, in the order the owner's
+	///        manager lists them.
+	/// @return The ticks to the earliest next event among them, if any is automated.
+	std::optional<int32_t> advance_of(const NoteRow* row, const Advance& advance);
 	/// @brief Whether the set played from @p collection has followed every publish of it.
 	[[nodiscard]] bool current(const ParamCollection& collection) const;
 
@@ -149,6 +157,9 @@ private:
 	[[nodiscard]] const Block* block_of(const ParamCollection& collection) const;
 	template <class Fn>
 	void for_each_bound(Fn fn);
+	/// Each bound block of @p row (null: the clip's own, CCs, then mono expression, then arp: the manager's order).
+	template <class Fn>
+	void for_each_of(const NoteRow* row, Fn fn);
 
 	Instrument& owner_;
 	InstrumentClip* clip_{};
@@ -164,7 +175,24 @@ private:
 	std::vector<std::unique_ptr<RowBlock>> rows_; ///< room made off the render; the first rows_bound_ are bound
 	int32_t rows_bound_{};
 	uint32_t pointed_{~0u}; ///< the announcement count the row pointers were last checked at
+	/// Where the last row's blocks began (for_each_of's scan starts there): a hint, read and written on either tier.
+	std::atomic<int32_t> row_hint_{0};
 };
+
+/// @brief The row room an instrument of @p type needs for @p rows rows: a kit's row may give two sets (a MIDI or gate
+///        drum's arp and expression), any other row one; none for an output with no clip player.
+[[nodiscard]] constexpr int32_t rowRoomFor(OutputType type, int32_t rows) {
+	switch (type) {
+	case OutputType::KIT:
+		return 2 * rows;
+	case OutputType::SYNTH:
+	case OutputType::MIDI_OUT:
+	case OutputType::CV:
+		return rows;
+	default:
+		return 0;
+	}
+}
 
 /// @brief Whether a row of @p clip has its expression played by its instrument's clip player: a melodic clip's row,
 ///        or a kit row with a drum.

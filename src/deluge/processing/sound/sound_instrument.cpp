@@ -233,11 +233,20 @@ ModelStackWithThreeMainThings* SoundInstrument::playerOwnerStack(void* memory, P
 	    ->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*static_cast<Output*>(this)), manager);
 }
 
+deluge::players::OwnerPlayers SoundInstrument::playersFor(Clip& clip) {
+	deluge::players::OwnerPlayers players = Instrument::playersFor(clip);
+	players.instance = player().plays(clip.paramManager) ? &player() : nullptr;
+	return players;
+}
+
+ParamManagerForTimeline* SoundInstrument::playedParams() {
+	return activeClip != nullptr ? &activeClip->paramManager
+	                             : static_cast<ParamManagerForTimeline*>(deluge::bridge::held_params(this, nullptr));
+}
+
 void SoundInstrument::bindPlayer() {
-	auto* sets = activeClip != nullptr
-	                 ? &activeClip->paramManager
-	                 : static_cast<ParamManagerForTimeline*>(deluge::bridge::held_params(this, nullptr));
-	deluge::players::bindTo(player(), sets, activeClip != nullptr, deluge::players::positionOf(activeClip, nullptr));
+	deluge::players::bindTo(player(), playedParams(), activeClip != nullptr,
+	                        deluge::players::positionOf(activeClip, nullptr), deluge::players::ownerKeyOf(*this));
 	if (player().bound()) {
 		performInitialPatching(matrixBlock(player(), PresetGather::ALL));
 	}

@@ -4,6 +4,9 @@
 // record, a turn while recording records automation, and an address naming nothing is refused. Their undo steps are
 // edit-substrate's (an Action opens only with a UI on the hierarchy).
 
+#include "gui/ui/ui.h"
+#include "gui/views/session_root.h"
+#include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/delete_param_automation.h"
@@ -27,6 +30,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
+#include "processing/sound/sound_instrument.h"
 #include "project/param_address.h"
 
 #include "support/song_fixture.h"
@@ -36,6 +40,7 @@
 #include "support/spec_main.h"
 
 #include <optional>
+#include <vector>
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;
@@ -122,6 +127,66 @@ bool finds_again(Song& song, const ModelStackWithAutoParam& stack) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* found = deluge::bridge::paramStackAt(song, *address, memory);
 	return found != nullptr && found->autoParam == stack.autoParam;
+}
+
+constexpr int32_t kEarly = 0x50000000; // what a lane's automation plays over its first region
+constexpr int32_t kLate = 0x20000000;  // and over its second, the value its base takes from the last write
+
+/// The model's lane at @p address, as the engine's stack finds it; nullptr where it finds none.
+const deluge::project::DocAutoParam* model_lane(Song& song, const ParamAddress& address) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
+	return stack != nullptr && stack->autoParam != nullptr ? stack->doc() : nullptr;
+}
+
+/// Automates the lane at @p address with two regions, kEarly over ticks 0-24 and kLate over 48-72, then puts its set
+/// at tick 4 as a seek or grab does. Whether it then shows kEarly over a base that is not kEarly.
+bool automate_and_position(Song& song, const ParamAddress& address) {
+	if (set(song, address, kEarly, 0, 24) != Error::NONE || set(song, address, kLate, 48, 24) != Error::NONE) {
+		return false;
+	}
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
+	if (stack == nullptr || stack->autoParam == nullptr) {
+		return false;
+	}
+	stack->autoParam->setPlayPos(4, stack, false);
+	const deluge::project::DocAutoParam* lane = model_lane(song, address);
+	return lane != nullptr && !lane->nodes.empty() && lane->current_value != kEarly
+	       && engine_value(song, address) == kEarly;
+}
+
+/// Whether the lane at @p address is unautomated and both the model's base and the value shown are @p shown.
+bool shows_as_base(Song& song, const ParamAddress& address, int32_t shown) {
+	const deluge::project::DocAutoParam* lane = model_lane(song, address);
+	return lane != nullptr && lane->nodes.empty() && lane->current_value == shown
+	       && engine_value(song, address) == shown;
+}
+
+/// The address of the cable from @p source to @p destination on @p synth's sound, made where it is missing.
+std::optional<ParamAddress> made_cable(spec::SongFixture& synth, PatchSource source, int32_t destination) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithAutoParam* cable =
+	    legacy_cable(*synth.song, synth.clip, static_cast<SoundInstrument*>(synth.instrument),
+	                 &synth.clip->paramManager, 0, nullptr, source, destination, true, memory);
+	return cable != nullptr && cable->autoParam != nullptr ? deluge::edits::addressFor(*cable) : std::nullopt;
+}
+
+/// Clears the lane at @p address by the Edit the views make.
+Error clear(Song& song, const ParamAddress& address) {
+	deluge::edits::Context ctx{song, song.project};
+	deluge::edits::DeleteParamAutomation edit{address};
+	return deluge::edits::apply(ctx, edit);
+}
+
+/// The address of @p midi's lane for CC @p cc in @p clip, as the input routing finds it.
+std::optional<ParamAddress> midi_cc_address(spec::SongFixture& f, int32_t cc) {
+	auto* midi = static_cast<MIDIInstrument*>(f.instrument);
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithThreeMainThings* stack = setupModelStackWithThreeMainThingsIncludingNoteRow(
+	    memory, f.song, f.clip, 0, nullptr, midi, &f.clip->paramManager);
+	ModelStackWithAutoParam* lane = midi->getParamToControlFromInputMIDIChannel(cc, stack);
+	return lane != nullptr ? deluge::edits::addressFor(*lane) : std::nullopt;
 }
 
 } // namespace
@@ -230,6 +295,98 @@ describe param_by_address("a param set by its address", ${
 		deluge::edits::DeleteParamAutomation clear{lpf};
 		expect(deluge::edits::apply(ctx, clear)).to_equal(Error::NONE);
 		expect(f.song->project.resolveParam(lpf)->nodes.empty()).to_be_true();
+	});
+
+	it("keeps the value a lane showed as its base when its automation is cleared, on every owner", _ {
+		spec::SongFixture synth = spec::make_synth_song();
+		spec::SongFixture kit = spec::make_kit_song();
+		auto* drum = spec::add_drum<SoundDrum>(kit);
+		spec::SongFixture midi = spec::make_midi_song();
+		const OwnerId sound = OwnerId::instrument(*synth.instrument->id());
+		const std::optional<ParamAddress> cc = midi_cc_address(midi, 74);
+		expect(cc.has_value()).to_be_true();
+		struct Lane {
+			Song& song;
+			ParamAddress address;
+		};
+		std::vector<Lane> lanes{
+		    {*synth.song, address_of(sound, params::Kind::Patched, params::LOCAL_LPF_FREQ, synth.clip->id())},
+		    {*synth.song, address_of(sound, params::Kind::UnpatchedSound, params::UNPATCHED_BASS, synth.clip->id())},
+		    {*kit.song, address_of(OwnerId::drum(*drum->id()), params::Kind::Patched, params::LOCAL_LPF_FREQ,
+		                           kit.clip->id())},
+		    {*kit.song, address_of(OwnerId::instrument(*kit.instrument->id()), params::Kind::UnpatchedGlobal,
+		                           params::UNPATCHED_LPF_FREQ, kit.clip->id())},
+		    {*synth.song,
+		     address_of(OwnerId::song(), params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ, std::nullopt)},
+		};
+		const std::optional<ParamAddress> cable = made_cable(synth, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
+		expect(cable.has_value()).to_be_true();
+		if (cable) {
+			lanes.push_back({*synth.song, *cable});
+		}
+		if (cc) {
+			lanes.push_back({*midi.song, *cc});
+		}
+		for (const Lane& lane : lanes) {
+			expect(automate_and_position(lane.song, lane.address)).to_be_true();
+			expect(clear(lane.song, lane.address)).to_equal(Error::NONE);
+			expect(shows_as_base(lane.song, lane.address, kEarly)).to_be_true();
+		}
+	});
+
+	it("keeps the value each lane showed when a clip's or the song's automation is cleared all at once", _ {
+		spec::SongFixture synth = spec::make_synth_song();
+		const OwnerId sound = OwnerId::instrument(*synth.instrument->id());
+		const std::optional<ParamAddress> cable = made_cable(synth, PatchSource::LfoGlobal1, params::LOCAL_PITCH_ADJUST);
+		expect(cable.has_value()).to_be_true();
+		std::vector<ParamAddress> clip_lanes{
+		    address_of(sound, params::Kind::Patched, params::LOCAL_LPF_FREQ, synth.clip->id()),
+		    address_of(sound, params::Kind::UnpatchedSound, params::UNPATCHED_BASS, synth.clip->id()),
+		};
+		if (cable) {
+			clip_lanes.push_back(*cable);
+		}
+		for (const ParamAddress& address : clip_lanes) {
+			expect(automate_and_position(*synth.song, address)).to_be_true();
+		}
+		const ParamAddress song_lpf =
+		    address_of(OwnerId::song(), params::Kind::UnpatchedGlobal, params::UNPATCHED_LPF_FREQ, std::nullopt);
+		expect(automate_and_position(*synth.song, song_lpf)).to_be_true();
+
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithThreeMainThings* clip_stack = setupModelStackWithThreeMainThingsIncludingNoteRow(
+		    memory, synth.song, synth.clip, 0, nullptr, static_cast<SoundInstrument*>(synth.instrument),
+		    &synth.clip->paramManager);
+		synth.clip->paramManager.deleteAllAutomation(nullptr, clip_stack);
+		for (const ParamAddress& address : clip_lanes) {
+			expect(shows_as_base(*synth.song, address, kEarly)).to_be_true();
+		}
+		ModelStackWithThreeMainThings* song_stack = synth.song->setupModelStackWithSongAsTimelineCounter(memory);
+		synth.song->paramManager.deleteAllAutomation(nullptr, song_stack);
+		expect(shows_as_base(*synth.song, song_lpf, kEarly)).to_be_true();
+	});
+
+	it("undoes a clear back to the automation and redoes it to the value the lane showed", _ {
+		spec::SongFixture synth = spec::make_synth_song();
+		const ParamAddress lpf = address_of(OwnerId::instrument(*synth.instrument->id()), params::Kind::Patched,
+		                                    params::LOCAL_LPF_FREQ, synth.clip->id());
+		expect(automate_and_position(*synth.song, lpf)).to_be_true();
+		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		actionLogger.deleteAllLogs();
+		expect(clear(*synth.song, lpf)).to_equal(Error::NONE);
+		expect(shows_as_base(*synth.song, lpf, kEarly)).to_be_true();
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		const deluge::project::DocAutoParam* record = model_lane(*synth.song, lpf);
+		expect(record).not_().to_be_null();
+		if (record != nullptr) {
+			expect(record->nodes.empty()).to_be_false();
+			expect(record->current_value).to_equal(kLate);
+		}
+		expect(engine_value(*synth.song, lpf)).to_equal(std::optional{kEarly});
+		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
+		expect(shows_as_base(*synth.song, lpf, kEarly)).to_be_true();
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
 	});
 
 	it("finds a cable's depth on a synth and on a kit row", _ {

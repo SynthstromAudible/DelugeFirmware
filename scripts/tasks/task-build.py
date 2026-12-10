@@ -250,7 +250,16 @@ def device_cxx_env(root: Path, config: str) -> dict[str, str]:
         "DELUGE_DEVICE_CXX": clangxx,
         "DELUGE_DEVICE_CXXFLAGS": " ".join(flags),
         "DELUGE_DEVICE_AR": llvm_ar,
-        "CARGO_TARGET_ARMV7A_DELUGE_EABIHF_LINKER": clangxx,
+        # The link runs through device_link.py, which links until the SDRAM content's pack reserve is the pack's size.
+        "CARGO_TARGET_ARMV7A_DELUGE_EABIHF_LINKER": str(
+            root / "scripts/tasks/device_link.py"
+        ),
+        "DELUGE_DEVICE_LINKER": clangxx,
+        "DELUGE_DEVICE_OBJCOPY": str(gcc / "bin/arm-none-eabi-objcopy"),
+        "DELUGE_DEVICE_PYTHON": sys.executable,
+        "DELUGE_DEVICE_LTO_CACHE": str(
+            root / "target" / Path(RUST_TARGET).stem / "thinlto-cache"
+        ),
         "CARGO_TARGET_ARMV7A_DELUGE_EABIHF_RUSTFLAGS": " ".join(rustflags),
     }
 

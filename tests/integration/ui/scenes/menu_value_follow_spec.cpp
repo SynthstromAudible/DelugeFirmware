@@ -133,7 +133,7 @@ describe menu_value_follow("View::displayAutomation under the menu scene", $ {
 	});
 
 	it("the knob's write arms the timer under the guest, as notifyParamAutomationOccurred arms it for legacy", _ {
-		// The trigger half: the menu's clip is the knobs' owner, so `knobParamManager_` matches.
+		// The trigger half: the menu's clip is the knobs' owner, so `knobOwner()` matches.
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();

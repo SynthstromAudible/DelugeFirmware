@@ -1371,6 +1371,7 @@ dependencies = [
  "deluge-simulator",
  "deluge-usb-classes",
  "deluge_base_alloc",
+ "deluge_midi_wire",
  "deluge_platform_build_identity",
  "deluge_platform_host_link",
  "deluge_storage_resource",

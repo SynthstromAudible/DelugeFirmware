@@ -157,18 +157,17 @@ SECTIONS {
     ASSERT(SIZEOF(.ARM.exidx) == 0 && __sdram_exidx_end > __sdram_exidx_start,
            "sdram_sections.x: the unwind index is not all in .sdram_exidx")
 
-    /* The deflated load copy, reserved zero-filled and written after the link. What holds: the staging
-     * (scripts/tasks/sdram_pack.py) fails the build when the content does not deflate into the reserve, so an
-     * image never carries a cut pack. The reserve is half the content plus 16 KiB, so it fits any content that
-     * deflates to at most that. The whole deflates to about half, but a small addition can deflate to its own
-     * size or more, so a margin in proportion to the content shrinks with every addition while this one shrinks
-     * only by what an addition deflates past half. Every byte of it is room the image needs below the RTT
-     * reserve (the first-stage loader copies the image in 64 KB blocks up to __metadata_code_end), though not
-     * runtime SRAM: the SRAM heap starts here. */
+    /* The deflated load copy, reserved zero-filled and written after the link. Its size, __sdram_init_pack_size, is
+     * the pack's own, which only a link can measure: the device link (scripts/tasks/device_link.py) relinks until the
+     * content packs into exactly the reserve it was linked with, and the staging (scripts/tasks/sdram_pack.py) fails
+     * the build when the content does not deflate into the reserve, so an image never carries a cut pack. A link
+     * that gives no size fails here, on the undefined symbol. Every byte of it is room the image needs below the RTT
+     * reserve (the first-stage loader copies the image in 64 KB blocks up to __metadata_code_end), though not runtime
+     * SRAM: the SRAM heap starts here. */
     .sdram_init_pack : ALIGN(16) {
         __sdram_init_pack_start = .;
         BYTE(0)
-        . = __sdram_init_pack_start + (__sdram_init_end - __sdram_init_start) / 2 + 16 * 1024;
+        . = __sdram_init_pack_start + __sdram_init_pack_size;
         __sdram_init_pack_end = .;
     } > RAM
 

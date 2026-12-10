@@ -162,9 +162,10 @@ struct TrackScreen {
 class AutomationArrangement {
 public:
 	virtual ~AutomationArrangement() = default;
-	/// @brief One frame of the arrangement under the automation view, through the arranger's own frame routine until
-	///        the arranger's `services::Follow` takes the follow-scroll: the screen kept on the play cursor in the
-	///        follow mode (the follow ending as the cursor leaves the screen), the play cursor's squares, the VU meter.
+	/// @brief One frame of the arrangement under the automation view, through the arranger's frame routine for another
+	///        root: RECORD's record-arming view, the screen kept on the play cursor by the shared `services::Follow` in
+	///        the follow mode (the follow ending as the cursor leaves the screen), the play cursor's squares, the VU
+	///        meter.
 	virtual void arrangement_frame() = 0;
 	/// @brief What the screen shows of @p track while its row is auditioned.
 	[[nodiscard]] virtual TrackScreen track_screen(project::TrackId track) const = 0;

@@ -25,6 +25,7 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/automation_view.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -485,7 +486,7 @@ private:
 		    || !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
 			return;
 		}
-		::Output* const output = arrangerView.outputsOnScreen[arrangerView.yPressedEffective];
+		::Output* const output = arrangerHeldRowOutput();
 		if (output == nullptr) {
 			return;
 		}

@@ -49,9 +49,7 @@
 #include "ui/gfx/grid/exp_table.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/services/waveform_paint.h"
-#include "ui/views/grid/scroll_slide.h"
 #include "ui/views/grid/waveform.h"
-#include "ui/views/grid/zoom_slide.h"
 
 #include <algorithm>
 #include <array>
@@ -214,14 +212,9 @@ std::string AudioClipScene::track_row(deluge::project::SettingGroupId group, std
 	return value ? value->str() : std::string{};
 }
 
-int32_t AudioClipScene::audio_mode() const {
-	const std::string word = track_row(deluge::project::SettingGroupId::AUDIO_INPUT, "mode");
-	for (size_t i = 0; i < std::size(deluge::project::kAudioModeWords); i++) {
-		if (deluge::project::kAudioModeWords[i] == word) {
-			return static_cast<int32_t>(i);
-		}
-	}
-	return 0;
+deluge::project::AudioMode AudioClipScene::audio_mode() const {
+	return deluge::project::audio_mode_of_word(track_row(deluge::project::SettingGroupId::AUDIO_INPUT, "mode"))
+	    .value_or(deluge::project::AudioMode::Player);
 }
 
 bool AudioClipScene::on_enter(const SceneId& id) {
@@ -239,7 +232,7 @@ bool AudioClipScene::on_enter(const SceneId& id) {
 	ui_mode_ = kUiModeNone;
 	// Nor a slide: the view opens settled, with nothing on the pads yet to slide from.
 	finish_slides();
-	shown_.reset();
+	slides_.forget();
 	focus_regained();
 	return true;
 }
@@ -391,28 +384,24 @@ void AudioClipScene::note_slide(int32_t before_scroll, uint32_t before_zoom) {
 		                      << 16;
 		const int32_t pin = static_cast<int32_t>(
 		    base::trunc_div(moved, static_cast<int64_t>(timeline_.x_zoom) - static_cast<int64_t>(before_zoom)));
-		pending_slide_ = PendingSlide{.kind = PendingSlide::Kind::ZOOM,
-		                              .zoom = deluge::ui::gfx::grid::ZoomParams{
-		                                  .old_zoom = static_cast<int32_t>(before_zoom),
-		                                  .new_zoom = static_cast<int32_t>(timeline_.x_zoom),
-		                                  .pin_square_from = pin,
-		                                  .pin_square_to = pin,
-		                                  .t = 0,
-		                              }};
+		slides_.ask_zoom(deluge::ui::gfx::grid::ZoomParams{
+		    .old_zoom = static_cast<int32_t>(before_zoom),
+		    .new_zoom = static_cast<int32_t>(timeline_.x_zoom),
+		    .pin_square_from = pin,
+		    .pin_square_to = pin,
+		    .t = 0,
+		});
 		enter_ui_mode(kUiModeHorizontalZoom);
 	}
 	else if (timeline_.x_scroll != before_scroll && scrollable_and_zoomable()) {
 		// `initiateXScroll`, behind `setupScroll`'s guard: a take recorded with no clock does not slide.
-		pending_slide_ = PendingSlide{.kind = PendingSlide::Kind::SCROLL,
-		                              .direction = static_cast<int8_t>(timeline_.x_scroll > before_scroll ? 1 : -1)};
+		slides_.ask_scroll(static_cast<int8_t>(timeline_.x_scroll > before_scroll ? 1 : -1));
 		enter_ui_mode(kUiModeHorizontalScroll);
 	}
 }
 
 void AudioClipScene::finish_slides() {
-	pending_slide_ = PendingSlide{};
-	scroll_.active = false;
-	zoom_.active = false;
+	slides_.finish();
 	exit_ui_mode(kUiModeHorizontalScroll);
 	exit_ui_mode(kUiModeHorizontalZoom);
 }
@@ -842,7 +831,8 @@ bool AudioClipScene::select_encoder_action(int32_t offset, bool shift) {
 		return false;
 	}
 	constexpr auto kModes = static_cast<int32_t>(std::size(deluge::project::kAudioModeWords));
-	const int32_t mode = std::clamp((audio_mode() + static_cast<int8_t>(offset)) % kModes, 0, kModes - 1);
+	const int32_t mode =
+	    std::clamp((std::to_underlying(audio_mode()) + static_cast<int8_t>(offset)) % kModes, 0, kModes - 1);
 	deluge::ui::scenes::bind::Addresses where{};
 	where.track = *at;
 	(void)sink->write({.target = {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
@@ -1355,8 +1345,6 @@ void AudioClipScene::render_grid(GridFrame& f) {
 	const int32_t tick_col = compute_tick_square();
 
 	const deluge::ui::gfx::grid::Rect main_rect{0, 0, kMainCols, f.bounds().h};
-	const deluge::ui::gfx::grid::GridDimensions main_dims{static_cast<uint8_t>(kMainCols), 0,
-	                                                      static_cast<uint8_t>(f.bounds().h)};
 
 	overview_shown_ = overview_wanted(f.ctx.input.shift);
 	if (overview_shown_) {
@@ -1366,39 +1354,13 @@ void AudioClipScene::render_grid(GridFrame& f) {
 	}
 	// A slide the last input asked for starts from the last settled frame, and slides to the new view, painted into a
 	// grid of its own (`renderMainPads` into `imageStore`, as `TimelineView::setupScroll` and `initiateXZoom` do).
-	if (!overview_shown_ && pending_slide_.kind != PendingSlide::Kind::NONE) {
-		const PendingSlide p = std::exchange(pending_slide_, PendingSlide{});
-		if (shown_.has_value() && shown_->dims() == main_dims) {
-			deluge::ui::gfx::grid::PadGrid& to =
-			    p.kind == PendingSlide::Kind::SCROLL
-			        ? deluge::ui::widgets::grid::begin_scroll(scroll_, *shown_, p.direction, f.now_ms())
-			        : deluge::ui::widgets::grid::begin_zoom(zoom_, *shown_, p.zoom, f.now_ms());
-			GridFrame bare = deluge::ui::widgets::grid::root_grid_frame(
-			    to, f.ctx, deluge::ui::widgets::core::InputMask::none(), nullptr, nullptr, true);
-			paint_main(bare, f);
-		}
-	}
-	bool slid = false;
-	if (scroll_.active || zoom_.active) {
-		f.region(main_rect, [&](GridFrame& main) {
-			slid = scroll_.active ? deluge::ui::views::grid::scroll_slide(main, scroll_)
-			                      : deluge::ui::views::grid::zoom_slide(main, zoom_);
-		});
-	}
-	if (!slid && !overview_shown_) {
-		// No slide running, or its last step has passed: input is taken again, and the view draws itself.
+	const auto paint = [&](GridFrame& main) { paint_main(main, f); };
+	if (!overview_shown_ && !slides_.step(f, main_rect, paint)) {
+		// No slide running, or its last step has passed: input is taken again, and the view draws itself, which is
+		// what the next slide starts from (the main columns before the cursor goes over them).
 		exit_ui_mode(kUiModeHorizontalScroll);
 		exit_ui_mode(kUiModeHorizontalZoom);
-		f.region(main_rect, [&](GridFrame& main) {
-			paint_main(main, f);
-			// What a slide starts from: the main columns as they settled, before the cursor goes over them.
-			shown_.emplace(main_dims);
-			for (int32_t y = 0; y < main_dims.rows; y++) {
-				for (int32_t x = 0; x < kMainCols; x++) {
-					shown_->set(static_cast<uint8_t>(x), static_cast<uint8_t>(y), main.peek(x, y));
-				}
-			}
-		});
+		slides_.settle(f, main_rect, paint);
 	}
 
 	// `AudioClipView::renderSidebar`: both columns black, and the macros in the first while SESSION is held, each held

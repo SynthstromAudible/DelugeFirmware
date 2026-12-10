@@ -5,6 +5,7 @@
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
+#include "processing/stem_export/stem_export.h"
 
 #include <optional>
 #include <string>
@@ -60,6 +61,14 @@ public:
 		return ForegroundRecording::UNSET;
 	}
 	[[nodiscard]] bool resampling() const override { return deluge::recording::isCurrentlyResampling(); }
+	[[nodiscard]] std::optional<deluge::ui::scenes::bind::StemExportProgress> stem_export() const override {
+		if (!stemExport.processStarted) {
+			return std::nullopt;
+		}
+		return deluge::ui::scenes::bind::StemExportProgress{.done = stemExport.numStemsExported,
+		                                                    .total = stemExport.totalNumStemsToExport,
+		                                                    .mixdown = stemExport.exportMixdown};
+	}
 	[[nodiscard]] std::optional<deluge::ui::scenes::bind::InputTake> input_take() const override {
 		// The take `take_actions` holds, not the foreground recorder, which an output recording also publishes to.
 		const ::SampleRecorder* take = shell_host::input_take();

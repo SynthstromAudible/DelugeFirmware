@@ -192,7 +192,7 @@ describe menu_settings_readouts("scenes::menu::nodes -- the readouts' and the re
 		nodes::OutputText text;
 		const deluge::ui::views::oled::MenuOutputSource synth = nodes::kSpecificOutputSelector.present(ctx, state, text);
 		expect(synth.has_track).to_be_true();
-		expect(std::string{synth.type}).to_equal(std::string{deluge::project::track_kind_name(deluge::project::TrackKind::SYNTH, 0)});
+		expect(std::string{synth.type}).to_equal(std::string{"Synth"});
 		expect(std::string{synth.title}).to_equal(title_of(nodes::midi_devices));
 
 		state.list[0].cursor = 0; // the audio track itself
@@ -200,6 +200,24 @@ describe menu_settings_readouts("scenes::menu::nodes -- the readouts' and the re
 		const deluge::ui::views::oled::MenuOutputSource own = nodes::kSpecificOutputSelector.present(ctx, state, none);
 		expect(own.has_track).to_be_false();
 		expect(std::string{own.empty}).to_equal(std::string{"No track"});
+	});
+
+	it("the record source names another audio track Audio Player whatever its mode, as main's selector does", _ {
+		english();
+		FakeHost host;
+		host.tracks.track_list = {{.output_id = 1, .kind = deluge::project::TrackKind::AUDIO},
+		                          {.output_id = 2,
+		                           .kind = deluge::project::TrackKind::AUDIO,
+		                           .kind_detail = deluge::project::AudioMode::Looper}};
+		MenuContext ctx{};
+		ctx.ports = host.ports();
+		ctx.addresses.track = deluge::project::TrackAddress{1};
+		MenuState state = focused_on(nodes::midi_devices);
+
+		state.list[0].cursor = 1;
+		nodes::OutputText text;
+		const deluge::ui::views::oled::MenuOutputSource looper = nodes::kSpecificOutputSelector.present(ctx, state, text);
+		expect(std::string{looper.type}).to_equal(std::string{"Audio Player"});
 	});
 });
 // clang-format on

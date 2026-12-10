@@ -15,6 +15,7 @@
 #include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/views/waveform/peaks.h"
+#include "ui/widgets/core/input.h"
 
 #include <array>
 #include <bitset>
@@ -42,6 +43,7 @@ struct FakeAudioFacts final : AudioFacts {
 	bool busy{false};                                          ///< what `audio_busy` answers
 	ForegroundRecording foreground{ForegroundRecording::NONE}; ///< what `foreground_recording` answers
 	bool resample{false};                                      ///< what `resampling` answers
+	std::optional<StemExportProgress> export_progress;         ///< what `stem_export` answers
 	std::optional<InputTake> take;                             ///< what `input_take` answers
 	std::optional<std::string> take_path;                      ///< what `input_take_path` answers
 	uint32_t sample_timer{0};                                  ///< what `audio_sample_timer` answers
@@ -53,6 +55,7 @@ struct FakeAudioFacts final : AudioFacts {
 	[[nodiscard]] bool audio_busy() const override { return busy; }
 	[[nodiscard]] ForegroundRecording foreground_recording() const override { return foreground; }
 	[[nodiscard]] bool resampling() const override { return resample; }
+	[[nodiscard]] std::optional<StemExportProgress> stem_export() const override { return export_progress; }
 	[[nodiscard]] std::optional<InputTake> input_take() const override { return take; }
 	[[nodiscard]] std::optional<std::string> input_take_path() const override { return take_path; }
 	[[nodiscard]] uint32_t audio_sample_timer() const override { return sample_timer; }
@@ -72,11 +75,13 @@ struct FakeCardFacts final : CardFacts {
 struct FakeUiFacts final : UiFacts {
 	bool auditioning_now{false};                                  ///< what `auditioning` answers
 	bool popup{false};                                            ///< what `popup_showing` answers
+	deluge::ui::widgets::core::PadMask root_pads{};               ///< what `root_pad_held` answers
 	PerformanceEditing performance{PerformanceEditing::Disabled}; ///< what `performance_editing_mode` answers
 	int32_t battery_mv{0};                                        ///< what `battery_millivolts` answers
 	std::string_view firmware{"2.0.0-test"};                      ///< what `firmware_version` answers
 	[[nodiscard]] bool auditioning() const override { return auditioning_now; }
 	[[nodiscard]] bool popup_showing() const override { return popup; }
+	[[nodiscard]] bool root_pad_held(uint8_t x, uint8_t y) const override { return root_pads.test(x, y); }
 	[[nodiscard]] PerformanceEditing performance_editing_mode() const override { return performance; }
 	[[nodiscard]] int32_t battery_millivolts() const override { return battery_mv; }
 	[[nodiscard]] std::string_view firmware_version() const override { return firmware; }
@@ -325,6 +330,7 @@ struct RecordingSongActions final : SongActions {
 	std::vector<uint8_t> scales; ///< every select_scale, in order
 	void clear_song() override {}
 	void cancel_stem_export() override {}
+	void start_stem_export() override {}
 	std::expected<void, Refusal> enter_midi_learn() override { return {}; }
 	void exit_midi_learn() override {}
 	void enter_macros_config() override {}
@@ -371,6 +377,7 @@ struct FakeTransport final : Transport {
 	bool overdubs{false};                             ///< what `overdubs_pending` answers
 	int32_t count_in{0};                              ///< what `count_in_visual` answers
 	bool arrangement{false};                          ///< what `arrangement_mode` answers
+	std::optional<int32_t> playback_start;            ///< what `arrangement_playback_start` answers
 	[[nodiscard]] bool playing() const override { return is_playing; }
 	[[nodiscard]] bool clocks_active() const override { return clocks; }
 	[[nodiscard]] TransportRecording recording() const override { return mode; }
@@ -379,6 +386,7 @@ struct FakeTransport final : Transport {
 	[[nodiscard]] bool overdubs_pending() const override { return overdubs; }
 	[[nodiscard]] int32_t count_in_visual() const override { return count_in; }
 	[[nodiscard]] bool arrangement_mode() const override { return arrangement; }
+	[[nodiscard]] std::optional<int32_t> arrangement_playback_start() const override { return playback_start; }
 };
 
 /// @brief TransportActions that records every action, in order. When @ref transport is set, PLAY and the metronome
@@ -399,11 +407,13 @@ struct RecordingTransportActions final : TransportActions {
 			BEGIN_OUTPUT_RECORDING,            ///< begin_output_recording
 			END_RECORDING_SOON,                ///< end_recording_soon
 			STOP_OUTPUT_RECORDING_AT_LOOP_END, ///< stop_output_recording_at_loop_end
+			SELECT_TURN_WHILE_PLAYING,         ///< select_turn_while_playing
 			FILL,                              ///< fill
 			GRAB_TEMPO,                        ///< grab_tempo
 		};
 		Kind kind{Kind::PLAY};       ///< which action it was
 		bool flag{false};            ///< TAP_TEMPO's normal, UNDO's redo, FILL's on
+		int8_t offset{0};            ///< SELECT_TURN_WHILE_PLAYING's turn
 		project::ClipAddress clip{}; ///< GRAB_TEMPO's clip
 		bool operator==(const Call&) const = default;
 	};
@@ -421,6 +431,9 @@ struct RecordingTransportActions final : TransportActions {
 	void end_recording_soon() override { calls.push_back({.kind = Call::Kind::END_RECORDING_SOON}); }
 	void stop_output_recording_at_loop_end() override {
 		calls.push_back({.kind = Call::Kind::STOP_OUTPUT_RECORDING_AT_LOOP_END});
+	}
+	void select_turn_while_playing(int8_t offset) override {
+		calls.push_back({.kind = Call::Kind::SELECT_TURN_WHILE_PLAYING, .offset = offset});
 	}
 	void fill(bool on) override { calls.push_back({.kind = Call::Kind::FILL, .flag = on}); }
 	void grab_tempo(project::ClipAddress clip) override {
@@ -663,7 +676,9 @@ struct RecordingRootViews final : RootViews {
 	std::vector<std::string> calls; ///< every request, in order: "session", "automation …", "shortcut x y on|off",
 	                                ///< "output +n", "clip menu", "song saver", "song loader", "clear song",
 	                                ///< "clip view <id>|current", "arranger", "arranger holding <id> x y",
-	                                ///< "performance", "song menu"
+	                                ///< "performance", "song menu", "session from arranger",
+	                                ///< "session holding <id> x y", "into clip <id> x y from <start>",
+	                                ///< "track name <track>"
 	bool takes_shortcuts = false;   ///< what `menu_shortcut_pad` answers
 	void to_session_or_arranger() override { calls.emplace_back("session"); }
 	/// @brief "automation" for CLIP's arm (`AutomationEntry{}`); otherwise "automation" then the entry's
@@ -717,6 +732,20 @@ struct RecordingRootViews final : RootViews {
 	}
 	void to_performance() override { calls.emplace_back("performance"); }
 	void open_song_menu() override { calls.emplace_back("song menu"); }
+	void to_session() override { calls.emplace_back("session from arranger"); }
+	void to_session_holding(deluge::project::ClipAddress clip, uint8_t x, uint8_t y) override {
+		calls.push_back(std::format("session holding {} {} {}", clip.clip_id, x, y));
+	}
+	void into_clip(deluge::project::ClipAddress clip, uint8_t x, uint8_t y, int32_t instance_start) override {
+		calls.push_back(std::format("into clip {} {} {} from {}", clip.clip_id, x, y, instance_start));
+	}
+	void open_track_name(deluge::project::TrackId track) override {
+		calls.push_back(std::format("track name {}", std::to_underlying(track)));
+	}
+	void open_audio_input(deluge::project::TrackId track) override {
+		calls.push_back(std::format("audio input {}", std::to_underlying(track)));
+	}
+	void open_stem_export_cancel() override { calls.push_back("stem export cancel"); }
 	/// @brief What `clip_shortcut_overview` answers: pad (x, y) is (x * 16, y * 32, 7), so every pad differs.
 	void clip_shortcut_overview(deluge::ui::scenes::bind::OverviewPads& pads) override {
 		for (size_t y = 0; y < pads.size(); ++y) {

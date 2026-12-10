@@ -26,7 +26,6 @@
 #include "project/param_address.h"
 
 class Action;
-class CopiedNoteRow;
 class Drum;
 class Editor;
 class AudioClip;

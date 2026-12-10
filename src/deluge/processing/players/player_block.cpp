@@ -43,6 +43,7 @@ namespace deluge::players {
 uint32_t playerLateBinds = 0;
 uint32_t playerDemandBinds = 0;
 uint32_t playerManagerReads = 0;
+std::array<uint32_t, std::to_underlying(ManagerReadSite::Count)> playerManagerReadsBy{};
 uint32_t playerReactions = 0;
 uint32_t soundLpfReactions = 0;
 uint32_t playerTakeLoops = 0;
@@ -50,12 +51,15 @@ uint32_t playerTakeLoopChanges = 0;
 #endif
 #ifdef DELUGE_HOST
 uint32_t playerStaleBindings = 0;
+uint32_t playerRoomMisses = 0;
+uint32_t playerOwnerMismatches = 0;
 #endif
 
-void noteManagerRead() {
+void noteManagerRead(ManagerReadSite site) {
 #if ALPHA_OR_BETA_VERSION
 	if (memory::onRenderTier()) {
 		playerManagerReads++;
+		playerManagerReadsBy[std::to_underlying(site)]++;
 	}
 #endif
 }
@@ -64,44 +68,53 @@ bool onRenderTier() {
 	return memory::onRenderTier();
 }
 
-Binding* playerOf(ParamManagerForTimeline& manager) {
-	// The instance's player: its first set's (an expression set's player is its instrument's, asked apart)
-	ParamCollection* first = manager.summaries[0].paramCollection;
-	return first != nullptr && first != manager.getExpressionParamSet() ? first->binding() : nullptr;
+bool OwnerPlayers::has_automation() const {
+	return (instance != nullptr && instance->has_automation()) || (clip != nullptr && clip->has_automation_of(row));
 }
 
-std::optional<int32_t> stepParams(ParamManagerForTimeline& manager, ModelStackWithThreeMainThings& stack,
-                                  int32_t ticksSinceLast, bool reversed, bool didPingpong, bool mayInterpolate) {
+void OwnerPlayers::pingponged() const {
+	if (instance != nullptr) {
+		instance->pingponged_all();
+	}
+	if (clip != nullptr) {
+		clip->pingponged_of(row);
+	}
+}
+
+std::optional<int32_t> OwnerPlayers::advance(const Advance& advance) const {
 	std::optional<int32_t> next;
 	const auto earliest = [&](std::optional<int32_t> ticks) {
 		if (ticks) {
 			next = std::min(next.value_or(*ticks), *ticks);
 		}
 	};
-	// Each binding of the manager's sets: an instance's player steps once for all it plays; a binding that keeps a
-	// schedule per set (the clip player) steps each of its sets
-	std::optional<Advance> advance;
-	const auto advanceNow = [&]() -> const Advance& {
-		if (!advance) {
-			advance = advanceAt(stack, ticksSinceLast, reversed, didPingpong, mayInterpolate);
-		}
-		return *advance;
-	};
-	Binding* stepped = nullptr;
-	for (ParamCollectionSummary* summary = manager.summaries; summary->paramCollection != nullptr; summary++) {
-		Binding* binding = summary->paramCollection->binding();
-		if (binding == nullptr) {
-			continue;
-		}
-		if (binding->schedules_per_set()) {
-			earliest(binding->advance_set(*summary->paramCollection, advanceNow()));
-		}
-		else if (binding != stepped) {
-			stepped = binding;
-			earliest(binding->advance(advanceNow()));
-		}
+	if (instance != nullptr) {
+		earliest(instance->advance(advance));
+	}
+	if (clip != nullptr) {
+		earliest(clip->advance_of(row, advance));
 	}
 	return next;
+}
+
+bool songParamsAutomated(::Song& song) {
+	TrackPlayer& player = song.track_player();
+	if (player.plays(song.paramManager)) {
+		return player.has_automation();
+	}
+	// No block has bound the song's player yet (playBlock binds it at the next): the manager's word, counted
+	noteManagerRead(ManagerReadSite::TickAutomation);
+	return song.paramManager.mightContainAutomation();
+}
+
+std::optional<int32_t> stepSongParams(::Song& song, int32_t ticksSinceLast) {
+	TrackPlayer& player = song.track_player();
+	if (!player.plays(song.paramManager)) {
+		return std::nullopt; // nothing plays the song's sets yet: there is nothing to step
+	}
+	alignas(ModelStackWithThreeMainThings) char memory[MODEL_STACK_MAX_SIZE];
+	const ModelStackWithThreeMainThings& stack = *song.addToModelStack(setupModelStackWithSong(memory, &song));
+	return player.advance(advanceAt(stack, ticksSinceLast, false, false, true));
 }
 
 project::lane_play::Recording recordingAt(const ModelStackWithNoteRow& stack) {
@@ -146,7 +159,7 @@ namespace {
 
 template <class Player, class Sources>
 void bind_with(Player& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
-               Sources (*sources_of)(ParamManagerForTimeline&)) {
+               const std::optional<project::OwnerKey>& owner, Sources (*sources_of)(ParamManagerForTimeline&)) {
 	// A bind is many writes the render must not see half made: on the interaction tier the render is held off
 	std::optional<AudioExcludedSection> section;
 	if (!memory::onRenderTier()) {
@@ -157,7 +170,9 @@ void bind_with(Player& player, ParamManagerForTimeline* manager, bool of_clip, c
 		return;
 	}
 	Bound<Sources> sources;
-	(of_clip ? sources.clip : sources.track) = sources_of(*manager);
+	Sources& made = of_clip ? sources.clip : sources.track;
+	made = sources_of(*manager);
+	made.owner = owner;
 	player.bind(sources, at);
 }
 
@@ -210,6 +225,11 @@ void forEachPlayer(::Song& song, Visit visit) {
 			visit(audio.track_player(), own_sets(*output), clip, nullptr, [&] { audio.bindPlayer(); });
 		}
 	}
+	// The sample preview's drum, on its own params
+	if (AudioEngine::sampleForPreview != nullptr) {
+		visit(AudioEngine::sampleForPreview->player(), AudioEngine::paramManagerForSamplePreview, nullptr, nullptr,
+		      [] { AudioEngine::bindPreviewPlayer(); });
+	}
 }
 
 /// Call @p visit with each instrument's expression player and the clip it should play (its active instrument clip).
@@ -229,12 +249,27 @@ void forEachClipPlayer(::Song& song, Visit visit) {
 
 } // namespace
 
-void bindTo(SoundPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at) {
-	bind_with(player, manager, of_clip, at, &soundSourcesOf);
+void bindTo(SoundPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
+            const std::optional<project::OwnerKey>& owner) {
+	bind_with(player, manager, of_clip, at, owner, &soundSourcesOf);
 }
 
-void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at) {
-	bind_with(player, manager, of_clip, at, &trackSourcesOf);
+void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
+            const std::optional<project::OwnerKey>& owner) {
+	bind_with(player, manager, of_clip, at, owner, &trackSourcesOf);
+}
+
+std::optional<project::OwnerKey> ownerKeyOf(const Output& output) {
+	const Clip* clip = output.getActiveClip();
+	if (clip != nullptr && clip->type == ClipType::AUDIO) {
+		return project::OwnerKey{.owner = project::OwnerId::clip(clip->id())};
+	}
+	const std::optional<uint32_t> id = output.id();
+	if (!id) {
+		return std::nullopt;
+	}
+	return project::OwnerKey{.owner = project::OwnerId::instrument(*id),
+	                         .clip_id = clip != nullptr ? std::optional{clip->id()} : std::nullopt};
 }
 
 void reserveExpressionRoom(::Song& song) {
@@ -251,16 +286,10 @@ void reserveExpressionRoom(::Song& song) {
 		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr) {
 			continue;
 		}
-		const OutputType type = clip->output->type;
-		if (type == OutputType::SYNTH || type == OutputType::KIT || type == OutputType::MIDI_OUT
-		    || type == OutputType::CV) {
-			// A kit's row may give two sets (a MIDI or gate drum's arp and expression)
-			const int32_t perRow = type == OutputType::KIT ? 2 : 1;
-			grew = static_cast<Instrument*>(clip->output)
-			           ->clip_player()
-			           .reserve_rows(perRow
-			                         * static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(clip)->noteRows)))
-			       || grew;
+		const int32_t room = rowRoomFor(clip->output->type,
+		                                static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(clip)->noteRows)));
+		if (room > 0) {
+			grew = static_cast<Instrument*>(clip->output)->clip_player().reserve_rows(room) || grew;
 		}
 	}
 	if (grew) {
@@ -270,7 +299,53 @@ void reserveExpressionRoom(::Song& song) {
 	}
 }
 
+#ifdef DELUGE_HOST
+namespace {
+/// Count each bound player of @p song whose owner key names another owner than its owner names now.
+void countOwnerMismatches(::Song& song) {
+	const auto agree = [](const std::optional<project::OwnerKey>& held, const std::optional<project::OwnerId>& now) {
+		if (held.has_value() != now.has_value() || (held && held->owner != *now)) {
+			playerOwnerMismatches++;
+		}
+	};
+	const auto ownerOf = [](const Output& output) -> std::optional<project::OwnerId> {
+		const std::optional<project::OwnerKey> key = ownerKeyOf(output);
+		return key ? std::optional{key->owner} : std::nullopt;
+	};
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type == OutputType::SYNTH) {
+			const SoundPlayer& player = static_cast<SoundInstrument*>(output)->player();
+			if (player.bound()) {
+				agree(player.sources().playing().owner, ownerOf(*output));
+			}
+		}
+		else if (output->type == OutputType::KIT) {
+			auto& kit = *static_cast<Kit*>(output);
+			if (kit.track_player().bound()) {
+				agree(kit.track_player().sources().playing().owner, ownerOf(*output));
+			}
+			for (Drum* drum : kit.drums()) {
+				if (drum->type == DrumType::SOUND && static_cast<SoundDrum*>(drum)->player().bound()) {
+					agree(static_cast<SoundDrum*>(drum)->player().sources().playing().owner,
+					      drum->id() ? std::optional{project::OwnerId::drum(*drum->id())} : std::nullopt);
+				}
+			}
+		}
+		else if (output->type == OutputType::AUDIO) {
+			const TrackPlayer& player = static_cast<AudioOutput*>(output)->track_player();
+			if (player.bound()) {
+				agree(player.sources().playing().owner, ownerOf(*output));
+			}
+		}
+	}
+}
+} // namespace
+#endif
+
 void playBlock(::Song& song) {
+#ifdef DELUGE_HOST
+	countOwnerMismatches(song);
+#endif
 	// Nothing any set plays changed since the last block: the players have nothing to follow
 	static uint32_t followed = ~0u;
 	const uint32_t changes = ParamCollection::anySetChanges();
@@ -283,7 +358,8 @@ void playBlock(::Song& song) {
 	if (song.paramManager.containsAnyMainParamCollections() && !song.track_player().plays(song.paramManager)) {
 		song.track_player().unbind();
 		bindTo(song.track_player(), &song.paramManager, false,
-		       Position{.pos = song.getLastProcessedPos(), .length = song.getLoopLength()});
+		       Position{.pos = song.getLastProcessedPos(), .length = song.getLoopLength()},
+		       project::OwnerKey{.owner = project::OwnerId::song()});
 		if (!song.runtimeView.paramsInAutomationMode) {
 			song.track_player().play_automated_bases();
 		}
@@ -294,7 +370,7 @@ void playBlock(::Song& song) {
 #ifdef DELUGE_HOST
 		forEachPlayer(song, [&](auto& player, ParamManagerForTimeline* manager, Clip*, NoteRow*, auto&&) {
 			if (manager != nullptr && manager->containsAnyMainParamCollections()
-			    && (!player.plays(*manager) || player.sources().playing().manager != manager)) {
+			    && (!player.plays(*manager) || !player.playsExpressionOf(*manager))) {
 				playerStaleBindings++; // an edit that changed what a player should play without announcing it
 			}
 		});
@@ -323,12 +399,10 @@ void playBlock(::Song& song) {
 #endif
 			rebind();
 		}
-		else {
-			if (player.sources().playing().manager != manager) {
-				player.repoint(manager); // its row moved: the same sets, held elsewhere
-			}
-			if (changed) {
-				player.follow(positionOf(clip, row));
+		else if (changed) {
+			player.follow(positionOf(clip, row)); // a moved row keeps its sets: the player plays on from them
+			if (!player.playsExpressionOf(*manager)) {
+				player.followExpression(*manager); // an expression set made or gone beside them (each announces)
 			}
 		}
 	});

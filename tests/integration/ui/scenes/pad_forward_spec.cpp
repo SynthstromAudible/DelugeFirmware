@@ -796,7 +796,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		fx.song->persistentView.lastClipInstanceEnteredStartPos = 0;
 		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
 		(void)shellHostUI.buttonAction(deluge::hid::button::SESSION_VIEW, true);
-		expect(getRootUI()).to_equal(&arrangerView);
+		expect(getRootUI()).to_equal(static_cast<RootUI*>(&arrangerView));
 		fx.song->persistentView.lastClipInstanceEnteredStartPos = -1;
 	});
 

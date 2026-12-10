@@ -28,6 +28,7 @@ in `website/src/data/generated/menu-tree.json`.
 | `overlay/` | the param popup, the count-in digit and the screensaver drawing |
 | `slicing/`, `audio_clip/`, `timeline/` | the slicer (its present members in `slicing/present.cpp`), the audio clip view (the first root scene; its present members in `audio_clip/present.cpp`), and the scroll/zoom state clip views share |
 | `session/` | the session view, the root scene of the song's clips in the rows or the grid layout (its present members in `session/present.cpp`, the grid's gestures in `session/grid_gestures.cpp`, MIDI learn and the macros in `session/learn.cpp`) |
+| `arranger/` | the arranger, the root scene of the song's tracks and their instances in time (its present members in `arranger/present.cpp`, the gestures in `instance_gestures.cpp`, `time_gestures.cpp` and `track_gestures.cpp`) |
 | `services/` | `ModKnobs`, `GlobalControls`, `MidiLearn` and what they share (knob pushes, source names, view state, the waveform read and paint, the peak retry, favourites) |
 
 | `SceneKind` | scene |
@@ -49,7 +50,7 @@ in `website/src/data/generated/menu-tree.json`.
 | `FirstApp + 14` | `performance::PerformanceScene` (root) |
 | `FirstApp + 15` | `keyboard::KeyboardScene` (root) |
 | `FirstApp + 16` | `session::SessionScene` (root) |
-| `FirstApp + 17` | (reserved: the arranger lane's `arranger::kArrangerSceneKind`) |
+| `FirstApp + 17` | `arranger::ArrangerScene` (root) |
 | `FirstApp + 18` | (reserved: the instrument clip lane's `instrument_clip::kInstrumentClipSceneKind`) |
 | `FirstApp + 19` | `automation::AutomationScene` (root) |
 | `Screensaver` | `overlay::ScreensaverScene` — the one shell-owned kind the application fills in, because `shell::Screensaver` pushes it by name and the shell leaves that slot alone |
@@ -772,9 +773,11 @@ callers to precede it.
   `performanceViewShowsParam`) and a knob turn that moves the held param draw it; a menu over the view closing
   (`on_resume`) and any whole-screen render (`whole_screen_rendered`) take it down, as `PerformanceView::renderOLED`
   drew the view's own display.
-* **What the view leaves to the session or arranger** (the sidebar and its pads, the select and vertical turns, SESSION's
-  arrangement recording, Y_ENC, the exits for CLIP, KEYBOARD and SELECT) goes through `PerformanceRoot`, whose host
-  applies a transition after the scene's turn. KEYBOARD released after the hold time since the press that opened the
+* **The sidebar is the session's or the arranger's.** Their scenes draw and take it, and the select and vertical turns,
+  under the view (`render_under_performance`, `performance_sidebar_pad`, `performance_turn`), and their timers run in
+  the view's ticks. **What else the view leaves to them** (whether the sidebar is the view's, SESSION's arrangement
+  recording, Y_ENC, the exits for CLIP, KEYBOARD and SELECT) goes through `PerformanceRoot`, whose host applies a
+  transition after the scene's turn. KEYBOARD released after the hold time since the press that opened the
   view goes back (the peek: `performanceViewOpenedByKeyboard`); any KEYBOARD press ends the peek.
 * **The editing modes' blinks** share the shell's blink phase, restarted where legacy's `blinkLed` restarted it (D237).
 * **Legacy's side is frozen** (`tests/golden/ui/performance_oracle/`): the frames of every differential case, the layout
@@ -842,6 +845,43 @@ section a row, the mode column beside it), and launches, holds, makes, clones an
 * **Legacy's side is frozen** (`tests/golden/ui/session_oracle/`); `session_differential_spec.cpp` compares the scene
   with it on its own shell and through the root view. D251 and D252 are its accepted differences from `main`.
 
+### The arranger (`arranger/`)
+
+`ArrangerScene` is the arranger, rooted by `arrangerView` (`gui/views/arranger_view.h`, a `ShellRootView` with the
+members the automation view's arranger context calls). Each pad row shows a track of the song, its instances in time
+across the main pads, and its status and audition pads beside them.
+
+* **The model** is read through `bind::ArrangementRows` (the tracks, their instances, the play position and the
+  arrangement's extent) and changed through `bind::ArrangementEdits`, by track and instance id; the navigation (scroll,
+  zoom, rows, follow mode) is written through `bind::ArrangementScroll`. Each edit is one undo step as `main` files it;
+  a hold's drag, resize and section cycle extend one step, closed when the hold ends. The clip a new instance takes
+  comes from the last touched instance and `bind::SessionFacts`' sections.
+* **An instance pad** holds the instance under it, or makes one there and holds it. A second pad on the row resizes it;
+  SHIFT and a press clones it white (an arrangement-only clip); SELECT turned cycles its track's session clips; a tap
+  deletes it (its head) or enters its clip (its body), through the host's transition over the scene's own pads
+  (`transition_pads`, `arranger_root.h`'s `arrangerTransitionToClip`).
+* **Time and navigation**: X held shows the zoom and its turn zooms; a horizontal turn scrolls, and with an instance
+  held drags it, the instance blinking on the scene's own clock where it may not go; SHIFT's turn inserts or deletes
+  time; BACK with X held clears the arrangement. The scroll and zoom slide (`widgets::grid::Slides`).
+* **Following** is `services::Follow`: CROSS SCREEN's release toggles the mode, each frame while the arrangement plays
+  scrolls the screen with the cursor (`frame_ticks`), and playback's end goes back to where it began.
+* **The status pads play at the press** (`claims_live_pad`): an arrangement mute, solo or arm through
+  `services::ClipLaunch`. RECORD held 500 ms opens the record-arming view (`greyout_mask`); SAVE + RECORD starts a stem
+  export, during which only BACK acts.
+* **A track's audition pad** holds and auditions the track (`bind::TrackAudition`), or on an empty row makes a new one;
+  the held track's type buttons, preset turn, conversion and deletion go to `services::TrackOps`, and its NAME pad
+  opens the rename of its name. A track whose preset lands after its pad was let go takes its row, and its type LED
+  blinks. Under MIDI learn the pad learns the track's MIDI input (an audio
+  track's opens its input selector).
+* **The screen** is `main`'s: a stem export's count, the held track's or instance's names, otherwise the session's
+  resting screen.
+* **Beneath the performance view** the scene draws and takes the sidebar (see the performance view above).
+* **The code outside the view** calls `arranger_root.h`'s functions (the rows' refill, the follow, the playback's
+  start and end, the transitions, the hold handed over from the session).
+* **Legacy's side is frozen** (`tests/golden/ui/arranger_oracle/` and `arranger_oracle_facts.txt`);
+  `arranger_differential_spec.cpp` compares the scene with it on its own shell and through the root view. D260 and
+  D262 are its differences from `main`, proposed to Kate.
+
 ### The waveform views
 
 The marker editor, the slicer, the audio clip view and the browser's preview draw a sample's waveform on the main
@@ -880,8 +920,16 @@ instrument buttons, clearing the clip, the preset turn), whose bodies are `bind:
 The keyboard scene is its first caller.
 
 `ClipLaunch` (`services/clip_launch.h`) and `TrackOps` (`services/track_ops.h`) are not router services either: each root
-scene that shows session clips holds its own. `ClipLaunch` is the status and section pads' launch grammar over
-`bind::LaunchActions`; `TrackOps` is a held clip's track operations over `bind::TrackEdits`.
+scene with status pads (the session's and the arranger's) holds its own. `ClipLaunch` is the status and section pads'
+launch grammar over `bind::LaunchActions`, the arrangement's mute, solo and arm included; `TrackOps` is a held clip's or
+a held track's track operations over `bind::TrackEdits`.
+
+`Follow` (`services/follow.h`) is not a router service: it is the arrangement's play-cursor follow (whether the screen
+scrolls with the cursor now, how far behind the left edge the cursor sits, and where the screen was when playback
+began), one per shell. The host owns it (`shared_arrangement_follow()`, reset with the song) and hands every scene it as
+`Ports::follow`: the arranger and the automation view's arranger context share it, and the playback side reaches it
+through `arranger_root.h`. It is pure arithmetic over `bind::ArrangementNavigation`, with no model and no clock, and
+divides through `base/divide.h`, since it runs every frame while the arrangement plays.
 
 `NoteEditSession` (`services/note_edit_session.h`) is not a router service: it is the one note-editing state every
 note surface shares, which the host owns (`shared_note_edit_session()`, reset with the song) and hands every scene as
@@ -980,18 +1028,37 @@ which the host's registry (`io/midi/device_registry.h`) maps to its cable.
   clocks; neither scene's `next_timer` reads live.
 * **A menu context binds exactly the ports it is given.** A caller that wants the device port passes it.
 
-* **The note and arrangement ports** are the interfaces the instrument clip, automation and arranger scenes share,
-  each with a host body over the legacy views until a lane re-points it. `NoteEdits` is a note's and a row's own
-  params by address (the menu's note and note-row editors and the held-note encoders; one undo step per write, a
-  missing melodic row answering nothing until a write makes it); `NoteRowEdits` the held-audition row edits (length,
-  rotation, Euclidean events, repeats, mute, the rows' scroll); `NoteWrites` note placement (place, remove, tail and
-  length, nudge, the held notes' moves); `ClipCommands` the clip screen's commands beyond `ClipEdits` (the key, a
-  kit row's save, a row's MIDI learns, quantize's end, the clip doubled). `ArrangementRows` reads the arrangement's
-  tracks, instances, play position and extent, `ArrangementScroll` writes its navigation and follow mode, and
-  `TrackAudition` sounds a track from its row; `TrackEdits`' track-addressed members (a new track, a type change, a
-  preset step, a move, a deletion) and `LaunchActions`' arrangement mute, solo and arm serve a held arrangement row.
-  `RootViews` takes the clip views' switches to each other (`to_automation` with an `AutomationEntry`, the instrument
-  clip view's return), so neither clip view names the other. The transition frames a clip's open draws into the
+* **The note and arrangement ports** are the interfaces the instrument clip, automation and arranger scenes share. The
+  note ports' hosts build every write from addresses and apply the model's Edits (`model/edits/`), and the legacy
+  instrument clip and automation views call the same hosts, so each write has one body. `NoteEdits` is a note's and a
+  row's own params by address (the menu's note and note-row editors and the held-note encoders): the host holds the
+  gesture (the first-turn gate, the values from `note_param_turn` / `row_param_turn`, the readouts and popups) and
+  applies `SetNoteParams`, `SetNoteVelocities` and `SetRowParams`, a held turn extending its step; a missing melodic row
+  answers nothing until a write makes it, and a row's direction is its plain row setting. `NoteRowEdits` is the
+  held-audition row edits: length, rotation, Euclidean events and repeats on `SetNoteRowLength`, `ShiftNoteRow`,
+  `SetEuclideanEvents` and `RepeatNoteEdit` (a run of turns one step, taken back as `main` takes it back), mute through
+  `toggle_row_mute`, a pitch's row made on its first write, the rows' scroll. `NoteWrites` is note placement: a square's
+  press, tail and release on `PlaceNote`, `SetNoteLength` and `RemoveNotes` / `ClearRowArea` (on every screen when the
+  clip wrap-edits), the nudge on `NudgeNote`, and the held notes' semitone move and scroll ride on `MoveNotes`, their
+  MPE carried with them. `ClipEdits::quantize` is a turn of the held quantize gesture on `QuantizeRow` (each row from
+  its notes before the first turn), answering the rows whose notes it changed for the repaint;
+  `ClipEdits::transpose_screen` moves the screen's notes along the key on `MoveNotes`; the kit-row members
+  (`create_drum`, `create_drum_row`, `delete_kit_row`, `delete_unused_kit_rows`, `move_kit_row`, `reorder_kit_row`,
+  `flip_drum`, `remove_drum`) apply the model's kit-row Edits, a sound drum ending in the preset browser. `ClipCommands`
+  is the clip screen's commands beyond `ClipEdits`: the key (`ChangeScale`), a kit row's save, a row's MIDI learns,
+  quantize's end, the clip doubled (`MultiplyClip`). `NoteClipboard` copies and pastes a window of the clip's notes
+  (`ClearArea` / `ClearRowArea` then `PasteNoteRow`, one `NOTES_PASTE` step) or of a gold knob's automation
+  (`PasteParamAutomation`); the clipboard is the host's, and the pattern files are written from it and read into it
+  (`gui/ui/shell_host/note_clipboard.h`). MPE played while notes are held goes into them through
+  `model/note/mpe_capture.h`, which the instruments call and the host defines. The arrangement's hosts run over the
+  song by id. `ArrangementRows` reads the arrangement's tracks, instances, play position and extent,
+  `ArrangementScroll` writes its navigation and follow mode, `ArrangementEdits` changes its instances (add, remove,
+  resize, move, a clip set, given or cloned white, a clip moved to the session, the time shift, the clear, the hold's
+  undo step), and `TrackAudition` sounds a track from its row; `TrackEdits`' track-addressed members (a new track, a
+  type change, a preset step, a conversion, a move, a deletion) and `LaunchActions`' arrangement mute, solo and arm
+  serve a held arrangement row. `RootViews` takes the root views' switches to each other (`to_automation` with an
+  `AutomationEntry`, the instrument clip view's return, the arranger's way to the session, holding a clip or not, into
+  a clip, and to a track's rename), so no root view names another. The transition frames a clip's open draws into the
   transition store are legacy-side, one body per destination (`gui/ui/shell_host/clip_frames.h`).
   `tests/integration/ui/scenes/support/note_edit_fakes.h` holds a fake of each for the lanes' specs.
 * **The host side** is `src/deluge/gui/ui/shell_host/`, one file per port, built into `deluge::gui::shell_host::host_ports()` by
@@ -1143,7 +1210,7 @@ listed here, and the specs over the frozen legacy rows pin each divergence by id
 |---|---|---|
 | an item's own `MenuItem::checkPermissionToBeginSession` (`origin/main:src/deluge/gui/menu_item/menu_item.h`) | `permission_for` is the base rule (relevance) plus the range rule; the five scene-opener items override it and skip relevance (`FileSelector` opens on any subtractive sound). `MenuScene::on_enter` asks only the range half, so nothing diverges until something asks `permission_for` about one of them | a per-item permission hook consulted ahead of `relevant` |
 | the catalogue claim over a browsing session | the leaf calls (`predictExtendedText`, `getUnusedSlot`, the save UIs' name search) do not claim | claim-on-open/release-on-close, with the load/save browsers |
-| the remaining root views | the instrument clip view, `ArrangerScene`, `AutomationScene` | a scene each |
+| the remaining root views | the instrument clip view, `AutomationScene` | a scene each |
 | `ClipView`'s clip shift (Y_ENC, or X_ENC held + CLIP) | `AudioClipScene` claims it, as legacy does, and does nothing: two of `Clip::shiftHorizontally`'s arguments depend on whether the automation view is current | port it with `AutomationScene` |
 | `AudioClipView::renderSidebar`'s macro arm | `View::renderMacros` while holding SONG; its reads are all outside this layer | the arm, once the macro state is reachable |
 | clip-row rendering | the session's rows read a clip's row image through `SessionFacts::row_image`, which the host draws with the clips' own `renderAsSingleRow` (the audio clip's includes the legacy waveform renderer) | drawing the row in `SessionScene` from the model |

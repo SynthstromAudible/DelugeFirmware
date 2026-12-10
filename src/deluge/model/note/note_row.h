@@ -17,12 +17,14 @@
 
 #pragma once
 
+#include <span>
 #include <utility>
 
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
 #include "io/midi/learned_midi.h"
 #include "model/note/note_vector.h"
+#include "model/topology/topology_generation.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
 #include "processing/sound/sound_instrument.h"
@@ -48,7 +50,6 @@ class DrumName;
 class Action;
 class NoteRow;
 class NoteRowVector;
-class CopiedNoteRow;
 class Sound;
 class TimelineView;
 
@@ -218,6 +219,9 @@ public:
 	// y_/colourOffset_ must stay engine-side anyway.
 	int16_t y() const { return docNoteRow_ != nullptr ? docNoteRow_->y : y_; }
 	void setY(int16_t v) {
+		if (v != y_) {
+			deluge::model::note_owner_move(); // a melodic row's key is its pitch
+		}
 		y_ = v;
 		if (docNoteRow_ != nullptr) {
 			docNoteRow_->y = v; // plain write-through; NO sort assertion (transpose loops mutate y in place)
@@ -341,8 +345,11 @@ public:
 	                       bool shiftSequenceAndMPE);
 	void clear(Action* action, ModelStackWithNoteRow* modelStack, bool clearAutomation, bool clearSequenceAndMPE);
 	bool doesProbabilityExist(int32_t apartFromPos, int32_t probability, int32_t secondProbability = -1);
-	bool paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNoteRow, float scaleFactor,
-	           int32_t screenEndPos);
+	/// @brief @p notes added from @p screenStartPos, their positions and lengths scaled by @p scaleFactor, each cut at
+	///        @p screenEndPos and the clip's end; a note that would overlap the one before is skipped.
+	/// @return Always true.
+	bool paste(ModelStackWithNoteRow* modelStack, std::span<const Note> notes, float scaleFactor,
+	           int32_t screenStartPos, int32_t screenEndPos);
 	void giveMidiCommandsToDrum();
 	void grabMidiCommandsFromDrum();
 	void deleteParamManager(bool shouldUpdatePointer = true);

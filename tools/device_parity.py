@@ -20,7 +20,8 @@ MIDI script steps (`note`, `cc`, `midi <hex bytes>`, ...) go to the Deluge's USB
 host (--midi-port), and to delugemu's DIN MIDI input.
 
 Exit codes: 0 every snapshot matched (or, with --record-only, every script ran); 1 a snapshot differed or a run
-failed; 3 the rig failed; 4 usage, or a card that does not image.
+failed; 3 the rig failed; 4 usage, a card that does not image, or a --device image that does not export its
+settings offset.
 
 Gate ui-device:
     tests/ui-scripts/device's compared scripts run on the real Deluge on the probe rig and in delugemu on the same
@@ -45,28 +46,41 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
 
+import device_check
 import emu_parity
 import rig
 import rig_lock
 import ui_script_cards
 from rig_session import DeviceSession
 
-# libdeluge's settings sector: the flash offset (flash::DELUGE_SETTINGS_OFFSET), its size, and the uncached
-# window the flash is memory-mapped at.
-SETTINGS_OFFSET = 0x7F000
+# libdeluge's settings sector: the absolute symbol the image exports its flash offset as
+# (deluge-bsp's flash::DELUGE_SETTINGS_OFFSET, through src/platform/device/src/peripherals/flash.rs), the
+# sector's size, and the uncached window the flash is memory-mapped at.
+SETTINGS_OFFSET_SYMBOL = "deluge_settings_flash_offset"
 SETTINGS_BYTES = 0x1000
 UNCACHED_FLASH = 0x5800_0000
 
 
-def settings_flash_image(sector: bytes) -> bytes:
-    """A delugemu flash file (the array by flash address, erased elsewhere) holding `sector` as the settings."""
+def settings_offset(elf: Path, symbols=None) -> int:
+    """The settings sector's flash offset in the image `elf`, from its exported symbol."""
+    found = (symbols or device_check.symbols)(elf)
+    if SETTINGS_OFFSET_SYMBOL not in found:
+        raise ValueError(
+            f"{elf} exports no {SETTINGS_OFFSET_SYMBOL}: not a Rust-BSP image, or one older than the export"
+        )
+    return found[SETTINGS_OFFSET_SYMBOL]
+
+
+def settings_flash_image(sector: bytes, offset: int) -> bytes:
+    """A delugemu flash file (the array by flash address, erased elsewhere) holding `sector` as the settings at
+    flash offset `offset`."""
     if len(sector) != SETTINGS_BYTES:
         raise ValueError(
             f"settings read gave {len(sector)} bytes, not {SETTINGS_BYTES}"
         )
     if not any(sector):
         raise ValueError("settings read all zero: the flash window was not readable")
-    return b"\xff" * SETTINGS_OFFSET + sector
+    return b"\xff" * offset + sector
 
 
 # How a script's run on the device can fail without the tool itself being wrong: the link (ConnectionError,
@@ -103,12 +117,12 @@ def retried(run, *args, tries: int = 2, **kwargs):
                 raise
 
 
-def read_device_settings(host: str, elf: Path, out: Path) -> bytes:
+def read_device_settings(host: str, elf: Path, out: Path, offset: int) -> bytes:
     """Boots `elf` so the firmware puts the flash window back in memory-mapped mode, then copies the settings
-    sector through JLinkExe on the probe host with the core halted, and lets it run on."""
+    sector at flash offset `offset` through JLinkExe on the probe host with the core halted, and lets it run on."""
     with DeviceSession.launch(elf, host, out / "settings-boot") as dz:
         dz.close(park=False)
-    addr = UNCACHED_FLASH + SETTINGS_OFFSET
+    addr = UNCACHED_FLASH + offset
     commands = f"connect\\nh\\nsavebin /tmp/dz_settings.bin 0x{addr:x} 0x{SETTINGS_BYTES:x}\\ng\\nexit\\n"
     script = (
         f"{rig.STOP}; printf '{commands}' | timeout 30 JLinkExe -device {rig.DEVICE} -if SWD -speed 4000 "
@@ -257,8 +271,13 @@ def run(args: argparse.Namespace) -> int:
     flash = args.flash
     if flash is None:
         try:
+            offset = settings_offset(args.device)
+        except ValueError as exc:
+            print(f"device_parity: {exc}", file=sys.stderr)
+            return 4
+        try:
             image = settings_flash_image(
-                read_device_settings(args.host, args.device, out)
+                read_device_settings(args.host, args.device, out, offset), offset
             )
         except SCRIPT_FAILURES as exc:
             print(f"device_parity: {exc}", file=sys.stderr)

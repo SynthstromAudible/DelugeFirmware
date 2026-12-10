@@ -293,8 +293,11 @@ A menu the guest opens over a root scene goes on top of it and closes back to it
 only the menu's pad regions and the root view the rest, and a pad the menu leaves reaches the root scene alone
 (`Shell::route_to_root`). The root view answers what legacy code asks of the view it stands for (`RootViewTraits`),
 leaves the gold knobs, the mod buttons and the notices to `root_knobs` and the legacy display as every legacy root
-view does, and resends its pads and LEDs when its focus comes back. A frame-driven scene (`Scene::frame_driven`) is
-woken once a frame (`ShellConfig::frame_ms`, the graphics routine's 15 ms), not every tick.
+view does, and resends its pads and LEDs when its focus comes back. Its second parameter mixes in the members legacy
+code still calls on the view by name (`ShellRootView<ArrangerScene, ArrangerLegacyMembers>`, for the automation view's
+arranger context); while another root draws its sidebar or runs its graphics routine by name, the view hands both to
+the mixin. A frame-driven scene (`Scene::frame_driven`) is woken once a frame (`ShellConfig::frame_ms`, the graphics
+routine's 15 ms), not every tick.
 
 **Host-side requests.** A request that is not a scene -- open a legacy view, start a stem export,
 claim a sample -- is not an `Action::Kind`, which would put legacy root-UI concepts into the shell.

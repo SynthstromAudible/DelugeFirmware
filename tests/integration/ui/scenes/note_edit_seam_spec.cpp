@@ -391,10 +391,13 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		expect(std::optional{kept.row})
 		    .to_equal(deluge::bridge::address_of(*clip, *clip->getNoteRowOnScreen(0, currentSong)));
 		expect(kept.pos).to_equal(uint32_t{0});
-		// no press is held, so no target is a held press's copy
-		const InstrumentClipView::NoteEditTargets targets =
-		    instrumentClipView.note_edit_targets(note_edit::note_targets());
-		expect(std::ranges::none_of(targets.slots, [](const auto& slot) { return slot.has_value(); })).to_be_true();
+		// no press is held, so the edits' targets are the remembered note's span
+		const auto targets = note_edit::note_targets();
+		expect(std::ssize(targets)).to_equal(1);
+		if (!targets.empty()) {
+			expect(targets[0].pos).to_equal(kept.pos);
+			expect(targets[0].length).to_equal(note_edit::span_of(kept).length);
+		}
 
 		instrumentClipView.exitNoteEditor();
 		expect(note_edit::remembered_count()).to_equal(uint8_t{0});

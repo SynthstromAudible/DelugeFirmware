@@ -192,16 +192,22 @@ int32_t next_recordable_index(const MenuContext& ctx, std::span<const bind::Trac
 	return selected;
 }
 
-/// @brief @p track's kind name, with legacy's own channel arm (`SpecificSourceOutputSelector::drawPixelsForOled` in
-///        `origin/main:src/deluge/gui/menu_item/audio_clip/specific_output_source_selector.h`).
+/// @brief @p track's kind name, as `SpecificSourceOutputSelector::drawPixelsForOled`
+///        (`origin/main:src/deluge/gui/menu_item/audio_clip/specific_output_source_selector.h`) words it: a MIDI
+///        track by its channel, every other track from channel 0, so an audio source reads "Audio Player" whatever
+///        its mode.
 ///
-/// @note That arm is **unreachable today**, and is reproduced rather than dropped so it stays
-///       correct if it ever becomes reachable: the only tracks that get here can be recorded from,
-///       which already excludes MIDI and CV. The same filter is why an audio source is labelled from
-///       channel 0 -- i.e. always "Audio Player" whatever its mode.
-///       Legacy has the identical behaviour; it is a fidelity result, not a port decision.
+/// @note The MIDI arm is unreachable today, and kept so it stays right if it becomes reachable: the only tracks that
+///       get here can be recorded from, which excludes MIDI and CV.
 std::string_view output_type_text(const bind::TrackFact& track) {
-	return project::track_kind_name(track.kind, track.kind == project::TrackKind::MIDI_OUT ? track.channel : 0);
+	switch (track.kind) {
+	case project::TrackKind::MIDI_OUT:
+		return project::track_kind_name(track.kind, track.kind_detail);
+	case project::TrackKind::AUDIO:
+		return project::track_kind_name(track.kind, project::AudioMode::Player);
+	default:
+		return project::track_kind_name(track.kind, {});
+	}
 }
 
 /// @brief Write the track the audio track records from (or none) through the menu's sink.

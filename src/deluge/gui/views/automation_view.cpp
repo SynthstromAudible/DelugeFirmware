@@ -66,7 +66,6 @@
 #include "model/instrument/melodic_instrument.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
-#include "model/note/copied_note_row.h"
 #include "model/note/note.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"

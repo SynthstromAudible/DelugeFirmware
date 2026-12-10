@@ -92,9 +92,7 @@ PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::
                                     .context_type = &performanceContext,
                                     .mod_encoder_turned = &performanceKnobTurned,
                                     .mod_encoder_pushed = &performanceKnobPushed,
-                                    .graphics_routine = &deluge::gui::shell_host::performanceRootGraphicsRoutine,
-                                    .legacy_timer = &deluge::gui::shell_host::performanceRootTimer,
-                                    .legacy_timer_ms = &deluge::gui::shell_host::performanceRootTimerMs},
+                                    .graphics_routine = &deluge::gui::shell_host::performanceRootGraphicsRoutine},
     &performanceFocusRegained};
 
 bool performanceViewShowsParam(deluge::plugin::ParamId param, int32_t knob_pos) {

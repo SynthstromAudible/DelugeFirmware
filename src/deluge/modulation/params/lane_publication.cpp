@@ -17,6 +17,8 @@
 
 #include "modulation/params/lane_publication.h"
 #include "model/channel/instance_copy.h"
+#include "modulation/params/arp_param_set.h"
+#include "processing/players/address_index.h"
 
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
@@ -656,6 +658,28 @@ void publishDirtyLanes(bool settle) {
 
 bool publishSongLanes(Song& song) {
 	return LanePublication::publishSong(song);
+}
+
+void markLanesChanged(::Song& song, const project::OwnerKey& owner, project::ParamSpace space) {
+	const bridge::OwnerLane* found = players::AddressIndex::instance().owner(song, owner);
+	if (found == nullptr || found->lane.manager == nullptr) {
+		return;
+	}
+	ParamManager& manager = *found->lane.manager;
+	const ParamCollection* expression = manager.getExpressionParamSet();
+	const ParamCollection* arp = manager.getArpParamSet();
+	for (ParamCollectionSummary& summary : manager.summaries) {
+		ParamCollection* collection = summary.paramCollection;
+		if (collection == nullptr) {
+			break;
+		}
+		const bool marked = space == project::ParamSpace::EXPRESSION ? collection == expression
+		                    : space == project::ParamSpace::ARP      ? collection == arp
+		                                                             : collection != expression && collection != arp;
+		if (marked) {
+			markLanesChanged(*collection);
+		}
+	}
 }
 
 } // namespace deluge::modulation

@@ -26,7 +26,7 @@ std::expected<Inverse, Error> PasteNoteRow::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	NoteRow* row = target->row;
-	if (!row->paste(stack, &copiedRow_, scaleFactor_, screenEndPos_)) {
+	if (!row->paste(stack, notes_, scaleFactor_, screenStartPos_, screenEndPos_)) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
 	return inverse;

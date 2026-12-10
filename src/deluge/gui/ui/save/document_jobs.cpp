@@ -1,7 +1,7 @@
 #include "gui/ui/save/document_jobs.h"
 
 #include "gui/l10n/l10n.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "hid/display/display.h"
 #include "model/clip/clip.h"
 #include "model/edits/setting_edit.h"
@@ -42,8 +42,9 @@ bool serialize(const DocumentJob& job) {
 	// The shared serialiser: the model's writers take none and reach it themselves.
 	switch (job.kind) {
 	case DocumentKind::Pattern:
-		// The notes the clip view shows, as `InstrumentClipView::copyNotesToFile` writes them.
-		instrumentClipView.copyNotesToFile(smSerializer, job.selected_drum_only);
+		// The notes the clip view shows.
+		deluge::gui::shell_host::write_pattern(smSerializer, deluge::gui::shell_host::shown_clip_window(),
+		                                       job.selected_drum_only);
 		return true;
 	case DocumentKind::MidiDevice:
 		if (job.instrument == nullptr || job.instrument->type != OutputType::MIDI_OUT) {
