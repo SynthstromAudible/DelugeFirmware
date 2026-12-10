@@ -980,17 +980,29 @@ which the host's registry (`io/midi/device_registry.h`) maps to its cable.
   clocks; neither scene's `next_timer` reads live.
 * **A menu context binds exactly the ports it is given.** A caller that wants the device port passes it.
 
-* **The note and arrangement ports** are the interfaces the instrument clip, automation and arranger scenes share,
-  each with a host body over the legacy views until a lane re-points it. `NoteEdits` is a note's and a row's own
-  params by address (the menu's note and note-row editors and the held-note encoders; one undo step per write, a
-  missing melodic row answering nothing until a write makes it); `NoteRowEdits` the held-audition row edits (length,
-  rotation, Euclidean events, repeats, mute, the rows' scroll); `NoteWrites` note placement (place, remove, tail and
-  length, nudge, the held notes' semitone move and scroll ride); `ClipEdits::quantize` a turn of the held quantize
-  gesture, answering the rows whose notes it changed for the repaint, and `ClipEdits::transpose_screen` the screen's
-  notes moved along the key; `ClipCommands` the clip screen's commands beyond `ClipEdits` (the key,
-  a kit row's save, a row's MIDI learns, quantize's end, the clip doubled); `NoteClipboard` copy and paste of a window
-  of the clip's notes or of a gold knob's automation, the clipboard the host's (the pattern files are written from it
-  and read into it). `ArrangementRows` reads the arrangement's
+* **The note and arrangement ports** are the interfaces the instrument clip, automation and arranger scenes share.
+  The note ports' hosts build every write from addresses and apply the model's Edits (`model/edits/`), and the legacy
+  instrument clip and automation views call the same hosts, so each write has one body. `NoteEdits` is a note's and a
+  row's own params by address (the menu's note and note-row editors and the held-note encoders): the host holds the
+  gesture (the first-turn gate, the values from `note_param_turn` / `row_param_turn`, the readouts and popups) and
+  applies `SetNoteParams`, `SetNoteVelocities` and `SetRowParams`, a held turn extending its step; a
+  missing melodic row answers nothing until a write makes it, and a row's direction is its plain row setting.
+  `NoteRowEdits` is the held-audition row edits: length, rotation, Euclidean events and repeats on `SetNoteRowLength`,
+  `ShiftNoteRow`, `SetEuclideanEvents` and `RepeatNoteEdit` (a run of turns one step, taken back as `main` takes it
+  back), mute through `toggle_row_mute`, a pitch's row made on its first write, the rows' scroll. `NoteWrites` is note placement: a
+  square's press, tail and release on `PlaceNote`, `SetNoteLength` and `RemoveNotes` / `ClearRowArea` (on every screen
+  when the clip wrap-edits), the nudge on `NudgeNote`, and the held notes' semitone move and scroll ride on `MoveNotes`,
+  their MPE carried with them. `ClipEdits::quantize` is a turn of the held quantize gesture on `QuantizeRow` (each row
+  from its notes before the first turn), answering the rows whose notes it changed for the repaint;
+  `ClipEdits::transpose_screen` moves the screen's notes along the key on `MoveNotes`; the kit-row members
+  (`create_drum`, `create_drum_row`, `delete_kit_row`, `delete_unused_kit_rows`, `move_kit_row`, `reorder_kit_row`,
+  `flip_drum`, `remove_drum`) apply P5-2's kit-row Edits, a sound drum ending in the preset browser. `ClipCommands` is
+  the clip screen's commands beyond `ClipEdits`: the key (`ChangeScale`), a kit row's save, a row's MIDI learns,
+  quantize's end, the clip doubled (`MultiplyClip`). `NoteClipboard` copies and pastes a window of the clip's notes
+  (`ClearArea` / `ClearRowArea` then `PasteNoteRow`, one `NOTES_PASTE` step) or of a gold knob's automation
+  (`PasteParamAutomation`); the clipboard is the host's, and the pattern files are written from it and read into it
+  (`gui/ui/shell_host/note_clipboard.h`). MPE played while notes are held goes into them through
+  `model/note/mpe_capture.h`, which the instruments call and the host defines. `ArrangementRows` reads the arrangement's
   tracks, instances, play position and extent, `ArrangementScroll` writes its navigation and follow mode, and
   `TrackAudition` sounds a track from its row; `TrackEdits`' track-addressed members (a new track, a type change, a
   preset step, a move, a deletion) and `LaunchActions`' arrangement mute, solo and arm serve a held arrangement row.
