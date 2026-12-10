@@ -2665,7 +2665,7 @@ run = ["python3", "-m", "unittest", "test_x86_parity"]
 name = "deluge-jlink"
 template = "unittest"
 path = "tools"
-gates = "deluge_jlink loads through the app-loader's menu only, preflights the trace pins, diagnoses a loader that never holds, and stages a paint"
+gates = "deluge_jlink loads through the app-loader's menu in one gdb session: trace-pin preflight, hold diagnosis, refusal codes, staged paints"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_deluge_jlink"]
 
@@ -2673,7 +2673,7 @@ run = ["python3", "-m", "unittest", "test_deluge_jlink"]
 name = "probe-load"
 template = "unittest"
 path = "tools"
-gates = "a probe load holds the loader before it writes, stages SRAM through the mirror and launches last, and deluge_run drives it with probe-rs"
+gates = "a probe load holds the loader before it writes, stages SRAM through the mirror, launches last and reads the loader's answer, also through deluge_run"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_probe_load", "test_deluge_run"]
 

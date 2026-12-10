@@ -8,7 +8,9 @@ The steps:
 4. It writes the ELF's segments through the uncached mirror: SDRAM ones where they run, SRAM ones (where the loader
    itself runs) into the loader's staging window.
 5. It writes the launch request last.
-6. The loader checks the request, moves the staged segments with its trampoline and branches.
+6. The loader checks the request, moves the staged segments with its trampoline and branches. It empties the state
+   word as soon as it has copied the request out; on a refusal it then writes the refusal's code and HELD again. So
+   the probe watches the state word for LAUNCH_WAIT_S: HELD again is a refusal, an empty word throughout is a launch.
 
 SDRAM is configured in one place, the loader, and the branch gets the trampoline's cache maintenance.
 
@@ -19,6 +21,7 @@ tools/deluge_trace/capture.py drive a probe with them.
 from __future__ import annotations
 
 import enum
+import re
 import struct
 import zlib
 from collections.abc import Sequence
@@ -37,6 +40,8 @@ MIRROR = 0x40000000
 HOLD_REQUEST = 0x444C4850  # b"PHLD"
 HELD = 0x444C484C  # b"LHLD"
 LAUNCH_REQUEST = 0x48434C50  # b"PLCH"
+# The mailbox word that, while the state word reads HELD, holds the last refusal's code (deluge_image::probe).
+REFUSAL_CODE = 0x08
 SDRAM = (0x0C000000, 0x0FD20000)
 SRAM = (0x20020000, 0x20300000)
 RETENTION = (0x20000000, 0x20020000)
@@ -54,19 +59,25 @@ WDT_RESET = (
 )
 # The SPI flash, memory-mapped: the loader runs from it, and it reads all-0xFF while the trace port owns its pins.
 XIP_BASE = 0x18000000
-# The loader's refusal codes (the display's `CODE nn`); after one the mailbox returns to HELD.
+# The loader's refusal codes (the display's `CODE nn`); after one the mailbox returns to HELD with the code at
+# REFUSAL_CODE. 35 comes only from the host-side parser: the loader reads a fixed-size mailbox and never gives it.
 REFUSAL_CODES = {
     31: "the request's CRC does not match",
     32: "no descriptors, or more than the loader takes",
     33: "a descriptor is not where the loader would put its segment",
     34: "the entry is misaligned or outside every segment",
-    35: "the request is shorter than its count says",
+    35: "the request is shorter than its count says (host-side parser only)",
     36: "a descriptor the hand-off could not route",
 }
 # How long the loader takes from the reset to its menu, then how often and how many times to look for its answer.
 HOLD_WAIT_S = 3.0
 HOLD_POLL_S = 0.25
 HOLD_POLLS = 40
+# How long to watch the state word after the launch request. The loader polls every 20 ms and answers a refusal
+# within a few more, so a word still empty after this is a launch.
+LAUNCH_POLL_S = 0.1
+LAUNCH_POLLS = 20
+LAUNCH_WAIT_S = LAUNCH_POLL_S * LAUNCH_POLLS
 
 
 class PlanError(ValueError):
@@ -176,10 +187,15 @@ def _word(addr: int) -> str:
 
 def jlink_commands(p: Plan, files: Path) -> list[str]:
     """gdb commands (for a `-x` script, through the J-Link GDB server) that load `p` through the loader. Writes the
-    segment and mailbox files into `files`."""
+    segment and mailbox files into `files`.
+
+    One session from the trace-pin preflight to the launch check: a second gdb connection right after the first
+    breaks the handshake through a remote J-Link. Every refusal prints its reads, detaches (which resumes the core)
+    and quits non-zero; `jlink_failure` reads the transcript. A launch ends with the core halted and gdb's register
+    cache flushed, ready for the caller's `continue`."""
     box = MAILBOX + MIRROR
-    cmds = [
-        "monitor halt",
+    cmds = preflight_jlink()
+    cmds += [
         f"monitor memU8 {SYSCR3:#x} = 0x0f",
         f"set {_word(box)} = {HOLD_REQUEST:#x}",
     ]
@@ -196,8 +212,9 @@ def jlink_commands(p: Plan, files: Path) -> list[str]:
         "  set $deluge_polls = $deluge_polls + 1",
         "end",
         f"if {_word(box)} != {HELD:#x}",
-        "  echo deluge-probe-load: the loader never held\\n",
+        f"  echo {NEVER_HELD_MARKER}\\n",
         *(f"  {c}" for c in diagnose_reads_jlink()[1:]),
+        "  detach",
         "  quit 2",
         "end",
     ]
@@ -210,10 +227,38 @@ def jlink_commands(p: Plan, files: Path) -> list[str]:
     cmds += [
         f"restore {body} binary {box + 4:#x}",
         f"set {_word(box)} = {LAUNCH_REQUEST:#x}",
-        "maintenance flush register-cache",
-        "echo deluge-probe-load: launch requested\\n",
+        f"echo {LAUNCH_REQUESTED_MARKER}\\n",
     ]
-    return cmds
+    return cmds + launch_check_jlink()
+
+
+def launch_check_jlink() -> list[str]:
+    """gdb commands that run the core for up to LAUNCH_WAIT_S after the launch request and watch the state word: HELD
+    again prints the refusal's code (`deluge-probe-load: refused = <code>`), a word that stays non-empty says the loader
+    never took the request, and an empty one prints LAUNCHING_MARKER with the core halted."""
+    box = MAILBOX + MIRROR
+    return [
+        "set $deluge_polls = 0",
+        f"while {_word(box)} != {HELD:#x} && $deluge_polls < {LAUNCH_POLLS}",
+        "  monitor go",
+        f"  monitor sleep {int(LAUNCH_POLL_S * 1000)}",
+        "  monitor halt",
+        "  set $deluge_polls = $deluge_polls + 1",
+        "end",
+        "maintenance flush register-cache",
+        f"if {_word(box)} == {HELD:#x}",
+        f'  printf "deluge-probe-load: refused = %u\\n", {_word(box + REFUSAL_CODE)}',
+        "  detach",
+        "  quit 3",
+        "end",
+        f"if {_word(box)} != 0",
+        f"  echo {NOT_TAKEN_MARKER}\\n",
+        f"  {_read_jlink(box)}",
+        "  detach",
+        "  quit 3",
+        "end",
+        f"echo {LAUNCHING_MARKER}\\n",
+    ]
 
 
 def probe_rs_steps(
@@ -240,6 +285,17 @@ def probe_rs_steps(
     after.append(_write_probe_rs(base, "b32", box, LAUNCH_REQUEST))
     return before, after
 
+
+NEVER_HELD_MARKER = "deluge-probe-load: the loader never held"
+LAUNCH_REQUESTED_MARKER = "deluge-probe-load: launch requested"
+NOT_TAKEN_MARKER = "deluge-probe-load: the loader never took the launch request"
+LAUNCHING_MARKER = "deluge-probe-load: launching"
+PINS_CLEARED_MARKER = "deluge-probe-load: trace pins cleared"
+PREFLIGHT_REFUSED_MARKER = "deluge-probe-load: preflight refused"
+NOT_TAKEN_MESSAGE = (
+    f"the loader never took the launch request within {LAUNCH_WAIT_S:g} s:"
+    " the core is halted or the loader is not polling"
+)
 
 TRACE_PINS_MESSAGE = "trace pins hold the SPI flash (ICEREG JTTRCSEL.TRCMUX_SEL): power-cycle the Deluge, then load again"
 BLANK_FLASH_MESSAGE = "the SPI flash reads all 0xFF with the trace pins released: it is blank or unreadable"
@@ -279,6 +335,107 @@ def preflight(jttrcsel: int, vector0: int, cleared: bool = False) -> Preflight:
     return Preflight(Action.GO)
 
 
+class LaunchOutcome(enum.Enum):
+    LAUNCHING = "launching"
+    REFUSED = "refused"
+    NOT_TAKEN = "not taken"
+
+
+def launch_outcome(states: Sequence[int]) -> LaunchOutcome:
+    """What the state words read after the launch request say. The loader empties the word on taking a request and
+    writes HELD again a moment later on a refusal, so one empty read is not a launch: only the last one counts."""
+    if HELD in states:
+        return LaunchOutcome.REFUSED
+    if states and states[-1] == 0:
+        return LaunchOutcome.LAUNCHING
+    return LaunchOutcome.NOT_TAKEN
+
+
+def refusal_reason(code: int) -> str:
+    """The message for a launch request the loader refused with `code`."""
+    why = REFUSAL_CODES.get(code, "not a code the loader gives")
+    return f"the loader refused the launch request: CODE {code}, {why}"
+
+
+class ReadError(ValueError):
+    """A word the verdict needs is not in the transcript: its read failed."""
+
+
+_PROBE_LINE = re.compile(
+    r"^deluge-probe-load: (\w+) = (0x[0-9a-fA-F]+|\d+)\s*$", re.MULTILINE
+)
+
+
+def parse_reads(lines: Sequence[str]) -> dict[str, int]:
+    """The `deluge-probe-load: <name> = <value>` lines gdb printed: names are `pc`, `cpsr`, `refused` or an address
+    as printf's `%#x` writes it. The last value of a name wins."""
+    return {m[1]: int(m[2], 0) for m in _PROBE_LINE.finditer("\n".join(lines))}
+
+
+def _get(reads: dict[str, int], addr: int) -> int | None:
+    return reads.get(f"{addr:#x}")
+
+
+def _after(lines: Sequence[str], marker: str) -> list[str]:
+    """The lines after the last `marker`."""
+    at = max(i for i, ln in enumerate(lines) if marker in ln)
+    return list(lines[at + 1 :])
+
+
+def preflight_from_reads(lines: Sequence[str]) -> Preflight:
+    """The preflight's verdict from the reads `preflight_jlink` printed; ReadError when one is missing."""
+    if any(PREFLIGHT_REFUSED_MARKER in ln for ln in lines):
+        lines = lines[
+            : max(i for i, ln in enumerate(lines) if PREFLIGHT_REFUSED_MARKER in ln)
+        ]
+    reads = parse_reads(lines)
+    jttrcsel, vector0 = _get(reads, ICEREG_JTTRCSEL), _get(reads, XIP_BASE)
+    if jttrcsel is None or vector0 is None:
+        raise ReadError("the trace-pin and flash reads are missing")
+    return preflight(
+        jttrcsel, vector0, cleared=any(PINS_CLEARED_MARKER in ln for ln in lines)
+    )
+
+
+def diagnose_hold_timeout_from_reads(lines: Sequence[str]) -> str:
+    """diagnose_hold_timeout from the reads gdb printed after NEVER_HELD_MARKER; a read that failed is `not read`."""
+    reads = parse_reads(_after(lines, NEVER_HELD_MARKER))
+    words = [_get(reads, XIP_BASE + 4 * i) for i in range(_VECTOR_WORDS)]
+    return diagnose_hold_timeout(
+        reads.get("pc"),
+        reads.get("cpsr"),
+        _get(reads, ICEREG_JTTRCSEL),
+        None if None in words else words,
+        _get(reads, MAILBOX + MIRROR),
+    )
+
+
+def _tail(lines: Sequence[str], n: int = 3) -> str:
+    return " | ".join(ln.strip() for ln in lines[-n:] if ln.strip()) or "no output"
+
+
+def jlink_failure(lines: Sequence[str]) -> str:
+    """Why a `jlink_commands` session ended without LAUNCHING_MARKER, from its transcript."""
+    if any(PREFLIGHT_REFUSED_MARKER in ln for ln in lines):
+        try:
+            return preflight_from_reads(lines).message or _tail(lines)
+        except ReadError:
+            return f"preflight reads failed: {_tail(lines)}"
+    try:
+        preflight_from_reads(lines)
+    except ReadError:
+        return f"preflight reads failed: {_tail(lines)}"
+    if any(NEVER_HELD_MARKER in ln for ln in lines):
+        return diagnose_hold_timeout_from_reads(lines)
+    if any(LAUNCH_REQUESTED_MARKER in ln for ln in lines):
+        reads = parse_reads(_after(lines, LAUNCH_REQUESTED_MARKER))
+        if "refused" in reads:
+            return refusal_reason(reads["refused"])
+        if any(NOT_TAKEN_MARKER in ln for ln in lines):
+            return NOT_TAKEN_MESSAGE
+    return f"the launch was never requested (the load did not finish): {_tail(lines)}"
+
+
 def _read_jlink(addr: int) -> str:
     return f'printf "deluge-probe-load: %#x = %#x\\n", {addr:#x}, {_word(addr)}'
 
@@ -286,6 +443,27 @@ def _read_jlink(addr: int) -> str:
 def preflight_reads_jlink() -> list[str]:
     """gdb commands that print `deluge-probe-load: <addr> = <value>` for JTTRCSEL, then the flash's first word."""
     return [_read_jlink(ICEREG_JTTRCSEL), _read_jlink(XIP_BASE)]
+
+
+def preflight_jlink() -> list[str]:
+    """gdb commands that halt the core and apply `preflight` before the hold-and-reset: a set TRCMUX_SEL is cleared
+    and both words read again; pins still set or a flash still all 0xFF end the session (detached, `quit 3`).
+    `preflight_from_reads` gives the verdict's words from the transcript."""
+    mux_set = f"({_word(ICEREG_JTTRCSEL)} & {TRCMUX_SEL:#x}) != 0"
+    return [
+        "monitor halt",
+        *preflight_reads_jlink(),
+        f"if {mux_set}",
+        *(f"  {c}" for c in clear_trcmux_jlink()),
+        f"  echo {PINS_CLEARED_MARKER}\\n",
+        *(f"  {c}" for c in preflight_reads_jlink()),
+        "end",
+        f"if {mux_set} || {_word(XIP_BASE)} == {_FF:#x}",
+        f"  echo {PREFLIGHT_REFUSED_MARKER}\\n",
+        "  detach",
+        "  quit 3",
+        "end",
+    ]
 
 
 def clear_trcmux_jlink() -> list[str]:
@@ -316,17 +494,24 @@ def _download_probe_rs(base: Sequence[str], addr: int, path: Path) -> list[str]:
 
 
 def poll_mailbox_probe_rs(base: Sequence[str]) -> list[str]:
-    """The probe-rs read of the mailbox's state word, which the driver repeats until it reads HELD."""
-    return _read_probe_rs(base, MAILBOX + MIRROR)
+    """The probe-rs read of the mailbox's state word: polled for HELD after the reset, and for the answer after the
+    launch request."""
+    return read_probe_rs(base, MAILBOX + MIRROR)
 
 
-def _read_probe_rs(base: Sequence[str], addr: int) -> list[str]:
+def read_refusal_probe_rs(base: Sequence[str]) -> list[str]:
+    """The probe-rs read of the refusal code, valid while the state word reads HELD."""
+    return read_probe_rs(base, MAILBOX + MIRROR + REFUSAL_CODE)
+
+
+def read_probe_rs(base: Sequence[str], addr: int) -> list[str]:
+    """The probe-rs read of the word at `addr`."""
     return [base[0], "read", *base[1:], "b32", f"{addr:#x}", "1"]
 
 
 def preflight_reads_probe_rs(base: Sequence[str]) -> list[list[str]]:
     """probe-rs reads of JTTRCSEL, then the flash's first word."""
-    return [_read_probe_rs(base, ICEREG_JTTRCSEL), _read_probe_rs(base, XIP_BASE)]
+    return [read_probe_rs(base, ICEREG_JTTRCSEL), read_probe_rs(base, XIP_BASE)]
 
 
 def clear_trcmux_probe_rs(base: Sequence[str], jttrcsel: int) -> list[list[str]]:
@@ -363,9 +548,12 @@ def cpu_mode(cpsr: int) -> str:
 
 def diagnose_reads_jlink() -> list[str]:
     """gdb commands that halt the core and print what `diagnose_hold_timeout` takes, each as `deluge-probe-load:
-    <name> = <value>`: pc, cpsr, JTTRCSEL, the first flash words and the mailbox word."""
+    <name> = <value>`: pc, cpsr, JTTRCSEL, the first flash words and the mailbox word. The first is the halt, which
+    a caller that has just halted drops."""
     cmds = [
         "monitor halt",
+        # A `monitor halt` (or go) runs behind gdb's back: without the flush $pc and $cpsr are those gdb cached.
+        "maintenance flush register-cache",
         'printf "deluge-probe-load: pc = %#x\\n", $pc',
         'printf "deluge-probe-load: cpsr = %#x\\n", $cpsr',
         _read_jlink(ICEREG_JTTRCSEL),
@@ -378,27 +566,53 @@ def diagnose_reads_probe_rs(base: Sequence[str]) -> list[list[str]]:
     """probe-rs memory reads for the same diagnosis: JTTRCSEL, the first flash words, the mailbox word. The core's pc
     and cpsr come from the driver's own halt."""
     return [
-        _read_probe_rs(base, ICEREG_JTTRCSEL),
+        read_probe_rs(base, ICEREG_JTTRCSEL),
         [base[0], "read", *base[1:], "b32", f"{XIP_BASE:#x}", str(_VECTOR_WORDS)],
-        _read_probe_rs(base, MAILBOX + MIRROR),
+        read_probe_rs(base, MAILBOX + MIRROR),
     ]
 
 
 def diagnose_hold_timeout(
-    pc: int, cpsr: int, jttrcsel: int, vector_words: Sequence[int], mailbox_word: int
+    pc: int | None,
+    cpsr: int | None,
+    jttrcsel: int | None,
+    vector_words: Sequence[int] | None,
+    mailbox_word: int | None,
 ) -> str:
-    """Say what the core was doing when the loader never answered HELD, and the likely cause."""
-    mux = bool(jttrcsel & TRCMUX_SEL)
+    """Say what the core was doing when the loader never answered HELD, and the likely cause. A None is a read that
+    failed or that the probe cannot make (probe-rs reads no registers): it is said as `not read`, never guessed."""
+    mux = jttrcsel is not None and bool(jttrcsel & TRCMUX_SEL)
     flash_ff = bool(vector_words) and all(w == _FF for w in vector_words)
-    mode = cpu_mode(cpsr)
-    mailbox = _MAILBOX_NAMES.get(mailbox_word, f"{mailbox_word:#010x}")
+    mode = cpu_mode(cpsr) if cpsr is not None else None
+    core = (
+        f"core at {pc:#010x} in {mode} mode"
+        if pc is not None and mode is not None
+        else "core state not read"
+    )
+    flash = (
+        "not read"
+        if not vector_words
+        else "reads all 0xFF"
+        if flash_ff
+        else "is not all 0xFF"
+    )
+    trcmux = "not read" if jttrcsel is None else "set" if mux else "clear"
+    mailbox = (
+        "not read"
+        if mailbox_word is None
+        else _MAILBOX_NAMES.get(mailbox_word, f"{mailbox_word:#010x}")
+    )
     facts = (
         f"the loader did not hold within {HOLD_WAIT_S + HOLD_POLLS * HOLD_POLL_S:g} s: "
-        f"core at {pc:#010x} in {mode} mode; "
-        f"flash at {XIP_BASE:#x} {'reads all 0xFF' if flash_ff else 'is not all 0xFF'}; "
-        f"TRCMUX_SEL {'set' if mux else 'clear'}; mailbox {mailbox}."
+        f"{core}; flash at {XIP_BASE:#x} {flash}; TRCMUX_SEL {trcmux}; mailbox {mailbox}."
     )
-    if mode == "UND" and (pc & 0xFFFFFF00) == 0xFFFF0000 and flash_ff and mux:
+    if (
+        mode == "UND"
+        and pc is not None
+        and (pc & 0xFFFFFF00) == 0xFFFF0000
+        and flash_ff
+        and mux
+    ):
         return f"{facts} Likely cause: {TRACE_PINS_MESSAGE}."
     if flash_ff and mux:
         return f"{facts} Probable cause: {TRACE_PINS_MESSAGE}."

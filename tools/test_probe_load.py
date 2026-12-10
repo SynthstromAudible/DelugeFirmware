@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 import probe_load
 
@@ -134,6 +135,42 @@ class JLinkTests(unittest.TestCase):
             self.assertIn(needle, joined)
         self.assertTrue(all(c.startswith("  ") for c in cmds[echo:quit_]))
         self.assertNotIn("monitor halt", joined)
+
+    def test_the_never_held_reads_flush_gdb_s_register_cache_before_the_pc(self):
+        # The hold loop's `monitor go`/`halt` run behind gdb's back: without the flush $pc is the one from connect.
+        _, _, cmds = self.commands()
+        flush = cmds.index("  maintenance flush register-cache")
+        pc = next(i for i, c in enumerate(cmds) if "$pc" in c)
+        self.assertLess(
+            cmds.index("  echo deluge-probe-load: the loader never held\\n"), flush
+        )
+        self.assertLess(flush, pc)
+
+    def test_every_refusal_in_the_script_detaches_before_it_quits(self):
+        _, _, cmds = self.commands()
+        quits = [i for i, c in enumerate(cmds) if c.strip().startswith("quit ")]
+        self.assertGreaterEqual(len(quits), 4)
+        for i in quits:
+            self.assertEqual(cmds[i - 1].strip(), "detach")
+
+    def test_the_trace_pins_are_checked_first_in_the_same_session(self):
+        _, _, cmds = self.commands()
+        self.assertEqual(
+            cmds[: len(probe_load.preflight_jlink())], probe_load.preflight_jlink()
+        )
+        hold = cmds.index(
+            f"set *(unsigned int *)0x6000f000 = {probe_load.HOLD_REQUEST:#x}"
+        )
+        self.assertLess(len(probe_load.preflight_jlink()), hold)
+
+    def test_the_launch_request_is_followed_by_the_check_for_a_refusal(self):
+        _, _, cmds = self.commands()
+        launch = cmds.index(
+            f"set *(unsigned int *)0x6000f000 = {probe_load.LAUNCH_REQUEST:#x}"
+        )
+        check = probe_load.launch_check_jlink()
+        self.assertEqual(cmds[-len(check) :], check)
+        self.assertLess(launch, len(cmds) - len(check))
 
     def test_the_retention_ram_is_write_enabled_before_the_hold_request(self):
         _, _, cmds = self.commands()
@@ -343,6 +380,134 @@ class RefusalTests(unittest.TestCase):
     def test_the_loader_s_refusal_codes_are_named(self):
         self.assertEqual(sorted(probe_load.REFUSAL_CODES), [31, 32, 33, 34, 35, 36])
         self.assertIn("CRC", probe_load.REFUSAL_CODES[31])
+
+    def test_a_refusal_s_reason_names_its_code(self):
+        for code, needle in (
+            (31, "CRC"),
+            (32, "descriptors"),
+            (33, "descriptor"),
+            (34, "entry"),
+            (36, "hand-off"),
+        ):
+            text = probe_load.refusal_reason(code)
+            self.assertIn(f"CODE {code}", text)
+            self.assertIn(needle, text)
+        self.assertIn("host", probe_load.refusal_reason(35))
+        self.assertIn("CODE 7", probe_load.refusal_reason(7))
+
+    def test_a_request_answered_with_held_was_refused(self):
+        self.assertIs(
+            probe_load.launch_outcome([probe_load.LAUNCH_REQUEST, 0, probe_load.HELD]),
+            probe_load.LaunchOutcome.REFUSED,
+        )
+
+    def test_a_request_launches_only_when_the_state_stays_empty(self):
+        self.assertIs(
+            probe_load.launch_outcome([probe_load.LAUNCH_REQUEST, 0, 0]),
+            probe_load.LaunchOutcome.LAUNCHING,
+        )
+        self.assertIs(
+            probe_load.launch_outcome([probe_load.LAUNCH_REQUEST] * 3),
+            probe_load.LaunchOutcome.NOT_TAKEN,
+        )
+        self.assertIs(probe_load.launch_outcome([]), probe_load.LaunchOutcome.NOT_TAKEN)
+
+    def test_the_jlink_check_polls_with_the_core_running_and_reads_the_code_on_held(
+        self,
+    ):
+        cmds = probe_load.launch_check_jlink()
+        joined = "\n".join(cmds)
+        loop = next(i for i, c in enumerate(cmds) if c.startswith("while "))
+        self.assertIn("0x444c484c", cmds[loop])
+        self.assertEqual(cmds[loop + 1].strip(), "monitor go")
+        self.assertIn("0x6000f008", joined)
+        self.assertIn("maintenance flush register-cache", cmds)
+        self.assertEqual(cmds[-1], "echo deluge-probe-load: launching\\n")
+
+    def test_the_probe_rs_reads_go_through_the_mirror(self):
+        base = ["probe-rs", "--chip", "R7S721020"]
+        self.assertEqual(
+            probe_load.read_probe_rs(base, 0x6000F000),
+            ["probe-rs", "read", "--chip", "R7S721020", "b32", "0x6000f000", "1"],
+        )
+        self.assertEqual(
+            probe_load.read_refusal_probe_rs(base)[-2:], ["0x6000f008", "1"]
+        )
+
+
+def line(name, value):
+    return f"deluge-probe-load: {name} = {value:#x}"
+
+
+class TranscriptTests(unittest.TestCase):
+    PREFLIGHT_OK: ClassVar[list[str]] = [
+        line("0xfc00f004", 0),
+        line("0x18000000", VECTOR),
+    ]
+
+    def test_reads_are_parsed_and_the_last_wins(self):
+        reads = probe_load.parse_reads(
+            ["noise", line("pc", 4), line("0x18000000", 1), line("0x18000000", 2)]
+        )
+        self.assertEqual(reads, {"pc": 4, "0x18000000": 2})
+
+    def test_a_missing_preflight_read_is_an_error_not_a_go(self):
+        with self.assertRaises(probe_load.ReadError):
+            probe_load.preflight_from_reads([line("0xfc00f004", 0)])
+
+    def test_a_preflight_that_cleared_the_pins_judges_the_reread(self):
+        lines = [
+            line("0xfc00f004", probe_load.TRCMUX_SEL),
+            line("0x18000000", FLASH_FF),
+            "deluge-probe-load: trace pins cleared",
+            line("0xfc00f004", 0),
+            line("0x18000000", FLASH_FF),
+            "deluge-probe-load: preflight refused",
+        ]
+        r = probe_load.preflight_from_reads(lines)
+        self.assertIs(r.action, probe_load.Action.REFUSE)
+        self.assertIn("power-cycle", r.message)
+
+    def test_a_never_held_transcript_reads_only_what_follows_its_marker(self):
+        lines = self.PREFLIGHT_OK + [
+            "deluge-probe-load: the loader never held",
+            line("pc", 0x20090000),
+            line("cpsr", 0x13),
+        ]
+        text = probe_load.diagnose_hold_timeout_from_reads(lines)
+        self.assertIn("TRCMUX_SEL not read", text)
+        self.assertIn("flash at 0x18000000 not read", text)
+        self.assertIn("mailbox not read", text)
+        self.assertNotIn("TRCMUX_SEL clear", text)
+
+    def test_the_failure_names_each_way_a_jlink_load_stops(self):
+        self.assertIn(
+            "preflight reads failed", probe_load.jlink_failure(["Cannot access memory"])
+        )
+        refused = self.PREFLIGHT_OK + [
+            "deluge-probe-load: launch requested",
+            line("refused", 31),
+        ]
+        self.assertIn("CODE 31", probe_load.jlink_failure(refused))
+        never = self.PREFLIGHT_OK + [
+            "deluge-probe-load: launch requested",
+            "deluge-probe-load: the loader never took the launch request",
+        ]
+        self.assertIn(
+            "halted or the loader is not polling", probe_load.jlink_failure(never)
+        )
+        self.assertIn("did not finish", probe_load.jlink_failure(self.PREFLIGHT_OK))
+
+
+class MissingReadTests(unittest.TestCase):
+    def test_a_core_state_not_read_is_said_and_no_mode_is_guessed(self):
+        text = probe_load.diagnose_hold_timeout(
+            None, None, probe_load.TRCMUX_SEL, [FLASH_FF] * 4, probe_load.HOLD_REQUEST
+        )
+        self.assertIn("core state not read", text)
+        self.assertNotIn("0x00000000", text)
+        self.assertNotIn("UND", text)
+        self.assertIn("Probable cause", text)
 
 
 if __name__ == "__main__":
