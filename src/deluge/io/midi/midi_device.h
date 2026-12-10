@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "midi/message.h"
 #include "midi/protocol/expression_input.h"
+#include "midi/protocol/held_notes.h"
 #include "midi/protocol/rpn.h"
 #include "midi/sysex_reassembler.h"
 #include "model/model_stack.h"
@@ -179,6 +180,9 @@ public:
 
 	/// Each input channel's registered-parameter selection (CC 101/100) and data entry.
 	deluge::midi::RpnTracker rpn;
+	/// The notes received on this cable and not yet released: an MPE zone change releases those on the channels it
+	/// moves.
+	deluge::midi::HeldNotes held;
 
 	MIDIInputChannel inputChannels[16];
 

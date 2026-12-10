@@ -482,17 +482,28 @@ void MidiEngine::checkIncomingUsbMidi() {
 
 namespace {
 
+/// Releases the notes @p cable holds on the channels in @p moved, while the zones still route them to the instrument
+/// that took their note-on. The note-offs are this cable's own and go out through no MIDI thru.
+void releaseHeldNotes(MIDICable& cable, uint16_t moved) {
+	for (uint8_t channel = 0; channel < deluge::midi::HeldNotes::kChannels; channel++) {
+		if ((moved >> channel & 1u) == 0) {
+			continue;
+		}
+		cable.held.for_each(channel, [&](uint8_t note) {
+			bool noThru = false;
+			playbackHandler.noteMessageReceived(cable, false, channel, note, kDefaultLiftValue, &noThru);
+		});
+		cable.held.clear(channel);
+	}
+}
+
 /// A registered parameter received on @p cable's input: the protocol state applies it, the app acts on its effects
-/// (the song learns each bend range; an MPE configuration recounts the zones, marks the devices to save and refreshes
-/// the menus).
+/// (the song learns each bend range; an MPE configuration releases the notes on the channels it moves, recounts the
+/// zones, marks the devices to save and refreshes the menus).
 void registeredParameterReceived(MIDICable& cable, const deluge::midi::Rpn& rpn) {
 	deluge::midi::ExpressionInput& input = cable.expressionInput();
-	// phase 4a Task 4 removes this: fix 1. Until then an MPE configuration for a zone that is off is ignored, as
-	// before.
-	if (rpn.number == deluge::midi::kRpnMpeConfiguration
-	    && ((rpn.channel == 0 && !input.zones().is_on(deluge::midi::Zone::Lower))
-	        || (rpn.channel == 15 && !input.zones().is_on(deluge::midi::Zone::Upper)))) {
-		return;
+	if (const uint16_t moved = input.preview(rpn).moved; moved != 0) {
+		releaseHeldNotes(cable, moved);
 	}
 	const deluge::midi::Effects effects = input.apply(rpn);
 	if (effects.bend_ranges.size() == 0 && !effects.configured) {
@@ -509,7 +520,6 @@ void registeredParameterReceived(MIDICable& cable, const deluge::midi::Rpn& rpn)
 	if (effects.configured) {
 		MIDIDeviceManager::recountSmallestMPEZones();
 		MIDIDeviceManager::anyChangesToSave = true;
-		// TODO: we're supposed to also ensure no notes left on by channels no longer in use...
 		deluge::gui::ui::mpeZonesPotentiallyUpdated();
 	}
 }
@@ -557,6 +567,7 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, u
 
 		// All these messages, we should only interpret if there's definitely a song loaded
 		if (currentSong) {
+			cable.held.feed(message);
 			// Learned bindings are matched through the mapping index: bring it up to date with what changed since.
 			deluge::midi::refreshMappingIndex();
 
