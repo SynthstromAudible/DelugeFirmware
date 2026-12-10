@@ -27,7 +27,9 @@
 #include <libdeluge/timed_output.h>
 #include <span>
 
-class MIDICable;
+namespace deluge::midi {
+class Device;
+} // namespace deluge::midi
 class MIDIDrum;
 class MIDIInstrument;
 class MidiFollow;
@@ -41,14 +43,14 @@ struct MIDISource {
 	MIDISource() = default;
 	~MIDISource() = default;
 
-	MIDISource(MIDICable const* cable) : source_(cable) {};
+	MIDISource(deluge::midi::Device const* cable) : source_(cable) {};
 	MIDISource(MIDIInstrument const* instrument) : source_(instrument) {};
 	MIDISource(PlaybackHandler const* handler) : source_(handler) {};
 	MIDISource(MidiFollow const* follow) : source_(follow) {};
 	MIDISource(MIDIDrum const* drum) : source_(drum) {};
 	MIDISource(Sound const* sound) : source_(sound) {};
 
-	MIDISource(MIDICable const& cable) : source_(&cable) {};
+	MIDISource(deluge::midi::Device const& cable) : source_(&cable) {};
 	MIDISource(MIDIInstrument const& instrument) : source_(&instrument) {};
 	MIDISource(MIDIDrum const& drum) : source_(&drum) {};
 	MIDISource(Sound const& sound) : source_(&sound) {};
@@ -77,7 +79,7 @@ public:
 	void checkIncomingUsbMidi();
 	/// Handles one received packet from @p cable: a SysEx chunk goes to the cable's reassembler, anything else is
 	/// received as a message at the packet's stamp.
-	void receivePacket(MIDICable& cable, const DelugeMidiUmp& packet);
+	void receivePacket(deluge::midi::Device& cable, const DelugeMidiUmp& packet);
 
 	void sendMidi(MIDISource source, deluge::midi::Message message, int32_t filter = kMIDIOutputFilterNoMPE,
 	              bool sendUSB = true);
@@ -107,16 +109,16 @@ public:
 	/// @{
 
 	/// @brief @p message to each of @p device's routes that may send.
-	void send(MIDICable& device, deluge::midi::Message message);
+	void send(deluge::midi::Device& device, deluge::midi::Message message);
 	/// @brief The SysEx @p data (framed by `F0` and `F7`) to @p device's first route, under the ID its requests use.
 	///        Shorter than a port takes (DIN 3 bytes, USB 6), unframed, or with no route: not sent.
-	void send_sysex(MIDICable& device, const uint8_t* data, int32_t len);
+	void send_sysex(deluge::midi::Device& device, const uint8_t* data, int32_t len);
 	/// @brief Room in @p device's first route's port, in bytes of serial MIDI; 0 with no route.
-	[[nodiscard]] size_t send_buffer_space(const MIDICable& device) const;
+	[[nodiscard]] size_t send_buffer_space(const deluge::midi::Device& device) const;
 	/// @brief Registered parameter @p number on @p channel set to @p value, as its five control changes.
-	void send_rpn(MIDICable& device, uint8_t channel, uint16_t number, uint8_t value);
+	void send_rpn(deluge::midi::Device& device, uint8_t channel, uint16_t number, uint8_t value);
 	/// @brief The MPE configuration messages for each of @p device's output zones that is on.
-	void announce_output_zones(MIDICable& device);
+	void announce_output_zones(deluge::midi::Device& device);
 	/// @brief Abandons and frees the SysEx senders on @p port: it went away.
 	void forget_port(DelugeMidiPort port);
 	/// @}
@@ -163,13 +165,14 @@ public:
 	/// @param message The message, as it arrived (MIDI thru forwards it unchanged)
 	/// @param timer Timestamp corresponding to this byte reception. Null if the source device doesn't provide timing
 	/// data.
-	void midiMessageReceived(MIDICable& cable, const deluge::midi::Message& message, uint32_t* timer = nullptr);
+	void midiMessageReceived(deluge::midi::Device& cable, const deluge::midi::Message& message,
+	                         uint32_t* timer = nullptr);
 
 	/// Acts on a SysEx message @p cable completed and its protocol routed.
 	///
 	/// @param cable Source cable for the sysex data
 	/// @param received The message, framed by `F0` and `F7`, in the cable's reassembly buffer, and its request
-	void midiSysexReceived(MIDICable& cable, const deluge::midi::ReceivedSysex& received);
+	void midiSysexReceived(deluge::midi::Device& cable, const deluge::midi::ReceivedSysex& received);
 
 private:
 	using EventStackStorage = std::array<MIDISource, 16>;

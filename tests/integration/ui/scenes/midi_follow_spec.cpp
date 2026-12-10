@@ -76,7 +76,7 @@ constexpr uint8_t kChannel = 0;
 /// A CC value that is knob position 36.
 constexpr uint8_t kValue = 100;
 
-MIDICable& din() {
+deluge::midi::Device& din() {
 	return MIDIDeviceManager::dinMIDIPorts;
 }
 

@@ -174,16 +174,17 @@ Bytes identity_reply() {
 const Bytes kIdentityRequest{0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7};
 
 /// Clears MIDI thru everywhere, then turns it on for @p source alone (none when null).
-void thru_only(MIDICable* source) {
-	MIDICable* cables[] = {&MIDIDeviceManager::dinMIDIPorts, &MIDIDeviceManager::upstreamUSBMIDICable1,
-	                       &MIDIDeviceManager::upstreamUSBMIDICable2, &MIDIDeviceManager::upstreamUSBMIDICable3};
-	for (MIDICable* c : cables) {
-		c->midi_thru = c == source;
+void thru_only(deluge::midi::Device* source) {
+	deluge::midi::Device* cables[] = {&MIDIDeviceManager::dinMIDIPorts, &MIDIDeviceManager::upstreamUSBMIDICable1,
+	                                  &MIDIDeviceManager::upstreamUSBMIDICable2,
+	                                  &MIDIDeviceManager::upstreamUSBMIDICable3};
+	for (deluge::midi::Device* c : cables) {
+		c->settings().thru = c == source;
 	}
 }
 
 /// Starts a leg from silence, with nothing queued in or out.
-void fresh(MIDICable* thru_source) {
+void fresh(deluge::midi::Device* thru_source) {
 	deluge_host_usb_midi_attach(true);
 	(void)take_din();
 	(void)take_usb();
@@ -414,18 +415,18 @@ void leg_detach() {
 // messages change nothing; with it on, start follows the external clock and stop ends it.
 void leg_clock_receive() {
 	fresh(nullptr);
-	MIDICable& din = MIDIDeviceManager::dinMIDIPorts;
-	const bool saved = din.receiveClock;
+	deluge::midi::Device& din = MIDIDeviceManager::dinMIDIPorts;
+	const bool saved = din.settings().receive_clock;
 	const Bytes start_and_ticks{0xFA, 0xF8, 0xF8};
-	din.receiveClock = false;
+	din.settings().receive_clock = false;
 	din_in(start_and_ticks);
 	const bool ignored = playbackHandler.isExternalClockActive();
-	din.receiveClock = true;
+	din.settings().receive_clock = true;
 	din_in(start_and_ticks);
 	const bool following = playbackHandler.isExternalClockActive();
 	din_in({0xFC});
 	const bool stopped = playbackHandler.isExternalClockActive();
-	din.receiveClock = saved;
+	din.settings().receive_clock = saved;
 	if (playbackHandler.playbackState != 0) {
 		playbackHandler.endPlayback();
 	}
@@ -444,18 +445,18 @@ Bytes le32(int32_t value) {
 // `F2 10 01` is MIDI beat 0x10 | 0x01 << 7 = 144, its LSB first: six ticks a beat, scaled by the song's magnitude.
 void leg_clock_song_position() {
 	fresh(nullptr);
-	MIDICable& din = MIDIDeviceManager::dinMIDIPorts;
-	const bool saved = din.receiveClock;
+	deluge::midi::Device& din = MIDIDeviceManager::dinMIDIPorts;
+	const bool saved = din.settings().receive_clock;
 	constexpr int32_t kUnset = -1;
 	const Bytes song_position{0xF2, 0x10, 0x01};
-	din.receiveClock = false;
+	din.settings().receive_clock = false;
 	playbackHandler.posToNextContinuePlaybackFrom = kUnset;
 	din_in(song_position);
 	const int32_t ignored = playbackHandler.posToNextContinuePlaybackFrom;
-	din.receiveClock = true;
+	din.settings().receive_clock = true;
 	din_in(song_position);
 	const int32_t kept = playbackHandler.posToNextContinuePlaybackFrom;
-	din.receiveClock = saved;
+	din.settings().receive_clock = saved;
 	const int32_t magnitude = currentSong->project.transport.inside_world_tick_magnitude;
 	const uint32_t ticks = 144 * 6;
 	const auto want = static_cast<int32_t>(magnitude >= 0 ? ticks << magnitude : ticks >> -magnitude);
@@ -491,16 +492,16 @@ void leg_sysex_id() {
 	din_in({0xF0, 0x00, 0x21, 0x7B, 0x01, 0x00, 0x2B, 0xF7});
 	(void)take_din();
 	(void)take_usb();
-	MIDIDeviceManager::upstreamUSBMIDICable1.sendSysex(kDisplayFrame.data(),
-	                                                   static_cast<int32_t>(kDisplayFrame.size()));
+	midiEngine.send_sysex(MIDIDeviceManager::upstreamUSBMIDICable1, kDisplayFrame.data(),
+	                      static_cast<int32_t>(kDisplayFrame.size()));
 	check("SYSEX-ID-LATER-7D", sysex_bytes(take_usb_cable0()), {0xF0, 0x7D, 0x02, 0x40, 0x00, 0xF7});
 
 	usb_sysex_in({0xF0, 0x00, 0x21, 0x7B, 0x01, 0x00, 0x2A, 0xF7});
 	din_in({0xF0, 0x7D, 0x00, 0x2B, 0xF7});
 	(void)take_din();
 	(void)take_usb();
-	MIDIDeviceManager::upstreamUSBMIDICable1.sendSysex(kDisplayFrame.data(),
-	                                                   static_cast<int32_t>(kDisplayFrame.size()));
+	midiEngine.send_sysex(MIDIDeviceManager::upstreamUSBMIDICable1, kDisplayFrame.data(),
+	                      static_cast<int32_t>(kDisplayFrame.size()));
 	check("SYSEX-ID-LATER-DELUGE", sysex_bytes(take_usb_cable0()), kDisplayFrame);
 
 	din_in({0xF0, 0x7D, 0x00, 0x2C, 0xF7});

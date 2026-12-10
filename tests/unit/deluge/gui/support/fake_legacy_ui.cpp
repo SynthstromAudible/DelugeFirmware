@@ -278,22 +278,22 @@ void UI::displayOrLanguageChanged() {
 
 // The MIDI-learn offers' base answers are the song view's learn (`gui/ui/ui.cpp`), and there is no `View` here: they
 // record the offer and use nothing.
-bool UI::noteOnReceivedForMidiLearn(MIDICable&, int32_t, int32_t, int32_t) {
+bool UI::noteOnReceivedForMidiLearn(deluge::midi::Device&, int32_t, int32_t, int32_t) {
 	fakelegacyui::base_learn_offers++;
 	return false;
 }
 
-bool UI::pcReceivedForMidiLearn(MIDICable&, int32_t, int32_t) {
+bool UI::pcReceivedForMidiLearn(deluge::midi::Device&, int32_t, int32_t) {
 	fakelegacyui::base_learn_offers++;
 	return false;
 }
 
-bool UI::ccReceivedForMidiLearn(MIDICable&, int32_t, int32_t, int32_t) {
+bool UI::ccReceivedForMidiLearn(deluge::midi::Device&, int32_t, int32_t, int32_t) {
 	fakelegacyui::base_learn_offers++;
 	return false;
 }
 
-bool UI::pitchBendReceivedForMidiLearn(MIDICable&, int32_t, uint8_t, uint8_t) {
+bool UI::pitchBendReceivedForMidiLearn(deluge::midi::Device&, int32_t, uint8_t, uint8_t) {
 	fakelegacyui::base_learn_offers++;
 	return false;
 }

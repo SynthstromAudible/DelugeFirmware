@@ -12,19 +12,19 @@
 namespace deluge::midi {
 namespace {
 
-std::vector<::MIDICable*> cables; ///< The cables named, in the order they were.
+std::vector<deluge::midi::Device*> cables; ///< The cables named, in the order they were.
 
 } // namespace
 
-DeviceId id_of(const ::MIDICable& cable) {
+DeviceId id_of(const deluge::midi::Device& cable) {
 	if (const auto at = std::ranges::find(cables, &cable); at != cables.end()) {
 		return DeviceId{static_cast<uint32_t>(kFirstHosted.value + (at - cables.begin()))};
 	}
-	cables.push_back(const_cast<::MIDICable*>(&cable));
+	cables.push_back(const_cast<deluge::midi::Device*>(&cable));
 	return DeviceId{static_cast<uint32_t>(kFirstHosted.value + cables.size() - 1)};
 }
 
-::MIDICable* cable_of(DeviceId id) {
+deluge::midi::Device* cable_of(DeviceId id) {
 	if (id.value < kFirstHosted.value || id.value - kFirstHosted.value >= cables.size()) {
 		return nullptr;
 	}

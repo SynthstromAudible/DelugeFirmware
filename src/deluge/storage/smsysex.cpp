@@ -167,11 +167,11 @@ uint8_t wireAttribFromFlags(const DelugeDirEntry& entry) {
 const int MaxSysExLength = 1024;
 
 struct SysExDataEntry {
-	MIDICable& cable;
+	deluge::midi::Device& cable;
 	int32_t len;
 	uint8_t data[sysexBufferMax]{};
 
-	SysExDataEntry(MIDICable& forCable, int32_t newLen) : cable{forCable}, len{newLen} {}
+	SysExDataEntry(deluge::midi::Device& forCable, int32_t newLen) : cable{forCable}, len{newLen} {}
 };
 
 deluge::deque<SysExDataEntry> SysExQ;
@@ -245,12 +245,12 @@ void smSysex::startReply(JsonSerializer& writer, JsonDeserializer& reader) {
 	writer.writeBlock(reply_hdr, sizeof(reply_hdr));
 }
 
-void smSysex::sendMsg(MIDICable& cable, JsonSerializer& writer) {
+void smSysex::sendMsg(deluge::midi::Device& cable, JsonSerializer& writer) {
 	writer.writeByte(0xF7);
 
 	char* bitz = writer.getBufferPtr();
 	int32_t bw = writer.bytesWritten();
-	cable.sendSysex((const uint8_t*)bitz, bw);
+	midiEngine.send_sysex(cable, (const uint8_t*)bitz, bw);
 };
 
 /// Start the card work an open needs: a size for a read, an empty file for a write.
@@ -302,7 +302,7 @@ FsWireStatus smSysex::closeFIL(FILdata* fp) {
 	return toWireStatus(status);
 }
 
-bool smSysex::openFile(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::openFile(deluge::midi::Device& cable, JsonDeserializer& reader) {
 	char const* tagName;
 	std::string path;
 	bool forWrite = false;
@@ -360,7 +360,7 @@ bool smSysex::openFile(MIDICable& cable, JsonDeserializer& reader) {
 	return true;
 }
 
-bool smSysex::closeFile(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::closeFile(deluge::midi::Device& cable, JsonDeserializer& reader) {
 	int32_t fid = 0;
 	char const* tagName;
 	reader.match('{');
@@ -387,7 +387,7 @@ bool smSysex::closeFile(MIDICable& cable, JsonDeserializer& reader) {
 	return true; // nothing to wait for: closing releases no handle
 }
 
-bool smSysex::deleteFile(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::deleteFile(deluge::midi::Device& cable, JsonDeserializer& reader) {
 	char const* tagName;
 	std::string path;
 	reader.match('{');
@@ -425,7 +425,7 @@ bool smSysex::deleteFile(MIDICable& cable, JsonDeserializer& reader) {
 	return true;
 }
 
-bool smSysex::createDirectory(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::createDirectory(deluge::midi::Device& cable, JsonDeserializer& reader) {
 	char const* tagName;
 	std::string path;
 	uint32_t date = 0;
@@ -483,7 +483,7 @@ bool smSysex::createDirectory(MIDICable& cable, JsonDeserializer& reader) {
 	return true;
 }
 
-bool smSysex::rename(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::rename(deluge::midi::Device& cable, JsonDeserializer& reader) {
 	char const* tagName;
 	std::string fromName;
 	std::string toName;
@@ -530,7 +530,7 @@ bool smSysex::rename(MIDICable& cable, JsonDeserializer& reader) {
 }
 
 // Returns a block of directory entries as a Json array.
-bool smSysex::getDirEntries(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::getDirEntries(deluge::midi::Device& cable, JsonDeserializer& reader) {
 	std::string path;
 	path = "/";
 	uint32_t lineOffset = 0;
@@ -668,7 +668,7 @@ std::optional<deluge::io::Directory> smSysex::openDirectoryForSysex(const char* 
 	}
 }
 
-bool smSysex::readBlock(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::readBlock(deluge::midi::Device& cable, JsonDeserializer& reader) {
 	char const* tagName;
 	uint32_t addr = 0;
 	uint32_t size = blockBufferMax;
@@ -779,7 +779,7 @@ bool smSysex::readBlock(MIDICable& cable, JsonDeserializer& reader) {
 	return true;
 }
 
-bool smSysex::writeBlock(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::writeBlock(deluge::midi::Device& cable, JsonDeserializer& reader) {
 	char const* tagName;
 	uint32_t fileId = 0;
 	uint32_t addr = 0;
@@ -859,7 +859,7 @@ bool smSysex::writeBlock(MIDICable& cable, JsonDeserializer& reader) {
 	return true;
 }
 
-bool smSysex::updateTime(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::updateTime(deluge::midi::Device& cable, JsonDeserializer& reader) {
 	char const* tagName;
 	uint32_t date = 0;
 	uint32_t time = 0;
@@ -909,7 +909,7 @@ bool smSysex::updateTime(MIDICable& cable, JsonDeserializer& reader) {
 }
 
 // A session ID or sid is a number used by clients to keep track of which messages belong to who.
-void smSysex::assignSession(MIDICable& cable, JsonDeserializer& reader) {
+void smSysex::assignSession(deluge::midi::Device& cable, JsonDeserializer& reader) {
 	char const* tagName;
 	std::string tag;
 	reader.match('{');
@@ -949,7 +949,7 @@ void smSysex::assignSession(MIDICable& cable, JsonDeserializer& reader) {
 	sendMsg(cable, jWriter);
 }
 
-void smSysex::doPing(MIDICable& cable, JsonDeserializer& reader) {
+void smSysex::doPing(deluge::midi::Device& cable, JsonDeserializer& reader) {
 	startReply(jWriter, reader);
 	jWriter.writeOpeningTag("^ping", false, true);
 	jWriter.closeTag(true);
@@ -965,7 +965,7 @@ uint32_t smSysex::decodeDataFromReader(JsonDeserializer& reader, uint8_t* dest, 
 	return amount;
 }
 
-void smSysex::sysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
+void smSysex::sysexReceived(deluge::midi::Device& cable, uint8_t* data, int32_t len) {
 	if (len < 3) {
 		return;
 	}
@@ -1168,7 +1168,7 @@ bool smSysex::performFileCopy(const FileOpParams& params, FsWireStatus* outCode)
 	return true;
 }
 
-bool smSysex::copyFile(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::copyFile(deluge::midi::Device& cable, JsonDeserializer& reader) {
 	FileOpParams params;
 
 	if (!parseFileOpParams(reader, params)) {
@@ -1190,7 +1190,7 @@ bool smSysex::copyFile(MIDICable& cable, JsonDeserializer& reader) {
 	return true;
 }
 
-bool smSysex::moveFile(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::moveFile(deluge::midi::Device& cable, JsonDeserializer& reader) {
 	FileOpParams params;
 
 	if (!parseFileOpParams(reader, params)) {

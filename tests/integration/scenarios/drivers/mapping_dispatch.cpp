@@ -63,7 +63,6 @@
 ///     deletes never (self-checking)
 
 #include "definitions_cxx.hpp"
-#include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
@@ -378,7 +377,7 @@ bool playing(Song& song, const Output* output) {
 }
 
 /// The oracle: today's scan of sections and session clips (PlaybackHandler::offerNoteToLearnedThings).
-std::vector<Hit> engineCommands(Song& song, MIDICable& cable, int32_t channel, int32_t note) {
+std::vector<Hit> engineCommands(Song& song, deluge::midi::Device& cable, int32_t channel, int32_t note) {
 	std::vector<Hit> hits;
 	for (int32_t s = 0; s < kMaxNumSections; s++) {
 		if (deluge::bridge::matches(deluge::bridge::sectionCommand(song.project.mappings, s), cable, channel, note)) {
@@ -397,7 +396,8 @@ std::vector<Hit> engineCommands(Song& song, MIDICable& cable, int32_t channel, i
 
 /// The oracle: each of one owner's learned knobs, in the table's order for the owner, that the message triggers. A
 /// hibernating owner is never offered MIDI.
-std::vector<Hit> tableKnobs(Song& song, ControlsAddress owner, MIDICable& cable, int32_t channel, int32_t cc) {
+std::vector<Hit> tableKnobs(Song& song, ControlsAddress owner, deluge::midi::Device& cable, int32_t channel,
+                            int32_t cc) {
 	std::vector<Hit> hits;
 	if (!deluge::bridge::effectsOwnerAt(song, owner)) {
 		return hits;
@@ -427,7 +427,7 @@ std::vector<Hit> tableKnobs(Song& song, ControlsAddress owner, MIDICable& cable,
 
 /// The oracle: today's scan of a kit's rows after its own input (Kit::offerReceivedNote): a row's input, or failing
 /// that its mute. A hibernating kit is never offered MIDI.
-std::vector<Hit> engineLanes(Song& song, uint32_t kitId, MIDICable& cable, int32_t channel, int32_t note) {
+std::vector<Hit> engineLanes(Song& song, uint32_t kitId, deluge::midi::Device& cable, int32_t channel, int32_t note) {
 	std::vector<Hit> hits;
 	Kit* kit = nullptr;
 	for (Output* o = song.live.media.first_output; o != nullptr; o = o->next) {
@@ -596,7 +596,7 @@ bool learn(Song& song, const Mapping& mapping) {
 }
 
 /// The index's command hits for a note.
-std::vector<Hit> commandHits(MIDICable& cable, int32_t channel, int32_t note) {
+std::vector<Hit> commandHits(deluge::midi::Device& cable, int32_t channel, int32_t note) {
 	std::vector<Hit> hits;
 	deluge::midi::mappingIndex().forEachCommand(cable, channel, note,
 	                                            [&](const deluge::midi::IndexedEntry& e) { hits.push_back(hitOf(e)); });
@@ -604,7 +604,7 @@ std::vector<Hit> commandHits(MIDICable& cable, int32_t channel, int32_t note) {
 }
 
 /// The index's hits among kit @p kit's rows for a note.
-std::vector<Hit> laneHits(uint32_t kit, MIDICable& cable, int32_t channel, int32_t note) {
+std::vector<Hit> laneHits(uint32_t kit, deluge::midi::Device& cable, int32_t channel, int32_t note) {
 	std::vector<Hit> hits;
 	deluge::midi::mappingIndex().forEachLaneMatch(
 	    kit, cable, channel, note, [&](const deluge::midi::IndexedEntry& e) { hits.push_back(hitOf(e)); });
@@ -612,7 +612,7 @@ std::vector<Hit> laneHits(uint32_t kit, MIDICable& cable, int32_t channel, int32
 }
 
 /// The index's hits among @p owner's learned knobs for a CC.
-std::vector<Hit> knobHits(const ControlsAddress& owner, MIDICable& cable, int32_t channel, int32_t cc) {
+std::vector<Hit> knobHits(const ControlsAddress& owner, deluge::midi::Device& cable, int32_t channel, int32_t cc) {
 	std::vector<Hit> hits;
 	deluge::midi::mappingIndex().forEachKnob(owner, cable, channel, cc,
 	                                         [&](const deluge::midi::IndexedEntry& e) { hits.push_back(hitOf(e)); });
@@ -643,7 +643,7 @@ struct Stage {
 	Song& song;
 	Kit& kit;
 	Instrument& synth;
-	std::array<MIDICable*, 2> cables;
+	std::array<deluge::midi::Device*, 2> cables;
 };
 
 /// A binding to a device plugged in after it was learned starts matching once the device is plugged in, and unplugging
@@ -670,7 +670,7 @@ std::string lateDeviceLeg(Stage& s) {
 	refresh(what);
 	// Nothing that can send plays a binding to a device not plugged in.
 	auto silentElsewhere = [&](const char* when) {
-		for (MIDICable* cable : s.cables) {
+		for (deluge::midi::Device* cable : s.cables) {
 			const char* name = cable == s.cables[0] ? "DIN" : "upstream USB";
 			if (hitOn(commandHits(*cable, 4, 60), section.target)) {
 				return std::string{when} + ": " + name + " launches a section learned from a late device";
@@ -691,11 +691,11 @@ std::string lateDeviceLeg(Stage& s) {
 	kLate.plugIn();
 	kLateToSection.plugIn();
 	refresh(what);
-	MIDICable* plugged = deluge::bridge::find_cable(kLate.ref());
-	MIDICable* pluggedToSection = deluge::bridge::find_cable(kLateToSection.ref());
+	deluge::midi::Device* plugged = deluge::bridge::find_cable(kLate.ref());
+	deluge::midi::Device* pluggedToSection = deluge::bridge::find_cable(kLateToSection.ref());
 	if (what.empty()
-	    && (plugged == nullptr || plugged->connectionFlags == 0 || pluggedToSection == nullptr
-	        || pluggedToSection->connectionFlags == 0)) {
+	    && (plugged == nullptr || plugged->connection().slots == 0 || pluggedToSection == nullptr
+	        || pluggedToSection->connection().slots == 0)) {
 		what = "a plugged-in device has no connected cable";
 	}
 	auto playsFromLate = [&](const char* when) {
@@ -720,7 +720,7 @@ std::string lateDeviceLeg(Stage& s) {
 	kLate.unplug();
 	kLateToSection.unplug();
 	refresh(what);
-	if (what.empty() && (plugged->connectionFlags != 0 || pluggedToSection->connectionFlags != 0)) {
+	if (what.empty() && (plugged->connection().slots != 0 || pluggedToSection->connection().slots != 0)) {
 		what = "an unplugged device's cable is still connected";
 	}
 	if (what.empty()) {
@@ -772,19 +772,19 @@ std::string hosted_send_policy_leg(Stage& /*s*/) {
 /// 1-byte message with the data bytes a DIN parser left in its buffer, an undefined system byte, and a clock. The
 /// output trace records each, the system ones with their function in the channel field.
 std::string thru_forwards_what_arrived_leg(Stage& /*s*/) {
-	MIDICable& din = MIDIDeviceManager::dinMIDIPorts;
-	const bool thru = din.midi_thru;
-	const bool receive_clock = din.receiveClock;
-	din.midi_thru = true;
-	din.receiveClock = false;
+	deluge::midi::Device& din = MIDIDeviceManager::dinMIDIPorts;
+	const bool thru = din.settings().thru;
+	const bool receive_clock = din.settings().receive_clock;
+	din.settings().thru = true;
+	din.settings().receive_clock = false;
 	deluge::output_trace::midi.reset();
 	midiEngine.midiMessageReceived(din, Message::note_on(15, 60, 0));
 	midiEngine.midiMessageReceived(din, Message::from_status(0xF6, 0x12, 0x34));
 	midiEngine.midiMessageReceived(din, Message::from_status(0xF9, 0, 0));
 	midiEngine.midiMessageReceived(din, Message::clock());
 	const deluge::output_trace::Digest sent = deluge::output_trace::midi;
-	din.midi_thru = thru;
-	din.receiveClock = receive_clock;
+	din.settings().thru = thru;
+	din.settings().receive_clock = receive_clock;
 
 	deluge::output_trace::Digest expected;
 	for (const uint32_t word : {0x003C0F09u, 0x3412060Fu, 0x0000090Fu, 0x0000080Fu}) {
@@ -817,11 +817,11 @@ std::string anyDeviceLeg(Stage& s) {
 	std::string what;
 	kLate.plugIn();
 	refresh(what);
-	MIDICable* plugged = deluge::bridge::find_cable(kLate.ref());
+	deluge::midi::Device* plugged = deluge::bridge::find_cable(kLate.ref());
 	if (what.empty() && plugged == nullptr) {
 		what = "the plugged-in device has no cable";
 	}
-	for (MIDICable* cable : {s.cables[0], s.cables[1], plugged}) {
+	for (deluge::midi::Device* cable : {s.cables[0], s.cables[1], plugged}) {
 		if (!what.empty()) {
 			break;
 		}
@@ -862,7 +862,7 @@ std::string hibernationLeg(Stage& s) {
 	if (!learn(s.song, rowInput) || !learn(s.song, knob)) {
 		return "a learn was refused";
 	}
-	MIDICable& din = *s.cables[0];
+	deluge::midi::Device& din = *s.cables[0];
 	std::string what;
 	auto matches = [&](bool expected, const char* when) {
 		refresh(what);
@@ -1040,8 +1040,8 @@ std::string cloneLeg(Stage& s) {
 	    && !std::ranges::equal(after, std::vector<Mapping>{expected.entries().begin(), expected.entries().end()})) {
 		what = "after the refresh the table is not what a clone on the app loop makes";
 	}
-	MIDICable* made = deluge::bridge::find_cable(unknown);
-	if (what.empty() && (made == nullptr || made->connectionFlags != 0)) {
+	deluge::midi::Device* made = deluge::bridge::find_cable(unknown);
+	if (what.empty() && (made == nullptr || made->connection().slots != 0)) {
 		what = "the refresh made no unconnected entry for the device";
 	}
 	if (what.empty() && made != nullptr
@@ -1271,7 +1271,7 @@ std::string songSwapLeg(Stage& s) {
 // ---- The dispatch: what a learned binding does when its message arrives ----
 
 /// Send a message in through the app's MIDI input, as one arriving on @p cable is.
-void send(MIDICable& cable, const Message& message) {
+void send(deluge::midi::Device& cable, const Message& message) {
 	midiEngine.midiMessageReceived(cable, message);
 }
 
@@ -1773,7 +1773,7 @@ std::string sessionChangesMidLoopLeg(Stage& s) {
 }
 
 /// Run the legs on @p f's song, each from an empty table; their failures, printed to @p io.
-int32_t runLegs(const Fixture& f, std::array<MIDICable*, 2> cables, deluge::scenarios::driver::Io io) {
+int32_t runLegs(const Fixture& f, std::array<deluge::midi::Device*, 2> cables, deluge::scenarios::driver::Io io) {
 	Song& song = *f.song;
 	Kit* kit = nullptr;
 	Instrument* synth = nullptr;
@@ -1901,10 +1901,11 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 	    song.live.clips.session_clips.size(), song.live.clips.arrangement_only_clips.size(), f.outputIds.size(),
 	    f.kitIds.size(), f.drumIds.size(), f.owners.size());
 
-	std::array<MIDICable*, 2> cables{&MIDIDeviceManager::dinMIDIPorts, &MIDIDeviceManager::upstreamUSBMIDICable1};
+	std::array<deluge::midi::Device*, 2> cables{&MIDIDeviceManager::dinMIDIPorts,
+	                                            &MIDIDeviceManager::upstreamUSBMIDICable1};
 	const bool differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
-	std::array<deluge::midi::ExpressionInput, 2> ports{cables[0]->protocol.expression(deluge::midi::Direction::In),
-	                                                   cables[1]->protocol.expression(deluge::midi::Direction::In)};
+	std::array<deluge::midi::ExpressionInput, 2> ports{cables[0]->group().expression(deluge::midi::Direction::In),
+	                                                   cables[1]->group().expression(deluge::midi::Direction::In)};
 
 	std::mt19937 rng{kSeed};
 	int32_t cases = 0;
@@ -1931,7 +1932,7 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 			if (!entry.source.device) {
 				seen["any-device"]++;
 			}
-			else if (MIDICable* named = deluge::bridge::find_cable(*entry.source.device); named == nullptr) {
+			else if (deluge::midi::Device* named = deluge::bridge::find_cable(*entry.source.device); named == nullptr) {
 				seen["absent-device"]++;
 			}
 			else if (named != cables[0] && named != cables[1]) {
@@ -1947,13 +1948,13 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 		const deluge::midi::MappingIndex& index = deluge::midi::mappingIndex();
 		for (int32_t m = 0; m < kMessagesPerTable; m++) {
 			MIDIDeviceManager::differentiatingInputsByDevice = rng() % 2 != 0;
-			randomZones(rng, cables[0]->protocol.expression(deluge::midi::Direction::In));
-			randomZones(rng, cables[1]->protocol.expression(deluge::midi::Direction::In));
-			MIDICable& cable = *cables[rng() % 2];
+			randomZones(rng, cables[0]->group().expression(deluge::midi::Direction::In));
+			randomZones(rng, cables[1]->group().expression(deluge::midi::Direction::In));
+			deluge::midi::Device& cable = *cables[rng() % 2];
 			constexpr std::array<int32_t, 7> kChannels{0, 1, 2, 3, 13, 14, 15};
 			const int32_t channel = kChannels[rng() % kChannels.size()];
 			const int32_t number = rng() % 8 == 0 ? 128 : static_cast<int32_t>(rng() % 4);
-			deluge::midi::ExpressionInput& port = cable.protocol.expression(deluge::midi::Direction::In);
+			deluge::midi::ExpressionInput& port = cable.group().expression(deluge::midi::Direction::In);
 			// A note offers its channel, a CC its channel or zone as a CC, a program change its channel as one.
 			const std::array<int32_t, 3> encoded{channel, ::channelOrZone(port.zones(), channel) + IS_A_CC,
 			                                     channel + IS_A_PC};
@@ -1999,8 +2000,8 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 	}
 
 	MIDIDeviceManager::differentiatingInputsByDevice = differentiating;
-	cables[0]->protocol.expression(deluge::midi::Direction::In) = ports[0];
-	cables[1]->protocol.expression(deluge::midi::Direction::In) = ports[1];
+	cables[0]->group().expression(deluge::midi::Direction::In) = ports[0];
+	cables[1]->group().expression(deluge::midi::Direction::In) = ports[1];
 	const int32_t legFailures = runLegs(f, cables, io);
 	deluge::midi::mappingIndex().clear();
 

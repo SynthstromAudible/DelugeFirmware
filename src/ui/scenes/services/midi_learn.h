@@ -117,11 +117,11 @@
 ///     `unported_calls(UnportedCall::ClearMonoExpression)` rather than silently dropped, following
 ///     `GlobalControls::song_opens`' counters: the counter exists so a spec can prove the arm reached the point
 ///     legacy makes the call at, which is the only part of it this layer can assert.
-///   * **`iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_MIDI_LEARN)`**
+///   * **`iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_MIDI_LEARN)`**
 ///     (`View::endMidiLearnPressSession`'s tail). Counted the same way
-///     (`UnportedCall::SpecificDeviceHook`) -- it is a `io/midi/cable_types/usb_hosted.h` walk
-///     over the hosted-device list whose only in-tree implementation is `MIDICableUSBHosted::hookOnMIDILearn`
-///     (`origin/main:src/deluge/io/midi/cable_types/usb_hosted.h`), and nothing in this layer's model reach can observe
+///     (`UnportedCall::SpecificDeviceHook`) -- it is a walk over the hosted-device list whose only in-tree
+///     implementation is `lumi_keys::on_midi_learn` (`io/midi/device_specific/midi_device_lumi_keys.h`; on
+///     `origin/main`, `MIDICableUSBHosted::hookOnMIDILearn`), and nothing in this layer's model reach can observe
 ///     whether it ran.
 ///   * **`playbackHandler.setLedStates()`** (`View::endMIDILearn`, `View::endMidiLearnPressSession`). Not a gap: in a
 ///   declarative

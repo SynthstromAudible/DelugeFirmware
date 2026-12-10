@@ -2965,7 +2965,7 @@ void PlaybackHandler::tapTempoButtonPress(bool useNormalTapTempoBehaviour) {
 }
 
 // Returns whether the message has been used up by a command
-bool PlaybackHandler::tryGlobalMIDICommands(MIDICable& cable, int32_t channel, int32_t note) {
+bool PlaybackHandler::tryGlobalMIDICommands(deluge::midi::Device& cable, int32_t channel, int32_t note) {
 
 	bool foundAnything = false;
 
@@ -3055,7 +3055,7 @@ void PlaybackHandler::tryLoopCommand(GlobalMIDICommand command) {
 }
 
 // Returns whether the message has been used up by a note-off command
-bool PlaybackHandler::tryGlobalMIDICommandsOff(MIDICable& cable, int32_t channel, int32_t note) {
+bool PlaybackHandler::tryGlobalMIDICommandsOff(deluge::midi::Device& cable, int32_t channel, int32_t note) {
 
 	bool foundAnything = false;
 
@@ -3080,7 +3080,7 @@ bool PlaybackHandler::tryGlobalMIDICommandsOff(MIDICable& cable, int32_t channel
 	return foundAnything;
 }
 
-void PlaybackHandler::programChangeReceived(MIDICable& cable, int32_t channel, int32_t program) {
+void PlaybackHandler::programChangeReceived(deluge::midi::Device& cable, int32_t channel, int32_t program) {
 	// The current UI may take it for MIDI learn
 	if (getCurrentUI()->pcReceivedForMidiLearn(cable, channel, program)) {
 		return;
@@ -3088,7 +3088,7 @@ void PlaybackHandler::programChangeReceived(MIDICable& cable, int32_t channel, i
 	// we build ontop of the CC hack
 	offerNoteToLearnedThings(cable, true, channel + IS_A_PC, program);
 }
-bool PlaybackHandler::offerNoteToLearnedThings(MIDICable& cable, bool on, int32_t channel, int32_t note) {
+bool PlaybackHandler::offerNoteToLearnedThings(deluge::midi::Device& cable, bool on, int32_t channel, int32_t note) {
 
 	// Otherwise, enact the relevant MIDI command, if it can be found
 
@@ -3145,12 +3145,12 @@ bool PlaybackHandler::offerNoteToLearnedThings(MIDICable& cable, bool on, int32_
 	return foundAnything;
 }
 
-void PlaybackHandler::noteMessageReceived(MIDICable& cable, bool on, int32_t channel, int32_t note, int32_t velocity,
-                                          bool* doingMidiThru) {
+void PlaybackHandler::noteMessageReceived(deluge::midi::Device& cable, bool on, int32_t channel, int32_t note,
+                                          int32_t velocity, bool* doingMidiThru) {
 	// The current UI may take a note-on for MIDI learn. Note-offs always pass through, so a note held when learn
 	// began cannot stick.
 	if (on) {
-		int32_t channelOrZone = ::channelOrZone(cable.protocol.zones(deluge::midi::Direction::In), channel);
+		int32_t channelOrZone = ::channelOrZone(cable.group().zones(deluge::midi::Direction::In), channel);
 		if (getCurrentUI()->noteOnReceivedForMidiLearn(cable, channelOrZone, note, velocity)) {
 			return;
 		}
@@ -3268,13 +3268,13 @@ void PlaybackHandler::switchToSession() {
 
 bool dealingWithReceivedMIDIPitchBendRightNow = false;
 
-void PlaybackHandler::pitchBendReceived(MIDICable& cable, uint8_t channel, uint8_t data1, uint8_t data2,
+void PlaybackHandler::pitchBendReceived(deluge::midi::Device& cable, uint8_t channel, uint8_t data1, uint8_t data2,
                                         bool* doingMidiThru) {
 
-	bool isMPE = cable.protocol.zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel));
+	bool isMPE = cable.group().zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel));
 
 	if (isMPE) {
-		cable.protocol.set_expression_value(
+		cable.group().set_expression_value(
 		    channel, 0, static_cast<int16_t>((((uint32_t)data1 | ((uint32_t)data2 << 7)) - 8192) << 2));
 	}
 	// The current UI may take it for MIDI learn
@@ -3310,16 +3310,16 @@ void PlaybackHandler::pitchBendReceived(MIDICable& cable, uint8_t channel, uint8
 	dealingWithReceivedMIDIPitchBendRightNow = false;
 }
 
-void PlaybackHandler::midiCCReceived(MIDICable& cable, uint8_t channel, uint8_t ccNumber, uint8_t value,
+void PlaybackHandler::midiCCReceived(deluge::midi::Device& cable, uint8_t channel, uint8_t ccNumber, uint8_t value,
                                      bool* doingMidiThru) {
 	// true only if it's an MPE member channel, and therefore only used for per note expression
-	bool isMPE = cable.protocol.zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel));
+	bool isMPE = cable.group().zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel));
 
 	if (isMPE) {
-		cable.protocol.set_expression_value(channel, 1, static_cast<int16_t>((value - 64) << 9));
+		cable.group().set_expression_value(channel, 1, static_cast<int16_t>((value - 64) << 9));
 	}
 	else {
-		int32_t channelOrZone = ::channelOrZone(cable.protocol.zones(deluge::midi::Direction::In), channel);
+		int32_t channelOrZone = ::channelOrZone(cable.group().zones(deluge::midi::Direction::In), channel);
 		// The current UI may take it for MIDI learn; a learned CC must not also trigger what it was learned to
 		if (getCurrentUI()->ccReceivedForMidiLearn(cable, channelOrZone, ccNumber, value)) {
 			return;
@@ -3359,14 +3359,14 @@ void PlaybackHandler::midiCCReceived(MIDICable& cable, uint8_t channel, uint8_t 
 
 // noteCode -1 means channel-wide, including for MPE input (which then means it could still then just apply to one
 // note).
-void PlaybackHandler::aftertouchReceived(MIDICable& cable, int32_t channel, int32_t value, int32_t noteCode,
+void PlaybackHandler::aftertouchReceived(deluge::midi::Device& cable, int32_t channel, int32_t value, int32_t noteCode,
                                          bool* doingMidiThru) {
 
 	bool isMPE =
-	    (noteCode == -1 && cable.protocol.zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel)));
+	    (noteCode == -1 && cable.group().zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel)));
 
 	if (isMPE) {
-		cable.protocol.set_expression_value(static_cast<uint8_t>(channel), 2, static_cast<int16_t>(value << 8));
+		cable.group().set_expression_value(static_cast<uint8_t>(channel), 2, static_cast<int16_t>(value << 8));
 	}
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];

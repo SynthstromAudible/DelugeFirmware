@@ -4,10 +4,10 @@
 ///        holds what the engine plays, and the mapping index plays the table's knobs.
 
 #include "effects/master_chain.h"
-#include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/learned_dispatch.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
+#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
@@ -30,6 +30,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/mapping_table.h"
 #include "storage/storage_manager.h"
+#include "support/spec_device.h"
 
 #include <optional>
 #include <utility>
@@ -133,20 +134,8 @@ void activate(spec::SongFixture& f) {
 }
 
 /// @brief A hosted cable this spec owns, registered with the device manager so a command naming it finds it.
-struct SpecCable final : ::MIDICableUSBHosted {
-	SpecCable(const char* n, uint16_t vendor, uint16_t product) {
-		name = n;
-		vendorId = vendor;
-		productId = product;
-	}
-	void writeToFlash(uint8_t*) override {}
-	char const* getDisplayName() override { return name.c_str(); }
-	void sendMessage(deluge::midi::Message) override {}
-	void sendSysex(const uint8_t*, int32_t) override {}
-	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
-
-protected:
-	void writeReferenceAttributesToFile(Serializer&) override {}
+struct SpecCable final : deluge::ui::test::SpecDevice {
+	SpecCable(const char* n, uint16_t vendor, uint16_t product) : SpecDevice(n, vendor, product) {}
 };
 
 /// @brief A connected controller called "MW" whose USB ids are not the ones a song saved for it: found by its name.
@@ -319,7 +308,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 			expect(knobs[0].source).to_equal(fromAbsentDevice(knobCc(0, 7)));
 		}
 		// The clone's knob listens to an entry made for the device, which no message arrives on until it is plugged in.
-		MIDICable* entry = deluge::bridge::find_cable(*fromAbsentDevice(knobCc(0, 7)).device);
+		deluge::midi::Device* entry = deluge::bridge::find_cable(*fromAbsentDevice(knobCc(0, 7)).device);
 		const std::vector<deluge::midi::IndexedEntry> played = indexedKnobs(*f.song, cloneKnob.owner, 0, 7);
 		expect(entry).not_().to_be_null("the absent device's entry");
 		expect(played.size()).to_equal(size_t{1}, "the clone's knobs on CC 7");

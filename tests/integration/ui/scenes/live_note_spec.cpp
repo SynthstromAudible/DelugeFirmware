@@ -128,7 +128,7 @@ std::pair<std::string, std::string> play(const Setup& s, Path path) {
 
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
-	MIDICable& cable = MIDIDeviceManager::dinMIDIPorts;
+	deluge::midi::Device& cable = MIDIDeviceManager::dinMIDIPorts;
 	bool thru = false;
 	if (s.kit) {
 		auto& kit = *static_cast<Kit*>(f.instrument);

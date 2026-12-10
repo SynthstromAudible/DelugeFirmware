@@ -50,7 +50,9 @@ class TimelineCounter;
 class ModelStack;
 class ModelStackWithTimelineCounter;
 class ModelStackWithAutoParam;
-class MIDICable;
+namespace deluge::midi {
+class Device;
+} // namespace deluge::midi
 class LearnedMIDI;
 class ParamManager;
 class Serializer;
@@ -275,18 +277,21 @@ public:
 
 	virtual char const* getNameXMLTag() { return "name"; }
 
-	virtual void offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-	                               bool on, int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
-	                               bool* doingMidiThru) {}
-	virtual void offerReceivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-	                                    uint8_t channel, uint8_t data1, uint8_t data2, bool* doingMidiThru) {}
-	virtual void offerReceivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-	                             uint8_t channel, uint8_t ccNumber, uint8_t value, bool* doingMidiThru) {}
-	virtual void offerReceivedAftertouch(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-	                                     int32_t channel, int32_t value, int32_t noteCode, bool* doingMidiThru) {}
+	virtual void offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+	                               deluge::midi::Device& cable, bool on, int32_t channel, int32_t note,
+	                               int32_t velocity, bool shouldRecordNotes, bool* doingMidiThru) {}
+	virtual void offerReceivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+	                                    deluge::midi::Device& cable, uint8_t channel, uint8_t data1, uint8_t data2,
+	                                    bool* doingMidiThru) {}
+	virtual void offerReceivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+	                             deluge::midi::Device& cable, uint8_t channel, uint8_t ccNumber, uint8_t value,
+	                             bool* doingMidiThru) {}
+	virtual void offerReceivedAftertouch(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+	                                     deluge::midi::Device& cable, int32_t channel, int32_t value, int32_t noteCode,
+	                                     bool* doingMidiThru) {}
 
 	virtual void stopAnyAuditioning(ModelStack* modelStack) {}
-	virtual void offerBendRangeUpdate(ModelStack* modelStack, MIDICable& cable, int32_t channelOrZone,
+	virtual void offerBendRangeUpdate(ModelStack* modelStack, deluge::midi::Device& cable, int32_t channelOrZone,
 	                                  int32_t whichBendRange, int32_t bendSemitones) {}
 
 	// Arrangement stuff

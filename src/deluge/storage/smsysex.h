@@ -54,39 +54,39 @@ void noteFileIdUse(FILdata* fp);
 FILdata* entryForFID(uint32_t fileId);
 void startDirect(JsonSerializer& writer);
 void startReply(JsonSerializer& writer, JsonDeserializer& reader);
-void sendMsg(MIDICable& device, JsonSerializer& writer);
+void sendMsg(deluge::midi::Device& device, JsonSerializer& writer);
 
-void sysexReceived(MIDICable& cable, uint8_t* data, int32_t len);
+void sysexReceived(deluge::midi::Device& cable, uint8_t* data, int32_t len);
 void handleNextSysEx();
 /// @brief Handle an sm-sysex `open` request, naming a file by fid for the reads or writes that follow.
 /// @param cable  The MIDI cable the request arrived on, and the reply is sent on.
 /// @param reader The request's decoded fields.
 /// @return true when the request is finished and its entry may be popped; false while a path
 ///         operation it started is still in flight, in which case it is re-entered next tick.
-bool openFile(MIDICable& cable, JsonDeserializer& reader);
+bool openFile(deluge::midi::Device& cable, JsonDeserializer& reader);
 /// @brief Handle an sm-sysex `close` request, releasing the fid an `open` request assigned.
 /// @param cable  The MIDI cable the request arrived on, and the reply is sent on.
 /// @param reader The request's decoded fields.
 /// @return true when the request is finished and its entry may be popped; false while a path
 ///         operation it started is still in flight, in which case it is re-entered next tick.
-bool closeFile(MIDICable& cable, JsonDeserializer& reader);
+bool closeFile(deluge::midi::Device& cable, JsonDeserializer& reader);
 /// @brief Handle an sm-sysex request to read a block from an already-open file.
 /// @param cable  The MIDI cable the request arrived on, and the reply is sent on.
 /// @param reader The request's decoded fields.
 /// @return true when the request is finished and its entry may be popped; false while a path
 ///         operation it started is still in flight, in which case it is re-entered next tick.
-bool readBlock(MIDICable& cable, JsonDeserializer& reader);
+bool readBlock(deluge::midi::Device& cable, JsonDeserializer& reader);
 /// @brief Handle an sm-sysex request to write a block to an already-open file.
 /// @param cable  The MIDI cable the request arrived on, and the reply is sent on.
 /// @param reader The request's decoded fields.
 /// @return true when the request is finished and its entry may be popped; false while a path
 ///         operation it started is still in flight, in which case it is re-entered next tick.
-bool writeBlock(MIDICable& cable, JsonDeserializer& reader);
+bool writeBlock(deluge::midi::Device& cable, JsonDeserializer& reader);
 /// @brief Handle an sm-sysex request to list a directory's entries.
 /// @param cable  The MIDI cable the request arrived on, and the reply is sent on.
 /// @param reader The request's decoded fields.
 /// @return true when finished; false while the directory it asked for is still opening.
-bool getDirEntries(MIDICable& cable, JsonDeserializer& reader);
+bool getDirEntries(deluge::midi::Device& cable, JsonDeserializer& reader);
 
 /// @brief Open `path` through the directory channel, or synchronously when it is not in use.
 ///
@@ -101,30 +101,30 @@ std::optional<deluge::io::Directory> openDirectoryForSysex(const char* path, del
 /// @param reader The request's decoded fields.
 /// @return true when the request is finished and its entry may be popped; false while a path
 ///         operation it started is still in flight, in which case it is re-entered next tick.
-bool deleteFile(MIDICable& cable, JsonDeserializer& reader);
+bool deleteFile(deluge::midi::Device& cable, JsonDeserializer& reader);
 /// @brief Handle an sm-sysex request to create a directory.
 /// @param cable  The MIDI cable the request arrived on, and the reply is sent on.
 /// @param reader The request's decoded fields.
 /// @return true when the request is finished and its entry may be popped; false while a path
 ///         operation it started is still in flight, in which case it is re-entered next tick.
-bool createDirectory(MIDICable& cable, JsonDeserializer& reader);
+bool createDirectory(deluge::midi::Device& cable, JsonDeserializer& reader);
 /// @brief Handle an sm-sysex request to rename a file or directory.
 /// @param cable  The MIDI cable the request arrived on, and the reply is sent on.
 /// @param reader The request's decoded fields.
 /// @return true when the request is finished and its entry may be popped; false while a path
 ///         operation it started is still in flight, in which case it is re-entered next tick.
-bool rename(MIDICable& cable, JsonDeserializer& reader);
+bool rename(deluge::midi::Device& cable, JsonDeserializer& reader);
 /// @brief Handle an sm-sysex request to update a file's timestamp.
 /// @param cable  The MIDI cable the request arrived on, and the reply is sent on.
 /// @param reader The request's decoded fields.
 /// @return true when the request is finished and its entry may be popped; false while a path
 ///         operation it started is still in flight, in which case it is re-entered next tick.
-bool updateTime(MIDICable& cable, JsonDeserializer& reader);
+bool updateTime(deluge::midi::Device& cable, JsonDeserializer& reader);
 /// @brief Handle an sm-sysex request to copy a file, via @ref performFileCopy.
 /// @param cable  The MIDI cable the request arrived on, and the reply is sent on.
 /// @param reader The request's decoded fields.
 /// @return true when finished; false while a copy it started is still in flight.
-bool copyFile(MIDICable& cable, JsonDeserializer& reader);
+bool copyFile(deluge::midi::Device& cable, JsonDeserializer& reader);
 
 /// @brief Copy `params.fromName` to `params.toName`, stamping the result if a timestamp was given.
 ///
@@ -138,9 +138,9 @@ bool performFileCopy(const FileOpParams& params, deluge::storage::FsWireStatus* 
 /// @param cable  The MIDI cable the request arrived on, and the reply is sent on.
 /// @param reader The request's decoded fields.
 /// @return true when finished; false while an operation it started is still in flight.
-bool moveFile(MIDICable& cable, JsonDeserializer& reader);
-void assignSession(MIDICable& cable, JsonDeserializer& reader);
-void doPing(MIDICable& cable, JsonDeserializer& reader);
+bool moveFile(deluge::midi::Device& cable, JsonDeserializer& reader);
+void assignSession(deluge::midi::Device& cable, JsonDeserializer& reader);
+void doPing(deluge::midi::Device& cable, JsonDeserializer& reader);
 uint32_t decodeDataFromReader(JsonDeserializer& reader, uint8_t* dest, uint32_t destMax);
 
 // Helper functions for file operations

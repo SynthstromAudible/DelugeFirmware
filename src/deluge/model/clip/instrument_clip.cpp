@@ -2119,7 +2119,7 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 		// logic can be found in View::noteOnReceivedForMidiLearn().
 		LearnedMIDI* midiInput = &((MelodicInstrument*)newInstrument)->midiInput;
 		if (midiInput->containsSomething() && midiInput->cable) {
-			MIDICable& cable = *midiInput->cable;
+			deluge::midi::Device& cable = *midiInput->cable;
 
 			const std::optional<deluge::midi::Zone> zone = mpeZoneOf(midiInput->channelOrZone);
 
@@ -2127,8 +2127,8 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 
 			// MPE input
 			if (zone) {
-				newBendRanges[BEND_RANGE_MAIN] = cable.zoneBendRange(*zone, BEND_RANGE_MAIN);
-				newBendRanges[BEND_RANGE_FINGER_LEVEL] = cable.zoneBendRange(*zone, BEND_RANGE_FINGER_LEVEL);
+				newBendRanges[BEND_RANGE_MAIN] = zoneBendRange(cable.group(), *zone, BEND_RANGE_MAIN);
+				newBendRanges[BEND_RANGE_FINGER_LEVEL] = zoneBendRange(cable.group(), *zone, BEND_RANGE_FINGER_LEVEL);
 
 				if (newBendRanges[BEND_RANGE_FINGER_LEVEL]) {
 					if (!hasAnyPitchExpressionAutomationOnNoteRows()) {
@@ -2145,7 +2145,7 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 			// Normal single-channel MIDI input (a CC or program change names no channel and brings no bend range)
 			else {
 				if (midiInput->channelOrZone < IS_A_CC) {
-					newBendRanges[BEND_RANGE_MAIN] = cable.channelBendRange(midiInput->channelOrZone);
+					newBendRanges[BEND_RANGE_MAIN] = channelBendRange(cable.group(), midiInput->channelOrZone);
 				}
 probablyApplyBendRangeMain:
 				// If we actually have a bend range to apply...

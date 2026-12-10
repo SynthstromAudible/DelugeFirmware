@@ -112,7 +112,7 @@ void init() {
 	initFlag = true;
 }
 
-MIDICable* midiDebugCable = nullptr;
+deluge::midi::Device* midiDebugCable = nullptr;
 
 void prependTimeStamp(bool isNewLine) {
 #if JFTRACE

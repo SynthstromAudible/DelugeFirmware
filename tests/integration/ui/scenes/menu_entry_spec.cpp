@@ -90,6 +90,7 @@
 #include "storage/cluster/cluster.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
+#include "support/spec_device.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "support/card_access.h"
@@ -149,17 +150,10 @@ shell::SceneId opened_on() {
 	return shellHostUI.getInitialScene();
 }
 
-/// @brief A cable this spec owns outright -- `MIDICable` is abstract and no shipped subclass can be
+/// @brief A cable this spec owns outright -- `deluge::midi::Device` is abstract and no shipped subclass can be
 ///        built without a USB or DIN backend (`midi_learn_spec.cpp`'s `SpecCable`, same reason).
-struct SpecCable final : ::MIDICable {
-	void writeToFlash(uint8_t*) override {}
-	char const* getDisplayName() override { return "entry"; }
-	void sendMessage(deluge::midi::Message) override {}
-	void sendSysex(const uint8_t*, int32_t) override {}
-	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
-
-protected:
-	void writeReferenceAttributesToFile(Serializer&) override {}
+struct SpecCable final : deluge::ui::test::SpecDevice {
+	SpecCable() : SpecDevice("entry") {}
 };
 
 SpecCable& cable() {

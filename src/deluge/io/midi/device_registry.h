@@ -25,7 +25,7 @@
 /// Both functions run on the app loop's task only (a MIDI learn offer reaches the shell from
 /// `PlaybackHandler::midiRoutine`, an app-loop job, and the menu runs on the same loop), so the table takes no lock.
 
-#include "io/midi/midi_device.h" // MIDICable: `cable_of`'s callers read and write the cable it returns
+#include "io/midi/midi_device.h" // deluge::midi::Device: `cable_of`'s callers read and write the cable it returns
 #include "midi/device_id.h"
 
 namespace deluge::midi {
@@ -40,11 +40,11 @@ namespace deluge::midi {
 ///         `MIDIDeviceManager` refuses to make a hosted cable at all. A learn offer whose event names none is not
 ///         taken by any scene: `ShellHostUI` passes it on to the base `UI` learn answer, and when that does not use it
 ///         either, `PlaybackHandler` handles the message as usual.
-[[nodiscard]] DeviceId id_of(const ::MIDICable& cable);
+[[nodiscard]] DeviceId id_of(const deluge::midi::Device& cable);
 
 /// @brief The cable @p id names.
 /// @param id A handle @ref id_of gave, or none.
 /// @return The cable, or null for none or a handle never given.
-[[nodiscard]] ::MIDICable* cable_of(DeviceId id);
+[[nodiscard]] deluge::midi::Device* cable_of(DeviceId id);
 
 } // namespace deluge::midi

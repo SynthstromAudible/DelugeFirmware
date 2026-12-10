@@ -234,7 +234,7 @@ std::string describe(const ::LearnedMIDI& learned) {
 	if (!learned.containsSomething()) {
 		return "<none>";
 	}
-	return std::string{learned.cable != nullptr ? learned.cable->getDisplayName() : "any"} + "/"
+	return std::string{learned.cable != nullptr ? displayName(*learned.cable) : "any"} + "/"
 	       + std::to_string(learned.channelOrZone) + "/" + std::to_string(learned.noteOrCC);
 }
 

@@ -24,7 +24,9 @@
 
 #include <cstdint>
 
-class MIDICable;
+namespace deluge::midi {
+class Device;
+} // namespace deluge::midi
 class Output;
 
 namespace deluge::midi {
@@ -35,7 +37,7 @@ namespace deluge::midi {
 /// @param channel Its channel, raw.
 /// @param cc      The CC number.
 /// @param value   The CC's value.
-void learnedCcToSong(MIDICable& cable, uint8_t channel, uint8_t cc, uint8_t value);
+void learnedCcToSong(deluge::midi::Device& cable, uint8_t channel, uint8_t cc, uint8_t value);
 
 /// @brief Move the params of @p output's learned knobs a CC moves (controls::dispatch_output_cc): its own, then a kit's
 /// rows'. Called for each output in play order, before the output hears the CC itself: a hit makes the take the
@@ -45,7 +47,7 @@ void learnedCcToSong(MIDICable& cable, uint8_t channel, uint8_t cc, uint8_t valu
 /// @param channel Its channel, raw.
 /// @param cc      The CC number.
 /// @param value   The CC's value.
-void learnedCcToOutput(const Output& output, MIDICable& cable, uint8_t channel, uint8_t cc, uint8_t value);
+void learnedCcToOutput(const Output& output, deluge::midi::Device& cable, uint8_t channel, uint8_t cc, uint8_t value);
 
 /// @brief Move the params of @p output's learned knobs a pitch bend moves (controls::dispatch_output_bend), as
 /// learnedCcToOutput() does a CC's.
@@ -54,6 +56,7 @@ void learnedCcToOutput(const Output& output, MIDICable& cable, uint8_t channel, 
 /// @param channel Its channel, raw.
 /// @param value14 The bend's 14-bit value.
 /// @return Whether a learned knob of @p output hears the bend: then its instrument does not bend.
-[[nodiscard]] bool learnedPitchBendToOutput(const Output& output, MIDICable& cable, uint8_t channel, uint16_t value14);
+[[nodiscard]] bool learnedPitchBendToOutput(const Output& output, deluge::midi::Device& cable, uint8_t channel,
+                                            uint16_t value14);
 
 } // namespace deluge::midi

@@ -18,6 +18,7 @@
 #include "io/midi/midi_engine.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "support/spec_device.h"
 
 #include "support/song_fixture.h"
 
@@ -30,16 +31,9 @@ using namespace CppSpec;
 
 namespace {
 
-/// @brief A cable this spec owns: `MIDICable` is abstract and no shipped subclass builds without a backend.
-struct SpecCable final : ::MIDICable {
-	void writeToFlash(uint8_t*) override {}
-	char const* getDisplayName() override { return "learn dispatch"; }
-	void sendMessage(deluge::midi::Message) override {}
-	void sendSysex(const uint8_t*, int32_t) override {}
-	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
-
-protected:
-	void writeReferenceAttributesToFile(Serializer&) override {}
+/// @brief A cable this spec owns: `deluge::midi::Device` is abstract and no shipped subclass builds without a backend.
+struct SpecCable final : deluge::ui::test::SpecDevice {
+	SpecCable() : SpecDevice("learn dispatch") {}
 };
 
 SpecCable& cable() {
@@ -62,19 +56,19 @@ struct SpecUI final : UI {
 	bool answer = true;
 
 	bool opened() override { return true; }
-	bool noteOnReceivedForMidiLearn(MIDICable&, int32_t channel, int32_t note, int32_t) override {
+	bool noteOnReceivedForMidiLearn(deluge::midi::Device&, int32_t channel, int32_t note, int32_t) override {
 		seen = {Got::NoteOn, channel, note};
 		return answer;
 	}
-	bool pcReceivedForMidiLearn(MIDICable&, int32_t channel, int32_t program) override {
+	bool pcReceivedForMidiLearn(deluge::midi::Device&, int32_t channel, int32_t program) override {
 		seen = {Got::ProgramChange, channel, program};
 		return answer;
 	}
-	bool ccReceivedForMidiLearn(MIDICable&, int32_t channel, int32_t cc, int32_t) override {
+	bool ccReceivedForMidiLearn(deluge::midi::Device&, int32_t channel, int32_t cc, int32_t) override {
 		seen = {Got::Cc, channel, cc};
 		return answer;
 	}
-	bool pitchBendReceivedForMidiLearn(MIDICable&, int32_t channel, uint8_t, uint8_t) override {
+	bool pitchBendReceivedForMidiLearn(deluge::midi::Device&, int32_t channel, uint8_t, uint8_t) override {
 		seen = {Got::PitchBend, channel, -1};
 		return answer;
 	}
@@ -133,7 +127,7 @@ struct Current {
 
 /// @brief An MPE lower zone on the cable's input for one example: channels 1..@p last are member channels.
 struct MpeZone {
-	deluge::midi::ExpressionInput& port = cable().protocol.expression(deluge::midi::Direction::In);
+	deluge::midi::ExpressionInput& port = cable().group().expression(deluge::midi::Direction::In);
 	uint8_t saved = port.zones().lower_last_member();
 	explicit MpeZone(uint8_t last) {
 		(void)port.set_zones(deluge::midi::MpeZones::with_last_members(last, port.zones().upper_last_member()));

@@ -19,19 +19,61 @@
 #include "io/midi/midi_device_manager.h"
 
 SpecificMidiDeviceType getSpecificMidiDeviceType(uint16_t vendorId, uint16_t productId) {
-	if (MIDIDeviceLumiKeys::matchesVendorProduct(vendorId, productId)) {
+	if (lumi_keys::matches_vendor_product(vendorId, productId)) {
 		return SpecificMidiDeviceType::LUMI_KEYS;
 	}
 
 	return SpecificMidiDeviceType::NONE;
 }
 
-/// @brief Space-saving function to call a specific Hosted USB MIDI device's hook from any entry point
-/// @param hook
-void iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook hook) {
-	using namespace MIDIDeviceManager;
+namespace {
+void callLumiKeysHook(deluge::midi::Device& device, SpecificDeviceHook hook) {
+	switch (hook) {
+	case SpecificDeviceHook::HOOK_ON_CONNECTED:
+		lumi_keys::on_connected(device);
+		break;
+	case SpecificDeviceHook::HOOK_ON_CHANGE_ROOT_NOTE:
+		lumi_keys::on_change_root_note(device);
+		break;
+	case SpecificDeviceHook::HOOK_ON_CHANGE_SCALE:
+		lumi_keys::on_change_scale(device);
+		break;
+	case SpecificDeviceHook::HOOK_ON_ENTER_SCALE_MODE:
+		lumi_keys::on_enter_scale_mode(device);
+		break;
+	case SpecificDeviceHook::HOOK_ON_EXIT_SCALE_MODE:
+		lumi_keys::on_exit_scale_mode(device);
+		break;
+	case SpecificDeviceHook::HOOK_ON_MIDI_LEARN:
+		lumi_keys::on_midi_learn(device);
+		break;
+	case SpecificDeviceHook::HOOK_ON_RECALCULATE_COLOUR:
+		lumi_keys::on_recalculate_colour(device);
+		break;
+	case SpecificDeviceHook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW:
+		lumi_keys::on_transition_to_arranger_view(device);
+		break;
+	case SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW:
+		lumi_keys::on_transition_to_clip_view(device);
+		break;
+	case SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW:
+		lumi_keys::on_transition_to_session_view(device);
+		break;
+	case SpecificDeviceHook::HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE:
+		lumi_keys::on_write_hosted_device_to_file(device);
+		break;
+	}
+}
+} // namespace
 
-	for (MIDICableUSBHosted* specificDevice : hostedMIDIDevices) {
-		specificDevice->callHook(hook);
+void callSpecificDeviceHook(deluge::midi::Device& device, SpecificDeviceHook hook) {
+	if (getSpecificMidiDeviceType(device.vendor_id(), device.product_id()) == SpecificMidiDeviceType::LUMI_KEYS) {
+		callLumiKeysHook(device, hook);
+	}
+}
+
+void iterateAndCallSpecificDeviceHook(SpecificDeviceHook hook) {
+	for (deluge::midi::Device* device : MIDIDeviceManager::hostedMIDIDevices) {
+		callSpecificDeviceHook(*device, hook);
 	}
 }

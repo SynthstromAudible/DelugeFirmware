@@ -1547,9 +1547,9 @@ deluge::model::ReverbCandidate Kit::reverbCandidate(deluge::model::ReverbCandida
 	return best;
 }
 
-void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, MIDICable& cable, bool on, int32_t channel,
-                              int32_t note, int32_t velocity, bool shouldRecordNotes, bool* doingMidiThru,
-                              Drum* thisDrum) {
+void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, deluge::midi::Device& cable, bool on,
+                              int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
+                              bool* doingMidiThru, Drum* thisDrum) {
 	// do we need to update the selected drum?
 	possiblySetSelectedDrumAndRefreshUI(thisDrum);
 
@@ -1574,15 +1574,14 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, MIDICab
 
 	// Note-on
 	if (on) {
-		const bool mpeInput =
-		    cable.protocol.zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel));
+		const bool mpeInput = cable.group().zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel));
 		// If input is MPE, we need to give the Drum the most recent MPE expression values received on the channel on
 		// the Device. It doesn't keep track of these when a note isn't on, and even if it did this new note might be on
 		// a different channel (just same notecode). And if non-MPE input, just set those finger-level MPE values to 0.
 		// If an MPE instrument had been used just before, it could have left them set to something.
 		for (int32_t i = 0; i < kNumExpressionDimensions; i++) {
 			thisDrum->lastExpressionInputsReceived[BEND_RANGE_FINGER_LEVEL][i] =
-			    mpeInput ? cable.protocol.expression_values(static_cast<uint8_t>(channel))[i] >> 8 : 0;
+			    mpeInput ? cable.group().expression_values(static_cast<uint8_t>(channel))[i] >> 8 : 0;
 		}
 
 		deluge::model::live_note::NoteOn noteOn{.velocity = velocity,
@@ -1618,8 +1617,9 @@ void Kit::possiblySetSelectedDrumAndRefreshUI(Drum* thisDrum) {
 	}
 }
 
-void Kit::offerReceivedNote(ModelStackWithTimelineCounter* modelStack, MIDICable& cable, bool on, int32_t channel,
-                            int32_t note, int32_t velocity, bool shouldRecordNotes, bool* doingMidiThru) {
+void Kit::offerReceivedNote(ModelStackWithTimelineCounter* modelStack, deluge::midi::Device& cable, bool on,
+                            int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
+                            bool* doingMidiThru) {
 	InstrumentClip* instrumentClip = (InstrumentClip*)modelStack->getTimelineCounterAllowNull(); // Yup it might be NULL
 	MIDIMatchType match = midiInput.checkMatch(&cable, channel);
 	if (match != MIDIMatchType::NO_MATCH) {
@@ -1695,8 +1695,9 @@ void Kit::receivedPitchBendForDrum(ModelStackWithTimelineCounter* modelStackWith
 	thisDrum->expressionEventPossiblyToRecord(modelStackWithTimelineCounter, value16, X_PITCH_BEND, level);
 }
 
-void Kit::offerReceivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-                                 uint8_t channel, uint8_t data1, uint8_t data2, bool* doingMidiThru) {
+void Kit::offerReceivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+                                 deluge::midi::Device& cable, uint8_t channel, uint8_t data1, uint8_t data2,
+                                 bool* doingMidiThru) {
 	InstrumentClip* instrumentClip =
 	    (InstrumentClip*)modelStackWithTimelineCounter->getTimelineCounterAllowNull(); // Yup it might be NULL
 	MIDIMatchType match = midiInput.checkMatch(&cable, channel);
@@ -1737,7 +1738,7 @@ void Kit::receivedMPEYForDrum(ModelStackWithTimelineCounter* modelStackWithTimel
 	int16_t value16 = (value - 64) << 9;
 	thisDrum->expressionEventPossiblyToRecord(modelStackWithTimelineCounter, value16, Y_SLIDE_TIMBRE, level);
 }
-void Kit::offerReceivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
+void Kit::offerReceivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::Device& cable,
                           uint8_t channel, uint8_t ccNumber, uint8_t value, bool* doingMidiThru) {
 	InstrumentClip* instrumentClip =
 	    (InstrumentClip*)modelStackWithTimelineCounter->getTimelineCounterAllowNull(); // Yup it might be NULL
@@ -1750,7 +1751,7 @@ void Kit::offerReceivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineC
 	if (ccNumber != 74) {
 		return;
 	}
-	if (!cable.protocol.zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel))) {
+	if (!cable.group().zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel))) {
 		return;
 	}
 
@@ -1783,9 +1784,9 @@ Drum* Kit::getDrumFromNoteCode(InstrumentClip* clip, int32_t noteCode) {
 }
 
 /// for pitch bend received on a channel learnt to a whole clip
-void Kit::receivedPitchBendForKit(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-                                  MIDIMatchType match, uint8_t channel, uint8_t data1, uint8_t data2,
-                                  bool* doingMidiThru) {
+void Kit::receivedPitchBendForKit(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+                                  deluge::midi::Device& cable, MIDIMatchType match, uint8_t channel, uint8_t data1,
+                                  uint8_t data2, bool* doingMidiThru) {
 
 	std::vector<Drum*> scratch;
 	for (Drum* thisDrum : deluge::model::kit_rows_of(*modelStackWithTimelineCounter->song, *this, scratch)) {
@@ -1794,9 +1795,9 @@ void Kit::receivedPitchBendForKit(ModelStackWithTimelineCounter* modelStackWithT
 }
 
 /// maps a note received on kit input channel to a drum. Note is zero indexed to first drum
-void Kit::receivedNoteForKit(ModelStackWithTimelineCounter* modelStack, MIDICable& cable, bool on, int32_t channel,
-                             int32_t note, int32_t velocity, bool shouldRecordNotes, bool* doingMidiThru,
-                             InstrumentClip* clip) {
+void Kit::receivedNoteForKit(ModelStackWithTimelineCounter* modelStack, deluge::midi::Device& cable, bool on,
+                             int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
+                             bool* doingMidiThru, InstrumentClip* clip) {
 	Drum* thisDrum = getDrumFromNoteCode(clip, note); // clip can be null; this Kit is its output anyway
 
 	if (thisDrum) {
@@ -1805,7 +1806,7 @@ void Kit::receivedNoteForKit(ModelStackWithTimelineCounter* modelStack, MIDICabl
 }
 
 /// for learning a whole kit to a single channel, offer cc to all drums
-void Kit::receivedCCForKit(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
+void Kit::receivedCCForKit(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::Device& cable,
                            MIDIMatchType match, uint8_t channel, uint8_t ccNumber, uint8_t value, bool* doingMidiThru,
                            Clip* clip) {
 	if (match != MIDIMatchType::MPE_MASTER && match != MIDIMatchType::MPE_MEMBER) {
@@ -1814,7 +1815,7 @@ void Kit::receivedCCForKit(ModelStackWithTimelineCounter* modelStackWithTimeline
 	if (ccNumber != 74) {
 		return;
 	}
-	if (!cable.protocol.zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel))) {
+	if (!cable.group().zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel))) {
 		return;
 	}
 
@@ -1824,9 +1825,9 @@ void Kit::receivedCCForKit(ModelStackWithTimelineCounter* modelStackWithTimeline
 	}
 }
 
-void Kit::receivedAftertouchForKit(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-                                   MIDIMatchType match, int32_t channel, int32_t value, int32_t noteCode,
-                                   bool* doingMidiThru) {
+void Kit::receivedAftertouchForKit(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+                                   deluge::midi::Device& cable, MIDIMatchType match, int32_t channel, int32_t value,
+                                   int32_t noteCode, bool* doingMidiThru) {
 	// Channel pressure message...
 	if (noteCode == -1) {
 		for (Drum* thisDrum : drums()) {
@@ -1866,8 +1867,9 @@ void Kit::receivedAftertouchForDrum(ModelStackWithTimelineCounter* modelStackWit
 
 // noteCode -1 means channel-wide, including for MPE input (which then means it could still then just apply to one
 // note). This function could be optimized a bit better, there are lots of calls to similar functions.
-void Kit::offerReceivedAftertouch(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-                                  int32_t channel, int32_t value, int32_t noteCode, bool* doingMidiThru) {
+void Kit::offerReceivedAftertouch(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+                                  deluge::midi::Device& cable, int32_t channel, int32_t value, int32_t noteCode,
+                                  bool* doingMidiThru) {
 
 	InstrumentClip* instrumentClip =
 	    (InstrumentClip*)modelStackWithTimelineCounter->getTimelineCounterAllowNull(); // Yup it might be NULL
@@ -1897,8 +1899,8 @@ void Kit::offerReceivedAftertouch(ModelStackWithTimelineCounter* modelStackWithT
 	}
 }
 
-void Kit::offerBendRangeUpdate(ModelStack* modelStack, MIDICable& cable, int32_t channelOrZone, int32_t whichBendRange,
-                               int32_t bendSemitones) {
+void Kit::offerBendRangeUpdate(ModelStack* modelStack, deluge::midi::Device& cable, int32_t channelOrZone,
+                               int32_t whichBendRange, int32_t bendSemitones) {
 
 	if (whichBendRange == BEND_RANGE_MAIN) {
 		return; // This is not used in Kits for Drums. Drums use their BEND_RANGE_FINGER_LEVEL for both kinds of bend.

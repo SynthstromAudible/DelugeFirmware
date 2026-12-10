@@ -80,11 +80,11 @@ struct Awake {
 };
 
 /// The cable @p mapping's source listens to: see IndexedEntry::cable.
-MIDICable* cableOf(const Mapping& mapping) {
+deluge::midi::Device* cableOf(const Mapping& mapping) {
 	if (!mapping.source.device) {
 		return nullptr;
 	}
-	MIDICable* cable = bridge::find_cable(*mapping.source.device);
+	deluge::midi::Device* cable = bridge::find_cable(*mapping.source.device);
 	return cable != nullptr ? cable : MappingIndex::absentDevice();
 }
 
@@ -133,10 +133,10 @@ void MappingSnapshot::copyEntries(const project::MappingTable& table) {
 	entries.assign(table.entries().begin(), table.entries().end());
 }
 
-MIDICable* MappingIndex::absentDevice() {
+deluge::midi::Device* MappingIndex::absentDevice() {
 	// Only its address is used: it is never a cable MIDI arrives on.
 	static constinit char tag = 0;
-	return reinterpret_cast<MIDICable*>(&tag);
+	return reinterpret_cast<deluge::midi::Device*>(&tag);
 }
 
 void MappingIndex::clear() {

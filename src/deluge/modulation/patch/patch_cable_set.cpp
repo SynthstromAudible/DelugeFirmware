@@ -1088,15 +1088,15 @@ void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset,
 
 void PatchCableSet::grabVelocityToLevelFromMIDIInput(LearnedMIDI* midiInput) {
 	if (midiInput->containsSomething() && midiInput->cable) {
-		MIDICable* cable = midiInput->cable;
-		if (cable->hasDefaultVelocityToLevelSet()) {
+		deluge::midi::Device* cable = midiInput->cable;
+		if ((cable->settings().velocity_to_level != 0)) {
 
 			grabVelocityToLevelFromMIDICable(*cable);
 		}
 	}
 }
 
-void PatchCableSet::grabVelocityToLevelFromMIDICable(MIDICable& cable) {
+void PatchCableSet::grabVelocityToLevelFromMIDICable(deluge::midi::Device& cable) {
 
 	PatchCable* patchCable = getPatchCableFromVelocityToLevel();
 	if (!patchCable) {
@@ -1104,7 +1104,7 @@ void PatchCableSet::grabVelocityToLevelFromMIDICable(MIDICable& cable) {
 	}
 
 	const uint8_t c = static_cast<uint8_t>(patchCable - patchCables);
-	patchCable->param.setBase(*docForParam(c), cable.defaultVelocityToLevel);
+	patchCable->param.setBase(*docForParam(c), cable.settings().velocity_to_level);
 }
 
 PatchCable* PatchCableSet::getPatchCableFromVelocityToLevel() {

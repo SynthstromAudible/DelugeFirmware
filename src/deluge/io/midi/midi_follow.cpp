@@ -466,7 +466,7 @@ size_t MidiFollow::getTracks(Tracks& tracks) const {
 }
 
 /// Whether a message on @p cable and @p channel is on any of the Track1-16 channels.
-bool MidiFollow::anyTrackChannelMatches(MIDICable& cable, int32_t channel) const {
+bool MidiFollow::anyTrackChannelMatches(deluge::midi::Device& cable, int32_t channel) const {
 	for (int32_t i = kNumMIDIFollowChannelTypes; i < kNumMIDIFollowChannelTypesIncludingTracks; ++i) {
 		if (midiEngine.midiFollowChannelType[i].checkMatch(&cable, channel) != MIDIMatchType::NO_MATCH) {
 			return true;
@@ -571,8 +571,9 @@ void MidiFollow::removeClip(Clip* clip) {
 /// called from playback handler
 /// determines whether a note message received is midi follow relevant
 /// and should be routed to the active context or a specific track for further processing
-void MidiFollow::noteMessageReceived(MIDICable& cable, bool on, int32_t channel, int32_t note, int32_t velocity,
-                                     bool* doingMidiThru, bool shouldRecordNotesNowNow, ModelStack* modelStack) {
+void MidiFollow::noteMessageReceived(deluge::midi::Device& cable, bool on, int32_t channel, int32_t note,
+                                     int32_t velocity, bool* doingMidiThru, bool shouldRecordNotesNowNow,
+                                     ModelStack* modelStack) {
 	// first try to process note received through regular midi follow channels (A/B/C) against the selected / active
 	// clip
 	Output* selected_track = noteMessageReceivedForSelectedOrActiveClip(
@@ -598,8 +599,8 @@ void MidiFollow::noteMessageReceived(MIDICable& cable, bool on, int32_t channel,
 
 /// determines whether a midi note received is midi follow relevant
 /// and should be routed to the active context for further processing
-Output* MidiFollow::noteMessageReceivedForSelectedOrActiveClip(MIDICable& cable, bool on, int32_t channel, int32_t note,
-                                                               int32_t velocity, bool* doingMidiThru,
+Output* MidiFollow::noteMessageReceivedForSelectedOrActiveClip(deluge::midi::Device& cable, bool on, int32_t channel,
+                                                               int32_t note, int32_t velocity, bool* doingMidiThru,
                                                                bool shouldRecordNotesNowNow, ModelStack* modelStack) {
 	Output* selected_track = nullptr;
 
@@ -634,8 +635,8 @@ Output* MidiFollow::noteMessageReceivedForSelectedOrActiveClip(MIDICable& cable,
 
 /// determines whether a midi note received is midi follow relevant
 /// and should be routed to a specific track for further processing
-void MidiFollow::noteMessageReceivedForSpecificTrack(MIDICable& cable, bool on, int32_t channel, int32_t note,
-                                                     int32_t velocity, bool* doingMidiThru,
+void MidiFollow::noteMessageReceivedForSpecificTrack(deluge::midi::Device& cable, bool on, int32_t channel,
+                                                     int32_t note, int32_t velocity, bool* doingMidiThru,
                                                      bool shouldRecordNotesNowNow, ModelStack* modelStack,
                                                      Output* specific_track, int32_t specific_track_index) {
 	MIDIMatchType match = checkMidiFollowMatchForSpecificTrack(cable, channel, specific_track_index);
@@ -657,9 +658,10 @@ void MidiFollow::noteMessageReceivedForSpecificTrack(MIDICable& cable, bool on, 
 	}
 }
 
-Output* MidiFollow::sendNoteToClip(MIDICable& cable, Clip* clip, MIDIMatchType match, bool on, int32_t channel,
-                                   int32_t note, int32_t velocity, bool* doingMidiThru, bool shouldRecordNotesNowNow,
-                                   ModelStack* modelStack, bool updateClipForLastNoteReceived) {
+Output* MidiFollow::sendNoteToClip(deluge::midi::Device& cable, Clip* clip, MIDIMatchType match, bool on,
+                                   int32_t channel, int32_t note, int32_t velocity, bool* doingMidiThru,
+                                   bool shouldRecordNotesNowNow, ModelStack* modelStack,
+                                   bool updateClipForLastNoteReceived) {
 	Output* selected_track = nullptr;
 
 	// Only send if not muted - but let note-offs through always, for safety
@@ -706,7 +708,7 @@ Output* MidiFollow::sendNoteToClip(MIDICable& cable, Clip* clip, MIDIMatchType m
 /// called from playback handler
 /// determines whether a midi cc received is midi follow relevant
 /// and should be routed to the active context or a specific track for further processing
-void MidiFollow::midiCCReceived(MIDICable& cable, uint8_t channel, uint8_t ccNumber, uint8_t ccValue,
+void MidiFollow::midiCCReceived(deluge::midi::Device& cable, uint8_t channel, uint8_t ccNumber, uint8_t ccValue,
                                 bool* doingMidiThru, ModelStack* modelStack) {
 	// first try to process cc received through regular midi follow channels (A/B/C) against the selected / active clip
 	Output* selected_track =
@@ -732,8 +734,8 @@ void MidiFollow::midiCCReceived(MIDICable& cable, uint8_t channel, uint8_t ccNum
 
 /// determines whether a midi cc received is midi follow relevant
 /// and should be routed to the active context for further processing
-Output* MidiFollow::midiCCReceivedForSelectedOrActiveClip(MIDICable& cable, uint8_t channel, uint8_t ccNumber,
-                                                          uint8_t ccValue, bool* doingMidiThru,
+Output* MidiFollow::midiCCReceivedForSelectedOrActiveClip(deluge::midi::Device& cable, uint8_t channel,
+                                                          uint8_t ccNumber, uint8_t ccValue, bool* doingMidiThru,
                                                           ModelStack* modelStack) {
 	Output* selected_track = nullptr;
 
@@ -799,9 +801,9 @@ Output* MidiFollow::midiCCReceivedForSelectedOrActiveClip(MIDICable& cable, uint
 
 /// determines whether a midi cc received is midi follow relevant
 /// and should be routed to a specific track for further processing
-void MidiFollow::midiCCReceivedForSpecificTrack(MIDICable& cable, uint8_t channel, uint8_t ccNumber, uint8_t ccValue,
-                                                bool* doingMidiThru, ModelStack* modelStack, Output* specific_track,
-                                                int32_t specific_track_index) {
+void MidiFollow::midiCCReceivedForSpecificTrack(deluge::midi::Device& cable, uint8_t channel, uint8_t ccNumber,
+                                                uint8_t ccValue, bool* doingMidiThru, ModelStack* modelStack,
+                                                Output* specific_track, int32_t specific_track_index) {
 	MIDIMatchType match = checkMidiFollowMatchForSpecificTrack(cable, channel, specific_track_index);
 	if (match != MIDIMatchType::NO_MATCH) {
 		// obtain active clip for specific track
@@ -879,7 +881,7 @@ void MidiFollow::midiCCReceivedForSpecificTrack(MIDICable& cable, uint8_t channe
 /// if the cc has been learned, it sets the new value for that parameter
 /// this function works by first checking the active context to see if there is an active clip
 /// to determine if the cc intends to control a song level or clip level parameter
-void MidiFollow::handleReceivedCC(MIDICable& cable, Clip* clip, int32_t ccNumber, int32_t ccValue) {
+void MidiFollow::handleReceivedCC(deluge::midi::Device& cable, Clip* clip, int32_t ccNumber, int32_t ccValue) {
 	if (currentSong == nullptr || clip == nullptr) {
 		return;
 	}
@@ -931,7 +933,7 @@ void MidiFollow::handleReceivedCC(MIDICable& cable, Clip* clip, int32_t ccNumber
 	     .value = *currentValue,
 	     .region = region,
 	     .cc_value = static_cast<uint8_t>(ccValue),
-	     .cable_relative = cable.is_relative},
+	     .cable_relative = cable.settings().relative},
 	    state, facts, sink);
 	if (state.previous) {
 		previousKnobPos[ccNumber] = *state.previous;
@@ -1193,8 +1195,8 @@ void MidiFollow::sendCCForMidiFollowFeedback(MIDIFollowChannelType feedbackChann
 /// called from playback handler
 /// determines whether a pitch bend received is midi follow relevant
 /// and should be routed to the active context or a specific track for further processing
-void MidiFollow::pitchBendReceived(MIDICable& cable, uint8_t channel, uint8_t data1, uint8_t data2, bool* doingMidiThru,
-                                   ModelStack* modelStack) {
+void MidiFollow::pitchBendReceived(deluge::midi::Device& cable, uint8_t channel, uint8_t data1, uint8_t data2,
+                                   bool* doingMidiThru, ModelStack* modelStack) {
 	// first try to process pitch bend received through regular midi follow channels (A/B/C) against the selected /
 	// active clip
 	Output* selected_track =
@@ -1220,8 +1222,8 @@ void MidiFollow::pitchBendReceived(MIDICable& cable, uint8_t channel, uint8_t da
 
 /// determines whether a pitch bend received is midi follow relevant
 /// and should be routed to the active context for further processing
-Output* MidiFollow::pitchBendReceivedForSelectedOrActiveClip(MIDICable& cable, uint8_t channel, uint8_t data1,
-                                                             uint8_t data2, bool* doingMidiThru,
+Output* MidiFollow::pitchBendReceivedForSelectedOrActiveClip(deluge::midi::Device& cable, uint8_t channel,
+                                                             uint8_t data1, uint8_t data2, bool* doingMidiThru,
                                                              ModelStack* modelStack) {
 	Output* selected_track = nullptr;
 
@@ -1259,9 +1261,9 @@ Output* MidiFollow::pitchBendReceivedForSelectedOrActiveClip(MIDICable& cable, u
 
 /// determines whether a pitch bend received is midi follow relevant
 /// and should be routed to a specific track for further processing
-void MidiFollow::pitchBendReceivedForSpecificTrack(MIDICable& cable, uint8_t channel, uint8_t data1, uint8_t data2,
-                                                   bool* doingMidiThru, ModelStack* modelStack, Output* specific_track,
-                                                   int32_t specific_track_index) {
+void MidiFollow::pitchBendReceivedForSpecificTrack(deluge::midi::Device& cable, uint8_t channel, uint8_t data1,
+                                                   uint8_t data2, bool* doingMidiThru, ModelStack* modelStack,
+                                                   Output* specific_track, int32_t specific_track_index) {
 	MIDIMatchType match = checkMidiFollowMatchForSpecificTrack(cable, channel, specific_track_index);
 	if (match != MIDIMatchType::NO_MATCH) {
 		// obtain active clip for specific track
@@ -1288,7 +1290,7 @@ void MidiFollow::pitchBendReceivedForSpecificTrack(MIDICable& cable, uint8_t cha
 /// called from playback handler
 /// determines whether aftertouch received is midi follow relevant
 /// and should be routed to the active context or a specific track for further processing
-void MidiFollow::aftertouchReceived(MIDICable& cable, int32_t channel, int32_t value, int32_t noteCode,
+void MidiFollow::aftertouchReceived(deluge::midi::Device& cable, int32_t channel, int32_t value, int32_t noteCode,
                                     bool* doingMidiThru, ModelStack* modelStack) {
 	// first try to process after touch received through regular midi follow channels (A/B/C) against the selected /
 	// active clip
@@ -1315,8 +1317,8 @@ void MidiFollow::aftertouchReceived(MIDICable& cable, int32_t channel, int32_t v
 
 /// determines whether aftertouch received is midi follow relevant
 /// and should be routed to the active context for further processing
-Output* MidiFollow::aftertouchReceivedForSelectedOrActiveClip(MIDICable& cable, int32_t channel, int32_t value,
-                                                              int32_t noteCode, bool* doingMidiThru,
+Output* MidiFollow::aftertouchReceivedForSelectedOrActiveClip(deluge::midi::Device& cable, int32_t channel,
+                                                              int32_t value, int32_t noteCode, bool* doingMidiThru,
                                                               ModelStack* modelStack) {
 	Output* selected_track = nullptr;
 
@@ -1354,9 +1356,9 @@ Output* MidiFollow::aftertouchReceivedForSelectedOrActiveClip(MIDICable& cable, 
 
 /// determines whether aftertouch received is midi follow relevant
 /// and should be routed to a specific track for further processing
-void MidiFollow::aftertouchReceivedForSpecificTrack(MIDICable& cable, int32_t channel, int32_t value, int32_t noteCode,
-                                                    bool* doingMidiThru, ModelStack* modelStack, Output* specific_track,
-                                                    int32_t specific_track_index) {
+void MidiFollow::aftertouchReceivedForSpecificTrack(deluge::midi::Device& cable, int32_t channel, int32_t value,
+                                                    int32_t noteCode, bool* doingMidiThru, ModelStack* modelStack,
+                                                    Output* specific_track, int32_t specific_track_index) {
 	MIDIMatchType match = checkMidiFollowMatchForSpecificTrack(cable, channel, specific_track_index);
 	if (match != MIDIMatchType::NO_MATCH) {
 		// obtain active clip for specific track
@@ -1383,7 +1385,7 @@ void MidiFollow::aftertouchReceivedForSpecificTrack(MIDICable& cable, int32_t ch
 /// obtain match to check if device is compatible with the midi follow channel
 /// a valid match is passed through to the instruments for further evaluation
 /// used with regular midi follow channels A/B/C
-MIDIMatchType MidiFollow::checkMidiFollowMatch(MIDICable& cable, uint8_t channel) {
+MIDIMatchType MidiFollow::checkMidiFollowMatch(deluge::midi::Device& cable, uint8_t channel) {
 	MIDIMatchType m = MIDIMatchType::NO_MATCH;
 	for (auto i = 0; i < kNumMIDIFollowChannelTypes; i++) {
 		m = midiEngine.midiFollowChannelType[i].checkMatch(&cable, channel);
@@ -1397,7 +1399,7 @@ MIDIMatchType MidiFollow::checkMidiFollowMatch(MIDICable& cable, uint8_t channel
 /// obtain match to check if device is compatible with the midi follow channel
 /// a valid match is passed through to the instruments for further evaluation
 /// used with midi follow channels for specific tracks 1-16
-MIDIMatchType MidiFollow::checkMidiFollowMatchForSpecificTrack(MIDICable& cable, uint8_t channel,
+MIDIMatchType MidiFollow::checkMidiFollowMatchForSpecificTrack(deluge::midi::Device& cable, uint8_t channel,
                                                                int32_t specific_track_index) {
 	MIDIMatchType m = MIDIMatchType::NO_MATCH;
 	auto i = kNumMIDIFollowChannelTypes + specific_track_index;
@@ -1592,11 +1594,11 @@ void MidiFollow::writeSpecificChannelSettingsToFile(Serializer& writer, MIDIFoll
 	writer.writeTag(MIDI_DEFAULTS_SETTINGS_CHANNEL_TAG,
 	                midiEngine.midiFollowChannelType[util::to_underlying(type)].channelOrZone + 1);
 
-	MIDICable* cable = midiEngine.midiFollowChannelType[util::to_underlying(type)].cable;
+	deluge::midi::Device* cable = midiEngine.midiFollowChannelType[util::to_underlying(type)].cable;
 
 	if (cable != nullptr) {
 		// write reference inside <device> tag
-		cable->writeReferenceToFile(writer, MIDI_DEFAULTS_SETTINGS_DEVICE_TAG);
+		writeReferenceToFile(*cable, writer, MIDI_DEFAULTS_SETTINGS_DEVICE_TAG);
 	}
 
 	writer.writeClosingTag(tag_name);

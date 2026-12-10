@@ -29,7 +29,7 @@ public:
 	/// @param channel Its channel.
 	/// @param number  A CC number, or 128 for a pitch bend.
 	/// @return This list, aimed.
-	KnobHitsOf& aim(MIDICable& from, uint8_t channel, uint8_t number) {
+	KnobHitsOf& aim(deluge::midi::Device& from, uint8_t channel, uint8_t number) {
 		from_ = &from;
 		channel_ = channel;
 		number_ = number;
@@ -59,7 +59,7 @@ public:
 	}
 
 private:
-	MIDICable* from_{nullptr};                           ///< the cable the message came on
+	deluge::midi::Device* from_{nullptr};                ///< the cable the message came on
 	uint8_t channel_{0};                                 ///< its channel, raw
 	uint8_t number_{0};                                  ///< its CC number, or 128 for a pitch bend
 	deluge::fast_vector<ui::controls::LearnedHit> hits_; ///< the hits, kept from message to message
@@ -70,7 +70,7 @@ private:
 /// @param channel Its channel, raw.
 /// @param number  A CC number, or 128 for a pitch bend.
 /// @return The list, aimed.
-KnobHitsOf& knob_hits(MIDICable& from, uint8_t channel, uint8_t number) {
+KnobHitsOf& knob_hits(deluge::midi::Device& from, uint8_t channel, uint8_t number) {
 	static KnobHitsOf hits;
 	return hits.aim(from, channel, number);
 }
@@ -80,34 +80,34 @@ constexpr uint8_t kPitchBend = 128;
 
 } // namespace
 
-void learnedCcToSong(MIDICable& cable, uint8_t channel, uint8_t cc, uint8_t value) {
+void learnedCcToSong(deluge::midi::Device& cable, uint8_t channel, uint8_t cc, uint8_t value) {
 	if (currentSong == nullptr) {
 		return;
 	}
 	ui::controls::dispatch_song_cc(
 	    knob_hits(cable, channel, cc), gui::shell_host::control_facts(),
 	    *deluge::gui::shell_host::host_ports().controls_sink, takeoverStore(),
-	    {.channel = channel, .number = cc, .value = value, .cable_relative = cable.is_relative});
+	    {.channel = channel, .number = cc, .value = value, .cable_relative = cable.settings().relative});
 }
 
-void learnedCcToOutput(const Output& output, MIDICable& cable, uint8_t channel, uint8_t cc, uint8_t value) {
+void learnedCcToOutput(const Output& output, deluge::midi::Device& cable, uint8_t channel, uint8_t cc, uint8_t value) {
 	if (currentSong == nullptr || !output.id()) {
 		return;
 	}
 	ui::controls::dispatch_output_cc(
 	    *output.id(), knob_hits(cable, channel, cc), gui::shell_host::control_facts(),
 	    *deluge::gui::shell_host::host_ports().controls_sink, takeoverStore(),
-	    {.channel = channel, .number = cc, .value = value, .cable_relative = cable.is_relative});
+	    {.channel = channel, .number = cc, .value = value, .cable_relative = cable.settings().relative});
 }
 
-bool learnedPitchBendToOutput(const Output& output, MIDICable& cable, uint8_t channel, uint16_t value14) {
+bool learnedPitchBendToOutput(const Output& output, deluge::midi::Device& cable, uint8_t channel, uint16_t value14) {
 	if (currentSong == nullptr || !output.id()) {
 		return false;
 	}
 	return ui::controls::dispatch_output_bend(
 	    *output.id(), knob_hits(cable, channel, kPitchBend), gui::shell_host::control_facts(),
 	    *deluge::gui::shell_host::host_ports().controls_sink,
-	    {.channel = channel, .number = kPitchBend, .value = value14, .cable_relative = cable.is_relative});
+	    {.channel = channel, .number = kPitchBend, .value = value14, .cable_relative = cable.settings().relative});
 }
 
 const ui::controls::Facts& followFacts() {

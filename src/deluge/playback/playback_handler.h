@@ -41,7 +41,9 @@ class Action;
 class Clip;
 class InstrumentClip;
 class Kit;
-class MIDICable;
+namespace deluge::midi {
+class Device;
+} // namespace deluge::midi
 class NoteRow;
 class Song;
 
@@ -224,16 +226,18 @@ public:
 	void toggleMetronomeStatus();
 	void commandDisplayTempo();
 	void setMidiOutClockMode(bool newValue);
-	void pitchBendReceived(MIDICable& cable, uint8_t channel, uint8_t data1, uint8_t data2, bool* doingMidiThru);
-	void midiCCReceived(MIDICable& cable, uint8_t channel, uint8_t ccNumber, uint8_t value, bool* doingMidiThru);
-	void programChangeReceived(MIDICable& cable, int32_t channel, int32_t program);
-	void aftertouchReceived(MIDICable& cable, int32_t channel, int32_t value, int32_t noteCode,
+	void pitchBendReceived(deluge::midi::Device& cable, uint8_t channel, uint8_t data1, uint8_t data2,
+	                       bool* doingMidiThru);
+	void midiCCReceived(deluge::midi::Device& cable, uint8_t channel, uint8_t ccNumber, uint8_t value,
+	                    bool* doingMidiThru);
+	void programChangeReceived(deluge::midi::Device& cable, int32_t channel, int32_t program);
+	void aftertouchReceived(deluge::midi::Device& cable, int32_t channel, int32_t value, int32_t noteCode,
 	                        bool* doingMidiThru); // noteCode -1 means channel-wide
 	void loopCommand(OverDubType overdubNature);
 	void grabTempoFromClip(Clip* clip);
 	int32_t getTimeLeftInCountIn();
 
-	void noteMessageReceived(MIDICable& cable, bool on, int32_t channel, int32_t note, int32_t velocity,
+	void noteMessageReceived(deluge::midi::Device& cable, bool on, int32_t channel, int32_t note, int32_t velocity,
 	                         bool* doingMidiThru);
 	bool subModeAllowsRecording();
 
@@ -336,9 +340,9 @@ private:
 	// void scheduleNextTimerTick();
 	bool startIgnoringMidiClockInputIfNecessary();
 	uint32_t setTempoFromAudioClipLength(uint64_t loopLengthSamples, Action* action);
-	bool offerNoteToLearnedThings(MIDICable& cable, bool on, int32_t channel, int32_t note);
-	bool tryGlobalMIDICommands(MIDICable& cable, int32_t channel, int32_t note);
-	bool tryGlobalMIDICommandsOff(MIDICable& cable, int32_t channel, int32_t note);
+	bool offerNoteToLearnedThings(deluge::midi::Device& cable, bool on, int32_t channel, int32_t note);
+	bool tryGlobalMIDICommands(deluge::midi::Device& cable, int32_t channel, int32_t note);
+	bool tryGlobalMIDICommandsOff(deluge::midi::Device& cable, int32_t channel, int32_t note);
 	void decideOnCurrentPlaybackMode();
 	float getCurrentInternalTickFloatFollowingExternalClock();
 	void scheduleTriggerClockOutTickParamsKnown(uint32_t analogOutTicksPer, uint64_t fractionLastTimerTick,

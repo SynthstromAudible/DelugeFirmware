@@ -16,8 +16,8 @@
  */
 
 #include "model/project_bridge/song_serialization.h"
-#include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/mapping_index.h"
+#include "io/midi/midi_device.h"
 #include "io/midi/midi_device.h" // MIDICable::writeReferenceToFile
 #include "io/midi/midi_device_manager.h"
 #include "model/project_bridge/chain_bridge.h"
@@ -119,8 +119,8 @@ void registerSectionDevices(MappingTable& mappings) {
 		}
 		Mapping now = entry;
 		std::string name = device->name;
-		if (MIDICable* cable = MIDIDeviceManager::getOrCreateHostedMIDIDeviceFromDetails(&name, device->vendor_id,
-		                                                                                 device->product_id)) {
+		if (deluge::midi::Device* cable = MIDIDeviceManager::getOrCreateHostedMIDIDeviceFromDetails(
+		        &name, device->vendor_id, device->product_id)) {
 			now.source.device = reference_of(*cable);
 		}
 		else {

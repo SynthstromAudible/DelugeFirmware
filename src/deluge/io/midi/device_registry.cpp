@@ -17,9 +17,7 @@
 
 #include "io/midi/device_registry.h"
 
-#include "io/midi/cable_types/din.h"
-#include "io/midi/cable_types/usb_device_cable.h"
-#include "io/midi/cable_types/usb_hosted.h"
+#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "util/containers.h"
 #include "util/exceptions.h"
@@ -37,8 +35,8 @@ static_assert(sizeof(void*) <= sizeof(DeviceId::value));
 #endif
 
 /// The hosted cables named, in the order their handles were given.
-deluge::fast_vector<::MIDICable*>& hosted() {
-	static deluge::fast_vector<::MIDICable*> table;
+deluge::fast_vector<deluge::midi::Device*>& hosted() {
+	static deluge::fast_vector<deluge::midi::Device*> table;
 	return table;
 }
 
@@ -48,7 +46,7 @@ deluge::fast_vector<::MIDICable*>& hosted() {
 
 } // namespace
 
-DeviceId id_of(const ::MIDICable& cable) {
+DeviceId id_of(const deluge::midi::Device& cable) {
 	if (&cable == &MIDIDeviceManager::dinMIDIPorts) {
 		return kDin;
 	}
@@ -61,21 +59,21 @@ DeviceId id_of(const ::MIDICable& cable) {
 	if (&cable == &MIDIDeviceManager::upstreamUSBMIDICable3) {
 		return kUpstreamUsb3;
 	}
-	deluge::fast_vector<::MIDICable*>& table = hosted();
+	deluge::fast_vector<deluge::midi::Device*>& table = hosted();
 	if (const auto at = std::ranges::find(table, &cable); at != table.end()) {
 		return hosted_id(at - table.begin());
 	}
 	try {
-		// The one place a `const MIDICable&` (the scenes' learn paths hold it const) becomes the mutable pointer the
-		// legacy writes `cable_of` serves need. Every cable is a mutable object, so the cast is sound.
-		table.push_back(const_cast<::MIDICable*>(&cable));
+		// The one place a `const deluge::midi::Device&` (the scenes' learn paths hold it const) becomes the mutable
+		// pointer the legacy writes `cable_of` serves need. Every cable is a mutable object, so the cast is sound.
+		table.push_back(const_cast<deluge::midi::Device*>(&cable));
 	} catch (deluge::exception&) {
 		return {};
 	}
 	return hosted_id(table.size() - 1);
 }
 
-::MIDICable* cable_of(DeviceId id) {
+deluge::midi::Device* cable_of(DeviceId id) {
 	if (id == kDin) {
 		return &MIDIDeviceManager::dinMIDIPorts;
 	}
@@ -88,7 +86,7 @@ DeviceId id_of(const ::MIDICable& cable) {
 	if (id == kUpstreamUsb3) {
 		return &MIDIDeviceManager::upstreamUSBMIDICable3;
 	}
-	const deluge::fast_vector<::MIDICable*>& table = hosted();
+	const deluge::fast_vector<deluge::midi::Device*>& table = hosted();
 	if (id.value < kFirstHosted.value || id.value - kFirstHosted.value >= table.size()) {
 		return nullptr;
 	}

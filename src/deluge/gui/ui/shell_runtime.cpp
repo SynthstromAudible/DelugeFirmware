@@ -65,7 +65,7 @@ uint32_t ShellRuntime::nowMs() const {
 	return clock_.advance(AudioEngine::audioSampleTimer);
 }
 
-bool ShellRuntime::route_midi_learn(deluge::ui::shell::UiEvent::Kind kind, MIDICable& cable, int32_t channel,
+bool ShellRuntime::route_midi_learn(deluge::ui::shell::UiEvent::Kind kind, deluge::midi::Device& cable, int32_t channel,
                                     int32_t data1, int32_t data2) {
 	return shell().route_midi(deluge::ui::shell::UiEvent{.kind = kind,
 	                                                     .channel = static_cast<uint8_t>(channel),
