@@ -845,6 +845,8 @@ class JLinkRunner:
             header = [
                 "set pagination off",
                 "set confirm off",
+                # The scripts cast with C types; a Rust ELF would otherwise switch gdb to Rust.
+                "set language c",
                 f"target extended-remote :{deluge_jlink.GDB_PORT}",
             ]
             path.write_text("\n".join([*header, *script]) + "\n")

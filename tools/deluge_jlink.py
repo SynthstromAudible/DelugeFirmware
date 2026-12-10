@@ -398,6 +398,8 @@ def _start(
     header = [
         "set pagination off",
         "set confirm off",
+        # The scripts cast with C types; a Rust ELF would otherwise switch gdb to Rust.
+        "set language c",
         f"target extended-remote :{GDB_PORT}",
     ]
     script = list(header)
