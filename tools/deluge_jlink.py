@@ -301,6 +301,13 @@ def gdb_script(
     ]
 
 
+def gdb_argv(gdb: str, script: str, elf: str, load: bool) -> list[str]:
+    """gdb's command line. A load runs without the ELF's symbols: the loader runs from SRAM the image also links
+    to, so the image's debug info unwinds the loader's frames wrongly, and gdb unwinds again after every write
+    (through a remote J-Link that spins for minutes). An attach gets them: the running image is the ELF."""
+    return [gdb, "-q", "-x", script, *([] if load else [elf])]
+
+
 def load_error(lines: list[str]) -> TargetError:
     """The error for a gdb transcript that never reached probe_load.LAUNCHING_MARKER."""
     return TargetError(3, "probe-error", probe_load.jlink_failure(lines))
@@ -417,7 +424,7 @@ def _start(
     Path(gdb_script_path).write_text("\n".join(script) + "\n")
 
     gdb = subprocess.Popen(
-        [args.gdb, "-q", "-x", gdb_script_path, args.elf],
+        gdb_argv(args.gdb, gdb_script_path, args.elf, load=not args.no_load),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

@@ -55,6 +55,16 @@ class LoadScriptTests(unittest.TestCase):
         )
         self.assertEqual(args.paint, [probe_load.Paint(0x20200000, 16, 0x57ACC0DE)])
 
+    def test_a_load_gives_gdb_no_symbols(self):
+        # The loader runs from SRAM the image also links to: the image's debug info would unwind the loader's
+        # frames wrongly, and gdb re-unwinds after every write.
+        argv = deluge_jlink.gdb_argv("gdb", "load.gdb", "x.elf", load=True)
+        self.assertEqual(argv, ["gdb", "-q", "-x", "load.gdb"])
+
+    def test_an_attach_without_a_load_gives_gdb_the_running_image_s_symbols(self):
+        argv = deluge_jlink.gdb_argv("gdb", "load.gdb", "x.elf", load=False)
+        self.assertEqual(argv, ["gdb", "-q", "-x", "load.gdb", "x.elf"])
+
 
 class LoadErrorTests(unittest.TestCase):
     """A session that never printed the launching line ends in a probe-error that says why, from its transcript."""
