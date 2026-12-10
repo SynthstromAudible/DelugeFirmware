@@ -85,11 +85,11 @@ struct Hold {
 	///       {down_ms, held, x, y} elsewhere is unaffected.
 	///
 	/// Legacy never emits a discrete "held long enough" event on the pad path: the per-view FSMs
-	/// either test the elapsed time once, at release (session_view.cpp, arranger_view.cpp), or arm
-	/// a *one-shot* timer at press (qwerty_ui.cpp). The one-shot timer is itself the latch, and an
-	/// immediate-mode component that is re-entered every tick has nowhere else to keep it: without
-	/// this bit the deadline stays crossed and `Hold` would repeat on every frame for as long as
-	/// the pad is down, which is exactly what a one-shot timer does not do.
+	/// either test the elapsed time once, at release (`origin/main:src/deluge/gui/views/session_view.cpp`,
+	/// `origin/main:src/deluge/gui/views/arranger_view.cpp`), or arm a *one-shot* timer at press (qwerty_ui.cpp). The
+	/// one-shot timer is itself the latch, and an immediate-mode component that is re-entered every tick has nowhere
+	/// else to keep it: without this bit the deadline stays crossed and `Hold` would repeat on every frame for as long
+	/// as the pad is down, which is exactly what a one-shot timer does not do.
 	bool hold_reported = false;
 };
 /// Generic deadline. **Used by no widget**: every widget with motion asks

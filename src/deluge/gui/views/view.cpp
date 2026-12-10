@@ -37,7 +37,7 @@
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
@@ -1124,7 +1124,6 @@ static const uint32_t modButtonUIModes[] = {UI_MODE_AUDITIONING,
                                             UI_MODE_CLIP_PRESSED_IN_SONG_VIEW,
                                             UI_MODE_NOTES_PRESSED,
                                             UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION,
-                                            UI_MODE_HOLDING_ARRANGEMENT_ROW,
                                             UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES,
                                             UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED,
                                             UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED,
@@ -1191,7 +1190,7 @@ void View::setModLedStates() {
 			break;
 		}
 		case UIType::ARRANGER: {
-			Output* output = arrangerView.outputsOnScreen[arrangerView.yPressedEffective];
+			Output* output = arrangerHeldRowOutput();
 
 			// The held row's track may have no clip (a track made in the arranger), while the knobs are on another's.
 			const Clip* clip = output != nullptr ? currentSong->getClipWithOutput(output) : nullptr;
@@ -1353,7 +1352,7 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 	// or
 	// 2) we've pressed a clip while vu meter was active
 	// then let's continue to render VU meter
-	if (knobFocus_.vu_meter && (knobMode() == 0 || (knobsOnClipContext() && renderedVUMeter))) {
+	if (vuMeterShows()) {
 		PadLEDs::renderingLock = true;
 
 		// get max Y display that would be rendered based on AudioEngine::approxRMSLevel
@@ -1402,6 +1401,16 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 
 	// return false so that the usual sidebar rendering can be drawn
 	return false;
+}
+
+bool View::updateVUMeterShown() {
+	renderedVUMeter = vuMeterShows();
+	if (renderedVUMeter) {
+		// Not drawn into the image a legacy render sends: that render draws it afresh.
+		cachedMaxYDisplayForVUMeterL = -1;
+		cachedMaxYDisplayForVUMeterR = -1;
+	}
+	return renderedVUMeter;
 }
 
 /// For the views' graphicsRoutine(): render the VU meter into the sidebar if it is showing, and send the sidebar only

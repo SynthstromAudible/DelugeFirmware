@@ -34,12 +34,9 @@ public:
 			if (!output->id()) {
 				continue; // a track the song has not given an id cannot be named
 			}
-			deluge::ui::scenes::bind::TrackFact fact{.output_id = *output->id()};
-			fact.kind = trackKindOf(output->type).value_or(project::TrackKind::SYNTH);
-			if (output->type == OutputType::MIDI_OUT || output->type == OutputType::CV) {
-				fact.channel = static_cast<::NonAudioInstrument*>(output)->getChannel();
-			}
-			list.push_back(fact);
+			list.push_back({.output_id = *output->id(),
+			                .kind = trackKindOf(output->type).value_or(project::TrackKind::SYNTH),
+			                .kind_detail = output_kind_detail(*output)});
 		}
 		return list;
 	}

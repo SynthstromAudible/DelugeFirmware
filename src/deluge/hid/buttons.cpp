@@ -20,7 +20,7 @@
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -208,7 +208,7 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 			}
 			else {
 				UI* currentUI = getCurrentUI();
-				bool isOLEDSessionView = (currentUI == &sessionView || currentUI == &arrangerView);
+				bool isOLEDSessionView = (currentUI == &sessionView || arrangerIs(currentUI));
 				// only display tempo pop-up if we're using 7SEG or we're not currently in Song / Arranger View
 				if (!songLoader.isLoadingSong() && !isOLEDSessionView) {
 					playbackHandler.commandDisplayTempo();

@@ -10,16 +10,21 @@
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/track_audition.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <expected>
 #include <format>
 #include <map>
 #include <optional>
@@ -255,6 +260,155 @@ struct RecordingClipCommands final : bind::ClipCommands {
 	}
 };
 
+/// @brief @p window as a call line writes it: `clip[start,end)`.
+[[nodiscard]] inline std::string describe(const bind::ClipWindow& window) {
+	return std::format("{}[{},{})", window.clip.clip_id, window.start, window.end);
+}
+
+/// @brief A recording `bind::NoteClipboard`: every call is a line in `calls`; the calls answer `done`, the reads the
+///        fields.
+struct RecordingNoteClipboard final : bind::NoteClipboard {
+	std::vector<std::string> calls;
+	bool done = true;             ///< what the copies and pastes answer
+	bool notes_held = false;      ///< what `holds_notes` answers
+	bool automation_held = false; ///< what `holds_automation` answers
+
+	bool copy_notes(bind::ClipWindow window, bool selected_drum_only) override {
+		calls.push_back(std::format("copy_notes {}{}", describe(window), selected_drum_only ? " drum" : ""));
+		return done;
+	}
+	bool paste_notes(bind::ClipWindow window, bool overwrite) override {
+		calls.push_back(std::format("paste_notes {}{}", describe(window), overwrite ? "" : " on-top"));
+		return done;
+	}
+	bool copy_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
+		calls.push_back(std::format("copy_automation {} knob {}", describe(window), mod_encoder));
+		return done;
+	}
+	bool paste_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
+		calls.push_back(std::format("paste_automation {} knob {}", describe(window), mod_encoder));
+		return done;
+	}
+	[[nodiscard]] bool holds_notes() const override { return notes_held; }
+	[[nodiscard]] bool holds_automation() const override { return automation_held; }
+};
+/// @brief A recording `bind::ClipEdits`: every call is a line in `calls`; each answers `done`, a made row `made`, a
+///        flip `flipped` and a quantize turn `quantized`.
+struct RecordingClipEdits final : bind::ClipEdits {
+	std::vector<std::string> calls;
+	bool done = true;                                 ///< what the calls that say whether they did it answer
+	project::NoteRowAddress made{};                   ///< the row `create_drum_row` answers it made, when `done`
+	std::optional<project::KitRowId> flipped{};       ///< the kit row `flip_drum` answers
+	std::vector<project::NoteRowAddress> quantized{}; ///< the rows `quantize` answers it changed
+
+	bool enter_scale_mode(project::ClipAddress clip, std::optional<int8_t> root) override {
+		calls.push_back(std::format("enter_scale_mode {} {}", clip.clip_id, root ? std::to_string(*root) : "-"));
+		return done;
+	}
+	bool exit_scale_mode(project::ClipAddress clip) override {
+		calls.push_back(std::format("exit_scale_mode {}", clip.clip_id));
+		return done;
+	}
+	bool change_root_note(project::ClipAddress clip, int8_t root) override {
+		calls.push_back(std::format("change_root_note {} {}", clip.clip_id, root));
+		return done;
+	}
+	bool cycle_scale() override {
+		calls.push_back("cycle_scale");
+		return done;
+	}
+	bool set_scale(music::Scale scale) override {
+		calls.push_back(std::format("set_scale {}", static_cast<int32_t>(scale)));
+		return done;
+	}
+	bool change_device(project::ClipAddress clip, project::TrackKind kind) override {
+		calls.push_back(std::format("change_device {} {}", clip.clip_id, static_cast<int32_t>(kind)));
+		return done;
+	}
+	bool add_kit_row(project::ClipAddress clip) override {
+		calls.push_back(std::format("add_kit_row {}", clip.clip_id));
+		return done;
+	}
+	void set_affect_entire(project::ClipAddress clip, bool on) override {
+		calls.push_back(std::format("set_affect_entire {} {}", clip.clip_id, on ? "on" : "off"));
+	}
+	void set_on_keyboard(project::ClipAddress clip, bool on) override {
+		calls.push_back(std::format("set_on_keyboard {} {}", clip.clip_id, on ? "on" : "off"));
+	}
+	void set_on_automation(project::ClipAddress clip, bool on) override {
+		calls.push_back(std::format("set_on_automation {} {}", clip.clip_id, on ? "on" : "off"));
+	}
+	void shift_colour(project::ClipAddress clip, int32_t offset) override {
+		calls.push_back(std::format("shift_colour {} {:+}", clip.clip_id, offset));
+	}
+	void set_keyboard_state(project::ClipAddress clip, const project::KeyboardState&) override {
+		calls.push_back(std::format("set_keyboard_state {}", clip.clip_id));
+	}
+	std::vector<project::NoteRowAddress> quantize(project::ClipAddress clip,
+	                                              std::optional<std::span<const project::NoteRowAddress>> rows,
+	                                              int8_t amount, uint32_t square_ticks) override {
+		std::string reached = rows ? "" : " all";
+		for (const project::NoteRowAddress& row : rows.value_or(std::span<const project::NoteRowAddress>{})) {
+			reached += " " + describe(project::RowAddress{row});
+		}
+		calls.push_back(std::format("quantize {}{} {:+} {}", clip.clip_id, reached, amount, square_ticks));
+		return quantized;
+	}
+	bool transpose_screen(project::ClipAddress clip, int32_t start, int32_t end, int8_t offset,
+	                      bool in_octave) override {
+		calls.push_back(std::format("transpose_screen {} {}-{} {:+}{}", clip.clip_id, start, end, offset,
+		                            in_octave ? " octave" : ""));
+		return done;
+	}
+	bool create_drum(project::NoteRowAddress row, project::DrumType type) override {
+		calls.push_back(std::format("create_drum {} {}", describe(project::RowAddress{row}), drum_type_name(type)));
+		return done;
+	}
+	std::optional<project::NoteRowAddress> create_drum_row(project::ClipAddress clip, bind::KitRowEnd end,
+	                                                       project::DrumType type) override {
+		calls.push_back(std::format("create_drum_row {} {} {}", clip.clip_id,
+		                            end == bind::KitRowEnd::Lowest ? "lowest" : "highest", drum_type_name(type)));
+		return done ? std::optional{made} : std::nullopt;
+	}
+	bool delete_kit_row(project::NoteRowAddress row) override {
+		calls.push_back("delete_kit_row " + describe(project::RowAddress{row}));
+		return done;
+	}
+	bool delete_unused_kit_rows(project::ClipAddress clip) override {
+		calls.push_back(std::format("delete_unused_kit_rows {}", clip.clip_id));
+		return done;
+	}
+	bool move_kit_row(project::NoteRowAddress row, int32_t rows) override {
+		calls.push_back(std::format("move_kit_row {} {:+}", describe(project::RowAddress{row}), rows));
+		return done;
+	}
+	bool reorder_kit_row(project::NoteRowAddress row, project::NoteRowAddress onto) override {
+		calls.push_back(std::format("reorder_kit_row {} {}", describe(project::RowAddress{row}),
+		                            describe(project::RowAddress{onto})));
+		return done;
+	}
+	std::optional<project::KitRowId> flip_drum(project::NoteRowAddress row, int8_t offset) override {
+		calls.push_back(std::format("flip_drum {} {:+}", describe(project::RowAddress{row}), offset));
+		return flipped;
+	}
+	void remove_drum(project::ClipAddress clip, project::KitRowId drum) override {
+		calls.push_back(std::format("remove_drum {} k{}", clip.clip_id, std::to_underlying(drum)));
+	}
+
+private:
+	[[nodiscard]] static const char* drum_type_name(project::DrumType type) {
+		switch (type) {
+		case project::DrumType::SOUND:
+			return "sound";
+		case project::DrumType::MIDI:
+			return "midi";
+		case project::DrumType::GATE:
+			return "gate";
+		}
+		return "?";
+	}
+};
+
 /// @brief A fake `bind::ArrangementRows`: every read answers from its public field; `instances` from `instances_by`,
 ///        those overlapping the range asked.
 struct FakeArrangementRows final : bind::ArrangementRows {
@@ -269,6 +423,13 @@ struct FakeArrangementRows final : bind::ArrangementRows {
 	bool vu = false;
 
 	[[nodiscard]] std::vector<bind::ArrangementTrack> tracks() const override { return track_list; }
+	[[nodiscard]] std::optional<bind::ArrangementTrackStatus> track_status(project::TrackId track) const override {
+		const auto it = std::ranges::find(track_list, track, &bind::ArrangementTrack::track);
+		if (it == track_list.end()) {
+			return std::nullopt;
+		}
+		return bind::ArrangementTrackStatus{.muted = it->muted, .soloing = it->soloing, .recording = it->recording};
+	}
 	[[nodiscard]] std::vector<bind::ArrangementInstance> instances(project::TrackId track, int32_t from,
 	                                                               int32_t to) const override {
 		std::vector<bind::ArrangementInstance> list;
@@ -311,6 +472,88 @@ struct RecordingArrangementScroll final : bind::ArrangementScroll {
 	void set_follow_mode(bool on) override {
 		calls.push_back(std::format("set_follow_mode {}", on ? "on" : "off"));
 		follow = on;
+	}
+};
+
+/// @brief A recording `bind::ArrangementEdits`: every call is a line in `calls`, tracks, instances and clips by id
+///        (`-` for none); `refusal`, when set, is what every call answers; otherwise an add answers `next_instance` and
+///        a clip-making call `next_clip`.
+struct RecordingArrangementEdits final : bind::ArrangementEdits {
+	std::vector<std::string> calls;
+	std::optional<bind::EditRefusal> refusal;
+	project::InstanceId next_instance{1};
+	project::ClipId next_clip{1};
+
+	std::expected<project::InstanceId, bind::EditRefusal>
+	add_instance(bind::InstancePlace at, std::optional<project::ClipId> clip, int32_t length) override {
+		calls.push_back(
+		    std::format("add_instance {}@{} {} +{}", std::to_underlying(at.track), at.pos, id_text(clip), length));
+		return answer(next_instance);
+	}
+	std::expected<void, bind::EditRefusal> remove_instance(project::TrackId track, project::InstanceId id) override {
+		calls.push_back(std::format("remove_instance {}.{}", std::to_underlying(track), std::to_underlying(id)));
+		return answer();
+	}
+	std::expected<void, bind::EditRefusal> resize_instance(project::TrackId track, project::InstanceId id,
+	                                                       int32_t length) override {
+		calls.push_back(
+		    std::format("resize_instance {}.{} {}", std::to_underlying(track), std::to_underlying(id), length));
+		return answer();
+	}
+	std::expected<void, bind::EditRefusal> move_instance(project::TrackId track, project::InstanceId id,
+	                                                     bind::InstancePlace to) override {
+		calls.push_back(std::format("move_instance {}.{} {}@{}", std::to_underlying(track), std::to_underlying(id),
+		                            std::to_underlying(to.track), to.pos));
+		return answer();
+	}
+	std::expected<void, bind::EditRefusal> set_instance_clip(project::TrackId track, project::InstanceId id,
+	                                                         std::optional<project::ClipId> clip) override {
+		calls.push_back(std::format("set_instance_clip {}.{} {}", std::to_underlying(track), std::to_underlying(id),
+		                            id_text(clip)));
+		return answer();
+	}
+	std::expected<project::ClipId, bind::EditRefusal> clone_to_white(project::TrackId track,
+	                                                                 project::InstanceId id) override {
+		calls.push_back(std::format("clone_to_white {}.{}", std::to_underlying(track), std::to_underlying(id)));
+		return answer(next_clip);
+	}
+	std::expected<project::ClipId, bind::EditRefusal> give_clip(project::TrackId track,
+	                                                            project::InstanceId id) override {
+		calls.push_back(std::format("give_clip {}.{}", std::to_underlying(track), std::to_underlying(id)));
+		return answer(next_clip);
+	}
+	std::expected<project::ClipAddress, bind::EditRefusal>
+	move_to_session(project::TrackId track, project::InstanceId id, uint8_t row) override {
+		calls.push_back(
+		    std::format("move_to_session {}.{} row {}", std::to_underlying(track), std::to_underlying(id), row));
+		return answer(project::ClipAddress{.clip_id = static_cast<uint32_t>(next_clip)});
+	}
+	std::expected<void, bind::EditRefusal> shift_time(int32_t from, int32_t amount) override {
+		calls.push_back(std::format("shift_time {} {:+}", from, amount));
+		return answer();
+	}
+	void clear_arrangement() override { calls.push_back("clear_arrangement"); }
+	void focus_instance(project::TrackId track, project::InstanceId id) override {
+		calls.push_back(std::format("focus_instance {}.{}", std::to_underlying(track), std::to_underlying(id)));
+	}
+	void end_hold() override { calls.push_back("end_hold"); }
+
+private:
+	[[nodiscard]] static std::string id_text(std::optional<project::ClipId> clip) {
+		return clip ? std::format("{}", std::to_underlying(*clip)) : std::string{"-"};
+	}
+	template <typename T>
+	[[nodiscard]] std::expected<T, bind::EditRefusal> answer(T value) const {
+		if (refusal) {
+			return std::unexpected{*refusal};
+		}
+		return value;
+	}
+	[[nodiscard]] std::expected<void, bind::EditRefusal> answer() const {
+		if (refusal) {
+			return std::unexpected{*refusal};
+		}
+		return {};
 	}
 };
 

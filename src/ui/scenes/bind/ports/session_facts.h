@@ -38,9 +38,12 @@ struct SessionClipFact {
 	bool has_mute_command = false;    ///< a MIDI command is learned to its launch
 	bool input_learned = false;       ///< its instrument's MIDI input is learned
 	int16_t output_hue = 0;           ///< the track's hue, 0 while none is set
-	std::string track_name;           ///< the track's name (a preset's, or empty)
-	std::string clip_name;            ///< the clip's own name, empty for none
-	int32_t channel = 0;              ///< a MIDI or CV track's channel
+	/// @brief The track's name as its held clip's screen shows it: its own (a preset's), else a MIDI track's channel
+	///        with its suffix letter ("Lower", "Upper", "Transpose" past the channels) or a CV track's ("1 and 2" for
+	///        both), else empty.
+	std::string track_name;
+	std::string clip_name;                  ///< the clip's own name, empty for none
+	project::TrackKindDetail kind_detail{}; ///< a MIDI or CV track's channel, an audio track's mode
 	bool operator==(const SessionClipFact&) const = default;
 };
 

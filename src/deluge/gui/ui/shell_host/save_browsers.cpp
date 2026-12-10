@@ -8,10 +8,7 @@
 #include "gui/ui/save/document_jobs.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
@@ -51,23 +48,10 @@ bool open_row(sv::SaveTarget row, const deluge::gui::save::DocumentJob& job) {
 	ctx.ports = deluge::gui::shell_host::host_ports();
 	sv::save_scene().open(ctx);
 	const deluge::ui::shell::SceneId scene{.kind = sv::kSaveSceneKind, .arg = std::to_underlying(row)};
-	if (isUIOpen(&shellHostUI)) {
-		const bool pushed = shellHostUI.shell().stack().push(scene);
-		if (!pushed) {
-			sv::save_scene().cancel_open();
-		}
-		ShellRuntime::armTickSoon();
-		return pushed;
-	}
-	shellHostUI.setInitialScene(scene);
-	// As every guest opens: whatever popup legacy's display holds does not stay over the browser.
-	display->cancelPopup();
-	if (!openUI(&shellHostUI)) {
+	if (!deluge::gui::shell_host::open_guest_scene(scene)) {
 		sv::save_scene().cancel_open();
 		return false;
 	}
-	// Opened over the view with no editor: its close saves no settings and leaves the UI mode alone.
-	shellHostUI.markVisitWithoutEditor();
 	return true;
 }
 

@@ -410,14 +410,20 @@ void delete_automation(const bridge::LaneTarget& lane, Action* action, bool shou
 	const int32_t shownBefore = shown(lane); // what showed, before the automation goes
 
 	if (action) {
-		action->recordParamChangeIfNotAlreadySnapshotted(lane, true);
+		action->recordParamChangeIfNotAlreadySnapshotted(lane, true); // takes the nodes, where it records
 	}
-
-	else {
-		nodesRef.clear();
+	nodesRef.clear();
+	// The lane keeps the value it showed, as stripAutomationKeeping() does: it becomes the base, so the player that
+	// follows the cleared lane plays it and a set no player plays reads it, and the two agree
+	if (wasAutomated) {
+		project::set_base(*bridge::doc_of(lane), shownBefore);
 	}
 	if (!deluge::memory::onRenderTier()) {
 		deluge::modulation::postLaneCommand(lane, {.kind = deluge::modulation::LaneCommand::Kind::CLEAR}, 0);
+		if (wasAutomated) {
+			deluge::modulation::postLaneCommand(
+			    lane, {.kind = deluge::modulation::LaneCommand::Kind::BASE, .value = shownBefore}, 0);
+		}
 	}
 
 	if (!deluge::memory::onRenderTier()) {

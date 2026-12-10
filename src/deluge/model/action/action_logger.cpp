@@ -17,7 +17,7 @@
 #include "model/action/action_logger.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
@@ -468,11 +468,11 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 		if (action->type == ActionType::ARRANGEMENT_RECORD) {
 
 			// If user is in song view or arranger view, just stay in that UI.
-			if (getCurrentUI() == &arrangerView || getCurrentUI() == &sessionView) {
+			if (arrangerIs(getCurrentUI()) || getCurrentUI() == &sessionView) {
 				action->view = getRootUI();
 
 				// If in arranger view, don't go scrolling anywhere - that'd just visually confuse things
-				if (getCurrentUI() == &arrangerView) {
+				if (arrangerIs(getCurrentUI())) {
 					action->xScrollArranger[time] = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
 				}
 			}
@@ -487,10 +487,10 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 		if (updateVisually && getCurrentUI() == getRootUI() && step_clip_held) {
 
 			// Switching between session / arranger
-			if (action->view == &sessionView && getCurrentUI() == &arrangerView) {
+			if (action->view == &sessionView && arrangerIs(getCurrentUI())) {
 				whichAnimation = Animation::ARRANGEMENT_TO_SESSION;
 			}
-			else if (action->view == &arrangerView && getCurrentUI() == &sessionView) {
+			else if (arrangerIs(action->view) && getCurrentUI() == &sessionView) {
 				whichAnimation = Animation::SESSION_TO_ARRANGEMENT;
 			}
 
@@ -503,10 +503,10 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 			}
 
 			// Entering / exiting arranger
-			else if (action->view == &arrangerView && getCurrentUI()->toClipMinder()) {
+			else if (arrangerIs(action->view) && getCurrentUI()->toClipMinder()) {
 				whichAnimation = Animation::CLIP_MINDER_TO_ARRANGEMENT;
 			}
-			else if (action->view->toClipMinder() && getCurrentUI() == &arrangerView) {
+			else if (action->view->toClipMinder() && arrangerIs(getCurrentUI())) {
 				whichAnimation = Animation::ARRANGEMENT_TO_CLIP_MINDER;
 			}
 
@@ -536,7 +536,7 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 			else {
 				if (getCurrentUI() != &keyboardScreen) {
 
-					if (getCurrentUI() == &arrangerView) {
+					if (arrangerIs(getCurrentUI())) {
 						if (currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT] != action->xZoomArranger[time]) {
 							whichAnimation = Animation::ZOOM;
 						}
@@ -596,8 +596,8 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 
 		// Now do the animation we decided on - for animations which we prefer to set up before reverting the actual
 		// action
-		if (whichAnimation == Animation::SCROLL && getCurrentUI() == &arrangerView) {
-			bool worthDoingAnimation = arrangerView.initiateXScroll(action->xScrollArranger[time]);
+		if (whichAnimation == Animation::SCROLL && arrangerIs(getCurrentUI())) {
+			bool worthDoingAnimation = arrangerInitiateXScroll(action->xScrollArranger[time]);
 			if (!worthDoingAnimation) {
 				whichAnimation = Animation::NONE;
 				goto otherOption;
@@ -605,27 +605,26 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 		}
 		else {
 otherOption:
-			if (getCurrentUI() != &arrangerView || whichAnimation != Animation::ZOOM) {
+			if (!arrangerIs(getCurrentUI()) || whichAnimation != Animation::ZOOM) {
 				currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] =
 				    action->xScrollArranger[time]; // Have to do this if we didn't do the actual scroll animation yet
 				                                   // some scrolling happened
 			}
 		}
 
-		if (whichAnimation == Animation::SCROLL && getCurrentUI() != &arrangerView) {
+		if (whichAnimation == Animation::SCROLL && !arrangerIs(getCurrentUI())) {
 			undoClipScroll(action->xScrollClip[time]);
 		}
-		else if (getCurrentUI() == &arrangerView || whichAnimation != Animation::ZOOM) {
+		else if (arrangerIs(getCurrentUI()) || whichAnimation != Animation::ZOOM) {
 			currentSong->persistentView.xScroll[NAVIGATION_CLIP] =
 			    action->xScrollClip[time]; // Have to do this if we didn't do the actual scroll animation yet some
 			                               // scrolling happened
 		}
 
 		if (whichAnimation == Animation::ZOOM) {
-			if (getCurrentUI() == &arrangerView) {
-				arrangerView.initiateXZoom(
-				    howMuchMoreMagnitude(action->xZoomArranger[time], arrangerZoomBeforeTransition),
-				    action->xScrollArranger[time], arrangerZoomBeforeTransition);
+			if (arrangerIs(getCurrentUI())) {
+				arrangerInitiateXZoom(howMuchMoreMagnitude(action->xZoomArranger[time], arrangerZoomBeforeTransition),
+				                      action->xScrollArranger[time], arrangerZoomBeforeTransition);
 			}
 			else {
 				undoClipZoom(howMuchMoreMagnitude(action->xZoomClip[time], songZoomBeforeTransition),
@@ -727,7 +726,7 @@ currentClipSwitchedOver:
 	}
 
 	else if (whichAnimation == Animation::CLIP_MINDER_TO_ARRANGEMENT) {
-		changeRootUI(&arrangerView);
+		arrangerOpenAsRoot();
 	}
 
 	else if (whichAnimation == Animation::ARRANGEMENT_TO_CLIP_MINDER) {
@@ -746,7 +745,7 @@ currentClipSwitchedOver:
 	}
 
 	else if (whichAnimation == Animation::SESSION_TO_ARRANGEMENT) {
-		changeRootUI(&arrangerView);
+		arrangerOpenAsRoot();
 	}
 
 	else if (whichAnimation == Animation::ARRANGEMENT_TO_SESSION) {
@@ -797,8 +796,8 @@ currentClipSwitchedOver:
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 		}
-		else if (currentUI == &arrangerView) {
-			arrangerView.repopulateOutputsOnScreen(whichAnimation == Animation::NONE);
+		else if (arrangerIs(currentUI)) {
+			arrangerRefreshRows(whichAnimation == Animation::NONE);
 		}
 
 		// Usually need to re-display the mod LEDs etc, but not if either of these animations is happening, which means
@@ -1002,7 +1001,10 @@ const uint32_t reversionUIModes[] = {
 };
 
 bool ActionLogger::allowedToDoReversion() {
-	return (currentSong && getCurrentUI() == getRootUI() && isUIModeWithinRange(reversionUIModes));
+	if (const UI* ui = getCurrentUI(); ui != getRootUI() || (ui != nullptr && ui->refuses_reversion())) {
+		return false;
+	}
+	return currentSong && isUIModeWithinRange(reversionUIModes);
 }
 
 void ActionLogger::notifyClipRecordingAborted(Clip* clip) {

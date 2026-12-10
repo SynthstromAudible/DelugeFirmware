@@ -178,7 +178,7 @@ void sessionFlashPlayRoutine() {
 }
 
 void sessionDisplayPotentialTempoChange(UI* ui) {
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW || (hostedIsRoot() && session_scene().held_clip())) {
+	if (hostedIsRoot() && session_scene().held_clip()) {
 		return;
 	}
 	if (getCurrentUI() != ui || deluge::hid::display::OLED::isPermanentPopupPresent()) {
@@ -249,13 +249,6 @@ bool sessionShowRootNoteAndScale() {
 		redraw(true, false, false); // the resting screen shows the root note and scale
 	}
 	return true;
-}
-
-void sessionHoldClipFromArranger(Clip* clip, uint8_t x, uint8_t y, int32_t row) {
-	if (clip == nullptr || currentSong->live.clips.session_clips.getIndexForClip(clip) < 0) {
-		return;
-	}
-	session_scene().take_held_clip(deluge::project::ClipAddress{.clip_id = clip->id()}, x, y, row);
 }
 
 void sessionEditNumRepeatsTilLaunch(int32_t offset) {

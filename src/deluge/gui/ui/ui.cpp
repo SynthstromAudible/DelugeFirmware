@@ -175,9 +175,7 @@ void changeRootUI(UI* newUI) {
 	uiNavigationHierarchy[0] = newUI;
 	numUIsOpen = 1;
 
-	if (currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW) {
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
-	}
+	uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 	PadLEDs::reassessGreyout();
 	newUI->opened(); // These all can't fail, I guess.
 
@@ -513,6 +511,11 @@ bool isUIModeActiveExclusively(uint32_t uiMode) {
 
 const uint32_t selectEncoderUIModes[] = {UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR, UI_MODE_NOTES_PRESSED,
                                          UI_MODE_AUDITIONING, UI_MODE_STUTTERING, 0};
+
+bool rootUIRefusesRecordToggle() {
+	const RootUI* const root = getRootUI();
+	return root != nullptr && root->refuses_record_toggle();
+}
 
 // Checks that all of the currently active UI modes are within the list of modes provided. As well as making things
 // tidy, the main point of this is to still return true when more than one of the modes on the list provided is active.

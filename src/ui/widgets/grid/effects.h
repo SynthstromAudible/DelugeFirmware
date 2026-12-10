@@ -64,7 +64,8 @@ void greyout(GridFrame& f, GreyoutMask mask, int32_t amount);
 
 // ---------------------------------------------------------------------------------------------
 // Tap / hold gestures -- SessionView::padAction's clip-press FSM
-// (gui/views/session_view.cpp), with arranger_view.cpp and qwerty_ui.cpp
+// (`origin/main:src/deluge/gui/views/session_view.cpp`), with `origin/main:src/deluge/gui/views/arranger_view.cpp` and
+// qwerty_ui.cpp
 // ---------------------------------------------------------------------------------------------
 
 /// @brief What one call to gesture() observed.
@@ -83,7 +84,8 @@ enum class GestureEvent : uint8_t {
 ///
 /// 500 ms is legacy's `kShortPressTime` -- `kSampleRate / 2` (definitions_cxx.hpp), i.e.
 /// half a second -- and is also written as a literal `500` where the same threshold is armed as a
-/// UI timer (qwerty_ui.cpp, session_view.cpp, arranger_view.cpp).
+/// UI timer (qwerty_ui.cpp, `origin/main:src/deluge/gui/views/session_view.cpp`,
+/// `origin/main:src/deluge/gui/views/arranger_view.cpp`).
 struct HoldPolicy {
 	uint32_t short_press_ms = 500;
 };
@@ -105,7 +107,7 @@ struct HoldPolicy {
 ///         selectedClipPressXDisplay && AudioEngine::audioSampleTimer - selectedClipTimePressed <
 ///         kShortPressTime` -> the action (enter the clip). That is `Tap`.
 ///       - **release outside it** (and the same test spelled the other way round at
-///         arranger_view.cpp, `!actionOnDepress || (audioSampleTimer - pressTime) >=
+///         `origin/main:src/deluge/gui/views/arranger_view.cpp`, `!actionOnDepress || (audioSampleTimer - pressTime) >=
 ///         kShortPressTime` -> `exitSubModeWithoutAction()`): the press ends with no action. That
 ///         is `Release`.
 ///

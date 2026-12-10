@@ -1,0 +1,469 @@
+/// @file
+/// @brief `bind::ClipEdits`' kit-row members: the host's port on the live instrument clip view's kit song, each
+///        member's result asserted on the clip's rows, the kit's drums, the undo log and the selection; and each clip
+///        view gesture asserted to reach its member, through a recording fake. The comparison of the gestures with
+///        legacy is the frozen oracle's (`clip_note_edits_differential_spec`'s kit cases).
+///
+/// The kit song's rows r1, r2 and r3, playing drums 1, 2 and 3, are on pad rows 0 to 2, each with notes.
+
+#include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_drum_creator.h"
+#include "gui/ui/shell_host/shell_host.h"
+#include "project/clip_address.h"
+#include "project/drum_type.h"
+#include "project/note_address.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+
+#include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
+#include "model/instrument/kit.h"
+#include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/settings/runtime_feature_settings.h"
+#include "model/song/song.h"
+
+#include "support/differential/differential.h"
+#include "support/note_edit_fakes.h"
+#include "support/note_edit_rig.h"
+
+#include "cppspec.hpp"
+
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <format>
+#include <initializer_list>
+#include <iterator>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "support/spec_main.h"
+
+namespace diff = deluge::ui::test::differential;
+namespace ne = deluge::ui::test::note_edit;
+namespace project = deluge::project;
+namespace bind = deluge::ui::scenes::bind;
+using deluge::ui::scenes::spec::RecordingClipEdits;
+using deluge::ui::shell::ButtonId;
+using deluge::ui::widgets::core::EncoderRole;
+using diff::Step;
+
+namespace {
+
+/// @brief The audition column.
+constexpr uint8_t kAudition = kDisplayWidth + 1;
+/// @brief The mute column.
+constexpr uint8_t kMute = kDisplayWidth;
+/// @brief The pad row just above the kit song's drums.
+constexpr uint8_t kAbove = 3;
+
+/// @brief The current clip.
+project::ClipAddress current_clip() {
+	return {.clip_id = getCurrentInstrumentClip()->id()};
+}
+
+/// @brief The row on pad row @p y of the current clip, by its address.
+project::NoteRowAddress address_at(uint8_t y) {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	const NoteRow* row = clip->getNoteRowOnScreen(y, currentSong);
+	return row != nullptr ? deluge::bridge::address_of(*clip, *row).value_or(project::NoteRowAddress{})
+	                      : project::NoteRowAddress{};
+}
+
+/// @brief The current kit.
+Kit& kit() {
+	return *static_cast<Kit*>(getCurrentInstrumentClip()->output);
+}
+
+/// @return The current clip's rows, bottom to top: each `r<row id>:<drum>`, the drum `d<its id>`, with `m` for a MIDI
+///         drum and `g` for a gate drum, or `-` for none.
+std::string rows() {
+	std::string out;
+	for (const NoteRow& row : getCurrentInstrumentClip()->noteRows) {
+		std::string drum = "-";
+		if (row.drum != nullptr) {
+			drum = std::format("d{}{}", row.drum->id().value_or(0),
+			                   row.drum->type == DrumType::MIDI   ? "m"
+			                   : row.drum->type == DrumType::GATE ? "g"
+			                                                      : "");
+		}
+		out += std::format("{}r{}:{}", out.empty() ? "" : " ", std::to_underlying(row.row_id().value_or({})), drum);
+	}
+	return out;
+}
+
+/// @return How many drums the current kit holds.
+int64_t kit_drums() {
+	return std::ranges::distance(kit().drums());
+}
+
+/// @return The id of the current kit's selected drum; none for none.
+std::optional<uint32_t> selected_drum() {
+	const Drum* drum = kit().selected_drum();
+	return drum != nullptr ? drum->id() : std::nullopt;
+}
+
+/// @return The newest undo step's type, as a number; none for an empty log.
+std::optional<int32_t> newest_step_type() {
+	const Action* newest = actionLogger.firstAction[BEFORE];
+	return newest != nullptr ? std::optional{static_cast<int32_t>(newest->type)} : std::nullopt;
+}
+
+/// @brief The kit-row step type, as a number.
+const std::optional<int32_t> kKitRowStep{static_cast<int32_t>(ActionType::KIT_ROW_EDIT)};
+
+/// @brief Undo the newest step, as BACK does.
+void undo() {
+	(void)actionLogger.undo();
+}
+
+/// @brief The clip view's kit-row gestures sent to @p fake while it lives.
+struct Routed {
+	explicit Routed(RecordingClipEdits& fake) { deluge::gui::shell_host::route_clip_edits(&fake); }
+	~Routed() { deluge::gui::shell_host::route_clip_edits(nullptr); }
+	Routed(const Routed&) = delete;
+	Routed& operator=(const Routed&) = delete;
+};
+
+/// @brief The delete-unused-rows feature on while it lives, as it was found after.
+struct DeleteUnusedRowsOn {
+	uint32_t saved = runtimeFeatureSettings.get(RuntimeFeatureSettingType::DeleteUnusedKitRows);
+	DeleteUnusedRowsOn() {
+		runtimeFeatureSettings.set(RuntimeFeatureSettingType::DeleteUnusedKitRows,
+		                           static_cast<uint32_t>(RuntimeFeatureStateToggle::On));
+	}
+	~DeleteUnusedRowsOn() { runtimeFeatureSettings.set(RuntimeFeatureSettingType::DeleteUnusedKitRows, saved); }
+	DeleteUnusedRowsOn(const DeleteUnusedRowsOn&) = delete;
+	DeleteUnusedRowsOn& operator=(const DeleteUnusedRowsOn&) = delete;
+};
+
+/// @brief @p call's line with the row addresses on pad rows @p ys of the current clip after it.
+std::string line(std::string_view call, std::initializer_list<uint8_t> ys) {
+	std::string out{call};
+	for (const uint8_t y : ys) {
+		out += " " + deluge::ui::scenes::spec::describe(project::RowAddress{address_at(y)});
+	}
+	return out;
+}
+
+} // namespace
+
+// clang-format off
+describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's port over the clip view's kit "
+                                "gestures", $ {
+	it("makes a MIDI drum on a new row above the drums, the row and its kit row one step the undo takes away", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+
+		const std::optional<project::NoteRowAddress> made = deluge::gui::shell_host::clip_edits().create_drum_row(
+		    current_clip(), bind::KitRowEnd::Highest, project::DrumType::MIDI);
+
+		expect(made.has_value()).to_be_true();
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3 r4:d4m"});
+		expect(kit_drums()).to_equal(4);
+		expect(selected_drum()).to_equal(std::optional<uint32_t>{4});
+		expect(ne::undo_steps()).to_equal(1);
+		expect(newest_step_type()).to_equal(kKitRowStep);
+		expect(std::to_underlying(made.value_or(project::NoteRowAddress{}).row)).to_equal(4u);
+
+		undo();
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
+		expect(kit_drums()).to_equal(3);
+	});
+
+	it("makes a new lowest row below the drums, scrolling the rows up one and keeping their colours", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		const int32_t offset = clip->colourOffset();
+
+		(void)deluge::gui::shell_host::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::Lowest,
+		                                                            project::DrumType::GATE);
+
+		expect(rows()).to_equal(std::string{"r4:d4g r1:d1 r2:d2 r3:d3"});
+		expect(clip->yScroll).to_equal(1);
+		expect(static_cast<int32_t>(clip->colourOffset())).to_equal(offset - 1);
+		expect(ne::undo_steps()).to_equal(1);
+	});
+
+	it("makes a gate drum on a row that plays a sound, and refuses a second of the same type", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const project::NoteRowAddress r3 = address_at(2);
+
+		expect(deluge::gui::shell_host::clip_edits().create_drum(r3, project::DrumType::GATE)).to_be_true();
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d4g"});
+		expect(ne::undo_steps()).to_equal(1);
+		expect(newest_step_type()).to_equal(kKitRowStep);
+
+		expect(deluge::gui::shell_host::clip_edits().create_drum(r3, project::DrumType::GATE)).to_be_false();
+		expect(ne::undo_steps()).to_equal(1);
+
+		undo();
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
+	});
+
+	it("refuses a drum for a row that is gone", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const project::NoteRowAddress gone{.clip = project::ClipId{current_clip().clip_id},
+		                                   .row = project::NoteRowId{99}};
+
+		expect(deluge::gui::shell_host::clip_edits().create_drum(gone, project::DrumType::MIDI)).to_be_false();
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
+		expect(ne::undo_steps()).to_equal(0);
+	});
+
+	// A drum made from an audition two rows above the drums lands on the row just above them, whose audition stays
+	// held after the pad's release, as on main. Undoing the drum then takes that row away under the held audition.
+	it("makes nothing on a MIDI press whose held audition's row an undo took away", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin({Step::pad(kAudition, kAbove + 1, true), Step::press(ButtonId::Midi, true),
+		           Step::press(ButtonId::Midi, false), Step::pad(kAudition, kAbove + 1, false)});
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3 r4:d4m"});
+		expect(deluge::gui::ui::note_edit::row_auditioned(kAbove)).to_be_true();
+		run.feed({Step::press(ButtonId::Back, true), Step::press(ButtonId::Back, false)});
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
+
+		run.feed({Step::press(ButtonId::Midi, true), Step::press(ButtonId::Midi, false)});
+
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
+		expect(kit_drums()).to_equal(3);
+		expect(ne::undo_steps()).to_equal(0);
+	});
+
+	it("drags a row up a place a turn, each turn its own step, the rows scrolled with it", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		const project::NoteRowAddress r1 = address_at(0);
+
+		expect(deluge::gui::shell_host::clip_edits().move_kit_row(r1, 1)).to_be_true();
+		expect(rows()).to_equal(std::string{"r2:d2 r1:d1 r3:d3"});
+		expect(clip->yScroll).to_equal(1);
+		expect(deluge::gui::shell_host::clip_edits().move_kit_row(r1, 1)).to_be_true();
+		expect(rows()).to_equal(std::string{"r2:d2 r3:d3 r1:d1"});
+		expect(clip->yScroll).to_equal(2);
+		expect(ne::undo_steps()).to_equal(2);
+		expect(newest_step_type()).to_equal(kKitRowStep);
+
+		expect(deluge::gui::shell_host::clip_edits().move_kit_row(r1, 1)).to_be_false();
+		expect(ne::undo_steps()).to_equal(2);
+
+		undo();
+		expect(rows()).to_equal(std::string{"r2:d2 r1:d1 r3:d3"});
+		expect(clip->yScroll).to_equal(1);
+	});
+
+	it("moves a held row onto the selected row's place in one step", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+
+		expect(deluge::gui::shell_host::clip_edits().reorder_kit_row(address_at(2), address_at(0))).to_be_true();
+
+		expect(rows()).to_equal(std::string{"r3:d3 r1:d1 r2:d2"});
+		expect(ne::undo_steps()).to_equal(1);
+		expect(newest_step_type()).to_equal(kKitRowStep);
+	});
+
+	it("flips a row's drum to the next no row plays, or none, each flip a step the undo flips back", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const project::NoteRowAddress r3 = address_at(2);
+
+		expect(deluge::gui::shell_host::clip_edits().flip_drum(r3, 1)).to_equal(std::optional<project::KitRowId>{});
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:-"});
+		expect(selected_drum()).to_equal(std::optional<uint32_t>{});
+		expect(deluge::gui::shell_host::clip_edits().flip_drum(r3, 1)).to_equal(std::optional{project::KitRowId{3}});
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
+		expect(selected_drum()).to_equal(std::optional<uint32_t>{3});
+		expect(deluge::gui::shell_host::clip_edits().flip_drum(r3, -1)).to_equal(std::optional<project::KitRowId>{});
+		expect(ne::undo_steps()).to_equal(3);
+		expect(newest_step_type()).to_equal(kKitRowStep);
+
+		undo();
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
+	});
+
+	it("deletes a row in one step, its drum kept in the kit and no drum selected", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+
+		expect(deluge::gui::shell_host::clip_edits().delete_kit_row(address_at(2))).to_be_true();
+
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2"});
+		expect(kit_drums()).to_equal(3);
+		expect(selected_drum()).to_equal(std::optional<uint32_t>{});
+		expect(ne::undo_steps()).to_equal(1);
+		expect(newest_step_type()).to_equal(kKitRowStep);
+
+		undo();
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
+	});
+
+	it("deletes the rows with no notes in one step, the rows scrolled to the lowest, and says so", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		(void)deluge::gui::shell_host::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::Highest,
+		                                                            project::DrumType::MIDI);
+		getCurrentInstrumentClip()->yScroll = 1;
+		(void)run.popups();
+
+		expect(deluge::gui::shell_host::clip_edits().delete_unused_kit_rows(current_clip())).to_be_true();
+
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(0);
+		expect(ne::undo_steps()).to_equal(2);
+		expect(newest_step_type()).to_equal(kKitRowStep);
+		expect(run.popups()).to_equal(std::vector<std::string>{
+		    std::string{"popup: "} + deluge::l10n::get(deluge::l10n::String::STRING_FOR_DELETED_UNUSED_ROWS)});
+	});
+
+	it("removes a drum in no step: its row plays no drum, and a row with no notes goes", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+
+		deluge::gui::shell_host::clip_edits().remove_drum(current_clip(), project::KitRowId{3});
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:-"});
+		expect(kit_drums()).to_equal(2);
+		expect(ne::undo_steps()).to_equal(0);
+
+		(void)deluge::gui::shell_host::clip_edits().create_drum_row(current_clip(), bind::KitRowEnd::Highest,
+		                                                            project::DrumType::MIDI);
+		deluge::gui::shell_host::clip_edits().remove_drum(current_clip(), project::KitRowId{4});
+		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:-"});
+		expect(ne::undo_steps()).to_equal(1);
+	});
+
+	it("has the clip view's MIDI press with a new row's audition held make the drum row", _ {
+		RecordingClipEdits fake;
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const Routed routed{fake};
+
+		run.feed({Step::pad(kAudition, kAbove, true), Step::press(ButtonId::Midi, true)});
+
+		expect(fake.calls).to_equal(
+		    std::vector<std::string>{std::format("create_drum_row {} highest midi", current_clip().clip_id)});
+	});
+
+	it("has the clip view's CV press with a row's audition held make its drum", _ {
+		RecordingClipEdits fake;
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const Routed routed{fake};
+
+		run.feed({Step::pad(kAudition, 2, true), Step::press(ButtonId::Cv, true)});
+
+		expect(fake.calls).to_equal(std::vector<std::string>{line("create_drum", {2}) + " gate"});
+	});
+
+	it("has the clip view's drag (audition and mute pad held, vertical turn) move the row", _ {
+		RecordingClipEdits fake;
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const Routed routed{fake};
+		const std::string expected = line("move_kit_row", {0}) + " +1";
+
+		run.feed({Step::pad(kAudition, 0, true), Step::pad(kMute, 0, true), Step::turn(EncoderRole::Vertical, 1)});
+
+		expect(fake.calls).to_equal(std::vector<std::string>{expected});
+	});
+
+	it("has the clip view's vertical encoder press with two auditions held move the other onto the selected", _ {
+		RecordingClipEdits fake;
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const Routed routed{fake};
+
+		run.feed({Step::pad(kAudition, 0, true), Step::pad(kAudition, 2, true), Step::press(ButtonId::YEnc, true)});
+
+		expect(fake.calls).to_equal(std::vector<std::string>{line("reorder_kit_row", {0, 2})});
+	});
+
+	it("has the clip view's SELECT turn with two auditions held flip the selected row's drum", _ {
+		RecordingClipEdits fake;
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const Routed routed{fake};
+
+		run.feed({Step::pad(kAudition, 1, true), Step::pad(kAudition, 2, true), Step::press(ButtonId::SelectEnc, true),
+		          Step::turn(EncoderRole::Select, 1)});
+
+		expect(fake.calls).to_equal(std::vector<std::string>{line("flip_drum", {2}) + " +1"});
+	});
+
+	it("has the clip view's SAVE with a note held delete its row", _ {
+		RecordingClipEdits fake;
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const Routed routed{fake};
+		const std::string expected = line("delete_kit_row", {2});
+
+		run.feed({Step::pad(9, 2, true), Step::press(ButtonId::Save, true)});
+
+		expect(fake.calls).to_equal(std::vector<std::string>{expected});
+	});
+
+	it("has the clip view's SHIFT + KIT + SAVE delete the unused rows", _ {
+		const DeleteUnusedRowsOn on;
+		RecordingClipEdits fake;
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const Routed routed{fake};
+
+		run.feed({Step::press(ButtonId::Shift, true), Step::press(ButtonId::Kit, true),
+		          Step::press(ButtonId::Save, true)});
+
+		expect(fake.calls).to_equal(
+		    std::vector<std::string>{std::format("delete_unused_kit_rows {}", current_clip().clip_id)});
+	});
+
+	it("has the drum creator's discard on leaving with no file remove its new drum", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin({Step::pad(kAudition, 2, true), Step::pad(kAudition, 2, false)});
+		expect(deluge::gui::shell_host::clip_edits().add_kit_row(current_clip())).to_be_true();
+		const std::optional<uint32_t> made = selected_drum();
+		RecordingClipEdits fake;
+		const Routed routed{fake};
+
+		deluge::gui::ui::discardShellDrumCreatorBeforeClose();
+
+		expect(fake.calls).to_equal(std::vector<std::string>{
+		    std::format("remove_drum {} k{}", current_clip().clip_id, made.value_or(0))});
+	});
+
+	// The host builds each kit-row edit from the row's address and its Edit, so its object names no instrument clip
+	// view member beyond those its scale, instrument and drum-creator members forward to.
+	it("links against no instrument clip view member for the kit rows", _ {
+		const std::string object = std::string{DELUGE_APP_OBJECT_DIR} + "/gui/ui/shell_host/clip_edits.cpp.o";
+		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
+		std::vector<std::string> members;
+		if (FILE* nm = popen(("nm -C '" + object + "'").c_str(), "r"); nm != nullptr) {
+			std::array<char, 512> text{};
+			while (fgets(text.data(), static_cast<int>(text.size()), nm) != nullptr) {
+				const std::string entry{text.data()};
+				if (const size_t at = entry.find("InstrumentClipView::"); at != std::string::npos) {
+					members.push_back(entry.substr(at, entry.find('(', at) - at));
+				}
+			}
+			pclose(nm);
+		}
+		expect(members).to_equal(std::vector<std::string>{
+		    "InstrumentClipView::enterDrumCreator", "InstrumentClipView::handleInstrumentChange",
+		    "InstrumentClipView::setupChangingOfRootNote", "InstrumentClipView::setupForExitingScaleMode",
+		    "InstrumentClipView::setupForEnteringScaleMode"});
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(kit_row_gestures_spec, kit_row_gestures_group)

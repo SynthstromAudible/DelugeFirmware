@@ -9,6 +9,7 @@
 #include "modulation/params/param_behaviour.h"
 #include "processing/players/playing_value.h"
 #include "storage/flash_storage.h"
+#include "support/arranger_rig.h"
 #include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
@@ -19,6 +20,7 @@
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/session/session_scene.h"
@@ -127,10 +129,18 @@ inline int32_t undo_steps() {
 /// @brief Whether the case plays over a session song, whose clips, launches and the root view the digest then names
 ///        too (`Rig::reseed` sets it).
 inline bool g_session_digest = false;
+/// @brief Whether the case plays over the arranged song, whose tracks, arrangement and the root view the digest then
+///        names (`Rig::reseed` sets it).
+inline bool g_arranger_digest = false;
 
 /// @brief The digest both sides are compared on: each FX param's knob position, then the undo depth; over a session
-///        song, the session's song and launch log and which view is the root (`p` this view, `s` the session).
+///        song, the session's song and launch log and which view is the root (`p` this view, `s` the session); over
+///        the arranged song, its tracks' arrangement states, the arrangement's scroll, the transport and the undo log
+///        (`arranger::model_digest`, no instance touched under the view), and the root.
 inline std::string model_digest() {
+	if (g_arranger_digest) {
+		return std::format("{} | root={}", arranger::model_digest("-"), getRootUI() == &performanceView ? 'p' : '?');
+	}
 	if (g_session_digest) {
 		const char root = getRootUI() == &performanceView ? 'p' : getRootUI() == &sessionView ? 's' : '?';
 		return std::format("{} | {} | root={}", session::song_digest(), session::launch_log(), root);
@@ -187,6 +197,7 @@ struct Rig {
 	Rig& operator=(const Rig&) = delete;
 	~Rig() {
 		g_session_digest = false;
+		g_arranger_digest = false;
 		if (playbackHandler.playbackState != 0) {
 			playbackHandler.endPlayback();
 		}
@@ -203,6 +214,9 @@ struct Rig {
 		bool playing = false;
 	};
 	std::optional<SessionSong> session_song;
+	/// @brief Whether the next reseeds build the arranger's arranged song (`arranger::SongKind::ARRANGED`), entered
+	///        from the arranger, instead of the synth song.
+	bool arranged = false;
 
 	/// @brief A fresh synth song (or the session song asked for), current, with the view as its root and an empty
 	///        undo log; the song it replaces freed.
@@ -213,6 +227,7 @@ struct Rig {
 		actionLogger.deleteAllLogs();
 		Song* const previous = f.song;
 		g_session_digest = session_song.has_value();
+		g_arranger_digest = arranged;
 		// The session beneath afresh: the scene's holds from an earlier case gone, and the grid in Edit (the mode a
 		// case before selected, which the view keeps across visits as legacy's member does, is not this case's).
 		{
@@ -231,6 +246,17 @@ struct Rig {
 			::session.cancelAllLaunchScheduling();
 			::session.lastSectionArmed = 255;
 			::session.numRepeatsTilLaunch = 0;
+		}
+		else if (arranged) {
+			deluge::gui::session_model::restart_track_hues();
+			arranger::detail::build_arranged(f);
+			arranger::detail::home_arrangement(*f.song);
+			f.song->persistentView.lastClipInstanceEnteredStartPos = 0; // the view entered from the arranger
+			// The arranger beneath afresh: no hold or arming view from an earlier case.
+			auto& arranger_scene = deluge::ui::scenes::arranger::arranger_scene();
+			std::destroy_at(&arranger_scene);
+			std::construct_at(&arranger_scene);
+			arranger_scene.set_ports(&deluge::gui::shell_host::host_ports());
 		}
 		else {
 			f = deluge::ui::scenes::spec::make_synth_song();
@@ -427,6 +453,8 @@ public:
 		}
 		deluge::ui::scenes::session::session_scene().set_learn(nullptr);
 		deluge::ui::scenes::session::session_scene().set_controls(nullptr);
+		deluge::ui::scenes::arranger::arranger_scene().set_learn(nullptr);
+		deluge::ui::scenes::arranger::arranger_scene().set_controls(nullptr);
 		// The scene as the firmware leaves it (the host's ports, the guest's controls), at a boot's first visit.
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::performance::performance_scene().reset();
@@ -454,6 +482,8 @@ public:
 		deluge::ui::scenes::performance::performance_scene().set_global_controls(&*services_->controls);
 		deluge::ui::scenes::session::session_scene().set_learn(&*services_->learn);
 		deluge::ui::scenes::session::session_scene().set_controls(&*services_->controls);
+		deluge::ui::scenes::arranger::arranger_scene().set_learn(&*services_->learn);
+		deluge::ui::scenes::arranger::arranger_scene().set_controls(&*services_->controls);
 		// Notices an earlier spec left queued would otherwise be drawn as this case's popups.
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}

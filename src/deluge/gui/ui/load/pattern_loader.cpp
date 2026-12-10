@@ -1,17 +1,9 @@
 #include "gui/ui/load/pattern_loader.h"
-#include "gui/views/instrument_clip_view.h"
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
-#include "model/clip/instrument_clip.h"
-#include "model/drum/drum.h"
-#include "model/edits/clear_clip.h"
-#include "model/edits/clear_note_row.h"
-#include "model/edits/note_address_for.h"
-#include "model/instrument/kit.h"
-#include "model/model_stack.h"
-#include "model/note/note_row.h"
-#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "processing/engines/audio_engine.h"
 #include "runtime/app_loop.h"
 #include "storage/storage_manager.h"
 
@@ -90,34 +82,7 @@ void PatternLoader::dropPreview() {
 }
 
 void PatternLoader::clearForNoScaling() {
-	InstrumentClip* const clip = getCurrentInstrumentClip();
-	if (clip == nullptr) {
-		return;
-	}
-	// One action with the visit's pastes, so undoing the visit puts the cleared notes back.
-	Action* const action = actionLogger.getNewAction(ActionType::PATTERN_PASTE, ActionAddition::ALLOWED);
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* const modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
-	// The notes and their expression go; the automation stays, as an overwriting paste leaves it.
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	if (!selectedDrumOnly_) {
-		deluge::edits::ClearClip edit{deluge::project::ClipAddress{clip->id()}, false, true};
-		(void)deluge::edits::apply(ctx, edit, action);
-		return;
-	}
-	// A drum's visit is that drum's row alone: the kit's other drums keep their notes.
-	auto* kit =
-	    clip->output != nullptr && clip->output->type == OutputType::KIT ? static_cast<Kit*>(clip->output) : nullptr;
-	Drum* selected = kit != nullptr ? kit->selected_drum() : nullptr;
-	ModelStackWithNoteRow* const row = selected != nullptr && selected->lane()
-	                                       ? deluge::bridge::drum_stack_on(*modelStack, *kit, clip, *selected->lane())
-	                                       : nullptr;
-	const std::optional<deluge::project::NoteRowAddress> address =
-	    row != nullptr && row->getNoteRowAllowNull() != nullptr ? deluge::edits::noteRowAddressFor(*row) : std::nullopt;
-	if (address) {
-		deluge::edits::ClearNoteRow edit{*address, false, true};
-		(void)deluge::edits::apply(ctx, edit, action);
-	}
+	deluge::gui::shell_host::clear_for_pattern(selectedDrumOnly_);
 }
 
 void PatternLoader::dropRead() {
@@ -147,8 +112,15 @@ void PatternLoader::routine() {
 	const Active read = *active_;
 	Error error = Error::FILE_NOT_FOUND;
 	if (opened == StorageManager::StagedOpen::Opened) {
-		error = StorageManager::parsePatternDocument(read.overwriteExisting, read.noScaling, read.read.preview_only,
-		                                             read.selectedDrumOnly);
+		AudioEngine::logAction("readPatternFile");
+		error = shell_host::read_pattern(*activeDeserializer, shell_host::shown_clip_window(),
+		                                 {.overwrite = read.overwriteExisting,
+		                                  .no_scaling = read.noScaling,
+		                                  .preview_only = read.read.preview_only,
+		                                  .selected_drum_only = read.selectedDrumOnly});
+		if (!activeDeserializer->closeWriter()) {
+			error = Error::SD_CARD;
+		}
 	}
 	activeDeserializer = previous;
 	dropRead();

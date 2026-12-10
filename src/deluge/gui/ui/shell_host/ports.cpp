@@ -1,12 +1,15 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "board_config.h"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "model/action/action_logger.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/song/song.h"
+#include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/overlay/count_in_scene.h"
@@ -71,10 +74,13 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .note_row_edits = &gui::shell_host::note_row_edits(),
 	    .note_writes = &gui::shell_host::note_writes(),
 	    .clip_commands = &gui::shell_host::clip_commands(),
+	    .note_clipboard = &gui::shell_host::note_clipboard(),
 	    .arrangement = &gui::shell_host::arrangement_rows(),
 	    .arrangement_scroll = &gui::shell_host::arrangement_scroll(),
+	    .arrangement_edits = &gui::shell_host::arrangement_edits(),
 	    .track_audition = &gui::shell_host::track_audition(),
 	    .note_session = &gui::ui::shared_note_edit_session(),
+	    .follow = &gui::shared_arrangement_follow(),
 	};
 	return ports;
 }
@@ -88,6 +94,7 @@ void install_scene_ports() {
 	deluge::ui::scenes::performance::performance_scene().set_ports(&ports);
 	deluge::ui::scenes::keyboard::keyboard_scene().set_ports(&ports);
 	deluge::ui::scenes::session::session_scene().set_ports(&ports);
+	deluge::ui::scenes::arranger::arranger_scene().set_ports(&ports);
 }
 
 bool applied(edits::Edit& edit) {

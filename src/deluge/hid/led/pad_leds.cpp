@@ -23,6 +23,7 @@
 #include "dsp/fixed/osc/sine_table.h"
 #include "gui/colour/colour.h"
 #include "gui/colour/pad_colour.h"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
@@ -970,7 +971,7 @@ void timerRoutine() {
 
 					changeRootUI(nextUI);
 
-					if (nextUI == &arrangerView && arrangerView.doingAutoScrollNow) {
+					if (nextUI == &arrangerView && deluge::gui::shared_arrangement_follow().following()) {
 						goto stopFade; // If we suddenly just started doing an auto-scroll, there's no time to fade
 					}
 					else if (nextUI == &sessionView) {

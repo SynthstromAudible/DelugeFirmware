@@ -2,6 +2,7 @@
 
 #include "ui/gfx/oled/font.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/popup.h"
 #include "ui/widgets/oled/scroll_text.h"
 #include "ui/widgets/oled/text.h"
@@ -55,6 +56,16 @@ void session_main(widgets::oled::OledFrame& f, const SessionMain& d, widgets::co
 	else if (const auto* notice = std::get_if<SessionNotice>(&d)) {
 		widgets::oled::popup_text(f, notice->text, widgets::oled::PopupStyle::Permanent);
 	}
+}
+
+std::string launch_countdown_text(int32_t remaining) {
+	using widgets::oled::detail::int_text;
+	return remaining > 16 ? "Bars Remaining: " + int_text(((remaining - 1) >> 4) + 1)
+	                      : "Beats Remaining: " + int_text(((remaining - 1) >> 2) + 1);
+}
+
+std::string loops_remaining_text(int32_t repeats) {
+	return "Loops remaining: " + widgets::oled::detail::int_text(repeats);
 }
 
 } // namespace deluge::ui::views::oled

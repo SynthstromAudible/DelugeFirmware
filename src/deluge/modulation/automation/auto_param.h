@@ -117,6 +117,12 @@ public:
 	/// @throws deluge::exception::BAD_ALLOC if the node buffer cannot be re-grown.
 	void flattenReverse(deluge::project::DocAutoParam& doc, int32_t reverseDirectionWithLength);
 	void trimToLength(uint32_t newLength, Action* action, ModelStackWithAutoParam const* modelStack);
+	/// @brief Delete the lane's automation. An automated lane keeps the value it showed (players::shownValue()) as its
+	///        base, in the model and in a take's working copy, so its player and its unplayed readers agree on it.
+	/// @param action       Where the undo step records the lane, its nodes taken; nullptr records nothing.
+	/// @param modelStack   The lane.
+	/// @param shouldNotify Whether an automated lane's change is notified here; a caller clearing a whole set notifies
+	///                     itself.
 	void deleteAutomation(Action* action, ModelStackWithAutoParam const* modelStack, bool shouldNotify = true);
 	void deleteAutomationBasicForSetup(deluge::project::DocAutoParam& doc);
 	/// @brief Write @p doc, its value @p value (what the set plays: the caller's shownValue), or @p valueForOverride's

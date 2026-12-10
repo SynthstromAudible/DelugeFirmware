@@ -1,16 +1,18 @@
 /// @file
 /// @brief What the performance view leaves to the session or arranger beneath it, run as `PerformanceView`'s arms run
-///        it; its transitions out deferred to `dispatchPerformanceRootOpens`, after the scene's turn.
+///        it; its transitions out deferred to `dispatchPerformanceRootOpens`, after the scene's turn. The sidebar, its
+///        pads and the select and vertical turns are the session's or arranger's scene's own.
 
 #include "ui/scenes/bind/ports/performance_root.h"
 #include "base/notify/dirty_set.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/view.h"
@@ -25,9 +27,10 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/widgets/grid/columns.h"
 #include "util/menu_entry.h"
 
-#include <cstring>
 #include <optional>
 #include <utility>
 
@@ -45,20 +48,16 @@ public:
 
 	[[nodiscard]] bool sidebar_taken() const override { return sidebar_pads_taken(); }
 
-	void render_sidebar(deluge::ui::scenes::bind::SidebarImage& out) override {
-		// The arranger's; one image kept across renders: the VU meter redraws its columns only when the level moved
-		// (`View::potentiallyRenderVUMeter`), leaving the last drawing in place otherwise.
-		if (!in_arranger()) {
-			return;
+	[[nodiscard]] std::optional<deluge::ui::scenes::bind::VuLevels> arranger_vu_meter() const override {
+		const deluge::ui::scenes::bind::ArrangementRows* const rows = host_ports().arrangement;
+		if (!in_arranger() || rows == nullptr || !rows->vu_meter()) {
+			return std::nullopt;
 		}
-		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		with_legacy_timer([&] { arrangerView.renderSidebar(0xFFFFFFFFu, image_, occupancy); });
-		for (int32_t y = 0; y < kDisplayHeight; y++) {
-			for (int32_t c = 0; c < kSideBarWidth; c++) {
-				const RGB& pad = image_[y][kDisplayWidth + c];
-				out[static_cast<size_t>(c)][static_cast<size_t>(y)] = {pad.r, pad.g, pad.b};
-			}
-		}
+		// The level the graphics routine last took, whose rows it compared: one sample, as legacy drew the rows it
+		// cached; the level now before the routine has run.
+		return vu_levels_ ? vu_levels_
+		                  : std::optional{deluge::ui::scenes::bind::VuLevels{.left = AudioEngine::approxRMSLevel.l,
+		                                                                     .right = AudioEngine::approxRMSLevel.r}};
 	}
 
 	[[nodiscard]] bool sidebar_pad_leaves(uint8_t x, uint8_t y) const override {
@@ -72,85 +71,37 @@ public:
 		grid_pad_ = {x, y, on};
 	}
 
-	void sidebar_pad(uint8_t x, uint8_t y, bool on) override {
-		// `PerformanceView::padAction`'s sidebar arm, over the arranger.
-		if (!sidebar_pads_taken() || !in_arranger()) {
-			return;
-		}
-		with_legacy_timer([&] {
-			if (x == kDisplayWidth) {
-				arrangerView.handleStatusPadAction(y, on, getRootUI());
-			}
-			else {
-				arrangerView.handleAuditionPadAction(y, on, getRootUI());
-			}
-		});
-	}
-
-	/// @brief `PerformanceView::graphicsRoutine`: the compressor's LEDs and the sidebar's VU meter (redrawn through the
-	///        scene's frame). Over the session, the scene shows the launch countdown and playhead itself.
+	/// @brief `PerformanceView::graphicsRoutine`: the compressor's LEDs and the sidebar's VU meter, unless a track is
+	///        held in the arranger beneath. Over the arranger the view draws the meter into its frame
+	///        (`arranger_vu_meter`), as legacy's sidebar render drew it into the image it sent: the sidebar is drawn
+	///        again when the meter shows, goes or moves a pad. Over the session it is redrawn through the scene's
+	///        frame, and the scene shows the launch countdown and playhead itself.
 	void graphics_routine() {
 		updateCompressorLeds();
-		if (!(in_arranger() && arrangerView.getClipForSelection()) && view.knobFocus().vu_meter
-		    && (view.knobMode() == 0 || view.vuMeterRendered())) {
-			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-			deluge::gui::ui::ShellRuntime::armTickSoon();
-		}
-	}
-
-	/// @brief `PerformanceView::timerCallback`, when the deadline the session or arranger set has passed: their own
-	///        `timerCallback` (a section pad's hold opening its repeats editor, the record-arming blink).
-	void run_due_timer() {
-		if (!legacy_deadline_ || static_cast<int32_t>(AudioEngine::audioSampleTimer - *legacy_deadline_) < 0) {
+		if (in_arranger()) {
+			vu_levels_.reset();
+			if (deluge::ui::scenes::arranger::arranger_scene().clip_for_selection()) {
+				return;
+			}
+			// The meter's own state (whether it last showed), which its showing reads, kept as legacy's render keeps
+			// it.
+			std::optional<std::pair<int32_t, int32_t>> rows;
+			if (view.updateVUMeterShown() && arranger_vu_meter()) {
+				vu_levels_ = deluge::ui::scenes::bind::VuLevels{.left = AudioEngine::approxRMSLevel.l,
+				                                                .right = AudioEngine::approxRMSLevel.r};
+				rows = std::pair{deluge::ui::widgets::grid::vu_max_row(vu_levels_->left),
+				                 deluge::ui::widgets::grid::vu_max_row(vu_levels_->right)};
+			}
+			if (rows != vu_rows_) {
+				vu_rows_ = rows;
+				deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+				deluge::gui::ui::ShellRuntime::armTickSoon();
+			}
 			return;
 		}
-		legacy_deadline_.reset();
-		// The arranger's: over the session the scene keeps its own timers.
-		with_legacy_timer([] {
-			if (in_arranger()) {
-				(void)arrangerView.timerCallback();
-			}
-		});
-	}
-
-	/// @return Milliseconds until the session's or arranger's own timer is due, or -1 with none set.
-	[[nodiscard]] int32_t legacy_timer_ms() const {
-		if (!legacy_deadline_) {
-			return -1;
-		}
-		const int32_t samples = static_cast<int32_t>(*legacy_deadline_ - AudioEngine::audioSampleTimer);
-		return samples <= 0 ? 0 : (samples + 43) / 44;
-	}
-
-	/// @brief A session or arranger arm run under the performance view, the `UI_SPECIFIC` timer it sets or unsets taken
-	///        as theirs: legacy forwarded its whole timer to them, but here the timer is the shell's, so their deadline
-	///        is kept apart (`run_due_timer`) and the shell's put back.
-	template <typename F>
-	void with_legacy_timer(F&& arm) {
-		Timer& timer = uiTimerManager.getTimer(TimerName::UI_SPECIFIC);
-		const Timer before = timer;
-		arm();
-		if (timer.active != before.active || timer.triggerTime != before.triggerTime) {
-			if (timer.active) {
-				legacy_deadline_ = timer.triggerTime;
-			}
-			else {
-				legacy_deadline_.reset();
-			}
-			timer = before;
+		if (view.knobFocus().vu_meter && (view.knobMode() == 0 || view.vuMeterRendered())) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 			deluge::gui::ui::ShellRuntime::armTickSoon();
-		}
-	}
-
-	void select_turn(int8_t offset) override {
-		if (in_arranger()) {
-			arrangerView.selectEncoderAction(offset);
-		}
-	}
-
-	void vertical_turn(int8_t offset) override {
-		if (in_arranger()) {
-			(void)arrangerView.verticalEncoderAction(offset);
 		}
 	}
 
@@ -184,8 +135,10 @@ public:
 	void show_root_note_and_scale() override { currentSong->displayCurrentRootNoteAndScaleName(); }
 
 	[[nodiscard]] bool clip_may_leave() const override {
+		// A row held in the arranger's scene beneath is main's arranger UI mode, which refuses CLIP as any mode does.
 		return (currentUIMode == UI_MODE_NONE || isUIModeActive(UI_MODE_STUTTERING))
-		       && playbackHandler.recording != RecordingMode::ARRANGEMENT;
+		       && playbackHandler.recording != RecordingMode::ARRANGEMENT
+		       && !(in_arranger() && deluge::ui::scenes::arranger::arranger_scene().holding_row());
 	}
 
 	void to_view_for_clip() override {
@@ -212,8 +165,19 @@ public:
 			break;
 		case Open::LEAVE:
 			if (in_arranger()) {
-				changeRootUI(automationView.onArrangerView ? static_cast<RootUI*>(&automationView)
-				                                           : static_cast<RootUI*>(&arrangerView));
+				RootUI* const to =
+				    automationView.onArrangerView ? static_cast<RootUI*>(&automationView) : &arrangerView;
+				// A held track's hold goes on into the arranger, whose pad release ends it. Another view could never
+				// end it, nor does the view's exit always reach the scene there: the scene's leave runs now, ending it.
+				if (arrangerIs(to)) {
+					deluge::ui::scenes::arranger::arranger_scene().carry_track_hold();
+				}
+				else {
+					deluge::ui::scenes::arranger::arranger_scene().performance_left();
+				}
+				changeRootUI(to);
+				// A carry the view's leave did not take (the root not changed) does not wait for a later leave.
+				deluge::ui::scenes::arranger::arranger_scene().carry_ended();
 			}
 			else {
 				sessionAsRoot();
@@ -251,9 +215,11 @@ private:
 	Open pending_ = Open::NONE;
 	GridPad grid_pad_{};
 	bool session_active_ = false;
-	RGB image_[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-	std::optional<uint32_t> legacy_deadline_; ///< the session's or arranger's own `UI_SPECIFIC` deadline, in samples
 	bool session_used_ = false;
+	/// The VU meter's top rows (left, right) last drawn over the arranger's sidebar; none while it does not show.
+	std::optional<std::pair<int32_t, int32_t>> vu_rows_;
+	/// The VU meter's levels the graphics routine last took, which the view draws; none while it does not show.
+	std::optional<deluge::ui::scenes::bind::VuLevels> vu_levels_;
 };
 
 HostPerformanceRoot& host_performance_root() {
@@ -273,14 +239,6 @@ void dispatchPerformanceRootOpens() {
 
 void performanceRootGraphicsRoutine() {
 	host_performance_root().graphics_routine();
-}
-
-void performanceRootTimer() {
-	host_performance_root().run_due_timer();
-}
-
-int32_t performanceRootTimerMs() {
-	return host_performance_root().legacy_timer_ms();
 }
 
 } // namespace deluge::gui::shell_host

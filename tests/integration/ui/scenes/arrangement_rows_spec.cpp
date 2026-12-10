@@ -1,15 +1,13 @@
 /// @file
 /// @brief The arrangement's ports over the running app: `ArrangementRows` reads the song's tracks, instances, play
 ///        position and navigation; `ArrangementScroll` writes the navigation and follow mode; the `LaunchActions`
-///        track members mute, solo and arm as the arranger's status pad does. The status pad's own gesture is driven
-///        on the legacy arranger and its outcomes are the literals below, which the base's arranger (before its status
-///        pad called the host) answers alike.
+///        track members mute, solo and arm as the arranger's status pad does: the literals below are what the base's
+///        arranger's status pad left (before it called the host), and the pad's own gesture on the arranger is pinned
+///        by the arranger's frozen frames (`arranger_differential_spec`).
 
 #include "board_config.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "hid/button.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
@@ -25,23 +23,20 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 
+#include "support/arranger_rig.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
 
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "support/spec_main.h"
 
-/// Legacy's held-button state, which `Buttons::isButtonPressed` reads (see audio_clip_rig.h for why a spec sets it
-/// directly rather than through `Buttons::buttonAction`).
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-} // namespace Buttons
-
+namespace ar = deluge::ui::test::arranger;
 namespace bind = deluge::ui::scenes::bind;
 namespace spec = deluge::ui::scenes::spec;
 namespace shell_host = deluge::gui::shell_host;
@@ -97,7 +92,6 @@ struct ArrangedSong {
 		(void)remove.apply(ctx);
 		f.song->persistentView.arrangementYScroll = 0;
 		currentUIMode = UI_MODE_NONE;
-		arrangerView.repopulateOutputsOnScreen(false);
 	}
 
 	[[nodiscard]] static TrackId track_of(const Output& output) { return TrackId{output.id().value_or(0)}; }
@@ -142,34 +136,6 @@ struct ArrangementPlaying {
 	}
 };
 
-/// @brief The arranger's status pad on row @p y pressed and released with nothing else held, as a tap.
-void tap_status(int32_t y) {
-	(void)arrangerView.handleStatusPadAction(y, 1, &arrangerView);
-	(void)arrangerView.handleStatusPadAction(y, 0, &arrangerView);
-}
-
-/// @brief Hold or release @p button on legacy's side, as `Buttons::isButtonPressed` reads it.
-void legacy_hold(deluge::hid::Button button, bool on) {
-	const auto xy = deluge::hid::button::toXY(button);
-	::Buttons::buttonStates[xy.x][xy.y] = on;
-}
-
-/// @brief The arranger's status pad on row @p y tapped in UI mode @p mode with @p button held, both put back after.
-void tap_status_in(int32_t y, uint32_t mode, deluge::hid::Button button) {
-	currentUIMode = mode;
-	legacy_hold(button, true);
-	tap_status(y);
-	legacy_hold(button, false);
-	currentUIMode = UI_MODE_NONE;
-}
-
-/// @brief The arranger's status pad on row @p y tapped with X_ENC held (its UI mode).
-void tap_status_solo(int32_t y) {
-	currentUIMode = UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON;
-	tap_status(y);
-	currentUIMode = UI_MODE_NONE;
-}
-
 // The literals each status-pad sequence leaves, on five tracks with the song stopped.
 constexpr const char* kAfterMute = "-- m- -- -- -- none";
 constexpr const char* kAfterUnmute = "-- -- -- -- -- none";
@@ -182,59 +148,6 @@ constexpr const char* kMutedThenSoloed = "m- -s -- -- -- any";
 } // namespace
 
 // clang-format off
-describe arranger_status_pad("scenes/arranger the legacy arranger's status pad on the song", $ {
-	it("mutes a track on a tap and unmutes it on the next", _ {
-		ArrangedSong song;
-		tap_status(1);
-		expect(song.mute_solo()).to_equal(std::string{kAfterMute});
-		tap_status(1);
-		expect(song.mute_solo()).to_equal(std::string{kAfterUnmute});
-	});
-
-	it("solos with X_ENC held; a tap on a soloing track unsolos it; the last unsolo ends the soloing", _ {
-		ArrangedSong song;
-		tap_status_solo(1);
-		expect(song.mute_solo()).to_equal(std::string{kAfterSolo1});
-		tap_status_solo(3);
-		expect(song.mute_solo()).to_equal(std::string{kAfterSolo3});
-		tap_status(1);
-		expect(song.mute_solo()).to_equal(std::string{kAfterMuteSoloing1});
-		tap_status_solo(3);
-		expect(song.mute_solo()).to_equal(std::string{kAfterUnsolo3});
-	});
-
-	it("mutes with an instance held whatever X_ENC or RECORD does, arming nothing", _ {
-		ArrangedSong song;
-		tap_status_in(1, UI_MODE_HOLDING_ARRANGEMENT_ROW, deluge::hid::button::X_ENC);
-		expect(song.mute_solo()).to_equal(std::string{kAfterMute});
-		tap_status_in(1, UI_MODE_HOLDING_ARRANGEMENT_ROW, deluge::hid::button::RECORD);
-		expect(song.mute_solo()).to_equal(std::string{kAfterUnmute});
-		expect(song.outputs[1]->armedForRecording).to_be_false();
-		expect(currentUIMode).to_equal(uint32_t{UI_MODE_NONE});
-	});
-
-	it("mutes with another row's audition held, and changes nothing for its own row's or in another mode", _ {
-		ArrangedSong song;
-		arrangerView.yPressedEffective = 3;
-		tap_status_in(3, UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, deluge::hid::button::RECORD);
-		expect(song.mute_solo()).to_equal(std::string{kAfterUnmute});
-		tap_status_in(1, UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, deluge::hid::button::RECORD);
-		expect(song.mute_solo()).to_equal(std::string{kAfterMute});
-		tap_status_in(1, UI_MODE_STUTTERING, deluge::hid::button::X_ENC);
-		tap_status_in(2, UI_MODE_STUTTERING, deluge::hid::button::RECORD);
-		expect(song.mute_solo()).to_equal(std::string{kAfterMute});
-		expect(song.outputs[2]->armedForRecording).to_be_false();
-		arrangerView.yPressedEffective = 0;
-	});
-
-	it("keeps a muted track's mute when another solos", _ {
-		ArrangedSong song;
-		tap_status(0);
-		tap_status_solo(1);
-		expect(song.mute_solo()).to_equal(std::string{kMutedThenSoloed});
-	});
-});
-
 describe arrangement_launch_actions("scenes/arranger LaunchActions' track members over the running app", $ {
 	it("mutes as the arranger's status pad mutes", _ {
 		ArrangedSong song;
@@ -267,7 +180,6 @@ describe arrangement_launch_actions("scenes/arranger LaunchActions' track member
 		expect(song.outputs[2]->armedForRecording).to_be_true();
 		shell_host::launch_actions().arm_track(song.track(2));
 		expect(song.outputs[2]->armedForRecording).to_be_false();
-		arrangerView.yPressedEffective = 0;
 	});
 
 	it("tells the arranger's status pad whether every row redraws: when the soloing begins or ends", _ {
@@ -302,6 +214,24 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 			expect(tracks[i].recording).to_be_false();
 			expect(tracks[i].input_learned).to_be_false();
 		}
+	});
+
+	it("answers a track's status alone as its listing does, and none for a track the song does not hold", _ {
+		ArrangedSong song;
+		song.outputs[1]->setMutedInArrangement(true);
+		song.outputs[2]->setSoloingInArrangement(true);
+		song.outputs[3]->recordingInArrangement = true;
+		for (std::size_t i = 0; i < 5; ++i) {
+			const std::optional<bind::ArrangementTrackStatus> status =
+			    shell_host::arrangement_rows().track_status(song.track(i));
+			const auto text = [](bool muted, bool soloing, bool recording) {
+				return std::format("muted {} soloing {} recording {}", muted, soloing, recording);
+			};
+			expect(status ? text(status->muted, status->soloing, status->recording) : std::string{"none"})
+			    .to_equal(text(i == 1, i == 2, i == 3));
+		}
+		song.outputs[3]->recordingInArrangement = false;
+		expect(shell_host::arrangement_rows().track_status(deluge::project::TrackId{0xFFFF}).has_value()).to_equal(false);
 	});
 
 	it("lists a track's instances as the model holds them, each with its clip's kind, section and loop", _ {
@@ -411,7 +341,6 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 		expect(song.f.song->persistentView.xScroll[NAVIGATION_ARRANGEMENT]).to_equal(4 * song.loop);
 		expect(song.f.song->persistentView.xZoom[NAVIGATION_ARRANGEMENT]).to_equal(96u);
 		expect(song.f.song->persistentView.arrangementYScroll).to_equal(1);
-		expect(arrangerView.outputsOnScreen[0]).to_equal(song.outputs[1]);
 		scroll.set_follow_mode(true);
 		expect(song.f.song->persistentView.arrangerAutoScrollModeActive).to_be_true();
 		expect(scroll.follow_mode()).to_be_true();
@@ -447,6 +376,25 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 		expect(rows.any_soloing()).to_be_true();
 	});
 
+	it("reaches the live position where a track records into the arrangement past the last instance's end", _ {
+		ArrangedSong song;
+		const bind::ArrangementRows& rows = shell_host::arrangement_rows();
+		song.outputs[1]->recordingInArrangement = true; // a track with no instances
+		{
+			const ArrangementPlaying playing{7 * song.loop}; // past the white instance's end at five loops
+			expect(rows.length()).to_equal(7 * song.loop);
+		}
+		{
+			const ArrangementPlaying playing{3 * song.loop}; // short of it: the instances' end stands
+			expect(rows.length()).to_equal(5 * song.loop);
+		}
+		song.outputs[1]->recordingInArrangement = false;
+		{
+			const ArrangementPlaying playing{7 * song.loop}; // no track records: the play position is not the end
+			expect(rows.length()).to_equal(5 * song.loop);
+		}
+	});
+
 	it("has no play position stopped, and the arrangement's while it plays", _ {
 		ArrangedSong song;
 		expect(shell_host::arrangement_rows().play_position().has_value()).to_be_false();
@@ -459,6 +407,36 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 		expect(shell_host::arrangement_rows().play_position().has_value()).to_be_false();
 	});
 });
+describe arrangement_rows_rehosted("scenes/arranger ArrangementRows over the song, by id", $ {
+	it("maps the rows from the song's y scroll", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		currentSong->persistentView.arrangementYScroll = 2;
+		const auto rows = shell_host::arrangement_rows().rows_on_screen();
+		expect(rows[0]).to_equal(std::optional{ar::track(2)});
+		expect(rows[3]).to_equal(std::optional{ar::track(5)});
+		expect(rows[4].has_value()).to_be_false();
+	});
+
+	it("answers the length and zoom limit legacy's arranger answered", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		const bind::ArrangementRows& rows = shell_host::arrangement_rows();
+		expect(rows.length()).to_equal(13 * ar::bar()); // the empty instance at bar 12, a bar long
+		// Longer than a screen at the default zoom (1536 ticks): a 48-tick screen (3 ticks a column) doubled until it
+		// holds the 4992 ticks (6144), doubled once more, over the 16 columns.
+		expect(ar::bar()).to_equal(384);
+		expect(rows.max_zoom()).to_equal(768u);
+	});
+
+	it("writes the navigation and the follow mode to the song", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		bind::ArrangementScroll& scroll = shell_host::arrangement_scroll();
+		scroll.set_navigation({.x_scroll = 4 * ar::bar(), .x_zoom = 96, .y_scroll = 1});
+		expect(shell_host::arrangement_rows().navigation())
+		    .to_equal(bind::ArrangementNavigation{.x_scroll = 4 * ar::bar(), .x_zoom = 96, .y_scroll = 1});
+		scroll.set_follow_mode(true);
+		expect(currentSong->persistentView.arrangerAutoScrollModeActive).to_be_true();
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(arrangement_rows_spec, arranger_status_pad, arrangement_launch_actions, arrangement_rows)
+DELUGE_SPEC(arrangement_rows_spec, arrangement_launch_actions, arrangement_rows, arrangement_rows_rehosted)

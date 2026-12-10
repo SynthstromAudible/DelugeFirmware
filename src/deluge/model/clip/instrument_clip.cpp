@@ -18,7 +18,7 @@
 #include "model/clip/instrument_clip.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
@@ -4694,8 +4694,7 @@ void InstrumentClip::abortRecording() {
 // ----- PlayPositionCounter implementation -------
 
 ActiveModOwner InstrumentClip::getActiveModOwner() {
-	if (output->type == OutputType::KIT && !affectEntire && getRootUI() != &sessionView
-	    && getRootUI() != &arrangerView) {
+	if (output->type == OutputType::KIT && !affectEntire && getRootUI() != &sessionView && !arrangerIs(getRootUI())) {
 		// A kit without affect-entire: its selected sound row's, where the drum has a note row in this clip (it may
 		// have been deleted); else nothing.
 		Drum* selected = static_cast<Kit*>(output)->selected_drum();

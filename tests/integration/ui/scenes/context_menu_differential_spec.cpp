@@ -89,6 +89,7 @@ class RecordingSongActions final : public deluge::ui::scenes::bind::SongActions 
 public:
 	void clear_song() override { log_call("clear_song()"); }
 	void cancel_stem_export() override { log_call("stop_stem_export()"); }
+	void start_stem_export() override { log_call("start_stem_export()"); }
 	std::expected<void, deluge::ui::scenes::bind::Refusal> enter_midi_learn() override {
 		log_call("enter_midi_learn()");
 		if (!g_learn_takes) {

@@ -70,7 +70,9 @@ void set_value_possibly_for_region(const bridge::LaneTarget& lane, int32_t value
 int32_t homogenize_region(const bridge::LaneTarget& lane, int32_t startPos, int32_t length, int32_t startValue,
                           bool interpolateLeftNode, bool interpolateRightNode, int32_t effectiveLength, bool reversed,
                           int32_t posAtWhichClipWillCut = 2147483647);
-/// @brief Delete @p lane's automation, recorded in @p action (optional), notifying unless @p shouldNotify is false.
+/// @brief Delete @p lane's automation, recorded in @p action (optional), notifying unless @p shouldNotify is false. An
+/// automated lane keeps the value it showed (players::shownValue()) as its base, so its player and its unplayed readers
+/// agree on it.
 void delete_automation(const bridge::LaneTarget& lane, Action* action, bool shouldNotify = true);
 /// @brief Delete @p lane's nodes in [@p pos, @p pos + @p length) of a @p loop_length loop (an MPE note deleted).
 void delete_nodes_within_region(const bridge::LaneTarget& lane, int32_t pos, int32_t length, int32_t loop_length);

@@ -1,5 +1,7 @@
 #include "ui/scenes/services/track_ops.h"
 
+#include <expected>
+
 namespace deluge::ui::scenes::services {
 
 void TrackOps::type_button(project::ClipAddress held, project::TrackKind kind, bool load_held) {
@@ -21,6 +23,33 @@ bool TrackOps::select_turn(project::ClipAddress held, int8_t offset) {
 		return false;
 	}
 	tracks->navigate_preset(held, offset);
+	return true;
+}
+
+std::optional<bind::EditRefusal> TrackOps::type_button(project::TrackId track, project::TrackKind kind,
+                                                       bool load_held) {
+	bind::TrackEdits* const tracks = edits();
+	if (tracks == nullptr) {
+		return std::nullopt;
+	}
+	// LOAD only browses presets for the types that have them; a MIDI or CV button with LOAD held changes the type.
+	if (load_held && (kind == project::TrackKind::SYNTH || kind == project::TrackKind::KIT)) {
+		tracks->open_track_preset_browser(track, kind);
+		return std::nullopt;
+	}
+	const std::expected<void, bind::EditRefusal> changed = tracks->change_track_type(track, kind);
+	if (changed || changed.error() == bind::EditRefusal::Pending) {
+		return std::nullopt;
+	}
+	return changed.error();
+}
+
+bool TrackOps::select_turn(project::TrackId track, int8_t offset) {
+	bind::TrackEdits* const tracks = edits();
+	if (tracks == nullptr) {
+		return false;
+	}
+	tracks->step_track_preset(track, offset);
 	return true;
 }
 

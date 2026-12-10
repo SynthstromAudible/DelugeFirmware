@@ -18,6 +18,7 @@
 #include "gui/views/automation/editor_layout/mod_controllable.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
@@ -55,6 +56,11 @@ using namespace deluge::gui;
 using deluge::bridge::runtimePairOf;
 
 namespace {
+
+/// @brief The address of the lane @p stack names, for the clipboard; none with no lane.
+std::optional<deluge::project::ParamAddress> lane_address(const ModelStackWithAutoParam* stack) {
+	return stack != nullptr && stack->autoParam != nullptr ? deluge::edits::addressFor(*stack) : std::nullopt;
+}
 
 /// @brief The gold knobs' owner's effects, or nullopt.
 std::optional<deluge::model::EffectsOwner> knobOwner() {
@@ -728,90 +734,31 @@ void AutomationEditorLayoutModControllable::automationModEncoderActionForUnselec
 
 void AutomationEditorLayoutModControllable::copyAutomation(ModelStackWithAutoParam* modelStackWithParam, Clip* clip,
                                                            int32_t xScroll, int32_t xZoom) {
-	if (getCopiedParamAutomation()->nodes) {
-		delugeDealloc(getCopiedParamAutomation()->nodes);
-		getCopiedParamAutomation()->nodes = nullptr;
-		getCopiedParamAutomation()->numNodes = 0;
-	}
-
-	int32_t startPos = getPosFromSquare(0, xScroll, xZoom);
-	int32_t endPos = getPosFromSquare(kDisplayWidth, xScroll, xZoom);
-	if (startPos == endPos) {
-		return;
-	}
-
-	if (modelStackWithParam && modelStackWithParam->autoParam) {
-
-		const bool isPatchCable = deluge::bridge::isCableCollection(modelStackWithParam->paramCollection);
-
-		modelStackWithParam->autoParam->copy(startPos, endPos, getCopiedParamAutomation(), isPatchCable,
-		                                     modelStackWithParam);
-
-		if (getCopiedParamAutomation()->nodes) {
-			display->displayPopup(l10n::get(l10n::String::STRING_FOR_AUTOMATION_COPIED));
-			return;
-		}
-	}
-
-	display->displayPopup(l10n::get(l10n::String::STRING_FOR_NO_AUTOMATION_TO_COPY));
+	deluge::gui::shell_host::copy_lane_automation(lane_address(modelStackWithParam),
+	                                              getPosFromSquare(0, xScroll, xZoom),
+	                                              getPosFromSquare(kDisplayWidth, xScroll, xZoom));
 }
 
 void AutomationEditorLayoutModControllable::pasteAutomation(ModelStackWithAutoParam* modelStackWithParam, Clip* clip,
                                                             int32_t effectiveLength, int32_t xScroll, int32_t xZoom) {
-	if (!getCopiedParamAutomation()->nodes) {
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_NO_AUTOMATION_TO_PASTE));
+	if (!deluge::gui::shell_host::paste_lane_automation(lane_address(modelStackWithParam),
+	                                                    getPosFromSquare(0, xScroll, xZoom),
+	                                                    getPosFromSquare(kDisplayWidth, xScroll, xZoom))
+	    || playbackHandler.isEitherClockActive()) {
 		return;
 	}
-
-	int32_t startPos = getPosFromSquare(0, xScroll, xZoom);
-	int32_t endPos = getPosFromSquare(kDisplayWidth, xScroll, xZoom);
-
-	int32_t pastedAutomationWidth = endPos - startPos;
-	if (pastedAutomationWidth == 0) {
-		return;
-	}
-
-	float scaleFactor = (float)pastedAutomationWidth / getCopiedParamAutomation()->width;
-
-	if (modelStackWithParam && modelStackWithParam->autoParam) {
-		deluge::edits::Context editCtx{*currentSong, currentSong->project};
-		if (const std::optional<deluge::project::ParamAddress> editAddress =
-		        deluge::edits::addressFor(*modelStackWithParam)) {
-			deluge::edits::PasteParamAutomation edit{*editAddress,
-			                                         startPos,
-			                                         endPos,
-			                                         scaleFactor,
-			                                         getCopiedParamAutomation(),
-			                                         deluge::edits::SetParamValue::Resolve::EXACT};
-			deluge::edits::apply(editCtx, edit);
-		}
-
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_AUTOMATION_PASTED));
-
-		if (playbackHandler.isEitherClockActive()) {
-			currentPlaybackMode->reversionDone(); // Re-gets automation and stuff
+	if (getPadSelectionOn()) {
+		if (getMultiPadPressSelected()) {
+			renderAutomationDisplayForMultiPadPress(modelStackWithParam, clip, effectiveLength, xScroll, xZoom);
 		}
 		else {
-			if (getPadSelectionOn()) {
-				if (getMultiPadPressSelected()) {
-					renderAutomationDisplayForMultiPadPress(modelStackWithParam, clip, effectiveLength, xScroll, xZoom);
-				}
-				else {
-					uint32_t squareStart =
-					    getMiddlePosFromSquare(getLeftPadSelectedX(), effectiveLength, xScroll, xZoom);
-
-					updateAutomationModPosition(modelStackWithParam, squareStart);
-				}
-			}
-			else {
-				displayAutomation();
-			}
+			uint32_t squareStart = getMiddlePosFromSquare(getLeftPadSelectedX(), effectiveLength, xScroll, xZoom);
+			updateAutomationModPosition(modelStackWithParam, squareStart);
 		}
-
-		return;
 	}
-
-	display->displayPopup(l10n::get(l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION));
+	else {
+		displayAutomation();
+	}
 }
 
 uint32_t AutomationEditorLayoutModControllable::getSquareWidth(int32_t square, int32_t effectiveLength, int32_t xScroll,

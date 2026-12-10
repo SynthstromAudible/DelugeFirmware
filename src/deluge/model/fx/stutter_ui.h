@@ -28,7 +28,7 @@
 
 namespace deluge::model::stutter_ui {
 
-/// @return Whether the UI is in a mode a stutter may begin in: a clip held in song view, an arranger row held or
+/// @return Whether the UI is in a mode a stutter may begin in: none, a clip held in song view, an arranger track
 /// auditioned, or auditioning.
 [[nodiscard]] bool mayBegin();
 

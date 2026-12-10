@@ -59,6 +59,7 @@ add_library(deluge_ui_widgets_grid STATIC
   grid/frame.cpp
   grid/keyboard.cpp
   grid/markers.cpp
+  grid/instance_row.cpp
   grid/rows.cpp
   grid/shortcut_blink.cpp
   grid/scroll_transition.cpp
@@ -68,6 +69,8 @@ add_library(deluge_ui_widgets_grid STATIC
   grid/grid_cell.cpp
   grid/mode_column.cpp
   grid/selection_pulse.cpp
+  grid/accidental_rows.cpp
+  grid/row_blink.cpp
   grid/launch_countdown.cpp
   grid/waveform.cpp
   grid/zoom_transition.cpp

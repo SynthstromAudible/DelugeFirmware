@@ -28,11 +28,12 @@
 #include "model/drum/drum_name.h"
 #include "model/drum/gate_drum.h"
 #include "model/edits/edit.h"
+#include "model/edits/note_address_for.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/record_expression_value.h"
 #include "model/edits/set_param_value.h"
 #include "model/instrument/kit.h"
-#include "model/note/copied_note_row.h"
+#include "model/note/mpe_capture.h"
 #include "model/note/note.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"
@@ -3547,20 +3548,17 @@ bool NoteRow::doesProbabilityExist(int32_t apartFromPos, int32_t probability, in
 	return false;
 }
 
-bool NoteRow::paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNoteRow, float scaleFactor,
-                    int32_t screenEndPos) {
+bool NoteRow::paste(ModelStackWithNoteRow* modelStack, std::span<const Note> notes, float scaleFactor,
+                    int32_t screenStartPos, int32_t screenEndPos) {
 
 	int32_t minPos = 0;
 	int32_t effectiveLength = modelStack->getLoopLength();
 	int32_t maxPos = std::min(screenEndPos, effectiveLength);
 
 	// TODO: this could be done without all these many inserts
-	for (int32_t n = 0; n < copiedNoteRow->numNotes; n++) {
+	for (const Note& noteSource : notes) {
 
-		Note* noteSource = &copiedNoteRow->notes[n];
-
-		int32_t newPos = modelStack->song->persistentView.xScroll[NAVIGATION_CLIP]
-		                 + (int32_t)roundf((float)noteSource->pos * scaleFactor);
+		int32_t newPos = screenStartPos + (int32_t)roundf((float)noteSource.pos * scaleFactor);
 
 		// Make sure that with dividing and rounding, we're not overlapping the previous note - or past the end
 		// of the screen / Clip
@@ -3568,13 +3566,13 @@ bool NoteRow::paste(ModelStackWithNoteRow* modelStack, CopiedNoteRow* copiedNote
 			continue;
 		}
 
-		int32_t newLength = roundf((float)noteSource->length * scaleFactor);
+		int32_t newLength = roundf((float)noteSource.length * scaleFactor);
 		newLength = std::max(newLength, (int32_t)1);
 		newLength = std::min(newLength, maxPos - newPos);
 
 		// Prevents pasting of overlapping notes, which leads to sequentialTest Error "E319"
-		attemptNoteAdd(newPos, newLength, noteSource->velocity, noteSource->probability, noteSource->iterance,
-		               noteSource->fill, modelStack);
+		attemptNoteAdd(newPos, newLength, noteSource.velocity, noteSource.probability, noteSource.iterance,
+		               noteSource.fill, modelStack);
 
 		minPos = newPos + newLength;
 	}
@@ -3936,26 +3934,12 @@ bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack,
 	    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParam(mpeParams, mpeParamsSummary,
 	                                                                       expressionDimension, param);
 
-	// Only if this exact TimelineCounter and NoteRow is having automation step-edited, we can set the value for
-	// just a region.
-	if (view.stepEditRegionHolds(*modelStackWithAutoParam->getTimelineCounter(), *this)) {
-
-		// As well as just setting values now, InstrumentClipView keeps a record, for in case the user then
-		// releases the note, in which case we'll want the values from when they pressed hardest etc.
-		instrumentClipView.reportMPEValueForNoteEditing(expressionDimension, newValueBig);
-
-		// And also, set the values now, for in case they're instead gonna stop editing the note before
-		// releasing this MIDI note.
-		deluge::edits::Context editCtx{*currentSong, currentSong->project};
-		if (const std::optional<deluge::project::ParamAddress> editAddress =
-		        deluge::edits::addressFor(*modelStackWithAutoParam)) {
-			deluge::edits::SetParamValue edit{*editAddress, newValueBig, static_cast<int32_t>(view.modPos()),
-			                                  static_cast<int32_t>(view.modLength()),
-			                                  deluge::edits::SetParamValue::Resolve::EXACT};
-			deluge::edits::apply(editCtx, edit);
-		}
+	// Notes held for editing on this row take the value over their span; else it is recorded as the song plays
+	std::optional<deluge::project::NoteRowAddress> row;
+	if (deluge::model::mpe_notes_held()) {
+		row = deluge::edits::noteRowAddressFor(*modelStack);
 	}
-	else {
+	if (!row.has_value() || !deluge::model::mpe_value(*row, expressionDimension, newValueBig)) {
 		int32_t distanceToNextNote =
 		    getDistanceToNextNote(livePos, modelStackWithAutoParam, modelStack->isCurrentlyPlayingReversed());
 		int32_t distanceToNextNode = param->getDistanceToNextNode(

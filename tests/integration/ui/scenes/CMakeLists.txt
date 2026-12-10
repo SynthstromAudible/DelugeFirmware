@@ -33,7 +33,9 @@ target_include_directories(deluge_ui_scenes_spec PRIVATE ${REPO_ROOT}/tests)
 target_compile_definitions(deluge_ui_scenes_spec PRIVATE
     DELUGE_REPO_ROOT="${REPO_ROOT}"
     UI_SCRIPTS_DIR="${REPO_ROOT}/tests/ui-scripts/shell"
-    UI_GOT_DIR="${CMAKE_BINARY_DIR}/got")
+    UI_GOT_DIR="${CMAKE_BINARY_DIR}/got"
+    # where the app library's objects are, for the specs that check what a host file links against
+    DELUGE_APP_OBJECT_DIR="$<TARGET_PROPERTY:deluge_app,BINARY_DIR>/CMakeFiles/deluge_app.dir")
 include(${REPO_ROOT}/tests/support/cmake/golden.cmake)
 deluge_golden_root(deluge_ui_scenes_spec)
 set_target_properties(deluge_ui_scenes_spec PROPERTIES CXX_STANDARD 26 CXX_STANDARD_REQUIRED YES)

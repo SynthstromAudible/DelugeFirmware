@@ -4,10 +4,8 @@
 #include "gui/ui/song_browsers.h"
 
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_runtime.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/song_load/song_load_scene.h"
@@ -47,23 +45,10 @@ bool openSongBrowser(SongBrowser browser) {
 		scene = {.kind = deluge::ui::scenes::save::kSaveSceneKind,
 		         .arg = std::to_underlying(deluge::ui::scenes::save::SaveTarget::Song)};
 	}
-	if (isUIOpen(&shellHostUI)) {
-		const bool pushed = shellHostUI.shell().stack().push(scene);
-		if (!pushed) {
-			cancelOpen(browser);
-		}
-		ShellRuntime::armTickSoon();
-		return pushed;
-	}
-	shellHostUI.setInitialScene(scene);
-	// As every guest opens: whatever popup legacy's display holds does not stay over the browser.
-	display->cancelPopup();
-	if (!openUI(&shellHostUI)) {
+	if (!deluge::gui::shell_host::open_guest_scene(scene)) {
 		cancelOpen(browser);
 		return false;
 	}
-	// Opened over the view with no editor: its close saves no settings and leaves the UI mode alone.
-	shellHostUI.markVisitWithoutEditor();
 	return true;
 }
 

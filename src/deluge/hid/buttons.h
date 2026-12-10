@@ -45,6 +45,8 @@ void clearShiftSticky();
 bool shiftHasChanged();
 
 extern bool recordButtonPressUsedUp;
+/// `AudioEngine::audioSampleTimer` when RECORD was last pressed.
+extern uint32_t timeRecordButtonPressed;
 extern bool considerCrossScreenReleaseForCrossScreenMode;
 extern bool selectButtonPressUsedUp;
 } // namespace Buttons

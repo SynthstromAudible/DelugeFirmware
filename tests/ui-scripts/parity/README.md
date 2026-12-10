@@ -79,12 +79,40 @@ audio.
 INPUT toggle flip on their list, and a choice column (POLYPHONY on the VOICE page, set to MONO) stays on its page. Its
 turns count the dropped first detent after boot (`+3` to ARPEGGIATOR) and none after (`+5` to USB AUDIO).
 
+`ce01-clip-*` cover the instrument clip's note editing, recorded on `main` (the reference the clip-edit work compares
+against). Each starts from a fresh boot on `content/bare.img` with the notes `n01` places (a synth clip with notes on
+three rows, two side by side and one apart; the kit script's kit clip has notes on its first three rows), makes an
+input every 250 ms (a press held 120 ms) and reads each result in a 1 s window. `ce01-clip-notes` places, tails and
+deletes notes, deletes through a blurred square at a wide zoom, turns a held note's velocity, moves it a semitone and
+rides it through a vertical scroll; `ce01-clip-params` turns a held note's velocity, probability and iterance and fill
+(the last through the note and note-row editors) and an audition pad's row probability and iterance, with BACK and
+SHIFT + BACK after each; `ce01-clip-quantize` quantizes and humanizes a row (an audition pad held) and every row (the
+tempo encoder pressed), then does the same on a scrolled scale-mode clip and re-renders to show the quantized rows are
+the ones on screen; `ce01-clip-transpose` is X, Y and SHIFT with Vertical; `ce01-clip-rows` is an audition pad's row
+length, rotation (inside and after the 250 ms guard), Euclidean events, probability, iterance, the note repeat, the
+mute pad and the row an empty pitch (17,4) makes; `ce01-clip-kit-rows` is the drum creators (MIDI and CV with an empty
+row's pad held; no sound drum, whose preset browser depends on the card), a held row dragged with its mute pad, a drum
+flipped with SELECT pressed, SAVE + an audition pad and SAVE + a held note's row delete; and `ce01-clip-clipboard` is
+LEARN + the Horizontal push (copy), SHIFT + LEARN + the push (paste), SHIFT + the push (double), the gold knobs'
+automation (painted first in the LPF frequency's editor) copied and pasted, and a pattern saved with SAVE + the push
+and loaded with LOAD + the push. A horizontal turn with a note held is velocity, not length, on `main`.
+
 `s01-session-*` cover the session view, recorded on `main`: the rows layout's status, section and main pads (launch,
 SHIFT, solo, the arming view, a pending overdub, colour, clone, delete, Clip Settings and its convert and Clip Mode),
 sections and repeats, the grid layout's modes and scroll, track creation and type changes, MIDI learn, song macros,
 the transitions into each clip kind and back in both layouts, and the session's screens. A new clip on an empty row
 is a pad held 600 ms: a tap enters the clip it made. KEYBOARD and the view buttons are pressed for 20 ms, as `p30-*`
 press them: a longer press on KEYBOARD peeks.
+
+`a02-arranger-*` cover the arranger, recorded on `main`: instances (create, the clip a new one takes, resize, head
+delete, body entry, white clones, SELECT's clip cycle, drags into negative time and onto an invalid position, SESSION
+with an instance held in both layouts), time (insert, delete, zoom, scroll, clear and undo), tracks (audition, a new
+track, type changes, presets, the preset browser, the audio convert, delete, rename, moves), the status pads (mute,
+solo, the arming view, stem export), MIDI learn, the follow mode, the transitions out and back, and the screens.
+No card holds an arrangement, so each script builds the same song from the boot song first (its header describes
+it). The scripts are hand-maintained: the song-building prefix (up to the `arranged` snapshot) is the same lines in all
+eight, so a change to it is made in every one, and the later steps' times move with it. A tap on an instance's head deletes it, so entries tap its body; an instance made empty takes an
+arrangement-only clip when its press is released.
 
 `sm26-follow-channel` covers a MIDI follow channel's own screen: the differentiation line, the device and the channel,
 turned through CHANNEL 1, UNASSIGNED and both MPE zones, and the device a learned note names.

@@ -91,7 +91,7 @@
 /// indicator LEDs from the same phase. Here it is `tick()` + `next_timer()` + `flash_on()`, with
 /// `timer_repaints()` claiming **the grid only**: every reader of `midiLearnFlashOn` in the tree
 /// is a pad renderer (in `origin/main:src/deluge/gui/views/session_view.cpp`,
-/// `gui/views/instrument_clip_view.cpp`, `gui/views/arranger_view.cpp` and
+/// `gui/views/instrument_clip_view.cpp`, `origin/main:src/deluge/gui/views/arranger_view.cpp` and
 /// `gui/views/view.cpp`), and arming an OLED surface that never changes is an unconditional
 /// blit at 60 ms forever (see `Scene::timer_repaints`).
 ///
