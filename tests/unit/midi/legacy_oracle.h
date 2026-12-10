@@ -18,7 +18,6 @@
 #pragma once
 
 #include "midi/message.h"
-#include "midi/usb_event.h"
 
 #include <array>
 #include <cstddef>

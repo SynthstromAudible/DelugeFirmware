@@ -24,6 +24,12 @@
 /// output latency, goes at once; so does DELUGE_STAMP_NOW, which is also the newest decision for
 /// its CV or gate channel and so replaces what that channel has queued. Every call sends whatever
 /// is already due before it returns.
+///
+/// MIDI is written as UMP packets (deluge_midi_write_ump) and encoded for the port's wire as it is
+/// queued: DIN bytes, or USB-MIDI 1.0 event packets with the group as the cable. A SysEx is written
+/// in batches as room comes back (deluge_midi_write_room counts bytes of MIDI 1.0 stream); while
+/// one is open, other messages on its wire wait for its end, in order with their stamps, real-time
+/// messages excepted.
 #ifndef LIBDELUGE_TIMED_OUTPUT_H
 #define LIBDELUGE_TIMED_OUTPUT_H
 
@@ -45,15 +51,6 @@ uint32_t deluge_audio_render_offset_to_stamp(uint32_t offset_frames) DELUGE_NOEX
 /// The stamp of the frame the codec is playing now: when something sent as soon as possible goes out. Never
 /// DELUGE_STAMP_NOW. [task] [audio] [isr]
 uint32_t deluge_audio_play_stamp(void) DELUGE_NOEXCEPT;
-
-/// Queue a whole MIDI message on `port` to start at `stamp`: raw bytes on DIN, whole 4-byte
-/// USB-MIDI event packets on a USB port. Each port sends in the order queued; a message not yet due
-/// holds back those behind it. Returns false, queuing nothing, if the port's queue lacks room for
-/// all of it or the port is not connected. [task] [audio]
-bool deluge_out_midi_at(DelugeMidiPort port, const uint8_t* bytes, uint32_t len, uint32_t stamp) DELUGE_NOEXCEPT;
-
-/// Bytes `port`'s queue can take now; 0 for a port that is not connected. [task] [audio]
-uint32_t deluge_out_midi_space(DelugeMidiPort port) DELUGE_NOEXCEPT;
 
 /// A UMP packet to send: type 0x1 system, 0x2 MIDI 1.0 voice or 0x3 SysEx7; unused words are 0. The group is the
 /// USB-MIDI cable; DIN ignores it.

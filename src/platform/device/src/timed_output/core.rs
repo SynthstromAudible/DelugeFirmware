@@ -194,20 +194,6 @@ impl Service {
         }
     }
 
-    /// Queue a whole message on `port` ([`DIN`]: raw bytes; [`USB`]: whole 4-byte packets).
-    /// False, queuing nothing, if it doesn't all fit or isn't whole packets.
-    pub fn push_midi(&mut self, port: usize, bytes: &[u8], stamp: u32) -> bool {
-        let ok = match port {
-            DIN => self.push_din(bytes, stamp),
-            USB => self.push_usb(bytes, stamp),
-            _ => false,
-        };
-        if !ok {
-            self.stats.dropped += 1;
-        }
-        ok
-    }
-
     fn push_din(&mut self, bytes: &[u8], stamp: u32) -> bool {
         let fits = !bytes.is_empty()
             && !self.din.is_full()
@@ -224,20 +210,6 @@ impl Service {
             len: bytes.len() as u16,
             sent: 0,
         });
-        true
-    }
-
-    fn push_usb(&mut self, bytes: &[u8], stamp: u32) -> bool {
-        let (packets, rest) = bytes.as_chunks::<4>();
-        if packets.is_empty()
-            || !rest.is_empty()
-            || packets.len() > self.usb.capacity() - self.usb.len()
-        {
-            return false;
-        }
-        for p in packets {
-            let _ = self.usb.push_back((stamp, *p));
-        }
         true
     }
 
@@ -427,15 +399,6 @@ impl Service {
     pub fn reset_usb_encoder(&mut self) {
         self.usb_encoder = UsbEncoder::new();
         self.usb_held.clear();
-    }
-
-    /// Bytes `port`'s queue can take now.
-    pub fn midi_space(&self, port: usize) -> usize {
-        match port {
-            DIN if !self.din.is_full() => self.din_bytes.capacity() - self.din_bytes.len(),
-            USB => (self.usb.capacity() - self.usb.len()) * 4,
-            _ => 0,
-        }
     }
 
     /// Queue CV `channel`'s word `value` for `stamp`. A word for [`STAMP_NOW`] is the newest

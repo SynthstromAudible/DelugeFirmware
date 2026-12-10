@@ -1,5 +1,6 @@
 //! Tests the timed output core: MIDI, CV and gate events delivered at play-timeline stamps.
 
+use deluge_midi_wire::{Sysex7Status, Ump, message_to_ump, sysex7};
 use deluge_platform_device::timed_output::core::*;
 
 /// A CV lead of about nine frames, long enough to see the word go before its gate.
@@ -83,8 +84,8 @@ fn frames_convert_to_micros_without_division() {
 fn midi_waits_for_its_stamp_then_goes_out_in_order() {
     let mut s = Service::new();
     let mut r = Rec::new();
-    assert!(s.push_midi(DIN, &[0x90, 60, 100], 1441));
-    assert!(s.push_midi(DIN, &[0xF8], 1441));
+    assert!(s.push_ump(DIN, &[msg(0x90, 60, 100)], 1441));
+    assert!(s.push_ump(DIN, &[clock_ump()], 1441));
     // 441 frames ahead: due in 10 ms.
     assert_eq!(s.fire(&CFG, at(1000, 0), &mut r), Some(10_000));
     assert!(r.din.is_empty());
@@ -96,8 +97,8 @@ fn midi_waits_for_its_stamp_then_goes_out_in_order() {
 fn a_message_not_yet_due_holds_back_the_ones_behind_it() {
     let mut s = Service::new();
     let mut r = Rec::new();
-    s.push_midi(DIN, &[0x90, 60, 100], 1441);
-    s.push_midi(DIN, &[0xF8], STAMP_NOW);
+    s.push_ump(DIN, &[msg(0x90, 60, 100)], 1441);
+    s.push_ump(DIN, &[clock_ump()], STAMP_NOW);
     s.fire(&CFG, at(1000, 0), &mut r);
     assert!(r.din.is_empty());
 }
@@ -107,7 +108,7 @@ fn din_short_of_room_sends_what_fits_and_retries() {
     let mut s = Service::new();
     let mut r = Rec::new();
     r.din_room = 2;
-    s.push_midi(DIN, &[0x90, 60, 100], STAMP_NOW);
+    s.push_ump(DIN, &[msg(0x90, 60, 100)], STAMP_NOW);
     assert_eq!(
         s.fire(&CFG, at(1000, 5_000), &mut r),
         Some(5_000 + RETRY_MICROS)
@@ -124,12 +125,12 @@ fn a_message_split_across_the_byte_ring_goes_out_whole() {
     let mut r = Rec::new();
     // Walk the byte ring's start to near its end, so the next message wraps.
     for _ in 0..340 {
-        s.push_midi(DIN, &[0x90, 60, 100], STAMP_NOW);
+        s.push_ump(DIN, &[msg(0x90, 60, 100)], STAMP_NOW);
         s.fire(&CFG, at(0, 0), &mut r);
     }
     r.din.clear();
-    s.push_midi(DIN, &[0xB0, 7, 99], STAMP_NOW);
-    s.push_midi(DIN, &[0xB0, 8, 98], STAMP_NOW);
+    s.push_ump(DIN, &[msg(0xB0, 7, 99)], STAMP_NOW);
+    s.push_ump(DIN, &[msg(0xB0, 8, 98)], STAMP_NOW);
     s.fire(&CFG, at(0, 0), &mut r);
     assert_eq!(r.din, [0xB0, 7, 99, 0xB0, 8, 98]);
 }
@@ -139,7 +140,8 @@ fn usb_sends_whole_packets_until_the_queue_refuses() {
     let mut s = Service::new();
     let mut r = Rec::new();
     r.usb_room = 1;
-    assert!(s.push_midi(USB, &[0x09, 0x90, 60, 100, 0x08, 0x80, 60, 0], STAMP_NOW));
+    assert!(s.push_ump(USB, &[msg(0x90, 60, 100)], STAMP_NOW));
+    assert!(s.push_ump(USB, &[msg(0x80, 60, 0)], STAMP_NOW));
     assert_eq!(s.fire(&CFG, at(0, 0), &mut r), Some(RETRY_MICROS));
     assert_eq!(r.usb, [[0x09, 0x90, 60, 100]]);
     r.usb_room = 4;
@@ -148,10 +150,15 @@ fn usb_sends_whole_packets_until_the_queue_refuses() {
 }
 
 #[test]
-fn usb_refuses_anything_but_whole_packets() {
+fn a_batch_that_is_neither_one_message_nor_sysex_is_refused() {
     let mut s = Service::new();
-    assert!(!s.push_midi(USB, &[0x09, 0x90, 60], STAMP_NOW));
-    assert_eq!(s.stats().dropped, 1);
+    assert!(!s.push_ump(USB, &[note(0), note(0)], STAMP_NOW));
+    assert!(!s.push_ump(DIN, &[], STAMP_NOW));
+    assert_eq!(
+        s.stats().dropped,
+        1,
+        "an empty write is not a dropped message"
+    );
 }
 
 #[test]
@@ -301,20 +308,10 @@ fn a_full_queue_refuses_and_counts_the_drop() {
 }
 
 #[test]
-fn midi_space_counts_bytes_left_on_din_and_packet_bytes_on_usb() {
+fn a_sysex_batch_larger_than_its_queue_is_refused_whole() {
     let mut s = Service::new();
-    assert_eq!(s.midi_space(DIN), 1024);
-    s.push_midi(DIN, &[0x90, 60, 100], 1441);
-    assert_eq!(s.midi_space(DIN), 1021);
-    assert_eq!(s.midi_space(USB), 1024 * 4);
-    assert_eq!(s.midi_space(2), 0);
-}
-
-#[test]
-fn a_message_larger_than_its_queue_is_refused_whole() {
-    let mut s = Service::new();
-    assert!(!s.push_midi(DIN, &[0u8; 1025], STAMP_NOW));
-    assert_eq!(s.midi_space(DIN), 1024);
+    assert!(!s.push_ump(DIN, &sysex_batch(1100), STAMP_NOW));
+    assert_eq!(s.ump_room(DIN), 1024);
 }
 
 #[test]
@@ -350,7 +347,9 @@ fn next_cv_write_is_the_earliest_word_less_its_lead() {
 
 // ---- UMP writes: encoded on write, held behind an open SysEx ----
 
-use deluge_midi_wire::{Sysex7Status, Ump, message_to_ump, sysex7};
+fn msg(status: u8, data1: u8, data2: u8) -> Ump {
+    message_to_ump(status, data1, data2, 0).unwrap()
+}
 
 fn note(group: u8) -> Ump {
     message_to_ump(0x90, 0x3C, 0x40, group).unwrap()
@@ -360,7 +359,7 @@ fn clock_ump() -> Ump {
     message_to_ump(0xF8, 0, 0, 0).unwrap()
 }
 
-/// One SysEx of `total` bytes (F0 and F7 included, at most 386) as one batch on group 0.
+/// One SysEx of `total` bytes (F0 and F7 included) as one batch on group 0.
 fn sysex_batch(total: usize) -> std::vec::Vec<Ump> {
     let payload: std::vec::Vec<u8> = (0..total - 2).map(|i| (i & 0x7F) as u8).collect();
     let chunks: std::vec::Vec<&[u8]> = payload.chunks(6).collect();
@@ -572,7 +571,10 @@ fn ump_room_counts_din_bytes_and_usb_packets_times_three() {
     let mut s = Service::new();
     assert_eq!(s.ump_room(DIN), 1024);
     assert_eq!(s.ump_room(USB), 3072);
-    for _ in 0..256 {
+    assert_eq!(s.ump_room(2), 0);
+    assert!(s.push_ump(DIN, &[note(0)], 1441));
+    assert_eq!(s.ump_room(DIN), 1021);
+    for _ in 0..255 {
         assert!(s.push_ump(DIN, &[clock_ump()], STAMP_NOW));
     }
     assert_eq!(s.ump_room(DIN), 0);

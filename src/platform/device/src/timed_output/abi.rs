@@ -43,29 +43,6 @@ fn usb_connected() -> bool {
     crate::peripherals::usb_midi_host::attached()
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_out_midi_at(
-    port: DelugeMidiPort,
-    bytes: *const u8,
-    len: u32,
-    stamp: u32,
-) -> bool {
-    let Some(q) = queue(port) else {
-        return false;
-    };
-    if bytes.is_null() || len == 0 {
-        return false;
-    }
-    // SAFETY: the app passes `len` valid bytes.
-    let bytes = unsafe { ::core::slice::from_raw_parts(bytes, len as usize) };
-    service(|s| s.push_midi(q, bytes, stamp))
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_out_midi_space(port: DelugeMidiPort) -> u32 {
-    queue(port).map_or(0, |q| service(|s| s.midi_space(q)) as u32)
-}
-
 // The app's packets are read as `Ump`s in place.
 const _: () = assert!(
     ::core::mem::size_of::<DelugeUmpPacket>() == ::core::mem::size_of::<Ump>()
@@ -138,8 +115,6 @@ abi_pin!(
     deluge_out_cv_at,
     deluge_out_gate_at,
     deluge_out_gate_now,
-    deluge_out_midi_at,
-    deluge_out_midi_space,
     deluge_out_stats,
     deluge_midi_write_ump,
     deluge_midi_write_room,
