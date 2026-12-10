@@ -152,6 +152,9 @@ public:
 
 	/// @brief The depth of the cable @p modelStack names. With @p allowCreation (the caller writes it) a missing cable
 	/// is added through the mod matrix and recorded; otherwise a missing cable gives a null autoParam.
+	/// @brief The cable @p paramId (its source and destination) names; a missing cable is made only through
+	///        getAutoParamFromId, which records it.
+	[[nodiscard]] AutoParam* findAutoParam(int32_t paramId) override;
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = false) override;
 	static int32_t getParamId(deluge::synth::CableTarget destination, PatchSource s);
 

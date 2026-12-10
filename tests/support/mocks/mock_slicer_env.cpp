@@ -77,6 +77,8 @@ class FakeParamCollection final : public ParamCollection {
 public:
 	FakeParamCollection() : ParamCollection(sizeof(FakeParamCollection), nullptr) {}
 
+	AutoParam* findAutoParam(int32_t) override { return g_autoParam.get(); }
+
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation) override {
 		// The ModelStack classes are same-memory views of one buffer, which is how the real
 		// collections answer this too.

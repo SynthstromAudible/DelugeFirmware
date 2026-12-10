@@ -49,6 +49,11 @@ namespace deluge::bridge {
 /// @return The lane, or none where @p song holds no such owner or param.
 [[nodiscard]] std::optional<LaneTarget> lane_at(::Song& song, const project::ParamAddress& address);
 
+/// @brief [host] How many engine stacks the resolver (lane_at, owner_lane_at, lane_in, lane_for_write, lane_exact,
+/// lane_following_take, sound_lane_exact, cable_lane_at and the reads over them) has built: a test reads it before and
+/// after a resolve to see that it built none.
+[[nodiscard]] uint32_t resolverStackBuilds();
+
 /// @brief An owner as owner_lane_at finds it, held so its lanes resolve without finding it again
 /// (players::AddressIndex):
 ///        its engine stack's parts (a lane with no collection or param) and how it holds its params.

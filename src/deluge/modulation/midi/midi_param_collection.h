@@ -57,6 +57,10 @@ public:
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) override;
 	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                     ModelStackWithParamCollection* modelStack) override;
+	[[nodiscard]] AutoParam* findAutoParam(int32_t paramId) override;
+	/// @brief [interaction] CC @p cc's lane, made (and a player playing the collection told) where @p allowCreation.
+	/// @return The lane, or null where there is none and none may be made.
+	AutoParam* laneForCC(int32_t cc, bool allowCreation);
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = true) override;
 	static int32_t autoparamValueToCC(int32_t newValue);
 

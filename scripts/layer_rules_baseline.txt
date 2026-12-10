@@ -205,8 +205,7 @@ src/deluge/model/output.h	interaction-model-stacks	17
 src/deluge/model/project_bridge/lane_target.cpp	note-row-stacks	1
 src/deluge/model/project_bridge/param_selection.cpp	interaction-model-stacks	1
 src/deluge/model/project_bridge/param_selection.h	interaction-model-stacks	3
-src/deluge/model/project_bridge/param_stack.cpp	interaction-model-stacks	54
-src/deluge/model/project_bridge/param_stack.cpp	note-row-stacks	6
+src/deluge/model/project_bridge/param_stack.cpp	interaction-model-stacks	23
 src/deluge/model/project_bridge/param_stack.h	interaction-model-stacks	9
 src/deluge/model/project_bridge/setting_apply.cpp	interaction-model-stacks	10
 src/deluge/model/project_bridge/setting_apply.cpp	note-row-stacks	1

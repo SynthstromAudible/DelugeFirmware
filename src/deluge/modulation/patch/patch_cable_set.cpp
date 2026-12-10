@@ -703,6 +703,14 @@ void PatchCableSet::shiftHorizontally(ModelStackWithParamCollection* modelStack,
 }
 
 // Might return a ModelStack with NULL autoParam - check for that!
+AutoParam* PatchCableSet::findAutoParam(int32_t paramId) {
+	PatchSource s;
+	deluge::synth::CableTarget paramDescriptor;
+	dissectParamId(paramId, &paramDescriptor, &s);
+	const uint8_t index = getPatchCableIndex(s, paramDescriptor);
+	return index == 255 ? nullptr : &patchCables[index].param;
+}
+
 ModelStackWithAutoParam* PatchCableSet::getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation) {
 	PatchSource s;
 	deluge::synth::CableTarget paramDescriptor;

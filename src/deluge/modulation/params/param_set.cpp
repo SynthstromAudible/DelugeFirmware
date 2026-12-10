@@ -376,12 +376,13 @@ void ParamSet::backUpParamToAction(int32_t p, Action* action, ModelStackWithPara
 	action->recordParamChangeIfNotAlreadySnapshotted(modelStackWithAutoParam, false);
 }
 
-ModelStackWithAutoParam* ParamSet::getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation) {
+AutoParam* ParamSet::findAutoParam(int32_t paramId) {
 	// An ID meant for another kind of collection (or a stale one) mustn't index past params - return "no param"
-	if (modelStack->paramId < 0 || modelStack->paramId >= numParams_) {
-		return modelStack->addAutoParam(nullptr);
-	}
-	return modelStack->addAutoParam(&params[modelStack->paramId]);
+	return paramId >= 0 && paramId < numParams_ ? &params[paramId] : nullptr;
+}
+
+ModelStackWithAutoParam* ParamSet::getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation) {
+	return modelStack->addAutoParam(findAutoParam(modelStack->paramId));
 }
 
 // UnpatchedParamSet --------------------------------------------------------------------------------------------

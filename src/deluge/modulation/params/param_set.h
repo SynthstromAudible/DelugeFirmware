@@ -153,6 +153,7 @@ public:
 
 	int32_t getNumParams() { return numParams_; }
 
+	[[nodiscard]] AutoParam* findAutoParam(int32_t paramId) final;
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = true) final;
 
 	uint8_t topUintToRepParams;

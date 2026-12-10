@@ -136,6 +136,9 @@ public:
 	[[nodiscard]] virtual deluge::players::SetKind kind() const { return deluge::players::SetKind::UNPATCHED; }
 	/// @brief Whether this is a ParamSet (whose summary bits a change sets); a collection that is not has none.
 	[[nodiscard]] virtual bool isParamSet() const { return false; }
+	/// @brief [interaction] This collection's lane @p paramId, found and never made: no engine stack is needed.
+	/// @return The lane, or null where this collection holds none (a CC or a cable not made yet, an id out of range).
+	[[nodiscard]] virtual AutoParam* findAutoParam(int32_t paramId) = 0;
 	virtual ModelStackWithAutoParam* getAutoParamFromId(
 	    ModelStackWithParamId* modelStack,
 	    bool allowCreation = false) = 0; // You must not pass this any child class of ModelStackWithThreeMoreThings

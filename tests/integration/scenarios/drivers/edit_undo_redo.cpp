@@ -646,7 +646,7 @@ void forEachLaneStack(Song* song, Visit&& visit) {
 			    row.drum != nullptr ? deluge::model::owner_of(*row.drum) : deluge::model::owner_of(*clip->output);
 			alignas(ModelStackWithAutoParam) char rowMemory[MODEL_STACK_MAX_SIZE]{};
 			walk(setupModelStackWithTimelineCounter(rowMemory, song, clip)
-			         ->addNoteRow(i, &row)
+			         ->addNoteRow(ic->getNoteRowId(&row, i), &row) // a kit row's index, a melodic row's pitch
 			         ->addOtherTwoThings(owner, &row.paramManager),
 			     row.paramManager, LaneCategory::Row);
 		}
@@ -10294,6 +10294,211 @@ void dropWithClipsTarget(Song* song) {
 	check(views == 0, "drop-with-clips: no view of parked lanes is left");
 }
 
+// resolverMatchesStackWalk: the resolver walks owner → set holder → collection → lane with no ModelStack, and finds
+// what the engine stack walk (this driver's oracle, forEachLaneStack) finds: for every lane the song holds (a synth
+// clip's, every kit row's, the song's, a clipless track's, every MIDI CC, cable and expression lane), lane_at's (a
+// clipless lane's: lane_exact's, which reads an owner's held params) collection, summary, kind, param id, AutoParam,
+// owner and timeline are the stack's, and no resolve builds a stack. A slot of a set the param table gives no address
+// (its address does not map back to it) resolves to no lane (P5-4a2c3b1).
+void resolverMatchesStackWalkTarget(Song* song) {
+	namespace bridge = deluge::bridge;
+	std::fprintf(io.out, "# target resolver-matches-stack-walk\n");
+	int32_t lanes = 0;
+	int32_t unaddressed = 0;
+	int32_t unnamed = 0;
+	int32_t mismatches = 0;
+	int32_t builds = 0;
+	forEachLaneStack(song, [&](ModelStackWithAutoParam* stack, LaneCategory category) {
+		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*stack);
+		if (!address) {
+			unaddressed++;
+			return;
+		}
+		const bridge::LaneTarget oracle = bridge::target_of(*stack, address);
+		const uint32_t before = bridge::resolverStackBuilds() + bridge::targetStackBuilds();
+		// An owner's held params (an INSTRUMENT or DRUM address with no clip): lane_exact's, as lane_at reads clips
+		// only
+		using OwnerKind = deluge::project::OwnerId::Kind;
+		const bool held = (address->owner.kind == OwnerKind::INSTRUMENT || address->owner.kind == OwnerKind::DRUM)
+		                  && !address->clip_id;
+		const std::optional<bridge::LaneTarget> found =
+		    held ? bridge::lane_exact(*song, *address) : bridge::lane_at(*song, *address);
+		builds += static_cast<int32_t>(bridge::resolverStackBuilds() + bridge::targetStackBuilds() - before);
+		lanes++;
+		// A set's slot the param table names no address for (an unpatched slot past the table's) reads back as no lane
+		const bool engine = address->space == deluge::project::ParamSpace::ENGINE
+		                    && oracle.kind != deluge::modulation::params::Kind::PatchCable;
+		if (engine && bridge::runtimeIndexOf(oracle.kind, address->id) != oracle.param_id) {
+			unnamed++;
+			if (found.has_value()) {
+				mismatches++;
+				std::fprintf(io.err, "resolver-matches-stack-walk: an unnamed slot %d resolved\n", oracle.param_id);
+			}
+			return;
+		}
+		const bool same = found.has_value() && found->collection == oracle.collection
+		                  && found->summary == oracle.summary && found->kind == oracle.kind
+		                  && found->param_id == oracle.param_id && found->auto_param == oracle.auto_param
+		                  && found->owner == oracle.owner && found->timeline == oracle.timeline
+		                  && found->note_row == oracle.note_row && found->manager == oracle.manager;
+		if (!same) {
+			mismatches++;
+			if (mismatches <= 5) {
+				std::fprintf(io.err,
+				             "resolver-matches-stack-walk: owner %d/%u clip %d space %d id %u (category %d, kind %d, "
+				             "param %d) differs (found=%d)\n",
+				             static_cast<int>(address->owner.kind), address->owner.id,
+				             address->clip_id ? static_cast<int>(*address->clip_id) : -1,
+				             static_cast<int>(address->space), address->id.value, static_cast<int>(category),
+				             static_cast<int>(oracle.kind), oracle.param_id, found.has_value() ? 1 : 0);
+			}
+		}
+	});
+	std::fprintf(io.out,
+	             "LEG-RAN resolver-matches-stack-walk lanes=%d unaddressed=%d unnamed=%d builds=%d mismatches=%d\n",
+	             lanes, unaddressed, unnamed, builds, mismatches);
+	check(builds == 0, "resolver-matches-stack-walk: no resolve builds a ModelStack");
+	check(mismatches == 0, "resolver-matches-stack-walk: the resolver finds the stack walk's lane");
+}
+
+// resolverFollowsOwnerMoves: lane_at resolves an address by the owner now at it: a kit row moved to the front (the
+// drum's address names the drum's row), a melodic row transposed (the new pitch names the row, the old one no longer)
+// and a synth clip moved to another synth (the new owner's address names the clip's lane, the old
+// owner's none) (P5-4a2c3b1).
+void resolverFollowsOwnerMovesTarget(Song* song) {
+	namespace bridge = deluge::bridge;
+	using deluge::project::OwnerId;
+	using deluge::project::ParamAddress;
+	using deluge::project::ParamSpace;
+	std::fprintf(io.out, "# target resolver-follows-owner-moves\n");
+	int32_t moves = 0;
+	const deluge::plugin::ParamId volume{
+	    static_cast<uint32_t>(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume))};
+	// A kit row moved to the front
+	for (Clip* clip : song->live.clips.session_clips) {
+		auto* kitClip = static_cast<InstrumentClip*>(clip);
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr || clip->output->type != OutputType::KIT
+		    || !clip->output->id() || std::ssize(kitClip->noteRows) < 2) {
+			continue;
+		}
+		auto* kit = static_cast<Kit*>(clip->output);
+		const deluge::project::Kit* record = deluge::model::kit_record(*song, *kit);
+		if (record == nullptr || record->rows.size() < 2) {
+			continue;
+		}
+		Drum* drum = song->drumForId(std::to_underlying(record->rows.back().id));
+		if (drum == nullptr || drum->type != DrumType::SOUND || kitClip->getNoteRowForDrum(drum) == nullptr) {
+			continue;
+		}
+		const ParamAddress address{OwnerId::drum(*drum->id()), ParamSpace::ENGINE, volume, clip->id()};
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::writes::move_kit_row(ctx, *kit, record->rows.back().id, 0);
+		NoteRow* row = kitClip->getNoteRowForDrum(drum);
+		const std::optional<bridge::LaneTarget> lane = bridge::lane_at(*song, address);
+		check(lane.has_value() && lane->note_row == row && row != nullptr
+		          && lane->auto_param == &row->paramManager.getPatchedParamSet()->params[volume.value],
+		      "resolver-follows-owner-moves: a moved kit row's drum names its row");
+		moves++;
+		break;
+	}
+	// A melodic row transposed, by its expression lane
+	for (Clip* clip : AllClips::everywhere(song)) {
+		auto* melodic = static_cast<InstrumentClip*>(clip);
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr || clip->output->type != OutputType::SYNTH
+		    || melodic->noteRows.empty()) {
+			continue;
+		}
+		NoteRow& row = melodic->noteRows[0];
+		if (!row.paramManager.ensureExpressionParamSetExists()) {
+			continue;
+		}
+		const int32_t y = row.y();
+		const auto at = [&](int32_t note) {
+			return ParamAddress{OwnerId::note_row(clip->id(), note), ParamSpace::EXPRESSION,
+			                    deluge::plugin::ParamId{0}};
+		};
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
+		{
+			AudioExcludedSection section;
+			melodic->transpose(1, setupModelStackWithTimelineCounter(memory, song, clip));
+		}
+		const std::optional<bridge::LaneTarget> old = bridge::lane_at(*song, at(y));
+		const std::optional<bridge::LaneTarget> moved = bridge::lane_at(*song, at(y + 1));
+		check(!old.has_value() || old->note_row != &row,
+		      "resolver-follows-owner-moves: a transposed row's old pitch no longer names it");
+		check(moved.has_value() && moved->note_row == &row,
+		      "resolver-follows-owner-moves: a transposed row's new pitch names it");
+		{
+			AudioExcludedSection section;
+			melodic->transpose(-1, setupModelStackWithTimelineCounter(memory, song, clip));
+		}
+		moves++;
+		break;
+	}
+	// A synth clip moved to another synth (stopped: this late in the run the transport cannot start; lane_at reads no
+	// transport)
+	Clip* found = deletable_session_clip(song, OutputType::SYNTH);
+	Instrument* other = found != nullptr ? other_instrument(song, OutputType::SYNTH, found->output) : nullptr;
+	if (found != nullptr && other != nullptr && found->type == ClipType::INSTRUMENT && found->output->id()) {
+		auto& clip = static_cast<InstrumentClip&>(*found);
+		auto* first = static_cast<Instrument*>(clip.output);
+		const ParamAddress before{OwnerId::instrument(*first->id()), ParamSpace::ENGINE, volume, clip.id()};
+		const ParamAddress after{OwnerId::instrument(*other->id()), ParamSpace::ENGINE, volume, clip.id()};
+		actionLogger.deleteAllLogs();
+		if (change_instrument(song, clip, *other) == Error::NONE) {
+			const std::optional<bridge::LaneTarget> moved = bridge::lane_at(*song, after);
+			check(moved.has_value()
+			          && moved->auto_param == &clip.paramManager.getPatchedParamSet()->params[volume.value],
+			      "resolver-follows-owner-moves: a moved clip's new owner names its lane");
+			check(!bridge::lane_at(*song, before).has_value(),
+			      "resolver-follows-owner-moves: a moved clip's old owner names none");
+			check(change_instrument(song, clip, *first) == Error::NONE,
+			      "resolver-follows-owner-moves: the clip moves back");
+			moves++;
+		}
+		actionLogger.deleteAllLogs();
+	}
+	std::fprintf(io.out, "LEG-RAN resolver-follows-owner-moves moves=%d\n", moves);
+}
+
+// resolverCreatesCcLane: a write to a CC a MIDI clip has no lane for makes the lane once, with no stack built; a second
+// write finds it (P5-4a2c3b1).
+void resolverCreatesCcLaneTarget(Song* song) {
+	namespace bridge = deluge::bridge;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr || clip->output->type != OutputType::MIDI_OUT
+		    || clip->paramManager.getMIDIParamCollectionSummary()->paramCollection == nullptr) {
+			continue;
+		}
+		auto* ccs =
+		    static_cast<MIDIParamCollection*>(clip->paramManager.getMIDIParamCollectionSummary()->paramCollection);
+		int32_t cc = 0;
+		while (cc < kNumRealCCNumbers && ccs->params.getParamFromCC(cc) != nullptr) {
+			cc++;
+		}
+		if (cc == kNumRealCCNumbers) {
+			continue;
+		}
+		std::fprintf(io.out, "# target resolver-creates-cc-lane\n");
+		deluge::project::ParamAddress address{deluge::project::OwnerId::clip(clip->id()),
+		                                      deluge::project::ParamSpace::MIDI_CC,
+		                                      deluge::plugin::ParamId{static_cast<uint32_t>(cc)}};
+		check(!bridge::lane_at(*song, address).has_value(), "resolver-creates-cc-lane: the CC has no lane");
+		const std::size_t lanesBefore = ccs->params.size();
+		const uint32_t builds = bridge::resolverStackBuilds() + bridge::targetStackBuilds();
+		const std::optional<bridge::LaneTarget> made = bridge::lane_for_write(*song, address);
+		const std::optional<bridge::LaneTarget> again = bridge::lane_for_write(*song, address);
+		const uint32_t built = bridge::resolverStackBuilds() + bridge::targetStackBuilds() - builds;
+		std::fprintf(io.out, "LEG-RAN resolver-creates-cc-lane cc=%d built=%u\n", cc, built);
+		check(made.has_value() && made->auto_param != nullptr && ccs->params.size() == lanesBefore + 1,
+		      "resolver-creates-cc-lane: the write makes the lane");
+		check(again.has_value() && again->auto_param == made->auto_param && ccs->params.size() == lanesBefore + 1,
+		      "resolver-creates-cc-lane: a second write finds it");
+		check(built == 0, "resolver-creates-cc-lane: no stack is built");
+		return;
+	}
+}
+
 int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	io = driverIo;
 	if (argc < 2) {
@@ -10563,6 +10768,9 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	kitRowsHomeTarget(song); // late: it moves a kit to the front of the output list
 	parkedExpressionOwnedTarget(song);
 	instance_cascades_target(song); // it removes a session clip
+	resolverMatchesStackWalkTarget(song);
+	resolverFollowsOwnerMovesTarget(song);
+	resolverCreatesCcLaneTarget(song);
 	laneOpsWithoutAddressTarget(song);
 	laneOpsMatchMembersTarget(song); // it edits nodes and puts them back
 	dropWithClipsTarget(song);       // last: it drops every parked set

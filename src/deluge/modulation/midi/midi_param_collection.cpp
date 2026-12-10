@@ -258,19 +258,23 @@ void MIDIParamCollection::deleteAllAutomation(Action* action, ModelStackWithPara
 	}
 }
 
-ModelStackWithAutoParam* MIDIParamCollection::getAutoParamFromId(ModelStackWithParamId* modelStack,
-                                                                 bool allowCreation) {
-	int32_t defaultValue = 0;
+AutoParam* MIDIParamCollection::findAutoParam(int32_t paramId) {
+	MIDIParam* midiParam = params.getParamFromCC(paramId);
+	return midiParam != nullptr ? &midiParam->param : nullptr;
+}
+
+AutoParam* MIDIParamCollection::laneForCC(int32_t cc, bool allowCreation) {
 	const std::size_t lanesBefore = params.size();
-	MIDIParam* midiParam = params.getOrCreateParamFromCC(modelStack->paramId, defaultValue, allowCreation);
+	MIDIParam* midiParam = params.getOrCreateParamFromCC(cc, 0, allowCreation);
 	if (params.size() != lanesBefore && binding() != nullptr) {
 		binding()->keys_changed(*this); // a lane made while a player plays the set: it plays it from now
 	}
-	AutoParam* param = NULL;
-	if (midiParam) {
-		param = &midiParam->param;
-	}
-	return modelStack->addAutoParam(param);
+	return midiParam != nullptr ? &midiParam->param : nullptr;
+}
+
+ModelStackWithAutoParam* MIDIParamCollection::getAutoParamFromId(ModelStackWithParamId* modelStack,
+                                                                 bool allowCreation) {
+	return modelStack->addAutoParam(laneForCC(modelStack->paramId, allowCreation));
 }
 
 int32_t MIDIParamCollection::autoparamValueToCC(int32_t newValue) {
