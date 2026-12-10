@@ -1993,6 +1993,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		    .to_be_true("square 14 is past the row's end");
 		const std::string scene_before = ne::clip_digest(*getCurrentInstrumentClip());
 		const uint8_t scene_default = getCurrentInstrument()->defaultVelocity;
+		expect(scene_default).not_().to_equal(velocity, "the default differs from the press's velocity");
 		feed(press);
 		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(scene_before, "the scene adds nothing");
 		expect(getCurrentInstrument()->defaultVelocity).to_equal(scene_default, "nor sets the default");
