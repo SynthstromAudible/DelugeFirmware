@@ -569,15 +569,21 @@ void AutoParam::deleteAutomation(Action* action, ModelStackWithAutoParam const* 
 	const int32_t shownBefore = deluge::players::shownValue(*modelStack); // what showed, before the automation goes
 
 	if (action) {
-		action->recordParamChangeIfNotAlreadySnapshotted(modelStack, true);
+		action->recordParamChangeIfNotAlreadySnapshotted(modelStack, true); // takes the nodes, where it records
 	}
-
-	else {
-		nodesRef.clear();
+	nodesRef.clear();
+	// The lane keeps the value it showed, as stripAutomationKeeping() does: it becomes the base, so the player that
+	// follows the cleared lane plays it and a set no player plays reads it, and the two agree
+	if (wasAutomated) {
+		setBase(*modelStack->doc(), shownBefore);
 	}
 	if (!deluge::memory::onRenderTier()) {
-		deluge::modulation::postLaneCommand(deluge::bridge::target_of(*modelStack, std::nullopt),
-		                                    {.kind = deluge::modulation::LaneCommand::Kind::CLEAR}, 0);
+		const deluge::bridge::LaneTarget lane = deluge::bridge::target_of(*modelStack, std::nullopt);
+		deluge::modulation::postLaneCommand(lane, {.kind = deluge::modulation::LaneCommand::Kind::CLEAR}, 0);
+		if (wasAutomated) {
+			deluge::modulation::postLaneCommand(
+			    lane, {.kind = deluge::modulation::LaneCommand::Kind::BASE, .value = shownBefore}, 0);
+		}
 	}
 
 	if (!deluge::memory::onRenderTier()) {
