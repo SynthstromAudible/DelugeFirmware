@@ -11,9 +11,11 @@
 //! [`seal_xip_window`] maps the window strongly-ordered and execute-never at boot, so not even a
 //! speculative fetch or read reaches it.
 //!
-//! The app's settings live at `flash::DELUGE_SETTINGS_OFFSET` (0x7F000, where the original
-//! firmware keeps them), not the app-loader's `flash::SETTINGS_OFFSET`: sharing a sector makes
-//! each clobber the other on every boot, forcing a factory reset.
+//! The app's settings live at `flash::DELUGE_SETTINGS_OFFSET` (0x3D0000, its own 64 KB block in
+//! the writable zone above the app-loader), not the app-loader's `flash::SETTINGS_OFFSET`: sharing
+//! a sector makes each clobber the other on every boot, forcing a factory reset. The image exports
+//! that offset as the absolute symbol `deluge_settings_flash_offset`, so host tools that read the
+//! sector over the debug probe take it from the ELF they boot.
 //!
 //! On host the region is an in-memory 64 KiB NOR model.
 
@@ -34,6 +36,14 @@ const UNCACHED_FLASH_MIRROR: u32 = 0x4000_0000; // 0x1800_0000 (cached) → 0x58
 #[cfg(target_os = "none")]
 const SETTINGS_XIP_BASE: u32 =
     spibsc::SPI_FLASH_BASE + flash::DELUGE_SETTINGS_OFFSET + UNCACHED_FLASH_MIRROR;
+
+// An absolute symbol: it occupies no bytes in the image.
+#[cfg(target_os = "none")]
+core::arch::global_asm!(
+    ".globl deluge_settings_flash_offset",
+    ".set deluge_settings_flash_offset, {offset}",
+    offset = const flash::DELUGE_SETTINGS_OFFSET,
+);
 
 /// Size of the host settings store: one 64 KiB sector, NOR-erased (0xFF) at start, so the app's
 /// settings round-trip as on hardware.
