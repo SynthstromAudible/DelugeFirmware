@@ -5,6 +5,7 @@
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
+#include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "project/edit_guard.h"
@@ -235,9 +236,11 @@ Affected affected(const CableEdit& edit) {
 
 void mark_changed(::Song& song, const project::ParamAddress& owner, const CableEdit& edit) {
 	const Affected params = affected(edit);
-	modulation::markCablesChanged(song, project::OwnerKey::of(owner), params.param);
+	modulation::markStructureChanged(song, project::OwnerKey::of(owner), modulation::StructureKind::Cables,
+	                                 params.param);
 	if (params.also) {
-		modulation::markCablesChanged(song, project::OwnerKey::of(owner), *params.also);
+		modulation::markStructureChanged(song, project::OwnerKey::of(owner), modulation::StructureKind::Cables,
+		                                 *params.also);
 	}
 }
 
@@ -291,7 +294,7 @@ void apply(::Song& song, const project::ParamAddress& owner, CableEdit& edit, Ti
 		mark_changed(song, owner, edit);
 		// The consequences an undo or redo reverts after this one (a write to the cable's depth) resolve their lanes
 		// through the set: it follows now, not at the revert's publish
-		modulation::followCablesNow(song, project::OwnerKey::of(owner));
+		modulation::followStructureNow(song, project::OwnerKey::of(owner), modulation::StructureKind::Cables);
 	}
 }
 

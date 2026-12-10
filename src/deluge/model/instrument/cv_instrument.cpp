@@ -107,8 +107,8 @@ void CVInstrument::updatePitchBendOutput(bool outputToo) {
 	if (paramManager) {
 		ExpressionParamSet* expressionParams = paramManager->getExpressionParamSet();
 		if (expressionParams) {
-			cachedBendRanges[BEND_RANGE_MAIN] = expressionParams->bendRanges[BEND_RANGE_MAIN];
-			cachedBendRanges[BEND_RANGE_FINGER_LEVEL] = expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL];
+			cachedBendRanges[BEND_RANGE_MAIN] = expressionParams->bendRange(BEND_RANGE_MAIN);
+			cachedBendRanges[BEND_RANGE_FINGER_LEVEL] = expressionParams->bendRange(BEND_RANGE_FINGER_LEVEL);
 		}
 	}
 
@@ -166,8 +166,8 @@ bool CVInstrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmC
 			if (expressionParams) {
 				monophonicPitchBendValue = deluge::players::shownValue(*expressionParams, 0); // what plays
 
-				cachedBendRanges[BEND_RANGE_MAIN] = expressionParams->bendRanges[BEND_RANGE_MAIN];
-				cachedBendRanges[BEND_RANGE_FINGER_LEVEL] = expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL];
+				cachedBendRanges[BEND_RANGE_MAIN] = expressionParams->bendRange(BEND_RANGE_MAIN);
+				cachedBendRanges[BEND_RANGE_FINGER_LEVEL] = expressionParams->bendRange(BEND_RANGE_FINGER_LEVEL);
 			}
 			else {
 				monophonicPitchBendValue = 0;

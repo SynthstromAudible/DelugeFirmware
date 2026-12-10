@@ -32,7 +32,7 @@
 // Called (via virtual dispatch) from adoptOutput's load-bridge seed and the clone/replace blocks in
 // song.cpp/view.cpp.
 void NonAudioInstrument::seedDocOutputIdentity() {
-	Instrument::seedDocOutputIdentity();
+	MelodicInstrument::seedDocOutputIdentity();
 	if (docOutput_ != nullptr) {
 		docOutput_->channel = getChannel();
 	}

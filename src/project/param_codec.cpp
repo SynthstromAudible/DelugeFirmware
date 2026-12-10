@@ -241,4 +241,17 @@ std::expected<void, AutomationError> decode_midi_params(const Value& midiParams,
 	return {};
 }
 
+bool fix_pre_v2_cc_lanes(std::vector<DocMidiParam>& ccs, int32_t clip_length) {
+	constexpr uint8_t kFirstExpressionKey = 120;
+	for (DocMidiParam& entry : ccs) {
+		if (entry.cc >= kFirstExpressionKey) {
+			return true;
+		}
+		if (!makeInterpolationGoodAgain(entry.param, clip_length, 25)) {
+			return false;
+		}
+	}
+	return true;
+}
+
 } // namespace deluge::project

@@ -231,8 +231,8 @@ describe model_targets("a model target's write reaches the record its menu names
 			expect(ports.tracks->played_bend_range(values, 1)).to_equal(static_cast<int32_t>(FlashStorage::defaultBendRange[1]));
 		}
 		ExpressionParamSet* expression = params.getOrCreateExpressionParamSet();
-		expression->bendRanges[BEND_RANGE_MAIN] = 3;
-		expression->bendRanges[BEND_RANGE_FINGER_LEVEL] = 33;
+		expression->setBendRange(BEND_RANGE_MAIN, 3);
+		expression->setBendRange(BEND_RANGE_FINGER_LEVEL, 33);
 		expect(ports.tracks->played_bend_range(values, 0)).to_equal(3);
 		expect(ports.tracks->played_bend_range(values, 1)).to_equal(33);
 

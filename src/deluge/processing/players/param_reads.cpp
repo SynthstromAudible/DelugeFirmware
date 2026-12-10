@@ -36,8 +36,12 @@ static_assert(synth::param_view<ParamReads>); // what the synth's voices read of
 
 std::array<uint8_t, 2> ParamReads::bend_ranges() const {
 	const ExpressionParamSet* set = expression();
-	const uint8_t* ranges = set != nullptr ? set->bendRanges : FlashStorage::defaultBendRange;
-	return {ranges[BEND_RANGE_MAIN], ranges[BEND_RANGE_FINGER_LEVEL]};
+	// With no set, the device's default as it is now
+	if (set == nullptr) {
+		return {FlashStorage::defaultBendRange[BEND_RANGE_MAIN],
+		        FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL]};
+	}
+	return {set->bendRange(BEND_RANGE_MAIN), set->bendRange(BEND_RANGE_FINGER_LEVEL)};
 }
 
 // The played values are the player's where one plays the manager's sets, else the model's

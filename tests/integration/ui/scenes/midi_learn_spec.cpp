@@ -1864,7 +1864,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		const ExpressionParamSet* expression = fixture.clip->paramManager.getExpressionParamSet();
 		expect(expression).not_().to_be_null();
 		if (expression != nullptr) {
-			expect(static_cast<int32_t>(expression->bendRanges[BEND_RANGE_FINGER_LEVEL]))
+			expect(static_cast<int32_t>(expression->bendRange(BEND_RANGE_FINGER_LEVEL)))
 			    .to_equal(static_cast<int32_t>(FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL]));
 		}
 		currentSong = saved;
@@ -1897,7 +1897,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 			row->setDrum(drum, kit, stack->addNoteRow(fixture.clip->getNoteRowId(row, 0), row));
 			const ExpressionParamSet* expression = row->paramManager.getExpressionParamSet();
 			const int32_t finger =
-			    expression != nullptr ? static_cast<int32_t>(expression->bendRanges[BEND_RANGE_FINGER_LEVEL]) : -1;
+			    expression != nullptr ? static_cast<int32_t>(expression->bendRange(BEND_RANGE_FINGER_LEVEL)) : -1;
 			expect(finger).not_().to_equal(9);
 		}
 

@@ -7,13 +7,13 @@ namespace deluge::ui::scenes::bind {
 namespace {
 
 /// Which of its expression set's bend ranges @p path of @p group is, or nullopt for another row: a clip's main and
-/// MPE ranges, and a kit row's own, which is its set's per-finger range.
+/// MPE ranges, a clipless track's two, and a kit row's own, which is its set's per-finger range.
 std::optional<int32_t> played_bend_of(project::SettingGroupId group, std::string_view path) {
-	if (group == project::SettingGroupId::CLIP_VALUES && path == "bendRange") {
+	const bool ranges = group == project::SettingGroupId::CLIP_VALUES || group == project::SettingGroupId::TRACK;
+	if (ranges && path == "bendRange") {
 		return 0;
 	}
-	if ((group == project::SettingGroupId::CLIP_VALUES && path == "bendRangeMPE")
-	    || (group == project::SettingGroupId::NOTE_ROW && path == "bendRange")) {
+	if ((ranges && path == "bendRangeMPE") || (group == project::SettingGroupId::NOTE_ROW && path == "bendRange")) {
 		return 1;
 	}
 	return std::nullopt;

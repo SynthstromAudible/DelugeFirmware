@@ -20,6 +20,11 @@
 #include "modulation/midi/midi_param.h"
 #include "util/container/ordered_pos_vector.h"
 
+#include <cstddef>
+
+/// @brief The most CC lanes one collection holds: every MIDI CC number and the expression keys above them.
+inline constexpr std::size_t kMaxNumMIDIParams = 128;
+
 class MIDIParamVector : public deluge::OrderedPosVector<MIDIParam, &MIDIParam::cc> {
 public:
 	MIDIParam* getParamFromCC(int32_t cc);

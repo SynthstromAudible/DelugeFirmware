@@ -50,6 +50,8 @@
 #include "model/edits/edit_cable.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/midi_cc_model.h"
+#include "model/edits/move_mod_knob_cc.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/note_address_for.h"
 #include "model/edits/nudge_note.h"
@@ -135,6 +137,7 @@
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "support/cable_invariant.h"
+#include "support/cc_invariant.h"
 #include "support/lane_stacks.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "util/output_trace.h"
@@ -1269,7 +1272,7 @@ void expressionSetJoinsPlayerTarget(Song* song) {
 		if (expression == nullptr) {
 			return;
 		}
-		expression->bendRanges[0] = 23;
+		expression->setBendRange(0, 23);
 		{
 			AudioExcludedSection section;
 			players::playBlock(*song);
@@ -1454,6 +1457,145 @@ bool tree_cables_agree(Song& song, const deluge::project::OwnerId& owner, std::o
 	}
 	// And the player is the compile of that list, playing the routing the compile makes.
 	return deluge::test::cables_follow_list(set);
+}
+
+/// Every loaded MIDI clip's CC collection follows its model list (P5-4a2c3b3): the same CCs, sorted, each lane the
+/// list entry's.
+void ccRecordsInTreeTarget(Song* song) {
+	int32_t checked = 0;
+	for (Clip* clip : AllClips::everywhere(song)) {
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr
+		    || clip->output->type != OutputType::MIDI_OUT) {
+			continue;
+		}
+		MIDIParamCollection* ccs = clip->paramManager.getMIDIParamCollection();
+		if (ccs == nullptr) {
+			continue;
+		}
+		const deluge::project::ParamAddress owner{.owner = deluge::project::OwnerId::clip(clip->id())};
+		const std::span<const deluge::project::DocMidiParam> list = deluge::edits::midi_ccs::list_at(*song, owner);
+		check(deluge::test::ccs_follow_list(*ccs, list), "cc-records: a MIDI clip's CCs follow the model's list");
+		check(std::ranges::is_sorted(list, {}, &deluge::project::DocMidiParam::cc),
+		      "cc-records: the model's CC list is sorted by CC");
+		checked++;
+	}
+	std::fprintf(io.out, "# target cc-records-in-tree n=%d\n", checked);
+}
+
+/// A CC made by a write is recorded in the write's Action: one undo takes back the write and the CC, one redo brings
+/// both back, and the collection follows the model's list throughout.
+void ccTarget(Song* song) {
+	InstrumentClip* clip = nullptr;
+	for (int32_t c = 0; c < std::ssize(song->live.clips.session_clips) && clip == nullptr; c++) {
+		Clip* candidate = song->live.clips.session_clips[c];
+		if (candidate->type == ClipType::INSTRUMENT && candidate->output != nullptr
+		    && candidate->output->type == OutputType::MIDI_OUT) {
+			clip = static_cast<InstrumentClip*>(candidate);
+		}
+	}
+	if (clip == nullptr) {
+		return;
+	}
+	MIDIParamCollection& ccs = *clip->paramManager.getMIDIParamCollection();
+	const deluge::project::ParamAddress owner{.owner = deluge::project::OwnerId::clip(clip->id())};
+	const auto listed = [&] {
+		std::vector<uint8_t> list;
+		for (const deluge::project::DocMidiParam& entry : deluge::edits::midi_ccs::list_at(*song, owner)) {
+			list.push_back(entry.cc);
+		}
+		return list;
+	};
+	uint32_t cc = 0;
+	while (cc < 120 && ccs.params.getParamFromCC(static_cast<int32_t>(cc)) != nullptr) {
+		cc++;
+	}
+	if (cc == 120) {
+		return;
+	}
+	actionLogger.firstAction[BEFORE] = nullptr;
+	actionLogger.firstAction[AFTER] = nullptr;
+	const std::vector<uint8_t> before = listed();
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::SetParamValue write{
+	    {.owner = owner.owner, .space = deluge::project::ParamSpace::MIDI_CC, .id = {cc}},
+	    1 << 28,
+	    0,
+	    0,
+	    deluge::edits::SetParamValue::Resolve::WRITE};
+	check(apply_checked(ctx, write) == Error::NONE, "cc make: the write applies");
+	checkLanesPublished(__LINE__);
+	const std::vector<uint8_t> after = listed();
+	check(after.size() == before.size() + 1 && std::ranges::is_sorted(after), "cc make: the CC joins the sorted list");
+	check(deluge::test::ccs_follow_list(ccs, deluge::edits::midi_ccs::list_at(*song, owner)), "cc make: followed");
+	revert_checked(BEFORE, false, false);
+	checkLanesPublished(__LINE__);
+	check(listed() == before, "cc make: one undo takes back the CC");
+	check(ccs.params.getParamFromCC(static_cast<int32_t>(cc)) == nullptr, "cc make: undone in the collection too");
+	revert_checked(AFTER, false, false);
+	checkLanesPublished(__LINE__);
+	check(listed() == after, "cc make: redo brings the CC back");
+	check(deluge::players::shownValue(ccs, static_cast<int32_t>(cc)) == (1 << 28),
+	      "cc make: redo brings the write back");
+	check(deluge::test::ccs_follow_list(ccs, deluge::edits::midi_ccs::list_at(*song, owner)), "cc make: redo followed");
+	std::fprintf(io.out, "# cc-make cc=%u\nLEG-RAN cc-make\n", cc);
+}
+
+/// A MIDI track's knob moved to the next free CC is one undo step: undo puts the knob and every clip's CC list (each
+/// CC's nodes and base) back, redo moves them again (P5-4a2c3b3, decision 6).
+void knobMoveTarget(Song* song) {
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::MIDI_OUT || output->docOutput_ == nullptr || !output->id()) {
+			continue;
+		}
+		auto& midi = *static_cast<MIDIInstrument*>(output);
+		// The first knob that sends a CC
+		const auto sending =
+		    std::ranges::find_if(midi.modKnobCCAssignments, [](int8_t cc) { return cc < CC_NUMBER_NONE; });
+		if (sending == midi.modKnobCCAssignments.end()) {
+			continue;
+		}
+		const auto k = static_cast<uint8_t>(sending - midi.modKnobCCAssignments.begin());
+		// Each clip of the track's CC list, as CC, base and nodes in order.
+		const auto lists = [&] {
+			std::vector<int32_t> flat;
+			for (Clip* clip : AllClips::everywhere(song)) {
+				if (clip->output != output) {
+					continue;
+				}
+				for (const deluge::project::DocMidiParam& entry :
+				     deluge::edits::midi_ccs::list_at(*song, {.owner = deluge::project::OwnerId::clip(clip->id())})) {
+					flat.insert(flat.end(), {entry.cc, entry.param.current_value});
+					for (const deluge::project::ParamNode& node : entry.param.nodes) {
+						flat.insert(flat.end(), {node.pos, node.value, node.interpolated ? 1 : 0});
+					}
+				}
+			}
+			return flat;
+		};
+		std::fprintf(io.out, "# target knob-move\n");
+		actionLogger.deleteAllLogs();
+		const int8_t knob = midi.modKnobCCAssignments[k];
+		const std::vector<int32_t> before = lists();
+		const std::optional<int32_t> moved =
+		    deluge::edits::moveModKnobCCFor(deluge::project::TrackAddress{*output->id()}, k, 1);
+		if (!moved || actionLogger.firstAction[BEFORE] == nullptr) {
+			actionLogger.deleteAllLogs();
+			return;
+		}
+		checkLanesPublished(__LINE__);
+		const std::vector<int32_t> after = lists();
+		revert_checked(BEFORE, false, false);
+		checkLanesPublished(__LINE__);
+		check(midi.modKnobCCAssignments[k] == knob, "knob-move: undo puts the knob back");
+		check(lists() == before, "knob-move: undo puts every clip's CCs back");
+		revert_checked(AFTER, false, false);
+		checkLanesPublished(__LINE__);
+		check(midi.modKnobCCAssignments[k] == *moved, "knob-move: redo moves the knob again");
+		check(lists() == after, "knob-move: redo moves every clip's CCs again");
+		std::fprintf(io.out, "# knob-move knob=%u from=%d to=%d\nLEG-RAN knob-move\n", k, knob, *moved);
+		actionLogger.deleteAllLogs();
+		return;
+	}
 }
 
 /// Every loaded synth clip's and sound row's cables are in the model, beside their depth lanes.
@@ -11030,7 +11172,7 @@ std::optional<deluge::project::OwnerKey> clipOwnerKey(Clip& clip) {
 }
 
 // learnedCcCreatesLane: a learned CC turned on a MIDI clip lane it does not have makes the lane (learnedLaneFor, by the
-// clip's owner key), which shows the value sent; one undo takes the value back (P5-4a2c3b1).
+// clip's owner key), which shows the value sent; one undo takes back the value and the CC (P5-4a2c3b1, P5-4a2c3b3).
 void learnedCcCreatesLaneTarget(Song* song) {
 	namespace bridge = deluge::bridge;
 	for (Clip* clip : song->live.clips.session_clips) {
@@ -11066,10 +11208,10 @@ void learnedCcCreatesLaneTarget(Song* song) {
 		      "learned-cc-creates-lane: the lane shows the value sent");
 		check(bridge::doc_at(*song, address) != nullptr, "learned-cc-creates-lane: its model lane is found by address");
 		check(actionLogger.revert(BEFORE, false, false), "learned-cc-creates-lane: the turn undoes");
-		// The lane stays, as it did when a stack made it; its value goes back to a new CC lane's, 0
+		// The CC the turn made was recorded with it (P5-4a2c3b3, decision 4): one undo takes back the value and the CC
 		const std::optional<bridge::LaneTarget> undone = bridge::lane_at(*song, address);
-		check(undone.has_value() && deluge::players::shownValue(*undone) == 0,
-		      "learned-cc-creates-lane: undo takes the value back to the new lane's");
+		check(!undone.has_value() || undone->auto_param == nullptr,
+		      "learned-cc-creates-lane: undo takes back the CC the turn made");
 		actionLogger.deleteAllLogs();
 
 		// A learned knob on a CC lane not made yet: the knob's Edit resolves as LEARNED (bridge::lane_for_write)
@@ -11091,8 +11233,8 @@ void learnedCcCreatesLaneTarget(Song* song) {
 			      "learned-cc-creates-lane: the learned knob makes the lane and shows its value");
 			check(actionLogger.revert(BEFORE, false, false), "learned-cc-creates-lane: the learned knob undoes");
 			const std::optional<bridge::LaneTarget> knobUndone = bridge::lane_at(*song, knob);
-			check(knobUndone.has_value() && deluge::players::shownValue(*knobUndone) == 0,
-			      "learned-cc-creates-lane: undo takes the learned knob's value back");
+			check(!knobUndone.has_value() || knobUndone->auto_param == nullptr,
+			      "learned-cc-creates-lane: undo takes back the learned knob's value and its CC");
 			actionLogger.deleteAllLogs();
 		}
 		return;
@@ -11331,6 +11473,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 		}
 	}
 	cableRecordsInTreeTarget(song);
+	ccRecordsInTreeTarget(song);
 	buildFromModelTarget(song);
 	cliplessBoundTarget(song);
 	universalIdsTarget(song); // first, on the pristine loaded song (before any target mutates clip/drum membership)
@@ -11469,6 +11612,8 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	colourTarget(song);
 	sectionTarget(song);
 	cableTarget(song);
+	ccTarget(song);
+	knobMoveTarget(song);
 	undoAcrossClipDeleteTarget(song);
 	recordExpressionTarget(song);
 	workingCopiesTarget(song);
