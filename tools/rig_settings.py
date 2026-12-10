@@ -199,7 +199,7 @@ def writer_commands(
     """gdb commands for one request to the writer ELF gdb was given, then the sector read back into `after`."""
     box, req = RESULT + MIRROR, REQUEST + MIRROR
     word = rig_flash._word
-    answered = f"{word(box)} != {DONE:#x} && {word(box)} != {REFUSED:#x}"
+    unanswered = f"{word(box)} != {DONE:#x} && {word(box)} != {REFUSED:#x}"
     cmds = probe_load.preflight_jlink() + rig_flash.ram_load_commands()
     # Whatever an earlier run left in the result block must not read as this run's answer.
     cmds.append(f"set {word(box)} = 0x0")
@@ -228,9 +228,9 @@ def writer_commands(
         ),
         f"set {word(req)} = {REQUEST_MAGIC:#x}",
         f"echo {REQUESTED_MARKER}\\n",
-        *rig_flash._poll(answered, DONE_POLL_MS, DONE_POLLS),
+        *rig_flash._poll(unanswered, DONE_POLL_MS, DONE_POLLS),
         *(rig_flash._read(box + 4 * i) for i in range(6)),
-        f"if {answered}",
+        f"if {unanswered}",
         f"  echo {NEVER_DONE_MARKER}\\n",
         "  detach",
         "  quit 5",

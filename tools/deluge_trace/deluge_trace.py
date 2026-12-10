@@ -199,6 +199,21 @@ def run_remote(
             file=sys.stderr,
         )
         return 3, 3
+    try:
+        return capture_remote(args, ranges, out, host, remote, ssh)
+    finally:
+        # The other rig tools go through the server; start it again while the lock is still held.
+        if not rig.restart(host):
+            print(
+                f"deluge_trace: the JLinkRemoteServer on {host} did not start again: run tools/rig.py restart",
+                file=sys.stderr,
+            )
+
+
+def capture_remote(
+    args, ranges, out: Path, host: str, remote: str, ssh
+) -> tuple[int, int]:
+    """run_remote's copy, capture, decode and pull, with the server stopped."""
     with tempfile.TemporaryDirectory() as tmp:
         stripped = Path(tmp) / "deluge.elf"
         strip_debug(Path(args.elf), stripped)

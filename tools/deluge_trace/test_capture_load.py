@@ -346,6 +346,10 @@ class RemoteServerTests(unittest.TestCase):
             calls.append(f"stop {host}")
             return stopped
 
+        def fake_restart(host):
+            calls.append(f"restart {host}")
+            return True
+
         args = SimpleNamespace(
             host="pi@probe", elf=__file__, script=__file__, timeout=1.0, until=[], exec=[], speed=None,
             keep_remote=False, function=[], text=False,
@@ -353,6 +357,7 @@ class RemoteServerTests(unittest.TestCase):
         with (
             mock.patch.object(deluge_trace.subprocess, "run", fake_run),
             mock.patch.object(deluge_trace.rig, "stop", fake_stop),
+            mock.patch.object(deluge_trace.rig, "restart", fake_restart),
             mock.patch.object(deluge_trace, "strip_debug", lambda a, b: Path(b).write_bytes(b"")),
             contextlib.redirect_stderr(io.StringIO()) as err,
         ):  # fmt: skip
@@ -363,6 +368,12 @@ class RemoteServerTests(unittest.TestCase):
         _, calls, _ = self.run_remote(stopped=True)
         capture_at = next(i for i, c in enumerate(calls) if "capture.py" in c)
         self.assertIn("stop pi@probe", calls[:capture_at])
+
+    def test_the_server_is_started_again_after_the_capture(self):
+        _, calls, _ = self.run_remote(stopped=True)
+        capture_at = next(i for i, c in enumerate(calls) if "capture.py" in c)
+        self.assertEqual(calls[-1], "restart pi@probe")
+        self.assertGreater(len(calls) - 1, capture_at)
 
     def test_a_server_that_will_not_stop_is_a_probe_error_with_no_capture(self):
         codes, calls, err = self.run_remote(stopped=False)
