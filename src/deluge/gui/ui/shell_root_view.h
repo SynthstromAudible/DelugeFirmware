@@ -46,48 +46,75 @@
 namespace deluge::gui::ui {
 
 /// @brief What a root view answers about itself when legacy code asks it, which its scene cannot: the legacy view's
-///        own answers. Where an answer depends on what the view shows, its hooks type answers instead (`NoRootHooks`).
+///        own constant answers. An answer that depends on what the view shows, and a step of the view's own beside
+///        the shared ones, is a hook on its hooks type instead (`RootHooks`).
 struct RootViewTraits {
 	/// What `getUIType()` answers, which legacy code compares.
 	UIType type;
-	/// What the gold knobs edit while the view is the root (`getUIModControllableContext`).
+	/// What the gold knobs edit while the view is the root (`getUIModControllableContext`), unless `knobs_now`.
 	UIModControllableContext knobs = UIModControllableContext::NONE;
-	/// Whether the view is a clip screen: `toClipMinder()` answers its own `ClipMinder`, which is what
-	/// `rootUIIsClipMinderScreen()` and the clip-screen arms of the menus, knobs and undo ask.
+	/// Whether the view is a clip screen, unless `clip_minder_now`: `toClipMinder()` answers its own `ClipMinder`,
+	/// which is what `rootUIIsClipMinderScreen()` and the clip-screen arms of the menus, knobs and undo ask.
 	bool clip_minder = false;
 	/// `supportsTriplets()`.
 	bool triplets = true;
-	/// `getUIContextType()`, when the view answers it otherwise than its own type (the performance view: the session
-	/// or the arranger it was entered from); null for its type.
-	UIType (*context_type)() = nullptr;
-	/// The view's own half of a gold knob's turn, after `root_knobs`' (`UI::modEncoderAction`), while it is the
-	/// current UI; null for none.
-	void (*mod_encoder_turned)() = nullptr;
-	/// The view's own half of a gold knob's push, before `root_knobs`'; true takes the push from them. Null for none.
-	bool (*mod_encoder_pushed)(uint8_t which, bool on) = nullptr;
-	/// The view's own graphics routine (the legacy view's `graphicsRoutine`), while it is the current UI; null for
-	/// none.
-	void (*graphics_routine)() = nullptr;
 };
 
 /// @brief The legacy members a root view keeps for the code that still names them: none.
 struct NoLegacyMembers {};
 
-/// @brief A root view's per-call hooks: none.
+/// @brief The names of the hooks a root view's hooks type provides, for its `hooks` list (`RootHooks`).
+namespace root_hook {
+struct KnobsNow;
+struct ClipMinderNow;
+struct ContextType;
+struct Opening;
+struct ModEncoderClaimed;
+struct ModEncoderTurned;
+struct ModEncoderPushed;
+struct GraphicsRoutine;
+} // namespace root_hook
+
+/// @brief A hooks type's list of the hooks it provides (`root_hook` names).
+template <typename... Hook>
+struct RootHookList {};
+
+/// @brief The base of every root view's hooks type: the view's answers that depend on what it shows, and its own steps
+///        beside the shared ones.
 ///
-/// The hook set every root shares. A hooks type declares any of these as static member functions, and the root view
-/// calls each one it declares where `RootViewTraits` holds a constant or nothing:
-/// * `static UIModControllableContext knobs_now()` -- what the gold knobs edit now, where it depends on what the view
-///   shows (the automation view: the song's in the arrangement, the clip's otherwise); else `RootViewTraits::knobs`.
-/// * `static bool clip_minder_now()` -- whether the view is a clip screen now; else `RootViewTraits::clip_minder`.
-/// * `static bool mod_encoder_claimed(int32_t which, int32_t offset)` -- the view's own claim on a gold knob's turn,
-///   ahead of `root_knobs`' (`UI::modEncoderAction`), whether or not it is the current UI (a menu over it hands it the
-///   turn); true takes the turn. Else none.
-/// * `static void opening()` -- what the view writes to the model as it opens, before its scene opens (`opened`,
-///   `openedInBackground`). Else nothing.
-/// The root view finds each by its concept below; a hooks type asserts the concept of every hook it declares, so a
-/// misspelt name or a wrong signature fails to compile rather than going unused.
-struct NoRootHooks {};
+/// The hook set every root shares. A hooks type derives from `RootHooks`, declares any of these as static member
+/// functions, and the root view calls each one it declares; a hook it does not declare falls back as said:
+/// * `static UIModControllableContext knobs_now()` (`root_hook::KnobsNow`) -- what the gold knobs edit now
+///   (`getUIModControllableContext`), where it depends on what the view shows (the automation view: the song's in the
+///   arrangement, the clip's otherwise). Else `RootViewTraits::knobs`.
+/// * `static bool clip_minder_now()` (`root_hook::ClipMinderNow`) -- whether the view is a clip screen now. Else
+///   `RootViewTraits::clip_minder`.
+/// * `static UIType context_type()` (`root_hook::ContextType`) -- `getUIContextType()`, where the view answers it
+///   otherwise than its own type (the performance view: the session or the arranger it was entered from). Else
+///   `RootViewTraits::type`.
+/// * `static void opening()` (`root_hook::Opening`) -- what the view writes to the model as it opens, before its scene
+///   opens (`opened`, `openedInBackground`). Else nothing.
+/// * `static bool mod_encoder_claimed(int32_t which, int32_t offset)` (`root_hook::ModEncoderClaimed`) -- the view's
+///   own claim on a gold knob's turn, ahead of `root_knobs`' (`UI::modEncoderAction`), whether or not it is the
+///   current UI (a menu over it hands it the turn); true takes the turn. Else none.
+/// * `static void mod_encoder_turned()` (`root_hook::ModEncoderTurned`) -- the view's own half of a gold knob's turn,
+///   after `root_knobs`', while it is the current UI. Else nothing.
+/// * `static bool mod_encoder_pushed(uint8_t which, bool on)` (`root_hook::ModEncoderPushed`) -- the view's own half
+///   of a gold knob's push, before `root_knobs`'; true takes the push from them. Else none.
+/// * `static void graphics_routine()` (`root_hook::GraphicsRoutine`) -- the view's own graphics routine (the legacy
+///   view's `graphicsRoutine` halves outside the scene), while it is the current UI. Else nothing.
+///
+/// The root view finds each hook by its concept below, by name and signature. C++ cannot list a type's static members,
+/// so a hook whose name is misspelt would simply go uncalled; instead each hooks type names the hooks it means to
+/// provide in `using hooks = RootHookList<...>`, and the root view refuses (`RootHooksType`) a hooks type whose list
+/// names a hook it does not provide (a misspelt name, a wrong signature), that provides a hook its list leaves out, or
+/// that has no list. A hook both misspelt and left off the list is not caught: the list is the statement of intent.
+struct RootHooks {};
+
+/// @brief A root view's hooks: none.
+struct NoRootHooks : RootHooks {
+	using hooks = RootHookList<>;
+};
 
 template <typename H>
 concept HasKnobsNow = requires {
@@ -98,13 +125,79 @@ concept HasClipMinderNow = requires {
 	{ H::clip_minder_now() } -> std::same_as<bool>;
 };
 template <typename H>
-concept HasModEncoderClaimed = requires(int32_t which, int32_t offset) {
-	{ H::mod_encoder_claimed(which, offset) } -> std::same_as<bool>;
+concept HasContextType = requires {
+	{ H::context_type() } -> std::same_as<UIType>;
 };
 template <typename H>
 concept HasOpening = requires {
 	{ H::opening() } -> std::same_as<void>;
 };
+template <typename H>
+concept HasModEncoderClaimed = requires(int32_t which, int32_t offset) {
+	{ H::mod_encoder_claimed(which, offset) } -> std::same_as<bool>;
+};
+template <typename H>
+concept HasModEncoderTurned = requires {
+	{ H::mod_encoder_turned() } -> std::same_as<void>;
+};
+template <typename H>
+concept HasModEncoderPushed = requires(uint8_t which, bool on) {
+	{ H::mod_encoder_pushed(which, on) } -> std::same_as<bool>;
+};
+template <typename H>
+concept HasGraphicsRoutine = requires {
+	{ H::graphics_routine() } -> std::same_as<void>;
+};
+
+/// @brief Whether hooks type @p H provides hook @p Hook (a `root_hook` name), by the hook's concept.
+template <typename Hook, typename H>
+inline constexpr bool kRootHookProvided = false;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::KnobsNow, H> = HasKnobsNow<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::ClipMinderNow, H> = HasClipMinderNow<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::ContextType, H> = HasContextType<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::Opening, H> = HasOpening<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::ModEncoderClaimed, H> = HasModEncoderClaimed<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::ModEncoderTurned, H> = HasModEncoderTurned<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::ModEncoderPushed, H> = HasModEncoderPushed<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::GraphicsRoutine, H> = HasGraphicsRoutine<H>;
+
+/// @brief Whether hook list @p List names @p Hook.
+template <typename Hook, typename List>
+inline constexpr bool kRootHookListed = false;
+template <typename Hook, typename... Listed>
+inline constexpr bool kRootHookListed<Hook, RootHookList<Listed...>> = (std::same_as<Hook, Listed> || ...);
+
+/// @brief Whether @p H provides every hook in @p List.
+template <typename List, typename H>
+inline constexpr bool kRootHooksProvided = false;
+template <typename... Listed, typename H>
+inline constexpr bool kRootHooksProvided<RootHookList<Listed...>, H> = (kRootHookProvided<Listed, H> && ...);
+
+/// @brief Whether @p H's `hooks` list names every hook in @p All that @p H provides.
+template <typename All, typename H>
+inline constexpr bool kRootHooksListed = false;
+template <typename... Hook, typename H>
+inline constexpr bool kRootHooksListed<RootHookList<Hook...>, H> =
+    ((!kRootHookProvided<Hook, H> || kRootHookListed<Hook, typename H::hooks>) && ...);
+
+/// @brief Every hook in the shared set.
+using AllRootHooks = RootHookList<root_hook::KnobsNow, root_hook::ClipMinderNow, root_hook::ContextType,
+                                  root_hook::Opening, root_hook::ModEncoderClaimed, root_hook::ModEncoderTurned,
+                                  root_hook::ModEncoderPushed, root_hook::GraphicsRoutine>;
+
+/// @brief A root view's hooks type: derived from `RootHooks`, with a `hooks` list that names exactly the hooks it
+///        provides.
+template <typename H>
+concept RootHooksType = std::derived_from<H, RootHooks> && requires { typename H::hooks; }
+                        && kRootHooksProvided<typename H::hooks, H> && kRootHooksListed<AllRootHooks, H>;
 
 /// @brief A legacy root view whose body is a scene.
 ///
@@ -120,8 +213,8 @@ concept HasOpening = requires {
 /// @tparam LegacyMembers The members legacy code calls on the view by name, mixed in. While another root draws the
 ///         view's sidebar or runs its graphics routine by name (the automation view's arranger context), the view hands
 ///         both to the mixin's `render_sidebar_unhosted` and `graphics_routine_unhosted`, when it declares them.
-/// @tparam Hooks The view's per-call hooks (`NoRootHooks`' set).
-template <typename SceneT, typename LegacyMembers = NoLegacyMembers, typename Hooks = NoRootHooks>
+/// @tparam Hooks The view's hooks (`RootHooks`' set): a hooks type whose list names exactly the hooks it provides.
+template <typename SceneT, typename LegacyMembers = NoLegacyMembers, RootHooksType Hooks = NoRootHooks>
 class ShellRootView final : public RootUI, public LegacyMembers {
 public:
 	/// @brief What the root view does to the shared legacy `View` as its focus comes back (the knobs onto its clip),
@@ -304,7 +397,7 @@ public:
 	}
 
 	/// @brief The scene draws on the shell's frames (`Scene::frame_driven`); a view whose legacy routine drove legacy
-	///        views beneath it runs that half (`RootViewTraits::graphics_routine`). `UI::graphicsRoutine` would
+	///        views beneath it runs that half (its `graphics_routine` hook). `UI::graphicsRoutine` would
 	///        forward to the root view, which is this one. Run by name under another root, it is the mixin's.
 	void graphicsRoutine() override {
 		if constexpr (requires(LegacyMembers& m) { m.graphics_routine_unhosted(); }) {
@@ -315,8 +408,8 @@ public:
 		}
 		if (current()) {
 			keys_over_ = false;
-			if (traits_.graphics_routine != nullptr) {
-				traits_.graphics_routine();
+			if constexpr (HasGraphicsRoutine<Hooks>) {
+				Hooks::graphics_routine();
 			}
 			return;
 		}
@@ -403,14 +496,18 @@ public:
 			}
 		}
 		RootUI::modEncoderAction(whichModEncoder, offset);
-		if (traits_.mod_encoder_turned != nullptr && current()) {
-			traits_.mod_encoder_turned();
+		if constexpr (HasModEncoderTurned<Hooks>) {
+			if (current()) {
+				Hooks::mod_encoder_turned();
+			}
 		}
 	}
 
 	void modEncoderButtonAction(uint8_t whichModEncoder, bool on) override {
-		if (traits_.mod_encoder_pushed != nullptr && traits_.mod_encoder_pushed(whichModEncoder, on)) {
-			return;
+		if constexpr (HasModEncoderPushed<Hooks>) {
+			if (Hooks::mod_encoder_pushed(whichModEncoder, on)) {
+				return;
+			}
 		}
 		RootUI::modEncoderButtonAction(whichModEncoder, on);
 	}
@@ -519,7 +616,12 @@ public:
 
 	UIType getUIType() override { return traits_.type; }
 	UIType getUIContextType() override {
-		return traits_.context_type != nullptr ? traits_.context_type() : traits_.type;
+		if constexpr (HasContextType<Hooks>) {
+			return Hooks::context_type();
+		}
+		else {
+			return traits_.type;
+		}
 	}
 
 private:

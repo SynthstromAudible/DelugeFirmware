@@ -78,6 +78,60 @@ ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene> testAudioClipRoot{
         .type = UIType::AUDIO_CLIP, .knobs = UIModControllableContext::CLIP, .clip_minder = true, .triplets = false},
     [] { g_focus_hooks++; }};
 
+namespace hooks_guard {
+
+using deluge::gui::ui::NoLegacyMembers;
+using deluge::gui::ui::NoRootHooks;
+using deluge::gui::ui::RootHookList;
+using deluge::gui::ui::RootHooks;
+namespace root_hook = deluge::gui::ui::root_hook;
+
+/// @brief Whether a root view takes @p H as its hooks type.
+template <typename H>
+concept RootTakes =
+    requires { typename ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene, NoLegacyMembers, H>; };
+
+struct Listed : RootHooks {
+	using hooks = RootHookList<root_hook::GraphicsRoutine, root_hook::ModEncoderPushed>;
+	static void graphics_routine();
+	static bool mod_encoder_pushed(uint8_t which, bool on);
+};
+/// The list names `graphics_routine`, which is misspelt.
+struct Misspelt : RootHooks {
+	using hooks = RootHookList<root_hook::GraphicsRoutine>;
+	static void graphic_routine();
+};
+/// The list names `mod_encoder_pushed`, whose signature is wrong.
+struct WrongSignature : RootHooks {
+	using hooks = RootHookList<root_hook::ModEncoderPushed>;
+	static bool mod_encoder_pushed(uint8_t which);
+};
+/// A hook the list leaves out.
+struct Unlisted : RootHooks {
+	using hooks = RootHookList<>;
+	static void graphics_routine();
+};
+/// No list.
+struct NoList : RootHooks {
+	static void graphics_routine();
+};
+/// Not a `RootHooks`.
+struct NotDerived {
+	using hooks = RootHookList<>;
+};
+
+static_assert(RootTakes<NoRootHooks>);
+static_assert(RootTakes<Listed>);
+static_assert(RootTakes<AutomationRootHooks> && RootTakes<ArrangerRootHooks> && RootTakes<SessionRootHooks>
+              && RootTakes<KeyboardRootHooks> && RootTakes<PerformanceRootHooks>);
+static_assert(!RootTakes<Misspelt>);
+static_assert(!RootTakes<WrongSignature>);
+static_assert(!RootTakes<Unlisted>);
+static_assert(!RootTakes<NoList>);
+static_assert(!RootTakes<NotDerived>);
+
+} // namespace hooks_guard
+
 /// @brief The runtime's stack, emptied and its root host forgotten, whichever way an example ends; the legacy UI
 ///        stack put back to nothing open; the guest's timer unset.
 struct Guard {

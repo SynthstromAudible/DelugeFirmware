@@ -40,13 +40,19 @@ namespace deluge::project {
 enum class SessionMacroKind : int8_t;
 }
 
-/// @brief The session view, which legacy code roots (`changeRootUI(&sessionView)`) and compares against.
-extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene> sessionView;
+/// @brief The session view's hooks (`deluge::gui::ui::RootHooks`' set).
+struct SessionRootHooks : deluge::gui::ui::RootHooks {
+	using hooks = deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::GraphicsRoutine>;
+	/// @brief The session view's own graphics routine (`SessionView::graphicsRoutine`'s halves outside the scene):
+	///        the compressor's LEDs, the VU meter and the tempo the screen shows, and the rows' tick squares sent
+	///        beside the frame.
+	static void graphics_routine();
+};
 
-/// @brief The session view's own graphics routine (`SessionView::graphicsRoutine`'s halves outside the scene):
-///        the compressor's LEDs, the VU meter and the tempo the screen shows, and the rows' tick squares sent beside
-///        the frame.
-void sessionRootGraphicsRoutine();
+/// @brief The session view, which legacy code roots (`changeRootUI(&sessionView)`) and compares against.
+extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene, deluge::gui::ui::NoLegacyMembers,
+                                      SessionRootHooks>
+    sessionView;
 
 /// @name What the code outside the view asks of it (what it asked of legacy's `SessionView` members). Each acts on
 ///       the hosted view; under another root, nothing, unless it says otherwise.

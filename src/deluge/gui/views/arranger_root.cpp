@@ -172,11 +172,6 @@ void graphics_routine_following(bool follow) {
 	}
 }
 
-/// @brief The root view's graphics routine, the follow stepping by the scene's own mode.
-void graphics_routine() {
-	graphics_routine_following(true);
-}
-
 /// @brief The UI modes under which the arranger follows the play cursor under another root, none held included; 0
 ///        ends the list.
 constexpr std::array<uint32_t, 5> kFollowUIModes{UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
@@ -373,14 +368,17 @@ void ArrangerLegacyMembers::graphics_routine_unhosted() {
 	}
 }
 
-PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers>
-    arrangerView{&arranger_scene, deluge::ui::scenes::arranger::kArrangerSceneKind,
-                 deluge::gui::ui::RootViewTraits{.type = UIType::ARRANGER,
-                                                 .knobs = UIModControllableContext::SONG,
-                                                 .clip_minder = false,
-                                                 .triplets = false,
-                                                 .graphics_routine = &graphics_routine},
-                 &focus_regained};
+void ArrangerRootHooks::graphics_routine() {
+	graphics_routine_following(true);
+}
+
+PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers,
+                                               ArrangerRootHooks>
+    arrangerView{
+        &arranger_scene, deluge::ui::scenes::arranger::kArrangerSceneKind,
+        deluge::gui::ui::RootViewTraits{
+            .type = UIType::ARRANGER, .knobs = UIModControllableContext::SONG, .clip_minder = false, .triplets = false},
+        &focus_regained};
 
 void arrangerFrameUnderAnotherRoot() {
 	arrangerView.graphicsRoutine();

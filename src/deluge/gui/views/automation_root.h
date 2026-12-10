@@ -39,18 +39,30 @@ class Clip;
 class RootUI;
 class UI;
 
-/// @brief The automation root view's hooks (`deluge::gui::ui::NoRootHooks`' set): its answers that depend on what it
-///        shows, its gold-knob claim, and its model writes as it opens.
-struct AutomationRootHooks {
+/// @brief The automation root view's hooks (`deluge::gui::ui::RootHooks`' set): its answers that depend on what it
+///        shows, its gold-knob claim and push, its model writes as it opens and its own graphics routine.
+struct AutomationRootHooks : deluge::gui::ui::RootHooks {
+	using hooks =
+	    deluge::gui::ui::RootHookList<deluge::gui::ui::root_hook::KnobsNow, deluge::gui::ui::root_hook::ClipMinderNow,
+	                                  deluge::gui::ui::root_hook::ContextType, deluge::gui::ui::root_hook::Opening,
+	                                  deluge::gui::ui::root_hook::ModEncoderClaimed,
+	                                  deluge::gui::ui::root_hook::ModEncoderPushed,
+	                                  deluge::gui::ui::root_hook::GraphicsRoutine>;
 	/// @brief The song's knobs in the arrangement, the clip's otherwise.
 	static UIModControllableContext knobs_now();
 	/// @brief A clip screen except in the arrangement.
 	static bool clip_minder_now();
+	/// @brief The context the view shows: the arrangement, or the current clip's kind.
+	static UIType context_type();
 	/// @brief Gold knob @p which's turn by @p offset is the param editor's own, which writes its lane.
 	static bool mod_encoder_claimed(int32_t which, int32_t offset);
 	/// @brief `AutomationView::initializeView`'s model writes: a selection a type change left invalid is cleared, and a
 	///        kit's affect-entire follows the param selected.
 	static void opening();
+	/// @brief A gold knob's push: the param editor's press is the scene's.
+	static bool mod_encoder_pushed(uint8_t which, bool on);
+	/// @brief The view's own graphics routine outside the scene.
+	static void graphics_routine();
 };
 
 /// @brief The automation scene as a legacy root view.

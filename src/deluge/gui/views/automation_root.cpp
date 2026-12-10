@@ -258,11 +258,6 @@ deluge::project::OwnerPlugin owner_plugin_of(const deluge::project::ParamAddress
 
 } // namespace
 
-static_assert(deluge::gui::ui::HasKnobsNow<AutomationRootHooks>
-              && deluge::gui::ui::HasClipMinderNow<AutomationRootHooks>
-              && deluge::gui::ui::HasModEncoderClaimed<AutomationRootHooks>
-              && deluge::gui::ui::HasOpening<AutomationRootHooks>);
-
 UIModControllableContext AutomationRootHooks::knobs_now() {
 	return automation_knobs();
 }
@@ -275,17 +270,22 @@ bool AutomationRootHooks::mod_encoder_claimed(int32_t which, int32_t offset) {
 void AutomationRootHooks::opening() {
 	automation_opening();
 }
+UIType AutomationRootHooks::context_type() {
+	return automation_context_type();
+}
+bool AutomationRootHooks::mod_encoder_pushed(uint8_t which, bool on) {
+	return automation_knob_pushed(which, on);
+}
+void AutomationRootHooks::graphics_routine() {
+	automation_graphics_routine();
+}
 
 AutomationRootView& automation_scene_root() {
-	static AutomationRootView root{&automation_scene, deluge::ui::scenes::automation::kAutomationSceneKind,
-	                               deluge::gui::ui::RootViewTraits{.type = UIType::AUTOMATION,
-	                                                               .knobs = UIModControllableContext::CLIP,
-	                                                               .clip_minder = true,
-	                                                               .triplets = true,
-	                                                               .context_type = &automation_context_type,
-	                                                               .mod_encoder_pushed = &automation_knob_pushed,
-	                                                               .graphics_routine = &automation_graphics_routine},
-	                               &automation_focus_regained};
+	static AutomationRootView root{
+	    &automation_scene, deluge::ui::scenes::automation::kAutomationSceneKind,
+	    deluge::gui::ui::RootViewTraits{
+	        .type = UIType::AUTOMATION, .knobs = UIModControllableContext::CLIP, .clip_minder = true, .triplets = true},
+	    &automation_focus_regained};
 	return root;
 }
 

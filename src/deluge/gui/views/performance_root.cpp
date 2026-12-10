@@ -50,15 +50,15 @@ void performanceFocusRegained() {
 	view.setModLedStates();
 }
 
-/// @brief `PerformanceView::getUIContextType`: the arranger when the view was entered from it, else the session.
-UIType performanceContext() {
+} // namespace
+
+UIType PerformanceRootHooks::context_type() {
 	return currentSong != nullptr && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1
 	           ? UIType::ARRANGER
 	           : UIType::SESSION;
 }
 
-/// @brief `PerformanceView::modEncoderAction`'s tail, on the scene; its display drawn now.
-void performanceKnobTurned() {
+void PerformanceRootHooks::mod_encoder_turned() {
 	auto& scene = deluge::ui::scenes::performance::performance_scene();
 	if (scene.mod_knob_turned()) {
 		scene.expect_own_render(); // the redraw is the FX display's own, as `renderFXDisplay` drew it
@@ -67,8 +67,7 @@ void performanceKnobTurned() {
 	}
 }
 
-/// @brief `PerformanceView::modEncoderButtonAction`: the stutter knob is mod 6's upper knob.
-bool performanceKnobPushed(uint8_t whichModEncoder, bool on) {
+bool PerformanceRootHooks::mod_encoder_pushed(uint8_t whichModEncoder, bool on) {
 	auto& scene = deluge::ui::scenes::performance::performance_scene();
 	const bool stutter_knob = view.knobMode() == 6 && whichModEncoder == 1;
 	const bool taken = scene.mod_knob_pushed(on, stutter_knob);
@@ -81,19 +80,19 @@ bool performanceKnobPushed(uint8_t whichModEncoder, bool on) {
 	return taken;
 }
 
-} // namespace
+void PerformanceRootHooks::graphics_routine() {
+	deluge::gui::shell_host::performanceRootGraphicsRoutine();
+}
 
-PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene> performanceView{
-    &deluge::ui::scenes::performance::performance_scene, deluge::ui::scenes::performance::kPerformanceSceneKind,
-    deluge::gui::ui::RootViewTraits{.type = UIType::PERFORMANCE,
-                                    .knobs = UIModControllableContext::SONG,
-                                    .clip_minder = false,
-                                    .triplets = true,
-                                    .context_type = &performanceContext,
-                                    .mod_encoder_turned = &performanceKnobTurned,
-                                    .mod_encoder_pushed = &performanceKnobPushed,
-                                    .graphics_routine = &deluge::gui::shell_host::performanceRootGraphicsRoutine},
-    &performanceFocusRegained};
+PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene,
+                                               deluge::gui::ui::NoLegacyMembers, PerformanceRootHooks>
+    performanceView{&deluge::ui::scenes::performance::performance_scene,
+                    deluge::ui::scenes::performance::kPerformanceSceneKind,
+                    deluge::gui::ui::RootViewTraits{.type = UIType::PERFORMANCE,
+                                                    .knobs = UIModControllableContext::SONG,
+                                                    .clip_minder = false,
+                                                    .triplets = true},
+                    &performanceFocusRegained};
 
 bool performanceViewShowsParam(deluge::plugin::ParamId param, int32_t knob_pos) {
 	if (getRootUI() != &performanceView) {

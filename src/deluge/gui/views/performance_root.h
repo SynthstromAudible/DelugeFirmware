@@ -29,8 +29,25 @@ namespace deluge::ui::scenes::performance {
 class PerformanceScene;
 }
 
+/// @brief The performance view's hooks (`deluge::gui::ui::RootHooks`' set).
+struct PerformanceRootHooks : deluge::gui::ui::RootHooks {
+	using hooks = deluge::gui::ui::RootHookList<
+	    deluge::gui::ui::root_hook::ContextType, deluge::gui::ui::root_hook::ModEncoderTurned,
+	    deluge::gui::ui::root_hook::ModEncoderPushed, deluge::gui::ui::root_hook::GraphicsRoutine>;
+	/// @brief `PerformanceView::getUIContextType`: the arranger when the view was entered from it, else the session.
+	static UIType context_type();
+	/// @brief `PerformanceView::modEncoderAction`'s tail, on the scene; its display drawn now.
+	static void mod_encoder_turned();
+	/// @brief `PerformanceView::modEncoderButtonAction`: the stutter knob is mod 6's upper knob.
+	static bool mod_encoder_pushed(uint8_t which, bool on);
+	/// @brief The performance view's own graphics routine outside the scene.
+	static void graphics_routine();
+};
+
 /// @brief The performance view, which legacy code roots (`changeRootUI(&performanceView)`) and compares against.
-extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene> performanceView;
+extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene,
+                                      deluge::gui::ui::NoLegacyMembers, PerformanceRootHooks>
+    performanceView;
 
 /// @brief An outside write to the song's @p param at @p knob_pos (a gold knob, a learned or MIDI-follow knob) while
 ///        the performance view is the root: the scene's `showing_param`, the shell asked to redraw (the display may
