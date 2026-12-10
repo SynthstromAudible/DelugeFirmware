@@ -16,7 +16,8 @@ Afterwards the panel is parked dark (tools/rig.py park) and the remote server st
 The report, printed as JSON and written to DIR/device-check.json with the raw capture beside it:
     boot.main_loop_s        firmware time of "going into main loop"
     boot.first_frame_s      firmware time of the app's first OLED frame ("first OLED frame sent")
-    boot.inflate_ok         the `.sdram_init` load copy unpacked ("SDRAM memory image ready", no unpack panic)
+    boot.sdram_ready        the boot zeroed the SDRAM .bss with the loader's content in place
+                            ("SDRAM memory image ready")
     errors                  panics, freezes, ERROR-level lines; `warnings` holds WARN-level lines
     settings.flash          the flash settings read ("flash settings: ...")
     settings.card           each card settings file's outcome (0 parsed, 1 absent, 2 unreadable), and the SD
@@ -40,10 +41,8 @@ import argparse
 import json
 import os
 import re
-import struct
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -96,7 +95,7 @@ def app_time(line: str, text: str) -> float | None:
 
 def analyse(rtt: list[str]) -> dict:
     report: dict = {
-        "boot": {"main_loop_s": None, "first_frame_s": None, "inflate_ok": False},
+        "boot": {"main_loop_s": None, "first_frame_s": None, "sdram_ready": False},
         "errors": [],
         "warnings": [],
         "settings": {"flash": None, "card": [], "sd": []},
@@ -105,7 +104,6 @@ def analyse(rtt: list[str]) -> dict:
         "harness": {"ready_us": None, "last_heartbeat_us": None},
     }
     mems = []
-    unpack_failed = False
     for line in rtt:
         # A rig-harness line (tools/rig_session.py): panel state, never a log line.
         if line.startswith("@"):
@@ -124,9 +122,7 @@ def analyse(rtt: list[str]) -> dict:
             if boot[key] is None:
                 boot[key] = app_time(line, text)
         if "SDRAM memory image ready" in line:
-            boot["inflate_ok"] = True
-        if "did not unpack" in line:
-            unpack_failed = True
+            boot["sdram_ready"] = True
         if FATAL.search(line) or line.startswith("ERROR"):
             report["errors"].append(line)
         elif line.startswith("WARN"):
@@ -151,8 +147,6 @@ def analyse(rtt: list[str]) -> dict:
             report["stack_guard_max_used"] = max(
                 report["stack_guard_max_used"] or 0, used
             )
-    if unpack_failed:
-        report["boot"]["inflate_ok"] = False
     if mems:
         last = dict(mems[-1])
         last["reports"] = len(mems)
@@ -173,7 +167,7 @@ def verdict(
     checks = {
         "reached_main_loop": boot["main_loop_s"] is not None,
         "drew_first_frame": boot["first_frame_s"] is not None,
-        "sdram_init_inflated": boot["inflate_ok"],
+        "sdram_ready": boot["sdram_ready"],
         "no_errors": not report["errors"],
         "memory_reported": mem is not None,
     }
@@ -257,6 +251,11 @@ def main(argv: list[str] | None = None) -> int:
     )
 
 
+def paint_arg(lo: int, hi: int) -> str:
+    """deluge_jlink's `--paint` for the stack from `lo` to `hi`, in whole words: a paint is a run of its word."""
+    return f"{lo:#x}:{(hi - lo) & ~3:#x}:{STACK_PAINT:#x}"
+
+
 def check(args: argparse.Namespace, lo: int, hi: int) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     # The Pi's server occasionally refuses one restart; a second normally takes.
@@ -266,17 +265,14 @@ def check(args: argparse.Namespace, lo: int, hi: int) -> int:
         )
         return 3
 
-    with tempfile.TemporaryDirectory() as tmp:
-        paint = Path(tmp) / "stack-paint.bin"
-        paint.write_bytes(struct.pack("<I", STACK_PAINT) * ((hi - lo) // 4))
-        cmd = [
-            sys.executable, str(REPO / "tools" / "deluge_jlink.py"), str(args.elf),
-            "--select", f"IP={rig.probe_address(args.host)}",
-            "--timeout", str(args.window), "--json", "--quiet",
-            "--fail-on", "panicked at",
-            "--before-run", f"restore {paint} binary {lo:#x}",
-        ]  # fmt: skip
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    cmd = [
+        sys.executable, str(REPO / "tools" / "deluge_jlink.py"), str(args.elf),
+        "--select", f"IP={rig.probe_address(args.host)}",
+        "--timeout", str(args.window), "--json", "--quiet",
+        "--fail-on", "panicked at",
+        "--paint", paint_arg(lo, hi),
+    ]  # fmt: skip
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     try:
         run = json.loads(proc.stdout)
     except json.JSONDecodeError:

@@ -6,9 +6,8 @@
 """Checks a linked device image's code placement against what must run from on-chip SRAM.
 
 Rules, with roots from tools/placement_roots.toml:
-- pre_inflate: no function the boot reaches before it has inflated .sdram_init lies in SDRAM, which holds no code
-  until then. On an image that shares the pack's bytes with zero-initialised statics ([__late_bss_start,
-  __late_bss_end)), none of those functions may load an address in that range either.
+- pre_sdram: no function the boot reaches before it has restarted SDRAM (Board::new) lies in SDRAM, which it cannot
+  fetch from until then.
 - hot: no function the audio tier, the streaming tier or an interrupt reaches lies in SDRAM, where every fetch
   competes with sample streaming for the one 16-bit bus.
 - vtables: a vtable in SRAM with an entry in SDRAM's code is a finding unless its class is allowed. The walk follows
@@ -168,8 +167,7 @@ def prefix(
     until_insn: str | None = None,
 ) -> tuple[set[str], set[int]]:
     """@p fn's callees and constants before a cut: its first call to a function whose demangled name matches
-    @p until, or its first instruction matching @p until_insn (for a step the optimiser inlined, such as the inflate's
-    final cache maintenance)."""
+    @p until, or its first instruction matching @p until_insn (for a step the optimiser inlined)."""
     if (until is None) == (until_insn is None):
         raise ConfigError(
             f"check_placement: {fn.name}'s prefix needs exactly one of until and until_insn"
@@ -211,10 +209,6 @@ def oversized_frames(fns: dict[str, Function], limit: int) -> list[Violation]:
         for name, fn in sorted(fns.items())
         if (n := frame_bytes(fn)) > limit
     ]
-
-
-def late_loads(fn: Function, lo: int, hi: int) -> list[int]:
-    return sorted(c for c in fn.constants if lo <= c < hi)
 
 
 def vtable_hits(
@@ -378,23 +372,21 @@ def main(argv: list[str] | None = None) -> int:
         )
         fn_names = {n: demangled[n] for n in fns}
         graph = call_graph(fns)
-        pre_cfg = config["pre_inflate"]
+        pre_cfg = config["pre_sdram"]
         pre = match_roots(pre_cfg["roots"], fn_names)
         code_only = match_roots(pre_cfg["code_only"], fn_names)
         hot = match_roots(hot_patterns(config, args.bench_image), fn_names)
         # A prefix function becomes a pseudo-root whose callees and constants are those before its `until` call.
-        prefix_constants: dict[str, set[int]] = {}
         prefix_fns: list[str] = []
         for entry in pre_cfg["prefix"]:
             for name in match_roots([entry["function"]], fn_names):
-                calls, constants = prefix(
+                calls, _ = prefix(
                     fns[name], demangled, entry.get("until"), entry.get("until_insn")
                 )
                 root = (
                     f"{name} (before {entry.get('until') or entry.get('until_insn')})"
                 )
                 graph[root] = calls
-                prefix_constants[root] = constants
                 pre.append(root)
                 prefix_fns.append(name)
     except (
@@ -406,33 +398,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"check_placement: {e}", file=sys.stderr)
         return 2
 
-    findings = sdram_reached(fns, graph, pre + code_only, *SDRAM, rule="pre_inflate")
-    # A prefix function's own body runs before the inflate too.
+    findings = sdram_reached(fns, graph, pre + code_only, *SDRAM, rule="pre_sdram")
+    # A prefix function's own body runs before SDRAM is restarted too.
     findings += [
-        Violation("pre_inflate", n, [n])
+        Violation("pre_sdram", n, [n])
         for n in prefix_fns
         if SDRAM[0] <= fns[n].address < SDRAM[1]
     ]
     findings += sdram_reached(fns, graph, hot, *SDRAM, rule="hot")
-
-    if "__late_bss_start" in syms and "__late_bss_end" in syms:
-        lo, hi = syms["__late_bss_start"][0], syms["__late_bss_end"][0]
-        for name in sorted(reach(graph, pre)):
-            if name in code_only:
-                continue
-            constants = prefix_constants.get(
-                name, fns[name].constants if name in fns else set()
-            )
-            if loads := sorted(c for c in constants if lo <= c < hi):
-                findings.append(
-                    Violation(
-                        "late_bss", name, [f"loads {', '.join(hex(a) for a in loads)}"]
-                    )
-                )
-    else:
-        print(
-            "check_placement: no __late_bss_start/__late_bss_end in this image; the late-statics rule is skipped"
-        )
 
     lo, hi = syms["__sdram_text_start"][0], syms["__sdram_text_end"][0]
     allow = [re.compile(a) for a in config.get("vtables", {}).get("allow", [])]
@@ -471,7 +444,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{size:9d}  {group}")
     print(
         f"check_placement: {len(findings)} finding(s), {len(covered)} known, {len(stale)} stale known; "
-        f"{len(reach(graph, pre))} pre-inflate and {len(hot_set)} hot functions walked"
+        f"{len(reach(graph, pre))} pre-SDRAM and {len(hot_set)} hot functions walked"
     )
     return verdict(len(findings), len(stale), args.bench_image)
 

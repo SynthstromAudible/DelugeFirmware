@@ -1520,6 +1520,17 @@ class DisassembleTest(unittest.TestCase):
         )
         self.assertEqual(text, "out1\nout2\n")
 
+    def test_a_loaded_executable_sdram_section_is_disassembled_once(self):
+        calls = []
+
+        def fake(tool, stdin=None):
+            calls.append(tool)
+            return "Disassembly of section .sdram_init:\n"
+
+        with mock.patch.object(compare_codegen, "run", fake):
+            disassemble("objdump", "a.elf", SDRAM_NM)
+        self.assertEqual(len(calls), 1)
+
     def test_an_image_without_the_symbols_is_disassembled_once(self):
         calls = []
 

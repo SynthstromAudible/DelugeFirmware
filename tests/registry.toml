@@ -2539,9 +2539,9 @@ runtime_s = 5
 name = "registry-selftest"
 template = "unittest"
 path = "scripts/tasks"
-gates = "this registry's loader, selection and probes, the SDRAM packer, four source checkers, Cargo members, crate-header lists, temp-dir removal, coverage-tool seams"
+gates = "this registry's loader, selection and probes, the .uf2 staging, the staging checks, source checkers, Cargo members, crate-header lists, temp-dir removal"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_harness_registry", "test_test_selection", "test_golden_update", "test_sdram_pack", "test_device_link", "test_check_setting_menus", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_stretcher_coverage", "test_placement", "test_build_identity", "test_release_version_cmake"]
+run = ["python3", "-m", "unittest", "test_harness_registry", "test_test_selection", "test_golden_update", "test_zero_sections", "test_check_setting_menus", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_stretcher_coverage", "test_placement", "test_build_identity", "test_release_version_cmake", "test_stage_uf2", "test_debug_load"]
 
 [[harness]]
 name = "render-preset-selftest"
@@ -2580,7 +2580,7 @@ requires = ["llvm-cxxfilt", "llvm-objcopy", "llvm-readelf"]
 name = "placement-selftest"
 template = "unittest"
 path = "tools"
-gates = "the post-link placement gate's parse, call walk, boot prefix cuts, late-statics loads, vtable entries, frame sizes, known findings and hot report"
+gates = "the post-link placement gate's parse, call walk, boot prefix cuts, vtable entries, frame sizes, known findings and hot report"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_placement"]
 
@@ -2665,9 +2665,33 @@ run = ["python3", "-m", "unittest", "test_x86_parity"]
 name = "deluge-jlink"
 template = "unittest"
 path = "tools"
-gates = "deluge_jlink's load script stops every DMA channel after the MMU is off and before the load"
+gates = "deluge_jlink loads through the app-loader's menu in one gdb session: trace-pin preflight, hold diagnosis, refusal codes, staged paints"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_deluge_jlink"]
+
+[[harness]]
+name = "probe-load"
+template = "unittest"
+path = "tools"
+gates = "a probe load holds the loader before it writes, stages SRAM through the mirror, launches last and reads the loader's answer, also through deluge_run"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_probe_load", "test_deluge_run"]
+
+[[harness]]
+name = "rig-flash"
+template = "unittest"
+path = "tools"
+gates = "the probe flash-writer backs up first, never over a backup, checks the trace pins, writes the request last, never writes stage-0, and resets via nRESET"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_rig_flash"]
+
+[[harness]]
+name = "rig-settings"
+template = "unittest"
+path = "tools"
+gates = "the probe settings tool backs up the settings sector first, writes the request last, never writes flash itself and reads every write back"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_rig_settings"]
 
 [[harness]]
 name = "ui-parity"

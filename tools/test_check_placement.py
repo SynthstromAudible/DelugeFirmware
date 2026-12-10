@@ -3,15 +3,17 @@
 Gate placement-selftest:
     the placement gate reads llvm-objdump's functions with their direct branches and constants in order, follows
     lld's long-branch thunks to their targets, walks direct calls from its roots, cuts a boot function at a call or an
-    instruction, reports SDRAM code reached and late-statics loads, reads a vtable's entries with or without the Thumb
+    instruction, reports SDRAM code reached, reads a vtable's entries with or without the Thumb
     bit, strips Rust disambiguators before matching, fails a root that matches nothing, covers a known finding only for
     its rule, reports a known entry that covers nothing as stale and sums each function's stack reservations against
     the frame limit
 """
 
 import unittest
+from pathlib import Path
 
 import check_placement as cp
+import tomllib
 
 OBJDUMP = """
 deluge.elf:\tfile format elf32-littlearm
@@ -137,15 +139,6 @@ class PrefixTests(unittest.TestCase):
             cp.prefix(fn, {})
 
 
-class LateLoadTests(unittest.TestCase):
-    def test_reports_constants_inside_the_late_range(self):
-        fns = cp.parse_functions(OBJDUMP)
-        self.assertEqual(
-            cp.late_loads(fns["boot_root"], 0x20100000, 0x20100050), [0x20100040]
-        )
-        self.assertEqual(cp.late_loads(fns["helper"], 0x20100000, 0x20100050), [])
-
-
 class FrameTests(unittest.TestCase):
     TEXT = """
 20101090 <remount>:
@@ -190,6 +183,21 @@ class VtableTests(unittest.TestCase):
 
 
 class RootTests(unittest.TestCase):
+    def test_the_boot_prefix_is_cut_once_sdram_has_been_restarted(self):
+        config = tomllib.loads(
+            Path(cp.__file__).with_name("placement_roots.toml").read_text()
+        )
+        start = next(
+            e
+            for e in config["pre_sdram"]["prefix"]
+            if "runtime::device::start" in e["function"]
+        )
+        self.assertEqual(
+            start.get("until"),
+            "^deluge_platform_device::peripherals::flash::seal_xip_window$",
+        )
+        self.assertNotIn("until_insn", start)
+
     def test_a_root_pattern_matching_nothing_is_an_error(self):
         with self.assertRaises(cp.ConfigError):
             cp.match_roots(["^nothing_here$"], {"boot_root": "boot_root"})

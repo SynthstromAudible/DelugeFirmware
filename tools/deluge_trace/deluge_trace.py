@@ -15,8 +15,9 @@
 
 The image must be one that ends by itself: by default the run stops at a bench image's
 `bench: parked` line, after which the device is dark (configure with -DDELUGE_DSP_BENCH=ON). The
-image is loaded into RAM only; flash is never written. The trace pins stay selected (TRCMUX_SEL) until
-the next reset.
+image goes through the app-loader's menu into RAM; flash is never written. The trace pins (TRCMUX_SEL)
+are selected only once the app is running, and are released when the capture ends. They hold the SPI flash's
+pins while selected; a watchdog reset does not release them, only clearing them or a power cycle does.
 
     tools/deluge_trace/deluge_trace.py report <run directory> --elf <elf>
 
@@ -55,15 +56,19 @@ sys.path.append(str(HERE.parent))
 
 import elf
 import report
+import rig
 import rig_lock
 import symbols
 import trace_profile
 
 PROBE_SIDE = ("capture.py", "decode.py", "jlink.py", "coresight.py", "elf.py")
-# DELUGE_JLINKSCRIPT when set (e.g. the pinned SDK's cargo checkout), else a local deluge-sdk clone.
+# The probe side also needs tools/probe_load.py, which capture.py imports.
+PROBE_SIDE_SHARED = ("probe_load.py",)
+# DELUGE_JLINKSCRIPT when set (e.g. the pinned SDK's cargo checkout), else the one in a deluge-sdk clone beside this
+# checkout.
 DEFAULT_SCRIPT = Path(
     os.environ.get("DELUGE_JLINKSCRIPT")
-    or Path.home() / "GitHub/deluge-sdk/rza1_debug.JLinkScript"
+    or REPO.parent / "deluge-sdk/rza1_debug.JLinkScript"
 )
 DEFAULT_OUT = REPO / ".superpowers/estate/trace"
 OBJCOPY_CANDIDATES = (
@@ -76,6 +81,11 @@ OBJCOPY_CANDIDATES = (
 # What comes back from the probe's side: everything but the snapshot's copies of the image's code.
 PULL_EXCLUDE = "mem_*.bin"
 EXIT_DECODE = 5
+
+
+def probe_side_files() -> list[Path]:
+    """The files copied to the probe's host: capture.py, what it imports, and the shared probe_load.py."""
+    return [HERE / f for f in PROBE_SIDE] + [HERE.parent / f for f in PROBE_SIDE_SHARED]
 
 
 def git_sha() -> str:
@@ -182,13 +192,36 @@ def run_remote(
     def ssh(command: str, **kw) -> subprocess.CompletedProcess:
         return subprocess.run(["ssh", host, command], check=False, **kw)
 
+    # The rig's JLinkRemoteServer holds the probe: while it runs, the DLL the capture opens on the Pi reads no RTT, so
+    # the run never sees the app's first line. The rig's lock is held, so no other run is using the server.
+    if not rig.stop(host):
+        print(
+            f"deluge_trace: cannot stop the JLinkRemoteServer on {host}, which keeps RTT from the capture",
+            file=sys.stderr,
+        )
+        return 3, 3
+    try:
+        return capture_remote(args, ranges, out, host, remote, ssh)
+    finally:
+        # The other rig tools go through the server; start it again while the lock is still held.
+        if not rig.restart(host):
+            print(
+                f"deluge_trace: the JLinkRemoteServer on {host} did not start again: run tools/rig.py restart",
+                file=sys.stderr,
+            )
+
+
+def capture_remote(
+    args, ranges, out: Path, host: str, remote: str, ssh
+) -> tuple[int, int]:
+    """run_remote's copy, capture, decode and pull, with the server stopped."""
     with tempfile.TemporaryDirectory() as tmp:
         stripped = Path(tmp) / "deluge.elf"
         strip_debug(Path(args.elf), stripped)
         if ssh(f"mkdir -p {shlex.quote(remote)}/tool").returncode:
             print(f"deluge_trace: cannot reach {host}", file=sys.stderr)
             return 3, 3
-        files = [str(HERE / f) for f in PROBE_SIDE] + [str(args.script)]
+        files = [str(f) for f in probe_side_files()] + [str(args.script)]
         subprocess.run(["scp", "-q", *files, f"{host}:{remote}/tool/"], check=True)
         subprocess.run(
             ["scp", "-q", str(stripped), f"{host}:{remote}/deluge.elf"], check=True
