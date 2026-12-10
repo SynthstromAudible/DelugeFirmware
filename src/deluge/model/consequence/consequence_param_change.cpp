@@ -29,23 +29,23 @@
 #include "util/functions.h"
 #include <new>
 
-ConsequenceParamChange::ConsequenceParamChange(deluge::project::ParamAddress address,
-                                               ModelStackWithAutoParam const* modelStack, bool stealData)
+ConsequenceParamChange::ConsequenceParamChange(deluge::project::ParamAddress address, ::Song& song,
+                                               deluge::project::DocAutoParam& lane, bool stealData)
     : address(address) {
 	type = Consequence::PARAM_CHANGE;
 
-	state.value = deluge::players::shownValue(*modelStack->song, address); // what plays: the player's, where one does
-	state.base = modelStack->doc()->current_value;
+	state.value = deluge::players::shownValue(song, address); // what plays: the player's, where one does
+	state.base = lane.current_value;
 
 	// Either steal the data...
 	if (stealData) {
-		state.nodes.swap(modelStack->doc()->nodes);
+		state.nodes.swap(lane.nodes);
 	}
 
 	// Or copy it...
 	else {
 		try {
-			state.nodes = modelStack->doc()->nodes;
+			state.nodes = lane.nodes;
 		} catch (deluge::exception&) {
 			// No room for the snapshot: a step holding this record would undo into a state that never existed
 			actionLogger.note_record_failed();

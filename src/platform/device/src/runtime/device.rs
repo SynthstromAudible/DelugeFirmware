@@ -203,8 +203,7 @@ pub fn start() -> ! {
     log::info!("deluge-rust: boot — Rust/Embassy BSP for RZ/A1L");
     log::info!("deluge-rust: clocks/MMU/cache/SDRAM/GIC up");
 
-    // Zero the app's SDRAM .bss and inflate .sdram_init from its compressed load copy (a debugger
-    // cannot write SDRAM at download).
+    // Zero the app's SDRAM .bss: the loader placed its SDRAM content.
     unsafe { boot_mem::init_sdram_memory() };
 
     // The Rust SDRAM allocator gets the reserved top slice; the app's heap runs

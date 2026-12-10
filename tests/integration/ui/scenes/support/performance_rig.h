@@ -6,6 +6,7 @@
 /// The digest reads the song's sixteen FX params through the song itself (their knob positions at the play position)
 /// and the undo log's depth, never through either side, so it stays valid when the legacy view is gone.
 
+#include "modulation/params/param_behaviour.h"
 #include "processing/players/playing_value.h"
 #include "storage/flash_storage.h"
 #include "support/arranger_rig.h"
@@ -112,7 +113,7 @@ inline std::optional<int32_t> song_knob_pos(deluge::plugin::ParamId id) {
 		return std::nullopt;
 	}
 	const int32_t value = deluge::players::valuePossiblyAtPos(*param, view.modPos()); // what plays, or the lane
-	return param->paramCollection->paramValueToKnobPos(value, param);
+	return deluge::modulation::params::knob_pos_for(param->kind, param->paramId, value);
 }
 
 /// @brief How many steps the undo log holds. (Legacy's frozen frames left out the steps holding only its column-press

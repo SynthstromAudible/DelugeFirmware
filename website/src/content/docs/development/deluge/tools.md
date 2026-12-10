@@ -15,12 +15,12 @@ If you'd like to use our suggested config, just copy the folder from IDE_configs
 
 ### Loading new firmware via USB (loadfw)
 
-To use this feature, you will need to first flash a build via the SD card that has been built with `ENABLE_SYSEX_LOAD=YES`.
+To use this feature, you will need to first install a build built with `ENABLE_SYSEX_LOAD=YES` (its deluge.uf2, through USB UPDATE).
 
 ```shell
 ./dbt configure -DENABLE_SYSEX_LOAD=YES
 ./dbt build release
-# copy build/Release/deluge.bin to an SD card and flash it
+# install build/Release/deluge.uf2: choose USB UPDATE in the loader's menu and drop the file on the DELUGE drive
 ```
 
 You can load the firmware over USB. As this could be a security risk, it must be enabled in community feature settings
@@ -79,7 +79,7 @@ Using the previously mentionned sysex debugging, the following option can be tog
 ```shell
 ./dbt configure -DENABLE_MATRIX_DEBUG=YES
 ./dbt build relwithdebinfo
-# copy build/RelWithDebInfo/deluge.bin to an SD card and flash it
+# install build/RelWithDebInfo/deluge.uf2: choose USB UPDATE in the loader's menu and drop the file on the DELUGE drive
 ```
 
 This is a sample of the output:

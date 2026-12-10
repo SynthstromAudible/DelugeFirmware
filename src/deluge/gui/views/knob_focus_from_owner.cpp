@@ -1,4 +1,4 @@
-#include "gui/views/knob_focus_from_stack.h"
+#include "gui/views/knob_focus_from_owner.h"
 
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -68,7 +68,7 @@ deluge::ui::controls::KnobFocus drumFocus(::Kit& kit, ::SoundDrum& drum, const :
 }
 
 /// The focus on the MIDI or gate drum @p drum of @p kit, in @p clip: a drum with no knobs. A stack names such a drum
-/// only when it is hand-built, as `InstrumentClip::getActiveModControllable` has no controllable for it.
+/// only when it is hand-built, as `InstrumentClip::getActiveModOwner` names no owner for it.
 deluge::ui::controls::KnobFocus nonAudioDrumFocus(::Kit& kit, const ::Drum& drum, const ::Clip* clip) {
 	if (!drum.id() || !kit.id()) {
 		return {};
@@ -84,11 +84,10 @@ deluge::ui::controls::KnobFocus nonAudioDrumFocus(::Kit& kit, const ::Drum& drum
 
 } // namespace
 
-deluge::ui::controls::KnobFocus knobFocusFromStack(::Song& song, const ModelStackWithThreeMainThings& stack) {
+deluge::ui::controls::KnobFocus knobFocusFrom(::Song& song, TimelineCounter* counter,
+                                              const deluge::model::LaneOwner& owner) {
 	deluge::ui::controls::KnobFocus focus;
-	const deluge::model::LaneOwner& owner = stack.owner;
 	if (!deluge::model::is_none(owner) && !std::holds_alternative<deluge::model::MasterChannel*>(owner)) {
-		TimelineCounter* counter = stack.getTimelineCounterAllowNull();
 		::Clip* clip = counter != nullptr && counter != static_cast<TimelineCounter*>(&song)
 		                   ? static_cast<::Clip*>(counter)
 		                   : nullptr;

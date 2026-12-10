@@ -27,6 +27,7 @@
 //     runtime param has a row; each chain's init leaves every cursor at its lane's base, its set's kind and store as
 //     recorded
 
+#include "arp/params.h"
 #include "effects/bitcrush.h"
 #include "effects/compressor.h"
 #include "effects/delay.h"
@@ -44,8 +45,10 @@
 #include "model/project_bridge/param_ids.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "plugin/types/param_mapping.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 #include "scenarios/drivers/driver.h"
@@ -59,6 +62,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace {
 
@@ -504,6 +508,96 @@ void checkInitState(Checker& check) {
 	}
 }
 
+/// The per-kind behaviour pin: each per-kind free function (modulation/params/param_behaviour.h) gives, for every
+/// param of a patched, unpatched-sound, unpatched-global, arp, expression and cable set and a MIDI clip's CCs, what
+/// the collection virtuals it replaced gave (P5-4a2c3b1; compared value for value with them before they were
+/// deleted). The patched and unpatched rows follow the reference predicates above, the arp rows the arp table; the
+/// exceptions are pinned here: a cable's depth maps as CableDepth and always marks its middle, an expression lane maps
+/// Unipolar (the mono pitch bend Standard) and never interpolates, a MIDI CC maps Standard. The stutter rate's middle
+/// detent depends on its owner: the stutterRateDetentByState leg's (edit_undo_redo).
+void checkBehaviour(Checker& check) {
+	namespace pb = deluge::modulation::params;
+	using deluge::plugin::MappingKind;
+	auto unpatched = [](params::Kind kind) {
+		return kind == params::Kind::UnpatchedSound || kind == params::Kind::UnpatchedGlobal;
+	};
+	auto mapping = [&](params::Kind kind, int32_t id) {
+		switch (kind) {
+		case params::Kind::PatchCable:
+			return MappingKind::CableDepth;
+		case params::Kind::Midi:
+			return MappingKind::Standard;
+		case params::Kind::Expression:
+			return id == X_PITCH_BEND ? MappingKind::Standard : MappingKind::Unipolar;
+		case params::Kind::Arp:
+			return deluge::arp::kParams[static_cast<size_t>(id)].info.mapping;
+		default:
+			return reference_predicates::mappingOf(kind, id);
+		}
+	};
+	auto middle = [&](params::Kind kind, int32_t id) {
+		if (kind == params::Kind::PatchCable) {
+			return true;
+		}
+		if (kind == params::Kind::Patched) {
+			return reference_predicates::patchedIndicatesMiddle(id);
+		}
+		return unpatched(kind) && reference_predicates::unpatchedIndicatesMiddle(kind, id);
+	};
+	auto compare = [&](const char* set_name, params::Kind kind, std::span<const int32_t> ids) {
+		for (const int32_t id : ids) {
+			auto differ = [&](const char* what, int64_t got, int64_t pinned) {
+				if (got != pinned) {
+					std::fprintf(check.io.err, "behaviour %s %d: %s %lld, pinned %lld\n", set_name, id, what,
+					             static_cast<long long>(got), static_cast<long long>(pinned));
+					++check.disagreements;
+				}
+			};
+			for (const int32_t value : {INT32_MIN, -1, 0, 1, INT32_MAX}) {
+				differ("knob_pos_for", pb::knob_pos_for(kind, id, value),
+				       deluge::plugin::to_knob(mapping(kind, id), value));
+			}
+			for (const int32_t knob : {-64, 0, 63}) {
+				differ("value_for_knob", pb::value_for_knob(kind, id, knob),
+				       deluge::plugin::from_knob(mapping(kind, id), knob));
+			}
+			const bool stutter_rate = unpatched(kind) && id == params::UNPATCHED_STUTTER_RATE;
+			differ("detent_follows_stutter", pb::detent_follows_stutter(kind, id), stutter_rate);
+			if (!stutter_rate) {
+				differ("indicates_middle", pb::indicates_middle(kind, id), middle(kind, id));
+			}
+			differ("records_unautomated_change", pb::records_unautomated_change(kind, id),
+			       !(unpatched(kind) && id == params::UNPATCHED_TEMPO));
+			differ("interpolates_with_float", pb::interpolates_with_float(kind, id),
+			       kind == params::Kind::UnpatchedGlobal && id == params::UNPATCHED_TEMPO);
+			differ("may_interpolate", pb::may_interpolate(kind, id), kind != params::Kind::Expression);
+		}
+	};
+	auto range = [](int32_t count) {
+		std::vector<int32_t> ids(static_cast<size_t>(count));
+		for (int32_t i = 0; i < count; ++i) {
+			ids[static_cast<size_t>(i)] = i;
+		}
+		return ids;
+	};
+	compare("patched", params::Kind::Patched, range(params::kNumParams));
+	compare("unpatched-sound", params::Kind::UnpatchedSound, range(params::UNPATCHED_SOUND_MAX_NUM));
+	compare("unpatched-global", params::Kind::UnpatchedGlobal, range(params::UNPATCHED_GLOBAL_MAX_NUM));
+	compare("arp", params::Kind::Arp, range(static_cast<int32_t>(deluge::arp::kParamCount)));
+	compare("expression", params::Kind::Expression, range(kNumExpressionDimensions));
+	// A cable's depth id packs its source and destination; neither changes its behaviour, so the source × destination
+	// grid of small ids stands for every cable.
+	std::vector<int32_t> cables;
+	for (int32_t source = 0; source <= static_cast<int32_t>(PatchSource::None); ++source) {
+		for (int32_t destination = 0; destination < params::kNumParams; ++destination) {
+			cables.push_back((source << 8) | destination);
+		}
+	}
+	compare("patch-cable", params::Kind::PatchCable, cables);
+	const int32_t ccs[] = {0, 1, 64, 127, CC_NUMBER_PITCH_BEND, CC_NUMBER_AFTERTOUCH, CC_NUMBER_Y_AXIS};
+	compare("midi", params::Kind::Midi, ccs);
+}
+
 int param_table_check_main(int /*argc*/, char** /*argv*/, Io io) {
 	Checker check{io};
 	using namespace deluge::instruments::classic;
@@ -534,6 +628,7 @@ int param_table_check_main(int /*argc*/, char** /*argv*/, Io io) {
 	checkEffectFragments(check);
 	checkDefaults(check);
 	checkInitState(check);
+	checkBehaviour(check);
 	std::fprintf(io.out, "%d disagreement(s)\n", check.disagreements);
 	return check.disagreements == 0 ? 0 : 3;
 }

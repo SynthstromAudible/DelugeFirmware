@@ -104,6 +104,7 @@
 #include "storage/tree_document.h"
 #include "storage/value_serializer.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/lane_stacks.h"
 #include "support/main_numbering.h"
 
 using namespace deluge;
@@ -299,7 +300,7 @@ void testParamEditsByAddressUndo(deluge::edits::Context& ctx) {
 	      "by address: a turn is one param-change undo step");
 	// The bare song's own params have no record yet: the engine's view of the lane (doc()) holds what it plays.
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* lane = deluge::bridge::paramStackAt(ctx.song, address, memory);
+	ModelStackWithAutoParam* lane = deluge::test::param_stack_at(ctx.song, address, memory);
 	check(lane != nullptr && deluge::players::shownValue(*lane) == 0x12345678, "by address: the param plays the turn");
 	if (lane == nullptr) {
 		return;
@@ -375,7 +376,7 @@ void testSetupWrite(deluge::edits::Context& ctx) {
 	check(deluge::edits::apply(ctx, edit) == Error::NONE, "setup: applies");
 	check(actionLogger.firstAction[BEFORE] == nullptr, "setup: no undo step");
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* lane = deluge::bridge::paramStackExact(ctx.song, address, memory);
+	ModelStackWithAutoParam* lane = deluge::test::param_stack_exact(ctx.song, address, memory);
 	check(lane != nullptr && deluge::players::shownValue(*lane) == 123456789, "setup: the value is written");
 	check(lane != nullptr && lane->doc()->nodes.empty(), "setup: no automation");
 }

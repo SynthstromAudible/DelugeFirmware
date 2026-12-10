@@ -78,6 +78,7 @@
 #include "model/song/note_spelling.h"
 #include "model/topology/render_instances.h"
 #include "model/voice/voice_sample.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/staged_repeat.h"
@@ -3270,10 +3271,8 @@ void Song::setBPM(float tempoBPM, bool shouldLogAction) {
 		// "pos" until the next automation event.
 		pos = *pressed;
 		if (const std::optional<deluge::bridge::LaneTarget> tempo = deluge::bridge::lane_at(*this, tempoAddress())) {
-			// The distance query takes an engine stack.
-			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithAutoParam* tempoParam = deluge::bridge::stack_of(*tempo, modelStackMemory);
-			length = std::min<int32_t>(tempoParam->autoParam->getDistanceToNextNode(tempoParam, pos, false),
+			length = std::min<int32_t>(deluge::automation::distance_to_next_node(
+			                               *tempo, pos, deluge::automation::loop_length_of(*tempo), false),
 			                           arrangerMaxLength());
 		}
 	}
@@ -6128,15 +6127,9 @@ int32_t Song::getPosAtWhichPlaybackWillCut(ModelStackWithTimelineCounter const* 
 	return 2147483647;
 }
 
-void Song::getActiveModControllable(ModelStackWithTimelineCounter* modelStack) {
-	if (persistentView.affectEntire) {
-		modelStack->setTimelineCounter(this);
-		modelStack->addOtherTwoThingsButNoNoteRow(&live.master_channel, &paramManager);
-	}
-	else {
-		modelStack->setTimelineCounter(nullptr);
-		modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::LaneOwner{}, nullptr);
-	}
+ActiveModOwner Song::getActiveModOwner() {
+	return persistentView.affectEntire ? ActiveModOwner{.timeline = this, .owner = &live.master_channel}
+	                                   : ActiveModOwner{};
 }
 
 void Song::expectEvent() {

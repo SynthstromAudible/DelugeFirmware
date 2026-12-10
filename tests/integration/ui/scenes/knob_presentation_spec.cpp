@@ -9,13 +9,14 @@
 #include "base/notify/notice_queue.h"
 #include "board_controls.hpp"
 #include "gui/ui/shell_host/host_ports.h"
+#include "support/lane_stacks.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
 
-#include "gui/views/knob_focus_from_stack.h"
+#include "gui/views/knob_focus_from_owner.h"
 
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profiles/deluge.h"
@@ -107,10 +108,8 @@ struct Recording final : KnobPresentation {
 
 /// @brief The knobs' focus on @p clip's sound, as legacy's view resolves it.
 bind::KnobFocus focus_of(Song& song, InstrumentClip* clip) {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, &song)->addTimelineCounter(clip);
-	clip->getActiveModControllable(stack);
-	return deluge::gui::knobFocusFromStack(song, *reinterpret_cast<ModelStackWithThreeMainThings*>(memory));
+	const ActiveModOwner active = clip->getActiveModOwner();
+	return deluge::gui::knobFocusFrom(song, active.timeline, active.owner);
 }
 
 /// @brief A synth song with the knobs on its clip, a recording presentation and a cleared notice queue.
@@ -158,7 +157,7 @@ struct Rig {
 	/// @return False when the sound has no such param.
 	bool set_value(int32_t id, int32_t value) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithAutoParam* at = deluge::bridge::paramStackAt(*f.song, patched(id), memory);
+		ModelStackWithAutoParam* at = deluge::test::param_stack_at(*f.song, patched(id), memory);
 		if (at == nullptr) {
 			return false;
 		}

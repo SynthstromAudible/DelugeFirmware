@@ -962,7 +962,7 @@ and a NEON register cannot do that in one instruction. The four bands (8 KB each
 the 32 KB data cache with the voice's own state.
 
 **Placement and build.** The saw-band set is 90,156 bytes of storage written once by `build_saw_bands()`. In the
-device's on-chip SRAM the `float_voice` image does not link (`.sdram_init_pack` overlaps `.rtt_cached_reserve`); the
+device's on-chip SRAM the `float_voice` image does not link (its SRAM image would overrun `.rtt_cached_reserve`); the
 storage is `PLACE_SDRAM_BSS`, in SDRAM, where it is all-zero at boot as the section requires. With it there the image's
 SRAM heap starts at 0x20283fe0 against 0x20276590 for the `float_filters` image from the same tree (56 KB more for the
 list), 422 KB of heap left. The one build takes 71.7 million cycles on the device with cold caches, about 0.18 s at the

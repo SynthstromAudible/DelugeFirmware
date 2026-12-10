@@ -24,6 +24,7 @@
 #include "project/param_address.h"
 #include "storage/storage_manager.h"
 
+#include "support/lane_stacks.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -46,7 +47,7 @@ std::optional<int32_t> lpf_of(Song& song, Clip& clip, Drum& drum) {
 	                                            .id = kLpf,
 	                                            .clip_id = clip.id()};
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
+	ModelStackWithAutoParam* stack = deluge::test::param_stack_at(song, address, memory);
 	return stack != nullptr ? std::optional{deluge::players::shownValue(*stack)} : std::nullopt;
 }
 

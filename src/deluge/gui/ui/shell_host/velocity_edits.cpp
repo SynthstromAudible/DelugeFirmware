@@ -32,6 +32,7 @@
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/row_target.h"
 #include "model/song/note_spelling.h"
 #include "model/song/song.h"
 #include "modulation/automation/record_events.h"
@@ -79,13 +80,15 @@ void for_each_note(::NoteRow& row, const project::NoteSpan& notes, Each&& each) 
 	}
 }
 
-/// @brief The row @p notes is on, its stack in @p memory; null when the song holds no such row.
-ModelStackWithNoteRow* row_stack(void* memory, const project::NoteRowAddress& row) {
-	if (currentSong == nullptr) {
-		return nullptr;
-	}
-	ModelStackWithNoteRow* stack = bridge::row_stack_at(memory, *currentSong, row);
-	return stack != nullptr && stack->getNoteRowAllowNull() != nullptr ? stack : nullptr;
+/// @brief The row @p row names; none when the song holds no such row.
+std::optional<bridge::RowTarget> row_of(const project::NoteRowAddress& row) {
+	return currentSong != nullptr ? bridge::row_target(*currentSong, row) : std::nullopt;
+}
+
+/// @brief @p row's loop length: its own where it loops on its own, else its clip's.
+int32_t loop_length(const bridge::RowTarget& row) {
+	const int32_t own = row.row->loopLengthIfIndependent();
+	return own != 0 ? own : row.clip->loopLength();
 }
 
 /// @brief @p entries applied as one `SetNoteVelocities` in the hold's open `NOTE_EDIT` step.
@@ -142,9 +145,8 @@ void for_each_row_reaching(::InstrumentClip& clip, uint32_t pos, Each&& each) {
 			continue;
 		}
 		const std::optional<project::NoteRowAddress> address = bridge::address_of(clip, row);
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithNoteRow* stack = address ? row_stack(memory, *address) : nullptr;
-		if (stack != nullptr && static_cast<int64_t>(pos) < stack->getLoopLength()) {
+		const std::optional<bridge::RowTarget> target = address ? row_of(*address) : std::nullopt;
+		if (target && static_cast<int64_t>(pos) < loop_length(*target)) {
 			each(row, *address);
 		}
 	}
@@ -155,20 +157,19 @@ public:
 	[[nodiscard]] bind::VelocityRow row_squares(project::RowAddress address) const override {
 		bind::VelocityRow out{};
 		const auto* named = std::get_if<project::NoteRowAddress>(&address);
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithNoteRow* stack = named != nullptr ? row_stack(memory, *named) : nullptr;
+		const std::optional<bridge::RowTarget> target = named != nullptr ? row_of(*named) : std::nullopt;
 		::InstrumentClip* clip = instrument_clip(std::visit([](const auto& r) { return r.clip; }, address));
-		const int32_t length = stack != nullptr ? stack->getLoopLength() : clip != nullptr ? clip->loopLength() : 0;
+		const int32_t length = target ? loop_length(*target) : clip != nullptr ? clip->loopLength() : 0;
 		for (int32_t x = 0; x < kDisplayWidth; ++x) {
 			const int32_t start = instrumentClipView.getPosFromSquare(x);
 			out.past_end[x] = start >= length || !instrumentClipView.isSquareDefined(x);
 			out.squares[x].start = static_cast<uint32_t>(std::max<int32_t>(start, 0));
 			out.squares[x].width = static_cast<uint32_t>(square_width(x, length));
 		}
-		if (stack == nullptr) {
+		if (!target) {
 			return out;
 		}
-		::NoteRow& row = *stack->getNoteRow();
+		::NoteRow& row = *target->row;
 		SquareInfo info[kDisplayWidth];
 		row.getRowSquareInfo(length, info);
 		for (int32_t x = 0; x < kDisplayWidth; ++x) {
@@ -274,13 +275,12 @@ public:
 			::NoteRow& row = clip->noteRows[i];
 			const std::optional<project::NoteRowAddress> named =
 			    row.notes.empty() ? std::nullopt : bridge::address_of(*clip, row);
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithNoteRow* stack = named ? row_stack(memory, *named) : nullptr;
-			if (stack == nullptr) {
+			const std::optional<bridge::RowTarget> target = named ? row_of(*named) : std::nullopt;
+			if (!target) {
 				continue;
 			}
 			SquareInfo info[kDisplayWidth];
-			row.getRowSquareInfo(stack->getLoopLength(), info);
+			row.getRowSquareInfo(loop_length(*target), info);
 			// The clip view's colour for the row: a kit's by its index, a melodic row's by its pitch.
 			const int32_t hue_index = (kit ? i : row.y()) + clip->colourOffset() + row.getColourOffset(clip);
 			for (int32_t x = 0; x < kDisplayWidth; ++x) {
@@ -303,14 +303,12 @@ public:
 class HostVelocityEdits final : public bind::VelocityEdits {
 public:
 	bool set(project::NoteSpan note, uint8_t velocity) override {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithNoteRow* stack = row_stack(memory, note.row);
-		if (stack == nullptr) {
+		const std::optional<bridge::RowTarget> target = row_of(note.row);
+		if (!target) {
 			return false;
 		}
 		std::vector<edits::SetNoteVelocities::Entry> entries;
-		for_each_note(*stack->getNoteRow(), note,
-		              [&](Note& n) { entries.push_back({.pos = n.pos, .velocity = velocity}); });
+		for_each_note(*target->row, note, [&](Note& n) { entries.push_back({.pos = n.pos, .velocity = velocity}); });
 		const bool changed = apply_velocities(note.row, std::move(entries));
 		if (changed) {
 			show_velocity(velocity != 0 ? ShownVelocity{velocity} : std::nullopt, 0);
@@ -320,12 +318,11 @@ public:
 	}
 
 	std::optional<uint8_t> scale(project::NoteSpan square, uint8_t highest) override {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithNoteRow* stack = row_stack(memory, square.row);
-		if (stack == nullptr) {
+		const std::optional<bridge::RowTarget> target = row_of(square.row);
+		if (!target) {
 			return std::nullopt;
 		}
-		Scaled s = scaled(*stack->getNoteRow(), square, highest);
+		Scaled s = scaled(*target->row, square, highest);
 		const auto count = static_cast<uint32_t>(s.entries.size());
 		if (!apply_velocities(square.row, std::move(s.entries))) {
 			return std::nullopt;
@@ -345,14 +342,13 @@ public:
 		if (squares.empty()) {
 			return;
 		}
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithNoteRow* stack = row_stack(memory, squares.front().square.row);
-		if (stack == nullptr) {
+		const std::optional<bridge::RowTarget> target = row_of(squares.front().square.row);
+		if (!target) {
 			return;
 		}
 		std::vector<edits::SetNoteVelocities::Entry> entries;
 		for (const bind::ScaledSquare& square : squares) {
-			Scaled s = scaled(*stack->getNoteRow(), square.square, square.highest);
+			Scaled s = scaled(*target->row, square.square, square.highest);
 			entries.insert(entries.end(), s.entries.begin(), s.entries.end());
 		}
 		(void)apply_velocities(squares.front().square.row, std::move(entries));
@@ -421,8 +417,7 @@ public:
 	}
 
 	void clear_row(project::NoteRowAddress row) override {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		if (row_stack(memory, row) == nullptr) {
+		if (!row_of(row)) {
 			return;
 		}
 		edits::Context ctx{*currentSong, currentSong->project};
@@ -438,15 +433,14 @@ public:
 class HostNoteHolds final : public bind::NoteHolds {
 public:
 	void hold(const bind::HeldNotes& held) override {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithNoteRow* stack = row_stack(memory, held.notes.row);
-		if (stack == nullptr) {
+		const std::optional<bridge::RowTarget> target = row_of(held.notes.row);
+		if (!target) {
 			return;
 		}
 		(void)actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 		enterUIMode(UI_MODE_NOTES_PRESSED);
-		::NoteRow& row = *stack->getNoteRow();
-		auto* clip = static_cast<::InstrumentClip*>(stack->getTimelineCounter());
+		::NoteRow& row = *target->row;
+		::InstrumentClip* clip = target->clip;
 		if (clip->output->type == OutputType::KIT) {
 			instrumentClipView.setSelectedDrum(row.drum);
 		}
@@ -456,7 +450,10 @@ public:
 		Note* last = first;
 		for_each_note(row, held.notes, [&](Note& note) { last = &note; });
 		if (first != nullptr && last != nullptr) {
-			const int32_t distance = clip->getDistanceToNextNote(last, stack);
+			// The distance reads the clip's rows through the engine's note-row stack.
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			const int32_t distance =
+			    clip->getDistanceToNextNote(last, bridge::row_stack_of(memory, *currentSong, *clip, row));
 			view.setModRegion(first->pos,
 			                  std::max<uint32_t>(static_cast<uint32_t>(distance + last->pos - first->pos), held.width),
 			                  bridge::address_of(*clip, row));

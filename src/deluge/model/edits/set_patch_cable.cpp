@@ -5,9 +5,11 @@
 #include "model/project_bridge/param_stack.h"
 #include "model/snapshot/param_snapshot.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/patch/patch_cable.h"
 #include "processing/players/playing_value.h"
+#include "project/param_automation.h"
 #include "project/song.h"
 
 namespace deluge::edits {
@@ -17,18 +19,15 @@ Error SetPatchCable::apply(Context& ctx) {
 	if (!lane) {
 		return Error::UNSPECIFIED;
 	}
-	// The lane commands take an engine stack.
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* stack = deluge::bridge::stack_of(*lane, memory);
 	if (write_ == Write::SETUP) {
 		// The value alone, into the record and the engine's cursor: no undo step, no automation.
 		const int32_t oldValue = deluge::players::shownValue(*lane);
 		if (ctx.model.resolveParam(cable_) != nullptr) {
 			deluge::snapshot::ParamSnapshot::applyPatch(ctx.model, cable_, value_, 0, 0, std::nullopt);
-			stack->autoParam->projectScalarFromStore(*lane, oldValue, /*isPlaying=*/false);
+			deluge::automation::project_scalar_from_store(*lane, oldValue, /*isPlaying=*/false);
 		}
 		else {
-			stack->autoParam->setBase(*stack->doc(), value_);
+			deluge::project::set_base(*deluge::bridge::doc_of(*lane), value_);
 		}
 		deluge::modulation::postLaneCommand(*lane,
 		                                    {.kind = deluge::modulation::LaneCommand::Kind::BASE, .value = value_}, 0);

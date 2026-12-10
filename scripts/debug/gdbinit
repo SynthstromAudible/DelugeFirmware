@@ -11,17 +11,21 @@ set print sevenbit-strings off
 # --- OpenOCD (dbt debug) helpers. Not for the J-Link server: they call
 # --- procedures defined in scripts/debug/openocd/rza1l.cfg.
 
-# Load the RAM-linked image and leave the core at its entry point, ready to
-# `continue`. Same steps as tools/deluge_jlink.py: halt without pulling nRESET,
-# MMU/caches off, VBAR, DMA stopped, load, SVC mode with IRQ/FIQ masked.
-# `dbt gdb` sets $deluge_elf and $deluge_entry, which selects the AHB-AP load
-# (about 2.5x faster); otherwise this falls back to GDB's own `load`.
+# Load an SRAM-only image (the app-loader, the flash writers, bench-park) straight
+# to RAM, around the app-loader, and leave the core at its entry point, ready to
+# `continue`. The load is the config's deluge_load, over the AHB-AP (about 2.5x
+# faster than GDB's `load`). It refuses an ELF with SDRAM content (the firmware):
+# written this way it would land in SDRAM that nothing has configured, around
+# the app-loader's placement and cache maintenance. Load that through the
+# app-loader with tools/deluge_jlink.py.
+# GDB has no Python here to read the ELF, so it needs $deluge_elf and
+# $deluge_entry. `dbt gdb` sets both to the firmware's ELF, which this refuses;
+# for an SRAM-only image set them by hand:
+#   set $deluge_elf = "slot-writer.elf"
+#   set $deluge_entry = 0x20020000
 define deluge-load
-  if $_isvoid($deluge_elf)
-    monitor deluge_prepare
-    maintenance flush register-cache
-    load
-    set $cpsr = 0x1DF
+  if $_isvoid($deluge_elf) || $_isvoid($deluge_entry)
+    echo deluge-load: set $deluge_elf to the ELF's path and $deluge_entry to its entry point.\n
   else
     # The load runs inside one `monitor` command (about 20 s through a
     # GD32/STM32F103 DAPLink); without a longer timeout GDB drops the reply.
@@ -32,6 +36,7 @@ define deluge-load
   end
 end
 document deluge-load
-Halt-only reset, prepare the RZ/A1L and load the current ELF into RAM (OpenOCD only).
-Then `continue` to run it. RTT: tools/openocd_rtt.py <elf> in another terminal.
+Halt-only reset, prepare the RZ/A1L and load an SRAM-only ELF ($deluge_elf) into RAM
+(OpenOCD only); an ELF with SDRAM content is refused. Then `continue` to run it.
+RTT: tools/openocd_rtt.py <elf> in another terminal.
 end

@@ -20,6 +20,7 @@
 #include "model/fx/stutter_ui.h"
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
+#include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
@@ -43,7 +44,7 @@ void beginStutter(EffectsOwner owner, ParamManagerForTimeline& paramManager,
 	const int32_t paramValue = deluge::players::shownValue(*unpatchedParams, params::UNPATCHED_STUTTER_RATE);
 	const int32_t knobDiffBefore = stutter.lastQuantizedKnobDiff;
 	if (settings.quantized) {
-		const int32_t basePos = unpatchedParams->paramValueToKnobPos(paramValue, nullptr);
+		const int32_t basePos = params::knob_pos_for(unpatchedParams->kind, params::UNPATCHED_STUTTER_RATE, paramValue);
 		int32_t knobPos = basePos;
 		if (knobPos < -39) {
 			knobPos = -16; // 4ths

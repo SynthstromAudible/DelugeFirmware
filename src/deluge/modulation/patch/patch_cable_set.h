@@ -152,6 +152,9 @@ public:
 
 	/// @brief The depth of the cable @p modelStack names. With @p allowCreation (the caller writes it) a missing cable
 	/// is added through the mod matrix and recorded; otherwise a missing cable gives a null autoParam.
+	/// @brief The cable @p paramId (its source and destination) names; a missing cable is made only through
+	///        getAutoParamFromId, which records it.
+	[[nodiscard]] AutoParam* findAutoParam(int32_t paramId) override;
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = false) override;
 	static int32_t getParamId(deluge::synth::CableTarget destination, PatchSource s);
 
@@ -161,8 +164,6 @@ public:
 	/// @brief The summary's flags of the cable lane @p paramId: automated now, or neither automated nor interpolating.
 	void noteCableAutomation(ParamCollectionSummary& summary, int32_t paramId, bool automatedBefore, bool automatedNow);
 
-	int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) override;
-	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;
 	bool isSourcePatchedToDestinationDescriptorVolumeInspecific(PatchSource s, deluge::synth::CableTarget destination);
 	bool isAnySourcePatchedToParamVolumeInspecific(deluge::synth::CableTarget destination);
 	void grabVelocityToLevelFromMIDIInput(LearnedMIDI* midiInput);
@@ -206,8 +207,6 @@ public:
 	/// automation flags for the dropped indices.
 	/// @param count At most numPatchCables.
 	void truncateCables(uint8_t count);
-
-	bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) override { return true; };
 
 	static void dissectParamId(uint32_t paramId, deluge::synth::CableTarget* destination, PatchSource* s);
 

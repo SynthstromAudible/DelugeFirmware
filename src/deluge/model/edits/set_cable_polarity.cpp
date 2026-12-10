@@ -28,12 +28,10 @@ Error SetCablePolarity::apply(Context& ctx) {
 	if (index == 255) {
 		return Error::UNSPECIFIED;
 	}
-	ModMatrixHost matrix{**sound, *lane->manager};
+	ModMatrixHost matrix{**sound, *lane->engine_manager};
 	if (std::optional<CableEdit> edit =
 	        matrix.setPolarity(index, static_cast<deluge::synth::CablePolarity>(polarity_))) {
-		// The undo record is made from an engine stack.
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		recordCableEdit(bridge::owner_stack_of(*lane, memory), std::move(*edit));
+		recordCableEdit(*lane, std::move(*edit));
 	}
 	return Error::NONE;
 }

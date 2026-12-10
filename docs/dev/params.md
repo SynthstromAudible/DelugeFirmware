@@ -76,10 +76,10 @@ A param Edit (`SetParamValue`, `DeleteParamAutomation`, `PasteParamAutomation`, 
 `model/edits/`) is built from a `project::ParamAddress` alone, and finds its param below the Edit, through the bridge in
 `model/project_bridge/param_stack.h`, as its `SetParamValue::Resolve` says:
 
-- READ (`paramStackAt`): the param as it stands; an address that names nothing is refused.
-- WRITE (`paramStackForWrite`): as a gold knob writes it: what it turns is made (a cable, a MIDI CC or expression lane),
+- READ (`lane_at`): the param as it stands; an address that names nothing is refused.
+- WRITE (`lane_for_write`): as a gold knob writes it: what it turns is made (a cable, a MIDI CC or expression lane),
   the take is written while the arrangement records the clip, and the owner is marked edited.
-- EXACT (`paramStackExact`): exactly what the address names, never following a take; a lane is made, a cable is not.
+- EXACT (`lane_exact`): exactly what the address names, never following a take; a lane is made, a cable is not.
   A caller that already holds an engine stack for its own reads passes that stack's address
   (`edits::addressFor`) with EXACT, so the Edit reaches the lane the stack names.
 
@@ -93,11 +93,11 @@ an engine stack; edit_undo_redo checks over the corpus that the exact lookup of 
 stack named.
 
 Undo records the address. `ConsequenceParamChange` holds the lane's address and the state not in it, and reverts by
-swapping that state with the lane `paramStackExact` finds; an Action keeps one record per address. A cable topology
+swapping that state with the lane `lane_exact` finds; an Action keeps one record per address. A cable topology
 edit's record (`ConsequenceInstrumentDelta`) holds its sound's address and reverts through the sound
-`soundStackExact` finds. No Edit and no undo record holds an engine stack; the bridge builds one where the engine needs
-it. What still takes a stack is the engine's own record sites (`Action::recordParamChange*`, which take the address from
-it) and the reads beside an edit, both for the model stack's retirement to move.
+`soundStackExact` finds. No Edit and no undo record holds an engine stack. The record sites take the lane
+(`Action::recordParamChangeIfNotAlreadySnapshotted`, `ActionLogger::recordUnautomatedParamChange`) and name it by its
+address; what still builds a stack beside an edit is listed under "Lane work off stacks" below.
 
 ## Base and played value
 
@@ -415,13 +415,60 @@ beside them), and a bend range's clip or row. A sound's reactions find the param
 made or gone after its bind at the next walk (`followExpression`), its sets and values kept. Host builds check every
 block that each bound player's owner key names its owner as it is now (`RS-PLAYER-BINDINGS owners=`).
 
-Still manager-bound until P5-4a2c3b and P5-4a2c3c:
+Still manager-bound until P5-4a2c3c (the interaction tier's lane work went off stacks in P5-4a2c3b1, below):
 
 - binding: `playBlock`'s walk, the held-set lookups, the owners' bind routines, `soundSourcesOf`;
 - ModelStacks: `processCurrentPos`, `reactToValueChange`'s stack, the UI handles (`SoundTarget`, the sound menu's
   stack params);
 - structure reads and the interaction sites that hold only a collection or manager (the delay and stutter reactions,
   projection, the staged repeat, the working copies' marks).
+
+## Lane work off stacks (P5-4a2c3b1)
+
+The interaction tier reaches a lane by its address and works on it through a `bridge::LaneTarget`, never a ModelStack.
+The resolver (`bridge::lane_at`, `lane_for_write`, `lane_exact`, `lane_exact_found`, `lane_following_take`,
+`owner_lane_at`, `cable_lane_at`, `knobLaneAt`) walks from the owner to its set holder, then summary, collection and
+`AutoParam`, and builds no stack (host: `resolverStackBuilds` and `targetStackBuilds` stay at zero over the corpus).
+`bridge::doc_at` and `automated_at` read a lane's model lane by address; an instrument's input CC names its lane by
+the owner's key (`MelodicInstrument::learnedLaneFor`, a MIDI output's override adding its CC lanes); the gold knobs'
+owner is `knobLaneAt(song, focus)`, and a view points the knobs through `TimelineCounter::getActiveModOwner`.
+
+A lane's operations are free functions over a `LaneTarget` (`modulation/automation/lane_ops.h`): setting a value or a
+region, deleting, copying, pasting, trimming, swapping state, stealing nodes, reading the value at a position and the
+distance to the next node, with a lane's loop length from its row or timeline (`loop_length_of`). The `AutoParam`
+members are one-line forwarders to them until a2c3c. Undo records name a lane by its `LaneTarget`
+(`Action::recordParamChangeIfNotAlreadySnapshotted`, `ActionLogger::recordUnautomatedParamChange`,
+`edits::recordCableEdit`); `Consequence::revert` keeps its stack until the new undo. The Edits (`SetParamValue`,
+`SetPatchCable`, `PasteParamAutomation`, `DeleteParamAutomation`, `SetCablePolarity`) work on the lane the resolver
+gives.
+
+A param's per-kind behaviour comes from the param tables keyed by `(params::Kind, id)`
+(`modulation/params/param_behaviour.h`): `knob_pos_for` / `value_for_knob`, `indicates_middle`,
+`records_unautomated_change`, `interpolates_with_float`, `may_interpolate`. The table does not cover four cases, which
+are explicit: a patch cable's depth (the CableDepth mapping, a middle detent), an expression lane (Unipolar except the
+mono pitch bend, never interpolating), a MIDI CC lane (Standard, interpolating), and the stutter rate's middle detent,
+which follows its owner's stutter (`detent_follows_stutter`, asked through `model::stutterRateIndicatesMiddle`).
+
+`LaneTarget::engine_manager` is read only where the engine's manager work is not off it yet (a set's unplayed reaction,
+lane publication, the delay type, the mod matrix's cable work, an instrument delta's revert, `param_set`); the
+`lane-target-engine-manager` layer rule holds that list, and its count only falls.
+
+What still builds a stack on the interaction tier, counted per file by `interaction-model-stacks` (1704 in 159 files,
+from 1876 in 169), and what removes it:
+
+- clip-wide edits (clear, shift, multiply, length, the session and track edits, the working copies' fan-out, MIDI
+  learn's expression clear) and the render's binding in note rows and clips (`processCurrentPos`, `playBlock`'s walk,
+  the bind routines): a2c3c;
+- patching and sound setup (an instrument's note input and audition into its voices, the sound flags, the loaders, the
+  slicer and folder import, the settings bridge): a2c3c;
+- note-row stacks (note editing, note input from MIDI and MIDI follow's notes): the `note-row-stacks` ratchet;
+- `Consequence::revert` and the undo records' address helpers: the new undo;
+- the mod matrix's cable work (`edits::EditCable`): a2c3b2;
+- the automation view's lane stacks (`getModelStackWithParamForClip` and the `getModelStackWithParam` family it calls,
+  the automation editor's layouts, performance view's song params): a2c3c, which takes the family P5-4a2c3b1's spec
+  named (its Goal 2);
+- the `AutoParam` member forwarders and the resolver's own counted builds (making a take or a cable, the stutter's
+  owner, grabbing a region's values): a2c3c.
 
 ## The descriptor
 
@@ -436,8 +483,9 @@ Each row is a `plugin::ParamInfo` (`src/plugin/types/param.h`):
 | `mapping` | its `MappingKind`: how its word becomes host positions |
 | `flags` | `ParamFlags`: CENTRED, MIDDLE_DETENT, NO_UNDO, FLOAT_INTERPOLATION, SMOOTHED, SMOOTHED_USER_ONLY |
 
-The runtime's predicates (`isParamBipolar`, `shouldParamIndicateMiddleValue`, `doesParamIdAllowAutomation`,
-`shouldRecordUnautomatedParamChange`, `shouldInterpolateWithFloat`, `paramNeedsLPF`) read the flags. One meaning
+The runtime's predicates (`isParamBipolar`, `doesParamIdAllowAutomation`, `paramNeedsLPF`, and
+`modulation/params/param_behaviour.h`'s `indicates_middle`, `records_unautomated_change`, `interpolates_with_float`)
+read the flags. One meaning
 depends on state and stays a hook: the stutter rate's middle detent (`stutterRateIndicatesMiddle`), which a quantized
 stutter doesn't show.
 

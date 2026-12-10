@@ -353,7 +353,7 @@ public:
 	void incrementPos(ModelStackWithTimelineCounter* modelStack, int32_t numTicks) override;
 
 	// ----- TimelineCounter implementation -------
-	void getActiveModControllable(ModelStackWithTimelineCounter* modelStack) override;
+	[[nodiscard]] ActiveModOwner getActiveModOwner() override;
 
 	bool renderSidebar(uint32_t whichRows = 0, RGB image[][kDisplayWidth + kSideBarWidth] = nullptr,
 	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth] = nullptr) override {

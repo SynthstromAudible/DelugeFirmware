@@ -4,8 +4,8 @@
 ///
 /// A lane is written by its address exactly (`SetParamValue::Resolve::EXACT`, never the take the arrangement records
 /// into), a cable its sound does not hold yet made first through the mod matrix. A knob position (the display position
-/// less 64; not fixed point) becomes the lane's stored word (Q31, Q30 for a cable's depth) here, through the param
-/// collection's knob mapping. The region writes join the open note-edit step, so a gesture's writes undo together; a
+/// less 64; not fixed point) becomes the lane's stored word (Q31, Q30 for a cable's depth) here, through the param's
+/// knob mapping. The region writes join the open note-edit step, so a gesture's writes undo together; a
 /// paste, a clear and a clear of every lane each open their own. The two-pad line keys its values through the FPU
 /// (`float`), and the view's columns divide only there.
 
@@ -39,7 +39,8 @@
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
-#include "modulation/params/param_collection.h"
+#include "modulation/automation/lane_ops.h"
+#include "modulation/params/param_behaviour.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "processing/players/playing_value.h"
@@ -114,17 +115,16 @@ void mark_edited(const ParamAddress& address) {
 	}
 }
 
-/// One lane, its engine stack and its address, for the writes of one gesture.
+/// One lane and its address, for the writes of one gesture.
 class LaneWriter {
 public:
-	LaneWriter(const ParamAddress& address, const bridge::LaneTarget& lane)
-	    : address_(address), lane_(lane), stack_(bridge::stack_of(lane, memory_)) {}
+	LaneWriter(const ParamAddress& address, const bridge::LaneTarget& lane) : address_(address), lane_(lane) {}
 	LaneWriter(const LaneWriter&) = delete;
 	LaneWriter& operator=(const LaneWriter&) = delete;
 
 	/// The lane's stored word for knob position @p knob.
 	[[nodiscard]] int32_t value_of_knob(int32_t knob) const {
-		return lane_.collection->knobPosToParamValue(knob, stack_);
+		return deluge::modulation::params::value_for_knob(lane_.kind, lane_.param_id, knob);
 	}
 
 	/// The effective length the lane spans.
@@ -135,10 +135,10 @@ public:
 	void write_pinned(bind::LaneRegion region, int32_t value, Interpolation interpolation) {
 		const Interpolation pins{.ramp_in = node_ramps(region.pos, true), .ramp_out = node_ramps(region.pos, false)};
 		if (const int32_t left = region.pos - kParamNodeWidth; left >= 0) {
-			write({.pos = left, .length = kParamNodeWidth}, players::valuePossiblyAtPos(*stack_, left), pins);
+			write({.pos = left, .length = kParamNodeWidth}, players::valuePossiblyAtPos(lane_, left), pins);
 		}
 		if (const int32_t right = region.pos + kParamNodeWidth; right < length()) {
-			write({.pos = right, .length = kParamNodeWidth}, players::valuePossiblyAtPos(*stack_, right), pins);
+			write({.pos = right, .length = kParamNodeWidth}, players::valuePossiblyAtPos(lane_, right), pins);
 		}
 		write(region, value, interpolation);
 	}
@@ -175,8 +175,6 @@ private:
 
 	ParamAddress address_;
 	bridge::LaneTarget lane_;
-	alignas(::ModelStackWithAutoParam) char memory_[MODEL_STACK_MAX_SIZE]{};
-	::ModelStackWithAutoParam* stack_;
 };
 
 /// The column of @p columns starting at or holding @p pos, among the grid's columns; none past them. A column a
@@ -332,11 +330,10 @@ public:
 			return false;
 		}
 		if (const std::optional<bridge::LaneTarget> lane = lane_as_is(lane_address(address))) {
-			alignas(::ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			::ModelStackWithAutoParam* const stack = bridge::stack_of(*lane, memory);
 			// A cable's depth is kept as Q30 and copied as Q31, which its paste halves again; the param's descriptor
 			// decides, so an expression lane (which a MIDI clip keeps where a sound keeps its cables) copies as it is.
-			lane->auto_param->copy(start, end, &copied_, is_cable_lane(address), stack);
+			deluge::automation::copy(*lane, start, end, &copied_, is_cable_lane(address),
+			                         deluge::automation::loop_length_of(*lane));
 			if (copied_.nodes != nullptr) {
 				popup(l10n::String::STRING_FOR_AUTOMATION_COPIED);
 				return true;

@@ -160,6 +160,12 @@ class Program(unittest.TestCase):
         self.assertEqual(cs.enable_trace_pins(bus), 0x00900000)
         self.assertEqual(bus.writes[0], (cs.ICEREG_LOCKACCESS, cs.LAR_KEY))
 
+    def test_disabling_the_trace_pins_unlocks_then_clears_only_the_mux_bit(self):
+        bus = FakeBus()
+        bus.mem[cs.ICEREG_JTTRCSEL] = 0x00900000
+        self.assertEqual(cs.disable_trace_pins(bus), 0x00800000)
+        self.assertEqual(bus.writes[0], (cs.ICEREG_LOCKACCESS, cs.LAR_KEY))
+
 
 if __name__ == "__main__":
     unittest.main()

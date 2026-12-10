@@ -149,8 +149,7 @@ public:
 		if (currentSong == nullptr) {
 			return list;
 		}
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		PatchCableSet* set = deluge::bridge::cableSetAt(*currentSong, owner, memory);
+		PatchCableSet* set = deluge::bridge::cableSetAt(*currentSong, owner);
 		if (set == nullptr) {
 			return list;
 		}

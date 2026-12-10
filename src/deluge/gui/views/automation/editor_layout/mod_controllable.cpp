@@ -29,10 +29,12 @@
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "modulation/params/param_behaviour.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/players/playing_value.h"
@@ -54,9 +56,8 @@ namespace {
 
 /// @brief The gold knobs' owner's effects, or nullopt.
 std::optional<deluge::model::EffectsOwner> knobOwner() {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithThreeMainThings* stack = view.knobOwnerStack(memory);
-	return stack != nullptr ? deluge::model::effects_owner_of(stack->owner) : std::nullopt;
+	const std::optional<deluge::bridge::LaneTarget> lane = view.knobOwnerLane();
+	return lane ? deluge::model::effects_owner_of(lane->owner) : std::nullopt;
 }
 
 /// The editor's window over its timeline, as the lane edits take it.
@@ -792,7 +793,7 @@ int32_t AutomationEditorLayoutModControllable::getAutomationParameterKnobPos(Mod
 	// exist yet reads zero
 	int32_t currentValue =
 	    modelStack->autoParam != nullptr ? deluge::players::valuePossiblyAtPos(*modelStack, squareStart) : 0;
-	int32_t knobPos = modelStack->paramCollection->paramValueToKnobPos(currentValue, modelStack);
+	int32_t knobPos = deluge::modulation::params::knob_pos_for(modelStack->kind, modelStack->paramId, currentValue);
 
 	return knobPos;
 }

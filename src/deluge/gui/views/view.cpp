@@ -17,6 +17,8 @@
 
 #include "gui/views/view.h"
 #include "model/edits/param_address_for.h"
+#include "model/fx/song_stutter.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
 
 #include "board_controls.hpp"
@@ -39,7 +41,7 @@
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/knob_focus_from_stack.h"
+#include "gui/views/knob_focus_from_owner.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
@@ -80,6 +82,7 @@
 #include "model/timeline_counter.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_set.h"
 #include "playback/mode/arrangement.h"
@@ -798,8 +801,13 @@ void View::potentiallyMakeItHarderToTurnKnob(int32_t whichModEncoder, ModelStack
 		newKnobPos = view.convertPatchCableKnobPosToIndicatorLevel(newKnobPos + kKnobPosOffset) - kKnobPosOffset;
 	}
 
-	bool shouldParamIndicateMiddleValue =
-	    modelStackWithParam->paramCollection->shouldParamIndicateMiddleValue(modelStackWithParam);
+	// The stutter rate's detent follows its owner's stutter; every other param's is its table row's.
+	const bool shouldParamIndicateMiddleValue =
+	    params::detent_follows_stutter(kind, modelStackWithParam->paramId)
+	        ? deluge::model::stutterRateIndicatesMiddle(
+	              deluge::model::effects_owner_of(modelStackWithParam->owner)->effects().stutter,
+	              isUIModeActive(UI_MODE_STUTTERING))
+	        : params::indicates_middle(kind, modelStackWithParam->paramId);
 
 	if (newKnobPos == 0 && shouldParamIndicateMiddleValue) {
 		bool isBipolar = deluge::modulation::params::isParamBipolar(kind, modelStackWithParam->paramId);
@@ -860,10 +868,9 @@ void View::adoptModEncoderValuePopup(params::Kind kind, int32_t paramID, int32_t
 
 void View::displayModEncoderValuePopup(params::Kind kind, int32_t paramID, int32_t newKnobPos, PatchSource source1,
                                        PatchSource source2) {
-	alignas(ModelStackWithAutoParam) char knobsMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithThreeMainThings* knobs = knobOwnerStack(knobsMemory);
+	const std::optional<deluge::bridge::LaneTarget> knobs = knobOwnerLane();
 	const std::optional<deluge::model::EffectsOwner> knobEffects =
-	    knobs != nullptr ? deluge::model::effects_owner_of(knobs->owner) : std::nullopt;
+	    knobs ? deluge::model::effects_owner_of(knobs->owner) : std::nullopt;
 	const deluge::model::EffectsOwner* knobOwner = knobEffects ? &*knobEffects : nullptr;
 
 	auto& [last_param_kind, last_param_id, last_display_value, last_source1, last_source2, display_owner_kind,
@@ -880,8 +887,8 @@ void View::displayModEncoderValuePopup(params::Kind kind, int32_t paramID, int32
 		// In session / arranger view the mod encoders can target a different clip from the last one opened, and
 		// that last-opened clip can have been deleted: a MIDI param is named from the knobs' own clip.
 		Output* output = nullptr;
-		if (knobsOnClipContext() && knobs != nullptr && knobs->getTimelineCounterAllowNull() != nullptr) {
-			output = static_cast<Clip*>(knobs->getTimelineCounter())->output;
+		if (knobsOnClipContext() && knobs && knobs->timeline != nullptr) {
+			output = static_cast<Clip*>(knobs->timeline)->output;
 		}
 
 		if (kind == params::Kind::PatchCable) {
@@ -1297,19 +1304,28 @@ void View::handleParamAutomationNotice() {
 	}
 }
 
+void View::sendMidiFollowFeedback(const deluge::bridge::LaneTarget& lane, int32_t knobPos) {
+	sendMidiFollowFeedbackFor(lane.auto_param != nullptr ? lane.collection : nullptr, lane.param_id, knobPos, false);
+}
+
 void View::sendMidiFollowFeedback(ModelStackWithAutoParam* modelStackWithParam, int32_t knobPos, bool isAutomation) {
+	const bool held = modelStackWithParam != nullptr && modelStackWithParam->autoParam != nullptr;
+	sendMidiFollowFeedbackFor(held ? modelStackWithParam->paramCollection : nullptr,
+	                          held ? modelStackWithParam->paramId : 0, knobPos, isAutomation);
+}
+
+void View::sendMidiFollowFeedbackFor(ParamCollection* collection, int32_t paramId, int32_t knobPos, bool isAutomation) {
 	if (midiFollow.isFeedbackEnabled()) {
 		// check if we're dealing with a clip context param (don't send feedback for song params)
 		if (knobsOnClipContext()) {
-			if (modelStackWithParam && modelStackWithParam->autoParam) {
+			if (collection != nullptr) {
 				// in a global effectable's context only its own params are followed, elsewhere a sound's
-				params::Kind kind = modelStackWithParam->paramCollection->getParamKind();
+				params::Kind kind = collection->getParamKind();
 				const deluge::bridge::OwnerPlugin owner = midiFollow.isGlobalEffectableContext()
 				                                              ? deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE
 				                                              : deluge::bridge::OwnerPlugin::INSTRUMENT;
 				std::optional<deluge::project::ParamTarget> target =
-				    kind == params::Kind::None ? std::nullopt
-				                               : deluge::bridge::targetOf(owner, kind, modelStackWithParam->paramId);
+				    kind == params::Kind::None ? std::nullopt : deluge::bridge::targetOf(owner, kind, paramId);
 				std::optional<uint8_t> ccNumber = target ? midiFollow.ccOf(owner, *target) : std::nullopt;
 				if (ccNumber) {
 					midiFollow.sendCCForMidiFollowFeedback(*ccNumber, knobPos);
@@ -1466,19 +1482,9 @@ void View::renderVUMeter(int32_t maxYDisplay, int32_t xDisplay, RGB thisImage[][
 }
 
 void View::setActiveModControllableTimelineCounter(TimelineCounter* timelineCounter, bool shouldSendMidiFeedback) {
-	// The target's own stack, read once for the focus: a take the arrangement records is named by its session clip.
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* modelStack =
-	    setupModelStackWithSong(memory, currentSong)->addTimelineCounter(timelineCounter);
-
-	if (timelineCounter) {
-		timelineCounter->getActiveModControllable(modelStack);
-	}
-
-	else {
-		modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::LaneOwner{}, nullptr);
-	}
-	setKnobFocusFrom(reinterpret_cast<ModelStackWithThreeMainThings*>(modelStack));
+	// The target's owner, read once for the focus: a take the arrangement records is named by its session clip.
+	const ActiveModOwner active = timelineCounter != nullptr ? timelineCounter->getActiveModOwner() : ActiveModOwner{};
+	setKnobFocusFrom(active.timeline, active.owner);
 
 	setModLedStates();
 	setKnobIndicatorLevels();
@@ -1496,12 +1502,9 @@ void View::setActiveModControllableTimelineCounter(TimelineCounter* timelineCoun
 	}
 }
 
-void View::setActiveModControllableWithoutTimelineCounter(deluge::model::LaneOwner owner, ParamManager* paramManager) {
+void View::setActiveModControllableWithoutTimelineCounter(deluge::model::LaneOwner owner) {
 
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	setKnobFocusFrom(setupModelStackWithSong(memory, currentSong)
-	                     ->addTimelineCounter(nullptr)
-	                     ->addOtherTwoThingsButNoNoteRow(owner, paramManager));
+	setKnobFocusFrom(nullptr, owner);
 
 	setModLedStates();
 	setKnobIndicatorLevels();
@@ -1524,17 +1527,16 @@ void View::releaseActiveModControllable() {
 	knobOwner_.store(std::nullopt);
 }
 
-void View::setKnobFocusFrom(const ModelStackWithThreeMainThings* stack) {
-	knobFocus_.owner = currentSong != nullptr && stack != nullptr
-	                       ? deluge::gui::knobFocusFromStack(*currentSong, *stack).owner
-	                       : deluge::ui::controls::KnobFocus{}.owner;
+void View::setKnobFocusFrom(TimelineCounter* timeline, deluge::model::LaneOwner owner) {
+	knobFocus_.owner = currentSong != nullptr ? deluge::gui::knobFocusFrom(*currentSong, timeline, owner).owner
+	                                          : deluge::ui::controls::KnobFocus{}.owner;
 	knobSong_ = currentSong;
 	if (compSong_ != currentSong) {
 		knobFocus_.comp = {};
 		compSong_ = currentSong;
 	}
-	knobsOnClipContext_ = stack != nullptr && !deluge::model::is_none(stack->owner) && stack->timelineCounterIsSet()
-	                      && stack->getTimelineCounter() != currentSong;
+	knobsOnClipContext_ =
+	    !deluge::model::is_none(owner) && timeline != nullptr && timeline != static_cast<TimelineCounter*>(currentSong);
 	refreshKnobOwner();
 }
 
@@ -1554,21 +1556,19 @@ bool View::knobsOnCurrentSong() const {
 	return currentSong != nullptr && knobSong_ == currentSong;
 }
 
-ModelStackWithThreeMainThings* View::knobOwnerStack(void* memory) const {
-	return knobsOnCurrentSong() ? deluge::bridge::knobOwnerStackAt(*currentSong, knobFocus_, memory) : nullptr;
+std::optional<deluge::bridge::LaneTarget> View::knobOwnerLane() const {
+	return knobsOnCurrentSong() ? deluge::bridge::knobLaneAt(*currentSong, knobFocus_) : std::nullopt;
 }
 
 TimelineCounter* View::knobTimelineCounter() const {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithThreeMainThings* stack = knobOwnerStack(memory);
-	return stack != nullptr ? stack->getTimelineCounterAllowNull() : nullptr;
+	const std::optional<deluge::bridge::LaneTarget> lane = knobOwnerLane();
+	return lane ? lane->timeline : nullptr;
 }
 
 void View::refreshKnobOwner() {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithThreeMainThings* stack = knobOwnerStack(memory);
+	const std::optional<deluge::bridge::LaneTarget> lane = knobOwnerLane();
 	const std::optional<deluge::project::ParamAddress> owner =
-	    stack != nullptr ? deluge::edits::ownerAddressFor(*stack) : std::nullopt;
+	    lane ? deluge::edits::ownerAddressFor(*lane) : std::nullopt;
 	knobOwner_.store(owner ? std::optional{deluge::project::OwnerKey::of(*owner)} : std::nullopt);
 }
 

@@ -33,6 +33,7 @@
 
 #include <variant>
 
+#include "support/lane_stacks.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -171,7 +172,7 @@ describe lane_target("a lane target", ${
 		});
 	});
 	context("resolved by address", _ {
-		it("names what paramStackAt names, for a synth's param in its clip", _ {
+		it("names what param_stack_at names, for a synth's param in its clip", _ {
 			spec::SongFixture f = spec::make_synth_song();
 			spec::make_current(f.song);
 			const project::ParamAddress address = bridge::addressOf(
@@ -182,7 +183,7 @@ describe lane_target("a lane target", ${
 			const std::optional<bridge::LaneTarget> lane = bridge::lane_at(*f.song, address);
 			expect(lane.has_value()).to_be_true();
 			if (lane) {
-				ModelStackWithAutoParam* original = bridge::paramStackAt(*f.song, address, a);
+				ModelStackWithAutoParam* original = deluge::test::param_stack_at(*f.song, address, a);
 				expect(std::holds_alternative<Sound*>(lane->owner)).to_be_true();
 				expect(std::get<Sound*>(lane->owner)).to_equal(std::get<Sound*>(original->owner));
 				expect(same_stack(*original, *bridge::stack_of(*lane, b))).to_be_true();
@@ -217,7 +218,7 @@ describe lane_target("a lane target", ${
 			if (lane) {
 				expect(lane->note_row).not_().to_be_null();
 				expect(std::get<Sound*>(lane->owner)).to_equal(static_cast<Sound*>(drum));
-				expect(same_stack(*bridge::paramStackExact(*f.song, address, a), *bridge::stack_of(*lane, b)))
+				expect(same_stack(*deluge::test::param_stack_exact(*f.song, address, a), *bridge::stack_of(*lane, b)))
 				    .to_be_true();
 			}
 			spec::make_current(nullptr);
@@ -317,7 +318,7 @@ describe lane_target("a lane target", ${
 				alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 				const project::ParamAddress address = bridge::addressOf(
 				    project::OwnerId::drum(*drum->id()), params::Kind::Patched, params::LOCAL_LPF_FREQ, f.clip->id());
-				ModelStackWithAutoParam* stack = bridge::paramStackExact(*f.song, address, memory);
+				ModelStackWithAutoParam* stack = deluge::test::param_stack_exact(*f.song, address, memory);
 				expect(stack).not_().to_be_null();
 				if (stack != nullptr) {
 					expect(stack->doc()).not_().to_be_null();

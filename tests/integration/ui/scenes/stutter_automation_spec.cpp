@@ -9,6 +9,7 @@
 #include "model/fx/stutter_gesture.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
@@ -38,7 +39,9 @@ int32_t stutter_rate(spec::SongFixture& f) {
 int32_t rate_at(spec::SongFixture& f, int32_t knob_pos) {
 	UnpatchedParamSet* unpatched = f.clip->paramManager.getUnpatchedParamSet();
 	const int32_t held = deluge::players::shownValue(*unpatched, params::UNPATCHED_STUTTER_RATE);
-	setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, unpatched->knobPosToParamValue(knob_pos, nullptr));
+	setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE,
+	                deluge::modulation::params::value_for_knob(
+	                    unpatched->kind, deluge::modulation::params::UNPATCHED_STUTTER_RATE, knob_pos));
 	const int32_t at = deluge::model::stutterRate(&f.clip->paramManager, 0, currentSong->getInputTickMagnitude(),
 	                                              playbackHandler.getTimePerInternalTickInverse());
 	setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, held);
@@ -60,7 +63,7 @@ describe stutter_automation("a quantized stutter's rate, with the stutter-rate p
 			e.stutter.quantized = true;
 		});
 		UnpatchedParamSet* unpatched = f.clip->paramManager.getUnpatchedParamSet();
-		const int32_t began_at = unpatched->knobPosToParamValue(20, nullptr); // snaps to 32nds: knob position 8
+		const int32_t began_at = deluge::modulation::params::value_for_knob(unpatched->kind, deluge::modulation::params::UNPATCHED_STUTTER_RATE, 20); // snaps to 32nds: knob position 8
 		setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, began_at);
 
 		enterUIMode(UI_MODE_AUDITIONING);
@@ -72,7 +75,7 @@ describe stutter_automation("a quantized stutter's rate, with the stutter-rate p
 		setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, began_at);
 		expect(stutter_rate(f)).to_equal(rate_at(f, 8));
 		// A turn of four knob positions moves the note length by four.
-		setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, unpatched->knobPosToParamValue(24, nullptr));
+		setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, deluge::modulation::params::value_for_knob(unpatched->kind, deluge::modulation::params::UNPATCHED_STUTTER_RATE, 24));
 		expect(stutter_rate(f)).to_equal(rate_at(f, 12));
 
 		deluge::model::endStutter(&f.clip->paramManager);

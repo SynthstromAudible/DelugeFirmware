@@ -21,9 +21,11 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
+#include "project/owner_key.h"
 #include "project/structure_codec.h"
 #include "storage/storage_manager.h"
 #include "ui/controls/knob_focus.h"
@@ -388,11 +390,10 @@ describe knob_records("the knob records, by Edit", ${
 		                                   ModKnobCc{.kind = ModKnobCc::Kind::NUMBER, .number = 74}))
 		    .to_be_true();
 		// The first clip automates CC 74; the second has none of it, and holds a plain value on CC 75.
-		{
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithAutoParam* param = midi->getParamToControlFromInputMIDIChannel(
-			    74, setupModelStackWithThreeMainThingsButNoNoteRow(memory, f.song, midi, f.clip, &f.clip->paramManager));
-			param->autoParam->setValuePossiblyForRegion(1 << 28, deluge::bridge::target_of(*param, std::nullopt), 0, f.clip->loopLength() / 2, deluge::project::Interpolation::step());
+		if (const std::optional<deluge::bridge::LaneTarget> lane = midi->learnedLaneFor(
+		        *f.song, {.owner = deluge::project::OwnerId::clip(f.clip->id())}, 74, true)) {
+			deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, f.clip->loopLength() / 2,
+				                                                  deluge::project::Interpolation::step());
 		}
 		MIDIParamCollection* second_ccs = second->paramManager.getMIDIParamCollection();
 		MIDIParam* plain = second_ccs->params.getOrCreateParamFromCC(75, 1234);
@@ -440,23 +441,21 @@ describe knob_records("the knob records, by Edit", ${
 		arranged->setSection(255);
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		(void)deluge::edits::writes::insert(ctx, *midi, arranged, 0, arranged->loopLength());
-		const auto stackOf = [&](InstrumentClip* clip, char* memory) {
-			return setupModelStackWithThreeMainThingsButNoNoteRow(memory, f.song, midi, clip, &clip->paramManager);
+		const auto keyOf = [](InstrumentClip* clip) {
+			return deluge::project::OwnerKey{.owner = deluge::project::OwnerId::clip(clip->id())};
 		};
 		const auto automated = [&](InstrumentClip* clip, int32_t cc) {
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithAutoParam* param = midi->getParamToControlFromInputMIDIChannel(cc, stackOf(clip, memory));
-			return param != nullptr && param->autoParam != nullptr && param->autoParam->isAutomated(*param->doc());
+			return midi->doesAutomationExistOnMIDIParam(*f.song, keyOf(clip), cc);
 		};
 		for (InstrumentClip* clip : {f.clip, second, arranged}) {
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithAutoParam* param = midi->getParamToControlFromInputMIDIChannel(74, stackOf(clip, memory));
-			expect(param).not_().to_be_null();
-			if (param != nullptr) {
-				expect(param->autoParam).not_().to_be_null();
+			const std::optional<deluge::bridge::LaneTarget> lane = midi->learnedLaneFor(*f.song, keyOf(clip), 74, true);
+			expect(lane.has_value()).to_be_true();
+			if (lane) {
+				expect(lane->auto_param).not_().to_be_null();
 			}
-			if (param != nullptr && param->autoParam != nullptr) {
-				param->autoParam->setValuePossiblyForRegion(1 << 28, deluge::bridge::target_of(*param, std::nullopt), 0, clip->loopLength() / 2, deluge::project::Interpolation::step());
+			if (lane && lane->auto_param != nullptr) {
+				deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, clip->loopLength() / 2,
+				                                                  deluge::project::Interpolation::step());
 			}
 			expect(automated(clip, 74)).to_be_true();
 		}

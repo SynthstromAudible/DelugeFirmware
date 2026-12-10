@@ -103,6 +103,7 @@ struct OracleOwner : public ParamCollection {
 	void shiftHorizontally(ModelStackWithParamCollection*, int32_t, int32_t) override {}
 	void deleteAllAutomation(Action*, ModelStackWithParamCollection*) override {}
 	void nudgeNonInterpolatingNodesAtPos(int32_t, int32_t, int32_t, Action*, ModelStackWithParamCollection*) override {}
+	AutoParam* findAutoParam(int32_t) override { return nullptr; }
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId*, bool) override { return nullptr; }
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::None; }
 };

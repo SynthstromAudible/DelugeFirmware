@@ -6,20 +6,15 @@ codes, same JSON shape, so the two are interchangeable in scripts and CI. Use th
 suspect -- notably to A/B the boot-hang rate and the apparent slowness while a debugger is attached,
 since the two backends differ in how they reset the core and how hard they poll RTT.
 
-Mechanism (the recipe from IDE_Configs/vscode/launch.json's "deluge-rust" config, which is what the
-RAM-linked Rust firmware needs):
-
-  JLinkGDBServer -jlinkscriptfile rza1_debug.JLinkScript   (halt-only reset: asserting nRESET would
-                                                            run the ROM bootloader instead of us)
-  arm-none-eabi-gdb: monitor reset
-                     monitor cp15 1,0,0,0 = 0x00C50078     (MMU + caches off before the load)
-                     monitor cp15 12,0,0,0 = 0x20000000    (VBAR)
-                     monitor memU32 <CHCTRL n> = 0x0A      (every DMA channel stopped: the halted
-                                                            firmware's rings would write into the load)
-                     load                                  (the image is RAM-linked)
-                     set $cpsr = 0x1DF                     (SVC, IRQ/FIQ masked)
-                     monitor exec SetRTTAddr <_SEGGER_RTT>
-                     continue
+The load goes through the app-loader's menu (tools/probe_load.py). The probe asks the next boot to hold,
+resets the board, waits for the loader's answer, writes the ELF's segments through the uncached mirror (SRAM
+ones into the loader's staging window), and requests the launch. The loader starts SDRAM and does the
+trampoline's cache maintenance. The image is started by the loader's trampoline, not a reset. The
+whole load is one gdb session (probe_load.jlink_commands): before the reset a preflight reads the trace-pin
+state (probe_load.preflight), clearing pins that hold the SPI flash or refusing with the reason; a loader that
+never holds is diagnosed from the core's state; after the launch request the core runs while the state word is
+watched, so a refused request names the loader's code. A launch leaves the core halted; gdb's `continue`
+resumes it, and RTT is attached. A refusal detaches first, which leaves the core running.
 
 Two traps this deliberately avoids, both learned the hard way:
 
@@ -27,7 +22,7 @@ Two traps this deliberately avoids, both learned the hard way:
     the Cortex-A9 debug unit, and the JLinkScript's halt-only reset never clears it -- so it fires as a
     bogus SIGTRAP at a shifted address on every subsequent load until the board is power-cycled.
   * It passes the RTT control-block address explicitly instead of relying on a scan. The block lives in
-    the UNCACHED SDRAM alias (0x602Exxxx) because the D-cache covers SRAM and a cached block reads stale
+    the uncached SRAM mirror (0x602Exxxx) because the D-cache covers SRAM and a cached block reads stale
     over the MEM-AP; that address is outside the ranges J-Link scans by default.
 
 Exit codes (identical to deluge_run.py):
@@ -58,7 +53,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import probe_load
 import rig_lock
+from deluge_trace.elf import Elf
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The toolchain ./dbt uses: DBT_TOOLCHAIN_PATH's when set (a worktree shares its clone's), else the one in the checkout.
@@ -70,11 +67,17 @@ DEFAULT_INTERFACE = "swd"
 DEFAULT_SPEED = "4000"
 DEFAULT_GDB = os.path.join(TOOLCHAIN, "arm-none-eabi-gcc/bin/arm-none-eabi-gdb")
 DEFAULT_NM = os.path.join(TOOLCHAIN, "arm-none-eabi-gcc/bin/arm-none-eabi-nm")
-# The SDK's halt-only reset script: DELUGE_JLINKSCRIPT when set (e.g. the pinned SDK's cargo checkout), else a local
-# deluge-sdk clone beside this one.
-DEFAULT_JLINKSCRIPT = os.environ.get("DELUGE_JLINKSCRIPT") or os.path.expanduser(
-    "~/GitHub/deluge-sdk/rza1_debug.JLinkScript"
-)
+
+
+def default_jlinkscript(env=os.environ) -> str:
+    """The SDK's halt-only reset script: DELUGE_JLINKSCRIPT when set (e.g. the pinned SDK's cargo checkout), else
+    the one in a deluge-sdk clone beside this checkout."""
+    return env.get("DELUGE_JLINKSCRIPT") or os.path.join(
+        os.path.dirname(REPO), "deluge-sdk", "rza1_debug.JLinkScript"
+    )
+
+
+DEFAULT_JLINKSCRIPT = default_jlinkscript()
 # The Linux CLI binary is JLinkGDBServerCLExe; note ./dbt debug -j looks for JLinkGDBServerCL (no Exe)
 # and falls back to a Windows path, so it does not work here.
 SERVER_CANDIDATES = ("JLinkGDBServerCLExe", "JLinkGDBServerCL")
@@ -131,19 +134,6 @@ def rtt_address(elf: str, nm: str) -> str | None:
         parts = line.split()
         if len(parts) == 3 and parts[2] == "_SEGGER_RTT":
             return "0x" + parts[0]
-    return None
-
-
-def entry_point(elf: str, readelf: str) -> str | None:
-    try:
-        out = subprocess.run(
-            [readelf, "-h", elf], capture_output=True, text=True, check=False
-        ).stdout
-    except OSError:
-        return None
-    for line in out.splitlines():
-        if "Entry point" in line:
-            return line.split()[-1]
     return None
 
 
@@ -246,12 +236,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--rtt-address", default=None, help="override the _SEGGER_RTT address"
     )
     ap.add_argument(
-        "--before-run",
+        "--paint",
         action="append",
         default=[],
-        metavar="GDB",
-        help="a gdb command run after the load and before the core starts, e.g. a `restore` that paints"
-        " memory (repeatable; ignored with --no-load)",
+        type=probe_load.parse_paint,
+        metavar="ADDR:LEN:WORD",
+        help="fill LEN bytes at ADDR with the 32-bit WORD before the image runs, e.g. a stack paint (repeatable;"
+        " ignored with --no-load)",
     )
     rig_lock.add_argument(ap)
     return ap
@@ -274,6 +265,7 @@ class Target:
     gdb: subprocess.Popen
     gdb_script: str
     deadline: float
+    files: Path
 
     def connect_rtt(self, deadline: float) -> socket.socket:
         """Connects to the RTT telnet port, retrying until `deadline`: the server drops a connection until
@@ -300,32 +292,31 @@ class Target:
                 proc.kill()
         if os.path.exists(self.gdb_script):
             os.unlink(self.gdb_script)
+        shutil.rmtree(self.files, ignore_errors=True)
 
 
-# Each DMAC channel's CHCTRL (RZ/A1L TRM: channels 0-7 from 0xE8200000 every 0x40, channels 8-15
-# from 0xE8200400, CHCTRL at +0x28), and the write that stops it: CLREN | SWRST.
-DMA_CHCTRL = [0xE820_0028 + ch * 0x40 for ch in range(8)] + [
-    0xE820_0428 + ch * 0x40 for ch in range(8)
-]
-DMA_STOP = 0x0000_000A
+def gdb_script(
+    elf, paints: list[probe_load.Paint], rtt_addr: str, files: Path
+) -> list[str]:
+    """The gdb script after `target extended-remote`: the load through the loader's menu, then RTT, then run.
 
-
-def load_commands(entry: str | None, before_run: list[str]) -> list[str]:
-    """The gdb commands that load the image and leave the core ready to run it.
-
-    The halt-only reset stops the core but no peripheral, so a firmware's DMA keeps running while
-    the image is loaded, and a ring (a UART receive, an audio stream) writes into it. The image's
-    own start-up stops every channel, but only once it runs, so every channel is stopped first."""
-    cmds = [
-        "monitor reset",
-        "monitor cp15 1, 0, 0, 0 = 0x00C50078",
-        "monitor cp15 12, 0, 0, 0 = 0x20000000",
+    A launch leaves the core halted, so the final `continue` is what lets the image run."""
+    return probe_load.jlink_commands(probe_load.plan(elf, paints), files) + [
+        f"monitor exec SetRTTAddr {rtt_addr}",
+        "continue",
     ]
-    cmds += [f"monitor memU32 {addr:#010x} = {DMA_STOP:#010x}" for addr in DMA_CHCTRL]
-    cmds += ["load", "set $cpsr = 0x1DF"]
-    if entry:
-        cmds.append(f"set $pc = {entry}")
-    return cmds + before_run
+
+
+def gdb_argv(gdb: str, script: str, elf: str, load: bool) -> list[str]:
+    """gdb's command line. A load runs without the ELF's symbols: the loader runs from SRAM the image also links
+    to, so the image's debug info unwinds the loader's frames wrongly, and gdb unwinds again after every write
+    (through a remote J-Link that spins for minutes). An attach gets them: the running image is the ELF."""
+    return [gdb, "-q", "-x", script, *([] if load else [elf])]
+
+
+def load_error(lines: list[str]) -> TargetError:
+    """The error for a gdb transcript that never reached probe_load.LAUNCHING_MARKER."""
+    return TargetError(3, "probe-error", probe_load.jlink_failure(lines))
 
 
 def start_target(args: argparse.Namespace, res: Result, started: float) -> Target:
@@ -375,6 +366,25 @@ def start_target(args: argparse.Namespace, res: Result, started: float) -> Targe
     srv = subprocess.Popen(
         server_cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
     )
+    load_dir = Path(tempfile.mkdtemp(prefix="deluge-probe-load-"))
+    try:
+        return _start(args, res, started, addr, srv, load_dir)
+    except TargetError:
+        srv.kill()
+        shutil.rmtree(load_dir, ignore_errors=True)
+        raise
+
+
+def _start(
+    args: argparse.Namespace,
+    res: Result,
+    started: float,
+    addr: str,
+    srv: subprocess.Popen,
+    load_dir: Path,
+) -> Target:
+    """start_target's steps once the server runs; its caller stops the server and removes `load_dir` when this
+    raises."""
 
     def drain_server() -> None:
         assert srv.stdout is not None
@@ -392,64 +402,74 @@ def start_target(args: argparse.Namespace, res: Result, started: float) -> Targe
     # "Connected to target" is the last whole line before the server listens: its "Waiting for GDB
     # connection..." has no newline, so it never reaches a line reader.
     if not wait_for_server_line("Connected to target", res.probe_log, srv, deadline):
-        srv.kill()
         raise TargetError(
             3, "probe-error", "J-Link GDB server never connected to the target"
         )
     if not wait_for_port_listening(GDB_PORT, deadline):
-        srv.kill()
         raise TargetError(3, "probe-error", "J-Link GDB server never opened its port")
 
-    entry = entry_point(args.elf, DEFAULT_NM.replace("-nm", "-readelf"))
-    script = [
+    header = [
         "set pagination off",
         "set confirm off",
+        # The scripts cast with C types; a Rust ELF would otherwise switch gdb to Rust.
+        "set language c",
         f"target extended-remote :{GDB_PORT}",
     ]
-    if not args.no_load:
-        script += load_commands(entry, args.before_run)
-    script += [f"monitor exec SetRTTAddr {addr}", "continue"]
+    script = list(header)
+    if args.no_load:
+        script += [f"monitor exec SetRTTAddr {addr}", "continue"]
+    else:
+        try:
+            script += gdb_script(Elf(args.elf), args.paint, addr, load_dir)
+        except (probe_load.PlanError, ValueError) as exc:
+            raise TargetError(
+                4, "usage", f"cannot load through the loader: {exc}"
+            ) from exc
 
-    with tempfile.NamedTemporaryFile("w", suffix=".gdb", delete=False) as handle:
-        handle.write("\n".join(script) + "\n")
-        gdb_script = handle.name
+    gdb_script_path = str(load_dir / "load.gdb")
+    Path(gdb_script_path).write_text("\n".join(script) + "\n")
 
     gdb = subprocess.Popen(
-        [args.gdb, "-q", "-x", gdb_script, args.elf],
+        gdb_argv(args.gdb, gdb_script_path, args.elf, load=not args.no_load),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
         stdin=subprocess.DEVNULL,
     )
 
+    gdb_lines: list[str] = []
+
     def drain_gdb() -> None:
         assert gdb.stdout is not None
         for line in iter(gdb.stdout.readline, ""):
             line = line.rstrip()
             if line:
+                gdb_lines.append(line)
                 res.probe_log.append(line)
-                if "Transfer rate" in line:
+                if probe_load.LAUNCHING_MARKER in line:
                     res.flashed = True
 
-    threading.Thread(target=drain_gdb, daemon=True).start()
+    drain = threading.Thread(target=drain_gdb, daemon=True)
+    drain.start()
 
-    # Wait for the load to finish before touching RTT. The GDB server opens port 19021 at startup
-    # whether or not a control block exists, so connecting early yields the banner and an immediate
-    # close -- and the block is only valid once rtt-target has initialised it.
+    # Wait for the loader to take the launch request before touching RTT. The GDB server opens port
+    # 19021 at startup whether or not a control block exists, so connecting early yields the banner
+    # and an immediate close -- and the block is only valid once the image runs and rtt-target has
+    # initialised it.
     if not args.no_load:
         while time.time() < deadline and not res.flashed and gdb.poll() is None:
             time.sleep(0.25)
         if not res.flashed:
-            gdb.kill()
-            srv.kill()
-            raise TargetError(
-                3, "probe-error", "load never completed (no transfer rate reported)"
-            )
+            # A gdb error aborts the script before its `detach`, and a kill here skips it too: the core may be
+            # left halted, which load_error's message says for any transcript that stops short.
+            if gdb.poll() is None:
+                gdb.kill()
+            drain.join(2)
+            raise load_error(gdb_lines)
     if not wait_for_port(RTT_PORT, min(deadline, time.time() + 30)):
         gdb.kill()
-        srv.kill()
         raise TargetError(3, "probe-error", "J-Link RTT telnet port never opened")
-    return Target(srv, gdb, gdb_script, deadline)
+    return Target(srv, gdb, gdb_script_path, deadline, load_dir)
 
 
 def main() -> int:

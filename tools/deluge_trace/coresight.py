@@ -303,11 +303,20 @@ def unlock(bus: Bus, base: int) -> None:
 def enable_trace_pins(bus: Bus) -> int:
     """Set TRCMUX_SEL so P4_2..P4_7 carry the trace port; return the register's new value.
 
-    It stays set until reset, and while it is set the SPI flash pins are trace pins.
+    It stays set until `disable_trace_pins` clears it or the power is cycled: a watchdog or system reset does not
+    clear it. While it is set the SPI flash pins are trace pins, so the flash reads all 0xFF and a reset boots into
+    the undefined-instruction vector.
     """
     bus.write_u32(ICEREG_LOCKACCESS, LAR_KEY)
     value = bus.read_u32(ICEREG_JTTRCSEL) | TRCMUX_SEL
     bus.write_u32(ICEREG_JTTRCSEL, value)
+    return bus.read_u32(ICEREG_JTTRCSEL)
+
+
+def disable_trace_pins(bus: Bus) -> int:
+    """Clear TRCMUX_SEL, handing the SPI flash its pins back; return the register's new value."""
+    bus.write_u32(ICEREG_LOCKACCESS, LAR_KEY)
+    bus.write_u32(ICEREG_JTTRCSEL, bus.read_u32(ICEREG_JTTRCSEL) & ~TRCMUX_SEL)
     return bus.read_u32(ICEREG_JTTRCSEL)
 
 

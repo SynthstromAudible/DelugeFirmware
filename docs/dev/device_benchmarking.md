@@ -17,13 +17,139 @@ for and since when. A second run is refused with exit code 75 and the holder's n
 connection, so wait (`--wait`, or `DELUGE_RIG_WAIT=1`) rather than retry. A holder that dies, or goes
 silent for 30 seconds, lets go. Tools from a checkout without the lock neither take it nor see it.
 
+**Do not halt or attach to an image that booted from the app slot, or to the loader in its first seconds.** A halt there
+can leave the loader stuck with interrupts masked (it then stops serving USB), and a gdb attach
+(`deluge_jlink.py --no-load`) to a slot-booted image that is reading the SD card has crashed it each time. The probe
+loads (`deluge_jlink.py`, `device_check.py`, `deluge_trace.py`) halt the running image only for the trace-pin preflight,
+then reset it into the loader's hold for the probe, which is safe. After `rig_flash.py`, reset with a bare nRESET when
+the next step needs the loader or the app undisturbed, and read a slot boot's RTT through a probe session that does not
+halt the core.
+
 ## Does it boot? `tools/device_check.py`
 
 `tools/device_check.py [ELF]` boots an image once and reports, as JSON with exit code 0/1: the times of
-"going into main loop" and the first OLED frame, boot errors, the `.sdram_init` inflate, the settings reads,
+"going into main loop" and the first OLED frame, boot errors, SDRAM ready (`sdram_ready`), the settings reads,
 and memory. It paints the program stack before the core starts; the image's memory-report job sees the paint
 and logs `MEM` lines with each heap's free bytes, their low-water mark, and the stack's high-water mark. It
 parks the panel and stops the server afterwards unless `--no-park`.
+
+## Installing a loader or an app: `tools/rig_flash.py`
+
+Nobody presses the rig's buttons, so a loader or an app goes in over the probe:
+
+    tools/rig_flash.py backup DIR [--force] [--against FULL-FLASH.bin]
+    tools/rig_flash.py write FILE.uf2 [--no-reset] [--confirm-loader]
+    tools/rig_flash.py reset
+    tools/rig_flash.py wdt-reset
+    tools/rig_flash.py restore DIR [--no-reset] [--confirm-loader]
+
+`write` loads the SDK's slot writer (deluge-sdk `hw-tests/slot-writer`; `--writer` or `$DELUGE_SLOT_WRITER`) straight
+into RAM, uploads the file to SDRAM and has the writer run the app-loader's own `USB UPDATE` checks and flash stores
+over it. The file's family decides where it goes: an app into the app slot, a loader into the boot slot the writer
+does not keep. Each write is read back. The writer then resets the board through the watchdog (`--no-reset` leaves it
+idle). The tool reports what booted: the core's PC and mode, the probe mailbox, stage-0's boot-info word, and both
+boot slots' sequence and confirm words. The loader clears the boot-info word as it starts, so it mostly reads 0; the
+confirm words then say what booted. The exit codes:
+
+| Code | Meaning |
+|---|---|
+| 0 | written, backed up or reset |
+| 1 | the writer refused |
+| 2 | the tool refused: no backup, a backup that no longer matches, a bad file, the trace pins |
+| 3 | the probe or the link failed |
+| 4 | usage |
+| 75 | another run holds the rig (`tools/rig_lock.py`; `--wait` waits) |
+
+- **Backup first.** `backup DIR` reads stage-0's block, both boot slots and the app slot through the flash window,
+  each twice, and keeps them only when both reads agree. Their sizes and SHA-256s go in `DIR/manifest.json`, and each
+  SHA-256 beside its file too (`stage0.bin.sha256`, for `sha256sum -c`). A DIR
+  that already holds a backup is refused without `--force`. With `--against`, each region must also match its slice
+  of a full-flash image. `write` keeps its backup in `.superpowers/estate/dapp-v2-rig/flash-backup/` of the main
+  checkout (`--estate`). When that dir is missing or empty, `write` takes the backup itself before it writes. When
+  the backup there no longer matches its manifest, `write` refuses and leaves it as it is: the flash may have changed
+  since it was taken.
+- **Stage-0 is never written.** Every erase and program the writer makes goes through `deluge_loader::store`'s guard,
+  the same one the app-loader's stores use. The guard refuses any range that starts below boot slot A (flash offset
+  `0x010000`; stage-0's block is `0x000000..0x010000`), and any range not wholly inside one boot slot or the app slot.
+  An erase is judged by the whole 64 KB blocks it touches. The tool itself writes only RAM and the probe's registers.
+- **The trace pins.** Before it loads anything, `write` runs a probe load's trace-pin preflight
+  (`tools/probe_load.py`): it clears pins that hold the flash, and refuses when the flash still reads all 0xFF.
+- **The result.** The writer prints `SLOT-WRITER OK target=<loader|app> slot=<A|B|app> ...` or
+  `SLOT-WRITER REFUSED code=<n> <reason>` on RTT. It also writes a result block at `0x2000F220` in data-retention RAM,
+  which the watchdog reset keeps, away from the probe mailbox at `0x2000F000..0x2000F110`. The block's first word is
+  `SWRD` ready, `SWBZ` busy, `SWOK` done or `SWNO` refused; the refusal code, the target, the flash offset, the bytes
+  and a loader's sequence follow. A J-Link reads it afterwards with `mem32 0x6000F220 6`. The layout and the codes are
+  in `tools/rig_flash.py`'s docstring and the writer's module docs.
+- **A new loader and the watchdog.** Stage-0 reads a watchdog reset as a killed boot. So it rolls back from the
+  pending loader just written, at the reset that follows the write. To give the new loader its try, write it with
+  `--no-reset`, then run `reset`. `reset` clears WOVF and pulses nRESET through J-Link Commander (`JLinkExe`,
+  `--commander`); nRESET is on the debug header's pin 10. Stage-0 reads that as a power-on reset, so the pending
+  loader gets its try, with the A/B rollback intact. `reset` pulses only once WRCSR reads back with WOVF clear. If
+  the pulse fails, a second `JLinkExe` run lets nRESET go and logs the pins, and the tool says whether that worked.
+  `reset` says whether each pending slot confirmed itself. Where
+  nRESET cannot be pulsed, `--confirm-loader` has the writer confirm the loader as the loader confirms itself, so
+  stage-0 boots it at the writer's reset, with no rollback from it.
+- **The protection.** A loader write lifts the boot region's protection, as the loader's self-update does. While the
+  lock-down is armed (a `flash-protect` loader launched an app since the flash last lost power), the writer refuses
+  with code 23: power-cycle the Deluge.
+
+Recovery, when a written loader does not start:
+
+- **A/B rollback.** Stage-0 boots the newest valid boot slot, and falls back to the other valid slot from a pending one
+  the watchdog killed. Stage-0 does not start the watchdog. A pending slot's loader shim does, at its longest timeout
+  (about 125 ms), and the loader kicks it until it confirms. So a pending loader that hangs is reset, and stage-0 rolls
+  back on its own. `wdt-reset` makes that reset from the probe, after the trace-pin preflight and under the rig lock,
+  for a hang the watchdog does not catch. The writer never writes the newest confirmed slot, so there is always a
+  confirmed loader to fall back to. A loader written with `--confirm-loader` has no such fallback.
+- **A rescue image in RAM.** The slot writer runs from RAM whatever the flash holds: `restore DIR` writes the
+  backed-up loader back as the newest. It refuses a loader restore that would end in the writer's watchdog reset
+  unconfirmed, which stage-0 would roll back from at once: pass `--confirm-loader` to boot it at that reset, or
+  `--no-reset` and then `reset` to give it its try. `restore` is for recovery only. It skips a backed-up app slot
+  holding no v2 image, so a restored v1 loader sits beside whatever v2 app was written last. A known-good app-loader
+  ELF can be loaded straight into RAM the same way, with the halt-only reset and `load`
+  (`rig_flash.ram_load_commands()`, or `deluge-load` in `scripts/debug/gdbinit` through OpenOCD). That works only
+  for an image wholly in SRAM: `deluge-load` refuses an ELF with SDRAM content (the firmware), which goes through the
+  app-loader with `tools/deluge_jlink.py`.
+
+## The loader's settings: `tools/rig_settings.py`
+
+USB dev upload needs the loader's dev mode on, which is a setting on the loader's `SETTINGS` screen. Nobody presses
+the rig's buttons, so the probe sets it:
+
+    tools/rig_settings.py backup DIR [--force]
+    tools/rig_settings.py show
+    tools/rig_settings.py dev-mode on|off [--reset] [--estate DIR]
+    tools/rig_settings.py restore DIR [--reset]
+
+The loader keeps its settings as a 12-byte record (`DSET`, version 2, flags bit 0 dev mode, the auto-boot byte, a
+CRC-32) at the start of the 64 KB settings sector at flash offset `0x3C0000`. `dev-mode` and `restore` load the SDK's
+settings writer (deluge-sdk `hw-tests/settings-writer`; `--writer` or `$DELUGE_SETTINGS_WRITER`) straight into RAM, as
+`rig_flash.py write` loads the slot writer. The writer changes the sector through the write the loader's `SETTINGS`
+screen makes (`deluge_loader::settings`): the sector erased through the BSP's guarded flash map, the encoded record
+programmed and read back. It writes nothing else, and the tool itself writes only RAM. The exit codes are
+`rig_flash.py`'s.
+
+- **Backup first.** `backup DIR` reads the sector through the uncached mirror of the flash window, twice, and keeps it
+  only when both reads agree, with its SHA-256 in `DIR/manifest.json` and `DIR/settings.bin.sha256`. It is
+  `rig_flash.py`'s backup, so it never replaces a backup without `--force`, and a failed `--force` keeps the old one.
+  `dev-mode` refuses unless the estate dir (`--estate`, `.superpowers/estate/dapp-v2-rig/` in the main checkout)
+  holds a backup in `settings-backup/` that still matches its manifest.
+- **`show`** decodes the record as the loader does, or says the sector is blank or the record invalid (the loader then
+  reads its defaults: dev mode off, auto-boot 5 s).
+- **`dev-mode on|off`** sets dev mode on the stored settings and keeps the auto-boot; a blank or invalid record starts
+  from the defaults. The sector is read back and decoded after the writer answers, and the tool fails (exit 1) unless
+  it now holds dev mode as asked.
+- **`restore DIR`** checks the backup's SHA-256, then writes a record that decodes back through the writer's
+  WRITE-RECORD, or an all-0xFF sector through its ERASE. It refuses a backup that is neither. The sector read back must
+  match the backup.
+- **The reset.** The loader reads its settings as it boots, and the writer idles after its answer, so reset the board
+  afterwards: `tools/rig_flash.py reset` (WOVF cleared, then nRESET, which stage-0 reads as a power-on reset). `--reset`
+  has the writer reset through the watchdog instead; stage-0 reads that as a killed boot, which rolls back from a
+  pending boot slot.
+- **The result.** The writer prints `SETTINGS-WRITER OK ...` or `SETTINGS-WRITER REFUSED code=<n> <reason>` on RTT,
+  with the sector's record before and after. Its request block is at `0x2000F300` and its result block at `0x2000F320`,
+  in data-retention RAM clear of the probe mailbox and the slot writer's blocks. The layout and the codes are in
+  `tools/rig_settings.py`'s docstring and the writer's module docs.
 
 ## Driving the panel from a script: the rig harness
 
@@ -102,6 +228,8 @@ tools/deluge_trace/deluge_trace.py run --elf IMAGE.elf --text --profile \
 tools/deluge_trace/deluge_trace.py profile RUN_DIR --elf IMAGE.elf --focus REGEX
 ```
 
+It stops the rig's JLinkRemoteServer for the capture, which opens the probe on the Pi and reads no RTT while the
+server runs, and starts it again afterwards.
 It traces until the RTT line matches and keeps the newest part of the trace, then reports self and
 inclusive cycles per function and, under `--focus`, the time by direct callee. Self times are exact
 for what the trace saw. Call stacks are rebuilt from the trace's calls and returns, so they need a
@@ -243,9 +371,9 @@ books (`kToneShaperCosts`, `kToneFilterAmpCosts`). The figures are in `docs/dev/
 
 **The float wavetable load check.** `tools/bench_image.py --out X.elf --no-bench --define DELUGE_WAVETABLE_LOAD_BENCH=ON`
 builds an image that, once the card is ready, writes `DELUGE/WTCACHE/BENCH.WAV`, loads it as each float wavetable kind
-twice (built and cached, then adopted from the cache) through the audio file manager, and deletes its files;
-`DELUGE_PROBE_HOST=pi@pi-top tools/deluge_jlink.py X.elf --select IP=pi-top --until WT-LOAD-DONE --json` collects its
-`WT-LOAD` lines (documented in `src/deluge/bench/wavetable_load_bench.h`). `--no-bench` matters: the streaming bench
+twice (built and cached, then adopted from the cache) through the audio file manager, and deletes its files; with
+`$DELUGE_PROBE_HOST` set, `tools/deluge_jlink.py X.elf --select IP=<probe-host> --until WT-LOAD-DONE --json` collects
+its `WT-LOAD` lines (documented in `src/deluge/bench/wavetable_load_bench.h`). `--no-bench` matters: the streaming bench
 takes the app loop's bench slot first. Reset the option after (`./dbt configure -DDELUGE_WAVETABLE_LOAD_BENCH=OFF`).
 
 **Filters.** A bench image builds one list (`DELUGE_DSP_BENCH_CASES`), and each list owns its cases as statics, so an

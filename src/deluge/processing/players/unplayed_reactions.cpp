@@ -52,7 +52,7 @@ void reactUnplayed(const bridge::LaneTarget& lane, SetKind kind, int32_t key, in
 	case SetKind::ARP:
 		if (clipActive) {
 			model::sound_of(lane.owner)
-			    .reactToValueChange(kind, key, old_value, new_value, *lane.manager, automated,
+			    .reactToValueChange(kind, key, old_value, new_value, *lane.engine_manager, automated,
 			                        [&](void* memory) { return bridge::owner_stack_of(lane, memory); });
 		}
 		break;

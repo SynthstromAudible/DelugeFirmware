@@ -5,6 +5,7 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "processing/players/playing_value.h"
+#include "support/lane_stacks.h"
 #include "support/param_values.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -64,7 +65,7 @@ constexpr Target kChainLpf{.kind = Target::Kind::PARAM,
 /// The value the engine's param at @p address plays.
 std::optional<int32_t> playing(Song& song, const ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
+	ModelStackWithAutoParam* stack = deluge::test::param_stack_at(song, address, memory);
 	return stack != nullptr ? std::optional{deluge::players::shownValue(*stack)} : std::nullopt;
 }
 
@@ -340,7 +341,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		std::optional<int32_t> read[2];
 		int i = 0;
 		for (const uint32_t pos : {4u, 52u}) {
-			ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(*synth.song, lpf, memory);
+			ModelStackWithAutoParam* stack = deluge::test::param_stack_at(*synth.song, lpf, memory);
 			stack->autoParam->setPlayPos(pos, stack, false);
 			read[i] = facts.param_value(lpf);
 			expect(read[i]).to_equal(std::optional{stack->autoParam->getValueAtPos(pos, stack)});

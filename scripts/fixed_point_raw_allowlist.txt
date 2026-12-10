@@ -42,7 +42,7 @@ src/deluge/model/voice/sample_playback_adapter.cpp raw=0 boundary=2
 src/deluge/model/voice/voice_sample.cpp raw=0 boundary=27
 src/deluge/model/voice/voice_sample_stretch_port.cpp raw=0 boundary=1
 src/deluge/modulation/arpeggiator.cpp raw=0 boundary=7
-src/deluge/modulation/automation/auto_param.cpp raw=0 boundary=2
+src/deluge/modulation/automation/lane_ops.cpp raw=0 boundary=2
 src/deluge/modulation/params/param_set.h raw=0 boundary=1
 src/deluge/modulation/patch/patch_cable.h raw=0 boundary=1
 src/deluge/playback/playback_handler.cpp raw=0 boundary=2

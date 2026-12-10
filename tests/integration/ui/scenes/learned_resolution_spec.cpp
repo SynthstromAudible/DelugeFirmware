@@ -41,6 +41,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/mapping_table.h"
 #include "storage/storage_manager.h"
+#include "support/lane_stacks.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/performance/performance_scene.h"
 
@@ -106,7 +107,7 @@ ParamAddress cableOf(const spec::SongFixture& f, const Clip& clip) {
 /// @brief The lane's current value, or none where the song holds no such lane.
 std::optional<int32_t> valueOf(Song& song, const ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	const ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
+	const ModelStackWithAutoParam* stack = deluge::test::param_stack_at(song, address, memory);
 	return stack != nullptr && stack->autoParam != nullptr ? std::optional<int32_t>{deluge::players::shownValue(*stack)}
 	                                                       : std::nullopt;
 }
@@ -403,7 +404,7 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		const ParamAddress songVolume{.owner = OwnerId::song(), .space = volume.space, .id = volume.id};
 		const auto lane = [&](const ParamAddress& address) {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(*f.song, address, memory);
+			ModelStackWithAutoParam* stack = deluge::test::param_stack_at(*f.song, address, memory);
 			return stack != nullptr ? std::pair{stack->paramId, stack->paramCollection->getParamKind()}
 			                        : std::pair{-1, params::Kind::None};
 		};

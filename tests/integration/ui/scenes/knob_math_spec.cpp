@@ -2,6 +2,9 @@
 // the engine's own param collections give, for every param of the Deluge's and the global effectable's tables, a
 // patch cable, the three expression dimensions and a MIDI CC.
 
+#include "model/project_bridge/lane_target.h"
+#include "modulation/params/param_behaviour.h"
+#include "support/lane_stacks.h"
 #include "ui/controls/knob_math.h"
 
 #include "host/chains/params.h"
@@ -48,23 +51,25 @@ constexpr std::array<int32_t, 7> kValues{std::numeric_limits<int32_t>::min(), -(
 /// @brief Where the knob math and the engine first disagree at @p address, or empty.
 std::string disagreement(::Song& song, const ParamAddress& address, const ParamInfo* info) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
+	ModelStackWithAutoParam* stack = deluge::test::param_stack_at(song, address, memory);
 	if (stack == nullptr || stack->autoParam == nullptr) {
 		return "no stack for id " + std::to_string(address.id.value);
 	}
 	ParamCollection* collection = stack->paramCollection;
 	const std::string at = "id " + std::to_string(address.id.value) + ": ";
 	for (const int32_t value : kValues) {
-		if (collection->paramValueToKnobPos(value, stack) != controls::knob_pos_of(address, info, value)) {
+		if (deluge::modulation::params::knob_pos_for(stack->kind, stack->paramId, value)
+		    != controls::knob_pos_of(address, info, value)) {
 			return at + "knob position of " + std::to_string(value);
 		}
 	}
 	for (int32_t knob = -64; knob <= 64; knob++) {
-		if (collection->knobPosToParamValue(knob, stack) != controls::value_of_knob(address, info, knob)) {
+		if (deluge::modulation::params::value_for_knob(stack->kind, stack->paramId, knob)
+		    != controls::value_of_knob(address, info, knob)) {
 			return at + "value of knob " + std::to_string(knob);
 		}
 	}
-	const bool middle = collection->shouldParamIndicateMiddleValue(stack);
+	const bool middle = deluge::modulation::params::indicates_middle(stack->kind, stack->paramId);
 	const bool stutter = address.space == ParamSpace::ENGINE && info != nullptr && info->file_name == "stutterRate";
 	if (!stutter && middle != controls::indicates_middle(address, info, false, false)) {
 		return at + "indicates middle";
@@ -144,11 +149,7 @@ describe knob_math("the gold knob's position, from the param's descriptor", ${
 		Song* const before = currentSong;
 		currentSong = f.song;
 		auto* midi = static_cast<MIDIInstrument*>(f.instrument);
-		{
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			(void)midi->getParamToControlFromInputMIDIChannel(
-			    74, setupModelStackWithThreeMainThingsButNoNoteRow(memory, f.song, midi, f.clip, &f.clip->paramManager));
-		}
+		(void)midi->learnedLaneFor(*f.song, {.owner = OwnerId::clip(f.clip->id())}, 74, true);
 		const ParamAddress cc{.owner = OwnerId::clip(f.clip->id()), .space = ParamSpace::MIDI_CC, .id = {74}};
 		const std::string why = disagreement(*f.song, cc, nullptr);
 		if (!why.empty()) {

@@ -539,7 +539,7 @@ public:
 	[[nodiscard]] bool isPlayingAutomationNow() const override;
 	[[nodiscard]] bool backtrackingCouldLoopBackToEnd() const override;
 	[[nodiscard]] int32_t getPosAtWhichPlaybackWillCut(ModelStackWithTimelineCounter const* modelStack) const override;
-	void getActiveModControllable(ModelStackWithTimelineCounter* modelStack) override;
+	[[nodiscard]] ActiveModOwner getActiveModOwner() override;
 	void expectEvent() override;
 	TimelineCounter* getTimelineCounterToRecordTo() override;
 

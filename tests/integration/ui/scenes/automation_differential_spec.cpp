@@ -1495,10 +1495,9 @@ struct Probe {
 /// @brief The lane @p address names, and the undo log, as they stand.
 Probe probe(const project::ParamAddress& address) {
 	Probe out{.nodes = nodes_of(address), .undo = ne::undo_steps()};
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	if (ModelStackWithAutoParam* stack = deluge::bridge::paramStackExact(*currentSong, address, memory);
-	    stack != nullptr && stack->autoParam != nullptr) {
-		out.value = deluge::players::shownValue(*stack);
+	if (const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact(*currentSong, address);
+	    lane && lane->auto_param != nullptr) {
+		out.value = deluge::players::shownValue(*lane);
 	}
 	if (const Action* last = actionLogger.firstAction[BEFORE]) {
 		out.last = static_cast<int32_t>(last->type);

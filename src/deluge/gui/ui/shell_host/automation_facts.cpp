@@ -4,7 +4,7 @@
 ///
 /// A lane is read as the view reads it: by its address exactly (never the take the arrangement records into), a MIDI
 /// CC or expression lane made where missing, and each column's value at the column's middle. The lane's stored word
-/// (Q31, Q30 for a cable's depth) is converted here, through the param collection's knob mapping, to the display
+/// (Q31, Q30 for a cable's depth) is converted here, through the param's knob mapping, to the display
 /// position the port answers (an integer, the knob position plus 64). Nothing on the column reads divides: the window's
 /// positions are sums and shifts, and a triplets view's divides through the FPU (`base::divide`).
 
@@ -36,7 +36,7 @@
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param.h"
-#include "modulation/params/param_collection.h"
+#include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_targets.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "plugin/types/param_mapping.h"
@@ -129,12 +129,9 @@ bool automated(const bridge::LaneTarget& lane) {
 	return doc != nullptr && lane.auto_param->isAutomated(*doc);
 }
 
-/// @p lane's knob position at @p pos: its value there through its collection's knob mapping.
+/// @p lane's knob position at @p pos: its value there through the param's knob mapping.
 int32_t knob_of(const bridge::LaneTarget& lane, int32_t pos) {
-	alignas(::ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	::ModelStackWithAutoParam* const stack = bridge::stack_of(lane, memory);
-	const int32_t value = players::valuePossiblyAtPos(*stack, pos);
-	return lane.collection->paramValueToKnobPos(value, stack);
+	return params::knob_pos_for(lane.kind, lane.param_id, players::valuePossiblyAtPos(lane, pos));
 }
 
 /// The knob position a cable not held yet reads: a depth of zero.
@@ -242,9 +239,8 @@ std::optional<ParamTarget> pad_param(const LaneOwner& owner, uint8_t x, uint8_t 
 /// param left out.
 std::vector<ParamTarget> cables_of(const LaneOwner& owner, const ::Sound& sound) {
 	std::vector<ParamTarget> out;
-	alignas(::ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	const ::PatchCableSet* const set =
-	    currentSong != nullptr ? bridge::cableSetAt(*currentSong, owner_address(owner), memory) : nullptr;
+	    currentSong != nullptr ? bridge::cableSetAt(*currentSong, owner_address(owner)) : nullptr;
 	if (set == nullptr) {
 		return out;
 	}

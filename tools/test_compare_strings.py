@@ -85,6 +85,8 @@ class Strings(unittest.TestCase):
         address ranges are @p ranges, whose data objects (no strings) occupy @p objects, and whose symbols start at
         @p targets."""
         layout = lambda readelf, elf: (at or {}, list(ranges))
+        if "sdram_init" not in by_name:
+            by_name.setdefault("sdram_init_pack", pack(b""))
         with (
             mock.patch.object(compare_strings, "section", sections(**by_name)),
             mock.patch.object(compare_strings, "layout", layout, create=True),
@@ -472,8 +474,17 @@ class Sdram(unittest.TestCase):
     def test_a_valid_pack_inflates(self):
         self.assertEqual(self.read(pack(b"hello there")), b"hello there")
 
-    def test_a_short_pack_is_empty(self):
-        self.assertEqual(self.read(b"\x01\x02\x03"), b"")
+    def test_neither_form_holding_bytes_raises(self):
+        with self.assertRaises(ValueError):
+            self.read(b"\x01\x02\x03")
+
+    def test_an_unpacked_image_reads_its_loaded_sdram_sections(self):
+        with mock.patch.object(
+            compare_strings,
+            "section",
+            sections(sdram_init=b"code and data", sdram_exidx=b"|unwind"),
+        ):
+            self.assertEqual(sdram("objcopy", "x.elf"), b"code and data|unwind")
 
     def test_a_length_mismatch_raises(self):
         with self.assertRaises(ValueError):

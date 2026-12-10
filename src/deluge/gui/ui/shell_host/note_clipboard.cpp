@@ -42,6 +42,7 @@
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
+#include "modulation/automation/lane_ops.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "project/note_address.h"
@@ -290,9 +291,7 @@ public:
 			return false;
 		}
 		// The knob's param as a read shows it: the take's while the arrangement records the clip.
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		return copy_lane(knob_, bridge::paramStackFollowingTake(*currentSong, *address, memory), window.start,
-		                 window.end);
+		return copy_lane(knob_, bridge::lane_following_take(*currentSong, *address), window.start, window.end);
 	}
 
 	bool paste_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
@@ -619,9 +618,11 @@ private:
 	}
 
 	/// @brief @p lane's automation over [@p start, @p end) copied into @p into; a popup says whether there was any.
-	static bool copy_lane(AutomationClip& into, ModelStackWithAutoParam* lane, int32_t start, int32_t end) {
-		if (lane != nullptr && lane->autoParam != nullptr) {
-			lane->autoParam->copy(start, end, &into.copied(), bridge::isCableCollection(lane->paramCollection), lane);
+	static bool copy_lane(AutomationClip& into, const std::optional<bridge::LaneTarget>& lane, int32_t start,
+	                      int32_t end) {
+		if (lane && lane->auto_param != nullptr) {
+			automation::copy(*lane, start, end, &into.copied(), bridge::isCableCollection(lane->collection),
+			                 automation::loop_length_of(*lane));
 			if (into.holds()) {
 				display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_AUTOMATION_COPIED));
 				return true;

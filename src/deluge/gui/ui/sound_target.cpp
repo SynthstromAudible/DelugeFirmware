@@ -29,6 +29,7 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
@@ -111,20 +112,39 @@ void cutSound(const SoundTarget& target) {
 	}
 }
 
-void resetSilentOscVolume(const SoundTarget& target) {
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithThreeMainThings* modelStack = modelStackFor(target, modelStackMemory);
-	ParamCollectionSummary* summary = modelStack->paramManager->getPatchedParamSetSummary();
-	PatchedParamSet* paramSet = (PatchedParamSet*)summary->paramCollection;
-	int32_t paramId = params::LOCAL_OSC_A_VOLUME + target.sourceIndex;
-	ModelStackWithAutoParam* modelStackWithParam =
-	    modelStack->addParam(paramSet, summary, paramId, &paramSet->params[paramId]);
+std::optional<deluge::bridge::LaneTarget> patchedLaneFor(const SoundTarget& target, int32_t paramId) {
+	if (!rootUIIsClipMinderScreen()) {
+		return std::nullopt;
+	}
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	Instrument* instrument = getCurrentInstrument();
+	NoteRow* noteRow = nullptr;
+	if (instrument->type == OutputType::KIT && !clip->affectEntire) {
+		if (Drum* selectedDrum = static_cast<Kit*>(instrument)->selected_drum()) {
+			noteRow = clip->getNoteRowForDrum(selectedDrum);
+		}
+	}
+	const std::optional<deluge::project::ParamAddress> owner =
+	    deluge::edits::ownerAddressAt(currentSong, clip, target.mod, noteRow);
+	if (!owner) {
+		return std::nullopt;
+	}
+	// A sound's patched param is its engine param of the same number (as setUpSoundParam names it).
+	return deluge::bridge::lane_exact(
+	    *currentSong,
+	    deluge::project::ParamAddress::of(owner->owner, deluge::project::engine_target(static_cast<uint32_t>(paramId)),
+	                                      owner->clip_id));
+}
 
+void resetSilentOscVolume(const SoundTarget& target) {
+	const std::optional<deluge::bridge::LaneTarget> lane =
+	    patchedLaneFor(target, params::LOCAL_OSC_A_VOLUME + target.sourceIndex);
+	if (!lane || lane->auto_param == nullptr) {
+		return;
+	}
 	// Only the current ParamManager's: another one holding the same sound keeps its own level.
-	if (!deluge::players::containsSomething(*modelStackWithParam->paramCollection, modelStackWithParam->paramId,
-	                                        static_cast<uint32_t>(-2147483648))) {
-		if (const std::optional<deluge::project::ParamAddress> address =
-		        deluge::edits::addressFor(*modelStackWithParam)) {
+	if (!deluge::players::containsSomething(*lane->collection, lane->param_id, static_cast<uint32_t>(-2147483648))) {
+		if (const std::optional<deluge::project::ParamAddress> address = lane->address) {
 			deluge::edits::Context ctx{*currentSong, currentSong->project};
 			deluge::edits::SetParamValue edit{*address,
 			                                  2147483647,

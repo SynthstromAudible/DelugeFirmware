@@ -30,6 +30,7 @@
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
@@ -40,6 +41,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/mapping_table.h"
 #include "storage/storage_manager.h"
+#include "support/lane_stacks.h"
 #include "synth/modulation/cable.h"
 
 #include <algorithm>
@@ -120,7 +122,7 @@ ParamAddress addressOf(OwnerId owner, deluge::project::ParamTarget target, const
 
 /// @brief The engine stack of exactly the lane @p address names, in @p memory.
 ModelStackWithAutoParam* stackOf(Song& song, const ParamAddress& address, void* memory) {
-	ModelStackWithAutoParam* stack = deluge::bridge::paramStackExact(song, address, memory);
+	ModelStackWithAutoParam* stack = deluge::test::param_stack_exact(song, address, memory);
 	return stack != nullptr && stack->autoParam != nullptr ? stack : nullptr;
 }
 
@@ -142,7 +144,8 @@ std::optional<int32_t> valueAtPos(Song& song, const ParamAddress& address, int32
 int32_t knobPosOf(Song& song, const ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* stack = stackOf(song, address, memory);
-	return stack != nullptr ? stack->paramCollection->paramValueToKnobPos(deluge::players::shownValue(*stack), stack)
+	return stack != nullptr ? deluge::modulation::params::knob_pos_for(stack->kind, stack->paramId,
+	                                                                   deluge::players::shownValue(*stack))
 	                        : INT32_MIN;
 }
 
@@ -152,7 +155,7 @@ void putKnobAt(Song& song, const ParamAddress& address, int32_t pos) {
 	ModelStackWithAutoParam* stack = stackOf(song, address, memory);
 	if (stack != nullptr) {
 		stack->autoParam->setCurrentValueWithNoReversionOrRecording(
-		    stack, stack->paramCollection->knobPosToParamValue(pos, stack));
+		    stack, deluge::modulation::params::value_for_knob(stack->kind, stack->paramId, pos));
 	}
 }
 
