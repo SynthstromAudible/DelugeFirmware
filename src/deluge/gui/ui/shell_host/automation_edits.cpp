@@ -18,6 +18,7 @@
 #include "gui/l10n/strings.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
+#include "hid/led/indicator_leds.h"
 #include "memory/memory_allocator_interface.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -38,6 +39,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
 #include "modulation/automation/lane_ops.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
@@ -242,6 +244,30 @@ public:
 		writer.write({.pos = static_cast<int32_t>(view.modPos()), .length = static_cast<int32_t>(view.modLength())},
 		             writer.value_of_knob(knob), Interpolation::step());
 		mark_edited(at);
+	}
+
+	void show_knobs(const ParamAddress& address, int32_t knob, bool unless_played) override {
+		const ParamAddress at = lane_address(address);
+		const std::optional<bridge::LaneTarget> lane =
+		    currentSong != nullptr ? bridge::lane_at(*currentSong, at) : std::nullopt;
+		// Legacy's editor leaves the rings alone while the knobs act on another timeline than the lane's.
+		if (!lane || knobs_elsewhere(at)) {
+			return;
+		}
+		if (unless_played && playbackHandler.isEitherClockActive() && !bridge::doc_of(*lane)->nodes.empty()) {
+			return;
+		}
+		if (indicator_leds::isKnobIndicatorBlinking(0) || indicator_leds::isKnobIndicatorBlinking(1)) {
+			return;
+		}
+		// A cable's depth swings both ways from zero: its ring is centred on 64.
+		int32_t level = knob + kKnobPosOffset;
+		if (is_cable_lane(at)) {
+			level = view.convertPatchCableKnobPosToIndicatorLevel(level);
+		}
+		const bool bipolar = deluge::modulation::params::isParamBipolar(lane->kind, lane->param_id);
+		indicator_leds::setKnobIndicatorLevel(0, static_cast<uint8_t>(level), bipolar);
+		indicator_leds::setKnobIndicatorLevel(1, static_cast<uint8_t>(level), bipolar);
 	}
 
 	void make_lane(const ParamAddress& address) override { (void)lane_for_edit(lane_address(address)); }

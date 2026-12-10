@@ -20,6 +20,7 @@
 #include "support/real_services.h"
 #include "support/session_rig.h"
 
+#include "board_config.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -29,6 +30,7 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/automation_view.h"
+#include "hid/led/indicator_leds.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -39,6 +41,7 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_manager.h"
+#include "processing/players/playing_value.h"
 #include "project/param_automation.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -61,6 +64,12 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+namespace indicator_leds {
+// The gold knobs' indicator levels as legacy's LEDs last set them (`indicator_leds.cpp`), which no header names.
+extern uint8_t knobIndicatorLevels[];
+extern bool knobIndicatorBipolar[];
+} // namespace indicator_leds
 
 namespace deluge::ui::test::automation {
 
@@ -175,6 +184,14 @@ struct Rig {
 
 namespace detail {
 
+/// @brief Whether `append_lanes` writes each lane's playing value too (`live=`, `-` where no player plays it): the
+///        cases whose value after the edits is played as well as stored.
+inline bool g_live_values = false;
+
+/// @brief Whether `lane_digest` writes the gold knobs' indicator levels too (`knobs=<level><b if bipolar>,...`, a
+///        blinking one marked `*`): the cases whose gold turns the editor claims under a menu.
+inline bool g_knob_levels = false;
+
 /// @brief Every automated lane of @p params, each `[owner p<collection> k<key> n=<nodes>: pos/value~ ...]`, a node
 ///        ramped to from the one before marked `~`.
 inline void append_lanes(std::string& out, std::string_view owner, ParamManager& params) {
@@ -190,6 +207,10 @@ inline void append_lanes(std::string& out, std::string_view owner, ParamManager&
 			out += std::format(" [{} p{} k{} n={}:", owner, i, key, lane.nodes.size());
 			for (const deluge::project::ParamNode& node : lane.nodes) {
 				out += std::format(" {}/{}{}", node.pos, node.value, node.interpolated ? "~" : "");
+			}
+			if (g_live_values) {
+				const std::optional<int32_t> live = deluge::players::playingValue(*collection, key);
+				out += live ? std::format(" live={}", *live) : std::string{" live=-"};
 			}
 			out += ']';
 		});
@@ -246,6 +267,14 @@ inline std::string selection_text(const std::optional<deluge::project::PluginPar
 	const Action* const last = actionLogger.firstAction[BEFORE];
 	out += std::format(" | type={} undo={} redo={} last={}", type, ne::undo_steps(), detail::redo_steps(),
 	                   last != nullptr ? std::format("{}", static_cast<int32_t>(last->type)) : std::string{"-"});
+	if (detail::g_knob_levels) {
+		out += " knobs=";
+		for (int32_t k = 0; k < NUM_LEVEL_INDICATORS; ++k) {
+			out += std::format("{}{}{}{}", k != 0 ? "," : "", indicator_leds::knobIndicatorLevels[k],
+			                   indicator_leds::knobIndicatorBipolar[k] ? "b" : "",
+			                   indicator_leds::isKnobIndicatorBlinking(k) ? "*" : "");
+		}
+	}
 	return out;
 }
 
@@ -540,7 +569,7 @@ private:
 	bool blank_over_view_;
 };
 
-/// @brief The automation view hosted on the scene's root view (`automation_root_for_test`), driven through legacy's
+/// @brief The automation view hosted on the scene's root view (`automation_scene_root`), driven through legacy's
 ///        hooks as the device's input reaches it, exactly as `LegacySide` drives legacy's view: each frame's model the
 ///        same automation digests, read from the scene through the root's free functions, its LEDs off the shared
 ///        shell (a blink the shell's own or legacy's blinker).
@@ -567,7 +596,7 @@ public:
 
 	void enter() override {
 		// The scene's root view hosts the automation view on this side.
-		automation_host_on(&automation_root_for_test());
+		automation_host_on(&automation_scene_root());
 		rig_.configure();
 		reset_arranger_scene();
 		// The scene as the view is constructed: nothing selected, no entry waiting, its ports the host's.

@@ -42,11 +42,6 @@ using widgets::core::EncoderRole;
 
 /// @brief The ticks one automation node spans: a range's ends are written one node wide.
 constexpr int32_t kNodeWidth = 3;
-/// @brief SHIFT + these pads: interpolation, and pad-selection mode.
-constexpr uint8_t kInterpolationX = 0;
-constexpr uint8_t kInterpolationY = 6;
-constexpr uint8_t kPadSelectionX = 0;
-constexpr uint8_t kPadSelectionY = 7;
 /// @brief The lowest knob position a gold turn reaches: a cable's depth swings to -192.
 constexpr int32_t kKnobMin = -64;
 constexpr int32_t kCableKnobMin = -192;
@@ -375,6 +370,9 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 		const int32_t width = std::holds_alternative<Range>(editor->selection) ? kNodeWidth : column_width(x, length);
 		// The pad's own square steps; the nodes pinned beside it keep the lane's joins.
 		edits->write_region(address, {.pos = start, .length = width}, knob, Interpolation::step());
+		if (!std::holds_alternative<Range>(editor->selection)) {
+			edits->show_knobs(address, knob, false);
+		}
 	}
 	return repainted();
 }
@@ -422,7 +420,9 @@ Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const Ui
 	if (!held && !pad_selection_mode_) {
 		// No pad held: the knobs' region, the playhead's while the song plays.
 		if (const std::optional<int32_t> knob = f->shown_knob(address)) {
-			edits->write_at_knobs(address, turned_knob(*lane, *knob, offset));
+			const int32_t turned = turned_knob(*lane, *knob, offset);
+			edits->write_at_knobs(address, turned);
+			edits->show_knobs(address, turned, true);
 		}
 		return repainted();
 	}
@@ -451,6 +451,9 @@ Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const Ui
 	const int32_t knob = turned_knob(*lane, f->knob_at(address, start).value_or(0), offset);
 	edits->write_region(address, {.pos = start, .length = range != nullptr ? kNodeWidth : column_width(x, length)},
 	                    knob, Interpolation::step());
+	if (range == nullptr) {
+		edits->show_knobs(address, knob, false);
+	}
 	if (range != nullptr) {
 		// The line between the range's ends again, from their new values.
 		if (const std::optional<bind::LaneFacts> now = f->lane(address, window())) {

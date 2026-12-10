@@ -3,6 +3,7 @@
 ///        kit's "select a row" popup, and the param and note editors' three lines. Main's screens, word for word.
 
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
 
 #include "gui/l10n/strings.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
@@ -107,6 +108,13 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 		// No lane to show: the owner holds no such param (a kit's MIDI or gate drum), or a cable its sound does not
 		// hold until a pad of the editor makes it. The screen stays clear.
 		return;
+	}
+	// The knob rings on the lane's value at the knobs' position, as legacy's editor sets them each time its screen
+	// draws the lane (`AutomationView::displayAutomation` from `renderOLED`).
+	if (bind::AutomationEdits* edits = ports_ != nullptr ? ports_->automation_edits : nullptr; edits != nullptr) {
+		if (const std::optional<int32_t> knob = f->shown_knob(*address)) {
+			edits->show_knobs(*address, *knob, false);
+		}
 	}
 	const bind::ParamLabel label = f->label(*address);
 	const bool automated = lane->automated;

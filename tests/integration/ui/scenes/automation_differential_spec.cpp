@@ -844,7 +844,8 @@ std::vector<LedgerCase> fix_cases() {
 		               .ledger_row = row,
 		               .task = task});
 	};
-	// The menu's value write over the param editor after a ramped range: the lane's nodes after each write.
+	// The menu's value write over the param editor after a ramped range: the lane's nodes after each write, and the
+	// value each lane plays (a select turn over a held pad is the editor's gold turn, not the menu's scalar write).
 	// The menu view reaches the scene through the root view's members.
 	add("menu_write_over_editor_steps", K::SYNTH, 300, 18,
 	    editor(K::SYNTH)
@@ -860,6 +861,27 @@ std::vector<LedgerCase> fix_cases() {
 	        .up(12, 5)
 	        .up(8, 5)
 	        .tap(ButtonId::Back));
+	// The gold knobs under the menu view, the editor's own: a turn with nothing held (the value at the play position),
+	// then one over a pad held past the hold time (its column's step). The knobs' indicator levels after each.
+	add("menu_view_gold_turns_are_the_editors", K::SYNTH, 300, 18,
+	    editor(K::SYNTH)
+	        .then(menu_view())
+	        .turn(EncoderRole::GoldUpper, 3)
+	        .down(4, 3)
+	        .wait(600)
+	        .turn(EncoderRole::GoldLower, -2)
+	        .up(4, 3)
+	        .turn(EncoderRole::GoldUpper, -1)
+	        .tap(ButtonId::Back));
+	// The same turns with the view current: the knobs' indicator levels after each, as legacy's editor sets them.
+	add("editor_gold_turns_show_the_knobs", K::SYNTH, 300, 18,
+	    editor(K::SYNTH)
+	        .turn(EncoderRole::GoldUpper, 3)
+	        .down(4, 3)
+	        .wait(600)
+	        .turn(EncoderRole::GoldLower, -2)
+	        .up(4, 3)
+	        .turn(EncoderRole::GoldUpper, -1));
 	// A gold knob over a held note in the note editor: a region write while the automation view is the root.
 	add("knob_write_in_note_editor_over_held_note_steps", K::SYNTH, 300, 15,
 	    note_editor(K::SYNTH).down(2, 6).wait(600).turn(EncoderRole::GoldUpper, 3).up(2, 6));
@@ -1264,12 +1286,6 @@ diff::Mask mask_of(const LedgerCase& lc) {
 		mask.oled_d_row = kCvEditorScreenRow;
 		mask.oled_when = " mode=p ";
 	}
-	// Back from the menu view while the song plays, the editor's value at the play position: legacy's and the root
-	// view's differ by a few steps of the lane's ramp, the lanes alike. Left to the parity scripts against `main`.
-	if (lc.c.name == "menu_write_over_editor_steps") {
-		mask.oled_d_row = static_cast<uint16_t>(lc.ledger_row);
-		mask.oled_when = " menu=1 ";
-	}
 	// The arrangement's song: an undo from the arranger opens the view on its synth clip, as legacy and `main` do.
 	const bool arrangement = lc.song == K::ARRANGEMENT;
 	if ((bit(lc.song) & kInstrument) != 0 || lc.song == K::KIT_NO_ROW || arrangement) {
@@ -1627,7 +1643,12 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 				rig.prepare = lc.prepare;
 				am::NoCancels legacy_raised{legacy};
 				am::NoCancels shim_raised{shim};
+				am::detail::g_live_values = lc.c.name == "menu_write_over_editor_steps";
+				am::detail::g_knob_levels = lc.c.name == "menu_view_gold_turns_are_the_editors"
+				                            || lc.c.name == "editor_gold_turns_show_the_knobs";
 				expect(diff::report(c, diff::run(c, legacy_raised, shim_raised))).to_equal(std::string{});
+				am::detail::g_live_values = false;
+				am::detail::g_knob_levels = false;
 				++ran;
 				root_view_cases += lc.task == kRootViewTask ? 1 : 0;
 			}
