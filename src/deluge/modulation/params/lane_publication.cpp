@@ -525,8 +525,13 @@ void LanePublication::publishDirty(bool settle) {
 }
 
 namespace {
-/// The owners whose cable lists the model changed since the last publish point, each once.
-std::vector<project::OwnerKey> g_cableOwners;
+/// The owners whose cable lists the model changed since their song's last publish point, each once, with their song.
+struct CableOwner {
+	::Song* song;
+	project::OwnerKey key;
+	bool operator==(const CableOwner&) const = default;
+};
+std::vector<CableOwner> g_cableOwners;
 
 /// A sound whose cables followed the model at this publish point, and the params to recompute once it is published.
 struct Followed {
@@ -544,10 +549,14 @@ std::optional<bridge::SoundCables> cablesOf(::Song& song, const project::OwnerKe
 /// Rebuild and compile the cables of every owner the model changed, before the walk publishes them.
 std::vector<Followed> followCableOwners(::Song& song) {
 	std::vector<Followed> followed;
-	std::vector<project::OwnerKey> owners;
+	std::vector<CableOwner> owners;
 	owners.swap(g_cableOwners);
-	for (const project::OwnerKey& key : owners) {
-		const std::optional<bridge::SoundCables> cables = cablesOf(song, key);
+	for (const CableOwner& owner : owners) {
+		if (owner.song != &song) {
+			g_cableOwners.push_back(owner); // another song's: it follows at that song's publish, or its next compile
+			continue;
+		}
+		const std::optional<bridge::SoundCables> cables = cablesOf(song, owner.key);
 		if (!cables || !cables->set->listChanged()) {
 			continue;
 		}
@@ -563,8 +572,8 @@ void markCablesChanged(::Song& song, const project::OwnerKey& owner, uint8_t par
 		return;
 	}
 	cables->set->markListChanged(param);
-	if (std::ranges::find(g_cableOwners, owner) == g_cableOwners.end()) {
-		g_cableOwners.push_back(owner);
+	if (const CableOwner pending{&song, owner}; std::ranges::find(g_cableOwners, pending) == g_cableOwners.end()) {
+		g_cableOwners.push_back(pending);
 	}
 }
 

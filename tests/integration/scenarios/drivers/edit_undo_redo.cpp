@@ -134,6 +134,7 @@
 #include "scenarios/drivers/tree_load.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/cable_invariant.h"
 #include "support/lane_stacks.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "util/output_trace.h"
@@ -1438,7 +1439,7 @@ bool tree_cables_agree(Song& song, const deluge::project::OwnerId& owner, std::o
 	if (doc == nullptr) {
 		return records.empty();
 	}
-	// The model's list is the set's list (edit order), and the player's compiled records are a permutation of it.
+	// The model's list is the set's list (edit order), and the player's compiled records are a permutation of it...
 	const std::span<const deluge::project::DocCable> list = set.cableList();
 	if (!std::ranges::equal(doc->cables, list) || list.size() != records.size()) {
 		return false;
@@ -1451,7 +1452,8 @@ bool tree_cables_agree(Song& song, const deluge::project::OwnerId& owner, std::o
 			return false;
 		}
 	}
-	return true;
+	// And the player is the compile of that list, playing the routing the compile makes.
+	return deluge::test::cables_follow_list(set);
 }
 
 /// Every loaded synth clip's and sound row's cables are in the model, beside their depth lanes.

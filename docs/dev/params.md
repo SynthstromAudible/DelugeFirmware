@@ -475,8 +475,11 @@ from 1876 in 169), and what removes it:
 A sound's cables are the model's list, `DocParamManager::cables`, in edit order: an add appends, a removal takes the
 cable out in place, a reroute or a polarity change edits the entry where it stands. A save writes that list
 (`PatchCableSet::cableRecords`), a load fills it in file order, and a clone copies it whole, a cable its sound cannot use
-now included, with its depth lane. A set binds the model's list (`PatchCableSet::bindCables`): an empty slot takes the
-set's own list on the first bind, and a slot that holds a list wins.
+now included, with its depth lane. A set binds the model's list (`PatchCableSet::bindCables`): the slot takes the set's
+list, as `relocateDepthsInto` takes its depth lanes, on the first bind and on any rebind (a clipless set moving to a new
+clip's slot), so cables and depths never disagree. A bind leaves the set's cables where its last compile put them. Every
+edit resolves the list the set reads (`edits::cables::store_at` through `bridge::sound_cables_at`), never a slot found by
+key apart from the set.
 
 The player's set is a function of the list. Every compile (`setupPatching`) starts from the list's order, rebuilt into
 the set first (`rebuildFromList`), never from the last compile's order; the compile then moves the cables the sound
@@ -492,8 +495,10 @@ stack. An index into the list is a place in edit order (`edits::cables::index_in
 read of which cables a sound holds, and the menu's patch cables page (`SoundFacts::cables`) and the automation view's
 cable-presence check (`automation_view::cableExists`) read the list, so an edit shows before the publish.
 
-Three paths take the list into the set at once, without the compile, because their caller uses the cable's lane at
-once: a write that creates a cable's depth (`PatchCableSet::getAutoParamFromId` for edit, `edits::cableDepthLaneForEdit`,
+Outside a compile the routing indexes the set's cables where they stand, so a rebuild there
+(`rebuildFromList`) moves and removes none: it syncs polarities and appends the list's new cables; a reorder or a
+removal waits for the compile its edit marked. Three paths take the list into the set that way, without the compile,
+because their caller uses the cable's lane at once (and each also takes an add made earlier in the same job): a write that creates a cable's depth (`PatchCableSet::getAutoParamFromId` for edit, `edits::cableDepthLaneForEdit`,
 and `bridge::cable_lane_at`'s polarity). Until a2c3c, the automation view's lane for an edit reaches the first through
 its stack, a thin forward to `edits::cables::ensure`. An undo or redo follows at once (`modulation::followCablesNow`):
 the consequences reverted after a cable's resolve their lanes through the set.

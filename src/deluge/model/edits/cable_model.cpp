@@ -2,7 +2,6 @@
 
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
-#include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
@@ -79,11 +78,8 @@ project::DocAutoParam empty_lane() {
 } // namespace
 
 std::optional<Store> store_at(::Song& song, const project::ParamAddress& owner) {
-	if (project::DocParamManager* slot =
-	        bridge::find_tree_slot(song.project, project::BackedParamKey{owner.owner, owner.clip_id})) {
-		return Store{slot->cables, slot->cable_depths};
-	}
-	// A sound the model holds no slot for yet: its set's own list, which its first bind hands to the model
+	// The list the sound's set reads: the model's slot once the set is bound, its own before. Never a slot found by key
+	// apart from the set, which may not be the one it reads.
 	const std::optional<bridge::SoundCables> cables = bridge::sound_cables_at(song, owner);
 	if (!cables) {
 		return std::nullopt;
@@ -199,6 +195,7 @@ void apply(Store store, CableEdit& edit, TimeType time) {
 	const bool carries = delta.op == CableDelta::Op::Reroute || !delta.present_at(side);
 	const bool restores =
 	    delta.op == CableDelta::Op::Reroute || (delta.present_at(side) && delta.op != CableDelta::Op::SetPolarity);
+	const CableRecords from = records_of(store.cables); // worked out before the render is held off
 	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
 	if (carries) {
 		const synth::CableRecord& out = delta.op == CableDelta::Op::Reroute ? leaving : delta.cable();
@@ -206,8 +203,8 @@ void apply(Store store, CableEdit& edit, TimeType time) {
 			edit.lane = take_lane(store, out);
 		}
 	}
-	// Every cable the list loses loses its lane; every cable it gains starts empty, unless it is the one coming back.
-	const CableRecords from = records_of(store.cables);
+	// Every cable the list loses loses its lane; every cable it gains starts empty, unless it is the one coming back,
+	// whose lane moves back in (the next undo or redo takes it out again).
 	for (const synth::CableRecord& cable : from.records()) {
 		if (!to.find(cable.source, cable.target)) {
 			(void)take_lane(store, cable);
@@ -219,7 +216,7 @@ void apply(Store store, CableEdit& edit, TimeType time) {
 			continue;
 		}
 		const bool returning = restores && cable.source == back.source && cable.target == back.target;
-		put_lane(store, cable, returning ? edit.lane : empty_lane());
+		put_lane(store, cable, returning ? std::move(edit.lane) : empty_lane());
 	}
 	store.cables.clear(); // within the reserved capacity
 	store.cables.reserve(kMaxNumPatchCables);

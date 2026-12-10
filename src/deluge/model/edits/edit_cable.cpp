@@ -70,7 +70,10 @@ std::optional<bridge::LaneTarget> cableDepthLaneForEdit(::Song& song, const proj
 	}
 	if (std::optional<CableEdit> added = cables::ensure(song, owner, source, target)) {
 		recordCableEdit(owner, std::move(*added));
-		// The depth exists at once: the set takes the cable from the list now, the compile waits for the publish
+	}
+	// The depth exists at once: the set takes the list's new cables now (this add, or one earlier in the job), the
+	// compile waits for the publish
+	if (sound->set->listChanged()) {
 		(void)sound->set->rebuildFromList();
 	}
 	const project::ParamAddress depth{owner.owner, project::ParamSpace::ENGINE, bridge::cable_depth(source, target),

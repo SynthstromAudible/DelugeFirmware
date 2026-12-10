@@ -32,6 +32,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/param_address.h"
+#include "support/cable_invariant.h"
 #include "support/param_values.h"
 
 #include "support/song_fixture.h"
@@ -290,6 +291,7 @@ describe cable_edits("a patch cable set by its address", ${
 		if (played) {
 			expect(set.records()[*played].polarity).to_equal(deluge::synth::CablePolarity::Unipolar);
 		}
+		expect(deluge::test::cables_follow_list(set)).to_be_true();
 		std::vector<uint32_t> model = listed(set);
 		std::vector<uint32_t> player = compiled(set);
 		std::ranges::sort(model);
@@ -317,6 +319,27 @@ describe cable_edits("a patch cable set by its address", ${
 			    .to_be_false();
 			expect(set.getPatchCableIndex(kCutoff.source, kCutoff.target)).to_equal(uint8_t{255});
 		}
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
+	});
+
+	it("finds a cable added by address for a depth write in the same job, before the publish", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		PatchCableSet& set = cables_of(f);
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		expect(deluge::edits::cables::add(*f.song, owner_of(f), kCutoff).has_value()).to_be_true();
+		const std::optional<deluge::bridge::LaneTarget> lane =
+		    deluge::edits::cableDepthLaneForEdit(*f.song, owner_of(f), kCutoff.source, kCutoff.target);
+		expect(lane.has_value()).to_be_true();
+		const std::optional<ParamAddress> address = lane ? deluge::edits::addressFor(*lane) : std::nullopt;
+		if (address) {
+			deluge::edits::SetParamValue write{*address, 1 << 26, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+			expect(apply(f, write)).to_equal(Error::NONE);
+			expect(deluge::players::shownValue(set, PatchCableSet::getParamId(kCutoff.target, kCutoff.source)))
+			    .to_equal(1 << 26);
+		}
+		expect(deluge::test::cables_follow_list(set)).to_be_true();
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
 	});

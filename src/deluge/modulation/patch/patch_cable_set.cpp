@@ -346,16 +346,14 @@ void PatchCableSet::bindCables(std::vector<deluge::project::DocCable>& model) {
 	if (modelCables_ == &model) {
 		return;
 	}
-	{
-		EditGuard guard{ModelEdit::PARAM_STORE};
-		model.reserve(kMaxNumPatchCables);
-		if (model.empty()) {
-			model = std::move(ownCables_); // the set's first bind: its own list goes to the owner
-		}
-		ownCables_.clear();
-		modelCables_ = &model;
-	}
-	(void)rebuildFromList(); // the model's list wins
+	// The set's list is the truth, as its depth lanes are (relocateDepthsInto): the slot takes it, replacing what it
+	// held, and the set's cables stay where the compile put them, so the routing still indexes them.
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	std::vector<deluge::project::DocCable>& current = cables();
+	model.reserve(kMaxNumPatchCables);
+	model = std::move(current);
+	current.clear();
+	modelCables_ = &model;
 }
 
 bool PatchCableSet::rebuildFromList() {
@@ -370,7 +368,7 @@ bool PatchCableSet::rebuildFromList() {
 	}
 	AudioExcludedSection section; // the render never sees the set half-rebuilt
 	if (!compiling_) {
-		deluge::noteStructuralEdit(deluge::StructuralContainer::PATCH_CABLES); // a compile notes its own
+		return takeListAdditions();
 	}
 	// The runtime cables a permutation of the list's: reorder them, keeping everything else.
 	if (records_.size() == list.size()) {
@@ -413,6 +411,32 @@ bool PatchCableSet::rebuildFromList() {
 		if (appendRuntime(recordOfDoc(cable)) == nullptr) {
 			return false;
 		}
+	}
+	return true;
+}
+
+bool PatchCableSet::takeListAdditions() {
+	// Outside a compile the routing indexes the cables where they stand: none moves or goes. A polarity is synced in
+	// place and a cable new to the list appended; a reorder or a removal waits for the compile the edit marked.
+	const std::vector<deluge::project::DocCable>& list = cables();
+	bool changed = false;
+	for (const deluge::project::DocCable& cable : list) {
+		const deluge::synth::CableRecord record = recordOfDoc(cable);
+		if (const std::optional<size_t> c = records_.find(record.source, record.target)) {
+			if (records_[*c].polarity != record.polarity) {
+				records_.set_polarity(*c, record.polarity);
+				patchCables[*c].polarity = static_cast<Polarity>(cable.polarity);
+				changed = true;
+			}
+			continue;
+		}
+		deluge::noteStructuralEdit(deluge::StructuralContainer::PATCH_CABLES);
+		if (appendRuntime(record) == nullptr) {
+			return false;
+		}
+	}
+	if (changed) {
+		publishRecords();
 	}
 	return true;
 }
@@ -795,15 +819,26 @@ ModelStackWithAutoParam* PatchCableSet::getAutoParamFromId(ModelStackWithParamId
 	deluge::synth::CableTarget paramDescriptor;
 	dissectParamId(modelStack->paramId, &paramDescriptor, &s);
 	uint8_t index = getPatchCableIndex(s, paramDescriptor);
+	if (index == 255 && allowCreation && listChanged_) {
+		// A cable an edit earlier in the job added to the list: the set takes it now, the compile waits for the publish
+		(void)rebuildFromList();
+		index = getPatchCableIndex(s, paramDescriptor);
+	}
 	if (index == 255 && allowCreation) {
 		// A write to a missing cable's depth adds the cable to the model first (decision 4: a thin forward to the model
 		// edit), recorded in the open Action so one undo takes back the write and the cable together. The set takes
 		// it from the list at once so the depth exists; the compile waits for the publish.
 		const deluge::synth::CableTarget target{paramDescriptor.word};
+		// Resolved before the list is touched: a sound in a song whose owner has no address gets no cable, rather
+		// than one no undo would take back.
+		const std::optional<deluge::project::ParamAddress> owner =
+		    modelStack->song != nullptr ? deluge::edits::ownerAddressFor(*modelStack) : std::nullopt;
+		if (modelStack->song != nullptr && !owner) {
+			return modelStack->addAutoParam(nullptr);
+		}
 		if (std::optional<CableEdit> added =
 		        deluge::edits::cables::ensure({.cables = cables(), .depths = depths()}, s, target)) {
-			if (const std::optional<deluge::project::ParamAddress> owner = deluge::edits::ownerAddressFor(*modelStack);
-			    owner && modelStack->song != nullptr) {
+			if (owner) {
 				deluge::edits::cables::mark_changed(*modelStack->song, *owner, *added);
 				deluge::edits::recordCableEdit(*owner, std::move(*added));
 				(void)rebuildFromList();

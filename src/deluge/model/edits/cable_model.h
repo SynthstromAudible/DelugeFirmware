@@ -34,8 +34,8 @@ struct Store {
 	std::vector<project::DocCableDepth>& depths;
 };
 
-/// @brief The model's store of the sound @p owner names (its slot in the song's model; for a sound with no slot yet,
-/// its set's own list, which the set's first bind hands to the model), or none where @p owner names no sound.
+/// @brief The store the set of the sound @p owner names reads: its slot in the song's model once bound, its own list
+/// before (which its bind hands to the model). None where @p owner names no sound.
 [[nodiscard]] std::optional<Store> store_at(::Song& song, const project::ParamAddress& owner);
 
 /// @brief @p store's cables as records, in edit order.

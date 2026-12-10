@@ -244,6 +244,13 @@ class InteractionCableSetWrites(unittest.TestCase):
                     self.counts(rel, text).get("interaction-cable-set-writes"), 2
                 )
 
+    def test_a_rebuild_and_a_bind_out_of_a_compile_are_counted(self):
+        counts = self.counts(
+            "src/deluge/model/edits/x.cpp",
+            "set->rebuildFromList();\nset->bindCables(slot);\nset->cableListForEdit();\n",
+        )
+        self.assertEqual(counts.get("interaction-cable-set-writes"), 3)
+
     def test_the_save_path_is_counted(self):
         counts = self.counts(
             "src/deluge/processing/sound/sound.cpp",

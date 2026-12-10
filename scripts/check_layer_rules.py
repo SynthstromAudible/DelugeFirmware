@@ -326,7 +326,8 @@ INTERACTION_STACKS_RX = r"\bModelStack\w*\b|\b(?:owner_stack_of|stack_of|setupMo
 # a CableRecords value's (an edit's or the model list's), which is not counted.
 CABLE_SET_WRITES_RX = (
     r"->records\s*\(\s*\)"
-    r"|(?:->|\.)(?:appendCable|appendDefaultCable|setPolarity|deletePatchCable|replaceRecords)\s*\("
+    r"|(?:->|\.)(?:appendCable|appendDefaultCable|setPolarity|deletePatchCable|replaceRecords|rebuildFromList"
+    r"|bindCables|cableListForEdit)\s*\("
 )
 
 RULES = [

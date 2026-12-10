@@ -129,9 +129,11 @@ src/deluge/model/drum/non_audio_drum.cpp	interaction-model-stacks	2
 src/deluge/model/drum/non_audio_drum.cpp	model-calls-ui	1
 src/deluge/model/drum/non_audio_drum.h	interaction-model-stacks	3
 src/deluge/model/edits/add_note.cpp	interaction-model-stacks	2
+src/deluge/model/edits/cable_model.cpp	interaction-cable-set-writes	1
 src/deluge/model/edits/clear_clip.cpp	interaction-model-stacks	6
 src/deluge/model/edits/clear_note_row.cpp	interaction-model-stacks	2
 src/deluge/model/edits/clip_length.cpp	interaction-model-stacks	2
+src/deluge/model/edits/edit_cable.cpp	interaction-cable-set-writes	1
 src/deluge/model/edits/kit_row_edits.cpp	interaction-model-stacks	3
 src/deluge/model/edits/move_notes.cpp	interaction-model-stacks	12
 src/deluge/model/edits/multiply_clip.cpp	interaction-model-stacks	2
@@ -140,6 +142,7 @@ src/deluge/model/edits/note_address_for.h	interaction-model-stacks	2
 src/deluge/model/edits/note_params.cpp	interaction-model-stacks	4
 src/deluge/model/edits/nudge_note.cpp	interaction-model-stacks	8
 src/deluge/model/edits/pad_notes.cpp	interaction-model-stacks	6
+src/deluge/model/edits/param_address_for.cpp	interaction-cable-set-writes	1
 src/deluge/model/edits/param_address_for.cpp	interaction-model-stacks	3
 src/deluge/model/edits/param_address_for.h	interaction-model-stacks	5
 src/deluge/model/edits/paste_note_row.cpp	interaction-model-stacks	2
@@ -190,11 +193,13 @@ src/deluge/model/output.cpp	interaction-model-stacks	13
 src/deluge/model/output.h	interaction-model-stacks	17
 src/deluge/model/project_bridge/cable_bridge.cpp	interaction-cable-set-writes	1
 src/deluge/model/project_bridge/lane_target.cpp	note-row-stacks	1
-src/deluge/model/project_bridge/param_build.cpp	interaction-cable-set-writes	1
+src/deluge/model/project_bridge/param_build.cpp	interaction-cable-set-writes	2
 src/deluge/model/project_bridge/param_selection.cpp	interaction-model-stacks	1
 src/deluge/model/project_bridge/param_selection.h	interaction-model-stacks	3
+src/deluge/model/project_bridge/param_stack.cpp	interaction-cable-set-writes	1
 src/deluge/model/project_bridge/param_stack.cpp	interaction-model-stacks	8
 src/deluge/model/project_bridge/param_stack.h	interaction-model-stacks	2
+src/deluge/model/project_bridge/param_tree.cpp	interaction-cable-set-writes	1
 src/deluge/model/project_bridge/setting_apply.cpp	interaction-model-stacks	10
 src/deluge/model/project_bridge/setting_apply.cpp	note-row-stacks	1
 src/deluge/model/project_bridge/setting_projection.cpp	interaction-model-stacks	10
@@ -203,6 +208,7 @@ src/deluge/model/sample/sample_recorder.cpp	model-calls-ui	1
 src/deluge/model/snapshot/param_snapshot.h	interaction-model-stacks	3
 src/deluge/model/song/clip_iterators.cpp	clip-list-writes	1
 src/deluge/model/song/song.cpp	clip-list-writes	8
+src/deluge/model/song/song.cpp	interaction-cable-set-writes	2
 src/deluge/model/song/song.cpp	interaction-model-stacks	102
 src/deluge/model/song/song.cpp	model-calls-display	4
 src/deluge/model/song/song.cpp	model-calls-ui	11

@@ -63,9 +63,10 @@ public:
 	/// @brief Move the set's own depth lanes into @p slot, the owner's table, and resolve from it from now on.
 	void relocateDepthsInto(std::vector<deluge::project::DocCableDepth>& slot);
 	[[nodiscard]] bool depthsRelocated() const { return externalDepths_ != nullptr; }
-	/// @brief Read the clip's cables from @p model, the owner's cable list, from now on. An empty @p model takes the
-	/// set's own list (the first bind of a set built before it had a slot); otherwise the model's list wins and the
-	/// set is rebuilt from it. The list's capacity is reserved for kMaxNumPatchCables, so an edit never allocates.
+	/// @brief Read the clip's cables from @p model, the owner's cable list, from now on. The set's list is the truth,
+	/// as its depth lanes are (relocateDepthsInto): @p model takes it, replacing what it held, and the set's cables
+	/// stay as the last compile left them. The list's capacity is reserved for kMaxNumPatchCables, so an edit never
+	/// allocates.
 	/// @param model The owner's cable list, in edit order.
 	void bindCables(std::vector<deluge::project::DocCable>& model);
 	[[nodiscard]] bool cablesBound() const { return modelCables_ != nullptr; }
@@ -96,8 +97,10 @@ public:
 	/// @brief cableList() as records, in edit order: what an edit validates against, an undo record keeps and a
 	/// save writes.
 	[[nodiscard]] deluge::instruments::classic::CableRecords cableRecords() const;
-	/// @brief Make the set's cables (records and runtime cables) those of cableList(), in its order, each keeping its
-	/// depth lane by identity. No compile.
+	/// @brief Make the set's cables (records and runtime cables) those of cableList(), each keeping its depth lane by
+	/// identity. Inside a compile, in the list's order (the compile's input); outside one, the routing indexes the
+	/// cables where they stand, so it only syncs polarities and appends the list's new cables, and a reorder or a
+	/// removal waits for the compile the edit marked. No compile.
 	/// @return False when a cable could not be added for want of memory: the set holds the cables it could build.
 	bool rebuildFromList();
 	/// @brief Resolve the depths from @p slot, the owner's table, as they stand there: the model is the truth (a set
@@ -263,6 +266,8 @@ private:
 	std::vector<deluge::project::DocCable>::iterator listEntry(PatchSource from, deluge::synth::CableTarget target);
 	/// @brief Append a runtime cable for @p record, its lane kept if it has one. Records nothing in the list.
 	PatchCable* appendRuntime(const deluge::synth::CableRecord& record);
+	/// The rebuild outside a compile: syncs polarities and appends the list's new cables, moving and removing none.
+	bool takeListAdditions();
 	/// @brief The compiled records changed: the set's snapshot takes them at the next publish.
 	void publishRecords();
 	std::vector<deluge::project::DocCableDepth>& depths() {

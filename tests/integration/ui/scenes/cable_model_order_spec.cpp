@@ -20,6 +20,7 @@
 #include "project/param_automation.h"
 #include "storage/storage_manager.h"
 #include "storage/value_serializer.h"
+#include "support/cable_invariant.h"
 
 #include "support/song_fixture.h"
 
@@ -221,17 +222,52 @@ describe cable_model_order("a patch cable set's model list", ${
 		expect(ids_of(set.cableList())).to_equal(ids_of(slot));
 	});
 
-	it("builds from a slot that already holds a list: the model's list wins", _ {
+	it("hands the set's list to a slot that holds another on a bind, as the depths are", _ {
 		ParamManagerForTimeline pm;
 		expect(pm.setupWithPatching()).to_equal(Error::NONE);
 		PatchCableSet& set = *pm.getPatchCableSet();
 		set.appendCable(kA);
 		std::vector<DocCable> slot{doc_cable(kC), doc_cable(kA)};
 		set.bindCables(slot);
-		const std::vector<uint32_t> model{doc_cable(kC).depth.value, doc_cable(kA).depth.value};
-		expect(ids_of(slot)).to_equal(model);
-		expect(ids_of(set.cableList())).to_equal(model);
-		expect(compiled_ids(set)).to_equal(model);
+		const std::vector<uint32_t> held{doc_cable(kA).depth.value};
+		expect(ids_of(slot)).to_equal(held);
+		expect(ids_of(set.cableList())).to_equal(held);
+		expect(compiled_ids(set)).to_equal(held);
+	});
+
+	it("binds a compiled set whose compile reordered its list without touching its routing", _ {
+		ParamManagerForTimeline pm;
+		expect(pm.setupWithPatching()).to_equal(Error::NONE);
+		PatchCableSet& set = *pm.getPatchCableSet();
+		set.appendCable(kA);
+		set.appendCable(kB);
+		set.appendCable(kC);
+		// B unusable: the compile moves it behind C, the list keeps it second.
+		set.setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0).set(2));
+		const std::vector<uint32_t> compiled = compiled_ids(set);
+		expect(deluge::test::cables_follow_list(set)).to_be_true();
+		std::vector<DocCable> slot;
+		set.bindCables(slot);
+		expect(compiled_ids(set)).to_equal(compiled);
+		expect(deluge::test::cables_follow_list(set)).to_be_true();
+		// Bound again, to an empty slot: the list goes with it, and the cables stay.
+		std::vector<DocCable> other;
+		set.bindCables(other);
+		expect(ids_of(other)).to_equal(std::vector<uint32_t>{doc_cable(kA).depth.value, doc_cable(kB).depth.value,
+		                                                      doc_cable(kC).depth.value});
+		expect(compiled_ids(set)).to_equal(compiled);
+		expect(deluge::test::cables_follow_list(set)).to_be_true();
+	});
+
+	it("edits the list the set reads, even where the model holds another slot for its owner", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		PatchCableSet& set = *f.clip->paramManager.getPatchCableSet();
+		std::vector<DocCable> elsewhere;
+		set.bindCables(elsewhere); // the set's list leaves the owner's tree slot
+		expect(add(f, kA)).to_be_true();
+		expect(deluge::edits::cables::index_in(set.cableList(), kA.source, kA.target).has_value()).to_be_true();
+		expect(set.getPatchCableIndex(kA.source, kA.target)).not_().to_equal(uint8_t{255});
+		expect(deluge::test::cables_follow_list(set)).to_be_true();
 	});
 	it("saves cables in edit order", _ {
 		spec::SongFixture f = spec::make_synth_song();
@@ -291,7 +327,7 @@ describe cable_model_order("a patch cable set's model list", ${
 			delugeDealloc(cloned);
 		}
 	});
-	it("lists the menu's cables in the model's order, today's order on an unedited sound", _ {
+	it("lists the menu's cables in the model's order, before and after edits", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		PatchCableSet& set = *f.clip->paramManager.getPatchCableSet();
 		const auto menu = [&] {
@@ -308,11 +344,7 @@ describe cable_model_order("a patch cable set's model list", ${
 			}
 			return ids;
 		};
-		std::vector<uint32_t> today;
-		for (const CableRecord& record : set.records().records()) {
-			today.push_back(depth_of(record));
-		}
-		expect(menu()).to_equal(today);
+		expect(menu()).to_equal(depths(set.cableList()));
 		expect(add(f, kA)).to_be_true();
 		expect(add(f, kB)).to_be_true();
 		expect(add(f, kC)).to_be_true();
