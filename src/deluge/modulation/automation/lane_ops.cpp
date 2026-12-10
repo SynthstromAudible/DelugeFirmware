@@ -786,10 +786,14 @@ addNewNodeAt0IfNecessary:
 
 	// Or if no nodes afterwards
 	else {
+		// The value playing lives with the nodes, so deleting or stealing them would drop it to the clip value. Keep
+		// what's playing, as the clip value (#5425).
+		const int32_t held = shown(lane);
 		if (action) {
 			action->recordParamChangeIfNotAlreadySnapshotted(lane, true); // Steal
 		}
 		nodesRef.clear(); // Delete them - either if no action, or if the above chose not to steal them.
+		deluge::project::set_clip_value(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, held);
 	}
 }
 

@@ -9,6 +9,7 @@
 #include <functional>
 #include <initializer_list>
 #include <limits>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -112,7 +113,7 @@ std::vector<std::pair<std::string, Kernel>> kernels() {
 	    {"deleteTime", [](DocAutoParam& p, const DocAutoParam&) { deleteTime(p, 10, 30, kLoop); }},
 	    {"deleteTime of the last node", [](DocAutoParam& p, const DocAutoParam&) { deleteTime(p, 60, 30, kLoop); }},
 	    {"insertTime", [](DocAutoParam& p, const DocAutoParam&) { insertTime(p, 30, 12); }},
-	    {"trimToLength", [](DocAutoParam& p, const DocAutoParam&) { trimToLength(p, 50, kLoop); }},
+	    {"trimToLength", [=](DocAutoParam& p, const DocAutoParam&) { trimToLength(frame, p, 50, kLoop, 4321); }},
 	    {"generateRepeats, pingponging",
 	     [](DocAutoParam& p, const DocAutoParam&) { generateRepeats(p, kLoop, kLoop * 3, true); }},
 	    {"flattenReverse", [](DocAutoParam& p, const DocAutoParam&) { flattenReverse(p, kLoop); }},
@@ -228,6 +229,79 @@ describe param_edit_relative("the automation kernels over node offsets", ${
 		for (size_t i = 0; i < tempo.nodes.size(); i++) {
 			expect(node_value(0, tempo, tempo.nodes[static_cast<int32_t>(i)])).to_equal(values[i]);
 		}
+	});
+
+	it("shortening past all but one node deletes the curve and keeps the playing value as the clip value", _ {
+		DocAutoParam lane = curve(false);
+		trimToLength(LaneFrame{}, lane, 20, kLoop, 5 << 24);
+		expect(lane.nodes.size()).to_equal(std::size_t{0});
+		expect(clip_value(0, lane)).to_equal(int64_t{5 << 24});
+		DocAutoParam kept = curve(false);
+		trimToLength(LaneFrame{}, kept, 50, kLoop, 5 << 24);
+		expect(kept.nodes.size()).to_equal(std::size_t{3});
+		expect(clip_value(0, kept)).to_equal(int64_t{kClip});
+	});
+
+	it("nudging a step onto the only other leaves one node with the nudged step's value", _ {
+		DocAutoParam lane = lane_of(kClip,
+		                            {{.pos = 0, .value = 1 << 24, .interpolated = false},
+		                             {.pos = kLoop - 1, .value = 7 << 24, .interpolated = false}},
+		                            false);
+		nudgeNonInterpolatingNodesAtPos(lane, kLoop - 1, 1, kLoop);
+		expect(lane.nodes.size()).to_equal(std::size_t{1});
+		if (lane.nodes.size() == 1) {
+			expect(lane.nodes[0].pos).to_equal(0);
+		}
+		expect(getValueAtPos(LaneFrame{}, lane, 40, kLoop, false)).to_equal(7 << 24);
+	});
+
+	it("a whole-loop region write deletes the automation, then sets the clip value", _ {
+		DocAutoParam lane = curve(false);
+		const std::optional<RegionWriteResult> written =
+		    setValueForRegion(LaneFrame{}, lane, 0, kLoop, 77777, kLoop, false, false, false, false, 0, false);
+		expect(written.has_value()).to_be_true();
+		if (written) {
+			expect(written->automationChanged).to_be_true();
+		}
+		expect(lane.nodes.size()).to_equal(std::size_t{0});
+		expect(clip_value(0, lane)).to_equal(int64_t{77777});
+		DocAutoParam flat = lane_of(kClip, {}, false);
+		const std::optional<RegionWriteResult> unchanged =
+		    setValueForRegion(LaneFrame{}, flat, 0, kLoop, 77777, kLoop, false, false, false, false, 0, false);
+		if (unchanged) {
+			expect(unchanged->automationChanged).to_be_false();
+		}
+	});
+
+	it("deleting arranger time keeps both passages as they played, within one of rounding where a node splits a ramp", _ {
+		const std::vector<DocAutoParam> curves{
+		    curve(false), other_curve(false),
+		    lane_of(kClip, {{.pos = 10, .value = 1 << 24, .interpolated = false},
+		                    {.pos = 50, .value = 9 << 24, .interpolated = true}}, false),
+		    lane_of(kClip, {{.pos = 0, .value = 3 << 24, .interpolated = true},
+		                    {.pos = 30, .value = 8 << 24, .interpolated = true},
+		                    {.pos = 60, .value = 2 << 24, .interpolated = false}}, false),
+		    lane_of(kClip, {{.pos = 20, .value = 4 << 24, .interpolated = true},
+		                    {.pos = 40, .value = 4 << 24, .interpolated = true},
+		                    {.pos = 70, .value = 1 << 24, .interpolated = true}}, false)};
+		const std::vector<std::pair<int32_t, int32_t>> cuts{{5, 10}, {20, 10}, {30, 30}, {0, 20}, {60, 40}, {80, 20}, {45, 1}};
+		std::vector<std::string> wrong;
+		for (std::size_t c = 0; c < curves.size(); c++) {
+			for (const auto [start, length] : cuts) {
+				DocAutoParam after = curves[c];
+				deleteTime(after, start, length, kInt32Max);
+				for (int32_t t = 0; t < 200; t++) {
+					const int64_t was = getValueAtPos(LaneFrame{}, curves[c], t < start ? t : t + length, kInt32Max, false);
+					const int64_t is = getValueAtPos(LaneFrame{}, after, t, kInt32Max, false);
+					if (is - was > 1 || was - is > 1) {
+						wrong.push_back("curve " + std::to_string(c) + " cut " + std::to_string(start) + "+"
+						                + std::to_string(length) + " tick " + std::to_string(t) + ": "
+						                + std::to_string(is) + " not " + std::to_string(was));
+					}
+				}
+			}
+		}
+		expect(wrong).to_equal(std::vector<std::string>{});
 	});
 });
 

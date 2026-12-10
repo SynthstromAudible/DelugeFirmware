@@ -1998,7 +1998,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				ModelStackWithAutoParam* ms = buildStack(buf, loopLen, nr);
 				bindOracle(ms, &ap, &apDoc);
 				ap.trimToLength(static_cast<uint32_t>(newLen), /*action=*/nullptr, ms);
-				deluge::project::trimToLength(doc, newLen, loopLen);
+				deluge::project::trimToLength(deluge::project::LaneFrame{}, doc, newLen, loopLen, /*playing=*/0);
 				expectDocMatchesEngine(apDoc, doc, "trimToLength: matches engine oracle");
 			}
 		}

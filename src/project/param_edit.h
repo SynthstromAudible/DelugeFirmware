@@ -114,8 +114,12 @@ int32_t homogenizeRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int
                          bool interpolateLeftNode, bool interpolateRightNode, int32_t effectiveLength, bool reversed,
                          bool recordingLinearly, int32_t posAtWhichClipWillCut = 2147483647);
 
-/// @brief Remove the time span [startPos, startPos+lengthToDelete) from the timeline: nodes inside it are deleted and
-/// everything after shifts left by that much, capping the cut point with a node so the pre-cut value is preserved.
+/// @brief Remove the time span [startPos, startPos+lengthToDelete) from the timeline (the arranger's cut, #5425's):
+/// each tick before it plays what it did and each tick after it what played the span's length later, within one of
+/// rounding where a node now splits a ramp. The nodes cut become the ones that needs: the end of a ramp running into
+/// the cut, the first node's value at 0 where the cut takes every node from a first that ramped, and a step at the cut
+/// point holding the value at its far edge (a node already there becomes a step); none where the curve holds across
+/// the cut.
 /// @param p              The automation.
 /// @param startPos       Start of the span, in ticks.
 /// @param lengthToDelete Span length, in ticks.
@@ -162,13 +166,15 @@ void flattenReverse(DocAutoParam& p, int32_t reverseDirectionWithLength);
 ///
 /// If dropping the tail would change the effective value at pos 0 (e.g. under looping wraparound, when no node
 /// already sits there), a new non-interpolating node is inserted at pos 0 carrying the pre-trim value so playback
-/// continuity at the loop point is preserved. If fewer than 2 nodes would remain afterwards, all automation is
-/// cleared instead.
+/// continuity at the loop point is preserved. If fewer than 2 nodes would remain afterwards, the curve is deleted and
+/// the value playing stays, as the clip value (#5425).
+/// @param frame      The lane's frame.
 /// @param p          The automation.
 /// @param newLength  The new length, in ticks.
 /// @param loopLength The timeline loop length (for the value lookup); pass 2147483647 (INT32_MAX) for an
 ///                   infinite/non-looping timeline.
-void trimToLength(DocAutoParam& p, int32_t newLength, int32_t loopLength);
+/// @param playing    The value the lane plays now.
+void trimToLength(LaneFrame frame, DocAutoParam& p, int32_t newLength, int32_t loopLength, int32_t playing);
 
 /// @brief Concatenate/tile @p src's automation onto the end of @p dest, at the seam @p oldLength (the length of the
 /// repeat already in @p dest).
@@ -199,8 +205,9 @@ constexpr size_t appendParamRoom(size_t srcNodes) {
 /// @brief Nudge the single non-interpolating node at @p pos by @p offset within a loop of @p lengthBeforeLoop.
 ///
 /// Moves it to `pos + offset`, wrapping at the loop edges, and merges into (or is erased by) whatever node already
-/// sits at the destination. A node that doesn't exist at @p pos, or that is interpolated, is left untouched. This is
-/// the pure node-mutation kernel; undo snapshots and interpolation-cursor resets are the caller's.
+/// sits at the destination; a wrap onto the only other node leaves that one node, holding the nudged value. A node that
+/// doesn't exist at @p pos, or that is interpolated, is left untouched. This is the pure node-mutation kernel; undo
+/// snapshots and interpolation-cursor resets are the caller's.
 /// @param p                The automation.
 /// @param pos              The node's position, in ticks.
 /// @param offset           Must be +1 or -1.

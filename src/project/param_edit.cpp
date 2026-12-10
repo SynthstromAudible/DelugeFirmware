@@ -536,56 +536,90 @@ int32_t homogenizeRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int
 }
 
 void deleteTime(DocAutoParam& p, int32_t startPos, int32_t lengthToDelete, int32_t loopLength) {
+	// #5425's arranger cut. The curve plays (offsetAtPos): before its first node, the first node's value if that is a
+	// ramp, else the last node's; between two nodes, the left one's, or a ramp into the right one if that is a ramp (a
+	// ramp between equal values holds still); after its last node, the last node's. The cut keeps each tick before it
+	// playing what it did and each tick after it what played the cut's length later. The nodes that needs follow from
+	// the curve's shape at the cut's two edges:
+	// - one tick before the cut, the end of a ramp running into it, at the value it reached there;
+	// - at 0, the first node's value as a step, where every node from the first is cut and that node was a ramp from a
+	//   value other than the last node's;
+	// - at the cut point, a step holding the value at the cut's far edge, unless a node is there, which becomes a step.
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	auto& nodes = p.nodes;
-
-	int32_t endPos = startPos + lengthToDelete;
+	const int32_t endPos = startPos + lengthToDelete;
+	const auto numNodes = static_cast<int32_t>(nodes.size());
 	int32_t start = firstAtOrAfter(nodes, startPos);
-	int32_t end = firstAtOrAfter(nodes, endPos);
+	const int32_t end = firstAtOrAfter(nodes, endPos);
+	if (start >= numNodes) {
+		return; // nothing at or after the cut: the curve holds the same value either side of it
+	}
+	const bool cuts = end > start;
+	const bool next_ramps =
+	    start > 0 && nodes[start].interpolated() && nodes[start].offset() != nodes[start - 1].offset();
+	if (cuts || next_ramps) {
+		// The offsets the nodes need, read before anything changes
+		const bool node_at_end = end < numNodes && nodes[end].pos == endPos;
+		bool ramp_in = next_ramps && nodes[start - 1].pos < startPos - 1;
+		bool intro =
+		    start == 0 && startPos > 0 && nodes[0].interpolated() && nodes[0].offset() != nodes[numNodes - 1].offset();
+		bool hold = !node_at_end;
+		const int64_t ramp_offset =
+		    ramp_in ? offsetAtPos(spanOf(nodes), static_cast<uint32_t>(startPos - 1), loopLength, false) : 0;
+		const int64_t intro_offset = nodes[0].offset();
+		const int64_t hold_offset =
+		    hold ? offsetAtPos(spanOf(nodes), static_cast<uint32_t>(endPos), loopLength, false) : 0;
 
-	int32_t numToDelete = end - start;
-	if (numToDelete > 0) {
-		bool shouldAddNodeAtPos0 = false;
-		int64_t oldValue = 0;
-
-		// If we're chopping off the final node, we'll want a node at pos 0 (if none there) to hold its value.
-		if (end >= static_cast<int32_t>(nodes.size())) {
-			shouldAddNodeAtPos0 = nodes[0].pos != 0;
-			if (shouldAddNodeAtPos0) {
-				oldValue = offsetAtPos(spanOf(nodes), 0, loopLength, false);
+		// The nodes cut become those needed, and any more are reserved before anything changes. Without memory for
+		// them a passage at the cut gives way: the one after it, which then runs on from the node before it. Where no
+		// node follows the cut, the step there is the curve's last node, whose value the curve plays before its first:
+		// that stays, as the end of the ramp into the cut, which then ends at the cut point instead.
+		const int32_t have = end - start;
+		bool hold_ramps = false;
+		const auto needed = [&] { return static_cast<int32_t>(ramp_in || intro) + static_cast<int32_t>(hold); };
+		while (needed() > have && !nodes.insertAt(start, needed() - have)) {
+			if (hold && ramp_in && end >= numNodes) {
+				ramp_in = false;
+				hold_ramps = true;
+			}
+			else if (hold) {
+				hold = false;
+			}
+			else {
+				ramp_in = false;
+				intro = false;
 			}
 		}
-		// Otherwise, put a node at the cut-point (which becomes startPos) if the next node isn't already there —
-		// repurpose the first node we were going to delete.
-		else if (nodes[end].pos > endPos) {
-			RelativeParamNode& cutNode = nodes[start];
-			cutNode.set_offset(offsetAtPos(spanOf(nodes), static_cast<uint32_t>(endPos), loopLength, false));
-			cutNode.pos = startPos;
-			cutNode.set_interpolated(false);
-			numToDelete--; // that's one node we're keeping after all
-			start++;
-			// If numToDelete is now 0 the erase below is a no-op and shouldAddNodeAtPos0 is false, so falling
-			// through to the erase is correct.
+		if (have > needed()) {
+			nodes.erase(nodes.begin() + start + needed(), nodes.begin() + start + have);
 		}
 
-		nodes.erase(nodes.begin() + start, nodes.begin() + start + numToDelete);
-
-		if (shouldAddNodeAtPos0) {
-			(void)nodes.insertAt(0);
-			nodes[0].set_offset(oldValue);
-			nodes[0].pos = 0;
-			nodes[0].set_interpolated(false);
-			start++; // we shifted everything along by inserting at index 0
+		int32_t i = start;
+		if (intro) {
+			RelativeParamNode& node = nodes[i++];
+			node.pos = 0;
+			node.set_offset(intro_offset);
+			node.set_interpolated(false);
 		}
+		else if (ramp_in) {
+			RelativeParamNode& node = nodes[i++];
+			node.pos = startPos - 1;
+			node.set_offset(ramp_offset);
+			node.set_interpolated(true);
+		}
+		if (hold) {
+			RelativeParamNode& node = nodes[i++];
+			node.pos = startPos;
+			node.set_offset(hold_offset);
+			node.set_interpolated(hold_ramps);
+		}
+		else if (node_at_end) {
+			nodes[i].set_interpolated(false);
+		}
+		start = i;
 	}
-
 	for (int32_t i = start; i < static_cast<int32_t>(nodes.size()); i++) {
 		nodes[i].pos -= lengthToDelete;
-	}
-
-	// A lone remaining node isn't meaningful automation — drop it.
-	if (nodes.size() == 1) {
-		nodes.erase(nodes.begin());
 	}
 }
 
@@ -833,7 +867,7 @@ void flattenReverse(DocAutoParam& p, int32_t reverseDirectionWithLength) {
 	// oldNodes frees its deep copy on destruction.
 }
 
-void trimToLength(DocAutoParam& p, int32_t newLength, int32_t loopLength) {
+void trimToLength(LaneFrame frame, DocAutoParam& p, int32_t newLength, int32_t loopLength, int32_t playing) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	auto& nodes = p.nodes;
 
@@ -870,9 +904,11 @@ void trimToLength(DocAutoParam& p, int32_t newLength, int32_t loopLength) {
 			nodes[0].set_interpolated(false);
 		}
 	}
-	// Otherwise fewer than 2 nodes would remain — not meaningful automation, so drop it all.
+	// Otherwise fewer than 2 nodes would remain — not meaningful automation, so drop it all. The value playing lives
+	// with the nodes: it stays, as the clip value (#5425).
 	else {
 		nodes.clear();
+		set_clip_value(p, frame.baseline, playing);
 	}
 }
 
@@ -1010,16 +1046,11 @@ void nudgeNonInterpolatingNodesAtPos(DocAutoParam& p, int32_t pos, int32_t offse
 
 		nodes.erase(nodes.begin() + eraseIndex);
 
-		// If the node we're nudging toward would get collided with, just take it over...
+		// If the node we're nudging toward would get collided with, just take it over. That can leave a single node,
+		// which holds the nudged value everywhere: emptying the curve would expose the clip value under it (#5425).
 		if (nodes[neighborIndex].pos == destPos) {
-			// ...unless that would leave only one node total — then there's nothing left to automate.
-			if (nodes.size() == 1) {
-				nodes.clear();
-			}
-			else {
-				nodes[neighborIndex].set_offset(ourValue);
-				nodes[neighborIndex].set_interpolated(false);
-			}
+			nodes[neighborIndex].set_offset(ourValue);
+			nodes[neighborIndex].set_interpolated(false);
 		}
 		// Otherwise, create a new node at the destination, at its sorted position: wrapping left lands it at the
 		// end, but wrapping right lands it at the start.
@@ -1077,11 +1108,12 @@ std::optional<RegionWriteResult> setValueForRegion(LaneFrame frame, DocAutoParam
 	}
 
 	// Special case: the region covers the whole loop/Clip/TimelineCounter — collapse to a flat value.
+	// The automation is deleted, then the value set; the caller notifies once it is in place (#5425).
 	if (length == static_cast<uint32_t>(effectiveLength)) {
+		const bool automated = !nodes.empty();
 		nodes.clear();
 		set_base(p, frame.baseline, value);
-		// automationChanged stays false on this path; base is set with no interp reset / UI notify.
-		return RegionWriteResult{.automationChanged = false, .currentValueEffect = RegionCurrentValueEffect::Set};
+		return RegionWriteResult{.automationChanged = automated, .currentValueEffect = RegionCurrentValueEffect::Set};
 	}
 
 	// Normal case: homogenize the region to a single flat/ramped segment.
