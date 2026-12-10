@@ -22,6 +22,7 @@ def sdk_root_from_metadata(metadata_json: str) -> Path:
 
 
 def host_triple(rustc_vv: str) -> str:
+    """The `host:` triple from `rustc -vV` output."""
     for line in rustc_vv.splitlines():
         if line.startswith("host: "):
             return line.removeprefix("host: ").strip()
@@ -53,8 +54,25 @@ def stage(root: Path, config_args: list[str], elf: Path, out: Path) -> int:
                 ["rustc", "-vV"], capture_output=True, text=True, check=True
             ).stdout
         )
-    except (subprocess.CalledProcessError, LookupError) as e:
+    except subprocess.CalledProcessError as e:
+        print(
+            f"stage: cannot find deluge-sdk's packer: {e}\n{e.stderr or ''}",
+            file=sys.stderr,
+        )
+        return 1
+    except (LookupError, FileNotFoundError) as e:
         print(f"stage: cannot find deluge-sdk's packer: {e}", file=sys.stderr)
         return 1
+    manifest = sdk / "tools/cargo-deluge/Cargo.toml"
+    if not manifest.is_file():
+        print(
+            f"stage: deluge-sdk at {sdk} has no v2 packer (tools/cargo-deluge)",
+            file=sys.stderr,
+        )
+        return 1
     cmd = uf2_command(sdk, root / "target" / "cargo-deluge", host, elf, out)
-    return subprocess.run(cmd, cwd=root, check=False).returncode
+    try:
+        return subprocess.run(cmd, cwd=root, check=False).returncode
+    except FileNotFoundError as e:
+        print(f"stage: cannot run cargo: {e}", file=sys.stderr)
+        return 1

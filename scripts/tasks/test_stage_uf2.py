@@ -1,8 +1,7 @@
 """Tests for stage_uf2.py: `python3 -m unittest test_stage_uf2` (from scripts/tasks/).
 
-Gate registry-selftest (part):
-    the build finds cargo-deluge in the deluge-sdk checkout its own crates come from, and runs its uf2
-    packer for the host without the serial feature
+The build finds cargo-deluge in the deluge-sdk checkout its own crates come from and runs its uf2 packer for the
+host without the serial feature.
 """
 
 import json
