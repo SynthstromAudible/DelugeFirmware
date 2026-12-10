@@ -97,6 +97,13 @@ public:
 	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
 	/// @brief The entry the next `open` without one takes, as the host's `RootViews::to_automation` asks for it.
 	void request(const bind::AutomationEntry& entry) { pending_entry_ = entry; }
+	/// @brief The context an `open` without an entry resumes in, as the host sets it where no entry comes (the
+	///        arranger opened, a clip's transition drawing the view).
+	void resume_from(bind::AutomationEntry::From from) { resume_from_ = from; }
+	/// @brief The context the next `open` without an entry opens in: the requested entry's, else the resumed one.
+	[[nodiscard]] bind::AutomationEntry::From next_from() const {
+		return pending_entry_ ? pending_entry_->from : resume_from_;
+	}
 	void set_ports(const bind::Ports* ports);
 	/// @brief Forget every hold and toggle, as a fresh boot finds the scene.
 	void reset();
@@ -153,6 +160,17 @@ private:
 	void select(project::ParamTarget target, std::optional<bind::ShortcutPad> pad);
 	/// @brief Back to the overview, the owner's selection cleared and any popup taken down.
 	void to_overview();
+	/// @brief The param editor's held pads let go without writing, its pad selection ended: what leaving the editor
+	///        or the view does to them.
+	void end_editor_presses();
+	/// @brief The session's press on (@p x, @p y) let go, the hold's step closed when it was the last: a param editor's
+	///        pad released after the editor went back to the overview.
+	void release_editor_press(uint8_t x, uint8_t y);
+	/// @brief CLIP, SESSION or KEYBOARD pressed to leave the view for @p to: refused while anything is held, except
+	///        pads held in pad selection, which are let go.
+	shell::Result leave(Leave to);
+	/// @brief A select turn in the note editor: the held notes' probability or iterance, or the auditioned row's.
+	shell::Result note_select_turn(int8_t offset, const shell::UiContext& ctx);
 
 	shell::Result button(const shell::UiEvent& event, const shell::UiContext& ctx);
 	shell::Result pad(const shell::UiEvent& event, const shell::UiContext& ctx);
@@ -174,6 +192,9 @@ private:
 	shell::Result clear_button(bool on);
 	/// @brief A horizontal turn in the param editor: the lane shifted, the audio clip's length, the zoom or the scroll.
 	shell::Result editor_horizontal(int8_t offset, const shell::UiContext& ctx);
+	/// @brief A horizontal turn on an editor's timeline: the zoom with the horizontal encoder held, else the scroll
+	///        with nothing held, its position shown.
+	shell::Result timeline_horizontal(int8_t offset, const shell::UiContext& ctx);
 	/// @brief A range's line written again: between the pads' rows, or between the lane's values at its ends.
 	void fill_range(const project::ParamAddress& address, const bind::LaneFacts& lane, const Range& range,
 	                bool from_lane);
@@ -341,6 +362,10 @@ private:
 	std::optional<uint32_t> blink_anchor_ms_{};
 	uint32_t blink_fired_step_ = UINT32_MAX;
 	std::optional<bind::AutomationEntry> pending_entry_{};
+	/// The context an opening with no entry of its own resumes in: the last opening's, or the host's since.
+	bind::AutomationEntry::From resume_from_ = bind::AutomationEntry::From::CLIP;
+	/// While a select turn's probability or iterance popup is up: when it comes down, half a second after the turn.
+	std::optional<uint32_t> probability_popup_until_ms_;
 	/// The kit row the scene last showed: its param editor goes back to the overview when another drum is selected.
 	std::optional<bind::LaneOwner> seen_drum_;
 	/// A track auditioned from its arrangement row while its audition pad is held: the screen shows its type and

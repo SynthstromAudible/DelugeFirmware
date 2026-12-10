@@ -3,6 +3,7 @@
 ///        takes it, and the instrument clip's rows just off the screen (none for an audio clip).
 
 #include "gui/ui/shell_host/clip_frames.h"
+#include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
@@ -18,7 +19,7 @@ namespace {
 /// @brief The automation view in the clip's context: an open draws the store before `AutomationView::opened`, which
 ///        would otherwise draw the arranger's automation left from its last visit.
 void clip_context() {
-	automationView.onArrangerView = false;
+	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 	automationView.navSysId = automationView.getNavSysId();
 	automationView.setAutomationParamType();
 }

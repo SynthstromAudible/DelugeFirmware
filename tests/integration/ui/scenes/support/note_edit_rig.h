@@ -795,6 +795,8 @@ public:
 		std::construct_at(&instrumentClipView);
 		std::destroy_at(&automationView);
 		std::construct_at(&automationView);
+		// No mod region, as at boot: a press the case before ended holding leaves none behind.
+		view.setModRegion();
 		// The clipboards, empty as at boot: a case pastes only what it copied.
 		deluge::gui::shell_host::forget_note_clipboard();
 		rig_.reseed();

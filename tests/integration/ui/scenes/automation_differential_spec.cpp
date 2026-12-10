@@ -732,8 +732,6 @@ struct Awaiting {
 constexpr std::array kAwaiting{
     Awaiting{"scale_toggle", kInstrument, "the instrument clip screen's scale button, shared with the clip view"},
     Awaiting{"note_scale", kNoteEditor, "the note editor's SCALE, ported with the clip view's scale button (T20)"},
-    Awaiting{"note_probability", kNoteEditor,
-             "a lane-owned select turn on held notes over the shell's probability-or-iterance turn (T17)"},
     Awaiting{"save_kit_row", bit(K::KIT),
              "the kit LED under a guest the scene opens, ported with the clip view's buttons (T20)"},
     // The rig's legacy side makes no track for the press either, so run now the case would pass without showing the
@@ -1219,7 +1217,7 @@ constexpr int kFirstFixRow = 300;
 constexpr int kLastFixRow = 305;
 
 /// @brief The last task whose cases run against the scene.
-constexpr uint8_t kPortedThrough = 15;
+constexpr uint8_t kPortedThrough = 17;
 
 /// @brief Whether a case runs against the scene: its task has landed, it waits on no other lane, and legacy decides it.
 bool ported(const LedgerCase& lc) {
@@ -1238,15 +1236,25 @@ constexpr uint16_t kCvEditorScreenRow = 218;
 ///        a param editor its select turn walked into is on it.
 diff::Mask mask_of(const LedgerCase& lc) {
 	diff::Mask mask = lc.c.mask;
+	// A walk that leaves the view leaves it for another root, legacy's on both sides, which that root's own specs
+	// compare: a walk compares the view, its exits and its returns.
+	if (lc.c.name.starts_with("walk ")) {
+		mask.skip_when = " mode=- ";
+	}
 	const diff::Step walk_step = editor(K::CV).s.front();
 	if (lc.song == K::CV && std::ranges::find(lc.c.steps, walk_step) != lc.c.steps.end()) {
 		mask.oled_d_row = kCvEditorScreenRow;
 		mask.oled_when = " mode=p ";
 	}
-	if ((bit(lc.song) & kInstrument) != 0 || lc.song == K::KIT_NO_ROW) {
+	// The arrangement's song: an undo from the arranger opens the view on its synth clip, as legacy and `main` do.
+	const bool arrangement = lc.song == K::ARRANGEMENT;
+	if ((bit(lc.song) & kInstrument) != 0 || lc.song == K::KIT_NO_ROW || arrangement) {
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 			mask.mask_pad(kMute, y, kClipSidebarRow);
 			mask.mask_pad(kAudition, y, kClipSidebarRow);
+		}
+		if (arrangement) {
+			mask.pads_when = " ctx=synth ";
 		}
 	}
 	return mask;

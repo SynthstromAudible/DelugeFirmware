@@ -586,6 +586,14 @@ Result AutomationScene::editor_horizontal(int8_t offset, const UiContext& ctx) {
 	if (context_.kind == ContextKind::AudioClip && no_mode && ctx.held.has(ButtonId::XEnc) && ctx.shift) {
 		return audio_length_without_stretch(offset);
 	}
+	return timeline_horizontal(offset, ctx);
+}
+
+Result AutomationScene::timeline_horizontal(int8_t offset, const UiContext& ctx) {
+	const services::NoteEditSession* s = session();
+	const bool pressed = s != nullptr && s->count() != 0;
+	const bool no_mode = !pressed && !x_holding_ && (s == nullptr || !s->auditioning());
+	Result r = repainted();
 	const bind::TimelineLimits limits = timeline_limits();
 	if (x_holding_) {
 		if (!pressed && timeline_.zoom(offset, limits.max_zoom, ctx.now_ms) == timeline::ZoomOutcome::Zoomed) {

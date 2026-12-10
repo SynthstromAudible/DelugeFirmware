@@ -385,6 +385,10 @@ public:
 		return true;
 	}
 
+	[[nodiscard]] std::optional<project::NoteParam> probability_or_iterance(int32_t offset) const override {
+		return probability_or_iterance_turn(offset);
+	}
+
 	/// The clipboard emptied.
 	void forget_copied() {
 		if (copied_.nodes != nullptr) {

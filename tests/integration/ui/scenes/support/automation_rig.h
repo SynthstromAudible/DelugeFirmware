@@ -434,6 +434,16 @@ public:
 			drawn.assign(screen.begin(), screen.end());
 		}
 		diff::Frame out = live_.frame(at_ms);
+		// A select turn's probability or iterance popup taken down half a second after the turn, as the view's graphics
+		// routine takes it down each frame; the frame read again at the same time.
+		if (getRootUI() == &automationView && automationView.probabilityChanged
+		    && AudioEngine::audioSampleTimer - automationView.timeSelectKnobLastReleased >= kSampleRate / 2) {
+			automationView.probabilityChanged = false;
+			display->cancelPopup();
+			std::string popups = std::move(out.popups);
+			out = live_.frame(at_ms);
+			out.popups = popups + out.popups;
+		}
 		if (getCurrentUI() == &automationView && automationView.onArrangerView) {
 			// The view's graphics routine in the arranger's context, as the device runs it each frame (the scene's
 			// side runs the same frame): RECORD and the record-arming view's timers reach the arranger, then the
@@ -449,13 +459,16 @@ public:
 		}
 		draw_range_ends(out);
 		draw_auditioned_track(out);
-		if (blank_over_view_ && getCurrentUI() != getRootUI()) {
+		if (blank_over_view_ && (getCurrentUI() != getRootUI() || getRootUI() != &automationView)) {
 			// A UI over the view is the shared shell's guest on every side: the menu and browser specs compare it.
+			// Another root, left to, is legacy's on every side until its own lane: its specs compare it.
 			out.oled = session::kUiOverView;
 			out.pads = {};
 		}
-		out.model = lane_digest(legacy_type()) + " | " + ui_digest(legacy_view_state(), legacy_extras_)
-		            + (blank_over_view_ ? menu_root_text() : std::string{});
+		// Off the root the editor's type is the view's own memory, which the scene side does not draw from.
+		const char type = blank_over_view_ && getRootUI() != &automationView ? '-' : legacy_type();
+		out.model = lane_digest(type) + " | " + ui_digest(legacy_view_state(), legacy_extras_)
+		            + (blank_over_view_ && getRootUI() == &automationView ? menu_root_text() : std::string{});
 		return out;
 	}
 
@@ -529,6 +542,69 @@ private:
 	bool blank_over_view_;
 };
 
+/// @brief The host's `RootViews` and `AutomationLeaves`, each request passed on and noted: the scene side tells a root
+///        the scene asked for from one legacy opened under it.
+class AskedLeaves final : public deluge::ui::scenes::bind::RootViews,
+                          public deluge::ui::scenes::bind::AutomationLeaves {
+public:
+	/// Whether a request that changes the root was made since the last `clear`.
+	bool asked = false;
+	void clear() { asked = false; }
+
+	void to_session_or_arranger() override { ask().to_session_or_arranger(); }
+	void to_automation(deluge::ui::scenes::bind::AutomationEntry entry) override { ask().to_automation(entry); }
+	void to_instrument_clip() override { ask().to_instrument_clip(); }
+	[[nodiscard]] bool menu_shortcut_pad(uint8_t x, uint8_t y, bool on) override {
+		return views().menu_shortcut_pad(x, y, on);
+	}
+	void next_audio_output(int8_t direction) override { views().next_audio_output(direction); }
+	void open_clip_menu() override { views().open_clip_menu(); }
+	void clip_shortcut_overview(deluge::ui::scenes::bind::OverviewPads& pads) override {
+		views().clip_shortcut_overview(pads);
+	}
+	void open_song_saver() override { views().open_song_saver(); }
+	void open_song_loader() override { views().open_song_loader(); }
+	void open_clear_song() override { views().open_clear_song(); }
+	void to_clip_view(std::optional<deluge::project::ClipAddress> clip) override { ask().to_clip_view(clip); }
+	void to_arranger() override { ask().to_arranger(); }
+	void to_arranger_holding(deluge::project::ClipAddress clip, uint8_t x, uint8_t y,
+	                         const deluge::ui::scenes::bind::ArrangementPlacement& placed) override {
+		ask().to_arranger_holding(clip, x, y, placed);
+	}
+	void open_song_menu() override { views().open_song_menu(); }
+	void to_performance() override { ask().to_performance(); }
+	void to_session() override { ask().to_session(); }
+	void to_session_holding(deluge::project::ClipAddress clip, uint8_t x, uint8_t y) override {
+		ask().to_session_holding(clip, x, y);
+	}
+	void into_clip(deluge::project::ClipAddress clip, uint8_t x, uint8_t y, int32_t instance_start) override {
+		ask().into_clip(clip, x, y, instance_start);
+	}
+	void open_track_name(deluge::project::TrackId track) override { views().open_track_name(track); }
+	void open_audio_input(deluge::project::TrackId track) override { views().open_audio_input(track); }
+	void open_stem_export_cancel() override { views().open_stem_export_cancel(); }
+
+	void back_to_arranger() override {
+		asked = true;
+		deluge::gui::shell_host::automation_leaves().back_to_arranger();
+	}
+	void to_audio_clip() override {
+		asked = true;
+		deluge::gui::shell_host::automation_leaves().to_audio_clip();
+	}
+	void to_keyboard() override {
+		asked = true;
+		deluge::gui::shell_host::automation_leaves().to_keyboard();
+	}
+
+private:
+	static deluge::ui::scenes::bind::RootViews& views() { return deluge::gui::shell_host::root_views(); }
+	deluge::ui::scenes::bind::RootViews& ask() {
+		asked = true;
+		return views();
+	}
+};
+
 /// @brief `AutomationScene` as the root of a shell over fake surfaces, fed through a real input lowering on the case's
 ///        song, the events the scene leaves handed to the real services in the router's order (the mod knobs, the
 ///        global controls, MIDI learn), and its popups recorded by the legacy side's capture, the one in force.
@@ -543,6 +619,8 @@ public:
 	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
 	             deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
 		ports_ = deluge::gui::shell_host::host_ports();
+		ports_.root_views = &asked_;
+		ports_.automation_leaves = &asked_;
 		scene().set_ports(&ports_);
 	}
 	~SceneSide() override {
@@ -595,6 +673,8 @@ public:
 		std::construct_at(&instrumentClipView);
 		std::destroy_at(&automationView);
 		std::construct_at(&automationView);
+		// No mod region, as at boot: a press the case before ended holding leaves none behind.
+		view.setModRegion();
 		rig_.reseed(rig_.kind);
 		if (rig_.playing) {
 			Rig::play();
@@ -610,6 +690,9 @@ public:
 		if (arrangement) {
 			currentSong->persistentView.affectEntire = true;
 			view.setActiveModControllableTimelineCounter(currentSong);
+			// Entered from the arranger, whose opening marks the song as left from the arrangement (the performance
+			// view's leave goes back there).
+			currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
 		}
 		else {
 			view.setActiveModControllableTimelineCounter(current);
@@ -635,6 +718,8 @@ public:
 		shell_.init(deluge::ui::shell::SceneId{deluge::ui::scenes::automation::kAutomationSceneKind, 0});
 		shell_.tick(epoch_ms_);
 		popups_.clear();
+		scene_live_ = true;
+		unasked_exit_ = false;
 	}
 
 	/// @brief How many times the scene ran the arrangement's frame over the shell's ticks every millisecond from
@@ -667,10 +752,13 @@ public:
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
 		stamp_record_press(s);
+		legacy_timers();
 		if (over_view()) {
 			feed_over_view(s, at_ms);
+			follow_root();
 			return;
 		}
+		asked_.clear();
 		lowering_->begin_tick(at_ms);
 		using deluge::ui::shell::UiEvent;
 		switch (s.kind) {
@@ -717,8 +805,20 @@ public:
 			break;
 		}
 		lowering_->end_tick(at_ms);
+		if (asked_.asked) {
+			// The LEDs the scene lit stay lit on the board as the next root opens, as on the device.
+			show_scene_leds_on_board();
+		}
 		deluge::gui::shell_host::dispatchRootViewOpens();
 		settle_guest();
+		// A step the scene took that left the view must be one the scene asked for: a root legacy opened under it
+		// would otherwise pass every later step as legacy against legacy. An undo or redo (BACK) is the exception:
+		// the undo log opens the view its step was made in itself.
+		const bool undo = s.kind == diff::Step::Kind::Button && s.button == ButtonId::Back;
+		if (getRootUI() != &automationView && !asked_.asked && !undo) {
+			unasked_exit_ = true;
+		}
+		follow_root();
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t case_ms) override {
@@ -726,9 +826,11 @@ public:
 		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
+		legacy_timers();
 		if (over_view()) {
 			settle_guest();
 		}
+		follow_root();
 		shell_.boot();
 		shell_.tick(at_ms);
 		// A knob's value popup is taken down before the frame is read: legacy draws it on its own popup layer, which
@@ -752,6 +854,11 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
+		// While a pad animation runs (SESSION's collapse, an implode) the animation owns the pads, as legacy's
+		// `renderMainPads` answers by drawing nothing then.
+		if (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION)) {
+			out.pads = {};
+		}
 		// A UI the host opened over the view's slot, or the scene's own shell holding one over it.
 		const bool over = getCurrentUI() != getRootUI() || getRootUI() != &automationView;
 		if (over) {
@@ -760,19 +867,26 @@ public:
 			out.pads = {};
 		}
 		const auto& s = scene();
-		const char mode = s.mode() == deluge::ui::scenes::automation::Mode::Note    ? 'n'
+		const bool root = getRootUI() == &automationView;
+		const char mode = !root                                                     ? '-'
+		                  : s.mode() == deluge::ui::scenes::automation::Mode::Note  ? 'n'
 		                  : s.mode() == deluge::ui::scenes::automation::Mode::Param ? 'p'
 		                                                                            : 'o';
+		// Off the root, the context the view opens in next.
+		const bool arrangement =
+		    root ? s.automation_context().kind == deluge::ui::scenes::automation::ContextKind::Arrangement
+		         : s.next_from() == deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT;
 		const ViewState v{.mode = mode,
-		                  .arrangement =
-		                      s.automation_context().kind == deluge::ui::scenes::automation::ContextKind::Arrangement,
+		                  .arrangement = arrangement,
 		                  .root = ne::ui_letter(getRootUI()),
 		                  .current = ne::ui_letter(getCurrentUI()),
 		                  .interpolation = s.interpolation(),
 		                  .pad_selection = s.pad_selection_mode(),
 		                  .menu_view = s.menu_view(),
 		                  .leds = over ? legacy_owned_leds() : scene_owned_leds()};
-		out.model = lane_digest(mode == 'n' ? 'V' : 'P') + " | " + ui_digest(v, false) + menu_root_text();
+		// The menu's root and depth over the view, the scene's own menu; over another root the menu is that root's.
+		out.model = lane_digest(scene_type()) + " | " + ui_digest(v, false) + (root ? menu_root_text() : std::string{})
+		            + (unasked_exit_ ? " | the view left with no request from the scene" : "");
 		out.popups = diff::popups_text(popups_.events());
 		popups_.clear();
 		return out;
@@ -838,11 +952,57 @@ private:
 		settle_guest();
 	}
 
+	/// @brief Legacy's due timers, while another root stands or a pad animation runs: the animation's frames and the
+	///        root switch at its end are legacy's on every side, as the live side runs them.
+	static void legacy_timers() {
+		if (getRootUI() != &automationView || uiTimerManager.isTimerSet(TimerName::MATRIX_DRIVER)) {
+			ne::run_timers_until(AudioEngine::audioSampleTimer);
+		}
+	}
+
+	/// @brief The owned LEDs the scene declares, set on legacy's indicators: the board the next root opens on.
+	static void show_scene_leds_on_board() {
+		deluge::ui::widgets::core::LedFrame declared;
+		declared.begin(0);
+		scene().leds(declared);
+		for (const ButtonId b : kOwnedLeds) {
+			const auto xy = deluge::hid::button::toXY(session::legacy_button(b));
+			const auto led = static_cast<indicator_leds::LED>(indicator_leds::fromXY(xy.x, xy.y));
+			using Kind = deluge::ui::widgets::core::LedState::Kind;
+			const auto entry = std::ranges::find_if(declared.entries(), [&](const auto& e) {
+				return e.first == static_cast<deluge::ui::widgets::core::LedId>(b);
+			});
+			const bool lit = entry != declared.entries().end() && entry->second.kind != Kind::Off;
+			indicator_leds::setLedState(led, lit);
+		}
+	}
+
+	/// @brief The editor type `lane_digest` writes: the scene's mode, `-` while another root stands.
+	[[nodiscard]] static char scene_type() {
+		if (getRootUI() != &automationView) {
+			return '-';
+		}
+		return scene().mode() == deluge::ui::scenes::automation::Mode::Note ? 'V' : 'P';
+	}
+
+	/// @brief The scene opened again when the view comes back as the root, as the root view opens it on the entry the
+	///        host carried (or its own context, resumed).
+	void follow_root() {
+		const bool live = getRootUI() == &automationView;
+		if (live && !scene_live_) {
+			const Clip* const current = currentSong->getCurrentClip();
+			scene().open(current != nullptr ? std::optional{deluge::project::ClipAddress{.clip_id = current->id()}}
+			                                : std::nullopt,
+			             &currentSong->project);
+		}
+		scene_live_ = live;
+	}
+
 	/// @brief The guest's tick (its input waits for it) and the roots it asked for, as legacy's side settles.
 	static void settle_guest() {
 		for (int32_t i = 0; i < 4; ++i) {
 			UI* const ui = getCurrentUI();
-			if (ui == &shellHostUI) {
+			if (ne::shell_drawn(ui)) {
 				(void)ui->timerCallback();
 			}
 			deluge::gui::shell_host::dispatchRootViewOpens();
@@ -906,7 +1066,12 @@ private:
 
 	Rig& rig_;
 	deluge::ui::scenes::spec::PopupCapture& popups_;
+	AskedLeaves asked_;
 	deluge::ui::scenes::bind::Ports ports_{};
+	/// Whether the scene stands as the root view: it opens again when the view comes back.
+	bool scene_live_ = false;
+	/// Whether a step the scene took left the view with no request from it.
+	bool unasked_exit_ = false;
 	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
 	::uitest::FakeSurfaceSet fake_;
 	deluge::ui::shell::Shell shell_;

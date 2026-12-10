@@ -12,6 +12,7 @@
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/note_edits.h"
@@ -45,6 +46,8 @@ constexpr bind::ShortcutPad kVelocityShortcut{.x = 15, .y = 1};
 /// @brief A release this soon after the hold's last press, with nothing changed, deletes the held note: half a
 ///        second of 44.1 kHz samples at 44 a millisecond.
 constexpr uint32_t kEditPadTapMs = 501;
+/// @brief How long a select turn's probability or iterance popup stays up after the last turn.
+constexpr uint32_t kProbabilityPopupMs = 500;
 
 Result handled() {
 	Result r;
@@ -418,6 +421,39 @@ void AutomationScene::end_note_presses(const UiContext& /*ctx*/) {
 	}
 }
 
+Result AutomationScene::note_select_turn(int8_t offset, const UiContext& ctx) {
+	services::NoteEditSession* s = edit_session();
+	bind::AutomationEdits* edits = ports_ != nullptr ? ports_->automation_edits : nullptr;
+	bind::NoteEdits* notes = ports_ != nullptr ? ports_->note_edits : nullptr;
+	if (s == nullptr || edits == nullptr || notes == nullptr || fold_press_count() != 0) {
+		return handled();
+	}
+	const bool pressed = s->count() != 0;
+	const bool auditioning = s->auditioning();
+	// Only the held notes alone, or the auditioned row alone, take the turn.
+	if (pressed == auditioning) {
+		return handled();
+	}
+	const std::optional<project::NoteParam> param = edits->probability_or_iterance(offset);
+	if (pressed) {
+		if (param) {
+			const auto targets = s->note_targets();
+			notes->change_notes(targets, {.param = *param, .offset = offset, .through_custom = false});
+		}
+	}
+	else if (const std::optional<services::SelectedRow> row = selected_row(); param && row) {
+		const project::RowParam row_param =
+		    *param == project::NoteParam::PROBABILITY ? project::RowParam::PROBABILITY : project::RowParam::ITERANCE;
+		notes->change_row(row->row, {.param = row_param, .offset = offset, .through_custom = false});
+	}
+	probability_popup_until_ms_ = ctx.now_ms + kProbabilityPopupMs;
+	// The popup's removal draws the screen again, with the default velocity.
+	if (NoteEditor* editor = note_editor()) {
+		editor->shown.reset();
+	}
+	return repainted();
+}
+
 Result AutomationScene::note_horizontal(int8_t offset, const UiContext& ctx) {
 	services::NoteEditSession* s = edit_session();
 	if (s == nullptr || ports_ == nullptr) {
@@ -458,7 +494,7 @@ Result AutomationScene::note_horizontal(int8_t offset, const UiContext& ctx) {
 		}
 		return repainted();
 	}
-	return editor_horizontal(offset, ctx);
+	return timeline_horizontal(offset, ctx);
 }
 
 views::grid::AutomationGrid::Notes AutomationScene::present_notes() const {

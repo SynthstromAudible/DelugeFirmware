@@ -86,7 +86,7 @@ Result AutomationScene::select_turn(int8_t detents, const UiContext& ctx) {
 	}
 	// The note editor's turn is its own (probability and iterance).
 	if (mode() == Mode::Note) {
-		return Result::unhandled();
+		return note_select_turn(detents, ctx);
 	}
 	const bind::AutomationFacts* f = facts();
 	if (f == nullptr || ports_->automation_selection == nullptr) {

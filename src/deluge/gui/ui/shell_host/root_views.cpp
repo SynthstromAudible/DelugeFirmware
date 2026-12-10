@@ -9,8 +9,10 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
+#include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
@@ -23,6 +25,7 @@
 #include "model/song/song.h"
 #include "processing/audio_output.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
@@ -65,9 +68,7 @@ deluge::project::OwnerPlugin owner_plugin_of(const deluge::project::ParamAddress
 /// Open the automation view as @p entry says, now: the writes each entry makes, then the root switch.
 void open_automation(const AutomationEntry& entry) {
 	const bool on_arrangement = entry.from == AutomationEntry::From::ARRANGEMENT;
-	if (on_arrangement) {
-		automationView.onArrangerView = true;
-	}
+	automation_context_from(entry.from);
 	switch (entry.mode) {
 	case AutomationEntry::Mode::RESUME:
 		break;
@@ -97,6 +98,8 @@ void open_automation(const AutomationEntry& entry) {
 		break;
 	}
 	}
+	// The scene opens on the entry itself when it is the root the switch opens.
+	deluge::ui::scenes::automation::automation_scene().request(entry);
 	changeRootUI(&automationView);
 	if (entry.mode == AutomationEntry::Mode::NOTE_VELOCITY) {
 		// The AFFECT ENTIRE LED shows the note editor's fold, as `main` lights it on the entry.
@@ -114,8 +117,12 @@ void open_instrument_clip_now() {
 static_assert(deluge::ui::scenes::bind::kOverviewColumns == kDisplayWidth
               && deluge::ui::scenes::bind::kOverviewRows == kDisplayHeight);
 
-class HostRootViews final : public deluge::ui::scenes::bind::RootViews {
+class HostRootViews final : public deluge::ui::scenes::bind::RootViews,
+                            public deluge::ui::scenes::bind::AutomationLeaves {
 public:
+	void back_to_arranger() override { pending = Open::ARRANGER_BACK; }
+	void to_audio_clip() override { pending = Open::AUDIO_CLIP; }
+	void to_keyboard() override { pending = Open::KEYBOARD; }
 	void to_session_or_arranger() override { pending = Open::SESSION_OR_ARRANGER; }
 	void to_automation(AutomationEntry entry) override {
 		pending = Open::AUTOMATION;
@@ -195,7 +202,10 @@ public:
 		INTO_CLIP,
 		TRACK_NAME,
 		AUDIO_INPUT,
-		STEM_EXPORT_CANCEL
+		STEM_EXPORT_CANCEL,
+		ARRANGER_BACK,
+		AUDIO_CLIP,
+		KEYBOARD
 	};
 	Open pending = Open::NONE;
 	/// How `AUTOMATION` opens the view.
@@ -238,6 +248,15 @@ HostRootViews& host_root_views() {
 
 deluge::ui::scenes::bind::RootViews& root_views() {
 	return host_root_views();
+}
+
+deluge::ui::scenes::bind::AutomationLeaves& automation_leaves() {
+	return host_root_views();
+}
+
+void automation_context_from(AutomationEntry::From from) {
+	automationView.onArrangerView = from == AutomationEntry::From::ARRANGEMENT;
+	deluge::ui::scenes::automation::automation_scene().resume_from(from);
 }
 
 void open_automation_from_clip() {
@@ -453,6 +472,15 @@ void dispatchRootViewOpens() {
 		break;
 	case HostRootViews::Open::STEM_EXPORT_CANCEL:
 		(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::CancelStemExport);
+		break;
+	case HostRootViews::Open::ARRANGER_BACK:
+		changeRootUI(&arrangerView);
+		break;
+	case HostRootViews::Open::AUDIO_CLIP:
+		changeRootUI(&audioClipView);
+		break;
+	case HostRootViews::Open::KEYBOARD:
+		changeRootUI(&keyboardScreen);
 		break;
 	case HostRootViews::Open::NONE:
 		break;

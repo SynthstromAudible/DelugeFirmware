@@ -12,6 +12,7 @@
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -81,8 +82,12 @@ void AutomationScene::reset() {
 	menu_view_ = false;
 	x_holding_ = false;
 	record_down_ = false;
+	// A zoom held at the clip's maximum is held on a clock a fresh start may begin again.
+	timeline_.delay_zoom_until_ms = 0;
 	restart_blink();
 	pending_entry_.reset();
+	resume_from_ = bind::AutomationEntry::From::CLIP;
+	probability_popup_until_ms_.reset();
 	seen_drum_.reset();
 	end_track_audition();
 	cross_screen_alone_ = false;
@@ -102,7 +107,7 @@ Mode AutomationScene::mode() const {
 }
 
 void AutomationScene::open(std::optional<project::ClipAddress> clip, const project::Song* model) {
-	const bind::AutomationEntry entry = pending_entry_.value_or(bind::AutomationEntry{});
+	const bind::AutomationEntry entry = pending_entry_.value_or(bind::AutomationEntry{.from = resume_from_});
 	pending_entry_.reset();
 	open(entry, clip, model);
 }
@@ -114,6 +119,9 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 	// Fold presses left from the last visit are stale.
 	end_fold_presses();
 	const bool arrangement = entry.from == bind::AutomationEntry::From::ARRANGEMENT;
+	resume_from_ = entry.from;
+	pending_entry_.reset();
+	probability_popup_until_ms_.reset();
 	context_.clip = arrangement ? std::nullopt : clip;
 	context_.kind = arrangement ? ContextKind::Arrangement : ContextKind::InstrumentClip;
 	// Each opening starts from the device's interpolation default with pad selection off, as legacy's
@@ -197,6 +205,19 @@ void AutomationScene::refresh() {
 		editor_ = Overview{};
 		restart_blink();
 	}
+	// A melodic clip's note editor edits the row its selected pad row shows: a scroll made under it (an undo putting
+	// the clip's scroll back) moves it to the row now there, as `main` reads the row from the pad row. A kit's follows
+	// its selected drum instead.
+	if (services::NoteEditSession* s = edit_session(); s != nullptr && mode() == Mode::Note && context_.clip
+	                                                   && !kit_source(context_.owner.source)
+	                                                   && ports_->velocity_facts != nullptr) {
+		if (const std::optional<services::SelectedRow> selected = s->selected_row()) {
+			const project::RowAddress there = ports_->velocity_facts->row_at(*context_.clip, selected->y);
+			if (there != selected->row) {
+				s->select_row(selected->y, there);
+			}
+		}
+	}
 	if (services::NoteEditSession* s = edit_session(); s != nullptr && was_notes != (mode() == Mode::Note)) {
 		s->take(mode() == Mode::Note ? services::NoteSurface::AUTOMATION_NOTES
 		                             : services::NoteSurface::AUTOMATION_PARAMS);
@@ -255,6 +276,98 @@ void AutomationScene::to_overview() {
 	refresh();
 }
 
+void AutomationScene::end_editor_presses() {
+	ParamEditor* editor = param_editor();
+	services::NoteEditSession* s = edit_session();
+	if (editor == nullptr || s == nullptr) {
+		return;
+	}
+	if (s->count() != 0) {
+		const auto presses = s->presses();
+		for (size_t i = 0; i < presses.size(); ++i) {
+			if (presses[i]) {
+				(void)s->release(static_cast<services::PressSlot>(i));
+			}
+		}
+		if (ports_ != nullptr && ports_->automation_edits != nullptr) {
+			ports_->automation_edits->end_hold();
+		}
+	}
+	editor->selection = std::monostate{};
+}
+
+void AutomationScene::release_editor_press(uint8_t x, uint8_t y) {
+	services::NoteEditSession* s = edit_session();
+	if (s == nullptr || s->count() == 0) {
+		return;
+	}
+	const auto presses = s->presses();
+	for (size_t i = 0; i < presses.size(); ++i) {
+		const auto& press = presses[i];
+		if (press.has_value() && press->x == x && press->y == y) {
+			(void)s->release(static_cast<services::PressSlot>(i));
+			if (s->count() == 0 && ports_ != nullptr && ports_->automation_edits != nullptr) {
+				ports_->automation_edits->end_hold();
+			}
+			return;
+		}
+	}
+}
+
+Result AutomationScene::leave(Leave to) {
+	const services::NoteEditSession* s = session();
+	const bool pressed = s != nullptr && s->count() != 0;
+	const bool auditioning = s != nullptr && s->auditioning();
+	// Pads held in pad selection are let go; anything else held refuses the leave.
+	const bool selecting = pad_selection_mode_ && mode() == Mode::Param && pressed && !auditioning;
+	if (to == Leave::Refused || track_audition_ || (!idle() && !selecting) || ports_ == nullptr) {
+		return handled();
+	}
+	if (pad_selection_mode_) {
+		end_editor_presses();
+		pad_selection_mode_ = false;
+	}
+	bind::RootViews* views = ports_->root_views;
+	bind::AutomationLeaves* leaves = ports_->automation_leaves;
+	switch (to) {
+	case Leave::InstrumentClip:
+		if (views != nullptr) {
+			views->to_instrument_clip();
+		}
+		break;
+	case Leave::SessionOrArranger:
+		if (views != nullptr) {
+			views->to_session_or_arranger();
+		}
+		break;
+	case Leave::Performance:
+		if (views != nullptr) {
+			views->to_performance();
+		}
+		break;
+	case Leave::Arranger:
+		if (leaves != nullptr) {
+			leaves->back_to_arranger();
+		}
+		break;
+	case Leave::AudioClip:
+		if (leaves != nullptr) {
+			leaves->to_audio_clip();
+		}
+		break;
+	case Leave::Keyboard:
+		if (leaves != nullptr) {
+			leaves->to_keyboard();
+		}
+		break;
+	case Leave::Refused:
+		break;
+	}
+	// The blinks start afresh when the view comes back.
+	restart_blink();
+	return handled();
+}
+
 bool AutomationScene::idle() const {
 	const services::NoteEditSession* s = session();
 	return !track_audition_ && (s == nullptr || (s->count() == 0 && !s->auditioning()));
@@ -269,6 +382,11 @@ std::optional<uint32_t> AutomationScene::next_timer() const {
 }
 
 void AutomationScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
+	// A probability or iterance popup the select turn left up comes down half a second after the last turn.
+	if (probability_popup_until_ms_ && static_cast<int32_t>(now_ms - *probability_popup_until_ms_) >= 0) {
+		probability_popup_until_ms_.reset();
+		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+	}
 	if (context_.caps().timeline != Timeline::Arrangement) {
 		next_frame_ms_.reset();
 		return;
@@ -345,6 +463,8 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 		return idle() ? open_cc_rename() : handled();
 	}
 	if (!on) {
+		// A pad the param editor held, let go after the editor went: its hold ends.
+		release_editor_press(event.x, event.y);
 		return handled();
 	}
 	// SHIFT + the interpolation or pad-selection shortcut toggles it.
@@ -425,10 +545,8 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 		// The scale button is the instrument clip screen's; a context without type buttons refuses it.
 		return context_.caps().type_buttons ? Result::unhandled() : handled();
 	case ButtonId::Keyboard:
-		// A row's audition held or the record-arming view open refuses the leave, as legacy's leaves wait for no UI
-		// mode.
-		return context_.caps().keyboard_button == Leave::Refused || track_audition_ || arming() ? handled()
-		                                                                                        : Result::unhandled();
+		// The record-arming view open refuses the leave, as legacy's leaves wait for no UI mode.
+		return on && !arming() ? leave(context_.caps().keyboard_button) : handled();
 	case ButtonId::Record:
 		return record_button(on, ctx);
 	case ButtonId::Clip:
@@ -446,11 +564,10 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 			to_overview();
 			return repainted();
 		}
-		// A held note refuses the leave.
-		if (mode() == Mode::Note && s != nullptr && s->count() != 0) {
+		if (!on) {
 			return handled();
 		}
-		return track_audition_ ? handled() : Result::unhandled();
+		return leave(event.button == ButtonId::Clip ? context_.caps().clip_button : context_.caps().session_button);
 	}
 	case ButtonId::CrossScreen:
 		return cross_screen(on, ctx);

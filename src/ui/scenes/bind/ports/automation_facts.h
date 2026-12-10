@@ -178,4 +178,17 @@ public:
 	[[nodiscard]] virtual bool vu_meter_on() const = 0;
 };
 
+/// @brief Where the automation view goes when it is left for a view no `RootViews` request reaches as it does: each
+///        performed after the shell's tick, as `RootViews`' requests are.
+class AutomationLeaves {
+public:
+	virtual ~AutomationLeaves() = default;
+	/// @brief Back to the arranger from the arrangement context (CLIP or SESSION there), its navigation as it is.
+	virtual void back_to_arranger() = 0;
+	/// @brief The audio clip view on the current clip (CLIP in an audio clip's context).
+	virtual void to_audio_clip() = 0;
+	/// @brief The keyboard screen on the current clip (KEYBOARD in an instrument clip's context).
+	virtual void to_keyboard() = 0;
+};
+
 } // namespace deluge::ui::scenes::bind

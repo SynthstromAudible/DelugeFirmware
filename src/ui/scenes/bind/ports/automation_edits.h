@@ -9,10 +9,12 @@
 /// param's knob mapping. Positions and lengths are in ticks.
 
 #include "project/interpolation.h"
+#include "project/note_params.h"
 #include "project/param_address.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 namespace deluge::ui::scenes::bind {
@@ -69,6 +71,10 @@ public:
 	virtual bool paste(const project::ParamAddress& address, LaneWindow window) = 0;
 	/// @brief A MIDI owner's name for @p cc set; false refuses it and keeps the editor open.
 	virtual bool rename_cc(const LaneOwner& owner, uint8_t cc, std::string_view name) = 0;
+	/// @brief The note param a select turn of @p offset over the note editor's held notes or auditioned row edits:
+	///        the one whose popup is up, else probability for a turn down and iterance for a turn up; none for no turn
+	///        with neither up. The clip views' own choice, one body for both.
+	[[nodiscard]] virtual std::optional<project::NoteParam> probability_or_iterance(int32_t offset) const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

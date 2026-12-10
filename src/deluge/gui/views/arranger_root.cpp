@@ -113,7 +113,7 @@ void pads_into_fade_store() {
 ///        audition leaves them on the song too), the LEDs a clip's view lit put out, the song played from the
 ///        arrangement, and an implode's fade ending on the scene's pads.
 void focus_regained() {
-	automationView.onArrangerView = false;
+	deluge::gui::shell_host::automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 	view.focusRegained();
 	if (!arranger_scene().held_instance()) {
 		view.setActiveModControllableTimelineCounter(currentSong);
