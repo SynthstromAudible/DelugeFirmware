@@ -1,5 +1,6 @@
 /// @file
-/// @brief `AutomationScene` through its root view against legacy `AutomationView`'s frames, every written ported case.
+/// @brief `AutomationScene` through its root view against the frozen frames (legacy `AutomationView`'s or the scene's
+/// own, as each case's reference is), every written ported case.
 ///
 /// One leg of the automation differential (`support/automation_ledger.h`), run in its own process so each file stays
 /// well inside the scenes-spec timeout.
@@ -15,8 +16,8 @@
 using namespace deluge::ui::test::automation_ledger;
 
 // clang-format off
-describe automation_differential_root_view("scenes/automation AutomationScene through its root view against AutomationView's frames", $ {
-	it("agrees with legacy's frames on every written ported case, stopped and playing, through the scene's root view", _ {
+describe automation_differential_root_view("scenes/automation AutomationScene through its root view against the frozen frames", $ {
+	it("agrees with the frozen frames on every written ported case, stopped and playing, through the scene's root view", _ {
 		const RootViewRuns runs = agrees_through_root_view(self, ledger_cases());
 		expect(runs.ran).to_be_greater_than(size_t{0});
 		expect(runs.root_view_cases).to_be_greater_than(size_t{0});

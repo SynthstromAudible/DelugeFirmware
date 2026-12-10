@@ -1,0 +1,1154 @@
+overview_synth_(stopped).txt	legacy	-
+overview_kit_row_(stopped).txt	legacy	-
+overview_kit_entire_(stopped).txt	legacy	-
+overview_midi_(stopped).txt	legacy	-
+overview_cv_(stopped).txt	legacy	-
+overview_audio_(stopped).txt	legacy	-
+overview_arrangement_(stopped).txt	legacy	-
+overview_shortcut_in_and_out_synth_(stopped).txt	legacy	-
+overview_shortcut_in_and_out_kit_row_(stopped).txt	legacy	-
+overview_shortcut_in_and_out_kit_entire_(stopped).txt	legacy	-
+overview_shortcut_in_and_out_midi_(stopped).txt	legacy	-
+overview_shortcut_in_and_out_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+overview_shortcut_in_and_out_audio_(stopped).txt	legacy	-
+overview_shortcut_in_and_out_arrangement_(stopped).txt	legacy	-
+overview_absent_shortcut_synth_(stopped).txt	legacy	-
+overview_absent_shortcut_kit_row_(stopped).txt	legacy	-
+overview_absent_shortcut_kit_entire_(stopped).txt	legacy	-
+overview_absent_shortcut_midi_(stopped).txt	legacy	-
+overview_absent_shortcut_cv_(stopped).txt	legacy	-
+overview_absent_shortcut_audio_(stopped).txt	legacy	-
+overview_absent_shortcut_arrangement_(stopped).txt	legacy	-
+overview_refused_global_audio_(stopped).txt	legacy	-
+overview_refused_global_arrangement_(stopped).txt	legacy	-
+expression_shortcut_synth_(stopped).txt	legacy	-
+expression_shortcut_kit_row_(stopped).txt	legacy	-
+expression_shortcut_midi_(stopped).txt	legacy	-
+expression_shortcut_cv_(stopped).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd
+overview_audition_synth_(stopped).txt	legacy	-
+overview_audition_kit_row_(stopped).txt	legacy	-
+overview_audition_kit_entire_(stopped).txt	legacy	-
+overview_audition_midi_(stopped).txt	legacy	-
+overview_audition_cv_(stopped).txt	legacy	-
+overview_audition_audio_(stopped).txt	legacy	-
+overview_audition_arrangement_(stopped).txt	legacy	-
+overview_mute_synth_(stopped).txt	legacy	-
+overview_mute_kit_row_(stopped).txt	legacy	-
+overview_mute_kit_entire_(stopped).txt	legacy	-
+overview_mute_midi_(stopped).txt	legacy	-
+overview_mute_cv_(stopped).txt	legacy	-
+overview_mute_audio_(stopped).txt	legacy	-
+overview_mute_arrangement_(stopped).txt	legacy	-
+editor_mute_other_drum_kit_row_(stopped).txt	legacy	-
+editor_audition_other_drum_kit_row_(stopped).txt	legacy	-
+overview_knob_turn_synth_(stopped).txt	legacy	-
+overview_knob_turn_kit_row_(stopped).txt	legacy	-
+overview_knob_turn_kit_entire_(stopped).txt	legacy	-
+overview_knob_turn_midi_(stopped).txt	legacy	-
+overview_knob_turn_cv_(stopped).txt	legacy	-
+overview_knob_turn_audio_(stopped).txt	legacy	-
+overview_knob_turn_arrangement_(stopped).txt	legacy	-
+overview_gold_push_synth_(stopped).txt	legacy	-
+overview_gold_push_kit_row_(stopped).txt	legacy	-
+overview_gold_push_kit_entire_(stopped).txt	legacy	-
+overview_gold_push_midi_(stopped).txt	legacy	-
+overview_gold_push_cv_(stopped).txt	legacy	-
+overview_gold_push_audio_(stopped).txt	legacy	-
+overview_gold_push_arrangement_(stopped).txt	legacy	-
+overview_gold_push_select_synth_(stopped).txt	legacy	-
+overview_gold_push_select_kit_row_(stopped).txt	legacy	-
+overview_gold_push_select_kit_entire_(stopped).txt	legacy	-
+overview_gold_push_select_midi_(stopped).txt	legacy	-
+overview_gold_push_select_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+overview_gold_push_select_audio_(stopped).txt	legacy	-
+overview_gold_push_select_arrangement_(stopped).txt	legacy	-
+overview_horizontal_synth_(stopped).txt	legacy	-
+overview_horizontal_kit_row_(stopped).txt	legacy	-
+overview_horizontal_kit_entire_(stopped).txt	legacy	-
+overview_horizontal_midi_(stopped).txt	legacy	-
+overview_horizontal_cv_(stopped).txt	legacy	-
+overview_horizontal_audio_(stopped).txt	legacy	-
+overview_horizontal_arrangement_(stopped).txt	legacy	-
+refused_buttons_audio_(stopped).txt	legacy	-
+refused_buttons_arrangement_(stopped).txt	legacy	-
+type_buttons_synth_(stopped).txt	legacy	-
+type_buttons_kit_row_(stopped).txt	legacy	-
+type_buttons_kit_entire_(stopped).txt	legacy	-
+type_buttons_midi_(stopped).txt	legacy	-
+type_buttons_cv_(stopped).txt	legacy	-
+scale_toggle_synth_(stopped).txt	legacy	-
+scale_toggle_kit_row_(stopped).txt	legacy	-
+scale_toggle_kit_entire_(stopped).txt	legacy	-
+scale_toggle_midi_(stopped).txt	legacy	-
+scale_toggle_cv_(stopped).txt	legacy	-
+affect_entire_toggle_synth_(stopped).txt	legacy	-
+affect_entire_toggle_kit_row_(stopped).txt	legacy	-
+affect_entire_toggle_kit_entire_(stopped).txt	legacy	-
+affect_entire_toggle_midi_(stopped).txt	legacy	-
+affect_entire_toggle_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+vertical_scroll_synth_(stopped).txt	legacy	-
+vertical_scroll_kit_row_(stopped).txt	legacy	-
+vertical_scroll_kit_entire_(stopped).txt	legacy	-
+vertical_scroll_midi_(stopped).txt	legacy	-
+vertical_scroll_cv_(stopped).txt	legacy	-
+vertical_scroll_audio_(stopped).txt	legacy	-
+vertical_scroll_arrangement_(stopped).txt	legacy	-
+transpose_synth_(stopped).txt	legacy	-
+transpose_kit_row_(stopped).txt	legacy	-
+transpose_kit_entire_(stopped).txt	legacy	-
+transpose_midi_(stopped).txt	legacy	-
+transpose_cv_(stopped).txt	legacy	-
+transpose_audio_(stopped).txt	legacy	-
+transpose_arrangement_(stopped).txt	legacy	-
+colour_synth_(stopped).txt	legacy	-
+colour_kit_row_(stopped).txt	legacy	-
+colour_kit_entire_(stopped).txt	legacy	-
+colour_midi_(stopped).txt	legacy	-
+colour_cv_(stopped).txt	legacy	-
+single_write_synth_(stopped).txt	legacy	-
+single_write_kit_row_(stopped).txt	legacy	-
+single_write_kit_entire_(stopped).txt	legacy	-
+single_write_midi_(stopped).txt	legacy	-
+single_write_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+single_write_audio_(stopped).txt	legacy	-
+single_write_arrangement_(stopped).txt	legacy	-
+single_write_interp_off_synth_(stopped).txt	legacy	-
+single_write_interp_off_kit_row_(stopped).txt	legacy	-
+single_write_interp_off_kit_entire_(stopped).txt	legacy	-
+single_write_interp_off_midi_(stopped).txt	legacy	-
+single_write_interp_off_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+single_write_interp_off_audio_(stopped).txt	legacy	-
+single_write_interp_off_arrangement_(stopped).txt	legacy	-
+range_write_synth_(stopped).txt	legacy	-
+range_write_kit_row_(stopped).txt	legacy	-
+range_write_kit_entire_(stopped).txt	legacy	-
+range_write_midi_(stopped).txt	legacy	-
+range_write_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+range_write_audio_(stopped).txt	legacy	-
+range_write_arrangement_(stopped).txt	legacy	-
+range_write_interp_off_synth_(stopped).txt	legacy	-
+range_write_interp_off_kit_row_(stopped).txt	legacy	-
+range_write_interp_off_kit_entire_(stopped).txt	legacy	-
+range_write_interp_off_midi_(stopped).txt	legacy	-
+range_write_interp_off_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+range_write_interp_off_audio_(stopped).txt	legacy	-
+range_write_interp_off_arrangement_(stopped).txt	legacy	-
+middle_press_synth_(stopped).txt	legacy	-
+middle_press_kit_row_(stopped).txt	legacy	-
+middle_press_kit_entire_(stopped).txt	legacy	-
+middle_press_midi_(stopped).txt	legacy	-
+middle_press_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+middle_press_audio_(stopped).txt	legacy	-
+middle_press_arrangement_(stopped).txt	legacy	-
+range_then_knobs_synth_(stopped).txt	legacy	-
+range_then_knobs_kit_row_(stopped).txt	legacy	-
+range_then_knobs_kit_entire_(stopped).txt	legacy	-
+range_then_knobs_midi_(stopped).txt	legacy	-
+range_then_knobs_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+range_then_knobs_audio_(stopped).txt	legacy	-
+range_then_knobs_arrangement_(stopped).txt	legacy	-
+range_then_scroll_synth_(stopped).txt	legacy	-
+range_then_scroll_kit_row_(stopped).txt	legacy	-
+range_then_scroll_kit_entire_(stopped).txt	legacy	-
+range_then_scroll_midi_(stopped).txt	legacy	-
+range_then_scroll_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+range_then_scroll_audio_(stopped).txt	legacy	-
+range_then_scroll_arrangement_(stopped).txt	legacy	-
+held_pad_knob_synth_(stopped).txt	legacy	-
+held_pad_knob_kit_row_(stopped).txt	legacy	-
+held_pad_knob_kit_entire_(stopped).txt	legacy	-
+held_pad_knob_midi_(stopped).txt	legacy	-
+held_pad_knob_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+held_pad_knob_audio_(stopped).txt	legacy	-
+held_pad_knob_arrangement_(stopped).txt	legacy	-
+knob_no_pad_synth_(stopped).txt	legacy	-
+knob_no_pad_kit_row_(stopped).txt	legacy	-
+knob_no_pad_kit_entire_(stopped).txt	legacy	-
+knob_no_pad_midi_(stopped).txt	legacy	-
+knob_no_pad_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+knob_no_pad_audio_(stopped).txt	legacy	-
+knob_no_pad_arrangement_(stopped).txt	legacy	-
+knob_no_pad_interp_off_synth_(stopped).txt	legacy	-
+knob_no_pad_interp_off_kit_row_(stopped).txt	legacy	-
+knob_no_pad_interp_off_kit_entire_(stopped).txt	legacy	-
+knob_no_pad_interp_off_midi_(stopped).txt	legacy	-
+knob_no_pad_interp_off_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+knob_no_pad_interp_off_audio_(stopped).txt	legacy	-
+knob_no_pad_interp_off_arrangement_(stopped).txt	legacy	-
+held_pad_knob_interp_off_synth_(stopped).txt	legacy	-
+held_pad_knob_interp_off_kit_row_(stopped).txt	legacy	-
+held_pad_knob_interp_off_kit_entire_(stopped).txt	legacy	-
+held_pad_knob_interp_off_midi_(stopped).txt	legacy	-
+held_pad_knob_interp_off_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+held_pad_knob_interp_off_audio_(stopped).txt	legacy	-
+held_pad_knob_interp_off_arrangement_(stopped).txt	legacy	-
+range_then_knobs_interp_off_synth_(stopped).txt	legacy	-
+range_then_knobs_interp_off_kit_row_(stopped).txt	legacy	-
+range_then_knobs_interp_off_kit_entire_(stopped).txt	legacy	-
+range_then_knobs_interp_off_midi_(stopped).txt	legacy	-
+range_then_knobs_interp_off_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+range_then_knobs_interp_off_audio_(stopped).txt	legacy	-
+range_then_knobs_interp_off_arrangement_(stopped).txt	legacy	-
+pad_selection_mode_synth_(stopped).txt	legacy	-
+pad_selection_mode_kit_row_(stopped).txt	legacy	-
+pad_selection_mode_kit_entire_(stopped).txt	legacy	-
+pad_selection_mode_midi_(stopped).txt	legacy	-
+pad_selection_mode_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+pad_selection_mode_audio_(stopped).txt	legacy	-
+pad_selection_mode_arrangement_(stopped).txt	legacy	-
+bipolar_write_synth_(stopped).txt	legacy	-
+bipolar_write_kit_row_(stopped).txt	legacy	-
+bipolar_write_kit_entire_(stopped).txt	legacy	-
+bipolar_write_midi_(stopped).txt	legacy	-
+bipolar_write_audio_(stopped).txt	legacy	-
+bipolar_write_arrangement_(stopped).txt	legacy	-
+cable_lane_synth_(stopped).txt	legacy	-
+cable_lane_kit_row_(stopped).txt	legacy	-
+shift_lane_synth_(stopped).txt	legacy	-
+shift_lane_kit_row_(stopped).txt	legacy	-
+shift_lane_kit_entire_(stopped).txt	legacy	-
+shift_lane_midi_(stopped).txt	legacy	-
+shift_lane_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+shift_lane_audio_(stopped).txt	legacy	-
+shift_lane_arrangement_(stopped).txt	legacy	-
+clear_lane_synth_(stopped).txt	legacy	-
+clear_lane_kit_row_(stopped).txt	legacy	-
+clear_lane_kit_entire_(stopped).txt	legacy	-
+clear_lane_midi_(stopped).txt	legacy	-
+clear_lane_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+clear_lane_audio_(stopped).txt	legacy	-
+clear_lane_arrangement_(stopped).txt	legacy	-
+clear_all_from_overview_synth_(stopped).txt	legacy	-
+clear_all_from_overview_kit_row_(stopped).txt	legacy	-
+clear_all_from_overview_kit_entire_(stopped).txt	legacy	-
+clear_all_from_overview_midi_(stopped).txt	legacy	-
+clear_all_from_overview_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+clear_all_from_overview_audio_(stopped).txt	legacy	-
+clear_all_from_overview_arrangement_(stopped).txt	legacy	-
+copy_paste_x_enc_synth_(stopped).txt	legacy	-
+copy_paste_x_enc_kit_row_(stopped).txt	legacy	-
+copy_paste_x_enc_kit_entire_(stopped).txt	legacy	-
+copy_paste_x_enc_midi_(stopped).txt	legacy	-
+copy_paste_x_enc_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+copy_paste_x_enc_audio_(stopped).txt	legacy	-
+copy_paste_x_enc_arrangement_(stopped).txt	legacy	-
+copy_paste_gold_synth_(stopped).txt	legacy	-
+copy_paste_gold_kit_row_(stopped).txt	legacy	-
+copy_paste_gold_kit_entire_(stopped).txt	legacy	-
+copy_paste_gold_midi_(stopped).txt	legacy	-
+copy_paste_gold_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+copy_paste_gold_audio_(stopped).txt	legacy	-
+copy_paste_gold_arrangement_(stopped).txt	legacy	-
+copy_paste_x_enc_same_lane_synth_(stopped).txt	legacy	-
+copy_paste_x_enc_same_lane_kit_row_(stopped).txt	legacy	-
+copy_paste_x_enc_same_lane_kit_entire_(stopped).txt	legacy	-
+copy_paste_x_enc_same_lane_midi_(stopped).txt	legacy	-
+copy_paste_x_enc_same_lane_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+copy_paste_x_enc_same_lane_audio_(stopped).txt	legacy	-
+copy_paste_x_enc_same_lane_arrangement_(stopped).txt	legacy	-
+copy_paste_gold_same_lane_synth_(stopped).txt	legacy	-
+copy_paste_gold_same_lane_kit_row_(stopped).txt	legacy	-
+copy_paste_gold_same_lane_kit_entire_(stopped).txt	legacy	-
+copy_paste_gold_same_lane_midi_(stopped).txt	legacy	-
+copy_paste_gold_same_lane_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+copy_paste_gold_same_lane_audio_(stopped).txt	legacy	-
+copy_paste_gold_same_lane_arrangement_(stopped).txt	legacy	-
+delete_gold_synth_(stopped).txt	legacy	-
+delete_gold_kit_row_(stopped).txt	legacy	-
+delete_gold_kit_entire_(stopped).txt	legacy	-
+delete_gold_midi_(stopped).txt	legacy	-
+delete_gold_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+delete_gold_audio_(stopped).txt	legacy	-
+delete_gold_arrangement_(stopped).txt	legacy	-
+gold_push_release_synth_(stopped).txt	legacy	-
+gold_push_release_kit_row_(stopped).txt	legacy	-
+gold_push_release_kit_entire_(stopped).txt	legacy	-
+gold_push_release_midi_(stopped).txt	legacy	-
+gold_push_release_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+gold_push_release_audio_(stopped).txt	legacy	-
+gold_push_release_arrangement_(stopped).txt	legacy	-
+scroll_zoom_synth_(stopped).txt	legacy	-
+scroll_zoom_kit_row_(stopped).txt	legacy	-
+scroll_zoom_kit_entire_(stopped).txt	legacy	-
+scroll_zoom_midi_(stopped).txt	legacy	-
+scroll_zoom_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+scroll_zoom_audio_(stopped).txt	legacy	-
+scroll_zoom_arrangement_(stopped).txt	legacy	-
+shift_x_enc_double_synth_(stopped).txt	legacy	-
+shift_x_enc_double_kit_row_(stopped).txt	legacy	-
+shift_x_enc_double_kit_entire_(stopped).txt	legacy	-
+shift_x_enc_double_midi_(stopped).txt	legacy	-
+shift_x_enc_double_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+cross_screen_synth_(stopped).txt	legacy	-
+cross_screen_kit_row_(stopped).txt	legacy	-
+cross_screen_kit_entire_(stopped).txt	legacy	-
+cross_screen_midi_(stopped).txt	legacy	-
+cross_screen_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+cross_screen_audio_(stopped).txt	legacy	-
+cross_screen_arrangement_(stopped).txt	legacy	-
+audio_length_arms_audio_(stopped).txt	legacy	-
+held_pad_through_select_synth_(stopped).txt	legacy	-
+held_pad_through_select_kit_row_(stopped).txt	legacy	-
+held_pad_through_select_kit_entire_(stopped).txt	legacy	-
+held_pad_through_select_midi_(stopped).txt	legacy	-
+held_pad_through_select_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+held_pad_through_select_audio_(stopped).txt	legacy	-
+held_pad_through_select_arrangement_(stopped).txt	legacy	-
+range_held_through_select_synth_(stopped).txt	legacy	-
+range_held_through_select_kit_row_(stopped).txt	legacy	-
+range_held_through_select_kit_entire_(stopped).txt	legacy	-
+range_held_through_select_midi_(stopped).txt	legacy	-
+range_held_through_select_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+range_held_through_select_audio_(stopped).txt	legacy	-
+range_held_through_select_arrangement_(stopped).txt	legacy	-
+walk_forward_synth_(stopped).txt	legacy	-
+walk_forward_kit_row_(stopped).txt	legacy	-
+walk_forward_kit_entire_(stopped).txt	legacy	-
+walk_forward_midi_(stopped).txt	legacy	-
+walk_forward_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+walk_forward_audio_(stopped).txt	legacy	-
+walk_forward_arrangement_(stopped).txt	legacy	-
+walk_backward_synth_(stopped).txt	legacy	-
+walk_backward_kit_row_(stopped).txt	legacy	-
+walk_backward_kit_entire_(stopped).txt	legacy	-
+walk_backward_midi_(stopped).txt	legacy	-
+walk_backward_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+walk_backward_audio_(stopped).txt	legacy	-
+walk_backward_arrangement_(stopped).txt	legacy	-
+walk_shift_accelerated_synth_(stopped).txt	legacy	-
+walk_shift_accelerated_kit_row_(stopped).txt	legacy	-
+walk_shift_accelerated_kit_entire_(stopped).txt	legacy	-
+walk_shift_accelerated_midi_(stopped).txt	legacy	-
+walk_shift_accelerated_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+walk_shift_accelerated_audio_(stopped).txt	legacy	-
+walk_shift_accelerated_arrangement_(stopped).txt	legacy	-
+walk_cables_synth_(stopped).txt	legacy	-
+walk_cables_kit_row_(stopped).txt	legacy	-
+walk_over_range_synth_(stopped).txt	legacy	-
+walk_over_range_kit_row_(stopped).txt	legacy	-
+walk_over_range_kit_entire_(stopped).txt	legacy	-
+walk_over_range_midi_(stopped).txt	legacy	-
+walk_over_range_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+walk_over_range_audio_(stopped).txt	legacy	-
+walk_over_range_arrangement_(stopped).txt	legacy	-
+select_push_menu_synth_(stopped).txt	legacy	-
+select_push_menu_kit_row_(stopped).txt	legacy	-
+select_push_menu_kit_entire_(stopped).txt	legacy	-
+select_push_menu_midi_(stopped).txt	legacy	-
+select_push_menu_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+select_push_menu_audio_(stopped).txt	legacy	-
+select_push_menu_arrangement_(stopped).txt	legacy	-
+select_push_note_editor_synth_(stopped).txt	legacy	-
+select_push_note_editor_kit_row_(stopped).txt	legacy	-
+select_push_note_editor_kit_entire_(stopped).txt	legacy	-
+select_push_note_editor_midi_(stopped).txt	legacy	-
+select_push_note_editor_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+select_push_note_editor_audio_(stopped).txt	legacy	-
+select_push_note_editor_arrangement_(stopped).txt	legacy	-
+shift_select_push_synth_(stopped).txt	legacy	-
+shift_select_push_kit_row_(stopped).txt	legacy	-
+shift_select_push_kit_entire_(stopped).txt	legacy	-
+shift_select_push_midi_(stopped).txt	legacy	-
+shift_select_push_cv_(stopped).txt	root_view	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+shift_select_push_audio_(stopped).txt	legacy	-
+shift_select_push_arrangement_(stopped).txt	legacy	-
+menu_view_synth_(stopped).txt	legacy	-
+menu_view_kit_row_(stopped).txt	legacy	-
+menu_view_kit_entire_(stopped).txt	legacy	-
+menu_view_midi_(stopped).txt	legacy	-
+menu_view_cv_(stopped).txt	root_view	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+menu_view_audio_(stopped).txt	legacy	-
+cable_lane_reentry_synth_(stopped).txt	legacy	-
+cable_lane_reentry_kit_row_(stopped).txt	legacy	-
+rename_midi_cc_midi_(stopped).txt	legacy	-
+note_entry_synth_(stopped).txt	legacy	-
+note_entry_kit_row_(stopped).txt	legacy	-
+note_entry_midi_(stopped).txt	legacy	-
+note_entry_cv_(stopped).txt	legacy	-
+note_velocity_set_synth_(stopped).txt	legacy	-
+note_velocity_set_kit_row_(stopped).txt	legacy	-
+note_velocity_set_midi_(stopped).txt	legacy	-
+note_velocity_set_cv_(stopped).txt	legacy	-
+note_add_empty_synth_(stopped).txt	legacy	-
+note_add_empty_kit_row_(stopped).txt	legacy	-
+note_add_empty_midi_(stopped).txt	legacy	-
+note_add_empty_cv_(stopped).txt	legacy	-
+note_short_release_delete_synth_(stopped).txt	legacy	-
+note_short_release_delete_kit_row_(stopped).txt	legacy	-
+note_short_release_delete_midi_(stopped).txt	legacy	-
+note_short_release_delete_cv_(stopped).txt	legacy	-
+note_held_audition_encoders_synth_(stopped).txt	legacy	-
+note_held_audition_encoders_kit_row_(stopped).txt	legacy	-
+note_held_audition_encoders_midi_(stopped).txt	legacy	-
+note_held_audition_encoders_cv_(stopped).txt	legacy	-
+note_velocity_nudge_synth_(stopped).txt	legacy	-
+note_velocity_nudge_kit_row_(stopped).txt	legacy	-
+note_velocity_nudge_midi_(stopped).txt	legacy	-
+note_velocity_nudge_cv_(stopped).txt	legacy	-
+note_probability_synth_(stopped).txt	legacy	-
+note_probability_kit_row_(stopped).txt	legacy	-
+note_probability_midi_(stopped).txt	legacy	-
+note_probability_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+note_to_param_editor_synth_(stopped).txt	legacy	-
+note_to_param_editor_kit_row_(stopped).txt	legacy	-
+note_to_param_editor_midi_(stopped).txt	legacy	-
+note_to_param_editor_cv_(stopped).txt	legacy	-
+note_cross_screen_synth_(stopped).txt	legacy	-
+note_cross_screen_kit_row_(stopped).txt	legacy	-
+note_cross_screen_midi_(stopped).txt	legacy	-
+note_cross_screen_cv_(stopped).txt	legacy	-
+note_clear_row_synth_(stopped).txt	legacy	-
+note_clear_row_kit_row_(stopped).txt	legacy	-
+note_clear_row_midi_(stopped).txt	legacy	-
+note_clear_row_cv_(stopped).txt	legacy	-
+note_empty_row_synth_(stopped).txt	legacy	-
+note_empty_row_kit_row_(stopped).txt	legacy	-
+note_empty_row_midi_(stopped).txt	legacy	-
+note_empty_row_cv_(stopped).txt	legacy	-
+note_audition_other_row_synth_(stopped).txt	legacy	-
+note_audition_other_row_kit_row_(stopped).txt	legacy	-
+note_audition_other_row_midi_(stopped).txt	legacy	-
+note_audition_other_row_cv_(stopped).txt	legacy	-
+note_held_audition_switch_synth_(stopped).txt	legacy	-
+note_held_audition_switch_kit_row_(stopped).txt	legacy	-
+note_held_audition_switch_midi_(stopped).txt	legacy	-
+note_held_audition_switch_cv_(stopped).txt	legacy	-
+note_pad_held_through_clip_synth_(stopped).txt	legacy	-
+note_pad_held_through_clip_kit_row_(stopped).txt	legacy	-
+note_pad_held_through_clip_midi_(stopped).txt	legacy	-
+note_pad_held_through_clip_cv_(stopped).txt	legacy	-
+note_scale_synth_(stopped).txt	legacy	-
+note_scale_kit_row_(stopped).txt	legacy	-
+note_scale_midi_(stopped).txt	legacy	-
+note_scale_cv_(stopped).txt	legacy	-
+learn_mute_and_audition_synth_(stopped).txt	legacy	-
+learn_mute_and_audition_midi_(stopped).txt	legacy	-
+learn_mute_and_audition_cv_(stopped).txt	legacy	-
+learn_mute_kit_row_(stopped).txt	legacy	-
+save_kit_row_kit_row_(stopped).txt	legacy	-
+status_mute_arrangement_(stopped).txt	legacy	-
+status_solo_arrangement_(stopped).txt	legacy	-
+status_record_arm_arrangement_(stopped).txt	legacy	-
+status_record_hold_arrangement_(stopped).txt	legacy	-
+status_record_hold_editor_arrangement_(stopped).txt	legacy	-
+status_record_hold_leaves_arrangement_(stopped).txt	legacy	-
+status_record_hold_audition_arrangement_(stopped).txt	legacy	-
+status_in_editor_arrangement_(stopped).txt	legacy	-
+audition_held_main_pads_arrangement_(stopped).txt	legacy	-
+audition_held_status_arrangement_(stopped).txt	legacy	-
+audition_held_leaves_arrangement_(stopped).txt	legacy	-
+audition_in_editor_arrangement_(stopped).txt	legacy	-
+audition_empty_row_arrangement_(stopped).txt	legacy	-
+scroll_zoom_limits_arrangement_(stopped).txt	legacy	-
+exit_clip_synth_(stopped).txt	legacy	-
+exit_clip_kit_row_(stopped).txt	legacy	-
+exit_clip_kit_entire_(stopped).txt	legacy	-
+exit_clip_midi_(stopped).txt	legacy	-
+exit_clip_cv_(stopped).txt	legacy	-
+exit_clip_audio_(stopped).txt	legacy	-
+exit_clip_arrangement_(stopped).txt	legacy	-
+exit_session_synth_(stopped).txt	legacy	-
+exit_session_kit_row_(stopped).txt	legacy	-
+exit_session_kit_entire_(stopped).txt	legacy	-
+exit_session_midi_(stopped).txt	legacy	-
+exit_session_cv_(stopped).txt	legacy	-
+exit_session_audio_(stopped).txt	legacy	-
+exit_session_arrangement_(stopped).txt	legacy	-
+exit_session_and_back_synth_(stopped).txt	legacy	-
+exit_session_and_back_kit_row_(stopped).txt	legacy	-
+exit_session_and_back_kit_entire_(stopped).txt	legacy	-
+exit_session_and_back_midi_(stopped).txt	legacy	-
+exit_session_and_back_cv_(stopped).txt	legacy	-
+exit_session_and_back_audio_(stopped).txt	legacy	-
+exit_keyboard_synth_(stopped).txt	legacy	-
+exit_keyboard_kit_row_(stopped).txt	legacy	-
+exit_keyboard_kit_entire_(stopped).txt	legacy	-
+exit_keyboard_midi_(stopped).txt	legacy	-
+exit_keyboard_cv_(stopped).txt	legacy	-
+exit_keyboard_arrangement_(stopped).txt	legacy	-
+shift_clip_to_overview_synth_(stopped).txt	legacy	-
+shift_clip_to_overview_kit_row_(stopped).txt	legacy	-
+shift_clip_to_overview_kit_entire_(stopped).txt	legacy	-
+shift_clip_to_overview_midi_(stopped).txt	legacy	-
+shift_clip_to_overview_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+shift_clip_to_overview_audio_(stopped).txt	legacy	-
+shift_clip_to_overview_arrangement_(stopped).txt	legacy	-
+shift_session_to_overview_synth_(stopped).txt	legacy	-
+shift_session_to_overview_kit_row_(stopped).txt	legacy	-
+shift_session_to_overview_kit_entire_(stopped).txt	legacy	-
+shift_session_to_overview_midi_(stopped).txt	legacy	-
+shift_session_to_overview_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+shift_session_to_overview_audio_(stopped).txt	legacy	-
+shift_session_to_overview_arrangement_(stopped).txt	legacy	-
+held_pad_through_exit_synth_(stopped).txt	legacy	-
+held_pad_through_exit_kit_row_(stopped).txt	legacy	-
+held_pad_through_exit_kit_entire_(stopped).txt	legacy	-
+held_pad_through_exit_midi_(stopped).txt	legacy	-
+held_pad_through_exit_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+held_pad_through_exit_audio_(stopped).txt	legacy	-
+held_pad_through_exit_arrangement_(stopped).txt	legacy	-
+held_pad_to_overview_synth_(stopped).txt	legacy	-
+held_pad_to_overview_kit_row_(stopped).txt	legacy	-
+held_pad_to_overview_kit_entire_(stopped).txt	legacy	-
+held_pad_to_overview_midi_(stopped).txt	legacy	-
+held_pad_to_overview_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+held_pad_to_overview_audio_(stopped).txt	legacy	-
+held_pad_to_overview_arrangement_(stopped).txt	legacy	-
+undo_reentry_synth_(stopped).txt	legacy	-
+undo_reentry_kit_row_(stopped).txt	legacy	-
+undo_reentry_kit_entire_(stopped).txt	legacy	-
+undo_reentry_midi_(stopped).txt	legacy	-
+undo_reentry_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+undo_reentry_audio_(stopped).txt	legacy	-
+undo_from_overview_synth_(stopped).txt	legacy	-
+undo_from_overview_kit_row_(stopped).txt	legacy	-
+undo_from_overview_kit_entire_(stopped).txt	legacy	-
+undo_from_overview_midi_(stopped).txt	legacy	-
+undo_from_overview_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+undo_from_overview_audio_(stopped).txt	legacy	-
+undo_from_overview_arrangement_(stopped).txt	legacy	-
+entry_from_clip_view_synth_(stopped).txt	legacy	-
+entry_from_clip_view_kit_row_(stopped).txt	legacy	-
+entry_from_clip_view_kit_entire_(stopped).txt	legacy	-
+entry_from_clip_view_midi_(stopped).txt	legacy	-
+entry_from_clip_view_cv_(stopped).txt	legacy	-
+entry_from_clip_view_audio_(stopped).txt	legacy	-
+entry_from_keyboard_synth_(stopped).txt	legacy	-
+entry_from_keyboard_kit_row_(stopped).txt	legacy	-
+entry_from_keyboard_kit_entire_(stopped).txt	legacy	-
+entry_from_keyboard_midi_(stopped).txt	legacy	-
+entry_from_keyboard_cv_(stopped).txt	legacy	-
+entry_from_keyboard_arrangement_(stopped).txt	legacy	-
+type_changed_away_synth_(stopped).txt	legacy	-
+drum_changed_away_kit_row_(stopped).txt	legacy	-
+kit_selection_sets_affect_entire_kit_entire_(stopped).txt	legacy	-
+playback_begun_synth_(stopped).txt	legacy	-
+playback_begun_kit_row_(stopped).txt	legacy	-
+playback_begun_midi_(stopped).txt	legacy	-
+playback_begun_cv_(stopped).txt	legacy	-
+overview_kit_no_row_(stopped).txt	legacy	-
+overview_absent_shortcut_kit_no_row_(stopped).txt	legacy	-
+automated_lane_value_synth_(stopped).txt	legacy	-
+midi_drum_selected_kit_row_(stopped).txt	legacy	-
+gate_drum_selected_kit_row_(stopped).txt	legacy	-
+menu_write_over_editor_steps_(stopped).txt	legacy	-
+menu_view_gold_turns_are_the_editors_(stopped).txt	legacy	-
+editor_gold_turns_show_the_knobs_(stopped).txt	legacy	-
+range_gold_turns_show_both_ends_(stopped).txt	legacy	-
+menu_view_range_shows_both_ends_(stopped).txt	legacy	-
+note_editor_entry_ends_a_held_pad_(stopped).txt	legacy	-
+pad_selection_shows_the_column_and_range_(stopped).txt	legacy	-
+menu_view_timer_puts_the_rings_back_(stopped).txt	legacy	-
+knob_write_in_note_editor_over_held_note_steps_(stopped).txt	legacy	-
+single_pad_write_undoes_in_one_step_(stopped).txt	legacy	-
+range_release_then_knob_leaves_no_stale_end_(stopped).txt	legacy	-
+note_ramp_(stopped).txt	scene	emulator a01-automation-notes:ramp on main b6d9dafcd
+note_midpoint_stale_default_(stopped).txt	scene	emulator a01-automation-notes:midpoint on main b6d9dafcd
+note_blurred_adjust_(stopped).txt	scene	emulator a01-automation-notes on main b6d9dafcd
+note_square_highest_velocity_(stopped).txt	scene	emulator a01-automation-notes:editor on main b6d9dafcd
+fold_toggle_synth_(stopped).txt	scene	emulator a01-automation-fold:synth_folded on main b6d9dafcd
+fold_toggle_with_audition_(stopped).txt	scene	emulator a01-automation-fold:synth_toggled on main b6d9dafcd
+fold_fine_tune_(stopped).txt	scene	emulator a01-automation-fold:synth_fold_fine on main b6d9dafcd
+fold_entry_kit_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_kit_folded on main b6d9dafcd
+fold_step_press_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_scale_held on main b6d9dafcd
+fold_cross_row_scale_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_scale_row1_value on main b6d9dafcd
+fold_empty_column_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_empty_column on main b6d9dafcd
+fold_column_midpoint_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_held on main b6d9dafcd
+fold_two_pads_one_column_fine_tune_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_fine on main b6d9dafcd
+fold_toggle_kit_audition_held_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_toggle_audition_held on main b6d9dafcd
+fold_ramp_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_held on main b6d9dafcd
+fold_unfold_in_editor_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_kit_unfolded on main b6d9dafcd
+fold_ramp_rounding_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_step7 on main b6d9dafcd
+cv_first_expression_press_selects_lane_(stopped).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd
+cv_lane_range_value_line_(stopped).txt	scene	emulator a01-automation-cv:lane0_range on main b6d9dafcd
+cv_select_push_opens_cv_menu_(stopped).txt	scene	emulator a01-automation-cv:menu on main b6d9dafcd
+cleared_lane_draws_nothing_(stopped).txt	scene	emulator a01-automation-synth:cleared on main b6d9dafcd
+kit_entire_unautomated_param_bars_(stopped).txt	scene	emulator a01-automation-kit-entire:entire_res on main b6d9dafcd
+arrangement_cross_screen_led_(stopped).txt	scene	emulator a01-automation-arrangement:cleared on main b6d9dafcd
+note_editor_title_and_leds_(stopped).txt	scene	emulator sm31-automation-note-editor:note_editor on main b6d9dafcd
+audio_first_windows_(stopped).txt	scene	emulator a01-automation-audio:song on main b6d9dafcd
+walk_synth_seed_1_(stopped).txt	legacy	-
+walk_kit_row_seed_2_(stopped).txt	legacy	-
+walk_kit_entire_seed_3_(stopped).txt	legacy	-
+walk_midi_seed_4_(stopped).txt	legacy	-
+walk_cv_seed_5_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+walk_audio_seed_6_(stopped).txt	legacy	-
+walk_arrangement_seed_7_(stopped).txt	legacy	-
+walk_synth_seed_8_(stopped).txt	legacy	-
+overview_synth_(playing).txt	legacy	-
+overview_kit_row_(playing).txt	legacy	-
+overview_kit_entire_(playing).txt	legacy	-
+overview_midi_(playing).txt	legacy	-
+overview_cv_(playing).txt	legacy	-
+overview_audio_(playing).txt	legacy	-
+overview_arrangement_(playing).txt	legacy	-
+overview_shortcut_in_and_out_synth_(playing).txt	legacy	-
+overview_shortcut_in_and_out_kit_row_(playing).txt	legacy	-
+overview_shortcut_in_and_out_kit_entire_(playing).txt	legacy	-
+overview_shortcut_in_and_out_midi_(playing).txt	legacy	-
+overview_shortcut_in_and_out_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+overview_shortcut_in_and_out_audio_(playing).txt	legacy	-
+overview_shortcut_in_and_out_arrangement_(playing).txt	legacy	-
+overview_absent_shortcut_synth_(playing).txt	legacy	-
+overview_absent_shortcut_kit_row_(playing).txt	legacy	-
+overview_absent_shortcut_kit_entire_(playing).txt	legacy	-
+overview_absent_shortcut_midi_(playing).txt	legacy	-
+overview_absent_shortcut_cv_(playing).txt	legacy	-
+overview_absent_shortcut_audio_(playing).txt	legacy	-
+overview_absent_shortcut_arrangement_(playing).txt	legacy	-
+overview_refused_global_audio_(playing).txt	legacy	-
+overview_refused_global_arrangement_(playing).txt	legacy	-
+expression_shortcut_synth_(playing).txt	legacy	-
+expression_shortcut_kit_row_(playing).txt	legacy	-
+expression_shortcut_midi_(playing).txt	legacy	-
+expression_shortcut_cv_(playing).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd
+overview_audition_synth_(playing).txt	legacy	-
+overview_audition_kit_row_(playing).txt	legacy	-
+overview_audition_kit_entire_(playing).txt	legacy	-
+overview_audition_midi_(playing).txt	legacy	-
+overview_audition_cv_(playing).txt	legacy	-
+overview_audition_audio_(playing).txt	legacy	-
+overview_audition_arrangement_(playing).txt	legacy	-
+overview_mute_synth_(playing).txt	legacy	-
+overview_mute_kit_row_(playing).txt	legacy	-
+overview_mute_kit_entire_(playing).txt	legacy	-
+overview_mute_midi_(playing).txt	legacy	-
+overview_mute_cv_(playing).txt	legacy	-
+overview_mute_audio_(playing).txt	legacy	-
+overview_mute_arrangement_(playing).txt	legacy	-
+editor_mute_other_drum_kit_row_(playing).txt	legacy	-
+editor_audition_other_drum_kit_row_(playing).txt	legacy	-
+overview_knob_turn_synth_(playing).txt	legacy	-
+overview_knob_turn_kit_row_(playing).txt	legacy	-
+overview_knob_turn_kit_entire_(playing).txt	legacy	-
+overview_knob_turn_midi_(playing).txt	legacy	-
+overview_knob_turn_cv_(playing).txt	legacy	-
+overview_knob_turn_audio_(playing).txt	legacy	-
+overview_knob_turn_arrangement_(playing).txt	legacy	-
+overview_gold_push_synth_(playing).txt	legacy	-
+overview_gold_push_kit_row_(playing).txt	legacy	-
+overview_gold_push_kit_entire_(playing).txt	legacy	-
+overview_gold_push_midi_(playing).txt	legacy	-
+overview_gold_push_cv_(playing).txt	legacy	-
+overview_gold_push_audio_(playing).txt	legacy	-
+overview_gold_push_arrangement_(playing).txt	legacy	-
+overview_gold_push_select_synth_(playing).txt	legacy	-
+overview_gold_push_select_kit_row_(playing).txt	legacy	-
+overview_gold_push_select_kit_entire_(playing).txt	legacy	-
+overview_gold_push_select_midi_(playing).txt	legacy	-
+overview_gold_push_select_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+overview_gold_push_select_audio_(playing).txt	legacy	-
+overview_gold_push_select_arrangement_(playing).txt	legacy	-
+overview_horizontal_synth_(playing).txt	legacy	-
+overview_horizontal_kit_row_(playing).txt	legacy	-
+overview_horizontal_kit_entire_(playing).txt	legacy	-
+overview_horizontal_midi_(playing).txt	legacy	-
+overview_horizontal_cv_(playing).txt	legacy	-
+overview_horizontal_audio_(playing).txt	legacy	-
+overview_horizontal_arrangement_(playing).txt	legacy	-
+refused_buttons_audio_(playing).txt	legacy	-
+refused_buttons_arrangement_(playing).txt	legacy	-
+type_buttons_synth_(playing).txt	legacy	-
+type_buttons_kit_row_(playing).txt	legacy	-
+type_buttons_kit_entire_(playing).txt	legacy	-
+type_buttons_midi_(playing).txt	legacy	-
+type_buttons_cv_(playing).txt	legacy	-
+scale_toggle_synth_(playing).txt	legacy	-
+scale_toggle_kit_row_(playing).txt	legacy	-
+scale_toggle_kit_entire_(playing).txt	legacy	-
+scale_toggle_midi_(playing).txt	legacy	-
+scale_toggle_cv_(playing).txt	legacy	-
+affect_entire_toggle_synth_(playing).txt	legacy	-
+affect_entire_toggle_kit_row_(playing).txt	legacy	-
+affect_entire_toggle_kit_entire_(playing).txt	legacy	-
+affect_entire_toggle_midi_(playing).txt	legacy	-
+affect_entire_toggle_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+vertical_scroll_synth_(playing).txt	legacy	-
+vertical_scroll_kit_row_(playing).txt	legacy	-
+vertical_scroll_kit_entire_(playing).txt	legacy	-
+vertical_scroll_midi_(playing).txt	legacy	-
+vertical_scroll_cv_(playing).txt	legacy	-
+vertical_scroll_audio_(playing).txt	legacy	-
+vertical_scroll_arrangement_(playing).txt	legacy	-
+transpose_synth_(playing).txt	legacy	-
+transpose_kit_row_(playing).txt	legacy	-
+transpose_kit_entire_(playing).txt	legacy	-
+transpose_midi_(playing).txt	legacy	-
+transpose_cv_(playing).txt	legacy	-
+transpose_audio_(playing).txt	legacy	-
+transpose_arrangement_(playing).txt	legacy	-
+colour_synth_(playing).txt	legacy	-
+colour_kit_row_(playing).txt	legacy	-
+colour_kit_entire_(playing).txt	legacy	-
+colour_midi_(playing).txt	legacy	-
+colour_cv_(playing).txt	legacy	-
+single_write_synth_(playing).txt	legacy	-
+single_write_kit_row_(playing).txt	legacy	-
+single_write_kit_entire_(playing).txt	legacy	-
+single_write_midi_(playing).txt	legacy	-
+single_write_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+single_write_audio_(playing).txt	legacy	-
+single_write_arrangement_(playing).txt	legacy	-
+single_write_interp_off_synth_(playing).txt	legacy	-
+single_write_interp_off_kit_row_(playing).txt	legacy	-
+single_write_interp_off_kit_entire_(playing).txt	legacy	-
+single_write_interp_off_midi_(playing).txt	legacy	-
+single_write_interp_off_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+single_write_interp_off_audio_(playing).txt	legacy	-
+single_write_interp_off_arrangement_(playing).txt	legacy	-
+range_write_synth_(playing).txt	legacy	-
+range_write_kit_row_(playing).txt	legacy	-
+range_write_kit_entire_(playing).txt	legacy	-
+range_write_midi_(playing).txt	legacy	-
+range_write_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+range_write_audio_(playing).txt	legacy	-
+range_write_arrangement_(playing).txt	legacy	-
+range_write_interp_off_synth_(playing).txt	legacy	-
+range_write_interp_off_kit_row_(playing).txt	legacy	-
+range_write_interp_off_kit_entire_(playing).txt	legacy	-
+range_write_interp_off_midi_(playing).txt	legacy	-
+range_write_interp_off_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+range_write_interp_off_audio_(playing).txt	legacy	-
+range_write_interp_off_arrangement_(playing).txt	legacy	-
+middle_press_synth_(playing).txt	legacy	-
+middle_press_kit_row_(playing).txt	legacy	-
+middle_press_kit_entire_(playing).txt	legacy	-
+middle_press_midi_(playing).txt	legacy	-
+middle_press_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+middle_press_audio_(playing).txt	legacy	-
+middle_press_arrangement_(playing).txt	legacy	-
+range_then_knobs_synth_(playing).txt	legacy	-
+range_then_knobs_kit_row_(playing).txt	legacy	-
+range_then_knobs_kit_entire_(playing).txt	legacy	-
+range_then_knobs_midi_(playing).txt	legacy	-
+range_then_knobs_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+range_then_knobs_audio_(playing).txt	legacy	-
+range_then_knobs_arrangement_(playing).txt	legacy	-
+range_then_scroll_synth_(playing).txt	legacy	-
+range_then_scroll_kit_row_(playing).txt	legacy	-
+range_then_scroll_kit_entire_(playing).txt	legacy	-
+range_then_scroll_midi_(playing).txt	legacy	-
+range_then_scroll_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+range_then_scroll_audio_(playing).txt	legacy	-
+range_then_scroll_arrangement_(playing).txt	legacy	-
+held_pad_knob_synth_(playing).txt	legacy	-
+held_pad_knob_kit_row_(playing).txt	legacy	-
+held_pad_knob_kit_entire_(playing).txt	legacy	-
+held_pad_knob_midi_(playing).txt	legacy	-
+held_pad_knob_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+held_pad_knob_audio_(playing).txt	legacy	-
+held_pad_knob_arrangement_(playing).txt	legacy	-
+knob_no_pad_synth_(playing).txt	legacy	-
+knob_no_pad_kit_row_(playing).txt	legacy	-
+knob_no_pad_kit_entire_(playing).txt	legacy	-
+knob_no_pad_midi_(playing).txt	legacy	-
+knob_no_pad_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+knob_no_pad_audio_(playing).txt	legacy	-
+knob_no_pad_arrangement_(playing).txt	legacy	-
+knob_no_pad_interp_off_synth_(playing).txt	legacy	-
+knob_no_pad_interp_off_kit_row_(playing).txt	legacy	-
+knob_no_pad_interp_off_kit_entire_(playing).txt	legacy	-
+knob_no_pad_interp_off_midi_(playing).txt	legacy	-
+knob_no_pad_interp_off_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+knob_no_pad_interp_off_audio_(playing).txt	legacy	-
+knob_no_pad_interp_off_arrangement_(playing).txt	legacy	-
+held_pad_knob_interp_off_synth_(playing).txt	legacy	-
+held_pad_knob_interp_off_kit_row_(playing).txt	legacy	-
+held_pad_knob_interp_off_kit_entire_(playing).txt	legacy	-
+held_pad_knob_interp_off_midi_(playing).txt	legacy	-
+held_pad_knob_interp_off_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+held_pad_knob_interp_off_audio_(playing).txt	legacy	-
+held_pad_knob_interp_off_arrangement_(playing).txt	legacy	-
+range_then_knobs_interp_off_synth_(playing).txt	legacy	-
+range_then_knobs_interp_off_kit_row_(playing).txt	legacy	-
+range_then_knobs_interp_off_kit_entire_(playing).txt	legacy	-
+range_then_knobs_interp_off_midi_(playing).txt	legacy	-
+range_then_knobs_interp_off_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+range_then_knobs_interp_off_audio_(playing).txt	legacy	-
+range_then_knobs_interp_off_arrangement_(playing).txt	legacy	-
+pad_selection_mode_synth_(playing).txt	legacy	-
+pad_selection_mode_kit_row_(playing).txt	legacy	-
+pad_selection_mode_kit_entire_(playing).txt	legacy	-
+pad_selection_mode_midi_(playing).txt	legacy	-
+pad_selection_mode_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+pad_selection_mode_audio_(playing).txt	legacy	-
+pad_selection_mode_arrangement_(playing).txt	legacy	-
+bipolar_write_synth_(playing).txt	legacy	-
+bipolar_write_kit_row_(playing).txt	legacy	-
+bipolar_write_kit_entire_(playing).txt	legacy	-
+bipolar_write_midi_(playing).txt	legacy	-
+bipolar_write_audio_(playing).txt	legacy	-
+bipolar_write_arrangement_(playing).txt	legacy	-
+cable_lane_synth_(playing).txt	legacy	-
+cable_lane_kit_row_(playing).txt	legacy	-
+shift_lane_synth_(playing).txt	legacy	-
+shift_lane_kit_row_(playing).txt	legacy	-
+shift_lane_kit_entire_(playing).txt	legacy	-
+shift_lane_midi_(playing).txt	legacy	-
+shift_lane_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+shift_lane_audio_(playing).txt	legacy	-
+shift_lane_arrangement_(playing).txt	legacy	-
+clear_lane_synth_(playing).txt	legacy	-
+clear_lane_kit_row_(playing).txt	legacy	-
+clear_lane_kit_entire_(playing).txt	legacy	-
+clear_lane_midi_(playing).txt	legacy	-
+clear_lane_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+clear_lane_audio_(playing).txt	legacy	-
+clear_lane_arrangement_(playing).txt	legacy	-
+clear_all_from_overview_synth_(playing).txt	legacy	-
+clear_all_from_overview_kit_row_(playing).txt	legacy	-
+clear_all_from_overview_kit_entire_(playing).txt	legacy	-
+clear_all_from_overview_midi_(playing).txt	legacy	-
+clear_all_from_overview_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+clear_all_from_overview_audio_(playing).txt	legacy	-
+clear_all_from_overview_arrangement_(playing).txt	legacy	-
+copy_paste_x_enc_synth_(playing).txt	legacy	-
+copy_paste_x_enc_kit_row_(playing).txt	legacy	-
+copy_paste_x_enc_kit_entire_(playing).txt	legacy	-
+copy_paste_x_enc_midi_(playing).txt	legacy	-
+copy_paste_x_enc_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+copy_paste_x_enc_audio_(playing).txt	legacy	-
+copy_paste_x_enc_arrangement_(playing).txt	legacy	-
+copy_paste_gold_synth_(playing).txt	legacy	-
+copy_paste_gold_kit_row_(playing).txt	legacy	-
+copy_paste_gold_kit_entire_(playing).txt	legacy	-
+copy_paste_gold_midi_(playing).txt	legacy	-
+copy_paste_gold_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+copy_paste_gold_audio_(playing).txt	legacy	-
+copy_paste_gold_arrangement_(playing).txt	legacy	-
+copy_paste_x_enc_same_lane_synth_(playing).txt	legacy	-
+copy_paste_x_enc_same_lane_kit_row_(playing).txt	legacy	-
+copy_paste_x_enc_same_lane_kit_entire_(playing).txt	legacy	-
+copy_paste_x_enc_same_lane_midi_(playing).txt	legacy	-
+copy_paste_x_enc_same_lane_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+copy_paste_x_enc_same_lane_audio_(playing).txt	legacy	-
+copy_paste_x_enc_same_lane_arrangement_(playing).txt	legacy	-
+copy_paste_gold_same_lane_synth_(playing).txt	legacy	-
+copy_paste_gold_same_lane_kit_row_(playing).txt	legacy	-
+copy_paste_gold_same_lane_kit_entire_(playing).txt	legacy	-
+copy_paste_gold_same_lane_midi_(playing).txt	legacy	-
+copy_paste_gold_same_lane_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+copy_paste_gold_same_lane_audio_(playing).txt	legacy	-
+copy_paste_gold_same_lane_arrangement_(playing).txt	legacy	-
+delete_gold_synth_(playing).txt	legacy	-
+delete_gold_kit_row_(playing).txt	legacy	-
+delete_gold_kit_entire_(playing).txt	legacy	-
+delete_gold_midi_(playing).txt	legacy	-
+delete_gold_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+delete_gold_audio_(playing).txt	legacy	-
+delete_gold_arrangement_(playing).txt	legacy	-
+gold_push_release_synth_(playing).txt	legacy	-
+gold_push_release_kit_row_(playing).txt	legacy	-
+gold_push_release_kit_entire_(playing).txt	legacy	-
+gold_push_release_midi_(playing).txt	legacy	-
+gold_push_release_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+gold_push_release_audio_(playing).txt	legacy	-
+gold_push_release_arrangement_(playing).txt	legacy	-
+scroll_zoom_synth_(playing).txt	legacy	-
+scroll_zoom_kit_row_(playing).txt	legacy	-
+scroll_zoom_kit_entire_(playing).txt	legacy	-
+scroll_zoom_midi_(playing).txt	legacy	-
+scroll_zoom_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+scroll_zoom_audio_(playing).txt	legacy	-
+scroll_zoom_arrangement_(playing).txt	legacy	-
+shift_x_enc_double_synth_(playing).txt	legacy	-
+shift_x_enc_double_kit_row_(playing).txt	legacy	-
+shift_x_enc_double_kit_entire_(playing).txt	legacy	-
+shift_x_enc_double_midi_(playing).txt	legacy	-
+shift_x_enc_double_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+cross_screen_synth_(playing).txt	legacy	-
+cross_screen_kit_row_(playing).txt	legacy	-
+cross_screen_kit_entire_(playing).txt	legacy	-
+cross_screen_midi_(playing).txt	legacy	-
+cross_screen_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+cross_screen_audio_(playing).txt	legacy	-
+cross_screen_arrangement_(playing).txt	legacy	-
+audio_length_arms_audio_(playing).txt	legacy	-
+held_pad_through_select_synth_(playing).txt	legacy	-
+held_pad_through_select_kit_row_(playing).txt	legacy	-
+held_pad_through_select_kit_entire_(playing).txt	legacy	-
+held_pad_through_select_midi_(playing).txt	legacy	-
+held_pad_through_select_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+held_pad_through_select_audio_(playing).txt	legacy	-
+held_pad_through_select_arrangement_(playing).txt	legacy	-
+range_held_through_select_synth_(playing).txt	legacy	-
+range_held_through_select_kit_row_(playing).txt	legacy	-
+range_held_through_select_kit_entire_(playing).txt	legacy	-
+range_held_through_select_midi_(playing).txt	legacy	-
+range_held_through_select_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+range_held_through_select_audio_(playing).txt	legacy	-
+range_held_through_select_arrangement_(playing).txt	legacy	-
+walk_forward_synth_(playing).txt	legacy	-
+walk_forward_kit_row_(playing).txt	legacy	-
+walk_forward_kit_entire_(playing).txt	legacy	-
+walk_forward_midi_(playing).txt	legacy	-
+walk_forward_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+walk_forward_audio_(playing).txt	legacy	-
+walk_forward_arrangement_(playing).txt	legacy	-
+walk_backward_synth_(playing).txt	legacy	-
+walk_backward_kit_row_(playing).txt	legacy	-
+walk_backward_kit_entire_(playing).txt	legacy	-
+walk_backward_midi_(playing).txt	legacy	-
+walk_backward_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+walk_backward_audio_(playing).txt	legacy	-
+walk_backward_arrangement_(playing).txt	legacy	-
+walk_shift_accelerated_synth_(playing).txt	legacy	-
+walk_shift_accelerated_kit_row_(playing).txt	legacy	-
+walk_shift_accelerated_kit_entire_(playing).txt	legacy	-
+walk_shift_accelerated_midi_(playing).txt	legacy	-
+walk_shift_accelerated_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+walk_shift_accelerated_audio_(playing).txt	legacy	-
+walk_shift_accelerated_arrangement_(playing).txt	legacy	-
+walk_cables_synth_(playing).txt	legacy	-
+walk_cables_kit_row_(playing).txt	legacy	-
+walk_over_range_synth_(playing).txt	legacy	-
+walk_over_range_kit_row_(playing).txt	legacy	-
+walk_over_range_kit_entire_(playing).txt	legacy	-
+walk_over_range_midi_(playing).txt	legacy	-
+walk_over_range_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+walk_over_range_audio_(playing).txt	legacy	-
+walk_over_range_arrangement_(playing).txt	legacy	-
+select_push_menu_synth_(playing).txt	legacy	-
+select_push_menu_kit_row_(playing).txt	legacy	-
+select_push_menu_kit_entire_(playing).txt	legacy	-
+select_push_menu_midi_(playing).txt	legacy	-
+select_push_menu_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+select_push_menu_audio_(playing).txt	legacy	-
+select_push_menu_arrangement_(playing).txt	legacy	-
+select_push_note_editor_synth_(playing).txt	legacy	-
+select_push_note_editor_kit_row_(playing).txt	legacy	-
+select_push_note_editor_kit_entire_(playing).txt	legacy	-
+select_push_note_editor_midi_(playing).txt	legacy	-
+select_push_note_editor_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+select_push_note_editor_audio_(playing).txt	legacy	-
+select_push_note_editor_arrangement_(playing).txt	legacy	-
+shift_select_push_synth_(playing).txt	legacy	-
+shift_select_push_kit_row_(playing).txt	legacy	-
+shift_select_push_kit_entire_(playing).txt	legacy	-
+shift_select_push_midi_(playing).txt	legacy	-
+shift_select_push_cv_(playing).txt	root_view	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+shift_select_push_audio_(playing).txt	legacy	-
+shift_select_push_arrangement_(playing).txt	legacy	-
+menu_view_synth_(playing).txt	legacy	-
+menu_view_kit_row_(playing).txt	legacy	-
+menu_view_kit_entire_(playing).txt	legacy	-
+menu_view_midi_(playing).txt	legacy	-
+menu_view_cv_(playing).txt	root_view	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+menu_view_audio_(playing).txt	legacy	-
+cable_lane_reentry_synth_(playing).txt	legacy	-
+cable_lane_reentry_kit_row_(playing).txt	legacy	-
+rename_midi_cc_midi_(playing).txt	legacy	-
+note_entry_synth_(playing).txt	legacy	-
+note_entry_kit_row_(playing).txt	legacy	-
+note_entry_midi_(playing).txt	legacy	-
+note_entry_cv_(playing).txt	legacy	-
+note_velocity_set_synth_(playing).txt	legacy	-
+note_velocity_set_kit_row_(playing).txt	legacy	-
+note_velocity_set_midi_(playing).txt	legacy	-
+note_velocity_set_cv_(playing).txt	legacy	-
+note_add_empty_synth_(playing).txt	legacy	-
+note_add_empty_kit_row_(playing).txt	legacy	-
+note_add_empty_midi_(playing).txt	legacy	-
+note_add_empty_cv_(playing).txt	legacy	-
+note_short_release_delete_synth_(playing).txt	legacy	-
+note_short_release_delete_kit_row_(playing).txt	legacy	-
+note_short_release_delete_midi_(playing).txt	legacy	-
+note_short_release_delete_cv_(playing).txt	legacy	-
+note_held_audition_encoders_synth_(playing).txt	legacy	-
+note_held_audition_encoders_kit_row_(playing).txt	legacy	-
+note_held_audition_encoders_midi_(playing).txt	legacy	-
+note_held_audition_encoders_cv_(playing).txt	legacy	-
+note_velocity_nudge_synth_(playing).txt	legacy	-
+note_velocity_nudge_kit_row_(playing).txt	legacy	-
+note_velocity_nudge_midi_(playing).txt	legacy	-
+note_velocity_nudge_cv_(playing).txt	legacy	-
+note_probability_synth_(playing).txt	legacy	-
+note_probability_kit_row_(playing).txt	legacy	-
+note_probability_midi_(playing).txt	legacy	-
+note_probability_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+note_to_param_editor_synth_(playing).txt	legacy	-
+note_to_param_editor_kit_row_(playing).txt	legacy	-
+note_to_param_editor_midi_(playing).txt	legacy	-
+note_to_param_editor_cv_(playing).txt	legacy	-
+note_cross_screen_synth_(playing).txt	legacy	-
+note_cross_screen_kit_row_(playing).txt	legacy	-
+note_cross_screen_midi_(playing).txt	legacy	-
+note_cross_screen_cv_(playing).txt	legacy	-
+note_clear_row_synth_(playing).txt	legacy	-
+note_clear_row_kit_row_(playing).txt	legacy	-
+note_clear_row_midi_(playing).txt	legacy	-
+note_clear_row_cv_(playing).txt	legacy	-
+note_empty_row_synth_(playing).txt	legacy	-
+note_empty_row_kit_row_(playing).txt	legacy	-
+note_empty_row_midi_(playing).txt	legacy	-
+note_empty_row_cv_(playing).txt	legacy	-
+note_audition_other_row_synth_(playing).txt	legacy	-
+note_audition_other_row_kit_row_(playing).txt	legacy	-
+note_audition_other_row_midi_(playing).txt	legacy	-
+note_audition_other_row_cv_(playing).txt	legacy	-
+note_held_audition_switch_synth_(playing).txt	legacy	-
+note_held_audition_switch_kit_row_(playing).txt	legacy	-
+note_held_audition_switch_midi_(playing).txt	legacy	-
+note_held_audition_switch_cv_(playing).txt	legacy	-
+note_pad_held_through_clip_synth_(playing).txt	legacy	-
+note_pad_held_through_clip_kit_row_(playing).txt	legacy	-
+note_pad_held_through_clip_midi_(playing).txt	legacy	-
+note_pad_held_through_clip_cv_(playing).txt	legacy	-
+note_scale_synth_(playing).txt	legacy	-
+note_scale_kit_row_(playing).txt	legacy	-
+note_scale_midi_(playing).txt	legacy	-
+note_scale_cv_(playing).txt	legacy	-
+learn_mute_and_audition_synth_(playing).txt	legacy	-
+learn_mute_and_audition_midi_(playing).txt	legacy	-
+learn_mute_and_audition_cv_(playing).txt	legacy	-
+learn_mute_kit_row_(playing).txt	legacy	-
+save_kit_row_kit_row_(playing).txt	legacy	-
+status_mute_arrangement_(playing).txt	legacy	-
+status_solo_arrangement_(playing).txt	legacy	-
+status_record_arm_arrangement_(playing).txt	legacy	-
+status_record_hold_arrangement_(playing).txt	legacy	-
+status_record_hold_editor_arrangement_(playing).txt	legacy	-
+status_record_hold_leaves_arrangement_(playing).txt	legacy	-
+status_record_hold_audition_arrangement_(playing).txt	legacy	-
+status_in_editor_arrangement_(playing).txt	legacy	-
+audition_held_main_pads_arrangement_(playing).txt	legacy	-
+audition_held_status_arrangement_(playing).txt	legacy	-
+audition_held_leaves_arrangement_(playing).txt	legacy	-
+audition_in_editor_arrangement_(playing).txt	legacy	-
+audition_empty_row_arrangement_(playing).txt	legacy	-
+scroll_zoom_limits_arrangement_(playing).txt	legacy	-
+exit_clip_synth_(playing).txt	legacy	-
+exit_clip_kit_row_(playing).txt	legacy	-
+exit_clip_kit_entire_(playing).txt	legacy	-
+exit_clip_midi_(playing).txt	legacy	-
+exit_clip_cv_(playing).txt	legacy	-
+exit_clip_audio_(playing).txt	legacy	-
+exit_clip_arrangement_(playing).txt	legacy	-
+exit_session_synth_(playing).txt	legacy	-
+exit_session_kit_row_(playing).txt	legacy	-
+exit_session_kit_entire_(playing).txt	legacy	-
+exit_session_midi_(playing).txt	legacy	-
+exit_session_cv_(playing).txt	legacy	-
+exit_session_audio_(playing).txt	legacy	-
+exit_session_arrangement_(playing).txt	legacy	-
+exit_session_and_back_synth_(playing).txt	legacy	-
+exit_session_and_back_kit_row_(playing).txt	legacy	-
+exit_session_and_back_kit_entire_(playing).txt	legacy	-
+exit_session_and_back_midi_(playing).txt	legacy	-
+exit_session_and_back_cv_(playing).txt	legacy	-
+exit_session_and_back_audio_(playing).txt	legacy	-
+exit_keyboard_synth_(playing).txt	legacy	-
+exit_keyboard_kit_row_(playing).txt	legacy	-
+exit_keyboard_kit_entire_(playing).txt	legacy	-
+exit_keyboard_midi_(playing).txt	legacy	-
+exit_keyboard_cv_(playing).txt	legacy	-
+exit_keyboard_arrangement_(playing).txt	legacy	-
+shift_clip_to_overview_synth_(playing).txt	legacy	-
+shift_clip_to_overview_kit_row_(playing).txt	legacy	-
+shift_clip_to_overview_kit_entire_(playing).txt	legacy	-
+shift_clip_to_overview_midi_(playing).txt	legacy	-
+shift_clip_to_overview_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+shift_clip_to_overview_audio_(playing).txt	legacy	-
+shift_clip_to_overview_arrangement_(playing).txt	legacy	-
+shift_session_to_overview_synth_(playing).txt	legacy	-
+shift_session_to_overview_kit_row_(playing).txt	legacy	-
+shift_session_to_overview_kit_entire_(playing).txt	legacy	-
+shift_session_to_overview_midi_(playing).txt	legacy	-
+shift_session_to_overview_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+shift_session_to_overview_audio_(playing).txt	legacy	-
+shift_session_to_overview_arrangement_(playing).txt	legacy	-
+held_pad_through_exit_synth_(playing).txt	legacy	-
+held_pad_through_exit_kit_row_(playing).txt	legacy	-
+held_pad_through_exit_kit_entire_(playing).txt	legacy	-
+held_pad_through_exit_midi_(playing).txt	legacy	-
+held_pad_through_exit_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+held_pad_through_exit_audio_(playing).txt	legacy	-
+held_pad_through_exit_arrangement_(playing).txt	legacy	-
+held_pad_to_overview_synth_(playing).txt	legacy	-
+held_pad_to_overview_kit_row_(playing).txt	legacy	-
+held_pad_to_overview_kit_entire_(playing).txt	legacy	-
+held_pad_to_overview_midi_(playing).txt	legacy	-
+held_pad_to_overview_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+held_pad_to_overview_audio_(playing).txt	legacy	-
+held_pad_to_overview_arrangement_(playing).txt	legacy	-
+undo_reentry_synth_(playing).txt	legacy	-
+undo_reentry_kit_row_(playing).txt	legacy	-
+undo_reentry_kit_entire_(playing).txt	legacy	-
+undo_reentry_midi_(playing).txt	legacy	-
+undo_reentry_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+undo_reentry_audio_(playing).txt	legacy	-
+undo_from_overview_synth_(playing).txt	legacy	-
+undo_from_overview_kit_row_(playing).txt	legacy	-
+undo_from_overview_kit_entire_(playing).txt	legacy	-
+undo_from_overview_midi_(playing).txt	legacy	-
+undo_from_overview_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+undo_from_overview_audio_(playing).txt	legacy	-
+undo_from_overview_arrangement_(playing).txt	legacy	-
+entry_from_clip_view_synth_(playing).txt	legacy	-
+entry_from_clip_view_kit_row_(playing).txt	legacy	-
+entry_from_clip_view_kit_entire_(playing).txt	legacy	-
+entry_from_clip_view_midi_(playing).txt	legacy	-
+entry_from_clip_view_cv_(playing).txt	legacy	-
+entry_from_clip_view_audio_(playing).txt	legacy	-
+entry_from_keyboard_synth_(playing).txt	legacy	-
+entry_from_keyboard_kit_row_(playing).txt	legacy	-
+entry_from_keyboard_kit_entire_(playing).txt	legacy	-
+entry_from_keyboard_midi_(playing).txt	legacy	-
+entry_from_keyboard_cv_(playing).txt	legacy	-
+entry_from_keyboard_arrangement_(playing).txt	legacy	-
+type_changed_away_synth_(playing).txt	legacy	-
+drum_changed_away_kit_row_(playing).txt	legacy	-
+kit_selection_sets_affect_entire_kit_entire_(playing).txt	legacy	-
+playback_begun_synth_(playing).txt	legacy	-
+playback_begun_kit_row_(playing).txt	legacy	-
+playback_begun_midi_(playing).txt	legacy	-
+playback_begun_cv_(playing).txt	legacy	-
+overview_kit_no_row_(playing).txt	legacy	-
+overview_absent_shortcut_kit_no_row_(playing).txt	legacy	-
+automated_lane_value_synth_(playing).txt	legacy	-
+midi_drum_selected_kit_row_(playing).txt	legacy	-
+gate_drum_selected_kit_row_(playing).txt	legacy	-
+menu_write_over_editor_steps_(playing).txt	legacy	-
+menu_view_gold_turns_are_the_editors_(playing).txt	legacy	-
+editor_gold_turns_show_the_knobs_(playing).txt	legacy	-
+range_gold_turns_show_both_ends_(playing).txt	legacy	-
+menu_view_range_shows_both_ends_(playing).txt	legacy	-
+note_editor_entry_ends_a_held_pad_(playing).txt	legacy	-
+pad_selection_shows_the_column_and_range_(playing).txt	legacy	-
+menu_view_timer_puts_the_rings_back_(playing).txt	legacy	-
+knob_write_in_note_editor_over_held_note_steps_(playing).txt	legacy	-
+single_pad_write_undoes_in_one_step_(playing).txt	legacy	-
+range_release_then_knob_leaves_no_stale_end_(playing).txt	legacy	-
+note_ramp_(playing).txt	scene	emulator a01-automation-notes:ramp on main b6d9dafcd
+note_midpoint_stale_default_(playing).txt	scene	emulator a01-automation-notes:midpoint on main b6d9dafcd
+note_blurred_adjust_(playing).txt	scene	emulator a01-automation-notes on main b6d9dafcd
+note_square_highest_velocity_(playing).txt	scene	emulator a01-automation-notes:editor on main b6d9dafcd
+fold_toggle_synth_(playing).txt	scene	emulator a01-automation-fold:synth_folded on main b6d9dafcd
+fold_toggle_with_audition_(playing).txt	scene	emulator a01-automation-fold:synth_toggled on main b6d9dafcd
+fold_fine_tune_(playing).txt	scene	emulator a01-automation-fold:synth_fold_fine on main b6d9dafcd
+fold_entry_kit_(playing).txt	scene	emulator a01-automation-kit-entire:fold_kit_folded on main b6d9dafcd
+fold_step_press_(playing).txt	scene	emulator a01-automation-kit-entire:fold_scale_held on main b6d9dafcd
+fold_cross_row_scale_(playing).txt	scene	emulator a01-automation-kit-entire:fold_scale_row1_value on main b6d9dafcd
+fold_empty_column_(playing).txt	scene	emulator a01-automation-kit-entire:fold_empty_column on main b6d9dafcd
+fold_column_midpoint_(playing).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_held on main b6d9dafcd
+fold_two_pads_one_column_fine_tune_(playing).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_fine on main b6d9dafcd
+fold_toggle_kit_audition_held_(playing).txt	scene	emulator a01-automation-kit-entire:fold_toggle_audition_held on main b6d9dafcd
+fold_ramp_(playing).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_held on main b6d9dafcd
+fold_unfold_in_editor_(playing).txt	scene	emulator a01-automation-kit-entire:fold_kit_unfolded on main b6d9dafcd
+fold_ramp_rounding_(playing).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_step7 on main b6d9dafcd
+cv_first_expression_press_selects_lane_(playing).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd
+cv_lane_range_value_line_(playing).txt	scene	emulator a01-automation-cv:lane0_range on main b6d9dafcd
+cv_select_push_opens_cv_menu_(playing).txt	scene	emulator a01-automation-cv:menu on main b6d9dafcd
+cleared_lane_draws_nothing_(playing).txt	scene	emulator a01-automation-synth:cleared on main b6d9dafcd
+kit_entire_unautomated_param_bars_(playing).txt	scene	emulator a01-automation-kit-entire:entire_res on main b6d9dafcd
+arrangement_cross_screen_led_(playing).txt	scene	emulator a01-automation-arrangement:cleared on main b6d9dafcd
+note_editor_title_and_leds_(playing).txt	scene	emulator sm31-automation-note-editor:note_editor on main b6d9dafcd
+audio_first_windows_(playing).txt	scene	emulator a01-automation-audio:song on main b6d9dafcd
+walk_synth_seed_1_(playing).txt	legacy	-
+walk_kit_row_seed_2_(playing).txt	legacy	-
+walk_kit_entire_seed_3_(playing).txt	legacy	-
+walk_midi_seed_4_(playing).txt	legacy	-
+walk_cv_seed_5_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, drawn as on main b6d9dafcd (a01-automation-cv), blank on next's legacy
+walk_audio_seed_6_(playing).txt	legacy	-
+walk_arrangement_seed_7_(playing).txt	legacy	-
+walk_synth_seed_8_(playing).txt	legacy	-

@@ -856,8 +856,12 @@ public:
 		popup_facts_.bind(ports_.ui, &popup_shell_);
 		ports_.ui = &popup_facts_;
 		scene().set_ports(&ports_);
+		// The guests this side opens over the view run on the runtime shell, whose screensaver would stand over them
+		// once a case's time passed its idle time, as the live sides keep it off.
+		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(0);
 	}
 	~SceneSide() override {
+		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
 		shell_.set_services({});
 		while (shell_.stack().depth() > 0) {
 			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
@@ -1354,6 +1358,8 @@ private:
 	std::optional<deluge::ui::scenes::spec::RealServices> services_;
 	uint32_t epoch_ms_ = 0;
 	uint32_t base_samples_ = 0;
+	/// The runtime shell's screensaver idle time as this side found it.
+	uint32_t idle_ms_ = deluge::gui::ui::shellRuntime().shell().screensaver_idle_ms();
 };
 
 } // namespace deluge::ui::test::automation

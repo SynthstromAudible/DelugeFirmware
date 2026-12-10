@@ -5,8 +5,8 @@
 /// The case ledger and its legs are `support/automation_ledger.h`'s. This file plays the written cases into legacy
 /// alone, each opening on the view in its context; the scene's legs and the seeded walks run in their own files
 /// (`automation_differential_scene_spec`, `automation_differential_root_view_spec`,
-/// `automation_differential_walks_spec`). Here also run the RECORD cases in order, the ledger's own checks and the
-/// frozen fold cases `main` decides.
+/// `automation_differential_walks_spec`). Here also run the RECORD cases in order and the ledger's own checks, the
+/// frozen frames' among them: every case's file is there, and the reference file names each one's side.
 ///
 /// The examples after the cases pin `main`'s behaviour where a fix was proposed: a learned CC and the menu writing a
 /// lane under the param editor, a single pad's write and its undo. With `AUTOMATION_FIXES_OUT` naming a file they write
@@ -97,15 +97,6 @@ struct LegacyRun {
 	/// @brief Time passing with no input, then a frame.
 	void settle(uint16_t ms) { feed(Steps{}.idle(ms)); }
 };
-
-/// @brief Where the scene's own frames for the fold's cases are frozen: the fold has no legacy counterpart, so the
-///        scene's frames, checked against `main`'s snapshots, are what a later scene is compared with.
-std::filesystem::path fold_oracle_dir() {
-	return std::filesystem::path{DELUGE_REPO_ROOT} / "tests" / "golden" / "ui" / "automation_oracle" / "fold";
-}
-
-/// @brief The fold's cases: those `main` decides that the fold's task ports.
-constexpr uint8_t kFoldTask = 16;
 
 /// @brief A live run of steps into the scene, from the case's start on a fresh song of @p kind (made ready by
 ///        @p prepare), a frame after each; the popups every frame raised are kept in order.
@@ -342,13 +333,39 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		expect(walk_index(5, 2, 0).has_value()).to_be_false();
 	});
 
-	it("plays every written case into legacy, stopped and playing, each opening on the view in its context", _ {
+	it("plays every written case into legacy, stopped and playing, each opening on the view in its context as its "
+	   "frozen frames show", _ {
 		plays_into_legacy(self, ledger_cases());
 	});
 
-	// The arranger's scene runs under the automation view on both sides: each case starts it afresh, so the RECORD
-	// cases agree alone and in either order.
-	it("agrees with legacy's frames on the RECORD cases alone and in either order", _ {
+	it("holds the frozen frames of every case and walk, stopped and playing, one frame before the steps and one after "
+	   "each", _ {
+		for (const bool playing : {false, true}) {
+			for (const LedgerCase& lc : all_cases()) {
+				const std::string name = run_name(lc.c.name, playing);
+				const std::optional<std::vector<diff::Frame>> read = frozen(name);
+				expect(read.has_value()).to_be_true(name + " is frozen");
+				if (read) {
+					expect(read->size()).to_equal(lc.c.steps.size() + 1, name);
+				}
+			}
+		}
+	});
+
+	it("names each frozen file's side, and for the scene's the snapshot on main or the ledger row it stands for", _ {
+		const std::optional<std::string> held = diff::read_file(oracle_dir() / kReferenceFile);
+		expect(held.has_value()).to_be_true(std::string{kReferenceFile} + " is frozen");
+		expect(held.value_or(std::string{})).to_equal(reference_text(all_cases()));
+		size_t files = 0;
+		for (const auto& entry : std::filesystem::directory_iterator(oracle_dir())) {
+			files += entry.path().extension() == ".txt" ? 1 : 0;
+		}
+		expect(files).to_equal(2 * all_cases().size());
+	});
+
+	// The arranger's scene runs under the automation view: each case starts it afresh, so the RECORD cases agree with
+	// their frozen frames alone and in either order.
+	it("agrees with the frozen frames on the RECORD cases alone and in either order", _ {
 		const std::vector<LedgerCase> cases = all_cases();
 		const auto named = [&](std::string_view gesture) -> const LedgerCase* {
 			const std::string name = std::format("{} {}", gesture, context_name(K::ARRANGEMENT));
@@ -362,8 +379,8 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		};
 		for (const auto& order : orders) {
 			am::Rig rig{K::ARRANGEMENT};
-			am::LegacySide legacy{rig, false, true};
-			am::SceneSide scene{rig, legacy.popups()};
+			deluge::ui::scenes::spec::PopupCapture popups;
+			am::SceneSide scene{rig, popups};
 			for (const std::string_view name : order) {
 				const LedgerCase* const found = named(name);
 				expect(found).not_().to_be_null(std::string{name});
@@ -371,11 +388,17 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 					continue;
 				}
 				const LedgerCase& lc = *found;
-				const diff::Case c{.name = run_name(lc.c.name, false), .steps = lc.c.steps, .mask = mask_of(lc)};
+				const diff::Case c{.name = run_name(lc.c.name, false), .steps = lc.c.steps, .mask = frozen_mask(lc)};
+				const std::optional<std::vector<diff::Frame>> want = frozen(c.name);
+				expect(want.has_value()).to_be_true(c.name + " is frozen");
+				if (!want) {
+					continue;
+				}
 				rig.kind = lc.song;
 				rig.playing = false;
 				rig.prepare = lc.prepare;
-				expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{});
+				diff::FrozenSide oracle{*want};
+				expect(diff::report(c, diff::run(c, oracle, scene))).to_equal(std::string{});
 			}
 		}
 	});
@@ -1122,46 +1145,6 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		scene.feed(diff::Step::pad(kAudition, row, false), ++at);
 		(void)scene.frame(++at);
 		expect(isUIModeActive(UI_MODE_QUANTIZE)).to_be_false("the release ends the quantize");
-	});
-
-	// The fold's cases run on the scene and compare with its frozen frames, recorded with `AUTOMATION_FOLD_ORACLE_OUT`
-	// naming a directory once the cases' values were checked against `main`'s (the examples below and the snapshots).
-	it("agrees with its frozen frames on the fold's cases, which main decides, stopped and playing", _ {
-		am::Rig rig{K::SYNTH};
-		am::LegacySide legacy{rig, false, true};
-		am::SceneSide scene{rig, legacy.popups()};
-		const char* const out = std::getenv("AUTOMATION_FOLD_ORACLE_OUT");
-		size_t ran = 0;
-		for (const bool playing : {false, true}) {
-			for (const LedgerCase& lc : main_cases()) {
-				if (lc.task != kFoldTask) {
-					continue;
-				}
-				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps};
-				rig.kind = lc.song;
-				rig.playing = playing;
-				rig.prepare = lc.prepare;
-				if (out != nullptr && *out != '\0') {
-					std::ofstream{std::filesystem::path{out} / diff::frozen_file_name(c.name)}
-					    << diff::frozen_encode(diff::record(c, scene));
-					continue;
-				}
-				const std::optional<std::string> text = diff::read_file(fold_oracle_dir() / diff::frozen_file_name(c.name));
-				expect(text.has_value()).to_be_true(c.name + " is frozen");
-				const std::optional<std::vector<diff::Frame>> frames = text ? diff::frozen_decode(*text) : std::nullopt;
-				if (!frames) {
-					continue;
-				}
-				diff::FrozenSide oracle{*frames};
-				expect(diff::report(c, diff::run(c, oracle, scene))).to_equal(std::string{});
-				++ran;
-			}
-		}
-		rig.playing = false;
-		rig.prepare = nullptr;
-		if (out == nullptr) {
-			expect(ran).to_be_greater_than(size_t{0}, "the fold's cases ran");
-		}
 	});
 
 	// ---- The velocity fold (`main`'s #5365). `main` decides each: the values are its `VelocityFold`'s on the same

@@ -9,6 +9,12 @@
 /// against the scene. A case `main` decides (the velocity fold, and where `next`'s legacy draws what `main` does
 /// not) names the parity-script snapshot recorded on `main` that it is compared with on the emulator, not with legacy.
 ///
+/// The scene is compared with every case's frozen frames (`tests/golden/ui/automation_oracle/cases/`), never with the
+/// live view: legacy's frames where legacy is the reference, the scene's own where `main` decides or where the scene
+/// draws what an open ledger row says `main` draws (`frozen_reference`). Legacy's leg checks its live frames against
+/// the frozen ones, so the frozen frames stay legacy's until the view is deleted; then they are the only reference.
+/// The freezer (`freeze/automation_oracles_spec.cpp`) records them.
+///
 /// The legs run apart, one spec file each, so each file stays well inside the scenes-spec timeout:
 /// `automation_differential_spec` (the cases into legacy and the examples), `automation_differential_scene_spec` (the
 /// scene's own shell), `automation_differential_root_view_spec` (the scene's root view) and
@@ -1340,9 +1346,9 @@ constexpr std::array<std::string_view, 7> kKnobCases{
     "menu_view_range_shows_both_ends",    "pad_selection_shows_the_column_and_range",
     "menu_view_timer_puts_the_rings_back"};
 
-/// @brief Whether a case runs against the scene: its task has landed, it waits on no other lane, and legacy decides it.
+/// @brief Whether a case runs against the scene: its task has landed and it waits on no other lane.
 inline bool ported(const LedgerCase& lc) {
-	return lc.task <= kPortedThrough && lc.awaits.empty() && !lc.main_decides();
+	return lc.task <= kPortedThrough && lc.awaits.empty();
 }
 
 /// @brief The ledger row the instrument clip's sidebar stands for while its mute and audition columns wait on the
@@ -1387,6 +1393,100 @@ inline diff::Mask mask_of(const LedgerCase& lc) {
 inline std::string run_name(std::string_view name, bool playing) {
 	return std::format("{} ({})", name, playing ? "playing" : "stopped");
 }
+
+// ---- The frozen frames: each case's reference, legacy's or the scene's ----
+
+/// @brief Where every case's frozen frames are, one file a run (`tests/golden/README.md`).
+inline std::filesystem::path oracle_dir() {
+	return std::filesystem::path{GOLDEN_ROOT} / "ui" / "automation_oracle" / "cases";
+}
+
+/// @brief The file in `oracle_dir` that names each frozen file's side and, for the scene's, its evidence.
+inline constexpr std::string_view kReferenceFile = "reference.tsv";
+
+/// @brief The frozen frames of the run @p name, or none when there is no such file or it does not decode.
+inline std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
+	const std::optional<std::string> text = diff::read_file(oracle_dir() / diff::frozen_file_name(name));
+	return text ? diff::frozen_decode(*text) : std::nullopt;
+}
+
+/// @brief The side a case's frames are frozen from.
+enum class FrozenFrom : uint8_t {
+	Legacy,   ///< legacy's view: it is the reference
+	Scene,    ///< the scene on its own shell
+	RootView, ///< the scene through its root view, for a case only the root view runs
+};
+
+/// @brief Where a case's frozen frames come from, and for the scene's, what makes them the reference.
+struct FrozenReference {
+	FrozenFrom from = FrozenFrom::Legacy;
+	/// For the scene's: the snapshot recorded on `main` that decides the case, or the ledger row the scene's frames
+	/// stand for where `next`'s legacy draws what `main` does not.
+	std::string evidence;
+};
+
+/// @brief The upstream `main` the emulator snapshots that decide a case were recorded on.
+inline constexpr std::string_view kMainImage = "main b6d9dafcd";
+
+/// @brief Where @p lc's frozen frames come from: the scene's where `main` decides the case, or where the scene draws a
+///        CV clip's walked param editor as `main` does and legacy draws it blank; legacy's otherwise.
+inline FrozenReference frozen_reference(const LedgerCase& lc) {
+	const FrozenFrom scene = lc.task == kRootViewTask ? FrozenFrom::RootView : FrozenFrom::Scene;
+	if (lc.main_decides()) {
+		return {.from = scene, .evidence = std::format("emulator {} on {}", lc.emulator, kMainImage)};
+	}
+	if (mask_of(lc).oled_d_row == kCvEditorScreenRow) {
+		return {.from = scene,
+		        .evidence = std::format("ledger row {}, open: the CV param editor's screen after the select walk, "
+		                                "drawn as on {} (a01-automation-cv), blank on next's legacy",
+		                                kCvEditorScreenRow, kMainImage)};
+	}
+	return {};
+}
+
+/// @brief What a case leaves out of its comparison with its frozen frames: `mask_of`'s, less the CV screen where the
+///        frozen frames are the scene's own.
+inline diff::Mask frozen_mask(const LedgerCase& lc) {
+	diff::Mask mask = mask_of(lc);
+	if (frozen_reference(lc).from != FrozenFrom::Legacy && mask.oled_d_row == kCvEditorScreenRow) {
+		mask.oled_d_row = 0;
+		mask.oled_when = {};
+	}
+	return mask;
+}
+
+/// @brief `kReferenceFile`'s text for @p cases: a line a run, `<file><TAB><side><TAB><evidence>`, the side `legacy`,
+///        `scene` or `root_view`, the evidence `-` for legacy's.
+inline std::string reference_text(std::span<const LedgerCase> cases) {
+	std::string out;
+	for (const bool playing : {false, true}) {
+		for (const LedgerCase& lc : cases) {
+			const FrozenReference ref = frozen_reference(lc);
+			const std::string_view side = ref.from == FrozenFrom::Legacy  ? "legacy"
+			                              : ref.from == FrozenFrom::Scene ? "scene"
+			                                                              : "root_view";
+			out += std::format("{}\t{}\t{}\n", diff::frozen_file_name(run_name(lc.c.name, playing)), side,
+			                   ref.evidence.empty() ? std::string{"-"} : ref.evidence);
+		}
+	}
+	return out;
+}
+
+/// @brief The digest flags a case's frames carry on every side, set for one run: the lanes' played values, and the
+///        gold knobs' indicator levels.
+class CaseDigest {
+public:
+	explicit CaseDigest(const LedgerCase& lc) {
+		am::detail::g_live_values = lc.c.name == "menu_write_over_editor_steps";
+		am::detail::g_knob_levels = std::ranges::contains(kKnobCases, lc.c.name);
+	}
+	~CaseDigest() {
+		am::detail::g_live_values = false;
+		am::detail::g_knob_levels = false;
+	}
+	CaseDigest(const CaseDigest&) = delete;
+	CaseDigest& operator=(const CaseDigest&) = delete;
+};
 
 /// @brief The cases `main` decides whose snapshot the parity scripts do not take yet: the note editor's and the
 ///        fold's tasks add each one, and any other case must name its snapshot.
@@ -1482,21 +1582,24 @@ inline void select_gate_drum() {
 	select_drum_of_type<GateDrum>();
 }
 
-// ---- The legs: each case played into legacy alone, and legacy's frames against the scene's on each host ----
+// ---- The legs: each case played into legacy against its frozen frames, and the scene against them on each host ----
 // Each takes the example's `self`, which CppSpec's `expect` names.
 
-/// @brief Every case of @p cases played into legacy, stopped and playing, each opening on the view in its context;
-///        the fixes' rows write their digests (`note_digest`).
+/// @brief Every case of @p cases played into legacy, stopped and playing, each opening on the view in its context,
+///        its frames checked against the frozen ones: exactly where legacy's are frozen, under the case's mask where
+///        the scene's are; a case `main` decides is the scene's alone. The fixes' rows write their digests
+///        (`note_digest`).
 template <typename Self>
 void plays_into_legacy(Self& self, std::span<const LedgerCase> cases) {
 	am::Rig rig{K::SYNTH};
-	am::LegacySide legacy{rig};
+	am::LegacySide legacy{rig, false, true};
 	for (const bool playing : {false, true}) {
 		for (const LedgerCase& lc : cases) {
 			const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps};
 			rig.kind = lc.song;
 			rig.playing = playing;
 			rig.prepare = lc.prepare;
+			const CaseDigest digest{lc};
 			const std::vector<diff::Frame> frames = diff::record(c, legacy);
 			expect(frames.size()).to_equal(c.steps.size() + 1);
 			if (lc.ledger_row >= kFirstFixRow && lc.ledger_row <= kLastFixRow && !playing) {
@@ -1511,31 +1614,58 @@ void plays_into_legacy(Self& self, std::span<const LedgerCase> cases) {
 			const std::string& first = frames.front().model;
 			expect(first).to_contain(std::format(" mode={} ctx={} ", lc.start_mode, expected_context(lc.song)), c.name);
 			expect(first).to_contain(std::string{" root=t "}, c.name);
+			if (lc.main_decides()) {
+				continue;
+			}
+			const std::optional<std::vector<diff::Frame>> want = frozen(c.name);
+			if (!want) {
+				continue; // reported by the example that holds every case's file
+			}
+			const FrozenFrom from = frozen_reference(lc).from;
+			const diff::Case compared{
+			    .name = c.name, .steps = c.steps, .mask = from == FrozenFrom::Legacy ? diff::Mask{} : mask_of(lc)};
+			diff::FrozenSide oracle{*want};
+			diff::FrozenSide live{frames};
+			// The root view's frames hold no cancels (the shared shell records none): compared as its leg compares
+			// them.
+			am::NoCancels oracle_raised{oracle};
+			am::NoCancels live_raised{live};
+			const bool root_view = from == FrozenFrom::RootView;
+			expect(diff::report(compared, root_view ? diff::run(compared, oracle_raised, live_raised)
+			                                        : diff::run(compared, oracle, live)))
+			    .to_equal(std::string{});
 		}
 	}
 	rig.playing = false;
 	rig.prepare = nullptr;
 }
 
-/// @brief Every ported case of @p cases but the root view's own, stopped and playing: legacy's frames against the
+/// @brief Every ported case of @p cases but the root view's own, stopped and playing: its frozen frames against the
 ///        scene's on its own shell.
 /// @return How many runs agreed or not (each case twice).
 template <typename Self>
 size_t agrees_on_scene_shell(Self& self, std::span<const LedgerCase> cases) {
 	am::Rig rig{K::SYNTH};
-	am::LegacySide legacy{rig, false, true};
-	am::SceneSide scene{rig, legacy.popups()};
+	deluge::ui::scenes::spec::PopupCapture popups;
+	am::SceneSide scene{rig, popups};
 	size_t ran = 0;
 	for (const bool playing : {false, true}) {
 		for (const LedgerCase& lc : cases) {
 			if (!ported(lc) || lc.task == kRootViewTask) {
 				continue;
 			}
-			const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = mask_of(lc)};
+			const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = frozen_mask(lc)};
+			const std::optional<std::vector<diff::Frame>> want = frozen(c.name);
+			expect(want.has_value()).to_be_true(c.name + " is frozen");
+			if (!want) {
+				continue;
+			}
 			rig.kind = lc.song;
 			rig.playing = playing;
 			rig.prepare = lc.prepare;
-			expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{});
+			const CaseDigest digest{lc};
+			diff::FrozenSide oracle{*want};
+			expect(diff::report(c, diff::run(c, oracle, scene))).to_equal(std::string{});
 			++ran;
 		}
 	}
@@ -1550,31 +1680,35 @@ struct RootViewRuns {
 	size_t root_view_cases = 0;
 };
 
-/// @brief Every ported case of @p cases, stopped and playing: legacy's frames against the scene's through its root
-///        view, each side's cancelled popups refused.
+/// @brief Every ported case of @p cases, stopped and playing: its frozen frames against the scene's through its root
+///        view, each side's cancelled popups refused. No legacy side is made: the frozen frames are the reference.
 template <typename Self>
 RootViewRuns agrees_through_root_view(Self& self, std::span<const LedgerCase> cases) {
 	am::Rig rig{K::SYNTH};
 	am::ShimSide shim{rig};
-	am::LegacySide legacy{rig, false, true};
-	shim.share_popups(legacy.popups());
+	// Made after the side's own, so it is the capture in force.
+	deluge::ui::scenes::spec::PopupCapture popups;
+	shim.share_popups(popups);
 	RootViewRuns runs;
 	for (const bool playing : {false, true}) {
 		for (const LedgerCase& lc : cases) {
 			if (!ported(lc)) {
 				continue;
 			}
-			const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = mask_of(lc)};
+			const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = frozen_mask(lc)};
+			const std::optional<std::vector<diff::Frame>> want = frozen(c.name);
+			expect(want.has_value()).to_be_true(c.name + " is frozen");
+			if (!want) {
+				continue;
+			}
 			rig.kind = lc.song;
 			rig.playing = playing;
 			rig.prepare = lc.prepare;
-			am::NoCancels legacy_raised{legacy};
+			const CaseDigest digest{lc};
+			diff::FrozenSide oracle{*want};
+			am::NoCancels oracle_raised{oracle};
 			am::NoCancels shim_raised{shim};
-			am::detail::g_live_values = lc.c.name == "menu_write_over_editor_steps";
-			am::detail::g_knob_levels = std::ranges::contains(kKnobCases, lc.c.name);
-			expect(diff::report(c, diff::run(c, legacy_raised, shim_raised))).to_equal(std::string{});
-			am::detail::g_live_values = false;
-			am::detail::g_knob_levels = false;
+			expect(diff::report(c, diff::run(c, oracle_raised, shim_raised))).to_equal(std::string{});
 			++runs.ran;
 			runs.root_view_cases += lc.task == kRootViewTask ? 1 : 0;
 		}
