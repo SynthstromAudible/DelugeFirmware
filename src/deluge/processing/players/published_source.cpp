@@ -30,13 +30,12 @@ project::LaneView PublishedSource::lane(int32_t key) const {
 
 int32_t PublishedSource::base(int32_t key) const {
 	if (const modulation::LaneSnapshot* published = collection_->published()) {
-		if (const std::optional<int64_t> clip_offset = published->clip_offset(key)) {
-			return project::clamp_to(project::kPendingFrame.range,
-			                         project::add_saturating(project::kPendingFrame.baseline, *clip_offset));
+		if (const std::optional<int32_t> value = published->base_value(key)) {
+			return *value;
 		}
 	}
 	if (const project::DocAutoParam* lane = collection_->findDocParamForKey(key)) {
-		return project::base_value(project::kPendingBaseline, *lane);
+		return project::base_value(collection_->baselineOf(key), *lane);
 	}
 	return 0; // a lane neither the model nor its publication holds
 }

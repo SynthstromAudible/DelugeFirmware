@@ -17,6 +17,7 @@
 
 #include "model/snapshot/param_snapshot.h"
 
+#include "project/baselines.h"        // deluge::project::baseline_for
 #include "project/param_automation.h" // DocAutoParam
 #include "project/param_edit.h"       // deluge::project::setValueForRegion
 #include "project/song.h"             // Song::resolveParam
@@ -27,6 +28,7 @@ std::optional<deluge::project::RegionWriteResult>
 ParamSnapshot::applyPatch(deluge::project::Song& model, const deluge::project::ParamAddress& address, int32_t value,
                           int32_t pos, int32_t length, const std::optional<RegionContext>& region) {
 	deluge::project::DocAutoParam* doc = model.resolveParam(address);
+	const deluge::project::LaneFrame frame{.baseline = deluge::project::baseline_for(model, address)};
 	if (doc == nullptr) {
 		// Engine-only lane (owner not yet id-addressed): nothing to patch in the model; the engine's own store
 		// still carries it. The coarse rebuild (projectFromStoreAfterRead) covers the load path.
@@ -37,7 +39,7 @@ ParamSnapshot::applyPatch(deluge::project::Song& model, const deluge::project::P
 		// Scalar path (the length==0 / no-timeline route in setValuePossiblyForRegion): the effect is a plain
 		// base sync. Nodes are untouched for an unautomated param, and an automated param's node array
 		// is likewise not rewritten by the scalar path.
-		deluge::project::set_base(*doc, deluge::project::kPendingBaseline, value);
+		deluge::project::set_base(*doc, frame.baseline, value);
 		return std::nullopt;
 	}
 
@@ -47,10 +49,10 @@ ParamSnapshot::applyPatch(deluge::project::Song& model, const deluge::project::P
 	// is inside the edited region, or playback is stopped — the lane's base, and returns the engine's
 	// `automationChanged` (nullopt when pos is at/past effectiveLength).
 	const RegionContext& r = *region;
-	return deluge::project::setValueForRegion(deluge::project::kPendingFrame, *doc, static_cast<uint32_t>(pos),
-	                                          static_cast<uint32_t>(length), value, r.effectiveLength,
-	                                          r.interpolateLeftNode, r.interpolateRightNode, r.recordingLinearly,
-	                                          r.clockActive, r.livePos, r.currentlyPlayingReversed);
+	return deluge::project::setValueForRegion(frame, *doc, static_cast<uint32_t>(pos), static_cast<uint32_t>(length),
+	                                          value, r.effectiveLength, r.interpolateLeftNode, r.interpolateRightNode,
+	                                          r.recordingLinearly, r.clockActive, r.livePos,
+	                                          r.currentlyPlayingReversed);
 }
 
 } // namespace deluge::snapshot

@@ -61,7 +61,7 @@ namespace params = deluge::modulation::params;
 
 void setParamsToDefaults(ParamSet& set, params::Kind kind, std::initializer_list<int32_t> paramIds) {
 	for (int32_t p : paramIds) {
-		set.params[p].setBase(*set.docForParam(p), params::paramInfoFor(kind, p)->default_value);
+		set.params[p].setBase(*set.docForParam(p), set.baselineOf(p), params::paramInfoFor(kind, p)->default_value);
 	}
 }
 
@@ -169,7 +169,7 @@ void ParamSet::stripAutomationKeeping(const ParamSet& playedFrom) {
 		if (!lane.nodes.empty()) {
 			const int32_t playing = deluge::players::shownValue(playedFrom, p); // it keeps the value played, read first
 			lane.nodes.clear();
-			deluge::project::set_base(lane, deluge::project::kPendingBaseline, playing);
+			deluge::project::set_base(lane, baselineOf(p), playing);
 		}
 	}
 }
@@ -184,7 +184,7 @@ void ParamSet::flattenReverseAutomation(int32_t reverseDirectionWithLength) {
 
 void ParamSet::shiftParamValues(int32_t p, int32_t offset) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-	params[p].shiftValues(*docForParam(p), offset, deluge::players::shownValue(*this, p));
+	params[p].shiftValues(*docForParam(p), baselineOf(p), offset, deluge::players::shownValue(*this, p));
 }
 
 void ParamSet::paramHasAutomationNow(ParamCollectionSummary* summary, int32_t p) {
@@ -234,14 +234,14 @@ void ParamSet::writeParamAsAttribute(Serializer& writer, char const* name, int32
 	writer.printIndents();
 	writer.writeTagNameAndSeperator(name);
 	writer.write("\"");
-	params[p].writeToFile(*docForParam(p), writer, writeAutomation, deluge::players::shownValue(*this, p),
-	                      valueForOverride);
+	params[p].writeToFile(*docForParam(p), baselineOf(p), writer, writeAutomation,
+	                      deluge::players::shownValue(*this, p), valueForOverride);
 	writer.write("\"");
 }
 
 void ParamSet::readParam(Deserializer& reader, ParamCollectionSummary* summary, int32_t p,
                          int32_t readAutomationUpToPos) {
-	params[p].readFromFile(*docForParam(p), reader, readAutomationUpToPos);
+	params[p].readFromFile(*docForParam(p), baselineOf(p), reader, readAutomationUpToPos);
 	if (params[p].isAutomated(*docForParam(p))) {
 		paramHasAutomationNow(summary, p);
 	}

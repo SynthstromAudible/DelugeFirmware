@@ -478,7 +478,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
 					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
-				ap.shiftValues(*(&apDoc), offset, vc.currentValue);
+				ap.shiftValues(*(&apDoc), 0, offset, vc.currentValue);
 				deluge::project::shiftValues(doc, offset);
 				check(base_value(0, apDoc) == base_value(0, doc), "shiftValues: current_value matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "shiftValues: nodes match engine oracle");
@@ -499,14 +499,14 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			for (const auto& tc : transposeCases) {
 				AutoParam ap;
 				deluge::project::DocAutoParam apDoc;
-				ap.setBase(apDoc, tc.currentValue); // as a lane just read holds it
+				ap.setBase(apDoc, 0, tc.currentValue); // as a lane just read holds it
 				DocAutoParam doc{};
 				set_base(doc, 0, tc.currentValue);
 				for (const N& n : tc.cfg) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
 					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
-				ap.transposeCCValuesToChannelPressureValues(*(&apDoc));
+				ap.transposeCCValuesToChannelPressureValues({}, *(&apDoc));
 				deluge::project::transposeCCValuesToChannelPressure(deluge::project::LaneFrame{}, doc);
 				check(base_value(0, apDoc) == base_value(0, doc), "transposeCC: current_value matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "transposeCC: nodes match engine oracle");
@@ -2055,7 +2055,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 							                              n.interpolated);
 						}
 
-						ap.appendParam(*(&apDoc), *(&otherApDoc), oldLength, reverseLen, pingpong);
+						ap.appendParam({}, *(&apDoc), *(&otherApDoc), oldLength, reverseLen, pingpong);
 						deluge::project::appendParam(deluge::project::LaneFrame{}, doc, otherDoc, oldLength, reverseLen,
 						                             pingpong);
 
@@ -2590,7 +2590,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 					setNodeIn(apDoc, n.pos, n.value, n.interpolated);
 					deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, doc, n.pos, n.value, n.interpolated);
 				}
-				ap.makeInterpolationGoodAgain(*(&apDoc), cfg.clipLength, rs);
+				ap.makeInterpolationGoodAgain({}, *(&apDoc), cfg.clipLength, rs);
 				bool ok =
 				    deluge::project::makeInterpolationGoodAgain(deluge::project::LaneFrame{}, doc, cfg.clipLength, rs);
 				check(ok, "makeInterpolationGoodAgain: kernel completes (no RAM failure)");
@@ -2619,7 +2619,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			bindOracle(ms, &ap, &apDoc);
 			int32_t leftI;
 			if (doMPE || ticksToClear == 0) {
-				leftI = ap.setNodeAtPos(*(&apDoc), livePos, value, interpL);
+				leftI = ap.setNodeAtPos({}, *(&apDoc), livePos, value, interpL);
 			}
 			else {
 				leftI = ap.homogenizeRegion(deluge::bridge::target_of(*ms, std::nullopt), livePos, ticksToClear, value,

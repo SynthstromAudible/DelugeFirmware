@@ -263,9 +263,9 @@ describe model_targets("a model target's write reaches the record its menu names
 		// The row's envelope never sustains, so it holds no tails.
 		PatchedParamSet* patched = kit.clip->getNoteRowForDrum(drum)->paramManager.getPatchedParamSet();
 		patched->params[deluge::modulation::params::LOCAL_ENV_0_SUSTAIN].setBase(
-		    *patched->docForParam(deluge::modulation::params::LOCAL_ENV_0_SUSTAIN), std::numeric_limits<int32_t>::min());
+		    *patched->docForParam(deluge::modulation::params::LOCAL_ENV_0_SUSTAIN), patched->baselineOf(deluge::modulation::params::LOCAL_ENV_0_SUSTAIN), std::numeric_limits<int32_t>::min());
 		patched->params[deluge::modulation::params::LOCAL_ENV_0_RELEASE].setBase(
-		    *patched->docForParam(deluge::modulation::params::LOCAL_ENV_0_RELEASE), std::numeric_limits<int32_t>::max());
+		    *patched->docForParam(deluge::modulation::params::LOCAL_ENV_0_RELEASE), patched->baselineOf(deluge::modulation::params::LOCAL_ENV_0_RELEASE), std::numeric_limits<int32_t>::max());
 		OutputPeek::active_clip(*kit.instrument) = kit.clip;
 		kit.song->setCurrentClip(nullptr);
 		expect(ports.controls->allows_note_tails(*row.addresses.slot, std::nullopt)).to_be_false();

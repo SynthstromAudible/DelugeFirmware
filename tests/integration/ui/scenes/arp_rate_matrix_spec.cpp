@@ -87,7 +87,7 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 		ParamManager& manager = f.clip->paramManager;
 		manager.getArpParamSet()->set_word(arp::param::kRate, kArpWord);
 		PatchedParamSet& patched = *manager.getPatchedParamSet();
-		patched.params[params::GLOBAL_ARP_RATE].setBase(*patched.docForParam(params::GLOBAL_ARP_RATE), kPatchedWord);
+		patched.params[params::GLOBAL_ARP_RATE].setBase(*patched.docForParam(params::GLOBAL_ARP_RATE), patched.baselineOf(params::GLOBAL_ARP_RATE), kPatchedWord);
 		// The writes reach the player playing the sets, as an interaction write's do
 		deluge::players::postPlayed(*manager.getArpParamSet(), static_cast<int32_t>(arp::param::kRate.value),
 		                            deluge::players::PlayerCommand::Kind::TEMPORARY, kArpWord);

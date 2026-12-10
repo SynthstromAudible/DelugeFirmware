@@ -86,7 +86,8 @@ namespace {
 /// no transient state, so a base is what it shows), and the player playing the set plays it from now.
 void restoreRate(UnpatchedParamSet& unpatchedParams, int32_t value) {
 	constexpr int32_t kRate = params::UNPATCHED_STUTTER_RATE;
-	unpatchedParams.params[kRate].setBase(*unpatchedParams.docForParam(kRate), value);
+	unpatchedParams.params[kRate].setBase(*unpatchedParams.docForParam(kRate), unpatchedParams.baselineOf(kRate),
+	                                      value);
 	deluge::modulation::markLanesChanged(unpatchedParams);
 	deluge::players::postPlayed(unpatchedParams, kRate, deluge::players::PlayerCommand::Kind::TEMPORARY, value);
 }

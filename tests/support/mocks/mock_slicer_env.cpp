@@ -410,6 +410,9 @@ void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTar
 }
 void ParamCollection::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
 }
+int32_t ParamCollection::baselineOf(int32_t /*key*/) {
+	return 0; // a sound here is in no song: it has no owner's baselines
+}
 
 // The setting and range Edits the slicer issues through settingFor()/recordRanges(). A sound here has no slot, so the
 // helpers apply directly, and the applies do nothing: the slicer's state is the mocks', and nothing reads a record.

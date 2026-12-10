@@ -107,9 +107,10 @@ public:
 	deluge::project::DocAutoParam* docForParam(int32_t p);
 	/// @brief Param @p p's base, as the model holds it, as a knob value.
 	[[nodiscard]] deluge::dsp::Q<31> baseKnob(int32_t p) {
-		return deluge::dsp::Q<31>::from_raw(
-		    deluge::project::base_value(deluge::project::kPendingBaseline, *docForParam(p)));
+		return deluge::dsp::Q<31>::from_raw(deluge::project::base_value(baselineOf(p), *docForParam(p)));
 	}
+	/// @brief Make @p value param @p p's base, over its owner's baseline: a setup default, an edit's value.
+	void setBaseOf(int32_t p, int32_t value) { params[p].setBase(*docForParam(p), baselineOf(p), value); }
 	deluge::project::DocAutoParam* docParamForId(int32_t paramId) override { return docForParam(paramId); }
 	/// @copydoc ParamCollection::findDocParamForKey
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t index) override;

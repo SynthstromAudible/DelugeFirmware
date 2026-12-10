@@ -203,6 +203,21 @@ namespace params = deluge::modulation::params;
 
 namespace {
 
+/// @brief The base of the lane @p stack stands for, over its owner's baseline.
+int32_t base_of(const ModelStackWithAutoParam& stack) {
+	return deluge::project::base_value(stack.paramCollection->baselineOf(stack.paramId), *stack.doc());
+}
+
+/// @brief Make @p value the base of the lane @p stack stands for, over its owner's baseline.
+void set_base_of(const ModelStackWithAutoParam& stack, int32_t value) {
+	deluge::project::set_base(*stack.doc(), stack.paramCollection->baselineOf(stack.paramId), value);
+}
+
+/// @brief The frame of the lane @p stack stands for: its owner's baseline.
+deluge::project::LaneFrame frame_of(const ModelStackWithAutoParam& stack) {
+	return stack.paramCollection->frameOf(stack.paramId);
+}
+
 int failures = 0;
 void check(bool ok, const char* what) {
 	if (!ok) {
@@ -410,7 +425,7 @@ struct Snapshot {
 Snapshot snapshotOf(ModelStackWithAutoParam* msap) {
 	Snapshot s;
 	s.currentValue = deluge::players::shownValue(*msap);
-	s.base = base_value(0, *msap->doc());
+	s.base = base_of(*msap);
 	s.nodes = deluge::test::resolved_nodes(*msap->doc());
 	return s;
 }
@@ -716,12 +731,10 @@ void laneOpsMatchMembersTarget(Song* song) {
 		const auto both = [&](const char* what, auto&& member, auto&& free) {
 			member();
 			const std::vector<ParamNode> byMember = deluge::test::resolved_nodes(*stack->doc());
-			const int32_t baseByMember = base_value(0, *stack->doc());
+			const int32_t baseByMember = base_of(*stack);
 			restore();
 			free();
-			differ(deluge::test::resolved_nodes(*stack->doc()) == byMember
-			           && base_value(0, *stack->doc()) == baseByMember,
-			       what);
+			differ(deluge::test::resolved_nodes(*stack->doc()) == byMember && base_of(*stack) == baseByMember, what);
 			restore();
 		};
 		const auto len = static_cast<int32_t>(length);
@@ -798,14 +811,16 @@ void laneOpsWithoutAddressTarget(Song* song) {
 	const int32_t value = deluge::players::shownValue(unpatched, kId) ^ 0x10000000;
 	deluge::automation::set_current_value_no_reversion(lane, value);
 	std::fprintf(io.out, "LEG-RAN lane-ops-without-address\n");
-	check(unpatched.findDocParamForKey(kId) != nullptr && base_value(0, *unpatched.findDocParamForKey(kId)) == value,
+	check(unpatched.findDocParamForKey(kId) != nullptr
+	          && base_value(unpatched.baselineOf(kId), *unpatched.findDocParamForKey(kId)) == value,
 	      "lane-ops-without-address: the set holds the value");
 	check(deluge::players::addressIndexLookups == lookups, "lane-ops-without-address: no address is looked up");
 	// A knob turned there: the user's write, unlogged as a sound being set up has no undo
 	const int32_t turned = value ^ 0x01000000;
 	deluge::automation::set_current_value_from_user(lane, turned, /*shouldLogAction=*/false);
 	std::fprintf(io.out, "LEG-RAN lane-ops-without-address-turn\n");
-	check(unpatched.findDocParamForKey(kId) != nullptr && base_value(0, *unpatched.findDocParamForKey(kId)) == turned,
+	check(unpatched.findDocParamForKey(kId) != nullptr
+	          && base_value(unpatched.baselineOf(kId), *unpatched.findDocParamForKey(kId)) == turned,
 	      "lane-ops-without-address: a knob turn lands on the set");
 	check(deluge::players::addressIndexLookups == lookups, "lane-ops-without-address: a knob turn looks up no address");
 }
@@ -1040,7 +1055,7 @@ void clearKeepsPlayedTarget(Song* song) {
 		return; // no player plays the song's params
 	}
 	std::fprintf(io.out, "LEG-RAN clear-keeps-played\n");
-	const int32_t base = base_value(0, *volume->doc());
+	const int32_t base = base_of(*volume);
 	check(*played != base, "clear-keeps-played: the player plays the automation, not the base");
 	actionLogger.deleteAllLogs();
 
@@ -1055,11 +1070,11 @@ void clearKeepsPlayedTarget(Song* song) {
 
 	revert_checked(BEFORE, /*updateVisually=*/false, /*doNavigation=*/false);
 	play();
-	check(!volume->doc()->nodes.empty() && base_value(0, *volume->doc()) == base,
+	check(!volume->doc()->nodes.empty() && base_of(*volume) == base,
 	      "clear-keeps-played: undone, the automation and its base are back");
 	revert_checked(AFTER, /*updateVisually=*/false, /*doNavigation=*/false);
 	play();
-	check(volume->doc()->nodes.empty() && base_value(0, *volume->doc()) == *played
+	check(volume->doc()->nodes.empty() && base_of(*volume) == *played
 	          && players::playingValue(*song, *address) == played,
 	      "clear-keeps-played: redone, the model and the player keep the value played");
 	actionLogger.deleteAllLogs();
@@ -1699,19 +1714,25 @@ void cableTarget(Song* song) {
 	freshAction();
 	const deluge::synth::CableTarget resonance = deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE);
 	size_t at = *cables.records().find(PatchSource::Random, cutoff);
-	cables.patchCables[at].param.setBase(*cables.docForParam(static_cast<int32_t>(at)), 98765);
+	cables.patchCables[at].param.setBase(*cables.docForParam(static_cast<int32_t>(at)),
+	                                     cables.baselineOfCable(static_cast<int32_t>(at)), 98765);
 	if (!cables.records().find(PatchSource::Random, resonance).has_value()) {
 		deluge::edits::EditCable reroute =
 		    deluge::edits::EditCable::reroute(soundOwner, *listed(PatchSource::Random, cutoff), resonance);
 		check(apply_checked(ctx, reroute) == Error::NONE, "cable reroute: applies");
 		checkLanesPublished(__LINE__);
 		const size_t moved = *cables.records().find(PatchSource::Random, resonance);
-		check(base_value(0, *cables.docForParam(static_cast<int32_t>(moved))) == 98765, "cable reroute: depth moves");
+		check(base_value(cables.baselineOfCable(static_cast<int32_t>(moved)),
+		                 *cables.docForParam(static_cast<int32_t>(moved)))
+		          == 98765,
+		      "cable reroute: depth moves");
 		revert_checked(BEFORE, false, false);
 		checkLanesPublished(__LINE__);
 		at = *cables.records().find(PatchSource::Random, cutoff);
-		check(base_value(0, *cables.docForParam(static_cast<int32_t>(at))) == 98765,
-		      "cable reroute: undo moves it back");
+		check(
+		    base_value(cables.baselineOfCable(static_cast<int32_t>(at)), *cables.docForParam(static_cast<int32_t>(at)))
+		        == 98765,
+		    "cable reroute: undo moves it back");
 		revert_checked(AFTER, false, false);
 		checkLanesPublished(__LINE__);
 		check(cables.records().find(PatchSource::Random, resonance).has_value(), "cable reroute: redo");
@@ -1722,7 +1743,8 @@ void cableTarget(Song* song) {
 	// REMOVE, with a depth on the cable
 	freshAction();
 	at = *cables.records().find(PatchSource::Random, cutoff);
-	cables.patchCables[at].param.setBase(*cables.docForParam(static_cast<int32_t>(at)), 123456);
+	cables.patchCables[at].param.setBase(*cables.docForParam(static_cast<int32_t>(at)),
+	                                     cables.baselineOfCable(static_cast<int32_t>(at)), 123456);
 	const deluge::instruments::classic::CableRecords withCable = cables.records();
 	deluge::edits::EditCable remove =
 	    deluge::edits::EditCable::remove(soundOwner, *listed(PatchSource::Random, cutoff));
@@ -1733,7 +1755,9 @@ void cableTarget(Song* song) {
 	checkLanesPublished(__LINE__);
 	check(cables.records() == withCable, "cable remove: undo restores the records in order");
 	const size_t restored = *cables.records().find(PatchSource::Random, cutoff);
-	check(base_value(0, *cables.docForParam(static_cast<int32_t>(restored))) == 123456,
+	check(base_value(cables.baselineOfCable(static_cast<int32_t>(restored)),
+	                 *cables.docForParam(static_cast<int32_t>(restored)))
+	          == 123456,
 	      "cable remove: undo restores the depth");
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
@@ -7188,21 +7212,21 @@ void workingCopiesTarget(Song* song) {
 	check(modulation::workingCopy(collection, params::LOCAL_LPF_RESONANCE) == nullptr,
 	      "working-copies: another lane has none");
 
-	const int32_t baseBefore = base_value(0, *lane->doc());
+	const int32_t baseBefore = base_of(*lane);
 	{
 		// The model changed since the copy was made: committing the unwritten copy would undo it
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-		deluge::project::set_base(*lane->doc(), 0, baseBefore + 1111);
+		set_base_of(*lane, baseBefore + 1111);
 	}
 	modulation::commitWorkingCopies();
-	check(base_value(0, *lane->doc()) == baseBefore + 1111, "working-copies: an unwritten copy is not committed");
+	check(base_of(*lane) == baseBefore + 1111, "working-copies: an unwritten copy is not committed");
 	{
 		deluge::memory::RenderBlock block;
-		deluge::project::set_base(*copy, 0, baseBefore + 4321);
+		deluge::project::set_base(*copy, frame_of(*lane).baseline, baseBefore + 4321);
 		modulation::noteWorkingCopyWritten(*copy);
 	}
 	modulation::commitWorkingCopies();
-	check(base_value(0, *lane->doc()) == baseBefore + 4321, "working-copies: a written copy is committed");
+	check(base_of(*lane) == baseBefore + 4321, "working-copies: a written copy is committed");
 
 	modulation::dropWorkingCopies(collection);
 	check(!collection.hasWorkingCopies() && modulation::workingCopy(collection, lane->paramId) == nullptr
@@ -7256,7 +7280,7 @@ void workingCopiesTarget(Song* song) {
 	check(modulation::workingCopiesHeld() == 0 && !collection.hasWorkingCopies(), "working-copies: all released");
 	actionLogger.closeAction(ActionType::RECORD);
 	revert_checked(BEFORE, false, false);
-	check(base_value(0, *lane->doc()) == baseBefore, "working-copies: the take's undo gives the lane back");
+	check(base_of(*lane) == baseBefore, "working-copies: the take's undo gives the lane back");
 }
 
 // A snapshot built apart from publishing, from a synth clip's patched lanes and their published snapshot: it holds the
@@ -7286,8 +7310,7 @@ void stagedSnapshotTarget(Song* song) {
 	{
 		// A lane with nodes, published: the lanes a built snapshot shares
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-		(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), clip->loopLength() / 2, 1 << 28,
-		                                    false);
+		(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), clip->loopLength() / 2, 1 << 28, false);
 	}
 	modulation::markLanesChanged(collection);
 	modulation::publishDirtyLanes(true);
@@ -7317,8 +7340,7 @@ void stagedSnapshotTarget(Song* song) {
 	// A lane given a node the published snapshot lacks is copied; the rest stay shared
 	{
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-		(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), clip->loopLength() / 4, 1 << 27,
-		                                    false);
+		(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), clip->loopLength() / 4, 1 << 27, false);
 	}
 	const modulation::LaneSnapshot* changed = modulation::buildSnapshot(lanes, bases, published);
 	const modulation::PublishedLane* copied = changed != nullptr ? changed->find(lane->paramId) : nullptr;
@@ -7429,11 +7451,12 @@ void playerBindTarget(Song* song) {
 	}
 	if (plain >= 0) {
 		deluge::project::DocAutoParam* lane = patched.findDocParamForKey(plain);
-		const int32_t written = (lane != nullptr ? base_value(0, *lane) : 0) + 54321;
+		const int32_t baseline = patched.baselineOf(plain);
+		const int32_t written = (lane != nullptr ? base_value(baseline, *lane) : 0) + 54321;
 		if (lane != nullptr) {
 			{
 				deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
-				set_base(*lane, 0, written);
+				set_base(*lane, baseline, written);
 			}
 			deluge::modulation::markLanesChanged(patched);
 			deluge::modulation::publishDirtyLanes(true);
@@ -7442,7 +7465,7 @@ void playerBindTarget(Song* song) {
 			// Back as it was: the write went round the manager, which still plays the old base
 			{
 				deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
-				set_base(*lane, 0, written - 54321);
+				set_base(*lane, baseline, written - 54321);
 			}
 			deluge::modulation::markLanesChanged(patched);
 			deluge::modulation::publishDirtyLanes(true);
@@ -7776,8 +7799,7 @@ void expressionRowsFollowEditsTarget(Song* song) {
 		const auto keptNodes = kept.docForParam(1)->nodes;
 		{
 			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-			(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *kept.docForParam(1), 0, 0x20000000,
-			                                    false);
+			(void)deluge::project::setNodeAtPos(kept.frameOf(1), *kept.docForParam(1), 0, 0x20000000, false);
 		}
 		(void)deluge::modulation::publishParamManager(
 		    *const_cast<NoteRow*>(owner_of_set(&kept))->paramManager.toForTimeline());
@@ -8031,7 +8053,7 @@ void unplayedReactionsTarget(Song* song) {
 		if (song->isOutputActiveInArrangement(output)) {
 			{
 				deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-				(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), 0, before, false);
+				(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 0, before, false);
 			}
 			deluge::modulation::markLanesChanged(*ccs);
 			deluge::modulation::publishDirtyLanes(true);
@@ -8146,8 +8168,8 @@ void regionOutsidePlayheadTarget(Song* song) {
 		ParamCollection& collection = *lane->paramCollection;
 		{
 			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-			(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), 0, 1 << 28, false);
-			(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), length / 2, 1 << 27, false);
+			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 0, 1 << 28, false);
+			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), length / 2, 1 << 27, false);
 		}
 		deluge::modulation::markLanesChanged(collection);
 		deluge::modulation::publishDirtyLanes(true);
@@ -8215,8 +8237,8 @@ void overrideCarriesValueTarget(Song* song) {
 		ParamCollection& collection = *lane->paramCollection;
 		{
 			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-			(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), 0, 1 << 28, false);
-			(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), length / 2, 1 << 27, false);
+			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 0, 1 << 28, false);
+			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), length / 2, 1 << 27, false);
 		}
 		deluge::modulation::markLanesChanged(collection);
 		deluge::modulation::publishDirtyLanes(true);
@@ -8306,7 +8328,8 @@ void newCableDepthPlaysTarget(Song* song) {
 			deluge::edits::SetParamValue edit{*address, kDepth, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
 			(void)deluge::edits::apply(ctx, edit);
 			std::fprintf(io.out, "LEG-RAN new-cable-depth-plays\n");
-			check(base_value(0, *cables.docForParam(at)) == kDepth, "new-cable-depth-plays: the depth is the model's");
+			check(base_value(cables.baselineOfCable(at), *cables.docForParam(at)) == kDepth,
+			      "new-cable-depth-plays: the depth is the model's");
 			{
 				AudioExcludedSection section;
 				players::playBlock(*song);
@@ -8353,8 +8376,8 @@ std::optional<SeekLane> seekLane(Song* song, char* laneMemory, char* threeMemory
 		{
 			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
 			for (const auto& [pos, value, interpolated] : nodes) {
-				(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *found.lane->doc(),
-				                                    pos * found.length / 8, value, interpolated);
+				(void)deluge::project::setNodeAtPos(frame_of(*found.lane), *found.lane->doc(), pos * found.length / 8,
+				                                    value, interpolated);
 			}
 		}
 		static_cast<ParamSet*>(found.lane->paramCollection)
@@ -8372,9 +8395,8 @@ std::optional<SeekLane> seekLane(Song* song, char* laneMemory, char* threeMemory
 
 /// The lane's value at eighth @p eighth of the loop, played forwards or backwards.
 int32_t seekLaneAt(const SeekLane& at, int32_t eighth, bool reversed = false) {
-	return deluge::project::getValueAtPos(
-	    deluge::project::LaneView::of(*at.lane->doc(), 0, deluge::project::kFullRange),
-	    static_cast<uint32_t>(eighth * at.length / 8), at.length, reversed);
+	return deluge::project::getValueAtPos(at.lane->laneView(), static_cast<uint32_t>(eighth * at.length / 8), at.length,
+	                                      reversed);
 }
 
 /// Clear the lane's nodes and bind its sound again.
@@ -8538,7 +8560,8 @@ void cloneBindsFromModelTarget(Song* song) {
 		probe.bind({.clip = players::soundSourcesOf(clone)}, {});
 		std::fprintf(io.out, "LEG-RAN clone-binds-from-model\n");
 		const deluge::project::DocAutoParam* lane = clone.getPatchedParamSet()->findDocParamForKey(kKey);
-		check(lane != nullptr && lane->nodes.empty() && base_value(0, *lane) == played,
+		check(lane != nullptr && lane->nodes.empty()
+		          && base_value(clone.getPatchedParamSet()->baselineOf(kKey), *lane) == played,
 		      "clone-binds-from-model: the clone's lane holds, as its base, what the source played");
 		check(probe.patched(kKey) == played, "clone-binds-from-model: a player bound to the clone plays it");
 		probe.unbind();
@@ -8572,8 +8595,8 @@ void undoAfterRecordedOverrideTarget(Song* song) {
 		ParamCollection& collection = *lane->paramCollection;
 		{
 			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-			(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), 0, 1 << 28, false);
-			(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), length / 2, 1 << 27, false);
+			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 0, 1 << 28, false);
+			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), length / 2, 1 << 27, false);
 		}
 		static_cast<ParamSet&>(collection).paramHasAutomationNow(lane->summary, kKey);
 		deluge::modulation::markLanesChanged(collection);
@@ -8665,33 +8688,36 @@ void fallbackReadsModelTarget(Song* /*song*/) {
 	constexpr int32_t kAutomated = 3;
 	{
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-		deluge::project::set_base(*set.docForParam(kPlain), 0, 0x12340000);
-		deluge::project::set_base(*set.docForParam(kAutomated), 0, 0x01000000);
-		(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *set.docForParam(kAutomated), 0, 1 << 28,
-		                                    true);
-		(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *set.docForParam(kAutomated), 96, 1 << 26,
-		                                    true);
+		deluge::project::set_base(*set.docForParam(kPlain), set.baselineOf(kPlain), 0x12340000);
+		deluge::project::set_base(*set.docForParam(kAutomated), set.baselineOf(kAutomated), 0x01000000);
+		(void)deluge::project::setNodeAtPos(set.frameOf(kAutomated), *set.docForParam(kAutomated), 0, 1 << 28, true);
+		(void)deluge::project::setNodeAtPos(set.frameOf(kAutomated), *set.docForParam(kAutomated), 96, 1 << 26, true);
 	}
 	std::fprintf(io.out, "LEG-RAN fallback-reads-model\n");
 	check(players::shownValue(set, kPlain) == 0x12340000, "fallback-reads-model: an unautomated lane shows its base");
 	check(players::shownValue(set, kAutomated) == 0x01000000,
 	      "fallback-reads-model: an automated lane never positioned shows its base");
 	set.notePositioned(48, 192, false);
-	const int32_t at = deluge::project::getValueAtPos(
-	    deluge::project::LaneView::of(*set.docForParam(kAutomated), 0, deluge::project::kFullRange), 48, 192, false);
+	const int32_t at = deluge::project::getValueAtPos(deluge::project::LaneView::of(*set.docForParam(kAutomated),
+	                                                                                set.baselineOf(kAutomated),
+	                                                                                deluge::project::kFullRange),
+	                                                  48, 192, false);
 	check(players::shownValue(set, kAutomated) == at,
 	      "fallback-reads-model: an automated lane shows its lane where a seek positioned it");
 	// Played backwards, a step node's value is the segment's before it, as a reversed seek takes it
 	{
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-		(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *set.docForParam(kAutomated), 120, 1 << 25,
-		                                    false);
+		(void)deluge::project::setNodeAtPos(set.frameOf(kAutomated), *set.docForParam(kAutomated), 120, 1 << 25, false);
 	}
 	set.notePositioned(120, 192, true);
-	const int32_t reversed = deluge::project::getValueAtPos(
-	    deluge::project::LaneView::of(*set.docForParam(kAutomated), 0, deluge::project::kFullRange), 120, 192, true);
-	const int32_t forwards = deluge::project::getValueAtPos(
-	    deluge::project::LaneView::of(*set.docForParam(kAutomated), 0, deluge::project::kFullRange), 120, 192, false);
+	const int32_t reversed = deluge::project::getValueAtPos(deluge::project::LaneView::of(*set.docForParam(kAutomated),
+	                                                                                      set.baselineOf(kAutomated),
+	                                                                                      deluge::project::kFullRange),
+	                                                        120, 192, true);
+	const int32_t forwards = deluge::project::getValueAtPos(deluge::project::LaneView::of(*set.docForParam(kAutomated),
+	                                                                                      set.baselineOf(kAutomated),
+	                                                                                      deluge::project::kFullRange),
+	                                                        120, 192, false);
 	check(reversed != forwards && players::shownValue(set, kAutomated) == reversed,
 	      "fallback-reads-model: a lane positioned playing backwards shows its value that way");
 	// A copy shows its lanes where its source was positioned, as the source does
@@ -8745,7 +8771,7 @@ void ccBindTakesModelBaseTarget(Song* song) {
 		}
 		const uint32_t sentByEdit = players::reactionCounts().cc_send - sentBeforeEdit;
 		std::fprintf(io.out, "LEG-RAN cc-bind-takes-model-base\n");
-		check(base_value(0, *lane->doc()) == value, "cc-bind-takes-model-base: the edit wrote the lane's base");
+		check(base_of(*lane) == value, "cc-bind-takes-model-base: the edit wrote the lane's base");
 		ccs->noteSetChanged();
 		block();
 		check(midi.clip_player().played(*ccs, 74) == std::optional<int32_t>{value},
@@ -8760,7 +8786,7 @@ void ccBindTakesModelBaseTarget(Song* song) {
 		// It sends as the edit did for the value it now shows: one CC for one change, none for a value it doesn't show
 		check(players::reactionCounts().cc_send - sentBeforeUndo == sentByEdit && sentByEdit <= 1,
 		      "undo-unplayed-shows-model: the undo sends one CC for the change it shows, as the edit did");
-		check(base_value(0, *lane->doc()) == original && players::shownValue(*lane) == original,
+		check(base_of(*lane) == original && players::shownValue(*lane) == original,
 		      "undo-unplayed-shows-model: the unplayed set shows the restored base");
 		ccs->noteSetChanged();
 		block();
@@ -8785,9 +8811,11 @@ void previewLevelsFromBasesTarget(Song* /*song*/) {
 	volume.localVolume = -0x05000000;
 	AudioEngine::soundPreview(volume);
 	std::fprintf(io.out, "LEG-RAN preview-levels-from-bases\n");
-	check(base_value(0, *params.docForParam(postFx)) == 0x1A000000 && players::shownValue(params, postFx) == 0x1A000000,
+	check(base_value(params.baselineOf(postFx), *params.docForParam(postFx)) == 0x1A000000
+	          && players::shownValue(params, postFx) == 0x1A000000,
 	      "preview-levels-from-bases: the post-FX volume is the preview's base and what it shows");
-	check(base_value(0, *params.docForParam(local)) == -0x05000000 && players::shownValue(params, local) == -0x05000000,
+	check(base_value(params.baselineOf(local), *params.docForParam(local)) == -0x05000000
+	          && players::shownValue(params, local) == -0x05000000,
 	      "preview-levels-from-bases: the local volume is the preview's base and what it shows");
 	// The render reads the preview from its player, never its manager, and the player plays the levels given
 	const players::ManagerReads manager{*AudioEngine::paramManagerForSamplePreview};
@@ -8895,7 +8923,7 @@ void stutterEndPostsBaseTarget(Song* song) {
 		if (!unpatched.docForParam(kRate)->nodes.empty()) {
 			continue;
 		}
-		const int32_t baseBefore = base_value(0, *unpatched.docForParam(kRate));
+		const int32_t baseBefore = base_value(unpatched.baselineOf(kRate), *unpatched.docForParam(kRate));
 		const int32_t restored = baseBefore ^ 0x10000000;
 		deluge::model::SongStutter& stutter = song->live.stutter;
 		const deluge::effects::StutterState playingBefore = stutter.playing;
@@ -8906,12 +8934,12 @@ void stutterEndPostsBaseTarget(Song* song) {
 		deluge::model::endStutter(&clip->paramManager);
 		currentSong = currentBefore;
 		std::fprintf(io.out, "LEG-RAN stutter-end-posts-base\n");
-		check(base_value(0, *unpatched.docForParam(kRate)) == restored,
+		check(base_value(unpatched.baselineOf(kRate), *unpatched.docForParam(kRate)) == restored,
 		      "stutter-end-posts-base: the restored rate is the lane's base");
 		check(synth.player().unpatched(kRate) == restored,
 		      "stutter-end-posts-base: the player plays the restored rate");
 		stutter.playing = playingBefore;
-		deluge::project::set_base(*unpatched.docForParam(kRate), 0, baseBefore);
+		deluge::project::set_base(*unpatched.docForParam(kRate), unpatched.baselineOf(kRate), baseBefore);
 		deluge::modulation::markLanesChanged(unpatched);
 		deluge::players::postPlayed(unpatched, kRate, deluge::players::PlayerCommand::Kind::TEMPORARY, baseBefore);
 		return;
@@ -8939,11 +8967,11 @@ void deleteEmptiesLaneTarget(Song* song) {
 			continue;
 		}
 		ParamCollection& collection = *lane->paramCollection;
-		const int32_t baseBefore = base_value(0, *lane->doc());
+		const int32_t baseBefore = base_of(*lane);
 		{
 			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-			(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), 8, 1 << 28, false);
-			(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), 16, 1 << 27, false);
+			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 8, 1 << 28, false);
+			(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 16, 1 << 27, false);
 		}
 		deluge::modulation::markLanesChanged(collection);
 		deluge::modulation::publishDirtyLanes(true);
@@ -8953,12 +8981,12 @@ void deleteEmptiesLaneTarget(Song* song) {
 		}
 		std::fprintf(io.out, "LEG-RAN delete-empties-lane\n");
 		lane->autoParam->deleteNodesWithinRegion(lane, 0, length / 2);
-		check(lane->laneView().empty() && base_value(0, *lane->doc()) == 0,
+		check(lane->laneView().empty() && base_of(*lane) == 0,
 		      "delete-empties-lane: the emptied lane's base is zeroed");
 		check(synth.player().patched(kKey) == 0, "delete-empties-lane: the player plays the zeroed base from now");
 		{
 			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-			deluge::project::set_base(*lane->doc(), 0, baseBefore);
+			set_base_of(*lane, baseBefore);
 		}
 		deluge::modulation::markLanesChanged(collection);
 		deluge::modulation::publishDirtyLanes(true);
@@ -9030,7 +9058,7 @@ void songParamsTarget(Song* song) {
 	ParamCollection& globals = *lane->paramCollection;
 	{
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
-		(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane->doc(), 0, before ^ 0x10000000, false);
+		(void)deluge::project::setNodeAtPos(frame_of(*lane), *lane->doc(), 0, before ^ 0x10000000, false);
 	}
 	deluge::modulation::markLanesChanged(globals);
 	deluge::modulation::publishDirtyLanes(true);
@@ -9455,9 +9483,9 @@ void unplayedClipShowsLaneTarget(Song* song) {
 		clip->lastProcessedPos = pos;
 		synth.bindPlayer();      // played there
 		synth.player().unbind(); // and no longer
-		const int32_t expected =
-		    deluge::project::getValueAtPos(deluge::project::LaneView::of(lane, 0, deluge::project::kFullRange),
-		                                   static_cast<uint32_t>(pos), length, false);
+		const int32_t expected = deluge::project::getValueAtPos(
+		    deluge::project::LaneView::of(lane, patched.baselineOf(key), deluge::project::kFullRange),
+		    static_cast<uint32_t>(pos), length, false);
 		check(players::shownValue(patched, key) == expected,
 		      "unplayed-clip-shows-lane: an automated lane shows its value where it was last played");
 		clip->lastProcessedPos = held;
@@ -9496,8 +9524,8 @@ void commandKeepsPublishTarget(Song* song) {
 		const int32_t length = output->getActiveClip()->loopLength();
 		{
 			deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
-			deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane, 0, 1 << 28, true);
-			deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *lane, length / 2, -(1 << 28), true);
+			deluge::project::setNodeAtPos(patched.frameOf(kAutomated), *lane, 0, 1 << 28, true);
+			deluge::project::setNodeAtPos(patched.frameOf(kAutomated), *lane, length / 2, -(1 << 28), true);
 		}
 		deluge::modulation::markLanesChanged(patched);
 		deluge::modulation::publishDirtyLanes(true); // the render has not followed it yet
@@ -9660,8 +9688,8 @@ void basePublishedTarget(Song* song) {
 	modulation::publishDirtyLanes(true);
 	const auto basesOf = [](ParamCollection& collection) {
 		std::vector<modulation::LaneSnapshot::Base> bases;
-		collection.forEachBase([&](int32_t key, int64_t clip_offset) {
-			bases.push_back(modulation::LaneSnapshot::Base::of(key, clip_offset));
+		collection.forEachBase([&](int32_t key, int64_t clip_offset, int32_t baseline) {
+			bases.push_back(modulation::LaneSnapshot::Base::of(key, clip_offset, baseline));
 		});
 		std::ranges::sort(bases, {}, &modulation::LaneSnapshot::Base::key);
 		return bases;
@@ -9718,13 +9746,12 @@ void basePublishedTarget(Song* song) {
 		return;
 	}
 	deluge::edits::Context ctx{*song, song->project};
-	const int32_t edited = base_value(0, *lane->doc()) + 23456789;
+	const int32_t edited = base_of(*lane) + 23456789;
 	deluge::edits::SetParamValue write{*address, edited, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
 	apply_checked(ctx, write);
 	modulation::publishDirtyLanes(true);
 	const modulation::LaneSnapshot* published = collection.published();
-	check(published != nullptr
-	          && published->clip_offset(params::UNPATCHED_PORTAMENTO) == std::optional<int64_t>{edited},
+	check(published != nullptr && published->base_value(params::UNPATCHED_PORTAMENTO) == std::optional<int32_t>{edited},
 	      "base-published: a plain base edited while stopped is published");
 	check(modulation::checkPublished(*song) == 0, "base-published: every snapshot equals the model after the edit");
 
@@ -9742,7 +9769,7 @@ void basePublishedTarget(Song* song) {
 	check(!deluge::memory::allocationFailurePending(), "base-published: the build tried the snapshot's allocation");
 	modulation::publishDirtyLanes(true);
 	check(collection.published() != nullptr
-	          && collection.published()->clip_offset(params::UNPATCHED_PORTAMENTO) == std::optional<int64_t>{again},
+	          && collection.published()->base_value(params::UNPATCHED_PORTAMENTO) == std::optional<int32_t>{again},
 	      "base-published: the next publish takes the edit");
 	check(modulation::checkPublished(*song) == 0, "base-published: nothing stale after the retry");
 }
@@ -9895,7 +9922,7 @@ void cliplessPublishedTarget(Song* song) {
 
 	ParamCollection* collection = clipless.front()->summaries[0].paramCollection;
 	int32_t key = -1;
-	collection->forEachBase([&](int32_t k, int32_t) { key = (key < 0) ? k : key; });
+	collection->forEachBase([&](int32_t k, int64_t, int32_t) { key = (key < 0) ? k : key; });
 	deluge::project::DocAutoParam* lane = key >= 0 ? collection->findDocParamForKey(key) : nullptr;
 	if (lane == nullptr) {
 		return;
@@ -9945,7 +9972,7 @@ void cliplessPublishedTarget(Song* song) {
 	check(drumUnpublished == 0, "clipless-published: a sound drum's clipless set is published");
 	ParamCollection* drumCollection = slot.summaries[0].paramCollection;
 	int32_t drumKey = -1;
-	drumCollection->forEachBase([&](int32_t k, int32_t) { drumKey = (drumKey < 0) ? k : drumKey; });
+	drumCollection->forEachBase([&](int32_t k, int64_t, int32_t) { drumKey = (drumKey < 0) ? k : drumKey; });
 	if (deluge::project::DocAutoParam* drumLane =
 	        drumKey >= 0 ? drumCollection->findDocParamForKey(drumKey) : nullptr) {
 		const int32_t drumWritten = base_value(0, *drumLane) + 45678;
@@ -10662,7 +10689,7 @@ bool plays_bases(ParamManager& manager) {
 			if (lane == nullptr) {
 				continue;
 			}
-			if (deluge::players::shownValue(set, p) != base_value(0, *lane)
+			if (deluge::players::shownValue(set, p) != base_value(set.baselineOf(p), *lane)
 			    || set.params[p].isAutomated(*lane)
 			           != ((summary.whichParamsAreAutomated[p >> 5] & (uint32_t{1} << (p & 31))) != 0)) {
 				return false;

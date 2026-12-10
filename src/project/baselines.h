@@ -1,0 +1,83 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+/// @file
+/// @brief Each owner's baselines: the values its params, cable routes and CCs hold across its clips. A clip's value
+/// of a param is an offset from its owner's baseline (`DocAutoParam::clip_offset`), and each automation node an
+/// offset from that. The owners with baselines are a synth, a kit, a sound drum, an audio track and a MIDI track; the
+/// song's own params, expression and a melodic row's lanes have none (their baseline is 0).
+
+#include "plugin/types/param.h"
+#include "project/containers.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+
+#include <cstdint>
+#include <optional>
+
+namespace deluge::project {
+
+class Song;
+
+/// @brief A cable route's baseline: its amount, and its polarity with it (#5425 keeps the two together).
+struct RouteBaseline {
+	int32_t amount{0};
+	uint8_t polarity{1}; ///< 0 unipolar, 1 bipolar, as DocCable's
+};
+
+/// @brief One owner's baselines. A route is keyed by its cable's depth id, which names its destination and its
+/// sources, nearest first.
+struct DocBaselines {
+	model_map<plugin::ParamId, int32_t> params;
+	model_map<plugin::ParamId, RouteBaseline> routes;
+	model_map<uint8_t, int32_t> ccs;
+};
+
+/// @brief Every owner's baselines. An owner, param, route or CC with none reads 0 (a route: amount 0, bipolar).
+struct Baselines {
+	model_map<OwnerId, DocBaselines> by_owner;
+
+	[[nodiscard]] int32_t param(const OwnerId& owner, plugin::ParamId id) const;
+	[[nodiscard]] RouteBaseline route(const OwnerId& owner, plugin::ParamId depth) const;
+	[[nodiscard]] int32_t cc(const OwnerId& owner, uint8_t cc) const;
+};
+
+/// @brief The owner whose baselines the lanes of @p lane_owner are offsets from: a synth's, kit's or audio or MIDI
+/// track's (a clip's lanes over its track's), a sound drum's; nullopt for the song's own params and a melodic row's
+/// (their baseline is 0).
+[[nodiscard]] std::optional<OwnerId> baseline_owner_of(const Song& song, const OwnerKey& lane_owner);
+
+/// @brief The baseline the lane at @p address is an offset from: its owner's for its param, route or CC; 0 for
+/// expression, the arp and an owner with none.
+[[nodiscard]] int32_t baseline_for(const Song& song, const ParamAddress& address);
+
+/// @brief The baseline in @p baselines of the lane @p id in @p space of @p owner: a cable depth's its route's amount.
+[[nodiscard]] int32_t baseline_of(const Baselines& baselines, const OwnerId& owner, ParamSpace space,
+                                  plugin::ParamId id);
+
+/// @brief Take each owner's baselines from a song as read: the clipless set's values where the owner has one, else
+/// its first clip's (its lowest clip id); a route's amount and polarity from the same set. Every lane of the owner's
+/// sets then holds its value as an offset from them. Run once, on the song's lanes as read (each over baseline 0).
+void take_baselines(Song& song);
+
+/// @brief Make @p value the baseline of param @p id of @p owner. Each clip's offset stays, so every clip's value moves
+/// with it (a track value change, #5425's).
+void set_baseline(Song& song, const OwnerId& owner, plugin::ParamId id, int32_t value);
+
+} // namespace deluge::project

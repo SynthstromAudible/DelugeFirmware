@@ -3381,7 +3381,9 @@ expressionParam:
 				else if (!strcmp(tagName, "value")) {
 					if (param) {
 
-						Error error = param->readFromFile(*readTarget, reader, readAutomationUpToPos);
+						// A lane being read is over baseline 0 (its owner's baselines are taken after the read)
+						Error error = param->readFromFile(*readTarget, deluge::project::kUnownedBaseline, reader,
+						                                  readAutomationUpToPos);
 						if (error != Error::NONE) {
 							return error;
 						}
@@ -3397,14 +3399,15 @@ expressionParam:
 							// If channel pressure, gotta move and scale the values from how they were in the pre-V3.2
 							// firmware
 							if (paramId) {
-								param->transposeCCValuesToChannelPressureValues(*readTarget);
+								param->transposeCCValuesToChannelPressureValues(deluge::project::kUnownedFrame,
+								                                                *readTarget);
 							}
 
 							// Or if pitch bend, it'll no longer interpolate, so go place some new nodes. Actually even
 							// without this step, you can only just tell there's any problem.
 							else {
 								param->makeInterpolationGoodAgain(
-								    *readTarget, loopLength(),
+								    deluge::project::kUnownedFrame, *readTarget, loopLength(),
 								    22); // 22 is picked somewhat arbitrarily - see comment for function itself.
 							}
 						}
@@ -4965,7 +4968,7 @@ doHomogenize:
 
 			// Special case for if linear recording, quantized later, right to end of effectiveLength.
 			if (quantizedPos >= effectiveLength) {
-				param->setNodeAtPos(*mpeParams->docForParam(m), quantizedPos, value, false);
+				param->setNodeAtPos(mpeParams->frameOf(m), *mpeParams->docForParam(m), quantizedPos, value, false);
 			}
 
 			// Or, normal case

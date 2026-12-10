@@ -69,8 +69,8 @@ void noteRenderLaneWrite();
 using LaneVisit = deluge::base::function_ref<void(int32_t, const project::DocAutoParam&)>;
 /// A set of lanes: called with a visit, it visits each.
 using LaneSource = deluge::base::function_ref<void(LaneVisit)>;
-/// Bases visited as ParamCollection::forEachBase() visits a collection's: every lane's, by its key.
-using BaseVisit = deluge::base::function_ref<void(int32_t key, int64_t clip_offset)>;
+/// Bases visited as ParamCollection::forEachBase() visits a collection's: every lane's, by its key, with its baseline.
+using BaseVisit = deluge::base::function_ref<void(int32_t key, int64_t clip_offset, int32_t baseline)>;
 /// A set of bases: called with a visit, it visits each.
 using BaseSource = deluge::base::function_ref<void(BaseVisit)>;
 

@@ -37,13 +37,14 @@ inline void set_value_of_node(project::DocAutoParam& lane, int32_t i, int64_t va
 	project::set_node_value(0, lane, lane.nodes[i], value);
 }
 
-/// @brief @p lane's nodes with their values outright, as the clipboard holds them.
-[[nodiscard]] inline std::vector<project::ParamNode> resolved_nodes(const project::DocAutoParam& lane) {
+/// @brief @p lane's nodes with their values outright over @p baseline, as the clipboard holds them.
+[[nodiscard]] inline std::vector<project::ParamNode> resolved_nodes(const project::DocAutoParam& lane,
+                                                                    int32_t baseline = 0) {
 	std::vector<project::ParamNode> out;
 	out.reserve(lane.nodes.size());
 	for (const project::RelativeParamNode& node : lane.nodes) {
 		out.push_back({.pos = node.pos,
-		               .value = project::clamp_to(project::kFullRange, project::node_value(0, lane, node)),
+		               .value = project::clamp_to(project::kFullRange, project::node_value(baseline, lane, node)),
 		               .interpolated = node.interpolated()});
 	}
 	return out;

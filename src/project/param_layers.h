@@ -55,10 +55,10 @@ struct LaneFrame {
 	ParamRange range{kFullRange};
 };
 
-/// @brief The baseline a site passes until owners have baselines: 0, under which a lane's clip value is its base. The
-/// layers' baselines replace every use with the owner's baseline; none outlives that change.
-inline constexpr int32_t kPendingBaseline = 0;
-/// @brief The frame a site passes until owners have baselines (kPendingBaseline, every param's full range).
-inline constexpr LaneFrame kPendingFrame{.baseline = kPendingBaseline, .range = kFullRange};
+/// @brief The baseline of a lane no owner's baselines apply to yet: one being read (a song's baselines are taken from
+/// its lanes as read, after the read), or one in a store no song holds.
+inline constexpr int32_t kUnownedBaseline = 0;
+/// @brief The frame of such a lane: kUnownedBaseline, over every param's full range.
+inline constexpr LaneFrame kUnownedFrame{.baseline = kUnownedBaseline, .range = kFullRange};
 
 } // namespace deluge::project

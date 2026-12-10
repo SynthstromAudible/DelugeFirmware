@@ -58,6 +58,10 @@ struct PublishedLane {
 	static void destroy(void* lane);
 };
 
+/// @brief [interaction] How many lanes PublishedLane::copyOf() has copied (wrapping): a publish that shares every lane
+///        copies none.
+[[nodiscard]] uint32_t publishedLaneCopies();
+
 /// @brief A collection's lanes as the render plays them, immutable once published: each lane that has nodes, by its
 ///        paramId, which no re-patch or MIDI learn changes, and every lane's base by the same key. One allocation in
 ///        SDRAM: the header, the entries, then the bases.
@@ -67,20 +71,23 @@ struct alignas(alignof(void*)) LaneSnapshot {
 		const PublishedLane* lane;
 	};
 
-	/// One lane's clip offset, nodes or not: its base over its owner's baseline.
+	/// One lane's clip offset, nodes or not, and the baseline it is an offset from, published together so the render
+	/// never pairs a new baseline with an old offset.
 	struct Base {
 		int32_t key; ///< the lane's paramId
 		uint32_t clip_offset_low;
 		uint32_t clip_offset_high;
+		int32_t baseline; ///< its owner's baseline for the lane
 
 		[[nodiscard]] int64_t clip_offset() const {
 			return static_cast<int64_t>((uint64_t{clip_offset_high} << 32) | clip_offset_low);
 		}
-		static Base of(int32_t key, int64_t clip_offset) {
+		static Base of(int32_t key, int64_t clip_offset, int32_t baseline = 0) {
 			const auto bits = static_cast<uint64_t>(clip_offset);
 			return {.key = key,
 			        .clip_offset_low = static_cast<uint32_t>(bits),
-			        .clip_offset_high = static_cast<uint32_t>(bits >> 32)};
+			        .clip_offset_high = static_cast<uint32_t>(bits >> 32),
+			        .baseline = baseline};
 		}
 	};
 	uint32_t count;      ///< entries, ascending by key; only lanes with nodes
@@ -100,6 +107,11 @@ struct alignas(alignof(void*)) LaneSnapshot {
 	/// @brief The clip offset published under @p key.
 	/// @return It, or nullopt when the collection has no such lane.
 	[[nodiscard]] std::optional<int64_t> clip_offset(int32_t key) const;
+	/// @brief The frame lane @p key plays in: the baseline published with its clip offset (0 when it has none).
+	[[nodiscard]] project::LaneFrame frame(int32_t key) const;
+	/// @brief The value published under @p key: its clip offset over its baseline.
+	/// @return It, or nullopt when the collection has no such lane.
+	[[nodiscard]] std::optional<int32_t> base_value(int32_t key) const;
 	/// @brief A cable set's compiled routing.
 	/// @return It, or nullptr for any other collection, or a cable set with none.
 	[[nodiscard]] const CompiledRouting* routing() const { return routing_; }

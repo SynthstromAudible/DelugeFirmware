@@ -233,9 +233,10 @@ void applyLaneRequests() {
 		}
 		project::EditGuard guard{project::ModelEdit::NODE_KERNEL};
 		if (request.kind == LaneRequest::Kind::BASE) {
+			const int32_t baseline = collection->baselineOf(request.paramId);
 			if (project::DocAutoParam* lane = collection->docParamForId(request.paramId);
-			    lane != nullptr && project::base_value(project::kPendingBaseline, *lane) == request.seen) {
-				project::set_base(*lane, project::kPendingBaseline, request.value);
+			    lane != nullptr && project::base_value(baseline, *lane) == request.seen) {
+				project::set_base(*lane, baseline, request.value);
 			}
 		}
 		else if (project::DocAutoParam* lane = collection->findDocParamForKey(request.paramId);
@@ -387,18 +388,25 @@ bool LanePublication::matches(ParamCollection& collection) {
 	uint32_t lanes = 0;
 	uint32_t bases = 0;
 	bool same = true;
-	collection.forEachStoredLane([&](int32_t key, const project::DocAutoParam& lane) {
+	collection.forEachBase([&](int32_t key, int64_t clip_offset, int32_t baseline) {
 		if (!same) {
 			return;
 		}
 		bases++;
 		if (next < table.size() && table[next].key == key) {
-			same = table[next++].clip_offset() == lane.clip_offset;
+			same = table[next].clip_offset() == clip_offset && table[next].baseline == baseline;
+			next++;
 		}
 		else {
-			same = published->clip_offset(key) == std::optional<int64_t>{lane.clip_offset};
+			same = published->clip_offset(key) == std::optional<int64_t>{clip_offset}
+			       && published->frame(key).baseline == baseline;
 		}
-		if (same && !lane.nodes.empty()) {
+	});
+	collection.forEachStoredLane([&](int32_t key, const project::DocAutoParam& lane) {
+		if (!same) {
+			return;
+		}
+		if (!lane.nodes.empty()) {
 			lanes++;
 			const PublishedLane* mine = published->find(key);
 			same = mine != nullptr && mine->equals(lane);
@@ -415,16 +423,16 @@ LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapsh
 	uint32_t count = 0;
 	lanes([&](int32_t, const project::DocAutoParam&) { count++; });
 	uint32_t baseCount = 0;
-	bases([&](int32_t, int64_t) { baseCount++; });
+	bases([&](int32_t, int64_t, int32_t) { baseCount++; });
 	LaneSnapshot* next = LaneSnapshot::make(count, baseCount, cables);
 	if (next == nullptr) {
 		return nullptr;
 	}
 	std::span<LaneSnapshot::Base> baseTable = next->basesToFill();
 	uint32_t basesFilled = 0;
-	bases([&](int32_t key, int64_t clip_offset) {
+	bases([&](int32_t key, int64_t clip_offset, int32_t baseline) {
 		if (basesFilled < baseTable.size()) {
-			baseTable[basesFilled++] = LaneSnapshot::Base::of(key, clip_offset);
+			baseTable[basesFilled++] = LaneSnapshot::Base::of(key, clip_offset, baseline);
 		}
 	});
 	std::ranges::sort(baseTable, {}, &LaneSnapshot::Base::key);

@@ -101,8 +101,8 @@ address; what still builds a stack beside an edit is listed under "Lane work off
 
 ## Base and played value
 
-A lane's base (`DocAutoParam::current_value`, written only through `project::set_base`) is the model's: what the param
-plays where it has no automation, and what a file saves. Its played value is a player's: the lane at the playhead,
+A lane's base (its clip value: `project::clip_value` over its owner's baseline, written only through
+`project::set_base`) is the model's: what the param plays where it has no automation, and what a file saves. Its played value is a player's: the lane at the playhead,
 interpolated, latched or overridden (`players::shownValue` reads it, or the model where no player plays the set). How a
 lane is played is one kernel, `project/lane_play.h`: a `PlayState` (the played value, the interpolation, the override
 or latch) stepped over a `LaneView` with a `Context` (position, loop length, direction, the sample time and the
@@ -110,10 +110,42 @@ recording facts) — `seek`, `grab`, `step` (which, while recording, writes the 
 `tick_samples`, `tick_ticks` and the override calls. It reaches no collection and notifies nothing; the players hold
 the `PlayState`s and call it.
 
-`AutoParam` holds no state (P5-4a2c2b): it is the node operations on a lane the owner resolves, and `setBase(lane, v)`,
-the base an edit, a file read or a setup default writes. What plays (value, interpolation, override, latch) lives only
+`AutoParam` holds no state (P5-4a2c2b): it is the node operations on a lane the owner resolves, and
+`setBase(lane, baseline, v)`, the base an edit, a file read or a setup default writes. What plays (value, interpolation, override, latch) lives only
 in players: an edit's value reaches them by `postPlayed` or a lane change's TEMPORARY post, a new or moved lane by the
 publish at the next block. A set no player plays has no playing state and shows its model.
+
+## Param value layers (P5 layers a1)
+
+A param's value is three layers, as #5425 has them: `clamp(baseline + clip offset + node offset)`.
+
+- The **baseline** is the owner's: a synth's, a kit's, a sound drum's, an audio or MIDI track's
+  (`project::Song::baselines`, `project/baselines.h`): `DocBaselines` per owner, its params by id, its cable routes by
+  the cable's depth id (amount and polarity together) and its CCs by number. An owner, param, route or CC with none
+  reads 0. The song's own params, expression and the arp have no baseline (0). `baseline_owner_of` says whose baselines a
+  lane's owner reads: a clip of an audio, MIDI or CV track reads its track's (by `topology.track_of`), a kit row its
+  drum's.
+- The **clip offset** is the lane's (`DocAutoParam::clip_offset`): its clip value less the baseline, in every set of
+  the owner, the clipless set (`BackedParams{owner, nullopt}`) included. A set with no owner (a store being read, a
+  copy, a preview) holds its values over baseline 0 (`kUnownedBaseline`).
+- The **node offsets** are each node's, from the clip value (tempo's nodes are absolute: `absolute_nodes`).
+
+A song takes its baselines once, as read (`project::take_baselines`, run by `bridge::loadSong` after the read): each
+owner's from its clipless set where it has one, else its first clip's (its lowest clip id), and every lane of the
+owner's sets becomes an offset from them. Values do not change, and a save writes them as before: every copy made to be
+written holds its values over baseline 0.
+
+An engine collection knows the frame its lanes are in (`ParamCollection::setBaselineOwner`): the song's baselines and
+its owner, named at load (`bridge::frame_all_by_owner`) and at every bind. A copy takes its source's, so a clone or a
+parked manager needs no conversion; a bind into another owner's slot moves each offset by its old baseline less its new
+(`rebaseTo`). `baselineOf(key)` and `frameOf(key)` give a lane's baseline to the kernels; `bridge::frame_of(LaneTarget)`
+does for a target, `project::baseline_for(song, address)` for an address.
+
+The render reads a baseline only where it is published: each `LaneSnapshot::Base` holds a lane's clip offset and the
+baseline it is an offset from, published together, so the render never pairs a new baseline with an old offset. A
+baseline change (`model::set_baseline`) republishes the owner's collections' headers and shares every `PublishedLane`
+(`publishedLaneCopies()` counts the copies). A recorded write or an Edit's command carries its lane's baseline in its
+`RecordEvent`, read on the interaction tier.
 
 ## Recording while playing
 

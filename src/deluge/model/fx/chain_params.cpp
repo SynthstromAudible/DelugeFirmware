@@ -52,10 +52,10 @@ void setRowsToDefaults(UnpatchedParamSet& set, std::span<const plugin::ParamInfo
 		}
 		const int32_t p = unpatchedIndex(info.id);
 		// The row says whether its automation holds values outright (tempo's), a row with no default too
-		project::set_absolute_nodes(*set.docForParam(p), project::kPendingBaseline,
+		project::set_absolute_nodes(*set.docForParam(p), set.baselineOf(p),
 		                            info.flags.has(plugin::ParamFlag::AbsoluteAutomation));
 		if (!std::ranges::contains(skip, info.id)) {
-			set.params[p].setBase(*set.docForParam(p), info.default_value);
+			set.params[p].setBase(*set.docForParam(p), set.baselineOf(p), info.default_value);
 		}
 	}
 }
@@ -87,6 +87,7 @@ void initAudioClipParams(ParamManagerForTimeline* paramManager) {
 	initGlobalParams(paramManager);
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
 	unpatchedParams->params[params::UNPATCHED_VOLUME].setBase(*unpatchedParams->docForParam(params::UNPATCHED_VOLUME),
+	                                                          unpatchedParams->baselineOf(params::UNPATCHED_VOLUME),
 	                                                          -536870912);
 }
 

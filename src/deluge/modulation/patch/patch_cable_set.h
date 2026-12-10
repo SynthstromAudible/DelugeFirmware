@@ -184,6 +184,10 @@ public:
 	[[nodiscard]] AutoParam* findAutoParam(int32_t paramId) override;
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = false) override;
 	static int32_t getParamId(deluge::synth::CableTarget destination, PatchSource s);
+	/// @brief The baseline cable @p c's depth lane is an offset from (ParamCollection::baselineOf() by its key).
+	[[nodiscard]] int32_t baselineOfCable(int32_t c) {
+		return baselineOf(getParamId(patchCables[c].destination, patchCables[c].from));
+	}
 
 	AutoParam* getParam(int32_t paramId);
 

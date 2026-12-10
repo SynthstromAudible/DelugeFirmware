@@ -24,11 +24,13 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
+#include "model/project_bridge/param_build.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "project/arrangement.h"
 #include "project/arrangement_codec.h"
+#include "project/baselines.h"
 #include "project/codec.h"
 #include "project/groove.h"
 #include "project/scale_settings.h"
@@ -182,6 +184,9 @@ Error loadSong(::Song& song, Deserializer& in) {
 	deluge::midi::rebuildMappingIndex(song); // a song loaded as the current one; any other is indexed once current
 	refreshControls(song);
 	refresh_topology(song);
+	// Each owner's baselines come from its lanes as read; from here its lanes are offsets from them
+	frame_all_by_owner(song);
+	project::take_baselines(song.project);
 	return Error::NONE;
 }
 

@@ -96,9 +96,9 @@ describe set_kit_lane_setting("an arp setting written across a kit's lanes", ${
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		PatchedParamSet* patched = spec::drum_stack(memory, *l.second)->paramManager->getPatchedParamSet();
 		patched->params[deluge::modulation::params::LOCAL_ENV_0_SUSTAIN].setBase(
-		    *patched->docForParam(deluge::modulation::params::LOCAL_ENV_0_SUSTAIN), std::numeric_limits<int32_t>::min());
+		    *patched->docForParam(deluge::modulation::params::LOCAL_ENV_0_SUSTAIN), patched->baselineOf(deluge::modulation::params::LOCAL_ENV_0_SUSTAIN), std::numeric_limits<int32_t>::min());
 		patched->params[deluge::modulation::params::LOCAL_ENV_0_RELEASE].setBase(
-		    *patched->docForParam(deluge::modulation::params::LOCAL_ENV_0_RELEASE), std::numeric_limits<int32_t>::max());
+		    *patched->docForParam(deluge::modulation::params::LOCAL_ENV_0_RELEASE), patched->baselineOf(deluge::modulation::params::LOCAL_ENV_0_RELEASE), std::numeric_limits<int32_t>::max());
 		const MenuContext ctx = spec::ctx_of(*l.f.song, deluge::gui::menuViewOf(l.f.clip), 0, false, false, false, false);
 		const bool sound_tails = spec::drum_allows_note_tails(l.sound);
 		const bool second_tails = spec::drum_allows_note_tails(l.second);

@@ -123,7 +123,7 @@ void appendRepeat(uint32_t repeat, int32_t offset, ManagerWalk walk) {
 					    return;
 				    }
 				    if (project::DocAutoParam* lane = collection.laneToAppendTo(key)) {
-					    project::appendParam(project::kPendingFrame, *lane, *src, args.offset,
+					    project::appendParam(collection.frameOf(key), *lane, *src, args.offset,
 					                         args.reverseThisRepeatWithLength, args.pingpongingGenerally);
 				    }
 			    });
