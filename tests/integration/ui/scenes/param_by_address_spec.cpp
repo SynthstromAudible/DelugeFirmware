@@ -95,7 +95,7 @@ bool lands(Song& song, const ParamAddress& address) {
 		return false;
 	}
 	const deluge::project::DocAutoParam* record = song.project.resolveParam(address);
-	return record == nullptr || record->current_value == wanted;
+	return record == nullptr || base_value(0, *record) == wanted;
 }
 
 /// The stack naming the cable from @p source to @p destination on @p owner, found (or, with @p create, made) the way
@@ -161,14 +161,14 @@ bool automate_and_position(Song& song, const ParamAddress& address) {
 	}
 	deluge::automation::set_play_pos(*found, 4, deluge::automation::loop_length_of(*found), false);
 	const deluge::project::DocAutoParam* lane = model_lane(song, address);
-	return lane != nullptr && !lane->nodes.empty() && lane->current_value != kEarly
+	return lane != nullptr && !lane->nodes.empty() && base_value(0, *lane) != kEarly
 	       && engine_value(song, address) == kEarly;
 }
 
 /// Whether the lane at @p address is unautomated and both the model's base and the value shown are @p shown.
 bool shows_as_base(Song& song, const ParamAddress& address, int32_t shown) {
 	const deluge::project::DocAutoParam* lane = model_lane(song, address);
-	return lane != nullptr && lane->nodes.empty() && lane->current_value == shown
+	return lane != nullptr && lane->nodes.empty() && base_value(0, *lane) == shown
 	       && engine_value(song, address) == shown;
 }
 
@@ -387,7 +387,7 @@ describe param_by_address("a param set by its address", ${
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
 			expect(record->nodes.empty()).to_be_false();
-			expect(record->current_value).to_equal(kLate);
+			expect(base_value(0, *record)).to_equal(kLate);
 		}
 		expect(engine_value(*synth.song, lpf)).to_equal(std::optional{kEarly});
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();

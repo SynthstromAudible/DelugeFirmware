@@ -61,7 +61,7 @@ static void check(bool ok, const char* what) {
 	}
 }
 
-// A clone's DOM store carries the source's authoritative current_value verbatim (ParamSet
+// A clone's DOM store carries the source's authoritative base verbatim (ParamSet
 // copy-ctor deep-copies domStore_), and its engine cursors are copied too — so store scalar must equal engine
 // cursor for every param, exactly as post-load. Locks that clone preserves scalar read-authority.
 static bool scalarOk(ParamSet* s) {
@@ -72,7 +72,7 @@ static bool scalarOk(ParamSet* s) {
 		const deluge::project::DocAutoParam* lane = s->findDocParamForKey(p);
 		// The scalar is what plays where the lane has no nodes: a bound set's player's (its manager's cursor is not
 		// read once a player plays it); an automated lane plays its nodes at the clip's position instead
-		if (lane == nullptr || (lane->nodes.empty() && lane->current_value != deluge::players::shownValue(*s, p))) {
+		if (lane == nullptr || (lane->nodes.empty() && base_value(0, *lane) != deluge::players::shownValue(*s, p))) {
 			return false;
 		}
 	}

@@ -108,7 +108,8 @@ inline constexpr std::array<plugin::ParamInfo, 27> kParams{{
      .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     {.id = param::kTempo,
      .file_name = "tempo",
-     .flags = plugin::ParamFlag::NoUndo | plugin::ParamFlag::FloatInterpolation},
+     .flags =
+         plugin::ParamFlag::NoUndo | plugin::ParamFlag::FloatInterpolation | plugin::ParamFlag::AbsoluteAutomation},
 }};
 
 /// @brief The filters' ids, in the filter's param order (effects::params::kFilterParams).

@@ -61,16 +61,19 @@ ParamCollection::ParamCollection(const ParamCollection& other)
 deluge::project::LaneView ParamCollection::playedLane(int32_t paramId) {
 	if (deluge::memory::onRenderTier() && hasWorkingCopies()) {
 		if (const deluge::project::DocAutoParam* copy = deluge::modulation::workingCopy(*this, paramId)) {
-			return deluge::project::LaneView::of(*copy); // a lane being recorded plays what the render writes
+			// a lane being recorded plays what the render writes
+			return deluge::project::LaneView::of(*copy, deluge::project::kPendingBaseline, deluge::project::kFullRange);
 		}
 	}
 	if (const deluge::modulation::LaneSnapshot* snapshot = deluge::modulation::snapshotToPlay(*this)) {
 		const deluge::modulation::PublishedLane* lane = snapshot->find(paramId);
-		return (lane != nullptr) ? lane->view() : deluge::project::LaneView{};
+		return (lane != nullptr) ? lane->view(deluge::project::kPendingFrame) : deluge::project::LaneView{};
 	}
 	deluge::modulation::noteRenderModelRead(); // in record mode, or a collection not yet published
 	const deluge::project::DocAutoParam* lane = findDocParamForKey(paramId);
-	return (lane != nullptr) ? deluge::project::LaneView::of(*lane) : deluge::project::LaneView{};
+	return (lane != nullptr)
+	           ? deluge::project::LaneView::of(*lane, deluge::project::kPendingBaseline, deluge::project::kFullRange)
+	           : deluge::project::LaneView{};
 }
 
 void ParamCollection::forEachLane(
@@ -82,8 +85,8 @@ void ParamCollection::forEachLane(
 	});
 }
 
-void ParamCollection::forEachBase(deluge::base::function_ref<void(int32_t key, int32_t base)> visit) {
-	forEachStoredLane([&](int32_t key, const deluge::project::DocAutoParam& lane) { visit(key, lane.current_value); });
+void ParamCollection::forEachBase(deluge::base::function_ref<void(int32_t key, int64_t clip_offset)> visit) {
+	forEachStoredLane([&](int32_t key, const deluge::project::DocAutoParam& lane) { visit(key, lane.clip_offset); });
 }
 
 void ParamCollection::forEachLaneAppended(
@@ -100,7 +103,8 @@ void ParamCollection::forEachLaneAppended(
 		appended.push_back(key);
 		const deluge::project::DocAutoParam* lane = findDocParamForKey(key);
 		deluge::project::DocAutoParam copy = lane != nullptr ? *lane : deluge::project::DocAutoParam{};
-		deluge::project::appendParam(copy, *src, oldLength, reverseThisRepeatWithLength, pingpongingGenerally);
+		deluge::project::appendParam(deluge::project::kPendingFrame, copy, *src, oldLength, reverseThisRepeatWithLength,
+		                             pingpongingGenerally);
 		if (!copy.nodes.empty()) {
 			visit(key, copy);
 		}

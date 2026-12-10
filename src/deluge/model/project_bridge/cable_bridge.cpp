@@ -48,7 +48,7 @@ std::vector<deluge::project::DocCableDepth> decodeCableDepths(const deluge::seri
 
 bool containsSomething(const deluge::serialization::Value& leaf, int32_t readAutomationUpToPos) {
 	const deluge::project::DocAutoParam amount = amountOf(leaf, readAutomationUpToPos);
-	return !amount.nodes.empty() || amount.current_value != 0;
+	return !amount.nodes.empty() || amount.clip_offset != 0;
 }
 
 void loadCables(PatchCableSet& set, const deluge::serialization::Value& patchCables, int32_t readAutomationUpToPos) {

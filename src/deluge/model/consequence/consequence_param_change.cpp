@@ -35,7 +35,7 @@ ConsequenceParamChange::ConsequenceParamChange(deluge::project::ParamAddress add
 	type = Consequence::PARAM_CHANGE;
 
 	state.value = deluge::players::shownValue(song, address); // what plays: the player's, where one does
-	state.base = lane.current_value;
+	state.clip_offset = lane.clip_offset;
 
 	// Either steal the data...
 	if (stealData) {

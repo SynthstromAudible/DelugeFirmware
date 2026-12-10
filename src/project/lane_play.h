@@ -112,8 +112,12 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 /// @brief Delete the node before @p last_i when it lies on the straight or flat run to it.
 /// @param could_loop_back Whether the run may wrap from the lane's start back to its end.
 /// @return Whether a node was deleted.
-bool delete_redundant_node_in_linear_run(DocAutoParam& lane, int32_t last_i, int32_t length,
+bool delete_redundant_node_in_linear_run(LaneFrame frame, DocAutoParam& lane, int32_t last_i, int32_t length,
                                          bool could_loop_back = true);
+/// @brief As above, for a lane whose node reference and range the caller has: a node's value is @p reference plus its
+/// offset, clamped to @p range.
+bool delete_redundant_node_in_linear_run(int64_t reference, ParamRange range, DocAutoParam& lane, int32_t last_i,
+                                         int32_t length, bool could_loop_back = true);
 
 /// @brief The override time an override taken @p now carries (0 and 1 are reserved: off and latched).
 [[nodiscard]] uint32_t override_stamp(uint32_t now);

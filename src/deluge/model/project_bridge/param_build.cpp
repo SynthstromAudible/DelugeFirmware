@@ -116,7 +116,8 @@ bool build_cables(project::DocParamManager& slot, PatchCableSet& cables) {
 /// Make @p midi's CCs the ones @p slot names, reading their lanes there. False when out of memory.
 bool build_ccs(project::DocParamManager& slot, MIDIParamCollection& midi) {
 	for (const project::DocMidiParam& cc : slot.midi_params) {
-		if (midi.params.getOrCreateParamFromCC(cc.cc, cc.param.current_value) == nullptr) {
+		if (midi.params.getOrCreateParamFromCC(cc.cc, project::base_value(project::kPendingBaseline, cc.param))
+		    == nullptr) {
 			return false;
 		}
 	}

@@ -27,8 +27,8 @@
 
 namespace deluge::modulation {
 
-static_assert(std::is_trivially_copyable_v<project::ParamNode>);
-static_assert(sizeof(PublishedLane) % alignof(project::ParamNode) == 0);
+static_assert(std::is_trivially_copyable_v<project::RelativeParamNode>);
+static_assert(sizeof(PublishedLane) % alignof(project::RelativeParamNode) == 0);
 static_assert(sizeof(LaneSnapshot) % alignof(LaneSnapshot::Entry) == 0);
 static_assert(sizeof(LaneSnapshot::Entry) % alignof(LaneSnapshot::Base) == 0);
 static_assert(sizeof(LaneSnapshot::Base) % alignof(synth::CableRecord) == 0);
@@ -39,12 +39,12 @@ std::atomic<uint32_t> publishedBytes{0};
 #endif
 
 namespace {
-const project::ParamNode* nodesOf(const PublishedLane* lane) {
-	return reinterpret_cast<const project::ParamNode*>(lane + 1);
+const project::RelativeParamNode* nodesOf(const PublishedLane* lane) {
+	return reinterpret_cast<const project::RelativeParamNode*>(lane + 1);
 }
 
 size_t laneBytes(uint32_t count) {
-	return sizeof(PublishedLane) + (count * sizeof(project::ParamNode));
+	return sizeof(PublishedLane) + (count * sizeof(project::RelativeParamNode));
 }
 
 size_t snapshotBytes(uint32_t count, uint32_t baseCount, uint32_t cableCount) {
@@ -59,18 +59,22 @@ void countBytes([[maybe_unused]] int64_t bytes) {
 }
 } // namespace
 
-project::LaneView PublishedLane::view() const {
-	return {.base = base, .nodes = std::span<const project::ParamNode>(nodesOf(this), count)};
+project::LaneView PublishedLane::view(project::LaneFrame frame) const {
+	const int64_t clip = project::add_saturating(frame.baseline, clip_offset());
+	return {.reference = absolute_nodes ? 0 : clip,
+	        .base = project::clamp_to(frame.range, clip),
+	        .nodes = std::span<const project::RelativeParamNode>(nodesOf(this), count),
+	        .range = frame.range};
 }
 
 bool PublishedLane::equals(const project::DocAutoParam& lane) const {
-	if (base != lane.current_value || count != static_cast<uint32_t>(lane.nodes.size())) {
+	if (clip_offset() != lane.clip_offset || absolute_nodes != lane.absolute_nodes
+	    || count != static_cast<uint32_t>(lane.nodes.size())) {
 		return false;
 	}
-	const project::ParamNode* mine = nodesOf(this);
+	const project::RelativeParamNode* mine = nodesOf(this);
 	for (uint32_t i = 0; i < count; i++) {
-		const project::ParamNode& theirs = lane.nodes[static_cast<int32_t>(i)];
-		if (mine[i].pos != theirs.pos || mine[i].value != theirs.value || mine[i].interpolated != theirs.interpolated) {
+		if (mine[i] != lane.nodes[static_cast<int32_t>(i)]) {
 			return false;
 		}
 	}
@@ -84,9 +88,13 @@ const PublishedLane* PublishedLane::copyOf(const project::DocAutoParam& lane) {
 		return nullptr;
 	}
 	countBytes(static_cast<int64_t>(laneBytes(count)));
-	auto* copy = new (memory) PublishedLane{.base = lane.current_value, .count = count};
+	const auto bits = static_cast<uint64_t>(lane.clip_offset);
+	auto* copy = new (memory) PublishedLane{.clip_offset_low = static_cast<uint32_t>(bits),
+	                                        .clip_offset_high = static_cast<uint32_t>(bits >> 32),
+	                                        .count = count,
+	                                        .absolute_nodes = lane.absolute_nodes};
 	if (count != 0) {
-		std::memcpy(static_cast<void*>(copy + 1), &*lane.nodes.begin(), count * sizeof(project::ParamNode));
+		std::memcpy(static_cast<void*>(copy + 1), &*lane.nodes.begin(), count * sizeof(project::RelativeParamNode));
 	}
 	return copy;
 }
@@ -114,10 +122,10 @@ std::span<const LaneSnapshot::Base> LaneSnapshot::bases() const {
 	return {reinterpret_cast<const Base*>(entries().data() + count), baseCount};
 }
 
-std::optional<int32_t> LaneSnapshot::base(int32_t key) const {
+std::optional<int64_t> LaneSnapshot::clip_offset(int32_t key) const {
 	const std::span<const Base> all = bases();
 	auto it = std::ranges::lower_bound(all, key, {}, &Base::key);
-	return (it != all.end() && it->key == key) ? std::optional<int32_t>{it->value} : std::nullopt;
+	return (it != all.end() && it->key == key) ? std::optional<int64_t>{it->clip_offset()} : std::nullopt;
 }
 
 std::span<const synth::CableRecord> LaneSnapshot::cables() const {

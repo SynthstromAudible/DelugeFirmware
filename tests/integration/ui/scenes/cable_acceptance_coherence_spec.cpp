@@ -250,7 +250,7 @@ describe cable_acceptance_coherence("a sound's cable acceptance, against the run
 		patched->params[params::LOCAL_DX7_PITCH_ADJUST].setBase(*patched->docForParam(params::LOCAL_DX7_PITCH_ADJUST),
 		                                                        0x100);
 		sound.ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(&manager, f.song);
-		expect(patched->docForParam(params::LOCAL_DX7_PITCH_ADJUST)->current_value).to_equal(0);
+		expect(base_value(0, *patched->docForParam(params::LOCAL_DX7_PITCH_ADJUST))).to_equal(0);
 	});
 
 	it("moves a knob or a followed CC on oscillator A's volume onto the DX7's level in DX7 mode, and refuses osc B's", _ {

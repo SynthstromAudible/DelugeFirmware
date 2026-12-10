@@ -35,6 +35,7 @@
 #include <cstdio>
 
 #include "scenarios/drivers/driver.h"
+#include "support/lane_values.h"
 
 namespace {
 
@@ -57,8 +58,8 @@ void setNodeIn(deluge::project::DocAutoParam& doc, int32_t pos, int32_t value, b
 	int32_t i = doc.nodes.insertSorted(pos, /*isDefinitelyLast=*/true).value_or(-1);
 	if (i >= 0) {
 		doc.nodes[i].pos = pos;
-		doc.nodes[i].value = value;
-		doc.nodes[i].interpolated = interpolated;
+		deluge::test::set_value_of_node(doc, i, value);
+		doc.nodes[i].set_interpolated(interpolated);
 	}
 }
 
@@ -87,14 +88,15 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(clone.getPatchCableSet()->docForParam(0)->nodes.size() == 1, "pm clone: patch-cable node copied");
 
 		// Mutate every collection in the source; the clone must not move.
-		pm.getUnpatchedParamSet()->docForParam(2)->nodes[0].value = 999;
-		pm.getPatchedParamSet()->docForParam(5)->nodes[0].value = 999;
-		pcs->docForParam(0)->nodes[0].value = 999;
+		deluge::test::set_value_of_node(*pm.getUnpatchedParamSet()->docForParam(2), 0, 999);
+		deluge::test::set_value_of_node(*pm.getPatchedParamSet()->docForParam(5), 0, 999);
+		deluge::test::set_value_of_node(*pcs->docForParam(0), 0, 999);
 
-		check(clone.getUnpatchedParamSet()->docForParam(2)->nodes[0].value == 321,
+		check(deluge::test::value_of_node(*clone.getUnpatchedParamSet()->docForParam(2), 0) == 321,
 		      "pm clone: unpatched node independent");
-		check(clone.getPatchedParamSet()->docForParam(5)->nodes[0].value == 100, "pm clone: patched node independent");
-		check(clone.getPatchCableSet()->docForParam(0)->nodes[0].value == -536870912,
+		check(deluge::test::value_of_node(*clone.getPatchedParamSet()->docForParam(5), 0) == 100,
+		      "pm clone: patched node independent");
+		check(deluge::test::value_of_node(*clone.getPatchCableSet()->docForParam(0), 0) == -536870912,
 		      "pm clone: patch-cable node independent");
 	}
 
@@ -111,8 +113,9 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		if (cloned != nullptr) {
 			ParamSet* clonedSet = static_cast<ParamSet*>(cloned);
 			check(clonedSet->docForParam(2)->nodes.size() == 1, "clone(): unpatched node copied");
-			pm.getUnpatchedParamSet()->docForParam(2)->nodes[0].value = 999;
-			check(clonedSet->docForParam(2)->nodes[0].value == 321, "clone(): unpatched node independent");
+			deluge::test::set_value_of_node(*pm.getUnpatchedParamSet()->docForParam(2), 0, 999);
+			check(deluge::test::value_of_node(*clonedSet->docForParam(2), 0) == 321,
+			      "clone(): unpatched node independent");
 		}
 	}
 
@@ -262,9 +265,9 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 		// Mutate the source; the copy must not move.
 		src.notes[0].pos = 20;
-		src.paramManager.getUnpatchedParamSet()->docForParam(2)->nodes[0].value = 999;
+		deluge::test::set_value_of_node(*src.paramManager.getUnpatchedParamSet()->docForParam(2), 0, 999);
 		check(dst.notes[0].pos == 10, "noterow copy: notes independent");
-		check(dst.paramManager.getUnpatchedParamSet()->docForParam(2)->nodes[0].value == 321,
+		check(deluge::test::value_of_node(*dst.paramManager.getUnpatchedParamSet()->docForParam(2), 0) == 321,
 		      "noterow copy: param automation independent");
 	}
 
@@ -276,12 +279,12 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		setNodeIn(b, 8, 30, false);
 
 		a.nodes.swap(b.nodes);
-		check(a.nodes.size() == 2 && a.nodes[1].value == 30, "swap: a took b's nodes");
-		check(b.nodes.size() == 1 && b.nodes[0].value == 10, "swap: b took a's nodes");
+		check(a.nodes.size() == 2 && deluge::test::value_of_node(a, 1) == 30, "swap: a took b's nodes");
+		check(b.nodes.size() == 1 && deluge::test::value_of_node(b, 0) == 10, "swap: b took a's nodes");
 
 		a.nodes.swap(b.nodes); // swap back
-		check(a.nodes.size() == 1 && a.nodes[0].value == 10, "swap back: a restored");
-		check(b.nodes.size() == 2 && b.nodes[1].value == 30, "swap back: b restored");
+		check(a.nodes.size() == 1 && deluge::test::value_of_node(a, 0) == 10, "swap back: a restored");
+		check(b.nodes.size() == 2 && deluge::test::value_of_node(b, 1) == 30, "swap back: b restored");
 	}
 
 	if (failures == 0) {

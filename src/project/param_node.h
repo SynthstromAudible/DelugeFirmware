@@ -22,7 +22,8 @@
 
 namespace deluge::project {
 
-/// @brief One automation point: a value at a position, optionally ramped to from the previous point.
+/// @brief One automation point with its value outright: a value at a position, optionally ramped to from the previous
+/// point. What the clipboard, stolen nodes and the files carry; a lane holds RelativeParamNodes.
 struct ParamNode {
 	/// Position, in ticks from the start of the automated span.
 	int32_t pos{0};
@@ -99,7 +100,7 @@ struct RelativeParamNode {
 static_assert(sizeof(RelativeParamNode) == 12);
 static_assert(alignof(RelativeParamNode) == 4);
 
-/// @brief A parameter's automation: its points in ascending position.
-using ParamNodeVector = OrderedPosVector<ParamNode>;
+/// @brief A lane's automation: its points in ascending position, each an offset from the lane's clip value.
+using ParamNodeVector = OrderedPosVector<RelativeParamNode>;
 
 } // namespace deluge::project

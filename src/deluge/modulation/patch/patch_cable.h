@@ -33,7 +33,7 @@ std::string_view polarityToString(Polarity polarity);
 
 /// @brief A cable's depth as the model holds it: its amount lane's base.
 [[nodiscard]] inline deluge::dsp::Q<30> depthOf(const deluge::project::DocAutoParam& amount) {
-	return deluge::dsp::Q<30>::from_raw(amount.current_value);
+	return deluge::dsp::Q<30>::from_raw(deluge::project::base_value(deluge::project::kPendingBaseline, amount));
 }
 
 class PatchCable {

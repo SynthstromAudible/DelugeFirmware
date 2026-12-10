@@ -39,14 +39,14 @@ std::expected<DocAutoParam, AutomationError> decode_automation(std::string_view 
 	}
 	DocAutoParam lane;
 	if (!text.starts_with("0x")) {
-		set_base(lane, decimal_value(text));
+		set_base(lane, 0, decimal_value(text));
 		return lane;
 	}
 	text.remove_prefix(2);
 	if (text.size() < kBaseWidth) {
 		return std::unexpected(AutomationError::NO_VALUE);
 	}
-	set_base(lane, static_cast<int32_t>(serialization::hex_value(text.substr(0, kBaseWidth))));
+	set_base(lane, 0, static_cast<int32_t>(serialization::hex_value(text.substr(0, kBaseWidth))));
 	text.remove_prefix(kBaseWidth);
 	if (up_to == 0) {
 		return lane;
@@ -67,7 +67,9 @@ std::expected<DocAutoParam, AutomationError> decode_automation(std::string_view 
 				if (!lane.nodes.insertAt(0).has_value()) {
 					return std::unexpected(AutomationError::OUT_OF_MEMORY);
 				}
-				lane.nodes[0] = ParamNode{.pos = 0, .value = value, .interpolated = interpolated};
+				lane.nodes[0] = RelativeParamNode{.pos = 0};
+				lane.nodes[0].set_interpolated(interpolated);
+				set_node_value(0, lane, lane.nodes[0], value);
 			}
 			break;
 		}
@@ -76,8 +78,8 @@ std::expected<DocAutoParam, AutomationError> decode_automation(std::string_view 
 		if (!at) {
 			return std::unexpected(AutomationError::OUT_OF_MEMORY);
 		}
-		lane.nodes[*at].value = value;
-		lane.nodes[*at].interpolated = interpolated;
+		set_node_value(0, lane, lane.nodes[*at], value);
+		lane.nodes[*at].set_interpolated(interpolated);
 	}
 	return lane;
 }
@@ -90,10 +92,10 @@ std::expected<DocAutoParam, AutomationError> decode_automation(const serializati
 	return decode_automation(*text, up_to);
 }
 
-std::string encode_automation(const DocAutoParam& lane, bool with_nodes, std::optional<int32_t> base) {
+std::string encode_automation(LaneFrame frame, const DocAutoParam& lane, bool with_nodes, std::optional<int32_t> base) {
 	std::string out;
 	out.reserve(2 + kBaseWidth + (with_nodes ? lane.nodes.size() * kNodeWidth : 0));
-	write_automation(lane, with_nodes, base, [&](const char* piece) { out += piece; });
+	write_automation(frame, lane, with_nodes, base, [&](const char* piece) { out += piece; });
 	return out;
 }
 

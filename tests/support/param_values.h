@@ -25,12 +25,12 @@
 
 /// Test setup: a lane's value written as the model's base, which every reader of a set no player plays takes.
 inline void setValueForTest(ParamSet& set, int32_t p, int32_t value) {
-	set.docForParam(p)->current_value = value;
+	set_base(*set.docForParam(p), 0, value);
 }
 
 /// @copydoc setValueForTest(ParamSet&, int32_t, int32_t)
 inline void setValueForTest(PatchCableSet& set, int32_t c, int32_t value) {
-	set.docForParam(c)->current_value = value;
+	set_base(*set.docForParam(c), 0, value);
 }
 
 /// What cable @p cable of @p set plays: its player's value where one plays the set, else its model's.

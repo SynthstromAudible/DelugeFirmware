@@ -169,7 +169,7 @@ void ParamSet::stripAutomationKeeping(const ParamSet& playedFrom) {
 		if (!lane.nodes.empty()) {
 			const int32_t playing = deluge::players::shownValue(playedFrom, p); // it keeps the value played, read first
 			lane.nodes.clear();
-			deluge::project::set_base(lane, playing);
+			deluge::project::set_base(lane, deluge::project::kPendingBaseline, playing);
 		}
 	}
 }
@@ -531,7 +531,7 @@ void ExpressionParamSet::readFromFile(Deserializer& reader, ParamCollectionSumma
 
 	// Read MPE params INTO the DOM store (defaults are zero, so an unwritten store slot
 	// is already correct), then set the automated bits from the store — the DOM holds the authoritative
-	// current_value, not just the nodes. The <channelPressure> legacy alias is folded into the DOM reader.
+	// base, not just the nodes. The <channelPressure> legacy alias is folded into the DOM reader.
 	bindDomStore();
 	deluge::project::DocParamSet* store = domStore();
 	char const* tagName;

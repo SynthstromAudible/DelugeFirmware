@@ -232,7 +232,7 @@ void MIDIParamCollection::stripAutomation() {
 		if (!lane.nodes.empty()) {
 			const int32_t playing = deluge::players::shownValue(*this, params[i].cc); // the value it plays, read first
 			lane.nodes.clear();
-			deluge::project::set_base(lane, playing);
+			deluge::project::set_base(lane, deluge::project::kPendingBaseline, playing);
 		}
 	}
 }

@@ -57,6 +57,7 @@
 
 #include "cppspec.hpp"
 
+#include "support/lane_values.h"
 #include "support/spec_main.h"
 
 #include <cstdint>
@@ -381,7 +382,7 @@ describe midi_cc_model(
 		        // CC 75 holds a plain value in the session clip: the move puts 74's automation over it
 		        (void)deluge::edits::midi_ccs::ensure(*rig.f.song, clip_owner(*rig.f.clip), 75,
 		                                              deluge::edits::midi_ccs::Record::No);
-		        ccs_of(*rig.f.clip).docForParam(ccs_of(*rig.f.clip).params.firstAtOrAfter(75))->current_value = 1234;
+		        set_base(*ccs_of(*rig.f.clip).docForParam(ccs_of(*rig.f.clip).params.firstAtOrAfter(75)), 0, 1234);
 		        actionLogger.deleteAllLogs();
 		        expect(rig.move()).to_equal(std::optional<int32_t>{75});
 		        expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
@@ -441,15 +442,15 @@ describe midi_cc_model(
 			        deluge::project::DocAutoParam lane;
 			        for (const auto [pos, value] : {std::pair{0, 0}, std::pair{96, 1 << 30}}) {
 				        const int32_t i = *lane.nodes.insertSorted(pos);
-				        lane.nodes[i].value = value;
-				        lane.nodes[i].interpolated = true;
+				        deluge::test::set_value_of_node(lane, i, value);
+				        lane.nodes[i].set_interpolated(true);
 			        }
 			        return lane;
 		        };
 		        // A lane's nodes, each as its position, value and interpolation.
 		        const auto flat = [](const deluge::project::DocAutoParam& lane) {
 			        std::vector<int32_t> out;
-			        for (const deluge::project::ParamNode& node : lane.nodes) {
+			        for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(lane)) {
 				        out.insert(out.end(), {node.pos, node.value, node.interpolated ? 1 : 0});
 			        }
 			        return out;
@@ -458,7 +459,8 @@ describe midi_cc_model(
 		                                                       {.cc = 74, .param = ramp()},
 		                                                       {.cc = CC_NUMBER_PITCH_BEND, .param = ramp()}};
 		        deluge::project::DocAutoParam fixed = ramp();
-		        expect(deluge::project::makeInterpolationGoodAgain(fixed, 192, 25)).to_equal(true);
+		        expect(deluge::project::makeInterpolationGoodAgain(deluge::project::LaneFrame{}, fixed, 192, 25))
+		            .to_equal(true);
 		        expect(deluge::project::fix_pre_v2_cc_lanes(ccs, 192)).to_equal(true);
 		        expect(flat(ccs[0].param)).to_equal(flat(fixed));
 		        expect(flat(ccs[1].param)).to_equal(flat(fixed));

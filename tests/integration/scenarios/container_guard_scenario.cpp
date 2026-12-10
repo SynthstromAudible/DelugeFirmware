@@ -106,6 +106,7 @@
 #include "serialization/value.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
+#include "support/lane_values.h"
 #include "util/structural_edit_probe.h"
 #include "util/synth_noise.h"
 #include <algorithm>
@@ -719,7 +720,8 @@ void automateVolume() {
 	const int32_t loop = g_clip->loopLength();
 	deluge::project::DocAutoParam* doc = volume->doc();
 	for (int32_t eighth = 1; eighth < 8; eighth += 2) {
-		(void)deluge::project::setNodeAtPos(*doc, loop * eighth / 8, (eighth - 4) << 27, eighth == 3);
+		(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *doc, loop * eighth / 8, (eighth - 4) << 27,
+		                                    eighth == 3);
 	}
 	deluge::bridge::notify_modified(*volume, deluge::model::LaneChange{.before = deluge::players::shownValue(*volume),
 	                                                                   .after = deluge::players::shownValue(*volume),
@@ -1102,7 +1104,7 @@ void editLeg() {
 		for (const auto& [pos, value] : {std::pair{0, 0x20000000}, std::pair{g_clip->loopLength() / 2, -0x20000000}}) {
 			const int32_t i = own->nodes.insertSorted(pos).value_or(-1);
 			if (i >= 0) {
-				own->nodes[i].value = value;
+				deluge::test::set_value_of_node(*own, i, value);
 			}
 		}
 		params->paramHasAutomationNow(summary, kVolume);

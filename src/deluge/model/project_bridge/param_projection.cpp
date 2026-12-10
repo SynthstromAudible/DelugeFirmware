@@ -47,8 +47,10 @@ DocParamSet toDocParamSet(ParamSet& paramSet) {
 	doc.params.resize(numParams);
 	// The doc holds its lanes in id order; p is the runtime's index
 	for (int32_t p = 0; p < numParams; p++) {
-		doc.params[*laneIndexOf(doc, paramSet.getParamKind(), p)] =
-		    toDocAutoParam(deluge::players::shownValue(paramSet, p), paramSet.docForParam(p)->nodes);
+		DocAutoParam& lane = doc.params[*laneIndexOf(doc, paramSet.getParamKind(), p)];
+		lane.absolute_nodes = paramSet.docForParam(p)->absolute_nodes;
+		assign_values(lane, kPendingBaseline, *paramSet.docForParam(p), kPendingBaseline);
+		set_base(lane, kPendingBaseline, deluge::players::shownValue(paramSet, p));
 	}
 	return doc;
 }
@@ -56,14 +58,16 @@ DocParamSet toDocParamSet(ParamSet& paramSet) {
 DocParamSet toDocParamSetFromStore(ParamSet& paramSet) {
 	// Serialise both value and nodes from the owner-resolved DOM store, the authoritative record. Every persistent
 	// value-setter (initParams, the DOM-first reads, edits, the setupAs*/initAmount preset builders) writes
-	// docForParam->current_value, so the store holds the value to persist with no engine read.
+	// docForParam's base, so the store holds the value to persist with no engine read.
 	DocParamSet doc;
 	doc.first = firstParamId(paramSet.getParamKind());
 	int32_t numParams = paramSet.getNumParams();
 	doc.params.resize(numParams);
 	for (int32_t p = 0; p < numParams; p++) {
 		deluge::project::DocAutoParam* slot = paramSet.docForParam(p);
-		doc.params[*laneIndexOf(doc, paramSet.getParamKind(), p)] = toDocAutoParam(slot->current_value, slot->nodes);
+		DocAutoParam& lane = doc.params[*laneIndexOf(doc, paramSet.getParamKind(), p)];
+		lane.absolute_nodes = slot->absolute_nodes;
+		assign_values(lane, kPendingBaseline, *slot, kPendingBaseline);
 	}
 	return doc;
 }
@@ -76,9 +80,7 @@ void fromDocParamSet(const DocParamSet& doc, ParamSet& paramSet) {
 		if (!lane) {
 			continue;
 		}
-		int32_t value = 0;
-		fromDocAutoParam(doc.params[*lane], value, paramSet.docForParam(p)->nodes);
-		paramSet.params[p].setBase(*paramSet.docForParam(p), value); // the base, which readers take
+		assign_values(*paramSet.docForParam(p), kPendingBaseline, doc.params[*lane], kPendingBaseline);
 	}
 }
 
@@ -171,13 +173,11 @@ std::vector<DocMidiParam> toDocMidiParams(MIDIParamCollection& midi) {
 	out.reserve(midi.params.size());
 	for (int32_t i = 0; i < std::ssize(midi.params); i++) {
 		// Value and nodes both come from the CC's current store via docForParam (the bound tree entry when bound,
-		// where the read seeds current_value and runtime edits land, else the inline nodes_). Reading
+		// where the read seeds the base and runtime edits land, else the inline nodes_). Reading
 		// what plays would make the players the source of the scalar.
 		deluge::project::DocAutoParam* d = midi.docForParam(i);
-		out.push_back(DocMidiParam{
-		    .cc = midi.params[i].cc,
-		    .param = toDocAutoParam(d->current_value, d->nodes),
-		});
+		DocMidiParam& entry = out.emplace_back(DocMidiParam{.cc = midi.params[i].cc});
+		assign_values(entry.param, kPendingBaseline, *d, kPendingBaseline);
 	}
 	return out;
 }
@@ -220,9 +220,7 @@ void fromDocParamManager(const DocParamManager& doc, ParamManager& paramManager)
 			const deluge::plugin::ParamId id = cable_depth(pcs->patchCables[i].from, pcs->patchCables[i].destination);
 			for (const DocCableDepth& lane : doc.cable_depths) {
 				if (lane.depth == id) {
-					int32_t value = 0;
-					fromDocAutoParam(lane.amount, value, pcs->docForParam(i)->nodes);
-					pcs->patchCables[i].param.setBase(*pcs->docForParam(i), value); // the base, which readers take
+					assign_values(*pcs->docForParam(i), kPendingBaseline, lane.amount, kPendingBaseline);
 				}
 			}
 		}
@@ -236,7 +234,7 @@ bool setUnpatchedValueDomFirst(DocParamManager& store, int32_t p, int32_t value)
 	}
 	// The base (params[p] is the runtime's index p: a global effectable's store keeps its lanes in runtime order). Only
 	// the value changed, not the nodes.
-	deluge::project::set_base(unpatched->params[p], value);
+	deluge::project::set_base(unpatched->params[p], deluge::project::kPendingBaseline, value);
 	return true;
 }
 

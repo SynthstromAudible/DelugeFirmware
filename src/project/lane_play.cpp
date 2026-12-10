@@ -136,13 +136,13 @@ bool seek(LaneView lane, PlayState& state, const Context& where) {
 		right = 0;
 	}
 	// The node to the right decides whether the stretch interpolates, whichever way it is played
-	if (lane[right].interpolated) {
+	if (lane[right].interpolated()) {
 		int32_t next = right;
 		if (where.reversed) {
 			next = (right == 0) ? lane.size() - 1 : right - 1;
 		}
-		setup_interpolation(state, lane[next], where.length, where.pos, where.reversed, where.float_interpolation,
-		                    where.now);
+		setup_interpolation(state, ParamNode{.pos = lane[next].pos, .value = lane.value(next)}, where.length, where.pos,
+		                    where.reversed, where.float_interpolation, where.now);
 	}
 	return true;
 }
@@ -214,6 +214,11 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 	const int32_t pos = where.pos;
 	const int32_t length = where.length;
 	const bool reversed = where.reversed;
+	// A node's value, and the offset that gives a value: the view's reference is the copy's too
+	auto value_of = [&lane](const RelativeParamNode& node) {
+		return clamp_to(lane.range, add_saturating(lane.reference, node.offset()));
+	};
+	auto offset_of = [&lane](int32_t value) { return add_saturating(value, -lane.reference); };
 
 	// No node should be at or past the length; a published lane, which cannot change, plays without it
 	if (plays_published && lane[lane.size() - 1].pos >= length) {
@@ -232,7 +237,7 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 	else if (i_reached >= lane.size()) {
 		i_reached = 0;
 	}
-	const ParamNode* reached = &lane[i_reached];
+	const RelativeParamNode* reached = &lane[i_reached];
 	if (int32_t until = reached->pos - pos; until != 0) {
 		if (reversed) {
 			until = -until;
@@ -245,16 +250,16 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 	}
 
 	result.at_node = true;
-	int32_t value_reached = reached->value;
-	bool no_jump = reached->interpolated && where.may_interpolate;
+	int32_t value_reached = value_of(*reached);
+	bool no_jump = reached->interpolated() && where.may_interpolate;
 	state.stop_interpolating();
 
 	int32_t i_right = (i_reached + 1 >= lane.size()) ? 0 : i_reached + 1;
-	const ParamNode* next = &lane[i_right];
+	const RelativeParamNode* next = &lane[i_right];
 	if (reversed) {
 		const int32_t i_left = (i_reached == 0) ? lane.size() - 1 : i_reached - 1;
 		if (!no_jump) {
-			value_reached = lane[i_left].value; // reversed, a stepped stretch plays the value on its left
+			value_reached = lane.value(i_left); // reversed, a stepped stretch plays the value on its left
 		}
 		next = &lane[i_left];
 	}
@@ -276,7 +281,7 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 			then = Then::LEAVE;
 		}
 		else {
-			const bool cancel = (!where.may_interpolate || !next->interpolated)
+			const bool cancel = (!where.may_interpolate || !next->interpolated())
 			                    && since_end >= kUninterpolatedNodeCancelsOverridingAfterSamples;
 			if (cancel) {
 				state.overriding = 0;
@@ -295,7 +300,7 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 		else {
 			result.copy_written = true;
 			auto& nodes = copy->nodes;
-			ParamNode& written = nodes[i_reached];
+			RelativeParamNode& written = nodes[i_reached];
 			reached = &written;
 
 			int32_t ticks_til_next = next->pos - reached->pos;
@@ -307,7 +312,7 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 			}
 			int32_t ticks_to_clear = where.recording.ticks_to_clear;
 			int32_t ends_pos = 0;
-			int32_t ends_value = 0;
+			int64_t ends_offset = 0;
 			bool interpolate_new = true;
 			const bool clears_past_next = ticks_til_next > ticks_to_clear;
 			bool inserting = clears_past_next;
@@ -347,12 +352,15 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 					}
 				}
 				if (value_needed) {
-					ends_value = getValueAtPos(LaneView::of(*copy), static_cast<uint32_t>(ends_pos), length, reversed);
+					LaneView copy_view = lane;
+					copy_view.nodes = {nodes.begin(), nodes.end()};
+					ends_offset =
+					    offset_of(getValueAtPos(copy_view, static_cast<uint32_t>(ends_pos), length, reversed));
 				}
 			}
 			else if (state.overriding == 1) {
 				// The next node is within the clearing: the latch ends, easing out only toward an interpolated node
-				if (!next->interpolated) {
+				if (!next->interpolated()) {
 					state.overriding = 0;
 				}
 				else {
@@ -361,11 +369,12 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 			}
 
 			if (!where.pingponged) {
-				written.value = state.value;
+				written.set_offset(offset_of(state.value));
 			}
-			written.interpolated = true;
+			written.set_interpolated(true);
 			no_jump = true;
-			bool reget_next = !reversed && delete_redundant_node_in_linear_run(*copy, i_reached, length);
+			bool reget_next =
+			    !reversed && delete_redundant_node_in_linear_run(lane.reference, lane.range, *copy, i_reached, length);
 			if (inserting) {
 				if (const int32_t i_new = nodes.insertSorted(ends_pos).value_or(-1); i_new != -1) {
 					if (reversed) {
@@ -375,12 +384,13 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 						reached = &nodes[i_reached];
 					}
 					i_right = i_new;
-					ParamNode& inserted = nodes[i_right];
-					inserted.value = ends_value;
-					inserted.interpolated = interpolate_new;
+					RelativeParamNode& inserted = nodes[i_right];
+					inserted.set_offset(ends_offset);
+					inserted.set_interpolated(interpolate_new);
 					next = &inserted;
 					if (!reversed) {
-						reget_next = delete_redundant_node_in_linear_run(*copy, i_right, length);
+						reget_next =
+						    delete_redundant_node_in_linear_run(lane.reference, lane.range, *copy, i_right, length);
 					}
 				}
 			}
@@ -399,8 +409,9 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 			result.old_value = state.value;
 			state.value = value_reached;
 		}
-		if (where.may_interpolate && (reversed ? reached : next)->interpolated) {
-			setup_interpolation(state, *next, length, pos, reversed, where.float_interpolation, where.now);
+		if (where.may_interpolate && (reversed ? reached : next)->interpolated()) {
+			setup_interpolation(state, ParamNode{.pos = next->pos, .value = value_of(*next)}, length, pos, reversed,
+			                    where.float_interpolation, where.now);
 		}
 	}
 
@@ -415,14 +426,24 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 	return result;
 }
 
-bool delete_redundant_node_in_linear_run(DocAutoParam& lane, int32_t last_i, int32_t length, bool could_loop_back) {
+bool delete_redundant_node_in_linear_run(LaneFrame frame, DocAutoParam& lane, int32_t last_i, int32_t length,
+                                         bool could_loop_back) {
+	return delete_redundant_node_in_linear_run(node_reference(frame.baseline, lane), frame.range, lane, last_i, length,
+	                                           could_loop_back);
+}
+
+bool delete_redundant_node_in_linear_run(int64_t reference, ParamRange range, DocAutoParam& lane, int32_t last_i,
+                                         int32_t length, bool could_loop_back) {
 	deluge_model_note_structural_edit(static_cast<uint8_t>(ModelEdit::NODE_KERNEL));
 	auto& nodes = lane.nodes;
 	const auto count = static_cast<int32_t>(std::ssize(nodes));
 	if (count < 3) {
 		return false;
 	}
-	const ParamNode& last = nodes[last_i];
+	auto value_of = [=](const RelativeParamNode& node) {
+		return clamp_to(range, add_saturating(reference, node.offset()));
+	};
+	const RelativeParamNode& last = nodes[last_i];
 	int32_t middle_i = last_i - 1;
 	if (middle_i == -1) {
 		if (!could_loop_back) {
@@ -430,8 +451,8 @@ bool delete_redundant_node_in_linear_run(DocAutoParam& lane, int32_t last_i, int
 		}
 		middle_i = count - 1;
 	}
-	const ParamNode& middle = nodes[middle_i];
-	if (!last.interpolated && middle.interpolated) {
+	const RelativeParamNode& middle = nodes[middle_i];
+	if (!last.interpolated() && middle.interpolated()) {
 		return false;
 	}
 	int32_t first_i = middle_i - 1;
@@ -441,12 +462,15 @@ bool delete_redundant_node_in_linear_run(DocAutoParam& lane, int32_t last_i, int
 		}
 		first_i = count - 1;
 	}
-	const ParamNode& first = nodes[first_i];
-	bool redundant = middle.value == first.value && (middle.value == last.value || !middle.interpolated);
-	if (!redundant && middle.interpolated) {
+	const RelativeParamNode& first = nodes[first_i];
+	const int32_t first_value = value_of(first);
+	const int32_t middle_value = value_of(middle);
+	const int32_t last_value = value_of(last);
+	bool redundant = middle_value == first_value && (middle_value == last_value || !middle.interpolated());
+	if (!redundant && middle.interpolated()) {
 		// On the straight line from first to last: its share of the rise matches its share of the distance
-		const float value_fraction = static_cast<float>((middle.value >> 1) - (first.value >> 1))
-		                             / static_cast<float>((last.value >> 1) - (first.value >> 1));
+		const float value_fraction = static_cast<float>((middle_value >> 1) - (first_value >> 1))
+		                             / static_cast<float>((last_value >> 1) - (first_value >> 1));
 		int32_t first_to_last = last.pos - first.pos;
 		if (first_to_last <= 0) {
 			first_to_last += length;

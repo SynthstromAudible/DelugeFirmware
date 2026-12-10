@@ -388,7 +388,7 @@ namespace {
 // Relocate a ParamSet's read-populated own DOM store into the project tree `dest`, then re-bind the engine set to the
 // tree copy. initParams and the DOM-first read already put the authoritative scalar and nodes in the own store, so
 // this moves them into the tree with no engine-to-store copy (unlike toDocParamSet, which reads what plays for
-// current_value): the engine is never the source of the persisted scalar. The set's kind picks its store in `mgr`.
+// base): the engine is never the source of the persisted scalar. The set's kind picks its store in `mgr`.
 void relocateParamStoreToTree(ParamSet* set, deluge::project::DocParamManager& mgr) {
 	std::optional<deluge::project::DocParamSet>& dest = *deluge::bridge::storeFor(mgr, set->getParamKind());
 	set->bindDomStore(); // ensure the own store exists (the read normally created it) before relocating
@@ -1215,7 +1215,7 @@ weAreInArrangementEditorOrInClipInstance:
 
 	// Serialize the song-global param block directly from the DOM store (the singleton project.master_params'
 	// global-effectable block), independent of the engine paramManager. The store holds the authoritative nodes (the
-	// engine set resolves to them via docForParam), its current_value tracks user edits, and load seeds it from the
+	// engine set resolves to them via docForParam), its base tracks user edits, and load seeds it from the
 	// file. valuesForOverride still applies (writeDocAutoParam checks the store's nodes for automated-ness). A
 	// never-loaded song whose store is still empty falls back to projecting the engine (first save).
 	writer.writeOpeningTagBeginning("songParams");

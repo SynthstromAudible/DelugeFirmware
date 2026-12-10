@@ -48,4 +48,17 @@ inline constexpr int64_t kMaxLoadedMagnitude = int64_t{1} << 52;
 	return value <= kMaxLoadedMagnitude && value >= -kMaxLoadedMagnitude;
 }
 
+/// @brief What a kernel needs to turn a lane's offsets into values and back: its owner's baseline and its param's
+/// range.
+struct LaneFrame {
+	int32_t baseline{0};
+	ParamRange range{kFullRange};
+};
+
+/// @brief The baseline a site passes until owners have baselines: 0, under which a lane's clip value is its base. The
+/// layers' baselines replace every use with the owner's baseline; none outlives that change.
+inline constexpr int32_t kPendingBaseline = 0;
+/// @brief The frame a site passes until owners have baselines (kPendingBaseline, every param's full range).
+inline constexpr LaneFrame kPendingFrame{.baseline = kPendingBaseline, .range = kFullRange};
+
 } // namespace deluge::project

@@ -940,9 +940,9 @@ void PatchCableSet::stripAutomation() {
 			const int32_t playing =
 			    c < numUsablePatchCables
 			        ? deluge::players::shownValue(*this, getParamId(patchCables[c].destination, patchCables[c].from))
-			        : lane.current_value;
+			        : deluge::project::base_value(deluge::project::kPendingBaseline, lane);
 			lane.nodes.clear();
-			deluge::project::set_base(lane, playing);
+			deluge::project::set_base(lane, deluge::project::kPendingBaseline, playing);
 		}
 	}
 }

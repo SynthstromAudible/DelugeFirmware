@@ -3095,7 +3095,7 @@ loadInstrument:
 
 			deluge::model::initGlobalParams(&paramManager);
 			reader.match('{');
-			// Read the kit clip-level FX block DOM-first so the store holds the authoritative current_value, not
+			// Read the kit clip-level FX block DOM-first so the store holds the authoritative base, not
 			// just the nodes (initGlobalParams wrote the defaults into the store).
 			deluge::model::readGlobalParamsDomFirst(reader, &paramManager, readAutomationUpToPos);
 			reader.match('}');
@@ -4940,10 +4940,11 @@ doNormal: // Wrap it back to the start.
 			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
 			Error error = deluge::error_of(mpeParams->docForParam(m)->nodes.insertAt(0));
 			if (error == Error::NONE) {
-				ParamNode* firstNode = &mpeParams->docForParam(m)->nodes[0];
-				firstNode->pos = quantizedPos;
-				firstNode->value = value;
-				firstNode->interpolated = reversed;
+				deluge::project::DocAutoParam& lane = *mpeParams->docForParam(m);
+				deluge::project::RelativeParamNode& firstNode = lane.nodes[0];
+				firstNode.pos = quantizedPos;
+				deluge::project::set_node_value(0, lane, firstNode, value); // an expression lane: baseline 0
+				firstNode.set_interpolated(reversed);
 			}
 		}
 

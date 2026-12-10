@@ -60,7 +60,8 @@ void writeDocAutoParam(const DocAutoParam& doc, Serializer& out, bool writeAutom
 	// The model's encoding; an override replaces the base only of an automated param.
 	const std::optional<int32_t> base =
 	    valueForOverride != nullptr && !doc.nodes.empty() ? std::optional{*valueForOverride} : std::nullopt;
-	deluge::project::write_automation(doc, writeAutomation, base, [&](const char* piece) { out.write(piece); });
+	deluge::project::write_automation(deluge::project::kPendingFrame, doc, writeAutomation, base,
+	                                  [&](const char* piece) { out.write(piece); });
 }
 void writeDocParamAsAttribute(const DocParamSet& doc, char const* name, ParamId id, Serializer& out,
                               bool writeAutomation, bool onlyIfContainsSomething, const int32_t* valuesForOverride) {
@@ -69,7 +70,8 @@ void writeDocParamAsAttribute(const DocParamSet& doc, char const* name, ParamId 
 	const size_t p = *doc.indexOf(id);
 	const DocAutoParam& param = doc.params[p];
 	// containsSomething(neutral=0): automated, or currentValue != 0 (as an unsigned compare).
-	if (onlyIfContainsSomething && param.nodes.empty() && static_cast<uint32_t>(param.current_value) == 0u) {
+	if (onlyIfContainsSomething && param.nodes.empty()
+	    && static_cast<uint32_t>(deluge::project::base_value(deluge::project::kPendingBaseline, param)) == 0u) {
 		return;
 	}
 	const int32_t* valueForOverride = valuesForOverride ? &valuesForOverride[p] : nullptr;
@@ -90,7 +92,8 @@ const DocParamSet& arpDefaultsForSave() {
 	static const DocParamSet defaults = [] {
 		DocParamSet doc{.first = ParamId{0}, .params = std::vector<DocAutoParam>(arp::kParamCount)};
 		for (std::size_t i = 0; i < arp::kParamCount; ++i) {
-			doc.params[i].current_value = arp::default_value(arp::Owner::KIT, arp::id_at(i));
+			deluge::project::set_base(doc.params[i], deluge::project::kPendingBaseline,
+			                          arp::default_value(arp::Owner::KIT, arp::id_at(i)));
 		}
 		return doc;
 	}();
@@ -135,7 +138,8 @@ namespace {
 // containsSomething(neutral): automated, or currentValue != neutral (unsigned compare) — the engine's
 // AutoParam::containsSomething. Used for the host chain block's bespoke conditional attrs.
 bool docContainsSomething(const DocAutoParam& param, uint32_t neutral) {
-	return !param.nodes.empty() || static_cast<uint32_t>(param.current_value) != neutral;
+	return !param.nodes.empty()
+	       || static_cast<uint32_t>(deluge::project::base_value(deluge::project::kPendingBaseline, param)) != neutral;
 }
 } // namespace
 
@@ -421,17 +425,15 @@ DocAutoParam readDocAutoParam(Deserializer& in, int32_t readAutomationUpToPos) {
 
 namespace {
 // Read one leaf into a live param + mark its automation flag (matching ParamSet::readParam). The leaf
-// goes through the DOM (readDocAutoParam → fromDocAutoParam) so the file format + back-compat are shared
+// goes through the DOM (readDocAutoParam → assign_values) so the file format + back-compat are shared
 // with the write side; the net effect on the played value + nodes is identical to a direct readParam.
 void readLiveParam(Deserializer& in, ParamSet& set, ParamCollectionSummary& summary, ParamId id,
                    int32_t readAutomationUpToPos) {
 	// The live set holds the param at its runtime index, through its engine's map.
 	const int32_t p = *runtimeIndexOf(set.getParamKind(), id);
 	DocAutoParam doc = readDocAutoParam(in, readAutomationUpToPos);
-	// Land the value in the played cursor and the nodes in the set's owner-resolved DOM store.
-	int32_t value = 0;
-	fromDocAutoParam(doc, value, set.docForParam(p)->nodes);
-	set.params[p].setBase(*set.docForParam(p), value); // the base read, which readers of an unplayed set take
+	// The base and the nodes land in the set's owner-resolved DOM store, where readers of an unplayed set take them.
+	deluge::project::assign_values(*set.docForParam(p), deluge::project::kPendingBaseline, doc, 0);
 	if (set.params[p].isAutomated(*set.docForParam(p))) {
 		set.paramHasAutomationNow(&summary, p);
 	}
@@ -514,9 +516,10 @@ bool readExpressionParamTag(Deserializer& in, char const* tagName, ParamSet& exp
 }
 
 namespace {
-/// Read the leaf at the reader into @p doc's lane for @p id.
+/// Read the leaf at the reader into @p doc's lane for @p id, which keeps its kind (tempo's nodes stay absolute).
 void readDocParamLeaf(Deserializer& in, DocParamSet& doc, ParamId id, int32_t readAutomationUpToPos) {
-	*doc.find(id) = readDocAutoParam(in, readAutomationUpToPos);
+	const DocAutoParam read = readDocAutoParam(in, readAutomationUpToPos);
+	deluge::project::assign_values(*doc.find(id), deluge::project::kPendingBaseline, read, 0);
 }
 } // namespace
 

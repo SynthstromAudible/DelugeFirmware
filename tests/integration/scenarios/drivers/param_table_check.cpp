@@ -407,7 +407,7 @@ void checkDefaults(Checker& check) {
 		ParamSet* set = slot.set == deluge::instruments::classic::RuntimeSet::Patched
 		                    ? static_cast<ParamSet*>(sound.getPatchedParamSet())
 		                    : static_cast<ParamSet*>(sound.getUnpatchedParamSet());
-		int32_t value = set->docForParam(slot.index)->current_value;
+		int32_t value = base_value(0, *set->docForParam(slot.index));
 		// Recorded by main, whose unpatched ids past the arp's sit 15 higher (support/main_numbering.h).
 		const ParamId main_id = info.id.value >= numbering::kUnpatchedFirstId
 		                            ? ParamId{numbering::main_id_of(false, info.id.value)}
@@ -424,9 +424,8 @@ void checkDefaults(Checker& check) {
 	global.setupUnpatched();
 	deluge::model::initGlobalParams(&global);
 	for (const ParamInfo& info : deluge::host::chains::kParams) {
-		int32_t value = global.getUnpatchedParamSet()
-		                    ->docForParam(*deluge::host::chains::find_runtime_index(info.id))
-		                    ->current_value;
+		int32_t value = base_value(
+		    0, *global.getUnpatchedParamSet()->docForParam(*deluge::host::chains::find_runtime_index(info.id)));
 		int32_t recorded = recordedDefault(param_defaults_reference::Table::HOST_CHAIN,
 		                                   ParamId{numbering::main_id_of(true, info.id.value)});
 		if (value != recorded || info.default_value != recorded) {

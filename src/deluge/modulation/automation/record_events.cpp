@@ -60,11 +60,11 @@ std::vector<std::unique_ptr<LaneCommand>> g_commands;
 void applyCommand(project::DocAutoParam& lane, const LaneCommand& command) {
 	switch (command.kind) {
 	case LaneCommand::Kind::BASE:
-		project::set_base(lane, command.value);
+		project::set_base(lane, project::kPendingBaseline, command.value);
 		break;
 	case LaneCommand::Kind::REGION: {
 		const snapshot::RegionContext& r = command.region;
-		(void)project::setValueForRegion(lane, static_cast<uint32_t>(command.pos),
+		(void)project::setValueForRegion(project::kPendingFrame, lane, static_cast<uint32_t>(command.pos),
 		                                 static_cast<uint32_t>(command.length), command.value, r.effectiveLength,
 		                                 r.interpolateLeftNode, r.interpolateRightNode, r.recordingLinearly,
 		                                 r.clockActive, r.livePos, r.currentlyPlayingReversed);
@@ -74,8 +74,8 @@ void applyCommand(project::DocAutoParam& lane, const LaneCommand& command) {
 		lane.nodes.clear();
 		break;
 	case LaneCommand::Kind::PASTE:
-		project::pasteRegion(lane, command.pos, command.endPos, command.scale, command.loopLength, command.isPatchCable,
-		                     command.pasted);
+		project::pasteRegion(project::kPendingFrame, lane, command.pos, command.endPos, command.scale,
+		                     command.loopLength, command.isPatchCable, command.pasted);
 		break;
 	}
 }

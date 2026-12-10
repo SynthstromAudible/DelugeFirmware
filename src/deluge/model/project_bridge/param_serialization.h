@@ -53,7 +53,7 @@ using deluge::project::DocParamSet;
 /// @param out              The serializer to write to.
 /// @param writeAutomation  Whether to write the automation nodes after the value.
 /// @param valueForOverride Mirrors the engine arg: when non-null and the param is automated, that value is written
-///                         in place of `current_value` (the Song-level "params in automation mode" override).
+///                         in place of `base` (the Song-level "params in automation mode" override).
 void writeDocAutoParam(const DocAutoParam& doc, Serializer& out, bool writeAutomation,
                        const int32_t* valueForOverride = nullptr);
 

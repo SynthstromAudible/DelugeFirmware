@@ -442,8 +442,8 @@ bool appendRepeatToCopy(ParamCollection& collection, int32_t key, uint32_t repea
 			if (live(*entry)) {
 				section.emplace();
 			}
-			project::appendParam(*entry->payload.copy, *src, args.offset, args.reverseThisRepeatWithLength,
-			                     args.pingpongingGenerally);
+			project::appendParam(project::kPendingFrame, *entry->payload.copy, *src, args.offset,
+			                     args.reverseThisRepeatWithLength, args.pingpongingGenerally);
 			entry->written = true;
 		}
 		entry->payload.held = repeat + 1;
@@ -475,8 +475,8 @@ void appendRepeatIntoCopies(ParamCollection& collection, ParamCollection& source
 			return;
 		}
 		if (src != nullptr) {
-			project::appendParam(copy, src->view(), args.offset, args.reverseThisRepeatWithLength,
-			                     args.pingpongingGenerally);
+			project::appendParam(project::kPendingFrame, copy, src->view(project::kPendingFrame), args.offset,
+			                     args.reverseThisRepeatWithLength, args.pingpongingGenerally);
 			entry->written = true;
 		}
 		entry->payload.held++;

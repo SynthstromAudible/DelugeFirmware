@@ -18,7 +18,13 @@
 #include "project/param_edit.h"
 #include "project/edit_guard.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdlib>
+#include <expected>
+#include <limits>
+#include <optional>
+#include <span>
 
 namespace deluge::project {
 
@@ -26,62 +32,55 @@ namespace deluge::project {
 // these nodes and, on the device, preempts at any instruction: between two node ops it would see a half-done edit,
 // and an index the kernel computed before it could be stale after a render-side record write.
 
-int32_t setNodeAtPos(DocAutoParam& p, int32_t pos, int32_t value, bool interpolate) {
+int32_t setNodeAtPos(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t value, bool interpolate) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	auto& nodes = p.nodes;
 	// nodes are kept sorted ascending by pos; find the first node at or after pos.
-	auto it =
-	    std::lower_bound(nodes.begin(), nodes.end(), pos, [](const ParamNode& n, int32_t key) { return n.pos < key; });
+	auto it = std::ranges::lower_bound(nodes, pos, {}, &RelativeParamNode::pos);
 	auto i = static_cast<int32_t>(it - nodes.begin());
 	if (it == nodes.end() || it->pos != pos) {
 		(void)nodes.insertAt(i); // no node exactly at pos — create one at its sorted position
 	}
 	nodes[i].pos = pos;
-	nodes[i].value = value;
-	nodes[i].interpolated = interpolate;
+	set_node_value(frame.baseline, p, nodes[i], value);
+	nodes[i].set_interpolated(interpolate);
 	return i;
 }
 
-int32_t getValueAtPos(const DocAutoParam& p, uint32_t pos, int32_t loopLength, bool reversed) {
-	return getValueAtPos(LaneView::of(p), pos, loopLength, reversed);
-}
+namespace {
 
-int32_t getValueAtPos(LaneView lane, uint32_t pos, int32_t loopLength, bool reversed) {
-	const auto nodes = lane.nodes;
-	if (nodes.empty()) {
-		return lane.base;
-	}
-
+// The offset @p nodes play at @p pos: the stepped node's, or the line between two nodes' offsets. @p nodes is not
+// empty.
+int64_t offsetAtPos(std::span<const RelativeParamNode> nodes, uint32_t pos, int32_t loopLength, bool reversed) {
 	const auto size = static_cast<int32_t>(nodes.size());
 
 	// firstAtOrAfter(pos + !reversed): index of the first node at or after the search key.
 	const int32_t searchKey = static_cast<int32_t>(pos + static_cast<uint32_t>(!reversed));
-	auto rightIt = std::lower_bound(nodes.begin(), nodes.end(), searchKey,
-	                                [](const ParamNode& n, int32_t key) { return n.pos < key; });
+	auto rightIt = std::ranges::lower_bound(nodes, searchKey, {}, &RelativeParamNode::pos);
 	int32_t rightI = static_cast<int32_t>(rightIt - nodes.begin());
 	if (rightI >= size) {
 		rightI = 0; // wrap: past the last node, the "right" neighbour is the first (loop point)
 	}
-	const ParamNode& rightNode = nodes[static_cast<size_t>(rightI)];
+	const RelativeParamNode& rightNode = nodes[static_cast<size_t>(rightI)];
 
 	int32_t leftI = rightI - 1;
 	if (leftI < 0) {
 		leftI += size; // wrap: before the first node, the "left" neighbour is the last (loop point)
 	}
-	const ParamNode& leftNode = nodes[static_cast<size_t>(leftI)];
-	if (!rightNode.interpolated) {
-		return leftNode.value; // stepped node: hold the left value
+	const RelativeParamNode& leftNode = nodes[static_cast<size_t>(leftI)];
+	if (!rightNode.interpolated()) {
+		return leftNode.offset(); // stepped node: hold the left value
 	}
 
 	int32_t ticksSinceLeftNode = static_cast<int32_t>(pos - static_cast<uint32_t>(leftNode.pos));
 	if (ticksSinceLeftNode == 0) {
-		return leftNode.value;
+		return leftNode.offset();
 	}
 
 	if (ticksSinceLeftNode < 0) { // pos is left of the leftmost node — wrap across the loop point
 		if (loopLength == 2147483647) {
 			// Infinite length, and we know we're interpolating: we'd have arrived at the next node's value.
-			return rightNode.value;
+			return rightNode.offset();
 		}
 		ticksSinceLeftNode += loopLength;
 	}
@@ -89,13 +88,37 @@ int32_t getValueAtPos(LaneView lane, uint32_t pos, int32_t loopLength, bool reve
 	int32_t ticksBetweenNodes = rightNode.pos - leftNode.pos;
 	if (ticksBetweenNodes <= 0) { // right node wrapped to before the left node — span crosses the loop point
 		if (loopLength == 2147483647) {
-			return leftNode.value; // infinite length: still on the previous node's value
+			return leftNode.offset(); // infinite length: still on the previous node's value
 		}
 		ticksBetweenNodes += loopLength;
 	}
 
-	const int64_t valueDistance = static_cast<int64_t>(rightNode.value) - static_cast<int64_t>(leftNode.value);
-	return static_cast<int32_t>(leftNode.value + (valueDistance * ticksSinceLeftNode / ticksBetweenNodes));
+	return interpolate_offset(leftNode.offset(), rightNode.offset(), ticksSinceLeftNode, ticksBetweenNodes);
+}
+
+std::span<const RelativeParamNode> spanOf(const ParamNodeVector& nodes) {
+	return {nodes.begin(), nodes.end()};
+}
+
+// The offset from @p p's node reference that it plays at @p pos: its clip value's where it has no nodes.
+int64_t offsetAt(LaneFrame frame, const DocAutoParam& p, uint32_t pos, int32_t loopLength, bool reversed = false) {
+	if (p.nodes.empty()) {
+		return add_saturating(clip_value(frame.baseline, p), -node_reference(frame.baseline, p));
+	}
+	return offsetAtPos(spanOf(p.nodes), pos, loopLength, reversed);
+}
+
+} // namespace
+
+int32_t getValueAtPos(LaneFrame frame, const DocAutoParam& p, uint32_t pos, int32_t loopLength, bool reversed) {
+	return getValueAtPos(LaneView::of(p, frame.baseline, frame.range), pos, loopLength, reversed);
+}
+
+int32_t getValueAtPos(LaneView lane, uint32_t pos, int32_t loopLength, bool reversed) {
+	if (lane.nodes.empty()) {
+		return lane.base;
+	}
+	return clamp_to(lane.range, add_saturating(lane.reference, offsetAtPos(lane.nodes, pos, loopLength, reversed)));
 }
 
 int32_t getDistanceToNextNode(const DocAutoParam& p, int32_t pos, int32_t loopLength, bool reversed) {
@@ -108,8 +131,7 @@ int32_t getDistanceToNextNode(const DocAutoParam& p, int32_t pos, int32_t loopLe
 
 	// firstAtOrAfter(pos + !reversed) - reversed: the node bounding `pos` in the playback direction.
 	const int32_t searchKey = pos + static_cast<int32_t>(!reversed);
-	auto it = std::lower_bound(nodes.begin(), nodes.end(), searchKey,
-	                           [](const ParamNode& n, int32_t key) { return n.pos < key; });
+	auto it = std::ranges::lower_bound(nodes, searchKey, {}, &RelativeParamNode::pos);
 	int32_t i = static_cast<int32_t>(it - nodes.begin()) - static_cast<int32_t>(reversed);
 	if (i == -1) {
 		i = size - 1; // wrap: before the first node, the previous node is the last (loop point)
@@ -118,7 +140,7 @@ int32_t getDistanceToNextNode(const DocAutoParam& p, int32_t pos, int32_t loopLe
 		i = 0; // wrap: past the last node, the next node is the first (loop point)
 	}
 
-	const ParamNode& node = nodes[i];
+	const RelativeParamNode& node = nodes[i];
 	int32_t distance = node.pos - pos;
 	if (reversed) {
 		distance = -distance;
@@ -132,8 +154,7 @@ int32_t getDistanceToNextNode(const DocAutoParam& p, int32_t pos, int32_t loopLe
 void insertTime(DocAutoParam& p, int32_t pos, int32_t lengthToInsert) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	auto& nodes = p.nodes;
-	auto it =
-	    std::lower_bound(nodes.begin(), nodes.end(), pos, [](const ParamNode& n, int32_t key) { return n.pos < key; });
+	auto it = std::ranges::lower_bound(nodes, pos, {}, &RelativeParamNode::pos);
 	for (; it != nodes.end(); ++it) {
 		it->pos += lengthToInsert;
 	}
@@ -165,8 +186,7 @@ void shiftHorizontally(DocAutoParam& p, int32_t amount, int32_t effectiveLength)
 		amount += effectiveLength;
 	}
 
-	auto cutoffIt = std::lower_bound(nodes.begin(), nodes.end(), cutoffPos,
-	                                 [](const ParamNode& n, int32_t key) { return n.pos < key; });
+	auto cutoffIt = std::ranges::lower_bound(nodes, cutoffPos, {}, &RelativeParamNode::pos);
 	const auto cutoffIndex = static_cast<int32_t>(cutoffIt - nodes.begin());
 
 	for (int32_t i = 0; i < cutoffIndex; i++) {
@@ -199,21 +219,8 @@ int32_t lshiftAndSaturateBy1(int32_t val) {
 	return val << 1;
 }
 
-// Saturating add matching AutoParam::shiftValues: clamp to the signed 32-bit range.
-int32_t addSaturating(int32_t value, int32_t offset) {
-	int64_t newValue = static_cast<int64_t>(value) + offset;
-	if (newValue >= static_cast<int64_t>(2147483648u)) {
-		return 2147483647;
-	}
-	if (newValue < static_cast<int64_t>(2147483648u) * -1) {
-		return -2147483647 - 1;
-	}
-	return static_cast<int32_t>(newValue);
-}
-
 int32_t firstAtOrAfter(const ParamNodeVector& nodes, int32_t key) {
-	auto it =
-	    std::lower_bound(nodes.begin(), nodes.end(), key, [](const ParamNode& n, int32_t k) { return n.pos < k; });
+	auto it = std::ranges::lower_bound(nodes, key, {}, &RelativeParamNode::pos);
 	return static_cast<int32_t>(it - nodes.begin());
 }
 
@@ -252,9 +259,11 @@ void tileRepeats(ParamNodeVector& nodes, int32_t wrapPoint, int32_t endPos) {
 
 void shiftValues(DocAutoParam& p, int32_t offset) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	set_base(p, addSaturating(p.current_value, offset));
-	for (ParamNode& node : p.nodes) {
-		node.value = addSaturating(node.value, offset);
+	p.clip_offset = add_saturating(p.clip_offset, offset);
+	if (p.absolute_nodes) {
+		for (RelativeParamNode& node : p.nodes) {
+			node.set_offset(add_saturating(node.offset(), offset));
+		}
 	}
 }
 
@@ -279,28 +288,21 @@ void generateRepeats(DocAutoParam& p, uint32_t oldLength, uint32_t newLength, bo
 	// A pingpong reverses direction at pos 0; if there's no node there, synthesise one carrying the value at 0
 	// so the seam sounds continuous (always place it).
 	if (nothingAtZero) {
-		const ParamNode& nodeBeforeWrap = nodes[nodes.size() - 1];
-		const ParamNode& nodeAfterWrap = nodes[0];
-		bool nodeAfterWrapIsInterpolated = nodeAfterWrap.interpolated;
+		const RelativeParamNode& nodeBeforeWrap = nodes[nodes.size() - 1];
+		const RelativeParamNode& nodeAfterWrap = nodes[0];
+		bool nodeAfterWrapIsInterpolated = nodeAfterWrap.interpolated();
 
-		int32_t valueAtZero;
-		if (nodeAfterWrapIsInterpolated) {
-			int64_t valueDistance =
-			    static_cast<int64_t>(nodeAfterWrap.value) - static_cast<int64_t>(nodeBeforeWrap.value);
-			int32_t ticksSinceLeftNode = static_cast<int32_t>(oldLength) - nodeBeforeWrap.pos;
-			int32_t ticksBetweenNodes = ticksSinceLeftNode + nodeAfterWrap.pos;
-			valueAtZero =
-			    static_cast<int32_t>(nodeBeforeWrap.value + (valueDistance * ticksSinceLeftNode / ticksBetweenNodes));
-		}
-		else {
-			valueAtZero = nodeBeforeWrap.value;
-		}
+		const int32_t ticks_since_left = static_cast<int32_t>(oldLength) - nodeBeforeWrap.pos;
+		const int64_t valueAtZero = nodeAfterWrapIsInterpolated
+		                                ? interpolate_offset(nodeBeforeWrap.offset(), nodeAfterWrap.offset(),
+		                                                     ticks_since_left, ticks_since_left + nodeAfterWrap.pos)
+		                                : nodeBeforeWrap.offset();
 
 		(void)nodes.insertAt(0); // invalidates the references above (no longer used)
-		ParamNode& zeroNode = nodes[0];
+		RelativeParamNode& zeroNode = nodes[0];
 		zeroNode.pos = 0;
-		zeroNode.value = valueAtZero;
-		zeroNode.interpolated = nodeAfterWrapIsInterpolated;
+		zeroNode.set_offset(valueAtZero);
+		zeroNode.set_interpolated(nodeAfterWrapIsInterpolated);
 
 		nothingAtZero = false;
 	}
@@ -328,7 +330,7 @@ void generateRepeats(DocAutoParam& p, uint32_t oldLength, uint32_t newLength, bo
 				}
 			}
 
-			const ParamNode& oldNode = nodes[iOld];
+			const RelativeParamNode& oldNode = nodes[iOld];
 			int32_t newPos = oldNode.pos;
 
 			if (r & 1) {
@@ -343,31 +345,31 @@ void generateRepeats(DocAutoParam& p, uint32_t oldLength, uint32_t newLength, bo
 				break; // stop part-way through the final (partial) repeat
 			}
 
-			int32_t newValue = oldNode.value;
-			bool newInterpolated = oldNode.interpolated;
+			int64_t newValue = oldNode.offset();
+			bool newInterpolated = oldNode.interpolated();
 
 			// If reversing, the node's characteristics change (value from its left neighbour, interp from its right).
 			if (r & 1) {
-				if (!oldNode.interpolated) {
+				if (!oldNode.interpolated()) {
 					int32_t iOldToLeft = iOld - 1;
 					if (iOldToLeft < 0) {
 						iOldToLeft += numNodesBefore;
 					}
-					newValue = nodes[iOldToLeft].value;
+					newValue = nodes[iOldToLeft].offset();
 				}
 
 				int32_t iOldToRight = iOld + 1;
 				if (iOldToRight >= numNodesBefore) {
 					iOldToRight = 0;
 				}
-				newInterpolated = nodes[iOldToRight].interpolated;
+				newInterpolated = nodes[iOldToRight].interpolated();
 			}
 
 			int32_t iNew = iNewWithinRepeat + numNodesBefore * r;
-			ParamNode& newNode = nodes[iNew];
+			RelativeParamNode& newNode = nodes[iNew];
 			newNode.pos = newPos;
-			newNode.value = newValue;
-			newNode.interpolated = newInterpolated;
+			newNode.set_offset(newValue);
+			newNode.set_interpolated(newInterpolated);
 
 			highestNodeIndex = iNew;
 		}
@@ -379,162 +381,158 @@ void generateRepeats(DocAutoParam& p, uint32_t oldLength, uint32_t newLength, bo
 	}
 }
 
-int32_t homogenizeRegion(DocAutoParam& p, int32_t startPos, int32_t length, int32_t startValue,
+namespace {
+
+constexpr int kLeft = 0;
+constexpr int kRight = 1;
+
+/// A region's edges on the loop, left and right, and the interpolation of the nodes put at them.
+struct RegionEdges {
+	std::array<int32_t, 2> positions{};
+	bool any_wrap{false}; ///< the region crosses the loop point, so its right edge is left of its left
+	bool interpolate_left{false};
+	bool interpolate_right{false};
+};
+
+/// @brief The edges of the region @p length long from @p start_pos in playback order, cut short at @p cut_pos, or
+/// nullopt when nothing of it is left before the cut.
+std::optional<RegionEdges> region_edges(int32_t start_pos, int32_t length, bool interpolate_left,
+                                        bool interpolate_right, int32_t effective_length, bool reversed,
+                                        bool recording_linearly, int32_t cut_pos) {
+	RegionEdges edges{.interpolate_left = interpolate_left, .interpolate_right = interpolate_right};
+	if (!reversed) {
+		edges.positions[kLeft] = start_pos;
+		if (length >= cut_pos - start_pos) { // the cut comes first: the region ends there, with no ramp out
+			if (cut_pos <= start_pos) {
+				return std::nullopt;
+			}
+			edges.interpolate_right = false;
+			edges.any_wrap = cut_pos >= effective_length;
+			edges.positions[kRight] = edges.any_wrap ? 0 : cut_pos; // no node right at the loop length
+			return edges;
+		}
+		edges.positions[kRight] = start_pos + length;
+		edges.any_wrap = edges.positions[kRight] >= effective_length;
+		if (edges.any_wrap) {
+			// Recording linearly the clip grows rather than loops, so the region stops at the loop length
+			edges.positions[kRight] = recording_linearly ? 0 : edges.positions[kRight] - effective_length;
+		}
+		return edges;
+	}
+	if (start_pos < cut_pos) {
+		return std::nullopt;
+	}
+	edges.positions[kRight] = start_pos;
+	edges.positions[kLeft] = start_pos - length;
+	if (edges.positions[kLeft] < cut_pos) { // the cut comes first
+		if (cut_pos >= start_pos) {
+			return std::nullopt;
+		}
+		edges.positions[kLeft] = cut_pos;
+		edges.interpolate_left = false;
+		return edges;
+	}
+	edges.any_wrap = edges.positions[kLeft] < 0;
+	if (edges.any_wrap) {
+		edges.positions[kLeft] += effective_length;
+	}
+	return edges;
+}
+
+/// The nodes at a region's edges: the index of the first at or after each, and whether one is right at it. Indexes,
+/// not pointers: an insert can move the nodes.
+struct EdgeNodes {
+	std::array<int32_t, 2> indexes{};
+	std::array<bool, 2> present{};
+};
+
+EdgeNodes edge_nodes(const ParamNodeVector& nodes, const RegionEdges& edges) {
+	EdgeNodes at;
+	for (int i = 0; i < 2; i++) {
+		at.indexes[i] = firstAtOrAfter(nodes, edges.positions[i]);
+		at.present[i] =
+		    at.indexes[i] < static_cast<int32_t>(nodes.size()) && nodes[at.indexes[i]].pos == edges.positions[i];
+	}
+	return at;
+}
+
+/// @brief Put a node at each of the region's edges, @p left_offset and @p right_offset, reusing redundant nodes
+/// inside it, and delete the rest of what is inside.
+/// @return The index of the left edge's node, or -1 when an insert found no room.
+int32_t place_region(ParamNodeVector& nodes, const RegionEdges& edges, EdgeNodes at, int64_t left_offset,
+                     int64_t right_offset) {
+	if (!at.present[kRight]) {
+		// A redundant node further left can be moved here; otherwise one is inserted
+		if (at.indexes[kRight] != 0 && (edges.any_wrap || at.indexes[kRight] > at.indexes[kLeft] + 1)) {
+			at.indexes[kRight]--;
+		}
+		else {
+			if (!nodes.insertAt(at.indexes[kRight])) {
+				return -1;
+			}
+			at.indexes[kLeft] += static_cast<int32_t>(edges.any_wrap);
+		}
+		nodes[at.indexes[kRight]].pos = edges.positions[kRight];
+	}
+	nodes[at.indexes[kRight]].set_offset(right_offset);
+	nodes[at.indexes[kRight]].set_interpolated(edges.interpolate_right);
+
+	if (!at.present[kLeft]) {
+		// A node further right is moved here; with none, one is inserted
+		if (at.indexes[kRight] == at.indexes[kLeft] || at.indexes[kLeft] >= static_cast<int32_t>(nodes.size())) {
+			if (!nodes.insertAt(at.indexes[kLeft])) {
+				return -1;
+			}
+			at.indexes[kRight] += static_cast<int32_t>(!edges.any_wrap);
+		}
+		nodes[at.indexes[kLeft]].pos = edges.positions[kLeft];
+	}
+	nodes[at.indexes[kLeft]].set_offset(left_offset);
+	nodes[at.indexes[kLeft]].set_interpolated(edges.interpolate_left);
+
+	// The nodes strictly inside the region: all of them, or with a wrap those before the loop point, then those after
+	const int32_t delete_from = at.indexes[kLeft] + 1;
+	const int32_t delete_to = edges.any_wrap ? static_cast<int32_t>(nodes.size()) : at.indexes[kRight];
+	if (delete_to > delete_from) {
+		nodes.erase(nodes.begin() + delete_from, nodes.begin() + delete_to);
+	}
+	if (edges.any_wrap && at.indexes[kRight] != 0) {
+		nodes.erase(nodes.begin(), nodes.begin() + at.indexes[kRight]);
+		at.indexes[kLeft] -= at.indexes[kRight];
+	}
+	return at.indexes[kLeft];
+}
+
+} // namespace
+
+int32_t homogenizeRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int32_t length, int32_t startValue,
                          bool interpolateLeftNode, bool interpolateRightNode, int32_t effectiveLength, bool reversed,
                          bool recordingLinearly, int32_t posAtWhichClipWillCut) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	auto& nodes = p.nodes;
-
-	constexpr int kLeft = 0;  // REGION_EDGE_LEFT
-	constexpr int kRight = 1; // REGION_EDGE_RIGHT
-
+	ParamNodeVector& nodes = p.nodes;
 	// Proceeding with any of these would produce out-of-order nodes, so bail with the error return. The engine
 	// wrapper (AutoParam::homogenizeRegion) freezes on them in alpha/beta builds.
 	if (length <= 0 || startPos < 0 || (!nodes.empty() && nodes[0].pos < 0)) {
 		return -1;
 	}
-
-	int32_t edgePositions[2];
-	bool anyWrap;
-
-	if (!reversed) { // Playing forwards
-		edgePositions[kLeft] = startPos;
-
-		// First, limit the length if we're coming up to a cut-point.
-		int32_t maxLength = posAtWhichClipWillCut - edgePositions[kLeft];
-		if (length >= maxLength) {
-			length = maxLength;
-			if (length <= 0) {
-				return -1;
-			}
-			interpolateRightNode = false;
-			edgePositions[kRight] = posAtWhichClipWillCut;
-			anyWrap = (edgePositions[kRight] >= effectiveLength);
-			if (anyWrap) {
-				edgePositions[kRight] = 0; // no node allowed right at the loop length point
-			}
-		}
-		// Otherwise there could be a loop-point: wrap the region end around (don't limit length).
-		else {
-			edgePositions[kRight] = edgePositions[kLeft] + length;
-			anyWrap = (edgePositions[kRight] >= effectiveLength);
-			if (anyWrap) {
-				// If linearly recording it's not really a loop (the Clip extends) — don't wrap past loopLength.
-				if (recordingLinearly) {
-					length = effectiveLength - edgePositions[kLeft];
-					edgePositions[kRight] = 0;
-				}
-				else {
-					edgePositions[kRight] -= effectiveLength;
-				}
-			}
-		}
+	const std::optional<RegionEdges> edges =
+	    region_edges(startPos, length, interpolateLeftNode, interpolateRightNode, effectiveLength, reversed,
+	                 recordingLinearly, posAtWhichClipWillCut);
+	if (!edges) {
+		return -1;
 	}
-	else { // Playing reversed
-		if (startPos < posAtWhichClipWillCut) {
-			return -1;
-		}
-		edgePositions[kRight] = startPos;
-		edgePositions[kLeft] = edgePositions[kRight] - length;
-
-		// First, limit the length if we're coming up to a cut-point.
-		if (edgePositions[kLeft] < posAtWhichClipWillCut) {
-			edgePositions[kLeft] = posAtWhichClipWillCut;
-			length = edgePositions[kRight] - edgePositions[kLeft];
-			if (edgePositions[kLeft] >= edgePositions[kRight]) {
-				return -1;
-			}
-			interpolateLeftNode = false;
-			anyWrap = false;
-		}
-		// Otherwise there could be a loop-point: wrap the region end around.
-		else {
-			anyWrap = (edgePositions[kLeft] < 0);
-			if (anyWrap) {
-				edgePositions[kLeft] += effectiveLength;
-			}
-		}
-	}
-
-	if (anyWrap) { // temporarily order the edges ascending for the dual search
-		std::swap(edgePositions[0], edgePositions[1]);
-	}
-
-	int32_t edgeIndexes[2];
-	edgeIndexes[0] = firstAtOrAfter(nodes, edgePositions[0]);
-	edgeIndexes[1] = firstAtOrAfter(nodes, edgePositions[1]); // == searchDual's second search from index[0]
-
-	if (anyWrap) { // swap edge positions and indexes back into LEFT/RIGHT order
-		std::swap(edgeIndexes[0], edgeIndexes[1]);
-		std::swap(edgePositions[0], edgePositions[1]);
-	}
-
-	// Which edges already have a node exactly at their position, captured up-front. Indices are kept rather than
-	// pointers: inserts below can reallocate the backing vector, so a pointer would dangle.
-	bool hasEdge[2] = {false, false};
-	for (int i = 0; i < 2; i++) {
-		if (edgeIndexes[i] < static_cast<int32_t>(nodes.size()) && nodes[edgeIndexes[i]].pos == edgePositions[i]) {
-			hasEdge[i] = true;
-		}
-	}
-
-	const int lateEdge = static_cast<int>(!reversed); // the region edge reached last in playback order
-	int32_t valueAtLateEdge;
-	// If reversed and the late-edge node isn't interpolated we'd need the further-left node's value, so fall
-	// through to the normal lookup.
-	if (hasEdge[lateEdge] && !(reversed && !nodes[edgeIndexes[lateEdge]].interpolated)) {
-		valueAtLateEdge = nodes[edgeIndexes[lateEdge]].value;
-	}
-	else {
-		valueAtLateEdge = getValueAtPos(p, static_cast<uint32_t>(edgePositions[lateEdge]), effectiveLength, reversed);
-	}
-
-	// Sort out the rightmost (region-end) node.
-	if (!hasEdge[kRight]) {
-		// If there's a redundant further-left node we can grab and repurpose...
-		if (edgeIndexes[kRight] && (anyWrap || edgeIndexes[kRight] > edgeIndexes[kLeft] + 1)) {
-			edgeIndexes[kRight]--;
-		}
-		// Otherwise, insert one.
-		else {
-			(void)nodes.insertAt(edgeIndexes[kRight]);
-			edgeIndexes[kLeft] += static_cast<int32_t>(anyWrap);
-		}
-		nodes[edgeIndexes[kRight]].pos = edgePositions[kRight];
-	}
-	nodes[edgeIndexes[kRight]].value = reversed ? startValue : valueAtLateEdge;
-	nodes[edgeIndexes[kRight]].interpolated = interpolateRightNode;
-
-	// And sort out the leftmost (region-start) node.
-	if (!hasEdge[kLeft]) {
-		// If there's a further-right node we can just update its pos (nothing to insert)...
-		if (edgeIndexes[kRight] != edgeIndexes[kLeft] && edgeIndexes[kLeft] < static_cast<int32_t>(nodes.size())) {
-			// Cool, we can just update the "pos" of that node (done below).
-		}
-		// Otherwise, insert one.
-		else {
-			(void)nodes.insertAt(edgeIndexes[kLeft]);
-			edgeIndexes[kRight] += static_cast<int32_t>(!anyWrap);
-		}
-		nodes[edgeIndexes[kLeft]].pos = edgePositions[kLeft];
-	}
-	nodes[edgeIndexes[kLeft]].value = reversed ? valueAtLateEdge : startValue;
-	nodes[edgeIndexes[kLeft]].interpolated = interpolateLeftNode;
-
-	// Delete the redundant nodes strictly inside the region (all of them if no wrap; the before-wrap bit if wrap).
-	int32_t indexToDeleteFrom = edgeIndexes[kLeft] + 1;
-	int32_t indexToDeleteTo = anyWrap ? static_cast<int32_t>(nodes.size()) : edgeIndexes[kRight];
-	if (indexToDeleteTo > indexToDeleteFrom) {
-		nodes.erase(nodes.begin() + indexToDeleteFrom, nodes.begin() + indexToDeleteTo);
-	}
-
-	// And the nodes after the wrap point, if the region wrapped.
-	if (anyWrap && edgeIndexes[kRight]) {
-		nodes.erase(nodes.begin(), nodes.begin() + edgeIndexes[kRight]);
-		edgeIndexes[kLeft] -= edgeIndexes[kRight];
-	}
-
-	return edgeIndexes[kLeft];
+	const EdgeNodes at = edge_nodes(nodes, *edges);
+	// Values as offsets from the lane's reference: the start value given, and the late edge's (the edge playback
+	// reaches last) read from this lane. Reversed, a step node at the late edge holds the value of the node before it,
+	// so the lane is read there.
+	const int late = static_cast<int>(!reversed);
+	const int64_t start_offset = add_saturating(startValue, -node_reference(frame.baseline, p));
+	const bool late_node_holds = at.present[late] && (!reversed || nodes[at.indexes[late]].interpolated());
+	const int64_t late_offset =
+	    late_node_holds ? nodes[at.indexes[late]].offset()
+	                    : offsetAt(frame, p, static_cast<uint32_t>(edges->positions[late]), effectiveLength, reversed);
+	return reversed ? place_region(nodes, *edges, at, late_offset, start_offset)
+	                : place_region(nodes, *edges, at, start_offset, late_offset);
 }
 
 void deleteTime(DocAutoParam& p, int32_t startPos, int32_t lengthToDelete, int32_t loopLength) {
@@ -548,22 +546,22 @@ void deleteTime(DocAutoParam& p, int32_t startPos, int32_t lengthToDelete, int32
 	int32_t numToDelete = end - start;
 	if (numToDelete > 0) {
 		bool shouldAddNodeAtPos0 = false;
-		int32_t oldValue = 0;
+		int64_t oldValue = 0;
 
 		// If we're chopping off the final node, we'll want a node at pos 0 (if none there) to hold its value.
 		if (end >= static_cast<int32_t>(nodes.size())) {
 			shouldAddNodeAtPos0 = nodes[0].pos != 0;
 			if (shouldAddNodeAtPos0) {
-				oldValue = getValueAtPos(p, 0, loopLength);
+				oldValue = offsetAtPos(spanOf(nodes), 0, loopLength, false);
 			}
 		}
 		// Otherwise, put a node at the cut-point (which becomes startPos) if the next node isn't already there —
 		// repurpose the first node we were going to delete.
 		else if (nodes[end].pos > endPos) {
-			ParamNode& cutNode = nodes[start];
-			cutNode.value = getValueAtPos(p, static_cast<uint32_t>(endPos), loopLength);
+			RelativeParamNode& cutNode = nodes[start];
+			cutNode.set_offset(offsetAtPos(spanOf(nodes), static_cast<uint32_t>(endPos), loopLength, false));
 			cutNode.pos = startPos;
-			cutNode.interpolated = false;
+			cutNode.set_interpolated(false);
 			numToDelete--; // that's one node we're keeping after all
 			start++;
 			// If numToDelete is now 0 the erase below is a no-op and shouldAddNodeAtPos0 is false, so falling
@@ -574,9 +572,9 @@ void deleteTime(DocAutoParam& p, int32_t startPos, int32_t lengthToDelete, int32
 
 		if (shouldAddNodeAtPos0) {
 			(void)nodes.insertAt(0);
-			nodes[0].value = oldValue;
+			nodes[0].set_offset(oldValue);
 			nodes[0].pos = 0;
-			nodes[0].interpolated = false;
+			nodes[0].set_interpolated(false);
 			start++; // we shifted everything along by inserting at index 0
 		}
 	}
@@ -631,7 +629,7 @@ void moveRegionHorizontally(DocAutoParam& p, int32_t pos, int32_t length, int32_
 			if (resultingIndexes[1] < static_cast<int32_t>(nodes.size())) {
 				int32_t indexBeforeWrap = static_cast<int32_t>(nodes.size()) - 1;
 				if (nodes[indexBeforeWrap].pos >= lengthBeforeLoop - 1) {
-					ParamNode tempNode = nodes[indexBeforeWrap];
+					RelativeParamNode tempNode = nodes[indexBeforeWrap];
 					nodes.erase(nodes.begin() + indexBeforeWrap);
 					(void)nodes.insertAt(0);
 					nodes[0] = tempNode;
@@ -652,7 +650,7 @@ void moveRegionHorizontally(DocAutoParam& p, int32_t pos, int32_t length, int32_
 			// If anything after the wrap sits at pos 0, wrap it around to the end.
 			if (resultingIndexes[0]) {
 				if (nodes[0].pos == 0) {
-					ParamNode tempNode = nodes[0];
+					RelativeParamNode tempNode = nodes[0];
 					int32_t rightMostIndex = static_cast<int32_t>(nodes.size()) - 1;
 					nodes.erase(nodes.begin());
 					(void)nodes.insertAt(rightMostIndex);
@@ -721,7 +719,7 @@ void moveRegionHorizontally(DocAutoParam& p, int32_t pos, int32_t length, int32_
 							nodes[lastNodeIndex] = nodes[resultingIndexes[0]]; // reuse the node already there
 						}
 						else {
-							ParamNode tempNode = nodes[resultingIndexes[0]];
+							RelativeParamNode tempNode = nodes[resultingIndexes[0]];
 							nodes.erase(nodes.begin());
 							(void)nodes.insertAt(lastNodeIndex);
 							nodes[lastNodeIndex] = tempNode;
@@ -740,7 +738,7 @@ void moveRegionHorizontally(DocAutoParam& p, int32_t pos, int32_t length, int32_
 	}
 }
 
-void deleteNodesWithinRegion(DocAutoParam& p, int32_t pos, int32_t length, int32_t effectiveLength) {
+void deleteNodesWithinRegion(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t length, int32_t effectiveLength) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	auto& nodes = p.nodes;
 	if (nodes.empty()) {
@@ -749,7 +747,7 @@ void deleteNodesWithinRegion(DocAutoParam& p, int32_t pos, int32_t length, int32
 
 	if (length >= effectiveLength) { // whole loop — clear all automation
 		nodes.clear();
-		set_base(p, 0);
+		set_base(p, frame.baseline, 0);
 		return;
 	}
 
@@ -775,16 +773,19 @@ void deleteNodesWithinRegion(DocAutoParam& p, int32_t pos, int32_t length, int32
 	}
 
 	if (nodes.empty()) {
-		set_base(p, 0); // MPE safety: zero the value when no automation remains
+		set_base(p, frame.baseline, 0); // MPE safety: zero the value when no automation remains
 	}
 }
 
-void transposeCCValuesToChannelPressure(DocAutoParam& p) {
+void transposeCCValuesToChannelPressure(LaneFrame frame, DocAutoParam& p) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
-	for (ParamNode& node : p.nodes) {
-		node.value = (node.value >> 1) + (1 << 30);
+	auto transpose = [](int64_t value) -> int64_t { return (clamp_to(kFullRange, value) >> 1) + (1 << 30); };
+	const int64_t oldReference = node_reference(frame.baseline, p);
+	set_clip_value(p, frame.baseline, transpose(clip_value(frame.baseline, p)));
+	const int64_t newReference = node_reference(frame.baseline, p);
+	for (RelativeParamNode& node : p.nodes) {
+		node.set_offset(add_saturating(transpose(add_saturating(oldReference, node.offset())), -newReference));
 	}
-	set_base(p, (p.current_value >> 1) + (1 << 30));
 }
 
 void flattenReverse(DocAutoParam& p, int32_t reverseDirectionWithLength) {
@@ -800,11 +801,11 @@ void flattenReverse(DocAutoParam& p, int32_t reverseDirectionWithLength) {
 	nodes.clear();
 	(void)nodes.insertAt(0, numNodes);
 
-	const ParamNode& rightmostNode = oldNodes[numNodes - 1];
-	int32_t oldNodeToLeftValue = rightmostNode.value;
+	const RelativeParamNode& rightmostNode = oldNodes[numNodes - 1];
+	int64_t oldNodeToLeftValue = rightmostNode.offset();
 
-	const ParamNode& leftmostNode = oldNodes[0];
-	bool anythingAtZero = !leftmostNode.pos;
+	const RelativeParamNode& leftmostNode = oldNodes[0];
+	bool anythingAtZero = leftmostNode.pos == 0;
 
 	for (int32_t iOld = 0; iOld < numNodes; iOld++) {
 		int32_t iNew = -iOld - static_cast<int32_t>(!anythingAtZero);
@@ -812,11 +813,11 @@ void flattenReverse(DocAutoParam& p, int32_t reverseDirectionWithLength) {
 			iNew += numNodes;
 		}
 
-		const ParamNode& oldNode = oldNodes[iOld];
-		ParamNode& newNode = nodes[iNew];
+		const RelativeParamNode& oldNode = oldNodes[iOld];
+		RelativeParamNode& newNode = nodes[iNew];
 
 		int32_t iOldToRight = (iOld + 1 == numNodes) ? 0 : iOld + 1;
-		const ParamNode& oldNodeToRight = oldNodes[iOldToRight];
+		const RelativeParamNode& oldNodeToRight = oldNodes[iOldToRight];
 
 		int32_t newPos = -oldNode.pos;
 		if (newPos < 0) {
@@ -824,10 +825,10 @@ void flattenReverse(DocAutoParam& p, int32_t reverseDirectionWithLength) {
 		}
 
 		newNode.pos = newPos;
-		newNode.value = oldNode.interpolated ? oldNode.value : oldNodeToLeftValue;
-		newNode.interpolated = oldNodeToRight.interpolated;
+		newNode.set_offset(oldNode.interpolated() ? oldNode.offset() : oldNodeToLeftValue);
+		newNode.set_interpolated(oldNodeToRight.interpolated());
 
-		oldNodeToLeftValue = oldNode.value;
+		oldNodeToLeftValue = oldNode.offset();
 	}
 	// oldNodes frees its deep copy on destruction.
 }
@@ -850,9 +851,9 @@ void trimToLength(DocAutoParam& p, int32_t newLength, int32_t loopLength) {
 	// under looping wraparound, where the now-deleted tail was contributing to that interpolation), we might
 	// need to add a new, non-interpolating node there — but only if there isn't already one right at pos 0.
 	bool needNewNodeAt0 = (nodes[0].pos != 0);
-	int32_t oldValueAt0 = 0;
+	int64_t oldValueAt0 = 0;
 	if (needNewNodeAt0) {
-		oldValueAt0 = getValueAtPos(p, 0, loopLength);
+		oldValueAt0 = offsetAtPos(spanOf(nodes), 0, loopLength, false);
 	}
 
 	int32_t newNumNodes = firstAtOrAfter(nodes, newLength);
@@ -865,8 +866,8 @@ void trimToLength(DocAutoParam& p, int32_t newLength, int32_t loopLength) {
 		if (needNewNodeAt0) {
 			(void)nodes.insertAt(0);
 			nodes[0].pos = 0;
-			nodes[0].value = oldValueAt0;
-			nodes[0].interpolated = false;
+			nodes[0].set_offset(oldValueAt0);
+			nodes[0].set_interpolated(false);
 		}
 	}
 	// Otherwise fewer than 2 nodes would remain — not meaningful automation, so drop it all.
@@ -875,16 +876,20 @@ void trimToLength(DocAutoParam& p, int32_t newLength, int32_t loopLength) {
 	}
 }
 
-void appendParam(DocAutoParam& dest, const DocAutoParam& src, int32_t oldLength, int32_t reverseThisRepeatWithLength,
-                 bool pingpongingGenerally) {
-	appendParam(dest, LaneView::of(src), oldLength, reverseThisRepeatWithLength, pingpongingGenerally);
+void appendParam(LaneFrame frame, DocAutoParam& dest, const DocAutoParam& src, int32_t oldLength,
+                 int32_t reverseThisRepeatWithLength, bool pingpongingGenerally) {
+	appendParam(frame, dest, LaneView::of(src, frame.baseline, frame.range), oldLength, reverseThisRepeatWithLength,
+	            pingpongingGenerally);
 }
 
-void appendParam(DocAutoParam& dest, LaneView src, int32_t oldLength, int32_t reverseThisRepeatWithLength,
-                 bool pingpongingGenerally) {
+void appendParam(LaneFrame frame, DocAutoParam& dest, LaneView src, int32_t oldLength,
+                 int32_t reverseThisRepeatWithLength, bool pingpongingGenerally) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	auto& destNodes = dest.nodes;
 	const auto& srcNodes = src.nodes;
+	// What turns a source offset into a dest one: the two references' difference.
+	const int64_t toDest = add_saturating(src.reference, -node_reference(frame.baseline, dest));
+	auto destOffset = [toDest](int64_t srcOffset) { return add_saturating(srcOffset, toDest); };
 
 	int32_t numToInsert = static_cast<int32_t>(srcNodes.size());
 	if (!numToInsert) {
@@ -893,33 +898,32 @@ void appendParam(DocAutoParam& dest, LaneView src, int32_t oldLength, int32_t re
 
 	// When recording session to arranger, dest may occasionally end up with nodes beyond the Clip's length.
 	// These need to be removed now.
-	const ParamNode& firstSrcNode = srcNodes[0];
+	const RelativeParamNode& firstSrcNode = srcNodes[0];
 	deleteNodesBeyond(destNodes, oldLength + firstSrcNode.pos);
 
-	const ParamNode& nodeAfterWrap = srcNodes[0];
+	const RelativeParamNode& nodeAfterWrap = srcNodes[0];
 	bool nothingAtZero = nodeAfterWrap.pos != 0;
 
 	// We may have to create a new node at pos 0 (of the new repeat) to represent the fact that a pingpong would
 	// suddenly occur in the middle of an interpolating bit between nodes. Hopefully the note at actual pos 0 got
 	// created back when generateRepeats got called initially for this, at the start of recording etc.
-	if (pingpongingGenerally && nothingAtZero && nodeAfterWrap.interpolated) {
+	if (pingpongingGenerally && nothingAtZero && nodeAfterWrap.interpolated()) {
 
 		// This block is a quick simple alternative to calling getValueAtPos(), which would also require timeline
 		// context and check for a bunch of unnecessary stuff.
-		const ParamNode& nodeBeforeWrap = srcNodes[numToInsert - 1];
-		int64_t valueDistance = static_cast<int64_t>(nodeAfterWrap.value) - static_cast<int64_t>(nodeBeforeWrap.value);
+		const RelativeParamNode& nodeBeforeWrap = srcNodes[numToInsert - 1];
 		int32_t ticksSinceLeftNode = oldLength - nodeBeforeWrap.pos;
 		int32_t ticksBetweenNodes = ticksSinceLeftNode + nodeAfterWrap.pos;
-		int32_t valueAtZero =
-		    static_cast<int32_t>(nodeBeforeWrap.value + (valueDistance * ticksSinceLeftNode / ticksBetweenNodes));
+		int64_t valueAtZero = destOffset(
+		    interpolate_offset(nodeBeforeWrap.offset(), nodeAfterWrap.offset(), ticksSinceLeftNode, ticksBetweenNodes));
 
 		int32_t newZeroNodeI = static_cast<int32_t>(destNodes.size());
 		(void)destNodes.insertAt(newZeroNodeI);
 
-		ParamNode& zeroNode = destNodes[newZeroNodeI];
+		RelativeParamNode& zeroNode = destNodes[newZeroNodeI];
 		zeroNode.pos = oldLength;
-		zeroNode.value = valueAtZero;
-		zeroNode.interpolated = true;
+		zeroNode.set_offset(valueAtZero);
+		zeroNode.set_interpolated(true);
 
 		// nothingAtZero is left as-is: unlike generateRepeats, the node just added lives in dest's array, not
 		// src's — it doesn't change how we read src below.
@@ -936,7 +940,7 @@ void appendParam(DocAutoParam& dest, LaneView src, int32_t oldLength, int32_t re
 				iOld += numToInsert;
 			}
 
-			const ParamNode& oldNode = srcNodes[iOld];
+			const RelativeParamNode& oldNode = srcNodes[iOld];
 			int32_t newPos = oldNode.pos;
 
 			newPos = -newPos;
@@ -946,42 +950,41 @@ void appendParam(DocAutoParam& dest, LaneView src, int32_t oldLength, int32_t re
 
 			newPos += oldLength;
 
-			int32_t newValue = oldNode.value;
-			bool newInterpolated = oldNode.interpolated;
+			int64_t newValue = oldNode.offset();
 
-			if (!oldNode.interpolated) {
+			if (!oldNode.interpolated()) {
 				int32_t iOldToLeft = iOld - 1;
 				if (iOldToLeft < 0) {
 					iOldToLeft += numToInsert;
 				}
-				const ParamNode& oldNodeToLeft = srcNodes[iOldToLeft];
-				newValue = oldNodeToLeft.value;
+				const RelativeParamNode& oldNodeToLeft = srcNodes[iOldToLeft];
+				newValue = oldNodeToLeft.offset();
 			}
 
 			int32_t iOldToRight = iOld + 1;
 			if (iOldToRight >= numToInsert) {
 				iOldToRight = 0;
 			}
-			const ParamNode& oldNodeToRight = srcNodes[iOldToRight];
-			newInterpolated = oldNodeToRight.interpolated;
+			const RelativeParamNode& oldNodeToRight = srcNodes[iOldToRight];
+			const bool newInterpolated = oldNodeToRight.interpolated();
 
 			int32_t iNew = iNewWithinRepeat + oldNumNodes;
-			ParamNode& newNode = destNodes[iNew];
+			RelativeParamNode& newNode = destNodes[iNew];
 
 			newNode.pos = newPos;
-			newNode.value = newValue;
-			newNode.interpolated = newInterpolated;
+			newNode.set_offset(destOffset(newValue));
+			newNode.set_interpolated(newInterpolated);
 		}
 	}
 
 	else {
 
 		for (int32_t i = 0; i < numToInsert; i++) {
-			const ParamNode& oldNode = srcNodes[i];
-			ParamNode& newNode = destNodes[oldNumNodes + i];
+			const RelativeParamNode& oldNode = srcNodes[i];
+			RelativeParamNode& newNode = destNodes[oldNumNodes + i];
 			newNode.pos = oldNode.pos + oldLength;
-			newNode.interpolated = oldNode.interpolated;
-			newNode.value = oldNode.value;
+			newNode.set_interpolated(oldNode.interpolated());
+			newNode.set_offset(destOffset(oldNode.offset()));
 		}
 	}
 }
@@ -994,7 +997,7 @@ void nudgeNonInterpolatingNodesAtPos(DocAutoParam& p, int32_t pos, int32_t offse
 	if (nodeI >= static_cast<int32_t>(nodes.size()) || nodes[nodeI].pos != pos) {
 		return; // no node exactly at pos
 	}
-	if (nodes[nodeI].interpolated) {
+	if (nodes[nodeI].interpolated()) {
 		return;
 	}
 
@@ -1003,7 +1006,7 @@ void nudgeNonInterpolatingNodesAtPos(DocAutoParam& p, int32_t pos, int32_t offse
 	// Shared handling for both wrap directions: the node at `eraseIndex`
 	// has wrapped past a loop edge to `destPos` and may collide with whatever already sits at `neighborIndex`.
 	auto wrapNode = [&nodes](int32_t eraseIndex, int32_t neighborIndex, int32_t destPos) {
-		int32_t ourValue = nodes[eraseIndex].value; // grab this before deleting stuff
+		int64_t ourValue = nodes[eraseIndex].offset(); // grab this before deleting stuff
 
 		nodes.erase(nodes.begin() + eraseIndex);
 
@@ -1014,8 +1017,8 @@ void nudgeNonInterpolatingNodesAtPos(DocAutoParam& p, int32_t pos, int32_t offse
 				nodes.clear();
 			}
 			else {
-				nodes[neighborIndex].value = ourValue;
-				nodes[neighborIndex].interpolated = false;
+				nodes[neighborIndex].set_offset(ourValue);
+				nodes[neighborIndex].set_interpolated(false);
 			}
 		}
 		// Otherwise, create a new node at the destination, at its sorted position: wrapping left lands it at the
@@ -1024,8 +1027,8 @@ void nudgeNonInterpolatingNodesAtPos(DocAutoParam& p, int32_t pos, int32_t offse
 			int32_t insertI = firstAtOrAfter(nodes, destPos);
 			(void)nodes.insertAt(insertI); // can't fail: we just erased one
 			nodes[insertI].pos = destPos;
-			nodes[insertI].value = ourValue;
-			nodes[insertI].interpolated = false;
+			nodes[insertI].set_offset(ourValue);
+			nodes[insertI].set_interpolated(false);
 		}
 	};
 
@@ -1061,8 +1064,8 @@ void nudgeNonInterpolatingNodesAtPos(DocAutoParam& p, int32_t pos, int32_t offse
 	}
 }
 
-std::optional<RegionWriteResult> setValueForRegion(DocAutoParam& p, uint32_t pos, uint32_t length, int32_t value,
-                                                   int32_t effectiveLength, bool interpolateLeftNode,
+std::optional<RegionWriteResult> setValueForRegion(LaneFrame frame, DocAutoParam& p, uint32_t pos, uint32_t length,
+                                                   int32_t value, int32_t effectiveLength, bool interpolateLeftNode,
                                                    bool interpolateRightNode, bool recordingLinearly, bool clockActive,
                                                    int32_t livePos, bool currentlyPlayingReversed) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
@@ -1076,41 +1079,42 @@ std::optional<RegionWriteResult> setValueForRegion(DocAutoParam& p, uint32_t pos
 	// Special case: the region covers the whole loop/Clip/TimelineCounter — collapse to a flat value.
 	if (length == static_cast<uint32_t>(effectiveLength)) {
 		nodes.clear();
-		set_base(p, value);
-		// automationChanged stays false on this path; current_value is set with no interp reset / UI notify.
-		return RegionWriteResult{false, RegionCurrentValueEffect::Set};
+		set_base(p, frame.baseline, value);
+		// automationChanged stays false on this path; base is set with no interp reset / UI notify.
+		return RegionWriteResult{.automationChanged = false, .currentValueEffect = RegionCurrentValueEffect::Set};
 	}
 
 	// Normal case: homogenize the region to a single flat/ramped segment.
-	int32_t firstI = homogenizeRegion(p, static_cast<int32_t>(pos), static_cast<int32_t>(length), value,
+	int32_t firstI = homogenizeRegion(frame, p, static_cast<int32_t>(pos), static_cast<int32_t>(length), value,
 	                                  interpolateLeftNode, interpolateRightNode, effectiveLength,
 	                                  /*reversed=*/false, recordingLinearly);
 	if (firstI == -1) { // invalid region (see homogenizeRegion)
 		return std::nullopt;
 	}
 
-	// If the transport isn't running right now, the edit takes effect on current_value immediately.
+	// If the transport isn't running right now, the edit takes effect on base immediately.
 	if (!clockActive) {
-		set_base(p, value);
-		return RegionWriteResult{true, RegionCurrentValueEffect::Set};
+		set_base(p, frame.baseline, value);
+		return RegionWriteResult{.automationChanged = true, .currentValueEffect = RegionCurrentValueEffect::Set};
 	}
 
 	// Otherwise, it only takes effect immediately if the playhead is inside the edited region right now — and on that
-	// branch the engine also resets the interpolation cursor; otherwise it leaves current_value alone and notifies
+	// branch the engine also resets the interpolation cursor; otherwise it leaves base alone and notifies
 	// the UI (both engine wiring, reported here so the seam can reproduce them).
 	int32_t mostRecentI = firstAtOrAfter(nodes, livePos + static_cast<int32_t>(!currentlyPlayingReversed)) - 1;
 	if (mostRecentI == -1) {
 		mostRecentI = static_cast<int32_t>(nodes.size()) - 1;
 	}
 	if (mostRecentI == firstI) {
-		set_base(p, value);
-		return RegionWriteResult{true, RegionCurrentValueEffect::SetAndResetInterp};
+		set_base(p, frame.baseline, value);
+		return RegionWriteResult{.automationChanged = true,
+		                         .currentValueEffect = RegionCurrentValueEffect::SetAndResetInterp};
 	}
 	return RegionWriteResult{true, RegionCurrentValueEffect::NotifyOnly};
 }
 
-void copyRegion(const DocAutoParam& p, int32_t startPos, int32_t endPos, int32_t loopLength, bool isPatchCable,
-                CopiedAutomation& out) {
+void copyRegion(LaneFrame frame, const DocAutoParam& p, int32_t startPos, int32_t endPos, int32_t loopLength,
+                bool isPatchCable, CopiedAutomation& out) {
 	const auto& nodes = p.nodes;
 
 	int32_t startI = firstAtOrAfter(nodes, startPos);
@@ -1136,7 +1140,7 @@ void copyRegion(const DocAutoParam& p, int32_t startPos, int32_t endPos, int32_t
 	if (insertingExtraNodeAtStart) {
 		ParamNode newNode;
 		newNode.pos = 0;
-		newNode.value = getValueAtPos(p, static_cast<uint32_t>(startPos), loopLength);
+		newNode.value = getValueAtPos(frame, p, static_cast<uint32_t>(startPos), loopLength);
 		newNode.interpolated = false;
 
 		if (isPatchCable) {
@@ -1148,8 +1152,10 @@ void copyRegion(const DocAutoParam& p, int32_t startPos, int32_t endPos, int32_t
 
 	// Fill in all the Nodes' details.
 	for (int32_t readingNodeI = startI; static_cast<int32_t>(out.nodes.size()) < numNodes; readingNodeI++) {
-		ParamNode newNode = nodes[readingNodeI];
-		newNode.pos -= startPos;
+		const RelativeParamNode& node = nodes[readingNodeI];
+		ParamNode newNode{.pos = node.pos - startPos,
+		                  .value = clamp_to(frame.range, node_value(frame.baseline, p, node)),
+		                  .interpolated = node.interpolated()};
 
 		if (isPatchCable) {
 			newNode.value = lshiftAndSaturateBy1(newNode.value);
@@ -1159,118 +1165,91 @@ void copyRegion(const DocAutoParam& p, int32_t startPos, int32_t endPos, int32_t
 	}
 }
 
-void pasteRegion(DocAutoParam& p, int32_t startPos, int32_t endPos, float scaleFactor, int32_t loopLength,
-                 bool isPatchCable, const CopiedAutomation& copied) {
+namespace {
+
+/// @brief Give @p lane a node at @p pos holding @p value, so what plays beside a paste stays as it was: an existing
+/// node there is reused, and a new one is interpolated as @p interpolated says, or with none given as the node it
+/// comes before (interpolated when it comes before none).
+void hold_value_at(LaneFrame frame, DocAutoParam& lane, int32_t pos, std::optional<bool> interpolated, int32_t value) {
+	const int32_t i = firstAtOrAfter(lane.nodes, pos);
+	RelativeParamNode* node = lane.nodes.tryGet(i);
+	if (node == nullptr || node->pos != pos) {
+		const bool new_interpolated = interpolated.value_or(node == nullptr || node->interpolated());
+		if (!lane.nodes.insertAt(i)) {
+			return; // no room: the paste goes ahead without the held value
+		}
+		node = &lane.nodes[i];
+		node->pos = pos;
+		node->set_interpolated(new_interpolated);
+	}
+	set_node_value(frame.baseline, lane, *node, value);
+}
+
+/// @brief Put @p copied's nodes into @p lane from @p start_pos, their positions scaled by @p scale, each that lands
+/// before @p end_pos and after the one before it.
+void paste_nodes(LaneFrame frame, DocAutoParam& lane, int32_t start_pos, int32_t end_pos, float scale,
+                 bool is_patch_cable, const CopiedAutomation& copied) {
+	int32_t min_pos = 0;
+	for (const ParamNode& source : copied.nodes) {
+		const int32_t pos = start_pos + static_cast<int32_t>(roundf(static_cast<float>(source.pos) * scale));
+		if (pos < min_pos || pos >= end_pos) {
+			continue; // rounding would overlap the node before, or it falls past the end
+		}
+		RelativeParamNode* node = lane.nodes.tryGet(lane.nodes.insertSorted(pos).value_or(-1));
+		if (node == nullptr) {
+			return;
+		}
+		set_node_value(frame.baseline, lane, *node, is_patch_cable ? source.value >> 1 : source.value);
+		node->set_interpolated(source.interpolated);
+		min_pos = pos + 1;
+	}
+}
+
+} // namespace
+
+void pasteRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int32_t endPos, float scaleFactor,
+                 int32_t loopLength, bool isPatchCable, const CopiedAutomation& copied) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	if (copied.nodes.empty()) {
 		return; // nothing to paste
 	}
+	ParamNodeVector& nodes = p.nodes;
+	const int32_t wrapped_end = endPos % loopLength;
+	const bool whole_loop = startPos == 0 && endPos >= loopLength;
 
-	auto& nodes = p.nodes;
+	// The values at the region's start and end, before it changes
+	const int32_t start_value = getValueAtPos(frame, p, static_cast<uint32_t>(startPos), loopLength);
+	const int32_t end_value = getValueAtPos(frame, p, static_cast<uint32_t>(wrapped_end), loopLength);
 
-	int32_t effectiveLength = loopLength;
-	int32_t wrappedEndPos = endPos % effectiveLength;
-	bool overwrittingEntireRegion = startPos == 0 && endPos >= effectiveLength;
-
-	// Save the current value at the start and end of the region we're pasting in to, before we start messing
-	// with it.
-	int32_t startValue = getValueAtPos(p, static_cast<uint32_t>(startPos), effectiveLength);
-	int32_t endValue = getValueAtPos(p, static_cast<uint32_t>(wrappedEndPos), effectiveLength);
-
-	// Clear out any nodes that already exist in the region we're pasting in to.
-	int32_t iDeleteBegin = firstAtOrAfter(nodes, startPos);
-	int32_t iDeleteEnd = firstAtOrAfter(nodes, endPos);
-	int32_t numToDelete = iDeleteEnd - iDeleteBegin;
-	if (numToDelete > 0) {
-		nodes.erase(nodes.begin() + iDeleteBegin, nodes.begin() + iDeleteBegin + numToDelete);
+	// Clear out the nodes already in the region
+	const int32_t delete_from = firstAtOrAfter(nodes, startPos);
+	const int32_t delete_to = firstAtOrAfter(nodes, endPos);
+	if (delete_to > delete_from) {
+		nodes.erase(nodes.begin() + delete_from, nodes.begin() + delete_to);
 	}
 
-	// Make sure that automation data before the paste region starts and after it ends aligns with what we're
-	// about to put there.
-	if (!overwrittingEntireRegion) {
-		// The copied parameter automation always has a node at t=0; if that doesn't match the existing content
-		// we need to insert a node right before it to preserve the automation before the paste.
-		if (startValue != copied.nodes[0].value) {
-			int32_t ticksBeforeStart = 1;
-			int32_t resetPos = (ticksBeforeStart > startPos) ? (effectiveLength + startPos) - ticksBeforeStart
-			                                                 : (startPos - ticksBeforeStart);
-			int32_t resetI = firstAtOrAfter(nodes, resetPos);
-			ParamNode* resetNode = nodes.tryGet(resetI);
-
-			if (resetNode == nullptr || resetNode->pos != resetPos) {
-				bool previousNodeInterpolated = resetNode != nullptr ? resetNode->interpolated : true;
-				(void)nodes.insertAt(resetI);
-
-				resetNode = &nodes[resetI];
-				resetNode->pos = resetPos;
-				resetNode->interpolated = previousNodeInterpolated;
-			}
-
-			resetNode->value = startValue;
+	// What plays before and after the region stays as it was. The copy always has a node at 0: one tick before the
+	// region holds the start value when they differ, and the end of it (one past, when the copy's last node lands
+	// right there) holds the end value.
+	if (!whole_loop) {
+		if (start_value != copied.nodes[0].value) {
+			const int32_t before = startPos > 0 ? startPos - 1 : loopLength + startPos - 1;
+			hold_value_at(frame, p, before, std::nullopt, start_value);
 		}
-
-		// If the final node does not match the value at the end position, we need to insert a node.
-		const ParamNode& finalNode = copied.nodes.back();
-		if (endValue != finalNode.value) {
-			int32_t resetPos = 0;
-			// The copied automation has a node that will overlap, need to insert 1-past-the-end.
-			if (finalNode.pos == endPos - startPos) {
-				// wrappedEndPos+1 is always within the sequence length since a sequence length of 0 or 1 is
-				// probably super broken in other places.
-				resetPos = wrappedEndPos + 1;
-			}
-			else {
-				resetPos = wrappedEndPos;
-			}
-
-			int32_t resetI = firstAtOrAfter(nodes, resetPos);
-			ParamNode* resetNode = nodes.tryGet(resetI);
-
-			if (!resetNode || resetNode->pos != resetPos) {
-				(void)nodes.insertAt(resetI);
-
-				resetNode = &nodes[resetI];
-				resetNode->pos = resetPos;
-				resetNode->interpolated = finalNode.interpolated;
-			}
-
-			resetNode->value = endValue;
+		const ParamNode& last = copied.nodes.back();
+		if (end_value != last.value) {
+			// wrapped_end + 1 stays inside the loop: a loop of 0 or 1 ticks breaks far more than this
+			const int32_t after = last.pos == endPos - startPos ? wrapped_end + 1 : wrapped_end;
+			hold_value_at(frame, p, after, last.interpolated, end_value);
 		}
 	}
 
-	// Ok now paste the stuff.
-	int32_t minPos = 0;
-	int32_t maxPos = std::min(endPos, effectiveLength);
-
-	for (const ParamNode& nodeSource : copied.nodes) {
-		int32_t newPos = startPos + static_cast<int32_t>(roundf(static_cast<float>(nodeSource.pos) * scaleFactor));
-
-		// Make sure that with dividing and rounding, we're not overlapping the previous node - or past the end
-		// of the screen / Clip.
-		if (newPos < minPos || newPos >= maxPos) {
-			continue;
-		}
-
-		int32_t nodeDestI = nodes.insertSorted(newPos).value_or(-1);
-		ParamNode* nodeDest = nodes.tryGet(nodeDestI);
-		if (!nodeDest) {
-			return;
-		}
-
-		nodeDest->value = nodeSource.value;
-		nodeDest->interpolated = nodeSource.interpolated;
-
-		if (isPatchCable) {
-			nodeDest->value >>= 1;
-		}
-
-		minPos = newPos + 1;
-	}
-
+	paste_nodes(frame, p, startPos, std::min(endPos, loopLength), scaleFactor, isPatchCable, copied);
 	nodes.testSequentiality("E440");
 }
 
-void stealNodes(DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength, StolenNodes* outStolen) {
+void stealNodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
+                StolenNodes* outStolen) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	auto& nodes = p.nodes;
 
@@ -1302,8 +1281,10 @@ void stealNodes(DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loop
 			for (;;) {
 				while (sourceI < stopAtI) {
 					ParamNode& dest = (*outStolen)[destI];
-					dest = nodes[sourceI];
-					dest.pos -= pos;
+					const RelativeParamNode& source = nodes[sourceI];
+					dest = {.pos = source.pos - pos,
+					        .value = clamp_to(frame.range, node_value(frame.baseline, p, source)),
+					        .interpolated = source.interpolated()};
 					if (dest.pos < 0) {
 						dest.pos += loopLength;
 					}
@@ -1330,11 +1311,11 @@ void stealNodes(DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loop
 	}
 }
 
-void insertStolenNodes(DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
+void insertStolenNodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLength, int32_t loopLength,
                        const StolenNodes& stolenNodes) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	// First, clear the destination area (an un-recorded steal).
-	stealNodes(p, pos, regionLength, loopLength);
+	stealNodes(frame, p, pos, regionLength, loopLength);
 
 	auto& nodes = p.nodes;
 	// This is really inefficient.
@@ -1351,124 +1332,115 @@ void insertStolenNodes(DocAutoParam& p, int32_t pos, int32_t regionLength, int32
 		if (destI == -1) {
 			break;
 		}
-		nodes[destI] = stolenNode;
 		nodes[destI].pos = destPos;
+		nodes[destI].set_interpolated(stolenNode.interpolated);
+		set_node_value(frame.baseline, p, nodes[destI], stolenNode.value);
 	}
 }
 
-bool makeInterpolationGoodAgain(DocAutoParam& p, int32_t clipLength, int32_t quantizationRShift) {
+namespace {
+
+/// A ramp between two interpolated nodes, in the small (quantized) values a CC steps through.
+struct SmallRamp {
+	int32_t from_pos;
+	int32_t distance;   ///< ticks from the node before to the node
+	int32_t from_small; ///< the node before's small value
+	int32_t change;     ///< the node's small value less the node before's
+};
+
+/// @brief A small value as a lane value: shifted back up, a CC's top step (64) clamped to fit.
+int32_t big_value(int32_t small, int32_t quantization_shift) {
+	return small == (1 << (31 - quantization_shift)) ? std::numeric_limits<int32_t>::max()
+	                                                 : small << quantization_shift;
+}
+
+/// @brief Put a node at each step of @p ramp: one per tick when it is steep, else one per small value.
+/// @return How many of them went in at or before index @p i (so the caller's index moves past them), or nullopt when
+/// out of memory.
+std::optional<int32_t> insert_steps(LaneFrame frame, DocAutoParam& lane, int32_t i, const SmallRamp& ramp,
+                                    int32_t clip_length, int32_t quantization_shift) {
+	const int32_t magnitude = std::abs(ramp.change);
+	const int32_t direction = ramp.change < 0 ? -1 : 1;
+	const bool steep = ramp.distance < magnitude;
+	const int32_t steps = steep ? ramp.distance : magnitude;
+	int32_t moved = 0;
+	for (int32_t j = 1; j < steps; j++) {
+		int32_t pos = steep
+		                  ? ramp.from_pos + j
+		                  : ramp.from_pos + static_cast<int32_t>(static_cast<uint64_t>(ramp.distance) * j / magnitude);
+		const int32_t small =
+		    steep ? ramp.from_small + ramp.change * j / ramp.distance : ramp.from_small + j * direction;
+		if (pos >= clip_length) {
+			pos -= clip_length;
+		}
+		const auto inserted = lane.nodes.insertSorted(pos);
+		if (!inserted) {
+			return std::nullopt;
+		}
+		if (*inserted <= i + moved) {
+			moved++;
+		}
+		RelativeParamNode& node = lane.nodes[*inserted];
+		node.set_interpolated(true);
+		set_node_value(frame.baseline, lane, node, big_value(small, quantization_shift));
+	}
+	return moved;
+}
+
+} // namespace
+
+bool makeInterpolationGoodAgain(LaneFrame frame, DocAutoParam& p, int32_t clipLength, int32_t quantizationRShift) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	auto& nodes = p.nodes;
-
 	if (nodes.size() <= 1) {
 		return true;
 	}
-
-	int32_t stopAtElement = static_cast<int32_t>(nodes.size());
-
-	for (int32_t i = 0; i < stopAtElement; i++) {
-		// Read into locals before any insertion below (which can reallocate/shift the backing store).
-		if (!nodes[i].interpolated) {
+	auto stop_at = static_cast<int32_t>(nodes.size());
+	for (int32_t i = 0; i < stop_at; i++) {
+		if (!nodes[i].interpolated()) {
 			continue;
 		}
-		int32_t thisPos = nodes[i].pos;
-		int32_t thisValue = nodes[i].value;
-
-		int32_t prevI = i - 1;
-		if (prevI == -1) {
-			prevI = static_cast<int32_t>(nodes.size()) - 1;
-		}
-		int32_t prevValue = nodes[prevI].value;
-		int32_t prevPos = nodes[prevI].pos;
-
-		// This function deals with "small" values, which for CCs will be between -64 and 64. Yup, they're
-		// bidirectional.
-		int32_t thisSmallValue = rshiftRoundSigned(thisValue >> 1, quantizationRShift - 1);
-		int32_t lastSmallValue = rshiftRoundSigned(prevValue >> 1, quantizationRShift - 1);
-
-		int32_t smallValueChange = thisSmallValue - lastSmallValue;
-
-		int32_t absoluteSmallValueChange = smallValueChange;
-		int32_t gradientDirection = 1;
-		if (absoluteSmallValueChange < 0) {
-			absoluteSmallValueChange = -absoluteSmallValueChange;
-			gradientDirection = -1;
-		}
-		if (absoluteSmallValueChange < 2) {
-			continue;
-		}
-
-		int32_t prevNodePos = prevPos;
-		int32_t distance = thisPos - prevNodePos;
+		const int32_t prev = i == 0 ? static_cast<int32_t>(nodes.size()) - 1 : i - 1;
+		// The ramp in "small" values: for a CC between -64 and 64 (they're bidirectional)
+		const int32_t this_value = clamp_to(frame.range, node_value(frame.baseline, p, nodes[i]));
+		const int32_t prev_value = clamp_to(frame.range, node_value(frame.baseline, p, nodes[prev]));
+		const int32_t this_small = rshiftRoundSigned(this_value >> 1, quantizationRShift - 1);
+		const int32_t prev_small = rshiftRoundSigned(prev_value >> 1, quantizationRShift - 1);
+		int32_t distance = nodes[i].pos - nodes[prev].pos;
 		if (distance < 0) {
 			distance += clipLength;
 		}
-
-		if (distance < 2) {
+		if (std::abs(this_small - prev_small) < 2 || distance < 2) {
 			continue;
 		}
-
-		bool isSteep = (distance < absoluteSmallValueChange);
-		int32_t maxJ = isSteep ? distance : absoluteSmallValueChange;
-		for (int32_t j = 1; j < maxJ; j++) {
-			int32_t thisNewPos;
-			int32_t newSmallValue;
-
-			if (isSteep) {
-				thisNewPos = prevNodePos + j;
-				newSmallValue = lastSmallValue + smallValueChange * j / distance;
-			}
-			else {
-				thisNewPos =
-				    prevNodePos + static_cast<int32_t>(static_cast<uint64_t>(distance) * j / absoluteSmallValueChange);
-				newSmallValue = lastSmallValue + j * gradientDirection;
-			}
-
-			if (thisNewPos >= clipLength) {
-				thisNewPos -= clipLength;
-			}
-
-			auto inserted = nodes.insertSorted(thisNewPos);
-			if (!inserted.has_value()) {
-				return false; // out of RAM
-			}
-			int32_t newNodeI = *inserted;
-			if (newNodeI <= i) {
-				i++;
-				stopAtElement++;
-			}
-			ParamNode& newNode = nodes[newNodeI];
-			newNode.interpolated = true;
-
-			int32_t newBigValue;
-			if (newSmallValue == (1 << (31 - quantizationRShift))) {
-				newBigValue = 2147483647; // clamp: a CC value as high as 64 must fit a 32-bit signed int when <<'d.
-			}
-			else {
-				newBigValue = newSmallValue << quantizationRShift;
-			}
-			newNode.value = newBigValue;
+		const SmallRamp ramp{.from_pos = nodes[prev].pos,
+		                     .distance = distance,
+		                     .from_small = prev_small,
+		                     .change = this_small - prev_small};
+		const std::optional<int32_t> moved = insert_steps(frame, p, i, ramp, clipLength, quantizationRShift);
+		if (!moved) {
+			return false; // out of RAM
 		}
+		i += *moved;
+		stop_at += *moved;
 	}
-
 	nodes.testSequentiality("E414");
-
 	return true;
 }
 
-int32_t recordLiveValue(DocAutoParam& p, int32_t livePos, int32_t value, int32_t ticksToClear, bool doMPEMode,
-                        bool interpolateLeft, int32_t effectiveLength, bool reversed, bool recordingLinearly,
-                        int32_t posAtWhichPlaybackWillCut) {
+int32_t recordLiveValue(LaneFrame frame, DocAutoParam& p, int32_t livePos, int32_t value, int32_t ticksToClear,
+                        bool doMPEMode, bool interpolateLeft, int32_t effectiveLength, bool reversed,
+                        bool recordingLinearly, int32_t posAtWhichPlaybackWillCut) {
 	EditGuard guard{ModelEdit::NODE_KERNEL};
 	int32_t leftI;
 
 	// Special case: recording MPE linearly, or a zero-length region — insert one node.
 	if (doMPEMode || ticksToClear == 0) {
-		leftI = setNodeAtPos(p, livePos, value, interpolateLeft);
+		leftI = setNodeAtPos(frame, p, livePos, value, interpolateLeft);
 	}
 	// Normal case: homogenize (collapse) the region ahead of livePos to `value`.
 	else {
-		leftI = homogenizeRegion(p, livePos, ticksToClear, value, interpolateLeft, /*interpolateRightNode=*/true,
+		leftI = homogenizeRegion(frame, p, livePos, ticksToClear, value, interpolateLeft, /*interpolateRightNode=*/true,
 		                         effectiveLength, reversed, recordingLinearly, posAtWhichPlaybackWillCut);
 		if (leftI == -1) {
 			return -1;
@@ -1484,11 +1456,11 @@ int32_t recordLiveValue(DocAutoParam& p, int32_t livePos, int32_t value, int32_t
 			if (iFurtherRight >= size) {
 				iFurtherRight -= size;
 			}
-			nodes[iFurtherRight].interpolated = true; // Imperfect, but sorta have to.
+			nodes[iFurtherRight].set_interpolated(true); // Imperfect, but sorta have to.
 		}
 	}
 
-	set_base(p, value);
+	set_base(p, frame.baseline, value);
 	return leftI;
 }
 

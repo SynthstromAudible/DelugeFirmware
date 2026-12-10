@@ -507,7 +507,7 @@ std::optional<int32_t> recorded_velocity_cable(::Song& song, deluge::project::Ow
 	                                          .id = deluge::bridge::cable_depth(PatchSource::Velocity, volume),
 	                                          .clip_id = clip};
 	const deluge::project::DocAutoParam* doc = song.project.resolveParam(cable);
-	return doc != nullptr ? std::optional<int32_t>{doc->current_value} : std::nullopt;
+	return doc != nullptr ? std::optional<int32_t>{base_value(0, *doc)} : std::nullopt;
 }
 
 /// @brief Row @p path of @p group on @p owner, as text; empty where there is none.

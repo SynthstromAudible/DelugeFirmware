@@ -47,6 +47,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "storage/storage_manager.h"
+#include "support/lane_values.h"
 #include "support/record_state.h"
 
 #include <algorithm>
@@ -622,7 +623,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 			}
 			return true;
 		};
-		// Each unautomated cable's store current_value must equal what plays — the
+		// Each unautomated cable's store base must equal what plays — the
 		// read sources the persisted scalar from the store (docForParam), and what plays derives from it.
 		auto cableScalarOk = [](ParamManagerForTimeline& pm) {
 			PatchCableSet* pcs = pm.getPatchCableSet();
@@ -630,13 +631,13 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				const int32_t key =
 				    PatchCableSet::getParamId(pcs->patchCables[c].destination, pcs->patchCables[c].from);
 				const deluge::project::DocAutoParam* lane = pcs->docForParam(c);
-				if (lane->nodes.empty() && lane->current_value != deluge::players::shownValue(*pcs, key)) {
+				if (lane->nodes.empty() && base_value(0, *lane) != deluge::players::shownValue(*pcs, key)) {
 					return false;
 				}
 			}
 			return true;
 		};
-		// The DOM-first read makes the store's current_value authoritative — it must
+		// The DOM-first read makes the store's base authoritative — it must
 		// equal what plays for every unautomated param. On a no-id song (e.g. Sampling for audio) the post-load
 		// engine-seed is skipped, so the store scalar comes ONLY from the read, isolating read-authority; on
 		// id songs it also guards the store<->engine consistency the seed/relocate must preserve.
@@ -649,7 +650,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				// The scalar is what plays where the lane has no nodes (a bound set's player's, else the model's); an
 				// automated lane plays its nodes at the clip's position instead
 				if (lane == nullptr
-				    || (lane->nodes.empty() && lane->current_value != deluge::players::shownValue(*s, p))) {
+				    || (lane->nodes.empty() && base_value(0, *lane) != deluge::players::shownValue(*s, p))) {
 					return false;
 				}
 			}
@@ -810,7 +811,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 		auto setScalarOk = [](ParamManagerForTimeline& pm) {
 			auto ok = [](ParamSet* s) {
 				for (int32_t p = 0; p < s->getNumParams(); p++) {
-					if (s->docForParam(p)->current_value != deluge::players::shownValue(*s, p)) {
+					if (base_value(0, *s->docForParam(p)) != deluge::players::shownValue(*s, p)) {
 						return false;
 					}
 				}
@@ -821,7 +822,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 		auto cableScalarOk = [](ParamManagerForTimeline& pm) {
 			PatchCableSet* pcs = pm.getPatchCableSet();
 			for (int32_t c = 0; c < pcs->numPatchCables; c++) {
-				if (pcs->docForParam(c)->current_value
+				if (base_value(0, *pcs->docForParam(c))
 				    != deluge::players::shownValue(
 				        *pcs, PatchCableSet::getParamId(pcs->patchCables[c].destination, pcs->patchCables[c].from))) {
 					return false;
@@ -875,9 +876,9 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 		return 3;
 	}
 	// DOM-first edits on the store: a scalar value + an automation lane (two nodes).
-	store.params[pVal].current_value = kSentinel;
-	deluge::project::setNodeAtPos(store.params[pAuto], 0, 111, true);
-	deluge::project::setNodeAtPos(store.params[pAuto], 48, -222, false);
+	set_base(store.params[pVal], 0, kSentinel);
+	deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, store.params[pAuto], 0, 111, true);
+	deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, store.params[pAuto], 48, -222, false);
 	// Reproject the store into the engine (+ refresh automation summary flags) so save serializes the edits.
 	deluge::bridge::fromDocParamManager(song->project.master_params, song->paramManager);
 
@@ -1429,9 +1430,8 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 		auto scanCableForMark = [](Clip* clip) -> bool {
 			PatchCableSet* pcs = clip->paramManager.getPatchCableSet();
 			for (int32_t c = 0; pcs != nullptr && c < pcs->numPatchCables; c++) {
-				const auto& nodes = pcs->docForParam(c)->nodes;
-				for (int32_t n = 0; n < std::ssize(nodes); n++) {
-					if (nodes[n].pos == kMarkPos && nodes[n].value == kMarkVal) {
+				for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(*pcs->docForParam(c))) {
+					if (node.pos == kMarkPos && node.value == kMarkVal) {
 						return true;
 					}
 				}
@@ -1441,9 +1441,8 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 		auto scanMidiForMark = [](Clip* clip) -> bool {
 			MIDIParamCollection* midi = clip->paramManager.getMIDIParamCollection();
 			for (int32_t i = 0; midi != nullptr && i < std::ssize(midi->params); i++) {
-				const auto& nodes = midi->docForParam(i)->nodes;
-				for (int32_t n = 0; n < std::ssize(nodes); n++) {
-					if (nodes[n].pos == kMarkPos && nodes[n].value == kMarkVal) {
+				for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(*midi->docForParam(i))) {
+					if (node.pos == kMarkPos && node.value == kMarkVal) {
 						return true;
 					}
 				}
@@ -1462,7 +1461,8 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				if (!plantedCable && clip->output->type == OutputType::SYNTH) {
 					PatchCableSet* pcs = clip->paramManager.getPatchCableSet();
 					if (pcs != nullptr && pcs->numPatchCables > 0 && pcs->depthsRelocated()) {
-						deluge::project::setNodeAtPos(*pcs->docForParam(0), kMarkPos, kMarkVal, false);
+						deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *pcs->docForParam(0), kMarkPos,
+						                              kMarkVal, false);
 						cableClipId = clip->id();
 						plantedCable = true;
 					}
@@ -1471,7 +1471,8 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				    && clip->paramManager.containsAnyParamCollectionsIncludingExpression()) {
 					MIDIParamCollection* midi = clip->paramManager.getMIDIParamCollection();
 					if (midi != nullptr && !midi->params.empty() && midi->domMidi() != nullptr) {
-						deluge::project::setNodeAtPos(*midi->docForParam(0), kMarkPos, kMarkVal, false);
+						deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *midi->docForParam(0), kMarkPos,
+						                              kMarkVal, false);
 						midiClipId = clip->id();
 						plantedMidi = true;
 					}
@@ -1543,7 +1544,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				if (midi == nullptr || midi->params.empty() || midi->domMidi() == nullptr) {
 					continue;
 				}
-				deluge::project::setNodeAtPos(*midi->docForParam(0), 21, 0x0B0B0B, false);
+				deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *midi->docForParam(0), 21, 0x0B0B0B, false);
 				if (midi->docForParam(0)->nodes.size() == 0) {
 					std::fprintf(io.err, "S6-fix ops: planted node missing (setup error)\n");
 					return 3;
@@ -1567,11 +1568,12 @@ opsChecked:;
 		return 3;
 	}
 	deluge::project::DocParamSet& rstore = *unpatchedStore(reloaded->project.master_params);
-	int32_t storeVal = rstore.params[pVal].current_value;
+	int32_t storeVal = base_value(0, rstore.params[pVal]);
 	int32_t engineVal = deluge::players::shownValue(*reloaded->paramManager.getUnpatchedParamSet(), pVal);
 
-	const auto& storeNodes = rstore.params[pAuto].nodes;
-	const auto& engNodes = reloaded->paramManager.getUnpatchedParamSet()->docForParam(pAuto)->nodes;
+	const std::vector<deluge::project::ParamNode> storeNodes = deluge::test::resolved_nodes(rstore.params[pAuto]);
+	const std::vector<deluge::project::ParamNode> engNodes =
+	    deluge::test::resolved_nodes(*reloaded->paramManager.getUnpatchedParamSet()->docForParam(pAuto));
 
 	bool valOk = (storeVal == kSentinel) && (engineVal == kSentinel);
 	bool autoStoreOk = storeNodes.size() == 2 && storeNodes[0].pos == 0 && storeNodes[0].value == 111

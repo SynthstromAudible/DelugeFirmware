@@ -2430,7 +2430,7 @@ void Sound::readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* pa
                                int32_t readAutomationUpToPos) {
 	// Read the sound param block DOM-first into both the patched and unpatched DOM stores (initParams wrote each
 	// default straight into them via docForParam), then set the automated bits from it: the DOM holds
-	// the authoritative current_value, not just the nodes. <patchCables> is the Deluge
+	// the authoritative base, not just the nodes. <patchCables> is the Deluge
 	// instrument's to decode (older formats included); the bridge fills the cable set from it.
 	UnpatchedParamSet* unpatched = paramManager->getUnpatchedParamSet();
 	PatchedParamSet* patched = paramManager->getPatchedParamSet();

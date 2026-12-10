@@ -57,8 +57,8 @@ void applyRecordEvents(::Song& song);
 class AutoParamState {
 public:
 	ParamNodeVector nodes{};
-	int32_t value{}; ///< the played value
-	int32_t base{};  ///< the lane's base (DocAutoParam::current_value)
+	int32_t value{};       ///< the played value
+	int64_t clip_offset{}; ///< the lane's offset from its owner's baseline (DocAutoParam::clip_offset)
 };
 
 struct StolenParamNodes;
@@ -76,7 +76,7 @@ public:
 	                                          bool mayDeleteNodesInLinearRun = true, bool isMPE = false);
 	/// @brief Model-first projection half of the scalar poke.
 	///
-	/// The persistent store `current_value` has already been written (ParamSnapshot::applyPatch); this tells the player
+	/// The persistent store `base` has already been written (ParamSnapshot::applyPatch); this tells the player
 	/// and the interface, reproducing setCurrentValueInResponseToUserInput's non-recording scalar tail (the playing
 	/// latch, the value posted to the player, notify) with the value taken from the store.
 	///
@@ -86,7 +86,7 @@ public:
 	void projectScalarFromStore(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool isPlaying);
 	/// @brief Model-first projection half of the region poke, for every clock state.
 	///
-	/// The store (nodes and current_value) has already been written (ParamSnapshot::applyPatch's region kernel); this
+	/// The store (nodes and base) has already been written (ParamSnapshot::applyPatch's region kernel); this
 	/// reproduces setValueForRegion's post-mutation tail: the value posted to the player (clock active, playhead in
 	/// region) or the interface told (clock active, playhead outside), then notify. The branch is the one
 	/// `result.currentValueEffect` names; the kernel decides it and this tail replays it.
@@ -176,7 +176,9 @@ public:
 	void setCurrentValueWithNoReversionOrRecording(ModelStackWithAutoParam const* modelStack, int32_t value);
 
 	/// @brief Write @p lane's base (the model's value): edits, file reads, setup defaults.
-	void setBase(deluge::project::DocAutoParam& lane, int32_t value) { deluge::project::set_base(lane, value); }
+	void setBase(deluge::project::DocAutoParam& lane, int32_t value) {
+		deluge::project::set_base(lane, deluge::project::kPendingBaseline, value);
+	}
 
 	inline bool isAutomated(const deluge::project::DocAutoParam& doc) { return std::ssize(doc.nodes) != 0; }
 	inline bool isAutomated(deluge::project::LaneView lane) { return !lane.empty(); }
