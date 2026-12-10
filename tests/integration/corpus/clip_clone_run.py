@@ -39,6 +39,7 @@ def main(argv=None):
     ap.add_argument("--timeout", type=int, default=120)
     ap.add_argument("--jobs", type=int, default=driver.default_jobs())
     args = ap.parse_args(argv)
+    driver.announce_corpus(args.corpus)
     if not os.path.isdir(args.corpus):
         print("SKIP: no song corpus (DELUGE_SONG_CORPUS)")
         return 77

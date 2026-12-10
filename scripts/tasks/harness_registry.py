@@ -85,8 +85,9 @@ PROBES = {
         "or have the golden fixtures already rebuilt in DELUGE_GOLDEN_DIR (default ~/.cache/deluge-golden)"
     ),
     "song-xml-corpus": (
-        "set DELUGE_SONG_CORPUS to a directory of .XML songs, or have them in DELUGE_BACKUP's SONGS "
-        "(default ~/Deluge Backup/SONGS) -- the songs themselves, not fixtures rebuilt from them"
+        "have the upgraded corpus tests/integration/corpus/driver.py names (UPGRADED_CORPUS, in the main checkout), "
+        "or set DELUGE_SONG_CORPUS to a directory of songs, or DELUGE_SONG_CORPUS_RAW=1 for the card backup's raw XML "
+        "(DELUGE_BACKUP's SONGS, default ~/Deluge Backup/SONGS) -- the songs themselves, not fixtures rebuilt from them"
     ),
     "legacy-corpus": (
         "set DELUGE_LEGACY_CORPUS to the SONGS folder of a card backup as the firmware wrote it (not upgraded), with "
@@ -866,6 +867,15 @@ def usb_device_id(device: Path) -> tuple[str, str] | None:
         return None
 
 
+def _corpus_driver(root: Path):
+    """tests/integration/corpus/driver.py of `root`, where the song corpus the runners read is chosen."""
+    path = root / "tests/integration/corpus/driver.py"
+    spec = importlib.util.spec_from_file_location("corpus_driver", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def probe(requirement: str, root: Path) -> bool:
     """Is `requirement` satisfied on this machine?"""
     match requirement:
@@ -921,12 +931,8 @@ def probe(requirement: str, root: Path) -> bool:
             )
             return golden.is_dir() and any(golden.glob("*_proj"))
         case "song-xml-corpus":
-            # Where tests/integration/corpus/driver.py's default_corpus() looks.
-            candidates = [os.environ.get("DELUGE_SONG_CORPUS")]
-            if os.environ.get("DELUGE_BACKUP"):
-                candidates.append(str(Path(os.environ["DELUGE_BACKUP"]) / "SONGS"))
-            candidates.append(str(Path.home() / "Deluge Backup" / "SONGS"))
-            return any(c and Path(c).is_dir() for c in candidates)
+            # The corpus the runners would read: tests/integration/corpus/driver.py's default_corpus().
+            return _corpus_driver(root).default_corpus() is not None
         case "legacy-corpus":
             # What tests/integration/corpus/upgrade_run.py's corpus part reads: the original songs, and the factory
             # presets' originals in the SYNTHS folder beside them.

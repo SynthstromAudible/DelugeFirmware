@@ -43,6 +43,7 @@ def main(argv=None):
     ap.add_argument("--timeout", type=int, default=300)
     ap.add_argument("--jobs", type=int, default=driver.default_jobs())
     args = ap.parse_args(argv)
+    driver.announce_corpus(args.corpus)
     if not os.path.isdir(args.corpus):
         print(f"no corpus at {args.corpus!r} (set DELUGE_SONG_CORPUS)")
         return 77

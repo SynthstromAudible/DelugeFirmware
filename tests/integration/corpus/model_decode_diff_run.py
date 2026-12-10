@@ -37,6 +37,7 @@ def main(argv=None):
     ap.add_argument("--timeout", type=int, default=120)
     ap.add_argument("--jobs", type=int, default=driver.default_jobs())
     args = ap.parse_args(argv)
+    driver.announce_corpus(args.corpus)
 
     # Each case: the file, its driver arguments, and what its exit must be.
     cases = [(song, [song], LOAD) for song in driver.find_songs(SYNTHETIC)]

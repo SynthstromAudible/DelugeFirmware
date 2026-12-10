@@ -240,6 +240,7 @@ def main(argv=None) -> int:
     ap.add_argument("--timeout", type=float, default=600)
     ap.add_argument("--jobs", type=int, default=driver.default_jobs())
     args = ap.parse_args(argv)
+    driver.announce_corpus(args.corpus)
     for what, value in (
         ("KIT_ROWS_REFERENCE_BINARY", args.reference_binary),
         ("KIT_ROWS_REFERENCE_CORPUS", args.reference_corpus),
