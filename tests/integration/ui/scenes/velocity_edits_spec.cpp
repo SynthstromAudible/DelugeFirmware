@@ -355,6 +355,31 @@ describe velocity_edits("velocity editor ports", ${
 		edits.end_step();
 	});
 
+	// Wrap editing over half the clip: the step's note at 60 and its copy a half later, edited apart to 40, each move
+	// by the offset from its own velocity, as `main`'s adjust does.
+	it("nudges a wrap-edit copy by the offset from its own velocity", _ {
+		OnView rig{K::KIT};
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		const auto zoom = static_cast<int32_t>(currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
+		const int32_t half = clip->loopLength() / 2;
+		const int32_t copy_pos = (2 * zoom) + half;
+		add_kit_note(0, (copy_pos / zoom), 40);
+		clip->wrapEditing = true;
+		clip->wrapEditLevel = half;
+		NoteRow* row = clip->getNoteRowOnScreen(ne::kKitRows[0], currentSong);
+		const auto velocity_at = [&](int32_t pos) {
+			const auto note = row->notes.find_key(pos);
+			return note != row->notes.end() ? static_cast<int32_t>(note->getVelocity()) : -1;
+		};
+		expect(velocity_at(copy_pos)).to_equal(40, "the copy edited apart");
+		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();
+		expect(edits.nudge_step(fold_step(2), 5)).to_equal(std::optional<uint8_t>{65});
+		edits.end_step();
+		clip->wrapEditing = false;
+		expect(velocity_at(2 * zoom)).to_equal(65);
+		expect(velocity_at(copy_pos)).to_equal(45, "the copy keeps its difference");
+	});
+
 	// A row whose own loop ends before the step does not reach it: its note there is left alone.
 	it("leaves a row whose loop ends before the step alone, in a scale and a nudge", _ {
 		OnView rig{K::KIT};

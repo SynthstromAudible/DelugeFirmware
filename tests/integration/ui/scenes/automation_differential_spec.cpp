@@ -901,6 +901,156 @@ void kit_shared_column() {
 	add_kit_note(1, 2, 80);
 }
 
+/// @brief The clip's row @p row (the kit's from the bottom, or the melodic clip's on screen), cleared of its notes.
+ModelStackWithNoteRow* cleared_row(K k, size_t row, ModelStackWithTimelineCounter* stack) {
+	InstrumentClip& clip = *getCurrentInstrumentClip();
+	ModelStackWithNoteRow* on = k == K::KIT_AFFECT_ENTIRE || k == K::KIT
+	                                ? clip.getNoteRowOnScreen(ne::kKitRows[row], stack)
+	                                : ne::detail::melodic_row_on_screen(stack, clip, ne::kNoteRows[row]);
+	if (on == nullptr || on->getNoteRowAllowNull() == nullptr) {
+		return nullptr;
+	}
+	on->getNoteRow()->notes.clear();
+	return on;
+}
+
+/// @brief The rows of @p k's clip given @p notes: per row (as `cleared_row` counts them), each note's square and
+///        velocity.
+void song_of(K k, std::span<const std::vector<std::pair<int32_t, int32_t>>> notes) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* const stack = currentSong->setupModelStackWithCurrentClip(memory);
+	for (size_t r = 0; r < notes.size(); ++r) {
+		if (ModelStackWithNoteRow* on = cleared_row(k, r, stack); on != nullptr) {
+			for (const auto& [x, velocity] : notes[r]) {
+				ne::detail::add_note(on, x, velocity);
+			}
+		}
+	}
+}
+
+/// @brief `a01-automation-kit-entire`'s kit as its fold begins on `main`: the first three rows' notes the script
+///        places at the default 64 (squares 0, 4, 8, 12; 2, 6, 10; 1, 5, 9), and the second row's notes its note
+///        editor adds: 55 on squares 3, 7 and 11, 110 on square 4.
+void main_kit_song() {
+	const std::array<std::vector<std::pair<int32_t, int32_t>>, 3> notes{{
+	    {{0, 64}, {4, 64}, {8, 64}, {12, 64}},
+	    {{2, 64}, {3, 55}, {4, 110}, {6, 64}, {7, 55}, {10, 64}, {11, 55}},
+	    {{1, 64}, {5, 64}, {9, 64}},
+	}};
+	song_of(K::KIT_AFFECT_ENTIRE, notes);
+}
+
+/// @brief `a01-automation-fold`'s synth as the script places it, at the default 64: row 3 on squares 2, 5, 9 and 13,
+///        row 1 on square 2, row 5 on squares 5 and 9. Its last part, opened after the kit's, may find square 5's
+///        row-3 note moved by the script's earlier unfolded press; the fold's press sets that column's highest
+///        whatever it was, so the values `main` shows there do not depend on it.
+void main_synth_song() {
+	const std::array<std::vector<std::pair<int32_t, int32_t>>, 3> notes{{
+	    {{2, 64}},
+	    {{2, 64}, {5, 64}, {9, 64}, {13, 64}},
+	    {{5, 64}, {9, 64}},
+	}};
+	song_of(K::SYNTH, notes);
+}
+
+/// @brief `main_kit_song` with square 4 at 55 on the first row and 110 on the second, as the end of
+///        `a01-automation-kit-entire` sets it before its scale's tie.
+void main_kit_scale_tie() {
+	const std::array<std::vector<std::pair<int32_t, int32_t>>, 3> notes{{
+	    {{0, 64}, {4, 55}, {8, 64}, {12, 64}},
+	    {{2, 64}, {3, 55}, {4, 110}, {6, 64}, {7, 55}, {10, 64}, {11, 55}},
+	    {{1, 64}, {5, 64}, {9, 64}},
+	}};
+	song_of(K::KIT_AFFECT_ENTIRE, notes);
+}
+
+/// @brief `main_kit_song` with square 13 at 18 on the first row and 37 on the second, as the end of
+///        `a01-automation-kit-entire` adds them before its scale that `main` rounds down.
+void main_kit_scale_down() {
+	const std::array<std::vector<std::pair<int32_t, int32_t>>, 3> notes{{
+	    {{0, 64}, {4, 64}, {8, 64}, {12, 64}, {13, 18}},
+	    {{2, 64}, {3, 55}, {4, 110}, {6, 64}, {7, 55}, {10, 64}, {11, 55}, {13, 37}},
+	    {{1, 64}, {5, 64}, {9, 64}},
+	}};
+	song_of(K::KIT_AFFECT_ENTIRE, notes);
+}
+
+/// @brief Where `a01-automation-kit-entire`'s fold reaches each of its snapshots.
+enum class KitFold : uint8_t {
+	Folded,             ///< fold_kit_folded
+	ScaleHeld,          ///< fold_scale_held
+	ScaleReleased,      ///< fold_scale_row1_value
+	EmptyColumn,        ///< fold_empty_column
+	TwoPadsHeld,        ///< fold_two_pads_held
+	TwoPadsFine,        ///< fold_two_pads_fine
+	ToggleAuditionHeld, ///< fold_toggle_audition_held
+	RampHeld,           ///< fold_ramp13_held
+	Unfolded,           ///< fold_kit_unfolded
+	Step7,              ///< fold_ramp13_step7
+};
+
+/// @brief `a01-automation-kit-entire`'s fold presses from the second row's velocity shortcut up to @p stage, on
+///        `main_kit_song`: each stage's steps are the script's between its snapshots.
+Steps main_kit_fold(KitFold stage) {
+	const uint8_t row = note_row(K::KIT_AFFECT_ENTIRE, 1);
+	Steps s = Steps{}.down(kAudition, row).pad(kVelocityX, kVelocityY).up(kAudition, row);
+	const auto upto = [&](KitFold at) { return std::to_underlying(stage) >= std::to_underlying(at); };
+	if (upto(KitFold::ScaleHeld)) {
+		s.down(4, 5);
+	}
+	if (upto(KitFold::ScaleReleased)) {
+		s.up(4, 5);
+	}
+	if (upto(KitFold::EmptyColumn)) {
+		s.pad(14, 5);
+	}
+	if (upto(KitFold::TwoPadsHeld)) {
+		s.down(8, 7).down(8, 5);
+	}
+	if (upto(KitFold::TwoPadsFine)) {
+		s.up(8, 5).up(8, 7).down(6, 5).down(6, 6).turn(EncoderRole::Horizontal, 1);
+	}
+	if (upto(KitFold::ToggleAuditionHeld)) {
+		s.up(6, 6).up(6, 5).down(kAudition, row).tap(ButtonId::AffectEntire);
+	}
+	if (upto(KitFold::RampHeld)) {
+		s.up(kAudition, row).down(0, 2).down(12, 5);
+	}
+	if (upto(KitFold::Unfolded)) {
+		s.up(12, 5).up(0, 2).tap(ButtonId::AffectEntire);
+	}
+	if (upto(KitFold::Step7)) {
+		s.down(7, 4);
+	}
+	return s;
+}
+
+/// @brief Where `a01-automation-fold`'s last part reaches each of its snapshots.
+enum class SynthFold : uint8_t {
+	Unfolded, ///< synth_unfolded_editor
+	Folded,   ///< synth_folded
+	Press,    ///< synth_fold_press
+	Fine,     ///< synth_fold_fine
+};
+
+/// @brief `a01-automation-fold`'s last part on `main_synth_song`: row 3's velocity shortcut with its audition let go,
+///        AFFECT ENTIRE, a press on column 5 and a detent right, up to @p stage.
+Steps main_synth_fold(SynthFold stage) {
+	const uint8_t row = note_row(K::SYNTH, 1);
+	Steps s = Steps{}.down(kAudition, row).pad(kVelocityX, kVelocityY).up(kAudition, row);
+	const auto upto = [&](SynthFold at) { return std::to_underlying(stage) >= std::to_underlying(at); };
+	if (upto(SynthFold::Folded)) {
+		s.tap(ButtonId::AffectEntire);
+	}
+	if (upto(SynthFold::Press)) {
+		s.down(5, 4);
+	}
+	if (upto(SynthFold::Fine)) {
+		s.turn(EncoderRole::Horizontal, 1);
+	}
+	return s;
+}
+
 /// @brief The cases `main` decides, each tied to the snapshot recorded on `main` that decides it: the velocity fold
 ///        and the unfolded note editor's changes, and where `next`'s legacy draws what `main` does not.
 std::vector<LedgerCase> main_cases() {
@@ -914,7 +1064,6 @@ std::vector<LedgerCase> main_cases() {
 		               .emulator = emulator,
 		               .prepare = prepare});
 	};
-	const Steps fold = note_editor(K::KIT_AFFECT_ENTIRE);
 	// The unfolded note editor where `main` changed it.
 	add("note_ramp", K::SYNTH, 171, 15, "a01-automation-notes:ramp",
 	    note_editor(K::SYNTH).down(2, 2).down(14, 6).up(14, 6).up(2, 2));
@@ -924,39 +1073,43 @@ std::vector<LedgerCase> main_cases() {
 	    note_editor(K::SYNTH).hold(ButtonId::XEnc).turn(EncoderRole::Horizontal, 1).release(ButtonId::XEnc).pad(1, 6));
 	add("note_square_highest_velocity", K::KIT, 177, 15, "a01-automation-notes:editor", note_editor(K::KIT));
 	// The fold.
-	add("fold_toggle_synth", K::SYNTH, 191, 16, "a01-automation-fold:synth_folded",
-	    note_editor(K::SYNTH).tap(ButtonId::AffectEntire).tap(ButtonId::AffectEntire));
+	// The fold cases replay the scripts' own presses on their songs (`main_kit_song`, `main_synth_song`), so the
+	// frames show the values `main` shows at each snapshot on the same pads.
+	add("fold_toggle_synth", K::SYNTH, 191, 16, "a01-automation-fold:synth_folded", main_synth_fold(SynthFold::Folded),
+	    main_synth_song);
+	// The script's first part: row 3's velocity shortcut with its audition held, AFFECT ENTIRE.
 	add("fold_toggle_with_audition", K::SYNTH, 191, 16, "a01-automation-fold:synth_toggled",
-	    note_editor(K::SYNTH)
-	        .down(kAudition, note_row(K::SYNTH, 0))
+	    Steps{}
+	        .down(kAudition, note_row(K::SYNTH, 1))
+	        .pad(kVelocityX, kVelocityY)
 	        .tap(ButtonId::AffectEntire)
-	        .up(kAudition, note_row(K::SYNTH, 0)));
-	add("fold_entry_kit", K::KIT_AFFECT_ENTIRE, 192, 16, "a01-automation-kit-entire:fold_kit_folded", fold);
+	        .up(kAudition, note_row(K::SYNTH, 1)),
+	    main_synth_song);
+	add("fold_fine_tune", K::SYNTH, 202, 16, "a01-automation-fold:synth_fold_fine", main_synth_fold(SynthFold::Fine),
+	    main_synth_song);
+	add("fold_entry_kit", K::KIT_AFFECT_ENTIRE, 192, 16, "a01-automation-kit-entire:fold_kit_folded",
+	    main_kit_fold(KitFold::Folded), main_kit_song);
 	add("fold_step_press", K::KIT_AFFECT_ENTIRE, 200, 16, "a01-automation-kit-entire:fold_scale_held",
-	    Steps{fold}.pad(2, 5));
+	    main_kit_fold(KitFold::ScaleHeld), main_kit_song);
 	add("fold_cross_row_scale", K::KIT_AFFECT_ENTIRE, 200, 16, "a01-automation-kit-entire:fold_scale_row1_value",
-	    Steps{fold}.down(2, 6).up(2, 6), kit_shared_column);
+	    main_kit_fold(KitFold::ScaleReleased), main_kit_song);
 	add("fold_empty_column", K::KIT_AFFECT_ENTIRE, 197, 16, "a01-automation-kit-entire:fold_empty_column",
-	    Steps{fold}.pad(7, 5));
+	    main_kit_fold(KitFold::EmptyColumn), main_kit_song);
 	add("fold_column_midpoint", K::KIT_AFFECT_ENTIRE, 199, 16, "a01-automation-kit-entire:fold_two_pads_held",
-	    Steps{fold}.down(2, 7).down(2, 5).up(2, 5).up(2, 7));
-	add("fold_ramp", K::KIT_AFFECT_ENTIRE, 198, 16, "a01-automation-kit-entire:fold_ramp13_held",
-	    Steps{fold}.down(2, 2).down(14, 6).up(14, 6).up(2, 2));
-	add("fold_ramp_rounding", K::KIT_AFFECT_ENTIRE, 205, 16, "a01-automation-kit-entire:fold_ramp13_step7",
-	    Steps{fold}.down(2, 0).down(14, 3).up(14, 3).up(2, 0), kit_thirteen_steps);
-	add("fold_fine_tune", K::KIT_AFFECT_ENTIRE, 202, 16, "a01-automation-fold:synth_fold_fine",
-	    Steps{fold}.down(2, 5).turn(EncoderRole::Horizontal, 1).turn(EncoderRole::Horizontal, -2).up(2, 5));
+	    main_kit_fold(KitFold::TwoPadsHeld), main_kit_song);
+	// Ours moves the column once (the scripts' differences list it): the frame shows 101 where `main`'s snapshot shows
+	// 102.
 	add("fold_two_pads_one_column_fine_tune", K::KIT_AFFECT_ENTIRE, 202, 16,
-	    "a01-automation-kit-entire:fold_two_pads_fine",
-	    Steps{fold}.down(2, 5).down(2, 6).turn(EncoderRole::Horizontal, 1).up(2, 6).up(2, 5));
-	add("fold_unfold_in_editor", K::KIT_AFFECT_ENTIRE, 191, 16, "a01-automation-kit-entire:fold_kit_unfolded",
-	    Steps{fold}.tap(ButtonId::AffectEntire).pad(2, 5).tap(ButtonId::AffectEntire));
+	    "a01-automation-kit-entire:fold_two_pads_fine", main_kit_fold(KitFold::TwoPadsFine), main_kit_song);
 	add("fold_toggle_kit_audition_held", K::KIT_AFFECT_ENTIRE, 191, 16,
-	    "a01-automation-kit-entire:fold_toggle_audition_held",
-	    Steps{fold}
-	        .down(kAudition, note_row(K::KIT_AFFECT_ENTIRE, 0))
-	        .tap(ButtonId::AffectEntire)
-	        .up(kAudition, note_row(K::KIT_AFFECT_ENTIRE, 0)));
+	    "a01-automation-kit-entire:fold_toggle_audition_held", main_kit_fold(KitFold::ToggleAuditionHeld),
+	    main_kit_song);
+	add("fold_ramp", K::KIT_AFFECT_ENTIRE, 198, 16, "a01-automation-kit-entire:fold_ramp13_held",
+	    main_kit_fold(KitFold::RampHeld), main_kit_song);
+	add("fold_unfold_in_editor", K::KIT_AFFECT_ENTIRE, 191, 16, "a01-automation-kit-entire:fold_kit_unfolded",
+	    main_kit_fold(KitFold::Unfolded), main_kit_song);
+	add("fold_ramp_rounding", K::KIT_AFFECT_ENTIRE, 205, 16, "a01-automation-kit-entire:fold_ramp13_step7",
+	    main_kit_fold(KitFold::Step7), main_kit_song);
 	// Where `next`'s legacy draws what `main` does not.
 	add("cv_first_expression_press_selects_lane", K::CV, 210, 11, "a01-automation-cv:shortcut_14_7",
 	    Steps{}.pad(kBendX, kBendY));
@@ -2225,14 +2378,89 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		run.feed(Steps{}.up(14, 6).up(2, 2));
 	});
 
-	// 1 to 55 over 13 step columns: step 7 is 54 * 7 / 12 = 31.5 exactly, rounded up. `main`'s device build lands
-	// there too (its fast-math fraction is a reciprocal product, just over the tie).
+	// 1 to 55 over 13 step columns: step 7 is 54 * 7 / 12 = 31.5 exactly, rounded up to 33. `main`'s formula in plain
+	// single precision lands on 31.499998 and gives 32; its device build (fast-math: the fraction a reciprocal product)
+	// lands just over the tie and gives 33, as `fold_ramp13_step7` shows on a 37-to-91 ramp's tie (69).
 	it("rounds the fold ramp's true tie half up, as main's device build does", _ {
 		SceneRun run{K::KIT_AFFECT_ENTIRE, kit_thirteen_steps};
 		run.feed(note_editor(K::KIT_AFFECT_ENTIRE).down(2, 0).down(14, 3).up(14, 3).up(2, 0));
 		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(1);
 		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 2, 9)).to_equal(33, "step 7 of 13");
 		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 14)).to_equal(55);
+	});
+
+	// `a01-automation-kit-entire`'s fold replayed on its song: each stage reads the value `main`'s OLED shows at the
+	// snapshot, but one: two pads in one column fine-tuned move once, 101 where `main` shows 102.
+	it("replays main's recorded kit fold to the values main shows", _ {
+		const K k = K::KIT_AFFECT_ENTIRE;
+		SceneRun run{k, main_kit_song};
+		Steps done = main_kit_fold(KitFold::Folded);
+		run.feed(done);
+		expect(SceneRun::scene().folded()).to_be_true("fold_kit_folded: folded");
+		const auto to = [&](KitFold stage) {
+			const Steps all = main_kit_fold(stage);
+			run.feed(Steps{.s = {all.s.begin() + static_cast<std::ptrdiff_t>(done.s.size()), all.s.end()}});
+			done = all;
+		};
+		to(KitFold::ScaleHeld);
+		expect(square_velocity(k, 1, 4)).to_equal(91, "fold_scale_held: 91");
+		expect(square_velocity(k, 0, 4)).to_equal(53, "64 * 91 / 110, by the same ratio");
+		to(KitFold::ScaleReleased);
+		const std::string scaled = ne::clip_digest(*getCurrentInstrumentClip());
+		to(KitFold::EmptyColumn);
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(scaled, "fold_empty_column: nothing written");
+		to(KitFold::TwoPadsHeld);
+		expect(square_velocity(k, 0, 8)).to_equal(109, "fold_two_pads_held: 109");
+		to(KitFold::TwoPadsFine);
+		expect(square_velocity(k, 1, 6)).to_equal(101, "fold_two_pads_fine: `main` 102, moving the column twice");
+		to(KitFold::ToggleAuditionHeld);
+		expect(SceneRun::scene().folded()).to_be_true("fold_toggle_audition_held: still folded");
+		to(KitFold::RampHeld);
+		expect(square_velocity(k, 0, 0)).to_equal(37, "fold_ramp13_held: L 37");
+		expect(square_velocity(k, 0, 12)).to_equal(91, "R 91");
+		expect(square_velocity(k, 1, 7)).to_equal(69, "step 7 of 13 on its tie");
+		to(KitFold::Unfolded);
+		expect(SceneRun::scene().folded()).to_be_false("fold_kit_unfolded: unfolded");
+		to(KitFold::Step7);
+		expect(square_velocity(k, 1, 7)).to_equal(69, "fold_ramp13_step7: 69");
+	});
+
+	// 55 and 110 in one column pressed to 55: the first row's 55 * 55 / 110 is 27.5 exactly, rounded up to 28, which
+	// `main` shows at `scale_tie_row0_velocity` (its scale 55 / 110 is exact in single precision too).
+	it("rounds a fold scale's true tie up, as main shows", _ {
+		const K k = K::KIT_AFFECT_ENTIRE;
+		SceneRun run{k, main_kit_scale_tie};
+		run.feed(main_kit_fold(KitFold::Folded).down(4, 3).up(4, 3));
+		expect(square_velocity(k, 1, 4)).to_equal(55);
+		expect(square_velocity(k, 0, 4)).to_equal(28, "27.5, rounded up");
+	});
+
+	// 18 and 37 in one column fine-tuned to 19 and 38, then pressed to 127: the first row's 19 * 127 / 38 is 63.5
+	// exactly, rounded up to 64. `main` shows 63 at `scale_div_row0_velocity`: its scale 127 / 38 in single
+	// precision lands below the tie. The scripts' differences list it.
+	it("rounds a fold scale's true tie up where main's single precision rounds it down", _ {
+		const K k = K::KIT_AFFECT_ENTIRE;
+		SceneRun run{k, main_kit_scale_down};
+		run.feed(main_kit_fold(KitFold::Folded).down(13, 2).turn(EncoderRole::Horizontal, 1).up(13, 2));
+		expect(square_velocity(k, 0, 13)).to_equal(19);
+		expect(square_velocity(k, 1, 13)).to_equal(38);
+		run.feed(Steps{}.down(13, 7).up(13, 7));
+		expect(square_velocity(k, 1, 13)).to_equal(127);
+		expect(square_velocity(k, 0, 13)).to_equal(64, "63.5, rounded up; `main` 63");
+	});
+
+	it("replays main's recorded synth fold to the values main shows", _ {
+		const K k = K::SYNTH;
+		SceneRun run{k, main_synth_song};
+		run.feed(main_synth_fold(SynthFold::Unfolded));
+		expect(SceneRun::scene().folded()).to_be_false("synth_unfolded_editor");
+		run.feed(Steps{}.tap(ButtonId::AffectEntire));
+		expect(SceneRun::scene().folded()).to_be_true("synth_folded");
+		run.feed(Steps{}.down(5, 4));
+		expect(square_velocity(k, 1, 5)).to_equal(73, "synth_fold_press: 73");
+		run.feed(Steps{}.turn(EncoderRole::Horizontal, 1));
+		expect(square_velocity(k, 1, 5)).to_equal(74, "synth_fold_fine: 74");
+		run.feed(Steps{}.up(5, 4));
 	});
 
 	// A press there holds nothing: a press in another column after it sets that column alone, with no ramp from it.
@@ -2251,7 +2479,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	});
 
 	// The horizontal encoder with a fold press held moves each held column's notes a step a detent. Two pads held in
-	// one column move it once a detent (QM9): `main` walks the presses, moving it twice.
+	// one column move it once a detent: `main` walks the presses, moving it twice.
 	it("fine-tunes each held fold column once a detent, two pads in one column included", _ {
 		SceneRun run{K::KIT_AFFECT_ENTIRE};
 		run.feed(note_editor(K::KIT_AFFECT_ENTIRE).down(2, 5));
@@ -2268,7 +2496,8 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	});
 
 	// AFFECT ENTIRE in a synth's note editor folds it and pops up "Fold", its LED lit; again unfolds it ("Unfold").
-	// With an audition held it does nothing, as `main`'s arm waits for no UI mode.
+	// With an audition or the horizontal encoder's button held it does nothing: `main` toggles only with no UI mode
+	// active.
 	it("toggles a synth's fold with AFFECT ENTIRE, Fold and Unfold, the LED following, as main does", _ {
 		SceneRun run{K::SYNTH};
 		run.feed(note_editor(K::SYNTH));
@@ -2288,6 +2517,8 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		const uint8_t row = note_row(K::SYNTH, 0);
 		run.feed(Steps{}.down(kAudition, row).tap(ButtonId::AffectEntire).up(kAudition, row));
 		expect(SceneRun::scene().folded()).to_be_false("an audition held refuses the toggle");
+		run.feed(Steps{}.hold(ButtonId::XEnc).tap(ButtonId::AffectEntire).release(ButtonId::XEnc));
+		expect(SceneRun::scene().folded()).to_be_false("the horizontal encoder's button held refuses the toggle");
 	});
 
 	// A kit's fold is its affect-entire: AFFECT ENTIRE in the folded editor turns it off and unfolds onto the selected

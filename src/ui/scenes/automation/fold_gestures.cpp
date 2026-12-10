@@ -80,8 +80,8 @@ std::optional<std::array<FoldColumn, bind::kVelocityColumns>> AutomationScene::f
 }
 
 Result AutomationScene::toggle_fold() {
-	// As a kit's own toggle, only with nothing held.
-	if (!idle() || !context_.clip || ports_ == nullptr) {
+	// As a kit's own toggle, only with nothing held: no press, no audition and not the horizontal encoder's button.
+	if (!idle() || x_holding_ || !context_.clip || ports_ == nullptr) {
 		return repainted();
 	}
 	// Nothing held means no note press of the session's: only the fold's end.
@@ -121,7 +121,8 @@ Result AutomationScene::fold_pad(const UiEvent& event) {
 
 void AutomationScene::fold_press(uint8_t x, uint8_t y) {
 	NoteEditor* editor = note_editor();
-	if (editor == nullptr || !context_.clip || ports_->velocity_facts == nullptr || ports_->velocity_edits == nullptr) {
+	if (editor == nullptr || !context_.clip || ports_ == nullptr || ports_->velocity_facts == nullptr
+	    || ports_->velocity_edits == nullptr) {
 		return;
 	}
 	const bind::FoldLayout layout = ports_->velocity_facts->fold_layout(*context_.clip);

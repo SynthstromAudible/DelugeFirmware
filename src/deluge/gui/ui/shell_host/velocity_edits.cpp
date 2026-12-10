@@ -394,15 +394,28 @@ public:
 		if (clip == nullptr) {
 			return std::nullopt;
 		}
+		// Each note and each of its copies on the screens wrap editing spans moves by the offset from its own
+		// velocity, so a copy edited apart keeps its difference.
+		std::vector<project::NoteSpan> spans;
+		for_each_row_reaching(*clip, step.pos, [&](::NoteRow&, const project::NoteRowAddress& address) {
+			spans.push_back({.row = address, .pos = step.pos, .length = step.end - step.pos});
+		});
+		if (spans.empty() || currentSong == nullptr) {
+			return std::nullopt;
+		}
+		edits::SetNoteParams edit{spans, {.param = project::NoteParam::VELOCITY, .offset = offset}};
+		edits::Context ctx{*currentSong, currentSong->project};
+		if (edits::apply(ctx, edit,
+		                 edits::StepOpening{
+		                     .type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED, .require_step = true})
+		    != Error::NONE) {
+			return std::nullopt;
+		}
 		std::optional<uint8_t> highest;
 		for_each_row_reaching(*clip, step.pos, [&](::NoteRow& row, const project::NoteRowAddress& address) {
-			std::vector<edits::SetNoteVelocities::Entry> entries;
 			for_each_note(row, {.row = address, .pos = step.pos, .length = step.end - step.pos}, [&](Note& n) {
-				const auto v = static_cast<uint8_t>(std::clamp<int32_t>(n.getVelocity() + offset, 1, 127));
-				entries.push_back({.pos = n.pos, .velocity = v});
-				highest = std::max<uint8_t>(highest.value_or(0), v);
+				highest = std::max<uint8_t>(highest.value_or(0), static_cast<uint8_t>(n.getVelocity()));
 			});
-			(void)apply_velocities(address, std::move(entries));
 		});
 		return highest;
 	}

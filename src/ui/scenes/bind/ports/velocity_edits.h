@@ -145,8 +145,8 @@ public:
 	virtual void ramp(std::span<const ScaledSquare> squares) = 0;
 	/// @brief The fold's ramp: each of @p steps (columns with a note starting, left to right) scaled as `scale_step`.
 	virtual void ramp_steps(std::span<const ScaledStep> steps) = 0;
-	/// @brief Add @p offset to every note @p step reaches, each clamped to 1..127. @return The highest after; none
-	///        with no note.
+	/// @brief Add @p offset to every note @p step reaches, and to each copy wrap editing spans, each from its own
+	///        velocity and clamped to 1..127. @return The highest after; none with no note.
 	virtual std::optional<uint8_t> nudge_step(FoldStep step, int32_t offset) = 0;
 	/// @brief The note editor's row cleared of its notes and their sequence, as one step of its own, the screen saying
 	///        so. Its automation stays.

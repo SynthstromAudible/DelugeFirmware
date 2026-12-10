@@ -8,7 +8,10 @@
 # column 4's two rows by one ratio, a press on an empty column does nothing, two pads in one column take their
 # midpoint, the horizontal encoder fine-tunes two pads held in one column (once on ours, twice on `main`), AFFECT
 # ENTIRE with an audition held does nothing, and a ramp over 13 columns from 37 to 91 puts column 7 on its exact tie,
-# 69, read back in the unfolded row's editor after AFFECT ENTIRE unfolds it. The kit's rows
+# 69, read back in the unfolded row's editor after AFFECT ENTIRE unfolds it. Then the relative scale's ties: square 4
+# set to 110 on the second row and 55 on the first, folded and pressed to 55, the first row's 27.5 read in the clip
+# view (a held note's first detent shows its velocity): 28. Last, square 13 given 18 on the first row and 37 on the
+# second, folded, fine-tuned to 19 and 38 and pressed to 127: the first row's 63.5 reads 63 on `main`. The kit's rows
 # take random colours, so the added notes' pads, and from the fold on every main pad, compare as lit or unlit only.
 # Every snapshot has a 1 s window.
 # card: content/bare.img
@@ -370,3 +373,73 @@
 110380 snapshot fold_ramp13_step7
 110480 pad 7 4 up
 111480 snapshot fold_end
+111780 pad 4 6 down
+111820 pad 4 6 up
+112820 snapshot scale_tie_row1_110
+113120 button Clip down
+113140 button Clip up
+114040 snapshot scale_tie_clip_view
+114340 pad 17 0 down
+114640 pad 15 1 down
+114680 pad 15 1 up
+114940 pad 17 0 up
+115940 snapshot scale_tie_row0_editor
+116240 pad 4 3 down
+116280 pad 4 3 up
+117280 snapshot scale_tie_row0_55
+117580 button AffectEntire down
+117600 button AffectEntire up
+118500 snapshot scale_tie_folded
+118800 pad 4 3 down
+119800 snapshot scale_tie_held
+119900 pad 4 3 up
+120900 snapshot scale_tie_scaled
+121200 button Clip down
+121220 button Clip up
+122120 snapshot scale_tie_clip_view_back
+122420 pad 4 0 down
+122720 encoder Horizontal +1
+123820 snapshot scale_tie_row0_velocity
+123920 pad 4 0 up
+124920 snapshot scale_tie_end
+125220 button AffectEntire down
+125240 button AffectEntire up
+126140 snapshot scale_div_entire_off
+126440 pad 17 0 down
+126740 pad 15 1 down
+126780 pad 15 1 up
+127040 pad 17 0 up
+128040 snapshot scale_div_row0_editor
+128340 pad 13 1 down
+128380 pad 13 1 up
+129380 snapshot scale_div_row0_18
+129680 button Clip down
+129700 button Clip up
+130600 snapshot scale_div_clip_view
+130900 pad 17 1 down
+131200 pad 15 1 down
+131240 pad 15 1 up
+131500 pad 17 1 up
+132500 snapshot scale_div_row1_editor
+132800 pad 13 2 down
+132840 pad 13 2 up
+133840 snapshot scale_div_row1_37
+134140 button AffectEntire down
+134160 button AffectEntire up
+135060 snapshot scale_div_folded
+135360 pad 13 2 down
+135660 encoder Horizontal +1
+136760 snapshot scale_div_nudged
+136860 pad 13 2 up
+137160 pad 13 7 down
+138160 snapshot scale_div_held
+138260 pad 13 7 up
+139260 snapshot scale_div_scaled
+139560 button Clip down
+139580 button Clip up
+140480 snapshot scale_div_clip_view_back
+140780 pad 13 0 down
+141080 encoder Horizontal +1
+142180 snapshot scale_div_row0_velocity
+142280 pad 13 0 up
+143280 snapshot scale_div_end
