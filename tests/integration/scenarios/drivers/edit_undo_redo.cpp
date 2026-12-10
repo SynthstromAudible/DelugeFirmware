@@ -3795,6 +3795,56 @@ void fast_tempo_target(Song* song) {
 	song->setCurrentClip(current_before);
 }
 
+/// Undoes a tempo step while the internal clock plays, with the last and next timer ticks at @p last_ago and
+/// @p next_in samples from the timer (negative: behind it), and reports where the undo leaves them.
+std::pair<uint32_t, uint32_t> undo_tempo_while_playing(double step_to, int32_t last_ago, int32_t next_in) {
+	constexpr uint32_t kNow = 1'000'000;
+	actionLogger.deleteAllLogs();
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	deluge::edits::SetTempo edit{step_to};
+	check(deluge::edits::apply(ctx, edit, kTempoStep) == Error::NONE, "tempo-timing: apply succeeds");
+	AudioEngine::audioSampleTimer = kNow;
+	playbackHandler.timeLastTimerTickBig = uint64_t{kNow - last_ago} << 32;
+	playbackHandler.timeNextTimerTickBig = uint64_t{kNow + next_in} << 32;
+	revert_checked(BEFORE, false, false);
+	return {static_cast<uint32_t>(playbackHandler.timeLastTimerTickBig >> 32),
+	        static_cast<uint32_t>(playbackHandler.timeNextTimerTickBig >> 32)};
+}
+
+// Undoing a tempo step while playing rescales the gaps to the last and next timer ticks by the tempo ratio, as main
+// does wherever the scaled gap fits a uint32_t -- including a next tick behind the timer, whose gap wraps.
+void tempo_timing_target(Song* song) {
+	std::fprintf(io.out, "# target tempo-timing\n");
+	if (song->live.clips.session_clips.empty()) {
+		std::fprintf(io.out, "# tempo-timing: no session clip to play from\n");
+		return;
+	}
+	const uint64_t before = song->project.transport.samples_per_timer_tick_big;
+	Clip* const current_before = getCurrentClip();
+	song->setCurrentClip(song->live.clips.session_clips[0]);
+	song->setTimePerTimerTick(uint64_t{1000} << 32, false);
+	playbackHandler.setupPlaybackUsingInternalClock(0, false);
+
+	// 500 samples a tick back to 1000: both gaps double.
+	const auto [last_slower, next_slower] = undo_tempo_while_playing(500.0, 300, 500);
+	check(last_slower == 999'400, "tempo-timing: undo to a slower tempo doubles the last tick's gap");
+	check(next_slower == 1'001'000, "tempo-timing: undo to a slower tempo doubles the next tick's gap");
+
+	// 2000 samples a tick back to 1000, the next tick 100 samples behind the timer: its gap wraps to 2^32 - 100,
+	// which the float rounds to 2^32 and halves to 2^31.
+	const auto [last_faster, next_faster] = undo_tempo_while_playing(2000.0, 300, -100);
+	check(last_faster == 999'850, "tempo-timing: undo to a faster tempo halves the last tick's gap");
+	check(next_faster == 2'148'483'648, "tempo-timing: undo to a faster tempo halves a wrapped next tick's gap");
+	std::fprintf(io.out, "LEG-RAN tempo-timing\n");
+
+	if (playbackHandler.playbackState) {
+		playbackHandler.endPlayback();
+	}
+	song->setTimePerTimerTick(before, false);
+	actionLogger.deleteAllLogs();
+	song->setCurrentClip(current_before);
+}
+
 // Past the undo budget the oldest whole steps drop: with room for three and a half tempo steps, ten leave three.
 void budget_target(Song* song) {
 	std::fprintf(io.out, "# target budget\n");
@@ -9433,6 +9483,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	audioClipSetSampleTarget(song);
 	tempoTarget(song);
 	fast_tempo_target(song);
+	tempo_timing_target(song);
 	instance_edits_target(song);
 	instance_with_clip_target(song);
 	clear_beyond_target(song);

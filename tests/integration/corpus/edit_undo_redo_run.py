@@ -33,6 +33,7 @@ LEGS = (
     "clone-binds-from-model",
     "undo-after-recorded-override",
     "host-paste-undo",
+    "tempo-timing",
 )
 
 
