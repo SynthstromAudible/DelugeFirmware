@@ -347,14 +347,26 @@ inline void add_note(ModelStackWithNoteRow* row, int32_t x, int32_t velocity) {
 	                                        std::to_underlying(deluge::project::FillMode::OFF), row);
 }
 
+/// @brief The melodic clip's row for the pitch pad row @p y_display shows at the view's scroll, made on the model
+///        if the clip has none: the fixture's clip need not be the one the view edits.
+inline ModelStackWithNoteRow* melodic_row_on_screen(ModelStackWithTimelineCounter* stack, InstrumentClip& clip,
+                                                    int32_t y_display) {
+	const int32_t pitch = clip.getYNoteFromYVisual(instrumentClipView.getYVisualFromYDisplay(y_display), stack->song);
+	NoteRow* row = clip.getNoteRowForYNote(pitch);
+	if (row == nullptr) {
+		row = clip.create_note_row_for_pitch(pitch);
+	}
+	return stack->addNoteRow(row != nullptr ? row->y() : 0, row);
+}
+
 /// @brief The notes `kNoteSquares` names on the clip's three rows: the kit's drums' rows, or the melodic clip's rows
 ///        `kNoteRows` on screen, which this makes. Each row's velocity differs, so a digest tells them apart.
 inline void add_notes(spec::SongFixture& f, bool kit) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
 	for (size_t r = 0; r < kNoteRows.size(); ++r) {
-		ModelStackWithNoteRow* row = kit ? f.clip->getNoteRowOnScreen(kKitRows[r], stack)
-		                                 : instrumentClipView.createNoteRowForYDisplay(stack, kNoteRows[r]);
+		ModelStackWithNoteRow* row =
+		    kit ? f.clip->getNoteRowOnScreen(kKitRows[r], stack) : melodic_row_on_screen(stack, *f.clip, kNoteRows[r]);
 		if (row == nullptr || row->getNoteRowAllowNull() == nullptr) {
 			continue;
 		}
