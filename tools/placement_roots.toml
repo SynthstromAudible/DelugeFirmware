@@ -2,21 +2,20 @@
 # and each prefix's cut must be found in its function, or the gate fails: a rename must never turn a rule off.
 # Patterns are matched against demangled names (GNU c++filt) with Rust's `[hash]` disambiguators removed.
 
-[pre_inflate]
-# Code that runs before the boot has inflated .sdram_init, when SDRAM holds no code.
-# Whole functions, with everything they call:
+[pre_sdram]
+# Code that runs before the boot has restarted SDRAM (Board::new reprograms the controller the loader
+# set up), when no code may be fetched from SDRAM. Whole functions, with everything they call:
 roots = ['^rza1_cpu_fault_report$', '^_fault_report$']
-# Functions that go on past the inflate: only their calls and constants before the cut count, and their own body
+# Functions that go on past the restart: only their calls and constants before the cut count, and their own body
 # must be in SRAM. The cut is a call (`until`, a demangled-name regex) or an instruction (`until_insn`).
 prefix = [
   { function = '^_reset_handler$', until = '^main$' },
   { function = '^main$', until = '^deluge_platform_device::runtime::device::start$' },
-  # boot_mem::init_sdram_memory, the pack's unpack and miniz's inflate are inlined into start; the inflate ends with
-  # its branch-predictor invalidate (BPIALL), and only C++ constructors and the executors follow.
-  { function = '^deluge_platform_device::runtime::device::start$', until_insn = 'mcr\s+p15, #0x0, r\d+, c7, c5, #0x6' },
+  # Board::new (SDRAM restart) and seal_xip_window are inlined into start; the first thing after them is
+  # enable_cycle_counter's read of the performance-monitor control register (PMCR).
+  { function = '^deluge_platform_device::runtime::device::start$', until_insn = 'mrc\s+p15, #0x0, r\d+, c9, c12, #0x0' },
 ]
-# The inflate itself, when it is a function of its own: walked for the SDRAM rule only. Empty while LTO inlines it
-# into start, above.
+# Boot code walked for the SDRAM rule only, when it is a function of its own. Empty: LTO inlines it into start.
 code_only = []
 
 [hot]
@@ -93,5 +92,10 @@ reason = "destructors only, run when an edit record is released off the audio ti
 
 [[known]]
 rule = "frame"
-function = '^deluge_platform_device::runtime::device::start$'
-reason = "the boot entry never returns: its frame stays at the base of the program stack for the whole run"
+function = '^SongSaver::transferOneSynchronously\(\)$'
+reason = "the song save's synchronous transfer, run on the interaction tier from SDRAM; its 8.1 KB frame is accepted on the interaction tier's stack"
+
+[[known]]
+rule = "frame"
+function = '^deluge::ui::scenes::menu::nodes::MultiRangeItem::draw\('
+reason = "the menu item's draw, run on the interaction tier from SDRAM; its 8.7 KB frame is accepted on the interaction tier's stack"

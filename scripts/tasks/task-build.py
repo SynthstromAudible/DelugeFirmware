@@ -29,7 +29,6 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import build_identity
-import sdram_pack
 import util
 import zero_sections
 
@@ -238,6 +237,9 @@ def device_cxx_env(root: Path, config: str) -> dict[str, str]:
         # The app's inline threshold (the root CMakeLists.txt's Inlining note), at the ThinLTO link, where most of
         # the app's inlining happens
         "-Wl,-mllvm,-inline-threshold=5",
+        # The C++ half's ThinLTO modules come from a cache the links share.
+        f"-Wl,--thinlto-cache-dir={root / 'target' / Path(RUST_TARGET).stem / 'thinlto-cache'}",
+        "-Wl,--thinlto-cache-policy=cache_size_bytes=1g",
     ]
     rustflags = ["-Clinker-plugin-lto", "-Clinker-flavor=gcc"]
     for arg in link_args:
@@ -250,22 +252,13 @@ def device_cxx_env(root: Path, config: str) -> dict[str, str]:
         "DELUGE_DEVICE_CXX": clangxx,
         "DELUGE_DEVICE_CXXFLAGS": " ".join(flags),
         "DELUGE_DEVICE_AR": llvm_ar,
-        # The link runs through device_link.py, which links until the SDRAM content's pack reserve is the pack's size.
-        "CARGO_TARGET_ARMV7A_DELUGE_EABIHF_LINKER": str(
-            root / "scripts/tasks/device_link.py"
-        ),
-        "DELUGE_DEVICE_LINKER": clangxx,
-        "DELUGE_DEVICE_OBJCOPY": str(gcc / "bin/arm-none-eabi-objcopy"),
-        "DELUGE_DEVICE_PYTHON": sys.executable,
-        "DELUGE_DEVICE_LTO_CACHE": str(
-            root / "target" / Path(RUST_TARGET).stem / "thinlto-cache"
-        ),
+        "CARGO_TARGET_ARMV7A_DELUGE_EABIHF_LINKER": clangxx,
         "CARGO_TARGET_ARMV7A_DELUGE_EABIHF_RUSTFLAGS": " ".join(rustflags),
     }
 
 
 def stage_artifacts(root: Path, config: str) -> int:
-    """Copy the cargo-linked ELF into build/<config>/ and derive .bin/.hex/.nmdump.
+    """Copy the cargo-linked ELF into build/<config>/ and derive .hex/.nmdump.
 
     cargo owns the real output path (the workspace's target/<triple>/<profile>/deluge-rust), but
     dbt sizediff and the VS Code launch configs expect the
@@ -299,16 +292,9 @@ def stage_artifacts(root: Path, config: str) -> int:
         print(f"stage: {e}", file=sys.stderr)
         return 1
 
-    # The SDRAM content's load copy is written here, after the link (sdram_pack.py); the image
-    # derived below carries it, and the boot cannot start without it.
-    packed = sdram_pack.pack_elf(staging, objcopy)
     staging.replace(elf)
-    print(
-        f"Packed the SDRAM content: {packed.raw} B -> {packed.packed} B "
-        f"(of {packed.reserve} B reserved)"
-    )
 
-    # Code the boot runs before the inflate, or the audio, streaming and interrupt tiers run, must stay in SRAM
+    # Code the boot runs before it has restarted SDRAM, or the audio, streaming and interrupt tiers run, must stay in SRAM
     # (tools/check_placement.py). llvm-tools has no readelf or c++filt; the gcc toolchain's read the same ELF and
     # demangle Rust's v0 names.
     llvm_bin = next(
@@ -347,12 +333,12 @@ def stage_artifacts(root: Path, config: str) -> int:
         )
         return 1
 
-    for fmt, suffix in (("binary", ".bin"), ("ihex", ".hex")):
-        result = util.run(
-            [str(objcopy), "-O", fmt, "-S", str(elf), str(out_dir / f"deluge{suffix}")]
-        )
-        if result != 0:
-            return result
+    # No flat .bin: the image spans SDRAM and SRAM. Its installable form is the .uf2.
+    result = util.run(
+        [str(objcopy), "-O", "ihex", "-S", str(elf), str(out_dir / "deluge.hex")]
+    )
+    if result != 0:
+        return result
 
     with open(out_dir / "deluge.nmdump", "w") as f:
         result = subprocess.run(
@@ -373,7 +359,7 @@ def stage_artifacts(root: Path, config: str) -> int:
         if result != 0:
             return result
 
-    print(f"Staged {elf.relative_to(root)} (+ .bin/.hex/.nmdump)")
+    print(f"Staged {elf.relative_to(root)} (+ .hex/.nmdump)")
     return 0
 
 

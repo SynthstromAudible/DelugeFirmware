@@ -10,8 +10,10 @@ Gate placement-selftest:
 """
 
 import unittest
+from pathlib import Path
 
 import check_placement as cp
+import tomllib
 
 OBJDUMP = """
 deluge.elf:\tfile format elf32-littlearm
@@ -190,6 +192,20 @@ class VtableTests(unittest.TestCase):
 
 
 class RootTests(unittest.TestCase):
+    def test_the_boot_prefix_is_cut_once_sdram_has_been_restarted(self):
+        config = tomllib.loads(
+            Path(cp.__file__).with_name("placement_roots.toml").read_text()
+        )
+        start = next(
+            e
+            for e in config["pre_sdram"]["prefix"]
+            if "runtime::device::start" in e["function"]
+        )
+        self.assertEqual(
+            start.get("until_insn"), r"mrc\s+p15, #0x0, r\d+, c9, c12, #0x0"
+        )
+        self.assertNotIn("until", start)
+
     def test_a_root_pattern_matching_nothing_is_an_error(self):
         with self.assertRaises(cp.ConfigError):
             cp.match_roots(["^nothing_here$"], {"boot_root": "boot_root"})

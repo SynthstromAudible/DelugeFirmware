@@ -6,7 +6,7 @@
 """Checks a linked device image's code placement against what must run from on-chip SRAM.
 
 Rules, with roots from tools/placement_roots.toml:
-- pre_inflate: no function the boot reaches before it has inflated .sdram_init lies in SDRAM, which holds no code
+- pre_sdram: no function the boot reaches before it has restarted SDRAM (Board::new) lies in SDRAM, which it cannot fetch from until then
   until then. On an image that shares the pack's bytes with zero-initialised statics ([__late_bss_start,
   __late_bss_end)), none of those functions may load an address in that range either.
 - hot: no function the audio tier, the streaming tier or an interrupt reaches lies in SDRAM, where every fetch
@@ -168,8 +168,7 @@ def prefix(
     until_insn: str | None = None,
 ) -> tuple[set[str], set[int]]:
     """@p fn's callees and constants before a cut: its first call to a function whose demangled name matches
-    @p until, or its first instruction matching @p until_insn (for a step the optimiser inlined, such as the inflate's
-    final cache maintenance)."""
+    @p until, or its first instruction matching @p until_insn (for a step the optimiser inlined)."""
     if (until is None) == (until_insn is None):
         raise ConfigError(
             f"check_placement: {fn.name}'s prefix needs exactly one of until and until_insn"
@@ -378,7 +377,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         fn_names = {n: demangled[n] for n in fns}
         graph = call_graph(fns)
-        pre_cfg = config["pre_inflate"]
+        pre_cfg = config["pre_sdram"]
         pre = match_roots(pre_cfg["roots"], fn_names)
         code_only = match_roots(pre_cfg["code_only"], fn_names)
         hot = match_roots(hot_patterns(config, args.bench_image), fn_names)
@@ -406,10 +405,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"check_placement: {e}", file=sys.stderr)
         return 2
 
-    findings = sdram_reached(fns, graph, pre + code_only, *SDRAM, rule="pre_inflate")
-    # A prefix function's own body runs before the inflate too.
+    findings = sdram_reached(fns, graph, pre + code_only, *SDRAM, rule="pre_sdram")
+    # A prefix function's own body runs before SDRAM is restarted too.
     findings += [
-        Violation("pre_inflate", n, [n])
+        Violation("pre_sdram", n, [n])
         for n in prefix_fns
         if SDRAM[0] <= fns[n].address < SDRAM[1]
     ]
@@ -471,7 +470,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{size:9d}  {group}")
     print(
         f"check_placement: {len(findings)} finding(s), {len(covered)} known, {len(stale)} stale known; "
-        f"{len(reach(graph, pre))} pre-inflate and {len(hot_set)} hot functions walked"
+        f"{len(reach(graph, pre))} pre-SDRAM and {len(hot_set)} hot functions walked"
     )
     return verdict(len(findings), len(stale), args.bench_image)
 
