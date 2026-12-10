@@ -96,3 +96,9 @@ CI with no corpus, instead of *Skipped*. `./dbt test --update song-roundtrip` re
 the corpus. To make one: author a minimal song that exercises the structure, run
 it through the driver until it *settles* (exit 0), commit the emitted `gen1`, and
 re-record it with `./dbt test --update song-roundtrip` (or add its `gen1` SHA-256 under a `synthetic/<name>.XML` key).
+
+### Legacy fixtures (committed, refused at load)
+
+A form that only released firmware wrote is converted by `tools/deluge-upgrade`, and the firmware refuses it with a
+load error instead of loading it half-read. `tests/golden/songs/legacy/` holds one small song per such form;
+model-decode-diff requires each to be refused (driver exit 1), never loaded or frozen on.

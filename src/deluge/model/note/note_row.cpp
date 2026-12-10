@@ -2898,6 +2898,13 @@ Error NoteRow::readFromTree(Deserializer& reader, const deluge::storage::Value& 
 	int32_t newBendRange = -1;
 	Error error = Error::NONE;
 
+	// A kit row naming its drum by position is a form only released firmware wrote: tools/deluge-upgrade converts it
+	// to drumId. Loaded as it stands, every row would come out drumless and each drum would lose the params its row
+	// holds.
+	if (node.find("drumIndex") != nullptr) {
+		return Error::FILE_UNSUPPORTED;
+	}
+
 	// length first: it bounds readAutomationUpToPos for the param/note reads below.
 	if (const Value* n = node.find("length")) {
 		setLoopLengthIfIndependent(stringToInt(n->str().c_str()));
