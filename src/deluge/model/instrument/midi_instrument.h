@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "midi/protocol/member_channel_allocator.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "project/doc_output.h"
 #include "util/containers.h"
@@ -30,8 +31,6 @@ class ModelStackWithThreeMainThings;
 class ModelStackWithSoundFlags;
 
 struct MPEOutputMemberChannel {
-	int16_t lastNoteCode{32767};
-	uint16_t noteOffOrder{0};
 	int16_t lastXValueSent{0};        // The actual 14-bit number. But signed (goes positive and negative).
 	int8_t lastYAndZValuesSent[2]{0}; // The actual 7-bit numbers. Y goes both positive and negative.
 };
@@ -158,6 +157,8 @@ public:
 
 	// Numbers 0 to 15 can all be an MPE member depending on configuration
 	MPEOutputMemberChannel mpeOutputMemberChannels[16];
+	/// Which member channel a new MPE note goes out on, and each channel's last note and note-off order.
+	deluge::midi::MemberChannelAllocator memberChannelAllocator;
 
 	char const* getXMLTag() override { return "midi"; }
 	char const* getSlotXMLTag() override {
