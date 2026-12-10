@@ -1070,15 +1070,12 @@ void View::getParameterNameFromModEncoder(int32_t whichModEncoder, char* paramet
 				}
 			}
 
-			paramDisplayName.append(modulation::params::getPatchedParamShortName(
-			    modelStackWithParam->paramId, (ModControllableAudio*)activeModControllableModelStack.modControllable));
+			paramDisplayName.append(
+			    modulation::params::getPatchedParamShortName(modelStackWithParam->paramId, activeAudioControls()));
 			strncpy(parameterName, paramDisplayName.c_str(), 29);
 		}
 		else {
-			strncpy(parameterName,
-			        getParamDisplayName(kind, modelStackWithParam->paramId,
-			                            (ModControllableAudio*)activeModControllableModelStack.modControllable),
-			        29);
+			strncpy(parameterName, getParamDisplayName(kind, modelStackWithParam->paramId, activeAudioControls()), 29);
 		}
 	}
 }
@@ -1158,8 +1155,7 @@ void View::displayModEncoderValuePopup(params::Kind kind, int32_t paramID, int32
 				parameter_name.append(sourceToStringShort(source2));
 				parameter_name.append("->");
 			}
-			parameter_name.append(modulation::params::getPatchedParamShortName(
-			    paramID, (ModControllableAudio*)view.activeModControllableModelStack.modControllable));
+			parameter_name.append(modulation::params::getPatchedParamShortName(paramID, view.activeAudioControls()));
 		}
 		else if (output && output->type == OutputType::MIDI_OUT
 		         && (kind == params::Kind::MIDI || kind == params::Kind::EXPRESSION)) {
@@ -1188,8 +1184,7 @@ void View::displayModEncoderValuePopup(params::Kind kind, int32_t paramID, int32
 			}
 		}
 		else {
-			const char* name = getParamDisplayName(
-			    kind, paramID, (ModControllableAudio*)view.activeModControllableModelStack.modControllable);
+			const char* name = getParamDisplayName(kind, paramID, view.activeAudioControls());
 			if (name != l10n::get(l10n::String::STRING_FOR_NONE)) {
 				parameter_name.append(name);
 			}
@@ -1200,9 +1195,7 @@ void View::displayModEncoderValuePopup(params::Kind kind, int32_t paramID, int32
 	// display stutter quantization instead of knob position
 	// int32_t quantization_level = 0;
 	int32_t current_display_value = 0;
-	if (isParamQuantizedStutter(kind, paramID,
-	                            (ModControllableAudio*)view.activeModControllableModelStack.modControllable)
-	    && !isUIModeActive(UI_MODE_STUTTERING)) {
+	if (isParamQuantizedStutter(kind, paramID, view.activeAudioControls()) && !isUIModeActive(UI_MODE_STUTTERING)) {
 		if (newKnobPos < -39) { // 4ths stutter: no leds turned on
 			current_display_value = 4;
 			parameter_value.append("4ths");
@@ -1835,6 +1828,20 @@ bool View::isClipContext() {
 		            && activeModControllableModelStack.getTimelineCounter() != currentSong);
 	}
 	return itsAClip;
+}
+
+ModControllableAudio* View::activeAudioControls() {
+	ModControllable* controls = activeModControllableModelStack.modControllable;
+	if (controls == nullptr) {
+		return nullptr;
+	}
+	if (isClipContext()) {
+		OutputType type = static_cast<Clip*>(activeModControllableModelStack.getTimelineCounter())->output->type;
+		if (type == OutputType::MIDI_OUT || type == OutputType::CV) {
+			return nullptr;
+		}
+	}
+	return static_cast<ModControllableAudio*>(controls);
 }
 
 void View::displayAutomation() {

@@ -8,7 +8,7 @@ guidebook:
   chapter: 4
   pdfPages: []
   printedPages: []
-  firmware: "C1.3.0"
+  firmware: "c1.3.0"
   communityEquivalent: null
   mergeStatus: "unreviewed"
 ---
@@ -18,7 +18,7 @@ import { Badge, Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
-<Badge text="C1.3" variant="tip" />
+<Badge text="c1.3" variant="tip" />
 
 The note editor and note row editor are menus for the settings that belong to notes like velocity, probability, iterance and fill. They show these settings together and let you move from note to note, or row to row, without leaving the menu. They are also where you set custom iterance steps.
 
@@ -36,8 +36,7 @@ Probability and iterance can also be changed without the menus: hold a note or a
    - `PROBABILITY`: the chance of the note playing, from 5% to 100%.
    - `ITERANCE`: which repeats of the clip the note plays on, for example `1 of 4`. Choose `CUSTOM` and press :key[Select] to pick the repeats yourself (see [Custom iterance](#custom-iterance)).
    - `FILL`: `OFF`, `FILL` (plays only while fill is active) or `NOT FILL` (plays only while fill is not active).
-   - `PARAM LOCKS` <Badge text="C1.4" variant="tip" />: the selected note's parameter locks (see [Locking a sound setting on a note](/guidebook/04-sequencing/05-note-characteristics#locking-a-sound-setting-on-a-note)).
-   - On OLED the settings are shown as a [horizontal menu](/guidebook/02-basics/04-menus#horizontal-menus). Press :key[CrossScreen] for the next page, where `PARAM LOCKS` is, and :key[Scale] to go back.
+   - `PARAM LOCKS` <Badge text="c1.4" variant="tip" />: the selected note's parameter locks (see [Locking a sound setting on a note](/guidebook/04-sequencing/05-note-characteristics#locking-a-sound-setting-on-a-note)).
 3. To edit other notes, press them on the grid. The selected notes pulse, and notes whose probability, iterance or fill have been changed from the default are shown yellow. Hold several pads to select several notes.
 4. Scroll with :key[Turn Vertical] and :key[Turn Horizontal], and zoom with :key[Press Turn Horizontal], to reach notes that aren't on screen.
 5. Press :key[Back] to leave the menu, or press any pad in the sidebar.
