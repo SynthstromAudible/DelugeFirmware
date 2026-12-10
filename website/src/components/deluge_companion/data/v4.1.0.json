@@ -2289,11 +2289,7 @@
         "label": "Options > Collect media",
         "menuContext": "NONE",
         "menuTitle": "Options",
-        "menuOptions": [
-          "Collect media",
-          "Create folder",
-          "Delete"
-        ],
+        "menuOptions": ["Collect media", "Create folder", "Delete"],
         "menuSelectedIndex": 0
       },
       {
@@ -2340,11 +2336,7 @@
         "label": "Options > Create folder",
         "menuContext": "NONE",
         "menuTitle": "Options",
-        "menuOptions": [
-          "Collect media",
-          "Create folder",
-          "Delete"
-        ],
+        "menuOptions": ["Collect media", "Create folder", "Delete"],
         "menuSelectedIndex": 1
       },
       {
