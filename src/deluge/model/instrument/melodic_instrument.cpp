@@ -41,6 +41,7 @@
 #include "modulation/arpeggiator.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "project/doc_output.h"
 #include "project/owner_key.h"
 #include "util/notify.h"
 #include <algorithm>
@@ -83,6 +84,15 @@ bool MelodicInstrument::writeMelodicInstrumentAttributesToFile(Serializer& write
 				writer.writeAttribute("inputMidiChannel", input.channel_or_zone);
 			}
 		}
+		// A clipless track's ranges, only where one was set (P5-4a2c3b3): a file with none is as before
+		if (docOutput_ != nullptr) {
+			if (docOutput_->bend_range) {
+				writer.writeAttribute("bendRange", *docOutput_->bend_range);
+			}
+			if (docOutput_->bend_range_mpe) {
+				writer.writeAttribute("bendRangeMPE", *docOutput_->bend_range_mpe);
+			}
+		}
 	}
 
 	return false;
@@ -101,6 +111,21 @@ void MelodicInstrument::writeMelodicInstrumentTagsToFile(Serializer& writer, Cli
 	}
 }
 
+void MelodicInstrument::seedDocOutputIdentity() {
+	Instrument::seedDocOutputIdentity();
+	if (docOutput_ == nullptr) {
+		return;
+	}
+	// Taken once: the record is the ranges' home from here, which a later reseed (a preset swap) must not undo
+	if (readBendRanges_[BEND_RANGE_MAIN]) {
+		docOutput_->bend_range = readBendRanges_[BEND_RANGE_MAIN];
+	}
+	if (readBendRanges_[BEND_RANGE_FINGER_LEVEL]) {
+		docOutput_->bend_range_mpe = readBendRanges_[BEND_RANGE_FINGER_LEVEL];
+	}
+	readBendRanges_ = {};
+}
+
 bool MelodicInstrument::readTagFromFile(Deserializer& reader, char const* tagName) {
 
 	// Annoyingly, I used one-off tag names here, rather than it conforming to what the LearnedMIDI class now uses.
@@ -110,6 +135,11 @@ bool MelodicInstrument::readTagFromFile(Deserializer& reader, char const* tagNam
 	}
 	else if (!strcmp(tagName, "inputMPEZone")) {
 		midiInput.readMPEZone(reader);
+		reader.exitTag();
+	}
+	else if (!strcmp(tagName, "bendRange") || !strcmp(tagName, "bendRangeMPE")) {
+		readBendRanges_[strcmp(tagName, "bendRange") == 0 ? BEND_RANGE_MAIN : BEND_RANGE_FINGER_LEVEL] =
+		    reader.readTagOrAttributeValueInt();
 		reader.exitTag();
 	}
 	else if (!strcmp(tagName, "inputMidiDevice")) {
@@ -391,9 +421,9 @@ void MelodicInstrument::offerBendRangeUpdate(ModelStack* modelStack, MIDICable& 
 						}
 					}
 				}
-				// The active clip's own params where there is one (getParamManager): no row
-				deluge::edits::bendRangeFor(static_cast<InstrumentClip*>(activeClip), nullptr, *paramManager,
-				                            whichBendRange, bendSemitones);
+				// The active clip's own range, or the clipless track's
+				deluge::edits::bendRangeFor(*this, static_cast<InstrumentClip*>(activeClip), nullptr, whichBendRange,
+				                            bendSemitones);
 			}
 		}
 	}

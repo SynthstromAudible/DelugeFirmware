@@ -22,6 +22,9 @@
 #include "modulation/arpeggiator.h"
 #include "util/containers.h"
 
+#include <array>
+#include <optional>
+
 class PostArpTriggerable;
 class NoteRow;
 class ModelStackWithAutoParam;
@@ -49,6 +52,8 @@ public:
 	bool writeMelodicInstrumentAttributesToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song);
 	void writeMelodicInstrumentTagsToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song);
 	bool readTagFromFile(Deserializer& reader, char const* tagName) override;
+	/// @brief The base's, and the clipless bend ranges the track's element held, which the read keeps until here.
+	void seedDocOutputIdentity() override;
 
 	void offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable, bool on,
 	                       int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
@@ -121,4 +126,6 @@ public:
 
 private:
 	void possiblyRefreshAutomationEditorGrid(int32_t ccNumber);
+	/// The clipless bend ranges the element read gave ("bendRange", "bendRangeMPE"), until the record takes them.
+	std::array<std::optional<int32_t>, 2> readBendRanges_{};
 };

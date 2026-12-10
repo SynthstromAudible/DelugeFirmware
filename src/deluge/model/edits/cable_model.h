@@ -88,8 +88,8 @@ void apply(Store store, CableEdit& edit, TimeType time);
                                               synth::CableTarget target);
 [[nodiscard]] std::optional<CableEdit> settle(::Song& song, const project::ParamAddress& owner, size_t index,
                                               bool holds_something, bool clip_active);
-/// @brief apply() on the owner's store, marked, and followed by the player at once (modulation::followCablesNow): the
-/// consequences an undo or redo reverts after it resolve their lanes through the set.
+/// @brief apply() on the owner's store, marked, and followed by the player at once (modulation::followStructureNow):
+/// the consequences an undo or redo reverts after it resolve their lanes through the set.
 void apply(::Song& song, const project::ParamAddress& owner, CableEdit& edit, TimeType time);
 /// @}
 

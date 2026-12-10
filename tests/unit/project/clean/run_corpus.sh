@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The clean-roundtrip gate over the song corpora: builds the standalone driver in the host tree (configured by
-# `./dbt test unit`) and runs it on $DELUGE_SONG_CORPUS, else $DELUGE_BACKUP/SONGS, else ~/Deluge Backup/SONGS; and on
-# $DELUGE_LEGACY_CORPUS too when it is set (the files as the releases wrote them, before the upgrader).
+# `./dbt test unit`) and runs it on the song corpus tests/integration/corpus/driver.py chooses (DELUGE_SONG_CORPUS, else
+# the raw XML backup with DELUGE_SONG_CORPUS_RAW=1, else the upgraded corpus); and on $DELUGE_LEGACY_CORPUS too when it
+# is set (the files as the releases wrote them, before the upgrader).
 #
 # Gate clean-roundtrip-corpus:
 #     the model read back from each corpus song's clean save equals the model the legacy decoder read from the file,
@@ -22,17 +23,13 @@ if command -v flock >/dev/null; then
 else
     "${build[@]}" >/dev/null
 fi
-corpus=""
-for candidate in "${DELUGE_SONG_CORPUS:-}" "${DELUGE_BACKUP:+$DELUGE_BACKUP/SONGS}" "$HOME/Deluge Backup/SONGS"; do
-    if [[ -n "$candidate" && -d "$candidate" ]]; then
-        corpus="$candidate"
-        break
-    fi
-done
+# The corpus as tests/integration/corpus/driver.py chooses it: its path, then where it came from.
+{ read -r corpus; read -r source; } < <(python3 "$repo/tests/integration/corpus/driver.py" corpus)
 if [[ -z "$corpus" ]]; then
-    echo "clean-roundtrip-corpus: no song corpus (set DELUGE_SONG_CORPUS)" >&2
+    echo "clean-roundtrip-corpus: no song corpus ($source: no directory; set DELUGE_SONG_CORPUS)" >&2
     exit 77
 fi
+echo "CORPUS $corpus ($source)"
 corpora=("$corpus")
 if [[ -n "${DELUGE_LEGACY_CORPUS:-}" && -d "$DELUGE_LEGACY_CORPUS" && "$DELUGE_LEGACY_CORPUS" != "$corpus" ]]; then
     corpora+=("$DELUGE_LEGACY_CORPUS")

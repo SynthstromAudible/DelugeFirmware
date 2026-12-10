@@ -539,8 +539,7 @@ void runTick() {
 		// Upstream USB cable 2 is constructed with MPE zones on, and a port with zones is worth writing -- so on a
 		// default device the table is never empty. Turn them off, as a user clearing them would.
 		for (auto& port : MIDIDeviceManager::upstreamUSBMIDICable2.ports) {
-			port.mpeLowerZoneLastMemberChannel = 0;
-			port.mpeUpperZoneLastMemberChannel = 15;
+			port.setZoneLastMemberChannels(0, 15);
 		}
 		// It is also constructed not receiving clock. Everything else a cable can hold is cleared too, so the
 		// precondition does not depend on what an earlier run left in the reused card image's settings.
@@ -865,8 +864,8 @@ void runTick() {
 		runtimeFeatureSettings.writeSettingsToFile();
 		MIDIDeviceManager::dinMIDIPorts.sendClock = g_originalSendClock;
 		for (size_t i = 0; i < 2; i++) {
-			MIDIDeviceManager::upstreamUSBMIDICable2.ports[i].mpeLowerZoneLastMemberChannel = g_originalCable2Lower[i];
-			MIDIDeviceManager::upstreamUSBMIDICable2.ports[i].mpeUpperZoneLastMemberChannel = g_originalCable2Upper[i];
+			MIDIDeviceManager::upstreamUSBMIDICable2.ports[i].setZoneLastMemberChannels(g_originalCable2Lower[i],
+			                                                                            g_originalCable2Upper[i]);
 		}
 		MIDIDeviceManager::upstreamUSBMIDICable2.sendClock = g_originalCable2SendClock;
 		MIDIDeviceManager::upstreamUSBMIDICable2.receiveClock = g_originalCable2ReceiveClock;
@@ -925,8 +924,8 @@ void deluge_scenario_settings_channel_begin(void) {
 	g_original = runtimeFeatureSettings.get(kProbeSetting);
 	g_originalSendClock = MIDIDeviceManager::dinMIDIPorts.sendClock;
 	for (size_t i = 0; i < 2; i++) {
-		g_originalCable2Lower[i] = MIDIDeviceManager::upstreamUSBMIDICable2.ports[i].mpeLowerZoneLastMemberChannel;
-		g_originalCable2Upper[i] = MIDIDeviceManager::upstreamUSBMIDICable2.ports[i].mpeUpperZoneLastMemberChannel;
+		g_originalCable2Lower[i] = MIDIDeviceManager::upstreamUSBMIDICable2.ports[i].lowerZoneLastMemberChannel();
+		g_originalCable2Upper[i] = MIDIDeviceManager::upstreamUSBMIDICable2.ports[i].upperZoneLastMemberChannel();
 	}
 	g_originalCable2SendClock = MIDIDeviceManager::upstreamUSBMIDICable2.sendClock;
 	g_originalCable2ReceiveClock = MIDIDeviceManager::upstreamUSBMIDICable2.receiveClock;

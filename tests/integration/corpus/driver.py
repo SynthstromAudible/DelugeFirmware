@@ -55,16 +55,66 @@ def default_binary() -> Path:
     )
 
 
+# The song corpus the runners read unless told otherwise: the card backup's songs as tools/deluge-upgrade wrote them,
+# in the main checkout's estate (a worktree finds its main checkout's). It is the only place the path is named: a
+# regenerated corpus is a new dated folder, set here.
+UPGRADED_CORPUS = Path(".superpowers/estate/corpus-upgraded-2026-11-30/SONGS")
+# Set to 1 to read the card backup's raw XML songs instead: DELUGE_BACKUP's SONGS, else ~/Deluge Backup/SONGS. Forms
+# only the upgrader reads are refused there, so a run over it is a load-refusal check, not the gates' corpus.
+RAW_XML_OPT_IN = "DELUGE_SONG_CORPUS_RAW"
+
+
+def main_checkout(repo: Path = REPO) -> Path:
+    """The main checkout of `repo`: itself, or for a git worktree (whose .git is a file naming its gitdir) the tree
+    that owns the shared git directory. Read from the files, not git, so a bisect's GIT_DIR cannot redirect it."""
+    dotgit = repo / ".git"
+    if not dotgit.is_file():
+        return repo
+    gitdir = Path(dotgit.read_text().split("gitdir:", 1)[1].strip())
+    gitdir = gitdir if gitdir.is_absolute() else (repo / gitdir)
+    commondir = gitdir / "commondir"
+    if not commondir.is_file():
+        return repo
+    return (gitdir / commondir.read_text().strip()).resolve().parent
+
+
+def raw_xml_corpus() -> str:
+    """The card backup's raw XML songs, which only the RAW_XML_OPT_IN run reads."""
+    if backup := os.environ.get("DELUGE_BACKUP"):
+        return os.path.join(backup, "SONGS")
+    return os.path.join(os.path.expanduser("~"), "Deluge Backup", "SONGS")
+
+
+def corpus_choice() -> tuple[str | None, str]:
+    """The song corpus and where it came from: DELUGE_SONG_CORPUS when set, else the raw XML backup when
+    RAW_XML_OPT_IN is 1, else the upgraded corpus. The path is None when that directory does not exist."""
+    if named := os.environ.get("DELUGE_SONG_CORPUS"):
+        return (named if os.path.isdir(named) else None), "DELUGE_SONG_CORPUS"
+    if os.environ.get(RAW_XML_OPT_IN) == "1":
+        raw = raw_xml_corpus()
+        return (
+            raw if os.path.isdir(raw) else None
+        ), f"raw XML backup, {RAW_XML_OPT_IN}=1"
+    upgraded = str(main_checkout() / UPGRADED_CORPUS)
+    return (
+        upgraded if os.path.isdir(upgraded) else None
+    ), "upgraded corpus, the default"
+
+
 def default_corpus() -> str | None:
-    """The song corpus: DELUGE_SONG_CORPUS, else DELUGE_BACKUP's SONGS, else ~/Deluge Backup/SONGS."""
-    candidates = [os.environ.get("DELUGE_SONG_CORPUS")]
-    if os.environ.get("DELUGE_BACKUP"):
-        candidates.append(os.path.join(os.environ["DELUGE_BACKUP"], "SONGS"))
-    candidates.append(os.path.join(os.path.expanduser("~"), "Deluge Backup", "SONGS"))
-    for c in candidates:
-        if c and os.path.isdir(c):
-            return c
-    return None
+    """The song corpus a runner reads when given no --corpus (corpus_choice)."""
+    return corpus_choice()[0]
+
+
+def announce_corpus(corpus: str | None) -> None:
+    """Print the corpus a runner is about to read, and where it came from, as `CORPUS <path> (<source>)`."""
+    path, source = corpus_choice()
+    if not corpus:
+        print(f"CORPUS none ({source}: no directory)")
+    elif path is not None and os.path.abspath(corpus) == os.path.abspath(path):
+        print(f"CORPUS {corpus} ({source})")
+    else:
+        print(f"CORPUS {corpus} (--corpus)")
 
 
 def run(
@@ -199,6 +249,7 @@ def baseline_diff(
     ap.add_argument("--timeout", type=int, default=120)
     ap.add_argument("--jobs", type=int, default=default_jobs())
     args = ap.parse_args(argv)
+    announce_corpus(args.corpus)
     updating = golden_update.updating()
 
     def strip_comments(text):
@@ -301,6 +352,7 @@ def self_checking_sweep(
     ap.add_argument("--timeout", type=int, default=120)
     ap.add_argument("--jobs", type=int, default=default_jobs())
     args = ap.parse_args(argv)
+    announce_corpus(args.corpus)
 
     if not os.path.isdir(args.corpus):
         print("SKIP: no song corpus (DELUGE_SONG_CORPUS)")
@@ -356,3 +408,12 @@ def save_digest(saved: bytes) -> str:
     emptied, since that names the firmware that wrote the file, not what the file holds -- a version bump changes no
     fixture."""
     return hashlib.sha256(_FIRMWARE_VERSION.sub(rb'\1"', saved)).hexdigest()
+
+
+if __name__ == "__main__":
+    # `driver.py corpus`: the corpus path on one line and its source on the next, for the shell runners.
+    if sys.argv[1:] != ["corpus"]:
+        sys.exit("usage: driver.py corpus")
+    chosen, why = corpus_choice()
+    print(chosen or "")
+    print(why)

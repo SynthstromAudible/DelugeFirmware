@@ -182,8 +182,8 @@ describe model_nodes("the model groups' menus edit their records by descriptor",
 		clip->docClip_->values.bend_range_mpe.reset();
 		ExpressionParamSet* expression = clip->paramManager.getOrCreateExpressionParamSet();
 		expect(expression).not_().to_be_null();
-		expression->bendRanges[BEND_RANGE_MAIN] = 5;
-		expression->bendRanges[BEND_RANGE_FINGER_LEVEL] = 40;
+		expression->setBendRange(BEND_RANGE_MAIN, 5);
+		expression->setBendRange(BEND_RANGE_FINGER_LEVEL, 40);
 		const uint8_t defaults[] = {FlashStorage::defaultBendRange[0], FlashStorage::defaultBendRange[1]};
 		FlashStorage::defaultBendRange[0] = 9;
 		FlashStorage::defaultBendRange[1] = 20;
@@ -208,7 +208,7 @@ describe model_nodes("the model groups' menus edit their records by descriptor",
 		row->docNoteRow_->bend_range.reset();
 		ExpressionParamSet* expression = row->paramManager.getOrCreateExpressionParamSet(true);
 		expect(expression).not_().to_be_null();
-		expression->bendRanges[BEND_RANGE_FINGER_LEVEL] = 17;
+		expression->setBendRange(BEND_RANGE_FINGER_LEVEL, 17);
 		expect(menu::bindings::read(nodes::drum_bend_range, ctx)).to_equal(17);
 	});
 

@@ -23,13 +23,18 @@
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "modulation/params/param_manager.h"
+#include "modulation/params/param_set.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/doc_output.h"
+#include "storage/flash_storage.h"
 #include "util/exceptions.h"
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace deluge::bridge {
@@ -88,6 +93,28 @@ void clear_view(ParamHolder owner) {
 	}
 	else if (::Drum* drum = owner.drum(); drum->type == DrumType::SOUND) {
 		static_cast<::SoundDrum*>(drum)->clipless_is_view_ = false;
+	}
+}
+} // namespace
+
+namespace {
+/// The track's clipless bend-range records, from the set now in its clipless slot (a clip's, at its last clip's
+/// going): a range the track recorded, or one the set holds apart from the device's default, is the set's, so a save
+/// and the model's read give what plays. A range never set and still the default stays unrecorded, so the file is as
+/// before (P5-4a2c3b3).
+void recordCliplessBendRanges(ParamHolder owner, ParamManager& slot) {
+	::Output* output = owner.output();
+	const ExpressionParamSet* expression = slot.getExpressionParamSet();
+	if (output == nullptr || output->docOutput_ == nullptr || expression == nullptr) {
+		return;
+	}
+	for (const int32_t which : {BEND_RANGE_MAIN, BEND_RANGE_FINGER_LEVEL}) {
+		std::optional<int32_t>& record =
+		    which == BEND_RANGE_MAIN ? output->docOutput_->bend_range : output->docOutput_->bend_range_mpe;
+		const int32_t range = expression->bendRange(which);
+		if (record || range != FlashStorage::defaultBendRange[which]) {
+			record = range;
+		}
 	}
 }
 } // namespace
@@ -185,6 +212,9 @@ void hold_params(ParamHolder owner, const ::Clip* clip, ParamManagerForTimeline*
 		}
 		else {
 			slot->receiveMains(*paramManager);
+		}
+		if (!clipId) {
+			recordCliplessBendRanges(owner, *slot);
 		}
 	} catch (deluge::exception&) {
 		paramManager->destructAndForgetParamCollections();

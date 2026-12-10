@@ -52,9 +52,19 @@ mismatch.
 
 ### Corpus is bring-your-own (out-of-repo)
 
-Only the **hashes** (`tests/golden/songs/fixtures.json`) are committed; the song `.XML` files
-stay out-of-repo (privacy/licensing). Point the runner at your songs via
-`$DELUGE_SONG_CORPUS` or `--corpus` (default `$DELUGE_BACKUP/SONGS`, else `~/Deluge Backup/SONGS`).
+Only the **hashes** (`tests/golden/songs/fixtures.json`) are committed; the songs stay out-of-repo
+(privacy/licensing). `driver.py` chooses the corpus every runner here reads (and the shell runners under
+`tests/unit/project/*/run_corpus.sh`, through `python3 tests/integration/corpus/driver.py corpus`):
+
+1. `--corpus <dir>`, or `$DELUGE_SONG_CORPUS`, when given;
+2. else, with `DELUGE_SONG_CORPUS_RAW=1`, the card backup's raw XML songs (`$DELUGE_BACKUP/SONGS`, else
+   `~/Deluge Backup/SONGS`). Forms only `tools/deluge-upgrade` reads are refused at load there, so such a run checks
+   refusals, not the gates' corpus;
+3. else the **upgraded corpus**: the backup run through `tools/deluge-upgrade`, at `UPGRADED_CORPUS` in `driver.py`
+   (under the main checkout's `.superpowers/estate/`; a worktree finds its main checkout's). A regenerated corpus is a
+   new dated folder: change that one constant.
+
+Each runner prints `CORPUS <path> (<source>)` before it starts, so a log says which corpus it read.
 Fixtures are keyed by path **relative to the corpus root**, so anyone with the
 same songs at the same relative layout can verify the exact same hashes.
 
@@ -96,3 +106,9 @@ CI with no corpus, instead of *Skipped*. `./dbt test --update song-roundtrip` re
 the corpus. To make one: author a minimal song that exercises the structure, run
 it through the driver until it *settles* (exit 0), commit the emitted `gen1`, and
 re-record it with `./dbt test --update song-roundtrip` (or add its `gen1` SHA-256 under a `synthetic/<name>.XML` key).
+
+### Legacy fixtures (committed, refused at load)
+
+A form that only released firmware wrote is converted by `tools/deluge-upgrade`, and the firmware refuses it with a
+load error instead of loading it half-read. `tests/golden/songs/legacy/` holds one small song per such form;
+model-decode-diff requires each to be refused (driver exit 1), never loaded or frozen on.

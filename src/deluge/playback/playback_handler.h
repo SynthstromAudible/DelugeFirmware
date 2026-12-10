@@ -76,7 +76,8 @@ public:
 	void clockMessageReceived(uint32_t time);
 	void tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed);
 	bool isCurrentlyRecording();
-	void positionPointerReceived(uint8_t data1, uint8_t data2);
+	/// A received song position pointer: @p position in MIDI beats (sixteenth notes, 14 bits).
+	void positionPointerReceived(uint16_t position);
 	void doSongSwap(bool preservePlayPosition = false);
 	void forceResetPlayPos(Song* song, bool restartingPlaybackAtBeginning = false);
 	void expectEvent();

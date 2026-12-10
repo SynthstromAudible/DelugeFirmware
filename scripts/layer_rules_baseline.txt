@@ -85,6 +85,7 @@ src/deluge/model/clip/clip.cpp	interaction-model-stacks	37
 src/deluge/model/clip/clip.cpp	model-calls-ui	2
 src/deluge/model/clip/clip.h	interaction-model-stacks	35
 src/deluge/model/clip/clip_reconciler.cpp	interaction-model-stacks	11
+src/deluge/model/clip/instrument_clip.cpp	interaction-cc-set-writes	2
 src/deluge/model/clip/instrument_clip.cpp	interaction-model-stacks	169
 src/deluge/model/clip/instrument_clip.cpp	model-calls-display	1
 src/deluge/model/clip/instrument_clip.cpp	model-calls-ui	3
@@ -105,6 +106,8 @@ src/deluge/model/consequence/consequence_audio_clip_set_sample.cpp	interaction-m
 src/deluge/model/consequence/consequence_audio_clip_set_sample.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_begin_playback.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_begin_playback.h	interaction-model-stacks	1
+src/deluge/model/consequence/consequence_cc_delta.cpp	interaction-model-stacks	1
+src/deluge/model/consequence/consequence_cc_delta.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_clip_begin_linear_record.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_clip_begin_linear_record.cpp	model-calls-ui	1
 src/deluge/model/consequence/consequence_clip_begin_linear_record.h	interaction-model-stacks	1
@@ -112,6 +115,8 @@ src/deluge/model/consequence/consequence_edit.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_edit.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_instrument_delta.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_instrument_delta.h	interaction-model-stacks	1
+src/deluge/model/consequence/consequence_mod_knob_cc.cpp	interaction-model-stacks	1
+src/deluge/model/consequence/consequence_mod_knob_cc.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_output_existence.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_output_existence.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_overdub_begun.cpp	interaction-model-stacks	3
@@ -183,11 +188,13 @@ src/deluge/model/instrument/melodic_instrument.cpp	interaction-model-stacks	31
 src/deluge/model/instrument/melodic_instrument.cpp	model-calls-ui	2
 src/deluge/model/instrument/melodic_instrument.cpp	note-row-stacks	1
 src/deluge/model/instrument/melodic_instrument.h	interaction-model-stacks	20
+src/deluge/model/instrument/midi_instrument.cpp	interaction-cc-set-writes	1
 src/deluge/model/instrument/midi_instrument.cpp	interaction-model-stacks	9
 src/deluge/model/instrument/midi_instrument.h	interaction-model-stacks	8
 src/deluge/model/instrument/non_audio_instrument.cpp	interaction-model-stacks	3
 src/deluge/model/instrument/non_audio_instrument.h	interaction-model-stacks	5
 src/deluge/model/mod_controllable/delay_type.cpp	lane-target-engine-manager	2
+src/deluge/model/note/note_row.cpp	interaction-cc-set-writes	1
 src/deluge/model/note/note_row.cpp	interaction-model-stacks	71
 src/deluge/model/note/note_row.h	interaction-model-stacks	42
 src/deluge/model/output.cpp	interaction-model-stacks	13
@@ -195,6 +202,7 @@ src/deluge/model/output.h	interaction-model-stacks	17
 src/deluge/model/project_bridge/cable_bridge.cpp	interaction-cable-set-writes	1
 src/deluge/model/project_bridge/lane_target.cpp	note-row-stacks	1
 src/deluge/model/project_bridge/param_build.cpp	interaction-cable-set-writes	2
+src/deluge/model/project_bridge/param_build.cpp	interaction-cc-set-writes	1
 src/deluge/model/project_bridge/param_selection.cpp	interaction-model-stacks	1
 src/deluge/model/project_bridge/param_selection.h	interaction-model-stacks	3
 src/deluge/model/project_bridge/param_stack.cpp	interaction-cable-set-writes	1
@@ -203,6 +211,7 @@ src/deluge/model/project_bridge/param_stack.h	interaction-model-stacks	2
 src/deluge/model/project_bridge/param_tree.cpp	interaction-cable-set-writes	1
 src/deluge/model/project_bridge/setting_apply.cpp	interaction-model-stacks	10
 src/deluge/model/project_bridge/setting_apply.cpp	note-row-stacks	1
+src/deluge/model/project_bridge/setting_projection.cpp	interaction-cc-set-writes	3
 src/deluge/model/project_bridge/setting_projection.cpp	interaction-model-stacks	10
 src/deluge/model/project_bridge/setting_projection.cpp	note-row-stacks	1
 src/deluge/model/sample/sample_recorder.cpp	model-calls-ui	1

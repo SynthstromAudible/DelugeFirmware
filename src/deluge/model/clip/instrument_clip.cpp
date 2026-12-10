@@ -35,6 +35,7 @@
 #include "model/drum/drum_name.h"
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/setting_edit.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/cv_instrument.h"
@@ -2120,32 +2121,32 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 		if (midiInput->containsSomething() && midiInput->cable) {
 			MIDICable& cable = *midiInput->cable;
 
-			int32_t zone = midiInput->channelOrZone - MIDI_CHANNEL_MPE_LOWER_ZONE;
+			const std::optional<deluge::midi::Zone> zone = mpeZoneOf(midiInput->channelOrZone);
 
-			uint8_t newBendRanges[2];
+			uint8_t newBendRanges[2]{};
 
 			// MPE input
-			if (zone >= 0) {
-				newBendRanges[BEND_RANGE_MAIN] = cable.mpeZoneBendRanges[zone][BEND_RANGE_MAIN];
-				newBendRanges[BEND_RANGE_FINGER_LEVEL] = cable.mpeZoneBendRanges[zone][BEND_RANGE_FINGER_LEVEL];
+			if (zone) {
+				newBendRanges[BEND_RANGE_MAIN] = cable.zoneBendRange(*zone, BEND_RANGE_MAIN);
+				newBendRanges[BEND_RANGE_FINGER_LEVEL] = cable.zoneBendRange(*zone, BEND_RANGE_FINGER_LEVEL);
 
 				if (newBendRanges[BEND_RANGE_FINGER_LEVEL]) {
 					if (!hasAnyPitchExpressionAutomationOnNoteRows()) {
-						ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet();
-						if (expressionParams) {
-							expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL] =
-							    newBendRanges[BEND_RANGE_FINGER_LEVEL];
-							docClip_->values.bend_range_mpe = newBendRanges[BEND_RANGE_FINGER_LEVEL];
-						}
+						// The clip's setting: its record, projected onto the set
+						deluge::edits::clipValueSettingFor(
+						    *this, "bendRangeMPE",
+						    deluge::serialization::Value::makeNumber(newBendRanges[BEND_RANGE_FINGER_LEVEL]));
 					}
 				}
 
 				goto probablyApplyBendRangeMain;
 			}
 
-			// Normal single-channel MIDI input
+			// Normal single-channel MIDI input (a CC or program change names no channel and brings no bend range)
 			else {
-				newBendRanges[BEND_RANGE_MAIN] = cable.inputChannels[midiInput->channelOrZone].bendRange;
+				if (midiInput->channelOrZone < IS_A_CC) {
+					newBendRanges[BEND_RANGE_MAIN] = cable.channelBendRange(midiInput->channelOrZone);
+				}
 probablyApplyBendRangeMain:
 				// If we actually have a bend range to apply...
 				if (newBendRanges[BEND_RANGE_MAIN]) {
@@ -2154,8 +2155,9 @@ probablyApplyBendRangeMain:
 					// And only if mono pitch doesn't already contain data/automation...
 					if (expressionParams
 					    && !expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
-						expressionParams->bendRanges[BEND_RANGE_MAIN] = newBendRanges[BEND_RANGE_MAIN];
-						docClip_->values.bend_range = newBendRanges[BEND_RANGE_MAIN];
+						deluge::edits::clipValueSettingFor(
+						    *this, "bendRange",
+						    deluge::serialization::Value::makeNumber(newBendRanges[BEND_RANGE_MAIN]));
 					}
 				}
 			}
@@ -2730,10 +2732,10 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 
 			// The ranges are the clip's values; a clip that holds none plays (and saves) its expression set's.
 			writer.writeTag("bendRange", deluge::project::resolve(docClip_->values, "bendRange",
-			                                                      expressionParams->bendRanges[BEND_RANGE_MAIN]));
+			                                                      expressionParams->bendRange(BEND_RANGE_MAIN)));
 			writer.writeTag("bendRangeMPE",
 			                deluge::project::resolve(docClip_->values, "bendRangeMPE",
-			                                         expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL]));
+			                                         expressionParams->bendRange(BEND_RANGE_FINGER_LEVEL)));
 		}
 	}
 
@@ -2967,9 +2969,8 @@ someError:
 				return error;
 			}
 
-			if (loopLength()) {
-				paramManager.getMIDIParamCollection()->makeInterpolatedCCsGoodAgain(loopLength());
-			}
+			// The CC lanes are made to interpolate as V2.0 does once they are in the model, at the song's bind
+			preV2CcLoopLength = loopLength();
 		}
 
 		else if (!strcmp(tagName, "arpeggiator")) {
@@ -3187,9 +3188,9 @@ doReadExpressionParam:
 doReadBendRange:
 			ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet();
 			if (expressionParams) {
-				expressionParams->bendRanges[temp] = reader.readTagOrAttributeValueInt();
+				expressionParams->setBendRange(temp, reader.readTagOrAttributeValueInt());
 				(temp == BEND_RANGE_MAIN ? docClip_->values.bend_range : docClip_->values.bend_range_mpe) =
-				    expressionParams->bendRanges[temp];
+				    expressionParams->bendRange(temp);
 			}
 		}
 

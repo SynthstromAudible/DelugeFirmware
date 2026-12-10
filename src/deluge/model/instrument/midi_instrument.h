@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "midi/protocol/member_channel_allocator.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "project/doc_output.h"
 #include "util/containers.h"
@@ -30,8 +31,6 @@ class ModelStackWithThreeMainThings;
 class ModelStackWithSoundFlags;
 
 struct MPEOutputMemberChannel {
-	int16_t lastNoteCode{32767};
-	uint16_t noteOffOrder{0};
 	int16_t lastXValueSent{0};        // The actual 14-bit number. But signed (goes positive and negative).
 	int8_t lastYAndZValuesSent[2]{0}; // The actual 7-bit numbers. Y goes both positive and negative.
 };
@@ -121,8 +120,9 @@ public:
 	/// @brief Move knob @p knob (0 then 1 of each mod button in turn) to the next CC @p offset away that no clip of the
 	///        track automates, carrying the old CC's automation in every clip of the track. The engine half of
 	///        MoveModKnobCC, which records the new CC.
+	/// @param move False to find the new CC only, moving nothing (so a caller opens its undo step only for a move).
 	/// @return The new CC, or -1 for a knob that sends no CC or no free CC.
-	int32_t moveKnobCCAutomation(int32_t knob, int32_t offset, Song& song);
+	int32_t moveKnobCCAutomation(int32_t knob, int32_t offset, Song& song, bool move = true);
 	void offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable, bool on,
 	                       int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
 	                       bool* doingMidiThru) override;
@@ -158,6 +158,8 @@ public:
 
 	// Numbers 0 to 15 can all be an MPE member depending on configuration
 	MPEOutputMemberChannel mpeOutputMemberChannels[16];
+	/// Which member channel a new MPE note goes out on, and each channel's last note and note-off order.
+	deluge::midi::MemberChannelAllocator memberChannelAllocator;
 
 	char const* getXMLTag() override { return "midi"; }
 	char const* getSlotXMLTag() override {
@@ -200,7 +202,8 @@ protected:
 private:
 	/// The param CC @p cc names on @p modelStack's manager, made where missing, as the automation view's stack
 	/// lookup (getModelStackWithParam) reads it.
-	ModelStackWithAutoParam* ccParamOnStack(int32_t cc, ModelStackWithThreeMainThings* modelStack);
+	/// @param forEdit Whether an edit asks (its CC made in its undo step) or a display (made with no undo step).
+	ModelStackWithAutoParam* ccParamOnStack(int32_t cc, ModelStackWithThreeMainThings* modelStack, bool forEdit = true);
 	void sendMonophonicExpressionEvent(int32_t expressionDimension);
 	void combineMPEtoMono(int32_t value32, int32_t expressionDimension);
 	void outputAllMPEValuesOnMemberChannel(int16_t const* mpeValuesToUse, int32_t outputMemberChannel);

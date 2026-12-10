@@ -32,6 +32,7 @@
 #include "model/edits/param_address_for.h"
 #include "model/edits/record_expression_value.h"
 #include "model/edits/set_param_value.h"
+#include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/note/mpe_capture.h"
 #include "model/note/note.h"
@@ -2897,6 +2898,13 @@ Error NoteRow::readFromTree(Deserializer& reader, const deluge::storage::Value& 
 	int32_t newBendRange = -1;
 	Error error = Error::NONE;
 
+	// A kit row naming its drum by position is a form only released firmware wrote: tools/deluge-upgrade converts it
+	// to drumId. Loaded as it stands, every row would come out drumless and each drum would lose the params its row
+	// holds.
+	if (node.find("drumIndex") != nullptr) {
+		return Error::FILE_UNSUPPORTED;
+	}
+
 	// length first: it bounds readAutomationUpToPos for the param/note reads below.
 	if (const Value* n = node.find("length")) {
 		setLoopLengthIfIndependent(stringToInt(n->str().c_str()));
@@ -2976,7 +2984,7 @@ Error NoteRow::readFromTree(Deserializer& reader, const deluge::storage::Value& 
 	if (newBendRange != -1) {
 		ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet();
 		if (expressionParams) {
-			expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL] = newBendRange;
+			expressionParams->setBendRange(BEND_RANGE_FINGER_LEVEL, newBendRange);
 		}
 		if (docNoteRow_ != nullptr) {
 			docNoteRow_->bend_range = newBendRange;
@@ -3120,7 +3128,7 @@ void NoteRow::writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, I
 	if (expressionParams && forKit) {
 		writer.writeAttribute("bendRange", docNoteRow_ != nullptr && docNoteRow_->bend_range
 		                                       ? *docNoteRow_->bend_range
-		                                       : expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL]);
+		                                       : expressionParams->bendRange(BEND_RANGE_FINGER_LEVEL));
 	}
 
 	bool closedOurTagYet = false;
@@ -3320,23 +3328,23 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 		// Copy bend range, if appropriate. This logic is duplicated in View::noteOnReceivedForMidiLearn()
 		LearnedMIDI* midiInput = &drum->midiInput;
 		if (midiInput->containsSomething() && midiInput->cable) {
-			int32_t newBendRange;
-			int32_t zone = midiInput->channelOrZone - MIDI_CHANNEL_MPE_LOWER_ZONE;
-			if (zone >= 0) { // MPE input
-				newBendRange = midiInput->cable->mpeZoneBendRanges[zone][BEND_RANGE_FINGER_LEVEL];
+			// MPE input takes its zone's finger range, a channel its own; a CC or program change names neither.
+			int32_t newBendRange = 0;
+			if (const auto zone = mpeZoneOf(midiInput->channelOrZone)) {
+				newBendRange = midiInput->cable->zoneBendRange(*zone, BEND_RANGE_FINGER_LEVEL);
 			}
-			else { // Regular MIDI input
-				newBendRange = midiInput->cable->inputChannels[midiInput->channelOrZone].bendRange;
+			else if (midiInput->channelOrZone < IS_A_CC) {
+				newBendRange = midiInput->cable->channelBendRange(midiInput->channelOrZone);
 			}
 
 			if (newBendRange) {
 				ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet(true);
 				if (expressionParams) {
 					if (!expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
-						expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL] = newBendRange;
-						if (docNoteRow_ != nullptr) {
-							docNoteRow_->bend_range = newBendRange;
-						}
+						// The row's setting: its record, projected onto the set
+						deluge::edits::noteRowSettingFor(
+						    *this, *static_cast<InstrumentClip*>(modelStack->getTimelineCounter()), "bendRange",
+						    deluge::serialization::Value::makeNumber(newBendRange));
 					}
 				}
 			}

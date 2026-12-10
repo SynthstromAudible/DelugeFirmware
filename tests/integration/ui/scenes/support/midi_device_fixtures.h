@@ -70,8 +70,8 @@ struct CableState {
 		s += " thru=" + std::to_string(int(c.midi_thru));
 		for (int32_t p = 0; p < 2; p++) {
 			s += (p == 0 ? " in[" : " out[");
-			s += std::to_string(c.ports[p].mpeLowerZoneLastMemberChannel) + ","
-			     + std::to_string(c.ports[p].mpeUpperZoneLastMemberChannel) + "]";
+			s += std::to_string(c.ports[p].lowerZoneLastMemberChannel()) + ","
+			     + std::to_string(c.ports[p].upperZoneLastMemberChannel()) + "]";
 		}
 		return s;
 	}
@@ -86,10 +86,8 @@ inline void baseline(SpecCable& a, SpecCable& b) {
 	a.receiveClock = false;
 	a.is_relative = false;
 	a.midi_thru = true;
-	a.ports[0].mpeLowerZoneLastMemberChannel = 3;
-	a.ports[0].mpeUpperZoneLastMemberChannel = 12;
-	a.ports[1].mpeLowerZoneLastMemberChannel = 5;
-	a.ports[1].mpeUpperZoneLastMemberChannel = 10;
+	a.ports[0].setZoneLastMemberChannels(3, 12);
+	a.ports[1].setZoneLastMemberChannels(5, 10);
 	a.sent.clear();
 
 	b.defaultVelocityToLevel = 1073741824;
@@ -97,10 +95,8 @@ inline void baseline(SpecCable& a, SpecCable& b) {
 	b.receiveClock = true;
 	b.is_relative = true;
 	b.midi_thru = false;
-	b.ports[0].mpeLowerZoneLastMemberChannel = 1;
-	b.ports[0].mpeUpperZoneLastMemberChannel = 14;
-	b.ports[1].mpeLowerZoneLastMemberChannel = 2;
-	b.ports[1].mpeUpperZoneLastMemberChannel = 13;
+	b.ports[0].setZoneLastMemberChannels(1, 14);
+	b.ports[1].setZoneLastMemberChannels(2, 13);
 	b.sent.clear();
 }
 

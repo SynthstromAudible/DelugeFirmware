@@ -711,7 +711,7 @@ void a_merged_rows_expression_params_come_back() {
 	if (expression == nullptr) {
 		return;
 	}
-	expression->bendRanges[BEND_RANGE_FINGER_LEVEL] = 7;
+	expression->setBendRange(BEND_RANGE_FINGER_LEVEL, 7);
 	check(change(song, scale::ChangeDegree{.y_visual_within_octave = 3, .by = 1}) == Error::NONE,
 	      "sharpening F applies");
 	undo();
@@ -720,7 +720,7 @@ void a_merged_rows_expression_params_come_back() {
 		NoteRow& row = at.clip->noteRows[r];
 		if (row.y() == 66) {
 			ExpressionParamSet* restored = row.paramManager.getExpressionParamSet();
-			back = restored != nullptr && restored->bendRanges[BEND_RANGE_FINGER_LEVEL] == 7;
+			back = restored != nullptr && restored->bendRange(BEND_RANGE_FINGER_LEVEL) == 7;
 		}
 	}
 	check(back, "undo brings back the merged-away row's expression params");

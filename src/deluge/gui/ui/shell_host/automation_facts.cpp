@@ -114,8 +114,7 @@ std::optional<bridge::LaneTarget> lane_of(const ParamAddress& address) {
 	if (currentSong == nullptr) {
 		return std::nullopt;
 	}
-	std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*currentSong, lane_address(address));
-	return lane && lane->auto_param != nullptr ? lane : std::nullopt;
+	return lane_shown(lane_address(address));
 }
 
 /// Whether @p address is a cable its sound does not hold yet, which the view offers as an unautomated depth of zero.
@@ -582,7 +581,7 @@ private:
 		if (currentSong == nullptr) {
 			return std::nullopt;
 		}
-		std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*currentSong, lane_address(address));
+		std::optional<bridge::LaneTarget> lane = lane_shown(lane_address(address));
 		if (!lane) {
 			lane = bridge::sound_lane_exact(*currentSong, address);
 		}

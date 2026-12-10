@@ -226,9 +226,9 @@ struct Takeover {
 /// @brief An MPE lower zone on DIN, channels 1..@p last its members, for one example.
 struct MpeZone {
 	MIDIPort& port = din().ports[MIDI_DIRECTION_INPUT_TO_DELUGE];
-	uint8_t saved = port.mpeLowerZoneLastMemberChannel;
-	explicit MpeZone(uint8_t last) { port.mpeLowerZoneLastMemberChannel = last; }
-	~MpeZone() { port.mpeLowerZoneLastMemberChannel = saved; }
+	uint8_t saved = port.lowerZoneLastMemberChannel();
+	explicit MpeZone(uint8_t last) { port.setZoneLastMemberChannels(last, port.upperZoneLastMemberChannel()); }
+	~MpeZone() { port.setZoneLastMemberChannels(saved, port.upperZoneLastMemberChannel()); }
 	MpeZone(const MpeZone&) = delete;
 	MpeZone& operator=(const MpeZone&) = delete;
 };

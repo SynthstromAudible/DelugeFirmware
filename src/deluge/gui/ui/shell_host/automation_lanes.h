@@ -11,10 +11,12 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/view.h"
 #include "model/clip/clip.h"
+#include "model/edits/midi_cc_model.h"
 #include "model/output.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "modulation/midi/midi_param_collection.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "ui/scenes/bind/param_facts.h"
@@ -102,6 +104,36 @@ inline constexpr int32_t kKnobOffset = 64;
 
 [[nodiscard]] inline ::Clip* clip_of(const deluge::ui::scenes::bind::LaneOwner& owner) {
 	return clip_of(owner.owner, owner.clip_id);
+}
+
+/// The CC @p address (a lane's address) names on a MIDI clip that does not hold it yet; none for any other param, a CC
+/// the clip holds, or an owner with no MIDI clip.
+[[nodiscard]] inline std::optional<uint8_t> cc_to_make(const project::ParamAddress& address) {
+	if (currentSong == nullptr || address.space != project::ParamSpace::MIDI_CC) {
+		return std::nullopt;
+	}
+	const std::optional<bridge::MidiCcs> ccs =
+	    bridge::midi_ccs_at(*currentSong, {.owner = address.owner, .clip_id = address.clip_id});
+	const auto cc = static_cast<int32_t>(address.id.value);
+	if (!ccs || ccs->collection->findAutoParam(cc) != nullptr) {
+		return std::nullopt;
+	}
+	return static_cast<uint8_t>(cc);
+}
+
+/// The lane @p address (a lane's address) names, as the view shows it. A MIDI clip's CC it does not hold yet is made
+/// as legacy's display makes it, with no undo step (`midi_ccs::Record::No`), before the look-up would make it as an
+/// edit's (recorded). None for a param the owner does not hold.
+[[nodiscard]] inline std::optional<bridge::LaneTarget> lane_shown(const project::ParamAddress& address) {
+	if (currentSong == nullptr) {
+		return std::nullopt;
+	}
+	if (const std::optional<uint8_t> cc = cc_to_make(address)) {
+		(void)edits::midi_ccs::ensure(*currentSong, {.owner = address.owner, .clip_id = address.clip_id}, *cc,
+		                              edits::midi_ccs::Record::No);
+	}
+	std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*currentSong, address);
+	return lane && lane->auto_param != nullptr ? lane : std::nullopt;
 }
 
 /// The length a lane spans: the arrangement's for the song, else its clip's, or its kit row's own when the row

@@ -215,13 +215,17 @@ public:
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Expression; }
 
-	// bendRanges being stored here in ExpressionParamSet still seems like the best option. I was thinking storing them
-	// in the ParamManager would make more sense, except for one thing
-	// - persistence when preset/Instrument changes. ExpressionParamSets do this unique thing where they normally aren't
-	// "stolen" or "backed up" - unless the last Clip is being deleted, in which case they do move to the
-	// backedUpParamManager. This is exactly the persistence we want for bendRanges too.
-	uint8_t bendRanges[2]{};
+	/// @brief Bend range @p which (BEND_RANGE_MAIN or BEND_RANGE_FINGER_LEVEL), in semitones: the copy the players
+	///        read (P5-4a2c3b3). The model's records (a clip's values, a kit row's, a clipless track's) are what a save
+	///        writes; a change reaches this copy through their setting projection, or at a set's making or load.
+	[[nodiscard]] uint8_t bendRange(int32_t which) const { return bendRanges_[which]; }
+	/// @brief Set bend range @p which to @p semitones: the projection's, the load's and a new set's write alone (the
+	///        layer rule interaction-cc-set-writes counts the callers).
+	void setBendRange(int32_t which, uint8_t semitones) { bendRanges_[which] = semitones; }
 
 private:
+	// The ranges stay with the expression set: it moves to the clipless slot with the last clip and back with the
+	// first, which is the persistence the ranges want. The players read them here until a2c3c1 publishes the sets.
+	uint8_t bendRanges_[2]{};
 	std::array<AutoParam, kNumExpressionDimensions> params_{};
 };

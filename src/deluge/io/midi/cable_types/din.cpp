@@ -48,8 +48,11 @@ void MIDICableDINPorts::sendSysex(const uint8_t* data, int32_t len) {
 		return;
 	}
 
-	// In order with everything else sent now; the MIDI routine sends what doesn't fit yet
-	(void)midiEngine.sendSysex(DELUGE_MIDI_DIN, 0, std::span{data, static_cast<size_t>(len)}, {});
+	// In order with everything else sent now; the MIDI routine sends what doesn't fit yet. Under the ID this cable's
+	// requests use: a tool still on the deprecated developer ID is answered in kind
+	const auto [head, tail] =
+	    deluge::midi::reply_header(sysexReplyId, std::span<const uint8_t>{data, static_cast<size_t>(len)});
+	(void)midiEngine.sendSysex(DELUGE_MIDI_DIN, 0, head, tail);
 }
 
 bool MIDICableDINPorts::wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_t filter) const {

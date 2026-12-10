@@ -30,6 +30,7 @@
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
+#include "model/edits/midi_cc_model.h"
 #include "model/edits/paste_param_automation.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
@@ -71,9 +72,10 @@ using project::Interpolation;
 using project::OwnerId;
 using project::ParamAddress;
 
-/// The lane @p address names as it stands, nothing made; none where the song holds no such param.
+/// The lane @p address names as it stands, nothing made; none where the song holds no such param (a MIDI clip's CC
+/// it does not hold yet included).
 std::optional<bridge::LaneTarget> lane_as_is(const ParamAddress& address) {
-	if (currentSong == nullptr) {
+	if (currentSong == nullptr || cc_to_make(address)) {
 		return std::nullopt;
 	}
 	std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*currentSong, address);
@@ -123,13 +125,24 @@ struct EditLane {
 };
 
 /// The lane an edit of @p address writes, by its address exactly; none where the song holds no such param. A cable
-/// its sound does not hold yet is made first, at zero depth, inside the step the edit's writes record into, which
-/// @p step opens or joins (with none, the add goes where recordCableEdit puts it: the open step, else a parameter
-/// change), so one undo takes back the cable and the writes together. Nothing is made, and no step is left, where the
-/// cable cannot be made, so the redo history stays.
+/// its sound does not hold yet (at zero depth), or a CC its MIDI clip does not, is made first inside the step the
+/// edit's writes record into, which @p step opens or joins (with none, the add goes where the model edit records it:
+/// the open step, else a parameter change), so one undo takes back the lane's make and the writes together. Nothing
+/// is made, and no step is left, where the lane cannot be made, so the redo history stays.
 std::optional<EditLane> lane_for_edit(const ParamAddress& address, std::optional<EditStep> step) {
 	if (std::optional<bridge::LaneTarget> lane = lane_as_is(address)) {
 		return EditLane{.lane = *lane, .step_opened = false};
+	}
+	if (const std::optional<uint8_t> cc = cc_to_make(address)) {
+		const bool opened = step && actionLogger.getNewAction(step->type, step->addition) != nullptr;
+		(void)edits::midi_ccs::ensure(*currentSong, {.owner = address.owner, .clip_id = address.clip_id}, *cc);
+		if (std::optional<bridge::LaneTarget> lane = lane_as_is(address)) {
+			return EditLane{.lane = *lane, .step_opened = opened};
+		}
+		if (opened) {
+			actionLogger.drop_newest_step_if_empty();
+		}
+		return std::nullopt;
 	}
 	const std::optional<CableToMake> cable = currentSong != nullptr ? cable_to_make(address) : std::nullopt;
 	if (!cable) {

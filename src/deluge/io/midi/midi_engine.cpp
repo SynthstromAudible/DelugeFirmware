@@ -30,6 +30,8 @@
 #include "libdeluge/midi_io.h"
 #include "libdeluge/system.h"
 #include "mem_functions.h"
+#include "midi/protocol/clock.h"
+#include "midi/protocol/sysex_router.h"
 #include "midi/sysex_sender.h"
 #include "midi/ump.h"
 #include "model/song/song.h"
@@ -39,10 +41,13 @@
 #include "storage/smsysex.h"
 #include "util/notify.h"
 #include "util/output_trace.h"
+#include "util/sound_menu_open.h"
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <span>
 #include <utility>
+#include <variant>
 
 using deluge::midi::Kind;
 using deluge::midi::Message;
@@ -343,60 +348,28 @@ void MidiEngine::checkIncomingDinMidi() {
 
 uint8_t usbCurrentlyInitialized = false;
 
-bool developerSysexCodeReceived = false;
-
 void MidiEngine::midiSysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
-	if (len < 4) {
+	using namespace deluge::midi;
+	const std::span<const uint8_t> message{data, static_cast<size_t>(std::max<int32_t>(len, 0))};
+	const std::optional<SysexRequest> request = route_sysex(message);
+	if (!request) {
 		return;
 	}
-	unsigned payloadOffset = 2;
-	// Non-real time universal SysEx broadcast
-	if (data[1] == SysEx::SYSEX_UNIVERSAL_NONRT && data[2] == 0x7f) {
-		// Identity request
-		if (data[3] == SysEx::SYSEX_UNIVERSAL_IDENTITY && data[4] == 0x01) {
-			const uint8_t reply[] = {
-			    SysEx::SYSEX_START, SysEx::SYSEX_UNIVERSAL_NONRT,
-			    0x7f, // Device channel, we don't have one yet
-			    SysEx::SYSEX_UNIVERSAL_IDENTITY, 0x02,
-			    // Manufacturer ID
-			    SysEx::DELUGE_SYSEX_ID_BYTE0, SysEx::DELUGE_SYSEX_ID_BYTE1, SysEx::DELUGE_SYSEX_ID_BYTE2,
-			    // 14bit device family LSB, MSB
-			    SysEx::DELUGE_SYSEX_ID_BYTE3, 0,
-			    // 14bit device family member LSB, MSB
-			    0, 0,
-			    // Four byte firmware version in human readable order
-			    deluge::serialization::kReleaseVersion.major, deluge::serialization::kReleaseVersion.minor,
-			    deluge::serialization::kReleaseVersion.patch, 0, SysEx::SYSEX_END};
-			cable.sendSysex(reply, sizeof(reply));
-		}
+	if (std::holds_alternative<IdentityRequest>(*request)) {
+		const auto& version = deluge::serialization::kReleaseVersion;
+		const auto reply = identity_reply(version.major, version.minor, version.patch);
+		cable.sendSysex(reply.data(), static_cast<int32_t>(reply.size()));
 		return;
 	}
-
-	if (data[1] == SysEx::DELUGE_SYSEX_ID_BYTE0 && data[2] == SysEx::DELUGE_SYSEX_ID_BYTE1
-	    && data[3] == SysEx::DELUGE_SYSEX_ID_BYTE2 && data[4] == SysEx::DELUGE_SYSEX_ID_BYTE3) {
-		payloadOffset = 5;
-		developerSysexCodeReceived = false;
-	}
-	else {
-		if (data[1] != 0x7D)
-			return;
-		developerSysexCodeReceived = true;
-	}
-	// The payload includes the msgID and the ending 0F0
-	int payloadLength = len - payloadOffset;
-	if (payloadLength < 1) {
-		// in this case it's garbage so just ignore it
-		return;
-	}
-	uint8_t* payloadStart = data + payloadOffset;
-	switch (data[payloadOffset]) {
-	case SysEx::SysexCommands::Ping: // PING test message, reply
-	{
-		uint8_t longPong[] = {0xf0, 0x00, 0x21, 0x7B, 0x01, 0x7f, 0x00, 0xf7};
-		if (len >= 8) {
-			longPong[6] = data[6];
-		}
-		cable.sendSysex(longPong, sizeof longPong);
+	const auto& command = std::get<DelugeCommand>(*request);
+	cable.sysexReplyId = command.id;
+	// The handlers take the engine's own buffer, from the command byte through the F7
+	uint8_t* const payloadStart = data + (command.payload.data() - message.data());
+	const auto payloadLength = static_cast<int32_t>(command.payload.size());
+	switch (command.command) {
+	case SysEx::SysexCommands::Ping: { // PING test message, reply
+		const auto reply = ping_reply(command);
+		cable.sendSysex(reply.data(), static_cast<int32_t>(reply.size()));
 	} break;
 
 	case SysEx::SysexCommands::Popup:
@@ -479,6 +452,52 @@ void MidiEngine::checkIncomingUsbMidi() {
 	}
 }
 
+namespace {
+
+/// Releases the notes @p cable holds on the channels in @p moved, while the zones still route them to the instrument
+/// that took their note-on. The note-offs are this cable's own and go out through no MIDI thru.
+void releaseHeldNotes(MIDICable& cable, uint16_t moved) {
+	for (uint8_t channel = 0; channel < deluge::midi::HeldNotes::kChannels; channel++) {
+		if ((moved >> channel & 1u) == 0) {
+			continue;
+		}
+		cable.held.for_each(channel, [&](uint8_t note) {
+			bool noThru = false;
+			playbackHandler.noteMessageReceived(cable, false, channel, note, kDefaultLiftValue, &noThru);
+		});
+		cable.held.clear(channel);
+	}
+}
+
+/// A registered parameter received on @p cable's input: the protocol state applies it, the app acts on its effects
+/// (the song learns each bend range; an MPE configuration releases the notes on the channels it moves, recounts the
+/// zones, marks the devices to save and refreshes the menus).
+void registeredParameterReceived(MIDICable& cable, const deluge::midi::Rpn& rpn) {
+	deluge::midi::ExpressionInput& input = cable.expressionInput();
+	if (const uint16_t moved = input.preview(rpn).moved; moved != 0) {
+		releaseHeldNotes(cable, moved);
+	}
+	const deluge::midi::Effects effects = input.apply(rpn);
+	if (effects.bend_ranges.size() == 0 && !effects.configured) {
+		return;
+	}
+	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
+	for (const deluge::midi::BendRangeChange& change : effects.bend_ranges) {
+		const int32_t channelOrZone =
+		    change.zone ? MIDI_CHANNEL_MPE_LOWER_ZONE + mpeZoneIndexOf(*change.zone) : change.channel;
+		modelStack->song->midiCableBendRangeUpdatedViaMessage(modelStack, cable, channelOrZone,
+		                                                      whichBendRangeOf(change.kind), change.semitones);
+	}
+	if (effects.configured) {
+		MIDIDeviceManager::recountSmallestMPEZones();
+		MIDIDeviceManager::anyChangesToSave = true;
+		deluge::gui::ui::mpeZonesPotentiallyUpdated();
+	}
+}
+
+} // namespace
+
 #define MISSING_MESSAGE_CHECK 0
 
 #if MISSING_MESSAGE_CHECK
@@ -494,32 +513,34 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, u
 	const uint8_t data2 = message.data2;
 
 	if (message.is_system() && cable.receiveClock) {
-		switch (message.kind) {
-		case Kind::SongPosition:
-			if (currentSong) {
-				playbackHandler.positionPointerReceived(data1, data2);
+		// The protocol decodes the timing message; what it does to playback is PlaybackHandler's policy
+		if (const auto event = deluge::midi::decode_clock(message, timer != nullptr ? *timer : 0)) {
+			switch (event->kind) {
+			case deluge::midi::ClockEventKind::SongPosition:
+				if (currentSong) {
+					playbackHandler.positionPointerReceived(event->song_position);
+				}
+				break;
+			case deluge::midi::ClockEventKind::Start:
+				playbackHandler.startMessageReceived();
+				break;
+			case deluge::midi::ClockEventKind::Continue:
+				playbackHandler.continueMessageReceived();
+				break;
+			case deluge::midi::ClockEventKind::Stop:
+				playbackHandler.stopMessageReceived();
+				break;
+			case deluge::midi::ClockEventKind::Tick:
+				playbackHandler.clockMessageReceived(event->stamp);
+				break;
 			}
-			break;
-		case Kind::Start:
-			playbackHandler.startMessageReceived();
-			break;
-		case Kind::Continue:
-			playbackHandler.continueMessageReceived();
-			break;
-		case Kind::Stop:
-			playbackHandler.stopMessageReceived();
-			break;
-		case Kind::Clock:
-			playbackHandler.clockMessageReceived(timer != nullptr ? *timer : 0);
-			break;
-		default:
-			break;
 		}
 	}
 	else {
 
 		// All these messages, we should only interpret if there's definitely a song loaded
 		if (currentSong) {
+			cable.held.feed(message);
 			// Learned bindings are matched through the mapping index: bring it up to date with what changed since.
 			deluge::midi::refreshMappingIndex();
 
@@ -549,25 +570,8 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, u
 
 					// Interpret RPN stuff, before we additionally try to process the CC within the song, in case it
 					// means something different to the user.
-					switch (data1) {
-					case 100: // RPN LSB
-						cable.inputChannels[channel].rpnLSB = data2;
-						break;
-
-					case 101: // RPN MSB
-						cable.inputChannels[channel].rpnMSB = data2;
-						break;
-
-					case 6: { // (RPN) data entry MSB
-						alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-						ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-						cable.dataEntryMessageReceived(modelStack, channel, data2);
-						break;
-					}
-					default: { // not an rpn - let's reset the msb/lsb
-						cable.inputChannels[channel].rpnLSB = 0x7F;
-						cable.inputChannels[channel].rpnMSB = 0x7F;
-					}
+					if (const auto rpn = cable.rpn.feed(message)) {
+						registeredParameterReceived(cable, *rpn);
 					}
 
 					playbackHandler.midiCCReceived(cable, channel, data1, data2, &shouldDoMidiThruNow);

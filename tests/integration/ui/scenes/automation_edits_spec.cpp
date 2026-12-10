@@ -17,6 +17,7 @@
 #include "gui/views/automation_view.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
+#include "model/edits/midi_cc_model.h"
 #include "model/edits/param_address_for.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/midi_instrument.h"
@@ -24,6 +25,7 @@
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
+#include "modulation/params/structure_follow.h"
 #include "project/interpolation.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
@@ -525,9 +527,9 @@ std::pair<std::optional<int32_t>, std::optional<int32_t>> copied_and_pasted(K so
 	return {node_value(digest, source), node_value(digest, pasted)};
 }
 
-/// @brief Whether the sound holds @p cable: its lane found with nothing made, and a depth to write.
-bool cable_held(const project::ParamAddress& cable) {
-	const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact_found(*currentSong, cable);
+/// @brief Whether the owner holds the lane @p address names: found with nothing made, with a param to write.
+bool lane_held(const project::ParamAddress& address) {
+	const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact_found(*currentSong, address);
 	return lane && lane->auto_param != nullptr;
 }
 
@@ -608,11 +610,11 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 		    deluge::modulation::params::kSoundParamShortcuts[kCableX][kCableY];
 		expect(target.has_value()).to_be_true();
 		const project::ParamAddress cable = project::ParamAddress::of(owner.owner, *target, owner.clip_id);
-		expect(cable_held(cable)).to_be_false();
+		expect(lane_held(cable)).to_be_false();
 		const int32_t before = undo_depth();
 		edits_write_cable(cable);
 		run.settle();
-		expect(cable_held(cable)).to_be_true();
+		expect(lane_held(cable)).to_be_true();
 		const project::DocAutoParam* const doc = deluge::bridge::doc_at(*currentSong, cable);
 		expect(doc).not_().to_be_null();
 		if (doc != nullptr) {
@@ -621,7 +623,52 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 		expect(undo_depth()).to_equal(before + 1);
 		(void)actionLogger.undo();
 		run.settle();
-		expect(cable_held(cable)).to_be_false();
+		expect(lane_held(cable)).to_be_false();
+		expect(undo_depth()).to_equal(before);
+	});
+
+	it("makes a CC its MIDI clip does not hold yet with a write to it, one undo taking back both", _ {
+		LegacyRun run{K::MIDI};
+		run.settle();
+		const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+		// Main's overview draws every CC, which makes its lane with no undo step; an empty CC a knob's CC move left
+		// leaves the clip's list, so the write meets a CC the clip does not hold
+		const auto cc_at = [&](uint32_t cc) {
+			return project::ParamAddress::of(
+			    owner.owner, {.space = project::ParamSpace::MIDI_CC, .id = deluge::plugin::ParamId{cc}}, owner.clip_id);
+		};
+		const std::optional<project::ParamAddress> missing = cc_at(kRenamedCc);
+		expect(lane_held(*missing)).to_be_true();
+		expect(deluge::edits::midi_ccs::rekey(*currentSong, {.owner = owner.owner, .clip_id = owner.clip_id},
+		                                      static_cast<uint8_t>(kRenamedCc), static_cast<uint8_t>(kRenamedCc + 1)))
+		    .to_equal(Error::NONE);
+		// The collection follows the list now, as an undo has it follow; no frame is drawn before the write
+		const std::optional<deluge::bridge::MidiCcs> ccs =
+		    deluge::bridge::midi_ccs_at(*currentSong, {.owner = owner.owner, .clip_id = owner.clip_id});
+		expect(ccs.has_value()).to_be_true();
+		if (!ccs) {
+			return;
+		}
+		deluge::modulation::followStructureNow(*currentSong, project::OwnerKey::of(ccs->clip),
+		                                       deluge::modulation::StructureKind::Ccs);
+		actionLogger.deleteAllLogs();
+		expect(lane_held(*missing)).to_be_false();
+		if (lane_held(*missing)) {
+			return;
+		}
+		const int32_t before = undo_depth();
+		deluge::gui::shell_host::automation_edits().write_region(
+		    *missing, ClipColumns{}.square(4), scale::press_knob(bind::LaneShape::Unipolar, {.y = 5}, false),
+		    project::Interpolation::step());
+		expect(lane_held(*missing)).to_be_true();
+		const project::DocAutoParam* const doc = deluge::bridge::doc_at(*currentSong, *missing);
+		expect(doc).not_().to_be_null();
+		if (doc != nullptr) {
+			expect(doc->nodes.empty()).to_be_false();
+		}
+		expect(undo_depth()).to_equal(before + 1);
+		(void)actionLogger.undo();
+		expect(lane_held(*missing)).to_be_false();
 		expect(undo_depth()).to_equal(before);
 	});
 

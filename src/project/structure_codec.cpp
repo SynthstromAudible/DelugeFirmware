@@ -364,6 +364,13 @@ Value encode_identity(const DocOutput& output, std::string_view element) {
 		map.set("channel", Value::makeNumber(output.channel));
 		map.set("cv2Source", Value::makeNumber(static_cast<int32_t>(output.cv2_source)));
 	}
+	// A clipless melodic track's ranges, only where one was set: a file with none is as before
+	if (element != "kit" && output.bend_range) {
+		map.set("bendRange", Value::makeNumber(*output.bend_range));
+	}
+	if (element != "kit" && output.bend_range_mpe) {
+		map.set("bendRangeMPE", Value::makeNumber(*output.bend_range_mpe));
+	}
 	return map;
 }
 
@@ -409,6 +416,12 @@ std::expected<void, LoadError> decode_identity(const Value& outputElement, std::
 	}
 	if (const std::string* folder = text_of(o.find("presetFolder"))) {
 		output.dir_path = *folder;
+	}
+	if (auto v = int_of(o.find("bendRange"))) {
+		output.bend_range = static_cast<int32_t>(*v);
+	}
+	if (auto v = int_of(o.find("bendRangeMPE"))) {
+		output.bend_range_mpe = static_cast<int32_t>(*v);
 	}
 	if (auto v = int_of(o.find("defaultVelocity"))) {
 		const auto velocity = static_cast<uint8_t>(*v);

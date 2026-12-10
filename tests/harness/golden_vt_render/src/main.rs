@@ -400,7 +400,7 @@ fn install_tree(name: &str, path: &Path, repo_root: &Path) {
 }
 
 /// The cards whose contents a manifest cannot describe, by the name a `Builder` row gives. song_preview_ab's copies up
-/// to MAX_CORPUS_CASES songs from DELUGE_SONG_CORPUS (or DELUGE_BACKUP) at run time and derives its songs from
+/// to MAX_CORPUS_CASES songs from DELUGE_SONG_CORPUS at run time and derives its songs from
 /// constants the C++ scenario asserts against.
 const BUILDERS: &[(&str, fn(&Path))] = &[("song_preview_ab", fill_song_preview_ab_card)];
 
@@ -519,8 +519,9 @@ fn uniform_preview_song(value: u8) -> String {
 ///   whose backings must differ (Rendered against Truncated).
 /// - `SONGS/SWAP.XML` and `SONGS/SWAPB.XML` are the card-swap pair: the second is moved onto the
 ///   first's path once the card is marked ejected.
-/// - `SONGS/CORPUS/C%02u.XML` (or `.json`) are real songs copied from `DELUGE_SONG_CORPUS` (or
-///   `DELUGE_BACKUP/SONGS`) when set, with no absolute expectation; `COUNT.TXT` says how many.
+/// - `SONGS/CORPUS/C%02u.XML` (or `.json`) are real songs copied from `DELUGE_SONG_CORPUS` when
+///   set, with no absolute expectation; `COUNT.TXT` says how many. The card backup's raw XML is
+///   read only when that variable names it.
 ///
 /// # Panics
 ///
@@ -600,12 +601,14 @@ fn fill_song_preview_ab_card(repo_root: &Path) {
     write(songs.join("JSONP.Json"), json_song);
 
     // Real songs, when a corpus is available; without one the synthetic cases still run.
-    let corpus = std::env::var_os("DELUGE_SONG_CORPUS")
-        .or_else(|| std::env::var_os("DELUGE_BACKUP").map(|b| Path::new(&b).join("SONGS").into()));
+    let corpus = std::env::var_os("DELUGE_SONG_CORPUS").filter(|c| !c.is_empty());
     let mut copied = 0usize;
     // One letter a staged song, in case order: `X` for XML, `J` for JSON.
     let mut kinds = String::new();
-    let corpus_was_named = corpus.is_some();
+    let corpus_label = corpus.as_ref().map_or_else(
+        || "none (DELUGE_SONG_CORPUS unset)".to_owned(),
+        |c| format!("{} (DELUGE_SONG_CORPUS)", Path::new(c).display()),
+    );
     if let Some(corpus) = corpus {
         let mut entries: Vec<PathBuf> = std::fs::read_dir(&corpus)
             .map(|dir| {
@@ -648,7 +651,7 @@ fn fill_song_preview_ab_card(repo_root: &Path) {
     // absent, rather than taking absence to mean "no corpus".
     write(corpus_dir.join("COUNT.TXT"), format!("{copied}\n{kinds}\n"));
     log::info!(
-        "golden_vt_render: song-preview fixture staged {copied} corpus song(s) (corpus named: {corpus_was_named})"
+        "golden_vt_render: song-preview fixture staged {copied} corpus song(s); CORPUS {corpus_label}"
     );
 
     install_staged(&root);
