@@ -552,8 +552,8 @@ std::optional<deluge::project::OwnerKey> menuOwnerKey(const deluge::ui::scenes::
 			return std::nullopt; // a drum with no row in the clip: the menu edits no params of it there
 		}
 	}
-	const std::optional<deluge::project::ParamAddress> owner = deluge::edits::ownerAddressFor(
-	    deluge::bridge::LaneTarget{.song = currentSong, .timeline = timeline, .note_row = row, .owner = target.mod});
+	const std::optional<deluge::project::ParamAddress> owner =
+	    deluge::edits::ownerAddressAt(currentSong, timeline, target.mod, row);
 	return owner ? std::optional{deluge::project::OwnerKey::of(*owner)} : std::nullopt;
 }
 } // namespace

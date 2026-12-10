@@ -41,7 +41,7 @@
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/knob_focus_from_stack.h"
+#include "gui/views/knob_focus_from_owner.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"

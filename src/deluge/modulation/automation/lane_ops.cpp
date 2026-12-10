@@ -94,6 +94,15 @@ bool is_automated(const project::DocAutoParam& doc) {
 bool is_automated(project::LaneView lane) {
 	return !lane.empty();
 }
+
+/// @brief @p lane as a lane operation tells its collection of a change: without its address, as the engine members
+/// these operations replace did. The change then tells the view nothing (`commonEffects` tells it only of a lane named
+/// by its address); an operation's caller tells it where it should.
+bridge::LaneTarget as_notified(const bridge::LaneTarget& lane) {
+	bridge::LaneTarget notified = lane;
+	notified.address.reset();
+	return notified;
+}
 } // namespace
 
 // The regions deluge::project::homogenizeRegion() rejects. It bails on them in all builds; alpha/beta also freezes.
@@ -157,7 +166,7 @@ void set_current_value_no_reversion(const bridge::LaneTarget& lane, int32_t valu
 		}
 		const bool automatedNow = is_automated(played);
 		lane.collection->notifyParamModifiedInSomeWay(
-		    lane,
+		    as_notified(lane),
 		    {.before = oldValue, .after = value, .automated_before = automatedNow, .automated_now = automatedNow});
 		return;
 	}
@@ -165,7 +174,8 @@ void set_current_value_no_reversion(const bridge::LaneTarget& lane, int32_t valu
 	deluge::modulation::postLaneCommand(lane, {.kind = deluge::modulation::LaneCommand::Kind::BASE, .value = value}, 0);
 	bool automatedNow = is_automated(*bridge::doc_of(lane));
 	lane.collection->notifyParamModifiedInSomeWay(
-	    lane, {.before = oldValue, .after = value, .automated_before = automatedNow, .automated_now = automatedNow});
+	    as_notified(lane),
+	    {.before = oldValue, .after = value, .automated_before = automatedNow, .automated_now = automatedNow});
 }
 
 // Clip not required, but if you don't supply it, you can't record anything.
@@ -416,11 +426,11 @@ void delete_automation(const bridge::LaneTarget& lane, Action* action, bool shou
 	}
 
 	if (shouldNotify && wasAutomated) {
-		lane.collection->notifyParamModifiedInSomeWay(lane, {.before = shownBefore,
-		                                                     .after = shown(lane),
-		                                                     .automation_changed = true,
-		                                                     .automated_before = true,
-		                                                     .automated_now = false});
+		lane.collection->notifyParamModifiedInSomeWay(as_notified(lane), {.before = shownBefore,
+		                                                                  .after = shown(lane),
+		                                                                  .automation_changed = true,
+		                                                                  .automated_before = true,
+		                                                                  .automated_now = false});
 	}
 }
 
@@ -472,11 +482,12 @@ void delete_nodes_within_region(const bridge::LaneTarget& lane, int32_t pos, int
 		after = doc->current_value; // the base, or 0 where the delete emptied the lane (the kernel's MPE safety)
 	}
 	// The whole loop's automation went (the value is unchanged), or the value playing became the base
-	lane.collection->notifyParamModifiedInSomeWay(lane, {.before = oldValue,
-	                                                     .after = after,
-	                                                     .automation_changed = true,
-	                                                     .automated_before = true,
-	                                                     .automated_now = is_automated(*bridge::doc_of(lane))});
+	lane.collection->notifyParamModifiedInSomeWay(as_notified(lane),
+	                                              {.before = oldValue,
+	                                               .after = after,
+	                                               .automation_changed = true,
+	                                               .automated_before = true,
+	                                               .automated_now = is_automated(*bridge::doc_of(lane))});
 }
 
 void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t length, int32_t value,
@@ -629,12 +640,12 @@ void grab_value_from_pos(const bridge::LaneTarget& lane, uint32_t pos, int32_t l
 	deluge::project::lane_play::PlayState grabbed{.value = before};
 	if (deluge::project::lane_play::grab(played, grabbed, static_cast<int32_t>(pos), loop_length)) {
 		// A grab leaves the interpolation as it is (the kernel's contract): the player's slope carries on
-		lane.collection->notifyParamModifiedInSomeWay(lane, {.before = before,
-		                                                     .after = grabbed.value,
-		                                                     .automation_changed = false,
-		                                                     .automated_before = true,
-		                                                     .automated_now = true,
-		                                                     .keeps_interpolation = true});
+		lane.collection->notifyParamModifiedInSomeWay(as_notified(lane), {.before = before,
+		                                                                  .after = grabbed.value,
+		                                                                  .automation_changed = false,
+		                                                                  .automated_before = true,
+		                                                                  .automated_now = true,
+		                                                                  .keeps_interpolation = true});
 	}
 }
 
@@ -660,12 +671,13 @@ void set_play_pos(const bridge::LaneTarget& lane, uint32_t pos, int32_t loop_len
 		lane.collection->notePositioned(static_cast<int32_t>(pos), loop_length, reversed);
 	}
 	if (moved) {
-		lane.collection->notifyParamModifiedInSomeWay(lane, {.before = before,
-		                                                     .after = sought.value,
-		                                                     .automation_changed = false,
-		                                                     .automated_before = true,
-		                                                     .automated_now = true,
-		                                                     .keeps_interpolation = sought.interpolating()});
+		lane.collection->notifyParamModifiedInSomeWay(as_notified(lane),
+		                                              {.before = before,
+		                                               .after = sought.value,
+		                                               .automation_changed = false,
+		                                               .automated_before = true,
+		                                               .automated_now = true,
+		                                               .keeps_interpolation = sought.interpolating()});
 	}
 }
 
@@ -931,11 +943,11 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 	nodesRef.testSequentiality("E440");
 
 	lane.collection->notifyParamModifiedInSomeWay(
-	    lane, deluge::model::LaneChange{.before = shownBefore,
-	                                    .after = shown(lane),
-	                                    .automation_changed = true,
-	                                    .automated_before = automatedBefore,
-	                                    .automated_now = is_automated(*bridge::doc_of(lane))});
+	    as_notified(lane), deluge::model::LaneChange{.before = shownBefore,
+	                                                 .after = shown(lane),
+	                                                 .automation_changed = true,
+	                                                 .automated_before = automatedBefore,
+	                                                 .automated_now = is_automated(*bridge::doc_of(lane))});
 }
 
 void copy(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos,
@@ -1171,11 +1183,11 @@ void insert_stolen_nodes(const bridge::LaneTarget& lane, int32_t pos, int32_t re
 	}
 
 	lane.collection->notifyParamModifiedInSomeWay(
-	    lane, deluge::model::LaneChange{.before = shownBefore,
-	                                    .after = shown(lane),
-	                                    .automation_changed = true,
-	                                    .automated_before = wasAutomatedBefore,
-	                                    .automated_now = is_automated(*bridge::doc_of(lane))});
+	    as_notified(lane), deluge::model::LaneChange{.before = shownBefore,
+	                                                 .after = shown(lane),
+	                                                 .automation_changed = true,
+	                                                 .automated_before = wasAutomatedBefore,
+	                                                 .automated_now = is_automated(*bridge::doc_of(lane))});
 
 	nodesRef.testSequentiality("E423");
 }

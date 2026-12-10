@@ -1,4 +1,4 @@
-#include "gui/views/knob_focus_from_stack.h"
+#include "gui/views/knob_focus_from_owner.h"
 
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"

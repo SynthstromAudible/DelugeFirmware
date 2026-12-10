@@ -474,13 +474,19 @@ project::DocAutoParam* doc_at(::Song& song, const project::ParamAddress& address
 }
 
 bool automated_at(::Song& song, const project::ParamAddress& address) {
-	const project::DocAutoParam* doc = doc_at(song, address);
+	// Its collection's own find, as a check reads: no lane marked changed, no owner relocated (doc_of does both). A
+	// cable set has no find of its own, and reads through doc_of.
+	const std::optional<LaneTarget> lane = lane_exact_found(song, address);
+	if (!lane || lane->auto_param == nullptr) {
+		return false;
+	}
+	const project::DocAutoParam* doc =
+	    lane->kind == params::Kind::PatchCable ? doc_of(*lane) : lane->collection->findDocParamForKey(lane->param_id);
 	return doc != nullptr && !doc->nodes.empty();
 }
 
 bool bend_automated_in(::Song& song, ::Clip& clip, LaneOwner owner, ::NoteRow* row) {
-	const std::optional<project::ParamAddress> at =
-	    deluge::edits::ownerAddressFor(LaneTarget{.song = &song, .timeline = &clip, .note_row = row, .owner = owner});
+	const std::optional<project::ParamAddress> at = deluge::edits::ownerAddressAt(&song, &clip, owner, row);
 	return at
 	       && automated_at(song, project::ParamAddress::of(
 	                                 at->owner, {project::ParamSpace::EXPRESSION, plugin::ParamId{0}}, at->clip_id));

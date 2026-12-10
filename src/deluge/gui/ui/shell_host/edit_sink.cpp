@@ -173,7 +173,7 @@ Instrument* knob_instrument_of(::Song& song, const deluge::ui::controls::KnobFoc
 }
 
 /// @brief The lane of @p clip that a MIDI track's knob sending @p cc moves. A CC 1 moves CC lane 1, as legacy's
-///        `getParamToControlFromInputMIDIChannel` does, though `knob_push` names it the mod wheel.
+///        `MIDIInstrument::learnedLaneFor` does, though `knob_push` names it the mod wheel.
 /// @param clip The MIDI clip.
 /// @param cc   What the knob sends.
 /// @return The lane; none for a knob that sends nothing.

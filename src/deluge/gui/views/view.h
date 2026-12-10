@@ -138,9 +138,8 @@ public:
 	/// @brief [interaction] Are the focus's ids in the current song? With no song, or a focus another song's, the knobs
 	///        point at nothing.
 	[[nodiscard]] bool knobsOnCurrentSong() const;
-	/// @brief [interaction] The engine stack of the owner the knobs move, resolved from the focus.
-	/// @param memory MODEL_STACK_MAX_SIZE bytes, aligned as ModelStackWithAutoParam, which the stack lives in.
-	/// @return The stack, or null while the knobs point at nothing (`knobsOnCurrentSong`, or no owner).
+	/// @brief [interaction] The lane of the owner the knobs move (no param), resolved from the focus.
+	/// @return The owner lane, or none while the knobs point at nothing (`knobsOnCurrentSong`, or no owner).
 	[[nodiscard]] std::optional<deluge::bridge::LaneTarget> knobOwnerLane() const;
 	/// @brief [interaction] The clip (its take while the arrangement records it) or song the knobs are on, or null.
 	[[nodiscard]] TimelineCounter* knobTimelineCounter() const;

@@ -543,11 +543,9 @@ void MelodicInstrument::processParamFromInputMIDIChannel(int32_t cc, int32_t new
 	}
 
 	// The owner the input's lanes are in: the clip (its take, once cloned), or with none the backed-up params.
-	const std::optional<deluge::project::ParamAddress> owner =
-	    deluge::edits::ownerAddressFor(deluge::bridge::LaneTarget{
-	        .song = modelStack->song,
-	        .timeline = modelStack->timelineCounterIsSet() ? modelStack->getTimelineCounter() : nullptr,
-	        .owner = deluge::model::owner_of(*this)});
+	const std::optional<deluge::project::ParamAddress> owner = deluge::edits::ownerAddressAt(
+	    modelStack->song, modelStack->timelineCounterIsSet() ? modelStack->getTimelineCounter() : nullptr,
+	    deluge::model::owner_of(*this));
 	const std::optional<deluge::bridge::LaneTarget> lane =
 	    owner ? learnedLaneFor(*modelStack->song, deluge::project::OwnerKey::of(*owner), cc, true) : std::nullopt;
 

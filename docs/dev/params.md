@@ -95,9 +95,9 @@ stack named.
 Undo records the address. `ConsequenceParamChange` holds the lane's address and the state not in it, and reverts by
 swapping that state with the lane `lane_exact` finds; an Action keeps one record per address. A cable topology
 edit's record (`ConsequenceInstrumentDelta`) holds its sound's address and reverts through the sound
-`soundStackExact` finds. No Edit and no undo record holds an engine stack; the bridge builds one where the engine needs
-it. What still takes a stack is the engine's own record sites (`Action::recordParamChange*`, which take the address from
-it) and the reads beside an edit, both for the model stack's retirement to move.
+`soundStackExact` finds. No Edit and no undo record holds an engine stack. The record sites take the lane
+(`Action::recordParamChangeIfNotAlreadySnapshotted`, `ActionLogger::recordUnautomatedParamChange`) and name it by its
+address; what still builds a stack beside an edit is listed under "Lane work off stacks" below.
 
 ## Base and played value
 
@@ -482,8 +482,9 @@ Each row is a `plugin::ParamInfo` (`src/plugin/types/param.h`):
 | `mapping` | its `MappingKind`: how its word becomes host positions |
 | `flags` | `ParamFlags`: CENTRED, MIDDLE_DETENT, NO_UNDO, FLOAT_INTERPOLATION, SMOOTHED, SMOOTHED_USER_ONLY |
 
-The runtime's predicates (`isParamBipolar`, `shouldParamIndicateMiddleValue`, `doesParamIdAllowAutomation`,
-`shouldRecordUnautomatedParamChange`, `shouldInterpolateWithFloat`, `paramNeedsLPF`) read the flags. One meaning
+The runtime's predicates (`isParamBipolar`, `doesParamIdAllowAutomation`, `paramNeedsLPF`, and
+`modulation/params/param_behaviour.h`'s `indicates_middle`, `records_unautomated_change`, `interpolates_with_float`)
+read the flags. One meaning
 depends on state and stays a hook: the stutter rate's middle detent (`stutterRateIndicatesMiddle`), which a quantized
 stutter doesn't show.
 

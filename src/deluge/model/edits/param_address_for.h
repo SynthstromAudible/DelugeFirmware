@@ -1,11 +1,15 @@
 #pragma once
 
 #include "definitions.h" // ALPHA_OR_BETA_VERSION
+#include "model/lane_owner.h"
 #include "project/param_address.h"
 #include <optional>
 
 class ModelStackWithAutoParam;
 class ModelStackWithThreeMainThings;
+class NoteRow;
+class Song;
+class TimelineCounter;
 
 namespace deluge::bridge {
 struct LaneTarget;
@@ -26,6 +30,10 @@ namespace deluge::edits {
 std::optional<deluge::project::ParamAddress> ownerAddressFor(const ModelStackWithThreeMainThings& modelStack);
 /// @brief As ownerAddressFor(stack), from @p lane's song, timeline, row and owner: no stack built, no manager read.
 std::optional<deluge::project::ParamAddress> ownerAddressFor(const deluge::bridge::LaneTarget& lane);
+/// @brief As ownerAddressFor(lane), for @p owner with its lanes in @p timeline (none: its backed-up params) and, for a
+/// kit or melodic row, @p row: a melodic row is named by its note, which this reads from the row itself.
+std::optional<deluge::project::ParamAddress>
+ownerAddressAt(::Song* song, TimelineCounter* timeline, const deluge::model::LaneOwner& owner, NoteRow* row = nullptr);
 
 /// @brief The stable id-address of the param lane a resolved engine ModelStack names.
 ///

@@ -18,12 +18,11 @@
 #pragma once
 
 /// @file
-/// @brief An address's engine param, as a lane target and as the engine's own stack names it.
+/// @brief An address's engine param as a lane target: the resolver from a ParamAddress to its LaneTarget.
 ///
-/// The one place on the param path where a ParamAddress becomes a LaneTarget and, for engine code that takes one, a
-/// ModelStack. The stack is to be retired: the Edits
-/// that still need one (undo's pre-log, recording automation, the engine's projection of a write) take it from here,
-/// below the Edit, so nothing above an Edit builds one.
+/// The one place on the param path where a ParamAddress becomes a LaneTarget, walking owner, set holder, summary,
+/// collection and AutoParam with no stack built. Engine code that still takes a stack makes one from the target
+/// (`stack_of`, `owner_stack_of`); the resolver's own counted builds are listed in docs/dev/params.md.
 
 #include "model/project_bridge/lane_target.h"
 #include "plugin/types/param_kind.h"
@@ -106,7 +105,8 @@ struct OwnerLane {
 /// such lane. Use it at once.
 [[nodiscard]] project::DocAutoParam* doc_at(::Song& song, const project::ParamAddress& address);
 
-/// @brief Whether the lane @p address names exactly in @p song holds automation; a missing lane does not.
+/// @brief Whether the lane @p address names exactly in @p song holds automation; a missing lane does not. A pure read
+/// (a cable's excepted, read through doc_of): it marks no lane changed and relocates no owner.
 [[nodiscard]] bool automated_at(::Song& song, const project::ParamAddress& address);
 
 /// @brief Whether the bend (expression lane 0) of @p owner's lanes in @p clip, on @p row where given, is automated:
@@ -195,7 +195,9 @@ bool grabRegionAt(::Song& song, const project::ParamAddress& owner, uint32_t pos
 /// own param manager). Nothing is made, and no stack is built.
 /// @param song  The song the focus is in.
 /// @param focus What the knobs point at.
-/// @return The owner lane, or none for no focus (a CV track's included) or an owner @p song does not hold.
+/// @return The owner lane, or none for no focus (a CV track's included) or an owner @p song does not hold. Its
+///         `address` is the owner's (no param), as `owner_lane_at` gives: a caller that fills in a param asks the
+///         param's address of `edits::addressFor`, not of `address_of`, which trusts the field.
 [[nodiscard]] std::optional<LaneTarget> knobLaneAt(::Song& song, const ui::controls::KnobFocus& focus);
 
 /// @brief The patch cables of the sound @p owner names (a synth or a sound drum, with its clip; the id is not read).

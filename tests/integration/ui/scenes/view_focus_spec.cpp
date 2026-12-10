@@ -7,10 +7,11 @@
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/ui.h"
+#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/knob_focus_from_stack.h"
+#include "gui/views/knob_focus_from_owner.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "model/project_bridge/param_held.h"
@@ -30,6 +31,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
+#include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
 #include "model/edits/set_mod_knob_cc.h"
@@ -687,6 +689,45 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		expect(automated(b)).to_be_false();
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
+		view.releaseActiveModControllable();
+		deluge::ui::scenes::spec::make_current(nullptr);
+	});
+
+	it("arms no automation display for a setup write or an automation delete on the knobs' owner", _ {
+		// A lane's own operations tell the view nothing, as the engine members they replace did: an Edit's caller
+		// does that where it should (`commonEffects` tells the view only of a lane named by its address).
+		spec::SongFixture f = spec::make_synth_song();
+		deluge::ui::scenes::spec::make_current(f.song);
+		view.setActiveModControllableTimelineCounter(f.clip, false);
+		const project::ParamAddress pan{.owner = project::OwnerId::instrument(*f.instrument->id()),
+		                                .space = project::ParamSpace::ENGINE,
+		                                .id = deluge::instruments::classic::param::kPan,
+		                                .clip_id = f.clip->id()};
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::SetParamValue seed{pan, 1 << 28, 0, 48};
+		expect(deluge::edits::apply(ctx, seed)).to_equal(Error::NONE);
+		actionLogger.deleteAllLogs();
+		view.handleParamAutomationNotice();
+		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
+
+		deluge::edits::SetParamValue setup{pan,
+		                                   -(1 << 28),
+		                                   0,
+		                                   0,
+		                                   deluge::edits::SetParamValue::Resolve::EXACT,
+		                                   true,
+		                                   deluge::edits::SetParamValue::Write::SETUP};
+		expect(deluge::edits::apply(ctx, setup)).to_equal(Error::NONE);
+		view.handleParamAutomationNotice();
+		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_false();
+
+		deluge::edits::DeleteParamAutomation erase{pan};
+		expect(deluge::edits::apply(ctx, erase)).to_equal(Error::NONE);
+		view.handleParamAutomationNotice();
+		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_false();
+
+		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
+		actionLogger.deleteAllLogs();
 		view.releaseActiveModControllable();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});

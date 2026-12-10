@@ -51,7 +51,7 @@
 #include "project/device_settings.h"
 #include "ui/controls/knob_math.h"
 
-#include "gui/views/knob_focus_from_stack.h"
+#include "gui/views/knob_focus_from_owner.h"
 #include "ui/scenes/bind/knob_assignment.h"
 
 #include "ui/shell/input_lowering.h"

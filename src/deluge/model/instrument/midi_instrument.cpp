@@ -821,8 +821,13 @@ Error MIDIInstrument::moveAutomationToDifferentCC(::Song& song, const deluge::pr
 		return Error::NONE;
 	}
 
+	// The move tells the view nothing, as the stack it was made with did not: each lane is swapped without its address.
+	const auto unaddressed = [](deluge::bridge::LaneTarget lane) {
+		lane.address.reset();
+		return lane;
+	};
 	AutoParamState state;
-	deluge::automation::swap_state(*oldLane, &state);
+	deluge::automation::swap_state(unaddressed(*oldLane), &state);
 
 	// Delete the old CC's lane, or zero an expression lane's store slot (the persisted source).
 	if (oldLane->address && oldLane->address->space == deluge::project::ParamSpace::MIDI_CC) {
@@ -836,7 +841,7 @@ Error MIDIInstrument::moveAutomationToDifferentCC(::Song& song, const deluge::pr
 	if (!newLane || newLane->auto_param == nullptr) {
 		return Error::INSUFFICIENT_RAM;
 	}
-	deluge::automation::swap_state(*newLane, &state);
+	deluge::automation::swap_state(unaddressed(*newLane), &state);
 	return Error::NONE;
 }
 

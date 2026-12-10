@@ -16,7 +16,7 @@
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
 
-#include "gui/views/knob_focus_from_stack.h"
+#include "gui/views/knob_focus_from_owner.h"
 
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profiles/deluge.h"

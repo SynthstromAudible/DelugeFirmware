@@ -124,8 +124,8 @@ std::optional<deluge::bridge::LaneTarget> patchedLaneFor(const SoundTarget& targ
 			noteRow = clip->getNoteRowForDrum(selectedDrum);
 		}
 	}
-	const std::optional<deluge::project::ParamAddress> owner = deluge::edits::ownerAddressFor(
-	    deluge::bridge::LaneTarget{.song = currentSong, .timeline = clip, .note_row = noteRow, .owner = target.mod});
+	const std::optional<deluge::project::ParamAddress> owner =
+	    deluge::edits::ownerAddressAt(currentSong, clip, target.mod, noteRow);
 	if (!owner) {
 		return std::nullopt;
 	}

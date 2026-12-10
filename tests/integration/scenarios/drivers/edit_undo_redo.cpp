@@ -23,6 +23,7 @@
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
+#include "hid/led/indicator_leds.h"
 #include "instruments/classic/cables.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -835,6 +836,13 @@ void laneOpsWithoutAddressTarget(Song* song) {
 	check(unpatched.findDocParamForKey(kId) != nullptr && unpatched.findDocParamForKey(kId)->current_value == value,
 	      "lane-ops-without-address: the set holds the value");
 	check(deluge::players::addressIndexLookups == lookups, "lane-ops-without-address: no address is looked up");
+	// A knob turned there: the user's write, unlogged as a sound being set up has no undo
+	const int32_t turned = value ^ 0x01000000;
+	deluge::automation::set_current_value_from_user(lane, turned, /*shouldLogAction=*/false);
+	std::fprintf(io.out, "LEG-RAN lane-ops-without-address-turn\n");
+	check(unpatched.findDocParamForKey(kId) != nullptr && unpatched.findDocParamForKey(kId)->current_value == turned,
+	      "lane-ops-without-address: a knob turn lands on the set");
+	check(deluge::players::addressIndexLookups == lookups, "lane-ops-without-address: a knob turn looks up no address");
 }
 
 namespace {
@@ -8324,20 +8332,40 @@ void previewLevelsFromBasesTarget(Song* /*song*/) {
 // stutterRateDetentByState: the stutter-rate knob's middle detent, asked of the owner's stutter
 // (model::stutterRateIndicatesMiddle, which the knob view asks wherever params::detent_follows_stutter), is what
 // UnpatchedParamSet::shouldParamIndicateMiddleValue gave (compared with it before it was deleted): marked for a free
-// stutter, and for a quantized one only while stuttering, with the owner's stutter its own or the song's (P5-4a2c3b1,
-// Review Focus 4).
+// stutter, and for a quantized one only while stuttering, with the owner's stutter its own or the song's. The knob
+// view's own routing (View::potentiallyMakeItHarderToTurnKnob, which blinks a centred knob that shows its middle) is
+// driven on the stutter-rate lane of a synth (UnpatchedSound) and a kit's chain (UnpatchedGlobal) in every state
+// (P5-4a2c3b1, Review Focus 4).
 void stutterRateDetentByStateTarget(Song* song) {
 	std::fprintf(io.out, "# target stutter-rate-detent-by-state\n");
-	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
-		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+	namespace params = deluge::modulation::params;
+	Song* const currentBefore = currentSong;
+	currentSong = song;
+	const bool song_quantized = song->live.master_channel.binding().effects().stutter.quantized;
+	int32_t states = 0;
+	int32_t owners = 0;
+	for (const OutputType type : {OutputType::SYNTH, OutputType::KIT}) {
+		Output* output = song->live.media.first_output;
+		while (output != nullptr && (output->type != type || output->getActiveClip() == nullptr)) {
+			output = output->next;
+		}
+		if (output == nullptr) {
 			continue;
 		}
+		const params::Kind kind =
+		    type == OutputType::KIT ? params::Kind::UnpatchedGlobal : params::Kind::UnpatchedSound;
+		const deluge::project::ParamAddress rate =
+		    deluge::bridge::addressOf(deluge::project::OwnerId::instrument(*output->id()), kind,
+		                              params::UNPATCHED_STUTTER_RATE, output->getActiveClip()->id());
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* lane = deluge::test::param_stack_exact(*song, rate, memory);
+		check(lane != nullptr, "stutter-rate-detent-by-state: the owner's stutter-rate lane resolves");
+		if (lane == nullptr) {
+			continue;
+		}
+		++owners;
 		const deluge::model::EffectsOwner effects = *deluge::model::effects_owner_of(deluge::model::owner_of(*output));
-		Song* const currentBefore = currentSong;
-		currentSong = song;
 		const deluge::effects::EffectStates before = effects.effects();
-		const bool song_quantized = song->live.master_channel.binding().effects().stutter.quantized;
-		int32_t states = 0;
 		for (const bool follows_song : {false, true}) {
 			for (const bool quantized : {true, false}) {
 				for (const bool stuttering : {false, true}) {
@@ -8350,6 +8378,9 @@ void stutterRateDetentByStateTarget(Song* song) {
 					}
 					const bool marked = deluge::model::stutterRateIndicatesMiddle(effects.effects().stutter,
 					                                                              isUIModeActive(UI_MODE_STUTTERING));
+					view.potentiallyMakeItHarderToTurnKnob(0, lane, 0);
+					const bool blinks = indicator_leds::isKnobIndicatorBlinking(0);
+					indicator_leds::stopBlinkingKnobIndicator(0);
 					if (stuttering) {
 						exitUIMode(UI_MODE_STUTTERING);
 					}
@@ -8357,15 +8388,16 @@ void stutterRateDetentByStateTarget(Song* song) {
 					check(marked == (!quantized_now || stuttering),
 					      "stutter-rate-detent-by-state: a free stutter's rate is marked, a quantized one's only while "
 					      "stuttering");
+					check(blinks == marked, "stutter-rate-detent-by-state: the knob view blinks a centred rate exactly "
+					                        "when it is marked");
 					++states;
 				}
 			}
 		}
 		deluge::model::storeEffects(effects, before);
-		currentSong = currentBefore;
-		std::fprintf(io.out, "LEG-RAN stutter-rate-detent-by-state (%d states)\n", states);
-		return;
 	}
+	currentSong = currentBefore;
+	std::fprintf(io.out, "LEG-RAN stutter-rate-detent-by-state (%d owners, %d states)\n", owners, states);
 }
 
 // A quantized stutter ended on a playing sound: its rate returns, as the lane's base, to where it was before the
@@ -10533,9 +10565,12 @@ void cableDepthCreateAndUndoTarget(Song* song) {
 			return;
 		}
 		const int32_t value = deluge::players::shownValue(*made);
+		// The CableDepth mapping itself is the oracle, and the value is one the table's Standard mapping shows apart
+		check(deluge::plugin::to_knob(deluge::plugin::MappingKind::CableDepth, value)
+		          != deluge::plugin::to_knob(deluge::plugin::MappingKind::Standard, value),
+		      "cable-depth-create: the depth written tells the cable's mapping from the table's");
 		check(deluge::modulation::params::knob_pos_for(made->kind, made->param_id, value)
-		          == deluge::modulation::params::knob_pos_for(deluge::modulation::params::Kind::PatchCable,
-		                                                      made->param_id, value),
+		          == deluge::plugin::to_knob(deluge::plugin::MappingKind::CableDepth, value),
 		      "cable-depth-create: its knob reads through the cable depth's mapping");
 
 		// A polarity change recorded through the lane
@@ -10690,10 +10725,35 @@ void learnedCcCreatesLaneTarget(Song* song) {
 		      "learned-cc-creates-lane: the lane shows the value sent");
 		check(bridge::doc_at(*song, address) != nullptr, "learned-cc-creates-lane: its model lane is found by address");
 		check(actionLogger.revert(BEFORE, false, false), "learned-cc-creates-lane: the turn undoes");
+		// The lane stays, as it did when a stack made it; its value goes back to a new CC lane's, 0
 		const std::optional<bridge::LaneTarget> undone = bridge::lane_at(*song, address);
-		check(!undone.has_value() || deluge::players::shownValue(*undone) != kSent,
-		      "learned-cc-creates-lane: undo takes the value back");
+		check(undone.has_value() && deluge::players::shownValue(*undone) == 0,
+		      "learned-cc-creates-lane: undo takes the value back to the new lane's");
 		actionLogger.deleteAllLogs();
+
+		// A learned knob on a CC lane not made yet: the knob's Edit resolves as LEARNED (bridge::lane_for_write)
+		int32_t knobCc = cc + 1;
+		while (knobCc < kNumRealCCNumbers && instrument->learnedLaneFor(*song, *key, knobCc, false).has_value()) {
+			knobCc++;
+		}
+		if (knobCc < kNumRealCCNumbers) {
+			const deluge::project::ParamAddress knob = deluge::project::ParamAddress::of(
+			    key->owner, deluge::project::ParamTarget{deluge::project::ParamSpace::MIDI_CC,
+			                                             deluge::plugin::ParamId{static_cast<uint32_t>(knobCc)}});
+			deluge::edits::Context ctx{*song, song->project};
+			deluge::edits::SetParamValue turn{knob, kSent, 0, 0, deluge::edits::SetParamValue::Resolve::LEARNED};
+			check(deluge::edits::apply(ctx, turn) == Error::NONE, "learned-cc-creates-lane: the learned knob applies");
+			actionLogger.closeAction(actionLogger.getParameterChangeActionType());
+			const std::optional<bridge::LaneTarget> knobLane = bridge::lane_at(*song, knob);
+			std::fprintf(io.out, "LEG-RAN learned-cc-creates-lane-knob cc=%d\n", knobCc);
+			check(knobLane.has_value() && deluge::players::shownValue(*knobLane) == kSent,
+			      "learned-cc-creates-lane: the learned knob makes the lane and shows its value");
+			check(actionLogger.revert(BEFORE, false, false), "learned-cc-creates-lane: the learned knob undoes");
+			const std::optional<bridge::LaneTarget> knobUndone = bridge::lane_at(*song, knob);
+			check(knobUndone.has_value() && deluge::players::shownValue(*knobUndone) == 0,
+			      "learned-cc-creates-lane: undo takes the learned knob's value back");
+			actionLogger.deleteAllLogs();
+		}
 		return;
 	}
 }
