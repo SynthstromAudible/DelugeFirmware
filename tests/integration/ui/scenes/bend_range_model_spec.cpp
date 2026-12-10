@@ -206,6 +206,22 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 		currentSong = nullptr;
 	});
 
+	it("records the other range a set made for one range takes, so the record reads what plays", _ {
+		const uint8_t saved_default = FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL];
+		FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL] = 20;
+		Song* song = deluge::ui::scenes::spec::load_song(clipless_synth_xml());
+		currentSong = song;
+		SoundInstrument* synth = synth_of(*song);
+		const SettingAddress track = track_of(*song, *synth);
+		expect(clipless_range(*song, *synth, BEND_RANGE_FINGER_LEVEL)).to_equal(-1); // no set yet
+		deluge::edits::bendRangeFor(*synth, nullptr, nullptr, BEND_RANGE_MAIN, 12);
+		expect(clipless_range(*song, *synth, BEND_RANGE_FINGER_LEVEL)).to_equal(20);
+		expect(recorded(*song, track, "bendRangeMPE")).to_equal(std::string{"20"});
+		expect(projected(*song, track, "bendRangeMPE")).to_equal(std::string{"20"});
+		FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL] = saved_default;
+		currentSong = nullptr;
+	});
+
 	it("records no track range for a kit, which bends by its rows", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_kit_song();
 		currentSong = f.song;
