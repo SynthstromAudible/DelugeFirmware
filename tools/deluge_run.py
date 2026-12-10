@@ -514,7 +514,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="skip the load and attach to what is already running",
     )
-    # The name from when the load was a flash: kept so existing scripts still run.
+    # Alias kept for existing callers.
     ap.add_argument(
         "--no-flash", dest="no_load", action="store_true", help=argparse.SUPPRESS
     )

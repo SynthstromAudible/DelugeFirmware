@@ -9,7 +9,7 @@ it leaves over becomes the internal heap. Measured on 2026-10-11 at `10e2f7133`.
 
 - **Section sizes:** `llvm-size -A -d build/RelWithDebInfo/deluge.elf`.
 - **Headroom:** the SRAM heap, `__sram_heap_end - __sram_heap_start` (`0x202EB000`, the RTT reserve, minus the start).
-  The heap starts at the image's boot-only tail, the C++ constructor list (see [Applied](#applied)), and rza1l-hal
+  The heap starts after the C++ constructor list, which ends the image (see [Applied](#applied)), and rza1l-hal
   ASSERTs at link time that it is not negative; `src/platform/device/linker/sdram_sections.x` ASSERTs that it is at
   least `__sram_heap_floor` (100 KiB). The heap fills at boot whatever its size (`alloc_fast` falls back to SDRAM), so
   the floor guards speed, not memory: 110,448 B at `6797876da`. The audit below predates that layout: there, the HAL
@@ -31,6 +31,8 @@ applies, builds and measures named variants. Run a copy of `variants.sh`, not th
 it runs, so editing it mid-run replays part of it.
 
 ## Where the SRAM goes
+
+The `10e2f7133` audit:
 
 | Section | Size |
 |---|---:|
@@ -193,13 +195,19 @@ Read off the linker scripts and the image's symbols. The loader item is built (s
 ## The flash slot budget
 
 The app slot holds the image the loader places (2,883,584 B). SRAM segments are stored raw where deflate does not
-shrink them; SDRAM segments are deflated. Measured on `6b75e0a59` (RelWithDebInfo, both benches off):
+shrink them; SDRAM segments are deflated. Read off the RelWithDebInfo ELFs and `.uf2` (both benches off) of next
+`80630bf81` and of the placed image at `ea5a99056`:
 
-| | Before (`80630bf81`) | After (placed) |
+| | Before (`80630bf81`) | After (placed, `ea5a99056`) |
 |---|---:|---:|
-| SRAM heap | 556,048 B | 565,392 B |
-| Image stored in the slot | — | 1,849,393 B |
-| Slot room left | — | 1,034,191 B |
+| SRAM heap | 556,048 B | 564,544 B |
+| Image SRAM end (`__image_end`) / room under `0x202EB000` | `0x202EB3B4` / −948 B | `0x20262280` / 560,512 B |
+| Image stored in the slot | — | 1,849,491 B |
+| Slot room left | — | 1,034,093 B |
+
+The heap grows by only 8,496 B because the pack's bytes were already heap: before, the heap started at the pack
+(`0x202643B0`) and took it over once the boot had inflated it, so the pack's 552,650 B and the constructor list after it
+only pushed the image's end up, not the heap's start down. The gain is the SRAM image itself ending lower.
 
 `cargo deluge uf2` fails a build whose image does not fit; the room left is the budget for SDRAM-resident growth
 (at about half its size, deflated) and SRAM-resident growth (at its size).
@@ -462,7 +470,7 @@ fill); `std::function` (0.3 KB).
      `HANDLES` table (10 KB). Only the storage tasks touch them and none are DMA targets. Zero-initialising them alone
      saves nothing, because `.data` and `.bss` are both SRAM.
 2. Needs a check with the DSP bench (`tools/dsp_bench.py`):
-   - Cold `-Oz`, Rust `opt-level = "z"` and reclaiming the `.sdram_init` load copy.
+   - Cold `-Oz` and Rust `opt-level = "z"`.
    - The sample-stream `REGISTRY` (12 KB) to SDRAM, since the playback path may look it up.
    - The efatfs path walk out of line: measure it as a variant after `"z"`, which already inlines less.
 3. Structural:

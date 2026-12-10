@@ -17,17 +17,18 @@ for and since when. A second run is refused with exit code 75 and the holder's n
 connection, so wait (`--wait`, or `DELUGE_RIG_WAIT=1`) rather than retry. A holder that dies, or goes
 silent for 30 seconds, lets go. Tools from a checkout without the lock neither take it nor see it.
 
-**Do not halt or attach to an image that booted from the app slot, or to the loader in its first seconds.** A
-halt there can leave the loader stuck with interrupts masked (it then stops serving USB), and a gdb attach
-(`deluge_jlink.py --no-load`) to a slot-booted image that is reading the SD card has crashed it each time. The
-probe loads (`deluge_jlink.py`, `device_check.py`, `deluge_trace.py`) halt only a loader that is holding for the
-probe, which is safe. After `rig_flash.py`, reset with a bare nRESET when the next step needs the loader or the
-app undisturbed, and read a slot boot's RTT through a probe session that does not halt the core.
+**Do not halt or attach to an image that booted from the app slot, or to the loader in its first seconds.** A halt there
+can leave the loader stuck with interrupts masked (it then stops serving USB), and a gdb attach
+(`deluge_jlink.py --no-load`) to a slot-booted image that is reading the SD card has crashed it each time. The probe
+loads (`deluge_jlink.py`, `device_check.py`, `deluge_trace.py`) halt the running image only for the trace-pin preflight,
+then reset it into the loader's hold for the probe, which is safe. After `rig_flash.py`, reset with a bare nRESET when
+the next step needs the loader or the app undisturbed, and read a slot boot's RTT through a probe session that does not
+halt the core.
 
 ## Does it boot? `tools/device_check.py`
 
 `tools/device_check.py [ELF]` boots an image once and reports, as JSON with exit code 0/1: the times of
-"going into main loop" and the first OLED frame, boot errors, the `.sdram_init` inflate, the settings reads,
+"going into main loop" and the first OLED frame, boot errors, SDRAM ready (`sdram_ready`), the settings reads,
 and memory. It paints the program stack before the core starts; the image's memory-report job sees the paint
 and logs `MEM` lines with each heap's free bytes, their low-water mark, and the stack's high-water mark. It
 parks the panel and stops the server afterwards unless `--no-park`.
