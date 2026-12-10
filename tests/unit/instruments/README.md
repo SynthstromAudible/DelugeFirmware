@@ -7,8 +7,10 @@ A test's CC or pitch bend enters where the MIDI engine hands it to the firmware,
 firmware's code.
 
 They cover how each instrument passes a message on, and MIDI Follow's way to a parameter through
-`Output::getModelStackWithParam()`, in `instrument_input_tests.cpp`; and, in `knob_value_tests.cpp` and
-`song_round_trip_tests.cpp`, the values a parameter of each kind takes from the firmware's own controls and files.
+`Output::getModelStackWithParam()`, in `instrument_input_tests.cpp`; in `knob_value_tests.cpp` and
+`song_round_trip_tests.cpp`, the values a parameter of each kind takes from the firmware's own controls and files;
+and, in `automation_region_tests.cpp`, automation written over a region of a clip, as the automation editor writes a
+pad's.
 
 The routing tests check which parameter a message reaches. They don't check the value it renders at: that's what the
 value tests are for.
@@ -23,6 +25,7 @@ value tests are for.
 | `AKitPassesLearnedPitchBendToADrumsRow` | Learned pitch bend sets a drum's parameter in its row |
 | `MidiFollowTurnsTheCurrentClipsParameter` | MIDI Follow reaches a synth, a kit's drum, a kit with affect-entire, and an audio output |
 | `EachMidiFollowTrackChannelTurnsOneOutput` | Each Track channel turns one output, no two the same |
+| `OneWriteSetsARegionWhoseEndNodeMovesTheNodes` | One write sets a region whose first pad has a node and whose end doesn't, inserting the end's node, also when that moves the nodes (#4615), so the automation editor writes each pad's region once |
 
 ## Values
 
