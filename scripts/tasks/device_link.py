@@ -8,9 +8,9 @@ deflated (sdram_pack.py), and while the reserve is not exactly the deflated size
 
 The reserve is the fixed point: one that the content of its own link packs into exactly. The content does not depend
 on the reserve (nothing in it refers to an address past the pack), so one relink reaches it; were that to change, a
-second relink is allowed, and a size that still does not settle fails the link. No slack is added: the fit is checked
-here on the ELF handed back, and the staging's pack (sdram_pack.pack_elf), which deflates with the same zlib, checks
-it once more, so a byte past the pack would be image room spent on nothing.
+second relink is allowed, and a size that still does not settle fails the link. No slack is added: the reserve is the size
+measured on the ELF handed back, and the staging's pack (sdram_pack.pack_elf), which deflates with the same zlib,
+fails the build when the content does not fit, so a byte past the pack would be image room spent on nothing.
 
 The trial is the last link's reserve, kept in the LTO cache directory, so an edit that leaves the SDRAM content's
 packed size alone (any SRAM-side or Rust change) links once. Without one, or when its link fails (the content grew

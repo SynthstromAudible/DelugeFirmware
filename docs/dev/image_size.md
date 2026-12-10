@@ -321,8 +321,8 @@ and a sample pool; everything else runs or lives in SDRAM.
   placed, and relinks with `--defsym=__sdram_init_pack_size=` the deflated size until the two agree. The content holds
   no address past the pack, so one relink settles it; a second is allowed, and a size that still moves fails the link.
   The trial is the last link's reserve, so an edit that leaves the packed size alone links once, and only the fixed
-  point is accepted, so the image does not depend on the trial. No slack is added: the link checks the fit on the ELF it
-  hands back, and the staging packs with the same zlib and fails the build when the pack does not fit. A relink redoes
+  point is accepted, so the image does not depend on the trial. No slack is added: the reserve is the size measured on the
+  ELF the link hands back, and the staging packs with the same zlib and fails the build when the pack does not fit. A relink redoes
   the Rust half's full-LTO codegen (about 3.5 s), which lld does not cache; the C++ half's ThinLTO modules come from a
   cache the links share (`target/armv7a-deluge-eabihf/thinlto-cache`). The reserve is image room under the RTT
   reserve, not runtime SRAM.
