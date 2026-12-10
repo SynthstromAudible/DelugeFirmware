@@ -479,10 +479,11 @@ describe menu_source_press("scenes::MenuScene -- SHIFT and a patching-source pad
 		select_language();
 		Rig r;
 		r.open_velocity_cable();
-		const PatchCable* cable = volume_cable(r, PatchSource::Velocity);
 		render_held_turn(1);
 		menu_scene().state_for_spec().walk.exit_completely = true;
 		(void)menu_scene().after_render();
+		// Looked up after the write: a compile starts from the model's order, so the cable may sit elsewhere.
+		const PatchCable* cable = volume_cable(r, PatchSource::Velocity);
 		expect(cable).not_().to_be_null();
 		if (cable != nullptr) {
 			expect(cable->polarity).to_equal(Polarity::Unipolar);

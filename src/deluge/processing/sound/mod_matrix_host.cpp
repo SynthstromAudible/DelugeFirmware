@@ -30,10 +30,31 @@ std::optional<size_t> ModMatrixHost::find(const deluge::synth::CableRecord& cabl
 	return cables_.records().find(cable.source, cable.target);
 }
 
+deluge::instruments::classic::CableRecords ModMatrixHost::listed() const {
+	deluge::instruments::classic::CableRecords records;
+	for (const deluge::project::DocCable& cable : cables_.cableList()) {
+		deluge::synth::CableTarget target;
+		PatchSource source;
+		PatchCableSet::dissectParamId(cable.depth.value, &target, &source);
+		(void)records.append({source, target, static_cast<deluge::synth::CablePolarity>(cable.polarity)});
+	}
+	return records;
+}
+
+std::optional<size_t> ModMatrixHost::toList(size_t compiled) const {
+	if (compiled >= cables_.records().size()) {
+		return std::nullopt;
+	}
+	const deluge::synth::CableRecord& cable = cables_.records()[compiled];
+	return listed().find(cable.source, cable.target);
+}
+
 CableEdit ModMatrixHost::finish(deluge::instruments::classic::CableDelta delta, deluge::project::DocAutoParam lane) {
-	delta.records_after = cables_.records();
-	if (const std::optional<size_t> i =
-	        find(delta.op == deluge::instruments::classic::CableDelta::Op::Remove ? delta.before : delta.after)) {
+	// The records an undo or redo puts back are the list's, in edit order; the index is the cable's place there.
+	delta.records_after = listed();
+	const deluge::synth::CableRecord& edited =
+	    delta.op == deluge::instruments::classic::CableDelta::Op::Remove ? delta.before : delta.after;
+	if (const std::optional<size_t> i = delta.records_after.find(edited.source, edited.target)) {
 		delta.index = static_cast<uint8_t>(*i);
 	}
 	return {std::move(delta), std::move(lane)};
@@ -41,7 +62,7 @@ CableEdit ModMatrixHost::finish(deluge::instruments::classic::CableDelta delta, 
 
 std::optional<CableEdit> ModMatrixHost::addCable(deluge::synth::CableRecord cable) {
 	std::optional<deluge::instruments::classic::CableDelta> delta =
-	    deluge::instruments::classic::begin_add(cables_.records(), cable);
+	    deluge::instruments::classic::begin_add(listed(), cable);
 	if (!delta || cables_.appendCable(cable) == nullptr) {
 		return std::nullopt;
 	}
@@ -50,8 +71,12 @@ std::optional<CableEdit> ModMatrixHost::addCable(deluge::synth::CableRecord cabl
 }
 
 std::optional<CableEdit> ModMatrixHost::removeCable(size_t index) {
+	const std::optional<size_t> at = toList(index);
+	if (!at) {
+		return std::nullopt;
+	}
 	std::optional<deluge::instruments::classic::CableDelta> delta =
-	    deluge::instruments::classic::begin_remove(cables_.records(), index);
+	    deluge::instruments::classic::begin_remove(listed(), *at);
 	if (!delta) {
 		return std::nullopt;
 	}
@@ -61,8 +86,12 @@ std::optional<CableEdit> ModMatrixHost::removeCable(size_t index) {
 }
 
 std::optional<CableEdit> ModMatrixHost::setPolarity(size_t index, deluge::synth::CablePolarity polarity) {
+	const std::optional<size_t> at = toList(index);
+	if (!at) {
+		return std::nullopt;
+	}
 	std::optional<deluge::instruments::classic::CableDelta> delta =
-	    deluge::instruments::classic::begin_set_polarity(cables_.records(), index, polarity);
+	    deluge::instruments::classic::begin_set_polarity(listed(), *at, polarity);
 	if (!delta) {
 		return std::nullopt;
 	}
@@ -72,8 +101,12 @@ std::optional<CableEdit> ModMatrixHost::setPolarity(size_t index, deluge::synth:
 }
 
 std::optional<CableEdit> ModMatrixHost::reroute(size_t index, deluge::synth::CableTarget target) {
+	const std::optional<size_t> at = toList(index);
+	if (!at) {
+		return std::nullopt;
+	}
 	std::optional<deluge::instruments::classic::CableDelta> delta =
-	    deluge::instruments::classic::begin_reroute(cables_.records(), index, target);
+	    deluge::instruments::classic::begin_reroute(listed(), *at, target);
 	if (!delta) {
 		return std::nullopt;
 	}
@@ -108,7 +141,7 @@ void ModMatrixHost::apply(CableEdit& edit, TimeType time) {
 }
 
 std::optional<CableEdit> ModMatrixHost::ensureCable(PatchSource source, deluge::synth::CableTarget target) {
-	if (!deluge::instruments::classic::needs_cable(cables_.records(), source, target)) {
+	if (!deluge::instruments::classic::needs_cable(listed(), source, target)) {
 		return std::nullopt;
 	}
 	return addCable(

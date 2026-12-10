@@ -149,6 +149,7 @@
 #include <expected>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -1437,13 +1438,16 @@ bool tree_cables_agree(Song& song, const deluge::project::OwnerId& owner, std::o
 	if (doc == nullptr) {
 		return records.empty();
 	}
-	if (doc->cables.size() != records.size()) {
+	// The model's list is the set's list (edit order), and the player's compiled records are a permutation of it.
+	const std::span<const deluge::project::DocCable> list = set.cableList();
+	if (!std::ranges::equal(doc->cables, list) || list.size() != records.size()) {
 		return false;
 	}
-	for (std::size_t i = 0; i < records.size(); i++) {
-		if (doc->cables[i].depth.value
-		        != static_cast<uint32_t>(PatchCableSet::getParamId(records[i].target, records[i].source))
-		    || doc->cables[i].polarity != static_cast<uint8_t>(records[i].polarity)) {
+	for (const deluge::synth::CableRecord& record : records) {
+		const deluge::project::DocCable cable{
+		    .depth = {static_cast<uint32_t>(PatchCableSet::getParamId(record.target, record.source))},
+		    .polarity = static_cast<uint8_t>(record.polarity)};
+		if (std::ranges::find(list, cable) == list.end()) {
 			return false;
 		}
 	}

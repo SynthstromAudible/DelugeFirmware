@@ -57,6 +57,11 @@ private:
 	/// @brief Finish @p delta from the cables as the compile left them.
 	CableEdit finish(deluge::instruments::classic::CableDelta delta, deluge::project::DocAutoParam lane = {});
 	[[nodiscard]] std::optional<size_t> find(const deluge::synth::CableRecord& cable) const;
+	/// @brief The clip's cables in edit order (the set's list), as records: what an edit validates against and an undo
+	/// record keeps.
+	[[nodiscard]] deluge::instruments::classic::CableRecords listed() const;
+	/// @brief Where the compiled cable @p compiled sits in the list, or none.
+	[[nodiscard]] std::optional<size_t> toList(size_t compiled) const;
 
 	Sound& sound_;
 	ParamManager& paramManager_;
