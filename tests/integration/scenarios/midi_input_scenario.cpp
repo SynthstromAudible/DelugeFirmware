@@ -431,12 +431,60 @@ void leg_clock_receive() {
 	      {static_cast<uint8_t>(ignored), static_cast<uint8_t>(following), static_cast<uint8_t>(stopped)}, {0, 1, 0});
 }
 
-constexpr void (*kLegs[])() = {leg_usb_note,     leg_sd_busy,      leg_transfers,
-                               leg_cable,        leg_overflow_usb, leg_overflow_din,
-                               leg_usb_corrupt,  leg_cin_mismatch, leg_sysex_running_status,
-                               leg_tune,         leg_stale,        leg_malformed,
-                               leg_interleave,   leg_din_realtime, leg_detach,
-                               leg_clock_receive};
+/// Feeds @p sysex to USB cable 0 and runs the MIDI routine to read it.
+void usb_sysex_in(const Bytes& sysex) {
+	usb_in(sysex_packets(sysex, 0));
+	playbackHandler.midiRoutine();
+}
+
+const Bytes kDisplayFrame{0xF0, 0x00, 0x21, 0x7B, 0x01, 0x02, 0x40, 0x00, 0xF7};
+
+/// Every cable back to replying under the Deluge ID: a Deluge ping on USB cable 0 and on DIN, answers dropped.
+void reply_under_deluge_id() {
+	usb_sysex_in({0xF0, 0x00, 0x21, 0x7B, 0x01, 0x00, 0xF7});
+	din_in({0xF0, 0x00, 0x21, 0x7B, 0x01, 0x00, 0xF7});
+	(void)take_din();
+	(void)take_usb();
+}
+
+// A reply goes out under the ID its own cable's requests use, also one sent later (as the HID display stream's
+// frames are), whatever another cable asked in since; a 7D request on DIN is answered in 7D; an identity reply is
+// never rewritten.
+void leg_sysex_id() {
+	fresh(nullptr);
+	usb_sysex_in({0xF0, 0x7D, 0x00, 0x2A, 0xF7});
+	din_in({0xF0, 0x00, 0x21, 0x7B, 0x01, 0x00, 0x2B, 0xF7});
+	(void)take_din();
+	(void)take_usb();
+	MIDIDeviceManager::upstreamUSBMIDICable1.sendSysex(kDisplayFrame.data(),
+	                                                   static_cast<int32_t>(kDisplayFrame.size()));
+	check("SYSEX-ID-LATER-7D", sysex_bytes(take_usb_cable0()), {0xF0, 0x7D, 0x02, 0x40, 0x00, 0xF7});
+
+	usb_sysex_in({0xF0, 0x00, 0x21, 0x7B, 0x01, 0x00, 0x2A, 0xF7});
+	din_in({0xF0, 0x7D, 0x00, 0x2B, 0xF7});
+	(void)take_din();
+	(void)take_usb();
+	MIDIDeviceManager::upstreamUSBMIDICable1.sendSysex(kDisplayFrame.data(),
+	                                                   static_cast<int32_t>(kDisplayFrame.size()));
+	check("SYSEX-ID-LATER-DELUGE", sysex_bytes(take_usb_cable0()), kDisplayFrame);
+
+	din_in({0xF0, 0x7D, 0x00, 0x2C, 0xF7});
+	check("SYSEX-ID-DIN-7D", take_din(), {0xF0, 0x7D, 0x7F, 0x2C, 0xF7});
+
+	usb_sysex_in({0xF0, 0x7D, 0x00, 0x2D, 0xF7});
+	(void)take_usb();
+	usb_sysex_in(kIdentityRequest);
+	check("SYSEX-ID-IDENTITY", sysex_bytes(take_usb_cable0()), identity_reply());
+
+	reply_under_deluge_id();
+}
+
+constexpr void (*kLegs[])() = {leg_usb_note,      leg_sd_busy,      leg_transfers,
+                               leg_cable,         leg_overflow_usb, leg_overflow_din,
+                               leg_usb_corrupt,   leg_cin_mismatch, leg_sysex_running_status,
+                               leg_tune,          leg_stale,        leg_malformed,
+                               leg_interleave,    leg_din_realtime, leg_detach,
+                               leg_clock_receive, leg_sysex_id};
 
 void run_tick() {
 	switch (g_stage) {

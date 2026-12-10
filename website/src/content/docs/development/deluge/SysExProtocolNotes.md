@@ -30,10 +30,15 @@ F0 00 21 7B 01 <command> <sequence_number> <json_data> F7
 - `F0`: SysEx start
 - `00 21 7B`: Synthstrom Audible (Deluge manufacturer ID)
 - `01`: Product ID
-- `<command>`: Command type (Json=0x06, JsonReply=0x07)
+- `<command>`: Command type (Json=0x04, JsonReply=0x05)
 - `<sequence_number>`: Message sequence number for session tracking (1-127)
 - `<json_data>`: JSON payload
 - `F7`: SysEx end
+
+Older tools sent `F0 7D <command> …` instead, using the non-commercial ID `7D` in place of `00 21 7B 01`. The Deluge
+still accepts it, and answers each cable in the ID that cable's requests use: replies to a tool on `7D` come back as
+`F0 7D …`, while a tool on the Deluge ID on another cable is answered in the Deluge ID. `7D` is deprecated; new tools
+should send `00 21 7B 01`.
 
 ### Data Encoding
 

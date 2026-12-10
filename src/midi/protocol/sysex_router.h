@@ -124,13 +124,33 @@ inline constexpr std::size_t kShortestRequest = 4;
 	        kEnd};
 }
 
-/// @brief The pong answering @p ping, under the Deluge ID; it echoes byte 6 of @p message when the message has at
-/// least eight bytes, else 0.
-[[nodiscard]] constexpr std::array<uint8_t, 8> ping_reply(const DelugeCommand& ping, std::span<const uint8_t> message) {
+/// @brief The pong answering @p ping, under the Deluge ID (a cable answering under the developer ID rewrites it with
+/// `reply_header`). It echoes the data byte after the ping's command, or 0 when the command has none before its F7.
+[[nodiscard]] constexpr std::array<uint8_t, 8> ping_reply(const DelugeCommand& ping) {
 	using namespace sysex_detail;
-	static_cast<void>(ping);
-	const uint8_t echo = message.size() >= 8 ? message[6] : 0;
+	constexpr uint8_t kDataMask = 0x80;
+	const uint8_t echo = ping.payload.size() >= 2 && (ping.payload[1] & kDataMask) == 0 ? ping.payload[1] : 0;
 	return {kStart, kDelugeSysexId[0], kDelugeSysexId[1], kDelugeSysexId[2], kDelugeSysexId[3], kPong, echo, kEnd};
+}
+
+/// @brief A SysEx message to send as two parts, back to back.
+struct SysexParts {
+	std::span<const uint8_t> head;
+	std::span<const uint8_t> tail;
+};
+
+/// @brief @p message as a cable sends it when its requests use @p id: under the developer ID, a message that starts
+/// with the Deluge header (`F0 00 21 7B 01`) goes as `F0 7D` and the rest after the header; anything else, the
+/// identity reply and other manufacturers' messages included, goes as it is.
+[[nodiscard]] constexpr SysexParts reply_header(SysexId id, std::span<const uint8_t> message) {
+	using namespace sysex_detail;
+	static constexpr std::array<uint8_t, 2> kDeveloperHead{kStart, kDeveloperSysexId};
+	const std::size_t header = 1 + kDelugeSysexId.size();
+	if (id == SysexId::Developer && message.size() >= header && message[0] == kStart
+	    && std::ranges::equal(message.subspan(1, kDelugeSysexId.size()), kDelugeSysexId)) {
+		return {.head = kDeveloperHead, .tail = message.subspan(header)};
+	}
+	return {.head = message, .tail = {}};
 }
 
 } // namespace deluge::midi

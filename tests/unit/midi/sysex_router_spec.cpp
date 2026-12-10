@@ -105,19 +105,41 @@ describe sysex_router("deluge::midi::route_sysex", $ {
 		                    0x00, 0xF7});
 	});
 
-	it("answers a Deluge ping with pong, echoing the byte after the command", _ {
-		const Bytes ping{0xF0, 0x00, 0x21, 0x7B, 0x01, 0x00, 0x2A, 0xF7};
-		const std::optional<DelugeCommand> command = command_of(route(ping));
-		expect(command.has_value()).to_be_true();
-		if (command) {
-			const auto reply = ping_reply(*command, ping);
-			expect(Bytes(reply.begin(), reply.end())).to_equal(Bytes{0xF0, 0x00, 0x21, 0x7B, 0x01, 0x7F, 0x2A, 0xF7});
+	it("answers a ping with pong, echoing the byte after the command, or 0 when there is none", _ {
+		const std::pair<Bytes, uint8_t> cases[] = {
+		    {{0xF0, 0x00, 0x21, 0x7B, 0x01, 0x00, 0x2A, 0xF7}, 0x2A},
+		    {{0xF0, 0x00, 0x21, 0x7B, 0x01, 0x00, 0xF7}, 0x00},
+		    {{0xF0, 0x7D, 0x00, 0x2A, 0xF7}, 0x2A},
+		    {{0xF0, 0x7D, 0x00, 0xF7}, 0x00},
+		};
+		for (const auto& [ping, echo] : cases) {
+			const std::optional<DelugeCommand> command = command_of(route(ping));
+			expect(command.has_value()).to_be_true();
+			if (command) {
+				const auto reply = ping_reply(*command);
+				expect(Bytes(reply.begin(), reply.end()))
+				    .to_equal(Bytes{0xF0, 0x00, 0x21, 0x7B, 0x01, 0x7F, echo, 0xF7});
+			}
 		}
-		const Bytes bare{0xF0, 0x00, 0x21, 0x7B, 0x01, 0x00, 0xF7};
-		const std::optional<DelugeCommand> bare_command = command_of(route(bare));
-		if (bare_command) {
-			const auto reply = ping_reply(*bare_command, bare);
-			expect(Bytes(reply.begin(), reply.end())).to_equal(Bytes{0xF0, 0x00, 0x21, 0x7B, 0x01, 0x7F, 0x00, 0xF7});
+	});
+
+	it("puts a reply under the developer ID by swapping its Deluge header for F0 7D", _ {
+		const Bytes pong{0xF0, 0x00, 0x21, 0x7B, 0x01, 0x7F, 0x2A, 0xF7};
+		const SysexParts developer = reply_header(SysexId::Developer, pong);
+		expect(bytes_of(developer.head)).to_equal(Bytes{0xF0, 0x7D});
+		expect(bytes_of(developer.tail)).to_equal(Bytes{0x7F, 0x2A, 0xF7});
+		const SysexParts deluge = reply_header(SysexId::Deluge, pong);
+		expect(bytes_of(deluge.head)).to_equal(pong);
+		expect(deluge.tail.size()).to_equal(size_t{0});
+	});
+
+	it("leaves a reply without the Deluge header as it is, whichever ID", _ {
+		const auto identity = identity_reply(1, 2, 3);
+		const Bytes lumi{0xF0, 0x00, 0x20, 0x29, 0x02, 0x0F, 0xF7};
+		for (const Bytes& message : {Bytes(identity.begin(), identity.end()), lumi}) {
+			const SysexParts parts = reply_header(SysexId::Developer, message);
+			expect(bytes_of(parts.head)).to_equal(message);
+			expect(parts.tail.size()).to_equal(size_t{0});
 		}
 	});
 });

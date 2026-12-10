@@ -348,8 +348,6 @@ void MidiEngine::checkIncomingDinMidi() {
 
 uint8_t usbCurrentlyInitialized = false;
 
-bool developerSysexCodeReceived = false;
-
 void MidiEngine::midiSysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
 	using namespace deluge::midi;
 	const std::span<const uint8_t> message{data, static_cast<size_t>(std::max<int32_t>(len, 0))};
@@ -364,13 +362,13 @@ void MidiEngine::midiSysexReceived(MIDICable& cable, uint8_t* data, int32_t len)
 		return;
 	}
 	const auto& command = std::get<DelugeCommand>(*request);
-	developerSysexCodeReceived = command.id == SysexId::Developer;
+	cable.sysexReplyId = command.id;
 	// The handlers take the engine's own buffer, from the command byte through the F7
 	uint8_t* const payloadStart = data + (command.payload.data() - message.data());
 	const auto payloadLength = static_cast<int32_t>(command.payload.size());
 	switch (command.command) {
 	case SysEx::SysexCommands::Ping: { // PING test message, reply
-		const auto reply = ping_reply(command, message);
+		const auto reply = ping_reply(command);
 		cable.sendSysex(reply.data(), static_cast<int32_t>(reply.size()));
 	} break;
 

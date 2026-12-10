@@ -22,6 +22,7 @@
 #include "midi/protocol/expression_input.h"
 #include "midi/protocol/held_notes.h"
 #include "midi/protocol/rpn.h"
+#include "midi/protocol/sysex_router.h"
 
 #include "midi/sysex_reassembler.h"
 #include "model/model_stack.h"
@@ -207,6 +208,9 @@ public:
 	bool is_relative;  // whether this device receive's relative cc's (used with midi takeover)
 	bool midi_thru;    // whether this device should have its input sent to the output (used with midi thru)
 	deluge::midi::SysexReassembler incomingSysex; // rebuilds the SysEx messages arriving on this cable
+	/// The ID this cable's last Deluge command came under; the cable sends its replies under it, so a tool still on the
+	/// deprecated developer ID is answered in kind while one on the Deluge ID, on another cable, is not.
+	deluge::midi::SysexId sysexReplyId = deluge::midi::SysexId::Deluge;
 
 protected:
 	// These go both into SETTINGS/MIDIDevices.XML and also any song/preset
