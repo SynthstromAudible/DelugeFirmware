@@ -263,18 +263,15 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
-	it("names an empty layout, with its kit and drum, for a MIDI drum and a gate drum the stack names", _ {
+	it("names an empty layout, with its kit and drum, for a MIDI drum and a gate drum named as the owner", _ {
 		spec::SongFixture f = spec::make_kit_song();
 		MIDIDrum* midi = spec::add_drum<MIDIDrum>(f);
 		GateDrum* gate = spec::add_drum<GateDrum>(f);
 		const uint32_t kit = *f.instrument->id();
-		// The clip view's own stack names no controllable for these drums, so the stack is made by hand.
+		// The clip view names no owner for these drums, so the owner is named by hand.
 		const auto focus_on = [&](Drum& drum, bool in_clip) {
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			setupModelStackWithSong(memory, f.song)
-			    ->addTimelineCounter(in_clip ? static_cast<TimelineCounter*>(f.clip) : nullptr)
-			    ->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(drum), nullptr);
-			return deluge::gui::knobFocusFromStack(*f.song, *reinterpret_cast<ModelStackWithThreeMainThings*>(memory));
+			return deluge::gui::knobFocusFrom(*f.song, in_clip ? static_cast<TimelineCounter*>(f.clip) : nullptr,
+			                                  deluge::model::owner_of(drum));
 		};
 		const ui::controls::KnobFocus midi_in_clip = focus_on(*midi, true);
 		const ui::controls::KnobFocus want_midi{.owner = ui::controls::NoControlsFocus{

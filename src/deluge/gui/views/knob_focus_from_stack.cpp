@@ -84,10 +84,6 @@ deluge::ui::controls::KnobFocus nonAudioDrumFocus(::Kit& kit, const ::Drum& drum
 
 } // namespace
 
-deluge::ui::controls::KnobFocus knobFocusFromStack(::Song& song, const ModelStackWithThreeMainThings& stack) {
-	return knobFocusFrom(song, stack.getTimelineCounterAllowNull(), stack.owner);
-}
-
 deluge::ui::controls::KnobFocus knobFocusFrom(::Song& song, TimelineCounter* counter,
                                               const deluge::model::LaneOwner& owner) {
 	deluge::ui::controls::KnobFocus focus;

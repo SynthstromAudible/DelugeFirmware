@@ -59,8 +59,6 @@ src/deluge/gui/views/instrument_clip_helpers.h	interaction-model-stacks	6
 src/deluge/gui/views/instrument_clip_view.cpp	interaction-model-stacks	152
 src/deluge/gui/views/instrument_clip_view.cpp	note-row-stacks	32
 src/deluge/gui/views/instrument_clip_view.h	interaction-model-stacks	34
-src/deluge/gui/views/knob_focus_from_stack.cpp	interaction-model-stacks	1
-src/deluge/gui/views/knob_focus_from_stack.h	interaction-model-stacks	2
 src/deluge/gui/views/view.cpp	interaction-model-stacks	18
 src/deluge/gui/views/view.cpp	no-param-kind-outside-runtime	17
 src/deluge/gui/views/view.h	interaction-model-stacks	6
