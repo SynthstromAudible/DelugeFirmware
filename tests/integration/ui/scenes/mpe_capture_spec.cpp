@@ -257,7 +257,8 @@ describe mpe_capture_group("model MPE capture: MPE input written into the notes 
 		    .to_equal(std::vector<std::string>{"deluge::model::mpe_note_on", "deluge::model::mpe_note_off"});
 		expect(mpe_calls_of(melodic))
 		    .to_equal(std::vector<std::string>{"deluge::model::mpe_note_on", "deluge::model::mpe_note_off"});
-		expect(mpe_calls_of(note_row)).to_equal(std::vector<std::string>{"deluge::model::mpe_value"});
+		expect(mpe_calls_of(note_row))
+		    .to_equal(std::vector<std::string>{"deluge::model::mpe_notes_held", "deluge::model::mpe_value"});
 	});
 });
 // clang-format on
