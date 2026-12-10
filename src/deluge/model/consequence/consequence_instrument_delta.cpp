@@ -30,7 +30,7 @@ ConsequenceInstrumentDelta::ConsequenceInstrumentDelta(deluge::project::ParamAdd
 Error ConsequenceInstrumentDelta::revert(TimeType time, ModelStack* modelStack) {
 	if (const std::optional<deluge::bridge::LaneTarget> sound =
 	        deluge::bridge::sound_lane_exact(*modelStack->song, owner_)) {
-		ModMatrixHost matrix{*std::get<Sound*>(sound->owner), *sound->manager};
+		ModMatrixHost matrix{*std::get<Sound*>(sound->owner), *sound->engine_manager};
 		matrix.apply(edit_, time);
 	}
 	return Error::NONE;

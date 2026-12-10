@@ -87,7 +87,7 @@ struct Holding {
 		                  .note_row_id = note_row_id,
 		                  .note_row = note_row,
 		                  .owner = owner,
-		                  .manager = manager};
+		                  .engine_manager = manager};
 	}
 };
 
@@ -446,7 +446,7 @@ std::optional<LaneTarget> lane_in(const OwnerLane& owner, const project::ParamAd
 	                    .timeline = owner.lane.timeline,
 	                    .note_row_id = owner.lane.note_row_id,
 	                    .note_row = owner.lane.note_row,
-	                    .manager = owner.lane.manager,
+	                    .manager = owner.lane.engine_manager,
 	                    .holder = static_cast<Holder>(owner.holder),
 	                    .owner = owner.lane.owner};
 	return paramInHolding(found, address, false, false);
@@ -476,16 +476,6 @@ std::optional<LaneTarget> sound_lane_exact(::Song& song, const project::ParamAdd
 	return found.lane(owner);
 }
 
-ModelStackWithAutoParam* paramStackAt(::Song& song, const project::ParamAddress& address, void* memory) {
-	const std::optional<LaneTarget> lane = lane_at(song, address);
-	return lane ? stack_of(*lane, memory) : nullptr;
-}
-
-ModelStackWithAutoParam* paramStackForWrite(::Song& song, project::ParamAddress& address, void* memory) {
-	const std::optional<LaneTarget> lane = lane_for_write(song, address);
-	return lane ? stack_of(*lane, memory) : nullptr;
-}
-
 std::optional<uint32_t> takeFor(::Song& song, uint32_t output_id) {
 	for (::Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
 		if (output->id() == output_id) {
@@ -497,11 +487,6 @@ std::optional<uint32_t> takeFor(::Song& song, uint32_t output_id) {
 		}
 	}
 	return std::nullopt;
-}
-
-ModelStackWithAutoParam* paramStackExact(::Song& song, const project::ParamAddress& address, void* memory) {
-	const std::optional<LaneTarget> lane = lane_exact(song, address);
-	return lane ? stack_of(*lane, memory) : nullptr;
 }
 
 ModelStackWithThreeMainThings* soundStackExact(::Song& song, const project::ParamAddress& owner, void* memory) {
@@ -544,11 +529,6 @@ bool grabRegionAt(::Song& song, const project::ParamAddress& owner, uint32_t pos
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	found.manager->toForTimeline()->grabValuesFromPos(pos, stack_of_holding(found, memory));
 	return true;
-}
-
-ModelStackWithAutoParam* paramStackFollowingTake(::Song& song, const project::ParamAddress& address, void* memory) {
-	const std::optional<LaneTarget> lane = lane_following_take(song, address);
-	return lane ? stack_of(*lane, memory) : nullptr;
 }
 
 std::optional<ParamLane> paramLaneFollowingTake(::Song& song, const project::ParamAddress& address) {
@@ -617,17 +597,9 @@ std::optional<LaneTarget> cable_lane_at(::Song& song, const project::ParamAddres
 	ModMatrixHost matrix{*std::get<Sound*>(owner.owner), *owner.manager};
 	if (std::optional<CableEdit> edit =
 	        matrix.setPolarity(index, static_cast<deluge::synth::CablePolarity>(polarity))) {
-		// The cable edit's record takes the owner's stack
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		deluge::edits::recordCableEdit(stack_of_holding(owner, memory), std::move(*edit));
+		deluge::edits::recordCableEdit(*made, std::move(*edit));
 	}
 	return made;
-}
-
-ModelStackWithAutoParam* cableStackAt(::Song& song, const project::ParamAddress& address, Polarity polarity,
-                                      void* memory) {
-	const std::optional<LaneTarget> lane = cable_lane_at(song, address, polarity);
-	return lane ? stack_of(*lane, memory) : nullptr;
 }
 
 } // namespace deluge::bridge

@@ -168,6 +168,32 @@ class NoNewModelStackInParams(unittest.TestCase):
         self.assertNotIn("no-new-model-stack-in-params", counts)
 
 
+class LaneTargetEngineManager(unittest.TestCase):
+    counts = ScenesRows.counts
+
+    def test_a_new_reader_is_counted(self):
+        text = "ParamManager& m = *lane.engine_manager;\n"
+        for rel in (
+            "src/deluge/model/edits/x.cpp",
+            "src/deluge/gui/views/x.cpp",
+            "src/deluge/processing/x.cpp",
+        ):
+            with self.subTest(rel=rel):
+                self.assertEqual(
+                    self.counts(rel, text).get("lane-target-engine-manager"), 1
+                )
+
+    def test_the_lane_and_its_resolver_are_not(self):
+        text = "lane.engine_manager = manager;\n"
+        for rel in (
+            "src/deluge/model/project_bridge/lane_target.h",
+            "src/deluge/model/project_bridge/lane_target.cpp",
+            "src/deluge/model/project_bridge/param_stack.cpp",
+        ):
+            with self.subTest(rel=rel):
+                self.assertNotIn("lane-target-engine-manager", self.counts(rel, text))
+
+
 class InteractionModelStacks(unittest.TestCase):
     counts = ScenesRows.counts
 

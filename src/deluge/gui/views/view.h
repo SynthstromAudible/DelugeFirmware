@@ -49,6 +49,9 @@ class ParamManagerForTimeline;
 class LearnedMIDI;
 class Kit;
 class Song;
+namespace deluge::bridge {
+struct LaneTarget;
+}
 
 // A view is where the user can interact with the pads - song view, Clip view, automation view and keyboard view.
 // (Is that still a good description? This class is a bit of a mishmash of poorly organised code, sorry.)
@@ -280,6 +283,8 @@ public:
 	                               PatchSource source1, PatchSource source2);
 	void potentiallyMakeItHarderToTurnKnob(int32_t whichModEncoder, ModelStackWithAutoParam* modelStackWithParam,
 	                                       int32_t newKnobPos);
+	/// @brief MIDI follow's feedback for @p lane's param at @p knobPos.
+	void sendMidiFollowFeedback(const deluge::bridge::LaneTarget& lane, int32_t knobPos);
 	void sendMidiFollowFeedback(ModelStackWithAutoParam* modelStackWithParam = nullptr, int32_t knobPos = kNoSelection,
 	                            bool isAutomation = false);
 
@@ -318,6 +323,8 @@ private:
 	/// @brief Set the focus's owner from @p stack, a view's stack for its target, keeping its region, compressor view
 	///        and VU meter.
 	void setKnobFocusFrom(const ModelStackWithThreeMainThings* stack);
+	/// @brief MIDI follow's feedback for param @p paramId of @p collection (null: no param) at @p knobPos.
+	void sendMidiFollowFeedbackFor(ParamCollection* collection, int32_t paramId, int32_t knobPos, bool isAutomation);
 	deluge::ui::controls::KnobFocus knobFocus_{};
 	/// The song the focus's ids are in, as an identity only: never dereferenced.
 	const Song* knobSong_{};

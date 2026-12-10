@@ -20,6 +20,7 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/param_automation.h"
 #include "ui/controls/facts.h"
 #include "ui/scenes/bind/knob_assignment.h"
 #include "ui/scenes/bind/ports/param_info.h"
@@ -160,9 +161,8 @@ bool HostControlFacts::param_automated(const deluge::project::ParamAddress& addr
 	if (currentSong == nullptr) {
 		return false;
 	}
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	const ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(*currentSong, address, memory);
-	return stack != nullptr && stack->autoParam != nullptr && stack->autoParam->isAutomated(*stack->doc());
+	const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_at(*currentSong, address);
+	return lane && lane->auto_param != nullptr && !deluge::bridge::doc_of(*lane)->nodes.empty();
 }
 
 std::optional<int32_t> HostControlFacts::clip_param_value(const deluge::project::ParamAddress& address,
@@ -170,13 +170,12 @@ std::optional<int32_t> HostControlFacts::clip_param_value(const deluge::project:
 	if (currentSong == nullptr) {
 		return std::nullopt;
 	}
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(*currentSong, address, memory);
-	if (stack == nullptr || stack->autoParam == nullptr) {
+	const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_at(*currentSong, address);
+	if (!lane || lane->auto_param == nullptr) {
 		return std::nullopt;
 	}
 	if (pos) {
-		return deluge::players::valuePossiblyAtPos(*stack, static_cast<int32_t>(*pos));
+		return deluge::players::valuePossiblyAtPos(*lane, static_cast<int32_t>(*pos));
 	}
 	return deluge::players::shownValue(*currentSong, address);
 }

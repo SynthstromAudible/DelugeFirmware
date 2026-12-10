@@ -235,10 +235,9 @@ void HostEditSink::write_param_target(const WriteRequest& request) {
 		return;
 	}
 	// MIDI follow's feedback for the param written, as legacy's param items send it after every write.
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	if (ModelStackWithAutoParam* stack = bridge::paramStackAt(*currentSong, *address, memory)) {
+	if (const std::optional<bridge::LaneTarget> lane = bridge::lane_at(*currentSong, *address)) {
 		view.sendMidiFollowFeedback(
-		    stack, deluge::modulation::params::knob_pos_for(stack->kind, stack->paramId, request.param_value));
+		    *lane, deluge::modulation::params::knob_pos_for(lane->kind, lane->param_id, request.param_value));
 	}
 }
 
@@ -322,16 +321,15 @@ bool HostEditSink::make_param(const project::ParamAddress& address) {
 	if (currentSong == nullptr) {
 		return false;
 	}
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	// Only a cable's depth is made, as a learned knob that reads it makes it (resolved as a learned write resolves it,
 	// which records the cable as an undo step); any other param is only looked for.
 	if (address.space != project::ParamSpace::ENGINE || !instruments::classic::is_cable_depth(address.id)) {
-		const ModelStackWithAutoParam* found = bridge::paramStackFollowingTake(*currentSong, address, memory);
-		return found != nullptr && found->autoParam != nullptr;
+		const std::optional<bridge::LaneTarget> found = bridge::lane_following_take(*currentSong, address);
+		return found && found->auto_param != nullptr;
 	}
 	project::ParamAddress landed = address;
-	const ModelStackWithAutoParam* stack = bridge::paramStackForWrite(*currentSong, landed, memory);
-	return stack != nullptr && stack->autoParam != nullptr;
+	const std::optional<bridge::LaneTarget> made = bridge::lane_for_write(*currentSong, landed);
+	return made && made->auto_param != nullptr;
 }
 
 void HostEditSink::knob_absolute(const project::OwnerParamTarget& target, const project::MidiCommand& source) {
@@ -627,9 +625,8 @@ bool HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, 
 	// Reads only: a lane that does not exist yet has no automation, which is what creating it would report too.
 	bool automated = false;
 	if (const auto lane = midi_knob_lane(*midi->clip, cc)) {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		const ModelStackWithAutoParam* stack = bridge::paramStackFollowingTake(*currentSong, *lane, memory);
-		automated = stack != nullptr && stack->autoParam != nullptr && stack->autoParam->isAutomated(*stack->doc());
+		const std::optional<bridge::LaneTarget> found = bridge::lane_following_take(*currentSong, *lane);
+		automated = found && found->auto_param != nullptr && !bridge::doc_of(*found)->nodes.empty();
 	}
 	currentUIMode = UI_MODE_SELECTING_MIDI_CC;
 	InstrumentClipMinder::editingMIDICCForWhichModKnob = static_cast<uint8_t>(knob);

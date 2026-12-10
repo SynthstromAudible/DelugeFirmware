@@ -670,7 +670,8 @@ void PatchedParamSet::noteSilenceCrossing(const deluge::bridge::LaneTarget& lane
 		    automatedNow || static_cast<uint32_t>(change.after) != kSilent /* the value the change leaves */;
 		const bool containedSomethingBefore = AutoParam::containedSomethingBefore(automatedBefore, oldValue, kSilent);
 		if (containedSomethingBefore != containsSomethingNow) {
-			lane.manager->getPatchCableSet()->setupPatching(deluge::model::sound_of(lane.owner), *lane.manager);
+			lane.engine_manager->getPatchCableSet()->setupPatching(deluge::model::sound_of(lane.owner),
+			                                                       *lane.engine_manager);
 		}
 		break;
 	}

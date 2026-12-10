@@ -78,6 +78,7 @@
 #include "model/song/note_spelling.h"
 #include "model/topology/render_instances.h"
 #include "model/voice/voice_sample.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/staged_repeat.h"
@@ -3257,10 +3258,8 @@ void Song::setBPM(float tempoBPM, bool shouldLogAction) {
 		int32_t x_zoom = persistentView.xZoom[NAVIGATION_ARRANGEMENT];
 		pos = arrangerView.getPosFromSquare(arrangerView.xPressed, x_scroll, x_zoom);
 		if (const std::optional<deluge::bridge::LaneTarget> tempo = deluge::bridge::lane_at(*this, tempoAddress())) {
-			// The distance query takes an engine stack.
-			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithAutoParam* tempoParam = deluge::bridge::stack_of(*tempo, modelStackMemory);
-			length = std::min<int32_t>(tempoParam->autoParam->getDistanceToNextNode(tempoParam, pos, false),
+			length = std::min<int32_t>(deluge::automation::distance_to_next_node(
+			                               *tempo, pos, deluge::automation::loop_length_of(*tempo), false),
 			                           arrangerView.getMaxLength());
 		}
 	}

@@ -4,6 +4,7 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "processing/players/playing_value.h"
+#include "support/lane_stacks.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/roots.h"
@@ -48,7 +49,7 @@ std::optional<int32_t> playing(Song& song, OwnerId owner, params::Kind kind, int
 	                           .id = deluge::bridge::paramIdOf(kind, index),
 	                           .clip_id = clip};
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
+	ModelStackWithAutoParam* stack = deluge::test::param_stack_at(song, address, memory);
 	return stack != nullptr ? std::optional{deluge::players::shownValue(*stack)} : std::nullopt;
 }
 

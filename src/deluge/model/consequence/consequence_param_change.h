@@ -34,7 +34,7 @@ public:
 	/// @param stealData Take the lane's nodes (the caller is clearing them) instead of copying them.
 	ConsequenceParamChange(deluge::project::ParamAddress address, ::Song& song, deluge::project::DocAutoParam& lane,
 	                       bool stealData);
-	/// @brief Swap the stored state with the lane's, found by its address exactly (bridge::paramStackExact); a lane
+	/// @brief Swap the stored state with the lane's, found by its address exactly (bridge::lane_exact); a lane
 	/// that no longer resolves is left alone.
 	Error revert(TimeType time, ModelStack* modelStackWithSong) override;
 	/// @return Its own bytes and its node copies' storage.

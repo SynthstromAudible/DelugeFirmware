@@ -3,6 +3,7 @@
 // patch cable, the three expression dimensions and a MIDI CC.
 
 #include "modulation/params/param_behaviour.h"
+#include "support/lane_stacks.h"
 #include "ui/controls/knob_math.h"
 
 #include "host/chains/params.h"
@@ -49,7 +50,7 @@ constexpr std::array<int32_t, 7> kValues{std::numeric_limits<int32_t>::min(), -(
 /// @brief Where the knob math and the engine first disagree at @p address, or empty.
 std::string disagreement(::Song& song, const ParamAddress& address, const ParamInfo* info) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
+	ModelStackWithAutoParam* stack = deluge::test::param_stack_at(song, address, memory);
 	if (stack == nullptr || stack->autoParam == nullptr) {
 		return "no stack for id " + std::to_string(address.id.value);
 	}

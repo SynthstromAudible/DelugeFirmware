@@ -240,8 +240,7 @@ WorkingCopy makeWorkingCopy(const bridge::LaneTarget& lane, size_t room, Hold ho
 	}
 	// The take's undo restores the lane as it was before the render wrote anything into its copy
 	if (Action* action = actionLogger.step_for(ActionType::RECORD, playback::current_pass())) {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		action->recordParamChangeIfNotAlreadySnapshotted(bridge::stack_of(lane, memory));
+		action->recordParamChangeIfNotAlreadySnapshotted(lane);
 	}
 	// A lane of an arrangement take: the model holds every repeat counted, so the copy does
 	const TakeRepeats* repeats = takeRepeatsOf(lane);

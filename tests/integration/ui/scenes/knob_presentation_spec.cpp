@@ -9,6 +9,7 @@
 #include "base/notify/notice_queue.h"
 #include "board_controls.hpp"
 #include "gui/ui/shell_host/host_ports.h"
+#include "support/lane_stacks.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
@@ -158,7 +159,7 @@ struct Rig {
 	/// @return False when the sound has no such param.
 	bool set_value(int32_t id, int32_t value) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithAutoParam* at = deluge::bridge::paramStackAt(*f.song, patched(id), memory);
+		ModelStackWithAutoParam* at = deluge::test::param_stack_at(*f.song, patched(id), memory);
 		if (at == nullptr) {
 			return false;
 		}

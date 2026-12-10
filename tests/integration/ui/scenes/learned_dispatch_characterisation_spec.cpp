@@ -41,6 +41,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/mapping_table.h"
 #include "storage/storage_manager.h"
+#include "support/lane_stacks.h"
 #include "synth/modulation/cable.h"
 
 #include <algorithm>
@@ -121,7 +122,7 @@ ParamAddress addressOf(OwnerId owner, deluge::project::ParamTarget target, const
 
 /// @brief The engine stack of exactly the lane @p address names, in @p memory.
 ModelStackWithAutoParam* stackOf(Song& song, const ParamAddress& address, void* memory) {
-	ModelStackWithAutoParam* stack = deluge::bridge::paramStackExact(song, address, memory);
+	ModelStackWithAutoParam* stack = deluge::test::param_stack_exact(song, address, memory);
 	return stack != nullptr && stack->autoParam != nullptr ? stack : nullptr;
 }
 

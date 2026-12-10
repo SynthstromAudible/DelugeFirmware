@@ -89,11 +89,13 @@
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_node.h"
@@ -1274,15 +1276,12 @@ void InstrumentClipView::copyAutomation(int32_t whichModEncoder, int32_t navSysI
 	}
 
 	// The knob's param as a read shows it: the take's while the arrangement records the clip.
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* modelStack = deluge::bridge::paramStackFollowingTake(*currentSong, *address, memory);
-	if (modelStack && modelStack->autoParam) {
-
-		// Ok this is cursed, but will work fine so long as
-		// the possibly invalid memory here doesn't accidentally
-		// equal modelStack->paramCollection.
-		bool isPatchCable = (modelStack->paramCollection == modelStack->paramManager->getPatchCableSetAllowJibberish());
-		modelStack->autoParam->copy(startPos, endPos, &copiedParamAutomation, isPatchCable, modelStack);
+	if (const std::optional<deluge::bridge::LaneTarget> lane =
+	        deluge::bridge::lane_following_take(*currentSong, *address);
+	    lane && lane->auto_param != nullptr) {
+		deluge::automation::copy(*lane, startPos, endPos, &copiedParamAutomation,
+		                         deluge::bridge::isCableCollection(lane->collection),
+		                         deluge::automation::loop_length_of(*lane));
 
 		if (copiedParamAutomation.nodes) {
 			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_AUTOMATION_COPIED));

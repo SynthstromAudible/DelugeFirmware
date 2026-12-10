@@ -499,6 +499,21 @@ RULES = [
         "2026-12-09-p5-4a2c3b1-lanes-off-stacks-design.md",
     ),
     (
+        # A lane's engine param manager (LaneTarget::engine_manager) is read only where the engine's own manager work
+        # is not yet off it (an unplayed reaction, lane publication, the delay type, the mod matrix's cable work, an
+        # instrument delta's revert, param_set): counted per file, the count may only fall. The lane itself and the
+        # resolver that fills it are left out.
+        "lane-target-engine-manager",
+        (
+            "src/deluge/**",
+            "src/deluge/model/project_bridge/lane_target.*",
+            "src/deluge/model/project_bridge/param_stack.cpp",
+        ),
+        "symbol",
+        r"\bengine_manager\b",
+        "2026-12-09-p5-4a2c3b1-lanes-off-stacks-design.md",
+    ),
+    (
         # A clip's row is named by its address (project::NoteRowAddress) and a kit lane by its KitRowId; the row bridge
         # (model/project_bridge/row_stack) alone turns one into a note-row stack. These calls build one from a place in
         # the clip or a pointer in hand, the clip's own row lookups that return a stack among them. Counted per file: the count may only fall, and reaches zero as the engine's

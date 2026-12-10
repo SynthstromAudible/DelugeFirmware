@@ -1301,19 +1301,28 @@ void View::handleParamAutomationNotice() {
 	}
 }
 
+void View::sendMidiFollowFeedback(const deluge::bridge::LaneTarget& lane, int32_t knobPos) {
+	sendMidiFollowFeedbackFor(lane.auto_param != nullptr ? lane.collection : nullptr, lane.param_id, knobPos, false);
+}
+
 void View::sendMidiFollowFeedback(ModelStackWithAutoParam* modelStackWithParam, int32_t knobPos, bool isAutomation) {
+	const bool held = modelStackWithParam != nullptr && modelStackWithParam->autoParam != nullptr;
+	sendMidiFollowFeedbackFor(held ? modelStackWithParam->paramCollection : nullptr,
+	                          held ? modelStackWithParam->paramId : 0, knobPos, isAutomation);
+}
+
+void View::sendMidiFollowFeedbackFor(ParamCollection* collection, int32_t paramId, int32_t knobPos, bool isAutomation) {
 	if (midiFollow.isFeedbackEnabled()) {
 		// check if we're dealing with a clip context param (don't send feedback for song params)
 		if (knobsOnClipContext()) {
-			if (modelStackWithParam && modelStackWithParam->autoParam) {
+			if (collection != nullptr) {
 				// in a global effectable's context only its own params are followed, elsewhere a sound's
-				params::Kind kind = modelStackWithParam->paramCollection->getParamKind();
+				params::Kind kind = collection->getParamKind();
 				const deluge::bridge::OwnerPlugin owner = midiFollow.isGlobalEffectableContext()
 				                                              ? deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE
 				                                              : deluge::bridge::OwnerPlugin::INSTRUMENT;
 				std::optional<deluge::project::ParamTarget> target =
-				    kind == params::Kind::None ? std::nullopt
-				                               : deluge::bridge::targetOf(owner, kind, modelStackWithParam->paramId);
+				    kind == params::Kind::None ? std::nullopt : deluge::bridge::targetOf(owner, kind, paramId);
 				std::optional<uint8_t> ccNumber = target ? midiFollow.ccOf(owner, *target) : std::nullopt;
 				if (ccNumber) {
 					midiFollow.sendCCForMidiFollowFeedback(*ccNumber, knobPos);

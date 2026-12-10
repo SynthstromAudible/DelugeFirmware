@@ -46,7 +46,7 @@ uint32_t targetStackBuilds() {
 
 ::ModelStackWithThreeMainThings* owner_stack_of(const LaneTarget& target, void* memory) {
 	g_targetStackBuilds.fetch_add(1, std::memory_order_relaxed);
-	return row_stack_of(target, memory)->addOtherTwoThings(target.owner, target.manager);
+	return row_stack_of(target, memory)->addOtherTwoThings(target.owner, target.engine_manager);
 }
 
 ::ModelStackWithAutoParam* stack_of(const LaneTarget& target, void* memory) {
@@ -62,7 +62,7 @@ LaneTarget target_of(const ::ModelStackWithAutoParam& stack, std::optional<proje
 	    .note_row_id = stack.noteRowId,
 	    .note_row = stack.getNoteRowAllowNull(),
 	    .owner = stack.owner,
-	    .manager = stack.paramManager,
+	    .engine_manager = stack.paramManager,
 	    .collection = stack.paramCollection,
 	    .summary = stack.summary,
 	    .kind = stack.kind,

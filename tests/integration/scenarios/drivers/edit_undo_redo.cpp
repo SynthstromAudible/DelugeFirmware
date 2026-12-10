@@ -107,6 +107,7 @@
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -132,6 +133,7 @@
 #include "scenarios/drivers/tree_load.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/lane_stacks.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "util/output_trace.h"
 #include "util/render_model_writes.h"
@@ -1192,7 +1194,7 @@ void activeClipMovesTrackKeyTarget(Song* song) {
 		}
 		const deluge::project::OwnerKey key{deluge::project::OwnerId::instrument(*output->id())};
 		const deluge::bridge::OwnerLane* before = players::AddressIndex::instance().owner(*song, key);
-		if (before == nullptr || before->lane.manager != &active->paramManager) {
+		if (before == nullptr || before->lane.engine_manager != &active->paramManager) {
 			continue;
 		}
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
@@ -1201,7 +1203,7 @@ void activeClipMovesTrackKeyTarget(Song* song) {
 			(void)output->setActiveClip(setupModelStackWithTimelineCounter(memory, song, other));
 		}
 		const deluge::bridge::OwnerLane* after = players::AddressIndex::instance().owner(*song, key);
-		check(after != nullptr && after->lane.manager == &other->paramManager,
+		check(after != nullptr && after->lane.engine_manager == &other->paramManager,
 		      "active-clip-moves-track-key: the track's key names its new active clip's params");
 		{
 			AudioExcludedSection section;
@@ -6555,7 +6557,7 @@ void checkExact(Song* song, ModelStackWithAutoParam* s, const char* what) {
 		return;
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* found = deluge::bridge::paramStackExact(*song, *address, memory);
+	ModelStackWithAutoParam* found = deluge::test::param_stack_exact(*song, *address, memory);
 	if (found == nullptr || found->autoParam != s->autoParam) {
 		std::fprintf(io.out, "# exact: %s kind=%d id=%d resolves %s\n", what, static_cast<int>(s->kind),
 		             static_cast<int>(s->paramId), found == nullptr ? "nothing" : "another lane");
@@ -9506,7 +9508,7 @@ void undoAcrossClipDeleteTarget(Song* song) {
 			std::fprintf(io.out, "# target undo-across-clip-delete\n");
 			auto valueNow = [&]() -> std::optional<int32_t> {
 				alignas(ModelStackWithAutoParam) char e[MODEL_STACK_MAX_SIZE];
-				ModelStackWithAutoParam* found = deluge::bridge::paramStackExact(*song, *address, e);
+				ModelStackWithAutoParam* found = deluge::test::param_stack_exact(*song, *address, e);
 				return found != nullptr ? std::optional{deluge::players::shownValue(*found)} : std::nullopt;
 			};
 			const int32_t before = deluge::players::shownValue(*lane);
@@ -10340,7 +10342,7 @@ void resolverMatchesStackWalkTarget(Song* song) {
 		                  && found->summary == oracle.summary && found->kind == oracle.kind
 		                  && found->param_id == oracle.param_id && found->auto_param == oracle.auto_param
 		                  && found->owner == oracle.owner && found->timeline == oracle.timeline
-		                  && found->note_row == oracle.note_row && found->manager == oracle.manager;
+		                  && found->note_row == oracle.note_row && found->engine_manager == oracle.engine_manager;
 		if (!same) {
 			mismatches++;
 			if (mismatches <= 5) {
@@ -10495,6 +10497,142 @@ void resolverCreatesCcLaneTarget(Song* song) {
 		check(again.has_value() && again->auto_param == made->auto_param && ccs->params.size() == lanesBefore + 1,
 		      "resolver-creates-cc-lane: a second write finds it");
 		check(built == 0, "resolver-creates-cc-lane: no stack is built");
+		return;
+	}
+}
+
+// cableDepthCreateAndUndo: a depth written to a cable a synth does not have makes the cable (the lane it lands in is
+// the cable's, read through the cable depth's knob mapping) and one undo takes it away; a polarity change recorded
+// through the cable's lane (edits::recordCableEdit taking a LaneTarget) undoes to the polarity before (P5-4a2c3b1).
+void cableDepthCreateAndUndoTarget(Song* song) {
+	namespace bridge = deluge::bridge;
+	namespace classic = deluge::instruments::classic;
+	const std::optional<deluge::plugin::ParamId> depth =
+	    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::param::kArpRate);
+	for (Output* output = song->live.media.first_output; output != nullptr && depth; output = output->next) {
+		if (output->type != OutputType::SYNTH || !output->id() || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		const deluge::project::ParamAddress cable{.owner = deluge::project::OwnerId::instrument(*output->id()),
+		                                          .space = deluge::project::ParamSpace::ENGINE,
+		                                          .id = *depth,
+		                                          .clip_id = output->getActiveClip()->id()};
+		if (bridge::lane_at(*song, cable).has_value()) {
+			continue; // the synth has the cable already
+		}
+		std::fprintf(io.out, "# target cable-depth-create-and-undo\n");
+		actionLogger.deleteAllLogs();
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::SetParamValue turn{cable, 1 << 28, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		check(deluge::edits::apply(ctx, turn) == Error::NONE, "cable-depth-create: the write applies");
+		actionLogger.closeAction(actionLogger.getParameterChangeActionType());
+		const std::optional<bridge::LaneTarget> made = bridge::lane_at(*song, cable);
+		check(made.has_value() && made->kind == deluge::modulation::params::Kind::PatchCable,
+		      "cable-depth-create: the cable is made");
+		if (!made) {
+			return;
+		}
+		const int32_t value = deluge::players::shownValue(*made);
+		check(deluge::modulation::params::knob_pos_for(made->kind, made->param_id, value)
+		          == deluge::modulation::params::knob_pos_for(deluge::modulation::params::Kind::PatchCable,
+		                                                      made->param_id, value),
+		      "cable-depth-create: its knob reads through the cable depth's mapping");
+
+		// A polarity change recorded through the lane
+		auto& cables = *static_cast<PatchCableSet*>(made->collection);
+		PatchSource source{};
+		deluge::synth::CableTarget target{};
+		PatchCableSet::dissectParamId(made->param_id, &target, &source);
+		const std::optional<size_t> index = cables.records().find(source, target);
+		if (index) {
+			const deluge::synth::CablePolarity before = cables.records()[*index].polarity;
+			const deluge::synth::CablePolarity flipped = before == deluge::synth::CablePolarity::Bipolar
+			                                                 ? deluge::synth::CablePolarity::Unipolar
+			                                                 : deluge::synth::CablePolarity::Bipolar;
+			ModMatrixHost matrix{*std::get<Sound*>(made->owner), *made->engine_manager};
+			if (std::optional<CableEdit> edit = matrix.setPolarity(*index, flipped)) {
+				(void)actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE,
+				                                ActionAddition::NOT_ALLOWED);
+				deluge::edits::recordCableEdit(*made, std::move(*edit));
+				actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+				check(cables.records()[*index].polarity == flipped, "cable-depth-create: the polarity flips");
+				revert_checked(BEFORE, false, false);
+				check(cables.records()[*index].polarity == before,
+				      "cable-depth-create: undo brings the polarity back, recorded by the lane");
+			}
+		}
+		revert_checked(BEFORE, false, false);
+		check(!bridge::lane_at(*song, cable).has_value(), "cable-depth-create: undo takes the cable away");
+		std::fprintf(io.out, "LEG-RAN cable-depth-create-and-undo\n");
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
+// paramUndoRecordsByLane: a value edit and a region edit undo and redo to the values recorded, and a value set through
+// a lane recorded by Action::recordParamChangeIfNotAlreadySnapshotted(lane) undoes to the value before (P5-4a2c3b1).
+void paramUndoRecordsByLaneTarget(Song* song) {
+	namespace bridge = deluge::bridge;
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		Clip* clip = output->getActiveClip();
+		if (output->type != OutputType::SYNTH || !output->id() || clip == nullptr || clip->loopLength() < 4) {
+			continue;
+		}
+		const deluge::project::ParamAddress volume{
+		    deluge::project::OwnerId::instrument(*output->id()), deluge::project::ParamSpace::ENGINE,
+		    deluge::plugin::ParamId{
+		        static_cast<uint32_t>(bridge::patchedIndex(deluge::instruments::classic::param::kVolume))},
+		    clip->id()};
+		const std::optional<bridge::LaneTarget> lane = bridge::lane_at(*song, volume);
+		if (!lane || lane->auto_param == nullptr) {
+			continue;
+		}
+		std::fprintf(io.out, "# target param-undo-records-by-lane\n");
+		actionLogger.deleteAllLogs();
+		deluge::edits::Context ctx{*song, song->project};
+		const auto doc = [&] { return bridge::doc_of(*bridge::lane_at(*song, volume)); };
+		const int32_t base = doc()->current_value;
+		const auto nodes = [&] { return std::vector<ParamNode>(doc()->nodes.begin(), doc()->nodes.end()); };
+		const std::vector<ParamNode> nodesBefore = nodes();
+
+		// A value edit
+		deluge::edits::SetParamValue value{volume, base ^ 0x10000000};
+		check(deluge::edits::apply(ctx, value) == Error::NONE, "param-undo-by-lane: the value edit applies");
+		actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+		const int32_t edited = doc()->current_value;
+		revert_checked(BEFORE, false, false);
+		check(doc()->current_value == base, "param-undo-by-lane: a value edit undoes");
+		revert_checked(AFTER, false, false);
+		check(doc()->current_value == edited, "param-undo-by-lane: a value edit redoes");
+		revert_checked(BEFORE, false, false);
+
+		// A region edit
+		const int32_t quarter = clip->loopLength() / 4;
+		deluge::edits::SetParamValue region{volume, base ^ 0x20000000, quarter, quarter};
+		check(deluge::edits::apply(ctx, region) == Error::NONE, "param-undo-by-lane: the region edit applies");
+		actionLogger.closeAction(actionLogger.firstAction[BEFORE] != nullptr ? actionLogger.firstAction[BEFORE]->type
+		                                                                     : ActionType::NOTE_EDIT);
+		const std::vector<ParamNode> nodesEdited = nodes();
+		revert_checked(BEFORE, false, false);
+		check(std::ranges::equal(nodes(), nodesBefore) && doc()->current_value == base,
+		      "param-undo-by-lane: a region edit undoes");
+		revert_checked(AFTER, false, false);
+		check(std::ranges::equal(nodes(), nodesEdited), "param-undo-by-lane: a region edit redoes");
+		revert_checked(BEFORE, false, false);
+
+		// A value set through the lane, recorded by the lane
+		Action* action =
+		    actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE, ActionAddition::NOT_ALLOWED);
+		if (action != nullptr) {
+			const bridge::LaneTarget now = *bridge::lane_at(*song, volume);
+			action->recordParamChangeIfNotAlreadySnapshotted(now);
+			deluge::automation::set_current_value_no_reversion(now, base ^ 0x30000000);
+			actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+			revert_checked(BEFORE, false, false);
+			check(doc()->current_value == base, "param-undo-by-lane: a value recorded by its lane undoes");
+		}
+		std::fprintf(io.out, "LEG-RAN param-undo-records-by-lane\n");
+		actionLogger.deleteAllLogs();
 		return;
 	}
 }
@@ -10771,6 +10909,8 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	resolverMatchesStackWalkTarget(song);
 	resolverFollowsOwnerMovesTarget(song);
 	resolverCreatesCcLaneTarget(song);
+	cableDepthCreateAndUndoTarget(song);
+	paramUndoRecordsByLaneTarget(song);
 	laneOpsWithoutAddressTarget(song);
 	laneOpsMatchMembersTarget(song); // it edits nodes and puts them back
 	dropWithClipsTarget(song);       // last: it drops every parked set

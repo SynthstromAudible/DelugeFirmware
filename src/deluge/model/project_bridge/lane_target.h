@@ -66,7 +66,11 @@ struct LaneTarget {
 	/// The kit row or melodic row whose params these are; null otherwise.
 	::NoteRow* note_row{nullptr};
 	LaneOwner owner;
-	::ParamManager* manager{nullptr};
+	/// The engine's param manager holding the lane's sets. Its remaining readers, each to go: a set's unplayed reaction
+	/// (unplayed_reactions.cpp), lane publication (lane_publication.cpp), the delay type (delay_type.cpp), the mod
+	/// matrix's cable work (edit_cable.cpp, set_cable_polarity.cpp; P5-4a2c3b2), an instrument delta's revert
+	/// (consequence_instrument_delta.cpp), param_set.cpp, and owner_stack_of; the resolver fills it.
+	::ParamManager* engine_manager{nullptr};
 	::ParamCollection* collection{nullptr};
 	::ParamCollectionSummary* summary{nullptr};
 	/// The collection's param kind, as the stack carries it.

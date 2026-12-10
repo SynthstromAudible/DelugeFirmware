@@ -52,6 +52,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
+#include "support/lane_stacks.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_assignment.h"
 
@@ -994,7 +995,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		view.setActiveModControllableTimelineCounter(f.clip, false);
 		const auto set_value = [&](int32_t id, int32_t value) {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(
+			ModelStackWithAutoParam* stack = deluge::test::param_stack_at(
 			    *f.song,
 			    {.owner = project::OwnerId::instrument(*f.instrument->id()),
 			     .space = project::ParamSpace::ENGINE,

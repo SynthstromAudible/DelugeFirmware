@@ -29,6 +29,7 @@
 #include "processing/sound/sound_drum.h"
 #include "project/param_address.h"
 
+#include "support/lane_stacks.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -53,7 +54,7 @@ ParamAddress address_of(OwnerId owner, params::Kind kind, int32_t index, std::op
 /// The value the engine's param at @p address plays, or nullopt where the bridge finds none.
 std::optional<int32_t> engine_value(Song& song, const ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
+	ModelStackWithAutoParam* stack = deluge::test::param_stack_at(song, address, memory);
 	return stack != nullptr && stack->autoParam != nullptr ? std::optional{deluge::players::shownValue(*stack)}
 	                                                       : std::nullopt;
 }
@@ -61,7 +62,7 @@ std::optional<int32_t> engine_value(Song& song, const ParamAddress& address) {
 /// Whether the stack the bridge builds for @p address names that address again.
 bool round_trips(Song& song, const ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
+	ModelStackWithAutoParam* stack = deluge::test::param_stack_at(song, address, memory);
 	if (stack == nullptr) {
 		return false;
 	}
@@ -120,7 +121,7 @@ bool finds_again(Song& song, const ModelStackWithAutoParam& stack) {
 		return false;
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* found = deluge::bridge::paramStackAt(song, *address, memory);
+	ModelStackWithAutoParam* found = deluge::test::param_stack_at(song, *address, memory);
 	return found != nullptr && found->autoParam == stack.autoParam;
 }
 
@@ -281,7 +282,7 @@ describe param_by_address("a param set by its address", ${
 		const ParamAddress absent = cable_address(OwnerId::instrument(*f.instrument->id()), PatchSource::LfoGlobal2,
 		                                          params::LOCAL_OSC_A_VOLUME, f.clip->id());
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		expect(deluge::bridge::paramStackAt(*f.song, absent, memory)).to_be_null();
+		expect(deluge::test::param_stack_at(*f.song, absent, memory)).to_be_null();
 		expect(set->numPatchCables).to_equal(cables);
 	});
 
@@ -293,7 +294,7 @@ describe param_by_address("a param set by its address", ${
 		const ParamAddress address =
 		    cable_address(OwnerId::instrument(*f.instrument->id()), source, params::LOCAL_LPF_RESONANCE, f.clip->id());
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithAutoParam* made = deluge::bridge::cableStackAt(*f.song, address, asked, memory);
+		ModelStackWithAutoParam* made = deluge::test::cable_stack_at(*f.song, address, asked, memory);
 		expect(made).not_().to_be_null();
 		if (made != nullptr) {
 			expect(made->autoParam).not_().to_be_null();
@@ -305,7 +306,7 @@ describe param_by_address("a param set by its address", ${
 		expect(set->patchCables[index].polarity).to_equal(asked);
 		AutoParam* first = made->autoParam;
 		alignas(ModelStackWithAutoParam) char again_memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithAutoParam* again = deluge::bridge::cableStackAt(*f.song, address, asked, again_memory);
+		ModelStackWithAutoParam* again = deluge::test::cable_stack_at(*f.song, address, asked, again_memory);
 		expect(again).not_().to_be_null();
 		if (again != nullptr) {
 			expect(again->autoParam).to_equal(first);
@@ -320,7 +321,7 @@ describe param_by_address("a param set by its address", ${
 		for (const PatchSource source : {PatchSource::Random, PatchSource::Velocity, PatchSource::Note}) {
 			for (int32_t p = 0; set->numPatchCables < kMaxNumPatchCables && p < params::kNumParams; ++p) {
 				alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-				(void)deluge::bridge::cableStackAt(*f.song, cable_address(owner, source, p, f.clip->id()),
+				(void)deluge::test::cable_stack_at(*f.song, cable_address(owner, source, p, f.clip->id()),
 				                                   Polarity::Unipolar, memory);
 			}
 		}
@@ -328,7 +329,7 @@ describe param_by_address("a param set by its address", ${
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		const ParamAddress one_more =
 		    cable_address(owner, PatchSource::Aftertouch, params::LOCAL_LPF_FREQ, f.clip->id());
-		expect(deluge::bridge::cableStackAt(*f.song, one_more, Polarity::Unipolar, memory)).to_be_null();
+		expect(deluge::test::cable_stack_at(*f.song, one_more, Polarity::Unipolar, memory)).to_be_null();
 		expect(set->numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
 	});
 
