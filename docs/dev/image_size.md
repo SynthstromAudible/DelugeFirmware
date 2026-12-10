@@ -195,7 +195,7 @@ Read off the linker scripts and the image's symbols. The loader item is built (s
 The app slot holds the image the loader places (2,883,584 B). SRAM segments are stored raw where deflate does not
 shrink them; SDRAM segments are deflated. Measured on `<Task 25: commit>` (RelWithDebInfo, both benches off):
 
-| | Before (`<next commit>`) | After (placed) |
+| | Before (`80630bf81`) | After (placed) |
 |---|---:|---:|
 | SRAM heap | <Task 25 step 2: base heap> B | <Task 25 step 2: new heap> B |
 | Image stored in the slot | — | <Task 25 step 3: image_len> B |
