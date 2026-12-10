@@ -59,6 +59,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/drum/midi_drum.h"
+#include "model/edits/cable_model.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clear_note_row.h"
 #include "model/edits/clip_address_for.h"
@@ -225,6 +226,25 @@ int32_t cellIndex(const std::optional<RuntimeParam>& cell, params::Kind kind) {
 std::optional<RuntimeParam> cellParam(OwnerPlugin owner, const std::optional<ParamTarget>& cell) {
 	return cell ? deluge::bridge::runtimeParamOf(owner, *cell) : std::nullopt;
 }
+
+} // namespace
+
+namespace automation_view {
+bool cableExists(Clip& clip, int32_t cableParamId) {
+	ParamManagerForTimeline* paramManager = clip.getCurrentParamManager();
+	PatchCableSet* set = paramManager != nullptr ? paramManager->getPatchCableSetAllowJibberish() : nullptr;
+	if (set == nullptr) {
+		return false;
+	}
+	PatchSource source;
+	deluge::synth::CableTarget destination;
+	PatchCableSet::dissectParamId(cableParamId, &destination, &source);
+	// The model's list (the set's, bound to the model): an edit shows here before the player follows it
+	return deluge::edits::cables::index_in(set->cableList(), source, destination).has_value();
+}
+} // namespace automation_view
+
+namespace {
 
 /// Whether @p paramID is the cable of one of a sound's grid shortcuts (vibrato, sidechain volume).
 bool isShortcutCable(int32_t paramID) {
@@ -428,20 +448,8 @@ void AutomationView::focusRegained() {
 			// check if patch cable previously selected is still valid
 			// if not we'll reset parameter selection and go back to overview
 			if (runtimePairOf(clip->selectedParam).kind == params::Kind::PatchCable) {
-				bool patchCableExists = false;
-				ParamManagerForTimeline* paramManager = clip->getCurrentParamManager();
-				if (paramManager) {
-					PatchCableSet* set = paramManager->getPatchCableSetAllowJibberish();
-					// make sure it's not jiberish
-					if (set) {
-						PatchSource s;
-						deluge::synth::CableTarget destination;
-						set->dissectParamId(runtimePairOf(clip->selectedParam).index, &destination, &s);
-						if (set->getPatchCableIndex(s, destination) != kNoSelection) {
-							patchCableExists = true;
-						}
-					}
-				}
+				const bool patchCableExists =
+				    automation_view::cableExists(*clip, runtimePairOf(clip->selectedParam).index);
 				// a shortcut cable stays selected without its cable: the view draws its lane, and an edit makes it
 				if (!patchCableExists && !isShortcutCable(runtimePairOf(clip->selectedParam).index)) {
 					initParameterSelection();

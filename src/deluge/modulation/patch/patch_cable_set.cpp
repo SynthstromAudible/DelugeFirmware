@@ -22,7 +22,9 @@
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/cable_model.h"
 #include "model/edits/edit_cable.h"
+#include "model/edits/param_address_for.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/patch_cable_words.h"
@@ -37,7 +39,6 @@
 #include "processing/players/playing_value.h"
 #include "processing/players/reaction_counts.h"
 #include "processing/players/unplayed_reactions.h"
-#include "processing/sound/mod_matrix_host.h"
 #include "processing/sound/sound.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
@@ -158,6 +159,37 @@ bool PatchCableSet::resizeCables(uint8_t count) {
 	return true;
 }
 
+namespace {
+/// The cable as a model list holds it.
+deluge::project::DocCable docCableOf(const deluge::synth::CableRecord& record) {
+	return {.depth = {static_cast<uint32_t>(PatchCableSet::getParamId(record.target, record.source))},
+	        .polarity = static_cast<uint8_t>(record.polarity)};
+}
+
+/// The cable a model list's entry names.
+deluge::synth::CableRecord recordOfDoc(const deluge::project::DocCable& cable) {
+	deluge::synth::CableTarget target;
+	PatchSource source;
+	PatchCableSet::dissectParamId(cable.depth.value, &target, &source);
+	return {source, target, static_cast<deluge::synth::CablePolarity>(cable.polarity)};
+}
+} // namespace
+
+deluge::instruments::classic::CableRecords PatchCableSet::cableRecords() const {
+	deluge::instruments::classic::CableRecords records;
+	for (const deluge::project::DocCable& cable : cables()) {
+		(void)records.append(recordOfDoc(cable));
+	}
+	return records;
+}
+
+std::vector<deluge::project::DocCable>::iterator PatchCableSet::listEntry(PatchSource from,
+                                                                          deluge::synth::CableTarget target) {
+	const uint32_t id = static_cast<uint32_t>(getParamId(target, from));
+	std::vector<deluge::project::DocCable>& list = cables();
+	return std::ranges::find(list, id, [](const deluge::project::DocCable& cable) { return cable.depth.value; });
+}
+
 PatchCable* PatchCableSet::addCable() {
 	if (numPatchCables >= kMaxNumPatchCables || !resizeCables(numPatchCables + 1)) {
 		return nullptr;
@@ -175,6 +207,11 @@ void PatchCableSet::truncateCables(uint8_t count) {
 		};
 		if (std::none_of(patchCables, patchCables + count, same)) {
 			eraseLane(patchCables[c].from, patchCables[c].destination);
+			if (const auto entry = listEntry(patchCables[c].from, patchCables[c].destination);
+			    entry != cables().end()) {
+				EditGuard guard{ModelEdit::PARAM_STORE};
+				cables().erase(entry); // in place: the rest keep their edit order
+			}
 		}
 	}
 	(void)resizeCables(count); // a shrink never fails
@@ -182,7 +219,7 @@ void PatchCableSet::truncateCables(uint8_t count) {
 	publishRecords();
 }
 
-PatchCable* PatchCableSet::appendCable(const deluge::synth::CableRecord& record) {
+PatchCable* PatchCableSet::appendRuntime(const deluge::synth::CableRecord& record) {
 	PatchCable* cable = addCable();
 	if (cable == nullptr) {
 		return nullptr;
@@ -193,8 +230,22 @@ PatchCable* PatchCableSet::appendCable(const deluge::synth::CableRecord& record)
 	cable->destination = record.target;
 	cable->polarity = static_cast<Polarity>(record.polarity);
 	// Every cable has its lane from the start, so a lookup never grows the table under a lane already handed out.
-	deluge::project::DocAutoParam& lane = laneFor(record.source, cable->destination);
-	lane = {};
+	(void)laneFor(record.source, cable->destination);
+	return cable;
+}
+
+PatchCable* PatchCableSet::appendCable(const deluge::synth::CableRecord& record) {
+	PatchCable* cable = appendRuntime(record);
+	if (cable == nullptr) {
+		return nullptr;
+	}
+	{
+		EditGuard guard{ModelEdit::PARAM_STORE};
+		std::vector<deluge::project::DocCable>& list = cables();
+		list.reserve(kMaxNumPatchCables);
+		list.push_back(docCableOf(record)); // an add appends: edit order
+	}
+	laneFor(record.source, cable->destination) = {};
 	return cable;
 }
 
@@ -207,55 +258,11 @@ PatchCable* PatchCableSet::appendDefaultCable(PatchSource from, uint8_t to, int3
 	return cable;
 }
 
-bool PatchCableSet::replaceRecords(Sound& sound, ParamManager& paramManager,
-                                   const deluge::instruments::classic::CableRecords& records,
-                                   const CableDepth* restore) {
-	struct Kept {
-		deluge::synth::CableRecord record;
-		deluge::project::DocAutoParam lane;
-	};
-	std::vector<Kept> kept;
-	kept.reserve(numPatchCables + 1);
-	for (int32_t c = 0; c < numPatchCables; c++) {
-		kept.push_back({records_[c], *docForParam(c)});
-	}
-	if (restore != nullptr) {
-		kept.push_back({restore->cable, restore->lane});
-	}
-	bool complete = true;
-	{
-		// The cables are rebuilt and placed in one step: the render never sees the set half-built.
-		AudioExcludedSection section;
-		truncateCables(0);
-		for (const deluge::synth::CableRecord& record : records.records()) {
-			PatchCable* cable = appendCable(record);
-			if (cable == nullptr) {
-				complete = false;
-				break;
-			}
-			const auto same = [&](const Kept& k) {
-				return k.record.source == record.source && k.record.target == record.target;
-			};
-			// The last match wins, so a lane being restored replaces the one the cable had.
-			if (const auto it = std::ranges::find_last_if(kept, same).begin(); it != kept.end()) {
-				*docForParam(numPatchCables - 1) = it->lane;
-			}
-		}
-		setupPatching(sound, paramManager);
-	}
-	return complete;
-}
-
-void PatchCableSet::retarget(uint8_t c, deluge::synth::CableTarget target) {
-	const deluge::project::DocAutoParam lane = *docForParam(c);
-	eraseLane(patchCables[c].from, patchCables[c].destination);
-	records_.set_target(c, target);
-	publishRecords();
-	patchCables[c].destination = target;
-	laneFor(patchCables[c].from, patchCables[c].destination) = lane;
-}
-
 void PatchCableSet::setPolarity(uint8_t c, Polarity polarity) {
+	if (const auto entry = listEntry(patchCables[c].from, patchCables[c].destination); entry != cables().end()) {
+		EditGuard guard{ModelEdit::PARAM_STORE};
+		entry->polarity = static_cast<uint8_t>(polarity); // in place
+	}
 	records_.set_polarity(c, static_cast<deluge::synth::CablePolarity>(polarity));
 	publishRecords();
 	patchCables[c].polarity = polarity;
@@ -335,15 +342,103 @@ void PatchCableSet::relocateDepthsInto(std::vector<deluge::project::DocCableDept
 	externalDepths_ = &slot;
 }
 
-void PatchCableSet::relocateRecordsInto(std::vector<deluge::project::DocCable>& slot) {
-	if (externalCables_ == &slot) {
+void PatchCableSet::bindCables(std::vector<deluge::project::DocCable>& model) {
+	if (modelCables_ == &model) {
 		return;
 	}
+	// The set's list is the truth, as its depth lanes are (relocateDepthsInto): the slot takes it, replacing what it
+	// held, and the set's cables stay where the compile put them, so the routing still indexes them.
 	EditGuard guard{ModelEdit::PARAM_STORE};
-	slot.clear();
-	slot.reserve(kMaxNumPatchCables);
-	externalCables_ = &slot;
+	std::vector<deluge::project::DocCable>& current = cables();
+	model.reserve(kMaxNumPatchCables);
+	model = std::move(current);
+	current.clear();
+	modelCables_ = &model;
+}
+
+bool PatchCableSet::rebuildFromList() {
+	const std::vector<deluge::project::DocCable>& list = cables();
+	const auto matches = [&](size_t i, size_t c) { return docCableOf(records_[c]).depth.value == list[i].depth.value; };
+	bool same = records_.size() == list.size();
+	for (size_t i = 0; same && i < list.size(); i++) {
+		same = matches(i, i) && static_cast<uint8_t>(records_[i].polarity) == list[i].polarity;
+	}
+	if (same) {
+		return true;
+	}
+	AudioExcludedSection section; // the render never sees the set half-rebuilt
+	if (!compiling_) {
+		return takeListAdditions();
+	}
+	// The runtime cables a permutation of the list's: reorder them, keeping everything else.
+	if (records_.size() == list.size()) {
+		std::array<uint8_t, kMaxNumPatchCables> order{};
+		std::bitset<kMaxNumPatchCables> taken;
+		bool permutation = true;
+		for (size_t i = 0; permutation && i < list.size(); i++) {
+			permutation = false;
+			for (size_t c = 0; c < records_.size(); c++) {
+				if (!taken[c] && matches(i, c)) {
+					order[i] = static_cast<uint8_t>(c);
+					taken.set(c);
+					permutation = true;
+					break;
+				}
+			}
+		}
+		if (permutation) {
+			permuteCables(std::span{order}.first(list.size()));
+			for (size_t i = 0; i < list.size(); i++) {
+				records_.set_polarity(i, static_cast<deluge::synth::CablePolarity>(list[i].polarity));
+				patchCables[i].polarity = static_cast<Polarity>(list[i].polarity);
+			}
+			publishRecords();
+			return true;
+		}
+	}
+	// Otherwise built again: a cable the list no longer holds loses its lane, the rest keep theirs.
+	for (int32_t c = 0; c < numPatchCables; c++) {
+		const uint32_t id = docCableOf(records_[c]).depth.value;
+		if (std::ranges::find(list, id, [](const deluge::project::DocCable& cable) { return cable.depth.value; })
+		    == list.end()) {
+			eraseLane(patchCables[c].from, patchCables[c].destination);
+		}
+	}
+	records_.truncate(0);
+	(void)resizeCables(0);
 	publishRecords();
+	for (const deluge::project::DocCable& cable : list) {
+		if (appendRuntime(recordOfDoc(cable)) == nullptr) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool PatchCableSet::takeListAdditions() {
+	// Outside a compile the routing indexes the cables where they stand: none moves or goes. A polarity is synced in
+	// place and a cable new to the list appended; a reorder or a removal waits for the compile the edit marked.
+	const std::vector<deluge::project::DocCable>& list = cables();
+	bool changed = false;
+	for (const deluge::project::DocCable& cable : list) {
+		const deluge::synth::CableRecord record = recordOfDoc(cable);
+		if (const std::optional<size_t> c = records_.find(record.source, record.target)) {
+			if (records_[*c].polarity != record.polarity) {
+				records_.set_polarity(*c, record.polarity);
+				patchCables[*c].polarity = static_cast<Polarity>(cable.polarity);
+				changed = true;
+			}
+			continue;
+		}
+		deluge::noteStructuralEdit(deluge::StructuralContainer::PATCH_CABLES);
+		if (appendRuntime(record) == nullptr) {
+			return false;
+		}
+	}
+	if (changed) {
+		publishRecords();
+	}
+	return true;
 }
 
 void PatchCableSet::bindDepthsExternal(std::vector<deluge::project::DocCableDepth>& slot) {
@@ -359,37 +454,15 @@ void PatchCableSet::ownExternalStores() {
 		ownDepths_ = std::move(own);
 		externalDepths_ = nullptr;
 	}
-	externalCables_ = nullptr;
+	if (modelCables_ != nullptr) {
+		std::vector<deluge::project::DocCable> own = *modelCables_;
+		ownCables_ = std::move(own);
+		modelCables_ = nullptr;
+	}
 }
 
 void PatchCableSet::publishRecords() {
 	deluge::modulation::markLanesChanged(*this); // the snapshot holds the records too
-	if (externalCables_ == nullptr) {
-		return;
-	}
-	const auto records = records_.records();
-	const auto same = [&] {
-		if (externalCables_->size() != records.size()) {
-			return false;
-		}
-		for (size_t i = 0; i < records.size(); i++) {
-			const deluge::project::DocCable& cable = (*externalCables_)[i];
-			if (cable.depth.value != static_cast<uint32_t>(getParamId(records[i].target, records[i].source))
-			    || cable.polarity != static_cast<uint8_t>(records[i].polarity)) {
-				return false;
-			}
-		}
-		return true;
-	};
-	if (same()) {
-		return; // a compile that leaves the order as it was writes nothing
-	}
-	EditGuard guard{ModelEdit::PARAM_STORE};
-	externalCables_->clear(); // within the reserved capacity: no allocation
-	for (const deluge::synth::CableRecord& record : records) {
-		externalCables_->push_back({.depth = {static_cast<uint32_t>(getParamId(record.target, record.source))},
-		                            .polarity = static_cast<uint8_t>(record.polarity)});
-	}
 }
 
 deluge::project::DocAutoParam* PatchCableSet::docParamForId(int32_t paramId) {
@@ -465,6 +538,11 @@ const deluge::synth::RoutedDestination* PatchCableSet::getDestinationForParam(in
 }
 
 void PatchCableSet::setupPatching(Sound& sound, ParamManager& paramManager) {
+	// The compile starts from the list's order, never the last compile's; the render sees neither half alone.
+	AudioExcludedSection section;
+	compiling_ = true;
+	(void)rebuildFromList();
+	compiling_ = false;
 	const auto usable =
 	    deluge::synth::usability_of(records_.records(), [&](PatchSource s, deluge::synth::CableTarget target) {
 		    // A leftover range placeholder classifies as a global param, past the end of the global params.
@@ -476,7 +554,43 @@ void PatchCableSet::setupPatching(Sound& sound, ParamManager& paramManager) {
 	setupPatching(*paramManager.getPatchCableSetSummary(), usable);
 }
 
+#ifdef DELUGE_HOST
+namespace {
+uint32_t g_patchingCompiles = 0;
+} // namespace
+
+uint32_t PatchCableSet::patchingCompiles() {
+	return g_patchingCompiles;
+}
+#endif
+
+void PatchCableSet::markListChanged(uint8_t param) {
+	listChanged_ = true;
+	changedParams_.set(param);
+	deluge::modulation::markLanesChanged(*this);
+}
+
+void PatchCableSet::recalculateFollowed(Sound& sound, ParamManager& paramManager,
+                                        const std::bitset<kNumParamsForPatching>& params) {
+	for (size_t p = 0; p < params.size(); p++) {
+		if (params.test(p)) {
+			sound.recalculatePatchingToParam(static_cast<uint8_t>(p), &paramManager);
+		}
+	}
+}
+
+std::bitset<kNumParamsForPatching> PatchCableSet::followList(Sound& sound, ParamManager& paramManager) {
+	const std::bitset<kNumParamsForPatching> params = changedParams_;
+	listChanged_ = false;
+	changedParams_.reset();
+	setupPatching(sound, paramManager);
+	return params;
+}
+
 void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<kMaxNumPatchCables> usable) {
+#ifdef DELUGE_HOST
+	g_patchingCompiles++;
+#endif
 	// The render walks the cables by the Destinations' runs: reordering the one and rebuilding the other must not
 	// interleave with it.
 	AudioExcludedSection section;
@@ -584,25 +698,14 @@ void PatchCableSet::deletePatchCable(Sound& sound, ParamManager& paramManager, u
 	if (c >= numPatchCables) {
 		return;
 	}
-	// Its automation goes with it, and there is nothing to record: the cable is gone.
+	// Its automation goes with it, and there is nothing to record: the cable is gone. The list loses it in place;
+	// the set is rebuilt from the list and compiled.
 	eraseLane(patchCables[c].from, patchCables[c].destination);
-	records_.set_target(c, {});
-	publishRecords();
-	patchCables[c].destination = deluge::synth::CableTarget{};
-	setupPatching(sound, paramManager);
-
-	// The cable with no target is now in the unusable end of the list, where the render doesn't reach: move the last
-	// cable into its place.
-	for (int32_t i = numUsablePatchCables; i < numPatchCables - 1; i++) {
-		if (patchCables[i].destination.is_null()) {
-			patchCables[i].~PatchCable();
-			memcpy(static_cast<void*>(&patchCables[i]), &patchCables[numPatchCables - 1], sizeof(PatchCable));
-			records_.erase_by_moving_last(i);
-			publishRecords();
-			break;
-		}
+	if (const auto entry = listEntry(patchCables[c].from, patchCables[c].destination); entry != cables().end()) {
+		EditGuard guard{ModelEdit::PARAM_STORE};
+		cables().erase(entry);
 	}
-	truncateCables(numPatchCables - 1);
+	setupPatching(sound, paramManager);
 }
 
 void PatchCableSet::removeAllPatchingToParam(ModelStackWithParamCollection* modelStack, uint8_t p) {
@@ -716,12 +819,34 @@ ModelStackWithAutoParam* PatchCableSet::getAutoParamFromId(ModelStackWithParamId
 	deluge::synth::CableTarget paramDescriptor;
 	dissectParamId(modelStack->paramId, &paramDescriptor, &s);
 	uint8_t index = getPatchCableIndex(s, paramDescriptor);
+	if (index == 255 && allowCreation && listChanged_) {
+		// A cable an edit earlier in the job added to the list: the set takes it now, the compile waits for the publish
+		(void)rebuildFromList();
+		index = getPatchCableIndex(s, paramDescriptor);
+	}
 	if (index == 255 && allowCreation) {
-		// A write to a missing cable's depth adds the cable first, through the mod matrix, recorded in the open Action
-		// so one undo takes back the write and the cable together.
-		ModMatrixHost matrix{deluge::model::sound_of(modelStack->owner), *modelStack->paramManager};
-		if (std::optional<CableEdit> added = matrix.ensureCable(s, deluge::synth::CableTarget{paramDescriptor.word})) {
-			deluge::edits::recordCableEdit(modelStack, std::move(*added));
+		// A write to a missing cable's depth adds the cable to the model first (decision 4: a thin forward to the model
+		// edit), recorded in the open Action so one undo takes back the write and the cable together. The set takes
+		// it from the list at once so the depth exists; the compile waits for the publish.
+		const deluge::synth::CableTarget target{paramDescriptor.word};
+		// Resolved before the list is touched: a sound in a song whose owner has no address gets no cable, rather
+		// than one no undo would take back.
+		const std::optional<deluge::project::ParamAddress> owner =
+		    modelStack->song != nullptr ? deluge::edits::ownerAddressFor(*modelStack) : std::nullopt;
+		if (modelStack->song != nullptr && !owner) {
+			return modelStack->addAutoParam(nullptr);
+		}
+		if (std::optional<CableEdit> added =
+		        deluge::edits::cables::ensure({.cables = cables(), .depths = depths()}, s, target)) {
+			if (owner) {
+				deluge::edits::cables::mark_changed(*modelStack->song, *owner, *added);
+				deluge::edits::recordCableEdit(*owner, std::move(*added));
+				(void)rebuildFromList();
+			}
+			else {
+				// A sound in no song (a preview) has no publish to follow at: it compiles now
+				setupPatching(deluge::model::sound_of(modelStack->owner), *modelStack->paramManager);
+			}
 			index = getPatchCableIndex(s, paramDescriptor);
 		}
 	}
@@ -740,16 +865,16 @@ PatchCableSet::PatchCableSet(PatchCableSet const& other)
 		}
 	}
 
-	// Real-copy the live cables (deep-copies each cable's AutoParam nodes — may throw); the rest start empty, keeping
-	// no automation. A throw destroys what was built, as the destructor won't run for a constructor that throws.
+	// Real-copy every cable (deep-copies each cable's AutoParam nodes — may throw), the unusable ones too: a copy holds
+	// the source's whole list, so a cable its sound can't use now comes back when it can. A throw destroys what was
+	// built, as the destructor won't run for a constructor that throws.
 	int32_t built = 0;
 	try {
-		for (; built < numUsablePatchCables; built++) {
+		for (; built < numPatchCables; built++) {
 			new (&patchCables[built]) PatchCable(other.patchCables[built]);
 		}
-		// The clone owns a copy of its live cables' lanes, whichever table `other` reads them from; the rest of its
-		// cables start empty, with no lane.
-		for (int32_t c = 0; c < numUsablePatchCables; c++) {
+		// The clone owns a copy of its cables' lanes, whichever table `other` reads them from.
+		for (int32_t c = 0; c < numPatchCables; c++) {
 			const deluge::plugin::ParamId id =
 			    deluge::bridge::cable_depth(patchCables[c].from, patchCables[c].destination);
 			for (const deluge::project::DocCableDepth& lane : other.depthStore()) {
@@ -758,16 +883,10 @@ PatchCableSet::PatchCableSet(PatchCableSet const& other)
 				}
 			}
 		}
-		deluge::project::DocAutoParam empty{};
-		for (; built < numPatchCables; built++) {
-			new (&patchCables[built]) PatchCable();
-			patchCables[built].param.init(empty);
-		}
 
-		// The records are the cables as built: the usable ones copied, the rest empty.
-		for (int32_t c = 0; c < numPatchCables; c++) {
-			records_.append(recordOf(patchCables[c]));
-		}
+		// The records are the source's compiled order; the list is its list, in edit order.
+		records_ = other.records_;
+		ownCables_ = other.cables();
 
 		// The routing is immutable: the copy shares it. Last, so a throw has nothing more to undo.
 		compiled_ = other.compiled_;
@@ -813,12 +932,15 @@ Error PatchCableSet::clone(ParamCollection*& result, bool copyAutomation, int32_
 
 void PatchCableSet::stripAutomation() {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-	for (int32_t c = 0; c < numUsablePatchCables; c++) {
+	for (int32_t c = 0; c < numPatchCables; c++) {
 		deluge::project::DocAutoParam& lane = *docForParam(c);
 		if (!lane.nodes.empty()) {
-			// it keeps the depth it plays, read before its nodes go
+			// it keeps the depth it plays, read before its nodes go; an unusable cable plays nothing, and keeps its
+			// lane's value
 			const int32_t playing =
-			    deluge::players::shownValue(*this, getParamId(patchCables[c].destination, patchCables[c].from));
+			    c < numUsablePatchCables
+			        ? deluge::players::shownValue(*this, getParamId(patchCables[c].destination, patchCables[c].from))
+			        : lane.current_value;
 			lane.nodes.clear();
 			deluge::project::set_base(lane, playing);
 		}
@@ -827,7 +949,7 @@ void PatchCableSet::stripAutomation() {
 
 void PatchCableSet::flattenReverseAutomation(int32_t reverseDirectionWithLength) {
 	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-	for (int32_t c = 0; c < numUsablePatchCables; c++) {
+	for (int32_t c = 0; c < numPatchCables; c++) {
 		patchCables[c].param.flattenReverse(*docForParam(c), reverseDirectionWithLength);
 	}
 }
@@ -837,11 +959,20 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 		return;
 	}
 
+	// The cables in the list's order (edit order), as the save writes them.
+	std::array<int32_t, kMaxNumPatchCables> walk{};
+	int32_t walked = 0;
+	for (const deluge::project::DocCable& cable : cables()) {
+		const deluge::synth::CableRecord record = recordOfDoc(cable);
+		if (const uint8_t c = getPatchCableIndex(record.source, record.target); c != 255) {
+			walk[walked++] = c;
+		}
+	}
+
 	// Patch cables
 	writer.writeArrayStart("patchCables");
-	for (int32_t c = 0; c < numPatchCables;
-	     c++) { // I have a feeling this should actually only do up to "numUsablePatchCables"... otherwise we end up
-		        // with like FM-related cables written to file for a subtractive preset... etc.
+	for (int32_t w = 0; w < walked; w++) {
+		const int32_t c = walk[w];
 		if (!patchCables[c].destination.is_param()) {
 			continue; // If it's a depth-controlling cable, we'll deal with that separately, below.
 		}
@@ -865,7 +996,8 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 		deluge::synth::CableTarget paramDescriptor = patchCables[c].destination;
 		paramDescriptor = paramDescriptor.add_source(patchCables[c].from);
 		bool anyDepthControllingCablesFound = false;
-		for (int32_t d = 0; d < numPatchCables; d++) {
+		for (int32_t v = 0; v < walked; v++) {
+			const int32_t d = walk[v];
 			if (patchCables[d].destination == paramDescriptor) {
 				if (!anyDepthControllingCablesFound) {
 					anyDepthControllingCablesFound = true;

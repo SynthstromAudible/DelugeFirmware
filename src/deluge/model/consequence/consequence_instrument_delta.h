@@ -17,11 +17,11 @@
 #pragma once
 
 #include "model/consequence/consequence.h"
-#include "processing/sound/mod_matrix_host.h"
+#include "model/edits/cable_model.h"
 #include "project/param_address.h"
 
-/// @brief The undo record of one cable topology edit on one sound: reverting applies the edit through the sound's mod
-/// matrix, the sound found by its address exactly.
+/// @brief The undo record of one cable topology edit on one sound: reverting puts the model's cable list as the edit
+/// had it (edits::cables::apply), the sound found by its address; the player follows at the publish.
 class ConsequenceInstrumentDelta final : public Consequence {
 public:
 	/// @param owner The sound, as an address with no param (edits::ownerAddressFor).

@@ -111,6 +111,15 @@ void markLanesChanged(ParamCollection& collection);
 ///        (found through players::AddressIndex): an expression or arp space its one set, an engine or MIDI CC space
 ///        the owner's other sets. Nothing where @p song holds no such owner.
 void markLanesChanged(::Song& song, const project::OwnerKey& owner, project::ParamSpace space);
+/// @brief [interaction] The model changed the cable list of the sound @p owner names in @p song (a cable edit by
+///        address): its cable set rebuilds from the list and compiles at the next publish point, before it publishes,
+///        and the patching of @p param (the param the edited cable reaches) is recomputed after. Nothing where @p song
+///        holds no such sound.
+void markCablesChanged(::Song& song, const project::OwnerKey& owner, uint8_t param);
+/// @brief [interaction] As the publish point does for a sound markCablesChanged() marked, now: its cable set rebuilds
+///        from the model's list and compiles, and the patching it changes is recomputed. An undo or redo calls it, as
+///        the consequences reverted after it resolve their lanes through the set.
+void followCablesNow(::Song& song, const project::OwnerKey& owner);
 /// @brief [interaction] Republish every collection marked changed whose lanes differ from its snapshot. A publish
 ///        point: nothing happens on the render, while a section holds the render off (the build allocates), or inside
 ///        an operation.
