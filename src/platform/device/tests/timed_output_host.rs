@@ -347,3 +347,233 @@ fn next_cv_write_is_the_earliest_word_less_its_lead() {
         "written words reserve nothing"
     );
 }
+
+// ---- UMP writes: encoded on write, held behind an open SysEx ----
+
+use deluge_midi_wire::{Sysex7Status, Ump, message_to_ump, sysex7};
+
+fn note(group: u8) -> Ump {
+    message_to_ump(0x90, 0x3C, 0x40, group).unwrap()
+}
+
+fn clock_ump() -> Ump {
+    message_to_ump(0xF8, 0, 0, 0).unwrap()
+}
+
+/// One SysEx of `total` bytes (F0 and F7 included, at most 386) as one batch on group 0.
+fn sysex_batch(total: usize) -> std::vec::Vec<Ump> {
+    let payload: std::vec::Vec<u8> = (0..total - 2).map(|i| (i & 0x7F) as u8).collect();
+    let chunks: std::vec::Vec<&[u8]> = payload.chunks(6).collect();
+    if chunks.len() <= 1 {
+        return std::vec![sysex7(
+            0,
+            Sysex7Status::Complete,
+            chunks.first().copied().unwrap_or(&[])
+        )];
+    }
+    chunks
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let status = match i {
+                0 => Sysex7Status::Start,
+                _ if i + 1 == chunks.len() => Sysex7Status::End,
+                _ => Sysex7Status::Continue,
+            };
+            sysex7(0, status, c)
+        })
+        .collect()
+}
+
+/// Fills `bytes` of the DIN byte queue in a few entries.
+fn fill_din(s: &mut Service, mut bytes: usize) {
+    while bytes > 0 {
+        let n = bytes.min(386);
+        assert!(s.push_ump(DIN, &sysex_batch(n), STAMP_NOW));
+        bytes -= n;
+    }
+}
+
+/// Everything queued, sent now.
+fn drain(s: &mut Service, r: &mut Rec) {
+    s.fire(&CFG, at(100_000, 0), r);
+}
+
+#[test]
+fn ump_note_encodes_as_today() {
+    let mut s = Service::new();
+    let mut r = Rec::new();
+    assert!(s.push_ump(DIN, &[note(0)], STAMP_NOW));
+    assert!(s.push_ump(USB, &[note(1)], STAMP_NOW));
+    drain(&mut s, &mut r);
+    assert_eq!(r.din, [0x90, 0x3C, 0x40]);
+    assert_eq!(r.usb, [[0x19, 0x90, 0x3C, 0x40]]);
+}
+
+#[test]
+fn sysex_batch_is_one_entry_at_its_stamp() {
+    let mut s = Service::new();
+    let mut r = Rec::new();
+    let batch = [
+        sysex7(0, Sysex7Status::Start, &[1, 2, 3, 4, 5, 6]),
+        sysex7(0, Sysex7Status::Continue, &[7, 8, 9, 10, 11, 12]),
+        sysex7(0, Sysex7Status::End, &[13]),
+    ];
+    assert!(s.push_ump(DIN, &batch, 1441));
+    s.fire(&CFG, at(1000, 0), &mut r);
+    assert!(r.din.is_empty());
+    s.fire(&CFG, at(1441, 10_000), &mut r);
+    assert_eq!(
+        r.din,
+        [0xF0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0xF7]
+    );
+}
+
+#[test]
+fn refused_batch_queues_nothing_and_leaves_encoder_closed() {
+    let mut s = Service::new();
+    let mut r = Rec::new();
+    fill_din(&mut s, 1020);
+    // 1,020 bytes queued: a Start and an End (14 bytes framed) do not fit.
+    let batch = [
+        sysex7(0, Sysex7Status::Start, &[1, 2, 3, 4, 5, 6]),
+        sysex7(0, Sysex7Status::End, &[7, 8, 9, 10, 11, 12]),
+    ];
+    let dropped = s.stats().dropped;
+    assert!(!s.push_ump(DIN, &batch, STAMP_NOW));
+    assert_eq!(
+        s.stats().dropped,
+        dropped,
+        "a refused SysEx batch is tried again, not lost"
+    );
+    drain(&mut s, &mut r);
+    r.din.clear();
+    assert!(s.push_ump(DIN, &[note(0)], STAMP_NOW));
+    drain(&mut s, &mut r);
+    assert_eq!(r.din, [0x90, 0x3C, 0x40]);
+}
+
+#[test]
+fn exact_fit_is_queued_whole() {
+    let mut s = Service::new();
+    let mut r = Rec::new();
+    fill_din(&mut s, 1010);
+    // 1,010 bytes queued: a 14-byte SysEx fills the queue exactly.
+    let batch = [
+        sysex7(0, Sysex7Status::Start, &[1, 2, 3, 4, 5, 6]),
+        sysex7(0, Sysex7Status::End, &[7, 8, 9, 10, 11, 12]),
+    ];
+    assert!(s.push_ump(DIN, &batch, STAMP_NOW));
+    assert_eq!(s.ump_room(DIN), 0);
+    drain(&mut s, &mut r);
+    assert_eq!(r.din.len(), 1024);
+    assert_eq!(
+        r.din[1010..],
+        [0xF0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0xF7]
+    );
+}
+
+#[test]
+fn held_messages_follow_the_end_in_order() {
+    let mut s = Service::new();
+    let mut r = Rec::new();
+    assert!(s.push_ump(
+        DIN,
+        &[sysex7(0, Sysex7Status::Start, &[1, 2, 3, 4, 5, 6])],
+        1100
+    ));
+    assert!(s.push_ump(DIN, &[note(0)], 1110));
+    assert!(s.push_ump(DIN, &[message_to_ump(0x80, 0x3C, 0x00, 0).unwrap()], 1120));
+    assert!(s.push_ump(DIN, &[sysex7(0, Sysex7Status::End, &[7])], 1105));
+    s.fire(&CFG, at(1105, 0), &mut r);
+    assert_eq!(r.din, [0xF0, 1, 2, 3, 4, 5, 6, 7, 0xF7]);
+    s.fire(&CFG, at(1110, 0), &mut r);
+    assert_eq!(r.din[9..], [0x90, 0x3C, 0x40]);
+    s.fire(&CFG, at(1120, 0), &mut r);
+    assert_eq!(r.din[12..], [0x80, 0x3C, 0x00]);
+}
+
+#[test]
+fn realtime_passes_an_open_sysex() {
+    let mut s = Service::new();
+    let mut r = Rec::new();
+    assert!(s.push_ump(
+        DIN,
+        &[sysex7(0, Sysex7Status::Start, &[1, 2, 3, 4, 5, 6])],
+        STAMP_NOW
+    ));
+    assert!(s.push_ump(DIN, &[clock_ump()], STAMP_NOW));
+    drain(&mut s, &mut r);
+    assert_eq!(r.din, [0xF0, 1, 2, 3, 4, 5, 6, 0xF8]);
+}
+
+#[test]
+fn usb_holds_only_the_open_group() {
+    let mut s = Service::new();
+    let mut r = Rec::new();
+    assert!(s.push_ump(
+        USB,
+        &[sysex7(0, Sysex7Status::Start, &[1, 2, 3, 4, 5, 6])],
+        STAMP_NOW
+    ));
+    assert!(s.push_ump(USB, &[note(1)], STAMP_NOW));
+    assert!(s.push_ump(USB, &[note(0)], STAMP_NOW));
+    drain(&mut s, &mut r);
+    // The Start's first six bytes go (F0 + five), its sixth byte waits in the encoder's carry.
+    assert_eq!(
+        r.usb,
+        [
+            [0x04, 0xF0, 1, 2],
+            [0x04, 3, 4, 5],
+            [0x19, 0x90, 0x3C, 0x40]
+        ]
+    );
+    assert!(s.push_ump(USB, &[sysex7(0, Sysex7Status::End, &[7])], STAMP_NOW));
+    drain(&mut s, &mut r);
+    assert_eq!(r.usb[3..], [[0x07, 6, 7, 0xF7], [0x09, 0x90, 0x3C, 0x40]]);
+}
+
+#[test]
+fn full_holding_queue_refuses() {
+    let mut s = Service::new();
+    assert!(s.push_ump(
+        DIN,
+        &[sysex7(0, Sysex7Status::Start, &[1, 2, 3, 4, 5, 6])],
+        STAMP_NOW
+    ));
+    for _ in 0..64 {
+        assert!(s.push_ump(DIN, &[note(0)], STAMP_NOW));
+    }
+    let dropped = s.stats().dropped;
+    assert!(!s.push_ump(DIN, &[note(0)], STAMP_NOW));
+    assert_eq!(s.stats().dropped, dropped + 1);
+}
+
+#[test]
+fn reset_usb_encoder_drops_open_sysex_and_held() {
+    let mut s = Service::new();
+    let mut r = Rec::new();
+    assert!(s.push_ump(
+        USB,
+        &[sysex7(0, Sysex7Status::Start, &[1, 2, 3, 4, 5, 6])],
+        STAMP_NOW
+    ));
+    assert!(s.push_ump(USB, &[note(0)], STAMP_NOW));
+    drain(&mut s, &mut r);
+    r.usb.clear();
+    s.reset_usb_encoder();
+    assert!(s.push_ump(USB, &[sysex7(0, Sysex7Status::Complete, &[9])], STAMP_NOW));
+    drain(&mut s, &mut r);
+    assert_eq!(r.usb, [[0x07, 0xF0, 9, 0xF7]]);
+}
+
+#[test]
+fn ump_room_counts_din_bytes_and_usb_packets_times_three() {
+    let mut s = Service::new();
+    assert_eq!(s.ump_room(DIN), 1024);
+    assert_eq!(s.ump_room(USB), 3072);
+    for _ in 0..256 {
+        assert!(s.push_ump(DIN, &[clock_ump()], STAMP_NOW));
+    }
+    assert_eq!(s.ump_room(DIN), 0);
+}

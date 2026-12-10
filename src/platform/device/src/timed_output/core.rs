@@ -8,6 +8,7 @@
 //! earlier, so the DAC has settled when its gate switches. [`STAMP_NOW`] is due at once and sorts
 //! before every real stamp.
 
+use deluge_midi_wire::{DinEncoder, Ump, UsbEncoder, kind, sysex7_bytes};
 use heapless::{Deque, Vec};
 
 /// The stamp for "as soon as possible".
@@ -27,6 +28,10 @@ pub const NUM_GATES: usize = 4;
 const DIN_ENTRIES: usize = 256;
 const DIN_BYTES: usize = 1024;
 const USB_PACKETS: usize = 1024;
+/// Messages held on DIN behind an open SysEx (a held message is at most 3 bytes).
+const DIN_HELD: usize = 64;
+/// Messages held on USB behind their group's open SysEx.
+const USB_HELD: usize = 256;
 const EDGES: usize = 16;
 /// An event sent more than this many frames after its stamp is late.
 const LATE_FRAMES: i32 = 1;
@@ -117,6 +122,11 @@ fn no_later(a: u32, b: u32) -> bool {
     }
 }
 
+/// Whether `ump` is a system real-time message (`F8`–`FF`), which may go inside a SysEx.
+fn is_realtime(ump: &Ump) -> bool {
+    ump.kind() == kind::SYSTEM && (ump.words[0] >> 16) & 0xFF >= 0xF8
+}
+
 /// Whether an event stamped `stamp` and sent at `now` is late.
 fn is_late(stamp: u32, now: u32) -> bool {
     stamp != STAMP_NOW && (now.wrapping_sub(stamp) as i32) > LATE_FRAMES
@@ -152,6 +162,12 @@ pub struct Service {
     din: Deque<DinEntry, DIN_ENTRIES>,
     din_bytes: Deque<u8, DIN_BYTES>,
     usb: Deque<(u32, [u8; 4]), USB_PACKETS>,
+    din_encoder: DinEncoder,
+    usb_encoder: UsbEncoder,
+    /// Messages written while DIN's SysEx was open, with their stamps, in order.
+    din_held: Deque<(u32, Ump), DIN_HELD>,
+    /// Messages written while their group's SysEx was open, with their stamps, in order.
+    usb_held: Deque<(u32, Ump), USB_HELD>,
     cv: [Edges<u16>; NUM_CV],
     /// Each edge's level, and whether it switches without waiting for its channel's CV.
     gates: [Edges<GateEdge>; NUM_GATES],
@@ -164,6 +180,10 @@ impl Service {
             din: Deque::new(),
             din_bytes: Deque::new(),
             usb: Deque::new(),
+            din_encoder: DinEncoder::new(),
+            usb_encoder: UsbEncoder::new(),
+            din_held: Deque::new(),
+            usb_held: Deque::new(),
             cv: [const { Vec::new() }; NUM_CV],
             gates: [const { Vec::new() }; NUM_GATES],
             stats: Stats {
@@ -219,6 +239,194 @@ impl Service {
             let _ = self.usb.push_back((stamp, *p));
         }
         true
+    }
+
+    /// Queue UMP packets on `port`, encoded for its wire at once: one whole SysEx batch (type
+    /// 0x3 packets), or one message.
+    ///
+    /// - A SysEx batch is queued whole, as one DIN entry or as its USB packets, or not at all:
+    ///   false leaves the encoders as they were, so the same batch can be written again, smaller,
+    ///   when there is room. A refused batch is not counted as dropped.
+    /// - A message written while its SysEx is open (DIN: any; USB: its group's) is held, in
+    ///   order with its stamp, and queued once that SysEx ends; real-time messages are never
+    ///   held, as MIDI 1.0 lets them go between a SysEx's bytes.
+    /// - False, counted as dropped, for a message with no room in the queue or the holding
+    ///   queue, or a batch that is neither.
+    pub fn push_ump(&mut self, port: usize, packets: &[Ump], stamp: u32) -> bool {
+        let Some(first) = packets.first() else {
+            return false;
+        };
+        if sysex7_bytes(first).is_some() {
+            let ok = match port {
+                DIN => self.push_din_sysex(packets, stamp),
+                USB => self.push_usb_sysex(packets, stamp),
+                _ => false,
+            };
+            if ok {
+                self.release_held();
+            }
+            return ok;
+        }
+        let ok = packets.len() == 1
+            && match port {
+                DIN => self.push_din_message(first, stamp),
+                USB => self.push_usb_message(first, stamp),
+                _ => false,
+            };
+        if !ok {
+            self.stats.dropped += 1;
+        }
+        ok
+    }
+
+    /// Encodes straight into the byte queue and takes the bytes back out if the batch doesn't
+    /// fit, so no copy of the batch is made under the lock.
+    fn push_din_sysex(&mut self, packets: &[Ump], stamp: u32) -> bool {
+        if self.din.is_full() {
+            return false;
+        }
+        let mut trial = self.din_encoder;
+        let mut pushed = 0usize;
+        let mut fits = true;
+        'packets: for p in packets {
+            if sysex7_bytes(p).is_none() {
+                fits = false;
+                break;
+            }
+            for byte in trial.push(p) {
+                if self.din_bytes.push_back(byte).is_err() {
+                    fits = false;
+                    break 'packets;
+                }
+                pushed += 1;
+            }
+        }
+        if !fits || pushed == 0 {
+            for _ in 0..pushed {
+                self.din_bytes.pop_back();
+            }
+            return false;
+        }
+        let _ = self.din.push_back(DinEntry {
+            stamp,
+            len: pushed as u16,
+            sent: 0,
+        }); // not full, checked above
+        self.din_encoder = trial;
+        true
+    }
+
+    /// Encodes straight into the packet queue and takes the packets back out if the batch
+    /// doesn't fit.
+    fn push_usb_sysex(&mut self, packets: &[Ump], stamp: u32) -> bool {
+        let mut trial = self.usb_encoder;
+        let mut pushed = 0usize;
+        let mut fits = true;
+        'packets: for p in packets {
+            if sysex7_bytes(p).is_none() {
+                fits = false;
+                break;
+            }
+            for packet in trial.push(p) {
+                if self.usb.push_back((stamp, packet)).is_err() {
+                    fits = false;
+                    break 'packets;
+                }
+                pushed += 1;
+            }
+        }
+        if !fits {
+            for _ in 0..pushed {
+                self.usb.pop_back();
+            }
+            return false;
+        }
+        self.usb_encoder = trial;
+        true
+    }
+
+    fn push_din_message(&mut self, ump: &Ump, stamp: u32) -> bool {
+        let waits = self.din_encoder.sysex_open() || !self.din_held.is_empty();
+        if waits && !is_realtime(ump) {
+            return self.din_held.push_back((stamp, *ump)).is_ok();
+        }
+        self.queue_din_message(ump, stamp)
+    }
+
+    fn push_usb_message(&mut self, ump: &Ump, stamp: u32) -> bool {
+        let group = ump.group();
+        let waits = self.usb_encoder.sysex_open(group)
+            || self.usb_held.iter().any(|(_, held)| held.group() == group);
+        if waits && !is_realtime(ump) {
+            return self.usb_held.push_back((stamp, *ump)).is_ok();
+        }
+        self.queue_usb_message(ump, stamp)
+    }
+
+    /// Encode a message that is not SysEx and queue it on DIN, or nothing if it doesn't fit.
+    fn queue_din_message(&mut self, ump: &Ump, stamp: u32) -> bool {
+        let mut trial = self.din_encoder;
+        let bytes = trial.push(ump);
+        if bytes.is_empty() || !self.push_din(bytes.as_slice(), stamp) {
+            return false;
+        }
+        self.din_encoder = trial;
+        true
+    }
+
+    /// Encode a message that is not SysEx and queue it on USB, or nothing if it doesn't fit.
+    fn queue_usb_message(&mut self, ump: &Ump, stamp: u32) -> bool {
+        let mut trial = self.usb_encoder;
+        let packets = trial.push(ump);
+        if packets.is_empty() || packets.len() > self.usb.capacity() - self.usb.len() {
+            return false;
+        }
+        for &packet in packets.as_slice() {
+            let _ = self.usb.push_back((stamp, packet)); // room checked above
+        }
+        self.usb_encoder = trial;
+        true
+    }
+
+    /// Queue the held messages whose SysEx has ended, in order, as room allows.
+    fn release_held(&mut self) {
+        while let Some(&(stamp, ump)) = self.din_held.front() {
+            if self.din_encoder.sysex_open() || !self.queue_din_message(&ump, stamp) {
+                break;
+            }
+            self.din_held.pop_front();
+        }
+        // A group whose SysEx is open, or whose earlier message is still held, keeps the rest
+        // of its messages held behind it.
+        let mut blocked: u16 = 0;
+        for _ in 0..self.usb_held.len() {
+            let Some((stamp, ump)) = self.usb_held.pop_front() else {
+                break;
+            };
+            let bit = 1u16 << ump.group();
+            let waits = blocked & bit != 0 || self.usb_encoder.sysex_open(ump.group());
+            if waits || !self.queue_usb_message(&ump, stamp) {
+                blocked |= bit;
+                let _ = self.usb_held.push_back((stamp, ump)); // it was just taken out
+            }
+        }
+    }
+
+    /// MIDI 1.0 bytes `port` can take now: DIN's free bytes (none when its entries are full),
+    /// USB's free packets times three.
+    pub fn ump_room(&self, port: usize) -> usize {
+        match port {
+            DIN if !self.din.is_full() => self.din_bytes.capacity() - self.din_bytes.len(),
+            USB => (self.usb.capacity() - self.usb.len()) * 3,
+            _ => 0,
+        }
+    }
+
+    /// Forget the USB SysEx in progress on every group and the messages held behind them: the
+    /// connection went, and its far end starts afresh.
+    pub fn reset_usb_encoder(&mut self) {
+        self.usb_encoder = UsbEncoder::new();
+        self.usb_held.clear();
     }
 
     /// Bytes `port`'s queue can take now.
@@ -387,6 +595,14 @@ impl Service {
                 self.stats.late += 1;
             }
             self.usb.pop_front();
+        }
+
+        // Room has come back: held messages whose SysEx ended can be queued, and are sent on
+        // the next fire.
+        let held_before = self.din_held.len() + self.usb_held.len();
+        self.release_held();
+        if self.din_held.len() + self.usb_held.len() != held_before {
+            next = next.min(RETRY_MICROS);
         }
 
         if blocked {
