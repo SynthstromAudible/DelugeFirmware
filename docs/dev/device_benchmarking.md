@@ -105,7 +105,9 @@ Recovery, when a written loader does not start:
   only. It skips a backed-up app slot holding no v2 image, so a restored v1 loader sits beside whatever v2 app was
   written last. A known-good app-loader ELF
   can be loaded straight into RAM the same way, with the halt-only reset and `load`
-  (`rig_flash.ram_load_commands()`, or `deluge-load` in `scripts/debug/gdbinit` through OpenOCD).
+  (`rig_flash.ram_load_commands()`, or `deluge-load` in `scripts/debug/gdbinit` through OpenOCD). That works only
+  for an image wholly in SRAM: `deluge-load` refuses an ELF with SDRAM content (the firmware), which goes through the
+  app-loader with `tools/deluge_jlink.py`.
 
 ## The loader's settings: `tools/rig_settings.py`
 
