@@ -89,6 +89,25 @@ std::optional<services::SelectedRow> AutomationScene::selected_row() const {
 	return s != nullptr ? s->selected_row() : std::nullopt;
 }
 
+void AutomationScene::make_selected_row() {
+	if (mode() != Mode::Note || folded() || context_.kind != ContextKind::InstrumentClip
+	    || kit_source(context_.owner.source) || ports_ == nullptr || ports_->note_row_edits == nullptr) {
+		return;
+	}
+	services::NoteEditSession* s = edit_session();
+	const std::optional<services::SelectedRow> selected = selected_row();
+	if (s == nullptr || !selected) {
+		return;
+	}
+	const auto* pitch = std::get_if<project::PitchRow>(&selected->row);
+	if (pitch == nullptr) {
+		return;
+	}
+	if (const std::optional<project::NoteRowAddress> made = ports_->note_row_edits->create_row(*pitch)) {
+		s->select_row(selected->y, *made);
+	}
+}
+
 bool AutomationScene::remembers_note_editor() const {
 	const bind::AutomationFacts* f = facts();
 	if (f == nullptr || !context_.allows(Mode::Note) || f->selected(context_.owner)) {
@@ -114,7 +133,7 @@ Result AutomationScene::clip_sidebar(const UiEvent& event, const UiContext& ctx)
 		if (on && ports_->note_row_edits != nullptr) {
 			ports_->note_row_edits->mute_pad(row);
 		}
-		refresh();
+		follow_model();
 		return repainted();
 	}
 	if (learning) {
@@ -168,7 +187,7 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 		ports_->clip_commands->stop_quantize(*context_.clip);
 	}
 	ports_->note_holds->show_audition();
-	refresh();
+	follow_model();
 	return repainted();
 }
 
@@ -188,6 +207,13 @@ Result AutomationScene::enter_note_editor() {
 			        ports_->velocity_facts->scroll_to_selected_drum(*context_.clip, selected->y)) {
 				ports_->note_row_edits->scroll_rows(*context_.clip, *scroll);
 			}
+		}
+	}
+	// From the param editor its presses end and the step its presses or knobs opened closes, held or not.
+	if (mode() == Mode::Param) {
+		end_editor_presses();
+		if (ports_->automation_edits != nullptr) {
+			ports_->automation_edits->end_hold();
 		}
 	}
 	end_fold_presses();
@@ -434,23 +460,20 @@ Result AutomationScene::note_select_turn(int8_t offset, const UiContext& ctx) {
 	if (pressed == auditioning) {
 		return handled();
 	}
-	const std::optional<project::NoteParam> param = edits->probability_or_iterance(offset);
 	if (pressed) {
-		if (param) {
+		if (const std::optional<project::NoteParam> param = edits->probability_or_iterance(offset)) {
 			const auto targets = s->note_targets();
 			notes->change_notes(targets, {.param = *param, .offset = offset, .through_custom = false});
 		}
 	}
-	else if (const std::optional<services::SelectedRow> row = selected_row(); param && row) {
-		const project::RowParam row_param =
-		    *param == project::NoteParam::PROBABILITY ? project::RowParam::PROBABILITY : project::RowParam::ITERANCE;
-		notes->change_row(row->row, {.param = row_param, .offset = offset, .through_custom = false});
+	else if (const std::optional<services::SelectedRow> row = selected_row()) {
+		if (const std::optional<project::RowParam> param = edits->row_probability_or_iterance(offset)) {
+			notes->change_row(row->row, {.param = *param, .offset = offset, .through_custom = false});
+		}
 	}
+	// The popup comes and goes over the screen: a press's velocity stays drawn beneath it, as the view draws nothing
+	// when it is taken down.
 	probability_popup_until_ms_ = ctx.now_ms + kProbabilityPopupMs;
-	// The popup's removal draws the screen again, with the default velocity.
-	if (NoteEditor* editor = note_editor()) {
-		editor->shown.reset();
-	}
 	return repainted();
 }
 

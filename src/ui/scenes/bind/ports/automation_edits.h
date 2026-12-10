@@ -75,6 +75,8 @@ public:
 	///        the one whose popup is up, else probability for a turn down and iterance for a turn up; none for no turn
 	///        with neither up. The clip views' own choice, one body for both.
 	[[nodiscard]] virtual std::optional<project::NoteParam> probability_or_iterance(int32_t offset) const = 0;
+	/// @brief The row param the same turn edits over an auditioned row alone: the row's probability or iterance.
+	[[nodiscard]] virtual std::optional<project::RowParam> row_probability_or_iterance(int32_t offset) const = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

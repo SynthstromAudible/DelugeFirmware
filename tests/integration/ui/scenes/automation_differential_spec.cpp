@@ -715,6 +715,12 @@ const std::vector<Gesture>& gestures() {
 	     [](K) { return Steps{}.tap(ButtonId::Keyboard).idle(100).tap(ButtonId::Keyboard).idle(600); }},
 	    {"type_changed_away", 2, 17, bit(K::SYNTH),
 	     [](K k) { return editor(k).tap(ButtonId::Clip).tap(ButtonId::Midi).tap(ButtonId::Clip); }},
+	    // Another drum auditioned in the clip view while a kit row's param editor waits under it: the view, back, keeps
+	    // the param and the drum the clip view selected, as legacy resets only while it is the UI in use.
+	    {"drum_changed_away", 2, 17, bit(K::KIT),
+	     [](K k) {
+		     return editor(k).tap(ButtonId::Clip).pad(kAudition, note_row(k, 1)).tap(ButtonId::Clip).idle(600);
+	     }},
 	    {"kit_selection_sets_affect_entire", 3, 17, bit(K::KIT_AFFECT_ENTIRE),
 	     [](K k) { return editor(k).tap(ButtonId::Clip).tap(ButtonId::AffectEntire).tap(ButtonId::Clip); }},
 	    {"playback_begun", 16, 15, kNoteEditor,

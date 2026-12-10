@@ -422,12 +422,10 @@ public:
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		// A note pad held in the note editor (neither the overview nor a param's editor on screen): the view drew the
 		// press's velocity, and the device shows it until the view draws again. The frame's own render draws the screen
-		// afresh with the default velocity, so the screen as the view left it is read first and put back after. Under a
-		// popup the device's screen is the popup's, and the popup's removal draws the default velocity: no timer
-		// removes it here, so the frame's render stands for that.
+		// afresh with the default velocity, so the screen as the view left it is read first and put back after. A popup
+		// changes nothing: the view draws beneath it, and its removal draws nothing.
 		const bool press_drawn = getCurrentUI() == &automationView && !automationView.onAutomationOverview()
-		                         && !automationView.inAutomationEditor() && isUIModeActive(UI_MODE_NOTES_PRESSED)
-		                         && !display->hasPopup();
+		                         && !automationView.inAutomationEditor() && isUIModeActive(UI_MODE_NOTES_PRESSED);
 		const std::span<uint8_t> screen = deluge::hid::display::OLED::main.bytes();
 		std::vector<uint8_t> drawn;
 		if (press_drawn) {
@@ -436,10 +434,7 @@ public:
 		diff::Frame out = live_.frame(at_ms);
 		// A select turn's probability or iterance popup taken down half a second after the turn, as the view's graphics
 		// routine takes it down each frame; the frame read again at the same time.
-		if (getRootUI() == &automationView && automationView.probabilityChanged
-		    && AudioEngine::audioSampleTimer - automationView.timeSelectKnobLastReleased >= kSampleRate / 2) {
-			automationView.probabilityChanged = false;
-			display->cancelPopup();
+		if (getRootUI() == &automationView && automationView.cancelProbabilityPopupIfDue()) {
 			std::string popups = std::move(out.popups);
 			out = live_.frame(at_ms);
 			out.popups = popups + out.popups;
@@ -605,6 +600,42 @@ private:
 	}
 };
 
+/// @brief The host's `UiFacts` with the popups the scene side's own shell holds: on the device the scene runs on the
+///        runtime shell, whose stack the host's answer reads; here it runs beside it, so a popup it or a service raised
+///        is up in the side's popup shell until that shell's rule takes it down. A popup legacy's display holds counts
+///        too, as the guest's display shows it on the runtime shell.
+class SidePopupFacts final : public deluge::ui::scenes::bind::UiFacts {
+public:
+	void bind(const deluge::ui::scenes::bind::UiFacts* host, deluge::ui::shell::Shell* popups) {
+		host_ = host;
+		popups_ = popups;
+	}
+	[[nodiscard]] bool auditioning() const override { return host_ != nullptr && host_->auditioning(); }
+	[[nodiscard]] bool popup_showing() const override {
+		const bool own = popups_ != nullptr && std::ranges::any_of(popups_->stack().scenes(), [](const auto* scene) {
+			                 return scene->kind() == deluge::ui::shell::SceneKind::Popup
+			                        || scene->kind() == deluge::ui::shell::SceneKind::Notification;
+		                 });
+		return own || display->hasPopup();
+	}
+	[[nodiscard]] bool root_pad_held(uint8_t x, uint8_t y) const override {
+		return host_ != nullptr && host_->root_pad_held(x, y);
+	}
+	[[nodiscard]] deluge::ui::scenes::bind::PerformanceEditing performance_editing_mode() const override {
+		return host_ != nullptr ? host_->performance_editing_mode() : deluge::ui::scenes::bind::PerformanceEditing{};
+	}
+	[[nodiscard]] int32_t battery_millivolts() const override {
+		return host_ != nullptr ? host_->battery_millivolts() : 0;
+	}
+	[[nodiscard]] std::string_view firmware_version() const override {
+		return host_ != nullptr ? host_->firmware_version() : std::string_view{};
+	}
+
+private:
+	const deluge::ui::scenes::bind::UiFacts* host_ = nullptr;
+	deluge::ui::shell::Shell* popups_ = nullptr;
+};
+
 /// @brief `AutomationScene` as the root of a shell over fake surfaces, fed through a real input lowering on the case's
 ///        song, the events the scene leaves handed to the real services in the router's order (the mod knobs, the
 ///        global controls, MIDI learn), and its popups recorded by the legacy side's capture, the one in force.
@@ -621,6 +652,8 @@ public:
 		ports_ = deluge::gui::shell_host::host_ports();
 		ports_.root_views = &asked_;
 		ports_.automation_leaves = &asked_;
+		popup_facts_.bind(ports_.ui, &popup_shell_);
+		ports_.ui = &popup_facts_;
 		scene().set_ports(&ports_);
 	}
 	~SceneSide() override {
@@ -703,6 +736,8 @@ public:
 		services_->installer()(shell_);
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
+		popup_shell_.stack().remove(deluge::ui::shell::SceneKind::Popup);
+		popup_shell_.stack().remove(deluge::ui::shell::SceneKind::Notification);
 		epoch_ms_ += ne::kGapBetweenCasesMs;
 		reset_arranger_scene();
 		// The clipboards, empty as at boot, as legacy's side empties them: a case pastes only what it copied.
@@ -824,15 +859,21 @@ public:
 	[[nodiscard]] diff::Frame frame(uint32_t case_ms) override {
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
-		deluge::base::notify::Notice n;
-		while (deluge::base::notify::notices().pop(n)) {}
+		// The notices raised since the last frame go to the side's popup shell, whose rule then takes down the popups
+		// that are due.
+		popup_shell_.notices().drain(deluge::base::notify::notices(), at_ms);
+		popup_shell_.notices().tick(at_ms, 0);
 		legacy_timers();
 		if (over_view()) {
 			settle_guest();
 		}
 		follow_root();
-		shell_.boot();
-		shell_.tick(at_ms);
+		// Another root standing, the scene is not on the device's screen: it neither ticks nor draws.
+		const bool scene_shown = getRootUI() == &automationView;
+		if (scene_shown) {
+			shell_.boot();
+			shell_.tick(at_ms);
+		}
 		// A knob's value popup is taken down before the frame is read: legacy draws it on its own popup layer, which
 		// neither its frame nor its popup capture holds.
 		bool took = false;
@@ -841,7 +882,7 @@ public:
 			shell_.stack().pop(deluge::ui::scenes::overlay::kParamPopupSceneKind);
 			took = true;
 		}
-		if (took) {
+		if (took && scene_shown) {
 			shell_.boot();
 			shell_.tick(at_ms);
 		}
@@ -868,7 +909,9 @@ public:
 		}
 		const auto& s = scene();
 		const bool root = getRootUI() == &automationView;
-		const char mode = !root                                                     ? '-'
+		// Off the root, '-'; off it with no request from the scene, '!', which no frame left out matches.
+		const char mode = !root && unasked_exit_                                    ? '!'
+		                  : !root                                                   ? '-'
 		                  : s.mode() == deluge::ui::scenes::automation::Mode::Note  ? 'n'
 		                  : s.mode() == deluge::ui::scenes::automation::Mode::Param ? 'p'
 		                                                                            : 'o';
@@ -1046,10 +1089,29 @@ private:
 	}
 
 	/// @brief The scene, then each service in the router's order until one handles @p e.
+	/// @brief The popups @p r raises put up in the side's popup shell by the rule the shell applies to the router's.
+	void hold_popups(const deluge::ui::shell::Result& r, uint32_t at_ms) {
+		for (const deluge::ui::shell::Action& a : r.actions) {
+			if (a.kind != deluge::ui::shell::Action::Kind::Popup || a.popup_string == 0) {
+				continue;
+			}
+			const bool popup_up = std::ranges::any_of(popup_shell_.stack().scenes(), [](const auto* scene) {
+				return scene->kind() == deluge::ui::shell::SceneKind::Popup;
+			});
+			if (!a.popup_if_free || !popup_up) {
+				deluge::ui::shell::TextScratch scratch;
+				const std::string_view text =
+				    deluge::ui::scenes::deluge_profile().text_or_digits(a.popup_string, scratch);
+				popup_shell_.notices().show_popup(text, a.popup_type, at_ms);
+			}
+		}
+	}
+
 	void route(const deluge::ui::shell::UiEvent& e, uint32_t at_ms) {
 		const deluge::ui::shell::UiContext ctx = ui_context(at_ms);
 		const deluge::ui::shell::Result r = scene().handle(e, ctx);
 		popups_.take(r);
+		hold_popups(r, at_ms);
 		if (r.handled) {
 			return;
 		}
@@ -1058,6 +1120,7 @@ private:
 		                                            static_cast<deluge::ui::shell::Service*>(&*services_->learn)}) {
 			const deluge::ui::shell::Result sr = service->handle(e, ctx);
 			popups_.take(sr);
+			hold_popups(sr, at_ms);
 			if (sr.handled) {
 				return;
 			}
@@ -1075,6 +1138,12 @@ private:
 	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
 	::uitest::FakeSurfaceSet fake_;
 	deluge::ui::shell::Shell shell_;
+	/// The popups the scene and the services raise, held and taken down by the shell's own rule; never drawn.
+	::uitest::FakeSurfaceSet popup_fake_{deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()};
+	deluge::ui::shell::Shell popup_shell_{
+	    popup_fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
+	    deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}};
+	SidePopupFacts popup_facts_;
 	std::unique_ptr<deluge::ui::shell::InputLowering> lowering_;
 	std::optional<deluge::ui::scenes::spec::RealServices> services_;
 	uint32_t epoch_ms_ = 0;

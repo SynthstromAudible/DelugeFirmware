@@ -210,6 +210,13 @@ struct RecordingAutomationEdits final : bind::AutomationEdits {
 		}
 		return offset < 0 ? project::NoteParam::PROBABILITY : project::NoteParam::ITERANCE;
 	}
+	/// The same choice for an auditioned row.
+	[[nodiscard]] std::optional<project::RowParam> row_probability_or_iterance(int32_t offset) const override {
+		if (offset == 0) {
+			return std::nullopt;
+		}
+		return offset < 0 ? project::RowParam::PROBABILITY : project::RowParam::ITERANCE;
+	}
 
 private:
 	[[nodiscard]] static std::string text(const project::ParamAddress& address) {

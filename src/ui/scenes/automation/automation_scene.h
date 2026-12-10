@@ -150,6 +150,12 @@ private:
 	/// @brief The context and the editor again from the model: the arrangement's owner or the current clip's as its
 	///        selection names it now, and the param editor on the owner's selected param while it has one.
 	void refresh();
+	/// @brief What the scene's own input does on a model change, then `refresh`: another drum of the kit clip under
+	///        the row's param editor goes back to the overview. Event paths only; a frame drawn calls `refresh`.
+	void follow_model();
+	/// @brief The note editor's selected pitch given its row when it has none, as every pad of main's note editor,
+	///        pressed or let go and in any column, makes it before it reads the row. A kit's and the fold's never.
+	void make_selected_row();
 	/// @brief The lane the param editor shows; none off the param editor.
 	[[nodiscard]] std::optional<project::ParamAddress> lane_address() const;
 	/// @brief The shortcut blink starts again on the next frame.

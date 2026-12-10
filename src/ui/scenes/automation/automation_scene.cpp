@@ -169,16 +169,6 @@ void AutomationScene::refresh() {
 	context_.owner = f->owner_of(context_.clip, arrangement);
 	context_.kind = context_of(context_.owner, arrangement);
 	sync_timeline();
-	// Another drum of the same kit clip selected under its row's param editor (an audition on another row): back to
-	// the overview, the clip's selection cleared.
-	const bool kit_row = context_.owner.source == ParamSource::KitRow;
-	const bool another = kit_row && seen_drum_ && seen_drum_->clip_id == context_.owner.clip_id
-	                     && seen_drum_->owner != context_.owner.owner;
-	seen_drum_ = kit_row ? std::optional{context_.owner} : std::nullopt;
-	if (another && mode() == Mode::Param) {
-		to_overview();
-		return;
-	}
 	// A selected param is the param editor's lane, whatever selected it.
 	if (const std::optional<project::ParamTarget> target = f->selected(context_.owner)) {
 		const project::ParamAddress address =
@@ -206,8 +196,8 @@ void AutomationScene::refresh() {
 		restart_blink();
 	}
 	// A melodic clip's note editor edits the row its selected pad row shows: a scroll made under it (an undo putting
-	// the clip's scroll back) moves it to the row now there, as `main` reads the row from the pad row. A kit's follows
-	// its selected drum instead.
+	// the clip's scroll back) moves it to the row now there, as `main` reads the row from the pad row each time. A
+	// kit's follows its selected drum instead.
 	if (services::NoteEditSession* s = edit_session(); s != nullptr && mode() == Mode::Note && context_.clip
 	                                                   && !kit_source(context_.owner.source)
 	                                                   && ports_->velocity_facts != nullptr) {
@@ -222,6 +212,27 @@ void AutomationScene::refresh() {
 		s->take(mode() == Mode::Note ? services::NoteSurface::AUTOMATION_NOTES
 		                             : services::NoteSurface::AUTOMATION_PARAMS);
 	}
+}
+
+void AutomationScene::follow_model() {
+	// Another drum of the same kit clip selected under its row's param editor (an audition on another row): back to
+	// the overview, the clip's selection cleared. Only the scene's own input does it, as legacy resets only while the
+	// view is the UI in use: a frame drawn never writes the model.
+	if (const bind::AutomationFacts* f = facts(); f != nullptr) {
+		const bool arrangement = context_.kind == ContextKind::Arrangement;
+		const bind::LaneOwner owner = f->owner_of(context_.clip, arrangement);
+		const bool kit_row = owner.source == ParamSource::KitRow;
+		const bool another =
+		    kit_row && seen_drum_ && seen_drum_->clip_id == owner.clip_id && seen_drum_->owner != owner.owner;
+		seen_drum_ = kit_row ? std::optional{owner} : std::nullopt;
+		if (another && mode() == Mode::Param) {
+			context_.owner = owner;
+			context_.kind = context_of(owner, arrangement);
+			to_overview();
+			return;
+		}
+	}
+	refresh();
 }
 
 std::optional<project::ParamAddress> AutomationScene::lane_address() const {
@@ -408,7 +419,7 @@ bool AutomationScene::frame_driven() const {
 }
 
 Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
-	refresh();
+	follow_model();
 	switch (event.kind) {
 	case UiEvent::Kind::Pad:
 		return pad(event, ctx);
@@ -424,6 +435,7 @@ Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
 
 Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 	const bool on = event.velocity != 0;
+	make_selected_row();
 	if (event.x >= kMainColumns) {
 		switch (context_.caps().sidebar) {
 		case SidebarKind::AudioClip:
@@ -622,11 +634,7 @@ Result AutomationScene::turn(const UiEvent& event, const UiContext& ctx) {
 		return mode() == Mode::Param ? editor_horizontal(event.delta, ctx) : Result::unhandled();
 	case EncoderRole::GoldLower:
 	case EncoderRole::GoldUpper:
-		// The gold knobs are the param editor's; the overview and the note editor leave them to the knobs. Their
-		// popup's removal draws the note editor's screen again, with the default velocity.
-		if (NoteEditor* editor = note_editor()) {
-			editor->shown.reset();
-		}
+		// The gold knobs are the param editor's; the overview and the note editor leave them to the knobs.
 		return mode() == Mode::Param ? editor_knob(event.encoder, event.delta, ctx) : Result::unhandled();
 	case EncoderRole::Vertical:
 		return vertical(event.delta, ctx);
@@ -707,7 +715,7 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 		// The rows scroll unless a press has taken the turn, or a note is held in the note editor.
 		ports_->note_row_edits->scroll_rows(clip, offset);
 	}
-	refresh();
+	follow_model();
 	return repainted();
 }
 

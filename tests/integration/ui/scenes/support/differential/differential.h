@@ -115,7 +115,8 @@ struct Mask {
 	std::string_view oled_when{};
 	/// Non-empty: the masked pads are left out only in the frames whose legacy model contains this text.
 	std::string_view pads_when{};
-	/// Non-empty: the frames whose legacy model contains this text are left out whole.
+	/// Non-empty: the frames whose models, both sides', contain this text are left out whole; one side's alone is
+	/// compared.
 	std::string_view skip_when{};
 	uint16_t model_d_row = 0;  ///< non-zero: the model digest is left out, for this D-row
 	uint16_t popups_d_row = 0; ///< non-zero: the popups are left out, for this D-row
@@ -219,7 +220,8 @@ struct Divergence {
 /// @brief The first field in which @p legacy and @p scene differ, under @p mask.
 /// @return "oled", "pads", "model" or "popups"; empty when they agree.
 [[nodiscard]] inline std::string_view first_difference(const Frame& legacy, const Frame& scene, const Mask& mask) {
-	if (!mask.skip_when.empty() && legacy.model.find(mask.skip_when) != std::string::npos) {
+	if (!mask.skip_when.empty() && legacy.model.find(mask.skip_when) != std::string::npos
+	    && scene.model.find(mask.skip_when) != std::string::npos) {
 		return {};
 	}
 	const bool oled_masked =

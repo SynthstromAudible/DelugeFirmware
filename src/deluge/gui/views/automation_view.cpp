@@ -516,13 +516,19 @@ void AutomationView::graphicsRoutine() {
 			views::clip_graphics_routine();
 		}
 	}
+	(void)cancelProbabilityPopupIfDue();
+}
+
+bool AutomationView::cancelProbabilityPopupIfDue() {
 	// if we changed probability, then a pop-up may be currently stuck on display
 	// if more than half a second has past since last knob turn, cancel the pop-up
 	if (probabilityChanged
 	    && ((uint32_t)(AudioEngine::audioSampleTimer - timeSelectKnobLastReleased) >= (kSampleRate / 2))) {
 		display->cancelPopup();
 		probabilityChanged = false;
+		return true;
 	}
+	return false;
 }
 
 // used to return whether Automation View is in the AUTOMATION_ARRANGER_VIEW UI Type, AUTOMATION_INSTRUMENT_CLIP_VIEW or

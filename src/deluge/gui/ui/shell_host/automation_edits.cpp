@@ -389,6 +389,10 @@ public:
 		return probability_or_iterance_turn(offset);
 	}
 
+	[[nodiscard]] std::optional<project::RowParam> row_probability_or_iterance(int32_t offset) const override {
+		return probability_or_iterance_row_turn(offset);
+	}
+
 	/// The clipboard emptied.
 	void forget_copied() {
 		if (copied_.nodes != nullptr) {

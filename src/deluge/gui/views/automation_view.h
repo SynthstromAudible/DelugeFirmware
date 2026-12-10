@@ -178,9 +178,10 @@ public:
 	int32_t getEffectiveLength(ModelStackWithTimelineCounter* modelStack);
 	uint32_t getMIDICCForAutomation(int32_t x, int32_t y) const;
 	bool onArrangerView;
-	// public so the automation rig's legacy side takes a select turn's popup down as the graphics routine does
-	bool probabilityChanged;
-	uint32_t timeSelectKnobLastReleased;
+	/// @brief A select turn's probability or iterance popup taken down once half a second has passed since the turn,
+	///        as each frame of the graphics routine does.
+	/// @return Whether it took the popup down.
+	bool cancelProbabilityPopupIfDue();
 
 	// public so uiTimerManager and editor layouts can access it
 	void blinkInterpolationShortcut();
@@ -292,6 +293,8 @@ private:
 	uint32_t midiCCShortcutsForAutomation[kDisplayWidth][kDisplayHeight]{};
 	bool midiCCShortcutsLoaded;
 
+	bool probabilityChanged;
+	uint32_t timeSelectKnobLastReleased;
 	/// The audio clip cursor's column as last sent, and whether the next frame sends it whatever it is.
 	int32_t audioClipLastTickSquare{};
 	bool audioClipMustRedrawTickSquares{};
