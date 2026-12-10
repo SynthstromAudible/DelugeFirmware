@@ -11,6 +11,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/song/song.h"
@@ -55,16 +56,16 @@ std::optional<deluge::project::ParamAddress> backedOwnerOf(::Song& song, const d
 }
 } // namespace
 
-std::optional<deluge::project::ParamAddress> ownerAddressFor(const ModelStackWithThreeMainThings& modelStack) {
-	if (modelStack.song == nullptr) {
+std::optional<deluge::project::ParamAddress> ownerAddressFor(const deluge::bridge::LaneTarget& lane) {
+	if (lane.song == nullptr) {
 		return std::nullopt;
 	}
-	TimelineCounter* tc = modelStack.getTimelineCounterAllowNull();
+	TimelineCounter* tc = lane.timeline;
 	if (tc == nullptr) {
 		// The render plays no backed-up params, and must not walk the output lists the interaction tier edits.
-		return deluge::memory::onRenderTier() ? std::nullopt : backedOwnerOf(*modelStack.song, modelStack.owner);
+		return deluge::memory::onRenderTier() ? std::nullopt : backedOwnerOf(*lane.song, lane.owner);
 	}
-	if (tc == static_cast<TimelineCounter*>(modelStack.song)) {
+	if (tc == static_cast<TimelineCounter*>(lane.song)) {
 		return deluge::project::ParamAddress{.owner = deluge::project::OwnerId::song()};
 	}
 	// Song and Clip are the only TimelineCounters, so a non-song tc is a Clip. A set noteRow is a kit row's drum
@@ -77,11 +78,11 @@ std::optional<deluge::project::ParamAddress> ownerAddressFor(const ModelStackWit
 	if (!clipId) {
 		return std::nullopt;
 	}
-	if (NoteRow* noteRow = modelStack.getNoteRowAllowNull()) {
+	if (NoteRow* noteRow = lane.note_row) {
 		if (noteRow->drum == nullptr) {
 			// A melodic clip's note row: its MPE lanes, named by the clip and the row's note.
 			return deluge::project::ParamAddress{.owner =
-			                                         deluge::project::OwnerId::note_row(*clipId, modelStack.noteRowId)};
+			                                         deluge::project::OwnerId::note_row(*clipId, lane.note_row_id)};
 		}
 		const std::optional<uint32_t> drumId = noteRow->drum->id();
 		return drumId ? std::optional{deluge::project::ParamAddress{.owner = deluge::project::OwnerId::drum(*drumId),
@@ -105,11 +106,19 @@ std::optional<deluge::project::ParamAddress> ownerAddressFor(const ModelStackWit
 	return std::nullopt;
 }
 
+std::optional<deluge::project::ParamAddress> ownerAddressFor(const ModelStackWithThreeMainThings& modelStack) {
+	return ownerAddressFor(deluge::bridge::LaneTarget{.song = modelStack.song,
+	                                                  .timeline = modelStack.getTimelineCounterAllowNull(),
+	                                                  .note_row_id = modelStack.noteRowId,
+	                                                  .note_row = modelStack.getNoteRowAllowNull(),
+	                                                  .owner = modelStack.owner});
+}
+
 // The owner classification of ModelStackWithAutoParam::doc(), so an Edit or an undo record can name the lane by a
 // stable ParamAddress. The `kind` carried into the address is the ModelStack's threaded param Kind; an ALPHA
 // safety-net assert checks it matches the collection's own getParamKind().
-std::optional<deluge::project::ParamAddress> addressFor(const ModelStackWithAutoParam& modelStack) {
-	const std::optional<deluge::project::ParamAddress> owner = ownerAddressFor(modelStack);
+std::optional<deluge::project::ParamAddress> addressFor(const deluge::bridge::LaneTarget& lane) {
+	const std::optional<deluge::project::ParamAddress> owner = ownerAddressFor(lane);
 	if (!owner) {
 		return std::nullopt;
 	}
@@ -117,11 +126,15 @@ std::optional<deluge::project::ParamAddress> addressFor(const ModelStackWithAuto
 	// Safety net for the threaded `kind`: every ModelStack builder that sets paramCollection must set kind to
 	// match. A mismatch means a builder (or the oracle stub) missed it — catch it loudly before it mis-resolves a
 	// ParamAddress against the wrong tree entry.
-	if (modelStack.kind != modelStack.paramCollection->getParamKind()) {
+	if (lane.collection != nullptr && lane.kind != lane.collection->getParamKind()) {
 		FREEZE_WITH_ERROR("DkND");
 	}
 #endif
-	return deluge::bridge::addressOf(owner->owner, modelStack.kind, modelStack.paramId, owner->clip_id);
+	return deluge::bridge::addressOf(owner->owner, lane.kind, lane.param_id, owner->clip_id);
+}
+
+std::optional<deluge::project::ParamAddress> addressFor(const ModelStackWithAutoParam& modelStack) {
+	return addressFor(deluge::bridge::target_of(modelStack, std::nullopt));
 }
 
 namespace {
@@ -158,19 +171,19 @@ deluge::project::DocParamManager* existingManagerForAddress(deluge::project::Son
 }
 } // namespace
 
-deluge::project::DocAutoParam* relocateAndResolve(const ModelStackWithAutoParam& modelStack) {
-	if (modelStack.song == nullptr) {
+deluge::project::DocAutoParam* relocateAndResolve(const deluge::bridge::LaneTarget& lane) {
+	if (lane.song == nullptr) {
 		return nullptr;
 	}
-	TimelineCounter* tc = modelStack.getTimelineCounterAllowNull();
+	TimelineCounter* tc = lane.timeline;
 	// A runtime owner is always a Clip (or its NoteRow's drum). The song-global tier is bound at load and never
 	// reaches here; a null tc has no owner to relocate.
-	if (tc == nullptr || tc == static_cast<TimelineCounter*>(modelStack.song)) {
+	if (tc == nullptr || tc == static_cast<TimelineCounter*>(lane.song)) {
 		return nullptr;
 	}
-	deluge::project::Song& proj = modelStack.song->project;
+	deluge::project::Song& proj = lane.song->project;
 	Clip* clip = static_cast<Clip*>(tc);
-	NoteRow* noteRow = modelStack.getNoteRowAllowNull();
+	NoteRow* noteRow = lane.note_row;
 
 	// Every owner has its id from when a song adopted it (Song::adoptOutput, Song::adoptDrum); one without is not this
 	// song's to address.
@@ -186,7 +199,7 @@ deluge::project::DocAutoParam* relocateAndResolve(const ModelStackWithAutoParam&
 		return nullptr;
 	}
 
-	std::optional<deluge::project::ParamAddress> address = addressFor(modelStack);
+	std::optional<deluge::project::ParamAddress> address = addressFor(lane);
 	if (!address.has_value() || address->owner.kind == deluge::project::OwnerId::Kind::NOTE_ROW) {
 		return nullptr; // no tree slot: a melodic note row's lanes stay in its own expression set
 	}
@@ -200,7 +213,7 @@ deluge::project::DocAutoParam* relocateAndResolve(const ModelStackWithAutoParam&
 	// store. The section holds only what the render resolves through: the store map's insert, then the move or
 	// assignment into the slot and the rebind, so it sees the owner wholly before or wholly after. The render itself
 	// never relocates (ModelStackWithAutoParam::doc()).
-	ParamCollection* pc = modelStack.paramCollection;
+	ParamCollection* pc = lane.collection;
 #if ALPHA_OR_BETA_VERSION
 	// Every clip's manager is bound to its tree key when it is made (bridge::bind_to_tree); a clip's collection found
 	// unbound here is one a make path missed. An expression set is made on demand (MPE input, with no owner in hand)
@@ -209,7 +222,7 @@ deluge::project::DocAutoParam* relocateAndResolve(const ModelStackWithAutoParam&
 		FREEZE_WITH_ERROR("PBND");
 	}
 #endif
-	const bool isCable = deluge::bridge::isCableCollection(modelStack.paramCollection);
+	const bool isCable = deluge::bridge::isCableCollection(lane.collection);
 	const bool isMidi = !isCable && address->space == deluge::project::ParamSpace::MIDI_CC;
 	auto* midi = isMidi ? static_cast<MIDIParamCollection*>(pc) : nullptr;
 	auto* set = (!isCable && !isMidi) ? static_cast<ParamSet*>(pc) : nullptr;
@@ -250,6 +263,10 @@ deluge::project::DocAutoParam* relocateAndResolve(const ModelStackWithAutoParam&
 		}
 	}
 	return proj.resolveParam(*address);
+}
+
+deluge::project::DocAutoParam* relocateAndResolve(const ModelStackWithAutoParam& modelStack) {
+	return relocateAndResolve(deluge::bridge::target_of(modelStack, std::nullopt));
 }
 
 } // namespace deluge::edits

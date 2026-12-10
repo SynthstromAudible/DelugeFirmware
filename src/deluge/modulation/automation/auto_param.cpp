@@ -108,41 +108,63 @@ deluge::project::DocAutoParam* sameAsRender([[maybe_unused]] ParamCollection& co
 // below serves only an unaddressable owner, whose nodes live in the engine collection's own store; it returns the same
 // store the address would. The render resolves through the collection alone (`findDocParamForKey()`), which is the same
 // storage an address resolves to.
-deluge::project::DocAutoParam* ModelStackWithAutoParam::doc() const {
-	// The render reads a lane where its collection keeps it: the tree's block once the owner is relocated, the
-	// collection's own store before that (and always, for an MPE note row's lanes). It builds no address and reads no
-	// tree map. Only the interaction tier relocates or changes that storage, each change in a section, so a lookup here
-	// never sees one half made. A lane nothing holds yet reads as unautomated, and nothing writes it. A playhead move
-	// on the interaction tier reads lanes the same way: it holds the render off, and must not relocate or allocate.
-	if (deluge::memory::onRenderTier() || deluge::playback::MoveEffects::collecting()) {
-		deluge::modulation::noteRenderModelRead();
-		if (deluge::project::DocAutoParam* own = paramCollection->findDocParamForKey(paramId)) {
-			return own;
-		}
+namespace {
+/// @brief The lane the render reads for param @p paramId of @p collection: where the collection keeps it, or the unheld
+/// lane. It builds no address and reads no tree map.
+deluge::project::DocAutoParam* renderLane(ParamCollection& collection, int32_t paramId) {
+	deluge::modulation::noteRenderModelRead();
+	if (deluge::project::DocAutoParam* own = collection.findDocParamForKey(paramId)) {
+		return own;
+	}
 #if ALPHA_OR_BETA_VERSION
-		// A write here would reach every lane nothing holds: counted, and undone.
-		if (!g_unheldLane.nodes.empty() || g_unheldLane.current_value != 0) {
-			deluge::modulation::unheldLaneWrites++;
-			g_unheldLane.nodes.clear();
-			deluge::project::set_base(g_unheldLane, 0);
-		}
+	// A write here would reach every lane nothing holds: counted, and undone.
+	if (!g_unheldLane.nodes.empty() || g_unheldLane.current_value != 0) {
+		deluge::modulation::unheldLaneWrites++;
+		g_unheldLane.nodes.clear();
+		deluge::project::set_base(g_unheldLane, 0);
+	}
 #endif
-		return &g_unheldLane;
+	return &g_unheldLane;
+}
+
+/// @brief Whether a lane read takes the render's path: on the render, or in a playhead move on the interaction tier,
+/// which holds the render off and must not relocate or allocate.
+bool readsAsRender() {
+	return deluge::memory::onRenderTier() || deluge::playback::MoveEffects::collecting();
+}
+} // namespace
+
+deluge::project::DocAutoParam* ModelStackWithAutoParam::doc() const {
+	if (readsAsRender()) {
+		return renderLane(*paramCollection, paramId);
+	}
+	return deluge::bridge::doc_of(deluge::bridge::target_of(*this, std::nullopt));
+}
+
+// bridge::doc_of lives with the store's tier rule and the unheld lane it shares with doc().
+deluge::project::DocAutoParam* deluge::bridge::doc_of(const LaneTarget& lane) {
+	// The render reads a lane where its collection keeps it: the tree's block once the owner is relocated, the
+	// collection's own store before that (and always, for an MPE note row's lanes). Only the interaction tier
+	// relocates or changes that storage, each change in a section, so a lookup there never sees one half made. A lane
+	// nothing holds yet reads as unautomated, and nothing writes it.
+	ParamCollection& collection = *lane.collection;
+	if (readsAsRender()) {
+		return renderLane(collection, lane.param_id);
 	}
 	// Every interaction-tier access to a lane may be a write: its collection republishes at the next publish point if
 	// the lane changed.
-	deluge::modulation::markLanesChanged(*paramCollection);
-	if (std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*this)) {
-		if (deluge::project::DocAutoParam* resolved = song->project.resolveParam(*address)) {
-			return sameAsRender(*paramCollection, paramId, resolved);
+	deluge::modulation::markLanesChanged(collection);
+	if (std::optional<deluge::project::ParamAddress> address = address_of(lane)) {
+		if (deluge::project::DocAutoParam* resolved = lane.song->project.resolveParam(*address)) {
+			return sameAsRender(collection, lane.param_id, resolved);
 		}
 	}
 	// The owner's store isn't in the project tree yet (an owner made after load, whose collection is touched for the
 	// first time): relocate it there, as load does, so it id-resolves like a saved owner. After this, every real owner
-	// resolves through the project tree; the paramCollection fallback below is dead for them, surviving only as a
+	// resolves through the project tree; the collection fallback below is dead for them, surviving only as a
 	// non-bricking net for genuinely unclassifiable owners (e.g. non-Sound drums).
-	if (deluge::project::DocAutoParam* relocated = deluge::edits::relocateAndResolve(*this)) {
-		return sameAsRender(*paramCollection, paramId, relocated);
+	if (deluge::project::DocAutoParam* relocated = deluge::edits::relocateAndResolve(lane)) {
+		return sameAsRender(collection, lane.param_id, relocated);
 	}
 #if ALPHA_OR_BETA_VERSION
 	// Lazy relocation id-addresses every real owner, so this fallback is expected to be dead. Tally each hit
@@ -152,12 +174,12 @@ deluge::project::DocAutoParam* ModelStackWithAutoParam::doc() const {
 	// Count as a real fallback only when the collection is on engine-inline storage. A tree-bound MIDI/cable
 	// collection reaching docParamForId is legitimate lazy create-on-demand into the bound tree vector (a cc/cable
 	// not yet mirrored), not an engine fallback, so it does not count against the totality gate.
-	if (!paramCollection->domStoreIsExternal() && deluge::edits::docFallbackHits++ == 0) {
+	if (!collection.domStoreIsExternal() && deluge::edits::docFallbackHits++ == 0) {
 		D_PRINTLN("doc() engine fallback hit (kind=%d) — an owner is not id-addressed",
-		          static_cast<int32_t>(paramCollection->getParamKind()));
+		          static_cast<int32_t>(collection.getParamKind()));
 	}
 #endif
-	return paramCollection->docParamForId(paramId);
+	return collection.docParamForId(lane.param_id);
 }
 
 deluge::project::LaneView ModelStackWithAutoParam::laneView() const {

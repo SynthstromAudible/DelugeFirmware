@@ -76,6 +76,10 @@ struct LaneTarget {
 	::AutoParam* auto_param{nullptr};
 };
 
+/// @brief [host] How many engine stacks have been built from a LaneTarget (owner_stack_of, which stack_of builds
+/// through): a test reads it before and after a call to see that the call built none.
+[[nodiscard]] uint32_t targetStackBuilds();
+
 /// @brief The engine stack of @p target's owner (no collection or param), built in @p memory.
 /// @param target The lane.
 /// @param memory MODEL_STACK_MAX_SIZE bytes, aligned as ModelStackWithAutoParam, which the stack lives in.
@@ -98,6 +102,7 @@ struct LaneTarget {
 /// @brief The store @p target's lane reads, by the engine stack's tier rule: where its collection keeps it on the
 ///        render tier or inside a playhead move, the model's own on the interaction tier (which may move the owner's
 ///        lanes into the tree).
+///        Builds no stack and reads no manager: ModelStackWithAutoParam::doc() forwards here.
 /// @param target The lane.
 /// @return The store, or null for a lane nothing holds.
 [[nodiscard]] project::DocAutoParam* doc_of(const LaneTarget& target);
@@ -119,7 +124,8 @@ struct LaneTiming {
 	bool reversed{false};
 };
 
-/// @brief [interaction] The address @p lane's engine stack names (edits::addressFor, with its alpha checks).
+/// @brief [interaction] @p lane's address: its own when it carries one, else the one its song, timeline, row, owner,
+/// kind and param id name (edits::addressFor(lane), with its alpha checks). Builds no stack and reads no manager.
 [[nodiscard]] std::optional<project::ParamAddress> address_of(const LaneTarget& lane);
 
 /// @brief [interaction] The playback facts of @p lane's clip and note row; a lane with no timeline has none.

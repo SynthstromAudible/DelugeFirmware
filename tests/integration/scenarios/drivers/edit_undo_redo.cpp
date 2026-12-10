@@ -554,6 +554,128 @@ void laneAgreementTarget(Song* song) {
 	check(mismatches == 0, "the collection's lane is the one its address resolves to");
 }
 
+// laneAddressWithoutStack: a lane's address and store come from its LaneTarget's own fields, with no ModelStack built
+// (bridge::targetStackBuilds stays put across address_of and doc_of): the address is the one the stack walk gives, for
+// the song's lanes, every synth, kit and audio clip's unpatched and patched lanes, every kit row's sound drum's, every
+// MIDI clip's CCs, every expression set's lanes, every sound's existing cables and every owner's clipless lanes
+// (P5-4a2c3b1).
+void laneAddressWithoutStackTarget(Song* song) {
+	std::fprintf(io.out, "# target lane-address-without-stack\n");
+	std::array<int32_t, 7> counts{};
+	enum Category : uint8_t { kSong, kClip, kRow, kCc, kExpression, kCable, kClipless };
+	int32_t mismatches = 0;
+	int32_t builds = 0;
+	const auto agree = [&](ModelStackWithAutoParam* stack, Category category) {
+		if (stack == nullptr || stack->autoParam == nullptr) {
+			return;
+		}
+		const std::optional<deluge::project::ParamAddress> walked = deluge::edits::addressFor(*stack);
+		const deluge::bridge::LaneTarget lane = deluge::bridge::target_of(*stack, std::nullopt);
+		const uint32_t before = deluge::bridge::targetStackBuilds();
+		const std::optional<deluge::project::ParamAddress> address = deluge::bridge::address_of(lane);
+		const deluge::project::DocAutoParam* doc = deluge::bridge::doc_of(lane);
+		builds += static_cast<int32_t>(deluge::bridge::targetStackBuilds() - before);
+		mismatches += address != walked || doc == nullptr ? 1 : 0;
+		counts[category]++;
+	};
+	const auto walk = [&](ModelStackWithThreeMainThings* owner, ParamManager& manager, Category category) {
+		if (!manager.containsAnyMainParamCollections()) {
+			// Only an expression set (a melodic row's MPE lanes)
+			if (manager.getExpressionParamSet() != nullptr) {
+				for (int32_t e = 0; e < kNumExpressionDimensions; e++) {
+					agree(owner->getExpressionAutoParamFromID(e), kExpression);
+				}
+			}
+			return;
+		}
+		const auto holds = [&](int32_t slot, params::Kind kind) {
+			ParamCollection* collection = manager.summaries[slot].paramCollection;
+			return collection != nullptr && collection->getParamKind() == kind;
+		};
+		if (holds(0, params::Kind::UnpatchedSound) || holds(0, params::Kind::UnpatchedGlobal)) {
+			for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
+				agree(owner->getUnpatchedAutoParamFromId(p), category);
+			}
+		}
+		if (holds(1, params::Kind::Patched)) {
+			for (int32_t p = 0; p < params::kNumParams; p++) {
+				agree(owner->getPatchedAutoParamFromId(p), category);
+			}
+			if (PatchCableSet* cables = manager.getPatchCableSetAllowJibberish();
+			    cables != nullptr && manager.getPatchCableSetSummary()->paramCollection != nullptr) {
+				for (int32_t c = 0; c < cables->numPatchCables; c++) {
+					const PatchCable& cable = cables->patchCables[c];
+					agree(cables->getAutoParamFromId(
+					          owner->addParamCollectionAndId(cables, manager.getPatchCableSetSummary(),
+					                                         PatchCableSet::getParamId(cable.destination, cable.from)),
+					          false),
+					      kCable);
+				}
+			}
+		}
+		if (manager.getExpressionParamSet() != nullptr) {
+			for (int32_t e = 0; e < kNumExpressionDimensions; e++) {
+				agree(owner->getExpressionAutoParamFromID(e), kExpression);
+			}
+		}
+		if (holds(0, params::Kind::Midi)) {
+			MIDIParamCollection* ccs = manager.getMIDIParamCollection();
+			for (int32_t cc = 0; cc < kNumRealCCNumbers; cc++) {
+				agree(ccs->getAutoParamFromId(
+				          owner->addParamCollectionAndId(ccs, manager.getMIDIParamCollectionSummary(), cc), false),
+				      kCc);
+			}
+		}
+	};
+	{
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
+		walk(song->setupModelStackWithSongAsTimelineCounter(memory), song->paramManager, kSong);
+	}
+	for (Clip* clip : AllClips::everywhere(song)) {
+		if (clip->output == nullptr || !clip->paramManager.containsAnyMainParamCollections()) {
+			continue;
+		}
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
+		walk(setupModelStackWithThreeMainThingsButNoNoteRow(memory, song, deluge::model::owner_of(*clip->output), clip,
+		                                                    &clip->paramManager),
+		     clip->paramManager, kClip);
+		if (clip->type != ClipType::INSTRUMENT) {
+			continue;
+		}
+		auto* ic = static_cast<InstrumentClip*>(clip);
+		for (int32_t i = 0; i < std::ssize(ic->noteRows); i++) {
+			NoteRow& row = ic->noteRows[i];
+			// A melodic row holds an expression set alone (its MPE lanes); a kit row's sound drum, its main sets.
+			if (!row.paramManager.containsAnyParamCollectionsIncludingExpression()) {
+				continue;
+			}
+			const deluge::model::LaneOwner owner =
+			    row.drum != nullptr ? deluge::model::owner_of(*row.drum) : deluge::model::owner_of(*clip->output);
+			alignas(ModelStackWithAutoParam) char memory2[MODEL_STACK_MAX_SIZE]{};
+			walk(setupModelStackWithTimelineCounter(memory2, song, clip)
+			         ->addNoteRow(i, &row)
+			         ->addOtherTwoThings(owner, &row.paramManager),
+			     row.paramManager, kRow);
+		}
+	}
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (ParamManagerForTimeline* clipless = output->clipless_params();
+		    clipless != nullptr && clipless->containsAnyMainParamCollections()) {
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
+			walk(setupModelStackWithThreeMainThingsButNoNoteRow(memory, song, deluge::model::owner_of(*output), nullptr,
+			                                                    clipless),
+			     *clipless, kClipless);
+		}
+	}
+	std::fprintf(io.out,
+	             "LEG-RAN lane-address-without-stack song=%d clip=%d row=%d cc=%d expression=%d cable=%d clipless=%d "
+	             "builds=%d mismatches=%d\n",
+	             counts[kSong], counts[kClip], counts[kRow], counts[kCc], counts[kExpression], counts[kCable],
+	             counts[kClipless], builds, mismatches);
+	check(builds == 0, "lane-address-without-stack: a lane's address and store build no ModelStack");
+	check(mismatches == 0, "lane-address-without-stack: a lane's address is the stack walk's");
+}
+
 namespace {
 /// The lane of patched param @p p of @p row's sound drum in @p clip, built in @p memory; null for a row with no sound
 /// drum or no such lane.
@@ -10068,6 +10190,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	universalIdsTarget(song); // first, on the pristine loaded song (before any target mutates clip/drum membership)
 	exactAddressTarget(song);
 	laneAgreementTarget(song);
+	laneAddressWithoutStackTarget(song);
 	addressHooksAnswerTarget(song);
 
 	// Target 1 — song-global UNPATCHED_VOLUME (OwnerId::song()). Always present.
