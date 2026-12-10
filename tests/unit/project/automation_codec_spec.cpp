@@ -1,5 +1,6 @@
 #include "project/automation_codec.h"
 #include "project/timeline_limits.h"
+#include "serialization/value.h"
 
 #include <cppspec.hpp>
 
@@ -54,8 +55,8 @@ describe automation_codec("one automation value as a file writes it", ${
 
 	it("reads a one-character decimal, and says when there is no value or its nodes do not fit", _ {
 		expect(base_value(0, decode_automation("7", kMaxSequenceLength).value())).to_equal(7);
-		expect(decode_automation("", kMaxSequenceLength).error()).to_equal(AutomationError::NO_VALUE);
-		expect(decode_automation("0x123", kMaxSequenceLength).error()).to_equal(AutomationError::NO_VALUE);
+		expect(decode_automation("", kMaxSequenceLength).error()).to_equal(AutomationError::NoValue);
+		expect(decode_automation("0x123", kMaxSequenceLength).error()).to_equal(AutomationError::NoValue);
 	});
 
 	it("writes what it reads, the nodes only when asked, and a given base in the lane's place", _ {
@@ -64,6 +65,49 @@ describe automation_codec("one automation value as a file writes it", ${
 		expect(encode_automation(LaneFrame{}, lane, true)).to_equal(text);
 		expect(encode_automation(LaneFrame{}, lane, false)).to_equal(std::string{"0x40000000"});
 		expect(encode_automation(LaneFrame{}, lane, false, -1)).to_equal(std::string{"0xFFFFFFFF"});
+	});
+
+	it("writes a layered lane as its clip offset and its nodes' positions, interpolation and offsets", _ {
+		DocAutoParam lane = decode_automation("0x40000000" "20000000" "80000060", 384).value();
+		lane.clip_offset = int64_t{1} << 40;
+		const deluge::serialization::Value written = encode_layered_lane(lane, true);
+		expect(written.find("clipOffset")->str()).to_equal(std::string{"1099511627776"});
+		const deluge::serialization::Value& nodes = *written.find("nodes");
+		expect(nodes.items().size()).to_equal(std::size_t{1});
+		expect(nodes.items()[0].items()[0].str()).to_equal(std::string{"96"});
+		expect(nodes.items()[0].items()[1].str()).to_equal(std::string{"1"});
+		expect(nodes.items()[0].items()[2].str()).to_equal(std::string{"-536870912"});
+		expect(encode_layered_lane(lane, false).find("nodes")).to_be_null();
+	});
+
+	it("reads a layered lane back as it was written", _ {
+		DocAutoParam lane = decode_automation("0x40000000" "20000000" "80000060" "10000000" "00000100", 384).value();
+		lane.clip_offset = -(int64_t{1} << 33);
+		const DocAutoParam read = decode_layered_lane(encode_layered_lane(lane, true), 384).value();
+		expect(read.clip_offset).to_equal(lane.clip_offset);
+		expect(read.nodes.size()).to_equal(std::size_t{2});
+		for (std::size_t i = 0; i < 2; i++) {
+			expect(read.nodes[i].pos).to_equal(lane.nodes[i].pos);
+			expect(read.nodes[i].interpolated()).to_equal(lane.nodes[i].interpolated());
+			expect(read.nodes[i].offset()).to_equal(lane.nodes[i].offset());
+		}
+		expect(decode_layered_lane(encode_layered_lane(lane, true), 0x100).value().nodes.size()).to_equal(std::size_t{1});
+	});
+
+	it("rejects a layered value beyond 2^52", _ {
+		deluge::serialization::Value over = deluge::serialization::Value::makeMap();
+		over.set("clipOffset", deluge::serialization::Value::makeNumber((int64_t{1} << 52) + 1));
+		expect(decode_layered_lane(over, 384).error()).to_equal(AutomationError::OutOfRange);
+		deluge::serialization::Value node_over = deluge::serialization::Value::makeMap();
+		node_over.set("clipOffset", deluge::serialization::Value::makeNumber(5));
+		deluge::serialization::Value nodes = deluge::serialization::Value::makeArray();
+		deluge::serialization::Value node = deluge::serialization::Value::makeArray();
+		node.append(deluge::serialization::Value::makeNumber(0));
+		node.append(deluge::serialization::Value::makeNumber(0));
+		node.append(deluge::serialization::Value::makeNumber(-(int64_t{1} << 53)));
+		nodes.append(std::move(node));
+		node_over.set("nodes", std::move(nodes));
+		expect(decode_layered_lane(node_over, 384).error()).to_equal(AutomationError::OutOfRange);
 	});
 });
 // clang-format on

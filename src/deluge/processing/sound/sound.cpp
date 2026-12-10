@@ -17,6 +17,7 @@
 
 #include "processing/sound/sound.h"
 #include "arp/params.h"
+#include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/params/arp_param_set.h"
@@ -555,6 +556,10 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 
 	if (std::ranges::find(kInstrumentOnlyTags, std::string_view{tagName}) != kInstrumentOnlyTags.end()) {
 		reader.exitTag(tagName);
+		return Error::NONE;
+	}
+	if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Sound*>(this),
+	                                    deluge::bridge::BaselineHolder::SOUND)) {
 		return Error::NONE;
 	}
 
@@ -2471,6 +2476,9 @@ void Sound::readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* pa
 	ArpParamSet* arp = paramManager->getArpParamSet(); // the arp/probability/spread params land in its store
 	arp->bindDomStore();
 	deluge::project::DocParamSet* aStore = arp->domStore();
+	for (deluge::project::DocParamSet* store : {pStore, uStore, aStore}) {
+		deluge::bridge::clearLanesForLayeredRead(reader, store);
+	}
 	char const* tagName;
 	reader.match('{');
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
@@ -2568,7 +2576,8 @@ void Sound::writeParamsToFile(Serializer& writer, ParamManager* paramManager, bo
 	// Serialize from the value DOM (deluge::project). serializeSoundParams emits the patched + unpatched flat attrs,
 	// the shared effects param block, the mid-block writeOpeningTagEnd, the <envelope*> groups, the
 	// <patchCables> block and the shared tags.
-	deluge::project::DocParamManager doc = deluge::bridge::toDocParamManagerFromStore(*paramManager);
+	deluge::project::DocParamManager doc = deluge::bridge::toDocParamManagerFromStore(
+	    *paramManager, writer.writesLayers() ? deluge::bridge::CopyFrame::KEPT : deluge::bridge::CopyFrame::UNOWNED);
 	deluge::bridge::serializeSoundParams(**deluge::bridge::storeFor(doc, params::Kind::Patched),
 	                                     **deluge::bridge::storeFor(doc, params::Kind::UnpatchedSound),
 	                                     paramManager->getPatchCableSet()->cableRecords().records(), doc.cable_depths,

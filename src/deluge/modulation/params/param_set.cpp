@@ -521,7 +521,8 @@ ExpressionParamSet::ExpressionParamSet(ParamCollectionSummary* summary, bool for
 /// this, the expression set needs to be made MPE aware to treat Y_SLIDE_TIMBRE as bipolar
 bool ExpressionParamSet::writeToFile(Serializer& writer, bool mustWriteOpeningTagEndFirst) {
 	// Serialize from the value DOM (deluge::project).
-	deluge::project::DocParamSet doc = deluge::bridge::toDocParamSetFromStore(*this);
+	deluge::project::DocParamSet doc = deluge::bridge::toDocParamSetFromStore(
+	    *this, writer.writesLayers() ? deluge::bridge::CopyFrame::KEPT : deluge::bridge::CopyFrame::UNOWNED);
 	return deluge::bridge::serializeExpressionParams(doc, writer, mustWriteOpeningTagEndFirst,
 	                                                 /*writeAutomation=*/true);
 }

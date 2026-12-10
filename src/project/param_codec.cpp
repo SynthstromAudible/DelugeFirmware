@@ -39,8 +39,8 @@ std::expected<void, AutomationError> read_lane(const Value& value, int32_t up_to
 		lane = *std::move(read);
 		return {};
 	}
-	if (read.error() == AutomationError::OUT_OF_MEMORY) {
-		return std::unexpected(AutomationError::OUT_OF_MEMORY);
+	if (read.error() == AutomationError::OutOfMemory) {
+		return std::unexpected(AutomationError::OutOfMemory);
 	}
 	return {};
 }

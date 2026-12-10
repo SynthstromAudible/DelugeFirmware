@@ -59,6 +59,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h" // the DOM kernels the engine edit ops forward to
 #include "storage/storage_manager.h"
+#include "storage/value_tree_deserializer.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/notify.h"
@@ -388,14 +389,34 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseli
 	// The value as the model reads it; its nodes then join this lane's store in order. The text and the lane come
 	// from the heap, which throws when it is full.
 	try {
+		// A song saving param layers saves a lane as its offset and its nodes' offsets, which it holds as they are
+		if (const deluge::storage::ValueTreeDeserializer* tree = reader.asTreeReader();
+		    tree != nullptr && tree->currentValue() != nullptr && tree->currentValue()->isMap()) {
+			auto read = deluge::project::decode_layered_lane(*tree->currentValue(), readAutomationUpToPos);
+			if (!read) {
+				return read.error() == deluge::project::AutomationError::OutOfMemory ? Error::INSUFFICIENT_RAM
+				                                                                     : Error::NONE;
+			}
+			doc.clip_offset = read->clip_offset;
+			(void)doc.nodes.reserveExtra(static_cast<int32_t>(read->nodes.size())); // a failure shows at the insert
+			for (const deluge::project::RelativeParamNode& node : read->nodes) {
+				const int32_t i = doc.nodes.insertSorted(node.pos, true).value_or(-1);
+				if (i == -1) {
+					return Error::INSUFFICIENT_RAM;
+				}
+				doc.nodes[i].set_offset(node.offset());
+				doc.nodes[i].set_interpolated(node.interpolated());
+			}
+			return Error::NONE;
+		}
 		std::string text;
 		if (reader.readTagOrAttributeValueString(text) != Error::NONE) {
 			return Error::NONE;
 		}
 		const auto read = deluge::project::decode_automation(text, readAutomationUpToPos);
 		if (!read) {
-			return read.error() == deluge::project::AutomationError::OUT_OF_MEMORY ? Error::INSUFFICIENT_RAM
-			                                                                       : Error::NONE;
+			return read.error() == deluge::project::AutomationError::OutOfMemory ? Error::INSUFFICIENT_RAM
+			                                                                     : Error::NONE;
 		}
 		// The read lane is over baseline 0; its values join this lane over its owner's
 		setBase(doc, baseline, deluge::project::base_value(0, *read));

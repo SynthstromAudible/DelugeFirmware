@@ -33,6 +33,7 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "project/automation_codec.h"
+#include "project/edit_guard.h"
 #include "project/expression_names.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"  // intToHex
@@ -71,17 +72,32 @@ void writeDocParamAsAttribute(const DocParamSet& doc, char const* name, ParamId 
 	const size_t p = *doc.indexOf(id);
 	const DocAutoParam& param = doc.params[p];
 	// containsSomething(neutral=0): automated, or currentValue != 0 (as an unsigned compare).
-	if (onlyIfContainsSomething && param.nodes.empty()
+	if (onlyIfContainsSomething && !out.writesLayers() && param.nodes.empty()
 	    && static_cast<uint32_t>(deluge::project::base_value(deluge::project::kUnownedBaseline, param)) == 0u) {
 		return;
 	}
 	const int32_t* valueForOverride = valuesForOverride ? &valuesForOverride[p] : nullptr;
+	writeLaneMember(out, name, param, writeAutomation, valueForOverride);
+}
+
+void writeLaneMember(Serializer& out, char const* name, const DocAutoParam& lane, bool writeAutomation,
+                     const int32_t* valueForOverride, bool always) {
+	if (out.writesLayers()) {
+		// A lane is its offset from its owner's baseline and its nodes' offsets; one that holds neither is no entry.
+		// An override is a value a live control holds for an automated param, which a layer saves as its clip's.
+		if (always || held(lane)) {
+			deluge::serialization::Value member = deluge::serialization::Value::makeMap();
+			member.set(name, encode_layered_lane(lane, writeAutomation));
+			out.writeValue(member);
+		}
+		return;
+	}
 	out.insertCommaIfNeeded();
 	out.write("\n");
 	out.printIndents();
 	out.writeTagNameAndSeperator(name);
 	out.write("\"");
-	writeDocAutoParam(param, out, writeAutomation, valueForOverride);
+	writeDocAutoParam(lane, out, writeAutomation, valueForOverride);
 	out.write("\"");
 }
 
@@ -350,13 +366,8 @@ void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
 		    deluge::plugin::find_param(deluge::instruments::classic::kParams, cable.route.destination);
 		out.writeAttribute("destination", destination != nullptr ? destination->file_name.data() : "none");
 		out.writeAttribute("polarity", polarityToString(static_cast<Polarity>(cable.polarity)).data());
-		out.insertCommaIfNeeded();
-		out.write("\n");
-		out.printIndents();
-		out.writeTagNameAndSeperator("amount");
-		out.write("\"");
-		writeDocAutoParam(laneOf(cableDepths, cables[cable.record]), out, writeAutomation);
-		out.write("\"");
+		// A cable is structure: its amount is written held or not, as a reader keeps a cable only with one
+		writeLaneMember(out, "amount", laneOf(cableDepths, cables[cable.record]), writeAutomation, nullptr, true);
 
 		// The cables controlling this one's depth, each with its own polarity.
 		if (!cable.depth_controllers.empty()) {
@@ -366,13 +377,7 @@ void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
 				out.writeOpeningTagBeginning("patchCable", true);
 				out.writeAttribute("source", sourceToString(d.source));
 				out.writeAttribute("polarity", polarityToString(static_cast<Polarity>(d.polarity)).data());
-				out.insertCommaIfNeeded();
-				out.write("\n");
-				out.printIndents();
-				out.writeTagNameAndSeperator("amount");
-				out.write("\"");
-				writeDocAutoParam(laneOf(cableDepths, cables[d.record]), out, writeAutomation);
-				out.write("\"");
+				writeLaneMember(out, "amount", laneOf(cableDepths, cables[d.record]), writeAutomation, nullptr, true);
 				out.closeTag(true);
 			}
 			out.writeArrayEnding("depthControlledBy");
@@ -404,9 +409,15 @@ void serializeMidiParams(const std::vector<DocMidiParam>& midiParams, Serializer
 		}
 		// <value> is a text-content element (its hex is written incrementally): an element in XML,
 		// a string in JSON (writeOpeningTag would make it an invalid object box {0x…} in JSON).
-		out.writeOpeningTextTag("value");
-		writeDocAutoParam(mp.param, out, writeAutomation);
-		out.writeClosingTextTag("value");
+		if (out.writesLayers()) {
+			// The CC entry stays (it is structure); its value only while held
+			writeLaneMember(out, "value", mp.param, writeAutomation);
+		}
+		else {
+			out.writeOpeningTextTag("value");
+			writeDocAutoParam(mp.param, out, writeAutomation);
+			out.writeClosingTextTag("value");
+		}
 		out.writeClosingTag("param");
 	}
 	out.writeClosingTag("midiParams");
@@ -420,6 +431,17 @@ DocAutoParam readDocAutoParam(Deserializer& in, int32_t readAutomationUpToPos) {
 	DocAutoParam result;
 	tmp.readFromFile(result, deluge::project::kUnownedBaseline, in, readAutomationUpToPos);
 	return result;
+}
+
+void clearLanesForLayeredRead(const Deserializer& in, DocParamSet* store) {
+	if (in.layeredRead() == nullptr || store == nullptr) {
+		return;
+	}
+	const deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+	for (DocAutoParam& lane : store->params) {
+		lane.clip_offset = 0;
+		lane.nodes.clear();
+	}
 }
 
 // --- DOM-native read of the owner param blocks ---

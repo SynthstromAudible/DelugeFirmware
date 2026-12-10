@@ -33,7 +33,9 @@
 #include "model/edits/set_param_value.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -42,11 +44,13 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/players/playing_value.h"
+#include "project/automation_codec.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_codec.h"
 #include "project/param_edit.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "support/cable_invariant.h"
 #include "support/cc_invariant.h"
@@ -475,7 +479,29 @@ describe midi_cc_model(
 		        const long length = deluge::scenarios::driver::saveSongCapture(*song, buffer.data(), buffer.size());
 		        expect(length).to_be_greater_than(0L);
 		        const std::string text(buffer.data(), length > 0 ? static_cast<size_t>(length) : 0);
-		        expect(text).to_contain(std::string{"\"value\": \""} + std::string{kPreV2SavedLane} + "\"");
+		        // The save holds the lane as offsets from the track's CC baseline: read back, it plays the steps
+		        Song* again = spec::load_song(text, deluge::storage::DocumentFormat::JSON);
+		        currentSong = again;
+		        const auto values = [](const deluge::project::DocAutoParam& lane) {
+			        std::vector<int32_t> out;
+			        for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(lane)) {
+				        out.insert(out.end(), {node.pos, node.value, node.interpolated ? 1 : 0});
+			        }
+			        return out;
+		        };
+		        std::vector<int32_t> read;
+		        expect(again).not_().to_be_null();
+		        for (Clip* clip : again != nullptr ? AllClips::everywhere(again) : AllClips::everywhere(song)) {
+			        MIDIParamCollection* midi = clip->paramManager.getMIDIParamCollection();
+			        for (const deluge::project::DocMidiParam& cc : midi != nullptr
+			                                                           ? deluge::bridge::toDocMidiParams(*midi)
+			                                                           : std::vector<deluge::project::DocMidiParam>{}) {
+				        if (cc.cc == 74) {
+					        read = values(cc.param);
+				        }
+			        }
+		        }
+		        expect(read).to_equal(values(deluge::project::decode_automation(kPreV2SavedLane, 384).value()));
 		        currentSong = nullptr;
 	        });
     });

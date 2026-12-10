@@ -1134,6 +1134,10 @@ void Song::writeToFile(Serializer& writer) {
 
 	writer.writeFirmwareVersion();
 	writer.writeEarliestCompatibleFirmwareVersion("4.1.0-alpha");
+	if (writer.writesLayers()) {
+		// The song's lanes are offsets from its tracks' baselines, which a load reads as such (bridge::loadSong)
+		writer.writeAttribute("paramLayers", 1);
+	}
 
 	writer.writeAttribute("previewNumPads", 144);
 	writer.insertCommaIfNeeded();
@@ -1957,6 +1961,7 @@ loadOutput:
 				songSlot = std::move(*songUnpatched->domStore());
 				deluge::project::DocParamSet& songStore = *songSlot;
 				songUnpatched->bindDomStoreExternal(&songStore);
+				deluge::bridge::clearLanesForLayeredRead(reader, &songStore);
 				char const* paramTag;
 				while (*(paramTag = reader.readNextTagOrAttributeName())) {
 					if (deluge::bridge::readGlobalEffectableParamTagToDoc(reader, paramTag, songStore, 2147483647)) {}

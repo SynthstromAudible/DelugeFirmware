@@ -130,10 +130,10 @@ A param's value is three layers, as #5425 has them: `clamp(baseline + clip offse
   copy, a preview) holds its values over baseline 0 (`kUnownedBaseline`).
 - The **node offsets** are each node's, from the clip value (tempo's nodes are absolute: `absolute_nodes`).
 
-A song takes its baselines once, as read (`project::take_baselines`, run by `bridge::loadSong` after the read): each
-owner's from its clipless set where it has one, else its first clip's (its lowest clip id), and every lane of the
-owner's sets becomes an offset from them. Values do not change, and a save writes them as before: every copy made to be
-written holds its values over baseline 0.
+A song saved before layers takes its baselines once, as read (`project::take_baselines`, run by `bridge::loadSong`
+after the read): each owner's from its clipless set where it has one, else its first clip's (its lowest clip id), and
+every lane of the owner's sets becomes an offset from them. Values do not change. A song saved with layers reads them as
+saved (below).
 
 An engine collection knows the frame its lanes are in (`ParamCollection::setBaselineOwner`): the song's baselines and
 its owner, named at load (`bridge::frame_all_by_owner`) and at every bind. A copy takes its source's, so a clone or a
@@ -152,6 +152,41 @@ owner's baseline and is no entry, so a save omits it. The stores stay dense for 
 the model's vectors (a cable set its depth lanes, a MIDI clip's collection its CC list), so dropping a lane from them
 waits until P5 retires those collections. A MIDI clip's CC list is structure, not a layer: it says which CCs a launch
 sends, and sparseness never removes a listed CC.
+
+### The saved layers
+
+A song saves its layers (`bridge::saveSong` sets `Serializer::writesLayers`), in our JSON, with the root attribute
+`"paramLayers": 1`. Each lane is a map, written by `bridge::writeLaneMember` and encoded by
+`project::encode_layered_lane`:
+
+```json
+"lpfFrequency": {"clipOffset": 100, "nodes": [[96, 1, -536870912], [192, 0, 0]]}
+```
+
+`clipOffset` is the lane's offset from its owner's baseline (an int64: a clip value may overshoot int32 and must survive
+a save), and each node is `[position, interpolated (0 or 1), offset from the clip value]`. An unheld lane is left out,
+a missing `clipOffset` is 0, and `nodes` is written only for a lane with nodes. Two things stay whether held or not,
+because they are structure: a cable's `amount` (a reader keeps a cable only with one) and a MIDI clip's CC entry (its
+`value` only while held). A save writes what the store holds: the override a live control holds for an automated
+param is not saved, as #5425 saves the clip value.
+
+Each track saves its baselines under #5425's names (`model/project_bridge/baseline_codec.h`), a baseline of 0 left
+out:
+
+- a synth or sound drum: `presetPatchedParams` and `presetUnpatchedParams` by param file name (the `kParams` table's,
+  which is `paramNameForFile`'s), `presetPatchCables` and `presetPatchCablePolarities` by route key
+  (`destination.source[.source]`, the sources from the destination outward, as #5425's `patchRouteKey`), a polarity
+  written only when unipolar;
+- a kit or audio track: `presetUnpatchedParams`;
+- a MIDI track: `presetMidiValues`, keyed `p<cc>`.
+
+A load sees the root attribute and hands the reader a `bridge::LayeredRead`: each element's baseline tags go into it by
+the element's holder, each param element's store is cleared before it is read (`bridge::clearLanesForLayeredRead`: a
+lane the file leaves out holds no offset), each lane is read as saved, and once the outputs and drums have ids
+`bridge::installBaselines` gives each its baselines in place of `take_baselines`. A value beyond 2^52
+(`project::loadable`) is refused: its lane is left cleared, reading as its baseline. A file with no `paramLayers` reads
+as before, values over baseline 0. The clean codec (`src/project` song codec) carries no params, so neither its schema
+nor its version moves.
 
 ## Recording while playing
 

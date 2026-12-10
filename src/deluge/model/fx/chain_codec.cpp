@@ -235,13 +235,21 @@ void readEffectsFromElement(EffectsOwner owner, const serialization::Value& elem
 	storeEffects(owner, next); // projects the view with the effects
 }
 
+namespace {
+/// @brief What @p writer's copies of the lanes it writes are over (bridge::CopyFrame).
+bridge::CopyFrame copyFrameOf(const Serializer& writer) {
+	return writer.writesLayers() ? bridge::CopyFrame::KEPT : bridge::CopyFrame::UNOWNED;
+}
+} // namespace
+
 void writeGlobalParamAttributes(Serializer& writer, ParamManager* paramManager, bool writeAutomation,
                                 int32_t* valuesForOverride) {
 	// Serialized from the value DOM: the global flat attributes around the shared ones and the community ones.
-	project::DocParamSet unpatched = bridge::toDocParamSetFromStore(*paramManager->getUnpatchedParamSet());
+	project::DocParamSet unpatched =
+	    bridge::toDocParamSetFromStore(*paramManager->getUnpatchedParamSet(), copyFrameOf(writer));
 	std::optional<project::DocParamSet> arp;
 	if (ArpParamSet* set = paramManager->getArpParamSet()) {
-		arp = bridge::toDocParamSetFromStore(*set);
+		arp = bridge::toDocParamSetFromStore(*set, copyFrameOf(writer));
 	}
 	bridge::serializeGlobalEffectableParamAttributes(unpatched, writer, writeAutomation, valuesForOverride,
 	                                                 arp ? &*arp : nullptr);
@@ -249,7 +257,8 @@ void writeGlobalParamAttributes(Serializer& writer, ParamManager* paramManager, 
 
 void writeGlobalParamTags(Serializer& writer, ParamManager* paramManager, bool writeAutomation,
                           int32_t* valuesForOverride) {
-	project::DocParamSet unpatched = bridge::toDocParamSetFromStore(*paramManager->getUnpatchedParamSet());
+	project::DocParamSet unpatched =
+	    bridge::toDocParamSetFromStore(*paramManager->getUnpatchedParamSet(), copyFrameOf(writer));
 	bridge::serializeGlobalEffectableParamTags(unpatched, writer, writeAutomation, valuesForOverride);
 }
 
@@ -269,6 +278,8 @@ void readGlobalParamsDomFirst(Deserializer& reader, ParamManagerForTimeline* par
 		arp->bindDomStore();
 		arpStore = arp->domStore();
 	}
+	bridge::clearLanesForLayeredRead(reader, store);
+	bridge::clearLanesForLayeredRead(reader, arpStore);
 	char const* tagName;
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
 		if (bridge::readGlobalEffectableParamTagToDoc(reader, tagName, *store, readAutomationUpToPos, arpStore)) {}

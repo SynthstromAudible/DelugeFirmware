@@ -16,10 +16,12 @@
  */
 
 #include "model/project_bridge/song_serialization.h"
+
 #include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h" // MIDICable::writeReferenceToFile
 #include "io/midi/midi_device_manager.h"
+#include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
@@ -54,6 +56,14 @@ using namespace deluge::project;
 void saveSong(::Song& song, Serializer& out) {
 	{
 		ActiveWriterScope scope(out); // the song's nested writers (outputs, drums) write through `out` too
+		// A song saves its param layers: each track's baselines, and each clip's lanes as offsets from them
+		struct Layers {
+			Serializer& out;
+			explicit Layers(Serializer& writer) : out{writer} { out.setWritesLayers(true); }
+			~Layers() { out.setWritesLayers(false); }
+			Layers(const Layers&) = delete;
+			Layers& operator=(const Layers&) = delete;
+		} layers{out};
 		song.writeToFile(out);
 	}
 	refreshControls(song); // each record holds the knobs it saved
@@ -62,18 +72,10 @@ void saveSong(::Song& song, Serializer& out) {
 namespace {
 
 /// The song's tags the model decodes; Song::readFromFile skips them.
-constexpr std::array<std::string_view, 11> kDecodedSongTags{
-    "timePerTimerTick",
-    "timerTickFraction",
-    "inputTickMagnitude",
-    "swingAmount",
-    "swingInterval",
-    "rootNote",
-    "modeNotes",
-    "scales",
-    "sections",
-    "sessionMacros",
-    "reverb",
+constexpr std::array<std::string_view, 12> kDecodedSongTags{
+    "paramLayers", "timePerTimerTick", "timerTickFraction", "inputTickMagnitude",
+    "swingAmount", "swingInterval",    "rootNote",          "modeNotes",
+    "scales",      "sections",         "sessionMacros",     "reverb",
 };
 
 /// Points the session macros at the clips and outputs the song holds, as reading them does: an id the song does
@@ -175,6 +177,18 @@ Error loadSong(::Song& song, Deserializer& in) {
 	(void)decode(*songNode, song.project.arrangement, song.project.mappings, &legacy);
 	registerSectionDevices(song.project.mappings);
 
+	// A song saving param layers holds each track's baselines and each lane as its offset from them
+	std::optional<LayeredRead> layers;
+	if (songNode->find("paramLayers") != nullptr) {
+		layers.emplace();
+	}
+	struct Layered {
+		Deserializer& in;
+		Layered(Deserializer& reader, LayeredRead* read) : in{reader} { in.setLayeredRead(read); }
+		~Layered() { in.setLayeredRead(nullptr); }
+		Layered(const Layered&) = delete;
+		Layered& operator=(const Layered&) = delete;
+	} layered{in, layers ? &*layers : nullptr};
 	const Error error = song.readFromFile(in, transport.samples_per_timer_tick_big);
 	if (error != Error::NONE) {
 		return error;
@@ -184,6 +198,11 @@ Error loadSong(::Song& song, Deserializer& in) {
 	deluge::midi::rebuildMappingIndex(song); // a song loaded as the current one; any other is indexed once current
 	refreshControls(song);
 	refresh_topology(song);
+	if (layers) {
+		installBaselines(song, *layers);
+		frame_all_by_owner(song);
+		return Error::NONE;
+	}
 	// Each owner's baselines come from its lanes as read; from here its lanes are offsets from them
 	frame_all_by_owner(song);
 	project::take_baselines(song.project);

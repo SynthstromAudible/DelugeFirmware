@@ -18,12 +18,16 @@
 /// @file
 /// @brief The model's three layers from a loaded song: each owner's baseline, taken from its clipless set or else its
 /// first clip, and each clip's values as offsets from it; a kit row and an audio clip resolve against their own
-/// owners; a deleted last clip's values stay in the clipless set; what plays is what the file says; and a baseline
-/// change publishes no lane again.
+/// owners; a deleted last clip's values stay in the clipless set; what plays is what the file says; a baseline change
+/// publishes no lane again; and a save writes each track's baselines and each held lane's offset, which a load reads
+/// back as they were.
 
 #include "instruments/classic/params.h"
+#include "integration/scenarios/drivers/driver.h"
+#include "integration/scenarios/drivers/tree_load.h"
 #include "model/baselines.h"
 #include "model/project_bridge/param_build.h"
+#include "model/project_bridge/patch_cable_words.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
@@ -38,6 +42,8 @@
 #include "project/baselines.h"
 #include "project/owner_key.h"
 #include "project/param_edit.h"
+#include "storage/document_format.h"
+#include "storage/storage_manager.h"
 
 #include "support/song_fixture.h"
 #include "support/song_load.h"
@@ -47,8 +53,10 @@
 
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 namespace spec = deluge::ui::scenes::spec;
@@ -83,10 +91,12 @@ std::string song_xml(std::string_view clipless, const std::vector<std::string>& 
 	<sessionClips>
 )";
 	for (const std::string& params : clips) {
+		// An entry with child elements carries them after its attributes' closing '>'
+		const bool children = params.find('>') != std::string::npos;
 		xml +=
 		    R"(		<instrumentClip instrumentPresetName="LYR" instrumentPresetFolder="SYNTHS" length="1536" section="0">
 			<soundParams )"
-		    + params + R"( />
+		    + params + (children ? "</soundParams>" : " />") + R"(
 		</instrumentClip>
 )";
 	}
@@ -104,6 +114,13 @@ std::string lpf(std::string_view frequency) {
 	return R"(lpfFrequency=")" + std::string{frequency} + R"(")";
 }
 
+/// @brief A clip's `soundParams` attributes @p attributes, with LFO 1 patched to the filter frequency at @p amount.
+std::string with_lfo_cable(std::string_view attributes, std::string_view amount) {
+	return std::string{attributes}
+	       + R"(><patchCables><patchCable><source>lfo1</source><destination>lpfFrequency</destination><amount>)"
+	       + std::string{amount} + "</amount></patchCable></patchCables>";
+}
+
 /// The loaded song's synth "LYR", its clips in session order, and its owner.
 struct Loaded {
 	Song* song = nullptr;
@@ -112,9 +129,10 @@ struct Loaded {
 	project::OwnerId owner{};
 };
 
-Loaded load(std::string_view clipless, const std::vector<std::string>& clips) {
+/// @p song's parts as Loaded names them.
+Loaded loaded_of(Song* song) {
 	Loaded out;
-	out.song = spec::load_song(song_xml(clipless, clips));
+	out.song = song;
 	if (out.song == nullptr) {
 		return out;
 	}
@@ -128,6 +146,84 @@ Loaded load(std::string_view clipless, const std::vector<std::string>& clips) {
 		out.owner = project::OwnerId::instrument(*out.synth->id());
 	}
 	return out;
+}
+
+Loaded load(std::string_view clipless, const std::vector<std::string>& clips) {
+	return loaded_of(spec::load_song(song_xml(clipless, clips)));
+}
+
+/// @p song as a save writes it (our JSON).
+std::string saved(Song& song) {
+	static std::array<char, 1 << 20> buffer{};
+	const long length = deluge::scenarios::driver::saveSongCapture(song, buffer.data(), buffer.size());
+	return length > 0 ? std::string{buffer.data(), static_cast<std::size_t>(length)} : std::string{};
+}
+
+/// @p song as a save wrote it before layers: the song's own writer, with no layers asked for.
+std::string saved_before_layers(Song& song) {
+	static std::array<char, 1 << 20> buffer{};
+	FileWriter& writer = fileWriterFor(deluge::storage::DocumentFormat::JSON);
+	writer.setMemoryBased();
+	{
+		Serializer& out = serializerFor(deluge::storage::DocumentFormat::JSON);
+		ActiveWriterScope scope(out);
+		song.writeToFile(out);
+	}
+	const int32_t length = writer.bytesWritten();
+	std::string text{writer.getBufferPtr(), static_cast<std::size_t>(std::max<int32_t>(length, 0))};
+	writer.clearMemoryBased();
+	return text;
+}
+
+/// @p json loaded as a song file of our JSON.
+Loaded load_json(std::string_view json) {
+	return loaded_of(spec::load_song(json, deluge::storage::DocumentFormat::JSON));
+}
+
+/// Every map named @p key in @p value, in document order.
+void maps_named(const deluge::storage::Value& value, std::string_view key,
+                std::vector<const deluge::storage::Value*>& out) {
+	if (value.isMap()) {
+		for (const auto& [name, member] : value.entries()) {
+			if (name == key && member.isMap()) {
+				out.push_back(&member);
+			}
+			maps_named(member, key, out);
+		}
+	}
+	else if (value.isArray()) {
+		for (const deluge::storage::Value& item : value.items()) {
+			maps_named(item, key, out);
+		}
+	}
+}
+
+/// The clips' `soundParams` maps of the saved @p json, in session order.
+std::vector<const deluge::storage::Value*> clip_params_of(const deluge::storage::Value& tree) {
+	std::vector<const deluge::storage::Value*> out;
+	maps_named(tree, "soundParams", out);
+	return out;
+}
+
+/// A lane's nodes as (position, interpolated, offset), to compare two loads.
+std::vector<std::tuple<int32_t, bool, int64_t>> nodes_of(const project::DocAutoParam& lane) {
+	std::vector<std::tuple<int32_t, bool, int64_t>> out;
+	for (const project::RelativeParamNode& node : lane.nodes) {
+		out.emplace_back(node.pos, node.interpolated(), node.offset());
+	}
+	return out;
+}
+
+/// The depth id of the cable from LFO 1 to the filter frequency.
+deluge::plugin::ParamId lfo_depth_id() {
+	return deluge::bridge::cable_depth(PatchSource::LfoGlobal1,
+	                                   deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ));
+}
+
+/// The LFO cable's depth lane in @p clip's store, or null where it holds none.
+const project::DocAutoParam* lfo_lane(const Loaded& loaded, const Clip* clip) {
+	project::DocParamManager* store = loaded.song->project.backed_params.find(loaded.owner, clip->id());
+	return store != nullptr ? store->findEngineParam(lfo_depth_id()) : nullptr;
 }
 
 /// The model's lane of the synth's filter frequency in @p clip's store, or its clipless set's when @p clip is null.
@@ -229,7 +325,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(loaded.clips.size()).to_equal(std::size_t{1});
 			return;
 		}
-		Song* const saved = currentSong;
+		Song* const previous = currentSong;
 		spec::make_current(loaded.song);
 		// A session delete of a track's last clip takes the track with it; where the track stays (its clip in the
 		// arrangement), the clip's lanes become its clipless set
@@ -240,7 +336,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(loaded.song->project.baselines.param(loaded.owner, ip::kLpfFrequency)).to_equal(200);
 			expect(project::clip_value(200, *clipless)).to_equal(int64_t{300});
 		}
-		spec::make_current(saved);
+		spec::make_current(previous);
 	});
 
 	it("plays every corpus-shaped lane as before", _ {
@@ -266,7 +362,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(loaded.clips.size()).to_equal(std::size_t{1});
 			return;
 		}
-		Song* const saved = currentSong;
+		Song* const previous = currentSong;
 		spec::make_current(loaded.song);
 		ParamCollection& set = *loaded.clips[0]->paramManager.getPatchedParamSet();
 		deluge::modulation::publishDirtyLanes(true);
@@ -287,7 +383,163 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		}
 		expect(deluge::modulation::publishedLaneCopies()).to_equal(built);
 		expect(lane_at(loaded.clips[0], 0)).to_equal(played + 4096);
-		spec::make_current(saved);
+		spec::make_current(previous);
+	});
+
+	it("saves a track's baselines and each held lane's offset, and reads them back equal", _ {
+		const Loaded first = load(lpf("0x000000C8"), {with_lfo_cable(lpf("0x00000064"), "0x10000000"),
+		                                              with_lfo_cable(lpf(kRampA), "0x20000000")});
+		if (first.clips.size() != 2) {
+			expect(first.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		const std::string json = saved(*first.song);
+		const Loaded again = load_json(json);
+		if (again.clips.size() != 2) {
+			expect(again.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		const project::DocBaselines& before = first.song->project.baselines.by_owner[first.owner];
+		// A baseline of 0 is no entry; every param reads the baseline it had
+		for (const auto& [id, value] : before.params) {
+			expect(again.song->project.baselines.param(again.owner, id)).to_equal(value);
+		}
+		expect(again.song->project.baselines.param(again.owner, ip::kLpfFrequency)).to_equal(200);
+		expect(again.song->project.baselines.route(again.owner, lfo_depth_id()).amount)
+		    .to_equal(first.song->project.baselines.route(first.owner, lfo_depth_id()).amount);
+		for (std::size_t c = 0; c < 2; c++) {
+			const project::DocAutoParam* was = lpf_lane(first, first.clips[c]);
+			const project::DocAutoParam* is = lpf_lane(again, again.clips[c]);
+			expect(is).not_().to_be_null();
+			if (was == nullptr || is == nullptr) {
+				continue;
+			}
+			expect(is->clip_offset).to_equal(was->clip_offset);
+			expect(nodes_of(*is)).to_equal(nodes_of(*was));
+			const project::DocAutoParam* depth_was = lfo_lane(first, first.clips[c]);
+			const project::DocAutoParam* depth_is = lfo_lane(again, again.clips[c]);
+			expect(depth_is != nullptr ? depth_is->clip_offset : 0)
+			    .to_equal(depth_was != nullptr ? depth_was->clip_offset : 0);
+			for (int32_t step = 0; step < 16; step++) {
+				expect(lane_at(again.clips[c], step * kLength / 16)).to_equal(lane_at(first.clips[c], step * kLength / 16));
+			}
+		}
+		expect(json.find("presetPatchedParams")).not_().to_equal(std::string::npos);
+	});
+
+	it("writes no unheld lane", _ {
+		const Loaded loaded = load("", {lpf("0x000000C8"), lpf("0x0000012C")});
+		if (loaded.clips.size() != 2) {
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		const std::optional<deluge::storage::Value> tree =
+		    parseDocument(saved(*loaded.song), deluge::storage::DocumentFormat::JSON);
+		expect(tree.has_value()).to_equal(true);
+		if (!tree) {
+			return;
+		}
+		const std::vector<const deluge::storage::Value*> clips = clip_params_of(*tree);
+		expect(clips.size()).to_equal(std::size_t{3});
+		if (clips.size() != 3) {
+			return;
+		}
+		expect(clips[0]->find("lpfFrequency")).to_be_null();
+		const deluge::storage::Value* held = clips[1]->find("lpfFrequency");
+		expect(held).not_().to_be_null();
+		if (held != nullptr) {
+			expect(held->isMap()).to_be_true();
+		}
+		if (held != nullptr && held->isMap()) {
+			const deluge::storage::Value* offset = held->find("clipOffset");
+			expect(offset).not_().to_be_null();
+			if (offset != nullptr) {
+				expect(offset->str()).to_equal(std::string{"100"});
+			}
+		}
+	});
+
+	it("keeps an overshooting clip value through a save", _ {
+		const Loaded loaded = load("", {lpf("0x7FFFFFF0")});
+		if (loaded.clips.size() != 1) {
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			return;
+		}
+		project::DocParamManager* store = loaded.song->project.backed_params.find(loaded.owner, loaded.clips[0]->id());
+		project::DocAutoParam* lane = store != nullptr ? store->findEngineParam(ip::kLpfFrequency) : nullptr;
+		expect(lane).not_().to_be_null();
+		if (lane == nullptr) {
+			return;
+		}
+		constexpr int64_t kOver = int64_t{std::numeric_limits<int32_t>::max()} + 5;
+		{
+			project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+			lane->clip_offset = kOver - 0x7FFFFFF0;
+		}
+		const Loaded again = load_json(saved(*loaded.song));
+		if (again.clips.size() != 1) {
+			expect(again.clips.size()).to_equal(std::size_t{1});
+			return;
+		}
+		const project::DocAutoParam* read = lpf_lane(again, again.clips[0]);
+		expect(read).not_().to_be_null();
+		if (read != nullptr) {
+			expect(project::clip_value(again.song->project.baselines.param(again.owner, ip::kLpfFrequency), *read))
+			    .to_equal(kOver);
+		}
+	});
+
+	it("rejects a saved value beyond 2^52 and leaves the param as it was", _ {
+		const Loaded loaded = load("", {lpf("0x000000C8"), lpf("0x0000012C")});
+		if (loaded.clips.size() != 2) {
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		std::string json = saved(*loaded.song);
+		const std::string held = R"("clipOffset": 100)";
+		const std::size_t at = json.find(held);
+		expect(at).not_().to_equal(std::string::npos);
+		if (at == std::string::npos) {
+			return;
+		}
+		json.replace(at, held.size(), R"("clipOffset": 9007199254740993)");
+		const Loaded again = load_json(json);
+		if (again.clips.size() != 2) {
+			expect(again.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		const project::DocAutoParam* read = lpf_lane(again, again.clips[1]);
+		expect(read).not_().to_be_null();
+		if (read != nullptr) {
+			expect(read->clip_offset).to_equal(int64_t{0});
+		}
+	});
+
+	it("loads a song saved before layers into the same model as before", _ {
+		// A song's save writes no clipless set for a synth with clips: its baselines come from its first clip
+		const Loaded first = load("", {lpf("0x00000064"), lpf(kRampA)});
+		if (first.clips.size() != 2) {
+			expect(first.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		const std::string json = saved_before_layers(*first.song);
+		expect(json.find("presetPatchedParams")).to_equal(std::string::npos);
+		const Loaded again = load_json(json);
+		if (again.clips.size() != 2) {
+			expect(again.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		expect(again.song->project.baselines.param(again.owner, ip::kLpfFrequency)).to_equal(100);
+		for (std::size_t c = 0; c < 2; c++) {
+			const project::DocAutoParam* was = lpf_lane(first, first.clips[c]);
+			const project::DocAutoParam* is = lpf_lane(again, again.clips[c]);
+			if (was == nullptr || is == nullptr) {
+				expect(is).not_().to_be_null();
+				continue;
+			}
+			expect(is->clip_offset).to_equal(was->clip_offset);
+			expect(nodes_of(*is)).to_equal(nodes_of(*was));
+		}
 	});
 });
 // clang-format on

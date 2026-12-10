@@ -38,9 +38,17 @@ using namespace deluge::project;
 // Projection operates on the owner-resolved DOM store. There is no bare-AutoParam form: an AutoParam holds no node
 // storage.
 namespace {
-/// @brief @p cables' depth lanes, copied over baseline 0 (every copy is in no owner's store).
-std::vector<DocCableDepth> unownedDepths(PatchCableSet& cables) {
+/// @brief The baseline a copy of a lane over @p baseline is over: 0, or with KEPT its own.
+int32_t copyBaseline(CopyFrame frame, int32_t baseline) {
+	return frame == CopyFrame::KEPT ? baseline : kUnownedBaseline;
+}
+
+/// @brief @p cables' depth lanes, copied over baseline 0 (every copy is in no owner's store), or with KEPT as stored.
+std::vector<DocCableDepth> copiedDepths(PatchCableSet& cables, CopyFrame frame) {
 	std::vector<DocCableDepth> depths = cables.depthStore();
+	if (frame == CopyFrame::KEPT) {
+		return depths;
+	}
 	for (DocCableDepth& depth : depths) {
 		const int32_t baseline = cables.baselineOf(static_cast<int32_t>(cableWordOf(depth.depth)));
 		depth.amount.clip_offset = add_saturating(depth.amount.clip_offset, int64_t{baseline});
@@ -68,7 +76,7 @@ DocParamSet toDocParamSet(ParamSet& paramSet) {
 	return doc;
 }
 
-DocParamSet toDocParamSetFromStore(ParamSet& paramSet) {
+DocParamSet toDocParamSetFromStore(ParamSet& paramSet, CopyFrame frame) {
 	// Serialise both value and nodes from the owner-resolved DOM store, the authoritative record. Every persistent
 	// value-setter (initParams, the DOM-first reads, edits, the setupAs*/initAmount preset builders) writes
 	// docForParam's base, so the store holds the value to persist with no engine read.
@@ -80,7 +88,8 @@ DocParamSet toDocParamSetFromStore(ParamSet& paramSet) {
 		deluge::project::DocAutoParam* slot = paramSet.docForParam(p);
 		DocAutoParam& lane = doc.params[*laneIndexOf(doc, paramSet.getParamKind(), p)];
 		lane.absolute_nodes = slot->absolute_nodes;
-		assign_values(lane, kUnownedBaseline, *slot, paramSet.baselineOf(p)); // over baseline 0, as every copy
+		const int32_t baseline = paramSet.baselineOf(p);
+		assign_values(lane, copyBaseline(frame, baseline), *slot, baseline);
 	}
 	return doc;
 }
@@ -146,39 +155,39 @@ DocParamManager toDocParamManager(ParamManager& paramManager) {
 	// Slot [2]: patch cables.
 	if (ParamCollection* c = paramManager.summaries[2].paramCollection;
 	    c != nullptr && c->getParamKind() == Kind::PatchCable) {
-		doc.cable_depths = unownedDepths(*static_cast<PatchCableSet*>(c));
+		doc.cable_depths = copiedDepths(*static_cast<PatchCableSet*>(c), CopyFrame::UNOWNED);
 	}
 	return doc;
 }
 
-DocParamManager toDocParamManagerFromStore(ParamManager& paramManager) {
+DocParamManager toDocParamManagerFromStore(ParamManager& paramManager, CopyFrame frame) {
 	// Patched/unpatched/expression scalars from the DOM store (toDocParamSetFromStore); the cable depths are the
 	// set's lanes either way. Used by the Sound save path so the persisted values come from the authoritative store,
 	// never what plays.
 	DocParamManager doc;
 	if (ParamCollection* c = paramManager.summaries[0].paramCollection; isUnpatchedSetSlot(c)) {
-		*storeFor(doc, c->getParamKind()) = toDocParamSetFromStore(*static_cast<ParamSet*>(c));
+		*storeFor(doc, c->getParamKind()) = toDocParamSetFromStore(*static_cast<ParamSet*>(c), frame);
 	}
 	if (ParamCollection* c = paramManager.summaries[1].paramCollection;
 	    c != nullptr && c->getParamKind() == Kind::Patched) {
-		*storeFor(doc, Kind::Patched) = toDocParamSetFromStore(*static_cast<ParamSet*>(c));
+		*storeFor(doc, Kind::Patched) = toDocParamSetFromStore(*static_cast<ParamSet*>(c), frame);
 	}
 	if (paramManager.getExpressionParamSetOffset() != 0) {
 		if (ExpressionParamSet* e = paramManager.getExpressionParamSet(); e != nullptr) {
-			doc.expression = toDocParamSetFromStore(*e);
+			doc.expression = toDocParamSetFromStore(*e, frame);
 		}
 	}
 	if (ArpParamSet* arp = paramManager.getArpParamSet(); arp != nullptr) {
-		doc.arp = toDocParamSetFromStore(*arp);
+		doc.arp = toDocParamSetFromStore(*arp, frame);
 	}
 	if (ParamCollection* c = paramManager.summaries[2].paramCollection;
 	    c != nullptr && c->getParamKind() == Kind::PatchCable) {
-		doc.cable_depths = unownedDepths(*static_cast<PatchCableSet*>(c));
+		doc.cable_depths = copiedDepths(*static_cast<PatchCableSet*>(c), frame);
 	}
 	return doc;
 }
 
-std::vector<DocMidiParam> toDocMidiParams(MIDIParamCollection& midi) {
+std::vector<DocMidiParam> toDocMidiParams(MIDIParamCollection& midi, CopyFrame frame) {
 	// Copy each CC param's identity (cc) + value/nodes. Nodes come from the CC's CURRENT store via docForParam —
 	// the bound tree entry when bound (where runtime edits land), the inline nodes_ otherwise — NOT the inline
 	// store directly (which goes stale once bound, so reading it would drop edits on save).
@@ -190,7 +199,8 @@ std::vector<DocMidiParam> toDocMidiParams(MIDIParamCollection& midi) {
 		// what plays would make the players the source of the scalar.
 		deluge::project::DocAutoParam* d = midi.docForParam(i);
 		DocMidiParam& entry = out.emplace_back(DocMidiParam{.cc = midi.params[i].cc});
-		assign_values(entry.param, kUnownedBaseline, *d, midi.baselineOf(midi.params[i].cc)); // over baseline 0
+		const int32_t baseline = midi.baselineOf(midi.params[i].cc);
+		assign_values(entry.param, copyBaseline(frame, baseline), *d, baseline);
 	}
 	return out;
 }
