@@ -30,6 +30,7 @@
 #include "libdeluge/midi_io.h"
 #include "libdeluge/system.h"
 #include "mem_functions.h"
+#include "midi/protocol/clock.h"
 #include "midi/sysex_sender.h"
 #include "midi/ump.h"
 #include "model/song/song.h"
@@ -541,26 +542,27 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, u
 	const uint8_t data2 = message.data2;
 
 	if (message.is_system() && cable.receiveClock) {
-		switch (message.kind) {
-		case Kind::SongPosition:
-			if (currentSong) {
-				playbackHandler.positionPointerReceived(data1, data2);
+		// The protocol decodes the timing message; what it does to playback is PlaybackHandler's policy
+		if (const auto event = deluge::midi::decode_clock(message, timer != nullptr ? *timer : 0)) {
+			switch (event->kind) {
+			case deluge::midi::ClockEventKind::SongPosition:
+				if (currentSong) {
+					playbackHandler.positionPointerReceived(event->song_position);
+				}
+				break;
+			case deluge::midi::ClockEventKind::Start:
+				playbackHandler.startMessageReceived();
+				break;
+			case deluge::midi::ClockEventKind::Continue:
+				playbackHandler.continueMessageReceived();
+				break;
+			case deluge::midi::ClockEventKind::Stop:
+				playbackHandler.stopMessageReceived();
+				break;
+			case deluge::midi::ClockEventKind::Tick:
+				playbackHandler.clockMessageReceived(event->stamp);
+				break;
 			}
-			break;
-		case Kind::Start:
-			playbackHandler.startMessageReceived();
-			break;
-		case Kind::Continue:
-			playbackHandler.continueMessageReceived();
-			break;
-		case Kind::Stop:
-			playbackHandler.stopMessageReceived();
-			break;
-		case Kind::Clock:
-			playbackHandler.clockMessageReceived(timer != nullptr ? *timer : 0);
-			break;
-		default:
-			break;
 		}
 	}
 	else {

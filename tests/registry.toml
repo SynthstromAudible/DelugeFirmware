@@ -886,7 +886,7 @@ kind = "regression"
 gates = "MIDI input on DIN and USB reaches the app as the MIDI 1.0 and USB-MIDI 1.0 specs say, each architecture bug a leg"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "midi_input"
-markers = ["MI-USB-NOTE", "MI-SD-BUSY", "MI-TRANSFERS", "MI-CABLE", "MI-OVERFLOW-USB", "MI-OVERFLOW-DIN", "MI-USB-CORRUPT", "MI-CIN-MISMATCH", "MI-SYSEX-RS", "MI-TUNE", "MI-STALE", "MI-MALFORMED", "MI-INTERLEAVE", "MI-DIN-REALTIME", "MI-DETACH"]
+markers = ["MI-USB-NOTE", "MI-SD-BUSY", "MI-TRANSFERS", "MI-CABLE", "MI-OVERFLOW-USB", "MI-OVERFLOW-DIN", "MI-USB-CORRUPT", "MI-CIN-MISMATCH", "MI-SYSEX-RS", "MI-TUNE", "MI-STALE", "MI-MALFORMED", "MI-INTERLEAVE", "MI-DIN-REALTIME", "MI-DETACH", "MI-CLOCK-RECEIVE"]
 result = "MI-RESULT failures=0"
 tier = "pr"
 job = "app"

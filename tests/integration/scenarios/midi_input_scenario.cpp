@@ -408,11 +408,35 @@ void leg_detach() {
 	check("DETACH", flatten(take_usb()), {});
 }
 
-constexpr void (*kLegs[])() = {leg_usb_note,    leg_sd_busy,      leg_transfers,
-                               leg_cable,       leg_overflow_usb, leg_overflow_din,
-                               leg_usb_corrupt, leg_cin_mismatch, leg_sysex_running_status,
-                               leg_tune,        leg_stale,        leg_malformed,
-                               leg_interleave,  leg_din_realtime, leg_detach};
+// Start, clock and stop move playback only from a cable set to receive clock: with DIN's `receiveClock` off the
+// messages change nothing; with it on, start follows the external clock and stop ends it.
+void leg_clock_receive() {
+	fresh(nullptr);
+	MIDICable& din = MIDIDeviceManager::dinMIDIPorts;
+	const bool saved = din.receiveClock;
+	const Bytes start_and_ticks{0xFA, 0xF8, 0xF8};
+	din.receiveClock = false;
+	din_in(start_and_ticks);
+	const bool ignored = playbackHandler.isExternalClockActive();
+	din.receiveClock = true;
+	din_in(start_and_ticks);
+	const bool following = playbackHandler.isExternalClockActive();
+	din_in({0xFC});
+	const bool stopped = playbackHandler.isExternalClockActive();
+	din.receiveClock = saved;
+	if (playbackHandler.playbackState != 0) {
+		playbackHandler.endPlayback();
+	}
+	check("CLOCK-RECEIVE",
+	      {static_cast<uint8_t>(ignored), static_cast<uint8_t>(following), static_cast<uint8_t>(stopped)}, {0, 1, 0});
+}
+
+constexpr void (*kLegs[])() = {leg_usb_note,     leg_sd_busy,      leg_transfers,
+                               leg_cable,        leg_overflow_usb, leg_overflow_din,
+                               leg_usb_corrupt,  leg_cin_mismatch, leg_sysex_running_status,
+                               leg_tune,         leg_stale,        leg_malformed,
+                               leg_interleave,   leg_din_realtime, leg_detach,
+                               leg_clock_receive};
 
 void run_tick() {
 	switch (g_stage) {
