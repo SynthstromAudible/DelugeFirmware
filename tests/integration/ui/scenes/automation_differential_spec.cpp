@@ -904,6 +904,19 @@ std::vector<LedgerCase> fix_cases() {
 	        .up(9, 6)
 	        .up(2, 2)
 	        .tap(ButtonId::Back));
+	// A pad held past the hold time and turned, then the note editor entered over it from its row's audition: the
+	// editor's presses end with the entry, out of the param editor before the selection's refresh, so the rings go to
+	// the knobs' own params.
+	add("note_editor_entry_ends_a_held_pad", K::SYNTH, 300, 18,
+	    editor(K::SYNTH)
+	        .pad(3, 1)
+	        .down(4, 3)
+	        .wait(600)
+	        .turn(EncoderRole::GoldLower, -2)
+	        .down(kAudition, note_row(K::SYNTH, 0))
+	        .pad(kVelocityX, kVelocityY)
+	        .up(kAudition, note_row(K::SYNTH, 0))
+	        .up(4, 3));
 	// Pad selection: on (the first column's middle), a column, a turn on it, a range of two columns and a turn on its
 	// first end, then off (the knobs' own position). The rings after each.
 	add("pad_selection_shows_the_column_and_range", K::SYNTH, 300, 18,
@@ -1308,10 +1321,11 @@ constexpr uint8_t kPortedThrough = 18;
 ///        push, the rename scene pushed on it): they run against the scene through the root view alone.
 constexpr uint8_t kRootViewTask = 18;
 /// The root-view cases whose digest carries the knobs' indicator levels.
-constexpr std::array<std::string_view, 6> kKnobCases{
-    "menu_view_gold_turns_are_the_editors",     "editor_gold_turns_show_the_knobs",
-    "range_gold_turns_show_both_ends",          "menu_view_range_shows_both_ends",
-    "pad_selection_shows_the_column_and_range", "menu_view_timer_puts_the_rings_back"};
+constexpr std::array<std::string_view, 7> kKnobCases{
+    "note_editor_entry_ends_a_held_pad",  "menu_view_gold_turns_are_the_editors",
+    "editor_gold_turns_show_the_knobs",   "range_gold_turns_show_both_ends",
+    "menu_view_range_shows_both_ends",    "pad_selection_shows_the_column_and_range",
+    "menu_view_timer_puts_the_rings_back"};
 
 /// @brief Whether a case runs against the scene: its task has landed, it waits on no other lane, and legacy decides it.
 bool ported(const LedgerCase& lc) {

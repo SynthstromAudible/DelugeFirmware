@@ -212,15 +212,15 @@ Result AutomationScene::enter_note_editor() {
 	// From the param editor its presses end and the step its presses or knobs opened closes, held or not.
 	if (mode() == Mode::Param) {
 		end_editor_presses();
-		if (ports_->automation_edits != nullptr) {
-			ports_->automation_edits->end_hold();
-		}
+		end_editor_hold();
 	}
 	end_fold_presses();
 	base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
-	ports_->automation_selection->select_note_velocity(context_.owner, kVelocityShortcut);
+	// Out of the param editor before the selection's knob refresh, as `main` clears its param first: the rings go to
+	// the knobs' own params, not the lane's.
 	pad_selection_mode_ = false;
 	editor_ = NoteEditor{};
+	ports_->automation_selection->select_note_velocity(context_.owner, kVelocityShortcut);
 	s->take(services::NoteSurface::AUTOMATION_NOTES);
 	restart_blink();
 	refresh();

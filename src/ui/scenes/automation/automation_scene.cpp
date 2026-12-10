@@ -293,6 +293,15 @@ void AutomationScene::to_overview() {
 	refresh();
 }
 
+void AutomationScene::end_editor_hold() {
+	if (ports_ == nullptr || ports_->automation_edits == nullptr) {
+		return;
+	}
+	ending_hold_ = true;
+	ports_->automation_edits->end_hold();
+	ending_hold_ = false;
+}
+
 void AutomationScene::end_editor_presses() {
 	ParamEditor* editor = param_editor();
 	services::NoteEditSession* s = edit_session();
@@ -306,9 +315,7 @@ void AutomationScene::end_editor_presses() {
 				(void)s->release(static_cast<services::PressSlot>(i));
 			}
 		}
-		if (ports_ != nullptr && ports_->automation_edits != nullptr) {
-			ports_->automation_edits->end_hold();
-		}
+		end_editor_hold();
 	}
 	editor->selection = std::monostate{};
 }
@@ -323,8 +330,8 @@ void AutomationScene::release_editor_press(uint8_t x, uint8_t y) {
 		const auto& press = presses[i];
 		if (press.has_value() && press->x == x && press->y == y) {
 			(void)s->release(static_cast<services::PressSlot>(i));
-			if (s->count() == 0 && ports_ != nullptr && ports_->automation_edits != nullptr) {
-				ports_->automation_edits->end_hold();
+			if (s->count() == 0) {
+				end_editor_hold();
 			}
 			return;
 		}

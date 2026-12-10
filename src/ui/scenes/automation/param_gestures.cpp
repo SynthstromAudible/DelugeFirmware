@@ -326,12 +326,8 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 	if (event.velocity == 0) {
 		if (const std::optional<services::PressSlot> slot = slot_of(*session, x, y)) {
 			(void)session->release(*slot);
-			if (session->count() == 0 && edits != nullptr) {
-				// `main` moves the knobs' region while its notes-pressed mode still holds, so the rings it refreshes
-				// there stay as the hold left them.
-				ending_hold_ = true;
-				edits->end_hold();
-				ending_hold_ = false;
+			if (session->count() == 0) {
+				end_editor_hold();
 			}
 		}
 		if (session->count() != 0) {

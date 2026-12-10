@@ -215,6 +215,9 @@ private:
 	/// @brief The param editor's held pads let go without writing, its pad selection ended: what leaving the editor
 	///        or the view does to them.
 	void end_editor_presses();
+	/// @brief The editor's hold ended through the edits port (the knobs' region back, the step closed), the hold
+	///        still counted while it ends.
+	void end_editor_hold();
 	/// @brief The session's press on (@p x, @p y) let go, the hold's step closed when it was the last: a param editor's
 	///        pad released after the editor went back to the overview.
 	void release_editor_press(uint8_t x, uint8_t y);
@@ -422,7 +425,8 @@ private:
 	uint32_t blink_fired_step_ = UINT32_MAX;
 	/// When the interpolation and pad-selection shortcuts flash next; none while each is not blinking, so the next
 	/// frame that blinks it flashes at once.
-	/// Whether the editor's last held pad is being let go: its hold still counts while the hold's end refreshes.
+	/// While the last held pad's hold ends, the refresh its end triggers still counts the hold (`main` moves the
+	/// knobs' region before leaving its notes-pressed mode).
 	bool ending_hold_ = false;
 	std::optional<uint32_t> interpolation_flash_ms_;
 	std::optional<uint32_t> pad_selection_flash_ms_;
