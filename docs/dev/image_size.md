@@ -8,7 +8,7 @@ it leaves over becomes the internal heap. Measured on 2026-10-11 at `10e2f7133`.
 ## Measuring
 
 - **Section sizes:** `llvm-size -A -d build/RelWithDebInfo/deluge.elf`.
-- **Headroom:** the SRAM heap, `__sram_heap_end - __sram_heap_start` (`0x202EB000`, the RTT reserve, minus the start).
+- **Headroom:** the SRAM heap, `__sram_heap_end - __sram_heap_start` (`0x202EBFC0`, the RTT reserve, minus the start).
   The heap starts after the C++ constructor list, which ends the image (see [Applied](#applied)), and rza1l-hal
   ASSERTs at link time that it is not negative; `src/platform/device/linker/sdram_sections.x` ASSERTs that it is at
   least `__sram_heap_floor` (100 KiB). The heap fills at boot whatever its size (`alloc_fast` falls back to SDRAM), so
@@ -178,7 +178,7 @@ Read off the linker scripts and the image's symbols. The loader item is built (s
 
 - **The heap start is rounded up to 64 KB.** rza1-rt's `link_rtt.x` (deluge-sdk) does `. = ALIGN(0x10000); end = .;
   __sram_heap_start = end;`. The heap does not need the rounding. Starting the heap at the unrounded image end returns 0–64 KB (41 KB at `10e2f7133`). It also moves the
-  image ceiling from `0x202E0000` to the RTT reserve at `0x202EB000`. The `code_end` metadata can keep the rounded
+  image ceiling from `0x202E0000` to the RTT reserve at `0x202EBFC0`. The `code_end` metadata can keep the rounded
   value.
 - **SDRAM content is placed by the loader.** `.sdram_init` and `.sdram_exidx` load at their SDRAM addresses; the
   app-loader decodes each segment of the DAPP image there, checks its CRC and cleans the caches before it branches
@@ -201,7 +201,7 @@ shrink them; SDRAM segments are deflated. Read off the RelWithDebInfo ELFs and `
 | | Before (`80630bf81`) | After (placed, `ea5a99056`) |
 |---|---:|---:|
 | SRAM heap | 556,048 B | 564,544 B |
-| Image SRAM end (`__image_end`) / room under `0x202EB000` | `0x202EB3B4` / −948 B | `0x20262280` / 560,512 B |
+| Image SRAM end (`__image_end`) / room under the RTT reserve (`0x202EBFC0`) | `0x202EB3B4` / 3,084 B | `0x20262280` / 564,544 B |
 | Image stored in the slot | — | 1,849,491 B |
 | Slot room left | — | 1,034,093 B |
 
@@ -287,7 +287,8 @@ steps 1 and 2 below except moving the sample-stream `REGISTRY`:
   the audio tier or an interrupt. They are 15,868 B, measured as +18,976 B of SRAM heap together with the row
   shrinks that followed (heap 306,208 → 325,184 B at `8e794a52b`). The script ASSERTs more than 8 KB of them in
   `.sdram_init`, so a rename that stops the pattern matching fails the link.
-- The image ends with its boot-only tail, the C++ constructor list, which `__sram_heap_base` hands to the heap.
+- The image ends with the C++ constructor list, which only the boot reads; the SRAM heap starts right after it
+  (`__sram_heap_base`).
   rza1l-hal starts the heap at that hook, or at the unrounded image end.
 - `-Oz` on the cold C++ (`cmake/optimise_for_size.cmake`, device builds only).
 - The logger is installed only after `Board::new` turns the MMU on.
