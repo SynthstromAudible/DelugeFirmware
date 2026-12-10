@@ -246,20 +246,14 @@ void recountSmallestMPEZonesForCable(MIDICable& cable) {
 		return;
 	}
 
-	if (cable.protocol.zones(deluge::midi::Direction::Out).lower_last_member()
-	    && cable.protocol.zones(deluge::midi::Direction::Out).lower_last_member()
-	           < lowestLastMemberChannelOfLowerZoneOnConnectedOutput) {
-
-		lowestLastMemberChannelOfLowerZoneOnConnectedOutput =
-		    cable.protocol.zones(deluge::midi::Direction::Out).lower_last_member();
+	const deluge::midi::MpeZones& out = cable.protocol.zones(deluge::midi::Direction::Out);
+	if (out.lower_last_member() && out.lower_last_member() < lowestLastMemberChannelOfLowerZoneOnConnectedOutput) {
+		lowestLastMemberChannelOfLowerZoneOnConnectedOutput = out.lower_last_member();
 	}
 
-	if (cable.protocol.zones(deluge::midi::Direction::Out).upper_last_member() != 15
-	    && cable.protocol.zones(deluge::midi::Direction::Out).upper_last_member()
-	           > highestLastMemberChannelOfUpperZoneOnConnectedOutput) {
-
-		highestLastMemberChannelOfUpperZoneOnConnectedOutput =
-		    cable.protocol.zones(deluge::midi::Direction::Out).upper_last_member();
+	if (out.upper_last_member() != 15
+	    && out.upper_last_member() > highestLastMemberChannelOfUpperZoneOnConnectedOutput) {
+		highestLastMemberChannelOfUpperZoneOnConnectedOutput = out.upper_last_member();
 	}
 }
 

@@ -358,8 +358,10 @@ void MidiEngine::midiSysexReceived(MIDICable& cable, const deluge::midi::Receive
 		return;
 	}
 	const auto& command = std::get<DelugeCommand>(request);
-	// The handlers take the cable's own reassembly buffer, from the command byte through the F7
-	uint8_t* const payloadStart = received.message.data() + (command.payload.data() - received.message.data());
+	// The handlers take the cable's own reassembly buffer, writable, from the command byte through the F7: the
+	// command's payload is a read-only view of the same bytes, so its offset into the message picks them out
+	const auto payloadOffset = static_cast<size_t>(command.payload.data() - received.message.data());
+	uint8_t* const payloadStart = received.message.subspan(payloadOffset).data();
 	const auto payloadLength = static_cast<int32_t>(command.payload.size());
 	switch (command.command) {
 	case SysEx::SysexCommands::Ping: { // PING test message, reply

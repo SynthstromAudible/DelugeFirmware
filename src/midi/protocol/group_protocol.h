@@ -31,6 +31,7 @@
 #include <optional>
 #include <span>
 #include <utility>
+#include <variant>
 
 namespace deluge::midi {
 
@@ -39,7 +40,8 @@ enum class Direction : uint8_t { In, Out };
 
 /// @brief A SysEx message a group completed, and the request it carries.
 struct ReceivedSysex {
-	/// The message, framed by `F0` and `F7`, in the group's reassembly buffer until its next SysEx packet.
+	/// The message, framed by `F0` and `F7`, in the group's reassembly buffer until its next SysEx packet or
+	/// `forget_sysex()`.
 	std::span<uint8_t> message;
 	SysexRequest request;
 };
@@ -71,7 +73,7 @@ public:
 		return midi::reply_header(reply_id_, message);
 	}
 	[[nodiscard]] constexpr SysexId reply_id() const { return reply_id_; }
-	/// @brief What a request under @p id does to the replies (tests; the device model).
+	/// @brief Sets the ID replies go under, as a Deluge command under @p id would (tests; the device model).
 	constexpr void set_reply_id(SysexId id) { reply_id_ = id; }
 	/// @brief Drops a SysEx begun and never ended (the group went away mid-message).
 	void forget_sysex() { sysex_in_.reset(); }
