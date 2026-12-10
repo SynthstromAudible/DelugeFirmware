@@ -151,5 +151,22 @@ class HoldTimeoutTests(unittest.TestCase):
         self.assertIn("TRCMUX_SEL not read", text)
 
 
+class JLinkScriptDefaultTests(unittest.TestCase):
+    def test_deluge_jlinkscript_wins(self):
+        self.assertEqual(
+            deluge_jlink.default_jlinkscript(
+                {"DELUGE_JLINKSCRIPT": "/x/a.JLinkScript"}
+            ),
+            "/x/a.JLinkScript",
+        )
+
+    def test_else_a_deluge_sdk_clone_beside_this_checkout(self):
+        repo = Path(deluge_jlink.REPO)
+        self.assertEqual(
+            Path(deluge_jlink.default_jlinkscript({})),
+            repo.parent / "deluge-sdk" / "rza1_debug.JLinkScript",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

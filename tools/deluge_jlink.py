@@ -9,7 +9,7 @@ since the two backends differ in how they reset the core and how hard they poll 
 The load goes through the app-loader's menu (tools/probe_load.py). The probe asks the next boot to hold,
 resets the board, waits for the loader's answer, writes the ELF's segments through the uncached mirror (SRAM
 ones into the loader's staging window), and requests the launch. The loader starts SDRAM and does the
-trampoline's cache maintenance. The JLinkScript's halt-only reset is no longer what starts the image. The
+trampoline's cache maintenance. The image is started by the loader's trampoline, not a reset. The
 whole load is one gdb session (probe_load.jlink_commands): before the reset a preflight reads the trace-pin
 state (probe_load.preflight), clearing pins that hold the SPI flash or refusing with the reason; a loader that
 never holds is diagnosed from the core's state; after the launch request the core runs while the state word is
@@ -22,7 +22,7 @@ Two traps this deliberately avoids, both learned the hard way:
     the Cortex-A9 debug unit, and the JLinkScript's halt-only reset never clears it -- so it fires as a
     bogus SIGTRAP at a shifted address on every subsequent load until the board is power-cycled.
   * It passes the RTT control-block address explicitly instead of relying on a scan. The block lives in
-    the UNCACHED SDRAM alias (0x602Exxxx) because the D-cache covers SRAM and a cached block reads stale
+    the uncached SRAM mirror (0x602Exxxx) because the D-cache covers SRAM and a cached block reads stale
     over the MEM-AP; that address is outside the ranges J-Link scans by default.
 
 Exit codes (identical to deluge_run.py):
@@ -67,11 +67,17 @@ DEFAULT_INTERFACE = "swd"
 DEFAULT_SPEED = "4000"
 DEFAULT_GDB = os.path.join(TOOLCHAIN, "arm-none-eabi-gcc/bin/arm-none-eabi-gdb")
 DEFAULT_NM = os.path.join(TOOLCHAIN, "arm-none-eabi-gcc/bin/arm-none-eabi-nm")
-# The SDK's halt-only reset script: DELUGE_JLINKSCRIPT when set (e.g. the pinned SDK's cargo checkout), else a local
-# deluge-sdk clone beside this one.
-DEFAULT_JLINKSCRIPT = os.environ.get("DELUGE_JLINKSCRIPT") or os.path.expanduser(
-    "~/GitHub/deluge-sdk/rza1_debug.JLinkScript"
-)
+
+
+def default_jlinkscript(env=os.environ) -> str:
+    """The SDK's halt-only reset script: DELUGE_JLINKSCRIPT when set (e.g. the pinned SDK's cargo checkout), else
+    the one in a deluge-sdk clone beside this checkout."""
+    return env.get("DELUGE_JLINKSCRIPT") or os.path.join(
+        os.path.dirname(REPO), "deluge-sdk", "rza1_debug.JLinkScript"
+    )
+
+
+DEFAULT_JLINKSCRIPT = default_jlinkscript()
 # The Linux CLI binary is JLinkGDBServerCLExe; note ./dbt debug -j looks for JLinkGDBServerCL (no Exe)
 # and falls back to a Windows path, so it does not work here.
 SERVER_CANDIDATES = ("JLinkGDBServerCLExe", "JLinkGDBServerCL")

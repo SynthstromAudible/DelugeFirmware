@@ -64,10 +64,11 @@ import trace_profile
 PROBE_SIDE = ("capture.py", "decode.py", "jlink.py", "coresight.py", "elf.py")
 # The probe side also needs tools/probe_load.py, which capture.py imports.
 PROBE_SIDE_SHARED = ("probe_load.py",)
-# DELUGE_JLINKSCRIPT when set (e.g. the pinned SDK's cargo checkout), else a local deluge-sdk clone.
+# DELUGE_JLINKSCRIPT when set (e.g. the pinned SDK's cargo checkout), else the one in a deluge-sdk clone beside this
+# checkout.
 DEFAULT_SCRIPT = Path(
     os.environ.get("DELUGE_JLINKSCRIPT")
-    or Path.home() / "GitHub/deluge-sdk/rza1_debug.JLinkScript"
+    or REPO.parent / "deluge-sdk/rza1_debug.JLinkScript"
 )
 DEFAULT_OUT = REPO / ".superpowers/estate/trace"
 OBJCOPY_CANDIDATES = (
