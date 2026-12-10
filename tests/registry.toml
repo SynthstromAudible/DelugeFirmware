@@ -2686,6 +2686,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_rig_flash"]
 
 [[harness]]
+name = "rig-settings"
+template = "unittest"
+path = "tools"
+gates = "the probe settings tool backs up the settings sector first, writes the request last, never writes flash itself and reads every write back"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_rig_settings"]
+
+[[harness]]
 name = "ui-parity"
 path = "."
 level = "integration"

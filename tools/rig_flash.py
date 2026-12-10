@@ -15,7 +15,8 @@ boot slot A (stage-0's block at flash offset 0) and nothing outside the boot slo
 tool writes only RAM and the probe's registers itself.
 
 backup   reads stage-0's block, both boot slots and the app slot through the flash window into DIR, each twice (the
-         two reads must agree), with their sizes and SHA-256s in DIR/manifest.json. A DIR already holding a backup is
+         two reads must agree), with their sizes and SHA-256s in DIR/manifest.json and each SHA-256 beside its file
+         (for sha256sum -c). A DIR already holding a backup is
          refused without --force; with --against each region must match its slice of a full-flash image.
 reset    clears WOVF, pulses nRESET with J-Link Commander (`--commander`, JLinkExe), and says what booted and what
          became of each slot that was pending: stage-0 reads it as a power-on reset, so a pending loader gets its
@@ -397,14 +398,16 @@ def _again(r: Region) -> str:
     return f"{r.name}.again.bin"
 
 
-def backup_commands(out: Path) -> list[str]:
+def backup_commands(
+    out: Path, regions: Sequence[Region] = REGIONS, base: int = XIP
+) -> list[str]:
     """gdb commands: the trace-pin preflight (which ends the session on a refusal), then each region read through
-    the flash window into `out`, then each read again, for the backup to compare."""
+    the flash window at `base` into `out`, then each read again, for the backup to compare."""
     cmds = probe_load.preflight_jlink()
     for name in (lambda r: r.file, _again):
         cmds += [
-            f"dump binary memory {out / name(r)} {XIP + r.offset:#x} {XIP + r.offset + r.length:#x}"
-            for r in REGIONS
+            f"dump binary memory {out / name(r)} {base + r.offset:#x} {base + r.offset + r.length:#x}"
+            for r in regions
         ]
     return cmds + ["detach", "quit"]
 
@@ -920,12 +923,31 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+@dataclass(frozen=True)
+class Backup:
+    """What a backup reads: the regions, the window they are read through, and the region that must not read all
+    0xFF (stage-0's block: a flash that reads blank there is not being read), if any."""
+
+    regions: Sequence[Region] = REGIONS
+    base: int = XIP
+    not_blank: Region | None = REGIONS[0]
+
+
+# The backup a write needs: stage-0's block, both boot slots and the app slot.
+FLASH_BACKUP = Backup()
+
+
 def backup(
-    out: Path, run: Runner, force: bool = False, against: Path | None = None
+    out: Path,
+    run: Runner,
+    force: bool = False,
+    against: Path | None = None,
+    what: Backup = FLASH_BACKUP,
 ) -> dict:
     """Read the regions, each twice, into a new dir beside `out`, and put it in `out`'s place only once its manifest
     is written: a backup that fails leaves `out` as it was. An `out` already holding files is refused unless
-    `force`. With `against`, a full-flash image, each region must match its slice of it."""
+    `force`. With `against`, a full-flash image, each region must match its slice of it. Each region's file has its
+    SHA-256 in the manifest, and beside it as `sha256sum -c` reads it."""
     if out.exists() and not out.is_dir():
         raise RigFlashError(f"{out} is not a directory")
     if out.exists() and any(out.iterdir()) and not force:
@@ -937,7 +959,7 @@ def backup(
     out.parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=f".{out.name}.new-", dir=out.parent))
     try:
-        manifest = _read_backup(work, run, image, against)
+        manifest = _read_backup(work, run, image, against, what)
         if out.exists():
             old = Path(tempfile.mkdtemp(prefix=f".{out.name}.old-", dir=out.parent))
             out.rename(old / out.name)
@@ -951,11 +973,13 @@ def backup(
 
 
 def _read_backup(
-    out: Path, run: Runner, image: bytes | None, against: Path | None
+    out: Path, run: Runner, image: bytes | None, against: Path | None, what: Backup
 ) -> dict:
     """Read the regions into the new dir `out` and write its manifest there."""
     try:
-        session = run(backup_commands(out), None, None, BACKUP_TIMEOUT_S)
+        session = run(
+            backup_commands(out, what.regions, what.base), None, None, BACKUP_TIMEOUT_S
+        )
         try:
             verdict = probe_load.preflight_from_reads(session.lines)
         except probe_load.ReadError as exc:
@@ -965,7 +989,7 @@ def _read_backup(
         if verdict.action is probe_load.Action.REFUSE:
             raise RigFlashError(verdict.message)
         regions = []
-        for r in REGIONS:
+        for r in what.regions:
             path, again = out / r.file, out / _again(r)
             got = path.stat().st_size if path.exists() else 0
             if got != r.length:
@@ -980,6 +1004,7 @@ def _read_backup(
             if image is not None and image[r.offset : r.offset + r.length] != data:
                 raise RigFlashError(f"{r.name} does not match its slice of {against}")
             sha = hashlib.sha256(data).hexdigest()
+            (out / f"{r.file}.sha256").write_text(f"{sha}  {r.file}\n")
             regions.append(
                 {
                     "name": r.name,
@@ -990,10 +1015,11 @@ def _read_backup(
                 }
             )
     finally:
-        for r in REGIONS:
+        for r in what.regions:
             (out / _again(r)).unlink(missing_ok=True)
-    if (out / REGIONS[0].file).read_bytes() == b"\xff" * REGIONS[0].length:
-        raise RigFlashError("stage-0's block reads all 0xFF: not a backup to keep")
+    blank = what.not_blank
+    if blank and (out / blank.file).read_bytes() == b"\xff" * blank.length:
+        raise RigFlashError(f"{blank.name} reads all 0xFF: not a backup to keep")
     manifest = {
         "created": datetime.datetime.now(datetime.timezone.utc).isoformat(
             timespec="seconds"
@@ -1006,14 +1032,14 @@ def _read_backup(
     return manifest
 
 
-def verify_backup(src: Path) -> dict:
+def verify_backup(src: Path, regions: Sequence[Region] = REGIONS) -> dict:
     """The backup's manifest, once every region's file matches it."""
     try:
         manifest = json.loads((src / MANIFEST).read_text())
     except (OSError, ValueError) as exc:
         raise RigFlashError(f"no backup in {src}") from exc
     names = [(r["name"], r["offset"], r["length"]) for r in manifest.get("regions", [])]
-    if names != [(r.name, r.offset, r.length) for r in REGIONS]:
+    if names != [(r.name, r.offset, r.length) for r in regions]:
         raise RigFlashError(
             f"the backup in {src} does not hold the regions this tool reads"
         )

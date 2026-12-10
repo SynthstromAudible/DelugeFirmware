@@ -53,7 +53,8 @@ confirm words then say what booted. The exit codes:
 | 75 | another run holds the rig (`tools/rig_lock.py`; `--wait` waits) |
 
 - **Backup first.** `backup DIR` reads stage-0's block, both boot slots and the app slot through the flash window,
-  each twice, and keeps them only when both reads agree. Their sizes and SHA-256s go in `DIR/manifest.json`. A DIR
+  each twice, and keeps them only when both reads agree. Their sizes and SHA-256s go in `DIR/manifest.json`, and each
+  SHA-256 beside its file too (`stage0.bin.sha256`, for `sha256sum -c`). A DIR
   that already holds a backup is refused without `--force`. With `--against`, each region must also match its slice
   of a full-flash image. `write` keeps its backup in `.superpowers/estate/dapp-v2-rig/flash-backup/` of the main
   checkout (`--estate`). When that dir is missing or empty, `write` takes the backup itself before it writes. When
@@ -98,6 +99,46 @@ Recovery, when a written loader does not start:
   written last. A known-good app-loader ELF
   can be loaded straight into RAM the same way, with the halt-only reset and `load`
   (`rig_flash.ram_load_commands()`, or `deluge-load` in `scripts/debug/gdbinit` through OpenOCD).
+
+## The loader's settings: `tools/rig_settings.py`
+
+USB dev upload needs the loader's dev mode on, which is a setting on the loader's `SETTINGS` screen. Nobody presses
+the rig's buttons, so the probe sets it:
+
+    tools/rig_settings.py backup DIR [--force]
+    tools/rig_settings.py show
+    tools/rig_settings.py dev-mode on|off [--reset] [--estate DIR]
+    tools/rig_settings.py restore DIR [--reset]
+
+The loader keeps its settings as a 12-byte record (`DSET`, version 2, flags bit 0 dev mode, the auto-boot byte, a
+CRC-32) at the start of the 64 KB settings sector at flash offset `0x3C0000`. `dev-mode` and `restore` load the SDK's
+settings writer (deluge-sdk `hw-tests/settings-writer`; `--writer` or `$DELUGE_SETTINGS_WRITER`) straight into RAM, as
+`rig_flash.py write` loads the slot writer. The writer changes the sector through the write the loader's `SETTINGS`
+screen makes (`deluge_loader::settings`): the sector erased through the BSP's guarded flash map, the encoded record
+programmed and read back. It writes nothing else, and the tool itself writes only RAM. The exit codes are
+`rig_flash.py`'s.
+
+- **Backup first.** `backup DIR` reads the sector through the uncached mirror of the flash window, twice, and keeps it
+  only when both reads agree, with its SHA-256 in `DIR/manifest.json` and `DIR/settings.bin.sha256`. It is
+  `rig_flash.py`'s backup, so it never replaces a backup without `--force`, and a failed `--force` keeps the old one.
+  `dev-mode` refuses unless the estate dir (`--estate`, `.superpowers/estate/dapp-v2-rig/` in the main checkout)
+  holds a backup in `settings-backup/` that still matches its manifest.
+- **`show`** decodes the record as the loader does, or says the sector is blank or the record invalid (the loader then
+  reads its defaults: dev mode off, auto-boot 5 s).
+- **`dev-mode on|off`** sets dev mode on the stored settings and keeps the auto-boot; a blank or invalid record starts
+  from the defaults. The sector is read back and decoded after the writer answers, and the tool fails (exit 1) unless
+  it now holds dev mode as asked.
+- **`restore DIR`** checks the backup's SHA-256, then writes a record that decodes back through the writer's
+  WRITE-RECORD, or an all-0xFF sector through its ERASE. It refuses a backup that is neither. The sector read back must
+  match the backup.
+- **The reset.** The loader reads its settings as it boots, and the writer idles after its answer, so reset the board
+  afterwards: `tools/rig_flash.py reset` (WOVF cleared, then nRESET, which stage-0 reads as a power-on reset). `--reset`
+  has the writer reset through the watchdog instead; stage-0 reads that as a killed boot, which rolls back from a
+  pending boot slot.
+- **The result.** The writer prints `SETTINGS-WRITER OK ...` or `SETTINGS-WRITER REFUSED code=<n> <reason>` on RTT,
+  with the sector's record before and after. Its request block is at `0x2000F300` and its result block at `0x2000F320`,
+  in data-retention RAM clear of the probe mailbox and the slot writer's blocks. The layout and the codes are in
+  `tools/rig_settings.py`'s docstring and the writer's module docs.
 
 ## Driving the panel from a script: the rig harness
 

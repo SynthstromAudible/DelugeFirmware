@@ -257,8 +257,19 @@ class Backup(unittest.TestCase):
         self.assertEqual(rig_flash.verify_backup(self.out), manifest)
         self.assertEqual(
             sorted(p.name for p in self.out.iterdir()),
-            ["app-slot.bin", "manifest.json", "slot-a.bin", "slot-b.bin", "stage0.bin"],
+            sorted(
+                [
+                    "manifest.json",
+                    *(f"{n}.bin{x}" for n in names for x in ("", ".sha256")),
+                ]
+            ),
         )
+        for r in manifest["regions"]:
+            self.assertEqual(
+                (self.out / f"{r['file']}.sha256").read_text(),
+                f"{r['sha256']}  {r['file']}\n",
+                "each region's SHA-256 beside it, as sha256sum -c reads it",
+            )
 
     def test_two_reads_that_differ_leave_no_backup(self):
         flaky = FakeRun(ok_answer, second={"slot-b": b"\x5b" * 0x70000})
