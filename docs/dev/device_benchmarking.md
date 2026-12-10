@@ -104,9 +104,9 @@ Recovery, when a written loader does not start:
 - **A rescue image in RAM.** The slot writer runs from RAM whatever the flash holds: `restore DIR` writes the
   backed-up loader back as the newest. It refuses a loader restore that would end in the writer's watchdog reset
   unconfirmed, which stage-0 would roll back from at once: pass `--confirm-loader` to boot it at that reset, or
-  `--no-reset` and then `reset` to give it its try. `restore` is for recovery only. It skips a backed-up app slot holding no v2 image, so a restored v1 loader sits beside whatever v2 app was
-  written last. A known-good app-loader ELF
-  can be loaded straight into RAM the same way, with the halt-only reset and `load`
+  `--no-reset` and then `reset` to give it its try. `restore` is for recovery only. It skips a backed-up app slot
+  holding no v2 image, so a restored v1 loader sits beside whatever v2 app was written last. A known-good app-loader
+  ELF can be loaded straight into RAM the same way, with the halt-only reset and `load`
   (`rig_flash.ram_load_commands()`, or `deluge-load` in `scripts/debug/gdbinit` through OpenOCD). That works only
   for an image wholly in SRAM: `deluge-load` refuses an ELF with SDRAM content (the firmware), which goes through the
   app-loader with `tools/deluge_jlink.py`.
@@ -372,8 +372,8 @@ books (`kToneShaperCosts`, `kToneFilterAmpCosts`). The figures are in `docs/dev/
 **The float wavetable load check.** `tools/bench_image.py --out X.elf --no-bench --define DELUGE_WAVETABLE_LOAD_BENCH=ON`
 builds an image that, once the card is ready, writes `DELUGE/WTCACHE/BENCH.WAV`, loads it as each float wavetable kind
 twice (built and cached, then adopted from the cache) through the audio file manager, and deletes its files; with
-`$DELUGE_PROBE_HOST` set, `tools/deluge_jlink.py X.elf --select IP=<probe-host> --until WT-LOAD-DONE --json` collects its
-`WT-LOAD` lines (documented in `src/deluge/bench/wavetable_load_bench.h`). `--no-bench` matters: the streaming bench
+`$DELUGE_PROBE_HOST` set, `tools/deluge_jlink.py X.elf --select IP=<probe-host> --until WT-LOAD-DONE --json` collects
+its `WT-LOAD` lines (documented in `src/deluge/bench/wavetable_load_bench.h`). `--no-bench` matters: the streaming bench
 takes the app loop's bench slot first. Reset the option after (`./dbt configure -DDELUGE_WAVETABLE_LOAD_BENCH=OFF`).
 
 **Filters.** A bench image builds one list (`DELUGE_DSP_BENCH_CASES`), and each list owns its cases as statics, so an

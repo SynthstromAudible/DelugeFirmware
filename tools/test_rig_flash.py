@@ -5,10 +5,10 @@ Gate rig-flash:
     refuses to write without that backup; it checks the trace pins before it loads anything, loads the slot writer
     into RAM, uploads the .uf2 and writes the request magic last, never writes a flash address itself, reads the
     writer's answer and, after its reset, what booted; a restore puts back the backed-up loader and app through the
-    same writer and never stage-0, and refuses a loader restore that would reset unconfirmed. Each region is read twice and kept only when both reads agree; a backup that no
-    longer matches its manifest is refused, not replaced. `reset` checks the pins, clears WOVF, pulses nRESET and
-    says whether each pending slot confirmed itself. With $DELUGE_SDK set, the SDK constants copied here are
-    compared with its sources.
+    same writer and never stage-0, and refuses a loader restore that would reset unconfirmed. Each region is read
+    twice and kept only when both reads agree; a backup that no longer matches its manifest is refused, not replaced.
+    `reset` checks the pins, clears WOVF, pulses nRESET and says whether each pending slot confirmed itself. With
+    $DELUGE_SDK set, the SDK constants copied here are compared with its sources.
 """
 
 import contextlib

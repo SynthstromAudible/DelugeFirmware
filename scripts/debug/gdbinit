@@ -19,12 +19,13 @@ set print sevenbit-strings off
 # the app-loader's placement and cache maintenance. Load that through the
 # app-loader with tools/deluge_jlink.py.
 # GDB has no Python here to read the ELF, so it needs $deluge_elf and
-# $deluge_entry, which `dbt gdb` sets; by hand:
+# $deluge_entry. `dbt gdb` sets both to the firmware's ELF, which this refuses;
+# for an SRAM-only image set them by hand:
 #   set $deluge_elf = "slot-writer.elf"
 #   set $deluge_entry = 0x20020000
 define deluge-load
   if $_isvoid($deluge_elf) || $_isvoid($deluge_entry)
-    echo deluge-load: set $deluge_elf to the ELF's path and $deluge_entry to its entry point (dbt gdb sets both).\n
+    echo deluge-load: set $deluge_elf to the ELF's path and $deluge_entry to its entry point.\n
   else
     # The load runs inside one `monitor` command (about 20 s through a
     # GD32/STM32F103 DAPLink); without a longer timeout GDB drops the reply.

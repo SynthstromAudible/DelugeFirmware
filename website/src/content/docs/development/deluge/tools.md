@@ -15,7 +15,7 @@ If you'd like to use our suggested config, just copy the folder from IDE_configs
 
 ### Loading new firmware via USB (loadfw)
 
-To use this feature, you will need to first flash a build via the SD card that has been built with `ENABLE_SYSEX_LOAD=YES`.
+To use this feature, you will need to first install a build built with `ENABLE_SYSEX_LOAD=YES` (its deluge.uf2, through USB UPDATE).
 
 ```shell
 ./dbt configure -DENABLE_SYSEX_LOAD=YES
