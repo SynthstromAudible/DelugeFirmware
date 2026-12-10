@@ -58,6 +58,9 @@ std::optional<serialization::Value> engineSettingValue(::Song& song, const proje
 /// @{
 Error applySongSetting(::Song& song, std::string_view path, const serialization::Value& value);
 Error applyTrackSetting(::Output& output, std::string_view path, const serialization::Value& value);
+/// @brief Put @p output's recorded clipless bend ranges on the set it plays with no clip: a track loaded or left with
+///        no clip plays what its file or its last edit gave it. A range never set leaves the set's own.
+void projectCliplessBendRanges(::Output& output);
 Error applyLaneSetting(::Drum& drum, std::string_view path, const serialization::Value& value);
 /// A bound row reads its direction from the record, so a projection passes the direction the record held before
 /// (@p previous): the row's setter works out the play position from the direction it is leaving.
@@ -92,10 +95,11 @@ struct ArpOwner {
 /// @param address The arp's group and owner.
 void seedArpRecordAt(::Song& song, const project::SettingAddress& address);
 
-/// @brief The expression set whose bend ranges the owner @p address names plays: a CLIP_VALUES clip's, or a NOTE_ROW
-///        row's. Null for another group, an owner the song does not hold, or one with no set yet.
+/// @brief The expression set whose bend ranges the owner @p address names plays: a CLIP_VALUES clip's, a NOTE_ROW
+///        row's, or a TRACK's clipless set. Null for another group, an owner the song does not hold, one with no set
+///        yet, or a track with a clip (whose set the clip took).
 /// @param song    The song.
-/// @param address The clip's or row's group and owner.
+/// @param address The clip's, row's or track's group and owner.
 /// @return The set, or nullptr.
 const ::ExpressionParamSet* expressionSetAt(::Song& song, const project::SettingAddress& address);
 

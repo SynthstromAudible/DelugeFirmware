@@ -1915,8 +1915,8 @@ void Kit::offerBendRangeUpdate(ModelStack* modelStack, MIDICable& cable, int32_t
 					if (expressionParams) {
 						if (!deluge::bridge::bend_automated_in(*modelStack->song, *activeClip,
 						                                       deluge::model::owner_of(*thisDrum), noteRow)) {
-							deluge::edits::bendRangeFor(static_cast<InstrumentClip*>(activeClip), noteRow,
-							                            noteRow->paramManager, whichBendRange, bendSemitones);
+							deluge::edits::bendRangeFor(*this, static_cast<InstrumentClip*>(activeClip), noteRow,
+							                            whichBendRange, bendSemitones);
 						}
 					}
 				}

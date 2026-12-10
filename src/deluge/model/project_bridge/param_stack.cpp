@@ -26,6 +26,7 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit_cable.h"
+#include "model/edits/midi_cc_model.h"
 #include "model/edits/param_address_for.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
@@ -165,8 +166,12 @@ std::optional<LaneTarget> ccIn(const Holding& holding, int32_t cc, bool create, 
 	if (summary == nullptr || summary->paramCollection == nullptr) {
 		return std::nullopt;
 	}
-	if (create) {
-		(void)static_cast<MIDIParamCollection*>(summary->paramCollection)->laneForCC(cc, true);
+	if (create && summary->paramCollection->findAutoParam(cc) == nullptr && holding.song != nullptr) {
+		// A thin forward to the model edit (decision 5): the CC joins the clip's list, recorded in the open Action,
+		// and the collection takes it at once. An owner with no MIDI clip in the song gets none.
+		(void)edits::midi_ccs::ensure(*holding.song,
+		                              project::ParamAddress{.owner = address.owner, .clip_id = address.clip_id},
+		                              static_cast<uint8_t>(cc));
 	}
 	return laneIn(holding, summary, cc, address);
 }
@@ -509,6 +514,30 @@ std::optional<SoundCables> sound_cables_at(::Song& song, const project::ParamAdd
 		return std::nullopt;
 	}
 	return SoundCables{*sound, found.manager, set};
+}
+
+std::optional<MidiCcs> midi_ccs_at(::Song& song, const project::ParamAddress& owner) {
+	const Holding found = ownerOrBackedHolding(song, owner);
+	if (!found.found() || found.holder != Holder::MIDI_CLIP) {
+		return std::nullopt;
+	}
+	MIDIParamCollection* ccs = found.manager->getMIDIParamCollection();
+	if (ccs == nullptr) {
+		return std::nullopt;
+	}
+	// A track's own params are its active clip's (backed_holding_untyped): the clip is the one that holds them.
+	::Clip* clip = found.timeline != nullptr && found.timeline != static_cast<::TimelineCounter*>(&song)
+	                   ? static_cast<::Clip*>(found.timeline)
+	                   : nullptr;
+	if (clip == nullptr && owner.owner.kind == project::OwnerId::Kind::INSTRUMENT) {
+		if (::Output* output = outputWithId(song, owner.owner.id)) {
+			clip = output->getActiveClip();
+		}
+	}
+	if (clip == nullptr || &clip->paramManager != found.manager) {
+		return std::nullopt;
+	}
+	return MidiCcs{ccs, project::ParamAddress{.owner = project::OwnerId::clip(clip->id())}};
 }
 
 std::optional<LaneTarget> sound_lane_exact(::Song& song, const project::ParamAddress& owner) {

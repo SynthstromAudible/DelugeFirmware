@@ -35,6 +35,7 @@
 class ModelStackWithAutoParam;
 class ModelStackWithThreeMainThings;
 class PatchCableSet;
+class MIDIParamCollection;
 class Clip;
 class NoteRow;
 class Song;
@@ -139,6 +140,18 @@ struct SoundCables {
 /// @brief The cable set of the sound @p owner names exactly (as sound_lane_exact resolves it). Use it at once.
 /// @return The sound's cables, or none where the owner does not resolve, is not a sound or has no cable set.
 [[nodiscard]] std::optional<SoundCables> sound_cables_at(::Song& song, const project::ParamAddress& owner);
+
+/// @brief A MIDI clip's CC collection, with the clip as the owner whose model slot it reads.
+struct MidiCcs {
+	::MIDIParamCollection* collection;
+	/// The clip (a CLIP owner): a track's address resolves to its active clip's.
+	project::ParamAddress clip;
+};
+
+/// @brief The CC collection of the MIDI clip @p owner names: a clip by id, or a MIDI track's active clip. Use it at
+/// once.
+/// @return The collection and its clip, or none where @p owner resolves to no MIDI clip holding one.
+[[nodiscard]] std::optional<MidiCcs> midi_ccs_at(::Song& song, const project::ParamAddress& owner);
 
 /// @brief The cable at @p address, in its clip (as lane_at finds it), made with @p polarity where the sound has no such
 /// cable (the polarity change recorded into the open Action). Use it at once.

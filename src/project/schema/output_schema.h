@@ -245,6 +245,13 @@ inline constexpr std::array kKitOwnFields{
     sch::list_with("drums", sch::kSelf, kDrumListOps, kDrum, "id"),
     output_optional<[](auto& view) -> auto& { return view.output->selected_drum; }>("selectedDrum", kOutputId),
 };
+/// A melodic track's clipless bend ranges.
+inline constexpr std::array kBendRangeFields{
+    output_optional<[](auto& view) -> auto& { return view.output->bend_range; }>("bendRange",
+                                                                                 values_detail::kBendRange),
+    output_optional<[](auto& view) -> auto& { return view.output->bend_range_mpe; }>("bendRangeMPE",
+                                                                                     values_detail::kBendRange),
+};
 inline constexpr std::array kAudioTrackOwnFields{
     output_scalar<[](auto& view) -> auto& { return view.output->audio_mode; }>("audioMode",
                                                                                {.words = kAudioTrackModeWords}),
@@ -271,12 +278,13 @@ inline constexpr std::array kCvOwnFields{
     output_scalar<[](auto& view) -> auto& { return view.output->cv2_source; }>("cv2Source", {.words = kCvModeWords}),
 };
 
-inline constexpr auto kSoundFields = sch::join(kCommonFields, kPresetFields, kSoundOwnFields, kControlsField);
+inline constexpr auto kSoundFields =
+    sch::join(kCommonFields, kPresetFields, kSoundOwnFields, kControlsField, kBendRangeFields);
 inline constexpr auto kKitFields =
     sch::join(kCommonFields, kPresetFields, kControlsField, kEffectsField, kKitOwnFields);
 inline constexpr auto kAudioTrackFields = sch::join(kCommonFields, kAudioTrackOwnFields, kControlsField, kEffectsField);
-inline constexpr auto kMidiFields = sch::join(kCommonFields, kPresetFields, kMidiOwnFields);
-inline constexpr auto kCvFields = sch::join(kCommonFields, kPresetFields, kCvOwnFields);
+inline constexpr auto kMidiFields = sch::join(kCommonFields, kPresetFields, kMidiOwnFields, kBendRangeFields);
+inline constexpr auto kCvFields = sch::join(kCommonFields, kPresetFields, kCvOwnFields, kBendRangeFields);
 static_assert(sch::keys_unique(kSoundFields) && sch::keys_unique(kKitFields) && sch::keys_unique(kAudioTrackFields)
               && sch::keys_unique(kMidiFields) && sch::keys_unique(kCvFields));
 

@@ -72,4 +72,11 @@ struct ParamRead {
                                                                       const FirmwareVersion& firmware, int32_t up_to,
                                                                       int32_t loop_length, DocParamManager& store);
 
+/// @brief A pre-V2.0 MIDI clip's CC lanes made to interpolate as V2.0 does (CCs interpolated before it): each CC
+/// lane of @p ccs below the expression keys (120 on), in CC order, re-placed within @p clip_length.
+/// @param ccs         The clip's CC list, sorted by CC.
+/// @param clip_length The clip's loop length when its `modKnobs` was read.
+/// @return False on running out of memory, the lanes before it fixed.
+[[nodiscard]] bool fix_pre_v2_cc_lanes(std::vector<DocMidiParam>& ccs, int32_t clip_length);
+
 } // namespace deluge::project

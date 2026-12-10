@@ -1864,7 +1864,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		const ExpressionParamSet* expression = fixture.clip->paramManager.getExpressionParamSet();
 		expect(expression).not_().to_be_null();
 		if (expression != nullptr) {
-			expect(static_cast<int32_t>(expression->bendRanges[BEND_RANGE_FINGER_LEVEL]))
+			expect(static_cast<int32_t>(expression->bendRange(BEND_RANGE_FINGER_LEVEL)))
 			    .to_equal(static_cast<int32_t>(FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL]));
 		}
 		currentSong = saved;

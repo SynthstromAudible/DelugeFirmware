@@ -87,6 +87,11 @@ struct DocOutput {
 	std::optional<FxChain> effects;
 	/// A synth track's own arp, which a new clip on it starts from; absent unless its element held one.
 	std::optional<ArpRecord> arp;
+	/// A melodic track's bend ranges while it has no clip ("bendRange", "bendRangeMPE"), in semitones: set by a MIDI
+	/// bend-range message or a learn on the clipless track, carried with its expression set to its first clip; none
+	/// for a range never set, which plays the device default and writes nothing (P5-4a2c3b3, decision 8).
+	std::optional<int32_t> bend_range;
+	std::optional<int32_t> bend_range_mpe;
 	/// A kit's selected row, by its drum's id; none when no row is selected.
 	std::optional<uint32_t> selected_drum;
 	/// Keys a document held here that this firmware does not know, written back unchanged.
@@ -107,7 +112,8 @@ struct DocOutput {
 		       && audio_mode == other.audio_mode && recording_from_output_id == other.recording_from_output_id
 		       && output_mpe_y == other.output_mpe_y && cv2_source == other.cv2_source && instrument == other.instrument
 		       && controls == other.controls && effects == other.effects && arp == other.arp
-		       && selected_drum == other.selected_drum && extras == other.extras;
+		       && selected_drum == other.selected_drum && bend_range == other.bend_range
+		       && bend_range_mpe == other.bend_range_mpe && extras == other.extras;
 	}
 };
 

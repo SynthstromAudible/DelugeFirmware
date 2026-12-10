@@ -45,7 +45,7 @@ public:
 		const int32_t range = which == 0 ? BEND_RANGE_MAIN : BEND_RANGE_FINGER_LEVEL;
 		if (const ExpressionParamSet* expression =
 		        currentSong != nullptr ? bridge::expressionSetAt(*currentSong, owner) : nullptr) {
-			return expression->bendRanges[range];
+			return expression->bendRange(range);
 		}
 		// A new set starts at the device's default; a kit row's at its main range (ExpressionParamSet's forDrum).
 		const ::InstrumentClip* clip =

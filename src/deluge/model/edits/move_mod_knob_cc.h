@@ -11,8 +11,8 @@ namespace deluge::edits {
 /// @brief Move one of a MIDI track's mod knobs to another CC, carrying that CC's automation in every clip of the
 ///        track, and mark the track edited.
 ///
-/// The new CC is the next selectable one @p offset away that no clip of the track automates. Not an undo step, as
-/// legacy's knob CC change logs nothing.
+/// The new CC is the next selectable one @p offset away that no clip of the track automates. One undo step: the
+/// knob's assignment and every clip's lane move undo whole (P5-4a2c3b3, decision 6; legacy's logged nothing).
 class MoveModKnobCC final : public Edit {
 public:
 	/// @param track  The MIDI track.

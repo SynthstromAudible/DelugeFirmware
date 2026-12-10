@@ -28,6 +28,8 @@
 #include "io/midi/midi_transpose.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/midi_cc_model.h"
+#include "model/edits/param_address_for.h"
 #include "model/edits/set_mod_knob_cc.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
@@ -166,7 +168,8 @@ bool MIDIInstrument::appendCCName(etl::istring& buf, int32_t cc) {
 	return false;
 }
 
-ModelStackWithAutoParam* MIDIInstrument::ccParamOnStack(int32_t cc, ModelStackWithThreeMainThings* modelStack) {
+ModelStackWithAutoParam* MIDIInstrument::ccParamOnStack(int32_t cc, ModelStackWithThreeMainThings* modelStack,
+                                                        bool forEdit) {
 	// ensure that we are trying to create a param for a valid cc number
 	bool is_cc_valid = ((cc >= 0) && (cc < kNumCCExpression));
 
@@ -200,6 +203,16 @@ expressionParam:
 
 	default:
 		summary = modelStack->paramManager->getMIDIParamCollectionSummary();
+		if (!forEdit && modelStack->song != nullptr && summary->paramCollection != nullptr
+		    && summary->paramCollection->findAutoParam(cc) == nullptr) {
+			// A display's lane (legacy makes it so the level indicator can update): the CC joins the model's list
+			// with no undo step, as legacy's took none. An edit's is made below, recorded in its undo step.
+			if (const std::optional<deluge::project::ParamAddress> owner =
+			        deluge::edits::ownerAddressFor(*modelStack)) {
+				(void)deluge::edits::midi_ccs::ensure(*modelStack->song, *owner, static_cast<uint8_t>(cc),
+				                                      deluge::edits::midi_ccs::Record::No);
+			}
+		}
 		break;
 	}
 
@@ -314,8 +327,8 @@ bool MIDIInstrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, Pg
 			ParamManager* paramManager = &modelStack->getTimelineCounter()->paramManager;
 			ExpressionParamSet* expressionParams = paramManager->getExpressionParamSet();
 			if (expressionParams) {
-				cachedBendRanges[BEND_RANGE_MAIN] = expressionParams->bendRanges[BEND_RANGE_MAIN];
-				cachedBendRanges[BEND_RANGE_FINGER_LEVEL] = expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL];
+				cachedBendRanges[BEND_RANGE_MAIN] = expressionParams->bendRange(BEND_RANGE_MAIN);
+				cachedBendRanges[BEND_RANGE_FINGER_LEVEL] = expressionParams->bendRange(BEND_RANGE_FINGER_LEVEL);
 				ratio = float(cachedBendRanges[BEND_RANGE_FINGER_LEVEL]) / float(cachedBendRanges[BEND_RANGE_MAIN]);
 			}
 		}
@@ -816,36 +829,14 @@ deluge::project::ModKnobCc MIDIInstrument::modKnobCcOf(int8_t cc) {
 
 Error MIDIInstrument::moveAutomationToDifferentCC(::Song& song, const deluge::project::OwnerKey& key, int32_t oldCC,
                                                   int32_t newCC) {
-	const std::optional<deluge::bridge::LaneTarget> oldLane = learnedLaneFor(song, key, oldCC, true);
-	if (!oldLane || oldLane->auto_param == nullptr) {
-		return Error::NONE;
-	}
-
-	// The move tells the view nothing, as the stack it was made with did not: each lane is swapped without its address.
-	const auto unaddressed = [](deluge::bridge::LaneTarget lane) {
-		lane.address.reset();
-		return lane;
-	};
-	AutoParamState state;
-	deluge::automation::swap_state(unaddressed(*oldLane), &state);
-
-	// Delete the old CC's lane, or zero an expression lane's store slot (the persisted source).
-	if (oldLane->address && oldLane->address->space == deluge::project::ParamSpace::MIDI_CC) {
-		static_cast<MIDIParamCollection*>(oldLane->collection)->params.deleteAtKey(oldCC);
-	}
-	else {
-		deluge::project::set_base(*deluge::bridge::doc_of(*oldLane), 0);
-	}
-
-	const std::optional<deluge::bridge::LaneTarget> newLane = learnedLaneFor(song, key, newCC, true);
-	if (!newLane || newLane->auto_param == nullptr) {
-		return Error::INSUFFICIENT_RAM;
-	}
-	deluge::automation::swap_state(unaddressed(*newLane), &state);
-	return Error::NONE;
+	// A model edit (P5-4a2c3b3): the clip's CC list changes by address, and the lane's content moves, recorded in the
+	// open Action.
+	return deluge::edits::midi_ccs::rekey(song,
+	                                      deluge::project::ParamAddress{.owner = key.owner, .clip_id = key.clip_id},
+	                                      static_cast<uint8_t>(oldCC), static_cast<uint8_t>(newCC));
 }
 
-int32_t MIDIInstrument::moveKnobCCAutomation(int32_t knob, int32_t offset, Song& song) {
+int32_t MIDIInstrument::moveKnobCCAutomation(int32_t knob, int32_t offset, Song& song, bool move) {
 	const int32_t oldCC = modKnobCCAssignments[knob];
 	if (oldCC >= CC_NUMBER_NONE) {
 		return -1;
@@ -889,6 +880,9 @@ int32_t MIDIInstrument::moveKnobCCAutomation(int32_t knob, int32_t offset, Song&
 		if (newCC == oldCC || tried >= kNumCCExpression) { // round to the start: every other CC is automated
 			return -1;
 		}
+	}
+	if (!move) {
+		return newCC;
 	}
 	// Each clip that holds the old CC carries it to the new one; a clip without it has nothing to carry.
 	for (InstrumentClip* clip : clips) {
@@ -1284,8 +1278,8 @@ void MIDIInstrument::combineMPEtoMono(int32_t value32, int32_t expressionDimensi
 	if (paramManager) {
 		ExpressionParamSet* expressionParams = paramManager->getExpressionParamSet();
 		if (expressionParams) {
-			cachedBendRanges[BEND_RANGE_MAIN] = expressionParams->bendRanges[BEND_RANGE_MAIN];
-			cachedBendRanges[BEND_RANGE_FINGER_LEVEL] = expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL];
+			cachedBendRanges[BEND_RANGE_MAIN] = expressionParams->bendRange(BEND_RANGE_MAIN);
+			cachedBendRanges[BEND_RANGE_FINGER_LEVEL] = expressionParams->bendRange(BEND_RANGE_FINGER_LEVEL);
 			ratio = float(cachedBendRanges[BEND_RANGE_FINGER_LEVEL]) / float(cachedBendRanges[BEND_RANGE_MAIN]);
 		}
 	}
@@ -1347,7 +1341,8 @@ ModelStackWithAutoParam* MIDIInstrument::getModelStackWithParam(ModelStackWithTi
 		if (paramManager && paramManager->containsAnyParamCollectionsIncludingExpression()) {
 
 			// A MIDI output names its lanes by number, whatever the target's space.
-			modelStackWithParam = ccParamOnStack(static_cast<int32_t>(target.id.value), modelStackWithThreeMainThings);
+			modelStackWithParam =
+			    ccParamOnStack(static_cast<int32_t>(target.id.value), modelStackWithThreeMainThings, forEdit);
 		}
 	}
 

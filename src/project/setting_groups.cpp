@@ -310,7 +310,17 @@ void write_song(Song& song, std::string_view path, int32_t v) {
 // ---------------------------------------------------------------------------------------------
 // TRACK and INSTRUMENT_DEVICE (on DocOutput)
 
-constexpr SettingInfo kTrackTable[] = {text("name")};
+/// A clipless melodic track's bend ranges' defaults: the factory's, as a clip's values.
+constexpr int32_t kTrackBendRangeDefault = 2;
+constexpr int32_t kTrackBendRangeMpeDefault = 48;
+
+constexpr SettingInfo kTrackTable[] = {
+    text("name"),
+    // A melodic track's ranges while it has no clip (its expression set carries them to its first clip).
+    integer("bendRange", 0, kMaxBendRange, kTrackBendRangeDefault, {}, SettingUnits::Semitones, &kOnMelodicTrackExtras),
+    integer("bendRangeMPE", 0, kMaxBendRange, kTrackBendRangeMpeDefault, {}, SettingUnits::Semitones,
+            &kOnMelodicTrackExtras),
+};
 
 /// The MIDI CCs an instrument's Y axis can go out as: its MPE Y (CC 74) or the mod wheel (CC 1).
 constexpr std::string_view kMpeYChoices[] = {"74", "1"};
@@ -378,6 +388,12 @@ std::optional<uint8_t> cc_label_of(std::string_view path) {
 
 std::optional<Value> read_output(const DocOutput& o, SettingGroupId group, std::string_view path) {
 	if (group == SettingGroupId::TRACK) {
+		if (path == "bendRange") {
+			return number(o.bend_range.value_or(kTrackBendRangeDefault));
+		}
+		if (path == "bendRangeMPE") {
+			return number(o.bend_range_mpe.value_or(kTrackBendRangeMpeDefault));
+		}
 		return path == "name" ? std::optional<Value>{Value::makeScalar(o.name)} : std::nullopt;
 	}
 	if (path == "channel") {
@@ -416,6 +432,12 @@ void write_output(DocOutput& o, std::string_view path, const Value& value) {
 	const int32_t v = integer_of(value).value_or(0);
 	if (path == "name") {
 		o.name = text_value;
+	}
+	else if (path == "bendRange") {
+		o.bend_range = v;
+	}
+	else if (path == "bendRangeMPE") {
+		o.bend_range_mpe = v;
 	}
 	else if (path == "channel") {
 		o.channel = v;
@@ -1084,6 +1106,14 @@ auto* own_slot(SongT& song, const SettingAddress& address, std::string_view path
 		auto* row = row_address != nullptr ? resolve_note_row(song, *row_address) : nullptr;
 		return row != nullptr ? static_cast<Slot>(&row->bend_range) : nullptr;
 	}
+	if (address.group == SettingGroupId::TRACK && (path == "bendRange" || path == "bendRangeMPE")) {
+		const auto* track = std::get_if<TrackAddress>(&address.owner);
+		auto* output = track != nullptr ? song.output_structure.find(track->output_id) : nullptr;
+		if (output == nullptr) {
+			return static_cast<Slot>(nullptr);
+		}
+		return static_cast<Slot>(path == "bendRange" ? &output->bend_range : &output->bend_range_mpe);
+	}
 	return static_cast<Slot>(nullptr);
 }
 
@@ -1101,6 +1131,7 @@ auto* arp_host_owner(SongT& song, const SettingAddress& address, std::string_vie
 bool leavable(const SettingAddress& address, std::string_view path) {
 	return address.group == SettingGroupId::CLIP_VALUES
 	       || (address.group == SettingGroupId::NOTE_ROW && path == "bendRange")
+	       || (address.group == SettingGroupId::TRACK && (path == "bendRange" || path == "bendRangeMPE"))
 	       || (is_arp_group(address.group) && plugin::find_setting(plugin::kArpHostRows, path) != nullptr);
 }
 

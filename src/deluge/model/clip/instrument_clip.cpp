@@ -35,6 +35,7 @@
 #include "model/drum/drum_name.h"
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/setting_edit.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/cv_instrument.h"
@@ -2131,12 +2132,10 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 
 				if (newBendRanges[BEND_RANGE_FINGER_LEVEL]) {
 					if (!hasAnyPitchExpressionAutomationOnNoteRows()) {
-						ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet();
-						if (expressionParams) {
-							expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL] =
-							    newBendRanges[BEND_RANGE_FINGER_LEVEL];
-							docClip_->values.bend_range_mpe = newBendRanges[BEND_RANGE_FINGER_LEVEL];
-						}
+						// The clip's setting: its record, projected onto the set
+						deluge::edits::clipValueSettingFor(
+						    *this, "bendRangeMPE",
+						    deluge::serialization::Value::makeNumber(newBendRanges[BEND_RANGE_FINGER_LEVEL]));
 					}
 				}
 
@@ -2154,8 +2153,9 @@ probablyApplyBendRangeMain:
 					// And only if mono pitch doesn't already contain data/automation...
 					if (expressionParams
 					    && !expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
-						expressionParams->bendRanges[BEND_RANGE_MAIN] = newBendRanges[BEND_RANGE_MAIN];
-						docClip_->values.bend_range = newBendRanges[BEND_RANGE_MAIN];
+						deluge::edits::clipValueSettingFor(
+						    *this, "bendRange",
+						    deluge::serialization::Value::makeNumber(newBendRanges[BEND_RANGE_MAIN]));
 					}
 				}
 			}
@@ -2730,10 +2730,10 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 
 			// The ranges are the clip's values; a clip that holds none plays (and saves) its expression set's.
 			writer.writeTag("bendRange", deluge::project::resolve(docClip_->values, "bendRange",
-			                                                      expressionParams->bendRanges[BEND_RANGE_MAIN]));
+			                                                      expressionParams->bendRange(BEND_RANGE_MAIN)));
 			writer.writeTag("bendRangeMPE",
 			                deluge::project::resolve(docClip_->values, "bendRangeMPE",
-			                                         expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL]));
+			                                         expressionParams->bendRange(BEND_RANGE_FINGER_LEVEL)));
 		}
 	}
 
@@ -2967,9 +2967,8 @@ someError:
 				return error;
 			}
 
-			if (loopLength()) {
-				paramManager.getMIDIParamCollection()->makeInterpolatedCCsGoodAgain(loopLength());
-			}
+			// The CC lanes are made to interpolate as V2.0 does once they are in the model, at the song's bind
+			preV2CcLoopLength = loopLength();
 		}
 
 		else if (!strcmp(tagName, "arpeggiator")) {
@@ -3187,9 +3186,9 @@ doReadExpressionParam:
 doReadBendRange:
 			ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet();
 			if (expressionParams) {
-				expressionParams->bendRanges[temp] = reader.readTagOrAttributeValueInt();
+				expressionParams->setBendRange(temp, reader.readTagOrAttributeValueInt());
 				(temp == BEND_RANGE_MAIN ? docClip_->values.bend_range : docClip_->values.bend_range_mpe) =
-				    expressionParams->bendRanges[temp];
+				    expressionParams->bendRange(temp);
 			}
 		}
 

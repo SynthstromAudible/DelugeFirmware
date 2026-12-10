@@ -35,6 +35,8 @@ LEGS = (
     "undo-after-recorded-override",
     "host-paste-undo",
     "tempo-timing",
+    "cc-make",
+    "knob-move",
 )
 
 
