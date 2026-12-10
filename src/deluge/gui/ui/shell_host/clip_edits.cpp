@@ -578,12 +578,12 @@ public:
 		if (rows >= 0 ? target->row == clip.noteRows.tryGetLast() : from == 0) {
 			return false; // the end row has no neighbour that way
 		}
-		// A kit row has no pitch: it must not keep one for the clip's leaving the kit
-		target->row->setY(-32768);
 		KitRowStep step{clip_of(row)};
 		if (step.apply(deluge::edits::MoveNoteRow{row.clip, row.row, to}) != Error::NONE) {
 			return false;
 		}
+		// A kit row has no pitch: it must not keep one for the clip's leaving the kit
+		clip.noteRows[to].setY(-32768);
 		// A stopped kit's arpeggiators are reset so the notes are reassigned; playing, the render does it
 		if (!playbackHandler.isEitherClockActive()) {
 			for (const int32_t i : {from, to}) {

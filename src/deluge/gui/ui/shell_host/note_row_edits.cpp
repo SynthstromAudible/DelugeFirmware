@@ -441,8 +441,6 @@ public:
 			count = old_count;
 		}
 		else {
-			press->blurred = true; // the square now holds several notes
-			note_edit::update(*slot, *press);
 			const std::optional<TurnRun::Reversal> back =
 			    repeat_run_.reversal(actionLogger.firstAction[BEFORE], target->address, square_start, offset);
 			if (back.has_value() && back->undoes_step) {
@@ -473,6 +471,10 @@ public:
 					repeat_run_.record(step, target->address, square_start, offset, old_count, to);
 				}
 			}
+			if (std::optional<note_edit::Press> pressed = note_edit::at(*slot)) {
+				pressed->blurred = true; // the square now holds several notes
+				note_edit::update(*slot, *pressed);
+			}
 			// the automation view's note editor shows the notes too
 			uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
 			target->clip->expectEvent();
@@ -491,7 +493,8 @@ public:
 		if (const ::NoteRow* existing = clip->getNoteRowForYNote(at.pitch)) {
 			return deluge::bridge::address_of(*clip, *existing);
 		}
-		// made by pitch: a hidden accidental gets a row of its own, not the in-scale row it is drawn on
+		// made by pitch: a hidden accidental gets a row of its own, not the in-scale row it is drawn on. The row is
+		// made directly, as main makes it
 		::NoteRow* made = clip->create_note_row_for_pitch(at.pitch);
 		if (made == nullptr) {
 			display->displayError(Error::INSUFFICIENT_RAM);
@@ -514,6 +517,7 @@ public:
 		const bool kit = clip->output->type == OutputType::KIT;
 		const bool may_select_drum = !isUIModeActive(UI_MODE_STUTTERING) && !views::clip_automation_notes_root()
 		                             && !deluge::gui::ui::noteRowEditorOpen();
+		// The row is made directly, before the mute's step opens, as main makes it
 		if (const std::optional<deluge::bridge::RowTarget> target = row_for_edit(row, /*create=*/true);
 		    target.has_value() && target->row != nullptr) {
 			deluge::edits::toggle_row_mute(*target->clip, *target->row, *currentSong);

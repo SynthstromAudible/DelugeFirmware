@@ -52,9 +52,6 @@ struct ParamNode;
 using deluge::project::ParamNode;
 namespace deluge::gui {
 struct RandomizeRequest;
-namespace shell_host {
-class HostNoteWrites;
-}
 } // namespace deluge::gui
 class ModelStackWithTimelineCounter;
 class ModelStackWithNoteRow;
@@ -166,7 +163,6 @@ public:
 	uint8_t getEditPadPressXDisplayOnScreen(uint8_t yDisplay);
 	void editPadAction(bool state, uint8_t yDisplay, uint8_t xDisplay, uint32_t xZoom);
 	void mutePadPress(uint8_t yDisplay);
-	bool ensureNoteRowExistsForYDisplay(uint8_t yDisplay);
 	void recalculateColours();
 	void recalculateColour(uint8_t yDisplay);
 	void reassessAllAuditionStatus();
@@ -408,8 +404,6 @@ private:
 	std::array<RGB, kDisplayHeight> rowTailColour{};
 	std::array<RGB, kDisplayHeight> rowBlurColour{};
 
-	friend class deluge::gui::shell_host::HostNoteWrites;
-
 	// note functions
 	void nudgeNotes(int32_t offset);
 
@@ -440,7 +434,6 @@ private:
 	// TEMPO encoder commands
 	void commandQuantizeNotes(int8_t offset, NudgeMode nudgeMode);
 	void commandStartQuantize(int8_t offset, NudgeMode nudgeMode);
-	void silenceAllAuditions();
 
 	// auditionPadAction functions
 	Drum* getAuditionedDrum(int32_t velocity, int32_t yDisplay, bool shiftButtonDown, Instrument* instrument,

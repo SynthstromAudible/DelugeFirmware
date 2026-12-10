@@ -2673,7 +2673,7 @@ namespace {
 /// The product goes through a float: @p newTimeBig can be huge, and below about 2 BPM the product overflows even a
 /// `uint64_t`. A product of 2^32 or more saturates to `UINT32_MAX`, as the device's float-to-unsigned conversion does;
 /// every product below it converts exactly as an unchecked conversion would.
-uint32_t scaleTimerTickGap(uint32_t gap, uint64_t newTimeBig, uint64_t oldTimeBig) {
+uint32_t scale_timer_tick_gap(uint32_t gap, uint64_t newTimeBig, uint64_t oldTimeBig) {
 	const float scaled = (float)gap * newTimeBig / oldTimeBig;
 	constexpr float kTwoTo32 = 4294967296.0f;
 	return scaled < kTwoTo32 ? static_cast<uint32_t>(scaled) : UINT32_MAX;
@@ -2693,7 +2693,7 @@ void Song::setTimePerTimerTick(uint64_t newTimeBig, bool shouldLogAction) {
 		    AudioEngine::audioSampleTimer - (uint32_t)(playbackHandler.timeLastTimerTickBig >> 32);
 
 		timeSinceLastTimerTick =
-		    scaleTimerTickGap(timeSinceLastTimerTick, newTimeBig, project.transport.samples_per_timer_tick_big);
+		    scale_timer_tick_gap(timeSinceLastTimerTick, newTimeBig, project.transport.samples_per_timer_tick_big);
 
 		playbackHandler.timeLastTimerTickBig =
 		    (uint64_t)(uint32_t)(AudioEngine::audioSampleTimer - timeSinceLastTimerTick) << 32;
@@ -2704,7 +2704,7 @@ void Song::setTimePerTimerTick(uint64_t newTimeBig, bool shouldLogAction) {
 		// A next tick the render has not yet actioned lies behind the timer: its gap wraps to nearly 2^32, and a
 		// slower tempo saturates it, so the tick lands one sample behind the timer and is actioned at once.
 		timeTilNextTimerTick =
-		    scaleTimerTickGap(timeTilNextTimerTick, newTimeBig, project.transport.samples_per_timer_tick_big);
+		    scale_timer_tick_gap(timeTilNextTimerTick, newTimeBig, project.transport.samples_per_timer_tick_big);
 
 		playbackHandler.timeNextTimerTickBig = (uint64_t)(AudioEngine::audioSampleTimer + timeTilNextTimerTick) << 32;
 	}

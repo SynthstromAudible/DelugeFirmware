@@ -7,6 +7,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "base/fixed_vector.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/ui.h"
@@ -51,7 +52,15 @@ namespace deluge::gui::shell_host {
 namespace bind = deluge::ui::scenes::bind;
 namespace note_edit = deluge::gui::ui::note_edit;
 
-/// @brief The host's NoteWrites; a friend of the instrument clip view, whose press bookkeeping it runs.
+namespace {
+
+/// Per press slot, the whole MPE of the note a ride or move found no place for, or whose new gap cut its MPE short:
+/// put down with the note on the press's next move. Dropped when the press ends.
+PLACE_SDRAM_BSS constinit std::array<deluge::edits::StolenExpression, note_edit::kSlots> left_behind;
+
+} // namespace
+
+/// @brief The host's NoteWrites, which runs the instrument clip view's press bookkeeping.
 class HostNoteWrites final : public bind::NoteWrites {
 public:
 	std::optional<bind::PlacedNote> place(project::RowAddress row, uint32_t pos, uint32_t length,
@@ -194,7 +203,7 @@ public:
 	/// @brief Drop the MPE kept for the press in @p slot, whose press begins or ends.
 	static void forget_expression(uint8_t slot) {
 		if (slot < note_edit::kSlots) {
-			left_behind()[slot] = {};
+			left_behind[slot] = {};
 		}
 	}
 
@@ -241,7 +250,7 @@ public:
 				                 .pos = static_cast<int32_t>(press->pos),
 				                 .to = to[slot],
 				                 .length = static_cast<int32_t>(press->length),
-				                 .expression = std::move(left_behind()[slot])});
+				                 .expression = std::move(left_behind[slot])});
 			}
 		}
 		deluge::edits::MoveNotes edit{{.clip_id = clip.id()}, std::move(moves)};
@@ -405,7 +414,7 @@ private:
 			                 .pos = static_cast<int32_t>(press.pos),
 			                 .to = destination(press, held[i].pitch + offset),
 			                 .length = static_cast<int32_t>(press.length),
-			                 .expression = std::move(left_behind()[slots[i]])});
+			                 .expression = std::move(left_behind[slots[i]])});
 		}
 		deluge::edits::MoveNotes edit{{.clip_id = clip.id()}, std::move(moves)};
 		apply_moves(edit, step);
@@ -453,13 +462,6 @@ private:
 		(void)deluge::edits::apply(ctx, edit, step);
 	}
 
-	/// @brief Per press slot, the whole MPE of the note a ride or move found no place for, or whose new gap cut its
-	///        MPE short: put down with the note on the press's next move. Dropped when the press ends.
-	[[nodiscard]] static std::array<deluge::edits::StolenExpression, note_edit::kSlots>& left_behind() {
-		static std::array<deluge::edits::StolenExpression, note_edit::kSlots> expressions;
-		return expressions;
-	}
-
 	/// @brief The whole MPE @p edit's move @p i hands back kept in @p slot, the slot of @p press, whose note the move
 	///        was; a note that was not on its row any more put down on @p to from the press's values instead, into
 	///        @p step.
@@ -471,7 +473,7 @@ private:
 		if (edit.moved().empty()) {
 			return {}; // one answer per move once it ran; none when it did not
 		}
-		left_behind()[slot] = edit.take_expression(i);
+		left_behind[slot] = edit.take_expression(i);
 		const deluge::edits::MovedNote& result = edit.moved()[i];
 		if (!result.row.has_value() && to.has_value()) {
 			return land_noteless(press, to, slot, step); // its note went from under it: put back from the press
@@ -511,7 +513,7 @@ private:
 		(void)deluge::edits::apply(ctx, edit, step);
 		if (edit.added()) {
 			deluge::edits::put_down_expression(*currentSong, row->address, static_cast<int32_t>(press.pos), step,
-			                                   left_behind()[slot]);
+			                                   left_behind[slot]);
 		}
 		return {.row = row->address, .landed = edit.added()};
 	}
@@ -740,10 +742,10 @@ bind::NoteWrites& note_writes() {
 
 std::optional<SquarePress> press_square(project::NoteRowAddress row, int32_t start, int32_t width, int32_t length,
                                         bool extend_previous, std::optional<int32_t> loop_length) {
-	(void)actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 	if (currentSong == nullptr) {
 		return std::nullopt;
 	}
+	(void)actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 	edits::Context ctx{*currentSong, currentSong->project};
 	if (loop_length.has_value()) {
 		// The row's or the clip's length, in the press's step: not a length turn, so no run resumes
@@ -775,7 +777,9 @@ std::optional<SquarePress> press_square(project::NoteRowAddress row, int32_t sta
 		return SquarePress::BLURRED;
 	case edits::SquareKind::TAIL:
 		return SquarePress::TAIL;
-	default:
+	case edits::SquareKind::EMPTY:
+	case edits::SquareKind::TAIL_CUT:
+	case edits::SquareKind::EXTENDABLE:
 		break;
 	}
 	// X held on the empty square after a note, on a row with tails: that note fills the square

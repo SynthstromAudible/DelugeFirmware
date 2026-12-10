@@ -77,7 +77,7 @@ PLACE_SDRAM_BSS constinit std::optional<uint8_t> newest_press;
 /// @return The stack with the expression params added; null otherwise.
 [[nodiscard]] ModelStackWithParamCollection* held_row_expression(void* memory, project::NoteRowAddress row, bool make) {
 	// With no step-edit region nothing is held for editing: the common case, answered before any lookup
-	if (currentSong == nullptr || view.modLength() == 0) {
+	if (!deluge::model::mpe_notes_held()) {
 		return nullptr;
 	}
 	ModelStackWithNoteRow* stack = deluge::bridge::row_stack_at(memory, *currentSong, row);
@@ -126,6 +126,10 @@ void mpe_capture_begin(uint8_t slot) {
 namespace deluge::model {
 
 namespace host = deluge::gui::shell_host;
+
+bool mpe_notes_held() {
+	return currentSong != nullptr && view.modLength() != 0;
+}
 
 void mpe_note_on(project::NoteRowAddress row, std::span<const int16_t, kNumExpressionDimensions> values) {
 	alignas(ModelStackWithParamCollection) char memory[MODEL_STACK_MAX_SIZE];

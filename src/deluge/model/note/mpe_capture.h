@@ -18,6 +18,10 @@
 
 namespace deluge::model {
 
+/// @return Whether any notes are held for editing (the knobs' step-edit region is open): a cheap check, ahead of
+///         resolving a row's address for mpe_value().
+[[nodiscard]] bool mpe_notes_held();
+
 /// @brief A note-on on @p row: its expression values at the start, which the held notes keep as their first reading.
 /// @param row    The clip's row the note plays.
 /// @param values Each expression dimension's value (X, Y, pressure), as the input holds them (16 bits).

@@ -588,6 +588,7 @@ public:
 	}
 
 	void set_row_direction(project::RowAddress row, project::SequenceDirection direction) override {
+		// The row is made directly, before the setting is written, as main makes it
 		const std::optional<deluge::bridge::RowTarget> target = row_for_edit(row, /*create=*/true);
 		if (!target.has_value()) {
 			return;

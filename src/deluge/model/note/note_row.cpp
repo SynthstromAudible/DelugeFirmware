@@ -3935,7 +3935,10 @@ bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack,
 	                                                                       expressionDimension, param);
 
 	// Notes held for editing on this row take the value over their span; else it is recorded as the song plays
-	const std::optional<deluge::project::NoteRowAddress> row = deluge::edits::noteRowAddressFor(*modelStack);
+	std::optional<deluge::project::NoteRowAddress> row;
+	if (deluge::model::mpe_notes_held()) {
+		row = deluge::edits::noteRowAddressFor(*modelStack);
+	}
 	if (!row.has_value() || !deluge::model::mpe_value(*row, expressionDimension, newValueBig)) {
 		int32_t distanceToNextNote =
 		    getDistanceToNextNote(livePos, modelStackWithAutoParam, modelStack->isCurrentlyPlayingReversed());
