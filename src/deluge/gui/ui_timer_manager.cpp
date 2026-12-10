@@ -18,6 +18,7 @@
 #include "gui/ui_timer_manager.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/pad_shortcut_blink.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
@@ -154,10 +155,10 @@ void UITimerManager::routine() {
 					break;
 
 				case TimerName::DISPLAY_AUTOMATION:
-					if (((getCurrentUI() == &automationView) || (getRootUI() == &automationView))
-					    && automationView.inAutomationEditor()) {
+					if ((automation_is(getCurrentUI()) || automation_is(getRootUI()))
+					    && automation_in_automation_editor()) {
 
-						automationView.displayAutomation();
+						automation_redraw_screen();
 
 						deluge::gui::ui::readSoundMenuValueAgain();
 					}

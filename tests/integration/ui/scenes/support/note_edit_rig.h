@@ -30,6 +30,7 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
@@ -193,7 +194,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	if (ui == &instrumentClipView) {
 		return 'i';
 	}
-	if (ui == &automationView) {
+	if (automation_is(ui)) {
 		return 't';
 	}
 	if (ui == &keyboardScreen) {
@@ -268,8 +269,8 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	const auto& session = deluge::gui::ui::shared_note_edit_session();
 	const uint32_t held = static_cast<uint32_t>(session.auditioned_rows().to_ulong());
 	char editor = '-';
-	if (getRootUI() == &automationView) {
-		editor = automationView.inNoteEditor() ? 'n' : automationView.inAutomationEditor() ? 'p' : 'o';
+	if (automation_is(getRootUI())) {
+		editor = automation_in_note_editor() ? 'n' : automation_in_automation_editor() ? 'p' : 'o';
 	}
 	int32_t current = -1;
 	const auto& clips = currentSong->live.clips.session_clips;
@@ -565,10 +566,10 @@ inline void explode_frame() {
 	bool zoomed = false;
 	if (PadLEDs::explodeAnimationDirection == 1) {
 		if (clip->onAutomationClipView) {
-			changeRootUI(&automationView);
+			changeRootUI(&automation_root_view());
 			zoomed = instrumentClipView.zoomToMax(true);
 			if (zoomed) {
-				uiNeedsRendering(&automationView, 0, 0xFFFFFFFF);
+				uiNeedsRendering(&automation_root_view(), 0, 0xFFFFFFFF);
 			}
 		}
 		else if (clip->type == ClipType::INSTRUMENT) {
@@ -663,9 +664,8 @@ inline void run_timer(TimerName name) {
 		view.flushPendingModEncoderValuePopup();
 		break;
 	case TimerName::DISPLAY_AUTOMATION:
-		if ((getCurrentUI() == &automationView || getRootUI() == &automationView)
-		    && automationView.inAutomationEditor()) {
-			automationView.displayAutomation();
+		if ((automation_is(getCurrentUI()) || automation_is(getRootUI())) && automation_in_automation_editor()) {
+			automation_redraw_screen();
 			deluge::gui::ui::readSoundMenuValueAgain();
 		}
 		else {
@@ -731,7 +731,7 @@ inline void run_timers_until(uint32_t now) {
 /// @brief Whether @p ui draws through the shell (a hosted root scene or the guest) rather than its own render hooks.
 [[nodiscard]] inline bool shell_drawn(const UI* ui) {
 	return ui == &shellHostUI || ui == &sessionView || ui == &keyboardScreen || ui == &audioClipView
-	       || ui == &arrangerView;
+	       || ui == &arrangerView || (ui != &automationView && automation_is(ui));
 }
 
 /// @brief The live legacy views, driven through their own hooks as the device's input reaches them (each step to the
@@ -930,8 +930,8 @@ private:
 			changeRootUI(&instrumentClipView);
 			break;
 		case Start::AUTOMATION:
-			automationView.onArrangerView = false;
-			changeRootUI(&automationView);
+			automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
+			changeRootUI(&automation_root_view());
 			break;
 		case Start::SESSION_ROWS:
 		case Start::SESSION_GRID: {
@@ -974,7 +974,7 @@ private:
 			ui.modEncoderAction(1, detents);
 			break;
 		case EncoderRole::Tempo:
-			if ((&ui == &instrumentClipView || (&ui == &automationView && automationView.inNoteEditor()))
+			if ((&ui == &instrumentClipView || (automation_is(&ui) && automation_in_note_editor()))
 			    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::Quantize) == RuntimeFeatureStateToggle::On) {
 				instrumentClipView.tempoEncoderAction(detents, Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
 				                                      Buttons::isShiftButtonPressed());

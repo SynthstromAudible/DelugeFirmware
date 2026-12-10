@@ -213,10 +213,6 @@ void open_instrument_clip();
 ///        with affect-entire off: its selection goes back to the overview, now, inside the drum change, as the
 ///        view's own audition and mute pads reset it.
 void automation_params_drum_changed();
-/// @brief The context the automation view opens in next, without an entry of its own (an undo back into the view, a
-///        transition's end): the arrangement's after the arranger's CLIP, the clip's once the arranger opens or a
-///        clip's transition draws the view. Whichever automation root is live takes it.
-void automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From from);
 /// @}
 /// @brief The automation view's leaves no `root_views()` request performs as it does, after the tick as they are.
 [[nodiscard]] deluge::ui::scenes::bind::AutomationLeaves& automation_leaves();

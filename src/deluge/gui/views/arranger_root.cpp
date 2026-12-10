@@ -32,7 +32,7 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/view.h"
 #include "gui/waveform/waveform_renderer.h"
@@ -113,7 +113,7 @@ void pads_into_fade_store() {
 ///        audition leaves them on the song too), the LEDs a clip's view lit put out, the song played from the
 ///        arrangement, and an implode's fade ending on the scene's pads.
 void focus_regained() {
-	deluge::gui::shell_host::automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
+	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 	view.focusRegained();
 	if (!arranger_scene().held_instance()) {
 		view.setActiveModControllableTimelineCounter(currentSong);
@@ -246,13 +246,8 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 		}
 		indicator_leds::setLedState(IndicatorLED::CROSS_SCREEN_EDIT,
 		                            currentSong->persistentView.arrangerAutoScrollModeActive);
-		if (getRootUI() == &automationView) {
-			if (automationView.inAutomationEditor()) {
-				automationView.displayAutomation(true, true);
-			}
-			else {
-				automationView.renderDisplay();
-			}
+		if (automation_is(getRootUI())) {
+			automation_redraw_screen(true);
 		}
 	}
 }
@@ -401,7 +396,7 @@ void arrangerOpenAsRoot() {
 
 bool arrangerOnScreen() {
 	RootUI* const root = getRootUI();
-	return arrangerIs(root) || (root == &automationView && automationView.onArrangerView)
+	return arrangerIs(root) || (automation_is(root) && automation_on_arranger_view())
 	       || (root == &performanceView && currentSong != nullptr
 	           && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1);
 }
@@ -503,13 +498,13 @@ void arrangerRefreshHeldRowModTarget() {
 
 void arrangerTracksChanged() {
 	// The arranger's own root and the performance view hand the scene the change themselves.
-	if (getRootUI() != &automationView || !automationView.onArrangerView) {
+	if (!automation_is(getRootUI()) || !automation_on_arranger_view()) {
 		return;
 	}
 	const std::optional<deluge::project::TrackId> held_before = held_track_now();
 	arranger_scene().on_model_changed({});
 	held_track_changed(held_before);
-	uiNeedsRendering(&automationView, 0, 0xFFFFFFFF);
+	uiNeedsRendering(&automation_root_view(), 0, 0xFFFFFFFF);
 }
 
 bool arrangerInitiateXScroll(int32_t scroll) {

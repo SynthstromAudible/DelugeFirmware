@@ -9,6 +9,7 @@
 /// positions are sums and shifts, and a triplets view's divides through the FPU (`base::divide`).
 
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/views/automation_root.h"
 
 #include "gui/ui/shell_host/automation_lanes.h"
 
@@ -617,7 +618,7 @@ private:
 class HostAutomationSelection final : public bind::AutomationSelection {
 public:
 	void select_param(const LaneOwner& owner, ParamTarget target, std::optional<bind::ShortcutPad> pad) override {
-		gui::ui::select_automation_param({.plugin = owner.plugin, .target = target}, owner.source != ParamSource::Song);
+		automation_select_param({.plugin = owner.plugin, .target = target}, owner.source != ParamSource::Song);
 		// A MIDI clip names each lane by its CC, pitch bend, Y and aftertouch included, with the pad its overview
 		// shows it on, as a press there selects it.
 		if (owner.source == ParamSource::Midi && target.space == ParamSpace::MIDI_CC) {

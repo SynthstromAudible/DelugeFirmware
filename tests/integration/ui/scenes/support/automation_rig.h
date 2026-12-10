@@ -27,6 +27,7 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/automation_view.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -399,6 +400,8 @@ public:
 	[[nodiscard]] deluge::ui::scenes::spec::PopupCapture& popups() { return live_.popups(); }
 
 	void enter() override {
+		// Legacy's view hosts the automation view on this side.
+		automation_host_on(nullptr);
 		rig_.configure();
 		reset_arranger_scene();
 		live_.enter();
@@ -535,6 +538,176 @@ private:
 	ne::LiveSide live_;
 	bool legacy_extras_;
 	bool blank_over_view_;
+};
+
+/// @brief The automation view hosted on the scene's root view (`automation_root_for_test`), driven through legacy's
+///        hooks as the device's input reaches it, exactly as `LegacySide` drives legacy's view: each frame's model the
+///        same automation digests, read from the scene through the root's free functions, its LEDs off the shared
+///        shell (a blink the shell's own or legacy's blinker).
+///
+/// One popup capture is in force at a time, the last made: a spec makes this side first and the legacy side after it,
+/// and `share_popups` points this side's frames at the legacy side's capture, as `SceneSide`'s read it.
+class ShimSide final : public diff::Side {
+public:
+	/// @param rig The context's song.
+	explicit ShimSide(Rig& rig) : rig_(rig), live_(rig.base) {}
+	~ShimSide() override {
+		automation_host_on(nullptr);
+		deluge::ui::scenes::automation::automation_scene().reset();
+	}
+	ShimSide(const ShimSide&) = delete;
+	ShimSide& operator=(const ShimSide&) = delete;
+
+	/// @brief The popups this side records.
+	[[nodiscard]] deluge::ui::scenes::spec::PopupCapture& popups() {
+		return shared_popups_ != nullptr ? *shared_popups_ : live_.popups();
+	}
+	/// @brief Read the popups from @p popups, the capture in force.
+	void share_popups(deluge::ui::scenes::spec::PopupCapture& popups) { shared_popups_ = &popups; }
+
+	void enter() override {
+		// The scene's root view hosts the automation view on this side.
+		automation_host_on(&automation_root_for_test());
+		rig_.configure();
+		reset_arranger_scene();
+		// The scene as the view is constructed: nothing selected, no entry waiting, its ports the host's.
+		auto& scene = deluge::ui::scenes::automation::automation_scene();
+		scene.reset();
+		scene.set_ports(&deluge::gui::shell_host::host_ports());
+		live_.enter();
+		if (rig_.kind == SongKind::ARRANGEMENT) {
+			// The arranger's CLIP with no UI mode: the song's lanes in the automation view.
+			live_.feed(diff::Step::press(ButtonId::Clip, true), 0);
+			live_.feed(diff::Step::press(ButtonId::Clip, false), 0);
+		}
+		popups().clear();
+	}
+
+	void feed(const diff::Step& s, uint32_t at_ms) override {
+		if (s.kind == diff::Step::Kind::Button && (s.button == ButtonId::ModEnc0 || s.button == ButtonId::ModEnc1)) {
+			// The device's matrix button: the current UI's button first (the root view hands the scene its press),
+			// then `Buttons::buttonAction`'s tail hands the push to the current UI.
+			const bool lower = s.button == ButtonId::ModEnc0;
+			(void)::Buttons::buttonAction(
+			    lower ? deluge::hid::button::MOD_ENCODER_0 : deluge::hid::button::MOD_ENCODER_1, s.down);
+			live_.feed(diff::Step::turn(ne::kIdle, 0), at_ms); // settled as a step is
+			return;
+		}
+		live_.feed(s, at_ms);
+		stamp_record_press(s);
+	}
+
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		// The UI timers and the transport's ticks due by the frame run first; then the shell's popups are recorded and
+		// taken down (legacy's side draws none), and the screen drawn again at the frame, as legacy's side renders its
+		// view's screen afresh for each frame: a value read at the play position is the frame's, not a tick's before.
+		const diff::Frame first = live_.frame(at_ms);
+		take_shell_popups();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+		diff::Frame out = live_.frame(at_ms);
+		out.popups = first.popups + out.popups;
+		if (shared_popups_ != nullptr) {
+			out.popups = diff::popups_text(shared_popups_->events());
+			shared_popups_->clear();
+		}
+		const bool root = automation_is(getRootUI());
+		// A scene the shared shell holds over the view's (the menu, the rename) is the UI over it, as the guest is
+		// on legacy's side.
+		const bool shell_over = root && shell_holds_over_view();
+		// While a pad animation runs (SESSION's collapse, an implode) the animation owns the pads, as legacy's
+		// `renderMainPads` answers by drawing nothing then.
+		if (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION)) {
+			out.pads = {};
+		}
+		if (getCurrentUI() != getRootUI() || !root || shell_over) {
+			// A UI over the view is the shared shell's guest on every side: the menu and browser specs compare it.
+			out.oled = session::kUiOverView;
+			out.pads = {};
+		}
+		const auto& scene = deluge::ui::scenes::automation::automation_scene();
+		ViewState v{.arrangement = automation_on_arranger_view(),
+		            .root = ne::ui_letter(getRootUI()),
+		            .current = shell_over ? ne::ui_letter(&shellHostUI) : ne::ui_letter(getCurrentUI()),
+		            .interpolation = scene.interpolation(),
+		            .pad_selection = scene.pad_selection_mode(),
+		            .menu_view = automation_on_menu_view()};
+		if (root) {
+			v.mode = automation_in_note_editor() ? 'n' : automation_in_automation_editor() ? 'p' : 'o';
+		}
+		v.leds = shell_owned_leds(automation_is(getCurrentUI()) && !shell_over);
+		const char type = !root ? '-' : automation_in_note_editor() ? 'V' : 'P';
+		out.model = lane_digest(type) + " | " + ui_digest(v, false) + (root ? menu_root_text() : std::string{});
+		return out;
+	}
+
+private:
+	/// @brief The popups the shared shell put up over the view recorded, as legacy's side records its popups, and
+	///        taken down.
+	void take_shell_popups() {
+		deluge::ui::shell::SceneStack& stack = deluge::gui::ui::shellRuntime().shell().stack();
+		while (stack.depth() > 1 && stack.top().kind() == deluge::ui::shell::SceneKind::Popup) {
+			popups().shown(static_cast<const deluge::ui::shell::PopupScene&>(stack.top()).text());
+			stack.pop(deluge::ui::shell::SceneKind::Popup);
+		}
+	}
+
+	/// @brief Whether the shared shell holds a scene over the view's own as the one input goes to.
+	[[nodiscard]] static bool shell_holds_over_view() {
+		return deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root();
+	}
+
+	/// @brief The owned LEDs on the shared shell: the indicators the root view writes, a blink legacy's blinker or,
+	///        while the view is the current UI, the shell's (a UI over it, the guest, drives its own and legacy's
+	///        side draws them as legacy's indicators).
+	[[nodiscard]] static std::string shell_owned_leds(bool view_current) {
+		return owned_leds([view_current](ButtonId b) -> char {
+			const auto xy = deluge::hid::button::toXY(session::legacy_button(b));
+			const auto led = static_cast<indicator_leds::LED>(indicator_leds::fromXY(xy.x, xy.y));
+			if (indicator_leds::getLedBlinkerIndex(led) != 255
+			    || (view_current
+			        && deluge::gui::ui::shellRuntime().shell().led_blinking(
+			            static_cast<deluge::ui::widgets::core::LedId>(b)))) {
+				return '*';
+			}
+			return indicator_leds::ledStates[static_cast<int32_t>(led)] ? '1' : 0;
+		});
+	}
+
+	Rig& rig_;
+	ne::LiveSide live_;
+	deluge::ui::scenes::spec::PopupCapture* shared_popups_ = nullptr;
+};
+
+/// @brief A side whose frames list the popups raised and no cancel. The shared shell takes its popups down itself and
+///        records no cancel, where legacy records each, a popup up or not (it takes down whatever may be up as it opens
+///        a UI or changes a row); the frames' screens leave popups out on both sides, so a cancel shows nothing they
+///        compare.
+class NoCancels final : public diff::Side {
+public:
+	explicit NoCancels(diff::Side& inner) : inner_(inner) {}
+
+	void enter() override { inner_.enter(); }
+	void feed(const diff::Step& s, uint32_t at_ms) override { inner_.feed(s, at_ms); }
+	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		diff::Frame out = inner_.frame(at_ms);
+		std::string kept;
+		size_t at = 0;
+		while (at < out.popups.size()) {
+			const size_t end = out.popups.find('\n', at);
+			const std::string_view line{out.popups.data() + at,
+			                            (end == std::string::npos ? out.popups.size() : end) - at};
+			at = end == std::string::npos ? out.popups.size() : end + 1;
+			if (line != "cancel") {
+				kept += line;
+				kept += '\n';
+			}
+		}
+		out.popups = std::move(kept);
+		return out;
+	}
+
+private:
+	diff::Side& inner_;
 };
 
 /// @brief The host's `RootViews` and `AutomationLeaves`, each request passed on and noted: the scene side tells a root
@@ -674,6 +847,8 @@ public:
 	}
 
 	void enter() override {
+		// Legacy's view stands as the root on this side, the scene on its own shell.
+		automation_host_on(nullptr);
 		display->cancelPopup();
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			session::legacy_hold(static_cast<ButtonId>(b), false);
@@ -741,6 +916,7 @@ public:
 		reset_arranger_scene();
 		// The clipboards, empty as at boot, as legacy's side empties them: a case pastes only what it copied.
 		deluge::gui::shell_host::forget_note_clipboard();
+		scene().set_ports(&ports_);
 		scene().reset();
 		const std::optional<deluge::project::ClipAddress> clip =
 		    current != nullptr ? std::optional{deluge::project::ClipAddress{.clip_id = current->id()}} : std::nullopt;
@@ -786,6 +962,8 @@ public:
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
 		stamp_record_press(s);
+		// A guest's open installs the host's ports on every root scene; this side's scene keeps the rig's.
+		scene().set_ports(&ports_);
 		legacy_timers();
 		if (over_view()) {
 			feed_over_view(s, at_ms);

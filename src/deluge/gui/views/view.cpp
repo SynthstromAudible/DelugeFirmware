@@ -38,7 +38,7 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/knob_focus_from_owner.h"
@@ -1095,8 +1095,8 @@ void View::setKnobIndicatorLevels() {
 	}
 
 	// don't update knob indicator levels when you're in automation editor
-	if ((getRootUI() == &automationView) && automationView.inAutomationEditor()) {
-		automationView.displayAutomation();
+	if (automation_is(getRootUI()) && automation_in_automation_editor()) {
+		automation_redraw_screen();
 		return;
 	}
 
@@ -1160,7 +1160,7 @@ void View::setModLedStates() {
 		// enabled
 		affectEntire = (uiContextType == UIType::INSTRUMENT_CLIP) ? ((InstrumentClip*)clip)->affectEntire : true;
 		// In the velocity editor the LED shows the fold: a kit's is its affect-entire; this view folds no other clip.
-		if (rootUI == &automationView && automationView.inNoteEditor()) {
+		if (automation_is(rootUI) && automation_in_note_editor()) {
 			affectEntire = clip->output->type == OutputType::KIT && ((InstrumentClip*)clip)->affectEntire;
 		}
 	}
@@ -1171,7 +1171,7 @@ void View::setModLedStates() {
 	// turn off Clip LED indicator if we're in a song UI
 	// unless you're in automation arranger view, where we blink the Clip LED indicator
 	if (itsTheSong) {
-		if ((uiType == UIType::AUTOMATION) || (uiContextType == UIType::ARRANGER && automationView.onArrangerView)) {
+		if ((uiType == UIType::AUTOMATION) || (uiContextType == UIType::ARRANGER && automation_on_arranger_view())) {
 			indicator_leds::blinkLed(IndicatorLED::CLIP_VIEW);
 		}
 		else {
@@ -1259,7 +1259,7 @@ void View::setModLedStates() {
 			indicator_leds::blinkLed(indicator_leds::modLed[i]);
 		}
 		// if you're in the Automation View Automation Editor, turn off Mod LED's
-		else if ((getRootUI() == &automationView) && automationView.inAutomationEditor()) {
+		else if (automation_is(getRootUI()) && automation_in_automation_editor()) {
 			indicator_leds::setLedState(indicator_leds::modLed[i], false);
 		}
 		// otherwise update mod led's to reflect current mod led selection
@@ -1765,13 +1765,8 @@ void View::drawOutputNameFromDetails(OutputType outputType, int32_t channel, int
 	}
 
 	// hook to render display for OLED and 7SEG when in Automation View
-	if (getCurrentUI() == &automationView && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
-		if (automationView.inAutomationEditor()) {
-			automationView.displayAutomation(true, true);
-		}
-		else {
-			automationView.renderDisplay();
-		}
+	if (automation_is(getCurrentUI()) && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
+		automation_redraw_screen(true);
 		return;
 	}
 
@@ -2263,7 +2258,7 @@ getOut:
 		}
 
 		RootUI* rootUI = getRootUI();
-		if (rootUI == &instrumentClipView || rootUI == &automationView) {
+		if (rootUI == &instrumentClipView || automation_is(rootUI)) {
 			instrumentClipView.recalculateColours();
 
 			uiNeedsRendering(rootUI);

@@ -394,6 +394,8 @@ exclude = [
     "src/deluge/gui/views/keyboard_root.cpp",
     "src/deluge/gui/views/arranger_root.cpp",
     "src/deluge/gui/views/arranger_view.h",
+    "src/deluge/gui/views/automation_root.h",
+    "src/deluge/gui/views/automation_root.cpp",
     "src/deluge/gui/views/performance_root.cpp",
     "src/deluge/gui/views/session_root.cpp",
     "src/deluge/gui/views/session_transitions.cpp",

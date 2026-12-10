@@ -30,7 +30,7 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
@@ -309,7 +309,9 @@ void setUIForLoadedSong(Song* song) {
 	// If in a Clip-minder view
 	if (currentClip && song->runtimeView.inClipMinderViewOnLoad) {
 		if (currentClip->onAutomationClipView) {
-			newUI = &automationView;
+			// On the clip, whatever context the view last showed: a song's own lanes open from the arranger.
+			automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
+			newUI = &automation_root_view();
 		}
 		else if (currentClip->type == ClipType::INSTRUMENT) {
 			if (((InstrumentClip*)currentClip)->onKeyboardScreen) {

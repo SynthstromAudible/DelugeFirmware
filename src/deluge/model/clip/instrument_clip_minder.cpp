@@ -22,7 +22,7 @@
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/view.h"
@@ -290,7 +290,7 @@ void InstrumentClipMinder::setLedStates() {
 
 	InstrumentClip* clip = getCurrentInstrumentClip();
 
-	bool inAutomationView = ((getCurrentUI() == &automationView) && !automationView.inNoteEditor());
+	bool inAutomationView = ((automation_is(getCurrentUI())) && !automation_in_note_editor());
 	if (!inAutomationView) {
 		// only light cross screen led up if you're in the automation view note editor or outside automation view
 		indicator_leds::setLedState(IndicatorLED::CROSS_SCREEN_EDIT, clip->wrapEditing);

@@ -38,7 +38,7 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
@@ -129,8 +129,8 @@ void setKnobViewState(GuestServices& services) {
 	// The questions about *which legacy view is on screen* that a service in `src/ui/scenes` has no way to ask. Each
 	// field is its own doc comment's legacy expression, evaluated here.
 	deluge::ui::scenes::services::ModKnobs::ViewState knobView;
-	knobView.in_automation_editor = getRootUI() == &automationView && automationView.inAutomationEditor();
-	knobView.automation_on_arranger = automationView.onArrangerView;
+	knobView.in_automation_editor = automation_is(getRootUI()) && automation_in_automation_editor();
+	knobView.automation_on_arranger = automation_on_arranger_view();
 	knobView.root_is_performance = rootIsPerformance();
 	knobView.root_is_clip_minder = rootUIIsClipMinderScreen();
 	knobView.mod_button_ui_mode_in_range = view.modButtonUIModeInRange();
@@ -232,7 +232,7 @@ void refreshShellRootFacts() {
 	setServicesSong(currentSong != nullptr ? &currentSong->project : nullptr);
 	setViewStates(guestServices());
 	deluge::ui::scenes::menu_scene().set_root_facts(deluge::gui::menuRootGreyout(), getRootUI() == &keyboardScreen,
-	                                                getRootUI() == &automationView);
+	                                                automation_is(getRootUI()));
 }
 
 bool menuCurrent() {

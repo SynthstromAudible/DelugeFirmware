@@ -118,6 +118,16 @@ public:
 	[[nodiscard]] bool pad_selection_mode() const { return pad_selection_mode_; }
 	/// @brief Whether the editor sits under the menu, the menu's param its lane.
 	[[nodiscard]] bool menu_view() const { return menu_view_; }
+	/// @brief The editor seated under the menu (CLIP on the menu's param), or out from under it again: the root view's
+	///        menu-view entries, which the menu's glue calls.
+	void set_menu_view(bool on) { menu_view_ = on; }
+	/// @brief Back to the overview from outside the scene, the owner's selection cleared: the menu leaving its param,
+	///        or another drum selected under the editor.
+	void show_overview() { to_overview(); }
+	/// @brief The selected param's shortcut blink starts again on the next frame: an undo's way out of the view.
+	void reset_shortcut_blinking() { restart_blink(); }
+	/// @brief The audio clip's length set to its sample's, as the menu's action over the view asks.
+	void set_audio_length_to_sample() { (void)audio_length_to_sample(); }
 	/// @brief Whether the note editor shows every row of the clip in one lane: a kit's while its affect-entire is on,
 	///        any other clip's while the scene's own fold is; never off the note editor.
 	[[nodiscard]] bool folded() const;

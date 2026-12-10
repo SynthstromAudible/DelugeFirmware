@@ -19,7 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -412,7 +412,7 @@ Clip* MidiFollow::getSelectedClip() {
 		break;
 	case UIType::AUTOMATION:
 		// if you're in the arranger automation view, check if you're holding audition pad
-		if (automationView.onArrangerView) {
+		if (automation_on_arranger_view()) {
 			clip = arrangerClipForSelection();
 			break;
 		}
@@ -954,10 +954,10 @@ void MidiFollow::showWrittenParam(Clip* clip, const deluge::project::ParamAddres
 
 	bool editingParamInAutomationOrPerformanceView = false;
 	RootUI* rootUI = getRootUI();
-	if (rootUI == &automationView) {
+	if (automation_is(rootUI)) {
 		// pass the current clip because you want to check that you're editing the param
 		// for the same clip active in automation view
-		editingParamInAutomationOrPerformanceView = automationView.possiblyRefreshAutomationEditorGrid(clip, kind, id);
+		editingParamInAutomationOrPerformanceView = automation_possibly_refresh_editor_grid(clip, address);
 	}
 	else if (rootUI == &performanceView) {
 		const std::optional<deluge::project::ParamTarget> target =

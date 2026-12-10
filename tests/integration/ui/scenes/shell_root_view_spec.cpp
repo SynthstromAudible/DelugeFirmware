@@ -13,10 +13,12 @@
 #include "support/arranger_facts.h"
 #include "support/arranger_rig.h"
 #include "support/audio_clip_rig.h"
+#include "support/automation_rig.h"
 #include "support/session_rig.h"
 
 #include "base/notify/dirty_set.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
@@ -26,6 +28,7 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
@@ -59,6 +62,8 @@ using deluge::gui::ui::shellRuntime;
 using deluge::ui::scenes::performance::default_layout;
 using deluge::ui::scenes::performance::kPerformanceSceneKind;
 using deluge::ui::scenes::performance::performance_scene;
+
+void setUIForLoadedSong(Song* song);
 
 namespace {
 
@@ -1690,7 +1695,132 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		expect(currentSong->getOutputFromIndex(0)->mutedInArrangementMode).to_equal(!muted_before);
 	});
 });
+
+describe shell_root_view_automation("gui::ui::ShellRootView over the automation scene", $ {
+	namespace am = deluge::ui::test::automation;
+	namespace diff = deluge::ui::test::differential;
+	using K = am::SongKind;
+	using deluge::ui::scenes::automation::automation_scene;
+	using deluge::ui::scenes::automation::kAutomationSceneKind;
+	using deluge::ui::scenes::automation::Mode;
+
+	/// The context's song, the automation view hosted on the scene's root view and opened in the context as the rig
+	/// opens it.
+	const auto opened = [](am::ShimSide& side) {
+		side.enter();
+		(void)side.frame(diff::kFirstFrameMs);
+	};
+	/// The scene's root view.
+	const auto root = []() -> RootUI& { return automation_root_view(); };
+	/// The param editor on the overview's pad (8, 7), as a press and release there opens it.
+	const auto open_editor = [root] {
+		(void)root().padAction(8, 7, 64);
+		(void)root().padAction(8, 7, 0);
+		(void)root().timerCallback();
+	};
+
+	it("opens the scene as the root of the shared shell, a menu over it closing back to it", _ {
+		am::Rig rig{K::SYNTH};
+		am::ShimSide side{rig};
+		opened(side);
+		expect(address(getRootUI())).to_equal(address(&automation_root_for_test()));
+		expect(address(shellRuntime().rootHost())).to_equal(address(&automation_root_for_test()));
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(stack().top().kind()).to_equal(kAutomationSceneKind);
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, false, false)).to_be_true();
+		expect(stack().root()->kind()).to_equal(kAutomationSceneKind);
+		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
+		expect(automation_is(getRootUI())).to_be_true();
+		shellHostUI.closeNow();
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(address(getCurrentUI())).to_equal(address(&automation_root_for_test()));
+	});
+
+	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
+		am::Rig rig{K::SYNTH};
+		am::ShimSide side{rig};
+		opened(side);
+		expect(shellRuntime().surfaces().owned_regions()).to_equal(automation_scene().pad_regions());
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, false, false)).to_be_true();
+		expect(shellRuntime().surfaces().owned_regions()).to_equal(deluge::ui::scenes::menu_scene().pad_regions());
+		shellHostUI.closeNow();
+		expect(shellRuntime().surfaces().owned_regions()).to_equal(automation_scene().pad_regions());
+	});
+
+	it("answers the automation view's own traits in each context: its type, the context's knobs and clip screen", _ {
+		struct Expected {
+			K kind;
+			UIType context_type;
+			UIModControllableContext knobs;
+			bool clip_minder;
+		};
+		for (const Expected& e : {Expected{K::SYNTH, UIType::INSTRUMENT_CLIP, UIModControllableContext::CLIP, true},
+		                          Expected{K::KIT, UIType::INSTRUMENT_CLIP, UIModControllableContext::CLIP, true},
+		                          Expected{K::AUDIO, UIType::AUDIO_CLIP, UIModControllableContext::CLIP, true},
+		                          Expected{K::ARRANGEMENT, UIType::ARRANGER, UIModControllableContext::SONG, false}}) {
+			am::Rig rig{e.kind};
+			am::ShimSide side{rig};
+			opened(side);
+			const std::string name = std::string{am::context_text(e.kind == K::ARRANGEMENT)};
+			expect(static_cast<int>(root().getUIType())).to_equal(static_cast<int>(UIType::AUTOMATION), name);
+			expect(static_cast<int>(root().getUIContextType())).to_equal(static_cast<int>(e.context_type), name);
+			expect(static_cast<int>(root().getUIModControllableContext())).to_equal(static_cast<int>(e.knobs), name);
+			expect(root().toClipMinder() != nullptr).to_equal(e.clip_minder, name);
+			expect(automation_on_arranger_view()).to_equal(e.kind == K::ARRANGEMENT, name);
+		}
+	});
+
+	it("edits the editor's param from the gold knobs, as the current UI and under the menu over it", _ {
+		am::Rig rig{K::SYNTH};
+		am::ShimSide side{rig};
+		opened(side);
+		open_editor();
+		expect(static_cast<int>(automation_scene().mode())).to_equal(static_cast<int>(Mode::Param));
+		const auto* editor = std::get_if<deluge::ui::scenes::automation::ParamEditor>(&automation_scene().editor());
+		expect(editor).not_().to_be_null();
+		if (editor == nullptr) {
+			return;
+		}
+		const deluge::project::ParamAddress address = editor->address;
+		// The value the editor shows: the param's at the knobs' region, which a turn with no pad held sets.
+		const auto shown = [&] { return deluge::gui::shell_host::automation_facts().shown_knob(address).value_or(-1); };
+		const int32_t before = shown();
+		root().modEncoderAction(0, 3);
+		(void)root().timerCallback();
+		const int32_t turned = shown();
+		expect(turned).to_be_greater_than(before, "the knob as the current UI edits the param");
+		// The menu over the editor hands the gold knobs to the view (`forwardAutomationGoldTurn`).
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, false, false)).to_be_true();
+		expect(deluge::gui::ui::automationEditorTakesKnobs()).to_be_true();
+		shellHostUI.modEncoderAction(0, -5);
+		expect(shown()).to_be_less_than(turned, "the knob under the menu edits the param");
+		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
+		shellHostUI.closeNow();
+	});
+
+	it("comes back as the root a boot opens on the saved clip context, after the UIs are taken down for a new song", _ {
+		for (const K kind : {K::SYNTH, K::KIT, K::MIDI, K::CV, K::AUDIO}) {
+			am::Rig rig{K::ARRANGEMENT};
+			am::ShimSide side{rig};
+			opened(side);
+			// Last open in the arrangement: the boot opens on the clip all the same.
+			expect(automation_on_arranger_view()).to_be_true();
+			shellHostUI.uisTakenDown();
+			expect(stack().depth()).to_equal(size_t{0});
+			rig.reseed(kind);
+			currentSong->runtimeView.inClipMinderViewOnLoad = true;
+			setUIForLoadedSong(currentSong);
+			const std::string name = std::string{std::to_string(static_cast<int>(kind))};
+			expect(address(getRootUI())).to_equal(address(&automation_root_for_test()), name);
+			expect(address(shellRuntime().rootHost())).to_equal(address(&automation_root_for_test()), name);
+			expect(stack().depth()).to_equal(size_t{1}, name);
+			expect(stack().top().kind()).to_equal(kAutomationSceneKind, name);
+			expect(automation_on_arranger_view()).to_be_false(name);
+			expect(automation_scene().clip().has_value()).to_be_true(name);
+		}
+	});
+});
 // clang-format on
 
 DELUGE_SPEC(shell_root_view_spec, shell_root_view_spec_body, shell_root_view_performance, shell_root_view_keyboard,
-            shell_root_view_session, shell_root_view_arranger)
+            shell_root_view_session, shell_root_view_arranger, shell_root_view_automation)

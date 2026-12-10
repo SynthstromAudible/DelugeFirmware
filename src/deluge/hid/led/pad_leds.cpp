@@ -28,7 +28,7 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
@@ -943,10 +943,10 @@ void timerRoutine() {
 				currentUIMode = UI_MODE_ANIMATION_FADE;
 				if (explodeAnimationDirection == 1) {
 					if (clip->onAutomationClipView) {
-						changeRootUI(&automationView); // We want to fade the sidebar in
+						changeRootUI(&automation_root_view()); // We want to fade the sidebar in
 						anyZoomingDone = instrumentClipView.zoomToMax(true);
 						if (anyZoomingDone) {
-							uiNeedsRendering(&automationView, 0, 0xFFFFFFFF);
+							uiNeedsRendering(&automation_root_view(), 0, 0xFFFFFFFF);
 						}
 					}
 					else if (clip->type == ClipType::INSTRUMENT) {
@@ -1159,11 +1159,11 @@ void renderClipExpandOrCollapse() {
 			// when transitioning back to clip, if keyboard view is enabled, it takes precedent
 			// over automation and instrument clip views.
 			if (clip->onAutomationClipView && !onKeyboardScreen) {
-				changeRootUI(&automationView);
+				changeRootUI(&automation_root_view());
 				// If we need to zoom in horizontally because the Clip's too short...
 				bool anyZoomingDone = instrumentClipView.zoomToMax(true);
 				if (anyZoomingDone) {
-					uiNeedsRendering(&automationView, 0, 0xFFFFFFFF);
+					uiNeedsRendering(&automation_root_view(), 0, 0xFFFFFFFF);
 				}
 			}
 			else {
@@ -1205,7 +1205,7 @@ void renderNoteRowExpandOrCollapse() {
 	if (progress >= 65536) {
 		currentUIMode = UI_MODE_NONE;
 		if (getCurrentClip()->onAutomationClipView) {
-			uiNeedsRendering(&automationView);
+			uiNeedsRendering(&automation_root_view());
 		}
 		else {
 			uiNeedsRendering(&instrumentClipView);

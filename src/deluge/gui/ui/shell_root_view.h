@@ -67,6 +67,17 @@ struct RootViewTraits {
 	/// The view's own graphics routine (the legacy view's `graphicsRoutine`), while it is the current UI; null for
 	/// none.
 	void (*graphics_routine)() = nullptr;
+	/// What the gold knobs edit now, where it depends on what the view shows (the automation view: the song's in the
+	/// arrangement, the clip's otherwise); null for `knobs`.
+	UIModControllableContext (*knobs_now)() = nullptr;
+	/// Whether the view is a clip screen now, where it depends on what the view shows; null for `clip_minder`.
+	bool (*clip_minder_now)() = nullptr;
+	/// The view's own claim on a gold knob's turn, ahead of `root_knobs`' (`UI::modEncoderAction`), whether or not it
+	/// is the current UI (a menu over it hands it the turn); true takes the turn. Null for none.
+	bool (*mod_encoder_claimed)(int32_t which, int32_t offset) = nullptr;
+	/// What the view writes to the model as it opens, before its scene opens (`opened`, `openedInBackground`): the
+	/// automation view clears a selection its clip's type change left invalid. Null for none.
+	void (*opening)() = nullptr;
 };
 
 /// @brief The legacy members a root view keeps for the code that still names them: none.
@@ -107,6 +118,9 @@ public:
 
 	bool opened() override {
 		ShellRuntime& rt = runtime_();
+		if (traits_.opening != nullptr) {
+			traits_.opening();
+		}
 		::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
 		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt,
 		             currentSong != nullptr ? &currentSong->project : nullptr);
@@ -126,6 +140,9 @@ public:
 	///        opens on the current clip at the shell's root, under what the shell already shows, with no focus.
 	void openedInBackground() {
 		ShellRuntime& rt = runtime_();
+		if (traits_.opening != nullptr) {
+			traits_.opening();
+		}
 		::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
 		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt,
 		             currentSong != nullptr ? &currentSong->project : nullptr);
@@ -355,6 +372,10 @@ public:
 	}
 
 	void modEncoderAction(int32_t whichModEncoder, int32_t offset) override {
+		if (traits_.mod_encoder_claimed != nullptr && traits_.mod_encoder_claimed(whichModEncoder, offset)) {
+			ShellRuntime::armTickSoon();
+			return;
+		}
 		RootUI::modEncoderAction(whichModEncoder, offset);
 		if (traits_.mod_encoder_turned != nullptr && current()) {
 			traits_.mod_encoder_turned();
@@ -368,7 +389,10 @@ public:
 		RootUI::modEncoderButtonAction(whichModEncoder, on);
 	}
 
-	ClipMinder* toClipMinder() override { return traits_.clip_minder ? &minder_ : nullptr; }
+	ClipMinder* toClipMinder() override {
+		const bool clip_minder = traits_.clip_minder_now != nullptr ? traits_.clip_minder_now() : traits_.clip_minder;
+		return clip_minder ? &minder_ : nullptr;
+	}
 	[[nodiscard]] bool supportsTriplets() const override { return traits_.triplets; }
 	/// @brief The scene's own refusal of an undo or redo, where it keeps one (an arranger instance held).
 	[[nodiscard]] bool refuses_reversion() const override {
@@ -398,7 +422,9 @@ public:
 			return false;
 		}
 	}
-	UIModControllableContext getUIModControllableContext() override { return traits_.knobs; }
+	UIModControllableContext getUIModControllableContext() override {
+		return traits_.knobs_now != nullptr ? traits_.knobs_now() : traits_.knobs;
+	}
 
 	/// @brief Redraw requests: the scene takes the model's changes itself (`Shell::apply_dirty`), so each only
 	///        wakes the shell.
@@ -527,5 +553,30 @@ private:
 	/// The greyout the pad driver was last told of.
 	deluge::ui::widgets::grid::GreyoutMask greyout_{};
 };
+
+/// @brief Gold knob @p which's turn by @p offset handed to the root scene, whichever UI is current: for a root whose
+///        own editor claims the gold knobs ahead of the shared ones.
+/// @return Whether the root scene took it.
+inline bool routeGoldTurnToRoot(int32_t which, int32_t offset) {
+	auto& rt = shellRuntime();
+	return rt.shell().route_to_root(
+	    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
+	                               .encoder = which == 0 ? deluge::ui::widgets::core::EncoderRole::GoldLower
+	                                                     : deluge::ui::widgets::core::EncoderRole::GoldUpper,
+	                               .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))},
+	    rt.nowMs());
+}
+
+/// @brief Gold knob @p which's push (@p on) or release handed to the root scene, whichever UI is current.
+/// @return Whether the root scene took it.
+inline bool routeGoldPushToRoot(int32_t which, bool on) {
+	auto& rt = shellRuntime();
+	return rt.shell().route_to_root(deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::EncoderButton,
+	                                                           .on = on,
+	                                                           .button = which == 0
+	                                                                         ? deluge::ui::shell::ButtonId::ModEnc0
+	                                                                         : deluge::ui::shell::ButtonId::ModEnc1},
+	                                rt.nowMs());
+}
 
 } // namespace deluge::gui::ui

@@ -10,7 +10,7 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
@@ -42,70 +42,6 @@ using deluge::ui::scenes::bind::AutomationEntry;
 
 /// The pad that, with an audition held, opens the automation view's note editor on velocity.
 constexpr deluge::ui::scenes::bind::ShortcutPad kVelocityShortcut{.x = 15, .y = 1};
-
-/// The table an @p address's ENGINE id is in, for the current clip's owner: a song's, an audio clip's, a kit's
-/// affect-entire or an audio track's params are the host chain's; a sound's (a synth, a kit row) the instrument's.
-deluge::project::OwnerPlugin owner_plugin_of(const deluge::project::ParamAddress& address) {
-	using Kind = deluge::project::OwnerId::Kind;
-	switch (address.owner.kind) {
-	case Kind::SONG:
-	case Kind::CLIP:
-		return deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE;
-	case Kind::INSTRUMENT:
-		if (const ::Clip* clip = getCurrentClip();
-		    clip != nullptr && clip->output != nullptr
-		    && (clip->output->type == OutputType::KIT || clip->output->type == OutputType::AUDIO)) {
-			return deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE;
-		}
-		return deluge::project::OwnerPlugin::INSTRUMENT;
-	case Kind::DRUM:
-	case Kind::NOTE_ROW:
-		break;
-	}
-	return deluge::project::OwnerPlugin::INSTRUMENT;
-}
-
-/// Open the automation view as @p entry says, now: the writes each entry makes, then the root switch.
-void open_automation(const AutomationEntry& entry) {
-	const bool on_arrangement = entry.from == AutomationEntry::From::ARRANGEMENT;
-	automation_context_from(entry.from);
-	switch (entry.mode) {
-	case AutomationEntry::Mode::RESUME:
-		break;
-	case AutomationEntry::Mode::OVERVIEW:
-		automationView.initParameterSelection(false);
-		break;
-	case AutomationEntry::Mode::PARAM:
-		if (entry.param) {
-			deluge::gui::ui::select_automation_param(
-			    {.plugin = owner_plugin_of(*entry.param), .target = entry.param->target()}, !on_arrangement);
-		}
-		break;
-	case AutomationEntry::Mode::NOTE_VELOCITY: {
-		::Clip* clip = getCurrentClip();
-		// A kit under affect-entire opens on its fold.
-		if (on_arrangement || clip == nullptr) {
-			return;
-		}
-		if (automationView.inAutomationEditor()) {
-			automationView.initParameterSelection(false);
-		}
-		automationView.automationParamType = AutomationParamType::NOTE_VELOCITY;
-		if (entry.velocity_shortcut) {
-			clip->lastSelectedParamShortcutX = entry.velocity_shortcut->x;
-			clip->lastSelectedParamShortcutY = entry.velocity_shortcut->y;
-		}
-		break;
-	}
-	}
-	// The scene opens on the entry itself when it is the root the switch opens.
-	deluge::ui::scenes::automation::automation_scene().request(entry);
-	changeRootUI(&automationView);
-	if (entry.mode == AutomationEntry::Mode::NOTE_VELOCITY) {
-		// The AFFECT ENTIRE LED shows the note editor's fold, as `main` lights it on the entry.
-		view.setModLedStates();
-	}
-}
 
 /// Open the instrument clip view on the current clip, now, its colours worked out again.
 void open_instrument_clip_now() {
@@ -254,18 +190,13 @@ deluge::ui::scenes::bind::AutomationLeaves& automation_leaves() {
 	return host_root_views();
 }
 
-void automation_context_from(AutomationEntry::From from) {
-	automationView.onArrangerView = from == AutomationEntry::From::ARRANGEMENT;
-	deluge::ui::scenes::automation::automation_scene().resume_from(from);
-}
-
 void open_automation_from_clip() {
-	open_automation(AutomationEntry{});
+	automation_set_entry(AutomationEntry{});
 }
 
 void open_automation_note_velocity(uint8_t x, uint8_t y) {
-	open_automation({.mode = AutomationEntry::Mode::NOTE_VELOCITY,
-	                 .velocity_shortcut = deluge::ui::scenes::bind::ShortcutPad{.x = x, .y = y}});
+	automation_set_entry({.mode = AutomationEntry::Mode::NOTE_VELOCITY,
+	                      .velocity_shortcut = deluge::ui::scenes::bind::ShortcutPad{.x = x, .y = y}});
 }
 
 bool velocity_shortcut_at(int32_t x, int32_t y) {
@@ -277,7 +208,7 @@ void open_instrument_clip() {
 }
 
 void automation_params_drum_changed() {
-	automationView.initParameterSelection();
+	automation_show_overview();
 }
 
 void sessionAsRoot() {
@@ -349,7 +280,7 @@ void arranger_into_clip(deluge::project::ClipAddress address, uint8_t x, uint8_t
 }
 
 void open_automation_from_arranger() {
-	open_automation({.from = AutomationEntry::From::ARRANGEMENT});
+	automation_set_entry({.from = AutomationEntry::From::ARRANGEMENT});
 }
 
 void open_performance_from_keyboard() {
@@ -398,7 +329,7 @@ void dispatchRootViewOpens() {
 		}
 		break;
 	case HostRootViews::Open::AUTOMATION:
-		open_automation(host.pending_entry);
+		automation_set_entry(host.pending_entry);
 		break;
 	case HostRootViews::Open::INSTRUMENT_CLIP:
 		open_instrument_clip_now();

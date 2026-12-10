@@ -7,6 +7,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/led/pad_leds.h"
@@ -64,7 +65,7 @@ ClipFrame automation_frame(project::ClipAddress /*clip*/, FrameUse use) {
 	case FrameUse::IMPLODE:
 		copy_image_into_store();
 		// The off-screen rows come from the view only while it is the UI the user sees.
-		if (clip.type == ClipType::INSTRUMENT && getCurrentUI() == &automationView) {
+		if (clip.type == ClipType::INSTRUMENT && automation_is(getCurrentUI())) {
 			instrumentClipView.fillOffScreenImageStores();
 		}
 		break;

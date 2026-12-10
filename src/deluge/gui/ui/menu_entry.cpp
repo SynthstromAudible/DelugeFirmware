@@ -27,7 +27,7 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
@@ -128,7 +128,7 @@ menu::MenuContext resolveContext(Clip* clip, int32_t sourceIndex, bool performan
 	                                          performanceView, sessionOrArrangerRoot, sessionViewRoot, kitGlobalFx);
 	ctx.root_greyout = deluge::gui::menuRootGreyout();
 	ctx.root_is_keyboard = getRootUI() == &keyboardScreen;
-	ctx.root_is_automation = getRootUI() == &automationView;
+	ctx.root_is_automation = automation_is(getRootUI());
 	return ctx;
 }
 
@@ -460,7 +460,7 @@ ActionResult menuShortcutPadAction(int32_t x, int32_t y, bool on) {
 	const menu::Node* const padNode = menu::shortcut_node(ctx.root, menu::shortcuts_version(ctx), false, px, py);
 	// With the menu current over the automation view, only a parameter's shortcut is taken; any other pad is swallowed
 	// before the sequence-direction arm and before `setup()`.
-	if (padNode != nullptr && getCurrentUI() == &shellHostUI && getRootUI() == &automationView
+	if (padNode != nullptr && getCurrentUI() == &shellHostUI && automation_is(getRootUI())
 	    && !menu::is_automation_item(*padNode)) {
 		return ActionResult::DEALT_WITH;
 	}

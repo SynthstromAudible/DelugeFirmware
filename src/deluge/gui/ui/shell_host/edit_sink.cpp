@@ -3,7 +3,7 @@
 #include "effects/settings.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/view.h"
 #include "hid/display/oled.h"
@@ -284,13 +284,13 @@ bool HostEditSink::write_param(const project::ParamAddress& address, int32_t val
 
 void HostEditSink::learned_written(const project::ParamAddress& address, int32_t knob_pos) {
 	RootUI* root_ui = getRootUI();
-	const bool on_automation = root_ui == &automationView;
+	const bool on_automation = automation_is(root_ui);
 	if (currentSong == nullptr || (!on_automation && root_ui != &performanceView)) {
 		return;
 	}
 	const bool of_song = address.owner.kind == project::OwnerId::Kind::SONG;
 	// A clip's knob refreshes only the automation editor, and only on the clip it shows.
-	if (!of_song && (!on_automation || automationView.onArrangerView)) {
+	if (!of_song && (!on_automation || automation_on_arranger_view())) {
 		return;
 	}
 	const std::optional<uint32_t> clip_id =
@@ -299,12 +299,8 @@ void HostEditSink::learned_written(const project::ParamAddress& address, int32_t
 	if (!of_song && (clip == nullptr || clip != getCurrentClip())) {
 		return;
 	}
-	const std::optional<bridge::ParamLane> lane = bridge::paramLaneFollowingTake(*currentSong, address);
-	if (!lane) {
-		return;
-	}
 	if (on_automation) {
-		automationView.possiblyRefreshAutomationEditorGrid(of_song ? nullptr : clip, lane->kind, lane->id);
+		(void)automation_possibly_refresh_editor_grid(of_song ? nullptr : clip, address);
 	}
 	else {
 		if (address.space == project::ParamSpace::ENGINE) {

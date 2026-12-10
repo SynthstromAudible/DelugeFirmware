@@ -1,0 +1,111 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+/// @file
+/// @brief The automation view as `AutomationScene` hosted on the shared shell, and what the code outside the view asks
+///        of it, whichever view hosts it: legacy's `AutomationView`, or the scene's root view once one is set to host
+///        it. Each question is a free function (the root view is a `ShellRootView`, a template that takes no members
+///        of its own); each answers from the hosting view.
+
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_root_view.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "ui/scenes/bind/ports/root_views.h"
+
+namespace deluge::ui::scenes::automation {
+class AutomationScene;
+}
+class AudioClip;
+class Clip;
+class RootUI;
+class UI;
+
+/// @name Which view hosts the automation view
+/// @{
+/// @brief The automation scene as a legacy root view, with the automation view's traits. Until it replaces legacy's
+///        `AutomationView`, only the specs host the view on it (`automation_host_on`).
+[[nodiscard]] deluge::gui::ui::ShellRootView<deluge::ui::scenes::automation::AutomationScene>&
+automation_root_for_test();
+/// @brief The root view the automation view opens as: legacy's `AutomationView`, or the scene's root view once one
+///        is set to host it.
+[[nodiscard]] RootUI& automation_root_view();
+/// @brief The automation view hosted on @p view, the scene's root view (null: legacy's `AutomationView` again).
+void automation_host_on(RootUI* view);
+/// @brief Whether @p ui is the automation view, whichever view hosts it.
+[[nodiscard]] bool automation_is(const UI* ui);
+/// @}
+
+/// @name What the code outside the view asks of it (legacy's `AutomationView` members of the same names)
+/// @{
+/// @brief Whether the view shows the note editor (`inNoteEditor`).
+[[nodiscard]] bool automation_in_note_editor();
+/// @brief Whether the view shows a param's editor (`inAutomationEditor`): the owner has a param selected.
+[[nodiscard]] bool automation_in_automation_editor();
+/// @brief Whether the view shows its overview (`onAutomationOverview`).
+[[nodiscard]] bool automation_on_automation_overview();
+/// @brief Whether the view shows the arrangement (`onArrangerView`): while it is the root, the context it shows;
+///        otherwise the one it opens in next.
+[[nodiscard]] bool automation_on_arranger_view();
+/// @brief The context the view opens in next without an entry of its own (an undo back into the view, a
+///        transition's end): the arrangement's after the arranger's CLIP, the clip's once the arranger opens or a
+///        clip's transition draws the view.
+void automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From from);
+/// @brief The host's `RootViews::to_automation` (`setAutomationEntry`): the writes @p entry makes, then the view
+///        opened on it as the root.
+void automation_set_entry(const deluge::ui::scenes::bind::AutomationEntry& entry);
+/// @brief The shortcut blinks stopped, as undo's way out of the view stops them (`resetShortcutBlinking`).
+void automation_reset_shortcut_blinking();
+/// @brief A write elsewhere (a learned CC, MIDI follow) to @p address of @p clip (null for the song's): whether the
+///        view's editor shows that lane, which it then draws again (`possiblyRefreshAutomationEditorGrid`).
+[[nodiscard]] bool automation_possibly_refresh_editor_grid(::Clip* clip, const deluge::project::ParamAddress& address);
+/// @brief Select @p param as a menu on it does (`selectParam`): on the current clip with @p clip_minder, else on the
+///        song. The view's editor shows the selection the model holds.
+void automation_select_param(const deluge::project::PluginParam& param, bool clip_minder);
+/// @brief Back to the overview, the selection cleared (`initParameterSelection`): the menu leaving its param.
+void automation_show_overview();
+/// @brief Whether the param editor holds a range of two columns (`multiPadPressSelected`).
+[[nodiscard]] bool automation_range_selected();
+/// @brief The view made the root under the UI over it (`openedInBackground`): the keyboard under the menu going back
+///        to the automation view.
+void automation_opened_in_background();
+/// @brief The view's screen drawn again for a change made outside it (the knobs' mod LEDs, a held track's hold
+///        ended): the editor's value, @p pad_selected naming the held or selected column's, else the overview's or
+///        the note editor's screen (`displayAutomation` / `renderDisplay`).
+void automation_redraw_screen(bool pad_selected = false);
+/// @brief The audio clip @p clip made exactly as long as its sample, as the menu's action over the view asks
+///        (`setAudioClipLengthToSampleLength`).
+void automation_audio_clip_length_to_sample(AudioClip& clip);
+/// @brief Row @p y's held audition let go through the view that took the press.
+/// @return The view's answer.
+ActionResult automation_audition_released(uint8_t y);
+/// @}
+
+/// @name The menu view: the view's editor seated under the menu on the menu's param (legacy's `onMenuView`)
+/// @{
+/// @brief Whether the view sits under the menu.
+[[nodiscard]] bool automation_on_menu_view();
+/// @brief CLIP on the menu's @p param from another root: the view seated under the menu on it, the root it replaced
+///        kept to go back to.
+void automation_enter_menu_view(const deluge::project::PluginParam& param, bool clip_minder);
+/// @brief Out from under the menu: the root the view replaced comes back.
+void automation_leave_menu_view();
+/// @brief KEYBOARD under the menu over the view: out of the menu view, onto the keyboard.
+void automation_menu_view_to_keyboard(::Clip& clip);
+/// @}

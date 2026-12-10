@@ -38,10 +38,6 @@
 
 namespace deluge::gui::ui {
 
-/// @brief Select @p param in the automation view as a menu on it does (`AutomationView::selectParam`): read on the
-///        current clip with @p clip_minder, else on the song.
-void select_automation_param(const project::PluginParam& param, bool clip_minder);
-
 /// @brief Collect the menu's transition from the last tick, if any, and act on it as legacy's sound editor does.
 ///
 /// Over any root but the automation view it does nothing. Afterwards the guest re-reads its root facts
@@ -146,5 +142,9 @@ bool recorderPassesFillRelease(deluge::hid::Button b, bool on);
 /// @param on Whether this is the press.
 /// @return `getRootUI()->buttonAction(b, on)`.
 ActionResult rootViewButtonAction(deluge::hid::Button b, bool on);
+
+/// @brief Select @p param in legacy's automation view, the model's selection the scene's editor shows: read on the
+///        current clip with @p clip_minder, else on the song.
+void select_automation_param(const project::PluginParam& param, bool clip_minder);
 
 } // namespace deluge::gui::ui

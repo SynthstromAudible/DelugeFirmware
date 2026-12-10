@@ -6,6 +6,7 @@
 /// renders them, the params its select encoder visits, the name and value its screen shows) or, where `main` differs
 /// from legacy, is `main`'s, stated literally with the function of `main`'s it comes from.
 
+#include "gui/views/automation_root.h"
 #include "support/automation_fakes.h"
 #include "support/automation_rig.h"
 
@@ -779,7 +780,7 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 				}
 				++excluded;
 				// The menu over the arranger selects it on the song.
-				deluge::gui::ui::select_automation_param(
+				automation_select_param(
 				    {.plugin = project::OwnerPlugin::GLOBAL_EFFECTABLE, .target = *cell}, false);
 				expect(text(facts().shortcut_of(owner, *cell))).to_equal(text(legacy_shortcut()),
 				                                                          std::format("({},{})", x, y));

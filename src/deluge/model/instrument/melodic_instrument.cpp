@@ -18,7 +18,7 @@
 #include "model/instrument/melodic_instrument.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/view.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_follow.h"
@@ -308,7 +308,7 @@ void MelodicInstrument::possiblyRefreshAutomationEditorGrid(int32_t ccNumber) {
 	// if you're in automation midi clip view and editing the same CC that was just updated
 	// by a learned midi knob, then re-render the pads on the automation editor grid
 	if (type == OutputType::MIDI_OUT) {
-		if (getRootUI() == &automationView) {
+		if (automation_is(getRootUI())) {
 			if (activeClip->selectedParam
 			    && static_cast<int32_t>(activeClip->selectedParam->target.id.value) == ccNumber) {
 				deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);

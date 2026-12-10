@@ -19,7 +19,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
@@ -519,10 +519,10 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 			}
 
 			// Then entering or exiting automation view
-			else if (action->view == &automationView && getCurrentUI() != &automationView) {
+			else if (automation_is(action->view) && !automation_is(getCurrentUI())) {
 				whichAnimation = Animation::ENTER_AUTOMATION_VIEW;
 			}
-			else if (action->view != &automationView && getCurrentUI() == &automationView) {
+			else if (!automation_is(action->view) && automation_is(getCurrentUI())) {
 				whichAnimation = Animation::EXIT_AUTOMATION_VIEW;
 			}
 
@@ -691,7 +691,7 @@ currentClipSwitchedOver:
 	else if (whichAnimation == Animation::EXIT_KEYBOARD_VIEW) {
 
 		if (getCurrentClip()->onAutomationClipView) {
-			changeRootUI(&automationView);
+			changeRootUI(&automation_root_view());
 		}
 		else {
 			changeRootUI(&instrumentClipView);
@@ -699,11 +699,11 @@ currentClipSwitchedOver:
 	}
 
 	else if (whichAnimation == Animation::ENTER_AUTOMATION_VIEW) {
-		changeRootUI(&automationView);
+		changeRootUI(&automation_root_view());
 	}
 
 	else if (whichAnimation == Animation::EXIT_AUTOMATION_VIEW) {
-		automationView.resetShortcutBlinking();
+		automation_reset_shortcut_blinking();
 		if (getCurrentClip()->type == ClipType::INSTRUMENT) {
 			changeRootUI(&instrumentClipView);
 		}
@@ -737,7 +737,7 @@ currentClipSwitchedOver:
 			changeRootUI(&keyboardScreen);
 		}
 		else if (getCurrentClip()->onAutomationClipView) {
-			changeRootUI(&automationView);
+			changeRootUI(&automation_root_view());
 		}
 		else {
 			changeRootUI(&instrumentClipView);
@@ -766,7 +766,7 @@ currentClipSwitchedOver:
 				}
 			}
 		}
-		else if (currentUI == &automationView) {
+		else if (automation_is(currentUI)) {
 			// If we're not animating away from this view (but something like scrolling sideways would be allowed)
 			if (whichAnimation != Animation::CLIP_MINDER_TO_SESSION
 			    && whichAnimation != Animation::CLIP_MINDER_TO_ARRANGEMENT) {
