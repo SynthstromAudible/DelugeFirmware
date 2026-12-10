@@ -21,6 +21,7 @@
 #include "project/param_automation.h"
 
 #include <cstdint>
+#include <limits>
 #include <optional>
 
 /// The cursor that plays a lane: a play state stepped over a read-only view of the lane's nodes. It reaches no
@@ -33,15 +34,29 @@ inline constexpr int32_t kUninterpolatedNodeCancelsOverridingAfterSamples = 6630
 inline constexpr int32_t kOverrideDurationMagnitudeInterpolating = 15; ///< an override eases out over 2^15 samples
 inline constexpr int32_t kNoNextNode = 2147483647;                     ///< a lane with no nodes has no next one
 
+/// @brief The most a ramp moves in one block either way (#5425's limit): twice the widest difference of two values, so
+///        a ramp between any two nodes in range reaches its end.
+inline constexpr int64_t kMaxBlockIncrement = 2 * int64_t{std::numeric_limits<uint32_t>::max()};
+
 /// @brief What a lane plays now and how it moves: its value, its interpolation toward the next node, its override.
 struct PlayState {
-	int32_t value{};
-	int32_t increment_per_half_tick{};
+	int32_t value{}; ///< what plays: the wide value, clamped
+	int64_t increment_per_half_tick{};
 	float increment_float{};
 	float remainder_float{};
 	uint32_t overriding{}; ///< 0 off, 1 latched until a node, else the sample time the override began
+	/// The unclamped value a ramp runs on, so a ramp past a limit holds there until its line comes back into range. A
+	/// value set alone (one this does not clamp to) is its own wide value: see unclamped().
+	int64_t wide{};
 	/// @brief Whether it is moving toward a node.
 	[[nodiscard]] bool interpolating() const { return increment_per_half_tick != 0 || increment_float != 0.0f; }
+	/// @brief The value a ramp continues from: the wide value while it still plays as `value`, else `value`.
+	[[nodiscard]] constexpr int64_t unclamped() const { return clamp_to(kFullRange, wide) == value ? wide : value; }
+	/// @brief Play @p wide_value, clamped.
+	constexpr void set(int64_t wide_value) {
+		wide = wide_value;
+		value = clamp_to(kFullRange, wide_value);
+	}
 	/// @brief Stop moving: the value stays where it is.
 	void stop_interpolating() {
 		increment_per_half_tick = 0;
@@ -86,9 +101,20 @@ bool tick_samples(PlayState& state, int32_t samples, int32_t time_per_tick_inver
 bool tick_ticks(PlayState& state, int32_t ticks);
 /// @brief Turn an interpolation round, as the direction of play turns at a ping-pong.
 void reverse_interpolation(PlayState& state);
-/// @brief Set up the interpolation from @p state's value toward @p next, at @p pos, as an override eases out.
-void setup_interpolation(PlayState& state, const ParamNode& next, int32_t length, int32_t pos, bool reversed,
-                         bool float_interpolation, uint32_t now);
+/// @brief Set up the interpolation from @p state's value toward @p next_value (unclamped) at @p next_pos, from @p pos,
+///        as an override eases out.
+void setup_interpolation(PlayState& state, int32_t next_pos, int64_t next_value, int32_t length, int32_t pos,
+                         bool reversed, bool float_interpolation, uint32_t now);
+/// @brief @p value × @p fraction / 2^32, rounded half up, exact for every int64 @p value (#5425's
+///        multiplyByFractionRounded).
+[[nodiscard]] int64_t multiply_by_fraction_rounded(int64_t value, uint32_t fraction);
+/// @brief @p increment_per_half_tick over @p half_ticks, held to ±kMaxBlockIncrement (#5425's
+///        saturatingAutomationIncrement).
+[[nodiscard]] int64_t saturating_increment(int64_t increment_per_half_tick, int64_t half_ticks);
+/// @brief A block's increment: @p increment_per_half_tick at @p time_per_tick_inverse (ticks per sample, Q32) over
+///        @p samples (#5425's automationSampleIncrement).
+[[nodiscard]] int64_t sample_increment(int64_t increment_per_half_tick, uint32_t time_per_tick_inverse,
+                                       int32_t samples);
 /// @brief What one step of the cursor did, for the caller to act on.
 struct Step {
 	int32_t ticks_to_next{kNoNextNode};

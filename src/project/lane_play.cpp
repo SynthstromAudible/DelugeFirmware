@@ -32,33 +32,22 @@ constexpr int32_t high_word_r(int32_t a, int32_t b) {
 	return static_cast<int32_t>(((static_cast<int64_t>(a) * b) + (int64_t{1} << 31)) >> 32);
 }
 
-/// @p increment_per_half_tick over @p half_ticks, saturated to 32 bits.
-int32_t saturating_increment(int32_t increment_per_half_tick, int64_t half_ticks) {
-	const int64_t increment = static_cast<int64_t>(increment_per_half_tick) * half_ticks;
-	return static_cast<int32_t>(
-	    std::clamp<int64_t>(increment, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
-}
-
 /// The whole part of @p increment added to the carried remainder; the fraction stays carried.
-int32_t consume_float_increment(PlayState& state, float increment) {
+int64_t consume_float_increment(PlayState& state, float increment) {
 	state.remainder_float += increment;
 	const float whole = std::trunc(state.remainder_float);
 	state.remainder_float -= whole;
-	return static_cast<int32_t>(whole);
+	return static_cast<int64_t>(
+	    std::clamp(whole, -static_cast<float>(kMaxBlockIncrement), static_cast<float>(kMaxBlockIncrement)));
 }
 
-/// Add @p increment to the value, saturating; an increment that saturates stops the interpolation.
-bool apply_increment(PlayState& state, int32_t increment) {
+/// Add @p increment to the wide value; what plays is it clamped, so a ramp past a limit holds there.
+bool apply_increment(PlayState& state, int64_t increment) {
 	if (increment == 0) {
 		return false;
 	}
 	const int32_t old = state.value;
-	const int64_t sum = static_cast<int64_t>(old) + increment;
-	state.value = static_cast<int32_t>(
-	    std::clamp<int64_t>(sum, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
-	if (sum != state.value) {
-		state.stop_interpolating();
-	}
+	state.set(add_saturating(state.unclamped(), increment));
 	return state.value != old;
 }
 
@@ -89,16 +78,46 @@ void limit_increment(PlayState& state, int32_t limit, bool float_interpolation) 
 
 } // namespace
 
-void setup_interpolation(PlayState& state, const ParamNode& next, int32_t length, int32_t pos, bool reversed,
-                         bool float_interpolation, uint32_t now) {
+int64_t multiply_by_fraction_rounded(int64_t value, uint32_t fraction) {
+	// value = high × 2^32 + low: the high part's product is whole and fits int64; the low part's, rounded, fits uint64
+	const int64_t high = value >> 32;
+	const uint64_t low = static_cast<uint32_t>(value);
+	const uint64_t low_part = ((low * fraction) + (uint64_t{1} << 31)) >> 32;
+	return (high * static_cast<int64_t>(fraction)) + static_cast<int64_t>(low_part);
+}
+
+int64_t saturating_increment(int64_t increment_per_half_tick, int64_t half_ticks) {
+	int64_t increment = 0;
+	if (__builtin_mul_overflow(increment_per_half_tick, half_ticks, &increment)) {
+		return ((increment_per_half_tick < 0) != (half_ticks < 0)) ? -kMaxBlockIncrement : kMaxBlockIncrement;
+	}
+	return std::clamp(increment, -kMaxBlockIncrement, kMaxBlockIncrement);
+}
+
+int64_t sample_increment(int64_t increment_per_half_tick, uint32_t time_per_tick_inverse, int32_t samples) {
+	const int64_t half_ticks = int64_t{6} * samples;
+	const bool narrow = increment_per_half_tick >= std::numeric_limits<int32_t>::min()
+	                    && increment_per_half_tick <= std::numeric_limits<int32_t>::max()
+	                    && time_per_tick_inverse <= static_cast<uint32_t>(std::numeric_limits<int32_t>::max());
+	if (narrow) [[likely]] {
+		return saturating_increment(
+		    high_word_r(static_cast<int32_t>(increment_per_half_tick), static_cast<int32_t>(time_per_tick_inverse)),
+		    half_ticks);
+	}
+	return saturating_increment(multiply_by_fraction_rounded(increment_per_half_tick, time_per_tick_inverse),
+	                            half_ticks);
+}
+
+void setup_interpolation(PlayState& state, int32_t next_pos, int64_t next_value, int32_t length, int32_t pos,
+                         bool reversed, bool float_interpolation, uint32_t now) {
 	if (state.overriding == 1) {
 		return; // latched until a node is reached: no interpolating
 	}
-	const int32_t half_distance = (next.value >> 1) - (state.value >> 1);
+	const int64_t half_distance = (next_value >> 1) - (state.unclamped() >> 1);
 	if (half_distance == 0) {
 		return;
 	}
-	int32_t ticks = next.pos - pos;
+	int32_t ticks = next_pos - pos;
 	if (reversed) {
 		ticks = -ticks;
 	}
@@ -130,7 +149,7 @@ bool seek(LaneView lane, PlayState& state, const Context& where) {
 	if (lane.empty()) {
 		return false;
 	}
-	state.value = getValueAtPos(lane, static_cast<uint32_t>(where.pos), where.length, where.reversed);
+	state.set(wide_value_at_pos(lane, static_cast<uint32_t>(where.pos), where.length, where.reversed));
 	int32_t right = lane.first_at_or_after(where.pos + static_cast<int32_t>(!where.reversed));
 	if (right == lane.size()) {
 		right = 0;
@@ -141,8 +160,8 @@ bool seek(LaneView lane, PlayState& state, const Context& where) {
 		if (where.reversed) {
 			next = (right == 0) ? lane.size() - 1 : right - 1;
 		}
-		setup_interpolation(state, ParamNode{.pos = lane[next].pos, .value = lane.value(next)}, where.length, where.pos,
-		                    where.reversed, where.float_interpolation, where.now);
+		setup_interpolation(state, lane[next].pos, lane.wide_value(next), where.length, where.pos, where.reversed,
+		                    where.float_interpolation, where.now);
 	}
 	return true;
 }
@@ -152,7 +171,7 @@ bool grab(LaneView lane, PlayState& state, int32_t pos, int32_t length) {
 		return false;
 	}
 	const int32_t old = state.value;
-	state.value = getValueAtPos(lane, static_cast<uint32_t>(pos), length);
+	state.set(wide_value_at_pos(lane, static_cast<uint32_t>(pos), length));
 	return state.value != old;
 }
 
@@ -160,10 +179,10 @@ bool tick_samples(PlayState& state, int32_t samples, int32_t time_per_tick_inver
 	if (!state.interpolating()) {
 		return false;
 	}
-	int32_t increment = 0;
+	int64_t increment = 0;
 	if (state.increment_per_half_tick != 0) [[likely]] {
-		increment = saturating_increment(high_word_r(state.increment_per_half_tick, time_per_tick_inverse),
-		                                 int64_t{6} * samples);
+		increment =
+		    sample_increment(state.increment_per_half_tick, static_cast<uint32_t>(time_per_tick_inverse), samples);
 	}
 	else {
 		const float half_ticks =
@@ -173,22 +192,22 @@ bool tick_samples(PlayState& state, int32_t samples, int32_t time_per_tick_inver
 	return apply_increment(state, increment);
 }
 
-void reverse_interpolation(PlayState& state) {
-	state.increment_per_half_tick = -state.increment_per_half_tick;
-	state.increment_float = -state.increment_float;
-	state.remainder_float = -state.remainder_float;
-}
-
 bool tick_ticks(PlayState& state, int32_t ticks) {
 	if (!state.interpolating()) {
 		return false;
 	}
 	const int64_t half_ticks = int64_t{2} * ticks;
-	const int32_t increment =
+	const int64_t increment =
 	    (state.increment_per_half_tick != 0)
 	        ? saturating_increment(state.increment_per_half_tick, half_ticks)
 	        : consume_float_increment(state, state.increment_float * static_cast<float>(half_ticks));
 	return apply_increment(state, increment);
+}
+
+void reverse_interpolation(PlayState& state) {
+	state.increment_per_half_tick = -state.increment_per_half_tick;
+	state.increment_float = -state.increment_float;
+	state.remainder_float = -state.remainder_float;
 }
 
 namespace {
@@ -214,10 +233,7 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 	const int32_t pos = where.pos;
 	const int32_t length = where.length;
 	const bool reversed = where.reversed;
-	// A node's value, and the offset that gives a value: the view's reference is the copy's too
-	auto value_of = [&lane](const RelativeParamNode& node) {
-		return clamp_to(lane.range, add_saturating(lane.reference, node.offset()));
-	};
+	// The offset that gives a value: the view's reference is the copy's too
 	auto offset_of = [&lane](int32_t value) { return add_saturating(value, -lane.reference); };
 
 	// No node should be at or past the length; a published lane, which cannot change, plays without it
@@ -250,7 +266,7 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 	}
 
 	result.at_node = true;
-	int32_t value_reached = value_of(*reached);
+	int64_t value_reached = lane.wide_value(i_reached);
 	bool no_jump = reached->interpolated() && where.may_interpolate;
 	state.stop_interpolating();
 
@@ -259,7 +275,7 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 	if (reversed) {
 		const int32_t i_left = (i_reached == 0) ? lane.size() - 1 : i_reached - 1;
 		if (!no_jump) {
-			value_reached = lane.value(i_left); // reversed, a stepped stretch plays the value on its left
+			value_reached = lane.wide_value(i_left); // reversed, a stepped stretch plays the value on its left
 		}
 		next = &lane[i_left];
 	}
@@ -407,10 +423,10 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 	if (then != Then::LEAVE) {
 		if ((!no_jump || where.must_update_at_every_node) && state.overriding == 0) {
 			result.old_value = state.value;
-			state.value = value_reached;
+			state.set(value_reached);
 		}
 		if (where.may_interpolate && (reversed ? reached : next)->interpolated()) {
-			setup_interpolation(state, ParamNode{.pos = next->pos, .value = value_of(*next)}, length, pos, reversed,
+			setup_interpolation(state, next->pos, add_saturating(lane.reference, next->offset()), length, pos, reversed,
 			                    where.float_interpolation, where.now);
 		}
 	}

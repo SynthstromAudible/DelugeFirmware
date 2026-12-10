@@ -52,6 +52,9 @@ int32_t setNodeAtPos(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t valu
 int32_t getValueAtPos(LaneFrame frame, const DocAutoParam& p, uint32_t pos, int32_t loopLength, bool reversed = false);
 /// @brief As getValueAtPos() on a model lane, on a read-only view of one.
 int32_t getValueAtPos(LaneView lane, uint32_t pos, int32_t loopLength, bool reversed = false);
+/// @brief As getValueAtPos() on a view, unclamped: what a ramp past a limit is at @p pos. A lane with no nodes gives
+///        its base.
+int64_t wide_value_at_pos(LaneView lane, uint32_t pos, int32_t length, bool reversed = false);
 
 /// @brief Number of ticks from @p pos to the next node in the playback direction, wrapping across the loop point.
 /// @param p          The automation.

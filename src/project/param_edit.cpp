@@ -118,7 +118,14 @@ int32_t getValueAtPos(LaneView lane, uint32_t pos, int32_t loopLength, bool reve
 	if (lane.nodes.empty()) {
 		return lane.base;
 	}
-	return clamp_to(lane.range, add_saturating(lane.reference, offsetAtPos(lane.nodes, pos, loopLength, reversed)));
+	return clamp_to(lane.range, wide_value_at_pos(lane, pos, loopLength, reversed));
+}
+
+int64_t wide_value_at_pos(LaneView lane, uint32_t pos, int32_t length, bool reversed) {
+	if (lane.nodes.empty()) {
+		return lane.base;
+	}
+	return add_saturating(lane.reference, offsetAtPos(lane.nodes, pos, length, reversed));
 }
 
 int32_t getDistanceToNextNode(const DocAutoParam& p, int32_t pos, int32_t loopLength, bool reversed) {
