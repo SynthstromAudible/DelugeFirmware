@@ -565,12 +565,16 @@ bool AudioOutput::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmCh
 	return clipChanged;
 }
 
+deluge::players::OwnerPlayers AudioOutput::playersFor(Clip& clip) {
+	return {.instance = track_player_.plays(clip.paramManager) ? &track_player_ : nullptr};
+}
+
 void AudioOutput::bindPlayer() {
 	auto* sets = activeClip != nullptr
 	                 ? &activeClip->paramManager
 	                 : static_cast<ParamManagerForTimeline*>(deluge::bridge::held_params(*this, nullptr));
 	deluge::players::bindTo(track_player(), sets, activeClip != nullptr,
-	                        deluge::players::positionOf(activeClip, nullptr));
+	                        deluge::players::positionOf(activeClip, nullptr), deluge::players::ownerKeyOf(*this));
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 }
 

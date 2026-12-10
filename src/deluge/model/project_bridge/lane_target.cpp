@@ -26,11 +26,17 @@
 
 namespace deluge::bridge {
 
-::ModelStackWithThreeMainThings* owner_stack_of(const LaneTarget& target, void* memory) {
+namespace {
+/// The lane's song, timeline and row: enough for where it plays, without its params.
+::ModelStackWithNoteRow* row_stack_of(const LaneTarget& target, void* memory) {
 	return setupModelStackWithSong(memory, target.song)
 	    ->addTimelineCounter(target.timeline)
-	    ->addNoteRow(target.note_row_id, target.note_row)
-	    ->addOtherTwoThings(target.owner, target.manager);
+	    ->addNoteRow(target.note_row_id, target.note_row);
+}
+} // namespace
+
+::ModelStackWithThreeMainThings* owner_stack_of(const LaneTarget& target, void* memory) {
+	return row_stack_of(target, memory)->addOtherTwoThings(target.owner, target.manager);
 }
 
 ::ModelStackWithAutoParam* stack_of(const LaneTarget& target, void* memory) {
@@ -70,8 +76,9 @@ LaneTiming lane_timing(const LaneTarget& lane) {
 	if (lane.timeline == nullptr) {
 		return timing;
 	}
-	alignas(::ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	const ::ModelStackWithAutoParam& stack = *stack_of(lane, memory);
+	// A row with its own length and play position answers for itself: the stack carries the row, not its params.
+	alignas(::ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
+	const ::ModelStackWithNoteRow& stack = *row_stack_of(lane, memory);
 	timing.loop_length = stack.getLoopLength();
 	if (lane.timeline != static_cast<::TimelineCounter*>(lane.song)) {
 		timing.recording_linearly = static_cast<::Clip*>(lane.timeline)->getCurrentlyRecordingLinearly();

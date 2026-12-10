@@ -1,8 +1,11 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/ui.h"
+#include "gui/views/session_root.h"
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
+#include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/recording/foreground_recording.h"
 
@@ -41,6 +44,20 @@ public:
 	void stop_output_recording_at_loop_end() override {
 		if (currentPlaybackMode != nullptr) {
 			currentPlaybackMode->stopOutputRecordingAtLoopEnd();
+		}
+	}
+	void select_turn_while_playing(int8_t offset) override {
+		if (!playbackHandler.playbackState) {
+			return;
+		}
+		if (currentPlaybackMode == &session) {
+			if (session.launchEventAtSwungTickCount && session.switchToArrangementAtLaunchEvent) {
+				sessionEditNumRepeatsTilLaunch(offset);
+			}
+		}
+		else if (offset < 0 && playbackHandler.stopOutputRecordingAtLoopEnd) {
+			playbackHandler.stopOutputRecordingAtLoopEnd = false;
+			renderUIsForOled(); // the screen's resampling notice goes
 		}
 	}
 	void fill(bool on) override {

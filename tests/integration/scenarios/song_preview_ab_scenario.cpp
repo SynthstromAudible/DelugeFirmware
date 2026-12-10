@@ -61,25 +61,26 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/dx_cartridge_bank.h" // dxCartridgeBank, the bank the DX stage reads back
-#include "gui/ui/browser/dx_cartridge_read.h" // dxCartridgeRead, the read the DX stage waits on
-#include "gui/ui/load/preset_acquirer.h"      // the acquire stage's inert counter
-#include "gui/ui/shell_host/shell_host.h"     // song_preview(), the port every preview case reads through
-#include "gui/ui/shell_host_ui.h"             // shellHostUI, the menu the DX stage drives
-#include "gui/ui/ui.h"                        // currentUIMode, UI_MODE_NONE -- View's gestures gate on it
-#include "gui/views/arranger_view.h"    // beginNewInstrumentAcquisition(), the acquire stage's REAL gesture entry point
-#include "gui/views/session_root.h"     // the `sessionView` global driving SessionView's three gestures
-#include "gui/views/view.h"             // the `view` global driving View's two acquisition gestures
-#include "hid/button.h"                 // the SYNTH/CV buttons the Grid output-type gesture is pressed with
-#include "hid/led/pad_leds.h"           // the image both backings render into
-#include "hid/matrix/matrix_driver.h"   // padStates, which the audition-pad completion asks about
-#include "io/file.hpp"                  // the card swap's unlink + rename
-#include "libdeluge/file_directory.h"   // deluge_file_directory_set_latency_ms
-#include "libdeluge/file_prefix.h"      // deluge_file_prefix_set_latency_ms
-#include "model/clip/instrument_clip.h" // the boot song's session clip, driven by the View gestures
-#include "model/model_stack.h"          // setupModelStackWithTimelineCounter
-#include "model/output.h"               // Output::name, read by the acquire stage
-#include "model/song/song.h"            // currentSong, getNonAudioInstrumentToSwitchTo
+#include "gui/ui/browser/dx_cartridge_bank.h"  // dxCartridgeBank, the bank the DX stage reads back
+#include "gui/ui/browser/dx_cartridge_read.h"  // dxCartridgeRead, the read the DX stage waits on
+#include "gui/ui/load/preset_acquirer.h"       // the acquire stage's inert counter
+#include "gui/ui/shell_host/instance_lookup.h" // track_of(), the arranger gestures' track
+#include "gui/ui/shell_host/shell_host.h"      // song_preview(), the port every preview case reads through
+#include "gui/ui/shell_host_ui.h"              // shellHostUI, the menu the DX stage drives
+#include "gui/ui/ui.h"                         // currentUIMode, UI_MODE_NONE -- View's gestures gate on it
+#include "gui/views/arranger_view.h"           // arrangerView, whose audition pad the acquire stage presses
+#include "gui/views/session_root.h"            // the `sessionView` global driving SessionView's three gestures
+#include "gui/views/view.h"                    // the `view` global driving View's two acquisition gestures
+#include "hid/button.h"                        // the SYNTH/CV buttons the Grid output-type gesture is pressed with
+#include "hid/led/pad_leds.h"                  // the image both backings render into
+#include "hid/matrix/matrix_driver.h"          // padStates, which the arranger's landing asks about
+#include "io/file.hpp"                         // the card swap's unlink + rename
+#include "libdeluge/file_directory.h"          // deluge_file_directory_set_latency_ms
+#include "libdeluge/file_prefix.h"             // deluge_file_prefix_set_latency_ms
+#include "model/clip/instrument_clip.h"        // the boot song's session clip, driven by the View gestures
+#include "model/model_stack.h"                 // setupModelStackWithTimelineCounter
+#include "model/output.h"                      // Output::name, read by the acquire stage
+#include "model/song/song.h"                   // currentSong, getNonAudioInstrumentToSwitchTo
 #include "modulation/params/param_manager.h"   // ParamManagerForTimeline, for the preset fixture writer
 #include "processing/sound/sound_instrument.h" // setupAsBlankSynth(), for the preset fixture writer
 #include "processing/sound/source_resources.h" // the DX7 oscillator the stage gives the clip
@@ -90,11 +91,12 @@
 #include "storage/byte_channel.h"
 #include "storage/song_preview.h"
 #include "storage/storage_manager.h"
-#include "ui/scenes/menu/menu_scene.h"  // the cartridge page the read lands on
-#include "ui/scenes/menu/nodes/nodes.h" // nodes::dx_cartridge
-#include "ui/scenes/registry.h"         // menu_scene()
-#include "util/functions.h"             // getInstrumentFolder, to pin kAcqDir against drift
-#include "util/menu_entry.h"            // openMenu, the DX stage's door to the menu
+#include "ui/scenes/arranger/arranger_scene.h" // the arranger's held track, which the audition pad's landing holds
+#include "ui/scenes/menu/menu_scene.h"         // the cartridge page the read lands on
+#include "ui/scenes/menu/nodes/nodes.h"        // nodes::dx_cartridge
+#include "ui/scenes/registry.h"                // menu_scene()
+#include "util/functions.h"                    // getInstrumentFolder, to pin kAcqDir against drift
+#include "util/menu_entry.h"                   // openMenu, the DX stage's door to the menu
 #include "util/string.h"
 
 #include <algorithm>
@@ -207,51 +209,88 @@ private:
 	static inline Error error_{Error::NONE};
 };
 
-/// Reaches the views' acquisition gestures. Declared a friend by `SessionView` and `ArrangerView`; defined here
-/// because this is the gate that drives them.
+/// Reaches the views' acquisition gestures; defined here because this is the gate that drives them.
 class SongPreviewAcquireProbe {
 public:
-	/// Drives ArrangerView's REAL new-instrument pad gesture, rather than restating its callee
-	/// (createNewInstrument) directly. Starts an InstrumentLoad acquisition, which runs on the interaction tier
-	/// over later ticks; see runAcquireTick()'s *Check states for why the result isn't readable until then.
-	static void beginNewInstrumentAcquisition(int32_t yPressed) {
-		arrangerView.beginNewInstrumentAcquisition(yPressed);
+	/// The arranger's new-track gesture, through the real entry point: an empty row's audition pad pressed and let go
+	/// on the arranger's root view, which its scene answers with a synth track at the place the row stands for. Starts
+	/// an InstrumentLoad acquisition, which runs on the interaction tier over later ticks; see runAcquireTick()'s
+	/// *Check states for why the result isn't readable until then. The pad is let go at once, so the track lands
+	/// unheld.
+	/// @return Whether an empty row was there to press.
+	static bool beginNewInstrumentAcquisition() {
+		const int32_t y = firstEmptyArrangerRow();
+		if (y < 0) {
+			return false;
+		}
+		pressArrangerAuditionPad(y, /*on=*/true);
+		pressArrangerAuditionPad(y, /*on=*/false);
+		return true;
 	}
-	/// Drives the arranger's audition-pad press through the handler MatrixDriver::padAction() actually
-	/// reaches (ArrangerView::handleAuditionPadAction), one level ABOVE
-	/// beginNewInstrumentAcquisition().
+	/// Drives the arranger's audition-pad press through its root view, as `MatrixDriver::padAction()` reaches it, and
+	/// the root's tick, which hands the press to the arranger's scene: one level ABOVE beginNewInstrumentAcquisition().
 	///
-	/// That distinction is the whole point: the gesture entry point above covers the card READ, but the
-	/// press has a tail of its own -- audition sub-mode, output name, note, mod-controllable -- and
-	/// since the acquisition became a dispatch the handler returns before any of it can run. Nothing
-	/// covered that tail, and on the Embassy backing all of it silently stopped happening.
+	/// That distinction is the whole point: the gesture entry point above covers the card READ, but the press has a
+	/// tail of its own -- the hold, the output name, the note -- and since the acquisition became a dispatch the
+	/// press ends before any of it can run; the scene's landing takes it up when the track lands.
 	///
-	/// `padStates` is written first, exactly as MatrixDriver::padAction() does before handing the press
-	/// to the UI. The completion asks the matrix whether the finger is still down before it starts a
-	/// note; a headless driver that skipped this would look like an instantly-released pad and the
-	/// audition half would correctly refuse to run, covering nothing.
+	/// `padStates` is written first, exactly as MatrixDriver::padAction() does before handing the press to the UI.
+	/// The landing asks the matrix whether the finger is still down before it holds the track; a headless driver that
+	/// skipped this would look like an instantly-released pad and the audition half would correctly refuse to run,
+	/// covering nothing.
 	static void pressArrangerAuditionPad(int32_t y, bool on) {
+		if (getRootUI() != &arrangerView) {
+			changeRootUI(&arrangerView);
+		}
+		if (on) {
+			snapshotOutputs();
+		}
 		matrixDriver.padStates[kDisplayWidth + 1][y] = on;
-		(void)arrangerView.handleAuditionPadAction(y, on ? 1 : 0, &arrangerView);
+		(void)arrangerView.padAction(kDisplayWidth + 1, y, on ? 64 : 0);
+		(void)arrangerView.timerCallback();
 	}
-	/// The first arranger row with no Output on it, or -1. The press has to land on an empty row for
-	/// the new-instrument branch to be the one taken, and by this point in the stage most rows are
-	/// occupied by earlier gestures.
+	/// The first arranger row with no track on it, or -1. The press has to land on an empty row for the new-track
+	/// branch to be the one taken, and by this point in the stage most rows are occupied by earlier gestures.
 	static int32_t firstEmptyArrangerRow() {
+		const auto rows = deluge::gui::shell_host::arrangement_rows().rows_on_screen();
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
-			if (arrangerView.outputsOnScreen[y] == nullptr) {
+			if (!rows[y]) {
 				return y;
 			}
 		}
 		return -1;
 	}
-	/// Drives ArrangerView's REAL output-type gesture, rather than calling
-	/// Song::getNonAudioInstrumentToSwitchTo directly: that helper isn't what changeOutputType()
-	/// calls for MIDI/CV, so a probe built on it would prove nothing about ArrangerView's own
-	/// synchronous/dispatch split (AcquireStep::NonAudio).
+	/// The track the last gesture added to the song, or null while none has landed.
+	static Output* acquiredOutput() {
+		for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+			if (std::ranges::find(outputs_before_, output) == outputs_before_.end()) {
+				return output;
+			}
+		}
+		return nullptr;
+	}
+	/// Whether the arranger holds @p output's track, as its audition pad's hold does.
+	static bool arrangerHolds(const Output* output) {
+		const auto& held = deluge::ui::scenes::arranger::arranger_scene().held_track();
+		return held && output != nullptr && output->id() && std::to_underlying(held->track) == *output->id();
+	}
+	/// Whether the arranger holds any track.
+	static bool arrangerHoldsAny() { return deluge::ui::scenes::arranger::arranger_scene().held_track().has_value(); }
+	/// The arranger's root ticked, as its UI timer ticks it on the device: the shell hands the scene the tracks'
+	/// change, and the scene takes up a landing.
+	static void tickArranger() {
+		if (getRootUI() == &arrangerView) {
+			(void)arrangerView.timerCallback();
+		}
+	}
+	/// Drives the arranger's REAL output-type gesture (the held row's type button calls the track host), rather than
+	/// calling Song::getNonAudioInstrumentToSwitchTo directly: that helper isn't what the host calls for MIDI/CV, so
+	/// a probe built on it would prove nothing about the host's own synchronous/dispatch split
+	/// (AcquireStep::NonAudio).
 	static void changeOutputType(OutputType newOutputType) {
-		arrangerView.changeOutputType(arrangerView.outputsOnScreen[arrangerView.yPressedEffective], newOutputType,
-		                              arrangerView.yPressedEffective);
+		const Output& held = *acquiredOutput();
+		(void)deluge::gui::shell_host::change_track_type(deluge::gui::shell_host::track_of(held),
+		                                                 kindOf(newOutputType));
 	}
 
 	/// Drives View's REAL preset-navigation gesture on the boot song's session InstrumentClip,
@@ -259,7 +298,7 @@ public:
 	/// that helper isn't what navigateThroughPresetsForInstrumentClip() calls for MIDI/CV, so a probe
 	/// built on it would prove nothing about View's own synchronous/dispatch split. Both
 	/// `navigateThroughPresetsForInstrumentClip` and `changeOutputType` are already public on View,
-	/// so this wraps them only for symmetry with the ArrangerView wrappers above, not for access.
+	/// so this wraps them only for symmetry with the arranger's wrappers above, not for access.
 	static void navigateThroughPresetsForInstrumentClip(InstrumentClip* clip, int32_t offset) {
 		// Unlike changeOutputType(), this gesture gates on currentUIMode (UI_MODE_NONE or
 		// UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) before it will even dispatch -- a real caller only
@@ -360,6 +399,16 @@ public:
 
 	/// The grid press let go: the scene's, nothing of the host's.
 	static void endGridPress() {}
+
+private:
+	/// The song's tracks as the last arranger gesture found them: the one it adds is the one not among them.
+	static void snapshotOutputs() {
+		outputs_before_.clear();
+		for (Output* output = currentSong->live.media.first_output; output != nullptr; output = output->next) {
+			outputs_before_.push_back(output);
+		}
+	}
+	static inline std::vector<Output*> outputs_before_;
 };
 
 using deluge::scenarios::ScenarioReport;
@@ -1370,7 +1419,7 @@ bool buildPresetFixture(const char* dir, const char* namePrefix, int32_t count) 
 	return true;
 }
 
-// Drives the REAL gesture entry point that acquires an instrument -- ArrangerView::
+// Drives the arranger's new-track press into the host -- SongPreviewAcquireProbe::
 // beginNewInstrumentAcquisition() -- which is the only thing that exercises the Unlaunched search's
 // descent into subfolders. The gesture only STARTS an acquisition, whose walk advances on later
 // ticks, so every step that reads a gesture's result is split into a starting state and a `*Check`
@@ -1448,13 +1497,6 @@ constexpr const char* kAcqTopLevelName = "PRESET00";
 // display name collides with one already seen, so reusing the top-level names here would make
 // AcquireStep::Nested's find silently skip the very entries recursion is supposed to prove reachable.
 constexpr const char* kAcqNestedFirstName = "NESTED00";
-// The row the gesture is pressed on. `beginNewInstrumentAcquisition` clamps this into
-// [-arrangementYScroll-1, -arrangementYScroll+getNumOutputs()] and stores the CLAMPED value back
-// into `yPressedEffective` before it ever indexes `outputsOnScreen` -- arrangementYScroll is not 0
-// by the time this stage runs (the arranger view auto-scrolls as outputs are added by earlier
-// gestures in this same stage), so the row actually written can differ from this one. Read back via
-// `arrangerView.yPressedEffective`, not this constant, for exactly that reason.
-constexpr int32_t kAcqRow = 0;
 // Read from the production counter (deluge::gui::PresetAcquirer::acquisitionsRun()): it counts ops
 // that actually RUN, not dispatch attempts.
 int32_t acqDispatches() {
@@ -1467,7 +1509,7 @@ int32_t g_acqNonAudioBefore = 0; // PresetAcquirer::acquisitionsRun() sampled be
 
 // The boot song's session InstrumentClip -- View::changeOutputType() and
 // View::navigateThroughPresetsForInstrumentClip() act on a Clip, not an Output row,
-// so the arranger's outputsOnScreen rows above cannot drive them at all. setupBlankSong() (deluge.cpp)
+// so the arranger's rows above cannot drive them at all. setupBlankSong() (deluge.cpp)
 // calls Song::ensureAtLeastOneSessionClip() before this scenario ever runs, so a session Clip -- with
 // a real SYNTH Instrument, dirPath "SYNTHS" -- already exists by the time AcquireStep::ViewNavigate
 // reads it back via getCurrentInstrumentClip().
@@ -1502,11 +1544,13 @@ std::string acquiredName(Output* output) {
 	return (output != nullptr) ? output->name : std::string{};
 }
 
-/// Dispatch the acquisition gesture on row `kAcqRow`. Does NOT read back the result -- the op it
+/// Dispatch the acquisition gesture on the arranger's first empty row. Does NOT read back the result -- the op it
 /// dispatches has not run by the time this returns (see the doc above AcquireStep). Callers read the
 /// outcome via currentAcquiredName() from their step's own `*Check` state, one tick later.
 void dispatchAcquisitionGesture() {
-	SongPreviewAcquireProbe::beginNewInstrumentAcquisition(kAcqRow);
+	if (!SongPreviewAcquireProbe::beginNewInstrumentAcquisition()) {
+		g_report.fail("ACQUIRE no empty arranger row left for the new-track gesture");
+	}
 }
 
 /// Whether @p step reads a dispatched gesture's outcome, and so must wait for its acquisition to end: a change-type
@@ -1535,27 +1579,26 @@ bool readsAcquisitionOutcome(AcquireStep step) {
 	}
 }
 
-/// The row's current Output name, or "" if none. Reads back through `arrangerView.yPressedEffective`
-/// (see `kAcqRow`'s doc) -- exactly what the real pad handler reads after a completed acquisition.
+/// The name of the track the last gesture added, or "" if none landed: read back as the track the gesture added,
+/// since a track made first scrolls the arrangement a row and the place a row stands for moves with it.
 std::string currentAcquiredName() {
-	return acquiredName(arrangerView.outputsOnScreen[arrangerView.yPressedEffective]);
+	return acquiredName(SongPreviewAcquireProbe::acquiredOutput());
 }
 
 /// Undo the acquisition gesture's `addOutput`, so the SAME preset is available to the next gesture
 /// on the same row.
 ///
-/// Without this, `Availability::INSTRUMENT_UNUSED` (createNewInstrument's own filter,
-/// arranger_view.cpp) excludes whatever the last gesture settled on from the very next search: two
+/// Without this, `Availability::INSTRUMENT_UNUSED` (the new track's own filter,
+/// `shell_host::create_track`) excludes whatever the last gesture settled on from the very next search: two
 /// gestures in a row always land on two DIFFERENT presets, never the same one twice. Left alone,
 /// AcquireStep::Converted would be comparing a DIFFERENT question ("what's the next unused preset
 /// after PRESET00?") against the reference's, not the same question asked twice through a different
 /// backing -- which is what this stage exists to check.
 void releaseAcquiredInstrument() {
-	Output* acquired = arrangerView.outputsOnScreen[arrangerView.yPressedEffective];
+	Output* acquired = SongPreviewAcquireProbe::acquiredOutput();
 	if (acquired == nullptr) {
 		return;
 	}
-	arrangerView.outputsOnScreen[arrangerView.yPressedEffective] = nullptr;
 	currentSong->deleteOutputThatIsInMainList(acquired);
 }
 
@@ -1683,8 +1726,8 @@ void runAcquireTick() {
 	case AcquireStep::NonAudio: {
 		// The MIDI/CV fast path: changeOutputType() must call
 		// completeChangeOutputType() INLINE for CV/MIDI rather than dispatching, so no card is read
-		// and no storage op runs at all. Drives the REAL ArrangerView gesture on the row Coalesce
-		// just left a SYNTH Output on -- not Song::getNonAudioInstrumentToSwitchTo() directly, which
+		// and no storage op runs at all. Drives the arranger's type change on the track Coalesce
+		// just left a SYNTH Output as -- not Song::getNonAudioInstrumentToSwitchTo() directly, which
 		// changeOutputType() never calls, and so would prove nothing about this split.
 		//
 		// The Output ending up CV is readable in this same tick (changeOutputType()'s synchronous arm
@@ -2048,80 +2091,68 @@ void runAcquireTick() {
 		break;
 	}
 	case AcquireStep::ArrangerAuditionPad: {
-		// The arranger's new-instrument PAD PRESS, driven through ArrangerView::handleAuditionPadAction()
-		// -- the handler MatrixDriver::padAction() reaches -- rather than through
-		// beginNewInstrumentAcquisition(), which every step above uses. Those steps cover the card read;
-		// this covers what the press does with the result: the handler must not read outputsOnScreen
-		// back immediately after the call: once the acquisition is a dispatch, that read-back is null
-		// on every deferring backing, so the tail -- the audition sub-mode, the output name, the note
-		// and the mod-controllable -- cannot depend on it. The synchronous backing runs that tail
-		// inline regardless, which can mask a missing dispatch-safe path.
-		//
-		// currentUIMode is forced to NONE for the same reason the View probes do it: earlier steps in
-		// this stage leave it wherever their own gestures left it (SessionNewTrackEnter leaves a clip
-		// held), and auditionPadAction() only takes the new-press branch from UI_MODE_NONE.
-		currentUIMode = UI_MODE_NONE;
+		// The arranger's new-track PAD PRESS, driven through its root view -- the handler
+		// MatrixDriver::padAction() reaches -- rather than through the host call
+		// beginNewInstrumentAcquisition() makes, which every step above uses. Those steps cover the card
+		// read; this covers what the press does with the result: the press ends before the track lands,
+		// so the tail -- the hold, the output name, the note -- is the scene's landing's, which holds the
+		// new track only while its pad is down.
 		g_acqAuditionRow = SongPreviewAcquireProbe::firstEmptyArrangerRow();
 		if (g_acqAuditionRow < 0) {
-			g_report.fail("ACQUIRE no empty arranger row left to press -- the new-instrument branch is "
+			g_report.fail("ACQUIRE no empty arranger row left to press -- the new-track branch is "
 			              "unreachable, so this step would pass without covering it");
 			g_acquireStep = AcquireStep::Finished;
 			break;
 		}
 		g_acqViewBefore = acqDispatches();
 		SongPreviewAcquireProbe::pressArrangerAuditionPad(g_acqAuditionRow, /*on=*/true);
-		// The press must NOT have entered the audition mode yet: on this backing the Output does not
-		// exist, so anything the handler did with it here would be acting on a row it has not filled.
-		if (currentUIMode != UI_MODE_NONE) {
-			g_report.fail("ACQUIRE the audition pad entered mode %d synchronously; the Instrument it "
-			              "auditions has not been acquired yet",
-			              static_cast<int>(currentUIMode));
+		// The press must NOT hold a track yet: the track it auditions has not been acquired, so anything
+		// the scene held here would be a row it has not filled.
+		if (SongPreviewAcquireProbe::arrangerHoldsAny()) {
+			g_report.fail("ACQUIRE the audition pad held a track synchronously; the Instrument it "
+			              "auditions has not been acquired yet");
 		}
 		g_acquireStep = AcquireStep::ArrangerAuditionPadCheck;
 		break;
 	}
 	case AcquireStep::ArrangerAuditionPadCheck: {
+		SongPreviewAcquireProbe::tickArranger();
 		const int32_t dispatched = acqDispatches() - g_acqViewBefore;
 		const std::string name = currentAcquiredName();
-		printf("SP-ACQUIRE arranger-audition-pad row=%d dispatches=%d name=%s uiMode=%d\n", g_acqAuditionRow,
-		       dispatched, name.c_str(), static_cast<int>(currentUIMode));
+		const bool held = SongPreviewAcquireProbe::arrangerHolds(SongPreviewAcquireProbe::acquiredOutput());
+		printf("SP-ACQUIRE arranger-audition-pad row=%d dispatches=%d name=%s held=%d\n", g_acqAuditionRow, dispatched,
+		       name.c_str(), held ? 1 : 0);
 		if (dispatched != 1) {
 			g_report.fail("ACQUIRE the audition pad press ran %d op(s), expected 1", dispatched);
 		}
 		if (name.empty()) {
 			g_report.fail("ACQUIRE the audition pad press left the row empty -- no Instrument was placed");
 		}
-		// completeNewInstrument() must restore the audition state as well as the row and its repaint;
-		// otherwise the press ends in UI_MODE_NONE with no note sounding -- the whole point of holding
-		// an audition pad. A row-only check would pass either way.
-		if (currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION) {
-			g_report.fail("ACQUIRE the audition pad press did not enter the audition mode -- "
-			              "completeNewInstrument() is missing the rest of the press's tail");
+		// The landing must take up the press: hold the new track and audition it, the whole point of
+		// holding an audition pad. A row-only check would pass either way.
+		if (!held) {
+			g_report.fail("ACQUIRE the audition pad press did not hold the new track -- "
+			              "the landing is missing the rest of the press's tail");
 		}
-		// Release it, and require the release to land: exitSubModeWithoutAction() only fires when the
-		// released row matches yPressedActual, so this also proves the completion left that member
-		// pointing at the pad that was actually pressed rather than at whatever an earlier gesture left
-		// there. Without it the stage would also walk away leaving a note sounding.
+		// Release it, and require the release to land: the hold ends only when the released pad is the
+		// one holding it. Without it the stage would also walk away leaving a note sounding.
 		SongPreviewAcquireProbe::pressArrangerAuditionPad(g_acqAuditionRow, /*on=*/false);
-		if (currentUIMode != UI_MODE_NONE) {
-			g_report.fail("ACQUIRE releasing the audition pad left mode %d -- the completion's "
-			              "yPressedActual does not match the pad that was pressed",
-			              static_cast<int>(currentUIMode));
+		if (SongPreviewAcquireProbe::arrangerHoldsAny()) {
+			g_report.fail("ACQUIRE releasing the audition pad left the track held -- the landing's hold "
+			              "is not on the pad that was pressed");
 		}
 		g_acquireStep = AcquireStep::ArrangerAuditionRelease;
 		break;
 	}
 	case AcquireStep::ArrangerAuditionRelease: {
 		// The other half of the same guard: the finger comes UP while the acquisition is still in
-		// flight. This is the window the deferral opened and nothing else closes -- the press never
-		// entered UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, so exitSubModeWithoutAction() finds nothing
-		// to exit and the release leaves no trace at all. A completion that started a note anyway would
-		// start one nobody can ever end.
+		// flight. The press never held a track, so the release finds nothing to end and leaves no
+		// trace at all. A landing that held and auditioned the track anyway would start a note nobody
+		// can ever end.
 		//
 		// Both edges are delivered in THIS tick, before the op runs: the dispatched op only executes
 		// during the queue drain after this function returns (see the doc above AcquireStep), which is
 		// exactly the ordering a real fast tap produces.
-		currentUIMode = UI_MODE_NONE;
 		g_acqAuditionRow = SongPreviewAcquireProbe::firstEmptyArrangerRow();
 		if (g_acqAuditionRow < 0) {
 			g_report.fail("ACQUIRE no empty arranger row left for the release-during-flight press");
@@ -2135,21 +2166,21 @@ void runAcquireTick() {
 		break;
 	}
 	case AcquireStep::ArrangerAuditionReleaseCheck: {
+		SongPreviewAcquireProbe::tickArranger();
 		const int32_t dispatched = acqDispatches() - g_acqViewBefore;
 		const std::string name = currentAcquiredName();
-		printf("SP-ACQUIRE arranger-audition-release row=%d dispatches=%d name=%s uiMode=%d\n", g_acqAuditionRow,
-		       dispatched, name.c_str(), static_cast<int>(currentUIMode));
-		// The acquisition still has to happen -- the row is filled either way, which is what the
-		// synchronous version did too. Only the audition is conditional.
+		const bool held = SongPreviewAcquireProbe::arrangerHoldsAny();
+		printf("SP-ACQUIRE arranger-audition-release row=%d dispatches=%d name=%s held=%d\n", g_acqAuditionRow,
+		       dispatched, name.c_str(), held ? 1 : 0);
+		// The acquisition still has to happen -- the track lands either way. Only the audition is
+		// conditional.
 		if (dispatched != 1 || name.empty()) {
 			g_report.fail("ACQUIRE a released press still has to acquire: ran %d op(s), row name=%s", dispatched,
 			              name.c_str());
 		}
-		if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION) {
-			g_report.fail("ACQUIRE the completion auditioned a pad that was already released -- "
+		if (held) {
+			g_report.fail("ACQUIRE the landing held a pad that was already released -- "
 			              "that note has nothing left to end it");
-			// Do not leave it sounding for the rest of the process.
-			currentUIMode = UI_MODE_NONE;
 		}
 		g_acquireStep = AcquireStep::Finished;
 		break;

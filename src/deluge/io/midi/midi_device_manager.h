@@ -38,11 +38,11 @@ struct MIDICableUSB;
 #ifdef __cplusplus
 /* A ConnectedUSBMIDIDevice is the app-side, purely logical record of one USB-MIDI
  * device slot: which cables hang off it, whether we may send to it, and the
- * <libdeluge/midi_io.h> port that carries its byte stream. The USB transport
+ * <libdeluge/midi_io.h> port that carries its traffic. The USB transport
  * itself (buffers, transfer descriptors, send/receive state machine, connection
- * tracking) lives below the boundary in the BSP; reads/writes here move whole
- * 4-byte USB-MIDI event packets through deluge_midi_read_timed()/_write() on the
- * device's port, packed/decoded with the deluge_midi protocol library.
+ * tracking) lives below the boundary in the BSP: input arrives on the device's
+ * port as UMP packets (deluge_midi_read_ump), output leaves as 4-byte USB-MIDI
+ * event packets packed with the deluge_midi protocol library.
  */
 class ConnectedUSBMIDIDevice {
 public:

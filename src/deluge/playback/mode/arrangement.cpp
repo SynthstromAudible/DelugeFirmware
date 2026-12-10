@@ -18,7 +18,7 @@
 #include "playback/mode/arrangement.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/led/pad_leds.h"
@@ -89,11 +89,6 @@ bool Arrangement::endPlayback() {
 	uint32_t timeRemainder;
 	int32_t actualPos = getLivePos(&timeRemainder);
 
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithThreeMainThings* modelStack = currentSong->setupModelStackWithSongAsTimelineCounter(modelStackMemory);
-
-	currentSong->paramManager.expectNoFurtherTicks(modelStack);
-
 	for (Output* output = currentSong->live.media.first_output; output; output = output->next) {
 		if (!currentSong->isOutputActiveInArrangement(output)) {
 			continue;
@@ -132,18 +127,9 @@ void Arrangement::doTickForward(int32_t posIncrement) {
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
 
-	bool songParamManagerMightContainAutomation = currentSong->paramManager.mightContainAutomation();
 	std::optional<int32_t> songParamsNext;
-
-	if (songParamManagerMightContainAutomation) {
-		ModelStackWithThreeMainThings* modelStackStackWithThreeMainThing =
-		    modelStack->addTimelineCounter(modelStack->song)
-		        ->addOtherTwoThingsButNoNoteRow(&modelStack->song->live.master_channel,
-		                                        &modelStack->song->paramManager);
-
-		// The song's params play from its track player
-		songParamsNext = deluge::players::stepParams(currentSong->paramManager, *modelStackStackWithThreeMainThing,
-		                                             posIncrement, false, false, true);
+	if (deluge::players::songParamsAutomated(*currentSong)) {
+		songParamsNext = deluge::players::stepSongParams(*currentSong, posIncrement);
 		currentSong->updateBPMFromAutomation();
 	}
 
@@ -299,7 +285,7 @@ notRecording:
 							anyChangeToSessionClipsPlaying = true;
 						}
 
-						if (getCurrentUI() == &arrangerView) {
+						if (arrangerIs(getCurrentUI())) {
 							deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
 						}
 
@@ -354,9 +340,7 @@ justDoArp:
 	playbackHandler.swungTicksTilNextEvent = std::min(playbackHandler.swungTicksTilNextEvent, nearestArpTickTime);
 	if (songParamsNext) {
 		playbackHandler.swungTicksTilNextEvent = std::min(playbackHandler.swungTicksTilNextEvent, *songParamsNext);
-		// Yes we could only do that if songParamManagerMightContainAutomation, which means that we did call
-		// processCurrentPos() on that paramManager above. Because otherwise, its ticksTilNextEvent would be an invalid
-		// value - often 0, which causes a freeze / infinite loop.
+		// Only when the song's params were stepped above: an unstepped countdown would be 0, a freeze.
 	}
 }
 
@@ -381,11 +365,11 @@ void Arrangement::moveToPos(int32_t newPos, bool doingComplete) {
 
 	playbackStartedAtPos = newPos;
 	lastProcessedPos = newPos;
-	arrangerView.xScrollWhenPlaybackStarted = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
+	arrangerPlaybackStartedWithScroll(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]);
 	// if you were holding a clip pad and doing a reset,
 	// it can be easy to accidentally delete or enter the clip
 	// setting this to false prevents that
-	arrangerView.actionOnDepress = false;
+	arrangerKeepPressFromActing();
 
 	if (currentSong->paramManager.mightContainAutomation()) {
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -421,6 +405,33 @@ void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unu
 		if (error != Error::NONE) {
 			deluge::base::notify::notice(error);
 		}
+	}
+}
+
+void Arrangement::resume_output(Output& output) {
+	if (output.recordingInArrangement) {
+		return;
+	}
+	// Where the render's tick has reached and the clip's move to it, with the render held off between them
+	deluge::playback::MoveSection section{"Arrangement::resume_output"};
+	const int32_t live_pos = getLivePos();
+	const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, output);
+	const int32_t index = instances.first_at_or_after(live_pos + 1) - 1;
+	if (index >= 0 && index < instances.size()) {
+		const deluge::model::InstanceView instance = instances[index];
+		if (instance.pos + instance.length > live_pos) {
+			resumeClipInstancePlayback(instance);
+		}
+	}
+	playbackHandler.expectEvent(); // in case the resume did not ask for it
+}
+
+void Arrangement::silence_output(Output& output) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	output.stopAnyAuditioning(setupModelStackWithSong(memory, currentSong));
+	if (hasPlaybackActive() && output.getActiveClip() != nullptr && !output.recordingInArrangement) {
+		output.getActiveClip()->expectNoFurtherTicks(currentSong);
+		output.getActiveClip()->activeIfNoSolo = false;
 	}
 }
 
@@ -715,8 +726,6 @@ void Arrangement::endAnyLinearRecording() {
 		int32_t actualPos = getLivePos(&timeRemainder);
 		output->endAnyArrangementRecording(currentSong, actualPos, timeRemainder);
 	}
-
-	arrangerView.mustRedrawTickSquares = true; // Tick square shouldn't be red anymore
 
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 }

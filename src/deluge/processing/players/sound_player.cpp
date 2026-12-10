@@ -173,21 +173,27 @@ lane_play::Context play_context(const Position& at, bool float_interpolation) {
 }
 
 SoundSources soundSourcesOf(ParamManagerForTimeline& manager) {
-	SoundSources sources{.manager = &manager};
+	SoundSources sources;
 	sources.unpatched = PublishedSource{*manager.getUnpatchedParamSet()};
 	sources.patched = PublishedSource{*manager.getPatchedParamSet()};
 	sources.cables = PublishedSource{*manager.getPatchCableSet()};
 	if (ArpParamSet* arp = manager.getArpParamSet()) {
 		sources.arp = PublishedSource{*arp};
 	}
+	if (ExpressionParamSet* expression = manager.getExpressionParamSet()) {
+		sources.expression = PublishedSource{*expression};
+	}
 	return sources;
 }
 
 TrackSources trackSourcesOf(ParamManagerForTimeline& manager) {
-	TrackSources sources{.manager = &manager};
+	TrackSources sources;
 	sources.unpatched = PublishedSource{*manager.getUnpatchedParamSet()};
 	if (ArpParamSet* arp = manager.getArpParamSet()) {
 		sources.arp = PublishedSource{*arp};
+	}
+	if (ExpressionParamSet* expression = manager.getExpressionParamSet()) {
+		sources.expression = PublishedSource{*expression};
 	}
 	return sources;
 }
@@ -330,8 +336,7 @@ uint8_t SoundPlayer::cable_index(PatchSource source, synth::CableTarget target) 
 }
 
 const ExpressionParamSet* SoundPlayer::expression() const {
-	ParamManagerForTimeline* manager = sources_.playing().manager;
-	return manager != nullptr ? manager->getExpressionParamSet() : nullptr;
+	return static_cast<const ExpressionParamSet*>(sources_.playing().expression.collection());
 }
 
 bool SoundPlayer::contains_something(int32_t p, uint32_t neutral) const {
@@ -356,6 +361,17 @@ void SoundPlayer::schedule_now(const ParamCollection& collection) {
 
 void SoundPlayer::pingponged(const ParamCollection& collection) {
 	with_set(collection, [](PlayedSetCore& set) { set.reverse_interpolations(); }, unpatched_, patched_, cables_, arp_);
+}
+
+void SoundPlayer::pingponged_all() {
+	for (PlayedSetCore* set : {static_cast<PlayedSetCore*>(&unpatched_), static_cast<PlayedSetCore*>(&patched_),
+	                           static_cast<PlayedSetCore*>(&cables_), static_cast<PlayedSetCore*>(&arp_)}) {
+		if (set->bound()) {
+			set->reverse_interpolations();
+			set->schedule_now();
+		}
+	}
+	schedule_all_now();
 }
 
 void SoundPlayer::apply(const PlayerCommand& command) {
@@ -394,6 +410,16 @@ bool SoundPlayer::plays(const ParamManager& manager) const {
 	       && sources_.playing().unpatched.collection() == const_cast<ParamManager&>(manager).getUnpatchedParamSet();
 }
 
+bool SoundPlayer::playsExpressionOf(const ParamManager& manager) const {
+	return sources_.playing().expression.collection() == const_cast<ParamManager&>(manager).getExpressionParamSet();
+}
+
+void SoundPlayer::followExpression(ParamManager& manager) {
+	auto& playing = sources_.clip.unpatched.bound() ? sources_.clip : sources_.track;
+	ExpressionParamSet* expression = manager.getExpressionParamSet();
+	playing.expression = expression != nullptr ? PublishedSource{*expression} : PublishedSource{};
+}
+
 TrackPlayer::TrackPlayer(Output& owner) : owner_(&owner) {
 	unpatched_.listen(this, SetKind::UNPATCHED);
 	arp_.listen(this, SetKind::ARP);
@@ -428,9 +454,7 @@ void TrackPlayer::changed(SetKind kind, int32_t key, int32_t old_value, int32_t 
 	(void)key;
 	(void)old_value;
 	(void)new_value;
-	if (ParamManagerForTimeline* manager = sources_.playing().manager) {
-		manager->tellViewPlayedValueChanged();
-	}
+	modulation::tellViewPlayedValueChanged(sources_.playing().owner);
 }
 
 TrackPlayer::~TrackPlayer() {
@@ -467,8 +491,7 @@ void TrackPlayer::follow(const Position& at) {
 }
 
 const ExpressionParamSet* TrackPlayer::expression() const {
-	ParamManagerForTimeline* manager = sources_.playing().manager;
-	return manager != nullptr ? manager->getExpressionParamSet() : nullptr;
+	return static_cast<const ExpressionParamSet*>(sources_.playing().expression.collection());
 }
 
 arp::Values TrackPlayer::arp_values() const {
@@ -477,14 +500,6 @@ arp::Values TrackPlayer::arp_values() const {
 
 int32_t TrackPlayer::keep(const Kept& kept) {
 	return unpatched_.keep_from(kept.unpatched) + arp_.keep_from(kept.arp);
-}
-
-void SoundPlayer::repoint(ParamManagerForTimeline* manager) {
-	(sources_.clip.unpatched.bound() ? sources_.clip : sources_.track).manager = manager;
-}
-
-void TrackPlayer::repoint(ParamManagerForTimeline* manager) {
-	(sources_.clip.unpatched.bound() ? sources_.clip : sources_.track).manager = manager;
 }
 
 void TrackPlayer::sourceGone(const ParamCollection& /*collection*/) {
@@ -505,6 +520,16 @@ void TrackPlayer::schedule_now(const ParamCollection& collection) {
 
 void TrackPlayer::pingponged(const ParamCollection& collection) {
 	with_set(collection, [](PlayedSetCore& set) { set.reverse_interpolations(); }, unpatched_, arp_);
+}
+
+void TrackPlayer::pingponged_all() {
+	for (PlayedSetCore* set : {static_cast<PlayedSetCore*>(&unpatched_), static_cast<PlayedSetCore*>(&arp_)}) {
+		if (set->bound()) {
+			set->reverse_interpolations();
+			set->schedule_now();
+		}
+	}
+	schedule_all_now();
 }
 
 void TrackPlayer::apply(const PlayerCommand& command) {
@@ -538,6 +563,16 @@ bool TrackPlayer::plays(const ParamManager& manager) const {
 	// moved), its collections do not
 	return bound()
 	       && sources_.playing().unpatched.collection() == const_cast<ParamManager&>(manager).getUnpatchedParamSet();
+}
+
+bool TrackPlayer::playsExpressionOf(const ParamManager& manager) const {
+	return sources_.playing().expression.collection() == const_cast<ParamManager&>(manager).getExpressionParamSet();
+}
+
+void TrackPlayer::followExpression(ParamManager& manager) {
+	auto& playing = sources_.clip.unpatched.bound() ? sources_.clip : sources_.track;
+	ExpressionParamSet* expression = manager.getExpressionParamSet();
+	playing.expression = expression != nullptr ? PublishedSource{*expression} : PublishedSource{};
 }
 
 } // namespace deluge::players

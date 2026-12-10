@@ -25,13 +25,17 @@ class ParamCollection;
 class ModelStackWithAutoParam;
 class Song;
 
+namespace deluge::bridge {
+struct LaneTarget;
+}
+
 namespace deluge::players {
 
 /// @brief [interaction] The value lane @p key of @p collection plays now, from the player bound to it (a collection
 ///        has one only while its instance plays it); nullopt when no player plays it, and the manager's is the value.
 [[nodiscard]] std::optional<int32_t> playingValue(const ParamCollection& collection, int32_t key);
 
-/// @brief [interaction] As playingValue() for the lane at @p address in @p song.
+/// @brief [interaction] As playingValue() for the lane at @p address in @p song (found through the AddressIndex).
 [[nodiscard]] std::optional<int32_t> playingValue(::Song& song, const project::ParamAddress& address);
 
 /// @brief [interaction] The value lane @p key of @p collection plays now: its player's, where one plays it; else its
@@ -49,5 +53,21 @@ namespace deluge::players {
 /// @brief [interaction] Whether the player playing lane @p key of @p collection overrides it; nullopt when none plays
 /// it.
 [[nodiscard]] std::optional<bool> playingOverride(const ParamCollection& collection, int32_t key);
+
+/// @brief [interaction] As shownValue() for the lane at @p address in @p song (found through the AddressIndex); 0
+///        where @p song holds no such lane.
+[[nodiscard]] int32_t shownValue(::Song& song, const project::ParamAddress& address);
+/// @brief [interaction] As playingOverride() for the lane at @p address in @p song; nullopt where it holds none.
+[[nodiscard]] std::optional<bool> playingOverride(::Song& song, const project::ParamAddress& address);
+
+/// @brief [interaction] As shownValue() for @p lane, a lane its caller resolved just now: by its collection.
+[[nodiscard]] int32_t shownValue(const bridge::LaneTarget& lane);
+/// @brief [interaction] As playingOverride() for @p lane, a lane its caller resolved just now: by its collection.
+[[nodiscard]] std::optional<bool> playingOverride(const bridge::LaneTarget& lane);
+
+/// @brief The collection the interaction hooks read @p lane through: its own. On the host, off the render, a lane
+///        whose address names another collection through the AddressIndex is counted (addressIndexSplits): the
+///        index's check against a resolution made just now.
+[[nodiscard]] ParamCollection* collectionByAddress(const bridge::LaneTarget& lane);
 
 } // namespace deluge::players

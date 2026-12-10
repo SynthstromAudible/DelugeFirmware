@@ -19,6 +19,7 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/ui/pad_shortcut_blink.h"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/session_model.h"
@@ -284,8 +285,14 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 			drum = std::format("{}", *selected->id());
 		}
 	}
+	// Legacy's arranger held an instance in a UI mode of its own, which the frozen frames record.
+	constexpr uint32_t kLegacyArrangerInstanceHold = 42;
+	uint32_t mode = currentUIMode;
+	if (getRootUI() == &arrangerView && arrangerHoldingInstance() && (mode & EXCLUSIVE_UI_MODES_MASK) == 0) {
+		mode |= kLegacyArrangerInstanceHold;
+	}
 	return std::format("presses={} held={:02x} sel={} drum={} mode={:x} root={} ui={} auto={} clip={}", session.count(),
-	                   held, InstrumentClipView::selected_row_y(), drum, currentUIMode, ui_letter(getRootUI()),
+	                   held, InstrumentClipView::selected_row_y(), drum, mode, ui_letter(getRootUI()),
 	                   ui_letter(getCurrentUI()), editor, current);
 }
 
@@ -573,7 +580,7 @@ inline void explode_frame() {
 			PadLEDs::explodeAnimationTargetUI = nullptr;
 		}
 		changeRootUI(next);
-		if (next == &arrangerView && arrangerView.doingAutoScrollNow) {
+		if (next == &arrangerView && deluge::gui::shared_arrangement_follow().following()) {
 			currentUIMode = UI_MODE_NONE; // an auto-scroll just began: no time to fade
 			renderingNeededRegardlessOfUI();
 			return;
@@ -711,7 +718,8 @@ inline void run_timers_until(uint32_t now) {
 
 /// @brief Whether @p ui draws through the shell (a hosted root scene or the guest) rather than its own render hooks.
 [[nodiscard]] inline bool shell_drawn(const UI* ui) {
-	return ui == &shellHostUI || ui == &sessionView || ui == &keyboardScreen || ui == &audioClipView;
+	return ui == &shellHostUI || ui == &sessionView || ui == &keyboardScreen || ui == &audioClipView
+	       || ui == &arrangerView;
 }
 
 /// @brief The live legacy views, driven through their own hooks as the device's input reaches them (each step to the
@@ -849,6 +857,12 @@ public:
 		diff::Frame out;
 		UI* const ui = getCurrentUI();
 		RootUI* const root = getRootUI();
+		if (ui == &arrangerView) {
+			// The whole-screen render the frozen frames are read through, which the arranger's root hears of, then
+			// its shell's frame drawn.
+			ui->renderOLED(deluge::hid::display::OLED::main);
+			(void)ui->timerCallback();
+		}
 		deluge::hid::display::OLED::clearMainImage();
 		if (shell_drawn(ui)) {
 			deluge::gui::ui::shellRuntime().copyOled(deluge::hid::display::OLED::main);

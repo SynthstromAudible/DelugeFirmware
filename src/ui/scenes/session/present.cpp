@@ -47,12 +47,6 @@ widgets::grid::LaunchStyle launch_style(project::LaunchStyle style) {
 	}
 }
 
-/// @brief A CV track playing both outputs, and the MPE zones' channels (legacy's `both`,
-///        `MIDI_CHANNEL_MPE_LOWER_ZONE` and `MIDI_CHANNEL_MPE_UPPER_ZONE`).
-constexpr int32_t kCvBothChannels = 2;
-constexpr int32_t kMpeLowerZone = 16;
-constexpr int32_t kMpeUpperZone = 17;
-
 /// @brief The texts the present step words, which a view only borrows: they live until the next present.
 struct Words {
 	std::string tempo;
@@ -171,13 +165,11 @@ views::oled::SessionMain SessionScene::present_oled() const {
 		const bool holding =
 		    held_ || launch_.held_section() || launch_.status_held() || launch_.arming_view() || x_enc_held_;
 		if (holding) {
-			w.notice = "Loops remaining: " + int_text(screen.repeats_til_launch);
+			w.notice = views::oled::loops_remaining_text(screen.repeats_til_launch);
 			return views::oled::SessionNotice{.text = w.notice};
 		}
 		if (*remaining > 0) {
-			// Bars past sixteen sixteenths, beats under: legacy's `(n - 1) / 16 + 1` and `(n - 1) / 4 + 1`.
-			w.notice = *remaining > 16 ? "Bars Remaining: " + int_text(((*remaining - 1) >> 4) + 1)
-			                           : "Beats Remaining: " + int_text(((*remaining - 1) >> 2) + 1);
+			w.notice = views::oled::launch_countdown_text(*remaining);
 			return views::oled::SessionNotice{.text = w.notice};
 		}
 	}
@@ -194,24 +186,8 @@ views::oled::SessionMain SessionScene::present_oled() const {
 			w.track_name = c.track_name;
 			w.info = c.clip_name.empty() ? "Section " + int_text(c.section + 1)
 			                             : int_text(c.section + 1) + ": " + c.clip_name;
-			// An unnamed MIDI or CV track shows its channel in the name's place, the clip line under it as for a named
-			// one (legacy's `drawOutputNameFromDetails` jumps into the named branch's drawing).
-			if (w.track_name.empty() && !c.audio
-			    && (c.kind == project::TrackKind::MIDI_OUT || c.kind == project::TrackKind::CV)) {
-				if (c.kind == project::TrackKind::CV) {
-					w.track_name = c.channel < kCvBothChannels ? int_text(c.channel + 1) : "1 and 2";
-				}
-				else if (c.channel < 16) {
-					w.track_name = int_text(c.channel + 1);
-				}
-				else {
-					w.track_name = c.channel == kMpeLowerZone   ? "Lower"
-					               : c.channel == kMpeUpperZone ? "Upper"
-					                                            : "Transpose";
-				}
-			}
 			return views::oled::ClipNameScreen{
-			    .type_text = project::track_kind_name(c.audio ? project::TrackKind::AUDIO : c.kind, c.channel),
+			    .type_text = project::track_kind_name(c.audio ? project::TrackKind::AUDIO : c.kind, c.kind_detail),
 			    .name = w.track_name,
 			    .info = w.info};
 		}

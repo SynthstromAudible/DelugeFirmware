@@ -24,6 +24,7 @@
 #include "gui/colour/colour.h"
 #include "io/midi/learned_midi.h"
 #include "model/note/note_vector.h"
+#include "model/topology/topology_generation.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
 #include "processing/sound/sound_instrument.h"
@@ -218,6 +219,9 @@ public:
 	// y_/colourOffset_ must stay engine-side anyway.
 	int16_t y() const { return docNoteRow_ != nullptr ? docNoteRow_->y : y_; }
 	void setY(int16_t v) {
+		if (v != y_) {
+			deluge::model::note_owner_move(); // a melodic row's key is its pitch
+		}
 		y_ = v;
 		if (docNoteRow_ != nullptr) {
 			docNoteRow_->y = v; // plain write-through; NO sort assertion (transpose loops mutate y in place)

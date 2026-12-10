@@ -16,6 +16,7 @@
  */
 
 #include "gui/views/view.h"
+#include "model/edits/param_address_for.h"
 #include "model/project_bridge/param_held.h"
 
 #include "board_controls.hpp"
@@ -34,7 +35,7 @@
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
@@ -1092,7 +1093,7 @@ void View::setKnobIndicatorLevels() {
 		return;
 	}
 
-	refreshKnobParamManager();
+	refreshKnobOwner();
 	deluge::gui::ui::root_knobs::refresh_indicators();
 }
 
@@ -1116,7 +1117,6 @@ static const uint32_t modButtonUIModes[] = {UI_MODE_AUDITIONING,
                                             UI_MODE_CLIP_PRESSED_IN_SONG_VIEW,
                                             UI_MODE_NOTES_PRESSED,
                                             UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION,
-                                            UI_MODE_HOLDING_ARRANGEMENT_ROW,
                                             UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES,
                                             UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED,
                                             UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED,
@@ -1183,7 +1183,7 @@ void View::setModLedStates() {
 			break;
 		}
 		case UIType::ARRANGER: {
-			Output* output = arrangerView.outputsOnScreen[arrangerView.yPressedEffective];
+			Output* output = arrangerHeldRowOutput();
 
 			// The held row's track may have no clip (a track made in the arranger), while the knobs are on another's.
 			const Clip* clip = output != nullptr ? currentSong->getClipWithOutput(output) : nullptr;
@@ -1258,15 +1258,12 @@ void View::setModLedStates() {
 	}
 }
 
-void View::notifyParamAutomationOccurred(ParamManager* paramManager, bool updateModLevels) {
-	if (paramManager == nullptr) {
-		return;
-	}
+void View::notifyParamAutomationOccurred(const deluge::project::OwnerKey& owner, bool updateModLevels) {
 	const uint8_t modLevels = updateModLevels ? kParamNoticeModLevels : 0;
-	if (paramManager == knobParamManager_.load(std::memory_order_relaxed)) {
+	if (knobOwner_.load() == owner) {
 		paramAutomationNotice_.fetch_or(kParamNoticeKnobs | modLevels, std::memory_order_relaxed);
 	}
-	else if (paramManager == deluge::gui::ui::soundMenuParamManager()) {
+	else if (deluge::gui::ui::soundMenuOwner() == owner) {
 		paramAutomationNotice_.fetch_or(kParamNoticeSoundMenu | modLevels, std::memory_order_relaxed);
 	}
 }
@@ -1339,7 +1336,7 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 	// or
 	// 2) we've pressed a clip while vu meter was active
 	// then let's continue to render VU meter
-	if (knobFocus_.vu_meter && (knobMode() == 0 || (knobsOnClipContext() && renderedVUMeter))) {
+	if (vuMeterShows()) {
 		PadLEDs::renderingLock = true;
 
 		// get max Y display that would be rendered based on AudioEngine::approxRMSLevel
@@ -1388,6 +1385,16 @@ bool View::potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]) 
 
 	// return false so that the usual sidebar rendering can be drawn
 	return false;
+}
+
+bool View::updateVUMeterShown() {
+	renderedVUMeter = vuMeterShows();
+	if (renderedVUMeter) {
+		// Not drawn into the image a legacy render sends: that render draws it afresh.
+		cachedMaxYDisplayForVUMeterL = -1;
+		cachedMaxYDisplayForVUMeterR = -1;
+	}
+	return renderedVUMeter;
 }
 
 /// For the views' graphicsRoutine(): render the VU meter into the sidebar if it is showing, and send the sidebar only
@@ -1510,7 +1517,7 @@ void View::releaseActiveModControllable() {
 	knobFocus_.owner = std::monostate{};
 	knobSong_ = nullptr;
 	knobsOnClipContext_ = false;
-	knobParamManager_.store(nullptr, std::memory_order_relaxed);
+	knobOwner_.store(std::nullopt);
 }
 
 void View::setKnobFocusFrom(const ModelStackWithThreeMainThings* stack) {
@@ -1524,7 +1531,7 @@ void View::setKnobFocusFrom(const ModelStackWithThreeMainThings* stack) {
 	}
 	knobsOnClipContext_ = stack != nullptr && !deluge::model::is_none(stack->owner) && stack->timelineCounterIsSet()
 	                      && stack->getTimelineCounter() != currentSong;
-	refreshKnobParamManager();
+	refreshKnobOwner();
 }
 
 const deluge::ui::controls::CompView& View::knobComp() const {
@@ -1536,7 +1543,7 @@ void View::knobFocusChanged() {
 	knobSong_ = currentSong;
 	compSong_ = currentSong;
 	knobsOnClipContext_ = knobsClipId().has_value();
-	refreshKnobParamManager();
+	refreshKnobOwner();
 }
 
 bool View::knobsOnCurrentSong() const {
@@ -1553,10 +1560,12 @@ TimelineCounter* View::knobTimelineCounter() const {
 	return stack != nullptr ? stack->getTimelineCounterAllowNull() : nullptr;
 }
 
-void View::refreshKnobParamManager() {
+void View::refreshKnobOwner() {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithThreeMainThings* stack = knobOwnerStack(memory);
-	knobParamManager_.store(stack != nullptr ? stack->paramManager : nullptr, std::memory_order_relaxed);
+	const std::optional<deluge::project::ParamAddress> owner =
+	    stack != nullptr ? deluge::edits::ownerAddressFor(*stack) : std::nullopt;
+	knobOwner_.store(owner ? std::optional{deluge::project::OwnerKey::of(*owner)} : std::nullopt);
 }
 
 std::optional<uint32_t> View::knobsClipId() const {

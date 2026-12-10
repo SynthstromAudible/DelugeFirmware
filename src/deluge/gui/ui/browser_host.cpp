@@ -39,11 +39,13 @@
 #include "io/file.hpp"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/param_address_for.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/packed_owner.h"
 #include "model/project_bridge/chain_bridge.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/sample/last_file_path_loaded.h"
 #include "model/song/song.h"
@@ -57,6 +59,7 @@
 #include "ui/scenes/registry.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
+#include "util/owner_key_cell.h"
 #include "util/sound_menu_open.h"
 
 #include <atomic>
@@ -526,20 +529,60 @@ namespace {
 std::atomic<uint64_t> publishedOwner{0};
 static_assert(std::atomic<uint64_t>::is_always_lock_free);
 std::atomic<ParamManagerForTimeline*> publishedParams{nullptr};
+deluge::OwnerKeyCell publishedOwnerKey;
+} // namespace
+
+namespace {
+/// The owner @p target (resolved from @p menuCtx) edits, as the view knows it: from the menu's own clip and sound, not
+/// the current UI's (a publish runs at a teardown or a song swap too). None where it edits no addressed owner.
+std::optional<deluge::project::OwnerKey> menuOwnerKey(const deluge::ui::scenes::menu::MenuContext& menuCtx,
+                                                      const deluge::gui::SoundTarget& target) {
+	if (currentSong == nullptr || deluge::model::is_none(target.mod)) {
+		return std::nullopt;
+	}
+	::Clip* clip = menuCtx.addresses.clip ? currentSong->clipForId(menuCtx.addresses.clip->clip_id) : nullptr;
+	TimelineCounter* timeline = std::holds_alternative<deluge::model::MasterChannel*>(target.mod)
+	                                ? static_cast<TimelineCounter*>(currentSong)
+	                                : clip;
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	const ModelStackWithThreeMainThings* stack = nullptr;
+	if (target.sound != nullptr && target.sound->isDrum() && clip != nullptr && clip->type == ClipType::INSTRUMENT
+	    && timeline == clip) {
+		auto* instrumentClip = static_cast<InstrumentClip*>(clip);
+		NoteRow* row = instrumentClip->getNoteRowForDrum(static_cast<SoundDrum*>(target.sound));
+		ModelStackWithNoteRow* withRow =
+		    row != nullptr ? deluge::bridge::row_stack_of(memory, *currentSong, *instrumentClip, *row) : nullptr;
+		if (withRow == nullptr) {
+			return std::nullopt; // a drum with no row in the clip: the menu edits no params of it there
+		}
+		stack = withRow->addOtherTwoThings(target.mod, target.params);
+	}
+	else {
+		stack =
+		    setupModelStackWithThreeMainThingsButNoNoteRow(memory, currentSong, target.mod, timeline, target.params);
+	}
+	const std::optional<deluge::project::ParamAddress> owner = deluge::edits::ownerAddressFor(*stack);
+	return owner ? std::optional{deluge::project::OwnerKey::of(*owner)} : std::nullopt;
+}
 } // namespace
 
 void publishMenuTarget() {
 	const deluge::gui::SoundTarget target = menuTarget();
 	publishedOwner.store(deluge::model::pack_owner(target.mod), std::memory_order_relaxed);
 	publishedParams.store(target.params, std::memory_order_relaxed);
+	publishedOwnerKey.store(menuOwnerKey(deluge::ui::scenes::menu_scene().menu_context(), target));
 }
 
 deluge::model::LaneOwner sound_menu_owner() {
 	return deluge::model::unpack_owner(publishedOwner.load(std::memory_order_relaxed));
 }
 
-ParamManagerForTimeline* soundMenuParamManager() {
+ParamManagerForTimeline* soundMenuStackParams() {
 	return publishedParams.load(std::memory_order_relaxed);
+}
+
+std::optional<deluge::project::OwnerKey> soundMenuOwner() {
+	return publishedOwnerKey.load();
 }
 
 deluge::gui::SoundTarget menuTarget() {

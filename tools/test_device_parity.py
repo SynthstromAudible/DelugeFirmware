@@ -17,22 +17,32 @@ import device_parity
 class SettingsImage(unittest.TestCase):
     def test_the_sector_lands_at_the_settings_offset_in_an_erased_array(self):
         sector = bytes(range(256)) * 16
-        image = device_parity.settings_flash_image(sector)
-        self.assertEqual(len(image), device_parity.SETTINGS_OFFSET + len(sector))
+        image = device_parity.settings_flash_image(sector, 0x3D0000)
+        self.assertEqual(len(image), 0x3D0000 + len(sector))
+        self.assertEqual(image[:0x3D0000], b"\xff" * 0x3D0000)
+        self.assertEqual(image[0x3D0000:], sector)
+
+    def test_the_offset_is_the_images_exported_symbol(self):
+        found = {"deluge_settings_flash_offset": 0x3D0000, "main": 0x20000000}
         self.assertEqual(
-            image[: device_parity.SETTINGS_OFFSET],
-            b"\xff" * device_parity.SETTINGS_OFFSET,
+            device_parity.settings_offset(Path("x.elf"), symbols=lambda elf: found),
+            0x3D0000,
         )
-        self.assertEqual(image[device_parity.SETTINGS_OFFSET :], sector)
+
+    def test_an_image_without_the_symbol_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "deluge_settings_flash_offset"):
+            device_parity.settings_offset(Path("x.elf"), symbols=lambda elf: {})
 
     def test_an_all_zero_read_is_refused(self):
         # The flash window reads zeros while the SPI controller is in manual mode.
         with self.assertRaisesRegex(ValueError, "zero"):
-            device_parity.settings_flash_image(bytes(device_parity.SETTINGS_BYTES))
+            device_parity.settings_flash_image(
+                bytes(device_parity.SETTINGS_BYTES), 0x3D0000
+            )
 
     def test_a_short_read_is_refused(self):
         with self.assertRaisesRegex(ValueError, "bytes"):
-            device_parity.settings_flash_image(b"\xff" * 100)
+            device_parity.settings_flash_image(b"\xff" * 100, 0x3D0000)
 
 
 class Retry(unittest.TestCase):

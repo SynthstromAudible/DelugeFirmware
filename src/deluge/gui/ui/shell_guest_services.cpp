@@ -21,6 +21,7 @@
 
 #include "board_config.h"
 #include "board_controls.hpp"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
 
@@ -36,7 +37,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
@@ -54,6 +55,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
+#include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -151,7 +153,7 @@ void setViewStates(GuestServices& services) {
 	controlView.root_greyout = deluge::gui::menuRootGreyout();
 	controlView.loading_song = songLoader.isLoadingSong();
 	controlView.current_ui_is_song_or_arranger =
-	    getCurrentUI() == static_cast<UI*>(&sessionView) || getCurrentUI() == static_cast<UI*>(&arrangerView);
+	    getCurrentUI() == static_cast<UI*>(&sessionView) || arrangerIs(getCurrentUI());
 	// `ui_mode` is left at `UiMode::None` for the same reason and with a stronger one behind it:
 	// there is no total mapping from legacy's 47-value `currentUIMode` bitfield onto the port's
 	// enum, and `GlobalControls`'s own doc says `MidiLearn` is deliberately not settable through
@@ -213,6 +215,7 @@ void setServicesSong(const deluge::project::Song* song) {
 	// clip) keeps them: a pad held through it is still held.
 	if (song == nullptr) {
 		shared_note_edit_session().reset();
+		shared_arrangement_follow().reset();
 	}
 }
 } // namespace
@@ -220,6 +223,8 @@ void setServicesSong(const deluge::project::Song* song) {
 void forgetShellServicesSong() {
 	// A learn under way names its held thing by the outgoing song's ids, which the next song's reuse.
 	guestServices().learn.end();
+	// A LOAD or SAVE hold ends with the UIs it was held over, as legacy's UI mode goes with them.
+	guestServices().controls.end_load_save_hold();
 	setServicesSong(nullptr);
 }
 
@@ -261,6 +266,14 @@ bool drumSelectionFrozenBy(uint8_t raw_kind, uint16_t which) {
 		return which == static_cast<uint16_t>(deluge::ui::scenes::rename::TargetId::Drum);
 	}
 	return kind == deluge::ui::scenes::marker::kMarkerSceneKind;
+}
+
+bool clearsTickSquaresOver(uint8_t raw_kind) {
+	const auto kind = static_cast<deluge::ui::shell::SceneKind>(raw_kind);
+	return kind == deluge::ui::scenes::rename::kRenameSceneKind
+	       || kind == deluge::ui::scenes::browser::kBrowserSceneKind
+	       || kind == deluge::ui::scenes::slicing::kSlicerSceneKind
+	       || kind == deluge::ui::scenes::marker::kMarkerSceneKind;
 }
 
 bool drumSelectionFrozen() {
@@ -545,6 +558,9 @@ void wireShellGuestServices() {
 	// session scene draws and takes the sidebar under the performance view already.
 	deluge::ui::scenes::session::session_scene().set_learn(&services.learn);
 	deluge::ui::scenes::session::session_scene().set_controls(&services.controls);
+	// The same for the arranger, which offers its audition pads to learn.
+	deluge::ui::scenes::arranger::arranger_scene().set_learn(&services.learn);
+	deluge::ui::scenes::arranger::arranger_scene().set_controls(&services.controls);
 
 	// Installs the services into the guest's `Shell`. Safe over a live set:
 	// it re-seats `services_`, the `Router`'s copy and the deduplicated tick list together, so a
@@ -562,3 +578,15 @@ void wireShellClipCloneViews() {
 }
 
 } // namespace deluge::gui::ui
+
+namespace deluge::gui {
+
+deluge::ui::scenes::services::Follow& shared_arrangement_follow() {
+	// The arrangement's play-cursor follow, read by the arranger's frames and the playback side's hooks. Only the UI
+	// tier reads it, so it sits in SDRAM, off the audio tier's SRAM budget; it is constant-initialised to all zeros
+	// there, which is its first state.
+	PLACE_SDRAM_BSS static deluge::ui::scenes::services::Follow follow;
+	return follow;
+}
+
+} // namespace deluge::gui

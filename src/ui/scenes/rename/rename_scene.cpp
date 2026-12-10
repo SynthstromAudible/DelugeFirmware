@@ -99,7 +99,7 @@ bool clip_write(const menu::MenuContext& ctx, std::string_view name) {
 	return write_name(ctx, project::SettingGroupId::CLIP, name); // no two clips of a track share a name
 }
 
-// --- Output: `RenameOutputUI` (`gui/ui/rename/rename_output_ui.cpp`) ---
+// --- Output: `RenameOutputUI` (`origin/main:src/deluge/gui/ui/rename/rename_output_ui.cpp`) ---
 
 bool output_can(const menu::MenuContext& ctx) {
 	return name_in(ctx, project::SettingGroupId::TRACK).has_value();
@@ -133,7 +133,7 @@ bool drum_write(const menu::MenuContext& ctx, std::string_view name) {
 constexpr std::array<Target, static_cast<size_t>(TargetId::Count)> kTargets{{
     // `RenameClipUI renameClipUI{"Clip Name"}` (`origin/main:src/deluge/gui/ui/rename/rename_clip_ui.cpp`).
     {sid(String::STRING_FOR_CLIP_NAME), clip_can, clip_read, clip_write, /*allow_empty=*/true},
-    // `RenameOutputUI renameOutputUI{"Track name"}` (`rename_output_ui.cpp`).
+    // `RenameOutputUI renameOutputUI{"Track name"}` (`origin/main:src/deluge/gui/ui/rename/rename_output_ui.cpp`).
     {sid(String::STRING_FOR_TRACK_NAME), output_can, output_read, output_write, /*allow_empty=*/true},
     // `RenameDrumUI renameDrumUI{"Drum Name"}` (`origin/main:src/deluge/gui/ui/rename/rename_drum_ui.cpp`), and the one
     // `allowEmpty() = false` in the family (`RenameDrumUI::allowEmpty`).

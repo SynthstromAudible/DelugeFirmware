@@ -7,13 +7,19 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/session_root.h"
 #include "model/clip/clip.h"
+#include "model/edits/audio_input_for.h"
+#include "model/instrument/midi_instrument.h"
+#include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
+#include "processing/audio_output.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/session/session_scene.h"
 
 #include "cppspec.hpp"
 
 #include <cstring>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -34,6 +40,41 @@ void enter_eight_clips() {
 	if (g_playing) {
 		ss::Rig::play();
 	}
+}
+
+/// @brief The mode the eight-clip song's audio track enters in.
+AudioOutputMode g_audio_mode = AudioOutputMode::player;
+
+void enter_eight_clips_in_mode() {
+	g_rig->reseed(ss::SongKind::EightClips);
+	deluge::edits::audioModeFor(*static_cast<AudioOutput*>(currentSong->live.clips.session_clips[7]->output),
+	                            g_audio_mode);
+}
+
+/// @brief The channels the eight-clip song's MIDI and CV tracks enter on, both unnamed.
+struct UnnamedChannels {
+	int32_t midi = 0;
+	int32_t suffix = -1;
+	int32_t cv = 0;
+};
+UnnamedChannels g_channels{};
+
+void enter_eight_clips_on_channels() {
+	g_rig->reseed(ss::SongKind::EightClips);
+	auto* const midi = static_cast<MIDIInstrument*>(currentSong->live.clips.session_clips[5]->output);
+	auto* const cv = static_cast<NonAudioInstrument*>(currentSong->live.clips.session_clips[6]->output);
+	midi->name.clear();
+	cv->name.clear();
+	midi->setChannel(g_channels.midi);
+	midi->setChannelSuffix(g_channels.suffix);
+	cv->setChannel(g_channels.cv);
+}
+
+/// @brief The name line of the session's held-clip screen, or "not the names".
+std::string held_name() {
+	const deluge::ui::views::oled::SessionMain screen = deluge::ui::scenes::session::session_scene().present_oled();
+	const auto* const names = std::get_if<deluge::ui::views::oled::ClipNameScreen>(&screen);
+	return names != nullptr ? std::string{names->name} : std::string{"not the names"};
 }
 
 /// @brief The facts' clips as kind letters and sections, in order.
@@ -125,6 +166,58 @@ describe session_facts("scenes/session the host's SessionFacts", $ {
 		expect(screen.root_and_scale).not_().to_equal(std::string{});
 		expect(facts.any_soloing()).to_equal(false);
 		expect(facts.arrangement_playing()).to_equal(false);
+	});
+
+	it("names an unnamed MIDI or CV track's held clip by its channel, as main's View::drawOutputNameFromDetails does", _ {
+		ss::Rig rig;
+		g_rig = &rig;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		ss::SceneSide scene{enter_eight_clips_on_channels, popups};
+		// main: a MIDI channel below 16 is `slotToString(channel + 1, channelSuffix, …)`, the zones "Lower" and
+		// "Upper", anything else "Transpose"; a CV channel below `both` is `intToString(channel + 1)`, else "1 and 2".
+		// A CV track's channel stays within 0 to `both`: `CVInstrument::setChannel` makes it a mode, which has no value
+		// below 0.
+		const std::vector<UnnamedChannels> rounds{{.midi = 0, .suffix = -1, .cv = 0},  {.midi = 0, .suffix = 0, .cv = 1},
+		                                          {.midi = 15, .suffix = 2, .cv = 2},  {.midi = -1, .suffix = -1, .cv = 0},
+		                                          {.midi = 16, .suffix = -1, .cv = 0}, {.midi = 17, .suffix = -1, .cv = 0},
+		                                          {.midi = 55, .suffix = -1, .cv = 0}};
+		std::string seen;
+		for (const UnnamedChannels& round : rounds) {
+			g_channels = round;
+			scene.enter();
+			scene.feed(diff::Step::pad(0, 5, true), diff::kFirstFrameMs + 1);
+			seen += held_name() + " / ";
+			scene.feed(diff::Step::pad(0, 5, false), diff::kFirstFrameMs + 2);
+			scene.enter();
+			scene.feed(diff::Step::pad(0, 6, true), diff::kFirstFrameMs + 1);
+			seen += held_name() + "; ";
+			scene.feed(diff::Step::pad(0, 6, false), diff::kFirstFrameMs + 2);
+		}
+		expect(seen).to_equal(std::string{"1 / 1; 1A / 2; 16C / 1 and 2; 0 / 1; Lower / 1; Upper / 1; Transpose / 1; "});
+		g_channels = {};
+		g_rig = nullptr;
+	});
+
+	it("names a held audio clip's track by its mode, as main's View::displayOutputName does", _ {
+		ss::Rig rig;
+		g_rig = &rig;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		ss::SceneSide scene{enter_eight_clips_in_mode, popups};
+		std::string seen;
+		for (const AudioOutputMode mode : {AudioOutputMode::player, AudioOutputMode::sampler, AudioOutputMode::looper}) {
+			g_audio_mode = mode;
+			scene.enter();
+			scene.feed(diff::Step::pad(0, 7, true), diff::kFirstFrameMs + 1);
+			const deluge::ui::views::oled::SessionMain screen =
+			    deluge::ui::scenes::session::session_scene().present_oled();
+			const auto* const names = std::get_if<deluge::ui::views::oled::ClipNameScreen>(&screen);
+			seen += names != nullptr ? std::string{names->type_text} : std::string{"not the names"};
+			seen += "; ";
+			scene.feed(diff::Step::pad(0, 7, false), diff::kFirstFrameMs + 2);
+		}
+		expect(seen).to_equal(std::string{"Audio Player; Audio Sampler; Audio Looper; "});
+		g_audio_mode = AudioOutputMode::player;
+		g_rig = nullptr;
 	});
 });
 // clang-format on

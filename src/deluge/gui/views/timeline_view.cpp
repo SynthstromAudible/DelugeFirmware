@@ -17,6 +17,7 @@
 #include "gui/views/timeline_view.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
@@ -34,6 +35,22 @@
 #include <algorithm>
 #include <printf/printf.h>
 #include <string.h>
+
+namespace {
+
+/// @brief The scroll and zoom of navigation @p nav_sys_id written: the arrangement's through its scroll port's host,
+///        which holds the one copy of that write; a clip's directly.
+void write_navigation(int32_t nav_sys_id, int32_t x_scroll, uint32_t x_zoom) {
+	auto& persistent = currentSong->persistentView;
+	if (nav_sys_id == NAVIGATION_ARRANGEMENT) {
+		deluge::gui::shell_host::set_arrangement_navigation(x_scroll, x_zoom, persistent.arrangementYScroll);
+		return;
+	}
+	persistent.xScroll[nav_sys_id] = x_scroll;
+	persistent.xZoom[nav_sys_id] = x_zoom;
+}
+
+} // namespace
 
 void TimelineView::scrollFinished() {
 	exitUIMode(UI_MODE_HORIZONTAL_SCROLL);
@@ -186,7 +203,7 @@ ActionResult TimelineView::horizontalEncoderAction(int32_t offset) {
 				return ActionResult::DEALT_WITH;
 			}
 
-			currentSong->persistentView.xZoom[navSysId] = newZoom;
+			write_navigation(navSysId, currentSong->persistentView.xScroll[navSysId], newZoom);
 			int32_t newScroll =
 			    currentSong->persistentView.xScroll[navSysId] / (newZoom * kDisplayWidth) * (newZoom * kDisplayWidth);
 
@@ -267,7 +284,7 @@ void TimelineView::initiateXScroll(uint32_t newXScroll, int32_t numSquaresToScro
 
 	int32_t scrollDirection = (newXScroll > currentSong->persistentView.xScroll[getNavSysId()]) ? 1 : -1;
 
-	currentSong->persistentView.xScroll[getNavSysId()] = newXScroll;
+	write_navigation(getNavSysId(), static_cast<int32_t>(newXScroll), currentSong->persistentView.xZoom[getNavSysId()]);
 
 	bool anyAnimationToDo = setupScroll(oldXScroll);
 
@@ -285,7 +302,7 @@ bool TimelineView::zoomToMax(bool inOnly) {
 	if (maxZoom != oldZoom && (!inOnly || maxZoom < oldZoom)) {
 
 		// Zoom to view what's new
-		currentSong->persistentView.xZoom[getNavSysId()] = maxZoom;
+		write_navigation(getNavSysId(), currentSong->persistentView.xScroll[getNavSysId()], maxZoom);
 
 		int32_t newScroll =
 		    currentSong->persistentView.xScroll[getNavSysId()] / (maxZoom * kDisplayWidth) * (maxZoom * kDisplayWidth);
@@ -306,7 +323,7 @@ void TimelineView::initiateXZoom(int32_t zoomMagnitude, int32_t newScroll, uint3
 
 	uint32_t oldScroll = currentSong->persistentView.xScroll[getNavSysId()];
 
-	currentSong->persistentView.xScroll[getNavSysId()] = newScroll;
+	write_navigation(getNavSysId(), newScroll, currentSong->persistentView.xZoom[getNavSysId()]);
 	bool anyToAnimate =
 	    calculateZoomPinSquares(oldScroll, newScroll, currentSong->persistentView.xZoom[getNavSysId()], oldZoom)
 	    && !deluge::gui::ui::patternLoadOpen();

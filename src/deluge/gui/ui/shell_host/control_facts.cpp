@@ -148,13 +148,12 @@ std::optional<int32_t> HostControlFacts::param_value(const deluge::project::Para
 	if (currentSong == nullptr) {
 		return std::nullopt;
 	}
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* stack = deluge::bridge::paramStackFollowingTake(*currentSong, address, memory);
-	// A param the owner does not hold yet (a cable not made) comes back as a stack with no lane.
-	if (stack == nullptr || stack->autoParam == nullptr) {
+	const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_following_take(*currentSong, address);
+	// A param the owner does not hold yet (a cable not made) comes back as a lane with no param.
+	if (!lane || lane->auto_param == nullptr) {
 		return std::nullopt;
 	}
-	return deluge::players::shownValue(*stack); // what plays now: the player's, where one plays the lane
+	return deluge::players::shownValue(*lane); // what plays now: the player's, where one plays the lane
 }
 
 bool HostControlFacts::param_automated(const deluge::project::ParamAddress& address) const {
@@ -179,7 +178,7 @@ std::optional<int32_t> HostControlFacts::clip_param_value(const deluge::project:
 	if (pos) {
 		return deluge::players::valuePossiblyAtPos(*stack, static_cast<int32_t>(*pos));
 	}
-	return deluge::players::shownValue(*stack);
+	return deluge::players::shownValue(*currentSong, address);
 }
 
 std::span<const deluge::ui::controls::PlayingOutput> HostControlFacts::playing_outputs() const {

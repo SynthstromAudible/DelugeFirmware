@@ -7,6 +7,7 @@
 #include "ui/scenes/context_menu/context_menu_scene.h"
 
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -51,26 +52,13 @@ bool open_context_menu(deluge::ui::scenes::context_menu::DescriptorId id,
 	namespace cm = deluge::ui::scenes::context_menu;
 	const deluge::ui::shell::SceneId scene{.kind = cm::kContextMenuSceneKind, .arg = std::to_underlying(id)};
 	if (isUIOpen(&shellHostUI)) {
-		deluge::ui::shell::SceneStack& stack = shellHostUI.shell().stack();
 		// One context menu at a time: DONE takes the cancel window's place when the export ends under it. Only the
 		// export's windows can be up then: MIDI learn and the song macros do not open while an export runs. The scene
 		// is one object, and the remove's exit clears its context, so it is pointed at this one after.
-		(void)stack.remove(cm::kContextMenuSceneKind);
-		cm::context_menu_scene().open(ctx);
-		const bool pushed = stack.push(scene);
-		ShellRuntime::armTickSoon();
-		return pushed;
+		(void)shellHostUI.shell().stack().remove(cm::kContextMenuSceneKind);
 	}
 	cm::context_menu_scene().open(ctx);
-	shellHostUI.setInitialScene(scene);
-	// As every guest opens: whatever popup legacy's display holds does not stay over the menu.
-	display->cancelPopup();
-	if (!openUI(&shellHostUI)) {
-		return false;
-	}
-	// Legacy opens the menu over the view with no editor: its close saves no settings and leaves the UI mode alone.
-	shellHostUI.markVisitWithoutEditor();
-	return true;
+	return deluge::gui::shell_host::open_guest_scene(scene);
 }
 
 } // namespace

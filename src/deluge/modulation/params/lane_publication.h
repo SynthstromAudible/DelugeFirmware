@@ -19,6 +19,8 @@
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
 #include "modulation/params/lane_snapshot.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 
 #include <cstdint>
 
@@ -105,6 +107,10 @@ void applyLaneRequests();
 ///        that hands out a collection's lane to write, or rebinds its store, marks it. On the render it marks nothing:
 ///        the render reached a lane in the model, which is counted (noteRenderModelRead()).
 void markLanesChanged(ParamCollection& collection);
+/// @brief [interaction] As markLanesChanged() for each collection of @p owner in @p song that holds @p space's lanes
+///        (found through players::AddressIndex): an expression or arp space its one set, an engine or MIDI CC space
+///        the owner's other sets. Nothing where @p song holds no such owner.
+void markLanesChanged(::Song& song, const project::OwnerKey& owner, project::ParamSpace space);
 /// @brief [interaction] Republish every collection marked changed whose lanes differ from its snapshot. A publish
 ///        point: nothing happens on the render, while a section holds the render off (the build allocates), or inside
 ///        an operation.

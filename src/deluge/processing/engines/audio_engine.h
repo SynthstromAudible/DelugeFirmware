@@ -365,6 +365,9 @@ inline deluge::synth::VoiceClock voiceClock() {
 extern SoundDrum* sampleForPreview;
 /// The params the sample preview plays; set up once at init.
 extern ParamManagerForTimeline* paramManagerForSamplePreview;
+/// @brief [render], or [interaction] with the render held off. Bind the preview drum's player to its params, every
+///        value derived from their bases (the preview has no clip: nothing automated).
+void bindPreviewPlayer();
 extern int32_t reverbSidechainVolume;
 extern int32_t reverbSidechainShape;
 extern int32_t reverbPan;

@@ -22,6 +22,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "playback/playback_handler.h"
+#include <libdeluge/midi_io.h>
 #include <libdeluge/scheduler.h>
 #include <libdeluge/timed_output.h>
 
@@ -68,11 +69,14 @@ public:
 
 	void sendNote(MIDISource source, bool on, int32_t note, uint8_t velocity, uint8_t channel, int32_t filter);
 	void sendCC(MIDISource source, int32_t channel, int32_t cc, int32_t value, int32_t filter);
-	bool checkIncomingSerialMidi();
+	/// Reads the DIN port's received packets (at most 12 bytes' worth) and handles them.
+	void checkIncomingDinMidi();
 	static void check_incoming_usb();
+	/// Reads every connected USB-MIDI device's received packets and handles them.
 	void checkIncomingUsbMidi();
-
-	void checkIncomingUsbSysex(uint8_t const* message, int32_t ip, int32_t d, int32_t cable);
+	/// Handles one received packet from @p cable: a SysEx chunk goes to the cable's reassembler, anything else is
+	/// received as a message at the packet's stamp.
+	void receivePacket(MIDICable& cable, const DelugeMidiUmp& packet);
 
 	void sendMidi(MIDISource source, deluge::midi::Message message, int32_t filter = kMIDIOutputFilterNoMPE,
 	              bool sendUSB = true);
@@ -137,11 +141,6 @@ public:
 	void midiSysexReceived(MIDICable& cable, uint8_t* data, int32_t len);
 
 private:
-	uint8_t serialMidiInput[3]{};
-	uint8_t numSerialMidiInput;
-
-	bool currentlyReceivingSysExSerial;
-
 	using EventStackStorage = std::array<MIDISource, 16>;
 	/// Storage for the stack of currently being processed MIDI events. When a new event is received, this is searched
 	/// to make sure it wasn't generated in a loop.

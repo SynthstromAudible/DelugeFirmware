@@ -4,7 +4,7 @@
 /// @brief A clip's transition frame: what the view the clip opens in shows, drawn into `PadLEDs`' transition store for
 ///        the session's and the arranger's animations into and out of it.
 ///
-/// The callers (`session_transitions.cpp`, `arranger_view.cpp`) keep the animation's set-up (its origins, the audio
+/// The callers (`session_transitions.cpp`, `arranger_root.cpp`) keep the animation's set-up (its origins, the audio
 /// clip's waveform collapse, the timers) and take the store's contents and the time window from here, so neither names
 /// the destination's view. Each destination's body is its own file, which that destination's root re-points.
 

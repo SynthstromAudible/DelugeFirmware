@@ -254,14 +254,14 @@ public:
 	Sound();
 	/// @brief What this sound plays, held for the render: bound to its playing clip's (or row's) set, or its track set.
 	[[nodiscard]] deluge::players::SoundPlayer& player() { return player_; }
-	/// @brief What this sound plays from: on the render, its player when it plays @p manager's sets; else (the
-	///        interaction tier, whose routing is the model's now, or no player playing it: counted) @p manager's reads,
-	///        whose values are the player's where one plays the sets.
+	/// @brief What this sound plays from: on the render, its player when bound (to its playing clip's or row's sets, or
+	///        its clipless set); else (the interaction tier, whose routing is the model's now, or no player bound:
+	///        counted) @p manager's reads, whose values are the player's where one plays the sets.
 	[[nodiscard]] const deluge::players::ParamReads& reads(const deluge::players::ManagerReads& manager) const {
-		if (deluge::players::onRenderTier() && player_.plays(manager.manager())) {
+		if (deluge::players::onRenderTier() && player_.bound()) {
 			return player_;
 		}
-		deluge::players::noteManagerRead();
+		deluge::players::noteManagerRead(deluge::players::ManagerReadSite::SoundFallback);
 		return manager;
 	}
 	~Sound() override {
@@ -647,6 +647,9 @@ public:
 	/// @brief The stack of this sound as its owner plays it, with @p manager's params, in @p memory
 	/// (MODEL_STACK_MAX_SIZE).
 	[[nodiscard]] virtual ModelStackWithThreeMainThings* playerOwnerStack(void* memory, ParamManager* manager) = 0;
+	/// @brief The params its owner binds its player to now (its active clip's, a kit row's, its clipless set; the
+	///        sample preview's), found afresh each time: what its reactions build their stack with. Null for none.
+	[[nodiscard]] virtual ParamManagerForTimeline* playedParams() = 0;
 	void deleteMultiRange(int32_t s, int32_t r);
 	void wontBeRenderedForAWhile();
 	virtual ArpeggiatorBase* getArp() = 0;

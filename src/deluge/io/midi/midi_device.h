@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "midi/message.h"
+#include "midi/sysex_reassembler.h"
 #include "model/model_stack.h"
 #include "util/c_string.h"
 #include <array>
@@ -162,8 +163,7 @@ public:
 	bool receiveClock; // whether to receive clocks from this device
 	bool is_relative;  // whether this device receive's relative cc's (used with midi takeover)
 	bool midi_thru;    // whether this device should have its input sent to the output (used with midi thru)
-	uint8_t incomingSysexBuffer[1024]{};
-	int32_t incomingSysexPos = 0;
+	deluge::midi::SysexReassembler incomingSysex; // rebuilds the SysEx messages arriving on this cable
 
 protected:
 	// These go both into SETTINGS/MIDIDevices.XML and also any song/preset

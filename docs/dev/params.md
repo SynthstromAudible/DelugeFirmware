@@ -280,7 +280,7 @@ structural-edit probe's `PARAM_STORE` render count gates the render's store chan
 param-record-diff per block, edit-undo-redo). edit-undo-redo checks over the corpus, before and after its targets'
 mutations, that every unpatched and patched lane the render's lookup finds is the one the owner's address resolves to.
 
-## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2, P5-4a2c1, P5-4a2c2a)
+## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2, P5-4a2c1, P5-4a2c2a, P5-4a2c3a)
 
 The render plays each sound-family instance from its player (`processing/players/`): a `SoundPlayer` for each sound
 (a synth, each sound drum: its unpatched, patched, cable and arp sets) and a `TrackPlayer` for each output's own
@@ -307,7 +307,8 @@ render: `AutoParam` has no render step or tick (P5-4a2b2b2), and every set the r
   the render tier when it plays the sets the render would read. Elsewhere they give `ManagerReads`, whose structure
   (routing, cable order, automation) is the model's as it stands (a cable just made routes before its publish) and
   whose values are the player's where one plays the sets (`players::shownValue`). A render read that finds no player
-  playing it is counted (`playerManagerReads`, alpha).
+  playing it is counted by site (`players::ManagerReadSite`: a sound's, a track's, the song's, the song tick's
+  automation check and step, an arp's, the sample preview's; `RS-PLAYER-READS`), and render-song fails on any.
 - **The switch routine.** `Output::bindPlayer()` (a synth, a kit's `bindTrack`/`bindDrum`, an audio track) binds the
   players to the sets the output now plays (its active clip's, a row's, else its clipless set), derives every value
   where the clip stands (an automated lane `seek`s, any other takes its base; overrides cleared), then does the switch
@@ -315,18 +316,20 @@ render: `AutoParam` has no render step or tick (P5-4a2b2b2), and every set the r
   a clip or row whose player no switch has bound binds it when it next steps. Players bind on events, not by polling:
   a row inserted, deleted or swapped (`NoteRowVector`'s primitives), an expression set created and a publish each
   announce themselves (`ParamCollection::noteSetChanged`), and only a block that follows an announcement walks the
-  players (`players::playBlock`: late binds, counted as `playerLateBinds`; re-points; follows; the clip players
-  refreshed, each row keeping where it stands). Host builds re-check the old walk every block and count a player left
+  players (`players::playBlock`: late binds, counted as `playerLateBinds`; follows; the clip players refreshed, each
+  row keeping where it stands). Host builds re-check the old walk every block and count a player left
   on sets nobody announced (`RS-PLAYER-BINDINGS`). A player plays a set, not a manager: a row added, deleted or moved
-  moves its manager, and the player only re-points to it, keeping its cursors. A clip player's room for rows
+  moves its manager but not its sets, so the player plays on, keeping its cursors; it holds no manager pointer. A clip player's room for rows
   is made off the render (`players::reserveExpressionRoom`, the most rows of any of the instrument's clips), so a launch
   on the render binds into it with no allocation. The audio take loop keeps every played value across its rebind (`TrackPlayer::keep`), and a
   cable relayout (a cable added, removed or re-polarised) each surviving cable's cursor.
-- **Stepping.** A clip's or row's `processCurrentPos` hands its player what its manager took (`players::stepParams`,
-  an `Advance`): each binding of the manager's sets steps (an instance's player once for all it plays, the clip player
+- **Stepping.** A clip's or row's `processCurrentPos` hands its players what its manager took (an `Advance`), found
+  by owner (`Output::playersFor(clip)`, `Instrument::playersFor(clip, row)`: a `players::OwnerPlayers` of the instance's
+  player and the clip player, each null where it plays another owner): each binding of the manager's sets steps (an instance's player once for all it plays, the clip player
   each of its sets: `Binding::advance_set`), keeping its own countdown, stepping each automated lane due and reporting
   its next event, and the clip comes back at the earliest. The song's set steps where the song's manager stepped (the
-  arranger; in session only while recording to the arrangement) and ticks at the song's tick. Every site that cuts a manager's or a collection's countdown short (an
+  arranger; in session only while recording to the arrangement: `players::stepSongParams`) and ticks at the song's
+  tick. Every site that cuts a manager's or a collection's countdown short (an
   automation edit, a seek, a publish, a staged repeat) calls `scheduleNow()`, which tells the player
   (`Binding::schedule_now` / `schedule_all_now`); a ping-pong turns its interpolations (`Binding::pingponged`); a set
   read from the model recounts its automated lanes before each advance (a recording changes them with no publish). It
@@ -343,7 +346,8 @@ render: `AutoParam` has no render step or tick (P5-4a2b2b2), and every set the r
   the arrangement). What the interface shows or schedules comes from the lane's change in the model:
   `model::onLaneChanged`, to which every lane write's notify forwards, makes, in the order the managers' notifies made
   them per set kind (`ParamCollection::kind`), the automation summary, the written value posted to a player that plays
-  the set, the view flag and next event (`expectEvent`, `scheduleNow`), the delay's reaction (deferred inside a playhead
+  the set, the view flag by the lane's owner and the next event (the set's player and the lane's timeline, while the
+  clock runs and the timeline plays automation), the delay's reaction (deferred inside a playhead
   move), a source volume's silence crossing (`PatchedParamSet::noteSilenceCrossing`, the model's to see: a player
   cannot see automation appear), the cable summary and reverb flag, and `reactUnplayed`. No collection overrides the
   notify any more; no change reacts twice. A note-on takes its MPE values from what plays (`NoteRow::getMPEValues`
@@ -374,8 +378,50 @@ render: `AutoParam` has no render step or tick (P5-4a2b2b2), and every set the r
   made them, recorded with every render-song record. A manager holds no cursor to read (P5-4a2c2b): tests read what
   plays (`players::shownValue`) or the model, and the compiler refuses anything else.
 
-Still the managers': a MIDI clip's CCs and MIDI and gate drum rows (P5-4a2b2b2); bend ranges, read from the expression
-set's model field; the interaction tier's writes, undo by address and the managers themselves (P5-4a2c).
+Still the managers': bend ranges, read from the expression set's model field; binding, ModelStacks and structure reads
+(below).
+
+## Players and addresses (P5-4a2c3a)
+
+The render reaches params through players only: every render read of a value or an automation summary is a player's,
+and render-song pins every `ManagerReadSite` at zero over the corpus. The song's own set is stepped by the song's
+player (`players::songParamsAutomated`, `players::stepSongParams`), a clip's or row's sets by the players its owner
+names (`playersFor`), every row by its clip player (each clip's rows are given room off the render before they can be
+bound: `InstrumentClip::reserveRowRoom`; `RS-PLAYER-ROOM` fails on a row bound with no room), kit drums and clipless
+sets by their sound's or track's player, and the sample preview by its drum's player (`AudioEngine::bindPreviewPlayer`).
+
+The interaction tier reaches a lane by its address. `players::AddressIndex` is the one resolver from a
+`project::ParamAddress` to the lane's collection: it holds each owner it has found under its `project::OwnerKey` (the
+owner and the clip whose override it is) and finds a lane in a held owner without finding the owner again. It resolves
+an owner as the write path does (`bridge::owner_lane_at`: as `lane_at`, and an instrument or drum with no clip its held
+params) and lets go of every owner at once when what an owner resolves to may have moved: a set made or gone
+(`ParamCollection::anySetChanges`), a clip, output or drum list changed (`model::topology_generation`), a row's pitch or
+an output's active clip changed (`model::owner_generation`: a melodic row is keyed by its pitch, a MIDI or CV track's own
+params are its active clip's), another song, or an owner adopting its id (`mark_stale`). An owner that resolves to none
+is not held. It refuses the render, where every lookup answers none (host: `RS-ADDRESS-INDEX` counts any). The hooks by
+address are `shownValue`, `playingValue`, `playingOverride` and `postPlayed`, and
+`modulation::markLanesChanged(song, OwnerKey, space)`. Each has a `bridge::LaneTarget` overload for a lane its caller
+resolved just now, which goes by the lane's collection; on the host, off the render, it checks that the lane's address
+names the same collection through the index (`addressIndexSplits`). The collection overloads stay for code that holds
+the collection: the collections themselves, `param_reads`, `AutoParam`, the sample preview (which has no address), and
+the sites that run on the render (a note-on's MPE values, a launch's mono expression values, the song's automation mode,
+which a song swap at a launch event switches).
+
+Identity is by owner, not by manager pointer: the knobs' owner and the sound menu's (`View::knobOwner`,
+`gui::ui::soundMenuOwner`, read lock-free by the render through an `OwnerKeyCell`), the automation notice
+(`View::notifyParamAutomationOccurred(OwnerKey)`), a player's sources (`SoundSources::owner`, with the expression set
+beside them), and a bend range's clip or row. A sound's reactions find the params its owner binds it to afresh
+(`Sound::playedParams`). A player reads its manager's expression set beside its sets (the bend ranges), following one
+made or gone after its bind at the next walk (`followExpression`), its sets and values kept. Host builds check every
+block that each bound player's owner key names its owner as it is now (`RS-PLAYER-BINDINGS owners=`).
+
+Still manager-bound until P5-4a2c3b and P5-4a2c3c:
+
+- binding: `playBlock`'s walk, the held-set lookups, the owners' bind routines, `soundSourcesOf`;
+- ModelStacks: `processCurrentPos`, `reactToValueChange`'s stack, the UI handles (`SoundTarget`, the sound menu's
+  stack params);
+- structure reads and the interaction sites that hold only a collection or manager (the delay and stutter reactions,
+  projection, the staged repeat, the working copies' marks).
 
 ## The descriptor
 

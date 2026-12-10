@@ -1,0 +1,30 @@
+# RECORD held under the automation view's arranger context (CLIP from the arranger), the synth's status pad pressed
+# with it: the synth armed and the record-arming view open at once, its blink running, RECORD's release ending it, and
+# CLIP back to the arranger with nothing of it left, where a RECORD tap arms recording. On main the press arms the
+# synth but its status pad stays green, unblinking, while RECORD is held, then turns red and stays red from RECORD's
+# release on (the arming mode left set): CLIP no longer leaves the automation view (its LED blinking) and the RECORD
+# tap there lights no RECORD LED.
+# The song is the boot song (one synth track, on the arranger's top row). Inputs follow a01's timing (a press 120 ms,
+# inputs 250-300 ms apart, a snapshot 300 ms after its input); views that animate get 1000 ms.
+# card: content/bare.img
+100     button Session down
+220     button Session up
+1470    button Session down
+1590    button Session up
+2840    snapshot arranger
+3090    button Clip down
+3210    button Clip up
+4210    snapshot automation
+4510    button Record down
+4810    pad 16 7 down
+4930    pad 16 7 up
+5230    snapshot armed
+5830    snapshot armed_later
+6130    button Record up
+6430    snapshot record_released
+6730    button Clip down
+6850    button Clip up
+7850    snapshot back_in_arranger
+8150    button Record down
+8270    button Record up
+9270    snapshot record_again

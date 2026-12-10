@@ -34,7 +34,7 @@ ConsequenceParamChange::ConsequenceParamChange(deluge::project::ParamAddress add
     : address(address) {
 	type = Consequence::PARAM_CHANGE;
 
-	state.value = deluge::players::shownValue(*modelStack); // what plays: the player's, where one plays the lane
+	state.value = deluge::players::shownValue(*modelStack->song, address); // what plays: the player's, where one does
 	state.base = modelStack->doc()->current_value;
 
 	// Either steal the data...

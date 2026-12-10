@@ -121,6 +121,8 @@ add_library(deluge_ui_scenes STATIC
     # The instrument clip screen's minder buttons, for the keyboard and the clip scene. See `services/clip_controls.h`.
     services/clip_controls.cpp
     services/clip_launch.cpp
+    # The arrangement's play-cursor follow, one per shell. See `services/follow.h`.
+    services/follow.cpp
     # Who holds what for note editing: presses, auditions, the selected row and which surface owns note edits.
     services/note_edit_session.cpp
     services/track_ops.cpp
@@ -129,6 +131,12 @@ add_library(deluge_ui_scenes STATIC
     session/present.cpp
     session/grid_gestures.cpp
     session/learn.cpp
+    # The arranger, a root scene. See `ui/scenes/arranger/arranger_scene.h`.
+    arranger/arranger_scene.cpp
+    arranger/instance_gestures.cpp
+    arranger/time_gestures.cpp
+    arranger/track_gestures.cpp
+    arranger/present.cpp
     # The keyboard view's layouts. See `ui/scenes/keyboard/layout.h`.
     keyboard/keyboard_scene.cpp
     keyboard/columns/value_columns.cpp

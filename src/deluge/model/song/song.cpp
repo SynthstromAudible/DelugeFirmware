@@ -20,7 +20,7 @@
 #include "dsp/fixed/curves/param_curve.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/song_loader.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -95,6 +95,7 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
+#include "processing/players/address_index.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
@@ -1150,7 +1151,7 @@ void Song::writeToFile(Serializer& writer) {
 	}
 	writer.write("\"");
 
-	if (getRootUI() == &arrangerView) {
+	if (arrangerIs(getRootUI())) {
 		writer.writeAttribute("inArrangementView", 1);
 		goto weAreInArrangementEditorOrInClipInstance;
 	}
@@ -1326,6 +1327,7 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 	if (drum->docDrum_ != nullptr) {
 		return;
 	}
+	deluge::players::AddressIndex::instance().mark_stale(); // a drum with its id now: an address may name it
 	// Outside this song's own read, an id another drum's record already holds (a preset that carries drum ids) is not
 	// this drum's: it gets one of its own, so two drums never share a record. The song's read keeps its file's ids,
 	// except a second drum the file names with one id (a song saved while two drums shared a record).
@@ -1429,6 +1431,7 @@ void Song::adoptOutput(Output* output) {
 	if (output->docOutput_ != nullptr) {
 		return;
 	}
+	deluge::players::AddressIndex::instance().mark_stale(); // an output with its id now: an address may name it
 	// Outside this song's own read, an id another output's record already holds (a preset file that names one, which
 	// only a song's own outputs should) is not this output's: it gets one of its own, so two outputs never share a
 	// record. The song's read keeps its file's ids, except a second output the file names with one id (a song saved
@@ -3258,21 +3261,20 @@ void Song::setBPM(float tempoBPM, bool shouldLogAction) {
 	int32_t length = 0; // means record at live position
 
 	// if you're holding a pad in arranger view and external clock is not active
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW && !playbackHandler.isExternalClockActive()) [[unlikely]] {
+	const std::optional<int32_t> pressed = arrangerPressedPos();
+	if (pressed && !playbackHandler.isExternalClockActive()) [[unlikely]] {
 		// Edit the tempo BPM for a specific point on the timeline (e.g. by holding on
 		// a grid timeline pad while moving tempo encoder in arranger view).
 		//
 		// This fills in the tempo automation on the timeline with "tempoBPM" from
 		// "pos" until the next automation event.
-		uint32_t x_scroll = persistentView.xScroll[NAVIGATION_ARRANGEMENT];
-		int32_t x_zoom = persistentView.xZoom[NAVIGATION_ARRANGEMENT];
-		pos = arrangerView.getPosFromSquare(arrangerView.xPressed, x_scroll, x_zoom);
+		pos = *pressed;
 		if (const std::optional<deluge::bridge::LaneTarget> tempo = deluge::bridge::lane_at(*this, tempoAddress())) {
 			// The distance query takes an engine stack.
 			alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* tempoParam = deluge::bridge::stack_of(*tempo, modelStackMemory);
 			length = std::min<int32_t>(tempoParam->autoParam->getDistanceToNextNode(tempoParam, pos, false),
-			                           arrangerView.getMaxLength());
+			                           arrangerMaxLength());
 		}
 	}
 
@@ -4016,8 +4018,8 @@ void Song::markAllInstrumentsAsEdited() {
 	}
 }
 
-// used with the renameOutputUI class to check if you're trying to rename an output to the same
-// name as another output
+// The audio track named @p name, if any (letter case not counting): a rename to another audio track's name is
+// refused
 AudioOutput* Song::getAudioOutputFromName(std::string_view name) {
 	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
 		if (thisOutput->type == OutputType::AUDIO) {
@@ -4838,7 +4840,7 @@ void Song::setParamsInAutomationMode(bool newState) {
 
 		// Back up the unautomated values
 		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
-			live.unautomated_param_values[p] = deluge::players::shownValue(*unpatchedParams, p); // what plays
+			live.unautomated_param_values[p] = deluge::players::shownValue(*unpatchedParams, p);
 		}
 	}
 
@@ -4848,14 +4850,15 @@ void Song::setParamsInAutomationMode(bool newState) {
 		// Restore the unautomated values, where automation is present
 		for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
 			if (unpatchedParams->params[p].isAutomated(*unpatchedParams->docForParam(p))) {
-				// where the song's player plays it, as an interaction write reaches it
+				// where the song's player plays it, by the song's own set: this runs on the render too (a song swap
+				// into an arranger song at a launch event), which never reaches the address index
 				deluge::players::postPlayed(*unpatchedParams, p, deluge::players::PlayerCommand::Kind::TEMPORARY,
 				                            live.unautomated_param_values[p]);
 			}
 		}
 	}
 
-	view.notifyParamAutomationOccurred(&paramManager, true);
+	view.notifyParamAutomationOccurred(deluge::project::OwnerKey{deluge::project::OwnerId::song()}, true);
 }
 
 // returns true if the whole instrument should be replaced, and not just the instrument for the given clip
@@ -6249,7 +6252,7 @@ void Song::displayCurrentRootNoteAndScaleName() {
 	getCurrentRootNoteAndScaleName(popupMsg);
 	{
 		UI* currentUI = getCurrentUI();
-		bool isSessionView = (currentUI == &sessionView || currentUI == &arrangerView);
+		bool isSessionView = (currentUI == &sessionView || arrangerIs(currentUI));
 		// only display pop-up if we're using 7SEG or we're not currently in Song / Arranger View
 		if (isSessionView && !deluge::hid::display::OLED::isPermanentPopupPresent()) {
 			// The session's own screen shows it; under the arranger, drawn over the screen it borrows.

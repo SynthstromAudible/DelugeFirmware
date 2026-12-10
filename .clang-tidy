@@ -75,7 +75,7 @@ CheckOptions:
   - { key: readability-identifier-naming.ClassMemberCase,     value: lower_case }
   - { key: readability-identifier-naming.ClassMethodCase,     value: lower_case }
   - { key: readability-identifier-naming.EnumCase,            value: CamelCase  }
-  - { key: readability-identifier-naming.EnumConstantCase,    value: UPPER_CASE }
+  - { key: readability-identifier-naming.EnumConstantCase,    value: CamelCase  }
   - { key: readability-identifier-naming.PrivateMemberSuffix, value: _          }
   - { key: readability-identifier-naming.StructCase,          value: CamelCase  }
   - { key: readability-identifier-naming.FunctionCase,        value: lower_case }

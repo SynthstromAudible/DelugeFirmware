@@ -4,6 +4,7 @@
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
 
+#include <optional>
 #include <utility>
 
 namespace deluge::gui::shell_host {
@@ -40,6 +41,9 @@ public:
 	}
 	[[nodiscard]] int32_t count_in_visual() const override { return playbackHandler.count_in_visual(); }
 	[[nodiscard]] bool arrangement_mode() const override { return currentPlaybackMode == &arrangement; }
+	[[nodiscard]] std::optional<int32_t> arrangement_playback_start() const override {
+		return arrangement_mode() ? std::optional{arrangement.playbackStartedAtPos} : std::nullopt;
+	}
 };
 
 } // namespace

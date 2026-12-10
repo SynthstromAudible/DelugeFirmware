@@ -96,8 +96,9 @@ using deluge::ui::shell::ButtonId;
 
 /// @brief The root view and the transition both sides hand the host: which view is the root (`s` session, `a`
 ///        arranger, `i` instrument clip, `u` audio clip, `t` automation, `k` keyboard, `p` performance), the pad
-///        animation under way (legacy's transition modes, `-` for none), and the song's current clip by session index
-///        (`-1` for none or one outside the session).
+///        animation under way (legacy's transition modes, `-` for none; the arranger holding an instance handed over
+///        reads as legacy's arranger's hold mode, which the frozen frames carry here), and the song's current clip by
+///        session index (`-1` for none or one outside the session).
 inline std::string view_digest() {
 	const RootUI* root = getRootUI();
 	char r = '?';
@@ -123,12 +124,17 @@ inline std::string view_digest() {
 		r = 'p';
 	}
 	std::string anim = "-";
-	for (const uint32_t mode : {UI_MODE_INSTRUMENT_CLIP_EXPANDING, UI_MODE_INSTRUMENT_CLIP_COLLAPSING,
-	                            UI_MODE_AUDIO_CLIP_EXPANDING, UI_MODE_AUDIO_CLIP_COLLAPSING, UI_MODE_EXPLODE_ANIMATION,
-	                            UI_MODE_IMPLODE_ANIMATION, UI_MODE_HOLDING_ARRANGEMENT_ROW}) {
+	for (const uint32_t mode :
+	     {UI_MODE_INSTRUMENT_CLIP_EXPANDING, UI_MODE_INSTRUMENT_CLIP_COLLAPSING, UI_MODE_AUDIO_CLIP_EXPANDING,
+	      UI_MODE_AUDIO_CLIP_COLLAPSING, UI_MODE_EXPLODE_ANIMATION, UI_MODE_IMPLODE_ANIMATION}) {
 		if (isUIModeActive(mode)) {
 			anim = std::format("{}", mode);
 		}
+	}
+	// Legacy's arranger held an instance in a UI mode of its own, which the frozen frames record.
+	constexpr uint32_t kLegacyArrangerInstanceHold = 42;
+	if (root == &arrangerView && arrangerHoldingInstance()) {
+		anim = std::format("{}", kLegacyArrangerInstanceHold);
 	}
 	int32_t current = -1;
 	const auto& clips = currentSong->live.clips.session_clips;

@@ -13,11 +13,12 @@
 
 namespace deluge::ui::scenes::bind {
 
-/// @brief One of the song's tracks, as the host holds them: its id, its kind, and (MIDI and CV) its channel.
+/// @brief One of the song's tracks, as the host holds them: its id, its kind, and what tells it from the other tracks
+///        of its kind.
 struct TrackFact {
 	uint32_t output_id{0};                              ///< the track's output id
 	project::TrackKind kind{project::TrackKind::SYNTH}; ///< what kind of track it is
-	int32_t channel{0};                                 ///< MIDI and CV only: the channel it plays on
+	project::TrackKindDetail kind_detail{};             ///< a MIDI or CV track's channel, an audio track's mode
 	bool operator==(const TrackFact&) const = default;
 };
 

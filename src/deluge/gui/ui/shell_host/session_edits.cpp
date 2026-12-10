@@ -11,8 +11,9 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/preset_acquirer.h"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"
@@ -380,7 +381,10 @@ std::expected<Clip*, EditRefusal> convert_to_audio(Clip& clip) {
 	if (audio == nullptr) {
 		return out_of_ram();
 	}
-	currentSong->persistentView.arrangementYScroll--; // the best bet to keep the arranger's scroll looking still
+	// The new audio track went in at the head of the song's order: one row down keeps the arrangement looking still.
+	const auto& persistent = currentSong->persistentView;
+	shell_host::set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT],
+	                                       persistent.xZoom[NAVIGATION_ARRANGEMENT], persistent.arrangementYScroll - 1);
 	return audio;
 }
 
@@ -429,9 +433,10 @@ std::expected<ArrangementPlacement, EditRefusal> insert_into_arrangement(Clip& c
 	actionLogger.deleteAllLogs();
 	Output& output = *clip.output;
 	const int32_t row_scroll = currentSong->getOutputIndex(&output) - pressed_y;
-	currentSong->persistentView.arrangementYScroll = row_scroll;
+	shell_host::set_arrangement_navigation(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT],
+	                                       currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT], row_scroll);
 
-	const int32_t pressed_pos = arrangerView.getPosFromSquare(pressed_x);
+	const int32_t pressed_pos = arrangerColumnPos(pressed_x);
 	const int32_t length = clip.loopLength();
 	const int32_t zoom = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
 	int32_t start = pressed_pos;
@@ -452,14 +457,13 @@ std::expected<ArrangementPlacement, EditRefusal> insert_into_arrangement(Clip& c
 		return refuse_with_popup(EditRefusal::BreachesMaxLength,
 		                         l10n::String::STRING_FOR_CLIP_WOULD_BREACH_MAX_ARRANGEMENT_LENGTH);
 	}
-	// The instance goes in whole, the table republished before the render resumes.
-	edits::Context ctx{*currentSong, currentSong->project};
-	const std::optional<project::InstanceId> placed = edits::writes::insert(ctx, output, &clip, start, length);
+	// The instance goes in whole (the host shows an error); the insert files no undo step, the history wiped after it
+	const std::expected<project::InstanceId, EditRefusal> placed = shell_host::arrangement_edits().add_instance(
+	    {.track = project::TrackId{output.id().value_or(0)}, .pos = start}, project::ClipId{clip.id()}, length);
 	if (!placed) {
-		return out_of_ram();
+		return std::unexpected{placed.error()};
 	}
-	const std::optional<model::InstanceView> instance = model::instance_view(*currentSong, output, *placed);
-	arrangement.rowEdited(&output, start, start + length, nullptr, instance ? &*instance : nullptr);
+	actionLogger.deleteAllLogs();
 	return ArrangementPlacement{
 	    .output_id = output.id().value_or(0),
 	    .instance_id = static_cast<uint32_t>(*placed),
@@ -549,17 +553,18 @@ bool record_arrangement() {
 		return false;
 	}
 	Action* action = actionLogger.getNewAction(ActionType::ARRANGEMENT_RECORD, ActionAddition::NOT_ALLOWED);
-	arrangerView.xScrollWhenPlaybackStarted = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
+	deluge::ui::scenes::services::Follow& follow = gui::shared_arrangement_follow();
+	follow.playback_started(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]);
 	// Cleared before playback is set up or the new instances are placed.
-	currentSong->clearArrangementBeyondPos(arrangerView.xScrollWhenPlaybackStarted, action);
-	if (const Error error = currentSong->placeFirstInstancesOfActiveClips(arrangerView.xScrollWhenPlaybackStarted);
+	currentSong->clearArrangementBeyondPos(follow.start_scroll(), action);
+	if (const Error error = currentSong->placeFirstInstancesOfActiveClips(follow.start_scroll());
 	    error != Error::NONE) {
 		display->displayError(error);
 		return false;
 	}
 	playbackHandler.recording = RecordingMode::ARRANGEMENT;
 	playbackHandler.setupPlaybackUsingInternalClock();
-	arrangement.playbackStartedAtPos = arrangerView.xScrollWhenPlaybackStarted; // after playback is set up
+	arrangement.playbackStartedAtPos = follow.start_scroll(); // after playback is set up
 	indicator_leds::blinkLed(IndicatorLED::RECORD, 255, 1);
 	indicator_leds::blinkLed(IndicatorLED::SESSION_VIEW, 255, 1);
 	return true;
@@ -786,6 +791,11 @@ std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t secti
 
 namespace deluge::gui::shell_host {
 
+void toggle_affect_entire() {
+	currentSong->persistentView.affectEntire = !currentSong->persistentView.affectEntire;
+	view.setActiveModControllableTimelineCounter(currentSong);
+}
+
 namespace {
 
 namespace sm = session_model;
@@ -969,10 +979,7 @@ public:
 
 	void transpose(int8_t offset) override { currentSong->commandTranspose(offset); }
 
-	void toggle_affect_entire() override {
-		currentSong->persistentView.affectEntire = !currentSong->persistentView.affectEntire;
-		view.setActiveModControllableTimelineCounter(currentSong);
-	}
+	void toggle_affect_entire() override { shell_host::toggle_affect_entire(); }
 
 	bool end_arrangement_record() override { return sm::end_arrangement_record(); }
 

@@ -12,20 +12,17 @@
 #include <cstdint>
 
 class InstrumentClip;
+class NoteRow;
 class ParamManager;
 
 namespace deluge::edits {
 
 /// @brief Set bend range @p which (BEND_RANGE_MAIN or BEND_RANGE_FINGER_LEVEL) of the expression set in @p params.
 /// @param clip      The clip whose manager, or one of whose rows' managers, @p params is; null for none.
+/// @param row       The row of @p clip whose manager @p params is; null when @p params is the clip's own.
 /// @param params    The param manager holding the expression set.
 /// @param which     Which range.
 /// @param semitones The new range.
-void bendRangeFor(::InstrumentClip* clip, ::ParamManager& params, int32_t which, int32_t semitones);
-
-/// @copydoc bendRangeFor(::InstrumentClip*, ::ParamManager&, int32_t, int32_t)
-inline void bendRangeFor(::InstrumentClip& clip, ::ParamManager& params, int32_t which, int32_t semitones) {
-	bendRangeFor(&clip, params, which, semitones);
-}
+void bendRangeFor(::InstrumentClip* clip, ::NoteRow* row, ::ParamManager& params, int32_t which, int32_t semitones);
 
 } // namespace deluge::edits

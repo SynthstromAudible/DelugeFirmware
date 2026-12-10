@@ -37,4 +37,21 @@ inline void note_topology_change() noexcept {
 	return detail::topology_generation.load(std::memory_order_acquire);
 }
 
+namespace detail {
+/// How many owner moves were noted: see note_owner_move.
+inline std::atomic<uint32_t> owner_generation{0};
+} // namespace detail
+
+/// @brief [task] [audio] Notes a change to what an owner key resolves to that changes no list: a note row's pitch (a
+///        melodic row is keyed by it), an output's active clip (a MIDI or CV track's own params are its active clip's).
+///        Safe from either tier; players::AddressIndex lets go of what it holds at the next lookup.
+inline void note_owner_move() noexcept {
+	detail::owner_generation.fetch_add(1, std::memory_order_acq_rel);
+}
+
+/// @brief [task] [audio] The generation of noted owner moves so far.
+[[nodiscard]] inline uint32_t owner_generation() noexcept {
+	return detail::owner_generation.load(std::memory_order_acquire);
+}
+
 } // namespace deluge::model

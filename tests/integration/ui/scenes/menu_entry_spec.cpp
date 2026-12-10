@@ -2020,7 +2020,11 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		setRootUILowLevel(&instrumentClipView);
 		expect(entry::openMenu(kit.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
 		expect(std::get<Sound*>(entry::sound_menu_owner())).to_equal(static_cast<Sound*>(drum));
-		expect(entry::soundMenuParamManager()).to_equal(&row->paramManager);
+		expect(entry::soundMenuStackParams()).to_equal(&row->paramManager);
+		const std::optional<deluge::project::OwnerKey> owner = entry::soundMenuOwner();
+		expect(owner.has_value()).to_be_true();
+		expect(owner.value_or(deluge::project::OwnerKey{}).owner.id).to_equal(*drum->id());
+		expect(owner.value_or(deluge::project::OwnerKey{}).clip_id).to_equal(std::optional<uint32_t>{kit.clip->id()});
 		closeGuest();
 	});
 
@@ -2085,7 +2089,8 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		const deluge::ui::controls::KnobFocus savedFocus = view.knobFocus();
 		view.releaseActiveModControllable();
 		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
-		view.notifyParamAutomationOccurred(&row->paramManager);
+		view.notifyParamAutomationOccurred(deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum->id()),
+		                                                             .clip_id = kit.clip->id()});
 		// The render only records the change; the UI routine arms the timer (main #5362)
 		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_false();
 		view.handleParamAutomationNotice();
@@ -2106,7 +2111,8 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		const deluge::ui::controls::KnobFocus savedFocus = view.knobFocus();
 		view.releaseActiveModControllable();
 		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
-		view.notifyParamAutomationOccurred(&row->paramManager);
+		view.notifyParamAutomationOccurred(deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum->id()),
+		                                                             .clip_id = kit.clip->id()});
 		closeGuest();
 		view.handleParamAutomationNotice();
 		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_false();
@@ -2129,7 +2135,8 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		dirty.raise(deluge::base::notify::Dirty::SongSwapped);
 		deluge::ui::scenes::menu_scene().on_model_changed(dirty);
 		expect(deluge::model::is_none(entry::sound_menu_owner())).to_be_true();
-		expect(entry::soundMenuParamManager()).to_be_null();
+		expect(entry::soundMenuStackParams()).to_be_null();
+		expect(entry::soundMenuOwner().has_value()).to_be_false();
 		closeGuest();
 	});
 
@@ -2144,7 +2151,8 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 
 		entry::forgetMenuContext();
 		expect(deluge::model::is_none(entry::sound_menu_owner())).to_be_true();
-		expect(entry::soundMenuParamManager()).to_be_null();
+		expect(entry::soundMenuStackParams()).to_be_null();
+		expect(entry::soundMenuOwner().has_value()).to_be_false();
 		closeGuest();
 	});
 
@@ -2161,7 +2169,8 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 
 		deluge::ui::scenes::menu_scene().open(nodes::root_song, menu::MenuContext{});
 		expect(deluge::model::is_none(entry::sound_menu_owner())).to_be_true();
-		expect(entry::soundMenuParamManager()).to_be_null();
+		expect(entry::soundMenuStackParams()).to_be_null();
+		expect(entry::soundMenuOwner().has_value()).to_be_false();
 		closeGuest();
 	});
 });

@@ -4,8 +4,8 @@
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/preset_load_queries.h"
 #include "gui/ui/shell_host/session_model.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
@@ -95,7 +95,7 @@ bool PresetAcquirer::begin(const deluge::storage::PresetRequest& request, deluge
 		         .dirPath = getInstrumentFolder(OutputType::SYNTH)};
 		return true;
 	case PresetConsumer::ArrangerNewInstrument:
-		// ArrangerView::createNewInstrument(): the first synth preset nobody in the song uses.
+		// shell_host::create_track(): the first synth preset nobody in the song uses.
 		*walk = {.walk = AcquireWalk::Unlaunched,
 		         .outputType = OutputType::SYNTH,
 		         .availability = Availability::INSTRUMENT_UNUSED,
@@ -164,14 +164,13 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 		break;
 	}
 	case PresetConsumer::ArrangerNewInstrument:
-		arrangerView.completeNewInstrument(request.track_place, request.yPressed, request.yPressedRaw, request.renderUi,
-		                                   acquired);
+		deluge::gui::shell_host::complete_new_track(request, acquired);
 		break;
 	case PresetConsumer::ArrangerChangeType:
-		arrangerView.completeChangeOutputType(request.outputType, request.oldInstrument, request.yPressed, &acquired);
+		deluge::gui::shell_host::complete_track_type(request, acquired);
 		break;
 	case PresetConsumer::ArrangerNavigate:
-		arrangerView.completeNavigateThroughPresets(request.offset, request.oldInstrument, request.yPressed, &acquired);
+		deluge::gui::shell_host::complete_track_preset(request, acquired);
 		break;
 	case PresetConsumer::ViewChangeType:
 	case PresetConsumer::ViewChangeTypeMinder:

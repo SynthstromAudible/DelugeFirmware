@@ -23,7 +23,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <utility>
 
 /// @file
@@ -56,31 +55,6 @@ constexpr uint32_t usb_word(uint8_t status_type, uint8_t channel, uint8_t data1,
 	const uint8_t first_byte = (channel & 15) | (status_type << 4);
 	const uint8_t cin = first_byte == 0xF2 ? 0x03 : status_type;
 	return (uint32_t{data2} << 24) | (uint32_t{data1} << 16) | (uint32_t{first_byte} << 8) | cin;
-}
-
-/// @brief The old `decode_event`, giving `{cable, status_type, channel, data1, data2}`.
-/// @param packet A USB-MIDI event packet.
-/// @return The decoded fields, or none where the old decoder gave none.
-constexpr std::optional<std::array<uint8_t, 5>> decode(deluge::midi::UsbEventPacket packet) {
-	const uint8_t cin = packet.header & 0x0F;
-	const uint8_t cable = packet.header >> 4;
-	uint8_t status_type = cin;
-	if (cin < 0x8) {
-		if (cin == 0x2 || cin == 0x3) {
-			status_type = 0x0F;
-		}
-		else if (cin == 0x5 && packet.status >= 0xF8) {
-			return std::array<uint8_t, 5>{cable, 0x0F, static_cast<uint8_t>(packet.status & 0x0F), 0, 0};
-		}
-		else {
-			return std::nullopt;
-		}
-	}
-	if ((packet.data1 & 0x80) != 0 || (packet.data2 & 0x80) != 0) {
-		return std::nullopt;
-	}
-	return std::array<uint8_t, 5>{cable, status_type, static_cast<uint8_t>(packet.status & 0x0F), packet.data1,
-	                              packet.data2};
 }
 
 /// @brief A message's old four fields: the status nibble, the channel (the function for system kinds) and the data.

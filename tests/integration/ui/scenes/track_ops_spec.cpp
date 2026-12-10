@@ -15,6 +15,7 @@
 #include "cppspec.hpp"
 
 #include <expected>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -42,6 +43,8 @@ int refusal_of(const std::expected<void, EditRefusal>& r) {
 /// @brief Records every call as a line; the track-addressed members answer as the host does when nothing refuses.
 struct RecordingTracks final : bind::TrackEdits {
 	std::vector<std::string> calls;
+	/// What change_track_type answers, as the host refuses: none changes the type.
+	std::optional<EditRefusal> track_type_refusal;
 	std::expected<void, EditRefusal> change_type(ClipAddress c, TrackKind k) override {
 		calls.push_back("type " + std::to_string(c.clip_id) + " " + std::to_string(static_cast<int>(k)));
 		return {};
@@ -61,6 +64,9 @@ struct RecordingTracks final : bind::TrackEdits {
 	}
 	std::expected<void, EditRefusal> change_track_type(TrackId t, TrackKind k) override {
 		calls.push_back("track type " + id(t) + " " + std::to_string(static_cast<int>(k)));
+		if (track_type_refusal) {
+			return std::unexpected{*track_type_refusal};
+		}
 		return {};
 	}
 	void open_track_preset_browser(TrackId t, TrackKind k) override {
@@ -85,6 +91,15 @@ struct RecordingTracks final : bind::TrackEdits {
 private:
 	static std::string id(TrackId t) { return std::to_string(std::to_underlying(t)); }
 };
+
+/// @brief A TrackOps over @p tracks alone.
+TrackOps ops_over(RecordingTracks& tracks) {
+	static bind::Ports ports{};
+	ports.track_edits = &tracks;
+	TrackOps ops;
+	ops.set_ports(&ports);
+	return ops;
+}
 
 } // namespace
 
@@ -138,6 +153,44 @@ describe track_ops("scenes/session the host's TrackEdits and TrackOps", $ {
 		ops.colour_turn(9, 2, false);
 		expect(recording.calls)
 		    .to_equal(std::vector<std::string>{"type 4 1", "browser 4 1", "type 4 2", "preset 4 -1", "colour 9 2"});
+	});
+
+	it("passes back a held track's KIT refusal", _ {
+		RecordingTracks recording;
+		TrackOps ops = ops_over(recording);
+		recording.track_type_refusal = EditRefusal::NotEmpty;
+		const std::optional<EditRefusal> refused = ops.type_button(TrackId{7}, TrackKind::KIT, false);
+		expect(static_cast<int>(refused.value_or(EditRefusal::Pending))).to_equal(static_cast<int>(EditRefusal::NotEmpty));
+		expect(recording.calls).to_equal(std::vector<std::string>{"track type 7 1"});
+	});
+
+	it("counts a held track's type still acquiring its preset as no refusal", _ {
+		RecordingTracks recording;
+		TrackOps ops = ops_over(recording);
+		recording.track_type_refusal = EditRefusal::Pending;
+		expect(ops.type_button(TrackId{7}, TrackKind::SYNTH, false).has_value()).to_equal(false);
+		expect(recording.calls).to_equal(std::vector<std::string>{"track type 7 0"});
+	});
+
+	it("opens the preset browser on a held track for LOAD with SYNTH", _ {
+		RecordingTracks recording;
+		TrackOps ops = ops_over(recording);
+		expect(ops.type_button(TrackId{7}, TrackKind::SYNTH, true).has_value()).to_equal(false);
+		expect(recording.calls).to_equal(std::vector<std::string>{"track browser 7 0"});
+	});
+
+	it("changes a held track's type for LOAD with MIDI", _ {
+		RecordingTracks recording;
+		TrackOps ops = ops_over(recording);
+		expect(ops.type_button(TrackId{7}, TrackKind::MIDI_OUT, true).has_value()).to_equal(false);
+		expect(recording.calls).to_equal(std::vector<std::string>{"track type 7 2"});
+	});
+
+	it("steps a held track's preset for a SELECT turn", _ {
+		RecordingTracks recording;
+		TrackOps ops = ops_over(recording);
+		expect(ops.select_turn(TrackId{7}, -1)).to_equal(true);
+		expect(recording.calls).to_equal(std::vector<std::string>{"track preset 7 -1"});
 	});
 
 	it("records the track-addressed members through the port, as a lane's spec reads them", _ {

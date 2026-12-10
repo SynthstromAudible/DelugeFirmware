@@ -104,6 +104,16 @@ the transitions into each clip kind and back in both layouts, and the session's 
 is a pad held 600 ms: a tap enters the clip it made. KEYBOARD and the view buttons are pressed for 20 ms, as `p30-*`
 press them: a longer press on KEYBOARD peeks.
 
+`a02-arranger-*` cover the arranger, recorded on `main`: instances (create, the clip a new one takes, resize, head
+delete, body entry, white clones, SELECT's clip cycle, drags into negative time and onto an invalid position, SESSION
+with an instance held in both layouts), time (insert, delete, zoom, scroll, clear and undo), tracks (audition, a new
+track, type changes, presets, the preset browser, the audio convert, delete, rename, moves), the status pads (mute,
+solo, the arming view, stem export), MIDI learn, the follow mode, the transitions out and back, and the screens.
+No card holds an arrangement, so each script builds the same song from the boot song first (its header describes
+it). The scripts are hand-maintained: the song-building prefix (up to the `arranged` snapshot) is the same lines in all
+eight, so a change to it is made in every one, and the later steps' times move with it. A tap on an instance's head deletes it, so entries tap its body; an instance made empty takes an
+arrangement-only clip when its press is released.
+
 `sm26-follow-channel` covers a MIDI follow channel's own screen: the differentiation line, the device and the channel,
 turned through CHANNEL 1, UNASSIGNED and both MPE zones, and the device a learned note names.
 
