@@ -32,6 +32,43 @@ TEST(InstrumentInputTests, ASynthPassesALearnedCCToItsSound) {
 	LONGS_EQUAL(0, world.ofSynth(params::LOCAL_LPF_FREQ));
 }
 
+// The patch cable strength menu creates a route with the polarity it shows. Turned down to zero, the route is
+// deleted; turned up again, it's created again with the polarity the menu shows, not its source's default.
+TEST(InstrumentInputTests, APatchCableRecreatedFromItsMenuHasThePolarityItShows) {
+	namespace menu_item = deluge::gui::menu_item;
+	Instruments world;
+	// The sound editor on the synth's clip, from the instrument clip view.
+	setRootUILowLevel(&instrumentClipView);
+	world.song->setCurrentClip(world.synth_clip);
+	soundEditor.currentSound = world.synth;
+	soundEditor.currentModControllable = world.synth;
+	soundEditor.currentParamManager = &world.synth_clip->paramManager;
+	soundEditor.patchingParamSelected = params::LOCAL_PITCH_ADJUST;
+	menu_item::source_selection::regularMenu.s = PatchSource::LFO_GLOBAL_1;
+	auto& menu = menu_item::patch_cable_strength::regularMenu;
+	const Polarity shown =
+	    FlashStorage::defaultPatchCablePolarity == Polarity::BIPOLAR ? Polarity::UNIPOLAR : Polarity::BIPOLAR;
+	menu.beginSession(nullptr);
+	menu.buttonAction(shown == Polarity::BIPOLAR ? deluge::hid::button::MIDI : deluge::hid::button::CV, true, false);
+	PatchCableSet* cables = world.synth_clip->paramManager.getPatchCableSet();
+	auto polarity = [&] {
+		uint32_t c = cables->getPatchCableIndex(PatchSource::LFO_GLOBAL_1, menu.getDestinationDescriptor());
+		CHECK(c != kNoSelection);
+		return cables->patchCables[c].polarity;
+	};
+	for (int32_t value : {2500, 0, 2500}) {
+		menu.setValue(value);
+		menu.writeCurrentValue();
+	}
+	CHECK(polarity() == shown);
+	menu.endSession();
+	soundEditor.currentSound = nullptr;
+	soundEditor.currentModControllable = nullptr;
+	soundEditor.currentParamManager = nullptr;
+	world.song->setCurrentClip(nullptr);
+	showNoUI();
+}
+
 // A kit offers a CC to its own knobs, then to each of its clip's rows' sound drums
 // (Kit::offerReceivedCCToLearnedParams()). One CC learned to both turns both.
 TEST(InstrumentInputTests, AKitPassesALearnedCCToItsOwnKnobsAndItsDrums) {
@@ -83,6 +120,19 @@ TEST(InstrumentInputTests, EveryInstrumentPassesLearnedPitchBendOn) {
 	for (int32_t pan : pans()) {
 		LONGS_EQUAL(Instruments::bent(0, 32), pan);
 	}
+}
+
+// Pitch bend learned to a kit drum's parameter sets it in the drum's row, as a CC learned to it does. The kit names
+// the row to its drum; without it the drum's parameter was looked up among the kit's own, which has none of them
+// (firmware error E411).
+TEST(InstrumentInputTests, AKitPassesLearnedPitchBendToADrumsRow) {
+	Instruments world;
+	world.learn(*world.drum, kBend, params::LOCAL_PAN);
+	world.bend(0, 96);
+	LONGS_EQUAL(Instruments::bent(0, 96), world.ofDrum(params::LOCAL_PAN));
+	LONGS_EQUAL(0, world.ofKit(params::UNPATCHED_PAN));
+	world.bend(0, 32);
+	LONGS_EQUAL(Instruments::bent(0, 32), world.ofDrum(params::LOCAL_PAN));
 }
 
 // MIDI Follow sends a CC to the parameter mapped to it in the clip the UI is in, through that clip's instrument

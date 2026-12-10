@@ -16,9 +16,11 @@ value tests are for.
 | Test | Shows |
 | --- | --- |
 | `ASynthPassesALearnedCCToItsSound` | A synth's learned knob is turned through `SoundInstrument` |
+| `APatchCableRecreatedFromItsMenuHasThePolarityItShows` | The patch cable strength menu recreates a route it turned down to zero with the polarity it shows |
 | `AKitPassesALearnedCCToItsOwnKnobsAndItsDrums` | A kit offers a CC to its own knobs and to each row's drum |
 | `AnAudioOutputPassesALearnedCCToItsKnobs` | An audio output's learned knob is turned |
 | `EveryInstrumentPassesLearnedPitchBendOn` | Learned pitch bend reaches a synth, a kit and an audio output |
+| `AKitPassesLearnedPitchBendToADrumsRow` | Learned pitch bend sets a drum's parameter in its row |
 | `MidiFollowTurnsTheCurrentClipsParameter` | MIDI Follow reaches a synth, a kit's drum, a kit with affect-entire, and an audio output |
 | `EachMidiFollowTrackChannelTurnsOneOutput` | Each Track channel turns one output, no two the same |
 

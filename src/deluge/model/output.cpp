@@ -374,7 +374,7 @@ bool Output::readTagFromFile(Deserializer& reader, char const* tagName) {
 
 		{
 			char const* firstChars = reader.readNextCharsOfTagOrAttributeValue(2);
-			if (!firstChars || *(uint16_t*)firstChars != charsToIntegerConstant('0', 'x')) {
+			if (firstChars == nullptr || !startsHex(firstChars)) {
 				goto getOut;
 			}
 		}

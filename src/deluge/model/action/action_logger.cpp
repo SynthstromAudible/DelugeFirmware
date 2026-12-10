@@ -50,6 +50,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "util/functions.h"
+#include <memory>
 #include <new>
 #include <string.h>
 
@@ -160,6 +161,9 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 			delugeDealloc(actionMemory);
 			return nullptr;
 		}
+
+		// The states start their lifetime here, zeroed: grabFromClip() only fills in an instrument clip's.
+		std::uninitialized_value_construct_n(clipStates, numClips);
 
 		newAction = new (actionMemory) Action(newActionType);
 		newAction->clipStates = clipStates;

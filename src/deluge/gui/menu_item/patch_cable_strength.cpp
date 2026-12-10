@@ -220,7 +220,14 @@ ModelStackWithAutoParam* PatchCableStrength::getModelStack(void* memory, bool al
 	    modelStack->addParamCollectionSummary(paramSetSummary);
 	ModelStackWithParamId* ModelStackWithParamId = modelStackWithParamCollection->addParamId(getLearningThing().data);
 	ModelStackWithAutoParam* modelStackMaybeWithAutoParam =
-	    paramSetSummary->paramCollection->getAutoParamFromId(ModelStackWithParamId, allowCreation);
+	    paramSetSummary->paramCollection->getAutoParamFromId(ModelStackWithParamId, false);
+	if (allowCreation && modelStackMaybeWithAutoParam->autoParam == nullptr) {
+		// Turning the route down to zero deletes it, so it may have gone since the menu opened. One created here then
+		// takes the polarity the menu shows, not its source's default.
+		patch_cable_exists_ = false;
+		modelStackMaybeWithAutoParam =
+		    paramSetSummary->paramCollection->getAutoParamFromId(ModelStackWithParamId, true);
+	}
 
 	if (allowCreation && modelStackMaybeWithAutoParam->autoParam && !patch_cable_exists_ && !isInHorizontalMenu()) {
 		// If we created a patch cable then set the polarity to match the menus

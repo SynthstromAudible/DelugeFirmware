@@ -1483,7 +1483,7 @@ Error Song::readFromFile(Deserializer& reader) {
 		return Error::FILE_CORRUPTED;
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
 		// D_PRINTLN(tagName); delayMS(30);
-		switch (*(uint32_t*)tagName) {
+		switch (firstFourChars(tagName)) {
 
 		// "reve" -> reverb
 		case 0x65766572:
@@ -1567,7 +1567,7 @@ Error Song::readFromFile(Deserializer& reader) {
 
 		case charsToIntegerConstant('x', 'S', 'c', 'r'):
 
-			switch (*(((uint32_t*)tagName) + 1)) {
+			switch (firstFourChars(tagName + 4)) {
 
 			// "oll\x00" ->xScroll
 			case 0x006c6c6f:
@@ -1627,7 +1627,7 @@ Error Song::readFromFile(Deserializer& reader) {
 		// "yScr..."
 		case 0x72635379:
 
-			switch (*(((uint32_t*)tagName) + 1)) {
+			switch (firstFourChars(tagName + 4)) {
 
 			// "ollS" -> yScrollSongView"
 			case 0x536c6c6f:
