@@ -2670,6 +2670,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_deluge_jlink"]
 
 [[harness]]
+name = "probe-load"
+template = "unittest"
+path = "tools"
+gates = "a probe load holds the loader before it writes, stages SRAM through the mirror and launches last"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_probe_load"]
+
+[[harness]]
 name = "ui-parity"
 path = "."
 level = "integration"
