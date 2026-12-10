@@ -75,9 +75,8 @@ public:
 		}
 		// A new row is as long as the clip: a place beyond that is refused before any row is made
 		const std::optional<deluge::bridge::RowTarget> existing = row_for_edit(row, /*create=*/false);
-		const int32_t row_length = existing.has_value() && existing->row->loopLengthIfIndependent() != 0
-		                               ? existing->row->loopLengthIfIndependent()
-		                               : clip->loopLength();
+		const int32_t row_length =
+		    existing.has_value() ? deluge::bridge::loop_length_of(*existing) : clip->loopLength();
 		if (pos >= static_cast<uint32_t>(row_length)) {
 			return std::nullopt;
 		}
@@ -387,8 +386,7 @@ private:
 			if (row == nullptr || row->notes.empty()) {
 				return false;
 			}
-			const int32_t loop_length =
-			    row->loopLengthIfIndependent() != 0 ? row->loopLengthIfIndependent() : clip.loopLength();
+			const int32_t loop_length = deluge::bridge::loop_length_of(clip, *row);
 			const int32_t right = row->notes.firstAtOrAfter(pos + 1);
 			const bool wrapping = right == 0;
 			const Note& note = wrapping ? *row->notes.tryGetLast() : row->notes[right - 1];

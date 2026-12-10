@@ -85,12 +85,6 @@ std::optional<bridge::RowTarget> row_of(const project::NoteRowAddress& row) {
 	return currentSong != nullptr ? bridge::row_target(*currentSong, row) : std::nullopt;
 }
 
-/// @brief @p row's loop length: its own where it loops on its own, else its clip's.
-int32_t loop_length(const bridge::RowTarget& row) {
-	const int32_t own = row.row->loopLengthIfIndependent();
-	return own != 0 ? own : row.clip->loopLength();
-}
-
 /// @brief @p entries applied as one `SetNoteVelocities` in the hold's open `NOTE_EDIT` step.
 bool apply_velocities(const project::NoteRowAddress& row, std::vector<edits::SetNoteVelocities::Entry>&& entries) {
 	if (entries.empty() || currentSong == nullptr) {
@@ -146,7 +140,7 @@ void for_each_row_reaching(::InstrumentClip& clip, uint32_t pos, Each&& each) {
 		}
 		const std::optional<project::NoteRowAddress> address = bridge::address_of(clip, row);
 		const std::optional<bridge::RowTarget> target = address ? row_of(*address) : std::nullopt;
-		if (target && static_cast<int64_t>(pos) < loop_length(*target)) {
+		if (target && static_cast<int64_t>(pos) < bridge::loop_length_of(*target)) {
 			each(row, *address);
 		}
 	}
@@ -159,7 +153,7 @@ public:
 		const auto* named = std::get_if<project::NoteRowAddress>(&address);
 		const std::optional<bridge::RowTarget> target = named != nullptr ? row_of(*named) : std::nullopt;
 		::InstrumentClip* clip = instrument_clip(std::visit([](const auto& r) { return r.clip; }, address));
-		const int32_t length = target ? loop_length(*target) : clip != nullptr ? clip->loopLength() : 0;
+		const int32_t length = target ? bridge::loop_length_of(*target) : clip != nullptr ? clip->loopLength() : 0;
 		for (int32_t x = 0; x < kDisplayWidth; ++x) {
 			const int32_t start = instrumentClipView.getPosFromSquare(x);
 			out.past_end[x] = start >= length || !instrumentClipView.isSquareDefined(x);
@@ -280,7 +274,7 @@ public:
 				continue;
 			}
 			SquareInfo info[kDisplayWidth];
-			row.getRowSquareInfo(loop_length(*target), info);
+			row.getRowSquareInfo(bridge::loop_length_of(*target), info);
 			// The clip view's colour for the row: a kit's by its index, a melodic row's by its pitch.
 			const int32_t hue_index = (kit ? i : row.y()) + clip->colourOffset() + row.getColourOffset(clip);
 			for (int32_t x = 0; x < kDisplayWidth; ++x) {

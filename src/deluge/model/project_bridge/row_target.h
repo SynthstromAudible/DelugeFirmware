@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <optional>
 
+class Clip;
 class InstrumentClip;
 class NoteRow;
 class Song;
@@ -41,5 +42,11 @@ struct RowTarget {
 /// @brief [interaction] The row @p address names.
 /// @return The row, or nullopt when its clip or row is gone.
 [[nodiscard]] std::optional<RowTarget> row_target(::Song& song, project::NoteRowAddress address);
+
+/// @brief The loop length @p row of @p clip plays: its own where it loops on its own, else the clip's.
+[[nodiscard]] int32_t loop_length_of(const ::Clip& clip, const ::NoteRow& row);
+
+/// @brief The loop length @p target's row plays (loop_length_of(const Clip&, const NoteRow&)).
+[[nodiscard]] int32_t loop_length_of(const RowTarget& target);
 
 } // namespace deluge::bridge

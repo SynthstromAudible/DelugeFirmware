@@ -28,7 +28,6 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/lane_owner.h"
-#include "model/model_stack.h"
 #include "model/output.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
