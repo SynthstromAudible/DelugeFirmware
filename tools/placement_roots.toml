@@ -82,6 +82,11 @@ reason = "MIDI learn's knob-hit query (any, of, the destructors), asked while ha
 
 [[known]]
 rule = "vtable"
+function = '^(Serializer|XMLSerializer|JsonSerializer|Clip|AudioClip|InstrumentClip)$'
+reason = "their entries taking a deluge::serialization tree (writeValue, the clips' tree readers) run with the library from SDRAM, at file load and save on the task tier"
+
+[[known]]
+rule = "vtable"
 function = '^deluge::storage::AsyncSampleLoad$'
 reason = "only its destructor is in SDRAM; the load object is released off the audio tier"
 

@@ -50,6 +50,9 @@ SECTIONS {
         __placement_arp_bss_start = .;
         *(.bss.*6deluge3arp*)
         __placement_arp_bss_end = .;
+        __placement_serialization_bss_start = .;
+        *(.bss.*6deluge13serialization*)
+        __placement_serialization_bss_end = .;
         __placement_ui_bss_start = .;
         *(.bss.*6deluge2ui*)
         __placement_ui_bss_end = .;
@@ -94,6 +97,10 @@ SECTIONS {
         __placement_arp_text_start = .;
         *(.text.*6deluge3arp*)
         __placement_arp_text_end = .;
+        /* deluge::serialization: the document tree and its XML and JSON readers and writers, on the task tier at file load and save */
+        __placement_serialization_text_start = .;
+        *(.text.*6deluge13serialization*)
+        __placement_serialization_text_end = .;
         /* deluge::ui: the UI tier, at menu and input rate; it reaches the audio tier only through base/notify queues */
         __placement_ui_text_start = .;
         *(.text.*6deluge2ui*)
@@ -112,6 +119,9 @@ SECTIONS {
         __placement_arp_data_start = .;
         *(.rodata.*6deluge3arp* .data.*6deluge3arp*)
         __placement_arp_data_end = .;
+        __placement_serialization_data_start = .;
+        *(.rodata.*6deluge13serialization* .data.*6deluge13serialization*)
+        __placement_serialization_data_end = .;
         __placement_ui_data_start = .;
         *(.rodata.*6deluge2ui* .data.*6deluge2ui*)
         __placement_ui_data_end = .;
@@ -202,6 +212,8 @@ SECTIONS {
     /* BEGIN placement asserts */
     ASSERT(__placement_arp_data_end - __placement_arp_data_start > 512,
            "sdram_sections.x: deluge::arp's data fell back to SRAM (scripts/layers.toml [[placement]])")
+    ASSERT(__placement_serialization_text_end - __placement_serialization_text_start > 8192,
+           "sdram_sections.x: deluge::serialization's code fell back to SRAM (scripts/layers.toml [[placement]])")
     ASSERT(__placement_ui_text_end - __placement_ui_text_start > 153600,
            "sdram_sections.x: deluge::ui's code fell back to SRAM (scripts/layers.toml [[placement]])")
     ASSERT(__placement_ui_data_end - __placement_ui_data_start > 65536,

@@ -40,6 +40,9 @@
 #include "util/try.h"
 #include <string.h>
 
+// The writers run at file save and SysEx reply, on the task tier, so their methods run from SDRAM (PLACE_SDRAM_TEXT):
+// on-chip SRAM is kept for the audio tier.
+
 /*******************************************************************************
 
     XMLSerializer
@@ -55,7 +58,7 @@ void Serializer::writeValue(const deluge::serialization::Value& /*members*/) {
 	FREEZE_WITH_ERROR("SV01");
 }
 
-void XMLSerializer::writeValue(const deluge::serialization::Value& members) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeValue(const deluge::serialization::Value& members) {
 	bool sawChild = false;
 	for (const auto& [name, value] : members.entries()) {
 		if (value.isScalar()) {
@@ -71,7 +74,7 @@ void XMLSerializer::writeValue(const deluge::serialization::Value& members) {
 	}
 }
 
-void XMLSerializer::writeElement(char const* name, const deluge::serialization::Value& value) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeElement(char const* name, const deluge::serialization::Value& value) {
 	if (value.isArray()) {
 		writeArrayStart(name);
 		for (const auto& item : value.items()) {
@@ -113,23 +116,23 @@ XMLSerializer::XMLSerializer() {
 	reset();
 }
 
-void XMLSerializer::reset() {
+PLACE_SDRAM_TEXT void XMLSerializer::reset() {
 	resetWriter();
 	// FileWriter's counter is separate from this serializer's private counter.
 	indentAmount = 0;
 }
 
-void XMLSerializer::write(char const* output) {
+PLACE_SDRAM_TEXT void XMLSerializer::write(char const* output) {
 	writeChars(output);
 }
 
-void XMLSerializer::writeTag(char const* tag, int32_t number, bool box) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeTag(char const* tag, int32_t number, bool box) {
 	char buffer[12];
 	intToString(number, buffer);
 	writeTag(tag, buffer, box);
 }
 
-void XMLSerializer::writeTag(char const* tag, char const* contents, bool box, bool quote) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeTag(char const* tag, char const* contents, bool box, bool quote) {
 
 	printIndents();
 	write("<");
@@ -141,7 +144,7 @@ void XMLSerializer::writeTag(char const* tag, char const* contents, bool box, bo
 	write(">\n");
 }
 
-void XMLSerializer::writeAttribute(char const* name, int32_t number, bool onNewLine) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeAttribute(char const* name, int32_t number, bool onNewLine) {
 
 	char buffer[12];
 	intToString(number, buffer);
@@ -150,7 +153,8 @@ void XMLSerializer::writeAttribute(char const* name, int32_t number, bool onNewL
 }
 
 // numChars may be up to 8
-void XMLSerializer::writeAttributeHex(char const* name, int32_t number, int32_t numChars, bool onNewLine) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeAttributeHex(char const* name, int32_t number, int32_t numChars,
+                                                       bool onNewLine) {
 
 	char buffer[11];
 	buffer[0] = '0';
@@ -161,7 +165,8 @@ void XMLSerializer::writeAttributeHex(char const* name, int32_t number, int32_t 
 }
 
 // numChars may be up to 8
-void XMLSerializer::writeAttributeHexBytes(char const* name, uint8_t* data, int32_t numBytes, bool onNewLine) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeAttributeHexBytes(char const* name, uint8_t* data, int32_t numBytes,
+                                                            bool onNewLine) {
 
 	if (onNewLine) {
 		write("\n");
@@ -181,7 +186,7 @@ void XMLSerializer::writeAttributeHexBytes(char const* name, uint8_t* data, int3
 	write("\"");
 }
 
-void XMLSerializer::writeAttribute(char const* name, char const* value, bool onNewLine) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeAttribute(char const* name, char const* value, bool onNewLine) {
 
 	if (onNewLine) {
 		write("\n");
@@ -197,7 +202,7 @@ void XMLSerializer::writeAttribute(char const* name, char const* value, bool onN
 	write("\"");
 }
 
-void XMLSerializer::writeEscaped(char const* text) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeEscaped(char const* text) {
 	// Only what would end the value early is escaped: a quote, and a '<'. Everything else, a bare '&' included, goes
 	// out as it is, which every reader of these files (this firmware's and older) reads back unchanged.
 	char chunk[64];
@@ -226,30 +231,30 @@ void XMLSerializer::writeEscaped(char const* text) {
 	}
 }
 
-void XMLSerializer::writeTagNameAndSeperator(char const* tag) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeTagNameAndSeperator(char const* tag) {
 	write(tag);
 	write("=");
 }
 
-void XMLSerializer::writeOpeningTag(char const* tag, bool startNewLineAfter, bool box) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeOpeningTag(char const* tag, bool startNewLineAfter, bool box) {
 	writeOpeningTagBeginning(tag);
 	writeOpeningTagEnd(startNewLineAfter);
 }
 
-void XMLSerializer::writeOpeningTagBeginning(char const* tag, bool box, bool newLineBefore) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeOpeningTagBeginning(char const* tag, bool box, bool newLineBefore) {
 	printIndents();
 	write("<");
 	write(tag);
 	indentAmount++;
 }
 
-void XMLSerializer::closeTag(bool box) {
+PLACE_SDRAM_TEXT void XMLSerializer::closeTag(bool box) {
 	write(" /");
 	writeOpeningTagEnd();
 	indentAmount--;
 }
 
-void XMLSerializer::writeOpeningTagEnd(bool startNewLineAfter) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeOpeningTagEnd(bool startNewLineAfter) {
 	if (startNewLineAfter) {
 		write(">\n");
 	}
@@ -258,7 +263,7 @@ void XMLSerializer::writeOpeningTagEnd(bool startNewLineAfter) {
 	}
 }
 
-void XMLSerializer::writeClosingTag(char const* tag, bool shouldPrintIndents, bool box) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeClosingTag(char const* tag, bool shouldPrintIndents, bool box) {
 	indentAmount--;
 	if (shouldPrintIndents) {
 		printIndents();
@@ -268,20 +273,21 @@ void XMLSerializer::writeClosingTag(char const* tag, bool shouldPrintIndents, bo
 	write(">\n");
 }
 
-void XMLSerializer::printIndents() {
+PLACE_SDRAM_TEXT void XMLSerializer::printIndents() {
 	for (int32_t i = 0; i < indentAmount; i++) {
 		write("\t");
 	}
 }
 
-void XMLSerializer::writeArrayStart(char const* tag, bool startNewLineAfter, bool box) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeArrayStart(char const* tag, bool startNewLineAfter, bool box) {
 	writeOpeningTag(tag, startNewLineAfter);
 }
 
-void XMLSerializer::writeArrayEnding(char const* tag, bool shouldPrintIndents, bool box) {
+PLACE_SDRAM_TEXT void XMLSerializer::writeArrayEnding(char const* tag, bool shouldPrintIndents, bool box) {
 	writeClosingTag(tag, shouldPrintIndents);
 }
 
-Error XMLSerializer::closeFileAfterWriting(char const* path, char const* beginningString, char const* endString) {
+PLACE_SDRAM_TEXT Error XMLSerializer::closeFileAfterWriting(char const* path, char const* beginningString,
+                                                            char const* endString) {
 	return closeAfterWriting(path, beginningString, endString);
 }
