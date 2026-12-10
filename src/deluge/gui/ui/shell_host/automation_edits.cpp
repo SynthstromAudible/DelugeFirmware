@@ -65,9 +65,11 @@ using project::OwnerId;
 using project::ParamAddress;
 
 /// The lane an edit of @p address writes, by its address exactly; a cable its sound does not hold yet is made first,
-/// at zero depth, its add recorded into the note-edit step the writes join (opened here), so one undo takes back the
-/// cable and the write to its depth together. None where the song holds no such param.
-std::optional<bridge::LaneTarget> lane_for_edit(const ParamAddress& address) {
+/// at zero depth. Its add is recorded into the step @p joins, opened here, which the edit's writes join too, so one
+/// undo takes back the cable and the writes together; with none (a selection making its cable, as legacy's does) it
+/// goes into the parameter-change step recordCableEdit opens. None where the song holds no such param.
+std::optional<bridge::LaneTarget> lane_for_edit(const ParamAddress& address,
+                                                std::optional<ActionType> joins = ActionType::NOTE_EDIT) {
 	if (currentSong == nullptr) {
 		return std::nullopt;
 	}
@@ -78,7 +80,9 @@ std::optional<bridge::LaneTarget> lane_for_edit(const ParamAddress& address) {
 	if (address.space != project::ParamSpace::ENGINE || !instruments::classic::is_cable_depth(address.id)) {
 		return std::nullopt;
 	}
-	(void)actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
+	if (joins) {
+		(void)actionLogger.getNewAction(*joins, ActionAddition::ALLOWED);
+	}
 	std::optional<bridge::LaneTarget> lane = bridge::lane_exact_making_cable(*currentSong, address);
 	return lane && lane->auto_param != nullptr ? lane : std::nullopt;
 }
@@ -252,7 +256,7 @@ public:
 		mark_edited(at);
 	}
 
-	void make_lane(const ParamAddress& address) override { (void)lane_for_edit(lane_address(address)); }
+	void make_lane(const ParamAddress& address) override { (void)lane_for_edit(lane_address(address), std::nullopt); }
 
 	void end_hold() override {
 		view.setModRegion();
@@ -342,7 +346,8 @@ public:
 			return false;
 		}
 		const ParamAddress at = lane_address(address);
-		if (!lane_for_edit(at)) {
+		// The paste opens its own step, so a cable it makes is a step of its own
+		if (!lane_for_edit(at, std::nullopt)) {
 			popup(l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION);
 			return false;
 		}
