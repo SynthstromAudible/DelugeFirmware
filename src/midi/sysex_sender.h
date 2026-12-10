@@ -94,8 +94,9 @@ class SysexSender {
 public:
 	/// @brief The largest message, `F0` and `F7` included: what the USB queue held before.
 	static constexpr size_t kCapacity = 3072;
-	/// @brief The most packets one write takes.
-	static constexpr size_t kMaxBatch = 64;
+	/// @brief The most packets one write takes. The device encodes a write with interrupts masked, about 1.6 µs a
+	/// packet on the RZ/A1L: eight keep a write near 15 µs, well under the timed output's own longest lock (90 µs).
+	static constexpr size_t kMaxBatch = 8;
 
 	SysexSender() = default;
 	// Its chunker reads its own buffer, so a copy would read the original's.

@@ -66,7 +66,7 @@ using deluge::midi::Message;
 constexpr DelugeMidiPort kUsbPort = 1;
 /// Ticks after attaching USB-MIDI before the first leg, so the MIDI routine has attached the cables.
 constexpr int32_t kAttachTicks = 10;
-/// MIDI routines a draining leg runs, each followed by a flush: enough for a 2,000-byte SysEx in 64-packet batches.
+/// MIDI routines a draining leg runs, each followed by a flush: enough to drain a 2,000-byte SysEx.
 constexpr int32_t kDrainRoutines = 80;
 
 enum class Stage : uint8_t { Attach, Settle, Legs, Done };

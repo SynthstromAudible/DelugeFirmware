@@ -150,6 +150,24 @@ fn usb_sends_whole_packets_until_the_queue_refuses() {
 }
 
 #[test]
+fn a_fire_sends_at_most_its_usb_share_and_comes_back_for_the_rest() {
+    let mut s = Service::new();
+    let mut r = Rec::new();
+    assert!(s.push_ump(USB, &sysex_batch(1024), STAMP_NOW)); // 1,024 bytes, three a packet
+    assert_eq!(s.fire(&CFG, at(0, 0), &mut r), Some(RETRY_MICROS));
+    assert_eq!(r.usb.len(), USB_PACKETS_PER_FIRE);
+    let mut fires = 1;
+    loop {
+        fires += 1;
+        if s.fire(&CFG, at(0, 0), &mut r).is_none() {
+            break;
+        }
+    }
+    assert_eq!(r.usb.len(), 342);
+    assert_eq!(fires, 342usize.div_ceil(USB_PACKETS_PER_FIRE));
+}
+
+#[test]
 fn a_batch_that_is_neither_one_message_nor_sysex_is_refused() {
     let mut s = Service::new();
     assert!(!s.push_ump(USB, &[note(0), note(0)], STAMP_NOW));
@@ -393,9 +411,13 @@ fn fill_din(s: &mut Service, mut bytes: usize) {
     }
 }
 
-/// Everything queued, sent now.
+/// Everything queued, sent now: fires until the service asks for none sooner than a retry.
 fn drain(s: &mut Service, r: &mut Rec) {
-    s.fire(&CFG, at(100_000, 0), r);
+    for _ in 0..64 {
+        if s.fire(&CFG, at(100_000, 0), r) != Some(RETRY_MICROS) {
+            return;
+        }
+    }
 }
 
 #[test]

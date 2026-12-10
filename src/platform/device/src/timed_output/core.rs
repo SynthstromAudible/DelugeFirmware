@@ -17,6 +17,11 @@ pub const STAMP_NOW: u32 = 0;
 pub const MICROS_PER_FRAME_Q16: u64 = 1_486_078;
 /// How soon to try again when something due could not go out.
 pub const RETRY_MICROS: u64 = 100;
+
+/// The most USB packets one fire sends. A fire runs with interrupts masked and each packet costs
+/// about 0.3 µs on the device, so a long SysEx goes out over several fires, [`RETRY_MICROS`] apart,
+/// rather than in one; the host takes far fewer packets than this in that time.
+pub const USB_PACKETS_PER_FIRE: usize = 32;
 /// The DIN port's queue.
 pub const DIN: usize = 0;
 /// The USB peripheral port's queue.
@@ -27,7 +32,7 @@ pub const NUM_GATES: usize = 4;
 
 const DIN_ENTRIES: usize = 256;
 const DIN_BYTES: usize = 1024;
-const USB_PACKETS: usize = 1024;
+pub(crate) const USB_PACKETS: usize = 1024;
 /// Messages held on DIN behind an open SysEx (a held message is at most 3 bytes).
 const DIN_HELD: usize = 64;
 /// Messages held on USB behind their group's open SysEx.
@@ -461,8 +466,8 @@ impl Service {
     }
 
     /// Send everything due at `now`. Returns when to fire again, on `now.micros`'s clock: the
-    /// earliest event still queued, or [`RETRY_MICROS`] from now if something due couldn't go out;
-    /// `None` when nothing is queued.
+    /// earliest event still queued, or [`RETRY_MICROS`] from now if something due couldn't go out
+    /// or was past this fire's [`USB_PACKETS_PER_FIRE`]; `None` when nothing is queued.
     pub fn fire(&mut self, config: &Config, now: Clock, out: &mut impl Outputs) -> Option<u64> {
         let tolerance = config.tolerance_micros;
         let mut blocked = false;
@@ -544,12 +549,18 @@ impl Service {
             self.din.pop_front();
         }
 
+        let mut usb_sent = 0;
         while let Some(&(stamp, packet)) = self.usb.front() {
             let until = config.until(stamp, now);
             if until > tolerance {
                 next = next.min(until);
                 break;
             }
+            if usb_sent == USB_PACKETS_PER_FIRE {
+                next = next.min(RETRY_MICROS);
+                break;
+            }
+            usb_sent += 1;
             if !out.usb_send(packet) {
                 blocked = true;
                 break;

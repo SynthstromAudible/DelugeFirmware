@@ -188,12 +188,14 @@ describe sysex_sender("deluge::midi::SysexSender", $ {
 		expect(payload_of(write.packets)).to_equal(Bytes{0xF0, 0x7D, 0x01, 0x02, 0xF7});
 	});
 
-	it("writes the largest reply in batches of 64, 64 and 43, then is idle", _ {
+	it("writes the largest reply in batches of eight, then is idle", _ {
 		SysexSender sender;
 		FakeWrite write;
 		(void)sender.start(sysex_of(1024), 0);
 		sender.pump(write);
-		expect(write.batches).to_equal(std::vector<size_t>{64, 64, 43});
+		std::vector<size_t> want(21, 8); // 171 packets
+		want.push_back(3);
+		expect(write.batches).to_equal(want);
 		expect(sender.busy()).to_equal(false);
 	});
 
