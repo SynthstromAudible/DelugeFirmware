@@ -265,8 +265,8 @@ b60049 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070
 2400db 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 00ff06 000000
 0000ff 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 00ff06 476b4b
 
-model 224
-lanes: [c0r0 p4 k0 n=2: 0/0 384/0] [c0r0 p4 k1 n=2: 0/0 384/0] [c0r0 p4 k2 n=2: 0/0 384/0] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 140
+lanes: | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 15
 popups 22
 popup Note repeats: 1
@@ -282,14 +282,14 @@ pads 1008
 484265 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 00ff06 000000
 47476f 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 070707 00ff06 476b4b
 
-model 225
-lanes: [c0r0 p4 k0 n=2: 0/0 384/0] [c0r0 p4 k1 n=2: 0/0 384/0] [c0r0 p4 k2 n=2: 0/0 384/0] | sel song=- c0=- c1=- | type=V undo=5 redo=0 last=23 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 141
+lanes: | sel song=- c0=- c1=- | type=V undo=5 redo=0 last=23 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 22
 popup Note repeats: 2
 
 @ 18
-model 225
-lanes: [c0r0 p4 k0 n=2: 0/0 384/0] [c0r0 p4 k1 n=2: 0/0 384/0] [c0r0 p4 k2 n=2: 0/0 384/0] | sel song=- c0=- c1=- | type=V undo=5 redo=0 last=23 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 141
+lanes: | sel song=- c0=- c1=- | type=V undo=5 redo=0 last=23 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 

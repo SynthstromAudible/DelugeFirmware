@@ -73,13 +73,9 @@ using project::OwnerId;
 using project::ParamAddress;
 
 /// The lane @p address names as it stands, nothing made; none where the song holds no such param (a MIDI clip's CC
-/// it does not hold yet included).
+/// or a cable it does not hold yet included).
 std::optional<bridge::LaneTarget> lane_as_is(const ParamAddress& address) {
-	if (currentSong == nullptr || cc_to_make(address)) {
-		return std::nullopt;
-	}
-	std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*currentSong, address);
-	return lane && lane->auto_param != nullptr ? lane : std::nullopt;
+	return lane_shown(address);
 }
 
 /// The cable whose depth a cable depth address names, on the sound the address is in.
@@ -124,11 +120,12 @@ struct EditLane {
 	bool step_opened;
 };
 
-/// The lane an edit of @p address writes, by its address exactly; none where the song holds no such param. A cable
-/// its sound does not hold yet (at zero depth), or a CC its MIDI clip does not, is made first inside the step the
-/// edit's writes record into, which @p step opens or joins (with none, the add goes where the model edit records it:
-/// the open step, else a parameter change), so one undo takes back the lane's make and the writes together. Nothing
-/// is made, and no step is left, where the lane cannot be made, so the redo history stays.
+/// The lane an edit of @p address writes, by its address exactly; none where the song holds no such param. Only an
+/// edit makes a lane: a cable its sound does not hold yet (at zero depth), or a CC its MIDI clip does not, is made
+/// first inside the step the edit's writes record into, which @p step opens or joins (with none, the add goes where
+/// the model edit records it: the open step, else a parameter change), so one undo takes back the lane's make and the
+/// writes together. Nothing is made, and no step is left, where the lane cannot be made, so the redo history stays.
+/// An expression lane whose owner holds no expression set yet gets the set as the model's write makes it.
 std::optional<EditLane> lane_for_edit(const ParamAddress& address, std::optional<EditStep> step) {
 	if (std::optional<bridge::LaneTarget> lane = lane_as_is(address)) {
 		return EditLane{.lane = *lane, .step_opened = false};
@@ -144,9 +141,17 @@ std::optional<EditLane> lane_for_edit(const ParamAddress& address, std::optional
 		}
 		return std::nullopt;
 	}
-	const std::optional<CableToMake> cable = currentSong != nullptr ? cable_to_make(address) : std::nullopt;
-	if (!cable) {
+	if (currentSong == nullptr) {
 		return std::nullopt;
+	}
+	const std::optional<CableToMake> cable = cable_to_make(address);
+	if (!cable) {
+		if (address.space != project::ParamSpace::EXPRESSION) {
+			return std::nullopt;
+		}
+		const std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*currentSong, address);
+		return lane && lane->auto_param != nullptr ? std::optional{EditLane{.lane = *lane, .step_opened = false}}
+		                                           : std::nullopt;
 	}
 	const bool opened = cable->added && step && actionLogger.getNewAction(step->type, step->addition) != nullptr;
 	const std::optional<bridge::LaneTarget> lane =
@@ -438,7 +443,7 @@ public:
 			return false;
 		}
 		const ParamAddress at = lane_address(address);
-		// PasteParamAutomation's own step, AUTOMATION_PASTE, opened here for a cable the paste makes
+		// PasteParamAutomation's own step, AUTOMATION_PASTE, opened here for a cable or a CC the paste makes
 		const std::optional<EditLane> lane =
 		    lane_for_edit(at, EditStep{.type = ActionType::AUTOMATION_PASTE, .addition = ActionAddition::NOT_ALLOWED});
 		if (!lane) {
@@ -447,7 +452,7 @@ public:
 		}
 		const float scale = static_cast<float>(end - start) / static_cast<float>(copied_.width);
 		edits::Context ctx{*currentSong, currentSong->project};
-		// The paste joins the step its cable was made in
+		// The paste joins the step its cable or CC was made in
 		edits::PasteParamAutomation edit{at,
 		                                 start,
 		                                 end,

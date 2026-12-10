@@ -1370,10 +1370,18 @@ constexpr uint16_t kClipSidebarRow = 125;
 ///        lane the walk selected, where `main` draws the param's three lines (a01-automation-cv's walk snapshots).
 constexpr uint16_t kCvEditorScreenRow = 218;
 
+/// @brief The D-row a MIDI walk's editor screen on CC 119 stands for: after a pad held in another CC's editor, the
+///        stopped view shows CC 119's current value where legacy, whose overview made every CC it drew, shows another.
+constexpr uint16_t kHeldCcValueRow = 301;
+
 /// @brief What a case leaves out of the comparison: a CV clip's screen while a param editor its select turn walked into
-///        is on it.
+///        is on it; the MIDI walk's CC 119 editor screen (`kHeldCcValueRow`).
 inline diff::Mask mask_of(const LedgerCase& lc) {
 	diff::Mask mask = lc.c.mask;
+	if (lc.c.name == "walk midi seed 4") {
+		mask.oled_d_row = kHeldCcValueRow;
+		mask.oled_when = " c0=0:2:119@8,7 ";
+	}
 	// A walk that leaves the view leaves it for another root, legacy's on both sides, which that root's own specs
 	// compare: a walk compares the view, its exits and its returns.
 	if (lc.c.name.starts_with("walk ")) {
@@ -1454,6 +1462,20 @@ inline bool shows_clip_sidebar(const LedgerCase& lc) {
 	return clip_sidebar_pads(lc).pads.any();
 }
 
+/// @brief Whether @p lc's model is the scene's because a display makes no lane: `main`'s and legacy's overview make a
+///        kit row's expression set as they draw its pads, so a note added after it writes the note's expression nodes;
+///        the scene's display makes nothing, so its add writes none (the saved song differs, nothing audible).
+inline bool display_makes_nothing(const LedgerCase& lc) {
+	return lc.c.name == "note_add_empty kit_row" || lc.c.name == "note_held_audition_encoders kit_row"
+	       || lc.c.name == "walk kit_row seed 2";
+}
+
+/// @brief Whether @p lc's frozen frames are the scene's alone, which legacy's live run is not checked against: a case
+///        `main` decides, or one whose model the scene's pure display decides.
+inline bool scene_decides(const LedgerCase& lc) {
+	return lc.main_decides() || display_makes_nothing(lc);
+}
+
 /// @brief Where @p lc's frozen frames come from: the scene's where `main` decides the case, sidebar and all (`next`'s
 ///        legacy draws an audition held through the velocity fold pressed, where `main` and the scene keep the note
 ///        editor's blink); the scene's where it draws a CV clip's walked param editor as `main` does and legacy draws
@@ -1471,7 +1493,12 @@ inline FrozenReference frozen_reference(const LedgerCase& lc) {
 		}
 		return ref;
 	}
-	else if (mask_of(lc).oled_d_row == kCvEditorScreenRow) {
+	if (display_makes_nothing(lc)) {
+		return {.from = scene,
+		        .evidence = "fixed: a display makes no lane; main's overview makes the kit row's expression set, "
+		                    "which the note's add then writes"};
+	}
+	if (mask_of(lc).oled_d_row == kCvEditorScreenRow) {
 		ref = {.from = scene,
 		       .evidence = std::format("ledger row {}, open: the CV param editor's screen after the select walk, blank "
 		                               "on next's legacy; emulator a01-automation-cv on {}, to confirm at the flip",
@@ -1669,7 +1696,7 @@ ExpectedRuns expected_runs(std::span<const LedgerCase> cases, Ran ran) {
 			continue;
 		}
 		out.runs += 2;
-		out.scenes += lc.main_decides() || mask_of(lc).oled_d_row == kCvEditorScreenRow ? 2 : 0;
+		out.scenes += scene_decides(lc) || mask_of(lc).oled_d_row == kCvEditorScreenRow ? 2 : 0;
 	}
 	return out;
 }
@@ -1718,7 +1745,7 @@ void plays_into_legacy(Self& self, std::span<const LedgerCase> cases) {
 					    .to_equal(diff::describe_pads((*want)[i], {}), std::format("{} frame {}'s sidebar", c.name, i));
 				}
 			}
-			if (lc.main_decides()) {
+			if (scene_decides(lc)) {
 				continue;
 			}
 			const FrozenFrom from = frozen_reference(lc).from;

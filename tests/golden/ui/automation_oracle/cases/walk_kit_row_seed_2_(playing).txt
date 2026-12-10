@@ -220,11 +220,11 @@ pads 1008
 000000 000000 2400db 2400db 000000 000000 000000 2400db 000000 000000 000000 000000 000000 000000 2400db 000000 00ff06 000000
 000000 000000 0000ff 0000ff 000000 000000 000000 0000ff 000000 000000 000000 000000 000000 000000 0000ff 000000 00ff06 063a0b
 
-model 230
-lanes: [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 140
+lanes: | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 7
-model 230
-lanes: [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 140
+lanes: | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -281,30 +281,30 @@ P1hex 128 48
 00000000000000000000000000000000
 
 pads 1008
-000000 000000 070707 000000 000000 070707 000000 070707 070707 070707 070707 070707 070707 000000 827882 827882 000000 000000
+000000 000000 070707 000000 000000 070707 000000 070707 070707 070707 070707 070707 070707 000000 070707 070707 000000 000000
 000000 000000 070707 070707 000000 000000 070707 000000 070707 070707 070707 070707 070707 000000 000000 000000 000000 000000
 000000 000000 070707 070707 070707 070707 070707 070707 000000 000000 000000 000000 070707 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 070707 070707 070707 000000 070707 000000 000000 000000 000000 000000
 000000 000000 070707 070707 000000 000000 070707 000000 070707 070707 000000 000000 000000 070707 070707 000000 000000 000000
 000000 000000 000000 000000 000000 000000 070707 000000 070707 070707 070707 070707 000000 000000 000000 000000 00ff06 000000
 000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 000000 000000 000000 000000 070707 00ff06 000000
-000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 070707 070707 070707 070707 827882 00ff06 063a0b
+000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 070707 070707 070707 070707 070707 00ff06 063a0b
 
-model 230
-lanes: [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] | sel song=- c0=- c1=- | type=P undo=1 redo=0 last=1 | mode=o ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 140
+lanes: | sel song=- c0=- c1=- | type=P undo=1 redo=0 last=1 | mode=o ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
 @ 17
 pads 1008
-000000 000000 070707 000000 000000 070707 000000 070707 070707 070707 070707 070707 070707 000000 827882 827882 000000 000000
+000000 000000 070707 000000 000000 070707 000000 070707 070707 070707 070707 070707 070707 000000 070707 070707 000000 000000
 000000 000000 070707 070707 000000 000000 070707 000000 070707 070707 070707 070707 070707 000000 000000 000000 000000 000000
 000000 000000 070707 070707 070707 070707 070707 070707 000000 000000 000000 000000 070707 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 070707 070707 070707 000000 070707 000000 000000 000000 000000 000000
 000000 000000 070707 070707 000000 000000 070707 000000 070707 070707 000000 000000 000000 070707 070707 000000 000000 000000
 000000 000000 000000 000000 000000 000000 070707 000000 070707 070707 070707 070707 000000 000000 000000 000000 000000 000000
 000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 000000 000000 000000 000000 070707 00ff06 000000
-000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 070707 070707 070707 070707 827882 00ff06 000000
+000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 070707 070707 070707 070707 070707 00ff06 000000
 
 @ 19
 popups 7
@@ -372,8 +372,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 
-model 251
-lanes: [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] | sel song=- c0=0:0:1073744664@255,255 c1=- | type=P undo=1 redo=0 last=1 | mode=p ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 161
+lanes: | sel song=- c0=0:0:1073744664@255,255 c1=- | type=P undo=1 redo=0 last=1 | mode=p ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 23
 oled 1597
 P1hex 128 48
@@ -436,11 +436,11 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 
-model 316
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] | sel song=- c0=0:0:1073744664@255,255 c1=- | type=P undo=2 redo=0 last=1 | mode=p ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 226
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=0:0:1073744664@255,255 c1=- | type=P undo=2 redo=0 last=1 | mode=p ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 24
-model 316
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] | sel song=- c0=0:0:1073744664@255,255 c1=- | type=P undo=2 redo=0 last=1 | mode=p ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 226
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=0:0:1073744664@255,255 c1=- | type=P undo=2 redo=0 last=1 | mode=p ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 26
 pads 1008
 070707 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
@@ -452,8 +452,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 
-model 316
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] | sel song=- c0=0:0:1073744664@255,255 c1=- | type=P undo=2 redo=0 last=1 | mode=p ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=1 menu=0 leds=b5 
+model 226
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=0:0:1073744664@255,255 c1=- | type=P undo=2 redo=0 last=1 | mode=p ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=1 menu=0 leds=b5 
 popups 23
 popup Pad Selection On
 
@@ -519,8 +519,8 @@ pads 1008
 000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 000000 000000 000000 000000 070707 00ff06 000000
 000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 070707 070707 070707 070707 070707 00ff06 f60900
 
-model 295
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] | sel song=- c0=- c1=- | type=P undo=2 redo=0 last=1 | mode=o ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=P undo=2 redo=0 last=1 | mode=o ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 35
 popup 
 cancel
@@ -590,14 +590,14 @@ pads 1008
 000000 000000 000000 000000 000000 2400db 000000 000000 000000 000000 000000 000000 2400db 000000 000000 000000 00ff06 000000
 000000 000000 000000 000000 000000 0000ff 000000 000000 000000 000000 000000 000000 0000ff 000000 000000 000000 00ff06 4f2a28
 
-model 295
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] | sel song=- c0=- c1=- | type=V undo=2 redo=0 last=1 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=2 redo=0 last=1 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
 @ 32
-model 295
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] | sel song=- c0=- c1=- | type=V undo=2 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=2 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -612,8 +612,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 2400db 000000 000000 000000 000000 000000 000000 2400db 000000 000000 00ff06 000000
 000000 000000 000000 000000 000000 000000 0000ff 000000 000000 000000 000000 000000 000000 0000ff 000000 000000 00ff06 4f2a28
 
-model 296
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] | sel song=- c0=- c1=- | type=V undo=3 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=3 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 20
 popup Rotated right
 
@@ -679,11 +679,11 @@ pads 1008
 000000 000000 000000 000000 000000 000000 2400db 000000 000000 000000 000000 2400db 000000 2400db 000000 000000 00ff06 000000
 000000 000000 000000 000000 000000 000000 0000ff 000000 000000 000000 000000 0000ff 000000 0000ff 000000 000000 00ff06 4f2a28
 
-model 385
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 45
-model 385
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -709,8 +709,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 2400db 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 0000ff 000000 000000 000000 000000 000000 00ff06 476e49
 
-model 386
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] | sel song=- c0=- c1=- | type=V undo=5 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=5 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 20
 popup Rotated right
 
@@ -725,11 +725,11 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 2400db 2400db 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 0000ff 0000ff 000000 000000 000000 000000 00ff06 476e49
 
-model 475
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=2: 240/0 264/0] [c0r2 p4 k1 n=2: 240/0 264/0] [c0r2 p4 k2 n=2: 240/0 264/0] | sel song=- c0=- c1=- | type=V undo=6 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=6 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 51
-model 475
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=2: 240/0 264/0] [c0r2 p4 k1 n=2: 240/0 264/0] [c0r2 p4 k2 n=2: 240/0 264/0] | sel song=- c0=- c1=- | type=V undo=6 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=6 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -799,24 +799,24 @@ pads 1008
 000000 000000 000000 2400db 000000 000000 000000 000000 000000 000000 2400db 2400db 000000 000000 000000 000000 000000 000000
 000000 000000 000000 0000ff 000000 000000 000000 000000 000000 000000 0000ff 0000ff 000000 000000 000000 000000 00ff06 476e49
 
-model 490
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=3: 72/0 240/0 264/0] [c0r2 p4 k1 n=3: 72/0 240/0 264/0] [c0r2 p4 k2 n=3: 72/0 240/0 264/0] | sel song=- c0=- c1=- | type=V undo=7 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=7 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 54
-model 490
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=3: 72/0 240/0 264/0] [c0r2 p4 k1 n=3: 72/0 240/0 264/0] [c0r2 p4 k2 n=3: 72/0 240/0 264/0] | sel song=- c0=- c1=- | type=V undo=7 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=7 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
 @ 55
-model 490
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=3: 72/0 240/0 264/0] [c0r2 p4 k1 n=3: 72/0 240/0 264/0] [c0r2 p4 k2 n=3: 72/0 240/0 264/0] | sel song=- c0=- c1=- | type=V undo=7 redo=0 last=1 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=7 redo=0 last=1 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 56
 popups 7
 cancel
 
 @ 58
-model 490
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=3: 72/0 240/0 264/0] [c0r2 p4 k1 n=3: 72/0 240/0 264/0] [c0r2 p4 k2 n=3: 72/0 240/0 264/0] | sel song=- c0=- c1=- | type=V undo=7 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=7 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -882,11 +882,11 @@ pads 1008
 000000 000000 2400db 2400db 000000 000000 000000 000000 000000 000000 2400db 2400db 000000 000000 000000 000000 000000 000000
 000000 000000 0000ff 0000ff 000000 000000 000000 000000 000000 000000 0000ff 0000ff 000000 000000 000000 000000 00ff06 476e49
 
-model 505
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=4: 48/0 72/0 240/0 264/0] [c0r2 p4 k1 n=4: 48/0 72/0 240/0 264/0] [c0r2 p4 k2 n=4: 48/0 72/0 240/0 264/0] | sel song=- c0=- c1=- | type=V undo=8 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=8 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 60
-model 505
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=4: 48/0 72/0 240/0 264/0] [c0r2 p4 k1 n=4: 48/0 72/0 240/0 264/0] [c0r2 p4 k2 n=4: 48/0 72/0 240/0 264/0] | sel song=- c0=- c1=- | type=V undo=8 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=8 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -942,8 +942,8 @@ P1hex 128 48
 00000000000000000000000000000000
 00000000000000000000000000000000
 
-model 505
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=4: 48/0 72/0 240/0 264/0] [c0r2 p4 k1 n=4: 48/0 72/0 240/0 264/0] [c0r2 p4 k2 n=4: 48/0 72/0 240/0 264/0] | sel song=- c0=- c1=- | type=V undo=9 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=9 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 62
 oled 1597
 P1hex 128 48
@@ -1006,8 +1006,8 @@ pads 1008
 000000 000000 2400db 2400db 000000 000000 000000 000000 000000 000000 2400db 000000 000000 000000 000000 000000 000000 000000
 000000 000000 0000ff 0000ff 000000 000000 000000 000000 000000 000000 0000ff 000000 000000 000000 000000 000000 00ff06 476e49
 
-model 487
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=3: 48/0 72/0 240/0] [c0r2 p4 k1 n=3: 48/0 72/0 240/0] [c0r2 p4 k2 n=3: 48/0 72/0 240/0] | sel song=- c0=- c1=- | type=V undo=9 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=9 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -1022,8 +1022,8 @@ pads 1008
 000000 000000 000000 2400db 2400db 000000 000000 000000 000000 000000 000000 2400db 000000 000000 000000 000000 000000 000000
 000000 000000 000000 0000ff 0000ff 000000 000000 000000 000000 000000 000000 0000ff 000000 000000 000000 000000 00ff06 476e49
 
-model 489
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=3: 72/0 96/0 264/0] [c0r2 p4 k1 n=3: 72/0 96/0 264/0] [c0r2 p4 k2 n=3: 72/0 96/0 264/0] | sel song=- c0=- c1=- | type=V undo=10 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 207
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=10 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 20
 popup Rotated right
 
@@ -1089,8 +1089,8 @@ pads 1008
 000000 000000 000000 2400db 2400db 000000 000000 000000 000000 000000 000000 2400db 000000 000000 000000 000000 000000 000000
 000000 000000 000000 0000ff 0000ff 000000 000000 000000 000000 000000 000000 0000ff 000000 000000 000000 000000 00ff06 476e49
 
-model 488
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=3: 72/0 96/0 264/0] [c0r2 p4 k1 n=3: 72/0 96/0 264/0] [c0r2 p4 k2 n=3: 72/0 96/0 264/0] | sel song=- c0=- c1=- | type=V undo=11 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=11 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 67
 oled 1597
 P1hex 128 48
@@ -1143,8 +1143,8 @@ P1hex 128 48
 00000000000000000000000000000000
 00000000000000000000000000000000
 
-model 488
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=3: 72/0 96/0 264/0] [c0r2 p4 k1 n=3: 72/0 96/0 264/0] [c0r2 p4 k2 n=3: 72/0 96/0 264/0] | sel song=- c0=- c1=- | type=V undo=11 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=11 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -1159,8 +1159,8 @@ pads 1008
 000000 000000 000000 000000 2400db 2400db 000000 000000 000000 000000 000000 000000 2400db 000000 000000 000000 000000 000000
 000000 000000 000000 000000 0000ff 0000ff 000000 000000 000000 000000 000000 000000 0000ff 000000 000000 000000 00ff06 476e49
 
-model 492
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=3: 96/0 120/0 288/0] [c0r2 p4 k1 n=3: 96/0 120/0 288/0] [c0r2 p4 k2 n=3: 96/0 120/0 288/0] | sel song=- c0=- c1=- | type=V undo=12 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 207
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=12 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 20
 popup Rotated right
 
@@ -1234,11 +1234,11 @@ pads 1008
 000000 000000 000000 000000 2400db 2400db 000000 000000 000000 000000 000000 2400db 2400db 000000 000000 000000 000000 000000
 000000 000000 000000 000000 0000ff 0000ff 000000 000000 000000 000000 000000 0000ff 0000ff 000000 000000 000000 00ff06 476e49
 
-model 509
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=4: 96/0 120/0 264/0 288/0] [c0r2 p4 k1 n=4: 96/0 120/0 264/0 288/0] [c0r2 p4 k2 n=4: 96/0 120/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=13 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=13 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 74
-model 509
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=4: 96/0 120/0 264/0 288/0] [c0r2 p4 k1 n=4: 96/0 120/0 264/0 288/0] [c0r2 p4 k2 n=4: 96/0 120/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=13 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=13 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -1304,24 +1304,24 @@ pads 1008
 000000 000000 2400db 000000 2400db 2400db 000000 000000 000000 000000 000000 2400db 2400db 000000 000000 000000 000000 000000
 000000 000000 0000ff 000000 0000ff 0000ff 000000 000000 000000 000000 000000 0000ff 0000ff 000000 000000 000000 00ff06 476e49
 
-model 524
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 48/0 96/0 120/0 264/0 288/0] [c0r2 p4 k1 n=5: 48/0 96/0 120/0 264/0 288/0] [c0r2 p4 k2 n=5: 48/0 96/0 120/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=14 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=14 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 76
-model 524
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 48/0 96/0 120/0 264/0 288/0] [c0r2 p4 k1 n=5: 48/0 96/0 120/0 264/0 288/0] [c0r2 p4 k2 n=5: 48/0 96/0 120/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=14 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=14 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
 @ 77
-model 524
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 48/0 96/0 120/0 264/0 288/0] [c0r2 p4 k1 n=5: 48/0 96/0 120/0 264/0 288/0] [c0r2 p4 k2 n=5: 48/0 96/0 120/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=14 redo=0 last=1 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=14 redo=0 last=1 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 78
 popups 7
 cancel
 
 @ 80
-model 524
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 48/0 96/0 120/0 264/0 288/0] [c0r2 p4 k1 n=5: 48/0 96/0 120/0 264/0 288/0] [c0r2 p4 k2 n=5: 48/0 96/0 120/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=14 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=14 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -1387,11 +1387,11 @@ pads 1008
 000000 000000 2400db 000000 2400db 2400db 000000 000000 2400db 000000 000000 2400db 2400db 000000 000000 000000 000000 000000
 000000 000000 0000ff 000000 0000ff 0000ff 000000 000000 0000ff 000000 000000 0000ff 0000ff 000000 000000 000000 00ff06 476e49
 
-model 542
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k1 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k2 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=15 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=15 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 82
-model 542
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k1 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k2 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=15 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=15 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -1408,8 +1408,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 
-model 542
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k1 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k2 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] | sel song=- c0=- c1=- | type=- undo=15 redo=0 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=15 redo=0 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 93
 popups 16
 popup 1 : 1 : 1
@@ -1419,8 +1419,8 @@ popups 16
 popup 1 : 1 : 1
 
 @ 95
-model 542
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k1 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k2 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] | sel song=- c0=- c1=- | type=- undo=15 redo=0 last=1 | mode=- ctx=kit presses=0 held=01 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=15 redo=0 last=1 | mode=- ctx=kit presses=0 held=01 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 popup 
 
@@ -1486,11 +1486,11 @@ pads 1008
 000000 000000 2400db 000000 2400db 2400db 000000 000000 2400db 000000 000000 2400db 2400db 000000 000000 000000 000000 000000
 000000 000000 0000ff 000000 0000ff 0000ff 000000 000000 0000ff 000000 000000 0000ff 0000ff 000000 000000 000000 00ff06 476e49
 
-model 542
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k1 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k2 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=15 redo=0 last=1 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=15 redo=0 last=1 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 98
-model 542
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k1 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k2 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=15 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=15 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -1499,15 +1499,15 @@ popups 16
 popup 1 : 1 : 1
 
 @ 100
-model 542
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k1 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k2 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=15 redo=0 last=1 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=15 redo=0 last=1 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 101
 popups 7
 cancel
 
 @ 103
-model 542
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k1 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k2 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=15 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=15 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -1567,8 +1567,8 @@ P1hex 128 48
 00000000000000000000000000000000
 00000000000000000000000000000000
 
-model 542
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k1 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k2 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=16 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=16 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 106
 oled 1597
 P1hex 128 48
@@ -1631,8 +1631,8 @@ pads 1008
 000000 000000 2400db 000000 2400db 2400db 000000 000000 2400db 000000 000000 000000 2400db 000000 000000 000000 000000 000000
 000000 000000 0000ff 000000 0000ff 0000ff 000000 000000 0000ff 000000 000000 000000 0000ff 000000 000000 000000 00ff06 476e49
 
-model 524
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 48/0 96/0 120/0 192/0 288/0] [c0r2 p4 k1 n=5: 48/0 96/0 120/0 192/0 288/0] [c0r2 p4 k2 n=5: 48/0 96/0 120/0 192/0 288/0] | sel song=- c0=- c1=- | type=V undo=16 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=16 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -1702,11 +1702,11 @@ pads 1008
 000000 000000 2400db 000000 2400db 2400db 000000 000000 2400db 000000 000000 2400db 2400db 000000 000000 000000 000000 000000
 000000 000000 0000ff 000000 0000ff 0000ff 000000 000000 0000ff 000000 000000 0000ff 0000ff 000000 000000 000000 00ff06 476e49
 
-model 542
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k1 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k2 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=17 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=17 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 110
-model 542
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k1 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k2 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=17 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=17 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -1762,8 +1762,8 @@ P1hex 128 48
 00000000000000000000000000000000
 00000000000000000000000000000000
 
-model 542
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k1 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k2 n=6: 48/0 96/0 120/0 192/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=18 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=18 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 112
 oled 1597
 P1hex 128 48
@@ -1826,8 +1826,8 @@ pads 1008
 000000 000000 000000 000000 2400db 2400db 000000 000000 2400db 000000 000000 2400db 2400db 000000 000000 000000 000000 000000
 000000 000000 000000 000000 0000ff 0000ff 000000 000000 0000ff 000000 000000 0000ff 0000ff 000000 000000 000000 00ff06 476e49
 
-model 527
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k1 n=5: 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k2 n=5: 96/0 120/0 192/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=18 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=18 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -1883,8 +1883,8 @@ P1hex 128 48
 00000000000000000000000000000000
 00000000000000000000000000000000
 
-model 527
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k1 n=5: 96/0 120/0 192/0 264/0 288/0] [c0r2 p4 k2 n=5: 96/0 120/0 192/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=19 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=19 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 114
 oled 1597
 P1hex 128 48
@@ -1947,8 +1947,8 @@ pads 1008
 000000 000000 000000 000000 2400db 2400db 000000 000000 000000 000000 000000 2400db 2400db 000000 000000 000000 000000 000000
 000000 000000 000000 000000 0000ff 0000ff 000000 000000 000000 000000 000000 0000ff 0000ff 000000 000000 000000 00ff06 476e49
 
-model 509
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=4: 96/0 120/0 264/0 288/0] [c0r2 p4 k1 n=4: 96/0 120/0 264/0 288/0] [c0r2 p4 k2 n=4: 96/0 120/0 264/0 288/0] | sel song=- c0=- c1=- | type=V undo=19 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=19 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -1963,8 +1963,8 @@ pads 1008
 000000 000000 000000 000000 000000 2400db 2400db 000000 000000 000000 000000 000000 2400db 2400db 000000 000000 000000 000000
 000000 000000 000000 000000 000000 0000ff 0000ff 000000 000000 000000 000000 000000 0000ff 0000ff 000000 000000 00ff06 476e49
 
-model 513
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=4: 120/0 144/0 288/0 312/0] [c0r2 p4 k1 n=4: 120/0 144/0 288/0 312/0] [c0r2 p4 k2 n=4: 120/0 144/0 288/0 312/0] | sel song=- c0=- c1=- | type=V undo=20 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 207
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=20 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 20
 popup Rotated right
 
@@ -2030,11 +2030,11 @@ pads 1008
 000000 000000 2400db 000000 000000 2400db 2400db 000000 000000 000000 000000 000000 2400db 2400db 000000 000000 000000 000000
 000000 000000 0000ff 000000 000000 0000ff 0000ff 000000 000000 000000 000000 000000 0000ff 0000ff 000000 000000 00ff06 476e49
 
-model 527
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 48/0 120/0 144/0 288/0 312/0] [c0r2 p4 k1 n=5: 48/0 120/0 144/0 288/0 312/0] [c0r2 p4 k2 n=5: 48/0 120/0 144/0 288/0 312/0] | sel song=- c0=- c1=- | type=V undo=21 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=21 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 119
-model 527
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 48/0 120/0 144/0 288/0 312/0] [c0r2 p4 k1 n=5: 48/0 120/0 144/0 288/0 312/0] [c0r2 p4 k2 n=5: 48/0 120/0 144/0 288/0 312/0] | sel song=- c0=- c1=- | type=V undo=21 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=21 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -2100,8 +2100,8 @@ pads 1008
 000000 000000 2400db 000000 000000 2400db 2400db 000000 000000 000000 000000 000000 2400db 2400db 000000 000000 000000 000000
 000000 000000 0000ff 000000 000000 0000ff 0000ff 000000 000000 000000 000000 000000 0000ff 0000ff 000000 000000 00ff06 476e49
 
-model 527
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 48/0 120/0 144/0 288/0 312/0] [c0r2 p4 k1 n=5: 48/0 120/0 144/0 288/0 312/0] [c0r2 p4 k2 n=5: 48/0 120/0 144/0 288/0 312/0] | sel song=- c0=- c1=- | type=V undo=22 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=22 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 121
 oled 1597
 P1hex 128 48
@@ -2154,8 +2154,8 @@ P1hex 128 48
 00000000000000000000000000000000
 00000000000000000000000000000000
 
-model 527
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 48/0 120/0 144/0 288/0 312/0] [c0r2 p4 k1 n=5: 48/0 120/0 144/0 288/0 312/0] [c0r2 p4 k2 n=5: 48/0 120/0 144/0 288/0 312/0] | sel song=- c0=- c1=- | type=V undo=22 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=22 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -2172,8 +2172,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 
-model 527
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 48/0 120/0 144/0 288/0 312/0] [c0r2 p4 k1 n=5: 48/0 120/0 144/0 288/0 312/0] [c0r2 p4 k2 n=5: 48/0 120/0 144/0 288/0 312/0] | sel song=- c0=- c1=- | type=- undo=22 redo=0 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=22 redo=0 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 129
 popups 16
 popup 1 : 1 : 1
@@ -2240,8 +2240,8 @@ pads 1008
 000000 000000 2400db 000000 000000 2400db 2400db 000000 000000 000000 000000 000000 2400db 2400db 000000 000000 000000 000000
 000000 000000 0000ff 000000 000000 0000ff 0000ff 000000 000000 000000 000000 000000 0000ff 0000ff 000000 000000 00ff06 476e49
 
-model 527
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 48/0 120/0 144/0 288/0 312/0] [c0r2 p4 k1 n=5: 48/0 120/0 144/0 288/0 312/0] [c0r2 p4 k2 n=5: 48/0 120/0 144/0 288/0 312/0] | sel song=- c0=- c1=- | type=V undo=21 redo=1 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=21 redo=1 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 138
 oled 1597
 P1hex 128 48
@@ -2304,11 +2304,11 @@ pads 1008
 000000 000000 2400db 000000 000000 2400db 2400db 000000 2400db 000000 000000 000000 2400db 2400db 000000 000000 000000 000000
 000000 000000 0000ff 000000 000000 0000ff 0000ff 000000 0000ff 000000 000000 000000 0000ff 0000ff 000000 000000 00ff06 476e49
 
-model 545
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 48/0 120/0 144/0 192/0 288/0 312/0] [c0r2 p4 k1 n=6: 48/0 120/0 144/0 192/0 288/0 312/0] [c0r2 p4 k2 n=6: 48/0 120/0 144/0 192/0 288/0 312/0] | sel song=- c0=- c1=- | type=V undo=22 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=22 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 139
-model 545
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 48/0 120/0 144/0 192/0 288/0 312/0] [c0r2 p4 k1 n=6: 48/0 120/0 144/0 192/0 288/0 312/0] [c0r2 p4 k2 n=6: 48/0 120/0 144/0 192/0 288/0 312/0] | sel song=- c0=- c1=- | type=V undo=22 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=22 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -2368,8 +2368,8 @@ P1hex 128 48
 00000000000000000000000000000000
 00000000000000000000000000000000
 
-model 545
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 48/0 120/0 144/0 192/0 288/0 312/0] [c0r2 p4 k1 n=6: 48/0 120/0 144/0 192/0 288/0 312/0] [c0r2 p4 k2 n=6: 48/0 120/0 144/0 192/0 288/0 312/0] | sel song=- c0=- c1=- | type=V undo=23 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=23 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 142
 oled 1597
 P1hex 128 48
@@ -2432,8 +2432,8 @@ pads 1008
 000000 000000 000000 000000 000000 2400db 2400db 000000 2400db 000000 000000 000000 2400db 2400db 000000 000000 000000 000000
 000000 000000 000000 000000 000000 0000ff 0000ff 000000 0000ff 000000 000000 000000 0000ff 0000ff 000000 000000 00ff06 476e49
 
-model 530
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 120/0 144/0 192/0 288/0 312/0] [c0r2 p4 k1 n=5: 120/0 144/0 192/0 288/0 312/0] [c0r2 p4 k2 n=5: 120/0 144/0 192/0 288/0 312/0] | sel song=- c0=- c1=- | type=V undo=23 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=23 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -2448,8 +2448,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 2400db 2400db 000000 2400db 000000 000000 000000 2400db 2400db 000000 000000 000000
 000000 000000 000000 000000 000000 000000 0000ff 0000ff 000000 0000ff 000000 000000 000000 0000ff 0000ff 000000 00ff06 476e49
 
-model 531
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 144/0 168/0 216/0 312/0 336/0] [c0r2 p4 k1 n=5: 144/0 168/0 216/0 312/0 336/0] [c0r2 p4 k2 n=5: 144/0 168/0 216/0 312/0 336/0] | sel song=- c0=- c1=- | type=V undo=24 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 207
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=24 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 20
 popup Rotated right
 
@@ -2464,8 +2464,6 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 2400db 2400db 000000 2400db 000000 000000 000000 2400db 2400db 000000 000000
 000000 000000 000000 000000 000000 000000 000000 0000ff 0000ff 000000 0000ff 000000 000000 000000 0000ff 0000ff 00ff06 476e49
 
-model 531
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=5: 168/0 192/0 240/0 336/0 360/0] [c0r2 p4 k1 n=5: 168/0 192/0 240/0 336/0 360/0] [c0r2 p4 k2 n=5: 168/0 192/0 240/0 336/0 360/0] | sel song=- c0=- c1=- | type=V undo=24 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 20
 popup Rotated right
 
@@ -2531,11 +2529,11 @@ pads 1008
 000000 000000 000000 000000 000000 000000 2400db 2400db 2400db 000000 2400db 000000 000000 000000 2400db 2400db 000000 000000
 000000 000000 000000 000000 000000 000000 0000ff 0000ff 0000ff 000000 0000ff 000000 000000 000000 0000ff 0000ff 00ff06 476e49
 
-model 548
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 144/0 168/0 192/0 240/0 336/0 360/0] [c0r2 p4 k1 n=6: 144/0 168/0 192/0 240/0 336/0 360/0] [c0r2 p4 k2 n=6: 144/0 168/0 192/0 240/0 336/0 360/0] | sel song=- c0=- c1=- | type=V undo=25 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=25 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 150
-model 548
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=6: 144/0 168/0 192/0 240/0 336/0 360/0] [c0r2 p4 k1 n=6: 144/0 168/0 192/0 240/0 336/0 360/0] [c0r2 p4 k2 n=6: 144/0 168/0 192/0 240/0 336/0 360/0] | sel song=- c0=- c1=- | type=V undo=25 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=25 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -2601,11 +2599,11 @@ pads 1008
 000000 000000 000000 000000 000000 000000 2400db 2400db 2400db 000000 2400db 2400db 000000 000000 2400db 2400db 000000 000000
 000000 000000 000000 000000 000000 000000 0000ff 0000ff 0000ff 000000 0000ff 0000ff 000000 000000 0000ff 0000ff 00ff06 476e49
 
-model 566
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k1 n=7: 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k2 n=7: 144/0 168/0 192/0 240/0 264/0 336/0 360/0] | sel song=- c0=- c1=- | type=V undo=26 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=26 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 155
-model 566
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k1 n=7: 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k2 n=7: 144/0 168/0 192/0 240/0 264/0 336/0 360/0] | sel song=- c0=- c1=- | type=V undo=26 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=26 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -2671,11 +2669,11 @@ pads 1008
 000000 000000 000000 2400db 000000 000000 2400db 2400db 2400db 000000 2400db 2400db 000000 000000 2400db 2400db 000000 000000
 000000 000000 000000 0000ff 000000 000000 0000ff 0000ff 0000ff 000000 0000ff 0000ff 000000 000000 0000ff 0000ff 00ff06 476e49
 
-model 581
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k1 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k2 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] | sel song=- c0=- c1=- | type=V undo=27 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=27 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 157
-model 581
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k1 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k2 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] | sel song=- c0=- c1=- | type=V undo=27 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=27 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -2731,8 +2729,8 @@ P1hex 128 48
 00000000000000000000000000000000
 00000000000000000000000000000000
 
-model 581
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k1 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k2 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] | sel song=- c0=- c1=- | type=V undo=28 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=28 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 160
 oled 1597
 P1hex 128 48
@@ -2795,8 +2793,8 @@ pads 1008
 000000 000000 000000 2400db 000000 000000 000000 2400db 2400db 000000 2400db 2400db 000000 000000 2400db 2400db 000000 000000
 000000 000000 000000 0000ff 000000 000000 000000 0000ff 0000ff 000000 0000ff 0000ff 000000 000000 0000ff 0000ff 00ff06 476e49
 
-model 563
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 72/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k1 n=7: 72/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k2 n=7: 72/0 168/0 192/0 240/0 264/0 336/0 360/0] | sel song=- c0=- c1=- | type=V undo=28 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=28 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -2862,11 +2860,11 @@ pads 1008
 000000 000000 000000 2400db 000000 000000 2400db 2400db 2400db 000000 2400db 2400db 000000 000000 2400db 2400db 000000 000000
 000000 000000 000000 0000ff 000000 000000 0000ff 0000ff 0000ff 000000 0000ff 0000ff 000000 000000 0000ff 0000ff 00ff06 476e49
 
-model 581
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k1 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k2 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] | sel song=- c0=- c1=- | type=V undo=29 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=29 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 167
-model 581
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k1 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k2 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] | sel song=- c0=- c1=- | type=V undo=29 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=29 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -2922,8 +2920,8 @@ P1hex 128 48
 00000000000000000000000000000000
 00000000000000000000000000000000
 
-model 581
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k1 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] [c0r2 p4 k2 n=8: 72/0 144/0 168/0 192/0 240/0 264/0 336/0 360/0] | sel song=- c0=- c1=- | type=V undo=30 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=30 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 169
 oled 1597
 P1hex 128 48
@@ -2986,8 +2984,8 @@ pads 1008
 000000 000000 000000 2400db 000000 000000 2400db 2400db 2400db 000000 2400db 000000 000000 000000 2400db 2400db 000000 000000
 000000 000000 000000 0000ff 000000 000000 0000ff 0000ff 0000ff 000000 0000ff 000000 000000 000000 0000ff 0000ff 00ff06 476e49
 
-model 563
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 72/0 144/0 168/0 192/0 240/0 336/0 360/0] [c0r2 p4 k1 n=7: 72/0 144/0 168/0 192/0 240/0 336/0 360/0] [c0r2 p4 k2 n=7: 72/0 144/0 168/0 192/0 240/0 336/0 360/0] | sel song=- c0=- c1=- | type=V undo=30 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=30 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -3004,8 +3002,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 
-model 563
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 72/0 144/0 168/0 192/0 240/0 336/0 360/0] [c0r2 p4 k1 n=7: 72/0 144/0 168/0 192/0 240/0 336/0 360/0] [c0r2 p4 k2 n=7: 72/0 144/0 168/0 192/0 240/0 336/0 360/0] | sel song=- c0=- c1=- | type=- undo=30 redo=0 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=30 redo=0 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 179
 popups 31
 popup Parameter not applicable
@@ -3015,8 +3013,8 @@ popups 31
 popup Parameter not applicable
 
 @ 186
-model 562
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 72/0 144/0 168/0 192/0 240/0 336/0 360/0] [c0r2 p4 k1 n=7: 72/0 144/0 168/0 192/0 240/0 336/0 360/0] [c0r2 p4 k2 n=7: 72/0 144/0 168/0 192/0 240/0 336/0 360/0] | sel song=- c0=- c1=- | type=- undo=0 redo=0 last=- | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=0 redo=0 last=- | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 188
 popups 31
 popup Parameter not applicable
@@ -3091,8 +3089,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 476e49
 
-model 562
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 72/0 144/0 168/0 192/0 240/0 336/0 360/0] [c0r2 p4 k1 n=7: 72/0 144/0 168/0 192/0 240/0 336/0 360/0] [c0r2 p4 k2 n=7: 72/0 144/0 168/0 192/0 240/0 336/0 360/0] | sel song=- c0=- c1=- | type=V undo=0 redo=0 last=- | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=0 redo=0 last=- | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 204
 popups 16
 popup 1 : 1 : 1
@@ -3102,8 +3100,8 @@ popups 16
 popup 1 : 1 : 1
 
 @ 208
-model 557
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k1 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k2 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 20
 popup Rotated right
 
@@ -3169,8 +3167,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 
-model 557
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k1 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k2 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=P undo=1 redo=0 last=27 | mode=o ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=P undo=1 redo=0 last=27 | mode=o ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -3187,11 +3185,11 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 
-model 557
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k1 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k2 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=- undo=1 redo=0 last=27 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=1 redo=0 last=27 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 224
-model 556
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k1 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k2 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=- undo=0 redo=0 last=- | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=0 redo=0 last=- | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 225
 oled 1597
 P1hex 128 48
@@ -3254,8 +3252,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 
-model 556
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k1 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k2 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=P undo=0 redo=0 last=- | mode=o ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=P undo=0 redo=0 last=- | mode=o ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 249
 popups 7
 cancel
@@ -3313,17 +3311,17 @@ P1hex 128 48
 00000000000000000000000000000000
 
 pads 1008
-000000 000000 070707 000000 000000 070707 000000 070707 070707 070707 070707 070707 070707 000000 827882 827882 000000 000000
+000000 000000 070707 000000 000000 070707 000000 070707 070707 070707 070707 070707 070707 000000 070707 070707 000000 000000
 000000 000000 070707 070707 000000 000000 070707 000000 070707 070707 070707 070707 070707 000000 000000 000000 000000 000000
 000000 000000 070707 070707 070707 070707 070707 070707 000000 000000 000000 000000 070707 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 070707 070707 070707 000000 070707 000000 000000 000000 000000 000000
 000000 000000 070707 070707 000000 000000 070707 000000 070707 070707 000000 000000 000000 070707 070707 000000 000000 000000
 000000 000000 000000 000000 000000 000000 070707 000000 070707 070707 070707 070707 000000 000000 000000 000000 000000 000000
 000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 000000 000000 000000 000000 070707 000000 000000
-000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 070707 070707 070707 070707 827882 00ff06 00f609
+000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 070707 070707 070707 070707 070707 00ff06 00f609
 
-model 556
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k1 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k2 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=P undo=0 redo=0 last=- | mode=o ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=P undo=0 redo=0 last=- | mode=o ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 28
 cancel
 popup 
@@ -3392,14 +3390,14 @@ b60049 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 b60
 2400db 000000 000000 000000 2400db 000000 000000 2400db 2400db 2400db 000000 2400db 000000 000000 000000 2400db 000000 000000
 0000ff 000000 000000 000000 0000ff 000000 000000 0000ff 0000ff 0000ff 000000 0000ff 000000 000000 000000 0000ff 00ff06 476e49
 
-model 556
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k1 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k2 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=V undo=0 redo=0 last=- | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=0 redo=0 last=- | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
 @ 268
-model 556
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k1 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k2 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=V undo=0 redo=0 last=- | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=0 redo=0 last=- | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -3465,8 +3463,8 @@ b60049 000000 000000 000000 000000 000000 000000 000000 b60049 000000 000000 b60
 2400db 000000 000000 000000 2400db 000000 000000 2400db 2400db 2400db 000000 2400db 000000 000000 000000 2400db 000000 000000
 0000ff 000000 000000 000000 0000ff 000000 000000 0000ff 0000ff 0000ff 000000 0000ff 000000 000000 000000 0000ff 00ff06 476e49
 
-model 556
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k1 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k2 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 270
 oled 1597
 P1hex 128 48
@@ -3519,8 +3517,8 @@ P1hex 128 48
 00000000000000000000000000000000
 00000000000000000000000000000000
 
-model 556
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k1 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k2 n=7: 0/0 96/0 168/0 192/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -3539,11 +3537,11 @@ b60049 000000 000000 000000 000000 000000 000000 000000 b60049 000000 000000 b60
 2400db 000000 000000 000000 2400db 000000 2400db 2400db 2400db 2400db 000000 2400db 000000 000000 000000 2400db 000000 000000
 0000ff 000000 000000 000000 0000ff 000000 0000ff 0000ff 0000ff 0000ff 000000 0000ff 000000 000000 000000 0000ff 00ff06 476e49
 
-model 574
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=8: 0/0 96/0 144/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k1 n=8: 0/0 96/0 144/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k2 n=8: 0/0 96/0 144/0 168/0 192/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=V undo=2 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=2 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 273
-model 574
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=8: 0/0 96/0 144/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k1 n=8: 0/0 96/0 144/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k2 n=8: 0/0 96/0 144/0 168/0 192/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=V undo=2 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=2 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -3599,8 +3597,8 @@ P1hex 128 48
 00000000000000000000000000000000
 00000000000000000000000000000000
 
-model 574
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=8: 0/0 96/0 144/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k1 n=8: 0/0 96/0 144/0 168/0 192/0 216/0 264/0 360/0] [c0r2 p4 k2 n=8: 0/0 96/0 144/0 168/0 192/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=V undo=3 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=3 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 276
 oled 1597
 P1hex 128 48
@@ -3663,8 +3661,8 @@ b60049 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 b60
 2400db 000000 000000 000000 2400db 000000 2400db 2400db 000000 2400db 000000 2400db 000000 000000 000000 2400db 000000 000000
 0000ff 000000 000000 000000 0000ff 000000 0000ff 0000ff 000000 0000ff 000000 0000ff 000000 000000 000000 0000ff 00ff06 476e49
 
-model 556
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 0/0 96/0 144/0 168/0 216/0 264/0 360/0] [c0r2 p4 k1 n=7: 0/0 96/0 144/0 168/0 216/0 264/0 360/0] [c0r2 p4 k2 n=7: 0/0 96/0 144/0 168/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=V undo=3 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=3 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -3730,8 +3728,8 @@ b60049 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 b60
 2400db 000000 000000 000000 2400db 000000 2400db 2400db 000000 2400db 000000 2400db 000000 000000 000000 2400db 000000 000000
 0000ff 000000 000000 000000 0000ff 000000 0000ff 0000ff 000000 0000ff 000000 0000ff 000000 000000 000000 0000ff 00ff06 063e08
 
-model 556
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 0/0 96/0 144/0 168/0 216/0 264/0 360/0] [c0r2 p4 k1 n=7: 0/0 96/0 144/0 168/0 216/0 264/0 360/0] [c0r2 p4 k2 n=7: 0/0 96/0 144/0 168/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 279
 oled 1597
 P1hex 128 48
@@ -3784,8 +3782,8 @@ P1hex 128 48
 00000000000000000000000000000000
 00000000000000000000000000000000
 
-model 556
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 0/0 96/0 144/0 168/0 216/0 264/0 360/0] [c0r2 p4 k1 n=7: 0/0 96/0 144/0 168/0 216/0 264/0 360/0] [c0r2 p4 k2 n=7: 0/0 96/0 144/0 168/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -3802,11 +3800,11 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 
-model 556
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 168/0 336/0] [c0r0 p4 k1 n=2: 168/0 336/0] [c0r0 p4 k2 n=2: 168/0 336/0] [c0r1 p4 k0 n=2: 264/0 312/0] [c0r1 p4 k1 n=2: 264/0 312/0] [c0r1 p4 k2 n=2: 264/0 312/0] [c0r2 p4 k0 n=7: 0/0 96/0 144/0 168/0 216/0 264/0 360/0] [c0r2 p4 k1 n=7: 0/0 96/0 144/0 168/0 216/0 264/0 360/0] [c0r2 p4 k2 n=7: 0/0 96/0 144/0 168/0 216/0 264/0 360/0] | sel song=- c0=- c1=- | type=- undo=4 redo=0 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=4 redo=0 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 284
-model 557
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 192/0 360/0] [c0r0 p4 k1 n=2: 192/0 360/0] [c0r0 p4 k2 n=2: 192/0 360/0] [c0r1 p4 k0 n=2: 288/0 336/0] [c0r1 p4 k1 n=2: 288/0 336/0] [c0r1 p4 k2 n=2: 288/0 336/0] [c0r2 p4 k0 n=7: 0/0 24/0 120/0 168/0 192/0 240/0 288/0] [c0r2 p4 k1 n=7: 0/0 24/0 120/0 168/0 192/0 240/0 288/0] [c0r2 p4 k2 n=7: 0/0 24/0 120/0 168/0 192/0 240/0 288/0] | sel song=- c0=- c1=- | type=- undo=5 redo=0 last=21 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=5 redo=0 last=21 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 294
 popups 16
 popup 1 : 1 : 1
@@ -3815,12 +3813,6 @@ popup 1 : 1 : 1
 popups 16
 popup 1 : 1 : 1
 
-@ 297
-model 554
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 0/0 216/0] [c0r0 p4 k1 n=2: 0/0 216/0] [c0r0 p4 k2 n=2: 0/0 216/0] [c0r1 p4 k0 n=2: 312/0 360/0] [c0r1 p4 k1 n=2: 312/0 360/0] [c0r1 p4 k2 n=2: 312/0 360/0] [c0r2 p4 k0 n=7: 24/0 48/0 144/0 192/0 216/0 264/0 312/0] [c0r2 p4 k1 n=7: 24/0 48/0 144/0 192/0 216/0 264/0 312/0] [c0r2 p4 k2 n=7: 24/0 48/0 144/0 192/0 216/0 264/0 312/0] | sel song=- c0=- c1=- | type=- undo=5 redo=0 last=21 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
-@ 304
-model 551
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 24/0 240/0] [c0r0 p4 k1 n=2: 24/0 240/0] [c0r0 p4 k2 n=2: 24/0 240/0] [c0r1 p4 k0 n=2: 0/0 336/0] [c0r1 p4 k1 n=2: 0/0 336/0] [c0r1 p4 k2 n=2: 0/0 336/0] [c0r2 p4 k0 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k1 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k2 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] | sel song=- c0=- c1=- | type=- undo=5 redo=0 last=21 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 313
 oled 1597
 P1hex 128 48
@@ -3883,8 +3875,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 476e49
 
-model 551
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 24/0 240/0] [c0r0 p4 k1 n=2: 24/0 240/0] [c0r0 p4 k2 n=2: 24/0 240/0] [c0r1 p4 k0 n=2: 0/0 336/0] [c0r1 p4 k1 n=2: 0/0 336/0] [c0r1 p4 k2 n=2: 0/0 336/0] [c0r2 p4 k0 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k1 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k2 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] | sel song=- c0=- c1=- | type=V undo=5 redo=0 last=21 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=5 redo=0 last=21 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 315
 pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
@@ -3962,8 +3954,8 @@ pads 1008
 000000 000000 2400db 2400db 000000 000000 000000 2400db 000000 2400db 2400db 000000 2400db 000000 2400db 000000 000000 000000
 000000 000000 0000ff 0000ff 000000 000000 000000 0000ff 000000 0000ff 0000ff 000000 0000ff 000000 0000ff 000000 00ff06 063e08
 
-model 550
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 24/0 240/0] [c0r0 p4 k1 n=2: 24/0 240/0] [c0r0 p4 k2 n=2: 24/0 240/0] [c0r1 p4 k0 n=2: 0/0 336/0] [c0r1 p4 k1 n=2: 0/0 336/0] [c0r1 p4 k2 n=2: 0/0 336/0] [c0r2 p4 k0 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k1 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k2 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] | sel song=- c0=- c1=- | type=V undo=6 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=6 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 318
 oled 1597
 P1hex 128 48
@@ -4016,8 +4008,8 @@ P1hex 128 48
 00000000000000000000000000000000
 00000000000000000000000000000000
 
-model 550
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 24/0 240/0] [c0r0 p4 k1 n=2: 24/0 240/0] [c0r0 p4 k2 n=2: 24/0 240/0] [c0r1 p4 k0 n=2: 0/0 336/0] [c0r1 p4 k1 n=2: 0/0 336/0] [c0r1 p4 k2 n=2: 0/0 336/0] [c0r2 p4 k0 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k1 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k2 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] | sel song=- c0=- c1=- | type=V undo=6 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=6 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -4074,17 +4066,17 @@ P1hex 128 48
 00000000000000000000000000000000
 
 pads 1008
-000000 000000 070707 000000 000000 070707 000000 070707 070707 070707 070707 070707 070707 000000 827882 827882 000000 000000
+000000 000000 070707 000000 000000 070707 000000 070707 070707 070707 070707 070707 070707 000000 070707 070707 000000 000000
 000000 000000 070707 070707 000000 000000 070707 000000 070707 070707 070707 070707 070707 000000 000000 000000 000000 000000
 000000 000000 070707 070707 070707 070707 070707 070707 000000 000000 000000 000000 070707 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 070707 070707 070707 000000 070707 000000 000000 000000 000000 000000
 000000 000000 070707 070707 000000 000000 070707 000000 070707 070707 000000 000000 000000 070707 070707 000000 000000 000000
 000000 000000 000000 000000 000000 000000 070707 000000 070707 070707 070707 070707 000000 000000 000000 000000 000000 000000
 000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 000000 000000 000000 000000 070707 000000 000000
-000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 070707 070707 070707 070707 827882 00ff06 063e08
+000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 070707 070707 070707 070707 070707 00ff06 063e08
 
-model 550
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 24/0 240/0] [c0r0 p4 k1 n=2: 24/0 240/0] [c0r0 p4 k2 n=2: 24/0 240/0] [c0r1 p4 k0 n=2: 0/0 336/0] [c0r1 p4 k1 n=2: 0/0 336/0] [c0r1 p4 k2 n=2: 0/0 336/0] [c0r2 p4 k0 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k1 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k2 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] | sel song=- c0=- c1=- | type=P undo=6 redo=0 last=1 | mode=o ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=P undo=6 redo=0 last=1 | mode=o ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -4150,8 +4142,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 063e08
 
-model 559
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 24/0 240/0] [c0r0 p4 k1 n=2: 24/0 240/0] [c0r0 p4 k2 n=2: 24/0 240/0] [c0r1 p4 k0 n=2: 0/0 336/0] [c0r1 p4 k1 n=2: 0/0 336/0] [c0r1 p4 k2 n=2: 0/0 336/0] [c0r2 p4 k0 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k1 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k2 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] | sel song=- c0=0:0:23@6,3 c1=- | type=P undo=6 redo=0 last=1 | mode=p ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 214
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=0:0:23@6,3 c1=- | type=P undo=6 redo=0 last=1 | mode=p ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 329
 oled 1597
 P1hex 128 48
@@ -4205,17 +4197,17 @@ P1hex 128 48
 00000000000000000000000000000000
 
 pads 1008
-000000 000000 070707 000000 000000 070707 000000 070707 070707 070707 070707 070707 070707 000000 827882 827882 000000 000000
+000000 000000 070707 000000 000000 070707 000000 070707 070707 070707 070707 070707 070707 000000 070707 070707 000000 000000
 000000 000000 070707 070707 000000 000000 070707 000000 070707 070707 070707 070707 070707 000000 000000 000000 000000 000000
 000000 000000 070707 070707 070707 070707 070707 070707 000000 000000 000000 000000 070707 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 070707 070707 070707 000000 070707 000000 000000 000000 000000 000000
 000000 000000 070707 070707 000000 000000 070707 000000 070707 070707 000000 000000 000000 070707 070707 000000 000000 000000
 000000 000000 000000 000000 000000 000000 070707 000000 070707 070707 070707 070707 000000 000000 000000 000000 000000 000000
 000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 000000 000000 000000 000000 070707 000000 000000
-000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 070707 070707 070707 070707 827882 00ff06 063e08
+000000 000000 070707 070707 070707 070707 070707 000000 070707 070707 000000 070707 070707 070707 070707 070707 00ff06 063e08
 
-model 550
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 24/0 240/0] [c0r0 p4 k1 n=2: 24/0 240/0] [c0r0 p4 k2 n=2: 24/0 240/0] [c0r1 p4 k0 n=2: 0/0 336/0] [c0r1 p4 k1 n=2: 0/0 336/0] [c0r1 p4 k2 n=2: 0/0 336/0] [c0r2 p4 k0 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k1 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k2 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] | sel song=- c0=- c1=- | type=P undo=6 redo=0 last=1 | mode=o ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=P undo=6 redo=0 last=1 | mode=o ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -4232,14 +4224,14 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 
-model 550
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 24/0 240/0] [c0r0 p4 k1 n=2: 24/0 240/0] [c0r0 p4 k2 n=2: 24/0 240/0] [c0r1 p4 k0 n=2: 0/0 336/0] [c0r1 p4 k1 n=2: 0/0 336/0] [c0r1 p4 k2 n=2: 0/0 336/0] [c0r2 p4 k0 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k1 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k2 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] | sel song=- c0=- c1=- | type=- undo=6 redo=0 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=6 redo=0 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 338
-model 554
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k1 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k2 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] | sel song=- c0=- c1=- | type=- undo=7 redo=0 last=21 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=7 redo=0 last=21 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 340
-model 550
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 24/0 240/0] [c0r0 p4 k1 n=2: 24/0 240/0] [c0r0 p4 k2 n=2: 24/0 240/0] [c0r1 p4 k0 n=2: 0/0 336/0] [c0r1 p4 k1 n=2: 0/0 336/0] [c0r1 p4 k2 n=2: 0/0 336/0] [c0r2 p4 k0 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k1 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k2 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] | sel song=- c0=- c1=- | type=- undo=6 redo=1 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=6 redo=1 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 348
 popups 16
 popup 1 : 1 : 1
@@ -4310,8 +4302,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 000000
 
-model 550
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 24/0 240/0] [c0r0 p4 k1 n=2: 24/0 240/0] [c0r0 p4 k2 n=2: 24/0 240/0] [c0r1 p4 k0 n=2: 0/0 336/0] [c0r1 p4 k1 n=2: 0/0 336/0] [c0r1 p4 k2 n=2: 0/0 336/0] [c0r2 p4 k0 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k1 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k2 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] | sel song=- c0=- c1=- | type=P undo=6 redo=1 last=1 | mode=o ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=P undo=6 redo=1 last=1 | mode=o ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 369
 oled 20
 (a UI over the view)
@@ -4325,24 +4317,21 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 
-model 550
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 24/0 240/0] [c0r0 p4 k1 n=2: 24/0 240/0] [c0r0 p4 k2 n=2: 24/0 240/0] [c0r1 p4 k0 n=2: 0/0 336/0] [c0r1 p4 k1 n=2: 0/0 336/0] [c0r1 p4 k2 n=2: 0/0 336/0] [c0r2 p4 k0 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k1 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k2 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] | sel song=- c0=- c1=- | type=- undo=6 redo=1 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=6 redo=1 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 382
-model 550
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 24/0 240/0] [c0r0 p4 k1 n=2: 24/0 240/0] [c0r0 p4 k2 n=2: 24/0 240/0] [c0r1 p4 k0 n=2: 0/0 336/0] [c0r1 p4 k1 n=2: 0/0 336/0] [c0r1 p4 k2 n=2: 0/0 336/0] [c0r2 p4 k0 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k1 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k2 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] | sel song=- c0=- c1=- | type=- undo=0 redo=0 last=- | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=0 redo=0 last=- | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 389
 popups 16
 popup 1 : 1 : 1
 
 @ 400
-model 554
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k1 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k2 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] | sel song=- c0=- c1=- | type=- undo=1 redo=0 last=21 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
-@ 403
-model 545
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 72/0 288/0] [c0r0 p4 k1 n=2: 72/0 288/0] [c0r0 p4 k2 n=2: 72/0 288/0] [c0r1 p4 k0 n=2: 0/0 48/0] [c0r1 p4 k1 n=2: 0/0 48/0] [c0r1 p4 k2 n=2: 0/0 48/0] [c0r2 p4 k0 n=7: 0/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k1 n=7: 0/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k2 n=7: 0/0 96/0 120/0 216/0 264/0 288/0 336/0] | sel song=- c0=- c1=- | type=- undo=1 redo=0 last=21 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=1 redo=0 last=21 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 405
-model 545
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 72/0 288/0] [c0r0 p4 k1 n=2: 72/0 288/0] [c0r0 p4 k2 n=2: 72/0 288/0] [c0r1 p4 k0 n=2: 0/0 48/0] [c0r1 p4 k1 n=2: 0/0 48/0] [c0r1 p4 k2 n=2: 0/0 48/0] [c0r2 p4 k0 n=7: 0/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k1 n=7: 0/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k2 n=7: 0/0 96/0 120/0 216/0 264/0 288/0 336/0] | sel song=- c0=- c1=- | type=- undo=1 redo=0 last=21 | mode=- ctx=kit presses=0 held=01 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=1 redo=0 last=21 | mode=- ctx=kit presses=0 held=01 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 popup 
 
@@ -4408,11 +4397,11 @@ b60049 000000 000000 000000 b60049 b60049 000000 000000 000000 000000 000000 000
 2400db 000000 000000 000000 2400db 2400db 000000 000000 000000 2400db 000000 2400db 2400db 000000 2400db 000000 000000 000000
 0000ff 000000 000000 000000 0000ff 0000ff 000000 000000 000000 0000ff 000000 0000ff 0000ff 000000 0000ff 000000 00ff06 476e49
 
-model 545
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 72/0 288/0] [c0r0 p4 k1 n=2: 72/0 288/0] [c0r0 p4 k2 n=2: 72/0 288/0] [c0r1 p4 k0 n=2: 0/0 48/0] [c0r1 p4 k1 n=2: 0/0 48/0] [c0r1 p4 k2 n=2: 0/0 48/0] [c0r2 p4 k0 n=7: 0/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k1 n=7: 0/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k2 n=7: 0/0 96/0 120/0 216/0 264/0 288/0 336/0] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=21 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=21 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 408
-model 545
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 72/0 288/0] [c0r0 p4 k1 n=2: 72/0 288/0] [c0r0 p4 k2 n=2: 72/0 288/0] [c0r1 p4 k0 n=2: 0/0 48/0] [c0r1 p4 k1 n=2: 0/0 48/0] [c0r1 p4 k2 n=2: 0/0 48/0] [c0r2 p4 k0 n=7: 0/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k1 n=7: 0/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k2 n=7: 0/0 96/0 120/0 216/0 264/0 288/0 336/0] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=21 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=21 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -4429,14 +4418,14 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 
-model 550
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 24/0 240/0] [c0r0 p4 k1 n=2: 24/0 240/0] [c0r0 p4 k2 n=2: 24/0 240/0] [c0r1 p4 k0 n=2: 0/0 336/0] [c0r1 p4 k1 n=2: 0/0 336/0] [c0r1 p4 k2 n=2: 0/0 336/0] [c0r2 p4 k0 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k1 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] [c0r2 p4 k2 n=7: 48/0 72/0 168/0 216/0 240/0 288/0 336/0] | sel song=- c0=- c1=- | type=- undo=0 redo=1 last=- | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=0 redo=1 last=- | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 422
-model 554
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k1 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k2 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] | sel song=- c0=- c1=- | type=- undo=1 redo=0 last=21 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=1 redo=0 last=21 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 424
-model 554
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k1 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k2 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] | sel song=- c0=- c1=- | type=- undo=1 redo=0 last=21 | mode=- ctx=kit presses=0 held=01 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=1 redo=0 last=21 | mode=- ctx=kit presses=0 held=01 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 popup 
 
@@ -4502,24 +4491,24 @@ pads 1008
 000000 000000 000000 2400db 2400db 000000 000000 000000 2400db 000000 2400db 2400db 000000 2400db 000000 2400db 000000 000000
 000000 000000 000000 0000ff 0000ff 000000 000000 000000 0000ff 000000 0000ff 0000ff 000000 0000ff 000000 0000ff 00ff06 476e49
 
-model 554
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k1 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k2 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=21 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=21 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 427
-model 554
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k1 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k2 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=21 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=21 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
 @ 428
-model 554
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k1 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k2 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=21 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=21 | mode=n ctx=kit presses=0 held=01 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 429
 popups 7
 cancel
 
 @ 431
-model 554
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k1 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k2 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=21 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=1 redo=0 last=21 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -4589,11 +4578,11 @@ pads 1008
 000000 000000 2400db 2400db 2400db 000000 000000 000000 2400db 000000 2400db 2400db 000000 2400db 000000 2400db 000000 000000
 000000 000000 0000ff 0000ff 0000ff 000000 000000 000000 0000ff 000000 0000ff 0000ff 000000 0000ff 000000 0000ff 00ff06 476e49
 
-model 568
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k1 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k2 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] | sel song=- c0=- c1=- | type=V undo=2 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=2 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 440
-model 568
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k1 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k2 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] | sel song=- c0=- c1=- | type=V undo=2 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=2 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -4610,8 +4599,8 @@ pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
 
-model 568
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k1 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k2 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] | sel song=- c0=- c1=- | type=- undo=2 redo=0 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=- undo=2 redo=0 last=1 | mode=- ctx=kit presses=0 held=00 root=i ui=i interp=1 padsel=0 menu=0 leds=b5 
 @ 444
 oled 1597
 P1hex 128 48
@@ -4674,8 +4663,8 @@ pads 1008
 000000 000000 2400db 2400db 2400db 000000 000000 000000 2400db 000000 2400db 2400db 000000 2400db 000000 2400db 000000 000000
 000000 000000 0000ff 0000ff 0000ff 000000 000000 000000 0000ff 000000 0000ff 0000ff 000000 0000ff 000000 0000ff 00ff06 476e49
 
-model 568
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k1 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k2 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] | sel song=- c0=- c1=- | type=V undo=2 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=2 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 446
 pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 ff0000 000000 000000
@@ -4688,8 +4677,8 @@ pads 1008
 000000 000000 0000ff 0000ff 0000ff 000000 000000 000000 0000ff 000000 0000ff 0000ff 000000 0000ff 000000 0000ff 00ff06 063e08
 
 @ 447
-model 568
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k1 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k2 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] | sel song=- c0=- c1=- | type=V undo=3 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=3 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 448
 pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 ff0000 000000 000000
@@ -4701,8 +4690,8 @@ pads 1008
 000000 000000 000000 2400db 2400db 000000 000000 000000 2400db 000000 2400db 2400db 000000 2400db 000000 2400db 000000 000000
 000000 000000 000000 0000ff 0000ff 000000 000000 000000 0000ff 000000 0000ff 0000ff 000000 0000ff 000000 0000ff 00ff06 063e08
 
-model 553
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k1 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k2 n=7: 72/0 96/0 192/0 240/0 264/0 312/0 360/0] | sel song=- c0=- c1=- | type=V undo=3 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=3 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -4717,8 +4706,8 @@ pads 1008
 000000 000000 2400db 2400db 2400db 000000 000000 000000 2400db 000000 2400db 2400db 000000 2400db 000000 2400db 000000 000000
 000000 000000 0000ff 0000ff 0000ff 000000 000000 000000 0000ff 000000 0000ff 0000ff 000000 0000ff 000000 0000ff 00ff06 063e08
 
-model 568
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k1 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] [c0r2 p4 k2 n=8: 48/0 72/0 96/0 192/0 240/0 264/0 312/0 360/0] | sel song=- c0=- c1=- | type=V undo=2 redo=1 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=2 redo=1 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 452
 pads 1008
 ff0000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000
@@ -4730,8 +4719,8 @@ b60049 000000 000000 b60049 b60049 b60049 000000 000000 000000 000000 000000 000
 2400db 000000 000000 2400db 2400db 2400db 000000 000000 000000 2400db 000000 2400db 2400db 000000 2400db 000000 000000 000000
 0000ff 000000 000000 0000ff 0000ff 0000ff 000000 000000 000000 0000ff 000000 0000ff 0000ff 000000 0000ff 000000 00ff06 063e08
 
-model 566
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=8: 0/0 72/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k1 n=8: 0/0 72/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k2 n=8: 0/0 72/0 96/0 120/0 216/0 264/0 288/0 336/0] | sel song=- c0=- c1=- | type=V undo=3 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=3 redo=0 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 20
 popup Rotated right
 
@@ -4797,11 +4786,11 @@ b60049 000000 000000 b60049 b60049 b60049 000000 000000 000000 000000 000000 000
 2400db 000000 000000 2400db 2400db 2400db 2400db 000000 000000 2400db 000000 2400db 2400db 000000 2400db 000000 000000 000000
 0000ff 000000 000000 0000ff 0000ff 0000ff 0000ff 000000 000000 0000ff 000000 0000ff 0000ff 000000 0000ff 000000 00ff06 063e08
 
-model 583
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=9: 0/0 72/0 96/0 120/0 144/0 216/0 264/0 288/0 336/0] [c0r2 p4 k1 n=9: 0/0 72/0 96/0 120/0 144/0 216/0 264/0 288/0 336/0] [c0r2 p4 k2 n=9: 0/0 72/0 96/0 120/0 144/0 216/0 264/0 288/0 336/0] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 455
-model 583
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=9: 0/0 72/0 96/0 120/0 144/0 216/0 264/0 288/0 336/0] [c0r2 p4 k1 n=9: 0/0 72/0 96/0 120/0 144/0 216/0 264/0 288/0 336/0] [c0r2 p4 k2 n=9: 0/0 72/0 96/0 120/0 144/0 216/0 264/0 288/0 336/0] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 
@@ -4820,8 +4809,8 @@ b60049 000000 000000 b60049 b60049 b60049 000000 000000 000000 000000 000000 000
 2400db 000000 000000 2400db 2400db 2400db 000000 000000 000000 2400db 000000 2400db 2400db 000000 2400db 000000 000000 000000
 0000ff 000000 000000 0000ff 0000ff 0000ff 000000 000000 000000 0000ff 000000 0000ff 0000ff 000000 0000ff 000000 00ff06 063e08
 
-model 566
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=8: 0/0 72/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k1 n=8: 0/0 72/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k2 n=8: 0/0 72/0 96/0 120/0 216/0 264/0 288/0 336/0] | sel song=- c0=- c1=- | type=V undo=3 redo=1 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 206
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=3 redo=1 last=27 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 459
 oled 1597
 P1hex 128 48
@@ -4884,8 +4873,8 @@ b60049 000000 000000 b60049 b60049 b60049 000000 000000 000000 000000 000000 b60
 2400db 000000 000000 2400db 2400db 2400db 000000 000000 000000 2400db 000000 2400db 2400db 000000 2400db 000000 000000 000000
 0000ff 000000 000000 0000ff 0000ff 0000ff 000000 000000 000000 0000ff 000000 0000ff 0000ff 000000 0000ff 000000 00ff06 063e08
 
-model 565
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=8: 0/0 72/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k1 n=8: 0/0 72/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k2 n=8: 0/0 72/0 96/0 120/0 216/0 264/0 288/0 336/0] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 @ 460
 oled 1597
 P1hex 128 48
@@ -4938,8 +4927,8 @@ P1hex 128 48
 00000000000000000000000000000000
 00000000000000000000000000000000
 
-model 565
-lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] [c0r0 p4 k0 n=2: 48/0 264/0] [c0r0 p4 k1 n=2: 48/0 264/0] [c0r0 p4 k2 n=2: 48/0 264/0] [c0r1 p4 k0 n=2: 24/0 360/0] [c0r1 p4 k1 n=2: 24/0 360/0] [c0r1 p4 k2 n=2: 24/0 360/0] [c0r2 p4 k0 n=8: 0/0 72/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k1 n=8: 0/0 72/0 96/0 120/0 216/0 264/0 288/0 336/0] [c0r2 p4 k2 n=8: 0/0 72/0 96/0 120/0 216/0 264/0 288/0 336/0] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
+model 205
+lanes: [c0r0 p2 k-62952 n=3: 261/429496720 264/754974720 288/429496720] | sel song=- c0=- c1=- | type=V undo=4 redo=0 last=1 | mode=n ctx=kit presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b5 
 popups 7
 cancel
 

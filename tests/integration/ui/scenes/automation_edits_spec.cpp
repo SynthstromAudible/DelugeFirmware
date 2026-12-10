@@ -183,6 +183,33 @@ private:
 	void take(const diff::Frame& frame) { popups += frame.popups; }
 };
 
+/// @brief A live run of steps into the automation view hosted as the root (the scene's root view, the device's
+///        path), from its context's start, a frame after each.
+struct RootRun {
+	am::Rig rig;
+	am::ShimSide side{rig};
+	uint32_t at_ms = diff::kFirstFrameMs;
+
+	explicit RootRun(K kind, bool playing = false) : rig(kind) {
+		rig.playing = playing;
+		side.enter();
+		(void)side.frame(at_ms);
+	}
+	void feed(const Steps& steps) {
+		for (const diff::Step& step : steps.s) {
+			at_ms += 1;
+			side.feed(step, at_ms);
+			at_ms += step.wait_ms;
+			(void)side.frame(at_ms);
+		}
+	}
+	/// @brief Time passing with no input, then a frame.
+	void settle() {
+		at_ms += 10;
+		(void)side.frame(at_ms);
+	}
+};
+
 /// @brief An oracle case: its context, the steps that set it up, and the legacy gesture whose result it keeps.
 struct OracleCase {
 	std::string_view name;
@@ -627,7 +654,45 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 		expect(undo_depth()).to_equal(before);
 	});
 
-	it("makes a CC its MIDI clip does not hold yet with a write to it, one undo taking back both", _ {
+	it("draws a MIDI clip's overview over CCs it does not hold, making none and taking no undo step", _ {
+		RootRun run{K::MIDI};
+		const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+		const project::ParamAddress cc74 = project::ParamAddress::of(
+		    owner.owner, {.space = project::ParamSpace::MIDI_CC, .id = deluge::plugin::ParamId{kRenamedCc}},
+		    owner.clip_id);
+		run.settle();
+		run.settle();
+		expect(lane_held(cc74)).to_be_false();
+		expect(undo_depth()).to_equal(0);
+	});
+
+	it("makes a CC its MIDI clip does not hold yet with a pad's write in the param editor, one undo taking back both",
+	   _ {
+		   RootRun run{K::MIDI};
+		   const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+		   const project::ParamAddress cc74 = project::ParamAddress::of(
+		       owner.owner, {.space = project::ParamSpace::MIDI_CC, .id = deluge::plugin::ParamId{kRenamedCc}},
+		       owner.clip_id);
+		   run.feed(Steps{}.pad(kCc74X, kCc74Y));
+		   run.settle();
+		   expect(lane_held(cc74)).to_be_false();
+		   const int32_t before = undo_depth();
+		   run.feed(Steps{}.pad(4, 5));
+		   run.settle();
+		   expect(lane_held(cc74)).to_be_true();
+		   const project::DocAutoParam* const doc = deluge::bridge::doc_at(*currentSong, cc74);
+		   expect(doc).not_().to_be_null();
+		   if (doc != nullptr) {
+			   expect(doc->nodes.empty()).to_be_false();
+		   }
+		   expect(undo_depth()).to_equal(before + 1);
+		   (void)actionLogger.undo();
+		   run.settle();
+		   expect(lane_held(cc74)).to_be_false();
+		   expect(undo_depth()).to_equal(before);
+	   });
+
+	it("makes a CC its MIDI clip does not hold yet through the write_region port, one undo taking back both", _ {
 		LegacyRun run{K::MIDI};
 		run.settle();
 		const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);

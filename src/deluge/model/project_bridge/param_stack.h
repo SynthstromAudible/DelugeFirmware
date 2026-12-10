@@ -102,6 +102,10 @@ struct OwnerLane {
 /// does not hold yet is not found. Use it at once.
 [[nodiscard]] std::optional<LaneTarget> lane_exact_found(::Song& song, const project::ParamAddress& address);
 
+/// @brief Whether @p address is an expression lane of an owner that keeps expression lanes but holds no expression
+/// set yet, which a write's lane_exact makes. A pure read.
+[[nodiscard]] bool expression_set_missing(::Song& song, const project::ParamAddress& address);
+
 /// @brief The model lane @p address names exactly in @p song (lane_exact_found's), or null where the owner holds no
 /// such lane. Use it at once.
 [[nodiscard]] project::DocAutoParam* doc_at(::Song& song, const project::ParamAddress& address);

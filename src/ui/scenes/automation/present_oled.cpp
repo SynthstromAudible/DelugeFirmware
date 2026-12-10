@@ -103,9 +103,10 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 		return;
 	}
 	const std::optional<bind::LaneFacts> lane = f->lane(*address, window());
-	if (!lane || !lane->held) {
+	if (!lane || (!lane->held && lane->shape == bind::LaneShape::CableDepth)) {
 		// No lane to show: the owner holds no such param (a kit's MIDI or gate drum), or a cable its sound does not
-		// hold until a pad of the editor makes it. The screen stays clear.
+		// hold until a pad of the editor makes it. The screen stays clear. A lane only a write makes (a MIDI clip's
+		// CC) shows its starting value.
 		return;
 	}
 	// `main`'s view sets the rings each time its screen draws while it is current (`renderOLED` →

@@ -121,23 +121,18 @@ inline constexpr int32_t kKnobOffset = 64;
 	return static_cast<uint8_t>(cc);
 }
 
-/// The lane @p address (a lane's address) names, as the view shows it. A MIDI clip's CC it does not hold yet is made
-/// as legacy's display makes it, with no undo step (`midi_ccs::Record::No`), before the look-up would make it as an
-/// edit's (recorded). None for a param the owner does not hold.
+/// The lane @p address (a lane's address) names, as the view shows it: a display makes nothing, so a lane the owner
+/// does not hold yet (a MIDI clip's CC, a cable, an expression set) is none until an edit's write makes it.
 [[nodiscard]] inline std::optional<bridge::LaneTarget> lane_shown(const project::ParamAddress& address) {
 	if (currentSong == nullptr) {
 		return std::nullopt;
 	}
-	if (const std::optional<uint8_t> cc = cc_to_make(address)) {
-		(void)edits::midi_ccs::ensure(*currentSong, {.owner = address.owner, .clip_id = address.clip_id}, *cc,
-		                              edits::midi_ccs::Record::No);
-	}
-	std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*currentSong, address);
+	std::optional<bridge::LaneTarget> lane = bridge::lane_exact_found(*currentSong, address);
 	return lane && lane->auto_param != nullptr ? lane : std::nullopt;
 }
 
 /// The length a lane spans: the arrangement's for the song, else its clip's, or its kit row's own when the row
-/// loops on its own.
+/// loops on its own. A lane its owner does not hold yet spans its owner's length.
 [[nodiscard]] inline int32_t effective_length(const project::ParamAddress& address,
                                               const std::optional<bridge::LaneTarget>& lane) {
 	if (address.owner.kind == project::OwnerId::Kind::SONG) {
@@ -146,9 +141,14 @@ inline constexpr int32_t kKnobOffset = 64;
 	if (lane) {
 		return bridge::lane_timing(*lane).loop_length;
 	}
-	const std::optional<bridge::LaneTarget> sound =
-	    currentSong != nullptr ? bridge::sound_lane_exact(*currentSong, address) : std::nullopt;
-	return sound ? bridge::lane_timing(*sound).loop_length : 0;
+	if (currentSong == nullptr) {
+		return 0;
+	}
+	if (const std::optional<bridge::LaneTarget> sound = bridge::sound_lane_exact(*currentSong, address)) {
+		return bridge::lane_timing(*sound).loop_length;
+	}
+	const std::optional<bridge::OwnerLane> owner = bridge::owner_lane_at(*currentSong, address);
+	return owner ? bridge::lane_timing(owner->lane).loop_length : 0;
 }
 
 /// Whether the gold knobs act on a timeline other than @p address's: the song's for its own lanes, else its clip.

@@ -124,6 +124,31 @@ bool awaits_cable(const ParamAddress& address) {
 	       && bridge::sound_lane_exact(*currentSong, address).has_value();
 }
 
+/// The knob position a cable not held yet reads: a depth of zero.
+constexpr int32_t kAbsentCableKnob = plugin::to_knob(plugin::MappingKind::CableDepth, 0);
+
+/// The knob position a MIDI CC its clip does not hold yet reads: the word zero a made CC starts at.
+constexpr int32_t kAbsentCcKnob = plugin::to_knob(plugin::MappingKind::Standard, 0);
+
+/// The knob position @p address reads while its owner does not hold its lane yet and an edit's write would make it
+/// (a cable, a MIDI clip's CC, an expression lane whose set is not made yet): unautomated at its starting value. None
+/// for a lane no write makes.
+std::optional<int32_t> absent_knob(const ParamAddress& address) {
+	if (awaits_cable(address)) {
+		return kAbsentCableKnob;
+	}
+	const ParamAddress at = lane_address(address);
+	if (cc_to_make(at)) {
+		return kAbsentCcKnob;
+	}
+	if (currentSong != nullptr && bridge::expression_set_missing(*currentSong, at)) {
+		// Pitch bend swings both ways around its word zero; Y and aftertouch use only the non-negative words.
+		return plugin::to_knob(
+		    at.id.value == X_PITCH_BEND ? plugin::MappingKind::Standard : plugin::MappingKind::Unipolar, 0);
+	}
+	return std::nullopt;
+}
+
 /// Whether @p lane holds automation.
 bool automated(const bridge::LaneTarget& lane) {
 	const project::DocAutoParam* const doc = bridge::doc_of(lane);
@@ -134,9 +159,6 @@ bool automated(const bridge::LaneTarget& lane) {
 int32_t knob_of(const bridge::LaneTarget& lane, int32_t pos) {
 	return params::knob_pos_for(lane.kind, lane.param_id, players::valuePossiblyAtPos(lane, pos));
 }
-
-/// The knob position a cable not held yet reads: a depth of zero.
-constexpr int32_t kAbsentCableKnob = plugin::to_knob(plugin::MappingKind::CableDepth, 0);
 
 /// The sound @p owner's params are a sound's of: a synth, or a kit row's sound drum; null for any other owner.
 ::Sound* sound_of(const LaneOwner& owner) {
@@ -263,7 +285,8 @@ public:
 	[[nodiscard]] std::optional<bind::LaneFacts> lane(const ParamAddress& address,
 	                                                  bind::LaneWindow window) const override {
 		const std::optional<bridge::LaneTarget> lane = lane_of(address);
-		if (!lane && !awaits_cable(address)) {
+		const std::optional<int32_t> absent = lane ? std::nullopt : absent_knob(address);
+		if (!lane && !absent) {
 			return std::nullopt;
 		}
 		// A MIDI clip's pitch bend is its expression lane, which swings both ways.
@@ -289,7 +312,7 @@ public:
 			// The column's value at its middle: what a single pad there reads and writes.
 			const auto width = static_cast<uint32_t>(columns.width(square, out.effective_length));
 			const int32_t middle = width != 3 ? start + static_cast<int32_t>(width >> 1) : start;
-			const int32_t knob = lane ? knob_of(*lane, middle) : kAbsentCableKnob;
+			const int32_t knob = lane ? knob_of(*lane, middle) : *absent;
 			out.columns[x] = bind::LaneColumn{.display = knob + kKnobOffset};
 		}
 		return out;
@@ -299,7 +322,7 @@ public:
 		if (const std::optional<bridge::LaneTarget> lane = lane_of(address)) {
 			return knob_of(*lane, pos);
 		}
-		return awaits_cable(address) ? std::optional{kAbsentCableKnob} : std::nullopt;
+		return absent_knob(address);
 	}
 
 	[[nodiscard]] std::optional<int32_t> shown_knob(const ParamAddress& address) const override {
@@ -352,7 +375,7 @@ public:
 				if (const std::optional<bridge::LaneTarget> lane = lane_of(address)) {
 					marks[x][y] = automated(*lane) ? ShortcutMark::Automated : ShortcutMark::Present;
 				}
-				else if (awaits_cable(address)) {
+				else if (absent_knob(address)) {
 					marks[x][y] = ShortcutMark::Present;
 				}
 			}
@@ -576,7 +599,8 @@ private:
 		return {text.c_str()};
 	}
 
-	/// The effects @p address's owner answers for, which a param's name may read (its filter's mode).
+	/// The effects @p address's owner answers for, which a param's name may read (its filter's mode), resolved with
+	/// nothing made.
 	[[nodiscard]] static std::optional<model::EffectsOwner> effects_of(const ParamAddress& address) {
 		if (currentSong == nullptr) {
 			return std::nullopt;
@@ -620,15 +644,26 @@ private:
 class HostAutomationSelection final : public bind::AutomationSelection {
 public:
 	void select_param(const LaneOwner& owner, ParamTarget target, std::optional<bind::ShortcutPad> pad) override {
-		automation_select_param({.plugin = owner.plugin, .target = target}, owner.source != ParamSource::Song);
 		// A MIDI clip names each lane by its CC, pitch bend, Y and aftertouch included, with the pad its overview
-		// shows it on, as a press there selects it.
-		if (owner.source == ParamSource::Midi && target.space == ParamSpace::MIDI_CC) {
+		// shows it on, as a press there selects it. A CC the clip does not hold yet is selected on the clip alone, and
+		// stays unmade until a write makes it.
+		const bool midi = owner.source == ParamSource::Midi && target.space == ParamSpace::MIDI_CC;
+		const ParamAddress address = address_on(owner, target);
+		if (!midi || !cc_to_make(lane_address(address))) {
+			automation_select_param({.plugin = owner.plugin, .target = target}, owner.source != ParamSource::Song);
+		}
+		if (midi) {
 			if (::Clip* const clip = clip_of(owner)) {
 				clip->selectedParam = project::PluginParam{.plugin = owner.plugin, .target = target};
+				clip->lastSelectedOutputType = clip->output->type;
+				clip->lastSelectedPatchSource = PatchSource::None;
+				clip->lastSelectedParamArrayPosition = 0;
 				const std::optional<bind::ShortcutPad> shown = automation_facts().shortcut_of(owner, target);
 				clip->lastSelectedParamShortcutX = shown ? shown->x : kNoSelection;
 				clip->lastSelectedParamShortcutY = shown ? shown->y : kNoSelection;
+				// The host's arms that ask the view whether it edits notes see the param editor.
+				automationView.automationParamType = AutomationParamType::PER_SOUND;
+				automation_redraw_screen();
 			}
 		}
 		// The pad it was pressed on is its shortcut's, which blinks while it is selected.

@@ -370,7 +370,7 @@ note_velocity_set_kit_row_(stopped).txt	legacy	-
 note_velocity_set_midi_(stopped).txt	legacy	-
 note_velocity_set_cv_(stopped).txt	legacy	-
 note_add_empty_synth_(stopped).txt	legacy	-
-note_add_empty_kit_row_(stopped).txt	legacy	-
+note_add_empty_kit_row_(stopped).txt	scene	fixed: a display makes no lane; main's overview makes the kit row's expression set, which the note's add then writes
 note_add_empty_midi_(stopped).txt	legacy	-
 note_add_empty_cv_(stopped).txt	legacy	-
 note_short_release_delete_synth_(stopped).txt	legacy	-
@@ -378,7 +378,7 @@ note_short_release_delete_kit_row_(stopped).txt	legacy	-
 note_short_release_delete_midi_(stopped).txt	legacy	-
 note_short_release_delete_cv_(stopped).txt	legacy	-
 note_held_audition_encoders_synth_(stopped).txt	legacy	-
-note_held_audition_encoders_kit_row_(stopped).txt	legacy	-
+note_held_audition_encoders_kit_row_(stopped).txt	scene	fixed: a display makes no lane; main's overview makes the kit row's expression set, which the note's add then writes
 note_held_audition_encoders_midi_(stopped).txt	legacy	-
 note_held_audition_encoders_cv_(stopped).txt	legacy	-
 note_velocity_nudge_synth_(stopped).txt	legacy	-
@@ -573,7 +573,7 @@ arrangement_cross_screen_led_(stopped).txt	scene	emulator a01-automation-arrange
 note_editor_title_and_leds_(stopped).txt	scene	emulator sm31-automation-note-editor:note_editor on main b6d9dafcd, to confirm at the flip
 audio_first_windows_(stopped).txt	scene	emulator a01-automation-audio:song on main b6d9dafcd, to confirm at the flip
 walk_synth_seed_1_(stopped).txt	legacy	-
-walk_kit_row_seed_2_(stopped).txt	legacy	-
+walk_kit_row_seed_2_(stopped).txt	scene	fixed: a display makes no lane; main's overview makes the kit row's expression set, which the note's add then writes
 walk_kit_entire_seed_3_(stopped).txt	legacy	-
 walk_midi_seed_4_(stopped).txt	legacy	-
 walk_cv_seed_5_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
@@ -952,7 +952,7 @@ note_velocity_set_kit_row_(playing).txt	legacy	-
 note_velocity_set_midi_(playing).txt	legacy	-
 note_velocity_set_cv_(playing).txt	legacy	-
 note_add_empty_synth_(playing).txt	legacy	-
-note_add_empty_kit_row_(playing).txt	legacy	-
+note_add_empty_kit_row_(playing).txt	scene	fixed: a display makes no lane; main's overview makes the kit row's expression set, which the note's add then writes
 note_add_empty_midi_(playing).txt	legacy	-
 note_add_empty_cv_(playing).txt	legacy	-
 note_short_release_delete_synth_(playing).txt	legacy	-
@@ -960,7 +960,7 @@ note_short_release_delete_kit_row_(playing).txt	legacy	-
 note_short_release_delete_midi_(playing).txt	legacy	-
 note_short_release_delete_cv_(playing).txt	legacy	-
 note_held_audition_encoders_synth_(playing).txt	legacy	-
-note_held_audition_encoders_kit_row_(playing).txt	legacy	-
+note_held_audition_encoders_kit_row_(playing).txt	scene	fixed: a display makes no lane; main's overview makes the kit row's expression set, which the note's add then writes
 note_held_audition_encoders_midi_(playing).txt	legacy	-
 note_held_audition_encoders_cv_(playing).txt	legacy	-
 note_velocity_nudge_synth_(playing).txt	legacy	-
@@ -1155,7 +1155,7 @@ arrangement_cross_screen_led_(playing).txt	scene	emulator a01-automation-arrange
 note_editor_title_and_leds_(playing).txt	scene	emulator sm31-automation-note-editor:note_editor on main b6d9dafcd, to confirm at the flip
 audio_first_windows_(playing).txt	scene	emulator a01-automation-audio:song on main b6d9dafcd, to confirm at the flip
 walk_synth_seed_1_(playing).txt	legacy	-
-walk_kit_row_seed_2_(playing).txt	legacy	-
+walk_kit_row_seed_2_(playing).txt	scene	fixed: a display makes no lane; main's overview makes the kit row's expression set, which the note's add then writes
 walk_kit_entire_seed_3_(playing).txt	legacy	-
 walk_midi_seed_4_(playing).txt	legacy	-
 walk_cv_seed_5_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)

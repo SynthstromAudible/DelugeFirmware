@@ -474,6 +474,20 @@ std::optional<LaneTarget> lane_exact_found(::Song& song, const project::ParamAdd
 	return paramInHolding(ownerOrBackedHolding(song, address), address, false, false);
 }
 
+bool expression_set_missing(::Song& song, const project::ParamAddress& address) {
+	if (address.space != project::ParamSpace::EXPRESSION) {
+		return false;
+	}
+	const Holding holding = ownerOrBackedHolding(song, address);
+	if (!holding.found()
+	    || (holding.holder != Holder::MIDI_CLIP && holding.holder != Holder::SOUND
+	        && holding.holder != Holder::NOTE_CLIP)) {
+		return false;
+	}
+	const ParamCollectionSummary* const summary = holding.manager->getExpressionParamSetSummary();
+	return summary == nullptr || summary->paramCollection == nullptr;
+}
+
 project::DocAutoParam* doc_at(::Song& song, const project::ParamAddress& address) {
 	const std::optional<LaneTarget> lane = lane_exact_found(song, address);
 	return lane && lane->auto_param != nullptr ? doc_of(*lane) : nullptr;
