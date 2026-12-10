@@ -424,6 +424,22 @@ class RefusalTests(unittest.TestCase):
         self.assertIn("maintenance flush register-cache", cmds)
         self.assertEqual(cmds[-1], "echo deluge-probe-load: launching\\n")
 
+    def test_the_jlink_check_stops_after_two_empty_reads_200_ms_apart(self):
+        # The loader answers a refusal within milliseconds of emptying the word, so a word still empty 200 ms
+        # later is a launch; the launched image is then halted about 3 times, not 20.
+        cmds = probe_load.launch_check_jlink()
+        loop = next(i for i, c in enumerate(cmds) if c.startswith("while "))
+        n = probe_load.LAUNCH_EMPTY_POLLS
+        self.assertIn(f"$deluge_empty < {n}", cmds[loop])
+        self.assertGreaterEqual((n - 1) * probe_load.LAUNCH_POLL_S, 0.2 - 1e-9)
+        self.assertLess(n, probe_load.LAUNCH_POLLS)
+        body = cmds[loop : cmds.index("end", loop)]
+        joined = "\n".join(body)
+        self.assertIn("set $deluge_empty = $deluge_empty + 1", joined)
+        self.assertIn("set $deluge_empty = 0", joined)
+        self.assertIn("0x444c484c", cmds[loop])
+        self.assertIn(f"$deluge_polls < {probe_load.LAUNCH_POLLS}", cmds[loop])
+
     def test_the_probe_rs_reads_go_through_the_mirror(self):
         base = ["probe-rs", "--chip", "R7S721020"]
         self.assertEqual(
@@ -497,6 +513,32 @@ class TranscriptTests(unittest.TestCase):
             "halted or the loader is not polling", probe_load.jlink_failure(never)
         )
         self.assertIn("did not finish", probe_load.jlink_failure(self.PREFLIGHT_OK))
+
+    def test_a_launch_check_cut_short_is_not_a_launch_never_requested(self):
+        lines = [
+            *self.PREFLIGHT_OK,
+            "deluge-probe-load: launch requested",
+            "Remote connection closed",
+        ]
+        text = probe_load.jlink_failure(lines)
+        self.assertIn("the launch check did not finish", text)
+        self.assertIn("Remote connection closed", text)
+        self.assertNotIn("never requested", text)
+
+    def test_a_script_that_stopped_without_detaching_says_the_core_may_be_halted(self):
+        for lines in (
+            ["Cannot access memory"],
+            list(self.PREFLIGHT_OK),
+            [*self.PREFLIGHT_OK, "deluge-probe-load: launch requested"],
+            [*self.PREFLIGHT_OK, "deluge-probe-load: the loader never held"],
+        ):
+            self.assertIn("core may be left halted", probe_load.jlink_failure(lines))
+        refused = [
+            *self.PREFLIGHT_OK,
+            "deluge-probe-load: launch requested",
+            line("refused", 31),
+        ]
+        self.assertNotIn("halted", probe_load.jlink_failure(refused))
 
 
 class MissingReadTests(unittest.TestCase):

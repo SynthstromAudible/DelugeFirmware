@@ -88,6 +88,11 @@ HOLD_POLLS = 40
 LAUNCH_POLL_S = 0.1
 LAUNCH_POLLS = 20
 LAUNCH_WAIT_S = LAUNCH_POLL_S * LAUNCH_POLLS
+# The J-Link watch ends early once the word has read empty on polls this far apart (LAUNCH_EMPTY_POLLS of them, one
+# LAUNCH_POLL_S of running apart): a refusal's HELD would have come back by then, and each poll halts the launched
+# image.
+LAUNCH_SETTLE_S = 0.2
+LAUNCH_EMPTY_POLLS = round(LAUNCH_SETTLE_S / LAUNCH_POLL_S) + 1
 
 
 class PlanError(ValueError):
@@ -202,7 +207,11 @@ def jlink_commands(p: Plan, files: Path) -> list[str]:
     One session from the trace-pin preflight to the launch check: a second gdb connection right after the first
     breaks the handshake through a remote J-Link. Every refusal prints its reads, detaches (which resumes the core)
     and quits non-zero; `jlink_failure` reads the transcript. A launch ends with the core halted and gdb's register
-    cache flushed, ready for the caller's `continue`."""
+    cache flushed, ready for the caller's `continue`.
+
+    A gdb error (a failed read or write, a lost server) aborts the script where it stands: no `detach` runs, gdb
+    quits from there, which may kill the session and leave the core halted. `jlink_failure` says so for every
+    transcript that stops short of a scripted end."""
     box = MAILBOX + MIRROR
     cmds = preflight_jlink()
     cmds += [
@@ -245,15 +254,28 @@ def jlink_commands(p: Plan, files: Path) -> list[str]:
 def launch_check_jlink() -> list[str]:
     """gdb commands that run the core for up to LAUNCH_WAIT_S after the launch request and watch the state word: HELD
     again prints the refusal's code (`deluge-probe-load: refused = <code>`), a word that stays non-empty says the loader
-    never took the request, and an empty one prints LAUNCHING_MARKER with the core halted."""
+    never took the request, and an empty one prints LAUNCHING_MARKER with the core halted.
+
+    The watch ends at HELD, or once the word has read empty for LAUNCH_SETTLE_S (LAUNCH_EMPTY_POLLS polls), so the
+    launched image is halted a few times rather than for the whole window. Reading the word through the AHB-AP with
+    the core running would halt it not at all; whether the J-Link server does that is for the rig to evaluate."""
     box = MAILBOX + MIRROR
     return [
         "set $deluge_polls = 0",
-        f"while {_word(box)} != {HELD:#x} && $deluge_polls < {LAUNCH_POLLS}",
+        "set $deluge_empty = 0",
+        (
+            f"while {_word(box)} != {HELD:#x} && $deluge_polls < {LAUNCH_POLLS}"
+            f" && $deluge_empty < {LAUNCH_EMPTY_POLLS}"
+        ),
         "  monitor go",
         f"  monitor sleep {int(LAUNCH_POLL_S * 1000)}",
         "  monitor halt",
         "  set $deluge_polls = $deluge_polls + 1",
+        f"  if {_word(box)} == 0",
+        "    set $deluge_empty = $deluge_empty + 1",
+        "  else",
+        "    set $deluge_empty = 0",
+        "  end",
         "end",
         "maintenance flush register-cache",
         f"if {_word(box)} == {HELD:#x}",
@@ -424,26 +446,32 @@ def _tail(lines: Sequence[str], n: int = 3) -> str:
     return " | ".join(ln.strip() for ln in lines[-n:] if ln.strip()) or "no output"
 
 
+ABORTED_NOTE = "gdb stopped before the script detached, so the core may be left halted (load again, or power-cycle the Deluge)"
+
+
 def jlink_failure(lines: Sequence[str]) -> str:
-    """Why a `jlink_commands` session ended without LAUNCHING_MARKER, from its transcript."""
+    """Why a `jlink_commands` session ended without LAUNCHING_MARKER, from its transcript. A transcript that stops
+    short of one of the script's own ends was aborted by a gdb error or a kill, and carries ABORTED_NOTE."""
     if any(PREFLIGHT_REFUSED_MARKER in ln for ln in lines):
         try:
             return preflight_from_reads(lines).message or _tail(lines)
         except ReadError:
-            return f"preflight reads failed: {_tail(lines)}"
+            return f"preflight reads failed: {_tail(lines)}; {ABORTED_NOTE}"
     try:
         preflight_from_reads(lines)
     except ReadError:
-        return f"preflight reads failed: {_tail(lines)}"
+        return f"preflight reads failed: {_tail(lines)}; {ABORTED_NOTE}"
     if any(NEVER_HELD_MARKER in ln for ln in lines):
-        return diagnose_hold_timeout_from_reads(lines)
+        text = diagnose_hold_timeout_from_reads(lines)
+        return f"{text} ({ABORTED_NOTE})" if "not read" in text else text
     if any(LAUNCH_REQUESTED_MARKER in ln for ln in lines):
         reads = parse_reads(_after(lines, LAUNCH_REQUESTED_MARKER))
         if "refused" in reads:
             return refusal_reason(reads["refused"])
         if any(NOT_TAKEN_MARKER in ln for ln in lines):
             return NOT_TAKEN_MESSAGE
-    return f"the launch was never requested (the load did not finish): {_tail(lines)}"
+        return f"the launch check did not finish: {_tail(lines)}; {ABORTED_NOTE}"
+    return f"the launch was never requested (the load did not finish): {_tail(lines)}; {ABORTED_NOTE}"
 
 
 def _read_jlink(addr: int) -> str:
