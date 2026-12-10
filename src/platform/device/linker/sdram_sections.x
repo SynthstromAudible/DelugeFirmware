@@ -76,8 +76,7 @@ SECTIONS {
  *
  * The C++ constructor list ends the image, after .ARM.exidx. The boot reads it (boot_mem.rs) while
  * the constructors run, and a constructor creates the SRAM heap, so the heap starts after the list
- * (`__sram_heap_base`, which rza1-rt's link.x honours). Placing the list here also keeps the vector
- * table the image's first loadable byte, where the bootloader reads its header. */
+ * (`__sram_heap_base`, which rza1-rt's link.x honours). */
 SECTIONS {
     /* Initialised SDRAM content, loaded at its SDRAM address. */
     .sdram_init : ALIGN(16) {
@@ -170,10 +169,10 @@ SECTIONS {
     ASSERT(__sram_heap_base >= ADDR(.init_array) + SIZEOF(.init_array),
            "sdram_sections.x: the SRAM heap starts inside the constructor list")
 
-    /* The heap runs from the tail to __sram_heap_end, so every zero-init section must lie below the
-     * tail: one above it would be inside the heap. */
+    /* The heap runs from just after the constructor list to __sram_heap_end, so every zero-init
+     * section must lie below the list's end: one above it would be inside the heap. */
     ASSERT(__bss_end__ <= __sram_heap_base && __frunk_slack_end <= __sram_heap_base && ttb_mmu1_end <= __sram_heap_base,
-           "sdram_sections.x: zero-init data lies above the boot-only tail, inside the SRAM heap")
+           "sdram_sections.x: zero-init data lies above the constructor list, inside the SRAM heap")
 
     /* The setting tables are about 16 KB: far less here means the pattern above no longer
      * matches them and they sit in SRAM's .rodata. */
