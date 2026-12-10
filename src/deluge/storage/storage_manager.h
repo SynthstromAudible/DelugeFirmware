@@ -360,9 +360,12 @@ public:
 	void writeArrayEnding(char const* tag, bool shouldPrintIndents = true, bool box = false) override;
 	void printIndents() override;
 	void insertCommaIfNeeded() override;
-	/// @brief Write @p text as the inside of a JSON string, escaping `"`, `\\` and control characters.
+	/// @brief Write @p text as the inside of a JSON string, escaping `"`, `\\` and control characters; in seven-bit
+	///        mode, non-ASCII too (see deluge::serialization::append_json_escaped).
 	/// @param text The NUL-terminated text.
 	void writeEscaped(char const* text);
+	/// @brief Escape non-ASCII text so every byte written is 7-bit, as a SysEx message must be. Until reset().
+	void setSevenBit() { sevenBit_ = true; }
 	void write(char const* output) override;
 	Error closeFileAfterWriting(char const* path = nullptr, char const* beginningString = nullptr,
 	                            char const* endString = nullptr) override;
@@ -378,6 +381,8 @@ private:
 
 	uint8_t indentAmount{};
 	bool firstItemHasBeenWritten = false;
+	/// Song files keep text as its bytes; a SysEx reply escapes non-ASCII.
+	bool sevenBit_ = false;
 };
 
 class JsonDeserializer : public FileDeserializer {

@@ -32,6 +32,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "serialization/json_escape.h"
 #include "serialization/release_version.h"
 #include "serialization/value.h"
 #include "storage/audio/audio_file_manager.h"
@@ -39,6 +40,7 @@
 #include "util/functions.h"
 #include "util/try.h"
 #include <string.h>
+#include <string>
 
 /*******************************************************************************
 
@@ -55,6 +57,7 @@ void JsonSerializer::reset() {
 	// Reset formatting as well as comma state when reusing a writer.
 	indentAmount = 0;
 	firstItemHasBeenWritten = false;
+	sevenBit_ = false;
 }
 
 void JsonSerializer::write(char const* output) {
@@ -167,6 +170,12 @@ void JsonSerializer::writeAttribute(char const* name, char const* value, bool on
 }
 
 void JsonSerializer::writeEscaped(char const* text) {
+	if (sevenBit_) {
+		std::string escaped;
+		deluge::serialization::append_json_escaped(escaped, text);
+		write(escaped.c_str());
+		return;
+	}
 	// Characters a JSON string holds as they are go out in chunks; the rest are escaped.
 	char chunk[64];
 	size_t used = 0;

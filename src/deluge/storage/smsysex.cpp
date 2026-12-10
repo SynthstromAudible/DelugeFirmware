@@ -232,6 +232,7 @@ FILdata* smSysex::findEmptyFIL() {
 void smSysex::startDirect(JsonSerializer& writer) {
 	writer.reset();
 	writer.setMemoryBased();
+	writer.setSevenBit(); // a SysEx carries 7-bit bytes only
 	uint8_t reply_hdr[7] = {0xf0, 0x00, 0x21, 0x7B, 0x01, SysEx::SysexCommands::Json, 0};
 	writer.writeBlock(reply_hdr, sizeof(reply_hdr));
 }
@@ -239,6 +240,7 @@ void smSysex::startDirect(JsonSerializer& writer) {
 void smSysex::startReply(JsonSerializer& writer, JsonDeserializer& reader) {
 	writer.reset();
 	writer.setMemoryBased();
+	writer.setSevenBit(); // a SysEx carries 7-bit bytes only
 	uint8_t reply_hdr[7] = {0xf0, 0x00, 0x21, 0x7B, 0x01, SysEx::SysexCommands::JsonReply, reader.getReplySeqNum()};
 	writer.writeBlock(reply_hdr, sizeof(reply_hdr));
 }
