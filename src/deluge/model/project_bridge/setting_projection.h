@@ -58,6 +58,9 @@ std::optional<serialization::Value> engineSettingValue(::Song& song, const proje
 /// @{
 Error applySongSetting(::Song& song, std::string_view path, const serialization::Value& value);
 Error applyTrackSetting(::Output& output, std::string_view path, const serialization::Value& value);
+/// @brief Put @p output's recorded clipless bend ranges on the set it plays with no clip: a track loaded or left with
+///        no clip plays what its file or its last edit gave it. A range never set leaves the set's own.
+void projectCliplessBendRanges(::Output& output);
 Error applyLaneSetting(::Drum& drum, std::string_view path, const serialization::Value& value);
 /// A bound row reads its direction from the record, so a projection passes the direction the record held before
 /// (@p previous): the row's setter works out the play position from the direction it is leaving.

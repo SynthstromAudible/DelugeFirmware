@@ -331,11 +331,12 @@ CABLE_SET_WRITES_RX = (
 )
 
 # A MIDI clip's CC set changed in the engine rather than by a model edit (edits::midi_ccs), the engine's pre-V2.0 CC
-# fix-up, and an expression set's own copy of a bend range (the interaction-cc-set-writes rows).
+# fix-up, and a write to an expression set's copy of a bend range, which only the setting projection, the load and a
+# set's making do (the interaction-cc-set-writes rows; a read of the copy is not counted until a2c3c1 moves it).
 CC_SET_WRITES_RX = (
     r"\bparams\.(?:getOrCreateParamFromCC|deleteAtKey)\s*\("
     r"|\bmakeInterpolatedCCsGoodAgain\s*\("
-    r"|\bbendRanges\b"
+    r"|(?:->|\.)setBendRange\s*\("
 )
 
 RULES = [

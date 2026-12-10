@@ -1272,7 +1272,7 @@ void expressionSetJoinsPlayerTarget(Song* song) {
 		if (expression == nullptr) {
 			return;
 		}
-		expression->bendRanges[0] = 23;
+		expression->setBendRange(0, 23);
 		{
 			AudioExcludedSection section;
 			players::playBlock(*song);

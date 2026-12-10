@@ -17,19 +17,21 @@
 namespace deluge::ui::scenes::spec {
 
 /// @brief Load @p xml into a new song, as a song file is read.
-/// @param xml The song file's text.
+/// @param xml    The song file's text.
+/// @param format Its format: XML, or JSON for what a save writes.
 /// @return The song, or null if the read failed.
-inline Song* load_song(std::string_view xml) {
+inline Song* load_song(std::string_view xml,
+                       deluge::storage::DocumentFormat format = deluge::storage::DocumentFormat::XML) {
 	void* memory = GeneralMemoryAllocator::get().alloc(sizeof(Song));
 	Song* song = new (memory) Song();
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
-	std::optional<deluge::storage::Value> tree = parseDocument(xml, deluge::storage::DocumentFormat::XML);
+	std::optional<deluge::storage::Value> tree = parseDocument(xml, format);
 	if (!tree) {
 		return nullptr;
 	}
-	deluge::storage::ValueTreeDeserializer adapter(*tree, sourceFormatOf(deluge::storage::DocumentFormat::XML));
-	Error error = openTreeFile(adapter, "song", deluge::storage::DocumentFormat::XML);
+	deluge::storage::ValueTreeDeserializer adapter(*tree, sourceFormatOf(format));
+	Error error = openTreeFile(adapter, "song", format);
 	if (error == Error::NONE) {
 		error = deluge::bridge::loadSong(*song, adapter);
 	}

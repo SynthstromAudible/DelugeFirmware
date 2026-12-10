@@ -125,7 +125,7 @@ void laneInputLearned(Context& ctx, ::Kit& kit, ::Drum& drum, const InputLearn& 
 		auto* clip = static_cast<::InstrumentClip*>(current);
 		if (::NoteRow* row = clip->getNoteRowForDrum(&drum);
 		    row != nullptr && !bendAutomated(row->paramManager, /*forDrum=*/true)) {
-			bendRangeFor(clip, row, row->paramManager, BEND_RANGE_FINGER_LEVEL, bend);
+			bendRangeFor(kit, clip, row, BEND_RANGE_FINGER_LEVEL, bend);
 		}
 	}
 	if (drum.type != DrumType::SOUND || cable.defaultVelocityToLevel == 0) {
@@ -152,14 +152,14 @@ void trackInputLearned(Context& ctx, ::Instrument& instrument, const InputLearn&
 		const int32_t finger = cable.mpeZoneBendRanges[zone][BEND_RANGE_FINGER_LEVEL];
 		if (finger != 0 && (active == nullptr || !active->hasAnyPitchExpressionAutomationOnNoteRows())
 		    && params != nullptr && params->getOrCreateExpressionParamSet() != nullptr) {
-			bendRangeFor(active, nullptr, *params, BEND_RANGE_FINGER_LEVEL, finger); // the active clip's own
+			bendRangeFor(instrument, active, nullptr, BEND_RANGE_FINGER_LEVEL, finger); // the active clip's own
 		}
 	}
 	else if (input.channel_or_zone < IS_A_CC) {
 		main = cable.inputChannels[input.channel_or_zone].bendRange;
 	}
 	if (main != 0 && params != nullptr && !bendAutomated(*params, /*forDrum=*/false)) {
-		bendRangeFor(active, nullptr, *params, BEND_RANGE_MAIN, main);
+		bendRangeFor(instrument, active, nullptr, BEND_RANGE_MAIN, main);
 	}
 	if (instrument.type != OutputType::SYNTH || cable.defaultVelocityToLevel == 0) {
 		return;

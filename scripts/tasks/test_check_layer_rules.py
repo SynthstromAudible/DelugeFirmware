@@ -232,11 +232,13 @@ class InteractionModelStacks(unittest.TestCase):
 class InteractionCcSetWrites(unittest.TestCase):
     counts = ScenesRows.counts
 
-    def test_a_cc_made_or_deleted_in_the_engine_and_a_bend_range_copy_are_counted(self):
+    def test_a_cc_made_or_deleted_in_the_engine_and_a_bend_range_write_are_counted(
+        self,
+    ):
         text = (
             "auto* p = ccs->params.getOrCreateParamFromCC(74, 0);\n"
             "ccs->params.deleteAtKey(74);\n"
-            "set->bendRanges[0] = 2;\n"
+            "set->setBendRange(0, 2);\n"
         )
         for rel in (
             "src/deluge/gui/views/x.cpp",
@@ -255,6 +257,14 @@ class InteractionCcSetWrites(unittest.TestCase):
             "ccs->makeInterpolatedCCsGoodAgain(length);\n",
         )
         self.assertEqual(counts.get("interaction-cc-set-writes"), 1)
+
+    def test_a_read_of_a_bend_range_is_not(self):
+        self.assertNotIn(
+            "interaction-cc-set-writes",
+            self.counts(
+                "src/deluge/model/instrument/x.cpp", "cached = set->bendRange(0);\n"
+            ),
+        )
 
     def test_a_model_edit_and_the_render_are_not(self):
         self.assertNotIn(

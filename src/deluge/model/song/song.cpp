@@ -70,6 +70,7 @@
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_reads.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/sample/sample_recorder.h"
@@ -875,13 +876,13 @@ void Song::seedBendRangesFromEngine(Clip& clip) {
 	auto& instrumentClip = static_cast<InstrumentClip&>(clip);
 	if (const ExpressionParamSet* expression = instrumentClip.paramManager.getExpressionParamSet()) {
 		auto& values = instrumentClip.docClip_->values;
-		values.bend_range = values.bend_range.value_or(expression->bendRanges[BEND_RANGE_MAIN]);
-		values.bend_range_mpe = values.bend_range_mpe.value_or(expression->bendRanges[BEND_RANGE_FINGER_LEVEL]);
+		values.bend_range = values.bend_range.value_or(expression->bendRange(BEND_RANGE_MAIN));
+		values.bend_range_mpe = values.bend_range_mpe.value_or(expression->bendRange(BEND_RANGE_FINGER_LEVEL));
 	}
 	for (int32_t i = 0; NoteRow* row = instrumentClip.noteRows.tryGet(i); i++) {
 		const ExpressionParamSet* expression = row->paramManager.getExpressionParamSet();
 		if (expression != nullptr && row->docNoteRow_ != nullptr && !row->docNoteRow_->bend_range) {
-			row->docNoteRow_->bend_range = expression->bendRanges[BEND_RANGE_FINGER_LEVEL];
+			row->docNoteRow_->bend_range = expression->bendRange(BEND_RANGE_FINGER_LEVEL);
 		}
 	}
 }
@@ -4507,6 +4508,7 @@ void Song::sortOutWhichClipsAreActiveWithoutSendingPGMs(ModelStack* modelStack,
 			}
 
 			output->setupWithoutActiveClip(modelStack);
+			deluge::bridge::projectCliplessBendRanges(*output);
 		}
 
 #if ALPHA_OR_BETA_VERSION

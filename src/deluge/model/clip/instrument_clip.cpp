@@ -2133,8 +2133,8 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 					if (!hasAnyPitchExpressionAutomationOnNoteRows()) {
 						ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet();
 						if (expressionParams) {
-							expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL] =
-							    newBendRanges[BEND_RANGE_FINGER_LEVEL];
+							expressionParams->setBendRange(BEND_RANGE_FINGER_LEVEL,
+							                               newBendRanges[BEND_RANGE_FINGER_LEVEL]);
 							docClip_->values.bend_range_mpe = newBendRanges[BEND_RANGE_FINGER_LEVEL];
 						}
 					}
@@ -2154,7 +2154,7 @@ probablyApplyBendRangeMain:
 					// And only if mono pitch doesn't already contain data/automation...
 					if (expressionParams
 					    && !expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
-						expressionParams->bendRanges[BEND_RANGE_MAIN] = newBendRanges[BEND_RANGE_MAIN];
+						expressionParams->setBendRange(BEND_RANGE_MAIN, newBendRanges[BEND_RANGE_MAIN]);
 						docClip_->values.bend_range = newBendRanges[BEND_RANGE_MAIN];
 					}
 				}
@@ -2730,10 +2730,10 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 
 			// The ranges are the clip's values; a clip that holds none plays (and saves) its expression set's.
 			writer.writeTag("bendRange", deluge::project::resolve(docClip_->values, "bendRange",
-			                                                      expressionParams->bendRanges[BEND_RANGE_MAIN]));
+			                                                      expressionParams->bendRange(BEND_RANGE_MAIN)));
 			writer.writeTag("bendRangeMPE",
 			                deluge::project::resolve(docClip_->values, "bendRangeMPE",
-			                                         expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL]));
+			                                         expressionParams->bendRange(BEND_RANGE_FINGER_LEVEL)));
 		}
 	}
 
@@ -3186,9 +3186,9 @@ doReadExpressionParam:
 doReadBendRange:
 			ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet();
 			if (expressionParams) {
-				expressionParams->bendRanges[temp] = reader.readTagOrAttributeValueInt();
+				expressionParams->setBendRange(temp, reader.readTagOrAttributeValueInt());
 				(temp == BEND_RANGE_MAIN ? docClip_->values.bend_range : docClip_->values.bend_range_mpe) =
-				    expressionParams->bendRanges[temp];
+				    expressionParams->bendRange(temp);
 			}
 		}
 

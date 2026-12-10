@@ -464,7 +464,7 @@ Error PatchedParamSet::clone(ParamCollection*& result, bool copyAutomation, int3
 }
 
 ExpressionParamSet::ExpressionParamSet(ExpressionParamSet const& other)
-    : ParamSet(other), bendRanges{other.bendRanges[0], other.bendRanges[1]}, params_(other.params_) {
+    : ParamSet(other), bendRanges_{other.bendRanges_[0], other.bendRanges_[1]}, params_(other.params_) {
 	params = params_.data();
 }
 
@@ -511,10 +511,10 @@ ExpressionParamSet::ExpressionParamSet(ParamCollectionSummary* summary, bool for
 	params = params_.data();
 	numParams_ = static_cast<int32_t>(params_.size());
 	topUintToRepParams = (numParams_ - 1) >> 5;
-	bendRanges[BEND_RANGE_MAIN] = FlashStorage::defaultBendRange[BEND_RANGE_MAIN];
-
-	bendRanges[BEND_RANGE_FINGER_LEVEL] =
-	    forDrum ? bendRanges[BEND_RANGE_MAIN] : FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL];
+	bendRanges_[BEND_RANGE_MAIN] = FlashStorage::defaultBendRange[BEND_RANGE_MAIN];
+	// A drum bends by its finger range for both kinds of bend, so it starts at the main default
+	bendRanges_[BEND_RANGE_FINGER_LEVEL] =
+	    forDrum ? bendRanges_[BEND_RANGE_MAIN] : FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL];
 }
 
 /// mono expression only - used just for knobs in midi clips currently. If mpe expression ever gets modified to call

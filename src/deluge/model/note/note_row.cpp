@@ -2976,7 +2976,7 @@ Error NoteRow::readFromTree(Deserializer& reader, const deluge::storage::Value& 
 	if (newBendRange != -1) {
 		ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet();
 		if (expressionParams) {
-			expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL] = newBendRange;
+			expressionParams->setBendRange(BEND_RANGE_FINGER_LEVEL, newBendRange);
 		}
 		if (docNoteRow_ != nullptr) {
 			docNoteRow_->bend_range = newBendRange;
@@ -3120,7 +3120,7 @@ void NoteRow::writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, I
 	if (expressionParams && forKit) {
 		writer.writeAttribute("bendRange", docNoteRow_ != nullptr && docNoteRow_->bend_range
 		                                       ? *docNoteRow_->bend_range
-		                                       : expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL]);
+		                                       : expressionParams->bendRange(BEND_RANGE_FINGER_LEVEL));
 	}
 
 	bool closedOurTagYet = false;
@@ -3333,7 +3333,7 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 				ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet(true);
 				if (expressionParams) {
 					if (!expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
-						expressionParams->bendRanges[BEND_RANGE_FINGER_LEVEL] = newBendRange;
+						expressionParams->setBendRange(BEND_RANGE_FINGER_LEVEL, newBendRange);
 						if (docNoteRow_ != nullptr) {
 							docNoteRow_->bend_range = newBendRange;
 						}

@@ -488,12 +488,13 @@ cannot use to the end, as it always has. An unedited song therefore compiles as 
 A cable edit is a model edit by the sound's address (`model/edits/cable_model.h`, `edits::cables`): `add`, `remove`,
 `set_polarity`, `reroute`, `ensure` (create-on-edit) and `settle` (delete-at-zero) apply the mod matrix's host-free
 decisions (`instruments/classic/mod_matrix.h`) to the list and its depth lanes, return the undo record, and mark the
-sound's cables changed (`modulation::markStructureChanged(…, StructureKind::Cables)`, the one structure-follow step (P5-4a2c3b3)). The player follows at the next publish point: the publish
-rebuilds and compiles each marked set before it publishes it, then recomputes the patching of the params the edits
-reached. `bridge::sound_cables_at` finds the set; nothing in cable work reads `LaneTarget::engine_manager` or builds a
-stack. An index into the list is a place in edit order (`edits::cables::index_in`, `index_of_depth`); `list_at` is the
-read of which cables a sound holds, and the menu's patch cables page (`SoundFacts::cables`) and the automation view's
-cable-presence check (`automation_view::cableExists`) read the list, so an edit shows before the publish.
+sound's cables changed (`modulation::markStructureChanged(…, StructureKind::Cables)`, the one structure-follow step
+(P5-4a2c3b3)). The player follows at the next publish point: the publish rebuilds and compiles each marked set before it
+publishes it, then recomputes the patching of the params the edits reached. `bridge::sound_cables_at` finds the set;
+nothing in cable work reads `LaneTarget::engine_manager` or builds a stack. An index into the list is a place in edit
+order (`edits::cables::index_in`, `index_of_depth`); `list_at` is the read of which cables a sound holds, and the menu's
+patch cables page (`SoundFacts::cables`) and the automation view's cable-presence check (`automation_view::cableExists`)
+read the list, so an edit shows before the publish.
 
 Outside a compile the routing indexes the set's cables where they stand, so a rebuild there
 (`rebuildFromList`) moves and removes none: it syncs polarities and appends the list's new cables; a reorder or a
@@ -509,6 +510,44 @@ the interaction tier and in `sound.cpp`; its count only falls. Its exceptions ar
 load (`cable_bridge.cpp`) and the build (`param_build.cpp`). The reads of the compiled set that run only after a
 publish stay: the automation view's cable scroll, the delay type's feedback check, the sample preview's own sound and
 the projection.
+
+## MIDI CCs and bend ranges model-first (P5-4a2c3b3)
+
+**One structure-follow step.** A structural change the engine must follow (a sound's cables, a MIDI clip's CCs) is
+marked per song (`modulation::markStructureChanged(song, owner, StructureKind)`, `Song::pendingStructure`) and
+followed at the next publish point (`followPendingStructure`, from `walkDirty`), or at once after an undo or redo
+(`followStructureNow`). Cables and CCs share it; there is no second mechanism.
+
+**A MIDI clip's CCs are the model's list.** `DocParamManager::midi_params`, sorted by CC, is what a MIDI clip holds. A
+CC lane is made, removed or re-keyed by a model edit by address (`model/edits/midi_cc_model.h`, `edits::midi_ccs`:
+`ensure`, `rekey`), which edits the list, records itself (`ConsequenceCcDelta`) and marks the clip's CCs changed; the
+collection follows at the publish (`MIDIParamCollection::followList`). A look-up (`findDomMidi`,
+`bridge::midi_ccs_at`) makes nothing. A display's make (`Record::No`) takes no undo step, so drawing a lane never
+dirties the history. A knob's CC move (`MoveModKnobCC`) is one undo step over every clip of the track
+(`ConsequenceModKnobCc`): undo gives back the lane the move displaced, and a refused move (no free CC) opens no step.
+A pre-V2.0 clip's CC lanes are fixed up on the model at the song's bind (`project::fix_pre_v2_cc_lanes`, with the
+loop length the clip read recorded), not on the engine.
+
+**Bend ranges are model settings.** The records are what a save writes and what the UI reads: a clip's main and MPE
+ranges (clip values "bendRange", "bendRangeMPE"), a kit row's finger range (the note row's "bendRange"; a drum bends by
+its finger range alone), and, new, a clipless track's two (track settings "bendRange", "bendRangeMPE"). A gesture or an
+incoming bend-range message sets one through `edits::bendRangeFor(output, clip, row, which, semitones)`, which goes
+through the setting's Edit (settings take no undo step); the setting projection writes the expression set's copy
+(`ExpressionParamSet::setBendRange`), which the players read. The copy is private to the set; only the projection, the
+load and a new set's making write it. The players' read moves to published sets in a2c3c1.
+
+Only a synth track holds a set with no clip: a clipless MIDI or CV track holds no collections, so a range sent to one
+is recorded and plays nowhere, as before. A synth's new clip clones its clipless set, ranges and all.
+
+**Format note.** A melodic track's element gains `bendRange` and `bendRangeMPE` attributes, written only when a user set
+that track's range while it had no clip; every existing song and preset round-trips byte-identically. Firmware that
+does not know them ignores them (the instrument readers skip an unknown attribute), so such a file loads on `main`
+with the range at its default, as before.
+
+The `interaction-cc-set-writes` layer rule counts, per file on the interaction tier, an engine CC make or delete
+(`params.getOrCreateParamFromCC`, `params.deleteAtKey`), the old engine fix-up (`makeInterpolatedCCsGoodAgain`) and a
+write to a set's bend range (`setBendRange`); its count only falls. Its entries are the loads' reads, the build from
+the model, the projection and a new clip's or row's range from its MIDI input.
 
 ## The descriptor
 

@@ -1,28 +1,29 @@
 #pragma once
 
 /// @file
-/// @brief A bend range change, by the param manager whose expression set holds it.
+/// @brief A bend range change, by its owner's record.
 ///
-/// A gesture (a menu, MIDI learn) and an incoming bend-range message name a bend range by the param manager that
-/// holds it, not by its owner. The clip's own manager holds the clip's ranges, which are clip values; a kit row's
-/// holds its finger range, which is the note row's. Each of those goes through its setting's Edit, which writes the
-/// record a save reads. A range no record holds (a kit row's whole-row range, a manager no clip owns) is set on the
-/// expression set alone, as the file does not save it.
+/// A gesture (MIDI learn) and an incoming bend-range message name a bend range by where it plays: a track's active
+/// clip, a kit row of it, or a track with no clip. Each is a model setting with an Edit, which writes the record a save
+/// reads and projects it onto the expression set the players read: the clip's two ranges are its clip values
+/// ("bendRange", "bendRangeMPE"), a kit row's is the note row's "bendRange" (a drum bends by its finger range alone),
+/// and a clipless track's two are its track settings of the same names, which its expression set carries to its first
+/// clip (P5-4a2c3b3, decision 8).
 
 #include <cstdint>
 
 class InstrumentClip;
 class NoteRow;
-class ParamManager;
+class Output;
 
 namespace deluge::edits {
 
-/// @brief Set bend range @p which (BEND_RANGE_MAIN or BEND_RANGE_FINGER_LEVEL) of the expression set in @p params.
-/// @param clip      The clip whose manager, or one of whose rows' managers, @p params is; null for none.
-/// @param row       The row of @p clip whose manager @p params is; null when @p params is the clip's own.
-/// @param params    The param manager holding the expression set.
-/// @param which     Which range.
+/// @brief Set bend range @p which (BEND_RANGE_MAIN or BEND_RANGE_FINGER_LEVEL) where @p output plays it.
+/// @param output    The track.
+/// @param clip      Its active clip, or null for a track with none.
+/// @param row       The kit row of @p clip whose range it is, or null for the clip's (or the clipless track's) own.
+/// @param which     Which range; a kit row takes only BEND_RANGE_FINGER_LEVEL, which is the one a drum plays.
 /// @param semitones The new range.
-void bendRangeFor(::InstrumentClip* clip, ::NoteRow* row, ::ParamManager& params, int32_t which, int32_t semitones);
+void bendRangeFor(::Output& output, ::InstrumentClip* clip, ::NoteRow* row, int32_t which, int32_t semitones);
 
 } // namespace deluge::edits

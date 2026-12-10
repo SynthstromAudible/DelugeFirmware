@@ -16,6 +16,7 @@
 #include "model/output.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/param_held.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/sample/sample.h"
@@ -172,7 +173,8 @@ std::optional<Value> engineReverbValue(std::string_view path) {
 } // namespace
 
 project::SettingGroupId trackGroupOf(std::string_view path) {
-	return path == "name" ? SettingGroupId::TRACK : SettingGroupId::INSTRUMENT_DEVICE;
+	return path == "name" || path == "bendRange" || path == "bendRangeMPE" ? SettingGroupId::TRACK
+	                                                                       : SettingGroupId::INSTRUMENT_DEVICE;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -209,9 +211,57 @@ Error applySongSetting(::Song& song, std::string_view path, const Value& value) 
 	return Error::UNSPECIFIED;
 }
 
+namespace {
+
+/// @brief Tell a MIDI or CV track the range it bends with now: it caches its playing set's.
+void cacheBendRange(::Output& output, int32_t which, uint8_t semitones) {
+	if (output.type != OutputType::MIDI_OUT && output.type != OutputType::CV) {
+		return;
+	}
+	auto& instrument = static_cast<::NonAudioInstrument&>(output);
+	instrument.cachedBendRanges[which] = semitones;
+	if (output.type == OutputType::MIDI_OUT) {
+		auto& midi = static_cast<::MIDIInstrument&>(instrument);
+		midi.ratio =
+		    float(midi.cachedBendRanges[BEND_RANGE_FINGER_LEVEL]) / float(midi.cachedBendRanges[BEND_RANGE_MAIN]);
+	}
+}
+
+/// @brief The expression set a melodic track with no clip plays, made if @p create, or nullptr (a track with a clip,
+///        whose set the clip took, or one holding no clipless collections).
+ExpressionParamSet* cliplessExpression(::Output& output, bool create) {
+	if (output.getActiveClip() != nullptr || output.type == OutputType::KIT || output.type == OutputType::AUDIO) {
+		return nullptr;
+	}
+	ParamManager* params = held_params(output, nullptr);
+	if (params == nullptr) {
+		return nullptr;
+	}
+	return create ? params->getOrCreateExpressionParamSet() : params->getExpressionParamSet();
+}
+
+/// @brief The range a track path names, or -1 for a path that is not one.
+int32_t trackBendRangeOf(std::string_view path) {
+	return path == "bendRange" ? BEND_RANGE_MAIN : path == "bendRangeMPE" ? BEND_RANGE_FINGER_LEVEL : -1;
+}
+
+} // namespace
+
 Error applyTrackSetting(::Output& output, std::string_view path, const Value& value) {
 	if (path == "name") {
 		output.setName(value.str());
+		return Error::NONE;
+	}
+	// A clipless track's range goes on the set it plays; a track with a clip plays its clip's, which took the set
+	if (const int32_t which = trackBendRangeOf(path); which >= 0) {
+		const std::optional<int32_t> range = integer_of(value);
+		if (!range) {
+			return Error::UNSPECIFIED;
+		}
+		if (ExpressionParamSet* expression = cliplessExpression(output, true)) {
+			expression->setBendRange(which, static_cast<uint8_t>(*range));
+			cacheBendRange(output, which, static_cast<uint8_t>(*range));
+		}
 		return Error::NONE;
 	}
 	const std::optional<int32_t> v = integer_of(value);
@@ -301,7 +351,7 @@ Error applyNoteRowSetting(::NoteRow& row, ::InstrumentClip& clip, ::Song& song, 
 		if (!v || expression == nullptr) {
 			return Error::UNSPECIFIED;
 		}
-		expression->bendRanges[BEND_RANGE_FINGER_LEVEL] = static_cast<uint8_t>(*v);
+		expression->setBendRange(BEND_RANGE_FINGER_LEVEL, static_cast<uint8_t>(*v));
 		return Error::NONE;
 	}
 	const std::optional<SequenceDirection> direction = project::parse_sequence_direction(value.str());
@@ -408,24 +458,17 @@ Error applyClipValueSetting(::InstrumentClip& clip, ::Song& /*song*/, std::strin
 		if (expression == nullptr) {
 			return Error::UNSPECIFIED;
 		}
-		expression->bendRanges[which] = static_cast<uint8_t>(*v);
+		expression->setBendRange(which, static_cast<uint8_t>(*v));
 		// A set made for this range gives the other one the device's default, which a save writes; the clip's values
 		// hold it too.
 		if (created) {
 			const int32_t other = which == BEND_RANGE_MAIN ? BEND_RANGE_FINGER_LEVEL : BEND_RANGE_MAIN;
 			(other == BEND_RANGE_MAIN ? clip.docClip_->values.bend_range : clip.docClip_->values.bend_range_mpe) =
-			    expression->bendRanges[other];
+			    expression->bendRange(other);
 		}
 		// A MIDI or CV instrument bends with the ranges it cached from its active clip.
-		if (clip.output != nullptr && clip.isActiveOnOutput()
-		    && (clip.output->type == OutputType::MIDI_OUT || clip.output->type == OutputType::CV)) {
-			auto& instrument = static_cast<::NonAudioInstrument&>(*clip.output);
-			instrument.cachedBendRanges[which] = expression->bendRanges[which];
-			if (clip.output->type == OutputType::MIDI_OUT) {
-				auto& midi = static_cast<::MIDIInstrument&>(instrument);
-				midi.ratio = float(midi.cachedBendRanges[BEND_RANGE_FINGER_LEVEL])
-				             / float(midi.cachedBendRanges[BEND_RANGE_MAIN]);
-			}
+		if (clip.output != nullptr && clip.isActiveOnOutput()) {
+			cacheBendRange(*clip.output, which, expression->bendRange(which));
 		}
 		return Error::NONE;
 	}
@@ -802,10 +845,29 @@ Error projectSetting(::Song& song, const project::SettingAddress& address, std::
 	return Error::UNSPECIFIED;
 }
 
+void projectCliplessBendRanges(::Output& output) {
+	if (output.docOutput_ == nullptr) {
+		return;
+	}
+	for (const auto& [path, range] : {std::pair{std::string_view{"bendRange"}, output.docOutput_->bend_range},
+	                                  std::pair{std::string_view{"bendRangeMPE"}, output.docOutput_->bend_range_mpe}}) {
+		if (range) {
+			(void)applyTrackSetting(output, path, Value::makeNumber(*range));
+		}
+	}
+}
+
 /// @brief @p output's engine copy at track or instrument-device path @p path, in the record's form.
 std::optional<Value> engineTrackValue(::Output& output, std::string_view path) {
 	if (path == "name") {
 		return Value::makeScalar(output.name);
+	}
+	if (const int32_t which = trackBendRangeOf(path); which >= 0) {
+		// The clipless set's; a track with a clip, or none made yet, plays none of its own, so reads its record
+		if (const ExpressionParamSet* expression = cliplessExpression(output, false)) {
+			return Value::makeNumber(expression->bendRange(which));
+		}
+		return std::nullopt;
 	}
 	if (output.type == OutputType::CV) {
 		auto& cv = static_cast<::CVInstrument&>(output);
@@ -967,7 +1029,7 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 			const bool main = path == "bendRange";
 			const ExpressionParamSet* expression = clip->paramManager.getExpressionParamSet();
 			return expression != nullptr
-			           ? Value::makeNumber(expression->bendRanges[main ? BEND_RANGE_MAIN : BEND_RANGE_FINGER_LEVEL])
+			           ? Value::makeNumber(expression->bendRange(main ? BEND_RANGE_MAIN : BEND_RANGE_FINGER_LEVEL))
 			           : Value::makeNumber(main ? 2 : 48); // the factory ranges, as the record's
 		}
 		return std::nullopt;
@@ -998,7 +1060,7 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 		::NoteRow* row = row_at(song, std::get<project::NoteRowAddress>(address.owner));
 		if (row != nullptr && path == "bendRange") {
 			const ExpressionParamSet* expression = row->paramManager.getExpressionParamSet();
-			return Value::makeNumber(expression != nullptr ? expression->bendRanges[BEND_RANGE_FINGER_LEVEL] : 48);
+			return Value::makeNumber(expression != nullptr ? expression->bendRange(BEND_RANGE_FINGER_LEVEL) : 48);
 		}
 		return row != nullptr && path == "sequenceDirection" ? std::optional<Value>{Value::makeScalar(std::string{
 		                                                           project::to_string(row->sequenceDirectionMode())})}
