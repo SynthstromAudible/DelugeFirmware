@@ -251,6 +251,11 @@ def main(argv: list[str] | None = None) -> int:
     )
 
 
+def paint_arg(lo: int, hi: int) -> str:
+    """deluge_jlink's `--paint` for the stack from `lo` to `hi`, in whole words: a paint is a run of its word."""
+    return f"{lo:#x}:{(hi - lo) & ~3:#x}:{STACK_PAINT:#x}"
+
+
 def check(args: argparse.Namespace, lo: int, hi: int) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     # The Pi's server occasionally refuses one restart; a second normally takes.
@@ -265,7 +270,7 @@ def check(args: argparse.Namespace, lo: int, hi: int) -> int:
         "--select", f"IP={rig.probe_address(args.host)}",
         "--timeout", str(args.window), "--json", "--quiet",
         "--fail-on", "panicked at",
-        "--paint", f"{lo:#x}:{hi - lo:#x}:{STACK_PAINT:#x}",
+        "--paint", paint_arg(lo, hi),
     ]  # fmt: skip
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     try:

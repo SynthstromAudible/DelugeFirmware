@@ -5,7 +5,8 @@ Gate deluge-jlink:
     deluge_jlink loads through the app-loader's menu (probe_load's sequence) and nothing else: no gdb `load`, no
     write to SDRAM or SRAM except through the mirror after the loader holds, and a paint is a staged write; the
     core is resumed after the launch request; trace pins that hold the flash are cleared or refused before the
-    reset, and a loader that never holds is diagnosed from gdb's transcript
+    reset in the same gdb session, a missing read is an error and never a go, a loader that never holds is diagnosed
+    from gdb's transcript, and a refused launch names the loader's code
 """
 
 import tempfile
@@ -55,53 +56,62 @@ class LoadScriptTests(unittest.TestCase):
         self.assertEqual(args.paint, [probe_load.Paint(0x20200000, 16, 0x57ACC0DE)])
 
 
-class PreflightTests(unittest.TestCase):
-    def run_preflight(self, *transcripts):
-        sessions = []
-        queue = list(transcripts)
+class LoadErrorTests(unittest.TestCase):
+    """A session that never printed the launching line ends in a probe-error that says why, from its transcript."""
 
-        def run_gdb(cmds):
-            sessions.append(cmds)
-            return queue.pop(0)
+    PREFLIGHT_OK = read_lines(0, 0xE59FF018)
 
-        try:
-            deluge_jlink.preflight_load(run_gdb)
-            return sessions, None
-        except deluge_jlink.TargetError as e:
-            return sessions, e
+    def error(self, lines):
+        err = deluge_jlink.load_error(lines)
+        self.assertEqual((err.code, err.kind), (3, "probe-error"))
+        return str(err)
 
-    def test_clear_pins_and_readable_flash_go_without_a_write(self):
-        sessions, err = self.run_preflight(read_lines(0, 0xE59FF018))
-        self.assertIsNone(err)
-        self.assertEqual(len(sessions), 1)
-        self.assertFalse(
-            any(c.startswith("set *") and "LOCK" in c for c in sessions[0])
+    def test_the_preflight_runs_in_the_load_s_own_session(self):
+        files = Path(tempfile.mkdtemp())
+        script = deluge_jlink.gdb_script(
+            FakeElf(0x20092060, [SRAM_CODE]), [], "0x20200000", files
         )
+        pre = probe_load.preflight_jlink()
+        self.assertEqual(script[: len(pre)], pre)
+        self.assertFalse(hasattr(deluge_jlink, "run_gdb_batch"))
 
-    def test_set_pins_are_cleared_and_the_reads_repeated(self):
-        sessions, err = self.run_preflight(
-            read_lines(TRCMUX_SEL, 0xFFFFFFFF), read_lines(0, 0xE59FF018)
+    def test_preflight_reads_that_failed_are_an_error_not_a_go(self):
+        text = self.error(
+            [
+                f"deluge-probe-load: {ICEREG_JTTRCSEL:#x} = 0x0",
+                "Cannot access memory at address 0x18000000",
+            ]
         )
-        self.assertIsNone(err)
-        self.assertEqual(len(sessions), 2)
-        for c in probe_load.clear_trcmux_jlink():
-            self.assertIn(c, sessions[1])
+        self.assertIn("preflight reads failed", text)
+        self.assertIn("Cannot access memory", text)
 
     def test_pins_that_stay_set_are_refused_with_the_reason(self):
-        _, err = self.run_preflight(
-            read_lines(TRCMUX_SEL, 0xFFFFFFFF), read_lines(TRCMUX_SEL, 0xFFFFFFFF)
+        lines = (
+            read_lines(TRCMUX_SEL, 0xFFFFFFFF)
+            + [probe_load.PINS_CLEARED_MARKER]
+            + read_lines(TRCMUX_SEL, 0xFFFFFFFF)
+            + [probe_load.PREFLIGHT_REFUSED_MARKER]
         )
-        self.assertEqual((err.code, err.kind), (3, "probe-error"))
-        self.assertIn("power-cycle", str(err))
+        self.assertIn("power-cycle", self.error(lines))
 
     def test_a_blank_flash_is_refused(self):
-        _, err = self.run_preflight(read_lines(0, 0xFFFFFFFF))
-        self.assertIn("blank or unreadable", str(err))
+        lines = read_lines(0, 0xFFFFFFFF) + [probe_load.PREFLIGHT_REFUSED_MARKER]
+        self.assertIn("blank or unreadable", self.error(lines))
+
+    def test_a_refused_launch_names_the_loader_s_code(self):
+        lines = self.PREFLIGHT_OK + [
+            probe_load.LAUNCH_REQUESTED_MARKER,
+            "deluge-probe-load: refused = 33",
+        ]
+        text = self.error(lines)
+        self.assertIn("CODE 33", text)
+        self.assertIn("descriptor", text)
 
 
 class HoldTimeoutTests(unittest.TestCase):
     TRANSCRIPT = (
-        ["deluge-probe-load: the loader never held"]
+        read_lines(0, 0xE59FF018)
+        + ["deluge-probe-load: the loader never held"]
         + reads(pc=0xFFFF0004, cpsr=0x1DB)
         + [f"deluge-probe-load: {ICEREG_JTTRCSEL:#x} = {TRCMUX_SEL:#x}"]
         + [
@@ -114,17 +124,21 @@ class HoldTimeoutTests(unittest.TestCase):
     )
 
     def test_the_transcript_is_diagnosed_not_reported_as_a_bare_timeout(self):
-        text = deluge_jlink.diagnose_never_held(self.TRANSCRIPT)
+        text = str(deluge_jlink.load_error(self.TRANSCRIPT))
         self.assertIn("UND mode", text)
         self.assertIn("reads all 0xFF", text)
         self.assertIn("TRCMUX_SEL set", text)
         self.assertIn("PHLD", text)
         self.assertIn("power-cycle", text)
 
-    def test_a_transcript_without_the_marker_has_no_diagnosis(self):
-        self.assertIsNone(
-            deluge_jlink.diagnose_never_held(["deluge-probe-load: launch requested"])
+    def test_a_diagnosis_whose_reads_failed_says_not_read(self):
+        text = str(
+            deluge_jlink.load_error(
+                read_lines(0, 0xE59FF018) + ["deluge-probe-load: the loader never held"]
+            )
         )
+        self.assertIn("core state not read", text)
+        self.assertIn("TRCMUX_SEL not read", text)
 
 
 if __name__ == "__main__":

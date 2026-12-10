@@ -9,10 +9,12 @@ since the two backends differ in how they reset the core and how hard they poll 
 The load goes through the app-loader's menu (tools/probe_load.py). The probe asks the next boot to hold,
 resets the board, waits for the loader's answer, writes the ELF's segments through the uncached mirror (SRAM
 ones into the loader's staging window), and requests the launch. The loader starts SDRAM and does the
-trampoline's cache maintenance. The JLinkScript's halt-only reset is no longer what starts the image. Before
-the reset a preflight reads the trace-pin state (probe_load.preflight): pins that hold the SPI flash are
-cleared, or the load is refused with the reason; a loader that never holds is diagnosed from the core's state.
-After the launch request gdb resumes the core, which the load leaves halted, and RTT is attached.
+trampoline's cache maintenance. The JLinkScript's halt-only reset is no longer what starts the image. The
+whole load is one gdb session (probe_load.jlink_commands): before the reset a preflight reads the trace-pin
+state (probe_load.preflight), clearing pins that hold the SPI flash or refusing with the reason; a loader that
+never holds is diagnosed from the core's state; after the launch request the core runs while the state word is
+watched, so a refused request names the loader's code. A launch leaves the core halted; gdb's `continue`
+resumes it, and RTT is attached. A refusal detaches first, which leaves the core running.
 
 Two traps this deliberately avoids, both learned the hard way:
 
@@ -292,84 +294,16 @@ def gdb_script(
 ) -> list[str]:
     """The gdb script after `target extended-remote`: the load through the loader's menu, then RTT, then run.
 
-    The load leaves the core halted after the launch request, so the final `continue` is what lets the loader
-    see it."""
+    A launch leaves the core halted, so the final `continue` is what lets the image run."""
     return probe_load.jlink_commands(probe_load.plan(elf, paints), files) + [
         f"monitor exec SetRTTAddr {rtt_addr}",
         "continue",
     ]
 
 
-_PROBE_LINE = re.compile(
-    r"^deluge-probe-load: (\w+) = (0x[0-9a-fA-F]+|\d+)\s*$", re.MULTILINE
-)
-
-
-def parse_reads(lines: list[str]) -> dict[str, int]:
-    """The `deluge-probe-load: <name> = <value>` lines gdb printed: names are `pc`, `cpsr` or an address as
-    printf's `%#x` writes it. The last value of a name wins."""
-    return {m[1]: int(m[2], 0) for m in _PROBE_LINE.finditer("\n".join(lines))}
-
-
-def _read(reads: dict[str, int], addr: int) -> int:
-    return reads.get(f"{addr:#x}", reads.get(f"{addr:x}", 0))
-
-
-def diagnose_never_held(lines: list[str]) -> str | None:
-    """The diagnosis for a gdb transcript in which the loader never held, or None when it did not report that."""
-    if not any("deluge-probe-load: the loader never held" in ln for ln in lines):
-        return None
-    reads = parse_reads(lines)
-    words = [
-        _read(reads, probe_load.XIP_BASE + 4 * i)
-        for i in range(probe_load._VECTOR_WORDS)
-    ]
-    return probe_load.diagnose_hold_timeout(
-        reads.get("pc", 0),
-        reads.get("cpsr", 0),
-        _read(reads, probe_load.ICEREG_JTTRCSEL),
-        words,
-        _read(reads, probe_load.MAILBOX + probe_load.MIRROR),
-    )
-
-
-def preflight_load(run_gdb) -> None:
-    """Check the trace pins before the hold-and-reset; raises TargetError when the board cannot boot the loader.
-
-    `run_gdb(commands)` runs gdb commands in a session on the target and returns its output lines. A set
-    TRCMUX_SEL is cleared once and the reads repeated."""
-    prologue = ["monitor halt"]
-
-    def look(cleared: bool, extra: list[str]) -> probe_load.Preflight:
-        reads = parse_reads(
-            run_gdb(prologue + extra + probe_load.preflight_reads_jlink())
-        )
-        return probe_load.preflight(
-            _read(reads, probe_load.ICEREG_JTTRCSEL),
-            _read(reads, probe_load.XIP_BASE),
-            cleared=cleared,
-        )
-
-    verdict = look(False, [])
-    if verdict.action is probe_load.Action.CLEAR:
-        verdict = look(True, probe_load.clear_trcmux_jlink())
-    if verdict.action is probe_load.Action.REFUSE:
-        raise TargetError(3, "probe-error", verdict.message)
-
-
-def run_gdb_batch(gdb: str, commands: list[str], files: Path) -> list[str]:
-    """Runs `commands` in a short gdb session and returns its output lines; the server stays up between
-    sessions."""
-    path = files / "session.gdb"
-    path.write_text("\n".join(commands) + "\nquit\n")
-    out = subprocess.run(
-        [gdb, "-q", "-batch", "-x", str(path)],
-        capture_output=True,
-        text=True,
-        stdin=subprocess.DEVNULL,
-        check=False,
-    )
-    return (out.stdout + out.stderr).splitlines()
+def load_error(lines: list[str]) -> TargetError:
+    """The error for a gdb transcript that never reached probe_load.LAUNCHING_MARKER."""
+    return TargetError(3, "probe-error", probe_load.jlink_failure(lines))
 
 
 def start_target(args: argparse.Namespace, res: Result, started: float) -> Target:
@@ -419,6 +353,25 @@ def start_target(args: argparse.Namespace, res: Result, started: float) -> Targe
     srv = subprocess.Popen(
         server_cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
     )
+    load_dir = Path(tempfile.mkdtemp(prefix="deluge-probe-load-"))
+    try:
+        return _start(args, res, started, addr, srv, load_dir)
+    except TargetError:
+        srv.kill()
+        shutil.rmtree(load_dir, ignore_errors=True)
+        raise
+
+
+def _start(
+    args: argparse.Namespace,
+    res: Result,
+    started: float,
+    addr: str,
+    srv: subprocess.Popen,
+    load_dir: Path,
+) -> Target:
+    """start_target's steps once the server runs; its caller stops the server and removes `load_dir` when this
+    raises."""
 
     def drain_server() -> None:
         assert srv.stdout is not None
@@ -436,15 +389,12 @@ def start_target(args: argparse.Namespace, res: Result, started: float) -> Targe
     # "Connected to target" is the last whole line before the server listens: its "Waiting for GDB
     # connection..." has no newline, so it never reaches a line reader.
     if not wait_for_server_line("Connected to target", res.probe_log, srv, deadline):
-        srv.kill()
         raise TargetError(
             3, "probe-error", "J-Link GDB server never connected to the target"
         )
     if not wait_for_port_listening(GDB_PORT, deadline):
-        srv.kill()
         raise TargetError(3, "probe-error", "J-Link GDB server never opened its port")
 
-    load_dir = Path(tempfile.mkdtemp(prefix="deluge-probe-load-"))
     header = [
         "set pagination off",
         "set confirm off",
@@ -456,21 +406,13 @@ def start_target(args: argparse.Namespace, res: Result, started: float) -> Targe
     else:
         try:
             script += gdb_script(Elf(args.elf), args.paint, addr, load_dir)
-            preflight_load(
-                lambda cmds: run_gdb_batch(args.gdb, header + cmds, load_dir)
-            )
         except (probe_load.PlanError, ValueError) as exc:
-            srv.kill()
             raise TargetError(
                 4, "usage", f"cannot load through the loader: {exc}"
             ) from exc
-        except TargetError:
-            srv.kill()
-            raise
 
-    with tempfile.NamedTemporaryFile("w", suffix=".gdb", delete=False) as handle:
-        handle.write("\n".join(script) + "\n")
-        gdb_script_path = handle.name
+    gdb_script_path = str(load_dir / "load.gdb")
+    Path(gdb_script_path).write_text("\n".join(script) + "\n")
 
     gdb = subprocess.Popen(
         [args.gdb, "-q", "-x", gdb_script_path, args.elf],
@@ -480,36 +422,35 @@ def start_target(args: argparse.Namespace, res: Result, started: float) -> Targe
         stdin=subprocess.DEVNULL,
     )
 
+    gdb_lines: list[str] = []
+
     def drain_gdb() -> None:
         assert gdb.stdout is not None
         for line in iter(gdb.stdout.readline, ""):
             line = line.rstrip()
             if line:
+                gdb_lines.append(line)
                 res.probe_log.append(line)
-                if "deluge-probe-load: launch requested" in line:
+                if probe_load.LAUNCHING_MARKER in line:
                     res.flashed = True
 
-    threading.Thread(target=drain_gdb, daemon=True).start()
+    drain = threading.Thread(target=drain_gdb, daemon=True)
+    drain.start()
 
-    # Wait for the launch request before touching RTT. The GDB server opens port 19021 at startup
-    # whether or not a control block exists, so connecting early yields the banner and an immediate
-    # close -- and the block is only valid once the image runs and rtt-target has initialised it.
+    # Wait for the loader to take the launch request before touching RTT. The GDB server opens port
+    # 19021 at startup whether or not a control block exists, so connecting early yields the banner
+    # and an immediate close -- and the block is only valid once the image runs and rtt-target has
+    # initialised it.
     if not args.no_load:
         while time.time() < deadline and not res.flashed and gdb.poll() is None:
             time.sleep(0.25)
         if not res.flashed:
-            gdb.wait(timeout=5) if gdb.poll() is not None else gdb.kill()
-            srv.kill()
-            time.sleep(0.2)
-            raise TargetError(
-                3,
-                "probe-error",
-                diagnose_never_held(res.probe_log)
-                or "the launch was never requested (the load did not finish)",
-            )
+            if gdb.poll() is None:
+                gdb.kill()
+            drain.join(2)
+            raise load_error(gdb_lines)
     if not wait_for_port(RTT_PORT, min(deadline, time.time() + 30)):
         gdb.kill()
-        srv.kill()
         raise TargetError(3, "probe-error", "J-Link RTT telnet port never opened")
     return Target(srv, gdb, gdb_script_path, deadline, load_dir)
 

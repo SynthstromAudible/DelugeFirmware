@@ -62,5 +62,13 @@ class HarnessReady(unittest.TestCase):
         self.assertNotIn("harness_ready", device_check.verdict(report, 0, 0))
 
 
+class StackPaint(unittest.TestCase):
+    def test_the_paint_is_whole_words_of_the_stack(self):
+        self.assertEqual(
+            device_check.paint_arg(0x20200000, 0x20204002),
+            f"0x20200000:0x4000:{device_check.STACK_PAINT:#x}",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
