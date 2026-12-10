@@ -264,9 +264,8 @@ DelugeUmpPacket packetOf(const deluge::midi::Ump& ump) {
 	return DelugeUmpPacket{.words = {ump.words[0], ump.words[1], ump.words[2], ump.words[3]}};
 }
 
-/// Sends what fits of @p sender's SysEx on @p port at @p stamp. SysEx goes from the task tier only, so its code runs
-/// from SDRAM.
-PLACE_SDRAM_TEXT void pump(deluge::midi::SysexSender& sender, DelugeMidiPort port, uint32_t stamp) {
+/// Sends what fits of @p sender's SysEx on @p port at @p stamp.
+void pump(deluge::midi::SysexSender& sender, DelugeMidiPort port, uint32_t stamp) {
 	auto write = [port, stamp](std::span<const deluge::midi::Ump> batch) {
 		std::ranges::transform(batch, outgoingBatch.begin(), packetOf);
 		return deluge_midi_write_ump(port, outgoingBatch.data(), static_cast<uint32_t>(batch.size()), stamp);
@@ -283,8 +282,8 @@ void MidiEngine::writeMessage(DelugeMidiPort port, Message message, uint8_t grou
 	}
 }
 
-PLACE_SDRAM_TEXT bool MidiEngine::sendSysex(DelugeMidiPort port, uint8_t cable, std::span<const uint8_t> head,
-                                            std::span<const uint8_t> tail) {
+bool MidiEngine::sendSysex(DelugeMidiPort port, uint8_t cable, std::span<const uint8_t> head,
+                           std::span<const uint8_t> tail) {
 	deluge::midi::SysexSender* sender = senderFor(port, cable);
 	if (sender == nullptr || !sender->start(head, tail, cable)) {
 		return false;
@@ -293,7 +292,7 @@ PLACE_SDRAM_TEXT bool MidiEngine::sendSysex(DelugeMidiPort port, uint8_t cable, 
 	return true;
 }
 
-PLACE_SDRAM_TEXT void MidiEngine::pumpOutgoingSysex() {
+void MidiEngine::pumpOutgoingSysex() {
 	if (!deluge_midi_usb_peripheral_connected()) {
 		const bool abandoned = std::ranges::any_of(std::span{outgoingSysex}.subspan(kFirstUsbSender),
 		                                           [](const auto& sender) { return sender.busy(); });

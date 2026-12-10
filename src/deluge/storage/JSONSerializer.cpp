@@ -42,9 +42,6 @@
 #include <string.h>
 #include <string>
 
-// The writers run at file save and SysEx reply, on the task tier, so their methods run from SDRAM (PLACE_SDRAM_TEXT):
-// on-chip SRAM is kept for the audio tier.
-
 /*******************************************************************************
 
     JsonSerializer
@@ -55,7 +52,7 @@ JsonSerializer::JsonSerializer() {
 	reset();
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::reset() {
+void JsonSerializer::reset() {
 	resetWriter();
 	// Reset formatting as well as comma state when reusing a writer.
 	indentAmount = 0;
@@ -63,18 +60,18 @@ PLACE_SDRAM_TEXT void JsonSerializer::reset() {
 	sevenBit_ = false;
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::write(char const* output) {
+void JsonSerializer::write(char const* output) {
 
 	writeChars(output);
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::writeTag(char const* tag, int32_t number, bool box) {
+void JsonSerializer::writeTag(char const* tag, int32_t number, bool box) {
 	char buffer[12];
 	intToString(number, buffer);
 	writeTag(tag, buffer, box, false);
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::writeTag(char const* tag, char const* contents, bool box, bool quote) {
+void JsonSerializer::writeTag(char const* tag, char const* contents, bool box, bool quote) {
 	insertCommaIfNeeded();
 	write("\n");
 	printIndents();
@@ -98,7 +95,7 @@ PLACE_SDRAM_TEXT void JsonSerializer::writeTag(char const* tag, char const* cont
 
 // Unlike other attributes, numbers in Json should not be quoted.
 // So we don't.
-PLACE_SDRAM_TEXT void JsonSerializer::writeAttribute(char const* name, int32_t number, bool onNewLine) {
+void JsonSerializer::writeAttribute(char const* name, int32_t number, bool onNewLine) {
 
 	char buffer[12];
 	intToString(number, buffer);
@@ -120,8 +117,7 @@ PLACE_SDRAM_TEXT void JsonSerializer::writeAttribute(char const* name, int32_t n
 }
 
 // numChars may be up to 8
-PLACE_SDRAM_TEXT void JsonSerializer::writeAttributeHex(char const* name, int32_t number, int32_t numChars,
-                                                        bool onNewLine) {
+void JsonSerializer::writeAttributeHex(char const* name, int32_t number, int32_t numChars, bool onNewLine) {
 
 	char buffer[11];
 	buffer[0] = '0';
@@ -131,8 +127,7 @@ PLACE_SDRAM_TEXT void JsonSerializer::writeAttributeHex(char const* name, int32_
 }
 
 // numChars may be up to 8
-PLACE_SDRAM_TEXT void JsonSerializer::writeAttributeHexBytes(char const* name, uint8_t* data, int32_t numBytes,
-                                                             bool onNewLine) {
+void JsonSerializer::writeAttributeHexBytes(char const* name, uint8_t* data, int32_t numBytes, bool onNewLine) {
 
 	insertCommaIfNeeded();
 
@@ -156,7 +151,7 @@ PLACE_SDRAM_TEXT void JsonSerializer::writeAttributeHexBytes(char const* name, u
 	firstItemHasBeenWritten = true;
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::writeAttribute(char const* name, char const* value, bool onNewLine) {
+void JsonSerializer::writeAttribute(char const* name, char const* value, bool onNewLine) {
 
 	insertCommaIfNeeded();
 	if (onNewLine) {
@@ -174,7 +169,7 @@ PLACE_SDRAM_TEXT void JsonSerializer::writeAttribute(char const* name, char cons
 	firstItemHasBeenWritten = true;
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::writeEscaped(char const* text) {
+void JsonSerializer::writeEscaped(char const* text) {
 	if (sevenBit_) {
 		std::string escaped;
 		deluge::serialization::append_json_escaped(escaped, text);
@@ -238,13 +233,13 @@ PLACE_SDRAM_TEXT void JsonSerializer::writeEscaped(char const* text) {
 	}
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::writeValue(const deluge::serialization::Value& members) {
+void JsonSerializer::writeValue(const deluge::serialization::Value& members) {
 	for (const auto& [name, value] : members.entries()) {
 		writeMember(name.c_str(), value);
 	}
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::writeMember(char const* name, const deluge::serialization::Value& value) {
+void JsonSerializer::writeMember(char const* name, const deluge::serialization::Value& value) {
 	using deluge::serialization::ScalarKind;
 	if (value.isMap()) {
 		writeOpeningTagBeginning(name);
@@ -279,19 +274,19 @@ PLACE_SDRAM_TEXT void JsonSerializer::writeMember(char const* name, const deluge
 	firstItemHasBeenWritten = true;
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::writeTagNameAndSeperator(char const* tag) {
+void JsonSerializer::writeTagNameAndSeperator(char const* tag) {
 	write("\"");
 	write(tag);
 	write("\":");
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::writeOpeningTag(char const* tag, bool startNewLineAfter, bool box) {
+void JsonSerializer::writeOpeningTag(char const* tag, bool startNewLineAfter, bool box) {
 	writeOpeningTagBeginning(tag, box, false);
 	writeOpeningTagEnd(startNewLineAfter);
 }
 
 // If passed NULL for the tag, then don't write one. Just start a new object.
-PLACE_SDRAM_TEXT void JsonSerializer::writeOpeningTagBeginning(char const* tag, bool box, bool newLineBefore) {
+void JsonSerializer::writeOpeningTagBeginning(char const* tag, bool box, bool newLineBefore) {
 	insertCommaIfNeeded();
 	if (newLineBefore) // prepend newLine almost always.
 		write("\n");
@@ -308,7 +303,7 @@ PLACE_SDRAM_TEXT void JsonSerializer::writeOpeningTagBeginning(char const* tag, 
 	firstItemHasBeenWritten = false;
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::closeTag(bool box) {
+void JsonSerializer::closeTag(bool box) {
 	// printIndents();
 	write("}");
 	if (box)
@@ -317,10 +312,10 @@ PLACE_SDRAM_TEXT void JsonSerializer::closeTag(bool box) {
 	firstItemHasBeenWritten = true;
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::writeOpeningTagEnd(bool startNewLineAfter) {
+void JsonSerializer::writeOpeningTagEnd(bool startNewLineAfter) {
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::writeClosingTag(char const* tag, bool shouldPrintIndents, bool box) {
+void JsonSerializer::writeClosingTag(char const* tag, bool shouldPrintIndents, bool box) {
 	indentAmount--;
 	firstItemHasBeenWritten = true;
 	write("}");
@@ -328,7 +323,7 @@ PLACE_SDRAM_TEXT void JsonSerializer::writeClosingTag(char const* tag, bool shou
 		write("}");
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::printIndents() {
+void JsonSerializer::printIndents() {
 	if (memoryBased)
 		return;
 	for (int32_t i = 0; i < indentAmount; i++) {
@@ -336,12 +331,11 @@ PLACE_SDRAM_TEXT void JsonSerializer::printIndents() {
 	}
 }
 
-PLACE_SDRAM_TEXT Error JsonSerializer::closeFileAfterWriting(char const* path, char const* beginningString,
-                                                             char const* endString) {
+Error JsonSerializer::closeFileAfterWriting(char const* path, char const* beginningString, char const* endString) {
 	return closeAfterWriting(path, beginningString, NULL);
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::writeArrayStart(char const* tag, bool startNewLineAfter, bool box) {
+void JsonSerializer::writeArrayStart(char const* tag, bool startNewLineAfter, bool box) {
 
 	insertCommaIfNeeded();
 	write("\n");
@@ -355,7 +349,7 @@ PLACE_SDRAM_TEXT void JsonSerializer::writeArrayStart(char const* tag, bool star
 	firstItemHasBeenWritten = false;
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::writeArrayEnding(char const* tag, bool shouldPrintIndents, bool box) {
+void JsonSerializer::writeArrayEnding(char const* tag, bool shouldPrintIndents, bool box) {
 	indentAmount--;
 	firstItemHasBeenWritten = true;
 	if (shouldPrintIndents) {
@@ -367,7 +361,7 @@ PLACE_SDRAM_TEXT void JsonSerializer::writeArrayEnding(char const* tag, bool sho
 		write("}");
 }
 
-PLACE_SDRAM_TEXT void JsonSerializer::insertCommaIfNeeded() {
+void JsonSerializer::insertCommaIfNeeded() {
 	if (firstItemHasBeenWritten) {
 		write(",");
 	}
