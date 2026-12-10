@@ -36,6 +36,8 @@
 class ModelStackWithAutoParam;
 class ModelStackWithThreeMainThings;
 class PatchCableSet;
+class Clip;
+class NoteRow;
 class Song;
 namespace deluge::instruments::classic {
 enum class Polarity : uint8_t;
@@ -95,6 +97,21 @@ struct OwnerLane {
 /// @param address The param's address.
 /// @return The lane, or none where @p song holds no such owner or param.
 [[nodiscard]] std::optional<LaneTarget> lane_exact(::Song& song, const project::ParamAddress& address);
+
+/// @brief The lane naming exactly what @p address names, as lane_exact finds it, with nothing made: a lane the owner
+/// does not hold yet is not found. Use it at once.
+[[nodiscard]] std::optional<LaneTarget> lane_exact_found(::Song& song, const project::ParamAddress& address);
+
+/// @brief The model lane @p address names exactly in @p song (lane_exact_found's), or null where the owner holds no
+/// such lane. Use it at once.
+[[nodiscard]] project::DocAutoParam* doc_at(::Song& song, const project::ParamAddress& address);
+
+/// @brief Whether the lane @p address names exactly in @p song holds automation; a missing lane does not.
+[[nodiscard]] bool automated_at(::Song& song, const project::ParamAddress& address);
+
+/// @brief Whether the bend (expression lane 0) of @p owner's lanes in @p clip, on @p row where given, is automated:
+/// read by the address the owner has there; an owner with no address has none.
+[[nodiscard]] bool bend_automated_in(::Song& song, ::Clip& clip, LaneOwner owner, ::NoteRow* row = nullptr);
 
 /// @brief The lane a read of @p address shows: the clip's take while the arrangement records it, and an INSTRUMENT or
 /// DRUM owner with no clip id's backed-up params; else as lane_at. Nothing is made, the take included. Use it at

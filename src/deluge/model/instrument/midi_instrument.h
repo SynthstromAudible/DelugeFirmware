@@ -116,7 +116,8 @@ public:
 	static int8_t engineCcOf(const deluge::project::ModKnobCc& cc);
 	/// @brief The record's spelling of engine CC word @p cc.
 	static deluge::project::ModKnobCc modKnobCcOf(int8_t cc);
-	Error moveAutomationToDifferentCC(int32_t oldCC, int32_t newCC, ModelStackWithThreeMainThings* modelStack);
+	/// @brief Move the automation of CC @p oldCC to @p newCC in the clip @p key names.
+	Error moveAutomationToDifferentCC(::Song& song, const deluge::project::OwnerKey& key, int32_t oldCC, int32_t newCC);
 	/// @brief Move knob @p knob (0 then 1 of each mod button in turn) to the next CC @p offset away that no clip of the
 	///        track automates, carrying the old CC's automation in every clip of the track. The engine half of
 	///        MoveModKnobCC, which records the new CC.
@@ -126,9 +127,12 @@ public:
 	                       int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
 	                       bool* doingMidiThru) override;
 
-	ModelStackWithAutoParam* getParamToControlFromInputMIDIChannel(int32_t cc,
-	                                                               ModelStackWithThreeMainThings* modelStack) override;
-	bool doesAutomationExistOnMIDIParam(ModelStackWithThreeMainThings* modelStack, int32_t cc);
+	/// @brief learnedLaneFor() for a MIDI output: any CC below kNumCCExpression, its own CC lane or (bend, the Y axis,
+	///        aftertouch) an expression lane.
+	std::optional<deluge::bridge::LaneTarget> learnedLaneFor(::Song& song, const deluge::project::OwnerKey& key,
+	                                                         int32_t cc, bool create) override;
+	/// @brief Whether CC @p cc is automated in the owner @p key names; a lane it does not hold is not.
+	bool doesAutomationExistOnMIDIParam(::Song& song, const deluge::project::OwnerKey& key, int32_t cc);
 	int32_t getOutputMasterChannel();
 
 	inline bool sendsToMPE() {
@@ -194,6 +198,9 @@ protected:
 	void monophonicExpressionEvent(int32_t newValue, int32_t expressionDimension) override;
 
 private:
+	/// The param CC @p cc names on @p modelStack's manager, made where missing, as the automation view's stack
+	/// lookup (getModelStackWithParam) reads it.
+	ModelStackWithAutoParam* ccParamOnStack(int32_t cc, ModelStackWithThreeMainThings* modelStack);
 	void sendMonophonicExpressionEvent(int32_t expressionDimension);
 	void combineMPEtoMono(int32_t value32, int32_t expressionDimension);
 	void outputAllMPEValuesOnMemberChannel(int16_t const* mpeValuesToUse, int32_t outputMemberChannel);

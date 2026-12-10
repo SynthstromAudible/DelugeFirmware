@@ -10637,6 +10637,176 @@ void paramUndoRecordsByLaneTarget(Song* song) {
 	}
 }
 
+// The owner key a clip's own lanes have: a synth's or kit's are its instrument's in the clip, a MIDI or CV clip's the
+// clip's; none without the output's durable id.
+std::optional<deluge::project::OwnerKey> clipOwnerKey(Clip& clip) {
+	const uint32_t clipId = clip.id();
+	if (clip.output == nullptr) {
+		return std::nullopt;
+	}
+	if (clip.output->type == OutputType::SYNTH || clip.output->type == OutputType::KIT) {
+		const std::optional<uint32_t> outId = clip.output->id();
+		return outId ? std::optional{deluge::project::OwnerKey{.owner = deluge::project::OwnerId::instrument(*outId),
+		                                                       .clip_id = clipId}}
+		             : std::nullopt;
+	}
+	return deluge::project::OwnerKey{.owner = deluge::project::OwnerId::clip(clipId)};
+}
+
+// learnedCcCreatesLane: a learned CC turned on a MIDI clip lane it does not have makes the lane (learnedLaneFor, by the
+// clip's owner key), which shows the value sent; one undo takes the value back (P5-4a2c3b1).
+void learnedCcCreatesLaneTarget(Song* song) {
+	namespace bridge = deluge::bridge;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr
+		    || clip->output->type != OutputType::MIDI_OUT) {
+			continue;
+		}
+		const std::optional<deluge::project::OwnerKey> key = clipOwnerKey(*clip);
+		if (!key) {
+			continue;
+		}
+		auto* instrument = static_cast<MIDIInstrument*>(clip->output);
+		int32_t cc = 0;
+		while (cc < kNumRealCCNumbers && instrument->learnedLaneFor(*song, *key, cc, false).has_value()) {
+			cc++;
+		}
+		if (cc == kNumRealCCNumbers) {
+			continue;
+		}
+		const deluge::project::ParamAddress address = deluge::project::ParamAddress::of(
+		    key->owner, deluge::project::ParamTarget{deluge::project::ParamSpace::MIDI_CC,
+		                                             deluge::plugin::ParamId{static_cast<uint32_t>(cc)}});
+		std::fprintf(io.out, "# target learned-cc-creates-lane\n");
+		actionLogger.deleteAllLogs();
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		constexpr int32_t kSent = 1 << 28;
+		instrument->processParamFromInputMIDIChannel(cc, kSent, setupModelStackWithTimelineCounter(memory, song, clip));
+		actionLogger.closeAction(actionLogger.getParameterChangeActionType());
+		const std::optional<bridge::LaneTarget> made = bridge::lane_at(*song, address);
+		std::fprintf(io.out, "LEG-RAN learned-cc-creates-lane cc=%d\n", cc);
+		check(made.has_value() && made->auto_param != nullptr, "learned-cc-creates-lane: the turn makes the lane");
+		check(made.has_value() && deluge::players::shownValue(*made) == kSent,
+		      "learned-cc-creates-lane: the lane shows the value sent");
+		check(bridge::doc_at(*song, address) != nullptr, "learned-cc-creates-lane: its model lane is found by address");
+		check(actionLogger.revert(BEFORE, false, false), "learned-cc-creates-lane: the turn undoes");
+		const std::optional<bridge::LaneTarget> undone = bridge::lane_at(*song, address);
+		check(!undone.has_value() || deluge::players::shownValue(*undone) != kSent,
+		      "learned-cc-creates-lane: undo takes the value back");
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
+// followReachesLaneByAddress: a followed MIDI channel's aftertouch on a synth's clip and on a MIDI clip writes the
+// expression lane its owner key names (a kit's own processParamFromInputMIDIChannel does nothing: its rows follow
+// through their drums) (P5-4a2c3b1).
+void followReachesLaneByAddressTarget(Song* song) {
+	bool synthDone = false;
+	bool midiDone = false;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr) {
+			continue;
+		}
+		const OutputType type = clip->output->type;
+		bool& done = type == OutputType::SYNTH ? synthDone : midiDone;
+		if ((type != OutputType::SYNTH && type != OutputType::MIDI_OUT) || done
+		    || clip->output->getActiveClip() != clip) {
+			continue;
+		}
+		const std::optional<deluge::project::OwnerKey> key = clipOwnerKey(*clip);
+		if (!key) {
+			continue;
+		}
+		done = true;
+		std::fprintf(io.out, "# target follow-reaches-lane-by-address\n");
+		actionLogger.deleteAllLogs();
+		const deluge::project::ParamAddress address = deluge::project::ParamAddress::of(
+		    key->owner,
+		    deluge::project::ParamTarget{deluge::project::ParamSpace::EXPRESSION, deluge::plugin::ParamId{2}},
+		    key->clip_id);
+		const int32_t sent = (1 << 27) + 12345;
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		static_cast<MelodicInstrument*>(clip->output)
+		    ->processParamFromInputMIDIChannel(CC_NUMBER_AFTERTOUCH, sent,
+		                                       setupModelStackWithTimelineCounter(memory, song, clip));
+		actionLogger.closeAction(actionLogger.getParameterChangeActionType());
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_at(*song, address);
+		std::fprintf(io.out, "LEG-RAN follow-reaches-lane-by-address %s\n",
+		             type == OutputType::SYNTH ? "synth" : "midi");
+		check(lane.has_value() && deluge::players::shownValue(*lane) == sent,
+		      "follow-reaches-lane-by-address: the aftertouch lands in the owner's expression lane");
+		check(deluge::bridge::doc_at(*song, address) == (lane ? deluge::bridge::doc_of(*lane) : nullptr),
+		      "follow-reaches-lane-by-address: doc_at names the lane's model lane");
+		if (actionLogger.revert(BEFORE, false, false)) {
+			actionLogger.deleteAllLogs();
+		}
+	}
+}
+
+// isAutomatedByAddress: each rewritten automation read gives what the collection read it replaced gave: a MIDI clip's
+// CC and expression lanes (doesAutomationExistOnMIDIParam by owner key), a clip's bend (doc_at), and any note row's
+// pitch expression (hasAnyPitchExpressionAutomationOnNoteRows) (P5-4a2c3b1).
+void isAutomatedByAddressTarget(Song* song) {
+	std::fprintf(io.out, "# target is-automated-by-address\n");
+	const auto automated = [](const ExpressionParamSet* set, int32_t id) {
+		return set != nullptr && set->params[id].isAutomated(*const_cast<ExpressionParamSet*>(set)->docForParam(id));
+	};
+	int32_t compared = 0;
+	int32_t automatedSeen = 0;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr) {
+			continue;
+		}
+		const std::optional<deluge::project::OwnerKey> key = clipOwnerKey(*clip);
+		if (!key) {
+			continue;
+		}
+		auto* ic = static_cast<InstrumentClip*>(clip);
+		ExpressionParamSet* expression = clip->paramManager.getExpressionParamSet();
+		if (clip->output->type != OutputType::KIT) {
+			const deluge::project::ParamAddress bend = deluge::project::ParamAddress::of(
+			    key->owner,
+			    deluge::project::ParamTarget{deluge::project::ParamSpace::EXPRESSION, deluge::plugin::ParamId{0}},
+			    key->clip_id);
+			const deluge::project::DocAutoParam* doc = deluge::bridge::doc_at(*song, bend);
+			const bool byAddress = doc != nullptr && !doc->nodes.empty();
+			check(byAddress == automated(expression, 0), "is-automated-by-address: a clip's bend");
+			compared++;
+			automatedSeen += byAddress ? 1 : 0;
+		}
+		bool rowsOracle = false;
+		for (NoteRow& row : ic->noteRows) {
+			rowsOracle = rowsOracle || automated(row.paramManager.getExpressionParamSet(), 0);
+		}
+		check(ic->hasAnyPitchExpressionAutomationOnNoteRows() == rowsOracle,
+		      "is-automated-by-address: the note rows' pitch expression");
+		compared++;
+		if (clip->output->type != OutputType::MIDI_OUT) {
+			continue;
+		}
+		auto* instrument = static_cast<MIDIInstrument*>(clip->output);
+		auto* ccs =
+		    static_cast<MIDIParamCollection*>(clip->paramManager.getMIDIParamCollectionSummary()->paramCollection);
+		for (int32_t cc = 0; cc < kNumCCExpression; cc++) {
+			bool oracle = false;
+			if (cc == CC_NUMBER_PITCH_BEND || cc == CC_NUMBER_Y_AXIS || cc == CC_NUMBER_AFTERTOUCH) {
+				oracle = automated(expression, cc == CC_NUMBER_PITCH_BEND ? 0 : cc == CC_NUMBER_Y_AXIS ? 1 : 2);
+			}
+			else if (ccs != nullptr) {
+				const deluge::project::DocAutoParam* doc =
+				    ccs->params.getParamFromCC(cc) != nullptr ? ccs->findDocParamForKey(cc) : nullptr;
+				oracle = doc != nullptr && !doc->nodes.empty();
+			}
+			const bool byAddress = instrument->doesAutomationExistOnMIDIParam(*song, *key, cc);
+			check(byAddress == oracle, "is-automated-by-address: a MIDI clip's CC");
+			compared++;
+			automatedSeen += byAddress ? 1 : 0;
+		}
+	}
+	std::fprintf(io.out, "LEG-RAN is-automated-by-address compared=%d automated=%d\n", compared, automatedSeen);
+}
+
 int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	io = driverIo;
 	if (argc < 2) {
@@ -10911,6 +11081,9 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	resolverCreatesCcLaneTarget(song);
 	cableDepthCreateAndUndoTarget(song);
 	paramUndoRecordsByLaneTarget(song);
+	isAutomatedByAddressTarget(song);
+	learnedCcCreatesLaneTarget(song);
+	followReachesLaneByAddressTarget(song);
 	laneOpsWithoutAddressTarget(song);
 	laneOpsMatchMembersTarget(song); // it edits nodes and puts them back
 	dropWithClipsTarget(song);       // last: it drops every parked set

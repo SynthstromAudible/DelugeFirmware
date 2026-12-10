@@ -26,6 +26,13 @@ class PostArpTriggerable;
 class NoteRow;
 class ModelStackWithAutoParam;
 class ModelStackWithThreeMainThings;
+class Song;
+namespace deluge::bridge {
+struct LaneTarget;
+}
+namespace deluge::project {
+struct OwnerKey;
+}
 
 class MelodicInstrument : public Instrument {
 public:
@@ -68,8 +75,13 @@ public:
 	void beginAuditioningForNote(ModelStack* modelStack, int32_t note, int32_t velocity, int16_t const* mpeValues,
 	                             int32_t fromMIDIChannel = MIDI_CHANNEL_NONE, uint32_t sampleSyncLength = 0);
 	void endAuditioningForNote(ModelStack* modelStack, int32_t note, int32_t velocity = kDefaultLiftValue);
-	virtual ModelStackWithAutoParam* getParamToControlFromInputMIDIChannel(int32_t cc,
-	                                                                       ModelStackWithThreeMainThings* modelStack);
+	/// @brief The lane input CC @p cc turns on this instrument, in the owner @p key names (a clip's, or with no clip
+	/// the
+	///        instrument's backed-up params): bend, the Y axis and aftertouch turn its expression lanes.
+	/// @param create Make the lane (and its set) where the owner does not hold it yet; else a missing lane is none.
+	/// @return The lane, or none where @p cc turns nothing here or the owner does not resolve.
+	virtual std::optional<deluge::bridge::LaneTarget> learnedLaneFor(::Song& song, const deluge::project::OwnerKey& key,
+	                                                                 int32_t cc, bool create);
 	void processParamFromInputMIDIChannel(int32_t cc, int32_t newValue,
 	                                      ModelStackWithTimelineCounter* modelStack) override;
 

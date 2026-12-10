@@ -24,6 +24,7 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit_cable.h"
+#include "model/edits/param_address_for.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
@@ -461,6 +462,28 @@ std::optional<LaneTarget> lane_for_write(::Song& song, project::ParamAddress& ad
 
 std::optional<LaneTarget> lane_exact(::Song& song, const project::ParamAddress& address) {
 	return paramInHolding(ownerOrBackedHolding(song, address), address, true, false);
+}
+
+std::optional<LaneTarget> lane_exact_found(::Song& song, const project::ParamAddress& address) {
+	return paramInHolding(ownerOrBackedHolding(song, address), address, false, false);
+}
+
+project::DocAutoParam* doc_at(::Song& song, const project::ParamAddress& address) {
+	const std::optional<LaneTarget> lane = lane_exact_found(song, address);
+	return lane && lane->auto_param != nullptr ? doc_of(*lane) : nullptr;
+}
+
+bool automated_at(::Song& song, const project::ParamAddress& address) {
+	const project::DocAutoParam* doc = doc_at(song, address);
+	return doc != nullptr && !doc->nodes.empty();
+}
+
+bool bend_automated_in(::Song& song, ::Clip& clip, LaneOwner owner, ::NoteRow* row) {
+	const std::optional<project::ParamAddress> at =
+	    deluge::edits::ownerAddressFor(LaneTarget{.song = &song, .timeline = &clip, .note_row = row, .owner = owner});
+	return at
+	       && automated_at(song, project::ParamAddress::of(
+	                                 at->owner, {project::ParamSpace::EXPRESSION, plugin::ParamId{0}}, at->clip_id));
 }
 
 std::optional<LaneTarget> lane_following_take(::Song& song, const project::ParamAddress& address) {

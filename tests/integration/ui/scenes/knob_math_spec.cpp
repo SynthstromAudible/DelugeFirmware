@@ -2,6 +2,7 @@
 // the engine's own param collections give, for every param of the Deluge's and the global effectable's tables, a
 // patch cable, the three expression dimensions and a MIDI CC.
 
+#include "model/project_bridge/lane_target.h"
 #include "modulation/params/param_behaviour.h"
 #include "support/lane_stacks.h"
 #include "ui/controls/knob_math.h"
@@ -148,11 +149,7 @@ describe knob_math("the gold knob's position, from the param's descriptor", ${
 		Song* const before = currentSong;
 		currentSong = f.song;
 		auto* midi = static_cast<MIDIInstrument*>(f.instrument);
-		{
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			(void)midi->getParamToControlFromInputMIDIChannel(
-			    74, setupModelStackWithThreeMainThingsButNoNoteRow(memory, f.song, midi, f.clip, &f.clip->paramManager));
-		}
+		(void)midi->learnedLaneFor(*f.song, {.owner = OwnerId::clip(f.clip->id())}, 74, true);
 		const ParamAddress cc{.owner = OwnerId::clip(f.clip->id()), .space = ParamSpace::MIDI_CC, .id = {74}};
 		const std::string why = disagreement(*f.song, cc, nullptr);
 		if (!why.empty()) {

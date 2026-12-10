@@ -27,6 +27,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
+#include "project/owner_key.h"
 #include "project/param_address.h"
 
 #include "support/lane_stacks.h"
@@ -123,6 +124,14 @@ bool finds_again(Song& song, const ModelStackWithAutoParam& stack) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* found = deluge::test::param_stack_at(song, *address, memory);
 	return found != nullptr && found->autoParam == stack.autoParam;
+}
+
+/// Whether @p lane's address finds the same lane again.
+bool finds_again(Song& song, const deluge::bridge::LaneTarget& lane) {
+	const std::optional<ParamAddress> address = deluge::edits::addressFor(lane);
+	const std::optional<deluge::bridge::LaneTarget> found =
+	    address ? deluge::bridge::lane_at(song, *address) : std::nullopt;
+	return found && found->auto_param == lane.auto_param;
 }
 
 } // namespace
@@ -263,15 +272,13 @@ describe param_by_address("a param set by its address", ${
 		spec::SongFixture f = spec::make_midi_song();
 		auto* midi = static_cast<MIDIInstrument*>(f.instrument);
 		for (const int32_t cc : {74, static_cast<int32_t>(CC_NUMBER_PITCH_BEND)}) {
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithThreeMainThings* stack = setupModelStackWithThreeMainThingsIncludingNoteRow(
-			    memory, f.song, f.clip, 0, nullptr, midi, &f.clip->paramManager);
-			ModelStackWithAutoParam* lane = midi->getParamToControlFromInputMIDIChannel(cc, stack);
-			expect(lane).not_().to_be_null();
-			if (lane != nullptr) {
-				expect(lane->autoParam).not_().to_be_null();
+			const std::optional<deluge::bridge::LaneTarget> lane =
+			    midi->learnedLaneFor(*f.song, {.owner = OwnerId::clip(f.clip->id())}, cc, true);
+			expect(lane.has_value()).to_be_true();
+			if (lane) {
+				expect(lane->auto_param).not_().to_be_null();
+				expect(finds_again(*f.song, *lane)).to_be_true();
 			}
-			expect(finds_again(*f.song, *lane)).to_be_true();
 		}
 	});
 

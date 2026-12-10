@@ -15,7 +15,7 @@ src/deluge/gui/ui/shell_automation_glue.cpp	interaction-model-stacks	4
 src/deluge/gui/ui/shell_automation_glue.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/ui/shell_host/clip_edits.cpp	interaction-model-stacks	3
 src/deluge/gui/ui/shell_host/clip_notes.cpp	interaction-model-stacks	4
-src/deluge/gui/ui/shell_host/clip_screen.cpp	interaction-model-stacks	6
+src/deluge/gui/ui/shell_host/clip_screen.cpp	interaction-model-stacks	2
 src/deluge/gui/ui/shell_host/control_facts.cpp	interaction-model-stacks	3
 src/deluge/gui/ui/shell_host/edit_sink.cpp	interaction-model-stacks	1
 src/deluge/gui/ui/shell_host/keyboard_columns.cpp	interaction-model-stacks	3
@@ -187,12 +187,12 @@ src/deluge/model/instrument/kit_reconciler.cpp	interaction-model-stacks	1
 src/deluge/model/instrument/live_note.cpp	interaction-model-stacks	8
 src/deluge/model/instrument/live_note.cpp	note-row-stacks	3
 src/deluge/model/instrument/live_note.h	interaction-model-stacks	5
-src/deluge/model/instrument/melodic_instrument.cpp	interaction-model-stacks	37
+src/deluge/model/instrument/melodic_instrument.cpp	interaction-model-stacks	31
 src/deluge/model/instrument/melodic_instrument.cpp	model-calls-ui	2
-src/deluge/model/instrument/melodic_instrument.cpp	note-row-stacks	2
-src/deluge/model/instrument/melodic_instrument.h	interaction-model-stacks	22
-src/deluge/model/instrument/midi_instrument.cpp	interaction-model-stacks	18
-src/deluge/model/instrument/midi_instrument.h	interaction-model-stacks	11
+src/deluge/model/instrument/melodic_instrument.cpp	note-row-stacks	1
+src/deluge/model/instrument/melodic_instrument.h	interaction-model-stacks	20
+src/deluge/model/instrument/midi_instrument.cpp	interaction-model-stacks	9
+src/deluge/model/instrument/midi_instrument.h	interaction-model-stacks	8
 src/deluge/model/instrument/non_audio_instrument.cpp	interaction-model-stacks	3
 src/deluge/model/instrument/non_audio_instrument.h	interaction-model-stacks	5
 src/deluge/model/mod_controllable/delay_type.cpp	lane-target-engine-manager	2
