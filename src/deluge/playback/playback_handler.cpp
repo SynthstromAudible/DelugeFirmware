@@ -3274,8 +3274,8 @@ void PlaybackHandler::pitchBendReceived(MIDICable& cable, uint8_t channel, uint8
 	bool isMPE = cable.protocol.zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel));
 
 	if (isMPE) {
-		cable.inputChannels[channel].defaultInputMPEValues[0] = (((uint32_t)data1 | ((uint32_t)data2 << 7)) - 8192)
-		                                                        << 2;
+		cable.protocol.set_expression_value(
+		    channel, 0, static_cast<int16_t>((((uint32_t)data1 | ((uint32_t)data2 << 7)) - 8192) << 2));
 	}
 	// The current UI may take it for MIDI learn
 	else if (getCurrentUI()->pitchBendReceivedForMidiLearn(cable, channel, data1, data2)) {
@@ -3316,7 +3316,7 @@ void PlaybackHandler::midiCCReceived(MIDICable& cable, uint8_t channel, uint8_t 
 	bool isMPE = cable.protocol.zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel));
 
 	if (isMPE) {
-		cable.inputChannels[channel].defaultInputMPEValues[1] = (value - 64) << 9;
+		cable.protocol.set_expression_value(channel, 1, static_cast<int16_t>((value - 64) << 9));
 	}
 	else {
 		int32_t channelOrZone = ::channelOrZone(cable.protocol.zones(deluge::midi::Direction::In), channel);
@@ -3366,7 +3366,7 @@ void PlaybackHandler::aftertouchReceived(MIDICable& cable, int32_t channel, int3
 	    (noteCode == -1 && cable.protocol.zones(deluge::midi::Direction::In).is_member(static_cast<uint8_t>(channel)));
 
 	if (isMPE) {
-		cable.inputChannels[channel].defaultInputMPEValues[2] = value << 8;
+		cable.protocol.set_expression_value(static_cast<uint8_t>(channel), 2, static_cast<int16_t>(value << 8));
 	}
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];

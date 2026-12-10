@@ -81,15 +81,10 @@ class Deserializer;
 	return kind == deluge::midi::BendRangeKind::Main ? BEND_RANGE_MAIN : BEND_RANGE_FINGER_LEVEL;
 }
 
-class MIDIInputChannel {
-public:
-	/* These are stored as full-range 16-bit values (scaled up from 7 or 14-bit MIDI depending on which), and you'll
-	 * want to scale this up again to 32-bit to use them. X and Y may be both positive and negative, and Z may only be
-	 * positive (so has been scaled up less from incoming bits). These default to 0. These are just for
-	 * MelodicInstruments. For Drums, the values get stored in the Drum itself.
-	 */
-	std::array<int16_t, kNumExpressionDimensions> defaultInputMPEValues{0};
-};
+// A channel's last expression values (`GroupProtocol::expression_values`) are full-range 16-bit values, scaled up from
+// 7 or 14-bit MIDI, to be scaled up again to 32-bit for use: X and Y may be negative, Z only positive. They are for
+// MelodicInstruments; a Drum keeps its own.
+static_assert(deluge::midi::GroupProtocol::kExpressionDimensions == kNumExpressionDimensions);
 
 /*
  * MidiDevice primarily holds configuration settings and associated data - the sendMessage function
@@ -178,8 +173,6 @@ public:
 	/// This cable's MIDI protocol state (one UMP group): registered parameters, held notes, SysEx in and the reply ID,
 	/// and both directions' MPE zones and bend ranges.
 	deluge::midi::GroupProtocol protocol;
-
-	MIDIInputChannel inputChannels[16];
 
 	int32_t defaultVelocityToLevel;
 

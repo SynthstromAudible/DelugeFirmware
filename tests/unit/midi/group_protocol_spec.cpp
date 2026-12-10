@@ -226,6 +226,18 @@ describe group_protocol("deluge::midi::GroupProtocol", $ {
 		protocol.announce_output_zones([&](const Message& m) { sent.push_back(m); });
 		expect(sent.size()).to_equal(size_t{0});
 	});
+
+	it("keeps each channel's last expression values", _ {
+		GroupProtocol protocol;
+		using Values = std::array<int16_t, GroupProtocol::kExpressionDimensions>;
+		expect(protocol.expression_values(4)).to_equal(Values{0, 0, 0});
+		protocol.set_expression_value(4, 0, -8192);
+		protocol.set_expression_value(4, 2, 30000);
+		expect(protocol.expression_values(4)).to_equal(Values{-8192, 0, 30000});
+		expect(protocol.expression_values(5)).to_equal(Values{0, 0, 0});
+		protocol.forget_held();
+		expect(protocol.expression_values(4)).to_equal(Values{-8192, 0, 30000});
+	});
 });
 // clang-format on
 

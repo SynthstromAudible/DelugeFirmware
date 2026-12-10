@@ -1582,7 +1582,7 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, MIDICab
 		// If an MPE instrument had been used just before, it could have left them set to something.
 		for (int32_t i = 0; i < kNumExpressionDimensions; i++) {
 			thisDrum->lastExpressionInputsReceived[BEND_RANGE_FINGER_LEVEL][i] =
-			    mpeInput ? cable.inputChannels[channel].defaultInputMPEValues[i] >> 8 : 0;
+			    mpeInput ? cable.protocol.expression_values(static_cast<uint8_t>(channel))[i] >> 8 : 0;
 		}
 
 		deluge::model::live_note::NoteOn noteOn{.velocity = velocity,

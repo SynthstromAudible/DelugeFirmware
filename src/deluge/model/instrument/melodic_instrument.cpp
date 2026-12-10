@@ -165,7 +165,7 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 		return;
 	case MIDIMatchType::MPE_MASTER:
 	case MIDIMatchType::MPE_MEMBER:
-		mpeValues = mpeValuesOrNull = cable.inputChannels[midiChannel].defaultInputMPEValues.data();
+		mpeValues = mpeValuesOrNull = cable.protocol.expression_values(static_cast<uint8_t>(midiChannel)).data();
 		// no break
 	case MIDIMatchType::CHANNEL: {
 		auto* instrumentClip = (InstrumentClip*)activeClip;
