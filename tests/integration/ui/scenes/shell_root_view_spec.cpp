@@ -1848,13 +1848,11 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		expect(flashes_at(t0 + 2 * kToggleFlashMs + 30, kInterpolationX, kInterpolationY)).to_equal(1);
 	});
 
-	it("comes back as the root a song load opens, in the context the view last showed, as main's does", _ {
+	it("comes back as the root a song load opens, on the loaded song's clip context, though the view showed the arrangement", _ {
 		for (const K kind : {K::SYNTH, K::KIT, K::MIDI, K::CV, K::AUDIO}) {
 			am::Rig rig{K::ARRANGEMENT};
 			am::ShimSide side{rig};
 			opened(side);
-			// Last open in the arrangement: a song saved on the view's clip context loads onto the arrangement's, as
-			// `main`'s view keeps its context across a load.
 			expect(automation_on_arranger_view()).to_be_true();
 			shellHostUI.uisTakenDown();
 			expect(stack().depth()).to_equal(size_t{0});
@@ -1866,7 +1864,31 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 			expect(address(shellRuntime().rootHost())).to_equal(address(&automation_scene_root()), name);
 			expect(stack().depth()).to_equal(size_t{1}, name);
 			expect(stack().top().kind()).to_equal(kAutomationSceneKind, name);
-			expect(automation_on_arranger_view()).to_be_true(name);
+			expect(automation_on_arranger_view()).to_be_false(name);
+			using deluge::ui::scenes::automation::ContextKind;
+			const ContextKind clip_context = kind == K::AUDIO ? ContextKind::AudioClip : ContextKind::InstrumentClip;
+			expect(static_cast<int>(automation_scene().automation_context().kind))
+			    .to_equal(static_cast<int>(clip_context), name);
+			expect(automation_scene().clip().has_value()).to_be_true(name);
+		}
+	});
+
+	it("opens legacy's view on the loaded song's clip context, though the view showed the arrangement", _ {
+		for (const K kind : {K::SYNTH, K::KIT, K::MIDI, K::CV, K::AUDIO}) {
+			am::Rig rig{K::ARRANGEMENT};
+			am::LegacySide side{rig};
+			side.enter();
+			(void)side.frame(diff::kFirstFrameMs);
+			expect(address(getRootUI())).to_equal(address(&automationView));
+			expect(automationView.onArrangerView).to_be_true();
+			shellHostUI.uisTakenDown();
+			rig.reseed(kind);
+			currentSong->runtimeView.inClipMinderViewOnLoad = true;
+			setUIForLoadedSong(currentSong);
+			const std::string name = std::string{std::to_string(static_cast<int>(kind))};
+			expect(address(getRootUI())).to_equal(address(&automationView), name);
+			expect(automationView.onArrangerView).to_be_false(name);
+			expect(automation_on_arranger_view()).to_be_false(name);
 		}
 	});
 });

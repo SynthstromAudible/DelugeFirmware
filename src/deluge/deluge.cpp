@@ -303,6 +303,9 @@ void readButtonsAndPadsOnce() {
 }
 
 void setUIForLoadedSong(Song* song) {
+	// The automation view's arrangement context is the song's it was entered on: a loaded song's view starts on its
+	// clip.
+	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 
 	UI* newUI;
 	Clip* currentClip = song->getCurrentClip();
