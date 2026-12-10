@@ -29,8 +29,9 @@ def sweep(scenario: str, argv=None, description: str = "", extra_jobs=()) -> int
     ap.add_argument("--wrapper", default="")
     ap.add_argument("--corpus", default=driver.default_corpus() or "")
     ap.add_argument("--filter", default="")
-    # Above the slowest corpus song (about a minute alone) run beside a full pool of jobs; a hang still fails.
-    ap.add_argument("--timeout", type=int, default=300)
+    # The slowest corpus song (SONG1I) takes 260-350 s of CPU alone and over 600 s of wall time beside other work on
+    # the machine; this sits well above that, and a hang still fails.
+    ap.add_argument("--timeout", type=int, default=900)
     ap.add_argument("--jobs", type=int, default=driver.default_jobs())
     args = ap.parse_args(argv)
     driver.announce_corpus(args.corpus)
