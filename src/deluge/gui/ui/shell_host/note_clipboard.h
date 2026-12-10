@@ -62,7 +62,8 @@ Error read_pattern(Deserializer& reader, deluge::ui::scenes::bind::ClipWindow wi
 ///        @p selected_drum_only), its automation kept, in the newest `PATTERN_PASTE` step: what a pattern visit
 ///        without scaling starts each pattern from.
 void clear_for_pattern(bool selected_drum_only);
-/// @brief Every clipboard the host holds emptied (the notes and the knobs' automation), as at boot.
+/// @brief Every clipboard the host holds emptied (the notes, the knobs' automation and the automation editor's), as at
+///        boot.
 void forget_note_clipboard();
 
 } // namespace deluge::gui::shell_host

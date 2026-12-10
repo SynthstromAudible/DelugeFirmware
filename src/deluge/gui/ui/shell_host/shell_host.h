@@ -498,6 +498,8 @@ void set_arrangement_follow_mode(bool on);
 [[nodiscard]] deluge::ui::scenes::bind::AutomationSelection& automation_selection();
 /// @brief The automation editor's lane edits, and its own clipboard (`shell_host/automation_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::AutomationEdits& automation_edits();
+/// @brief The automation editor's clipboard emptied, as at boot.
+void forget_automation_clipboard();
 /// @brief The automation view's arrangement frame, through the arranger's frame routine, and the auditioned track's
 ///        screen (`shell_host/automation_facts.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::AutomationArrangement& automation_arrangement();

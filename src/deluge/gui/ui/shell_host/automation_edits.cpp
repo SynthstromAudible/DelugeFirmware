@@ -389,7 +389,6 @@ public:
 		return true;
 	}
 
-private:
 	/// The clipboard emptied.
 	void forget_copied() {
 		if (copied_.nodes != nullptr) {
@@ -399,6 +398,7 @@ private:
 		}
 	}
 
+private:
 	/// The editor's own clipboard: the instrument clip view keeps another.
 	CopiedParamAutomation copied_{};
 };
@@ -409,9 +409,21 @@ private:
 
 namespace deluge::gui::shell_host {
 
-deluge::ui::scenes::bind::AutomationEdits& automation_edits() {
+namespace {
+
+automation::HostAutomationEdits& host_automation_edits() {
 	static constinit automation::HostAutomationEdits edits;
 	return edits;
+}
+
+} // namespace
+
+deluge::ui::scenes::bind::AutomationEdits& automation_edits() {
+	return host_automation_edits();
+}
+
+void forget_automation_clipboard() {
+	host_automation_edits().forget_copied();
 }
 
 } // namespace deluge::gui::shell_host

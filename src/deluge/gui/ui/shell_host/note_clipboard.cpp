@@ -14,6 +14,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/clip_lookup.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_view.h"
@@ -733,6 +734,7 @@ void clear_for_pattern(bool selected_drum_only) {
 
 void forget_note_clipboard() {
 	host().forget();
+	forget_automation_clipboard();
 }
 
 } // namespace deluge::gui::shell_host
