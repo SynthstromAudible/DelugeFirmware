@@ -68,6 +68,41 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(p.descs[-1], probe_load.Desc(0x0FF00000, 0x20200000, 16))
 
 
+class PlanCheckTests(unittest.TestCase):
+    def refused(self, entry, segs, paints=()):
+        with self.assertRaises(probe_load.PlanError):
+            probe_load.plan(FakeElf(entry, segs), paints)
+
+    def test_an_empty_segment_is_refused(self):
+        self.refused(0x20092060, [SRAM_CODE, Seg(0x0C100000, 0x0C100000, 6, b"")])
+
+    def test_overlapping_segments_are_refused_but_touching_ones_are_not(self):
+        self.refused(0x0C100000, [SDRAM_DATA, Seg(0x0C100020, 0, 6, b"\x22" * 64)])
+        probe_load.plan(
+            FakeElf(0x0C100000, [SDRAM_DATA, Seg(0x0C100040, 0, 6, b"\x22" * 64)])
+        )
+
+    def test_a_paint_overlapping_a_segment_is_refused(self):
+        self.refused(
+            0x20092060, [SRAM_CODE], [probe_load.parse_paint("0x20092060:16:0x1")]
+        )
+
+    def test_a_misaligned_entry_is_refused(self):
+        self.refused(0x20092062, [SRAM_CODE])
+
+    def test_an_entry_whose_word_leaves_its_segment_is_refused(self):
+        self.refused(0x20092070, [SRAM_CODE])
+        probe_load.plan(FakeElf(0x2009206C, [SRAM_CODE]))
+
+    def test_a_mirror_addressed_segment_is_refused(self):
+        self.refused(0x4C100000, [Seg(0x4C100000, 0, 5, b"\x00" * 16)])
+
+    def test_a_paint_length_must_be_a_positive_multiple_of_four(self):
+        for text in ("0x20200000:0:0x1", "0x20200000:6:0x1"):
+            with self.assertRaises(probe_load.PlanError):
+                probe_load.parse_paint(text)
+
+
 class JLinkTests(unittest.TestCase):
     def commands(self):
         p = probe_load.plan(FakeElf(0x20092060, [SRAM_CODE, SDRAM_DATA]))
@@ -89,6 +124,24 @@ class JLinkTests(unittest.TestCase):
         self.assertLess(hold, reset)
         self.assertLess(reset, wait)
         self.assertLess(wait, first_write)
+
+    def test_a_loader_that_never_holds_is_diagnosed_in_the_same_session(self):
+        _, _, cmds = self.commands()
+        echo = cmds.index("  echo deluge-probe-load: the loader never held\\n")
+        quit_ = cmds.index("  quit 2")
+        joined = "\n".join(cmds[echo:quit_])
+        for needle in ("$pc", "$cpsr", "0xfc00f004", "0x18000000", "0x6000f000"):
+            self.assertIn(needle, joined)
+        self.assertTrue(all(c.startswith("  ") for c in cmds[echo:quit_]))
+        self.assertNotIn("monitor halt", joined)
+
+    def test_the_retention_ram_is_write_enabled_before_the_hold_request(self):
+        _, _, cmds = self.commands()
+        syscr3 = cmds.index("monitor memU8 0xfcfe0408 = 0x0f")
+        hold = cmds.index(
+            f"set *(unsigned int *)0x6000f000 = {probe_load.HOLD_REQUEST:#x}"
+        )
+        self.assertLess(syscr3, hold)
 
     def test_segments_go_through_the_mirror_and_the_launch_word_is_last(self):
         p, files, cmds = self.commands()
@@ -115,6 +168,21 @@ class ProbeRsTests(unittest.TestCase):
         self.assertIn("0x444c4850", before[1])
         self.assertEqual(after[-1][-2:], ["0x6000f000", "0x48434c50"])
         self.assertTrue(any("download" in c for c in after))
+
+    def test_the_reset_ends_the_before_steps_and_syscr3_precedes_the_hold(self):
+        p = probe_load.plan(FakeElf(0x20092060, [SRAM_CODE]))
+        base = ["probe-rs", "--chip", "R7S721020"]
+        before, _ = probe_load.probe_rs_steps(p, Path(tempfile.mkdtemp()), base)
+        self.assertEqual(before[-1][-2:], ["0xfcfe0000", "0xa578"])
+        self.assertEqual(before[0][-3:], ["b8", "0xfcfe0408", "0xf"])
+        self.assertEqual(before[1][-3:], ["b32", "0x6000f000", "0x444c4850"])
+
+    def test_the_mailbox_poll_reads_the_state_word_through_the_mirror(self):
+        base = ["probe-rs", "--chip", "R7S721020"]
+        self.assertEqual(
+            probe_load.poll_mailbox_probe_rs(base),
+            ["probe-rs", "read", "--chip", "R7S721020", "b32", "0x6000f000", "1"],
+        )
 
 
 FLASH_FF = 0xFFFFFFFF
@@ -177,7 +245,7 @@ class MuxSequenceTests(unittest.TestCase):
         self.assertEqual(steps[0][-2:], ["0xfc00ffb0", f"{probe_load.LAR_KEY:#x}"])
         self.assertEqual(steps[1][-2:], ["0xfc00f004", "0xa00000"])
         reads = probe_load.preflight_reads_probe_rs(["probe-rs", "--chip", "R7S721020"])
-        self.assertEqual([c[1] for c in reads], ["read", "read"])
+        self.assertEqual([c[-2] for c in reads], ["0xfc00f004", "0x18000000"])
 
 
 class DiagnoseTests(unittest.TestCase):
@@ -216,6 +284,19 @@ class DiagnoseTests(unittest.TestCase):
         self.assertIn("trace pins", text)
         self.assertIn("power-cycle", text)
 
+    def test_the_total_wait_is_stated(self):
+        text = probe_load.diagnose_hold_timeout(0, self.SVC, 0, [VECTOR], 0)
+        self.assertIn("within 13 s", text)
+
+    def test_ff_flash_with_the_mux_set_probably_blames_the_trace_pins_outside_the_high_vector(
+        self,
+    ):
+        text = probe_load.diagnose_hold_timeout(
+            0x20090000, self.SVC, probe_load.TRCMUX_SEL, [FLASH_FF] * 4, 0
+        )
+        self.assertIn("Probable cause", text)
+        self.assertIn("power-cycle", text)
+
     def test_ff_flash_with_the_mux_clear_blames_the_flash(self):
         text = probe_load.diagnose_hold_timeout(
             self.UND_PC, self.UND, 0, [FLASH_FF] * 4, probe_load.HOLD_REQUEST
@@ -252,7 +333,10 @@ class DiagnoseTests(unittest.TestCase):
         for needle in ("$pc", "$cpsr", "0xfc00f004", "0x18000000", "0x6000f000"):
             self.assertIn(needle, joined)
         mem = probe_load.diagnose_reads_probe_rs(["probe-rs", "--chip", "R7S721020"])
-        self.assertEqual(len(mem), 3)
+        self.assertEqual(
+            [c[-2:] for c in mem],
+            [["0xfc00f004", "1"], ["0x18000000", "4"], ["0x6000f000", "1"]],
+        )
 
 
 class RefusalTests(unittest.TestCase):

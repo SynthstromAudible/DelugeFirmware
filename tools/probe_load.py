@@ -125,11 +125,15 @@ class Plan:
 
 def parse_paint(text: str) -> Paint:
     addr, length, word = (int(x, 0) for x in text.split(":"))
+    if length <= 0 or length % 4:
+        raise PlanError(f"a paint's length is a positive multiple of 4, not {length}")
     return Paint(addr, length, word)
 
 
 def _place(addr: int, data: bytes) -> tuple[Write, Desc] | None:
     end = addr + len(data)
+    if not data:
+        raise PlanError(f"{addr:#010x}: an empty segment")
     if RETENTION[0] <= addr < RETENTION[1]:
         return None
     if SDRAM[0] <= addr and end <= SDRAM[1]:
@@ -141,7 +145,11 @@ def _place(addr: int, data: bytes) -> tuple[Write, Desc] | None:
 
 
 def plan(elf, paints: Sequence[Paint] = ()) -> Plan:
-    """`elf`'s file-backed PT_LOADs (a deluge_trace.elf.Elf), then `paints`, as writes and descriptors."""
+    """`elf`'s file-backed PT_LOADs (a deluge_trace.elf.Elf), then `paints`, as writes and descriptors.
+
+    Checked as the loader checks a launch request (deluge_image::probe): no empty segment, no two overlapping, an
+    entry 4-aligned with its whole word inside a segment. A mirror-addressed paddr is refused, being neither SDRAM nor
+    SRAM app space; no linker script emits one. Retention-RAM segments are skipped."""
     placed = [_place(s.paddr, s.data) for s in elf.segments()]
     placed += [
         _place(p.addr, struct.pack("<I", p.word) * (p.length // 4)) for p in paints
@@ -149,7 +157,17 @@ def plan(elf, paints: Sequence[Paint] = ()) -> Plan:
     kept = [x for x in placed if x is not None]
     if not kept or len(kept) > MAX_DESCS:
         raise PlanError(f"{len(kept)} segments; the loader takes 1 to {MAX_DESCS}")
-    return Plan(elf.entry, tuple(w for w, _ in kept), tuple(d for _, d in kept))
+    descs = tuple(d for _, d in kept)
+    for i, d in enumerate(descs):
+        for e in descs[:i]:
+            if d.dst < e.dst + e.filesz and e.dst < d.dst + d.filesz:
+                raise PlanError(f"segments at {e.dst:#010x} and {d.dst:#010x} overlap")
+    entry = elf.entry
+    if entry % 4 or not any(
+        d.dst <= entry and entry + 4 <= d.dst + d.filesz for d in descs
+    ):
+        raise PlanError(f"entry {entry:#010x} is misaligned or outside every segment")
+    return Plan(entry, tuple(w for w, _ in kept), descs)
 
 
 def _word(addr: int) -> str:
@@ -179,6 +197,7 @@ def jlink_commands(p: Plan, files: Path) -> list[str]:
         "end",
         f"if {_word(box)} != {HELD:#x}",
         "  echo deluge-probe-load: the loader never held\\n",
+        *(f"  {c}" for c in diagnose_reads_jlink()[1:]),
         "  quit 2",
         "end",
     ]
@@ -203,45 +222,22 @@ def probe_rs_steps(
     """probe-rs commands: those that request the hold and reset, and those that write the image and request the
     launch once the loader holds. `base` is `["probe-rs", "--chip", CHIP, ...]`: its first word is the program, the rest
     go after each sub-command."""
-    prog, flags = base[0], list(base[1:])
     box = MAILBOX + MIRROR
 
-    def write(width: str, addr: int, value: int) -> list[str]:
-        return [prog, "write", *flags, width, f"{addr:#x}", f"{value:#x}"]
-
-    before = [write("b8", SYSCR3, 0x0F), write("b32", box, HOLD_REQUEST)]
-    before += [write("b16", a, v) for a, v in WDT_RESET]
+    before = [
+        _write_probe_rs(base, "b8", SYSCR3, 0x0F),
+        _write_probe_rs(base, "b32", box, HOLD_REQUEST),
+    ]
+    before += [_write_probe_rs(base, "b16", a, v) for a, v in WDT_RESET]
     after: list[list[str]] = []
     for i, w in enumerate(p.writes):
         path = files / f"seg{i}.bin"
         path.write_bytes(w.data)
-        after.append(
-            [
-                prog,
-                "download",
-                *flags,
-                "--binary-format",
-                "bin",
-                "--base-address",
-                f"{w.mirror:#x}",
-                str(path),
-            ]
-        )
+        after.append(_download_probe_rs(base, w.mirror, path))
     body = files / "mailbox.bin"
     body.write_bytes(p.launch_body())
-    after.append(
-        [
-            prog,
-            "download",
-            *flags,
-            "--binary-format",
-            "bin",
-            "--base-address",
-            f"{box + 4:#x}",
-            str(body),
-        ]
-    )
-    after.append(write("b32", box, LAUNCH_REQUEST))
+    after.append(_download_probe_rs(base, box + 4, body))
+    after.append(_write_probe_rs(base, "b32", box, LAUNCH_REQUEST))
     return before, after
 
 
@@ -300,6 +296,30 @@ def clear_trcmux_jlink() -> list[str]:
     ]
 
 
+def _write_probe_rs(
+    base: Sequence[str], width: str, addr: int, value: int
+) -> list[str]:
+    return [base[0], "write", *base[1:], width, f"{addr:#x}", f"{value:#x}"]
+
+
+def _download_probe_rs(base: Sequence[str], addr: int, path: Path) -> list[str]:
+    return [
+        base[0],
+        "download",
+        *base[1:],
+        "--binary-format",
+        "bin",
+        "--base-address",
+        f"{addr:#x}",
+        str(path),
+    ]
+
+
+def poll_mailbox_probe_rs(base: Sequence[str]) -> list[str]:
+    """The probe-rs read of the mailbox's state word, which the driver repeats until it reads HELD."""
+    return _read_probe_rs(base, MAILBOX + MIRROR)
+
+
 def _read_probe_rs(base: Sequence[str], addr: int) -> list[str]:
     return [base[0], "read", *base[1:], "b32", f"{addr:#x}", "1"]
 
@@ -311,17 +331,9 @@ def preflight_reads_probe_rs(base: Sequence[str]) -> list[list[str]]:
 
 def clear_trcmux_probe_rs(base: Sequence[str], jttrcsel: int) -> list[list[str]]:
     """probe-rs writes that clear TRCMUX_SEL in `jttrcsel` (the value just read): the lock key, then the register."""
-    prog, flags = base[0], list(base[1:])
     return [
-        [prog, "write", *flags, "b32", f"{ICEREG_LOCKACCESS:#x}", f"{LAR_KEY:#x}"],
-        [
-            prog,
-            "write",
-            *flags,
-            "b32",
-            f"{ICEREG_JTTRCSEL:#x}",
-            f"{jttrcsel & ~TRCMUX_SEL:#x}",
-        ],
+        _write_probe_rs(base, "b32", ICEREG_LOCKACCESS, LAR_KEY),
+        _write_probe_rs(base, "b32", ICEREG_JTTRCSEL, jttrcsel & ~TRCMUX_SEL),
     ]
 
 
@@ -381,12 +393,14 @@ def diagnose_hold_timeout(
     mode = cpu_mode(cpsr)
     mailbox = _MAILBOX_NAMES.get(mailbox_word, f"{mailbox_word:#010x}")
     facts = (
-        f"the loader did not hold within {HOLD_WAIT_S:g} s: core at {pc:#010x} in {mode} mode; "
+        f"the loader did not hold within {HOLD_WAIT_S + HOLD_POLLS * HOLD_POLL_S:g} s: core at {pc:#010x} in {mode} mode; "
         f"flash at {XIP_BASE:#x} {'reads all 0xFF' if flash_ff else 'is not all 0xFF'}; "
         f"TRCMUX_SEL {'set' if mux else 'clear'}; mailbox {mailbox}."
     )
     if mode == "UND" and (pc & 0xFFFFFF00) == 0xFFFF0000 and flash_ff and mux:
         return f"{facts} Likely cause: {TRACE_PINS_MESSAGE}."
-    if flash_ff and not mux:
+    if flash_ff and mux:
+        return f"{facts} Probable cause: {TRACE_PINS_MESSAGE}."
+    if flash_ff:
         return f"{facts} Likely cause: the flash is unreadable or blank with the trace pins released."
     return f"{facts} Likely cause: the loader did not answer (no loader in flash, or it crashed before its menu)."
