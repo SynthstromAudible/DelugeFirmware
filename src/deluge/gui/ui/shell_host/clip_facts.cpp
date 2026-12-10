@@ -5,6 +5,7 @@
 #include "gui/views/view.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
@@ -52,6 +53,8 @@ deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 		    .colour =
 		        pad_colour(clip.getMainColourFromY(pitch, row != nullptr ? row->getColourOffset(&clip) : int8_t{0})),
 		    .root_note = !kit && deluge::music::isSameNote(pitch, key.rootNote),
+		    .default_root_flash = !kit && InstrumentClipMinder::flashDefaultRootNoteOn
+		                          && deluge::music::isSameNote(pitch, InstrumentClipMinder::defaultRootNote),
 		    .selected_drum = kit && drum != nullptr && drum == selected,
 		    .mute_learned = drum != nullptr && drum->muteMIDICommand.containsSomething(),
 		    .mute_learn_held = view.thingPressedForMidiLearn == MidiLearn::NOTEROW_MUTE && drum != nullptr

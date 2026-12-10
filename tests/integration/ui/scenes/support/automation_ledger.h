@@ -600,6 +600,13 @@ inline const std::vector<Gesture>& gestures() {
 	    // screen, and the kit's rows above its drums have none (`InstrumentClipView::drawAuditionSquare`).
 	    {"learn_mute", 69, 15, bit(K::KIT),
 	     [](K k) { return Steps{}.hold(ButtonId::Learn).pad(kMute, note_row(k, 1)).release(ButtonId::Learn); }},
+	    // LEARN held in the note editor while its row blinks: the learn flash's arm comes first, so the edited row's
+	    // audition pad draws as learn draws it, not blinking.
+	    {"learn_in_note_editor", 69, 15, bit(K::SYNTH) | bit(K::KIT),
+	     [](K k) { return note_editor(k).hold(ButtonId::Learn).release(ButtonId::Learn); }},
+	    // SCALE held on the overview: the default root note's row flashes on its audition pad.
+	    {"scale_held_root_flash", 21, 15, bit(K::SYNTH) | bit(K::MIDI) | bit(K::CV),
+	     [](K) { return Steps{}.hold(ButtonId::Scale).release(ButtonId::Scale); }},
 	    {"save_kit_row", 72, 15, bit(K::KIT),
 	     [](K k) { return Steps{}.hold(ButtonId::Save).pad(kAudition, note_row(k, 1)).release(ButtonId::Save); }},
 	    // The arrangement's sidebar: a status pad tapped twice mutes and unmutes its track, X_ENC held over it solos
@@ -746,6 +753,9 @@ struct Awaiting {
 constexpr std::array kAwaiting{
     Awaiting{"scale_toggle", kInstrument, "the instrument clip screen's scale button, shared with the clip view"},
     Awaiting{"note_scale", kNoteEditor, "the note editor's SCALE, ported with the clip view's scale button (T20)"},
+    Awaiting{"scale_held_root_flash", bit(K::SYNTH) | bit(K::MIDI) | bit(K::CV),
+             "SCALE held on the overview, ported with the clip view's scale button (T20); the sidebar's default root "
+             "flash is checked against legacy in note_grid_legacy_spec"},
     Awaiting{"save_kit_row", bit(K::KIT),
              "the kit LED under a guest the scene opens, ported with the clip view's buttons (T20)"},
     // The rig's legacy side makes no track for the press either, so run now the case would pass without showing the
@@ -1352,8 +1362,8 @@ inline bool ported(const LedgerCase& lc) {
 }
 
 /// @brief The ledger row of the instrument clip's sidebar: its mute and audition columns, which the frozen frames of
-/// the
-///        scene's cases in the instrument clip contexts take from legacy's run, and which the scene draws unmasked.
+///        the scene's cases in the instrument clip contexts take from legacy's run, and which the scene draws
+///        unmasked.
 constexpr uint16_t kClipSidebarRow = 125;
 
 /// @brief The ledger row a CV clip's param editor screen stands for: `next`'s legacy draws it blank for an expression
@@ -1452,8 +1462,14 @@ inline FrozenReference frozen_reference(const LedgerCase& lc) {
 	const FrozenFrom scene = lc.task == kRootViewTask ? FrozenFrom::RootView : FrozenFrom::Scene;
 	FrozenReference ref;
 	if (lc.main_decides()) {
-		return {.from = scene,
-		        .evidence = std::format("emulator {} on {}, to confirm at the flip", lc.emulator, kMainImage)};
+		ref = {.from = scene,
+		       .evidence = std::format("emulator {} on {}, to confirm at the flip", lc.emulator, kMainImage)};
+		if (lc.song == K::KIT_AFFECT_ENTIRE && lc.c.name.starts_with("fold_")) {
+			// The script's kit row draws its audition pad (1,1,1) on both images, so it shows no blink.
+			ref.evidence += "; the selected row's blink rests on a01-automation-fold's synth snapshots and main's "
+			                "drawAuditionSquare order (the note editor's arm before the pressed one)";
+		}
+		return ref;
 	}
 	else if (mask_of(lc).oled_d_row == kCvEditorScreenRow) {
 		ref = {.from = scene,

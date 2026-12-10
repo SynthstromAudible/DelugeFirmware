@@ -24,6 +24,7 @@
 #include "gui/views/view.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
@@ -403,6 +404,23 @@ void wrap_and_short_row() {
 	third->setLoopLengthIfIndependent(10 * zoom);
 }
 
+/// @brief A synth clip with SCALE held and the default root note's flash on, its root the third row's pitch: the
+///        sidebar's root row draws its colour and every other melodic audition pad black, as the legacy view does.
+template <class Self>
+void expect_default_root_flash_matches(Self& self) {
+	ne::Rig rig{cn::base_kind(cn::SongKind::SYNTH)};
+	auto* clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
+	const cn::Rows rows = cn::rows_of(cn::SongKind::SYNTH);
+	Frames frames;
+	currentUIMode = UI_MODE_SCALE_MODE_BUTTON_PRESSED;
+	InstrumentClipMinder::defaultRootNote = static_cast<int16_t>(clip->getYNoteFromYDisplay(rows.r2, currentSong));
+	for (const bool on : {true, false}) {
+		InstrumentClipMinder::flashDefaultRootNoteOn = on;
+		const Comparison c = compare(on ? "root flash on" : "root flash off");
+		expect(c.mismatches).to_equal(std::string{});
+	}
+}
+
 } // namespace
 
 // clang-format off
@@ -417,6 +435,10 @@ describe note_grid_legacy("ui::views::grid::note_grid and clip_sidebar against t
 
 	it("draws a scale-mode synth clip's frames, accidentals and the root row, as the legacy view does", _ {
 		expect_frames_match(self, cn::SongKind::SCALE_SYNTH, accidental_under_own_note);
+	});
+
+	it("flashes the default root note's audition pad while SCALE is held, as the legacy view does", _ {
+		expect_default_root_flash_matches(self);
 	});
 
 	it("draws a CV clip's frames as the legacy view does, stopped and playing", _ {

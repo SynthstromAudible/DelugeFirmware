@@ -1,8 +1,7 @@
 #pragma once
 /// @file
 /// @brief An instrument clip's sidebar as a clip view draws it (`InstrumentClipView::renderSidebar`), from what the
-/// clip
-///        port says of the clip and what the note-edit session holds.
+///        clip port says of the clip and what the note-edit session holds.
 
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -28,7 +27,7 @@ namespace deluge::ui::scenes::services {
 	out.status.active = rgb(fact.active);
 	out.status.stopped = rgb(fact.muted);
 	const bool in_note_editor = note_editor || fact.note_row_editor;
-	// With no row selected the blink is on the bottom row, as the legacy view's selected row reads.
+	// The blink is on the last auditioned row, which `main` reads, and the bottom row before any audition.
 	const uint8_t selected_y = session.selected_row().transform([](const SelectedRow& r) { return r.y; }).value_or(0);
 	const auto auditioned = session.auditioned_rows();
 	std::array<views::grid::ClipSidebarRow, gfx::grid::kDelugeGrid.rows> rows{};
@@ -47,16 +46,18 @@ namespace deluge::ui::scenes::services {
 		                               .midi_flash_on = learn_flash,
 		                               .midi_assigned = row.input_learned,
 		                               .holding_for_learn = row.input_learn_held,
+		                               // The learn flash's arm comes before the blink, as `main`'s audition square
+		                               // draws: the pad carries the blink rather than the view painting over it.
+		                               .note_row_flash = in_note_editor && y == selected_y && row_flash,
 		                               .selected_drum = row.selected_drum,
 		                               .in_note_editor = in_note_editor,
 		                               .kit = fact.kit,
 		                               .affect_entire_hidden = fact.affect_entire_hides_drum,
 		                               .scale_mode_button = fact.scale_mode_button,
+		                               .default_root_flash = row.default_root_flash,
 		                               .root_note = row.root_note,
 		                               .selecting_ranges = fact.selecting_ranges,
 		                               .within_range = row.within_range};
-		s.blink = in_note_editor && y == selected_y;
-		s.flash_on = row_flash;
 	}
 	out.rows = rows;
 	return out;

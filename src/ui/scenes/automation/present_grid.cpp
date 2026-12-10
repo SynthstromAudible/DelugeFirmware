@@ -185,7 +185,9 @@ views::grid::ClipSidebar AutomationScene::present_clip_sidebar() const {
 }
 
 views::grid::AutomationGrid AutomationScene::present_grid() const {
-	views::grid::AutomationGrid d{.body = views::grid::AutomationGrid::Overview{}, .sidebar = present_clip_sidebar()};
+	views::grid::AutomationGrid d{.body = views::grid::AutomationGrid::Overview{},
+	                              .sidebar =
+	                                  views::grid::ClipSidebar{.macros = false, .cells = {}, .rows = std::nullopt}};
 	if (mode() == Mode::Param) {
 		d.body = present_editor();
 	}
@@ -200,6 +202,9 @@ views::grid::AutomationGrid AutomationScene::present_grid() const {
 	}
 	if (context_.caps().sidebar == SidebarKind::Tracks) {
 		d.sidebar = present_tracks();
+	}
+	else {
+		d.sidebar = present_clip_sidebar();
 	}
 	return d;
 }

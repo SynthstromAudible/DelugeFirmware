@@ -425,6 +425,11 @@ learn_mute_and_audition_synth_(stopped).txt	legacy	-
 learn_mute_and_audition_midi_(stopped).txt	legacy	-
 learn_mute_and_audition_cv_(stopped).txt	legacy	-
 learn_mute_kit_row_(stopped).txt	legacy	-
+learn_in_note_editor_synth_(stopped).txt	legacy	-
+learn_in_note_editor_kit_row_(stopped).txt	legacy	-
+scale_held_root_flash_synth_(stopped).txt	legacy	-
+scale_held_root_flash_midi_(stopped).txt	legacy	-
+scale_held_root_flash_cv_(stopped).txt	legacy	-
 save_kit_row_kit_row_(stopped).txt	legacy	-
 status_mute_arrangement_(stopped).txt	legacy	-
 status_solo_arrangement_(stopped).txt	legacy	-
@@ -549,16 +554,16 @@ note_square_highest_velocity_(stopped).txt	scene	emulator a01-automation-notes:e
 fold_toggle_synth_(stopped).txt	scene	emulator a01-automation-fold:synth_folded on main b6d9dafcd, to confirm at the flip
 fold_toggle_with_audition_(stopped).txt	scene	emulator a01-automation-fold:synth_toggled on main b6d9dafcd, to confirm at the flip
 fold_fine_tune_(stopped).txt	scene	emulator a01-automation-fold:synth_fold_fine on main b6d9dafcd, to confirm at the flip
-fold_entry_kit_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_kit_folded on main b6d9dafcd, to confirm at the flip
-fold_step_press_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_scale_held on main b6d9dafcd, to confirm at the flip
-fold_cross_row_scale_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_scale_row1_value on main b6d9dafcd, to confirm at the flip
-fold_empty_column_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_empty_column on main b6d9dafcd, to confirm at the flip
-fold_column_midpoint_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_held on main b6d9dafcd, to confirm at the flip
-fold_two_pads_one_column_fine_tune_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_fine on main b6d9dafcd, to confirm at the flip
-fold_toggle_kit_audition_held_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_toggle_audition_held on main b6d9dafcd, to confirm at the flip
-fold_ramp_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_held on main b6d9dafcd, to confirm at the flip
-fold_unfold_in_editor_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_kit_unfolded on main b6d9dafcd, to confirm at the flip
-fold_ramp_rounding_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_step7 on main b6d9dafcd, to confirm at the flip
+fold_entry_kit_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_kit_folded on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_step_press_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_scale_held on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_cross_row_scale_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_scale_row1_value on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_empty_column_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_empty_column on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_column_midpoint_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_held on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_two_pads_one_column_fine_tune_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_fine on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_toggle_kit_audition_held_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_toggle_audition_held on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_ramp_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_held on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_unfold_in_editor_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_kit_unfolded on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_ramp_rounding_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_step7 on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
 cv_first_expression_press_selects_lane_(stopped).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd, to confirm at the flip
 cv_lane_range_value_line_(stopped).txt	scene	emulator a01-automation-cv:lane0_range on main b6d9dafcd, to confirm at the flip
 cv_select_push_opens_cv_menu_(stopped).txt	scene	emulator a01-automation-cv:menu on main b6d9dafcd, to confirm at the flip
@@ -1002,6 +1007,11 @@ learn_mute_and_audition_synth_(playing).txt	legacy	-
 learn_mute_and_audition_midi_(playing).txt	legacy	-
 learn_mute_and_audition_cv_(playing).txt	legacy	-
 learn_mute_kit_row_(playing).txt	legacy	-
+learn_in_note_editor_synth_(playing).txt	legacy	-
+learn_in_note_editor_kit_row_(playing).txt	legacy	-
+scale_held_root_flash_synth_(playing).txt	legacy	-
+scale_held_root_flash_midi_(playing).txt	legacy	-
+scale_held_root_flash_cv_(playing).txt	legacy	-
 save_kit_row_kit_row_(playing).txt	legacy	-
 status_mute_arrangement_(playing).txt	legacy	-
 status_solo_arrangement_(playing).txt	legacy	-
@@ -1126,16 +1136,16 @@ note_square_highest_velocity_(playing).txt	scene	emulator a01-automation-notes:e
 fold_toggle_synth_(playing).txt	scene	emulator a01-automation-fold:synth_folded on main b6d9dafcd, to confirm at the flip
 fold_toggle_with_audition_(playing).txt	scene	emulator a01-automation-fold:synth_toggled on main b6d9dafcd, to confirm at the flip
 fold_fine_tune_(playing).txt	scene	emulator a01-automation-fold:synth_fold_fine on main b6d9dafcd, to confirm at the flip
-fold_entry_kit_(playing).txt	scene	emulator a01-automation-kit-entire:fold_kit_folded on main b6d9dafcd, to confirm at the flip
-fold_step_press_(playing).txt	scene	emulator a01-automation-kit-entire:fold_scale_held on main b6d9dafcd, to confirm at the flip
-fold_cross_row_scale_(playing).txt	scene	emulator a01-automation-kit-entire:fold_scale_row1_value on main b6d9dafcd, to confirm at the flip
-fold_empty_column_(playing).txt	scene	emulator a01-automation-kit-entire:fold_empty_column on main b6d9dafcd, to confirm at the flip
-fold_column_midpoint_(playing).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_held on main b6d9dafcd, to confirm at the flip
-fold_two_pads_one_column_fine_tune_(playing).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_fine on main b6d9dafcd, to confirm at the flip
-fold_toggle_kit_audition_held_(playing).txt	scene	emulator a01-automation-kit-entire:fold_toggle_audition_held on main b6d9dafcd, to confirm at the flip
-fold_ramp_(playing).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_held on main b6d9dafcd, to confirm at the flip
-fold_unfold_in_editor_(playing).txt	scene	emulator a01-automation-kit-entire:fold_kit_unfolded on main b6d9dafcd, to confirm at the flip
-fold_ramp_rounding_(playing).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_step7 on main b6d9dafcd, to confirm at the flip
+fold_entry_kit_(playing).txt	scene	emulator a01-automation-kit-entire:fold_kit_folded on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_step_press_(playing).txt	scene	emulator a01-automation-kit-entire:fold_scale_held on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_cross_row_scale_(playing).txt	scene	emulator a01-automation-kit-entire:fold_scale_row1_value on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_empty_column_(playing).txt	scene	emulator a01-automation-kit-entire:fold_empty_column on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_column_midpoint_(playing).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_held on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_two_pads_one_column_fine_tune_(playing).txt	scene	emulator a01-automation-kit-entire:fold_two_pads_fine on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_toggle_kit_audition_held_(playing).txt	scene	emulator a01-automation-kit-entire:fold_toggle_audition_held on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_ramp_(playing).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_held on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_unfold_in_editor_(playing).txt	scene	emulator a01-automation-kit-entire:fold_kit_unfolded on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
+fold_ramp_rounding_(playing).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_step7 on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
 cv_first_expression_press_selects_lane_(playing).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd, to confirm at the flip
 cv_lane_range_value_line_(playing).txt	scene	emulator a01-automation-cv:lane0_range on main b6d9dafcd, to confirm at the flip
 cv_select_push_opens_cv_menu_(playing).txt	scene	emulator a01-automation-cv:menu on main b6d9dafcd, to confirm at the flip
