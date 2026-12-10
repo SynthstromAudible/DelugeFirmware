@@ -189,6 +189,8 @@ public:
 	void getParameterNameFromModEncoder(int32_t whichModEncoder, char* parameterName);
 
 	bool isClipContext();
+	// The active controls as an audio output's, or none for a MIDI or CV clip's, which aren't (NonAudioInstrument).
+	ModControllableAudio* activeAudioControls();
 
 	int32_t calculateKnobPosForModEncoderTurn(ModelStackWithAutoParam* modelStackWithParam, int32_t knobPos,
 	                                          int32_t offset);

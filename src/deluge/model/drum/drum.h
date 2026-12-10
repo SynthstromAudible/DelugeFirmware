@@ -73,7 +73,7 @@ public:
 
 	virtual void noteOn(ModelStackWithThreeMainThings* modelStack, uint8_t velocity, int16_t const* mpeValues,
 	                    int32_t fromMIDIChannel = MIDI_CHANNEL_NONE, uint32_t sampleSyncLength = 0,
-	                    int32_t ticksLate = 0, uint32_t samplesLate = 0) = 0;
+	                    int32_t ticksLate = 0, uint32_t samplesLate = 0, bool noteMightBeConstant = false) = 0;
 	virtual void noteOff(ModelStackWithThreeMainThings* modelStack, int32_t velocity = kDefaultLiftValue) = 0;
 
 	virtual Error loadAllSamples(bool mayActuallyReadFiles) { return Error::NONE; }
@@ -83,7 +83,9 @@ public:
 	virtual Error readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) = 0;
 	virtual void drumWontBeRenderedForAWhile();
 	virtual std::string getDrumName() = 0;
-	virtual void choke(ModelStackWithSoundFlags* modelStack) {} // modelStack can be NULL if you really insist
+	// modelStack can be NULL if you really insist. triggeringChokeGroup is the choke group of the
+	// drum whose note-on caused this broadcast; only relevant to overrides that actually choke.
+	virtual void choke(ModelStackWithSoundFlags* modelStack, uint8_t triggeringChokeGroup) {}
 
 	void writeMIDICommandsToFile(Serializer& writer);
 	void writeDrumTagsToFile(Serializer& writer);

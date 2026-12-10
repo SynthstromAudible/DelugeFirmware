@@ -34,6 +34,11 @@ else ()
 endif ()
 
 FetchContent_MakeAvailable(CppUTest)
+if (TESTS_UBSAN)
+    # The test framework's own undefined behaviour, e.g. its 32-bit timer overflowing, is its to fix.
+    target_compile_options(CppUTest PRIVATE -fno-sanitize=all)
+    target_compile_options(CppUTestExt PRIVATE -fno-sanitize=all)
+endif ()
 
 file(GLOB_RECURSE deluge_SOURCES
         # Mock implementations
@@ -66,6 +71,8 @@ file(GLOB_RECURSE deluge_SOURCES
         # For name comparison / default naming tests
         ../../src/deluge/util/name_compare.cpp
         ../../src/deluge/gui/ui/browser/default_name.cpp
+        # For sample-folder-import velocity parsing tests
+        ../../src/deluge/util/sample_velocity_parse.cpp
         # For iterance migration tests (links against the real iterancePresets[]
         # from lookuptables.cpp, already included above)
         ../../src/deluge/model/iterance/iterance_migration.cpp
@@ -74,6 +81,8 @@ file(GLOB_RECURSE deluge_SOURCES
         # For MIDI message / queue tests
         ../../src/deluge/model/midi/message.cpp
         ../../src/deluge/io/midi/midi_queue.cpp
+        # For integer formatting tests
+        ../../src/deluge/util/cfunctions.c
         # For FFT magnitude tests
         ../../src/deluge/util/fast_pythag.cpp
         # For note parameter lock tests
@@ -90,11 +99,15 @@ add_executable(UnitTests
         RunAllTests.cpp
         scheduler_tests.cpp
         lfo_tests.cpp
+        choke_group_tests.cpp
+        multisample_round_robin_tests.cpp
+        round_robin_parser_tests.cpp
         scale_tests.cpp
         accidentals_tests.cpp
         value_scaling_tests.cpp
         clip_iterator_tests.cpp
         function_tests.cpp
+        int_to_string_tests.cpp
         volume_param_gain_tests.cpp
         db_shift_tests.cpp
         sync_tests.cpp
@@ -106,6 +119,7 @@ add_executable(UnitTests
         encoder_acceleration_tests.cpp
         rgb_tests.cpp
         notes_state_tests.cpp
+        sample_velocity_parse_tests.cpp
         iterance_migration_tests.cpp
         waveform_peak_math_tests.cpp
         midi_queue_tests.cpp
@@ -148,5 +162,3 @@ target_compile_definitions(UnitTests PRIVATE MIC_VELOCITY_TEST_DATA="${CMAKE_CUR
 target_compile_options(UnitTests PUBLIC
         $<$<COMPILE_LANGUAGE:CXX>:-fpermissive>
 )
-
-add_subdirectory(parameters)

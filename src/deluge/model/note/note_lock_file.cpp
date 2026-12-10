@@ -109,7 +109,7 @@ void FileReader::readLocks(Deserializer& reader, NoteVector& notes, Pool& pool) 
 		return;
 	}
 	char const* firstChars = reader.readNextCharsOfTagOrAttributeValue(2);
-	if (firstChars == nullptr || *(uint16_t*)firstChars != charsToIntegerConstant('0', 'x')) {
+	if (firstChars == nullptr || !startsHex(firstChars)) {
 		return;
 	}
 

@@ -8,7 +8,7 @@ guidebook:
   chapter: 18
   pdfPages: []
   printedPages: []
-  firmware: "C1.1.0"
+  firmware: "c1.1.0"
   communityEquivalent: null
   mergeStatus: "unreviewed"
 ---
@@ -20,19 +20,19 @@ import { Badge } from "@astrojs/starlight/components"
 
 <StepFocus />
 
-## SysEx <Badge text="C1.1" variant="tip" />
+## SysEx <Badge text="c1.1" variant="tip" />
 
 The Deluge can send and receive large system exclusive (SysEx) messages over MIDI, mostly over USB. Computer and phone apps use this to work with the Deluge directly:
 
 - **Display mirroring**: the Deluge can send the contents of its display, OLED or 7SEG, to an app. Apps such as DEx and Deluge Display use this to show the screen on a computer, phone or tablet.
-- **File access**: apps can browse, read and write files on the SD card over USB <Badge text="C1.3" variant="tip" />, for example to transfer presets without taking the card out.
-- **Identity**: the Deluge answers the standard MIDI identity request with its firmware version <Badge text="C1.2" variant="tip" />, so software can tell which firmware it is talking to.
+- **File access**: apps can browse, read and write files on the SD card over USB <Badge text="c1.3" variant="tip" />, for example to transfer presets without taking the card out.
+- **Identity**: the Deluge answers the standard MIDI identity request with its firmware version <Badge text="c1.2" variant="tip" />, so software can tell which firmware it is talking to.
 
 See [Community Applications](/resources/applications/overview) for apps that use these.
 
 Two more uses are for firmware developers: sending debug messages to a computer, and loading a test firmware build into the Deluge over USB. Loading firmware this way must be allowed with `SETTINGS > COMMUNITY FEATURES > ALLOW INSECURE DEVELOP SYSEX MESSAGES` (`SYSX` on 7SEG). Leave this setting off unless you are developing firmware. See [Sysex Handling](/features/community_features#6-sysex-handling) for the details.
 
-## Lumi Keys <Badge text="C1.1" variant="tip" />
+## Lumi Keys <Badge text="c1.1" variant="tip" />
 
 When a ROLI Lumi Keys Studio Edition is plugged into the Deluge's USB host port, the Deluge sets the Lumi's keys to match what you are doing:
 
