@@ -4,7 +4,7 @@ title: Vuefinder (File Browser)
 
 Vuefinder is a web-based "cloud" file browser written by Yusuf Özdemir (https://github.com/n1crack/vuefinder). Jamie Fenton has adapted this program to allow manipulation of the Deluge SD card contents from a web browser using Midi System Exclusive over USB.
 
-To use this, connect a computer to the Deluge using an USB cable. Then visit a web page which has the Vuefinder (adapted for Deluge SysEx) on it. One URL that works at present is https://www.fentonia.com/deluge/vuefinder/. (This will likely change). At the top of the page you should see Midi: in: [Deluge Port 1] out: [Deluge Port 1]. If those values are "None", check the cable and the Deluge and reload the web page.
+To use this, connect a computer to the Deluge using an USB cable. Then visit a web page which has the Vuefinder (adapted for Deluge SysEx) on it. One URL that works at present is https://www.fentonia.com/deluge/vuefinder/. (This will likely change). At the top of the page you should see Midi: in: [Deluge MIDI] out: [Deluge MIDI] ([Deluge Port 1] on older firmware). If those values are "None", check the cable and the Deluge and reload the web page.
 
 When the connection is established, press the "home" icon and you should see a listing of the contents of the SD card in the Deluge.
 
