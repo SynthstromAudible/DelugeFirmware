@@ -25,6 +25,7 @@
 class ClipMinder;
 namespace deluge::midi {
 class Device;
+class GroupRef;
 } // namespace deluge::midi
 class RootUI;
 class TimelineView;
@@ -151,33 +152,33 @@ public:
 	/// @{
 
 	/// @brief Offer a note-on (never a note-off) for MIDI learn.
-	/// @param cable         The cable it arrived on.
+	/// @param from          The device and group it arrived on.
 	/// @param channelOrZone The channel, or the MPE zone it belongs to.
 	/// @param note          The note number.
 	/// @param velocity      The velocity.
 	/// @return True when it was used for learn, so it does not also play.
-	virtual bool noteOnReceivedForMidiLearn(deluge::midi::Device& cable, int32_t channelOrZone, int32_t note,
+	virtual bool noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t note,
 	                                        int32_t velocity);
 	/// @brief Offer a program change for MIDI learn.
-	/// @param cable   The cable it arrived on.
+	/// @param from    The device and group it arrived on.
 	/// @param channel The channel.
 	/// @param program The program number.
 	/// @return True when it was used for learn, so it is not offered to learned commands.
-	virtual bool pcReceivedForMidiLearn(deluge::midi::Device& cable, int32_t channel, int32_t program);
+	virtual bool pcReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel, int32_t program);
 	/// @brief Offer a CC from a channel outside any MPE zone for MIDI learn.
-	/// @param cable         The cable it arrived on.
+	/// @param from          The device and group it arrived on.
 	/// @param channelOrZone The channel, or the MPE zone it belongs to.
 	/// @param cc            The CC number.
 	/// @param value         The CC value.
 	/// @return True when it was used for learn, so it does not also act.
-	virtual bool ccReceivedForMidiLearn(deluge::midi::Device& cable, int32_t channelOrZone, int32_t cc, int32_t value);
+	virtual bool ccReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t cc, int32_t value);
 	/// @brief Offer a pitch bend from a channel outside any MPE zone for MIDI learn.
-	/// @param cable   The cable it arrived on.
+	/// @param from    The device and group it arrived on.
 	/// @param channel The channel.
 	/// @param data1   The bend's low seven bits.
 	/// @param data2   The bend's high seven bits.
 	/// @return True when it was used for learn, so it does not also bend.
-	virtual bool pitchBendReceivedForMidiLearn(deluge::midi::Device& cable, int32_t channel, uint8_t data1,
+	virtual bool pitchBendReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel, uint8_t data1,
 	                                           uint8_t data2);
 	/// @}
 

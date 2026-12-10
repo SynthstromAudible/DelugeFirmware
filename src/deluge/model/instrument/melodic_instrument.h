@@ -55,25 +55,25 @@ public:
 	/// @brief The base's, and the clipless bend ranges the track's element held, which the read keeps until here.
 	void seedDocOutputIdentity() override;
 
-	void offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::Device& cable,
+	void offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::GroupRef from,
 	                       bool on, int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
 	                       bool* doingMidiThru) override;
-	void receivedNote(ModelStackWithTimelineCounter* modelStack, deluge::midi::Device& cable, bool on,
+	void receivedNote(ModelStackWithTimelineCounter* modelStack, deluge::midi::GroupRef from, bool on,
 	                  int32_t midiChannel, MIDIMatchType match, int32_t note, int32_t velocity, bool shouldRecordNotes,
 	                  bool* doingMidiThru);
 	void offerReceivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
-	                            deluge::midi::Device& cable, uint8_t channel, uint8_t data1, uint8_t data2,
+	                            deluge::midi::GroupRef from, uint8_t channel, uint8_t data1, uint8_t data2,
 	                            bool* doingMidiThru) override;
-	void receivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::Device& cable,
+	void receivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::GroupRef from,
 	                       MIDIMatchType match, uint8_t channel, uint8_t data1, uint8_t data2, bool* doingMidiThru);
-	void offerReceivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::Device& cable,
+	void offerReceivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::GroupRef from,
 	                     uint8_t channel, uint8_t ccNumber, uint8_t value, bool* doingMidiThru) override;
-	void receivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::Device& cable,
+	void receivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::GroupRef from,
 	                MIDIMatchType match, uint8_t channel, uint8_t ccNumber, uint8_t value, bool* doingMidiThru);
 	void offerReceivedAftertouch(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
-	                             deluge::midi::Device& cable, int32_t channel, int32_t value, int32_t noteCode,
+	                             deluge::midi::GroupRef from, int32_t channel, int32_t value, int32_t noteCode,
 	                             bool* doingMidiThru) override;
-	void receivedAftertouch(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::Device& cable,
+	void receivedAftertouch(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::GroupRef from,
 	                        MIDIMatchType match, int32_t channel, int32_t value, int32_t noteCode, bool* doingMidiThru);
 	bool setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) override;
 	bool isNoteRowStillAuditioningAsLinearRecordingEnded(NoteRow* noteRow) final;
@@ -110,7 +110,7 @@ public:
 		return oldValue != newValue;
 	}
 
-	void offerBendRangeUpdate(ModelStack* modelStack, deluge::midi::Device& cable, int32_t channelOrZone,
+	void offerBendRangeUpdate(ModelStack* modelStack, deluge::midi::GroupRef from, int32_t channelOrZone,
 	                          int32_t whichBendRange, int32_t bendSemitones) override;
 
 	Arpeggiator arpeggiator;

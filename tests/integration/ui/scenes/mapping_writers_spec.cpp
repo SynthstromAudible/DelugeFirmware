@@ -493,7 +493,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 			expect(played[0].relative).to_be_true();
 		}
 
-		deluge::midi::learnedCcToOutput(*f.instrument, cable, 2, 9, 64);
+		deluge::midi::learnedCcToOutput(*f.instrument, deluge::midi::group_of(cable), 2, 9, 64);
 		expect(f.song->project.mappings.find(knob)->relative).to_be_false();
 		const std::vector<deluge::midi::IndexedEntry> after = indexedKnobs(*f.song, knob.owner, 2, 9);
 		expect(after.size()).to_equal(size_t{1}, "the knobs on CC 9");
@@ -810,7 +810,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		// A CC on the source moves volume's knob and passes over the one outside, which keeps no state of its own.
 		activate(f);
 		deluge::midi::refreshMappingIndex();
-		deluge::midi::learnedCcToOutput(*f.instrument, MIDIDeviceManager::dinMIDIPorts, 1, 75, 100);
+		deluge::midi::learnedCcToOutput(*f.instrument, deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), 1, 75, 100);
 		expect(storeHolds(volume, knobCc(1, 75))).to_be_true();
 		expect(storeHolds(outside, knobCc(1, 75))).to_be_false();
 		OwnerParamTarget elsewhere = outside;
@@ -842,7 +842,7 @@ describe mapping_writers("the mapping table through the runtime's structural ste
 		expect(f.song->project.mappings.find(knob)->relative).to_be_true();
 
 		deluge::midi::refreshMappingIndex();
-		deluge::midi::learnedCcToSong(MIDIDeviceManager::dinMIDIPorts, 0, 7, 64);
+		deluge::midi::learnedCcToSong(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), 0, 7, 64);
 		expect(f.song->project.mappings.find(knob)->relative).to_be_false();
 	});
 

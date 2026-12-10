@@ -313,11 +313,11 @@ public:
 	ActionResult exitUI() override;
 	/// @name MIDI learn offers, routed through the guest's chain; see `@par MIDI learn`.
 	/// @{
-	bool noteOnReceivedForMidiLearn(deluge::midi::Device& cable, int32_t channelOrZone, int32_t note,
+	bool noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t note,
 	                                int32_t velocity) override;
-	bool pcReceivedForMidiLearn(deluge::midi::Device& cable, int32_t channel, int32_t program) override;
-	bool ccReceivedForMidiLearn(deluge::midi::Device& cable, int32_t channelOrZone, int32_t cc, int32_t value) override;
-	bool pitchBendReceivedForMidiLearn(deluge::midi::Device& cable, int32_t channel, uint8_t data1,
+	bool pcReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel, int32_t program) override;
+	bool ccReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t cc, int32_t value) override;
+	bool pitchBendReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel, uint8_t data1,
 	                                   uint8_t data2) override;
 	/// @}
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override;

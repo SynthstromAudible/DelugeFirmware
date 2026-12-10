@@ -36,6 +36,7 @@ class Kit;
 class Drum;
 namespace deluge::midi {
 class Device;
+class GroupRef;
 } // namespace deluge::midi
 class Output;
 class ModelStack;
@@ -72,16 +73,16 @@ public:
 	/// @brief `deluge::storage::bytes::AbsentFn`: no MIDIFollow.XML, so write one.
 	static void writeDefaultsAbsent(void* ctx);
 
-	void noteMessageReceived(deluge::midi::Device& cable, bool on, int32_t channel, int32_t note, int32_t velocity,
+	void noteMessageReceived(deluge::midi::GroupRef from, bool on, int32_t channel, int32_t note, int32_t velocity,
 	                         bool* doingMidiThru, bool shouldRecordNotesNowNow, ModelStack* modelStack);
-	Output* sendNoteToClip(deluge::midi::Device& cable, Clip* clip, MIDIMatchType match, bool on, int32_t channel,
+	Output* sendNoteToClip(deluge::midi::GroupRef from, Clip* clip, MIDIMatchType match, bool on, int32_t channel,
 	                       int32_t note, int32_t velocity, bool* doingMidiThru, bool shouldRecordNotesNowNow,
 	                       ModelStack* modelStack, bool updateClipForLastNoteReceived = true);
-	void midiCCReceived(deluge::midi::Device& cable, uint8_t channel, uint8_t ccNumber, uint8_t ccValue,
+	void midiCCReceived(deluge::midi::GroupRef from, uint8_t channel, uint8_t ccNumber, uint8_t ccValue,
 	                    bool* doingMidiThru, ModelStack* modelStack);
-	void pitchBendReceived(deluge::midi::Device& cable, uint8_t channel, uint8_t data1, uint8_t data2,
+	void pitchBendReceived(deluge::midi::GroupRef from, uint8_t channel, uint8_t data1, uint8_t data2,
 	                       bool* doingMidiThru, ModelStack* modelStack);
-	void aftertouchReceived(deluge::midi::Device& cable, int32_t channel, int32_t value, int32_t noteCode,
+	void aftertouchReceived(deluge::midi::GroupRef from, int32_t channel, int32_t value, int32_t noteCode,
 	                        bool* doingMidiThru, ModelStack* modelStack);
 
 	/// @brief [interaction] Forget every clip stored for a note-off that is not one of currentSong's. Called by the
@@ -129,7 +130,7 @@ public:
 	void sendCCForMidiFollowFeedback(int32_t ccNumber, int32_t knobPos);
 
 	/// @brief Move the param @p ccNumber follows on @p clip's owner, as takeover and the value @p ccValue say.
-	void handleReceivedCC(deluge::midi::Device& cable, Clip* clip, int32_t ccNumber, int32_t ccValue);
+	void handleReceivedCC(deluge::midi::GroupRef from, Clip* clip, int32_t ccNumber, int32_t ccValue);
 
 private:
 	// initialize
@@ -143,31 +144,31 @@ private:
 	void mapGlobal(int32_t cc, deluge::project::ParamTarget target);
 
 	// note recieved
-	Output* noteMessageReceivedForSelectedOrActiveClip(deluge::midi::Device& cable, bool on, int32_t channel,
+	Output* noteMessageReceivedForSelectedOrActiveClip(deluge::midi::GroupRef from, bool on, int32_t channel,
 	                                                   int32_t note, int32_t velocity, bool* doingMidiThru,
 	                                                   bool shouldRecordNotesNowNow, ModelStack* modelStack);
-	void noteMessageReceivedForSpecificTrack(deluge::midi::Device& cable, bool on, int32_t channel, int32_t note,
+	void noteMessageReceivedForSpecificTrack(deluge::midi::GroupRef from, bool on, int32_t channel, int32_t note,
 	                                         int32_t velocity, bool* doingMidiThru, bool shouldRecordNotesNowNow,
 	                                         ModelStack* modelStack, Output* specific_track,
 	                                         int32_t specific_track_index);
 	// cc received
-	Output* midiCCReceivedForSelectedOrActiveClip(deluge::midi::Device& cable, uint8_t channel, uint8_t ccNumber,
+	Output* midiCCReceivedForSelectedOrActiveClip(deluge::midi::GroupRef from, uint8_t channel, uint8_t ccNumber,
 	                                              uint8_t ccValue, bool* doingMidiThru, ModelStack* modelStack);
-	void midiCCReceivedForSpecificTrack(deluge::midi::Device& cable, uint8_t channel, uint8_t ccNumber, uint8_t ccValue,
+	void midiCCReceivedForSpecificTrack(deluge::midi::GroupRef from, uint8_t channel, uint8_t ccNumber, uint8_t ccValue,
 	                                    bool* doingMidiThru, ModelStack* modelStack, Output* specific_track,
 	                                    int32_t specific_track_index);
 
 	// pitch bend received
-	Output* pitchBendReceivedForSelectedOrActiveClip(deluge::midi::Device& cable, uint8_t channel, uint8_t data1,
+	Output* pitchBendReceivedForSelectedOrActiveClip(deluge::midi::GroupRef from, uint8_t channel, uint8_t data1,
 	                                                 uint8_t data2, bool* doingMidiThru, ModelStack* modelStack);
-	void pitchBendReceivedForSpecificTrack(deluge::midi::Device& cable, uint8_t channel, uint8_t data1, uint8_t data2,
+	void pitchBendReceivedForSpecificTrack(deluge::midi::GroupRef from, uint8_t channel, uint8_t data1, uint8_t data2,
 	                                       bool* doingMidiThru, ModelStack* modelStack, Output* specific_track,
 	                                       int32_t specific_track_index);
 
 	// after touch received
-	Output* aftertouchReceivedForSelectedOrActiveClip(deluge::midi::Device& cable, int32_t channel, int32_t value,
+	Output* aftertouchReceivedForSelectedOrActiveClip(deluge::midi::GroupRef from, int32_t channel, int32_t value,
 	                                                  int32_t noteCode, bool* doingMidiThru, ModelStack* modelStack);
-	void aftertouchReceivedForSpecificTrack(deluge::midi::Device& cable, int32_t channel, int32_t value,
+	void aftertouchReceivedForSpecificTrack(deluge::midi::GroupRef from, int32_t channel, int32_t value,
 	                                        int32_t noteCode, bool* doingMidiThru, ModelStack* modelStack,
 	                                        Output* specific_track, int32_t specific_track_index);
 
@@ -176,7 +177,7 @@ private:
 	Clip* getActiveClip(ModelStack* modelStack);
 	using Tracks = std::array<Output*, kNumMIDIFollowChannelTrackTypes>;
 	size_t getTracks(Tracks& tracks) const;
-	[[nodiscard]] bool anyTrackChannelMatches(deluge::midi::Device& cable, int32_t channel) const;
+	[[nodiscard]] bool anyTrackChannelMatches(deluge::midi::GroupRef from, int32_t channel) const;
 
 	using Target = std::optional<deluge::project::ParamTarget>;
 	/// A write follow made moved the param at @p address on @p clip: refresh the editor or view showing it, and show
@@ -184,8 +185,8 @@ private:
 	void showWrittenParam(Clip* clip, const deluge::project::ParamAddress& address, int32_t newKnobPos);
 	void displayParamControlError(Target sound, Target global);
 
-	MIDIMatchType checkMidiFollowMatch(deluge::midi::Device& cable, uint8_t channel);
-	MIDIMatchType checkMidiFollowMatchForSpecificTrack(deluge::midi::Device& cable, uint8_t channel,
+	MIDIMatchType checkMidiFollowMatch(deluge::midi::GroupRef from, uint8_t channel);
+	MIDIMatchType checkMidiFollowMatchForSpecificTrack(deluge::midi::GroupRef from, uint8_t channel,
 	                                                   int32_t specific_track_index);
 
 	static constexpr size_t kMaxMIDIFollowFeedbackTargets = 2;

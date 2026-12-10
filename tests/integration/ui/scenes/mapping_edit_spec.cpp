@@ -293,7 +293,7 @@ describe mapping_edit("LearnMapping", $ {
 		deluge::midi::mappingIndex().clear();
 		const auto sectionHits = [&] {
 			int32_t hits = 0;
-			deluge::midi::mappingIndex().forEachCommand(MIDIDeviceManager::upstreamUSBMIDICable1, 2, 50,
+			deluge::midi::mappingIndex().forEachCommand(deluge::midi::group_of(MIDIDeviceManager::upstreamUSBMIDICable1), 2, 50,
 			                                            [&](const deluge::midi::IndexedEntry&) { hits++; });
 			return hits;
 		};

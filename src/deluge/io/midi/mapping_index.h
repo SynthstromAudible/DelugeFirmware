@@ -141,10 +141,10 @@ public:
 	/// @param note    The note, CC or program.
 	/// @param fn      Called with each IndexedEntry hit, in that order.
 	template <class Fn>
-	void forEachCommand(deluge::midi::Device& from, int32_t channel, int32_t note, Fn&& fn) const {
+	void forEachCommand(deluge::midi::GroupRef from, int32_t channel, int32_t note, Fn&& fn) const {
 		const auto [first, last] = std::ranges::equal_range(commands_, channel, {}, &Command::channel);
 		for (auto it = first; it != last; ++it) {
-			if (it->entry.note_or_cc == note && fromDevice(it->entry, from)) {
+			if (it->entry.note_or_cc == note && fromDevice(it->entry, from.device())) {
 				fn(it->entry);
 			}
 		}
@@ -158,7 +158,7 @@ public:
 	/// @param cc      The CC number, or 128 for pitch bend.
 	/// @param fn      Called with each IndexedEntry hit, in that order.
 	template <class Fn>
-	void forEachKnob(const project::ControlsAddress& owner, deluge::midi::Device& from, int32_t channel, int32_t cc,
+	void forEachKnob(const project::ControlsAddress& owner, deluge::midi::GroupRef from, int32_t channel, int32_t cc,
 	                 Fn&& fn) const {
 		forEachKnobWithSource(owner, from, channel, cc,
 		                      [&](const IndexedEntry& entry, const project::MidiCommand& /*source*/) { fn(entry); });
@@ -170,24 +170,24 @@ public:
 	/// @param channel The incoming channel.
 	/// @param cc      The CC number, or 128 for pitch bend.
 	/// @return True if one does.
-	[[nodiscard]] bool anyKnob(deluge::midi::Device& from, int32_t channel, int32_t cc) const {
+	[[nodiscard]] bool anyKnob(deluge::midi::GroupRef from, int32_t channel, int32_t cc) const {
 		const auto [first, last] =
 		    std::ranges::equal_range(knobs_, channel, {}, [](const Knob& k) { return int32_t{k.channel}; });
 		return std::ranges::any_of(
-		    first, last, [&](const Knob& k) { return k.entry.note_or_cc == cc && fromDevice(k.entry, from); });
+		    first, last, [&](const Knob& k) { return k.entry.note_or_cc == cc && fromDevice(k.entry, from.device()); });
 	}
 
 	/// @brief As forEachKnob, with each hit's source too: what the knob is learned to, which its takeover state is kept
 	/// by.
 	/// @param fn Called with each IndexedEntry hit and its source, in order.
 	template <class Fn>
-	void forEachKnobWithSource(const project::ControlsAddress& owner, deluge::midi::Device& from, int32_t channel,
+	void forEachKnobWithSource(const project::ControlsAddress& owner, deluge::midi::GroupRef from, int32_t channel,
 	                           int32_t cc, Fn&& fn) const {
 		const auto key = std::tuple{channel, owner.kind, owner.id};
 		const auto [first, last] = std::ranges::equal_range(
 		    knobs_, key, {}, [](const Knob& k) { return std::tuple{int32_t{k.channel}, k.owner.kind, k.owner.id}; });
 		for (auto it = first; it != last; ++it) {
-			if (it->entry.note_or_cc == cc && fromDevice(it->entry, from)) {
+			if (it->entry.note_or_cc == cc && fromDevice(it->entry, from.device())) {
 				fn(it->entry, it->source);
 			}
 		}
@@ -206,7 +206,7 @@ public:
 	///                hit is offered whatever the message: the caller acts on it only for a note-on and only when the
 	///                kit has a clip, as Kit::offerReceivedNote does.
 	template <class Fn>
-	void forEachLaneMatch(uint32_t kit_id, deluge::midi::Device& from, int32_t channel, int32_t note, Fn&& fn) const {
+	void forEachLaneMatch(uint32_t kit_id, deluge::midi::GroupRef from, int32_t channel, int32_t note, Fn&& fn) const {
 		const int32_t zone = ::channelOrZone(from.group().zones(deluge::midi::Direction::In), channel);
 		const auto [inFirst, inLast] = laneRange(kit_id, zone);
 		const auto [muteFirst, muteLast] = laneRange(kit_id, channel);
@@ -215,13 +215,14 @@ public:
 			// no cable.
 			while (it != inLast
 			       && (it->mute || it->entry.cable == nullptr || it->entry.note_or_cc != note
-			           || !fromDevice(it->entry, from))) {
+			           || !fromDevice(it->entry, from.device()))) {
 				++it;
 			}
 			return it;
 		};
 		auto nextMute = [&](auto it) {
-			while (it != muteLast && (!it->mute || it->entry.note_or_cc != note || !fromDevice(it->entry, from))) {
+			while (it != muteLast
+			       && (!it->mute || it->entry.note_or_cc != note || !fromDevice(it->entry, from.device()))) {
 				++it;
 			}
 			return it;

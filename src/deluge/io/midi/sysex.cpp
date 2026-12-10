@@ -36,7 +36,7 @@ mem_guard::Snapshot g_leakSnapshot = 0;
 }
 #endif
 
-void Debug::sysexReceived(deluge::midi::Device& cable, uint8_t* data, int32_t len) {
+void Debug::sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t len) {
 	if (len < 3) {
 		return;
 	}
@@ -45,7 +45,7 @@ void Debug::sysexReceived(deluge::midi::Device& cable, uint8_t* data, int32_t le
 	switch (data[1]) {
 	case 0:
 		if (data[2] == 1) {
-			midiDebugCable = &cable;
+			midiDebugCable = &from.device();
 		}
 		else if (data[2] == 0) {
 			midiDebugCable = nullptr;

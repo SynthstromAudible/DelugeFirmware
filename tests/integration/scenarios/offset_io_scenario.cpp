@@ -177,7 +177,7 @@ void sendJson(const std::string& json) {
 		seq = 1;
 	}
 	memcpy(buffer + 2, json.data(), json.size());
-	smSysex::sysexReceived(g_cable.device, buffer, static_cast<int32_t>(json.size() + 2));
+	smSysex::sysexReceived(deluge::midi::group_of(g_cable.device), buffer, static_cast<int32_t>(json.size() + 2));
 }
 
 /// Feed a `write` request carrying block `index`'s bytes, 7-bit packed exactly as a real client does.
@@ -206,7 +206,7 @@ void sendWriteBlock(uint32_t index) {
 	memcpy(buffer + at, packed, static_cast<size_t>(packedLen));
 	at += packedLen;
 	buffer[at++] = 0xF7; // the trailing byte the decoder excludes from the encoded length
-	smSysex::sysexReceived(g_cable.device, buffer, at);
+	smSysex::sysexReceived(deluge::midi::group_of(g_cable.device), buffer, at);
 }
 
 void runTick() {

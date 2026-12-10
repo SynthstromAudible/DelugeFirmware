@@ -21,12 +21,13 @@
 
 namespace deluge::midi {
 class Device;
+class GroupRef;
 } // namespace deluge::midi
 #include "definitions_cxx.hpp"
 
 namespace Debug {
 
-void sysexReceived(deluge::midi::Device& cable, uint8_t* data, int32_t len);
+void sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t len);
 void sysexDebugPrint(deluge::midi::Device& cable, const char* msg, bool nl);
 
 } // namespace Debug

@@ -198,14 +198,14 @@ std::string joined(const std::vector<int32_t>& values) {
 void sendCc(uint8_t channel, uint8_t number, uint8_t value) {
 	deluge::midi::refreshMappingIndex();
 	bool thru = false;
-	playbackHandler.midiCCReceived(din(), channel, number, value, &thru);
+	playbackHandler.midiCCReceived(deluge::midi::group_of(din()), channel, number, value, &thru);
 }
 
 /// @brief Send a 14-bit pitch bend on DIN as the app's MIDI input does, its index refreshed first.
 void sendBend(uint8_t channel, uint32_t value14) {
 	deluge::midi::refreshMappingIndex();
 	bool thru = false;
-	playbackHandler.pitchBendReceived(din(), channel, static_cast<uint8_t>(value14 & 127),
+	playbackHandler.pitchBendReceived(deluge::midi::group_of(din()), channel, static_cast<uint8_t>(value14 & 127),
 	                                  static_cast<uint8_t>(value14 >> 7), &thru);
 }
 

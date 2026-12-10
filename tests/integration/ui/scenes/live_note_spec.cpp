@@ -134,7 +134,8 @@ std::pair<std::string, std::string> play(const Setup& s, Path path) {
 		auto& kit = *static_cast<Kit*>(f.instrument);
 		Drum& drum = *f.clip->noteRows[0].drum;
 		if (path == Path::Midi) {
-			kit.receivedNoteForDrum(stack, cable, true, 0, kNote, kVelocity, record, &thru, &drum);
+			kit.receivedNoteForDrum(stack, deluge::midi::group_of(cable), true, 0, kNote, kVelocity, record, &thru,
+			                        &drum);
 		}
 		else {
 			(void)live::drum_on(*stack, kit, drum,
@@ -144,7 +145,8 @@ std::pair<std::string, std::string> play(const Setup& s, Path path) {
 		std::string after_on = note_log(f);
 		ModelStackWithTimelineCounter* off_stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
 		if (path == Path::Midi) {
-			kit.receivedNoteForDrum(off_stack, cable, false, 0, kNote, kDefaultLiftValue, record, &thru, &drum);
+			kit.receivedNoteForDrum(off_stack, deluge::midi::group_of(cable), false, 0, kNote, kDefaultLiftValue,
+			                        record, &thru, &drum);
 		}
 		else {
 			live::drum_off(*off_stack, kit, drum, kDefaultLiftValue, record);
@@ -153,7 +155,8 @@ std::pair<std::string, std::string> play(const Setup& s, Path path) {
 	}
 	auto& m = *static_cast<MelodicInstrument*>(f.instrument);
 	if (path == Path::Midi) {
-		m.receivedNote(stack, cable, true, 0, MIDIMatchType::CHANNEL, kNote, kVelocity, record, &thru);
+		m.receivedNote(stack, deluge::midi::group_of(cable), true, 0, MIDIMatchType::CHANNEL, kNote, kVelocity, record,
+		               &thru);
 	}
 	else {
 		(void)live::melodic_on(*stack, m, kNote,
@@ -163,7 +166,8 @@ std::pair<std::string, std::string> play(const Setup& s, Path path) {
 	std::string after_on = note_log(f);
 	ModelStackWithTimelineCounter* off_stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
 	if (path == Path::Midi) {
-		m.receivedNote(off_stack, cable, false, 0, MIDIMatchType::CHANNEL, kNote, kDefaultLiftValue, record, &thru);
+		m.receivedNote(off_stack, deluge::midi::group_of(cable), false, 0, MIDIMatchType::CHANNEL, kNote,
+		               kDefaultLiftValue, record, &thru);
 	}
 	else {
 		live::melodic_off(*off_stack, m, kNote, kDefaultLiftValue, record);

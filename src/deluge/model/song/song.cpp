@@ -6232,12 +6232,12 @@ void Song::setSongFullPath(const char* fullPath) {
 }
 #pragma GCC diagnostic pop
 
-void Song::midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, deluge::midi::Device& cable,
+void Song::midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, deluge::midi::GroupRef from,
                                                int32_t channelOrZone, int32_t whichBendRange, int32_t bendSemitones) {
 
 	// Go through all Instruments...
 	for (Output* thisOutput = currentSong->live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-		thisOutput->offerBendRangeUpdate(modelStack, cable, channelOrZone, whichBendRange, bendSemitones);
+		thisOutput->offerBendRangeUpdate(modelStack, from, channelOrZone, whichBendRange, bendSemitones);
 	}
 }
 

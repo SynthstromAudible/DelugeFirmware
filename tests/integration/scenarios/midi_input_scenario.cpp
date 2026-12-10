@@ -402,12 +402,13 @@ void leg_detach() {
 	fresh(nullptr);
 	constexpr uint8_t kStart = 0x1;
 	constexpr uint8_t kEnd = 0x3;
-	midiEngine.receivePacket(MIDIDeviceManager::upstreamUSBMIDICable1, sysex7(kStart, {0x7E, 0x7F, 0x06, 0x01, 0, 0}));
+	midiEngine.receivePacket(deluge::midi::group_of(MIDIDeviceManager::upstreamUSBMIDICable1),
+	                         sysex7(kStart, {0x7E, 0x7F, 0x06, 0x01, 0, 0}));
 	deluge_host_usb_midi_attach(false);
 	playbackHandler.midiRoutine();
 	deluge_host_usb_midi_attach(true);
 	playbackHandler.midiRoutine();
-	midiEngine.receivePacket(MIDIDeviceManager::upstreamUSBMIDICable1, sysex7(kEnd, {0}));
+	midiEngine.receivePacket(deluge::midi::group_of(MIDIDeviceManager::upstreamUSBMIDICable1), sysex7(kEnd, {0}));
 	check("DETACH", flatten(take_usb()), {});
 }
 

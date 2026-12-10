@@ -29,6 +29,7 @@
 
 namespace deluge::midi {
 class Device;
+class GroupRef;
 } // namespace deluge::midi
 class MIDIDrum;
 class MIDIInstrument;
@@ -79,7 +80,7 @@ public:
 	void checkIncomingUsbMidi();
 	/// Handles one received packet from @p cable: a SysEx chunk goes to the cable's reassembler, anything else is
 	/// received as a message at the packet's stamp.
-	void receivePacket(deluge::midi::Device& cable, const DelugeMidiUmp& packet);
+	void receivePacket(deluge::midi::GroupRef from, const DelugeMidiUmp& packet);
 
 	void sendMidi(MIDISource source, deluge::midi::Message message, int32_t filter = kMIDIOutputFilterNoMPE,
 	              bool sendUSB = true);
@@ -113,6 +114,9 @@ public:
 	/// @brief The SysEx @p data (framed by `F0` and `F7`) to @p device's first route, under the ID its requests use.
 	///        Shorter than a port takes (DIN 3 bytes, USB 6), unframed, or with no route: not sent.
 	void send_sysex(deluge::midi::Device& device, const uint8_t* data, int32_t len);
+	/// @brief A reply to a SysEx received on @p from: to its device's first route, under the ID its group's requests
+	/// use.
+	void send_sysex(deluge::midi::GroupRef from, const uint8_t* data, int32_t len);
 	/// @brief Room in @p device's first route's port, in bytes of serial MIDI; 0 with no route.
 	[[nodiscard]] size_t send_buffer_space(const deluge::midi::Device& device) const;
 	/// @brief Registered parameter @p number on @p channel set to @p value, as its five control changes.
@@ -161,18 +165,18 @@ public:
 
 	/// Inject a MIDI message for processing into the event stream
 	///
-	/// @param cable Source cable for MIDI message
+	/// @param from The device and group the message arrived on
 	/// @param message The message, as it arrived (MIDI thru forwards it unchanged)
 	/// @param timer Timestamp corresponding to this byte reception. Null if the source device doesn't provide timing
 	/// data.
-	void midiMessageReceived(deluge::midi::Device& cable, const deluge::midi::Message& message,
+	void midiMessageReceived(deluge::midi::GroupRef from, const deluge::midi::Message& message,
 	                         uint32_t* timer = nullptr);
 
 	/// Acts on a SysEx message @p cable completed and its protocol routed.
 	///
-	/// @param cable Source cable for the sysex data
+	/// @param from The device and group the SysEx arrived on
 	/// @param received The message, framed by `F0` and `F7`, in the cable's reassembly buffer, and its request
-	void midiSysexReceived(deluge::midi::Device& cable, const deluge::midi::ReceivedSysex& received);
+	void midiSysexReceived(deluge::midi::GroupRef from, const deluge::midi::ReceivedSysex& received);
 
 private:
 	using EventStackStorage = std::array<MIDISource, 16>;

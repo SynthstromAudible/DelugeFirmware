@@ -16,18 +16,19 @@ int32_t midiDisplayUntil = 0;
 uint8_t* oledDeltaImage = nullptr;
 bool oledDeltaForce = true;
 
-void HIDSysex::sysexReceived(deluge::midi::Device& cable, uint8_t* data, int32_t len) {
+void HIDSysex::sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t len) {
 	if (len < 3) {
 		return;
 	}
-	// first three bytes are already used, next is command
+	// first three bytes are already used, next is command. The display is sent to the device later too, so it is the
+	// device that is kept.
 	switch (data[1]) {
 	case 0:
-		requestOLEDDisplay(cable, data, len);
+		requestOLEDDisplay(from.device(), data, len);
 		break;
 
 	case 2:
-		readBlock(cable);
+		readBlock(from.device());
 		break;
 
 	default:

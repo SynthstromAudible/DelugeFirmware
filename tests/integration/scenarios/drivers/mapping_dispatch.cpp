@@ -442,7 +442,7 @@ std::vector<Hit> engineLanes(Song& song, uint32_t kitId, deluge::midi::Device& c
 	for (Drum* drum = kit->drum_at(ordinal); drum != nullptr; drum = kit->drum_at(++ordinal)) {
 		const MappingTarget input = deluge::project::LaneInputTarget{*drum->id()};
 		const MappingTarget mute = deluge::project::DrumMuteTarget{*drum->id()};
-		if (drum->midiInput.equalsNoteOrCCAllowMPE(&cable, channel, note)) {
+		if (drum->midiInput.equalsNoteOrCCAllowMPE(deluge::midi::group_of(cable), channel, note)) {
 			hits.push_back({input, ordinal});
 		}
 		else if (drum->muteMIDICommand.equalsNoteOrCC(&cable, channel, note)) {
@@ -598,7 +598,7 @@ bool learn(Song& song, const Mapping& mapping) {
 /// The index's command hits for a note.
 std::vector<Hit> commandHits(deluge::midi::Device& cable, int32_t channel, int32_t note) {
 	std::vector<Hit> hits;
-	deluge::midi::mappingIndex().forEachCommand(cable, channel, note,
+	deluge::midi::mappingIndex().forEachCommand(deluge::midi::group_of(cable), channel, note,
 	                                            [&](const deluge::midi::IndexedEntry& e) { hits.push_back(hitOf(e)); });
 	return hits;
 }
@@ -607,14 +607,15 @@ std::vector<Hit> commandHits(deluge::midi::Device& cable, int32_t channel, int32
 std::vector<Hit> laneHits(uint32_t kit, deluge::midi::Device& cable, int32_t channel, int32_t note) {
 	std::vector<Hit> hits;
 	deluge::midi::mappingIndex().forEachLaneMatch(
-	    kit, cable, channel, note, [&](const deluge::midi::IndexedEntry& e) { hits.push_back(hitOf(e)); });
+	    kit, deluge::midi::group_of(cable), channel, note,
+	    [&](const deluge::midi::IndexedEntry& e) { hits.push_back(hitOf(e)); });
 	return hits;
 }
 
 /// The index's hits among @p owner's learned knobs for a CC.
 std::vector<Hit> knobHits(const ControlsAddress& owner, deluge::midi::Device& cable, int32_t channel, int32_t cc) {
 	std::vector<Hit> hits;
-	deluge::midi::mappingIndex().forEachKnob(owner, cable, channel, cc,
+	deluge::midi::mappingIndex().forEachKnob(owner, deluge::midi::group_of(cable), channel, cc,
 	                                         [&](const deluge::midi::IndexedEntry& e) { hits.push_back(hitOf(e)); });
 	return hits;
 }
@@ -678,7 +679,7 @@ std::string lateDeviceLeg(Stage& s) {
 			if (hitOn(laneHits(*s.kit.id(), *cable, 5, 61), rowInput.target)) {
 				return std::string{when} + ": " + name + " sounds a kit row learned from a late device";
 			}
-			if (s.synth.midiInput.checkMatch(cable, 6) != MIDIMatchType::NO_MATCH) {
+			if (s.synth.midiInput.checkMatch(deluge::midi::group_of(*cable), 6) != MIDIMatchType::NO_MATCH) {
 				return std::string{when} + ": " + name + " plays a track whose input is a late device";
 			}
 		}
@@ -705,7 +706,7 @@ std::string lateDeviceLeg(Stage& s) {
 		if (!hitOn(laneHits(*s.kit.id(), *plugged, 5, 61), rowInput.target)) {
 			return std::string{when} + ": the late device does not sound its kit row";
 		}
-		if (s.synth.midiInput.checkMatch(plugged, 6) != MIDIMatchType::CHANNEL) {
+		if (s.synth.midiInput.checkMatch(deluge::midi::group_of(*plugged), 6) != MIDIMatchType::CHANNEL) {
 			return std::string{when} + ": the late device does not play its track";
 		}
 		return std::string{};
@@ -778,10 +779,10 @@ std::string thru_forwards_what_arrived_leg(Stage& /*s*/) {
 	din.settings().thru = true;
 	din.settings().receive_clock = false;
 	deluge::output_trace::midi.reset();
-	midiEngine.midiMessageReceived(din, Message::note_on(15, 60, 0));
-	midiEngine.midiMessageReceived(din, Message::from_status(0xF6, 0x12, 0x34));
-	midiEngine.midiMessageReceived(din, Message::from_status(0xF9, 0, 0));
-	midiEngine.midiMessageReceived(din, Message::clock());
+	midiEngine.midiMessageReceived(deluge::midi::group_of(din), Message::note_on(15, 60, 0));
+	midiEngine.midiMessageReceived(deluge::midi::group_of(din), Message::from_status(0xF6, 0x12, 0x34));
+	midiEngine.midiMessageReceived(deluge::midi::group_of(din), Message::from_status(0xF9, 0, 0));
+	midiEngine.midiMessageReceived(deluge::midi::group_of(din), Message::clock());
 	const deluge::output_trace::Digest sent = deluge::output_trace::midi;
 	din.settings().thru = thru;
 	din.settings().receive_clock = receive_clock;
@@ -1272,7 +1273,7 @@ std::string songSwapLeg(Stage& s) {
 
 /// Send a message in through the app's MIDI input, as one arriving on @p cable is.
 void send(deluge::midi::Device& cable, const Message& message) {
-	midiEngine.midiMessageReceived(cable, message);
+	midiEngine.midiMessageReceived(deluge::midi::group_of(cable), message);
 }
 
 /// The session's clips and whether each plays, put back as they were when it goes out of scope.
@@ -1967,7 +1968,7 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 			cases++;
 
 			std::vector<Hit> fromIndex;
-			index.forEachCommand(cable, commandChannel, number,
+			index.forEachCommand(deluge::midi::group_of(cable), commandChannel, number,
 			                     [&](const deluge::midi::IndexedEntry& e) { fromIndex.push_back(hitOf(e)); });
 			std::vector<Hit> expected = engineCommands(song, cable, commandChannel, number);
 			if (fromIndex != expected) {
@@ -1977,7 +1978,7 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 
 			for (const ControlsAddress& owner : f.owners) {
 				fromIndex.clear();
-				index.forEachKnob(owner, cable, channel, number,
+				index.forEachKnob(owner, deluge::midi::group_of(cable), channel, number,
 				                  [&](const deluge::midi::IndexedEntry& e) { fromIndex.push_back(hitOf(e)); });
 				expected = tableKnobs(song, owner, cable, channel, number);
 				if (fromIndex != expected) {
@@ -1988,7 +1989,7 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 
 			for (uint32_t kit : f.kitIds) {
 				fromIndex.clear();
-				index.forEachLaneMatch(kit, cable, channel, number,
+				index.forEachLaneMatch(kit, deluge::midi::group_of(cable), channel, number,
 				                       [&](const deluge::midi::IndexedEntry& e) { fromIndex.push_back(hitOf(e)); });
 				expected = engineLanes(song, kit, cable, channel, number);
 				if (fromIndex != expected) {

@@ -645,7 +645,7 @@ void View::endMidiLearnPressSession(MidiLearn newThingPressed) {
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_MIDI_LEARN);
 }
 
-void View::noteOnReceivedForMidiLearn(deluge::midi::Device& cable, int32_t channelOrZone, int32_t note,
+void View::noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t note,
                                       int32_t velocity) {
 	if (thingPressedForMidiLearn != MidiLearn::NONE) {
 		deleteMidiCommandOnRelease = false;
@@ -653,9 +653,9 @@ void View::noteOnReceivedForMidiLearn(deluge::midi::Device& cable, int32_t chann
 		switch (thingPressedForMidiLearn) {
 
 		case MidiLearn::DRUM_INPUT: {
-			// The row's bend range and velocity cable come with the learn (LearnMapping's input).
+			// The row's bend range and velocity from.device() come with the learn (LearnMapping's input).
 			LearnedMIDI learned;
-			learned.cable = &cable;
+			learned.cable = &from.device();
 			learned.channelOrZone = channelOrZone;
 			learned.noteOrCC = note;
 			commitLearnedThing(learned, /*inputFromNote=*/true);
@@ -670,7 +670,7 @@ void View::noteOnReceivedForMidiLearn(deluge::midi::Device& cable, int32_t chann
 
 		default: {
 			LearnedMIDI learned;
-			learned.cable = &cable;
+			learned.cable = &from.device();
 			learned.channelOrZone = channelOrZone;
 			learned.noteOrCC = note;
 			commitLearnedThing(learned);
@@ -682,10 +682,10 @@ void View::noteOnReceivedForMidiLearn(deluge::midi::Device& cable, int32_t chann
 			// when doing the "learn MPE input" multi-finger trick.
 			clearMelodicInstrumentMonoExpressionIfPossible();
 
-			// The bend ranges and the velocity cable come with the learn (LearnMapping's input).
+			// The bend ranges and the velocity from.device() come with the learn (LearnMapping's input).
 			LearnedMIDI learned;
 			learned.channelOrZone = channelOrZone;
-			learned.cable = &cable;
+			learned.cable = &from.device();
 			learned.noteOrCC = note; // used for low note in kits
 			commitLearnedThing(learned, /*inputFromNote=*/true);
 			break;
@@ -717,7 +717,7 @@ void View::clearMelodicInstrumentMonoExpressionIfPossible() {
 	}
 }
 
-void View::ccReceivedForMIDILearn(deluge::midi::Device& cable, int32_t channel, int32_t cc, int32_t value) {
+void View::ccReceivedForMIDILearn(deluge::midi::GroupRef from, int32_t channel, int32_t cc, int32_t value) {
 	if (thingPressedForMidiLearn != MidiLearn::NONE) {
 		deleteMidiCommandOnRelease = false;
 
@@ -731,7 +731,7 @@ void View::ccReceivedForMIDILearn(deluge::midi::Device& cable, int32_t channel, 
 				// But only if user hasn't already started learning MPE stuff... Or regular note-ons...
 				if (learnedThing->channelOrZone == MIDI_CHANNEL_NONE) {
 					LearnedMIDI learned = *learnedThing;
-					learned.cable = &cable;
+					learned.cable = &from.device();
 					learned.channelOrZone = channel;
 					commitLearnedThing(learned);
 					instrumentPressedForMIDILearn->beenEdited(false);
@@ -743,7 +743,7 @@ void View::ccReceivedForMIDILearn(deluge::midi::Device& cable, int32_t channel, 
 		else {
 			// So long as the value wasn't 0, pretend it was a note-on for command-learn purposes
 			if (value) {
-				noteOnReceivedForMidiLearn(cable, channel + IS_A_CC, cc, 127);
+				noteOnReceivedForMidiLearn(from, channel + IS_A_CC, cc, 127);
 			}
 		}
 	}

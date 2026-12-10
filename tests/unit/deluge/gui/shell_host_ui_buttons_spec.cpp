@@ -31,16 +31,16 @@ describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, the n
 			bool handled = true;
 			switch (c.kind) {
 			case UiEvent::Kind::MidiNoteOn:
-				handled = r.guest.noteOnReceivedForMidiLearn(fake_cable(), 9, c.data1, c.data2);
+				handled = r.guest.noteOnReceivedForMidiLearn(deluge::midi::group_of(fake_cable()), 9, c.data1, c.data2);
 				break;
 			case UiEvent::Kind::MidiProgramChange:
-				handled = r.guest.pcReceivedForMidiLearn(fake_cable(), 9, c.data1);
+				handled = r.guest.pcReceivedForMidiLearn(deluge::midi::group_of(fake_cable()), 9, c.data1);
 				break;
 			case UiEvent::Kind::MidiCc:
-				handled = r.guest.ccReceivedForMidiLearn(fake_cable(), 9, c.data1, c.data2);
+				handled = r.guest.ccReceivedForMidiLearn(deluge::midi::group_of(fake_cable()), 9, c.data1, c.data2);
 				break;
 			default:
-				handled = r.guest.pitchBendReceivedForMidiLearn(fake_cable(), 9, c.data1, c.data2);
+				handled = r.guest.pitchBendReceivedForMidiLearn(deluge::midi::group_of(fake_cable()), 9, c.data1, c.data2);
 				break;
 			}
 			expect(r.base.seen.size()).to_equal(size_t(1));
@@ -60,7 +60,7 @@ describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, the n
 		expect(r.open()).to_be_true();
 		fakelegacyui::reset();
 		r.base.handle_midi = true;
-		expect(r.guest.ccReceivedForMidiLearn(fake_cable(), 9, 74, 64)).to_be_true();
+		expect(r.guest.ccReceivedForMidiLearn(deluge::midi::group_of(fake_cable()), 9, 74, 64)).to_be_true();
 		expect(r.base.seen.size()).to_equal(size_t(1));
 		expect(fakelegacyui::base_learn_offers).to_equal(0);
 	});

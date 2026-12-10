@@ -519,7 +519,7 @@ public:
 	void swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex);
 	Clip* replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex);
 	void setDefaultVelocityForAllInstruments(uint8_t newDefaultVelocity);
-	void midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, deluge::midi::Device& cable, int32_t channelOrZone,
+	void midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, deluge::midi::GroupRef from, int32_t channelOrZone,
 	                                         int32_t whichBendRange, int32_t bendSemitones);
 
 	uint32_t getQuarterNoteLength();

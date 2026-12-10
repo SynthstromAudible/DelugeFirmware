@@ -46,32 +46,32 @@ void UI::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
 	deluge::gui::ui::root_knobs::push(whichModEncoder, on);
 }
 
-bool UI::noteOnReceivedForMidiLearn(deluge::midi::Device& cable, int32_t channelOrZone, int32_t note,
+bool UI::noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t note,
                                     int32_t velocity) {
 	if (currentUIMode != UI_MODE_MIDI_LEARN) {
 		return false;
 	}
-	view.noteOnReceivedForMidiLearn(cable, channelOrZone, note, velocity);
+	view.noteOnReceivedForMidiLearn(from, channelOrZone, note, velocity);
 	return true;
 }
 
-bool UI::pcReceivedForMidiLearn(deluge::midi::Device& cable, int32_t channel, int32_t program) {
+bool UI::pcReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel, int32_t program) {
 	if (currentUIMode != UI_MODE_MIDI_LEARN) {
 		return false;
 	}
-	view.pcReceivedForMIDILearn(cable, channel, program);
+	view.pcReceivedForMIDILearn(from, channel, program);
 	return true;
 }
 
-bool UI::ccReceivedForMidiLearn(deluge::midi::Device& cable, int32_t channelOrZone, int32_t cc, int32_t value) {
+bool UI::ccReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t cc, int32_t value) {
 	if (currentUIMode != UI_MODE_MIDI_LEARN) {
 		return false;
 	}
-	view.ccReceivedForMIDILearn(cable, channelOrZone, cc, value);
+	view.ccReceivedForMIDILearn(from, channelOrZone, cc, value);
 	return true;
 }
 
-bool UI::pitchBendReceivedForMidiLearn(deluge::midi::Device& /*cable*/, int32_t /*channel*/, uint8_t /*data1*/,
+bool UI::pitchBendReceivedForMidiLearn(deluge::midi::GroupRef /*from*/, int32_t /*channel*/, uint8_t /*data1*/,
                                        uint8_t /*data2*/) {
 	return false;
 }

@@ -25,6 +25,7 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
+#include "playback/playback_handler.h"
 #include "storage/storage_manager.h"
 #include "support/spec_device.h"
 #include "util/output_trace.h"
@@ -87,7 +88,7 @@ struct Rig {
 	Rig& operator=(const Rig&) = delete;
 
 	static void receive(deluge::midi::Device& cable, Message message) {
-		midiEngine.midiMessageReceived(cable, message);
+		midiEngine.midiMessageReceived(deluge::midi::group_of(cable), message);
 	}
 	static void note_on(deluge::midi::Device& cable, uint8_t channel, uint8_t note) {
 		receive(cable, Message::note_on(channel, note, 100));
@@ -105,6 +106,18 @@ struct Rig {
 
 // clang-format off
 describe mpe_zone_change("an MPE configuration message received through the engine", $ {
+	it("reads the zones of the group a note arrived on, not the device's own", _ {
+		Rig rig;
+		deluge::midi::GroupProtocol group;
+		(void)group.set_zones(deluge::midi::Direction::In, 7, 15);
+		bool thru = false;
+		playbackHandler.noteMessageReceived(deluge::midi::GroupRef{rig.a, group}, true, 3, 60, 100, &thru);
+		playbackHandler.noteMessageReceived(deluge::midi::group_of(rig.a), true, 3, 62, 100, &thru);
+		expect(holds(*rig.zoned, 60)).to_be_true();
+		expect(holds(*rig.zoned, 62)).to_be_false();
+		expect(static_cast<int32_t>(rig.lower_last())).to_equal(0);
+	});
+
 	it("switches the lower zone on from off and marks the devices to save", _ {
 		Rig rig;
 		Rig::mcm(rig.a, 0, 7);

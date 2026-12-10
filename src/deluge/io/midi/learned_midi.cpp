@@ -28,14 +28,15 @@
 LearnedMIDI::LearnedMIDI() {
 	clear();
 }
-MIDIMatchType LearnedMIDI::checkMatch(deluge::midi::Device* newCable, int32_t midiChannel) {
-	uint8_t corz = ::channelOrZone(newCable->group().zones(deluge::midi::Direction::In), midiChannel);
+MIDIMatchType LearnedMIDI::checkMatch(deluge::midi::GroupRef from, int32_t midiChannel) {
+	deluge::midi::Device* newCable = &from.device();
+	uint8_t corz = ::channelOrZone(from.group().zones(deluge::midi::Direction::In), midiChannel);
 
 	if (equalsCable(newCable) && channelOrZone == corz) {
 		if (channelOrZone == midiChannel) {
 			return MIDIMatchType::CHANNEL;
 		}
-		bool master = newCable->group().zones(deluge::midi::Direction::In).is_master(static_cast<uint8_t>(midiChannel));
+		bool master = from.group().zones(deluge::midi::Direction::In).is_master(static_cast<uint8_t>(midiChannel));
 		if (master) {
 			return MIDIMatchType::MPE_MASTER;
 		}
@@ -139,7 +140,8 @@ void LearnedMIDI::readMPEZone(Deserializer& reader) {
 	}
 }
 
-bool LearnedMIDI::equalsChannelAllowMPE(deluge::midi::Device* newCable, int32_t newChannel) {
+bool LearnedMIDI::equalsChannelAllowMPE(deluge::midi::GroupRef from, int32_t newChannel) {
+	deluge::midi::Device* newCable = &from.device();
 	if (channelOrZone == MIDI_CHANNEL_NONE) {
 		return false; // 99% of the time, we'll get out here, because input isn't activated/learned.
 	}
@@ -149,12 +151,13 @@ bool LearnedMIDI::equalsChannelAllowMPE(deluge::midi::Device* newCable, int32_t 
 	if (!cable) {
 		return false; // Could we actually be set to MPE but have no device? Maybe if loaded from weird song file?
 	}
-	int32_t newCorZ = ::channelOrZone(newCable->group().zones(deluge::midi::Direction::In), newChannel);
+	int32_t newCorZ = ::channelOrZone(from.group().zones(deluge::midi::Direction::In), newChannel);
 
 	return (channelOrZone == newCorZ);
 }
 
-bool LearnedMIDI::equalsChannelAllowMPEMasterChannels(deluge::midi::Device* newCable, int32_t newChannel) {
+bool LearnedMIDI::equalsChannelAllowMPEMasterChannels(deluge::midi::GroupRef from, int32_t newChannel) {
+	deluge::midi::Device* newCable = &from.device();
 	if (channelOrZone == MIDI_CHANNEL_NONE) {
 		return false; // 99% of the time, we'll get out here, because input isn't activated/learned.
 	}
@@ -169,12 +172,12 @@ bool LearnedMIDI::equalsChannelAllowMPEMasterChannels(deluge::midi::Device* newC
 	}
 
 	if (channelOrZone == MIDI_CHANNEL_MPE_LOWER_ZONE) {
-		if (newChannel <= newCable->group().zones(deluge::midi::Direction::In).lower_last_member()) {
+		if (newChannel <= from.group().zones(deluge::midi::Direction::In).lower_last_member()) {
 			return (newChannel == getMasterChannel());
 		}
 	}
 	if (channelOrZone == MIDI_CHANNEL_MPE_UPPER_ZONE) {
-		if (newChannel >= newCable->group().zones(deluge::midi::Direction::In).upper_last_member()) {
+		if (newChannel >= from.group().zones(deluge::midi::Direction::In).upper_last_member()) {
 			return (newChannel == getMasterChannel());
 		}
 	}
