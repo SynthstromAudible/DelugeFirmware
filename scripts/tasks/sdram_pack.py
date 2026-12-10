@@ -23,13 +23,23 @@ class PackDoesNotFit(Exception):
     """The deflated content is larger than the pack the linker reserved."""
 
 
+def _body(raw: bytes) -> bytes:
+    """The pack's header and zlib stream, unpadded."""
+    stream = zlib.compress(raw, 9)
+    return HEADER.pack(len(raw), len(stream)) + stream
+
+
+def deflated_size(raw: bytes) -> int:
+    """The bytes `raw` packs to, unpadded: the smallest reserve `pack` accepts for it."""
+    return len(_body(raw))
+
+
 def pack(raw: bytes, reserve: int) -> bytes:
     """Deflates `raw` into a pack of exactly `reserve` bytes.
 
     Raises PackDoesNotFit when the header and stream need more than `reserve`.
     """
-    stream = zlib.compress(raw, 9)
-    body = HEADER.pack(len(raw), len(stream)) + stream
+    body = _body(raw)
     if len(body) > reserve:
         raise PackDoesNotFit(
             f"sdram_pack: {len(raw)} B of SDRAM content deflate to {len(body)} B, past the {reserve} B the linker "
@@ -74,6 +84,14 @@ def _section(objcopy: Path, elf: Path, names: tuple[str, ...], out: Path) -> byt
         check=True,
     )
     return out.read_bytes()
+
+
+def packed_size(elf: Path, objcopy: Path) -> int:
+    """The bytes `elf`'s SDRAM content packs to, unpadded: the smallest reserve `pack_elf` accepts for it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        return deflated_size(
+            _section(objcopy, elf, SDRAM_SECTIONS, Path(tmp) / "raw.bin")
+        )
 
 
 def pack_elf(elf: Path, objcopy: Path) -> PackResult:

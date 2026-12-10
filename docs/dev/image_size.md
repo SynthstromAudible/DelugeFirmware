@@ -181,8 +181,8 @@ Read off the linker scripts and the image's symbols. The load-copy item is built
   image ceiling from `0x202E0000` to the RTT reserve at `0x202EB000`. The `code_end` metadata can keep the rounded
   value.
 - **The `.sdram_init` load copy is compressed and returned to the heap.** `.sdram_init` is linked at its SDRAM address
-  only; the build's staging deflates it into `.sdram_init_pack`, reserved at half its size plus 8 KiB in the
-  boot-only tail after `.ARM.exidx`, and `__sram_heap_base` is the pack's start. The boot inflates it into SDRAM
+  only; the build's staging deflates it into `.sdram_init_pack`, reserved at the deflated size in the boot-only
+  tail after `.ARM.exidx`, and `__sram_heap_base` is the pack's start. The boot inflates it into SDRAM
   (`boot_mem.rs`, `sdram_pack.rs`) before the app creates its heaps, so anything placed in SDRAM costs part of its
   size in the image until the boot (code about half, the setting tables about a tenth), and nothing in steady state
   (see [Applied](#applied)).
@@ -316,11 +316,16 @@ and a sample pool; everything else runs or lives in SDRAM.
   card routine call it on their deadlines; it is back in SRAM. Three render paths still ask the legacy UI stack
   whether a screen is open (`getCurrentUI`, `getRootUI`, `samplePreviewUIOpen`): known findings to fix with state the
   render reads.
-- **The pack's reserve** is half the SDRAM content plus 8 KiB. The content is mostly code, which deflates to about
-  half as a whole, but an addition can deflate to its own size or more; a fixed margin shrinks only by what an
-  addition deflates past half, where a margin in proportion to the content shrinks with every addition. The staging
-  fails the build when the pack does not fit. The margin is image room under the loader's 64 KB copy ceiling, not
-  runtime SRAM.
+- **The pack's reserve** is the pack's own size, which only a link can measure. The device link
+  (`scripts/tasks/device_link.py`, the linker cargo runs) links with a trial reserve, deflates the content that link
+  placed, and relinks with `--defsym=__sdram_init_pack_size=` the deflated size until the two agree. The content holds
+  no address past the pack, so one relink settles it; a second is allowed, and a size that still moves fails the link.
+  The trial is the last link's reserve, so an edit that leaves the packed size alone links once, and only the fixed
+  point is accepted, so the image does not depend on the trial. No slack is added: the reserve is the size measured on the
+  ELF the link hands back, and the staging packs with the same zlib and fails the build when the pack does not fit. A relink redoes
+  the Rust half's full-LTO codegen (about 3.5 s), which lld does not cache; the C++ half's ThinLTO modules come from a
+  cache the links share (`target/armv7a-deluge-eabihf/thinlto-cache`). The reserve is image room under the RTT
+  reserve, not runtime SRAM.
 
 Measured on the shipping image (both benches off), from `next` `09dabc8e3`:
 
