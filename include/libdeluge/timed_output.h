@@ -55,6 +55,25 @@ bool deluge_out_midi_at(DelugeMidiPort port, const uint8_t* bytes, uint32_t len,
 /// Bytes `port`'s queue can take now; 0 for a port that is not connected. [task] [audio]
 uint32_t deluge_out_midi_space(DelugeMidiPort port) DELUGE_NOEXCEPT;
 
+/// A UMP packet to send: type 0x1 system, 0x2 MIDI 1.0 voice or 0x3 SysEx7; unused words are 0. The group is the
+/// USB-MIDI cable; DIN ignores it.
+typedef struct DelugeUmpPacket {
+	uint32_t words[4];
+} DelugeUmpPacket;
+
+/// Queue `count` packets on `port` to start at `stamp`, encoded for the port's wire as they are queued: one message,
+/// or one SysEx batch (type 0x3 packets, a part of one SysEx). A batch is queued whole or not at all, so the same
+/// packets can be written again, fewer, when the port has room. A message written while a SysEx is open on its wire
+/// (DIN: any; USB: its group's) waits, in order and with its stamp, until that SysEx ends; real-time messages do not
+/// wait. Returns false, queuing nothing, if the port lacks room or is not connected; a write to the USB peripheral
+/// port while no computer is connected also forgets every SysEx in progress there. [task] [audio]
+bool deluge_midi_write_ump(DelugeMidiPort port, const DelugeUmpPacket* packets, uint32_t count,
+                           uint32_t stamp) DELUGE_NOEXCEPT;
+
+/// Bytes of MIDI 1.0 stream `port` can take now: the DIN queue's free bytes, the USB queue's free packets times three;
+/// 0 for a port that is not connected. [task] [audio]
+uint32_t deluge_midi_write_room(DelugeMidiPort port) DELUGE_NOEXCEPT;
+
 /// CV `channel`'s DAC word `value` reaches the DAC by `stamp`. Returns false if its queue is full.
 /// [task] [audio]
 bool deluge_out_cv_at(uint8_t channel, uint16_t value, uint32_t stamp) DELUGE_NOEXCEPT;

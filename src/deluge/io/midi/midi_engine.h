@@ -25,6 +25,7 @@
 #include <libdeluge/midi_io.h>
 #include <libdeluge/scheduler.h>
 #include <libdeluge/timed_output.h>
+#include <span>
 
 class MIDICable;
 class MIDIDrum;
@@ -88,6 +89,19 @@ public:
 
 	void sendUsbMidi(deluge::midi::Message message, int32_t filter);
 	void sendSerialMidi(deluge::midi::Message message);
+
+	/// @brief Queues @p message on @p port at the output stamp, as one UMP packet on @p group (the USB cable; DIN
+	///        ignores it). A message with no UMP form, or no room, is not sent.
+	void writeMessage(DelugeMidiPort port, deluge::midi::Message message, uint8_t group);
+
+	/// @brief Starts sending the SysEx @p head followed by @p tail (framed by `F0` and `F7` between them) on @p port's
+	///        @p cable, and sends what fits now; the MIDI routine sends the rest as the port has room.
+	/// @return False, sending nothing, for a port and cable with no sender (a hosted USB device), while that cable's
+	///         previous SysEx is still going, or for a message over `SysexSender::kCapacity` bytes or unframed.
+	bool sendSysex(DelugeMidiPort port, uint8_t cable, std::span<const uint8_t> head, std::span<const uint8_t> tail);
+
+	/// @brief Sends what fits of each SysEx in progress; while no computer is connected, abandons those on USB.
+	void pumpOutgoingSysex();
 
 	void sendPGMChange(MIDISource source, int32_t channel, int32_t pgm, int32_t filter);
 	void sendAllNotesOff(MIDISource source, int32_t channel, int32_t filter);

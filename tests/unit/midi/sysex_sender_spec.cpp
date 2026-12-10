@@ -165,6 +165,11 @@ describe sysex_sender("deluge::midi::SysexSender", $ {
 		expect(payload_of(packets)).to_equal(sysex_of(1024));
 	});
 
+	it("masks payload bytes to seven bits, as a SysEx7 packet carries", _ {
+		const auto packets = chunks({0xF0, 0x81, 0xFF, 0x7F, 0xF7}, 0);
+		expect(payload_of(packets)).to_equal(Bytes{0xF0, 0x01, 0x7F, 0x7F, 0xF7});
+	});
+
 	it("refuses a start while busy, too large, or unframed", _ {
 		SysexSender sender;
 		expect(sender.start(sysex_of(SysexSender::kCapacity + 1), 0)).to_equal(false);

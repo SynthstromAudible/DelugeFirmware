@@ -17,7 +17,8 @@
 
 #include "usb_common.h"
 #include "io/midi/midi_engine.h"
-#include "midi/usb_event.h"
+#include <array>
+#include <span>
 
 void MIDICableUSB::connectedNow(int32_t midiDeviceNum) {
 	connectionFlags |= (1 << midiDeviceNum);
@@ -40,14 +41,12 @@ void MIDICableUSB::sendMessage(deluge::midi::Message message) {
 
 	int32_t ip = 0;
 
-	// On this cable's port of each connected device
-	const uint32_t channeledMessage = deluge::midi::pack_event(message, portNumber).word();
-
+	// On this cable's group of each connected device
 	for (int32_t d = 0; d < MAX_NUM_USB_MIDI_DEVICES; d++) {
 		if (connectionFlags & (1 << d)) {
 			ConnectedUSBMIDIDevice* connectedDevice = &connectedUSBMIDIDevices[ip][d];
 			if (connectedDevice->canHaveMIDISent) {
-				connectedDevice->bufferMessage(channeledMessage);
+				midiEngine.writeMessage(connectedDevice->port, message, portNumber);
 			}
 		}
 	}
@@ -96,43 +95,17 @@ void MIDICableUSB::sendSysex(const uint8_t* data, int32_t len) {
 		return;
 	}
 
-	int32_t pos = 0;
+	const std::span<const uint8_t> message{data, static_cast<size_t>(len)};
 
 	// While we are standardizing on using the 4 byte Synthstrom Deluge in our messages, it is possible that client
-	// programs have not been updated yet, so if we get a SysEx request with 0x7D as the ID, we respond in-kind. This
-	// involves skipping the the first 5 bytes and sending 0xF0, 0x7D instead. Since the USB driver batches things in 3
-	// byte groups, we must include the first byte after the address in that first group.
+	// programs have not been updated yet, so if we get a SysEx request with 0x7D as the ID, we respond in-kind: the
+	// reply's 4-byte ID and the byte after it give way to 0x7D. The guard above leaves data[5] to start the tail.
 	if (developerSysexCodeReceived && (data[1] != 0x7D)) {
-		// Since the message ends with 0xF7, we can assume that data[5] does exist.
-		// fake 0xF0, 0x7D, data[5] for first send
-		uint32_t packed = ((uint32_t)data[5] << 24) | 0x007DF004 | (portNumber << 4);
-		connectedDevice->bufferMessage(packed);
-		pos = 6;
+		static constexpr std::array<uint8_t, 2> kHead{0xF0, 0x7D};
+		(void)midiEngine.sendSysex(connectedDevice->port, portNumber, kHead, message.subspan(5));
+		return;
 	}
-
-	while (pos < len) {
-		int32_t status, byte0 = 0, byte1 = 0, byte2 = 0;
-		byte0 = data[pos];
-		if (len - pos > 3) {
-			status = 0x4; // sysex start or continue
-			byte1 = data[pos + 1];
-			byte2 = data[pos + 2];
-			pos += 3;
-		}
-		else {
-			status = 0x4 + (len - pos); // sysex end with N bytes
-			if ((len - pos) > 1) {
-				byte1 = data[pos + 1];
-			}
-			if ((len - pos) > 2) {
-				byte2 = data[pos + 2];
-			}
-			pos = len;
-		}
-		status |= (portNumber << 4);
-		uint32_t packed = ((uint32_t)byte2 << 24) | ((uint32_t)byte1 << 16) | ((uint32_t)byte0 << 8) | status;
-		connectedDevice->bufferMessage(packed);
-	}
+	(void)midiEngine.sendSysex(connectedDevice->port, portNumber, message, {});
 }
 
 bool MIDICableUSB::wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_t filter) const {

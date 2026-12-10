@@ -34,8 +34,8 @@ namespace deluge::midi {
 
 /// @brief A whole SysEx message, `F0 … F7`, as type-0x3 packets on one group, one packet at a time.
 ///
-/// Up to six payload bytes go in one Complete packet; more go in a Start, Continues and an End, six bytes each but the
-/// last.
+/// Payload bytes are masked to seven bits. Up to six go in one Complete packet; more go in a Start, Continues and an
+/// End, six bytes each but the last.
 class Sysex7Chunker {
 public:
 	/// @param sysex The whole message, framed by `F0` and `F7`; it must outlive the chunker.
@@ -54,7 +54,10 @@ public:
 		const bool last = position_ + count == payload_.size();
 		const Status status = status_for(first, last);
 		std::array<uint8_t, kChunkBytes> b{};
-		std::copy_n(payload_.begin() + static_cast<ptrdiff_t>(position_), count, b.begin());
+		// A SysEx7 packet carries 7-bit bytes; one with the top bit set would not conform, and be dropped whole.
+		std::transform(payload_.begin() + static_cast<ptrdiff_t>(position_),
+		               payload_.begin() + static_cast<ptrdiff_t>(position_ + count), b.begin(),
+		               [](uint8_t byte) { return static_cast<uint8_t>(byte & 0x7F); });
 		position_ += count;
 		started_ = true;
 		return Ump{.words = {(0x3u << 28) | (uint32_t{group_} << 24) | (uint32_t{std::to_underlying(status)} << 20)

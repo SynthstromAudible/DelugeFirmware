@@ -40,7 +40,7 @@ void MIDICableDINPorts::sendMessage(deluge::midi::Message message) {
 }
 
 size_t MIDICableDINPorts::sendBufferSpace() const {
-	return deluge_out_midi_space(DELUGE_MIDI_DIN);
+	return deluge_midi_write_room(DELUGE_MIDI_DIN);
 }
 
 void MIDICableDINPorts::sendSysex(const uint8_t* data, int32_t len) {
@@ -48,8 +48,8 @@ void MIDICableDINPorts::sendSysex(const uint8_t* data, int32_t len) {
 		return;
 	}
 
-	// In order with everything else sent now, whole or not at all
-	(void)deluge_out_midi_at(DELUGE_MIDI_DIN, data, len, midiEngine.outputStamp());
+	// In order with everything else sent now; the MIDI routine sends what doesn't fit yet
+	(void)midiEngine.sendSysex(DELUGE_MIDI_DIN, 0, std::span{data, static_cast<size_t>(len)}, {});
 }
 
 bool MIDICableDINPorts::wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_t filter) const {

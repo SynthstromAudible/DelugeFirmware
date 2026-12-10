@@ -41,16 +41,13 @@ struct MIDICableUSB;
  * <libdeluge/midi_io.h> port that carries its traffic. The USB transport
  * itself (buffers, transfer descriptors, send/receive state machine, connection
  * tracking) lives below the boundary in the BSP: input arrives on the device's
- * port as UMP packets (deluge_midi_read_ump), output leaves as 4-byte USB-MIDI
- * event packets packed with the deluge_midi protocol library.
+ * port as UMP packets (deluge_midi_read_ump), and output is written to it as UMP
+ * packets (deluge_midi_write_ump), the board encoding them as it queues them.
  */
 class ConnectedUSBMIDIDevice {
 public:
 	MIDICableUSB* cable[4]{}; // If NULL, then no cable is connected here
 	ConnectedUSBMIDIDevice();
-	// Queue a pre-packed USB-MIDI event word for this device (one 4-byte event
-	// packet written to its boundary port).
-	void bufferMessage(uint32_t fullMessage);
 	void setup();
 
 	// Free space in the device's send buffer, in bytes of serial MIDI.

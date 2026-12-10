@@ -6,7 +6,8 @@ use super::device::service;
 use super::host::service;
 
 use super::core;
-use crate::sys::{DelugeMidiPort, DelugeOutStats};
+use crate::sys::{DelugeMidiPort, DelugeOutStats, DelugeUmpPacket};
+use deluge_midi_wire::Ump;
 
 /// `midi_io.h`'s DIN port.
 const DIN_PORT: DelugeMidiPort = 0;
@@ -65,6 +66,40 @@ pub extern "C" fn deluge_out_midi_space(port: DelugeMidiPort) -> u32 {
     queue(port).map_or(0, |q| service(|s| s.midi_space(q)) as u32)
 }
 
+// The app's packets are read as `Ump`s in place.
+const _: () = assert!(
+    ::core::mem::size_of::<DelugeUmpPacket>() == ::core::mem::size_of::<Ump>()
+        && ::core::mem::align_of::<DelugeUmpPacket>() == ::core::mem::align_of::<Ump>()
+);
+
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_midi_write_ump(
+    port: DelugeMidiPort,
+    packets: *const DelugeUmpPacket,
+    count: u32,
+    stamp: u32,
+) -> bool {
+    let Some(q) = queue(port) else {
+        if port == USB_PERIPHERAL_PORT {
+            // The computer went: whatever SysEx was in progress will never be finished.
+            service(|s| s.reset_usb_encoder());
+        }
+        return false;
+    };
+    if packets.is_null() || count == 0 {
+        return false;
+    }
+    // SAFETY: the app passes `count` valid packets; `Ump` is `repr(transparent)` over the same
+    // four words (size and alignment asserted above).
+    let packets = unsafe { ::core::slice::from_raw_parts(packets.cast::<Ump>(), count as usize) };
+    service(|s| s.push_ump(q, packets, stamp))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_midi_write_room(port: DelugeMidiPort) -> u32 {
+    queue(port).map_or(0, |q| service(|s| s.ump_room(q)) as u32)
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_out_cv_at(channel: u8, value: u16, stamp: u32) -> bool {
     service(|s| s.push_cv(channel as usize, value, stamp))
@@ -106,4 +141,6 @@ abi_pin!(
     deluge_out_midi_at,
     deluge_out_midi_space,
     deluge_out_stats,
+    deluge_midi_write_ump,
+    deluge_midi_write_room,
 );
