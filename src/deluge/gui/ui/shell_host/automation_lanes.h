@@ -11,10 +11,13 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/view.h"
 #include "model/clip/clip.h"
+#include "model/output.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "project/owner_plugin.h"
 #include "project/param_address.h"
+#include "ui/scenes/bind/param_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 
 #include <algorithm>
@@ -57,6 +60,33 @@ inline constexpr int32_t kKnobOffset = 64;
 	at.space = project::ParamSpace::EXPRESSION;
 	at.id = plugin::ParamId{*dimension};
 	return at;
+}
+
+/// Whose table @p address's ENGINE id is in: the host chain's for the song, a clip's own, a kit's or an audio track's
+/// own; the instrument's for a sound.
+[[nodiscard]] inline project::OwnerPlugin plugin_of(const project::ParamAddress& address) {
+	switch (address.owner.kind) {
+	case project::OwnerId::Kind::SONG:
+	case project::OwnerId::Kind::CLIP:
+		return project::OwnerPlugin::GLOBAL_EFFECTABLE;
+	case project::OwnerId::Kind::INSTRUMENT:
+		if (const ::Output* output = currentSong != nullptr ? currentSong->outputForId(address.owner.id) : nullptr;
+		    output != nullptr && (output->type == OutputType::KIT || output->type == OutputType::AUDIO)) {
+			return project::OwnerPlugin::GLOBAL_EFFECTABLE;
+		}
+		return project::OwnerPlugin::INSTRUMENT;
+	case project::OwnerId::Kind::DRUM:
+	case project::OwnerId::Kind::NOTE_ROW:
+		break;
+	}
+	return project::OwnerPlugin::INSTRUMENT;
+}
+
+/// Whether @p address's lane is a cable's depth (Q30), by its param's descriptor: an expression lane is not, wherever
+/// its owner keeps it.
+[[nodiscard]] inline bool is_cable_lane(const project::ParamAddress& address) {
+	const project::ParamAddress at = lane_address(address);
+	return deluge::ui::scenes::bind::is_cable(project::PluginParam{.plugin = plugin_of(at), .target = at.target()});
 }
 
 /// The song's clip @p owner's lanes are in: an audio, MIDI or CV clip's own, or the clip an instrument or drum's are.

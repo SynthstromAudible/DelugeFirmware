@@ -97,26 +97,6 @@ constexpr uint32_t cc_of_expression(uint32_t dimension) {
 	           : nullptr;
 }
 
-/// Whose table @p address's ENGINE id is in: the host chain's for the song, a clip's own, a kit's or an audio track's
-/// own; the instrument's for a sound.
-OwnerPlugin plugin_of(const ParamAddress& address) {
-	switch (address.owner.kind) {
-	case OwnerId::Kind::SONG:
-	case OwnerId::Kind::CLIP:
-		return OwnerPlugin::GLOBAL_EFFECTABLE;
-	case OwnerId::Kind::INSTRUMENT:
-		if (const ::Output* output = currentSong != nullptr ? currentSong->outputForId(address.owner.id) : nullptr;
-		    output != nullptr && (output->type == OutputType::KIT || output->type == OutputType::AUDIO)) {
-			return OwnerPlugin::GLOBAL_EFFECTABLE;
-		}
-		return OwnerPlugin::INSTRUMENT;
-	case OwnerId::Kind::DRUM:
-	case OwnerId::Kind::NOTE_ROW:
-		break;
-	}
-	return OwnerPlugin::INSTRUMENT;
-}
-
 /// The address of @p owner itself, naming no param.
 ParamAddress owner_address(const LaneOwner& owner) {
 	return ParamAddress{.owner = owner.owner, .clip_id = owner.clip_id};

@@ -2,8 +2,10 @@
 # gradient over its grid (a pad (x,y) is CC 16 y + x, less one above the bottom row); a pad selects a CC lane, a single
 # pad, a range and a gold knob write it with interpolation on and off; a second lane; SHIFT + (11,5) opens the selected
 # CC's name, where a rename is typed with the select encoder and confirmed and another is cancelled; the select walk
-# through the CCs; the shortcut pads of PITCH BEND, aftertouch and Y; CLIP leaves the view. Every snapshot has a 1 s
-# window.
+# through the CCs; the shortcut pads of PITCH BEND, aftertouch and Y; CLIP leaves the view. Back from the clip view,
+# PITCH BEND's lane gets a pad, and its window is copied (LEARN + X_ENC) and pasted (LEARN + SHIFT + X_ENC) back over
+# itself: an expression lane pastes at the value it was copied at, so the lane is drawn as before. Every snapshot has a
+# 1 s window.
 # card: content/bare.img
 100    snapshot boot
 300    button Midi down
@@ -173,3 +175,29 @@
 76580  button Clip down
 76600  button Clip up
 77500  snapshot clip_view
+77800  button Clip down
+77820  button Clip up
+78720  snapshot back_from_clip_view
+79020  button Shift down
+79220  button Clip down
+79320  button Clip up
+79420  button Shift up
+80320  snapshot overview_for_copy
+80620  pad 14 7 down
+80660  pad 14 7 up
+81560  snapshot bend_lane
+81860  pad 4 5 down
+81900  pad 4 5 up
+82800  snapshot copy_source
+83100  button Learn down
+83200  button XEnc down
+83300  button XEnc up
+83400  button Learn up
+84400  snapshot copied
+84700  button Learn down
+84800  button Shift down
+84900  button XEnc down
+85000  button XEnc up
+85100  button Shift up
+85200  button Learn up
+86200  snapshot pasted

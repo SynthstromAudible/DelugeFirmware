@@ -40,7 +40,6 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
 #include "modulation/params/param_collection.h"
-#include "modulation/params/param_manager.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "processing/players/playing_value.h"
@@ -335,12 +334,9 @@ public:
 		if (const std::optional<bridge::LaneTarget> lane = lane_as_is(lane_address(address))) {
 			alignas(::ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			::ModelStackWithAutoParam* const stack = bridge::stack_of(*lane, memory);
-			// A lane copies as a cable's depth when its collection sits in the param manager's cable slot. This test
-			// is kept to match main: a CV clip keeps its expression set in that slot, so on main its expression lanes
-			// copy as depths and paste at twice their value.
-			const bool as_cable = static_cast<void*>(lane->collection)
-			                      == static_cast<void*>(lane->manager->getPatchCableSetAllowJibberish());
-			lane->auto_param->copy(start, end, &copied_, as_cable, stack);
+			// A cable's depth is kept as Q30 and copied as Q31, which its paste halves again; the param's descriptor
+			// decides, so an expression lane (which a CV clip keeps where a sound keeps its cables) copies as it is.
+			lane->auto_param->copy(start, end, &copied_, is_cable_lane(address), stack);
 			if (copied_.nodes != nullptr) {
 				popup(l10n::String::STRING_FOR_AUTOMATION_COPIED);
 				return true;

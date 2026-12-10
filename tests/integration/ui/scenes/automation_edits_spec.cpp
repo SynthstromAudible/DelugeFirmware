@@ -99,6 +99,9 @@ constexpr uint8_t kLpfY = 7;
 /// @brief A MIDI clip's overview pad for CC 74, in `main`'s CC order.
 constexpr uint8_t kCc74X = 11;
 constexpr uint8_t kCc74Y = 4;
+/// @brief A MIDI clip's overview pad for its pitch bend, an expression lane.
+constexpr uint8_t kBendX = 14;
+constexpr uint8_t kBendY = 7;
 /// @brief The shortcut cable from the first global LFO onto pitch, which a fresh synth does not hold.
 constexpr uint8_t kCableX = 6;
 constexpr uint8_t kCableY = 2;
@@ -239,7 +242,7 @@ project::ParamAddress selected_lane() {
 std::string copy_then_paste_right(bind::AutomationEdits& edits, const project::ParamAddress& lane) {
 	const ClipColumns columns;
 	const bool copied = edits.copy(lane, columns.window());
-	const bool pasted = edits.paste(lane, columns.window(16));
+	const bool pasted = edits.paste(lane, columns.window(static_cast<int32_t>(bind::kLaneColumns)));
 	return std::format("copied={} pasted={}", copied ? 1 : 0, pasted ? 1 : 0);
 }
 
@@ -494,6 +497,31 @@ int32_t undo_depth() {
 	return deluge::ui::test::note_edit::undo_steps();
 }
 
+/// @brief The value the only automated lane in @p digest holds at @p pos, or none where it has no node there.
+std::optional<int32_t> node_value(const std::string& digest, int32_t pos) {
+	const std::string key = std::format(" {}/", pos);
+	const size_t at = digest.find(key);
+	if (at == std::string::npos) {
+		return std::nullopt;
+	}
+	return static_cast<int32_t>(std::stol(digest.substr(at + key.size())));
+}
+
+/// @brief Square 4's window copied from @p setup's lane and pasted one window right: the value the source node holds
+///        and the value its pasted copy holds.
+std::pair<std::optional<int32_t>, std::optional<int32_t>> copied_and_pasted(K song, const Steps& setup) {
+	LegacyRun run{song};
+	run.feed(setup);
+	run.settle();
+	const ClipColumns columns;
+	const int32_t source = columns.pos(4);
+	const int32_t pasted = columns.pos(static_cast<int32_t>(bind::kLaneColumns) + 4);
+	(void)copy_then_paste_right(deluge::gui::shell_host::automation_edits(), selected_lane());
+	run.settle();
+	const std::string digest = am::lane_digest(am::legacy_type());
+	return {node_value(digest, source), node_value(digest, pasted)};
+}
+
 } // namespace
 
 // clang-format off
@@ -552,6 +580,26 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 		run.settle();
 		expect(undo_depth()).to_equal(before + 1);
 		expect(am::lane_digest(am::legacy_type())).to_contain(std::string{" n=3: 69/"});
+	});
+
+	it("pastes a CV clip's expression lane at the value it was copied at", _ {
+		const auto [source, pasted] = copied_and_pasted(K::CV, cv_editor().pad(4, 3).then(two_windows()));
+		expect(source.has_value()).to_be_true();
+		expect(pasted).to_equal(source);
+	});
+
+	it("pastes a MIDI clip's pitch bend at the value it was copied at", _ {
+		const auto [source, pasted] =
+		    copied_and_pasted(K::MIDI, Steps{}.pad(kBendX, kBendY).pad(4, 5).then(two_windows()));
+		expect(source.has_value()).to_be_true();
+		expect(pasted).to_equal(source);
+	});
+
+	it("pastes a cable's depth at the value it was copied at", _ {
+		const auto [source, pasted] =
+		    copied_and_pasted(K::SYNTH, Steps{}.pad(kCableX, kCableY).pad(4, 5).then(two_windows()));
+		expect(source.has_value()).to_be_true();
+		expect(pasted).to_equal(source);
 	});
 
 	it("refuses a copy of an empty lane and then a paste, as main's popups say", _ {
