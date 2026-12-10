@@ -34,7 +34,9 @@ struct LanePoint {
 };
 
 /// @brief The automation editor's lane edits, each one Edit and one undo step as `main` files it; the host raises the
-///        popups `main` raises.
+///        popups `main` raises. A write (a region, a line, the knobs' region, a paste) onto a cable its sound does not
+///        hold yet makes the cable inside the write's own step, so one undo takes back both; where the cable cannot be
+///        made nothing is written and no step opens.
 class AutomationEdits {
 public:
 	virtual ~AutomationEdits() = default;
@@ -52,8 +54,9 @@ public:
 	///        region the knobs act on (the playhead's while the song plays, else the whole clip), joined as a step,
 	///        the owner's instrument marked edited. Nothing is written where the knobs are on another owner.
 	virtual void write_at_knobs(const project::ParamAddress& address, int32_t knob) = 0;
-	/// @brief The cable a shortcut lane names made in its sound, its depth zero, as any pad of the param editor makes
-	///        it; recorded as a parameter change. Nothing happens where the lane is held already or is no cable.
+	/// @brief The cable a shortcut lane names made in its sound, its depth zero, as a pad of the param editor that
+	///        writes nothing makes it; recorded as a parameter change. Nothing happens where the lane is held already,
+	///        is no cable, or the sound's cables are full.
 	virtual void make_lane(const project::ParamAddress& address) = 0;
 	/// @brief The editor's last held pad let go: the gesture's undo step closed, so the next press opens its own, and
 	///        the knobs back on the whole clip.

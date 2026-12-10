@@ -3,10 +3,10 @@
 ///        editor's own clipboard.
 ///
 /// A lane is written by its address exactly (`SetParamValue::Resolve::EXACT`, never the take the arrangement records
-/// into), a cable its sound does not hold yet made first through the mod matrix. A knob position (the display position
-/// less 64; not fixed point) becomes the lane's stored word (Q31, Q30 for a cable's depth) here, through the param's
-/// knob mapping. The region writes join the open note-edit step, so a gesture's writes undo together; a
-/// paste, a clear and a clear of every lane each open their own. The two-pad line keys its values through the FPU
+/// into), a cable its sound does not hold yet made first, in the write's own undo step. A knob position (the display
+/// position less 64; not fixed point) becomes the lane's stored word (Q31, Q30 for a cable's depth) here, through the
+/// param's knob mapping. The region writes join the open note-edit step, so a gesture's writes undo together; a paste,
+/// a clear and a clear of every lane each open their own. The two-pad line keys its values through the FPU
 /// (`float`), and the view's columns divide only there.
 
 #include "gui/ui/shell_host/shell_host.h"
@@ -19,14 +19,17 @@
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "instruments/classic/cables.h"
+#include "instruments/classic/mod_matrix.h"
 #include "memory/memory_allocator_interface.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
+#include "model/edits/cable_model.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
+#include "model/edits/edit_cable.h"
 #include "model/edits/paste_param_automation.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
@@ -34,18 +37,22 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/params/param_behaviour.h"
+#include "modulation/patch/patch_cable.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "processing/players/playing_value.h"
 #include "project/interpolation.h"
 #include "project/param_automation.h"
 #include "serialization/value.h"
+#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 
 #include <cmath>
@@ -64,29 +71,6 @@ using project::Interpolation;
 using project::OwnerId;
 using project::ParamAddress;
 
-/// The lane an edit of @p address writes, by its address exactly; a cable its sound does not hold yet is made first,
-/// at zero depth. Its add is recorded into the step @p joins, opened here, which the edit's writes join too, so one
-/// undo takes back the cable and the writes together; with none (a selection making its cable, as legacy's does) it
-/// goes into the parameter-change step recordCableEdit opens. None where the song holds no such param.
-std::optional<bridge::LaneTarget> lane_for_edit(const ParamAddress& address,
-                                                std::optional<ActionType> joins = ActionType::NOTE_EDIT) {
-	if (currentSong == nullptr) {
-		return std::nullopt;
-	}
-	if (std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*currentSong, address);
-	    lane && lane->auto_param != nullptr) {
-		return lane;
-	}
-	if (address.space != project::ParamSpace::ENGINE || !instruments::classic::is_cable_depth(address.id)) {
-		return std::nullopt;
-	}
-	if (joins) {
-		(void)actionLogger.getNewAction(*joins, ActionAddition::ALLOWED);
-	}
-	std::optional<bridge::LaneTarget> lane = bridge::lane_exact_making_cable(*currentSong, address);
-	return lane && lane->auto_param != nullptr ? lane : std::nullopt;
-}
-
 /// The lane @p address names as it stands, nothing made; none where the song holds no such param.
 std::optional<bridge::LaneTarget> lane_as_is(const ParamAddress& address) {
 	if (currentSong == nullptr) {
@@ -94,6 +78,80 @@ std::optional<bridge::LaneTarget> lane_as_is(const ParamAddress& address) {
 	}
 	std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*currentSong, address);
 	return lane && lane->auto_param != nullptr ? lane : std::nullopt;
+}
+
+/// The cable whose depth a cable depth address names, on the sound the address is in.
+struct CableToMake {
+	ParamAddress owner;
+	PatchSource source;
+	deluge::synth::CableTarget target;
+	bool added; ///< the sound's cable list lacks it: making it adds it
+};
+
+/// The cable @p address's depth needs before an edit can write it; none where @p address names no cable depth, its
+/// owner is no sound, or the sound's cables are full.
+std::optional<CableToMake> cable_to_make(const ParamAddress& address) {
+	if (address.space != project::ParamSpace::ENGINE || !instruments::classic::is_cable_depth(address.id)) {
+		return std::nullopt;
+	}
+	CableToMake out{.owner = {.owner = address.owner, .clip_id = address.clip_id}};
+	PatchCableSet::dissectParamId(bridge::cableWordOf(address.id), &out.target, &out.source);
+	const std::optional<edits::cables::Store> store = edits::cables::store_at(*currentSong, out.owner);
+	if (!store) {
+		return std::nullopt;
+	}
+	const instruments::classic::CableRecords cables = edits::cables::records_of(store->cables);
+	out.added = instruments::classic::needs_cable(cables, out.source, out.target);
+	const deluge::synth::CableRecord cable{
+	    out.source, out.target, static_cast<deluge::synth::CablePolarity>(PatchCable::getDefaultPolarity(out.source))};
+	if (out.added && !instruments::classic::begin_add(cables, cable)) {
+		return std::nullopt;
+	}
+	return out;
+}
+
+/// The step an edit's writes record into, which the cable it makes joins first.
+struct EditStep {
+	ActionType type;
+	ActionAddition addition;
+};
+
+/// The lane an edit of @p address writes, and whether a step was opened for it.
+struct EditLane {
+	bridge::LaneTarget lane;
+	bool step_opened;
+};
+
+/// The lane an edit of @p address writes, by its address exactly; none where the song holds no such param. A cable
+/// its sound does not hold yet is made first, at zero depth, inside the step the edit's writes record into, so one
+/// undo takes back the cable and the writes together: @p step opens or joins it, or, with none, the add goes where a
+/// value change goes (the open step, else a parameter change), as the edit's scalar write then does. Nothing is made,
+/// and no step opens, where the cable cannot be made, so the redo history stays.
+std::optional<EditLane> lane_for_edit(const ParamAddress& address, std::optional<EditStep> step) {
+	if (std::optional<bridge::LaneTarget> lane = lane_as_is(address)) {
+		return EditLane{.lane = *lane, .step_opened = false};
+	}
+	const std::optional<CableToMake> cable = currentSong != nullptr ? cable_to_make(address) : std::nullopt;
+	if (!cable) {
+		return std::nullopt;
+	}
+	const bool opened = cable->added && step && actionLogger.getNewAction(step->type, step->addition) != nullptr;
+	const std::optional<bridge::LaneTarget> lane =
+	    edits::cableDepthLaneForEdit(*currentSong, cable->owner, cable->source, cable->target);
+	if (!lane || lane->auto_param == nullptr) {
+		return std::nullopt;
+	}
+	return EditLane{.lane = *lane, .step_opened = opened};
+}
+
+/// The lane a write of the knobs or the pads lands in, made as lane_for_edit() makes it: in the note-edit step a
+/// region's writes join, or for a @p scalar write (no region) where its value change goes.
+std::optional<bridge::LaneTarget> lane_to_write(const ParamAddress& address, bool scalar = false) {
+	const std::optional<EditLane> found = lane_for_edit(
+	    address, scalar
+	                 ? std::nullopt
+	                 : std::optional<EditStep>{{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED}});
+	return found ? std::optional{found->lane} : std::nullopt;
 }
 
 /// @p address's owner's instrument marked edited, as a gold knob marks it (the song's own lanes mark nothing).
@@ -188,7 +246,7 @@ public:
 	void write_region(const ParamAddress& address, bind::LaneRegion region, int32_t knob,
 	                  Interpolation interpolation) override {
 		const ParamAddress at = lane_address(address);
-		const std::optional<bridge::LaneTarget> lane = lane_for_edit(at);
+		const std::optional<bridge::LaneTarget> lane = lane_to_write(at);
 		if (!lane) {
 			return;
 		}
@@ -200,7 +258,7 @@ public:
 	void fill_linear(const ParamAddress& address, bind::LanePoint from, bind::LanePoint to, bind::LaneWindow window,
 	                 Interpolation interpolation) override {
 		const ParamAddress at = lane_address(address);
-		const std::optional<bridge::LaneTarget> lane = lane_for_edit(at);
+		const std::optional<bridge::LaneTarget> lane = lane_to_write(at);
 		if (!lane) {
 			return;
 		}
@@ -246,17 +304,30 @@ public:
 
 	void write_at_knobs(const ParamAddress& address, int32_t knob) override {
 		const ParamAddress at = lane_address(address);
-		const std::optional<bridge::LaneTarget> lane = lane_for_edit(at);
-		if (!lane || knobs_elsewhere(at)) {
+		if (knobs_elsewhere(at)) {
+			return;
+		}
+		const bind::LaneRegion region{.pos = static_cast<int32_t>(view.modPos()),
+		                              .length = static_cast<int32_t>(view.modLength())};
+		const std::optional<bridge::LaneTarget> lane = lane_to_write(at, region.length == 0);
+		if (!lane) {
 			return;
 		}
 		const LaneWriter writer{at, *lane};
-		writer.write({.pos = static_cast<int32_t>(view.modPos()), .length = static_cast<int32_t>(view.modLength())},
-		             writer.value_of_knob(knob), Interpolation::step());
+		writer.write(region, writer.value_of_knob(knob), Interpolation::step());
 		mark_edited(at);
 	}
 
-	void make_lane(const ParamAddress& address) override { (void)lane_for_edit(lane_address(address), std::nullopt); }
+	void make_lane(const ParamAddress& address) override {
+		const ParamAddress at = lane_address(address);
+		if (currentSong == nullptr || lane_as_is(at)) {
+			return;
+		}
+		// No step opened: the add is recorded as cableDepthLaneForEdit records it, a parameter change
+		if (const std::optional<CableToMake> cable = cable_to_make(at)) {
+			(void)edits::cableDepthLaneForEdit(*currentSong, cable->owner, cable->source, cable->target);
+		}
+	}
 
 	void end_hold() override {
 		view.setModRegion();
@@ -346,14 +417,22 @@ public:
 			return false;
 		}
 		const ParamAddress at = lane_address(address);
-		// The paste opens its own step, so a cable it makes is a step of its own
-		if (!lane_for_edit(at, std::nullopt)) {
+		const std::optional<EditLane> lane =
+		    lane_for_edit(at, EditStep{.type = ActionType::AUTOMATION_PASTE, .addition = ActionAddition::NOT_ALLOWED});
+		if (!lane) {
 			popup(l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION);
 			return false;
 		}
 		const float scale = static_cast<float>(end - start) / static_cast<float>(copied_.width);
 		edits::Context ctx{*currentSong, currentSong->project};
-		edits::PasteParamAutomation edit{at, start, end, scale, &copied_, edits::SetParamValue::Resolve::EXACT};
+		// The paste joins the step its cable was made in
+		edits::PasteParamAutomation edit{at,
+		                                 start,
+		                                 end,
+		                                 scale,
+		                                 &copied_,
+		                                 edits::SetParamValue::Resolve::EXACT,
+		                                 lane->step_opened ? ActionAddition::ALLOWED : ActionAddition::NOT_ALLOWED};
 		(void)edits::apply(ctx, edit);
 		popup(l10n::String::STRING_FOR_AUTOMATION_PASTED);
 		if (playbackHandler.isEitherClockActive()) {

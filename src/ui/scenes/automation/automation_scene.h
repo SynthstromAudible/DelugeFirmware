@@ -251,7 +251,8 @@ private:
 	///        with nothing held, its position shown.
 	shell::Result timeline_horizontal(int8_t offset, const shell::UiContext& ctx);
 	/// @brief A range's line written again: between the pads' rows, or between the lane's values at its ends.
-	void fill_range(const project::ParamAddress& address, const bind::LaneFacts& lane, const Range& range,
+	/// @return Whether the line was handed to the edits: false where the lane has no length or the range ends past it.
+	bool fill_range(const project::ParamAddress& address, const bind::LaneFacts& lane, const Range& range,
 	                bool from_lane);
 	/// @brief The rings on the range's two ends, and the knobs on its end at column @p x (its first end's first node,
 	///        else its second's last) while the song is stopped or pad selection is on, as the range's screen shows

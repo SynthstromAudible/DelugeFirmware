@@ -23,7 +23,7 @@ Error PasteParamAutomation::apply(Context& ctx) {
 	const bool isPatchCable = bridge::isCableCollection(lane->collection);
 	const int32_t loopLength = automation::loop_length_of(*lane);
 	// Open the Action, pre-snapshot the before-state (copy, not steal), then delegate to automation::paste.
-	Action* action = actionLogger.getNewAction(ActionType::AUTOMATION_PASTE);
+	Action* action = actionLogger.getNewAction(ActionType::AUTOMATION_PASTE, addition_);
 	if (action != nullptr) {
 		action->recordParamChangeIfNotAlreadySnapshotted(*lane, /*stealData=*/false);
 	}

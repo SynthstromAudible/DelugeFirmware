@@ -28,6 +28,7 @@
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -369,7 +370,40 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		automation_host_on(nullptr);
 	});
 
-	it("refreshes the editor for a write to the cable it shows after the menu adds another cable", _ {
+	it("clears a selected cable gone from the model's list before the player follows, as the view comes back", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		automation_host_on(&automation_scene_root());
+		Clip* const clip = getCurrentClip();
+		PatchCableSet* const set = clip->getCurrentParamManager()->getPatchCableSetAllowJibberish();
+		expect(set).not_().to_be_null();
+		if (set == nullptr || set->numPatchCables == 0) {
+			automation_host_on(nullptr);
+			return;
+		}
+		const PatchCable cable = set->patchCables[0];
+		const std::optional<deluge::project::PluginParam> depth = deluge::bridge::pluginParamOf(
+		    deluge::modulation::params::Kind::PatchCable, PatchCableSet::getParamId(cable.destination, cable.from));
+		const std::optional<size_t> index = deluge::edits::cables::index_in(set->cableList(), cable.from, cable.destination);
+		expect(depth.has_value()).to_be_truthy();
+		expect(index.has_value()).to_be_truthy();
+		if (!depth || !index) {
+			automation_host_on(nullptr);
+			return;
+		}
+		clip->selectedParam = *depth;
+		const deluge::project::ParamAddress owner{
+		    .owner = deluge::project::OwnerId::instrument(clip->output->id().value_or(0)), .clip_id = clip->id()};
+		expect(deluge::edits::cables::remove(*currentSong, owner, *index).has_value()).to_be_true();
+		// The player has not followed: its compiled cables still hold the one the model's list dropped
+		expect(set->getPatchCableIndex(cable.from, cable.destination)).not_().to_equal(uint8_t{255});
+		automation_scene_root().focusRegained();
+		expect(selection()).to_equal(std::string{"none"});
+		deluge::modulation::publishDirtyLanes(true);
+		automation_host_on(nullptr);
+	});
+
+	it("refreshes the editor for a write to the cable it shows after a cable ahead of it in edit order is removed", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
 		automation_host_on(&automation_scene_root());

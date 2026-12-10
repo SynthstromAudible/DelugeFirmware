@@ -317,13 +317,17 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 	bind::AutomationEdits* edits = ports_->automation_edits;
 	const project::ParamAddress address = editor->address;
 	std::optional<bind::LaneFacts> lane = f->lane(address, window());
-	if (lane && !lane->held && edits != nullptr) {
-		// Any pad of the editor makes the shortcut's cable, the release of the press that selected it included.
-		edits->make_lane(address);
-		lane = f->lane(address, window());
-	}
+	// Any pad of the editor makes the shortcut's cable, the release of the press that selected it included: a pad
+	// that writes makes it in its write's own step, any other here
+	const auto make_cable = [&] {
+		if (lane && !lane->held && edits != nullptr) {
+			edits->make_lane(address);
+			lane = f->lane(address, window());
+		}
+	};
 
 	if (event.velocity == 0) {
+		make_cable();
 		if (const std::optional<services::PressSlot> slot = slot_of(*session, x, y)) {
 			(void)session->release(*slot);
 			if (session->count() == 0) {
@@ -358,6 +362,7 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 	// A press: none while the zoom is held, nor on a triplets column that holds no time. An owner with no such lane
 	// (a kit's MIDI or gate drum) still holds the press, writing nothing.
 	if (x_holding_ || !timeline_.square_defined(x)) {
+		make_cable();
 		return handled();
 	}
 	const int32_t length = lane ? lane->effective_length : 0;
@@ -372,8 +377,8 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 			const Column b{.x = x, .y = y};
 			const Range range = first->x < x ? Range{.first = a, .second = b} : Range{.first = b, .second = a};
 			editor->selection = range;
-			if (!pad_selection_mode_ && lane) {
-				fill_range(address, *lane, range, false);
+			if (pad_selection_mode_ || !lane || !fill_range(address, *lane, range, false)) {
+				make_cable();
 			}
 			// The knobs on the end just pressed, as the range's screen points them.
 			if (const std::optional<bind::LaneFacts> now = f->lane(address, window())) {
@@ -387,12 +392,14 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 		}
 	}
 	if (!session->press(press)) {
+		make_cable();
 		return handled();
 	}
 	if (Range* range = std::get_if<Range>(&editor->selection)) {
 		range->from_hold = false;
 	}
 	if (pad_selection_mode_) {
+		make_cable();
 		// The column selected: the knobs on its value, a range's ends on their own nodes.
 		const Range* range = std::get_if<Range>(&editor->selection);
 		int32_t pos = column_middle(x, length);
@@ -420,10 +427,13 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 			show_knobs(address, knob, false);
 		}
 	}
+	else {
+		make_cable();
+	}
 	return repainted();
 }
 
-void AutomationScene::fill_range(const project::ParamAddress& address, const bind::LaneFacts& lane, const Range& range,
+bool AutomationScene::fill_range(const project::ParamAddress& address, const bind::LaneFacts& lane, const Range& range,
                                  bool from_lane) {
 	bind::AutomationEdits* edits = ports_ != nullptr ? ports_->automation_edits : nullptr;
 	const bind::AutomationFacts* f = facts();
@@ -431,7 +441,7 @@ void AutomationScene::fill_range(const project::ParamAddress& address, const bin
 	const int32_t first_pos = timeline_.pos_from_square(range.first.x);
 	const int32_t second_pos = timeline_.pos_from_square(range.second.x);
 	if (edits == nullptr || f == nullptr || length <= 0 || second_pos > length) {
-		return;
+		return false;
 	}
 	int32_t from = 0;
 	int32_t to = 0;
@@ -445,6 +455,7 @@ void AutomationScene::fill_range(const project::ParamAddress& address, const bin
 	}
 	edits->fill_linear(address, {.pos = first_pos, .knob = from}, {.pos = second_pos, .knob = to}, window(),
 	                   Interpolation::from_toggle(interpolation_));
+	return true;
 }
 
 // ---- the gold knobs ----
@@ -503,7 +514,7 @@ Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const Ui
 	if (range != nullptr) {
 		// The line between the range's ends again, from their new values.
 		if (const std::optional<bind::LaneFacts> now = f->lane(address, window())) {
-			fill_range(address, *now, *range, true);
+			(void)fill_range(address, *now, *range, true);
 			point_knobs_at_range(address, *now, *range, x);
 		}
 	}

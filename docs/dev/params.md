@@ -503,6 +503,13 @@ and `bridge::cable_lane_at`'s polarity). Until a2c3c, the automation view's lane
 its stack, a thin forward to `edits::cables::ensure`. An undo or redo follows at once (`modulation::followCablesNow`):
 the consequences reverted after a cable's resolve their lanes through the set.
 
+The automation scene's lane edits (the host's `AutomationEdits`) reach a missing cable through
+`edits::cableDepthLaneForEdit`. A write (a pad's region, a two-pad line, the knobs' region, a paste) opens its own undo
+step first, so `recordCableEdit` records the add into it and one undo takes back the cable and the write; a selection
+opens none, so the add is a parameter change. Where the mod matrix would refuse the add (the sound's cables full) or
+the address names no sound, nothing is made and no step opens, so the redo history stays. `main` makes the cable with
+no undo record at all.
+
 The `interaction-cable-set-writes` layer rule counts, per file, a read of a set's compiled order (`->records()`) or a
 write to its topology (`appendCable`, `appendDefaultCable`, `setPolarity`, `deletePatchCable`, `replaceRecords`) on
 the interaction tier and in `sound.cpp`; its count only falls. Its exceptions are default patching (`sound.cpp`), the

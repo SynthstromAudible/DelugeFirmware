@@ -1,5 +1,6 @@
 #pragma once
 
+#include "model/action/action_logger.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_param_value.h"
 #include "project/param_address.h"
@@ -11,7 +12,8 @@ namespace deluge::edits {
 
 /// @brief Paste clipboard automation into a param region.
 ///
-/// apply() opens the AUTOMATION_PASTE Action, pre-snapshots the before-state, then delegates to automation::paste.
+/// apply() opens (or, as its addition allows, joins) the AUTOMATION_PASTE Action, pre-snapshots the before-state, then
+/// delegates to automation::paste.
 class PasteParamAutomation final : public Edit {
 public:
 	/// @brief The param at @p address, which apply() finds in the song itself as @p resolve says; a knob's paste
@@ -23,10 +25,13 @@ public:
 	/// @param scaleFactor Horizontal scale applied to the pasted automation.
 	/// @param copied      The clipboard automation (borrowed).
 	/// @param resolve     How apply() finds the param.
+	/// @param addition    Whether the paste joins an open paste step: the one its caller opened for a cable it made
+	///                    for the paste, so one undo takes back both.
 	PasteParamAutomation(project::ParamAddress address, int32_t startPos, int32_t endPos, float scaleFactor,
-	                     CopiedParamAutomation* copied, SetParamValue::Resolve resolve = SetParamValue::Resolve::WRITE)
+	                     CopiedParamAutomation* copied, SetParamValue::Resolve resolve = SetParamValue::Resolve::WRITE,
+	                     ActionAddition addition = ActionAddition::NOT_ALLOWED)
 	    : address_(address), startPos_(startPos), endPos_(endPos), scaleFactor_(scaleFactor), copied_(copied),
-	      resolve_(resolve) {}
+	      resolve_(resolve), addition_(addition) {}
 
 	/// @copydoc Edit::apply
 	Error apply(Context& ctx) override;
@@ -38,6 +43,7 @@ private:
 	float scaleFactor_;
 	CopiedParamAutomation* copied_; ///< Clipboard borrow.
 	SetParamValue::Resolve resolve_;
+	ActionAddition addition_;
 };
 
 } // namespace deluge::edits

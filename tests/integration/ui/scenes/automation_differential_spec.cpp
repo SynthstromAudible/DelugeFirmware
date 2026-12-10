@@ -25,6 +25,7 @@
 #include "model/clip/clip_writes.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
+#include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
 #include "model/edits/param_address_for.h"
@@ -33,6 +34,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param_targets.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
@@ -44,6 +46,7 @@
 #include "project/param_node.h"
 #include "project/song.h"
 #include "storage/storage_manager.h"
+#include "synth/modulation/cable.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/velocity.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
@@ -225,6 +228,100 @@ void send_learned_cc(uint8_t value) {
 	deluge::midi::refreshMappingIndex();
 	bool thru = false;
 	playbackHandler.midiCCReceived(MIDIDeviceManager::dinMIDIPorts, kLearnedChannel, kLearnedCc, value, &thru);
+}
+
+/// @brief The shortcut cable's depth on the current clip's sound.
+project::ParamAddress shortcut_cable() {
+	const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+	return project::ParamAddress::of(owner.owner, *deluge::modulation::params::kSoundParamShortcuts[kCableX][kCableY],
+	                                 owner.clip_id);
+}
+
+/// @brief The sound @p cable's depth belongs to.
+project::ParamAddress owner_of(const project::ParamAddress& cable) {
+	return {.owner = cable.owner, .clip_id = cable.clip_id};
+}
+
+/// @brief Whether the sound holds @p cable: its lane found with nothing made.
+bool cable_held(const project::ParamAddress& cable) {
+	const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact_found(*currentSong, cable);
+	return lane && lane->auto_param != nullptr;
+}
+
+/// @brief @p cable taken out of its sound, as the menu's delete takes it, with no step of its own, the player
+///        following.
+void delete_cable(const project::ParamAddress& cable) {
+	const std::optional<size_t> index =
+	    deluge::edits::cables::index_of_depth(deluge::edits::cables::list_at(*currentSong, owner_of(cable)), cable.id);
+	if (index) {
+		(void)deluge::edits::cables::remove(*currentSong, owner_of(cable), *index);
+	}
+	deluge::modulation::publishDirtyLanes(true);
+}
+
+/// @brief The sound @p cable's depth belongs to filled with other cables until the mod matrix takes no more.
+void fill_cables(const project::ParamAddress& cable) {
+	const project::ParamAddress owner = owner_of(cable);
+	for (uint8_t source = std::to_underlying(PatchSource::Envelope0);
+	     source <= std::to_underlying(PatchSource::Random)
+	     && std::ssize(deluge::edits::cables::list_at(*currentSong, owner)) < kMaxNumPatchCables;
+	     ++source) {
+		for (uint8_t param = 0;
+		     param < 8 && std::ssize(deluge::edits::cables::list_at(*currentSong, owner)) < kMaxNumPatchCables;
+		     ++param) {
+			(void)deluge::edits::cables::add(*currentSong, owner,
+			                                 {static_cast<PatchSource>(source),
+			                                  deluge::synth::CableTarget::param(param),
+			                                  deluge::synth::CablePolarity::Bipolar});
+		}
+	}
+	deluge::modulation::publishDirtyLanes(true);
+}
+
+/// @brief A write onto the shortcut cable its sound no longer holds: whether the write made the cable, the undo steps
+///        it took, and whether one undo took the cable back out.
+struct CableWrite {
+	bool held_before = true;
+	bool held_written = false;
+	int32_t steps = 0;
+	bool held_undone = true;
+	[[nodiscard]] std::string text() const {
+		return std::format("held_before={} held_written={} steps={} held_undone={}", held_before, held_written, steps,
+		                   held_undone);
+	}
+};
+
+/// @brief The shortcut cable selected (the selection makes it) and @p setup fed, the cable then deleted under the
+///        editor, @p write fed and BACK tapped once, into @p run.
+template <typename Run>
+CableWrite write_onto_deleted_cable(Run& run, const Steps& setup, const Steps& write) {
+	run.feed(Steps{}.pad(kCableX, kCableY).then(setup));
+	const project::ParamAddress cable = shortcut_cable();
+	delete_cable(cable);
+	// The selection's step closed, as the menu's own step for the delete would close it
+	if (Action* const open = actionLogger.firstAction[BEFORE]) {
+		open->openForAdditions = false;
+	}
+	run.feed(Steps{}.idle(10));
+	CableWrite out{.held_before = cable_held(cable)};
+	const int32_t before = ne::undo_steps();
+	run.feed(write);
+	out.held_written = cable_held(cable);
+	out.steps = ne::undo_steps() - before;
+	run.feed(Steps{}.tap(ButtonId::Back));
+	out.held_undone = cable_held(cable);
+	return out;
+}
+
+/// @brief The scene's and legacy's runs of write_onto_deleted_cable(): the scene takes the cable and the write back
+///        with one undo; legacy, next's view, does as @p legacy says.
+template <typename Self>
+void expect_one_step_for_cable_and_write(Self& self, const Steps& setup, const Steps& write, std::string_view legacy) {
+	SceneRun scene{K::SYNTH};
+	const CableWrite ours = write_onto_deleted_cable(scene, setup, write);
+	expect(ours.text()).to_equal(std::string{"held_before=false held_written=true steps=1 held_undone=false"});
+	LegacyRun theirs{K::SYNTH};
+	expect(write_onto_deleted_cable(theirs, setup, write).text()).to_equal(std::string{legacy});
 }
 
 } // namespace
@@ -709,6 +806,44 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		run.settle(10);
 		note_digest("single pad: the same region written once", run.last.model);
 		expect(nodes_text(once)).to_equal(nodes_text(written));
+	});
+
+	it("makes a cable its sound no longer holds with a pad's write, one undo taking back both", _ {
+		// The legacy view makes the cable in a step of its own, which the undo of the write leaves (the Q-row on a
+		// write's missing cable)
+		expect_one_step_for_cable_and_write(self, Steps{}, Steps{}.pad(4, 5),
+		                                    "held_before=false held_written=true steps=2 held_undone=true");
+	});
+
+	it("makes a cable its sound no longer holds with a knob's write with no pad held, one undo taking back both", _ {
+		// The legacy view's knob makes the cable in its value change's step, as ours does
+		expect_one_step_for_cable_and_write(self, Steps{}, Steps{}.turn(EncoderRole::GoldUpper, 3),
+		                                    "held_before=false held_written=true steps=1 held_undone=false");
+	});
+
+	it("makes a cable its sound no longer holds with a paste, one undo taking back both", _ {
+		// The legacy view makes the cable in a step of its own, which the undo of the paste leaves (the Q-row on a
+		// write's missing cable)
+		expect_one_step_for_cable_and_write(
+		    self, Steps{}.pad(4, 5).chord(ButtonId::Learn, ButtonId::XEnc),
+		    Steps{}.hold(ButtonId::Learn).chord(ButtonId::Shift, ButtonId::XEnc).release(ButtonId::Learn),
+		    "held_before=false held_written=true steps=2 held_undone=true");
+	});
+
+	it("opens no step and keeps the redo for a write whose cable the full mod matrix refuses", _ {
+		SceneRun run{K::SYNTH};
+		const project::ParamAddress cable = shortcut_cable();
+		fill_cables(cable);
+		expect(std::ssize(deluge::edits::cables::list_at(*currentSong, owner_of(cable)))).to_equal(kMaxNumPatchCables);
+		run.feed(editor(K::SYNTH).pad(4, 3).tap(ButtonId::Back).then(to_overview()).pad(kCableX, kCableY));
+		const int32_t undo = ne::undo_steps();
+		const int32_t redo = am::detail::redo_steps();
+		expect(redo).to_be_greater_than(0);
+		expect(cable_held(cable)).to_be_false();
+		run.feed(Steps{}.pad(4, 5).turn(EncoderRole::GoldUpper, 3));
+		expect(cable_held(cable)).to_be_false();
+		expect(ne::undo_steps()).to_equal(undo);
+		expect(am::detail::redo_steps()).to_equal(redo);
 	});
 
 	// The arrangement context's sidebar reads the arrangement's rows as they stand at each frame and press, the context

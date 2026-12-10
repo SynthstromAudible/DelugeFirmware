@@ -97,14 +97,6 @@ struct OwnerLane {
 /// @return The lane, or none where @p song holds no such owner or param.
 [[nodiscard]] std::optional<LaneTarget> lane_exact(::Song& song, const project::ParamAddress& address);
 
-/// @brief The lane naming exactly what @p address names, as lane_exact finds it, a cable the sound does not hold yet
-/// made too: added to the model's cable list (edits::cables::ensure) with its source's default polarity, the add
-/// recorded into the open Action. Use it at once.
-/// @param song    The song holding the owner.
-/// @param address The param's address.
-/// @return The lane, or none where @p song holds no such owner or the param cannot be made.
-[[nodiscard]] std::optional<LaneTarget> lane_exact_making_cable(::Song& song, const project::ParamAddress& address);
-
 /// @brief The lane naming exactly what @p address names, as lane_exact finds it, with nothing made: a lane the owner
 /// does not hold yet is not found. Use it at once.
 [[nodiscard]] std::optional<LaneTarget> lane_exact_found(::Song& song, const project::ParamAddress& address);

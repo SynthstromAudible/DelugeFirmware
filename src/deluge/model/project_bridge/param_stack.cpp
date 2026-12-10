@@ -465,10 +465,6 @@ std::optional<LaneTarget> lane_exact(::Song& song, const project::ParamAddress& 
 	return paramInHolding(ownerOrBackedHolding(song, address), address, true, false);
 }
 
-std::optional<LaneTarget> lane_exact_making_cable(::Song& song, const project::ParamAddress& address) {
-	return paramInHolding(ownerOrBackedHolding(song, address), address, true, true);
-}
-
 std::optional<LaneTarget> lane_exact_found(::Song& song, const project::ParamAddress& address) {
 	return paramInHolding(ownerOrBackedHolding(song, address), address, false, false);
 }
