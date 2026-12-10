@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""deluge_run.py -- flash, run, and capture RTT from the Deluge in one shot.
+"""deluge_run.py -- load, run, and capture RTT from the Deluge in one shot.
 
-Wraps `probe-rs run` for non-interactive callers (CI, scripts, LLM agents).
-`probe-rs run` already flashes, resets, and streams RTT, but it streams until
-Ctrl-C and never exits on its own -- which makes it unusable from a single
-tool call. This adds the missing pieces:
+The load goes through the app-loader's menu (tools/probe_load.py): the probe asks
+the next boot to hold, resets the board, waits for the loader, writes the ELF's
+segments and requests the launch. RTT then streams from `probe-rs attach`.
+That streams until Ctrl-C and never exits on its own -- which makes it unusable
+from a single tool call. This wraps it for non-interactive callers (CI, scripts,
+LLM agents) and adds the missing pieces:
 
   * a wall-clock timeout, so the call always terminates
   * --until / --fail-on regexes, so it stops as soon as the outcome is known
@@ -19,20 +21,22 @@ mirror at 0x60000000 if scanning finds nothing. Both ranges are scanned.
 Examples:
     tools/deluge_run.py build/Debug/deluge.elf --until 'boot ok' --timeout 30
     tools/deluge_run.py firmware.elf --fail-on 'panicked at' --json
-    tools/deluge_run.py firmware.elf --no-flash --timeout 10   # attach only
+    tools/deluge_run.py firmware.elf --no-load --timeout 10   # attach only
 
 Exit codes:
     0  --until matched, or the run completed within the timeout with no
        --until given (a plain capture)
     1  --fail-on matched
     2  timed out before any --until matched
-    3  probe/flash/attach error (probe-rs failed before or during the run)
-    4  usage error (bad arguments, missing file)
+    3  probe/load/attach error (the load was refused or failed, or probe-rs failed
+       before or during the run)
+    4  usage error (bad arguments, missing file, an ELF the loader cannot take)
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -40,11 +44,18 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from queue import Empty, Queue
-from typing import Pattern
+from re import Pattern
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import probe_load
+from deluge_trace.elf import Elf
 
 DEFAULT_CHIP = "R7S721020"
 DEFAULT_TIMEOUT = 30.0
@@ -190,10 +201,8 @@ def pump(stream, tag: str, q: Queue) -> None:
         pass  # stream closed underneath us during teardown
     finally:
         q.put((tag, None))  # EOF sentinel
-        try:
+        with contextlib.suppress(OSError, ValueError):
             stream.close()
-        except Exception:
-            pass
 
 
 def terminate(proc: subprocess.Popen) -> None:
@@ -221,30 +230,39 @@ def terminate(proc: subprocess.Popen) -> None:
             time.sleep(0.05)
 
 
-def build_command(args: argparse.Namespace) -> list[str]:
+def base_args(args: argparse.Namespace) -> list[str]:
+    """The program and the options every probe-rs sub-command takes: `[probe-rs, "--chip", chip, ...]`."""
     probe_rs = shutil.which(args.probe_rs) or args.probe_rs
-    cmd = [
-        probe_rs,
-        "run",
-        "--chip",
-        args.chip,
-        "--non-interactive",
-        "--disable-progressbars",
-    ]
+    cmd = [probe_rs, "--chip", args.chip]
     if args.protocol:
         cmd += ["--protocol", args.protocol]
     if args.speed:
         cmd += ["--speed", str(args.speed)]
     if args.probe:
         cmd += ["--probe", args.probe]
-    if args.connect_under_reset:
-        cmd.append("--connect-under-reset")
-    if args.verify:
-        cmd.append("--verify")
     if args.chip_description_path:
         cmd += ["--chip-description-path", args.chip_description_path]
+    return cmd
+
+
+_HEX_WORD = re.compile(r"(?<![\w:])(?:0x)?([0-9a-fA-F]{1,8})(?![\w:])")
+
+
+def words(read_stdout: str) -> list[int]:
+    """The values `probe-rs read` printed, with or without a 0x prefix; an `addr:` label is not a value."""
+    return [int(m[1], 16) for m in _HEX_WORD.finditer(read_stdout)]
+
+
+def held(read_stdout: str) -> bool:
+    return probe_load.HELD in words(read_stdout)
+
+
+def attach_command(args: argparse.Namespace) -> list[str]:
+    """`probe-rs attach` to the running image: RTT only, no flashing and no reset."""
+    base = base_args(args)
+    cmd = [base[0], "attach", *base[1:], "--non-interactive", "--disable-progressbars"]
     if args.scan_region:
-        cmd += ["--scan-region", args.scan_region]
+        cmd += ["--rtt-scan-region", args.scan_region]
     if args.no_catch:
         # This firmware runs in SVC mode with its own vector table; the default
         # reset/SVC vector catches halt it the moment it starts.
@@ -259,14 +277,86 @@ def build_command(args: argparse.Namespace) -> list[str]:
     return cmd
 
 
-def main() -> int:
+def _run(cmd: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, capture_output=True, text=True, check=False)
+
+
+def _read_word(run: Callable, base: list[str], addr: int) -> int:
+    got = words(run(probe_load._read_probe_rs(base, addr)).stdout)
+    return got[0] if got else 0
+
+
+def _failed(cmd: list[str]) -> str:
+    return f"{' '.join(cmd[:2])} failed"
+
+
+def preflight_load(run: Callable, base: list[str]) -> str | None:
+    """Check the trace pins before the hold-and-reset; the refusal's reason, or None when the loader can boot.
+
+    A set TRCMUX_SEL is cleared once and the reads repeated."""
+
+    def look(cleared: bool) -> tuple[probe_load.Preflight, int]:
+        jttrcsel = _read_word(run, base, probe_load.ICEREG_JTTRCSEL)
+        vector0 = _read_word(run, base, probe_load.XIP_BASE)
+        return probe_load.preflight(jttrcsel, vector0, cleared=cleared), jttrcsel
+
+    verdict, jttrcsel = look(False)
+    if verdict.action is probe_load.Action.CLEAR:
+        for cmd in probe_load.clear_trcmux_probe_rs(base, jttrcsel):
+            if run(cmd).returncode != 0:
+                return _failed(cmd)
+        verdict, _ = look(True)
+    return verdict.message if verdict.action is probe_load.Action.REFUSE else None
+
+
+def diagnose_never_held(run: Callable, base: list[str]) -> str:
+    """Say why the loader never held. probe-rs reads memory only, so the pc and cpsr are not known here: the
+    diagnosis's `core at` and mode fields read as zero and only its flash, trace-pin and mailbox facts count."""
+    jttrcsel, vectors, mailbox = (
+        words(run(cmd).stdout) for cmd in probe_load.diagnose_reads_probe_rs(base)
+    )
+    return probe_load.diagnose_hold_timeout(
+        0, 0, (jttrcsel or [0])[0], vectors, (mailbox or [0])[0]
+    )
+
+
+def load_through_loader(
+    args: argparse.Namespace, files: Path, run: Callable = _run
+) -> str | None:
+    """Preflight, hold the loader, write the image and request the launch; an error string, or None.
+
+    A PlanError (an ELF the loader cannot take) propagates."""
+    base = base_args(args)
+    p = probe_load.plan(Elf(args.elf))
+    refusal = preflight_load(run, base)
+    if refusal:
+        return refusal
+    before, after = probe_load.probe_rs_steps(p, files, base)
+    for cmd in before:
+        if run(cmd).returncode != 0:
+            return _failed(cmd)
+    time.sleep(probe_load.HOLD_WAIT_S)
+    poll = probe_load.poll_mailbox_probe_rs(base)
+    for _ in range(probe_load.HOLD_POLLS):
+        if held(run(poll).stdout):
+            break
+        time.sleep(probe_load.HOLD_POLL_S)
+    else:
+        return diagnose_never_held(run, base)
+    for cmd in after:
+        if run(cmd).returncode != 0:
+            return _failed(cmd)
+    return None
+
+
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="deluge_run.py",
-        description="Flash, run, and capture RTT from the Deluge via probe-rs.",
+        description="Load, run, and capture RTT from the Deluge via probe-rs.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__.split("Examples:")[1] if "Examples:" in __doc__ else None,
     )
-    ap.add_argument("elf", help="path to the ELF to flash and run")
+    ap.add_argument("elf", help="path to the ELF to load and run")
     ap.add_argument(
         "--until",
         action="append",
@@ -310,14 +400,6 @@ def main() -> int:
         "--speed", type=int, default=DEFAULT_SPEED, help="probe speed in kHz"
     )
     ap.add_argument("--probe", default=None, help="probe selector, VID:PID[:Serial]")
-    ap.add_argument(
-        "--connect-under-reset",
-        action="store_true",
-        help="assert nreset while attaching",
-    )
-    ap.add_argument(
-        "--verify", action="store_true", help="read back flashed data to verify"
-    )
     ap.add_argument("--probe-rs", default="probe-rs", help="probe-rs binary to invoke")
     ap.add_argument(
         "--chip-description-path",
@@ -370,7 +452,16 @@ def main() -> int:
         metavar="N",
         help="cap captured RTT lines to bound memory (default 10000)",
     )
-    args = ap.parse_args()
+    ap.add_argument(
+        "--no-load",
+        action="store_true",
+        help="skip the load and attach to what is already running",
+    )
+    return ap
+
+
+def main() -> int:
+    args = build_parser().parse_args()
 
     if not os.path.isfile(args.elf):
         print(f"deluge_run: no such ELF: {args.elf}", file=sys.stderr)
@@ -405,10 +496,26 @@ def main() -> int:
     else:
         res.rtt_address = args.scan_region
 
-    cmd = build_command(args)
+    cmd = attach_command(args)
 
     if not args.quiet:
         print(f"deluge_run: {' '.join(cmd)}", file=sys.stderr)
+
+    if not args.no_load:
+        files = Path(tempfile.mkdtemp(prefix="deluge-probe-load-"))
+        try:
+            error = load_through_loader(args, files)
+        except (probe_load.PlanError, ValueError) as exc:
+            res.exit, res.error = "usage", f"cannot load through the loader: {exc}"
+            emit(res, args)
+            return 4
+        finally:
+            shutil.rmtree(files, ignore_errors=True)
+        if error:
+            res.exit, res.error = "probe-error", error
+            emit(res, args)
+            return 3
+        res.flashed = True
 
     started = time.monotonic()
     try:

@@ -2673,9 +2673,9 @@ run = ["python3", "-m", "unittest", "test_deluge_jlink"]
 name = "probe-load"
 template = "unittest"
 path = "tools"
-gates = "a probe load holds the loader before it writes, stages SRAM through the mirror and launches last"
+gates = "a probe load holds the loader before it writes, stages SRAM through the mirror and launches last, and deluge_run drives it with probe-rs"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_probe_load"]
+run = ["python3", "-m", "unittest", "test_probe_load", "test_deluge_run"]
 
 [[harness]]
 name = "ui-parity"
