@@ -338,13 +338,13 @@ public:
 class HostNoteHolds final : public bind::NoteHolds {
 public:
 	void hold(const bind::HeldNotes& held) override {
-		(void)actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-		enterUIMode(UI_MODE_NOTES_PRESSED);
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithNoteRow* stack = row_stack(memory, held.notes.row);
 		if (stack == nullptr) {
 			return;
 		}
+		(void)actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
+		enterUIMode(UI_MODE_NOTES_PRESSED);
 		::NoteRow& row = *stack->getNoteRow();
 		auto* clip = static_cast<::InstrumentClip*>(stack->getTimelineCounter());
 		if (clip->output->type == OutputType::KIT) {
@@ -379,8 +379,10 @@ public:
 		if (clip == nullptr) {
 			return {};
 		}
+		// A press while the tempo encoder quantizes sounds nothing.
+		const bool silent = press.silent || isUIModeActive(UI_MODE_QUANTIZE);
 		const ClipAudition done =
-		    audition_clip_row(*clip, press.y, press.velocity, press.silent, !press.note_editor, !press.keep_row);
+		    audition_clip_row(*clip, press.y, press.velocity, silent, !press.note_editor, !press.keep_row);
 		if (!done.row_found) {
 			return {};
 		}

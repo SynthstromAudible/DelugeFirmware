@@ -75,6 +75,8 @@ struct NoteEditor {
 	std::optional<VelocityRamp> ramp;
 	/// The pad the hold's first press came down on: its row is the velocity a second press in its column meets.
 	std::optional<Column> held_pad;
+	/// The velocity the last press drew on the screen, there until a release or a velocity turn draws it again.
+	std::optional<uint8_t> shown;
 	bool operator==(const NoteEditor&) const = default;
 };
 using Editor = std::variant<Overview, ParamEditor, NoteEditor>;
@@ -204,15 +206,15 @@ private:
 	/// @brief A pad of an instrument clip's sidebar: a row's mute or audition, learned under LEARN, a kit row saved
 	///        under SAVE.
 	shell::Result clip_sidebar(const shell::UiEvent& event, const shell::UiContext& ctx);
-	/// @brief An audition pad pressed or released on pad row @p y.
-	shell::Result audition(uint8_t y, bool on, const shell::UiContext& ctx);
+	/// @brief An audition pad struck at @p velocity (255: the instrument's default) or released (0) on pad row @p y.
+	shell::Result audition(uint8_t y, uint8_t velocity, const shell::UiContext& ctx);
 	/// @brief The velocity shortcut with a row auditioned: the note editor over the selected row.
 	shell::Result enter_note_editor();
 	/// @brief A main pad in the note editor: a velocity set, a note added or deleted, a midpoint or a ramp.
 	shell::Result note_pad(const shell::UiEvent& event, const shell::UiContext& ctx);
 	void note_press(uint8_t x, uint8_t y, const shell::UiContext& ctx);
 	/// @brief A second press on the held note's row: the midpoint in the held pad's column, else a ramp from it.
-	void second_press(const services::NoteEditSession& s, NoteEditor& editor, const bind::VelocityRow& row, uint8_t x,
+	void second_press(services::NoteEditSession& s, NoteEditor& editor, const bind::VelocityRow& row, uint8_t x,
 	                  uint8_t y);
 	void note_release(uint8_t x, const shell::UiContext& ctx);
 	/// @brief The press held on column @p x of the selected row let go, its note deleted on a tap that changed

@@ -332,17 +332,6 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 		return idle() ? open_cc_rename() : handled();
 	}
 	if (!on) {
-		// A note pad held as SHIFT + CLIP went back to the overview: its release lets the press go.
-		if (services::NoteEditSession* s = edit_session(); s != nullptr && mode() == Mode::Overview) {
-			const auto presses = s->presses();
-			for (size_t i = 0; i < presses.size(); ++i) {
-				if (const std::optional<services::EditPress>& p = presses[i];
-				    p.has_value() && p->x == event.x && p->y == event.y) {
-					end_press(static_cast<services::PressSlot>(i), ctx);
-					break;
-				}
-			}
-		}
 		return handled();
 	}
 	// SHIFT + the interpolation or pad-selection shortcut toggles it.
@@ -492,7 +481,11 @@ Result AutomationScene::turn(const UiEvent& event, const UiContext& ctx) {
 		return mode() == Mode::Param ? editor_horizontal(event.delta, ctx) : Result::unhandled();
 	case EncoderRole::GoldLower:
 	case EncoderRole::GoldUpper:
-		// The gold knobs are the param editor's; the overview leaves them to the knobs.
+		// The gold knobs are the param editor's; the overview and the note editor leave them to the knobs. Their
+		// popup's removal draws the note editor's screen again, with the default velocity.
+		if (NoteEditor* editor = note_editor()) {
+			editor->shown.reset();
+		}
 		return mode() == Mode::Param ? editor_knob(event.encoder, event.delta, ctx) : Result::unhandled();
 	case EncoderRole::Vertical:
 		return vertical(event.delta, ctx);

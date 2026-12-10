@@ -73,8 +73,8 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 			right = "R: " + std::to_string(notes->ramp->right_velocity());
 		}
 		else {
-			// The instrument's default velocity, held presses included, as legacy's screen shows it.
-			left = std::to_string(velocity->default_velocity(*context_.clip));
+			// The velocity the last press drew while it is held, else the instrument's default velocity.
+			left = std::to_string(notes->shown.value_or(velocity->default_velocity(*context_.clip)));
 		}
 		views::oled::value_editor(
 		    frame, {.screen = views::oled::ValueEditor::Note{.param = text(l10n::String::STRING_FOR_VELOCITY),

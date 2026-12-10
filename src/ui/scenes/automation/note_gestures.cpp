@@ -128,10 +128,11 @@ Result AutomationScene::clip_sidebar(const UiEvent& event, const UiContext& ctx)
 		}
 		return handled();
 	}
-	return audition(event.y, on, ctx);
+	return audition(event.y, event.velocity, ctx);
 }
 
-Result AutomationScene::audition(uint8_t y, bool on, const UiContext& ctx) {
+Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& ctx) {
+	const bool on = velocity != 0;
 	services::NoteEditSession* s = edit_session();
 	if (!context_.clip || s == nullptr || ports_->note_holds == nullptr) {
 		return handled();
@@ -146,14 +147,22 @@ Result AutomationScene::audition(uint8_t y, bool on, const UiContext& ctx) {
 	}
 	const bind::AuditionResult result = ports_->note_holds->audition({.clip = *context_.clip,
 	                                                                  .y = y,
-	                                                                  .velocity = static_cast<uint8_t>(on ? 64 : 0),
+	                                                                  .velocity = velocity,
 	                                                                  .silent = ctx.shift,
 	                                                                  .note_editor = notes,
 	                                                                  .keep_row = notes && holding});
 	const bool affect_entire = context_.owner.source == ParamSource::KitAffectEntire;
+	if (NoteEditor* editor = note_editor(); notes && editor != nullptr && (result.row_changed || result.drum_changed)) {
+		// Another row or drum under the pad: the screen draws again, with the default velocity.
+		editor->shown.reset();
+	}
 	if (!notes && result.drum_changed && !affect_entire) {
 		// Another drum selected from the overview or the param editor: back to the overview over its row.
 		to_overview();
+	}
+	if (!on && ports_->clip_commands != nullptr) {
+		// The tempo encoder's quantize, if one runs, ends with the last audition let go.
+		ports_->clip_commands->stop_quantize(*context_.clip);
 	}
 	ports_->note_holds->show_audition();
 	refresh();
@@ -251,6 +260,7 @@ void AutomationScene::note_press(uint8_t x, uint8_t y, const UiContext& ctx) {
 		ports_->note_holds->hold(
 		    {.notes = placed->note, .first_note = placed->note.pos, .width = square.width, .y = selected->y});
 		editor->held_pad = Column{.x = x, .y = y};
+		editor->shown = velocity;
 		return;
 	}
 
@@ -271,7 +281,8 @@ void AutomationScene::note_press(uint8_t x, uint8_t y, const UiContext& ctx) {
 		editor->held_pad = Column{.x = x, .y = y};
 	}
 	if (velocity_in_row(square.highest, y)) {
-		// The pad on the square's own velocity: held, to delete on a tap.
+		// The pad on the square's own velocity: held, to delete on a tap. The screen shows the square's highest.
+		editor->shown = square.highest;
 		return;
 	}
 	// Otherwise the square takes the pad's velocity: a note outright, a blurred square's notes scaled so their
@@ -285,30 +296,36 @@ void AutomationScene::note_press(uint8_t x, uint8_t y, const UiContext& ctx) {
 		(void)ports_->velocity_edits->set(square.notes, velocity);
 		held.velocity = velocity;
 	}
+	editor->shown = velocity;
 }
 
-void AutomationScene::second_press(const services::NoteEditSession& s, NoteEditor& editor, const bind::VelocityRow& row,
+void AutomationScene::second_press(services::NoteEditSession& s, NoteEditor& editor, const bind::VelocityRow& row,
                                    uint8_t x, uint8_t y) {
 	const bind::VelocitySquare& square = row.squares[x];
-	const services::EditPress* held = nullptr;
-	for (const std::optional<services::EditPress>& p : s.presses()) {
-		if (p.has_value()) {
-			held = &*p;
+	std::optional<services::PressSlot> slot;
+	const auto presses = s.presses();
+	for (size_t i = 0; i < presses.size(); ++i) {
+		if (presses[i].has_value()) {
+			slot = static_cast<services::PressSlot>(i);
 			break;
 		}
 	}
-	if (held == nullptr) {
+	if (!slot) {
 		return;
 	}
-	const services::EditPress& first = *held;
+	services::EditPress& first = s.at(*slot);
 	if (first.x == x) {
 		const uint8_t mid = velocity_midpoint(y, editor.held_pad ? editor.held_pad->y : y);
+		// The held press now edits its note: its release keeps it, and sounds the new velocity.
+		first.delete_on_release = false;
 		if (square.kind == bind::SquareKind::Blurred) {
-			(void)ports_->velocity_edits->scale(square.notes, mid);
+			first.velocity = ports_->velocity_edits->scale(square.notes, mid).value_or(first.velocity);
 		}
 		else {
 			(void)ports_->velocity_edits->set(square.notes, mid);
+			first.velocity = mid;
 		}
+		editor.shown = mid;
 		return;
 	}
 	const VelocityRamp ramp{first.x, row.squares[first.x].highest, x, velocity_for_row(y)};
@@ -343,9 +360,13 @@ void AutomationScene::note_release(uint8_t x, const UiContext& ctx) {
 			break;
 		}
 	}
-	if (editor != nullptr && s->count() == 0) {
-		editor->ramp.reset();
-		editor->held_pad.reset();
+	if (editor != nullptr) {
+		// A release draws the screen again: the default velocity.
+		editor->shown.reset();
+		if (s->count() == 0) {
+			editor->ramp.reset();
+			editor->held_pad.reset();
+		}
 	}
 }
 
@@ -425,6 +446,10 @@ Result AutomationScene::note_horizontal(int8_t offset, const UiContext& ctx) {
 		if (!s->turns_blocked(services::TurnAxis::HORIZONTAL) && ports_->note_edits != nullptr) {
 			const auto targets = s->note_targets();
 			ports_->note_edits->change_notes(targets, {.param = project::NoteParam::VELOCITY, .offset = offset});
+			// The turn draws the screen again with the default velocity.
+			if (NoteEditor* editor = note_editor()) {
+				editor->shown.reset();
+			}
 		}
 		return repainted();
 	}
