@@ -376,6 +376,30 @@ class DiagnoseTests(unittest.TestCase):
         )
 
 
+class LaunchWatchDoneTests(unittest.TestCase):
+    H, P = probe_load.HELD, probe_load.LAUNCH_REQUEST
+
+    def test_held_ends_the_watch_at_once(self):
+        self.assertTrue(probe_load.launch_watch_done([self.P, self.H]))
+
+    def test_empty_reads_end_it_only_once_enough_have_settled(self):
+        n = probe_load.LAUNCH_EMPTY_POLLS
+        self.assertFalse(probe_load.launch_watch_done([0] * (n - 1)))
+        self.assertTrue(probe_load.launch_watch_done([0] * n))
+        self.assertFalse(probe_load.launch_watch_done([0] * n + [self.P]))
+
+    def test_a_word_that_stays_unconsumed_runs_the_whole_window(self):
+        self.assertFalse(
+            probe_load.launch_watch_done([self.P] * (probe_load.LAUNCH_POLLS - 1))
+        )
+        self.assertTrue(
+            probe_load.launch_watch_done([self.P] * probe_load.LAUNCH_POLLS)
+        )
+
+    def test_nothing_read_yet_is_not_done(self):
+        self.assertFalse(probe_load.launch_watch_done([]))
+
+
 class RefusalTests(unittest.TestCase):
     def test_the_loader_s_refusal_codes_are_named(self):
         self.assertEqual(sorted(probe_load.REFUSAL_CODES), [31, 32, 33, 34, 35, 36])

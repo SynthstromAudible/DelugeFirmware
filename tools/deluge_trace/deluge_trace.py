@@ -61,6 +61,8 @@ import symbols
 import trace_profile
 
 PROBE_SIDE = ("capture.py", "decode.py", "jlink.py", "coresight.py", "elf.py")
+# The probe side also needs tools/probe_load.py, which capture.py imports.
+PROBE_SIDE_SHARED = ("probe_load.py",)
 # DELUGE_JLINKSCRIPT when set (e.g. the pinned SDK's cargo checkout), else a local deluge-sdk clone.
 DEFAULT_SCRIPT = Path(
     os.environ.get("DELUGE_JLINKSCRIPT")
@@ -77,6 +79,11 @@ OBJCOPY_CANDIDATES = (
 # What comes back from the probe's side: everything but the snapshot's copies of the image's code.
 PULL_EXCLUDE = "mem_*.bin"
 EXIT_DECODE = 5
+
+
+def probe_side_files() -> list[Path]:
+    """The files copied to the probe's host: capture.py, what it imports, and the shared probe_load.py."""
+    return [HERE / f for f in PROBE_SIDE] + [HERE.parent / f for f in PROBE_SIDE_SHARED]
 
 
 def git_sha() -> str:
@@ -189,7 +196,7 @@ def run_remote(
         if ssh(f"mkdir -p {shlex.quote(remote)}/tool").returncode:
             print(f"deluge_trace: cannot reach {host}", file=sys.stderr)
             return 3, 3
-        files = [str(HERE / f) for f in PROBE_SIDE] + [str(args.script)]
+        files = [str(f) for f in probe_side_files()] + [str(args.script)]
         subprocess.run(["scp", "-q", *files, f"{host}:{remote}/tool/"], check=True)
         subprocess.run(
             ["scp", "-q", str(stripped), f"{host}:{remote}/deluge.elf"], check=True

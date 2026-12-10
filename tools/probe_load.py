@@ -35,9 +35,11 @@ try:
         LAR_KEY,
         TRCMUX_SEL,
     )
-except ImportError:
-    # Inside tools/deluge_trace/ the script deluge_trace.py shadows the package of that name; its modules are
-    # top-level there.
+except ModuleNotFoundError as exc:
+    # Inside tools/deluge_trace/ (and on the probe's Pi) there is no deluge_trace package: the script
+    # deluge_trace.py shadows it, or nothing of that name exists, and the modules are top-level.
+    if exc.name not in ("deluge_trace", "deluge_trace.coresight"):
+        raise
     from coresight import (
         ICEREG_JTTRCSEL,
         ICEREG_LOCKACCESS,
@@ -93,6 +95,18 @@ LAUNCH_WAIT_S = LAUNCH_POLL_S * LAUNCH_POLLS
 # image.
 LAUNCH_SETTLE_S = 0.2
 LAUNCH_EMPTY_POLLS = round(LAUNCH_SETTLE_S / LAUNCH_POLL_S) + 1
+
+
+def launch_watch_done(states: Sequence[int]) -> bool:
+    """Whether the launch watch, having read `states` (one state word per poll), can stop: the word reads HELD
+    (refused), has read empty on LAUNCH_EMPTY_POLLS polls running (taken), or LAUNCH_POLLS polls are used up. A word
+    that stays PLCH runs the whole window. The gdb watch in `launch_check_jlink` is this rule in gdb's script."""
+    if not states:
+        return False
+    if states[-1] == HELD or len(states) >= LAUNCH_POLLS:
+        return True
+    tail = states[-LAUNCH_EMPTY_POLLS:]
+    return len(tail) == LAUNCH_EMPTY_POLLS and not any(tail)
 
 
 class PlanError(ValueError):

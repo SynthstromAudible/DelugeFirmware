@@ -20,7 +20,10 @@ Runs on the machine the J-Trace is plugged into (its trace data needs the probe'
   6. clear TRCMUX_SEL and check the flash reads again, resume the core, so a bench image stays parked dark,
      and close.
 
-The trace starts at the first RTT line, not at the entry: the app has run since the hand-off.
+The trace starts at the first RTT line, not at the entry, because that line is the proof that the loader has
+handed off and no longer reads the SPI flash, which the trace pins take; the app has run since the hand-off. A
+run that ends before the trace started (its --until or --fail-on line was the first, or no line came) is not a
+capture: it exits 3 as `no-trace`.
 
 QSPI flash is never written: the image goes to RAM only.
 
@@ -32,7 +35,7 @@ jlink.log (the DLL's own log).
 no trace.
 
 Exit codes: 0 captured (or surveyed), 1 a --fail-on line matched, 2 timed out before --until, 3 probe
-or target error, 4 usage error.
+or target error or no trace started, 4 usage error.
 """
 
 from __future__ import annotations
@@ -128,17 +131,15 @@ def preflight(link: jlink.JLink) -> None:
 
 
 def watch_launch(link: jlink.JLink, sleep) -> None:
-    """Run the core for probe_load.LAUNCH_WAIT_S and watch the state word; raise with the reason unless the loader
-    took the request. The core is halted on return."""
+    """Run the core and watch the state word by probe_load.launch_watch_done; raise with the reason unless the
+    loader took the request. The core is halted on return."""
     box = probe_load.MAILBOX + probe_load.MIRROR
     states: list[int] = []
-    for _ in range(probe_load.LAUNCH_POLLS):
+    while not probe_load.launch_watch_done(states):
         link.go()
         sleep(probe_load.LAUNCH_POLL_S)
         link.halt()
         states.append(link.read_u32(box))
-        if states[-1] == probe_load.HELD:
-            break
     outcome = probe_load.launch_outcome(states)
     if outcome is probe_load.LaunchOutcome.REFUSED:
         code = link.read_u32(box + probe_load.REFUSAL_CODE)
@@ -194,18 +195,20 @@ def load_elf(
 
 
 def release_trace_pins(bus: MemBus, err=sys.stderr) -> None:
-    """Clear TRCMUX_SEL, then read the flash's first word: all 0xFF (or unreadable) says the pins still hold it, and
-    the Deluge needs a power cycle before the next probe load. Says nothing when the vector table is back."""
+    """Clear TRCMUX_SEL and judge, as probe_load.preflight does, whether the flash is back: the pins still set, or
+    the first flash word all 0xFF, says they still hold it. Either, or an error on the way, prints that the Deluge
+    needs a power cycle before the next probe load. Never raises, so it cannot mask the error it runs behind."""
+    again = "power-cycle the Deluge before the next probe load"
     try:
-        coresight.disable_trace_pins(bus)
-        vector0 = bus.read_u32(probe_load.XIP_BASE)
-    except jlink.JLinkError:
-        vector0 = 0xFFFFFFFF
-    if vector0 == 0xFFFFFFFF:
-        print(
-            "capture: trace pins still hold the SPI flash: power-cycle the Deluge before the next probe load",
-            file=err,
+        jttrcsel = coresight.disable_trace_pins(bus)
+        verdict = probe_load.preflight(
+            jttrcsel, bus.read_u32(probe_load.XIP_BASE), cleared=True
         )
+    except Exception as exc:  # noqa: BLE001 - runs in a finally and must not mask the original error
+        print(f"capture: could not clear the trace pins ({exc}): {again}", file=err)
+        return
+    if verdict.action is probe_load.Action.REFUSE:
+        print(f"capture: trace pins still hold the SPI flash: {again}", file=err)
 
 
 def dump_path(bus: MemBus, path: coresight.TracePath) -> dict[str, str]:
@@ -465,17 +468,28 @@ def run(link, args, image, ranges, rtt_addr, out, meta, calls, finish) -> int:
     finally:
         if pins_set:
             release_trace_pins(bus)
-    # Resume: a bench image that reached its parked loop stays there, dark.
-    link.go()
+        # Resume, on error paths too: a bench image that reached its parked loop stays there, dark.
+        try:
+            link.go()
+        except Exception as exc:  # noqa: BLE001 - runs in a finally and must not mask the original error
+            print(f"capture: could not resume the core: {exc}", file=sys.stderr)
 
     (out / "trace.bin").write_bytes(bytes(trace))
     (out / "rtt.txt").write_text("\n".join(rtt.lines) + ("\n" if rtt.lines else ""))
     meta["trace_bytes"] = len(trace)
     meta["rtt_lines"] = len(rtt.lines)
+    meta["trace_started"] = path is not None
     print(
         f"capture: {outcome[1]}, {len(trace)} trace bytes, {len(rtt.lines)} RTT lines",
         file=sys.stderr,
     )
+    if path is None:
+        meta["run_outcome"] = outcome[1]
+        return finish(
+            3,
+            "no-trace",
+            f"the run ended before the trace started ({outcome[1]}): no capture",
+        )
     return finish(*outcome)
 
 
