@@ -335,7 +335,7 @@ public:
 			alignas(::ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			::ModelStackWithAutoParam* const stack = bridge::stack_of(*lane, memory);
 			// A cable's depth is kept as Q30 and copied as Q31, which its paste halves again; the param's descriptor
-			// decides, so an expression lane (which a CV clip keeps where a sound keeps its cables) copies as it is.
+			// decides, so an expression lane (which a MIDI clip keeps where a sound keeps its cables) copies as it is.
 			lane->auto_param->copy(start, end, &copied_, is_cable_lane(address), stack);
 			if (copied_.nodes != nullptr) {
 				popup(l10n::String::STRING_FOR_AUTOMATION_COPIED);

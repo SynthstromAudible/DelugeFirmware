@@ -626,8 +626,7 @@ const std::vector<Gesture>& gestures() {
 	    {"status_record_hold_editor", 68, 14, bit(K::ARRANGEMENT),
 	     [](K k) { return editor(k).hold(ButtonId::Record).wait(600).pad(3, 3).release(ButtonId::Record).pad(3, 3); }},
 	    // The record-arming view open: CLIP, SESSION and KEYBOARD wait for RECORD's release. A regression pin: it
-	    // passes
-	    // on a scene that never ran the arming view too, both sides leaving nothing while RECORD is held.
+	    // passes on a scene that never ran the arming view too, both sides leaving nothing while RECORD is held.
 	    {"status_record_hold_leaves", 68, 14, bit(K::ARRANGEMENT),
 	     [](K) {
 		     return Steps{}
