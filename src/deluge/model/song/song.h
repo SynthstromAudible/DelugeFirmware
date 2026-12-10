@@ -31,6 +31,7 @@
 #include "model/timeline_counter.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
+#include "modulation/params/structure_follow.h"
 #include "modulation/sync.h"
 #include "music/musical_key.h"
 #include "music/note_set.h"
@@ -239,6 +240,8 @@ public:
 	// (docs/dev/project_model_extraction.md). Named `project` rather than `model` because `model` is already the
 	// reverb-model member.
 	deluge::project::Song project;
+	/// The structural model edits (a cable added, a CC made) the engine sets follow at this song's next publish point.
+	deluge::modulation::PendingStructure pendingStructure;
 	/// The parts of the song the engine still holds as live objects. Declared after `project`: the master in it plays
 	/// its chain record, `project.master_effects`, so it goes first.
 	SongLive live;

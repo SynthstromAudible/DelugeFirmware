@@ -488,7 +488,7 @@ cannot use to the end, as it always has. An unedited song therefore compiles as 
 A cable edit is a model edit by the sound's address (`model/edits/cable_model.h`, `edits::cables`): `add`, `remove`,
 `set_polarity`, `reroute`, `ensure` (create-on-edit) and `settle` (delete-at-zero) apply the mod matrix's host-free
 decisions (`instruments/classic/mod_matrix.h`) to the list and its depth lanes, return the undo record, and mark the
-sound's cables changed (`modulation::markCablesChanged`). The player follows at the next publish point: the publish
+sound's cables changed (`modulation::markStructureChanged(…, StructureKind::Cables)`, the one structure-follow step (P5-4a2c3b3)). The player follows at the next publish point: the publish
 rebuilds and compiles each marked set before it publishes it, then recomputes the patching of the params the edits
 reached. `bridge::sound_cables_at` finds the set; nothing in cable work reads `LaneTarget::engine_manager` or builds a
 stack. An index into the list is a place in edit order (`edits::cables::index_in`, `index_of_depth`); `list_at` is the
@@ -500,7 +500,7 @@ Outside a compile the routing indexes the set's cables where they stand, so a re
 removal waits for the compile its edit marked. Three paths take the list into the set that way, without the compile,
 because their caller uses the cable's lane at once (and each also takes an add made earlier in the same job): a write that creates a cable's depth (`PatchCableSet::getAutoParamFromId` for edit, `edits::cableDepthLaneForEdit`,
 and `bridge::cable_lane_at`'s polarity). Until a2c3c, the automation view's lane for an edit reaches the first through
-its stack, a thin forward to `edits::cables::ensure`. An undo or redo follows at once (`modulation::followCablesNow`):
+its stack, a thin forward to `edits::cables::ensure`. An undo or redo follows at once (`modulation::followStructureNow`):
 the consequences reverted after a cable's resolve their lanes through the set.
 
 The `interaction-cable-set-writes` layer rule counts, per file, a read of a set's compiled order (`->records()`) or a
