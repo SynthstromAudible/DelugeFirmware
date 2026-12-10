@@ -53,7 +53,7 @@ std::optional<deluge::ui::views::oled::ClipNameScreen> AudioClipScene::present_n
 	// `displayOutputName`'s AUDIO arm (`views/view.cpp`): `channel` is the output's mode, and `editedByUser` stays at
 	// its initialiser because the `!= OutputType::AUDIO` branch is not taken. An `AudioClip`'s output is always an
 	// `AudioOutput` (`AudioClip::setOutput` is only ever handed one), so the type is `OutputType::AUDIO`.
-	const int32_t channel = audio_mode();
+	const project::AudioMode mode = audio_mode();
 	text.name = track_row(deluge::project::SettingGroupId::TRACK, "name");
 
 	// "Section N" when the clip has no name, "N: name" when it has one, with the section counted from one. Formatted by
@@ -91,7 +91,7 @@ std::optional<deluge::ui::views::oled::ClipNameScreen> AudioClipScene::present_n
 	text.info_len = len;
 
 	return deluge::ui::views::oled::ClipNameScreen{
-	    .type_text = project::track_kind_name(project::TrackKind::AUDIO, channel),
+	    .type_text = project::track_kind_name(project::TrackKind::AUDIO, mode),
 	    .name = text.name,
 	    .info = std::string_view{text.info.data(), text.info_len},
 	};

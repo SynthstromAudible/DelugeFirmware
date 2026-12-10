@@ -4,11 +4,17 @@
 ///        (`note_edits_port_spec`, `note_row_edits_spec`, `note_writes_spec`, `clip_commands_spec`).
 
 #include "project/topology/ids.h"
+#include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/track_audition.h"
+#include "ui/scenes/services/follow.h"
 
 #include "support/note_edit_fakes.h"
+
+#include "fakes.h"
 
 #include "cppspec.hpp"
 
@@ -23,7 +29,9 @@
 
 namespace project = deluge::project;
 namespace bind = deluge::ui::scenes::bind;
+using deluge::ui::scenes::bind::test::FakeTransport;
 using deluge::ui::scenes::spec::FakeArrangementRows;
+using deluge::ui::scenes::spec::RecordingArrangementEdits;
 using deluge::ui::scenes::spec::RecordingArrangementScroll;
 using deluge::ui::scenes::spec::RecordingTrackAudition;
 
@@ -68,6 +76,33 @@ describe note_edit_fakes_group("the arrangement fakes the lanes' specs reuse", $
 		expect(rows.vu_meter()).to_be_true();
 	});
 
+	it("takes the arranger's playback start from FakeTransport, which the playback's end scrolls back by", _ {
+		FakeArrangementRows rows;
+		rows.nav = {.x_scroll = 0, .x_zoom = 24, .y_scroll = 0};
+		RecordingArrangementScroll scroll;
+		scroll.rows = &rows;
+		FakeTransport transport;
+		deluge::ui::scenes::services::Follow follow;
+		follow.playback_started(0);
+		follow.reassess(true, 5 * 24, rows.nav); // following, the cursor five squares from the left edge
+		bind::Ports ports{};
+		ports.arrangement = &rows;
+		ports.arrangement_scroll = &scroll;
+		ports.transport = &transport;
+		ports.follow = &follow;
+		deluge::ui::scenes::arranger::ArrangerScene scene;
+		scene.set_ports(&ports);
+
+		scene.playback_ended(false); // the transport names no arrangement playback: nothing scrolls
+		expect(scroll.calls).to_equal(std::vector<std::string>{});
+
+		// Begun at square 30: the screen goes to the cursor's there, five squares behind it.
+		transport.playback_start = 30 * 24;
+		scene.playback_ended(false);
+		expect(scroll.calls).to_equal(std::vector<std::string>{"set_navigation 600 24 0"});
+		scene.set_ports(nullptr);
+	});
+
 	it("records RecordingArrangementScroll's writes, and moves the rows fake's navigation they name", _ {
 		FakeArrangementRows rows;
 		RecordingArrangementScroll scroll;
@@ -81,6 +116,23 @@ describe note_edit_fakes_group("the arrangement fakes the lanes' specs reuse", $
 		expect(rows.navigation().x_scroll).to_equal(16);
 		expect(rows.navigation().x_zoom).to_equal(uint32_t{24});
 		expect(rows.navigation().y_scroll).to_equal(2);
+	});
+
+	it("records RecordingArrangementEdits' calls by id, and answers its refusal when one is set", _ {
+		RecordingArrangementEdits edits;
+		edits.next_instance = project::InstanceId{7};
+
+		const auto added = edits.add_instance({.track = project::TrackId{2}, .pos = 96}, project::ClipId{3}, 48);
+		(void)edits.set_instance_clip(project::TrackId{2}, project::InstanceId{7}, std::nullopt);
+		(void)edits.shift_time(96, -48);
+		edits.refusal = deluge::ui::scenes::bind::EditRefusal::Overlaps;
+		const auto moved = edits.move_instance(project::TrackId{2}, project::InstanceId{7},
+		                                       {.track = project::TrackId{5}, .pos = 0});
+
+		expect(std::to_underlying(*added)).to_equal(uint32_t{7});
+		expect(moved.has_value()).to_be_false();
+		expect(edits.calls).to_equal(std::vector<std::string>{"add_instance 2@96 3 +48", "set_instance_clip 2.7 -",
+		                                                      "shift_time 96 -48", "move_instance 2.7 5@0"});
 	});
 
 	it("records RecordingTrackAudition's calls by track id", _ {

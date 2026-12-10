@@ -58,6 +58,20 @@ RGB draw_normally(const AuditionPad& pad) {
 
 } // namespace
 
+RGB track_status_colour(const TrackStatusPad& pad, const TrackStatusColours& colours) {
+	if (pad.viewing_record_arming && pad.armed_for_recording) {
+		if (!pad.blink_on) {
+			return gui::colours::black;
+		}
+		return pad.wants_arrangement_recording ? colours.recording : colours.recording_dull;
+	}
+	if (pad.soloing) {
+		return colours.soloed;
+	}
+	const RGB base = pad.muted ? colours.muted : colours.active;
+	return pad.any_soloing ? base.dull() : base;
+}
+
 RGB status_colour(const StatusPad& pad, const StatusColours& colours_in) {
 	// Branches 1-3.
 	if (pad.viewing_record_arming && pad.armed_for_recording) {
@@ -145,6 +159,18 @@ RGB audition_colour(const AuditionPad& pad) {
 	}
 
 	return draw_normally(pad);
+}
+
+RGB track_audition_colour(const TrackAuditionPad& pad) {
+	if (pad.midi_flash_on) {
+		if (pad.midi_assigned) {
+			return colours::midi_command;
+		}
+		if (pad.holding_for_learn) {
+			return colours::red.dim();
+		}
+	}
+	return pad.pressed ? colours::red : colours::black;
 }
 
 core::Response audition_pad(GridFrame& f, int32_t x, int32_t y, const AuditionPad& pad) {

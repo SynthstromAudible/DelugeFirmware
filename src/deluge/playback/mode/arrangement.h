@@ -72,6 +72,12 @@ public:
 	Error doUniqueCloneOnClipInstance(Output& output, deluge::project::InstanceId id, int32_t newLength,
 	                                  bool shouldCloneRepeats, Action** step,
 	                                  std::optional<deluge::edits::StepOpening> opening = std::nullopt);
+	/// @brief @p output plays again in the arrangement, now: the instance under the playhead resumes from where the
+	///        render's tick has reached, unless the track is recording into the arrangement.
+	void resume_output(Output& output);
+	/// @brief @p output falls silent in the arrangement: its auditioning ends, and while the arrangement plays its
+	///        active clip expects no further ticks and stops (unless the track is recording into the arrangement).
+	void silence_output(Output& output);
 	int32_t getLivePos(uint32_t* timeRemainder = nullptr);
 	void endAnyLinearRecording();
 

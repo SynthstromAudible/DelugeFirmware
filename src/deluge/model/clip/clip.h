@@ -212,6 +212,12 @@ public:
 	/// Clip section lives in the DOM DocClip (see loopLength()). 255 = arrangement-only.
 	[[nodiscard]] uint8_t section() const { return docClip_->section; }
 	void setSection(uint8_t newSection) { docClip_->section = newSection; }
+	/// @brief This new clip made an arrangement-only one: in no section, and never playing by itself (an instance plays
+	///        it).
+	void make_arrangement_only() {
+		setSection(255);
+		activeIfNoSolo = false;
+	}
 	ArmState armState;
 	bool activeIfNoSoloBeforeStemExport; // Used by stem export to restore previous state
 	bool exportStem;                     // Used by stem export to flag if this note row should be exported

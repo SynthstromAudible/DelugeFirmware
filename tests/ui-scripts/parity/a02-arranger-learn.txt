@@ -1,0 +1,111 @@
+# MIDI learn in the arranger: LEARN held, the synth's audition pad held and a note on channel 1 learned, the MIDI
+# and CV tracks' pads with notes on channels 2 and 3, AUDIO 1's pad opening the audio input selector, LEARN
+# released, the selector turned and closed, and the learned note played.
+# The song is built in the script from the boot song (no card holds an arrangement): in the session view the boot
+# clip is cloned to the row below (the synth's second clip, in another section), five new clips are made and turned
+# into a kit, a MIDI and a CV track and two audio tracks; SESSION opens the arranger and two vertical turns bring the
+# synth to the top (rows 7-2: synth, kit, MIDI, CV, AUDIO 1, AUDIO 2; rows 1 and 0 empty). Instances: one at square
+# 0 on every track, the synth's second clip at square 4 (from the last instance's section), a kit instance at square
+# 4 cloned white (SHIFT + press: an arrangement-only clip), and one at the synth's square 8, which after the white
+# clone takes no clip: an empty instance, which main gives an arrangement-only clip when its press is released.
+# Inputs follow a01's timing (a press 120 ms, inputs 250-300 ms apart, a snapshot 300 ms after its input); views
+# that animate or blink get 650-1000 ms.
+# card: content/bare.img
+100     button Session down
+220     button Session up
+1870    snapshot song
+2870    pad 0 7 down
+3120    pad 0 6 down
+3240    pad 0 6 up
+3490    pad 0 7 up
+5140    pad 0 5 down
+5740    pad 0 5 up
+6740    pad 0 4 down
+7340    pad 0 4 up
+8340    pad 0 3 down
+8940    pad 0 3 up
+9940    pad 0 2 down
+10540   pad 0 2 up
+11540   pad 0 1 down
+12140   pad 0 1 up
+13140   pad 0 5 down
+13390   button Kit down
+13510   button Kit up
+13760   pad 0 5 up
+14760   pad 0 4 down
+15010   button Midi down
+15130   button Midi up
+15380   pad 0 4 up
+16380   pad 0 3 down
+16630   button Cv down
+16750   button Cv up
+17000   pad 0 3 up
+18000   pad 0 2 down
+18250   button SelectEnc down
+18370   button SelectEnc up
+18620   pad 0 2 up
+19620   pad 0 1 down
+19870   button SelectEnc down
+19990   button SelectEnc up
+20240   pad 0 1 up
+21240   snapshot session_made
+22240   button Session down
+22360   button Session up
+23360   encoder Vertical +1
+23860   encoder Vertical +1
+24360   pad 0 7 down
+24480   pad 0 7 up
+24780   pad 0 6 down
+24900   pad 0 6 up
+25200   pad 0 5 down
+25320   pad 0 5 up
+25620   pad 0 4 down
+25740   pad 0 4 up
+26040   pad 0 3 down
+26160   pad 0 3 up
+26460   pad 0 2 down
+26580   pad 0 2 up
+26880   pad 4 7 down
+27000   pad 4 7 up
+27300   pad 4 6 down
+27420   pad 4 6 up
+27720   button Shift down
+27970   pad 4 6 down
+28090   pad 4 6 up
+28340   button Shift up
+28640   pad 8 7 down
+28760   pad 8 7 up
+29060   snapshot arranged
+29360   button Learn down
+30010   snapshot learn_held
+31010   pad 17 7 down
+31660   snapshot learn_synth_pad
+32660   note 1 60 100
+32780   noteoff 1 60
+33430   snapshot learned_synth
+34430   pad 17 7 up
+35080   snapshot learn_synth_released
+36080   pad 17 5 down
+36330   note 2 62 100
+36450   noteoff 2 62
+36700   pad 17 5 up
+37350   snapshot learned_midi
+38350   pad 17 4 down
+38600   note 3 64 100
+38720   noteoff 3 64
+38970   pad 17 4 up
+39620   snapshot learned_cv
+40620   pad 17 3 down
+40740   pad 17 3 up
+41390   snapshot input_selector
+42390   button Learn up
+43040   snapshot learn_released
+44040   encoder Select +2
+44690   snapshot selector_turned
+45690   button Back down
+45810   button Back up
+46460   snapshot selector_closed
+47460   note 1 60 100
+48110   snapshot learned_note_on
+49110   noteoff 1 60
+49760   snapshot learned_note_off

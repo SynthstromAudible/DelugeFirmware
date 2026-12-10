@@ -113,6 +113,11 @@ void store_set(project::Track& record, int32_t index, std::optional<int32_t> pos
 
 } // namespace
 
+bool holds_instance(const project::Topology& topology, const Output& output, project::InstanceId id) {
+	const project::Track* record = record_of(topology, output);
+	return record != nullptr && index_in(*record, id).has_value();
+}
+
 Error remove_instance_and_its_clip(Context& ctx, Output& output, project::InstanceId id, Action* step) {
 	deluge::modulation::LaneOperation operation; // one structural change: published once both are gone
 	const project::Track* record = record_of(ctx.model.topology, output);

@@ -29,7 +29,7 @@
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h" // openUI, getRootUI
 #include "gui/ui_timer_manager.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
@@ -219,7 +219,7 @@ std::optional<StemExportType> stemExportTypeForRootUI() {
 	// (`gui/ui/ui.cpp`) and main never dereferences it either -- the three tests below are pointer comparisons, so a
 	// null root falls through to the same `std::nullopt` every other unnamed root does.
 	RootUI* rootUI = getRootUI();
-	if (rootUI == &arrangerView) {
+	if (arrangerIs(rootUI)) {
 		// The arranger arm. Left as main's `if`/`else` rather than a conditional expression: the
 		// two arms are different exports, not two values of one.
 		if (stemExport.exportMixdown) {

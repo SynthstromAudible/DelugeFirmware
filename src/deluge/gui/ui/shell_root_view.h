@@ -27,20 +27,20 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/encoder_input.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip_minder.h"
 #include "model/edits/clip_address_for.h"
+#include "model/output.h"
 #include "model/song/song.h"
-#include "processing/engines/audio_engine.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/grid/effects.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <utility>
 
 namespace deluge::gui::ui {
 
@@ -67,12 +67,10 @@ struct RootViewTraits {
 	/// The view's own graphics routine (the legacy view's `graphicsRoutine`), while it is the current UI; null for
 	/// none.
 	void (*graphics_routine)() = nullptr;
-	/// The legacy views' own timer the view hosts (the performance view's session or arranger): run before each tick,
-	/// it runs what is due; null for none.
-	void (*legacy_timer)() = nullptr;
-	/// Milliseconds until that timer is due, or -1 with none set; the view wakes by then.
-	int32_t (*legacy_timer_ms)() = nullptr;
 };
+
+/// @brief The legacy members a root view keeps for the code that still names them: none.
+struct NoLegacyMembers {};
 
 /// @brief A legacy root view whose body is a scene.
 ///
@@ -85,8 +83,11 @@ struct RootViewTraits {
 /// the triplets LED) are told apart and answered by the scene instead.
 /// @tparam SceneT A root scene (`is_root()`) with `open(std::optional<project::ClipAddress>, const project::Song*)`
 ///                and `clip()`, the clip it shows.
-template <typename SceneT>
-class ShellRootView final : public RootUI {
+/// @tparam LegacyMembers The members legacy code calls on the view by name, mixed in. While another root draws the
+///         view's sidebar or runs its graphics routine by name (the automation view's arranger context), the view hands
+///         both to the mixin's `render_sidebar_unhosted` and `graphics_routine_unhosted`, when it declares them.
+template <typename SceneT, typename LegacyMembers = NoLegacyMembers>
+class ShellRootView final : public RootUI, public LegacyMembers {
 public:
 	/// @brief What the root view does to the shared legacy `View` as its focus comes back (the knobs onto its clip),
 	///        which the scene, below `View`, cannot.
@@ -143,18 +144,11 @@ public:
 	///        view was the root, or under a UI that closed, never reached the shell, which would read it held.
 	void releaseStaleButtons() {
 		ShellRuntime& rt = runtime_();
-		const deluge::ui::shell::BoardProfile& p = rt.shell().lowering().profile();
-		for (size_t i = 0; i < p.button_by_matrix.size(); ++i) {
-			const deluge::ui::shell::ButtonId b = p.button_by_matrix[i];
-			if (b == deluge::ui::shell::ButtonId::None || !rt.shell().lowering().held().has(b)) {
-				continue;
-			}
-			const auto x = static_cast<uint8_t>(i % p.button_cols);
-			const auto y = static_cast<uint8_t>(i / p.button_cols);
-			if (!Buttons::isButtonPressed(deluge::hid::button::fromXY(x, y))) {
+		rt.for_each_matrix_button([&rt](deluge::ui::shell::ButtonId b, uint8_t x, uint8_t y) {
+			if (rt.shell().lowering().held().has(b) && !ShellRuntime::legacy_button_held(x, y)) {
 				rt.feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, 0});
 			}
-		}
+		});
 	}
 
 	void focusRegained() override {
@@ -270,11 +264,34 @@ public:
 
 	/// @brief The scene draws on the shell's frames (`Scene::frame_driven`); a view whose legacy routine drove legacy
 	///        views beneath it runs that half (`RootViewTraits::graphics_routine`). `UI::graphicsRoutine` would
-	///        forward to the root view, which is this one.
+	///        forward to the root view, which is this one. Run by name under another root, it is the mixin's.
 	void graphicsRoutine() override {
-		if (traits_.graphics_routine != nullptr && current()) {
-			traits_.graphics_routine();
+		if constexpr (requires(LegacyMembers& m) { m.graphics_routine_unhosted(); }) {
+			if (getRootUI() != this) {
+				LegacyMembers::graphics_routine_unhosted();
+				return;
+			}
 		}
+		if (current()) {
+			keys_over_ = false;
+			if (traits_.graphics_routine != nullptr) {
+				traits_.graphics_routine();
+			}
+			return;
+		}
+		// A UI over the view that draws a keyboard or a waveform on the main pads takes the tick squares off them as it
+		// comes up, as legacy's keyboards and waveform navigator do.
+		auto& stack = runtime_().shell().stack();
+		const bool keys = stack.has_input_scene() && &stack.input_top() != &scene()
+		                  && stack.input_top().is_grid_overlay()
+		                  && (static_cast<uint8_t>(stack.input_top().pad_regions())
+		                      & static_cast<uint8_t>(deluge::ui::shell::PadRegions::Main))
+		                         != 0
+		                  && clearsTickSquaresOver(std::to_underlying(stack.input_top().kind()));
+		if (keys && !keys_over_) {
+			PadLEDs::clearTickSquares(false);
+		}
+		keys_over_ = keys;
 	}
 
 	ActionResult timerCallback() override {
@@ -282,9 +299,6 @@ public:
 		// the shell neither draws nor re-arms until it ends.
 		if (legacyAnimating()) {
 			return ActionResult::DEALT_WITH;
-		}
-		if (traits_.legacy_timer != nullptr) {
-			traits_.legacy_timer();
 		}
 		ShellRuntime& rt = runtime_();
 		const uint32_t now = rt.nowMs();
@@ -296,7 +310,6 @@ public:
 			return ActionResult::DEALT_WITH; // SESSION's transition has begun
 		}
 		rt.rearm(now, this);
-		wakeForLegacyTimer();
 		reassessGreyout();
 		return ActionResult::DEALT_WITH;
 	}
@@ -309,8 +322,14 @@ public:
 		return true;
 	}
 
+	/// @brief The shell's sidebar; drawn by name under another root, the mixin's.
 	bool renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
 	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) override {
+		if constexpr (requires(LegacyMembers& m) { m.render_sidebar_unhosted(whichRows, image, occupancyMask); }) {
+			if (getRootUI() != this) {
+				return LegacyMembers::render_sidebar_unhosted(whichRows, image, occupancyMask);
+			}
+		}
 		if (image == nullptr) {
 			return true;
 		}
@@ -351,12 +370,45 @@ public:
 
 	ClipMinder* toClipMinder() override { return traits_.clip_minder ? &minder_ : nullptr; }
 	[[nodiscard]] bool supportsTriplets() const override { return traits_.triplets; }
+	/// @brief The scene's own refusal of an undo or redo, where it keeps one (an arranger instance held).
+	[[nodiscard]] bool refuses_reversion() const override {
+		if constexpr (requires(const SceneT& s) { s.refuses_reversion(); }) {
+			return scene().refuses_reversion();
+		}
+		else {
+			return false;
+		}
+	}
+	/// @brief The rows the scene does not show @p output on, which a UI over it about that output greys (the audio
+	///        input's choice).
+	uint32_t getGreyedOutRowsNotRepresentingOutput(Output* output) override {
+		if constexpr (requires(const SceneT& s) { s.rows_not_showing(deluge::project::TrackId{}); }) {
+			return output != nullptr && output->id() ? scene().rows_not_showing(deluge::project::TrackId{*output->id()})
+			                                         : 0xFFFFFFFFu;
+		}
+		else {
+			return RootUI::getGreyedOutRowsNotRepresentingOutput(output);
+		}
+	}
+	[[nodiscard]] bool refuses_record_toggle() const override {
+		if constexpr (requires(const SceneT& s) { s.refuses_record_toggle(); }) {
+			return scene().refuses_record_toggle();
+		}
+		else {
+			return false;
+		}
+	}
 	UIModControllableContext getUIModControllableContext() override { return traits_.knobs; }
 
 	/// @brief Redraw requests: the scene takes the model's changes itself (`Shell::apply_dirty`), so each only
 	///        wakes the shell.
 	/// @{
-	void playbackEnded() override { ShellRuntime::armTickSoon(); }
+	void playbackEnded() override {
+		if constexpr (requires(SceneT& s) { s.playback_ended(true); }) {
+			scene().playback_ended(current());
+		}
+		ShellRuntime::armTickSoon();
+	}
 	void clipNeedsReRendering(Clip* clip) override {
 		(void)clip;
 		ShellRuntime::armTickSoon();
@@ -366,6 +418,31 @@ public:
 		ShellRuntime::armTickSoon();
 	}
 	void midiLearnFlash() override { ShellRuntime::armTickSoon(); }
+	/// @}
+
+	/// @name MIDI learn: each offer goes to the input chain (the scene, then the services, the song view's learn among
+	///       them), as the guest's does, and to legacy's own learn when nothing there takes it.
+	/// @{
+	bool noteOnReceivedForMidiLearn(MIDICable& cable, int32_t channelOrZone, int32_t note, int32_t velocity) override {
+		using Kind = deluge::ui::shell::UiEvent::Kind;
+		return runtime_().route_midi_learn(Kind::MidiNoteOn, cable, channelOrZone, note, velocity)
+		       || RootUI::noteOnReceivedForMidiLearn(cable, channelOrZone, note, velocity);
+	}
+	bool pcReceivedForMidiLearn(MIDICable& cable, int32_t channel, int32_t program) override {
+		using Kind = deluge::ui::shell::UiEvent::Kind;
+		return runtime_().route_midi_learn(Kind::MidiProgramChange, cable, channel, program, 0)
+		       || RootUI::pcReceivedForMidiLearn(cable, channel, program);
+	}
+	bool ccReceivedForMidiLearn(MIDICable& cable, int32_t channelOrZone, int32_t cc, int32_t value) override {
+		using Kind = deluge::ui::shell::UiEvent::Kind;
+		return runtime_().route_midi_learn(Kind::MidiCc, cable, channelOrZone, cc, value)
+		       || RootUI::ccReceivedForMidiLearn(cable, channelOrZone, cc, value);
+	}
+	bool pitchBendReceivedForMidiLearn(MIDICable& cable, int32_t channel, uint8_t data1, uint8_t data2) override {
+		using Kind = deluge::ui::shell::UiEvent::Kind;
+		return runtime_().route_midi_learn(Kind::MidiPitchBend, cable, channel, data1, data2)
+		       || RootUI::pitchBendReceivedForMidiLearn(cable, channel, data1, data2);
+	}
 	/// @}
 
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override {
@@ -424,22 +501,6 @@ private:
 		PadLEDs::reassessGreyout(root != nullptr && root->greyout_changes_instantly());
 	}
 
-	/// @brief Wake by the hosted legacy views' own timer, when it falls before the shell's next wake.
-	void wakeForLegacyTimer() {
-		if (traits_.legacy_timer_ms == nullptr || !current()) {
-			return;
-		}
-		const int32_t ms = traits_.legacy_timer_ms();
-		if (ms < 0) {
-			return;
-		}
-		const Timer& timer = uiTimerManager.getTimer(TimerName::UI_SPECIFIC);
-		const int32_t shell_samples = static_cast<int32_t>(timer.triggerTime - AudioEngine::audioSampleTimer);
-		if (!timer.active || shell_samples > ms * 44) {
-			uiTimerManager.setTimer(TimerName::UI_SPECIFIC, ms);
-		}
-	}
-
 	/// @brief An encoder turn: fed while current, otherwise the root scene's alone.
 	void feedTurn(deluge::ui::widgets::core::EncoderRole role, int32_t offset) {
 		if (!current()) {
@@ -461,6 +522,8 @@ private:
 	ShellRuntime& (*runtime_)();
 	/// What `toClipMinder()` answers when the view is a clip screen.
 	ClipMinder minder_;
+	/// A UI over the view draws its keys over the main pads, and has taken the tick squares off them.
+	bool keys_over_ = false;
 	/// The greyout the pad driver was last told of.
 	deluge::ui::widgets::grid::GreyoutMask greyout_{};
 };

@@ -34,7 +34,7 @@ PadGrid pattern(uint8_t salt) {
 }
 
 /// `renderScroll`, transcribed: `image` starts as what the pads showed, `store` holds the new view, and each call is
-/// one step of `squaresScrolled`.
+/// one step of `squaresScrolled`, which `setupScroll` starts at the area less the squares to scroll.
 struct LegacyScroll {
 	std::array<std::array<RGB, 16>, 8> image{};
 	std::array<std::array<RGB, 16>, 8> store{};
@@ -55,12 +55,13 @@ struct LegacyScroll {
 	}
 };
 
-/// Run the widget against the transcription for every step of one direction.
-bool matches_legacy(int8_t direction) {
+/// Run the widget against the transcription for every step of one direction, a scroll of @p squares (16: all).
+bool matches_legacy(int8_t direction, uint8_t squares = 16) {
 	const PadGrid from = pattern(1);
 	const PadGrid to = pattern(77);
 	LegacyScroll legacy;
 	legacy.direction = direction;
+	legacy.squaresScrolled = 16 - squares;
 	for (uint8_t y = 0; y < 8; y++) {
 		for (uint8_t x = 0; x < 16; x++) {
 			legacy.image[y][x] = from.at(x, y);
@@ -68,8 +69,8 @@ bool matches_legacy(int8_t direction) {
 		}
 	}
 	ScrollTransition s;
-	begin_scroll(s, from, direction, 1000) = to;
-	for (int32_t k = 1; k < 16; k++) {
+	begin_scroll(s, from, direction, 1000, squares) = to;
+	for (int32_t k = 1; k < squares; k++) {
 		legacy.step();
 		uitest::GridRig r;
 		r.begin_tick(1000 + static_cast<uint32_t>(k - 1) * kScrollStepMs);
@@ -84,7 +85,10 @@ bool matches_legacy(int8_t direction) {
 			}
 		}
 	}
-	return true;
+	// Its last step is the end.
+	uitest::GridRig r;
+	r.begin_tick(1000 + static_cast<uint32_t>(squares - 1) * kScrollStepMs);
+	return !scroll_transition(r.frame, s);
 }
 
 } // namespace
@@ -97,6 +101,11 @@ describe scroll_transition_grid("ui::widgets::grid::scroll_transition", $ {
 
 	it("slides the view left one column a step, as renderScroll does", _ {
 		expect(matches_legacy(-1)).to_equal(true);
+	});
+
+	it("slides a scroll of five squares in five steps, either way, as renderScroll does from setupScroll's start", _ {
+		expect(matches_legacy(1, 5)).to_equal(true);
+		expect(matches_legacy(-1, 5)).to_equal(true);
 	});
 
 	it("draws its first step at once, asks for the next a refresh later, and ends with the sixteenth", _ {

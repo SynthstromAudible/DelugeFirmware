@@ -40,8 +40,8 @@ public:
 	[[nodiscard]] virtual int32_t getNavSysId() const { return NAVIGATION_CLIP; }
 
 	// By default, animate every row during a zoom transition. A row that renders identically before and after simply
-	// animates invisibly, so skipping rows is only ever a micro-optimization (e.g. ArrangerView overrides this to skip
-	// empty output rows). SessionView doesn't use this; it does the equivalent a different way, in
+	// animates invisibly, so skipping rows is only ever a micro-optimization (e.g. a view may skip
+	// its empty rows). SessionView doesn't use this; it does the equivalent a different way, in
 	// calculateZoomPinSquares().
 	virtual void tellMatrixDriverWhichRowsContainSomethingZoomable();
 

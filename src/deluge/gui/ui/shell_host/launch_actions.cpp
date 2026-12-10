@@ -8,7 +8,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/shell_host/clip_lookup.h"
-#include "gui/views/arranger_view.h"
 #include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -17,6 +16,7 @@
 #include "model/edits/set_clip_launch_style.h"
 #include "model/edits/set_clip_section.h"
 #include "model/edits/setting_edit.h"
+#include "model/output.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
@@ -198,15 +198,11 @@ public:
 	void arm_track(project::TrackId track) override { shell_host::arm_track(track); }
 };
 
-/// @brief An arranger step on one output: `ArrangerView::outputActivated` or `outputDeactivated`, named by the
-///        arranger's friends, which pass it here.
-using OutputStep = void (ArrangerView::*)(::Output*);
-
-/// @brief @p step run on every unmuted output but @p except.
-void every_other_output(const ::Output& except, OutputStep step) {
+/// @brief @p step run on every unmuted output but @p except, in the song's order.
+void every_other_output(const ::Output& except, void (Arrangement::*step)(::Output&)) {
 	for (::Output* other = currentSong->live.media.first_output; other != nullptr; other = other->next) {
 		if (other != &except && !other->mutedInArrangementMode) {
-			(arrangerView.*step)(other);
+			(arrangement.*step)(*other);
 		}
 	}
 }
@@ -225,22 +221,22 @@ bool mute_track_in_arrangement(project::TrackId track) {
 		currentSong->reassessWhetherAnyOutputsSoloingInArrangement();
 		const bool ended = !currentSong->anyOutputsSoloingInArrangement;
 		if (currentSong->getAnyOutputsSoloingInArrangement() || output->mutedInArrangementMode) {
-			arrangerView.outputDeactivated(output);
+			arrangement.silence_output(*output);
 		}
 		if (arrangement.hasPlaybackActive() && !currentSong->getAnyOutputsSoloingInArrangement()) {
-			every_other_output(*output, &ArrangerView::outputActivated);
+			every_other_output(*output, &Arrangement::resume_output);
 		}
 		return ended;
 	}
 	if (output->mutedInArrangementMode) {
 		output->setMutedInArrangement(false);
 		if (arrangement.hasPlaybackActive() && !currentSong->getAnyOutputsSoloingInArrangement()) {
-			arrangerView.outputActivated(output);
+			arrangement.resume_output(*output);
 		}
 	}
 	else {
 		if (!currentSong->getAnyOutputsSoloingInArrangement()) {
-			arrangerView.outputDeactivated(output);
+			arrangement.silence_output(*output);
 		}
 		output->setMutedInArrangement(true);
 	}
@@ -258,11 +254,11 @@ bool solo_track_in_arrangement(project::TrackId track) {
 	// It plays now if others were soloing (it was silent) or it was muted.
 	if (arrangement.hasPlaybackActive()
 	    && (currentSong->getAnyOutputsSoloingInArrangement() || output->mutedInArrangementMode)) {
-		arrangerView.outputActivated(output);
+		arrangement.resume_output(*output);
 	}
 	// The first to solo silences every other unmuted track.
 	if (!currentSong->getAnyOutputsSoloingInArrangement()) {
-		every_other_output(*output, &ArrangerView::outputDeactivated);
+		every_other_output(*output, &Arrangement::silence_output);
 	}
 	const bool began = !currentSong->anyOutputsSoloingInArrangement;
 	currentSong->anyOutputsSoloingInArrangement = true;

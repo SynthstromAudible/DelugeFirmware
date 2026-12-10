@@ -1,0 +1,69 @@
+# The arranger's conversion to audio of a track holding an empty session clip: the CV track's audition pad held and
+# SELECT pressed, the synth muted first so its row shows which track it is. main puts the new audio track first in the
+# song's order but leaves the drawn rows as they were, so they jump at the next refill (a vertical turn one row and
+# back), and the audition pad on the converted row then names another track; ours keeps the converted track's place.
+# The song is a02-arranger-tracks' up to session_made (synth, its second clip, kit, MIDI, CV and two audio tracks, one
+# session clip each); SESSION opens the arranger and two vertical turns bring the synth to the top (rows 7-2: synth,
+# kit, MIDI, CV, AUDIO 1, AUDIO 2), with no arrangement instance, which would refuse the conversion.
+# Inputs follow a01's timing (a press 120 ms, inputs 250-300 ms apart, a snapshot 300 ms after its input).
+# card: content/bare.img
+100     button Session down
+220     button Session up
+1870    snapshot song
+2870    pad 0 7 down
+3120    pad 0 6 down
+3240    pad 0 6 up
+3490    pad 0 7 up
+5140    pad 0 5 down
+5740    pad 0 5 up
+6740    pad 0 4 down
+7340    pad 0 4 up
+8340    pad 0 3 down
+8940    pad 0 3 up
+9940    pad 0 2 down
+10540   pad 0 2 up
+11540   pad 0 1 down
+12140   pad 0 1 up
+13140   pad 0 5 down
+13390   button Kit down
+13510   button Kit up
+13760   pad 0 5 up
+14760   pad 0 4 down
+15010   button Midi down
+15130   button Midi up
+15380   pad 0 4 up
+16380   pad 0 3 down
+16630   button Cv down
+16750   button Cv up
+17000   pad 0 3 up
+18000   pad 0 2 down
+18250   button SelectEnc down
+18370   button SelectEnc up
+18620   pad 0 2 up
+19620   pad 0 1 down
+19870   button SelectEnc down
+19990   button SelectEnc up
+20240   pad 0 1 up
+21240   snapshot session_made
+22240   button Session down
+22360   button Session up
+23360   encoder Vertical +1
+23860   encoder Vertical +1
+24360   snapshot arranged
+24660   pad 16 7 down
+24780   pad 16 7 up
+25080   snapshot synth_muted
+25380   pad 17 4 down
+25680   snapshot cv_held
+25980   button SelectEnc down
+26100   button SelectEnc up
+26400   snapshot converted
+26700   pad 17 4 up
+27000   snapshot converted_released
+27300   encoder Vertical +1
+27600   snapshot scrolled
+27900   encoder Vertical -1
+28200   snapshot scrolled_back
+28500   pad 17 4 down
+28800   snapshot row4_held
+29100   pad 17 4 up

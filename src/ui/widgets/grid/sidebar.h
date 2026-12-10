@@ -137,6 +137,38 @@ struct StatusPad {
 /// @return The square's colour.
 RGB status_colour(const StatusPad& pad, const StatusColours& colours);
 
+/// @brief The palette `track_status_colour` chooses from: the three user-settable pad colours an arranger track's
+///        mute square shows, and the two fixed colours of its record-arming blink.
+struct TrackStatusColours {
+	RGB active = gui::colours::enabled; ///< a track that plays (the menu's default, green)
+	RGB muted = gui::colours::muted;    ///< a muted track (the menu's default, yellow)
+	RGB soloed = gui::colours::blue;    ///< a soloing track (the menu's default, blue)
+	RGB recording{255, 1, 0};           ///< the arming blink for a track that can begin recording now
+	RGB recording_dull{60, 25, 15};     ///< the arming blink for a track armed but unable to begin yet
+};
+
+/// @brief What `track_status_colour` needs to know about one arranger track and the UI around it.
+struct TrackStatusPad {
+	bool soloing = false;                     ///< the track is soloing in the arrangement
+	bool muted = false;                       ///< the track is muted in the arrangement
+	bool any_soloing = false;                 ///< some track in the arrangement is soloing
+	bool viewing_record_arming = false;       ///< the UI is in record-arming view mode
+	bool armed_for_recording = false;         ///< the track is armed for recording
+	bool wants_arrangement_recording = false; ///< an armed track would begin recording on playback now
+	bool blink_on = false;                    ///< the record-arming blink's "on" phase
+};
+
+/// @brief An arranger track's mute square. In the order tried: a track armed for recording while the arming view is
+///        up blinks (`recording` or `recording_dull` when on, black when off); a soloing track is `soloed`; else the
+///        track is `muted` or `active`, dulled while any track solos (a soloing track is never dulled).
+///
+/// The session's `status_colour` is not this: it has no muted colour (a stopped clip takes the stopped menu's red),
+/// and its arming blink uses the palette's red and magenta.
+/// @param pad     The track's facts.
+/// @param colours The palette to draw from.
+/// @return The square's colour.
+[[nodiscard]] RGB track_status_colour(const TrackStatusPad& pad, const TrackStatusColours& colours = {});
+
 /// @brief Paint one clip-status square and hit-test it.
 ///
 /// @note Ports legacy `SessionView::drawStatusSquare`, whose whole body is "black if there is no
@@ -226,6 +258,22 @@ struct AuditionPad {
 /// @param pad The audition square's state.
 /// @return The square's colour.
 RGB audition_colour(const AuditionPad& pad);
+
+/// @brief What `track_audition_colour` needs to know about one arranger track's audition square.
+struct TrackAuditionPad {
+	bool pressed = false;           ///< the square is held (the arranger's audition hold is on this row)
+	bool midi_flash_on = false;     ///< the MIDI-learn flash is in its "on" phase
+	bool midi_assigned = false;     ///< the track is a MIDI-capable instrument with a MIDI input assigned
+	bool holding_for_learn = false; ///< the MIDI-learn press is on this track's instrument input
+};
+
+/// @brief An arranger track's audition square: while the MIDI flash is on, `midi_command` for an assigned input and a
+///        dimmed red for the input being learned; otherwise red while held, else black. A held square the flash does
+///        not claim is still red during the flash, which `audition_colour` does not do (there the flash's fall-through
+///        ignores the held state), so the arranger has its own.
+/// @param pad The square's facts.
+/// @return The square's colour.
+[[nodiscard]] RGB track_audition_colour(const TrackAuditionPad& pad);
 
 /// @brief Paint one audition square and hit-test it.
 /// @param f   Frame to paint into.

@@ -33,11 +33,19 @@ class UI;
 enum class OutputType : uint8_t;
 class Sample;
 
+namespace deluge::storage {
+struct PresetRequest;
+struct AcquireResult;
+} // namespace deluge::storage
+
 namespace deluge::edits {
 class Edit;
 class ReversibleEdit;
 struct StepOpening;
 } // namespace deluge::edits
+namespace deluge::ui::shell {
+struct SceneId;
+} // namespace deluge::ui::shell
 
 namespace deluge::gui::shell_host {
 
@@ -94,6 +102,9 @@ namespace deluge::gui::shell_host {
 
 /// @brief The host's SongActions: the song's own actions, each the legacy song menu's call.
 [[nodiscard]] deluge::ui::scenes::bind::SongActions& song_actions();
+/// @brief A stem export of the song's tracks begun, or its mixdown when the export settings ask for one: RECORD with
+///        SAVE held, from the arranger.
+void start_stem_export();
 
 /// @brief The host's SongLoad: the song browser's loads, through `songLoader`.
 [[nodiscard]] deluge::ui::scenes::bind::SongLoad& song_load();
@@ -167,6 +178,12 @@ void forgetPendingSongActions();
 /// @brief The host's ViewActions: each the call the legacy opener it names makes on the root view.
 [[nodiscard]] deluge::ui::scenes::bind::ViewActions& view_actions();
 
+/// @brief Open @p scene, its context bound already: pushed over the open guest, or in a new guest over the view, as
+///        legacy opens a UI with no editor (its close saves no settings and leaves the UI mode alone); whatever popup
+///        legacy's display holds does not stay over it.
+/// @return Whether the scene came up; on false the caller unbinds what it bound for it.
+[[nodiscard]] bool open_guest_scene(const deluge::ui::shell::SceneId& scene);
+
 /// @brief The host's RootViews: each the call the audio clip view's own arm makes to leave the clip or open a menu.
 [[nodiscard]] deluge::ui::scenes::bind::RootViews& root_views();
 /// @name The legacy clip views' switches to each other, performed now as `root_views()` performs them after a tick
@@ -202,6 +219,26 @@ void sessionToArranger();
 ///        the arranger's pressed instance at its column @p x, row @p y, ready to be dragged.
 void sessionToArrangerHolding(::Output& output, const deluge::ui::scenes::bind::ArrangementPlacement& placed, uint8_t x,
                               uint8_t y);
+/// @name The arranger's switches to the other roots, performed now as `root_views()` performs them after a tick
+/// @{
+/// @brief The arranger's SESSION arm (`goToSongView`): the clip view's zoom and scroll put back, the session the root.
+void arranger_to_session();
+/// @brief The arranger's SESSION arm with an instance held, its clip moved to the session (`moveClipToSession`): the
+///        session the root, the rows layout holding @p clip by the pad (@p x, @p y) on the row it shows on, its release
+///        doing nothing more; the gold knobs on @p clip.
+void arranger_to_session_holding(project::ClipAddress clip, uint8_t x, uint8_t y);
+/// @brief Into @p clip's view from the arranger's instance at pad (@p x, @p y), which starts at @p instance_start: the
+///        clip current, the explode (or an audio clip's expand) begun from that pad.
+void arranger_into_clip(project::ClipAddress clip, uint8_t x, uint8_t y, int32_t instance_start);
+/// @brief The arranger's CLIP arm: the automation view on the arrangement, as `to_automation({.from =
+///        AutomationEntry::From::ARRANGEMENT})` opens it.
+void open_automation_from_arranger();
+/// @brief A root's KEYBOARD arm: the performance view, opened by KEYBOARD (`performanceViewOpenedByKeyboard`).
+void open_performance_from_keyboard();
+/// @brief The rename scene on @p track's name, over the view, in the guest (open already, or opened for it); nothing
+///        for a track the song does not hold.
+void open_track_name_scene(project::TrackId track);
+/// @}
 
 /// @brief Open the view or UI a root scene's press asked for during the shell's tick (SESSION, CLIP, SELECT, SAVE,
 ///        LOAD), now that the tick has drawn and sent its frame: opened inside it, the new root or UI would be drawn
@@ -268,18 +305,10 @@ bool double_clip_length(project::ClipAddress clip);
 /// @}
 /// @brief A track's type, preset and colour (`shell_host/track_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::TrackEdits& track_edits();
-/// @brief The arranger's pad press a new track continues when its preset lands: the audition-pad row the press
-///        landed on, asked whether it is still held, and the UI whose rows the new track repaints.
-struct NewTrackPress {
-	int32_t pad_row;
-	::UI* ui;
-};
 /// @name The arranger's held-row arms, through `track_edits()`' track members
 /// @{
-/// @brief A new synth track at @p place in the song's order, its preset acquired first. With @p press, the press
-///        goes on to audition it once it lands, as the arranger's pad does.
-std::expected<void, deluge::ui::scenes::bind::EditRefusal> create_track(int32_t place,
-                                                                        std::optional<NewTrackPress> press = {});
+/// @brief A new synth track at @p place in the song's order, its preset acquired first.
+std::expected<void, deluge::ui::scenes::bind::EditRefusal> create_track(int32_t place);
 std::expected<void, deluge::ui::scenes::bind::EditRefusal> change_track_type(project::TrackId track,
                                                                              project::TrackKind kind);
 void open_track_preset_browser(project::TrackId track, project::TrackKind kind);
@@ -288,8 +317,20 @@ std::expected<void, deluge::ui::scenes::bind::EditRefusal> convert_track_to_audi
 bool move_track(project::TrackId track, int8_t direction);
 std::expected<void, deluge::ui::scenes::bind::EditRefusal> delete_track(project::TrackId track);
 /// @}
+/// @name The preset acquirer's completions of the track members, each once its preset has landed
+/// @{
+/// @brief `create_track`'s synth taken into the song at the request's place. The press the arranger's pad made goes
+///        on to audition it there; with none, nothing is pointed at it.
+void complete_new_track(const storage::PresetRequest& request, const storage::AcquireResult& acquired);
+/// @brief `change_track_type`'s synth or kit put in place of the request's old instrument.
+void complete_track_type(const storage::PresetRequest& request, const storage::AcquireResult& acquired);
+/// @brief `step_track_preset`'s next preset put in place of the request's old instrument.
+void complete_track_preset(const storage::PresetRequest& request, const storage::AcquireResult& acquired);
+/// @}
 /// @brief The session's clip edits (`shell_host/session_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::SessionEdits& session_edits();
+/// @brief The song's affect-entire flipped, the knobs on the song (`SessionEdits::toggle_affect_entire`).
+void toggle_affect_entire();
 /// @brief The session's launch actions (`shell_host/launch_actions.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::LaunchActions& launch_actions();
 /// @name The arranger's status-pad arms, through `launch_actions()`' track members
@@ -309,16 +350,21 @@ void arm_track(project::TrackId track);
 /// @{
 void begin_track_audition(project::TrackId track);
 void end_track_audition(project::TrackId track);
+/// @brief @p track's audition note ended even while the song plays: the playback has begun under a held audition pad.
+void end_track_audition_even_while_playing(project::TrackId track);
 void point_knobs_at_track(project::TrackId track);
 /// @}
 /// @brief The arrangement's tracks, instances and navigation (`shell_host/arrangement_rows.cpp`).
 [[nodiscard]] const deluge::ui::scenes::bind::ArrangementRows& arrangement_rows();
 /// @brief The arrangement's navigation and follow mode, written (`shell_host/arrangement_scroll.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ArrangementScroll& arrangement_scroll();
-/// @name The arranger's scroll and CROSS_SCREEN arms, through `arrangement_scroll()`
+/// @brief The arrangement's instance edits and time shifts, by track and instance id
+///        (`shell_host/arrangement_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::ArrangementEdits& arrangement_edits();
+/// @name The arrangement's navigation and follow mode as legacy writes them, through `arrangement_scroll()`
 /// @{
 /// @brief The arrangement scrolled to @p x_scroll ticks, zoomed to @p x_zoom ticks a column and scrolled vertically to
-///        @p y_scroll; the arranger's rows follow a changed y scroll.
+///        @p y_scroll.
 void set_arrangement_navigation(int32_t x_scroll, uint32_t x_zoom, int32_t y_scroll);
 /// @brief The arrangement's follow mode set to @p on, its LED lit to match; on, the screen follows the cursor now
 ///        when the cursor is on it, off, it stops following.
@@ -329,6 +375,9 @@ void set_arrangement_follow_mode(bool on);
 /// @brief @p output's name as its held row's screen shows it: its own, else a MIDI track's channel (or "Lower",
 ///        "Upper", "Transpose"), a CV track's ("1 and 2" for both), else empty.
 [[nodiscard]] std::string output_display_name(::Output& output);
+/// @brief What tells @p output apart from the other tracks of its kind: a MIDI or CV track's channel, an audio
+///        track's mode; none for a synth or a kit.
+[[nodiscard]] project::TrackKindDetail output_kind_detail(const ::Output& output);
 /// @brief The session view's reads (`shell_host/session_facts.cpp`).
 [[nodiscard]] const deluge::ui::scenes::bind::SessionFacts& session_facts();
 /// @brief The keyboard's reads (`shell_host/keyboard_facts.cpp`).
@@ -357,10 +406,6 @@ void forgetPerformanceLayoutRead();
 void dispatchPerformanceRootOpens();
 /// @brief The performance view's graphics routine: the session's or arranger's per-frame cues beneath it.
 void performanceRootGraphicsRoutine();
-/// @brief The session's or arranger's own timer, under the performance view, when it is due.
-void performanceRootTimer();
-/// @return Milliseconds until that timer is due, or -1 with none set.
-[[nodiscard]] int32_t performanceRootTimerMs();
 
 /// @brief The layout file's bytes read into columns; none when they are not a layout file.
 [[nodiscard]] std::optional<deluge::ui::scenes::bind::PerformanceLayout>

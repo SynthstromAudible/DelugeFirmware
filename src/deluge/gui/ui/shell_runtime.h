@@ -29,6 +29,7 @@
 
 #include <cstdint>
 
+class MIDICable;
 class UI;
 
 namespace deluge::gui::ui {
@@ -138,6 +139,14 @@ public:
 	/// @return Milliseconds since the scheduler started; 0 before it has.
 	[[nodiscard]] static uint32_t accelerationClockMs();
 
+	/// @brief A MIDI learn offer (a note-on, CC, program change or pitch bend on @p cable) as the shell's event, routed
+	///        through the input chain: the input-top scene, then the services, the song view's learn among them.
+	/// @param channel The channel or MPE zone. @param data1 The note, CC, program or bend's low byte. @param data2 The
+	///        velocity, value or bend's high byte (0 for a program change).
+	/// @return Whether a scene or service took it; when none did, the caller's own learn answers it.
+	bool route_midi_learn(deluge::ui::shell::UiEvent::Kind kind, MIDICable& cable, int32_t channel, int32_t data1,
+	                      int32_t data2);
+
 	/// @brief Run one shell tick for @p owner: the screensaver's legacy-side inhibitors, the acceleration clock, the
 	///        notice queue while @p owner is the current UI, then `Shell::tick`.
 	/// @param now_ms The clock now.
@@ -186,6 +195,53 @@ public:
 	void feedDetents(deluge::ui::widgets::core::EncoderRole role, int32_t detents, uint64_t time_us = 0);
 	/// @}
 
+	/// @brief Run @p visit on each button of the board's matrix: its id and its matrix cell (@p x, @p y), walked row by
+	///        row with the cell counted rather than divided out (a press path).
+	// TODO(c++26): take std::function_ref<void(deluge::ui::shell::ButtonId, uint8_t, uint8_t)> once the device's
+	// libstdc++ provides it (arm-none-eabi GCC 16; 15.2.1 does not).
+	template <typename Visit>
+	void for_each_matrix_button(Visit&& visit) {
+		const deluge::ui::shell::BoardProfile& p = shell().lowering().profile();
+		uint8_t x = 0;
+		uint8_t y = 0;
+		for (const deluge::ui::shell::ButtonId b : p.button_by_matrix) {
+			if (b != deluge::ui::shell::ButtonId::None) {
+				visit(b, x, y);
+			}
+			if (++x == p.button_cols) {
+				x = 0;
+				++y;
+			}
+		}
+	}
+	/// @return Whether the hardware holds the button at matrix cell (@p x, @p y) (`Buttons::isButtonPressed`).
+	[[nodiscard]] static bool legacy_button_held(uint8_t x, uint8_t y);
+
+	/// @brief Run @p use on the context of an event a legacy root hands a scene by name, outside the shell's input
+	///        (the automation view's arranger context on the arranger's sidebar pads): the buttons held as the
+	///        hardware holds them, which the lowering does not track under a legacy root, no pads, shift as legacy
+	///        reads it, and the clock now.
+	/// @return What @p use returns.
+	// TODO(c++26): take std::function_ref<deluge::ui::shell::Result(const deluge::ui::shell::UiContext&)> once the
+	// device's libstdc++ provides it (arm-none-eabi GCC 16; 15.2.1 does not).
+	template <typename Use>
+	decltype(auto) with_legacy_context(Use&& use) {
+		deluge::ui::shell::ButtonSet held{};
+		for_each_matrix_button([&](deluge::ui::shell::ButtonId b, uint8_t x, uint8_t y) {
+			if (legacy_button_held(x, y)) {
+				held.set(b, true);
+			}
+		});
+		const deluge::ui::widgets::core::PadMask pads{};
+		const deluge::ui::shell::UiContext ctx{.held = held,
+		                                       .held_pads = pads,
+		                                       .shift = legacy_shift_held(),
+		                                       .sticky = false,
+		                                       .now_ms = nowMs(),
+		                                       .profile = shell().lowering().profile()};
+		return std::forward<Use>(use)(ctx);
+	}
+
 	/// @name Serving what the shell drew to legacy's renderers
 	/// @{
 	/// @brief Copy the shell's grid into @p image for columns @p x0 to @p x1 and the rows @p whichRows selects.
@@ -201,6 +257,9 @@ public:
 	/// @}
 
 private:
+	/// @return Whether shift is held as legacy reads it (`Buttons::isShiftButtonPressed`).
+	[[nodiscard]] static bool legacy_shift_held();
+
 	/// The milliseconds `nowMs()` counts from the audio-sample counter; a reading moves it on, hence `mutable`.
 	mutable SampleClockMs clock_;
 	/// Declared before `shell_`, which copies it.

@@ -1,0 +1,174 @@
+# The arranger's tracks: each kind auditioned (its audition pad held), an empty row's audition making a new track
+# (row 0 pressed, the track lands on row 1), SYNTH/KIT/MIDI/CV changing its type, SELECT turned stepping its
+# preset, LOAD + SYNTH opening the preset browser and BACK, SELECT pressed turning the empty synth into an audio
+# track and SAVE deleting it, the NAME pad opening the rename (KT typed, SELECT names the kit), SYNTH with the kit
+# held (its clips are empty, so it changes), and a vertical turn moving AUDIO 2 up twice and down once.
+# The song is built in the script from the boot song (no card holds an arrangement): in the session view the boot
+# clip is cloned to the row below (the synth's second clip, in another section), five new clips are made and turned
+# into a kit, a MIDI and a CV track and two audio tracks; SESSION opens the arranger and two vertical turns bring the
+# synth to the top (rows 7-2: synth, kit, MIDI, CV, AUDIO 1, AUDIO 2; rows 1 and 0 empty). Instances: one at square
+# 0 on every track, the synth's second clip at square 4 (from the last instance's section), a kit instance at square
+# 4 cloned white (SHIFT + press: an arrangement-only clip), and one at the synth's square 8, which after the white
+# clone takes no clip: an empty instance, which main gives an arrangement-only clip when its press is released.
+# Inputs follow a01's timing (a press 120 ms, inputs 250-300 ms apart, a snapshot 300 ms after its input); views
+# that animate or blink get 650-1000 ms.
+# card: content/bare.img
+100     button Session down
+220     button Session up
+1870    snapshot song
+2870    pad 0 7 down
+3120    pad 0 6 down
+3240    pad 0 6 up
+3490    pad 0 7 up
+5140    pad 0 5 down
+5740    pad 0 5 up
+6740    pad 0 4 down
+7340    pad 0 4 up
+8340    pad 0 3 down
+8940    pad 0 3 up
+9940    pad 0 2 down
+10540   pad 0 2 up
+11540   pad 0 1 down
+12140   pad 0 1 up
+13140   pad 0 5 down
+13390   button Kit down
+13510   button Kit up
+13760   pad 0 5 up
+14760   pad 0 4 down
+15010   button Midi down
+15130   button Midi up
+15380   pad 0 4 up
+16380   pad 0 3 down
+16630   button Cv down
+16750   button Cv up
+17000   pad 0 3 up
+18000   pad 0 2 down
+18250   button SelectEnc down
+18370   button SelectEnc up
+18620   pad 0 2 up
+19620   pad 0 1 down
+19870   button SelectEnc down
+19990   button SelectEnc up
+20240   pad 0 1 up
+21240   snapshot session_made
+22240   button Session down
+22360   button Session up
+23360   encoder Vertical +1
+23860   encoder Vertical +1
+24360   pad 0 7 down
+24480   pad 0 7 up
+24780   pad 0 6 down
+24900   pad 0 6 up
+25200   pad 0 5 down
+25320   pad 0 5 up
+25620   pad 0 4 down
+25740   pad 0 4 up
+26040   pad 0 3 down
+26160   pad 0 3 up
+26460   pad 0 2 down
+26580   pad 0 2 up
+26880   pad 4 7 down
+27000   pad 4 7 up
+27300   pad 4 6 down
+27420   pad 4 6 up
+27720   button Shift down
+27970   pad 4 6 down
+28090   pad 4 6 up
+28340   button Shift up
+28640   pad 8 7 down
+28760   pad 8 7 up
+29060   snapshot arranged
+29360   pad 17 7 down
+29660   snapshot audition_synth
+29960   pad 17 7 up
+30260   pad 17 6 down
+30560   snapshot audition_kit
+30860   pad 17 6 up
+31160   pad 17 5 down
+31460   snapshot audition_midi
+31760   pad 17 5 up
+32060   pad 17 4 down
+32360   snapshot audition_cv
+32660   pad 17 4 up
+32960   pad 17 3 down
+33260   snapshot audition_audio1
+33560   pad 17 3 up
+33860   pad 17 2 down
+34160   snapshot audition_audio2
+34460   pad 17 2 up
+34760   pad 17 0 down
+35760   snapshot new_track
+36760   button Kit down
+36880   button Kit up
+37880   snapshot to_kit
+38880   button Midi down
+39000   button Midi up
+39300   snapshot to_midi
+39600   button Cv down
+39720   button Cv up
+40020   snapshot to_cv
+40320   button Synth down
+40440   button Synth up
+41440   snapshot to_synth
+42440   encoder Select +2
+43440   snapshot preset_next
+44440   encoder Select +1
+45440   snapshot preset_next2
+46440   pad 17 0 up
+46740   snapshot new_released
+47040   pad 17 1 down
+47290   button Load down
+47540   button Synth down
+47660   button Synth up
+47910   button Load up
+48910   snapshot load_browser
+49910   pad 17 1 up
+50210   button Back down
+50330   button Back up
+51330   snapshot browser_back
+52330   pad 17 1 down
+52580   button SelectEnc down
+52700   button SelectEnc up
+53000   snapshot to_audio
+53300   pad 17 1 up
+53600   snapshot to_audio_released
+53900   pad 17 1 down
+54150   button Save down
+54270   button Save up
+54570   snapshot deleted
+54870   pad 17 1 up
+55170   snapshot deleted_released
+55470   pad 17 6 down
+55770   pad 11 5 down
+55890   pad 11 5 up
+56190   snapshot rename_open
+57190   pad 17 6 up
+57490   snapshot rename_released
+57790   pad 10 3 down
+57910   pad 10 3 up
+58210   pad 7 4 down
+58330   pad 7 4 up
+58630   snapshot rename_typed
+58930   button SelectEnc down
+59050   button SelectEnc up
+60050   snapshot renamed
+61050   pad 17 6 down
+61350   snapshot renamed_held
+61650   pad 17 6 up
+61950   snapshot renamed_released
+62250   pad 17 6 down
+62500   button Synth down
+62620   button Synth up
+63620   snapshot kit_to_synth
+64620   pad 17 6 up
+64920   snapshot kit_to_synth_released
+65220   pad 17 2 down
+65520   snapshot move_held
+65820   encoder Vertical +1
+66120   snapshot moved_up
+66420   encoder Vertical +1
+66720   snapshot moved_up2
+67020   encoder Vertical -1
+67320   snapshot moved_down
+67620   pad 17 2 up
+67920   snapshot move_released

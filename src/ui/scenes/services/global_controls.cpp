@@ -685,10 +685,15 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	// (`SurfaceSet::release_led`), which under the guest restores legacy's state from before the
 	// alert -- lit over a clip view, as `SoundEditor::setLedStates` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`)
 	// never touches it.
-	const bool alerting =
-	    clip_view_alert_until_ms_.has_value() && static_cast<int32_t>(now_ms_ - *clip_view_alert_until_ms_) < 0;
-	if (alerting) {
+	const auto alerting = [this](const std::optional<uint32_t>& until) {
+		return until.has_value() && static_cast<int32_t>(now_ms_ - *until) < 0;
+	};
+	if (alerting(clip_view_alert_until_ms_)) {
 		(void)frame.set(led(ButtonId::Clip),
+		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
+	}
+	if (alerting(play_alert_until_ms_)) {
+		(void)frame.set(led(ButtonId::Play),
 		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
 	}
 }
@@ -722,8 +727,10 @@ void GlobalControls::tick(uint32_t now_ms, uint32_t /*dt_ms*/) {
 		clip_arm_flash_deadline_ms_.reset();
 	}
 
-	if (clip_view_alert_until_ms_.has_value() && static_cast<int32_t>(now_ms - *clip_view_alert_until_ms_) >= 0) {
-		clip_view_alert_until_ms_.reset();
+	for (std::optional<uint32_t>* until : {&clip_view_alert_until_ms_, &play_alert_until_ms_}) {
+		if (until->has_value() && static_cast<int32_t>(now_ms - **until) >= 0) {
+			until->reset();
+		}
 	}
 }
 
@@ -743,6 +750,7 @@ std::optional<uint32_t> GlobalControls::next_timer() const {
 	};
 	consider_deadline(clip_arm_flash_deadline_ms_);
 	consider_deadline(clip_view_alert_until_ms_);
+	consider_deadline(play_alert_until_ms_);
 	// The two blinks it declares need no wake of their own: a declared blink is one of the shell's.
 	return next;
 }

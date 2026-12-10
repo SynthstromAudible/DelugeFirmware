@@ -7,6 +7,7 @@
 
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "support/learn_cable.h"
 #include "support/preset_card.h"
 #include "support/session_rig.h"
 
@@ -838,6 +839,32 @@ describe session_differential("scenes/session SessionScene against SessionView's
 			expect(scene.claims_live_pad(0, y)).to_equal(false);
 			expect(scene.claims_live_pad(15, y)).to_equal(false);
 		}
+	});
+
+	it("learns a clip's launch from a note while LEARN and its status pad are held, the note reaching the learn "
+	   "through the root view", _ {
+		ss::g_settle_loads = false;
+		ss::Rig rig;
+		g_rig = &rig;
+		g_song = ss::SongKind::EightClips;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		ss::ShimSide side{enter_legacy_view, popups};
+		g_playing = false;
+		side.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		(void)side.frame(at);
+		Clip* const clip = currentSong->live.clips.session_clips[0];
+		expect(clip->muteMIDICommand.containsSomething()).to_be_false("nothing learned yet");
+		side.feed(diff::Step::press(ButtonId::Learn, true), ++at);
+		side.feed(diff::Step::pad(16, 0, true), ++at);
+		(void)side.frame(at += 100);
+		expect(sessionView.noteOnReceivedForMidiLearn(deluge::ui::test::learn_cable(), 1, 60, 100))
+		    .to_be_true("the learn took it");
+		expect(clip->muteMIDICommand.containsSomething()).to_be_true("the clip's launch learned");
+		side.feed(diff::Step::pad(16, 0, false), ++at);
+		side.feed(diff::Step::press(ButtonId::Learn, false), ++at);
+		(void)side.frame(at += 100);
+		g_rig = nullptr;
 	});
 
 	it("logs a status pad's launch while playing and its toggle while stopped", _ {

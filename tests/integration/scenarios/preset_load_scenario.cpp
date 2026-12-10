@@ -40,12 +40,12 @@
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_host/host_lister.h"
+#include "gui/ui/shell_host/instance_lookup.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/walks/preset_navigation.h"
 #include "gui/ui/shell_host/walks/preset_walk.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
@@ -88,6 +88,7 @@
 #include <array>
 #include <cstdio>
 #include <iterator>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -103,8 +104,8 @@
 
 DELUGE_SCENARIO_DECLARE(preset_load);
 
-/// Drives SessionView's and ArrangerView's acquisition gestures for the AQ legs: the private state a pad or encoder
-/// handler reads is written as a user's press leaves it, and then the handler itself is called.
+/// Drives the session's and the arranger's acquisition gestures for the AQ legs: each makes the call into the host the
+/// scene's press or turn makes.
 class PresetAcquireProbe {
 	/// @brief The track kind the scene asks the host for, for @p type.
 	static deluge::project::TrackKind kindOf(OutputType type) {
@@ -178,23 +179,23 @@ public:
 		return true;
 	}
 
-	/// The select encoder turned while @p output's arranger row is auditioned.
+	/// The select encoder turned while @p output's arranger row is auditioned: its track's preset stepped (the
+	///        arranger scene's call into the host).
 	static void turnInArranger(Output* output, int8_t offset) {
-		arrangerView.outputsOnScreen[0] = output;
-		arrangerView.yPressedEffective = 0;
-		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
-		arrangerView.selectEncoderAction(offset);
+		auditioned_ = deluge::gui::shell_host::track_of(*output);
+		deluge::gui::shell_host::track_edits().step_track_preset(*auditioned_, offset);
 	}
 
 	/// Let go of the arranger row's audition.
 	static void endArrangerAudition() {
-		Output* output = arrangerView.outputsOnScreen[0];
-		currentUIMode = UI_MODE_NONE;
-		if (output != nullptr) {
-			arrangerView.endAudition(output);
+		if (const std::optional<deluge::project::TrackId> track = std::exchange(auditioned_, std::nullopt)) {
+			deluge::gui::shell_host::end_track_audition(*track);
 		}
-		arrangerView.outputsOnScreen[0] = nullptr;
 	}
+
+private:
+	/// The track whose arranger row a turn auditioned.
+	static inline std::optional<deluge::project::TrackId> auditioned_;
 };
 
 namespace {
