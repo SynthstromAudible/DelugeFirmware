@@ -98,7 +98,7 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
         run: |
-          zip -j "./$TAG.zip" README.txt ./*.bin ./*.elf
+          zip -j "./$TAG.zip" README.txt ./*.uf2 ./*.elf
       - name: Update Nightly Release
         uses: andelf/nightly-release@main #https://github.com/marketplace/actions/nightly-release
         env:

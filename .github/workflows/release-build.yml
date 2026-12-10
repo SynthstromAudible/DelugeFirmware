@@ -96,7 +96,7 @@ jobs:
           https://github.com/SynthstromAudible/DelugeFirmware/wiki/Update-guide
           END
           sed -i "s/\$TAG/$TAG/; s/\$GITHUB_SHA/$GITHUB_SHA/" README.txt
-          zip -j "./$TAG.zip" README.txt ./*.bin ./*.elf
+          zip -j "./$TAG.zip" README.txt ./*.uf2 ./*.elf
       - name: Create draft release or attach to existing one
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then

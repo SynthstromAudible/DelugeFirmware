@@ -29,6 +29,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import build_identity
+import stage_uf2
 import util
 import zero_sections
 
@@ -276,7 +277,7 @@ def stage_artifacts(root: Path, config: str) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     # The previous build's outputs go first: a staging that fails below must not leave them beside
     # an ELF that does not match them.
-    for suffix in (".elf", ".bin", ".hex", ".nmdump"):
+    for suffix in (".elf", ".bin", ".hex", ".nmdump", ".uf2"):
         (out_dir / f"deluge{suffix}").unlink(missing_ok=True)
     elf = out_dir / "deluge.elf"
     staging = out_dir / "deluge.elf.staging"
@@ -359,7 +360,13 @@ def stage_artifacts(root: Path, config: str) -> int:
         if result != 0:
             return result
 
-    print(f"Staged {elf.relative_to(root)} (+ .hex/.nmdump)")
+    # The installable form: a DAPP image the app-loader places, as USB UPDATE takes it.
+    result = stage_uf2.stage(root, sdk_config_args(root), elf, out_dir / "deluge.uf2")
+    if result != 0:
+        print("stage: the .uf2 could not be written", file=sys.stderr)
+        return result
+
+    print(f"Staged {elf.relative_to(root)} (+ .hex/.uf2/.nmdump)")
     return 0
 
 
