@@ -101,6 +101,41 @@ TEST(InstrumentInputTests, AnAudioOutputPassesALearnedCCToItsKnobs) {
 	LONGS_EQUAL(0, world.ofAudio(params::UNPATCHED_PAN));
 }
 
+// A learned knob turned while a region of its clip is step-edited sets the region as a step, also while the
+// automation editor is shown with its interpolation on: a region write ramps only where its caller asks, as the
+// editor does for what it writes (RegionInterpolation), not by which screen is shown.
+TEST(InstrumentInputTests, ALearnedKnobsRegionWriteStepsWhileTheAutomationEditorIsShown) {
+	Instruments world;
+	world.learn(*world.synth, 33, params::LOCAL_PAN);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	ModelStackWithAutoParam* lane = world.stack(memory)
+	                                    ->addTimelineCounter(world.synth_clip)
+	                                    ->addOtherTwoThingsButNoNoteRow(world.synth, &world.synth_clip->paramManager)
+	                                    ->getPatchedAutoParamFromId(params::LOCAL_PAN);
+	AutoParam* pan = lane->autoParam;
+	// A curve with a node either side of the region.
+	CHECK(pan->setNodeAtPos(0, 0, false) >= 0);
+	CHECK(pan->setNodeAtPos(72, 0, false) >= 0);
+
+	setRootUILowLevel(&automationView);
+	CHECK(automationView.interpolation);
+	view.activeModControllableModelStack.setTimelineCounter(world.synth_clip);
+	view.modPos = 24;
+	view.modLength = 24;
+	world.cc(33, 127);
+	int32_t in = pan->getValuePossiblyAtPos(12, lane);
+	int32_t out = pan->getValuePossiblyAtPos(30, lane);
+	int32_t region = pan->getValuePossiblyAtPos(24, lane);
+	view.modLength = 0;
+	view.modPos = 0xFFFFFFFF;
+	view.activeModControllableModelStack.setTimelineCounter(nullptr);
+	showNoUI();
+
+	CHECK(region > 0);
+	CHECK_EQUAL(0, in);
+	CHECK_EQUAL(region, out);
+}
+
 // Pitch bend learned to a parameter reaches a synth, a kit and an audio output through each one's forwarding
 // (offerReceivedPitchBendToLearnedParams()).
 TEST(InstrumentInputTests, EveryInstrumentPassesLearnedPitchBendOn) {
