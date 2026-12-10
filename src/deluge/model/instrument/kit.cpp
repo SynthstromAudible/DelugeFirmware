@@ -1574,7 +1574,8 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, MIDICab
 
 	// Note-on
 	if (on) {
-		const bool mpeInput = cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isChannelPartOfAnMPEZone(channel);
+		const bool mpeInput =
+		    cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].zones().is_member(static_cast<uint8_t>(channel));
 		// If input is MPE, we need to give the Drum the most recent MPE expression values received on the channel on
 		// the Device. It doesn't keep track of these when a note isn't on, and even if it did this new note might be on
 		// a different channel (just same notecode). And if non-MPE input, just set those finger-level MPE values to 0.
@@ -1749,7 +1750,7 @@ void Kit::offerReceivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineC
 	if (ccNumber != 74) {
 		return;
 	}
-	if (!cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isChannelPartOfAnMPEZone(channel)) {
+	if (!cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].zones().is_member(static_cast<uint8_t>(channel))) {
 		return;
 	}
 
@@ -1813,7 +1814,7 @@ void Kit::receivedCCForKit(ModelStackWithTimelineCounter* modelStackWithTimeline
 	if (ccNumber != 74) {
 		return;
 	}
-	if (!cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isChannelPartOfAnMPEZone(channel)) {
+	if (!cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].zones().is_member(static_cast<uint8_t>(channel))) {
 		return;
 	}
 

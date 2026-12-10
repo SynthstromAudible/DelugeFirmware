@@ -118,8 +118,8 @@ void laneInputLearned(Context& ctx, ::Kit& kit, ::Drum& drum, const InputLearn& 
 	// A CC learned as a note names no channel or zone of the cable's, so it brings no bend range.
 	const int32_t zone = input.channel_or_zone - MIDI_CHANNEL_MPE_LOWER_ZONE;
 	const int32_t bend = input.channel_or_zone >= IS_A_CC ? 0
-	                     : zone >= 0                      ? cable.mpeZoneBendRanges[zone][BEND_RANGE_FINGER_LEVEL]
-	                                                      : cable.inputChannels[input.channel_or_zone].bendRange;
+	                     : zone >= 0                      ? cable.zoneBendRange(zone, BEND_RANGE_FINGER_LEVEL)
+	                                                      : cable.channelBendRange(input.channel_or_zone);
 	::Clip* current = ctx.song.getCurrentClip();
 	if (bend != 0 && current != nullptr && current->type == ClipType::INSTRUMENT && current->output == &kit) {
 		auto* clip = static_cast<::InstrumentClip*>(current);
@@ -148,15 +148,15 @@ void trackInputLearned(Context& ctx, ::Instrument& instrument, const InputLearn&
 	int32_t main = 0;
 	if (input.channel_or_zone == MIDI_CHANNEL_MPE_LOWER_ZONE || input.channel_or_zone == MIDI_CHANNEL_MPE_UPPER_ZONE) {
 		const int32_t zone = input.channel_or_zone - MIDI_CHANNEL_MPE_LOWER_ZONE;
-		main = cable.mpeZoneBendRanges[zone][BEND_RANGE_MAIN];
-		const int32_t finger = cable.mpeZoneBendRanges[zone][BEND_RANGE_FINGER_LEVEL];
+		main = cable.zoneBendRange(zone, BEND_RANGE_MAIN);
+		const int32_t finger = cable.zoneBendRange(zone, BEND_RANGE_FINGER_LEVEL);
 		if (finger != 0 && (active == nullptr || !active->hasAnyPitchExpressionAutomationOnNoteRows())
 		    && params != nullptr && params->getOrCreateExpressionParamSet() != nullptr) {
 			bendRangeFor(active, nullptr, *params, BEND_RANGE_FINGER_LEVEL, finger); // the active clip's own
 		}
 	}
 	else if (input.channel_or_zone < IS_A_CC) {
-		main = cable.inputChannels[input.channel_or_zone].bendRange;
+		main = cable.channelBendRange(input.channel_or_zone);
 	}
 	if (main != 0 && params != nullptr && !bendAutomated(*params, /*forDrum=*/false)) {
 		bendRangeFor(active, nullptr, *params, BEND_RANGE_MAIN, main);

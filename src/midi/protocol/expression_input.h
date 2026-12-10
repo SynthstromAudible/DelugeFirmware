@@ -56,6 +56,8 @@ private:
 struct Effects {
 	/// @brief Each pitch bend range that changed.
 	BendRangeChanges bend_ranges;
+	/// @brief Whether an MPE configuration was accepted, whether or not it changed anything.
+	bool configured = false;
 	/// @brief Whether either zone moved.
 	bool zones_changed = false;
 	/// @brief The channels whose zone changed (bit n channel n): their held notes belong to another owner now.
@@ -117,6 +119,7 @@ public:
 		         && (rpn.channel == 0 || rpn.channel == 15)) {
 			const Zone zone = rpn.channel == 0 ? Zone::Lower : Zone::Upper;
 			effects = set_zone(zone, msb);
+			effects.configured = true;
 			if (msb > 0) {
 				for (const BendRangeKind kind : {BendRangeKind::Main, BendRangeKind::Member}) {
 					const uint8_t range = kind == BendRangeKind::Main ? kDefaultMainRange : kDefaultMemberRange;
@@ -135,6 +138,24 @@ public:
 		Effects effects;
 		effects.moved = zones_.set(zone, members);
 		effects.zones_changed = zones_ != before;
+		return effects;
+	}
+
+	/// @brief Sets a zone as a saved file does: it yields to the other zone (MpeZones::set_yielding), no range reset.
+	constexpr Effects set_zone_yielding(Zone zone, uint8_t members) {
+		const MpeZones before = zones_;
+		Effects effects;
+		effects.moved = zones_.set_yielding(zone, members);
+		effects.zones_changed = zones_ != before;
+		return effects;
+	}
+
+	/// @brief Replaces both zones with @p zones as given, resetting no range.
+	constexpr Effects set_zones(const MpeZones& zones) {
+		Effects effects;
+		effects.moved = zones_.moved_to(zones);
+		effects.zones_changed = zones_ != zones;
+		zones_ = zones;
 		return effects;
 	}
 

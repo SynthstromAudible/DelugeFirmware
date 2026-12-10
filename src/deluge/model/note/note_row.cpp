@@ -3323,10 +3323,10 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 			int32_t newBendRange;
 			int32_t zone = midiInput->channelOrZone - MIDI_CHANNEL_MPE_LOWER_ZONE;
 			if (zone >= 0) { // MPE input
-				newBendRange = midiInput->cable->mpeZoneBendRanges[zone][BEND_RANGE_FINGER_LEVEL];
+				newBendRange = midiInput->cable->zoneBendRange(zone, BEND_RANGE_FINGER_LEVEL);
 			}
 			else { // Regular MIDI input
-				newBendRange = midiInput->cable->inputChannels[midiInput->channelOrZone].bendRange;
+				newBendRange = midiInput->cable->channelBendRange(midiInput->channelOrZone);
 			}
 
 			if (newBendRange) {

@@ -151,6 +151,36 @@ describe mpe_zones("deluge::midi::MpeZones", $ {
 		expect(zones.set(Zone::Lower, 14)).to_equal(channels(8, 15));
 	});
 
+	it("counts only channels 1 to 14 in a zone as members, never a master", _ {
+		auto zones = lower(7);
+		(void)zones.set(Zone::Upper, 3); // upper last member 12
+		for (uint8_t c = 0; c < 16; c++) {
+			expect(zones.is_member(c)).to_equal(c >= 1 && c <= 14 && (c <= 7 || c >= 12));
+		}
+		expect(MpeZones{}.is_member(0)).to_equal(false);
+		expect(MpeZones{}.is_member(15)).to_equal(false);
+	});
+
+	it("moves the zone it sets, not the other, when it yields", _ {
+		MpeZones zones;
+		(void)zones.set(Zone::Upper, 5);                          // upper last member 10
+		expect(zones.set_yielding(Zone::Lower, 12)).to_equal(channels(0, 9)); // lower stops below the upper zone
+		expect(zones.lower_last_member()).to_equal(uint8_t{9});
+		expect(zones.upper_last_member()).to_equal(uint8_t{10});
+		auto other = lower(9);
+		(void)other.set_yielding(Zone::Upper, 10);                // upper last member 5 yields to the lower zone
+		expect(other.upper_last_member()).to_equal(uint8_t{10});
+		expect(other.lower_last_member()).to_equal(uint8_t{9});
+	});
+
+	it("takes both last members as given, moving neither zone", _ {
+		const auto zones = MpeZones::with_last_members(10, 3); // overlapping: the lower zone is read first
+		expect(zones.lower_last_member()).to_equal(uint8_t{10});
+		expect(zones.upper_last_member()).to_equal(uint8_t{3});
+		expect(owner(zones, 2)).to_equal(1);
+		expect(owner(zones, 12)).to_equal(2);
+	});
+
 	it("moves nothing when a zone is set to what it already is", _ {
 		auto zones = lower(7);
 		expect(zones.set(Zone::Lower, 7)).to_equal(uint16_t{0});

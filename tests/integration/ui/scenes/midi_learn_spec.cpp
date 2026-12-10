@@ -351,7 +351,7 @@ public:
 /// rather than assuming it equals the channel is what keeps the two sides comparable on an MPE
 /// port, where they would differ.
 uint8_t zone_of(::MIDICable& cable, uint8_t channel) {
-	return static_cast<uint8_t>(cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].channelToZone(channel));
+	return static_cast<uint8_t>(::channelOrZone(cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].zones(), channel));
 }
 
 /// @brief The `UiEvent` `ShellHostUI::noteOnReceivedForMidiLearn` builds (`gui/ui/shell_host_ui.cpp`).
@@ -525,13 +525,13 @@ struct CableDefaults {
 	int32_t velocity;
 	uint8_t bend;
 	CableDefaults(::MIDICable& c, uint8_t ch, int32_t v, uint8_t b)
-	    : cable(c), channel(ch), velocity(c.defaultVelocityToLevel), bend(c.inputChannels[ch].bendRange) {
+	    : cable(c), channel(ch), velocity(c.defaultVelocityToLevel), bend(c.channelBendRange(ch)) {
 		cable.defaultVelocityToLevel = v;
-		cable.inputChannels[ch].bendRange = b;
+		cable.expressionInput().set_channel_bend_range(ch, b);
 	}
 	~CableDefaults() {
 		cable.defaultVelocityToLevel = velocity;
-		cable.inputChannels[channel].bendRange = bend;
+		cable.expressionInput().set_channel_bend_range(channel, bend);
 	}
 	CableDefaults(const CableDefaults&) = delete;
 	CableDefaults& operator=(const CableDefaults&) = delete;
@@ -1283,7 +1283,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	//
 	// Legacy is driven from a different sentinel too, and a wider one: `PlaybackHandler`'s
 	// dispatchers rather than `View`'s methods. That is what makes these transport examples --
-	// `noteMessageReceived`'s `UI_MODE_MIDI_LEARN` gate, its `channelToZone` mapping and its
+	// `noteMessageReceived`'s `UI_MODE_MIDI_LEARN` gate, its `channelOrZone` mapping and its
 	// UI-first `if`/`else` are all inside the compared path.
 
 	it("MidiNoteOn: legacy's note-on DISPATCHER and the Router reach the same `LearnedMIDI`", _ {
@@ -1792,10 +1792,10 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
 		currentSong = fixture.song;
-		const uint8_t main_before = cables().a.mpeZoneBendRanges[0][BEND_RANGE_MAIN];
-		const uint8_t finger_before = cables().a.mpeZoneBendRanges[0][BEND_RANGE_FINGER_LEVEL];
-		cables().a.mpeZoneBendRanges[0][BEND_RANGE_MAIN] = 3;
-		cables().a.mpeZoneBendRanges[0][BEND_RANGE_FINGER_LEVEL] = 24;
+		const uint8_t main_before = cables().a.zoneBendRange(0, BEND_RANGE_MAIN);
+		const uint8_t finger_before = cables().a.zoneBendRange(0, BEND_RANGE_FINGER_LEVEL);
+		cables().a.expressionInput().set_zone_bend_range(mpeZoneOfIndex(0), bendRangeKindOf(BEND_RANGE_MAIN), 3);
+		cables().a.expressionInput().set_zone_bend_range(mpeZoneOfIndex(0), bendRangeKindOf(BEND_RANGE_FINGER_LEVEL), 24);
 		actionLogger.deleteAllLogs();
 
 		expect(reset_legacy_learn()).to_be_true();
@@ -1812,8 +1812,8 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		                    deluge::project::ClipAddress{fixture.clip->id()}, "bendRangeMPE"))
 		    .to_equal(std::string{"24"});
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
-		cables().a.mpeZoneBendRanges[0][BEND_RANGE_MAIN] = main_before;
-		cables().a.mpeZoneBendRanges[0][BEND_RANGE_FINGER_LEVEL] = finger_before;
+		cables().a.expressionInput().set_zone_bend_range(mpeZoneOfIndex(0), bendRangeKindOf(BEND_RANGE_MAIN), main_before);
+		cables().a.expressionInput().set_zone_bend_range(mpeZoneOfIndex(0), bendRangeKindOf(BEND_RANGE_FINGER_LEVEL), finger_before);
 		currentSong = saved;
 	});
 
@@ -1886,14 +1886,13 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		    ctx.addresses.note_row
 		        ? recorded_row(*fixture.song, deluge::project::SettingGroupId::NOTE_ROW, *ctx.addresses.note_row, "bendRange")
 		        : std::string{};
-		// Channel 0 + IS_A_CC read as an MPE zone names zone 2, past the cable's two: plant a range where that zone's
-		// finger range would be read, inside the cable.
-		const int32_t misread_zone = IS_A_CC - MIDI_CHANNEL_MPE_LOWER_ZONE;
-		auto* const misread = reinterpret_cast<uint8_t*>(&cables().a.mpeZoneBendRanges[0][0])
-		                      + (misread_zone * 2) + BEND_RANGE_FINGER_LEVEL;
-		expect(misread).to_be_less_than(reinterpret_cast<uint8_t*>(&cables().a) + sizeof(::MIDICable));
-		const uint8_t zone_finger = *misread;
-		*misread = 9;
+		// Channel 0 + IS_A_CC names no channel or zone of the cable's. Plant a range in every place it could be
+		// mistaken for (channel 0's own range and both zones' finger ranges), so a misread would show.
+		deluge::midi::ExpressionInput& input = cables().a.expressionInput();
+		const deluge::midi::ExpressionInput saved_input = input;
+		input.set_channel_bend_range(0, 9);
+		input.set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, 9);
+		input.set_zone_bend_range(deluge::midi::Zone::Upper, deluge::midi::BendRangeKind::Member, 9);
 
 		LearnRig rig;
 		rig.ml.set_model(&fixture.song->project);
@@ -1902,7 +1901,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		rig.ml.cc_received(deluge::midi::id_of(cables().a), 0, 74, 100);
 		rig.ml.thing_pressed(LearnTarget::drum_input(*drum->id()), false);
 
-		*misread = zone_finger;
+		input = saved_input;
 		expect(drum->midiInput.channelOrZone).to_equal(static_cast<int32_t>(IS_A_CC));
 		if (ctx.addresses.note_row) {
 			expect(recorded_row(*fixture.song, deluge::project::SettingGroupId::NOTE_ROW, *ctx.addresses.note_row,

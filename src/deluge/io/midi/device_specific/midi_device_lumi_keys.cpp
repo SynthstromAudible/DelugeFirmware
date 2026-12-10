@@ -35,8 +35,8 @@ bool MIDIDeviceLumiKeys::matchesVendorProduct(uint16_t vendorId, uint16_t produc
 }
 
 void MIDIDeviceLumiKeys::hookOnConnected() {
-	uint8_t upperZoneLastChannel = this->ports[MIDI_DIRECTION_INPUT_TO_DELUGE].mpeUpperZoneLastMemberChannel;
-	uint8_t lowerZoneLastChannel = this->ports[MIDI_DIRECTION_INPUT_TO_DELUGE].mpeLowerZoneLastMemberChannel;
+	uint8_t upperZoneLastChannel = this->ports[MIDI_DIRECTION_INPUT_TO_DELUGE].upperZoneLastMemberChannel();
+	uint8_t lowerZoneLastChannel = this->ports[MIDI_DIRECTION_INPUT_TO_DELUGE].lowerZoneLastMemberChannel();
 
 	Scale currentScale = determineScaleAndRootNoteOffsetFromNotes(currentSong->project.scale.key.modeNotes);
 

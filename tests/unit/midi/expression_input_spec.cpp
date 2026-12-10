@@ -135,6 +135,15 @@ describe expression_input("deluge::midi::ExpressionInput", $ {
 		expect(input.zones().is_on(Zone::Lower)).to_equal(false);
 	});
 
+	it("sets a zone yielding to the other through set_zone_yielding, resetting no range", _ {
+		ExpressionInput input;
+		(void)input.set_zone(Zone::Upper, 5);
+		const auto effects = input.set_zone_yielding(Zone::Lower, 12);
+		expect(input.zones().lower_last_member()).to_equal(uint8_t{9});
+		expect(effects.zones_changed).to_equal(true);
+		expect(effects.bend_ranges.size()).to_equal(size_t{0});
+	});
+
 	it("previews the same effects it applies, and changes nothing", _ {
 		auto input = with_lower(7);
 		(void)input.apply(bend(0, 12));
@@ -154,6 +163,28 @@ describe expression_input("deluge::midi::ExpressionInput", $ {
 		expect(effects.moved).to_equal(uint16_t{0x00F0});
 		expect(effects.bend_ranges.size()).to_equal(size_t{0});
 		expect(input.zone_bend_range(Zone::Lower, BendRangeKind::Main)).to_equal(uint8_t{12});
+	});
+
+	it("replaces both zones as given through set_zones, resetting no range", _ {
+		auto input = with_lower(7);
+		(void)input.apply(bend(0, 12));
+		const auto effects = input.set_zones(MpeZones::with_last_members(3, 12));
+		expect(input.zones().lower_last_member()).to_equal(uint8_t{3});
+		expect(input.zones().upper_last_member()).to_equal(uint8_t{12});
+		expect(effects.zones_changed).to_equal(true);
+		expect(effects.moved).to_equal(uint16_t{0xF0F0});
+		expect(effects.bend_ranges.size()).to_equal(size_t{0});
+		expect(input.zone_bend_range(Zone::Lower, BendRangeKind::Main)).to_equal(uint8_t{12});
+	});
+
+	it("reports an accepted MPE configuration as configured even when it changes nothing", _ {
+		auto input = with_lower(7);
+		const auto same = input.apply(mcm(0, 7));
+		expect(same.configured).to_equal(true);
+		expect(same.zones_changed).to_equal(false);
+		expect(same.moved).to_equal(uint16_t{0});
+		expect(input.apply(mcm(3, 7)).configured).to_equal(false);
+		expect(input.apply(bend(0, 4)).configured).to_equal(false);
 	});
 
 	it("does nothing for any other parameter", _ {

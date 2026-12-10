@@ -39,6 +39,7 @@
 #include "storage/smsysex.h"
 #include "util/notify.h"
 #include "util/output_trace.h"
+#include "util/sound_menu_open.h"
 #include <algorithm>
 #include <array>
 #include <span>
@@ -479,6 +480,42 @@ void MidiEngine::checkIncomingUsbMidi() {
 	}
 }
 
+namespace {
+
+/// A registered parameter received on @p cable's input: the protocol state applies it, the app acts on its effects
+/// (the song learns each bend range; an MPE configuration recounts the zones, marks the devices to save and refreshes
+/// the menus).
+void registeredParameterReceived(MIDICable& cable, const deluge::midi::Rpn& rpn) {
+	deluge::midi::ExpressionInput& input = cable.expressionInput();
+	// phase 4a Task 4 removes this: fix 1. Until then an MPE configuration for a zone that is off is ignored, as
+	// before.
+	if (rpn.number == deluge::midi::kRpnMpeConfiguration
+	    && ((rpn.channel == 0 && !input.zones().is_on(deluge::midi::Zone::Lower))
+	        || (rpn.channel == 15 && !input.zones().is_on(deluge::midi::Zone::Upper)))) {
+		return;
+	}
+	const deluge::midi::Effects effects = input.apply(rpn);
+	if (effects.bend_ranges.size() == 0 && !effects.configured) {
+		return;
+	}
+	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
+	for (const deluge::midi::BendRangeChange& change : effects.bend_ranges) {
+		const int32_t channelOrZone =
+		    change.zone ? MIDI_CHANNEL_MPE_LOWER_ZONE + mpeZoneIndexOf(*change.zone) : change.channel;
+		modelStack->song->midiCableBendRangeUpdatedViaMessage(modelStack, cable, channelOrZone,
+		                                                      whichBendRangeOf(change.kind), change.semitones);
+	}
+	if (effects.configured) {
+		MIDIDeviceManager::recountSmallestMPEZones();
+		MIDIDeviceManager::anyChangesToSave = true;
+		// TODO: we're supposed to also ensure no notes left on by channels no longer in use...
+		deluge::gui::ui::mpeZonesPotentiallyUpdated();
+	}
+}
+
+} // namespace
+
 #define MISSING_MESSAGE_CHECK 0
 
 #if MISSING_MESSAGE_CHECK
@@ -549,25 +586,8 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, u
 
 					// Interpret RPN stuff, before we additionally try to process the CC within the song, in case it
 					// means something different to the user.
-					switch (data1) {
-					case 100: // RPN LSB
-						cable.inputChannels[channel].rpnLSB = data2;
-						break;
-
-					case 101: // RPN MSB
-						cable.inputChannels[channel].rpnMSB = data2;
-						break;
-
-					case 6: { // (RPN) data entry MSB
-						alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-						ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-						cable.dataEntryMessageReceived(modelStack, channel, data2);
-						break;
-					}
-					default: { // not an rpn - let's reset the msb/lsb
-						cable.inputChannels[channel].rpnLSB = 0x7F;
-						cable.inputChannels[channel].rpnMSB = 0x7F;
-					}
+					if (const auto rpn = cable.rpn.feed(message)) {
+						registeredParameterReceived(cable, *rpn);
 					}
 
 					playbackHandler.midiCCReceived(cable, channel, data1, data2, &shouldDoMidiThruNow);

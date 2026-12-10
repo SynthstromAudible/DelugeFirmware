@@ -34,6 +34,17 @@ public:
 	static constexpr uint8_t kUpperOff = 15;
 	static constexpr uint8_t kChannels = 16;
 
+	MpeZones() = default;
+
+	/// @brief The zones exactly as given, neither moved out of the other's way: a menu's settings or a saved file's
+	/// values, which hold both at once. Where they overlap, a channel reads as the lower zone's.
+	[[nodiscard]] static constexpr MpeZones with_last_members(uint8_t lower_last, uint8_t upper_last) {
+		MpeZones zones;
+		zones.lower_last_ = lower_last;
+		zones.upper_last_ = upper_last;
+		return zones;
+	}
+
 	[[nodiscard]] constexpr uint8_t lower_last_member() const { return lower_last_; }
 	[[nodiscard]] constexpr uint8_t upper_last_member() const { return upper_last_; }
 
@@ -56,6 +67,10 @@ public:
 		return std::nullopt;
 	}
 	[[nodiscard]] constexpr bool is_in_a_zone(uint8_t channel) const { return zone_of(channel).has_value(); }
+	/// @brief Whether @p channel is a zone's member channel: 1 to 14, in a zone, never a master.
+	[[nodiscard]] constexpr bool is_member(uint8_t channel) const {
+		return channel >= 1 && channel <= 14 && is_in_a_zone(channel);
+	}
 	[[nodiscard]] constexpr bool is_master(uint8_t channel) const {
 		return (lower_last_ != kLowerOff && channel == 0) || (upper_last_ != kUpperOff && channel == 15);
 	}
@@ -71,6 +86,21 @@ public:
 		else {
 			upper_last_ = static_cast<uint8_t>(kUpperOff - members);
 			move_lower_out_of_the_way();
+		}
+		return before.moved_to(*this);
+	}
+
+	/// @brief Sets @p zone to @p members member channels and moves that zone, not the other, out of the other's way:
+	/// a saved file read after the user or an MCM set the other zone yields to it. Returns the moved channels.
+	constexpr uint16_t set_yielding(Zone zone, uint8_t members) {
+		const MpeZones before = *this;
+		if (zone == Zone::Lower) {
+			lower_last_ = members;
+			move_lower_out_of_the_way();
+		}
+		else {
+			upper_last_ = static_cast<uint8_t>(kUpperOff - members);
+			move_upper_out_of_the_way();
 		}
 		return before.moved_to(*this);
 	}
