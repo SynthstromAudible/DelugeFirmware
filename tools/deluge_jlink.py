@@ -6,20 +6,13 @@ codes, same JSON shape, so the two are interchangeable in scripts and CI. Use th
 suspect -- notably to A/B the boot-hang rate and the apparent slowness while a debugger is attached,
 since the two backends differ in how they reset the core and how hard they poll RTT.
 
-Mechanism (the recipe from IDE_Configs/vscode/launch.json's "deluge-rust" config, which is what the
-RAM-linked Rust firmware needs):
-
-  JLinkGDBServer -jlinkscriptfile rza1_debug.JLinkScript   (halt-only reset: asserting nRESET would
-                                                            run the ROM bootloader instead of us)
-  arm-none-eabi-gdb: monitor reset
-                     monitor cp15 1,0,0,0 = 0x00C50078     (MMU + caches off before the load)
-                     monitor cp15 12,0,0,0 = 0x20000000    (VBAR)
-                     monitor memU32 <CHCTRL n> = 0x0A      (every DMA channel stopped: the halted
-                                                            firmware's rings would write into the load)
-                     load                                  (the image is RAM-linked)
-                     set $cpsr = 0x1DF                     (SVC, IRQ/FIQ masked)
-                     monitor exec SetRTTAddr <_SEGGER_RTT>
-                     continue
+The load goes through the app-loader's menu (tools/probe_load.py). The probe asks the next boot to hold,
+resets the board, waits for the loader's answer, writes the ELF's segments through the uncached mirror (SRAM
+ones into the loader's staging window), and requests the launch. The loader starts SDRAM and does the
+trampoline's cache maintenance. The JLinkScript's halt-only reset is no longer what starts the image. Before
+the reset a preflight reads the trace-pin state (probe_load.preflight): pins that hold the SPI flash are
+cleared, or the load is refused with the reason; a loader that never holds is diagnosed from the core's state.
+After the launch request gdb resumes the core, which the load leaves halted, and RTT is attached.
 
 Two traps this deliberately avoids, both learned the hard way:
 
@@ -58,7 +51,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import probe_load
 import rig_lock
+from deluge_trace.elf import Elf
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The toolchain ./dbt uses: DBT_TOOLCHAIN_PATH's when set (a worktree shares its clone's), else the one in the checkout.
@@ -131,19 +126,6 @@ def rtt_address(elf: str, nm: str) -> str | None:
         parts = line.split()
         if len(parts) == 3 and parts[2] == "_SEGGER_RTT":
             return "0x" + parts[0]
-    return None
-
-
-def entry_point(elf: str, readelf: str) -> str | None:
-    try:
-        out = subprocess.run(
-            [readelf, "-h", elf], capture_output=True, text=True, check=False
-        ).stdout
-    except OSError:
-        return None
-    for line in out.splitlines():
-        if "Entry point" in line:
-            return line.split()[-1]
     return None
 
 
@@ -246,12 +228,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--rtt-address", default=None, help="override the _SEGGER_RTT address"
     )
     ap.add_argument(
-        "--before-run",
+        "--paint",
         action="append",
         default=[],
-        metavar="GDB",
-        help="a gdb command run after the load and before the core starts, e.g. a `restore` that paints"
-        " memory (repeatable; ignored with --no-load)",
+        type=probe_load.parse_paint,
+        metavar="ADDR:LEN:WORD",
+        help="fill LEN bytes at ADDR with the 32-bit WORD before the image runs, e.g. a stack paint (repeatable;"
+        " ignored with --no-load)",
     )
     rig_lock.add_argument(ap)
     return ap
@@ -274,6 +257,7 @@ class Target:
     gdb: subprocess.Popen
     gdb_script: str
     deadline: float
+    files: Path
 
     def connect_rtt(self, deadline: float) -> socket.socket:
         """Connects to the RTT telnet port, retrying until `deadline`: the server drops a connection until
@@ -300,32 +284,92 @@ class Target:
                 proc.kill()
         if os.path.exists(self.gdb_script):
             os.unlink(self.gdb_script)
+        shutil.rmtree(self.files, ignore_errors=True)
 
 
-# Each DMAC channel's CHCTRL (RZ/A1L TRM: channels 0-7 from 0xE8200000 every 0x40, channels 8-15
-# from 0xE8200400, CHCTRL at +0x28), and the write that stops it: CLREN | SWRST.
-DMA_CHCTRL = [0xE820_0028 + ch * 0x40 for ch in range(8)] + [
-    0xE820_0428 + ch * 0x40 for ch in range(8)
-]
-DMA_STOP = 0x0000_000A
+def gdb_script(
+    elf, paints: list[probe_load.Paint], rtt_addr: str, files: Path
+) -> list[str]:
+    """The gdb script after `target extended-remote`: the load through the loader's menu, then RTT, then run.
 
-
-def load_commands(entry: str | None, before_run: list[str]) -> list[str]:
-    """The gdb commands that load the image and leave the core ready to run it.
-
-    The halt-only reset stops the core but no peripheral, so a firmware's DMA keeps running while
-    the image is loaded, and a ring (a UART receive, an audio stream) writes into it. The image's
-    own start-up stops every channel, but only once it runs, so every channel is stopped first."""
-    cmds = [
-        "monitor reset",
-        "monitor cp15 1, 0, 0, 0 = 0x00C50078",
-        "monitor cp15 12, 0, 0, 0 = 0x20000000",
+    The load leaves the core halted after the launch request, so the final `continue` is what lets the loader
+    see it."""
+    return probe_load.jlink_commands(probe_load.plan(elf, paints), files) + [
+        f"monitor exec SetRTTAddr {rtt_addr}",
+        "continue",
     ]
-    cmds += [f"monitor memU32 {addr:#010x} = {DMA_STOP:#010x}" for addr in DMA_CHCTRL]
-    cmds += ["load", "set $cpsr = 0x1DF"]
-    if entry:
-        cmds.append(f"set $pc = {entry}")
-    return cmds + before_run
+
+
+_PROBE_LINE = re.compile(
+    r"^deluge-probe-load: (\w+) = (0x[0-9a-fA-F]+|\d+)\s*$", re.MULTILINE
+)
+
+
+def parse_reads(lines: list[str]) -> dict[str, int]:
+    """The `deluge-probe-load: <name> = <value>` lines gdb printed: names are `pc`, `cpsr` or an address as
+    printf's `%#x` writes it. The last value of a name wins."""
+    return {m[1]: int(m[2], 0) for m in _PROBE_LINE.finditer("\n".join(lines))}
+
+
+def _read(reads: dict[str, int], addr: int) -> int:
+    return reads.get(f"{addr:#x}", reads.get(f"{addr:x}", 0))
+
+
+def diagnose_never_held(lines: list[str]) -> str | None:
+    """The diagnosis for a gdb transcript in which the loader never held, or None when it did not report that."""
+    if not any("deluge-probe-load: the loader never held" in ln for ln in lines):
+        return None
+    reads = parse_reads(lines)
+    words = [
+        _read(reads, probe_load.XIP_BASE + 4 * i)
+        for i in range(probe_load._VECTOR_WORDS)
+    ]
+    return probe_load.diagnose_hold_timeout(
+        reads.get("pc", 0),
+        reads.get("cpsr", 0),
+        _read(reads, probe_load.ICEREG_JTTRCSEL),
+        words,
+        _read(reads, probe_load.MAILBOX + probe_load.MIRROR),
+    )
+
+
+def preflight_load(run_gdb) -> None:
+    """Check the trace pins before the hold-and-reset; raises TargetError when the board cannot boot the loader.
+
+    `run_gdb(commands)` runs gdb commands in a session on the target and returns its output lines. A set
+    TRCMUX_SEL is cleared once and the reads repeated."""
+    prologue = ["monitor halt"]
+
+    def look(cleared: bool, extra: list[str]) -> probe_load.Preflight:
+        reads = parse_reads(
+            run_gdb(prologue + extra + probe_load.preflight_reads_jlink())
+        )
+        return probe_load.preflight(
+            _read(reads, probe_load.ICEREG_JTTRCSEL),
+            _read(reads, probe_load.XIP_BASE),
+            cleared=cleared,
+        )
+
+    verdict = look(False, [])
+    if verdict.action is probe_load.Action.CLEAR:
+        verdict = look(True, probe_load.clear_trcmux_jlink())
+    if verdict.action is probe_load.Action.REFUSE:
+        raise TargetError(3, "probe-error", verdict.message)
+
+
+def run_gdb_batch(gdb: str, commands: list[str], files: Path) -> list[str]:
+    """Runs `commands` in a short gdb session and returns its output lines; the server stays up between
+    sessions."""
+    path = files / "session.gdb"
+    path.write_text("\n".join(commands) + "\nquit\n")
+    out = subprocess.run(
+        [gdb, "-q", "-batch", "-x", str(path)],
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+        check=False,
+    )
+    return (out.stdout + out.stderr).splitlines()
 
 
 def start_target(args: argparse.Namespace, res: Result, started: float) -> Target:
@@ -400,22 +444,36 @@ def start_target(args: argparse.Namespace, res: Result, started: float) -> Targe
         srv.kill()
         raise TargetError(3, "probe-error", "J-Link GDB server never opened its port")
 
-    entry = entry_point(args.elf, DEFAULT_NM.replace("-nm", "-readelf"))
-    script = [
+    load_dir = Path(tempfile.mkdtemp(prefix="deluge-probe-load-"))
+    header = [
         "set pagination off",
         "set confirm off",
         f"target extended-remote :{GDB_PORT}",
     ]
-    if not args.no_load:
-        script += load_commands(entry, args.before_run)
-    script += [f"monitor exec SetRTTAddr {addr}", "continue"]
+    script = list(header)
+    if args.no_load:
+        script += [f"monitor exec SetRTTAddr {addr}", "continue"]
+    else:
+        try:
+            script += gdb_script(Elf(args.elf), args.paint, addr, load_dir)
+            preflight_load(
+                lambda cmds: run_gdb_batch(args.gdb, header + cmds, load_dir)
+            )
+        except (probe_load.PlanError, ValueError) as exc:
+            srv.kill()
+            raise TargetError(
+                4, "usage", f"cannot load through the loader: {exc}"
+            ) from exc
+        except TargetError:
+            srv.kill()
+            raise
 
     with tempfile.NamedTemporaryFile("w", suffix=".gdb", delete=False) as handle:
         handle.write("\n".join(script) + "\n")
-        gdb_script = handle.name
+        gdb_script_path = handle.name
 
     gdb = subprocess.Popen(
-        [args.gdb, "-q", "-x", gdb_script, args.elf],
+        [args.gdb, "-q", "-x", gdb_script_path, args.elf],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -428,28 +486,32 @@ def start_target(args: argparse.Namespace, res: Result, started: float) -> Targe
             line = line.rstrip()
             if line:
                 res.probe_log.append(line)
-                if "Transfer rate" in line:
+                if "deluge-probe-load: launch requested" in line:
                     res.flashed = True
 
     threading.Thread(target=drain_gdb, daemon=True).start()
 
-    # Wait for the load to finish before touching RTT. The GDB server opens port 19021 at startup
+    # Wait for the launch request before touching RTT. The GDB server opens port 19021 at startup
     # whether or not a control block exists, so connecting early yields the banner and an immediate
-    # close -- and the block is only valid once rtt-target has initialised it.
+    # close -- and the block is only valid once the image runs and rtt-target has initialised it.
     if not args.no_load:
         while time.time() < deadline and not res.flashed and gdb.poll() is None:
             time.sleep(0.25)
         if not res.flashed:
-            gdb.kill()
+            gdb.wait(timeout=5) if gdb.poll() is not None else gdb.kill()
             srv.kill()
+            time.sleep(0.2)
             raise TargetError(
-                3, "probe-error", "load never completed (no transfer rate reported)"
+                3,
+                "probe-error",
+                diagnose_never_held(res.probe_log)
+                or "the launch was never requested (the load did not finish)",
             )
     if not wait_for_port(RTT_PORT, min(deadline, time.time() + 30)):
         gdb.kill()
         srv.kill()
         raise TargetError(3, "probe-error", "J-Link RTT telnet port never opened")
-    return Target(srv, gdb, gdb_script, deadline)
+    return Target(srv, gdb, gdb_script_path, deadline, load_dir)
 
 
 def main() -> int:

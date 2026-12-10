@@ -12,8 +12,8 @@ set print sevenbit-strings off
 # --- procedures defined in scripts/debug/openocd/rza1l.cfg.
 
 # Load the RAM-linked image and leave the core at its entry point, ready to
-# `continue`. Same steps as tools/deluge_jlink.py: halt without pulling nRESET,
-# MMU/caches off, VBAR, DMA stopped, load, SVC mode with IRQ/FIQ masked.
+# `continue`. This is the OpenOCD load straight to RAM; tools/deluge_jlink.py loads
+# through the app-loader's menu instead.
 # `dbt gdb` sets $deluge_elf and $deluge_entry, which selects the AHB-AP load
 # (about 2.5x faster); otherwise this falls back to GDB's own `load`.
 define deluge-load

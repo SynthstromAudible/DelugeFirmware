@@ -393,7 +393,8 @@ def diagnose_hold_timeout(
     mode = cpu_mode(cpsr)
     mailbox = _MAILBOX_NAMES.get(mailbox_word, f"{mailbox_word:#010x}")
     facts = (
-        f"the loader did not hold within {HOLD_WAIT_S + HOLD_POLLS * HOLD_POLL_S:g} s: core at {pc:#010x} in {mode} mode; "
+        f"the loader did not hold within {HOLD_WAIT_S + HOLD_POLLS * HOLD_POLL_S:g} s: "
+        f"core at {pc:#010x} in {mode} mode; "
         f"flash at {XIP_BASE:#x} {'reads all 0xFF' if flash_ff else 'is not all 0xFF'}; "
         f"TRCMUX_SEL {'set' if mux else 'clear'}; mailbox {mailbox}."
     )

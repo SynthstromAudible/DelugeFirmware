@@ -41,10 +41,8 @@ import argparse
 import json
 import os
 import re
-import struct
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -262,17 +260,14 @@ def check(args: argparse.Namespace, lo: int, hi: int) -> int:
         )
         return 3
 
-    with tempfile.TemporaryDirectory() as tmp:
-        paint = Path(tmp) / "stack-paint.bin"
-        paint.write_bytes(struct.pack("<I", STACK_PAINT) * ((hi - lo) // 4))
-        cmd = [
-            sys.executable, str(REPO / "tools" / "deluge_jlink.py"), str(args.elf),
-            "--select", f"IP={rig.probe_address(args.host)}",
-            "--timeout", str(args.window), "--json", "--quiet",
-            "--fail-on", "panicked at",
-            "--before-run", f"restore {paint} binary {lo:#x}",
-        ]  # fmt: skip
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    cmd = [
+        sys.executable, str(REPO / "tools" / "deluge_jlink.py"), str(args.elf),
+        "--select", f"IP={rig.probe_address(args.host)}",
+        "--timeout", str(args.window), "--json", "--quiet",
+        "--fail-on", "panicked at",
+        "--paint", f"{lo:#x}:{hi - lo:#x}:{STACK_PAINT:#x}",
+    ]  # fmt: skip
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     try:
         run = json.loads(proc.stdout)
     except json.JSONDecodeError:

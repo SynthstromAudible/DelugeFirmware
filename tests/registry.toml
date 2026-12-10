@@ -2665,7 +2665,7 @@ run = ["python3", "-m", "unittest", "test_x86_parity"]
 name = "deluge-jlink"
 template = "unittest"
 path = "tools"
-gates = "deluge_jlink's load script stops every DMA channel after the MMU is off and before the load"
+gates = "deluge_jlink loads through the app-loader's menu only, preflights the trace pins, diagnoses a loader that never holds, and stages a paint"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_deluge_jlink"]
 
