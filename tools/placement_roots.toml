@@ -11,9 +11,8 @@ roots = ['^rza1_cpu_fault_report$', '^_fault_report$']
 prefix = [
   { function = '^_reset_handler$', until = '^main$' },
   { function = '^main$', until = '^deluge_platform_device::runtime::device::start$' },
-  # Board::new (SDRAM restart) and seal_xip_window are inlined into start; the first thing after them is
-  # enable_cycle_counter's read of the performance-monitor control register (PMCR).
-  { function = '^deluge_platform_device::runtime::device::start$', until_insn = 'mrc\s+p15, #0x0, r\d+, c9, c12, #0x0' },
+  # Board::new restarts SDRAM; seal_xip_window (#[inline(never)]) is the first call after it.
+  { function = '^deluge_platform_device::runtime::device::start$', until = '^deluge_platform_device::peripherals::flash::seal_xip_window$' },
 ]
 # Boot code walked for the SDRAM rule only, when it is a function of its own. Empty: LTO inlines it into start.
 code_only = []
@@ -34,8 +33,8 @@ app_roots = [
 
 [frame]
 # The most stack one function may reserve. The program stack is 32 KB (PROGRAM_STACK_SIZE, linker/memory.x); start's
-# frame holds about 11 KB of it for the whole run and the interrupt executors nest on what is left, so a frame much
-# above this overruns it (deluge_efatfs_remount's 45 KB did, building a 22.5 KB handle table on the stack).
+# frame (about 0.4 KB) stays at its base for the whole run and the interrupt executors nest on what is left, so a frame
+# much above this overruns it (deluge_efatfs_remount's 45 KB did, building a 22.5 KB handle table on the stack).
 limit = 8192
 
 [vtables]
@@ -89,13 +88,3 @@ reason = "only its destructor is in SDRAM; the load object is released off the a
 rule = "vtable"
 function = '^deluge::edits::SetKit(Lane)?Setting$'
 reason = "destructors only, run when an edit record is released off the audio tier"
-
-[[known]]
-rule = "frame"
-function = '^SongSaver::transferOneSynchronously\(\)$'
-reason = "the song save's synchronous transfer, run on the interaction tier from SDRAM; its 8.1 KB frame is accepted on the interaction tier's stack"
-
-[[known]]
-rule = "frame"
-function = '^deluge::ui::scenes::menu::nodes::MultiRangeItem::draw\('
-reason = "the menu item's draw, run on the interaction tier from SDRAM; its 8.7 KB frame is accepted on the interaction tier's stack"

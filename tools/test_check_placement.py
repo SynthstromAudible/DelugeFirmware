@@ -3,7 +3,7 @@
 Gate placement-selftest:
     the placement gate reads llvm-objdump's functions with their direct branches and constants in order, follows
     lld's long-branch thunks to their targets, walks direct calls from its roots, cuts a boot function at a call or an
-    instruction, reports SDRAM code reached and late-statics loads, reads a vtable's entries with or without the Thumb
+    instruction, reports SDRAM code reached, reads a vtable's entries with or without the Thumb
     bit, strips Rust disambiguators before matching, fails a root that matches nothing, covers a known finding only for
     its rule, reports a known entry that covers nothing as stale and sums each function's stack reservations against
     the frame limit
@@ -139,15 +139,6 @@ class PrefixTests(unittest.TestCase):
             cp.prefix(fn, {})
 
 
-class LateLoadTests(unittest.TestCase):
-    def test_reports_constants_inside_the_late_range(self):
-        fns = cp.parse_functions(OBJDUMP)
-        self.assertEqual(
-            cp.late_loads(fns["boot_root"], 0x20100000, 0x20100050), [0x20100040]
-        )
-        self.assertEqual(cp.late_loads(fns["helper"], 0x20100000, 0x20100050), [])
-
-
 class FrameTests(unittest.TestCase):
     TEXT = """
 20101090 <remount>:
@@ -202,9 +193,10 @@ class RootTests(unittest.TestCase):
             if "runtime::device::start" in e["function"]
         )
         self.assertEqual(
-            start.get("until_insn"), r"mrc\s+p15, #0x0, r\d+, c9, c12, #0x0"
+            start.get("until"),
+            "^deluge_platform_device::peripherals::flash::seal_xip_window$",
         )
-        self.assertNotIn("until", start)
+        self.assertNotIn("until_insn", start)
 
     def test_a_root_pattern_matching_nothing_is_an_error(self):
         with self.assertRaises(cp.ConfigError):

@@ -3,8 +3,8 @@
 #
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
-"""Diffs the printable strings two device images load (.rodata, .data and the SDRAM content inflated from
-.sdram_init_pack), after renaming paths and crates in the first image's strings. A string is a run of printable ASCII of
+"""Diffs the printable strings two device images load (.rodata, .data and the SDRAM content, .sdram_init and
+.sdram_exidx, or an older image's deflated .sdram_init_pack), after renaming paths and crates in the first image's strings. A string is a run of printable ASCII of
 at least six characters, or of at least three when a NUL byte ends it (a C string).
 
 Data objects are no strings, however their bytes print: an SRAM address ends in `2X 20`, so a vtable, a type-info
@@ -18,7 +18,7 @@ still read.
 
 A Rust string has no NUL after it, so when a pointer follows it (a `&str`'s data pointer, in a panic location) the
 pointer's printable low bytes join the run, and they change whenever the text they point at moves. So a run no NUL ends,
-that ends inside or at the end of a 4-byte-aligned word (aligned by the section's load address; the inflated SDRAM
+that ends inside or at the end of a 4-byte-aligned word (aligned by the section's load address; the SDRAM
 content's is `.sdram_init`'s) holding an address inside a LOAD segment or the SDRAM content where a string of at least
 eight characters starts (the byte before it is no text), ends where that word starts; cut short, it needs six
 characters. A word the run reads on past is text, and a C string is never cut. Bytes that only read as an address into
@@ -76,23 +76,29 @@ def section(objcopy: str, elf: str, name: str) -> bytes:
 
 
 def sdram(objcopy: str, elf: str) -> bytes:
-    """The SDRAM content the boot copies out of .sdram_init_pack: two little-endian words (inflated size, deflated
-    size), then the deflated bytes."""
+    """The SDRAM content the boot runs with: `.sdram_init` then `.sdram_exidx`, as an image that loads them carries them.
+    An older image carries them deflated in `.sdram_init_pack` instead (two little-endian words, inflated size and
+    deflated size, then the deflated bytes), and that is read when it is there.
+
+    Raises ValueError when neither form holds any bytes, or when a pack's length disagrees with its header."""
     pack = section(objcopy, elf, ".sdram_init_pack")
-    if len(pack) < 8:
-        return b""
-    raw, deflated = struct.unpack("<II", pack[:8])
-    data = zlib.decompress(pack[8 : 8 + deflated])
-    if len(data) != raw:
-        raise ValueError(
-            f"{elf}: .sdram_init_pack inflates to {len(data)} B, its header says {raw}"
-        )
+    if len(pack) >= 8:
+        raw, deflated = struct.unpack("<II", pack[:8])
+        data = zlib.decompress(pack[8 : 8 + deflated])
+        if len(data) != raw:
+            raise ValueError(
+                f"{elf}: .sdram_init_pack inflates to {len(data)} B, its header says {raw}"
+            )
+        return data
+    data = section(objcopy, elf, ".sdram_init") + section(objcopy, elf, ".sdram_exidx")
+    if not data:
+        raise ValueError(f"{elf}: neither .sdram_init nor .sdram_init_pack holds bytes")
     return data
 
 
 def layout(readelf: str, elf: str) -> tuple[dict[str, int], list[tuple[int, int]]]:
-    """Where @p elf loads what strings() reads (section name -> address; `.sdram_init` is where the inflated SDRAM
-    content is linked), and the address ranges it loads: its LOAD segments and the inflated content's range."""
+    """Where @p elf loads what strings() reads (section name -> address; `.sdram_init` is where the SDRAM
+    content is linked), and the address ranges it loads: its LOAD segments and the content's range."""
     out = subprocess.run(
         [readelf, "-lSW", elf], check=True, capture_output=True, text=True
     ).stdout

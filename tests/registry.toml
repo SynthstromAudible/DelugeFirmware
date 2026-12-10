@@ -2539,9 +2539,9 @@ runtime_s = 5
 name = "registry-selftest"
 template = "unittest"
 path = "scripts/tasks"
-gates = "this registry's loader, selection and probes, four source checkers, Cargo members, crate-header lists, temp-dir removal, coverage-tool seams"
+gates = "this registry's loader, selection and probes, the staging checks, four source checkers, Cargo members, crate-header lists, temp-dir removal, coverage-tool seams"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_harness_registry", "test_test_selection", "test_golden_update", "test_check_setting_menus", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_stretcher_coverage", "test_placement", "test_build_identity", "test_release_version_cmake"]
+run = ["python3", "-m", "unittest", "test_harness_registry", "test_test_selection", "test_golden_update", "test_zero_sections", "test_check_setting_menus", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_stretcher_coverage", "test_placement", "test_build_identity", "test_release_version_cmake"]
 
 [[harness]]
 name = "render-preset-selftest"
@@ -2580,7 +2580,7 @@ requires = ["llvm-cxxfilt", "llvm-objcopy", "llvm-readelf"]
 name = "placement-selftest"
 template = "unittest"
 path = "tools"
-gates = "the post-link placement gate's parse, call walk, boot prefix cuts, late-statics loads, vtable entries, frame sizes, known findings and hot report"
+gates = "the post-link placement gate's parse, call walk, boot prefix cuts, vtable entries, frame sizes, known findings and hot report"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_placement"]
 

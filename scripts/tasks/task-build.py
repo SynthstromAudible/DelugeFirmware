@@ -288,7 +288,7 @@ def stage_artifacts(root: Path, config: str) -> int:
 
     try:
         zero_sections.check(staging, gcc_bin / "arm-none-eabi-readelf", objcopy, nm)
-    except zero_sections.NonZeroObjects as e:
+    except zero_sections.ZeroSectionError as e:
         print(f"stage: {e}", file=sys.stderr)
         return 1
 

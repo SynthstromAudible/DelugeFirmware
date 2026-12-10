@@ -72,6 +72,7 @@ pub fn xip_window_sections() -> impl Iterator<Item = u32> {
 /// reads the windows: the caches were invalidated when they came up and nothing has filled a line
 /// from the flash since, so no cached line goes stale under the new attribute.
 #[cfg(target_os = "none")]
+#[inline(never)]
 pub unsafe fn seal_xip_window() {
     critical_section::with(|_| {
         for pa in xip_window_sections() {

@@ -74,7 +74,7 @@ symbols at two addresses of one image never share a key. Names at one address (f
 share a key: a reference to either is the same, so an alias set that regroups between the images still pairs.
 
 Data is compared too. Every sized symbol whose bytes a loaded, non-executable section holds (.rodata, .data, the SDRAM
-content inflated from .sdram_init_pack), other than functions and local labels (`.str.N`, `.Lanon.…`, whose names do not
+content, .sdram_init and .sdram_exidx, or an older image's deflated .sdram_init_pack), other than functions and local labels (`.str.N`, `.Lanon.…`, whose names do not
 last), is an object, keyed like functions (renames, aliases, twins); `.init_array` (and any `.fini_array`) is an object
 of its own, an ordered list of functions. Each 4-byte-aligned word that holds an address reads as what it points at: a
 symbol's start (`<f>+1` for a Thumb function), a place inside a named object (`<table>+offset`, a vtable's slots among
@@ -97,9 +97,10 @@ one of its names, so two images that print different names for one folded body c
 moves to another group is a change; a call to it names it by the least of its names.
 
 The device image runs part of its code from SDRAM (the symbols __sdram_text_start and __sdram_text_end bound it, in
-.sdram_init). Once the image is packed that section is no longer flagged executable, so `objdump -d` skips it; it is
-disassembled as data over that range and compared with the rest. Images without those symbols are unaffected. That
-section lies outside every loaded segment, so a pointer into SDRAM code or data compares as the raw constant it is.
+.sdram_init). An older, packed image's section is not flagged executable, so `objdump -d` skips it; it is
+disassembled as data over that range and compared with the rest. Images without those symbols are unaffected. A packed
+image's section lies outside every loaded segment, so a pointer into its SDRAM code or data compares as the raw constant
+it is.
 
 Literal data placed at a halfword offset (seen in Rust's async state machines) prints as words that straddle two
 halfwords; those are compared as they print, so such a function shows as changed whenever data moves.
@@ -550,14 +551,15 @@ def run(tool: list[str], stdin: str | None = None) -> str:
 
 def disassemble(objdump: str, elf: str, nm_text: str) -> str:
     """@p elf's disassembly: its executable sections, plus the SDRAM-resident code when @p nm_text (its
-    `nm -S -n --defined-only` listing) defines both ends of that range."""
+    `nm -S -n --defined-only` listing) defines both ends of that range and `objdump -d` did not disassemble
+    `.sdram_init` itself (an older, packed image's section is not flagged executable)."""
     text = run([objdump, "-d", "--no-show-raw-insn", elf])
     ends = {}
     for line in nm_text.splitlines():
         fields = line.split()
         if fields and fields[-1] in ("__sdram_text_start", "__sdram_text_end"):
             ends[fields[-1]] = fields[0]
-    if len(ends) == 2:
+    if len(ends) == 2 and "Disassembly of section .sdram_init:" not in text:
         text += run(
             [
                 objdump,
@@ -1127,7 +1129,7 @@ def classifier(segments_text: str, nm_sized: str, rename=keep):
     return classify
 
 
-# Sections that hold no objects to compare: the packed SDRAM image (its content is read inflated) and unwind tables,
+# Sections that hold no objects to compare: an older image's packed SDRAM content (read inflated) and unwind tables,
 # whose entries are offsets that follow the layout.
 # Sections that are lists of function pointers, compared in order (the static constructors' order is theirs).
 POINTER_ARRAYS = ("INIT_ARRAY", "FINI_ARRAY", "PREINIT_ARRAY")
@@ -1154,8 +1156,8 @@ def arm_code(mapping: str):
 
 def loaded_data(objcopy: str, elf: str, sections_text: str) -> list[tuple[int, bytes]]:
     """The loaded, non-executable content of @p elf (`readelf -SW` in @p sections_text) as (address, bytes): each
-    PROGBITS section with the A flag and without X, and the SDRAM content inflated from `.sdram_init_pack` at
-    `.sdram_init`'s address."""
+    PROGBITS section with the A flag and without X, and the SDRAM content (compare_strings.sdram(): the loaded
+    `.sdram_init`, or an older image's inflated `.sdram_init_pack`) at `.sdram_init`'s address."""
     import compare_strings
 
     found = []
