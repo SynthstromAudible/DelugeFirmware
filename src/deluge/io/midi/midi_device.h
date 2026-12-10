@@ -19,12 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "midi/message.h"
-#include "midi/protocol/expression_input.h"
-#include "midi/protocol/held_notes.h"
-#include "midi/protocol/rpn.h"
-#include "midi/protocol/sysex_router.h"
-
-#include "midi/sysex_reassembler.h"
+#include "midi/protocol/group_protocol.h"
 #include "model/model_stack.h"
 #include "util/c_string.h"
 #include <array>
@@ -47,24 +42,11 @@ class MIDICable;
 class Serializer;
 class Deserializer;
 
-class MIDIPort {
-public:
-	void writeToFile(Serializer& writer, char const* tagName);
-	bool worthWritingToFile();
-	void readFromFile(Deserializer& reader, MIDICable* deviceToSendMCMsOn);
-
-	/// The port's MPE zones (both directions) and, on the input port, its pitch bend ranges, with their rules
-	/// (`src/midi/protocol`).
-	deluge::midi::ExpressionInput expression;
-
-	[[nodiscard]] const deluge::midi::MpeZones& zones() const { return expression.zones(); }
-	[[nodiscard]] uint8_t lowerZoneLastMemberChannel() const { return zones().lower_last_member(); } // 0 means off
-	[[nodiscard]] uint8_t upperZoneLastMemberChannel() const { return zones().upper_last_member(); } // 15 means off
-	/// Both zones as given, neither moved out of the other's way (the menu's settings, a test's fixture).
-	void setZoneLastMemberChannels(uint8_t lower, uint8_t upper) {
-		(void)expression.set_zones(deluge::midi::MpeZones::with_last_members(lower, upper));
-	}
-};
+/// The protocol direction for the app's `MIDI_DIRECTION_INPUT_TO_DELUGE`/`OUTPUT_FROM_DELUGE` (a menu's index).
+[[nodiscard]] inline deluge::midi::Direction midiDirection(int32_t whichDirection) {
+	return whichDirection == MIDI_DIRECTION_OUTPUT_FROM_DELUGE ? deluge::midi::Direction::Out
+	                                                           : deluge::midi::Direction::In;
+}
 
 /// `channel`'s MPE zone as the app numbers it (`MIDI_CHANNEL_MPE_LOWER_ZONE`/`UPPER_ZONE`), or the channel itself.
 [[nodiscard]] inline int32_t channelOrZone(const deluge::midi::MpeZones& zones, int32_t channel) {
@@ -127,12 +109,12 @@ public:
 	/// @brief This cable as a hosted USB device, or null for any other kind (the firmware has no RTTI).
 	[[nodiscard]] virtual class MIDICableUSBHosted* asHosted() { return nullptr; }
 
-	/// The input port's zones and bend ranges.
+	/// The input's zones and bend ranges.
 	[[nodiscard]] deluge::midi::ExpressionInput& expressionInput() {
-		return ports[MIDI_DIRECTION_INPUT_TO_DELUGE].expression;
+		return protocol.expression(deluge::midi::Direction::In);
 	}
 	[[nodiscard]] const deluge::midi::ExpressionInput& expressionInput() const {
-		return ports[MIDI_DIRECTION_INPUT_TO_DELUGE].expression;
+		return protocol.expression(deluge::midi::Direction::In);
 	}
 	/// An input zone's bend range, `whichBendRange` as `BEND_RANGE_...`.
 	[[nodiscard]] uint8_t zoneBendRange(deluge::midi::Zone zone, int32_t whichBendRange) const {
@@ -154,6 +136,13 @@ public:
 	void readFromFile(Deserializer& reader);
 	bool worthWritingToFile();
 	void writePorts(Serializer& writer);
+	/// One direction's MPE zones, as `MIDIDevices.XML` keeps them under @p tagName.
+	void writePort(Serializer& writer, deluge::midi::Direction direction, char const* tagName);
+	/// One direction's MPE zones from `MIDIDevices.XML`: each zone not already set (by the user or an MCM since) takes
+	/// the file's, yielding to the other; the output's are announced to the device as they are taken.
+	void readPort(Deserializer& reader, deluge::midi::Direction direction);
+	/// Whether either of a direction's zones is on.
+	[[nodiscard]] bool portWorthWriting(deluge::midi::Direction direction) const;
 	/// @}
 
 	/// @name Low-level Device I/O
@@ -186,15 +175,9 @@ public:
 
 	inline bool hasDefaultVelocityToLevelSet() { return defaultVelocityToLevel; }
 
-	// Only 2 ports per device, but this is functionally set in stone due to existing code
-	// Originally done to ease integration to the midi device setting menu
-	MIDIPort ports[2];
-
-	/// Each input channel's registered-parameter selection (CC 101/100) and data entry.
-	deluge::midi::RpnTracker rpn;
-	/// The notes received on this cable and not yet released: an MPE zone change releases those on the channels it
-	/// moves.
-	deluge::midi::HeldNotes held;
+	/// This cable's MIDI protocol state (one UMP group): registered parameters, held notes, SysEx in and the reply ID,
+	/// and both directions' MPE zones and bend ranges.
+	deluge::midi::GroupProtocol protocol;
 
 	MIDIInputChannel inputChannels[16];
 
@@ -207,10 +190,6 @@ public:
 	bool receiveClock; // whether to receive clocks from this device
 	bool is_relative;  // whether this device receive's relative cc's (used with midi takeover)
 	bool midi_thru;    // whether this device should have its input sent to the output (used with midi thru)
-	deluge::midi::SysexReassembler incomingSysex; // rebuilds the SysEx messages arriving on this cable
-	/// The ID this cable's last Deluge command came under; the cable sends its replies under it, so a tool still on the
-	/// deprecated developer ID is answered in kind while one on the Deluge ID, on another cable, is not.
-	deluge::midi::SysexId sysexReplyId = deluge::midi::SysexId::Deluge;
 
 protected:
 	// These go both into SETTINGS/MIDIDevices.XML and also any song/preset

@@ -207,7 +207,7 @@ public:
 	///                kit has a clip, as Kit::offerReceivedNote does.
 	template <class Fn>
 	void forEachLaneMatch(uint32_t kit_id, MIDICable& from, int32_t channel, int32_t note, Fn&& fn) const {
-		const int32_t zone = ::channelOrZone(from.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].zones(), channel);
+		const int32_t zone = ::channelOrZone(from.protocol.zones(deluge::midi::Direction::In), channel);
 		const auto [inFirst, inLast] = laneRange(kit_id, zone);
 		const auto [muteFirst, muteLast] = laneRange(kit_id, channel);
 		auto nextInput = [&](auto it) {

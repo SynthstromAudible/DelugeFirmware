@@ -10,7 +10,7 @@
 #     (`ui/scenes/menu/nodes/midi_device.cpp`, main's `DirectionSelector::writeCurrentValue` in
 #     `origin/main:src/deluge/gui/menu_item/mpe/direction_selector.h`);
 #   * which ZONE -- `MpeZoneItem` does the same for `MenuState::mpe_zone`;
-#   * which VALUE -- `MpeZoneChannelsItem::commit` turns all three into one `MIDIPort` field
+#   * which VALUE -- `MpeZoneChannelsItem::commit` turns all three into one direction's zone of the cable's `protocol`
 #     (`ZoneNumMemberChannels::writeCurrentValue` in
 #     `origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`).
 #

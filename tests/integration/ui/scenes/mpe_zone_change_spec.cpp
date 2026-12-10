@@ -102,7 +102,7 @@ struct Rig {
 		receive(cable, Message::control_change(master_channel, 100, 6));
 		receive(cable, Message::control_change(master_channel, 6, members));
 	}
-	[[nodiscard]] uint8_t lower_last() { return a.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].lowerZoneLastMemberChannel(); }
+	[[nodiscard]] uint8_t lower_last() { return a.protocol.zones(deluge::midi::Direction::In).lower_last_member(); }
 };
 
 } // namespace
@@ -119,13 +119,13 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 	it("switches the upper zone on from off", _ {
 		Rig rig;
 		Rig::mcm(rig.a, 15, 5);
-		expect(static_cast<int32_t>(rig.a.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].upperZoneLastMemberChannel()))
+		expect(static_cast<int32_t>(rig.a.protocol.zones(deluge::midi::Direction::In).upper_last_member()))
 		    .to_equal(10);
 	});
 
 	it("still resizes a zone that is on, and marks the devices to save", _ {
 		Rig rig;
-		rig.a.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].setZoneLastMemberChannels(3, 15);
+		(void)rig.a.protocol.set_zones(deluge::midi::Direction::In, 3, 15);
 		Rig::mcm(rig.a, 0, 9);
 		expect(static_cast<int32_t>(rig.lower_last())).to_equal(9);
 		expect(MIDIDeviceManager::anyChangesToSave).to_be_true();
@@ -133,7 +133,7 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 
 	it("releases a note on a channel that leaves the zone, and keeps one on a channel that stays", _ {
 		Rig rig;
-		rig.a.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].setZoneLastMemberChannels(7, 15);
+		(void)rig.a.protocol.set_zones(deluge::midi::Direction::In, 7, 15);
 		Rig::note_on(rig.a, 2, 60);
 		Rig::note_on(rig.a, 5, 64);
 		expect(holds(*rig.zoned, 60)).to_be_true();
@@ -154,7 +154,7 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 
 	it("releases nothing when the configuration repeats the zone as it is", _ {
 		Rig rig;
-		rig.a.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].setZoneLastMemberChannels(7, 15);
+		(void)rig.a.protocol.set_zones(deluge::midi::Direction::In, 7, 15);
 		Rig::note_on(rig.a, 5, 64);
 		Rig::mcm(rig.a, 0, 7);
 		expect(holds(*rig.zoned, 64)).to_be_true();
@@ -162,7 +162,7 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 
 	it("releases nothing for a configuration on a member channel", _ {
 		Rig rig;
-		rig.a.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].setZoneLastMemberChannels(7, 15);
+		(void)rig.a.protocol.set_zones(deluge::midi::Direction::In, 7, 15);
 		Rig::note_on(rig.a, 5, 64);
 		Rig::mcm(rig.a, 3, 2);
 		expect(holds(*rig.zoned, 64)).to_be_true();
@@ -194,17 +194,17 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 		MIDICable& usb = MIDIDeviceManager::upstreamUSBMIDICable1;
 		MIDIDeviceManager::notePeripheralConnected(0, true);
 		Rig::note_on(usb, 5, 64);
-		expect(usb.held.held(5, 64)).to_be_true();
+		expect(usb.protocol.held(5, 64)).to_be_true();
 		MIDIDeviceManager::notePeripheralConnected(0, false);
-		expect(usb.held.held(5, 64)).to_be_false();
+		expect(usb.protocol.held(5, 64)).to_be_false();
 	});
 
 	it("forgets every cable's held notes when the song is swapped", _ {
 		Rig rig;
 		Rig::note_on(MIDIDeviceManager::dinMIDIPorts, 5, 64);
-		expect(MIDIDeviceManager::dinMIDIPorts.held.held(5, 64)).to_be_true();
+		expect(MIDIDeviceManager::dinMIDIPorts.protocol.held(5, 64)).to_be_true();
 		MIDIDeviceManager::forgetHeldNotes();
-		expect(MIDIDeviceManager::dinMIDIPorts.held.held(5, 64)).to_be_false();
+		expect(MIDIDeviceManager::dinMIDIPorts.protocol.held(5, 64)).to_be_false();
 	});
 
 	it("sends the released note-offs nowhere through MIDI thru", _ {
@@ -213,7 +213,7 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 		rig.plain->midiInput.channelOrZone = 9; // nothing listens on channel 5 or the zone's channels
 		rig.zoned->midiInput.channelOrZone = 9;
 		const auto sent_by_mcm = [&](bool hold) {
-			rig.a.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].setZoneLastMemberChannels(0, 15);
+			(void)rig.a.protocol.set_zones(deluge::midi::Direction::In, 0, 15);
 			if (hold) {
 				Rig::note_on(rig.a, 5, 64);
 			}

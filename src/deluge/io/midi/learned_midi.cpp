@@ -29,14 +29,14 @@ LearnedMIDI::LearnedMIDI() {
 	clear();
 }
 MIDIMatchType LearnedMIDI::checkMatch(MIDICable* newCable, int32_t midiChannel) {
-	uint8_t corz = ::channelOrZone(newCable->ports[MIDI_DIRECTION_INPUT_TO_DELUGE].zones(), midiChannel);
+	uint8_t corz = ::channelOrZone(newCable->protocol.zones(deluge::midi::Direction::In), midiChannel);
 
 	if (equalsCable(newCable) && channelOrZone == corz) {
 		if (channelOrZone == midiChannel) {
 			return MIDIMatchType::CHANNEL;
 		}
 		bool master =
-		    newCable->ports[MIDI_DIRECTION_INPUT_TO_DELUGE].zones().is_master(static_cast<uint8_t>(midiChannel));
+		    newCable->protocol.zones(deluge::midi::Direction::In).is_master(static_cast<uint8_t>(midiChannel));
 		if (master) {
 			return MIDIMatchType::MPE_MASTER;
 		}
@@ -150,7 +150,7 @@ bool LearnedMIDI::equalsChannelAllowMPE(MIDICable* newCable, int32_t newChannel)
 	if (!cable) {
 		return false; // Could we actually be set to MPE but have no device? Maybe if loaded from weird song file?
 	}
-	int32_t newCorZ = ::channelOrZone(newCable->ports[MIDI_DIRECTION_INPUT_TO_DELUGE].zones(), newChannel);
+	int32_t newCorZ = ::channelOrZone(newCable->protocol.zones(deluge::midi::Direction::In), newChannel);
 
 	return (channelOrZone == newCorZ);
 }
@@ -170,12 +170,12 @@ bool LearnedMIDI::equalsChannelAllowMPEMasterChannels(MIDICable* newCable, int32
 	}
 
 	if (channelOrZone == MIDI_CHANNEL_MPE_LOWER_ZONE) {
-		if (newChannel <= newCable->ports[MIDI_DIRECTION_INPUT_TO_DELUGE].lowerZoneLastMemberChannel()) {
+		if (newChannel <= newCable->protocol.zones(deluge::midi::Direction::In).lower_last_member()) {
 			return (newChannel == getMasterChannel());
 		}
 	}
 	if (channelOrZone == MIDI_CHANNEL_MPE_UPPER_ZONE) {
-		if (newChannel >= newCable->ports[MIDI_DIRECTION_INPUT_TO_DELUGE].upperZoneLastMemberChannel()) {
+		if (newChannel >= newCable->protocol.zones(deluge::midi::Direction::In).upper_last_member()) {
 			return (newChannel == getMasterChannel());
 		}
 	}

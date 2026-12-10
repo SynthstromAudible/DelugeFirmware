@@ -246,20 +246,20 @@ void recountSmallestMPEZonesForCable(MIDICable& cable) {
 		return;
 	}
 
-	if (cable.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].lowerZoneLastMemberChannel()
-	    && cable.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].lowerZoneLastMemberChannel()
+	if (cable.protocol.zones(deluge::midi::Direction::Out).lower_last_member()
+	    && cable.protocol.zones(deluge::midi::Direction::Out).lower_last_member()
 	           < lowestLastMemberChannelOfLowerZoneOnConnectedOutput) {
 
 		lowestLastMemberChannelOfLowerZoneOnConnectedOutput =
-		    cable.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].lowerZoneLastMemberChannel();
+		    cable.protocol.zones(deluge::midi::Direction::Out).lower_last_member();
 	}
 
-	if (cable.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].upperZoneLastMemberChannel() != 15
-	    && cable.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].upperZoneLastMemberChannel()
+	if (cable.protocol.zones(deluge::midi::Direction::Out).upper_last_member() != 15
+	    && cable.protocol.zones(deluge::midi::Direction::Out).upper_last_member()
 	           > highestLastMemberChannelOfUpperZoneOnConnectedOutput) {
 
 		highestLastMemberChannelOfUpperZoneOnConnectedOutput =
-		    cable.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].upperZoneLastMemberChannel();
+		    cable.protocol.zones(deluge::midi::Direction::Out).upper_last_member();
 	}
 }
 
@@ -280,10 +280,10 @@ void forgetHeldNotes() {
 	for (MIDICable* cable :
 	     {static_cast<MIDICable*>(&upstreamUSBMIDICable1), static_cast<MIDICable*>(&upstreamUSBMIDICable2),
 	      static_cast<MIDICable*>(&upstreamUSBMIDICable3), static_cast<MIDICable*>(&dinMIDIPorts)}) {
-		cable->held = {};
+		cable->protocol.forget_held();
 	}
 	for (MIDICableUSBHosted* cable : hostedMIDIDevices) {
-		cable->held = {};
+		cable->protocol.forget_held();
 	}
 }
 
@@ -348,8 +348,8 @@ extern "C" void hostedDeviceDetached(int32_t ip, int32_t midiDeviceNum) {
 		MIDICableUSB* device = connectedDevice->cable[i];
 		if (device) { // Surely always has one?
 			device->connectionFlags &= ~(1 << midiDeviceNum);
-			device->incomingSysex.reset(); // a SysEx begun before the detach never ends
-			device->held = {};             // no note-off comes for a note held when it went
+			device->protocol.forget_sysex(); // a SysEx begun before the detach never ends
+			device->protocol.forget_held();  // no note-off comes for a note held when it went
 		}
 		connectedDevice->cable[i] = nullptr;
 	}
@@ -385,8 +385,8 @@ extern "C" void detachedAsPeripheral(int32_t ip) {
 	}
 	for (MIDICableUSB* cable : {&upstreamUSBMIDICable1, &upstreamUSBMIDICable2, &upstreamUSBMIDICable3}) {
 		cable->connectionFlags = 0;
-		cable->incomingSysex.reset(); // a SysEx begun before the detach never ends
-		cable->held = {};             // no note-off comes for a note held when it went
+		cable->protocol.forget_sysex(); // a SysEx begun before the detach never ends
+		cable->protocol.forget_held();  // no note-off comes for a note held when it went
 	}
 
 	recountSmallestMPEZones();
@@ -773,8 +773,7 @@ checkDevice:
 			}
 
 			if (device) {
-				device->ports[whichPort].readFromFile(
-				    reader, (whichPort == MIDI_DIRECTION_OUTPUT_FROM_DELUGE) ? device : nullptr);
+				device->readPort(reader, midiDirection(whichPort));
 			}
 		}
 		else if (!strcmp(tagName, "output")) {

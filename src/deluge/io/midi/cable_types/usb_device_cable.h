@@ -23,8 +23,8 @@ class MIDICableUSBUpstream final : public MIDICableUSB {
 public:
 	MIDICableUSBUpstream(uint8_t portNum, bool mpe, bool clock_in) : MIDICableUSB(portNum) {
 		if (mpe) {
-			for (auto& port : ports) {
-				port.setZoneLastMemberChannels(7, 8);
+			for (const auto direction : {deluge::midi::Direction::In, deluge::midi::Direction::Out}) {
+				(void)protocol.set_zones(direction, 7, 8);
 			}
 		}
 		receiveClock = clock_in;

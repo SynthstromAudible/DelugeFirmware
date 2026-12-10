@@ -225,10 +225,14 @@ struct Takeover {
 
 /// @brief An MPE lower zone on DIN, channels 1..@p last its members, for one example.
 struct MpeZone {
-	MIDIPort& port = din().ports[MIDI_DIRECTION_INPUT_TO_DELUGE];
-	uint8_t saved = port.lowerZoneLastMemberChannel();
-	explicit MpeZone(uint8_t last) { port.setZoneLastMemberChannels(last, port.upperZoneLastMemberChannel()); }
-	~MpeZone() { port.setZoneLastMemberChannels(saved, port.upperZoneLastMemberChannel()); }
+	deluge::midi::ExpressionInput& port = din().protocol.expression(deluge::midi::Direction::In);
+	uint8_t saved = port.zones().lower_last_member();
+	explicit MpeZone(uint8_t last) {
+		(void)port.set_zones(deluge::midi::MpeZones::with_last_members(last, port.zones().upper_last_member()));
+	}
+	~MpeZone() {
+		(void)port.set_zones(deluge::midi::MpeZones::with_last_members(saved, port.zones().upper_last_member()));
+	}
 	MpeZone(const MpeZone&) = delete;
 	MpeZone& operator=(const MpeZone&) = delete;
 };
