@@ -10,10 +10,11 @@ it leaves over becomes the internal heap. Measured on 2026-10-11 at `10e2f7133`.
 - **Section sizes:** `llvm-size -A -d build/RelWithDebInfo/deluge.elf`.
 - **Headroom:** the SRAM heap, `__sram_heap_end - __sram_heap_start` (`0x202EB000`, the RTT reserve, minus the start).
   The heap starts at the image's boot-only tail, the C++ constructor list (see [Applied](#applied)), and rza1l-hal
-  ASSERTs at link time that it is not negative; `src/platform/device/linker/sdram_sections.x` ASSERTs that it is at least `__sram_heap_floor`
-  (100 KiB). The heap fills at boot whatever its size (`alloc_fast` falls back to SDRAM), so the floor guards speed,
-  not memory: 110,448 B at `6797876da`. The audit below predates that layout: there, the HAL started the heap at the image end rounded
-  up to 64 KB, the image had to end at or below `0x202E0000`, and headroom was `0x202E0000 - __exidx_end`.
+  ASSERTs at link time that it is not negative; `src/platform/device/linker/sdram_sections.x` ASSERTs that it is at
+  least `__sram_heap_floor` (100 KiB). The heap fills at boot whatever its size (`alloc_fast` falls back to SDRAM), so
+  the floor guards speed, not memory: 110,448 B at `6797876da`. The audit below predates that layout: there, the HAL
+  started the heap at the image end rounded up to 64 KB, the image had to end at or below `0x202E0000`, and headroom
+  was `0x202E0000 - __exidx_end`.
 - **The flash slot:** `build/<config>/deluge.uf2` holds the image the loader places: a DAPP v2 header and its segments,
   SDRAM content deflated. Its `image_len` (header offset `0x10`) must fit the app slot, 2,883,584 B (`deluge-bsp`
   `flash::SLOT_LEN`); `cargo deluge uf2` refuses one that does not. See [The flash slot budget](#the-flash-slot-budget).
@@ -153,7 +154,7 @@ menu, measured on `RelWithDebInfo`:
 | `.rodata` | 509,052 B | 442,956 B |
 | `.bss` | 327,380 B | 327,876 B |
 | `.ARM.extab` + `.ARM.exidx` | 130,192 B | 146,612 B |
-| `.sdram_init` (image: its pack) | 72,612 B (72,612 B) | 269,556 B (27,668 B in a 33,950 B reserve) |
+| `.sdram_init` | 72,612 B | 269,556 B |
 
 - SDRAM content costs no SRAM: the loader places it before the app starts (see
   [The flash slot budget](#the-flash-slot-budget)).
@@ -170,12 +171,11 @@ menu, measured on `RelWithDebInfo`:
 
 ## Placement waste
 
-Read off the linker scripts and the image's symbols. The load-copy item is built and measured (see
-[Applied](#applied)); the others are not built:
+Read off the linker scripts and the image's symbols. The loader item is built (see
+[Applied](#applied)); the others are not:
 
 - **The heap start is rounded up to 64 KB.** rza1-rt's `link_rtt.x` (deluge-sdk) does `. = ALIGN(0x10000); end = .;
-  __sram_heap_start = end;`. The rounding exists so the bootloader's copy length is a whole 64 KB, and the heap does
-  not need it. Starting the heap at the unrounded image end returns 0–64 KB (41 KB at `10e2f7133`). It also moves the
+  __sram_heap_start = end;`. The heap does not need the rounding. Starting the heap at the unrounded image end returns 0–64 KB (41 KB at `10e2f7133`). It also moves the
   image ceiling from `0x202E0000` to the RTT reserve at `0x202EB000`. The `code_end` metadata can keep the rounded
   value.
 - **SDRAM content is placed by the loader.** `.sdram_init` and `.sdram_exidx` load at their SDRAM addresses; the
@@ -193,9 +193,9 @@ Read off the linker scripts and the image's symbols. The load-copy item is built
 ## The flash slot budget
 
 The app slot holds the image the loader places (2,883,584 B). SRAM segments are stored raw where deflate does not
-shrink them; SDRAM segments are deflated. Measured on `feat/segmented-images` (RelWithDebInfo, both benches off):
+shrink them; SDRAM segments are deflated. Measured on `<Task 25: commit>` (RelWithDebInfo, both benches off):
 
-| | Before (pack) | After (placed) |
+| | Before (`<next commit>`) | After (placed) |
 |---|---:|---:|
 | SRAM heap | <Task 25 step 2: base heap> B | <Task 25 step 2: new heap> B |
 | Image stored in the slot | — | <Task 25 step 3: image_len> B |
@@ -331,7 +331,7 @@ Measured on the shipping image (both benches off), from `next` `09dabc8e3`:
 | `.text` | 1,481,196 B | 1,486,060 B | 1,278,144 B |
 | SDRAM text | 319,146 B | 314,128 B | 521,860 B |
 | Room under the RTT reserve | 151,092 B | 148,656 B | 236,624 B |
-| SDRAM content → pack | 755,676 → 318,512 B | 750,500 → 314,996 B | 974,216 → 470,586 B |
+| SDRAM content (raw → deflated) | 755,676 → 318,512 B | 750,500 → 314,996 B | 974,216 → 470,586 B |
 
 ## Refactor targets
 
@@ -355,7 +355,7 @@ unless marked measured.
 | 12 | Streaming statics to SDRAM | ~45 KB | an hour | streaming: bench |
 
 1. **Oscillator tables to SDRAM, 287 KB.** The `dsp::fixed` band-limited tables (74 wave tables, 264 KB, plus
-   `kTanhTable`). Link them into `.sdram_init`: its load copy already goes to the heap, so the code change is one
+   `kTanhTable`). Link them into `.sdram_init`: SDRAM content costs no SRAM, so the code change is one
    section pattern, and the result stays bit-exact. A voice reads one table of 4–16 KB, sequentially with a stride, so
    each 32-byte line serves about 16 samples. L2 misses then go to SDRAM instead of SRAM. Bench at high polyphony
    across bands.
