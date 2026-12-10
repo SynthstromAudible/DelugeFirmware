@@ -16,6 +16,7 @@ value tests are for.
 | Test | Shows |
 | --- | --- |
 | `ASynthPassesALearnedCCToItsSound` | A synth's learned knob is turned through `SoundInstrument` |
+| `APatchCableRecreatedFromItsMenuHasThePolarityItShows` | The patch cable strength menu recreates a route it turned down to zero with the polarity it shows |
 | `AKitPassesALearnedCCToItsOwnKnobsAndItsDrums` | A kit offers a CC to its own knobs and to each row's drum |
 | `AnAudioOutputPassesALearnedCCToItsKnobs` | An audio output's learned knob is turned |
 | `EveryInstrumentPassesLearnedPitchBendOn` | Learned pitch bend reaches a synth, a kit and an audio output |

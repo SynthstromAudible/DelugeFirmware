@@ -1690,7 +1690,7 @@ ramError:
 
 							{
 								char const* firstChars = reader.readNextCharsOfTagOrAttributeValue(2);
-								if (!firstChars || *(uint16_t*)firstChars != charsToIntegerConstant('0', 'x')) {
+								if (firstChars == nullptr || !startsHex(firstChars)) {
 									goto getOut;
 								}
 							}
@@ -5930,6 +5930,9 @@ doDisplayError:
 		}
 	}
 	else {
+		sampleBrowser.targetRoundRobinSlot =
+		    0; // Reset stale slot index — this path bypasses FileSelector::beginSession()
+
 		success = openUI(&sampleBrowser);
 		if (success) {
 			PadLEDs::skipGreyoutFade(); // Greyout can't be done at same time as horizontal scroll, which is now
