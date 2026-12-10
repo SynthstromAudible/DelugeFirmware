@@ -309,8 +309,6 @@ void setUIForLoadedSong(Song* song) {
 	// If in a Clip-minder view
 	if (currentClip && song->runtimeView.inClipMinderViewOnLoad) {
 		if (currentClip->onAutomationClipView) {
-			// On the clip, whatever context the view last showed: a song's own lanes open from the arranger.
-			automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 			newUI = &automation_root_view();
 		}
 		else if (currentClip->type == ClipType::INSTRUMENT) {

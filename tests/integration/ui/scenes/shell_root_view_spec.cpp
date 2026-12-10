@@ -15,6 +15,7 @@
 #include "support/audio_clip_rig.h"
 #include "support/automation_rig.h"
 #include "support/session_rig.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include "base/notify/dirty_set.h"
 #include "gui/ui/menu_view_of.h"
@@ -1723,8 +1724,8 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		am::Rig rig{K::SYNTH};
 		am::ShimSide side{rig};
 		opened(side);
-		expect(address(getRootUI())).to_equal(address(&automation_root_for_test()));
-		expect(address(shellRuntime().rootHost())).to_equal(address(&automation_root_for_test()));
+		expect(address(getRootUI())).to_equal(address(&automation_scene_root()));
+		expect(address(shellRuntime().rootHost())).to_equal(address(&automation_scene_root()));
 		expect(stack().depth()).to_equal(size_t{1});
 		expect(stack().top().kind()).to_equal(kAutomationSceneKind);
 		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, false, false)).to_be_true();
@@ -1733,7 +1734,7 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		expect(automation_is(getRootUI())).to_be_true();
 		shellHostUI.closeNow();
 		expect(stack().depth()).to_equal(size_t{1});
-		expect(address(getCurrentUI())).to_equal(address(&automation_root_for_test()));
+		expect(address(getCurrentUI())).to_equal(address(&automation_scene_root()));
 	});
 
 	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
@@ -1798,12 +1799,54 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		shellHostUI.closeNow();
 	});
 
-	it("comes back as the root a boot opens on the saved clip context, after the UIs are taken down for a new song", _ {
+	it("flashes the interpolation shortcut every 3 s while it is on, and at once as the menu view opens and closes", _ {
+		am::Rig rig{K::SYNTH};
+		am::ShimSide side{rig};
+		opened(side);
+		open_editor();
+		expect(automation_scene().interpolation()).to_be_true();
+		// The flashes one frame of the scene asks for on pad (x, y), rendered at @p now.
+		const auto flashes_at = [](uint32_t now, uint8_t x, uint8_t y) {
+			deluge::ui::test::GridRig g;
+			g.begin_tick(now);
+			automation_scene().render_grid(g.frame);
+			return static_cast<int>(
+			    std::ranges::count_if(g.flashes.flashes(), [&](const deluge::ui::widgets::grid::PadFlash& f) {
+				    return f.x == x && f.y == y;
+			    }));
+		};
+		// Past the shell's own clock, so a frame the shell draws between ours flashes only where the blink restarted.
+		const uint32_t t0 = shellRuntime().nowMs() + 1000000;
+		using deluge::ui::scenes::automation::kInterpolationX;
+		using deluge::ui::scenes::automation::kInterpolationY;
+		using deluge::ui::scenes::automation::kPadSelectionX;
+		using deluge::ui::scenes::automation::kPadSelectionY;
+		using deluge::ui::scenes::automation::kToggleFlashMs;
+		expect(flashes_at(t0, kInterpolationX, kInterpolationY)).to_equal(1);
+		expect(flashes_at(t0 + 10, kInterpolationX, kInterpolationY)).to_equal(0);
+		expect(flashes_at(t0 + kToggleFlashMs - 1, kInterpolationX, kInterpolationY)).to_equal(0);
+		expect(flashes_at(t0 + kToggleFlashMs, kInterpolationX, kInterpolationY)).to_equal(1);
+		expect(flashes_at(t0 + kToggleFlashMs, kPadSelectionX, kPadSelectionY)).to_equal(0, "pad selection is off");
+		const std::optional<deluge::project::PluginParam> param = getCurrentClip()->selectedParam;
+		expect(param.has_value()).to_be_true();
+		if (!param) {
+			return;
+		}
+		automation_enter_menu_view(*param, true);
+		expect(automation_on_menu_view()).to_be_true();
+		expect(flashes_at(t0 + kToggleFlashMs + 10, kInterpolationX, kInterpolationY)).to_equal(1, "the menu view opened");
+		automation_leave_menu_view();
+		expect(automation_on_menu_view()).to_be_false();
+		expect(flashes_at(t0 + kToggleFlashMs + 20, kInterpolationX, kInterpolationY)).to_equal(1, "the menu view closed");
+	});
+
+	it("comes back as the root a song load opens, in the context the view last showed, as main's does", _ {
 		for (const K kind : {K::SYNTH, K::KIT, K::MIDI, K::CV, K::AUDIO}) {
 			am::Rig rig{K::ARRANGEMENT};
 			am::ShimSide side{rig};
 			opened(side);
-			// Last open in the arrangement: the boot opens on the clip all the same.
+			// Last open in the arrangement: a song saved on the view's clip context loads onto the arrangement's, as
+			// `main`'s view keeps its context across a load.
 			expect(automation_on_arranger_view()).to_be_true();
 			shellHostUI.uisTakenDown();
 			expect(stack().depth()).to_equal(size_t{0});
@@ -1811,12 +1854,11 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 			currentSong->runtimeView.inClipMinderViewOnLoad = true;
 			setUIForLoadedSong(currentSong);
 			const std::string name = std::string{std::to_string(static_cast<int>(kind))};
-			expect(address(getRootUI())).to_equal(address(&automation_root_for_test()), name);
-			expect(address(shellRuntime().rootHost())).to_equal(address(&automation_root_for_test()), name);
+			expect(address(getRootUI())).to_equal(address(&automation_scene_root()), name);
+			expect(address(shellRuntime().rootHost())).to_equal(address(&automation_scene_root()), name);
 			expect(stack().depth()).to_equal(size_t{1}, name);
 			expect(stack().top().kind()).to_equal(kAutomationSceneKind, name);
-			expect(automation_on_arranger_view()).to_be_false(name);
-			expect(automation_scene().clip().has_value()).to_be_true(name);
+			expect(automation_on_arranger_view()).to_be_true(name);
 		}
 	});
 });

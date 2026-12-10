@@ -246,6 +246,8 @@ std::optional<project::ParamAddress> AutomationScene::lane_address() const {
 void AutomationScene::restart_blink() {
 	blink_anchor_ms_.reset();
 	blink_fired_step_ = UINT32_MAX;
+	interpolation_flash_ms_.reset();
+	pad_selection_flash_ms_.reset();
 }
 
 bind::LaneWindow AutomationScene::window() const {

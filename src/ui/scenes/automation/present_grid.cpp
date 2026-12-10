@@ -37,6 +37,21 @@ constexpr widgets::grid::StatusColours kTrackStatusColours = [] {
 	return c;
 }();
 
+/// @brief Flash pad (@p x, @p y) at once and then every `kToggleFlashMs` while @p on, as legacy's 3 s blink timer
+///        does; @p next is when it flashes next, none while it is off.
+void flash_every(widgets::grid::GridFrame& frame, bool on, std::optional<uint32_t>& next, uint8_t x, uint8_t y) {
+	if (!on) {
+		next.reset();
+		return;
+	}
+	const uint32_t now = frame.now_ms();
+	if (!next || static_cast<int32_t>(now - *next) >= 0) {
+		frame.flash(x, y, widgets::grid::FlashColour::Default);
+		next = now + kToggleFlashMs;
+	}
+	frame.grid_gate().request_repaint_after(*next - now, now);
+}
+
 /// @brief The widget's mark for the facts' mark.
 constexpr widgets::grid::ShortcutMark widget_mark(bind::ShortcutMark mark) {
 	switch (mark) {
@@ -174,6 +189,13 @@ views::grid::AutomationGrid AutomationScene::present_grid() const {
 void AutomationScene::render_grid(widgets::grid::GridFrame& frame) {
 	refresh();
 	views::grid::automation(frame, present_grid());
+
+	// The toggles' shortcuts, as legacy's `blinkShortcuts`: interpolation's while it is on, outside the note editor;
+	// pad selection's while the editor is in it.
+	flash_every(frame, interpolation_ && mode() != Mode::Note, interpolation_flash_ms_, kInterpolationX,
+	            kInterpolationY);
+	flash_every(frame, pad_selection_mode_ && mode() == Mode::Param, pad_selection_flash_ms_, kPadSelectionX,
+	            kPadSelectionY);
 
 	// The selected param's shortcut blinks while its lane shows.
 	const bind::AutomationFacts* f = facts();

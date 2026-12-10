@@ -44,6 +44,17 @@ namespace deluge::ui::scenes::automation {
 inline constexpr shell::SceneKind kAutomationSceneKind =
     static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 19);
 
+/// @brief The toggle shortcuts' pads (SHIFT + the pad): interpolation, and pad-selection mode. Each flashes every
+///        `kToggleFlashMs` while its toggle is on (legacy's 3 s `INTERPOLATION_SHORTCUT_BLINK` and
+///        `PAD_SELECTION_SHORTCUT_BLINK` timers): interpolation outside the note editor, pad selection in the editor.
+/// @{
+inline constexpr uint8_t kInterpolationX = 0;
+inline constexpr uint8_t kInterpolationY = 6;
+inline constexpr uint8_t kPadSelectionX = 0;
+inline constexpr uint8_t kPadSelectionY = 7;
+inline constexpr uint32_t kToggleFlashMs = 3000;
+/// @}
+
 /// @brief A column, or two columns as a range, held or selected in the param editor.
 struct Column {
 	uint8_t x = 0;
@@ -120,11 +131,16 @@ public:
 	[[nodiscard]] bool menu_view() const { return menu_view_; }
 	/// @brief The editor seated under the menu (CLIP on the menu's param), or out from under it again: the root view's
 	///        menu-view entries, which the menu's glue calls.
-	void set_menu_view(bool on) { menu_view_ = on; }
+	void set_menu_view(bool on) {
+		menu_view_ = on;
+		// Legacy's view sets its interpolation blink up again as the menu view opens, and stops it as it closes.
+		interpolation_flash_ms_.reset();
+	}
 	/// @brief Back to the overview from outside the scene, the owner's selection cleared: the menu leaving its param,
 	///        or another drum selected under the editor.
 	void show_overview() { to_overview(); }
-	/// @brief The selected param's shortcut blink starts again on the next frame: an undo's way out of the view.
+	/// @brief The shortcut blinks start again on the next frame (the selected param's, the toggles'): an undo's way out
+	///        of the view, and the menu view's.
 	void reset_shortcut_blinking() { restart_blink(); }
 	/// @brief The audio clip's length set to its sample's, as the menu's action over the view asks.
 	void set_audio_length_to_sample() { (void)audio_length_to_sample(); }
@@ -377,6 +393,10 @@ private:
 	timeline::TimelineState timeline_{};
 	std::optional<uint32_t> blink_anchor_ms_{};
 	uint32_t blink_fired_step_ = UINT32_MAX;
+	/// When the interpolation and pad-selection shortcuts flash next; none while each is not blinking, so the next
+	/// frame that blinks it flashes at once.
+	std::optional<uint32_t> interpolation_flash_ms_;
+	std::optional<uint32_t> pad_selection_flash_ms_;
 	std::optional<bind::AutomationEntry> pending_entry_{};
 	/// The context an opening with no entry of its own resumes in: the last opening's, or the host's since.
 	bind::AutomationEntry::From resume_from_ = bind::AutomationEntry::From::CLIP;
