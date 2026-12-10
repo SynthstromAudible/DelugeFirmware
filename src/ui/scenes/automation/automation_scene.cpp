@@ -157,6 +157,9 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 		s->take(mode() == Mode::Note ? services::NoteSurface::AUTOMATION_NOTES
 		                             : services::NoteSurface::AUTOMATION_PARAMS);
 	}
+	// The note editor's screen names its selected row from its first frame, and main makes a pitch's row to name it:
+	// here, as the view opens, since a frame never writes the model.
+	make_selected_row();
 }
 
 void AutomationScene::refresh() {
@@ -386,6 +389,7 @@ bool AutomationScene::idle() const {
 
 void AutomationScene::on_resume() {
 	refresh();
+	make_selected_row();
 }
 
 std::optional<uint32_t> AutomationScene::next_timer() const {

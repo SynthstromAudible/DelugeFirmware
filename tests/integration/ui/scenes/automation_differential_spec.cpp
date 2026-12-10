@@ -1824,6 +1824,32 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		expect(after).to_contain(std::string{" c0=- "}, "the scene clears the clip's selection");
 	});
 
+	// Back into the note editor on a pitch with no row (the clip view's rows scrolled under the selected pad row):
+	// `main` makes the pitch's row as the view first draws the row's name, before any input; the scene makes it as it
+	// opens.
+	it("makes the selected pitch's row as it resumes into the note editor, before any input, as main does", _ {
+		// CLIP's press opens the view; its release would be the scene's first input, so the case ends before it.
+		const Steps steps = note_editor(K::SYNTH).tap(ButtonId::Clip).turn(EncoderRole::Vertical, 5).hold(ButtonId::Clip);
+		const auto run = [&](diff::Side& side) {
+			side.enter();
+			uint32_t at = diff::kFirstFrameMs;
+			(void)side.frame(at);
+			for (const diff::Step& step : steps.s) {
+				side.feed(step, ++at);
+				(void)side.frame(++at);
+			}
+			return ne::model_digest() + " sel=" + std::to_string(InstrumentClipView::selected_row_y());
+		};
+		am::Rig rig{K::SYNTH};
+		am::LegacySide legacy{rig, false};
+		const std::string legacy_rows = run(legacy);
+		am::SceneSide scene{rig, legacy.popups()};
+		const std::string scene_rows = run(scene);
+		expect(static_cast<int>(am::SceneSide::scene().mode()))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::automation::Mode::Note), "the scene resumed into the note editor");
+		expect(scene_rows).to_equal(legacy_rows);
+	});
+
 	it("names the ledger row and the task each case waits on", _ {
 		for (const LedgerCase& lc : all_cases()) {
 			expect(lc.ledger_row).to_be_greater_than(0);

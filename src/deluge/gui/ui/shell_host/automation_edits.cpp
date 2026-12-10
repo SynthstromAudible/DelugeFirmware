@@ -64,7 +64,9 @@ using project::OwnerId;
 using project::ParamAddress;
 
 /// The lane an edit of @p address writes, by its address exactly; a cable its sound does not hold yet is made first,
-/// through the mod matrix, recorded into the open step. None where the song holds no such param.
+/// through the mod matrix, at zero depth. No undo step is open while it is made, so making the cable and the write to
+/// its depth are two undo steps: one undo takes back the write and leaves the cable. None where the song holds no such
+/// param.
 std::optional<bridge::LaneTarget> lane_for_edit(const ParamAddress& address) {
 	if (currentSong == nullptr) {
 		return std::nullopt;

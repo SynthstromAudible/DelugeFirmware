@@ -602,8 +602,8 @@ private:
 
 /// @brief The host's `UiFacts` with the popups the scene side's own shell holds: on the device the scene runs on the
 ///        runtime shell, whose stack the host's answer reads; here it runs beside it, so a popup it or a service raised
-///        is up in the side's popup shell until that shell's rule takes it down. A popup legacy's display holds counts
-///        too, as the guest's display shows it on the runtime shell.
+///        is up in the side's popup shell until that shell's rule takes it down. Only that shell answers: legacy's
+///        display belongs to the other side.
 class SidePopupFacts final : public deluge::ui::scenes::bind::UiFacts {
 public:
 	void bind(const deluge::ui::scenes::bind::UiFacts* host, deluge::ui::shell::Shell* popups) {
@@ -612,11 +612,10 @@ public:
 	}
 	[[nodiscard]] bool auditioning() const override { return host_ != nullptr && host_->auditioning(); }
 	[[nodiscard]] bool popup_showing() const override {
-		const bool own = popups_ != nullptr && std::ranges::any_of(popups_->stack().scenes(), [](const auto* scene) {
-			                 return scene->kind() == deluge::ui::shell::SceneKind::Popup
-			                        || scene->kind() == deluge::ui::shell::SceneKind::Notification;
-		                 });
-		return own || display->hasPopup();
+		return popups_ != nullptr && std::ranges::any_of(popups_->stack().scenes(), [](const auto* scene) {
+			       return scene->kind() == deluge::ui::shell::SceneKind::Popup
+			              || scene->kind() == deluge::ui::shell::SceneKind::Notification;
+		       });
 	}
 	[[nodiscard]] bool root_pad_held(uint8_t x, uint8_t y) const override {
 		return host_ != nullptr && host_->root_pad_held(x, y);
@@ -1088,7 +1087,6 @@ private:
 		    lowering_->profile(), lowering_.get()};
 	}
 
-	/// @brief The scene, then each service in the router's order until one handles @p e.
 	/// @brief The popups @p r raises put up in the side's popup shell by the rule the shell applies to the router's.
 	void hold_popups(const deluge::ui::shell::Result& r, uint32_t at_ms) {
 		for (const deluge::ui::shell::Action& a : r.actions) {
@@ -1107,6 +1105,7 @@ private:
 		}
 	}
 
+	/// @brief The scene, then each service in the router's order until one handles @p e.
 	void route(const deluge::ui::shell::UiEvent& e, uint32_t at_ms) {
 		const deluge::ui::shell::UiContext ctx = ui_context(at_ms);
 		const deluge::ui::shell::Result r = scene().handle(e, ctx);
