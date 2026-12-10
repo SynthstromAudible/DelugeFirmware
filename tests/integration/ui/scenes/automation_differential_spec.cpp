@@ -1149,7 +1149,13 @@ std::vector<WalkGesture> walk_alphabet(K k) {
 	add(11, Steps{}.turn(EncoderRole::Vertical, 1));
 	add(12, Steps{}.pad(3, 2));
 	add(12, Steps{}.pad(11, 6));
-	add(12, range());
+	// Where the note editor is reachable the walk holds no second pad: there a second pad is the ramp (another column)
+	// or the midpoint (the same column), which `main` decides and this tree's legacy computes otherwise (ledger rows
+	// 171 and 170), so every frame after either would differ. Their own cases and the parity sweep cover them.
+	const bool note_editor_reachable = k != K::AUDIO && k != K::ARRANGEMENT && k != K::KIT_AFFECT_ENTIRE;
+	if (!note_editor_reachable) {
+		add(12, range());
+	}
 	add(12, Steps{}.down(7, 4).wait(600).turn(EncoderRole::GoldLower, -2).up(7, 4));
 	add(12, interpolation_toggle());
 	add(12, Steps{}.shift_pad(kPadSelectionX, kPadSelectionY));
@@ -1158,7 +1164,7 @@ std::vector<WalkGesture> walk_alphabet(K k) {
 	add(12, Steps{}.hold(ButtonId::YEnc).turn(EncoderRole::Horizontal, 1).release(ButtonId::YEnc));
 	add(13, Steps{}.turn(EncoderRole::Select, 1));
 	add(13, Steps{}.turn(EncoderRole::Select, -1));
-	if (k != K::AUDIO && k != K::ARRANGEMENT && k != K::KIT_AFFECT_ENTIRE) {
+	if (note_editor_reachable) {
 		add(15, note_editor(k));
 		add(15, Steps{}.pad(2, 5));
 	}
@@ -1772,8 +1778,8 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	});
 
 	// Another drum selected under a kit row's param editor sends the editor back to the overview, the clip's
-	// selection cleared. Legacy's audition on another row selects it; the scene's sidebar that auditions is not this
-	// scene's yet, so its side selects the drum as that audition does.
+	// selection cleared: an audition on another row selects it, on both sides. The scene resets on its own input only,
+	// so its side auditions too.
 	it("goes back to the overview when another drum is selected under the editor, as legacy does", _ {
 		const uint8_t other = note_row(K::KIT, 1);
 		std::string legacy_after;
@@ -1807,13 +1813,13 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 			scene.feed(step, ++at);
 		}
 		expect(scene.frame(++at).model).to_contain(std::string{" mode=p "}, "the scene's editor");
-		::NoteRow* const row = getCurrentInstrumentClip()->getNoteRowOnScreen(other, currentSong);
-		const bool has_drum = row != nullptr && row->drum != nullptr;
-		expect(has_drum).to_be_true("the other row's drum");
-		if (!has_drum) {
-			return;
+		const ::Drum* const before = static_cast<Kit*>(getCurrentClip()->output)->selected_drum();
+		for (const diff::Step& step : Steps{}.pad(kAudition, other).s) {
+			scene.feed(step, ++at);
 		}
-		static_cast<Kit*>(getCurrentClip()->output)->select_drum(row->drum);
+		expect(static_cast<Kit*>(getCurrentClip()->output)->selected_drum())
+		    .not_()
+		    .to_equal(before, "the audition selects the other drum");
 		const std::string after = scene.frame(++at).model;
 		expect(after).to_contain(std::string{" mode=o "}, "the scene's overview");
 		expect(after).to_contain(std::string{" c0=- "}, "the scene clears the clip's selection");

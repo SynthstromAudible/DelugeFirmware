@@ -526,8 +526,10 @@ views::grid::AutomationGrid::Notes AutomationScene::present_notes() const {
 	if (ports_ == nullptr || ports_->velocity_facts == nullptr || !selected) {
 		return d;
 	}
-	// A kit's pad row with no row shows nothing.
-	if (std::holds_alternative<project::PitchRow>(selected->row) && kit_source(context_.owner.source)) {
+	// A kit's pad row with no row shows nothing, nor does a kit with no row selected and affect-entire off.
+	const bool no_drum =
+	    context_.owner.source == bind::ParamSource::KitRow && context_.owner.owner.kind != project::OwnerId::Kind::DRUM;
+	if (no_drum || (std::holds_alternative<project::PitchRow>(selected->row) && kit_source(context_.owner.source))) {
 		return d;
 	}
 	const bind::VelocityRow row = ports_->velocity_facts->row_squares(selected->row);

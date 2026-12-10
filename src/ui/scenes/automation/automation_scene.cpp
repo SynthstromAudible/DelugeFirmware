@@ -420,17 +420,25 @@ bool AutomationScene::frame_driven() const {
 
 Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
 	follow_model();
+	Result r = Result::unhandled();
 	switch (event.kind) {
 	case UiEvent::Kind::Pad:
-		return pad(event, ctx);
+		r = pad(event, ctx);
+		break;
 	case UiEvent::Kind::Button:
 	case UiEvent::Kind::EncoderButton:
-		return button(event, ctx);
+		r = button(event, ctx);
+		break;
 	case UiEvent::Kind::Encoder:
-		return turn(event, ctx);
+		r = turn(event, ctx);
+		break;
 	default:
-		return Result::unhandled();
+		break;
 	}
+	// The note editor's screen names its selected row, and main makes a pitch's row to name it each time the view
+	// draws the screen: after the input, here, never in the frame.
+	make_selected_row();
+	return r;
 }
 
 Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {

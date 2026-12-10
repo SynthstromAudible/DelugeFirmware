@@ -153,8 +153,8 @@ private:
 	/// @brief What the scene's own input does on a model change, then `refresh`: another drum of the kit clip under
 	///        the row's param editor goes back to the overview. Event paths only; a frame drawn calls `refresh`.
 	void follow_model();
-	/// @brief The note editor's selected pitch given its row when it has none, as every pad of main's note editor,
-	///        pressed or let go and in any column, makes it before it reads the row. A kit's and the fold's never.
+	/// @brief The note editor's selected pitch given its row when it has none, as main makes it before a pad reads
+	///        the row and when the view draws the row's name. A kit's and the fold's never.
 	void make_selected_row();
 	/// @brief The lane the param editor shows; none off the param editor.
 	[[nodiscard]] std::optional<project::ParamAddress> lane_address() const;
