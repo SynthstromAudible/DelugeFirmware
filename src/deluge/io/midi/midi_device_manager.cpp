@@ -80,6 +80,10 @@ std::array<USBDev, DELUGE_USB_NUM_CONTROLLERS> usbDeviceCurrentlyBeingSetUp{};
 PLACE_SDRAM_BSS MIDICableUSBUpstream upstreamUSBMIDICable1{0, false, true};
 PLACE_SDRAM_BSS MIDICableUSBUpstream upstreamUSBMIDICable2{1, true, false};
 PLACE_SDRAM_BSS MIDICableUSBUpstream upstreamUSBMIDICable3{2, false, false};
+// The computer sees DELUGE_USB_MIDI_DEVICE_PORTS ports: cable 0 (MIDI) and cable 1 (MPE). Cable 2, upstream's SysEx
+// port, has no port behind it: nothing arrives on it and what is sent on it goes nowhere, until the device model
+// (MIDI phase 5) drops it.
+static_assert(DELUGE_USB_MIDI_DEVICE_PORTS == 2, "upstreamUSBMIDICable1 and 2 are the ports the computer sees");
 PLACE_SDRAM_BSS MIDICableDINPorts dinMIDIPorts{};
 
 uint8_t lowestLastMemberChannelOfLowerZoneOnConnectedOutput = 15;

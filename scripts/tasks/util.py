@@ -253,8 +253,8 @@ def get_dbt_version():
     return open(get_git_root() / "toolchain" / "REQUIRED_VERSION").readline().rstrip()
 
 
-def ensure_midi_port(type, midi, port, default_port_index=-1):
-    # We default to last port, since port 3 is reserved for sysex
+def ensure_midi_port(type, midi, port, default_port_index=0):
+    # The Deluge's first port (Deluge MIDI) unless told otherwise; the second is its MPE port.
     if port is None:
         deluge_ports = []
         for i, p in enumerate(midi.get_ports()):

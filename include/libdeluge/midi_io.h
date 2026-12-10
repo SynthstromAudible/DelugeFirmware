@@ -49,6 +49,11 @@ typedef enum DelugeMidiPortKind : uint8_t {
 /// USB HAL.
 #define DELUGE_USB_NUM_CONTROLLERS 1
 
+/// The USB-MIDI ports a computer sees when the Deluge is its USB device: port 1 "Deluge MIDI" on cable 0, port 2
+/// "Deluge MPE" on cable 1. The board's USB descriptor declares exactly this many, and the app's upstream cables with
+/// a port behind them are the first this many.
+#define DELUGE_USB_MIDI_DEVICE_PORTS 2
+
 /// Initialise the MIDI transport: zero the USB-MIDI transport state and prepare
 /// its transfer descriptors. Call once at startup, before the USB stack is
 /// opened (DIN needs no init beyond the UART the board already brings up). A
