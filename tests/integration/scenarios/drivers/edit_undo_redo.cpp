@@ -24,7 +24,6 @@
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "instruments/classic/cables.h"
-#include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -99,6 +98,8 @@
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/copied_param_automation.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -136,6 +137,7 @@
 #include "util/render_model_writes.h"
 #include "util/structural_edit_probe.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -554,36 +556,27 @@ void laneAgreementTarget(Song* song) {
 	check(mismatches == 0, "the collection's lane is the one its address resolves to");
 }
 
-// laneAddressWithoutStack: a lane's address and store come from its LaneTarget's own fields, with no ModelStack built
-// (bridge::targetStackBuilds stays put across address_of and doc_of): the address is the one the stack walk gives, for
-// the song's lanes, every synth, kit and audio clip's unpatched and patched lanes, every kit row's sound drum's, every
-// MIDI clip's CCs, every expression set's lanes, every sound's existing cables and every owner's clipless lanes
-// (P5-4a2c3b1).
-void laneAddressWithoutStackTarget(Song* song) {
-	std::fprintf(io.out, "# target lane-address-without-stack\n");
-	std::array<int32_t, 7> counts{};
-	enum Category : uint8_t { kSong, kClip, kRow, kCc, kExpression, kCable, kClipless };
-	int32_t mismatches = 0;
-	int32_t builds = 0;
-	const auto agree = [&](ModelStackWithAutoParam* stack, Category category) {
-		if (stack == nullptr || stack->autoParam == nullptr) {
-			return;
+namespace {
+/// Which owner a lane walked by forEachLaneStack belongs to.
+enum class LaneCategory : uint8_t { Song, Clip, Row, Cc, Expression, Cable, Clipless, Count };
+
+/// Every lane the song holds, as an engine stack built in a buffer of the walk's: the song's lanes, every clip's
+/// unpatched and patched lanes and its sounds' cables, every row's (a kit row's sound drum's, a melodic row's MPE),
+/// every MIDI clip's CCs, every expression set's lanes and every owner's clipless lanes. Lanes the song does not hold
+/// (a CC never made) are skipped. @p visit gets each lane's stack and its category.
+template <typename Visit>
+void forEachLaneStack(Song* song, Visit&& visit) {
+	const auto agree = [&](ModelStackWithAutoParam* stack, LaneCategory category) {
+		if (stack != nullptr && stack->autoParam != nullptr) {
+			visit(stack, category);
 		}
-		const std::optional<deluge::project::ParamAddress> walked = deluge::edits::addressFor(*stack);
-		const deluge::bridge::LaneTarget lane = deluge::bridge::target_of(*stack, std::nullopt);
-		const uint32_t before = deluge::bridge::targetStackBuilds();
-		const std::optional<deluge::project::ParamAddress> address = deluge::bridge::address_of(lane);
-		const deluge::project::DocAutoParam* doc = deluge::bridge::doc_of(lane);
-		builds += static_cast<int32_t>(deluge::bridge::targetStackBuilds() - before);
-		mismatches += address != walked || doc == nullptr ? 1 : 0;
-		counts[category]++;
 	};
-	const auto walk = [&](ModelStackWithThreeMainThings* owner, ParamManager& manager, Category category) {
+	const auto walk = [&](ModelStackWithThreeMainThings* owner, ParamManager& manager, LaneCategory category) {
 		if (!manager.containsAnyMainParamCollections()) {
 			// Only an expression set (a melodic row's MPE lanes)
 			if (manager.getExpressionParamSet() != nullptr) {
 				for (int32_t e = 0; e < kNumExpressionDimensions; e++) {
-					agree(owner->getExpressionAutoParamFromID(e), kExpression);
+					agree(owner->getExpressionAutoParamFromID(e), LaneCategory::Expression);
 				}
 			}
 			return;
@@ -609,13 +602,13 @@ void laneAddressWithoutStackTarget(Song* song) {
 					          owner->addParamCollectionAndId(cables, manager.getPatchCableSetSummary(),
 					                                         PatchCableSet::getParamId(cable.destination, cable.from)),
 					          false),
-					      kCable);
+					      LaneCategory::Cable);
 				}
 			}
 		}
 		if (manager.getExpressionParamSet() != nullptr) {
 			for (int32_t e = 0; e < kNumExpressionDimensions; e++) {
-				agree(owner->getExpressionAutoParamFromID(e), kExpression);
+				agree(owner->getExpressionAutoParamFromID(e), LaneCategory::Expression);
 			}
 		}
 		if (holds(0, params::Kind::Midi)) {
@@ -623,13 +616,13 @@ void laneAddressWithoutStackTarget(Song* song) {
 			for (int32_t cc = 0; cc < kNumRealCCNumbers; cc++) {
 				agree(ccs->getAutoParamFromId(
 				          owner->addParamCollectionAndId(ccs, manager.getMIDIParamCollectionSummary(), cc), false),
-				      kCc);
+				      LaneCategory::Cc);
 			}
 		}
 	};
 	{
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
-		walk(song->setupModelStackWithSongAsTimelineCounter(memory), song->paramManager, kSong);
+		walk(song->setupModelStackWithSongAsTimelineCounter(memory), song->paramManager, LaneCategory::Song);
 	}
 	for (Clip* clip : AllClips::everywhere(song)) {
 		if (clip->output == nullptr || !clip->paramManager.containsAnyMainParamCollections()) {
@@ -638,7 +631,7 @@ void laneAddressWithoutStackTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
 		walk(setupModelStackWithThreeMainThingsButNoNoteRow(memory, song, deluge::model::owner_of(*clip->output), clip,
 		                                                    &clip->paramManager),
-		     clip->paramManager, kClip);
+		     clip->paramManager, LaneCategory::Clip);
 		if (clip->type != ClipType::INSTRUMENT) {
 			continue;
 		}
@@ -651,11 +644,11 @@ void laneAddressWithoutStackTarget(Song* song) {
 			}
 			const deluge::model::LaneOwner owner =
 			    row.drum != nullptr ? deluge::model::owner_of(*row.drum) : deluge::model::owner_of(*clip->output);
-			alignas(ModelStackWithAutoParam) char memory2[MODEL_STACK_MAX_SIZE]{};
-			walk(setupModelStackWithTimelineCounter(memory2, song, clip)
+			alignas(ModelStackWithAutoParam) char rowMemory[MODEL_STACK_MAX_SIZE]{};
+			walk(setupModelStackWithTimelineCounter(rowMemory, song, clip)
 			         ->addNoteRow(i, &row)
 			         ->addOtherTwoThings(owner, &row.paramManager),
-			     row.paramManager, kRow);
+			     row.paramManager, LaneCategory::Row);
 		}
 	}
 	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
@@ -664,16 +657,182 @@ void laneAddressWithoutStackTarget(Song* song) {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
 			walk(setupModelStackWithThreeMainThingsButNoNoteRow(memory, song, deluge::model::owner_of(*output), nullptr,
 			                                                    clipless),
-			     *clipless, kClipless);
+			     *clipless, LaneCategory::Clipless);
 		}
 	}
+}
+} // namespace
+
+// laneAddressWithoutStack: a lane's address and store come from its LaneTarget's own fields, with no ModelStack built
+// (bridge::targetStackBuilds stays put across address_of and doc_of): the address is the one the stack walk gives, for
+// every lane forEachLaneStack walks (P5-4a2c3b1).
+void laneAddressWithoutStackTarget(Song* song) {
+	std::fprintf(io.out, "# target lane-address-without-stack\n");
+	std::array<int32_t, static_cast<size_t>(LaneCategory::Count)> counts{};
+	int32_t mismatches = 0;
+	int32_t builds = 0;
+	forEachLaneStack(song, [&](ModelStackWithAutoParam* stack, LaneCategory category) {
+		const std::optional<deluge::project::ParamAddress> walked = deluge::edits::addressFor(*stack);
+		const deluge::bridge::LaneTarget lane = deluge::bridge::target_of(*stack, std::nullopt);
+		const uint32_t before = deluge::bridge::targetStackBuilds();
+		const std::optional<deluge::project::ParamAddress> address = deluge::bridge::address_of(lane);
+		const deluge::project::DocAutoParam* doc = deluge::bridge::doc_of(lane);
+		builds += static_cast<int32_t>(deluge::bridge::targetStackBuilds() - before);
+		mismatches += address != walked || doc == nullptr ? 1 : 0;
+		counts[static_cast<size_t>(category)]++;
+	});
+	const auto count = [&](LaneCategory category) { return counts[static_cast<size_t>(category)]; };
 	std::fprintf(io.out,
 	             "LEG-RAN lane-address-without-stack song=%d clip=%d row=%d cc=%d expression=%d cable=%d clipless=%d "
 	             "builds=%d mismatches=%d\n",
-	             counts[kSong], counts[kClip], counts[kRow], counts[kCc], counts[kExpression], counts[kCable],
-	             counts[kClipless], builds, mismatches);
+	             count(LaneCategory::Song), count(LaneCategory::Clip), count(LaneCategory::Row),
+	             count(LaneCategory::Cc), count(LaneCategory::Expression), count(LaneCategory::Cable),
+	             count(LaneCategory::Clipless), builds, mismatches);
 	check(builds == 0, "lane-address-without-stack: a lane's address and store build no ModelStack");
 	check(mismatches == 0, "lane-address-without-stack: a lane's address is the stack walk's");
+}
+
+// laneOpsMatchMembers: each AutoParam operation as a free function over the lane (deluge::automation, lane_ops.h)
+// gives what the member gives through the lane's engine stack. Every lane: its loop length, its value and the distance
+// to its next node at the loop's start, a third in and its end, each way. The first lanes with two nodes or more also
+// run the node edits (move a region, delete time, trim, steal and put back, copy and paste) as the member and as the
+// free function from the same nodes, and the nodes they leave must be equal; the lane is put back after each
+// (P5-4a2c3b1).
+void laneOpsMatchMembersTarget(Song* song) {
+	namespace automation = deluge::automation;
+	std::fprintf(io.out, "# target lane-ops-match-members\n");
+	int32_t lanes = 0;
+	int32_t edited = 0;
+	int32_t mismatches = 0;
+	const auto differ = [&](bool same, const char* what) {
+		if (!same) {
+			mismatches++;
+			std::fprintf(io.err, "lane-ops-match-members: %s\n", what);
+		}
+	};
+	forEachLaneStack(song, [&](ModelStackWithAutoParam* stack, LaneCategory) {
+		const deluge::bridge::LaneTarget lane = deluge::bridge::target_of(*stack, std::nullopt);
+		AutoParam& param = *stack->autoParam;
+		if (lane.timeline == nullptr) {
+			differ(automation::loop_length_of(lane) == 0, "loop length without a timeline");
+			return; // a clipless lane: no loop to read it over
+		}
+		const auto length = static_cast<uint32_t>(automation::loop_length_of(lane));
+		differ(static_cast<int32_t>(length) == stack->getLoopLength(), "loop length");
+		lanes++;
+		if (length == 0 || stack->doc()->nodes.empty()) {
+			return;
+		}
+		for (const uint32_t pos : {0U, length / 3, length - 1}) {
+			for (const bool reversed : {false, true}) {
+				differ(automation::value_at_pos(lane, pos, length, reversed)
+				           == param.getValueAtPos(pos, stack, reversed),
+				       "value at pos");
+				differ(automation::distance_to_next_node(lane, static_cast<int32_t>(pos), length, reversed)
+				           == param.getDistanceToNextNode(stack, static_cast<int32_t>(pos), reversed),
+				       "distance to next node");
+			}
+		}
+		if (edited >= 6 || stack->doc()->nodes.size() < 2 || playbackHandler.isEitherClockActive()) {
+			return;
+		}
+		edited++;
+		deluge::project::DocAutoParam& doc = *stack->doc();
+		const deluge::project::DocAutoParam kept = doc;
+		const auto restore = [&] {
+			deluge::project::DocAutoParam& now = *stack->doc();
+			now.nodes = kept.nodes;
+			deluge::project::set_base(now, kept.current_value);
+			deluge::modulation::markLanesChanged(*stack->paramCollection);
+		};
+		// Each edit as the member, its nodes taken, the lane put back, then as the free function
+		const auto both = [&](const char* what, auto&& member, auto&& free) {
+			member();
+			const std::vector<ParamNode> byMember(stack->doc()->nodes.begin(), stack->doc()->nodes.end());
+			const int32_t baseByMember = stack->doc()->current_value;
+			restore();
+			free();
+			const auto& nodes = stack->doc()->nodes;
+			differ(std::ranges::equal(nodes, byMember) && stack->doc()->current_value == baseByMember, what);
+			restore();
+		};
+		const auto len = static_cast<int32_t>(length);
+		const int32_t third = len / 3;
+		both(
+		    "move region", [&] { param.moveRegionHorizontally(stack, third, third, 1, len, nullptr); },
+		    [&] { automation::move_region_horizontally(lane, third, third, 1, len, nullptr); });
+		both(
+		    "delete time", [&] { param.deleteTime(third, third, stack); },
+		    [&] { automation::delete_time(lane, third, third, length); });
+		both(
+		    "trim", [&] { param.trimToLength(length / 2, nullptr, stack); },
+		    [&] { automation::trim_to_length(lane, length / 2, nullptr, length); });
+		both(
+		    "steal and put back",
+		    [&] {
+			    StolenParamNodes stolen{};
+			    param.stealNodes(stack, 0, third, len, nullptr, &stolen);
+			    param.insertStolenNodes(stack, third, third, len, nullptr, &stolen);
+			    deluge::memory::dealloc(stolen.nodes);
+		    },
+		    [&] {
+			    StolenParamNodes stolen{};
+			    automation::steal_nodes(lane, 0, third, len, nullptr, &stolen);
+			    automation::insert_stolen_nodes(lane, third, third, len, nullptr, &stolen);
+			    deluge::memory::dealloc(stolen.nodes);
+		    });
+		both(
+		    "copy and paste",
+		    [&] {
+			    CopiedParamAutomation copied{};
+			    param.copy(0, third, &copied, lane.kind == params::Kind::PatchCable, stack);
+			    if (copied.nodes != nullptr) {
+				    param.paste(third, 2 * third, 1.0f, stack, &copied, lane.kind == params::Kind::PatchCable);
+				    deluge::memory::dealloc(copied.nodes);
+			    }
+		    },
+		    [&] {
+			    CopiedParamAutomation copied{};
+			    automation::copy(lane, 0, third, &copied, lane.kind == params::Kind::PatchCable, length);
+			    if (copied.nodes != nullptr) {
+				    automation::paste(lane, third, 2 * third, 1.0f, &copied, lane.kind == params::Kind::PatchCable,
+				                      length);
+				    deluge::memory::dealloc(copied.nodes);
+			    }
+		    });
+	});
+	std::fprintf(io.out, "LEG-RAN lane-ops-match-members lanes=%d edited=%d mismatches=%d\n", lanes, edited,
+	             mismatches);
+	check(mismatches == 0, "lane-ops-match-members: the free function is the member");
+}
+
+// laneOpsWithoutAddress: a sound being set up (its own set, in no song's tree, with no address yet) takes a value set
+// through its LaneTarget alone: the set holds it, and the AddressIndex is never asked (P5-4a2c3b1, Review Focus 1).
+void laneOpsWithoutAddressTarget(Song* song) {
+	std::fprintf(io.out, "# target lane-ops-without-address\n");
+	ParamManagerForTimeline setUp;
+	if (setUp.setupWithPatching() != Error::NONE) {
+		check(false, "lane-ops-without-address: a sound's sets are made");
+		return;
+	}
+	Sound::initParams(&setUp);
+	UnpatchedParamSet& unpatched = *setUp.getUnpatchedParamSet();
+	constexpr int32_t kId = params::UNPATCHED_STUTTER_RATE;
+	const deluge::bridge::LaneTarget lane{
+	    .song = song,
+	    .collection = &unpatched,
+	    .summary = setUp.getUnpatchedParamSetSummary(),
+	    .kind = params::Kind::UnpatchedSound,
+	    .param_id = kId,
+	    .auto_param = &unpatched.params[kId],
+	};
+	const uint32_t lookups = deluge::players::addressIndexLookups;
+	const int32_t value = deluge::players::shownValue(unpatched, kId) ^ 0x10000000;
+	deluge::automation::set_current_value_no_reversion(lane, value);
+	std::fprintf(io.out, "LEG-RAN lane-ops-without-address\n");
+	check(unpatched.findDocParamForKey(kId) != nullptr && unpatched.findDocParamForKey(kId)->current_value == value,
+	      "lane-ops-without-address: the set holds the value");
+	check(deluge::players::addressIndexLookups == lookups, "lane-ops-without-address: no address is looked up");
 }
 
 namespace {
@@ -10404,7 +10563,9 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	kitRowsHomeTarget(song); // late: it moves a kit to the front of the output list
 	parkedExpressionOwnedTarget(song);
 	instance_cascades_target(song); // it removes a session clip
-	dropWithClipsTarget(song);      // last: it drops every parked set
+	laneOpsWithoutAddressTarget(song);
+	laneOpsMatchMembersTarget(song); // it edits nodes and puts them back
+	dropWithClipsTarget(song);       // last: it drops every parked set
 	std::free(xml);
 	std::fprintf(io.out, "EUR-SNAPSHOT stale=%d\n", static_cast<int>(g_lanesStale));
 	return (failures != 0 || g_lanesStale != 0) ? 3 : 0;

@@ -58,6 +58,8 @@ private:
 #ifdef DELUGE_HOST
 /// Lookups the render made (host net, RS-ADDRESS-INDEX): the index is the interaction tier's, so none.
 extern uint32_t addressIndexRenderLookups;
+/// Every lookup, on either tier (host net): a lane in hand needs none, so a test counts them across its calls.
+extern uint32_t addressIndexLookups;
 /// Lookups by a lane's address that found another collection than the lane's own (host net, the lane overloads of
 /// shownValue, playingOverride and postPlayed): an address names one lane, so none.
 extern uint32_t addressIndexSplits;

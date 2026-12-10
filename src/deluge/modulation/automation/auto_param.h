@@ -185,17 +185,11 @@ public:
 	// resolved by the owner (ModelStackWithAutoParam::doc(), or a per-owner docForParam). The model owns all automation
 	// node data; what plays (value, interpolation, override) lives only in players.
 
-private:
-	friend void deluge::modulation::applyRecordEvents(::Song& song);
-
 	/// @brief Write a value recorded while playing into @p lane: the live-record kernel, with what it decides from the
 	/// lane's own nodes (whether the region's start interpolates, which node of a straight run to drop). The render's
-	/// apply of a queued event; the interaction tier runs it only with the render excluded.
-	/// @brief Writes @p event's recorded value into @p lane; reads nothing of an AutoParam's own state, so the render
-	///        calls it with only the lane's working copy.
+	/// apply of a queued event (it reads only the lane's working copy); the interaction tier runs it only with the
+	/// render excluded.
 	static void writeRecordedValue(deluge::project::DocAutoParam& lane, const deluge::modulation::RecordEvent& event);
 	static bool deleteRedundantNodeInLinearRun(deluge::project::DocAutoParam& doc, int32_t lastNodeInRunI,
 	                                           int32_t effectiveLength, bool mayLoopAroundBackToEnd = true);
-
-	bool useFloatInterpolation(ModelStackWithAutoParam const* modelStack);
 };

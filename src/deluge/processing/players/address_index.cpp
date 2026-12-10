@@ -8,6 +8,7 @@ namespace deluge::players {
 
 #ifdef DELUGE_HOST
 uint32_t addressIndexRenderLookups = 0;
+uint32_t addressIndexLookups = 0;
 uint32_t addressIndexSplits = 0;
 #endif
 
@@ -31,6 +32,9 @@ void AddressIndex::refresh(::Song& song) {
 }
 
 const bridge::OwnerLane* AddressIndex::owner(::Song& song, const project::OwnerKey& key) {
+#ifdef DELUGE_HOST
+	addressIndexLookups++;
+#endif
 	if (memory::onRenderTier()) {
 #ifdef DELUGE_HOST
 		addressIndexRenderLookups++;

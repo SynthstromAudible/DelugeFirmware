@@ -22,15 +22,17 @@
 #include "project/param_address.h"
 
 class ModelStackWithAutoParam;
+class Song;
 
 /// @brief The undo record of one param lane: its address and whichever of its states (before or after) the lane does
 /// not hold now.
 class ConsequenceParamChange final : public Consequence {
 public:
-	/// @param address    The lane's address (edits::addressFor of @p modelStack).
-	/// @param modelStack The lane, whose value and nodes are captured.
-	/// @param stealData  Take the lane's nodes (the caller is clearing them) instead of copying them.
-	ConsequenceParamChange(deluge::project::ParamAddress address, ModelStackWithAutoParam const* modelStack,
+	/// @param address   The lane's address.
+	/// @param song      The song it is in, whose player's value is captured.
+	/// @param lane      The lane's store, whose base and nodes are captured.
+	/// @param stealData Take the lane's nodes (the caller is clearing them) instead of copying them.
+	ConsequenceParamChange(deluge::project::ParamAddress address, ::Song& song, deluge::project::DocAutoParam& lane,
 	                       bool stealData);
 	/// @brief Swap the stored state with the lane's, found by its address exactly (bridge::paramStackExact); a lane
 	/// that no longer resolves is left alone.
