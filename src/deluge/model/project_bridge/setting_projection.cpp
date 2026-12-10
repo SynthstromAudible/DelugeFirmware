@@ -245,6 +245,17 @@ int32_t trackBendRangeOf(std::string_view path) {
 	return path == "bendRange" ? BEND_RANGE_MAIN : path == "bendRangeMPE" ? BEND_RANGE_FINGER_LEVEL : -1;
 }
 
+/// @brief What a track's unset range @p which reads as in the record: its TRACK row's default.
+int32_t trackBendRangeRecordDefault(int32_t which) {
+	const std::string_view path = which == BEND_RANGE_MAIN ? "bendRange" : "bendRangeMPE";
+	for (const plugin::SettingInfo& row : project::table_of(project::SettingGroupId::TRACK)) {
+		if (row.path == path) {
+			return row.default_value;
+		}
+	}
+	return 0;
+}
+
 } // namespace
 
 Error applyTrackSetting(::Output& output, std::string_view path, const Value& value) {
@@ -258,9 +269,21 @@ Error applyTrackSetting(::Output& output, std::string_view path, const Value& va
 		if (!range) {
 			return Error::UNSPECIFIED;
 		}
+		const bool created = cliplessExpression(output, false) == nullptr;
 		if (ExpressionParamSet* expression = cliplessExpression(output, true)) {
 			expression->setBendRange(which, static_cast<uint8_t>(*range));
 			cacheBendRange(output, which, static_cast<uint8_t>(*range));
+			// A set made for this range gives the other one the device's default. The record holds it when that is
+			// not what the unset record reads as, so the record reads what plays; a match records nothing, so a save
+			// writes no range the track never set.
+			const int32_t other = which == BEND_RANGE_MAIN ? BEND_RANGE_FINGER_LEVEL : BEND_RANGE_MAIN;
+			if (created && output.docOutput_ != nullptr) {
+				std::optional<int32_t>& record =
+				    other == BEND_RANGE_MAIN ? output.docOutput_->bend_range : output.docOutput_->bend_range_mpe;
+				if (!record && expression->bendRange(other) != trackBendRangeRecordDefault(other)) {
+					record = expression->bendRange(other);
+				}
+			}
 		}
 		return Error::NONE;
 	}
