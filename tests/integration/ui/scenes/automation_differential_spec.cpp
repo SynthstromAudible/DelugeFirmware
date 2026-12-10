@@ -882,6 +882,57 @@ std::vector<LedgerCase> fix_cases() {
 	        .turn(EncoderRole::GoldLower, -2)
 	        .up(4, 3)
 	        .turn(EncoderRole::GoldUpper, -1));
+	// A range held: its fill, then each gold knob on its own end. The left ring on the first end, the right on the
+	// last, after each.
+	add("range_gold_turns_show_both_ends", K::SYNTH, 300, 18,
+	    editor(K::SYNTH)
+	        .down(2, 2)
+	        .down(9, 6)
+	        .wait(600)
+	        .turn(EncoderRole::GoldUpper, 2)
+	        .turn(EncoderRole::GoldLower, -3)
+	        .up(9, 6)
+	        .up(2, 2));
+	// The same range under the menu view, whose screen never draws the lane: the two ends stay on the rings.
+	add("menu_view_range_shows_both_ends", K::SYNTH, 300, 18,
+	    editor(K::SYNTH)
+	        .then(menu_view())
+	        .down(2, 2)
+	        .down(9, 6)
+	        .wait(600)
+	        .turn(EncoderRole::GoldUpper, 2)
+	        .up(9, 6)
+	        .up(2, 2)
+	        .tap(ButtonId::Back));
+	// Pad selection: on (the first column's middle), a column, a turn on it, a range of two columns and a turn on its
+	// first end, then off (the knobs' own position). The rings after each.
+	add("pad_selection_shows_the_column_and_range", K::SYNTH, 300, 18,
+	    editor(K::SYNTH)
+	        .pad(3, 1)
+	        .pad(10, 6)
+	        .shift_pad(kPadSelectionX, kPadSelectionY)
+	        .pad(5, 4)
+	        .turn(EncoderRole::GoldUpper, 2)
+	        .down(3, 1)
+	        .down(10, 1)
+	        .up(10, 1)
+	        .up(3, 1)
+	        .turn(EncoderRole::GoldLower, -2)
+	        .shift_pad(kPadSelectionX, kPadSelectionY));
+	// A ramp under the menu view, then taps on columns away from the playhead: while the song plays each write arms
+	// the automation timer, whose run under the menu puts the rings back on the knobs' value, as `main`'s does.
+	add("menu_view_timer_puts_the_rings_back", K::SYNTH, 300, 18,
+	    editor(K::SYNTH)
+	        .down(0, 0)
+	        .down(15, 7)
+	        .up(15, 7)
+	        .up(0, 0)
+	        .then(menu_view())
+	        .pad(4, 3)
+	        .wait(100)
+	        .pad(9, 5)
+	        .wait(100)
+	        .tap(ButtonId::Back));
 	// A gold knob over a held note in the note editor: a region write while the automation view is the root.
 	add("knob_write_in_note_editor_over_held_note_steps", K::SYNTH, 300, 15,
 	    note_editor(K::SYNTH).down(2, 6).wait(600).turn(EncoderRole::GoldUpper, 3).up(2, 6));
@@ -1256,6 +1307,11 @@ constexpr uint8_t kPortedThrough = 18;
 /// @brief The task whose cases need the root view's shell (the menu over the view, the settings the global controls
 ///        push, the rename scene pushed on it): they run against the scene through the root view alone.
 constexpr uint8_t kRootViewTask = 18;
+/// The root-view cases whose digest carries the knobs' indicator levels.
+constexpr std::array<std::string_view, 6> kKnobCases{
+    "menu_view_gold_turns_are_the_editors",     "editor_gold_turns_show_the_knobs",
+    "range_gold_turns_show_both_ends",          "menu_view_range_shows_both_ends",
+    "pad_selection_shows_the_column_and_range", "menu_view_timer_puts_the_rings_back"};
 
 /// @brief Whether a case runs against the scene: its task has landed, it waits on no other lane, and legacy decides it.
 bool ported(const LedgerCase& lc) {
@@ -1644,8 +1700,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 				am::NoCancels legacy_raised{legacy};
 				am::NoCancels shim_raised{shim};
 				am::detail::g_live_values = lc.c.name == "menu_write_over_editor_steps";
-				am::detail::g_knob_levels = lc.c.name == "menu_view_gold_turns_are_the_editors"
-				                            || lc.c.name == "editor_gold_turns_show_the_knobs";
+				am::detail::g_knob_levels = std::ranges::contains(kKnobCases, lc.c.name);
 				expect(diff::report(c, diff::run(c, legacy_raised, shim_raised))).to_equal(std::string{});
 				am::detail::g_live_values = false;
 				am::detail::g_knob_levels = false;

@@ -85,6 +85,7 @@ void AutomationScene::reset() {
 	// A zoom held at the clip's maximum is held on a clock a fresh start may begin again.
 	timeline_.delay_zoom_until_ms = 0;
 	restart_blink();
+	stop_toggle_blinks();
 	pending_entry_.reset();
 	resume_from_ = bind::AutomationEntry::From::CLIP;
 	probability_popup_until_ms_.reset();
@@ -131,6 +132,7 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 	pad_selection_mode_ = false;
 	editor_ = Overview{};
 	restart_blink();
+	stop_toggle_blinks();
 	seen_drum_.reset();
 	refresh();
 	switch (entry.mode) {
@@ -246,7 +248,6 @@ std::optional<project::ParamAddress> AutomationScene::lane_address() const {
 void AutomationScene::restart_blink() {
 	blink_anchor_ms_.reset();
 	blink_fired_step_ = UINT32_MAX;
-	interpolation_flash_ms_.reset();
 	pad_selection_flash_ms_.reset();
 }
 
@@ -381,6 +382,7 @@ Result AutomationScene::leave(Leave to) {
 	}
 	// The blinks start afresh when the view comes back.
 	restart_blink();
+	stop_toggle_blinks();
 	return handled();
 }
 

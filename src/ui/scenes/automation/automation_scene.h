@@ -133,15 +133,34 @@ public:
 	///        menu-view entries, which the menu's glue calls.
 	void set_menu_view(bool on) {
 		menu_view_ = on;
-		// Legacy's view sets its interpolation blink up again as the menu view opens, and stops it as it closes.
-		interpolation_flash_ms_.reset();
+		// `main`'s view flashes the interpolation shortcut at once as the menu view opens, and stops both toggles'
+		// blinks as it closes.
+		if (on) {
+			interpolation_flash_ms_.reset();
+		}
+		else {
+			stop_toggle_blinks();
+		}
 	}
+	/// @brief The interpolation and pad-selection shortcuts' blinks stopped, as `main` stops them leaving the view:
+	///        the next frame that shows them flashes them at once.
+	void stop_toggle_blinks() {
+		interpolation_flash_ms_.reset();
+		pad_selection_flash_ms_.reset();
+	}
+	/// @brief Both rings on the param editor's lane at the knobs' position, as `main`'s `displayAutomation` sets them
+	///        from its automation timer, its screen's draw and its explicit calls: not while pad selection is on or a
+	///        pad is held, unless @p pad_selected.
+	void show_lane_knobs(bool pad_selected);
 	/// @brief Back to the overview from outside the scene, the owner's selection cleared: the menu leaving its param,
 	///        or another drum selected under the editor.
 	void show_overview() { to_overview(); }
 	/// @brief The shortcut blinks start again on the next frame (the selected param's, the toggles'): an undo's way out
-	///        of the view, and the menu view's.
-	void reset_shortcut_blinking() { restart_blink(); }
+	///        of the view.
+	void reset_shortcut_blinking() {
+		restart_blink();
+		stop_toggle_blinks();
+	}
 	/// @brief The audio clip's length set to its sample's, as the menu's action over the view asks.
 	void set_audio_length_to_sample() { (void)audio_length_to_sample(); }
 	/// @brief Whether the note editor shows every row of the clip in one lane: a kit's while its affect-entire is on,
@@ -184,7 +203,8 @@ private:
 	void make_selected_row();
 	/// @brief The lane the param editor shows; none off the param editor.
 	[[nodiscard]] std::optional<project::ParamAddress> lane_address() const;
-	/// @brief The shortcut blink starts again on the next frame.
+	/// @brief The shortcut blink starts again on the next frame, and pad selection's flash with it, as `main`'s
+	///        `blinkShortcuts` restarts them; the interpolation flash keeps its phase.
 	void restart_blink();
 	/// @brief The window the lanes are read over: the clip's navigation, or the arrangement's.
 	[[nodiscard]] bind::LaneWindow window() const;
@@ -230,10 +250,17 @@ private:
 	/// @brief A range's line written again: between the pads' rows, or between the lane's values at its ends.
 	void fill_range(const project::ParamAddress& address, const bind::LaneFacts& lane, const Range& range,
 	                bool from_lane);
-	/// @brief The knobs on the range's end at column @p x (its first end's first node, else its second's last), as
-	///        the range's screen points them while the song is stopped or pad selection is on.
+	/// @brief The rings on the range's two ends, and the knobs on its end at column @p x (its first end's first node,
+	///        else its second's last) while the song is stopped or pad selection is on, as the range's screen shows
+	///        and points them.
 	void point_knobs_at_range(const project::ParamAddress& address, const bind::LaneFacts& lane, const Range& range,
 	                          uint8_t x);
+	/// @brief The knobs pointed at @p pos of @p address's lane and both rings on its value there, as a column pad
+	///        selection selects shows it.
+	void point_knobs_at(const project::ParamAddress& address, int32_t pos);
+	/// @brief Both rings on @p knob, @p address's lane's value; with @p unless_played, not while the song plays the
+	///        lane's automation.
+	void show_knobs(const project::ParamAddress& address, int32_t knob, bool unless_played);
 	/// @brief The tick a range's second end edits: its column's last node, cut at the effective length.
 	[[nodiscard]] int32_t range_end(const Range& range, int32_t length) const;
 	/// @brief The tick a column's single pad reads: its middle, or its start for a column one node wide.
@@ -395,6 +422,8 @@ private:
 	uint32_t blink_fired_step_ = UINT32_MAX;
 	/// When the interpolation and pad-selection shortcuts flash next; none while each is not blinking, so the next
 	/// frame that blinks it flashes at once.
+	/// Whether the editor's last held pad is being let go: its hold still counts while the hold's end refreshes.
+	bool ending_hold_ = false;
 	std::optional<uint32_t> interpolation_flash_ms_;
 	std::optional<uint32_t> pad_selection_flash_ms_;
 	std::optional<bind::AutomationEntry> pending_entry_{};

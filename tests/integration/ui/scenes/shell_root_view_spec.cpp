@@ -1799,7 +1799,9 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		shellHostUI.closeNow();
 	});
 
-	it("flashes the interpolation shortcut every 3 s while it is on, and at once as the menu view opens and closes", _ {
+	it("flashes the interpolation shortcut every 3 s while it is on, at once as the menu view opens, and stops it as "
+	   "the menu view closes, as main's does",
+	   _ {
 		am::Rig rig{K::SYNTH};
 		am::ShimSide side{rig};
 		opened(side);
@@ -1835,9 +1837,15 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		automation_enter_menu_view(*param, true);
 		expect(automation_on_menu_view()).to_be_true();
 		expect(flashes_at(t0 + kToggleFlashMs + 10, kInterpolationX, kInterpolationY)).to_equal(1, "the menu view opened");
+		expect(flashes_at(t0 + kToggleFlashMs + 20, kInterpolationX, kInterpolationY)).to_equal(0);
 		automation_leave_menu_view();
 		expect(automation_on_menu_view()).to_be_false();
-		expect(flashes_at(t0 + kToggleFlashMs + 20, kInterpolationX, kInterpolationY)).to_equal(1, "the menu view closed");
+		// Stopped: the view's next frame starts it again at once.
+		expect(flashes_at(t0 + kToggleFlashMs + 30, kInterpolationX, kInterpolationY)).to_equal(1, "the menu view closed");
+		// A selection change restarts the param shortcut's blink, not the interpolation flash's phase.
+		automation_scene().show_overview();
+		expect(flashes_at(t0 + kToggleFlashMs + 40, kInterpolationX, kInterpolationY)).to_equal(0, "the overview");
+		expect(flashes_at(t0 + 2 * kToggleFlashMs + 30, kInterpolationX, kInterpolationY)).to_equal(1);
 	});
 
 	it("comes back as the root a song load opens, in the context the view last showed, as main's does", _ {

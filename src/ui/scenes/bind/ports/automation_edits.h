@@ -52,15 +52,6 @@ public:
 	///        region the knobs act on (the playhead's while the song plays, else the whole clip), joined as a step,
 	///        the owner's instrument marked edited. Nothing is written where the knobs are on another owner.
 	virtual void write_at_knobs(const project::ParamAddress& address, int32_t knob) = 0;
-	/// @brief The gold knobs' indicators both on @p knob, @p address's lane's value, as `main`'s editor sets them
-	///        after its single pad's write or a gold turn and each time its screen draws the lane: left alone while a
-	///        ring blinks or the knobs act on another timeline, and, with @p unless_played, while the song plays the
-	///        lane's automation (the knobs' region, whose value the playhead moves on). None by default.
-	virtual void show_knobs(const project::ParamAddress& address, int32_t knob, bool unless_played) {
-		(void)address;
-		(void)knob;
-		(void)unless_played;
-	}
 	/// @brief The cable a shortcut lane names made in its sound, its depth zero, as any pad of the param editor makes
 	///        it; recorded as a parameter change. Nothing happens where the lane is held already or is no cable.
 	virtual void make_lane(const project::ParamAddress& address) = 0;

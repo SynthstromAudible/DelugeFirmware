@@ -149,6 +149,17 @@ public:
 	///        them: what the knobs' writes and the screen's value read. Nothing moves where the knobs are on another
 	///        owner.
 	virtual void point_knobs(const project::ParamAddress& address, int32_t pos) = 0;
+	/// @brief The gold knobs' indicators on @p address's lane: the left on @p left, the right on @p right (knob
+	///        positions; a range's two ends, else one value on both), as `main`'s editor shows the value it writes or
+	///        points at. Left alone while a ring blinks or the knobs act on another timeline, and, with
+	///        @p unless_played, while the song plays the lane's automation (the playhead moves the knobs' value
+	///        there). None by default.
+	virtual void show_knobs(const project::ParamAddress& address, int32_t left, int32_t right, bool unless_played) {
+		(void)address;
+		(void)left;
+		(void)right;
+		(void)unless_played;
+	}
 };
 
 /// @brief What the screen shows of a track while its row is auditioned: its type and its name, every word finished.

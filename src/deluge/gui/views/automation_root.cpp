@@ -471,7 +471,6 @@ void automation_leave_menu_view() {
 	}
 	else {
 		scene().set_menu_view(false);
-		scene().reset_shortcut_blinking();
 		previous = g_menu_view_previous;
 		g_menu_view_previous = nullptr;
 	}
@@ -499,7 +498,7 @@ void automation_menu_view_to_keyboard(::Clip& clip) {
 		automationView.resetPadSelectionShortcutBlinking();
 	}
 	else {
-		scene().reset_shortcut_blinking();
+		scene().stop_toggle_blinks();
 	}
 	instrumentClipView.resetSelectedNoteRowBlinking();
 	swapOutRootUILowLevel(&keyboardScreen);
@@ -544,6 +543,8 @@ ActionResult automation_audition_released(uint8_t y) {
 
 void automation_redraw_screen(bool pad_selected) {
 	if (hosted()) {
+		// The automation timer and the knob refreshes come through here, as they reach legacy's displayAutomation.
+		scene().show_lane_knobs(pad_selected);
 		redraw_scene();
 		return;
 	}

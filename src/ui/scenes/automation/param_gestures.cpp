@@ -165,16 +165,56 @@ int32_t AutomationScene::range_end(const Range& range, int32_t length) const {
 
 void AutomationScene::point_knobs_at_range(const project::ParamAddress& address, const bind::LaneFacts& lane,
                                            const Range& range, uint8_t x) {
-	if (ports_ == nullptr || ports_->automation_selection == nullptr) {
-		return;
-	}
-	const bool clocks = ports_->transport != nullptr && ports_->transport->clocks_active();
+	const bind::AutomationFacts* f = facts();
 	const int32_t length = lane.effective_length;
-	if ((clocks && !pad_selection_mode_) || length <= 0 || timeline_.pos_from_square(range.second.x) > length) {
+	if (ports_ == nullptr || ports_->automation_selection == nullptr || f == nullptr || length <= 0
+	    || timeline_.pos_from_square(range.second.x) > length) {
 		return;
 	}
-	const int32_t pos = x == range.first.x ? timeline_.pos_from_square(x) : range_end(range, length);
+	// The rings on the range's two ends, the left ring on its first node, the right on its last.
+	const int32_t first = timeline_.pos_from_square(range.first.x);
+	const int32_t last = range_end(range, length);
+	const std::optional<int32_t> left = f->knob_at(address, first);
+	const std::optional<int32_t> right = f->knob_at(address, last);
+	if (left && right) {
+		ports_->automation_selection->show_knobs(address, *left, *right, false);
+	}
+	// The knobs' region stays with the playhead while the song plays, outside pad selection.
+	const bool clocks = ports_->transport != nullptr && ports_->transport->clocks_active();
+	if (clocks && !pad_selection_mode_) {
+		return;
+	}
+	ports_->automation_selection->point_knobs(address, x == range.first.x ? first : last);
+}
+
+void AutomationScene::point_knobs_at(const project::ParamAddress& address, int32_t pos) {
+	const bind::AutomationFacts* f = facts();
+	if (ports_ == nullptr || ports_->automation_selection == nullptr || f == nullptr) {
+		return;
+	}
 	ports_->automation_selection->point_knobs(address, pos);
+	if (const std::optional<int32_t> knob = f->knob_at(address, pos)) {
+		ports_->automation_selection->show_knobs(address, *knob, *knob, false);
+	}
+}
+
+void AutomationScene::show_knobs(const project::ParamAddress& address, int32_t knob, bool unless_played) {
+	if (ports_ != nullptr && ports_->automation_selection != nullptr) {
+		ports_->automation_selection->show_knobs(address, knob, knob, unless_played);
+	}
+}
+
+void AutomationScene::show_lane_knobs(bool pad_selected) {
+	const ParamEditor* editor = param_editor();
+	const bind::AutomationFacts* f = facts();
+	const services::NoteEditSession* s = session();
+	const bool held = ending_hold_ || (s != nullptr && s->count() != 0);
+	if (editor == nullptr || f == nullptr || ((pad_selection_mode_ || held) && !pad_selected)) {
+		return;
+	}
+	if (const std::optional<int32_t> knob = f->shown_knob(editor->address)) {
+		show_knobs(editor->address, *knob, false);
+	}
 }
 
 // ---- the screen ----
@@ -251,6 +291,7 @@ std::optional<Result> AutomationScene::toggle_shortcut(uint8_t x, uint8_t y) {
 	if (pad_selection_mode_) {
 		pad_selection_mode_ = false;
 		editor->selection = std::monostate{};
+		show_lane_knobs(true);
 		return with_popup(r, l10n::String::STRING_FOR_PAD_SELECTION_OFF);
 	}
 	pad_selection_mode_ = true;
@@ -258,8 +299,8 @@ std::optional<Result> AutomationScene::toggle_shortcut(uint8_t x, uint8_t y) {
 	// The first column selected, the knobs on its middle.
 	const bind::AutomationFacts* f = facts();
 	if (const std::optional<bind::LaneFacts> lane = f != nullptr ? f->lane(editor->address, window()) : std::nullopt;
-	    lane && ports_->automation_selection != nullptr) {
-		ports_->automation_selection->point_knobs(editor->address, column_middle(0, lane->effective_length));
+	    lane) {
+		point_knobs_at(editor->address, column_middle(0, lane->effective_length));
 	}
 	return with_popup(r, l10n::String::STRING_FOR_PAD_SELECTION_ON);
 }
@@ -286,7 +327,11 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 		if (const std::optional<services::PressSlot> slot = slot_of(*session, x, y)) {
 			(void)session->release(*slot);
 			if (session->count() == 0 && edits != nullptr) {
+				// `main` moves the knobs' region while its notes-pressed mode still holds, so the rings it refreshes
+				// there stay as the hold left them.
+				ending_hold_ = true;
 				edits->end_hold();
+				ending_hold_ = false;
 			}
 		}
 		if (session->count() != 0) {
@@ -305,6 +350,11 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 		else if (pad_selection_mode_ && range != nullptr && !range->from_hold && tap) {
 			// A tap in pad selection selects its own column in place of the range.
 			editor->selection = Column{.x = x, .y = y};
+		}
+		// The hold over with the song stopped: the rings back on the knobs' value, as `main` shows it again.
+		const bool clocks = ports_->transport != nullptr && ports_->transport->clocks_active();
+		if (!pad_selection_mode_ && !clocks) {
+			show_lane_knobs(false);
 		}
 		return repainted();
 	}
@@ -356,8 +406,8 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 		else if (range != nullptr && range->second.x == x) {
 			pos = range_end(*range, length);
 		}
-		if (lane && ports_->automation_selection != nullptr) {
-			ports_->automation_selection->point_knobs(address, pos);
+		if (lane) {
+			point_knobs_at(address, pos);
 		}
 		if (range == nullptr) {
 			editor->selection = Column{.x = x, .y = y};
@@ -371,7 +421,7 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 		// The pad's own square steps; the nodes pinned beside it keep the lane's joins.
 		edits->write_region(address, {.pos = start, .length = width}, knob, Interpolation::step());
 		if (!std::holds_alternative<Range>(editor->selection)) {
-			edits->show_knobs(address, knob, false);
+			show_knobs(address, knob, false);
 		}
 	}
 	return repainted();
@@ -422,7 +472,7 @@ Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const Ui
 		if (const std::optional<int32_t> knob = f->shown_knob(address)) {
 			const int32_t turned = turned_knob(*lane, *knob, offset);
 			edits->write_at_knobs(address, turned);
-			edits->show_knobs(address, turned, true);
+			show_knobs(address, turned, true);
 		}
 		return repainted();
 	}
@@ -452,7 +502,7 @@ Result AutomationScene::editor_knob(EncoderRole encoder, int8_t offset, const Ui
 	edits->write_region(address, {.pos = start, .length = range != nullptr ? kNodeWidth : column_width(x, length)},
 	                    knob, Interpolation::step());
 	if (range == nullptr) {
-		edits->show_knobs(address, knob, false);
+		show_knobs(address, knob, false);
 	}
 	if (range != nullptr) {
 		// The line between the range's ends again, from their new values.

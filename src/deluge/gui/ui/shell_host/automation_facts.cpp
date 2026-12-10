@@ -18,6 +18,7 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/view.h"
+#include "hid/led/indicator_leds.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/params.h"
@@ -39,6 +40,7 @@
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_targets.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "playback/playback_handler.h"
 #include "plugin/types/param_mapping.h"
 #include "processing/audio_output.h"
 #include "processing/players/playing_value.h"
@@ -688,6 +690,31 @@ public:
 		if (const std::optional<ParamAddress> owner = ::deluge::ui::controls::knob_owner(view.knobFocus())) {
 			(void)bridge::grabRegionAt(*currentSong, *owner, static_cast<uint32_t>(pos));
 		}
+	}
+
+	void show_knobs(const ParamAddress& address, int32_t left, int32_t right, bool unless_played) override {
+		const ParamAddress at = lane_address(address);
+		const std::optional<bridge::LaneTarget> lane =
+		    currentSong != nullptr ? bridge::lane_at(*currentSong, at) : std::nullopt;
+		// Legacy's editor leaves the rings alone while the knobs act on another timeline than the lane's.
+		if (!lane || knobs_elsewhere(at)) {
+			return;
+		}
+		if (unless_played && playbackHandler.isEitherClockActive() && !bridge::doc_of(*lane)->nodes.empty()) {
+			return;
+		}
+		if (indicator_leds::isKnobIndicatorBlinking(0) || indicator_leds::isKnobIndicatorBlinking(1)) {
+			return;
+		}
+		// A cable's depth swings both ways from zero: its ring is centred on 64.
+		const bool cable = is_cable_lane(at);
+		const auto level = [cable](int32_t knob) {
+			const int32_t pos = knob + kKnobPosOffset;
+			return static_cast<uint8_t>(cable ? view.convertPatchCableKnobPosToIndicatorLevel(pos) : pos);
+		};
+		const bool bipolar = deluge::modulation::params::isParamBipolar(lane->kind, lane->param_id);
+		indicator_leds::setKnobIndicatorLevel(0, level(left), bipolar);
+		indicator_leds::setKnobIndicatorLevel(1, level(right), bipolar);
 	}
 };
 
