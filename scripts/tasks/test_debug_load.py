@@ -1,6 +1,7 @@
 """Tests of the OpenOCD config's straight-to-RAM load (scripts/debug/openocd/rza1l.cfg): it refuses an ELF with
 SDRAM content and takes an SRAM-only one. OpenOCD runs the config with the dummy adapter, so no probe is touched;
-the tests skip when no `openocd` is on PATH (`./dbt` puts its toolchain's first)."""
+the tests skip when no `openocd` on PATH has the dummy adapter (`./dbt` puts its toolchain's first; vendor builds,
+such as Quartus's, leave it out)."""
 
 import shutil
 import struct
@@ -11,7 +12,27 @@ from pathlib import Path
 
 CFG = Path(__file__).resolve().parents[1] / "debug" / "openocd" / "rza1l.cfg"
 GDBINIT = Path(__file__).resolve().parents[1] / "debug" / "gdbinit"
-OPENOCD = shutil.which("openocd")
+
+
+def dummy_capable_openocd() -> str | None:
+    """The `openocd` on PATH, if it can run a config with the dummy adapter."""
+    openocd = shutil.which("openocd")
+    if openocd is None:
+        return None
+    try:
+        probe = subprocess.run(
+            [openocd, "-c", "adapter driver dummy", "-c", "shutdown"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return openocd if probe.returncode == 0 else None
+
+
+OPENOCD = dummy_capable_openocd()
 
 
 def build_elf(loads) -> bytes:
@@ -45,7 +66,7 @@ SEGMENTED = SDRAM_BSS_ONLY + [
 SDRAM_MIRROR = SRAM_ONLY + [(1, 0x4C000000, 0x100, 0x100)]
 
 
-@unittest.skipIf(OPENOCD is None, "no openocd on PATH")
+@unittest.skipIf(OPENOCD is None, "no openocd with the dummy adapter on PATH")
 class DelugeLoadTest(unittest.TestCase):
     def openocd(self, loads, command: str) -> str:
         """Runs @p command (with ELF standing for the ELF built from @p loads) after the config, and returns the
