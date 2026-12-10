@@ -465,7 +465,8 @@ from 1876 in 169), and what removes it:
 - `Consequence::revert` and the undo records' address helpers: the new undo;
 - the mod matrix's cable work (`edits::EditCable`): a2c3b2;
 - the automation view's lane stacks (`getModelStackWithParamForClip` and the `getModelStackWithParam` family it calls,
-  the automation editor's layouts, performance view's song params): not yet planned;
+  the automation editor's layouts, performance view's song params): a2c3c, which takes the family P5-4a2c3b1's spec
+  named (its Goal 2);
 - the `AutoParam` member forwarders and the resolver's own counted builds (making a take or a cable, the stutter's
   owner, grabbing a region's values): a2c3c.
 
