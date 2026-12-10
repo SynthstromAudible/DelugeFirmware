@@ -60,6 +60,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/cable_model.h"
 #include "model/edits/change_effect.h"
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
@@ -1041,8 +1042,9 @@ void editLeg() {
 		const deluge::synth::CableTarget pitch =
 		    deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		const deluge::project::ParamAddress owner = *deluge::edits::ownerAddressFor(*three);
 		deluge::edits::EditCable add = deluge::edits::EditCable::add(
-		    three, {PatchSource::Envelope1, pitch, deluge::synth::CablePolarity::Bipolar});
+		    owner, {PatchSource::Envelope1, pitch, deluge::synth::CablePolarity::Bipolar});
 		const std::optional<size_t> c = deluge::edits::apply(ctx, add) == Error::NONE
 		                                    ? cables->records().find(PatchSource::Envelope1, pitch)
 		                                    : std::nullopt;
@@ -1051,7 +1053,8 @@ void editLeg() {
 			break;
 		}
 		g_step = "deletePatchCable";
-		deluge::edits::EditCable remove = deluge::edits::EditCable::remove(three, *c);
+		deluge::edits::EditCable remove = deluge::edits::EditCable::remove(
+		    owner, deluge::edits::cables::index_in(cables->cableList(), PatchSource::Envelope1, pitch).value_or(0));
 		deluge::edits::apply(ctx, remove);
 		if (cables->numPatchCables != before) {
 			setupFailed("the patch cable was not deleted");
@@ -1144,9 +1147,10 @@ void editLeg() {
 		const deluge::synth::CableTarget pitch =
 		    deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		const deluge::project::ParamAddress owner = *deluge::edits::ownerAddressFor(*three);
 		const auto add = [&](PatchSource source) -> std::optional<size_t> {
 			deluge::edits::EditCable edit =
-			    deluge::edits::EditCable::add(three, {source, pitch, deluge::synth::CablePolarity::Bipolar});
+			    deluge::edits::EditCable::add(owner, {source, pitch, deluge::synth::CablePolarity::Bipolar});
 			return deluge::edits::apply(ctx, edit) == Error::NONE ? cables->records().find(source, pitch)
 			                                                      : std::nullopt;
 		};
@@ -1170,7 +1174,8 @@ void editLeg() {
 			break;
 		}
 		g_step = "removeSecondCable";
-		deluge::edits::EditCable remove = deluge::edits::EditCable::remove(three, *second);
+		deluge::edits::EditCable remove = deluge::edits::EditCable::remove(
+		    owner, deluge::edits::cables::index_in(cables->cableList(), PatchSource::Envelope2, pitch).value_or(0));
 		deluge::edits::apply(ctx, remove);
 		printf("CG-CABLEADD resident=%d\n", resident ? 1 : 0);
 		fflush(stdout);

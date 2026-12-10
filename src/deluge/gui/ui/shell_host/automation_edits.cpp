@@ -18,6 +18,7 @@
 #include "gui/l10n/strings.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
+#include "instruments/classic/cables.h"
 #include "memory/memory_allocator_interface.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -64,13 +65,20 @@ using project::OwnerId;
 using project::ParamAddress;
 
 /// The lane an edit of @p address writes, by its address exactly; a cable its sound does not hold yet is made first,
-/// through the mod matrix, at zero depth. No undo step is open while it is made, so making the cable and the write to
-/// its depth are two undo steps: one undo takes back the write and leaves the cable. None where the song holds no such
-/// param.
+/// at zero depth, its add recorded into the note-edit step the writes join (opened here), so one undo takes back the
+/// cable and the write to its depth together. None where the song holds no such param.
 std::optional<bridge::LaneTarget> lane_for_edit(const ParamAddress& address) {
 	if (currentSong == nullptr) {
 		return std::nullopt;
 	}
+	if (std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*currentSong, address);
+	    lane && lane->auto_param != nullptr) {
+		return lane;
+	}
+	if (address.space != project::ParamSpace::ENGINE || !instruments::classic::is_cable_depth(address.id)) {
+		return std::nullopt;
+	}
+	(void)actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
 	std::optional<bridge::LaneTarget> lane = bridge::lane_exact_making_cable(*currentSong, address);
 	return lane && lane->auto_param != nullptr ? lane : std::nullopt;
 }

@@ -160,6 +160,9 @@ void PlaybackHandler::midiRoutine() {
 
 	// Check incoming DIN MIDI
 	midiEngine.checkIncomingDinMidi();
+
+	// Send what fits of each SysEx going out
+	midiEngine.pumpOutgoingSysex();
 }
 
 // This function will be called repeatedly, at all times, to see if it's time to do a tick, and such

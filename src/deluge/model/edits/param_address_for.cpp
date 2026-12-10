@@ -256,7 +256,7 @@ deluge::project::DocAutoParam* relocateAndResolve(const deluge::bridge::LaneTarg
 		auto* pcs = static_cast<PatchCableSet*>(pc);
 		if (!pcs->depthsRelocated()) {
 			pcs->relocateDepthsInto(mgr->cable_depths);
-			pcs->relocateRecordsInto(mgr->cables);
+			pcs->bindCables(mgr->cables);
 		}
 	}
 	else if (midi != nullptr) {

@@ -29,6 +29,7 @@ class Action;
 class Drum;
 class Editor;
 class AudioClip;
+class Clip;
 class Instrument;
 class InstrumentClip;
 class MidiInstrument;
@@ -47,6 +48,12 @@ using deluge::project::ParamNode;
 class PatchCableSet;
 class Sound;
 class SoundDrum;
+
+namespace automation_view {
+/// @brief Whether @p clip's current sound has the cable @p cableParamId (a cable's runtime param id) in the model's
+/// list: the view's cable-presence read, true from the edit on, before the player follows it.
+[[nodiscard]] bool cableExists(Clip& clip, int32_t cableParamId);
+} // namespace automation_view
 
 class AutomationView final : public ClipView, public InstrumentClipMinder {
 public:

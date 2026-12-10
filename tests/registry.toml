@@ -893,6 +893,19 @@ job = "app"
 runtime_s = 60
 
 [[harness]]
+name = "midi-output"
+template = "scenario"
+kind = "regression"
+gates = "MIDI output on DIN and USB stays what the app has always sent, and no SysEx is lost to a full queue"
+areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
+scenario = "midi_output"
+markers = ["MO-REC", "MO-DIN-PAUSED", "MO-USB-PAUSED", "MO-DIN-LARGE", "MO-F1F3", "MO-DIN-INTERLEAVE", "MO-BUSY", "MO-DETACH"]
+result = "MO-RESULT failures=0"
+tier = "pr"
+job = "app"
+runtime_s = 60
+
+[[harness]]
 name = "recorder-take"
 template = "scenario"
 kind = "property"
@@ -2541,7 +2554,7 @@ template = "unittest"
 path = "scripts/tasks"
 gates = "this registry's loader, selection and probes, the .uf2 staging, the staging checks, source checkers, Cargo members, crate-header lists, temp-dir removal"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_harness_registry", "test_test_selection", "test_golden_update", "test_zero_sections", "test_check_setting_menus", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_stretcher_coverage", "test_placement", "test_build_identity", "test_release_version_cmake", "test_stage_uf2", "test_debug_load"]
+run = ["python3", "-m", "unittest", "test_harness_registry", "test_test_selection", "test_golden_update", "test_zero_sections", "test_check_setting_menus", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_stretcher_coverage", "test_placement", "test_build_identity", "test_release_version_cmake", "test_stage_uf2", "test_debug_load", "test_midi_port"]
 
 [[harness]]
 name = "render-preset-selftest"

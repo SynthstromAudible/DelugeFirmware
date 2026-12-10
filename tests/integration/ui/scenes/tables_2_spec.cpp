@@ -1132,8 +1132,12 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		to_be_at_least(expect(set->numPatchCables), 2);
 
 		size_t compared = 0;
-		for (int32_t i = 0; i < set->numPatchCables; i++) {
-			const std::string row = "cables/row/" + std::to_string(i);
+		// The page lists the model's order (edit order); main's rows are by its compiled index, which the cable at each
+		// place has.
+		const deluge::instruments::classic::CableRecords listed = set->cableRecords();
+		for (int32_t i = 0; i < static_cast<int32_t>(listed.size()); i++) {
+			const int32_t c = set->getPatchCableIndex(listed[i].source, listed[i].target);
+			const std::string row = "cables/row/" + std::to_string(c);
 			menu::MenuState st{};
 			st.depth = 0;
 			st.path[0] = &nodes::patch_cables;
@@ -1155,7 +1159,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 			if (sources != nullptr) {
 				expect(std::to_string(int(arrived.walk.patching_param))).to_equal(sources->at(0));
 				expect(std::to_string(int(arrived.walk.patch_source))).to_equal(sources->at(1));
-				if (!set->patchCables[i].destination.is_param()) {
+				if (!set->patchCables[c].destination.is_param()) {
 					expect(std::to_string(int(arrived.walk.patch_range_source))).to_equal(sources->at(2));
 				}
 				else {

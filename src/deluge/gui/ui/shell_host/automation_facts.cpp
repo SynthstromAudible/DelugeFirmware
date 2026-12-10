@@ -237,15 +237,16 @@ std::optional<ParamTarget> pad_param(const LaneOwner& owner, uint8_t x, uint8_t 
 	return std::nullopt;
 }
 
-/// The cables @p sound's owner holds, each as its depth's target, in the set's order, a cable onto a parked engine's
-/// param left out.
+/// The cables @p sound's owner holds, each as its depth's target, a cable onto a parked engine's param left out. They
+/// come in the compiled set's order, as main's view scrolls them, not the model's edit order.
 std::vector<ParamTarget> cables_of(const LaneOwner& owner, const ::Sound& sound) {
 	std::vector<ParamTarget> out;
-	const ::PatchCableSet* const set =
-	    currentSong != nullptr ? bridge::cableSetAt(*currentSong, owner_address(owner)) : nullptr;
-	if (set == nullptr) {
+	const std::optional<bridge::SoundCables> cables =
+	    currentSong != nullptr ? bridge::sound_cables_at(*currentSong, owner_address(owner)) : std::nullopt;
+	if (!cables) {
 		return out;
 	}
+	const ::PatchCableSet* const set = cables->set;
 	for (int32_t i = 0; i < set->numPatchCables; ++i) {
 		const ::PatchCable& cable = set->patchCables[i];
 		const ParamTarget destination =

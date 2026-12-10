@@ -8,18 +8,25 @@
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/views/automation_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/cable_model.h"
+#include "model/edits/edit.h"
+#include "model/edits/edit_cable.h"
+#include "model/edits/set_patch_cable.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
@@ -323,6 +330,108 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		expect(static_cast<int32_t>(getCurrentClip()->lastSelectedPatchSource))
 		    .to_equal(static_cast<int32_t>(cable.from));
 		expect(static_cast<int32_t>(cable.from)).not_().to_equal(static_cast<int32_t>(PatchSource::None));
+	});
+
+	it("clears a selected cable the menu deleted while the view was away, as the view comes back", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		automation_host_on(&automation_scene_root());
+		Clip* const clip = getCurrentClip();
+		PatchCableSet* const set = clip->getCurrentParamManager()->getPatchCableSetAllowJibberish();
+		expect(set).not_().to_be_null();
+		if (set == nullptr || set->numPatchCables == 0) {
+			automation_host_on(nullptr);
+			return;
+		}
+		const PatchCable& cable = set->patchCables[0];
+		const std::optional<deluge::project::PluginParam> depth = deluge::bridge::pluginParamOf(
+		    deluge::modulation::params::Kind::PatchCable, PatchCableSet::getParamId(cable.destination, cable.from));
+		expect(depth.has_value()).to_be_truthy();
+		if (!depth) {
+			automation_host_on(nullptr);
+			return;
+		}
+		clip->selectedParam = *depth;
+		// Still held: the selection stays as the view comes back
+		automation_scene_root().focusRegained();
+		expect(selection()).not_().to_equal(std::string{"none"});
+		// The menu's strength page at zero: the cable goes from the model's list (delete-at-zero), the player follows
+		// at the next publish
+		clip->selectedParam = *depth;
+		const deluge::project::ParamAddress address = deluge::project::ParamAddress::of(
+		    deluge::project::OwnerId::instrument(clip->output->id().value_or(0)), depth->target, clip->id());
+		deluge::edits::SetPatchCable strength{address, 0, deluge::instruments::classic::Polarity::Unipolar};
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		expect(deluge::edits::apply(ctx, strength)).to_equal(Error::NONE);
+		expect(deluge::edits::cables::index_of_depth(set->cableList(), depth->target.id).has_value()).to_be_false();
+		automation_scene_root().focusRegained();
+		expect(selection()).to_equal(std::string{"none"});
+		automation_host_on(nullptr);
+	});
+
+	it("refreshes the editor for a write to the cable it shows after the menu adds another cable", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		automation_host_on(&automation_scene_root());
+		Clip* const clip = getCurrentClip();
+		PatchCableSet* const set = clip->getCurrentParamManager()->getPatchCableSetAllowJibberish();
+		expect(set).not_().to_be_null();
+		if (set == nullptr || set->numPatchCables == 0) {
+			automation_host_on(nullptr);
+			return;
+		}
+		// The cable last in the model's edit order, so a cable removed ahead of it moves it
+		const PatchCable* shown = nullptr;
+		size_t shown_edit = 0;
+		for (int32_t i = 0; i < set->numPatchCables; ++i) {
+			const std::optional<size_t> at =
+			    deluge::edits::cables::index_in(set->cableList(), set->patchCables[i].from, set->patchCables[i].destination);
+			if (at && (shown == nullptr || *at > shown_edit)) {
+				shown = &set->patchCables[i];
+				shown_edit = *at;
+			}
+		}
+		expect(shown_edit).to_be_greater_than(size_t{0});
+		if (shown == nullptr || shown_edit == 0) {
+			automation_host_on(nullptr);
+			return;
+		}
+		const std::optional<deluge::project::PluginParam> depth = deluge::bridge::pluginParamOf(
+		    deluge::modulation::params::Kind::PatchCable, PatchCableSet::getParamId(shown->destination, shown->from));
+		expect(depth.has_value()).to_be_truthy();
+		if (!depth) {
+			automation_host_on(nullptr);
+			return;
+		}
+		const deluge::project::OwnerId owner = deluge::project::OwnerId::instrument(clip->output->id().value_or(0));
+		deluge::gui::shell_host::root_views().to_automation(
+		    {.mode = AutomationEntry::Mode::PARAM, .param = deluge::project::ParamAddress::of(owner, depth->target)});
+		dispatched();
+		expect(automation_is(getRootUI())).to_be_true();
+		const deluge::project::ParamAddress shown_at = deluge::project::ParamAddress::of(owner, depth->target, clip->id());
+		expect(automation_possibly_refresh_editor_grid(clip, shown_at)).to_be_true();
+		// A cable the menu adds: last in the model's edit order, wherever the compile puts it
+		const deluge::synth::CableRecord added{PatchSource::Random,
+		                                       deluge::synth::CableTarget::param(
+		                                           static_cast<uint8_t>(deluge::modulation::params::LOCAL_PAN)),
+		                                       deluge::synth::CablePolarity::Bipolar};
+		deluge::edits::EditCable add = deluge::edits::EditCable::add({.owner = owner, .clip_id = clip->id()}, added);
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		expect(deluge::edits::apply(ctx, add)).to_equal(Error::NONE);
+		expect(deluge::edits::cables::index_of_depth(set->cableList(), depth->target.id))
+		    .to_equal(std::optional<size_t>{shown_edit});
+		expect(automation_possibly_refresh_editor_grid(clip, shown_at)).to_be_true();
+		const deluge::project::ParamAddress added_at = deluge::project::ParamAddress::of(
+		    owner,
+		    deluge::project::engine_target(deluge::bridge::cable_depth(added.source, added.target).value), clip->id());
+		expect(automation_possibly_refresh_editor_grid(clip, added_at)).to_be_false();
+		// A cable ahead of it removed from the menu: the shown cable moves up a place in edit order
+		deluge::edits::EditCable remove = deluge::edits::EditCable::remove({.owner = owner, .clip_id = clip->id()}, 0);
+		expect(deluge::edits::apply(ctx, remove)).to_equal(Error::NONE);
+		expect(deluge::edits::cables::index_of_depth(set->cableList(), depth->target.id))
+		    .to_equal(std::optional<size_t>{shown_edit - 1});
+		expect(automation_possibly_refresh_editor_grid(clip, shown_at)).to_be_true();
+		automation_host_on(nullptr);
 	});
 
 	it("opens a kit's own param from the host chain's table, and a kit row's from the instrument's", _ {

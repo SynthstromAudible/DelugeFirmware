@@ -3,6 +3,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/cable_model.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/patch_cable_words.h"
@@ -148,13 +149,13 @@ public:
 		if (currentSong == nullptr) {
 			return list;
 		}
-		PatchCableSet* set = deluge::bridge::cableSetAt(*currentSong, owner);
-		if (set == nullptr) {
-			return list;
-		}
-		for (int32_t i = 0; i < set->numPatchCables && list.count < list.items.size(); ++i) {
-			const PatchCable& cable = set->patchCables[i];
-			list.items[list.count++] = {.depth = deluge::bridge::cable_depth(cable.from, cable.destination),
+		// The model's list, in edit order: a cable edit shows here before the player follows it
+		for (const deluge::synth::CableRecord& cable :
+		     deluge::edits::cables::records_of(deluge::edits::cables::list_at(*currentSong, owner)).records()) {
+			if (list.count >= list.items.size()) {
+				break;
+			}
+			list.items[list.count++] = {.depth = deluge::bridge::cable_depth(cable.source, cable.target),
 			                            .polarity =
 			                                static_cast<deluge::instruments::classic::Polarity>(cable.polarity)};
 		}

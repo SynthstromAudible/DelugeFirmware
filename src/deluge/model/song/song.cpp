@@ -2104,7 +2104,7 @@ loadOutput:
 						// edits share it.
 						if (PatchCableSet* pcs = thisClip->paramManager.getPatchCableSet()) {
 							pcs->relocateDepthsInto(mgr.cable_depths);
-							pcs->relocateRecordsInto(mgr.cables);
+							pcs->bindCables(mgr.cables);
 						}
 					}
 					// Relocate this manager's expression (MPE) automation into the tree at the same (instrument, clip)
@@ -2144,7 +2144,7 @@ loadOutput:
 							// Per-drum cable depth lanes: the same (drum, clip) key.
 							if (PatchCableSet* dpcs = nr.paramManager.getPatchCableSet()) {
 								dpcs->relocateDepthsInto(dmgr.cable_depths);
-								dpcs->relocateRecordsInto(dmgr.cables);
+								dpcs->bindCables(dmgr.cables);
 							}
 						}
 					}

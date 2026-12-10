@@ -67,9 +67,9 @@ struct LaneTarget {
 	::NoteRow* note_row{nullptr};
 	LaneOwner owner;
 	/// The engine's param manager holding the lane's sets. Its remaining readers, each to go: a set's unplayed reaction
-	/// (unplayed_reactions.cpp), lane publication (lane_publication.cpp), the delay type (delay_type.cpp), the mod
-	/// matrix's cable work (edit_cable.cpp, set_cable_polarity.cpp; P5-4a2c3b2), an instrument delta's revert
-	/// (consequence_instrument_delta.cpp), param_set.cpp, and owner_stack_of; the resolver fills it.
+	/// (unplayed_reactions.cpp), lane publication (lane_publication.cpp), the delay type (delay_type.cpp),
+	/// param_set.cpp, and owner_stack_of; the resolver fills it. Cable work reads none: it edits the model, and the
+	/// player follows at the publish (bridge::sound_cables_at).
 	::ParamManager* engine_manager{nullptr};
 	::ParamCollection* collection{nullptr};
 	::ParamCollectionSummary* summary{nullptr};

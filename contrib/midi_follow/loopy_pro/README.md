@@ -108,18 +108,18 @@ Set your Deluge to use MIDI channel 15 and enable feedback for MIDI Follow Mode.
 
 ### Set up Loopy Pro
 
-#### Copy control settings (for non-English iOS devices)
-If your iOS device is set to a language other than English, transfer the existing MIDI bindings from **Deluge Port 1** to the equivalent on your device, such as "Deluge Puerto 1".
+#### Copy control settings
+The templates' MIDI bindings belong to a port named **Deluge Port 1**, the name iOS gave the Deluge's first USB port before the firmware named its ports. Firmware that names them shows the first port as **Deluge MIDI** (and the second, for MPE, as **Deluge MPE**). If Loopy Pro lists **Deluge MIDI**, or your iOS device is set to a language other than English (such as "Deluge Puerto 1"), transfer the bindings to the port your device shows.
 
 1. In Loopy Pro, go to **Settings (≡)** > **Control Settings**.
 1. In the **Current Project** section, tap **Default**.
 1. In the **Deluge Port 1** section, tap **Transfer**.
-1. On the **Transfer To** list, with **Copy** selected, tap the entry for your Deluge, such as "Deluge Puerto 1".
+1. On the **Transfer To** list, with **Copy** selected, tap the entry for your Deluge's first port, such as "Deluge MIDI" or "Deluge Puerto 1".
 
 #### Check that MIDI feedback is enabled
 
 1. In Loopy Pro, go to **Settings (≡)** > **Control Settings**.
-1. In the **MIDI Devices** section, tap **Deluge Port 1**.
+1. In the **MIDI Devices** section, tap your Deluge's first port (**Deluge MIDI**, or **Deluge Port 1** on older firmware).
 1. Check that **Feedback Enabled** is turned on.
 
 

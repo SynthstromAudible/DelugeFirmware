@@ -15,7 +15,10 @@ pub mod kind {
 }
 
 /// A Universal MIDI Packet: one to four 32-bit words, the first carrying the type and the group.
+///
+/// Laid out as its four words, so a C `uint32_t words[4]` packet can be read as one in place.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[repr(transparent)]
 pub struct Ump {
     /// The words; those past [`Ump::size`] are 0.
     pub words: [u32; 4],

@@ -111,7 +111,6 @@ src/deluge/model/consequence/consequence_clip_begin_linear_record.h	interaction-
 src/deluge/model/consequence/consequence_edit.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_edit.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_instrument_delta.cpp	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_instrument_delta.cpp	lane-target-engine-manager	1
 src/deluge/model/consequence/consequence_instrument_delta.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_output_existence.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_output_existence.h	interaction-model-stacks	1
@@ -132,12 +131,11 @@ src/deluge/model/drum/non_audio_drum.cpp	interaction-model-stacks	2
 src/deluge/model/drum/non_audio_drum.cpp	model-calls-ui	1
 src/deluge/model/drum/non_audio_drum.h	interaction-model-stacks	3
 src/deluge/model/edits/add_note.cpp	interaction-model-stacks	2
+src/deluge/model/edits/cable_model.cpp	interaction-cable-set-writes	1
 src/deluge/model/edits/clear_clip.cpp	interaction-model-stacks	6
 src/deluge/model/edits/clear_note_row.cpp	interaction-model-stacks	2
 src/deluge/model/edits/clip_length.cpp	interaction-model-stacks	2
-src/deluge/model/edits/edit_cable.cpp	interaction-model-stacks	7
-src/deluge/model/edits/edit_cable.cpp	lane-target-engine-manager	1
-src/deluge/model/edits/edit_cable.h	interaction-model-stacks	10
+src/deluge/model/edits/edit_cable.cpp	interaction-cable-set-writes	1
 src/deluge/model/edits/kit_row_edits.cpp	interaction-model-stacks	3
 src/deluge/model/edits/move_notes.cpp	interaction-model-stacks	12
 src/deluge/model/edits/multiply_clip.cpp	interaction-model-stacks	2
@@ -146,6 +144,7 @@ src/deluge/model/edits/note_address_for.h	interaction-model-stacks	2
 src/deluge/model/edits/note_params.cpp	interaction-model-stacks	4
 src/deluge/model/edits/nudge_note.cpp	interaction-model-stacks	8
 src/deluge/model/edits/pad_notes.cpp	interaction-model-stacks	6
+src/deluge/model/edits/param_address_for.cpp	interaction-cable-set-writes	1
 src/deluge/model/edits/param_address_for.cpp	interaction-model-stacks	3
 src/deluge/model/edits/param_address_for.h	interaction-model-stacks	5
 src/deluge/model/edits/paste_note_row.cpp	interaction-model-stacks	2
@@ -159,7 +158,6 @@ src/deluge/model/edits/row_notes.cpp	interaction-model-stacks	4
 src/deluge/model/edits/row_state.cpp	interaction-model-stacks	2
 src/deluge/model/edits/runtime_follow_ups.cpp	interaction-model-stacks	4
 src/deluge/model/edits/scale_snapshot.cpp	interaction-model-stacks	4
-src/deluge/model/edits/set_cable_polarity.cpp	lane-target-engine-manager	1
 src/deluge/model/edits/set_euclidean_events.cpp	interaction-model-stacks	4
 src/deluge/model/edits/set_kit_lane_setting.cpp	interaction-model-stacks	2
 src/deluge/model/edits/set_note_row_length.cpp	interaction-model-stacks	4
@@ -194,11 +192,15 @@ src/deluge/model/note/note_row.cpp	interaction-model-stacks	71
 src/deluge/model/note/note_row.h	interaction-model-stacks	42
 src/deluge/model/output.cpp	interaction-model-stacks	13
 src/deluge/model/output.h	interaction-model-stacks	17
+src/deluge/model/project_bridge/cable_bridge.cpp	interaction-cable-set-writes	1
 src/deluge/model/project_bridge/lane_target.cpp	note-row-stacks	1
+src/deluge/model/project_bridge/param_build.cpp	interaction-cable-set-writes	2
 src/deluge/model/project_bridge/param_selection.cpp	interaction-model-stacks	1
 src/deluge/model/project_bridge/param_selection.h	interaction-model-stacks	3
-src/deluge/model/project_bridge/param_stack.cpp	interaction-model-stacks	10
-src/deluge/model/project_bridge/param_stack.h	interaction-model-stacks	3
+src/deluge/model/project_bridge/param_stack.cpp	interaction-cable-set-writes	1
+src/deluge/model/project_bridge/param_stack.cpp	interaction-model-stacks	8
+src/deluge/model/project_bridge/param_stack.h	interaction-model-stacks	2
+src/deluge/model/project_bridge/param_tree.cpp	interaction-cable-set-writes	1
 src/deluge/model/project_bridge/setting_apply.cpp	interaction-model-stacks	10
 src/deluge/model/project_bridge/setting_apply.cpp	note-row-stacks	1
 src/deluge/model/project_bridge/setting_projection.cpp	interaction-model-stacks	10
@@ -207,6 +209,7 @@ src/deluge/model/sample/sample_recorder.cpp	model-calls-ui	1
 src/deluge/model/snapshot/param_snapshot.h	interaction-model-stacks	3
 src/deluge/model/song/clip_iterators.cpp	clip-list-writes	1
 src/deluge/model/song/song.cpp	clip-list-writes	8
+src/deluge/model/song/song.cpp	interaction-cable-set-writes	2
 src/deluge/model/song/song.cpp	interaction-model-stacks	102
 src/deluge/model/song/song.cpp	model-calls-display	4
 src/deluge/model/song/song.cpp	model-calls-ui	11
@@ -249,6 +252,7 @@ src/deluge/processing/engines/audio_engine.cpp	model-calls-ui	2
 src/deluge/processing/players/unplayed_reactions.cpp	lane-target-engine-manager	1
 src/deluge/processing/recording/foreground_recording.cpp	model-calls-display	3
 src/deluge/processing/recording/foreground_recording.cpp	model-calls-ui	5
+src/deluge/processing/sound/sound.cpp	interaction-cable-set-writes	6
 src/deluge/processing/sound/sound_drum.cpp	model-calls-ui	1
 src/deluge/processing/stem_export/stem_export.cpp	launch-by-pointer	6
 src/deluge/processing/stem_export/stem_export.cpp	model-calls-display	1

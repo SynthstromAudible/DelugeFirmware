@@ -30,8 +30,8 @@
 #include "libdeluge/midi_io.h"
 #include "libdeluge/system.h"
 #include "mem_functions.h"
+#include "midi/sysex_sender.h"
 #include "midi/ump.h"
-#include "midi/usb_event.h" // deluge_midi protocol lib: USB-MIDI event packets for output
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
 #include "processing/engines/audio_engine.h"
@@ -41,6 +41,7 @@
 #include "util/output_trace.h"
 #include <algorithm>
 #include <array>
+#include <span>
 #include <utility>
 
 using deluge::midi::Kind;
@@ -220,8 +221,8 @@ void MidiEngine::sendUsbMidi(Message message, int32_t filter) {
 					// or if it's a message that this channel wants
 					if (connectedDevice->cable[p]->wantsToOutputMIDIOnChannel(message, filter)) {
 
-						// The message per the USB-MIDI spec, on this port's virtual cable
-						connectedDevice->bufferMessage(deluge::midi::pack_event(message, p).word());
+						// On this port's virtual cable, the group
+						writeMessage(connectedDevice->port, message, static_cast<uint8_t>(p));
 					}
 				}
 			}
@@ -230,20 +231,86 @@ void MidiEngine::sendUsbMidi(Message message, int32_t filter) {
 }
 
 void MidiEngine::sendSerialMidi(Message message) {
+	writeMessage(DELUGE_MIDI_DIN, message, 0);
+}
 
-	const uint8_t statusByte = message.status_byte();
-	const auto messageLength = static_cast<int32_t>(deluge::midi::bytes_per_status(statusByte));
+namespace {
+/// One SysEx sender per port and cable: DIN, then the USB peripheral's cables 0 to 2. At file scope, in SDRAM: each
+/// holds a whole message.
+PLACE_SDRAM_BSS std::array<deluge::midi::SysexSender, 4> outgoingSysex;
+/// A batch on its way across the boundary.
+PLACE_SDRAM_BSS std::array<DelugeUmpPacket, deluge::midi::SysexSender::kMaxBatch> outgoingBatch;
+constexpr size_t kDinSender = 0;
+constexpr size_t kFirstUsbSender = 1;
+constexpr uint8_t kUsbSenderCables = 3;
 
-	uint8_t bytes[3];
-	bytes[0] = statusByte;
-	if (messageLength >= 2) {
-		bytes[1] = message.data1;
-		if (messageLength == 3) {
-			bytes[2] = message.data2;
+/// The USB peripheral's port: the connection to a computer.
+DelugeMidiPort usbPeripheralPort() {
+	return deluge_midi_usb_port(0, 0);
+}
+
+/// The sender for @p port's @p cable, or none.
+deluge::midi::SysexSender* senderFor(DelugeMidiPort port, uint8_t cable) {
+	if (port == DELUGE_MIDI_DIN) {
+		return &outgoingSysex[kDinSender];
+	}
+	if (port == usbPeripheralPort() && cable < kUsbSenderCables) {
+		return &outgoingSysex[kFirstUsbSender + cable];
+	}
+	return nullptr;
+}
+
+DelugeUmpPacket packetOf(const deluge::midi::Ump& ump) {
+	return DelugeUmpPacket{.words = {ump.words[0], ump.words[1], ump.words[2], ump.words[3]}};
+}
+
+/// Sends what fits of @p sender's SysEx on @p port at @p stamp.
+void pump(deluge::midi::SysexSender& sender, DelugeMidiPort port, uint32_t stamp) {
+	auto write = [port, stamp](std::span<const deluge::midi::Ump> batch) {
+		std::ranges::transform(batch, outgoingBatch.begin(), packetOf);
+		return deluge_midi_write_ump(port, outgoingBatch.data(), static_cast<uint32_t>(batch.size()), stamp);
+	};
+	sender.pump(write);
+}
+} // namespace
+
+void MidiEngine::writeMessage(DelugeMidiPort port, Message message, uint8_t group) {
+	// Queued whole or not at all: a partial message leaves receivers parsing half-messages (#5107)
+	if (const auto ump = deluge::midi::to_ump(message, group)) {
+		const DelugeUmpPacket packet = packetOf(*ump);
+		(void)deluge_midi_write_ump(port, &packet, 1, outputStamp_);
+	}
+}
+
+bool MidiEngine::sendSysex(DelugeMidiPort port, uint8_t cable, std::span<const uint8_t> head,
+                           std::span<const uint8_t> tail) {
+	deluge::midi::SysexSender* sender = senderFor(port, cable);
+	if (sender == nullptr || !sender->start(head, tail, cable)) {
+		return false;
+	}
+	pump(*sender, port, outputStamp_);
+	return true;
+}
+
+void MidiEngine::pumpOutgoingSysex() {
+	if (!deluge_midi_usb_peripheral_connected()) {
+		const bool abandoned = std::ranges::any_of(std::span{outgoingSysex}.subspan(kFirstUsbSender),
+		                                           [](const auto& sender) { return sender.busy(); });
+		if (abandoned) {
+			for (auto& sender : std::span{outgoingSysex}.subspan(kFirstUsbSender)) {
+				sender.abandon();
+			}
+			// A write while no computer is connected forgets the board's half-sent SysEx too, so the next one starts
+			// clean.
+			(void)deluge_midi_write_ump(usbPeripheralPort(), nullptr, 0, outputStamp_);
 		}
 	}
-	// Queued whole or not at all: a partial message leaves receivers parsing half-messages (#5107)
-	(void)deluge_out_midi_at(DELUGE_MIDI_DIN, bytes, messageLength, outputStamp_);
+	for (size_t i = 0; i < outgoingSysex.size(); i++) {
+		if (outgoingSysex[i].busy()) {
+			pump(outgoingSysex[i], i == kDinSender ? DelugeMidiPort{DELUGE_MIDI_DIN} : usbPeripheralPort(),
+			     outputStamp_);
+		}
+	}
 }
 
 namespace {

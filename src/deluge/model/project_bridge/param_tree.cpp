@@ -123,7 +123,7 @@ void bind_to_tree(project::Song& project, const ParamOwnerKey& key, ParamManager
 	}
 	if (cables != nullptr) {
 		cables->relocateDepthsInto(slot.cable_depths);
-		cables->relocateRecordsInto(slot.cables);
+		cables->bindCables(slot.cables);
 	}
 }
 
@@ -232,7 +232,7 @@ bool bound_to_tree(const ParamManager& manager) {
 			return false;
 		}
 		if (collection->getParamKind() == params::Kind::PatchCable
-		    && !static_cast<PatchCableSet*>(collection)->recordsRelocated()) {
+		    && !static_cast<PatchCableSet*>(collection)->cablesBound()) {
 			return false;
 		}
 	}

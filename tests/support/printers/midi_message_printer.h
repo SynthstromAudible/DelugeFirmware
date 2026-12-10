@@ -18,7 +18,6 @@
 #pragma once
 
 #include "midi/message.h"
-#include "midi/usb_event.h"
 
 #include <format>
 #include <ostream>
@@ -105,15 +104,6 @@ inline std::ostream& operator<<(std::ostream& os, Kind kind) {
 inline std::ostream& operator<<(std::ostream& os, const Message& m) {
 	return os << std::format("{{kind {}, channel {}, data1 {}, data2 {}}}", kind_name(m.kind), m.channel, m.data1,
 	                         m.data2);
-}
-
-/// @brief Prints a packet's four bytes in hex, e.g. `{header 0x19, status 0x95, data1 0x3c, data2 0x64}`.
-/// @param os The stream to print to.
-/// @param p The packet.
-/// @return @p os.
-inline std::ostream& operator<<(std::ostream& os, const UsbEventPacket& p) {
-	return os << std::format("{{header {:#04x}, status {:#04x}, data1 {:#04x}, data2 {:#04x}}}", p.header, p.status,
-	                         p.data1, p.data2);
 }
 
 } // namespace deluge::midi

@@ -42,6 +42,7 @@
 #include "io/midi/midi_transpose.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/cable_model.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
@@ -203,11 +204,9 @@ void clear_vanished_cable(::Clip& clip) {
 	const deluge::bridge::RuntimeParam selected = deluge::bridge::runtimePairOf(clip.selectedParam);
 	bool exists = false;
 	if (ParamManagerForTimeline* const params = clip.getCurrentParamManager()) {
-		if (PatchCableSet* const set = params->getPatchCableSetAllowJibberish()) {
-			PatchSource source;
-			deluge::synth::CableTarget destination;
-			set->dissectParamId(selected.index, &destination, &source);
-			exists = set->getPatchCableIndex(source, destination) != kNoSelection;
+		if (const PatchCableSet* const set = params->getPatchCableSetAllowJibberish()) {
+			// The model's list: a cable the menu removed is gone here before the player follows the edit
+			exists = deluge::edits::cables::index_of_depth(set->cableList(), clip.selectedParam->target.id).has_value();
 		}
 	}
 	if (!exists && !shortcut_cable(selected.index)) {

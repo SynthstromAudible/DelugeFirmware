@@ -215,8 +215,9 @@ describe instrument_events_characterisation("instrument events characterisation"
 			(void)spec::add_drum<MIDIDrum>(f);
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			set(kitRowLane(f, 0, Z_PRESSURE, memory), 0x40000000);
-			// Poly aftertouch on the drum's channel for the note its arp has on: none here, so the note byte is 0xff.
-			expect(midi_out::take()).to_equal(std::string{"a0 ff 40"});
+			// Poly aftertouch on the drum's channel for the note its arp has on: none here, so the note is 0xff, which
+			// goes out masked to seven bits (output fix 5).
+			expect(midi_out::take()).to_equal(std::string{"a0 7f 40"});
 		});
 
 		it("lets a gate drum's row lane change nothing", _ {

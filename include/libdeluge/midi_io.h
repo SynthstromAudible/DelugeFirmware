@@ -49,6 +49,11 @@ typedef enum DelugeMidiPortKind : uint8_t {
 /// USB HAL.
 #define DELUGE_USB_NUM_CONTROLLERS 1
 
+/// The USB-MIDI ports a computer sees when the Deluge is its USB device: port 1 "Deluge MIDI" on cable 0, port 2
+/// "Deluge MPE" on cable 1. The board's USB descriptor declares exactly this many, and the app's upstream cables with
+/// a port behind them are the first this many.
+#define DELUGE_USB_MIDI_DEVICE_PORTS 2
+
 /// Initialise the MIDI transport: zero the USB-MIDI transport state and prepare
 /// its transfer descriptors. Call once at startup, before the USB stack is
 /// opened (DIN needs no init beyond the UART the board already brings up). A
@@ -133,6 +138,10 @@ void deluge_host_usb_midi_in(const uint8_t* packets, uint32_t count) DELUGE_NOEX
 /// Host harness only: move up to `cap` bytes (whole packets) of what the app sent on the attached connection into
 /// `dst`, oldest first; returns how many. [task]
 uint32_t deluge_host_usb_midi_out_take(uint8_t* dst, uint32_t cap) DELUGE_NOEXCEPT;
+
+/// Host harness only: stall (true) or release (false) `port`'s output (0 DIN, 1 the USB peripheral). While stalled
+/// nothing leaves the port's queue, so it fills as it would behind a slow wire. [task]
+void deluge_host_midi_out_stall(DelugeMidiPort port, bool stalled) DELUGE_NOEXCEPT;
 #endif
 
 #ifdef __cplusplus

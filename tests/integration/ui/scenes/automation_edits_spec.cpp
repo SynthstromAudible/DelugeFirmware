@@ -15,6 +15,7 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_view.h"
+#include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/edits/param_address_for.h"
 #include "model/instrument/instrument.h"
@@ -597,7 +598,7 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 		expect(am::lane_digest(am::legacy_type())).to_contain(std::string{" n=3: 69/"});
 	});
 
-	it("makes a cable its sound does not hold yet with a write to its depth, and writes it", _ {
+	it("makes a cable its sound does not hold yet with a write to its depth, one undo taking back both", _ {
 		LegacyRun run{K::SYNTH};
 		run.feed(editor());
 		run.settle();
@@ -608,6 +609,7 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 		expect(target.has_value()).to_be_true();
 		const project::ParamAddress cable = project::ParamAddress::of(owner.owner, *target, owner.clip_id);
 		expect(cable_held(cable)).to_be_false();
+		const int32_t before = undo_depth();
 		edits_write_cable(cable);
 		run.settle();
 		expect(cable_held(cable)).to_be_true();
@@ -616,6 +618,11 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 		if (doc != nullptr) {
 			expect(doc->nodes.empty()).to_be_false();
 		}
+		expect(undo_depth()).to_equal(before + 1);
+		(void)actionLogger.undo();
+		run.settle();
+		expect(cable_held(cable)).to_be_false();
+		expect(undo_depth()).to_equal(before);
 	});
 
 	it("pastes a CV clip's expression lane at the value it was copied at", _ {
