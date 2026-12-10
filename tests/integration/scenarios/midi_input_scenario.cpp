@@ -31,6 +31,7 @@
 #include "io/midi/midi_engine.h"
 #include "io/midi/sysex.h"
 #include "libdeluge/midi_io.h"
+#include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -39,6 +40,7 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -408,11 +410,128 @@ void leg_detach() {
 	check("DETACH", flatten(take_usb()), {});
 }
 
-constexpr void (*kLegs[])() = {leg_usb_note,    leg_sd_busy,      leg_transfers,
-                               leg_cable,       leg_overflow_usb, leg_overflow_din,
-                               leg_usb_corrupt, leg_cin_mismatch, leg_sysex_running_status,
-                               leg_tune,        leg_stale,        leg_malformed,
-                               leg_interleave,  leg_din_realtime, leg_detach};
+// Start, clock and stop move playback only from a cable set to receive clock: with DIN's `receiveClock` off the
+// messages change nothing; with it on, start follows the external clock and stop ends it.
+void leg_clock_receive() {
+	fresh(nullptr);
+	MIDICable& din = MIDIDeviceManager::dinMIDIPorts;
+	const bool saved = din.receiveClock;
+	const Bytes start_and_ticks{0xFA, 0xF8, 0xF8};
+	din.receiveClock = false;
+	din_in(start_and_ticks);
+	const bool ignored = playbackHandler.isExternalClockActive();
+	din.receiveClock = true;
+	din_in(start_and_ticks);
+	const bool following = playbackHandler.isExternalClockActive();
+	din_in({0xFC});
+	const bool stopped = playbackHandler.isExternalClockActive();
+	din.receiveClock = saved;
+	if (playbackHandler.playbackState != 0) {
+		playbackHandler.endPlayback();
+	}
+	check("CLOCK-RECEIVE",
+	      {static_cast<uint8_t>(ignored), static_cast<uint8_t>(following), static_cast<uint8_t>(stopped)}, {0, 1, 0});
+}
+
+/// @p value's four bytes, least significant first.
+Bytes le32(int32_t value) {
+	const auto bits = static_cast<uint32_t>(value);
+	return {static_cast<uint8_t>(bits), static_cast<uint8_t>(bits >> 8), static_cast<uint8_t>(bits >> 16),
+	        static_cast<uint8_t>(bits >> 24)};
+}
+
+// A song position moves playback only from a cable set to receive clock; stopped, it is kept for the next continue.
+// `F2 10 01` is MIDI beat 0x10 | 0x01 << 7 = 144, its LSB first: six ticks a beat, scaled by the song's magnitude.
+void leg_clock_song_position() {
+	fresh(nullptr);
+	MIDICable& din = MIDIDeviceManager::dinMIDIPorts;
+	const bool saved = din.receiveClock;
+	constexpr int32_t kUnset = -1;
+	const Bytes song_position{0xF2, 0x10, 0x01};
+	din.receiveClock = false;
+	playbackHandler.posToNextContinuePlaybackFrom = kUnset;
+	din_in(song_position);
+	const int32_t ignored = playbackHandler.posToNextContinuePlaybackFrom;
+	din.receiveClock = true;
+	din_in(song_position);
+	const int32_t kept = playbackHandler.posToNextContinuePlaybackFrom;
+	din.receiveClock = saved;
+	const int32_t magnitude = currentSong->project.transport.inside_world_tick_magnitude;
+	const uint32_t ticks = 144 * 6;
+	const auto want = static_cast<int32_t>(magnitude >= 0 ? ticks << magnitude : ticks >> -magnitude);
+	Bytes got = le32(ignored);
+	std::ranges::copy(le32(kept), std::back_inserter(got));
+	Bytes expected = le32(kUnset);
+	std::ranges::copy(le32(want), std::back_inserter(expected));
+	check("CLOCK-SONG-POSITION", got, expected);
+}
+
+/// Feeds @p sysex to USB cable 0 and runs the MIDI routine to read it.
+void usb_sysex_in(const Bytes& sysex) {
+	usb_in(sysex_packets(sysex, 0));
+	playbackHandler.midiRoutine();
+}
+
+const Bytes kDisplayFrame{0xF0, 0x00, 0x21, 0x7B, 0x01, 0x02, 0x40, 0x00, 0xF7};
+
+/// Every cable back to replying under the Deluge ID: a Deluge ping on USB cable 0 and on DIN, answers dropped.
+void reply_under_deluge_id() {
+	usb_sysex_in({0xF0, 0x00, 0x21, 0x7B, 0x01, 0x00, 0xF7});
+	din_in({0xF0, 0x00, 0x21, 0x7B, 0x01, 0x00, 0xF7});
+	(void)take_din();
+	(void)take_usb();
+}
+
+// A reply goes out under the ID its own cable's requests use, also one sent later (as the HID display stream's
+// frames are), whatever another cable asked in since; a 7D request on DIN is answered in 7D; an identity reply is
+// never rewritten.
+void leg_sysex_id() {
+	fresh(nullptr);
+	usb_sysex_in({0xF0, 0x7D, 0x00, 0x2A, 0xF7});
+	din_in({0xF0, 0x00, 0x21, 0x7B, 0x01, 0x00, 0x2B, 0xF7});
+	(void)take_din();
+	(void)take_usb();
+	MIDIDeviceManager::upstreamUSBMIDICable1.sendSysex(kDisplayFrame.data(),
+	                                                   static_cast<int32_t>(kDisplayFrame.size()));
+	check("SYSEX-ID-LATER-7D", sysex_bytes(take_usb_cable0()), {0xF0, 0x7D, 0x02, 0x40, 0x00, 0xF7});
+
+	usb_sysex_in({0xF0, 0x00, 0x21, 0x7B, 0x01, 0x00, 0x2A, 0xF7});
+	din_in({0xF0, 0x7D, 0x00, 0x2B, 0xF7});
+	(void)take_din();
+	(void)take_usb();
+	MIDIDeviceManager::upstreamUSBMIDICable1.sendSysex(kDisplayFrame.data(),
+	                                                   static_cast<int32_t>(kDisplayFrame.size()));
+	check("SYSEX-ID-LATER-DELUGE", sysex_bytes(take_usb_cable0()), kDisplayFrame);
+
+	din_in({0xF0, 0x7D, 0x00, 0x2C, 0xF7});
+	check("SYSEX-ID-DIN-7D", take_din(), {0xF0, 0x7D, 0x7F, 0x2C, 0xF7});
+
+	usb_sysex_in({0xF0, 0x7D, 0x00, 0x2D, 0xF7});
+	(void)take_usb();
+	usb_sysex_in(kIdentityRequest);
+	check("SYSEX-ID-IDENTITY", sysex_bytes(take_usb_cable0()), identity_reply());
+
+	reply_under_deluge_id();
+}
+
+constexpr void (*kLegs[])() = {leg_usb_note,
+                               leg_sd_busy,
+                               leg_transfers,
+                               leg_cable,
+                               leg_overflow_usb,
+                               leg_overflow_din,
+                               leg_usb_corrupt,
+                               leg_cin_mismatch,
+                               leg_sysex_running_status,
+                               leg_tune,
+                               leg_stale,
+                               leg_malformed,
+                               leg_interleave,
+                               leg_din_realtime,
+                               leg_detach,
+                               leg_clock_receive,
+                               leg_clock_song_position,
+                               leg_sysex_id};
 
 void run_tick() {
 	switch (g_stage) {

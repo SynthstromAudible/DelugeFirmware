@@ -50,7 +50,6 @@
 
 extern "C" uint32_t deluge_host_midi_out_take(uint8_t* dst, uint32_t cap);
 extern "C" void deluge_host_out_flush();
-extern bool developerSysexCodeReceived;
 
 DELUGE_SCENARIO_DECLARE(midi_output);
 
@@ -157,7 +156,12 @@ void fresh() {
 	deluge_host_usb_midi_attach(true);
 	deluge_host_midi_out_stall(DELUGE_MIDI_DIN, false);
 	deluge_host_midi_out_stall(kUsbPort, false);
-	developerSysexCodeReceived = false;
+	for (MIDICable* cable : {static_cast<MIDICable*>(&MIDIDeviceManager::dinMIDIPorts),
+	                         static_cast<MIDICable*>(&MIDIDeviceManager::upstreamUSBMIDICable1),
+	                         static_cast<MIDICable*>(&MIDIDeviceManager::upstreamUSBMIDICable2),
+	                         static_cast<MIDICable*>(&MIDIDeviceManager::upstreamUSBMIDICable3)}) {
+		cable->sysexReplyId = deluge::midi::SysexId::Deluge;
+	}
 	(void)take_din();
 	(void)take_usb();
 }
@@ -259,13 +263,28 @@ void leg_usb_sysex() {
 	record("USB-SYSEX", take_din(), usb);
 }
 
+/// A SysEx of @p length bytes under the Deluge header, the rest as `sysex_of`'s.
+Bytes deluge_sysex_of(size_t length) {
+	Bytes out = sysex_of(length);
+	std::ranges::copy(deluge::midi::kDelugeSysexId, out.begin() + 1);
+	return out;
+}
+
+// A cable whose requests use the developer ID sends a Deluge-header message as F0 7D and the rest after the header.
 void leg_0x7d() {
 	fresh();
-	developerSysexCodeReceived = true;
-	send_sysex(MIDIDeviceManager::upstreamUSBMIDICable1, sysex_of(20));
-	send_sysex(MIDIDeviceManager::upstreamUSBMIDICable1, sysex_of(200));
-	record("0X7D", take_din(), take_usb());
-	developerSysexCodeReceived = false;
+	MIDIDeviceManager::upstreamUSBMIDICable1.sysexReplyId = deluge::midi::SysexId::Developer;
+	Bytes want;
+	for (const size_t length : {20, 200}) {
+		const Bytes sysex = deluge_sysex_of(length);
+		send_sysex(MIDIDeviceManager::upstreamUSBMIDICable1, sysex);
+		want.insert(want.end(), {0xF0, 0x7D});
+		want.insert(want.end(), sysex.begin() + 5, sysex.end());
+	}
+	const std::vector<Packet> usb = take_usb();
+	check("0X7D", sysex_bytes(usb), want);
+	record("0X7D", take_din(), usb);
+	MIDIDeviceManager::upstreamUSBMIDICable1.sysexReplyId = deluge::midi::SysexId::Deluge;
 }
 
 void leg_clock_after_sysex() {

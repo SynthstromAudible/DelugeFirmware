@@ -72,8 +72,6 @@ size_t MIDICableUSB::sendBufferSpace() const {
 	return connectedDevice->sendBufferSpace();
 }
 
-extern bool developerSysexCodeReceived;
-
 void MIDICableUSB::sendSysex(const uint8_t* data, int32_t len) {
 	if (len < 6 || data[0] != 0xf0 || data[len - 1] != 0xf7) {
 		return;
@@ -95,17 +93,10 @@ void MIDICableUSB::sendSysex(const uint8_t* data, int32_t len) {
 		return;
 	}
 
-	const std::span<const uint8_t> message{data, static_cast<size_t>(len)};
-
-	// While we are standardizing on using the 4 byte Synthstrom Deluge in our messages, it is possible that client
-	// programs have not been updated yet, so if we get a SysEx request with 0x7D as the ID, we respond in-kind: the
-	// reply's 4-byte ID and the byte after it give way to 0x7D. The guard above leaves data[5] to start the tail.
-	if (developerSysexCodeReceived && (data[1] != 0x7D)) {
-		static constexpr std::array<uint8_t, 2> kHead{0xF0, 0x7D};
-		(void)midiEngine.sendSysex(connectedDevice->port, portNumber, kHead, message.subspan(5));
-		return;
-	}
-	(void)midiEngine.sendSysex(connectedDevice->port, portNumber, message, {});
+	// Under the ID this cable's requests use: a tool still on the deprecated developer ID is answered in kind
+	const auto [head, tail] =
+	    deluge::midi::reply_header(sysexReplyId, std::span<const uint8_t>{data, static_cast<size_t>(len)});
+	(void)midiEngine.sendSysex(connectedDevice->port, portNumber, head, tail);
 }
 
 bool MIDICableUSB::wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_t filter) const {

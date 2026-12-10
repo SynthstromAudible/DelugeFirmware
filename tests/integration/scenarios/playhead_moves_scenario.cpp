@@ -673,7 +673,7 @@ void move() {
 		playbackHandler.setupPlaybackUsingExternalClock(false, true);
 		break;
 	case Leg::Spp:
-		playbackHandler.positionPointerReceived(kSppData1, kSppData2);
+		playbackHandler.positionPointerReceived(static_cast<uint16_t>((kSppData2 << 7) | kSppData1));
 		break;
 	case Leg::ToArranger:
 	case Leg::ArrangerRecord:

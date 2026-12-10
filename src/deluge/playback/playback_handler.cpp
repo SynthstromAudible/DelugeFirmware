@@ -1775,9 +1775,9 @@ void PlaybackHandler::setupPlaybackUsingExternalClock(bool switchingFromInternal
 	}
 }
 
-void PlaybackHandler::positionPointerReceived(uint8_t data1, uint8_t data2) {
+void PlaybackHandler::positionPointerReceived(uint16_t position) {
 	D_PRINTLN("position");
-	uint32_t pos = (((uint32_t)data2 << 7) | data1) * 6;
+	uint32_t pos = static_cast<uint32_t>(position) * 6;
 
 	if (currentSong->project.transport.inside_world_tick_magnitude >= 0) {
 		pos <<= currentSong->project.transport.inside_world_tick_magnitude;
