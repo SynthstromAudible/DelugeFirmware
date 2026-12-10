@@ -22,12 +22,8 @@ use super::usb_audio::{self, AudioHandler};
 /// The USB-MIDI ports a computer sees, one per cable: port 1 for MIDI, port 2 for MPE (an MPE zone's member channels
 /// kept clear of ordinary per-channel MIDI). As many as the libdeluge ABI says, or this does not compile.
 static USB_MIDI_PORTS: [MidiPort; crate::sys::DELUGE_USB_MIDI_DEVICE_PORTS as usize] = [
-    MidiPort {
-        name: Some("Deluge MIDI"),
-    },
-    MidiPort {
-        name: Some("Deluge MPE"),
-    },
+    MidiPort::named("Deluge MIDI"),
+    MidiPort::named("Deluge MPE"),
 ];
 
 // Descriptor and control buffers for the embassy-usb builder. The configuration descriptor holds
