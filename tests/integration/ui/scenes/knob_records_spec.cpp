@@ -1,5 +1,6 @@
 // The knob records: the song's own knob mode and a MIDI track's mod-knob CC assignments are the model's, read from a
-// song and saved from the record, and every change to them is an Edit that takes no undo step.
+// song and saved from the record, and every change to them is an Edit that takes no undo step, but a knob's CC move,
+// which carries the clips' lanes and is one (P5-4a2c3b3, decision 6; see midi_cc_model_spec).
 
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/move_mod_knob_cc.h"
@@ -417,7 +418,7 @@ describe knob_records("the knob records, by Edit", ${
 		currentSong = before;
 	});
 
-	it("moving a knob's CC carries its automation in every clip, the arrangement's own too, takes no undo step, and the record names the new CC", _ {
+	it("moving a knob's CC carries its automation in every clip, the arrangement's own too, and the record names the new CC", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_midi_song();
 		Song* const before = currentSong;
 		currentSong = f.song;
@@ -469,7 +470,6 @@ describe knob_records("the knob records, by Edit", ${
 		if (moved.has_value()) {
 			expect(*moved).not_().to_equal(74);
 		}
-		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		if (moved) {
 			for (InstrumentClip* clip : {f.clip, second, arranged}) {
 				expect(automated(clip, *moved)).to_be_true();

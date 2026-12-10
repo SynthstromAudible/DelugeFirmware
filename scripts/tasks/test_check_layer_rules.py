@@ -229,6 +229,50 @@ class InteractionModelStacks(unittest.TestCase):
         self.assertNotIn("interaction-model-stacks", counts)
 
 
+class InteractionCcSetWrites(unittest.TestCase):
+    counts = ScenesRows.counts
+
+    def test_a_cc_made_or_deleted_in_the_engine_and_a_bend_range_copy_are_counted(self):
+        text = (
+            "auto* p = ccs->params.getOrCreateParamFromCC(74, 0);\n"
+            "ccs->params.deleteAtKey(74);\n"
+            "set->bendRanges[0] = 2;\n"
+        )
+        for rel in (
+            "src/deluge/gui/views/x.cpp",
+            "src/deluge/model/edits/x.cpp",
+            "src/deluge/io/midi/x.cpp",
+            "src/deluge/modulation/automation/x.cpp",
+        ):
+            with self.subTest(rel=rel):
+                self.assertEqual(
+                    self.counts(rel, text).get("interaction-cc-set-writes"), 3
+                )
+
+    def test_the_load_fix_up_on_the_engine_is_counted(self):
+        counts = self.counts(
+            "src/deluge/model/clip/x.cpp",
+            "ccs->makeInterpolatedCCsGoodAgain(length);\n",
+        )
+        self.assertEqual(counts.get("interaction-cc-set-writes"), 1)
+
+    def test_a_model_edit_and_the_render_are_not(self):
+        self.assertNotIn(
+            "interaction-cc-set-writes",
+            self.counts(
+                "src/deluge/model/edits/x.cpp",
+                "auto made = midi_ccs::ensure(song, owner, 74);\n",
+            ),
+        )
+        self.assertNotIn(
+            "interaction-cc-set-writes",
+            self.counts(
+                "src/deluge/processing/players/x.cpp",
+                "ccs->params.deleteAtKey(74);\n",
+            ),
+        )
+
+
 class InteractionCableSetWrites(unittest.TestCase):
     counts = ScenesRows.counts
 

@@ -25,23 +25,32 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
+#include "model/edits/instance_edits.h"
 #include "model/edits/midi_cc_model.h"
+#include "model/edits/move_mod_knob_cc.h"
+#include "model/edits/set_mod_knob_cc.h"
 #include "model/edits/set_param_value.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/players/playing_value.h"
+#include "project/owner_key.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/param_codec.h"
+#include "project/param_edit.h"
 #include "storage/storage_manager.h"
 #include "support/cable_invariant.h"
 #include "support/cc_invariant.h"
 #include "support/lane_stacks.h"
+#include "support/learned_fixture.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -50,6 +59,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
 using namespace deluge::ui::scenes;
@@ -113,6 +123,70 @@ InstrumentClip* add_midi_track(spec::SongFixture& f) {
 const deluge::synth::CableRecord kCutoff{PatchSource::Random, deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ),
                                          deluge::synth::CablePolarity::Bipolar};
 
+using deluge::project::ModKnobCc;
+
+/// A MIDI track's three clips (its session clip, a second session clip and an arrangement-only clip), its knob 0 on
+/// @p cc, and each clip automating @p cc over its first half.
+struct KnobRig {
+	spec::SongFixture f = spec::make_midi_song();
+	MIDIInstrument* midi = static_cast<MIDIInstrument*>(f.instrument);
+	InstrumentClip* second = nullptr;
+	InstrumentClip* arranged = nullptr;
+
+	explicit KnobRig(int32_t cc) {
+		currentSong = f.song;
+		second = spec::detail::make_session_clip(f.song);
+		{
+			ParamManagerForTimeline params;
+			params.setupMIDI();
+			second->setAudioInstrument(midi, f.song, true, &params);
+		}
+		arranged = spec::detail::place<InstrumentClip>(*f.song);
+		arranged->setLoopLength(f.clip->loopLength());
+		(void)f.song->live.clips.arrangement_only_clips.insertClipAt(arranged, 0);
+		{
+			ParamManagerForTimeline params;
+			params.setupMIDI();
+			arranged->setAudioInstrument(midi, f.song, true, &params);
+		}
+		arranged->setSection(255);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		(void)deluge::edits::writes::insert(ctx, *midi, arranged, 0, arranged->loopLength());
+		(void)deluge::edits::modKnobCCFor(deluge::project::TrackAddress{*midi->id()}, 0,
+		                                  MIDIInstrument::modKnobCcOf(static_cast<int8_t>(cc)));
+		for (InstrumentClip* clip : clips()) {
+			if (const std::optional<deluge::bridge::LaneTarget> lane =
+			        midi->learnedLaneFor(*f.song, key(*clip), cc, true);
+			    lane && lane->auto_param != nullptr) {
+				deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, clip->loopLength() / 2);
+			}
+		}
+		actionLogger.deleteAllLogs();
+	}
+
+	[[nodiscard]] std::vector<InstrumentClip*> clips() const { return {f.clip, second, arranged}; }
+	static deluge::project::OwnerKey key(const InstrumentClip& clip) { return {.owner = OwnerId::clip(clip.id())}; }
+	[[nodiscard]] bool automated(InstrumentClip& clip, int32_t cc) const {
+		return midi->doesAutomationExistOnMIDIParam(*f.song, key(clip), cc);
+	}
+	/// Whether every clip automates @p cc.
+	[[nodiscard]] bool all_automate(int32_t cc) const {
+		return std::ranges::all_of(clips(), [&](InstrumentClip* clip) { return automated(*clip, cc); });
+	}
+	/// Whether no clip automates @p cc.
+	[[nodiscard]] bool none_automate(int32_t cc) const {
+		return std::ranges::none_of(clips(), [&](InstrumentClip* clip) { return automated(*clip, cc); });
+	}
+	[[nodiscard]] int32_t knob() const { return midi->modKnobCCAssignments[0]; }
+	[[nodiscard]] ModKnobCc knob_record() const { return midi->docOutput_->mod_knob_ccs[0]; }
+	[[nodiscard]] std::optional<int32_t> move() const {
+		return deluge::edits::moveModKnobCCFor(deluge::project::TrackAddress{*midi->id()}, 0, 1);
+	}
+	/// Whether every clip's collection follows its list.
+	[[nodiscard]] bool all_follow() const {
+		return std::ranges::all_of(clips(), [&](InstrumentClip* clip) { return follows(*f.song, *clip); });
+	}
+};
 } // namespace
 
 describe midi_cc_model(
@@ -214,6 +288,126 @@ describe midi_cc_model(
 		        expect(listed(*f.song, *midiClip)).to_equal(std::vector<uint8_t>{7});
 		        expect(follows(*f.song, *midiClip)).to_equal(true);
 		        expect(f.song->pendingStructure.empty()).to_equal(true);
+	        });
+
+	    it(
+	        "moves a knob's CC in every clip as one undo step, which undo and redo take whole", _ {
+		        spec::learned::RootView root;
+		        KnobRig rig{74};
+		        expect(rig.all_automate(74)).to_equal(true);
+		        const std::optional<int32_t> moved = rig.move();
+		        expect(moved).to_equal(std::optional<int32_t>{75});
+		        expect(rig.all_automate(75)).to_equal(true);
+		        expect(rig.none_automate(74)).to_equal(true);
+		        expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+		        expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		        expect(actionLogger.firstAction[BEFORE]).to_be_null(); // one step
+		        expect(rig.knob()).to_equal(74);
+		        expect(rig.knob_record()).to_equal(ModKnobCc{.kind = ModKnobCc::Kind::NUMBER, .number = 74});
+		        expect(rig.all_automate(74)).to_equal(true);
+		        expect(rig.none_automate(75)).to_equal(true);
+		        expect(listed(*rig.f.song, *rig.f.clip)).to_equal(std::vector<uint8_t>{74});
+		        expect(rig.all_follow()).to_equal(true);
+		        expect(actionLogger.revert(AFTER, false, false)).to_equal(true);
+		        expect(rig.knob()).to_equal(75);
+		        expect(rig.knob_record()).to_equal(ModKnobCc{.kind = ModKnobCc::Kind::NUMBER, .number = 75});
+		        expect(rig.all_automate(75)).to_equal(true);
+		        expect(rig.none_automate(74)).to_equal(true);
+		        expect(listed(*rig.f.song, *rig.f.clip)).to_equal(std::vector<uint8_t>{75});
+		        expect(rig.all_follow()).to_equal(true);
+		        actionLogger.deleteAllLogs();
+	        });
+
+	    it(
+	        "gives back the lane a knob's move displaced on undo", _ {
+		        spec::learned::RootView root;
+		        KnobRig rig{74};
+		        // CC 75 holds a plain value in the session clip: the move puts 74's automation over it
+		        (void)deluge::edits::midi_ccs::ensure(*rig.f.song, clip_owner(*rig.f.clip), 75,
+		                                              deluge::edits::midi_ccs::Record::No);
+		        ccs_of(*rig.f.clip).docForParam(ccs_of(*rig.f.clip).params.firstAtOrAfter(75))->current_value = 1234;
+		        actionLogger.deleteAllLogs();
+		        expect(rig.move()).to_equal(std::optional<int32_t>{75});
+		        expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		        expect(listed(*rig.f.song, *rig.f.clip)).to_equal(std::vector<uint8_t>{74, 75});
+		        expect(deluge::players::shownValue(ccs_of(*rig.f.clip), 75)).to_equal(1234);
+		        expect(rig.automated(*rig.f.clip, 75)).to_equal(false);
+		        expect(rig.automated(*rig.f.clip, 74)).to_equal(true);
+		        actionLogger.deleteAllLogs();
+	        });
+
+	    it(
+	        "undoes a knob's move from a CC onto bend", _ {
+		        spec::learned::RootView root;
+		        KnobRig rig{119};
+		        expect(rig.move()).to_equal(std::optional<int32_t>{CC_NUMBER_PITCH_BEND});
+		        expect(rig.all_automate(CC_NUMBER_PITCH_BEND)).to_equal(true);
+		        expect(rig.none_automate(119)).to_equal(true);
+		        expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		        expect(rig.knob()).to_equal(119);
+		        expect(rig.all_automate(119)).to_equal(true);
+		        expect(rig.none_automate(CC_NUMBER_PITCH_BEND)).to_equal(true);
+		        expect(actionLogger.revert(AFTER, false, false)).to_equal(true);
+		        expect(rig.all_automate(CC_NUMBER_PITCH_BEND)).to_equal(true);
+		        expect(rig.none_automate(119)).to_equal(true);
+		        actionLogger.deleteAllLogs();
+	        });
+
+	    it(
+	        "puts every clip's lane and the knob back on undo of a move made while playing", _ {
+		        spec::learned::RootView root;
+		        KnobRig rig{74};
+		        spec::learned::Transport playing{RecordingMode::OFF};
+		        expect(rig.move()).to_equal(std::optional<int32_t>{75});
+		        deluge::modulation::publishDirtyLanes(true);
+		        expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		        deluge::modulation::publishDirtyLanes(true);
+		        expect(rig.knob()).to_equal(74);
+		        expect(rig.all_automate(74)).to_equal(true);
+		        expect(rig.none_automate(75)).to_equal(true);
+		        expect(rig.all_follow()).to_equal(true);
+		        actionLogger.deleteAllLogs();
+	        });
+
+	    it(
+	        "takes no undo step for a knob that sends no CC", _ {
+		        spec::learned::RootView root;
+		        KnobRig rig{74};
+		        (void)deluge::edits::modKnobCCFor(deluge::project::TrackAddress{*rig.midi->id()}, 0, ModKnobCc{});
+		        actionLogger.deleteAllLogs();
+		        (void)rig.move();
+		        expect(actionLogger.firstAction[BEFORE]).to_be_null();
+	        });
+
+	    it(
+	        "fixes a pre-V2.0 song's CC lanes below the expression keys, sorted, and stops there", _ {
+		        const auto ramp = [] {
+			        deluge::project::DocAutoParam lane;
+			        for (const auto [pos, value] : {std::pair{0, 0}, std::pair{96, 1 << 30}}) {
+				        const int32_t i = *lane.nodes.insertSorted(pos);
+				        lane.nodes[i].value = value;
+				        lane.nodes[i].interpolated = true;
+			        }
+			        return lane;
+		        };
+		        // A lane's nodes, each as its position, value and interpolation.
+		        const auto flat = [](const deluge::project::DocAutoParam& lane) {
+			        std::vector<int32_t> out;
+			        for (const deluge::project::ParamNode& node : lane.nodes) {
+				        out.insert(out.end(), {node.pos, node.value, node.interpolated ? 1 : 0});
+			        }
+			        return out;
+		        };
+		        std::vector<deluge::project::DocMidiParam> ccs{{.cc = 10, .param = ramp()},
+		                                                       {.cc = 74, .param = ramp()},
+		                                                       {.cc = CC_NUMBER_PITCH_BEND, .param = ramp()}};
+		        deluge::project::DocAutoParam fixed = ramp();
+		        expect(deluge::project::makeInterpolationGoodAgain(fixed, 192, 25)).to_equal(true);
+		        expect(deluge::project::fix_pre_v2_cc_lanes(ccs, 192)).to_equal(true);
+		        expect(flat(ccs[0].param)).to_equal(flat(fixed));
+		        expect(flat(ccs[1].param)).to_equal(flat(fixed));
+		        expect(flat(ccs[2].param)).to_equal(flat(ramp()));
+		        expect(flat(fixed)).not_().to_equal(flat(ramp())); // the fix changed something to compare
 	        });
     });
 

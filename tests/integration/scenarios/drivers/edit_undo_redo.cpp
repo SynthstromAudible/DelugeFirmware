@@ -51,6 +51,7 @@
 #include "model/edits/instance_edits.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/midi_cc_model.h"
+#include "model/edits/move_mod_knob_cc.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/note_address_for.h"
 #include "model/edits/nudge_note.h"
@@ -1536,6 +1537,65 @@ void ccTarget(Song* song) {
 	check(deluge::players::shownValue(ccs, static_cast<int32_t>(cc)) == (1 << 28),
 	      "cc make: redo brings the write back");
 	check(deluge::test::ccs_follow_list(ccs, deluge::edits::midi_ccs::list_at(*song, owner)), "cc make: redo followed");
+	std::fprintf(io.out, "# cc-make cc=%u\nLEG-RAN cc-make\n", cc);
+}
+
+/// A MIDI track's knob moved to the next free CC is one undo step: undo puts the knob and every clip's CC list (each
+/// CC's nodes and base) back, redo moves them again (P5-4a2c3b3, decision 6).
+void knobMoveTarget(Song* song) {
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::MIDI_OUT || output->docOutput_ == nullptr || !output->id()) {
+			continue;
+		}
+		auto& midi = *static_cast<MIDIInstrument*>(output);
+		// The first knob that sends a CC
+		const auto sending =
+		    std::ranges::find_if(midi.modKnobCCAssignments, [](int8_t cc) { return cc < CC_NUMBER_NONE; });
+		if (sending == midi.modKnobCCAssignments.end()) {
+			continue;
+		}
+		const auto k = static_cast<uint8_t>(sending - midi.modKnobCCAssignments.begin());
+		// Each clip of the track's CC list, as CC, base and nodes in order.
+		const auto lists = [&] {
+			std::vector<int32_t> flat;
+			for (Clip* clip : AllClips::everywhere(song)) {
+				if (clip->output != output) {
+					continue;
+				}
+				for (const deluge::project::DocMidiParam& entry :
+				     deluge::edits::midi_ccs::list_at(*song, {.owner = deluge::project::OwnerId::clip(clip->id())})) {
+					flat.insert(flat.end(), {entry.cc, entry.param.current_value});
+					for (const deluge::project::ParamNode& node : entry.param.nodes) {
+						flat.insert(flat.end(), {node.pos, node.value, node.interpolated ? 1 : 0});
+					}
+				}
+			}
+			return flat;
+		};
+		std::fprintf(io.out, "# target knob-move\n");
+		actionLogger.deleteAllLogs();
+		const int8_t knob = midi.modKnobCCAssignments[k];
+		const std::vector<int32_t> before = lists();
+		const std::optional<int32_t> moved =
+		    deluge::edits::moveModKnobCCFor(deluge::project::TrackAddress{*output->id()}, k, 1);
+		if (!moved || actionLogger.firstAction[BEFORE] == nullptr) {
+			actionLogger.deleteAllLogs();
+			return;
+		}
+		checkLanesPublished(__LINE__);
+		const std::vector<int32_t> after = lists();
+		revert_checked(BEFORE, false, false);
+		checkLanesPublished(__LINE__);
+		check(midi.modKnobCCAssignments[k] == knob, "knob-move: undo puts the knob back");
+		check(lists() == before, "knob-move: undo puts every clip's CCs back");
+		revert_checked(AFTER, false, false);
+		checkLanesPublished(__LINE__);
+		check(midi.modKnobCCAssignments[k] == *moved, "knob-move: redo moves the knob again");
+		check(lists() == after, "knob-move: redo moves every clip's CCs again");
+		std::fprintf(io.out, "# knob-move knob=%u from=%d to=%d\nLEG-RAN knob-move\n", k, knob, *moved);
+		actionLogger.deleteAllLogs();
+		return;
+	}
 }
 
 /// Every loaded synth clip's and sound row's cables are in the model, beside their depth lanes.
@@ -11553,6 +11613,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	sectionTarget(song);
 	cableTarget(song);
 	ccTarget(song);
+	knobMoveTarget(song);
 	undoAcrossClipDeleteTarget(song);
 	recordExpressionTarget(song);
 	workingCopiesTarget(song);

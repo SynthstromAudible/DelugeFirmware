@@ -330,6 +330,14 @@ CABLE_SET_WRITES_RX = (
     r"|bindCables|cableListForEdit)\s*\("
 )
 
+# A MIDI clip's CC set changed in the engine rather than by a model edit (edits::midi_ccs), the engine's pre-V2.0 CC
+# fix-up, and an expression set's own copy of a bend range (the interaction-cc-set-writes rows).
+CC_SET_WRITES_RX = (
+    r"\bparams\.(?:getOrCreateParamFromCC|deleteAtKey)\s*\("
+    r"|\bmakeInterpolatedCCsGoodAgain\s*\("
+    r"|\bbendRanges\b"
+)
+
 RULES = [
     (
         # The symbol half of `legacy-includes-port`, for exactly the reason `scenes-no-root-ui` is
@@ -542,6 +550,46 @@ RULES = [
         "symbol",
         CABLE_SET_WRITES_RX,
         "2026-12-09-p5-4a2c3b2-cable-work-design.md",
+    ),
+    (
+        # A MIDI clip's CCs are the model's list (P5-4a2c3b3): a CC is made, removed or re-keyed by a model edit by
+        # address and the collection follows at the publish; a bend range is a model setting. Counted per file, the
+        # count may only fall. The load's reads (the clip and instrument readers) are baseline entries, not exemptions.
+        "interaction-cc-set-writes",
+        ("src/deluge/gui/**",),
+        "symbol",
+        CC_SET_WRITES_RX,
+        "2026-12-10-p5-4a2c3b3-ccs-bend-ranges-design.md",
+    ),
+    (
+        # A MIDI clip's CCs are the model's list (P5-4a2c3b3): a CC is made, removed or re-keyed by a model edit by
+        # address and the collection follows at the publish; a bend range is a model setting. Counted per file, the
+        # count may only fall. The load's reads (the clip and instrument readers) are baseline entries, not exemptions.
+        "interaction-cc-set-writes",
+        ("src/deluge/model/**",),
+        "symbol",
+        CC_SET_WRITES_RX,
+        "2026-12-10-p5-4a2c3b3-ccs-bend-ranges-design.md",
+    ),
+    (
+        # A MIDI clip's CCs are the model's list (P5-4a2c3b3): a CC is made, removed or re-keyed by a model edit by
+        # address and the collection follows at the publish; a bend range is a model setting. Counted per file, the
+        # count may only fall. The load's reads (the clip and instrument readers) are baseline entries, not exemptions.
+        "interaction-cc-set-writes",
+        ("src/deluge/io/midi/**",),
+        "symbol",
+        CC_SET_WRITES_RX,
+        "2026-12-10-p5-4a2c3b3-ccs-bend-ranges-design.md",
+    ),
+    (
+        # A MIDI clip's CCs are the model's list (P5-4a2c3b3): a CC is made, removed or re-keyed by a model edit by
+        # address and the collection follows at the publish; a bend range is a model setting. Counted per file, the
+        # count may only fall. The load's reads (the clip and instrument readers) are baseline entries, not exemptions.
+        "interaction-cc-set-writes",
+        ("src/deluge/modulation/automation/**",),
+        "symbol",
+        CC_SET_WRITES_RX,
+        "2026-12-10-p5-4a2c3b3-ccs-bend-ranges-design.md",
     ),
     (
         # A lane's engine param manager (LaneTarget::engine_manager) is read only where the engine's own manager work

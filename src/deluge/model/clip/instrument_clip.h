@@ -158,6 +158,9 @@ public:
 	void copyBasicsFrom(Clip const* otherClip) override;
 
 	ArpeggiatorSettings arpSettings;
+	/// The loop length a pre-V2.0 file's MIDI clip had when its `modKnobs` was read (0: none read, or no length yet):
+	/// the song's bind fixes the CC lanes in the model with it (project::fix_pre_v2_cc_lanes), then clears it.
+	int32_t preV2CcLoopLength{0};
 
 	/// Whether this clip's CC lanes are parked in the model (it left a MIDI track), for its return to one to take them.
 	bool midi_lanes_parked_ = false;

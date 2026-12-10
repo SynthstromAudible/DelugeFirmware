@@ -2967,9 +2967,8 @@ someError:
 				return error;
 			}
 
-			if (loopLength()) {
-				paramManager.getMIDIParamCollection()->makeInterpolatedCCsGoodAgain(loopLength());
-			}
+			// The CC lanes are made to interpolate as V2.0 does once they are in the model, at the song's bind
+			preV2CcLoopLength = loopLength();
 		}
 
 		else if (!strcmp(tagName, "arpeggiator")) {

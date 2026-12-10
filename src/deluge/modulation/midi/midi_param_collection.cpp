@@ -340,24 +340,6 @@ int32_t MIDIParamCollection::autoparamValueToCC(int32_t newValue) {
 	return (newValue + roundingAmountToAdd) >> rShift;
 }
 
-// For MIDI CCs, which prior to V2.0 did interpolation
-// Returns error code
-Error MIDIParamCollection::makeInterpolatedCCsGoodAgain(int32_t clipLength) {
-	deluge::modulation::endTake(*this); // a take ends for lanes edited all at once
-
-	for (int32_t i = 0; i < std::ssize(params); i++) {
-		if (params[i].cc >= 120) {
-			return Error::NONE;
-		}
-		Error error = params[i].param.makeInterpolationGoodAgain(*docForParam(i), clipLength, 25);
-		if (error != Error::NONE) {
-			return error;
-		}
-	}
-
-	return Error::NONE;
-}
-
 void MIDIParamCollection::grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) {
 	for (int32_t i = 0; i < std::ssize(params); i++) {
 

@@ -106,6 +106,7 @@
 #include "project/codec.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
+#include "project/param_codec.h"
 #include "project/song_codec.h"
 #include "serialization/tree.h"
 #include "storage/audio/blocking_sample_load.h"
@@ -2345,6 +2346,14 @@ loadOutput:
 						if (std::optional<uint32_t> id = thisClip->id()) {
 							deluge::project::DocParamManager& mgr = project.clip_params.getOrCreate(*id);
 							mgr.midi_params = deluge::bridge::toDocMidiParams(*midi);
+							// A pre-V2.0 file's CCs interpolated: made good in the model, before the collection reads
+							// it
+							auto* instrumentClip = static_cast<InstrumentClip*>(thisClip);
+							if (instrumentClip->preV2CcLoopLength != 0) {
+								(void)deluge::project::fix_pre_v2_cc_lanes(mgr.midi_params,
+								                                           instrumentClip->preV2CcLoopLength);
+								instrumentClip->preV2CcLoopLength = 0;
+							}
 							midi->bindDomMidiExternal(&mgr.midi_params);
 						}
 					}

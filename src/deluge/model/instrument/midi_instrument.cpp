@@ -829,36 +829,14 @@ deluge::project::ModKnobCc MIDIInstrument::modKnobCcOf(int8_t cc) {
 
 Error MIDIInstrument::moveAutomationToDifferentCC(::Song& song, const deluge::project::OwnerKey& key, int32_t oldCC,
                                                   int32_t newCC) {
-	const std::optional<deluge::bridge::LaneTarget> oldLane = learnedLaneFor(song, key, oldCC, true);
-	if (!oldLane || oldLane->auto_param == nullptr) {
-		return Error::NONE;
-	}
-
-	// The move tells the view nothing, as the stack it was made with did not: each lane is swapped without its address.
-	const auto unaddressed = [](deluge::bridge::LaneTarget lane) {
-		lane.address.reset();
-		return lane;
-	};
-	AutoParamState state;
-	deluge::automation::swap_state(unaddressed(*oldLane), &state);
-
-	// Delete the old CC's lane, or zero an expression lane's store slot (the persisted source).
-	if (oldLane->address && oldLane->address->space == deluge::project::ParamSpace::MIDI_CC) {
-		static_cast<MIDIParamCollection*>(oldLane->collection)->params.deleteAtKey(oldCC);
-	}
-	else {
-		deluge::project::set_base(*deluge::bridge::doc_of(*oldLane), 0);
-	}
-
-	const std::optional<deluge::bridge::LaneTarget> newLane = learnedLaneFor(song, key, newCC, true);
-	if (!newLane || newLane->auto_param == nullptr) {
-		return Error::INSUFFICIENT_RAM;
-	}
-	deluge::automation::swap_state(unaddressed(*newLane), &state);
-	return Error::NONE;
+	// A model edit (P5-4a2c3b3): the clip's CC list changes by address, and the lane's content moves, recorded in the
+	// open Action.
+	return deluge::edits::midi_ccs::rekey(song,
+	                                      deluge::project::ParamAddress{.owner = key.owner, .clip_id = key.clip_id},
+	                                      static_cast<uint8_t>(oldCC), static_cast<uint8_t>(newCC));
 }
 
-int32_t MIDIInstrument::moveKnobCCAutomation(int32_t knob, int32_t offset, Song& song) {
+int32_t MIDIInstrument::moveKnobCCAutomation(int32_t knob, int32_t offset, Song& song, bool move) {
 	const int32_t oldCC = modKnobCCAssignments[knob];
 	if (oldCC >= CC_NUMBER_NONE) {
 		return -1;
@@ -902,6 +880,9 @@ int32_t MIDIInstrument::moveKnobCCAutomation(int32_t knob, int32_t offset, Song&
 		if (newCC == oldCC || tried >= kNumCCExpression) { // round to the start: every other CC is automated
 			return -1;
 		}
+	}
+	if (!move) {
+		return newCC;
 	}
 	// Each clip that holds the old CC carries it to the new one; a clip without it has nothing to carry.
 	for (InstrumentClip* clip : clips) {
