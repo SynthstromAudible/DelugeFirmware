@@ -1096,11 +1096,15 @@ describe shortcut_blink_plan("scenes::menu shortcut blink plan against main's sh
 
 		// The patch cables page, on every cable: it plans from its own throttled timer.
 		PatchCableSet* set = spec::menu_engine(ctx, *sound_fixture().song).params->getPatchCableSetAllowJibberish();
-		for (int32_t i = 0; i < set->numPatchCables; i++) {
+		// The page lists the model's order (edit order); main's rows are by its compiled index, which the cable at each
+		// place has.
+		const deluge::instruments::classic::CableRecords listed = set->cableRecords();
+		for (size_t i = 0; i < listed.size(); i++) {
 			MenuState st{};
 			st.path[0] = &nodes::patch_cables;
 			st.list[0].cursor = static_cast<int16_t>(i);
-			check("patch cables row " + std::to_string(i), nodes::patch_cables, st);
+			const int32_t compiledAt = set->getPatchCableIndex(listed[i].source, listed[i].target);
+			check("patch cables row " + std::to_string(compiledAt), nodes::patch_cables, st);
 		}
 		expect(bad).to_equal(std::string{});
 		expect(compared).to_be_greater_than(size_t(100));

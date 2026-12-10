@@ -43,11 +43,8 @@ struct CableGroup {
 	uint8_t end;
 };
 
-/// @brief A cable and its depth's lane, as an undo or redo puts it back.
-struct CableDepth {
-	deluge::synth::CableRecord cable;
-	deluge::project::DocAutoParam lane;
-};
+/// The params a cable can reach, indexed by param_index().
+inline constexpr size_t kNumParamsForPatching = 256;
 
 class PatchCableSet final : public ParamCollection {
 public:
@@ -78,6 +75,24 @@ public:
 	/// @brief cableList(), writable: for the model's cable edits and the writers that build a set's list. A caller
 	/// that changes it rebuilds the set (rebuildFromList()) before the set is read again.
 	[[nodiscard]] std::vector<deluge::project::DocCable>& cableListForEdit() { return cables(); }
+	/// @brief The depth lanes an edit changes: the model's when bound, else the set's own.  [interaction]
+	[[nodiscard]] std::vector<deluge::project::DocCableDepth>& depthsForEdit() { return depths(); }
+	/// @brief The model changed the list (an edit by address): the player follows at the next publish
+	/// (followList()), recomputing the patching of @p param, the param the edited cable reaches.  [interaction]
+	void markListChanged(uint8_t param);
+	/// @brief Whether the model changed the list since the player last followed it.
+	[[nodiscard]] bool listChanged() const { return listChanged_; }
+	/// @brief Follow the model: rebuild from the list and compile it for @p sound. The publish point calls it, the one
+	/// place cable work reads the engine manager.  [interaction]
+	/// @return The params whose patching to recompute once the new routing is published; the mark is cleared.
+	std::bitset<kNumParamsForPatching> followList(Sound& sound, ParamManager& paramManager);
+	/// @brief Recompute the patching of @p params for @p sound once the routing followList() compiled is published.
+	static void recalculateFollowed(Sound& sound, ParamManager& paramManager,
+	                                const std::bitset<kNumParamsForPatching>& params);
+#ifdef DELUGE_HOST
+	/// @brief How many compiles (setupPatching) have run, for the tests that count them.  [host]
+	[[nodiscard]] static uint32_t patchingCompiles();
+#endif
 	/// @brief cableList() as records, in edit order: what an edit validates against, an undo record keeps and a
 	/// save writes.
 	[[nodiscard]] deluge::instruments::classic::CableRecords cableRecords() const;
@@ -129,15 +144,6 @@ public:
 	/// @param amount The cable's depth, Q1.30.
 	/// @return The new cable; nullptr at kMaxNumPatchCables cables, or if out of memory.
 	PatchCable* appendDefaultCable(PatchSource from, uint8_t to, int32_t amount);
-	/// @brief Take @p records as the clip's cables, as an undo or redo of a topology edit puts them: each cable keeps
-	/// its depth (its lane) by its source and target, a cable new to the set starts at depth 0,
-	/// and a cable no longer present loses its lane. Recompiles.
-	/// @param restore A cable's depth to put back with it (an undo or redo bringing a cable back), or null.
-	/// @return False when a cable could not be added for want of memory: the set holds the cables before it.
-	bool replaceRecords(Sound& sound, ParamManager& paramManager,
-	                    const deluge::instruments::classic::CableRecords& records, const CableDepth* restore = nullptr);
-	/// @brief Move cable @p c to @p target, its depth with it. The caller recompiles.
-	void retarget(uint8_t c, deluge::synth::CableTarget target);
 	/// @brief Set cable @p c's polarity.
 	void setPolarity(uint8_t c, Polarity polarity);
 	bool doesDestinationDescriptorHaveAnyCables(deluge::synth::CableTarget destination);
@@ -245,6 +251,8 @@ private:
 	std::vector<deluge::project::DocCable>* modelCables_ = nullptr;
 	/// Set while setupPatching() rebuilds before its compile, which notes the structural edit for both.
 	bool compiling_ = false;
+	bool listChanged_ = false;
+	std::bitset<kNumParamsForPatching> changedParams_;
 	[[nodiscard]] std::vector<deluge::project::DocCable>& cables() {
 		return modelCables_ != nullptr ? *modelCables_ : ownCables_;
 	}

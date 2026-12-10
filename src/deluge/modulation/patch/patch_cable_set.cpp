@@ -22,7 +22,9 @@
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/cable_model.h"
 #include "model/edits/edit_cable.h"
+#include "model/edits/param_address_for.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/patch_cable_words.h"
@@ -37,7 +39,6 @@
 #include "processing/players/playing_value.h"
 #include "processing/players/reaction_counts.h"
 #include "processing/players/unplayed_reactions.h"
-#include "processing/sound/mod_matrix_host.h"
 #include "processing/sound/sound.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
@@ -255,58 +256,6 @@ PatchCable* PatchCableSet::appendDefaultCable(PatchSource from, uint8_t to, int3
 		cable->param.setBase(*docForParam(numPatchCables - 1), amount);
 	}
 	return cable;
-}
-
-bool PatchCableSet::replaceRecords(Sound& sound, ParamManager& paramManager,
-                                   const deluge::instruments::classic::CableRecords& records,
-                                   const CableDepth* restore) {
-	struct Kept {
-		deluge::synth::CableRecord record;
-		deluge::project::DocAutoParam lane;
-	};
-	std::vector<Kept> kept;
-	kept.reserve(numPatchCables + 1);
-	for (int32_t c = 0; c < numPatchCables; c++) {
-		kept.push_back({records_[c], *docForParam(c)});
-	}
-	if (restore != nullptr) {
-		kept.push_back({restore->cable, restore->lane});
-	}
-	bool complete = true;
-	{
-		// The cables are rebuilt and placed in one step: the render never sees the set half-built.
-		AudioExcludedSection section;
-		truncateCables(0);
-		for (const deluge::synth::CableRecord& record : records.records()) {
-			PatchCable* cable = appendCable(record);
-			if (cable == nullptr) {
-				complete = false;
-				break;
-			}
-			const auto same = [&](const Kept& k) {
-				return k.record.source == record.source && k.record.target == record.target;
-			};
-			// The last match wins, so a lane being restored replaces the one the cable had.
-			if (const auto it = std::ranges::find_last_if(kept, same).begin(); it != kept.end()) {
-				*docForParam(numPatchCables - 1) = it->lane;
-			}
-		}
-		setupPatching(sound, paramManager);
-	}
-	return complete;
-}
-
-void PatchCableSet::retarget(uint8_t c, deluge::synth::CableTarget target) {
-	const deluge::project::DocAutoParam lane = *docForParam(c);
-	if (const auto entry = listEntry(patchCables[c].from, patchCables[c].destination); entry != cables().end()) {
-		EditGuard guard{ModelEdit::PARAM_STORE};
-		entry->depth = {static_cast<uint32_t>(getParamId(target, patchCables[c].from))}; // in place
-	}
-	eraseLane(patchCables[c].from, patchCables[c].destination);
-	records_.set_target(c, target);
-	publishRecords();
-	patchCables[c].destination = target;
-	laneFor(patchCables[c].from, patchCables[c].destination) = lane;
 }
 
 void PatchCableSet::setPolarity(uint8_t c, Polarity polarity) {
@@ -581,7 +530,43 @@ void PatchCableSet::setupPatching(Sound& sound, ParamManager& paramManager) {
 	setupPatching(*paramManager.getPatchCableSetSummary(), usable);
 }
 
+#ifdef DELUGE_HOST
+namespace {
+uint32_t g_patchingCompiles = 0;
+} // namespace
+
+uint32_t PatchCableSet::patchingCompiles() {
+	return g_patchingCompiles;
+}
+#endif
+
+void PatchCableSet::markListChanged(uint8_t param) {
+	listChanged_ = true;
+	changedParams_.set(param);
+	deluge::modulation::markLanesChanged(*this);
+}
+
+void PatchCableSet::recalculateFollowed(Sound& sound, ParamManager& paramManager,
+                                        const std::bitset<kNumParamsForPatching>& params) {
+	for (size_t p = 0; p < params.size(); p++) {
+		if (params.test(p)) {
+			sound.recalculatePatchingToParam(static_cast<uint8_t>(p), &paramManager);
+		}
+	}
+}
+
+std::bitset<kNumParamsForPatching> PatchCableSet::followList(Sound& sound, ParamManager& paramManager) {
+	const std::bitset<kNumParamsForPatching> params = changedParams_;
+	listChanged_ = false;
+	changedParams_.reset();
+	setupPatching(sound, paramManager);
+	return params;
+}
+
 void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<kMaxNumPatchCables> usable) {
+#ifdef DELUGE_HOST
+	g_patchingCompiles++;
+#endif
 	// The render walks the cables by the Destinations' runs: reordering the one and rebuilding the other must not
 	// interleave with it.
 	AudioExcludedSection section;
@@ -811,11 +796,22 @@ ModelStackWithAutoParam* PatchCableSet::getAutoParamFromId(ModelStackWithParamId
 	dissectParamId(modelStack->paramId, &paramDescriptor, &s);
 	uint8_t index = getPatchCableIndex(s, paramDescriptor);
 	if (index == 255 && allowCreation) {
-		// A write to a missing cable's depth adds the cable first, through the mod matrix, recorded in the open Action
-		// so one undo takes back the write and the cable together.
-		ModMatrixHost matrix{deluge::model::sound_of(modelStack->owner), *modelStack->paramManager};
-		if (std::optional<CableEdit> added = matrix.ensureCable(s, deluge::synth::CableTarget{paramDescriptor.word})) {
-			deluge::edits::recordCableEdit(modelStack, std::move(*added));
+		// A write to a missing cable's depth adds the cable to the model first (decision 4: a thin forward to the model
+		// edit), recorded in the open Action so one undo takes back the write and the cable together. The set takes
+		// it from the list at once so the depth exists; the compile waits for the publish.
+		const deluge::synth::CableTarget target{paramDescriptor.word};
+		if (std::optional<CableEdit> added =
+		        deluge::edits::cables::ensure({.cables = cables(), .depths = depths()}, s, target)) {
+			if (const std::optional<deluge::project::ParamAddress> owner = deluge::edits::ownerAddressFor(*modelStack);
+			    owner && modelStack->song != nullptr) {
+				deluge::edits::cables::mark_changed(*modelStack->song, *owner, *added);
+				deluge::edits::recordCableEdit(*owner, std::move(*added));
+				(void)rebuildFromList();
+			}
+			else {
+				// A sound in no song (a preview) has no publish to follow at: it compiles now
+				setupPatching(deluge::model::sound_of(modelStack->owner), *modelStack->paramManager);
+			}
 			index = getPatchCableIndex(s, paramDescriptor);
 		}
 	}

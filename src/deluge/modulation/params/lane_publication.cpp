@@ -18,7 +18,11 @@
 #include "modulation/params/lane_publication.h"
 #include "model/channel/instance_copy.h"
 #include "modulation/params/arp_param_set.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "processing/players/address_index.h"
+#include <bitset>
+#include <variant>
+#include <vector>
 
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
@@ -27,6 +31,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
@@ -519,10 +524,66 @@ void LanePublication::publishDirty(bool settle) {
 	}
 }
 
+namespace {
+/// The owners whose cable lists the model changed since the last publish point, each once.
+std::vector<project::OwnerKey> g_cableOwners;
+
+/// A sound whose cables followed the model at this publish point, and the params to recompute once it is published.
+struct Followed {
+	Sound* sound;
+	ParamManager* manager;
+	std::bitset<kNumParamsForPatching> params;
+};
+
+/// The cables of the sound @p key names in @p song.
+std::optional<bridge::SoundCables> cablesOf(::Song& song, const project::OwnerKey& key) {
+	return bridge::sound_cables_at(song,
+	                               project::ParamAddress{key.owner, project::ParamSpace::ENGINE, {}, key.clip_id});
+}
+
+/// Rebuild and compile the cables of every owner the model changed, before the walk publishes them.
+std::vector<Followed> followCableOwners(::Song& song) {
+	std::vector<Followed> followed;
+	std::vector<project::OwnerKey> owners;
+	owners.swap(g_cableOwners);
+	for (const project::OwnerKey& key : owners) {
+		const std::optional<bridge::SoundCables> cables = cablesOf(song, key);
+		if (!cables || !cables->set->listChanged()) {
+			continue;
+		}
+		followed.push_back({cables->sound, cables->manager, cables->set->followList(*cables->sound, *cables->manager)});
+	}
+	return followed;
+}
+} // namespace
+
+void markCablesChanged(::Song& song, const project::OwnerKey& owner, uint8_t param) {
+	const std::optional<bridge::SoundCables> cables = cablesOf(song, owner);
+	if (!cables) {
+		return;
+	}
+	cables->set->markListChanged(param);
+	if (std::ranges::find(g_cableOwners, owner) == g_cableOwners.end()) {
+		g_cableOwners.push_back(owner);
+	}
+}
+
+void followCablesNow(::Song& song, const project::OwnerKey& owner) {
+	const std::optional<bridge::SoundCables> cables = cablesOf(song, owner);
+	if (!cables || !cables->set->listChanged()) {
+		return;
+	}
+	PatchCableSet::recalculateFollowed(*cables->sound, *cables->manager,
+	                                   cables->set->followList(*cables->sound, *cables->manager));
+}
+
 void LanePublication::walkDirty(bool settle) {
 	if (!g_anyPending.load(std::memory_order_relaxed)) {
 		return;
 	}
+	// The player follows the model's cable edits here: each changed list is rebuilt and compiled, then published with
+	// the rest, and the patching it changes recomputed.
+	const std::vector<Followed> followed = followCableOwners(*currentSong);
 	struct Walk {
 		Walk() { g_publishing = true; }
 		~Walk() {
@@ -556,6 +617,9 @@ void LanePublication::walkDirty(bool settle) {
 			collection.lanesDirty_ = false;
 		}
 	});
+	for (const Followed& done : followed) {
+		PatchCableSet::recalculateFollowed(*done.sound, *done.manager, done.params);
+	}
 	if (failed || !settle) {
 		g_anyPending.store(true, std::memory_order_relaxed); // the next publish point looks again
 	}

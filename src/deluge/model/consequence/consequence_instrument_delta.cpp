@@ -17,9 +17,7 @@
 #include "model/consequence/consequence_instrument_delta.h"
 
 #include "model/model_stack.h"
-#include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
-#include "processing/sound/sound.h"
 
 #include <utility>
 
@@ -28,10 +26,6 @@ ConsequenceInstrumentDelta::ConsequenceInstrumentDelta(deluge::project::ParamAdd
 }
 
 Error ConsequenceInstrumentDelta::revert(TimeType time, ModelStack* modelStack) {
-	if (const std::optional<deluge::bridge::LaneTarget> sound =
-	        deluge::bridge::sound_lane_exact(*modelStack->song, owner_)) {
-		ModMatrixHost matrix{*std::get<Sound*>(sound->owner), *sound->engine_manager};
-		matrix.apply(edit_, time);
-	}
+	deluge::edits::cables::apply(*modelStack->song, owner_, edit_, time);
 	return Error::NONE;
 }

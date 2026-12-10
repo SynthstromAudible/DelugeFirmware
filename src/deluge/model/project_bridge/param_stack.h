@@ -121,12 +121,24 @@ struct OwnerLane {
 /// @return The lane, or none where @p song holds no such owner or param.
 [[nodiscard]] std::optional<LaneTarget> lane_following_take(::Song& song, const project::ParamAddress& address);
 
-/// @brief The sound @p owner names exactly, as soundStackExact resolves it: a lane with its owner (always a Sound),
-/// clip, row and param manager, and no collection or param. Use it at once.
+/// @brief The sound @p owner names exactly (a synth or a sound drum, in its clip by id, or its backed-up params with no
+/// clip id): a lane with its owner (always a Sound), clip, row and param manager, and no collection or param. Use it at
+/// once.
 /// @param song  The song holding the sound.
 /// @param owner The sound, as an address with no param.
 /// @return The sound's lane, or none where the owner does not resolve or is not a sound.
 [[nodiscard]] std::optional<LaneTarget> sound_lane_exact(::Song& song, const project::ParamAddress& owner);
+
+/// @brief A sound's cable set with its sound and manager, as cable work that follows the model needs them.
+struct SoundCables {
+	::Sound* sound;
+	::ParamManager* manager;
+	::PatchCableSet* set;
+};
+
+/// @brief The cable set of the sound @p owner names exactly (as sound_lane_exact resolves it). Use it at once.
+/// @return The sound's cables, or none where the owner does not resolve, is not a sound or has no cable set.
+[[nodiscard]] std::optional<SoundCables> sound_cables_at(::Song& song, const project::ParamAddress& owner);
 
 /// @brief The cable at @p address, in its clip (as lane_at finds it), made with @p polarity where the sound has no such
 /// cable (the polarity change recorded into the open Action). Use it at once.
@@ -157,15 +169,6 @@ struct ParamLane {
 /// @param address The param's address.
 /// @return The param's kind and id, or none where @p song holds no such owner or param.
 [[nodiscard]] std::optional<ParamLane> paramLaneFollowingTake(::Song& song, const project::ParamAddress& address);
-
-/// @brief The engine stack of the sound @p owner names exactly (a synth or a sound drum, in its clip by id, or its
-/// backed-up params with no clip id), with no param; the id is not read.
-/// @param song   The song holding the sound.
-/// @param owner  The sound, as an address with no param.
-/// @param memory MODEL_STACK_MAX_SIZE bytes, aligned as ModelStackWithAutoParam, which the stack lives in.
-/// @return The stack, or null where the owner does not resolve or is not a sound.
-[[nodiscard]] ::ModelStackWithThreeMainThings* soundStackExact(::Song& song, const project::ParamAddress& owner,
-                                                               void* memory);
 
 /// @brief @p address's value at @p pos in its clip (the take's while the arrangement records it), as automation reads
 /// it; its current value at 0xFFFFFFFF.
@@ -199,12 +202,5 @@ bool grabRegionAt(::Song& song, const project::ParamAddress& owner, uint32_t pos
 ///         `address` is the owner's (no param), as `owner_lane_at` gives: a caller that fills in a param asks the
 ///         param's address of `edits::addressFor`, not of `address_of`, which trusts the field.
 [[nodiscard]] std::optional<LaneTarget> knobLaneAt(::Song& song, const ui::controls::KnobFocus& focus);
-
-/// @brief The patch cables of the sound @p owner names (a synth or a sound drum, with its clip; the id is not read).
-/// @param song   The song holding the sound.
-/// @param owner  The sound's address.
-/// @param memory MODEL_STACK_MAX_SIZE bytes, aligned as ModelStackWithAutoParam, the lookup's scratch.
-/// @return The cable set, or null where the sound does not resolve or has none.
-[[nodiscard]] ::PatchCableSet* cableSetAt(::Song& song, const project::ParamAddress& owner, void* memory);
 
 } // namespace deluge::bridge

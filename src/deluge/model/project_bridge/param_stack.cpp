@@ -16,6 +16,8 @@
  */
 
 #include "model/project_bridge/param_stack.h"
+
+#include "model/edits/cable_model.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/project_bridge/param_held.h"
 #include "processing/players/playing_value.h"
@@ -41,7 +43,6 @@
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
-#include "processing/sound/mod_matrix_host.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 
@@ -497,6 +498,19 @@ std::optional<LaneTarget> lane_following_take(::Song& song, const project::Param
 	return paramInHolding(ownerOrBackedHolding(song, followed), followed, false, false);
 }
 
+std::optional<SoundCables> sound_cables_at(::Song& song, const project::ParamAddress& owner) {
+	const Holding found = ownerOrBackedHolding(song, owner);
+	if (!found.found() || found.holder != Holder::SOUND || found.manager == nullptr) {
+		return std::nullopt;
+	}
+	Sound* const* sound = std::get_if<Sound*>(&found.owner);
+	PatchCableSet* set = found.manager->getPatchCableSet();
+	if (sound == nullptr || *sound == nullptr || set == nullptr) {
+		return std::nullopt;
+	}
+	return SoundCables{*sound, found.manager, set};
+}
+
 std::optional<LaneTarget> sound_lane_exact(::Song& song, const project::ParamAddress& owner) {
 	const Holding found = ownerOrBackedHolding(song, owner);
 	if (!found.found() || found.holder != Holder::SOUND) {
@@ -516,11 +530,6 @@ std::optional<uint32_t> takeFor(::Song& song, uint32_t output_id) {
 		}
 	}
 	return std::nullopt;
-}
-
-ModelStackWithThreeMainThings* soundStackExact(::Song& song, const project::ParamAddress& owner, void* memory) {
-	const std::optional<LaneTarget> lane = sound_lane_exact(song, owner);
-	return lane ? owner_stack_of(*lane, memory) : nullptr;
 }
 
 bool stutterAt(::Song& song, const project::ParamAddress& owner, bool begin) {
@@ -594,14 +603,6 @@ std::optional<LaneTarget> knobLaneAt(::Song& song, const ui::controls::KnobFocus
 	return found.found() ? std::optional{found.lane(followed)} : std::nullopt;
 }
 
-PatchCableSet* cableSetAt(::Song& song, const project::ParamAddress& owner, void* memory) {
-	const Holding sound = holdingAt(song, owner);
-	if (!sound.found() || sound.holder != Holder::SOUND) {
-		return nullptr;
-	}
-	return sound.manager->getPatchCableSetAllowJibberish();
-}
-
 std::optional<LaneTarget> cable_lane_at(::Song& song, const project::ParamAddress& address, Polarity polarity) {
 	if (address.space != project::ParamSpace::ENGINE || !instruments::classic::is_cable_depth(address.id)) {
 		return std::nullopt;
@@ -617,18 +618,16 @@ std::optional<LaneTarget> cable_lane_at(::Song& song, const project::ParamAddres
 	if (!made) {
 		return std::nullopt;
 	}
-	PatchCableSet* set = owner.manager->getPatchCableSet();
-	PatchSource source{};
-	deluge::synth::CableTarget destination{};
-	PatchCableSet::dissectParamId(made->param_id, &destination, &source);
-	const uint8_t index = set->getPatchCableIndex(source, destination);
-	if (index == 255) {
-		return std::nullopt;
-	}
-	ModMatrixHost matrix{*std::get<Sound*>(owner.owner), *owner.manager};
-	if (std::optional<CableEdit> edit =
-	        matrix.setPolarity(index, static_cast<deluge::synth::CablePolarity>(polarity))) {
-		deluge::edits::recordCableEdit(*made, std::move(*edit));
+	// The new cable takes @p polarity in the model, recorded with its add; the compile waits for the publish
+	const project::ParamAddress sound{address.owner, project::ParamSpace::ENGINE, {}, address.clip_id};
+	if (const std::optional<size_t> index =
+	        edits::cables::index_of_depth(edits::cables::list_at(song, sound), address.id)) {
+		if (std::optional<CableEdit> edit =
+		        edits::cables::set_polarity(song, sound, *index, static_cast<deluge::synth::CablePolarity>(polarity))) {
+			deluge::edits::recordCableEdit(sound, std::move(*edit));
+			// The lane is used at once: the set takes the polarity from the list now (decision 4)
+			(void)owner.manager->getPatchCableSet()->rebuildFromList();
+		}
 	}
 	return made;
 }

@@ -1,37 +1,28 @@
 #include "model/edits/set_cable_polarity.h"
 
+#include "instruments/classic/cables.h"
+#include "model/edits/cable_model.h"
 #include "model/edits/edit_cable.h"
-#include "model/model_stack.h"
-#include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
-#include "modulation/params/param_manager.h"
-#include "modulation/patch/patch_cable.h"
+#include "model/song/song.h"
 #include "modulation/patch/patch_cable_set.h"
-#include "processing/sound/mod_matrix_host.h"
-#include "processing/sound/sound.h"
 
 #include <utility>
 
 namespace deluge::edits {
 
 Error SetCablePolarity::apply(Context& ctx) {
-	const std::optional<bridge::LaneTarget> lane = bridge::lane_at(ctx.song, cable_);
-	Sound* const* sound = lane ? std::get_if<Sound*>(&lane->owner) : nullptr;
-	if (sound == nullptr || !bridge::isCableCollection(lane->collection)) {
+	const project::ParamAddress owner{cable_.owner, project::ParamSpace::ENGINE, {}, cable_.clip_id};
+	if (!bridge::sound_lane_exact(ctx.song, owner) || !instruments::classic::is_cable_depth(cable_.id)) {
 		return Error::UNSPECIFIED;
 	}
-	auto* set = static_cast<PatchCableSet*>(lane->collection);
-	PatchSource source{};
-	deluge::synth::CableTarget destination{};
-	PatchCableSet::dissectParamId(lane->param_id, &destination, &source);
-	const uint8_t index = set->getPatchCableIndex(source, destination);
-	if (index == 255) {
+	const std::optional<size_t> index = cables::index_of_depth(cables::list_at(ctx.song, owner), cable_.id);
+	if (!index) {
 		return Error::UNSPECIFIED;
 	}
-	ModMatrixHost matrix{**sound, *lane->engine_manager};
 	if (std::optional<CableEdit> edit =
-	        matrix.setPolarity(index, static_cast<deluge::synth::CablePolarity>(polarity_))) {
-		recordCableEdit(*lane, std::move(*edit));
+	        cables::set_polarity(ctx.song, owner, *index, static_cast<deluge::synth::CablePolarity>(polarity_))) {
+		recordCableEdit(owner, std::move(*edit));
 	}
 	return Error::NONE;
 }

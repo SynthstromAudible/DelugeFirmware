@@ -4,23 +4,32 @@
 // reverb recomputes after a write to the cable it copies, the sidechain's to its send.
 
 #include "gui/ui/ui.h"
+#include "gui/views/automation_view.h"
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
+#include "model/edits/edit_cable.h"
+#include "model/edits/param_address_for.h"
 #include "model/edits/set_cable_polarity.h"
+#include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/playing_value.h"
+#include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/param_address.h"
 #include "support/param_values.h"
@@ -32,6 +41,7 @@
 #include "support/spec_main.h"
 
 #include <optional>
+#include <vector>
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;
@@ -90,6 +100,32 @@ std::optional<Recorded> recorded(const spec::SongFixture& f, PatchSource source,
 Error apply(const spec::SongFixture& f, deluge::edits::Edit& edit) {
 	deluge::edits::Context ctx{*f.song, f.song->project};
 	return deluge::edits::apply(ctx, edit);
+}
+
+/// @p f's synth, as an owner address (its clip's params).
+ParamAddress owner_of(const spec::SongFixture& f) {
+	return {.owner = OwnerId::instrument(*f.instrument->id()), .clip_id = f.clip->id()};
+}
+
+const deluge::synth::CableRecord kCutoff{PatchSource::Random, just(params::LOCAL_LPF_FREQ),
+                                         deluge::synth::CablePolarity::Bipolar};
+
+/// The compiled cables of @p set (the player's), as depth ids.
+std::vector<uint32_t> compiled(const PatchCableSet& set) {
+	std::vector<uint32_t> ids;
+	for (const deluge::synth::CableRecord& record : set.records().records()) {
+		ids.push_back(deluge::bridge::cable_depth(record.source, record.target).value);
+	}
+	return ids;
+}
+
+/// The cables of @p set's model list, as depth ids.
+std::vector<uint32_t> listed(const PatchCableSet& set) {
+	std::vector<uint32_t> ids;
+	for (const deluge::synth::CableRecord& record : deluge::edits::cables::records_of(set.cableList()).records()) {
+		ids.push_back(deluge::bridge::cable_depth(record.source, record.target).value);
+	}
+	return ids;
 }
 
 Polarity other_than(Polarity polarity) {
@@ -231,6 +267,149 @@ describe cable_edits("a patch cable set by its address", ${
 		expect(apply(f, send)).to_equal(Error::NONE);
 		expect(AudioEngine::mustUpdateReverbParamsBeforeNextRender).to_be_true();
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = false;
+	});
+	it("follows two edits with no publish between at the one publish, with one compile", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		PatchCableSet& set = cables_of(f);
+		deluge::modulation::publishDirtyLanes(true);
+		const std::vector<uint32_t> before = compiled(set);
+		expect(deluge::edits::cables::add(*f.song, owner_of(f), kCutoff).has_value()).to_be_true();
+		const std::optional<size_t> at =
+		    deluge::edits::cables::index_in(set.cableList(), kCutoff.source, kCutoff.target);
+		expect(at.has_value()).to_be_true();
+		expect(deluge::edits::cables::set_polarity(*f.song, owner_of(f), at.value_or(0),
+		                                           deluge::synth::CablePolarity::Unipolar)
+		           .has_value())
+		    .to_be_true();
+		expect(compiled(set)).to_equal(before); // the player waits for the publish
+		const uint32_t compiles = PatchCableSet::patchingCompiles();
+		deluge::modulation::publishDirtyLanes(true);
+		expect(PatchCableSet::patchingCompiles() - compiles).to_equal(1u);
+		const std::optional<size_t> played = set.records().find(kCutoff.source, kCutoff.target);
+		expect(played.has_value()).to_be_true();
+		if (played) {
+			expect(set.records()[*played].polarity).to_equal(deluge::synth::CablePolarity::Unipolar);
+		}
+		std::vector<uint32_t> model = listed(set);
+		std::vector<uint32_t> player = compiled(set);
+		std::ranges::sort(model);
+		std::ranges::sort(player);
+		expect(player).to_equal(model);
+	});
+
+	it("writes a new cable's depth before the publish, and one undo takes back the cable and the write", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		PatchCableSet& set = cables_of(f);
+		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		actionLogger.deleteAllLogs();
+		const std::optional<deluge::bridge::LaneTarget> lane =
+		    deluge::edits::cableDepthLaneForEdit(*f.song, owner_of(f), kCutoff.source, kCutoff.target);
+		expect(lane.has_value()).to_be_true();
+		const std::optional<ParamAddress> address = lane ? deluge::edits::addressFor(*lane) : std::nullopt;
+		expect(address.has_value()).to_be_true();
+		if (address) {
+			deluge::edits::SetParamValue write{*address, 1 << 28, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+			expect(apply(f, write)).to_equal(Error::NONE);
+			expect(deluge::players::shownValue(set, PatchCableSet::getParamId(kCutoff.target, kCutoff.source)))
+			    .to_equal(1 << 28);
+			expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+			expect(deluge::edits::cables::index_in(set.cableList(), kCutoff.source, kCutoff.target).has_value())
+			    .to_be_false();
+			expect(set.getPatchCableIndex(kCutoff.source, kCutoff.target)).to_equal(uint8_t{255});
+		}
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
+	});
+
+	it("shows the automation view a cable added before the publish", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		PatchCableSet& set = cables_of(f);
+		const int32_t id = PatchCableSet::getParamId(kCutoff.target, kCutoff.source);
+		expect(automation_view::cableExists(*f.clip, id)).to_be_false();
+		expect(deluge::edits::cables::add(*f.song, owner_of(f), kCutoff).has_value()).to_be_true();
+		expect(set.getPatchCableIndex(kCutoff.source, kCutoff.target)).to_equal(uint8_t{255}); // not followed yet
+		expect(automation_view::cableExists(*f.clip, id)).to_be_true();
+		deluge::modulation::publishDirtyLanes(true);
+	});
+
+	it("makes a missing cable for the automation view's lane for an edit, one undo taking back it and its write", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		PatchCableSet& set = cables_of(f);
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		const int32_t id = PatchCableSet::getParamId(kCutoff.target, kCutoff.source);
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* depth = automationView.getModelStackWithParamForClip(
+		    setupModelStackWithTimelineCounter(memory, f.song, f.clip), f.clip, true, id, params::Kind::PatchCable);
+		expect(depth).not_().to_be_null();
+		expect(depth != nullptr ? depth->autoParam : nullptr).not_().to_be_null();
+		expect(deluge::edits::cables::index_in(set.cableList(), kCutoff.source, kCutoff.target).has_value())
+		    .to_be_true();
+		const std::optional<ParamAddress> address =
+		    depth != nullptr ? deluge::edits::addressFor(*depth) : std::nullopt;
+		expect(address.has_value()).to_be_true();
+		if (address) {
+			deluge::edits::SetParamValue write{*address, 1 << 27, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT};
+			expect(apply(f, write)).to_equal(Error::NONE);
+			expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+			expect(deluge::edits::cables::index_in(set.cableList(), kCutoff.source, kCutoff.target).has_value())
+			    .to_be_false();
+			expect(set.getPatchCableIndex(kCutoff.source, kCutoff.target)).to_equal(uint8_t{255});
+		}
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
+	});
+
+	it("adds a cable to one kit row by its owner address, the other rows untouched", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* first = spec::add_drum<SoundDrum>(f);
+		auto* second = spec::add_drum<SoundDrum>(f);
+		deluge::bridge::bind_clip_to_tree(f.song->project, *f.clip);
+		int32_t firstIndex = 0;
+		int32_t secondIndex = 0;
+		NoteRow* firstRow = f.clip->getNoteRowForDrum(first, &firstIndex);
+		NoteRow* secondRow = f.clip->getNoteRowForDrum(second, &secondIndex);
+		expect(firstRow).not_().to_be_null();
+		expect(secondRow).not_().to_be_null();
+		if (firstRow == nullptr || secondRow == nullptr) {
+			return;
+		}
+		PatchCableSet& firstSet = *firstRow->paramManager.getPatchCableSet();
+		PatchCableSet& secondSet = *secondRow->paramManager.getPatchCableSet();
+		const size_t firstBefore = firstSet.cableList().size();
+		const std::vector<uint32_t> secondBefore = compiled(secondSet);
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithThreeMainThings* stack =
+		    setupModelStackWithTimelineCounter(memory, f.song, f.clip)->addNoteRowAndExtraStuff(firstIndex, firstRow);
+		const std::optional<ParamAddress> owner = deluge::edits::ownerAddressFor(*stack);
+		expect(owner.has_value()).to_be_true();
+		if (!owner) {
+			return;
+		}
+		deluge::edits::EditCable add = deluge::edits::EditCable::add(*owner, kCutoff);
+		expect(apply(f, add)).to_equal(Error::NONE);
+		expect(firstSet.cableList().size()).to_equal(firstBefore + 1);
+		expect(firstSet.getPatchCableIndex(kCutoff.source, kCutoff.target)).not_().to_equal(uint8_t{255});
+		expect(compiled(secondSet)).to_equal(secondBefore);
+		actionLogger.deleteAllLogs();
+	});
+
+	it("refuses a cable edit on a MIDI clip's owner and on an audio clip's, recording nothing", _ {
+		{
+			spec::SongFixture f = spec::make_midi_song();
+			actionLogger.deleteAllLogs();
+			deluge::edits::EditCable add = deluge::edits::EditCable::add(owner_of(f), kCutoff);
+			expect(apply(f, add)).to_equal(Error::UNSPECIFIED);
+			expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		}
+		{
+			spec::AudioSongFixture f = spec::make_audio_clip_song();
+			actionLogger.deleteAllLogs();
+			deluge::edits::EditCable add = deluge::edits::EditCable::add({.owner = OwnerId::clip(f.clip->id())}, kCutoff);
+			deluge::edits::Context ctx{*f.song, f.song->project};
+			expect(deluge::edits::apply(ctx, add)).to_equal(Error::UNSPECIFIED);
+			expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		}
 	});
 });
 

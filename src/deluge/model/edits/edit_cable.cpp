@@ -22,12 +22,14 @@
 #include "model/clip/clip.h"
 #include "model/consequence/consequence_instrument_delta.h"
 #include "model/edits/param_address_for.h"
-#include "model/model_stack.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/patch_cable_words.h"
+#include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/recording_pass.h"
-#include "processing/sound/sound.h"
+#include "processing/players/playing_value.h"
 
 #include <new>
 #include <optional>
@@ -35,9 +37,7 @@
 
 namespace deluge::edits {
 
-namespace {
-/// Record @p edit, a cable change of the sound at @p owner, into the open Action.
-void recordCableEditAt(const std::optional<project::ParamAddress>& owner, CableEdit edit) {
+void recordCableEdit(const project::ParamAddress& owner, CableEdit edit) {
 	// The edit that caused it is the open Action, whatever its type; with none open, a parameter change's.
 	Action* action = actionLogger.firstAction[BEFORE];
 	if (action == nullptr || !action->openForAdditions) {
@@ -45,93 +45,101 @@ void recordCableEditAt(const std::optional<project::ParamAddress>& owner, CableE
 		action = type == ActionType::RECORD ? actionLogger.step_for(type, playback::current_pass())
 		                                    : actionLogger.getNewAction(type, ActionAddition::ALLOWED);
 	}
-	if (action == nullptr || !owner) {
+	if (action == nullptr) {
 		return;
 	}
 	if (void* memory = deluge::memory::alloc_sdram(sizeof(ConsequenceInstrumentDelta)); memory != nullptr) {
-		action->addConsequence(new (memory) ConsequenceInstrumentDelta(*owner, std::move(edit)));
+		action->addConsequence(new (memory) ConsequenceInstrumentDelta(owner, std::move(edit)));
 	}
 	else {
 		actionLogger.note_record_failed();
 	}
 }
-} // namespace
-
-void recordCableEdit(ModelStackWithThreeMainThings const* modelStack, CableEdit edit) {
-	recordCableEditAt(ownerAddressFor(*modelStack), std::move(edit));
-}
 
 void recordCableEdit(const bridge::LaneTarget& lane, CableEdit edit) {
-	recordCableEditAt(ownerAddressFor(lane), std::move(edit));
+	if (const std::optional<project::ParamAddress> owner = ownerAddressFor(lane)) {
+		recordCableEdit(*owner, std::move(edit));
+	}
 }
 
-ModelStackWithAutoParam* cableDepthForEdit(ModelStackWithThreeMainThings* modelStack, PatchSource source,
-                                           deluge::synth::CableTarget target) {
-	const int32_t paramId = PatchCableSet::getParamId(target, source);
-	ModelStackWithAutoParam* depth = modelStack->getPatchCableAutoParamFromId(paramId, true);
-	return depth != nullptr && depth->autoParam != nullptr ? depth : nullptr;
+std::optional<bridge::LaneTarget> cableDepthLaneForEdit(::Song& song, const project::ParamAddress& owner,
+                                                        PatchSource source, deluge::synth::CableTarget target) {
+	const std::optional<bridge::SoundCables> sound = bridge::sound_cables_at(song, owner);
+	if (!sound) {
+		return std::nullopt;
+	}
+	if (std::optional<CableEdit> added = cables::ensure(song, owner, source, target)) {
+		recordCableEdit(owner, std::move(*added));
+		// The depth exists at once: the set takes the cable from the list now, the compile waits for the publish
+		(void)sound->set->rebuildFromList();
+	}
+	const project::ParamAddress depth{owner.owner, project::ParamSpace::ENGINE, bridge::cable_depth(source, target),
+	                                  owner.clip_id};
+	return bridge::lane_at(song, depth);
 }
 
 void settleCableDepth(const bridge::LaneTarget& lane) {
-	Sound* const* sound = std::get_if<Sound*>(&lane.owner);
-	if (sound == nullptr || lane.auto_param == nullptr || lane.collection == nullptr
+	if (std::get_if<Sound*>(&lane.owner) == nullptr || lane.auto_param == nullptr || lane.collection == nullptr
 	    || !bridge::isCableCollection(lane.collection)) {
+		return;
+	}
+	const std::optional<project::ParamAddress> owner = ownerAddressFor(lane);
+	if (!owner || lane.song == nullptr) {
 		return;
 	}
 	PatchSource source;
 	deluge::synth::CableTarget target;
 	PatchCableSet::dissectParamId(lane.param_id, &target, &source);
-	const auto& cables = *static_cast<PatchCableSet*>(lane.collection);
-	const std::optional<size_t> index = cables.records().find(source, target);
+	const std::optional<size_t> index = cables::index_in(cables::list_at(*lane.song, *owner), source, target);
 	if (!index) {
 		return;
 	}
+	const bool holdsSomething = players::containsSomething(*lane.collection, lane.param_id, 0);
 	const bool clipActive = lane.timeline == nullptr || static_cast<Clip*>(lane.timeline)->isActiveOnOutput();
-	ModMatrixHost matrix{**sound, *lane.engine_manager};
-	if (std::optional<CableEdit> removed = matrix.settleDepth(*index, clipActive)) {
-		recordCableEdit(lane, std::move(*removed));
+	if (std::optional<CableEdit> removed = cables::settle(*lane.song, *owner, *index, holdsSomething, clipActive)) {
+		recordCableEdit(*owner, std::move(*removed));
 	}
 }
 
-EditCable EditCable::add(ModelStackWithThreeMainThings* modelStack, deluge::synth::CableRecord cable) {
-	return {modelStack, deluge::instruments::classic::CableDelta::Op::Add, cable, 0};
+EditCable EditCable::add(project::ParamAddress owner, deluge::synth::CableRecord cable) {
+	return {owner, deluge::instruments::classic::CableDelta::Op::Add, cable, 0};
 }
 
-EditCable EditCable::remove(ModelStackWithThreeMainThings* modelStack, size_t index) {
-	return {modelStack, deluge::instruments::classic::CableDelta::Op::Remove, {}, index};
+EditCable EditCable::remove(project::ParamAddress owner, size_t index) {
+	return {owner, deluge::instruments::classic::CableDelta::Op::Remove, {}, index};
 }
 
-EditCable EditCable::setPolarity(ModelStackWithThreeMainThings* modelStack, size_t index,
-                                 deluge::synth::CablePolarity polarity) {
-	return {modelStack, deluge::instruments::classic::CableDelta::Op::SetPolarity, {.polarity = polarity}, index};
+EditCable EditCable::setPolarity(project::ParamAddress owner, size_t index, deluge::synth::CablePolarity polarity) {
+	return {owner, deluge::instruments::classic::CableDelta::Op::SetPolarity, {.polarity = polarity}, index};
 }
 
-EditCable EditCable::reroute(ModelStackWithThreeMainThings* modelStack, size_t index,
-                             deluge::synth::CableTarget target) {
-	return {modelStack, deluge::instruments::classic::CableDelta::Op::Reroute, {.target = target}, index};
+EditCable EditCable::reroute(project::ParamAddress owner, size_t index, deluge::synth::CableTarget target) {
+	return {owner, deluge::instruments::classic::CableDelta::Op::Reroute, {.target = target}, index};
 }
 
-Error EditCable::apply(Context& /*ctx*/) {
-	ModMatrixHost matrix{deluge::model::sound_of(modelStack_->owner), *modelStack_->paramManager};
+Error EditCable::apply(Context& ctx) {
+	if (!bridge::sound_lane_exact(ctx.song, owner_)) {
+		return Error::UNSPECIFIED; // only a sound has cables
+	}
 	std::optional<CableEdit> edit;
 	switch (op_) {
 	case deluge::instruments::classic::CableDelta::Op::Add:
-		edit = matrix.addCable(cable_);
+		edit = cables::add(ctx.song, owner_, cable_);
 		break;
 	case deluge::instruments::classic::CableDelta::Op::Remove:
-		edit = matrix.removeCable(index_);
+		edit = cables::remove(ctx.song, owner_, index_);
 		break;
 	case deluge::instruments::classic::CableDelta::Op::SetPolarity:
-		edit = matrix.setPolarity(index_, cable_.polarity);
+		edit = cables::set_polarity(ctx.song, owner_, index_, cable_.polarity);
 		break;
 	case deluge::instruments::classic::CableDelta::Op::Reroute:
-		edit = matrix.reroute(index_, cable_.target);
+		edit = cables::reroute(ctx.song, owner_, index_, cable_.target);
 		break;
 	}
 	if (!edit) {
 		return Error::UNSPECIFIED;
 	}
-	recordCableEdit(modelStack_, std::move(*edit));
+	recordCableEdit(owner_, std::move(*edit));
 	return Error::NONE;
 }
 
