@@ -445,6 +445,8 @@ def _start(
         while time.time() < deadline and not res.flashed and gdb.poll() is None:
             time.sleep(0.25)
         if not res.flashed:
+            # A gdb error aborts the script before its `detach`, and a kill here skips it too: the core may be
+            # left halted, which load_error's message says for any transcript that stops short.
             if gdb.poll() is None:
                 gdb.kill()
             drain.join(2)
