@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "deluge-audio-format"
 version = "0.2.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=8970322993a5820da96946923c86e0e655363d1e#8970322993a5820da96946923c86e0e655363d1e"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=45dcc93718637868b53c3f68e90310c87964129c#45dcc93718637868b53c3f68e90310c87964129c"
 
 [[package]]
 name = "deluge-upgrade"
