@@ -215,7 +215,8 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 	it("refuses a drum for a row that is gone", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
-		const project::NoteRowAddress gone{.clip = project::ClipId{current_clip().clip_id}, .row = project::NoteRowId{99}};
+		const project::NoteRowAddress gone{.clip = project::ClipId{current_clip().clip_id},
+		                                   .row = project::NoteRowId{99}};
 
 		expect(deluge::gui::shell_host::clip_edits().create_drum(gone, project::DrumType::MIDI)).to_be_false();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
@@ -420,7 +421,8 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		run.begin();
 		const Routed routed{fake};
 
-		run.feed({Step::press(ButtonId::Shift, true), Step::press(ButtonId::Kit, true), Step::press(ButtonId::Save, true)});
+		run.feed({Step::press(ButtonId::Shift, true), Step::press(ButtonId::Kit, true),
+		          Step::press(ButtonId::Save, true)});
 
 		expect(fake.calls).to_equal(
 		    std::vector<std::string>{std::format("delete_unused_kit_rows {}", current_clip().clip_id)});

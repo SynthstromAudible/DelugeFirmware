@@ -57,7 +57,8 @@ describe accidental_rows_w("ui::widgets::grid::accidental_row", $ {
 		accidental_row(r.frame, 3, d);
 		expect(r.grid.at(2, 3)).to_equal(own_pad);
 		expect(r.grid.at(2, 3)).not_().to_equal(accidental_colour(row.colour));
-		expect(r.grid.at(6, 3)).to_equal(accidental_colour(row.colour).adjustFractional((65 + 127 + 63) << 8, 255 << 8));
+		expect(r.grid.at(6, 3))
+		    .to_equal(accidental_colour(row.colour).adjustFractional((65 + 127 + 63) << 8, 255 << 8));
 		expect(r.grid.at(7, 3)).to_equal(accidental_colour(row.colour).forTail());
 		expect_golden(self, "ui/widgets/grid/accidental_row.state", r.state());
 	});

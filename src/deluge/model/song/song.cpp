@@ -2668,13 +2668,13 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 
 namespace {
 
-/// @brief @p gap samples scaled by the samples-per-tick ratio @p newTimeBig / @p oldTimeBig (both 32.32).
+/// @brief @p gap samples scaled by the samples-per-tick ratio @p new_time_big / @p old_time_big (both 32.32).
 ///
-/// The product goes through a float: @p newTimeBig can be huge, and below about 2 BPM the product overflows even a
+/// The product goes through a float: @p new_time_big can be huge, and below about 2 BPM the product overflows even a
 /// `uint64_t`. A product of 2^32 or more saturates to `UINT32_MAX`, as the device's float-to-unsigned conversion does;
 /// every product below it converts exactly as an unchecked conversion would.
-uint32_t scale_timer_tick_gap(uint32_t gap, uint64_t newTimeBig, uint64_t oldTimeBig) {
-	const float scaled = (float)gap * newTimeBig / oldTimeBig;
+uint32_t scale_timer_tick_gap(uint32_t gap, uint64_t new_time_big, uint64_t old_time_big) {
+	const float scaled = (float)gap * new_time_big / old_time_big;
 	constexpr float kTwoTo32 = 4294967296.0f;
 	return scaled < kTwoTo32 ? static_cast<uint32_t>(scaled) : UINT32_MAX;
 }

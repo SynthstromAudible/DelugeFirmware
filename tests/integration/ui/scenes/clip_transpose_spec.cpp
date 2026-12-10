@@ -189,7 +189,8 @@ describe clip_transpose_group("scenes::bind ClipEdits::transpose_screen, the hos
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
 		// The highest row a synth plays: one whose step up sounds above 127 through its lowest oscillator transpose
-		const int32_t top = 127 - static_cast<SoundInstrument*>(getCurrentInstrumentClip()->output)->getMinOscTranspose();
+		auto* const sound = static_cast<SoundInstrument*>(getCurrentInstrumentClip()->output);
+		const int32_t top = 127 - sound->getMinOscTranspose();
 		add_note_at(top, 0);
 		const std::string before = ne::model_digest();
 
