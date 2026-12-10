@@ -19,10 +19,15 @@
 
 #include "definitions_cxx.hpp"
 #include "midi/message.h"
+#include "midi/protocol/expression_input.h"
+#include "midi/protocol/held_notes.h"
+#include "midi/protocol/rpn.h"
+
 #include "midi/sysex_reassembler.h"
 #include "model/model_stack.h"
 #include "util/c_string.h"
 #include <array>
+#include <optional>
 
 // These numbers are what get stored just in the internal Deluge flash memory to represent things.
 #define VENDOR_ID_NONE 0
@@ -43,45 +48,64 @@ class Deserializer;
 
 class MIDIPort {
 public:
-	MIDIPort() {
-		mpeLowerZoneLastMemberChannel = 0;
-		mpeUpperZoneLastMemberChannel = 15;
-	}
-	int32_t channelToZone(int32_t inputChannel);
 	void writeToFile(Serializer& writer, char const* tagName);
 	bool worthWritingToFile();
 	void readFromFile(Deserializer& reader, MIDICable* deviceToSendMCMsOn);
-	void moveUpperZoneOutOfWayOfLowerZone();
-	void moveLowerZoneOutOfWayOfUpperZone();
-	bool isMasterChannel(int32_t inputChannel);
-	inline bool isChannelPartOfAnMPEZone(int32_t channel) {
-		return (channel >= 1 && channel <= 14
-		        && (mpeLowerZoneLastMemberChannel >= channel || mpeUpperZoneLastMemberChannel <= channel));
-	}
 
-	uint8_t mpeLowerZoneLastMemberChannel; // 0 means off
-	uint8_t mpeUpperZoneLastMemberChannel; // 15 means off
+	/// The port's MPE zones (both directions) and, on the input port, its pitch bend ranges, with their rules
+	/// (`src/midi/protocol`).
+	deluge::midi::ExpressionInput expression;
+
+	[[nodiscard]] const deluge::midi::MpeZones& zones() const { return expression.zones(); }
+	[[nodiscard]] uint8_t lowerZoneLastMemberChannel() const { return zones().lower_last_member(); } // 0 means off
+	[[nodiscard]] uint8_t upperZoneLastMemberChannel() const { return zones().upper_last_member(); } // 15 means off
+	/// Both zones as given, neither moved out of the other's way (the menu's settings, a test's fixture).
+	void setZoneLastMemberChannels(uint8_t lower, uint8_t upper) {
+		(void)expression.set_zones(deluge::midi::MpeZones::with_last_members(lower, upper));
+	}
 };
+
+/// `channel`'s MPE zone as the app numbers it (`MIDI_CHANNEL_MPE_LOWER_ZONE`/`UPPER_ZONE`), or the channel itself.
+[[nodiscard]] inline int32_t channelOrZone(const deluge::midi::MpeZones& zones, int32_t channel) {
+	const auto zone = zones.zone_of(static_cast<uint8_t>(channel));
+	if (!zone) {
+		return channel;
+	}
+	return *zone == deluge::midi::Zone::Lower ? MIDI_CHANNEL_MPE_LOWER_ZONE : MIDI_CHANNEL_MPE_UPPER_ZONE;
+}
+
+/// The zone a learned `channelOrZone` names: only `MIDI_CHANNEL_MPE_LOWER_ZONE`/`UPPER_ZONE` do; a channel, a CC
+/// (`channel + IS_A_CC`) or a program change names none.
+[[nodiscard]] inline std::optional<deluge::midi::Zone> mpeZoneOf(int32_t channelOrZone) {
+	switch (channelOrZone) {
+	case MIDI_CHANNEL_MPE_LOWER_ZONE:
+		return deluge::midi::Zone::Lower;
+	case MIDI_CHANNEL_MPE_UPPER_ZONE:
+		return deluge::midi::Zone::Upper;
+	default:
+		return std::nullopt;
+	}
+}
+/// The app's zone index (`MPE_ZONE_LOWER_NUMBERED_FROM_0`/`UPPER_`) for a protocol zone.
+[[nodiscard]] inline int32_t mpeZoneIndexOf(deluge::midi::Zone zone) {
+	return zone == deluge::midi::Zone::Lower ? MPE_ZONE_LOWER_NUMBERED_FROM_0 : MPE_ZONE_UPPER_NUMBERED_FROM_0;
+}
+/// The protocol bend range kind for the app's `BEND_RANGE_MAIN`/`BEND_RANGE_FINGER_LEVEL`, and back.
+[[nodiscard]] inline deluge::midi::BendRangeKind bendRangeKindOf(int32_t whichBendRange) {
+	return whichBendRange == BEND_RANGE_MAIN ? deluge::midi::BendRangeKind::Main : deluge::midi::BendRangeKind::Member;
+}
+[[nodiscard]] inline int32_t whichBendRangeOf(deluge::midi::BendRangeKind kind) {
+	return kind == deluge::midi::BendRangeKind::Main ? BEND_RANGE_MAIN : BEND_RANGE_FINGER_LEVEL;
+}
 
 class MIDIInputChannel {
 public:
-	MIDIInputChannel() {
-		bendRange = 0; // Means not set; don't copy value. Also, note this is the "main" bend range; there isn't one for
-		               // finger-level because this is a non-MPE single MIDI channel.
-		rpnLSB = 127;  // Means no param specified
-		rpnMSB = 127;
-	}
-
 	/* These are stored as full-range 16-bit values (scaled up from 7 or 14-bit MIDI depending on which), and you'll
 	 * want to scale this up again to 32-bit to use them. X and Y may be both positive and negative, and Z may only be
 	 * positive (so has been scaled up less from incoming bits). These default to 0. These are just for
 	 * MelodicInstruments. For Drums, the values get stored in the Drum itself.
 	 */
 	std::array<int16_t, kNumExpressionDimensions> defaultInputMPEValues{0};
-
-	uint8_t rpnLSB;
-	uint8_t rpnMSB;
-	uint8_t bendRange;
 };
 
 /*
@@ -102,7 +126,22 @@ public:
 	/// @brief This cable as a hosted USB device, or null for any other kind (the firmware has no RTTI).
 	[[nodiscard]] virtual class MIDICableUSBHosted* asHosted() { return nullptr; }
 
-	void dataEntryMessageReceived(ModelStack* modelStack, int32_t channel, int32_t msb);
+	/// The input port's zones and bend ranges.
+	[[nodiscard]] deluge::midi::ExpressionInput& expressionInput() {
+		return ports[MIDI_DIRECTION_INPUT_TO_DELUGE].expression;
+	}
+	[[nodiscard]] const deluge::midi::ExpressionInput& expressionInput() const {
+		return ports[MIDI_DIRECTION_INPUT_TO_DELUGE].expression;
+	}
+	/// An input zone's bend range, `whichBendRange` as `BEND_RANGE_...`.
+	[[nodiscard]] uint8_t zoneBendRange(deluge::midi::Zone zone, int32_t whichBendRange) const {
+		return expressionInput().zone_bend_range(zone, bendRangeKindOf(whichBendRange));
+	}
+	/// An input channel's own (main) bend range, 0 while none has been received. There is none for finger level:
+	/// a channel outside any zone is not MPE.
+	[[nodiscard]] uint8_t channelBendRange(int32_t channel) const {
+		return expressionInput().channel_bend_range(static_cast<uint8_t>(channel));
+	}
 
 	/// Used to decide if the given message should be output on a channel
 	[[nodiscard]] virtual bool wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_t filter) const;
@@ -150,7 +189,11 @@ public:
 	// Originally done to ease integration to the midi device setting menu
 	MIDIPort ports[2];
 
-	uint8_t mpeZoneBendRanges[2][2]{}; // 0 means none set. It's [zone][whichBendRange].
+	/// Each input channel's registered-parameter selection (CC 101/100) and data entry.
+	deluge::midi::RpnTracker rpn;
+	/// The notes received on this cable and not yet released: an MPE zone change releases those on the channels it
+	/// moves.
+	deluge::midi::HeldNotes held;
 
 	MIDIInputChannel inputChannels[16];
 

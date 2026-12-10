@@ -91,6 +91,8 @@ void readDeviceReferenceFromFlash(GlobalMIDICommand whichCommand, uint8_t const*
 void writeDeviceReferenceToFlash(GlobalMIDICommand whichCommand, uint8_t* memory);
 void readMidiFollowDeviceReferenceFromFlash(MIDIFollowChannelType whichType, uint8_t const* memory);
 void recountSmallestMPEZones();
+/// Every cable forgets the notes it holds: they were for the song that is going.
+void forgetHeldNotes();
 
 /// @brief Follow the USB peripheral's configured state: a host configuring the Deluge connects the upstream cables
 ///        (`configuredAsPeripheral`), and its going away disconnects them (`detachedAsPeripheral`). Only a change acts.

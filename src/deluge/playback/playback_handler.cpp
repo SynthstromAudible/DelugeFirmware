@@ -41,6 +41,7 @@
 #include "io/midi/learned_dispatch.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
+#include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_transpose.h"
@@ -1607,6 +1608,7 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	Song* const outgoing = currentSong;
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
 	currentSong = preLoadedSong;
+	MIDIDeviceManager::forgetHeldNotes(); // the notes the cables hold were the outgoing song's
 	// The index and the takeover states are the current song's. A swap may run on the song's tick, so the app loop
 	// acts on it.
 	deluge::markSongChanged();
@@ -3148,7 +3150,7 @@ void PlaybackHandler::noteMessageReceived(MIDICable& cable, bool on, int32_t cha
 	// The current UI may take a note-on for MIDI learn. Note-offs always pass through, so a note held when learn
 	// began cannot stick.
 	if (on) {
-		int32_t channelOrZone = cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].channelToZone(channel);
+		int32_t channelOrZone = ::channelOrZone(cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].zones(), channel);
 		if (getCurrentUI()->noteOnReceivedForMidiLearn(cable, channelOrZone, note, velocity)) {
 			return;
 		}
@@ -3269,7 +3271,7 @@ bool dealingWithReceivedMIDIPitchBendRightNow = false;
 void PlaybackHandler::pitchBendReceived(MIDICable& cable, uint8_t channel, uint8_t data1, uint8_t data2,
                                         bool* doingMidiThru) {
 
-	bool isMPE = cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isChannelPartOfAnMPEZone(channel);
+	bool isMPE = cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].zones().is_member(static_cast<uint8_t>(channel));
 
 	if (isMPE) {
 		cable.inputChannels[channel].defaultInputMPEValues[0] = (((uint32_t)data1 | ((uint32_t)data2 << 7)) - 8192)
@@ -3311,13 +3313,13 @@ void PlaybackHandler::pitchBendReceived(MIDICable& cable, uint8_t channel, uint8
 void PlaybackHandler::midiCCReceived(MIDICable& cable, uint8_t channel, uint8_t ccNumber, uint8_t value,
                                      bool* doingMidiThru) {
 	// true only if it's an MPE member channel, and therefore only used for per note expression
-	bool isMPE = cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isChannelPartOfAnMPEZone(channel);
+	bool isMPE = cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].zones().is_member(static_cast<uint8_t>(channel));
 
 	if (isMPE) {
 		cable.inputChannels[channel].defaultInputMPEValues[1] = (value - 64) << 9;
 	}
 	else {
-		int32_t channelOrZone = cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].channelToZone(channel);
+		int32_t channelOrZone = ::channelOrZone(cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].zones(), channel);
 		// The current UI may take it for MIDI learn; a learned CC must not also trigger what it was learned to
 		if (getCurrentUI()->ccReceivedForMidiLearn(cable, channelOrZone, ccNumber, value)) {
 			return;
@@ -3360,7 +3362,8 @@ void PlaybackHandler::midiCCReceived(MIDICable& cable, uint8_t channel, uint8_t 
 void PlaybackHandler::aftertouchReceived(MIDICable& cable, int32_t channel, int32_t value, int32_t noteCode,
                                          bool* doingMidiThru) {
 
-	bool isMPE = (noteCode == -1 && cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isChannelPartOfAnMPEZone(channel));
+	bool isMPE = (noteCode == -1
+	              && cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].zones().is_member(static_cast<uint8_t>(channel)));
 
 	if (isMPE) {
 		cable.inputChannels[channel].defaultInputMPEValues[2] = value << 8;

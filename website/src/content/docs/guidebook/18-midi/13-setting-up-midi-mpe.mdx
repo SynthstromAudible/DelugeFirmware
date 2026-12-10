@@ -23,7 +23,7 @@ import StepFocus from "../../../../components/guidebook/StepFocus.astro"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
-The MPE MIDI devices can be connected to Deluge with the USB or MIDI DIN connections for inputs or outputs. Any MPE MIDI Controller would need to be ‘learnt’ by Deluge. Some MPE devices send MCM messages to ensure configuration is aligned between the controller and destination. This can be set manually also in Deluge.
+The MPE MIDI devices can be connected to Deluge with the USB or MIDI DIN connections for inputs or outputs. Any MPE MIDI Controller would need to be ‘learnt’ by Deluge. Some MPE devices send MCM messages to ensure configuration is aligned between the controller and destination: Deluge takes the zone from such a message, switching the zone on if it was off, and releases any notes held on the channels that change zone. This can be set manually also in Deluge.
 
 <StepFocus />
 

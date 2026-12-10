@@ -559,8 +559,9 @@ void install(const Fixture& f, MappingTable table) {
 
 /// Random MPE zones on @p port: each zone off half the time.
 void randomZones(std::mt19937& rng, MIDIPort& port) {
-	port.mpeLowerZoneLastMemberChannel = rng() % 2 ? 0 : 1 + rng() % 14;
-	port.mpeUpperZoneLastMemberChannel = rng() % 2 ? 15 : 1 + rng() % 14;
+	const auto lower_last = static_cast<uint8_t>(rng() % 2 ? 0 : 1 + rng() % 14);
+	const auto upper_last = static_cast<uint8_t>(rng() % 2 ? 15 : 1 + rng() % 14);
+	port.setZoneLastMemberChannels(lower_last, upper_last);
 }
 
 // ---- The legs: the index follows the song and the devices ----
@@ -1954,12 +1955,13 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 			const int32_t number = rng() % 8 == 0 ? 128 : static_cast<int32_t>(rng() % 4);
 			MIDIPort& port = cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE];
 			// A note offers its channel, a CC its channel or zone as a CC, a program change its channel as one.
-			const std::array<int32_t, 3> encoded{channel, port.channelToZone(channel) + IS_A_CC, channel + IS_A_PC};
+			const std::array<int32_t, 3> encoded{channel, ::channelOrZone(port.zones(), channel) + IS_A_CC,
+			                                     channel + IS_A_PC};
 			const int32_t commandChannel = encoded[rng() % encoded.size()];
 			char message[96];
 			snprintf(message, sizeof message, "table=%d cable=%s diff=%d zones=%u/%u ch=%d cmdch=%d n=%d", t,
 			         &cable == cables[0] ? "din" : "usb1", MIDIDeviceManager::differentiatingInputsByDevice,
-			         port.mpeLowerZoneLastMemberChannel, port.mpeUpperZoneLastMemberChannel, channel, commandChannel,
+			         port.lowerZoneLastMemberChannel(), port.upperZoneLastMemberChannel(), channel, commandChannel,
 			         number);
 			cases++;
 
@@ -1991,7 +1993,7 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 				if (fromIndex != expected) {
 					report("lanes", message, fromIndex, expected);
 				}
-				tally(expected, port.channelToZone(channel) != channel);
+				tally(expected, ::channelOrZone(port.zones(), channel) != channel);
 			}
 		}
 	}

@@ -134,9 +134,9 @@ struct Current {
 /// @brief An MPE lower zone on the cable's input for one example: channels 1..@p last are member channels.
 struct MpeZone {
 	MIDIPort& port = cable().ports[MIDI_DIRECTION_INPUT_TO_DELUGE];
-	uint8_t saved = port.mpeLowerZoneLastMemberChannel;
-	explicit MpeZone(uint8_t last) { port.mpeLowerZoneLastMemberChannel = last; }
-	~MpeZone() { port.mpeLowerZoneLastMemberChannel = saved; }
+	uint8_t saved = port.lowerZoneLastMemberChannel();
+	explicit MpeZone(uint8_t last) { port.setZoneLastMemberChannels(last, port.upperZoneLastMemberChannel()); }
+	~MpeZone() { port.setZoneLastMemberChannels(saved, port.upperZoneLastMemberChannel()); }
 };
 
 } // namespace

@@ -940,10 +940,7 @@ void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, in
 		                                   ? MIDIDeviceManager::lowestLastMemberChannelOfLowerZoneOnConnectedOutput
 		                                   : 14;
 
-		uint8_t numNotesPreviouslyActiveOnMemberChannel[16];
-		memset(numNotesPreviouslyActiveOnMemberChannel, 0, sizeof(numNotesPreviouslyActiveOnMemberChannel));
-
-		int32_t outputMemberChannelWithNoteSharingInputMemberChannel = 16; // 16 means "none", I think
+		deluge::midi::ChannelUsage usage;
 
 		if (!arpIsOn) {
 			// Count up notes per member channel. This traversal will *not* find the new note that we're switching on,
@@ -957,47 +954,26 @@ void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, in
 					}
 					if (thisArpNote->outputMemberChannel[i] >= lowestMemberChannel
 					    && thisArpNote->outputMemberChannel[i] <= highestMemberChannel) {
-						numNotesPreviouslyActiveOnMemberChannel[thisArpNote->outputMemberChannel[i]]++;
+						usage.notes_active[thisArpNote->outputMemberChannel[i]]++;
 
 						// If this note is coming in live from the same member channel as the one we wish to switch on
 						// now, that's a good clue that we should group them together at the output. (Final decision to
 						// be made further below.)
 						if (thisArpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::CHANNEL)]
 						    == arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::CHANNEL)]) {
-							outputMemberChannelWithNoteSharingInputMemberChannel = thisArpNote->outputMemberChannel[i];
+							usage.shared_input_channel = thisArpNote->outputMemberChannel[i];
 						}
 					}
 				}
 			}
 		}
 
-		// See which member channel fits criteria best. The MPE spec has guidelines about what criteria to use.
-		uint32_t bestGoodnessFound = 0;
-		bool foundOneWithRightNoteCode = false;
-
-		for (int32_t c = lowestMemberChannel; c <= highestMemberChannel; c++) {
-
-			// If it has the right noteCode, that trumps everything.
-			if (mpeOutputMemberChannels[c].lastNoteCode == noteCodePostArp) {
-				outputMemberChannel = c;
-				break;
-			}
-
-			uint16_t timeSinceNoteOff = lastNoteOffOrder - mpeOutputMemberChannels[c].noteOffOrder;
-			uint32_t goodness = ((256 - numNotesPreviouslyActiveOnMemberChannel[c]) << 16) | timeSinceNoteOff;
-
-			if (goodness > bestGoodnessFound) {
-				outputMemberChannel = c;
-				bestGoodnessFound = goodness;
-			}
-		}
-
-		// If we weren't able to get an output member channel all to ourselves, a better option (if it exists) would be
-		// to group with note(s) which shared an input member channel
-		if (numNotesPreviouslyActiveOnMemberChannel[outputMemberChannel]
-		    && outputMemberChannelWithNoteSharingInputMemberChannel < 16) {
-			outputMemberChannel = outputMemberChannelWithNoteSharingInputMemberChannel;
-		}
+		// See which member channel fits criteria best, by the MPE spec's guidelines (`src/midi/protocol`): the
+		// channel that last played this note, else the emptiest and longest since its note-off; and if it isn't
+		// ours alone, group with note(s) which shared an input member channel.
+		outputMemberChannel = memberChannelAllocator.pick(
+		    static_cast<uint8_t>(lowestMemberChannel), static_cast<uint8_t>(highestMemberChannel),
+		    static_cast<int16_t>(noteCodePostArp), usage, static_cast<uint16_t>(lastNoteOffOrder));
 
 		// TODO: It'd be good to be able to group them according to them having similar MPE data, which could happen if
 		// they were originally recorded via the same input member channel. This would actually be really easy to do
@@ -1010,7 +986,7 @@ void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, in
 		int16_t const* mpeValuesToUse = arpNote->mpeValues;
 
 		// If other notes are already being output on this member channel, we'll need to average MPE values and stuff
-		if (numNotesPreviouslyActiveOnMemberChannel[outputMemberChannel]) {
+		if (usage.notes_active[outputMemberChannel]) {
 			int32_t numNotesFound = 0;
 			int32_t mpeValuesSum[kNumExpressionDimensions]; // We'll be summing 16-bit values into this 32-bit
 			                                                // container, so no overflowing
@@ -1111,8 +1087,9 @@ void MIDIInstrument::noteOffPostArp(int32_t noteCodePostArp, int32_t oldOutputMe
 			return;
 		}
 
-		mpeOutputMemberChannels[oldOutputMemberChannel].lastNoteCode = noteCodePostArp;
-		mpeOutputMemberChannels[oldOutputMemberChannel].noteOffOrder = lastNoteOffOrder++;
+		memberChannelAllocator.note_off(static_cast<uint8_t>(oldOutputMemberChannel),
+		                                static_cast<int16_t>(noteCodePostArp),
+		                                static_cast<uint16_t>(lastNoteOffOrder++));
 
 		midiEngine.sendNote(this, false, noteCodePostArp, velocity, oldOutputMemberChannel, channel);
 

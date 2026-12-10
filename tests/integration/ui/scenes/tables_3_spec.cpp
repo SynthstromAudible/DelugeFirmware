@@ -1816,7 +1816,7 @@ describe tables_3_midi_commands("scenes::menu settings and other roots tables: t
 
 	it("stores an MPE zone the way legacy does, and renders it as a zone rather than a channel", _ {
 		// This arm is live, not defensive: the MIDI routing resolves the incoming channel through
-		// `MIDIPort::channelToZone` *before* dispatching to the learn, so a note-on learn from an MPE-configured input
+		// `channelOrZone` *before* dispatching to the learn, so a note-on learn from an MPE-configured input
 		// port really does arrive as `MIDI_CHANNEL_MPE_LOWER_ZONE`/`UPPER_ZONE` and really does take the item's zone
 		// branch. (The CC path is unaffected -- it is handed the raw channel.)
 		const TablesRoot& settings = roots().back();

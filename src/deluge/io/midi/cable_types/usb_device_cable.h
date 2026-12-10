@@ -24,8 +24,7 @@ public:
 	MIDICableUSBUpstream(uint8_t portNum, bool mpe, bool clock_in) : MIDICableUSB(portNum) {
 		if (mpe) {
 			for (auto& port : ports) {
-				port.mpeLowerZoneLastMemberChannel = 7;
-				port.mpeUpperZoneLastMemberChannel = 8;
+				port.setZoneLastMemberChannels(7, 8);
 			}
 		}
 		receiveClock = clock_in;

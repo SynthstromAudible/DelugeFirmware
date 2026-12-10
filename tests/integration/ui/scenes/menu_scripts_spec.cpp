@@ -450,14 +450,13 @@ struct SavedCables {
 
 	static One of(const MIDICable& c) {
 		return One{c.connectionFlags,
-		           {c.ports[0].mpeLowerZoneLastMemberChannel, c.ports[1].mpeLowerZoneLastMemberChannel},
-		           {c.ports[0].mpeUpperZoneLastMemberChannel, c.ports[1].mpeUpperZoneLastMemberChannel}};
+		           {c.ports[0].lowerZoneLastMemberChannel(), c.ports[1].lowerZoneLastMemberChannel()},
+		           {c.ports[0].upperZoneLastMemberChannel(), c.ports[1].upperZoneLastMemberChannel()}};
 	}
 	static void put(MIDICable& c, const One& s) {
 		c.connectionFlags = s.flags;
 		for (int32_t p = 0; p < 2; p++) {
-			c.ports[p].mpeLowerZoneLastMemberChannel = s.lower[p];
-			c.ports[p].mpeUpperZoneLastMemberChannel = s.upper[p];
+			c.ports[p].setZoneLastMemberChannels(s.lower[p], s.upper[p]);
 		}
 	}
 	static SavedCables capture() {
@@ -1203,8 +1202,8 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		MIDIDeviceManager::upstreamUSBMIDICable2.connectionFlags = 0;
 		for (MIDICable* c : {&din, &usb}) {
 			for (int32_t p = 0; p < 2; p++) {
-				c->ports[p].mpeLowerZoneLastMemberChannel = 0;
-				c->ports[p].mpeUpperZoneLastMemberChannel = 15; // 15 means "off" (`MIDIPort::mpeUpperZoneLastMemberChannel` in `io/midi/midi_device.h`)
+				// 0 and 15 mean "off" (`MIDIPort::lower/upperZoneLastMemberChannel()` in `io/midi/midi_device.h`)
+				c->ports[p].setZoneLastMemberChannels(0, 15);
 			}
 		}
 		menu_scene().open(nodes::midi_devices, ctx);
@@ -1226,15 +1225,15 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// since `show_int` claims no gold input. The script's two turns are `encoder Select +2`, landing the count at
 		// `0 -> 4`. `commit` writes `15 - 4` into the UPPER zone's field (`ZoneNumMemberChannels::writeCurrentValue` in
 		// `origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`).
-		expect(static_cast<int>(usb.ports[1].mpeUpperZoneLastMemberChannel)).to_equal(11);
+		expect(static_cast<int>(usb.ports[1].upperZoneLastMemberChannel())).to_equal(11);
 		// And to that one field only. Every other one of the eight is still at its fixture value, so
 		// a hook that reached for the wrong port, the wrong zone or the wrong cable fails here rather
 		// than round-tripping through itself.
-		expect(static_cast<int>(usb.ports[0].mpeUpperZoneLastMemberChannel)).to_equal(15);
-		expect(static_cast<int>(usb.ports[0].mpeLowerZoneLastMemberChannel)).to_equal(0);
-		expect(static_cast<int>(usb.ports[1].mpeLowerZoneLastMemberChannel)).to_equal(0);
-		expect(static_cast<int>(din.ports[0].mpeUpperZoneLastMemberChannel)).to_equal(15);
-		expect(static_cast<int>(din.ports[1].mpeUpperZoneLastMemberChannel)).to_equal(15);
+		expect(static_cast<int>(usb.ports[0].upperZoneLastMemberChannel())).to_equal(15);
+		expect(static_cast<int>(usb.ports[0].lowerZoneLastMemberChannel())).to_equal(0);
+		expect(static_cast<int>(usb.ports[1].lowerZoneLastMemberChannel())).to_equal(0);
+		expect(static_cast<int>(din.ports[0].upperZoneLastMemberChannel())).to_equal(15);
+		expect(static_cast<int>(din.ports[1].upperZoneLastMemberChannel())).to_equal(15);
 		// The `MenuState` selections the four frames above were drawn from are still the ones the write used:
 		// `mpe_direction` OUT and `mpe_zone` UPPER (`MIDI_DIRECTION_OUTPUT_FROM_DELUGE` and
 		// `MPE_ZONE_UPPER_NUMBERED_FROM_0` in `io/midi/midi_device.h`).

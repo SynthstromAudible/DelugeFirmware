@@ -33,12 +33,6 @@ MIDICable::MIDICable() {
 	is_relative = false;
 	midi_thru = midiEngine.midiThru;
 	defaultVelocityToLevel = 0; // Means none set.
-
-	// These defaults for MPE are prescribed in the MPE standard. Wish we had the same for regular MIDI
-	mpeZoneBendRanges[MPE_ZONE_LOWER_NUMBERED_FROM_0][BEND_RANGE_MAIN] = 2;
-	mpeZoneBendRanges[MPE_ZONE_UPPER_NUMBERED_FROM_0][BEND_RANGE_MAIN] = 2;
-	mpeZoneBendRanges[MPE_ZONE_LOWER_NUMBERED_FROM_0][BEND_RANGE_FINGER_LEVEL] = 48;
-	mpeZoneBendRanges[MPE_ZONE_UPPER_NUMBERED_FROM_0][BEND_RANGE_FINGER_LEVEL] = 48;
 }
 
 void MIDICable::writeReferenceToFile(Serializer& writer, char const* tagName) {
@@ -47,92 +41,9 @@ void MIDICable::writeReferenceToFile(Serializer& writer, char const* tagName) {
 	writer.closeTag();
 }
 
-void MIDICable::dataEntryMessageReceived(ModelStack* modelStack, int32_t channel, int32_t msb) {
-
-	// If it's pitch bend range...
-	if (!inputChannels[channel].rpnMSB && !inputChannels[channel].rpnLSB) {
-
-		int32_t whichBendRange = BEND_RANGE_MAIN; // Default
-
-		int32_t channelOrZone = ports[MIDI_DIRECTION_INPUT_TO_DELUGE].channelToZone(channel);
-		int32_t zone = channelOrZone - MIDI_CHANNEL_MPE_LOWER_ZONE;
-		if (zone >= 0) { // If it *is* MPE-related...
-
-			// If it's on the "main" channel
-			if (ports[MIDI_DIRECTION_INPUT_TO_DELUGE].isMasterChannel(channel)) {
-setMPEBendRange:
-				mpeZoneBendRanges[zone][whichBendRange] = msb;
-			}
-
-			// Or, member channel (in which case it should be applied for all member channels, according to the MPE
-			// spec.
-			else {
-				whichBendRange = BEND_RANGE_FINGER_LEVEL;
-				goto setMPEBendRange;
-			}
-		}
-
-		// Or, if *not* MPE-related
-		else {
-			inputChannels[channel].bendRange = msb;
-		}
-
-		// Inform the Song
-		modelStack->song->midiCableBendRangeUpdatedViaMessage(modelStack, *this, channelOrZone, whichBendRange, msb);
-	}
-
-	// Or if it's an MCM (MPE Configuration Message) to set up an MPE zone...
-	else if (!inputChannels[channel].rpnMSB && inputChannels[channel].rpnLSB == 6) {
-		if (msb < 16) {
-			int32_t zone;
-
-			// Master Channel of Lower zone
-			if (ports[MIDI_DIRECTION_INPUT_TO_DELUGE].mpeLowerZoneLastMemberChannel && channel == 0) {
-				zone = MPE_ZONE_LOWER_NUMBERED_FROM_0;
-				ports[MIDI_DIRECTION_INPUT_TO_DELUGE].mpeLowerZoneLastMemberChannel = msb;
-				ports[MIDI_DIRECTION_INPUT_TO_DELUGE]
-				    .moveUpperZoneOutOfWayOfLowerZone(); // Move other zone out of the way if necessary (MPE spec says
-				                                         // to do this).
-
-resetBendRanges: // Have to reset pitch bend range for zone, according to MPE spec. Unless we just deactivated the MPE
-                 // zone...
-				if (msb) {
-					mpeZoneBendRanges[zone][BEND_RANGE_MAIN] = 2;
-					mpeZoneBendRanges[zone][BEND_RANGE_FINGER_LEVEL] = 48;
-
-					// Inform the Song about the changed bend ranges
-					int32_t channelOrZone = zone + MIDI_CHANNEL_MPE_LOWER_ZONE;
-					for (int32_t r = 0; r < 2; r++) {
-						modelStack->song->midiCableBendRangeUpdatedViaMessage(modelStack, *this, channelOrZone, r,
-						                                                      mpeZoneBendRanges[zone][r]);
-					}
-				}
-
-				MIDIDeviceManager::recountSmallestMPEZones();
-				MIDIDeviceManager::anyChangesToSave = true;
-
-				// TODO: we're supposed to also ensure no notes left on by channels no longer in use...
-
-				deluge::gui::ui::mpeZonesPotentiallyUpdated();
-			}
-
-			// Master Channel of Upper zone
-			else if (ports[MIDI_DIRECTION_INPUT_TO_DELUGE].mpeUpperZoneLastMemberChannel < 15 && channel == 15) {
-				zone = MPE_ZONE_UPPER_NUMBERED_FROM_0;
-				ports[MIDI_DIRECTION_INPUT_TO_DELUGE].mpeUpperZoneLastMemberChannel = 15 - msb;
-				// Move other zone out of the way if necessary (MPE spec says to do this).
-				ports[MIDI_DIRECTION_INPUT_TO_DELUGE].moveLowerZoneOutOfWayOfUpperZone();
-
-				goto resetBendRanges;
-			}
-			// Any other channels "are invalid and should be ignored", according to MPE spec.
-		}
-	}
-}
-
 bool MIDICable::wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_t filter) const {
-	auto lowerLastMember = ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].mpeLowerZoneLastMemberChannel;
-	auto upperLastMember = ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].mpeUpperZoneLastMemberChannel;
+	auto lowerLastMember = ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].lowerZoneLastMemberChannel();
+	auto upperLastMember = ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].upperZoneLastMemberChannel();
 
 	switch (filter) {
 	case MIDI_CHANNEL_MPE_LOWER_ZONE:
@@ -148,28 +59,22 @@ bool MIDICable::wantsToOutputMIDIOnChannel(deluge::midi::Message message, int32_
 }
 
 void MIDICable::sendRPN(int32_t channel, int32_t rpnMSB, int32_t rpnLSB, int32_t valueMSB) {
-
-	// Set the RPN number
-	sendCC(channel, 0x64, rpnLSB);
-	sendCC(channel, 0x65, rpnMSB);
-
-	// Send the value
-	sendCC(channel, 0x06, valueMSB);
-
-	// Signal end of transmission by resetting RPN number to 0x7F (127)
-	sendCC(channel, 0x64, 0x7F);
-	sendCC(channel, 0x65, 0x7F);
+	for (const auto& message :
+	     deluge::midi::rpn_messages(static_cast<uint8_t>(channel), static_cast<uint16_t>((rpnMSB << 7) | rpnLSB),
+	                                static_cast<uint8_t>(valueMSB))) {
+		sendMessage(message);
+	}
 }
 
 void MIDICable::sendAllMCMs() {
 	MIDIPort* port = &ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE];
 
-	if (port->mpeLowerZoneLastMemberChannel != 0) {
-		sendRPN(0, 0, 6, port->mpeLowerZoneLastMemberChannel);
+	if (port->lowerZoneLastMemberChannel() != 0) {
+		sendRPN(0, 0, 6, port->lowerZoneLastMemberChannel());
 	}
 
-	if (port->mpeUpperZoneLastMemberChannel != 15) {
-		sendRPN(15, 0, 6, 15 - port->mpeUpperZoneLastMemberChannel);
+	if (port->upperZoneLastMemberChannel() != 15) {
+		sendRPN(15, 0, 6, 15 - port->upperZoneLastMemberChannel());
 	}
 }
 
@@ -239,58 +144,17 @@ void MIDICable::writeToFile(Serializer& writer, char const* tagName) {
 	writer.writeClosingTag(tagName);
 }
 
-int32_t MIDIPort::channelToZone(int32_t inputChannel) {
-	if (mpeLowerZoneLastMemberChannel && mpeLowerZoneLastMemberChannel >= inputChannel) {
-		return MIDI_CHANNEL_MPE_LOWER_ZONE;
-	}
-	if (mpeUpperZoneLastMemberChannel < 15 && mpeUpperZoneLastMemberChannel <= inputChannel) {
-		return MIDI_CHANNEL_MPE_UPPER_ZONE;
-	}
-	return inputChannel;
-}
-
-bool MIDIPort::isMasterChannel(int32_t inputChannel) {
-	if (mpeLowerZoneLastMemberChannel && inputChannel == 0) {
-		return true;
-	}
-	if (mpeUpperZoneLastMemberChannel < 15 && inputChannel == 15) {
-		return true;
-	}
-	return false;
-}
-
-void MIDIPort::moveUpperZoneOutOfWayOfLowerZone() {
-	if (mpeLowerZoneLastMemberChannel >= 14) {
-		mpeUpperZoneLastMemberChannel = 15;
-	}
-	else if (mpeLowerZoneLastMemberChannel >= 1) {
-		if (mpeUpperZoneLastMemberChannel <= mpeLowerZoneLastMemberChannel) {
-			mpeUpperZoneLastMemberChannel = mpeLowerZoneLastMemberChannel + 1;
-		}
-	}
-}
-
-void MIDIPort::moveLowerZoneOutOfWayOfUpperZone() {
-	if (mpeUpperZoneLastMemberChannel <= 1) {
-		mpeLowerZoneLastMemberChannel = 0;
-	}
-	else if (mpeUpperZoneLastMemberChannel <= 14) {
-		if (mpeLowerZoneLastMemberChannel >= mpeUpperZoneLastMemberChannel) {
-			mpeLowerZoneLastMemberChannel = mpeUpperZoneLastMemberChannel - 1;
-		}
-	}
-}
-
 void MIDIPort::writeToFile(Serializer& writer, char const* tagName) {
 
-	int32_t numUpperMemberChannels = 15 - mpeUpperZoneLastMemberChannel;
+	const uint8_t lowerLastMember = lowerZoneLastMemberChannel();
+	int32_t numUpperMemberChannels = 15 - upperZoneLastMemberChannel();
 
-	if (numUpperMemberChannels || mpeLowerZoneLastMemberChannel) {
+	if (numUpperMemberChannels || lowerLastMember) {
 		writer.writeOpeningTag(tagName);
 
-		if (mpeLowerZoneLastMemberChannel) {
+		if (lowerLastMember) {
 			writer.writeOpeningTagBeginning("mpeLowerZone");
-			writer.writeAttribute("numMemberChannels", mpeLowerZoneLastMemberChannel);
+			writer.writeAttribute("numMemberChannels", lowerLastMember);
 			writer.closeTag();
 		}
 		if (numUpperMemberChannels) {
@@ -313,16 +177,16 @@ void MIDIPort::readFromFile(Deserializer& reader, MIDICable* deviceToSendMCMsOn)
 			while (*(tagName = reader.readNextTagOrAttributeName())) {
 				if (!strcmp(tagName, "numMemberChannels")) {
 
-					if (!mpeLowerZoneLastMemberChannel) { // If value was already set, then leave it - the user or an
-						                                  // MCM might have changed it since the file was last read.
+					if (!lowerZoneLastMemberChannel()) { // If value was already set, then leave it - the user or an
+						                                 // MCM might have changed it since the file was last read.
 						int32_t newMPELowerZoneLastMemberChannel = reader.readTagOrAttributeValueInt();
 						if (newMPELowerZoneLastMemberChannel >= 0 && newMPELowerZoneLastMemberChannel < 16) {
-							mpeLowerZoneLastMemberChannel = newMPELowerZoneLastMemberChannel;
-							moveLowerZoneOutOfWayOfUpperZone(); // Move self out of way of other - just in case user or
-							                                    // MCM has set other and that's the important one they
-							                                    // want now.
+							// Yields: moves itself out of the other zone's way, in case the user or an MCM has set
+							// the other and that's the important one they want now.
+							(void)expression.set_zone_yielding(deluge::midi::Zone::Lower,
+							                                   static_cast<uint8_t>(newMPELowerZoneLastMemberChannel));
 							if (deviceToSendMCMsOn) {
-								deviceToSendMCMsOn->sendRPN(0, 0, 6, mpeLowerZoneLastMemberChannel);
+								deviceToSendMCMsOn->sendRPN(0, 0, 6, lowerZoneLastMemberChannel());
 								sentMPEConfig = true;
 							}
 						}
@@ -339,15 +203,15 @@ void MIDIPort::readFromFile(Deserializer& reader, MIDICable* deviceToSendMCMsOn)
 				if (!strcmp(tagName, "numMemberChannels")) {
 					// If value was already set, then leave it - the user or an MCM might have changed it since the file
 					// was last read.
-					if (mpeUpperZoneLastMemberChannel == 15) {
+					if (upperZoneLastMemberChannel() == 15) {
 						int32_t numUpperMemberChannels = reader.readTagOrAttributeValueInt();
 						if (numUpperMemberChannels >= 0 && numUpperMemberChannels < 16) {
-							mpeUpperZoneLastMemberChannel = 15 - numUpperMemberChannels;
-							moveUpperZoneOutOfWayOfLowerZone(); // Move self out of way of other - just in case user or
-							                                    // MCM has set other and that's the important one they
-							                                    // want now.
+							// Yields: moves itself out of the other zone's way, in case the user or an MCM has set
+							// the other and that's the important one they want now.
+							(void)expression.set_zone_yielding(deluge::midi::Zone::Upper,
+							                                   static_cast<uint8_t>(numUpperMemberChannels));
 							if (deviceToSendMCMsOn) {
-								deviceToSendMCMsOn->sendRPN(15, 0, 6, 15 - mpeUpperZoneLastMemberChannel);
+								deviceToSendMCMsOn->sendRPN(15, 0, 6, 15 - upperZoneLastMemberChannel());
 								sentMPEConfig = true;
 							}
 						}
@@ -363,5 +227,5 @@ void MIDIPort::readFromFile(Deserializer& reader, MIDICable* deviceToSendMCMsOn)
 }
 
 bool MIDIPort::worthWritingToFile() {
-	return (mpeLowerZoneLastMemberChannel || mpeUpperZoneLastMemberChannel != 15);
+	return (lowerZoneLastMemberChannel() || upperZoneLastMemberChannel() != 15);
 }

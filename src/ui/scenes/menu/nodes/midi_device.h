@@ -70,7 +70,7 @@
 ///     (`ZoneSelector::selectButtonPress` in `origin/main:src/deluge/gui/menu_item/mpe/zone_selector.cpp`).
 ///   * **`mpe_zone_num_member_channels`** -- `mpe::ZoneNumMemberChannels zoneNumMemberChannelsMenu`
 ///     (`origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`), an `IntegerWithOff` over
-///     `MIDIPort::mpeLowerZoneLastMemberChannel` / `mpeUpperZoneLastMemberChannel`
+///     `MIDIPort::lowerZoneLastMemberChannel()` / `upperZoneLastMemberChannel()`
 ///     (`ZoneNumMemberChannels::readCurrentValue` and `writeCurrentValue` in
 ///     `origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`) on the port the *other two* selectors
 ///     name.

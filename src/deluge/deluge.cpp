@@ -361,7 +361,8 @@ void setupBlankSong() {
 	(void)deluge::modulation::publishSongLanes(*preLoadedSong);
 	currentSong = preLoadedSong;
 	preLoadedSong = nullptr;
-	deluge::markSongChanged(); // the index and the takeover states are the current song's
+	MIDIDeviceManager::forgetHeldNotes(); // the notes the cables hold were for no song
+	deluge::markSongChanged();            // the index and the takeover states are the current song's
 	deluge::bridge::mark_topology_dirty();
 
 	AudioEngine::getReverbParamsFromSong(currentSong);
