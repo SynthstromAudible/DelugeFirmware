@@ -109,7 +109,8 @@ struct RootHookList {};
 /// provide in `using hooks = RootHookList<...>`, and the root view refuses (`RootHooksType`) a hooks type whose list
 /// names a hook it does not provide (a misspelt name, a wrong signature), that declares a member by a hook's name its
 /// list leaves out (whatever its signature), or that has no list. A misspelt name left off the list is not caught: the
-/// list is the statement of intent.
+/// list is the statement of intent. Nor is an overloaded hook name left off the list (its address is ill-formed, so it
+/// reads as unnamed): a hook is one static function, never an overload set.
 struct RootHooks {};
 
 /// @brief A root view's hooks: none.
