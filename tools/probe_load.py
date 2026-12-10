@@ -28,12 +28,22 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from deluge_trace.coresight import (
-    ICEREG_JTTRCSEL,
-    ICEREG_LOCKACCESS,
-    LAR_KEY,
-    TRCMUX_SEL,
-)
+try:
+    from deluge_trace.coresight import (
+        ICEREG_JTTRCSEL,
+        ICEREG_LOCKACCESS,
+        LAR_KEY,
+        TRCMUX_SEL,
+    )
+except ImportError:
+    # Inside tools/deluge_trace/ the script deluge_trace.py shadows the package of that name; its modules are
+    # top-level there.
+    from coresight import (
+        ICEREG_JTTRCSEL,
+        ICEREG_LOCKACCESS,
+        LAR_KEY,
+        TRCMUX_SEL,
+    )
 
 MAILBOX = 0x2000F000
 MIRROR = 0x40000000
@@ -400,7 +410,7 @@ def preflight_from_reads(lines: Sequence[str]) -> Preflight:
 def diagnose_hold_timeout_from_reads(lines: Sequence[str]) -> str:
     """diagnose_hold_timeout from the reads gdb printed after NEVER_HELD_MARKER; a read that failed is `not read`."""
     reads = parse_reads(_after(lines, NEVER_HELD_MARKER))
-    words = [_get(reads, XIP_BASE + 4 * i) for i in range(_VECTOR_WORDS)]
+    words = [_get(reads, XIP_BASE + 4 * i) for i in range(VECTOR_WORDS)]
     return diagnose_hold_timeout(
         reads.get("pc"),
         reads.get("cpsr"),
@@ -537,7 +547,7 @@ _MAILBOX_NAMES = {
     LAUNCH_REQUEST: "PLCH, a launch request not yet consumed",
     0: "empty",
 }
-_VECTOR_WORDS = 4
+VECTOR_WORDS = 4
 
 
 def cpu_mode(cpsr: int) -> str:
@@ -558,7 +568,7 @@ def diagnose_reads_jlink() -> list[str]:
         'printf "deluge-probe-load: cpsr = %#x\\n", $cpsr',
         _read_jlink(ICEREG_JTTRCSEL),
     ]
-    cmds += [_read_jlink(XIP_BASE + 4 * i) for i in range(_VECTOR_WORDS)]
+    cmds += [_read_jlink(XIP_BASE + 4 * i) for i in range(VECTOR_WORDS)]
     return cmds + [_read_jlink(MAILBOX + MIRROR)]
 
 
@@ -567,7 +577,7 @@ def diagnose_reads_probe_rs(base: Sequence[str]) -> list[list[str]]:
     and cpsr come from the driver's own halt."""
     return [
         read_probe_rs(base, ICEREG_JTTRCSEL),
-        [base[0], "read", *base[1:], "b32", f"{XIP_BASE:#x}", str(_VECTOR_WORDS)],
+        [base[0], "read", *base[1:], "b32", f"{XIP_BASE:#x}", str(VECTOR_WORDS)],
         read_probe_rs(base, MAILBOX + MIRROR),
     ]
 

@@ -249,6 +249,16 @@ class JLink:
         if rc != 0:
             raise JLinkError(f"WriteU32(0x{addr:08X}, 0x{value:08X}): {rc}")
 
+    def write_u16(self, addr: int, value: int) -> None:
+        rc = self._dll.JLINKARM_WriteU16(addr, value & 0xFFFF)
+        if rc != 0:
+            raise JLinkError(f"WriteU16(0x{addr:08X}, 0x{value:04X}): {rc}")
+
+    def write_u8(self, addr: int, value: int) -> None:
+        rc = self._dll.JLINKARM_WriteU8(addr, value & 0xFF)
+        if rc != 0:
+            raise JLinkError(f"WriteU8(0x{addr:08X}, 0x{value:02X}): {rc}")
+
     def write_mem(self, addr: int, data: bytes, chunk: int = 0x10000) -> None:
         for off in range(0, len(data), chunk):
             piece = data[off : off + chunk]

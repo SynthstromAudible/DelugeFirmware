@@ -4,18 +4,25 @@
 Runs on the machine the J-Trace is plugged into (its trace data needs the probe's local USB):
 
   1. open the probe; select the JLinkScript (a halt-only reset), R7S721020, SWD; connect;
-  2. load the ELF into RAM as deluge_jlink.py does: reset (halt), SCTLR = 0x00C50078 (MMU and caches
-     off), VBAR = 0x20000000, the PT_LOAD segments at their physical addresses, CPSR = 0x1DF, PC = entry;
-  3. set ICEREGJTTRCSEL.TRCMUX_SEL so P4_2..P4_7 carry the trace port (until the next reset);
+  2. load the ELF through the app-loader's menu (tools/probe_load.py): check the trace pins and the flash, ask
+     the next boot to hold, reset through the watchdog, wait for the loader's answer, write the segments
+     through the uncached mirror and request the launch, then watch the loader's answer. A refusal, a loader
+     that never holds and a request it never takes each end the capture with the reason;
+  3. start RTT and wait for the app's first line: the loader has then handed off and no longer reads the SPI
+     flash. Only then set ICEREGJTTRCSEL.TRCMUX_SEL so P4_2..P4_7 carry the trace port. The pins hold the SPI
+     flash's, so nothing may reset the board while they are set: the capture clears them before it ends, and a
+     power cycle is needed if that fails (a watchdog reset does not clear them);
   4. find the PTM, funnel, ETF and TPIU from the ROM tables and program them: TPIU 4 bits, continuous
      formatting; ETF as a hardware FIFO; the PTM cycle-accurate, tracing only the given address ranges;
   5. RAWTRACE START, run until an RTT line matches --until (by default the bench's `bench: parked`, after
      which the device is dark) or the timeout, halt, stop the PTM and flush, RAWTRACE STOP, read every
      byte the probe holds;
-  6. resume the core, so a bench image stays parked dark, and close.
+  6. clear TRCMUX_SEL and check the flash reads again, resume the core, so a bench image stays parked dark,
+     and close.
 
-QSPI flash is never written: the image goes to RAM only, and while TRCMUX_SEL is set the flash pins are
-trace pins anyway.
+The trace starts at the first RTT line, not at the entry: the app has run since the hand-off.
+
+QSPI flash is never written: the image goes to RAM only.
 
 Output, in --out: trace.bin (the raw port bytes), rtt.txt (the target's RTT lines), meta.json (the
 probe, the components found, the PTM register values used, the ranges and every DLL return code), and
@@ -39,13 +46,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 import coresight
 import jlink
+import probe_load
 from elf import Elf
 
-SCTLR_MMU_CACHES_OFF = 0x00C50078
-VBAR = 0x20000000
-CPSR_SVC_MASKED = 0x1DF
 # SEGGER_RTT_CB with one up and one down buffer, the "SEGGER RTT" signature first.
 RTT_CONTROL_BLOCK_BYTES = 0x30
 DEFAULT_UNTIL = r"^bench: parked"
@@ -76,23 +83,129 @@ def parse_range(text: str) -> tuple[int, int]:
     return int(a, 0), int(b, 0)
 
 
-def load_elf(link: jlink.JLink, image: Elf, log: dict) -> None:
-    link.reset()
-    link.cp15_write(1, 0, 0, 0, SCTLR_MMU_CACHES_OFF)
-    link.cp15_write(12, 0, 0, 0, VBAR)
-    log["sctlr"] = f"0x{link.cp15_read(1, 0, 0, 0):08X}"
-    log["vbar"] = f"0x{link.cp15_read(12, 0, 0, 0):08X}"
-    loaded = []
+def diagnose_never_held(link: jlink.JLink) -> str:
+    """Say why the loader never held: the core, the trace-pin and flash words and the mailbox, each `not read` when
+    its read fails."""
+
+    def read(what):
+        try:
+            return what()
+        except jlink.JLinkError:
+            return None
+
+    read(link.halt)
+    vectors = [
+        read(lambda i=i: link.read_u32(probe_load.XIP_BASE + 4 * i))
+        for i in range(probe_load.VECTOR_WORDS)
+    ]
+    return probe_load.diagnose_hold_timeout(
+        read(lambda: link.read_reg("R15")),
+        read(lambda: link.read_reg("CPSR")),
+        read(lambda: link.read_u32(coresight.ICEREG_JTTRCSEL)),
+        None if None in vectors else vectors,
+        read(lambda: link.read_u32(probe_load.MAILBOX + probe_load.MIRROR)),
+    )
+
+
+def preflight(link: jlink.JLink) -> None:
+    """Refuse to reset while the trace pins hold the SPI flash: a set TRCMUX_SEL is cleared and both words read
+    again. A read that fails raises; it is never taken for 0."""
+    bus = MemBus(link)
+
+    def look(cleared: bool) -> probe_load.Preflight:
+        return probe_load.preflight(
+            link.read_u32(coresight.ICEREG_JTTRCSEL),
+            link.read_u32(probe_load.XIP_BASE),
+            cleared=cleared,
+        )
+
+    verdict = look(False)
+    if verdict.action is probe_load.Action.CLEAR:
+        coresight.disable_trace_pins(bus)
+        verdict = look(True)
+    if verdict.action is probe_load.Action.REFUSE:
+        raise jlink.JLinkError(verdict.message)
+
+
+def watch_launch(link: jlink.JLink, sleep) -> None:
+    """Run the core for probe_load.LAUNCH_WAIT_S and watch the state word; raise with the reason unless the loader
+    took the request. The core is halted on return."""
+    box = probe_load.MAILBOX + probe_load.MIRROR
+    states: list[int] = []
+    for _ in range(probe_load.LAUNCH_POLLS):
+        link.go()
+        sleep(probe_load.LAUNCH_POLL_S)
+        link.halt()
+        states.append(link.read_u32(box))
+        if states[-1] == probe_load.HELD:
+            break
+    outcome = probe_load.launch_outcome(states)
+    if outcome is probe_load.LaunchOutcome.REFUSED:
+        code = link.read_u32(box + probe_load.REFUSAL_CODE)
+        raise jlink.JLinkError(probe_load.refusal_reason(code))
+    if outcome is probe_load.LaunchOutcome.NOT_TAKEN:
+        raise jlink.JLinkError(probe_load.NOT_TAKEN_MESSAGE)
+
+
+def load_elf(
+    link: jlink.JLink,
+    image: Elf,
+    log: dict,
+    sleep=time.sleep,
+    rtt_addr: int | None = None,
+) -> None:
+    """Load `image` through the app-loader's menu (tools/probe_load.py) and leave the core running the app.
+
+    The trace pins must be clear: this resets the board. An SDRAM RTT control block at `rtt_addr` is erased with
+    the load, so the DLL finds only the block the new image sets up. Raises JLinkError with the reason when the
+    loader cannot be reached or refuses."""
+    p = probe_load.plan(image)
+    box = probe_load.MAILBOX + probe_load.MIRROR
+    link.halt()
+    preflight(link)
+    link.write_u8(probe_load.SYSCR3, 0x0F)
+    link.write_u32(box, probe_load.HOLD_REQUEST)
+    for addr, value in probe_load.WDT_RESET:
+        link.write_u16(addr, value)
+    link.go()
     t0 = time.monotonic()
-    for seg in image.segments():
-        link.write_mem(seg.paddr, seg.data)
-        loaded.append([f"0x{seg.paddr:08X}", len(seg.data)])
-    log["segments"] = loaded
-    log["load_seconds"] = round(time.monotonic() - t0, 2)
-    link.write_reg("CPSR", CPSR_SVC_MASKED)
-    link.write_reg("R15", image.entry)
-    log["pc"] = f"0x{link.read_reg('R15'):08X}"
-    log["cpsr"] = f"0x{link.read_reg('CPSR'):08X}"
+    sleep(probe_load.HOLD_WAIT_S)
+    link.halt()
+    for _ in range(probe_load.HOLD_POLLS):
+        if link.read_u32(box) == probe_load.HELD:
+            break
+        link.go()
+        sleep(probe_load.HOLD_POLL_S)
+        link.halt()
+    else:
+        raise jlink.JLinkError(diagnose_never_held(link))
+    log["held_after_s"] = round(time.monotonic() - t0, 2)
+    t1 = time.monotonic()
+    for w in p.writes:
+        link.write_mem(w.mirror, w.data)
+    if rtt_addr is not None and probe_load.SDRAM[0] <= rtt_addr < probe_load.SDRAM[1]:
+        link.write_mem(rtt_addr + probe_load.MIRROR, bytes(RTT_CONTROL_BLOCK_BYTES))
+    log["segments"] = [[f"0x{w.addr:08X}", len(w.data)] for w in p.writes]
+    link.write_mem(box + 4, p.launch_body())
+    link.write_u32(box, probe_load.LAUNCH_REQUEST)
+    log["load_seconds"] = round(time.monotonic() - t1, 2)
+    watch_launch(link, sleep)
+    link.go()
+
+
+def release_trace_pins(bus: MemBus, err=sys.stderr) -> None:
+    """Clear TRCMUX_SEL, then read the flash's first word: all 0xFF (or unreadable) says the pins still hold it, and
+    the Deluge needs a power cycle before the next probe load. Says nothing when the vector table is back."""
+    try:
+        coresight.disable_trace_pins(bus)
+        vector0 = bus.read_u32(probe_load.XIP_BASE)
+    except jlink.JLinkError:
+        vector0 = 0xFFFFFFFF
+    if vector0 == 0xFFFFFFFF:
+        print(
+            "capture: trace pins still hold the SPI flash: power-cycle the Deluge before the next probe load",
+            file=err,
+        )
 
 
 def dump_path(bus: MemBus, path: coresight.TracePath) -> dict[str, str]:
@@ -251,92 +364,116 @@ def main(argv: list[str] | None = None) -> int:
         link.close()
 
 
+class RttWatch:
+    """The target's RTT lines, matched against the --until and --fail-on patterns as they complete."""
+
+    def __init__(self, untils, fails) -> None:
+        self.untils, self.fails = untils, fails
+        self.lines: list[str] = []
+        self.pending = ""
+        self.outcome: tuple[int, str] | None = None
+
+    def poll(self, link: jlink.JLink) -> None:
+        chunk = link.rtt_read()
+        if not chunk:
+            time.sleep(0.02)
+            return
+        self.pending += chunk.decode("utf-8", "replace")
+        while "\n" in self.pending and self.outcome is None:
+            line, self.pending = self.pending.split("\n", 1)
+            line = line.rstrip("\r")
+            self.lines.append(line)
+            if any(p.search(line) for p in self.fails):
+                self.outcome = (1, "fail")
+            elif any(p.search(line) for p in self.untils):
+                self.outcome = (0, "pattern")
+
+
 def run(link, args, image, ranges, rtt_addr, out, meta, calls, finish) -> int:
-    load_elf(link, image, meta.setdefault("load", {}))
+    load_elf(link, image, meta.setdefault("load", {}), rtt_addr=rtt_addr)
     bus = MemBus(link)
-    meta["jttrcsel"] = f"0x{coresight.enable_trace_pins(bus):08X}"
-    comps = coresight.walk_rom(bus)
-    meta["components"] = [c.describe() for c in comps]
-    path = coresight.TracePath.from_components(comps)
-    meta["path"] = {
-        k: (None if v is None else f"0x{v:08X}") for k, v in vars(path).items()
-    }
-    cfg = coresight.PtmConfig(
-        ranges=ranges,
-        trace_id=args.trace_id,
-        cycle_accurate=not args.no_cycle_accurate,
-        timestamps=args.timestamps,
-        branch_broadcast=args.branch_broadcast,
+    rtt = RttWatch(
+        [re.compile(p) for p in (args.until or [DEFAULT_UNTIL])],
+        [re.compile(p) for p in (args.fail_on or list(DEFAULT_FAIL))],
     )
-    meta["ptm"] = {
-        k: f"0x{v:08X}"
-        for k, v in coresight.program(
-            bus, path, cfg, funnel_ports=args.funnel_ports
-        ).items()
-    }
-    meta["trace_id"] = cfg.trace_id
-    print(f"capture: PTM {meta['ptm']}", file=sys.stderr)
-
-    for cmd in args.exec:
-        calls[f"exec {cmd}"] = link.exec_command(cmd) or "ok"
-    calls["RAWTRACE_GET_CAPS"] = link.rawtrace(jlink.RAWTRACE_GET_CAPS)
-    calls["RAWTRACE_GET_TRACE_FREQ"] = link.rawtrace(jlink.RAWTRACE_GET_TRACE_FREQ)
-    calls["RAWTRACE_START"] = link.rawtrace(jlink.RAWTRACE_START)[0]
-    meta["after_start"] = dump_path(bus, path)
-
-    untils = [re.compile(p) for p in (args.until or [DEFAULT_UNTIL])]
-    fails = [re.compile(p) for p in (args.fail_on or list(DEFAULT_FAIL))]
-    rtt_lines: list[str] = []
     trace = bytearray()
     reads = []
-    # The RAM load leaves SDRAM as the last run left it, its RTT control block and text included. Erase
-    # the block so the DLL finds it only once the new image has set it up, not the old run's last lines.
-    link.write_mem(rtt_addr, bytes(RTT_CONTROL_BLOCK_BYTES))
-    link.go()
-    started = time.monotonic()
-    link.rtt_start(rtt_addr)
-    outcome: tuple[int, str] | None = None
-    pending = ""
-    while outcome is None and time.monotonic() - started < args.timeout:
-        chunk = link.rtt_read()
-        if chunk:
-            pending += chunk.decode("utf-8", "replace")
-            while "\n" in pending:
-                line, pending = pending.split("\n", 1)
-                line = line.rstrip("\r")
-                rtt_lines.append(line)
-                if any(p.search(line) for p in fails):
-                    outcome = (1, "fail")
-                elif any(p.search(line) for p in untils):
-                    outcome = (0, "pattern")
-                if outcome:
-                    break
-        else:
-            time.sleep(0.02)
-    meta["run_seconds"] = round(time.monotonic() - started, 2)
-    if outcome is None:
-        outcome = (2, "timeout")
+    pins_set = False
+    path = None
+    try:
+        started = time.monotonic()
+        link.rtt_start(rtt_addr)
+        # The app's first RTT line says the loader has handed off, so the SPI flash is no longer read:
+        # only now may the trace pins take its pins.
+        while (
+            not rtt.lines
+            and rtt.outcome is None
+            and time.monotonic() - started < args.timeout
+        ):
+            rtt.poll(link)
+        if rtt.lines and rtt.outcome is None:
+            link.halt()
+            pins_set = True
+            meta["jttrcsel"] = f"0x{coresight.enable_trace_pins(bus):08X}"
+            comps = coresight.walk_rom(bus)
+            meta["components"] = [c.describe() for c in comps]
+            path = coresight.TracePath.from_components(comps)
+            meta["path"] = {
+                k: (None if v is None else f"0x{v:08X}") for k, v in vars(path).items()
+            }
+            cfg = coresight.PtmConfig(
+                ranges=ranges,
+                trace_id=args.trace_id,
+                cycle_accurate=not args.no_cycle_accurate,
+                timestamps=args.timestamps,
+                branch_broadcast=args.branch_broadcast,
+            )
+            meta["ptm"] = {
+                k: f"0x{v:08X}"
+                for k, v in coresight.program(
+                    bus, path, cfg, funnel_ports=args.funnel_ports
+                ).items()
+            }
+            meta["trace_id"] = cfg.trace_id
+            print(f"capture: PTM {meta['ptm']}", file=sys.stderr)
+            for cmd in args.exec:
+                calls[f"exec {cmd}"] = link.exec_command(cmd) or "ok"
+            calls["RAWTRACE_GET_CAPS"] = link.rawtrace(jlink.RAWTRACE_GET_CAPS)
+            calls["RAWTRACE_GET_TRACE_FREQ"] = link.rawtrace(
+                jlink.RAWTRACE_GET_TRACE_FREQ
+            )
+            calls["RAWTRACE_START"] = link.rawtrace(jlink.RAWTRACE_START)[0]
+            meta["after_start"] = dump_path(bus, path)
+            link.go()
+            while rtt.outcome is None and time.monotonic() - started < args.timeout:
+                rtt.poll(link)
+        meta["run_seconds"] = round(time.monotonic() - started, 2)
+        outcome = rtt.outcome or (2, "timeout")
 
-    link.halt()
-    coresight.stop(bus, path)
-    calls["RAWTRACE_STOP"] = link.rawtrace(jlink.RAWTRACE_STOP)[0]
-    while True:
-        piece = link.rawtrace_read()
-        reads.append(len(piece))
-        if not piece:
-            break
-        trace += piece
-    calls["RAWTRACE_Read"] = reads
-    link.rtt_stop()
+        link.halt()
+        if path is not None:
+            coresight.stop(bus, path)
+            calls["RAWTRACE_STOP"] = link.rawtrace(jlink.RAWTRACE_STOP)[0]
+            while True:
+                piece = link.rawtrace_read()
+                reads.append(len(piece))
+                if not piece:
+                    break
+                trace += piece
+            calls["RAWTRACE_Read"] = reads
+        link.rtt_stop()
+    finally:
+        if pins_set:
+            release_trace_pins(bus)
     # Resume: a bench image that reached its parked loop stays there, dark.
     link.go()
 
     (out / "trace.bin").write_bytes(bytes(trace))
-    (out / "rtt.txt").write_text("\n".join(rtt_lines) + ("\n" if rtt_lines else ""))
+    (out / "rtt.txt").write_text("\n".join(rtt.lines) + ("\n" if rtt.lines else ""))
     meta["trace_bytes"] = len(trace)
-    meta["rtt_lines"] = len(rtt_lines)
+    meta["rtt_lines"] = len(rtt.lines)
     print(
-        f"capture: {outcome[1]}, {len(trace)} trace bytes, {len(rtt_lines)} RTT lines",
+        f"capture: {outcome[1]}, {len(trace)} trace bytes, {len(rtt.lines)} RTT lines",
         file=sys.stderr,
     )
     return finish(*outcome)

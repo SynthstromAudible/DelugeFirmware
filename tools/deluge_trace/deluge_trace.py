@@ -15,8 +15,9 @@
 
 The image must be one that ends by itself: by default the run stops at a bench image's
 `bench: parked` line, after which the device is dark (configure with -DDELUGE_DSP_BENCH=ON). The
-image is loaded into RAM only; flash is never written. The trace pins stay selected (TRCMUX_SEL) until
-the next reset.
+image goes through the app-loader's menu into RAM; flash is never written. The trace pins (TRCMUX_SEL)
+are selected only once the app is running, and are released when the capture ends. They hold the SPI flash's
+pins while selected; a watchdog reset does not release them, only clearing them or a power cycle does.
 
     tools/deluge_trace/deluge_trace.py report <run directory> --elf <elf>
 
