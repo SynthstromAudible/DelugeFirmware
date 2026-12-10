@@ -60,15 +60,21 @@ def answers():
 
 
 class DelugeRunTests(unittest.TestCase):
+    def sleep(self, seconds):
+        # A fake clock: a sleep passes its time.
+        self.now += seconds
+
     def setUp(self):
         self.files = Path(tempfile.mkdtemp())
+        self.now = 1000.0
         for target, value in (
             (
                 "probe_load.plan",
                 lambda elf, paints=(): probe_load.Plan(0x0C001000, (), ()),
             ),
             ("deluge_run.Elf", lambda path: None),
-            ("deluge_run.time.sleep", lambda s: None),
+            ("deluge_run.time.sleep", self.sleep),
+            ("deluge_run.time.monotonic", lambda: self.now),
         ):
             patcher = mock.patch(target, value)
             patcher.start()
@@ -102,11 +108,30 @@ class DelugeRunTests(unittest.TestCase):
         self.assertLess(first_hold, launch)
         self.assertTrue(all(c[1] == "read" for c in run.calls[launch + 1 :]))
 
+    def watch_reads(self, read_s):
+        """How many reads a launch's watch makes when each probe-rs read takes `read_s` of the fake clock."""
+        script = Script(answers())
+
+        def run(cmd):
+            self.now += read_s
+            return script(cmd)
+
+        self.assertIsNone(deluge_run.load_through_loader(args(), self.files, run))
+        launch = max(i for i, c in enumerate(script.calls) if c[1] == "write")
+        return len(script.calls[launch + 1 :])
+
     def test_an_empty_state_word_is_watched_for_the_whole_window_before_a_launch(self):
-        run = Script(answers())
-        deluge_run.load_through_loader(args(), self.files, run)
-        launch = max(i for i, c in enumerate(run.calls) if c[1] == "write")
-        self.assertEqual(len(run.calls[launch + 1 :]), probe_load.LAUNCH_POLLS)
+        reads = self.watch_reads(0.0)
+        self.assertGreaterEqual(
+            reads * probe_load.LAUNCH_POLL_S, probe_load.LAUNCH_WAIT_S - 1e-9
+        )
+
+    def test_the_watch_is_bounded_by_time_not_by_reads(self):
+        # Each probe-rs read is its own process: slow reads mean fewer of them in the same window.
+        self.assertLess(self.watch_reads(0.5), self.watch_reads(0.0))
+
+    def test_the_watch_reads_at_least_twice_however_slow_a_read_is(self):
+        self.assertEqual(self.watch_reads(10.0), 2)
 
     def test_a_refused_launch_names_the_loader_s_code(self):
         run = Script(

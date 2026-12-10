@@ -354,7 +354,10 @@ def launch_answer(run: Callable, base: list[str]) -> str | None:
     box = probe_load.MAILBOX + probe_load.MIRROR
     poll = probe_load.poll_mailbox_probe_rs(base)
     states: list[int] = []
-    for _ in range(probe_load.LAUNCH_POLLS):
+    # Bounded by time, not reads: each probe-rs read is a process of its own. Two reads at least, so a slow first
+    # one is never the only answer.
+    deadline = time.monotonic() + probe_load.LAUNCH_WAIT_S
+    while len(states) < 2 or time.monotonic() < deadline:
         time.sleep(probe_load.LAUNCH_POLL_S)
         got = _read_words(run, poll)
         if got is None:
