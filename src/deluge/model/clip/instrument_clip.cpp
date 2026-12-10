@@ -35,6 +35,7 @@
 #include "model/drum/drum_name.h"
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/setting_edit.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/cv_instrument.h"
@@ -2131,12 +2132,10 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 
 				if (newBendRanges[BEND_RANGE_FINGER_LEVEL]) {
 					if (!hasAnyPitchExpressionAutomationOnNoteRows()) {
-						ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet();
-						if (expressionParams) {
-							expressionParams->setBendRange(BEND_RANGE_FINGER_LEVEL,
-							                               newBendRanges[BEND_RANGE_FINGER_LEVEL]);
-							docClip_->values.bend_range_mpe = newBendRanges[BEND_RANGE_FINGER_LEVEL];
-						}
+						// The clip's setting: its record, projected onto the set
+						deluge::edits::clipValueSettingFor(
+						    *this, "bendRangeMPE",
+						    deluge::serialization::Value::makeNumber(newBendRanges[BEND_RANGE_FINGER_LEVEL]));
 					}
 				}
 
@@ -2154,8 +2153,9 @@ probablyApplyBendRangeMain:
 					// And only if mono pitch doesn't already contain data/automation...
 					if (expressionParams
 					    && !expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
-						expressionParams->setBendRange(BEND_RANGE_MAIN, newBendRanges[BEND_RANGE_MAIN]);
-						docClip_->values.bend_range = newBendRanges[BEND_RANGE_MAIN];
+						deluge::edits::clipValueSettingFor(
+						    *this, "bendRange",
+						    deluge::serialization::Value::makeNumber(newBendRanges[BEND_RANGE_MAIN]));
 					}
 				}
 			}

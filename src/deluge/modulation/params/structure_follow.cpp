@@ -17,6 +17,7 @@
 
 #include "modulation/params/structure_follow.h"
 
+#include "io/debug/log.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -68,11 +69,17 @@ void markStructureChanged(::Song& song, const project::OwnerKey& owner, Structur
                           std::optional<uint8_t> param) {
 	switch (kind) {
 	case StructureKind::Cables: {
+		// A cable edit names the param its cable reaches, whose patching the follow recomputes: a mark without one
+		// would recompute some other param's
+		if (!param) {
+			D_PRINTLN("cable structure marked with no param: refused");
+			return;
+		}
 		const std::optional<bridge::SoundCables> cables = cablesOf(song, owner);
 		if (!cables) {
 			return;
 		}
-		cables->set->markListChanged(param.value_or(0));
+		cables->set->markListChanged(*param);
 		break;
 	}
 	case StructureKind::Ccs:

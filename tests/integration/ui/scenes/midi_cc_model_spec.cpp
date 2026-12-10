@@ -21,6 +21,7 @@
 
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
+#include "integration/scenarios/drivers/driver.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/cable_model.h"
@@ -52,6 +53,7 @@
 #include "support/lane_stacks.h"
 #include "support/learned_fixture.h"
 #include "support/song_fixture.h"
+#include "support/song_load.h"
 
 #include "cppspec.hpp"
 
@@ -119,6 +121,37 @@ InstrumentClip* add_midi_track(spec::SongFixture& f) {
 	spec::detail::attach(f.song, clip, midi, params);
 	return clip;
 }
+
+/// A pre-V2.0 song: a MIDI clip whose knob 0 sends CC 74 with two interpolated nodes, as V1 interpolated CCs.
+constexpr std::string_view kPreV2MidiSong = R"(<?xml version="1.0" encoding="UTF-8"?>
+<song firmwareVersion="1.2.0" earliestCompatibleFirmware="1.2.0" timePerTimerTick="229" timerTickFraction="-1342177280" inputTickMagnitude="2">
+	<instruments>
+	</instruments>
+	<sessionClips>
+		<instrumentClip instrumentPresetSlot="3" instrumentPresetSubSlot="-1" length="384" colourOffset="0">
+			<modKnobs>
+				<modKnob cc="74" value="0x200000000000000000000000400000008000006000000000800000C0" />
+				<modKnob cc="none" />
+			</modKnobs>
+		</instrumentClip>
+	</sessionClips>
+</song>
+)";
+
+/// The CC 74 lane that song saves with, as next 084ae6b8e (before the fix-up moved to the bind) saved it: the two
+/// ramps made into the steps V2.0 plays.
+constexpr std::string_view kPreV2SavedLane =
+    "0x200000000000000000000000020000008000000304000000800000060600000080000009080000008000000C0A0000"
+    "008000000F0C000000800000120E000000800000151000000080000018120000008000001B140000008000001E160000"
+    "008000002118000000800000241A000000800000271C0000008000002A1E0000008000002D2000000080000030220000"
+    "008000003324000000800000362600000080000039280000008000003C2A0000008000003F2C000000800000422E0000"
+    "00800000453000000080000048320000008000004B340000008000004E360000008000005138000000800000543A0000"
+    "00800000573C0000008000005A3E0000008000005D40000000800000603E000000800000633C000000800000663A0000"
+    "0080000069380000008000006C360000008000006F3400000080000072320000008000007530000000800000782E0000"
+    "008000007B2C0000008000007E2A0000008000008128000000800000842600000080000087240000008000008A220000"
+    "008000008D20000000800000901E000000800000931C000000800000961A00000080000099180000008000009C160000"
+    "008000009F14000000800000A212000000800000A510000000800000A80E000000800000AB0C000000800000AE0A0000"
+    "00800000B108000000800000B406000000800000B704000000800000BA02000000800000BD00000000800000C0";
 
 const deluge::synth::CableRecord kCutoff{PatchSource::Random, deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ),
                                          deluge::synth::CablePolarity::Bipolar};
@@ -291,6 +324,29 @@ describe midi_cc_model(
 	        });
 
 	    it(
+	        "puts a CC learned on a clip that is not the active one in that clip's list, and its write in one undo", _ {
+		        KnobRig rig{20};
+		        changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		        actionLogger.deleteAllLogs();
+		        // A learned knob's lane on the second session clip, while the first is the active one
+		        const std::optional<deluge::bridge::LaneTarget> lane =
+		            rig.midi->learnedLaneFor(*rig.f.song, KnobRig::key(*rig.second), 33, true);
+		        expect(lane.has_value()).to_equal(true);
+		        expect(listed(*rig.f.song, *rig.second)).to_contain(uint8_t{33});
+		        expect(listed(*rig.f.song, *rig.f.clip)).not_().to_contain(uint8_t{33});
+		        expect(follows(*rig.f.song, *rig.second)).to_equal(true);
+		        // A write to a CC the non-active clip lacks makes it there, in the write's step
+		        expect(turn(*rig.f.song, cc_at(*rig.second, 34), 1 << 27)).to_equal(true);
+		        expect(listed(*rig.f.song, *rig.second)).to_contain(uint8_t{34});
+		        expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
+		        expect(listed(*rig.f.song, *rig.second)).not_().to_contain(uint8_t{34});
+		        expect(listed(*rig.f.song, *rig.f.clip)).not_().to_contain(uint8_t{34});
+		        expect(follows(*rig.f.song, *rig.second)).to_equal(true);
+		        actionLogger.deleteAllLogs();
+		        nullifyUIs();
+	        });
+
+	    it(
 	        "moves a knob's CC in every clip as one undo step, which undo and redo take whole", _ {
 		        spec::learned::RootView root;
 		        KnobRig rig{74};
@@ -408,6 +464,17 @@ describe midi_cc_model(
 		        expect(flat(ccs[1].param)).to_equal(flat(fixed));
 		        expect(flat(ccs[2].param)).to_equal(flat(ramp()));
 		        expect(flat(fixed)).not_().to_equal(flat(ramp())); // the fix changed something to compare
+	        });
+	    it(
+	        "loads a pre-V2.0 MIDI song and saves its CC lane fixed, as the fix-up in the clip read did", _ {
+		        Song* song = spec::load_song(kPreV2MidiSong);
+		        currentSong = song;
+		        std::vector<char> buffer(1 << 20);
+		        const long length = deluge::scenarios::driver::saveSongCapture(*song, buffer.data(), buffer.size());
+		        expect(length).to_be_greater_than(0L);
+		        const std::string text(buffer.data(), length > 0 ? static_cast<size_t>(length) : 0);
+		        expect(text).to_contain(std::string{"\"value\": \""} + std::string{kPreV2SavedLane} + "\"");
+		        currentSong = nullptr;
 	        });
     });
 

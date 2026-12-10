@@ -32,6 +32,7 @@
 #include "model/edits/param_address_for.h"
 #include "model/edits/record_expression_value.h"
 #include "model/edits/set_param_value.h"
+#include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/note/mpe_capture.h"
 #include "model/note/note.h"
@@ -3333,10 +3334,10 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 				ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet(true);
 				if (expressionParams) {
 					if (!expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
-						expressionParams->setBendRange(BEND_RANGE_FINGER_LEVEL, newBendRange);
-						if (docNoteRow_ != nullptr) {
-							docNoteRow_->bend_range = newBendRange;
-						}
+						// The row's setting: its record, projected onto the set
+						deluge::edits::noteRowSettingFor(
+						    *this, *static_cast<InstrumentClip*>(modelStack->getTimelineCounter()), "bendRange",
+						    deluge::serialization::Value::makeNumber(newBendRange));
 					}
 				}
 			}

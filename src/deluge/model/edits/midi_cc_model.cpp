@@ -17,6 +17,8 @@
 
 #include "model/edits/midi_cc_model.h"
 
+#include "io/debug/log.h"
+
 #include "model/clip/clip.h"
 #include "model/edits/edit_midi_cc.h"
 #include "model/instrument/midi_instrument.h"
@@ -158,7 +160,11 @@ std::optional<Store> store_at(::Song& song, const project::ParamAddress& owner) 
 	// collection is bound to its slot when the clip is made (bridge::bind_to_tree), so one reading none has no list to
 	// edit.
 	const std::optional<bridge::MidiCcs> ccs = bridge::midi_ccs_at(song, owner);
-	if (!ccs || ccs->collection->domMidi() == nullptr) {
+	if (!ccs) {
+		return std::nullopt;
+	}
+	if (ccs->collection->domMidi() == nullptr) {
+		D_PRINTLN("MIDI clip's CC collection reads no model list: CC edit refused"); // a missed bind
 		return std::nullopt;
 	}
 	return Store{*ccs->collection->domMidi()};
@@ -177,20 +183,12 @@ std::optional<CcEdit> ensure(Store store, uint8_t cc) {
 	return CcEdit{.op = CcEdit::Op::Add, .cc = cc, .lane = {}};
 }
 
-std::optional<CcEdit> remove(Store store, uint8_t cc) {
-	if (!holds(store.ccs, cc)) {
-		return std::nullopt;
-	}
-	(void)take(store.ccs, cc);
-	return CcEdit{.op = CcEdit::Op::Remove, .cc = cc, .lane = {}};
-}
-
 void apply(Store store, CcEdit& edit, TimeType time) {
 	if (edit.op == CcEdit::Op::Rekey) {
 		return; // a lane move: the song form's
 	}
-	// Whether the CC is in the list at @p time's side of the edit
-	const bool present = (edit.op == CcEdit::Op::Add) == (time == AFTER);
+	// An Add's CC is in the list after it and out before it
+	const bool present = time == AFTER;
 	if (present && !holds(store.ccs, edit.cc)) {
 		insert(store.ccs, edit.cc, std::move(edit.lane));
 		edit.lane = {};
@@ -202,12 +200,18 @@ void apply(Store store, CcEdit& edit, TimeType time) {
 
 std::optional<CcEdit> ensure(::Song& song, const project::ParamAddress& owner, uint8_t cc, Record record) {
 	const std::optional<bridge::MidiCcs> ccs = bridge::midi_ccs_at(song, owner);
-	if (!ccs || ccs->collection->domMidi() == nullptr) {
+	if (!ccs) {
+		return std::nullopt;
+	}
+	if (ccs->collection->domMidi() == nullptr) {
+		D_PRINTLN("MIDI clip's CC collection reads no model list: CC edit refused"); // a missed bind
 		return std::nullopt;
 	}
 	std::optional<CcEdit> made = ensure(Store{*ccs->collection->domMidi()}, cc);
 	if (!made) {
-		ccs->collection->takeListAdditions(); // listed already: the collection holds it too
+		// Listed already, perhaps by an edit in this job the publish has not followed yet: the caller's lane must
+		// be in the collection now
+		ccs->collection->takeListAdditions();
 		return std::nullopt;
 	}
 	// Recorded against the clip, not a track's address: an undo finds the clip whichever clip is active by then

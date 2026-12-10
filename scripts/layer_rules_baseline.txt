@@ -83,7 +83,7 @@ src/deluge/model/clip/clip.cpp	interaction-model-stacks	37
 src/deluge/model/clip/clip.cpp	model-calls-ui	2
 src/deluge/model/clip/clip.h	interaction-model-stacks	35
 src/deluge/model/clip/clip_reconciler.cpp	interaction-model-stacks	11
-src/deluge/model/clip/instrument_clip.cpp	interaction-cc-set-writes	4
+src/deluge/model/clip/instrument_clip.cpp	interaction-cc-set-writes	2
 src/deluge/model/clip/instrument_clip.cpp	interaction-model-stacks	169
 src/deluge/model/clip/instrument_clip.cpp	model-calls-display	1
 src/deluge/model/clip/instrument_clip.cpp	model-calls-ui	3
@@ -193,7 +193,7 @@ src/deluge/model/instrument/midi_instrument.h	interaction-model-stacks	8
 src/deluge/model/instrument/non_audio_instrument.cpp	interaction-model-stacks	3
 src/deluge/model/instrument/non_audio_instrument.h	interaction-model-stacks	5
 src/deluge/model/mod_controllable/delay_type.cpp	lane-target-engine-manager	2
-src/deluge/model/note/note_row.cpp	interaction-cc-set-writes	2
+src/deluge/model/note/note_row.cpp	interaction-cc-set-writes	1
 src/deluge/model/note/note_row.cpp	interaction-model-stacks	71
 src/deluge/model/note/note_row.h	interaction-model-stacks	42
 src/deluge/model/output.cpp	interaction-model-stacks	13

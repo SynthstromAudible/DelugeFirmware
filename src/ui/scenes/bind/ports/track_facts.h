@@ -39,7 +39,7 @@ public:
 	/// @brief The bend range a clip or kit row whose record holds none plays: its expression set's, made after the song
 	/// loaded, or where it has none yet the one a new set starts at (the device's default, which is the user's, stored
 	/// on the device; a kit row's finger range starts at the main one).
-	/// @param owner The clip's (CLIP_VALUES) or row's (NOTE_ROW) group and owner.
+	/// @param owner The clip's (CLIP_VALUES), row's (NOTE_ROW) or clipless track's (TRACK) group and owner.
 	/// @param which 0 for the main bend range, 1 for the MPE (per-finger) one.
 	/// @return The bend range, in semitones.
 	[[nodiscard]] virtual int32_t played_bend_range(const project::SettingAddress& owner, int32_t which) const = 0;

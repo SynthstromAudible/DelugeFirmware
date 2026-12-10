@@ -364,11 +364,11 @@ Value encode_identity(const DocOutput& output, std::string_view element) {
 		map.set("channel", Value::makeNumber(output.channel));
 		map.set("cv2Source", Value::makeNumber(static_cast<int32_t>(output.cv2_source)));
 	}
-	// A clipless track's ranges, only where one was set: a file with none is as before
-	if (output.bend_range) {
+	// A clipless melodic track's ranges, only where one was set: a file with none is as before
+	if (element != "kit" && output.bend_range) {
 		map.set("bendRange", Value::makeNumber(*output.bend_range));
 	}
-	if (output.bend_range_mpe) {
+	if (element != "kit" && output.bend_range_mpe) {
 		map.set("bendRangeMPE", Value::makeNumber(*output.bend_range_mpe));
 	}
 	return map;

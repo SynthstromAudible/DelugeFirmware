@@ -60,7 +60,8 @@ private:
 
 /// @brief [interaction] The model changed the structure of @p owner's set of @p kind in @p song: the set rebuilds from
 ///        the model's list at the next publish point, before it publishes. For cables, @p param (the param the edited
-///        cable reaches) has its patching recomputed after. Nothing where @p song holds no such set.
+///        cable reaches, required: a cable mark without it is refused) has its patching recomputed after. Nothing where
+///        @p song holds no such set.
 void markStructureChanged(::Song& song, const project::OwnerKey& owner, StructureKind kind,
                           std::optional<uint8_t> param = std::nullopt);
 

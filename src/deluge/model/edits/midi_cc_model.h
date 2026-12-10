@@ -36,15 +36,14 @@ class Song;
 /// @brief A CC structure edit's undo record, and the lane content it carries while that is out of the clip.
 struct CcEdit {
 	enum class Op : uint8_t {
-		Add,    ///< @c cc joined the list.
-		Remove, ///< @c cc left the list.
-		Rekey,  ///< @c cc's lane moved to @c to (a knob's CC move); either may be an expression key (120 on).
+		Add,   ///< @c cc joined the list.
+		Rekey, ///< @c cc's lane moved to @c to (a knob's CC move); either may be an expression key (120 on).
 	};
 	Op op;
 	uint8_t cc;
 	uint8_t to{};          ///< Rekey: where the lane went.
 	bool to_listed{false}; ///< Rekey: whether @c to was a listed CC before the move (an expression key never is).
-	/// Add, Remove: the CC's lane while it is out of the list. Rekey: the content @c to held before the move.
+	/// Add: the CC's lane while it is out of the list (after an undo). Rekey: the content @c to held before the move.
 	deluge::project::DocAutoParam lane;
 	int32_t played{}; ///< Rekey: the value @c to played before the move.
 };
@@ -67,9 +66,7 @@ struct Store {
 /// @{
 /// @brief Create-on-edit: @p cc joins the list in its sorted place, with an empty lane; none where it is there.
 [[nodiscard]] std::optional<CcEdit> ensure(Store store, uint8_t cc);
-/// @brief @p cc leaves the list, its lane carried in the record; none where it is not there.
-[[nodiscard]] std::optional<CcEdit> remove(Store store, uint8_t cc);
-/// @brief Put the store's CCs as an Add or Remove @p edit had them at @p time (BEFORE undoes, AFTER redoes), carrying
+/// @brief Put the store's CCs as an Add @p edit had them at @p time (BEFORE undoes, AFTER redoes), carrying
 /// the CC's lane out with it or back in. A Rekey moves lanes, so only the song form applies it.
 void apply(Store store, CcEdit& edit, TimeType time);
 /// @}

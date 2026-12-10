@@ -584,6 +584,10 @@ const ::ExpressionParamSet* expressionSetAt(::Song& song, const project::Setting
 		::NoteRow* row = row_at(song, std::get<project::NoteRowAddress>(address.owner));
 		return row != nullptr ? row->paramManager.getExpressionParamSet() : nullptr;
 	}
+	if (address.group == SettingGroupId::TRACK) {
+		::Output* output = findOutput(song, std::get<project::TrackAddress>(address.owner).output_id);
+		return output != nullptr ? cliplessExpression(*output, false) : nullptr;
+	}
 	return nullptr;
 }
 
@@ -863,11 +867,16 @@ std::optional<Value> engineTrackValue(::Output& output, std::string_view path) {
 		return Value::makeScalar(output.name);
 	}
 	if (const int32_t which = trackBendRangeOf(path); which >= 0) {
-		// The clipless set's; a track with a clip, or none made yet, plays none of its own, so reads its record
+		// The clipless set's; a track with a clip (whose set the clip took), or with none made yet, holds no copy of
+		// its own, so the record's value is the one it has
 		if (const ExpressionParamSet* expression = cliplessExpression(output, false)) {
 			return Value::makeNumber(expression->bendRange(which));
 		}
-		return std::nullopt;
+		const deluge::project::DocOutput* record = output.docOutput_;
+		const std::optional<int32_t> recorded = record == nullptr          ? std::nullopt
+		                                        : which == BEND_RANGE_MAIN ? record->bend_range
+		                                                                   : record->bend_range_mpe;
+		return Value::makeNumber(recorded.value_or(which == BEND_RANGE_MAIN ? 2 : 48)); // the record's defaults
 	}
 	if (output.type == OutputType::CV) {
 		auto& cv = static_cast<::CVInstrument&>(output);

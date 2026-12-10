@@ -1106,6 +1106,14 @@ auto* own_slot(SongT& song, const SettingAddress& address, std::string_view path
 		auto* row = row_address != nullptr ? resolve_note_row(song, *row_address) : nullptr;
 		return row != nullptr ? static_cast<Slot>(&row->bend_range) : nullptr;
 	}
+	if (address.group == SettingGroupId::TRACK && (path == "bendRange" || path == "bendRangeMPE")) {
+		const auto* track = std::get_if<TrackAddress>(&address.owner);
+		auto* output = track != nullptr ? song.output_structure.find(track->output_id) : nullptr;
+		if (output == nullptr) {
+			return static_cast<Slot>(nullptr);
+		}
+		return static_cast<Slot>(path == "bendRange" ? &output->bend_range : &output->bend_range_mpe);
+	}
 	return static_cast<Slot>(nullptr);
 }
 
@@ -1123,6 +1131,7 @@ auto* arp_host_owner(SongT& song, const SettingAddress& address, std::string_vie
 bool leavable(const SettingAddress& address, std::string_view path) {
 	return address.group == SettingGroupId::CLIP_VALUES
 	       || (address.group == SettingGroupId::NOTE_ROW && path == "bendRange")
+	       || (address.group == SettingGroupId::TRACK && (path == "bendRange" || path == "bendRangeMPE"))
 	       || (is_arp_group(address.group) && plugin::find_setting(plugin::kArpHostRows, path) != nullptr);
 }
 

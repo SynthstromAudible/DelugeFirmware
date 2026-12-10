@@ -1,5 +1,5 @@
 {
- "revision": 4,
+ "revision": 5,
  "records": [
   {
    "name": "transport",
@@ -851,6 +851,26 @@
       "kind": "record",
       "record": "controllerMapping"
      }
+    },
+    {
+     "key": "bendRange",
+     "kind": "optional",
+     "value": {
+      "kind": "scalar",
+      "form": "integer",
+      "min": 0,
+      "max": 96
+     }
+    },
+    {
+     "key": "bendRangeMPE",
+     "kind": "optional",
+     "value": {
+      "kind": "scalar",
+      "form": "integer",
+      "min": 0,
+      "max": 96
+     }
     }
    ]
   },
@@ -1338,6 +1358,26 @@
       "kind": "record",
       "record": "modKnobCc"
      }
+    },
+    {
+     "key": "bendRange",
+     "kind": "optional",
+     "value": {
+      "kind": "scalar",
+      "form": "integer",
+      "min": 0,
+      "max": 96
+     }
+    },
+    {
+     "key": "bendRangeMPE",
+     "kind": "optional",
+     "value": {
+      "kind": "scalar",
+      "form": "integer",
+      "min": 0,
+      "max": 96
+     }
     }
    ]
   },
@@ -1416,6 +1456,26 @@
       "aftertouch",
       "velocity"
      ]
+    },
+    {
+     "key": "bendRange",
+     "kind": "optional",
+     "value": {
+      "kind": "scalar",
+      "form": "integer",
+      "min": 0,
+      "max": 96
+     }
+    },
+    {
+     "key": "bendRangeMPE",
+     "kind": "optional",
+     "value": {
+      "kind": "scalar",
+      "form": "integer",
+      "min": 0,
+      "max": 96
+     }
     }
    ]
   },

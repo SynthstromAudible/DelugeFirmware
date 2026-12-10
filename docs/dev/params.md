@@ -534,10 +534,15 @@ its finger range alone), and, new, a clipless track's two (track settings "bendR
 incoming bend-range message sets one through `edits::bendRangeFor(output, clip, row, which, semitones)`, which goes
 through the setting's Edit (settings take no undo step); the setting projection writes the expression set's copy
 (`ExpressionParamSet::setBendRange`), which the players read. The copy is private to the set; only the projection, the
-load and a new set's making write it. The players' read moves to published sets in a2c3c1.
+load and a new set's making write it (a new clip's or kit row's range from its MIDI input goes through the setting
+Edits). The players' read moves to published sets in a2c3c1.
 
-Only a synth track holds a set with no clip: a clipless MIDI or CV track holds no collections, so a range sent to one
-is recorded and plays nowhere, as before. A synth's new clip clones its clipless set, ranges and all.
+Only a synth track holds a set with no clip: a clipless MIDI or CV track holds no collections, so a bend-range message
+or a learn on one finds no set and does nothing, as before (a kit bends by its rows and records no track range). A
+synth's new clip takes or clones its clipless set, ranges and all. When its last clip goes, the clip's set returns to
+the clipless slot and the track's records take its ranges (`bridge::hold_params`), where the track recorded one or
+the set's differs from the device default, so a save writes what plays and an untouched track writes nothing. An unset
+range reads as what plays (the UI's model reader asks the played set, else the device default).
 
 **Format note.** A melodic track's element gains `bendRange` and `bendRangeMPE` attributes, written only when a user set
 that track's range while it had no clip; every existing song and preset round-trips byte-identically. Firmware that
@@ -547,7 +552,7 @@ with the range at its default, as before.
 The `interaction-cc-set-writes` layer rule counts, per file on the interaction tier, an engine CC make or delete
 (`params.getOrCreateParamFromCC`, `params.deleteAtKey`), the old engine fix-up (`makeInterpolatedCCsGoodAgain`) and a
 write to a set's bend range (`setBendRange`); its count only falls. Its entries are the loads' reads, the build from
-the model, the projection and a new clip's or row's range from its MIDI input.
+the model and the projection.
 
 ## The descriptor
 

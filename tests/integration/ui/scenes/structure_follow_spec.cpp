@@ -84,6 +84,16 @@ describe structure_follow(
 		        expect(set.listChanged()).to_equal(false);
 		        expect(deluge::test::cables_follow_list(set)).to_equal(true);
 	        });
+
+	    it(
+	        "refuses a cable mark that names no param, rather than recompute some other param's patching", _ {
+		        spec::SongFixture f = spec::make_synth_song();
+		        PatchCableSet& set = *f.clip->paramManager.getPatchCableSet();
+		        const deluge::project::OwnerKey key{.owner = owner_of(f).owner, .clip_id = owner_of(f).clip_id};
+		        deluge::modulation::markStructureChanged(*f.song, key, deluge::modulation::StructureKind::Cables);
+		        expect(set.listChanged()).to_equal(false);
+		        expect(f.song->pendingStructure.empty()).to_equal(true);
+	        });
     });
 
 CPPSPEC_SPEC(structure_follow)
