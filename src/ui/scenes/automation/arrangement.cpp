@@ -74,8 +74,8 @@ Result AutomationScene::track_pad(const UiEvent& event, const UiContext& ctx) {
 		return launch_.track_status_pad(*track, on, ctx, {.arranger = arranger_hold(event.y)}) ? repainted()
 		                                                                                       : handled();
 	}
-	// The audition column: the overview's only.
-	if (mode() != Mode::Overview) {
+	// The audition column: the overview's only, and no press in the record-arming view.
+	if (mode() != Mode::Overview || (on && arming())) {
 		return handled();
 	}
 	bind::TrackAudition* audition = ports_->track_audition;
@@ -122,6 +122,27 @@ void AutomationScene::end_track_audition() {
 	// The knobs back on the song.
 	if (ports_->session_edits != nullptr) {
 		ports_->session_edits->focus_clip(std::nullopt);
+	}
+}
+
+Result AutomationScene::record_button(bool on, const UiContext& ctx) {
+	if (context_.caps().timeline != Timeline::Arrangement) {
+		return Result::unhandled();
+	}
+	// SAVE counts at RECORD's press alone, as the arranger reads it: a release always ends the hold.
+	if ((!on || !ctx.held.has(shell::ButtonId::Save)) && on != record_down_) {
+		record_down_ = on;
+		(void)launch_.record_button(on, ctx);
+	}
+	return Result::unhandled();
+}
+
+void AutomationScene::arming_tick(uint32_t now_ms) {
+	(void)launch_.tick(now_ms, record_down_ && !track_audition_);
+	// RECORD's 500 ms come once: held into an audition, they open no arming view later.
+	if (const std::optional<uint32_t> due = launch_.next_due_ms();
+	    due && !launch_.arming_view() && static_cast<int32_t>(now_ms - *due) >= 0) {
+		launch_.end_arming_view();
 	}
 }
 

@@ -398,6 +398,10 @@ public:
 			return;
 		}
 		live_.feed(s, at_ms);
+		if (s.kind == diff::Step::Kind::Button && s.button == ButtonId::Record && s.down) {
+			// The press's time, as the button matrix stamps it: the arranger's 500 ms under another root count from it.
+			Buttons::timeRecordButtonPressed = AudioEngine::audioSampleTimer;
+		}
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
@@ -415,6 +419,15 @@ public:
 			drawn.assign(screen.begin(), screen.end());
 		}
 		diff::Frame out = live_.frame(at_ms);
+		if (getCurrentUI() == &automationView && automationView.onArrangerView) {
+			// The view's graphics routine in the arranger's context, as the device runs it each frame (the scene's
+			// side runs the same frame): RECORD and the record-arming view's timers reach the arranger, then the
+			// frame is read again at the same time.
+			arrangerFrameUnderAnotherRoot();
+			const std::string popups = std::move(out.popups);
+			out = live_.frame(at_ms);
+			out.popups = popups + out.popups;
+		}
 		if (press_drawn) {
 			std::ranges::copy(drawn, screen.begin());
 			out.oled = page_major_to_pbm(drawn.data(), 128, 48);

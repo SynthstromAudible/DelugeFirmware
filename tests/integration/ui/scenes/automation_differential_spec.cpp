@@ -608,6 +608,21 @@ const std::vector<Gesture>& gestures() {
 	     }},
 	    {"status_record_arm", 68, 14, bit(K::ARRANGEMENT),
 	     [](K) { return Steps{}.hold(ButtonId::Record).pad(kMute, 0).release(ButtonId::Record).pad(kMute, 0); }},
+	    // RECORD held past its 500 ms opens the record-arming view: an audition pad waits while it is open, the
+	    // overview's shortcut still selects, and RECORD's release ends it (a frame later, as the arranger's routine
+	    // under another root reads it), the audition pad sounding its track again.
+	    {"status_record_hold", 68, 14, bit(K::ARRANGEMENT),
+	     [](K) {
+		     return Steps{}
+		         .hold(ButtonId::Record)
+		         .wait(600)
+		         .pad(kAudition, 0)
+		         .idle(130)
+		         .release(ButtonId::Record)
+		         .wait(30)
+		         .pad(kAudition, 0)
+		         .pad(kLpfX, kLpfY);
+	     }},
 	    {"status_in_editor", 68, 14, bit(K::ARRANGEMENT), [](K k) { return editor(k).pad(kMute, 0); }},
 	    // A row's audition held: the main pads, the velocity shortcut and the select encoder do nothing; its own status
 	    // pad does nothing, another's mutes.

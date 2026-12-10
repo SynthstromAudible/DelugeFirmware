@@ -256,13 +256,23 @@ private:
 
 	/// @name The arrangement's sidebar and timeline (`automation/arrangement.cpp`)
 	/// @{
-	/// @brief A pad of the tracks' sidebar: a status pad mutes, solos with X_ENC held, arms with RECORD; an audition
-	///        pad on the overview sounds its track; nothing under the VU meter.
+	/// @brief A pad of the tracks' sidebar: a status pad mutes, solos with X_ENC held, arms with RECORD or in the
+	///        record-arming view; an audition pad on the overview sounds its track; nothing under the VU meter.
 	shell::Result track_pad(const shell::UiEvent& event, const shell::UiContext& ctx);
 	/// @brief The hold the status pad of row @p y is pressed under.
 	[[nodiscard]] services::ClipLaunch::ArrangerHold arranger_hold(uint8_t y) const;
 	/// @brief The track auditioned from its row let go, the knobs back on the song.
 	void end_track_audition();
+	/// @brief RECORD pressed or released in the arrangement context: the record-arming view's timer, or its end, as
+	///        under the arranger. A press with SAVE held is the stem export's chord: no timer, and its release later
+	///        ends nothing. The transport takes RECORD after.
+	shell::Result record_button(bool on, const shell::UiContext& ctx);
+	/// @brief The record-arming view's timers at @p now_ms, on the arrangement's frame: RECORD's 500 ms (once, and not
+	///        with a row auditioned) and the view's blink.
+	void arming_tick(uint32_t now_ms);
+	/// @brief Whether the record-arming view is open: the arranger's arming mode, which an editor's pads, the audition
+	///        pads' presses and the view buttons wait out.
+	[[nodiscard]] bool arming() const { return launch_.arming_view(); }
 	/// @brief One frame of the arrangement under the context (`AutomationArrangement::arrangement_frame`); nothing in
 	///        a clip's context. `tick_at` paces it.
 	void follow_tick();
@@ -319,6 +329,8 @@ private:
 	std::optional<TrackAuditionHold> track_audition_;
 	/// CROSS_SCREEN held with no other button pressed since: its release toggles the follow mode.
 	bool cross_screen_alone_ = false;
+	/// RECORD held in the arrangement context, its press taken (not the stem export's chord with SAVE).
+	bool record_down_ = false;
 	/// When the arrangement's next frame is due (none before the first tick): `follow_tick` runs on the frame period.
 	std::optional<uint32_t> next_frame_ms_;
 };

@@ -78,6 +78,7 @@ void AutomationScene::reset() {
 	pad_selection_mode_ = false;
 	menu_view_ = false;
 	x_holding_ = false;
+	record_down_ = false;
 	restart_blink();
 	pending_entry_.reset();
 	seen_drum_.reset();
@@ -274,6 +275,7 @@ void AutomationScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	next_frame_ms_ = next_frame_ms_ && late < static_cast<int32_t>(shell::kGraphicsRoutineMs)
 	                     ? *next_frame_ms_ + shell::kGraphicsRoutineMs
 	                     : now_ms + shell::kGraphicsRoutineMs;
+	arming_tick(now_ms);
 	follow_tick();
 }
 
@@ -319,6 +321,11 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 	if (on && context_.kind == ContextKind::InstrumentClip && held != nullptr && held->auditioning() && event.x == 15
 	    && event.y == 1) {
 		return enter_note_editor();
+	}
+	// The record-arming view open: an editor's pads wait, as legacy's edit pads wait for no UI mode; the overview's
+	// shortcuts and SHIFT's still select.
+	if (arming() && mode() != Mode::Overview && (!ctx.shift || !on)) {
+		return handled();
 	}
 	if (mode() == Mode::Param && (!ctx.shift || !on)) {
 		return editor_pad(event, ctx);
@@ -412,10 +419,17 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 		// The scale button is the instrument clip screen's; a context without type buttons refuses it.
 		return context_.caps().type_buttons ? Result::unhandled() : handled();
 	case ButtonId::Keyboard:
-		// A row's audition held refuses the leave, as legacy's leaves wait for no UI mode.
-		return context_.caps().keyboard_button == Leave::Refused || track_audition_ ? handled() : Result::unhandled();
+		// A row's audition held or the record-arming view open refuses the leave, as legacy's leaves wait for no UI
+		// mode.
+		return context_.caps().keyboard_button == Leave::Refused || track_audition_ || arming() ? handled()
+		                                                                                        : Result::unhandled();
+	case ButtonId::Record:
+		return record_button(on, ctx);
 	case ButtonId::Clip:
 	case ButtonId::Session: {
+		if (arming()) {
+			return handled();
+		}
 		// SHIFT with either, or CLIP with a clip's row auditioned: the overview, any held note let go.
 		const services::NoteEditSession* s = session();
 		const bool auditioning = context_.kind == ContextKind::InstrumentClip && s != nullptr && s->auditioning();
