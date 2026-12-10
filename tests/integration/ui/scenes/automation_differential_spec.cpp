@@ -830,6 +830,23 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		    "held_before=false held_written=true steps=2 held_undone=true");
 	});
 
+	it("makes a cable its lane's clear removed with a knob's write, the stopped write's own step taking back both", _ {
+		SceneRun run{K::SYNTH};
+		run.feed(Steps{}.pad(kCableX, kCableY));
+		const project::ParamAddress cable = shortcut_cable();
+		expect(cable_held(cable)).to_be_true();
+		// SHIFT and the gold knob's push clear the lane: its zero-depth cable goes in the clear's step, which stays open
+		run.feed(Steps{}.chord(ButtonId::Shift, ButtonId::ModEnc1));
+		expect(cable_held(cable)).to_be_false();
+		const int32_t before = ne::undo_steps();
+		run.feed(Steps{}.turn(EncoderRole::GoldUpper, 3));
+		expect(cable_held(cable)).to_be_true();
+		expect(ne::undo_steps()).to_equal(before + 1);
+		run.feed(Steps{}.tap(ButtonId::Back));
+		expect(cable_held(cable)).to_be_false();
+		expect(ne::undo_steps()).to_equal(before);
+	});
+
 	it("opens no step and keeps the redo for a write whose cable the full mod matrix refuses", _ {
 		SceneRun run{K::SYNTH};
 		const project::ParamAddress cable = shortcut_cable();

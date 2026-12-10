@@ -123,10 +123,10 @@ struct EditLane {
 };
 
 /// The lane an edit of @p address writes, by its address exactly; none where the song holds no such param. A cable
-/// its sound does not hold yet is made first, at zero depth, inside the step the edit's writes record into, so one
-/// undo takes back the cable and the writes together: @p step opens or joins it, or, with none, the add goes where a
-/// value change goes (the open step, else a parameter change), as the edit's scalar write then does. Nothing is made,
-/// and no step opens, where the cable cannot be made, so the redo history stays.
+/// its sound does not hold yet is made first, at zero depth, inside the step the edit's writes record into, which
+/// @p step opens or joins (with none, the add goes where recordCableEdit puts it: the open step, else a parameter
+/// change), so one undo takes back the cable and the writes together. Nothing is made, and no step is left, where the
+/// cable cannot be made, so the redo history stays.
 std::optional<EditLane> lane_for_edit(const ParamAddress& address, std::optional<EditStep> step) {
 	if (std::optional<bridge::LaneTarget> lane = lane_as_is(address)) {
 		return EditLane{.lane = *lane, .step_opened = false};
@@ -139,18 +139,26 @@ std::optional<EditLane> lane_for_edit(const ParamAddress& address, std::optional
 	const std::optional<bridge::LaneTarget> lane =
 	    edits::cableDepthLaneForEdit(*currentSong, cable->owner, cable->source, cable->target);
 	if (!lane || lane->auto_param == nullptr) {
+		if (opened) {
+			actionLogger.drop_newest_step_if_empty();
+		}
 		return std::nullopt;
 	}
 	return EditLane{.lane = *lane, .step_opened = opened};
 }
 
-/// The lane a write of the knobs or the pads lands in, made as lane_for_edit() makes it: in the note-edit step a
-/// region's writes join, or for a @p scalar write (no region) where its value change goes.
+/// The lane a write of the knobs or the pads lands in, made as lane_for_edit() makes it, in the step the write's Edit
+/// records into: `SetParamValue`'s region write joins the note-edit step (NOTE_EDIT, ALLOWED); its @p scalar write
+/// (no region) joins the parameter-change step `recordUnautomatedParamChange` takes, which while the song records is
+/// the pass's own, found as recordCableEdit finds it. A change to either Edit's step is a change here too.
 std::optional<bridge::LaneTarget> lane_to_write(const ParamAddress& address, bool scalar = false) {
-	const std::optional<EditLane> found = lane_for_edit(
-	    address, scalar
-	                 ? std::nullopt
-	                 : std::optional<EditStep>{{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED}});
+	std::optional<EditStep> step = EditStep{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED};
+	if (scalar) {
+		const ActionType type = actionLogger.getParameterChangeActionType();
+		step = type == ActionType::RECORD ? std::nullopt
+		                                  : std::optional{EditStep{.type = type, .addition = ActionAddition::ALLOWED}};
+	}
+	const std::optional<EditLane> found = lane_for_edit(address, step);
 	return found ? std::optional{found->lane} : std::nullopt;
 }
 
@@ -417,6 +425,7 @@ public:
 			return false;
 		}
 		const ParamAddress at = lane_address(address);
+		// PasteParamAutomation's own step, AUTOMATION_PASTE, opened here for a cable the paste makes
 		const std::optional<EditLane> lane =
 		    lane_for_edit(at, EditStep{.type = ActionType::AUTOMATION_PASTE, .addition = ActionAddition::NOT_ALLOWED});
 		if (!lane) {

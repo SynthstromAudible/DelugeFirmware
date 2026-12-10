@@ -15,6 +15,12 @@
 
 namespace deluge::edits {
 
+PasteParamAutomation::PasteParamAutomation(project::ParamAddress address, int32_t startPos, int32_t endPos,
+                                           float scaleFactor, CopiedParamAutomation* copied,
+                                           SetParamValue::Resolve resolve)
+    : PasteParamAutomation(address, startPos, endPos, scaleFactor, copied, resolve, ActionAddition::NOT_ALLOWED) {
+}
+
 Error PasteParamAutomation::apply(Context& ctx) {
 	const std::optional<bridge::LaneTarget> lane = lane_for(ctx.song, address_, resolve_);
 	if (!lane || lane->auto_param == nullptr) {
