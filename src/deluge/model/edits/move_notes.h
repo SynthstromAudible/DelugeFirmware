@@ -8,6 +8,7 @@
 #include "project/note_params.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -34,6 +35,8 @@ public:
 
 	/// @return Whether it holds no node in any dimension.
 	[[nodiscard]] bool empty() const noexcept;
+	/// @return The bytes its node arrays take.
+	[[nodiscard]] std::size_t node_bytes() const noexcept;
 	/// @return Each expression dimension's nodes, for `AutoParam::stealNodes` and `insertStolenNodes`.
 	[[nodiscard]] std::array<StolenParamNodes, kNumExpressionDimensions>& dimensions() noexcept { return dimensions_; }
 
@@ -83,11 +86,8 @@ public:
 
 	/// @return Every source and destination row's notes before, as SetRowsNotes; Error::BUG for a gone clip.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// @return The bytes it holds, itself included.
-	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
-		return sizeof(*this) + moves_.capacity() * sizeof(NoteMove) + moved_.capacity() * sizeof(MovedNote)
-		       + kept_.capacity() * sizeof(StolenExpression);
-	}
+	/// @return The bytes it holds, itself and its kept MPE's nodes included.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
 	/// @return Whether it has no move.
 	[[nodiscard]] bool empty() const noexcept { return moves_.empty(); }
 	/// @return Where each move left its note, in the moves' order: one per move once applied, none before.

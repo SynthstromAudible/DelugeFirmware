@@ -77,6 +77,14 @@ bool StolenExpression::empty() const noexcept {
 	return std::ranges::all_of(dimensions_, [](const StolenParamNodes& s) { return s.num == 0; });
 }
 
+std::size_t StolenExpression::node_bytes() const noexcept {
+	std::size_t bytes = 0;
+	for (const StolenParamNodes& stolen : dimensions_) {
+		bytes += static_cast<std::size_t>(stolen.num) * sizeof(ParamNode);
+	}
+	return bytes;
+}
+
 void StolenExpression::release() noexcept {
 	for (StolenParamNodes& stolen : dimensions_) {
 		if (stolen.num != 0) {
@@ -105,6 +113,15 @@ void put_down_expression(Song& song, const project::NoteRowAddress& row, int32_t
 }
 
 MoveNotes::~MoveNotes() = default;
+
+std::size_t MoveNotes::memory_bytes() const noexcept {
+	std::size_t bytes = sizeof(*this) + moves_.capacity() * sizeof(NoteMove) + moved_.capacity() * sizeof(MovedNote)
+	                    + kept_.capacity() * sizeof(StolenExpression);
+	for (const StolenExpression& expression : kept_) {
+		bytes += expression.node_bytes();
+	}
+	return bytes;
+}
 
 std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 	const project::ClipId clip_id{clip_.clip_id};
