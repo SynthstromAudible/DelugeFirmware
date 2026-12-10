@@ -1,9 +1,10 @@
 # MIDI input over USB: a start, a burst of 48 clocks in one send (more than one USB transfer) and a stop, which the
-# transport follows (the tempo reads FAST while the burst's clocks arrive faster than any tempo, then 120 again); then an
-# identity request and a ping, whose replies the probe host reads back. Record-only: the `midi` steps go to the
-# Deluge's USB-MIDI through amidi, so the snapshots show what the device made of its USB input. MIDI learn from the
-# rig's USB-MIDI does not take a note (the same on the image before UMP input), so notes stay with the host scenario
-# midi-input.
+# transport follows (the tempo reads FAST while the burst's clocks arrive faster than any tempo, then 120 again); then
+# an identity request and a ping, whose replies the probe host reads back, and a card file opened and read over SysEx:
+# the read's reply (1,024 bytes of the file, 7-bit packed) is the largest SysEx the device sends, streamed in batches.
+# Record-only: the `midi` steps go to the Deluge's USB-MIDI through amidi, so the snapshots show what the device made of
+# its USB input. MIDI learn from the rig's USB-MIDI does not take a note (the same on the image before UMP input), so
+# notes stay with the host scenario midi-input.
 # card: content/card.img
 100   snapshot boot
 300   button Session down
@@ -17,4 +18,7 @@
 12000 midi f0 7e 7f 06 01 f7
 12300 midi f0 00 21 7b 01 00 f7
 13000 snapshot sysex
-13300 quit
+13300 midi f0 00 21 7b 01 04 02 7b 22 6f 70 65 6e 22 3a 7b 22 70 61 74 68 22 3a 22 2f 53 4f 4e 47 53 2f 70 72 6f 62 6c 65 6d 5f 73 6f 6e 67 73 2f 43 6f 72 64 61 65 2f 43 6f 72 64 61 65 2e 58 4d 4c 22 2c 22 77 72 69 74 65 22 3a 30 7d 7d f7
+14000 midi f0 00 21 7b 01 04 03 7b 22 72 65 61 64 22 3a 7b 22 66 69 64 22 3a 31 2c 22 61 64 64 72 22 3a 30 2c 22 73 69 7a 65 22 3a 31 30 32 34 7d 7d f7
+15000 snapshot file_read
+15300 quit
