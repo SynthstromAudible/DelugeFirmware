@@ -5,7 +5,7 @@ Gate rig-flash:
     refuses to write without that backup; it checks the trace pins before it loads anything, loads the slot writer
     into RAM, uploads the .uf2 and writes the request magic last, never writes a flash address itself, reads the
     writer's answer and, after its reset, what booted; a restore puts back the backed-up loader and app through the
-    same writer and never stage-0. Each region is read twice and kept only when both reads agree; a backup that no
+    same writer and never stage-0, and refuses a loader restore that would reset unconfirmed. Each region is read twice and kept only when both reads agree; a backup that no
     longer matches its manifest is refused, not replaced. `reset` checks the pins, clears WOVF, pulses nRESET and
     says whether each pending slot confirmed itself. With $DELUGE_SDK set, the SDK constants copied here are
     compared with its sources.
@@ -602,7 +602,7 @@ class Restore(unittest.TestCase):
     ):
         run = FakeRun(ok_answer)
         outs = rig_flash.restore(
-            self.src, run, self.estate, self.writer, reset=True, confirm=False
+            self.src, run, self.estate, self.writer, reset=True, confirm=True
         )
         self.assertEqual(len(outs), 2)
         (fam_l, loader), (fam_a, app) = (reassemble(u) for u in run.uploads)
@@ -620,7 +620,55 @@ class Restore(unittest.TestCase):
             and int(FLAGS_RE.match(ln)[1], 16)
             == rig_flash.REQUEST + rig_flash.MIRROR + 12
         ]
-        self.assertEqual(flags, [0, rig_flash.FLAG_RESET], "only the last write resets")
+        self.assertEqual(
+            flags,
+            [rig_flash.FLAG_CONFIRM, rig_flash.FLAG_CONFIRM | rig_flash.FLAG_RESET],
+            "only the last write resets",
+        )
+
+    def test_a_loader_restore_that_would_reset_unconfirmed_is_refused_before_the_probe(
+        self,
+    ):
+        # The writer's watchdog reset reads to stage-0 as a killed boot: the restored loader, pending, would be
+        # rolled back from at once.
+        run = FakeRun(ok_answer)
+        with self.assertRaises(rig_flash.RigFlashError) as caught:
+            rig_flash.restore(
+                self.src, run, self.estate, self.writer, reset=True, confirm=False
+            )
+        self.assertIn("--confirm-loader", str(caught.exception))
+        self.assertIn("--no-reset", str(caught.exception))
+        self.assertIn("rig_flash.py reset", str(caught.exception))
+        self.assertEqual(run.scripts, [])
+
+    def test_a_loader_restore_without_the_reset_needs_no_confirm(self):
+        run = FakeRun(ok_answer)
+        outs = rig_flash.restore(
+            self.src, run, self.estate, self.writer, reset=False, confirm=False
+        )
+        self.assertEqual(len(outs), 2)
+        self.assertTrue(all(o.ok for o in outs))
+
+    def test_the_cli_refuses_it_with_the_tool_s_exit_code(self):
+        with (
+            mock.patch.object(
+                rig_flash, "JLinkRunner", return_value=FakeRun(ok_answer)
+            ),
+            contextlib.redirect_stderr(io.StringIO()) as err,
+        ):
+            args = rig_flash.build_parser().parse_args(
+                [
+                    "restore",
+                    str(self.src),
+                    "--writer",
+                    str(self.writer),
+                    "--estate",
+                    str(self.estate),
+                ]
+            )
+            args.host = "probe-host"
+            self.assertEqual(rig_flash.run(args), rig_flash.EXIT_TOOL)
+        self.assertIn("--confirm-loader", err.getvalue())
 
     def test_an_app_slot_the_writer_cannot_take_is_skipped_and_said(self):
         self.flash["app-slot"] = app_bytes(self.app, version=1)
@@ -630,7 +678,7 @@ class Restore(unittest.TestCase):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             outs = rig_flash.restore(
-                src, run, self.estate, self.writer, reset=True, confirm=False
+                src, run, self.estate, self.writer, reset=True, confirm=True
             )
         self.assertEqual(len(outs), 1)
         self.assertEqual(reassemble(run.uploads[0])[0], rig_flash.FAMILY_LOADER)
@@ -901,6 +949,7 @@ class SdkConstants(unittest.TestCase):
             self.assertEqual(self.const(w, name), getattr(rig_flash, name), name)
         codes = {int(c) for c in re.findall(r"=> (\d+),\n", self.src(w))}
         self.assertEqual(codes, set(rig_flash.WRITER_REFUSALS))
+        self.assertFalse(codes & set(rig_flash.WRITER_RESERVED))
 
 
 class Lock(unittest.TestCase):

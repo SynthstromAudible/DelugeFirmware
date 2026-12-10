@@ -100,9 +100,10 @@ Recovery, when a written loader does not start:
   back on its own. `wdt-reset` makes that reset from the probe, after the trace-pin preflight and under the rig lock,
   for a hang the watchdog does not catch. The writer never writes the newest confirmed slot, so there is always a
   confirmed loader to fall back to. A loader written with `--confirm-loader` has no such fallback.
-- **A rescue image in RAM.** The slot writer runs from RAM whatever the flash holds: `restore DIR` (with
-  `--confirm-loader`, to boot it at once) writes the backed-up loader back as the newest. `restore` is for recovery
-  only. It skips a backed-up app slot holding no v2 image, so a restored v1 loader sits beside whatever v2 app was
+- **A rescue image in RAM.** The slot writer runs from RAM whatever the flash holds: `restore DIR` writes the
+  backed-up loader back as the newest. It refuses a loader restore that would end in the writer's watchdog reset
+  unconfirmed, which stage-0 would roll back from at once: pass `--confirm-loader` to boot it at that reset, or
+  `--no-reset` and then `reset` to give it its try. `restore` is for recovery only. It skips a backed-up app slot holding no v2 image, so a restored v1 loader sits beside whatever v2 app was
   written last. A known-good app-loader ELF
   can be loaded straight into RAM the same way, with the halt-only reset and `load`
   (`rig_flash.ram_load_commands()`, or `deluge-load` in `scripts/debug/gdbinit` through OpenOCD). That works only

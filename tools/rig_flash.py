@@ -36,7 +36,9 @@ write    needs a backup in the estate dir (`--estate`, .superpowers/estate/dapp-
 restore  writes the backup's kept loader (its newest confirmed boot slot) and its app back through the same writer:
          the loader into the boot slot not now kept, as the newest, then the app, resetting only after the last.
          Stage-0's block is never written. An app slot holding no v2 DAPP image (a v1 one, say) is left as it is, so
-         a restored v1 loader sits beside whatever v2 app was written last. It is for recovery only.
+         a restored v1 loader sits beside whatever v2 app was written last. It is for recovery only. A loader
+         restore that would end in the writer's watchdog reset unconfirmed is refused (stage-0 would roll back from
+         it at once): pass --confirm-loader, or --no-reset and then `reset`.
 
 A watchdog reset reads to stage-0 as a killed boot: a newly written loader, pending, is rolled back from at the reset
 that follows the write. `write --no-reset` then `reset` gives it its try. Where nRESET cannot be pulsed,
@@ -119,18 +121,17 @@ WRITER_REFUSALS = {
     22: "no sequence above both boot slots'",
     23: "the protection is locked down: power-cycle the Deluge",
     24: "the boot region's protection could not be lifted",
-    25: "the boot slot erase failed",
-    26: "the boot slot program failed",
     27: "the boot slot did not read back as written",
     28: "a boot slot write fell outside the slots",
     30: "the app is bigger than the app slot",
     31: "an app slot write fell outside the slots",
     32: "the app slot did not read back as written",
     40: "the confirm's lift was refused",
-    41: "the confirm word's program failed",
     42: "the confirm word did not read back",
     43: "the confirm word fell outside the slots",
 }
+# Codes the writer reserves and never sends: an erase or program failure shows as the read-back's (27, 42).
+WRITER_RESERVED = (25, 26, 41)
 
 # The UF2 format (deluge-sdk deluge_image::uf2) and the OLED Deluge's families.
 UF2_BLOCK = 512
@@ -1245,6 +1246,12 @@ def restore(
         jobs.append(("app", uf2_encode(app, FAMILY_APP)))
     if not jobs:
         raise RigFlashError(f"nothing in {src} to restore")
+    if keep is not None and reset and not confirm:
+        # Stage-0 reads the writer's watchdog reset as a killed boot, and rolls back from the pending loader at once.
+        raise RigFlashError(
+            "a restored loader is pending, and the writer's watchdog reset would roll back from it at once: pass "
+            "--confirm-loader, or --no-reset and then `rig_flash.py reset`"
+        )
     outs = []
     with tempfile.TemporaryDirectory(prefix="rig-flash-restore-") as tmp:
         for i, (name, data) in enumerate(jobs):
