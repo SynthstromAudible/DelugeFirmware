@@ -133,6 +133,10 @@ void deluge_host_usb_midi_in(const uint8_t* packets, uint32_t count) DELUGE_NOEX
 /// Host harness only: move up to `cap` bytes (whole packets) of what the app sent on the attached connection into
 /// `dst`, oldest first; returns how many. [task]
 uint32_t deluge_host_usb_midi_out_take(uint8_t* dst, uint32_t cap) DELUGE_NOEXCEPT;
+
+/// Host harness only: stall (true) or release (false) `port`'s output (0 DIN, 1 the USB peripheral). While stalled
+/// nothing leaves the port's queue, so it fills as it would behind a slow wire. [task]
+void deluge_host_midi_out_stall(DelugeMidiPort port, bool stalled) DELUGE_NOEXCEPT;
 #endif
 
 #ifdef __cplusplus
