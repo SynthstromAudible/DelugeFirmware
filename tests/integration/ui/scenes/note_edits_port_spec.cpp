@@ -33,23 +33,31 @@
 #include "gui/ui/ui.h"            // setRootUILowLevel, openUI
 #include "gui/views/instrument_clip_view.h"
 #include "hid/display/display.h"
+#include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/consequence/consequence_edit.h"
 #include "model/drum/gate_drum.h"
+#include "model/edits/reversible_edit.h"
+#include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "processing/engines/audio_engine.h"
 
 #include "support/global_guest_menu.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
+#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
 
 #include <array>
+#include <cstdio>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <utility>
@@ -123,6 +131,23 @@ project::PitchRow pitch_at(uint8_t y) {
 	        .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))};
 }
 
+/// @brief The records of the newest undo step: how many, and the merge key of each that is an Edit's.
+struct StepRecords {
+	int32_t count = 0;
+	std::vector<std::optional<deluge::edits::MergeKey>> keys;
+};
+StepRecords newest_step_records() {
+	StepRecords records;
+	const Action* step = actionLogger.firstAction[BEFORE];
+	for (const Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
+		records.count++;
+		if (c->type == Consequence::CONSEQUENCE_EDIT) {
+			records.keys.push_back(static_cast<const ConsequenceEdit*>(c)->merge_key());
+		}
+	}
+	return records;
+}
+
 } // namespace
 
 // clang-format off
@@ -190,12 +215,244 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		const std::optional<project::NoteSpan> target = deluge::gui::ui::shared_note_edit_session().leftmost_target();
 		expect(target.has_value()).to_be_true();
 		expect(display->hasPopup()).to_be_false();
+		deluge::gui::ui::note_edit::take(deluge::gui::ui::note_edit::Surface::CLIP_GRID); // the grid takes the turn
+		const int32_t steps = undo_steps();
+		deluge::ui::scenes::spec::PopupCapture popups;
 
 		deluge::gui::shell_host::note_edits().change_notes(deluge::gui::ui::note_edit::note_targets(),
 		                                                   {.param = project::NoteParam::VELOCITY, .offset = 1});
 
 		expect(deluge::gui::shell_host::note_edits().velocity(*target)).to_equal(std::optional<uint8_t>{80});
-		expect(display->hasPopup()).to_be_true(); // "Velocity: 80"
+		deluge::gui::ui::note_edit::give_up(deluge::gui::ui::note_edit::Surface::CLIP_GRID);
+		expect(popups.last_popup()).to_equal(std::string{"Velocity: 80"});
+		expect(undo_steps()).to_equal(steps);
+	});
+
+	// A held press whose note an undo took away keeps the values it was pressed with: a turn shows those, and with
+	// its popup up steps them, as main's.
+	it("turns a held press's own values when its note is gone", _ {
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		ActionLogGuard logs;
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		guard.select_note(80);
+		NoteRow* row = f.clip->getNoteRowOnScreen(0, currentSong);
+		expect(row).not_().to_be_null();
+		if (row == nullptr) {
+			return;
+		}
+		row->notes.erase(row->notes.begin(), row->notes.end());
+		setRootUILowLevel(&instrumentClipView); // the clip view takes the turns, as when it is the current UI
+		const int32_t steps = undo_steps();
+		deluge::ui::scenes::spec::PopupCapture popups;
+		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
+
+		edits.change_notes(deluge::gui::ui::note_edit::note_targets(),
+		                   {.param = project::NoteParam::ITERANCE, .offset = 1, .through_custom = false});
+		expect(popups.last_popup()).to_equal(std::string{"Iterance: OFF"});
+
+		edits.change_notes(deluge::gui::ui::note_edit::note_targets(),
+		                   {.param = project::NoteParam::PROBABILITY, .offset = -1, .through_custom = false});
+		expect(popups.last_popup()).to_equal(std::string{"Probability 95%"});
+		const std::optional<uint8_t> slot = deluge::gui::ui::note_edit::leftmost();
+		const std::optional<deluge::gui::ui::note_edit::Press> press =
+		    slot.has_value() ? deluge::gui::ui::note_edit::at(*slot) : std::nullopt;
+		expect(press.has_value()).to_be_true();
+		if (press.has_value()) {
+			expect(static_cast<int32_t>(press->probability)).to_equal(19);
+		}
+		expect(row->notes.empty()).to_be_true();
+		// the step a turn with its popup up opens, empty as no note changed
+		expect(undo_steps()).to_equal(steps + 1);
+		const Action* filed = actionLogger.firstAction[BEFORE];
+		expect(filed).not_().to_be_null();
+		if (filed != nullptr) {
+			expect(static_cast<int32_t>(filed->type)).to_equal(static_cast<int32_t>(ActionType::NOTE_EDIT));
+			expect(filed->firstConsequence).to_be_null();
+		}
+	});
+
+	it("turns a note's velocity with a popup up as one NOTE_EDIT step of one record, a further detent joining it", _ {
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		ActionLogGuard logs;
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
+		setRootUILowLevel(&instrumentClipView);
+		deluge::ui::scenes::spec::PopupCapture popups;
+		display->popupText("Velocity: 90");
+		const int32_t steps = undo_steps();
+		const std::array spans{project::NoteSpan{.row = one, .pos = 0, .length = 0}};
+		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
+
+		edits.change_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
+		expect(note_at(one, 0)->getVelocity()).to_equal(91);
+		expect(popups.last_popup()).to_equal(std::string{"Velocity: 91"});
+		expect(undo_steps()).to_equal(steps + 1);
+		edits.change_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
+
+		expect(note_at(one, 0)->getVelocity()).to_equal(92);
+		expect(popups.last_popup()).to_equal(std::string{"Velocity: 92"});
+		expect(undo_steps()).to_equal(steps + 1);
+		const StepRecords records = newest_step_records();
+		expect(records.count).to_equal(1);
+		expect(records.keys).to_equal(std::vector{std::optional{deluge::edits::MergeKey::NOTE_PARAMS}});
+		expect(static_cast<int32_t>(getCurrentInstrument()->defaultVelocity)).to_equal(92);
+	});
+
+	it("shows which way notes of different velocities went, not a value", _ {
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		ActionLogGuard logs;
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		const project::NoteRowAddress low = row_with_notes(0, {{0, 80}});
+		const project::NoteRowAddress high = row_with_notes(1, {{0, 100}});
+		setRootUILowLevel(&instrumentClipView);
+		deluge::ui::scenes::spec::PopupCapture popups;
+		display->popupText("Velocity: 80");
+		const std::array spans{project::NoteSpan{.row = low, .pos = 0, .length = 0},
+		                       project::NoteSpan{.row = high, .pos = 0, .length = 0}};
+
+		deluge::gui::shell_host::note_edits().change_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
+		expect(popups.last_popup()).to_equal(std::string{"Velocity increased"});
+		deluge::gui::shell_host::note_edits().change_notes(spans,
+		                                                   {.param = project::NoteParam::VELOCITY, .offset = -1});
+		expect(popups.last_popup()).to_equal(std::string{"Velocity decreased"});
+
+		expect(note_at(low, 0)->getVelocity()).to_equal(80);
+		expect(note_at(high, 0)->getVelocity()).to_equal(100);
+	});
+
+	it("changes velocity on the first detent under the automation view's note editor, raising no popup", _ {
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		ActionLogGuard logs;
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
+		setRootUILowLevel(&instrumentClipView);
+		deluge::gui::ui::note_edit::take(deluge::gui::ui::note_edit::Surface::AUTOMATION_NOTES);
+		deluge::ui::scenes::spec::PopupCapture popups;
+		const std::array spans{project::NoteSpan{.row = one, .pos = 0, .length = 0}};
+
+		deluge::gui::shell_host::change_notes(spans, {.param = project::NoteParam::VELOCITY, .offset = 1});
+		deluge::gui::ui::note_edit::give_up(deluge::gui::ui::note_edit::Surface::AUTOMATION_NOTES);
+
+		expect(note_at(one, 0)->getVelocity()).to_equal(91);
+		expect(popups.events().empty()).to_be_true();
+	});
+
+	it("shows a note's probability on the first detent and steps it with the popup up", _ {
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		ActionLogGuard logs;
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
+		setRootUILowLevel(&instrumentClipView);
+		deluge::ui::scenes::spec::PopupCapture popups;
+		const std::array spans{project::NoteSpan{.row = one, .pos = 0, .length = 0}};
+		const project::NoteParamChange down{.param = project::NoteParam::PROBABILITY, .offset = -1};
+
+		deluge::gui::shell_host::change_notes(spans, down);
+		expect(popups.last_popup()).to_equal(std::string{"Probability 100%"});
+		expect(note_at(one, 0)->getProbability()).to_equal(project::kProbabilityValueCount);
+		deluge::gui::shell_host::change_notes(spans, down);
+
+		expect(popups.last_popup()).to_equal(std::string{"Probability 95%"});
+		expect(note_at(one, 0)->getProbability()).to_equal(project::kProbabilityValueCount - 1);
+	});
+
+	// Outside the menu's row editor a row turn joins its step only while no time has passed; in the editor a held
+	// turn extends it.
+	it("files a row turn outside the row editor as a step of its own once time has passed", _ {
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		ActionLogGuard logs;
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
+		setRootUILowLevel(&instrumentClipView);
+		deluge::ui::scenes::spec::PopupCapture popups;
+		display->popupText("Probability 100%", PopupType::PROBABILITY);
+		const int32_t steps = undo_steps();
+		const project::RowParamChange down{.param = project::RowParam::PROBABILITY, .offset = -1};
+
+		deluge::gui::shell_host::change_row(one, down);
+		deluge::gui::shell_host::change_row(one, down);
+		expect(undo_steps()).to_equal(steps + 1);
+		AudioEngine::audioSampleTimer += 1;
+		deluge::gui::shell_host::change_row(one, down);
+
+		expect(undo_steps()).to_equal(steps + 2);
+		expect(static_cast<int32_t>(deluge::bridge::row_at(*currentSong, one)->probabilityValue))
+		    .to_equal(project::kProbabilityValueCount - 3);
+		expect(popups.last_popup()).to_equal(std::string{"Probability 85%"});
+	});
+
+	it("extends a row turn's step in the row editor however much time passes", _ {
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
+		ActionLogGuard logs;
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
+		instrumentClipView.select_display_row(0);
+		expect(open_note_mode_over_clip_view(f, menu::MenuContext::Root::NoteRowEditor)).to_be_true();
+		const int32_t steps = undo_steps();
+		const project::RowParamChange down{.param = project::RowParam::PROBABILITY, .offset = -1};
+
+		deluge::gui::shell_host::note_edits().change_row(one, down);
+		AudioEngine::audioSampleTimer += 1;
+		deluge::gui::shell_host::note_edits().change_row(one, down);
+
+		expect(undo_steps()).to_equal(steps + 1);
+		expect(static_cast<int32_t>(deluge::bridge::row_at(*currentSong, one)->probabilityValue))
+		    .to_equal(project::kProbabilityValueCount - 2);
+	});
+
+	it("steps a row's fill from FILL round to OFF outside the menu's row editor, its notes with it", _ {
+		deluge::ui::scenes::spec::UiStackGuard ui_guard;
+		ActionLogGuard logs;
+		RestoreNoteEditSession restore;
+		RealNoteSelectionGuard guard;
+		auto f = deluge::ui::scenes::spec::make_synth_song();
+		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}, {1, 90}});
+		NoteRow* row = deluge::bridge::row_at(*currentSong, one);
+		row->fillValue = std::to_underlying(project::FillMode::FILL);
+		setRootUILowLevel(&instrumentClipView);
+		deluge::ui::scenes::spec::PopupCapture popups;
+		display->popupText("FILL", PopupType::FILL);
+
+		deluge::gui::shell_host::change_row(one, {.param = project::RowParam::FILL, .offset = 1});
+
+		expect(static_cast<int32_t>(row->fillValue)).to_equal(std::to_underlying(project::FillMode::OFF));
+		expect(note_at(one, 0)->getFill()).to_equal(std::to_underlying(project::FillMode::OFF));
+		expect(note_at(one, 1)->getFill()).to_equal(std::to_underlying(project::FillMode::OFF));
+		expect(popups.last_popup()).to_equal(std::string{"OFF"});
+	});
+
+	// The host holds the gestures whole: its object names no instrument clip view member, only the clip screen's
+	// shims for the facts that screen shows.
+	it("links against no instrument clip view member", _ {
+		const std::string object = std::string{DELUGE_APP_OBJECT_DIR} + "/gui/ui/shell_host/note_edits.cpp.o";
+		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
+		std::vector<std::string> members;
+		if (FILE* nm = popen(("nm -C '" + object + "'").c_str(), "r"); nm != nullptr) {
+			std::array<char, 512> line{};
+			while (fgets(line.data(), static_cast<int>(line.size()), nm) != nullptr) {
+				const std::string text{line.data()};
+				if (const size_t at = text.find("InstrumentClipView::"); at != std::string::npos) {
+					members.push_back(text.substr(at, text.find('(', at) - at));
+				}
+			}
+			pclose(nm);
+		}
+		expect(members).to_equal(std::vector<std::string>{});
 	});
 
 	it("reads an existing row's probability, and nothing for a pitch with no row, making no row", _ {

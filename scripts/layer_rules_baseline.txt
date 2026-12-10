@@ -19,7 +19,7 @@ src/deluge/gui/views/automation/editor_layout/note.cpp	note-row-stacks	1
 src/deluge/gui/views/automation_view.cpp	no-param-kind-outside-runtime	47
 src/deluge/gui/views/automation_view.cpp	note-row-stacks	7
 src/deluge/gui/views/automation_view.h	no-param-kind-outside-runtime	2
-src/deluge/gui/views/instrument_clip_view.cpp	note-row-stacks	32
+src/deluge/gui/views/instrument_clip_view.cpp	note-row-stacks	29
 src/deluge/gui/views/view.cpp	no-param-kind-outside-runtime	17
 src/deluge/gui/views/view.h	no-param-kind-outside-runtime	5
 src/deluge/io/midi/device_specific/midi_device_lumi_keys.cpp	model-calls-ui	2

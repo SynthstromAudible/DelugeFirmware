@@ -30,10 +30,9 @@ std::expected<Inverse, Error> SetNoteRowLength::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	NoteRow* row = target->row;
-	const int32_t oldLength = stack->getLoopLength();
 	const int32_t oldPos = played_ ? played_->first : stack->getLastProcessedPos();
 	const bool hadIndependentPlayPosBefore = played_ ? played_->second : row->hasIndependentPlayPos();
-	Inverse inverse = SetRowNotes::for_run(ctx, *target, true, newLength_ - oldLength);
+	Inverse inverse = SetRowNotes::for_run(ctx, *target, true);
 	row->setLength(stack, newLength_, ctx.step, oldPos, hadIndependentPlayPosBefore); // might resume playback
 	return inverse;
 }

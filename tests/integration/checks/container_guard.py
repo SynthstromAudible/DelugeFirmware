@@ -24,7 +24,7 @@ kinds=<kind=n,...>`:
     CG-DRUM                  a drum added to a playing kit (Kit::addDrum()) and removed (Kit::removeDrum())
     CG-REPLACE               a playing clip's synth replaced (Song::replaceInstrument())
     CG-UNDO                  a logged note delete, undone
-    CG-ROWDRAG               the clip view's note-row drag (scrollVertical_dragSelectedNoteRow(): two rows swapped)
+    CG-ROWDRAG               the swap a note-row drag makes (NoteRowVector::swapRows(): two rows swapped)
     CG-CLIPMOVE              the session view's clip drag (ClipArray::swapClips())
     CG-OUTPUTMOVE            the arranger's output drag (Song::moveOutput(): a three-pointer splice)
     CG-QUANTIZE              a row quantized (NoteRow::quantize(), which rotates its notes in place)
@@ -127,21 +127,21 @@ Gate container-guard:
     (src/deluge/util/structural_edit_probe.h) that counts those made outside a section. With playback on the internal
     clock, each leg makes one edit through the model's own entry point and reports CG-<LEG> unguarded=<n>
     kinds=<kind=n,...>: NOTEADD, NOTEDEL, ROWADD, ROWDEL, CLIPNEW, CLIPDEL, CLIPDUP, ARRANGE, AUTOMATE, PATCHCABLE,
-    DRUM, REPLACE, UNDO, BIGROW (a row inserted below 128 others, with CG-MASK its host wall time), ROWDRAG (the clip
-    view's note-row drag), CLIPMOVE (the session view's clip drag), OUTPUTMOVE (the arranger's output drag) and QUANTIZE
-    (a row's notes rotated in place), plus the automation stores: RECORDKNOB (a knob recorded into automation, each
-    param_edit kernel and the live-record block one section, kind nodekernel), RELOCATE (an owner's own store the render
-    reaches first: it must read it in place and move nothing into the song's param stores, renderStoreEdits=0), CCLEARN,
-    CABLEADD and DRUMDEL (the clip and backed-param maps and the CC and cable-depth lanes, kind paramstore), and PASTE,
-    TRIM and STEAL (the engine's automation paste, trim and note-drag steal, each one compound edit); for the automation
-    legs CG-NODES leg=<LEG> lone=0 is also required: no automation node insert or erase at an index outside a compound
-    edit. What the probe can see: edits made through the containers' mutators and the song and kit list splices that
-    report to it. An edit that bypasses them -- a raw element swap, a reorder through operator[], a splice in some other
-    file -- is invisible to it; the reorders that would (the three drags and quantize's rotation) go through reporting,
-    sectioned mutators, and a grep of std::swap/rotate/sort and ->next/firstOutput/firstDrum writes found no other. All
-    legs are required to read unguarded=0; the others are reported. The run fails on a missing leg line, a fixture that
-    could not be built or a clock that never ran, or an edit that ends the process. Every golden run also prints
-    GUARD-UNGUARDED total=<n> at exit when any unguarded edit was made.
+    DRUM, REPLACE, UNDO, BIGROW (a row inserted below 128 others, with CG-MASK its host wall time), ROWDRAG (the swap
+    a note-row drag makes), CLIPMOVE (the session view's clip drag), OUTPUTMOVE (the arranger's output drag) and
+    QUANTIZE (a row's notes rotated in place), plus the automation stores: RECORDKNOB (a knob recorded into automation,
+    each param_edit kernel and the live-record block one section, kind nodekernel), RELOCATE (an owner's own store the
+    render reaches first: it must read it in place and move nothing into the song's param stores, renderStoreEdits=0),
+    CCLEARN, CABLEADD and DRUMDEL (the clip and backed-param maps and the CC and cable-depth lanes, kind paramstore),
+    and PASTE, TRIM and STEAL (the engine's automation paste, trim and note-drag steal, each one compound edit); for the
+    automation legs CG-NODES leg=<LEG> lone=0 is also required: no automation node insert or erase at an index outside a
+    compound edit. What the probe can see: edits made through the containers' mutators and the song and kit list splices
+    that report to it. An edit that bypasses them -- a raw element swap, a reorder through operator[], a splice in some
+    other file -- is invisible to it; the reorders that would (the three drags and quantize's rotation) go through
+    reporting, sectioned mutators, and a grep of std::swap/rotate/sort and ->next/firstOutput/firstDrum writes found no
+    other. All legs are required to read unguarded=0; the others are reported. The run fails on a missing leg line, a
+    fixture that could not be built or a clock that never ran, or an edit that ends the process. Every golden run also
+    prints GUARD-UNGUARDED total=<n> at exit when any unguarded edit was made.
 """
 
 from scenario_gate import field, int_field, tag

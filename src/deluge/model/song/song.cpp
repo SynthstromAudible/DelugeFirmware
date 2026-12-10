@@ -2669,6 +2669,21 @@ deluge::effects::MasterChainInputs Song::renderAudio(std::span<StereoSample> out
 	return master;
 }
 
+namespace {
+
+/// @brief @p gap samples scaled by the samples-per-tick ratio @p new_time_big / @p old_time_big (both 32.32).
+///
+/// The product goes through a float: @p new_time_big can be huge, and below about 2 BPM the product overflows even a
+/// `uint64_t`. A product of 2^32 or more saturates to `UINT32_MAX`, as the device's float-to-unsigned conversion does;
+/// every product below it converts exactly as an unchecked conversion would.
+uint32_t scale_timer_tick_gap(uint32_t gap, uint64_t new_time_big, uint64_t old_time_big) {
+	const float scaled = (float)gap * new_time_big / old_time_big;
+	constexpr float kTwoTo32 = 4294967296.0f;
+	return scaled < kTwoTo32 ? static_cast<uint32_t>(scaled) : UINT32_MAX;
+}
+
+} // namespace
+
 void Song::setTimePerTimerTick(uint64_t newTimeBig, bool shouldLogAction) {
 
 	if (shouldLogAction) {
@@ -2680,10 +2695,8 @@ void Song::setTimePerTimerTick(uint64_t newTimeBig, bool shouldLogAction) {
 		uint32_t timeSinceLastTimerTick =
 		    AudioEngine::audioSampleTimer - (uint32_t)(playbackHandler.timeLastTimerTickBig >> 32);
 
-		// Using intermediary float here is best: newTimeBig might be a huge number, and below about 2bpm (so not
-		// that low), multiplying it by timeSinceLastTimerTick can overflow a uint64_t
 		timeSinceLastTimerTick =
-		    (float)timeSinceLastTimerTick * newTimeBig / project.transport.samples_per_timer_tick_big;
+		    scale_timer_tick_gap(timeSinceLastTimerTick, newTimeBig, project.transport.samples_per_timer_tick_big);
 
 		playbackHandler.timeLastTimerTickBig =
 		    (uint64_t)(uint32_t)(AudioEngine::audioSampleTimer - timeSinceLastTimerTick) << 32;
@@ -2691,9 +2704,10 @@ void Song::setTimePerTimerTick(uint64_t newTimeBig, bool shouldLogAction) {
 		uint32_t timeTilNextTimerTick =
 		    (uint32_t)(playbackHandler.timeNextTimerTickBig >> 32) - AudioEngine::audioSampleTimer;
 
-		// Using intermediary float here is best: newTimeBig might be a huge number, and below about 2bpm (so not
-		// that low), multiplying it by timeSinceLastTimerTick can overflow a uint64_t
-		timeTilNextTimerTick = (float)timeTilNextTimerTick * newTimeBig / project.transport.samples_per_timer_tick_big;
+		// A next tick the render has not yet actioned lies behind the timer: its gap wraps to nearly 2^32, and a
+		// slower tempo saturates it, so the tick lands one sample behind the timer and is actioned at once.
+		timeTilNextTimerTick =
+		    scale_timer_tick_gap(timeTilNextTimerTick, newTimeBig, project.transport.samples_per_timer_tick_big);
 
 		playbackHandler.timeNextTimerTickBig = (uint64_t)(AudioEngine::audioSampleTimer + timeTilNextTimerTick) << 32;
 	}

@@ -18,8 +18,12 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
+#include "hid/display/display.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/change_scale.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -31,8 +35,12 @@
 
 #include "cppspec.hpp"
 
+#include <array>
+#include <cstdio>
+#include <filesystem>
 #include <format>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -41,6 +49,7 @@
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;
 namespace project = deluge::project;
+using deluge::music::PENTATONIC_MINOR_SCALE;
 using deluge::ui::scenes::spec::RecordingClipCommands;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
@@ -139,6 +148,12 @@ std::string quantize_and_song() {
 	                   deluge::gui::ui::note_edit::auditioned_count(), ne::model_digest());
 }
 
+/// @return The newest undo step's type, none with an empty log.
+std::optional<int32_t> newest_step_type() {
+	const Action* newest = actionLogger.firstAction[BEFORE];
+	return newest != nullptr ? std::optional{static_cast<int32_t>(newest->type)} : std::nullopt;
+}
+
 /// @brief The velocity shortcut pad: the automation view's note editor, from an audition.
 constexpr uint8_t kShortcutX = 15;
 constexpr uint8_t kShortcutY = 1;
@@ -150,18 +165,128 @@ constexpr uint8_t kLpfY = 7;
 
 // clang-format off
 describe clip_commands_group("scenes::bind ClipCommands, the host's port over the clip screen's commands", $ {
-	it("transposes the key as the view's vertical turn with the encoder pressed does, the clip's scroll kept", _ {
+	it("transposes the key by an octave in one scale-change step, the clip's scroll kept on the notes", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
-		run.begin({Step::press(ButtonId::YEnc, true)});
-		const std::string before = song_and_scroll();
-		run.feed({Step::turn(EncoderRole::Vertical, 1)});
-		const std::string legacy = song_and_scroll();
+		run.begin();
+		expect(ne::model_digest()).to_contain(std::string{"[r1 y=1 p62 "});
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(35);
 
-		run.begin({Step::press(ButtonId::YEnc, true)});
 		expect(deluge::gui::shell_host::clip_commands().transpose_key(current_clip(), 1)).to_be_true();
 
-		expect(legacy).not_().to_equal(before);
-		expect(song_and_scroll()).to_equal(legacy);
+		const std::string digest = ne::model_digest();
+		expect(digest).to_contain(std::string{"[r1 y=1 p74 "});
+		expect(digest).to_contain(std::string{"[r2 y=3 p77 "});
+		expect(digest).to_contain(std::string{"[r3 y=5 p81 "});
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(42);
+		expect(ne::undo_steps()).to_equal(1);
+		expect(newest_step_type()).to_equal(std::optional{static_cast<int32_t>(ActionType::SCALE_CHANGE)});
+	});
+
+	// The nudge's step restores the scroll with the rows both ways: undone, the rows and the scroll as before; redone,
+	// the rows and the scroll as the nudge left them, so the notes stay on pad rows 1, 3 and 5.
+	it("keeps the notes on screen when a key nudge is undone and redone", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(35);
+		const std::string before = ne::model_digest();
+		run.feed({Step::press(ButtonId::YEnc, true), Step::turn(EncoderRole::Vertical, 1),
+		          Step::press(ButtonId::YEnc, false)});
+		const std::string nudged = ne::model_digest();
+		expect(nudged).to_contain(std::string{"[r1 y=1 p74 "});
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(42);
+
+		run.feed({Step::press(ButtonId::Back, true), Step::press(ButtonId::Back, false)});
+		expect(ne::model_digest()).to_equal(before);
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(35);
+
+		run.feed({Step::press(ButtonId::Shift, true), Step::press(ButtonId::Back, true),
+		          Step::press(ButtonId::Back, false), Step::press(ButtonId::Shift, false)});
+		expect(ne::model_digest()).to_equal(nudged);
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(42);
+	});
+
+	// A run of whole-clip shifts that comes back to its start keeps its step, as main's shift adds each turn to the
+	// open step and never drops it.
+	it("keeps the step of a whole-clip shift run back at its start", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const std::string before = ne::clip_digest(*getCurrentInstrumentClip());
+
+		run.feed({Step::press(ButtonId::YEnc, true), Step::turn(EncoderRole::Horizontal, 1)});
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).not_().to_equal(before);
+		run.feed({Step::turn(EncoderRole::Horizontal, -1), Step::press(ButtonId::YEnc, false)});
+
+		expect(ne::undo_steps()).to_equal(1);
+		expect(newest_step_type()).to_equal(std::optional{static_cast<int32_t>(ActionType::CLIP_HORIZONTAL_SHIFT)});
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(before);
+	});
+
+	// Every scale change's step puts back, on redo, the key and the scroll the change left, so the rows show where they
+	// did after the change.
+	it("redoes a root change with the rows where the change left them", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		expect(deluge::edits::change_scale(*currentSong, deluge::edits::scale::ChangeRoot{
+		                                                     .root = 2, .clip_keeping_scroll = current_clip()}))
+		    .to_equal(Error::NONE);
+		const std::string changed = ne::model_digest();
+		expect(changed).to_contain(std::string{"[r1 y=2 p62 "});
+		expect(changed).to_contain(std::string{"[r2 y=4 p65 "});
+		expect(changed).to_contain(std::string{"[r3 y=6 p69 "});
+
+		actionLogger.revert(BEFORE);
+		expect(ne::model_digest()).to_contain(std::string{"[r2 y=3 p65 "});
+		actionLogger.revert(AFTER);
+
+		expect(ne::model_digest()).to_equal(changed);
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(35);
+	});
+
+	it("redoes a scale change with the rows and the scroll where the change left them", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		expect(deluge::edits::change_scale(*currentSong,
+		                                   deluge::edits::scale::SetPresetScale{.scale = PENTATONIC_MINOR_SCALE}))
+		    .to_equal(Error::NONE);
+		const std::string changed = ne::model_digest();
+		expect(changed).to_contain(std::string{"[r1 y=0 p62 "});
+		expect(changed).to_contain(std::string{"[r3 y=3 p69 "});
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(25);
+
+		actionLogger.revert(BEFORE);
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(35);
+		actionLogger.revert(AFTER);
+
+		expect(ne::model_digest()).to_equal(changed);
+		expect(getCurrentInstrumentClip()->yScroll).to_equal(25);
+	});
+
+	// A held run sums its shifts into one step: +2 then −1 leaves the clip a square on, and one undo takes it back;
+	// +2, −1, −1 comes back to the start and keeps the step.
+	it("sums a multi-detent whole-clip shift run into one step, kept at its start", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const std::string before = ne::clip_digest(*getCurrentInstrumentClip());
+		run.feed({Step::press(ButtonId::YEnc, true), Step::turn(EncoderRole::Horizontal, 1),
+		          Step::press(ButtonId::YEnc, false)});
+		const std::string one_on = ne::clip_digest(*getCurrentInstrumentClip());
+		actionLogger.revert(BEFORE);
+		actionLogger.deleteAllLogs();
+
+		run.feed({Step::press(ButtonId::YEnc, true), Step::turn(EncoderRole::Horizontal, 2),
+		          Step::turn(EncoderRole::Horizontal, -1)});
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(one_on);
+		expect(ne::undo_steps()).to_equal(1);
+		run.feed({Step::turn(EncoderRole::Horizontal, -1), Step::press(ButtonId::YEnc, false)});
+
+		expect(ne::undo_steps()).to_equal(1);
+		expect(newest_step_type()).to_equal(std::optional{static_cast<int32_t>(ActionType::CLIP_HORIZONTAL_SHIFT)});
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(before);
+
+		run.feed({Step::press(ButtonId::YEnc, true), Step::turn(EncoderRole::Horizontal, 2),
+		          Step::turn(EncoderRole::Horizontal, -1), Step::press(ButtonId::YEnc, false)});
+		actionLogger.revert(BEFORE);
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(before);
 	});
 
 	it("leaves another clip's key alone", _ {
@@ -173,19 +298,16 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		expect(song_and_scroll()).to_equal(before);
 	});
 
-	it("opens the kit-row save browser for a kit row as SAVE with its audition pad does", _ {
+	it("opens the kit-row save browser for a kit row, SAVE's hold ended", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin({Step::press(ButtonId::Save, true)});
 		expect(guest_top()).to_equal(std::string{"closed"});
-		run.feed({Step::pad(kAudition, 1, true)});
-		const std::string legacy = guest_top() + " | " + ne::ui_digest();
 
-		run.begin({Step::press(ButtonId::Save, true)});
 		expect(deluge::gui::shell_host::clip_commands().save_kit_row(address_at(1))).to_be_true();
 
-		expect(legacy).to_contain(std::format("kind={} save=true",
+		expect(guest_top()).to_equal(std::format("kind={} save=true",
 		                                         static_cast<int32_t>(deluge::ui::scenes::save::kSaveSceneKind)));
-		expect(guest_top() + " | " + ne::ui_digest()).to_equal(legacy);
+		expect(currentUIMode).to_equal(static_cast<uint32_t>(UI_MODE_NONE));
 	});
 
 	it("saves no row of a melodic clip", _ {
@@ -195,72 +317,77 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		expect(guest_top()).to_equal(std::string{"closed"});
 	});
 
-	it("arms a kit row's mute command in MIDI learn as the view's mute pad does, and lets it go", _ {
+	it("arms a kit row's mute command in MIDI learn, and lets it go", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin({Step::press(ButtonId::Learn, true)});
 		const std::string before = learning_mute_of(2);
-		run.feed({Step::pad(kMute, 2, true)});
-		const std::string legacy_on = learning_mute_of(2);
-		run.feed({Step::pad(kMute, 2, false)});
-		const std::string legacy_off = learning_mute_of(2);
-
-		run.begin({Step::press(ButtonId::Learn, true)});
 		const project::NoteRowAddress row = address_at(2);
+
 		deluge::gui::shell_host::clip_commands().learn_mute_pad(row, true);
-		const std::string port_on = learning_mute_of(2);
+		expect(learning_mute_of(2))
+		    .to_equal(std::format("thing={} mute_of_row=true", static_cast<int32_t>(MidiLearn::NOTEROW_MUTE)));
 		deluge::gui::shell_host::clip_commands().learn_mute_pad(row, false);
 
-		expect(legacy_on).not_().to_equal(before);
-		expect(legacy_on).to_contain(std::string{"mute_of_row=true"});
-		expect(port_on).to_equal(legacy_on);
-		expect(learning_mute_of(2)).to_equal(legacy_off);
+		expect(before).to_equal(std::format("thing={} mute_of_row=false", static_cast<int32_t>(MidiLearn::NONE)));
+		expect(learning_mute_of(2)).to_equal(before);
 	});
 
-	it("arms a kit row's input in MIDI learn as the view's audition pad does", _ {
+	it("arms no mute command for a melodic clip's row", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::press(ButtonId::Learn, true)});
+		deluge::gui::shell_host::clip_commands().learn_mute_pad(address_at(kRow), true);
+		expect(static_cast<int32_t>(view.thingPressedForMidiLearn)).to_equal(static_cast<int32_t>(MidiLearn::NONE));
+	});
+
+	it("arms a kit row's input in MIDI learn", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin({Step::press(ButtonId::Learn, true)});
-		run.feed({Step::pad(kAudition, 1, true)});
-		const std::string legacy = learning_input_of(1);
-
-		run.begin({Step::press(ButtonId::Learn, true)});
 		deluge::gui::shell_host::clip_commands().learn_audition_pad(address_at(1), true);
-
-		expect(legacy).to_contain(std::string{"input_of_row=true"});
-		expect(learning_input_of(1)).to_equal(legacy);
+		expect(learning_input_of(1))
+		    .to_equal(std::format("thing={} input_of_row=true", static_cast<int32_t>(MidiLearn::DRUM_INPUT)));
 	});
 
-	it("doubles the clip as SHIFT with the horizontal encoder's press does, in one undo step", _ {
+	it("arms a melodic clip's instrument input in MIDI learn whatever its row", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
-		run.begin({Step::press(ButtonId::Shift, true)});
-		const int32_t length = getCurrentInstrumentClip()->loopLength();
-		const int32_t steps = ne::undo_steps();
-		// the first press zooms to the whole clip when it is not shown whole; the next doubles it
-		press_until_doubled(run, length);
-		const std::string legacy = ne::model_digest();
+		run.begin({Step::press(ButtonId::Learn, true)});
+		deluge::gui::shell_host::clip_commands().learn_audition_pad(
+		    project::PitchRow{.clip = project::ClipId{current_clip().clip_id}, .pitch = 60}, true);
+		expect(static_cast<int32_t>(view.thingPressedForMidiLearn))
+		    .to_equal(static_cast<int32_t>(MidiLearn::INSTRUMENT_INPUT));
+	});
 
-		run.begin({Step::press(ButtonId::Shift, true)});
+	it("doubles the clip, its notes repeated, in one clip-multiply step", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		const int32_t length = clip->loopLength();
+		expect(ne::model_digest()).to_contain(std::string{"[r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0: "
+		                                                  "120/24/80/20/0/0 288/24/80/20/0/0]"});
+
 		expect(deluge::gui::shell_host::clip_commands().double_length(current_clip())).to_be_true();
 
-		expect(getCurrentInstrumentClip()->loopLength()).to_equal(length * 2);
-		expect(ne::undo_steps()).to_equal(steps + 1);
-		expect(ne::model_digest()).to_equal(legacy);
+		expect(clip->loopLength()).to_equal(length * 2);
+		expect(ne::model_digest())
+		    .to_contain(std::format("[r2 y=3 p65 prob=20 it=0 fill=0 dir=3 len=0 mute=0: 120/24/80/20/0/0 "
+		                            "288/24/80/20/0/0 {}/24/80/20/0/0 {}/24/80/20/0/0]",
+		                            120 + length, 288 + length));
+		expect(ne::undo_steps()).to_equal(1);
+		expect(newest_step_type()).to_equal(std::optional{static_cast<int32_t>(ActionType::CLIP_MULTIPLY)});
 	});
 
-	it("ends quantize once no audition is held, as the release of the audition does", _ {
+	it("ends quantize and its popup once no audition is held", _ {
 		const QuantizeOn quantize;
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Tempo, 1)});
 		expect(currentUIMode & UI_MODE_QUANTIZE).not_().to_equal(0u);
-		run.feed({Step::pad(kAudition, kRow, false)});
-		const std::string legacy = ne::ui_digest();
+		expect(display->hasPopupOfType(PopupType::QUANTIZE)).to_be_true();
 
-		run.begin({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Tempo, 1)});
 		// the audition's own release is the caller's
 		(void)deluge::gui::ui::audition_release_on(deluge::gui::ui::note_edit::Surface::CLIP_GRID, kRow);
 		deluge::gui::shell_host::clip_commands().stop_quantize(current_clip());
 
 		expect(currentUIMode & UI_MODE_QUANTIZE).to_equal(0u);
-		expect(ne::ui_digest()).to_equal(legacy);
+		expect(display->hasPopupOfType(PopupType::QUANTIZE)).to_be_false();
 	});
 
 	it("leaves quantize and the audition held while an audition is held", _ {
@@ -389,6 +516,88 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 
 		expect(getCurrentInstrumentClip()->loopLength()).to_equal(length * 2);
 		expect(ne::model_digest()).to_equal(legacy);
+	});
+
+	// The instrument clip view's own arms reach the port, so each command has the host's one body.
+	it("receives the clip view's key transpose: the vertical encoder pressed and turned", _ {
+		RecordingClipCommands fake;
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const Routed routed{fake};
+		const std::string before = ne::model_digest();
+		run.feed({Step::press(ButtonId::YEnc, true), Step::turn(EncoderRole::Vertical, 1)});
+
+		expect(fake.calls).to_equal(std::vector<std::string>{std::format("transpose_key {} +1", current_clip().clip_id)});
+		expect(ne::model_digest()).to_equal(before);
+	});
+
+	it("receives the clip view's kit-row save: SAVE with an audition pad", _ {
+		RecordingClipCommands fake;
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const Routed routed{fake};
+		run.feed({Step::press(ButtonId::Save, true), Step::pad(kAudition, 1, true)});
+
+		expect(fake.calls).to_equal(std::vector<std::string>{
+		    "save_kit_row " + deluge::ui::scenes::spec::describe(project::RowAddress{address_at(1)})});
+	});
+
+	it("receives the clip view's MIDI learns: LEARN with a mute pad, then an audition pad", _ {
+		RecordingClipCommands fake;
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const Routed routed{fake};
+		const std::string audition_row = deluge::ui::scenes::spec::describe(project::RowAddress{address_at(1)});
+		const std::string mute_row = deluge::ui::scenes::spec::describe(project::RowAddress{address_at(2)});
+		run.feed({Step::press(ButtonId::Learn, true), Step::pad(kMute, 2, true), Step::pad(kMute, 2, false),
+		          Step::pad(kAudition, 1, true), Step::pad(kAudition, 1, false)});
+
+		expect(fake.calls).to_equal(std::vector<std::string>{
+		    "learn_mute_pad " + mute_row + " on", "learn_mute_pad " + mute_row + " off",
+		    "learn_audition_pad " + audition_row + " on", "learn_audition_pad " + audition_row + " off"});
+	});
+
+	it("receives the clip view's clip double: SHIFT with the horizontal encoder's press", _ {
+		RecordingClipCommands fake;
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::press(ButtonId::Shift, true)});
+		// the first press zooms to the whole clip when it is not shown whole; the next doubles it
+		run.feed({Step::press(ButtonId::XEnc, true), Step::press(ButtonId::XEnc, false)});
+		const Routed routed{fake};
+		run.feed({Step::press(ButtonId::XEnc, true), Step::press(ButtonId::XEnc, false)});
+
+		expect(fake.calls).to_equal(std::vector<std::string>{std::format("double_length {}", current_clip().clip_id)});
+	});
+
+	it("receives the clip view's quantize end: the audition let go while quantizing", _ {
+		const QuantizeOn quantize;
+		RecordingClipCommands fake;
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Tempo, 1)});
+		const Routed routed{fake};
+		run.feed({Step::pad(kAudition, kRow, false)});
+
+		expect(fake.calls).to_equal(std::vector<std::string>{std::format("stop_quantize {}", current_clip().clip_id)});
+		expect(deluge::gui::ui::note_edit::row_auditioned(kRow)).to_be_false();
+	});
+
+	// The host builds each command from its address, so its object names no instrument clip view member: the clip
+	// screen's colours and zoom it shows are the screen's shims.
+	it("links against no instrument clip view member", _ {
+		const std::string object = std::string{DELUGE_APP_OBJECT_DIR} + "/gui/ui/shell_host/clip_commands.cpp.o";
+		expect(std::filesystem::exists(object)).to_be_true(object + " is built");
+		std::vector<std::string> members;
+		if (FILE* nm = popen(("nm -C '" + object + "'").c_str(), "r"); nm != nullptr) {
+			std::array<char, 1024> line{};
+			while (fgets(line.data(), static_cast<int>(line.size()), nm) != nullptr) {
+				const std::string text{line.data()};
+				if (const size_t at = text.find("InstrumentClipView::"); at != std::string::npos) {
+					members.push_back(text.substr(at, text.find('(', at) - at));
+				}
+			}
+			pclose(nm);
+		}
+		expect(members).to_equal(std::vector<std::string>{});
 	});
 
 	it("records each call as a line on the recording fake", _ {

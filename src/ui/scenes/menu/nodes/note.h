@@ -111,7 +111,7 @@ ValueText value_text_fill(const MenuContext& ctx, int32_t value, ValueTextUse us
 size_t fill_names(const MenuContext& ctx, std::span<std::string_view> out);
 /// `Probability::drawPixelsForOled` (both editors): the percentage, then " (L)" when it latches.
 ValueText leaf_text_probability(const MenuContext& ctx, int32_t value, ValueTextUse use, std::span<char> out);
-/// `Fill::drawPixelsForOled` (both editors): `InstrumentClipView::getFillString`, the notification's text.
+/// `Fill::drawPixelsForOled` (both editors): main's `InstrumentClipView::getFillString`, the notification's text.
 ValueText leaf_text_fill(const MenuContext& ctx, int32_t value, ValueTextUse use, std::span<char> out);
 /// `IterancePreset::drawPixelsForOled` (both editors): "N of M" with the long labels, the notification's text.
 ValueText leaf_text_iterance(const MenuContext& ctx, int32_t value, ValueTextUse use, std::span<char> out);

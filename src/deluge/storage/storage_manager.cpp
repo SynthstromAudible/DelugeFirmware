@@ -412,27 +412,6 @@ Error StorageManager::openFavouriteFile(char const* path) {
 	return error;
 }
 
-Error StorageManager::parsePatternDocument(bool overwriteExisting, bool noScaling, bool previewOnly,
-                                           bool selectedDrumOnly) {
-	AudioEngine::logAction("readPatternFile");
-
-	Error error = instrumentClipView.pasteNotesFromFile(*activeDeserializer, overwriteExisting, noScaling, previewOnly,
-	                                                    selectedDrumOnly);
-
-	bool fileSuccess = activeDeserializer->closeWriter();
-
-	// If that somehow didn't work...
-	if (error != Error::NONE || !fileSuccess) {
-		if (!fileSuccess) {
-			error = Error::SD_CARD;
-		}
-
-		return error;
-	}
-
-	return Error::NONE;
-}
-
 // Returns error status
 /**
  * Special function to read a synth preset into a sound drum

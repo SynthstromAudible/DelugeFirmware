@@ -43,7 +43,8 @@ these differences.
 | `zoom_slide` | `zoom_slide` (a horizontal zoom's running step over the main pads; the slide is the trailing `z`) | the marker editor, the audio clip view |
 | `scroll_slide` | `scroll_slide` (a horizontal scroll's running step over the main pads; the slide is the trailing `s`) | the audio clip view |
 | `audio_clip` | `clip_markers` (`ClipMarkers`: the start and end markers, lit or dim, and the grey past the end) | the audio clip view |
-| `clip_sidebar` | `clip_sidebar` (`ClipSidebar`: both sidebar columns black, and the session macros in the first while SESSION is held) | the audio clip view |
+| `clip_sidebar` | `clip_sidebar` (`ClipSidebar`: an instrument clip's mute and audition pads per row with the edited row's blink, or both columns black, and the session macros in the first while SESSION is held) | the audio clip view; the rows for the instrument clip scene (scene branch) |
+| `note_grid` | `note_grid` (`NoteGrid`: each row's notes, the accidentals behind an in-scale row, the undefined area, the note editor's held and pulsing notes, the tick squares) | the instrument clip scene (scene branch) |
 | `favourites` | `favourites` (`FavouritePads`: the favourites row's colours, the bank row's beneath it or none, and the favourite and bank to flash; returns each row's `Response`) | the file browser |
 
 Specs: `tests/unit/ui/views/grid/`.

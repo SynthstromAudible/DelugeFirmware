@@ -234,6 +234,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		expect(p.note_row_edits).not_().to_be_null();
 		expect(p.note_writes).not_().to_be_null();
 		expect(p.clip_commands).not_().to_be_null();
+		expect(p.note_clipboard).not_().to_be_null();
 		expect(p.arrangement).not_().to_be_null();
 		expect(p.arrangement_scroll).not_().to_be_null();
 		expect(p.arrangement_edits).not_().to_be_null();

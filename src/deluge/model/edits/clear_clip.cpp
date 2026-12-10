@@ -52,7 +52,8 @@ std::expected<Inverse, Error> ClearRowArea::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	Inverse inverse = SetRowNotes::for_run(ctx, *target);
-	target->row->clearArea(start_, length_, stack, target->clip->loopLength()); // no cross-screen
+	const uint32_t screen = every_screen_ ? target->clip->getWrapEditLevel() : target->clip->loopLength();
+	target->row->clearArea(start_, length_, stack, screen);
 	return inverse;
 }
 

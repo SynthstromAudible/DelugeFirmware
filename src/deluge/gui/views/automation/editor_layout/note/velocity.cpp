@@ -17,6 +17,7 @@
 
 #include "gui/views/automation/editor_layout/note/velocity.h"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/instrument_clip_helpers.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -383,7 +384,7 @@ void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* mode
 		return;
 	}
 
-	int32_t velocityValue = 0;
+	deluge::gui::shell_host::ShownVelocity velocityValue;
 
 	for (uint8_t i = 0; i < note_edit::kSlots; i++) {
 		std::optional<note_edit::Press> press = note_edit::at(i);
@@ -407,7 +408,8 @@ void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* mode
 				     noteI++) {
 					Note* note = &noteRow->notes[noteI];
 
-					views::clip_update_velocity_value(velocityValue, note->getVelocity());
+					velocityValue = deluge::gui::shell_host::shown_velocity(velocityValue,
+					                                                        static_cast<uint8_t>(note->getVelocity()));
 
 					numNotesThisSquare++;
 					velocitySumThisSquare += note->getVelocity();
@@ -430,13 +432,13 @@ void AutomationEditorLayoutNoteVelocity::setVelocity(ModelStackWithNoteRow* mode
 				// the pad press note so you can hear the velocity changes as you're holding the note down
 				press->velocity = newVelocity;
 
-				views::clip_update_velocity_value(velocityValue, press->velocity);
+				velocityValue = deluge::gui::shell_host::shown_velocity(velocityValue, press->velocity);
 			}
 			note_edit::update(i, *press);
 		}
 	}
 
-	views::clip_display_velocity(velocityValue, 0);
+	deluge::gui::shell_host::show_velocity(velocityValue, 0);
 
 	views::clip_reassess_all_audition_status();
 }
@@ -490,13 +492,7 @@ bool AutomationEditorLayoutNoteVelocity::apply_velocities(
 	if (!row) {
 		return false;
 	}
-	deluge::edits::SetNoteVelocities edit{*row, std::move(entries)};
-	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	return deluge::edits::apply(ctx, edit,
-	                            deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT,
-	                                                       .addition = ActionAddition::ALLOWED,
-	                                                       .require_step = true})
-	       == Error::NONE;
+	return deluge::gui::shell_host::set_note_velocities(*row, std::move(entries));
 }
 
 // }; // namespace deluge::gui::views::automation::editor_layout::note

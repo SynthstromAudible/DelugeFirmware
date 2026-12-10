@@ -4,6 +4,8 @@
 /// @brief The app's implementations of the scenes' ports, one per file in this directory, and the one set of ports
 ///        built from them. Only these files name the legacy runtime objects the scenes read.
 
+#include "base/error.h"
+#include "model/edits/note_params.h"
 #include "project/note_params.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -15,6 +17,8 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <variant>
 #include <vector>
 
 namespace deluge::gui::save {
@@ -23,15 +27,21 @@ struct DocumentJob;
 
 class AudioClip;
 class Clip;
+class Drum;
 class Output;
 class Instrument;
 class InstrumentClip;
+class Kit;
 class NoteRow;
 class SampleRecorder;
 class SoundDrum;
 class UI;
 enum class OutputType : uint8_t;
 class Sample;
+
+namespace deluge::bridge {
+struct RowTarget;
+} // namespace deluge::bridge
 
 namespace deluge::storage {
 struct PresetRequest;
@@ -254,6 +264,35 @@ void forgetRootViewOpens();
 [[nodiscard]] deluge::ui::scenes::bind::ClipNotes& clip_notes();
 /// @brief The clip-screen edits (`shell_host/clip_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ClipEdits& clip_edits();
+/// @brief Send the kit-row functions below to @p edits instead of `clip_edits()`, for specs, which record what the
+///        clip view's gestures ask. Nothing outside a spec calls this.
+/// @param edits The edits, or null to put the host's back.
+void route_clip_edits(deluge::ui::scenes::bind::ClipEdits* edits);
+/// @brief A turn of the clip views' held quantize gesture, through `clip_edits()` (`ClipEdits::quantize`).
+/// @return The rows whose notes the turn changed.
+std::vector<project::NoteRowAddress> quantize(project::ClipAddress clip,
+                                              std::optional<std::span<const project::NoteRowAddress>> rows,
+                                              int8_t amount, uint32_t square_ticks);
+/// @brief The clip view's screen transpose (X held with a vertical turn), through `clip_edits()`
+///        (`ClipEdits::transpose_screen`).
+/// @return Whether any note moved.
+bool transpose_screen(project::ClipAddress clip, int32_t start, int32_t end, int8_t offset, bool in_octave);
+/// @name The clip view's kit-row gestures, through `clip_edits()`
+/// @{
+bool create_drum(project::NoteRowAddress row, project::DrumType type);
+std::optional<project::NoteRowAddress> create_drum_row(project::ClipAddress clip,
+                                                       deluge::ui::scenes::bind::KitRowEnd end, project::DrumType type);
+bool delete_kit_row(project::NoteRowAddress row);
+bool delete_unused_kit_rows(project::ClipAddress clip);
+bool move_kit_row(project::NoteRowAddress row, int32_t rows);
+bool reorder_kit_row(project::NoteRowAddress row, project::NoteRowAddress onto);
+std::optional<project::KitRowId> flip_drum(project::NoteRowAddress row, int8_t offset);
+void remove_drum(project::ClipAddress clip, project::KitRowId drum);
+/// @}
+/// @brief The drum a flip of @p offset (forward when >= 0) from @p from (null: no drum) lands on in @p kit: the next
+///        (or previous) of the kit's drums, in its rows' order and with no drum between its last and its first, that
+///        is no drum or one no row of @p clip plays; @p from itself when there is none.
+[[nodiscard]] ::Drum* next_unused_drum(::Kit& kit, ::InstrumentClip& clip, ::Drum* from, int8_t offset);
 /// @brief The keyboard's sidebar columns' actions (`shell_host/keyboard_columns.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::KeyboardColumns& keyboard_columns();
 /// @brief A clip screen's arm bodies (`shell_host/clip_screen.cpp`).
@@ -265,9 +304,25 @@ void forgetRootViewOpens();
 /// @brief Change @p change's param on the notes @p notes reach: the automation view's held-note turns and the fill
 ///        button, through `note_edits()`.
 void change_notes(std::span<const project::NoteSpan> notes, project::NoteParamChange change);
-/// @brief Change @p change's param on @p row through the clip view's row engine: the automation view's held-audition
-///        turns and the fill button. Unlike the menu's write through `note_edits()`, it repaints nothing.
+/// @brief Change @p change's param on @p row: both clip views' held-audition turns and the fill button. Unlike the
+///        menu's write through `note_edits()`, it repaints nothing.
 void change_row(project::RowAddress row, project::RowParamChange change);
+/// @brief Several notes of other velocities: no one value to show, only which way a turn moved them.
+struct MixedVelocities {
+	bool operator==(const MixedVelocities&) const = default;
+};
+/// @brief What a velocity turn shows: none before it has seen a note, the one velocity its notes share, or mixed.
+using ShownVelocity = std::optional<std::variant<uint8_t, MixedVelocities>>;
+/// @return @p shown once the turn has also seen a note of @p velocity: that velocity when it had seen none, the same
+///         when equal, else mixed.
+[[nodiscard]] ShownVelocity shown_velocity(ShownVelocity shown, uint8_t velocity);
+/// @brief A velocity turn's readout: the value @p shown, or for mixed velocities which way @p change moved them;
+///        nothing when it saw no note, and no value under the automation view, whose velocity editor draws it.
+void show_velocity(ShownVelocity shown, int32_t change);
+/// @brief Set notes of @p row to velocities outright (the automation view's velocity pads and ramps), as one undo step
+///        that a held turn's other note edits on the row join.
+/// @return Whether they were set.
+bool set_note_velocities(project::NoteRowAddress row, std::vector<deluge::edits::SetNoteVelocities::Entry>&& entries);
 /// @brief The param a Select turn over held notes or a held audition edits, as both clip views take it: the one whose
 ///        popup is up, else probability for a turn down and iterance for a turn up; none for no turn with neither up.
 [[nodiscard]] std::optional<project::NoteParam> probability_or_iterance_turn(int32_t offset);
@@ -283,11 +338,75 @@ void change_euclidean_events(project::RowAddress row, int32_t offset);
 void change_note_repeat(project::RowAddress row, int32_t offset);
 /// @return The row made at @p at, or the one there; none when refused.
 std::optional<project::NoteRowAddress> create_note_row(project::PitchRow at);
+/// @brief The row @p row names on the current clip, a melodic pitch's made first when @p create asks (as a press on
+///        the pitch makes it).
+/// @return The row; none for another clip's row, a row that is gone, a kit's pitch, a pitch with no row and no
+///         @p create, or a row refused.
+[[nodiscard]] std::optional<deluge::bridge::RowTarget> row_for_edit(const project::RowAddress& row, bool create);
+/// @brief The selection after a row was made at @p at: a selection that named the pitch names @p made; otherwise the
+///        selected pad row is resolved again, as its pitch may now have its row.
+void follow_made_row(project::PitchRow at, project::NoteRowId made);
 void press_row_mute_pad(project::RowAddress row);
 void scroll_note_rows(project::ClipAddress clip, int32_t rows);
 /// @}
+/// @return Ticks from square @p square's start to the next square's, held within @p effective_length, at the clip
+///         screen's zoom and scroll.
+[[nodiscard]] int32_t square_width(int32_t square, int32_t effective_length);
 /// @brief Note placement (`shell_host/note_writes.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::NoteWrites& note_writes();
+/// @name The clip grid's edit pads, through `note_writes.cpp`'s bodies
+/// @{
+/// @brief What a press found on its square, or made there.
+enum class SquarePress : uint8_t {
+	PLACED,   ///< a note placed on the empty square (a tail reaching in cut there, on a row with no tails)
+	HEAD,     ///< one note starts in the square
+	BLURRED,  ///< several notes start in the square
+	TAIL,     ///< a note's tail reaches into the square
+	EXTENDED, ///< the note before the empty square lengthened through it (X held, on a row with tails)
+};
+/// @brief A press on the square [@p start, @p start + @p width) of @p row, in the press session's NOTE_EDIT step,
+///        which every press opens or joins (a press that writes nothing included). With @p loop_length, a sample's
+///        note on an empty row, the row's own length (or, with none, the clip's) becomes it first. Then a note
+///        @p length long is placed on an empty square; with @p extend_previous, on a row with tails, the note before
+///        an empty square is lengthened through it instead.
+/// @return What the square holds; none when the place found no room (an error to show).
+[[nodiscard]] std::optional<SquarePress> press_square(project::NoteRowAddress row, int32_t start, int32_t width,
+                                                      int32_t length, bool extend_previous,
+                                                      std::optional<int32_t> loop_length);
+/// @brief A second press to the right of a held press on @p row, on the square [@p square_start, @p square_start +
+///        @p square_width), in the hold's NOTE_EDIT step, opened or joined though nothing changes. The held note (at
+///        @p pos, @p length long; a blurred press's: the last note starting before the square's end) is taken up to
+///        the square's start, or through the square when it did not reach it; lengthening stops at the row's next
+///        note. The note at @p pos takes the length when it is there.
+/// @return The held note's length after; none for a blurred press with no note before the square's end.
+[[nodiscard]] std::optional<int32_t> press_tail(project::NoteRowAddress row, bool blurred, int32_t pos, int32_t length,
+                                                int32_t square_start, int32_t square_width);
+/// @brief The held notes, each held press's, nudged by @p offset ticks (clamped to ±1) in the NOTE_NUDGE step, the
+///        presses carried as `NoteWrites::nudge` carries them; an @p offset of 0 marks them turned and moves nothing.
+/// @return Whether a note moved; the error that stopped the nudge, which the caller shows.
+[[nodiscard]] std::expected<bool, Error> nudge_held_notes(int32_t offset);
+/// @}
+/// @name The held notes riding the clip view's scroll, through `note_writes.cpp`'s one body
+/// @{
+/// @brief The ride's start, before the scroll: a press on a blurred square, or whose row is gone, let go; the others
+///        off any accidental; the NOTE_EDIT step opened or joined, which keeps the scroll before.
+void begin_held_notes_ride();
+/// @brief Drop the MPE a held press's ride kept for its note while no row would take it: the press in @p slot begins
+///        or ends.
+void forget_held_note_expression(uint8_t slot);
+/// @brief The ride's end, after the scroll: the held notes moved as one `MoveNotes` to the rows now under their pads,
+///        the presses carried with them, the step keeping the scroll after.
+void end_held_notes_ride(project::ClipAddress clip);
+/// @brief @p scroll, the clip view's scroll of @p clip's rows, with the held notes riding it.
+// TODO(c++26): take std::function_ref<void()> once the device's libstdc++ provides it (arm-none-eabi GCC 16; 15.2.1
+// does not).
+template <typename Scroll>
+void ride_held_notes(project::ClipAddress clip, Scroll&& scroll) {
+	begin_held_notes_ride();
+	std::forward<Scroll>(scroll)();
+	end_held_notes_ride(clip);
+}
+/// @}
 /// @brief The clip screen's commands beyond the clip edits (`shell_host/clip_commands.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ClipCommands& clip_commands();
 /// @brief Send the functions below to @p commands instead of `clip_commands()`, for specs, which record what the
@@ -303,6 +422,9 @@ void learn_audition_pad(project::RowAddress row, bool on);
 void stop_quantize(project::ClipAddress clip);
 bool double_clip_length(project::ClipAddress clip);
 /// @}
+/// @brief The edit pad held in @p slot is the newest press: the MPE played while it is held starts its readings afresh
+///        (`shell_host/mpe_capture.cpp`).
+void mpe_capture_begin(uint8_t slot);
 /// @brief A track's type, preset and colour (`shell_host/track_edits.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::TrackEdits& track_edits();
 /// @name The arranger's held-row arms, through `track_edits()`' track members

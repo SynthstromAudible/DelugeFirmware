@@ -21,6 +21,7 @@
 #include "gui/ui/pad_shortcut_blink.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
@@ -94,8 +95,9 @@ using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
 
 /// @brief Which song a case plays on. Each has notes on three rows of its one instrument clip, and an audio clip after
-///        it in the session for the transition cases. `KIT_AFFECT_ENTIRE` is the kit with its clip's affect-entire on.
-enum class SongKind : uint8_t { SYNTH, KIT, KIT_AFFECT_ENTIRE, MIDI };
+///        it in the session for the transition cases. `KIT_AFFECT_ENTIRE` is the kit with its clip's affect-entire on;
+///        `CV` drives a CV instrument.
+enum class SongKind : uint8_t { SYNTH, KIT, KIT_AFFECT_ENTIRE, MIDI, CV };
 
 /// @brief Where a case begins: in the instrument clip view, in the automation view's overview of the clip, in the
 ///        session (either layout), or in the arranger with the instrument clip (`ARRANGER`) or the audio clip
@@ -345,14 +347,26 @@ inline void add_note(ModelStackWithNoteRow* row, int32_t x, int32_t velocity) {
 	                                        std::to_underlying(deluge::project::FillMode::OFF), row);
 }
 
+/// @brief The melodic clip's row for the pitch pad row @p y_display shows at the view's scroll, made on the model
+///        if the clip has none: the fixture's clip need not be the one the view edits.
+inline ModelStackWithNoteRow* melodic_row_on_screen(ModelStackWithTimelineCounter* stack, InstrumentClip& clip,
+                                                    int32_t y_display) {
+	const int32_t pitch = clip.getYNoteFromYVisual(instrumentClipView.getYVisualFromYDisplay(y_display), stack->song);
+	NoteRow* row = clip.getNoteRowForYNote(pitch);
+	if (row == nullptr) {
+		row = clip.create_note_row_for_pitch(pitch);
+	}
+	return stack->addNoteRow(row != nullptr ? row->y() : 0, row);
+}
+
 /// @brief The notes `kNoteSquares` names on the clip's three rows: the kit's drums' rows, or the melodic clip's rows
 ///        `kNoteRows` on screen, which this makes. Each row's velocity differs, so a digest tells them apart.
 inline void add_notes(spec::SongFixture& f, bool kit) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
 	for (size_t r = 0; r < kNoteRows.size(); ++r) {
-		ModelStackWithNoteRow* row = kit ? f.clip->getNoteRowOnScreen(kKitRows[r], stack)
-		                                 : instrumentClipView.createNoteRowForYDisplay(stack, kNoteRows[r]);
+		ModelStackWithNoteRow* row =
+		    kit ? f.clip->getNoteRowOnScreen(kKitRows[r], stack) : melodic_row_on_screen(stack, *f.clip, kNoteRows[r]);
 		if (row == nullptr || row->getNoteRowAllowNull() == nullptr) {
 			continue;
 		}
@@ -415,7 +429,10 @@ struct Rig {
 		deluge::gui::session_model::restart_track_hues();
 		Song* const previous = f.song;
 		const bool kit = kind == SongKind::KIT || kind == SongKind::KIT_AFFECT_ENTIRE;
-		f = kind == SongKind::MIDI ? spec::make_midi_song() : kit ? spec::make_kit_song() : spec::make_synth_song();
+		f = kind == SongKind::MIDI ? spec::make_midi_song()
+		    : kind == SongKind::CV ? spec::make_cv_song()
+		    : kit                  ? spec::make_kit_song()
+		                           : spec::make_synth_song();
 		if (kit) {
 			for (int32_t i = 0; i < 3; ++i) {
 				(void)spec::add_drum<SoundDrum>(f);
@@ -778,6 +795,8 @@ public:
 		std::construct_at(&instrumentClipView);
 		std::destroy_at(&automationView);
 		std::construct_at(&automationView);
+		// The clipboards, empty as at boot: a case pastes only what it copied.
+		deluge::gui::shell_host::forget_note_clipboard();
 		rig_.reseed();
 		InstrumentClip* const clip = rig_.f.clip;
 		clip->onKeyboardScreen = rig_.opens_in == ClipOpensIn::KEYBOARD;

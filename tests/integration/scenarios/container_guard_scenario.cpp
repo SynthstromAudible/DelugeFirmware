@@ -1293,9 +1293,9 @@ void editLeg() {
 		(void)g_clip->noteRows.insertNoteRowAtY(0);
 		break;
 	case Leg::RowDrag:
-		g_step = "scrollVertical_dragSelectedNoteRow";
-		// The clip view's note-row drag, which swaps the dragged row with its neighbour.
-		instrumentClipView.scrollVertical_dragSelectedNoteRow(g_clip, g_clip->output, false, 0, 1);
+		g_step = "NoteRowVector::swapRows";
+		// The swap a note-row drag makes (each place of a kit row's MoveNoteRow): the row with its neighbour.
+		g_clip->noteRows.swapRows(0, 1);
 		break;
 	case Leg::ClipMove: {
 		g_step = "swapClips";

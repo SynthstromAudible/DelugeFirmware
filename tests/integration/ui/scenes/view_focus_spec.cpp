@@ -6,6 +6,7 @@
 #include "board_controls.hpp"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/instrument_clip_view.h"
@@ -49,6 +50,7 @@
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
@@ -650,12 +652,12 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 
 		view.setActiveModControllableTimelineCounter(a.clip, false);
 		expect(names(deluge::gui::ui::root_knobs::knob_address(0), pan_of(a))).to_be_true();
-		instrumentClipView.copyAutomation(0);
+		(void)deluge::gui::shell_host::note_clipboard().copy_automation(deluge::gui::shell_host::shown_clip_window(), 0);
 		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
 		view.setActiveModControllableTimelineCounter(b.clip, false);
 		expect(names(deluge::gui::ui::root_knobs::knob_address(0), pan_of(b))).to_be_true();
 		actionLogger.deleteAllLogs();
-		instrumentClipView.pasteAutomation(0);
+		(void)deluge::gui::shell_host::note_clipboard().paste_automation(deluge::gui::shell_host::shown_clip_window(), 0);
 		expect(automated(b)).to_be_true();
 		Action* action = actionLogger.firstAction[BEFORE];
 		expect(action).not_().to_be_null();
@@ -886,18 +888,34 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			// The note editor holds the region on the row's address.
 			view.setModRegion(96, 48, deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForYNote(60)));
-			// Pressure (dimension 2) is what the note editor keeps of a held note's MPE.
-			instrumentClipView.mpeMostRecentPressure = 0;
+			// The held note's pressure (dimension 2) is written over its region, ticks 96 to 144; another row's is
+			// recorded as the song plays, which while stopped writes nothing at the region.
+			const auto pressure_at = [&](int32_t note, int32_t pos) {
+				alignas(ModelStackWithAutoParam) char lane_memory[MODEL_STACK_MAX_SIZE];
+				int32_t at = 0;
+				NoteRow* lane_row = f.clip->getNoteRowForYNote(note, &at);
+				ParamCollectionSummary* summary = lane_row->paramManager.getExpressionParamSetSummary();
+				auto* params = static_cast<ExpressionParamSet*>(summary->paramCollection);
+				if (params == nullptr) {
+					return 0;
+				}
+				ModelStackWithAutoParam* lane = setupModelStackWithTimelineCounter(lane_memory, f.song, f.clip)
+				                                    ->addNoteRow(at, lane_row)
+				                                    ->addOtherTwoThingsAutomaticallyGivenNoteRow()
+				                                    ->addParam(params, summary, 2, &params->params[2]);
+				return deluge::players::valuePossiblyAtPos(*lane, pos);
+			};
 			int32_t index = 0;
 			NoteRow* row = f.clip->getNoteRowForYNote(61, &index);
 			(void)row->recordPolyphonicExpressionEvent(
 			    setupModelStackWithTimelineCounter(memory, f.song, f.clip)->addNoteRow(index, row), 1 << 28, 2, false);
-			expect(instrumentClipView.mpeMostRecentPressure).to_equal(int16_t{0});
+			expect(pressure_at(61, 96)).to_equal(0);
 			row = f.clip->getNoteRowForYNote(60, &index);
 			(void)row->recordPolyphonicExpressionEvent(
 			    setupModelStackWithTimelineCounter(memory, f.song, f.clip)->addNoteRow(index, row), 1 << 28, 2, false);
-			expect(instrumentClipView.mpeMostRecentPressure).to_equal(int16_t{(1 << 28) >> 16});
-			instrumentClipView.mpeMostRecentPressure = 0;
+			expect(pressure_at(60, 96)).to_equal(1 << 28);
+			expect(pressure_at(60, 0)).to_equal(0);
+			expect(pressure_at(60, 144)).to_equal(0);
 			view.setModRegion();
 			view.releaseActiveModControllable();
 		}

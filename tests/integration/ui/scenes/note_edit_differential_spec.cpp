@@ -192,6 +192,8 @@ std::vector<LedgerCase> cases() {
 			return "kit_affect_entire";
 		case K::MIDI:
 			return "midi";
+		case K::CV:
+			return "cv";
 		}
 		return "";
 	};

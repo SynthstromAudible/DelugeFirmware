@@ -15,7 +15,10 @@
 #include "support/spec_main.h"
 
 #include <array>
+#include <optional>
+#include <span>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -80,6 +83,25 @@ struct ViewEdits final : bind::ClipEdits {
 	void set_on_automation(deluge::project::ClipAddress, bool on) override { log += on ? "automation;" : "clip;"; }
 	void shift_colour(deluge::project::ClipAddress, int32_t) override {}
 	void set_keyboard_state(deluge::project::ClipAddress, const deluge::project::KeyboardState&) override {}
+	std::vector<deluge::project::NoteRowAddress>
+	quantize(deluge::project::ClipAddress, std::optional<std::span<const deluge::project::NoteRowAddress>>, int8_t,
+	         uint32_t) override {
+		return {};
+	}
+	bool transpose_screen(deluge::project::ClipAddress, int32_t, int32_t, int8_t, bool) override { return false; }
+	bool create_drum(deluge::project::NoteRowAddress, deluge::project::DrumType) override { return false; }
+	std::optional<deluge::project::NoteRowAddress> create_drum_row(deluge::project::ClipAddress, bind::KitRowEnd,
+	                                                               deluge::project::DrumType) override {
+		return std::nullopt;
+	}
+	bool delete_kit_row(deluge::project::NoteRowAddress) override { return false; }
+	bool delete_unused_kit_rows(deluge::project::ClipAddress) override { return false; }
+	bool move_kit_row(deluge::project::NoteRowAddress, int32_t) override { return false; }
+	bool reorder_kit_row(deluge::project::NoteRowAddress, deluge::project::NoteRowAddress) override { return false; }
+	std::optional<deluge::project::KitRowId> flip_drum(deluge::project::NoteRowAddress, int8_t) override {
+		return std::nullopt;
+	}
+	void remove_drum(deluge::project::ClipAddress, deluge::project::KitRowId) override {}
 };
 
 /// @brief A button event.

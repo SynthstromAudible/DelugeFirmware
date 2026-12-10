@@ -25,7 +25,6 @@
 #include "hid/button.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/note/note_row.h"
-#include "modulation/automation/copied_param_automation.h"
 #include "modulation/params/param_node.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
@@ -47,23 +46,15 @@ class SoundDrum;
 class ParamManagerForTimeline;
 class Action;
 class ParamCollection;
-class CopiedNoteRow;
 namespace deluge::project {
 struct ParamNode;
 }
 using deluge::project::ParamNode;
 namespace deluge::gui {
 struct RandomizeRequest;
-namespace shell_host {
-class HostNoteWrites;
-}
 } // namespace deluge::gui
 class ModelStackWithTimelineCounter;
 class ModelStackWithNoteRow;
-
-#define MPE_RECORD_LENGTH_FOR_NOTE_EDITING 3
-#define MPE_RECORD_INTERVAL_TIME (kSampleRate >> 2) // 250ms
-static constexpr const char* PATTERN_FILE_VERSION = "0.0.1";
 
 enum class NudgeMode { QUANTIZE, QUANTIZE_ALL };
 
@@ -121,9 +112,6 @@ public:
 	ActionResult commandLearnAuditionPad(InstrumentClip* clip, Output* output, OutputType outputType, int32_t yDisplay,
 	                                     int32_t velocity);
 	ActionResult commandSaveKitRow(InstrumentClip* clip, Output* output, OutputType outputType, int32_t yDisplay);
-	/// @brief The kit row on pad row @p y saved as a preset: SAVE let go and the kit-row save browser opened.
-	/// @return Whether the browser opened; false off a kit or for a row with no sound drum.
-	bool save_kit_row(int32_t y);
 	ActionResult commandActivateSongMacro(int32_t y, int32_t velocity);
 
 	// SCALE MODE related commands.
@@ -149,9 +137,6 @@ public:
 	/// VERTICAL ENCODER ACTION related
 	ActionResult verticalEncoderAction(int32_t offset) override;
 	ActionResult commandTransposeKey(int32_t offset);
-	/// @brief The song's key moved by @p offset (by octaves unless SHIFT is held), the current clip's scroll kept.
-	/// @return Whether it moved; false out of range, with no undo step.
-	bool transpose_key(int32_t offset);
 	void commandTransposeScreen(int32_t offset, bool inOctave);
 	void commandShiftColour(int32_t offset);
 	/// @brief Each auditioned row's colour offset moved by @p offset, wrapping at 72, and its colour recalculated.
@@ -165,35 +150,19 @@ public:
 	void scrollVertical_potentiallySwitchOffAuditionedNotes(bool draggingNoteRow,
 	                                                        ModelStackWithTimelineCounter* modelStack,
 	                                                        InstrumentClip* clip, bool currentClipIsActive);
-	void scrollVertical_grabNotesPressed(ModelStackWithTimelineCounter* modelStack, InstrumentClip* clip);
-	/// @brief Moves the dragged row to its neighbour's place; in a kit, as an undo step of its own.
-	/// @return The step (its scroll to be recorded once the view has scrolled), or null.
-	Action* scrollVertical_dragSelectedNoteRow(InstrumentClip* clip, Output* output, bool isKit,
-	                                           int32_t noteRowToShiftI, int32_t noteRowToSwapWithI);
 	void scrollVertical_potentiallySwitchOnAuditionedNotes(bool draggingNoteRow,
 	                                                       ModelStackWithTimelineCounter* modelStack,
 	                                                       InstrumentClip* clip, Output* output, OutputType outputType,
 	                                                       bool isKit, bool currentClipIsActive, bool renderDisplay,
 	                                                       bool updateDrumSelection);
-	void scrollVertical_placeNotesPressed(ModelStackWithTimelineCounter* modelStack, InstrumentClip* clip, bool isKit,
-	                                      bool keepYNoteOverride = false);
-	/// Hold note pads + SHIFT + vertical encoder in a scale-mode clip: moves the held notes a semitone, out of the
-	/// scale (an accidental) if need be. Nothing moves if any note could not.
-	void nudgeHeldNotesBySemitone(int32_t offset);
 	/// Accidentals of a scale-mode clip, shown on a neighbouring row.
 	AccidentalRows accidentalRows{};
 
 	/// OTHER uncategorized (yet)
 	/// @return The column of a press held on pad row @p yDisplay; 0 when none is.
 	uint8_t getEditPadPressXDisplayOnScreen(uint8_t yDisplay);
-	/// @brief A press's write on a square: a note placed, the previous note extended (X held), or none (a note's head,
-	///        a blurred square, a tail), each as an Edit in the held press session's NOTE_EDIT step.
-	/// @return The square's type as the press reads it (SQUARE_*), or 0 when the write failed for room.
-	uint8_t press_square(InstrumentClip& clip, NoteRow& row, ModelStackWithNoteRow* model_stack, int32_t square_start,
-	                     int32_t square_width, int32_t length, bool extend_previous);
 	void editPadAction(bool state, uint8_t yDisplay, uint8_t xDisplay, uint32_t xZoom);
 	void mutePadPress(uint8_t yDisplay);
-	bool ensureNoteRowExistsForYDisplay(uint8_t yDisplay);
 	void recalculateColours();
 	void recalculateColour(uint8_t yDisplay);
 	void reassessAllAuditionStatus();
@@ -233,14 +202,12 @@ public:
 	void drawAuditionSquare(uint8_t yDisplay, RGB thisImage[]);
 	void flashDefaultRootNote();
 	void selectEncoderAction(int8_t offset) override;
-	void doubleClipLengthAction();
 	void setSelectedDrum(Drum* drum, bool shouldRedrawStuff = true, Kit* selectedKit = nullptr,
 	                     bool shouldSendMidiFeedback = true);
 	bool isDrumAuditioned(Drum* drum);
 	int32_t setupForEnteringScaleMode(int32_t newRootNote = 2147483647, int32_t yDisplay = (kDisplayHeight / 2));
 	int32_t setupForExitingScaleMode();
 	void setupChangingOfRootNote(int32_t newRootNote, int32_t yDisplay = (kDisplayHeight / 2));
-	void deleteDrum(SoundDrum* drum);
 	void cancelAllAuditioning();
 	void modEncoderButtonAction(uint8_t whichModEncoder, bool on) override;
 
@@ -260,22 +227,16 @@ public:
 	void clipNeedsReRendering(Clip* clip) override;
 	void modEncoderAction(int32_t whichModEncoder, int32_t offset) override;
 	ClipMinder* toClipMinder() override { return this; }
-	void reportMPEInitialValuesForNoteEditing(ModelStackWithNoteRow* modelStack, int16_t const* mpeValues);
-	void reportMPEValueForNoteEditing(int32_t expressionDimension, int32_t value);
-	void reportNoteOffForMPEEditing(ModelStackWithNoteRow* modelStack);
 	void dontDeleteNotesOnDepress();
 
 	// tempo encoder commands
 	void tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed);
 	ActionResult commandStopQuantize(int32_t y);
-	/// @brief Quantize mode ended, its popup with it, once no audition is held; nothing while one is.
-	void end_quantize();
 
 	void sendAuditionNote(bool on, uint8_t yDisplay, uint8_t velocity, uint32_t sampleSyncLength);
 
 	// made these public so they can be accessed by the automation clip view
 	void setLedStates();
-	uint32_t getSquareWidth(int32_t square, int32_t effectiveLength);
 	void drawNoteCode(uint8_t yDisplay);
 	/// @brief Dispatch the shift/FM "create a new instrument" gesture. Always returns false: the
 	///        acquisition reads the card, so this always either dispatches or is rejected by the
@@ -331,21 +292,13 @@ public:
 	/// @return What it held, for the callers that act on the released press; none for an empty slot.
 	std::optional<deluge::gui::ui::note_edit::Press> end_edit_pad_press(uint8_t slot);
 	void endAllEditPadPresses();
-	void copyAutomation(int32_t whichModEncoder, int32_t navSysId = NAVIGATION_CLIP);
-	void pasteAutomation(int32_t whichModEncoder, int32_t navSysId = NAVIGATION_CLIP);
-	// made these public so they can be accessed by the automation clip view
 
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override {
 		InstrumentClipMinder::renderOLED(canvas);
 	}
 
-	CopiedParamAutomation copiedParamAutomation{};
 	// Archaic leftover feature that users wouldn't let me get rid of
 	bool fileBrowserShouldNotPreview{};
-
-	int16_t mpeValuesAtHighestPressure[MPE_RECORD_LENGTH_FOR_NOTE_EDITING][kNumExpressionDimensions]{};
-	int16_t mpeMostRecentPressure{};
-	uint32_t mpeRecordLastUpdateTime{};
 
 	/// @brief The selected row's pad row: row 0 before any row is selected.
 	[[nodiscard]] static uint8_t selected_row_y();
@@ -361,21 +314,8 @@ public:
 	UIType getUIType() override { return UIType::INSTRUMENT_CLIP; }
 	UIModControllableContext getUIModControllableContext() override { return UIModControllableContext::CLIP; }
 
-	/// @brief What a note edit acts on, one entry per span it was given: a copy of the held press that reaches the
-	///        span, or the span's notes as the current clip holds them (an entry whose notes have gone is empty).
-	struct NoteEditTargets {
-		std::array<std::optional<deluge::gui::ui::note_edit::Press>, deluge::gui::ui::note_edit::kSlots> presses{};
-		/// The slot of the held press each entry copies; none for an entry read from the clip.
-		std::array<std::optional<uint8_t>, deluge::gui::ui::note_edit::kSlots> slots{};
-	};
-
 	// note editor
 	bool enterNoteEditor();
-	/// @brief The targets for @p notes, at most `note_edit::kSlots` of them.
-	NoteEditTargets note_edit_targets(std::span<const deluge::project::NoteSpan> notes);
-	/// @brief Put the held presses' copies in @p targets back in their slots; an entry read from the clip is read
-	///        again by each edit.
-	void store_note_edit_targets(const NoteEditTargets& targets);
 	void exitNoteEditor();
 	void handleNoteEditorEditPadAction(int32_t x, int32_t y, int32_t on);
 	void deselectNoteAndGoUpOneLevel();
@@ -386,27 +326,11 @@ public:
 	/// @return The square under the press in @p slot, as read when the press or an edit last read its row; not valid
 	///         for an empty slot.
 	[[nodiscard]] const SquareInfo& press_square(uint8_t slot) const { return press_squares_[slot]; }
-
-	// adjust note parameters
-	/// @brief The note-param engine: change @p change's param on every note @p notes reach, with legacy's popups and
-	///        undo filing. Every caller (the held-note encoders, the fill button, the menu's note editor through the
-	///        host) comes here.
-	void change_notes(std::span<const deluge::project::NoteSpan> notes, deluge::project::NoteParamChange change);
-	void adjustVelocity(std::span<const deluge::project::NoteSpan> notes, int32_t velocityChange,
-	                    bool display_value = true);
-	void updateVelocityValue(int32_t& velocityValue, int32_t newVelocity);
-	void displayVelocity(int32_t velocityValue, int32_t velocityChange);
-	void popupVelocity(char const* displayString);
+	/// @brief The square under the press in @p slot shows @p velocity, its notes' mean after a turn changed them.
+	void set_press_square_velocity(uint8_t slot, uint8_t velocity) { press_squares_[slot].averageVelocity = velocity; }
 
 	void handleProbabilityOrIteranceEditing(int8_t offset, bool editNoteRow);
 	Note* getLeftMostNotePressed();
-	/// @brief A probability, iterance or fill turn on the notes @p notes reach: shown on its first detent, changed
-	/// while
-	///        its popup shows or in the menu's editor (one SetNoteParams).
-	void adjust_note_params(std::span<const deluge::project::NoteSpan> notes, deluge::project::NoteParamChange change);
-
-	// other note functions
-	void editNoteRepeat(int32_t offset);
 
 	// pulse selected note
 	void pulseSelectedNote();
@@ -418,49 +342,20 @@ public:
 	bool handleNoteRowEditorPadAction(int32_t x, int32_t y, int32_t on);
 	bool handleNoteRowEditorMainPadAction(int32_t x, int32_t y, int32_t on);
 	void handleNoteRowEditorAuditionPadAction(int32_t y);
-	void copyNotesToFile(Serializer& writer, bool selectedDrumOnly = false);
-	Error pasteNotesFromFile(Deserializer& reader, bool overwriteExisting, bool noScaling, bool previewOnly,
-	                         bool selectedDrumOnly);
 	void patternPreview();
 	ActionResult handleNoteRowEditorVerticalEncoderAction(int32_t offset);
 	ActionResult handleNoteRowEditorHorizontalEncoderAction(int32_t offset);
 	ActionResult handleNoteRowEditorButtonAction(deluge::hid::Button b, bool on);
 
-	// adjust note row parameters
-	/// @brief The row-param engine: change @p change's param on @p row and every note on it, with legacy's popups and
-	///        undo filing; a `PitchRow` gets its row first.
-	/// @return Whether the row was there, or made, to edit.
-	bool change_row(deluge::project::RowAddress row, deluge::project::RowParamChange change);
-	/// @brief The row @p row names on the current clip, its stack built in @p memory (`MODEL_STACK_MAX_SIZE` bytes):
-	///        with @p create, a `PitchRow`'s row is made. Null for a row the current clip does not hold.
-	ModelStackWithNoteRow* note_edit_row(void* memory, deluge::project::RowAddress row, bool create);
 	/// @brief The selected row, for a write to it: its stack built in @p memory, its row made first for a melodic pitch
 	///        with none yet. Null with no row selected or none the clip can hold.
 	ModelStackWithNoteRow* selected_row_for_write(void* memory);
 	/// @brief Whether pad row @p y can be edited as a row: it shows one, or a melodic pitch, whose row the first change
 	///        makes.
 	bool editable_row_at(uint8_t y);
-	/// @brief A row param turn on @p row: shown on its first detent, changed (one SetRowParams, which makes a pitch's
-	///        row) while its popup shows or in the menu's row editor.
-	/// @return The row's value after it, or nullopt for a row the clip does not hold or cannot make.
-	std::optional<int32_t> adjust_row_param(deluge::project::RowAddress row, deluge::project::RowParamChange change);
-	/// @brief The note editor's selection after a write made @p made for @p pitch: a selected pitch selects its row.
-	void follow_made_row(const deluge::project::PitchRow& pitch, NoteRow& made);
 	// other note row functions
 	ModelStackWithNoteRow* createNoteRowForYDisplay(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay);
 	ModelStackWithNoteRow* getOrCreateNoteRowForYDisplay(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay);
-	/// @brief A held audition's Euclidean turn: @p row's events changed by @p offset (its row made first for a melodic
-	///        pitch with none), the vertical turns blocked until the next press.
-	void commandEuclidean(deluge::project::RowAddress row, int32_t offset);
-	/// @brief The count of @p row's Euclidean events shown, nothing changed.
-	void show_euclidean_events(deluge::project::RowAddress row);
-	void editNumEuclideanEvents(ModelStackWithNoteRow* modelStack, int32_t offset, int32_t yDisplay);
-	/// @brief A held audition's horizontal turn: @p row's length changed by @p offset squares (its row made first for a
-	///        melodic pitch with none), unless a rotate just blocked the turns.
-	void editNoteRowLength(deluge::project::RowAddress row, int32_t offset);
-	/// @brief A held audition's turn with the horizontal encoder pressed: @p row's notes rotated by @p offset squares;
-	///        a pitch with no row shows the direction only.
-	void rotateNoteRowHorizontally(deluge::project::RowAddress row, int32_t offset);
 	/// @brief The row pad row @p y of the current clip shows: its address; on a melodic clip with no bound row there,
 	///        the pitch it shows; on a kit's pad row with no row, an address that names none.
 	[[nodiscard]] deluge::project::RowAddress row_address_at(uint8_t y);
@@ -468,17 +363,11 @@ public:
 	///        row's place less the clip's scroll; a melodic row or pitch through the clip's pitch-to-row mapping. None
 	///        for a row the current clip does not hold.
 	[[nodiscard]] std::optional<int32_t> row_display_y(const deluge::project::RowAddress& row);
-	/// @brief @p row's mute pad pressed, as on the pad, when the row shows on screen; on a kit, an address that names
-	///        no row is the press on a pad row with none.
-	void mute_row(deluge::project::RowAddress row);
-	void editNoteRowLength(ModelStackWithNoteRow* modelStack, int32_t offset, int32_t yDisplay);
 	void noteRowChanged(InstrumentClip* clip, NoteRow* noteRow) override;
 
 	// blink selected note row
 	void blinkSelectedNoteRow(int32_t whichMainRows = 0);
 	void resetSelectedNoteRowBlinking();
-
-	const char* getFillString(uint8_t fill);
 
 	// public for velocity keyboard view to access
 	void enterDrumCreator(ModelStackWithNoteRow* modelStack, bool doRecording = false);
@@ -490,16 +379,9 @@ public:
 	SoundDrum* createDrumForRow(ModelStackWithNoteRow* modelStack, bool doRecording);
 
 private:
-	/// @brief A held press's note's MPE, taken up while a vertical scroll carries the note to another row.
-	struct MpeCapture {
-		std::array<StolenParamNodes, kNumExpressionDimensions> stolen{};
-		bool cached = false; ///< the note's MPE has been taken up
-	};
-	/// Per press slot; emptied when the slot's press begins and freed when it ends.
-	std::array<MpeCapture, kEditPadPressBufferSize> mpe_capture_{};
 	/// Per press slot, the square under the press; invalid while the slot is empty.
 	std::array<SquareInfo, kEditPadPressBufferSize> press_squares_{};
-	/// @brief Free what @p slot's MPE capture holds and empty its square.
+	/// @brief Empty @p slot's square and drop the MPE its press's ride kept.
 	void clear_press_caches(uint8_t slot);
 	/// @brief Read @p noteRow's squares into the square of every press held on pad row @p yDisplay.
 	void read_press_squares(NoteRow& noteRow, int32_t effectiveLength, uint8_t yDisplay);
@@ -522,39 +404,12 @@ private:
 	std::array<RGB, kDisplayHeight> rowTailColour{};
 	std::array<RGB, kDisplayHeight> rowBlurColour{};
 
-	friend class deluge::gui::shell_host::HostNoteWrites;
-
-	/// @brief Whether a mute pad's press may select its kit row's drum: not while stuttering, nor while the automation
-	///        view's note editor or the note-row editor holds the selected row.
-	[[nodiscard]] bool may_select_drum_on_mute();
-	/// @brief A kit's mute pad pressed on a pad row with no row: the drum deselected, as `may_select_drum_on_mute`
-	///        allows.
-	void mute_pad_with_no_row();
-	/// @brief The mute pad's press on @p model_stack's row: its mute toggled, a kit row's drum selected as
-	///        `may_select_drum_on_mute` allows, its pad row @p y_display repainted when on screen.
-	void toggle_row_mute(ModelStackWithNoteRow* model_stack, int32_t y_display);
-
-	/// @brief Where a nudged note went: its new position, or its old one when it did not move.
-	struct NoteNudge {
-		int32_t pos = 0;
-		bool moved = false;
-		Error error = Error::NONE; ///< the nudge's own failure, which the caller shows
-	};
-	/// @brief The held-note horizontal turn on one note: the note at @p pos nudged by @p offset ticks (wrapping in the
-	///        row) unless a note sits where it would land; an @p offset of 0 only answers where it is.
-	NoteNudge nudge_note(ModelStackWithNoteRow* model_stack, int32_t pos, int32_t offset);
-
 	// note functions
 	void nudgeNotes(int32_t offset);
-	void displayProbability(uint8_t probability, bool prevBase);
-	void displayIterance(deluge::project::Iterance iterance);
-	void displayFill(uint8_t mode);
 
 	// note editor functions
 	// note editor selected / remembered note targets
 	Note* get_remembered_note(int32_t selection_index = -1);
-	ModelStackWithNoteRow* get_note_edit_row(ModelStackWithTimelineCounter* model_stack, const NoteEditTargets& targets,
-	                                         uint8_t i);
 	/// @brief The current clip's row the remembered press @p selection_index is on, and its place there; nullptr when
 	///        the clip no longer holds it.
 	NoteRow* remembered_row(int32_t selection_index, int32_t* place = nullptr);
@@ -570,20 +425,7 @@ private:
 	bool updating_note_pulse_directly = false;
 
 	// note row functions
-	void copyNotes(Serializer* writer, bool selectedDrumOnly = false);
-	void pasteNotes(bool overwriteExisting = true, bool pasteFromFile = false, bool noScaling = false,
-	                bool previewOnly = false, bool selectedDrumOnly = false);
-	void deleteCopiedNoteRows();
-	CopiedNoteRow* firstCopiedNoteRow;
-	int32_t copiedScreenWidth{};
-	ScaleType copiedScaleType{};
-	int16_t copiedYNoteOfBottomRow{};
 
-	void rotateNoteRowHorizontally(ModelStackWithNoteRow* modelStack, int32_t offset, int32_t yDisplay,
-	                               bool shouldDisplayDirectionEvenIfNoNoteRow = false);
-
-	Drum* getNextDrum(Drum* oldDrum, bool mayBeNone = false);
-	Drum* flipThroughAvailableDrums(int32_t newOffset, Drum* drum, bool mayBeNone = false);
 	NoteRow* getOrCreateEmptyNoteRowForKit(ModelStackWithTimelineCounter* modelStack, int32_t yDisplay,
 	                                       int32_t* getIndex = nullptr);
 	void createDrumForAuditionedNoteRow(DrumType drumType);
@@ -592,7 +434,6 @@ private:
 	// TEMPO encoder commands
 	void commandQuantizeNotes(int8_t offset, NudgeMode nudgeMode);
 	void commandStartQuantize(int8_t offset, NudgeMode nudgeMode);
-	void silenceAllAuditions();
 
 	// auditionPadAction functions
 	Drum* getAuditionedDrum(int32_t velocity, int32_t yDisplay, bool shiftButtonDown, Instrument* instrument,

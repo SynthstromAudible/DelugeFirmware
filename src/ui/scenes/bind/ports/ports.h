@@ -29,6 +29,7 @@
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/bind/ports/midi_feedback.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
@@ -122,6 +123,7 @@ struct Ports {
 	NoteRowEdits* note_row_edits{nullptr};            ///< the held-audition row edits
 	NoteWrites* note_writes{nullptr};                 ///< note placement: place, remove, tail and length, nudge, moves
 	ClipCommands* clip_commands{nullptr};             ///< the clip screen's commands beyond ClipEdits
+	NoteClipboard* note_clipboard{nullptr};           ///< copy and paste of a clip's notes and knob automation
 	const ArrangementRows* arrangement{nullptr};      ///< the arrangement's tracks and instances
 	ArrangementScroll* arrangement_scroll{nullptr};   ///< the arrangement's navigation and follow mode, written
 	ArrangementEdits* arrangement_edits{nullptr};     ///< the arrangement's instance edits and time shifts, by id
