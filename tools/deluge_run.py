@@ -281,49 +281,103 @@ def _run(cmd: list[str]) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, text=True, check=False)
 
 
-def _read_word(run: Callable, base: list[str], addr: int) -> int:
-    got = words(run(probe_load._read_probe_rs(base, addr)).stdout)
-    return got[0] if got else 0
+def _read_words(run: Callable, cmd: list[str]) -> list[int] | None:
+    """The words a probe-rs read printed; None when it failed or printed none."""
+    out = run(cmd)
+    got = words(out.stdout) if out.returncode == 0 else []
+    return got or None
+
+
+def _read_word(run: Callable, base: list[str], addr: int) -> int | None:
+    got = _read_words(run, probe_load.read_probe_rs(base, addr))
+    return got[0] if got else None
 
 
 def _failed(cmd: list[str]) -> str:
     return f"{' '.join(cmd[:2])} failed"
 
 
+def _read_failed(what: str, addr: int) -> str:
+    return f"{what} read failed: probe-rs read of {addr:#x} printed no word"
+
+
 def preflight_load(run: Callable, base: list[str]) -> str | None:
     """Check the trace pins before the hold-and-reset; the refusal's reason, or None when the loader can boot.
 
-    A set TRCMUX_SEL is cleared once and the reads repeated."""
+    A set TRCMUX_SEL is cleared once and the reads repeated. A read that fails refuses: it is never taken for 0."""
+
+    def read(addr: int) -> int:
+        word = _read_word(run, base, addr)
+        if word is None:
+            raise probe_load.ReadError(_read_failed("preflight", addr))
+        return word
 
     def look(cleared: bool) -> tuple[probe_load.Preflight, int]:
-        jttrcsel = _read_word(run, base, probe_load.ICEREG_JTTRCSEL)
-        vector0 = _read_word(run, base, probe_load.XIP_BASE)
+        jttrcsel = read(probe_load.ICEREG_JTTRCSEL)
+        vector0 = read(probe_load.XIP_BASE)
         return probe_load.preflight(jttrcsel, vector0, cleared=cleared), jttrcsel
 
-    verdict, jttrcsel = look(False)
-    if verdict.action is probe_load.Action.CLEAR:
-        for cmd in probe_load.clear_trcmux_probe_rs(base, jttrcsel):
-            if run(cmd).returncode != 0:
-                return _failed(cmd)
-        verdict, _ = look(True)
+    try:
+        verdict, jttrcsel = look(False)
+        if verdict.action is probe_load.Action.CLEAR:
+            for cmd in probe_load.clear_trcmux_probe_rs(base, jttrcsel):
+                if run(cmd).returncode != 0:
+                    return _failed(cmd)
+            verdict, _ = look(True)
+    except probe_load.ReadError as exc:
+        return str(exc)
     return verdict.message if verdict.action is probe_load.Action.REFUSE else None
 
 
 def diagnose_never_held(run: Callable, base: list[str]) -> str:
-    """Say why the loader never held. probe-rs reads memory only, so the pc and cpsr are not known here: the
-    diagnosis's `core at` and mode fields read as zero and only its flash, trace-pin and mailbox facts count."""
+    """Say why the loader never held. probe-rs reads memory only, so the core's state is not read; a memory read
+    that fails is said as not read too."""
     jttrcsel, vectors, mailbox = (
-        words(run(cmd).stdout) for cmd in probe_load.diagnose_reads_probe_rs(base)
+        _read_words(run, cmd) for cmd in probe_load.diagnose_reads_probe_rs(base)
     )
     return probe_load.diagnose_hold_timeout(
-        0, 0, (jttrcsel or [0])[0], vectors, (mailbox or [0])[0]
+        None,
+        None,
+        jttrcsel[0] if jttrcsel else None,
+        vectors,
+        mailbox[0] if mailbox else None,
     )
+
+
+def launch_answer(run: Callable, base: list[str]) -> str | None:
+    """Watch the state word after the launch request: the refusal's reason, NOT_TAKEN_MESSAGE, or None for a launch.
+
+    The loader sees the request only while the core runs, so this is the step that needs it running after
+    probe-rs's writes. Whether a probe-rs `write` or `read` leaves the core halted is checked on the rig; if one
+    does, the word stays PLCH for the whole window and this says so instead of attaching to a core that never
+    launched."""
+    box = probe_load.MAILBOX + probe_load.MIRROR
+    poll = probe_load.poll_mailbox_probe_rs(base)
+    states: list[int] = []
+    for _ in range(probe_load.LAUNCH_POLLS):
+        time.sleep(probe_load.LAUNCH_POLL_S)
+        got = _read_words(run, poll)
+        if got is None:
+            return _read_failed("the launch answer", box)
+        states.append(got[0])
+        if got[0] == probe_load.HELD:
+            break
+    outcome = probe_load.launch_outcome(states)
+    if outcome is probe_load.LaunchOutcome.REFUSED:
+        code = _read_words(run, probe_load.read_refusal_probe_rs(base))
+        if code is None:
+            return _read_failed("the refusal code", box + probe_load.REFUSAL_CODE)
+        return probe_load.refusal_reason(code[0])
+    if outcome is probe_load.LaunchOutcome.NOT_TAKEN:
+        return probe_load.NOT_TAKEN_MESSAGE
+    return None
 
 
 def load_through_loader(
     args: argparse.Namespace, files: Path, run: Callable = _run
 ) -> str | None:
-    """Preflight, hold the loader, write the image and request the launch; an error string, or None.
+    """Preflight, hold the loader, write the image, request the launch and watch for the loader's answer; an error
+    string, or None once the loader is launching.
 
     A PlanError (an ELF the loader cannot take) propagates."""
     base = base_args(args)
@@ -346,7 +400,7 @@ def load_through_loader(
     for cmd in after:
         if run(cmd).returncode != 0:
             return _failed(cmd)
-    return None
+    return launch_answer(run, base)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -456,6 +510,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-load",
         action="store_true",
         help="skip the load and attach to what is already running",
+    )
+    # The name from when the load was a flash: kept so existing scripts still run.
+    ap.add_argument(
+        "--no-flash", dest="no_load", action="store_true", help=argparse.SUPPRESS
     )
     return ap
 
@@ -576,11 +634,6 @@ def main() -> int:
             res.probe_log.append(line)
             if not args.quiet:
                 print(line, file=sys.stderr)
-            if (
-                re.search(r"^\s*(Finished|Flashing succeeded)", line)
-                or "Erasing" in line
-            ):
-                res.flashed = True
             if res.exit == "" and looks_like_probe_error(line):
                 res.exit = "probe-error"
                 res.error = line.strip()
@@ -640,9 +693,13 @@ def main() -> int:
 
 
 def emit(res: Result, args: argparse.Namespace) -> None:
+    """The result: JSON on stdout, else a summary on stderr. --quiet keeps only an error, which is never dropped."""
     if args.json:
         print(json.dumps(res.__dict__, indent=2))
-    elif not args.quiet:
+    elif args.quiet:
+        if res.error:
+            print(f"deluge_run: {res.exit} -- {res.error}", file=sys.stderr)
+    else:
         summary = (
             f"deluge_run: {res.exit} in {res.elapsed:g}s, {len(res.rtt)} RTT line(s)"
         )
