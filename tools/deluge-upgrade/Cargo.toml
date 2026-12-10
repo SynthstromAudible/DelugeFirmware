@@ -17,7 +17,7 @@ license = "GPL-3.0-or-later"
 thiserror = "2"
 # The firmware's own WAV/AIFF header decoding, for the sample lengths and rates a zone in milliseconds needs.
 # Keep the rev with src/platform/device/Cargo.toml's deluge-sdk pin.
-deluge_audio_format = { package = "deluge-audio-format", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "d50b00d9ef4437b13e0ced897d7711760734d61e" }
+deluge_audio_format = { package = "deluge-audio-format", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "e65ea9559de56704236e33e381c3f1364687e32b" }
 
 # A desktop tool, built on its own: not a member of the firmware's Rust workspaces.
 [workspace]
