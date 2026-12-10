@@ -36,7 +36,11 @@ pub(crate) const USB_PACKETS: usize = 1024;
 /// Messages held on DIN behind an open SysEx (a held message is at most 3 bytes).
 const DIN_HELD: usize = 64;
 /// Messages held on USB behind their group's open SysEx.
-const USB_HELD: usize = 256;
+pub(crate) const USB_HELD: usize = 256;
+/// Holding slots only a note-off may take, a quarter of each holding queue: a long SysEx on a
+/// busy port refuses new notes before it refuses the note-offs that end the ones already held.
+const DIN_NOTE_OFF_RESERVE: usize = DIN_HELD / 4;
+const USB_NOTE_OFF_RESERVE: usize = USB_HELD / 4;
 const EDGES: usize = 16;
 /// An event sent more than this many frames after its stamp is late.
 const LATE_FRAMES: i32 = 1;
@@ -132,6 +136,19 @@ fn is_realtime(ump: &Ump) -> bool {
     ump.kind() == kind::SYSTEM && (ump.words[0] >> 16) & 0xFF >= 0xF8
 }
 
+/// Whether `ump` is a note-off: `8n`, or `9n` with velocity 0.
+fn is_note_off(ump: &Ump) -> bool {
+    let w0 = ump.words[0];
+    let status = (w0 >> 16) & 0xF0;
+    ump.kind() == kind::MIDI1_VOICE && (status == 0x80 || (status == 0x90 && w0 & 0x7F == 0))
+}
+
+/// Whether the USB-MIDI packet `p` starts a message: everything but a SysEx's second and later
+/// packets. Lateness is counted once a message, as on DIN.
+fn starts_message(p: [u8; 4]) -> bool {
+    !matches!(p[0] & 0x0F, 0x4..=0x7) || p[1] == 0xF0
+}
+
 /// Whether an event stamped `stamp` and sent at `now` is late.
 fn is_late(stamp: u32, now: u32) -> bool {
     stamp != STAMP_NOW && (now.wrapping_sub(stamp) as i32) > LATE_FRAMES
@@ -173,6 +190,8 @@ pub struct Service {
     din_held: Deque<(u32, Ump), DIN_HELD>,
     /// Messages written while their group's SysEx was open, with their stamps, in order.
     usb_held: Deque<(u32, Ump), USB_HELD>,
+    /// How many of `usb_held` are each group's.
+    usb_held_by_group: [u16; 16],
     cv: [Edges<u16>; NUM_CV],
     /// Each edge's level, and whether it switches without waiting for its channel's CV.
     gates: [Edges<GateEdge>; NUM_GATES],
@@ -189,6 +208,7 @@ impl Service {
             usb_encoder: UsbEncoder::new(),
             din_held: Deque::new(),
             usb_held: Deque::new(),
+            usb_held_by_group: [0; 16],
             cv: [const { Vec::new() }; NUM_CV],
             gates: [const { Vec::new() }; NUM_GATES],
             stats: Stats {
@@ -322,20 +342,38 @@ impl Service {
         true
     }
 
+    /// A message no port can carry is refused here, before it could be held: held, it would
+    /// never encode, and everything behind it would wait for good.
     fn push_din_message(&mut self, ump: &Ump, stamp: u32) -> bool {
+        if !ump.is_conforming() {
+            return false;
+        }
         let waits = self.din_encoder.sysex_open() || !self.din_held.is_empty();
         if waits && !is_realtime(ump) {
+            if !is_note_off(ump) && self.din_held.len() >= DIN_HELD - DIN_NOTE_OFF_RESERVE {
+                return false;
+            }
             return self.din_held.push_back((stamp, *ump)).is_ok();
         }
         self.queue_din_message(ump, stamp)
     }
 
     fn push_usb_message(&mut self, ump: &Ump, stamp: u32) -> bool {
+        if !ump.is_conforming() {
+            return false;
+        }
         let group = ump.group();
-        let waits = self.usb_encoder.sysex_open(group)
-            || self.usb_held.iter().any(|(_, held)| held.group() == group);
+        let waits =
+            self.usb_encoder.sysex_open(group) || self.usb_held_by_group[group as usize] > 0;
         if waits && !is_realtime(ump) {
-            return self.usb_held.push_back((stamp, *ump)).is_ok();
+            if !is_note_off(ump) && self.usb_held.len() >= USB_HELD - USB_NOTE_OFF_RESERVE {
+                return false;
+            }
+            if self.usb_held.push_back((stamp, *ump)).is_err() {
+                return false;
+            }
+            self.usb_held_by_group[group as usize] += 1;
+            return true;
         }
         self.queue_usb_message(ump, stamp)
     }
@@ -373,8 +411,16 @@ impl Service {
             }
             self.din_held.pop_front();
         }
+        // Nothing to release while every group holding messages still has its SysEx open: the
+        // queue is left alone, so a long hold costs a fire nothing.
+        let ready = (0..16u8).any(|group| {
+            self.usb_held_by_group[group as usize] > 0 && !self.usb_encoder.sysex_open(group)
+        });
+        if !ready {
+            return;
+        }
         // A group whose SysEx is open, or whose earlier message is still held, keeps the rest
-        // of its messages held behind it.
+        // of its messages held behind it; once the queue is full, every group does.
         let mut blocked: u16 = 0;
         for _ in 0..self.usb_held.len() {
             let Some((stamp, ump)) = self.usb_held.pop_front() else {
@@ -382,10 +428,12 @@ impl Service {
             };
             let bit = 1u16 << ump.group();
             let waits = blocked & bit != 0 || self.usb_encoder.sysex_open(ump.group());
-            if waits || !self.queue_usb_message(&ump, stamp) {
-                blocked |= bit;
-                let _ = self.usb_held.push_back((stamp, ump)); // it was just taken out
+            if !waits && self.queue_usb_message(&ump, stamp) {
+                self.usb_held_by_group[ump.group() as usize] -= 1;
+                continue;
             }
+            blocked = if waits { blocked | bit } else { u16::MAX };
+            let _ = self.usb_held.push_back((stamp, ump)); // it was just taken out
         }
     }
 
@@ -399,11 +447,13 @@ impl Service {
         }
     }
 
-    /// Forget the USB SysEx in progress on every group and the messages held behind them: the
-    /// connection went, and its far end starts afresh.
+    /// Forget the USB SysEx in progress on every group, the messages held behind them and the
+    /// packets still queued: the connection they were for went, and its far end starts afresh.
     pub fn reset_usb_encoder(&mut self) {
         self.usb_encoder = UsbEncoder::new();
         self.usb_held.clear();
+        self.usb_held_by_group = [0; 16];
+        self.usb.clear();
     }
 
     /// Queue CV `channel`'s word `value` for `stamp`. A word for [`STAMP_NOW`] is the newest
@@ -565,7 +615,7 @@ impl Service {
                 blocked = true;
                 break;
             }
-            if is_late(stamp, now.frame) {
+            if starts_message(packet) && is_late(stamp, now.frame) {
                 self.stats.late += 1;
             }
             self.usb.pop_front();

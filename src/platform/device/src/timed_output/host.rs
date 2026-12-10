@@ -8,7 +8,7 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use super::core::{Clock, Config, Outputs, Service, USB_PACKETS, USB_PACKETS_PER_FIRE};
+use super::core::{Clock, Config, Outputs, Service, USB_HELD, USB_PACKETS, USB_PACKETS_PER_FIRE};
 use crate::sys::DelugeMidiPort;
 
 const CONFIG: Config = Config {
@@ -84,11 +84,12 @@ pub(crate) fn fire() {
 
 /// Send everything queued, due or not, as far as the outputs take it: for specs, which take output
 /// without rendering. A fire sends at most [`USB_PACKETS_PER_FIRE`] USB packets, so this fires
-/// until nothing is left, or as many times as a full USB queue needs.
+/// until nothing is left, or as many times as a full USB queue and the held messages released
+/// into it need.
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_host_out_flush() {
     let mut service = SERVICE.lock().unwrap_or_else(|e| e.into_inner());
-    for _ in 0..USB_PACKETS.div_ceil(USB_PACKETS_PER_FIRE) {
+    for _ in 0..(USB_PACKETS + USB_HELD).div_ceil(USB_PACKETS_PER_FIRE) {
         if service.fire(&FLUSH, clock(), &mut Host).is_none() {
             break;
         }

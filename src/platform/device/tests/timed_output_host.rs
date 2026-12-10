@@ -562,11 +562,12 @@ fn full_holding_queue_refuses() {
         &[sysex7(0, Sysex7Status::Start, &[1, 2, 3, 4, 5, 6])],
         STAMP_NOW
     ));
+    // Note-offs, which may take the slots kept for them too.
     for _ in 0..64 {
-        assert!(s.push_ump(DIN, &[note(0)], STAMP_NOW));
+        assert!(s.push_ump(DIN, &[note_off(0)], STAMP_NOW));
     }
     let dropped = s.stats().dropped;
-    assert!(!s.push_ump(DIN, &[note(0)], STAMP_NOW));
+    assert!(!s.push_ump(DIN, &[note_off(0)], STAMP_NOW));
     assert_eq!(s.stats().dropped, dropped + 1);
 }
 
@@ -600,4 +601,91 @@ fn ump_room_counts_din_bytes_and_usb_packets_times_three() {
         assert!(s.push_ump(DIN, &[clock_ump()], STAMP_NOW));
     }
     assert_eq!(s.ump_room(DIN), 0);
+}
+
+/// A MIDI 1.0 voice packet that no port can carry: its data byte has the top bit set.
+fn non_conforming() -> Ump {
+    Ump {
+        words: [0x2090_8040, 0, 0, 0],
+    }
+}
+
+fn note_off(group: u8) -> Ump {
+    message_to_ump(0x80, 60, 0, group).unwrap()
+}
+
+#[test]
+fn a_message_no_port_can_carry_is_refused_not_held() {
+    let mut s = Service::new();
+    let mut r = Rec::new();
+    let open = sysex7(0, Sysex7Status::Start, &[1, 2, 3, 4, 5, 6]);
+    assert!(s.push_ump(DIN, &[open], STAMP_NOW));
+    assert!(!s.push_ump(DIN, &[non_conforming()], STAMP_NOW));
+    assert!(s.push_ump(USB, &[open], STAMP_NOW));
+    assert!(!s.push_ump(USB, &[non_conforming()], STAMP_NOW));
+    assert_eq!(s.stats().dropped, 2);
+    assert!(s.push_ump(DIN, &[note(0)], STAMP_NOW));
+    assert!(s.push_ump(DIN, &[sysex7(0, Sysex7Status::End, &[7])], STAMP_NOW));
+    drain(&mut s, &mut r);
+    assert_eq!(r.din, [0xF0, 1, 2, 3, 4, 5, 6, 7, 0xF7, 0x90, 60, 64]);
+}
+
+#[test]
+fn a_full_holding_queue_keeps_room_for_note_offs() {
+    let mut s = Service::new();
+    let open = sysex7(0, Sysex7Status::Start, &[1, 2, 3, 4, 5, 6]);
+    assert!(s.push_ump(DIN, &[open], STAMP_NOW));
+    let mut held = 0;
+    while s.push_ump(DIN, &[note(0)], STAMP_NOW) {
+        held += 1;
+    }
+    assert!(held < 64, "note-ons stop short of the holding queue's end");
+    assert!(s.push_ump(DIN, &[note_off(0)], STAMP_NOW));
+    assert!(s.push_ump(USB, &[open], STAMP_NOW));
+    let mut held = 0;
+    while s.push_ump(USB, &[note(0)], STAMP_NOW) {
+        held += 1;
+    }
+    assert!(held < 256, "note-ons stop short of the holding queue's end");
+    assert!(s.push_ump(USB, &[note_off(0)], STAMP_NOW));
+}
+
+#[test]
+fn a_detach_drops_the_packets_still_queued_for_the_gone_connection() {
+    let mut s = Service::new();
+    let mut r = Rec::new();
+    assert!(s.push_ump(USB, &[note(1)], STAMP_NOW));
+    assert!(s.push_ump(USB, &sysex_batch(600), STAMP_NOW));
+    s.reset_usb_encoder();
+    assert!(s.push_ump(USB, &[sysex7(0, Sysex7Status::Complete, &[9])], STAMP_NOW));
+    drain(&mut s, &mut r);
+    assert_eq!(r.usb, [[0x07, 0xF0, 9, 0xF7]]);
+}
+
+#[test]
+fn after_a_detach_a_group_that_held_messages_holds_none() {
+    let mut s = Service::new();
+    let mut r = Rec::new();
+    let open = sysex7(2, Sysex7Status::Start, &[1, 2, 3, 4, 5, 6]);
+    assert!(s.push_ump(USB, &[open], STAMP_NOW));
+    assert!(s.push_ump(USB, &[note(2)], STAMP_NOW));
+    s.reset_usb_encoder();
+    assert!(s.push_ump(USB, &[note(2)], STAMP_NOW));
+    drain(&mut s, &mut r);
+    assert_eq!(r.usb, [[0x29, 0x90, 60, 64]]);
+}
+
+#[test]
+fn a_long_sysex_sent_over_several_fires_is_late_only_if_its_start_is() {
+    let mut s = Service::new();
+    let mut r = Rec::new();
+    assert!(s.push_ump(USB, &sysex_batch(1024), 1000));
+    let mut micros = 10_000;
+    let mut frame = 1000;
+    while s.fire(&CFG, at(frame, micros), &mut r).is_some() {
+        micros += RETRY_MICROS;
+        frame += 5;
+    }
+    assert_eq!(r.usb.len(), 342);
+    assert_eq!(s.stats().late, 0);
 }

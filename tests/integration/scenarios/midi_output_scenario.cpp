@@ -362,7 +362,8 @@ void leg_busy() {
 	check("BUSY", sysex_bytes(on_cable(take_usb(), 0)), first);
 }
 
-// A USB detach abandons a SysEx in progress: after the replug, a new SysEx goes out alone.
+// A USB detach abandons a SysEx in progress, the packets still queued and a note held behind it: after the replug,
+// a new SysEx goes out alone.
 void leg_detach() {
 	fresh();
 	deluge_host_midi_out_stall(kUsbPort, true);
@@ -370,10 +371,10 @@ void leg_detach() {
 		MIDIDeviceManager::upstreamUSBMIDICable2.sendMessage(Message::note_on(0, 0x3C, 0x40));
 	}
 	send_sysex(MIDIDeviceManager::upstreamUSBMIDICable1, sysex_of(600));
-	deluge_host_midi_out_stall(kUsbPort, false);
-	(void)take_usb();
+	MIDIDeviceManager::upstreamUSBMIDICable1.sendMessage(Message::note_on(0, 0x3C, 0x40));
 	deluge_host_usb_midi_attach(false);
 	playbackHandler.midiRoutine();
+	deluge_host_midi_out_stall(kUsbPort, false);
 	deluge_host_usb_midi_attach(true);
 	playbackHandler.midiRoutine();
 	send_sysex(MIDIDeviceManager::upstreamUSBMIDICable1, {0xF0, 0x01, 0x02, 0x03, 0x04, 0xF7});
