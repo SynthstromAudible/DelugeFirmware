@@ -333,6 +333,29 @@ void set_arrangement_follow_mode(bool on);
 /// @brief The automation view's arrangement frame, through the arranger's frame routine, and the auditioned track's
 ///        screen (`shell_host/automation_facts.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::AutomationArrangement& automation_arrangement();
+/// @brief The velocity editor's reads of a row's squares (`shell_host/velocity_edits.cpp`).
+[[nodiscard]] const deluge::ui::scenes::bind::VelocityFacts& velocity_facts();
+/// @brief The velocity editor's sets, scales and ramps, in the hold's `NOTE_EDIT` step
+/// (`shell_host/velocity_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::VelocityEdits& velocity_edits();
+/// @brief The model and the sound around a clip screen's held pads (`shell_host/velocity_edits.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::NoteHolds& note_holds();
+/// @brief What an audition pad's press or release did on its clip.
+struct ClipAudition {
+	bool row_found = false;     ///< false: a kit pad row with no row, which does nothing
+	bool drum_changed = false;  ///< a kit press on another drum than the selected one
+	bool row_changed = false;   ///< a melodic press that selected another row
+	bool note_code = false;     ///< the press's note code or drum name is to show, once the caller has redrawn
+	bool alert_session = false; ///< another clip of the instrument plays: SESSION's LED alerts
+};
+/// @brief An audition pad on pad row @p y of @p clip pressed (@p velocity) or released (0): the take committed first
+///        while the song records notes, the row sounded or stopped and recorded, the row selected (a release keeps the
+///        selection unless @p change_row_selection). The one audition body the automation view's legacy root and its
+///        scene share; `show_clip_audition` finishes it once the caller has redrawn.
+ClipAudition audition_clip_row(::InstrumentClip& clip, int32_t y, int32_t velocity, bool silent, bool draw_note_code,
+                               bool change_row_selection);
+/// @brief An audition's note code (@p done's `note_code`) on the screen and the SESSION LED's alert.
+void show_clip_audition(const ClipAudition& done, int32_t y);
 /// @brief The automation view's SHIFT + pad (11, 5) in a MIDI clip's param editor: the rename scene opened on the label
 ///        of @p clip's CC @p cc, over the open guest or in a new guest over the view (`shell_host/cc_rename.cpp`).
 /// @param clip The MIDI clip whose instrument holds the label.

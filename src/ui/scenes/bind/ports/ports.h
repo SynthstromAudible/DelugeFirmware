@@ -31,6 +31,7 @@
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/bind/ports/midi_feedback.h"
 #include "ui/scenes/bind/ports/note_edits.h"
+#include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
@@ -57,6 +58,7 @@
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/transport_actions.h"
 #include "ui/scenes/bind/ports/ui_facts.h"
+#include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -132,6 +134,9 @@ struct Ports {
 	AutomationSelection* automation_selection{nullptr};     ///< where the automation view's param selection goes
 	AutomationEdits* automation_edits{nullptr};             ///< the automation editor's lane edits
 	AutomationArrangement* automation_arrangement{nullptr}; ///< the arrangement context's frame and track screen
+	const VelocityFacts* velocity_facts{nullptr};           ///< what the velocity editor reads of a row's squares
+	VelocityEdits* velocity_edits{nullptr};                 ///< the velocity editor's sets, scales and ramps
+	NoteHolds* note_holds{nullptr};                         ///< the model and the sound around held pads
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

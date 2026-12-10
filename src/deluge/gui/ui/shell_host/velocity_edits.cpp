@@ -1,0 +1,475 @@
+/// @file
+/// @brief The host's velocity editor ports: `VelocityFacts` (a row's squares as the note editor reads them),
+///        `VelocityEdits` (velocities set, scaled and ramped as `SetNoteVelocities` edits in the hold's `NOTE_EDIT`
+///        step) and `NoteHolds` (the knobs, the sound and the undo step around a held pad, and a row's audition).
+///
+/// Velocities are MIDI velocities (1..127); ticks are the clip's. A relative scale's ratio is rounded exactly through
+/// `automation::RelativeScale`, which divides on the FPU; nothing here divides an integer.
+
+#include "gui/ui/shell_host/shell_host.h"
+
+#include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
+#include "gui/ui/note_edit_seam.h"
+#include "gui/ui/ui.h"
+#include "gui/views/automation_view.h"
+#include "gui/views/instrument_clip_helpers.h"
+#include "gui/views/instrument_clip_view.h"
+#include "gui/views/view.h"
+#include "hid/display/display.h"
+#include "hid/led/indicator_leds.h"
+#include "model/action/action_logger.h"
+#include "model/clip/instrument_clip.h"
+#include "model/clip/instrument_clip_minder.h"
+#include "model/drum/drum.h"
+#include "model/edits/clear_note_row.h"
+#include "model/edits/edit.h"
+#include "model/edits/note_params.h"
+#include "model/edits/reversible_edit.h"
+#include "model/instrument/instrument.h"
+#include "model/instrument/kit.h"
+#include "model/model_stack.h"
+#include "model/note/note.h"
+#include "model/note/note_row.h"
+#include "model/project_bridge/row_stack.h"
+#include "model/song/note_spelling.h"
+#include "model/song/song.h"
+#include "modulation/automation/record_events.h"
+#include "playback/playback_handler.h"
+#include "ui/scenes/automation/velocity.h"
+#include "ui/scenes/bind/ports/note_holds.h"
+#include "ui/scenes/bind/ports/velocity_edits.h"
+#include "util/functions.h"
+#include "util/string.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace deluge::gui::shell_host {
+
+namespace {
+
+namespace bind = deluge::ui::scenes::bind;
+namespace note_edit = deluge::gui::ui::note_edit;
+using deluge::ui::scenes::automation::RelativeScale;
+
+/// @brief The instrument clip @p clip names in the current song, or null.
+::InstrumentClip* instrument_clip(project::ClipId clip) {
+	::Clip* found = currentSong != nullptr ? currentSong->clipForId(std::to_underlying(clip)) : nullptr;
+	return found != nullptr && found->type == ClipType::INSTRUMENT ? static_cast<::InstrumentClip*>(found) : nullptr;
+}
+
+/// @brief @p notes' notes on their row: the one at `pos` for a note, every one starting in the span for a square.
+template <typename Each>
+void for_each_note(::NoteRow& row, const project::NoteSpan& notes, Each&& each) {
+	if (notes.length == 0) {
+		if (Note* note = row.notes.tryGet(row.notes.firstAtOrAfter(static_cast<int32_t>(notes.pos)));
+		    note != nullptr && note->pos == static_cast<int32_t>(notes.pos)) {
+			each(*note);
+		}
+		return;
+	}
+	for (int32_t i = row.notes.firstAtOrAfter(static_cast<int32_t>(notes.pos));
+	     i < std::ssize(row.notes) && static_cast<uint32_t>(row.notes[i].pos) - notes.pos < notes.length; ++i) {
+		each(row.notes[i]);
+	}
+}
+
+/// @brief The row @p notes is on, its stack in @p memory; null when the song holds no such row.
+ModelStackWithNoteRow* row_stack(void* memory, const project::NoteRowAddress& row) {
+	if (currentSong == nullptr) {
+		return nullptr;
+	}
+	ModelStackWithNoteRow* stack = bridge::row_stack_at(memory, *currentSong, row);
+	return stack != nullptr && stack->getNoteRowAllowNull() != nullptr ? stack : nullptr;
+}
+
+/// @brief @p entries applied as one `SetNoteVelocities` in the hold's open `NOTE_EDIT` step.
+bool apply_velocities(const project::NoteRowAddress& row, std::vector<edits::SetNoteVelocities::Entry>&& entries) {
+	if (entries.empty() || currentSong == nullptr) {
+		return false;
+	}
+	edits::SetNoteVelocities edit{row, std::move(entries)};
+	edits::Context ctx{*currentSong, currentSong->project};
+	return edits::apply(ctx, edit,
+	                    edits::StepOpening{
+	                        .type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED, .require_step = true})
+	       == Error::NONE;
+}
+
+/// @brief The entries that scale @p notes' notes so their highest becomes @p highest, and their mean after.
+struct Scaled {
+	std::vector<edits::SetNoteVelocities::Entry> entries;
+	uint32_t sum = 0;
+};
+Scaled scaled(::NoteRow& row, const project::NoteSpan& notes, uint8_t highest) {
+	uint8_t top = 0;
+	for_each_note(row, notes, [&](Note& note) { top = std::max<uint8_t>(top, note.getVelocity()); });
+	const RelativeScale scale{top, highest};
+	Scaled out;
+	for_each_note(row, notes, [&](Note& note) {
+		const uint8_t v = scale(static_cast<uint8_t>(note.getVelocity()));
+		out.entries.push_back({.pos = note.pos, .velocity = v});
+		out.sum += v;
+	});
+	return out;
+}
+
+class HostVelocityFacts final : public bind::VelocityFacts {
+public:
+	[[nodiscard]] bind::VelocityRow row_squares(project::RowAddress address) const override {
+		bind::VelocityRow out{};
+		const auto* named = std::get_if<project::NoteRowAddress>(&address);
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* stack = named != nullptr ? row_stack(memory, *named) : nullptr;
+		::InstrumentClip* clip = instrument_clip(std::visit([](const auto& r) { return r.clip; }, address));
+		const int32_t length = stack != nullptr ? stack->getLoopLength() : clip != nullptr ? clip->loopLength() : 0;
+		for (int32_t x = 0; x < kDisplayWidth; ++x) {
+			const int32_t start = instrumentClipView.getPosFromSquare(x);
+			out.past_end[x] = start >= length || !instrumentClipView.isSquareDefined(x);
+			out.squares[x].start = static_cast<uint32_t>(std::max<int32_t>(start, 0));
+			out.squares[x].width = static_cast<uint32_t>(instrumentClipView.getSquareWidth(x, length));
+		}
+		if (stack == nullptr) {
+			return out;
+		}
+		::NoteRow& row = *stack->getNoteRow();
+		SquareInfo info[kDisplayWidth];
+		row.getRowSquareInfo(length, info);
+		for (int32_t x = 0; x < kDisplayWidth; ++x) {
+			bind::VelocitySquare& square = out.squares[x];
+			if (out.past_end[x] || info[x].numNotes == 0 || info[x].firstNote == nullptr) {
+				continue;
+			}
+			Note& first = *info[x].firstNote;
+			square.first_note = static_cast<uint32_t>(first.pos);
+			switch (info[x].squareType) {
+			case SQUARE_NOTE_HEAD:
+				square.kind = bind::SquareKind::Head;
+				break;
+			case SQUARE_NOTE_TAIL:
+				square.kind = bind::SquareKind::Tail;
+				break;
+			default:
+				square.kind = bind::SquareKind::Blurred;
+				break;
+			}
+			if (square.kind == bind::SquareKind::Blurred) {
+				square.notes = {.row = *named, .pos = square.start, .length = square.width};
+				for_each_note(row, square.notes, [&](Note& note) {
+					square.highest = std::max<uint8_t>(square.highest, note.getVelocity());
+				});
+			}
+			else {
+				square.notes = {.row = *named, .pos = static_cast<uint32_t>(first.pos), .length = 0};
+				square.note_length = static_cast<uint32_t>(first.getLength());
+				square.highest = static_cast<uint8_t>(first.getVelocity());
+			}
+		}
+		return out;
+	}
+
+	[[nodiscard]] uint8_t default_velocity(project::ClipAddress address) const override {
+		::InstrumentClip* clip = instrument_clip(project::ClipId{address.clip_id});
+		return clip != nullptr && clip->output != nullptr
+		           ? static_cast<uint8_t>(static_cast<Instrument*>(clip->output)->defaultVelocity)
+		           : uint8_t{0};
+	}
+
+	[[nodiscard]] std::string row_name(project::ClipAddress address,
+	                                   std::optional<project::RowAddress> row) const override {
+		::InstrumentClip* clip = instrument_clip(project::ClipId{address.clip_id});
+		const bool kit = clip != nullptr && clip->output != nullptr && clip->output->type == OutputType::KIT;
+		::NoteRow* found = nullptr;
+		if (const auto* named = row ? std::get_if<project::NoteRowAddress>(&*row) : nullptr; named && clip) {
+			found = clip->find_row(named->row);
+		}
+		if (found == nullptr) {
+			if (const auto* pitch = row ? std::get_if<project::PitchRow>(&*row) : nullptr; pitch && !kit) {
+				return deluge::string::fromNoteCode(pitch->pitch, nullptr, true, songSpelling());
+			}
+			return kit ? "(Select Drum)" : "(Select Note)";
+		}
+		if (kit) {
+			return found->drum != nullptr ? std::string{found->drum->getDrumName()} : std::string{"NONE"};
+		}
+		return deluge::string::fromNoteCode(found->getNoteCode(), nullptr, true, songSpelling());
+	}
+
+	[[nodiscard]] std::optional<int32_t> scroll_to_selected_drum(project::ClipAddress address,
+	                                                             uint8_t y) const override {
+		::InstrumentClip* clip = instrument_clip(project::ClipId{address.clip_id});
+		if (clip == nullptr || clip->output == nullptr || clip->output->type != OutputType::KIT) {
+			return std::nullopt;
+		}
+		Drum* drum = static_cast<Kit*>(clip->output)->selected_drum();
+		int32_t index = 0;
+		if (drum == nullptr || clip->getNoteRowForDrum(drum, &index) == nullptr) {
+			return std::nullopt;
+		}
+		const int32_t shown = static_cast<int32_t>(y) + clip->yScroll;
+		return index != shown ? std::optional{index - shown} : std::nullopt;
+	}
+
+	[[nodiscard]] project::RowAddress row_at(project::ClipAddress /*clip*/, uint8_t y) const override {
+		return views::clip_row_address_at(y);
+	}
+};
+
+class HostVelocityEdits final : public bind::VelocityEdits {
+public:
+	bool set(project::NoteSpan note, uint8_t velocity) override {
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* stack = row_stack(memory, note.row);
+		if (stack == nullptr) {
+			return false;
+		}
+		std::vector<edits::SetNoteVelocities::Entry> entries;
+		for_each_note(*stack->getNoteRow(), note,
+		              [&](Note& n) { entries.push_back({.pos = n.pos, .velocity = velocity}); });
+		const bool changed = apply_velocities(note.row, std::move(entries));
+		if (changed) {
+			views::clip_display_velocity(velocity, 0);
+			views::clip_reassess_all_audition_status();
+		}
+		return changed;
+	}
+
+	std::optional<uint8_t> scale(project::NoteSpan square, uint8_t highest) override {
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* stack = row_stack(memory, square.row);
+		if (stack == nullptr) {
+			return std::nullopt;
+		}
+		Scaled s = scaled(*stack->getNoteRow(), square, highest);
+		const auto count = static_cast<uint32_t>(s.entries.size());
+		if (!apply_velocities(square.row, std::move(s.entries))) {
+			return std::nullopt;
+		}
+		const uint8_t mean = note_edit::mean_velocity(s.sum, count);
+		views::clip_display_velocity(count > 1 ? 255 : mean, 0);
+		views::clip_reassess_all_audition_status();
+		return mean;
+	}
+
+	void scale_step(bind::FoldStep step, uint8_t highest) override {
+		const bind::ScaledStep one{.step = step, .highest = highest};
+		ramp_steps(std::span{&one, 1});
+	}
+
+	void ramp(std::span<const bind::ScaledSquare> squares) override {
+		if (squares.empty()) {
+			return;
+		}
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* stack = row_stack(memory, squares.front().square.row);
+		if (stack == nullptr) {
+			return;
+		}
+		std::vector<edits::SetNoteVelocities::Entry> entries;
+		for (const bind::ScaledSquare& square : squares) {
+			Scaled s = scaled(*stack->getNoteRow(), square.square, square.highest);
+			entries.insert(entries.end(), s.entries.begin(), s.entries.end());
+		}
+		(void)apply_velocities(squares.front().square.row, std::move(entries));
+	}
+
+	void ramp_steps(std::span<const bind::ScaledStep> steps) override {
+		// Each step's notes on every row of the clip whose loop reaches it.
+		for (const bind::ScaledStep& step : steps) {
+			::InstrumentClip* clip = instrument_clip(project::ClipId{step.step.clip.clip_id});
+			if (clip == nullptr) {
+				continue;
+			}
+			for (::NoteRow& row : clip->noteRows) {
+				const std::optional<project::NoteRowAddress> address = bridge::address_of(*clip, row);
+				if (!address) {
+					continue;
+				}
+				const project::NoteSpan span{
+				    .row = *address, .pos = step.step.pos, .length = step.step.end - step.step.pos};
+				Scaled s = scaled(row, span, step.highest);
+				(void)apply_velocities(*address, std::move(s.entries));
+			}
+		}
+	}
+
+	std::optional<uint8_t> nudge_step(bind::FoldStep step, int32_t offset) override {
+		::InstrumentClip* clip = instrument_clip(project::ClipId{step.clip.clip_id});
+		if (clip == nullptr) {
+			return std::nullopt;
+		}
+		std::optional<uint8_t> highest;
+		for (::NoteRow& row : clip->noteRows) {
+			const std::optional<project::NoteRowAddress> address = bridge::address_of(*clip, row);
+			if (!address) {
+				continue;
+			}
+			std::vector<edits::SetNoteVelocities::Entry> entries;
+			for_each_note(row, {.row = *address, .pos = step.pos, .length = step.end - step.pos}, [&](Note& n) {
+				const auto v = static_cast<uint8_t>(std::clamp<int32_t>(n.getVelocity() + offset, 1, 127));
+				entries.push_back({.pos = n.pos, .velocity = v});
+				highest = std::max<uint8_t>(highest.value_or(0), v);
+			});
+			(void)apply_velocities(*address, std::move(entries));
+		}
+		return highest;
+	}
+
+	void clear_row(project::NoteRowAddress row) override {
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		if (row_stack(memory, row) == nullptr) {
+			return;
+		}
+		edits::Context ctx{*currentSong, currentSong->project};
+		edits::ClearNoteRow edit{row, /*clearAutomation=*/false, /*clearSequenceAndMPE=*/true};
+		(void)edits::apply(ctx, edit,
+		                   edits::StepOpening{.type = ActionType::CLIP_CLEAR, .addition = ActionAddition::NOT_ALLOWED});
+		display->displayPopup(l10n::get(l10n::String::STRING_FOR_NOTES_CLEARED));
+	}
+
+	void end_step() override { actionLogger.closeAction(ActionType::NOTE_EDIT); }
+};
+
+class HostNoteHolds final : public bind::NoteHolds {
+public:
+	void hold(const bind::HeldNotes& held) override {
+		(void)actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
+		enterUIMode(UI_MODE_NOTES_PRESSED);
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* stack = row_stack(memory, held.notes.row);
+		if (stack == nullptr) {
+			return;
+		}
+		::NoteRow& row = *stack->getNoteRow();
+		auto* clip = static_cast<::InstrumentClip*>(stack->getTimelineCounter());
+		if (clip->output->type == OutputType::KIT) {
+			instrumentClipView.setSelectedDrum(row.drum);
+		}
+		// The knobs on the held notes' region: from the first note to the next note after the last, at least the
+		// square.
+		Note* first = row.notes.tryGet(row.notes.firstAtOrAfter(static_cast<int32_t>(held.first_note)));
+		Note* last = first;
+		for_each_note(row, held.notes, [&](Note& note) { last = &note; });
+		if (first != nullptr && last != nullptr) {
+			const int32_t distance = clip->getDistanceToNextNote(last, stack);
+			view.setModRegion(first->pos,
+			                  std::max<uint32_t>(static_cast<uint32_t>(distance + last->pos - first->pos), held.width),
+			                  bridge::address_of(*clip, row));
+		}
+		instrumentClipView.reassessAuditionStatus(held.y);
+	}
+
+	void release(uint8_t y, bool last) override {
+		// The probability editor's permanent popup goes with the press.
+		display->cancelPopup();
+		actionLogger.closeAction(ActionType::NOTE_NUDGE);
+		if (last) {
+			instrumentClipView.checkIfAllEditPadPressesEnded();
+		}
+		instrumentClipView.reassessAuditionStatus(y);
+	}
+
+	bind::AuditionResult audition(const bind::AuditionPress& press) override {
+		::InstrumentClip* clip = instrument_clip(project::ClipId{press.clip.clip_id});
+		if (clip == nullptr) {
+			return {};
+		}
+		const ClipAudition done =
+		    audition_clip_row(*clip, press.y, press.velocity, press.silent, !press.note_editor, !press.keep_row);
+		if (!done.row_found) {
+			return {};
+		}
+		renderingNeededRegardlessOfUI(0, 1 << press.y);
+		last_ = done;
+		last_y_ = press.y;
+		return {.row_changed = done.row_changed, .drum_changed = done.drum_changed};
+	}
+
+	void show_audition() override {
+		show_clip_audition(last_, last_y_);
+		last_ = {};
+	}
+
+private:
+	ClipAudition last_{};
+	uint8_t last_y_ = 0;
+};
+
+} // namespace
+
+ClipAudition audition_clip_row(::InstrumentClip& clip, int32_t y, int32_t velocity, bool silent, bool draw_note_code,
+                               bool change_row_selection) {
+	if (playbackHandler.shouldRecordNotesNow()) {
+		deluge::modulation::commit_take(*currentSong); // what the render changed in the take, before a row is found
+	}
+	if (note_edit::row_edited() && velocity == 0) {
+		// The row's quantize or humanize edit ends with its audition.
+		actionLogger.closeAction(ActionType::NOTE_NUDGE);
+	}
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	const bool active_on_instrument =
+	    InstrumentClipMinder::makeCurrentClipActiveOnInstrumentIfPossible(setupModelStackWithSong(memory, currentSong));
+	auto* output = static_cast<Instrument*>(clip.output);
+	const bool kit = output->type == OutputType::KIT;
+	ModelStackWithNoteRow* with_row = bridge::row_stack_on_screen(memory, *currentSong, clip, y);
+	ModelStackWithTimelineCounter* with_clip = with_row->toWithTimelineCounter();
+
+	ClipAudition out{.row_found = true};
+	Drum* drum = nullptr;
+	if (kit) {
+		// A kit's empty pad row has no drum to sound, and makes none.
+		if (with_row->getNoteRowAllowNull() == nullptr) {
+			return {};
+		}
+		drum = with_row->getNoteRow()->drum;
+		out.drum_changed = static_cast<Kit*>(output)->selected_drum() != drum;
+	}
+	else if (output->type == OutputType::SYNTH) {
+		views::clip_update_multi_range_menu(velocity, y, output);
+	}
+	views::clip_record_audition_pad(active_on_instrument, velocity, y, output, kit, with_clip, with_row, drum);
+	NoteRow* on_active = views::clip_note_row_on_active_clip(y, output, active_on_instrument, with_row, drum);
+	if (velocity != 0) {
+		const uint8_t selected_before = views::clip_selected_row_y();
+		(void)views::clip_start_auditioning_row(velocity, y, silent, kit, on_active, drum, draw_note_code);
+		out.row_changed = !kit && views::clip_selected_row_y() != selected_before;
+	}
+	else {
+		views::clip_finish_auditioning_row(y, with_row, on_active, change_row_selection);
+	}
+	out.note_code = draw_note_code && velocity != 0;
+	out.alert_session = !active_on_instrument && velocity != 0;
+	return out;
+}
+
+void show_clip_audition(const ClipAudition& done, int32_t y) {
+	if (done.note_code) {
+		views::clip_draw_note_code(static_cast<uint8_t>(y));
+	}
+	// After the drum's selection, which resets the LEDs.
+	if (done.alert_session) {
+		indicator_leds::indicateAlertOnLed(IndicatorLED::SESSION_VIEW);
+	}
+}
+
+const bind::VelocityFacts& velocity_facts() {
+	static constinit const HostVelocityFacts facts;
+	return facts;
+}
+
+bind::VelocityEdits& velocity_edits() {
+	static constinit HostVelocityEdits edits;
+	return edits;
+}
+
+bind::NoteHolds& note_holds() {
+	static constinit HostNoteHolds holds;
+	return holds;
+}
+
+} // namespace deluge::gui::shell_host

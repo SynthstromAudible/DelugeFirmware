@@ -9,11 +9,13 @@
 #include "project/param_address.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/velocity_edits.h"
 
 #include <array>
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -143,6 +145,13 @@ struct RecordingAutomationSelection final : bind::AutomationSelection {
 		facts_.selection.reset();
 	}
 
+	void select_note_velocity(const bind::LaneOwner& owner, bind::ShortcutPad pad) override {
+		shortcut = pad;
+		calls.push_back(std::format("velocity ({},{}) on {}:{}", pad.x, pad.y, std::to_underlying(owner.owner.kind),
+		                            owner.owner.id));
+		facts_.selection.reset();
+	}
+
 	void point_knobs(const project::ParamAddress& address, int32_t pos) override {
 		calls.push_back(std::format("point {}:{} at {}", std::to_underlying(address.space), address.id.value, pos));
 	}
@@ -202,6 +211,57 @@ private:
 	}
 	[[nodiscard]] static std::string text(project::Interpolation interpolation) {
 		return std::format("in={} out={}", interpolation.ramp_in ? 1 : 0, interpolation.ramp_out ? 1 : 0);
+	}
+};
+
+/// @brief A recording `bind::VelocityEdits`: each call a line in `calls`; `set` answers `sets`, `scale` and
+///        `nudge_step` answer `answer`.
+struct RecordingVelocityEdits final : bind::VelocityEdits {
+	std::vector<std::string> calls;
+	bool sets = true;
+	std::optional<uint8_t> answer = 64;
+
+	bool set(project::NoteSpan note, uint8_t velocity) override {
+		calls.push_back(std::format("set {} to {}", text(note), velocity));
+		return sets;
+	}
+	std::optional<uint8_t> scale(project::NoteSpan square, uint8_t highest) override {
+		calls.push_back(std::format("scale {} to {}", text(square), highest));
+		return answer;
+	}
+	void scale_step(bind::FoldStep step, uint8_t highest) override {
+		calls.push_back(std::format("scale_step {} to {}", text(step), highest));
+	}
+	void ramp(std::span<const bind::ScaledSquare> squares) override {
+		std::string line = "ramp";
+		for (const bind::ScaledSquare& s : squares) {
+			line += std::format(" {}={}", text(s.square), s.highest);
+		}
+		calls.push_back(line);
+	}
+	void ramp_steps(std::span<const bind::ScaledStep> steps) override {
+		std::string line = "ramp_steps";
+		for (const bind::ScaledStep& s : steps) {
+			line += std::format(" {}={}", text(s.step), s.highest);
+		}
+		calls.push_back(line);
+	}
+	std::optional<uint8_t> nudge_step(bind::FoldStep step, int32_t offset) override {
+		calls.push_back(std::format("nudge_step {} by {}", text(step), offset));
+		return answer;
+	}
+	void clear_row(project::NoteRowAddress row) override {
+		calls.push_back(std::format("clear_row {}:{}", std::to_underlying(row.clip), std::to_underlying(row.row)));
+	}
+	void end_step() override { calls.push_back("end_step"); }
+
+private:
+	[[nodiscard]] static std::string text(const project::NoteSpan& span) {
+		return std::format("{}:{}@{}+{}", std::to_underlying(span.row.clip), std::to_underlying(span.row.row), span.pos,
+		                   span.length);
+	}
+	[[nodiscard]] static std::string text(const bind::FoldStep& step) {
+		return std::format("{}[{},{})", step.clip.clip_id, step.pos, step.end);
 	}
 };
 

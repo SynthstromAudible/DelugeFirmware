@@ -73,6 +73,16 @@ namespace deluge::bridge {
 /// @return The stack; nullptr when the song holds no such clip or row.
 [[nodiscard]] ::ModelStackWithNoteRow* row_stack_at(void* memory, ::Song& song, project::NoteRowAddress address);
 
+/// @brief The note-row stack for the row on screen row @p y of @p clip, with no row when the clip has none there (a
+///        pitch with no notes yet).
+/// @param memory Where to build the stack, `MODEL_STACK_MAX_SIZE` bytes.
+/// @param song The song.
+/// @param clip The clip.
+/// @param y The screen row.
+/// @return The stack, never null; its row may be.
+[[nodiscard]] ::ModelStackWithNoteRow* row_stack_on_screen(void* memory, ::Song& song, ::InstrumentClip& clip,
+                                                           int32_t y);
+
 /// @brief The stack for lane @p lane of @p kit in @p clip: its row there when it has one, the drum as owner, and the
 ///        row's params, or, with no row, the song's backup of a sound drum's params (none for a MIDI or gate drum, or a
 ///        sound drum the song has no backup for).

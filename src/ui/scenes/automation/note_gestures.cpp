@@ -1,0 +1,470 @@
+/// @file
+/// @brief The automation scene's note editor over one row's velocities, and the instrument clip's sidebar it is
+///        entered from: a row auditioned, then the velocity shortcut.
+///
+/// A pad's row presses `velocity_for_row(y)`. A press on an empty square adds a note at that velocity; on a square
+/// whose highest velocity lies in the pad's row it holds the note to delete on a tap; otherwise it sets the note's
+/// velocity, or scales a blurred square's notes so their highest takes it. A second press in the held column takes
+/// the two pads' midpoint; in another column it ramps the head and blurred squares between from the held column's
+/// highest to the pad's velocity. Each hold is one `NOTE_EDIT` undo step, its presses `NoteEditSession`'s.
+/// Velocities are MIDI velocities (1..127); ticks are the clip's.
+
+#include "ui/scenes/automation/automation_scene.h"
+
+#include "base/notify/notice_queue.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/clip_commands.h"
+#include "ui/scenes/bind/ports/note_edits.h"
+#include "ui/scenes/bind/ports/note_holds.h"
+#include "ui/scenes/bind/ports/note_row_edits.h"
+#include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/bind/ports/velocity_edits.h"
+#include "ui/scenes/services/note_edit_session.h"
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <variant>
+
+namespace deluge::ui::scenes::automation {
+
+namespace {
+
+using bind::ParamSource;
+using shell::ButtonId;
+using shell::Result;
+using shell::UiContext;
+using shell::UiEvent;
+
+/// @brief The sidebar's columns: the mute pads, then the audition pads.
+constexpr uint8_t kMuteX = 16;
+constexpr uint8_t kAuditionX = 17;
+/// @brief The velocity shortcut, which a press with a row auditioned opens the note editor from.
+constexpr bind::ShortcutPad kVelocityShortcut{.x = 15, .y = 1};
+/// @brief A release this soon after the hold's last press, with nothing changed, deletes the held note: half a
+///        second of 44.1 kHz samples at 44 a millisecond.
+constexpr uint32_t kEditPadTapMs = 501;
+
+Result handled() {
+	Result r;
+	r.handled = true;
+	return r;
+}
+
+Result repainted() {
+	Result r = handled();
+	(void)r.actions.push_back(shell::Action{.kind = shell::Action::Kind::RepaintAll});
+	return r;
+}
+
+bool kit_source(ParamSource source) {
+	return source == ParamSource::KitRow || source == ParamSource::KitAffectEntire;
+}
+
+/// @brief The press a square holds: its note, or a blurred square's span.
+services::EditPress press_on(const bind::VelocitySquare& square, uint8_t x, uint8_t y, uint32_t now_ms) {
+	const bool blurred = square.kind == bind::SquareKind::Blurred;
+	return services::EditPress{
+	    .x = x,
+	    .y = y,
+	    .row = square.notes.row,
+	    .kind = blurred ? services::PressKind::BLURRED_SQUARE : services::PressKind::NOTE,
+	    .pos = blurred ? square.start : square.notes.pos,
+	    .length = blurred ? square.width : square.note_length,
+	    .first_note = blurred ? std::optional{square.first_note} : std::nullopt,
+	    .delete_on_release = true,
+	    .delete_on_scroll = true,
+	    .pressed_ms = now_ms,
+	};
+}
+
+} // namespace
+
+std::optional<services::SelectedRow> AutomationScene::selected_row() const {
+	const services::NoteEditSession* s = session();
+	return s != nullptr ? s->selected_row() : std::nullopt;
+}
+
+bool AutomationScene::remembers_note_editor() const {
+	const bind::AutomationFacts* f = facts();
+	if (f == nullptr || !context_.allows(Mode::Note) || f->selected(context_.owner)) {
+		return false;
+	}
+	return f->selected_shortcut(context_.owner) == std::optional{kVelocityShortcut};
+}
+
+Result AutomationScene::clip_sidebar(const UiEvent& event, const UiContext& ctx) {
+	const bool on = event.velocity != 0;
+	if (!context_.clip || ports_ == nullptr || ports_->velocity_facts == nullptr) {
+		return handled();
+	}
+	const project::RowAddress row = ports_->velocity_facts->row_at(*context_.clip, event.y);
+	const bool learning = ctx.held.has(ButtonId::Learn);
+	if (event.x == kMuteX) {
+		if (learning) {
+			if (ports_->clip_commands != nullptr) {
+				ports_->clip_commands->learn_mute_pad(row, on);
+			}
+			return handled();
+		}
+		if (on && ports_->note_row_edits != nullptr) {
+			ports_->note_row_edits->mute_pad(row);
+		}
+		refresh();
+		return repainted();
+	}
+	if (learning) {
+		if (ports_->clip_commands != nullptr) {
+			ports_->clip_commands->learn_audition_pad(row, on);
+		}
+		return handled();
+	}
+	if (ctx.held.has(ButtonId::Save)) {
+		// A pitch row (a melodic clip) has no kit row to save.
+		if (const auto* named = std::get_if<project::NoteRowAddress>(&row);
+		    on && named != nullptr && ports_->clip_commands != nullptr) {
+			(void)ports_->clip_commands->save_kit_row(*named);
+		}
+		return handled();
+	}
+	return audition(event.y, on, ctx);
+}
+
+Result AutomationScene::audition(uint8_t y, bool on, const UiContext& ctx) {
+	services::NoteEditSession* s = edit_session();
+	if (!context_.clip || s == nullptr || ports_->note_holds == nullptr) {
+		return handled();
+	}
+	const bool notes = mode() == Mode::Note;
+	const bool holding = s->count() != 0;
+	// A held note keeps its row: another row's audition does nothing while it is held.
+	if (on && notes && holding) {
+		if (const std::optional<services::SelectedRow> selected = selected_row(); selected && selected->y != y) {
+			return handled();
+		}
+	}
+	const bind::AuditionResult result = ports_->note_holds->audition({.clip = *context_.clip,
+	                                                                  .y = y,
+	                                                                  .velocity = static_cast<uint8_t>(on ? 64 : 0),
+	                                                                  .silent = ctx.shift,
+	                                                                  .note_editor = notes,
+	                                                                  .keep_row = notes && holding});
+	const bool affect_entire = context_.owner.source == ParamSource::KitAffectEntire;
+	if (!notes && result.drum_changed && !affect_entire) {
+		// Another drum selected from the overview or the param editor: back to the overview over its row.
+		to_overview();
+	}
+	ports_->note_holds->show_audition();
+	refresh();
+	return repainted();
+}
+
+Result AutomationScene::enter_note_editor() {
+	// A kit under affect-entire has no row's velocities to edit.
+	if (context_.owner.source == ParamSource::KitAffectEntire || !context_.allows(Mode::Note) || !context_.clip) {
+		return handled();
+	}
+	services::NoteEditSession* s = edit_session();
+	if (s == nullptr || ports_->automation_selection == nullptr) {
+		return handled();
+	}
+	// A kit's selected drum is brought to the selected row.
+	if (kit_source(context_.owner.source) && ports_->velocity_facts != nullptr && ports_->note_row_edits != nullptr) {
+		if (const std::optional<services::SelectedRow> selected = selected_row()) {
+			if (const std::optional<int32_t> scroll =
+			        ports_->velocity_facts->scroll_to_selected_drum(*context_.clip, selected->y)) {
+				ports_->note_row_edits->scroll_rows(*context_.clip, *scroll);
+			}
+		}
+	}
+	base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+	ports_->automation_selection->select_note_velocity(context_.owner, kVelocityShortcut);
+	pad_selection_mode_ = false;
+	editor_ = NoteEditor{};
+	s->take(services::NoteSurface::AUTOMATION_NOTES);
+	restart_blink();
+	refresh();
+	return repainted();
+}
+
+Result AutomationScene::note_pad(const UiEvent& event, const UiContext& ctx) {
+	if (event.velocity != 0) {
+		note_press(event.x, event.y, ctx);
+	}
+	else {
+		note_release(event.x, ctx);
+	}
+	return repainted();
+}
+
+void AutomationScene::note_press(uint8_t x, uint8_t y, const UiContext& ctx) {
+	services::NoteEditSession* s = edit_session();
+	NoteEditor* editor = note_editor();
+	const std::optional<services::SelectedRow> selected = selected_row();
+	if (s == nullptr || editor == nullptr || !selected || ports_->velocity_facts == nullptr
+	    || ports_->velocity_edits == nullptr || ports_->note_holds == nullptr || ports_->note_writes == nullptr) {
+		return;
+	}
+	// A kit's pad row with no row holds no notes to edit.
+	const bool pitch = std::holds_alternative<project::PitchRow>(selected->row);
+	if (pitch && kit_source(context_.owner.source)) {
+		return;
+	}
+	const bind::VelocityRow row = ports_->velocity_facts->row_squares(selected->row);
+	if (row.past_end[x]) {
+		return;
+	}
+	const bind::VelocitySquare& square = row.squares[x];
+	const uint8_t velocity = velocity_for_row(y);
+	const bool has_notes = square.kind != bind::SquareKind::None;
+
+	// A second press while one note is held: the midpoint in its column, the ramp from another.
+	if (has_notes && s->count() == 1) {
+		second_press(*s, *editor, row, x, y);
+		return;
+	}
+
+	if (!has_notes) {
+		// An empty square: a note at the pad's velocity, held. The press is held first, so the place joins the
+		// hold's step.
+		const std::optional<services::PressSlot> slot =
+		    s->press({.x = x, .y = selected->y, .pos = square.start, .length = square.width, .pressed_ms = ctx.now_ms});
+		if (!slot) {
+			return;
+		}
+		const std::optional<bind::PlacedNote> placed =
+		    ports_->note_writes->place(selected->row, square.start, square.width, velocity);
+		if (!placed) {
+			(void)s->release(*slot);
+			return;
+		}
+		services::EditPress& press = s->at(*slot);
+		press.row = placed->note.row;
+		press.pos = placed->note.pos;
+		press.length = square.width;
+		press.velocity = placed->velocity;
+		press.probability = placed->probability;
+		press.iterance = placed->iterance;
+		press.fill = placed->fill;
+		press.delete_on_scroll = true;
+		ports_->note_holds->hold(
+		    {.notes = placed->note, .first_note = placed->note.pos, .width = square.width, .y = selected->y});
+		editor->held_pad = Column{.x = x, .y = y};
+		return;
+	}
+
+	services::EditPress press = press_on(square, x, selected->y, ctx.now_ms);
+	if (ports_->note_edits != nullptr) {
+		press.velocity = ports_->note_edits->velocity(square.notes).value_or(square.highest);
+		press.probability = ports_->note_edits->probability(square.notes).value_or(0);
+		press.iterance = ports_->note_edits->iterance(square.notes).value_or(project::Iterance{});
+		press.fill = ports_->note_edits->fill(square.notes).value_or(project::FillMode::OFF);
+	}
+	const std::optional<services::PressSlot> slot = s->press(press);
+	if (!slot) {
+		return;
+	}
+	ports_->note_holds->hold(
+	    {.notes = square.notes, .first_note = square.first_note, .width = square.width, .y = selected->y});
+	if (s->count() == 1) {
+		editor->held_pad = Column{.x = x, .y = y};
+	}
+	if (velocity_in_row(square.highest, y)) {
+		// The pad on the square's own velocity: held, to delete on a tap.
+		return;
+	}
+	// Otherwise the square takes the pad's velocity: a note outright, a blurred square's notes scaled so their
+	// highest takes it.
+	services::EditPress& held = s->at(*slot);
+	held.delete_on_release = false;
+	if (square.kind == bind::SquareKind::Blurred) {
+		held.velocity = ports_->velocity_edits->scale(square.notes, velocity).value_or(held.velocity);
+	}
+	else {
+		(void)ports_->velocity_edits->set(square.notes, velocity);
+		held.velocity = velocity;
+	}
+}
+
+void AutomationScene::second_press(const services::NoteEditSession& s, NoteEditor& editor, const bind::VelocityRow& row,
+                                   uint8_t x, uint8_t y) {
+	const bind::VelocitySquare& square = row.squares[x];
+	const services::EditPress* held = nullptr;
+	for (const std::optional<services::EditPress>& p : s.presses()) {
+		if (p.has_value()) {
+			held = &*p;
+			break;
+		}
+	}
+	if (held == nullptr) {
+		return;
+	}
+	const services::EditPress& first = *held;
+	if (first.x == x) {
+		const uint8_t mid = velocity_midpoint(y, editor.held_pad ? editor.held_pad->y : y);
+		if (square.kind == bind::SquareKind::Blurred) {
+			(void)ports_->velocity_edits->scale(square.notes, mid);
+		}
+		else {
+			(void)ports_->velocity_edits->set(square.notes, mid);
+		}
+		return;
+	}
+	const VelocityRamp ramp{first.x, row.squares[first.x].highest, x, velocity_for_row(y)};
+	// A fixed array, not a vector: a vector's growth divides by the element's size.
+	std::array<bind::ScaledSquare, bind::kVelocityColumns> steps{};
+	size_t count = 0;
+	for (uint8_t i = ramp.left_x(); i <= ramp.right_x(); ++i) {
+		const bind::SquareKind kind = row.squares[i].kind;
+		if (kind == bind::SquareKind::Head || kind == bind::SquareKind::Blurred) {
+			steps[count++] = {.square = row.squares[i].notes};
+		}
+	}
+	for (size_t i = 0; i < count; ++i) {
+		steps[i].highest = ramp.at(i, count);
+	}
+	ports_->velocity_edits->ramp(std::span{steps.data(), count});
+	editor.ramp = ramp;
+}
+
+void AutomationScene::note_release(uint8_t x, const UiContext& ctx) {
+	services::NoteEditSession* s = edit_session();
+	NoteEditor* editor = note_editor();
+	const std::optional<services::SelectedRow> selected = selected_row();
+	if (s == nullptr || !selected) {
+		return;
+	}
+	const auto presses = s->presses();
+	for (size_t i = 0; i < presses.size(); ++i) {
+		if (const std::optional<services::EditPress>& p = presses[i];
+		    p.has_value() && p->x == x && p->y == selected->y) {
+			end_press(static_cast<services::PressSlot>(i), ctx);
+			break;
+		}
+	}
+	if (editor != nullptr && s->count() == 0) {
+		editor->ramp.reset();
+		editor->held_pad.reset();
+	}
+}
+
+void AutomationScene::end_press(services::PressSlot slot, const UiContext& ctx) {
+	services::NoteEditSession* s = edit_session();
+	const std::optional<uint32_t> last_press = s->last_press_ms();
+	const bool alone = s->count_on_row(s->at(slot).y) == s->count();
+	const std::optional<services::EditPress> released = s->release(slot);
+	if (!released) {
+		return;
+	}
+	if (alone && released->delete_on_release && ctx.now_ms - last_press.value_or(0) < kEditPadTapMs
+	    && ports_->note_writes != nullptr) {
+		const bool blurred = released->kind == services::PressKind::BLURRED_SQUARE;
+		(void)ports_->note_writes->remove(
+		    {.row = released->row, .pos = released->pos, .length = blurred ? released->length : 0});
+	}
+	const bool last = s->count() == 0;
+	if (ports_->note_holds != nullptr) {
+		ports_->note_holds->release(released->y, last);
+	}
+	if (last && ports_->velocity_edits != nullptr) {
+		ports_->velocity_edits->end_step();
+	}
+}
+
+void AutomationScene::end_note_presses(const UiContext& /*ctx*/) {
+	services::NoteEditSession* s = edit_session();
+	if (s == nullptr) {
+		return;
+	}
+	const auto presses = s->presses();
+	for (size_t i = 0; i < presses.size(); ++i) {
+		if (!presses[i]) {
+			continue;
+		}
+		const std::optional<services::EditPress> released = s->release(static_cast<services::PressSlot>(i));
+		const bool last = s->count() == 0;
+		if (released && ports_->note_holds != nullptr) {
+			ports_->note_holds->release(released->y, last);
+		}
+		if (last && ports_->velocity_edits != nullptr) {
+			ports_->velocity_edits->end_step();
+		}
+	}
+	if (NoteEditor* editor = note_editor()) {
+		*editor = NoteEditor{};
+	}
+}
+
+Result AutomationScene::note_horizontal(int8_t offset, const UiContext& ctx) {
+	services::NoteEditSession* s = edit_session();
+	if (s == nullptr || ports_ == nullptr) {
+		return handled();
+	}
+	const bool pressed = s->count() != 0;
+	const bool auditioning = s->auditioning();
+	const bool x_held = ctx.held.has(ButtonId::XEnc);
+	const std::optional<services::SelectedRow> selected = selected_row();
+	// The row rotated: Y_ENC held with nothing else, X_ENC with CLIP, or X_ENC under an audition.
+	if ((idle() && ctx.held.has(ButtonId::YEnc)) || (x_held && ctx.held.has(ButtonId::Clip) && !pressed && !auditioning)
+	    || (x_held && auditioning && !pressed)) {
+		if (selected && ports_->note_row_edits != nullptr) {
+			ports_->note_row_edits->rotate(selected->row, offset);
+		}
+		return repainted();
+	}
+	if (auditioning && !pressed) {
+		// The auditioned row's length.
+		if (selected && ports_->note_row_edits != nullptr) {
+			ports_->note_row_edits->change_length(selected->row, offset);
+		}
+		return repainted();
+	}
+	if (pressed && !auditioning) {
+		// The held notes' velocities, a step a detent.
+		if (!s->turns_blocked(services::TurnAxis::HORIZONTAL) && ports_->note_edits != nullptr) {
+			const auto targets = s->note_targets();
+			ports_->note_edits->change_notes(targets, {.param = project::NoteParam::VELOCITY, .offset = offset});
+		}
+		return repainted();
+	}
+	return editor_horizontal(offset, ctx);
+}
+
+views::grid::AutomationGrid::Notes AutomationScene::present_notes() const {
+	views::grid::AutomationGrid::Notes d{};
+	const std::optional<services::SelectedRow> selected = selected_row();
+	if (ports_ == nullptr || ports_->velocity_facts == nullptr || !selected) {
+		return d;
+	}
+	// A kit's pad row with no row shows nothing.
+	if (std::holds_alternative<project::PitchRow>(selected->row) && kit_source(context_.owner.source)) {
+		return d;
+	}
+	const bind::VelocityRow row = ports_->velocity_facts->row_squares(selected->row);
+	for (size_t x = 0; x < views::grid::kAutomationColumns; ++x) {
+		if (row.past_end[x]) {
+			d.undefined.columns.set(x);
+			continue;
+		}
+		const bind::VelocitySquare& square = row.squares[x];
+		widgets::grid::NoteSquare kind = widgets::grid::NoteSquare::None;
+		switch (square.kind) {
+		case bind::SquareKind::Head:
+			kind = widgets::grid::NoteSquare::Head;
+			break;
+		case bind::SquareKind::Tail:
+			kind = widgets::grid::NoteSquare::Tail;
+			break;
+		case bind::SquareKind::Blurred:
+			kind = widgets::grid::NoteSquare::Blurred;
+			break;
+		case bind::SquareKind::None:
+			break;
+		}
+		d.columns[x] = widgets::grid::VelocityData{.velocity = square.highest, .square = kind};
+	}
+	return d;
+}
+
+} // namespace deluge::ui::scenes::automation

@@ -683,11 +683,16 @@ struct Awaiting {
 	std::string_view on;
 };
 constexpr std::array kAwaiting{
-    Awaiting{"overview_audition", kInstrument, "ClipSidebar::rows and the note-edit session's row auditions"},
-    Awaiting{"overview_mute", kInstrument, "ClipSidebar::rows and NoteRowEdits::mute_pad"},
-    Awaiting{"editor_mute_other_drum", bit(K::KIT), "ClipSidebar::rows and NoteRowEdits::mute_pad"},
-    Awaiting{"editor_audition_other_drum", bit(K::KIT), "ClipSidebar::rows and the note-edit session's row auditions"},
     Awaiting{"scale_toggle", kInstrument, "the instrument clip screen's scale button, shared with the clip view"},
+    Awaiting{"note_scale", kNoteEditor, "the instrument clip screen's scale button, shared with the clip view"},
+    Awaiting{"note_probability", kNoteEditor,
+             "the clip screen's select turn on held notes: probability or iterance by the popup that is up"},
+    Awaiting{"note_held_audition_encoders", kNoteEditor,
+             "main's screen on a velocity press: the pad's value, or the default velocity once a popup's removal "
+             "redraws it, which the rig's popups (no timer fires) do not settle"},
+    Awaiting{"save_kit_row", bit(K::KIT),
+             "the shell's LEDs under a guest the scene opens: the kit LED goes back to "
+             "legacy's state, which the scene never set"},
     // The rig's legacy side makes no track for the press either, so run now the case would pass without showing the
     // gap: it waits until the new-track path runs there.
     Awaiting{"audition_empty_row", bit(K::ARRANGEMENT),
@@ -981,7 +986,7 @@ constexpr int kFirstFixRow = 300;
 constexpr int kLastFixRow = 305;
 
 /// @brief The last task whose cases run against the scene.
-constexpr uint8_t kPortedThrough = 14;
+constexpr uint8_t kPortedThrough = 15;
 
 /// @brief Whether a case runs against the scene: its task has landed, it waits on no other lane, and legacy decides it.
 bool ported(const LedgerCase& lc) {

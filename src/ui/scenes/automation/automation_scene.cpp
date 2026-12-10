@@ -132,11 +132,17 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 		}
 		break;
 	case bind::AutomationEntry::Mode::NOTE_VELOCITY:
-		if (context_.allows(Mode::Note)) {
-			to_overview();
+		if (context_.allows(Mode::Note) && ports_ != nullptr && ports_->automation_selection != nullptr) {
+			ports_->automation_selection->select_note_velocity(
+			    context_.owner, entry.velocity_shortcut.value_or(bind::ShortcutPad{.x = 15, .y = 1}));
 			editor_ = NoteEditor{};
 		}
 		break;
+	}
+	// The root takes note edits for the editor it opened on.
+	if (services::NoteEditSession* s = edit_session()) {
+		s->take(mode() == Mode::Note ? services::NoteSurface::AUTOMATION_NOTES
+		                             : services::NoteSurface::AUTOMATION_PARAMS);
 	}
 }
 
@@ -145,6 +151,7 @@ void AutomationScene::refresh() {
 	if (f == nullptr) {
 		return;
 	}
+	const bool was_notes = std::holds_alternative<NoteEditor>(editor_);
 	const bool arrangement = context_.kind == ContextKind::Arrangement;
 	context_.owner = f->owner_of(context_.clip, arrangement);
 	context_.kind = context_of(context_.owner, arrangement);
@@ -173,6 +180,21 @@ void AutomationScene::refresh() {
 		editor_ = Overview{};
 		pad_selection_mode_ = false;
 		restart_blink();
+	}
+	// The velocity shortcut remembered with no param selected is the note editor, whatever selected it; the note
+	// surface follows the editor in and out.
+	const bool notes = remembers_note_editor();
+	if (notes && std::holds_alternative<Overview>(editor_)) {
+		editor_ = NoteEditor{};
+		restart_blink();
+	}
+	else if (!notes && std::holds_alternative<NoteEditor>(editor_)) {
+		editor_ = Overview{};
+		restart_blink();
+	}
+	if (services::NoteEditSession* s = edit_session(); s != nullptr && was_notes != (mode() == Mode::Note)) {
+		s->take(mode() == Mode::Note ? services::NoteSurface::AUTOMATION_NOTES
+		                             : services::NoteSurface::AUTOMATION_PARAMS);
 	}
 }
 
@@ -217,6 +239,9 @@ void AutomationScene::to_overview() {
 		ports_->automation_selection->clear_param(context_.owner);
 	}
 	base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+	if (services::NoteEditSession* s = edit_session(); s != nullptr && mode() == Mode::Note) {
+		s->take(services::NoteSurface::AUTOMATION_PARAMS);
+	}
 	editor_ = Overview{};
 	pad_selection_mode_ = false;
 	restart_blink();
@@ -281,8 +306,7 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 		case SidebarKind::Tracks:
 			return track_pad(event, ctx);
 		case SidebarKind::Clip:
-			// The instrument clip's mute and audition columns are its sidebar's own, which this scene does not take.
-			return Result::unhandled();
+			return clip_sidebar(event, ctx);
 		}
 		return Result::unhandled();
 	}
@@ -290,8 +314,17 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 	if (track_audition_) {
 		return handled();
 	}
+	// The velocity shortcut with a row auditioned: the note editor, from any mode.
+	const services::NoteEditSession* held = session();
+	if (on && context_.kind == ContextKind::InstrumentClip && held != nullptr && held->auditioning() && event.x == 15
+	    && event.y == 1) {
+		return enter_note_editor();
+	}
 	if (mode() == Mode::Param && (!ctx.shift || !on)) {
 		return editor_pad(event, ctx);
+	}
+	if (mode() == Mode::Note && (!ctx.shift || !on)) {
+		return note_pad(event, ctx);
 	}
 	if (on && ctx.shift && mode() == Mode::Param && event.x == kRenameX && event.y == kRenameY
 	    && context_.owner.source == ParamSource::Midi) {
@@ -299,6 +332,17 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 		return idle() ? open_cc_rename() : handled();
 	}
 	if (!on) {
+		// A note pad held as SHIFT + CLIP went back to the overview: its release lets the press go.
+		if (services::NoteEditSession* s = edit_session(); s != nullptr && mode() == Mode::Overview) {
+			const auto presses = s->presses();
+			for (size_t i = 0; i < presses.size(); ++i) {
+				if (const std::optional<services::EditPress>& p = presses[i];
+				    p.has_value() && p->x == event.x && p->y == event.y) {
+					end_press(static_cast<services::PressSlot>(i), ctx);
+					break;
+				}
+			}
+		}
 		return handled();
 	}
 	// SHIFT + the interpolation or pad-selection shortcut toggles it.
@@ -382,17 +426,33 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 		// A row's audition held refuses the leave, as legacy's leaves wait for no UI mode.
 		return context_.caps().keyboard_button == Leave::Refused || track_audition_ ? handled() : Result::unhandled();
 	case ButtonId::Clip:
-	case ButtonId::Session:
-		// SHIFT with either: the overview.
-		if (on && ctx.shift) {
+	case ButtonId::Session: {
+		// SHIFT with either, or CLIP with a clip's row auditioned: the overview, any held note let go.
+		const services::NoteEditSession* s = session();
+		const bool auditioning = context_.kind == ContextKind::InstrumentClip && s != nullptr && s->auditioning();
+		if (on && (ctx.shift || (event.button == ButtonId::Clip && auditioning))) {
+			if (mode() == Mode::Note) {
+				end_note_presses(ctx);
+			}
 			to_overview();
 			return repainted();
 		}
+		// A held note refuses the leave.
+		if (mode() == Mode::Note && s != nullptr && s->count() != 0) {
+			return handled();
+		}
 		return track_audition_ ? handled() : Result::unhandled();
+	}
 	case ButtonId::CrossScreen:
 		return cross_screen(on, ctx);
 	case ButtonId::XEnc:
 		return x_enc_button(on, ctx);
+	case ButtonId::YEnc:
+		// In the note editor its push shows the held note's repeats, or the auditioned row's Euclidean events.
+		if (on && mode() == Mode::Note && !idle()) {
+			return vertical(0, ctx);
+		}
+		return Result::unhandled();
 	case ButtonId::SelectEnc:
 		return mode() == Mode::Note ? Result::unhandled() : select_push(on, ctx);
 	case ButtonId::Back:
@@ -425,6 +485,9 @@ Result AutomationScene::turn(const UiEvent& event, const UiContext& ctx) {
 		// The overview's layout is fixed: a horizontal turn there moves nothing.
 		if (mode() == Mode::Overview) {
 			return handled();
+		}
+		if (mode() == Mode::Note) {
+			return note_horizontal(event.delta, ctx);
 		}
 		return mode() == Mode::Param ? editor_horizontal(event.delta, ctx) : Result::unhandled();
 	case EncoderRole::GoldLower:
@@ -464,8 +527,24 @@ Result AutomationScene::vertical(int8_t offset, const UiContext& ctx) {
 	const bool blocked = s != nullptr && s->turns_blocked(services::TurnAxis::VERTICAL);
 	const bool kit = kit_source(context_.owner.source);
 	if (ctx.held.has(ButtonId::YEnc)) {
+		if (mode() == Mode::Note && !idle()) {
+			// A held note's repeats, or the auditioned row's Euclidean events.
+			if (pressed && !auditioning && ports_->note_row_edits != nullptr) {
+				for (const std::optional<services::EditPress>& press : s->presses()) {
+					if (press.has_value()) {
+						ports_->note_row_edits->change_note_repeat(press->row, offset);
+						break;
+					}
+				}
+			}
+			else if (auditioning && !pressed && ports_->note_row_edits != nullptr) {
+				if (const std::optional<services::SelectedRow> selected = selected_row()) {
+					ports_->note_row_edits->change_euclidean_events(selected->row, offset);
+				}
+			}
+		}
 		// With nothing pressed, the key moves (a kit has none).
-		if (idle() && !kit && ports_->clip_commands != nullptr) {
+		else if (idle() && !kit && ports_->clip_commands != nullptr) {
 			(void)ports_->clip_commands->transpose_key(clip, offset);
 		}
 	}

@@ -142,6 +142,9 @@ public:
 	/// @brief Clear @p owner's clip's (or the song's) selection, as the view going back to its overview clears it: no
 	///        param, no shortcut pad, the knob indicators and mod LEDs on the knobs' own params.
 	virtual void clear_param(const LaneOwner& owner) = 0;
+	/// @brief @p owner's clip's velocity editor selected: no param, @p pad kept as its shortcut, which the clip's next
+	///        opening resumes the note editor from.
+	virtual void select_note_velocity(const LaneOwner& owner, ShortcutPad pad) = 0;
 	/// @brief The knobs' region moved to @p pos (ticks) of @p address's lane, as a pad the editor selects points
 	///        them: what the knobs' writes and the screen's value read. Nothing moves where the knobs are on another
 	///        owner.

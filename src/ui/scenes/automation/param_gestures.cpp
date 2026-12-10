@@ -552,6 +552,13 @@ Result AutomationScene::clear_button(bool on) {
 	else if (const ParamEditor* editor = param_editor()) {
 		edits->clear(editor->address);
 	}
+	else if (const std::optional<services::SelectedRow> selected = selected_row();
+	         selected && ports_->velocity_edits != nullptr) {
+		// The note editor's row, if it has one.
+		if (const auto* row = std::get_if<project::NoteRowAddress>(&selected->row)) {
+			ports_->velocity_edits->clear_row(*row);
+		}
+	}
 	return repainted();
 }
 

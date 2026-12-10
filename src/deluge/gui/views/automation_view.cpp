@@ -1984,118 +1984,31 @@ ActionResult AutomationView::handleAuditionPadAction(InstrumentClip* instrumentC
 // not used with Audio Clip Automation View or Arranger Automation View
 ActionResult AutomationView::auditionPadAction(InstrumentClip* clip, Output* output, OutputType outputType,
                                                int32_t yDisplay, int32_t velocity, bool shiftButtonDown) {
-	if (playbackHandler.shouldRecordNotesNow()) {
-		deluge::modulation::commit_take(*currentSong); // what the render changed in the take, before a row is found
+	// The note editor shows the row's name already: no note code over it. A held note keeps its row selected.
+	const deluge::gui::shell_host::ClipAudition done =
+	    deluge::gui::shell_host::audition_clip_row(*clip, yDisplay, velocity, shiftButtonDown, !inNoteEditor(),
+	                                               !inNoteEditor() || !isUIModeActive(UI_MODE_NOTES_PRESSED));
+	if (!done.row_found) {
+		return ActionResult::DEALT_WITH;
 	}
-	if (note_edit::row_edited() && !velocity) {
-		// in case we were editing quantize/humanize
-		actionLogger.closeAction(ActionType::NOTE_NUDGE);
-	}
-
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
-
-	bool clipIsActiveOnInstrument = InstrumentClipMinder::makeCurrentClipActiveOnInstrumentIfPossible(modelStack);
-
-	bool isKit = (outputType == OutputType::KIT);
-
-	ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
-
-	ModelStackWithNoteRow* modelStackWithNoteRowOnCurrentClip =
-	    clip->getNoteRowOnScreen(yDisplay, modelStackWithTimelineCounter);
-
-	Drum* drum = nullptr;
-
-	bool selectedDrumChanged = false;
-	bool selectedRowChanged = false;
-	bool drawNoteCode = false;
-
-	// If Kit...
-	if (isKit) {
-
-		// if we're in a kit, and you press an audition pad
-		// check if it's a audition pad corresponding to the current selected drum
-		// also check that you're not in affect entire mode
-		// if not, change the drum selection, refresh parameter selection and go back to automation
-		// overview
-		if (modelStackWithNoteRowOnCurrentClip->getNoteRowAllowNull()) {
-			drum = modelStackWithNoteRowOnCurrentClip->getNoteRow()->drum;
-			Drum* selectedDrum = ((Kit*)output)->selected_drum();
-			if (selectedDrum != drum) {
-				selectedDrumChanged = true;
-			}
-		}
-
-		// If NoteRow doesn't exist here, don't try to create one
-		else {
-			return ActionResult::DEALT_WITH;
-		}
-	}
-
-	// Or if synth
-	else if (outputType == OutputType::SYNTH) {
-		views::clip_update_multi_range_menu(velocity, yDisplay, (Instrument*)output);
-	}
-
-	views::clip_record_audition_pad(clipIsActiveOnInstrument, velocity, yDisplay, (Instrument*)output, isKit,
-	                                modelStackWithTimelineCounter, modelStackWithNoteRowOnCurrentClip, drum);
-
-	NoteRow* noteRowOnActiveClip = views::clip_note_row_on_active_clip(
-	    yDisplay, (Instrument*)output, clipIsActiveOnInstrument, modelStackWithNoteRowOnCurrentClip, drum);
-
 	bool doRender = true;
-
-	// If note on...
-	if (velocity != 0) {
-		const uint8_t selected_y_before = views::clip_selected_row_y();
-
-		// don't draw if you're in note editor because note code is already on the display
-		drawNoteCode = !inNoteEditor();
-
-		doRender = views::clip_start_auditioning_row(velocity, yDisplay, shiftButtonDown, isKit, noteRowOnActiveClip,
-		                                             drum, drawNoteCode);
-
-		if (!isKit && views::clip_selected_row_y() != selected_y_before) {
-			selectedRowChanged = true;
-		}
-	}
-
-	// Or if auditioning this NoteRow just finished...
-	else {
-		// Keep the held note edit attached to its row even if other audition pads remain held.
-		bool changeRowSelection = !inNoteEditor() || !isUIModeActive(UI_MODE_NOTES_PRESSED);
-		views::clip_finish_auditioning_row(yDisplay, modelStackWithNoteRowOnCurrentClip, noteRowOnActiveClip,
-		                                   changeRowSelection);
-	}
-
-	if (selectedRowChanged || (selectedDrumChanged && (!getAffectEntire() || inNoteEditor()))) {
+	if (done.row_changed || (done.drum_changed && (!getAffectEntire() || inNoteEditor()))) {
 		if (inNoteEditor()) {
 			renderDisplay();
 			views::clip_reset_selected_row_blinking();
 			views::clip_blink_selected_row(0xFFFFFFFF);
 			doRender = false;
 		}
-		else if (selectedDrumChanged) {
+		else if (done.drum_changed) {
 			initParameterSelection();
 			uiNeedsRendering(getRootUI());
 			doRender = false;
 		}
 	}
-
 	if (doRender) {
 		renderingNeededRegardlessOfUI(0, 1 << yDisplay);
 	}
-
-	// draw note code on top of the automation view display which may have just been refreshed
-	if (drawNoteCode) {
-		views::clip_draw_note_code(yDisplay);
-	}
-
-	// This has to happen after the selected drum is set, cos that resets LEDs
-	if (!clipIsActiveOnInstrument && velocity) {
-		indicator_leds::indicateAlertOnLed(IndicatorLED::SESSION_VIEW);
-	}
-
+	deluge::gui::shell_host::show_clip_audition(done, yDisplay);
 	return ActionResult::DEALT_WITH;
 }
 

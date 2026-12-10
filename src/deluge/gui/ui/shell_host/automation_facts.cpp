@@ -15,6 +15,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/views/arranger_view.h"
+#include "gui/views/automation_view.h"
 #include "gui/views/view.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
@@ -682,6 +683,24 @@ public:
 			clip->lastSelectedPatchSource = PatchSource::None;
 			clip->lastSelectedParamArrayPosition = 0;
 		}
+		// The host's arms that ask the view whether it edits notes see the overview.
+		automationView.automationParamType = AutomationParamType::PER_SOUND;
+		view.setKnobIndicatorLevels();
+		view.setModLedStates();
+	}
+
+	void select_note_velocity(const LaneOwner& owner, bind::ShortcutPad pad) override {
+		::Clip* const clip = clip_of(owner);
+		if (clip == nullptr) {
+			return;
+		}
+		clip->selectedParam.reset();
+		clip->lastSelectedParamShortcutX = pad.x;
+		clip->lastSelectedParamShortcutY = pad.y;
+		clip->lastSelectedPatchSource = PatchSource::None;
+		clip->lastSelectedParamArrayPosition = 0;
+		// The host's arms that ask the view whether it edits notes see the note editor.
+		automationView.automationParamType = AutomationParamType::NOTE_VELOCITY;
 		view.setKnobIndicatorLevels();
 		view.setModLedStates();
 	}

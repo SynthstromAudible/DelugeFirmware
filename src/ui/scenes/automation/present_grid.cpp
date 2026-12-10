@@ -1,6 +1,7 @@
 /// @file
 /// @brief What the automation view's pads show, as the plain structs `views::grid::automation` draws: the overview's
-///        marks, the param editor's columns, and the context's sidebar.
+///        marks, the param editor's columns, the note editor's velocities (`note_gestures.cpp`), and the context's
+///        sidebar.
 
 #include "ui/scenes/automation/automation_scene.h"
 
@@ -155,6 +156,9 @@ views::grid::AutomationGrid AutomationScene::present_grid() const {
 	if (mode() == Mode::Param) {
 		d.body = present_editor();
 	}
+	else if (mode() == Mode::Note) {
+		d.body = present_notes();
+	}
 	else {
 		d.body = present_overview();
 	}
@@ -170,8 +174,7 @@ void AutomationScene::render_grid(widgets::grid::GridFrame& frame) {
 
 	// The selected param's shortcut blinks while its lane shows.
 	const bind::AutomationFacts* f = facts();
-	const std::optional<project::ParamAddress> address = lane_address();
-	if (f == nullptr || !address) {
+	if (f == nullptr || (!lane_address() && mode() != Mode::Note)) {
 		return;
 	}
 	const std::optional<bind::ShortcutPad> pad = f->selected_shortcut(context_.owner);

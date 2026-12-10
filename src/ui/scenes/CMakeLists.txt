@@ -167,6 +167,7 @@ add_library(deluge_ui_scenes STATIC
     audio_clip/present.cpp
     # The automation view, a root scene. See `ui/scenes/automation/automation_scene.h`.
     automation/automation_scene.cpp
+    automation/note_gestures.cpp
     automation/param_gestures.cpp
     automation/walk.cpp
     automation/arrangement.cpp

@@ -1,11 +1,12 @@
 /// @file
 /// @brief What the automation view's screen shows, through `views::oled::value_editor`: the overview's line or the
-///        kit's "select a row" popup, and the param editor's three lines. Main's screens, word for word.
+///        kit's "select a row" popup, and the param and note editors' three lines. Main's screens, word for word.
 
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "gui/l10n/strings.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/views/oled/value_editor.h"
 #include "ui/widgets/oled/misc.h"
@@ -57,6 +58,30 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 		return;
 	}
 	const bind::AutomationFacts* f = facts();
+	if (const NoteEditor* notes = note_editor()) {
+		const bind::VelocityFacts* velocity = ports_ != nullptr ? ports_->velocity_facts : nullptr;
+		if (velocity == nullptr || !context_.clip) {
+			return;
+		}
+		const std::optional<services::SelectedRow> selected = selected_row();
+		const std::string name =
+		    velocity->row_name(*context_.clip, selected ? std::optional{selected->row} : std::nullopt);
+		std::string left;
+		std::string right;
+		if (notes->ramp) {
+			left = "L: " + std::to_string(notes->ramp->left_velocity());
+			right = "R: " + std::to_string(notes->ramp->right_velocity());
+		}
+		else {
+			// The instrument's default velocity, held presses included, as legacy's screen shows it.
+			left = std::to_string(velocity->default_velocity(*context_.clip));
+		}
+		views::oled::value_editor(
+		    frame, {.screen = views::oled::ValueEditor::Note{.param = text(l10n::String::STRING_FOR_VELOCITY),
+		                                                     .note = name,
+		                                                     .value = {.left = left, .right = right}}});
+		return;
+	}
 	const std::optional<project::ParamAddress> address = lane_address();
 	if (f == nullptr || !address) {
 		// A kit with no row selected and affect-entire off has no lanes: the popup asks for one.

@@ -79,6 +79,9 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .automation_selection = &gui::shell_host::automation_selection(),
 	    .automation_edits = &gui::shell_host::automation_edits(),
 	    .automation_arrangement = &gui::shell_host::automation_arrangement(),
+	    .velocity_facts = &gui::shell_host::velocity_facts(),
+	    .velocity_edits = &gui::shell_host::velocity_edits(),
+	    .note_holds = &gui::shell_host::note_holds(),
 	};
 	return ports;
 }

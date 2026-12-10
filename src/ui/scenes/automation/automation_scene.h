@@ -14,6 +14,7 @@
 #include "project/param_address.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/automation/context.h"
+#include "ui/scenes/automation/velocity.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/services/clip_launch.h"
@@ -69,6 +70,11 @@ struct ParamEditor {
 	bool operator==(const ParamEditor&) const = default;
 };
 struct NoteEditor {
+	/// A press in a second column while one note is held: the ramp it wrote, its ends on the screen until the hold
+	/// ends.
+	std::optional<VelocityRamp> ramp;
+	/// The pad the hold's first press came down on: its row is the velocity a second press in its column meets.
+	std::optional<Column> held_pad;
 	bool operator==(const NoteEditor&) const = default;
 };
 using Editor = std::variant<Overview, ParamEditor, NoteEditor>;
@@ -191,6 +197,42 @@ private:
 	shell::Result audio_length_to_sample();
 	/// @brief The audio clip's length moved a square with its sample's end, so the audio keeps its speed.
 	shell::Result audio_length_without_stretch(int32_t offset);
+	/// @}
+
+	/// @name The note editor and the instrument clip's sidebar (`note_gestures.cpp`)
+	/// @{
+	/// @brief A pad of an instrument clip's sidebar: a row's mute or audition, learned under LEARN, a kit row saved
+	///        under SAVE.
+	shell::Result clip_sidebar(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief An audition pad pressed or released on pad row @p y.
+	shell::Result audition(uint8_t y, bool on, const shell::UiContext& ctx);
+	/// @brief The velocity shortcut with a row auditioned: the note editor over the selected row.
+	shell::Result enter_note_editor();
+	/// @brief A main pad in the note editor: a velocity set, a note added or deleted, a midpoint or a ramp.
+	shell::Result note_pad(const shell::UiEvent& event, const shell::UiContext& ctx);
+	void note_press(uint8_t x, uint8_t y, const shell::UiContext& ctx);
+	/// @brief A second press on the held note's row: the midpoint in the held pad's column, else a ramp from it.
+	void second_press(const services::NoteEditSession& s, NoteEditor& editor, const bind::VelocityRow& row, uint8_t x,
+	                  uint8_t y);
+	void note_release(uint8_t x, const shell::UiContext& ctx);
+	/// @brief The press held on column @p x of the selected row let go, its note deleted on a tap that changed
+	///        nothing.
+	void end_press(services::PressSlot slot, const shell::UiContext& ctx);
+	/// @brief Every held note let go without deleting, as leaving the note editor ends them.
+	void end_note_presses(const shell::UiContext& ctx);
+	/// @brief A horizontal turn in the note editor: the row rotated or its length changed under its audition, the
+	///        held notes' velocity nudged, else the timeline scrolled or zoomed.
+	shell::Result note_horizontal(int8_t offset, const shell::UiContext& ctx);
+	/// @brief The row the note editor edits: the session's selected row.
+	[[nodiscard]] std::optional<services::SelectedRow> selected_row() const;
+	[[nodiscard]] NoteEditor* note_editor() { return std::get_if<NoteEditor>(&editor_); }
+	[[nodiscard]] const NoteEditor* note_editor() const { return std::get_if<NoteEditor>(&editor_); }
+	[[nodiscard]] services::NoteEditSession* edit_session() const {
+		return ports_ != nullptr ? ports_->note_session : nullptr;
+	}
+	/// @brief Whether the owner's remembered shortcut is the velocity shortcut, which reopens the note editor.
+	[[nodiscard]] bool remembers_note_editor() const;
+	[[nodiscard]] views::grid::AutomationGrid::Notes present_notes() const;
 	/// @}
 
 	/// @name The select encoder (`automation/walk.cpp`)
