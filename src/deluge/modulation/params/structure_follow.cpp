@@ -19,6 +19,7 @@
 
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "modulation/midi/midi_param_collection.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "project/param_address.h"
 
@@ -33,6 +34,11 @@ namespace {
 std::optional<bridge::SoundCables> cablesOf(::Song& song, const project::OwnerKey& key) {
 	return bridge::sound_cables_at(song,
 	                               project::ParamAddress{key.owner, project::ParamSpace::ENGINE, {}, key.clip_id});
+}
+
+/// The CC collection of the MIDI clip @p key names in @p song.
+std::optional<bridge::MidiCcs> ccsOf(::Song& song, const project::OwnerKey& key) {
+	return bridge::midi_ccs_at(song, project::ParamAddress{.owner = key.owner, .clip_id = key.clip_id});
 }
 
 } // namespace
@@ -87,6 +93,9 @@ void followStructureNow(::Song& song, const project::OwnerKey& owner, StructureK
 		return;
 	}
 	case StructureKind::Ccs:
+		if (const std::optional<bridge::MidiCcs> ccs = ccsOf(song, owner)) {
+			ccs->collection->followList();
+		}
 		return;
 	}
 }
@@ -112,6 +121,9 @@ FollowedStructure followPendingStructure(::Song& song) {
 			break;
 		}
 		case StructureKind::Ccs:
+			if (const std::optional<bridge::MidiCcs> ccs = ccsOf(song, mark.owner)) {
+				ccs->collection->followList();
+			}
 			break;
 		}
 	}

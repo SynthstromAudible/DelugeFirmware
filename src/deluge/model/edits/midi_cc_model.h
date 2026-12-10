@@ -1,0 +1,89 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "definitions_cxx.hpp"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+class Song;
+
+/// @file
+/// @brief A MIDI clip's CC lanes as model edits (P5-4a2c3b3): each changes the clip's CC list in the model (sorted by
+/// CC) and marks the clip's CCs changed; the collection follows at its song's next publish point. Nothing here builds a
+/// ModelStack or reads an engine manager.
+
+/// @brief A CC structure edit's undo record, and the lane the CC takes with it while it is out of the list.
+struct CcEdit {
+	enum class Op : uint8_t {
+		Add,    ///< @c cc joined the list.
+		Remove, ///< @c cc left the list.
+	};
+	Op op;
+	uint8_t cc;
+	deluge::project::DocAutoParam lane;
+};
+
+namespace deluge::edits::midi_ccs {
+
+/// @brief The CC list an edit changes: the clip's model slot, which its collection reads.
+struct Store {
+	std::vector<project::DocMidiParam>& ccs;
+};
+
+/// @brief The list the CC collection of the MIDI clip @p owner names reads (a track's: its active clip's). None where
+/// @p owner names no MIDI clip, or its collection reads no model slot.
+[[nodiscard]] std::optional<Store> store_at(::Song& song, const project::ParamAddress& owner);
+
+/// @brief The clip's CC list (sorted by CC), or empty where the model holds none.
+[[nodiscard]] std::span<const project::DocMidiParam> list_at(::Song& song, const project::ParamAddress& owner);
+
+/// @name Edits on a store. Each changes the store and returns the undo record, or none when there is nothing to do.
+/// @{
+/// @brief Create-on-edit: @p cc joins the list in its sorted place, with an empty lane; none where it is there.
+[[nodiscard]] std::optional<CcEdit> ensure(Store store, uint8_t cc);
+/// @brief @p cc leaves the list, its lane carried in the record; none where it is not there.
+[[nodiscard]] std::optional<CcEdit> remove(Store store, uint8_t cc);
+/// @brief Put the store's CCs as @p edit had them at @p time (BEFORE undoes, AFTER redoes), carrying the CC's lane out
+/// with it or back in.
+void apply(Store store, CcEdit& edit, TimeType time);
+/// @}
+
+/// @name Edits by the owner's address: the store at @p owner, then the clip's CCs marked changed for the player.
+/// @{
+/// @brief Whether a make is an undo step's.
+enum class Record : uint8_t {
+	Yes, ///< An edit's or a learned input's: recorded in the open Action, so one undo takes back the CC and the write.
+	No,  ///< A display's (legacy's level indicator makes the lane it shows): no undo step, as legacy took none.
+};
+/// @brief ensure() on the clip's list, recorded into the open Action where @p record says (so one undo takes back the
+/// CC and the write that made it), and the collection given the CC at once so the write finds its lane. None where
+/// @p owner names no MIDI clip: nothing is made.
+[[nodiscard]] std::optional<CcEdit> ensure(::Song& song, const project::ParamAddress& owner, uint8_t cc,
+                                           Record record = Record::Yes);
+/// @brief apply() on the clip's list, followed by the collection at once (modulation::followStructureNow): the
+/// consequences an undo or redo reverts after it resolve their lanes through the collection.
+void apply(::Song& song, const project::ParamAddress& owner, CcEdit& edit, TimeType time);
+/// @}
+
+} // namespace deluge::edits::midi_ccs

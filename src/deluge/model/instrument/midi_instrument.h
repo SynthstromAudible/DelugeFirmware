@@ -200,7 +200,8 @@ protected:
 private:
 	/// The param CC @p cc names on @p modelStack's manager, made where missing, as the automation view's stack
 	/// lookup (getModelStackWithParam) reads it.
-	ModelStackWithAutoParam* ccParamOnStack(int32_t cc, ModelStackWithThreeMainThings* modelStack);
+	/// @param forEdit Whether an edit asks (its CC made in its undo step) or a display (made with no undo step).
+	ModelStackWithAutoParam* ccParamOnStack(int32_t cc, ModelStackWithThreeMainThings* modelStack, bool forEdit = true);
 	void sendMonophonicExpressionEvent(int32_t expressionDimension);
 	void combineMPEtoMono(int32_t value32, int32_t expressionDimension);
 	void outputAllMPEValuesOnMemberChannel(int16_t const* mpeValuesToUse, int32_t outputMemberChannel);

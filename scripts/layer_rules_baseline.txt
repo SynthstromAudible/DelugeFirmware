@@ -103,6 +103,8 @@ src/deluge/model/consequence/consequence_audio_clip_set_sample.cpp	interaction-m
 src/deluge/model/consequence/consequence_audio_clip_set_sample.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_begin_playback.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_begin_playback.h	interaction-model-stacks	1
+src/deluge/model/consequence/consequence_cc_delta.cpp	interaction-model-stacks	1
+src/deluge/model/consequence/consequence_cc_delta.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_clip_begin_linear_record.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_clip_begin_linear_record.cpp	model-calls-ui	1
 src/deluge/model/consequence/consequence_clip_begin_linear_record.h	interaction-model-stacks	1

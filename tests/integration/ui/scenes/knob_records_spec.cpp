@@ -1,6 +1,7 @@
 // The knob records: the song's own knob mode and a MIDI track's mod-knob CC assignments are the model's, read from a
 // song and saved from the record, and every change to them is an Edit that takes no undo step.
 
+#include "model/edits/midi_cc_model.h"
 #include "model/edits/move_mod_knob_cc.h"
 #include "model/edits/set_mod_knob_cc.h"
 #include "model/edits/set_mod_knob_mode.h"
@@ -395,7 +396,10 @@ describe knob_records("the knob records, by Edit", ${
 			deluge::automation::set_value_possibly_for_region(*lane, 1 << 28, 0, f.clip->loopLength() / 2);
 		}
 		MIDIParamCollection* second_ccs = second->paramManager.getMIDIParamCollection();
-		MIDIParam* plain = second_ccs->params.getOrCreateParamFromCC(75, 1234);
+		// Made as the model makes a CC (edits::midi_ccs), the collection following its clip's list
+		(void)deluge::edits::midi_ccs::ensure(*f.song, {.owner = deluge::project::OwnerId::clip(second->id())}, 75,
+		                                      deluge::edits::midi_ccs::Record::No);
+		MIDIParam* plain = second_ccs->params.getParamFromCC(75);
 		expect(plain).not_().to_be_null();
 		// The model's base: a collection bound to the project tree keeps its CCs' lanes there
 		second_ccs->docForParam(second_ccs->params.firstAtOrAfter(75))->current_value = 1234;

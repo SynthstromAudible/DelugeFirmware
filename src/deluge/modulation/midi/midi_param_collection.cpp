@@ -22,6 +22,8 @@
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/midi_cc_model.h"
+#include "model/edits/param_address_for.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
@@ -91,21 +93,58 @@ deluge::project::DocAutoParam* MIDIParamCollection::docForParam(int32_t i) {
 	// so save and runtime edits share the persistent store (the inline nodes_ is then unused). Unbound, the CC owns
 	// its store inline and rides with the MIDIParam through the vector's reorders.
 	if (domMidiRef_ != nullptr) {
-		return &findOrCreateDomMidi(params[i].cc).param;
+		// The collection follows the list, so a CC it holds is listed; one that is not (a list changed by a model edit
+		// the collection has not followed yet) reads its inline lane until it follows, and is never made here.
+		if (deluge::project::DocMidiParam* entry = findDomMidi(params[i].cc)) {
+			return &entry->param;
+		}
 	}
 	return &params[i].nodes_;
 }
 
-deluge::project::DocMidiParam& MIDIParamCollection::findOrCreateDomMidi(uint8_t cc) {
+deluge::project::DocMidiParam* MIDIParamCollection::findDomMidi(uint8_t cc) const {
 	for (deluge::project::DocMidiParam& entry : *domMidiRef_) {
 		if (entry.cc == cc) {
-			return entry;
+			return &entry;
 		}
 	}
-	// The render scans these lanes to resolve a CC: a growth may move them.
-	EditGuard guard{ModelEdit::PARAM_STORE};
-	domMidiRef_->push_back(deluge::project::DocMidiParam{cc, {}});
-	return domMidiRef_->back();
+	return nullptr;
+}
+
+void MIDIParamCollection::takeListAdditions() {
+	if (domMidiRef_ == nullptr) {
+		return;
+	}
+	const std::size_t lanesBefore = params.size();
+	for (const deluge::project::DocMidiParam& entry : *domMidiRef_) {
+		(void)params.getOrCreateParamFromCC(entry.cc, 0);
+	}
+	if (params.size() != lanesBefore) {
+		deluge::modulation::markLanesChanged(*this);
+		if (binding() != nullptr) {
+			binding()->keys_changed(*this); // a lane made while a player plays the set: it plays it from now
+		}
+	}
+}
+
+void MIDIParamCollection::followList() {
+	if (domMidiRef_ == nullptr) {
+		return;
+	}
+	bool removed = false;
+	for (int32_t i = static_cast<int32_t>(params.size()) - 1; i >= 0; i--) {
+		if (findDomMidi(params[i].cc) == nullptr) {
+			params.deleteAtKey(params[i].cc);
+			removed = true;
+		}
+	}
+	if (removed) {
+		deluge::modulation::markLanesChanged(*this);
+		if (binding() != nullptr) {
+			binding()->keys_changed(*this); // a lane gone while a player plays the set
+		}
+	}
+	takeListAdditions();
 }
 
 void MIDIParamCollection::bindDomMidiExternal(std::vector<deluge::project::DocMidiParam>* ext) {
@@ -274,7 +313,20 @@ AutoParam* MIDIParamCollection::laneForCC(int32_t cc, bool allowCreation) {
 
 ModelStackWithAutoParam* MIDIParamCollection::getAutoParamFromId(ModelStackWithParamId* modelStack,
                                                                  bool allowCreation) {
-	return modelStack->addAutoParam(laneForCC(modelStack->paramId, allowCreation));
+	const int32_t cc = modelStack->paramId;
+	if (!allowCreation || modelStack->song == nullptr || findAutoParam(cc) != nullptr || cc < 0
+	    || cc >= static_cast<int32_t>(kMaxNumMIDIParams)) {
+		// A collection in no song (a clipboard's) makes its own lane, as it has no model list to add to
+		return modelStack->addAutoParam(laneForCC(cc, allowCreation));
+	}
+	// A thin forward to the model edit (decision 5): the CC joins the clip's list, recorded in the open Action, and
+	// this collection takes it at once. Resolved before the list is touched: a clip in a song whose owner has no
+	// address gets no CC, rather than one no undo would take back.
+	const std::optional<deluge::project::ParamAddress> owner = deluge::edits::ownerAddressFor(*modelStack);
+	if (owner) {
+		(void)deluge::edits::midi_ccs::ensure(*modelStack->song, *owner, static_cast<uint8_t>(cc));
+	}
+	return modelStack->addAutoParam(findAutoParam(cc));
 }
 
 int32_t MIDIParamCollection::autoparamValueToCC(int32_t newValue) {

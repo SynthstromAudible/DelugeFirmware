@@ -94,6 +94,15 @@ public:
 	///
 	/// @param ext The project-tree CC store; non-owning, must outlive this collection.
 	void bindDomMidiExternal(std::vector<deluge::project::DocMidiParam>* ext);
+	/// @brief [interaction] Take the CCs the bound model list has and this collection lacks (none removed), telling a
+	///        player playing the collection. A create-on-edit calls it so the write finds its lane before the publish.
+	///        Transitional (P5-4a2c3b3, decision 5): the collection goes private with the automation view's move
+	///        (P5-4a2c3c1), and the player reads the list.
+	void takeListAdditions();
+	/// @brief [interaction] Hold exactly the bound model list's CCs (added and removed), telling a player playing the
+	///        collection: the structure-follow step's CC kind (modulation::followStructureNow). Transitional, as
+	///        takeListAdditions().
+	void followList();
 	/// @brief The bound external CC store (test / inspection accessor).
 	/// @return The store, or nullptr if unbound.
 	std::vector<deluge::project::DocMidiParam>* domMidi() { return domMidiRef_; }
@@ -124,12 +133,12 @@ private:
 	/// this engine collection. See bindDomMidiExternal().
 	std::vector<deluge::project::DocMidiParam>* domMidiRef_ = nullptr;
 
-	/// @brief The tree entry for @p cc in the bound external store, created (growable; the AutoParam holds no
-	///        state, so no pointer into the store) if this is a runtime-learned CC not yet mirrored.
+	/// @brief The tree entry for @p cc in the bound external store. Never made here: a CC joins the model's list by a
+	///        model edit (edits::midi_ccs) and the collection follows.
 	/// @pre domMidiRef_ != nullptr.
 	/// @param cc The CC number.
-	/// @return The entry.
-	deluge::project::DocMidiParam& findOrCreateDomMidi(uint8_t cc);
+	/// @return The entry, or null where the list holds none.
+	deluge::project::DocMidiParam* findDomMidi(uint8_t cc) const;
 	/// @brief The current nodes for @p cc in the bound external store; read-only use (copying live nodes when
 	///        cloning a bound collection).
 	/// @param cc The CC number.

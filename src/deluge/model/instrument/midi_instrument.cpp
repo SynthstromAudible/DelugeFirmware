@@ -28,6 +28,8 @@
 #include "io/midi/midi_transpose.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/midi_cc_model.h"
+#include "model/edits/param_address_for.h"
 #include "model/edits/set_mod_knob_cc.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
@@ -166,7 +168,8 @@ bool MIDIInstrument::appendCCName(etl::istring& buf, int32_t cc) {
 	return false;
 }
 
-ModelStackWithAutoParam* MIDIInstrument::ccParamOnStack(int32_t cc, ModelStackWithThreeMainThings* modelStack) {
+ModelStackWithAutoParam* MIDIInstrument::ccParamOnStack(int32_t cc, ModelStackWithThreeMainThings* modelStack,
+                                                        bool forEdit) {
 	// ensure that we are trying to create a param for a valid cc number
 	bool is_cc_valid = ((cc >= 0) && (cc < kNumCCExpression));
 
@@ -200,6 +203,16 @@ expressionParam:
 
 	default:
 		summary = modelStack->paramManager->getMIDIParamCollectionSummary();
+		if (!forEdit && modelStack->song != nullptr && summary->paramCollection != nullptr
+		    && summary->paramCollection->findAutoParam(cc) == nullptr) {
+			// A display's lane (legacy makes it so the level indicator can update): the CC joins the model's list
+			// with no undo step, as legacy's took none. An edit's is made below, recorded in its undo step.
+			if (const std::optional<deluge::project::ParamAddress> owner =
+			        deluge::edits::ownerAddressFor(*modelStack)) {
+				(void)deluge::edits::midi_ccs::ensure(*modelStack->song, *owner, static_cast<uint8_t>(cc),
+				                                      deluge::edits::midi_ccs::Record::No);
+			}
+		}
 		break;
 	}
 
@@ -1347,7 +1360,8 @@ ModelStackWithAutoParam* MIDIInstrument::getModelStackWithParam(ModelStackWithTi
 		if (paramManager && paramManager->containsAnyParamCollectionsIncludingExpression()) {
 
 			// A MIDI output names its lanes by number, whatever the target's space.
-			modelStackWithParam = ccParamOnStack(static_cast<int32_t>(target.id.value), modelStackWithThreeMainThings);
+			modelStackWithParam =
+			    ccParamOnStack(static_cast<int32_t>(target.id.value), modelStackWithThreeMainThings, forEdit);
 		}
 	}
 
