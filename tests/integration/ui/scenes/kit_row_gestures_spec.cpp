@@ -158,7 +158,8 @@ std::string line(std::string_view call, std::initializer_list<uint8_t> ys) {
 } // namespace
 
 // clang-format off
-describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's port over the clip view's kit gestures", $ {
+describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's port over the clip view's kit "
+                                "gestures", $ {
 	it("makes a MIDI drum on a new row above the drums, the row and its kit row one step the undo takes away", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();

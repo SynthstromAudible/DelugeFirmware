@@ -132,7 +132,8 @@ struct QuantizeOn {
 } // namespace
 
 // clang-format off
-describe clip_quantize_group("scenes::bind ClipEdits::quantize, the host's port over the clip view's quantize turns", $ {
+describe clip_quantize_group("scenes::bind ClipEdits::quantize, the host's port over the clip view's "
+                             "quantize turns", $ {
 	it("puts every row's notes on the grid, answering the rows it moved, in one step the undo takes away", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
@@ -233,7 +234,8 @@ describe clip_quantize_group("scenes::bind ClipEdits::quantize, the host's port 
 		    std::format("quantize {} {} +2 24", current_clip().clip_id, r2)});
 	});
 
-	it("sends quantize-all for every row with the tempo encoder pressed, and repaints the pad rows of the rows answered", _ {
+	it("sends quantize-all for every row with the tempo encoder pressed, and repaints the pad rows of the rows "
+	   "answered", _ {
 		const QuantizeOn quantize;
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();

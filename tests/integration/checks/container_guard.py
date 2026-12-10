@@ -128,8 +128,8 @@ Gate container-guard:
     clock, each leg makes one edit through the model's own entry point and reports CG-<LEG> unguarded=<n>
     kinds=<kind=n,...>: NOTEADD, NOTEDEL, ROWADD, ROWDEL, CLIPNEW, CLIPDEL, CLIPDUP, ARRANGE, AUTOMATE, PATCHCABLE,
     DRUM, REPLACE, UNDO, BIGROW (a row inserted below 128 others, with CG-MASK its host wall time), ROWDRAG (the swap
-    a note-row drag makes), CLIPMOVE (the session view's clip drag), OUTPUTMOVE (the arranger's output drag) and QUANTIZE
-    (a row's notes rotated in place), plus the automation stores: RECORDKNOB (a knob recorded into automation, each
+    a note-row drag makes), CLIPMOVE (the session view's clip drag), OUTPUTMOVE (the arranger's output drag) and
+    QUANTIZE (a row's notes rotated in place), plus the automation stores: RECORDKNOB (a knob recorded into automation, each
     param_edit kernel and the live-record block one section, kind nodekernel), RELOCATE (an owner's own store the render
     reaches first: it must read it in place and move nothing into the song's param stores, renderStoreEdits=0), CCLEARN,
     CABLEADD and DRUMDEL (the clip and backed-param maps and the CC and cable-depth lanes, kind paramstore), and PASTE,

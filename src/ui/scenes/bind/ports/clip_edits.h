@@ -3,9 +3,8 @@
 /// @file
 /// @brief The clip-screen edits a scene asks for: scale mode, the key, the instrument, a new kit row, the knobs' reach,
 ///        the keyboard's state, a quantize turn, the screen's transpose, and a kit's rows (a drum made, a row deleted,
-///        dragged or re-ordered, a drum flipped).
-///        Named as the model's gestures; the host applies each as legacy's clip screens do, the kit rows through
-///        their Edits.
+///        dragged or re-ordered, a drum flipped). Named as the model's gestures; the host applies each as legacy's
+///        clip screens do, the kit rows through their Edits.
 
 #include "music/preset_scales.h"
 #include "project/clip_address.h"

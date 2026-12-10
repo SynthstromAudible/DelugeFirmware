@@ -114,7 +114,8 @@ struct Routed {
 } // namespace
 
 // clang-format off
-describe clip_transpose_group("scenes::bind ClipEdits::transpose_screen, the host's port over the clip view's screen transpose", $ {
+describe clip_transpose_group("scenes::bind ClipEdits::transpose_screen, the host's port over the clip view's "
+                              "screen transpose", $ {
 	it("moves every row's screen notes a step up the key, in one NOTE_EDIT step the undo takes away", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();

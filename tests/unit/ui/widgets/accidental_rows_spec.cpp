@@ -50,7 +50,10 @@ describe accidental_rows_w("ui::widgets::grid::accidental_row", $ {
 		const std::array<NoteCell, 2> hidden{{{.start_col = 2, .len_cols = 1, .velocity = 127},
 		                                      {.start_col = 6, .len_cols = 2, .velocity = 127}}};
 		const std::span<const NoteCell> hidden_span{hidden};
-		AccidentalRow d{.colour = row.colour, .tails = true, .rows = std::span{&hidden_span, 1}, .own = std::bitset<16>{1u << 2}};
+		AccidentalRow d{.colour = row.colour,
+		                .tails = true,
+		                .rows = std::span{&hidden_span, 1},
+		                .own = std::bitset<16>{1u << 2}};
 		accidental_row(r.frame, 3, d);
 		expect(r.grid.at(2, 3)).to_equal(own_pad);
 		expect(r.grid.at(2, 3)).not_().to_equal(accidental_colour(row.colour));

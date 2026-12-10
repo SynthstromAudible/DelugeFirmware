@@ -335,8 +335,7 @@ ValueText value_text_iterance(const MenuContext&, int32_t value, ValueTextUse us
 /// `Fill::renderInHorizontalMenu` (`origin/main:src/deluge/gui/menu_item/note/fill.h`): the column draws only
 /// `"OFF"`/`"FILL"`, struck through on `NOT_FILL`. `Fill::getNotificationValue` and `InstrumentClipView::getFillString`
 /// (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`) spell the notification's three values.
-/// `note_row::Fill` is byte-identical
-/// (`origin/main:src/deluge/gui/menu_item/note_row/fill.h`).
+/// `note_row::Fill` is byte-identical (`origin/main:src/deluge/gui/menu_item/note_row/fill.h`).
 ValueText value_text_fill(const MenuContext&, int32_t value, ValueTextUse use, std::span<char> out) {
 	if (use == ValueTextUse::Label) {
 		return kValueTextFallback;
