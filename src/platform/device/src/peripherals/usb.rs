@@ -15,9 +15,16 @@ use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
 use embassy_usb::{Builder, Config};
 use rza1_hal::usb::{Rusb1Driver, init_device_mode};
-use usb_classes::midi::{self, MidiClassHandler};
+use usb_classes::midi::{self, MidiClassHandler, MidiPort};
 
 use super::usb_audio::{self, AudioHandler};
+
+/// The USB-MIDI ports a computer sees, one per cable: port 1 for MIDI, port 2 for MPE (an MPE zone's member channels
+/// kept clear of ordinary per-channel MIDI). As many as the libdeluge ABI says, or this does not compile.
+static USB_MIDI_PORTS: [MidiPort; crate::sys::DELUGE_USB_MIDI_DEVICE_PORTS as usize] = [
+    MidiPort::named("Deluge MIDI"),
+    MidiPort::named("Deluge MPE"),
+];
 
 // Descriptor and control buffers for the embassy-usb builder. The configuration descriptor holds
 // USB-MIDI and the UAC2 function's AudioControl and two streaming interfaces, with room to spare.
@@ -126,7 +133,9 @@ pub async fn usb_task(
     config.manufacturer = Some("Synthstrom Audible");
     config.product = Some("Deluge");
     // The configuration's descriptors, which hosts cache by this: the MIDI-only device's differ from the audio one's.
-    config.device_release = if with_audio { 0x0020 } else { 0x0021 };
+    // 0x0022/0x0023 from MIDI phase 3c's two named MIDI ports, so a host that cached the one-port descriptors reads
+    // them again.
+    config.device_release = if with_audio { 0x0022 } else { 0x0023 };
     config.self_powered = false;
     config.max_power = 250; // 500 mA
 
@@ -155,7 +164,7 @@ pub async fn usb_task(
     midi::use_packets();
     // MIDI 1.0 alone: only its endpoints are served, and a host that supports MIDI 2.0 (Linux) would otherwise pick the
     // MIDI 2.0 alternate and get nothing. RUSB1 runs the bus at high speed: 512-byte bulk packets.
-    let (handler, eps) = midi::build_midi1(&mut builder, midi::BusSpeed::High);
+    let (handler, eps) = midi::build_midi1(&mut builder, midi::BusSpeed::High, &USB_MIDI_PORTS);
     // SAFETY: as above.
     let handler_ref = unsafe { (*addr_of_mut!(MIDI_HANDLER)).write(handler) };
     builder.handler(handler_ref);
