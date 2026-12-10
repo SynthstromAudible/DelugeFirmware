@@ -10807,6 +10807,79 @@ void isAutomatedByAddressTarget(Song* song) {
 	std::fprintf(io.out, "LEG-RAN is-automated-by-address compared=%d automated=%d\n", compared, automatedSeen);
 }
 
+// knobLaneMatchesFocus: the gold knobs' owner lane (bridge::knobLaneAt) for a focus on a synth's clip, a kit row, the
+// song, a clipless synth track and an audio clip names the owner, clip, note row and param manager the stack the
+// focus's owner was reached by did (built here as the views built it); an owner holding no params there (a synth track
+// with no backed-up params) has no lane, as it had no stack (P5-4a2c3b1).
+void knobLaneMatchesFocusTarget(Song* song) {
+	namespace controls = deluge::ui::controls;
+	namespace project = deluge::project;
+	std::fprintf(io.out, "# target knob-lane-matches-focus\n");
+	int32_t compared = 0;
+	const auto compare = [&](const char* what, const controls::KnobFocus& focus, TimelineCounter* timeline,
+	                         deluge::model::LaneOwner owner, ParamManager* manager, NoteRow* row) {
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::knobLaneAt(*song, focus);
+		compared++;
+		if (manager == nullptr) { // an owner holding no params there: no stack was built for it, and no lane is
+			check(!lane.has_value(), what);
+			return;
+		}
+		check(lane.has_value() && lane->timeline == timeline && lane->owner == owner && lane->engine_manager == manager
+		          && lane->note_row == row && lane->auto_param == nullptr,
+		      what);
+	};
+	compare("knob-lane-matches-focus: the song", {.owner = controls::SongFocus{}}, song, &song->live.master_channel,
+	        &song->paramManager, nullptr);
+	bool synth = false;
+	bool clipless = false;
+	bool kitRow = false;
+	bool audio = false;
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		const std::optional<uint32_t> outId = output->id();
+		if (!outId) {
+			continue;
+		}
+		Clip* clip = output->getActiveClip();
+		if (output->type == OutputType::SYNTH && clip != nullptr && !synth) {
+			synth = true;
+			compare("knob-lane-matches-focus: a synth's clip",
+			        {.owner = controls::SoundFocus{.slot = {project::SlotAddress::Kind::OUTPUT, *outId},
+			                                       .clip = project::ClipAddress{clip->id()}}},
+			        clip, deluge::model::owner_of(*output), &clip->paramManager, nullptr);
+		}
+		if (output->type == OutputType::SYNTH && !clipless) {
+			clipless = true;
+			compare("knob-lane-matches-focus: a clipless synth track",
+			        {.owner = controls::SoundFocus{.slot = {project::SlotAddress::Kind::OUTPUT, *outId}}}, nullptr,
+			        deluge::model::owner_of(*output), deluge::bridge::held_params(*output, nullptr), nullptr);
+		}
+		if (output->type == OutputType::AUDIO && clip != nullptr && !audio) {
+			audio = true;
+			compare("knob-lane-matches-focus: an audio clip",
+			        {.owner = controls::ChainFocus{.chain = {project::ChainAddress::Kind::OUTPUT, *outId},
+			                                       .owner = controls::ChainOwner::AudioTrack,
+			                                       .clip = project::ClipAddress{clip->id()}}},
+			        clip, deluge::model::owner_of(*output), &clip->paramManager, nullptr);
+		}
+		if (output->type == OutputType::KIT && clip != nullptr && !kitRow) {
+			auto* ic = static_cast<InstrumentClip*>(clip);
+			for (NoteRow& row : ic->noteRows) {
+				if (row.drum == nullptr || row.drum->type != DrumType::SOUND || !row.drum->id()) {
+					continue;
+				}
+				kitRow = true;
+				compare("knob-lane-matches-focus: a kit row",
+				        {.owner = controls::SoundFocus{.slot = {project::SlotAddress::Kind::DRUM, *row.drum->id()},
+				                                       .clip = project::ClipAddress{clip->id()},
+				                                       .kit = *outId}},
+				        clip, deluge::model::owner_of(*row.drum), &row.paramManager, &row);
+				break;
+			}
+		}
+	}
+	std::fprintf(io.out, "LEG-RAN knob-lane-matches-focus compared=%d\n", compared);
+}
+
 int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	io = driverIo;
 	if (argc < 2) {
@@ -11084,6 +11157,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	isAutomatedByAddressTarget(song);
 	learnedCcCreatesLaneTarget(song);
 	followReachesLaneByAddressTarget(song);
+	knobLaneMatchesFocusTarget(song);
 	laneOpsWithoutAddressTarget(song);
 	laneOpsMatchMembersTarget(song); // it edits nodes and puts them back
 	dropWithClipsTarget(song);       // last: it drops every parked set

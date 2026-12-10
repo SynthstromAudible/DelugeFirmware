@@ -570,20 +570,22 @@ std::optional<int32_t> paramValueAt(::Song& song, const project::ParamAddress& a
 	return players::valuePossiblyAtPos(*lane, static_cast<int32_t>(pos));
 }
 
-ModelStackWithThreeMainThings* knobOwnerStackAt(::Song& song, const ui::controls::KnobFocus& focus, void* memory) {
+std::optional<LaneTarget> knobLaneAt(::Song& song, const ui::controls::KnobFocus& focus) {
 	if (const auto* midi = std::get_if<ui::controls::MidiFocus>(&focus.owner); midi != nullptr && !midi->clip) {
 		::Output* output = outputWithId(song, midi->track.output_id);
-		return output != nullptr && output->type == OutputType::MIDI_OUT
-		           ? setupModelStackWithThreeMainThingsButNoNoteRow(memory, &song, deluge::model::owner_of(*output),
-		                                                            nullptr, output->getParamManager(&song))
-		           : nullptr;
+		if (output == nullptr || output->type != OutputType::MIDI_OUT) {
+			return std::nullopt;
+		}
+		return LaneTarget{
+		    .song = &song, .owner = deluge::model::owner_of(*output), .engine_manager = output->getParamManager(&song)};
 	}
 	const std::optional<project::ParamAddress> owner = ui::controls::knob_owner(focus);
 	if (!owner) {
-		return nullptr;
+		return std::nullopt;
 	}
-	const Holding found = ownerOrBackedHolding(song, followingTake(song, *owner));
-	return found.found() ? stack_of_holding(found, memory) : nullptr;
+	const project::ParamAddress followed = followingTake(song, *owner);
+	const Holding found = ownerOrBackedHolding(song, followed);
+	return found.found() ? std::optional{found.lane(followed)} : std::nullopt;
 }
 
 PatchCableSet* cableSetAt(::Song& song, const project::ParamAddress& owner, void* memory) {

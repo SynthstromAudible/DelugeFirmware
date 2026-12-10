@@ -31,6 +31,7 @@
 #include "model/edits/paste_param_automation.h"
 #include "model/edits/set_param_value.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
@@ -57,9 +58,8 @@ namespace {
 
 /// @brief The gold knobs' owner's effects, or nullopt.
 std::optional<deluge::model::EffectsOwner> knobOwner() {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithThreeMainThings* stack = view.knobOwnerStack(memory);
-	return stack != nullptr ? deluge::model::effects_owner_of(stack->owner) : std::nullopt;
+	const std::optional<deluge::bridge::LaneTarget> lane = view.knobOwnerLane();
+	return lane ? deluge::model::effects_owner_of(lane->owner) : std::nullopt;
 }
 
 } // namespace
@@ -742,11 +742,7 @@ void AutomationEditorLayoutModControllable::copyAutomation(ModelStackWithAutoPar
 
 	if (modelStackWithParam && modelStackWithParam->autoParam) {
 
-		bool isPatchCable = (modelStackWithParam->paramCollection
-		                     == modelStackWithParam->paramManager->getPatchCableSetAllowJibberish());
-		// Ok this is cursed, but will work fine so long as
-		// the possibly invalid memory here doesn't accidentally
-		// equal modelStack->paramCollection.
+		const bool isPatchCable = deluge::bridge::isCableCollection(modelStackWithParam->paramCollection);
 
 		modelStackWithParam->autoParam->copy(startPos, endPos, getCopiedParamAutomation(), isPatchCable,
 		                                     modelStackWithParam);

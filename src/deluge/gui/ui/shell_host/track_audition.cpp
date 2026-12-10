@@ -45,8 +45,7 @@ void point_knobs_at_track(project::TrackId track) {
 		view.setActiveModControllableTimelineCounter(output->getActiveClip());
 	}
 	else {
-		view.setActiveModControllableWithoutTimelineCounter(model::owner_of(*output),
-		                                                    output->getParamManager(currentSong));
+		view.setActiveModControllableWithoutTimelineCounter(model::owner_of(*output));
 	}
 }
 

@@ -441,35 +441,21 @@ inline constexpr const deluge::ui::scenes::menu::Node* kRoots[] = {&res_page};
 /// @brief The knobs' focus on @p counter's active mod controllable, resolved as legacy's
 ///        `View::setActiveModControllableTimelineCounter` resolves it (`views/view.cpp`), over a stack of its own.
 deluge::ui::scenes::bind::KnobFocus focus_of(Song& song, TimelineCounter* counter) {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	if (counter != nullptr) {
 		counter = counter->getTimelineCounterToRecordTo();
 	}
-	ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, &song)->addTimelineCounter(counter);
-	if (counter != nullptr) {
-		counter->getActiveModControllable(stack);
-	}
-	else {
-		stack->addOtherTwoThingsButNoNoteRow(deluge::model::LaneOwner{}, nullptr);
-	}
-	return deluge::gui::knobFocusFromStack(song, *reinterpret_cast<ModelStackWithThreeMainThings*>(memory));
+	const ActiveModOwner active = counter != nullptr ? counter->getActiveModOwner() : ActiveModOwner{};
+	return deluge::gui::knobFocusFrom(song, active.timeline, active.owner);
 }
 
-/// @brief The owner stack of the view's own knob focus, resolved in @p memory: none unless the focus is on the current
-///        song.
-/// @param memory A model-stack buffer.
-ModelStackWithThreeMainThings* view_knob_stack(void* memory) {
-	return view.knobOwnerStack(memory);
+/// @brief The owner lane of the view's own knob focus: none unless the focus is on the current song.
+std::optional<deluge::bridge::LaneTarget> view_knob_lane() {
+	return view.knobOwnerLane();
 }
 
 /// @brief The knobs' focus on a bare mod controllable, as `View::setActiveModControllableWithoutTimelineCounter`.
-deluge::ui::scenes::bind::KnobFocus focus_without(Song& song, deluge::model::LaneOwner controllable,
-                                                  ParamManager* params) {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	(void)setupModelStackWithSong(memory, &song)
-	    ->addTimelineCounter(nullptr)
-	    ->addOtherTwoThingsButNoNoteRow(controllable, params);
-	return deluge::gui::knobFocusFromStack(song, *reinterpret_cast<ModelStackWithThreeMainThings*>(memory));
+deluge::ui::scenes::bind::KnobFocus focus_without(Song& song, deluge::model::LaneOwner controllable) {
+	return deluge::gui::knobFocusFrom(song, nullptr, controllable);
 }
 
 struct KnobRig {
@@ -490,8 +476,8 @@ struct KnobRig {
 		knobs.set_focus(focus_of(*song, counter), send_midi_feedback);
 	}
 	/// Point the knobs where legacy's view would point them at a bare owner.
-	void set_target_without_timeline(deluge::model::LaneOwner controllable, ParamManager* params) {
-		knobs.set_focus(focus_without(*song, controllable, params), true);
+	void set_target_without_timeline(deluge::model::LaneOwner controllable) {
+		knobs.set_focus(focus_without(*song, controllable), true);
 	}
 
 	KnobRig() = default;
@@ -971,7 +957,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 		KnobRig rig;
 		rig.set_song(f.song);
-		rig.set_target_without_timeline(port_synth, port_params);
+		rig.set_target_without_timeline(port_synth);
 		rig.knobs.set_mod_region();
 		DirectCtx c{1000};
 		(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 5), c.ctx);
@@ -1067,9 +1053,9 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		set_value(deluge::modulation::params::LOCAL_ENV_0_RELEASE, std::numeric_limits<int32_t>::min());
 		const auto tails = [&] {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithThreeMainThings* stack =
-			    deluge::bridge::knobOwnerStackAt(*f.song, focus_of(*f.song, f.clip), memory);
-			return stack != nullptr && sound->allowNoteTails(stack->addSoundFlags());
+			const std::optional<deluge::bridge::LaneTarget> owner =
+			    deluge::bridge::knobLaneAt(*f.song, focus_of(*f.song, f.clip));
+			return owner && sound->allowNoteTails(deluge::bridge::owner_stack_of(*owner, memory)->addSoundFlags());
 		};
 		expect(tails()).to_be_true();
 
@@ -1654,11 +1640,11 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const deluge::model::LaneOwner controllable = deluge::model::owner_of(*f.instrument);
 		ParamManager* params = &f.clip->paramManager;
 
-		view.setActiveModControllableWithoutTimelineCounter(controllable, params);
+		view.setActiveModControllableWithoutTimelineCounter(controllable);
 
 		KnobRig rig;
 		rig.set_song(f.song);
-		rig.set_target_without_timeline(controllable, params);
+		rig.set_target_without_timeline(controllable);
 
 		expect(view.knobsClipId().has_value()).to_be_false(); // a bare controllable has no timeline counter
 		expect(rig.knobs.focus().owner).to_equal(view.knobFocus().owner);
@@ -2002,10 +1988,9 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.set_song(f.song);
 		rig.knobs.use_focus(view.knobFocus(), [] { view.knobFocusChanged(); });
 		rig.set_target_with_timeline(f.clip, false);
-		alignas(ModelStackWithAutoParam) char owner_memory[MODEL_STACK_MAX_SIZE];
-		const ModelStackWithThreeMainThings* owner = view_knob_stack(owner_memory);
-		expect(owner).not_().to_be_null("the focus's owner stack");
-		if (owner != nullptr) {
+		const std::optional<deluge::bridge::LaneTarget> owner = view_knob_lane();
+		expect(owner.has_value()).to_be_true();
+		if (owner) {
 			Sound* const sound = static_cast<SoundInstrument*>(f.instrument);
 			expect(std::get<Sound*>(owner->owner)).to_equal(sound);
 		}
@@ -2038,8 +2023,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(view.knobsOnClipContext()).to_be_false();
 
 		// 2. No counter, a controllable.
-		view.setActiveModControllableWithoutTimelineCounter(sound, &f.clip->paramManager);
-		rig.set_target_without_timeline(sound, &f.clip->paramManager);
+		view.setActiveModControllableWithoutTimelineCounter(sound);
+		rig.set_target_without_timeline(sound);
 		expect(deluge::ui::scenes::services::is_clip_context(rig.knobs.focus())).to_equal(view.knobsOnClipContext());
 		expect(view.knobsOnClipContext()).to_be_false();
 
@@ -2051,17 +2036,16 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 		// 4. A clip counter and NO controllable: legacy's stack dropped into that shape, and its focus is none. View
 		//    answers from what its writers saw, and no writer leaves this shape, so only the port side is asked.
-		alignas(ModelStackWithAutoParam) char knob_memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithThreeMainThings* knobs = view_knob_stack(knob_memory);
-		expect(knobs).not_().to_be_null("the focus's owner stack");
-		if (knobs != nullptr) {
-			knobs->owner = deluge::model::LaneOwner{};
-			const deluge::ui::scenes::bind::KnobFocus no_controllable = deluge::gui::knobFocusFromStack(*f.song, *knobs);
+		const std::optional<deluge::bridge::LaneTarget> knobs = view_knob_lane();
+		expect(knobs.has_value()).to_be_true();
+		if (knobs) {
+			const deluge::ui::scenes::bind::KnobFocus no_controllable =
+			    deluge::gui::knobFocusFrom(*f.song, knobs->timeline, deluge::model::LaneOwner{});
 			expect(deluge::ui::scenes::services::is_clip_context(no_controllable)).to_be_false();
 		}
 
 		// 5. The SONG as the counter, with a controllable: set, but not a clip. `affectEntire` is
-		//    what makes `Song::getActiveModControllable` resolve one at all (`song/song.cpp`);
+		//    what makes `Song::getActiveModOwner` name one at all (`song/song.cpp`);
 		//    without it the song resolves nothing and this shape would collapse into shape 1.
 		f.song->persistentView.affectEntire = true;
 		view.setActiveModControllableTimelineCounter(f.song, false);
@@ -2286,7 +2270,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			expect(record->mod_knob_mode).to_equal(5);
 		}
 
-		rig.set_target_without_timeline(&f.song->live.master_channel, &f.song->paramManager);
+		rig.set_target_without_timeline(&f.song->live.master_channel);
 		rig.knobs.mod_button_action(3, true);
 		rig.knobs.mod_button_action(3, false);
 		expect(f.song->project.mod_knob_mode).to_equal(uint8_t{3});
@@ -2324,7 +2308,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(upper_target).to_equal(std::optional{deluge::instruments::classic::param::kHpfFrequency});
 		expect(lower_target).to_equal(std::optional{deluge::instruments::classic::param::kHpfResonance});
 
-		rig.set_target_without_timeline(&f.song->live.master_channel, &f.song->paramManager);
+		rig.set_target_without_timeline(&f.song->live.master_channel);
 		const uint8_t before = f.song->project.master_effects.filter_type;
 		rig.knobs.mod_button_action(1, true);
 		rig.knobs.mod_button_action(1, false);
@@ -2394,7 +2378,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// (`project.mod_knob_mode`).
 		spec::SongFixture pf = spec::make_synth_song();
 		currentSong = pf.song;
-		pf.song->persistentView.affectEntire = true; // so the SONG resolves a mod controllable (`Song::getActiveModControllable` in `song/song.cpp`)
+		pf.song->persistentView.affectEntire = true; // so the SONG resolves a mod controllable (`Song::getActiveModOwner` in `song/song.cpp`)
 
 		KnobRig rig;
 		rig.set_song(pf.song);

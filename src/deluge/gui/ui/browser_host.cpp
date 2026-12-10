@@ -45,7 +45,7 @@
 #include "model/output.h"
 #include "model/packed_owner.h"
 #include "model/project_bridge/chain_bridge.h"
-#include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/sample/last_file_path_loaded.h"
 #include "model/song/song.h"
@@ -544,24 +544,16 @@ std::optional<deluge::project::OwnerKey> menuOwnerKey(const deluge::ui::scenes::
 	TimelineCounter* timeline = std::holds_alternative<deluge::model::MasterChannel*>(target.mod)
 	                                ? static_cast<TimelineCounter*>(currentSong)
 	                                : clip;
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	const ModelStackWithThreeMainThings* stack = nullptr;
+	NoteRow* row = nullptr;
 	if (target.sound != nullptr && target.sound->isDrum() && clip != nullptr && clip->type == ClipType::INSTRUMENT
 	    && timeline == clip) {
-		auto* instrumentClip = static_cast<InstrumentClip*>(clip);
-		NoteRow* row = instrumentClip->getNoteRowForDrum(static_cast<SoundDrum*>(target.sound));
-		ModelStackWithNoteRow* withRow =
-		    row != nullptr ? deluge::bridge::row_stack_of(memory, *currentSong, *instrumentClip, *row) : nullptr;
-		if (withRow == nullptr) {
+		row = static_cast<InstrumentClip*>(clip)->getNoteRowForDrum(static_cast<SoundDrum*>(target.sound));
+		if (row == nullptr) {
 			return std::nullopt; // a drum with no row in the clip: the menu edits no params of it there
 		}
-		stack = withRow->addOtherTwoThings(target.mod, target.params);
 	}
-	else {
-		stack =
-		    setupModelStackWithThreeMainThingsButNoNoteRow(memory, currentSong, target.mod, timeline, target.params);
-	}
-	const std::optional<deluge::project::ParamAddress> owner = deluge::edits::ownerAddressFor(*stack);
+	const std::optional<deluge::project::ParamAddress> owner = deluge::edits::ownerAddressFor(
+	    deluge::bridge::LaneTarget{.song = currentSong, .timeline = timeline, .note_row = row, .owner = target.mod});
 	return owner ? std::optional{deluge::project::OwnerKey::of(*owner)} : std::nullopt;
 }
 } // namespace

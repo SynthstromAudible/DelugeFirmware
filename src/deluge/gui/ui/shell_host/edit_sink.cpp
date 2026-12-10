@@ -612,9 +612,8 @@ bool HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, 
 	if (output == nullptr) {
 		return false;
 	}
-	// A clip the song does not hold has no CC to choose: legacy's push needs the clip's stack.
-	alignas(ModelStackWithAutoParam) char owner_memory[MODEL_STACK_MAX_SIZE];
-	if (bridge::knobOwnerStackAt(*currentSong, focus, owner_memory) == nullptr) {
+	// A clip the song does not hold has no CC to choose: legacy's push needs the clip's lanes.
+	if (!bridge::knobLaneAt(*currentSong, focus)) {
 		return false;
 	}
 	const size_t at =

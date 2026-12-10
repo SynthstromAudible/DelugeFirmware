@@ -108,10 +108,8 @@ struct Recording final : KnobPresentation {
 
 /// @brief The knobs' focus on @p clip's sound, as legacy's view resolves it.
 bind::KnobFocus focus_of(Song& song, InstrumentClip* clip) {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, &song)->addTimelineCounter(clip);
-	clip->getActiveModControllable(stack);
-	return deluge::gui::knobFocusFromStack(song, *reinterpret_cast<ModelStackWithThreeMainThings*>(memory));
+	const ActiveModOwner active = clip->getActiveModOwner();
+	return deluge::gui::knobFocusFrom(song, active.timeline, active.owner);
 }
 
 /// @brief A synth song with the knobs on its clip, a recording presentation and a cleared notice queue.

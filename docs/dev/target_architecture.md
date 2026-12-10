@@ -257,8 +257,9 @@ protocol knowledge, and no undo bookkeeping (moves to `deluge-commands`).
 `ModelStack` is retired: model code and Edits name their targets by address
 (`OwnerId`/`ParamAddress`/durable ids) and resolve them at execute, and the
 engine plays snapshots. Until each path is re-keyed, one bridge per kind of
-target turns an address into a stack below the Edit (the param path's is
-`bridge::paramStackAt`); no new code builds a stack outside such a bridge.
+target turns an address into a stack below the Edit (the param path no longer
+does: `bridge::lane_at` gives a `LaneTarget`, no stack); no new code builds a
+stack outside such a bridge.
 
 **deluge-commands** — the model-mutation gate (§4.4): command types, command
 execution (validate → mutate → record `Consequence`), and the ActionLogger

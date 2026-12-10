@@ -174,6 +174,15 @@ ModelStackWithThreeMainThings* deluge::gui::modelStackFor(const SoundTarget&, vo
 	return modelStack;
 }
 
+// The osc-volume lane the slicer resets: no lane here has an address, so there is none to reset.
+std::optional<deluge::bridge::LaneTarget> deluge::gui::patchedLaneFor(const SoundTarget& /*target*/,
+                                                                      int32_t /*paramId*/) {
+	return std::nullopt;
+}
+deluge::project::DocAutoParam* deluge::bridge::doc_of(const LaneTarget& /*lane*/) {
+	return nullptr;
+}
+
 AudioFileHolder* deluge::gui::audioFileHolderFor(const SoundTarget&) {
 	return &g_range.get()->sampleHolder;
 }

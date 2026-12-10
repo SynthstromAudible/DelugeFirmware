@@ -189,16 +189,14 @@ bool stutterAt(::Song& song, const project::ParamAddress& owner, bool begin);
 /// @return Whether the owner resolved.
 bool grabRegionAt(::Song& song, const project::ParamAddress& owner, uint32_t pos);
 
-/// @brief The engine stack of the owner the gold knobs of @p focus move: the song's, a synth's or a kit row's (with its
+/// @brief The owner lane the gold knobs of @p focus move (no param): the song's, a synth's or a kit row's (with its
 /// note row), a kit's or an audio track's, a MIDI track's; in the clip the focus names, following the take the
 /// arrangement records it into without making one; with no clip, an arranger row's backed-up params (a MIDI track's
-/// own param manager). Nothing is made.
-/// @param song   The song the focus is in.
-/// @param focus  What the knobs point at.
-/// @param memory MODEL_STACK_MAX_SIZE bytes, aligned as ModelStackWithAutoParam, which the stack lives in.
-/// @return The stack, or null for no focus (a CV track's included) or an owner @p song does not hold.
-[[nodiscard]] ::ModelStackWithThreeMainThings* knobOwnerStackAt(::Song& song, const ui::controls::KnobFocus& focus,
-                                                                void* memory);
+/// own param manager). Nothing is made, and no stack is built.
+/// @param song  The song the focus is in.
+/// @param focus What the knobs point at.
+/// @return The owner lane, or none for no focus (a CV track's included) or an owner @p song does not hold.
+[[nodiscard]] std::optional<LaneTarget> knobLaneAt(::Song& song, const ui::controls::KnobFocus& focus);
 
 /// @brief The patch cables of the sound @p owner names (a synth or a sound drum, with its clip; the id is not read).
 /// @param song   The song holding the sound.

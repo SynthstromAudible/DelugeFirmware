@@ -189,7 +189,7 @@ public:
 	[[nodiscard]] int32_t getLastProcessedPos() const override;
 	bool possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* modelStack) override;
 	TimelineCounter* getTimelineCounterToRecordTo() override;
-	void getActiveModControllable(ModelStackWithTimelineCounter* modelStack) override;
+	[[nodiscard]] ActiveModOwner getActiveModOwner() override;
 	void expectEvent() override;
 
 	/// @brief Notify observers that this clip's content changed.

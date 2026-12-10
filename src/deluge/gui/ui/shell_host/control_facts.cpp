@@ -116,8 +116,9 @@ bool HostControlFacts::allows_note_tails(deluge::project::SlotAddress slot,
 	}
 	const deluge::ui::scenes::bind::KnobFocus focus{
 	    .owner = deluge::ui::scenes::bind::SoundFocus{.slot = slot, .clip = clip}};
-	ModelStackWithThreeMainThings* owner = deluge::bridge::knobOwnerStackAt(*currentSong, focus, memory);
-	return owner == nullptr || sound->allowNoteTails(owner->addSoundFlags());
+	// The sound's flags are read off its engine stack (sound setup, a2c3c).
+	const std::optional<deluge::bridge::LaneTarget> owner = deluge::bridge::knobLaneAt(*currentSong, focus);
+	return !owner || sound->allowNoteTails(deluge::bridge::owner_stack_of(*owner, memory)->addSoundFlags());
 }
 
 std::optional<deluge::project::ParamAddress>

@@ -87,7 +87,7 @@ public:
 	int32_t convertPatchCableKnobPosToIndicatorLevel(int32_t knobPos);
 	void setActiveModControllableTimelineCounter(TimelineCounter* playPositionCounter,
 	                                             bool shouldSendMidiFeedback = true);
-	void setActiveModControllableWithoutTimelineCounter(deluge::model::LaneOwner owner, ParamManager* paramManager);
+	void setActiveModControllableWithoutTimelineCounter(deluge::model::LaneOwner owner);
 	/// @brief [interaction] Leave the mod encoders on nothing until a UI gives them something again.
 	///
 	/// For when what the knobs are on is about to go -- a song swapped out or deleted, a clip freed -- since the knobs
@@ -141,7 +141,7 @@ public:
 	/// @brief [interaction] The engine stack of the owner the knobs move, resolved from the focus.
 	/// @param memory MODEL_STACK_MAX_SIZE bytes, aligned as ModelStackWithAutoParam, which the stack lives in.
 	/// @return The stack, or null while the knobs point at nothing (`knobsOnCurrentSong`, or no owner).
-	[[nodiscard]] ModelStackWithThreeMainThings* knobOwnerStack(void* memory) const;
+	[[nodiscard]] std::optional<deluge::bridge::LaneTarget> knobOwnerLane() const;
 	/// @brief [interaction] The clip (its take while the arrangement records it) or song the knobs are on, or null.
 	[[nodiscard]] TimelineCounter* knobTimelineCounter() const;
 	/// @brief [interaction] Take the knobs' owner, which the render compares automation against, from the focus now.
@@ -320,9 +320,9 @@ public:
 #endif
 
 private:
-	/// @brief Set the focus's owner from @p stack, a view's stack for its target, keeping its region, compressor view
-	///        and VU meter.
-	void setKnobFocusFrom(const ModelStackWithThreeMainThings* stack);
+	/// @brief Set the focus's owner from @p owner, its lanes in @p timeline (a view's target), keeping its region,
+	///        compressor view and VU meter.
+	void setKnobFocusFrom(TimelineCounter* timeline, deluge::model::LaneOwner owner);
 	/// @brief MIDI follow's feedback for param @p paramId of @p collection (null: no param) at @p knobPos.
 	void sendMidiFollowFeedbackFor(ParamCollection* collection, int32_t paramId, int32_t knobPos, bool isAutomation);
 	deluge::ui::controls::KnobFocus knobFocus_{};

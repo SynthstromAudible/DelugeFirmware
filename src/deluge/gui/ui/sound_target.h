@@ -18,6 +18,7 @@
 #pragma once
 
 #include "model/lane_owner.h"
+#include "model/project_bridge/lane_target.h"
 #include "processing/ranges_retype.h"
 
 #include <cstdint>
@@ -62,6 +63,11 @@ void setOscTypeFor(SoundTarget& target, deluge::synth::OscType type);
 /// @brief The model stack @p target edits: the song's off a clip minder, the kit's own with affect-entire on, else the
 ///        current clip's with the kit's selected row.
 ModelStackWithThreeMainThings* modelStackFor(const SoundTarget& target, void* memory);
+
+/// @brief The lane of @p target's sound's patched param @p paramId (its runtime index), in the owner modelStackFor()
+///        names on a clip view (the clip, and the selected drum's row in a kit's clip without affect-entire): found by
+///        its address, with no stack. None off a clip view, or where the owner has no address.
+std::optional<deluge::bridge::LaneTarget> patchedLaneFor(const SoundTarget& target, int32_t paramId);
 
 /// @brief The holder a claim loads into: the audio clip's, or @p target's range's.
 AudioFileHolder* audioFileHolderFor(const SoundTarget& target);

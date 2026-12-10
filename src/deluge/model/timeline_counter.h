@@ -17,12 +17,22 @@
 
 #pragma once
 
+#include "model/lane_owner.h"
 #include "modulation/params/param_manager.h"
 #include <cstdint>
 
 class Song;
 class Sound;
 class ModelStackWithTimelineCounter;
+
+class TimelineCounter;
+
+/// @brief What the gold knobs move when a view points them at a timeline counter: the owner, and the counter its
+///        lanes are in (none, with no owner, where the knobs move nothing there).
+struct ActiveModOwner {
+	TimelineCounter* timeline{nullptr};
+	deluge::model::LaneOwner owner{};
+};
 
 class TimelineCounter {
 public:
@@ -42,7 +52,8 @@ public:
 		return false;
 	} // Returns whether any change.
 
-	virtual void getActiveModControllable(ModelStackWithTimelineCounter* modelStack) = 0;
+	/// @brief What the gold knobs move when a view points them here.
+	[[nodiscard]] virtual ActiveModOwner getActiveModOwner() = 0;
 	virtual void expectEvent() = 0;
 	virtual TimelineCounter* getTimelineCounterToRecordTo() = 0;
 	virtual void instrumentBeenEdited() {}

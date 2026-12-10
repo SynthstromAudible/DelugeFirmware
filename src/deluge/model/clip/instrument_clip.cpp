@@ -4693,33 +4693,18 @@ void InstrumentClip::abortRecording() {
 
 // ----- PlayPositionCounter implementation -------
 
-void InstrumentClip::getActiveModControllable(ModelStackWithTimelineCounter* modelStack) {
+ActiveModOwner InstrumentClip::getActiveModOwner() {
 	if (output->type == OutputType::KIT && !affectEntire && getRootUI() != &sessionView
 	    && getRootUI() != &arrangerView) {
-		Kit* kit = (Kit*)output;
-
-		if (!kit->selected_drum() || kit->selected_drum()->type != DrumType::SOUND) {
-returnNull:
-			modelStack->setTimelineCounter(nullptr);
-			modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::LaneOwner{}, nullptr);
+		// A kit without affect-entire: its selected sound row's, where the drum has a note row in this clip (it may
+		// have been deleted); else nothing.
+		Drum* selected = static_cast<Kit*>(output)->selected_drum();
+		if (selected == nullptr || selected->type != DrumType::SOUND || getNoteRowForDrum(selected) == nullptr) {
+			return {};
 		}
-		else {
-			int32_t noteRowIndex;
-			NoteRow* noteRow = getNoteRowForDrum(kit->selected_drum(), &noteRowIndex);
-
-			// Ensure that the selected drum in fact has a NoteRow in this Clip. It may have been deleted.
-			if (!noteRow) {
-				goto returnNull;
-			}
-
-			modelStack->addNoteRow(noteRowIndex, noteRow)
-			    ->addOtherTwoThings((SoundDrum*)kit->selected_drum(), &noteRow->paramManager);
-		}
+		return {.timeline = this, .owner = deluge::model::owner_of(*selected)};
 	}
-
-	else {
-		Clip::getActiveModControllable(modelStack);
-	}
+	return Clip::getActiveModOwner();
 }
 
 void InstrumentClip::expectEvent() {

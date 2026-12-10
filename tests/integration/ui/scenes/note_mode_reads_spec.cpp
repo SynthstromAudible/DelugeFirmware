@@ -109,13 +109,12 @@ namespace {
 
 using Root = MenuContext::Root;
 
-/// @brief Whether the view's knobs move @p controllable: its focus's owner stack, resolved only while the focus is
+/// @brief Whether the view's knobs move @p controllable: its focus's owner lane, resolved only while the focus is
 ///        on the current song.
 /// @param controllable The owner to look for.
 bool knobs_move(const deluge::model::LaneOwner& controllable) {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	const ModelStackWithThreeMainThings* owner = view.knobOwnerStack(memory);
-	return owner != nullptr && owner->owner == controllable;
+	const std::optional<deluge::bridge::LaneTarget> owner = view.knobOwnerLane();
+	return owner && owner->owner == controllable;
 }
 
 /// @brief Hold one legacy button for an example's lifetime, by writing only what `isButtonPressed`

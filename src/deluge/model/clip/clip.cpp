@@ -683,8 +683,8 @@ TimelineCounter* Clip::getTimelineCounterToRecordTo() {
 	return getClipToRecordTo();
 }
 
-void Clip::getActiveModControllable(ModelStackWithTimelineCounter* modelStack) {
-	modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::owner_of(*output), &paramManager);
+ActiveModOwner Clip::getActiveModOwner() {
+	return {.timeline = this, .owner = deluge::model::owner_of(*output)};
 }
 
 void Clip::expectEvent() {

@@ -6114,15 +6114,9 @@ int32_t Song::getPosAtWhichPlaybackWillCut(ModelStackWithTimelineCounter const* 
 	return 2147483647;
 }
 
-void Song::getActiveModControllable(ModelStackWithTimelineCounter* modelStack) {
-	if (persistentView.affectEntire) {
-		modelStack->setTimelineCounter(this);
-		modelStack->addOtherTwoThingsButNoNoteRow(&live.master_channel, &paramManager);
-	}
-	else {
-		modelStack->setTimelineCounter(nullptr);
-		modelStack->addOtherTwoThingsButNoNoteRow(deluge::model::LaneOwner{}, nullptr);
-	}
+ActiveModOwner Song::getActiveModOwner() {
+	return persistentView.affectEntire ? ActiveModOwner{.timeline = this, .owner = &live.master_channel}
+	                                   : ActiveModOwner{};
 }
 
 void Song::expectEvent() {
