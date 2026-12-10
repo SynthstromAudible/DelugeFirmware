@@ -39,13 +39,14 @@
 #include "ui/widgets/grid/effects.h"
 
 #include <algorithm>
+#include <concepts>
 #include <cstdint>
 #include <utility>
 
 namespace deluge::gui::ui {
 
 /// @brief What a root view answers about itself when legacy code asks it, which its scene cannot: the legacy view's
-///        own answers.
+///        own answers. Where an answer depends on what the view shows, its hooks type answers instead (`NoRootHooks`).
 struct RootViewTraits {
 	/// What `getUIType()` answers, which legacy code compares.
 	UIType type;
@@ -67,21 +68,43 @@ struct RootViewTraits {
 	/// The view's own graphics routine (the legacy view's `graphicsRoutine`), while it is the current UI; null for
 	/// none.
 	void (*graphics_routine)() = nullptr;
-	/// What the gold knobs edit now, where it depends on what the view shows (the automation view: the song's in the
-	/// arrangement, the clip's otherwise); null for `knobs`.
-	UIModControllableContext (*knobs_now)() = nullptr;
-	/// Whether the view is a clip screen now, where it depends on what the view shows; null for `clip_minder`.
-	bool (*clip_minder_now)() = nullptr;
-	/// The view's own claim on a gold knob's turn, ahead of `root_knobs`' (`UI::modEncoderAction`), whether or not it
-	/// is the current UI (a menu over it hands it the turn); true takes the turn. Null for none.
-	bool (*mod_encoder_claimed)(int32_t which, int32_t offset) = nullptr;
-	/// What the view writes to the model as it opens, before its scene opens (`opened`, `openedInBackground`): the
-	/// automation view clears a selection its clip's type change left invalid. Null for none.
-	void (*opening)() = nullptr;
 };
 
 /// @brief The legacy members a root view keeps for the code that still names them: none.
 struct NoLegacyMembers {};
+
+/// @brief A root view's per-call hooks: none.
+///
+/// The hook set every root shares. A hooks type declares any of these as static member functions, and the root view
+/// calls each one it declares where `RootViewTraits` holds a constant or nothing:
+/// * `static UIModControllableContext knobs_now()` -- what the gold knobs edit now, where it depends on what the view
+///   shows (the automation view: the song's in the arrangement, the clip's otherwise); else `RootViewTraits::knobs`.
+/// * `static bool clip_minder_now()` -- whether the view is a clip screen now; else `RootViewTraits::clip_minder`.
+/// * `static bool mod_encoder_claimed(int32_t which, int32_t offset)` -- the view's own claim on a gold knob's turn,
+///   ahead of `root_knobs`' (`UI::modEncoderAction`), whether or not it is the current UI (a menu over it hands it the
+///   turn); true takes the turn. Else none.
+/// * `static void opening()` -- what the view writes to the model as it opens, before its scene opens (`opened`,
+///   `openedInBackground`). Else nothing.
+/// The root view finds each by its concept below; a hooks type asserts the concept of every hook it declares, so a
+/// misspelt name or a wrong signature fails to compile rather than going unused.
+struct NoRootHooks {};
+
+template <typename H>
+concept HasKnobsNow = requires {
+	{ H::knobs_now() } -> std::same_as<UIModControllableContext>;
+};
+template <typename H>
+concept HasClipMinderNow = requires {
+	{ H::clip_minder_now() } -> std::same_as<bool>;
+};
+template <typename H>
+concept HasModEncoderClaimed = requires(int32_t which, int32_t offset) {
+	{ H::mod_encoder_claimed(which, offset) } -> std::same_as<bool>;
+};
+template <typename H>
+concept HasOpening = requires {
+	{ H::opening() } -> std::same_as<void>;
+};
 
 /// @brief A legacy root view whose body is a scene.
 ///
@@ -97,7 +120,8 @@ struct NoLegacyMembers {};
 /// @tparam LegacyMembers The members legacy code calls on the view by name, mixed in. While another root draws the
 ///         view's sidebar or runs its graphics routine by name (the automation view's arranger context), the view hands
 ///         both to the mixin's `render_sidebar_unhosted` and `graphics_routine_unhosted`, when it declares them.
-template <typename SceneT, typename LegacyMembers = NoLegacyMembers>
+/// @tparam Hooks The view's per-call hooks (`NoRootHooks`' set).
+template <typename SceneT, typename LegacyMembers = NoLegacyMembers, typename Hooks = NoRootHooks>
 class ShellRootView final : public RootUI, public LegacyMembers {
 public:
 	/// @brief What the root view does to the shared legacy `View` as its focus comes back (the knobs onto its clip),
@@ -118,8 +142,8 @@ public:
 
 	bool opened() override {
 		ShellRuntime& rt = runtime_();
-		if (traits_.opening != nullptr) {
-			traits_.opening();
+		if constexpr (HasOpening<Hooks>) {
+			Hooks::opening();
 		}
 		::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
 		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt,
@@ -140,8 +164,8 @@ public:
 	///        opens on the current clip at the shell's root, under what the shell already shows, with no focus.
 	void openedInBackground() {
 		ShellRuntime& rt = runtime_();
-		if (traits_.opening != nullptr) {
-			traits_.opening();
+		if constexpr (HasOpening<Hooks>) {
+			Hooks::opening();
 		}
 		::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
 		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt,
@@ -372,9 +396,11 @@ public:
 	}
 
 	void modEncoderAction(int32_t whichModEncoder, int32_t offset) override {
-		if (traits_.mod_encoder_claimed != nullptr && traits_.mod_encoder_claimed(whichModEncoder, offset)) {
-			ShellRuntime::armTickSoon();
-			return;
+		if constexpr (HasModEncoderClaimed<Hooks>) {
+			if (Hooks::mod_encoder_claimed(whichModEncoder, offset)) {
+				ShellRuntime::armTickSoon();
+				return;
+			}
 		}
 		RootUI::modEncoderAction(whichModEncoder, offset);
 		if (traits_.mod_encoder_turned != nullptr && current()) {
@@ -390,7 +416,10 @@ public:
 	}
 
 	ClipMinder* toClipMinder() override {
-		const bool clip_minder = traits_.clip_minder_now != nullptr ? traits_.clip_minder_now() : traits_.clip_minder;
+		bool clip_minder = traits_.clip_minder;
+		if constexpr (HasClipMinderNow<Hooks>) {
+			clip_minder = Hooks::clip_minder_now();
+		}
 		return clip_minder ? &minder_ : nullptr;
 	}
 	[[nodiscard]] bool supportsTriplets() const override { return traits_.triplets; }
@@ -423,7 +452,12 @@ public:
 		}
 	}
 	UIModControllableContext getUIModControllableContext() override {
-		return traits_.knobs_now != nullptr ? traits_.knobs_now() : traits_.knobs;
+		if constexpr (HasKnobsNow<Hooks>) {
+			return Hooks::knobs_now();
+		}
+		else {
+			return traits_.knobs;
+		}
 	}
 
 	/// @brief Redraw requests: the scene takes the model's changes itself (`Shell::apply_dirty`), so each only

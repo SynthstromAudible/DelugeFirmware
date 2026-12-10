@@ -394,6 +394,9 @@ exclude = [
     "src/deluge/gui/views/keyboard_root.cpp",
     "src/deluge/gui/views/arranger_root.cpp",
     "src/deluge/gui/views/arranger_view.h",
+    # The automation scene's root view: the header declares its entry (the port's `bind::AutomationEntry`, whose
+    # nested `From` cannot be forward-declared) and the view's type over `AutomationScene`; the source hosts the
+    # scene and reads its param facts (`bind::is_cable`), as the other roots' sources do.
     "src/deluge/gui/views/automation_root.h",
     "src/deluge/gui/views/automation_root.cpp",
     "src/deluge/gui/views/performance_root.cpp",

@@ -24,6 +24,7 @@
 
 #include "base/notify/dirty_set.h"
 #include "gui/ui/shell_automation_glue.h"
+#include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
@@ -268,21 +269,34 @@ deluge::project::OwnerPlugin owner_plugin_of(const deluge::project::ParamAddress
 
 } // namespace
 
-deluge::gui::ui::ShellRootView<AutomationScene>& automation_root_for_test() {
-	static deluge::gui::ui::ShellRootView<AutomationScene> root{
-	    &automation_scene, deluge::ui::scenes::automation::kAutomationSceneKind,
-	    deluge::gui::ui::RootViewTraits{.type = UIType::AUTOMATION,
-	                                    .knobs = UIModControllableContext::CLIP,
-	                                    .clip_minder = true,
-	                                    .triplets = true,
-	                                    .context_type = &automation_context_type,
-	                                    .mod_encoder_pushed = &automation_knob_pushed,
-	                                    .graphics_routine = &automation_graphics_routine,
-	                                    .knobs_now = &automation_knobs,
-	                                    .clip_minder_now = &automation_clip_minder,
-	                                    .mod_encoder_claimed = &automation_knob_claimed,
-	                                    .opening = &automation_opening},
-	    &automation_focus_regained};
+static_assert(deluge::gui::ui::HasKnobsNow<AutomationRootHooks>
+              && deluge::gui::ui::HasClipMinderNow<AutomationRootHooks>
+              && deluge::gui::ui::HasModEncoderClaimed<AutomationRootHooks>
+              && deluge::gui::ui::HasOpening<AutomationRootHooks>);
+
+UIModControllableContext AutomationRootHooks::knobs_now() {
+	return automation_knobs();
+}
+bool AutomationRootHooks::clip_minder_now() {
+	return automation_clip_minder();
+}
+bool AutomationRootHooks::mod_encoder_claimed(int32_t which, int32_t offset) {
+	return automation_knob_claimed(which, offset);
+}
+void AutomationRootHooks::opening() {
+	automation_opening();
+}
+
+AutomationRootView& automation_scene_root() {
+	static AutomationRootView root{&automation_scene, deluge::ui::scenes::automation::kAutomationSceneKind,
+	                               deluge::gui::ui::RootViewTraits{.type = UIType::AUTOMATION,
+	                                                               .knobs = UIModControllableContext::CLIP,
+	                                                               .clip_minder = true,
+	                                                               .triplets = true,
+	                                                               .context_type = &automation_context_type,
+	                                                               .mod_encoder_pushed = &automation_knob_pushed,
+	                                                               .graphics_routine = &automation_graphics_routine},
+	                               &automation_focus_regained};
 	return root;
 }
 
@@ -322,6 +336,7 @@ bool automation_on_arranger_view() {
 }
 
 void automation_context_from(From from) {
+	// Legacy's view reads its own flag while it hosts the automation view; the scene reads its resume context.
 	automationView.onArrangerView = from == From::ARRANGEMENT;
 	scene().resume_from(from);
 }
@@ -443,7 +458,7 @@ void automation_enter_menu_view(const deluge::project::PluginParam& param, bool 
 	automation_select_param(param, clip_minder);
 	scene().set_menu_view(true);
 	swapOutRootUILowLevel(g_host);
-	automation_root_for_test().openedInBackground();
+	automation_scene_root().openedInBackground();
 }
 
 void automation_leave_menu_view() {
@@ -456,6 +471,7 @@ void automation_leave_menu_view() {
 	}
 	else {
 		scene().set_menu_view(false);
+		scene().reset_shortcut_blinking();
 		previous = g_menu_view_previous;
 		g_menu_view_previous = nullptr;
 	}
@@ -482,6 +498,9 @@ void automation_menu_view_to_keyboard(::Clip& clip) {
 		automationView.resetInterpolationShortcutBlinking();
 		automationView.resetPadSelectionShortcutBlinking();
 	}
+	else {
+		scene().reset_shortcut_blinking();
+	}
 	instrumentClipView.resetSelectedNoteRowBlinking();
 	swapOutRootUILowLevel(&keyboardScreen);
 	keyboardOpenedInBackground();
@@ -497,6 +516,13 @@ bool automation_range_selected() {
 	return editor != nullptr && std::holds_alternative<deluge::ui::scenes::automation::Range>(editor->selection);
 }
 
+bool automation_editor_pad_held() {
+	if (!hosted()) {
+		return isUIModeActive(UI_MODE_NOTES_PRESSED);
+	}
+	return scene().mode() == Mode::Param && deluge::gui::ui::shared_note_edit_session().count() != 0;
+}
+
 void automation_opened_in_background() {
 	if (!hosted()) {
 		swapOutRootUILowLevel(&automationView);
@@ -504,7 +530,7 @@ void automation_opened_in_background() {
 		return;
 	}
 	swapOutRootUILowLevel(g_host);
-	automation_root_for_test().openedInBackground();
+	automation_scene_root().openedInBackground();
 }
 
 ActionResult automation_audition_released(uint8_t y) {

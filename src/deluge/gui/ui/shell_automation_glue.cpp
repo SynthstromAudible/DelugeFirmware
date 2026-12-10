@@ -274,7 +274,7 @@ void forwardAutomationGoldPush(uint8_t whichModEncoder, bool on) {
 }
 
 bool forwardAutomationSelectTurn(int8_t offset) {
-	if (!automation_is(getRootUI()) || !isUIModeActive(UI_MODE_NOTES_PRESSED) || !menuShowsAutomationViewParam()
+	if (!automation_is(getRootUI()) || !automation_editor_pad_held() || !menuShowsAutomationViewParam()
 	    || automation_range_selected()) {
 		return false;
 	}

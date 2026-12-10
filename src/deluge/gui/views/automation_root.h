@@ -29,6 +29,8 @@
 #include "project/param_address.h"
 #include "ui/scenes/bind/ports/root_views.h"
 
+#include <cstdint>
+
 namespace deluge::ui::scenes::automation {
 class AutomationScene;
 }
@@ -37,12 +39,29 @@ class Clip;
 class RootUI;
 class UI;
 
+/// @brief The automation root view's hooks (`deluge::gui::ui::NoRootHooks`' set): its answers that depend on what it
+///        shows, its gold-knob claim, and its model writes as it opens.
+struct AutomationRootHooks {
+	/// @brief The song's knobs in the arrangement, the clip's otherwise.
+	static UIModControllableContext knobs_now();
+	/// @brief A clip screen except in the arrangement.
+	static bool clip_minder_now();
+	/// @brief Gold knob @p which's turn by @p offset is the param editor's own, which writes its lane.
+	static bool mod_encoder_claimed(int32_t which, int32_t offset);
+	/// @brief `AutomationView::initializeView`'s model writes: a selection a type change left invalid is cleared, and a
+	///        kit's affect-entire follows the param selected.
+	static void opening();
+};
+
+/// @brief The automation scene as a legacy root view.
+using AutomationRootView = deluge::gui::ui::ShellRootView<deluge::ui::scenes::automation::AutomationScene,
+                                                          deluge::gui::ui::NoLegacyMembers, AutomationRootHooks>;
+
 /// @name Which view hosts the automation view
 /// @{
 /// @brief The automation scene as a legacy root view, with the automation view's traits. Until it replaces legacy's
 ///        `AutomationView`, only the specs host the view on it (`automation_host_on`).
-[[nodiscard]] deluge::gui::ui::ShellRootView<deluge::ui::scenes::automation::AutomationScene>&
-automation_root_for_test();
+[[nodiscard]] AutomationRootView& automation_scene_root();
 /// @brief The root view the automation view opens as: legacy's `AutomationView`, or the scene's root view once one
 ///        is set to host it.
 [[nodiscard]] RootUI& automation_root_view();
@@ -82,6 +101,9 @@ void automation_select_param(const deluge::project::PluginParam& param, bool cli
 void automation_show_overview();
 /// @brief Whether the param editor holds a range of two columns (`multiPadPressSelected`).
 [[nodiscard]] bool automation_range_selected();
+/// @brief Whether a pad is held in the param editor (legacy: `UI_MODE_NOTES_PRESSED`), which a select turn on the
+///        menu's param writes as a gold knob does.
+[[nodiscard]] bool automation_editor_pad_held();
 /// @brief The view made the root under the UI over it (`openedInBackground`): the keyboard under the menu going back
 ///        to the automation view.
 void automation_opened_in_background();
