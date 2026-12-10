@@ -30,7 +30,7 @@
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/midi_io.h"      // deluge_midi_init/_usb_port, deluge_midi_poll_usb_host_event
-#include "libdeluge/timed_output.h" // deluge_out_midi_at/_space
+#include "libdeluge/timed_output.h" // deluge_midi_write_room
 #include "mem_functions.h"
 #include "memory/general_memory_allocator.h"
 #include "storage/byte_channel.h"
@@ -840,25 +840,9 @@ checkDevice:
 
 } // namespace MIDIDeviceManager
 
-// USB-MIDI I/O goes through the <libdeluge/midi_io.h> byte-stream boundary: one
-// 4-byte event packet per message, on this device slot's port.
-void ConnectedUSBMIDIDevice::bufferMessage(uint32_t fullMessage) {
-	// The packet's bytes in little-endian word order — the same layout the
-	// deluge_midi protocol library's UsbEventPacket::word() produces.
-	uint8_t bytes[4] = {
-	    (uint8_t)fullMessage,
-	    (uint8_t)(fullMessage >> 8),
-	    (uint8_t)(fullMessage >> 16),
-	    (uint8_t)(fullMessage >> 24),
-	};
-	// Queued whole or not at all, at the stamp everything sent now goes out at
-	(void)deluge_out_midi_at(port, bytes, sizeof(bytes), midiEngine.outputStamp());
-}
-
 int ConnectedUSBMIDIDevice::sendBufferSpace() {
-	// The boundary reports transport bytes (4 per event packet); callers reason
-	// in bytes of serial MIDI (3 per packet).
-	return (int)(deluge_out_midi_space(port) / 4 * 3);
+	// Bytes of serial MIDI, 3 per packet
+	return static_cast<int>(deluge_midi_write_room(port));
 }
 
 void ConnectedUSBMIDIDevice::setup() {

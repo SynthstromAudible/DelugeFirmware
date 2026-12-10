@@ -11,6 +11,8 @@ use crate::ump::{Sysex7Status, Ump, bytes_per_status, kind, sysex7_bytes};
 ///   under a receiver's running status as phantom messages. A message other than real-time ends the open SysEx, as
 ///   its status byte does at the receiver, and the rest of that SysEx is then dropped.
 /// - A packet that doesn't conform, or isn't MIDI 1.0 content, gives nothing.
+///
+/// All-zero bytes is a valid encoder with no SysEx open, so it can live in zeroed memory.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DinEncoder {
     /// Whether a Start has gone out with no End yet.
@@ -22,6 +24,12 @@ impl DinEncoder {
     #[must_use]
     pub const fn new() -> Self {
         Self { sysex_open: false }
+    }
+
+    /// Whether a SysEx is open: a Start has gone out with no End yet.
+    #[must_use]
+    pub const fn sysex_open(&self) -> bool {
+        self.sysex_open
     }
 
     /// The DIN bytes `ump` sends: up to 8, a Complete chunk of 6 framed by `F0` and `F7`.
@@ -74,17 +82,29 @@ fn message_bytes(ump: &Ump) -> [u8; 3] {
 ///   then the last one to three with 0x5–0x7, `F0` and `F7` included. Each group keeps its own SysEx. An End or
 ///   Continue with no Start on its group is dropped; a Start while one is in progress abandons the old one unclosed.
 /// - A packet that doesn't conform, or isn't MIDI 1.0 content, gives nothing.
+///
+/// All-zero bytes is a valid encoder with no SysEx in progress, so it can live in zeroed memory.
 #[derive(Clone, Copy, Debug)]
 pub struct UsbEncoder {
-    /// The SysEx bytes not yet sent on each group, if a SysEx is in progress there.
-    sysex: [Option<UsbCarry>; 16],
+    /// Each group's SysEx in progress and the bytes it has not yet sent.
+    sysex: [UsbCarry; 16],
 }
 
-/// Up to three SysEx bytes waiting to learn whether more follow.
-#[derive(Clone, Copy, Debug, Default)]
+/// A group's SysEx in progress: up to three bytes waiting to learn whether more follow.
+#[derive(Clone, Copy, Debug)]
 struct UsbCarry {
+    /// Whether a Start has gone out with no End yet. A flag, not an `Option`, so zeroed is closed.
+    open: bool,
     bytes: [u8; 3],
     len: usize,
+}
+
+impl UsbCarry {
+    const CLOSED: Self = Self {
+        open: false,
+        bytes: [0; 3],
+        len: 0,
+    };
 }
 
 impl Default for UsbEncoder {
@@ -97,7 +117,15 @@ impl UsbEncoder {
     /// An encoder with no SysEx in progress.
     #[must_use]
     pub const fn new() -> Self {
-        Self { sysex: [None; 16] }
+        Self {
+            sysex: [UsbCarry::CLOSED; 16],
+        }
+    }
+
+    /// Whether a SysEx is in progress on `group` (masked to four bits).
+    #[must_use]
+    pub const fn sysex_open(&self, group: u8) -> bool {
+        self.sysex[(group & 0x0F) as usize].open
     }
 
     /// The event packets `ump` sends, each its four bytes in wire order: up to 4, when a chunk's bytes, `F0` and `F7`
@@ -110,13 +138,18 @@ impl UsbEncoder {
         let group = ump.group();
         let cable = group << 4;
         if let Some((status, bytes)) = sysex7_bytes(ump) {
-            let slot = &mut self.sysex[usize::from(group)];
+            let carry = &mut self.sysex[usize::from(group)];
             let opens = matches!(status, Sysex7Status::Complete | Sysex7Status::Start);
             let closes = matches!(status, Sysex7Status::Complete | Sysex7Status::End);
             if opens {
-                *slot = Some(UsbCarry::default());
+                *carry = UsbCarry {
+                    open: true,
+                    ..UsbCarry::CLOSED
+                };
             }
-            let Some(carry) = slot else { return out }; // an End or Continue with no Start
+            if !carry.open {
+                return out; // an End or Continue with no Start
+            }
             let framed = opens
                 .then_some(0xF0)
                 .into_iter()
@@ -135,7 +168,7 @@ impl UsbEncoder {
                 let mut packet = [cable | (0x4 + carry.len as u8), 0, 0, 0];
                 packet[1..=carry.len].copy_from_slice(&carry.bytes[..carry.len]);
                 out.push(packet);
-                *slot = None;
+                *carry = UsbCarry::CLOSED;
             }
             return out;
         }
@@ -269,5 +302,33 @@ mod tests {
             }
             assert_eq!(back.len(), usb_stream.len(), "USB, seed {seed}");
         }
+    }
+
+    #[test]
+    fn sysex_open_reports_a_start_until_its_end() {
+        let mut din = DinEncoder::new();
+        let mut usb = UsbEncoder::new();
+        let start = sysex7(3, Sysex7Status::Start, &[1, 2]);
+        let end = sysex7(3, Sysex7Status::End, &[3]);
+        din.push(&start);
+        usb.push(&start);
+        assert!(din.sysex_open());
+        assert!(usb.sysex_open(3));
+        assert!(!usb.sysex_open(2), "only its own group");
+        din.push(&end);
+        usb.push(&end);
+        assert!(!din.sysex_open());
+        assert!(!usb.sysex_open(3));
+    }
+
+    #[test]
+    fn zeroed_encoders_are_new_encoders() {
+        // The device keeps its encoders in zeroed memory.
+        // SAFETY: every field is an integer, a bool or an array of them; zero is false and 0.
+        let (din, usb): (DinEncoder, UsbEncoder) = unsafe { core::mem::zeroed() };
+        assert!(!din.sysex_open());
+        assert!((0..16).all(|g| !usb.sysex_open(g)));
+        let mut usb = usb;
+        assert!(usb.push(&sysex7(0, Sysex7Status::End, &[1])).is_empty());
     }
 }

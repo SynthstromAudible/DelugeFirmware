@@ -42,6 +42,7 @@ DELUGE_SCENARIO_DECLARE(clear_song_undo);
 DELUGE_SCENARIO_DECLARE(clip_lifetime);
 DELUGE_SCENARIO_DECLARE(clock_input);
 DELUGE_SCENARIO_DECLARE(midi_input);
+DELUGE_SCENARIO_DECLARE(midi_output);
 DELUGE_SCENARIO_DECLARE(container_guard);
 DELUGE_SCENARIO_DECLARE(document_save_channel);
 DELUGE_SCENARIO_DECLARE(favourites_channel);
@@ -139,6 +140,9 @@ constexpr DelugeScenario kScenarios[] = {
     {"midi_input", nullptr, &deluge_scenario_midi_input_begin, &deluge_scenario_midi_input_complete,
      &deluge_scenario_midi_input_dispatch_step, &deluge_scenario_midi_input_step_done,
      &deluge_scenario_midi_input_failures, ScenarioPacing::Realtime},
+    {"midi_output", nullptr, &deluge_scenario_midi_output_begin, &deluge_scenario_midi_output_complete,
+     &deluge_scenario_midi_output_dispatch_step, &deluge_scenario_midi_output_step_done,
+     &deluge_scenario_midi_output_failures, ScenarioPacing::Realtime},
     {"container_guard", nullptr, &deluge_scenario_container_guard_begin, &deluge_scenario_container_guard_complete,
      &deluge_scenario_container_guard_dispatch_step, &deluge_scenario_container_guard_step_done,
      &deluge_scenario_container_guard_failures},
