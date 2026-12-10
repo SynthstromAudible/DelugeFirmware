@@ -609,8 +609,7 @@ const std::vector<Gesture>& gestures() {
 	    {"status_record_arm", 68, 14, bit(K::ARRANGEMENT),
 	     [](K) { return Steps{}.hold(ButtonId::Record).pad(kMute, 0).release(ButtonId::Record).pad(kMute, 0); }},
 	    // RECORD held past its 500 ms opens the record-arming view: an audition pad waits while it is open, the
-	    // overview's shortcut still selects, and RECORD's release ends it (a frame later, as the arranger's routine
-	    // under another root reads it), the audition pad sounding its track again.
+	    // overview's shortcut still selects, and RECORD's release ends it, the audition pad sounding its track again.
 	    {"status_record_hold", 68, 14, bit(K::ARRANGEMENT),
 	     [](K) {
 		     return Steps{}
@@ -619,9 +618,36 @@ const std::vector<Gesture>& gestures() {
 		         .pad(kAudition, 0)
 		         .idle(130)
 		         .release(ButtonId::Record)
-		         .wait(30)
 		         .pad(kAudition, 0)
 		         .pad(kLpfX, kLpfY);
+	     }},
+	    // The record-arming view open over the param editor: the editor's pads wait, then write after RECORD's release.
+	    {"status_record_hold_editor", 68, 14, bit(K::ARRANGEMENT),
+	     [](K k) { return editor(k).hold(ButtonId::Record).wait(600).pad(3, 3).release(ButtonId::Record).pad(3, 3); }},
+	    // The record-arming view open: CLIP, SESSION and KEYBOARD wait for RECORD's release.
+	    {"status_record_hold_leaves", 68, 14, bit(K::ARRANGEMENT),
+	     [](K) {
+		     return Steps{}
+		         .hold(ButtonId::Record)
+		         .wait(600)
+		         .tap(ButtonId::Clip)
+		         .tap(ButtonId::Session)
+		         .tap(ButtonId::Keyboard)
+		         .release(ButtonId::Record);
+	     }},
+	    // A row auditioned before RECORD's 500 ms: they open no arming view, then or after the audition ends (they come
+	    // once), so the next audition sounds.
+	    {"status_record_hold_audition", 68, 14, bit(K::ARRANGEMENT),
+	     [](K) {
+		     return Steps{}
+		         .hold(ButtonId::Record)
+		         .wait(200)
+		         .down(kAudition, 0)
+		         .wait(500)
+		         .up(kAudition, 0)
+		         .idle(200)
+		         .pad(kAudition, 1)
+		         .release(ButtonId::Record);
 	     }},
 	    {"status_in_editor", 68, 14, bit(K::ARRANGEMENT), [](K k) { return editor(k).pad(kMute, 0); }},
 	    // A row's audition held: the main pads, the velocity shortcut and the select encoder do nothing; its own status
@@ -1308,6 +1334,40 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		rig.playing = false;
 		rig.prepare = nullptr;
 		expect(ran).to_be_greater_than(size_t{0});
+	});
+
+	// The arranger's scene runs under the automation view on both sides: each case starts it afresh, so the RECORD
+	// cases agree alone and in either order.
+	it("agrees with legacy's frames on the RECORD cases alone and in either order", _ {
+		const std::vector<LedgerCase> cases = all_cases();
+		const auto named = [&](std::string_view gesture) -> const LedgerCase* {
+			const std::string name = std::format("{} {}", gesture, context_name(K::ARRANGEMENT));
+			const auto found = std::ranges::find(cases, name, [](const LedgerCase& lc) { return lc.c.name; });
+			return found != cases.end() ? &*found : nullptr;
+		};
+		const std::vector<std::vector<std::string_view>> orders{
+		    {"status_record_hold"},
+		    {"status_record_arm", "status_record_hold", "status_record_hold_audition"},
+		    {"status_record_hold_audition", "status_record_hold", "status_record_arm", "status_record_hold_leaves"},
+		};
+		for (const auto& order : orders) {
+			am::Rig rig{K::ARRANGEMENT};
+			am::LegacySide legacy{rig, false, true};
+			am::SceneSide scene{rig, legacy.popups()};
+			for (const std::string_view name : order) {
+				const LedgerCase* const found = named(name);
+				expect(found).not_().to_be_null(std::string{name});
+				if (found == nullptr) {
+					continue;
+				}
+				const LedgerCase& lc = *found;
+				const diff::Case c{.name = run_name(lc.c.name, false), .steps = lc.c.steps, .mask = mask_of(lc)};
+				rig.kind = lc.song;
+				rig.playing = false;
+				rig.prepare = lc.prepare;
+				expect(diff::report(c, diff::run(c, legacy, scene))).to_equal(std::string{});
+			}
+		}
 	});
 
 	// The param editor's lane is the owner's selection in the model: a selection made, then cleared, under the view

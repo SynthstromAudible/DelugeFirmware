@@ -44,6 +44,8 @@ void ArrangerScene::reset() {
 	x_enc_mode_ = false;
 	blink_due_ms_.reset();
 	blink_clock_stale_ = false;
+	record_down_ = false;
+	unhosted_record_held_ = false;
 }
 
 void ArrangerScene::refresh_rows() {

@@ -23,6 +23,7 @@
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
@@ -38,6 +39,7 @@
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_manager.h"
 #include "project/param_automation.h"
+#include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -360,6 +362,21 @@ template <typename Lit>
 	return v;
 }
 
+/// @brief RECORD's press time, as the button matrix stamps it for the step @p s fed at the clock now: the arranger's
+///        500 ms under another root count from it. Both sides stamp it.
+inline void stamp_record_press(const diff::Step& s) {
+	if (s.kind == diff::Step::Kind::Button && s.button == ButtonId::Record && s.down) {
+		Buttons::timeRecordButtonPressed = AudioEngine::audioSampleTimer;
+	}
+}
+
+/// @brief The arranger's scene as each case starts on either side: no hold, no record-arming view and RECORD up.
+///        Both sides run its frame under the automation view, so nothing of one case or side reaches the next.
+inline void reset_arranger_scene() {
+	deluge::ui::scenes::arranger::arranger_scene().reset();
+	Buttons::timeRecordButtonPressed = AudioEngine::audioSampleTimer;
+}
+
 /// @brief Legacy's editor type, as `lane_digest` writes it.
 [[nodiscard]] inline char legacy_type() {
 	return automationView.automationParamType == AutomationParamType::NOTE_VELOCITY ? 'V' : 'P';
@@ -383,6 +400,7 @@ public:
 
 	void enter() override {
 		rig_.configure();
+		reset_arranger_scene();
 		live_.enter();
 		if (rig_.kind == SongKind::ARRANGEMENT) {
 			// The arranger's CLIP with no UI mode: the song's lanes in the automation view.
@@ -398,10 +416,7 @@ public:
 			return;
 		}
 		live_.feed(s, at_ms);
-		if (s.kind == diff::Step::Kind::Button && s.button == ButtonId::Record && s.down) {
-			// The press's time, as the button matrix stamps it: the arranger's 500 ms under another root count from it.
-			Buttons::timeRecordButtonPressed = AudioEngine::audioSampleTimer;
-		}
+		stamp_record_press(s);
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
@@ -603,6 +618,9 @@ public:
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
 		epoch_ms_ += ne::kGapBetweenCasesMs;
+		reset_arranger_scene();
+		// The clipboards, empty as at boot, as legacy's side empties them: a case pastes only what it copied.
+		deluge::gui::shell_host::forget_note_clipboard();
 		scene().reset();
 		const std::optional<deluge::project::ClipAddress> clip =
 		    current != nullptr ? std::optional{deluge::project::ClipAddress{.clip_id = current->id()}} : std::nullopt;
@@ -645,6 +663,7 @@ public:
 	void feed(const diff::Step& s, uint32_t case_ms) override {
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
+		stamp_record_press(s);
 		if (over_view()) {
 			feed_over_view(s, at_ms);
 			return;

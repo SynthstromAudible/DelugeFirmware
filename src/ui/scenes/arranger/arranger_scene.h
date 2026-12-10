@@ -73,7 +73,8 @@ public:
 	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
 	/// @brief The shell's global controls, told the arranger's mode after each event. Not owned; null for none.
 	void set_controls(services::GlobalControls* controls) { controls_ = controls; }
-	/// @brief Every hold ends, with nothing done on the model: no instance, track or status pad held.
+	/// @brief Every hold ends, with nothing done on the model: no instance, track or status pad held, and RECORD taken
+	///        as up, under this root and under another.
 	void reset();
 	/// @brief Which track each row shows, read again from the arrangement's row scroll. The rows are filled where
 	///        `main` fills them (the view opened or its focus back, a scroll, a track made or removed, an undo), not
