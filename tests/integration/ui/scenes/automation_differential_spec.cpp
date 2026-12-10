@@ -42,8 +42,10 @@
 #include "project/song.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/automation/velocity.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
+#include "ui/scenes/bind/ports/velocity_edits.h"
 
 #include "cppspec.hpp"
 
@@ -529,6 +531,7 @@ const std::vector<Gesture>& gestures() {
 	    {"note_velocity_set", 166, 15, kNoteEditor, [](K k) { return note_editor(k).pad(2, 6); }},
 	    {"note_add_empty", 172, 15, kNoteEditor, [](K k) { return note_editor(k).pad(7, 4); }},
 	    {"note_short_release_delete", 173, 15, kNoteEditor, [](K k) { return note_editor(k).pad(2, 3); }},
+	    // The row-length turn leaves the row one square long: the note pad is pressed on that square.
 	    {"note_held_audition_encoders", 84, 15, kNoteEditor,
 	     [](K k) {
 		     const uint8_t row = note_row(k, 0);
@@ -542,11 +545,11 @@ const std::vector<Gesture>& gestures() {
 		         .turn(EncoderRole::Vertical, 1)
 		         .release(ButtonId::YEnc)
 		         .up(kAudition, row)
-		         .down(2, 6)
+		         .down(0, 6)
 		         .hold(ButtonId::YEnc)
 		         .turn(EncoderRole::Vertical, 1)
 		         .release(ButtonId::YEnc)
-		         .up(2, 6);
+		         .up(0, 6);
 	     }},
 	    {"note_velocity_nudge", 85, 15, kNoteEditor,
 	     [](K k) { return note_editor(k).down(2, 6).turn(EncoderRole::Horizontal, 1).up(2, 6); }},
@@ -684,15 +687,11 @@ struct Awaiting {
 };
 constexpr std::array kAwaiting{
     Awaiting{"scale_toggle", kInstrument, "the instrument clip screen's scale button, shared with the clip view"},
-    Awaiting{"note_scale", kNoteEditor, "the instrument clip screen's scale button, shared with the clip view"},
+    Awaiting{"note_scale", kNoteEditor, "the note editor's SCALE, ported with the clip view's scale button (T20)"},
     Awaiting{"note_probability", kNoteEditor,
-             "the clip screen's select turn on held notes: probability or iterance by the popup that is up"},
-    Awaiting{"note_held_audition_encoders", kNoteEditor,
-             "main's screen on a velocity press: the pad's value, or the default velocity once a popup's removal "
-             "redraws it, which the rig's popups (no timer fires) do not settle"},
+             "a lane-owned select turn on held notes over the shell's probability-or-iterance turn (T17)"},
     Awaiting{"save_kit_row", bit(K::KIT),
-             "the shell's LEDs under a guest the scene opens: the kit LED goes back to "
-             "legacy's state, which the scene never set"},
+             "the kit LED under a guest the scene opens, ported with the clip view's buttons (T20)"},
     // The rig's legacy side makes no track for the press either, so run now the case would pass without showing the
     // gap: it waits until the new-track path runs there.
     Awaiting{"audition_empty_row", bit(K::ARRANGEMENT),
@@ -1833,6 +1832,49 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		const diff::Frame released = feed(Steps{}.up(kAudition, 0));
 		expect(released.oled).to_equal(overview.oled, "the release ends the hold");
 		expect(audition_pad(released)).to_equal(std::string{"0,0,0"}, "the audition pad dark again");
+	});
+
+	// A press on the square's own velocity row, then a second pad in its column: the midpoint is an edit, so the first
+	// press's quick release keeps the note, as main's `setVelocity` clears the press's delete-on-release.
+	it("keeps the note a midpoint edited when the first press is let go quickly, as main does", _ {
+		am::Rig rig{K::SYNTH};
+		am::LegacySide legacy{rig, false};
+		am::SceneSide scene{rig, legacy.popups()};
+		scene.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		for (const diff::Step& step : note_editor(K::SYNTH).s) {
+			scene.feed(step, ++at);
+		}
+		const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
+		const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
+		const auto square = [&] { return facts.row_squares(facts.row_at(clip, note_row(K::SYNTH, 0))).squares[2]; };
+		expect(static_cast<int>(square().highest)).to_equal(60);
+		for (const diff::Step& step : Steps{}.down(2, 3).down(2, 6).up(2, 6).up(2, 3).s) {
+			scene.feed(step, ++at);
+		}
+		(void)scene.frame(++at);
+		expect(std::to_underlying(square().kind)).to_equal(std::to_underlying(bind::SquareKind::Head), "the note kept");
+		expect(static_cast<int>(square().highest))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::automation::velocity_midpoint(6, 3)), "at the midpoint");
+		expect(static_cast<int>(deluge::gui::ui::shared_note_edit_session().count())).to_equal(0);
+	});
+
+	// The tempo encoder under an audition quantizes until the audition's release, which ends it, as main's
+	// `commandStopQuantize` does. The quantize is entered directly: the scene's root leaves the tempo encoder to the host.
+	it("ends the tempo encoder's quantize with the audition's release, as main does", _ {
+		am::Rig rig{K::SYNTH};
+		am::LegacySide legacy{rig, false};
+		am::SceneSide scene{rig, legacy.popups()};
+		scene.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		const uint8_t row = note_row(K::SYNTH, 0);
+		scene.feed(diff::Step::pad(kAudition, row, true), ++at);
+		(void)scene.frame(++at);
+		enterUIMode(UI_MODE_QUANTIZE);
+		scene.feed(diff::Step::pad(kAudition, row, false), ++at);
+		(void)scene.frame(++at);
+		expect(isUIModeActive(UI_MODE_QUANTIZE)).to_be_false("the release ends the quantize");
+		expect(isUIModeActive(UI_MODE_AUDITIONING)).to_be_false("and the audition");
 	});
 
 	// CROSS_SCREEN alone toggles the arrangement's follow mode, which keeps the screen on the play cursor as playback

@@ -14,14 +14,17 @@
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
 #include "ui/scenes/automation/velocity.h"
+#include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 
 #include "cppspec.hpp"
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "support/spec_main.h"
@@ -64,6 +67,24 @@ std::vector<int> highest_on(uint8_t y) {
 /// @brief The view zoomed out by @p factor: the first row's notes at squares 2 and 3 share one square.
 void zoom_out(uint32_t factor) {
 	currentSong->persistentView.xZoom[NAVIGATION_CLIP] *= factor;
+}
+
+/// @brief The columns of pad row @p y that hold a note's head.
+std::vector<int> heads_on(uint8_t y) {
+	std::vector<int> out;
+	const bind::VelocityRow row = squares_on(y);
+	for (size_t x = 0; x < row.squares.size(); ++x) {
+		if (row.squares[x].kind == bind::SquareKind::Head) {
+			out.push_back(static_cast<int>(x));
+		}
+	}
+	return out;
+}
+
+/// @brief The note-row address pad row @p y shows on the current clip.
+project::NoteRowAddress named_row(uint8_t y) {
+	const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
+	return std::get<project::NoteRowAddress>(facts.row_at(current_clip(), y));
 }
 
 } // namespace
@@ -115,7 +136,6 @@ describe velocity_edits("velocity editor ports", ${
 		const std::optional<uint8_t> mean = edits.scale(squares_on(ne::kNoteRows[0]).squares[1].notes, 120);
 		edits.end_step();
 		expect(mean).to_equal(std::optional<uint8_t>{90});
-		zoom_out(1);
 		currentSong->persistentView.xZoom[NAVIGATION_CLIP] /= 2;
 		const std::vector<int> after = highest_on(ne::kNoteRows[0]);
 		expect(after[2]).to_equal(120);
@@ -125,7 +145,7 @@ describe velocity_edits("velocity editor ports", ${
 	it("ramps the head squares between two columns from the held column's highest to the pad's", _ {
 		OnView rig{K::SYNTH};
 		const bind::VelocityRow row = squares_on(ne::kNoteRows[0]);
-		const VelocityRamp ramp{2, 20, 14, 100};
+		const VelocityRamp ramp{2, 20, 14, 110};
 		std::vector<bind::ScaledSquare> steps;
 		for (const int x : {2, 3, 14}) {
 			steps.push_back({.square = row.squares[x].notes});
@@ -138,8 +158,8 @@ describe velocity_edits("velocity editor ports", ${
 		deluge::gui::shell_host::velocity_edits().end_step();
 		const std::vector<int> after = highest_on(ne::kNoteRows[0]);
 		expect(after[2]).to_equal(20);
-		expect(after[3]).to_equal(60);
-		expect(after[14]).to_equal(100);
+		expect(after[3]).to_equal(65);
+		expect(after[14]).to_equal(110);
 		expect(ne::undo_steps()).to_equal(undo + 1);
 	});
 
@@ -160,6 +180,78 @@ describe velocity_edits("velocity editor ports", ${
 			expect(static_cast<int>(facts.default_velocity(current_clip())))
 			    .to_equal(static_cast<int>(static_cast<Instrument*>(currentSong->getCurrentClip()->output)->defaultVelocity));
 		}
+	});
+
+	it("sets, scales and ramps a kit row's notes, each one undo step", _ {
+		OnView rig{K::KIT};
+		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();
+		const uint8_t y = ne::kKitRows[0];
+		const std::vector<int> heads = heads_on(y);
+		expect(heads.size()).to_be_greater_than(0u);
+		const int x = heads.front();
+		int32_t undo = ne::undo_steps();
+		expect(edits.set(squares_on(y).squares[x].notes, 110)).to_be_true();
+		edits.end_step();
+		expect(highest_on(y)[x]).to_equal(110);
+		expect(ne::undo_steps()).to_equal(undo + 1);
+		undo = ne::undo_steps();
+		expect(edits.scale(squares_on(y).squares[x].notes, 40)).to_equal(std::optional<uint8_t>{40});
+		edits.end_step();
+		expect(highest_on(y)[x]).to_equal(40);
+		expect(ne::undo_steps()).to_equal(undo + 1);
+		undo = ne::undo_steps();
+		const bind::ScaledSquare one{.square = squares_on(y).squares[x].notes, .highest = 90};
+		edits.ramp(std::span{&one, 1});
+		edits.end_step();
+		expect(highest_on(y)[x]).to_equal(90);
+		expect(ne::undo_steps()).to_equal(undo + 1);
+	});
+
+	it("clears a row's notes as one undo step, melodic and kit", _ {
+		for (const K k : {K::SYNTH, K::KIT}) {
+			OnView rig{k};
+			const uint8_t y = k == K::KIT ? ne::kKitRows[0] : ne::kNoteRows[0];
+			expect(heads_on(y).size()).to_be_greater_than(0u);
+			const int32_t undo = ne::undo_steps();
+			deluge::gui::shell_host::velocity_edits().clear_row(named_row(y));
+			deluge::gui::shell_host::velocity_edits().end_step();
+			expect(heads_on(y).size()).to_equal(0u, "no notes left");
+			expect(ne::undo_steps()).to_equal(undo + 1);
+		}
+	});
+
+	// The square that ends the row: its span stops at the row's loop, and a scale over it reads no note past it.
+	it("scales the square that ends the row, reading nothing past the row's end", _ {
+		OnView rig{K::SYNTH};
+		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();
+		zoom_out(2);
+		const bind::VelocityRow row = squares_on(ne::kNoteRows[0]);
+		int last = -1;
+		for (size_t x = 0; x < row.squares.size(); ++x) {
+			if (row.squares[x].kind != bind::SquareKind::None) {
+				last = static_cast<int>(x);
+			}
+		}
+		expect(last).to_be_greater_than(0);
+		const bind::VelocitySquare& end = row.squares[last];
+		const auto loop = static_cast<uint32_t>(currentSong->getCurrentClip()->loopLength());
+		expect(end.start + end.width).to_be_less_than(loop + 1);
+		expect(edits.scale(end.notes, 100).has_value()).to_be_true();
+		edits.end_step();
+		expect(highest_on(ne::kNoteRows[0])[last]).to_equal(100);
+		expect(highest_on(ne::kNoteRows[0])[1]).to_equal(60);
+	});
+
+	// A pad strikes at 255, the instrument's default; the audition sounds that default, not a fixed velocity.
+	it("auditions a row at the instrument's default velocity for a default strike", _ {
+		OnView rig{K::SYNTH};
+		auto* instrument = static_cast<Instrument*>(currentSong->getCurrentClip()->output);
+		instrument->setDefaultVelocity(100);
+		const uint8_t y = ne::kNoteRows[0];
+		bind::NoteHolds& holds = deluge::gui::shell_host::note_holds();
+		(void)holds.audition({.clip = current_clip(), .y = y, .velocity = 255});
+		expect(deluge::gui::ui::shared_note_edit_session().row_velocity(y)).to_equal(std::optional<uint8_t>{100});
+		(void)holds.audition({.clip = current_clip(), .y = y, .velocity = 0});
 	});
 });
 // clang-format on

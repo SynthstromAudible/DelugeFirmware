@@ -52,9 +52,11 @@
 #include <format>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace deluge::ui::test::automation {
 
@@ -398,7 +400,24 @@ public:
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
+		// A note pad held in the note editor (neither the overview nor a param's editor on screen): the view drew the
+		// press's velocity, and the device shows it until the view draws again. The frame's own render draws the screen
+		// afresh with the default velocity, so the screen as the view left it is read first and put back after. Under a
+		// popup the device's screen is the popup's, and the popup's removal draws the default velocity: no timer
+		// removes it here, so the frame's render stands for that.
+		const bool press_drawn = getCurrentUI() == &automationView && !automationView.onAutomationOverview()
+		                         && !automationView.inAutomationEditor() && isUIModeActive(UI_MODE_NOTES_PRESSED)
+		                         && !display->hasPopup();
+		const std::span<uint8_t> screen = deluge::hid::display::OLED::main.bytes();
+		std::vector<uint8_t> drawn;
+		if (press_drawn) {
+			drawn.assign(screen.begin(), screen.end());
+		}
 		diff::Frame out = live_.frame(at_ms);
+		if (press_drawn) {
+			std::ranges::copy(drawn, screen.begin());
+			out.oled = page_major_to_pbm(drawn.data(), 128, 48);
+		}
 		draw_range_ends(out);
 		draw_auditioned_track(out);
 		if (blank_over_view_ && getCurrentUI() != getRootUI()) {
