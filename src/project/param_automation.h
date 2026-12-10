@@ -69,9 +69,9 @@ constexpr void set_node_value(int32_t baseline, const DocAutoParam& lane, Relati
 	node.set_offset(add_saturating(value, -node_reference(baseline, lane)));
 }
 
-/// @brief @p lane's base as an engine value: its clip value, clamped to the full int32 range.
-[[nodiscard]] constexpr int32_t base_value(int32_t baseline, const DocAutoParam& lane) {
-	return clamp_to(kFullRange, clip_value(baseline, lane));
+/// @brief @p lane's base as an engine value: its clip value, clamped to its param's @p range.
+[[nodiscard]] constexpr int32_t base_value(int32_t baseline, const DocAutoParam& lane, ParamRange range = kFullRange) {
+	return clamp_to(range, clip_value(baseline, lane));
 }
 
 /// @brief Set @p lane's clip value to @p value. Its nodes keep their offsets, so its curve moves with it (a lane with

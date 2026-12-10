@@ -177,7 +177,14 @@ public:
 	///        no owner.
 	[[nodiscard]] int32_t baselineOf(int32_t key);
 	/// @brief [interaction] Lane @p key's frame: its baseline, over every param's full range.
-	[[nodiscard]] deluge::project::LaneFrame frameOf(int32_t key) { return {.baseline = baselineOf(key)}; }
+	[[nodiscard]] deluge::project::LaneFrame frameOf(int32_t key) {
+		return {.baseline = baselineOf(key), .range = paramRange()};
+	}
+	/// @brief The range every param of this collection plays within: a cable set's depths, else the full int32 range.
+	[[nodiscard]] deluge::project::ParamRange paramRange() {
+		return getParamKind() == deluge::modulation::params::Kind::PatchCable ? deluge::project::kCableDepthRange
+		                                                                      : deluge::project::kFullRange;
+	}
 	/// @brief [interaction] Make this collection's lanes offsets from @p owner's baselines in @p baselines, each value
 	///        kept: every clip offset moves by its old baseline less its new.
 	void rebaseTo(const deluge::project::Baselines* baselines, deluge::project::OwnerId owner);

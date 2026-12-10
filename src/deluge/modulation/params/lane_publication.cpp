@@ -323,7 +323,7 @@ bool LanePublication::stage(ParamCollection& collection, LaneSource lanes, uint3
 	// The bases are the collection's own: a repeat appends nodes, never a base
 	LaneSnapshot* staged = buildSnapshot(
 	    lanes, [&](BaseVisit visit) { collection.forEachBase(visit); }, collection.published(),
-	    collection.cableStructure());
+	    collection.cableStructure(), collection.paramRange());
 	if (staged == nullptr) {
 		return false;
 	}
@@ -419,7 +419,8 @@ bool LanePublication::matches(ParamCollection& collection) {
 	return published->routing() == cables.routing && std::ranges::equal(published->cables(), cables.records);
 }
 
-LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapshot* old, CableStructure cables) {
+LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapshot* old, CableStructure cables,
+                            project::ParamRange range) {
 	uint32_t count = 0;
 	lanes([&](int32_t, const project::DocAutoParam&) { count++; });
 	uint32_t baseCount = 0;
@@ -428,6 +429,7 @@ LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapsh
 	if (next == nullptr) {
 		return nullptr;
 	}
+	next->range = range;
 	std::span<LaneSnapshot::Base> baseTable = next->basesToFill();
 	uint32_t basesFilled = 0;
 	bases([&](int32_t key, int64_t clip_offset, int32_t baseline) {
@@ -483,9 +485,9 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 		return true;
 	}
 	const LaneSnapshot* old = collection.published();
-	LaneSnapshot* next =
-	    buildSnapshot([&](LaneVisit visit) { collection.forEachLane(visit); },
-	                  [&](BaseVisit visit) { collection.forEachBase(visit); }, old, collection.cableStructure());
+	LaneSnapshot* next = buildSnapshot([&](LaneVisit visit) { collection.forEachLane(visit); },
+	                                   [&](BaseVisit visit) { collection.forEachBase(visit); }, old,
+	                                   collection.cableStructure(), collection.paramRange());
 	if (next == nullptr) {
 		return false;
 	}

@@ -455,7 +455,7 @@ describe midi_cc_model(
 		        const auto flat = [](const deluge::project::DocAutoParam& lane) {
 			        std::vector<int32_t> out;
 			        for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(lane)) {
-				        out.insert(out.end(), {node.pos, node.value, node.interpolated ? 1 : 0});
+				        out.insert(out.end(), {node.pos, static_cast<int32_t>(node.value), node.interpolated ? 1 : 0});
 			        }
 			        return out;
 		        };
@@ -485,7 +485,7 @@ describe midi_cc_model(
 		        const auto values = [](const deluge::project::DocAutoParam& lane) {
 			        std::vector<int32_t> out;
 			        for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(lane)) {
-				        out.insert(out.end(), {node.pos, node.value, node.interpolated ? 1 : 0});
+				        out.insert(out.end(), {node.pos, static_cast<int32_t>(node.value), node.interpolated ? 1 : 0});
 			        }
 			        return out;
 		        };

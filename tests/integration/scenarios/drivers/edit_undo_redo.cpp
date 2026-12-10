@@ -1580,7 +1580,8 @@ void knobMoveTarget(Song* song) {
 				     deluge::edits::midi_ccs::list_at(*song, {.owner = deluge::project::OwnerId::clip(clip->id())})) {
 					flat.insert(flat.end(), {entry.cc, base_value(0, entry.param)});
 					for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(entry.param)) {
-						flat.insert(flat.end(), {node.pos, node.value, node.interpolated ? 1 : 0});
+						flat.insert(flat.end(),
+						            {node.pos, static_cast<int32_t>(node.value), node.interpolated ? 1 : 0});
 					}
 				}
 			}

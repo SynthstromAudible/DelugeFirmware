@@ -38,32 +38,60 @@ inline constexpr int32_t kNoNextNode = 2147483647;                     ///< a la
 ///        a ramp between any two nodes in range reaches its end.
 inline constexpr int64_t kMaxBlockIncrement = 2 * int64_t{std::numeric_limits<uint32_t>::max()};
 
-/// @brief What a lane plays now and how it moves: its value, its interpolation toward the next node, its override.
+/// @brief What a lane plays now and how it moves: its value, its interpolation toward the next node, its override. Its
+///        64-bit words are kept as 32-bit halves, so it is 4-byte aligned and 32 bytes, as a node is.
 struct PlayState {
-	int32_t value{}; ///< what plays: the wide value, clamped
-	int64_t increment_per_half_tick{};
+	int32_t value{}; ///< what plays: the wide value, clamped to the param's range
 	float increment_float{};
 	float remainder_float{};
 	uint32_t overriding{}; ///< 0 off, 1 latched until a node, else the sample time the override began
-	/// The unclamped value a ramp runs on, so a ramp past a limit holds there until its line comes back into range. A
-	/// value set alone (one this does not clamp to) is its own wide value: see unclamped().
-	int64_t wide{};
+	/// The increment per half tick, low and high halves: read and write it through the accessors.
+	uint32_t increment_low{};
+	uint32_t increment_high{};
+	/// The unclamped value a ramp runs on, low and high halves, so a ramp past a limit holds there until its line comes
+	/// back into range. A value set alone (one this does not clamp to) is its own wide value: see unclamped().
+	uint32_t wide_low{};
+	uint32_t wide_high{};
+
+	/// @brief The increment per half tick.
+	[[nodiscard]] constexpr int64_t increment_per_half_tick() const { return join(increment_low, increment_high); }
+	constexpr void set_increment_per_half_tick(int64_t increment) { split(increment, increment_low, increment_high); }
+	/// @brief The unclamped value a ramp runs on (unclamped() is what a ramp continues from).
+	[[nodiscard]] constexpr int64_t wide() const { return join(wide_low, wide_high); }
 	/// @brief Whether it is moving toward a node.
-	[[nodiscard]] bool interpolating() const { return increment_per_half_tick != 0 || increment_float != 0.0f; }
-	/// @brief The value a ramp continues from: the wide value while it still plays as `value`, else `value`.
-	[[nodiscard]] constexpr int64_t unclamped() const { return clamp_to(kFullRange, wide) == value ? wide : value; }
-	/// @brief Play @p wide_value, clamped.
-	constexpr void set(int64_t wide_value) {
-		wide = wide_value;
-		value = clamp_to(kFullRange, wide_value);
+	[[nodiscard]] constexpr bool interpolating() const {
+		return (increment_low | increment_high) != 0 || increment_float != 0.0f;
 	}
 	/// @brief Stop moving: the value stays where it is.
-	void stop_interpolating() {
-		increment_per_half_tick = 0;
+	constexpr void stop_interpolating() {
+		increment_low = 0;
+		increment_high = 0;
 		increment_float = 0.0f;
 		remainder_float = 0.0f;
 	}
+	/// @brief The value a ramp continues from: the wide value while it still plays as `value` in @p range, else
+	///        `value`.
+	[[nodiscard]] constexpr int64_t unclamped(ParamRange range = kFullRange) const {
+		const int64_t held = wide();
+		return clamp_to(range, held) == value ? held : value;
+	}
+	/// @brief Play @p wide_value, clamped to @p range.
+	constexpr void set(int64_t wide_value, ParamRange range = kFullRange) {
+		split(wide_value, wide_low, wide_high);
+		value = clamp_to(range, wide_value);
+	}
+
+private:
+	[[nodiscard]] static constexpr int64_t join(uint32_t low, uint32_t high) {
+		return static_cast<int64_t>((uint64_t{high} << 32) | low);
+	}
+	static constexpr void split(int64_t word, uint32_t& low, uint32_t& high) {
+		const auto bits = static_cast<uint64_t>(word);
+		low = static_cast<uint32_t>(bits);
+		high = static_cast<uint32_t>(bits >> 32);
+	}
 };
+static_assert(sizeof(PlayState) == 32 && alignof(PlayState) == 4);
 
 /// @brief The recording facts the drift-back reads.
 struct Recording {
@@ -93,18 +121,19 @@ bool seek(LaneView lane, PlayState& state, const Context& where);
 /// @brief Take @p lane's value at @p pos, leaving the interpolation and override as they are.
 /// @return Whether the value changed (false for a lane with no nodes, which keeps its value).
 bool grab(LaneView lane, PlayState& state, int32_t pos, int32_t length);
-/// @brief Move an interpolation on by @p samples at @p time_per_tick_inverse (Q31 ticks per sample).
+/// @brief Move an interpolation on by @p samples at @p time_per_tick_inverse (Q31 ticks per sample), playing it within
+///        the param's @p range.
 /// @return Whether the value changed.
-bool tick_samples(PlayState& state, int32_t samples, int32_t time_per_tick_inverse);
-/// @brief Move an interpolation on by @p ticks.
+bool tick_samples(PlayState& state, int32_t samples, int32_t time_per_tick_inverse, ParamRange range = kFullRange);
+/// @brief Move an interpolation on by @p ticks, playing it within the param's @p range.
 /// @return Whether the value changed.
-bool tick_ticks(PlayState& state, int32_t ticks);
+bool tick_ticks(PlayState& state, int32_t ticks, ParamRange range = kFullRange);
 /// @brief Turn an interpolation round, as the direction of play turns at a ping-pong.
 void reverse_interpolation(PlayState& state);
 /// @brief Set up the interpolation from @p state's value toward @p next_value (unclamped) at @p next_pos, from @p pos,
-///        as an override eases out.
+///        as an override eases out, for a param of @p range.
 void setup_interpolation(PlayState& state, int32_t next_pos, int64_t next_value, int32_t length, int32_t pos,
-                         bool reversed, bool float_interpolation, uint32_t now);
+                         bool reversed, bool float_interpolation, uint32_t now, ParamRange range = kFullRange);
 /// @brief @p value × @p fraction / 2^32, rounded half up, exact for every int64 @p value (#5425's
 ///        multiplyByFractionRounded).
 [[nodiscard]] int64_t multiply_by_fraction_rounded(int64_t value, uint32_t fraction);

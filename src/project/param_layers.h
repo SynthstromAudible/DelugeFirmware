@@ -17,8 +17,8 @@ struct ParamRange {
 /// @brief Every param's range but a patch cable's depth.
 inline constexpr ParamRange kFullRange{.min = std::numeric_limits<int32_t>::min(),
                                        .max = std::numeric_limits<int32_t>::max()};
-/// @brief A patch cable's depth: [-2^30, 2^30 - 1].
-inline constexpr ParamRange kCableDepthRange{.min = -(1 << 30), .max = (1 << 30) - 1};
+/// @brief A patch cable's depth: [-2^30, 2^30], what its knob reaches at either end.
+inline constexpr ParamRange kCableDepthRange{.min = -(1 << 30), .max = 1 << 30};
 
 /// @brief @p a + @p b, held at the int64 limits instead of wrapping.
 [[nodiscard]] constexpr int64_t add_saturating(int64_t a, int64_t b) {

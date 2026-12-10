@@ -140,7 +140,7 @@ bool finds_again(Song& song, const deluge::bridge::LaneTarget& lane) {
 	return found && found->auto_param == lane.auto_param;
 }
 
-constexpr int32_t kEarly = 0x50000000; // what a lane's automation plays over its first region
+constexpr int32_t kEarly = 0x30000000; // what a lane's automation plays over its first region (a cable's depth too)
 constexpr int32_t kLate = 0x20000000;  // and over its second, the value its base takes from the last write
 
 /// The model's lane at @p address, as the resolver finds it; nullptr where it finds none.

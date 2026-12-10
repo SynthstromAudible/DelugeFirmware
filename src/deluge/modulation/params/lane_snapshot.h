@@ -58,9 +58,11 @@ struct PublishedLane {
 	static void destroy(void* lane);
 };
 
+#if ALPHA_OR_BETA_VERSION
 /// @brief [interaction] How many lanes PublishedLane::copyOf() has copied (wrapping): a publish that shares every lane
-///        copies none.
+///        copies none. Counted in alpha and beta builds only, as publishedBytes is.
 [[nodiscard]] uint32_t publishedLaneCopies();
+#endif
 
 /// @brief A collection's lanes as the render plays them, immutable once published: each lane that has nodes, by its
 ///        paramId, which no re-patch or MIDI learn changes, and every lane's base by the same key. One allocation in
@@ -95,6 +97,8 @@ struct alignas(alignof(void*)) LaneSnapshot {
 	uint32_t cableCount; ///< a cable set's records, in its routing's order; 0 for any other collection
 	/// A cable set's compiled routing, held while the snapshot lives; null for any other collection.
 	const CompiledRouting* routing_;
+	/// The range its params play within (a cable set's depths, else the full int32 range).
+	project::ParamRange range{project::kFullRange};
 
 	/// @brief The lane published under @p key.
 	/// @return It, or nullptr when that lane has no nodes.

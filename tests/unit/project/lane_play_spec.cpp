@@ -10,6 +10,7 @@
 
 using deluge::project::base_value;
 using deluge::project::DocAutoParam;
+using deluge::project::kCableDepthRange;
 using deluge::project::kFullRange;
 using deluge::project::LaneFrame;
 using deluge::project::LaneView;
@@ -55,14 +56,14 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 		play::PlayState state;
 		(void)play::seek(LaneView::of(lane, 0, kFullRange), state, at(0));
 		expect(state.value).to_equal(1000);
-		expect(state.increment_per_half_tick).to_equal(int64_t{((2000 >> 1) - (1000 >> 1)) / 48});
+		expect(state.increment_per_half_tick()).to_equal(int64_t{((2000 >> 1) - (1000 >> 1)) / 48});
 	});
 
 	it("seeks reversed toward the node on the left", _ {
 		DocAutoParam lane = lane_of({{0, 1000, true}, {48, 2000, true}});
 		play::PlayState state;
 		(void)play::seek(LaneView::of(lane, 0, kFullRange), state, at(30, true));
-		expect(state.increment_per_half_tick).to_equal(int64_t{((1000 >> 1) - (state.value >> 1)) / 30});
+		expect(state.increment_per_half_tick()).to_equal(int64_t{((1000 >> 1) - (state.value >> 1)) / 30});
 	});
 
 	it("cancels an override when it seeks", _ {
@@ -81,32 +82,45 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 
 	it("grabs the value at a position and nothing else", _ {
 		DocAutoParam lane = lane_of({{0, 1000, false}, {48, 2000, false}});
-		play::PlayState state{.increment_per_half_tick = 9, .overriding = 5};
+		play::PlayState state{.overriding = 5};
+		state.set_increment_per_half_tick(9);
 		expect(play::grab(LaneView::of(lane, 0, kFullRange), state, 50, 96)).to_equal(true);
 		expect(state.value).to_equal(2000);
-		expect(state.increment_per_half_tick).to_equal(int64_t{9});
+		expect(state.increment_per_half_tick()).to_equal(int64_t{9});
 		expect(state.overriding).to_equal(5u);
 	});
 
 	it("ticks an interpolation by ticks", _ {
-		play::PlayState state{.increment_per_half_tick = 100};
+		play::PlayState state{};
+		state.set_increment_per_half_tick(100);
 		expect(play::tick_ticks(state, 3)).to_equal(true);
 		expect(state.value).to_equal(600);
 	});
 
 	it("ticks an interpolation by samples at the tick rate, the high word rounded as ARM's smmulr", _ {
 		// 3 × 2^30 has a high word of 0 truncated and 1 rounded
-		play::PlayState state{.increment_per_half_tick = 3};
+		play::PlayState state{};
+		state.set_increment_per_half_tick(3);
 		(void)play::tick_samples(state, 7, 1 << 30);
 		expect(state.value).to_equal(1 * 6 * 7);
 	});
 
 	it("holds a ramp past a limit there, keeping its unclamped value and its interpolation", _ {
-		play::PlayState state{.value = std::numeric_limits<int32_t>::max() - 10, .increment_per_half_tick = 100};
+		play::PlayState state{.value = std::numeric_limits<int32_t>::max() - 10};
+		state.set_increment_per_half_tick(100);
 		(void)play::tick_ticks(state, 1);
 		expect(state.value).to_equal(std::numeric_limits<int32_t>::max());
-		expect(state.wide).to_equal(int64_t{std::numeric_limits<int32_t>::max()} + 190);
+		expect(state.wide()).to_equal(int64_t{std::numeric_limits<int32_t>::max()} + 190);
 		expect(state.interpolating()).to_equal(true);
+	});
+
+	it("plays a ramp within its param's range, keeping its unclamped value", _ {
+		play::PlayState state{};
+		state.set((int64_t{1} << 30) - 10, kCableDepthRange);
+		state.set_increment_per_half_tick(100);
+		(void)play::tick_ticks(state, 1, kCableDepthRange);
+		expect(state.value).to_equal(1 << 30);
+		expect(state.wide()).to_equal((int64_t{1} << 30) + 190);
 	});
 
 	it("carries a float interpolation's remainder across ticks", _ {
@@ -189,7 +203,7 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 		const uint32_t stamp = where.now - play::kSamplesToIgnoreAfterBeginOverride - 1;
 		play::PlayState state{.value = 1000, .overriding = stamp};
 		(void)play::step(LaneView::of(lane, 0, kFullRange), state, where, nullptr, true);
-		expect(state.increment_per_half_tick).to_equal(int64_t{1 << (26 - play::kOverrideDurationMagnitudeInterpolating)});
+		expect(state.increment_per_half_tick()).to_equal(int64_t{1 << (26 - play::kOverrideDurationMagnitudeInterpolating)});
 		expect(state.overriding).to_equal(stamp);
 	});
 
@@ -235,7 +249,7 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 		DocAutoParam lane = lane_of({{0, 1000, true}, {48, 2000, true}});
 		play::PlayState state;
 		(void)play::seek(LaneView::of(lane, 0, kFullRange), state, at(60, true));
-		expect(state.increment_per_half_tick).to_equal(int64_t{((2000 >> 1) - (state.value >> 1)) / 12});
+		expect(state.increment_per_half_tick()).to_equal(int64_t{((2000 >> 1) - (state.value >> 1)) / 12});
 	});
 
 	it("seeks with float interpolation into the float increment only", _ {
@@ -244,7 +258,7 @@ describe lane_play("a lane's play state, seeked, ticked and stepped", ${
 		play::Context where = at(0);
 		where.float_interpolation = true;
 		(void)play::seek(LaneView::of(lane, 0, kFullRange), state, where);
-		expect(state.increment_per_half_tick).to_equal(int64_t{0});
+		expect(state.increment_per_half_tick()).to_equal(int64_t{0});
 		expect(state.increment_float).to_equal(static_cast<float>((2000 >> 1) - (1000 >> 1)) / 48.0f);
 	});
 

@@ -109,6 +109,7 @@
 #include "project/doc_output.h"
 #include "project/param_codec.h"
 #include "project/song_codec.h"
+#include "serialization/release_version.h"
 #include "serialization/tree.h"
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/byte_channel.h"
@@ -1133,7 +1134,9 @@ void Song::writeToFile(Serializer& writer) {
 	writer.writeOpeningTagBeginning("song", true, false);
 
 	writer.writeFirmwareVersion();
-	writer.writeEarliestCompatibleFirmwareVersion("4.1.0-alpha");
+	// A layered save's lanes are offsets an older build would read as defaults: only this build or a later one reads it
+	writer.writeEarliestCompatibleFirmwareVersion(
+	    writer.writesLayers() ? deluge::serialization::kReleaseShortString.data() : "4.1.0-alpha");
 	if (writer.writesLayers()) {
 		// The song's lanes are offsets from its tracks' baselines, which a load reads as such (bridge::loadSong)
 		writer.writeAttribute("paramLayers", 1);

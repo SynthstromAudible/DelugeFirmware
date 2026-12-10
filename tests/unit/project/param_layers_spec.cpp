@@ -64,7 +64,7 @@ describe param_layers("the layers' node and arithmetic", ${
 	});
 
 	it("clamps to a param's range", _ {
-		expect(clamp_to(kCableDepthRange, int64_t{1} << 31)).to_equal((1 << 30) - 1);
+		expect(clamp_to(kCableDepthRange, int64_t{1} << 31)).to_equal(1 << 30);
 		expect(clamp_to(kCableDepthRange, -(int64_t{1} << 31))).to_equal(-(1 << 30));
 		expect(clamp_to(kFullRange, int64_t{kInt32Min} - 5)).to_equal(kInt32Min);
 		expect(clamp_to(kFullRange, int64_t{12345})).to_equal(12345);

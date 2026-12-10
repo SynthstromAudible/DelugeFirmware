@@ -673,4 +673,10 @@ void frame_all_by_owner(::Song& song) {
 	    song, [&](const ParamOwnerKey& key, ParamManager& manager) { frame_by_owner(song.project, key, manager); });
 }
 
+void rebase_all_to_owner(::Song& song) {
+	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+	for_each_tree_manager(
+	    song, [&](const ParamOwnerKey& key, ParamManager& manager) { rebase_to_owner(song.project, key, manager); });
+}
+
 } // namespace deluge::bridge

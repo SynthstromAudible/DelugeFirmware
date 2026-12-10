@@ -81,6 +81,7 @@ bool PublishedLane::equals(const project::DocAutoParam& lane) const {
 	return true;
 }
 
+#if ALPHA_OR_BETA_VERSION
 namespace {
 uint32_t g_laneCopies = 0; ///< [interaction] see publishedLaneCopies()
 } // namespace
@@ -88,9 +89,12 @@ uint32_t g_laneCopies = 0; ///< [interaction] see publishedLaneCopies()
 uint32_t publishedLaneCopies() {
 	return g_laneCopies;
 }
+#endif
 
 const PublishedLane* PublishedLane::copyOf(const project::DocAutoParam& lane) {
+#if ALPHA_OR_BETA_VERSION
 	g_laneCopies++;
+#endif
 	const auto count = static_cast<uint32_t>(lane.nodes.size());
 	void* memory = deluge::memory::alloc_sdram(laneBytes(count));
 	if (memory == nullptr) {
@@ -140,7 +144,7 @@ std::optional<int64_t> LaneSnapshot::clip_offset(int32_t key) const {
 project::LaneFrame LaneSnapshot::frame(int32_t key) const {
 	const std::span<const Base> all = bases();
 	auto it = std::ranges::lower_bound(all, key, {}, &Base::key);
-	return {.baseline = (it != all.end() && it->key == key) ? it->baseline : 0};
+	return {.baseline = (it != all.end() && it->key == key) ? it->baseline : 0, .range = range};
 }
 
 std::optional<int32_t> LaneSnapshot::base_value(int32_t key) const {
@@ -149,7 +153,7 @@ std::optional<int32_t> LaneSnapshot::base_value(int32_t key) const {
 	if (it == all.end() || it->key != key) {
 		return std::nullopt;
 	}
-	return project::clamp_to(project::kFullRange, project::add_saturating(it->baseline, it->clip_offset()));
+	return project::clamp_to(range, project::add_saturating(it->baseline, it->clip_offset()));
 }
 
 std::span<const synth::CableRecord> LaneSnapshot::cables() const {

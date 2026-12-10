@@ -17,6 +17,8 @@
 
 #include "model/project_bridge/baseline_codec.h"
 
+#include "base/panic.h"
+#include "definitions.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
@@ -61,6 +63,14 @@ std::span<const plugin::ParamInfo> tableOf(BaselineHolder holder) {
 		return classic::kParams;
 	}
 	return host::chains::kParams;
+}
+
+/// @brief A baseline that changes its param has no name to save it under: the song would reload it as 0 and shift
+/// every clip of its owner by it. Every param and route a baseline is taken for has one, so this is a bug.
+void skippedBaseline() {
+	if constexpr (ALPHA_OR_BETA_VERSION) {
+		FREEZE_WITH_ERROR("E484");
+	}
 }
 
 /// @brief A route's key, as #5425's patchRouteKey: its destination's file name, then its sources from the
@@ -140,7 +150,11 @@ void writeSoundBaselines(Serializer& out, const project::DocBaselines& baselines
 	Value unpatched = Value::makeMap();
 	for (const auto& [id, value] : baselines.params) {
 		const plugin::ParamInfo* info = plugin::find_param(classic::kParams, id);
-		if (value == 0 || info == nullptr) {
+		if (value == 0) {
+			continue;
+		}
+		if (info == nullptr) {
+			skippedBaseline();
 			continue;
 		}
 		Value& tag = runtimeIndexOf(params::Kind::Patched, id).has_value() ? patched : unpatched;
@@ -151,6 +165,9 @@ void writeSoundBaselines(Serializer& out, const project::DocBaselines& baselines
 	for (const auto& [depth, route] : baselines.routes) {
 		const std::string key = routeKey(depth);
 		if (key.empty()) {
+			if (route.amount != 0 || static_cast<classic::Polarity>(route.polarity) != classic::Polarity::Bipolar) {
+				skippedBaseline();
+			}
 			continue;
 		}
 		if (route.amount != 0) {
@@ -171,9 +188,14 @@ void writeGlobalBaselines(Serializer& out, const project::DocBaselines& baseline
 	Value unpatched = Value::makeMap();
 	for (const auto& [id, value] : baselines.params) {
 		const plugin::ParamInfo* info = plugin::find_param(host::chains::kParams, id);
-		if (value != 0 && info != nullptr) {
-			unpatched.set(std::string{info->file_name}, Value::makeNumber(value));
+		if (value == 0) {
+			continue;
 		}
+		if (info == nullptr) {
+			skippedBaseline();
+			continue;
+		}
+		unpatched.set(std::string{info->file_name}, Value::makeNumber(value));
 	}
 	writeMember(out, kUnpatchedTag, std::move(unpatched));
 }

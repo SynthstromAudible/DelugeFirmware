@@ -157,19 +157,19 @@ void applyCommand(PlayedSetCore& set, const PlayerCommand& command) {
 	switch (command.kind) {
 	case PlayerCommand::Kind::OVERRIDE:
 		state.stop_interpolating();
-		state.value = command.value;
+		state.set(command.value, set.source().bound() ? set.source().range() : project::kFullRange);
 		state.overriding = command.overriding;
 		break;
 	case PlayerCommand::Kind::LATCH:
 		state.stop_interpolating();
-		state.value = command.value;
+		state.set(command.value, set.source().bound() ? set.source().range() : project::kFullRange);
 		lane_play::latch(state);
 		break;
 	case PlayerCommand::Kind::TEMPORARY:
 		if (!command.keeps_interpolation) {
 			state.stop_interpolating();
 		}
-		state.value = command.value;
+		state.set(command.value, set.source().bound() ? set.source().range() : project::kFullRange);
 		break;
 	case PlayerCommand::Kind::CANCEL_OVERRIDES:
 		lane_play::cancel_override(state);

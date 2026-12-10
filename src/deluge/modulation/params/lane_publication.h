@@ -74,11 +74,12 @@ using BaseVisit = deluge::base::function_ref<void(int32_t key, int64_t clip_offs
 /// A set of bases: called with a visit, it visits each.
 using BaseSource = deluge::base::function_ref<void(BaseVisit)>;
 
-/// @brief [interaction] A snapshot of the lanes @p lanes visits and the bases @p bases visits, holding @p cables,
-///        sharing each lane @p old holds unchanged and copying the rest. Not published: publish it, or free it with
-///        discardSnapshot().
+/// @brief [interaction] A snapshot of the lanes @p lanes visits and the bases @p bases visits, holding @p cables and
+///        played within @p range, sharing each lane @p old holds unchanged and copying the rest. Not published:
+///        publish it, or free it with discardSnapshot().
 /// @return It, or nullptr when out of memory.
-LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapshot* old, CableStructure cables = {});
+LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapshot* old, CableStructure cables = {},
+                            project::ParamRange range = project::kFullRange);
 /// @brief [interaction] Free @p snapshot, which the render cannot reach, and each of its lanes @p kept does not share.
 void discardSnapshot(const LaneSnapshot* snapshot, const LaneSnapshot* kept);
 /// @brief [interaction] Free @p snapshot, which the render may be reading in its current block, and each of its lanes

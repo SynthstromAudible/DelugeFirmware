@@ -172,6 +172,8 @@ deluge::plugin::ParamFlags flagsOf(Kind kind, int32_t index) {
 	add(patched ? patchedIndicatesMiddle(index) : unpatchedIndicatesMiddle(kind, index), ParamFlag::MiddleDetent);
 	add(!patched && index == UNPATCHED_TEMPO, ParamFlag::NoUndo);
 	add(kind == Kind::UnpatchedGlobal && index == UNPATCHED_TEMPO, ParamFlag::FloatInterpolation);
+	// Ours, not main's: the song tempo's automation holds values outright, as #5425's does (docs/dev/params.md)
+	add(kind == Kind::UnpatchedGlobal && index == UNPATCHED_TEMPO, ParamFlag::AbsoluteAutomation);
 	add(patched && paramNeedsLPF(index, true), ParamFlag::Smoothed);
 	add(patched && paramNeedsLPF(index, false) && !paramNeedsLPF(index, true), ParamFlag::SmoothedUserOnly);
 	return flags;

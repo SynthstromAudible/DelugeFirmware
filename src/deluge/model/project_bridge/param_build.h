@@ -75,6 +75,11 @@ void bind_all_clipless(::Song& song);
 /// [interaction]
 void frame_all_by_owner(::Song& song);
 
+/// @brief Make every collection of @p song's clips, rows and clipless sets offsets from the owner its topology names
+/// now (rebase_to_owner), each value kept: a clip whose track was given its id after the clip was bound, or that moved
+/// to another track, reads that track's baselines from here on. [interaction]
+void rebase_all_to_owner(::Song& song);
+
 /// @brief Call @p visit with the tree key and manager of each of @p song's clips, drum rows and clipless sets that
 /// holds collections. [interaction]
 void for_each_tree_manager(::Song& song, deluge::base::function_ref<void(const ParamOwnerKey&, ParamManager&)> visit);

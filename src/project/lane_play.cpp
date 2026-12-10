@@ -27,6 +27,9 @@ namespace deluge::project::lane_play {
 
 namespace {
 
+/// The most samples a block's increment takes on the 32-bit path, which then needs no overflow check.
+constexpr int32_t kMaxNarrowSamples = 1 << 24;
+
 /// The high word of @p a × @p b, rounded half up: ARM's `smmulr`, a Q31 × Q31 multiply.
 constexpr int32_t high_word_r(int32_t a, int32_t b) {
 	return static_cast<int32_t>(((static_cast<int64_t>(a) * b) + (int64_t{1} << 31)) >> 32);
@@ -42,12 +45,12 @@ int64_t consume_float_increment(PlayState& state, float increment) {
 }
 
 /// Add @p increment to the wide value; what plays is it clamped, so a ramp past a limit holds there.
-bool apply_increment(PlayState& state, int64_t increment) {
+bool apply_increment(PlayState& state, int64_t increment, ParamRange range) {
 	if (increment == 0) {
 		return false;
 	}
 	const int32_t old = state.value;
-	state.set(add_saturating(state.unclamped(), increment));
+	state.set(add_saturating(state.unclamped(range), increment), range);
 	return state.value != old;
 }
 
@@ -65,11 +68,12 @@ void limit_increment(PlayState& state, int32_t limit, bool float_interpolation) 
 		}
 		return;
 	}
-	if (state.increment_per_half_tick > limit) {
-		state.increment_per_half_tick = limit;
+	const int64_t increment = state.increment_per_half_tick();
+	if (increment > limit) {
+		state.set_increment_per_half_tick(limit);
 	}
-	else if (state.increment_per_half_tick < -limit) {
-		state.increment_per_half_tick = -limit;
+	else if (increment < -limit) {
+		state.set_increment_per_half_tick(-limit);
 	}
 	else {
 		state.overriding = 0;
@@ -98,22 +102,25 @@ int64_t sample_increment(int64_t increment_per_half_tick, uint32_t time_per_tick
 	const int64_t half_ticks = int64_t{6} * samples;
 	const bool narrow = increment_per_half_tick >= std::numeric_limits<int32_t>::min()
 	                    && increment_per_half_tick <= std::numeric_limits<int32_t>::max()
-	                    && time_per_tick_inverse <= static_cast<uint32_t>(std::numeric_limits<int32_t>::max());
+	                    && time_per_tick_inverse <= static_cast<uint32_t>(std::numeric_limits<int32_t>::max())
+	                    && samples >= 0 && samples <= kMaxNarrowSamples;
 	if (narrow) [[likely]] {
-		return saturating_increment(
-		    high_word_r(static_cast<int32_t>(increment_per_half_tick), static_cast<int32_t>(time_per_tick_inverse)),
-		    half_ticks);
+		// |a 32-bit rate| × 6 × at most 2^24 samples is below 2^58: no overflow to check, only the block's limit
+		const int64_t increment = int64_t{high_word_r(static_cast<int32_t>(increment_per_half_tick),
+		                                              static_cast<int32_t>(time_per_tick_inverse))}
+		                          * half_ticks;
+		return std::clamp(increment, -kMaxBlockIncrement, kMaxBlockIncrement);
 	}
 	return saturating_increment(multiply_by_fraction_rounded(increment_per_half_tick, time_per_tick_inverse),
 	                            half_ticks);
 }
 
 void setup_interpolation(PlayState& state, int32_t next_pos, int64_t next_value, int32_t length, int32_t pos,
-                         bool reversed, bool float_interpolation, uint32_t now) {
+                         bool reversed, bool float_interpolation, uint32_t now, ParamRange range) {
 	if (state.overriding == 1) {
 		return; // latched until a node is reached: no interpolating
 	}
-	const int64_t half_distance = (next_value >> 1) - (state.unclamped() >> 1);
+	const int64_t half_distance = (next_value >> 1) - (state.unclamped(range) >> 1);
 	if (half_distance == 0) {
 		return;
 	}
@@ -128,7 +135,7 @@ void setup_interpolation(PlayState& state, int32_t next_pos, int64_t next_value,
 		state.increment_float = static_cast<float>(half_distance) / static_cast<float>(ticks);
 	}
 	else {
-		state.increment_per_half_tick = half_distance / ticks;
+		state.set_increment_per_half_tick(half_distance / ticks);
 	}
 	if (state.overriding != 0) {
 		// An override eases out: the increment is held to a limit that grows with the time since it began
@@ -149,7 +156,7 @@ bool seek(LaneView lane, PlayState& state, const Context& where) {
 	if (lane.empty()) {
 		return false;
 	}
-	state.set(wide_value_at_pos(lane, static_cast<uint32_t>(where.pos), where.length, where.reversed));
+	state.set(wide_value_at_pos(lane, static_cast<uint32_t>(where.pos), where.length, where.reversed), lane.range);
 	int32_t right = lane.first_at_or_after(where.pos + static_cast<int32_t>(!where.reversed));
 	if (right == lane.size()) {
 		right = 0;
@@ -161,7 +168,7 @@ bool seek(LaneView lane, PlayState& state, const Context& where) {
 			next = (right == 0) ? lane.size() - 1 : right - 1;
 		}
 		setup_interpolation(state, lane[next].pos, lane.wide_value(next), where.length, where.pos, where.reversed,
-		                    where.float_interpolation, where.now);
+		                    where.float_interpolation, where.now, lane.range);
 	}
 	return true;
 }
@@ -171,41 +178,40 @@ bool grab(LaneView lane, PlayState& state, int32_t pos, int32_t length) {
 		return false;
 	}
 	const int32_t old = state.value;
-	state.set(wide_value_at_pos(lane, static_cast<uint32_t>(pos), length));
+	state.set(wide_value_at_pos(lane, static_cast<uint32_t>(pos), length), lane.range);
 	return state.value != old;
 }
 
-bool tick_samples(PlayState& state, int32_t samples, int32_t time_per_tick_inverse) {
+bool tick_samples(PlayState& state, int32_t samples, int32_t time_per_tick_inverse, ParamRange range) {
 	if (!state.interpolating()) {
 		return false;
 	}
 	int64_t increment = 0;
-	if (state.increment_per_half_tick != 0) [[likely]] {
-		increment =
-		    sample_increment(state.increment_per_half_tick, static_cast<uint32_t>(time_per_tick_inverse), samples);
+	if (const int64_t per_half_tick = state.increment_per_half_tick(); per_half_tick != 0) [[likely]] {
+		increment = sample_increment(per_half_tick, static_cast<uint32_t>(time_per_tick_inverse), samples);
 	}
 	else {
 		const float half_ticks =
 		    static_cast<float>(time_per_tick_inverse) * (1.0f / 4294967296.0f) * 6.0f * static_cast<float>(samples);
 		increment = consume_float_increment(state, state.increment_float * half_ticks);
 	}
-	return apply_increment(state, increment);
+	return apply_increment(state, increment, range);
 }
 
-bool tick_ticks(PlayState& state, int32_t ticks) {
+bool tick_ticks(PlayState& state, int32_t ticks, ParamRange range) {
 	if (!state.interpolating()) {
 		return false;
 	}
 	const int64_t half_ticks = int64_t{2} * ticks;
 	const int64_t increment =
-	    (state.increment_per_half_tick != 0)
-	        ? saturating_increment(state.increment_per_half_tick, half_ticks)
+	    (state.increment_per_half_tick() != 0)
+	        ? saturating_increment(state.increment_per_half_tick(), half_ticks)
 	        : consume_float_increment(state, state.increment_float * static_cast<float>(half_ticks));
-	return apply_increment(state, increment);
+	return apply_increment(state, increment, range);
 }
 
 void reverse_interpolation(PlayState& state) {
-	state.increment_per_half_tick = -state.increment_per_half_tick;
+	state.set_increment_per_half_tick(-state.increment_per_half_tick());
 	state.increment_float = -state.increment_float;
 	state.remainder_float = -state.remainder_float;
 }
@@ -423,11 +429,11 @@ Step step(LaneView lane, PlayState& state, const Context& where, DocAutoParam* c
 	if (then != Then::LEAVE) {
 		if ((!no_jump || where.must_update_at_every_node) && state.overriding == 0) {
 			result.old_value = state.value;
-			state.set(value_reached);
+			state.set(value_reached, lane.range);
 		}
 		if (where.may_interpolate && (reversed ? reached : next)->interpolated()) {
 			setup_interpolation(state, next->pos, add_saturating(lane.reference, next->offset()), length, pos, reversed,
-			                    where.float_interpolation, where.now);
+			                    where.float_interpolation, where.now, lane.range);
 		}
 	}
 

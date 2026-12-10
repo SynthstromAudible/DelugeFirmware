@@ -65,7 +65,7 @@ deluge::project::LaneView ParamCollection::playedLane(int32_t paramId) {
 	if (deluge::memory::onRenderTier() && hasWorkingCopies()) {
 		if (const deluge::project::DocAutoParam* copy = deluge::modulation::workingCopy(*this, paramId)) {
 			// a lane being recorded plays what the render writes
-			return deluge::project::LaneView::of(*copy, baselineOf(paramId), deluge::project::kFullRange);
+			return deluge::project::LaneView::of(*copy, baselineOf(paramId), paramRange());
 		}
 	}
 	if (const deluge::modulation::LaneSnapshot* snapshot = deluge::modulation::snapshotToPlay(*this)) {
@@ -74,7 +74,7 @@ deluge::project::LaneView ParamCollection::playedLane(int32_t paramId) {
 	}
 	deluge::modulation::noteRenderModelRead(); // in record mode, or a collection not yet published
 	const deluge::project::DocAutoParam* lane = findDocParamForKey(paramId);
-	return (lane != nullptr) ? deluge::project::LaneView::of(*lane, baselineOf(paramId), deluge::project::kFullRange)
+	return (lane != nullptr) ? deluge::project::LaneView::of(*lane, baselineOf(paramId), paramRange())
 	                         : deluge::project::LaneView{};
 }
 

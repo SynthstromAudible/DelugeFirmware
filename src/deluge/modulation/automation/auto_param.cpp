@@ -177,7 +177,7 @@ deluge::project::LaneView ModelStackWithAutoParam::laneView() const {
 	if (deluge::memory::onRenderTier()) {
 		return paramCollection->playedLane(paramId);
 	}
-	return deluge::project::LaneView::of(*doc(), paramCollection->baselineOf(paramId), deluge::project::kFullRange);
+	return deluge::project::LaneView::of(*doc(), paramCollection->baselineOf(paramId), paramCollection->paramRange());
 }
 
 bool isUnheldLane(const deluge::project::DocAutoParam& lane) {
@@ -210,7 +210,7 @@ void AutoParam::writeRecordedValue(deluge::project::DocAutoParam& lane, const de
 		int32_t prevNodeI = nodesRef.firstAtOrAfter(livePos + (int32_t)reversed) - (reversed ? 0 : 1);
 		if (prevNodeI >= 0 && prevNodeI < std::ssize(nodesRef)) { // If there was a Node before livePos...
 investigatePrevNode:
-			ParamNode* prevNode = (ParamNode*)&nodesRef[prevNodeI];
+			const deluge::project::RelativeParamNode* prevNode = &nodesRef[prevNodeI];
 			int32_t ticksAgo = livePos - prevNode->pos;
 			if (reversed) {
 				ticksAgo = -ticksAgo;

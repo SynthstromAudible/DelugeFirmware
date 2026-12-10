@@ -22,6 +22,7 @@
 /// publishes no lane again; and a save writes each track's baselines and each held lane's offset, which a load reads
 /// back as they were.
 
+#include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "integration/scenarios/drivers/driver.h"
 #include "integration/scenarios/drivers/tree_load.h"
@@ -34,6 +35,7 @@
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "processing/audio_output.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
@@ -42,6 +44,8 @@
 #include "project/baselines.h"
 #include "project/owner_key.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "serialization/release_version.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 
@@ -319,6 +323,53 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		expect(project::baseline_for(audio.song->project, clip_lpf)).to_equal(333);
 	});
 
+	it("plays a kit row and an audio clip over their own owners' baselines", _ {
+		spec::SongFixture kit = spec::make_kit_song();
+		auto* drum = spec::add_drum<SoundDrum>(kit);
+		deluge::bridge::refresh_topology(*kit.song);
+		Song* const previous = currentSong;
+		spec::make_current(kit.song);
+		const project::OwnerId drum_owner = project::OwnerId::drum(*drum->id());
+		const project::OwnerId kit_owner = project::OwnerId::instrument(*kit.instrument->id());
+		NoteRow* row = kit.clip->getNoteRowForDrum(drum);
+		expect(row).not_().to_be_null();
+		if (row == nullptr) {
+			spec::make_current(previous);
+			return;
+		}
+		const ParamCollection& row_set = *row->paramManager.getPatchedParamSet();
+		// A drum's filter starts open, at the top: lowered first, so a move up shows
+		const int32_t drum_low = kit.song->project.baselines.param(drum_owner, ip::kLpfFrequency) - (1 << 24);
+		deluge::model::set_baseline(*kit.song, drum_owner, ip::kLpfFrequency, drum_low);
+		deluge::modulation::publishDirtyLanes(true);
+		const int32_t row_before = deluge::players::shownValue(row_set, params::LOCAL_LPF_FREQ);
+		// The kit's own baseline is not the row's: moving it leaves the row where it was
+		deluge::model::set_baseline(*kit.song, kit_owner, ip::kLpfFrequency,
+		                            kit.song->project.baselines.param(kit_owner, ip::kLpfFrequency) + 5000);
+		deluge::modulation::publishDirtyLanes(true);
+		expect(deluge::players::shownValue(row_set, params::LOCAL_LPF_FREQ)).to_equal(row_before);
+		// The drum's is: the row moves with it
+		deluge::model::set_baseline(*kit.song, drum_owner, ip::kLpfFrequency, drum_low + 1000);
+		deluge::modulation::publishDirtyLanes(true);
+		expect(deluge::players::shownValue(row_set, params::LOCAL_LPF_FREQ)).to_equal(row_before + 1000);
+		spec::make_current(previous);
+
+		spec::AudioSongFixture audio = spec::make_audio_clip_song();
+		deluge::bridge::refresh_topology(*audio.song);
+		spec::make_current(audio.song);
+		const project::OwnerId track = project::OwnerId::instrument(*audio.output->id());
+		const ParamCollection& clip_set = *audio.clip->paramManager.getUnpatchedParamSet();
+		const deluge::plugin::ParamId track_lpf = deluge::host::chains::param::kLpfFrequency;
+		const int32_t track_low = audio.song->project.baselines.param(track, track_lpf) - (1 << 24);
+		deluge::model::set_baseline(*audio.song, track, track_lpf, track_low);
+		deluge::modulation::publishDirtyLanes(true);
+		const int32_t clip_before = deluge::players::shownValue(clip_set, params::UNPATCHED_LPF_FREQ);
+		deluge::model::set_baseline(*audio.song, track, track_lpf, track_low + 3000);
+		deluge::modulation::publishDirtyLanes(true);
+		expect(deluge::players::shownValue(clip_set, params::UNPATCHED_LPF_FREQ)).to_equal(clip_before + 3000);
+		spec::make_current(previous);
+	});
+
 	it("keeps a deleted last clip's values in the clipless set", _ {
 		const Loaded loaded = load(lpf("0x000000C8"), {lpf("0x0000012C")});
 		if (loaded.clips.size() != 1) {
@@ -427,6 +478,44 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		expect(json.find("presetPatchedParams")).not_().to_equal(std::string::npos);
 	});
 
+	it("saves and reads back the baseline of a cable whose depth another cable controls", _ {
+		const std::string clip =
+		    lpf("0x00000064")
+		    + R"(><patchCables><patchCable source="lfo1" destination="lpfFrequency" amount="0x20000000">)"
+		      R"(<depthControlledBy><patchCable source="velocity" amount="0x10000000" polarity="unipolar" />)"
+		      R"(</depthControlledBy></patchCable></patchCables>)";
+		const Loaded first = load("", {clip});
+		if (first.clips.size() != 1) {
+			expect(first.clips.size()).to_equal(std::size_t{1});
+			return;
+		}
+		const project::DocBaselines& before = first.song->project.baselines.by_owner[first.owner];
+		expect(before.routes.size()).to_equal(std::size_t{2});
+		const Loaded again = load_json(saved(*first.song));
+		if (again.clips.size() != 1) {
+			expect(again.clips.size()).to_equal(std::size_t{1});
+			return;
+		}
+		for (const auto& [depth, route] : before.routes) {
+			expect(again.song->project.baselines.route(again.owner, depth).amount).to_equal(route.amount);
+			expect(again.song->project.baselines.route(again.owner, depth).polarity).to_equal(route.polarity);
+		}
+	});
+
+	it("names this build as the earliest firmware that reads a layered save, so an older one refuses it", _ {
+		const Loaded loaded = load("", {lpf("0x000000C8")});
+		// The value a save gives earliestCompatibleFirmware: the quoted string after its key
+		const auto earliest = [](const std::string& json) {
+			const std::size_t key = json.find("\"earliestCompatibleFirmware\"");
+			const std::size_t open = json.find('"', json.find(':', key) + 1);
+			return key == std::string::npos ? std::string{}
+			                                : json.substr(open + 1, json.find('"', open + 1) - open - 1);
+		};
+		expect(earliest(saved(*loaded.song))).to_equal(std::string{deluge::serialization::kReleaseShortString});
+		// A save without layers is read as it always was
+		expect(earliest(saved_before_layers(*loaded.song))).to_equal(std::string{"4.1.0-alpha"});
+	});
+
 	it("writes no unheld lane", _ {
 		const Loaded loaded = load("", {lpf("0x000000C8"), lpf("0x0000012C")});
 		if (loaded.clips.size() != 2) {
@@ -487,6 +576,39 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(project::clip_value(again.song->project.baselines.param(again.owner, ip::kLpfFrequency), *read))
 			    .to_equal(kOver);
 		}
+	});
+
+	it("plays a cable's depth within the knob's ends, however far its clip value goes past them", _ {
+		const Loaded loaded = load("", {with_lfo_cable(lpf("0x00000064"), "0x3FFFFF00")});
+		if (loaded.clips.size() != 1) {
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			return;
+		}
+		Song* const previous = currentSong;
+		spec::make_current(loaded.song);
+		auto* lane = const_cast<project::DocAutoParam*>(lfo_lane(loaded, loaded.clips[0]));
+		expect(lane).not_().to_be_null();
+		ParamCollection* cables = loaded.clips[0]->paramManager.getPatchCableSet();
+		expect(cables).not_().to_be_null();
+		if (lane == nullptr || cables == nullptr) {
+			spec::make_current(previous);
+			return;
+		}
+		{
+			project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+			lane->clip_offset = project::add_saturating(lane->clip_offset, int64_t{1} << 31);
+		}
+		deluge::modulation::markLanesChanged(*cables);
+		deluge::modulation::publishDirtyLanes(true);
+		const deluge::modulation::LaneSnapshot* published = cables->published();
+		expect(published).not_().to_be_null();
+		if (published != nullptr) {
+			expect(published->bases().size()).to_equal(std::size_t{1});
+			for (const deluge::modulation::LaneSnapshot::Base& base : published->bases()) {
+				expect(published->base_value(base.key)).to_equal(std::optional<int32_t>{1 << 30});
+			}
+		}
+		spec::make_current(previous);
 	});
 
 	it("rejects a saved value beyond 2^52 and leaves the param as it was", _ {

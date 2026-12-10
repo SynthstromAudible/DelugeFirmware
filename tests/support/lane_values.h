@@ -37,7 +37,7 @@ inline void set_value_of_node(project::DocAutoParam& lane, int32_t i, int64_t va
 	project::set_node_value(0, lane, lane.nodes[i], value);
 }
 
-/// @brief @p lane's nodes with their values outright over @p baseline, as the clipboard holds them.
+/// @brief @p lane's nodes with their values outright over @p baseline, held to int32 for a spec to compare.
 [[nodiscard]] inline std::vector<project::ParamNode> resolved_nodes(const project::DocAutoParam& lane,
                                                                     int32_t baseline = 0) {
 	std::vector<project::ParamNode> out;

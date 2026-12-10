@@ -190,18 +190,42 @@ describe param_edit_relative("the automation kernels over node offsets", ${
 		expect(lane.nodes[1].offset()).to_equal(int64_t{1} << 31);
 	});
 
-	it("converts a cable lane's offsets with saturation", _ {
+	it("copies a cable lane's values whole, doubled into a param's, and pastes them back halved", _ {
 		const LaneFrame cable{.baseline = 0, .range = kCableDepthRange};
-		// The node resolves past the cable range: the copy reads it at the range's top, doubled into the param range.
+		// The node resolves past the cable range: the clipboard holds it whole, doubled, rather than at the range's top
 		DocAutoParam lane = lane_of((1 << 30) - 100,
 		                            {{.pos = 0, .value = (int64_t{1} << 30) + 900, .interpolated = false}}, false);
 		CopiedAutomation copied;
 		copyRegion(cable, lane, 0, 48, kLoop, true, copied);
-		expect(copied.nodes[0].value).to_equal(kInt32Max - 1);
+		expect(copied.nodes[0].value).to_equal((int64_t{1} << 31) + 1800);
 		DocAutoParam into = lane_of(-5000, {}, false);
 		pasteRegion(cable, into, 0, kLoop, 1.0F, kLoop, true, copied);
-		expect(node_value(0, into, into.nodes[0])).to_equal(int64_t{(1 << 30) - 1});
-		expect(into.nodes[0].offset()).to_equal(int64_t{(1 << 30) - 1 + 5000});
+		expect(node_value(0, into, into.nodes[0])).to_equal((int64_t{1} << 30) + 900);
+		expect(getValueAtPos(cable, into, 0, kLoop)).to_equal(1 << 30);
+	});
+
+	it("puts an overshooting ramp's stolen nodes back whole, its peak where it was", _ {
+		const int64_t peak = int64_t{kInt32Max} + (int64_t{1} << 29);
+		DocAutoParam lane = lane_of(0,
+		                            {{.pos = 0, .value = 0, .interpolated = false},
+		                             {.pos = 16, .value = peak, .interpolated = true},
+		                             {.pos = 32, .value = 0, .interpolated = true}},
+		                            false);
+		StolenNodes stolen;
+		stealNodes(LaneFrame{}, lane, 0, 48, kLoop, &stolen);
+		expect(lane.nodes.size()).to_equal(std::size_t{0});
+		insertStolenNodes(LaneFrame{}, lane, 0, 48, kLoop, stolen);
+		expect(lane.nodes.size()).to_equal(std::size_t{3});
+		if (lane.nodes.size() == 3) {
+			expect(node_value(0, lane, lane.nodes[1])).to_equal(peak);
+		}
+		expect(getValueAtPos(LaneFrame{}, lane, 18, kLoop)).to_equal(kInt32Max);
+	});
+
+	it("doubles a cable value within its range as it always did, the knob's end to 2^31 - 2", _ {
+		expect(cable_to_param_value(1 << 30)).to_equal(int64_t{kInt32Max} - 1);
+		expect(cable_to_param_value(-(1 << 30))).to_equal(-(int64_t{1} << 31));
+		expect(cable_to_param_value(12345)).to_equal(int64_t{24690});
 	});
 
 	it("keeps every value when a lane's nodes become absolute, and back", _ {

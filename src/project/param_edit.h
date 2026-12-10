@@ -29,6 +29,8 @@
 #include "project/lane_view.h"
 #include "project/param_automation.h" // DocAutoParam / ParamNode
 #include "project/param_layers.h"
+
+#include <algorithm>
 #include <cstdint>
 
 namespace deluge::project {
@@ -268,6 +270,15 @@ std::optional<RegionWriteResult> setValueForRegion(LaneFrame frame, DocAutoParam
                                                    int32_t value, int32_t effectiveLength, bool interpolateLeftNode,
                                                    bool interpolateRightNode, bool recordingLinearly, bool clockActive,
                                                    int32_t livePos, bool currentlyPlayingReversed);
+
+/// @brief A cable depth's value @p value as another param's: doubled. Within the cable's range it is held to 31 bits
+///        first, as it always was (so the knob's end, 2^30, doubles to 2^31 - 2); past it, it doubles whole.
+[[nodiscard]] constexpr int64_t cable_to_param_value(int64_t value) {
+	if (value >= kCableDepthRange.min && value <= kCableDepthRange.max) {
+		return std::min<int64_t>(value, (int64_t{1} << 30) - 1) * 2;
+	}
+	return add_saturating(value, value);
+}
 
 /// @brief Value carrier for copyRegion/pasteRegion: automation nodes on their own little timeline, always starting
 /// with a node at pos 0 (`width` is the number of ticks it spans).

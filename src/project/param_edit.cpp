@@ -214,18 +214,6 @@ int32_t rshiftRoundSigned(int32_t value, uint32_t rshift) {
 	// the half first would near INT32_MAX
 	return (value >> rshift) + ((value >> (rshift - 1)) & 1);
 }
-// Same as the engine's lshift_and_saturate<1>: clamp to the signed 31-bit range, then <<1 (a saturating doubling). Used
-// by copyRegion/pasteRegion for the patch-cable node-range <-> parameter-range conversion.
-int32_t lshiftAndSaturateBy1(int32_t val) {
-	if (val > 1073741823) { // 2^30 - 1
-		val = 1073741823;
-	}
-	else if (val < -1073741824) { // -2^30
-		val = -1073741824;
-	}
-	return val << 1;
-}
-
 int32_t firstAtOrAfter(const ParamNodeVector& nodes, int32_t key) {
 	auto it = std::ranges::lower_bound(nodes, key, {}, &RelativeParamNode::pos);
 	return static_cast<int32_t>(it - nodes.begin());
@@ -1179,11 +1167,12 @@ void copyRegion(LaneFrame frame, const DocAutoParam& p, int32_t startPos, int32_
 	if (insertingExtraNodeAtStart) {
 		ParamNode newNode;
 		newNode.pos = 0;
-		newNode.value = getValueAtPos(frame, p, static_cast<uint32_t>(startPos), loopLength);
+		newNode.value = wide_value_at_pos(LaneView::of(p, frame.baseline, frame.range), static_cast<uint32_t>(startPos),
+		                                  loopLength);
 		newNode.interpolated = false;
 
 		if (isPatchCable) {
-			newNode.value = lshiftAndSaturateBy1(newNode.value);
+			newNode.value = cable_to_param_value(newNode.value);
 		}
 
 		out.nodes.push_back(newNode);
@@ -1193,11 +1182,11 @@ void copyRegion(LaneFrame frame, const DocAutoParam& p, int32_t startPos, int32_
 	for (int32_t readingNodeI = startI; static_cast<int32_t>(out.nodes.size()) < numNodes; readingNodeI++) {
 		const RelativeParamNode& node = nodes[readingNodeI];
 		ParamNode newNode{.pos = node.pos - startPos,
-		                  .value = clamp_to(frame.range, node_value(frame.baseline, p, node)),
+		                  .value = node_value(frame.baseline, p, node),
 		                  .interpolated = node.interpolated()};
 
 		if (isPatchCable) {
-			newNode.value = lshiftAndSaturateBy1(newNode.value);
+			newNode.value = cable_to_param_value(newNode.value);
 		}
 
 		out.nodes.push_back(newNode);
@@ -1322,7 +1311,7 @@ void stealNodes(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t regionLen
 					ParamNode& dest = (*outStolen)[destI];
 					const RelativeParamNode& source = nodes[sourceI];
 					dest = {.pos = source.pos - pos,
-					        .value = clamp_to(frame.range, node_value(frame.baseline, p, source)),
+					        .value = node_value(frame.baseline, p, source),
 					        .interpolated = source.interpolated()};
 					if (dest.pos < 0) {
 						dest.pos += loopLength;

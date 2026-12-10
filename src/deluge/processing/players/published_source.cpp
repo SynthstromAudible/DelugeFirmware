@@ -35,9 +35,13 @@ int32_t PublishedSource::base(int32_t key) const {
 		}
 	}
 	if (const project::DocAutoParam* lane = collection_->findDocParamForKey(key)) {
-		return project::base_value(collection_->baselineOf(key), *lane);
+		return project::base_value(collection_->baselineOf(key), *lane, collection_->paramRange());
 	}
 	return 0; // a lane neither the model nor its publication holds
+}
+
+project::ParamRange PublishedSource::range() const {
+	return collection_->paramRange();
 }
 
 bool PublishedSource::reads_model() const {

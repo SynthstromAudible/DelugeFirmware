@@ -23,17 +23,17 @@
 namespace deluge::project {
 
 /// @brief One automation point with its value outright: a value at a position, optionally ramped to from the previous
-/// point. What the clipboard, stolen nodes and the files carry; a lane holds RelativeParamNodes.
+/// point. What the clipboard and stolen nodes carry; a lane holds RelativeParamNodes. The value is whole, unclamped,
+/// so a ramp past a limit copied or stolen and put back is the ramp it was.
 struct ParamNode {
 	/// Position, in ticks from the start of the automated span.
 	int32_t pos{0};
-	/// The value at this node.
+	/// The value at this node, unclamped.
 	///
-	/// For patch cables, this is stored in the range [-2^30, 2^30-1] while for all other parameter types the full range
-	/// is used (even for unipolar parameters!). This means when converting automation from patch cables to non-patch
-	/// cables, lshift_and_saturate<1>() must be used while conversion in the opposite direction (non-patch-cable to
-	/// patch-cable) a right shift by 1 is required.
-	int32_t value{0};
+	/// A patch cable's depth plays within [-2^30, 2^30] while every other param uses the full int32 range (even a
+	/// unipolar one), so automation converted from a cable to another param is doubled (cable_to_param_value()) and the
+	/// other way halved.
+	int64_t value{0};
 	/// Whether the value should be interpolated from the previous node to this one.
 	///
 	/// When false, the value should change only when this node is actually reached.

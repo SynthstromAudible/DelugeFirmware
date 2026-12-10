@@ -82,11 +82,6 @@ int32_t shown(const bridge::LaneTarget& lane) {
 	return lane.collection != nullptr ? players::shownValue(*lane.collection, lane.param_id) : 0;
 }
 
-/// @brief A patch cable's Q30 value as the param's Q31: doubled, held to 31 bits first, so its top is 2^31 − 2.
-int32_t cable_node_value(int32_t value) {
-	return as_clamp_then_shift<dsp::Q<31>>(dsp::Q<30>::from_raw(value)).raw();
-}
-
 bool is_automated(const project::DocAutoParam& doc) {
 	return !doc.nodes.empty();
 }
@@ -144,7 +139,8 @@ project::LaneView lane_view_of(const bridge::LaneTarget& lane) {
 	if (memory::onRenderTier()) {
 		return lane.collection->playedLane(lane.param_id);
 	}
-	return project::LaneView::of(*bridge::doc_of(lane), deluge::bridge::frame_of(lane).baseline, project::kFullRange);
+	const project::LaneFrame frame = deluge::bridge::frame_of(lane);
+	return project::LaneView::of(*bridge::doc_of(lane), frame.baseline, frame.range);
 }
 
 // This is mostly for "expression" params, which we frequently want to bump back to 0 - often when there is no
@@ -1002,11 +998,11 @@ void copy(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos,
 		if (insertingExtraNodeAtStart) {
 			ParamNode* newNode = &copiedParamAutomation->nodes[n];
 			newNode->pos = 0;
-			newNode->value = value_at_pos(lane, startPos, loop_length);
+			newNode->value = project::wide_value_at_pos(lane_view_of(lane), startPos, loop_length);
 			newNode->interpolated = false;
 
 			if (isPatchCable) {
-				newNode->value = cable_node_value(newNode->value);
+				newNode->value = project::cable_to_param_value(newNode->value);
 			}
 
 			n++;
@@ -1019,15 +1015,13 @@ void copy(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos,
 			const deluge::project::RelativeParamNode& nodeToCopy = nodesRef[readingNodeI];
 			ParamNode* newNode = &copiedParamAutomation->nodes[n];
 
-			*newNode = {
-			    .pos = nodeToCopy.pos - startPos,
-			    .value = deluge::project::clamp_to(deluge::project::kFullRange,
-			                                       deluge::project::node_value(deluge::bridge::frame_of(lane).baseline,
-			                                                                   *bridge::doc_of(lane), nodeToCopy)),
-			    .interpolated = nodeToCopy.interpolated()};
+			*newNode = {.pos = nodeToCopy.pos - startPos,
+			            .value = deluge::project::node_value(deluge::bridge::frame_of(lane).baseline,
+			                                                 *bridge::doc_of(lane), nodeToCopy),
+			            .interpolated = nodeToCopy.interpolated()};
 
 			if (isPatchCable) {
-				newNode->value = cable_node_value(newNode->value);
+				newNode->value = project::cable_to_param_value(newNode->value);
 			}
 
 			readingNodeI++;
@@ -1119,10 +1113,8 @@ goAgain:
 				while (sourceI < stopAtI) {
 					const deluge::project::RelativeParamNode& source = nodesRef[sourceI];
 					stolenNodes[destI] = {.pos = source.pos,
-					                      .value = deluge::project::clamp_to(
-					                          deluge::project::kFullRange,
-					                          deluge::project::node_value(deluge::bridge::frame_of(lane).baseline,
-					                                                      *bridge::doc_of(lane), source)),
+					                      .value = deluge::project::node_value(deluge::bridge::frame_of(lane).baseline,
+					                                                           *bridge::doc_of(lane), source),
 					                      .interpolated = source.interpolated()};
 
 					stolenNodes[destI].pos -= pos;
