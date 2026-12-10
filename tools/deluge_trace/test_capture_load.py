@@ -311,6 +311,13 @@ class RunTests(unittest.TestCase):
         self.assertFalse(self.meta["trace_started"])
         self.assertEqual(link.ops[-1], ("go",))
 
+    def test_a_fail_on_line_first_keeps_its_exit_code(self):
+        link = FakeLink()
+        self.run_capture(link, [b"panicked at x\n"])
+        self.assertEqual(self.pins_set(link), [])
+        self.assertEqual(self.finished[0][:2], (1, "fail"))
+        self.assertFalse(self.meta["trace_started"])
+
 
 class RemoteCopyTests(unittest.TestCase):
     def test_the_probe_side_files_run_on_their_own(self):
@@ -371,7 +378,10 @@ class ReleaseTraceMuxTests(unittest.TestCase):
             return orig(a)
 
         link.read_u32 = read
-        self.assertIn("power-cycle", self.release(link))
+        said = self.release(link)
+        self.assertIn("trace pins cleared, but the flash could not be read (no)", said)
+        self.assertIn("power-cycle", said)
+        self.assertNotIn("could not clear", said)
 
 
 if __name__ == "__main__":

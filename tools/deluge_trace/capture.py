@@ -201,11 +201,18 @@ def release_trace_pins(bus: MemBus, err=sys.stderr) -> None:
     again = "power-cycle the Deluge before the next probe load"
     try:
         jttrcsel = coresight.disable_trace_pins(bus)
+    except Exception as exc:  # noqa: BLE001 - runs in a finally and must not mask the original error
+        print(f"capture: could not clear the trace pins ({exc}): {again}", file=err)
+        return
+    try:
         verdict = probe_load.preflight(
             jttrcsel, bus.read_u32(probe_load.XIP_BASE), cleared=True
         )
     except Exception as exc:  # noqa: BLE001 - runs in a finally and must not mask the original error
-        print(f"capture: could not clear the trace pins ({exc}): {again}", file=err)
+        print(
+            f"capture: trace pins cleared, but the flash could not be read ({exc}): {again}",
+            file=err,
+        )
         return
     if verdict.action is probe_load.Action.REFUSE:
         print(f"capture: trace pins still hold the SPI flash: {again}", file=err)
@@ -483,7 +490,7 @@ def run(link, args, image, ranges, rtt_addr, out, meta, calls, finish) -> int:
         f"capture: {outcome[1]}, {len(trace)} trace bytes, {len(rtt.lines)} RTT lines",
         file=sys.stderr,
     )
-    if path is None:
+    if path is None and outcome[0] != 1:
         meta["run_outcome"] = outcome[1]
         return finish(
             3,
