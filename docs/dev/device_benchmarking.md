@@ -25,6 +25,55 @@ and memory. It paints the program stack before the core starts; the image's memo
 and logs `MEM` lines with each heap's free bytes, their low-water mark, and the stack's high-water mark. It
 parks the panel and stops the server afterwards unless `--no-park`.
 
+## Installing a loader or an app: `tools/rig_flash.py`
+
+Nobody presses the rig's buttons, so a loader or an app goes in over the probe:
+
+    tools/rig_flash.py backup DIR
+    tools/rig_flash.py write FILE.uf2 [--no-reset] [--confirm-loader]
+    tools/rig_flash.py restore DIR [--no-reset] [--confirm-loader]
+
+`write` loads the SDK's slot writer (deluge-sdk `hw-tests/slot-writer`; `--writer` or `$DELUGE_SLOT_WRITER`) straight
+into RAM, uploads the file to SDRAM and has the writer run the app-loader's own `USB UPDATE` checks and flash stores
+over it. The file's family decides where it goes: an app into the app slot, a loader into the boot slot the writer
+does not keep. Each write is read back. The writer then resets the board through the watchdog (`--no-reset` leaves it
+idle). The tool reports what booted: the core's PC and mode, the probe mailbox, and both boot slots' sequence and
+confirm words. The exit code is 0 for a write, 1 when the writer refused, 2 when the tool refused, 3 for a probe or
+link failure.
+
+- **Backup first.** `backup DIR` reads stage-0's block, both boot slots and the app slot through the flash window,
+  with their sizes and SHA-256s in `DIR/manifest.json`. `write` refuses without a backup in
+  `.superpowers/estate/dapp-v2-rig/flash-backup/` of the main checkout (`--estate`), and takes one first.
+- **Stage-0 is never written.** Every erase and program the writer makes goes through `deluge_loader::store`'s guard,
+  the same one the app-loader's stores use. The guard refuses any range that starts below boot slot A (flash offset
+  `0x010000`; stage-0's block is `0x000000..0x010000`), and any range not wholly inside one boot slot or the app slot.
+  An erase is judged by the whole 64 KB blocks it touches. The tool itself writes only RAM and the probe's registers.
+- **The trace pins.** Before it loads anything, `write` runs a probe load's trace-pin preflight
+  (`tools/probe_load.py`): it clears pins that hold the flash, and refuses when the flash still reads all 0xFF.
+- **The result.** The writer prints `SLOT-WRITER OK target=<loader|app> slot=<A|B|app> ...` or
+  `SLOT-WRITER REFUSED code=<n> <reason>` on RTT. It also writes a result block at `0x2000F220` in data-retention RAM,
+  which the watchdog reset keeps, away from the probe mailbox at `0x2000F000..0x2000F110`. The block's first word is
+  `SWRD` ready, `SWBZ` busy, `SWOK` done or `SWNO` refused; the refusal code, the target, the flash offset, the bytes
+  and a loader's sequence follow. A J-Link reads it afterwards with `mem32 0x6000F220 6`. The layout and the codes are
+  in `tools/rig_flash.py`'s docstring and the writer's module docs.
+- **A new loader and the watchdog.** Stage-0 reads a watchdog reset as a killed boot. So it rolls back from the
+  pending loader just written, at the reset that follows the write; the new loader takes its try at the next power-on
+  reset. `--confirm-loader` has the writer confirm it as the loader confirms itself, so stage-0 boots it now, with no
+  rollback from it.
+- **The protection.** A loader write lifts the boot region's protection, as the loader's self-update does. While the
+  lock-down is armed (a `flash-protect` loader launched an app since the flash last lost power), the writer refuses
+  with code 23: power-cycle the Deluge.
+
+Recovery, when a written loader does not start:
+
+- **A/B rollback.** Stage-0 boots the newest valid boot slot, and falls back to the other valid slot from a pending one
+  the watchdog killed. The writer never writes the newest confirmed slot, so there is always a confirmed loader to fall
+  back to. A loader written with `--confirm-loader` has no such fallback.
+- **A rescue image in RAM.** The slot writer runs from RAM whatever the flash holds: `restore DIR` (with
+  `--confirm-loader`, to boot it at once) writes the backed-up loader back as the newest. A known-good app-loader ELF
+  can be loaded straight into RAM the same way, with the halt-only reset and `load`
+  (`rig_flash.ram_load_commands()`, or `deluge-load` in `scripts/debug/gdbinit` through OpenOCD).
+
 ## Driving the panel from a script: the rig harness
 
 A `rig-harness` image takes level-3 UI scripts' gestures and reports what its panel shows, over RTT, so a
