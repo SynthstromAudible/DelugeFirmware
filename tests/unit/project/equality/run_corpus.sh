@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The model-equality gate over the song corpus: builds the standalone driver in the host tree (configured by
-# `./dbt test unit`) and runs it. The corpus is found as tests/integration/corpus/driver.py finds it:
-# $DELUGE_SONG_CORPUS, else $DELUGE_BACKUP/SONGS, else ~/Deluge Backup/SONGS.
+# `./dbt test unit`) and runs it. The corpus is the one tests/integration/corpus/driver.py chooses: DELUGE_SONG_CORPUS,
+# else the raw XML backup with DELUGE_SONG_CORPUS_RAW=1, else the upgraded corpus.
 #
 # Gate model-equality-corpus:
 #     every corpus song's model records survive a JSON round trip unchanged, proven by a driver built from the model and
@@ -21,15 +21,11 @@ if command -v flock >/dev/null; then
 else
     "${build[@]}" >/dev/null
 fi
-corpus=""
-for candidate in "${DELUGE_SONG_CORPUS:-}" "${DELUGE_BACKUP:+$DELUGE_BACKUP/SONGS}" "$HOME/Deluge Backup/SONGS"; do
-    if [[ -n "$candidate" && -d "$candidate" ]]; then
-        corpus="$candidate"
-        break
-    fi
-done
+# The corpus as tests/integration/corpus/driver.py chooses it: its path, then where it came from.
+{ read -r corpus; read -r source; } < <(python3 "$repo/tests/integration/corpus/driver.py" corpus)
 if [[ -z "$corpus" ]]; then
-    echo "model-equality-corpus: no song corpus (set DELUGE_SONG_CORPUS)" >&2
+    echo "model-equality-corpus: no song corpus ($source: no directory; set DELUGE_SONG_CORPUS)" >&2
     exit 77
 fi
+echo "CORPUS $corpus ($source)"
 exec "$tree/unit/project/equality/Debug/model_equality" "$corpus"

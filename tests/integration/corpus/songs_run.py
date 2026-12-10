@@ -164,6 +164,7 @@ def main(argv=None):
     ap.add_argument("--timeout", type=int, default=60)
     ap.add_argument("--jobs", type=int, default=driver.default_jobs())
     args = ap.parse_args(argv)
+    driver.announce_corpus(args.corpus)
 
     if not os.path.exists(args.binary):
         sys.exit(f"driver not built: {args.binary}\n  ./dbt test -n song-roundtrip")

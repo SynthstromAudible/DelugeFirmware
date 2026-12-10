@@ -4,11 +4,12 @@ A kit's rows live in the records (its track's, or the kit's own while no track h
 `DrumPool` (model/instrument/drum_pool.h), keyed by id. Nothing names a list of drums: no `firstDrum` member or read, no
 `Drum::next`, and no file key naming a kit row's drum by its position (`drumIndex`; a kit's selected drum is still saved
 by position, `selectedDrumIndex`, which is allowed by name). The key is looked for in src: a test may name it to show
-it is gone.
+it is gone. A reader may name it only to refuse it, `if (<node>.find("drumIndex") != nullptr) { return
+Error::FILE_UNSUPPORTED; }`: the form is tools/deluge-upgrade's to convert, and a load that meets it fails.
 
 Gate kit-drum-list:
-    a kit has no drum list: no firstDrum, no Drum::next, and no drumIndex key; its order is its rows record and its
-    drums a pool by id
+    a kit has no drum list: no firstDrum, no Drum::next, and no drumIndex key but a load's refusal of it; its order
+    is its rows record and its drums a pool by id
 """
 
 import re
@@ -27,6 +28,13 @@ def _strip_comments(text: str) -> str:
     return re.sub(r"//[^\n]*", "", text)
 
 
+# A reader refusing the position key: the one form of it src may hold.
+_REFUSAL = re.compile(
+    r'if\s*\(\s*\w+\s*\.\s*find\s*\(\s*"drumIndex"\s*\)\s*!=\s*nullptr\s*\)\s*\{\s*'
+    r"return\s+Error::FILE_UNSUPPORTED\s*;\s*\}"
+)
+
+
 def findings(root: Path = ROOT) -> list[str]:
     """Every list read or position-named row key in src and tests, as `path:line what`."""
     found = []
@@ -36,6 +44,9 @@ def findings(root: Path = ROOT) -> list[str]:
         for p in root.glob(pattern)
     ):
         text = _strip_comments(path.read_text(errors="replace"))
+        if path.is_relative_to(root / "src"):
+            # Blanked line for line, so a finding's line number still holds.
+            text = _REFUSAL.sub(lambda m: "\n" * m.group(0).count("\n"), text)
         checks = [(r"(?:->|\.)firstDrum\b", "reads a kit's drum list")]
         if path.is_relative_to(
             root / "src"
