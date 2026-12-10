@@ -1952,6 +1952,52 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		expect(isUIModeActive(UI_MODE_AUDITIONING)).to_be_false("and the audition");
 	});
 
+	// Three detents left under a held audition shorten the synth's first row by three squares, so square 14 is past the
+	// row's own loop end. Legacy (`main`'s code here) makes the press's velocity the instrument's default before the
+	// clip's pad press refuses a square past the row's end, so no note lands but the default has moved; the scene refuses
+	// the press whole, the row and the default as they were.
+	it("refuses a note press past a melodic row's own loop end, where legacy takes its velocity as the default", _ {
+		const uint8_t row = note_row(K::SYNTH, 0);
+		const Steps shortened =
+		    note_editor(K::SYNTH).down(kAudition, row).turn(EncoderRole::Horizontal, -3).up(kAudition, row);
+		const Steps press = Steps{}.down(14, 6).up(14, 6);
+		const uint8_t velocity = deluge::ui::scenes::automation::velocity_for_row(6);
+
+		LegacyRun run{K::SYNTH};
+		run.feed(shortened);
+		const std::string legacy_before = ne::clip_digest(*getCurrentInstrumentClip());
+		const uint8_t legacy_default = getCurrentInstrument()->defaultVelocity;
+		expect(legacy_default).not_().to_equal(velocity, "the default differs from the press's velocity");
+		run.feed(press);
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(legacy_before, "legacy adds no note");
+		expect(getCurrentInstrument()->defaultVelocity).to_equal(velocity, "legacy sets the default");
+
+		am::Rig rig{K::SYNTH};
+		am::LegacySide legacy{rig, false};
+		am::SceneSide scene{rig, legacy.popups()};
+		scene.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		const auto feed = [&](const Steps& steps) {
+			for (const diff::Step& step : steps.s) {
+				scene.feed(step, ++at);
+				(void)scene.frame(++at);
+			}
+		};
+		feed(shortened);
+		const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
+		const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
+		expect(static_cast<bool>(facts.row_squares(facts.row_at(clip, row)).past_end[14]))
+		    .to_be_true("square 14 is past the row's end");
+		const std::string scene_before = ne::clip_digest(*getCurrentInstrumentClip());
+		const uint8_t scene_default = getCurrentInstrument()->defaultVelocity;
+		feed(press);
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(scene_before, "the scene adds nothing");
+		expect(getCurrentInstrument()->defaultVelocity).to_equal(scene_default, "nor sets the default");
+		// The scene is in the note editor: a press on an empty square inside the row adds its note.
+		feed(Steps{}.down(5, 6).up(5, 6));
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).not_().to_equal(scene_before, "a press inside the row adds");
+	});
+
 	// CROSS_SCREEN alone toggles the arrangement's follow mode, which keeps the screen on the play cursor as playback
 	// leaves it; CROSS_SCREEN held over another button's press leaves the mode as it is. The live side never runs the
 	// arranger's frame or its CROSS_SCREEN release, so the scene's are checked here on their own.
