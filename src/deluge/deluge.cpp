@@ -303,9 +303,6 @@ void readButtonsAndPadsOnce() {
 }
 
 void setUIForLoadedSong(Song* song) {
-	// The automation view's arrangement context is the song's it was entered on: a loaded song's view starts on its
-	// clip.
-	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 
 	UI* newUI;
 	Clip* currentClip = song->getCurrentClip();
@@ -343,6 +340,13 @@ void setUIForLoadedSong(Song* song) {
 	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 }
 
+void setUIForNewSong(Song* song) {
+	// The automation view's arrangement context belongs to the song it was entered on: a song that comes in starts
+	// the view on its clip. A failed load's surviving song keeps it (setUIForLoadedSong alone).
+	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
+	setUIForLoadedSong(song);
+}
+
 void setupBlankSong() {
 	void* songMemory = deluge::memory::alloc_fast(sizeof(Song));
 	if (songMemory == nullptr) {
@@ -369,7 +373,7 @@ void setupBlankSong() {
 
 	AudioEngine::getReverbParamsFromSong(currentSong);
 
-	setUIForLoadedSong(currentSong);
+	setUIForNewSong(currentSong);
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	deluge::gui::instrumentLoad.songMadeCurrent();
 }

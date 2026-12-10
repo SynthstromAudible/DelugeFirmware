@@ -65,6 +65,7 @@ using deluge::ui::scenes::performance::kPerformanceSceneKind;
 using deluge::ui::scenes::performance::performance_scene;
 
 void setUIForLoadedSong(Song* song);
+void setUIForNewSong(Song* song);
 
 namespace {
 
@@ -1858,7 +1859,7 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 			expect(stack().depth()).to_equal(size_t{0});
 			rig.reseed(kind);
 			currentSong->runtimeView.inClipMinderViewOnLoad = true;
-			setUIForLoadedSong(currentSong);
+			setUIForNewSong(currentSong);
 			const std::string name = std::string{std::to_string(static_cast<int>(kind))};
 			expect(address(getRootUI())).to_equal(address(&automation_scene_root()), name);
 			expect(address(shellRuntime().rootHost())).to_equal(address(&automation_scene_root()), name);
@@ -1884,12 +1885,45 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 			shellHostUI.uisTakenDown();
 			rig.reseed(kind);
 			currentSong->runtimeView.inClipMinderViewOnLoad = true;
-			setUIForLoadedSong(currentSong);
+			setUIForNewSong(currentSong);
 			const std::string name = std::string{std::to_string(static_cast<int>(kind))};
 			expect(address(getRootUI())).to_equal(address(&automationView), name);
 			expect(automationView.onArrangerView).to_be_false(name);
 			expect(automation_on_arranger_view()).to_be_false(name);
 		}
+	});
+
+	// A load that fails once the UIs are down puts the surviving song's root back (`setUIForLoadedSong` alone): the
+	// song is the one the arrangement context was entered on, so the view comes back in it.
+	it("comes back as the root a failed load restores, in the arrangement context the view showed", _ {
+		am::Rig rig{K::ARRANGEMENT};
+		am::ShimSide side{rig};
+		opened(side);
+		expect(automation_on_arranger_view()).to_be_true();
+		shellHostUI.uisTakenDown();
+		currentSong->runtimeView.inClipMinderViewOnLoad = true;
+		getCurrentClip()->onAutomationClipView = true;
+		setUIForLoadedSong(currentSong);
+		expect(address(getRootUI())).to_equal(address(&automation_scene_root()));
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(automation_on_arranger_view()).to_be_true();
+		expect(static_cast<int>(automation_scene().automation_context().kind))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::automation::ContextKind::Arrangement));
+	});
+
+	it("opens legacy's view as a failed load restores it, in the arrangement context the view showed", _ {
+		am::Rig rig{K::ARRANGEMENT};
+		am::LegacySide side{rig};
+		side.enter();
+		(void)side.frame(diff::kFirstFrameMs);
+		expect(automationView.onArrangerView).to_be_true();
+		shellHostUI.uisTakenDown();
+		currentSong->runtimeView.inClipMinderViewOnLoad = true;
+		getCurrentClip()->onAutomationClipView = true;
+		setUIForLoadedSong(currentSong);
+		expect(address(getRootUI())).to_equal(address(&automationView));
+		expect(automationView.onArrangerView).to_be_true();
+		expect(automation_on_arranger_view()).to_be_true();
 	});
 });
 // clang-format on
