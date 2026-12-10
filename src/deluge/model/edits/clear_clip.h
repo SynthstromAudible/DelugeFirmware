@@ -49,14 +49,17 @@ private:
 	int32_t end_;
 };
 
-/// @brief Clears one row's notes in [start, start + length) (an overwriting paste into the selected drum's row).
+/// @brief Clears one row's notes in [start, start + length), a note reaching into it cut at its start (an overwriting
+///        paste into the selected drum's row; a tail press shortening a held note, on every screen of a wrap-editing
+///        clip).
 class ClearRowArea final : public ReversibleEdit {
 public:
-	/// @param row    The row.
-	/// @param start  The area's start, in ticks.
-	/// @param length Its length.
-	ClearRowArea(project::NoteRowAddress row, int32_t start, int32_t length)
-	    : row_(row), start_(start), length_(length) {}
+	/// @param row          The row.
+	/// @param start        The area's start, in ticks.
+	/// @param length       Its length.
+	/// @param every_screen Whether a wrap-editing clip clears the area on each of its screens.
+	ClearRowArea(project::NoteRowAddress row, int32_t start, int32_t length, bool every_screen = false)
+	    : row_(row), start_(start), length_(length), every_screen_(every_screen) {}
 
 	/// @return The row's notes before, as SetRowNotes; Error::BUG for a gone row.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
@@ -67,6 +70,7 @@ private:
 	project::NoteRowAddress row_;
 	int32_t start_;
 	int32_t length_;
+	bool every_screen_;
 };
 
 } // namespace deluge::edits

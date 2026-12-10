@@ -49,6 +49,8 @@ namespace deluge::players {
 /// @brief [interaction] The lane's value at @p pos (an unautomated lane's reads as its view does), or, @p pos negative,
 ///        the value playing now (shownValue()): the player's where one plays, else the model's.
 [[nodiscard]] int32_t valuePossiblyAtPos(ModelStackWithAutoParam& stack, int32_t pos);
+/// @copydoc valuePossiblyAtPos(ModelStackWithAutoParam&, int32_t)
+[[nodiscard]] int32_t valuePossiblyAtPos(const bridge::LaneTarget& lane, int32_t pos);
 
 /// @brief [interaction] Whether the player playing lane @p key of @p collection overrides it; nullopt when none plays
 /// it.

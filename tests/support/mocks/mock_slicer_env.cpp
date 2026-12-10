@@ -77,6 +77,8 @@ class FakeParamCollection final : public ParamCollection {
 public:
 	FakeParamCollection() : ParamCollection(sizeof(FakeParamCollection), nullptr) {}
 
+	AutoParam* findAutoParam(int32_t) override { return g_autoParam.get(); }
+
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation) override {
 		// The ModelStack classes are same-memory views of one buffer, which is how the real
 		// collections answer this too.
@@ -170,6 +172,15 @@ ModelStackWithThreeMainThings* deluge::gui::modelStackFor(const SoundTarget&, vo
 	auto* modelStack = static_cast<ModelStackWithThreeMainThings*>(memory);
 	modelStack->paramManager = g_paramManager.get();
 	return modelStack;
+}
+
+// The osc-volume lane the slicer resets: no lane here has an address, so there is none to reset.
+std::optional<deluge::bridge::LaneTarget> deluge::gui::patchedLaneFor(const SoundTarget& /*target*/,
+                                                                      int32_t /*paramId*/) {
+	return std::nullopt;
+}
+deluge::project::DocAutoParam* deluge::bridge::doc_of(const LaneTarget& /*lane*/) {
+	return nullptr;
 }
 
 AudioFileHolder* deluge::gui::audioFileHolderFor(const SoundTarget&) {
@@ -396,15 +407,6 @@ void ParamCollection::setPlayPos(uint32_t pos, ModelStackWithParamCollection* mo
 }
 void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane,
                                                    const deluge::model::LaneChange& change) {
-}
-bool ParamCollection::mayParamInterpolate(int32_t paramId) {
-	return false;
-}
-int32_t ParamCollection::paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) {
-	return 0;
-}
-int32_t ParamCollection::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) {
-	return 0;
 }
 void ParamCollection::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
 }

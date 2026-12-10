@@ -1028,21 +1028,37 @@ which the host's registry (`io/midi/device_registry.h`) maps to its cable.
   clocks; neither scene's `next_timer` reads live.
 * **A menu context binds exactly the ports it is given.** A caller that wants the device port passes it.
 
-* **The note and arrangement ports** are the interfaces the instrument clip, automation and arranger scenes share.
-  The note ports' host bodies run over the legacy clip views until their lanes re-point them; the arrangement's run
-  over the song by id. `NoteEdits` is a note's and a row's own
-  params by address (the menu's note and note-row editors and the held-note encoders; one undo step per write, a
-  missing melodic row answering nothing until a write makes it); `NoteRowEdits` the held-audition row edits (length,
-  rotation, Euclidean events, repeats, mute, the rows' scroll); `NoteWrites` note placement (place, remove, tail and
-  length, nudge, the held notes' moves); `ClipCommands` the clip screen's commands beyond `ClipEdits` (the key, a
-  kit row's save, a row's MIDI learns, quantize's end, the clip doubled). `ArrangementRows` reads the arrangement's
-  tracks, instances, play position and extent, `ArrangementScroll` writes its navigation and follow mode,
-  `ArrangementEdits` changes its instances (add, remove, resize, move, a clip set, given or cloned white, a clip
-  moved to the session, the time shift, the clear, the hold's undo step), and `TrackAudition` sounds a track from its row; `TrackEdits`'
-  track-addressed members (a new track, a type change, a preset step, a conversion, a move, a deletion) and
-  `LaunchActions`' arrangement mute, solo and arm serve a held arrangement row. `RootViews` takes the root views'
-  switches to each other (`to_automation` with an `AutomationEntry`, the instrument clip view's return, the arranger's
-  way to the session, holding a clip or not, into a clip, and to a track's rename), so no root view names another. The transition frames a clip's open draws into the
+* **The note and arrangement ports** are the interfaces the instrument clip, automation and arranger scenes share. The
+  note ports' hosts build every write from addresses and apply the model's Edits (`model/edits/`), and the legacy
+  instrument clip and automation views call the same hosts, so each write has one body. `NoteEdits` is a note's and a
+  row's own params by address (the menu's note and note-row editors and the held-note encoders): the host holds the
+  gesture (the first-turn gate, the values from `note_param_turn` / `row_param_turn`, the readouts and popups) and
+  applies `SetNoteParams`, `SetNoteVelocities` and `SetRowParams`, a held turn extending its step; a missing melodic row
+  answers nothing until a write makes it, and a row's direction is its plain row setting. `NoteRowEdits` is the
+  held-audition row edits: length, rotation, Euclidean events and repeats on `SetNoteRowLength`, `ShiftNoteRow`,
+  `SetEuclideanEvents` and `RepeatNoteEdit` (a run of turns one step, taken back as `main` takes it back), mute through
+  `toggle_row_mute`, a pitch's row made on its first write, the rows' scroll. `NoteWrites` is note placement: a square's
+  press, tail and release on `PlaceNote`, `SetNoteLength` and `RemoveNotes` / `ClearRowArea` (on every screen when the
+  clip wrap-edits), the nudge on `NudgeNote`, and the held notes' semitone move and scroll ride on `MoveNotes`, their
+  MPE carried with them. `ClipEdits::quantize` is a turn of the held quantize gesture on `QuantizeRow` (each row from
+  its notes before the first turn), answering the rows whose notes it changed for the repaint;
+  `ClipEdits::transpose_screen` moves the screen's notes along the key on `MoveNotes`; the kit-row members
+  (`create_drum`, `create_drum_row`, `delete_kit_row`, `delete_unused_kit_rows`, `move_kit_row`, `reorder_kit_row`,
+  `flip_drum`, `remove_drum`) apply the model's kit-row Edits, a sound drum ending in the preset browser. `ClipCommands`
+  is the clip screen's commands beyond `ClipEdits`: the key (`ChangeScale`), a kit row's save, a row's MIDI learns,
+  quantize's end, the clip doubled (`MultiplyClip`). `NoteClipboard` copies and pastes a window of the clip's notes
+  (`ClearArea` / `ClearRowArea` then `PasteNoteRow`, one `NOTES_PASTE` step) or of a gold knob's automation
+  (`PasteParamAutomation`); the clipboard is the host's, and the pattern files are written from it and read into it
+  (`gui/ui/shell_host/note_clipboard.h`). MPE played while notes are held goes into them through
+  `model/note/mpe_capture.h`, which the instruments call and the host defines. The arrangement's hosts run over the
+  song by id. `ArrangementRows` reads the arrangement's tracks, instances, play position and extent,
+  `ArrangementScroll` writes its navigation and follow mode, `ArrangementEdits` changes its instances (add, remove,
+  resize, move, a clip set, given or cloned white, a clip moved to the session, the time shift, the clear, the hold's
+  undo step), and `TrackAudition` sounds a track from its row; `TrackEdits`' track-addressed members (a new track, a
+  type change, a preset step, a conversion, a move, a deletion) and `LaunchActions`' arrangement mute, solo and arm
+  serve a held arrangement row. `RootViews` takes the root views' switches to each other (`to_automation` with an
+  `AutomationEntry`, the instrument clip view's return, the arranger's way to the session, holding a clip or not, into
+  a clip, and to a track's rename), so no root view names another. The transition frames a clip's open draws into the
   transition store are legacy-side, one body per destination (`gui/ui/shell_host/clip_frames.h`).
   `tests/integration/ui/scenes/support/note_edit_fakes.h` holds a fake of each for the lanes' specs.
 * **The host side** is `src/deluge/gui/ui/shell_host/`, one file per port, built into `deluge::gui::shell_host::host_ports()` by
@@ -1160,7 +1176,7 @@ stack cites by line hundreds of times.
 | **`Slicer` declares 432 bytes of stack it never touches, twice.** `renderMainPads`' REGION arm declares `RGB myImage[kDisplayHeight][kDisplayWidth + kSideBarWidth]` and renders into the caller's `image`; `buttonAction`'s BACK arm declares the same array and renders into `PadLEDs::image`. Both are uninitialised, unread and unwritten — 8 × 18 × 3 bytes each on a small UI stack — the residue of the MANUAL arm, the one place the array is used. Harmless as written; nothing to port. | cosmetic / stack pressure | this row; `slicing/slicer_scene.cpp`'s `button_action` BACK comment |
 | **`Slicer::selectEncoderAction`'s slice-count wrap fires only on an exact hit.** The REGION arm is `numClips += offset; if (numClips == 257) numClips = 2; else if (numClips == 1) numClips = 256;` — equality, and `offset` is whole detents, so a fast turn steps over both ends: 256 + 2 is 258, and from the opening 16 a single −20 turn lands on **−4**, which the page shows and nothing re-checks before `doSlice`. The port reproduces it, including the `int16_t` width. | user-visible, not a crash | `slicing/slicer_scene.cpp`'s `select_encoder`; the "steps past the wrap" and "drive the REGION count negative" examples in `tests/integration/ui/scenes/slicer_scene_spec.cpp` |
 | **Use-after-free in `main`'s `AudioRecorder::finishRecording`.** It frees through the member (`discardRecorder` → `~SampleRecorder` + `delugeDealloc`) and only then clears `recorder` and `recordingSource`. In that window the pointer dangles while the channel still says LEFT/STEREO, and `AudioEngine::setMonitoringMode`, reached from `renderAudio` on the priority-0 audio task — which runs on the **preemptive** executor — tests that pair and dereferences the recorder. The `recorder != nullptr` check does not help: the pointer is non-null and freed. The port clears the channel first, then the pointer, then frees, with a compiler barrier between the stores. Every take ends that way: the pair has one writer, `AudioEngine::setForegroundRecording`, and `deluge::recording`'s `finishRecording` clears through it before it frees; `main` still frees first. | **crash / memory corruption** | `AudioEngine::setForegroundRecording`'s contract; `processing/recording/foreground_recording.cpp`'s `finishRecording` |
-| **`View::modButtonAction` dereferences a pointer its sibling null-checks.** `ModControllable::getModKnobMode()` returns null for a controllable without mod-knob banks; `View::getModKnobMode` tests it, while `modButtonAction` reads `*activeModControllableModelStack.modControllable->getModKnobMode()` unguarded on a press outside the clip-minder views. `CVInstrument` is the one active mod controllable that keeps the null default, so the case is a mod button pressed while a CV track's knobs are the target. Established by reading, not reproduced. Here `knobFocusFromStack` maps a CV track to no focus, and `ModKnobs::section_button` returns on that empty focus, so the press changes nothing; `main` faulted until #5384, which returns on the null mode, so now both change nothing. | fixed on `main` (#5384) | `gui/views/knob_focus_from_stack.cpp`'s `knobFocusFromStack`; `services/mod_knobs.cpp`'s `section_button` |
+| **`View::modButtonAction` dereferences a pointer its sibling null-checks.** `ModControllable::getModKnobMode()` returns null for a controllable without mod-knob banks; `View::getModKnobMode` tests it, while `modButtonAction` reads `*activeModControllableModelStack.modControllable->getModKnobMode()` unguarded on a press outside the clip-minder views. `CVInstrument` is the one active mod controllable that keeps the null default, so the case is a mod button pressed while a CV track's knobs are the target. Established by reading, not reproduced. Here `knobFocusFrom` maps a CV track to no focus, and `ModKnobs::section_button` returns on that empty focus, so the press changes nothing; `main` faulted until #5384, which returns on the null mode, so now both change nothing. | fixed on `main` (#5384) | `gui/views/knob_focus_from_owner.cpp`'s `knobFocusFrom`; `services/mod_knobs.cpp`'s `section_button` |
 | **`View::setKnobIndicatorLevel` reads an uninitialised `int32_t`.** `knobPos` is assigned when the param has an `autoParam`, when `paramId == 255`, and when the descriptor is not just a param, and left unassigned on the fourth path — no `autoParam`, `paramId != 255`, `(paramId & 0x0000FF00) == 0x0000FF00` — then passed to `indicator_leds::setKnobIndicatorLevel`, which lights the gold knob's column from whatever was on the stack. The port declares nothing for that knob, which leaves the column as it was (the shell's rule for an undeclared indicator). | undefined behaviour; a wrong indicator | `services/mod_knobs.cpp`'s `indicator_level`; `services/mod_target.h`'s `ModIndicatorInfo` |
 | **`ClipView::getTickSquare` compares a scroll against the zoom.** The arm that stops following an auto-extending linear recording restores the remembered scroll only `if (newXScroll != …xZoom[NAVIGATION_CLIP])`; the guard's purpose — skip a restore that moves nothing — needs `xScroll`. So the restore is skipped whenever the remembered scroll equals the current zoom (the view stays where the follow pushed it), and performed when it equals the current scroll (a redraw, and a scroll popup, for a move of zero). Reached whenever a linear recording auto-extends past the right edge and stops. Established by driving legacy's `getTickSquare` from both sides; the port reproduces it. | user-visible, not a crash | `timeline/timeline.h`'s `tick_square` warning; `timeline/timeline.cpp`'s file comment; `tests/integration/ui/scenes/timeline_spec.cpp` |
 | **`AudioClipView::setClipLengthEqualToSampleLength`'s "NO SAMPLE" arm is dead, and the live arm misleads.** The guard tests `audioClip.guide.audioFileHolder`, which `AudioClip`'s constructor points permanently at its own member, so the `else` is unreachable. With no sample loaded the taken arm adjusts by `getLoopLengthAtSystemSampleRate`, which falls back to the clip's own loop length, and tells the user "CLIP LENGTH ADJUSTED" over a change of zero. `MenuAction::SetClipLengthToSampleLength` calls the same method, so the menu reaches it too. | user-visible, not a crash | this row |

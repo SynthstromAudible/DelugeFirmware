@@ -7,9 +7,9 @@
  *
  * The SRAM heap (region 1) is rza1-rt's link.x's [__sram_heap_start, __sram_heap_end).
  *
- * Initialised SDRAM content (.sdram_init) is linked at its SDRAM address only; the image carries it
- * deflated in .sdram_init_pack, written by the build's staging, since the debugger can't write
- * SDRAM at download. The Rust boot inflates it after Board::new. NOLOAD bss is zeroed by the boot.
+ * Initialised SDRAM content (.sdram_init, .sdram_exidx) is ordinary loadable content at its SDRAM
+ * address: the app-loader places every segment of the image before it branches, and a probe loads
+ * through the loader. NOLOAD bss is zeroed by the boot.
  *
  * An input section goes to the FIRST output section whose pattern matches it, in command-line
  * script order and before the INSERTs are applied. rza1-rt's link.x's `.bss` takes every `.bss.*` and its
@@ -77,16 +77,11 @@ SECTIONS {
 
 /* ---- The image's tail: what only the boot reads ----
  *
- * The SDRAM content's load copy, compressed, and the C++ constructor list end the image, after
- * .ARM.exidx. The boot inflates the one into SDRAM and runs the other (boot_mem.rs) before the app
- * creates its heaps, and neither is read again, so the SRAM heap starts where this tail does
- * (`__sram_heap_base`, which rza1-rt's link.x honours). Placing them here also keeps the vector
- * table the image's first loadable byte, where the bootloader reads its header. */
+ * The C++ constructor list ends the image, after .ARM.exidx. The boot reads it (boot_mem.rs) while
+ * the constructors run, and a constructor creates the SRAM heap, so the heap starts after the list
+ * (`__sram_heap_base`, which rza1-rt's link.x honours). */
 SECTIONS {
-    /* Initialised SDRAM content, linked at its SDRAM address only: the ELF carries the bytes, the
-     * image carries them deflated in .sdram_init_pack below. The build's staging
-     * (scripts/tasks/sdram_pack.py) packs them and makes this section no-load, so neither the image
-     * nor a debugger's load writes SDRAM before the boot has started it. */
+    /* Initialised SDRAM content, loaded at its SDRAM address. */
     .sdram_init : ALIGN(16) {
         PROVIDE(__sdram_init_start = .);
         /* The code run from SDRAM, which the crash reporter counts as code (peripherals/fault.rs). */
@@ -151,11 +146,10 @@ SECTIONS {
         *(.ARM.extab* .gnu.linkonce.armextab.*)
     } > SDRAM
 
-    /* The C++ unwind index. Only a throw reads it and the tables above, never before the boot has
-     * inflated them and rarely after, so they cost SDRAM rather than SRAM. Their entries are prel31
+    /* The C++ unwind index. Only a throw reads it and the tables above, rarely, so they live in
+     * SDRAM rather than SRAM. Their entries are prel31
      * offsets, which reach the SRAM code from here (+-1 GB). Its own output section because lld
-     * puts SHT_ARM_EXIDX in no PROGBITS one; right after .sdram_init, so the pack covers both as one
-     * span (scripts/tasks/sdram_pack.py) and the boot inflates [__sdram_init_start, __sdram_init_end). */
+     * puts SHT_ARM_EXIDX in no PROGBITS one. */
     .sdram_exidx : ALIGN(4) {
         __sdram_exidx_start = .;
         *(.ARM.exidx* .gnu.linkonce.armexidx.*)
@@ -166,20 +160,6 @@ SECTIONS {
      * so an entry left in link.x's .ARM.exidx would make every throw through it terminate. */
     ASSERT(SIZEOF(.ARM.exidx) == 0 && __sdram_exidx_end > __sdram_exidx_start,
            "sdram_sections.x: the unwind index is not all in .sdram_exidx")
-
-    /* The deflated load copy, reserved zero-filled and written after the link. Its size, __sdram_init_pack_size, is
-     * the pack's own, which only a link can measure: the device link (scripts/tasks/device_link.py) relinks until the
-     * content packs into exactly the reserve it was linked with, and the staging (scripts/tasks/sdram_pack.py) fails
-     * the build when the content does not deflate into the reserve, so an image never carries a cut pack. A link
-     * that gives no size fails here, on the undefined symbol. Every byte of it is room the image needs below the RTT
-     * reserve (the first-stage loader copies the image in 64 KB blocks up to __metadata_code_end), though not runtime
-     * SRAM: the SRAM heap starts here. */
-    .sdram_init_pack : ALIGN(16) {
-        __sdram_init_pack_start = .;
-        BYTE(0)
-        . = __sdram_init_pack_start + __sdram_init_pack_size;
-        __sdram_init_pack_end = .;
-    } > RAM
 
     /* The end of all static SDRAM content, where the SDRAM heap starts. `.sdram_bss` precedes
      * `.sdram_init` in the region, but neither the boot nor the heap relies on which comes first. */
@@ -195,12 +175,14 @@ SECTIONS {
         PROVIDE(__init_array_end = .);
     } > RAM
 
-    __sram_heap_base = ALIGN(__sdram_init_pack_start, 16);
+    __sram_heap_base = ALIGN(__init_array_end, 16);
+    ASSERT(__sram_heap_base >= ADDR(.init_array) + SIZEOF(.init_array),
+           "sdram_sections.x: the SRAM heap starts inside the constructor list")
 
-    /* The heap runs from the tail to __sram_heap_end, so every zero-init section must lie below the
-     * tail: one above it would be inside the heap. */
+    /* The heap runs from just after the constructor list to __sram_heap_end, so every zero-init
+     * section must lie below the list's end: one above it would be inside the heap. */
     ASSERT(__bss_end__ <= __sram_heap_base && __frunk_slack_end <= __sram_heap_base && ttb_mmu1_end <= __sram_heap_base,
-           "sdram_sections.x: zero-init data lies above the boot-only tail, inside the SRAM heap")
+           "sdram_sections.x: zero-init data lies above the constructor list, inside the SRAM heap")
 
     /* The setting tables are about 16 KB: far less here means the pattern above no longer
      * matches them and they sit in SRAM's .rodata. */

@@ -19,8 +19,10 @@
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "memory/heaps.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
 #include "processing/players/address_index.h"
@@ -120,10 +122,14 @@ int32_t shownValue(const ModelStackWithAutoParam& stack) {
 }
 
 int32_t valuePossiblyAtPos(ModelStackWithAutoParam& stack, int32_t pos) {
-	if (pos < 0 || stack.autoParam == nullptr) {
-		return shownValue(stack);
+	return valuePossiblyAtPos(bridge::target_of(stack, std::nullopt), pos);
+}
+
+int32_t valuePossiblyAtPos(const bridge::LaneTarget& lane, int32_t pos) {
+	if (pos < 0 || lane.auto_param == nullptr) {
+		return shownValue(lane);
 	}
-	return stack.autoParam->getValueAtPos(pos, &stack);
+	return automation::value_at_pos(lane, static_cast<uint32_t>(pos), automation::loop_length_of(lane));
 }
 
 std::optional<bool> playingOverride(const ParamCollection& collection, int32_t key) {

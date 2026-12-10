@@ -30,14 +30,18 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/set_mod_knob_cc.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
 #include "modulation/arpeggiator.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param_set.h"
 #include "processing/players/reaction_counts.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
+#include "project/owner_key.h"
+#include "project/param_automation.h"
 #include "storage/storage_manager.h"
 #include "util/etl_string.h"
 #include <algorithm>
@@ -114,15 +118,23 @@ void MIDIInstrument::setOutputMPEY(CCNumber v) {
 	}
 }
 
-bool MIDIInstrument::doesAutomationExistOnMIDIParam(ModelStackWithThreeMainThings* modelStack, int32_t cc) {
-	bool automationExists = false;
+bool MIDIInstrument::doesAutomationExistOnMIDIParam(::Song& song, const deluge::project::OwnerKey& key, int32_t cc) {
+	const std::optional<deluge::bridge::LaneTarget> lane = learnedLaneFor(song, key, cc, false);
+	return lane && lane->auto_param != nullptr && !deluge::bridge::doc_of(*lane)->nodes.empty();
+}
 
-	ModelStackWithAutoParam* modelStackWithAutoParam = getParamToControlFromInputMIDIChannel(cc, modelStack);
-	if (modelStackWithAutoParam->autoParam) {
-		automationExists = modelStackWithAutoParam->autoParam->isAutomated(*modelStackWithAutoParam->doc());
+std::optional<deluge::bridge::LaneTarget>
+MIDIInstrument::learnedLaneFor(::Song& song, const deluge::project::OwnerKey& key, int32_t cc, bool create) {
+	if (cc < 0 || cc >= kNumCCExpression) {
+		return std::nullopt;
 	}
-
-	return automationExists;
+	if (cc == CC_NUMBER_PITCH_BEND || cc == CC_NUMBER_Y_AXIS || cc == CC_NUMBER_AFTERTOUCH) {
+		return MelodicInstrument::learnedLaneFor(song, key, cc, create);
+	}
+	const deluge::project::ParamAddress address = deluge::project::ParamAddress::of(
+	    key.owner, {deluge::project::ParamSpace::MIDI_CC, deluge::plugin::ParamId{static_cast<uint32_t>(cc)}},
+	    key.clip_id);
+	return create ? deluge::bridge::lane_exact(song, address) : deluge::bridge::lane_exact_found(song, address);
 }
 
 bool MIDIInstrument::appendCCName(etl::istring& buf, int32_t cc) {
@@ -154,8 +166,7 @@ bool MIDIInstrument::appendCCName(etl::istring& buf, int32_t cc) {
 	return false;
 }
 
-ModelStackWithAutoParam*
-MIDIInstrument::getParamToControlFromInputMIDIChannel(int32_t cc, ModelStackWithThreeMainThings* modelStack) {
+ModelStackWithAutoParam* MIDIInstrument::ccParamOnStack(int32_t cc, ModelStackWithThreeMainThings* modelStack) {
 	// ensure that we are trying to create a param for a valid cc number
 	bool is_cc_valid = ((cc >= 0) && (cc < kNumCCExpression));
 
@@ -803,55 +814,34 @@ deluge::project::ModKnobCc MIDIInstrument::modKnobCcOf(int8_t cc) {
 	return {.kind = Kind::NUMBER, .number = static_cast<uint8_t>(cc)};
 }
 
-Error MIDIInstrument::moveAutomationToDifferentCC(int32_t oldCC, int32_t newCC,
-                                                  ModelStackWithThreeMainThings* modelStack) {
-
-	ModelStackWithAutoParam* modelStackWithAutoParam = getParamToControlFromInputMIDIChannel(oldCC, modelStack);
-
-	AutoParam* oldParam = modelStackWithAutoParam->autoParam;
-	if (!oldParam) {
+Error MIDIInstrument::moveAutomationToDifferentCC(::Song& song, const deluge::project::OwnerKey& key, int32_t oldCC,
+                                                  int32_t newCC) {
+	const std::optional<deluge::bridge::LaneTarget> oldLane = learnedLaneFor(song, key, oldCC, true);
+	if (!oldLane || oldLane->auto_param == nullptr) {
 		return Error::NONE;
 	}
 
+	// The move tells the view nothing, as the stack it was made with did not: each lane is swapped without its address.
+	const auto unaddressed = [](deluge::bridge::LaneTarget lane) {
+		lane.address.reset();
+		return lane;
+	};
 	AutoParamState state;
-	oldParam->swapState(&state, deluge::bridge::target_of(*modelStackWithAutoParam, std::nullopt));
+	deluge::automation::swap_state(unaddressed(*oldLane), &state);
 
-	// Delete or clear old parameter
-	MIDIParamCollection* midiParamCollection = modelStackWithAutoParam->paramManager->getMIDIParamCollection();
-
-	// CC (besides 74)
-	if (modelStackWithAutoParam->paramCollection == midiParamCollection) {
-		midiParamCollection->params.deleteAtKey(oldCC);
-	}
-
-	// Expression param
-	// Only reset it if it really is an expression param - otherwise this would write to the wrong object or past the
-	// end of params[]. Skipping the reset is harmless; the old state still moves to the new CC below.
-	else if (modelStackWithAutoParam->paramCollection != modelStack->paramManager->getExpressionParamSet()) {
-		if constexpr (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("E415");
-		}
-	}
-	else if (modelStackWithAutoParam->paramId >= kNumExpressionDimensions) {
-		if constexpr (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("E416");
-		}
+	// Delete the old CC's lane, or zero an expression lane's store slot (the persisted source).
+	if (oldLane->address && oldLane->address->space == deluge::project::ParamSpace::MIDI_CC) {
+		static_cast<MIDIParamCollection*>(oldLane->collection)->params.deleteAtKey(oldCC);
 	}
 	else {
-		// Zero the store slot (it's the persisted source).
-		auto* eps = (ExpressionParamSet*)modelStackWithAutoParam->paramCollection;
-		int32_t pid = modelStackWithAutoParam->paramId;
-		eps->params[pid].setBase(*eps->docForParam(pid), 0);
+		deluge::project::set_base(*deluge::bridge::doc_of(*oldLane), 0);
 	}
 
-	modelStackWithAutoParam = getParamToControlFromInputMIDIChannel(newCC, modelStack);
-	AutoParam* newParam = modelStackWithAutoParam->autoParam;
-	if (!newParam) {
+	const std::optional<deluge::bridge::LaneTarget> newLane = learnedLaneFor(song, key, newCC, true);
+	if (!newLane || newLane->auto_param == nullptr) {
 		return Error::INSUFFICIENT_RAM;
 	}
-
-	newParam->swapState(&state, deluge::bridge::target_of(*modelStackWithAutoParam, std::nullopt));
-
+	deluge::automation::swap_state(unaddressed(*newLane), &state);
 	return Error::NONE;
 }
 
@@ -860,7 +850,7 @@ int32_t MIDIInstrument::moveKnobCCAutomation(int32_t knob, int32_t offset, Song&
 	if (oldCC >= CC_NUMBER_NONE) {
 		return -1;
 	}
-	// Every clip of the track, each through its own stack: the session's, then the arrangement's own.
+	// Every clip of the track, each by its owner key: the session's, then the arrangement's own.
 	std::vector<InstrumentClip*> clips;
 	for (Clip* clip : song.live.clips.session_clips) {
 		if (clip->output == this) {
@@ -872,8 +862,8 @@ int32_t MIDIInstrument::moveKnobCCAutomation(int32_t knob, int32_t offset, Song&
 			clips.push_back(static_cast<InstrumentClip*>(instance.clip));
 		}
 	}
-	const auto stackOf = [&](InstrumentClip* clip, char* memory) {
-		return setupModelStackWithThreeMainThingsButNoNoteRow(memory, &song, this, clip, &clip->paramManager);
+	const auto keyOf = [](InstrumentClip* clip) {
+		return deluge::project::OwnerKey{.owner = deluge::project::OwnerId::clip(clip->id())};
 	};
 	// Whether @p clip holds @p cc's param already: a plain CC only once something set it; an expression dimension
 	// (bend, aftertouch, the Y axis) always. Looking it up through the stack would make it.
@@ -888,9 +878,7 @@ int32_t MIDIInstrument::moveKnobCCAutomation(int32_t knob, int32_t offset, Song&
 		if (!holds(clip, cc)) {
 			return false;
 		}
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithAutoParam* param = getParamToControlFromInputMIDIChannel(cc, stackOf(clip, memory));
-		return param->autoParam != nullptr && param->autoParam->isAutomated(*param->doc());
+		return doesAutomationExistOnMIDIParam(song, keyOf(clip), cc);
 	};
 
 	// The next CC no clip of the track automates.
@@ -905,8 +893,7 @@ int32_t MIDIInstrument::moveKnobCCAutomation(int32_t knob, int32_t offset, Song&
 	// Each clip that holds the old CC carries it to the new one; a clip without it has nothing to carry.
 	for (InstrumentClip* clip : clips) {
 		if (holds(clip, oldCC)) {
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			moveAutomationToDifferentCC(oldCC, newCC, stackOf(clip, memory));
+			moveAutomationToDifferentCC(song, keyOf(clip), oldCC, newCC);
 		}
 	}
 	modKnobCCAssignments[knob] = static_cast<int8_t>(newCC);
@@ -1360,8 +1347,7 @@ ModelStackWithAutoParam* MIDIInstrument::getModelStackWithParam(ModelStackWithTi
 		if (paramManager && paramManager->containsAnyParamCollectionsIncludingExpression()) {
 
 			// A MIDI output names its lanes by number, whatever the target's space.
-			modelStackWithParam = getParamToControlFromInputMIDIChannel(static_cast<int32_t>(target.id.value),
-			                                                            modelStackWithThreeMainThings);
+			modelStackWithParam = ccParamOnStack(static_cast<int32_t>(target.id.value), modelStackWithThreeMainThings);
 		}
 	}
 

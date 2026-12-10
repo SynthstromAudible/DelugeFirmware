@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_view.h"
-#include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_follow.h"
@@ -27,18 +26,22 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/bend_range_for.h"
 #include "model/edits/edit.h"
+#include "model/edits/note_address_for.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_param_value.h"
 #include "model/instrument/live_note.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/note/mpe_capture.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/arpeggiator.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "project/owner_key.h"
 #include "util/notify.h"
 #include <algorithm>
 #include <cstdint>
@@ -146,11 +149,13 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 			if (showsHighlights) {
 				highlightNoteValue = velocity;
 			}
-			// MPE stuff - if editing note, we need to record the initial values which might have been sent before this
-			// note-on.
-			instrumentClipView.reportMPEInitialValuesForNoteEditing(
-			    modelStackWithNoteRow,
-			    mpeValues); // Hmm, should we really be going in here even when it's not MPE input?
+			// Notes held for editing on the row take the expression values sent before this note-on (zero for
+			// input that is not MPE)
+			if (const std::optional<deluge::project::NoteRowAddress> row =
+			        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+				deluge::model::mpe_note_on(*row, std::span<const int16_t, kNumExpressionDimensions>{
+				                                     mpeValues, static_cast<size_t>(kNumExpressionDimensions)});
+			}
 
 			deluge::model::live_note::NoteOn noteOn{.velocity = velocity,
 			                                        .record_mpe = mpeValuesOrNull != nullptr,
@@ -163,8 +168,11 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 			if (showsHighlights) {
 				highlightNoteValue = 0;
 			}
-			if (notesAuditioned.contains(note) && modelStackWithNoteRow->getNoteRowAllowNull() != nullptr) {
-				instrumentClipView.reportNoteOffForMPEEditing(modelStackWithNoteRow);
+			if (notesAuditioned.contains(note)) {
+				if (const std::optional<deluge::project::NoteRowAddress> row =
+				        deluge::edits::noteRowAddressFor(*modelStackWithNoteRow)) {
+					deluge::model::mpe_note_off(*row);
+				}
 			}
 			deluge::model::live_note::melodic_off(*modelStack, *this, note, velocity, shouldRecordNotes);
 		}
@@ -372,7 +380,8 @@ void MelodicInstrument::offerBendRangeUpdate(ModelStack* modelStack, MIDICable& 
 				// If existing automation, don't do it.
 				if (activeClip) {
 					if (whichBendRange == BEND_RANGE_MAIN) {
-						if (expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
+						if (deluge::bridge::bend_automated_in(*modelStack->song, *activeClip,
+						                                      deluge::model::owner_of(*this))) {
 							return;
 						}
 					}
@@ -494,38 +503,31 @@ bool MelodicInstrument::isAnyAuditioningHappening() {
 	return !notesAuditioned.empty();
 }
 
-// Virtual function, gets overridden.
-ModelStackWithAutoParam*
-MelodicInstrument::getParamToControlFromInputMIDIChannel(int32_t cc, ModelStackWithThreeMainThings* modelStack) {
-
-	modelStack->paramManager->ensureExpressionParamSetExists();
-	ParamCollectionSummary* summary = modelStack->paramManager->getExpressionParamSetSummary();
-
-	ExpressionParamSet* mpeParams = (ExpressionParamSet*)summary->paramCollection;
-	if (!mpeParams) {
-		return modelStack->addParam(nullptr, nullptr, 0, nullptr); // Crude way of saying "none".
-	}
-
-	int32_t paramId;
-
+namespace {
+/// The expression dimension input CC @p cc turns: bend, the Y axis, aftertouch; none for any other.
+std::optional<uint32_t> expressionDimensionOf(int32_t cc) {
 	switch (cc) {
 	case CC_NUMBER_PITCH_BEND:
-		paramId = 0;
-		break;
-
+		return 0;
 	case CC_NUMBER_Y_AXIS:
-		paramId = 1;
-		break;
-
+		return 1;
 	case CC_NUMBER_AFTERTOUCH:
-		paramId = 2;
-		break;
-
+		return 2;
 	default:
-		__builtin_unreachable();
+		return std::nullopt;
 	}
+}
+} // namespace
 
-	return modelStack->addParam(mpeParams, summary, paramId, &mpeParams->params[paramId]);
+std::optional<deluge::bridge::LaneTarget>
+MelodicInstrument::learnedLaneFor(::Song& song, const deluge::project::OwnerKey& key, int32_t cc, bool create) {
+	const std::optional<uint32_t> dimension = expressionDimensionOf(cc);
+	if (!dimension) {
+		return std::nullopt;
+	}
+	const deluge::project::ParamAddress address = deluge::project::ParamAddress::of(
+	    key.owner, {deluge::project::ParamSpace::EXPRESSION, deluge::plugin::ParamId{*dimension}}, key.clip_id);
+	return create ? deluge::bridge::lane_exact(song, address) : deluge::bridge::lane_exact_found(song, address);
 }
 
 // Big part of this function is that it can decide to call possiblyCloneForArrangementRecording().
@@ -546,19 +548,17 @@ void MelodicInstrument::processParamFromInputMIDIChannel(int32_t cc, int32_t new
 		}
 	}
 
-	ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(0, nullptr);
+	// The owner the input's lanes are in: the clip (its take, once cloned), or with none the backed-up params.
+	const std::optional<deluge::project::ParamAddress> owner = deluge::edits::ownerAddressAt(
+	    modelStack->song, modelStack->timelineCounterIsSet() ? modelStack->getTimelineCounter() : nullptr,
+	    deluge::model::owner_of(*this));
+	const std::optional<deluge::bridge::LaneTarget> lane =
+	    owner ? learnedLaneFor(*modelStack->song, deluge::project::OwnerKey::of(*owner), cc, true) : std::nullopt;
 
-	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-	    modelStackWithNoteRow->addOtherTwoThings(deluge::model::owner_of(*this), getParamManager(modelStack->song));
-
-	ModelStackWithAutoParam* modelStackWithParam =
-	    getParamToControlFromInputMIDIChannel(cc, modelStackWithThreeMainThings);
-
-	if (modelStackWithParam->autoParam) {
+	if (lane && lane->auto_param != nullptr) {
 		// mayDelete=false: this value may need to be re-output as MIDI, so don't prune nodes in a linear run.
 		deluge::edits::Context editCtx{*currentSong, currentSong->project};
-		if (const std::optional<deluge::project::ParamAddress> editAddress =
-		        deluge::edits::addressFor(*modelStackWithParam)) {
+		if (const std::optional<deluge::project::ParamAddress> editAddress = deluge::edits::addressFor(*lane)) {
 			deluge::edits::SetParamValue edit{
 			    *editAddress,       newValue, modPos, modLength, deluge::edits::SetParamValue::Resolve::EXACT,
 			    /*mayDelete=*/false};

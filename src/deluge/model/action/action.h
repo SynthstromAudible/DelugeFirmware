@@ -48,6 +48,9 @@ class ClipArray;
 class AudioClip;
 class ModelStackWithAutoParam;
 class ModelStack;
+namespace deluge::bridge {
+struct LaneTarget;
+}
 
 // enum class ActionType moved to modulation/action/action_type.h (included above).
 
@@ -69,8 +72,13 @@ public:
 	/// @brief Record the lane @p modelStack names (by its address) unless this Action already holds a record of it;
 	/// a lane with no address (a stack with no song) is not recorded.
 	void recordParamChangeIfNotAlreadySnapshotted(ModelStackWithAutoParam const* modelStack, bool stealData = false);
+	/// @brief Record @p lane (by its address) unless this Action already holds a record of it; a lane with no address
+	/// is not recorded.
+	void recordParamChangeIfNotAlreadySnapshotted(const deluge::bridge::LaneTarget& lane, bool stealData = false);
 	/// @brief Record the lane @p modelStack names, by its address, whether or not this Action holds a record of it.
 	void recordParamChangeDefinitely(ModelStackWithAutoParam const* modelStack, bool stealData);
+	/// @brief Record @p lane, by its address, whether or not this Action holds a record of it.
+	void recordParamChangeDefinitely(const deluge::bridge::LaneTarget& lane, bool stealData);
 	/// @brief Takes @p clip's view scroll now as its state after the step.
 	void updateYScrollClipViewAfter(InstrumentClip& clip);
 	void prepareForDestruction(int32_t whichQueueActionIn, Song* song);
@@ -123,6 +131,6 @@ public:
 	uint32_t creationTime;
 
 private:
-	void recordParamChange(const deluge::project::ParamAddress& address, ModelStackWithAutoParam const* modelStack,
+	void recordParamChange(const deluge::project::ParamAddress& address, const deluge::bridge::LaneTarget& lane,
 	                       bool stealData);
 };

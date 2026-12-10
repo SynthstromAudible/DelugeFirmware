@@ -243,7 +243,7 @@ DelayParamRole delayParamRole(const deluge::bridge::LaneTarget& lane) {
 	default:
 		break;
 	}
-	return (reaches && lane.manager != nullptr) ? DelayParamRole::FEEDBACK : DelayParamRole::NONE;
+	return (reaches && lane.engine_manager != nullptr) ? DelayParamRole::FEEDBACK : DelayParamRole::NONE;
 }
 
 void onDelayParamModified(const deluge::bridge::LaneTarget& lane, int32_t oldValue, bool automatedBefore) {
@@ -261,7 +261,7 @@ void onDelayParamModified(const deluge::bridge::LaneTarget& lane, int32_t oldVal
 	if (effects.effects().delay.type != deluge::effects::DelayType::OFF) {
 		return;
 	}
-	ParamManager& paramManager = *lane.manager;
+	ParamManager& paramManager = *lane.engine_manager;
 	const bool sound = effects.sound != nullptr;
 	if (!delayCouldSound(paramManager, sound)
 	    || delayCouldSound(paramManager, sound,

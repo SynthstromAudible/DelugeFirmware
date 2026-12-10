@@ -136,19 +136,15 @@ public:
 	[[nodiscard]] virtual deluge::players::SetKind kind() const { return deluge::players::SetKind::UNPATCHED; }
 	/// @brief Whether this is a ParamSet (whose summary bits a change sets); a collection that is not has none.
 	[[nodiscard]] virtual bool isParamSet() const { return false; }
+	/// @brief [interaction] This collection's lane @p paramId, found and never made: no engine stack is needed.
+	/// @return The lane, or null where this collection holds none (a CC or a cable not made yet, an id out of range).
+	[[nodiscard]] virtual AutoParam* findAutoParam(int32_t paramId) = 0;
 	virtual ModelStackWithAutoParam* getAutoParamFromId(
 	    ModelStackWithParamId* modelStack,
 	    bool allowCreation = false) = 0; // You must not pass this any child class of ModelStackWithThreeMoreThings
 	                                     // (wait why again?). May return NULL
 
-	virtual bool mayParamInterpolate(int32_t paramId);
-	virtual bool shouldInterpolateWithFloat(ModelStackWithParamId const* modelStack) { return false; }
 	/// @brief Whether lane @p key interpolates in float (tempo): those that need more accuracy or have a small range.
-	[[nodiscard]] virtual bool interpolatesWithFloat(int32_t key) { return false; }
-	virtual bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) { return false; }
-	virtual bool shouldRecordUnautomatedParamChange(ModelStackWithParamId const* modelStack) { return true; }
-	virtual int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack);
-	virtual int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack);
 	/// @brief A ping-pong turned the clip round: its player turns too, and the set steps at its next advance.
 	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack);
 	virtual deluge::modulation::params::Kind getParamKind() = 0;

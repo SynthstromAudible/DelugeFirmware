@@ -731,15 +731,6 @@ Instrument* createNewNonAudioInstrument(OutputType outputType, int32_t slot, int
 Error parseMidiDeviceDefinitionDocument(deluge::storage::TreeDocument& document, MIDIInstrument* midiInstrument,
                                         std::string* fileName, bool updateFileName);
 
-/// @brief Paste the pattern the document `activeDeserializer` has open into the current clip, and close it. The parse
-///        half of a staged pattern read; it opens nothing and frees no staging.
-/// @param overwriteExisting Whether the pasted notes replace the ones already under them.
-/// @param noScaling         Whether the notes keep the pattern's own scale instead of the clip's.
-/// @param previewOnly       Whether this is a PLAY preview rather than a load.
-/// @param selectedDrumOnly  Whether only the selected drum's row is pasted.
-/// @return Error::NONE, or why the pattern could not be read.
-Error parsePatternDocument(bool overwriteExisting, bool noScaling, bool previewOnly, bool selectedDrumOnly);
-
 Error openFavouriteFile(char const* path);
 
 Drum* createNewDrum(DrumType drumType);

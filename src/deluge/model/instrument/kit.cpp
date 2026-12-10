@@ -38,17 +38,20 @@
 #include "model/drum/midi_drum.h"
 #include "model/drum/non_audio_drum.h"
 #include "model/edits/bend_range_for.h"
+#include "model/edits/note_address_for.h"
 #include "model/edits/row_mute.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_inputs.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/instrument/live_note.h"
+#include "model/note/mpe_capture.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -1591,14 +1594,18 @@ void Kit::receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, MIDICab
 		// MPE stuff - if editing note, we need to take note of the initial values which might have been sent before
 		// this note-on (on the row it played: the arrangement's clone's, if recording cloned the clip).
 		if (ModelStackWithNoteRow* withRow = noteRowFor(); withRow != nullptr) {
-			instrumentClipView.reportMPEInitialValuesForNoteEditing(withRow, noteOn.mpe.data());
+			if (const std::optional<deluge::project::NoteRowAddress> row = deluge::edits::noteRowAddressFor(*withRow)) {
+				deluge::model::mpe_note_on(*row, noteOn.mpe);
+			}
 		}
 	}
 
 	// Note-off
 	else {
-		if (ModelStackWithNoteRow* withRow = noteRowFor(); withRow != nullptr && withRow->getNoteRowAllowNull()) {
-			instrumentClipView.reportNoteOffForMPEEditing(withRow);
+		if (ModelStackWithNoteRow* withRow = noteRowFor(); withRow != nullptr) {
+			if (const std::optional<deluge::project::NoteRowAddress> row = deluge::edits::noteRowAddressFor(*withRow)) {
+				deluge::model::mpe_note_off(*row);
+			}
 		}
 		deluge::model::live_note::drum_off(*modelStack, *this, *thisDrum, velocity, shouldRecordNotes);
 	}
@@ -1906,7 +1913,8 @@ void Kit::offerBendRangeUpdate(ModelStack* modelStack, MIDICable& cable, int32_t
 				if (noteRow) {
 					ExpressionParamSet* expressionParams = noteRow->paramManager.getOrCreateExpressionParamSet();
 					if (expressionParams) {
-						if (!expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
+						if (!deluge::bridge::bend_automated_in(*modelStack->song, *activeClip,
+						                                       deluge::model::owner_of(*thisDrum), noteRow)) {
 							deluge::edits::bendRangeFor(static_cast<InstrumentClip*>(activeClip), noteRow,
 							                            noteRow->paramManager, whichBendRange, bendSemitones);
 						}

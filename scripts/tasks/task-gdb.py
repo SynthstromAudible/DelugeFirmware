@@ -57,8 +57,9 @@ def main() -> int:
         return 1
 
     gdbinit = Path(os.environ["DBT_DEBUG_DIR"]) / "gdbinit"
-    # The image path and entry point, for gdbinit's `deluge-load` (the OpenOCD server loads the ELF itself,
-    # over the AHB-AP, which is faster than GDB's `load`). GDB has no Python here to look them up itself.
+    # The image path and entry point, for gdbinit's `deluge-load` (an SRAM-only ELF; the firmware is refused and goes
+    # through tools/deluge_jlink.py). The OpenOCD server loads the ELF itself, over the AHB-AP, which is faster than
+    # GDB's `load`. GDB has no Python here to look them up itself.
     image_vars = []
     entry = elf_entry(elf_path)
     if entry is not None:

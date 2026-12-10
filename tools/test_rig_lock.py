@@ -29,10 +29,10 @@ import rig
 import rig_lock
 import stream_bench
 import stream_bench_matrix
-from rig_session import DeviceSession
 
-sys.path.append(str(Path(__file__).resolve().parent / "deluge_trace"))
-import deluge_trace
+# deluge_trace the script, not the package of the same name that the tools import their parts from.
+from deluge_trace import deluge_trace
+from rig_session import DeviceSession
 
 HOST = "pi@probe-host"
 

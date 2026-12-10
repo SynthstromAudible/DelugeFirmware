@@ -72,11 +72,6 @@ public:
 	[[nodiscard]] virtual bool absorb(ReversibleEdit& /*newer*/) { return true; }
 	/// @return What the merge key is scoped to (a row or a clip, packed): edits merge only with the same key and scope.
 	[[nodiscard]] virtual uint64_t merge_scope() const noexcept { return 0; }
-	/// @return Whether a run of this edit cancels its step once the run's turns sum to none (a turn and its opposite),
-	///         as the views' turning gestures always have.
-	[[nodiscard]] virtual bool cancels_on_return() const noexcept { return false; }
-	/// @return Whether this inverse, having absorbed a run, undoes a run whose turns sum to none.
-	[[nodiscard]] virtual bool run_returned() const noexcept { return false; }
 };
 
 /// @brief Makes an inverse in SDRAM.

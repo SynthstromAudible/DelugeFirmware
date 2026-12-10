@@ -71,21 +71,8 @@ void record_inverse(Action& step, Inverse inverse) {
 
 namespace {
 
-/// @return Whether @p step holds no Edit's inverse but @p only.
-bool holds_only(const Action& step, const ReversibleEdit* only) {
-	for (Consequence* consequence = step.firstConsequence; consequence != nullptr; consequence = consequence->next) {
-		if (consequence->type == Consequence::CONSEQUENCE_EDIT
-		    && static_cast<ConsequenceEdit*>(consequence)->inverse() != only) {
-			return false;
-		}
-	}
-	return true;
-}
-
-/// Applies @p edit and records its inverse in @p step; the caller holds the dispatch frame. With @p may_cancel, a run
-/// whose turns now sum to none cancels @p step (undone, with no redo), and @p cancelled says so.
-Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step, bool may_cancel = false,
-                       bool* cancelled = nullptr) {
+/// Applies @p edit and records its inverse in @p step; the caller holds the dispatch frame.
+Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step) {
 	Action* const outer_step = ctx.step;
 	ctx.step = step;
 	std::expected<Inverse, Error> inverse = edit.apply(ctx);
@@ -101,19 +88,6 @@ Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step, bool ma
 			// The step's oldest state is the one undo restores; the older inverse takes in what it needs of this one
 			if (!*inverse || !target->absorb(**inverse)) {
 				actionLogger.note_record_failed();
-				return Error::NONE;
-			}
-			// A turn and its opposite: the step undoes nothing but what the turns left behind, so it goes, as the
-			// views' turns always have. Only the newest step, holding no other edit, and only for a gesture that does
-			// not keep the step
-			if (may_cancel && edit.cancels_on_return() && target->run_returned()
-			    && actionLogger.firstAction[BEFORE] == step && holds_only(*step, target)) {
-				if (actionLogger.revert(BEFORE, true, false)) {
-					actionLogger.deleteLog(AFTER);
-					if (cancelled != nullptr) {
-						*cancelled = true;
-					}
-				}
 			}
 			return Error::NONE;
 		}
@@ -148,8 +122,7 @@ Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** st
 		}
 		return Error::UNSPECIFIED; // refused: nothing changed
 	}
-	bool cancelled = false;
-	const Error error = apply_and_record(ctx, edit, opened, true, &cancelled);
+	const Error error = apply_and_record(ctx, edit, opened);
 	if (error != Error::NONE && opened != nullptr && opened != newest && opened == actionLogger.firstAction[BEFORE]) {
 		actionLogger.drop_newest_step_if_empty(); // the step opened for an edit that changed nothing
 	}
@@ -157,7 +130,7 @@ Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** st
 		actionLogger.note_record_failed(); // done with no undo: older steps must not replay onto it
 	}
 	if (step != nullptr) {
-		*step = error == Error::NONE && !cancelled ? opened : nullptr;
+		*step = error == Error::NONE ? opened : nullptr;
 	}
 	return error;
 }

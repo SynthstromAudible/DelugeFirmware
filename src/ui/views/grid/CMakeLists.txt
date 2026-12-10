@@ -10,6 +10,7 @@ add_library(deluge_ui_views_grid STATIC
   track_sidebar.cpp
   favourites.cpp
   keyboard.cpp
+  note_grid.cpp
   note_keyboard.cpp
   marker.cpp
   pad_image.cpp

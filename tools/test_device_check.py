@@ -12,15 +12,27 @@ import device_check
 
 BOOT = [
     "INFO  [deluge_bsp_rust::runtime::device] deluge-rust: boot — Rust/Embassy BSP for RZ/A1L",
-    "INFO  [deluge_bsp_rust::sdram_pack] SDRAM memory image ready",
+    "INFO  [deluge_platform_device::runtime::device] deluge-rust: SDRAM memory image ready",
     "1.499: deluge.cpp:700: going into main loop",
     "1.520: oled.cpp:90: first OLED frame sent",
 ]
+NOT_READY = [line for line in BOOT if "SDRAM memory image ready" not in line]
 
 
 def check(lines: list[str]) -> dict:
     report = device_check.analyse(lines)
     return device_check.verdict(report, 0, 0, expect_harness=True)
+
+
+class SdramReady(unittest.TestCase):
+    def test_a_boot_without_the_ready_line_is_not_ready(self):
+        report = device_check.analyse(NOT_READY)
+        self.assertFalse(report["boot"]["sdram_ready"])
+        self.assertFalse(check(NOT_READY)["sdram_ready"])
+
+    def test_a_boot_with_the_ready_line_is_ready(self):
+        self.assertTrue(device_check.analyse(BOOT)["boot"]["sdram_ready"])
+        self.assertTrue(check(BOOT)["sdram_ready"])
 
 
 class HarnessReady(unittest.TestCase):
@@ -48,6 +60,14 @@ class HarnessReady(unittest.TestCase):
     def test_without_expect_harness_no_harness_checks(self):
         report = device_check.analyse(BOOT)
         self.assertNotIn("harness_ready", device_check.verdict(report, 0, 0))
+
+
+class StackPaint(unittest.TestCase):
+    def test_the_paint_is_whole_words_of_the_stack(self):
+        self.assertEqual(
+            device_check.paint_arg(0x20200000, 0x20204002),
+            f"0x20200000:0x4000:{device_check.STACK_PAINT:#x}",
+        )
 
 
 if __name__ == "__main__":

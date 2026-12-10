@@ -109,13 +109,12 @@ namespace {
 
 using Root = MenuContext::Root;
 
-/// @brief Whether the view's knobs move @p controllable: its focus's owner stack, resolved only while the focus is
+/// @brief Whether the view's knobs move @p controllable: its focus's owner lane, resolved only while the focus is
 ///        on the current song.
 /// @param controllable The owner to look for.
 bool knobs_move(const deluge::model::LaneOwner& controllable) {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	const ModelStackWithThreeMainThings* owner = view.knobOwnerStack(memory);
-	return owner != nullptr && owner->owner == controllable;
+	const std::optional<deluge::bridge::LaneTarget> owner = view.knobOwnerLane();
+	return owner && owner->owner == controllable;
 }
 
 /// @brief Hold one legacy button for an example's lifetime, by writing only what `isButtonPressed`
@@ -375,9 +374,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
 		expect(menu_on_guest_stack()).to_be_true();
-		expect(std::ranges::any_of(instrumentClipView.note_edit_targets(deluge::gui::ui::note_edit::note_targets()).presses,
-		                           [](const auto& p) { return p.has_value(); }))
-		    .to_be_true();
+		expect(deluge::gui::ui::note_edit::note_targets().empty()).to_be_false();
 	});
 
 	it("a vertical turn at the root neither goes up nor closes", _ {
@@ -435,9 +432,12 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		guest::noteModeLegacyCalls().noteEditorEditPad(1, 0, 1);
 		legacy.pressed.push_back({1, 0});
 
-		expect(std::ranges::any_of(instrumentClipView.note_edit_targets(deluge::gui::ui::note_edit::note_targets()).presses,
-		                           [](const auto& p) { return p.has_value() && p->x == 1; }))
-		    .to_be_true();
+		const std::optional<uint8_t> held = deluge::gui::ui::note_edit::leftmost();
+		expect(held.has_value()).to_be_true();
+		if (held.has_value()) {
+			expect(deluge::gui::ui::note_edit::at(*held).value_or(deluge::gui::ui::note_edit::Press{}).x)
+			    .to_equal(uint8_t{1});
+		}
 		expect(menu_scene().state().edit_int).to_equal(int32_t{10});
 	});
 
@@ -471,7 +471,8 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		expect(menu_scene().state().edit_int).to_equal(int32_t{80});
 		deluge::hid::display::OLED::removePopup();
 
-		instrumentClipView.adjustVelocity(deluge::gui::ui::note_edit::note_targets(), 5);
+		deluge::gui::shell_host::note_edits().change_notes(deluge::gui::ui::note_edit::note_targets(),
+		                                                   {.param = deluge::project::NoteParam::VELOCITY, .offset = 5});
 
 		expect(display->hasPopup()).to_be_false();
 		expect(menu_scene().state().edit_int).to_equal(int32_t{85});
@@ -489,7 +490,8 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		deluge::hid::display::OLED::removePopup();
 		(void)deluge::base::notify::dirty().drain();
 
-		instrumentClipView.adjustVelocity(deluge::gui::ui::note_edit::note_targets(), 5);
+		deluge::gui::shell_host::note_edits().change_notes(deluge::gui::ui::note_edit::note_targets(),
+		                                                   {.param = deluge::project::NoteParam::VELOCITY, .offset = 5});
 
 		expect(display->hasPopup()).to_be_false();
 		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
@@ -508,7 +510,8 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		expect(open_note_mode_over_clip_view(fx, Root::NoteEditor)).to_be_true();
 		deluge::hid::display::OLED::removePopup();
 
-		instrumentClipView.adjustVelocity(deluge::gui::ui::note_edit::note_targets(), 5);
+		deluge::gui::shell_host::note_edits().change_notes(deluge::gui::ui::note_edit::note_targets(),
+		                                                   {.param = deluge::project::NoteParam::VELOCITY, .offset = 5});
 
 		expect(display->hasPopup()).to_be_true();
 	});
@@ -612,9 +615,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		LegacyViewGuard::audition_row(0);
 		expect(open_note_mode_over_clip_view(fx, Root::NoteRowEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_row_probability);
-		expect(std::ranges::none_of(instrumentClipView.note_edit_targets(deluge::gui::ui::note_edit::note_targets()).presses,
-		                            [](const auto& p) { return p.has_value(); }))
-		    .to_be_true();
+		expect(deluge::gui::ui::note_edit::note_targets().empty()).to_be_true();
 		deluge::ui::scenes::spec::PopupCapture popups;
 
 		// The port directly, not through the pad handler: every real press that holds a note also selects it

@@ -662,10 +662,10 @@ bool publishSongLanes(Song& song) {
 
 void markLanesChanged(::Song& song, const project::OwnerKey& owner, project::ParamSpace space) {
 	const bridge::OwnerLane* found = players::AddressIndex::instance().owner(song, owner);
-	if (found == nullptr || found->lane.manager == nullptr) {
+	if (found == nullptr || found->lane.engine_manager == nullptr) {
 		return;
 	}
-	ParamManager& manager = *found->lane.manager;
+	ParamManager& manager = *found->lane.engine_manager;
 	const ParamCollection* expression = manager.getExpressionParamSet();
 	const ParamCollection* arp = manager.getArpParamSet();
 	for (ParamCollectionSummary& summary : manager.summaries) {

@@ -4,6 +4,7 @@
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "model/action/action_logger.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
@@ -73,6 +74,7 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .note_row_edits = &gui::shell_host::note_row_edits(),
 	    .note_writes = &gui::shell_host::note_writes(),
 	    .clip_commands = &gui::shell_host::clip_commands(),
+	    .note_clipboard = &gui::shell_host::note_clipboard(),
 	    .arrangement = &gui::shell_host::arrangement_rows(),
 	    .arrangement_scroll = &gui::shell_host::arrangement_scroll(),
 	    .arrangement_edits = &gui::shell_host::arrangement_edits(),

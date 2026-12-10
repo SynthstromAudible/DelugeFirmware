@@ -6,9 +6,10 @@ Run directly with:
 
 Gate registry-selftest:
     the registry loader, validation, selection and probes (golden data lives only under tests/golden, and no spec
-    names a golden outside GOLDEN_ROOT), the SDRAM content packer's format (the pack the boot inflates, and the
-    Rust decoder's fixture as such a pack), the setting-menus checker's planted song-state writes and scene engine
-    calls, the layer rules' planted scenes rows, and the per-directory support/ names that would shadow tests/support/
+    names a golden outside GOLDEN_ROOT), the setting-menus checker's planted song-state writes and scene engine
+    calls, the layer rules' planted scenes rows, the per-directory support/ names that would shadow tests/support/,
+    the .uf2 staging (the packer is found in the SDK checkout and run for the host), and the coverage-tool seams
+    (test_stretcher_coverage)
 """
 
 import ast

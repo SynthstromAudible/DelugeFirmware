@@ -2,21 +2,19 @@
 # and each prefix's cut must be found in its function, or the gate fails: a rename must never turn a rule off.
 # Patterns are matched against demangled names (GNU c++filt) with Rust's `[hash]` disambiguators removed.
 
-[pre_inflate]
-# Code that runs before the boot has inflated .sdram_init, when SDRAM holds no code.
-# Whole functions, with everything they call:
+[pre_sdram]
+# Code that runs before the boot has restarted SDRAM (Board::new reprograms the controller the loader
+# set up), when no code may be fetched from SDRAM. Whole functions, with everything they call:
 roots = ['^rza1_cpu_fault_report$', '^_fault_report$']
-# Functions that go on past the inflate: only their calls and constants before the cut count, and their own body
+# Functions that go on past the restart: only their calls and constants before the cut count, and their own body
 # must be in SRAM. The cut is a call (`until`, a demangled-name regex) or an instruction (`until_insn`).
 prefix = [
   { function = '^_reset_handler$', until = '^main$' },
   { function = '^main$', until = '^deluge_platform_device::runtime::device::start$' },
-  # boot_mem::init_sdram_memory, the pack's unpack and miniz's inflate are inlined into start; the inflate ends with
-  # its branch-predictor invalidate (BPIALL), and only C++ constructors and the executors follow.
-  { function = '^deluge_platform_device::runtime::device::start$', until_insn = 'mcr\s+p15, #0x0, r\d+, c7, c5, #0x6' },
+  # Board::new restarts SDRAM; seal_xip_window (#[inline(never)]) is the first call after it.
+  { function = '^deluge_platform_device::runtime::device::start$', until = '^deluge_platform_device::peripherals::flash::seal_xip_window$' },
 ]
-# The inflate itself, when it is a function of its own: walked for the SDRAM rule only. Empty while LTO inlines it
-# into start, above.
+# Boot code walked for the SDRAM rule only, when it is a function of its own. Empty: LTO inlines it into start.
 code_only = []
 
 [hot]
@@ -35,8 +33,8 @@ app_roots = [
 
 [frame]
 # The most stack one function may reserve. The program stack is 32 KB (PROGRAM_STACK_SIZE, linker/memory.x); start's
-# frame holds about 11 KB of it for the whole run and the interrupt executors nest on what is left, so a frame much
-# above this overruns it (deluge_efatfs_remount's 45 KB did, building a 22.5 KB handle table on the stack).
+# frame (about 0.4 KB) stays at its base for the whole run and the interrupt executors nest on what is left, so a frame
+# much above this overruns it (deluge_efatfs_remount's 45 KB did, building a 22.5 KB handle table on the stack).
 limit = 8192
 
 [vtables]
@@ -95,8 +93,3 @@ reason = "only its destructor is in SDRAM; the load object is released off the a
 rule = "vtable"
 function = '^deluge::edits::SetKit(Lane)?Setting$'
 reason = "destructors only, run when an edit record is released off the audio tier"
-
-[[known]]
-rule = "frame"
-function = '^deluge_platform_device::runtime::device::start$'
-reason = "the boot entry never returns: its frame stays at the base of the program stack for the whole run"

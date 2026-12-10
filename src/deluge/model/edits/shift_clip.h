@@ -30,12 +30,8 @@ public:
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::CLIP_SHIFT; }
 	/// @return The clip.
 	[[nodiscard]] uint64_t merge_scope() const noexcept override { return clip_.clip_id; }
-	/// @brief Adds the newer shift's amount: one inverse undoes the run.
+	/// @brief Adds the newer shift's amount: one inverse undoes the run. A run back where it began keeps its step.
 	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
-	/// @return True: a run back where it began cancels its step.
-	[[nodiscard]] bool cancels_on_return() const noexcept override { return true; }
-	/// @return Whether the run's shifts sum to none.
-	[[nodiscard]] bool run_returned() const noexcept override { return shiftAmount_ == 0; }
 	/// @return Whether anything moved.
 	/// @pre Valid only after apply().
 	[[nodiscard]] bool shifted() const { return shifted_; }

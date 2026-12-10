@@ -144,24 +144,15 @@ using deluge::scenarios::ScenarioReport;
 using deluge::scenarios::Wait;
 using deluge::scenarios::WaitState;
 
-/// @brief The knobs' owner stack, resolved now from View's focus in a buffer of its own: none unless the focus is on
-///        the current song.
+/// @brief The knobs' owner lane, resolved now from View's focus: none unless the focus is on the current song.
 struct KnobOwner {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithThreeMainThings* stack = view.knobOwnerStack(memory);
-	KnobOwner() = default;
-	KnobOwner(const KnobOwner&) = delete;
-	KnobOwner& operator=(const KnobOwner&) = delete;
+	std::optional<deluge::bridge::LaneTarget> lane = view.knobOwnerLane();
 	/// @brief The owner the knobs move, or null.
-	[[nodiscard]] deluge::model::LaneOwner owner() const {
-		return stack != nullptr ? stack->owner : deluge::model::LaneOwner{};
-	}
+	[[nodiscard]] deluge::model::LaneOwner owner() const { return lane ? lane->owner : deluge::model::LaneOwner{}; }
 	/// @brief The owner's param manager, or null.
-	[[nodiscard]] ParamManager* params() const { return stack != nullptr ? stack->paramManager : nullptr; }
+	[[nodiscard]] ParamManager* params() const { return lane ? lane->engine_manager : nullptr; }
 	/// @brief The clip or song the owner is in, or null.
-	[[nodiscard]] TimelineCounter* counter() const {
-		return stack != nullptr ? stack->getTimelineCounterAllowNull() : nullptr;
-	}
+	[[nodiscard]] TimelineCounter* counter() const { return lane ? lane->timeline : nullptr; }
 };
 
 /// A UI that counts every call made into it after it has left the UI stack. Anything that reaches it then is acting

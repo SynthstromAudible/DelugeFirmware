@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <optional>
 
-class ModelStackWithAutoParam;
 class Song;
 
 namespace deluge::edits {
@@ -19,12 +18,12 @@ class SetParamValue final : public Edit {
 public:
 	/// @brief How apply() finds its param.
 	enum class Resolve : uint8_t {
-		READ,  ///< as it stands (bridge::paramStackAt): an address that names no param is refused
-		WRITE, ///< as a knob writes it (bridge::paramStackForWrite): what it turns is made, the take written while
-		       ///< the arrangement records, and an INSTRUMENT or DRUM owner marked edited
-		EXACT, ///< the param the address names exactly (bridge::paramStackExact): the lane a caller's own engine stack
-		       ///< names, whose address it passes
-		LEARNED, ///< as WRITE (bridge::paramStackForWrite): the take written while the arrangement records and a
+		READ,    ///< as it stands (bridge::lane_at): an address that names no param is refused
+		WRITE,   ///< as a knob writes it (bridge::lane_for_write): what it turns is made, the take written while
+		         ///< the arrangement records, and an INSTRUMENT or DRUM owner marked edited
+		EXACT,   ///< the param the address names exactly (bridge::lane_exact): the lane a caller's own engine stack
+		         ///< names, whose address it passes
+		LEARNED, ///< as WRITE (bridge::lane_for_write): the take written while the arrangement records and a
 		         ///< missing cable made; no INSTRUMENT or DRUM owner marked edited, as a learned MIDI knob writes
 	};
 
@@ -57,8 +56,8 @@ public:
 	void emitEvent(Context& ctx) override;
 
 private:
-	/// @brief The write itself, on @p stack, the param apply() found.
-	Error write(Context& ctx, const bridge::LaneTarget& lane, ModelStackWithAutoParam* stack);
+	/// @brief The write itself, on @p lane, the param apply() found.
+	Error write(Context& ctx, const bridge::LaneTarget& lane);
 
 	/// The lane's address. apply() writes model-first through it where it resolves in the project tree; emitEvent
 	/// keys on it.

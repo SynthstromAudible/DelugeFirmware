@@ -16,7 +16,7 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
 
-#include "gui/views/knob_focus_from_stack.h"
+#include "gui/views/knob_focus_from_owner.h"
 #include "gui/views/view.h"
 #include "model/song/song.h"
 #include "ui/shell/shell.h"

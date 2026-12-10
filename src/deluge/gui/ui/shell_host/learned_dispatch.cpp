@@ -1,7 +1,7 @@
 #include "io/midi/learned_dispatch.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/views/knob_focus_from_stack.h"
+#include "gui/views/knob_focus_from_owner.h"
 #include "io/midi/follow_host.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
