@@ -31,6 +31,7 @@
 #include "io/midi/midi_engine.h"
 #include "io/midi/sysex.h"
 #include "libdeluge/midi_io.h"
+#include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -39,6 +40,7 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -431,6 +433,39 @@ void leg_clock_receive() {
 	      {static_cast<uint8_t>(ignored), static_cast<uint8_t>(following), static_cast<uint8_t>(stopped)}, {0, 1, 0});
 }
 
+/// @p value's four bytes, least significant first.
+Bytes le32(int32_t value) {
+	const auto bits = static_cast<uint32_t>(value);
+	return {static_cast<uint8_t>(bits), static_cast<uint8_t>(bits >> 8), static_cast<uint8_t>(bits >> 16),
+	        static_cast<uint8_t>(bits >> 24)};
+}
+
+// A song position moves playback only from a cable set to receive clock; stopped, it is kept for the next continue.
+// `F2 10 01` is MIDI beat 0x10 | 0x01 << 7 = 144, its LSB first: six ticks a beat, scaled by the song's magnitude.
+void leg_clock_song_position() {
+	fresh(nullptr);
+	MIDICable& din = MIDIDeviceManager::dinMIDIPorts;
+	const bool saved = din.receiveClock;
+	constexpr int32_t kUnset = -1;
+	const Bytes song_position{0xF2, 0x10, 0x01};
+	din.receiveClock = false;
+	playbackHandler.posToNextContinuePlaybackFrom = kUnset;
+	din_in(song_position);
+	const int32_t ignored = playbackHandler.posToNextContinuePlaybackFrom;
+	din.receiveClock = true;
+	din_in(song_position);
+	const int32_t kept = playbackHandler.posToNextContinuePlaybackFrom;
+	din.receiveClock = saved;
+	const int32_t magnitude = currentSong->project.transport.inside_world_tick_magnitude;
+	const uint32_t ticks = 144 * 6;
+	const auto want = static_cast<int32_t>(magnitude >= 0 ? ticks << magnitude : ticks >> -magnitude);
+	Bytes got = le32(ignored);
+	std::ranges::copy(le32(kept), std::back_inserter(got));
+	Bytes expected = le32(kUnset);
+	std::ranges::copy(le32(want), std::back_inserter(expected));
+	check("CLOCK-SONG-POSITION", got, expected);
+}
+
 /// Feeds @p sysex to USB cable 0 and runs the MIDI routine to read it.
 void usb_sysex_in(const Bytes& sysex) {
 	usb_in(sysex_packets(sysex, 0));
@@ -479,12 +514,24 @@ void leg_sysex_id() {
 	reply_under_deluge_id();
 }
 
-constexpr void (*kLegs[])() = {leg_usb_note,      leg_sd_busy,      leg_transfers,
-                               leg_cable,         leg_overflow_usb, leg_overflow_din,
-                               leg_usb_corrupt,   leg_cin_mismatch, leg_sysex_running_status,
-                               leg_tune,          leg_stale,        leg_malformed,
-                               leg_interleave,    leg_din_realtime, leg_detach,
-                               leg_clock_receive, leg_sysex_id};
+constexpr void (*kLegs[])() = {leg_usb_note,
+                               leg_sd_busy,
+                               leg_transfers,
+                               leg_cable,
+                               leg_overflow_usb,
+                               leg_overflow_din,
+                               leg_usb_corrupt,
+                               leg_cin_mismatch,
+                               leg_sysex_running_status,
+                               leg_tune,
+                               leg_stale,
+                               leg_malformed,
+                               leg_interleave,
+                               leg_din_realtime,
+                               leg_detach,
+                               leg_clock_receive,
+                               leg_clock_song_position,
+                               leg_sysex_id};
 
 void run_tick() {
 	switch (g_stage) {

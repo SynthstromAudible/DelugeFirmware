@@ -135,8 +135,10 @@ describe sysex_router("deluge::midi::route_sysex", $ {
 
 	it("leaves a reply without the Deluge header as it is, whichever ID", _ {
 		const auto identity = identity_reply(1, 2, 3);
-		const Bytes lumi{0xF0, 0x00, 0x20, 0x29, 0x02, 0x0F, 0xF7};
-		for (const Bytes& message : {Bytes(identity.begin(), identity.end()), lumi}) {
+		// ROLI's ID shares the Deluge's first two bytes; Novation's shares one
+		const Bytes lumi{0xF0, 0x00, 0x21, 0x10, 0x77, 0x00, 0x10, 0x40, 0xF7};
+		const Bytes novation{0xF0, 0x00, 0x20, 0x29, 0x02, 0x0F, 0xF7};
+		for (const Bytes& message : {Bytes(identity.begin(), identity.end()), lumi, novation}) {
 			const SysexParts parts = reply_header(SysexId::Developer, message);
 			expect(bytes_of(parts.head)).to_equal(message);
 			expect(parts.tail.size()).to_equal(size_t{0});
