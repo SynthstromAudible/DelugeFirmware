@@ -31,6 +31,7 @@
 #include "libdeluge/system.h"
 #include "mem_functions.h"
 #include "midi/protocol/clock.h"
+#include "midi/protocol/sysex_router.h"
 #include "midi/sysex_sender.h"
 #include "midi/ump.h"
 #include "model/song/song.h"
@@ -43,8 +44,10 @@
 #include "util/sound_menu_open.h"
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <span>
 #include <utility>
+#include <variant>
 
 using deluge::midi::Kind;
 using deluge::midi::Message;
@@ -348,57 +351,27 @@ uint8_t usbCurrentlyInitialized = false;
 bool developerSysexCodeReceived = false;
 
 void MidiEngine::midiSysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
-	if (len < 4) {
+	using namespace deluge::midi;
+	const std::span<const uint8_t> message{data, static_cast<size_t>(std::max<int32_t>(len, 0))};
+	const std::optional<SysexRequest> request = route_sysex(message);
+	if (!request) {
 		return;
 	}
-	unsigned payloadOffset = 2;
-	// Non-real time universal SysEx broadcast
-	if (data[1] == SysEx::SYSEX_UNIVERSAL_NONRT && data[2] == 0x7f) {
-		// Identity request
-		if (data[3] == SysEx::SYSEX_UNIVERSAL_IDENTITY && data[4] == 0x01) {
-			const uint8_t reply[] = {
-			    SysEx::SYSEX_START, SysEx::SYSEX_UNIVERSAL_NONRT,
-			    0x7f, // Device channel, we don't have one yet
-			    SysEx::SYSEX_UNIVERSAL_IDENTITY, 0x02,
-			    // Manufacturer ID
-			    SysEx::DELUGE_SYSEX_ID_BYTE0, SysEx::DELUGE_SYSEX_ID_BYTE1, SysEx::DELUGE_SYSEX_ID_BYTE2,
-			    // 14bit device family LSB, MSB
-			    SysEx::DELUGE_SYSEX_ID_BYTE3, 0,
-			    // 14bit device family member LSB, MSB
-			    0, 0,
-			    // Four byte firmware version in human readable order
-			    deluge::serialization::kReleaseVersion.major, deluge::serialization::kReleaseVersion.minor,
-			    deluge::serialization::kReleaseVersion.patch, 0, SysEx::SYSEX_END};
-			cable.sendSysex(reply, sizeof(reply));
-		}
+	if (std::holds_alternative<IdentityRequest>(*request)) {
+		const auto& version = deluge::serialization::kReleaseVersion;
+		const auto reply = identity_reply(version.major, version.minor, version.patch);
+		cable.sendSysex(reply.data(), static_cast<int32_t>(reply.size()));
 		return;
 	}
-
-	if (data[1] == SysEx::DELUGE_SYSEX_ID_BYTE0 && data[2] == SysEx::DELUGE_SYSEX_ID_BYTE1
-	    && data[3] == SysEx::DELUGE_SYSEX_ID_BYTE2 && data[4] == SysEx::DELUGE_SYSEX_ID_BYTE3) {
-		payloadOffset = 5;
-		developerSysexCodeReceived = false;
-	}
-	else {
-		if (data[1] != 0x7D)
-			return;
-		developerSysexCodeReceived = true;
-	}
-	// The payload includes the msgID and the ending 0F0
-	int payloadLength = len - payloadOffset;
-	if (payloadLength < 1) {
-		// in this case it's garbage so just ignore it
-		return;
-	}
-	uint8_t* payloadStart = data + payloadOffset;
-	switch (data[payloadOffset]) {
-	case SysEx::SysexCommands::Ping: // PING test message, reply
-	{
-		uint8_t longPong[] = {0xf0, 0x00, 0x21, 0x7B, 0x01, 0x7f, 0x00, 0xf7};
-		if (len >= 8) {
-			longPong[6] = data[6];
-		}
-		cable.sendSysex(longPong, sizeof longPong);
+	const auto& command = std::get<DelugeCommand>(*request);
+	developerSysexCodeReceived = command.id == SysexId::Developer;
+	// The handlers take the engine's own buffer, from the command byte through the F7
+	uint8_t* const payloadStart = data + (command.payload.data() - message.data());
+	const auto payloadLength = static_cast<int32_t>(command.payload.size());
+	switch (command.command) {
+	case SysEx::SysexCommands::Ping: { // PING test message, reply
+		const auto reply = ping_reply(command, message);
+		cable.sendSysex(reply.data(), static_cast<int32_t>(reply.size()));
 	} break;
 
 	case SysEx::SysexCommands::Popup:
