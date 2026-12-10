@@ -17,6 +17,7 @@
 
 #include "model/fx/song_stutter.h"
 #include "dsp/core/fixed_point.h"
+#include "modulation/params/param_behaviour.h"
 #include "processing/players/playing_value.h"
 
 #include "libdeluge/system.h" // AudioExcludedSection
@@ -114,9 +115,10 @@ int32_t stutterRate(int32_t paramValue, ParamManager* paramManager, int32_t knob
 
 	// A quantized stutter's note length is a knob offset (zero for a free stutter), added in knob positions and held
 	// to the knob's range.
+	const params::Kind kind = unpatchedParams->kind;
 	const int32_t knobPos =
-	    std::clamp<int32_t>(unpatchedParams->paramValueToKnobPos(paramValue, nullptr) + knobDiff, -64, 64);
-	paramValue = unpatchedParams->knobPosToParamValue(knobPos, nullptr);
+	    std::clamp<int32_t>(params::knob_pos_for(kind, params::UNPATCHED_STUTTER_RATE, paramValue) + knobDiff, -64, 64);
+	paramValue = params::value_for_knob(kind, params::UNPATCHED_STUTTER_RATE, knobPos);
 
 	int32_t rate = deluge::effects::final_value(deluge::effects::Stutter::kRate, paramValue);
 

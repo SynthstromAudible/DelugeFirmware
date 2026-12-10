@@ -27,6 +27,9 @@
 class ParamCollection;
 class Sound;
 class ModelStack;
+namespace deluge::bridge {
+struct LaneTarget;
+}
 
 enum class ActionAddition {
 	NOT_ALLOWED,
@@ -52,6 +55,9 @@ public:
 	///        so none records into them again. Called by the drain with the pass current when it took the channel.
 	void close_passes_before(deluge::playback::RecordingPass pass);
 	void recordUnautomatedParamChange(ModelStackWithAutoParam const* modelStack,
+	                                  ActionType actionType = ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+	/// @brief Record @p lane's value change with no automation, unless its param records none (the tempo).
+	void recordUnautomatedParamChange(const deluge::bridge::LaneTarget& lane,
 	                                  ActionType actionType = ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
 	void recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter);
 	void closeAction(ActionType actionType);

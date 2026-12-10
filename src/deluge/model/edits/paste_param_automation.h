@@ -11,7 +11,7 @@ namespace deluge::edits {
 
 /// @brief Paste clipboard automation into a param region.
 ///
-/// apply() opens the AUTOMATION_PASTE Action, pre-snapshots the before-state, then delegates to AutoParam::paste.
+/// apply() opens the AUTOMATION_PASTE Action, pre-snapshots the before-state, then delegates to automation::paste.
 class PasteParamAutomation final : public Edit {
 public:
 	/// @brief The param at @p address, which apply() finds in the song itself as @p resolve says; a knob's paste

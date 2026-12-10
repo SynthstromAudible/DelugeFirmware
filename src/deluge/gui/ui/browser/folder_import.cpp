@@ -899,9 +899,7 @@ bool FolderImport::finishKit() {
 	Kit* kit = getCurrentKit();
 	SoundDrum* firstDrum = (SoundDrum*)request_.target.sound;
 
-	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	{
-		ModelStackWithThreeMainThings* modelStack = modelStackFor(request_.target, modelStackMemory);
 
 		for (int32_t s = 0; s < numSamples; s++) {
 
@@ -929,16 +927,11 @@ getOut:
 					                          deluge::serialization::Value::makeScalar("sample"));
 				}
 
-				ParamCollectionSummary* summary = modelStack->paramManager->getPatchedParamSetSummary();
-				ParamSet* paramSet = (ParamSet*)summary->paramCollection;
-				int32_t paramId = params::LOCAL_OSC_A_VOLUME + request_.target.sourceIndex;
-				ModelStackWithAutoParam* modelStackWithParam =
-				    modelStack->addParam(paramSet, summary, paramId, &paramSet->params[paramId]);
-
 				// Reset osc volume, if it's not automated
-				if (!modelStackWithParam->autoParam->isAutomated(*modelStackWithParam->doc())) {
-					if (const std::optional<deluge::project::ParamAddress> address =
-					        deluge::edits::addressFor(*modelStackWithParam)) {
+				const std::optional<deluge::bridge::LaneTarget> lane =
+				    patchedLaneFor(request_.target, params::LOCAL_OSC_A_VOLUME + request_.target.sourceIndex);
+				if (lane && lane->auto_param != nullptr && deluge::bridge::doc_of(*lane)->nodes.empty()) {
+					if (const std::optional<deluge::project::ParamAddress> address = lane->address) {
 						deluge::edits::Context ctx{*currentSong, currentSong->project};
 						deluge::edits::SetParamValue edit{*address,
 						                                  2147483647,
@@ -1039,8 +1032,8 @@ skipNameStuff:
 	// Make NoteRows for all these new Drums
 	getCurrentKit()->resetDrumTempValues();
 	firstDrum->noteRowAssignedTemp = 1;
-	ModelStackWithTimelineCounter* modelStack = (ModelStackWithTimelineCounter*)modelStackMemory;
-	getCurrentInstrumentClip()->assignDrumsToNoteRows(modelStack);
+	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	getCurrentInstrumentClip()->assignDrumsToNoteRows(currentSong->setupModelStackWithCurrentClip(modelStackMemory));
 
 	getCurrentInstrument()->beenEdited();
 

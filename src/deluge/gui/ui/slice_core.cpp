@@ -27,6 +27,7 @@
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
@@ -68,8 +69,8 @@ void setUpSoundParam(ModelStackWithThreeMainThings& owner, int32_t param, int32_
 }
 
 /// Set up @p lane at @p value, as a default for the user: no undo step, no automation.
-void setUpLane(const ModelStackWithAutoParam& lane, int32_t value) {
-	if (const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(lane)) {
+void setUpLane(const deluge::bridge::LaneTarget& lane, int32_t value) {
+	if (const std::optional<deluge::project::ParamAddress> address = lane.address) {
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		deluge::edits::SetParamValue edit{*address,
 		                                  value,
@@ -331,15 +332,11 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	{
 		ModelStackWithThreeMainThings* modelStack = deluge::gui::modelStackFor(target_, modelStackMemory);
-		ParamCollectionSummary* summary = modelStack->paramManager->getPatchedParamSetSummary();
-		ParamSet* paramSet = (ParamSet*)summary->paramCollection;
-		int32_t paramId = params::LOCAL_OSC_A_VOLUME + target_.sourceIndex;
-		ModelStackWithAutoParam* modelStackWithParam =
-		    modelStack->addParam(paramSet, summary, paramId, &paramSet->params[paramId]);
-
 		// Reset osc volume, if it's not automated
-		if (!modelStackWithParam->autoParam->isAutomated(*modelStackWithParam->doc())) {
-			setUpLane(*modelStackWithParam, 2147483647);
+		if (const std::optional<deluge::bridge::LaneTarget> lane =
+		        deluge::gui::patchedLaneFor(target_, params::LOCAL_OSC_A_VOLUME + target_.sourceIndex);
+		    lane && lane->auto_param != nullptr && deluge::bridge::doc_of(*lane)->nodes.empty()) {
+			setUpLane(*lane, 2147483647);
 		}
 
 		SoundDrum* firstDrum = (SoundDrum*)target_.sound;

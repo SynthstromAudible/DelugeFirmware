@@ -30,6 +30,7 @@
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "project/owner_key.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "util/functions.h"
@@ -166,11 +167,7 @@ public:
 		if (InstrumentClipMinder::editingMIDICCForWhichModKnob >= kNumPhysicalModKnobs) {
 			return;
 		}
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory);
 		auto* instrument = static_cast<MIDIInstrument*>(getCurrentOutput());
-		ModelStackWithThreeMainThings* with_params =
-		    stack->addOtherTwoThingsButNoNoteRow(instrument, &getCurrentInstrumentClip()->paramManager);
 		const uint8_t knob = InstrumentClipMinder::editingMIDICCForWhichModKnob;
 		int32_t new_cc = 0;
 		if (!select_held) {
@@ -187,8 +184,9 @@ public:
 				return;
 			}
 		}
-		InstrumentClipMinder::drawMIDIControlNumber(new_cc,
-		                                            instrument->doesAutomationExistOnMIDIParam(with_params, new_cc));
+		const deluge::project::OwnerKey key{.owner = deluge::project::OwnerId::clip(getCurrentInstrumentClip()->id())};
+		InstrumentClipMinder::drawMIDIControlNumber(
+		    new_cc, instrument->doesAutomationExistOnMIDIParam(*currentSong, key, new_cc));
 	}
 
 	[[nodiscard]] ClipScreenName name(project::ClipAddress address) const override {

@@ -89,9 +89,9 @@ std::string lane(int32_t knob) {
 	if (!address) {
 		return "no param";
 	}
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	const ModelStackWithAutoParam* stack = deluge::bridge::paramStackFollowingTake(*currentSong, *address, memory);
-	const deluge::project::DocAutoParam* doc = stack != nullptr ? stack->doc() : nullptr;
+	const std::optional<deluge::bridge::LaneTarget> found = deluge::bridge::lane_following_take(*currentSong, *address);
+	const deluge::project::DocAutoParam* doc =
+	    found && found->auto_param != nullptr ? deluge::bridge::doc_of(*found) : nullptr;
 	if (doc == nullptr) {
 		return "no lane";
 	}

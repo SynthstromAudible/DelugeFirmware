@@ -5,6 +5,7 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/param_stack.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/lane_ops.h"
 
 namespace deluge::edits {
 
@@ -13,13 +14,10 @@ Error DeleteParamAutomation::apply(Context& ctx) {
 	if (!lane) {
 		return Error::UNSPECIFIED;
 	}
-	// The automation edits take an engine stack.
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* stack = bridge::stack_of(*lane, memory);
 	// Open the AUTOMATION_DELETE Action, then deleteAutomation, which records the undo Consequence into it
 	// (recordParamChangeIfNotAlreadySnapshotted, stealData=true).
 	Action* action = actionLogger.getNewAction(ActionType::AUTOMATION_DELETE, addition_);
-	stack->autoParam->deleteAutomation(action, stack);
+	automation::delete_automation(*lane, action);
 	settleCableDepth(*lane);
 	return Error::NONE;
 }

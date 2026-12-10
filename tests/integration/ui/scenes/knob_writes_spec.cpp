@@ -24,6 +24,7 @@
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
+#include "support/lane_stacks.h"
 #include "ui/scenes/bind/knob_focus.h"
 
 #include "support/song_fixture.h"
@@ -53,7 +54,7 @@ bool turn(::Song& song, const ParamAddress& address, int32_t value) {
 /// @brief The current value at @p address, where it resolves without making anything.
 std::optional<int32_t> value_at(::Song& song, const ParamAddress& address) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* stack = deluge::bridge::paramStackAt(song, address, memory);
+	ModelStackWithAutoParam* stack = deluge::test::param_stack_at(song, address, memory);
 	return stack != nullptr ? std::optional{deluge::players::shownValue(*stack)} : std::nullopt;
 }
 

@@ -35,7 +35,9 @@
 
 namespace deluge::edits {
 
-void recordCableEdit(ModelStackWithThreeMainThings const* modelStack, CableEdit edit) {
+namespace {
+/// Record @p edit, a cable change of the sound at @p owner, into the open Action.
+void recordCableEditAt(const std::optional<project::ParamAddress>& owner, CableEdit edit) {
 	// The edit that caused it is the open Action, whatever its type; with none open, a parameter change's.
 	Action* action = actionLogger.firstAction[BEFORE];
 	if (action == nullptr || !action->openForAdditions) {
@@ -43,11 +45,7 @@ void recordCableEdit(ModelStackWithThreeMainThings const* modelStack, CableEdit 
 		action = type == ActionType::RECORD ? actionLogger.step_for(type, playback::current_pass())
 		                                    : actionLogger.getNewAction(type, ActionAddition::ALLOWED);
 	}
-	if (action == nullptr) {
-		return;
-	}
-	const std::optional<project::ParamAddress> owner = ownerAddressFor(*modelStack);
-	if (!owner) {
+	if (action == nullptr || !owner) {
 		return;
 	}
 	if (void* memory = deluge::memory::alloc_sdram(sizeof(ConsequenceInstrumentDelta)); memory != nullptr) {
@@ -56,6 +54,15 @@ void recordCableEdit(ModelStackWithThreeMainThings const* modelStack, CableEdit 
 	else {
 		actionLogger.note_record_failed();
 	}
+}
+} // namespace
+
+void recordCableEdit(ModelStackWithThreeMainThings const* modelStack, CableEdit edit) {
+	recordCableEditAt(ownerAddressFor(*modelStack), std::move(edit));
+}
+
+void recordCableEdit(const bridge::LaneTarget& lane, CableEdit edit) {
+	recordCableEditAt(ownerAddressFor(lane), std::move(edit));
 }
 
 ModelStackWithAutoParam* cableDepthForEdit(ModelStackWithThreeMainThings* modelStack, PatchSource source,
@@ -80,11 +87,9 @@ void settleCableDepth(const bridge::LaneTarget& lane) {
 		return;
 	}
 	const bool clipActive = lane.timeline == nullptr || static_cast<Clip*>(lane.timeline)->isActiveOnOutput();
-	ModMatrixHost matrix{**sound, *lane.manager};
+	ModMatrixHost matrix{**sound, *lane.engine_manager};
 	if (std::optional<CableEdit> removed = matrix.settleDepth(*index, clipActive)) {
-		// The undo record is made from an engine stack.
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		recordCableEdit(bridge::owner_stack_of(lane, memory), std::move(*removed));
+		recordCableEdit(lane, std::move(*removed));
 	}
 }
 

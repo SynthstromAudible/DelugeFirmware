@@ -24,9 +24,14 @@
 #include "modulation/params/param_collection.h"
 #include "playback/playback_handler.h"
 
+#include <atomic>
+
 namespace deluge::bridge {
 
 namespace {
+/// Relaxed: a count for tests, read on the interaction tier while the render may build one too.
+std::atomic<uint32_t> g_targetStackBuilds{0};
+
 /// The lane's song, timeline and row: enough for where it plays, without its params.
 ::ModelStackWithNoteRow* row_stack_of(const LaneTarget& target, void* memory) {
 	return setupModelStackWithSong(memory, target.song)
@@ -35,8 +40,13 @@ namespace {
 }
 } // namespace
 
+uint32_t targetStackBuilds() {
+	return g_targetStackBuilds.load(std::memory_order_relaxed);
+}
+
 ::ModelStackWithThreeMainThings* owner_stack_of(const LaneTarget& target, void* memory) {
-	return row_stack_of(target, memory)->addOtherTwoThings(target.owner, target.manager);
+	g_targetStackBuilds.fetch_add(1, std::memory_order_relaxed);
+	return row_stack_of(target, memory)->addOtherTwoThings(target.owner, target.engine_manager);
 }
 
 ::ModelStackWithAutoParam* stack_of(const LaneTarget& target, void* memory) {
@@ -52,7 +62,7 @@ LaneTarget target_of(const ::ModelStackWithAutoParam& stack, std::optional<proje
 	    .note_row_id = stack.noteRowId,
 	    .note_row = stack.getNoteRowAllowNull(),
 	    .owner = stack.owner,
-	    .manager = stack.paramManager,
+	    .engine_manager = stack.paramManager,
 	    .collection = stack.paramCollection,
 	    .summary = stack.summary,
 	    .kind = stack.kind,
@@ -61,14 +71,10 @@ LaneTarget target_of(const ::ModelStackWithAutoParam& stack, std::optional<proje
 	};
 }
 
-project::DocAutoParam* doc_of(const LaneTarget& target) {
-	alignas(::ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	return stack_of(target, memory)->doc();
-}
+// doc_of is defined in modulation/automation/auto_param.cpp, beside ModelStackWithAutoParam::doc() and the unheld lane.
 
 std::optional<project::ParamAddress> address_of(const LaneTarget& lane) {
-	alignas(::ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	return edits::addressFor(*stack_of(lane, memory));
+	return lane.address ? lane.address : edits::addressFor(lane);
 }
 
 LaneTiming lane_timing(const LaneTarget& lane) {

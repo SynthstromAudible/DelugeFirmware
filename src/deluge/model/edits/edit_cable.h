@@ -30,6 +30,8 @@ namespace deluge::edits {
 /// @brief Record @p edit into the open parameter-change Action, so a depth change and the topology change it caused
 /// undo as one step.
 void recordCableEdit(ModelStackWithThreeMainThings const* modelStack, CableEdit edit);
+/// @brief recordCableEdit() for the sound @p lane's owner is: its address from the lane, no engine stack.
+void recordCableEdit(const bridge::LaneTarget& lane, CableEdit edit);
 
 /// @brief The depth of the cable from @p source to @p target, for a write: the create-on-edit policy adds the cable
 /// first when it is missing, recording the add into the open Action.

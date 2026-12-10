@@ -8,6 +8,7 @@
 #include "model/project_bridge/param_stack.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/param.h"
 #include "project/param_edit.h"
@@ -19,23 +20,21 @@ Error PasteParamAutomation::apply(Context& ctx) {
 	if (!lane || lane->auto_param == nullptr) {
 		return Error::UNSPECIFIED;
 	}
-	// The automation edits take an engine stack.
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* stack = bridge::stack_of(*lane, memory);
-	const bool isPatchCable = bridge::isCableCollection(stack->paramCollection);
-	// Open the Action, pre-snapshot the before-state (copy, not steal), then delegate to AutoParam::paste.
+	const bool isPatchCable = bridge::isCableCollection(lane->collection);
+	const int32_t loopLength = automation::loop_length_of(*lane);
+	// Open the Action, pre-snapshot the before-state (copy, not steal), then delegate to automation::paste.
 	Action* action = actionLogger.getNewAction(ActionType::AUTOMATION_PASTE);
 	if (action != nullptr) {
-		action->recordParamChangeIfNotAlreadySnapshotted(stack, /*stealData=*/false);
+		action->recordParamChangeIfNotAlreadySnapshotted(*lane, /*stealData=*/false);
 	}
-	stack->autoParam->paste(startPos_, endPos_, scaleFactor_, stack, copied_, isPatchCable);
+	automation::paste(*lane, startPos_, endPos_, scaleFactor_, copied_, isPatchCable, loopLength);
 	if (copied_->nodes != nullptr && copied_->numNodes != 0) {
 		deluge::modulation::postLaneCommand(
 		    *lane,
 		    {.kind = deluge::modulation::LaneCommand::Kind::PASTE,
 		     .pos = startPos_,
 		     .endPos = endPos_,
-		     .loopLength = stack->getLoopLength(),
+		     .loopLength = loopLength,
 		     .scale = scaleFactor_,
 		     .isPatchCable = isPatchCable,
 		     .pasted = {.width = copied_->width,

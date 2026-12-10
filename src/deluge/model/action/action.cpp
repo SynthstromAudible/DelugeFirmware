@@ -30,6 +30,7 @@
 #include "model/edits/param_address_for.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/automation/record_events.h"
@@ -161,7 +162,11 @@ bool Action::containsConsequenceParamChange(const deluge::project::ParamAddress&
 }
 
 void Action::recordParamChangeIfNotAlreadySnapshotted(ModelStackWithAutoParam const* modelStack, bool stealData) {
-	const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*modelStack);
+	recordParamChangeIfNotAlreadySnapshotted(deluge::bridge::target_of(*modelStack, std::nullopt), stealData);
+}
+
+void Action::recordParamChangeIfNotAlreadySnapshotted(const deluge::bridge::LaneTarget& lane, bool stealData) {
+	const std::optional<deluge::project::ParamAddress> address = deluge::bridge::address_of(lane);
 	if (!address) {
 		return;
 	}
@@ -172,21 +177,25 @@ void Action::recordParamChangeIfNotAlreadySnapshotted(ModelStackWithAutoParam co
 		// Except, if we were planning to steal the data, well we'd better pretend we've just done that by deleting it
 		// instead.
 		if (stealData) {
-			modelStack->doc()->nodes.clear();
+			deluge::bridge::doc_of(lane)->nodes.clear();
 		}
 		return;
 	}
 
-	recordParamChange(*address, modelStack, stealData);
+	recordParamChange(*address, lane, stealData);
 }
 
 void Action::recordParamChangeDefinitely(ModelStackWithAutoParam const* modelStack, bool stealData) {
-	if (const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*modelStack)) {
-		recordParamChange(*address, modelStack, stealData);
+	recordParamChangeDefinitely(deluge::bridge::target_of(*modelStack, std::nullopt), stealData);
+}
+
+void Action::recordParamChangeDefinitely(const deluge::bridge::LaneTarget& lane, bool stealData) {
+	if (const std::optional<deluge::project::ParamAddress> address = deluge::bridge::address_of(lane)) {
+		recordParamChange(*address, lane, stealData);
 	}
 }
 
-void Action::recordParamChange(const deluge::project::ParamAddress& address, ModelStackWithAutoParam const* modelStack,
+void Action::recordParamChange(const deluge::project::ParamAddress& address, const deluge::bridge::LaneTarget& lane,
                                bool stealData) {
 #if ALPHA_OR_BETA_VERSION
 	if (deluge::memory::onRenderTier()) {
@@ -196,7 +205,8 @@ void Action::recordParamChange(const deluge::project::ParamAddress& address, Mod
 	void* consMemory = deluge::memory::alloc_sdram(sizeof(ConsequenceParamChange));
 
 	if (consMemory) {
-		ConsequenceParamChange* newCons = new (consMemory) ConsequenceParamChange(address, modelStack, stealData);
+		ConsequenceParamChange* newCons =
+		    new (consMemory) ConsequenceParamChange(address, *lane.song, *deluge::bridge::doc_of(lane), stealData);
 		addConsequence(newCons);
 	}
 	else {

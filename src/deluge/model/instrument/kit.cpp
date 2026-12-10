@@ -51,6 +51,7 @@
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -1912,7 +1913,8 @@ void Kit::offerBendRangeUpdate(ModelStack* modelStack, MIDICable& cable, int32_t
 				if (noteRow) {
 					ExpressionParamSet* expressionParams = noteRow->paramManager.getOrCreateExpressionParamSet();
 					if (expressionParams) {
-						if (!expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
+						if (!deluge::bridge::bend_automated_in(*modelStack->song, *activeClip,
+						                                       deluge::model::owner_of(*thisDrum), noteRow)) {
 							deluge::edits::bendRangeFor(static_cast<InstrumentClip*>(activeClip), noteRow,
 							                            noteRow->paramManager, whichBendRange, bendSemitones);
 						}

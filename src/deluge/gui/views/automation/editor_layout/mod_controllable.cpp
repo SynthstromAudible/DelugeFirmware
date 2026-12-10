@@ -32,10 +32,12 @@
 #include "model/edits/paste_param_automation.h"
 #include "model/edits/set_param_value.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "modulation/params/param_behaviour.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
@@ -62,9 +64,8 @@ std::optional<deluge::project::ParamAddress> lane_address(const ModelStackWithAu
 
 /// @brief The gold knobs' owner's effects, or nullopt.
 std::optional<deluge::model::EffectsOwner> knobOwner() {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithThreeMainThings* stack = view.knobOwnerStack(memory);
-	return stack != nullptr ? deluge::model::effects_owner_of(stack->owner) : std::nullopt;
+	const std::optional<deluge::bridge::LaneTarget> lane = view.knobOwnerLane();
+	return lane ? deluge::model::effects_owner_of(lane->owner) : std::nullopt;
 }
 
 } // namespace
@@ -696,8 +697,8 @@ void AutomationEditorLayoutModControllable::automationModEncoderActionForUnselec
 
 			int32_t newKnobPos = calculateAutomationKnobPosForModEncoderTurn(modelStackWithParam, knobPos, offset);
 
-			int32_t newValue =
-			    modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam);
+			int32_t newValue = deluge::modulation::params::value_for_knob(modelStackWithParam->kind,
+			                                                              modelStackWithParam->paramId, newKnobPos);
 
 			// use default interpolation settings
 			initInterpolation();
@@ -789,7 +790,7 @@ int32_t AutomationEditorLayoutModControllable::getAutomationParameterKnobPos(Mod
 	// exist yet reads zero
 	int32_t currentValue =
 	    modelStack->autoParam != nullptr ? deluge::players::valuePossiblyAtPos(*modelStack, squareStart) : 0;
-	int32_t knobPos = modelStack->paramCollection->paramValueToKnobPos(currentValue, modelStack);
+	int32_t knobPos = deluge::modulation::params::knob_pos_for(modelStack->kind, modelStack->paramId, currentValue);
 
 	return knobPos;
 }
@@ -833,7 +834,7 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
                                                                         int32_t xScroll, int32_t xZoom,
                                                                         bool modEncoderAction) {
 
-	int32_t newValue = modelStack->paramCollection->knobPosToParamValue(knobPos, modelStack);
+	int32_t newValue = deluge::modulation::params::value_for_knob(modelStack->kind, modelStack->paramId, knobPos);
 
 	uint32_t squareWidth = 0;
 
@@ -1205,8 +1206,8 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 			}
 
 			// set value for pads in between
-			int32_t newValue =
-			    modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam);
+			int32_t newValue = deluge::modulation::params::value_for_knob(modelStackWithParam->kind,
+			                                                              modelStackWithParam->paramId, newKnobPos);
 			deluge::edits::Context fillEditCtx{*currentSong, currentSong->project};
 			if (const std::optional<deluge::project::ParamAddress> fillEdit1Address =
 			        deluge::edits::addressFor(*modelStackWithParam)) {

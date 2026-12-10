@@ -39,6 +39,7 @@
 #include "model/consequence/consequence_param_change.h"
 #include "model/consequence/consequence_tempo_change.h"
 #include "model/instrument/kit.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "model/topology/revert_probe.h"
@@ -47,6 +48,7 @@
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
+#include "modulation/params/param_behaviour.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
@@ -332,9 +334,13 @@ ActionType ActionLogger::getParameterChangeActionType() const {
 }
 
 void ActionLogger::recordUnautomatedParamChange(ModelStackWithAutoParam const* modelStack, ActionType actionType) {
+	recordUnautomatedParamChange(deluge::bridge::target_of(*modelStack, std::nullopt), actionType);
+}
+
+void ActionLogger::recordUnautomatedParamChange(const deluge::bridge::LaneTarget& lane, ActionType actionType) {
 
 	// If this is a param where you should not record automated param changes (e.g. tempo) then exit
-	if (!modelStack->paramCollection->shouldRecordUnautomatedParamChange(modelStack)) {
+	if (!deluge::modulation::params::records_unautomated_change(lane.kind, lane.param_id)) {
 		return;
 	}
 
@@ -349,7 +355,7 @@ void ActionLogger::recordUnautomatedParamChange(ModelStackWithAutoParam const* m
 		return;
 	}
 
-	action->recordParamChangeIfNotAlreadySnapshotted(modelStack, false);
+	action->recordParamChangeIfNotAlreadySnapshotted(lane, false);
 }
 
 void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter) {

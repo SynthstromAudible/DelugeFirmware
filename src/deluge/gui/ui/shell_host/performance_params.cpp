@@ -18,6 +18,7 @@
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_collection.h"
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/plugin_id.h"
@@ -56,7 +57,7 @@ public:
 			return std::nullopt;
 		}
 		const int32_t value = deluge::players::valuePossiblyAtPos(*param, view.modPos()); // what plays, or the lane
-		return param->paramCollection->paramValueToKnobPos(value, param);
+		return deluge::modulation::params::knob_pos_for(param->kind, param->paramId, value);
 	}
 
 	bool set_knob_pos(deluge::plugin::ParamId id, int32_t knob_pos) override {
@@ -65,7 +66,7 @@ public:
 		if (param == nullptr || !knobs_on_song()) {
 			return false;
 		}
-		const int32_t value = param->paramCollection->knobPosToParamValue(knob_pos, param);
+		const int32_t value = deluge::modulation::params::value_for_knob(param->kind, param->paramId, knob_pos);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		deluge::edits::SetParamValue edit{
 		    deluge::bridge::addressOf(deluge::project::OwnerId::song(), param->kind, param->paramId), value,

@@ -24,8 +24,8 @@
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
+#include "hid/led/indicator_leds.h"
 #include "instruments/classic/cables.h"
-#include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -74,6 +74,8 @@
 #include "model/edits/shift_note_row.h"
 #include "model/edits/square.h"
 #include "model/fx/chain_params.h"
+#include "model/fx/effects_owner.h"
+#include "model/fx/song_stutter.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/live_note.h"
@@ -97,6 +99,8 @@
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/copied_param_automation.h"
+#include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -104,6 +108,7 @@
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -129,11 +134,13 @@
 #include "scenarios/drivers/tree_load.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/lane_stacks.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "util/output_trace.h"
 #include "util/render_model_writes.h"
 #include "util/structural_edit_probe.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -511,6 +518,292 @@ void laneAgreementTarget(Song* song) {
 	std::fprintf(io.out, "LH-AGREE checked=%d mismatches=%d\n", static_cast<int>(checked),
 	             static_cast<int>(mismatches));
 	check(mismatches == 0, "the collection's lane is the one its address resolves to");
+}
+
+namespace {
+/// Which owner a lane walked by forEachLaneStack belongs to.
+enum class LaneCategory : uint8_t { Song, Clip, Row, Cc, Expression, Cable, Clipless, Count };
+
+/// Every lane the song holds, as an engine stack built in a buffer of the walk's: the song's lanes, every clip's
+/// unpatched and patched lanes and its sounds' cables, every row's (a kit row's sound drum's, a melodic row's MPE),
+/// every MIDI clip's CCs, every expression set's lanes and every owner's clipless lanes. Lanes the song does not hold
+/// (a CC never made) are skipped. @p visit gets each lane's stack and its category.
+template <typename Visit>
+void forEachLaneStack(Song* song, Visit&& visit) {
+	const auto agree = [&](ModelStackWithAutoParam* stack, LaneCategory category) {
+		if (stack != nullptr && stack->autoParam != nullptr) {
+			visit(stack, category);
+		}
+	};
+	const auto walk = [&](ModelStackWithThreeMainThings* owner, ParamManager& manager, LaneCategory category) {
+		if (!manager.containsAnyMainParamCollections()) {
+			// Only an expression set (a melodic row's MPE lanes)
+			if (manager.getExpressionParamSet() != nullptr) {
+				for (int32_t e = 0; e < kNumExpressionDimensions; e++) {
+					agree(owner->getExpressionAutoParamFromID(e), LaneCategory::Expression);
+				}
+			}
+			return;
+		}
+		const auto holds = [&](int32_t slot, params::Kind kind) {
+			ParamCollection* collection = manager.summaries[slot].paramCollection;
+			return collection != nullptr && collection->getParamKind() == kind;
+		};
+		if (holds(0, params::Kind::UnpatchedSound) || holds(0, params::Kind::UnpatchedGlobal)) {
+			for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; p++) {
+				agree(owner->getUnpatchedAutoParamFromId(p), category);
+			}
+		}
+		if (holds(1, params::Kind::Patched)) {
+			for (int32_t p = 0; p < params::kNumParams; p++) {
+				agree(owner->getPatchedAutoParamFromId(p), category);
+			}
+			if (PatchCableSet* cables = manager.getPatchCableSetAllowJibberish();
+			    cables != nullptr && manager.getPatchCableSetSummary()->paramCollection != nullptr) {
+				for (int32_t c = 0; c < cables->numPatchCables; c++) {
+					const PatchCable& cable = cables->patchCables[c];
+					agree(cables->getAutoParamFromId(
+					          owner->addParamCollectionAndId(cables, manager.getPatchCableSetSummary(),
+					                                         PatchCableSet::getParamId(cable.destination, cable.from)),
+					          false),
+					      LaneCategory::Cable);
+				}
+			}
+		}
+		if (manager.getExpressionParamSet() != nullptr) {
+			for (int32_t e = 0; e < kNumExpressionDimensions; e++) {
+				agree(owner->getExpressionAutoParamFromID(e), LaneCategory::Expression);
+			}
+		}
+		if (holds(0, params::Kind::Midi)) {
+			MIDIParamCollection* ccs = manager.getMIDIParamCollection();
+			for (int32_t cc = 0; cc < kNumRealCCNumbers; cc++) {
+				agree(ccs->getAutoParamFromId(
+				          owner->addParamCollectionAndId(ccs, manager.getMIDIParamCollectionSummary(), cc), false),
+				      LaneCategory::Cc);
+			}
+		}
+	};
+	{
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
+		walk(song->setupModelStackWithSongAsTimelineCounter(memory), song->paramManager, LaneCategory::Song);
+	}
+	for (Clip* clip : AllClips::everywhere(song)) {
+		if (clip->output == nullptr || !clip->paramManager.containsAnyMainParamCollections()) {
+			continue;
+		}
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
+		walk(setupModelStackWithThreeMainThingsButNoNoteRow(memory, song, deluge::model::owner_of(*clip->output), clip,
+		                                                    &clip->paramManager),
+		     clip->paramManager, LaneCategory::Clip);
+		if (clip->type != ClipType::INSTRUMENT) {
+			continue;
+		}
+		auto* ic = static_cast<InstrumentClip*>(clip);
+		for (int32_t i = 0; i < std::ssize(ic->noteRows); i++) {
+			NoteRow& row = ic->noteRows[i];
+			// A melodic row holds an expression set alone (its MPE lanes); a kit row's sound drum, its main sets.
+			if (!row.paramManager.containsAnyParamCollectionsIncludingExpression()) {
+				continue;
+			}
+			const deluge::model::LaneOwner owner =
+			    row.drum != nullptr ? deluge::model::owner_of(*row.drum) : deluge::model::owner_of(*clip->output);
+			alignas(ModelStackWithAutoParam) char rowMemory[MODEL_STACK_MAX_SIZE]{};
+			walk(setupModelStackWithTimelineCounter(rowMemory, song, clip)
+			         ->addNoteRow(ic->getNoteRowId(&row, i), &row) // a kit row's index, a melodic row's pitch
+			         ->addOtherTwoThings(owner, &row.paramManager),
+			     row.paramManager, LaneCategory::Row);
+		}
+	}
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (ParamManagerForTimeline* clipless = output->clipless_params();
+		    clipless != nullptr && clipless->containsAnyMainParamCollections()) {
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
+			walk(setupModelStackWithThreeMainThingsButNoNoteRow(memory, song, deluge::model::owner_of(*output), nullptr,
+			                                                    clipless),
+			     *clipless, LaneCategory::Clipless);
+		}
+	}
+}
+} // namespace
+
+// laneAddressWithoutStack: a lane's address and store come from its LaneTarget's own fields, with no ModelStack built
+// (bridge::targetStackBuilds stays put across address_of and doc_of): the address is the one the stack walk gives, for
+// every lane forEachLaneStack walks (P5-4a2c3b1).
+void laneAddressWithoutStackTarget(Song* song) {
+	std::fprintf(io.out, "# target lane-address-without-stack\n");
+	std::array<int32_t, static_cast<size_t>(LaneCategory::Count)> counts{};
+	int32_t mismatches = 0;
+	int32_t builds = 0;
+	forEachLaneStack(song, [&](ModelStackWithAutoParam* stack, LaneCategory category) {
+		const std::optional<deluge::project::ParamAddress> walked = deluge::edits::addressFor(*stack);
+		const deluge::bridge::LaneTarget lane = deluge::bridge::target_of(*stack, std::nullopt);
+		const uint32_t before = deluge::bridge::targetStackBuilds();
+		const std::optional<deluge::project::ParamAddress> address = deluge::bridge::address_of(lane);
+		const deluge::project::DocAutoParam* doc = deluge::bridge::doc_of(lane);
+		builds += static_cast<int32_t>(deluge::bridge::targetStackBuilds() - before);
+		mismatches += address != walked || doc == nullptr ? 1 : 0;
+		counts[static_cast<size_t>(category)]++;
+	});
+	const auto count = [&](LaneCategory category) { return counts[static_cast<size_t>(category)]; };
+	std::fprintf(io.out,
+	             "LEG-RAN lane-address-without-stack song=%d clip=%d row=%d cc=%d expression=%d cable=%d clipless=%d "
+	             "builds=%d mismatches=%d\n",
+	             count(LaneCategory::Song), count(LaneCategory::Clip), count(LaneCategory::Row),
+	             count(LaneCategory::Cc), count(LaneCategory::Expression), count(LaneCategory::Cable),
+	             count(LaneCategory::Clipless), builds, mismatches);
+	check(builds == 0, "lane-address-without-stack: a lane's address and store build no ModelStack");
+	check(mismatches == 0, "lane-address-without-stack: a lane's address is the stack walk's");
+}
+
+// laneOpsMatchMembers: each AutoParam operation as a free function over the lane (deluge::automation, lane_ops.h)
+// gives what the member gives through the lane's engine stack. Every lane: its loop length, its value and the distance
+// to its next node at the loop's start, a third in and its end, each way. The first lanes with two nodes or more also
+// run the node edits (move a region, delete time, trim, steal and put back, copy and paste) as the member and as the
+// free function from the same nodes, and the nodes they leave must be equal; the lane is put back after each
+// (P5-4a2c3b1).
+void laneOpsMatchMembersTarget(Song* song) {
+	namespace automation = deluge::automation;
+	std::fprintf(io.out, "# target lane-ops-match-members\n");
+	int32_t lanes = 0;
+	int32_t edited = 0;
+	int32_t mismatches = 0;
+	const auto differ = [&](bool same, const char* what) {
+		if (!same) {
+			mismatches++;
+			std::fprintf(io.err, "lane-ops-match-members: %s\n", what);
+		}
+	};
+	forEachLaneStack(song, [&](ModelStackWithAutoParam* stack, LaneCategory) {
+		const deluge::bridge::LaneTarget lane = deluge::bridge::target_of(*stack, std::nullopt);
+		AutoParam& param = *stack->autoParam;
+		if (lane.timeline == nullptr) {
+			differ(automation::loop_length_of(lane) == 0, "loop length without a timeline");
+			return; // a clipless lane: no loop to read it over
+		}
+		const auto length = static_cast<uint32_t>(automation::loop_length_of(lane));
+		differ(static_cast<int32_t>(length) == stack->getLoopLength(), "loop length");
+		lanes++;
+		if (length == 0 || stack->doc()->nodes.empty()) {
+			return;
+		}
+		for (const uint32_t pos : {0U, length / 3, length - 1}) {
+			for (const bool reversed : {false, true}) {
+				differ(automation::value_at_pos(lane, pos, length, reversed)
+				           == param.getValueAtPos(pos, stack, reversed),
+				       "value at pos");
+				differ(automation::distance_to_next_node(lane, static_cast<int32_t>(pos), length, reversed)
+				           == param.getDistanceToNextNode(stack, static_cast<int32_t>(pos), reversed),
+				       "distance to next node");
+			}
+		}
+		if (edited >= 6 || stack->doc()->nodes.size() < 2 || playbackHandler.isEitherClockActive()) {
+			return;
+		}
+		edited++;
+		deluge::project::DocAutoParam& doc = *stack->doc();
+		const deluge::project::DocAutoParam kept = doc;
+		const auto restore = [&] {
+			deluge::project::DocAutoParam& now = *stack->doc();
+			now.nodes = kept.nodes;
+			deluge::project::set_base(now, kept.current_value);
+			deluge::modulation::markLanesChanged(*stack->paramCollection);
+		};
+		// Each edit as the member, its nodes taken, the lane put back, then as the free function
+		const auto both = [&](const char* what, auto&& member, auto&& free) {
+			member();
+			const std::vector<ParamNode> byMember(stack->doc()->nodes.begin(), stack->doc()->nodes.end());
+			const int32_t baseByMember = stack->doc()->current_value;
+			restore();
+			free();
+			const auto& nodes = stack->doc()->nodes;
+			differ(std::ranges::equal(nodes, byMember) && stack->doc()->current_value == baseByMember, what);
+			restore();
+		};
+		const auto len = static_cast<int32_t>(length);
+		const int32_t third = len / 3;
+		both(
+		    "move region", [&] { param.moveRegionHorizontally(stack, third, third, 1, len, nullptr); },
+		    [&] { automation::move_region_horizontally(lane, third, third, 1, len, nullptr); });
+		both(
+		    "delete time", [&] { param.deleteTime(third, third, stack); },
+		    [&] { automation::delete_time(lane, third, third, length); });
+		both(
+		    "trim", [&] { param.trimToLength(length / 2, nullptr, stack); },
+		    [&] { automation::trim_to_length(lane, length / 2, nullptr, length); });
+		both(
+		    "steal and put back",
+		    [&] {
+			    StolenParamNodes stolen{};
+			    param.stealNodes(stack, 0, third, len, nullptr, &stolen);
+			    param.insertStolenNodes(stack, third, third, len, nullptr, &stolen);
+			    deluge::memory::dealloc(stolen.nodes);
+		    },
+		    [&] {
+			    StolenParamNodes stolen{};
+			    automation::steal_nodes(lane, 0, third, len, nullptr, &stolen);
+			    automation::insert_stolen_nodes(lane, third, third, len, nullptr, &stolen);
+			    deluge::memory::dealloc(stolen.nodes);
+		    });
+		both(
+		    "copy and paste",
+		    [&] {
+			    CopiedParamAutomation copied{};
+			    param.copy(0, third, &copied, lane.kind == params::Kind::PatchCable, stack);
+			    if (copied.nodes != nullptr) {
+				    param.paste(third, 2 * third, 1.0f, stack, &copied, lane.kind == params::Kind::PatchCable);
+				    deluge::memory::dealloc(copied.nodes);
+			    }
+		    },
+		    [&] {
+			    CopiedParamAutomation copied{};
+			    automation::copy(lane, 0, third, &copied, lane.kind == params::Kind::PatchCable, length);
+			    if (copied.nodes != nullptr) {
+				    automation::paste(lane, third, 2 * third, 1.0f, &copied, lane.kind == params::Kind::PatchCable,
+				                      length);
+				    deluge::memory::dealloc(copied.nodes);
+			    }
+		    });
+	});
+	std::fprintf(io.out, "LEG-RAN lane-ops-match-members lanes=%d edited=%d mismatches=%d\n", lanes, edited,
+	             mismatches);
+	check(mismatches == 0, "lane-ops-match-members: the free function is the member");
+}
+
+// laneOpsWithoutAddress: a sound being set up (its own set, in no song's tree, with no address yet) takes a value set
+// through its LaneTarget alone: the set holds it, and the AddressIndex is never asked (P5-4a2c3b1, Review Focus 1).
+void laneOpsWithoutAddressTarget(Song* song) {
+	std::fprintf(io.out, "# target lane-ops-without-address\n");
+	ParamManagerForTimeline setUp;
+	if (setUp.setupWithPatching() != Error::NONE) {
+		check(false, "lane-ops-without-address: a sound's sets are made");
+		return;
+	}
+	Sound::initParams(&setUp);
+	UnpatchedParamSet& unpatched = *setUp.getUnpatchedParamSet();
+	constexpr int32_t kId = params::UNPATCHED_STUTTER_RATE;
+	const deluge::bridge::LaneTarget lane{
+	    .song = song,
+	    .collection = &unpatched,
+	    .summary = setUp.getUnpatchedParamSetSummary(),
+	    .kind = params::Kind::UnpatchedSound,
+	    .param_id = kId,
+	    .auto_param = &unpatched.params[kId],
+	};
+	const uint32_t lookups = deluge::players::addressIndexLookups;
+	const int32_t value = deluge::players::shownValue(unpatched, kId) ^ 0x10000000;
+	deluge::automation::set_current_value_no_reversion(lane, value);
+	std::fprintf(io.out, "LEG-RAN lane-ops-without-address\n");
+	check(unpatched.findDocParamForKey(kId) != nullptr && unpatched.findDocParamForKey(kId)->current_value == value,
+	      "lane-ops-without-address: the set holds the value");
+	check(deluge::players::addressIndexLookups == lookups, "lane-ops-without-address: no address is looked up");
+	// A knob turned there: the user's write, unlogged as a sound being set up has no undo
+	const int32_t turned = value ^ 0x01000000;
+	deluge::automation::set_current_value_from_user(lane, turned, /*shouldLogAction=*/false);
+	std::fprintf(io.out, "LEG-RAN lane-ops-without-address-turn\n");
+	check(unpatched.findDocParamForKey(kId) != nullptr && unpatched.findDocParamForKey(kId)->current_value == turned,
+	      "lane-ops-without-address: a knob turn lands on the set");
+	check(deluge::players::addressIndexLookups == lookups, "lane-ops-without-address: a knob turn looks up no address");
 }
 
 namespace {
@@ -931,7 +1224,7 @@ void activeClipMovesTrackKeyTarget(Song* song) {
 		}
 		const deluge::project::OwnerKey key{deluge::project::OwnerId::instrument(*output->id())};
 		const deluge::bridge::OwnerLane* before = players::AddressIndex::instance().owner(*song, key);
-		if (before == nullptr || before->lane.manager != &active->paramManager) {
+		if (before == nullptr || before->lane.engine_manager != &active->paramManager) {
 			continue;
 		}
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
@@ -940,7 +1233,7 @@ void activeClipMovesTrackKeyTarget(Song* song) {
 			(void)output->setActiveClip(setupModelStackWithTimelineCounter(memory, song, other));
 		}
 		const deluge::bridge::OwnerLane* after = players::AddressIndex::instance().owner(*song, key);
-		check(after != nullptr && after->lane.manager == &other->paramManager,
+		check(after != nullptr && after->lane.engine_manager == &other->paramManager,
 		      "active-clip-moves-track-key: the track's key names its new active clip's params");
 		{
 			AudioExcludedSection section;
@@ -6582,7 +6875,7 @@ void checkExact(Song* song, ModelStackWithAutoParam* s, const char* what) {
 		return;
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* found = deluge::bridge::paramStackExact(*song, *address, memory);
+	ModelStackWithAutoParam* found = deluge::test::param_stack_exact(*song, *address, memory);
 	if (found == nullptr || found->autoParam != s->autoParam) {
 		std::fprintf(io.out, "# exact: %s kind=%d id=%d resolves %s\n", what, static_cast<int>(s->kind),
 		             static_cast<int>(s->paramId), found == nullptr ? "nothing" : "another lane");
@@ -8346,6 +8639,77 @@ void previewLevelsFromBasesTarget(Song* /*song*/) {
 	check(playedPostFx == 0x1A000000, "preview-levels-from-bases: the preview's player plays the level it was given");
 }
 
+// stutterRateDetentByState: the stutter-rate knob's middle detent, asked of the owner's stutter
+// (model::stutterRateIndicatesMiddle, which the knob view asks wherever params::detent_follows_stutter), is what
+// UnpatchedParamSet::shouldParamIndicateMiddleValue gave (compared with it before it was deleted): marked for a free
+// stutter, and for a quantized one only while stuttering, with the owner's stutter its own or the song's. The knob
+// view's own routing (View::potentiallyMakeItHarderToTurnKnob, which blinks a centred knob that shows its middle) is
+// driven on the stutter-rate lane of a synth (UnpatchedSound) and a kit's chain (UnpatchedGlobal) in every state
+// (P5-4a2c3b1, Review Focus 4).
+void stutterRateDetentByStateTarget(Song* song) {
+	std::fprintf(io.out, "# target stutter-rate-detent-by-state\n");
+	namespace params = deluge::modulation::params;
+	Song* const currentBefore = currentSong;
+	currentSong = song;
+	const bool song_quantized = song->live.master_channel.binding().effects().stutter.quantized;
+	int32_t states = 0;
+	int32_t owners = 0;
+	for (const OutputType type : {OutputType::SYNTH, OutputType::KIT}) {
+		Output* output = song->live.media.first_output;
+		while (output != nullptr && (output->type != type || output->getActiveClip() == nullptr)) {
+			output = output->next;
+		}
+		if (output == nullptr) {
+			continue;
+		}
+		const params::Kind kind =
+		    type == OutputType::KIT ? params::Kind::UnpatchedGlobal : params::Kind::UnpatchedSound;
+		const deluge::project::ParamAddress rate =
+		    deluge::bridge::addressOf(deluge::project::OwnerId::instrument(*output->id()), kind,
+		                              params::UNPATCHED_STUTTER_RATE, output->getActiveClip()->id());
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithAutoParam* lane = deluge::test::param_stack_exact(*song, rate, memory);
+		check(lane != nullptr, "stutter-rate-detent-by-state: the owner's stutter-rate lane resolves");
+		if (lane == nullptr) {
+			continue;
+		}
+		++owners;
+		const deluge::model::EffectsOwner effects = *deluge::model::effects_owner_of(deluge::model::owner_of(*output));
+		const deluge::effects::EffectStates before = effects.effects();
+		for (const bool follows_song : {false, true}) {
+			for (const bool quantized : {true, false}) {
+				for (const bool stuttering : {false, true}) {
+					deluge::effects::EffectStates next = before;
+					next.stutter.use_song_stutter = follows_song;
+					next.stutter.quantized = quantized;
+					deluge::model::storeEffects(effects, next);
+					if (stuttering) {
+						enterUIMode(UI_MODE_STUTTERING);
+					}
+					const bool marked = deluge::model::stutterRateIndicatesMiddle(effects.effects().stutter,
+					                                                              isUIModeActive(UI_MODE_STUTTERING));
+					view.potentiallyMakeItHarderToTurnKnob(0, lane, 0);
+					const bool blinks = indicator_leds::isKnobIndicatorBlinking(0);
+					indicator_leds::stopBlinkingKnobIndicator(0);
+					if (stuttering) {
+						exitUIMode(UI_MODE_STUTTERING);
+					}
+					const bool quantized_now = follows_song ? song_quantized : quantized;
+					check(marked == (!quantized_now || stuttering),
+					      "stutter-rate-detent-by-state: a free stutter's rate is marked, a quantized one's only while "
+					      "stuttering");
+					check(blinks == marked, "stutter-rate-detent-by-state: the knob view blinks a centred rate exactly "
+					                        "when it is marked");
+					++states;
+				}
+			}
+		}
+		deluge::model::storeEffects(effects, before);
+	}
+	currentSong = currentBefore;
+	std::fprintf(io.out, "LEG-RAN stutter-rate-detent-by-state (%d owners, %d states)\n", owners, states);
+}
+
 // A quantized stutter ended on a playing sound: its rate returns, as the lane's base, to where it was before the
 // stutter, and the player plays it (P5-4a2c2a, Review Focus 5).
 void stutterEndPostsBaseTarget(Song* song) {
@@ -9486,7 +9850,7 @@ void undoAcrossClipDeleteTarget(Song* song) {
 			std::fprintf(io.out, "# target undo-across-clip-delete\n");
 			auto valueNow = [&]() -> std::optional<int32_t> {
 				alignas(ModelStackWithAutoParam) char e[MODEL_STACK_MAX_SIZE];
-				ModelStackWithAutoParam* found = deluge::bridge::paramStackExact(*song, *address, e);
+				ModelStackWithAutoParam* found = deluge::test::param_stack_exact(*song, *address, e);
 				return found != nullptr ? std::optional{deluge::players::shownValue(*found)} : std::nullopt;
 			};
 			const int32_t before = deluge::players::shownValue(*lane);
@@ -10279,6 +10643,618 @@ void dropWithClipsTarget(Song* song) {
 	check(views == 0, "drop-with-clips: no view of parked lanes is left");
 }
 
+// resolverMatchesStackWalk: the resolver walks owner → set holder → collection → lane with no ModelStack, and finds
+// what the engine stack walk (this driver's oracle, forEachLaneStack) finds: for every lane the song holds (a synth
+// clip's, every kit row's, the song's, a clipless track's, every MIDI CC, cable and expression lane), lane_at's (a
+// clipless lane's: lane_exact's, which reads an owner's held params) collection, summary, kind, param id, AutoParam,
+// owner and timeline are the stack's, and no resolve builds a stack. A slot of a set the param table gives no address
+// (its address does not map back to it) resolves to no lane (P5-4a2c3b1).
+void resolverMatchesStackWalkTarget(Song* song) {
+	namespace bridge = deluge::bridge;
+	std::fprintf(io.out, "# target resolver-matches-stack-walk\n");
+	int32_t lanes = 0;
+	int32_t unaddressed = 0;
+	int32_t unnamed = 0;
+	int32_t mismatches = 0;
+	int32_t builds = 0;
+	forEachLaneStack(song, [&](ModelStackWithAutoParam* stack, LaneCategory category) {
+		const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*stack);
+		if (!address) {
+			unaddressed++;
+			return;
+		}
+		const bridge::LaneTarget oracle = bridge::target_of(*stack, address);
+		const uint32_t before = bridge::resolverStackBuilds() + bridge::targetStackBuilds();
+		// An owner's held params (an INSTRUMENT or DRUM address with no clip): lane_exact's, as lane_at reads clips
+		// only
+		using OwnerKind = deluge::project::OwnerId::Kind;
+		const bool held = (address->owner.kind == OwnerKind::INSTRUMENT || address->owner.kind == OwnerKind::DRUM)
+		                  && !address->clip_id;
+		const std::optional<bridge::LaneTarget> found =
+		    held ? bridge::lane_exact(*song, *address) : bridge::lane_at(*song, *address);
+		builds += static_cast<int32_t>(bridge::resolverStackBuilds() + bridge::targetStackBuilds() - before);
+		lanes++;
+		// A set's slot the param table names no address for (an unpatched slot past the table's) reads back as no lane
+		const bool engine = address->space == deluge::project::ParamSpace::ENGINE
+		                    && oracle.kind != deluge::modulation::params::Kind::PatchCable;
+		if (engine && bridge::runtimeIndexOf(oracle.kind, address->id) != oracle.param_id) {
+			unnamed++;
+			if (found.has_value()) {
+				mismatches++;
+				std::fprintf(io.err, "resolver-matches-stack-walk: an unnamed slot %d resolved\n", oracle.param_id);
+			}
+			return;
+		}
+		const bool same = found.has_value() && found->collection == oracle.collection
+		                  && found->summary == oracle.summary && found->kind == oracle.kind
+		                  && found->param_id == oracle.param_id && found->auto_param == oracle.auto_param
+		                  && found->owner == oracle.owner && found->timeline == oracle.timeline
+		                  && found->note_row == oracle.note_row && found->engine_manager == oracle.engine_manager;
+		if (!same) {
+			mismatches++;
+			if (mismatches <= 5) {
+				std::fprintf(io.err,
+				             "resolver-matches-stack-walk: owner %d/%u clip %d space %d id %u (category %d, kind %d, "
+				             "param %d) differs (found=%d)\n",
+				             static_cast<int>(address->owner.kind), address->owner.id,
+				             address->clip_id ? static_cast<int>(*address->clip_id) : -1,
+				             static_cast<int>(address->space), address->id.value, static_cast<int>(category),
+				             static_cast<int>(oracle.kind), oracle.param_id, found.has_value() ? 1 : 0);
+			}
+		}
+	});
+	std::fprintf(io.out,
+	             "LEG-RAN resolver-matches-stack-walk lanes=%d unaddressed=%d unnamed=%d builds=%d mismatches=%d\n",
+	             lanes, unaddressed, unnamed, builds, mismatches);
+	check(builds == 0, "resolver-matches-stack-walk: no resolve builds a ModelStack");
+	check(mismatches == 0, "resolver-matches-stack-walk: the resolver finds the stack walk's lane");
+}
+
+// resolverFollowsOwnerMoves: lane_at resolves an address by the owner now at it: a kit row moved to the front (the
+// drum's address names the drum's row), a melodic row transposed (the new pitch names the row, the old one no longer)
+// and a synth clip moved to another synth (the new owner's address names the clip's lane, the old
+// owner's none) (P5-4a2c3b1).
+void resolverFollowsOwnerMovesTarget(Song* song) {
+	namespace bridge = deluge::bridge;
+	using deluge::project::OwnerId;
+	using deluge::project::ParamAddress;
+	using deluge::project::ParamSpace;
+	std::fprintf(io.out, "# target resolver-follows-owner-moves\n");
+	int32_t moves = 0;
+	const deluge::plugin::ParamId volume{
+	    static_cast<uint32_t>(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume))};
+	// A kit row moved to the front
+	for (Clip* clip : song->live.clips.session_clips) {
+		auto* kitClip = static_cast<InstrumentClip*>(clip);
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr || clip->output->type != OutputType::KIT
+		    || !clip->output->id() || std::ssize(kitClip->noteRows) < 2) {
+			continue;
+		}
+		auto* kit = static_cast<Kit*>(clip->output);
+		const deluge::project::Kit* record = deluge::model::kit_record(*song, *kit);
+		if (record == nullptr || record->rows.size() < 2) {
+			continue;
+		}
+		Drum* drum = song->drumForId(std::to_underlying(record->rows.back().id));
+		if (drum == nullptr || drum->type != DrumType::SOUND || kitClip->getNoteRowForDrum(drum) == nullptr) {
+			continue;
+		}
+		const ParamAddress address{OwnerId::drum(*drum->id()), ParamSpace::ENGINE, volume, clip->id()};
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::writes::move_kit_row(ctx, *kit, record->rows.back().id, 0);
+		NoteRow* row = kitClip->getNoteRowForDrum(drum);
+		const std::optional<bridge::LaneTarget> lane = bridge::lane_at(*song, address);
+		check(lane.has_value() && lane->note_row == row && row != nullptr
+		          && lane->auto_param == &row->paramManager.getPatchedParamSet()->params[volume.value],
+		      "resolver-follows-owner-moves: a moved kit row's drum names its row");
+		moves++;
+		break;
+	}
+	// A melodic row transposed, by its expression lane
+	for (Clip* clip : AllClips::everywhere(song)) {
+		auto* melodic = static_cast<InstrumentClip*>(clip);
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr || clip->output->type != OutputType::SYNTH
+		    || melodic->noteRows.empty()) {
+			continue;
+		}
+		NoteRow& row = melodic->noteRows[0];
+		if (!row.paramManager.ensureExpressionParamSetExists()) {
+			continue;
+		}
+		const int32_t y = row.y();
+		const auto at = [&](int32_t note) {
+			return ParamAddress{OwnerId::note_row(clip->id(), note), ParamSpace::EXPRESSION,
+			                    deluge::plugin::ParamId{0}};
+		};
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
+		{
+			AudioExcludedSection section;
+			melodic->transpose(1, setupModelStackWithTimelineCounter(memory, song, clip));
+		}
+		const std::optional<bridge::LaneTarget> old = bridge::lane_at(*song, at(y));
+		const std::optional<bridge::LaneTarget> moved = bridge::lane_at(*song, at(y + 1));
+		check(!old.has_value() || old->note_row != &row,
+		      "resolver-follows-owner-moves: a transposed row's old pitch no longer names it");
+		check(moved.has_value() && moved->note_row == &row,
+		      "resolver-follows-owner-moves: a transposed row's new pitch names it");
+		{
+			AudioExcludedSection section;
+			melodic->transpose(-1, setupModelStackWithTimelineCounter(memory, song, clip));
+		}
+		moves++;
+		break;
+	}
+	// A synth clip moved to another synth (stopped: this late in the run the transport cannot start; lane_at reads no
+	// transport)
+	Clip* found = deletable_session_clip(song, OutputType::SYNTH);
+	Instrument* other = found != nullptr ? other_instrument(song, OutputType::SYNTH, found->output) : nullptr;
+	if (found != nullptr && other != nullptr && found->type == ClipType::INSTRUMENT && found->output->id()) {
+		auto& clip = static_cast<InstrumentClip&>(*found);
+		auto* first = static_cast<Instrument*>(clip.output);
+		const ParamAddress before{OwnerId::instrument(*first->id()), ParamSpace::ENGINE, volume, clip.id()};
+		const ParamAddress after{OwnerId::instrument(*other->id()), ParamSpace::ENGINE, volume, clip.id()};
+		actionLogger.deleteAllLogs();
+		if (change_instrument(song, clip, *other) == Error::NONE) {
+			const std::optional<bridge::LaneTarget> moved = bridge::lane_at(*song, after);
+			check(moved.has_value()
+			          && moved->auto_param == &clip.paramManager.getPatchedParamSet()->params[volume.value],
+			      "resolver-follows-owner-moves: a moved clip's new owner names its lane");
+			check(!bridge::lane_at(*song, before).has_value(),
+			      "resolver-follows-owner-moves: a moved clip's old owner names none");
+			check(change_instrument(song, clip, *first) == Error::NONE,
+			      "resolver-follows-owner-moves: the clip moves back");
+			moves++;
+		}
+		actionLogger.deleteAllLogs();
+	}
+	std::fprintf(io.out, "LEG-RAN resolver-follows-owner-moves moves=%d\n", moves);
+}
+
+// resolverCreatesCcLane: a write to a CC a MIDI clip has no lane for makes the lane once, with no stack built; a second
+// write finds it (P5-4a2c3b1).
+void resolverCreatesCcLaneTarget(Song* song) {
+	namespace bridge = deluge::bridge;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr || clip->output->type != OutputType::MIDI_OUT
+		    || clip->paramManager.getMIDIParamCollectionSummary()->paramCollection == nullptr) {
+			continue;
+		}
+		auto* ccs =
+		    static_cast<MIDIParamCollection*>(clip->paramManager.getMIDIParamCollectionSummary()->paramCollection);
+		int32_t cc = 0;
+		while (cc < kNumRealCCNumbers && ccs->params.getParamFromCC(cc) != nullptr) {
+			cc++;
+		}
+		if (cc == kNumRealCCNumbers) {
+			continue;
+		}
+		std::fprintf(io.out, "# target resolver-creates-cc-lane\n");
+		deluge::project::ParamAddress address{deluge::project::OwnerId::clip(clip->id()),
+		                                      deluge::project::ParamSpace::MIDI_CC,
+		                                      deluge::plugin::ParamId{static_cast<uint32_t>(cc)}};
+		check(!bridge::lane_at(*song, address).has_value(), "resolver-creates-cc-lane: the CC has no lane");
+		const std::size_t lanesBefore = ccs->params.size();
+		const uint32_t builds = bridge::resolverStackBuilds() + bridge::targetStackBuilds();
+		const std::optional<bridge::LaneTarget> made = bridge::lane_for_write(*song, address);
+		const std::optional<bridge::LaneTarget> again = bridge::lane_for_write(*song, address);
+		const uint32_t built = bridge::resolverStackBuilds() + bridge::targetStackBuilds() - builds;
+		std::fprintf(io.out, "LEG-RAN resolver-creates-cc-lane cc=%d built=%u\n", cc, built);
+		check(made.has_value() && made->auto_param != nullptr && ccs->params.size() == lanesBefore + 1,
+		      "resolver-creates-cc-lane: the write makes the lane");
+		check(again.has_value() && again->auto_param == made->auto_param && ccs->params.size() == lanesBefore + 1,
+		      "resolver-creates-cc-lane: a second write finds it");
+		check(built == 0, "resolver-creates-cc-lane: no stack is built");
+		return;
+	}
+}
+
+// cableDepthCreateAndUndo: a depth written to a cable a synth does not have makes the cable (the lane it lands in is
+// the cable's, read through the cable depth's knob mapping) and one undo takes it away; a polarity change recorded
+// through the cable's lane (edits::recordCableEdit taking a LaneTarget) undoes to the polarity before (P5-4a2c3b1).
+void cableDepthCreateAndUndoTarget(Song* song) {
+	namespace bridge = deluge::bridge;
+	namespace classic = deluge::instruments::classic;
+	const std::optional<deluge::plugin::ParamId> depth =
+	    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::param::kArpRate);
+	for (Output* output = song->live.media.first_output; output != nullptr && depth; output = output->next) {
+		if (output->type != OutputType::SYNTH || !output->id() || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		const deluge::project::ParamAddress cable{.owner = deluge::project::OwnerId::instrument(*output->id()),
+		                                          .space = deluge::project::ParamSpace::ENGINE,
+		                                          .id = *depth,
+		                                          .clip_id = output->getActiveClip()->id()};
+		if (bridge::lane_at(*song, cable).has_value()) {
+			continue; // the synth has the cable already
+		}
+		std::fprintf(io.out, "# target cable-depth-create-and-undo\n");
+		actionLogger.deleteAllLogs();
+		deluge::edits::Context ctx{*song, song->project};
+		deluge::edits::SetParamValue turn{cable, 1 << 28, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+		check(deluge::edits::apply(ctx, turn) == Error::NONE, "cable-depth-create: the write applies");
+		actionLogger.closeAction(actionLogger.getParameterChangeActionType());
+		const std::optional<bridge::LaneTarget> made = bridge::lane_at(*song, cable);
+		check(made.has_value() && made->kind == deluge::modulation::params::Kind::PatchCable,
+		      "cable-depth-create: the cable is made");
+		if (!made) {
+			return;
+		}
+		const int32_t value = deluge::players::shownValue(*made);
+		// The CableDepth mapping itself is the oracle, and the value is one the table's Standard mapping shows apart
+		check(deluge::plugin::to_knob(deluge::plugin::MappingKind::CableDepth, value)
+		          != deluge::plugin::to_knob(deluge::plugin::MappingKind::Standard, value),
+		      "cable-depth-create: the depth written tells the cable's mapping from the table's");
+		check(deluge::modulation::params::knob_pos_for(made->kind, made->param_id, value)
+		          == deluge::plugin::to_knob(deluge::plugin::MappingKind::CableDepth, value),
+		      "cable-depth-create: its knob reads through the cable depth's mapping");
+
+		// A polarity change recorded through the lane
+		auto& cables = *static_cast<PatchCableSet*>(made->collection);
+		PatchSource source{};
+		deluge::synth::CableTarget target{};
+		PatchCableSet::dissectParamId(made->param_id, &target, &source);
+		const std::optional<size_t> index = cables.records().find(source, target);
+		if (index) {
+			const deluge::synth::CablePolarity before = cables.records()[*index].polarity;
+			const deluge::synth::CablePolarity flipped = before == deluge::synth::CablePolarity::Bipolar
+			                                                 ? deluge::synth::CablePolarity::Unipolar
+			                                                 : deluge::synth::CablePolarity::Bipolar;
+			ModMatrixHost matrix{*std::get<Sound*>(made->owner), *made->engine_manager};
+			if (std::optional<CableEdit> edit = matrix.setPolarity(*index, flipped)) {
+				(void)actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE,
+				                                ActionAddition::NOT_ALLOWED);
+				deluge::edits::recordCableEdit(*made, std::move(*edit));
+				actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+				check(cables.records()[*index].polarity == flipped, "cable-depth-create: the polarity flips");
+				revert_checked(BEFORE, false, false);
+				check(cables.records()[*index].polarity == before,
+				      "cable-depth-create: undo brings the polarity back, recorded by the lane");
+			}
+		}
+		revert_checked(BEFORE, false, false);
+		check(!bridge::lane_at(*song, cable).has_value(), "cable-depth-create: undo takes the cable away");
+		std::fprintf(io.out, "LEG-RAN cable-depth-create-and-undo\n");
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
+// paramUndoRecordsByLane: a value edit and a region edit undo and redo to the values recorded, and a value set through
+// a lane recorded by Action::recordParamChangeIfNotAlreadySnapshotted(lane) undoes to the value before (P5-4a2c3b1).
+void paramUndoRecordsByLaneTarget(Song* song) {
+	namespace bridge = deluge::bridge;
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		Clip* clip = output->getActiveClip();
+		if (output->type != OutputType::SYNTH || !output->id() || clip == nullptr || clip->loopLength() < 4) {
+			continue;
+		}
+		const deluge::project::ParamAddress volume{
+		    deluge::project::OwnerId::instrument(*output->id()), deluge::project::ParamSpace::ENGINE,
+		    deluge::plugin::ParamId{
+		        static_cast<uint32_t>(bridge::patchedIndex(deluge::instruments::classic::param::kVolume))},
+		    clip->id()};
+		const std::optional<bridge::LaneTarget> lane = bridge::lane_at(*song, volume);
+		if (!lane || lane->auto_param == nullptr) {
+			continue;
+		}
+		std::fprintf(io.out, "# target param-undo-records-by-lane\n");
+		actionLogger.deleteAllLogs();
+		deluge::edits::Context ctx{*song, song->project};
+		const auto doc = [&] { return bridge::doc_of(*bridge::lane_at(*song, volume)); };
+		const int32_t base = doc()->current_value;
+		const auto nodes = [&] { return std::vector<ParamNode>(doc()->nodes.begin(), doc()->nodes.end()); };
+		const std::vector<ParamNode> nodesBefore = nodes();
+
+		// A value edit
+		deluge::edits::SetParamValue value{volume, base ^ 0x10000000};
+		check(deluge::edits::apply(ctx, value) == Error::NONE, "param-undo-by-lane: the value edit applies");
+		actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+		const int32_t edited = doc()->current_value;
+		revert_checked(BEFORE, false, false);
+		check(doc()->current_value == base, "param-undo-by-lane: a value edit undoes");
+		revert_checked(AFTER, false, false);
+		check(doc()->current_value == edited, "param-undo-by-lane: a value edit redoes");
+		revert_checked(BEFORE, false, false);
+
+		// A region edit
+		const int32_t quarter = clip->loopLength() / 4;
+		deluge::edits::SetParamValue region{volume, base ^ 0x20000000, quarter, quarter};
+		check(deluge::edits::apply(ctx, region) == Error::NONE, "param-undo-by-lane: the region edit applies");
+		actionLogger.closeAction(actionLogger.firstAction[BEFORE] != nullptr ? actionLogger.firstAction[BEFORE]->type
+		                                                                     : ActionType::NOTE_EDIT);
+		const std::vector<ParamNode> nodesEdited = nodes();
+		revert_checked(BEFORE, false, false);
+		check(std::ranges::equal(nodes(), nodesBefore) && doc()->current_value == base,
+		      "param-undo-by-lane: a region edit undoes");
+		revert_checked(AFTER, false, false);
+		check(std::ranges::equal(nodes(), nodesEdited), "param-undo-by-lane: a region edit redoes");
+		revert_checked(BEFORE, false, false);
+
+		// A value set through the lane, recorded by the lane
+		Action* action =
+		    actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE, ActionAddition::NOT_ALLOWED);
+		if (action != nullptr) {
+			const bridge::LaneTarget now = *bridge::lane_at(*song, volume);
+			action->recordParamChangeIfNotAlreadySnapshotted(now);
+			deluge::automation::set_current_value_no_reversion(now, base ^ 0x30000000);
+			actionLogger.closeAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+			revert_checked(BEFORE, false, false);
+			check(doc()->current_value == base, "param-undo-by-lane: a value recorded by its lane undoes");
+		}
+		std::fprintf(io.out, "LEG-RAN param-undo-records-by-lane\n");
+		actionLogger.deleteAllLogs();
+		return;
+	}
+}
+
+// The owner key a clip's own lanes have: a synth's or kit's are its instrument's in the clip, a MIDI or CV clip's the
+// clip's; none without the output's durable id.
+std::optional<deluge::project::OwnerKey> clipOwnerKey(Clip& clip) {
+	const uint32_t clipId = clip.id();
+	if (clip.output == nullptr) {
+		return std::nullopt;
+	}
+	if (clip.output->type == OutputType::SYNTH || clip.output->type == OutputType::KIT) {
+		const std::optional<uint32_t> outId = clip.output->id();
+		return outId ? std::optional{deluge::project::OwnerKey{.owner = deluge::project::OwnerId::instrument(*outId),
+		                                                       .clip_id = clipId}}
+		             : std::nullopt;
+	}
+	return deluge::project::OwnerKey{.owner = deluge::project::OwnerId::clip(clipId)};
+}
+
+// learnedCcCreatesLane: a learned CC turned on a MIDI clip lane it does not have makes the lane (learnedLaneFor, by the
+// clip's owner key), which shows the value sent; one undo takes the value back (P5-4a2c3b1).
+void learnedCcCreatesLaneTarget(Song* song) {
+	namespace bridge = deluge::bridge;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr
+		    || clip->output->type != OutputType::MIDI_OUT) {
+			continue;
+		}
+		const std::optional<deluge::project::OwnerKey> key = clipOwnerKey(*clip);
+		if (!key) {
+			continue;
+		}
+		auto* instrument = static_cast<MIDIInstrument*>(clip->output);
+		int32_t cc = 0;
+		while (cc < kNumRealCCNumbers && instrument->learnedLaneFor(*song, *key, cc, false).has_value()) {
+			cc++;
+		}
+		if (cc == kNumRealCCNumbers) {
+			continue;
+		}
+		const deluge::project::ParamAddress address = deluge::project::ParamAddress::of(
+		    key->owner, deluge::project::ParamTarget{deluge::project::ParamSpace::MIDI_CC,
+		                                             deluge::plugin::ParamId{static_cast<uint32_t>(cc)}});
+		std::fprintf(io.out, "# target learned-cc-creates-lane\n");
+		actionLogger.deleteAllLogs();
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		constexpr int32_t kSent = 1 << 28;
+		instrument->processParamFromInputMIDIChannel(cc, kSent, setupModelStackWithTimelineCounter(memory, song, clip));
+		actionLogger.closeAction(actionLogger.getParameterChangeActionType());
+		const std::optional<bridge::LaneTarget> made = bridge::lane_at(*song, address);
+		std::fprintf(io.out, "LEG-RAN learned-cc-creates-lane cc=%d\n", cc);
+		check(made.has_value() && made->auto_param != nullptr, "learned-cc-creates-lane: the turn makes the lane");
+		check(made.has_value() && deluge::players::shownValue(*made) == kSent,
+		      "learned-cc-creates-lane: the lane shows the value sent");
+		check(bridge::doc_at(*song, address) != nullptr, "learned-cc-creates-lane: its model lane is found by address");
+		check(actionLogger.revert(BEFORE, false, false), "learned-cc-creates-lane: the turn undoes");
+		// The lane stays, as it did when a stack made it; its value goes back to a new CC lane's, 0
+		const std::optional<bridge::LaneTarget> undone = bridge::lane_at(*song, address);
+		check(undone.has_value() && deluge::players::shownValue(*undone) == 0,
+		      "learned-cc-creates-lane: undo takes the value back to the new lane's");
+		actionLogger.deleteAllLogs();
+
+		// A learned knob on a CC lane not made yet: the knob's Edit resolves as LEARNED (bridge::lane_for_write)
+		int32_t knobCc = cc + 1;
+		while (knobCc < kNumRealCCNumbers && instrument->learnedLaneFor(*song, *key, knobCc, false).has_value()) {
+			knobCc++;
+		}
+		if (knobCc < kNumRealCCNumbers) {
+			const deluge::project::ParamAddress knob = deluge::project::ParamAddress::of(
+			    key->owner, deluge::project::ParamTarget{deluge::project::ParamSpace::MIDI_CC,
+			                                             deluge::plugin::ParamId{static_cast<uint32_t>(knobCc)}});
+			deluge::edits::Context ctx{*song, song->project};
+			deluge::edits::SetParamValue turn{knob, kSent, 0, 0, deluge::edits::SetParamValue::Resolve::LEARNED};
+			check(deluge::edits::apply(ctx, turn) == Error::NONE, "learned-cc-creates-lane: the learned knob applies");
+			actionLogger.closeAction(actionLogger.getParameterChangeActionType());
+			const std::optional<bridge::LaneTarget> knobLane = bridge::lane_at(*song, knob);
+			std::fprintf(io.out, "LEG-RAN learned-cc-creates-lane-knob cc=%d\n", knobCc);
+			check(knobLane.has_value() && deluge::players::shownValue(*knobLane) == kSent,
+			      "learned-cc-creates-lane: the learned knob makes the lane and shows its value");
+			check(actionLogger.revert(BEFORE, false, false), "learned-cc-creates-lane: the learned knob undoes");
+			const std::optional<bridge::LaneTarget> knobUndone = bridge::lane_at(*song, knob);
+			check(knobUndone.has_value() && deluge::players::shownValue(*knobUndone) == 0,
+			      "learned-cc-creates-lane: undo takes the learned knob's value back");
+			actionLogger.deleteAllLogs();
+		}
+		return;
+	}
+}
+
+// followReachesLaneByAddress: a followed MIDI channel's aftertouch on a synth's clip and on a MIDI clip writes the
+// expression lane its owner key names (a kit's own processParamFromInputMIDIChannel does nothing: its rows follow
+// through their drums) (P5-4a2c3b1).
+void followReachesLaneByAddressTarget(Song* song) {
+	bool synthDone = false;
+	bool midiDone = false;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr) {
+			continue;
+		}
+		const OutputType type = clip->output->type;
+		bool& done = type == OutputType::SYNTH ? synthDone : midiDone;
+		if ((type != OutputType::SYNTH && type != OutputType::MIDI_OUT) || done
+		    || clip->output->getActiveClip() != clip) {
+			continue;
+		}
+		const std::optional<deluge::project::OwnerKey> key = clipOwnerKey(*clip);
+		if (!key) {
+			continue;
+		}
+		done = true;
+		std::fprintf(io.out, "# target follow-reaches-lane-by-address\n");
+		actionLogger.deleteAllLogs();
+		const deluge::project::ParamAddress address = deluge::project::ParamAddress::of(
+		    key->owner,
+		    deluge::project::ParamTarget{deluge::project::ParamSpace::EXPRESSION, deluge::plugin::ParamId{2}},
+		    key->clip_id);
+		const int32_t sent = (1 << 27) + 12345;
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		static_cast<MelodicInstrument*>(clip->output)
+		    ->processParamFromInputMIDIChannel(CC_NUMBER_AFTERTOUCH, sent,
+		                                       setupModelStackWithTimelineCounter(memory, song, clip));
+		actionLogger.closeAction(actionLogger.getParameterChangeActionType());
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_at(*song, address);
+		std::fprintf(io.out, "LEG-RAN follow-reaches-lane-by-address %s\n",
+		             type == OutputType::SYNTH ? "synth" : "midi");
+		check(lane.has_value() && deluge::players::shownValue(*lane) == sent,
+		      "follow-reaches-lane-by-address: the aftertouch lands in the owner's expression lane");
+		check(deluge::bridge::doc_at(*song, address) == (lane ? deluge::bridge::doc_of(*lane) : nullptr),
+		      "follow-reaches-lane-by-address: doc_at names the lane's model lane");
+		if (actionLogger.revert(BEFORE, false, false)) {
+			actionLogger.deleteAllLogs();
+		}
+	}
+}
+
+// isAutomatedByAddress: each rewritten automation read gives what the collection read it replaced gave: a MIDI clip's
+// CC and expression lanes (doesAutomationExistOnMIDIParam by owner key), a clip's bend (doc_at), and any note row's
+// pitch expression (hasAnyPitchExpressionAutomationOnNoteRows) (P5-4a2c3b1).
+void isAutomatedByAddressTarget(Song* song) {
+	std::fprintf(io.out, "# target is-automated-by-address\n");
+	const auto automated = [](const ExpressionParamSet* set, int32_t id) {
+		return set != nullptr && set->params[id].isAutomated(*const_cast<ExpressionParamSet*>(set)->docForParam(id));
+	};
+	int32_t compared = 0;
+	int32_t automatedSeen = 0;
+	for (Clip* clip : song->live.clips.session_clips) {
+		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr) {
+			continue;
+		}
+		const std::optional<deluge::project::OwnerKey> key = clipOwnerKey(*clip);
+		if (!key) {
+			continue;
+		}
+		auto* ic = static_cast<InstrumentClip*>(clip);
+		ExpressionParamSet* expression = clip->paramManager.getExpressionParamSet();
+		if (clip->output->type != OutputType::KIT) {
+			const deluge::project::ParamAddress bend = deluge::project::ParamAddress::of(
+			    key->owner,
+			    deluge::project::ParamTarget{deluge::project::ParamSpace::EXPRESSION, deluge::plugin::ParamId{0}},
+			    key->clip_id);
+			const deluge::project::DocAutoParam* doc = deluge::bridge::doc_at(*song, bend);
+			const bool byAddress = doc != nullptr && !doc->nodes.empty();
+			check(byAddress == automated(expression, 0), "is-automated-by-address: a clip's bend");
+			compared++;
+			automatedSeen += byAddress ? 1 : 0;
+		}
+		bool rowsOracle = false;
+		for (NoteRow& row : ic->noteRows) {
+			rowsOracle = rowsOracle || automated(row.paramManager.getExpressionParamSet(), 0);
+		}
+		check(ic->hasAnyPitchExpressionAutomationOnNoteRows() == rowsOracle,
+		      "is-automated-by-address: the note rows' pitch expression");
+		compared++;
+		if (clip->output->type != OutputType::MIDI_OUT) {
+			continue;
+		}
+		auto* instrument = static_cast<MIDIInstrument*>(clip->output);
+		auto* ccs =
+		    static_cast<MIDIParamCollection*>(clip->paramManager.getMIDIParamCollectionSummary()->paramCollection);
+		for (int32_t cc = 0; cc < kNumCCExpression; cc++) {
+			bool oracle = false;
+			if (cc == CC_NUMBER_PITCH_BEND || cc == CC_NUMBER_Y_AXIS || cc == CC_NUMBER_AFTERTOUCH) {
+				oracle = automated(expression, cc == CC_NUMBER_PITCH_BEND ? 0 : cc == CC_NUMBER_Y_AXIS ? 1 : 2);
+			}
+			else if (ccs != nullptr) {
+				const deluge::project::DocAutoParam* doc =
+				    ccs->params.getParamFromCC(cc) != nullptr ? ccs->findDocParamForKey(cc) : nullptr;
+				oracle = doc != nullptr && !doc->nodes.empty();
+			}
+			const bool byAddress = instrument->doesAutomationExistOnMIDIParam(*song, *key, cc);
+			check(byAddress == oracle, "is-automated-by-address: a MIDI clip's CC");
+			compared++;
+			automatedSeen += byAddress ? 1 : 0;
+		}
+	}
+	std::fprintf(io.out, "LEG-RAN is-automated-by-address compared=%d automated=%d\n", compared, automatedSeen);
+}
+
+// knobLaneMatchesFocus: the gold knobs' owner lane (bridge::knobLaneAt) for a focus on a synth's clip, a kit row, the
+// song, a clipless synth track and an audio clip names the owner, clip, note row and param manager the stack the
+// focus's owner was reached by did (built here as the views built it); an owner holding no params there (a synth track
+// with no backed-up params) has no lane, as it had no stack (P5-4a2c3b1).
+void knobLaneMatchesFocusTarget(Song* song) {
+	namespace controls = deluge::ui::controls;
+	namespace project = deluge::project;
+	std::fprintf(io.out, "# target knob-lane-matches-focus\n");
+	int32_t compared = 0;
+	const auto compare = [&](const char* what, const controls::KnobFocus& focus, TimelineCounter* timeline,
+	                         deluge::model::LaneOwner owner, ParamManager* manager, NoteRow* row) {
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::knobLaneAt(*song, focus);
+		compared++;
+		if (manager == nullptr) { // an owner holding no params there: no stack was built for it, and no lane is
+			check(!lane.has_value(), what);
+			return;
+		}
+		check(lane.has_value() && lane->timeline == timeline && lane->owner == owner && lane->engine_manager == manager
+		          && lane->note_row == row && lane->auto_param == nullptr,
+		      what);
+	};
+	compare("knob-lane-matches-focus: the song", {.owner = controls::SongFocus{}}, song, &song->live.master_channel,
+	        &song->paramManager, nullptr);
+	bool synth = false;
+	bool clipless = false;
+	bool kitRow = false;
+	bool audio = false;
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		const std::optional<uint32_t> outId = output->id();
+		if (!outId) {
+			continue;
+		}
+		Clip* clip = output->getActiveClip();
+		if (output->type == OutputType::SYNTH && clip != nullptr && !synth) {
+			synth = true;
+			compare("knob-lane-matches-focus: a synth's clip",
+			        {.owner = controls::SoundFocus{.slot = {project::SlotAddress::Kind::OUTPUT, *outId},
+			                                       .clip = project::ClipAddress{clip->id()}}},
+			        clip, deluge::model::owner_of(*output), &clip->paramManager, nullptr);
+		}
+		if (output->type == OutputType::SYNTH && !clipless) {
+			clipless = true;
+			compare("knob-lane-matches-focus: a clipless synth track",
+			        {.owner = controls::SoundFocus{.slot = {project::SlotAddress::Kind::OUTPUT, *outId}}}, nullptr,
+			        deluge::model::owner_of(*output), deluge::bridge::held_params(*output, nullptr), nullptr);
+		}
+		if (output->type == OutputType::AUDIO && clip != nullptr && !audio) {
+			audio = true;
+			compare("knob-lane-matches-focus: an audio clip",
+			        {.owner = controls::ChainFocus{.chain = {project::ChainAddress::Kind::OUTPUT, *outId},
+			                                       .owner = controls::ChainOwner::AudioTrack,
+			                                       .clip = project::ClipAddress{clip->id()}}},
+			        clip, deluge::model::owner_of(*output), &clip->paramManager, nullptr);
+		}
+		if (output->type == OutputType::KIT && clip != nullptr && !kitRow) {
+			auto* ic = static_cast<InstrumentClip*>(clip);
+			for (NoteRow& row : ic->noteRows) {
+				if (row.drum == nullptr || row.drum->type != DrumType::SOUND || !row.drum->id()) {
+					continue;
+				}
+				kitRow = true;
+				compare("knob-lane-matches-focus: a kit row",
+				        {.owner = controls::SoundFocus{.slot = {project::SlotAddress::Kind::DRUM, *row.drum->id()},
+				                                       .clip = project::ClipAddress{clip->id()},
+				                                       .kit = *outId}},
+				        clip, deluge::model::owner_of(*row.drum), &row.paramManager, &row);
+				break;
+			}
+		}
+	}
+	std::fprintf(io.out, "LEG-RAN knob-lane-matches-focus compared=%d\n", compared);
+}
+
 int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	io = driverIo;
 	if (argc < 2) {
@@ -10334,6 +11310,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	universalIdsTarget(song); // first, on the pristine loaded song (before any target mutates clip/drum membership)
 	exactAddressTarget(song);
 	laneAgreementTarget(song);
+	laneAddressWithoutStackTarget(song);
 	addressHooksAnswerTarget(song);
 	clearKeepsPlayedTarget(song);
 
@@ -10495,6 +11472,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	ccBindTakesModelBaseTarget(song);
 	previewLevelsFromBasesTarget(song);
 	stutterEndPostsBaseTarget(song);
+	stutterRateDetentByStateTarget(song);
 	deleteEmptiesLaneTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);
@@ -10548,7 +11526,18 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	kitRowsHomeTarget(song); // late: it moves a kit to the front of the output list
 	parkedExpressionOwnedTarget(song);
 	instance_cascades_target(song); // it removes a session clip
-	dropWithClipsTarget(song);      // last: it drops every parked set
+	resolverMatchesStackWalkTarget(song);
+	resolverFollowsOwnerMovesTarget(song);
+	resolverCreatesCcLaneTarget(song);
+	cableDepthCreateAndUndoTarget(song);
+	paramUndoRecordsByLaneTarget(song);
+	isAutomatedByAddressTarget(song);
+	learnedCcCreatesLaneTarget(song);
+	followReachesLaneByAddressTarget(song);
+	knobLaneMatchesFocusTarget(song);
+	laneOpsWithoutAddressTarget(song);
+	laneOpsMatchMembersTarget(song); // it edits nodes and puts them back
+	dropWithClipsTarget(song);       // last: it drops every parked set
 	std::free(xml);
 	std::fprintf(io.out, "EUR-SNAPSHOT stale=%d\n", static_cast<int>(g_lanesStale));
 	return (failures != 0 || g_lanesStale != 0) ? 3 : 0;
