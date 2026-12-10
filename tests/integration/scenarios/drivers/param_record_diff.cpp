@@ -70,6 +70,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -325,7 +326,11 @@ Take takeOf(ModelStackWithAutoParam* lane) {
 }
 
 // One clip lane: record the script, then undo the take (which gives back the lane, its base included) and redo it.
-void clipCase(const char* name, ModelStackWithAutoParam* msap, Clip* clip, bool mpe) {
+// Each revert may remove or remake the lane (a MIDI CC's lane follows the clip's CC list, which a take's new CC joins
+// in its undo step), so the lane is looked up again after each, through @p lookup, which never makes one. A lane the
+// take made is gone after its undo, printed "none"; that is the initial state only when the lane started empty.
+void clipCase(const char* name, ModelStackWithAutoParam* msap, Clip* clip, bool mpe,
+              const std::function<ModelStackWithAutoParam*()>& lookup = {}) {
 	if (msap == nullptr || msap->autoParam == nullptr) {
 		std::fprintf(io.out, "case %s none\n", name);
 		return;
@@ -346,13 +351,34 @@ void clipCase(const char* name, ModelStackWithAutoParam* msap, Clip* clip, bool 
 	dumpParam("after-record", msap);
 	actionLogger.closeAction(ActionType::RECORD);
 	actionLogger.revert(BEFORE, false, false);
-	dumpParam("after-undo", msap);
-	if (!(takeOf(msap) == initial)) {
-		std::fprintf(io.err, "%s: undo left base %ld (was %ld)\n", name, (long)msap->doc()->current_value,
-		             (long)initial.base);
-		probeFailed = true;
+	if (lookup) {
+		msap = lookup();
+	}
+	if (msap == nullptr || msap->autoParam == nullptr) {
+		std::fprintf(io.out, "after-undo none\n");
+		if (!initial.nodes.empty()) {
+			std::fprintf(io.err, "%s: undo removed a lane that held nodes before the take\n", name);
+			probeFailed = true;
+		}
+	}
+	else {
+		dumpParam("after-undo", msap);
+		if (!(takeOf(msap) == initial)) {
+			std::fprintf(io.err, "%s: undo left base %ld (was %ld)\n", name, (long)msap->doc()->current_value,
+			             (long)initial.base);
+			probeFailed = true;
+		}
 	}
 	actionLogger.revert(AFTER, false, false);
+	if (lookup) {
+		msap = lookup();
+	}
+	if (msap == nullptr || msap->autoParam == nullptr) {
+		std::fprintf(io.out, "after-redo none\n");
+		std::fprintf(io.err, "%s: redo did not give the lane back\n", name);
+		probeFailed = true;
+		return;
+	}
 	dumpParam("after-redo", msap);
 }
 
@@ -771,15 +797,19 @@ void clipCases(Song* song) {
 	clipCase("kit-row", row, kit, false);
 
 	ModelStackWithAutoParam* cc = nullptr;
-	if (midi != nullptr) {
+	// CC 74's lane as it stands, never made: a lookup may not add the CC to the clip's list
+	auto ccLane = [&](bool make) -> ModelStackWithAutoParam* {
 		ModelStackWithThreeMainThings* owner = synthStack(midi);
 		ParamCollectionSummary* summary = midi->paramManager.getMIDIParamCollectionSummary();
-		if (summary->paramCollection != nullptr) {
-			cc = summary->paramCollection->getAutoParamFromId(
-			    owner->addParamCollectionAndId(summary->paramCollection, summary, 74), true);
-		}
+		return summary->paramCollection != nullptr
+		           ? summary->paramCollection->getAutoParamFromId(
+		                 owner->addParamCollectionAndId(summary->paramCollection, summary, 74), make)
+		           : nullptr;
+	};
+	if (midi != nullptr) {
+		cc = ccLane(true);
 	}
-	clipCase("midi-cc", cc, midi, false);
+	clipCase("midi-cc", cc, midi, false, [&] { return ccLane(false); });
 
 	ModelStackWithAutoParam* mpe = nullptr;
 	if (synth != nullptr && synth->paramManager.ensureExpressionParamSetExists()) {
