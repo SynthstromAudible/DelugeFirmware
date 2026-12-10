@@ -1132,9 +1132,8 @@ void euclideanTarget(Song* song) {
 	actionLogger.firstAction[BEFORE] = nullptr;
 	actionLogger.firstAction[AFTER] = nullptr;
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetEuclideanEvents edit{address_or_none(*ms), /*offset=*/newNumNotes - origCount,
-	                                       newNumNotes,          numStepsAvailable,
-	                                       effectiveLength,      squareWidth};
+	deluge::edits::SetEuclideanEvents edit{address_or_none(*ms), newNumNotes, numStepsAvailable, effectiveLength,
+	                                       squareWidth};
 	check(apply_checked(ctx, edit,
 	                    deluge::edits::StepOpening{.type = ActionType::EUCLIDEAN_NUM_EVENTS_EDIT,
 	                                               .addition = ActionAddition::ALLOWED,
@@ -1216,7 +1215,6 @@ void repeatTarget(Song* song) {
 	deluge::edits::RepeatNoteEdit edit{{.row = address_or_none(*ms),
 	                                    .pos = static_cast<uint32_t>(editPos),
 	                                    .length = static_cast<uint32_t>(squareWidth)},
-	                                   /*offset=*/1,
 	                                   /*new_count=*/2};
 	check(apply_checked(ctx, edit,
 	                    deluge::edits::StepOpening{.type = ActionType::NOTE_REPEAT_EDIT,
@@ -1399,13 +1397,13 @@ deluge::edits::StepOpening turn_step(ActionType type) {
 }
 
 /// A euclidean turn on @p row of @p clip to @p count notes, as the gesture applies it.
-void turn_euclidean(Song* song, InstrumentClip* clip, NoteRow* row, int32_t index, int32_t count, int32_t offset) {
+void turn_euclidean(Song* song, InstrumentClip* clip, NoteRow* row, int32_t index, int32_t count) {
 	alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
 	ModelStackWithNoteRow* ms =
 	    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(row, index), row);
 	const int32_t length = ms->getLoopLength();
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
-	deluge::edits::SetEuclideanEvents edit{address_or_none(*ms), offset, count, length, length, 1};
+	deluge::edits::SetEuclideanEvents edit{address_or_none(*ms), count, length, length, 1};
 	(void)apply_checked(ctx, edit, turn_step(ActionType::EUCLIDEAN_NUM_EVENTS_EDIT));
 }
 
@@ -1436,7 +1434,7 @@ void turn_shift(Song* song, InstrumentClip* clip, NoteRow* row, int32_t index, i
 
 /// A repeat turn on the square [@p start, @p start + @p width) of @p row to @p count notes, as the gesture applies it.
 void turn_repeat(Song* song, InstrumentClip* clip, NoteRow* row, int32_t index, int32_t start, int32_t width,
-                 int32_t count, int32_t offset) {
+                 int32_t count) {
 	alignas(ModelStackWithAutoParam) char mem[MODEL_STACK_MAX_SIZE]{};
 	ModelStackWithNoteRow* ms =
 	    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(row, index), row);
@@ -1445,7 +1443,6 @@ void turn_repeat(Song* song, InstrumentClip* clip, NoteRow* row, int32_t index, 
 	clip->wrapEditing = false;
 	deluge::edits::RepeatNoteEdit edit{
 	    {.row = address_or_none(*ms), .pos = static_cast<uint32_t>(start), .length = static_cast<uint32_t>(width)},
-	    offset,
 	    count};
 	(void)apply_checked(ctx, edit, turn_step(ActionType::NOTE_REPEAT_EDIT));
 	clip->wrapEditing = wrapping;
@@ -2862,7 +2859,7 @@ void noteRunTarget(Song* song) {
 	// Three turns up: one step; undo back to before the run; redo to its end
 	actionLogger.deleteAllLogs();
 	for (int32_t turn = 1; turn <= 3; turn++) {
-		turn_euclidean(song, clip, row, first, count + turn, 1);
+		turn_euclidean(song, clip, row, first, count + turn);
 	}
 	const std::vector<int32_t> after = notePositions(row);
 	check(undo_steps() == 1, "euclidean run: three turns are one step");
@@ -2877,8 +2874,8 @@ void noteRunTarget(Song* song) {
 	actionLogger.deleteAllLogs();
 	revert_checked(BEFORE, false, false); // nothing to undo: the logs are empty
 	const std::vector<int32_t> start = notePositions(row);
-	turn_euclidean(song, clip, row, first, std::ssize(row->notes) + 1, 1);
-	turn_euclidean(song, clip, row, first, std::ssize(row->notes) - 1, -1);
+	turn_euclidean(song, clip, row, first, std::ssize(row->notes) + 1);
+	turn_euclidean(song, clip, row, first, std::ssize(row->notes) - 1);
 	check(undo_steps() == 1, "euclidean run: a turn and its opposite keep their step");
 	check(notePositions(row) == start, "euclidean run: and the row as it was");
 	revert_checked(BEFORE, false, false);
@@ -2888,8 +2885,8 @@ void noteRunTarget(Song* song) {
 	if (second >= 0) {
 		NoteRow* other = &clip->noteRows[second];
 		actionLogger.deleteAllLogs();
-		turn_euclidean(song, clip, row, first, std::ssize(row->notes) + 1, 1);
-		turn_euclidean(song, clip, other, second, std::ssize(other->notes) + 1, 1);
+		turn_euclidean(song, clip, row, first, std::ssize(row->notes) + 1);
+		turn_euclidean(song, clip, other, second, std::ssize(other->notes) + 1);
 		check(undo_steps() == 2, "euclidean run: another row's turn is a step of its own");
 		revert_checked(BEFORE, false, false);
 		revert_checked(BEFORE, false, false);
@@ -2919,10 +2916,10 @@ void noteRunTarget(Song* song) {
 		const int32_t width = (b - a) / 2;
 		const int32_t widthB = 8;
 		if (width >= 4) {
-			turn_repeat(song, clip, row, first, b, widthB, 2, 1);
+			turn_repeat(song, clip, row, first, b, widthB, 2);
 			actionLogger.deleteAllLogs();
-			turn_repeat(song, clip, row, first, a, width, 2, 1);
-			turn_repeat(song, clip, row, first, b, widthB, 1, -1);
+			turn_repeat(song, clip, row, first, a, width, 2);
+			turn_repeat(song, clip, row, first, b, widthB, 1);
 			check(notes_in(row, a, width) == 2, "repeat run: a turn on another square does not undo this square's");
 			check(undo_steps() == 2, "repeat run: each square's turns are a step of their own");
 			actionLogger.deleteAllLogs();

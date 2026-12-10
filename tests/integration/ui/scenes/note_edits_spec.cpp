@@ -684,7 +684,7 @@ describe note_edits("the note Edits and their inverses", ${
 		f.clip->wrapEditing = true;
 		f.clip->wrapEditLevel = half;
 		Context ctx{*f.song, f.song->project};
-		deluge::edits::RepeatNoteEdit repeat{{.row = row_address(f, 60), .pos = 0, .length = 24}, 1, 2};
+		deluge::edits::RepeatNoteEdit repeat{{.row = row_address(f, 60), .pos = 0, .length = 24}, 2};
 		Inverse undo = applied(ctx, repeat);
 		expect(notes_at(f, 60)).to_equal(std::size_t{4}); // a repeat on each of the two screens
 		Inverse redo = applied(ctx, *undo);

@@ -330,8 +330,7 @@ void turn_euclidean(TurnRun& run, const std::optional<deluge::bridge::RowTarget>
 			else {
 				const int32_t to = back.has_value() ? back->count : count;
 				edits::Context ctx{*currentSong, currentSong->project};
-				edits::SetEuclideanEvents edit{target->address, to - old_count, to,
-				                               available,       length,         static_cast<uint32_t>(width)};
+				edits::SetEuclideanEvents edit{target->address, to, available, length, static_cast<uint32_t>(width)};
 				::Action* step = nullptr;
 				const Error error = edits::apply(ctx, edit,
 				                                 edits::StepOpening{.type = ActionType::EUCLIDEAN_NUM_EVENTS_EDIT,
@@ -456,7 +455,6 @@ public:
 				edits::RepeatNoteEdit edit{{.row = target->address,
 				                            .pos = static_cast<uint32_t>(square_start),
 				                            .length = static_cast<uint32_t>(width)},
-				                           to - old_count,
 				                           to};
 				::Action* step = nullptr;
 				const Error error = edits::apply(ctx, edit,

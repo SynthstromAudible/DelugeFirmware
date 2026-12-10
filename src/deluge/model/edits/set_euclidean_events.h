@@ -15,17 +15,15 @@ namespace deluge::edits {
 class SetEuclideanEvents final : public ReversibleEdit {
 public:
 	/// @param address           The row.
-	/// @param offset            The change in count this turn makes (the new count less the row's): the run's
-	///                          inverse sums it over the run's turns.
 	/// @param newNumNotes       The notes to spread, already clamped.
 	/// @param numStepsAvailable The steps they spread over.
 	/// @param effectiveLength   The row's length, in ticks.
 	/// @param squareWidth       One step's width, in ticks.
-	SetEuclideanEvents(project::NoteRowAddress address, int32_t offset, int32_t newNumNotes, int32_t numStepsAvailable,
+	SetEuclideanEvents(project::NoteRowAddress address, int32_t newNumNotes, int32_t numStepsAvailable,
 	                   int32_t effectiveLength, uint32_t squareWidth)
-	    : address_(address), offset_(offset), newNumNotes_(newNumNotes), numStepsAvailable_(numStepsAvailable),
+	    : address_(address), newNumNotes_(newNumNotes), numStepsAvailable_(numStepsAvailable),
 	      effectiveLength_(effectiveLength), squareWidth_(squareWidth) {}
-	/// @return SetRowNotes of the row's notes before, carrying the turn; Error::BUG for a row that is gone.
+	/// @return SetRowNotes of the row's notes before; Error::BUG for a row that is gone.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds no notes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
@@ -36,7 +34,6 @@ public:
 
 private:
 	project::NoteRowAddress address_;
-	int32_t offset_;
 	int32_t newNumNotes_;
 	int32_t numStepsAvailable_;
 	int32_t effectiveLength_;

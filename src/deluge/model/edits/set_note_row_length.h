@@ -22,7 +22,7 @@ public:
 	SetNoteRowLength(project::NoteRowAddress address, int32_t newLength,
 	                 std::optional<std::pair<int32_t, bool>> played = std::nullopt)
 	    : address_(address), newLength_(newLength), played_(played) {}
-	/// @return SetRowNotes of the row's notes before, carrying the turn; Error::BUG for a row that is gone.
+	/// @return SetRowNotes of the row's notes and length before; Error::BUG for a row that is gone.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds no notes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }

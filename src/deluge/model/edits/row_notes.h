@@ -43,25 +43,22 @@ class SetRowNotes final : public ReversibleEdit {
 public:
 	/// @brief A snapshot of @p target's notes.
 	/// @param with_length Whether the row's length is held too (an edit that changes it).
-	/// @param run_offset  The turn this snapshot undoes, for an edit whose turns cancel (none for one that does not).
-	/// @return The snapshot, or an empty Inverse when there is no room for it.
 	/// @param run_tag     What a run is further scoped to within the row (a repeat's square), 0 for the row alone.
-	[[nodiscard]] static Inverse of(const bridge::RowTarget& target, bool with_length = false,
-	                                std::optional<int32_t> run_offset = std::nullopt, uint32_t run_tag = 0);
+	/// @return The snapshot, or an empty Inverse when there is no room for it.
+	[[nodiscard]] static Inverse of(const bridge::RowTarget& target, bool with_length = false, uint32_t run_tag = 0);
 	/// @brief As of(), but for an edit joining a run already in @p ctx's step, whose oldest snapshot is the one kept:
-	///        then only the turn, with no copy of the notes.
+	///        then one with no copy of the notes.
 	[[nodiscard]] static Inverse for_run(Context& ctx, const bridge::RowTarget& target, bool with_length = false,
-	                                     std::optional<int32_t> run_offset = std::nullopt, uint32_t run_tag = 0);
+	                                     uint32_t run_tag = 0);
 
 	/// @param address The row.
 	/// @param y       A melodic row's y note, where it is made again if gone.
 	/// @param kit     Whether the row is a kit's.
 	/// @param notes   Its notes, taken.
 	/// @param length  Its length, when held.
-	/// @param run_offset The turns this undoes, summed over a run.
 	/// @param run_tag What the run is further scoped to within the row.
 	SetRowNotes(project::NoteRowAddress address, int32_t y, bool kit, NoteVector&& notes, std::optional<int32_t> length,
-	            std::optional<int32_t> run_offset, uint32_t run_tag = 0);
+	            uint32_t run_tag = 0);
 
 	/// @return The row's notes (and length) before, as SetRowNotes; Error::BUG for a gone clip, a gone kit row, or a
 	///         gone melodic row whose y another row holds.
@@ -72,10 +69,6 @@ public:
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_NOTES; }
 	/// @return The row, packed with its clip.
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
-	/// @brief Keeps the oldest notes, summing the run's turns.
-	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
-	/// @return The turns this undoes, if any.
-	[[nodiscard]] std::optional<int32_t> run_offset() const noexcept { return run_offset_; }
 	/// @return The row's length this restores, when held.
 	[[nodiscard]] std::optional<int32_t> length() const noexcept { return length_; }
 	/// @return The notes this restores: a run's oldest.
@@ -89,7 +82,6 @@ private:
 	bool kit_;
 	NoteVector notes_;
 	std::optional<int32_t> length_;
-	std::optional<int32_t> run_offset_;
 	uint32_t run_tag_;
 };
 

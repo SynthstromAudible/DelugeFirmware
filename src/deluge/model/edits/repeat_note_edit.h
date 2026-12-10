@@ -17,12 +17,9 @@ namespace deluge::edits {
 class RepeatNoteEdit final : public ReversibleEdit {
 public:
 	/// @param square    The held square: its row, start and width.
-	/// @param offset    The change in the square's count this turn makes (@p new_count less the count before): the
-	///                  run's inverse sums it over the run's turns.
 	/// @param new_count The notes the square holds after.
-	RepeatNoteEdit(project::NoteSpan square, int32_t offset, int32_t new_count)
-	    : square_(square), offset_(offset), new_count_(new_count) {}
-	/// @return SetRowNotes of the row's notes before, carrying the turn; Error::BUG for a row that is gone, and
+	RepeatNoteEdit(project::NoteSpan square, int32_t new_count) : square_(square), new_count_(new_count) {}
+	/// @return SetRowNotes of the row's notes before; Error::BUG for a row that is gone, and
 	///         Error::INSUFFICIENT_RAM with nothing changed when the repeats find no room.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds no notes.
@@ -37,7 +34,6 @@ private:
 	[[nodiscard]] uint32_t square_tag() const noexcept { return square_.pos + 1; }
 
 	project::NoteSpan square_;
-	int32_t offset_;
 	int32_t new_count_;
 };
 
