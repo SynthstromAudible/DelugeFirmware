@@ -24,8 +24,9 @@ struct ScrollTransition {
 	std::optional<gfx::grid::PadGrid> to;   ///< the new view, as `from`
 	int8_t direction = 1;                   ///< +1: the view moved right, the pads slide left; -1 the other way
 	uint8_t columns = 0;                    ///< how many columns slide (legacy's `areaToScroll`)
-	uint32_t start_ms = 0;                  ///< when the first step was drawn
-	bool active = false;                    ///< whether it is still sliding
+	uint8_t squares = 0;   ///< how many squares the view moved, the steps the slide takes: at most `columns`
+	uint32_t start_ms = 0; ///< when the first step was drawn
+	bool active = false;   ///< whether it is still sliding
 };
 
 /// @brief Start a scroll from @p from at @p now_ms (`TimelineView::initiateXScroll`).
@@ -33,9 +34,11 @@ struct ScrollTransition {
 /// @param from What the pads showed; its columns all slide.
 /// @param direction +1 when the view moved right, -1 left.
 /// @param now_ms The clock now.
+/// @param squares How many squares the view moved (the steps the slide takes); 0, or more than
+///                `from`'s columns, for all of them.
 /// @return The scroll's `to`: black at `from`'s dimensions, for the caller to paint the new view into.
-gfx::grid::PadGrid& begin_scroll(ScrollTransition& s, const gfx::grid::PadGrid& from, int8_t direction,
-                                 uint32_t now_ms);
+gfx::grid::PadGrid& begin_scroll(ScrollTransition& s, const gfx::grid::PadGrid& from, int8_t direction, uint32_t now_ms,
+                                 uint8_t squares = 0);
 
 /// @brief Paint the running scroll's step for @p f's clock, as `renderScroll` does: the first step at once, one
 ///        column more every `kScrollStepMs`, until every column has come in.

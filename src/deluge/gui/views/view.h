@@ -285,6 +285,13 @@ public:
 
 	// vu meter rendering
 	bool potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]);
+	/// @brief Whether the VU meter shows: on, and the knobs on level/pan, or a clip's knobs while it already shows.
+	[[nodiscard]] bool vuMeterShows() const {
+		return knobFocus_.vu_meter && (knobMode() == 0 || (knobsOnClipContext() && renderedVUMeter));
+	}
+	/// @brief Whether the VU meter shows, decided and kept as `potentiallyRenderVUMeter` decides it, for a view that
+	///        draws the meter itself: nothing is drawn or marked to send, and the next legacy render draws it afresh.
+	bool updateVUMeterShown();
 	void potentiallyRenderAndSendVUMeter();
 	/// @brief Did the last render draw the VU meter in the sidebar?
 	[[nodiscard]] bool vuMeterRendered() const { return renderedVUMeter; }

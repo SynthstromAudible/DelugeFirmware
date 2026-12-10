@@ -28,7 +28,7 @@ after it:
     CL-SESSIONDELETE  the current, selected session clip, deleted through the session view's delete gesture
                     (SessionView::removeClip() -> Song::removeSessionClip()).
     CL-ARRANGERDELETE an arrangement-only clip that is the current clip, deleted from the arranger with the arranger's
-                    delete gesture (ArrangerView::deleteClipInstance()'s steps: view to the song, a real
+                    delete gesture (main's ArrangerView::deleteClipInstance()'s steps: view to the song, a real
                     CLIP_INSTANCE_EDIT action, the instance's existence change, Song::deletingClipInstanceForClip()'s
                     logged branch), then destroyed by discarding the logs.
     CL-SWAPTYPE     the current, selected clip changed to an audio clip

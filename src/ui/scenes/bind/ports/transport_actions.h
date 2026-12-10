@@ -36,6 +36,10 @@ public:
 	virtual void end_recording_soon() = 0;
 	/// @brief End the output recording when the playing loop ends; nothing when no playback mode is running.
 	virtual void stop_output_recording_at_loop_end() = 0;
+	/// @brief SELECT turned @p offset with nothing held in the arranger while the song plays: the session's repeats
+	///        before its switch into the arrangement, or, turned back while the arrangement plays, its output recording
+	///        no longer ended at the loop's end.
+	virtual void select_turn_while_playing(int8_t offset) = 0;
 	/// @brief Hold fill mode on or off; nothing with no song.
 	/// @param on Fill on.
 	virtual void fill(bool on) = 0;

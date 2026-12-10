@@ -1,0 +1,210 @@
+# The arranger's instance gestures: a press on empty time after the setup's last instance (it takes no clip, and its
+# release gives it an arrangement-only clip) and after a held instance of the synth's second clip (the track's clip
+# from that section), a held kit instance lengthened (x3) and shortened (x1), a head tap deleting, a body tap entering
+# the synth clip and SESSION back, SHIFT + a held press cloning the CV instance white, SELECT turned with the synth's
+# second instance held (to the empty instance and back; the release makes the empty instance an arrangement-only
+# clip), drags: AUDIO 2's instance right two squares, then from square 2 left to 0 and on into negative time (drawn
+# grey; the release snaps the scroll back), AUDIO 1's instance with the vertical encoder turned down and up (nothing
+# moves) and right onto its second instance (the invalid position blinks; the release keeps the last valid one), AUDIO
+# 2's instance held with the vertical encoder turned up and down, SESSION with an instance held in the rows layout (a
+# session clip) and, after SESSION + SELECT, in the grid layout (the kit's arrangement-only clip), and last SHIFT + a
+# quick tap cloning the MIDI instance, whose release acts on the press state an earlier press left (main's clone does
+# not record one), then SESSION.
+# The song is built in the script from the boot song (no card holds an arrangement): in the session view the boot
+# clip is cloned to the row below (the synth's second clip, in another section), five new clips are made and turned
+# into a kit, a MIDI and a CV track and two audio tracks; SESSION opens the arranger and two vertical turns bring the
+# synth to the top (rows 7-2: synth, kit, MIDI, CV, AUDIO 1, AUDIO 2; rows 1 and 0 empty). Instances: one at square
+# 0 on every track, the synth's second clip at square 4 (from the last instance's section), a kit instance at square
+# 4 cloned white (SHIFT + press: an arrangement-only clip), and one at the synth's square 8, which after the white
+# clone takes no clip: an empty instance, which main gives an arrangement-only clip when its press is released.
+# Inputs follow a01's timing (a press 120 ms, inputs 250-300 ms apart, a snapshot 300 ms after its input); views
+# that animate or blink get 650-1000 ms.
+# card: content/bare.img
+100     button Session down
+220     button Session up
+1870    snapshot song
+2870    pad 0 7 down
+3120    pad 0 6 down
+3240    pad 0 6 up
+3490    pad 0 7 up
+5140    pad 0 5 down
+5740    pad 0 5 up
+6740    pad 0 4 down
+7340    pad 0 4 up
+8340    pad 0 3 down
+8940    pad 0 3 up
+9940    pad 0 2 down
+10540   pad 0 2 up
+11540   pad 0 1 down
+12140   pad 0 1 up
+13140   pad 0 5 down
+13390   button Kit down
+13510   button Kit up
+13760   pad 0 5 up
+14760   pad 0 4 down
+15010   button Midi down
+15130   button Midi up
+15380   pad 0 4 up
+16380   pad 0 3 down
+16630   button Cv down
+16750   button Cv up
+17000   pad 0 3 up
+18000   pad 0 2 down
+18250   button SelectEnc down
+18370   button SelectEnc up
+18620   pad 0 2 up
+19620   pad 0 1 down
+19870   button SelectEnc down
+19990   button SelectEnc up
+20240   pad 0 1 up
+21240   snapshot session_made
+22240   button Session down
+22360   button Session up
+23360   encoder Vertical +1
+23860   encoder Vertical +1
+24360   pad 0 7 down
+24480   pad 0 7 up
+24780   pad 0 6 down
+24900   pad 0 6 up
+25200   pad 0 5 down
+25320   pad 0 5 up
+25620   pad 0 4 down
+25740   pad 0 4 up
+26040   pad 0 3 down
+26160   pad 0 3 up
+26460   pad 0 2 down
+26580   pad 0 2 up
+26880   pad 4 7 down
+27000   pad 4 7 up
+27300   pad 4 6 down
+27420   pad 4 6 up
+27720   button Shift down
+27970   pad 4 6 down
+28090   pad 4 6 up
+28340   button Shift up
+28640   pad 8 7 down
+28760   pad 8 7 up
+29060   snapshot arranged
+29360   pad 6 5 down
+29480   pad 6 5 up
+29780   snapshot created_empty
+30080   pad 4 7 down
+30780   pad 4 7 up
+31080   pad 10 5 down
+31200   pad 10 5 up
+31500   snapshot created_from_section
+31800   pad 0 6 down
+32100   snapshot held
+32400   pad 3 6 down
+32520   pad 3 6 up
+32770   snapshot lengthened
+33070   pad 0 6 up
+33370   pad 0 6 down
+33620   pad 1 6 down
+33740   pad 1 6 up
+33990   pad 0 6 up
+34290   snapshot shortened
+34590   pad 6 5 down
+34710   pad 6 5 up
+35010   snapshot head_deleted
+35310   pad 1 7 down
+35430   pad 1 7 up
+36430   snapshot body_entered
+37430   button Session down
+37450   button Session up
+38450   snapshot body_back
+39450   button Shift down
+39700   pad 0 4 down
+39950   button Shift up
+40400   pad 0 4 up
+40700   snapshot cloned_white
+41000   pad 4 7 down
+41300   snapshot select_held
+41600   encoder Select +2
+41900   snapshot select_next
+42200   encoder Select -2
+42500   snapshot select_back
+42800   encoder Select -1
+43100   snapshot select_prev
+43400   pad 4 7 up
+43700   snapshot select_released
+44000   pad 0 2 down
+44300   encoder Horizontal +1
+44600   snapshot drag_right1
+44900   encoder Horizontal +1
+45200   snapshot drag_right2
+45500   pad 0 2 up
+45800   snapshot drag_right_released
+46100   encoder Horizontal -1
+46400   encoder Horizontal -1
+46700   snapshot scrolled_home
+47000   pad 2 2 down
+47300   encoder Horizontal -1
+47600   snapshot drag_left1
+47900   encoder Horizontal -1
+48200   snapshot drag_zero
+48500   encoder Horizontal -1
+48800   snapshot drag_past_zero
+49800   pad 2 2 up
+50100   snapshot drag_left_released
+50400   pad 4 3 down
+50520   pad 4 3 up
+50820   snapshot audio_second
+51120   pad 0 3 down
+51420   encoder Vertical -1
+51720   snapshot drag_vertical_down
+52020   encoder Vertical +1
+52320   snapshot drag_vertical_up
+52620   encoder Horizontal +1
+52920   encoder Horizontal +1
+53220   snapshot drag_valid
+53520   encoder Horizontal +1
+53820   snapshot drag_invalid
+54820   pad 0 3 up
+55120   snapshot drag_invalid_released
+55420   encoder Horizontal -1
+55720   encoder Horizontal -1
+56020   encoder Horizontal -1
+56320   snapshot scrolled_home_again
+56620   pad 0 2 down
+56920   encoder Vertical +1
+57220   snapshot audio2_vertical_up
+57520   encoder Vertical -1
+57820   snapshot audio2_vertical_down
+58120   pad 0 2 up
+58420   snapshot audio2_released
+58720   pad 0 7 down
+58970   button Session down
+58990   button Session up
+59290   snapshot session_held_rows
+60290   pad 0 7 up
+60590   snapshot session_released_rows
+61590   button Session down
+61610   button Session up
+62610   snapshot back_from_rows
+63610   button Session down
+63630   button Session up
+64630   button Session down
+64880   encoder Select +1
+65130   button Session up
+66130   snapshot grid
+67130   button Session down
+67150   button Session up
+68150   snapshot arranger_from_grid
+69150   pad 4 6 down
+69400   button Session down
+69420   button Session up
+69720   snapshot session_held_grid
+70720   pad 4 6 up
+71020   snapshot session_released_grid
+72020   button Session down
+72040   button Session up
+73040   snapshot back_from_grid
+74040   button Shift down
+74290   pad 10 5 down
+74410   pad 10 5 up
+74660   button Shift up
+75660   snapshot cloned_tap
+76660   button Session down
+76680   button Session up
+77680   snapshot cloned_tap_session

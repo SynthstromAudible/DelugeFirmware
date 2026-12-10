@@ -81,11 +81,9 @@ SessionClipFact fact_of(::Clip& clip) {
 	    .has_mute_command = clip.muteMIDICommand.containsSomething(),
 	    .input_learned = learnable && static_cast<Instrument*>(clip.output)->midiInput.containsSomething(),
 	    .output_hue = clip.output->colour,
-	    .track_name = clip.output->name,
+	    .track_name = output_display_name(*clip.output),
 	    .clip_name = clip.name,
-	    .channel = learnable && clip.output->type != OutputType::SYNTH && clip.output->type != OutputType::KIT
-	                   ? static_cast<NonAudioInstrument*>(clip.output)->getChannel()
-	                   : 0,
+	    .kind_detail = output_kind_detail(*clip.output),
 	};
 }
 

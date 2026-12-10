@@ -18,7 +18,7 @@
 #include "playback/mode/arrangement.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/led/pad_leds.h"
@@ -285,7 +285,7 @@ notRecording:
 							anyChangeToSessionClipsPlaying = true;
 						}
 
-						if (getCurrentUI() == &arrangerView) {
+						if (arrangerIs(getCurrentUI())) {
 							deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
 						}
 
@@ -365,11 +365,11 @@ void Arrangement::moveToPos(int32_t newPos, bool doingComplete) {
 
 	playbackStartedAtPos = newPos;
 	lastProcessedPos = newPos;
-	arrangerView.xScrollWhenPlaybackStarted = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
+	arrangerPlaybackStartedWithScroll(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]);
 	// if you were holding a clip pad and doing a reset,
 	// it can be easy to accidentally delete or enter the clip
 	// setting this to false prevents that
-	arrangerView.actionOnDepress = false;
+	arrangerKeepPressFromActing();
 
 	if (currentSong->paramManager.mightContainAutomation()) {
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -405,6 +405,33 @@ void Arrangement::afterMoveToPos(int32_t newPos, bool doingComplete, [[maybe_unu
 		if (error != Error::NONE) {
 			deluge::base::notify::notice(error);
 		}
+	}
+}
+
+void Arrangement::resume_output(Output& output) {
+	if (output.recordingInArrangement) {
+		return;
+	}
+	// Where the render's tick has reached and the clip's move to it, with the render held off between them
+	deluge::playback::MoveSection section{"Arrangement::resume_output"};
+	const int32_t live_pos = getLivePos();
+	const deluge::model::InstanceList instances = deluge::model::instances_of(*currentSong, output);
+	const int32_t index = instances.first_at_or_after(live_pos + 1) - 1;
+	if (index >= 0 && index < instances.size()) {
+		const deluge::model::InstanceView instance = instances[index];
+		if (instance.pos + instance.length > live_pos) {
+			resumeClipInstancePlayback(instance);
+		}
+	}
+	playbackHandler.expectEvent(); // in case the resume did not ask for it
+}
+
+void Arrangement::silence_output(Output& output) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	output.stopAnyAuditioning(setupModelStackWithSong(memory, currentSong));
+	if (hasPlaybackActive() && output.getActiveClip() != nullptr && !output.recordingInArrangement) {
+		output.getActiveClip()->expectNoFurtherTicks(currentSong);
+		output.getActiveClip()->activeIfNoSolo = false;
 	}
 }
 
@@ -699,8 +726,6 @@ void Arrangement::endAnyLinearRecording() {
 		int32_t actualPos = getLivePos(&timeRemainder);
 		output->endAnyArrangementRecording(currentSong, actualPos, timeRemainder);
 	}
-
-	arrangerView.mustRedrawTickSquares = true; // Tick square shouldn't be red anymore
 
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 }

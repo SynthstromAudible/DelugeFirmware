@@ -83,9 +83,6 @@ void sessionSetLedStates();
 ///        MIDI transpose's `lastDisplayedRootNote` check): the screen drawn again when the root note has changed.
 /// @return Whether the view showed it (otherwise the caller pops it up).
 bool sessionShowRootNoteAndScale();
-/// @brief The arranger's pressed instance handed to the session as its held clip (`goToSongView` with a row
-///        pressed): @p clip held by the pad (@p x, @p y) on row @p row.
-void sessionHoldClipFromArranger(Clip* clip, uint8_t x, uint8_t y, int32_t row);
 /// @brief The launch's repeats moved by @p offset while the arranger waits on a session launch
 ///        (`editNumRepeatsTilLaunch`), the screen drawn again while the count stays in range.
 void sessionEditNumRepeatsTilLaunch(int32_t offset);

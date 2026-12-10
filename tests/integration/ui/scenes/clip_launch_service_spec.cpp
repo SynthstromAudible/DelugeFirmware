@@ -236,9 +236,9 @@ describe track_status_pad("scenes/services ClipLaunch's grammar over an arrangem
 		expect(r.launch.calls).to_equal(std::vector<std::string>{"arm_track 4"});
 	});
 
-	// The legacy arranger's answers to the same holds are pinned by arrangement_rows_spec's "the legacy arranger's
-	// status pad" group, driven on the arranger: a held instance or another row's audition mutes whatever X_ENC or
-	// RECORD does, and this row's audition or another mode changes nothing.
+	// The arranger's answers to the same holds are pinned by its frozen frames (`arranger_differential_spec`'s
+	// `mute_with_instance_held` and `mute_with_audition_held`): a held instance or another row's audition mutes
+	// whatever X_ENC or RECORD does, and this row's audition or another mode changes nothing.
 	it("mutes with an instance held, X_ENC or RECORD held too, and arms nothing", _ {
 		Rig r;
 		r.held.set(ButtonId::XEnc, true);

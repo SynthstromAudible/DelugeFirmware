@@ -11,6 +11,14 @@
 
 namespace deluge::ui::scenes::bind {
 
+/// @brief How far a stem export has got, as the arranger's screen counts it.
+struct StemExportProgress {
+	int32_t done = 0;     ///< stems exported so far
+	int32_t total = 0;    ///< stems to export
+	bool mixdown = false; ///< the song's mixdown, counted with no noun; otherwise its tracks ("instruments")
+	bool operator==(const StemExportProgress&) const = default;
+};
+
 /// @brief What the foreground recorder records from.
 enum class ForegroundRecording : uint8_t {
 	UNSET = 0,    ///< no source chosen yet
@@ -55,6 +63,9 @@ public:
 	[[nodiscard]] virtual ForegroundRecording foreground_recording() const = 0;
 	/// @brief Whether the foreground recorder is resampling the device's output.
 	[[nodiscard]] virtual bool resampling() const = 0;
+	/// @brief A running stem export's progress: it plays the song through, and the root view's buttons wait but for
+	///        BACK. None while no export runs.
+	[[nodiscard]] virtual std::optional<StemExportProgress> stem_export() const = 0;
 	/// @brief The input take `TakeActions` holds.
 	/// @return Its state; none when no take is held.
 	[[nodiscard]] virtual std::optional<InputTake> input_take() const = 0;

@@ -9,10 +9,13 @@
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/performance_rig.h"
+#include "support/preset_card.h"
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/views/automation_view.h"
+#include "model/drum/drum.h"
+#include "model/instrument/kit.h"
 
 #include "cppspec.hpp"
 
@@ -43,6 +46,8 @@ struct LedgerCase {
 	bool ported = false;
 	/// The session song the case plays over, for the session's sidebar; none for the synth song.
 	std::optional<perf::Rig::SessionSong> song = std::nullopt;
+	/// Whether the case plays over the arranged song, for the arranger's sidebar.
+	bool arranged = false;
 };
 
 /// @brief Builds a case's steps as a parity script writes them.
@@ -95,6 +100,15 @@ struct Steps {
 		s.push_back(diff::Step::pad(x, y, true).then_wait(ms));
 		return *this;
 	}
+	/// @brief The last step followed by @p ms with nothing pressed; a wait needs a step before it.
+	Steps& wait(uint16_t ms) {
+		if (s.empty()) {
+			std::fprintf(stderr, "Steps::wait: no step to wait after\n");
+			std::abort();
+		}
+		s.back() = s.back().then_wait(ms);
+		return *this;
+	}
 };
 
 /// @brief A column's param id, or 0 for none: comparable with `to_equal`.
@@ -117,6 +131,26 @@ std::string main_pads(const diff::Frame& f) {
 		out += '\n';
 	}
 	return out;
+}
+
+/// @brief Pad (@p x, @p y) of @p f as hex.
+std::string main_pads_of(const diff::Frame& f, size_t x, size_t y) {
+	const diff::Frame::Rgb& c = f.pads[y][x];
+	return std::format("{:02x}{:02x}{:02x}", c.r, c.g, c.b);
+}
+
+/// @brief Not a D-row: a case whose screen the examples pin instead, legacy's having been drawn where the frozen
+///        frames never read it.
+constexpr uint16_t kScreenFromExamples = 0xFFFF;
+
+/// @brief The screen legacy's arranger drew with track row @p y's audition pad held on the arranged song: the frozen
+///        arranger oracle's `audition_<y>_(stopped)` frame after the press.
+std::string arranger_held_oled(int y) {
+	const std::optional<std::string> text =
+	    diff::read_file(std::filesystem::path{GOLDEN_ROOT} / "ui" / "arranger_oracle"
+	                    / diff::frozen_file_name(std::format("audition_{}_(stopped)", y)));
+	const std::optional<std::vector<diff::Frame>> frames = text ? diff::frozen_decode(*text) : std::nullopt;
+	return frames && frames->size() > 1 ? (*frames)[1].oled : std::string{"not frozen"};
 }
 
 /// @brief The rig every case runs on.
@@ -275,6 +309,31 @@ std::vector<LedgerCase> cases() {
 		side("grid_vertical", Steps{}.turn(EncoderRole::Vertical, 1).turn(EncoderRole::Vertical, -1), grid);
 		side("grid_jump", Steps{}.pad(17, 7), grid);
 	}
+	// Row 68: the arranger's sidebar under the view, over the arranged song (rows 0 to 5 its six tracks, 6 and 7
+	// empty): its status pads (a mute, a mute with a track's audition held, RECORD's arming view and an arm), its
+	// audition pads, the select and vertical turns (a held track moved with the rows), and the VU meter (level and
+	// pan's button pressed again), which takes the sidebar and leaves its pads to do nothing. X held over a status pad
+	// is not in the frozen frames: the root view's route froze legacy's arranger seeing no X hold. The example after
+	// these takes it.
+	// A held track's names are not in the frozen frames either: legacy drew them straight onto the panel, which the
+	// root view's route never read. The cases holding an audition pad leave the OLED to the examples after these.
+	auto arranger_side = [&](std::string name, Steps steps, bool track_held = false) {
+		diff::Mask mask{};
+		mask.oled_d_row = track_held ? kScreenFromExamples : 0;
+		out.push_back(
+		    {{.name = "arranger_" + name, .steps = std::move(steps.s), .mask = mask}, 68, true, std::nullopt, true});
+	};
+	arranger_side("opened", Steps{});
+	arranger_side("status_mute", Steps{}.pad(16, 0).pad(16, 1).pad(16, 0));
+	arranger_side("status_arm",
+	              Steps{}.hold(ButtonId::Record).pad(16, 2).wait(300).pad(16, 3).release(ButtonId::Record).wait(300));
+	arranger_side("audition", Steps{}.down(17, 1).up(17, 1).down(17, 4).down(17, 0).up(17, 0).up(17, 4), true);
+	arranger_side("audition_mute", Steps{}.down(17, 1).pad(16, 0).pad(16, 1).up(17, 1), true);
+	arranger_side("select_turn", Steps{}.turn(EncoderRole::Select, 1).turn(EncoderRole::Select, -1));
+	arranger_side("vertical_turn", Steps{}.turn(EncoderRole::Vertical, 1).turn(EncoderRole::Vertical, -2).pad(16, 0));
+	arranger_side("vertical_held", Steps{}.down(17, 1).turn(EncoderRole::Vertical, 1).up(17, 1), true);
+	arranger_side("vu_meter",
+	              Steps{}.tap(ButtonId::Mod0).tap(ButtonId::Mod0).pad(16, 0).pad(17, 1).tap(ButtonId::Mod0).pad(16, 0));
 	out.push_back({{.name = "encoders",
 	                .steps = Steps{}
 	                             .turn(EncoderRole::Horizontal, 1)
@@ -326,6 +385,7 @@ describe performance_differential("scenes/performance PerformanceScene against P
 		g_rig = &rig;
 		for (const LedgerCase& lc : cases()) {
 			rig.session_song = lc.song;
+			rig.arranged = lc.arranged;
 			// `PERFORMANCE_ORACLE_OUT` freezes a case with no file yet from the view as it stands, through its root view
 			// on the firmware's shell (its timer and graphics routine run): how the session's sidebar cases were frozen
 			// from legacy's session drawing and taking the sidebar under the view.
@@ -340,8 +400,10 @@ describe performance_differential("scenes/performance PerformanceScene against P
 				continue; // reported above
 			}
 			// The grid jump leaves for the session, a root the scene's own shell cannot show (it stays on the performance
-			// view's last frame): its way out is compared through the root view below, as the device takes it.
-			if (!lc.c.name.starts_with("session_grid_jump")) {
+			// view's last frame): its way out is compared through the root view below, as the device takes it. The VU
+			// meter is the firmware's knobs' own (their focus, their mode popups), which the scene's own shell's knobs
+			// do not reach: it is compared through the root view too.
+			if (!lc.c.name.starts_with("session_grid_jump") && lc.c.name != "arranger_vu_meter") {
 				diff::FrozenSide legacy{*frames};
 				perf::SceneSide scene{reseed_song, rig.popups};
 				expect(diff::report(lc.c, diff::run(lc.c, legacy, scene))).to_equal(std::string{});
@@ -351,7 +413,7 @@ describe performance_differential("scenes/performance PerformanceScene against P
 				// go through the pad driver; the sidebar's second column stays out (`sidebar_open`: a section pad one
 				// unit of blue apart).
 				diff::Case c = lc.c;
-				if (c.mask.pads_d_row == 0 && !lc.song) {
+				if (c.mask.pads_d_row == 0 && !lc.song && !lc.arranged) {
 					c.mask = sidebar_open();
 				}
 				diff::FrozenSide legacy{*frames};
@@ -360,6 +422,7 @@ describe performance_differential("scenes/performance PerformanceScene against P
 			}
 		}
 		rig.session_song.reset();
+		rig.arranged = false;
 		g_rig = nullptr;
 	});
 });
@@ -407,6 +470,522 @@ describe performance_session_sidebar("scenes/performance the session's sidebar u
 		side.feed(diff::Step::press(ButtonId::Learn, false), ++at);
 
 		rig.session_song.reset();
+		g_rig = nullptr;
+	});
+});
+// clang-format off
+describe performance_arranger_sidebar("scenes/performance the arranger's sidebar under PerformanceScene", $ {
+	it("solos a track from its status pad with X held, as the arranger's X hold does, and auditions nothing meanwhile", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		const Steps steps =
+		    Steps{}.hold(ButtonId::XEnc).pad(16, 1).down(17, 2).up(17, 2).release(ButtonId::XEnc).pad(16, 0);
+		const auto check = [&](const std::vector<diff::Frame>& frames) {
+			// The kit (row 1) solos; the MIDI track's audition pad lights nothing; with X let go, the synth mutes.
+			expect(frames[2].model).to_contain("[1 t2 k 'KIT000' -S--:");
+			expect(frames[2].model).to_contain("[0 t1 s 'SYNT001' ----:");
+			expect(main_pads_of(frames[4], 17, 2)).to_equal(std::string{"000000"});
+			expect(frames.back().model).to_contain("[0 t1 s 'SYNT001' M---:");
+		};
+		{
+			perf::SceneSide side{reseed_song, rig.popups};
+			check(diff::record(diff::Case{.name = "sidebar", .steps = steps.s}, side));
+		}
+		{
+			perf::ShimSide side{reseed_song, rig.popups};
+			check(diff::record(diff::Case{.name = "sidebar", .steps = steps.s}, side));
+		}
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("draws a held track's audition pad unpressed while X is held over it, and pressed again when X is let go", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		const Steps steps = Steps{}.down(17, 1).hold(ButtonId::XEnc).release(ButtonId::XEnc).up(17, 1);
+		const auto check = [&](const std::vector<diff::Frame>& frames) {
+			const std::string held = main_pads_of(frames[1], 17, 1);
+			expect(held).not_().to_equal(std::string{"000000"});
+			expect(main_pads_of(frames[2], 17, 1)).to_equal(std::string{"000000"});
+			expect(main_pads_of(frames[3], 17, 1)).to_equal(held);
+			expect(main_pads_of(frames[4], 17, 1)).to_equal(std::string{"000000"});
+		};
+		{
+			perf::SceneSide side{reseed_song, rig.popups};
+			check(diff::record(diff::Case{.name = "sidebar", .steps = steps.s}, side));
+		}
+		{
+			perf::ShimSide side{reseed_song, rig.popups};
+			check(diff::record(diff::Case{.name = "sidebar", .steps = steps.s}, side));
+		}
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("shows a held track's names and blinks its type until it is let go or the view draws its whole screen", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		namespace ss = deluge::ui::test::session;
+		const auto led = [](ButtonId b) { return std::format("b{}", static_cast<int>(b)); };
+		perf::ShimSide side{reseed_song, rig.popups};
+		side.enter();
+		uint32_t ms = diff::kFirstFrameMs;
+		const auto leds = [&] {
+			ss::g_digest_shell_blinks = true;
+			const std::string out = ss::legacy_leds();
+			ss::g_digest_shell_blinks = false;
+			return out;
+		};
+		const diff::Frame opened = side.frame(ms);
+		const std::string opened_leds = leds();
+		expect(opened_leds).to_contain(led(ButtonId::Keyboard) + " ");
+		// The kit's pad: its names as legacy's arranger drew them for that hold, KIT blinking, KEYBOARD out.
+		side.feed(diff::Step::pad(17, 1, true), ++ms);
+		const diff::Frame kit = side.frame(ms);
+		expect(kit.oled).to_equal(arranger_held_oled(1));
+		expect(leds()).to_contain(led(ButtonId::Kit) + "* ");
+		expect(leds()).not_().to_contain(led(ButtonId::Keyboard) + " ");
+		// The synth's pad pressed over it: the synth's names, SYNTH blinking.
+		side.feed(diff::Step::pad(17, 0, true), ++ms);
+		const diff::Frame synth = side.frame(ms);
+		expect(synth.oled).to_equal(arranger_held_oled(0));
+		expect(leds()).to_contain(led(ButtonId::Synth) + "* ");
+		expect(leds()).not_().to_contain(led(ButtonId::Kit) + "* ");
+		// Let go: the view's own screen and LEDs.
+		side.feed(diff::Step::pad(17, 0, false), ++ms);
+		side.feed(diff::Step::pad(17, 1, false), ++ms);
+		expect(side.frame(ms).oled).to_equal(opened.oled);
+		expect(leds()).to_equal(opened_leds);
+		// Held again, the view's whole-screen draw ends the names, the hold and its blink kept.
+		side.feed(diff::Step::pad(17, 1, true), ++ms);
+		(void)side.frame(ms);
+		renderUIsForOled();
+		::doAnyPendingOLEDRendering();
+		expect(side.frame(++ms).oled).to_equal(opened.oled);
+		expect(leds()).to_contain(led(ButtonId::Kit) + "* ");
+		side.feed(diff::Step::pad(17, 1, false), ++ms);
+		(void)side.frame(ms);
+		// The MIDI track's: its names, MIDI blinking; the audio track's: its names, no type blinking, KEYBOARD out.
+		side.feed(diff::Step::pad(17, 2, true), ++ms);
+		expect(side.frame(ms).oled).to_equal(arranger_held_oled(2));
+		expect(leds()).to_contain(led(ButtonId::Midi) + "* ");
+		side.feed(diff::Step::pad(17, 2, false), ++ms);
+		side.feed(diff::Step::pad(17, 4, true), ++ms);
+		expect(side.frame(ms).oled).to_equal(arranger_held_oled(4));
+		for (const ButtonId b : {ButtonId::Synth, ButtonId::Kit, ButtonId::Midi, ButtonId::Cv, ButtonId::Keyboard}) {
+			expect(leds()).not_().to_contain(led(b) + " ");
+			expect(leds()).not_().to_contain(led(b) + "* ");
+		}
+		side.feed(diff::Step::pad(17, 4, false), ++ms);
+		(void)side.frame(ms);
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("gives the screen to whichever was drawn last, a held track's names or an FX display, as main does", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		uint32_t ms = diff::kFirstFrameMs;
+		const auto knob = [&](perf::ShimSide& side) {
+			performanceView.modEncoderAction(0, 1);
+			return side.frame(++ms);
+		};
+		// A column held past the hold time and let go: its FX display stays, with no column pressed.
+		const auto column = [&](perf::ShimSide& side) {
+			side.feed(diff::Step::pad(0, 4, true), ++ms);
+			(void)side.frame(ms);
+			ms += 600;
+			side.feed(diff::Step::pad(0, 4, false), ms);
+			return side.frame(ms);
+		};
+		const auto hold = [&](perf::ShimSide& side, uint8_t y) {
+			side.feed(diff::Step::pad(17, y, true), ++ms);
+			return side.frame(ms);
+		};
+		{
+			// Names, then a column (the knobs are on the held track: it writes and draws nothing), then a knob turn with
+			// no FX display up: the names stay; another track's pad draws its names.
+			perf::ShimSide side{reseed_song, rig.popups};
+			side.enter();
+			(void)side.frame(ms);
+			expect(hold(side, 1).oled).to_equal(arranger_held_oled(1));
+			const diff::Frame after_column = column(side);
+			expect(after_column.oled).to_equal(arranger_held_oled(1));
+			expect(after_column.model).to_contain("undo=0 ");
+			expect(knob(side).oled).to_equal(arranger_held_oled(1));
+			expect(hold(side, 0).oled).to_equal(arranger_held_oled(0));
+			side.feed(diff::Step::pad(17, 0, false), ++ms);
+			side.feed(diff::Step::pad(17, 1, false), ++ms);
+		}
+		{
+			// An FX display, then names over it, then a knob turn: the view's own display over both.
+			perf::ShimSide side{reseed_song, rig.popups};
+			side.enter();
+			const diff::Frame opened = side.frame(ms);
+			const diff::Frame fx = column(side);
+			expect(fx.oled).not_().to_equal(opened.oled);
+			expect(hold(side, 1).oled).to_equal(arranger_held_oled(1));
+			expect(knob(side).oled).to_equal(opened.oled);
+			side.feed(diff::Step::pad(17, 1, false), ++ms);
+		}
+		{
+			// The same over the audio track, whose knobs move the song's chain params: the turn's write asks the view
+			// first (`performanceViewShowsParam`), which draws its own display over the FX display and the names.
+			perf::ShimSide side{reseed_song, rig.popups};
+			side.enter();
+			const diff::Frame opened = side.frame(ms);
+			(void)column(side);
+			expect(hold(side, 4).oled).to_equal(arranger_held_oled(4));
+			expect(knob(side).oled).to_equal(opened.oled);
+			side.feed(diff::Step::pad(17, 4, false), ++ms);
+		}
+		{
+			// A column held from before a track's hold and let go while it is held: the knobs are on the track, so the
+			// release writes nothing and the column's press stays the last one, as main's does.
+			perf::ShimSide side{reseed_song, rig.popups};
+			side.enter();
+			(void)side.frame(ms);
+			side.feed(diff::Step::pad(0, 4, true), ++ms);
+			(void)side.frame(ms);
+			(void)hold(side, 1);
+			ms += 600;
+			side.feed(diff::Step::pad(0, 4, false), ms);
+			(void)side.frame(ms);
+			expect(deluge::ui::scenes::performance::performance_scene().state().last_press.active).to_equal(true);
+			side.feed(diff::Step::pad(17, 1, false), ++ms);
+		}
+		{
+			// An FX display, then names over it, then the pad let go: the release's whole-screen draw shows the view's
+			// own display, the FX display gone with the names.
+			perf::ShimSide side{reseed_song, rig.popups};
+			side.enter();
+			const diff::Frame opened = side.frame(ms);
+			(void)column(side);
+			(void)hold(side, 1);
+			side.feed(diff::Step::pad(17, 1, false), ++ms);
+			expect(side.frame(ms).oled).to_equal(opened.oled);
+		}
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("draws the VU meter into the sidebar it sends, as legacy's sidebar render drew it", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		perf::ShimSide side{reseed_song, rig.popups};
+		side.enter();
+		uint32_t ms = diff::kFirstFrameMs;
+		(void)side.frame(ms);
+		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
+		(void)side.frame(++ms);
+		AudioEngine::approxRMSLevel.l = 14.5f;
+		AudioEngine::approxRMSLevel.r = 12.0f;
+		// Legacy's meter for these levels, into an image of its own.
+		RGB legacy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		expect(static_cast<int>(view.potentiallyRenderVUMeter(legacy))).to_equal(1);
+		performanceView.graphicsRoutine();
+		// A turn repaints the whole frame: the meter is in it.
+		side.feed(diff::Step::turn(EncoderRole::Select, 1), ++ms);
+		const diff::Frame f = side.frame(ms);
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			for (size_t x = 16; x < 18; ++x) {
+				const RGB c = PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), legacy[y][x]);
+				expect(main_pads_of(f, x, y)).to_equal(std::format("{:02x}{:02x}{:02x}", c.r, c.g, c.b));
+			}
+		}
+		AudioEngine::approxRMSLevel.l = 0;
+		AudioEngine::approxRMSLevel.r = 0;
+		view.knobFocus().vu_meter = false;
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("lands a new track on an empty row's pad under the view, auditioned while the pad is down", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		perf::ShimSide side{reseed_song, rig.popups};
+		side.enter();
+		uint32_t ms = diff::kFirstFrameMs;
+		const diff::Frame opened = side.frame(ms);
+		side.feed(diff::Step::pad(17, 6, true), ++ms);
+		(void)side.frame(ms);
+		deluge::ui::test::arranger::settle_loads();
+		ms += 400;
+		(void)side.frame(ms);
+		// The landing is drawn at the frame after it.
+		const diff::Frame landed = side.frame(ms += 50);
+		// A seventh track, in the place the row stands for, its row's status pad lit and its audition pad pressed.
+		expect(landed.model).to_contain("[6 t");
+		expect(main_pads_of(landed, 16, 6)).not_().to_equal(std::string{"000000"});
+		expect(main_pads_of(landed, 17, 6)).not_().to_equal(std::string{"000000"});
+		expect(landed.oled).not_().to_equal(opened.oled);
+		side.feed(diff::Step::pad(17, 6, false), ++ms);
+		expect(main_pads_of(side.frame(ms), 17, 6)).to_equal(std::string{"000000"});
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("blinks the type of a preset that lands after its track's pad was let go, KEYBOARD out, as the arranger does", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		namespace ss = deluge::ui::test::session;
+		const auto led = [](ButtonId b) { return std::format("b{}", static_cast<int>(b)); };
+		perf::ShimSide side{reseed_song, rig.popups};
+		side.enter();
+		uint32_t ms = diff::kFirstFrameMs;
+		(void)side.frame(ms);
+		// The synth's preset stepped on SELECT, its pad let go before the new one lands.
+		const auto land = [&] {
+			side.feed(diff::Step::pad(17, 0, true), ++ms);
+			side.feed(diff::Step::turn(EncoderRole::Select, 1), ++ms);
+			side.feed(diff::Step::pad(17, 0, false), ++ms);
+			(void)side.frame(ms);
+			deluge::ui::test::arranger::settle_loads();
+			(void)side.frame(ms += 400);
+			(void)side.frame(ms += 50);
+		};
+		auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+		land();
+		ss::g_digest_shell_blinks = true;
+		const std::string leds = ss::legacy_leds();
+		ss::g_digest_shell_blinks = false;
+		expect(leds).to_contain(led(ButtonId::Synth) + "* ");
+		expect(leds).not_().to_contain(led(ButtonId::Keyboard) + " ");
+		// The blink the view itself declares, not only the one the preset's load lit.
+		expect(deluge::gui::ui::shellRuntime().shell().led_blinking(
+		           static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Synth)))
+		    .to_equal(true);
+		// Left, the blink goes with the view.
+		expect(arranger.type_leds_under_performance().blinking.has_value()).to_equal(true);
+		arranger.performance_left();
+		expect(arranger.type_leds_under_performance().blinking.has_value()).to_equal(false);
+		// Opened again, the view's focus sets its LEDs: no type blinks.
+		land();
+		expect(arranger.type_leds_under_performance().blinking.has_value()).to_equal(true);
+		arranger.performance_entered();
+		expect(arranger.type_leds_under_performance().blinking.has_value()).to_equal(false);
+		(void)side.frame(ms += 50);
+		expect(deluge::gui::ui::shellRuntime().shell().led_blinking(
+		           static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Synth)))
+		    .to_equal(false);
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("ends a held track's hold when the view leaves for the automation view's arranger context, which could not end "
+	   "it", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		perf::ShimSide side{reseed_song, rig.popups};
+		side.enter();
+		uint32_t ms = diff::kFirstFrameMs;
+		(void)side.frame(ms);
+		side.feed(diff::Step::pad(17, 1, true), ++ms);
+		(void)side.frame(ms);
+		expect(deluge::ui::scenes::arranger::arranger_scene().held_track().has_value()).to_equal(true);
+		automationView.onArrangerView = true;
+		side.feed(diff::Step::press(ButtonId::Keyboard, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Keyboard, false), ++ms);
+		(void)side.frame(ms);
+		expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::AUTOMATION));
+		expect(deluge::ui::scenes::arranger::arranger_scene().held_track().has_value()).to_equal(false);
+		automationView.onArrangerView = false;
+		currentUIMode = UI_MODE_NONE;
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("refuses CLIP while a track is held beneath, as main's arranger mode refuses it, the view's presses kept", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		perf::ShimSide side{reseed_song, rig.popups};
+		side.enter();
+		uint32_t ms = diff::kFirstFrameMs;
+		(void)side.frame(ms);
+		const auto perf_state = []() -> const auto& {
+			return deluge::ui::scenes::performance::performance_scene().state();
+		};
+		// A column's press kept as the last one, then the kit's track held: CLIP releases nothing and goes nowhere.
+		side.feed(diff::Step::pad(0, 4, true), ++ms);
+		(void)side.frame(ms);
+		side.feed(diff::Step::pad(17, 1, true), ++ms);
+		(void)side.frame(ms);
+		ms += 600;
+		side.feed(diff::Step::pad(0, 4, false), ms);
+		(void)side.frame(ms);
+		expect(perf_state().last_press.active).to_equal(true);
+		expect(deluge::gui::shell_host::performance_root().clip_may_leave()).to_equal(false);
+		side.feed(diff::Step::press(ButtonId::Clip, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Clip, false), ++ms);
+		(void)side.frame(ms);
+		expect(perf_state().last_press.active).to_equal(true);
+		expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::PERFORMANCE));
+		// Let go, CLIP may act again.
+		side.feed(diff::Step::pad(17, 1, false), ++ms);
+		(void)side.frame(ms);
+		expect(deluge::gui::shell_host::performance_root().clip_may_leave()).to_equal(true);
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("drops a new track's pending landing when the view is left, so a later landing takes no hold", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		perf::ShimSide side{reseed_song, rig.popups};
+		side.enter();
+		uint32_t ms = diff::kFirstFrameMs;
+		(void)side.frame(ms);
+		auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+		// The empty row's pad down makes a track that is still loading; the view is left before it lands.
+		side.feed(diff::Step::pad(17, 6, true), ++ms);
+		(void)side.frame(ms);
+		arranger.performance_left();
+		deluge::ui::test::arranger::settle_loads();
+		(void)side.frame(ms += 400);
+		(void)side.frame(ms += 50);
+		expect(arranger.held_track().has_value()).to_equal(false);
+		side.feed(diff::Step::pad(17, 6, false), ++ms);
+		(void)side.frame(ms);
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("opens with no track held: a hold a view without the scene left behind ends at the view's entry", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		perf::ShimSide side{reseed_song, rig.popups};
+		side.enter();
+		uint32_t ms = diff::kFirstFrameMs;
+		(void)side.frame(ms);
+		auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
+		const auto auditioning = [] {
+			const auto* const kit = static_cast<const Kit*>(currentSong->getOutputFromIndex(1));
+			bool any = false;
+			for (int32_t i = 0; const Drum* drum = kit->drum_at(i); ++i) {
+				any = any || drum->auditioned;
+			}
+			return std::format("{}", any);
+		};
+		side.feed(diff::Step::pad(17, 1, true), ++ms);
+		(void)side.frame(ms);
+		expect(arranger.held_track().has_value()).to_equal(true);
+		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
+		arranger.performance_entered();
+		expect(arranger.held_track().has_value()).to_equal(false);
+		expect("entered: " + auditioning()).to_equal(std::string{"entered: false"});
+		side.feed(diff::Step::pad(17, 1, false), ++ms);
+		(void)side.frame(ms);
+		currentUIMode = UI_MODE_NONE;
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("decides the VU meter's showing as legacy's render does, and takes a fresh level while a clip is held for selection", _ {
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		perf::ShimSide side{reseed_song, rig.popups};
+		side.enter();
+		uint32_t ms = diff::kFirstFrameMs;
+		(void)side.frame(ms);
+		// Off: no meter.
+		expect(view.vuMeterShows()).to_equal(false);
+		// MOD 0 pressed twice: the meter on, the knobs on level/pan.
+		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
+		(void)side.frame(++ms);
+		expect(view.knobMode()).to_equal(0);
+		expect(view.vuMeterShows()).to_equal(true);
+		// Another knob mode on the song's knobs: none.
+		side.feed(diff::Step::press(ButtonId::Mod1, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod1, false), ++ms);
+		(void)side.frame(++ms);
+		expect(view.knobMode()).to_equal(1);
+		expect(view.vuMeterShows()).to_equal(false);
+		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
+		(void)side.frame(++ms);
+		expect(view.vuMeterShows()).to_equal(true);
+		// The graphics routine's level, one sample a frame.
+		AudioEngine::approxRMSLevel.l = 14.5f;
+		AudioEngine::approxRMSLevel.r = 12.0f;
+		performanceView.graphicsRoutine();
+		const auto left = [] {
+			const std::optional<deluge::ui::scenes::bind::VuLevels> v =
+			    deluge::gui::shell_host::performance_root().arranger_vu_meter();
+			return v ? std::format("{}", v->left) : std::string{"none"};
+		};
+		expect(left()).to_equal(std::format("{}", 14.5f));
+		// The synth's track held, its session clip the one for selection (the meter off the sidebar while it is
+		// pressed, as main's pad guard has it, then back on the clip's knobs): the routine takes no level, and the
+		// meter reads the level as it stands, not the one taken before.
+		side.feed(diff::Step::press(ButtonId::Mod1, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod1, false), ++ms);
+		side.feed(diff::Step::pad(17, 0, true), ++ms);
+		(void)side.frame(ms);
+		expect(deluge::ui::scenes::arranger::arranger_scene().clip_for_selection().has_value()).to_equal(true);
+		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
+		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
+		view.knobFocus().vu_meter = true;
+		(void)side.frame(++ms);
+		expect(view.vuMeterShows()).to_equal(true);
+		AudioEngine::approxRMSLevel.l = 10.0f;
+		performanceView.graphicsRoutine();
+		expect(left()).to_equal(std::format("{}", 10.0f));
+		side.feed(diff::Step::pad(17, 0, false), ++ms);
+		(void)side.frame(ms);
+		AudioEngine::approxRMSLevel.l = 0;
+		AudioEngine::approxRMSLevel.r = 0;
+		view.knobFocus().vu_meter = false;
+		rig.arranged = false;
+		g_rig = nullptr;
+	});
+
+	it("steps a held track's preset on SELECT under the view: the new preset takes its row and hold, its names shown", _ {
+		deluge::ui::scenes::spec::write_load_presets();
+		perf::Rig rig;
+		g_rig = &rig;
+		rig.arranged = true;
+		perf::ShimSide side{reseed_song, rig.popups};
+		side.enter();
+		uint32_t ms = diff::kFirstFrameMs;
+		const diff::Frame opened = side.frame(ms);
+		side.feed(diff::Step::pad(17, 0, true), ++ms);
+		const diff::Frame held = side.frame(ms);
+		side.feed(diff::Step::turn(EncoderRole::Select, 1), ++ms);
+		(void)side.frame(ms);
+		deluge::ui::test::arranger::settle_loads();
+		ms += 400;
+		(void)side.frame(ms);
+		// The landing is drawn at the frame after it.
+		const diff::Frame stepped = side.frame(ms += 50);
+		expect(stepped.model).not_().to_contain("[0 t1 s 'SYNT001'");
+		expect(stepped.model).to_contain("[0 t");
+		expect(stepped.oled).not_().to_equal(held.oled);
+		expect(stepped.oled).not_().to_equal(opened.oled);
+		expect(main_pads_of(stepped, 17, 0)).to_equal(main_pads_of(held, 17, 0));
+		side.feed(diff::Step::pad(17, 0, false), ++ms);
+		expect(main_pads_of(side.frame(ms), 17, 0)).to_equal(std::string{"000000"});
+		rig.arranged = false;
 		g_rig = nullptr;
 	});
 });
@@ -803,4 +1382,5 @@ describe performance_undo_follows(
 // clang-format on
 
 DELUGE_SPEC(performance_differential_spec, performance_differential, performance_layout_file,
-            performance_outside_writes, performance_exits, performance_undo_follows, performance_session_sidebar)
+            performance_outside_writes, performance_exits, performance_undo_follows, performance_session_sidebar,
+            performance_arranger_sidebar)

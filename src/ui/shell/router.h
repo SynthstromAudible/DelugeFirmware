@@ -84,7 +84,7 @@ public:
 	/// **base-class** implementations, and both do nothing but forward to `view` (`gui/ui/ui.cpp`'s hooks call
 	/// `root_knobs::turn` and `root_knobs::mod_button` instead) -- so the current
 	/// UI gets first refusal and `View` is the fallback. Six UIs override the first
-	/// (`SoundEditor`; `ArrangerView`, `gui/views/arranger_view.h`;
+	/// (`SoundEditor`; `ArrangerView`, `origin/main:src/deluge/gui/views/arranger_view.h`;
 	/// `AutomationView`, `gui/views/automation_view.h`; `PerformanceView`,
 	/// `origin/main:src/deluge/gui/views/performance_view.h`; `SessionView`,
 	/// `origin/main:src/deluge/gui/views/session_view.h`; `InstrumentClipView`, `gui/views/instrument_clip_view.h`) and

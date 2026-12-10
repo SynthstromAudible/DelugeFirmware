@@ -36,6 +36,13 @@ class PackTests(unittest.TestCase):
         with self.assertRaises(sdram_pack.PackDoesNotFit):
             sdram_pack.pack(bytes(range(256)), 64)
 
+    def test_the_deflated_size_is_the_smallest_reserve_that_fits(self):
+        raw = bytes(range(256)) * 40
+        size = sdram_pack.deflated_size(raw)
+        self.assertEqual(sdram_pack.unpack(sdram_pack.pack(raw, size)), raw)
+        with self.assertRaises(sdram_pack.PackDoesNotFit):
+            sdram_pack.pack(raw, size - 1)
+
     def test_the_rust_fixture_is_a_pack_of_its_raw_bytes(self):
         # Not byte-compared with a fresh pack: zlib builds (zlib, zlib-ng) emit different streams for the same input.
         raw = (FIXTURES / "raw.bin").read_bytes()

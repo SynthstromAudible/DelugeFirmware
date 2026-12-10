@@ -24,7 +24,9 @@ class NoteRoot final : public Scene {
 public:
 	SceneKind kind() const override { return kRoot; }
 	bool is_root() const override { return true; }
-	bool claims_live_pad(uint8_t x, uint8_t /*y*/) const override { return claiming && x < 8; }
+	bool claims_live_pad(uint8_t x, uint8_t /*y*/) const override {
+		return claiming && (status_column_only ? x == kStatusColumn : x < 8);
+	}
 	void render_oled(SurfaceRole, deluge::ui::widgets::oled::OledFrame&) override {}
 	void render_grid(deluge::ui::widgets::grid::GridFrame&) override {}
 	Result handle(const UiEvent& event, const UiContext&) override {
@@ -40,6 +42,9 @@ public:
 	}
 	void tick(uint32_t) override { ++*ticks; }
 	bool claiming = true;
+	/// Claims the status column alone, as the arranger does (its mutes land at the press, its instances at the tick).
+	bool status_column_only = false;
+	static constexpr uint8_t kStatusColumn = 16;
 	std::string log;
 	int* ticks = nullptr;
 };
@@ -212,6 +217,18 @@ describe live_pad("shell::Shell's same-moment pad path", $ {
 		r.pad(2, 3, true, 5);
 		expect(r.shell.stack().replace_root({kRoot, 0})).to_equal(true);
 		expect(r.shell.live_pad_open(2, 3, false)).to_equal(false);
+	});
+
+	it("hands the arranger's status column to the root at the press, and queues its main and audition pads", _ {
+		Rig r;
+		r.root.status_column_only = true;
+		r.pad(16, 3, true, 5);
+		r.pad(16, 3, false, 6);
+		r.pad(4, 3, true, 7);
+		r.pad(17, 3, true, 8);
+		expect(r.root.log).to_equal(std::string{"16+@1 16-@1 "});
+		r.shell.tick(10);
+		expect(r.root.log).to_equal(std::string{"16+@1 16-@1 4+@1 17+@1 "});
 	});
 
 	it("gives no live pads while input is locked", _ {

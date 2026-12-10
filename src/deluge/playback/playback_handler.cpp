@@ -24,7 +24,7 @@
 #include "gui/ui/reversion.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/arranger_view.h"
+#include "gui/views/arranger_root.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -269,7 +269,7 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency) {
 		RootUI* rootUI = getRootUI();
 
 		bool isArrangerView =
-		    rootUI == &arrangerView
+		    arrangerIs(rootUI)
 		    || (rootUI == &performanceView && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)
 		    || (rootUI == &automationView && automationView.onArrangerView);
 
@@ -277,7 +277,7 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency) {
 		    (accessibility && Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT))
 		    || (!accessibility && Buttons::isButtonPressed(deluge::hid::button::X_ENC));
 
-		bool isArrangementPadPressed = isArrangerView && isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW);
+		bool isArrangementPadPressed = isArrangerView && arrangerHoldingInstance();
 		// placeholders:
 		// isSongPadPressed = restart playhead in song view
 		// isClipPadPressed = restart playhead in clip view
@@ -290,7 +290,7 @@ void PlaybackHandler::playButtonPressed(int32_t buttonPressLatency) {
 			// If wanting to switch into arranger...
 			if (currentPlaybackMode == &session && isArrangerView) {
 				if (isArrangementPadPressed) {
-					arrangementPosToStartAtOnSwitch = arrangerView.lastInteractedArrangementPos;
+					arrangementPosToStartAtOnSwitch = arrangerLastInteractedArrangementPos();
 				}
 				else {
 					arrangementPosToStartAtOnSwitch = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
@@ -336,7 +336,8 @@ static const uint32_t recordButtonUIModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_
 
 void PlaybackHandler::recordButtonPressed() {
 
-	if (isUIModeWithinRange(recordButtonUIModes)) {
+	// A root whose own hold is not a UI mode answers for it.
+	if (isUIModeWithinRange(recordButtonUIModes) && !rootUIRefusesRecordToggle()) {
 
 		if (recording == RecordingMode::OFF) {
 			deluge::playback::begin_pass(); // record start: what follows is a take of its own
@@ -392,6 +393,8 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 	int32_t newPos = 0;
 
 	RootUI* rootUI = getRootUI();
+	// The arranger as the root, whichever view hosts it.
+	const bool arrangerRoot = arrangerIs(rootUI);
 
 	// here we will figure out if we should start playback from the current screen or arrangement pad pressed
 	bool startFromCurrentScreen = false;
@@ -400,12 +403,12 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 	// if we're restarting playback from beginning, do that
 	if (!restartingPlaybackAtBeginning) {
 		bool isArrangerView =
-		    (rootUI == &arrangerView)
+		    arrangerRoot
 		    || (rootUI == &performanceView && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)
 		    || (rootUI == &automationView && automationView.onArrangerView);
 
 		// second priority - if we're holding pad in arranger, play from that pad
-		isArrangementPadPressed = isArrangerView && isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW);
+		isArrangementPadPressed = isArrangerView && arrangerHoldingInstance();
 
 		// if not holding arranger pad, we'll check the scenarios for starting playback from current screen
 		if (!isArrangementPadPressed) {
@@ -443,7 +446,10 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 
 	int32_t navSys;
 	// we might not need this but just always grab it for simplicity
-	if (rootUI && rootUI->toTimelineView()) {
+	if (arrangerRoot) {
+		navSys = NAVIGATION_ARRANGEMENT;
+	}
+	else if (rootUI && rootUI->toTimelineView()) {
 		navSys = ((TimelineView*)rootUI)->getNavSysId();
 	}
 	else {
@@ -457,7 +463,7 @@ void PlaybackHandler::setupPlaybackUsingInternalClock(int32_t buttonPressLatency
 	}
 	// second priority - if you're holding an arranger pad then restart from there
 	else if (isArrangementPadPressed) {
-		newPos = arrangerView.lastInteractedArrangementPos;
+		newPos = arrangerLastInteractedArrangementPos();
 	}
 	// next is <> + play / cross screen + play, or recording into arranger - start from the current left edge scroll
 	// position this is good even for cross screen playback since the last cursor position isn't visible
@@ -589,7 +595,7 @@ void PlaybackHandler::tapTempoAutoSwitchOff() {
 
 void PlaybackHandler::decideOnCurrentPlaybackMode() {
 	// If in arranger...
-	if (getRootUI() == &arrangerView
+	if (arrangerIs(getRootUI())
 	    || (!getRootUI() && currentSong && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)) {
 		goto useArranger;
 	}
@@ -658,7 +664,7 @@ void PlaybackHandler::setupPlayback(int32_t newPlaybackState, int32_t playFromPo
 		currentSong->resyncLFOs(true);
 	}
 
-	arrangerView.reassessWhetherDoingAutoScroll(playFromPos);
+	arrangerReassessFollow(playFromPos);
 
 	setLedStates();
 
@@ -2376,11 +2382,8 @@ void PlaybackHandler::commandEditTempoCoarse(int8_t offset) {
 	// Get current tempo
 	int32_t magnitude;
 	int8_t whichValue;
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW) [[unlikely]] {
-		int32_t pos = arrangerView.getPosFromSquare(arrangerView.xPressed,
-		                                            currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT],
-		                                            currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT]);
-		getTempoParamsAtArrangementPos(pos, &magnitude, &whichValue);
+	if (const std::optional<int32_t> pos = arrangerPressedPos()) [[unlikely]] {
+		getTempoParamsAtArrangementPos(*pos, &magnitude, &whichValue);
 	}
 	else {
 		getCurrentTempoParams(&magnitude, &whichValue);
@@ -2458,9 +2461,7 @@ void PlaybackHandler::tempoEncoderAction(int8_t offset, bool encoderButtonPresse
 			// c) we have an OLED display, are in arranger view and are not holding a pad
 			//   - if you are holding a pad in arranger view, tempo is edited with a popup
 			UI* currentUI = getCurrentUI();
-			bool isOLEDSessionView =
-			    currentUI == &sessionView
-			    || (currentUI == &arrangerView && currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW);
+			bool isOLEDSessionView = currentUI == &sessionView || arrangerShowsSongScreen(currentUI);
 			if (display->hasPopupOfType(PopupType::TEMPO) || isOLEDSessionView) {
 				// Truth table for how we decide between adjusting coarse and fine tempo:
 				//
@@ -2639,11 +2640,8 @@ void PlaybackHandler::commandDisplayTempo() {
 // takes into account incoming clock sync
 float PlaybackHandler::calculateBPMForDisplay() {
 	// if we're in arranger view and holding pad, display BPM at that position
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW) [[unlikely]] {
-		int32_t pos = arrangerView.getPosFromSquare(arrangerView.xPressed,
-		                                            currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT],
-		                                            currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT]);
-		return getTempoBPMAtArrangementPos(pos);
+	if (const std::optional<int32_t> pos = arrangerPressedPos()) [[unlikely]] {
+		return getTempoBPMAtArrangementPos(*pos);
 	}
 	return calculateBPM(getTimePerInternalTickFloat());
 }
@@ -2668,7 +2666,7 @@ void PlaybackHandler::displayTempoBPM(float tempoBPM) {
 	UI* currentUI = getCurrentUI();
 	// if we're currently in song or arranger view, we'll render tempo on the display instead of a popup
 	// except: if you're in arranger view and hodling a pad, show popup for tempo at the pad's position
-	if ((currentUI == &sessionView || (currentUI == &arrangerView && currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW))
+	if ((currentUI == &sessionView || arrangerShowsSongScreen(currentUI))
 	    && !deluge::hid::display::OLED::isPermanentPopupPresent()) {
 		// The session's own screen draws the tempo as it moves (its graphics routine); the arranger's borrowed one
 		// has it drawn over it here.
@@ -3237,7 +3235,7 @@ void PlaybackHandler::switchToArrangement() {
 	}
 	arrangement.resetPlayPos(arrangementPosToStartAtOnSwitch);
 	resumeTicks(wasHeld);
-	arrangerView.reassessWhetherDoingAutoScroll();
+	arrangerReassessFollow();
 	if (!isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW)
 	    && !isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);

@@ -56,8 +56,8 @@ namespace deluge::gui::ui {
 ///
 /// The failure mode this list exists for is a guest that silently inherits a `UI` default where it
 /// should have forwarded: nothing breaks until a scene needs that hook, and by then it reads as a
-/// scene bug. `::UI` declares 34 virtuals (`gui/ui/ui.h`, `grep -n virtual`); twenty-three are
-/// overridden below and the other eleven are listed here with the reason.
+/// scene bug. `::UI` declares 35 virtuals (`gui/ui/ui.h`, `grep -n virtual`); twenty-three are
+/// overridden below and the other twelve are listed here with the reason.
 ///
 // clang-format off
 /// | not overridden | declared in | why |
@@ -72,6 +72,8 @@ namespace deluge::gui::ui {
 /// | `canDisplayFavourites` | `ui.h` | False, as `SoundEditor` leaves it. |
 /// | `isFavouritesVisible` | `ui.h` | False, as `SoundEditor` leaves it. |
 /// | `isBanksVisible` | `ui.h` | False, as `SoundEditor` leaves it. |
+/// | `refuses_reversion` | `ui.h` | False: a guest's own scenes refuse nothing the UI modes do not already refuse. |
+/// | `refuses_record_toggle` | `ui.h` | False, likewise. |
 // clang-format on
 ///
 /// One answer is a gap rather than settled: `displayOrLanguageChanged`, which **is** overridden below but only to
@@ -92,11 +94,9 @@ namespace deluge::gui::ui {
 ///
 /// `TimerName::UI_SPECIFIC` is the timer, dispatched to `getCurrentUI()` by
 /// `UITimerManager::routine` (`gui/ui_timer_manager.cpp`). Legacy clears it out from under
-/// its owner at four places -- `changeUIAtLevel` (`gui/ui/ui.cpp`), `changeRootUI` (the only conditional one: it clears
-/// only while `currentUIMode != UI_MODE_HOLDING_ARRANGEMENT_ROW`), `closeUI` and `openUI` -- all of them *before* the
-/// `opened()`/`focusRegained()` that follows, so arming from those two hooks is safe and is the only thing that makes
-/// the guest survive a UI opening and closing over it. The guest arms unconditionally, so the one conditional clear
-/// costs it nothing; it is named because a reader counting clears would otherwise miscount.
+/// its owner at four places -- `changeUIAtLevel` (`gui/ui/ui.cpp`), `changeRootUI`, `closeUI` and `openUI` -- all of
+/// them *before* the `opened()`/`focusRegained()` that follows, so arming from those two hooks is safe and is the only
+/// thing that makes the guest survive a UI opening and closing over it.
 ///
 /// @par The timer's conversion and floor
 ///

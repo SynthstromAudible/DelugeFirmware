@@ -86,15 +86,18 @@ public:
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ctx) override;
 	bool on_enter(const deluge::ui::shell::SceneId& id) override;
+	/// @brief The view left: over the arranger, a held track's audition and the holds end.
+	void on_exit() override;
 	/// @brief After an undo or a redo, re-derive the pressed columns' rows from the song: a column whose recorded value
 	///        the song no longer holds lights the row whose value the param now has, else none.
 	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override;
 	/// @brief The re-derivation `on_model_changed` runs.
 	void rederive_presses();
 	bool is_root() const override { return true; }
-	/// @brief Over the session: its timers (a section pad's hold opening the repeats editor, the arming view's blink).
+	/// @brief The session's or arranger's timers beneath (a section pad's hold opening the repeats editor, the arming
+	///        view's blink).
 	[[nodiscard]] std::optional<uint32_t> next_timer() const override;
-	/// @brief Over the session: its timers run.
+	/// @brief The session's or arranger's timers beneath run.
 	void tick(uint32_t dt_ms) override;
 	void tick_at(uint32_t now_ms, uint32_t dt_ms) override;
 	/// @brief Over the session with a launch queued, woken every frame: the countdown on the screen and the launch
@@ -108,17 +111,9 @@ public:
 		blink_restart_ = blink_restart_ || state_.mode != EditingMode::Off;
 	}
 	/// @brief Legacy rendered the whole screen (`renderUIsForOled`), where `PerformanceView::renderOLED` drew the
-	///        view's own display: an FX display lasts only until then.
+	///        view's own display: an FX display, and a held arranger track's names, last only until then.
 	/// @return Whether the display changed.
-	bool whole_screen_rendered() {
-		if (own_render_pending_) {
-			own_render_pending_ = false; // the redraw an outside write's FX display asked for
-			return false;
-		}
-		const bool had = state_.fx_display.has_value();
-		state_.fx_display.reset();
-		return had;
-	}
+	bool whole_screen_rendered();
 	bool is_grid_overlay() const override { return false; }
 	bool occludes_grid() const override { return true; }
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }
@@ -135,6 +130,10 @@ public:
 private:
 	/// @brief Whether the session lies beneath (not the arranger), its scene drawing and taking the sidebar.
 	[[nodiscard]] bool over_session() const;
+	/// @brief Whether the arranger lies beneath, its scene drawing and taking the sidebar.
+	[[nodiscard]] bool over_arranger() const;
+	/// @brief The select or vertical encoder, turned as the session or arranger beneath turns it.
+	void turn_beneath(const deluge::ui::shell::UiEvent& event, const deluge::ui::shell::UiContext& ctx);
 	/// @brief A queued launch's countdown as the session showed it under the view (`displayLoopsRemainingPopup`): bars
 	///        past sixteen sixteenths, beats under, from no editing mode; none with no launch queued.
 	[[nodiscard]] std::optional<std::string> countdown_text() const;
@@ -171,6 +170,8 @@ private:
 	/// @}
 
 	[[nodiscard]] std::string_view fx_value_text(const FxDisplay& fx) const;
+	/// @brief @p fx drawn: the FX display shows, over a held arranger track's names, which it ends.
+	void draw_fx(const FxDisplay& fx);
 	[[nodiscard]] bool param_assigned(deluge::plugin::ParamId param) const;
 
 	const deluge::ui::scenes::bind::Ports* ports_ = nullptr;
