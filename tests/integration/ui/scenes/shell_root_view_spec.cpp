@@ -111,6 +111,11 @@ struct Unlisted : RootHooks {
 	using hooks = RootHookList<>;
 	static void graphics_routine();
 };
+/// A member by a hook's name, with a wrong signature, that the list leaves out.
+struct UnlistedWrongSignature : RootHooks {
+	using hooks = RootHookList<>;
+	static int graphics_routine();
+};
 /// No list.
 struct NoList : RootHooks {
 	static void graphics_routine();
@@ -127,6 +132,7 @@ static_assert(RootTakes<AutomationRootHooks> && RootTakes<ArrangerRootHooks> && 
 static_assert(!RootTakes<Misspelt>);
 static_assert(!RootTakes<WrongSignature>);
 static_assert(!RootTakes<Unlisted>);
+static_assert(!RootTakes<UnlistedWrongSignature>);
 static_assert(!RootTakes<NoList>);
 static_assert(!RootTakes<NotDerived>);
 

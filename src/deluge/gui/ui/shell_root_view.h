@@ -107,8 +107,9 @@ struct RootHookList {};
 /// The root view finds each hook by its concept below, by name and signature. C++ cannot list a type's static members,
 /// so a hook whose name is misspelt would simply go uncalled; instead each hooks type names the hooks it means to
 /// provide in `using hooks = RootHookList<...>`, and the root view refuses (`RootHooksType`) a hooks type whose list
-/// names a hook it does not provide (a misspelt name, a wrong signature), that provides a hook its list leaves out, or
-/// that has no list. A hook both misspelt and left off the list is not caught: the list is the statement of intent.
+/// names a hook it does not provide (a misspelt name, a wrong signature), that declares a member by a hook's name its
+/// list leaves out (whatever its signature), or that has no list. A misspelt name left off the list is not caught: the
+/// list is the statement of intent.
 struct RootHooks {};
 
 /// @brief A root view's hooks: none.
@@ -169,6 +170,26 @@ inline constexpr bool kRootHookProvided<root_hook::ModEncoderPushed, H> = HasMod
 template <typename H>
 inline constexpr bool kRootHookProvided<root_hook::GraphicsRoutine, H> = HasGraphicsRoutine<H>;
 
+/// @brief Whether hooks type @p H declares a member by hook @p Hook's name, whatever its signature.
+template <typename Hook, typename H>
+inline constexpr bool kRootHookNamed = false;
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::KnobsNow, H> = requires { &H::knobs_now; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::ClipMinderNow, H> = requires { &H::clip_minder_now; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::ContextType, H> = requires { &H::context_type; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::Opening, H> = requires { &H::opening; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::ModEncoderClaimed, H> = requires { &H::mod_encoder_claimed; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::ModEncoderTurned, H> = requires { &H::mod_encoder_turned; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::ModEncoderPushed, H> = requires { &H::mod_encoder_pushed; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::GraphicsRoutine, H> = requires { &H::graphics_routine; };
+
 /// @brief Whether hook list @p List names @p Hook.
 template <typename Hook, typename List>
 inline constexpr bool kRootHookListed = false;
@@ -181,12 +202,13 @@ inline constexpr bool kRootHooksProvided = false;
 template <typename... Listed, typename H>
 inline constexpr bool kRootHooksProvided<RootHookList<Listed...>, H> = (kRootHookProvided<Listed, H> && ...);
 
-/// @brief Whether @p H's `hooks` list names every hook in @p All that @p H provides.
+/// @brief Whether @p H's `hooks` list names every hook in @p All that @p H declares a member by the name of, so a
+///        named member with a wrong signature is listed and then refused as not provided.
 template <typename All, typename H>
 inline constexpr bool kRootHooksListed = false;
 template <typename... Hook, typename H>
 inline constexpr bool kRootHooksListed<RootHookList<Hook...>, H> =
-    ((!kRootHookProvided<Hook, H> || kRootHookListed<Hook, typename H::hooks>) && ...);
+    ((!kRootHookNamed<Hook, H> || kRootHookListed<Hook, typename H::hooks>) && ...);
 
 /// @brief Every hook in the shared set.
 using AllRootHooks = RootHookList<root_hook::KnobsNow, root_hook::ClipMinderNow, root_hook::ContextType,
@@ -194,7 +216,7 @@ using AllRootHooks = RootHookList<root_hook::KnobsNow, root_hook::ClipMinderNow,
                                   root_hook::ModEncoderPushed, root_hook::GraphicsRoutine>;
 
 /// @brief A root view's hooks type: derived from `RootHooks`, with a `hooks` list that names exactly the hooks it
-///        provides.
+///        declares by name, each provided with its signature.
 template <typename H>
 concept RootHooksType = std::derived_from<H, RootHooks> && requires { typename H::hooks; }
                         && kRootHooksProvided<typename H::hooks, H> && kRootHooksListed<AllRootHooks, H>;
