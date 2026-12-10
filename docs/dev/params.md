@@ -94,8 +94,8 @@ stack named.
 
 Undo records the address. `ConsequenceParamChange` holds the lane's address and the state not in it, and reverts by
 swapping that state with the lane `lane_exact` finds; an Action keeps one record per address. A cable topology
-edit's record (`ConsequenceInstrumentDelta`) holds its sound's address and reverts through the sound
-`soundStackExact` finds. No Edit and no undo record holds an engine stack. The record sites take the lane
+edit's record (`ConsequenceInstrumentDelta`) holds its sound's address and reverts by putting the model's cable list
+back (`edits::cables::apply`; see "Model-first cables" below). No Edit and no undo record holds an engine stack. The record sites take the lane
 (`Action::recordParamChangeIfNotAlreadySnapshotted`, `ActionLogger::recordUnautomatedParamChange`) and name it by its
 address; what still builds a stack beside an edit is listed under "Lane work off stacks" below.
 
@@ -450,7 +450,7 @@ mono pitch bend, never interpolating), a MIDI CC lane (Standard, interpolating),
 which follows its owner's stutter (`detent_follows_stutter`, asked through `model::stutterRateIndicatesMiddle`).
 
 `LaneTarget::engine_manager` is read only where the engine's manager work is not off it yet (a set's unplayed reaction,
-lane publication, the delay type, the mod matrix's cable work, an instrument delta's revert, `param_set`); the
+lane publication, the delay type, `param_set`); the
 `lane-target-engine-manager` layer rule holds that list, and its count only falls.
 
 What still builds a stack on the interaction tier, counted per file by `interaction-model-stacks` (1704 in 159 files,
@@ -463,12 +463,47 @@ from 1876 in 169), and what removes it:
   slicer and folder import, the settings bridge): a2c3c;
 - note-row stacks (note editing, note input from MIDI and MIDI follow's notes): the `note-row-stacks` ratchet;
 - `Consequence::revert` and the undo records' address helpers: the new undo;
-- the mod matrix's cable work (`edits::EditCable`): a2c3b2;
+- the mod matrix's cable work: off stacks in a2c3b2 ("Model-first cables" below);
 - the automation view's lane stacks (`getModelStackWithParamForClip` and the `getModelStackWithParam` family it calls,
   the automation editor's layouts, performance view's song params): a2c3c, which takes the family P5-4a2c3b1's spec
   named (its Goal 2);
 - the `AutoParam` member forwarders and the resolver's own counted builds (making a take or a cable, the stutter's
   owner, grabbing a region's values): a2c3c.
+
+## Model-first cables (P5-4a2c3b2)
+
+A sound's cables are the model's list, `DocParamManager::cables`, in edit order: an add appends, a removal takes the
+cable out in place, a reroute or a polarity change edits the entry where it stands. A save writes that list
+(`PatchCableSet::cableRecords`), a load fills it in file order, and a clone copies it whole, a cable its sound cannot use
+now included, with its depth lane. A set binds the model's list (`PatchCableSet::bindCables`): an empty slot takes the
+set's own list on the first bind, and a slot that holds a list wins.
+
+The player's set is a function of the list. Every compile (`setupPatching`) starts from the list's order, rebuilt into
+the set first (`rebuildFromList`), never from the last compile's order; the compile then moves the cables the sound
+cannot use to the end, as it always has. An unedited song therefore compiles as it loads, and plays as it did.
+
+A cable edit is a model edit by the sound's address (`model/edits/cable_model.h`, `edits::cables`): `add`, `remove`,
+`set_polarity`, `reroute`, `ensure` (create-on-edit) and `settle` (delete-at-zero) apply the mod matrix's host-free
+decisions (`instruments/classic/mod_matrix.h`) to the list and its depth lanes, return the undo record, and mark the
+sound's cables changed (`modulation::markCablesChanged`). The player follows at the next publish point: the publish
+rebuilds and compiles each marked set before it publishes it, then recomputes the patching of the params the edits
+reached. `bridge::sound_cables_at` finds the set; nothing in cable work reads `LaneTarget::engine_manager` or builds a
+stack. An index into the list is a place in edit order (`edits::cables::index_in`, `index_of_depth`); `list_at` is the
+read of which cables a sound holds, and the menu's patch cables page (`SoundFacts::cables`) and the automation view's
+cable-presence check (`automation_view::cableExists`) read the list, so an edit shows before the publish.
+
+Three paths take the list into the set at once, without the compile, because their caller uses the cable's lane at
+once: a write that creates a cable's depth (`PatchCableSet::getAutoParamFromId` for edit, `edits::cableDepthLaneForEdit`,
+and `bridge::cable_lane_at`'s polarity). Until a2c3c, the automation view's lane for an edit reaches the first through
+its stack, a thin forward to `edits::cables::ensure`. An undo or redo follows at once (`modulation::followCablesNow`):
+the consequences reverted after a cable's resolve their lanes through the set.
+
+The `interaction-cable-set-writes` layer rule counts, per file, a read of a set's compiled order (`->records()`) or a
+write to its topology (`appendCable`, `appendDefaultCable`, `setPolarity`, `deletePatchCable`, `replaceRecords`) on
+the interaction tier and in `sound.cpp`; its count only falls. Its exceptions are default patching (`sound.cpp`), the
+load (`cable_bridge.cpp`) and the build (`param_build.cpp`). The reads of the compiled set that run only after a
+publish stay: the automation view's cable scroll, the delay type's feedback check, the sample preview's own sound and
+the projection.
 
 ## The descriptor
 

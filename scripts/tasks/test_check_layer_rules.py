@@ -229,6 +229,44 @@ class InteractionModelStacks(unittest.TestCase):
         self.assertNotIn("interaction-model-stacks", counts)
 
 
+class InteractionCableSetWrites(unittest.TestCase):
+    counts = ScenesRows.counts
+
+    def test_a_read_of_the_compiled_set_and_a_write_to_it_are_counted(self):
+        text = "auto r = set->records();\nset->appendCable(cable);\n"
+        for rel in (
+            "src/deluge/gui/views/x.cpp",
+            "src/deluge/model/edits/x.cpp",
+            "src/deluge/modulation/automation/x.cpp",
+        ):
+            with self.subTest(rel=rel):
+                self.assertEqual(
+                    self.counts(rel, text).get("interaction-cable-set-writes"), 2
+                )
+
+    def test_the_save_path_is_counted(self):
+        counts = self.counts(
+            "src/deluge/processing/sound/sound.cpp",
+            "cables.deletePatchCable(sound, manager, 0);\ncables.setPolarity(0, p);\n",
+        )
+        self.assertEqual(counts.get("interaction-cable-set-writes"), 2)
+
+    def test_the_render_and_an_edit_by_address_are_not(self):
+        self.assertNotIn(
+            "interaction-cable-set-writes",
+            self.counts(
+                "src/deluge/processing/players/x.cpp", "auto r = set->records();\n"
+            ),
+        )
+        self.assertNotIn(
+            "interaction-cable-set-writes",
+            self.counts(
+                "src/deluge/model/edits/x.cpp",
+                "EditCable e = EditCable::setPolarity(owner, 0, p);\n",
+            ),
+        )
+
+
 class LegacyEffectsOwnerRows(unittest.TestCase):
     counts = ScenesRows.counts
 

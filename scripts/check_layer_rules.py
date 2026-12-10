@@ -320,6 +320,14 @@ AUTOMATION_VIEW_NAMES = (
 
 # A ModelStack name, or a call that builds or walks one, on the interaction tier (the interaction-model-stacks rows).
 INTERACTION_STACKS_RX = r"\bModelStack\w*\b|\b(?:owner_stack_of|stack_of|setupModelStackWith\w*|addOtherTwoThings\w*)\s*\("
+# A read of a patch cable set's compiled order, or a write to its topology, from the interaction tier: cable work edits
+# the model's list (edits::cables) and the player follows at the publish (P5-4a2c3b2).
+# A set is reached through a pointer there, so its compiled order is read as `->records()`; `.records()` is most often
+# a CableRecords value's (an edit's or the model list's), which is not counted.
+CABLE_SET_WRITES_RX = (
+    r"->records\s*\(\s*\)"
+    r"|(?:->|\.)(?:appendCable|appendDefaultCable|setPolarity|deletePatchCable|replaceRecords)\s*\("
+)
 
 RULES = [
     (
@@ -500,6 +508,39 @@ RULES = [
         "symbol",
         INTERACTION_STACKS_RX,
         "2026-12-09-p5-4a2c3b1-lanes-off-stacks-design.md",
+    ),
+    (
+        # P5-4a2c3b2: a cable edit is a model edit (edits::cables over the model's edit-order list); the player's set
+        # follows at the publish. Reading the set's compiled order or writing its topology from the interaction tier is
+        # counted per file, and the count may only fall. Its exceptions, each named in docs/dev/params.md "Model-first
+        # cables": default patching and the load (sound.cpp, cable_bridge.cpp), the build and bind code, the publish's
+        # follow and the reads that run only after a publish.
+        "interaction-cable-set-writes",
+        ("src/deluge/gui/**",),
+        "symbol",
+        CABLE_SET_WRITES_RX,
+        "2026-12-09-p5-4a2c3b2-cable-work-design.md",
+    ),
+    (
+        "interaction-cable-set-writes",
+        ("src/deluge/model/**",),
+        "symbol",
+        CABLE_SET_WRITES_RX,
+        "2026-12-09-p5-4a2c3b2-cable-work-design.md",
+    ),
+    (
+        "interaction-cable-set-writes",
+        ("src/deluge/modulation/automation/**",),
+        "symbol",
+        CABLE_SET_WRITES_RX,
+        "2026-12-09-p5-4a2c3b2-cable-work-design.md",
+    ),
+    (
+        "interaction-cable-set-writes",
+        ("src/deluge/processing/sound/sound.cpp",),
+        "symbol",
+        CABLE_SET_WRITES_RX,
+        "2026-12-09-p5-4a2c3b2-cable-work-design.md",
     ),
     (
         # A lane's engine param manager (LaneTarget::engine_manager) is read only where the engine's own manager work
