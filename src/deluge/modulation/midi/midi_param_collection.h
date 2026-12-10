@@ -65,8 +65,6 @@ public:
 	void stripAutomation() override;
 	void flattenReverseAutomation(int32_t reverseDirectionWithLength) override;
 	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::CCS; }
-	bool mayParamInterpolate(int32_t paramId) override;
-	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;
 
 	void writeToFile(Serializer& writer);
 	int32_t moveAutomationToDifferentCC(int32_t oldCC, int32_t newCC, ModelStackWithParamCollection* modelStack);

@@ -41,6 +41,7 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_set.h"
 #include "plugin/types/setting.h"
 #include "processing/engines/audio_engine.h"
@@ -236,7 +237,8 @@ void HostEditSink::write_param_target(const WriteRequest& request) {
 	// MIDI follow's feedback for the param written, as legacy's param items send it after every write.
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	if (ModelStackWithAutoParam* stack = bridge::paramStackAt(*currentSong, *address, memory)) {
-		view.sendMidiFollowFeedback(stack, stack->paramCollection->paramValueToKnobPos(request.param_value, stack));
+		view.sendMidiFollowFeedback(
+		    stack, deluge::modulation::params::knob_pos_for(stack->kind, stack->paramId, request.param_value));
 	}
 }
 

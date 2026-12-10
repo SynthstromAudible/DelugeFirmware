@@ -17,6 +17,7 @@
 
 #include "gui/views/view.h"
 #include "model/edits/param_address_for.h"
+#include "model/fx/song_stutter.h"
 #include "model/project_bridge/param_held.h"
 
 #include "board_controls.hpp"
@@ -80,6 +81,7 @@
 #include "model/timeline_counter.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_set.h"
 #include "playback/mode/arrangement.h"
@@ -798,8 +800,13 @@ void View::potentiallyMakeItHarderToTurnKnob(int32_t whichModEncoder, ModelStack
 		newKnobPos = view.convertPatchCableKnobPosToIndicatorLevel(newKnobPos + kKnobPosOffset) - kKnobPosOffset;
 	}
 
-	bool shouldParamIndicateMiddleValue =
-	    modelStackWithParam->paramCollection->shouldParamIndicateMiddleValue(modelStackWithParam);
+	// The stutter rate's detent follows its owner's stutter; every other param's is its table row's.
+	const bool shouldParamIndicateMiddleValue =
+	    params::detent_follows_stutter(kind, modelStackWithParam->paramId)
+	        ? deluge::model::stutterRateIndicatesMiddle(
+	              deluge::model::effects_owner_of(modelStackWithParam->owner)->effects().stutter,
+	              isUIModeActive(UI_MODE_STUTTERING))
+	        : params::indicates_middle(kind, modelStackWithParam->paramId);
 
 	if (newKnobPos == 0 && shouldParamIndicateMiddleValue) {
 		bool isBipolar = deluge::modulation::params::isParamBipolar(kind, modelStackWithParam->paramId);

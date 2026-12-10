@@ -161,8 +161,6 @@ public:
 	/// @brief The summary's flags of the cable lane @p paramId: automated now, or neither automated nor interpolating.
 	void noteCableAutomation(ParamCollectionSummary& summary, int32_t paramId, bool automatedBefore, bool automatedNow);
 
-	int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) override;
-	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;
 	bool isSourcePatchedToDestinationDescriptorVolumeInspecific(PatchSource s, deluge::synth::CableTarget destination);
 	bool isAnySourcePatchedToParamVolumeInspecific(deluge::synth::CableTarget destination);
 	void grabVelocityToLevelFromMIDIInput(LearnedMIDI* midiInput);
@@ -206,8 +204,6 @@ public:
 	/// automation flags for the dropped indices.
 	/// @param count At most numPatchCables.
 	void truncateCables(uint8_t count);
-
-	bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) override { return true; };
 
 	static void dissectParamId(uint32_t paramId, deluge::synth::CableTarget* destination, PatchSource* s);
 

@@ -946,14 +946,6 @@ void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset,
 	}
 }
 
-int32_t PatchCableSet::paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) {
-	return deluge::plugin::to_knob(deluge::plugin::MappingKind::CableDepth, paramValue);
-}
-
-int32_t PatchCableSet::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) {
-	return deluge::plugin::from_knob(deluge::plugin::MappingKind::CableDepth, knobPos);
-}
-
 void PatchCableSet::grabVelocityToLevelFromMIDIInput(LearnedMIDI* midiInput) {
 	if (midiInput->containsSomething() && midiInput->cable) {
 		MIDICable* cable = midiInput->cable;

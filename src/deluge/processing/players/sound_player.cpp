@@ -25,6 +25,7 @@
 #include "modulation/params/cable_structure.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
+#include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/params/tick_interpolation.h"
@@ -74,8 +75,9 @@ void bind_params(PlayedSetCore& set, const PublishedSource& source, const Positi
 	// Which of its params interpolate in float (tempo)
 	std::array<bool, kMaxParams> slots{};
 	if (floats) {
+		const auto kind = source.collection()->getParamKind();
 		for (int32_t p = 0; p < count; p++) {
-			slots[p] = source.collection()->interpolatesWithFloat(p);
+			slots[p] = deluge::modulation::params::interpolates_with_float(kind, p);
 		}
 	}
 	set.bind(source, param_keys(count), at,

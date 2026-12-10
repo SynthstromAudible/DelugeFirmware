@@ -30,6 +30,7 @@
 
 #include "model/clip/clip_writes.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/params/param_behaviour.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -1805,7 +1806,8 @@ void editLeg() {
 		deluge::model::SongStutter& stutter = currentSong->live.stutter;
 		UnpatchedParamSet* unpatched = g_clip->paramManager.getUnpatchedParamSet();
 		// A knob position of 20 snaps to 32nds: the rate of knob position 8.
-		const int32_t before = unpatched->knobPosToParamValue(20, nullptr);
+		const int32_t before = deluge::modulation::params::value_for_knob(
+		    unpatched->kind, deluge::modulation::params::UNPATCHED_STUTTER_RATE, 20);
 		seedStutterRate(*unpatched, 0);
 		const auto rate = static_cast<uint32_t>(
 		    deluge::model::stutterRate(&g_clip->paramManager, 8, currentSong->getInputTickMagnitude(),
@@ -1842,7 +1844,8 @@ void editLeg() {
 		}
 		UnpatchedParamSet* unpatched = paramManager.getUnpatchedParamSet();
 		// A knob position of 20 snaps to 32nds, knob position 8: the snap's offset from the param is -12.
-		seedStutterRate(*unpatched, unpatched->knobPosToParamValue(20, nullptr));
+		seedStutterRate(*unpatched, deluge::modulation::params::value_for_knob(
+		                                unpatched->kind, deluge::modulation::params::UNPATCHED_STUTTER_RATE, 20));
 		deluge::model::beginStutter(*lone->effectsOwner(), paramManager);
 		const bool began = stutter.isStuttering(lone->core()) && stutter.lastQuantizedKnobDiff == 8 - 20;
 		AudioEngine::retire(static_cast<Output*>(lone));

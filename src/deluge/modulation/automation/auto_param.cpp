@@ -16,6 +16,7 @@
  */
 
 #include "modulation/automation/auto_param.h"
+#include "modulation/params/param_behaviour.h"
 #include "project/automation_codec.h"
 
 #include "definitions_cxx.hpp"
@@ -321,8 +322,8 @@ void AutoParam::setCurrentValueInResponseToUserInput(int32_t value, const deluge
 			    .mpe = doMPEMode,
 			};
 			// We'll just not bother with the linear-run delete if reversed, for now... or ever...
-			event.deleteLinearRun =
-			    mayDeleteNodesInLinearRun && !event.reversed && lane.collection->mayParamInterpolate(lane.param_id);
+			event.deleteLinearRun = mayDeleteNodesInLinearRun && !event.reversed
+			                        && deluge::modulation::params::may_interpolate(lane.kind, lane.param_id);
 			// Wait, I can no longer see why this matters...
 			event.backtrackingCouldLoopBack = timing.backtracking_could_loop_back;
 			const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*stack);
@@ -609,7 +610,7 @@ void AutoParam::overrideFromNow(const deluge::bridge::LaneTarget& lane) {
 
 /// Whether the param interpolates in float (tempo): those that need more accuracy or have a small value range.
 bool AutoParam::useFloatInterpolation(ModelStackWithAutoParam const* modelStack) {
-	return modelStack->paramCollection->shouldInterpolateWithFloat(modelStack);
+	return deluge::modulation::params::interpolates_with_float(modelStack->kind, modelStack->paramId);
 }
 
 void AutoParam::setValuePossiblyForRegion(int32_t value, const deluge::bridge::LaneTarget& lane, int32_t pos,

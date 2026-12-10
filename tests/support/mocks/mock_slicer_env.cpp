@@ -397,15 +397,6 @@ void ParamCollection::setPlayPos(uint32_t pos, ModelStackWithParamCollection* mo
 void ParamCollection::notifyParamModifiedInSomeWay(const deluge::bridge::LaneTarget& lane,
                                                    const deluge::model::LaneChange& change) {
 }
-bool ParamCollection::mayParamInterpolate(int32_t paramId) {
-	return false;
-}
-int32_t ParamCollection::paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) {
-	return 0;
-}
-int32_t ParamCollection::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) {
-	return 0;
-}
 void ParamCollection::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack) {
 }
 

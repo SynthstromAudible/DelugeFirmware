@@ -136,9 +136,6 @@ public:
 	///        the set it was cloned from).
 	void stripAutomationKeeping(const ParamSet& playedFrom);
 	void flattenReverseAutomation(int32_t reverseDirectionWithLength) override;
-	/// Knob positions through the param's mapping kind in its plugin table; STANDARD for a param with none.
-	int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) override;
-	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;
 	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
 	                  bool maySetupPatching) final;
 	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
@@ -177,10 +174,6 @@ public:
 	// Deep copy: copy-constructs the inline params_ array (real AutoParam copies) and re-points params.
 	UnpatchedParamSet(UnpatchedParamSet const& other);
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength = 0) const override;
-	bool shouldInterpolateWithFloat(ModelStackWithParamId const* modelStack) override;
-	[[nodiscard]] bool interpolatesWithFloat(int32_t key) override;
-	bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) override;
-	bool shouldRecordUnautomatedParamChange(ModelStackWithParamId const* modelStack) override;
 	deluge::modulation::params::Kind getParamKind() override { return kind; }
 
 	deluge::modulation::params::Kind kind = deluge::modulation::params::Kind::None;
@@ -200,7 +193,6 @@ public:
 	///        this manager's patching changes. Seen for a set a player plays too: a player's report cannot see
 	///        automation appear.
 	void noteSilenceCrossing(const deluge::bridge::LaneTarget& lane, const deluge::model::LaneChange& change);
-	bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) override;
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Patched; }
 
 private:
@@ -213,9 +205,6 @@ public:
 	ExpressionParamSet(ExpressionParamSet const& other);
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength = 0) const override;
 	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::EXPRESSION; }
-	bool mayParamInterpolate(int32_t paramId) override { return false; }
-	int32_t knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) override;
-	int32_t paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) override;
 	bool writeToFile(Serializer& writer, bool mustWriteOpeningTagEndFirst = false);
 	void readFromFile(Deserializer& reader, ParamCollectionSummary* summary, int32_t readAutomationUpToPos);
 	void moveRegionHorizontally(ModelStackWithParamCollection* modelStack, int32_t pos, int32_t length, int32_t offset,

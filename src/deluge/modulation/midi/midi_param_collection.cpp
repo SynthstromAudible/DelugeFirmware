@@ -331,14 +331,6 @@ void MIDIParamCollection::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t o
 	}
 }
 
-bool MIDIParamCollection::mayParamInterpolate(int32_t paramId) {
-	return true;
-}
-
-int32_t MIDIParamCollection::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) {
-	return ParamCollection::knobPosToParamValue(knobPos, modelStack);
-}
-
 void MIDIParamCollection::writeToFile(Serializer& writer) {
 	// Serialize from the value DOM (deluge::project). toDocMidiParams reads each CC's live nodes via docForParam (the
 	// bound tree entry when bound).

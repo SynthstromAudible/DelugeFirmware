@@ -2,6 +2,7 @@
 // the engine's own param collections give, for every param of the Deluge's and the global effectable's tables, a
 // patch cable, the three expression dimensions and a MIDI CC.
 
+#include "modulation/params/param_behaviour.h"
 #include "ui/controls/knob_math.h"
 
 #include "host/chains/params.h"
@@ -55,16 +56,18 @@ std::string disagreement(::Song& song, const ParamAddress& address, const ParamI
 	ParamCollection* collection = stack->paramCollection;
 	const std::string at = "id " + std::to_string(address.id.value) + ": ";
 	for (const int32_t value : kValues) {
-		if (collection->paramValueToKnobPos(value, stack) != controls::knob_pos_of(address, info, value)) {
+		if (deluge::modulation::params::knob_pos_for(stack->kind, stack->paramId, value)
+		    != controls::knob_pos_of(address, info, value)) {
 			return at + "knob position of " + std::to_string(value);
 		}
 	}
 	for (int32_t knob = -64; knob <= 64; knob++) {
-		if (collection->knobPosToParamValue(knob, stack) != controls::value_of_knob(address, info, knob)) {
+		if (deluge::modulation::params::value_for_knob(stack->kind, stack->paramId, knob)
+		    != controls::value_of_knob(address, info, knob)) {
 			return at + "value of knob " + std::to_string(knob);
 		}
 	}
-	const bool middle = collection->shouldParamIndicateMiddleValue(stack);
+	const bool middle = deluge::modulation::params::indicates_middle(stack->kind, stack->paramId);
 	const bool stutter = address.space == ParamSpace::ENGINE && info != nullptr && info->file_name == "stutterRate";
 	if (!stutter && middle != controls::indicates_middle(address, info, false, false)) {
 		return at + "indicates middle";

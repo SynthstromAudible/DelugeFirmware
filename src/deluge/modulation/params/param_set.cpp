@@ -59,22 +59,6 @@
 
 namespace params = deluge::modulation::params;
 
-namespace {
-deluge::plugin::MappingKind knobMapping(ParamSet& set, ModelStackWithAutoParam const* modelStack) {
-	const deluge::plugin::ParamInfo* info =
-	    modelStack != nullptr ? params::paramInfoFor(set.getParamKind(), modelStack->paramId) : nullptr;
-	return info != nullptr ? info->mapping : deluge::plugin::MappingKind::Standard;
-}
-} // namespace
-
-int32_t ParamSet::paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) {
-	return deluge::plugin::to_knob(knobMapping(*this, modelStack), paramValue);
-}
-
-int32_t ParamSet::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) {
-	return deluge::plugin::from_knob(knobMapping(*this, modelStack), knobPos);
-}
-
 void setParamsToDefaults(ParamSet& set, params::Kind kind, std::initializer_list<int32_t> paramIds) {
 	for (int32_t p : paramIds) {
 		set.params[p].setBase(*set.docForParam(p), params::paramInfoFor(kind, p)->default_value);
@@ -512,36 +496,12 @@ Error ExpressionParamSet::clone(ParamCollection*& result, bool copyAutomation,
 	return Error::NONE;
 }
 
-bool UnpatchedParamSet::shouldInterpolateWithFloat(ModelStackWithParamId const* modelStack) {
-	return interpolatesWithFloat(modelStack->paramId);
-}
-
-bool UnpatchedParamSet::interpolatesWithFloat(int32_t key) {
-	return params::hasParamFlag(getParamKind(), key, deluge::plugin::ParamFlag::FloatInterpolation);
-}
-
-bool UnpatchedParamSet::shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) {
-	if (modelStack->paramId == params::UNPATCHED_STUTTER_RATE) {
-		return deluge::model::stutterRateIndicatesMiddle(
-		    deluge::model::effects_owner_of(modelStack->owner)->effects().stutter, isUIModeActive(UI_MODE_STUTTERING));
-	}
-	return params::hasParamFlag(getParamKind(), modelStack->paramId, deluge::plugin::ParamFlag::MiddleDetent);
-}
-
-bool UnpatchedParamSet::shouldRecordUnautomatedParamChange(ModelStackWithParamId const* modelStack) {
-	return !params::hasParamFlag(getParamKind(), modelStack->paramId, deluge::plugin::ParamFlag::NoUndo);
-}
-
 // PatchedParamSet --------------------------------------------------------------------------------------------
 
 PatchedParamSet::PatchedParamSet(ParamCollectionSummary* summary) : ParamSet(sizeof(PatchedParamSet), summary) {
 	params = params_.data();
 	numParams_ = static_cast<int32_t>(params_.size());
 	topUintToRepParams = (numParams_ - 1) >> 5;
-}
-
-bool PatchedParamSet::shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) {
-	return params::hasParamFlag(params::Kind::Patched, modelStack->paramId, deluge::plugin::ParamFlag::MiddleDetent);
 }
 
 // ExpressionParamSet --------------------------------------------------------------------------------------------
@@ -558,26 +518,6 @@ ExpressionParamSet::ExpressionParamSet(ParamCollectionSummary* summary, bool for
 
 /// mono expression only - used just for knobs in midi clips currently. If mpe expression ever gets modified to call
 /// this, the expression set needs to be made MPE aware to treat Y_SLIDE_TIMBRE as bipolar
-int32_t ExpressionParamSet::knobPosToParamValue(int32_t knobPos, ModelStackWithAutoParam* modelStack) {
-	// mono pitch bend is still bipolar and gets handled by parent from here
-	if (modelStack->paramId == X_PITCH_BEND) {
-		return ParamSet::knobPosToParamValue(knobPos, modelStack);
-	}
-
-	return deluge::plugin::from_knob(deluge::plugin::MappingKind::Unipolar, knobPos);
-}
-
-/// mono expression only - used just for knobs in midi clips currently. If mpe expression ever gets modified to call
-/// this, the expression set needs to be made MPE aware to treat Y_SLIDE_TIMBRE as bipolar
-int32_t ExpressionParamSet::paramValueToKnobPos(int32_t paramValue, ModelStackWithAutoParam* modelStack) {
-	// mono pitch bend is still bipolar and gets handled by parent from here
-	if (modelStack->paramId == X_PITCH_BEND) {
-		return ParamSet::paramValueToKnobPos(paramValue, modelStack);
-	}
-
-	return deluge::plugin::to_knob(deluge::plugin::MappingKind::Unipolar, paramValue);
-}
-
 bool ExpressionParamSet::writeToFile(Serializer& writer, bool mustWriteOpeningTagEndFirst) {
 	// Serialize from the value DOM (deluge::project).
 	deluge::project::DocParamSet doc = deluge::bridge::toDocParamSetFromStore(*this);

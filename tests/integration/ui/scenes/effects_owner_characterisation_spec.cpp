@@ -14,6 +14,7 @@
 #include "model/edits/change_effect.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_effect_setting.h"
+#include "model/fx/song_stutter.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
@@ -21,6 +22,7 @@
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "processing/audio_output.h"
@@ -64,8 +66,8 @@ void setSongStutterQuantized(Song& song, bool quantized) {
 
 /// @brief Whether the stutter-rate knob of the owner @p stack holds shows its middle position.
 bool middleShown(ModelStackWithThreeMainThings* stack) {
-	ModelStackWithAutoParam* rate = stack->getUnpatchedAutoParamFromId(params::UNPATCHED_STUTTER_RATE);
-	return rate->paramCollection->shouldParamIndicateMiddleValue(rate);
+	return deluge::model::stutterRateIndicatesMiddle(deluge::model::effects_owner_of(stack->owner)->effects().stutter,
+	                                                 isUIModeActive(UI_MODE_STUTTERING));
 }
 
 /// @brief A synth built as a preset preview builds one: its own params, never in the song.
@@ -242,7 +244,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			deluge::edits::changeEffect(*f.song, &kit, "stutter/useSongStutter", Value::makeNumber(0));
 			deluge::edits::changeEffect(*f.song, &kit, "stutter/quantized", Value::makeNumber(1));
 			UnpatchedParamSet* unpatched = f.clip->paramManager.getUnpatchedParamSet();
-			const int32_t began_at = unpatched->knobPosToParamValue(20, nullptr);
+			const int32_t began_at = deluge::modulation::params::value_for_knob(unpatched->kind, deluge::modulation::params::UNPATCHED_STUTTER_RATE, 20);
 			setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, began_at);
 			UiMode pressed{UI_MODE_CLIP_PRESSED_IN_SONG_VIEW};
 			expect(deluge::bridge::stutterAt(*f.song, instrumentAddress(f), true)).to_be_true();

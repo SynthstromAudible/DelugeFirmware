@@ -73,6 +73,8 @@
 #include "model/edits/shift_note_row.h"
 #include "model/edits/square.h"
 #include "model/fx/chain_params.h"
+#include "model/fx/effects_owner.h"
+#include "model/fx/song_stutter.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/live_note.h"
@@ -8036,6 +8038,53 @@ void previewLevelsFromBasesTarget(Song* /*song*/) {
 	check(playedPostFx == 0x1A000000, "preview-levels-from-bases: the preview's player plays the level it was given");
 }
 
+// stutterRateDetentByState: the stutter-rate knob's middle detent, asked of the owner's stutter
+// (model::stutterRateIndicatesMiddle, which the knob view asks wherever params::detent_follows_stutter), is what
+// UnpatchedParamSet::shouldParamIndicateMiddleValue gave (compared with it before it was deleted): marked for a free
+// stutter, and for a quantized one only while stuttering, with the owner's stutter its own or the song's (P5-4a2c3b1,
+// Review Focus 4).
+void stutterRateDetentByStateTarget(Song* song) {
+	std::fprintf(io.out, "# target stutter-rate-detent-by-state\n");
+	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+		if (output->type != OutputType::SYNTH || output->getActiveClip() == nullptr) {
+			continue;
+		}
+		const deluge::model::EffectsOwner effects = *deluge::model::effects_owner_of(deluge::model::owner_of(*output));
+		Song* const currentBefore = currentSong;
+		currentSong = song;
+		const deluge::effects::EffectStates before = effects.effects();
+		const bool song_quantized = song->live.master_channel.binding().effects().stutter.quantized;
+		int32_t states = 0;
+		for (const bool follows_song : {false, true}) {
+			for (const bool quantized : {true, false}) {
+				for (const bool stuttering : {false, true}) {
+					deluge::effects::EffectStates next = before;
+					next.stutter.use_song_stutter = follows_song;
+					next.stutter.quantized = quantized;
+					deluge::model::storeEffects(effects, next);
+					if (stuttering) {
+						enterUIMode(UI_MODE_STUTTERING);
+					}
+					const bool marked = deluge::model::stutterRateIndicatesMiddle(effects.effects().stutter,
+					                                                              isUIModeActive(UI_MODE_STUTTERING));
+					if (stuttering) {
+						exitUIMode(UI_MODE_STUTTERING);
+					}
+					const bool quantized_now = follows_song ? song_quantized : quantized;
+					check(marked == (!quantized_now || stuttering),
+					      "stutter-rate-detent-by-state: a free stutter's rate is marked, a quantized one's only while "
+					      "stuttering");
+					++states;
+				}
+			}
+		}
+		deluge::model::storeEffects(effects, before);
+		currentSong = currentBefore;
+		std::fprintf(io.out, "LEG-RAN stutter-rate-detent-by-state (%d states)\n", states);
+		return;
+	}
+}
+
 // A quantized stutter ended on a playing sound: its rate returns, as the lane's base, to where it was before the
 // stutter, and the player plays it (P5-4a2c2a, Review Focus 5).
 void stutterEndPostsBaseTarget(Song* song) {
@@ -10178,6 +10227,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	ccBindTakesModelBaseTarget(song);
 	previewLevelsFromBasesTarget(song);
 	stutterEndPostsBaseTarget(song);
+	stutterRateDetentByStateTarget(song);
 	deleteEmptiesLaneTarget(song);
 	playerReactionTarget(song);
 	playerShownTarget(song);

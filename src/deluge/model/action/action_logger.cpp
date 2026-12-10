@@ -47,6 +47,7 @@
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
+#include "modulation/params/param_behaviour.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
@@ -334,7 +335,7 @@ ActionType ActionLogger::getParameterChangeActionType() const {
 void ActionLogger::recordUnautomatedParamChange(ModelStackWithAutoParam const* modelStack, ActionType actionType) {
 
 	// If this is a param where you should not record automated param changes (e.g. tempo) then exit
-	if (!modelStack->paramCollection->shouldRecordUnautomatedParamChange(modelStack)) {
+	if (!deluge::modulation::params::records_unautomated_change(modelStack->kind, modelStack->paramId)) {
 		return;
 	}
 
