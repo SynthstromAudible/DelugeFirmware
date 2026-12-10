@@ -478,10 +478,22 @@ PY
     if [ -n "${DBT_DID_UNPACKING}" ]; then
       dbtenv_setup_python
       # DBT_NO_PYTHON_UPGRADE (CI) skips the wheels pre-commit comes in, and CI has no hooks to install.
-      if command -v pre-commit >/dev/null 2>&1; then
+      # Linked worktrees share the main checkout's hooks directory; installing from one would point the
+      # shared hook at that worktree's toolchain, which disappears with the worktree.
+      if command -v pre-commit >/dev/null 2>&1 && dbtenv_is_main_checkout; then
         pre-commit install --install-hooks
       fi
     fi
+}
+
+# True in the repository's main checkout, false in a linked worktree (its git dir differs from the
+# common dir). Outside git, true.
+dbtenv_is_main_checkout()
+{
+    local git_dir common_dir;
+    git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null)" || return 0;
+    common_dir="$(cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P)" || return 0;
+    [ "$(cd "$git_dir" && pwd -P)" = "$common_dir" ];
 }
 
 # Allow tests to source this file for its functions without running the full
