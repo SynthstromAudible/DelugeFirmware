@@ -18,7 +18,6 @@
 #include "gui/l10n/strings.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
-#include "instruments/classic/cables.h"
 #include "memory/memory_allocator_interface.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -27,7 +26,6 @@
 #include "model/edits/clip_address_for.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
-#include "model/edits/edit_cable.h"
 #include "model/edits/paste_param_automation.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
@@ -47,7 +45,6 @@
 #include "project/interpolation.h"
 #include "project/param_automation.h"
 #include "serialization/value.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 
 #include <cmath>
@@ -62,11 +59,9 @@ namespace deluge::gui::shell_host::automation {
 namespace {
 
 namespace bind = deluge::ui::scenes::bind;
-namespace classic = deluge::instruments::classic;
 using project::Interpolation;
 using project::OwnerId;
 using project::ParamAddress;
-using project::ParamSpace;
 
 /// The lane an edit of @p address writes, by its address exactly; a cable its sound does not hold yet is made first,
 /// through the mod matrix, recorded into the open step. None where the song holds no such param.
@@ -74,25 +69,7 @@ std::optional<bridge::LaneTarget> lane_for_edit(const ParamAddress& address) {
 	if (currentSong == nullptr) {
 		return std::nullopt;
 	}
-	if (std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*currentSong, address);
-	    lane && lane->auto_param != nullptr) {
-		return lane;
-	}
-	const std::optional<classic::CableRoute> route =
-	    address.space == ParamSpace::ENGINE ? classic::cable_route(address.id) : std::nullopt;
-	if (!route) {
-		return std::nullopt;
-	}
-	alignas(::ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	::ModelStackWithThreeMainThings* const sound =
-	    bridge::soundStackExact(*currentSong, ParamAddress{.owner = address.owner, .clip_id = address.clip_id}, memory);
-	if (sound == nullptr
-	    || edits::cableDepthForEdit(sound, route->source,
-	                                synth::CableTarget{classic::cable_word_of(route->destination)})
-	           == nullptr) {
-		return std::nullopt;
-	}
-	std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*currentSong, address);
+	std::optional<bridge::LaneTarget> lane = bridge::lane_exact_making_cable(*currentSong, address);
 	return lane && lane->auto_param != nullptr ? lane : std::nullopt;
 }
 

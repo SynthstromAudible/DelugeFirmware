@@ -20,11 +20,13 @@
 #include "model/instrument/instrument.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
 #include "project/interpolation.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
@@ -522,6 +524,19 @@ std::pair<std::optional<int32_t>, std::optional<int32_t>> copied_and_pasted(K so
 	return {node_value(digest, source), node_value(digest, pasted)};
 }
 
+/// @brief Whether the sound holds @p cable: its lane found with nothing made, and a depth to write.
+bool cable_held(const project::ParamAddress& cable) {
+	const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact_found(*currentSong, cable);
+	return lane && lane->auto_param != nullptr;
+}
+
+/// @brief Square 4 of @p cable written at row 5's depth through the port, as the cable case's pad writes it.
+void edits_write_cable(const project::ParamAddress& cable) {
+	deluge::gui::shell_host::automation_edits().write_region(
+	    cable, ClipColumns{}.square(4), scale::press_knob(bind::LaneShape::CableDepth, {.y = 5}, false),
+	    project::Interpolation::step());
+}
+
 } // namespace
 
 // clang-format off
@@ -580,6 +595,27 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 		run.settle();
 		expect(undo_depth()).to_equal(before + 1);
 		expect(am::lane_digest(am::legacy_type())).to_contain(std::string{" n=3: 69/"});
+	});
+
+	it("makes a cable its sound does not hold yet with a write to its depth, and writes it", _ {
+		LegacyRun run{K::SYNTH};
+		run.feed(editor());
+		run.settle();
+		// The cable's lane by its shortcut, never selected: selecting it in the editor makes the cable.
+		const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+		const std::optional<project::ParamTarget> target =
+		    deluge::modulation::params::kSoundParamShortcuts[kCableX][kCableY];
+		expect(target.has_value()).to_be_true();
+		const project::ParamAddress cable = project::ParamAddress::of(owner.owner, *target, owner.clip_id);
+		expect(cable_held(cable)).to_be_false();
+		edits_write_cable(cable);
+		run.settle();
+		expect(cable_held(cable)).to_be_true();
+		const project::DocAutoParam* const doc = deluge::bridge::doc_at(*currentSong, cable);
+		expect(doc).not_().to_be_null();
+		if (doc != nullptr) {
+			expect(doc->nodes.empty()).to_be_false();
+		}
 	});
 
 	it("pastes a CV clip's expression lane at the value it was copied at", _ {
