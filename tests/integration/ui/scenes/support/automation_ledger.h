@@ -1417,35 +1417,76 @@ enum class FrozenFrom : uint8_t {
 	RootView, ///< the scene through its root view, for a case only the root view runs
 };
 
-/// @brief Where a case's frozen frames come from, and for the scene's, what makes them the reference.
+/// @brief Where a case's frozen frames come from, and what makes them the reference.
 struct FrozenReference {
 	FrozenFrom from = FrozenFrom::Legacy;
 	/// For the scene's: the snapshot recorded on `main` that decides the case, or the ledger row the scene's frames
-	/// stand for where `next`'s legacy draws what `main` does not.
+	/// stand for where `next`'s legacy draws what `main` does not; for legacy's, the fix row a fixes' case pins.
 	std::string evidence;
+	/// Whether the scene's frames carry legacy's sidebar columns: the instrument clip's mute and audition columns,
+	/// whose reference is legacy's until the instrument clip lane's sidebar lands.
+	bool sidebar_from_legacy = false;
 };
 
 /// @brief The upstream `main` the emulator snapshots that decide a case were recorded on.
 inline constexpr std::string_view kMainImage = "main b6d9dafcd";
 
+/// @brief Whether @p lc's comparison leaves out the instrument clip's sidebar columns (`kClipSidebarRow`).
+inline bool masks_clip_sidebar(const LedgerCase& lc) {
+	return mask_of(lc).pads_d_row == kClipSidebarRow;
+}
+
 /// @brief Where @p lc's frozen frames come from: the scene's where `main` decides the case, or where the scene draws a
-///        CV clip's walked param editor as `main` does and legacy draws it blank; legacy's otherwise.
+///        CV clip's walked param editor as `main` does and legacy draws it blank, with legacy's sidebar columns where
+///        the case masks them; legacy's otherwise.
 inline FrozenReference frozen_reference(const LedgerCase& lc) {
 	const FrozenFrom scene = lc.task == kRootViewTask ? FrozenFrom::RootView : FrozenFrom::Scene;
+	FrozenReference ref;
 	if (lc.main_decides()) {
-		return {.from = scene, .evidence = std::format("emulator {} on {}", lc.emulator, kMainImage)};
+		ref = {.from = scene,
+		       .evidence = std::format("emulator {} on {}, to confirm at the flip", lc.emulator, kMainImage)};
 	}
-	if (mask_of(lc).oled_d_row == kCvEditorScreenRow) {
-		return {.from = scene,
-		        .evidence = std::format("ledger row {}, open: the CV param editor's screen after the select walk, "
-		                                "drawn as on {} (a01-automation-cv), blank on next's legacy",
-		                                kCvEditorScreenRow, kMainImage)};
+	else if (mask_of(lc).oled_d_row == kCvEditorScreenRow) {
+		ref = {.from = scene,
+		       .evidence = std::format("ledger row {}, open: the CV param editor's screen after the select walk, blank "
+		                               "on next's legacy; emulator a01-automation-cv on {}, to confirm at the flip",
+		                               kCvEditorScreenRow, kMainImage)};
 	}
-	return {};
+	else {
+		if (lc.ledger_row >= kFirstFixRow && lc.ledger_row <= kLastFixRow) {
+			ref.evidence = std::format("ledger row {}, fixed; legacy's frames carry it", lc.ledger_row);
+		}
+		return ref;
+	}
+	if (masks_clip_sidebar(lc)) {
+		ref.sidebar_from_legacy = true;
+		ref.evidence += std::format("; sidebar from legacy (row {})", kClipSidebarRow);
+	}
+	return ref;
+}
+
+/// @brief @p scene's frames with legacy's sidebar columns from @p legacy, in each frame @p lc's sidebar mask applies
+///        to (the frame's model holding the mask's `pads_when`, when it has one).
+inline std::vector<diff::Frame> with_legacy_sidebar(const LedgerCase& lc, std::vector<diff::Frame> scene,
+                                                    const std::vector<diff::Frame>& legacy) {
+	const diff::Mask mask = mask_of(lc);
+	for (size_t i = 0; i < std::min(scene.size(), legacy.size()); ++i) {
+		if (!mask.pads_when.empty() && scene[i].model.find(mask.pads_when) == std::string::npos) {
+			continue;
+		}
+		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+			for (const uint8_t x : {kMute, kAudition}) {
+				if (mask.pads.test(y * diff::Mask::kColumns + x)) {
+					scene[i].pads[y][x] = legacy[i].pads[y][x];
+				}
+			}
+		}
+	}
+	return scene;
 }
 
 /// @brief What a case leaves out of its comparison with its frozen frames: `mask_of`'s, less the CV screen where the
-///        frozen frames are the scene's own.
+///        frozen frames are the scene's own. The sidebar's mask stays: the scene draws no instrument clip sidebar yet.
 inline diff::Mask frozen_mask(const LedgerCase& lc) {
 	diff::Mask mask = mask_of(lc);
 	if (frozen_reference(lc).from != FrozenFrom::Legacy && mask.oled_d_row == kCvEditorScreenRow) {
@@ -1455,8 +1496,24 @@ inline diff::Mask frozen_mask(const LedgerCase& lc) {
 	return mask;
 }
 
+/// @brief What legacy's live frames leave out against a case's frozen frames: nothing where they are legacy's, and
+///        where they are the scene's, `mask_of`'s less the sidebar columns they took from legacy.
+inline diff::Mask legacy_check_mask(const LedgerCase& lc) {
+	const FrozenReference ref = frozen_reference(lc);
+	if (ref.from == FrozenFrom::Legacy) {
+		return {};
+	}
+	diff::Mask mask = mask_of(lc);
+	if (ref.sidebar_from_legacy) {
+		mask.pads.reset();
+		mask.pads_d_row = 0;
+		mask.pads_when = {};
+	}
+	return mask;
+}
+
 /// @brief `kReferenceFile`'s text for @p cases: a line a run, `<file><TAB><side><TAB><evidence>`, the side `legacy`,
-///        `scene` or `root_view`, the evidence `-` for legacy's.
+///        `scene` or `root_view`, the evidence `-` where there is none.
 inline std::string reference_text(std::span<const LedgerCase> cases) {
 	std::string out;
 	for (const bool playing : {false, true}) {
@@ -1582,6 +1639,26 @@ inline void select_gate_drum() {
 	select_drum_of_type<GateDrum>();
 }
 
+/// @brief How many runs a scene leg must make of @p cases (each case stopped and playing), and how many of them are
+///        against the scene's own frozen frames (the cases `main` decides and the open rows'), counted from the ledger
+///        apart from the leg's loop.
+struct ExpectedRuns {
+	size_t runs = 0;
+	size_t scenes = 0;
+};
+template <typename Ran>
+ExpectedRuns expected_runs(std::span<const LedgerCase> cases, Ran ran) {
+	ExpectedRuns out;
+	for (const LedgerCase& lc : cases) {
+		if (!ran(lc)) {
+			continue;
+		}
+		out.runs += 2;
+		out.scenes += lc.main_decides() || mask_of(lc).oled_d_row == kCvEditorScreenRow ? 2 : 0;
+	}
+	return out;
+}
+
 // ---- The legs: each case played into legacy against its frozen frames, and the scene against them on each host ----
 // Each takes the example's `self`, which CppSpec's `expect` names.
 
@@ -1614,16 +1691,23 @@ void plays_into_legacy(Self& self, std::span<const LedgerCase> cases) {
 			const std::string& first = frames.front().model;
 			expect(first).to_contain(std::format(" mode={} ctx={} ", lc.start_mode, expected_context(lc.song)), c.name);
 			expect(first).to_contain(std::string{" root=t "}, c.name);
-			if (lc.main_decides()) {
-				continue;
-			}
 			const std::optional<std::vector<diff::Frame>> want = frozen(c.name);
 			if (!want) {
 				continue; // reported by the example that holds every case's file
 			}
+			if (frozen_reference(lc).sidebar_from_legacy) {
+				// The sidebar columns the scene's frames took from legacy are legacy's live ones, frame by frame.
+				const std::vector<diff::Frame> lent = with_legacy_sidebar(lc, *want, frames);
+				for (size_t i = 0; i < std::min(lent.size(), want->size()); ++i) {
+					expect(diff::describe_pads(lent[i], {}))
+					    .to_equal(diff::describe_pads((*want)[i], {}), std::format("{} frame {}'s sidebar", c.name, i));
+				}
+			}
+			if (lc.main_decides()) {
+				continue;
+			}
 			const FrozenFrom from = frozen_reference(lc).from;
-			const diff::Case compared{
-			    .name = c.name, .steps = c.steps, .mask = from == FrozenFrom::Legacy ? diff::Mask{} : mask_of(lc)};
+			const diff::Case compared{.name = c.name, .steps = c.steps, .mask = legacy_check_mask(lc)};
 			diff::FrozenSide oracle{*want};
 			diff::FrozenSide live{frames};
 			// The root view's frames hold no cancels (the shared shell records none): compared as its leg compares
@@ -1648,10 +1732,12 @@ size_t agrees_on_scene_shell(Self& self, std::span<const LedgerCase> cases) {
 	am::Rig rig{K::SYNTH};
 	deluge::ui::scenes::spec::PopupCapture popups;
 	am::SceneSide scene{rig, popups};
+	const auto runs_here = [](const LedgerCase& lc) { return ported(lc) && lc.task != kRootViewTask; };
 	size_t ran = 0;
+	size_t scenes = 0;
 	for (const bool playing : {false, true}) {
 		for (const LedgerCase& lc : cases) {
-			if (!ported(lc) || lc.task == kRootViewTask) {
+			if (!runs_here(lc)) {
 				continue;
 			}
 			const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = frozen_mask(lc)};
@@ -1667,10 +1753,14 @@ size_t agrees_on_scene_shell(Self& self, std::span<const LedgerCase> cases) {
 			diff::FrozenSide oracle{*want};
 			expect(diff::report(c, diff::run(c, oracle, scene))).to_equal(std::string{});
 			++ran;
+			scenes += frozen_reference(lc).from != FrozenFrom::Legacy ? 1 : 0;
 		}
 	}
 	rig.playing = false;
 	rig.prepare = nullptr;
+	const ExpectedRuns expected = expected_runs(cases, runs_here);
+	expect(ran).to_equal(expected.runs, "every run the leg owes");
+	expect(scenes).to_equal(expected.scenes, "every run against the scene's own frozen frames");
 	return ran;
 }
 
@@ -1690,6 +1780,7 @@ RootViewRuns agrees_through_root_view(Self& self, std::span<const LedgerCase> ca
 	deluge::ui::scenes::spec::PopupCapture popups;
 	shim.share_popups(popups);
 	RootViewRuns runs;
+	size_t scenes = 0;
 	for (const bool playing : {false, true}) {
 		for (const LedgerCase& lc : cases) {
 			if (!ported(lc)) {
@@ -1711,10 +1802,14 @@ RootViewRuns agrees_through_root_view(Self& self, std::span<const LedgerCase> ca
 			expect(diff::report(c, diff::run(c, oracle_raised, shim_raised))).to_equal(std::string{});
 			++runs.ran;
 			runs.root_view_cases += lc.task == kRootViewTask ? 1 : 0;
+			scenes += frozen_reference(lc).from != FrozenFrom::Legacy ? 1 : 0;
 		}
 	}
 	rig.playing = false;
 	rig.prepare = nullptr;
+	const ExpectedRuns expected = expected_runs(cases, [](const LedgerCase& lc) { return ported(lc); });
+	expect(runs.ran).to_equal(expected.runs, "every run the leg owes");
+	expect(scenes).to_equal(expected.scenes, "every run against the scene's own frozen frames");
 	return runs;
 }
 
