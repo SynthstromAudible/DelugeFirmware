@@ -963,13 +963,8 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument(
             "--writer",
             type=Path,
-            default=Path(
-                os.environ.get("DELUGE_SLOT_WRITER")
-                or os.path.expanduser(
-                    "~/GitHub/deluge-sdk/target/armv7a-none-eabihf/release/slot-writer"
-                )
-            ),
-            help="the slot writer ELF (default $DELUGE_SLOT_WRITER)",
+            default=Path(os.environ.get("DELUGE_SLOT_WRITER", "slot-writer")),
+            help="the slot writer ELF, the SDK's target/armv7a-none-eabihf/release/slot-writer (default $DELUGE_SLOT_WRITER)",
         )
         p.add_argument(
             "--estate",
