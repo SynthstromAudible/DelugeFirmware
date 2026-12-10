@@ -56,6 +56,7 @@ sys.path.append(str(HERE.parent))
 
 import elf
 import report
+import rig
 import rig_lock
 import symbols
 import trace_profile
@@ -190,6 +191,14 @@ def run_remote(
     def ssh(command: str, **kw) -> subprocess.CompletedProcess:
         return subprocess.run(["ssh", host, command], check=False, **kw)
 
+    # The rig's JLinkRemoteServer holds the probe: while it runs, the DLL the capture opens on the Pi reads no RTT, so
+    # the run never sees the app's first line. The rig's lock is held, so no other run is using the server.
+    if not rig.stop(host):
+        print(
+            f"deluge_trace: cannot stop the JLinkRemoteServer on {host}, which keeps RTT from the capture",
+            file=sys.stderr,
+        )
+        return 3, 3
     with tempfile.TemporaryDirectory() as tmp:
         stripped = Path(tmp) / "deluge.elf"
         strip_debug(Path(args.elf), stripped)

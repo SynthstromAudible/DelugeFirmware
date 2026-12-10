@@ -332,6 +332,45 @@ class RemoteCopyTests(unittest.TestCase):
         self.assertIn("usage", done.stdout)
 
 
+class RemoteServerTests(unittest.TestCase):
+    """The rig's JLinkRemoteServer keeps the probe's RTT from the DLL the capture opens on the Pi."""
+
+    def run_remote(self, stopped):
+        calls = []
+
+        def fake_run(cmd, **kw):
+            calls.append(" ".join(map(str, cmd)))
+            return subprocess.CompletedProcess(cmd, 0, b"", b"")
+
+        def fake_stop(host):
+            calls.append(f"stop {host}")
+            return stopped
+
+        args = SimpleNamespace(
+            host="pi@probe", elf=__file__, script=__file__, timeout=1.0, until=[], exec=[], speed=None,
+            keep_remote=False, function=[], text=False,
+        )  # fmt: skip
+        with (
+            mock.patch.object(deluge_trace.subprocess, "run", fake_run),
+            mock.patch.object(deluge_trace.rig, "stop", fake_stop),
+            mock.patch.object(deluge_trace, "strip_debug", lambda a, b: Path(b).write_bytes(b"")),
+            contextlib.redirect_stderr(io.StringIO()) as err,
+        ):  # fmt: skip
+            codes = deluge_trace.run_remote(args, [], Path(tempfile.mkdtemp()))
+        return codes, calls, err.getvalue()
+
+    def test_the_server_is_stopped_before_the_capture(self):
+        _, calls, _ = self.run_remote(stopped=True)
+        capture_at = next(i for i, c in enumerate(calls) if "capture.py" in c)
+        self.assertIn("stop pi@probe", calls[:capture_at])
+
+    def test_a_server_that_will_not_stop_is_a_probe_error_with_no_capture(self):
+        codes, calls, err = self.run_remote(stopped=False)
+        self.assertEqual(codes, (3, 3))
+        self.assertFalse(any("capture.py" in c for c in calls))
+        self.assertIn("JLinkRemoteServer", err)
+
+
 class ReleaseTraceMuxTests(unittest.TestCase):
     def release(self, link):
         err = io.StringIO()

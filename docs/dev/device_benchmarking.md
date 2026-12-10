@@ -217,6 +217,8 @@ tools/deluge_trace/deluge_trace.py run --elf IMAGE.elf --text --profile \
 tools/deluge_trace/deluge_trace.py profile RUN_DIR --elf IMAGE.elf --focus REGEX
 ```
 
+It stops the rig's JLinkRemoteServer first: the capture opens the probe on the Pi, and while the server runs
+that session reads no RTT. Run `tools/rig.py restart` before the next tool that goes through the server.
 It traces until the RTT line matches and keeps the newest part of the trace, then reports self and
 inclusive cycles per function and, under `--focus`, the time by direct callee. Self times are exact
 for what the trace saw. Call stacks are rebuilt from the trace's calls and returns, so they need a
