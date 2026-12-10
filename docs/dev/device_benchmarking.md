@@ -29,21 +29,35 @@ parks the panel and stops the server afterwards unless `--no-park`.
 
 Nobody presses the rig's buttons, so a loader or an app goes in over the probe:
 
-    tools/rig_flash.py backup DIR
+    tools/rig_flash.py backup DIR [--force] [--against FULL-FLASH.bin]
     tools/rig_flash.py write FILE.uf2 [--no-reset] [--confirm-loader]
+    tools/rig_flash.py reset
     tools/rig_flash.py restore DIR [--no-reset] [--confirm-loader]
 
 `write` loads the SDK's slot writer (deluge-sdk `hw-tests/slot-writer`; `--writer` or `$DELUGE_SLOT_WRITER`) straight
 into RAM, uploads the file to SDRAM and has the writer run the app-loader's own `USB UPDATE` checks and flash stores
 over it. The file's family decides where it goes: an app into the app slot, a loader into the boot slot the writer
 does not keep. Each write is read back. The writer then resets the board through the watchdog (`--no-reset` leaves it
-idle). The tool reports what booted: the core's PC and mode, the probe mailbox, and both boot slots' sequence and
-confirm words. The exit code is 0 for a write, 1 when the writer refused, 2 when the tool refused, 3 for a probe or
-link failure.
+idle). The tool reports what booted: the core's PC and mode, the probe mailbox, stage-0's boot-info word, and both
+boot slots' sequence and confirm words. The loader clears the boot-info word as it starts, so it mostly reads 0; the
+confirm words then say what booted. The exit codes:
+
+| Code | Meaning |
+|---|---|
+| 0 | written, backed up or reset |
+| 1 | the writer refused |
+| 2 | the tool refused: no backup, a backup that no longer matches, a bad file, the trace pins |
+| 3 | the probe or the link failed |
+| 4 | usage |
+| 75 | another run holds the rig (`tools/rig_lock.py`; `--wait` waits) |
 
 - **Backup first.** `backup DIR` reads stage-0's block, both boot slots and the app slot through the flash window,
-  with their sizes and SHA-256s in `DIR/manifest.json`. `write` refuses without a backup in
-  `.superpowers/estate/dapp-v2-rig/flash-backup/` of the main checkout (`--estate`), and takes one first.
+  each twice, and keeps them only when both reads agree. Their sizes and SHA-256s go in `DIR/manifest.json`. A DIR
+  that already holds a backup is refused without `--force`. With `--against`, each region must also match its slice
+  of a full-flash image. `write` keeps its backup in `.superpowers/estate/dapp-v2-rig/flash-backup/` of the main
+  checkout (`--estate`). When that dir is missing or empty, `write` takes the backup itself before it writes. When
+  the backup there no longer matches its manifest, `write` refuses and leaves it as it is: the flash may have changed
+  since it was taken.
 - **Stage-0 is never written.** Every erase and program the writer makes goes through `deluge_loader::store`'s guard,
   the same one the app-loader's stores use. The guard refuses any range that starts below boot slot A (flash offset
   `0x010000`; stage-0's block is `0x000000..0x010000`), and any range not wholly inside one boot slot or the app slot.
@@ -57,9 +71,12 @@ link failure.
   and a loader's sequence follow. A J-Link reads it afterwards with `mem32 0x6000F220 6`. The layout and the codes are
   in `tools/rig_flash.py`'s docstring and the writer's module docs.
 - **A new loader and the watchdog.** Stage-0 reads a watchdog reset as a killed boot. So it rolls back from the
-  pending loader just written, at the reset that follows the write; the new loader takes its try at the next power-on
-  reset. `--confirm-loader` has the writer confirm it as the loader confirms itself, so stage-0 boots it now, with no
-  rollback from it.
+  pending loader just written, at the reset that follows the write. To give the new loader its try, write it with
+  `--no-reset`, then run `reset`. `reset` clears WOVF and pulses nRESET through J-Link Commander (`JLinkExe`,
+  `--commander`); nRESET is on the debug header's pin 10. Stage-0 reads that as a power-on reset, so the pending
+  loader gets its try, with the A/B rollback intact. `reset` says whether each pending slot confirmed itself. Where
+  nRESET cannot be pulsed, `--confirm-loader` has the writer confirm the loader as the loader confirms itself, so
+  stage-0 boots it at the writer's reset, with no rollback from it.
 - **The protection.** A loader write lifts the boot region's protection, as the loader's self-update does. While the
   lock-down is armed (a `flash-protect` loader launched an app since the flash last lost power), the writer refuses
   with code 23: power-cycle the Deluge.
@@ -70,7 +87,9 @@ Recovery, when a written loader does not start:
   the watchdog killed. The writer never writes the newest confirmed slot, so there is always a confirmed loader to fall
   back to. A loader written with `--confirm-loader` has no such fallback.
 - **A rescue image in RAM.** The slot writer runs from RAM whatever the flash holds: `restore DIR` (with
-  `--confirm-loader`, to boot it at once) writes the backed-up loader back as the newest. A known-good app-loader ELF
+  `--confirm-loader`, to boot it at once) writes the backed-up loader back as the newest. `restore` is for recovery
+  only. It skips a backed-up app slot holding no v2 image, so a restored v1 loader sits beside whatever v2 app was
+  written last. A known-good app-loader ELF
   can be loaded straight into RAM the same way, with the halt-only reset and `load`
   (`rig_flash.ram_load_commands()`, or `deluge-load` in `scripts/debug/gdbinit` through OpenOCD).
 

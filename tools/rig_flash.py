@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Install a .uf2 (a loader or an app) on the rig's Deluge over the J-Link probe, with nobody at its buttons.
 
-    tools/rig_flash.py backup DIR
+    tools/rig_flash.py backup DIR [--force] [--against FULL-FLASH.bin]
+    tools/rig_flash.py reset
     tools/rig_flash.py write FILE.uf2 [--no-reset] [--confirm-loader]
     tools/rig_flash.py restore DIR [--no-reset] [--confirm-loader]
 
@@ -12,21 +13,28 @@ stage-0 falls back to). Every erase and program goes through deluge_loader::stor
 boot slot A (stage-0's block at flash offset 0) and nothing outside the boot slots and the app slot is written. This
 tool writes only RAM and the probe's registers itself.
 
-backup   reads stage-0's block, both boot slots and the app slot through the flash window into DIR, with their
-         sizes and SHA-256s in DIR/manifest.json.
-write    refuses with no backup in the estate dir (`--estate`, .superpowers/estate/dapp-v2-rig/ in the main checkout,
-         backup in flash-backup/) and takes one first. Then, in one J-Link session: the trace-pin preflight
+backup   reads stage-0's block, both boot slots and the app slot through the flash window into DIR, each twice (the
+         two reads must agree), with their sizes and SHA-256s in DIR/manifest.json. A DIR already holding a backup is
+         refused without --force; with --against each region must match its slice of a full-flash image.
+reset    clears WOVF, pulses nRESET with J-Link Commander (`--commander`, JLinkExe), and says what booted and what
+         became of each slot that was pending: stage-0 reads it as a power-on reset, so a pending loader gets its
+         try, with the A/B rollback intact.
+write    needs a backup in the estate dir (`--estate`, .superpowers/estate/dapp-v2-rig/ in the main checkout,
+         backup in flash-backup/). With that dir missing or empty it takes one first; a backup there that no longer
+         matches its manifest is refused, never replaced. Then, in one J-Link session: the trace-pin preflight
          (probe_load.preflight_jlink; flash reading all 0xFF refuses), a halt-only reset and the writer loaded
          straight into RAM, the .uf2 uploaded to SDRAM and the request block written (its magic last), the writer's
          answer read from its result block, and, unless --no-reset, after its watchdog reset what booted: the core's
-         PC and mode, the probe mailbox and the boot slots' sequence and confirm words.
+         PC and mode, the probe mailbox, stage-0's boot-info word and the boot slots' sequence and confirm words.
 restore  writes the backup's kept loader (its newest confirmed boot slot) and its app back through the same writer:
          the loader into the boot slot not now kept, as the newest, then the app, resetting only after the last.
-         Stage-0's block is never written. An app slot holding no v2 DAPP image (a v1 one, say) is left as it is.
+         Stage-0's block is never written. An app slot holding no v2 DAPP image (a v1 one, say) is left as it is, so
+         a restored v1 loader sits beside whatever v2 app was written last. It is for recovery only.
 
 A watchdog reset reads to stage-0 as a killed boot: a newly written loader, pending, is rolled back from at the reset
-that follows the write, and takes its try at the next power-on reset. --confirm-loader has the writer confirm it as
-the loader confirms itself, so it boots now, with no rollback from it.
+that follows the write. `write --no-reset` then `reset` gives it its try. Where nRESET cannot be pulsed,
+--confirm-loader has the writer confirm it as the loader confirms itself, so it boots at the writer's reset, with no
+rollback from it.
 
 The writer's request and result blocks (deluge-sdk hw-tests/slot-writer/src/main.rs) are in data-retention RAM,
 which the watchdog reset keeps, between the probe mailbox (0x2000F000..0x2000F110) and the loader shim's RAM:
@@ -162,6 +170,25 @@ BACKUP_DIR = "flash-backup"
 
 # WTCSR: the watchdog stopped (an image the probe halts may have left it running).
 WTCSR, WDT_STOP = 0xFCFE0000, 0xA558
+# WRCSR: the keyed write that clears WOVF, the flag by which stage-0 reads a reset as the watchdog's.
+WRCSR, WOVF_CLEAR = 0xFCFE0004, 0xA500
+# Stage-0's boot-info word in data-retention RAM (deluge_image::slot): BOOT_INFO_TAG | slot << 8 | reason.
+# The loader takes it (reads, then clears it) as it starts.
+BOOT_INFO = 0x20000000
+BOOT_INFO_TAG = 0x53300000
+# Its reasons (deluge_image::slot::Reason): the name and how this tool says it.
+BOOT_REASONS = {
+    0: ("OnlyValid", "the only valid slot"),
+    1: ("Newest", "the newest valid slot"),
+    2: ("PendingTry", "its pending try"),
+    3: (
+        "RolledBack",
+        "rolled back from the other slot, pending, whose last boot the watchdog killed",
+    ),
+    4: ("PendingRetry", "its pending retry, with no other valid slot"),
+}
+# How long nRESET is held low.
+NRESET_LOW_MS = 100
 # Each DMAC channel's CHCTRL (channels 0-7 from 0xE8200000 every 0x40, 8-15 from 0xE8200400, CHCTRL at +0x28) and
 # the write that stops it (CLREN | SWRST): a halted image's rings must not write into the load.
 DMA_CHCTRL = [0xE8200028 + ch * 0x40 for ch in range(8)] + [
@@ -186,6 +213,7 @@ NEVER_READY_MARKER = "rig-flash: the writer never said it was ready"
 NEVER_DONE_MARKER = "rig-flash: the writer never finished"
 BOOTED_MARKER = "rig-flash: after the reset"
 TIMED_OUT_MARKER = "rig-flash: the session timed out"
+BEFORE_MARKER = "rig-flash: before the reset"
 
 
 class RigFlashError(RuntimeError):
@@ -349,14 +377,19 @@ def _poll(cond: str, sleep_ms: int, polls: int) -> list[str]:
     ]
 
 
+def _again(r: Region) -> str:
+    return f"{r.name}.again.bin"
+
+
 def backup_commands(out: Path) -> list[str]:
     """gdb commands: the trace-pin preflight (which ends the session on a refusal), then each region read through
-    the flash window into `out`."""
+    the flash window into `out`, then each read again, for the backup to compare."""
     cmds = probe_load.preflight_jlink()
-    cmds += [
-        f"dump binary memory {out / r.file} {XIP + r.offset:#x} {XIP + r.offset + r.length:#x}"
-        for r in REGIONS
-    ]
+    for name in (lambda r: r.file, _again):
+        cmds += [
+            f"dump binary memory {out / name(r)} {XIP + r.offset:#x} {XIP + r.offset + r.length:#x}"
+            for r in REGIONS
+        ]
     return cmds + ["detach", "quit"]
 
 
@@ -378,9 +411,45 @@ def boot_reads() -> list[str]:
     """gdb commands that halt the core and print what booted: pc, cpsr, the probe mailbox, each boot slot's magic,
     sequence and confirm word and the app slot's magic, through the flash's uncached mirror."""
     cmds = ["monitor halt", *_core_reads(), _read(probe_load.MAILBOX + MIRROR)]
-    for _, off in BOOT_SLOTS:
-        cmds += [_read(MIRROR + XIP + off + w) for w in (0x00, 0x08, 0xFC)]
-    return cmds + [_read(MIRROR + XIP + APP_SLOT)]
+    return [
+        *cmds,
+        _read(BOOT_INFO + MIRROR),
+        *slot_reads(),
+        _read(MIRROR + XIP + APP_SLOT),
+    ]
+
+
+def slot_reads() -> list[str]:
+    """gdb commands that print each boot slot's magic, sequence and confirm word through the flash's uncached
+    mirror."""
+    return [
+        _read(MIRROR + XIP + off + w)
+        for _, off in BOOT_SLOTS
+        for w in (0x00, 0x08, 0xFC)
+    ]
+
+
+def reset_commands() -> list[str]:
+    """gdb commands for the first half of a `reset`: the trace-pin preflight, the boot slots' state before, and WOVF
+    cleared, so that stage-0 reads the nRESET pulse that follows as a power-on reset."""
+    return [
+        *probe_load.preflight_jlink(),
+        f"echo {BEFORE_MARKER}\\n",
+        *slot_reads(),
+        f"monitor memU16 {WRCSR:#x} = {WOVF_CLEAR:#x}",
+        "detach",
+        "quit",
+    ]
+
+
+def after_reset_commands() -> list[str]:
+    """gdb commands for the second half of a `reset`, once the board has booted: what booted."""
+    return [f"echo {BOOTED_MARKER}\\n", *boot_reads(), "detach", "quit"]
+
+
+def pulse_commands() -> list[str]:
+    """J-Link Commander commands that pull nRESET low, then let it go, without connecting to the core."""
+    return ["r0", f"sleep {NRESET_LOW_MS}", "r1", "qc"]
 
 
 def write_commands(
@@ -390,6 +459,8 @@ def write_commands(
     box, req = RESULT + MIRROR, REQUEST + MIRROR
     answered = f"{_word(box)} != {DONE:#x} && {_word(box)} != {REFUSED:#x}"
     cmds = probe_load.preflight_jlink() + ram_load_commands()
+    # Whatever an earlier run left in the result block must not read as this run's answer.
+    cmds.append(f"set {_word(box)} = 0x0")
     if rtt_addr:
         cmds.append(f"monitor exec SetRTTAddr {rtt_addr}")
     cmds += [
@@ -493,28 +564,44 @@ class Outcome:
     rtt: list[str] = field(default_factory=list)
 
 
-def boot_report(reads: dict[str, int], out: Outcome, confirm: bool) -> str:
-    """What booted after the writer's reset, from the reads `boot_reads` printed."""
+def _slot_states(reads: dict[str, int]) -> dict[str, tuple[int, bool] | None]:
+    """Each boot slot's (sequence, confirmed) from `slot_reads`, None where unread or no slot header."""
+    states: dict[str, tuple[int, bool] | None] = {}
+    for name, off in BOOT_SLOTS:
+        magic, seq, word = (
+            reads.get(f"{MIRROR + XIP + off + w:#x}") for w in (0x00, 0x08, 0xFC)
+        )
+        ok = magic == SLOT_MAGIC and seq is not None and word is not None
+        states[name] = (seq, word == CONFIRMED) if ok else None
+    return states
+
+
+def describe_boot_info(word: int | None) -> str:
+    """Stage-0's boot-info word as this tool says it."""
+    if word is None:
+        return "boot-info word not read"
+    if word == 0:
+        return "the boot-info word is 0: the loader takes it as it starts, so the slots' confirm words say what booted"
+    slot, reason = (word >> 8) & 0xFF, word & 0xFF
+    if word & 0xFFFF0000 != BOOT_INFO_TAG or slot > 1 or reason not in BOOT_REASONS:
+        return f"boot-info word {word:#010x}, not one stage-0 writes"
+    return f"stage-0 entered slot {'AB'[slot]}: {BOOT_REASONS[reason][1]} ({BOOT_REASONS[reason][0]})"
+
+
+def describe_boot(reads: dict[str, int]) -> str:
+    """What booted, from the reads `boot_reads` printed."""
     parts = [_core(reads)]
     mailbox = reads.get(f"{probe_load.MAILBOX + MIRROR:#x}")
     parts.append(
         f"mailbox {'not read' if mailbox is None else _MAILBOX.get(mailbox, f'{mailbox:#010x}')}"
     )
-    states = {}
-    for name, off in BOOT_SLOTS:
-        magic, seq, word = (
-            reads.get(f"{MIRROR + XIP + off + w:#x}") for w in (0x00, 0x08, 0xFC)
-        )
-        if magic is None or seq is None or word is None:
-            states[name] = None
-            parts.append(f"slot {name} not read")
-        elif magic != SLOT_MAGIC:
-            states[name] = None
-            parts.append(f"slot {name} holds no slot header")
+    parts.append(describe_boot_info(reads.get(f"{BOOT_INFO + MIRROR:#x}")))
+    for name, state in _slot_states(reads).items():
+        if state is None:
+            parts.append(f"slot {name} not read or holds no slot header")
         else:
-            states[name] = word == CONFIRMED
             parts.append(
-                f"slot {name} seq {seq} {'confirmed' if word == CONFIRMED else 'pending'}"
+                f"slot {name} seq {state[0]} {'confirmed' if state[1] else 'pending'}"
             )
     app = reads.get(f"{MIRROR + XIP + APP_SLOT:#x}")
     parts.append(
@@ -524,21 +611,44 @@ def boot_report(reads: dict[str, int], out: Outcome, confirm: bool) -> str:
         if app == APP_MAGIC
         else "app slot empty"
     )
-    text = "; ".join(parts) + "."
-    if out.target != "loader" or out.slot not in states:
+    return "; ".join(parts) + "."
+
+
+def boot_report(reads: dict[str, int], out: Outcome, confirm: bool) -> str:
+    """What booted after the writer's reset, from the reads `boot_reads` printed."""
+    text = describe_boot(reads)
+    state = _slot_states(reads).get(out.slot or "")
+    if out.target != "loader" or state is None:
         return text
-    if states[out.slot] is True:
+    if state[1]:
         who = (
             "the writer confirmed it" if confirm else "it started and confirmed itself"
         )
         return f"{text} The new loader in slot {out.slot} is confirmed: {who}."
-    if states[out.slot] is False:
-        return (
-            f"{text} The new loader in slot {out.slot} is still pending: a watchdog reset reads to stage-0 as a killed"
-            " boot, so it rolled back to the confirmed slot. The new loader takes its try at the next power-on reset"
-            " (or write it with --confirm-loader)."
-        )
-    return text
+    return (
+        f"{text} The new loader in slot {out.slot} is still pending: stage-0 reads the writer's watchdog reset as a"
+        " killed boot, so it booted the confirmed slot. Give the new loader its try with `tools/rig_flash.py reset`"
+        " (WOVF cleared, then nRESET), or write it with --confirm-loader."
+    )
+
+
+def reset_report(before: dict[str, int], after: dict[str, int]) -> str:
+    """What a `reset` booted, and what became of each slot that was pending before it."""
+    parts = [describe_boot(after)]
+    was, now = _slot_states(before), _slot_states(after)
+    for name, state in was.items():
+        if state is None or state[1]:
+            continue
+        if now.get(name) and now[name][1]:
+            parts.append(
+                f"Slot {name} was pending and is confirmed now: it got its try and confirmed itself."
+            )
+        elif now.get(name):
+            parts.append(
+                f"Slot {name} is still pending: stage-0 rolled back from it, or it hung before confirming"
+                " (a hang is rolled back from at the watchdog's reset)."
+            )
+    return " ".join(parts)
 
 
 def parse_write(lines: Sequence[str], confirm: bool) -> Outcome:
@@ -770,36 +880,57 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def backup(out: Path, run: Runner) -> dict:
-    """Read the regions into `out` and write its manifest; a backup that fails leaves no manifest."""
+def backup(
+    out: Path, run: Runner, force: bool = False, against: Path | None = None
+) -> dict:
+    """Read the regions into `out`, each twice, and write its manifest; a backup that fails leaves no manifest. A
+    `out` already holding a manifest is refused unless `force`. With `against`, a full-flash image, each region must
+    match its slice of it."""
+    if (out / MANIFEST).exists() and not force:
+        raise RigFlashError(
+            f"{out} already holds a backup: pass --force to replace it, or another DIR"
+        )
+    image = against.read_bytes() if against else None
     out.mkdir(parents=True, exist_ok=True)
     (out / MANIFEST).unlink(missing_ok=True)
-    session = run(backup_commands(out), None, None, BACKUP_TIMEOUT_S)
     try:
-        verdict = probe_load.preflight_from_reads(session.lines)
-    except probe_load.ReadError as exc:
-        raise LinkError(
-            f"the trace-pin preflight reads failed: {_tail(session.lines)}"
-        ) from exc
-    if verdict.action is probe_load.Action.REFUSE:
-        raise RigFlashError(verdict.message)
-    regions = []
-    for r in REGIONS:
-        path = out / r.file
-        got = path.stat().st_size if path.exists() else 0
-        if got != r.length:
+        session = run(backup_commands(out), None, None, BACKUP_TIMEOUT_S)
+        try:
+            verdict = probe_load.preflight_from_reads(session.lines)
+        except probe_load.ReadError as exc:
             raise LinkError(
-                f"{r.name}: read {got} of {r.length} bytes: {_tail(session.lines)}"
+                f"the trace-pin preflight reads failed: {_tail(session.lines)}"
+            ) from exc
+        if verdict.action is probe_load.Action.REFUSE:
+            raise RigFlashError(verdict.message)
+        regions = []
+        for r in REGIONS:
+            path, again = out / r.file, out / _again(r)
+            got = path.stat().st_size if path.exists() else 0
+            if got != r.length:
+                raise LinkError(
+                    f"{r.name}: read {got} of {r.length} bytes: {_tail(session.lines)}"
+                )
+            data = path.read_bytes()
+            if not again.exists() or again.read_bytes() != data:
+                raise LinkError(
+                    f"{r.name}: two reads differ: the link is not reading the flash reliably"
+                )
+            if image is not None and image[r.offset : r.offset + r.length] != data:
+                raise RigFlashError(f"{r.name} does not match its slice of {against}")
+            sha = hashlib.sha256(data).hexdigest()
+            regions.append(
+                {
+                    "name": r.name,
+                    "offset": r.offset,
+                    "length": r.length,
+                    "file": r.file,
+                    "sha256": sha,
+                }
             )
-        regions.append(
-            {
-                "name": r.name,
-                "offset": r.offset,
-                "length": r.length,
-                "file": r.file,
-                "sha256": _sha256(path),
-            }
-        )
+    finally:
+        for r in REGIONS:
+            (out / _again(r)).unlink(missing_ok=True)
     if (out / REGIONS[0].file).read_bytes() == b"\xff" * REGIONS[0].length:
         raise RigFlashError("stage-0's block reads all 0xFF: not a backup to keep")
     manifest = {
@@ -808,6 +939,8 @@ def backup(out: Path, run: Runner) -> dict:
         ),
         "regions": regions,
     }
+    if against:
+        manifest["matches"] = against.name
     (out / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 
@@ -843,7 +976,8 @@ def write(
     confirm: bool,
     rtt_addr: str | None = None,
 ) -> Outcome:
-    """Write `uf2` through the slot writer, taking the estate's backup first when there is none."""
+    """Write `uf2` through the slot writer. The estate's backup is taken first when its dir is missing or empty; one
+    that no longer matches its manifest is refused, never replaced: the flash may already have changed since."""
     data = uf2.read_bytes()
     check_uf2(data)
     if not writer.exists():
@@ -851,11 +985,20 @@ def write(
             f"no slot writer at {writer}: build deluge-sdk's hw-tests/slot-writer or pass --writer"
         )
     kept = estate / BACKUP_DIR
-    try:
-        verify_backup(kept)
-    except RigFlashError as exc:
-        print(f"rig-flash: {exc}: backing up the flash first", file=sys.stderr)
+    if not kept.exists() or not any(kept.iterdir()):
+        print(
+            f"rig-flash: no backup in {kept}: backing up the flash first",
+            file=sys.stderr,
+        )
         backup(kept, run)
+    else:
+        try:
+            verify_backup(kept)
+        except RigFlashError as exc:
+            raise RigFlashError(
+                f"{exc}; it is not replaced, since the flash may have changed since it was taken: check it, or move"
+                " it aside for a new one"
+            ) from exc
     flags = (FLAG_RESET if reset else 0) | (FLAG_CONFIRM if confirm else 0)
     session = run(
         write_commands(uf2, data, flags, rtt_addr),
@@ -866,6 +1009,79 @@ def write(
     out = parse_write(session.lines, confirm)
     out.rtt = [ln for ln in session.rtt if "SLOT-WRITER" in ln or "PANIC" in ln]
     return out
+
+
+# Pulls nRESET low then high: no arguments.
+Pulser = Callable[[], None]
+
+
+def reset(
+    run: Runner, pulse: Pulser, sleep: Callable[[float], None] = time.sleep
+) -> str:
+    """Reset the board as a power-on reset would look to stage-0: WOVF cleared, then nRESET pulsed. A pending loader
+    gets its try, with the A/B rollback intact. Returns what booted."""
+    first = run(reset_commands(), None, None, BACKUP_TIMEOUT_S).lines
+    try:
+        verdict = probe_load.preflight_from_reads(first)
+    except probe_load.ReadError as exc:
+        raise LinkError(
+            f"the trace-pin preflight reads failed: {_tail(first)}"
+        ) from exc
+    if verdict.action is probe_load.Action.REFUSE:
+        raise RigFlashError(verdict.message)
+    if not any(BEFORE_MARKER in ln for ln in first):
+        raise LinkError(f"the session stopped before WOVF was cleared: {_tail(first)}")
+    before = parse_reads(_between(first, BEFORE_MARKER))
+    pulse()
+    sleep(BOOT_WAIT_MS / 1000)
+    second = run(after_reset_commands(), None, None, BACKUP_TIMEOUT_S).lines
+    if not any(BOOTED_MARKER in ln for ln in second):
+        raise LinkError(f"the session after the reset stopped short: {_tail(second)}")
+    return reset_report(before, parse_reads(_between(second, BOOTED_MARKER)))
+
+
+class JLinkPulse:
+    """Pulses nRESET through the rig's probe with J-Link Commander, which drives the pin without connecting to the
+    core. The Deluge's nRESET is on the debug header's pin 10."""
+
+    def __init__(self, host: str, exe: str | None):
+        self.ip = rig_lock.address(host)
+        self.exe = exe
+
+    def __call__(self) -> None:
+        exe = self.exe or shutil.which("JLinkExe")
+        if not exe:
+            raise RigFlashError("JLinkExe not found on PATH: pass --commander")
+        with tempfile.TemporaryDirectory(prefix="rig-flash-pulse-") as tmp:
+            script = Path(tmp) / "pulse.jlink"
+            script.write_text("\n".join(pulse_commands()) + "\n")
+            try:
+                done = subprocess.run(
+                    [
+                        exe,
+                        "-IP",
+                        self.ip,
+                        "-NoGui",
+                        "1",
+                        "-AutoConnect",
+                        "0",
+                        "-ExitOnError",
+                        "1",
+                    ]
+                    + ["-CommandFile", str(script)],
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise LinkError(
+                    "JLinkExe did not finish pulsing nRESET within 60 s"
+                ) from exc
+        if done.returncode != 0:
+            raise LinkError(
+                f"JLinkExe could not pulse nRESET: {_tail(done.stdout.splitlines())}"
+            )
 
 
 def restore(
@@ -943,6 +1159,22 @@ def build_parser() -> argparse.ArgumentParser:
         "backup", help="read stage-0's block, the boot slots and the app slot into DIR"
     )
     b.add_argument("dir", type=Path)
+    b.add_argument(
+        "--force", action="store_true", help="replace a backup DIR already holds"
+    )
+    b.add_argument(
+        "--against",
+        type=Path,
+        default=None,
+        help="a full-flash image each region must match its slice of",
+    )
+    z = sub.add_parser(
+        "reset",
+        help="clear WOVF and pulse nRESET, so a pending loader gets its try, and say what booted",
+    )
+    z.add_argument(
+        "--commander", default=None, help="path to JLinkExe (J-Link Commander)"
+    )
     w = sub.add_parser("write", help="write a .uf2 through the slot writer")
     w.add_argument("file", type=Path)
     r = sub.add_parser(
@@ -972,7 +1204,7 @@ def build_parser() -> argparse.ArgumentParser:
             default=None,
             help="where the backup taken before a write lives",
         )
-    for p in (b, w, r):
+    for p in (b, z, w, r):
         p.add_argument(
             "--host", default=None, help="the probe's Pi (default $DELUGE_PROBE_HOST)"
         )
@@ -995,11 +1227,16 @@ def run(args: argparse.Namespace) -> int:
     runner = JLinkRunner(args.host, args.gdb, args.server, args.jlinkscript)
     try:
         if args.cmd == "backup":
-            m = backup(args.dir, runner)
+            m = backup(args.dir, runner, args.force, args.against)
             for r in m["regions"]:
                 print(
                     f"rig-flash: {r['name']}: {r['length']} bytes at {r['offset']:#08x}, sha256 {r['sha256']}"
                 )
+            return 0
+        if args.cmd == "reset":
+            print(
+                f"rig-flash: after the reset: {reset(runner, JLinkPulse(args.host, args.commander))}"
+            )
             return 0
         estate = args.estate or default_estate()
         rtt = (
@@ -1007,11 +1244,15 @@ def run(args: argparse.Namespace) -> int:
             if args.writer.exists()
             else None
         )
-        reset, confirm = not args.no_reset, args.confirm_loader
+        then_reset, confirm = not args.no_reset, args.confirm_loader
         if args.cmd == "write":
-            outs = [write(args.file, runner, estate, args.writer, reset, confirm, rtt)]
+            outs = [
+                write(args.file, runner, estate, args.writer, then_reset, confirm, rtt)
+            ]
         else:
-            outs = restore(args.dir, runner, estate, args.writer, reset, confirm, rtt)
+            outs = restore(
+                args.dir, runner, estate, args.writer, then_reset, confirm, rtt
+            )
         for out in outs:
             _say(out)
         return 0 if all(o.ok for o in outs) else EXIT_REFUSED

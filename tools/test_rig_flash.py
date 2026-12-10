@@ -5,13 +5,17 @@ Gate rig-flash:
     refuses to write without that backup; it checks the trace pins before it loads anything, loads the slot writer
     into RAM, uploads the .uf2 and writes the request magic last, never writes a flash address itself, reads the
     writer's answer and, after its reset, what booted; a restore puts back the backed-up loader and app through the
-    same writer and never stage-0
+    same writer and never stage-0. Each region is read twice and kept only when both reads agree; a backup that no
+    longer matches its manifest is refused, not replaced. `reset` checks the pins, clears WOVF, pulses nRESET and
+    says whether each pending slot confirmed itself. With $DELUGE_SDK set, the SDK constants copied here are
+    compared with its sources.
 """
 
 import contextlib
 import hashlib
 import io
 import json
+import os
 import re
 import struct
 import tempfile
@@ -112,14 +116,22 @@ class FakeRun:
     """Stands in for the J-Link session: records each script, keeps each uploaded .uf2, and answers with the
     transcript `answer(script)` gives; a backup script's dumps are written as `flash` holds them."""
 
-    def __init__(self, answer, flash: dict[str, bytes] | None = None):
+    def __init__(
+        self,
+        answer,
+        flash: dict[str, bytes] | None = None,
+        second: dict[str, bytes] | None = None,
+    ):
         self.answer = answer
         self.flash = flash or {}
+        # What a region reads as the second time a script reads it (default: the same).
+        self.second = second or {}
         self.scripts: list[list[str]] = []
         self.uploads: list[bytes] = []
 
     def __call__(self, script, elf, rtt_addr, timeout):
         self.scripts.append(list(script))
+        seen: set[str] = set()
         for line in script:
             m = re.match(
                 r"^dump binary memory (\S+) (0x[0-9a-f]+) (0x[0-9a-f]+)$", line
@@ -130,6 +142,9 @@ class FakeRun:
                     r for r in rig_flash.REGIONS if rig_flash.XIP + r.offset == start
                 )
                 data = self.flash.get(region.name, b"\x5a" * region.length)
+                if region.name in seen:
+                    data = self.second.get(region.name, data)
+                seen.add(region.name)
                 Path(m[1]).write_bytes(data[: end - start])
             m = re.match(r"^restore (\S+) binary (0x[0-9a-f]+)$", line)
             if m:
@@ -222,7 +237,9 @@ class Backup(unittest.TestCase):
                 (0x18010000, 0x18080000),
                 (0x18080000, 0x180F0000),
                 (0x18100000, 0x183C0000),
-            ],
+            ]
+            * 2,
+            "each region is read twice",
         )
         self.assertLess(
             run.scripts[0].index(probe_load.preflight_jlink()[1]),
@@ -237,6 +254,46 @@ class Backup(unittest.TestCase):
             self.assertEqual(r["sha256"], hashlib.sha256(data).hexdigest())
         self.assertEqual(json.loads((self.out / "manifest.json").read_text()), manifest)
         self.assertEqual(rig_flash.verify_backup(self.out), manifest)
+        self.assertEqual(
+            sorted(p.name for p in self.out.iterdir()),
+            ["app-slot.bin", "manifest.json", "slot-a.bin", "slot-b.bin", "stage0.bin"],
+        )
+
+    def test_two_reads_that_differ_leave_no_backup(self):
+        flaky = FakeRun(ok_answer, second={"slot-b": b"\x5b" * 0x70000})
+        with self.assertRaisesRegex(rig_flash.LinkError, "slot-b.*differ"):
+            rig_flash.backup(self.out, flaky)
+        self.assertFalse((self.out / "manifest.json").exists())
+
+    def test_a_backup_is_not_taken_over_another_without_force(self):
+        first = rig_flash.backup(self.out, FakeRun(ok_answer))
+        changed = FakeRun(ok_answer, {"slot-b": b"\x00" * 0x70000})
+        with self.assertRaisesRegex(rig_flash.RigFlashError, "already holds a backup"):
+            rig_flash.backup(self.out, changed)
+        self.assertEqual(changed.scripts, [], "nothing read")
+        self.assertEqual(rig_flash.verify_backup(self.out), first)
+        again = rig_flash.backup(self.out, changed, force=True)
+        self.assertNotEqual(
+            again["regions"][2]["sha256"], first["regions"][2]["sha256"]
+        )
+
+    def test_against_a_full_flash_image_each_region_must_match_its_slice(self):
+        flash = {
+            r.name: bytes([i + 1]) * r.length for i, r in enumerate(rig_flash.REGIONS)
+        }
+        image = bytearray(b"\xff" * 0x400000)
+        for r in rig_flash.REGIONS:
+            image[r.offset : r.offset + r.length] = flash[r.name]
+        full = Path(self.dir.name) / "full.bin"
+        full.write_bytes(bytes(image))
+        rig_flash.backup(self.out, FakeRun(ok_answer, flash), against=full)
+        self.assertTrue((self.out / "manifest.json").exists())
+        image[0x80010] ^= 1
+        full.write_bytes(bytes(image))
+        other = Path(self.dir.name) / "other"
+        with self.assertRaisesRegex(rig_flash.RigFlashError, "slot-b.*does not match"):
+            rig_flash.backup(other, FakeRun(ok_answer, flash), against=full)
+        self.assertFalse((other / "manifest.json").exists())
 
     def test_a_short_read_or_a_refused_preflight_leaves_no_backup(self):
         short = FakeRun(ok_answer, {"slot-b": b"\x00" * 10})
@@ -315,6 +372,34 @@ class Write(unittest.TestCase):
         self.assertEqual(len(failing.scripts), 1, "only the backup ran")
         self.assertEqual(failing.uploads, [])
 
+    def test_a_backup_that_no_longer_checks_out_is_refused_not_replaced(self):
+        kept = self.estate / "flash-backup"
+        rig_flash.backup(kept, FakeRun(ok_answer))
+        (kept / "slot-a.bin").write_bytes(b"\x00" * 0x70000)
+        before = {p.name: p.read_bytes() for p in kept.iterdir()}
+        run = FakeRun(ok_answer)
+        with self.assertRaisesRegex(rig_flash.RigFlashError, "slot-a.*not replaced"):
+            self.write(run)
+        self.assertEqual(run.scripts, [], "nothing read, nothing written")
+        self.assertEqual({p.name: p.read_bytes() for p in kept.iterdir()}, before)
+
+    def test_an_empty_backup_dir_is_backed_up_into(self):
+        (self.estate / "flash-backup").mkdir()
+        run = FakeRun(ok_answer)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.write(run)
+        self.assertEqual(len(run.scripts), 2)
+        rig_flash.verify_backup(self.estate / "flash-backup")
+
+    def test_the_result_word_is_cleared_after_the_load_and_before_the_writer_runs(self):
+        rig_flash.backup(self.estate / "flash-backup", FakeRun(ok_answer))
+        run = FakeRun(ok_answer)
+        self.write(run)
+        s = run.scripts[0]
+        clear = f"set *(unsigned int *){rig_flash.RESULT + rig_flash.MIRROR:#x} = 0x0"
+        self.assertLess(s.index("load"), s.index(clear))
+        self.assertLess(s.index(clear), s.index("monitor go"))
+
     def test_the_script_checks_the_pins_loads_into_ram_uploads_and_writes_the_magic_last(
         self,
     ):
@@ -381,6 +466,7 @@ class Write(unittest.TestCase):
             *reads(
                 {
                     probe_load.MAILBOX + probe_load.MIRROR: 0,
+                    rig_flash.BOOT_INFO + rig_flash.MIRROR: 0x53300003,
                     x + 0x10000: rig_flash.SLOT_MAGIC,
                     x + 0x10008: 4,
                     x + 0x100FC: rig_flash.CONFIRMED,
@@ -400,8 +486,9 @@ class Write(unittest.TestCase):
         self.assertIn("0x200359a4", out.boot)
         self.assertIn("SYS", out.boot)
         self.assertIn("slot B seq 5 pending", out.boot)
-        self.assertIn("next power-on reset", out.boot)
+        self.assertIn("rig_flash.py reset", out.boot)
         self.assertIn("slot A seq 4 confirmed", out.boot)
+        self.assertIn("stage-0 entered slot A: rolled back", out.boot)
 
     def test_a_refusal_names_the_writer_s_code(self):
         rig_flash.backup(self.estate / "flash-backup", FakeRun(ok_answer))
@@ -522,12 +609,185 @@ class Restore(unittest.TestCase):
         self.assertIn("app slot", err.getvalue())
 
 
+def slot_reads(a: tuple[int, int], b: tuple[int, int], boot_info: int = 0) -> list[str]:
+    """The reads of both boot slots' magic, sequence and confirm word, and the boot-info word."""
+    x = rig_flash.MIRROR + rig_flash.XIP
+    words = {rig_flash.BOOT_INFO + rig_flash.MIRROR: boot_info}
+    for off, (seq, confirm) in ((0x10000, a), (0x80000, b)):
+        words |= {
+            x + off: rig_flash.SLOT_MAGIC,
+            x + off + 8: seq,
+            x + off + 0xFC: confirm,
+        }
+    return reads(words)
+
+
+PENDING = 0xFFFFFFFF
+
+
+class Reset(unittest.TestCase):
+    def reset(self, before, after, pulse=None):
+        sessions = iter([before, after])
+        run = FakeRun(lambda s: next(sessions))
+        pulses = []
+        out = rig_flash.reset(
+            run, pulse or (lambda: pulses.append(1)), sleep=lambda s: None
+        )
+        return run, pulses, out
+
+    BEFORE = (
+        *PREFLIGHT_OK,
+        rig_flash.BEFORE_MARKER,
+        *slot_reads((4, rig_flash.CONFIRMED), (5, PENDING)),
+    )
+
+    def test_the_pins_are_checked_wovf_cleared_then_nreset_pulsed_then_the_boot_read(
+        self,
+    ):
+        after = [
+            rig_flash.BOOTED_MARKER,
+            "rig-flash: pc = 0x200359a4",
+            "rig-flash: cpsr = 0x6000001f",
+            *slot_reads((4, rig_flash.CONFIRMED), (5, rig_flash.CONFIRMED), 0x53300102),
+        ]
+        run, pulses, out = self.reset(self.BEFORE, after)
+        first, second = run.scripts
+        clear = f"monitor memU16 {rig_flash.WRCSR:#x} = 0xa500"
+        self.assertLess(
+            first.index(probe_load.preflight_jlink()[1]), first.index(clear)
+        )
+        self.assertEqual(pulses, [1])
+        for s in run.scripts:
+            self.assertNotIn("load", s)
+            self.assertNotIn("monitor reset", s)
+        self.assertIn("monitor halt", second)
+        self.assertIn("stage-0 entered slot B: its pending try", out)
+        self.assertIn("Slot B was pending and is confirmed now", out)
+
+    def test_a_pending_slot_still_pending_after_the_reset_is_said(self):
+        after = [
+            rig_flash.BOOTED_MARKER,
+            "rig-flash: pc = 0x200359a4",
+            "rig-flash: cpsr = 0x6000001f",
+            *slot_reads((4, rig_flash.CONFIRMED), (5, PENDING)),
+        ]
+        _, _, out = self.reset(self.BEFORE, after)
+        self.assertIn("Slot B is still pending", out)
+        self.assertIn("boot-info word is 0", out)
+
+    def test_pins_that_hold_the_flash_stop_the_reset_before_the_pulse(self):
+        pins = [
+            f"deluge-probe-load: {probe_load.ICEREG_JTTRCSEL:#x} = 0x0",
+            f"deluge-probe-load: {probe_load.XIP_BASE:#x} = 0xffffffff",
+            probe_load.PREFLIGHT_REFUSED_MARKER,
+        ]
+        pulses = []
+        with self.assertRaisesRegex(rig_flash.RigFlashError, "0xFF"):
+            self.reset(pins, [], pulse=lambda: pulses.append(1))
+        self.assertEqual(pulses, [], "no pulse after a refusal")
+
+    def test_a_pulse_that_fails_is_a_link_error(self):
+        def fail():
+            raise rig_flash.LinkError("JLinkExe could not pulse nRESET")
+
+        with self.assertRaisesRegex(rig_flash.LinkError, "nRESET"):
+            self.reset(self.BEFORE, [], pulse=fail)
+
+    def test_the_pulse_is_nreset_low_then_high_without_connecting(self):
+        self.assertEqual(rig_flash.pulse_commands(), ["r0", "sleep 100", "r1", "qc"])
+
+
+SDK = os.environ.get("DELUGE_SDK")
+
+
+@unittest.skipUnless(SDK, "set $DELUGE_SDK to a deluge-sdk checkout to compare")
+class SdkConstants(unittest.TestCase):
+    """The Python copies of the SDK's constants match its sources."""
+
+    def src(self, rel: str) -> str:
+        return (Path(SDK) / rel).read_text()
+
+    def const(self, rel: str, name: str) -> int:
+        m = re.search(rf"\b{name}: \w+ = ([^;]+);", self.src(rel))
+        self.assertIsNotNone(m, f"{name} in {rel}")
+        v = m[1].strip()
+        if b := re.fullmatch(r'u32::from_le_bytes\(\*b"(....)"\)', v):
+            return int.from_bytes(b[1].encode(), "little")
+        if b := re.fullmatch(r"1 << (\d+)", v):
+            return 1 << int(b[1])
+        return int(v.replace("_", ""), 0)
+
+    def test_the_image_formats(self):
+        uf2, slot, app = (
+            "crates/deluge-image/src/uf2.rs",
+            "crates/deluge-image/src/slot.rs",
+            "crates/deluge-image/src/app.rs",
+        )
+        self.assertEqual(self.const(uf2, "MAX_BLOCKS") * 512, rig_flash.UF2_MAX)
+        self.assertEqual(self.const(uf2, "MAGIC_START0"), rig_flash.UF2_START0)
+        self.assertEqual(self.const(uf2, "MAGIC_START1"), rig_flash.UF2_START1)
+        self.assertEqual(self.const(uf2, "MAGIC_END"), rig_flash.UF2_END)
+        oled = re.search(
+            r"DELUGE_OLED: Families = Families \{\s*app: (\w+),\s*loader: (\w+),",
+            self.src(uf2),
+        )
+        self.assertEqual(
+            (int(oled[1].replace("_", ""), 0), int(oled[2].replace("_", ""), 0)),
+            (rig_flash.FAMILY_APP, rig_flash.FAMILY_LOADER),
+        )
+        self.assertEqual(self.const(slot, "MAGIC"), rig_flash.SLOT_MAGIC)
+        self.assertEqual(self.const(slot, "CONFIRMED"), rig_flash.CONFIRMED)
+        self.assertEqual(self.const(slot, "SLOT_LEN"), rig_flash.SLOT_LEN)
+        self.assertEqual(
+            (self.const(slot, "SLOT_A_OFFSET"), self.const(slot, "SLOT_B_OFFSET")),
+            tuple(o for _, o in rig_flash.BOOT_SLOTS),
+        )
+        self.assertEqual(self.const(slot, "BOOT_INFO_ADDR"), rig_flash.BOOT_INFO)
+        self.assertEqual(self.const(slot, "BOOT_INFO_TAG"), rig_flash.BOOT_INFO_TAG)
+        reasons = re.search(r"pub enum Reason \{(.*?)\n\}", self.src(slot), re.DOTALL)[
+            1
+        ]
+        self.assertEqual(
+            {int(v): n for n, v in re.findall(r"(\w+) = (\d+),", reasons)},
+            {k: v[0] for k, v in rig_flash.BOOT_REASONS.items()},
+        )
+        self.assertEqual(self.const(app, "APP_MAGIC"), rig_flash.APP_MAGIC)
+        self.assertEqual(self.const(app, "APP_HEADER_LEN"), rig_flash.APP_HEADER)
+        self.assertEqual(self.const(app, "APP_SLOT_LEN"), rig_flash.APP_SLOT_LEN)
+        bsp = "crates/deluge-bsp/src/flash.rs"
+        self.assertEqual(self.const(bsp, "SLOT_OFFSET"), rig_flash.APP_SLOT)
+        self.assertEqual(self.const(bsp, "SLOT_LEN"), rig_flash.APP_SLOT_LEN)
+
+    def test_the_slot_writer_s_protocol_and_codes(self):
+        w = "hw-tests/slot-writer/src/main.rs"
+        for name in (
+            "REQUEST",
+            "RESULT",
+            "REQUEST_MAGIC",
+            "READY",
+            "BUSY",
+            "DONE",
+            "REFUSED",
+            "FLAG_RESET",
+            "FLAG_CONFIRM",
+            "UF2_BUF",
+        ):
+            self.assertEqual(self.const(w, name), getattr(rig_flash, name), name)
+        codes = {int(c) for c in re.findall(r"=> (\d+),\n", self.src(w))}
+        self.assertEqual(codes, set(rig_flash.WRITER_REFUSALS))
+
+
 class Lock(unittest.TestCase):
     def test_every_subcommand_runs_under_the_rig_lock_on_the_probe_host(self):
         with tempfile.TemporaryDirectory() as d:
             uf2 = Path(d) / "x.uf2"
             uf2.write_bytes(rig_flash.uf2_encode(b"\x00" * 10, rig_flash.FAMILY_APP))
-            for argv in (["backup", d], ["write", str(uf2)], ["restore", d]):
+            for argv in (
+                ["backup", d],
+                ["write", str(uf2)],
+                ["restore", d],
+                ["reset"],
+            ):
                 with (
                     mock.patch.dict(
                         "os.environ", {"DELUGE_PROBE_HOST": "pi@probe-host"}

@@ -2681,7 +2681,7 @@ run = ["python3", "-m", "unittest", "test_probe_load", "test_deluge_run"]
 name = "rig-flash"
 template = "unittest"
 path = "tools"
-gates = "the probe flash-writer backs up before its first write, checks the trace pins, writes the request last, never writes flash itself and never restores stage-0"
+gates = "the probe flash-writer backs up first, never over a backup, checks the trace pins, writes the request last, never writes stage-0, and resets via nRESET"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_rig_flash"]
 
