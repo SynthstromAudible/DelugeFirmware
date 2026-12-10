@@ -109,7 +109,7 @@ bool build_cables(project::DocParamManager& slot, PatchCableSet& cables) {
 		}
 	}
 	cables.bindDepthsExternal(slot.cable_depths);
-	cables.relocateRecordsInto(slot.cables);
+	cables.bindCables(slot.cables);
 	return true;
 }
 

@@ -16,56 +16,58 @@
  */
 #pragma once
 
+#include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
 #include "model/project_bridge/lane_target.h"
-#include "processing/sound/mod_matrix_host.h"
+#include "project/param_address.h"
 
 #include <cstddef>
+#include <optional>
 
-class ModelStackWithAutoParam;
-class ModelStackWithThreeMainThings;
+class Song;
 
 namespace deluge::edits {
 
-/// @brief Record @p edit into the open parameter-change Action, so a depth change and the topology change it caused
-/// undo as one step.
-void recordCableEdit(ModelStackWithThreeMainThings const* modelStack, CableEdit edit);
+/// @brief Record @p edit, a cable change of the sound at @p owner, into the open parameter-change Action, so a depth
+/// change and the topology change it caused undo as one step.
+void recordCableEdit(const project::ParamAddress& owner, CableEdit edit);
 /// @brief recordCableEdit() for the sound @p lane's owner is: its address from the lane, no engine stack.
 void recordCableEdit(const bridge::LaneTarget& lane, CableEdit edit);
 
-/// @brief The depth of the cable from @p source to @p target, for a write: the create-on-edit policy adds the cable
-/// first when it is missing, recording the add into the open Action.
-/// @return The depth's stack, or nullptr when the cable could not be added.
-ModelStackWithAutoParam* cableDepthForEdit(ModelStackWithThreeMainThings* modelStack, PatchSource source,
-                                           deluge::synth::CableTarget target);
+/// @brief The depth lane of the cable from @p source to @p target on the sound at @p owner, for a write: the
+/// create-on-edit policy adds the cable to the model first when it is missing (recorded into the open Action), and the
+/// sound's set takes it from the list at once so the depth exists; the compile waits for the publish.
+/// @return The depth's lane, or none where @p owner is not a sound or the cable could not be added.
+[[nodiscard]] std::optional<bridge::LaneTarget> cableDepthLaneForEdit(::Song& song, const project::ParamAddress& owner,
+                                                                      PatchSource source,
+                                                                      deluge::synth::CableTarget target);
 
 /// @brief Delete-at-zero, after a write to a cable's depth: the cable goes, recorded into the open Action, when its
 /// depth is 0 with no automation and the clip is its output's active one. Does nothing for any other param.
 /// @param lane The lane just written, resolved for this call.
 void settleCableDepth(const bridge::LaneTarget& lane);
 
-/// @brief One cable topology op on one clip, as an Edit.
+/// @brief One cable topology op on one sound, by its owner's address, as an Edit: a model edit (edits::cables) the
+/// player follows at the publish. An index is a place in the model's list (edit order).
 class EditCable final : public Edit {
 public:
-	static EditCable add(ModelStackWithThreeMainThings* modelStack, deluge::synth::CableRecord cable);
-	static EditCable remove(ModelStackWithThreeMainThings* modelStack, size_t index);
-	static EditCable setPolarity(ModelStackWithThreeMainThings* modelStack, size_t index,
-	                             deluge::synth::CablePolarity polarity);
-	static EditCable reroute(ModelStackWithThreeMainThings* modelStack, size_t index,
-	                         deluge::synth::CableTarget target);
+	static EditCable add(project::ParamAddress owner, deluge::synth::CableRecord cable);
+	static EditCable remove(project::ParamAddress owner, size_t index);
+	static EditCable setPolarity(project::ParamAddress owner, size_t index, deluge::synth::CablePolarity polarity);
+	static EditCable reroute(project::ParamAddress owner, size_t index, deluge::synth::CableTarget target);
 
+	/// @return Error::UNSPECIFIED where the owner is not a sound or the mod matrix refuses the op.
 	Error apply(Context& ctx) override;
 
 private:
-	EditCable(ModelStackWithThreeMainThings* modelStack, deluge::instruments::classic::CableDelta::Op op,
+	EditCable(project::ParamAddress owner, deluge::instruments::classic::CableDelta::Op op,
 	          deluge::synth::CableRecord cable, size_t index)
-	    : op_(op), cable_(cable), index_(index), modelStack_(modelStack) {}
+	    : op_(op), cable_(cable), index_(index), owner_(owner) {}
 
 	deluge::instruments::classic::CableDelta::Op op_;
 	deluge::synth::CableRecord cable_;
 	size_t index_;
-	/// Valid only for the duration of apply(); never stored beyond it.
-	ModelStackWithThreeMainThings* modelStack_;
+	project::ParamAddress owner_;
 };
 
 } // namespace deluge::edits
