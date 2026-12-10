@@ -1,8 +1,9 @@
 """Tests of the OpenOCD config's straight-to-RAM load (scripts/debug/openocd/rza1l.cfg): it refuses an ELF with
 SDRAM content and takes an SRAM-only one. OpenOCD runs the config with the dummy adapter, so no probe is touched;
-the tests skip when no `openocd` on PATH has the dummy adapter (`./dbt` puts its toolchain's first; vendor builds,
-such as Quartus's, leave it out)."""
+they use the first `openocd` on PATH that has the dummy adapter (vendor builds, such as Quartus's, leave it out;
+`./dbt` appends its toolchain's) and skip when there is none."""
 
+import os
 import shutil
 import struct
 import subprocess
@@ -14,11 +15,8 @@ CFG = Path(__file__).resolve().parents[1] / "debug" / "openocd" / "rza1l.cfg"
 GDBINIT = Path(__file__).resolve().parents[1] / "debug" / "gdbinit"
 
 
-def dummy_capable_openocd() -> str | None:
-    """The `openocd` on PATH, if it can run a config with the dummy adapter."""
-    openocd = shutil.which("openocd")
-    if openocd is None:
-        return None
+def has_dummy_adapter(openocd: str) -> bool:
+    """Whether @p openocd can run a config with the dummy adapter."""
     try:
         probe = subprocess.run(
             [openocd, "-c", "adapter driver dummy", "-c", "shutdown"],
@@ -28,8 +26,17 @@ def dummy_capable_openocd() -> str | None:
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
-        return None
-    return openocd if probe.returncode == 0 else None
+        return False
+    return probe.returncode == 0
+
+
+def dummy_capable_openocd() -> str | None:
+    """The first `openocd` on PATH that has the dummy adapter."""
+    for directory in os.environ.get("PATH", "").split(os.pathsep):
+        openocd = shutil.which("openocd", path=directory)
+        if openocd is not None and has_dummy_adapter(openocd):
+            return openocd
+    return None
 
 
 OPENOCD = dummy_capable_openocd()
