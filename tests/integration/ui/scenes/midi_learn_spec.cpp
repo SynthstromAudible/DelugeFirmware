@@ -1792,10 +1792,10 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
 		currentSong = fixture.song;
-		const uint8_t main_before = cables().a.zoneBendRange(0, BEND_RANGE_MAIN);
-		const uint8_t finger_before = cables().a.zoneBendRange(0, BEND_RANGE_FINGER_LEVEL);
-		cables().a.expressionInput().set_zone_bend_range(mpeZoneOfIndex(0), bendRangeKindOf(BEND_RANGE_MAIN), 3);
-		cables().a.expressionInput().set_zone_bend_range(mpeZoneOfIndex(0), bendRangeKindOf(BEND_RANGE_FINGER_LEVEL), 24);
+		const uint8_t main_before = cables().a.zoneBendRange(deluge::midi::Zone::Lower, BEND_RANGE_MAIN);
+		const uint8_t finger_before = cables().a.zoneBendRange(deluge::midi::Zone::Lower, BEND_RANGE_FINGER_LEVEL);
+		cables().a.expressionInput().set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, 3);
+		cables().a.expressionInput().set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, 24);
 		actionLogger.deleteAllLogs();
 
 		expect(reset_legacy_learn()).to_be_true();
@@ -1812,8 +1812,8 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		                    deluge::project::ClipAddress{fixture.clip->id()}, "bendRangeMPE"))
 		    .to_equal(std::string{"24"});
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
-		cables().a.expressionInput().set_zone_bend_range(mpeZoneOfIndex(0), bendRangeKindOf(BEND_RANGE_MAIN), main_before);
-		cables().a.expressionInput().set_zone_bend_range(mpeZoneOfIndex(0), bendRangeKindOf(BEND_RANGE_FINGER_LEVEL), finger_before);
+		cables().a.expressionInput().set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, main_before);
+		cables().a.expressionInput().set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, finger_before);
 		currentSong = saved;
 	});
 
@@ -1867,6 +1867,42 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 			expect(static_cast<int32_t>(expression->bendRanges[BEND_RANGE_FINGER_LEVEL]))
 			    .to_equal(static_cast<int32_t>(FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL]));
 		}
+		currentSong = saved;
+	});
+
+	it("a kit row whose drum is learned to a CC takes no bend range when the drum is set on it", _ {
+		// A drum learned to a CC holds `channel + IS_A_CC`, which names no zone: setting the drum on a row must not
+		// read a zone's range for it. Both zones' finger ranges hold a value no default has, so a misread shows.
+		static spec::SongFixture fixture = spec::make_kit_song();
+		static SoundDrum* drum = spec::add_drum<SoundDrum>(fixture);
+		give_active_clip(fixture);
+		Song* const saved = currentSong;
+		currentSong = fixture.song;
+		deluge::midi::ExpressionInput& input = cables().a.expressionInput();
+		const deluge::midi::ExpressionInput saved_input = input;
+		input.set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, 9);
+		input.set_zone_bend_range(deluge::midi::Zone::Upper, deluge::midi::BendRangeKind::Member, 9);
+		::LearnedMIDI& slot = drum->midiInput;
+		const ::LearnedMIDI saved_slot = slot;
+		slot.cable = &cables().a;
+		slot.channelOrZone = static_cast<uint8_t>(IS_A_CC + 1);
+
+		auto* kit = static_cast<Kit*>(fixture.instrument);
+		NoteRow* row = fixture.clip->getNoteRowForDrum(drum);
+		expect(row).not_().to_be_null();
+		if (row != nullptr) {
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, fixture.song, fixture.clip);
+			row->setDrum(nullptr, kit, stack->addNoteRow(fixture.clip->getNoteRowId(row, 0), row));
+			row->setDrum(drum, kit, stack->addNoteRow(fixture.clip->getNoteRowId(row, 0), row));
+			const ExpressionParamSet* expression = row->paramManager.getExpressionParamSet();
+			const int32_t finger =
+			    expression != nullptr ? static_cast<int32_t>(expression->bendRanges[BEND_RANGE_FINGER_LEVEL]) : -1;
+			expect(finger).not_().to_equal(9);
+		}
+
+		slot = saved_slot;
+		input = saved_input;
 		currentSong = saved;
 	});
 

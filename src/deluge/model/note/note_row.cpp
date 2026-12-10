@@ -3320,12 +3320,12 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 		// Copy bend range, if appropriate. This logic is duplicated in View::noteOnReceivedForMidiLearn()
 		LearnedMIDI* midiInput = &drum->midiInput;
 		if (midiInput->containsSomething() && midiInput->cable) {
-			int32_t newBendRange;
-			int32_t zone = midiInput->channelOrZone - MIDI_CHANNEL_MPE_LOWER_ZONE;
-			if (zone >= 0) { // MPE input
-				newBendRange = midiInput->cable->zoneBendRange(zone, BEND_RANGE_FINGER_LEVEL);
+			// MPE input takes its zone's finger range, a channel its own; a CC or program change names neither.
+			int32_t newBendRange = 0;
+			if (const auto zone = mpeZoneOf(midiInput->channelOrZone)) {
+				newBendRange = midiInput->cable->zoneBendRange(*zone, BEND_RANGE_FINGER_LEVEL);
 			}
-			else { // Regular MIDI input
+			else if (midiInput->channelOrZone < IS_A_CC) {
 				newBendRange = midiInput->cable->channelBendRange(midiInput->channelOrZone);
 			}
 

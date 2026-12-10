@@ -559,8 +559,9 @@ void install(const Fixture& f, MappingTable table) {
 
 /// Random MPE zones on @p port: each zone off half the time.
 void randomZones(std::mt19937& rng, MIDIPort& port) {
-	port.setZoneLastMemberChannels(rng() % 2 ? 0 : 1 + rng() % 14, port.upperZoneLastMemberChannel());
-	port.setZoneLastMemberChannels(port.lowerZoneLastMemberChannel(), rng() % 2 ? 15 : 1 + rng() % 14);
+	const auto lower_last = static_cast<uint8_t>(rng() % 2 ? 0 : 1 + rng() % 14);
+	const auto upper_last = static_cast<uint8_t>(rng() % 2 ? 15 : 1 + rng() % 14);
+	port.setZoneLastMemberChannels(lower_last, upper_last);
 }
 
 // ---- The legs: the index follows the song and the devices ----

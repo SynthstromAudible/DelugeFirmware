@@ -456,8 +456,7 @@ struct SavedCables {
 	static void put(MIDICable& c, const One& s) {
 		c.connectionFlags = s.flags;
 		for (int32_t p = 0; p < 2; p++) {
-			c.ports[p].setZoneLastMemberChannels(s.lower[p], c.ports[p].upperZoneLastMemberChannel());
-			c.ports[p].setZoneLastMemberChannels(c.ports[p].lowerZoneLastMemberChannel(), s.upper[p]);
+			c.ports[p].setZoneLastMemberChannels(s.lower[p], s.upper[p]);
 		}
 	}
 	static SavedCables capture() {
@@ -1203,8 +1202,8 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		MIDIDeviceManager::upstreamUSBMIDICable2.connectionFlags = 0;
 		for (MIDICable* c : {&din, &usb}) {
 			for (int32_t p = 0; p < 2; p++) {
-				c->ports[p].setZoneLastMemberChannels(0, c->ports[p].upperZoneLastMemberChannel());
-				c->ports[p].setZoneLastMemberChannels(c->ports[p].lowerZoneLastMemberChannel(), 15); // 15 means "off" (`MIDIPort::upperZoneLastMemberChannel()` in `io/midi/midi_device.h`)
+				// 0 and 15 mean "off" (`MIDIPort::lower/upperZoneLastMemberChannel()` in `io/midi/midi_device.h`)
+				c->ports[p].setZoneLastMemberChannels(0, 15);
 			}
 		}
 		menu_scene().open(nodes::midi_devices, ctx);

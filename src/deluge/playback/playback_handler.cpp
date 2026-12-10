@@ -41,6 +41,7 @@
 #include "io/midi/learned_dispatch.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
+#include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_transpose.h"
@@ -1607,6 +1608,7 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	Song* const outgoing = currentSong;
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
 	currentSong = preLoadedSong;
+	MIDIDeviceManager::forgetHeldNotes(); // the notes the cables hold were the outgoing song's
 	// The index and the takeover states are the current song's. A swap may run on the song's tick, so the app loop
 	// acts on it.
 	deluge::markSongChanged();

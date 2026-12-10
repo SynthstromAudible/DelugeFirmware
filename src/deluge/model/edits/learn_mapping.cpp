@@ -116,10 +116,10 @@ bool bendAutomated(::ParamManager& params, bool forDrum) {
 void laneInputLearned(Context& ctx, ::Kit& kit, ::Drum& drum, const InputLearn& input) {
 	const ::MIDICable& cable = *input.cable;
 	// A CC learned as a note names no channel or zone of the cable's, so it brings no bend range.
-	const int32_t zone = input.channel_or_zone - MIDI_CHANNEL_MPE_LOWER_ZONE;
-	const int32_t bend = input.channel_or_zone >= IS_A_CC ? 0
-	                     : zone >= 0                      ? cable.zoneBendRange(zone, BEND_RANGE_FINGER_LEVEL)
-	                                                      : cable.channelBendRange(input.channel_or_zone);
+	const std::optional<deluge::midi::Zone> zone = mpeZoneOf(input.channel_or_zone);
+	const int32_t bend = zone                              ? cable.zoneBendRange(*zone, BEND_RANGE_FINGER_LEVEL)
+	                     : input.channel_or_zone < IS_A_CC ? cable.channelBendRange(input.channel_or_zone)
+	                                                       : 0;
 	::Clip* current = ctx.song.getCurrentClip();
 	if (bend != 0 && current != nullptr && current->type == ClipType::INSTRUMENT && current->output == &kit) {
 		auto* clip = static_cast<::InstrumentClip*>(current);
@@ -146,10 +146,9 @@ void trackInputLearned(Context& ctx, ::Instrument& instrument, const InputLearn&
 	::ParamManager* params = instrument.getParamManager(&ctx.song);
 	auto* active = static_cast<::InstrumentClip*>(instrument.getActiveClip());
 	int32_t main = 0;
-	if (input.channel_or_zone == MIDI_CHANNEL_MPE_LOWER_ZONE || input.channel_or_zone == MIDI_CHANNEL_MPE_UPPER_ZONE) {
-		const int32_t zone = input.channel_or_zone - MIDI_CHANNEL_MPE_LOWER_ZONE;
-		main = cable.zoneBendRange(zone, BEND_RANGE_MAIN);
-		const int32_t finger = cable.zoneBendRange(zone, BEND_RANGE_FINGER_LEVEL);
+	if (const std::optional<deluge::midi::Zone> zone = mpeZoneOf(input.channel_or_zone)) {
+		main = cable.zoneBendRange(*zone, BEND_RANGE_MAIN);
+		const int32_t finger = cable.zoneBendRange(*zone, BEND_RANGE_FINGER_LEVEL);
 		if (finger != 0 && (active == nullptr || !active->hasAnyPitchExpressionAutomationOnNoteRows())
 		    && params != nullptr && params->getOrCreateExpressionParamSet() != nullptr) {
 			bendRangeFor(active, nullptr, *params, BEND_RANGE_FINGER_LEVEL, finger); // the active clip's own

@@ -22,10 +22,12 @@
 #include "midi/protocol/expression_input.h"
 #include "midi/protocol/held_notes.h"
 #include "midi/protocol/rpn.h"
+
 #include "midi/sysex_reassembler.h"
 #include "model/model_stack.h"
 #include "util/c_string.h"
 #include <array>
+#include <optional>
 
 // These numbers are what get stored just in the internal Deluge flash memory to represent things.
 #define VENDOR_ID_NONE 0
@@ -72,10 +74,19 @@ public:
 	return *zone == deluge::midi::Zone::Lower ? MIDI_CHANNEL_MPE_LOWER_ZONE : MIDI_CHANNEL_MPE_UPPER_ZONE;
 }
 
-/// The protocol zone for the app's zone index (`MPE_ZONE_LOWER_NUMBERED_FROM_0`/`UPPER_`), and back.
-[[nodiscard]] inline deluge::midi::Zone mpeZoneOfIndex(int32_t zoneIndex) {
-	return zoneIndex == MPE_ZONE_LOWER_NUMBERED_FROM_0 ? deluge::midi::Zone::Lower : deluge::midi::Zone::Upper;
+/// The zone a learned `channelOrZone` names: only `MIDI_CHANNEL_MPE_LOWER_ZONE`/`UPPER_ZONE` do; a channel, a CC
+/// (`channel + IS_A_CC`) or a program change names none.
+[[nodiscard]] inline std::optional<deluge::midi::Zone> mpeZoneOf(int32_t channelOrZone) {
+	switch (channelOrZone) {
+	case MIDI_CHANNEL_MPE_LOWER_ZONE:
+		return deluge::midi::Zone::Lower;
+	case MIDI_CHANNEL_MPE_UPPER_ZONE:
+		return deluge::midi::Zone::Upper;
+	default:
+		return std::nullopt;
+	}
 }
+/// The app's zone index (`MPE_ZONE_LOWER_NUMBERED_FROM_0`/`UPPER_`) for a protocol zone.
 [[nodiscard]] inline int32_t mpeZoneIndexOf(deluge::midi::Zone zone) {
 	return zone == deluge::midi::Zone::Lower ? MPE_ZONE_LOWER_NUMBERED_FROM_0 : MPE_ZONE_UPPER_NUMBERED_FROM_0;
 }
@@ -122,9 +133,9 @@ public:
 	[[nodiscard]] const deluge::midi::ExpressionInput& expressionInput() const {
 		return ports[MIDI_DIRECTION_INPUT_TO_DELUGE].expression;
 	}
-	/// An input zone's bend range: `zoneIndex` as `MPE_ZONE_..._NUMBERED_FROM_0`, `whichBendRange` as `BEND_RANGE_...`.
-	[[nodiscard]] uint8_t zoneBendRange(int32_t zoneIndex, int32_t whichBendRange) const {
-		return expressionInput().zone_bend_range(mpeZoneOfIndex(zoneIndex), bendRangeKindOf(whichBendRange));
+	/// An input zone's bend range, `whichBendRange` as `BEND_RANGE_...`.
+	[[nodiscard]] uint8_t zoneBendRange(deluge::midi::Zone zone, int32_t whichBendRange) const {
+		return expressionInput().zone_bend_range(zone, bendRangeKindOf(whichBendRange));
 	}
 	/// An input channel's own (main) bend range, 0 while none has been received. There is none for finger level:
 	/// a channel outside any zone is not MPE.

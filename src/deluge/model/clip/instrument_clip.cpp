@@ -2120,14 +2120,14 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 		if (midiInput->containsSomething() && midiInput->cable) {
 			MIDICable& cable = *midiInput->cable;
 
-			int32_t zone = midiInput->channelOrZone - MIDI_CHANNEL_MPE_LOWER_ZONE;
+			const std::optional<deluge::midi::Zone> zone = mpeZoneOf(midiInput->channelOrZone);
 
-			uint8_t newBendRanges[2];
+			uint8_t newBendRanges[2]{};
 
 			// MPE input
-			if (zone >= 0) {
-				newBendRanges[BEND_RANGE_MAIN] = cable.zoneBendRange(zone, BEND_RANGE_MAIN);
-				newBendRanges[BEND_RANGE_FINGER_LEVEL] = cable.zoneBendRange(zone, BEND_RANGE_FINGER_LEVEL);
+			if (zone) {
+				newBendRanges[BEND_RANGE_MAIN] = cable.zoneBendRange(*zone, BEND_RANGE_MAIN);
+				newBendRanges[BEND_RANGE_FINGER_LEVEL] = cable.zoneBendRange(*zone, BEND_RANGE_FINGER_LEVEL);
 
 				if (newBendRanges[BEND_RANGE_FINGER_LEVEL]) {
 					if (!hasAnyPitchExpressionAutomationOnNoteRows()) {
@@ -2143,9 +2143,11 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 				goto probablyApplyBendRangeMain;
 			}
 
-			// Normal single-channel MIDI input
+			// Normal single-channel MIDI input (a CC or program change names no channel and brings no bend range)
 			else {
-				newBendRanges[BEND_RANGE_MAIN] = cable.channelBendRange(midiInput->channelOrZone);
+				if (midiInput->channelOrZone < IS_A_CC) {
+					newBendRanges[BEND_RANGE_MAIN] = cable.channelBendRange(midiInput->channelOrZone);
+				}
 probablyApplyBendRangeMain:
 				// If we actually have a bend range to apply...
 				if (newBendRanges[BEND_RANGE_MAIN]) {

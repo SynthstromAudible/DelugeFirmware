@@ -70,7 +70,7 @@ public:
 	static constexpr uint8_t kDefaultMainRange = 2;
 	static constexpr uint8_t kDefaultMemberRange = 48;
 
-	/// @brief The zones; they change only through apply() and set_zone().
+	/// @brief The zones; they change only through apply(), set_zone(), set_zone_yielding() and set_zones().
 	[[nodiscard]] constexpr const MpeZones& zones() const { return zones_; }
 
 	[[nodiscard]] constexpr uint8_t zone_bend_range(Zone zone, BendRangeKind kind) const {
@@ -132,7 +132,7 @@ public:
 		return effects;
 	}
 
-	/// @brief Sets a zone as the menu and the file loader do: the same moves, no range reset.
+	/// @brief Sets a zone with the same moves as an MPE configuration message, and no range reset.
 	constexpr Effects set_zone(Zone zone, uint8_t members) {
 		const MpeZones before = zones_;
 		Effects effects;

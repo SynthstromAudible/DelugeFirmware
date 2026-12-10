@@ -86,10 +86,8 @@ inline void baseline(SpecCable& a, SpecCable& b) {
 	a.receiveClock = false;
 	a.is_relative = false;
 	a.midi_thru = true;
-	a.ports[0].setZoneLastMemberChannels(3, a.ports[0].upperZoneLastMemberChannel());
-	a.ports[0].setZoneLastMemberChannels(a.ports[0].lowerZoneLastMemberChannel(), 12);
-	a.ports[1].setZoneLastMemberChannels(5, a.ports[1].upperZoneLastMemberChannel());
-	a.ports[1].setZoneLastMemberChannels(a.ports[1].lowerZoneLastMemberChannel(), 10);
+	a.ports[0].setZoneLastMemberChannels(3, 12);
+	a.ports[1].setZoneLastMemberChannels(5, 10);
 	a.sent.clear();
 
 	b.defaultVelocityToLevel = 1073741824;
@@ -97,10 +95,8 @@ inline void baseline(SpecCable& a, SpecCable& b) {
 	b.receiveClock = true;
 	b.is_relative = true;
 	b.midi_thru = false;
-	b.ports[0].setZoneLastMemberChannels(1, b.ports[0].upperZoneLastMemberChannel());
-	b.ports[0].setZoneLastMemberChannels(b.ports[0].lowerZoneLastMemberChannel(), 14);
-	b.ports[1].setZoneLastMemberChannels(2, b.ports[1].upperZoneLastMemberChannel());
-	b.ports[1].setZoneLastMemberChannels(b.ports[1].lowerZoneLastMemberChannel(), 13);
+	b.ports[0].setZoneLastMemberChannels(1, 14);
+	b.ports[1].setZoneLastMemberChannels(2, 13);
 	b.sent.clear();
 }
 

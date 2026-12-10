@@ -276,6 +276,17 @@ void recountSmallestMPEZones() {
 	}
 }
 
+void forgetHeldNotes() {
+	for (MIDICable* cable :
+	     {static_cast<MIDICable*>(&upstreamUSBMIDICable1), static_cast<MIDICable*>(&upstreamUSBMIDICable2),
+	      static_cast<MIDICable*>(&upstreamUSBMIDICable3), static_cast<MIDICable*>(&dinMIDIPorts)}) {
+		cable->held = {};
+	}
+	for (MIDICableUSBHosted* cable : hostedMIDIDevices) {
+		cable->held = {};
+	}
+}
+
 // Create the midi device configuration and add to the USB midi array
 extern "C" void hostedDeviceConfigured(int32_t ip, int32_t midiDeviceNum) {
 	MIDICableUSBHosted* device = getOrCreateHostedMIDIDeviceFromDetails(&usbDeviceCurrentlyBeingSetUp[ip].name,
@@ -338,6 +349,7 @@ extern "C" void hostedDeviceDetached(int32_t ip, int32_t midiDeviceNum) {
 		if (device) { // Surely always has one?
 			device->connectionFlags &= ~(1 << midiDeviceNum);
 			device->incomingSysex.reset(); // a SysEx begun before the detach never ends
+			device->held = {};             // no note-off comes for a note held when it went
 		}
 		connectedDevice->cable[i] = nullptr;
 	}
@@ -374,6 +386,7 @@ extern "C" void detachedAsPeripheral(int32_t ip) {
 	for (MIDICableUSB* cable : {&upstreamUSBMIDICable1, &upstreamUSBMIDICable2, &upstreamUSBMIDICable3}) {
 		cable->connectionFlags = 0;
 		cable->incomingSysex.reset(); // a SysEx begun before the detach never ends
+		cable->held = {};             // no note-off comes for a note held when it went
 	}
 
 	recountSmallestMPEZones();

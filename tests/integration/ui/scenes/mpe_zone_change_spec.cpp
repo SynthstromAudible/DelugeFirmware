@@ -169,13 +169,42 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 		expect(static_cast<int32_t>(rig.lower_last())).to_equal(7);
 	});
 
-	it("leaves notes held on another cable", _ {
+	it("releases only the notes of the cable that sent the configuration", _ {
+		// Two instruments learned to channel 5, one on each cable, each holding note 64: with inputs told apart by
+		// device, a zone switched on by cable a releases a's note and leaves b's. (Told apart by none, a note-off from
+		// any cable reaches both, the configuration's as a played one's.)
 		Rig rig;
-		rig.plain->midiInput.cable = &rig.b;
+		const bool saved_differentiating = MIDIDeviceManager::differentiatingInputsByDevice;
+		MIDIDeviceManager::differentiatingInputsByDevice = true;
+		MIDIInstrument* on_b = rig.zoned;
+		on_b->midiInput.cable = &rig.b;
+		on_b->midiInput.channelOrZone = 5;
+		Rig::note_on(rig.a, 5, 64);
 		Rig::note_on(rig.b, 5, 64);
 		expect(holds(*rig.plain, 64)).to_be_true();
+		expect(holds(*on_b, 64)).to_be_true();
 		Rig::mcm(rig.a, 0, 7);
-		expect(holds(*rig.plain, 64)).to_be_true();
+		expect(holds(*rig.plain, 64)).to_be_false();
+		expect(holds(*on_b, 64)).to_be_true();
+		MIDIDeviceManager::differentiatingInputsByDevice = saved_differentiating;
+	});
+
+	it("forgets the notes held on the computer's ports when the computer goes", _ {
+		Rig rig;
+		MIDICable& usb = MIDIDeviceManager::upstreamUSBMIDICable1;
+		MIDIDeviceManager::notePeripheralConnected(0, true);
+		Rig::note_on(usb, 5, 64);
+		expect(usb.held.held(5, 64)).to_be_true();
+		MIDIDeviceManager::notePeripheralConnected(0, false);
+		expect(usb.held.held(5, 64)).to_be_false();
+	});
+
+	it("forgets every cable's held notes when the song is swapped", _ {
+		Rig rig;
+		Rig::note_on(MIDIDeviceManager::dinMIDIPorts, 5, 64);
+		expect(MIDIDeviceManager::dinMIDIPorts.held.held(5, 64)).to_be_true();
+		MIDIDeviceManager::forgetHeldNotes();
+		expect(MIDIDeviceManager::dinMIDIPorts.held.held(5, 64)).to_be_false();
 	});
 
 	it("sends the released note-offs nowhere through MIDI thru", _ {
