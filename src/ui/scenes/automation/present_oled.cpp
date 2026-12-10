@@ -64,8 +64,11 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 			return;
 		}
 		const std::optional<services::SelectedRow> selected = selected_row();
+		const bool kit = context_.owner.source == bind::ParamSource::KitRow
+		                 || context_.owner.source == bind::ParamSource::KitAffectEntire;
 		const std::string name =
-		    velocity->row_name(*context_.clip, selected ? std::optional{selected->row} : std::nullopt);
+		    folded() ? std::string{text(kit ? l10n::String::STRING_FOR_ALL_DRUMS : l10n::String::STRING_FOR_ALL_NOTES)}
+		             : velocity->row_name(*context_.clip, selected ? std::optional{selected->row} : std::nullopt);
 		std::string left;
 		std::string right;
 		if (notes->ramp) {
@@ -129,9 +132,12 @@ void AutomationScene::leds(widgets::core::LedFrame& frame) {
 	(void)frame.set(led(shell::ButtonId::Midi), instrument && source == bind::ParamSource::Midi ? kOn : kOff);
 	(void)frame.set(led(shell::ButtonId::Cv), instrument && source == bind::ParamSource::Cv ? kOn : kOff);
 	(void)frame.set(led(shell::ButtonId::Back), kOff);
-	// The clip's own affect-entire, as the clip screens light it; lit over the whole song's params.
+	// The clip's own affect-entire, as the clip screens light it; lit over the whole song's params. The note editor's
+	// shows its fold.
 	const bind::AutomationFacts* f = facts();
-	const bool affect_entire = context_.caps().affect_entire_lit || (f != nullptr && f->affect_entire(context_.clip));
+	const bool affect_entire =
+	    mode() == Mode::Note ? folded()
+	                         : context_.caps().affect_entire_lit || (f != nullptr && f->affect_entire(context_.clip));
 	(void)frame.set(led(shell::ButtonId::AffectEntire), affect_entire ? kOn : kOff);
 	if (track_audition_) {
 		// The auditioned track's type blinks; an audio track has no type button.

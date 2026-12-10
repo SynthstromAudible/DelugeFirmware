@@ -19,7 +19,11 @@
 
 #include "cppspec.hpp"
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <span>
 #include <string>
@@ -86,6 +90,26 @@ project::NoteRowAddress named_row(uint8_t y) {
 	const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
 	return std::get<project::NoteRowAddress>(facts.row_at(current_clip(), y));
 }
+
+/// @brief A note on the kit's row @p row (from the bottom) at square @p x, at @p velocity.
+void add_kit_note(size_t row, int32_t x, int32_t velocity) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* const stack = currentSong->setupModelStackWithCurrentClip(memory);
+	ModelStackWithNoteRow* const on = getCurrentInstrumentClip()->getNoteRowOnScreen(ne::kKitRows[row], stack);
+	ne::detail::add_note(on, x, velocity);
+}
+
+/// @brief The fold step over column @p x at the clip's navigation.
+bind::FoldStep fold_step(uint8_t x) {
+	const bind::FoldLayout layout = deluge::gui::shell_host::velocity_facts().fold_layout(current_clip());
+	return {.clip = current_clip(), .pos = layout.starts[x], .end = layout.starts[x + 1]};
+}
+
+/// @brief Every bar of the current clip's fold, in the order the facts hand them.
+struct Bars final : bind::FoldBars {
+	void add(const bind::FoldBar& bar) override { all.push_back(bar); }
+	std::vector<bind::FoldBar> all;
+};
 
 } // namespace
 
@@ -240,6 +264,109 @@ describe velocity_edits("velocity editor ports", ${
 		edits.end_step();
 		expect(highest_on(ne::kNoteRows[0])[last]).to_equal(100);
 		expect(highest_on(ne::kNoteRows[0])[1]).to_equal(60);
+	});
+
+	// ---- The velocity fold's reads and writes: every row of the clip at once. ----
+
+	it("lays the fold's columns out at the clip's navigation, each spanning to the next's start", _ {
+		OnView rig{K::KIT};
+		const bind::FoldLayout layout = deluge::gui::shell_host::velocity_facts().fold_layout(current_clip());
+		expect(layout.starts[0]).to_equal(0u);
+		for (size_t x = 0; x < bind::kVelocityColumns; ++x) {
+			expect(layout.starts[x + 1]).to_be_greater_than(layout.starts[x]);
+			expect(layout.past_end[x]).to_be_false(std::format("column {} inside the clip", x));
+		}
+		zoom_out(4);
+		const bind::FoldLayout wide = deluge::gui::shell_host::velocity_facts().fold_layout(current_clip());
+		expect(wide.past_end[15]).to_be_true("zoomed out, the last column lies past the clip's end");
+	});
+
+	// Each row with notes hands its squares in row order, coloured by its index in a kit.
+	it("hands every row's bars with their kind, highest velocity and row colour", _ {
+		OnView rig{K::KIT};
+		Bars bars;
+		deluge::gui::shell_host::velocity_facts().fold_bars(current_clip(), bars);
+		const auto bar_at = [&](uint8_t x, uint8_t highest) {
+			return std::ranges::find_if(bars.all, [&](const bind::FoldBar& b) { return b.x == x && b.highest == highest; });
+		};
+		const auto row0 = bar_at(2, 60);
+		const auto row1 = bar_at(5, 80);
+		const auto row2 = bar_at(9, 100);
+		const auto found = [&](auto at) { return at != bars.all.end(); };
+		expect(found(row0)).to_be_true("the first row's bar");
+		expect(found(row1)).to_be_true("the second row's bar");
+		expect(found(row2)).to_be_true("the third row's bar");
+		if (found(row0) && found(row1) && found(row2)) {
+			expect(std::to_underlying(row0->kind)).to_equal(std::to_underlying(bind::SquareKind::Head));
+			// The clip view's colour: the row's index, the clip's offset and the row's own.
+			InstrumentClip* clip = getCurrentInstrumentClip();
+			const auto hue = [&](size_t r) {
+				int32_t index = 0;
+				NoteRow* row = clip->getNoteRowOnScreen(ne::kKitRows[r], currentSong, &index);
+				return index + clip->colourOffset() + row->getColourOffset(clip);
+			};
+			expect(row0->hue_index).to_equal(hue(0), "the first row by its index");
+			expect(row1->hue_index).to_equal(hue(1));
+			expect(row2->hue_index).to_equal(hue(2));
+			expect(row1 - row0).to_be_greater_than(std::ptrdiff_t{0}, "the second row after the first");
+			expect(row2 - row1).to_be_greater_than(std::ptrdiff_t{0}, "the third after the second");
+		}
+		expect(std::ranges::count_if(bars.all, [](const bind::FoldBar& b) { return b.x == 0; })).to_equal(std::ptrdiff_t{0}, "no bar on an empty square");
+	});
+
+	// One ratio over every row: the column's highest note (80) takes the velocity, the other keeps its ratio.
+	it("scales a fold step's notes in every row by one ratio, as one undo step", _ {
+		OnView rig{K::KIT};
+		add_kit_note(1, 2, 80);
+		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();
+		const int32_t undo = ne::undo_steps();
+		edits.scale_step(fold_step(2), 110);
+		edits.end_step();
+		expect(highest_on(ne::kKitRows[0])[2]).to_equal(83, "60 * 110 / 80 = 82.5, rounded");
+		expect(highest_on(ne::kKitRows[1])[2]).to_equal(110);
+		expect(highest_on(ne::kKitRows[0])[3]).to_equal(60, "the next step untouched");
+		expect(ne::undo_steps()).to_equal(undo + 1);
+	});
+
+	it("ramps the fold's steps, each by its own ratio, as one undo step", _ {
+		OnView rig{K::KIT};
+		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();
+		const std::array steps{bind::ScaledStep{.step = fold_step(2), .highest = 30},
+		                       bind::ScaledStep{.step = fold_step(5), .highest = 70},
+		                       bind::ScaledStep{.step = fold_step(9), .highest = 110}};
+		const int32_t undo = ne::undo_steps();
+		edits.ramp_steps(steps);
+		edits.end_step();
+		expect(highest_on(ne::kKitRows[0])[2]).to_equal(30);
+		expect(highest_on(ne::kKitRows[1])[5]).to_equal(70);
+		expect(highest_on(ne::kKitRows[2])[9]).to_equal(110);
+		expect(ne::undo_steps()).to_equal(undo + 1);
+	});
+
+	it("nudges every note of a fold step, clamped, and gives the highest after", _ {
+		OnView rig{K::KIT};
+		add_kit_note(1, 2, 80);
+		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();
+		expect(edits.nudge_step(fold_step(2), 5)).to_equal(std::optional<uint8_t>{85});
+		expect(highest_on(ne::kKitRows[0])[2]).to_equal(65);
+		expect(edits.nudge_step(fold_step(2), 100)).to_equal(std::optional<uint8_t>{127});
+		expect(highest_on(ne::kKitRows[0])[2]).to_equal(127, "clamped");
+		expect(edits.nudge_step(fold_step(0), 5)).to_equal(std::optional<uint8_t>{}, "no note on the step");
+		edits.end_step();
+	});
+
+	// A row whose own loop ends before the step does not reach it: its note there is left alone.
+	it("leaves a row whose loop ends before the step alone, in a scale and a nudge", _ {
+		OnView rig{K::KIT};
+		const bind::FoldStep step = fold_step(14);
+		getCurrentInstrumentClip()->getNoteRowOnScreen(ne::kKitRows[0], currentSong)->setLoopLengthIfIndependent(
+		    static_cast<int32_t>(step.pos));
+		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();
+		edits.scale_step(step, 120);
+		expect(edits.nudge_step(step, 5)).to_equal(std::optional<uint8_t>{});
+		edits.end_step();
+		getCurrentInstrumentClip()->getNoteRowOnScreen(ne::kKitRows[0], currentSong)->setLoopLengthIfIndependent(0);
+		expect(highest_on(ne::kKitRows[0])[14]).to_equal(60);
 	});
 
 	// A pad strikes at 255, the instrument's default; the audition sounds that default, not a fixed velocity.

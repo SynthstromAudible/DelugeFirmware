@@ -119,6 +119,37 @@ Scaled scaled(::NoteRow& row, const project::NoteSpan& notes, uint8_t highest) {
 	return out;
 }
 
+/// @brief The highest velocity of the notes a square of @p row shows: a head's or a tail's note, or every note starting
+///        in a blurred square.
+uint8_t square_highest(::NoteRow& row, const SquareInfo& info) {
+	if (info.squareType != SQUARE_BLURRED) {
+		return info.firstNote != nullptr ? static_cast<uint8_t>(info.firstNote->getVelocity()) : uint8_t{0};
+	}
+	uint8_t top = 0;
+	for (int32_t i = row.notes.firstAtOrAfter(info.squareStartPos);
+	     i < std::ssize(row.notes) && row.notes[i].pos < info.squareEndPos; ++i) {
+		top = std::max<uint8_t>(top, static_cast<uint8_t>(row.notes[i].getVelocity()));
+	}
+	return top;
+}
+
+/// @brief @p each(row, address) for every row of @p clip with notes whose loop reaches @p pos, as the fold's writes
+///        reach them.
+template <typename Each>
+void for_each_row_reaching(::InstrumentClip& clip, uint32_t pos, Each&& each) {
+	for (::NoteRow& row : clip.noteRows) {
+		if (row.notes.empty()) {
+			continue;
+		}
+		const std::optional<project::NoteRowAddress> address = bridge::address_of(clip, row);
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* stack = address ? row_stack(memory, *address) : nullptr;
+		if (stack != nullptr && static_cast<int64_t>(pos) < stack->getLoopLength()) {
+			each(row, *address);
+		}
+	}
+}
+
 class HostVelocityFacts final : public bind::VelocityFacts {
 public:
 	[[nodiscard]] bind::VelocityRow row_squares(project::RowAddress address) const override {
@@ -218,6 +249,55 @@ public:
 	[[nodiscard]] project::RowAddress row_at(project::ClipAddress /*clip*/, uint8_t y) const override {
 		return views::clip_row_address_at(y);
 	}
+
+	[[nodiscard]] bind::FoldLayout fold_layout(project::ClipAddress address) const override {
+		bind::FoldLayout out{};
+		::InstrumentClip* clip = instrument_clip(project::ClipId{address.clip_id});
+		const int32_t length = clip != nullptr ? clip->getMaxLength() : 0;
+		for (int32_t x = 0; x <= kDisplayWidth; ++x) {
+			const int32_t start = instrumentClipView.getPosFromSquare(x);
+			out.starts[x] = static_cast<uint32_t>(std::max<int32_t>(start, 0));
+			if (x < kDisplayWidth) {
+				out.past_end[x] = start >= length || !instrumentClipView.isSquareDefined(x);
+			}
+		}
+		return out;
+	}
+
+	void fold_bars(project::ClipAddress address, bind::FoldBars& into) const override {
+		::InstrumentClip* clip = instrument_clip(project::ClipId{address.clip_id});
+		if (clip == nullptr || clip->output == nullptr) {
+			return;
+		}
+		const bool kit = clip->output->type == OutputType::KIT;
+		for (int32_t i = 0; i < std::ssize(clip->noteRows); ++i) {
+			::NoteRow& row = clip->noteRows[i];
+			const std::optional<project::NoteRowAddress> named =
+			    row.notes.empty() ? std::nullopt : bridge::address_of(*clip, row);
+			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+			ModelStackWithNoteRow* stack = named ? row_stack(memory, *named) : nullptr;
+			if (stack == nullptr) {
+				continue;
+			}
+			SquareInfo info[kDisplayWidth];
+			row.getRowSquareInfo(stack->getLoopLength(), info);
+			// The clip view's colour for the row: a kit's by its index, a melodic row's by its pitch.
+			const int32_t hue_index = (kit ? i : row.y()) + clip->colourOffset() + row.getColourOffset(clip);
+			for (int32_t x = 0; x < kDisplayWidth; ++x) {
+				const bind::SquareKind kind = info[x].squareType == SQUARE_NOTE_HEAD   ? bind::SquareKind::Head
+				                              : info[x].squareType == SQUARE_NOTE_TAIL ? bind::SquareKind::Tail
+				                              : info[x].squareType == SQUARE_BLURRED   ? bind::SquareKind::Blurred
+				                                                                       : bind::SquareKind::None;
+				if (kind == bind::SquareKind::None) {
+					continue;
+				}
+				into.add({.x = static_cast<uint8_t>(x),
+				          .kind = kind,
+				          .highest = square_highest(row, info[x]),
+				          .hue_index = hue_index});
+			}
+		}
+	}
 };
 
 class HostVelocityEdits final : public bind::VelocityEdits {
@@ -279,22 +359,33 @@ public:
 	}
 
 	void ramp_steps(std::span<const bind::ScaledStep> steps) override {
-		// Each step's notes on every row of the clip whose loop reaches it.
+		// Each step's notes on every row whose loop reaches it, scaled by one ratio: the step's highest note over all
+		// those rows becomes the step's velocity.
 		for (const bind::ScaledStep& step : steps) {
 			::InstrumentClip* clip = instrument_clip(project::ClipId{step.step.clip.clip_id});
 			if (clip == nullptr) {
 				continue;
 			}
-			for (::NoteRow& row : clip->noteRows) {
-				const std::optional<project::NoteRowAddress> address = bridge::address_of(*clip, row);
-				if (!address) {
-					continue;
-				}
-				const project::NoteSpan span{
-				    .row = *address, .pos = step.step.pos, .length = step.step.end - step.step.pos};
-				Scaled s = scaled(row, span, step.highest);
-				(void)apply_velocities(*address, std::move(s.entries));
+			const auto span = [&](const project::NoteRowAddress& row) {
+				return project::NoteSpan{.row = row, .pos = step.step.pos, .length = step.step.end - step.step.pos};
+			};
+			uint8_t top = 0;
+			for_each_row_reaching(*clip, step.step.pos, [&](::NoteRow& row, const project::NoteRowAddress& address) {
+				for_each_note(row, span(address), [&](Note& note) {
+					top = std::max<uint8_t>(top, static_cast<uint8_t>(note.getVelocity()));
+				});
+			});
+			if (top == 0) {
+				continue;
 			}
+			const RelativeScale scale{top, step.highest};
+			for_each_row_reaching(*clip, step.step.pos, [&](::NoteRow& row, const project::NoteRowAddress& address) {
+				std::vector<edits::SetNoteVelocities::Entry> entries;
+				for_each_note(row, span(address), [&](Note& note) {
+					entries.push_back({.pos = note.pos, .velocity = scale(static_cast<uint8_t>(note.getVelocity()))});
+				});
+				(void)apply_velocities(address, std::move(entries));
+			});
 		}
 	}
 
@@ -304,19 +395,15 @@ public:
 			return std::nullopt;
 		}
 		std::optional<uint8_t> highest;
-		for (::NoteRow& row : clip->noteRows) {
-			const std::optional<project::NoteRowAddress> address = bridge::address_of(*clip, row);
-			if (!address) {
-				continue;
-			}
+		for_each_row_reaching(*clip, step.pos, [&](::NoteRow& row, const project::NoteRowAddress& address) {
 			std::vector<edits::SetNoteVelocities::Entry> entries;
-			for_each_note(row, {.row = *address, .pos = step.pos, .length = step.end - step.pos}, [&](Note& n) {
+			for_each_note(row, {.row = address, .pos = step.pos, .length = step.end - step.pos}, [&](Note& n) {
 				const auto v = static_cast<uint8_t>(std::clamp<int32_t>(n.getVelocity() + offset, 1, 127));
 				entries.push_back({.pos = n.pos, .velocity = v});
 				highest = std::max<uint8_t>(highest.value_or(0), v);
 			});
-			(void)apply_velocities(*address, std::move(entries));
-		}
+			(void)apply_velocities(address, std::move(entries));
+		});
 		return highest;
 	}
 

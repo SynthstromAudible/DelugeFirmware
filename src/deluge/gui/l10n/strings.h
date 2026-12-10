@@ -1235,6 +1235,12 @@ enum class String : size_t {
 	// English literal (`RenameMidiCCUI renameMidiCCUI{"CC Name"}`).
 	STRING_FOR_CC_NAME,
 
+	// The automation view's velocity fold: AFFECT ENTIRE's popups in the note editor, and the folded editor's row name.
+	STRING_FOR_FOLD,
+	STRING_FOR_UNFOLD,
+	STRING_FOR_ALL_NOTES,
+	STRING_FOR_ALL_DRUMS,
+
 	STRING_LAST
 };
 

@@ -1668,26 +1668,25 @@ ActionResult AutomationView::handleEditPadAction(ModelStackWithAutoParam* modelS
 	// pressing PatchSource::Velocity shortcut
 	if (velocity && !onArrangerView && clip->type == ClipType::INSTRUMENT && isUIModeActive(UI_MODE_AUDITIONING)
 	    && deluge::gui::shell_host::velocity_shortcut_at(x, y)) {
-		// don't enter if we're in a kit with affect entire enabled
-		if (!(outputType == OutputType::KIT && getAffectEntire())) {
-			// Automation edits store physical pad rows, which note-editor releases cannot match.
-			if (inAutomationEditor()) {
-				endAutomationEditPadPresses();
-			}
-			if (outputType == OutputType::KIT) {
-				potentiallyVerticalScrollToSelectedDrum((InstrumentClip*)clip, output);
-			}
-			initParameterSelection(false);
-			set_param_type(AutomationParamType::NOTE_VELOCITY);
-			clip->lastSelectedParamShortcutX = x;
-			clip->lastSelectedParamShortcutY = y;
-			blinkShortcuts();
-			renderDisplay();
-			uiNeedsRendering(&automationView);
-			// if you're in note editor, turn led on
-			if (((InstrumentClip*)clip)->wrapEditing) {
-				indicator_leds::setLedState(IndicatorLED::CROSS_SCREEN_EDIT, true);
-			}
+		// Automation edits store physical pad rows, which note-editor releases cannot match.
+		if (inAutomationEditor()) {
+			endAutomationEditPadPresses();
+		}
+		if (outputType == OutputType::KIT) {
+			potentiallyVerticalScrollToSelectedDrum((InstrumentClip*)clip, output);
+		}
+		initParameterSelection(false);
+		set_param_type(AutomationParamType::NOTE_VELOCITY);
+		clip->lastSelectedParamShortcutX = x;
+		clip->lastSelectedParamShortcutY = y;
+		// In the velocity editor the AFFECT ENTIRE LED shows the fold, not the clip's affect-entire.
+		view.setModLedStates();
+		blinkShortcuts();
+		renderDisplay();
+		uiNeedsRendering(&automationView);
+		// if you're in note editor, turn led on
+		if (((InstrumentClip*)clip)->wrapEditing) {
+			indicator_leds::setLedState(IndicatorLED::CROSS_SCREEN_EDIT, true);
 		}
 		return ActionResult::DEALT_WITH;
 	}

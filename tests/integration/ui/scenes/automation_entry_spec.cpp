@@ -151,7 +151,8 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		expect(same(frame_of(run), legacy_frame)).to_be_true();
 	});
 
-	it("refuses the note editor for a kit under affect-entire and stays on the clip view, as the shortcut pad does", _ {
+	// `main` opens a kit under affect-entire on the note editor's fold.
+	it("opens the note editor for a kit under affect-entire, as the shortcut pad does", _ {
 		ne::TwinRun run{ne::SongKind::KIT_AFFECT_ENTIRE};
 		run.begin({Step::pad(kAudition, 1, true)});
 		run.feed({Step::pad(kShortcutX, kShortcutY, true)});
@@ -163,8 +164,8 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		     .velocity_shortcut = ShortcutPad{.x = kShortcutX, .y = kShortcutY}});
 		dispatched();
 
-		expect(legacy).to_contain(std::string{"root=i"});
-		expect(ne::ui_letter(getRootUI())).to_equal('i');
+		expect(legacy).to_contain(std::string{"root=t"});
+		expect(editor()).to_equal('n');
 		expect(entry_state()).to_equal(legacy);
 	});
 

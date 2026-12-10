@@ -14,6 +14,7 @@
 #include "project/param_address.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/automation/context.h"
+#include "ui/scenes/automation/fold.h"
 #include "ui/scenes/automation/velocity.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -27,6 +28,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -109,6 +111,9 @@ public:
 	[[nodiscard]] bool pad_selection_mode() const { return pad_selection_mode_; }
 	/// @brief Whether the editor sits under the menu, the menu's param its lane.
 	[[nodiscard]] bool menu_view() const { return menu_view_; }
+	/// @brief Whether the note editor shows every row of the clip in one lane: a kit's while its affect-entire is on,
+	///        any other clip's while the scene's own fold is; never off the note editor.
+	[[nodiscard]] bool folded() const;
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kAutomationSceneKind; }
 	[[nodiscard]] bool is_root() const override { return true; }
@@ -237,6 +242,25 @@ private:
 	[[nodiscard]] views::grid::AutomationGrid::Notes present_notes() const;
 	/// @}
 
+	/// @name The velocity fold (`fold_gestures.cpp`)
+	/// @{
+	/// @brief AFFECT ENTIRE in the note editor: with nothing held, the presses ended and the fold toggled (a kit's
+	///        affect-entire, else the scene's flag), "Fold" or "Unfold" popped up.
+	shell::Result toggle_fold();
+	/// @brief A main pad in the folded note editor: a column's notes set, a midpoint or a ramp; a release.
+	shell::Result fold_pad(const shell::UiEvent& event);
+	void fold_press(uint8_t x, uint8_t y);
+	void fold_release(uint8_t x, uint8_t y);
+	/// @brief Every fold press let go, the hold's undo step closed.
+	void end_fold_presses();
+	/// @brief A horizontal turn with a fold press held: each held column's notes moved a step a detent, once a column.
+	void fold_nudge(int8_t offset);
+	[[nodiscard]] size_t fold_press_count() const;
+	/// @brief The clip's fold columns at its navigation; none without the ports to read them.
+	[[nodiscard]] std::optional<std::array<FoldColumn, bind::kVelocityColumns>> fold_columns() const;
+	[[nodiscard]] views::grid::AutomationGrid::Fold present_fold() const;
+	/// @}
+
 	/// @name The select encoder (`automation/walk.cpp`)
 	/// @{
 	/// @brief A select turn: the owner's next param (five on with SHIFT), the pads held or selected kept; a MIDI
@@ -309,6 +333,10 @@ private:
 	bool menu_view_ = false;
 	/// The horizontal encoder's button held for the zoom (legacy's `UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON`).
 	bool x_holding_ = false;
+	/// The fold of every clip but a kit, whose fold is its affect-entire: one flag for them all, never saved.
+	bool folded_melodic_ = false;
+	/// The folded note editor's held pads. They take no `NoteEditSession` press and set no UI mode.
+	std::array<std::optional<FoldPress>, services::kMaxEditPresses> fold_presses_{};
 	timeline::TimelineState timeline_{};
 	std::optional<uint32_t> blink_anchor_ms_{};
 	uint32_t blink_fired_step_ = UINT32_MAX;

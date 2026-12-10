@@ -877,16 +877,42 @@ std::vector<LedgerCase> fix_cases() {
 	return out;
 }
 
+/// @brief A note on the kit's row @p row (from the bottom) at square @p x, at @p velocity.
+void add_kit_note(size_t row, int32_t x, int32_t velocity) {
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* const stack = currentSong->setupModelStackWithCurrentClip(memory);
+	ModelStackWithNoteRow* const on = getCurrentInstrumentClip()->getNoteRowOnScreen(ne::kKitRows[row], stack);
+	if (on != nullptr && on->getNoteRowAllowNull() != nullptr) {
+		ne::detail::add_note(on, x, velocity);
+	}
+}
+
+/// @brief The kit's first row given notes on squares 4, 6, 7, 8, 10, 11 and 13, so every square from 2 to 14 has a
+///        note starting: a ramp from square 2 to square 14 runs over 13 step columns.
+void kit_thirteen_steps() {
+	for (const int32_t x : {4, 6, 7, 8, 10, 11, 13}) {
+		add_kit_note(0, x, 60);
+	}
+}
+
+/// @brief The kit's second row given a note on square 2 at 80, where its first row has one at 60: a column of two
+///        rows at different velocities.
+void kit_shared_column() {
+	add_kit_note(1, 2, 80);
+}
+
 /// @brief The cases `main` decides, each tied to the snapshot recorded on `main` that decides it: the velocity fold
 ///        and the unfolded note editor's changes, and where `next`'s legacy draws what `main` does not.
 std::vector<LedgerCase> main_cases() {
 	std::vector<LedgerCase> out;
-	auto add = [&](std::string name, K song, int row, uint8_t task, std::string_view emulator, Steps steps) {
+	auto add = [&](std::string name, K song, int row, uint8_t task, std::string_view emulator, Steps steps,
+	               void (*prepare)() = nullptr) {
 		out.push_back({.c = {.name = std::move(name), .steps = std::move(steps.s)},
 		               .song = song,
 		               .ledger_row = row,
 		               .task = task,
-		               .emulator = emulator});
+		               .emulator = emulator,
+		               .prepare = prepare});
 	};
 	const Steps fold = note_editor(K::KIT_AFFECT_ENTIRE);
 	// The unfolded note editor where `main` changed it.
@@ -898,28 +924,39 @@ std::vector<LedgerCase> main_cases() {
 	    note_editor(K::SYNTH).hold(ButtonId::XEnc).turn(EncoderRole::Horizontal, 1).release(ButtonId::XEnc).pad(1, 6));
 	add("note_square_highest_velocity", K::KIT, 177, 15, "a01-automation-notes:editor", note_editor(K::KIT));
 	// The fold.
-	add("fold_toggle_synth", K::SYNTH, 191, 16, "a01-automation-fold:synth_toggled",
+	add("fold_toggle_synth", K::SYNTH, 191, 16, "a01-automation-fold:synth_folded",
 	    note_editor(K::SYNTH).tap(ButtonId::AffectEntire).tap(ButtonId::AffectEntire));
-	add("fold_toggle_with_audition", K::SYNTH, 191, 16, "a01-automation-fold",
+	add("fold_toggle_with_audition", K::SYNTH, 191, 16, "a01-automation-fold:synth_toggled",
 	    note_editor(K::SYNTH)
 	        .down(kAudition, note_row(K::SYNTH, 0))
 	        .tap(ButtonId::AffectEntire)
 	        .up(kAudition, note_row(K::SYNTH, 0)));
-	add("fold_entry_kit", K::KIT_AFFECT_ENTIRE, 192, 16, "a01-automation-fold:folded_editor", fold);
-	add("fold_step_press", K::KIT_AFFECT_ENTIRE, 200, 16, "a01-automation-fold:step_press", Steps{fold}.pad(2, 5));
-	add("fold_empty_column", K::KIT_AFFECT_ENTIRE, 197, 16, "a01-automation-fold", Steps{fold}.pad(7, 5));
-	add("fold_column_midpoint", K::KIT_AFFECT_ENTIRE, 199, 16, "a01-automation-fold:midpoint",
+	add("fold_entry_kit", K::KIT_AFFECT_ENTIRE, 192, 16, "a01-automation-kit-entire:fold_kit_folded", fold);
+	add("fold_step_press", K::KIT_AFFECT_ENTIRE, 200, 16, "a01-automation-kit-entire:fold_scale_held",
+	    Steps{fold}.pad(2, 5));
+	add("fold_cross_row_scale", K::KIT_AFFECT_ENTIRE, 200, 16, "a01-automation-kit-entire:fold_scale_row1_value",
+	    Steps{fold}.down(2, 6).up(2, 6), kit_shared_column);
+	add("fold_empty_column", K::KIT_AFFECT_ENTIRE, 197, 16, "a01-automation-kit-entire:fold_empty_column",
+	    Steps{fold}.pad(7, 5));
+	add("fold_column_midpoint", K::KIT_AFFECT_ENTIRE, 199, 16, "a01-automation-kit-entire:fold_two_pads_held",
 	    Steps{fold}.down(2, 7).down(2, 5).up(2, 5).up(2, 7));
-	add("fold_ramp", K::KIT_AFFECT_ENTIRE, 198, 16, "a01-automation-fold:ramp",
+	add("fold_ramp", K::KIT_AFFECT_ENTIRE, 198, 16, "a01-automation-kit-entire:fold_ramp13_held",
 	    Steps{fold}.down(2, 2).down(14, 6).up(14, 6).up(2, 2));
-	add("fold_ramp_rounding", K::KIT_AFFECT_ENTIRE, 205, 16, "a01-automation-fold",
-	    Steps{fold}.down(2, 0).down(14, 3).up(14, 3).up(2, 0));
-	add("fold_fine_tune", K::KIT_AFFECT_ENTIRE, 202, 16, "a01-automation-fold:fine_right",
+	add("fold_ramp_rounding", K::KIT_AFFECT_ENTIRE, 205, 16, "a01-automation-kit-entire:fold_ramp13_step7",
+	    Steps{fold}.down(2, 0).down(14, 3).up(14, 3).up(2, 0), kit_thirteen_steps);
+	add("fold_fine_tune", K::KIT_AFFECT_ENTIRE, 202, 16, "a01-automation-fold:synth_fold_fine",
 	    Steps{fold}.down(2, 5).turn(EncoderRole::Horizontal, 1).turn(EncoderRole::Horizontal, -2).up(2, 5));
-	add("fold_two_pads_one_column_fine_tune", K::KIT_AFFECT_ENTIRE, 202, 16, "a01-automation-fold",
+	add("fold_two_pads_one_column_fine_tune", K::KIT_AFFECT_ENTIRE, 202, 16,
+	    "a01-automation-kit-entire:fold_two_pads_fine",
 	    Steps{fold}.down(2, 5).down(2, 6).turn(EncoderRole::Horizontal, 1).up(2, 6).up(2, 5));
-	add("fold_unfold_in_editor", K::KIT_AFFECT_ENTIRE, 191, 16, "a01-automation-fold:unfolded",
+	add("fold_unfold_in_editor", K::KIT_AFFECT_ENTIRE, 191, 16, "a01-automation-kit-entire:fold_kit_unfolded",
 	    Steps{fold}.tap(ButtonId::AffectEntire).pad(2, 5).tap(ButtonId::AffectEntire));
+	add("fold_toggle_kit_audition_held", K::KIT_AFFECT_ENTIRE, 191, 16,
+	    "a01-automation-kit-entire:fold_toggle_audition_held",
+	    Steps{fold}
+	        .down(kAudition, note_row(K::KIT_AFFECT_ENTIRE, 0))
+	        .tap(ButtonId::AffectEntire)
+	        .up(kAudition, note_row(K::KIT_AFFECT_ENTIRE, 0)));
 	// Where `next`'s legacy draws what `main` does not.
 	add("cv_first_expression_press_selects_lane", K::CV, 210, 11, "a01-automation-cv:shortcut_14_7",
 	    Steps{}.pad(kBendX, kBendY));
@@ -1069,10 +1106,7 @@ std::string run_name(std::string_view name, bool playing) {
 
 /// @brief The cases `main` decides whose snapshot the parity scripts do not take yet: the note editor's and the
 ///        fold's tasks add each one, and any other case must name its snapshot.
-constexpr std::array kAwaitingSnapshot{
-    std::string_view{"note_blurred_adjust"}, std::string_view{"fold_toggle_with_audition"},
-    std::string_view{"fold_empty_column"}, std::string_view{"fold_two_pads_one_column_fine_tune"},
-    std::string_view{"fold_ramp_rounding"}};
+constexpr std::array kAwaitingSnapshot{std::string_view{"note_blurred_adjust"}};
 
 /// @brief Whether the parity script @p emulator names (`<script>` or `<script>:<snapshot>`) exists and, when it names
 ///        a snapshot, takes it.
@@ -1124,6 +1158,58 @@ struct LegacyRun {
 	/// @brief Time passing with no input, then a frame.
 	void settle(uint16_t ms) { feed(Steps{}.idle(ms)); }
 };
+
+/// @brief Where the scene's own frames for the fold's cases are frozen: the fold has no legacy counterpart, so the
+///        scene's frames, checked against `main`'s snapshots, are what a later scene is compared with.
+std::filesystem::path fold_oracle_dir() {
+	return std::filesystem::path{DELUGE_REPO_ROOT} / "tests" / "golden" / "ui" / "automation_oracle" / "fold";
+}
+
+/// @brief The fold's cases: those `main` decides that the fold's task ports.
+constexpr uint8_t kFoldTask = 16;
+
+/// @brief A live run of steps into the scene, from the case's start on a fresh song of @p kind (made ready by
+///        @p prepare), a frame after each; the popups every frame raised are kept in order.
+struct SceneRun {
+	am::Rig rig;
+	am::LegacySide legacy{rig, false};
+	am::SceneSide side{rig, legacy.popups()};
+	uint32_t at_ms = diff::kFirstFrameMs;
+	diff::Frame last;
+	std::string popups;
+
+	explicit SceneRun(K kind, void (*prepare)() = nullptr) : rig(kind) {
+		rig.prepare = prepare;
+		side.enter();
+		last = side.frame(at_ms);
+	}
+	void feed(const Steps& steps) {
+		for (const diff::Step& step : steps.s) {
+			at_ms += 1;
+			side.feed(step, at_ms);
+			at_ms += step.wait_ms;
+			last = side.frame(at_ms);
+			popups += last.popups;
+		}
+	}
+	[[nodiscard]] static const deluge::ui::scenes::automation::AutomationScene& scene() {
+		return am::SceneSide::scene();
+	}
+};
+
+/// @brief The highest velocity of the square at column @p x on the kit's row @p row (from the bottom), or the melodic
+///        clip's row @p row; 0 for none.
+int square_velocity(K k, size_t row, uint8_t x) {
+	const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
+	const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
+	return facts.row_squares(facts.row_at(clip, note_row(k, row))).squares[x].highest;
+}
+
+/// @brief Whether a frame's model shows AFFECT ENTIRE's LED lit.
+bool affect_entire_lit(const std::string& model) {
+	const std::string led = std::format("b{} ", static_cast<int>(ButtonId::AffectEntire));
+	return model.find(" " + led) != std::string::npos || model.find("=" + led) != std::string::npos;
+}
 
 /// @brief The low-pass filter's lane on the current clip's instrument, as the param editor writes it.
 std::optional<project::ParamAddress> lpf_address() {
@@ -2034,6 +2120,226 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		scene.feed(diff::Step::pad(kAudition, row, false), ++at);
 		(void)scene.frame(++at);
 		expect(isUIModeActive(UI_MODE_QUANTIZE)).to_be_false("the release ends the quantize");
+	});
+
+	// The fold's cases run on the scene and compare with its frozen frames, recorded with `AUTOMATION_FOLD_ORACLE_OUT`
+	// naming a directory once the cases' values were checked against `main`'s (the examples below and the snapshots).
+	it("agrees with its frozen frames on the fold's cases, which main decides, stopped and playing", _ {
+		am::Rig rig{K::SYNTH};
+		am::LegacySide legacy{rig, false, true};
+		am::SceneSide scene{rig, legacy.popups()};
+		const char* const out = std::getenv("AUTOMATION_FOLD_ORACLE_OUT");
+		size_t ran = 0;
+		for (const bool playing : {false, true}) {
+			for (const LedgerCase& lc : main_cases()) {
+				if (lc.task != kFoldTask) {
+					continue;
+				}
+				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps};
+				rig.kind = lc.song;
+				rig.playing = playing;
+				rig.prepare = lc.prepare;
+				if (out != nullptr && *out != '\0') {
+					std::ofstream{std::filesystem::path{out} / diff::frozen_file_name(c.name)}
+					    << diff::frozen_encode(diff::record(c, scene));
+					continue;
+				}
+				const std::optional<std::string> text = diff::read_file(fold_oracle_dir() / diff::frozen_file_name(c.name));
+				expect(text.has_value()).to_be_true(c.name + " is frozen");
+				const std::optional<std::vector<diff::Frame>> frames = text ? diff::frozen_decode(*text) : std::nullopt;
+				if (!frames) {
+					continue;
+				}
+				diff::FrozenSide oracle{*frames};
+				expect(diff::report(c, diff::run(c, oracle, scene))).to_equal(std::string{});
+				++ran;
+			}
+		}
+		rig.playing = false;
+		rig.prepare = nullptr;
+		if (out == nullptr) {
+			expect(ran).to_be_greater_than(size_t{0}, "the fold's cases ran");
+		}
+	});
+
+	// ---- The velocity fold (`main`'s #5365). `main` decides each: the values are its `VelocityFold`'s on the same
+	// presses, and the parity scripts' snapshots named in `main_cases` show them on `main`'s image. ----
+
+	// A kit under AFFECT ENTIRE opens the note editor folded, from the automation view's velocity shortcut and from the
+	// instrument clip view's, where both refused it before.
+	it("opens a kit under AFFECT ENTIRE folded from the velocity shortcut, as main does", _ {
+		SceneRun run{K::KIT_AFFECT_ENTIRE};
+		run.feed(note_editor(K::KIT_AFFECT_ENTIRE));
+		expect(run.last.model).to_contain(std::string{" mode=n "}, "the scene's note editor");
+		expect(SceneRun::scene().folded()).to_be_true("folded");
+		expect(affect_entire_lit(run.last.model)).to_be_true("AFFECT ENTIRE lit while folded");
+
+		LegacyRun legacy{K::KIT_AFFECT_ENTIRE};
+		legacy.feed(note_editor(K::KIT_AFFECT_ENTIRE));
+		expect(legacy.last.model).to_contain(std::string{" mode=n "}, "legacy's shortcut no longer refuses");
+
+		// The instrument clip view's shortcut, through the host's `NOTE_VELOCITY` entry.
+		LegacyRun clip{K::KIT_AFFECT_ENTIRE};
+		clip.feed(Steps{}.tap(ButtonId::Clip));
+		expect(static_cast<UI*>(getRootUI())).to_equal(static_cast<UI*>(&instrumentClipView), "the instrument clip view");
+		clip.feed(note_editor(K::KIT_AFFECT_ENTIRE));
+		expect(static_cast<UI*>(getRootUI())).to_equal(static_cast<UI*>(&automationView), "the clip view's shortcut opens the view");
+		expect(clip.last.model).to_contain(std::string{" mode=n "}, "on the note editor");
+	});
+
+	// Every note starting in the pressed column, in every row, scaled by one ratio so the highest takes the pad's
+	// velocity: the second row's 80 becomes 110 (row 6), the first row's 60 becomes 60 * 110 / 80 = 82.5, 83.
+	it("scales a fold column's notes across its rows by one ratio, as main does", _ {
+		SceneRun run{K::KIT_AFFECT_ENTIRE, kit_shared_column};
+		run.feed(note_editor(K::KIT_AFFECT_ENTIRE));
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(60);
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 1, 2)).to_equal(80);
+		const int32_t undo = ne::undo_steps();
+		run.feed(Steps{}.down(2, 6));
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(83, "the first row keeps its ratio");
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 1, 2)).to_equal(110, "the highest takes the pad's velocity");
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 3)).to_equal(60, "the next column untouched");
+		run.feed(Steps{}.up(2, 6));
+		expect(ne::undo_steps()).to_equal(undo + 1, "the hold is one undo step");
+	});
+
+	it("takes two pads' midpoint for a second press in the held fold column, as main does", _ {
+		SceneRun run{K::KIT_AFFECT_ENTIRE};
+		run.feed(note_editor(K::KIT_AFFECT_ENTIRE).down(2, 7).down(2, 5));
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(109, "(127 + 91) / 2");
+		run.feed(Steps{}.up(2, 5).up(2, 7));
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(109);
+	});
+
+	// From the held column's highest (square 2 set to 37 by its press) to the second pad's 110, over the columns with a
+	// note starting (2, 3, 5, 9, 12 and 14): 37 + 73 * i / 5, rounded.
+	it("ramps the fold's step columns between two presses, as main does", _ {
+		SceneRun run{K::KIT_AFFECT_ENTIRE};
+		run.feed(note_editor(K::KIT_AFFECT_ENTIRE).down(2, 2).down(14, 6));
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(37);
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 3)).to_equal(52);
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 1, 5)).to_equal(66);
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 2, 9)).to_equal(81);
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 1, 12)).to_equal(95);
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 14)).to_equal(110);
+		run.feed(Steps{}.up(14, 6).up(2, 2));
+	});
+
+	// 1 to 55 over 13 step columns: step 7 is 54 * 7 / 12 = 31.5 exactly, rounded up. `main`'s device build lands
+	// there too (its fast-math fraction is a reciprocal product, just over the tie).
+	it("rounds the fold ramp's true tie half up, as main's device build does", _ {
+		SceneRun run{K::KIT_AFFECT_ENTIRE, kit_thirteen_steps};
+		run.feed(note_editor(K::KIT_AFFECT_ENTIRE).down(2, 0).down(14, 3).up(14, 3).up(2, 0));
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(1);
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 2, 9)).to_equal(33, "step 7 of 13");
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 14)).to_equal(55);
+	});
+
+	// A press there holds nothing: a press in another column after it sets that column alone, with no ramp from it.
+	it("ignores a fold press on a column where no note starts, holding nothing, as main does", _ {
+		SceneRun run{K::KIT_AFFECT_ENTIRE};
+		run.feed(note_editor(K::KIT_AFFECT_ENTIRE));
+		const std::string before = ne::clip_digest(*getCurrentInstrumentClip());
+		const int32_t undo = ne::undo_steps();
+		run.feed(Steps{}.pad(7, 5));
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(before, "nothing written");
+		expect(ne::undo_steps()).to_equal(undo, "no undo step");
+		run.feed(Steps{}.down(7, 5).down(2, 5));
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(91, "a single press: the pad's velocity");
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 3)).to_equal(60, "no ramp");
+		run.feed(Steps{}.up(2, 5).up(7, 5));
+	});
+
+	// The horizontal encoder with a fold press held moves each held column's notes a step a detent. Two pads held in
+	// one column move it once a detent (QM9): `main` walks the presses, moving it twice.
+	it("fine-tunes each held fold column once a detent, two pads in one column included", _ {
+		SceneRun run{K::KIT_AFFECT_ENTIRE};
+		run.feed(note_editor(K::KIT_AFFECT_ENTIRE).down(2, 5));
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(91);
+		run.feed(Steps{}.turn(EncoderRole::Horizontal, 1));
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(92);
+		run.feed(Steps{}.turn(EncoderRole::Horizontal, -2));
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(90);
+		run.feed(Steps{}.down(2, 6));
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(100, "the midpoint of 91 and 110");
+		run.feed(Steps{}.turn(EncoderRole::Horizontal, 1));
+		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(101, "once for the column, not once a pad");
+		run.feed(Steps{}.up(2, 6).up(2, 5));
+	});
+
+	// AFFECT ENTIRE in a synth's note editor folds it and pops up "Fold", its LED lit; again unfolds it ("Unfold").
+	// With an audition held it does nothing, as `main`'s arm waits for no UI mode.
+	it("toggles a synth's fold with AFFECT ENTIRE, Fold and Unfold, the LED following, as main does", _ {
+		SceneRun run{K::SYNTH};
+		run.feed(note_editor(K::SYNTH));
+		expect(SceneRun::scene().folded()).to_be_false();
+		expect(affect_entire_lit(run.last.model)).to_be_false("unfolded: AFFECT ENTIRE dark");
+		const int32_t undo = ne::undo_steps();
+		run.feed(Steps{}.tap(ButtonId::AffectEntire));
+		expect(SceneRun::scene().folded()).to_be_true("folded");
+		expect(run.last.model).to_contain(std::string{" mode=n "}, "the editor kept");
+		expect(affect_entire_lit(run.last.model)).to_be_true("folded: AFFECT ENTIRE lit");
+		expect(run.popups).to_contain(std::string{"Fold"});
+		run.popups.clear();
+		run.feed(Steps{}.tap(ButtonId::AffectEntire));
+		expect(SceneRun::scene().folded()).to_be_false("unfolded");
+		expect(run.popups).to_contain(std::string{"Unfold"});
+		expect(ne::undo_steps()).to_equal(undo, "a toggle files no undo step");
+		const uint8_t row = note_row(K::SYNTH, 0);
+		run.feed(Steps{}.down(kAudition, row).tap(ButtonId::AffectEntire).up(kAudition, row));
+		expect(SceneRun::scene().folded()).to_be_false("an audition held refuses the toggle");
+	});
+
+	// A kit's fold is its affect-entire: AFFECT ENTIRE in the folded editor turns it off and unfolds onto the selected
+	// row, as the clip's own toggle does.
+	it("unfolds a kit by turning its affect-entire off, the editor kept, as main does", _ {
+		SceneRun run{K::KIT_AFFECT_ENTIRE};
+		run.feed(note_editor(K::KIT_AFFECT_ENTIRE).tap(ButtonId::AffectEntire));
+		expect(getCurrentInstrumentClip()->affectEntire).to_be_false("the kit's affect-entire off");
+		expect(SceneRun::scene().folded()).to_be_false();
+		expect(run.last.model).to_contain(std::string{" mode=n "});
+		expect(run.popups).to_contain(std::string{"Unfold"});
+		run.feed(Steps{}.tap(ButtonId::AffectEntire));
+		expect(getCurrentInstrumentClip()->affectEntire).to_be_true("on again");
+		expect(SceneRun::scene().folded()).to_be_true();
+	});
+
+	// The melodic flag is the scene's, one for every non-kit clip, unsaved: it outlives leaving the editor, and a fresh
+	// scene (a boot) starts unfolded.
+	it("keeps a synth's fold through leaving the editor and loses it on a fresh start, as main does", _ {
+		{
+			SceneRun run{K::SYNTH};
+			run.feed(note_editor(K::SYNTH).tap(ButtonId::AffectEntire).then(to_overview()));
+			expect(run.last.model).to_contain(std::string{" mode=o "}, "the overview");
+			expect(SceneRun::scene().folded()).to_be_false("off the editor");
+			run.feed(note_editor(K::SYNTH));
+			expect(SceneRun::scene().folded()).to_be_true("back in the editor, folded");
+		}
+		SceneRun fresh{K::SYNTH};
+		fresh.feed(note_editor(K::SYNTH));
+		expect(SceneRun::scene().folded()).to_be_false("a fresh start");
+	});
+
+	// A fold ramp and a fine-tune in one hold file one undo step.
+	it("files a fold hold's ramp and fine-tune as one undo step, as main does", _ {
+		SceneRun run{K::KIT_AFFECT_ENTIRE};
+		run.feed(note_editor(K::KIT_AFFECT_ENTIRE));
+		const int32_t undo = ne::undo_steps();
+		run.feed(Steps{}.down(2, 2).down(14, 6).turn(EncoderRole::Horizontal, 1).up(14, 6).up(2, 2));
+		expect(ne::undo_steps()).to_equal(undo + 1);
+	});
+
+	// `main`'s AFFECT ENTIRE LED in the note editor shows the fold, not the clip's affect-entire: legacy's view, which
+	// has no melodic fold, lights it for a kit under affect-entire only.
+	it("lights AFFECT ENTIRE in legacy's note editor for a kit under affect-entire only, as main does", _ {
+		const auto lit = [] { return indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::AFFECT_ENTIRE)]; };
+		LegacyRun synth{K::SYNTH};
+		synth.feed(note_editor(K::SYNTH));
+		expect(synth.last.model).to_contain(std::string{" mode=n "});
+		expect(static_cast<bool>(lit())).to_be_false("a synth's editor, unfolded");
+		LegacyRun kit{K::KIT_AFFECT_ENTIRE};
+		kit.feed(note_editor(K::KIT_AFFECT_ENTIRE));
+		expect(static_cast<bool>(lit())).to_be_true("a kit under affect-entire");
 	});
 
 	// CROSS_SCREEN alone toggles the arrangement's follow mode, which keeps the screen on the play cursor as playback

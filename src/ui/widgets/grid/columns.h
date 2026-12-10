@@ -276,7 +276,7 @@ inline constexpr std::array<RGB, kColumnRows> kVelocityRowBlur{
 /// than a caller-supplied colour. The square type is a genuine model read --
 /// `SquareInfo::squareType`, filled by `NoteRow::getSquareInfo` -- so it becomes a field here.
 struct VelocityData {
-	/// `squareInfo.averageVelocity` (velocity.cpp, passed as `value`), 0..127.
+	/// The square's highest velocity, 0..127.
 	uint8_t velocity = 0;
 	/// `squareInfo.squareType` (velocity.cpp).
 	NoteSquare square = NoteSquare::None;

@@ -176,6 +176,8 @@ add_library(deluge_ui_scenes STATIC
     # The automation view, a root scene. See `ui/scenes/automation/automation_scene.h`.
     automation/automation_scene.cpp
     automation/note_gestures.cpp
+    automation/fold.cpp
+    automation/fold_gestures.cpp
     automation/param_gestures.cpp
     automation/walk.cpp
     automation/arrangement.cpp

@@ -170,8 +170,8 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 }
 
 Result AutomationScene::enter_note_editor() {
-	// A kit under affect-entire has no row's velocities to edit.
-	if (context_.owner.source == ParamSource::KitAffectEntire || !context_.allows(Mode::Note) || !context_.clip) {
+	// A kit under affect-entire opens on its fold.
+	if (!context_.allows(Mode::Note) || !context_.clip) {
 		return handled();
 	}
 	services::NoteEditSession* s = edit_session();
@@ -187,6 +187,7 @@ Result AutomationScene::enter_note_editor() {
 			}
 		}
 	}
+	end_fold_presses();
 	base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
 	ports_->automation_selection->select_note_velocity(context_.owner, kVelocityShortcut);
 	pad_selection_mode_ = false;
@@ -432,6 +433,10 @@ Result AutomationScene::note_horizontal(int8_t offset, const UiContext& ctx) {
 		if (selected && ports_->note_row_edits != nullptr) {
 			ports_->note_row_edits->rotate(selected->row, offset);
 		}
+		return repainted();
+	}
+	if (folded() && fold_press_count() != 0) {
+		fold_nudge(offset);
 		return repainted();
 	}
 	if (auditioning && !pressed) {

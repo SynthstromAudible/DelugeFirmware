@@ -156,6 +156,9 @@ views::grid::AutomationGrid AutomationScene::present_grid() const {
 	if (mode() == Mode::Param) {
 		d.body = present_editor();
 	}
+	else if (folded()) {
+		d.body = present_fold();
+	}
 	else if (mode() == Mode::Note) {
 		d.body = present_notes();
 	}

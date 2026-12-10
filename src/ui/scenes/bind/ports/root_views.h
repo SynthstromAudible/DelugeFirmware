@@ -50,8 +50,8 @@ struct AutomationEntry {
 		RESUME,        ///< as the clip (or the song) last left it: CLIP's arm
 		OVERVIEW,      ///< the overview, the clip's (or the song's) selection cleared
 		PARAM,         ///< on `param`
-		NOTE_VELOCITY, ///< the note editor on velocity, from `velocity_shortcut` (refused for a kit under
-		               ///< affect-entire)
+		NOTE_VELOCITY, ///< the note editor on velocity, from `velocity_shortcut` (a kit under affect-entire opens
+		               ///< folded)
 	};
 	From from = From::CLIP;
 	Mode mode = Mode::RESUME;

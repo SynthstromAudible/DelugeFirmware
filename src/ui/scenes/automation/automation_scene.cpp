@@ -75,6 +75,8 @@ void AutomationScene::set_ports(const bind::Ports* ports) {
 
 void AutomationScene::reset() {
 	editor_ = Overview{};
+	fold_presses_ = {};
+	folded_melodic_ = false;
 	pad_selection_mode_ = false;
 	menu_view_ = false;
 	x_holding_ = false;
@@ -109,6 +111,8 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
                            const project::Song* model) {
 	model_ = model;
 	x_holding_ = false;
+	// Fold presses left from the last visit are stale.
+	end_fold_presses();
 	const bool arrangement = entry.from == bind::AutomationEntry::From::ARRANGEMENT;
 	context_.clip = arrangement ? std::nullopt : clip;
 	context_.kind = arrangement ? ContextKind::Arrangement : ContextKind::InstrumentClip;
@@ -229,6 +233,7 @@ bind::LaneWindow AutomationScene::window() const {
 }
 
 void AutomationScene::select(project::ParamTarget target, std::optional<bind::ShortcutPad> pad) {
+	end_fold_presses();
 	if (ports_ != nullptr && ports_->automation_selection != nullptr) {
 		ports_->automation_selection->select_param(context_.owner, target, pad);
 	}
@@ -236,6 +241,7 @@ void AutomationScene::select(project::ParamTarget target, std::optional<bind::Sh
 }
 
 void AutomationScene::to_overview() {
+	end_fold_presses();
 	if (ports_ != nullptr && ports_->automation_selection != nullptr) {
 		ports_->automation_selection->clear_param(context_.owner);
 	}
@@ -331,7 +337,7 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 		return editor_pad(event, ctx);
 	}
 	if (mode() == Mode::Note && (!ctx.shift || !on)) {
-		return note_pad(event, ctx);
+		return folded() ? fold_pad(event) : note_pad(event, ctx);
 	}
 	if (on && ctx.shift && mode() == Mode::Param && event.x == kRenameX && event.y == kRenameY
 	    && context_.owner.source == ParamSource::Midi) {
@@ -467,6 +473,10 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 	case ButtonId::AffectEntire:
 		if (!on) {
 			return Result::unhandled();
+		}
+		// In the note editor it folds or unfolds the editor.
+		if (mode() == Mode::Note) {
+			return toggle_fold();
 		}
 		// A kit's affect-entire toggles; whatever the context, the selection goes back to the overview.
 		if (context_.kind == ContextKind::InstrumentClip && kit_source(context_.owner.source) && idle() && context_.clip

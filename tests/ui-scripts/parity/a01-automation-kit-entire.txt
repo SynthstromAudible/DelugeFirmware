@@ -2,8 +2,15 @@
 # with notes on its first three rows. With no row selected CLIP opens the overview with the permanent popup SELECT A
 # ROW OR AFFECT ENTIRE; AFFECT ENTIRE turned on shows the kit's own params, a shortcut selects the kit LPF frequency,
 # and a single pad, a range and a gold knob write, with interpolation on and off; the select walk and the select push
-# into the kit's global menu and BACK; AFFECT ENTIRE turned off in the editor returns to the popup. Every snapshot has
-# a 1 s window.
+# into the kit's global menu and BACK; AFFECT ENTIRE turned off in the editor returns to the popup. Then the velocity
+# fold: the second row's note editor adds notes in columns 3, 4 (at 110), 7 and 11, so columns 0 to 12 each have a note
+# starting; from the clip view with AFFECT ENTIRE on, the velocity shortcut opens the editor folded. A press scales
+# column 4's two rows by one ratio, a press on an empty column does nothing, two pads in one column take their
+# midpoint, the horizontal encoder fine-tunes two pads held in one column (once on ours, twice on `main`), AFFECT
+# ENTIRE with an audition held does nothing, and a ramp over 13 columns from 37 to 91 puts column 7 on its exact tie,
+# 69, read back in the unfolded row's editor after AFFECT ENTIRE unfolds it. The kit's rows
+# take random colours, so the added notes' pads, and from the fold on every main pad, compare as lit or unlit only.
+# Every snapshot has a 1 s window.
 # card: content/bare.img
 100    snapshot boot
 400    random_colour 17 0
@@ -185,3 +192,181 @@
 85060  button Clip down
 85080  button Clip up
 85980  snapshot clip_view
+86300  pad 17 1 down
+86600  pad 15 1 down
+86640  pad 15 1 up
+86900  pad 17 1 up
+87900  snapshot fold_row_editor
+88200  pad 4 6 down
+88240  pad 4 6 up
+88440  pad 3 3 down
+88480  pad 3 3 up
+88680  pad 7 3 down
+88720  pad 7 3 up
+88920  pad 11 3 down
+88960  pad 11 3 up
+89960  snapshot fold_row_added
+90250  random_colour 3 1
+90250  random_colour 4 1
+90250  random_colour 7 1
+90250  random_colour 11 1
+90260  button Clip down
+90280  button Clip up
+91180  snapshot fold_clip_view
+91480  button AffectEntire down
+91500  button AffectEntire up
+92400  snapshot fold_clip_entire_on
+92650  random_colour 0 1
+92650  random_colour 0 2
+92650  random_colour 0 3
+92650  random_colour 0 4
+92650  random_colour 0 5
+92650  random_colour 0 6
+92650  random_colour 0 7
+92650  random_colour 1 0
+92650  random_colour 1 1
+92650  random_colour 1 3
+92650  random_colour 1 4
+92650  random_colour 1 5
+92650  random_colour 1 6
+92650  random_colour 1 7
+92650  random_colour 2 0
+92650  random_colour 2 2
+92650  random_colour 2 3
+92650  random_colour 2 4
+92650  random_colour 2 5
+92650  random_colour 2 6
+92650  random_colour 2 7
+92650  random_colour 3 0
+92650  random_colour 3 2
+92650  random_colour 3 3
+92650  random_colour 3 4
+92650  random_colour 3 5
+92650  random_colour 3 6
+92650  random_colour 3 7
+92650  random_colour 4 2
+92650  random_colour 4 3
+92650  random_colour 4 4
+92650  random_colour 4 5
+92650  random_colour 4 6
+92650  random_colour 4 7
+92650  random_colour 5 0
+92650  random_colour 5 1
+92650  random_colour 5 3
+92650  random_colour 5 4
+92650  random_colour 5 5
+92650  random_colour 5 6
+92650  random_colour 5 7
+92650  random_colour 6 0
+92650  random_colour 6 2
+92650  random_colour 6 3
+92650  random_colour 6 4
+92650  random_colour 6 5
+92650  random_colour 6 6
+92650  random_colour 6 7
+92650  random_colour 7 0
+92650  random_colour 7 2
+92650  random_colour 7 3
+92650  random_colour 7 4
+92650  random_colour 7 5
+92650  random_colour 7 6
+92650  random_colour 7 7
+92650  random_colour 8 1
+92650  random_colour 8 2
+92650  random_colour 8 3
+92650  random_colour 8 4
+92650  random_colour 8 5
+92650  random_colour 8 6
+92650  random_colour 8 7
+92650  random_colour 9 0
+92650  random_colour 9 1
+92650  random_colour 9 3
+92650  random_colour 9 4
+92650  random_colour 9 5
+92650  random_colour 9 6
+92650  random_colour 9 7
+92650  random_colour 10 0
+92650  random_colour 10 2
+92650  random_colour 10 3
+92650  random_colour 10 4
+92650  random_colour 10 5
+92650  random_colour 10 6
+92650  random_colour 10 7
+92650  random_colour 11 0
+92650  random_colour 11 2
+92650  random_colour 11 3
+92650  random_colour 11 4
+92650  random_colour 11 5
+92650  random_colour 11 6
+92650  random_colour 11 7
+92650  random_colour 12 1
+92650  random_colour 12 2
+92650  random_colour 12 3
+92650  random_colour 12 4
+92650  random_colour 12 5
+92650  random_colour 12 6
+92650  random_colour 12 7
+92650  random_colour 13 0
+92650  random_colour 13 1
+92650  random_colour 13 2
+92650  random_colour 13 3
+92650  random_colour 13 4
+92650  random_colour 13 5
+92650  random_colour 13 6
+92650  random_colour 13 7
+92650  random_colour 14 0
+92650  random_colour 14 1
+92650  random_colour 14 2
+92650  random_colour 14 3
+92650  random_colour 14 4
+92650  random_colour 14 5
+92650  random_colour 14 6
+92650  random_colour 14 7
+92650  random_colour 15 0
+92650  random_colour 15 1
+92650  random_colour 15 2
+92650  random_colour 15 3
+92650  random_colour 15 4
+92650  random_colour 15 5
+92650  random_colour 15 6
+92650  random_colour 15 7
+92700  pad 17 1 down
+93000  pad 15 1 down
+93040  pad 15 1 up
+93300  pad 17 1 up
+94300  snapshot fold_kit_folded
+94600  pad 4 5 down
+95600  snapshot fold_scale_held
+95700  pad 4 5 up
+96700  snapshot fold_scale_row1_value
+97000  pad 14 5 down
+97040  pad 14 5 up
+98040  snapshot fold_empty_column
+98340  pad 8 7 down
+98440  pad 8 5 down
+99440  snapshot fold_two_pads_held
+99540  pad 8 5 up
+99640  pad 8 7 up
+100640 pad 6 5 down
+100740 pad 6 6 down
+101040 encoder Horizontal +1
+102140 snapshot fold_two_pads_fine
+102240 pad 6 6 up
+102340 pad 6 5 up
+103340 pad 17 1 down
+103640 button AffectEntire down
+103660 button AffectEntire up
+104560 snapshot fold_toggle_audition_held
+104860 pad 17 1 up
+105860 pad 0 2 down
+105960 pad 12 5 down
+106960 snapshot fold_ramp13_held
+107060 pad 12 5 up
+107160 pad 0 2 up
+108160 button AffectEntire down
+108180 button AffectEntire up
+109080 snapshot fold_kit_unfolded
+109380 pad 7 4 down
+110380 snapshot fold_ramp13_step7
+110480 pad 7 4 up
+111480 snapshot fold_end

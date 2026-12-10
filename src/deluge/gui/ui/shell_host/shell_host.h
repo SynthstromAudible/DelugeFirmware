@@ -201,7 +201,7 @@ void forgetPendingSongActions();
 /// @brief The instrument clip view's CLIP arm: the automation view as `to_automation(AutomationEntry{})` opens it.
 void open_automation_from_clip();
 /// @brief The instrument clip view's velocity-editor shortcut at (@p x, @p y) with an audition held: the automation
-///        view's `NOTE_VELOCITY` entry, refused for a kit under affect-entire.
+///        view's `NOTE_VELOCITY` entry; a kit under affect-entire opens folded.
 void open_automation_note_velocity(uint8_t x, uint8_t y);
 /// @brief Whether (@p x, @p y) is the velocity-editor shortcut, which with an audition held opens the automation
 ///        view's note editor on velocity.

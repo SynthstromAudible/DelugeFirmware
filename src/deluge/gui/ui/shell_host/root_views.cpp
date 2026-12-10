@@ -82,9 +82,8 @@ void open_automation(const AutomationEntry& entry) {
 		break;
 	case AutomationEntry::Mode::NOTE_VELOCITY: {
 		::Clip* clip = getCurrentClip();
-		// A kit's notes have no velocity lane while affect-entire edits the whole kit.
-		if (on_arrangement || clip == nullptr
-		    || (clip->output->type == OutputType::KIT && automationView.getAffectEntire())) {
+		// A kit under affect-entire opens on its fold.
+		if (on_arrangement || clip == nullptr) {
 			return;
 		}
 		if (automationView.inAutomationEditor()) {
@@ -99,6 +98,10 @@ void open_automation(const AutomationEntry& entry) {
 	}
 	}
 	changeRootUI(&automationView);
+	if (entry.mode == AutomationEntry::Mode::NOTE_VELOCITY) {
+		// The AFFECT ENTIRE LED shows the note editor's fold, as `main` lights it on the entry.
+		view.setModLedStates();
+	}
 }
 
 /// Open the instrument clip view on the current clip, now, its colours worked out again.

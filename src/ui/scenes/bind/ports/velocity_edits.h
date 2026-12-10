@@ -57,6 +57,35 @@ struct VelocityRow {
 	bool operator==(const VelocityRow&) const = default;
 };
 
+/// @brief One row's bar in one fold column: its square there, the highest velocity of that square's notes (as
+///        `VelocitySquare::highest`) and the row's colour index, which `widgets::grid::note_row_colour` turns into the
+///        colour the clip screens draw the row in (its pitch for a melodic row or its place in the kit for a kit row,
+///        plus the clip's colour offset and the row's own).
+struct FoldBar {
+	uint8_t x = 0;
+	SquareKind kind = SquareKind::None;
+	uint8_t highest = 0;
+	int32_t hue_index = 0;
+	bool operator==(const FoldBar&) const = default;
+};
+
+/// @brief Where a fold's bars are handed, row by row in the clip's row order.
+class FoldBars {
+public:
+	virtual void add(const FoldBar& bar) = 0;
+
+protected:
+	~FoldBars() = default;
+};
+
+/// @brief The fold's columns at the clip's navigation: each column's start (and the next one's, so column x spans
+///        `[starts[x], starts[x + 1])`), and the columns past the clip's longest row or undefined in the triplets view.
+struct FoldLayout {
+	std::array<uint32_t, kVelocityColumns + 1> starts{};
+	std::array<bool, kVelocityColumns> past_end{};
+	bool operator==(const FoldLayout&) const = default;
+};
+
 /// @brief A square's notes scaled so their highest becomes `highest`: one step of a ramp.
 struct ScaledSquare {
 	project::NoteSpan square{};
@@ -89,6 +118,11 @@ public:
 	                                                                     uint8_t y) const = 0;
 	/// @return The row pad row @p y shows on @p clip: its address, or a melodic pad row's pitch with none.
 	[[nodiscard]] virtual project::RowAddress row_at(project::ClipAddress clip, uint8_t y) const = 0;
+	/// @return @p clip's fold columns at its navigation.
+	[[nodiscard]] virtual FoldLayout fold_layout(project::ClipAddress clip) const = 0;
+	/// @brief Every bar of @p clip's fold into @p into: each row with notes, in row order, its squares at the clip's
+	///        navigation over its own loop, a column with no square there skipped.
+	virtual void fold_bars(project::ClipAddress clip, FoldBars& into) const = 0;
 };
 
 /// @brief The velocity editor's writes. Every write opens or joins the hold's open `NOTE_EDIT` undo step, the step a
@@ -103,7 +137,8 @@ public:
 	///        their highest before, rounded half away from zero exactly and clamped to 1..127.
 	/// @return The notes' mean velocity after (truncated), which a held press auditions; none with no note there.
 	virtual std::optional<uint8_t> scale(project::NoteSpan square, uint8_t highest) = 0;
-	/// @brief Scale every note @p step reaches so their highest becomes @p highest.
+	/// @brief Scale every note @p step reaches so their highest becomes @p highest: one scale over every row, so the
+	///        rows keep their ratios to each other.
 	virtual void scale_step(FoldStep step, uint8_t highest) = 0;
 	/// @brief A ramp: each of @p squares (head or blurred, left to right) scaled as `scale` scales it, its step's
 	///        velocity the caller's.

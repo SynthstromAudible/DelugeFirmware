@@ -4,7 +4,9 @@
 # three rows: with a row auditioned and AFFECT ENTIRE off the editor shows one row, with AFFECT ENTIRE on it opens
 # folded (the shortest bar wins where bars overlap) and shows All notes or All drums; a step press, a column midpoint
 # (two pads in one column), a cross-column ramp (two pads in different columns), the horizontal encoder's fine-tune of
-# a held step, AFFECT ENTIRE toggled in the editor (Unfold and Fold), and CLIP back. Every snapshot has a 1 s window.
+# a held step, AFFECT ENTIRE toggled in the editor (Unfold and Fold), and CLIP back. Last, the synth's editor opened
+# again with its audition let go: AFFECT ENTIRE folds it (Fold, All notes, its LED lit), a column press and its
+# fine-tune, and AFFECT ENTIRE unfolds it. Every snapshot has a 1 s window.
 # card: content/bare.img
 100    snapshot boot
 1200   pad 2 3 down
@@ -130,3 +132,20 @@
 47430  button Clip down
 47450  button Clip up
 48350  snapshot kit_clip_view
+48650  pad 17 3 down
+48950  pad 15 1 down
+48990  pad 15 1 up
+49250  pad 17 3 up
+50250  snapshot synth_unfolded_editor
+50550  button AffectEntire down
+50570  button AffectEntire up
+51470  snapshot synth_folded
+51770  pad 5 4 down
+52770  snapshot synth_fold_press
+52870  encoder Horizontal +1
+53970  snapshot synth_fold_fine
+54070  pad 5 4 up
+55070  snapshot synth_fold_released
+55370  button AffectEntire down
+55390  button AffectEntire up
+56290  snapshot synth_unfolded_again

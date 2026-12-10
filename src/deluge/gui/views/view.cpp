@@ -1152,6 +1152,10 @@ void View::setModLedStates() {
 		// otherwise you're in an audio clip or automation view for an audio clip, in which case affect entire is always
 		// enabled
 		affectEntire = (uiContextType == UIType::INSTRUMENT_CLIP) ? ((InstrumentClip*)clip)->affectEntire : true;
+		// In the velocity editor the LED shows the fold: a kit's is its affect-entire; this view folds no other clip.
+		if (rootUI == &automationView && automationView.inNoteEditor()) {
+			affectEntire = clip->output->type == OutputType::KIT && ((InstrumentClip*)clip)->affectEntire;
+		}
 	}
 	indicator_leds::setLedState(IndicatorLED::AFFECT_ENTIRE, affectEntire);
 
