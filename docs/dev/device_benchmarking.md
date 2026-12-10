@@ -32,6 +32,7 @@ Nobody presses the rig's buttons, so a loader or an app goes in over the probe:
     tools/rig_flash.py backup DIR [--force] [--against FULL-FLASH.bin]
     tools/rig_flash.py write FILE.uf2 [--no-reset] [--confirm-loader]
     tools/rig_flash.py reset
+    tools/rig_flash.py wdt-reset
     tools/rig_flash.py restore DIR [--no-reset] [--confirm-loader]
 
 `write` loads the SDK's slot writer (deluge-sdk `hw-tests/slot-writer`; `--writer` or `$DELUGE_SLOT_WRITER`) straight
@@ -74,7 +75,9 @@ confirm words then say what booted. The exit codes:
   pending loader just written, at the reset that follows the write. To give the new loader its try, write it with
   `--no-reset`, then run `reset`. `reset` clears WOVF and pulses nRESET through J-Link Commander (`JLinkExe`,
   `--commander`); nRESET is on the debug header's pin 10. Stage-0 reads that as a power-on reset, so the pending
-  loader gets its try, with the A/B rollback intact. `reset` says whether each pending slot confirmed itself. Where
+  loader gets its try, with the A/B rollback intact. `reset` pulses only once WRCSR reads back with WOVF clear. If
+  the pulse fails, a second `JLinkExe` run lets nRESET go and logs the pins, and the tool says whether that worked.
+  `reset` says whether each pending slot confirmed itself. Where
   nRESET cannot be pulsed, `--confirm-loader` has the writer confirm the loader as the loader confirms itself, so
   stage-0 boots it at the writer's reset, with no rollback from it.
 - **The protection.** A loader write lifts the boot region's protection, as the loader's self-update does. While the
@@ -84,8 +87,11 @@ confirm words then say what booted. The exit codes:
 Recovery, when a written loader does not start:
 
 - **A/B rollback.** Stage-0 boots the newest valid boot slot, and falls back to the other valid slot from a pending one
-  the watchdog killed. The writer never writes the newest confirmed slot, so there is always a confirmed loader to fall
-  back to. A loader written with `--confirm-loader` has no such fallback.
+  the watchdog killed. Stage-0 does not start the watchdog. A pending slot's loader shim does, at its longest timeout
+  (about 125 ms), and the loader kicks it until it confirms. So a pending loader that hangs is reset, and stage-0 rolls
+  back on its own. `wdt-reset` makes that reset from the probe, after the trace-pin preflight and under the rig lock,
+  for a hang the watchdog does not catch. The writer never writes the newest confirmed slot, so there is always a
+  confirmed loader to fall back to. A loader written with `--confirm-loader` has no such fallback.
 - **A rescue image in RAM.** The slot writer runs from RAM whatever the flash holds: `restore DIR` (with
   `--confirm-loader`, to boot it at once) writes the backed-up loader back as the newest. `restore` is for recovery
   only. It skips a backed-up app slot holding no v2 image, so a restored v1 loader sits beside whatever v2 app was

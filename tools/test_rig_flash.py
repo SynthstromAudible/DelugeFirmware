@@ -18,6 +18,7 @@ import json
 import os
 import re
 import struct
+import subprocess
 import tempfile
 import unittest
 import zlib
@@ -272,6 +273,15 @@ class Backup(unittest.TestCase):
             rig_flash.backup(self.out, changed)
         self.assertEqual(changed.scripts, [], "nothing read")
         self.assertEqual(rig_flash.verify_backup(self.out), first)
+        failing = FakeRun(ok_answer, {"app-slot": b""})
+        with self.assertRaises(rig_flash.RigFlashError):
+            rig_flash.backup(self.out, failing, force=True)
+        self.assertEqual(
+            rig_flash.verify_backup(self.out), first, "a failed --force keeps the old"
+        )
+        self.assertEqual(
+            sorted(p.name for p in self.out.parent.iterdir()), ["flash-backup"]
+        )
         again = rig_flash.backup(self.out, changed, force=True)
         self.assertNotEqual(
             again["regions"][2]["sha256"], first["regions"][2]["sha256"]
@@ -382,6 +392,13 @@ class Write(unittest.TestCase):
             self.write(run)
         self.assertEqual(run.scripts, [], "nothing read, nothing written")
         self.assertEqual({p.name: p.read_bytes() for p in kept.iterdir()}, before)
+
+    def test_a_file_where_the_backup_dir_goes_is_refused(self):
+        (self.estate / "flash-backup").write_text("")
+        run = FakeRun(ok_answer)
+        with self.assertRaisesRegex(rig_flash.RigFlashError, "not a directory"):
+            self.write(run)
+        self.assertEqual(run.scripts, [])
 
     def test_an_empty_backup_dir_is_backed_up_into(self):
         (self.estate / "flash-backup").mkdir()
@@ -639,7 +656,44 @@ class Reset(unittest.TestCase):
         *PREFLIGHT_OK,
         rig_flash.BEFORE_MARKER,
         *slot_reads((4, rig_flash.CONFIRMED), (5, PENDING)),
+        *reads({rig_flash.WRCSR: 0x1F}),
+        rig_flash.WOVF_CLEARED_MARKER,
     )
+
+    def no_pulse(self, before, why):
+        pulses = []
+        with self.assertRaisesRegex(rig_flash.LinkError, why):
+            self.reset(before, [], pulse=lambda: pulses.append(1))
+        self.assertEqual(pulses, [])
+
+    def test_a_session_that_stops_before_wovf_is_cleared_pulses_nothing(self):
+        cut = self.BEFORE[: self.BEFORE.index(rig_flash.BEFORE_MARKER) + 1]
+        self.no_pulse(cut, "WOVF")
+
+    def test_wovf_still_set_after_the_clear_pulses_nothing(self):
+        before = [
+            *self.BEFORE[:-2],
+            *reads({rig_flash.WRCSR: 0x9F}),
+            rig_flash.WOVF_CLEARED_MARKER,
+        ]
+        self.no_pulse(before, "WOVF.*0x9f")
+
+    def test_a_timed_out_session_is_a_link_error(self):
+        self.no_pulse([*self.BEFORE, rig_flash.TIMED_OUT_MARKER], "timed out")
+        sessions = iter(
+            [self.BEFORE, [rig_flash.BOOTED_MARKER, rig_flash.TIMED_OUT_MARKER]]
+        )
+        with self.assertRaisesRegex(rig_flash.LinkError, "timed out"):
+            rig_flash.reset(
+                FakeRun(lambda s: next(sessions)), lambda: None, sleep=lambda s: None
+            )
+
+    def test_wovf_is_read_back_after_the_clear(self):
+        s = rig_flash.reset_commands()
+        clear = f"monitor memU16 {rig_flash.WRCSR:#x} = 0xa500"
+        back = next(i for i, ln in enumerate(s) if "unsigned short" in ln)
+        self.assertLess(s.index(clear), back)
+        self.assertLess(back, s.index(f"echo {rig_flash.WOVF_CLEARED_MARKER}\\n"))
 
     def test_the_pins_are_checked_wovf_cleared_then_nreset_pulsed_then_the_boot_read(
         self,
@@ -694,7 +748,68 @@ class Reset(unittest.TestCase):
             self.reset(self.BEFORE, [], pulse=fail)
 
     def test_the_pulse_is_nreset_low_then_high_without_connecting(self):
-        self.assertEqual(rig_flash.pulse_commands(), ["r0", "sleep 100", "r1", "qc"])
+        self.assertEqual(
+            rig_flash.pulse_commands(), ["r0", "sleep 100", "r1", "st", "qc"]
+        )
+
+    def test_a_failed_pulse_lets_nreset_go_and_says_so(self):
+        calls = []
+
+        def fake(argv, **kw):
+            calls.append((Path(argv[argv.index("-CommandFile") + 1]).read_text(), kw))
+            code = 1 if len(calls) == 1 else 0
+            return subprocess.CompletedProcess(argv, code, "VTarget=3.3V RESET=1\n", "")
+
+        with (
+            mock.patch.object(rig_flash.subprocess, "run", side_effect=fake),
+            self.assertRaisesRegex(
+                rig_flash.LinkError, "could not pulse.*released.*RESET=1"
+            ),
+        ):
+            rig_flash.JLinkPulse("pi@probe-host", "/bin/true")()
+        self.assertEqual(
+            [c[0].splitlines() for c in calls],
+            [rig_flash.pulse_commands(), ["r1", "st", "qc"]],
+        )
+        self.assertTrue(all(c[1]["stdin"] is subprocess.DEVNULL for c in calls))
+
+
+class WdtReset(unittest.TestCase):
+    def test_the_probe_resets_through_the_watchdog_after_the_pins_and_reads_what_booted(
+        self,
+    ):
+        after = [
+            *PREFLIGHT_OK,
+            rig_flash.BOOTED_MARKER,
+            "rig-flash: pc = 0x200359a4",
+            "rig-flash: cpsr = 0x6000001f",
+            *slot_reads((4, rig_flash.CONFIRMED), (5, PENDING)),
+        ]
+        run = FakeRun(lambda s: after)
+        out = rig_flash.wdt_reset(run)
+        (s,) = run.scripts
+        writes = [ln for ln in s if ln.startswith("monitor memU16 0xfcfe")]
+        self.assertEqual(
+            writes,
+            [
+                "monitor memU16 0xfcfe0004 = 0xa500",
+                "monitor memU16 0xfcfe0000 = 0xa558",
+                "monitor memU16 0xfcfe0002 = 0x5a00",
+                "monitor memU16 0xfcfe0004 = 0x5a40",
+                "monitor memU16 0xfcfe0000 = 0xa578",
+            ],
+        )
+        self.assertLess(s.index(probe_load.preflight_jlink()[1]), s.index(writes[0]))
+        self.assertIn("slot B seq 5 pending", out)
+
+    def test_pins_that_hold_the_flash_refuse(self):
+        pins = [
+            f"deluge-probe-load: {probe_load.ICEREG_JTTRCSEL:#x} = 0x0",
+            f"deluge-probe-load: {probe_load.XIP_BASE:#x} = 0xffffffff",
+            probe_load.PREFLIGHT_REFUSED_MARKER,
+        ]
+        with self.assertRaisesRegex(rig_flash.RigFlashError, "0xFF"):
+            rig_flash.wdt_reset(FakeRun(lambda s: pins))
 
 
 SDK = os.environ.get("DELUGE_SDK")
@@ -787,6 +902,7 @@ class Lock(unittest.TestCase):
                 ["write", str(uf2)],
                 ["restore", d],
                 ["reset"],
+                ["wdt-reset"],
             ):
                 with (
                     mock.patch.dict(

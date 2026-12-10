@@ -3,6 +3,7 @@
 
     tools/rig_flash.py backup DIR [--force] [--against FULL-FLASH.bin]
     tools/rig_flash.py reset
+    tools/rig_flash.py wdt-reset
     tools/rig_flash.py write FILE.uf2 [--no-reset] [--confirm-loader]
     tools/rig_flash.py restore DIR [--no-reset] [--confirm-loader]
 
@@ -18,7 +19,12 @@ backup   reads stage-0's block, both boot slots and the app slot through the fla
          refused without --force; with --against each region must match its slice of a full-flash image.
 reset    clears WOVF, pulses nRESET with J-Link Commander (`--commander`, JLinkExe), and says what booted and what
          became of each slot that was pending: stage-0 reads it as a power-on reset, so a pending loader gets its
-         try, with the A/B rollback intact.
+         try, with the A/B rollback intact. It pulses only once WRCSR reads back with WOVF clear; a pulse that fails
+         is followed by a second JLinkExe run that lets nRESET go, and says whether it did.
+wdt-reset  resets through the watchdog with the slot writer's keyed writes, after the trace-pin preflight, and says
+         what booted. Stage-0 reads it as a killed boot, so it rolls back from a pending slot: the recovery for a
+         pending loader that hangs where its own watchdog does not reset it (the shim of a pending slot starts the
+         watchdog, about 125 ms; stage-0 itself does not).
 write    needs a backup in the estate dir (`--estate`, .superpowers/estate/dapp-v2-rig/ in the main checkout,
          backup in flash-backup/). With that dir missing or empty it takes one first; a backup there that no longer
          matches its manifest is refused, never replaced. Then, in one J-Link session: the trace-pin preflight
@@ -170,8 +176,17 @@ BACKUP_DIR = "flash-backup"
 
 # WTCSR: the watchdog stopped (an image the probe halts may have left it running).
 WTCSR, WDT_STOP = 0xFCFE0000, 0xA558
-# WRCSR: the keyed write that clears WOVF, the flag by which stage-0 reads a reset as the watchdog's.
-WRCSR, WOVF_CLEAR = 0xFCFE0004, 0xA500
+# WRCSR: the keyed write that clears WOVF (bit 7), the flag by which stage-0 reads a reset as the watchdog's.
+WRCSR, WOVF_CLEAR, WOVF = 0xFCFE0004, 0xA500, 0x80
+# The keyed writes that reset the board through the watchdog, as the slot writer makes them: WOVF cleared, the
+# watchdog stopped, its count cleared, its reset enabled, then started at its fastest clock.
+WDT_RESET = (
+    (0xFCFE0004, 0xA500),
+    (0xFCFE0000, 0xA558),
+    (0xFCFE0002, 0x5A00),
+    (0xFCFE0004, 0x5A40),
+    (0xFCFE0000, 0xA578),
+)
 # Stage-0's boot-info word in data-retention RAM (deluge_image::slot): BOOT_INFO_TAG | slot << 8 | reason.
 # The loader takes it (reads, then clears it) as it starts.
 BOOT_INFO = 0x20000000
@@ -214,6 +229,7 @@ NEVER_DONE_MARKER = "rig-flash: the writer never finished"
 BOOTED_MARKER = "rig-flash: after the reset"
 TIMED_OUT_MARKER = "rig-flash: the session timed out"
 BEFORE_MARKER = "rig-flash: before the reset"
+WOVF_CLEARED_MARKER = "rig-flash: WOVF cleared"
 
 
 class RigFlashError(RuntimeError):
@@ -437,6 +453,23 @@ def reset_commands() -> list[str]:
         f"echo {BEFORE_MARKER}\\n",
         *slot_reads(),
         f"monitor memU16 {WRCSR:#x} = {WOVF_CLEAR:#x}",
+        f'printf "rig-flash: %#x = %#x\\n", {WRCSR:#x}, *(unsigned short *){WRCSR:#x}',
+        f"echo {WOVF_CLEARED_MARKER}\\n",
+        "detach",
+        "quit",
+    ]
+
+
+def wdt_reset_commands() -> list[str]:
+    """gdb commands that reset the board through the watchdog after the trace-pin preflight, as a hang of a pending
+    loader would, then say what booted. Stage-0 reads it as a killed boot: it rolls back from a pending slot."""
+    return [
+        *probe_load.preflight_jlink(),
+        *(f"monitor memU16 {a:#x} = {v:#x}" for a, v in WDT_RESET),
+        "monitor go",
+        f"monitor sleep {BOOT_WAIT_MS}",
+        f"echo {BOOTED_MARKER}\\n",
+        *boot_reads(),
         "detach",
         "quit",
     ]
@@ -449,7 +482,12 @@ def after_reset_commands() -> list[str]:
 
 def pulse_commands() -> list[str]:
     """J-Link Commander commands that pull nRESET low, then let it go, without connecting to the core."""
-    return ["r0", f"sleep {NRESET_LOW_MS}", "r1", "qc"]
+    return ["r0", f"sleep {NRESET_LOW_MS}", "r1", "st", "qc"]
+
+
+def release_commands() -> list[str]:
+    """J-Link Commander commands that let nRESET go and log the pins: after a pulse that failed partway."""
+    return ["r1", "st", "qc"]
 
 
 def write_commands(
@@ -883,16 +921,37 @@ def _sha256(path: Path) -> str:
 def backup(
     out: Path, run: Runner, force: bool = False, against: Path | None = None
 ) -> dict:
-    """Read the regions into `out`, each twice, and write its manifest; a backup that fails leaves no manifest. A
-    `out` already holding a manifest is refused unless `force`. With `against`, a full-flash image, each region must
-    match its slice of it."""
-    if (out / MANIFEST).exists() and not force:
+    """Read the regions, each twice, into a new dir beside `out`, and put it in `out`'s place only once its manifest
+    is written: a backup that fails leaves `out` as it was. An `out` already holding files is refused unless
+    `force`. With `against`, a full-flash image, each region must match its slice of it."""
+    if out.exists() and not out.is_dir():
+        raise RigFlashError(f"{out} is not a directory")
+    if out.exists() and any(out.iterdir()) and not force:
+        what = "a backup" if (out / MANIFEST).exists() else "files"
         raise RigFlashError(
-            f"{out} already holds a backup: pass --force to replace it, or another DIR"
+            f"{out} already holds {what}: pass --force to replace it, or another DIR"
         )
     image = against.read_bytes() if against else None
-    out.mkdir(parents=True, exist_ok=True)
-    (out / MANIFEST).unlink(missing_ok=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=f".{out.name}.new-", dir=out.parent))
+    try:
+        manifest = _read_backup(work, run, image, against)
+        if out.exists():
+            old = Path(tempfile.mkdtemp(prefix=f".{out.name}.old-", dir=out.parent))
+            out.rename(old / out.name)
+            work.rename(out)
+            shutil.rmtree(old, ignore_errors=True)
+        else:
+            work.rename(out)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return manifest
+
+
+def _read_backup(
+    out: Path, run: Runner, image: bytes | None, against: Path | None
+) -> dict:
+    """Read the regions into the new dir `out` and write its manifest there."""
     try:
         session = run(backup_commands(out), None, None, BACKUP_TIMEOUT_S)
         try:
@@ -985,6 +1044,8 @@ def write(
             f"no slot writer at {writer}: build deluge-sdk's hw-tests/slot-writer or pass --writer"
         )
     kept = estate / BACKUP_DIR
+    if kept.exists() and not kept.is_dir():
+        raise RigFlashError(f"{kept} is not a directory: no backup can be kept there")
     if not kept.exists() or not any(kept.iterdir()):
         print(
             f"rig-flash: no backup in {kept}: backing up the flash first",
@@ -1029,15 +1090,48 @@ def reset(
         ) from exc
     if verdict.action is probe_load.Action.REFUSE:
         raise RigFlashError(verdict.message)
-    if not any(BEFORE_MARKER in ln for ln in first):
-        raise LinkError(f"the session stopped before WOVF was cleared: {_tail(first)}")
-    before = parse_reads(_between(first, BEFORE_MARKER))
+    _timed_out(first)
+    if not any(WOVF_CLEARED_MARKER in ln for ln in first):
+        raise LinkError(
+            f"the session stopped before WOVF was cleared and read back: {_tail(first)}"
+        )
+    before = parse_reads(_between(first, BEFORE_MARKER, WOVF_CLEARED_MARKER))
+    wrcsr = before.get(f"{WRCSR:#x}")
+    if wrcsr is None or wrcsr & WOVF:
+        got = "not read" if wrcsr is None else f"{wrcsr:#x}"
+        raise LinkError(
+            f"WOVF did not clear (WRCSR {got}): stage-0 would read the pulse as a watchdog reset"
+        )
     pulse()
     sleep(BOOT_WAIT_MS / 1000)
     second = run(after_reset_commands(), None, None, BACKUP_TIMEOUT_S).lines
+    _timed_out(second)
     if not any(BOOTED_MARKER in ln for ln in second):
         raise LinkError(f"the session after the reset stopped short: {_tail(second)}")
     return reset_report(before, parse_reads(_between(second, BOOTED_MARKER)))
+
+
+def _timed_out(lines: Sequence[str]) -> None:
+    if any(TIMED_OUT_MARKER in ln for ln in lines):
+        raise LinkError(f"the J-Link session timed out: {_tail(lines)}")
+
+
+def wdt_reset(run: Runner) -> str:
+    """Reset the board through the watchdog, as a hung pending loader is reset: stage-0 rolls back from a pending
+    slot. Returns what booted."""
+    lines = run(wdt_reset_commands(), None, None, BACKUP_TIMEOUT_S).lines
+    try:
+        verdict = probe_load.preflight_from_reads(lines)
+    except probe_load.ReadError as exc:
+        raise LinkError(
+            f"the trace-pin preflight reads failed: {_tail(lines)}"
+        ) from exc
+    if verdict.action is probe_load.Action.REFUSE:
+        raise RigFlashError(verdict.message)
+    _timed_out(lines)
+    if not any(BOOTED_MARKER in ln for ln in lines):
+        raise LinkError(f"the session stopped before the boot was read: {_tail(lines)}")
+    return describe_boot(parse_reads(_between(lines, BOOTED_MARKER)))
 
 
 class JLinkPulse:
@@ -1048,40 +1142,48 @@ class JLinkPulse:
         self.ip = rig_lock.address(host)
         self.exe = exe
 
-    def __call__(self) -> None:
-        exe = self.exe or shutil.which("JLinkExe")
-        if not exe:
-            raise RigFlashError("JLinkExe not found on PATH: pass --commander")
+    def _commander(self, exe: str, commands: Sequence[str]) -> tuple[int | None, str]:
+        """Run `commands` in J-Link Commander: its exit code (None when it timed out) and its last lines."""
         with tempfile.TemporaryDirectory(prefix="rig-flash-pulse-") as tmp:
             script = Path(tmp) / "pulse.jlink"
-            script.write_text("\n".join(pulse_commands()) + "\n")
+            script.write_text("\n".join(commands) + "\n")
+            argv = [
+                exe,
+                "-IP",
+                self.ip,
+                "-NoGui",
+                "1",
+                "-AutoConnect",
+                "0",
+                "-ExitOnError",
+                "1",
+            ]
             try:
                 done = subprocess.run(
-                    [
-                        exe,
-                        "-IP",
-                        self.ip,
-                        "-NoGui",
-                        "1",
-                        "-AutoConnect",
-                        "0",
-                        "-ExitOnError",
-                        "1",
-                    ]
-                    + ["-CommandFile", str(script)],
+                    [*argv, "-CommandFile", str(script)],
+                    stdin=subprocess.DEVNULL,
                     capture_output=True,
                     text=True,
                     timeout=60,
                     check=False,
                 )
-            except subprocess.TimeoutExpired as exc:
-                raise LinkError(
-                    "JLinkExe did not finish pulsing nRESET within 60 s"
-                ) from exc
-        if done.returncode != 0:
-            raise LinkError(
-                f"JLinkExe could not pulse nRESET: {_tail(done.stdout.splitlines())}"
-            )
+            except subprocess.TimeoutExpired:
+                return None, "timed out after 60 s"
+        return done.returncode, _tail(done.stdout.splitlines())
+
+    def __call__(self) -> None:
+        exe = self.exe or shutil.which("JLinkExe")
+        if not exe:
+            raise RigFlashError("JLinkExe not found on PATH: pass --commander")
+        code, said = self._commander(exe, pulse_commands())
+        if code == 0:
+            return
+        # nRESET may be left low: let it go, and say whether that worked.
+        rcode, rsaid = self._commander(exe, release_commands())
+        released = "released" if rcode == 0 else "NOT released (power-cycle the Deluge)"
+        raise LinkError(
+            f"JLinkExe could not pulse nRESET: {said}; nRESET {released}: {rsaid}"
+        )
 
 
 def restore(
@@ -1175,6 +1277,10 @@ def build_parser() -> argparse.ArgumentParser:
     z.add_argument(
         "--commander", default=None, help="path to JLinkExe (J-Link Commander)"
     )
+    d = sub.add_parser(
+        "wdt-reset",
+        help="reset through the watchdog, as a hung pending loader is: stage-0 rolls back from a pending slot",
+    )
     w = sub.add_parser("write", help="write a .uf2 through the slot writer")
     w.add_argument("file", type=Path)
     r = sub.add_parser(
@@ -1204,7 +1310,7 @@ def build_parser() -> argparse.ArgumentParser:
             default=None,
             help="where the backup taken before a write lives",
         )
-    for p in (b, z, w, r):
+    for p in (b, z, d, w, r):
         p.add_argument(
             "--host", default=None, help="the probe's Pi (default $DELUGE_PROBE_HOST)"
         )
@@ -1232,6 +1338,9 @@ def run(args: argparse.Namespace) -> int:
                 print(
                     f"rig-flash: {r['name']}: {r['length']} bytes at {r['offset']:#08x}, sha256 {r['sha256']}"
                 )
+            return 0
+        if args.cmd == "wdt-reset":
+            print(f"rig-flash: after the watchdog reset: {wdt_reset(runner)}")
             return 0
         if args.cmd == "reset":
             print(
