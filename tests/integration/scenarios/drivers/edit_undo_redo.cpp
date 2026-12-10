@@ -746,6 +746,67 @@ void addressHooksAnswerTarget(Song* song) {
 	players::postPlayed(*song, *address, players::PlayerCommand::Kind::TEMPORARY, before);
 }
 
+// The song's volume automated, played by the song's player, then its automation cleared: the lane keeps the value the
+// player played, as its base, so the player and the model agree on it; an undo brings the automation back and a redo
+// the kept value.
+void clearKeepsPlayedTarget(Song* song) {
+	namespace players = deluge::players;
+	std::fprintf(io.out, "# target clear-keeps-played\n");
+	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
+	ModelStackWithAutoParam* volume =
+	    song->setupModelStackWithSongAsTimelineCounter(memory)->getUnpatchedAutoParamFromId(
+	        deluge::modulation::params::UNPATCHED_VOLUME);
+	const std::optional<deluge::project::ParamAddress> address =
+	    volume != nullptr && volume->autoParam != nullptr ? deluge::edits::addressFor(*volume) : std::nullopt;
+	if (!address) {
+		return;
+	}
+	const auto play = [&] {
+		deluge::modulation::publishDirtyLanes(true);
+		AudioExcludedSection section;
+		players::playBlock(*song);
+	};
+	actionLogger.deleteAllLogs();
+	const int32_t played_early = players::shownValue(*song, *address) ^ 0x01000000; // over the loop's start
+	const int32_t played_late = played_early ^ 0x02000000; // and the base the last write leaves
+	deluge::edits::Context ctx{*song, song->project};
+	deluge::edits::SetParamValue early{*address, played_early, 0, 24};
+	deluge::edits::SetParamValue late{*address, played_late, 48, 24};
+	check(apply_checked(ctx, early) == Error::NONE && apply_checked(ctx, late) == Error::NONE,
+	      "clear-keeps-played: the song's volume is automated");
+	play();
+	volume->autoParam->setPlayPos(4, volume, false); // the player seeks into the first region
+	const std::optional<int32_t> played = players::playingValue(*song, *address);
+	if (!played) {
+		actionLogger.deleteAllLogs();
+		return; // no player plays the song's params
+	}
+	std::fprintf(io.out, "LEG-RAN clear-keeps-played\n");
+	const int32_t base = volume->doc()->current_value;
+	check(*played != base, "clear-keeps-played: the player plays the automation, not the base");
+	actionLogger.deleteAllLogs();
+
+	deluge::edits::DeleteParamAutomation clear{*address};
+	check(apply_checked(ctx, clear) == Error::NONE, "clear-keeps-played: the automation is cleared");
+	play();
+	const deluge::project::DocAutoParam& lane = *volume->doc();
+	check(lane.nodes.empty() && lane.current_value == *played,
+	      "clear-keeps-played: the model's base is the value the player played");
+	check(players::playingValue(*song, *address) == played,
+	      "clear-keeps-played: the player plays on the value it played");
+
+	revert_checked(BEFORE, /*updateVisually=*/false, /*doNavigation=*/false);
+	play();
+	check(!volume->doc()->nodes.empty() && volume->doc()->current_value == base,
+	      "clear-keeps-played: undone, the automation and its base are back");
+	revert_checked(AFTER, /*updateVisually=*/false, /*doNavigation=*/false);
+	play();
+	check(volume->doc()->nodes.empty() && volume->doc()->current_value == *played
+	          && players::playingValue(*song, *address) == played,
+	      "clear-keeps-played: redone, the model and the player keep the value played");
+	actionLogger.deleteAllLogs();
+}
+
 // A kit row moved, then edited by its address: the index finds the moved row's lane, and the edit plays on that
 // row's drum. Undone, the row and the lane are back where they were.
 void rowMoveKeepsAddressTarget(Song* song) {
@@ -10020,6 +10081,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	exactAddressTarget(song);
 	laneAgreementTarget(song);
 	addressHooksAnswerTarget(song);
+	clearKeepsPlayedTarget(song);
 
 	// Target 1 — song-global UNPATCHED_VOLUME (OwnerId::song()). Always present.
 	{

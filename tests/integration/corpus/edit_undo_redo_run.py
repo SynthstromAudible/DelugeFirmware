@@ -26,6 +26,7 @@ LEGS = (
     "preview-levels-from-bases",
     "stutter-end-posts-base",
     "delete-empties-lane",
+    "clear-keeps-played",
     "new-cable-depth-plays",
     "seek-grab-carry-values",
     "relaunch-after-stop-seeks",
