@@ -2,6 +2,7 @@
 // 12 bytes; offsets saturate rather than wrap; a resolved value clamps to its param's range; a file's value loads
 // only within 2^52 (upstream #5425's limit).
 #include "model_hooks_for_tests.h"
+#include "project/param_automation.h"
 #include "project/param_layers.h"
 #include "project/param_node.h"
 
@@ -11,6 +12,8 @@
 
 using deluge::project::add_saturating;
 using deluge::project::clamp_to;
+using deluge::project::DocAutoParam;
+using deluge::project::held;
 using deluge::project::kCableDepthRange;
 using deluge::project::kFullRange;
 using deluge::project::loadable;
@@ -71,6 +74,19 @@ describe param_layers("the layers' node and arithmetic", ${
 		expect(loadable(int64_t{1} << 52)).to_equal(true);
 		expect(loadable(-(int64_t{1} << 52))).to_equal(true);
 		expect(loadable((int64_t{1} << 52) + 1)).to_equal(false);
+	});
+
+	it("holds a lane only while it changes its param", _ {
+		DocAutoParam lane;
+		expect(held(lane)).to_equal(false);
+		lane.clip_offset = -1;
+		expect(held(lane)).to_equal(true);
+		lane.clip_offset = 0;
+		lane.nodes.resize(1);
+		expect(held(lane)).to_equal(true);
+		lane.absolute_nodes = true;
+		lane.nodes.clear();
+		expect(held(lane)).to_equal(false);
 	});
 });
 // clang-format on

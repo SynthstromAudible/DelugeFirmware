@@ -42,6 +42,13 @@ struct DocAutoParam {
 	bool absolute_nodes{false};
 };
 
+/// @brief Whether @p lane changes its param: a clip offset or automation. A lane that does not reads as its owner's
+/// baseline and is no entry: a save omits it. The stores stay dense while the engine's collections bind them; they
+/// drop such lanes once P5 retires those collections.
+[[nodiscard]] inline bool held(const DocAutoParam& lane) {
+	return lane.clip_offset != 0 || !lane.nodes.empty();
+}
+
 /// @brief @p lane's clip value over its owner's @p baseline: what it plays where it has no automation, unclamped.
 [[nodiscard]] constexpr int64_t clip_value(int32_t baseline, const DocAutoParam& lane) {
 	return add_saturating(baseline, lane.clip_offset);

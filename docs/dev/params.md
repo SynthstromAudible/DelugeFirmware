@@ -147,6 +147,12 @@ baseline change (`model::set_baseline`) republishes the owner's collections' hea
 (`publishedLaneCopies()` counts the copies). A recorded write or an Edit's command carries its lane's baseline in its
 `RecordEvent`, read on the interaction tier.
 
+A lane is held while it changes its param: a clip offset or nodes (`project::held`). An unheld lane reads as its
+owner's baseline and is no entry, so a save omits it. The stores stay dense for now: today's engine collections bind
+the model's vectors (a cable set its depth lanes, a MIDI clip's collection its CC list), so dropping a lane from them
+waits until P5 retires those collections. A MIDI clip's CC list is structure, not a layer: it says which CCs a launch
+sends, and sparseness never removes a listed CC.
+
 ## Recording while playing
 
 While a clip records, the render owns a working copy of each lane it records into
