@@ -16,7 +16,8 @@ Afterwards the panel is parked dark (tools/rig.py park) and the remote server st
 The report, printed as JSON and written to DIR/device-check.json with the raw capture beside it:
     boot.main_loop_s        firmware time of "going into main loop"
     boot.first_frame_s      firmware time of the app's first OLED frame ("first OLED frame sent")
-    boot.sdram_ready       the boot zeroed the SDRAM .bss with the loader's content in place ("SDRAM memory image ready")
+    boot.sdram_ready        the boot zeroed the SDRAM .bss with the loader's content in place
+                            ("SDRAM memory image ready")
     errors                  panics, freezes, ERROR-level lines; `warnings` holds WARN-level lines
     settings.flash          the flash settings read ("flash settings: ...")
     settings.card           each card settings file's outcome (0 parsed, 1 absent, 2 unreadable), and the SD

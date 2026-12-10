@@ -16,6 +16,7 @@ BOOT = [
     "1.499: deluge.cpp:700: going into main loop",
     "1.520: oled.cpp:90: first OLED frame sent",
 ]
+NOT_READY = [line for line in BOOT if "SDRAM memory image ready" not in line]
 
 
 def check(lines: list[str]) -> dict:
@@ -25,13 +26,13 @@ def check(lines: list[str]) -> dict:
 
 class SdramReady(unittest.TestCase):
     def test_a_boot_without_the_ready_line_is_not_ready(self):
-        report = device_check.analyse(
-            [l for l in BOOT if "SDRAM memory image ready" not in l]
-        )
+        report = device_check.analyse(NOT_READY)
         self.assertFalse(report["boot"]["sdram_ready"])
+        self.assertFalse(check(NOT_READY)["sdram_ready"])
 
     def test_a_boot_with_the_ready_line_is_ready(self):
         self.assertTrue(device_check.analyse(BOOT)["boot"]["sdram_ready"])
+        self.assertTrue(check(BOOT)["sdram_ready"])
 
 
 class HarnessReady(unittest.TestCase):
