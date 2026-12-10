@@ -45,11 +45,13 @@ Parameter automation is the creation and playback of automated changes to sound 
 
 1. Set to :key[Clip] view.
 2. Select a parameter to record, example pan - :key[LevelPan], button illuminates orange. Other parameters can be used along with the :key[Upper Gold] :key[Lower Gold] control.
-3. Press and hold :key[Pad] at the desired step + :key[Turn Lower Gold] - pan. The changes in the parameter will be made as a snapshot at the specific note step / time slot and end at the next note / step.
-4. Deluge treats any region of automation as if the entire clip is automated.
-5. Automation is independent of notes so will remain even if notes are deleted.
+3. Press and hold a note :key[Pad] + :key[Turn Lower Gold] - pan. The new value is locked on that note only, and the display shows LOCK. Notes with locks are drawn white.
+4. Settings shared by the whole sound, such as reverb and delay, can't be locked. Turning one of those while holding a note records automation over that note's step instead, and the display shows AUTO.
+5. A knob on an external MIDI controller, learned to a parameter or set up with MIDI follow, works the same way: hold the note :key[Pad] and turn the knob.
 
 </Steps>
+
+See [Locking a sound setting on a note](/guidebook/04-sequencing/05-note-characteristics#locking-a-sound-setting-on-a-note) for more.
 
 ### Example: Automating Pan with Controls
 
@@ -87,6 +89,7 @@ Automation is recorded into the sequencer by holding a :key[Pad] and adjusting t
 
 1. Select a parameter to delete, example pan - :key[LevelPan], button illuminates orange.
 2. Press :key[Shift + Lower Gold] - pan, upper or lower to match the parameter to delete.
+   - Or open the parameter's menu in the sound editor and press :key[Shift + Select].
 3. Automation is deleted and the display will indicate ‘AUTOMATION DELETED’ to confirm deletion.
 4. The automation changes can be undone using :key[BackUndo] or :key[Shift + BackUndo].
 

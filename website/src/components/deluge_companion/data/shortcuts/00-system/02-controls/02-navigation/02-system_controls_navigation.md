@@ -117,6 +117,16 @@ press(BACK)
 
 Go back up one level from within the menu / browser / file system.
 
+# Exit menu completely
+
+#COMMUNITY #MENU
+
+```shortcut
+hold(BACK)
+```
+
+Hold Back to close the menu and return straight to the view you opened it from.
+
 # Exit Menu to Session View or Arranger View
 
 #COMMUNITY #MENU

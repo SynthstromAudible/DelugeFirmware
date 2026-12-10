@@ -81,7 +81,7 @@ Turn lower or upper gold dial to adjust the assigned parameter.
 
 # Delete automation of recorded parameter
 
-#OFFICIAL #SYNTH #KIT
+#OFFICIAL #SYNTH #KIT #MIDI
 
 ```shortcut
 hold(SHIFT) + press(PARAMETER)
@@ -168,6 +168,26 @@ press(LOWER_PARAM)
 ```
 
 When the relevant parameter is selected, this toggles the paired lower FX option blocks such as slope type, delay style, room size, effect depth/offset/feedback, or stutter ramp speed.
+
+# Delay sync type and rate on gold knobs
+
+#COMMUNITY #SYNTH #KIT #ARRANGER #SESSION
+
+```shortcut
+press(MOD_DELAY_TIME), press(UPPER_PARAM), press(LOWER_PARAM)
+```
+
+With SETTINGS > COMMUNITY FEATURES > ALTERNATIVE GOLDEN KNOB DELAY PARAMS on and the Delay mod button selected, pressing the upper gold knob steps the delay sync type and pressing the lower gold knob steps the sync rate, instead of ping-pong and analog. Holding the Delay mod button shows the current sync type and rate.
+
+# Kit-level parameters on gold knobs
+
+#OFFICIAL #KIT
+
+```shortcut
+press(ENTIRE), turn(PARAMETER)
+```
+
+With Affect Entire on in a kit clip, the gold knobs change the whole kit's parameters instead of the selected row's.
 
 # Momentary stutter
 

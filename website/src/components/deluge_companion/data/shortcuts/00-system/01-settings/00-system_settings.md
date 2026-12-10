@@ -23,6 +23,16 @@ hold(SELECT) + press(POWER_SWITCH)
 
 Hold select encoder down while turning on the Deluge to reset the system settings to factory defaults.
 
+# Update firmware from SD card
+
+#OFFICIAL
+
+```shortcut
+hold(SHIFT) + press(POWER_SWITCH)
+```
+
+Copy the firmware .bin file to the root of the SD card, then hold Shift while turning on the Deluge to install it.
+
 # Enter Settings menu
 
 #OFFICIAL #MENU #MENU_SETTINGS
@@ -74,3 +84,13 @@ New community firmware feature which allows you to emulate another display type.
 
 Requires Emulated Display (EMUL) community feature setting set to Toggle (TOGL)
 ```
+
+# Restart playback (accessibility shortcuts)
+
+#COMMUNITY
+
+```shortcut
+hold(CROSS) + press(PLAY)
+```
+
+With SETTINGS > DEFAULTS > UI > ACCESSIBILITY > SHORTCUTS on, Cross-screen + Play replaces Horizontal + Play for restarting playback (or starting it from the current screen), so no encoder needs to be held down.

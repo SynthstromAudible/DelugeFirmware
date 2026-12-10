@@ -102,11 +102,11 @@ MPE automations are not covered/edited by this Automation Instrument Clip View. 
 2. Select a parameter to edit. Only the parameters available to automate are accessible.
    - :key[Turn Select] to cycle through the parameters to select.
    - Alternatively, Hold :key[Shift + Pad] to select the parameter to edit from the available automation parameters.
-   - The default ‘AUTOMATON OVERVIEW’ may be on show and the pads lit white which contain the available parameters to automate. Bright white contains automated parameters while dimmed will not be automated. Tap the :key[Pad] for the selected parameter to edit. This mode is may change when selecting and editing instruments and parameters as the previous view is restored when navigating from / to automation.
+   - The default ‘AUTOMATION OVERVIEW’ may be on show and the pads lit white which contain the available parameters to automate. Bright white contains automated parameters while dimmed will not be automated. Tap the :key[Pad] for the selected parameter to edit. This may change when selecting and editing instruments and parameters as the previous view is restored when navigating from / to automation.
 3. Once the parameter is selected and shown on the display, its automation can be edited. The current state i.e. ‘NOT AUTOMATED’ vs ‘AUTOMATED’ is displayed along with the parameter name and value.
    - :key[Turn Upper Gold] or :key[Lower Gold] knob to adjust the parameter equally across the step range. General parameters operating over a 0-50 displayed range which in reality represents the 0-128 of the parameter value. Pads illuminate to show the value per step.
    - To use Pads for automation creating and editing.
-   - Press :key[Upper Gold] or :key[Lower Gold] to toggle the ‘Pad Selection’ mode On or Off. Set to Off to edit automation by pressing pads.
+   - Press :key[Shift + Waveform Pad] to toggle the ‘Pad Selection’ mode On or Off. Set to Off to edit automation by pressing pads.
    - Press / Slide across the :key[Pad] grid buttons. The profile of the pads selected represents the shape of automation curve applied to the parameter across the pattern. Pads illuminate to show the value per step in the pad columns.
    - To enter a long multi-step automation slope across a column range, Hold :key[Pad] as the start point while pressing another :key[Pad]. An automation shape is applied with values interpolated between the selected start ‘L’ and end ‘R’ :key[Pad]’s
    - To adjust an individual pad column value from the current value, hold the upper :key[Pad + Turn Upper Gold] or :key[Lower Gold].
@@ -123,11 +123,11 @@ MPE automations are not covered/edited by this Automation Instrument Clip View. 
   page={77}
 />
 
-Press :key[Upper Gold] or :key[Lower Gold] to turn pad selection editing On /Off. Off to edit automation pads.
+Press :key[Shift + Waveform Pad] to turn pad selection editing On /Off. Off to edit automation pads.
 
 Press pads to assign a value to a step column. i.e ‘A’
 
-Hold :key[Pad]’s ‘X’ Start and Press ‘Y’ End to select a multi-step automation curve. Press :key[Select] to interpolate between steps ON for a smooth step change or OFF to create stepped changes between column steps.
+Hold :key[Pad]’s ‘X’ Start and Press ‘Y’ End to select a multi-step automation curve. Press :key[Shift + Interpolation Pad] to turn interpolation ON for a smooth step change or OFF to create stepped changes between column steps.
 
 ## Automation overview in MIDI clips <Badge text="C1.4" variant="tip" />
 
@@ -147,43 +147,38 @@ In MIDI clips the automation overview shows every MIDI CC that can be automated 
 | Automation | Select Parameter to Edit            | Press :key[Pad]. White pads illuminate when selectable in automation overview mode                                                                 |
 | Automation | Select Parameter to Edit            | Hold :key[Shift + Pad] of an editable parameter.                                                                                                   |
 | Automation | Edit Parameter Value                | :key[Turn Upper Gold] or :key[Lower Gold]                                                                                                          |
-| Automation | Pad Selection Mode On/Off           | Press :key[Upper Gold] or :key[Lower Gold]. Off to edit with pads.                                                                                 |
+| Automation | Pad Selection Mode On/Off           | Press :key[Shift + Waveform Pad]. Off to edit with pads.                                                                                           |
 | Automation | Edit Value in Pad Selection Mode    | Press a :key[Pad] to set the column value based on row selected                                                                                    |
 | Automation | Edit Range in Pad Selection Mode    | Hold Start L :key[Pad] + End R :key[Pad] to set an automation curve.                                                                               |
 | Automation | Edit Range Start L / End R Values   | Hold existing Start L :key[Pad] + End R :key[Pad] and :key[Turn Upper Gold] to adjust :key[Lower Gold] for Start L and :key[Upper Gold] for End R. |
-| Automation | Set interpolation of L-R Range      | Press :key[Select] before entering range to select a smooth or jump transition between automation steps.                                           |
+| Automation | Set interpolation of L-R Range      | Press :key[Shift + Interpolation Pad] before entering range to select a smooth or jump transition between automation steps.                        |
 | Automation | Edit a Value in Pad Selection Mode  | Hold upper :key[Pad] in a column + :key[Turn Upper Gold] or :key[Lower Gold]                                                                       |
 | Automation | Shift automation curve horizontally | Press & hold :key[Vertical + Turn Horizontal]                                                                                                      |
-| Automation | Adjust automation clip length       | Hold :key[Shift + Turn Horizontal]. Max is note clip length                                                                                        |
+| Automation | Adjust clip length                  | Hold :key[Shift + Turn Horizontal] in the automation editor.                                                                                       |
 | Automation | Adjust note clip row length         | Hold :key[Audition Pad + Turn Horizontal]. Does not display the range edited when in automation view.                                              |
-| Automation | Double automation clip length       | Hold :key[Shift + Horizontal].                                                                                                                     |
-| Automation | Quick access settings menu          | Hold [SHIFT] + Press (SCREEN).                                                                                                                     |
+| Automation | Double clip length                  | Press :key[Shift + Horizontal] in the automation editor. Doubles the clip, notes and automation.                                                   |
+| Automation | Clear automation                    | :key[Horizontal + Back]. Clears all of the clip's automation from the overview, or the selected parameter's automation from the editor.            |
+| Automation | Quick access settings menu          | :key[Shift + Select]                                                                                                                               |
 | Automation | Copy the automation                 | Hold :key[LearnInput + Upper Gold] or :key[Lower Gold]. Copies from the currently selected parameter.                                              |
 | Automation | Paste the automation                | Hold :key[LearnInput + Shift + Upper Gold] or :key[Lower Gold]. Pastes to a new currently selected parameter.                                      |
-| Automation | Zoom grid resolution                | Hold + Press :key[Horizontal].                                                                                                                     |
+| Automation | Zoom grid resolution                | :key[Press Turn Horizontal]                                                                                                                        |
 | Automation | Delete / Reset Automation           | Hold :key[Shift + Upper Gold] or :key[Lower Gold] to reset automation to the last value set on the grid or played in the pattern.                  |
 
 ## Additional Automation View Notes
 
 - Settings to delineate behaviour from the associated Note patterns is provided in the Settings &gt; Community Features.
-- Interpolation is can be set on and off for manually edited automation. Recorded automation is always recorded with interpolation on.
-- The Automation Editor will not allow you to:
-  - Access the regular settings menu
-  - Access the sound editor
-  - Access the sample browser
-  - Use regular grid shortcuts (except for shift + param)
-  - Edit MPE parameter values
-  - Edit existing synth note row values (e.g. change a pad from F to F#)
-  - Edit existing note row sounds in a kit (e.g. change the sample)
-  - Add new rows in a kit
-  - Re-arrange rows in a kit
-  - Change root note in a synth/midi/cv clip
+- Interpolation can be set on and off for manually edited automation. Recorded automation is always recorded with interpolation on.
+- Some clip view shortcuts work differently, or not at all, in automation view:
+  - :key[Shift + Pad] selects that parameter for automation instead of opening its menu.
+  - Holding an :key[Audition Pad] and pressing :key[Load] or :key[Kit], or :key[Press Turn Select], doesn't change the row's sound or note.
+  - Kit rows can't be added or moved.
+  - Per-note MPE can't be edited.
 
 ## Patch cables, bipolar display and interpolation <Badge text="C1.1" variant="tip" />
 
 Patch cables (modulation depths) can be automated like any other parameter. Open the patch cable's menu in the sound editor, the one showing `SOURCE -> DESTINATION`, and press :key[Clip] to open the automation editor for that cable. While in the automation editor, :key[Turn Select] also scrolls through every patch cable the sound has, after the regular parameters.
 
-You can also open the automation editor straight from any automatable parameter's menu. With the menu open, press :key[Clip] (or :key[Song] in arranger) and the grid shows that parameter's automation while you stay in the menu. When you leave the menu you return to the view you came from.
+You can also open the automation editor straight from any automatable parameter's menu. With the menu open, press :key[Clip] and the grid shows that parameter's automation while you stay in the menu. When you leave the menu you return to the view you came from.
 
 Patch cables and other bipolar parameters, such as pan and pitch, are drawn from the middle of the column outwards:
 

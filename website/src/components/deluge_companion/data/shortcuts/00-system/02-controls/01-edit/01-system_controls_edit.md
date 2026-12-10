@@ -45,6 +45,76 @@ press(QWERTY)
 
 When loading, saving, browsing or renaming, the deluge QWERTY keyboard can be used. It pops up automatically, except in song loading where the keyboard is hidden to enable viewing scrolling content, Tap grid to bring up keyboard.
 
+# Pin QWERTY keyboard in browser
+
+#COMMUNITY
+
+```shortcut
+press(KEY)
+```
+
+In the song or sample browser, press the Keyboard button to keep the QWERTY keyboard showing. Press it again to unpin it.
+
+# Auto-load samples while browsing
+
+#COMMUNITY #SYNTH #KIT
+
+```shortcut
+press(LOAD)
+```
+
+In the sample browser, press Load to turn auto-load on or off. While it's on, each sample you scroll to is loaded straight into the sound and the browser stays open.
+
+# Delete file in browser
+
+#OFFICIAL
+
+```shortcut
+hold(SHIFT) + press(SAVE), press(SAVE)
+```
+
+In a song, preset or sample browser, highlight the file, press Shift + Save, then press Save or Select to confirm. Folders can't be deleted from the deluge (yet).
+
+# Recall browser favourite
+
+#COMMUNITY
+
+```shortcut
+press(GRID)
+```
+
+With the QWERTY keyboard showing in the song, preset, sample or pattern browser, the top row of pads holds favourites (the second row when banks are shown). Press a lit favourite pad to jump to its file.
+
+# Save browser favourite
+
+#COMMUNITY
+
+```shortcut
+hold(SHIFT) + press(GRID)
+```
+
+Highlight a file, hold Shift and press an empty favourite pad to save it there. Hold Shift and press a lit favourite pad to delete it.
+
+# Change browser favourite colour
+
+#COMMUNITY
+
+```shortcut
+press(GRID), hold(SHIFT) + turn(Y)
+```
+
+Press a favourite pad, then hold Shift and turn Vertical to change its colour.
+
+# Select browser favourites bank
+
+#COMMUNITY
+
+```shortcut
+press(GRID)
+```
+
+With SETTINGS > DEFAULTS > UI > KEYBOARD > FAVOURITES set to FAVOURITES AND BANKS, the top row selects one of 16 favourite banks.
+
 # Change value in currently selected menu
 
 #OFFICIAL #MENU
@@ -52,6 +122,26 @@ When loading, saving, browsing or renaming, the deluge QWERTY keyboard can be us
 ```shortcut
 turn(SELECT)
 ```
+
+# Change menu value in bigger steps
+
+#COMMUNITY #MENU
+
+```shortcut
+hold(SHIFT) + turn(SELECT)
+```
+
+In a vertical menu, hold Shift while turning Select to change the selected value five steps at a time. Scrolling through a list of menus isn't affected.
+
+# Toggle on / off menu item
+
+#COMMUNITY #MENU
+
+```shortcut
+press(SELECT)
+```
+
+With an on / off setting highlighted in a menu list, press Select to switch it without opening it.
 
 # Fine tune decimal value in vertical menu
 
