@@ -321,9 +321,7 @@ justDoArp:
 	}
 
 	if (playbackHandler.swungTicksTilNextEvent == 2147483647 && posIncrement > 0 && lastProcessedPos > 0
-	    && runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::EnableLoopSong) && currentSong->loopSong
-	    && playbackHandler.recording == RecordingMode::OFF && !audioRecorder.isCurrentlyResampling()
-	    && !stemExport.processStarted && !playbackHandler.stopOutputRecordingAtLoopEnd) {
+	    && loopSongPlaybackAllowed()) {
 		int32_t playbackStartScroll = arrangerView.xScrollWhenPlaybackStarted;
 		resetPlayPos(0);
 		arrangerView.xScrollWhenPlaybackStarted = playbackStartScroll;

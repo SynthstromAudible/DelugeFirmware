@@ -63,3 +63,5 @@ public:
 };
 
 extern PlaybackMode* currentPlaybackMode;
+
+bool loopSongPlaybackAllowed();

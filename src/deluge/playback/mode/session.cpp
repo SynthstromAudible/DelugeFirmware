@@ -60,12 +60,6 @@ enum class LaunchStatus {
 	LAUNCH_ALONG_WITH_EXISTING_LAUNCHING,
 };
 
-static bool loopSongPlaybackAllowed() {
-	return runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::EnableLoopSong) && currentSong->loopSong
-	       && playbackHandler.recording == RecordingMode::OFF && !audioRecorder.isCurrentlyResampling()
-	       && !stemExport.processStarted && !playbackHandler.stopOutputRecordingAtLoopEnd;
-}
-
 using namespace deluge::gui::colours;
 const Colour defaultClipSectionColours[] = {RGB::fromHue(102), // bright light blue
                                             RGB::fromHue(168), // bright dark pink
