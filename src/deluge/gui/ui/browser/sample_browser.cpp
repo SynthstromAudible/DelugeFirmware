@@ -1147,6 +1147,7 @@ doLoadAsSample:
 					soundEditor.currentSource->repeatMode = SampleRepeatMode::LOOP;
 					doingSingleCycleNow = true;
 				}
+
 				// If time stretching or looping on (or we just decided to do single-cycle, above), leave that the case
 				if (soundEditor.currentSource->repeatMode == SampleRepeatMode::STRETCH
 				    || isLoopingRepeatMode(soundEditor.currentSource->repeatMode)) {}
