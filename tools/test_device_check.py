@@ -12,7 +12,7 @@ import device_check
 
 BOOT = [
     "INFO  [deluge_bsp_rust::runtime::device] deluge-rust: boot — Rust/Embassy BSP for RZ/A1L",
-    "INFO  [deluge_bsp_rust::sdram_pack] SDRAM memory image ready",
+    "INFO  [deluge_platform_device::runtime::device] deluge-rust: SDRAM memory image ready",
     "1.499: deluge.cpp:700: going into main loop",
     "1.520: oled.cpp:90: first OLED frame sent",
 ]
@@ -21,6 +21,17 @@ BOOT = [
 def check(lines: list[str]) -> dict:
     report = device_check.analyse(lines)
     return device_check.verdict(report, 0, 0, expect_harness=True)
+
+
+class SdramReady(unittest.TestCase):
+    def test_a_boot_without_the_ready_line_is_not_ready(self):
+        report = device_check.analyse(
+            [l for l in BOOT if "SDRAM memory image ready" not in l]
+        )
+        self.assertFalse(report["boot"]["sdram_ready"])
+
+    def test_a_boot_with_the_ready_line_is_ready(self):
+        self.assertTrue(device_check.analyse(BOOT)["boot"]["sdram_ready"])
 
 
 class HarnessReady(unittest.TestCase):

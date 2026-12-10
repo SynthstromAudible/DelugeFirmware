@@ -16,7 +16,7 @@ Afterwards the panel is parked dark (tools/rig.py park) and the remote server st
 The report, printed as JSON and written to DIR/device-check.json with the raw capture beside it:
     boot.main_loop_s        firmware time of "going into main loop"
     boot.first_frame_s      firmware time of the app's first OLED frame ("first OLED frame sent")
-    boot.inflate_ok         the `.sdram_init` load copy unpacked ("SDRAM memory image ready", no unpack panic)
+    boot.sdram_ready       the boot zeroed the SDRAM .bss with the loader's content in place ("SDRAM memory image ready")
     errors                  panics, freezes, ERROR-level lines; `warnings` holds WARN-level lines
     settings.flash          the flash settings read ("flash settings: ...")
     settings.card           each card settings file's outcome (0 parsed, 1 absent, 2 unreadable), and the SD
@@ -96,7 +96,7 @@ def app_time(line: str, text: str) -> float | None:
 
 def analyse(rtt: list[str]) -> dict:
     report: dict = {
-        "boot": {"main_loop_s": None, "first_frame_s": None, "inflate_ok": False},
+        "boot": {"main_loop_s": None, "first_frame_s": None, "sdram_ready": False},
         "errors": [],
         "warnings": [],
         "settings": {"flash": None, "card": [], "sd": []},
@@ -105,7 +105,6 @@ def analyse(rtt: list[str]) -> dict:
         "harness": {"ready_us": None, "last_heartbeat_us": None},
     }
     mems = []
-    unpack_failed = False
     for line in rtt:
         # A rig-harness line (tools/rig_session.py): panel state, never a log line.
         if line.startswith("@"):
@@ -124,9 +123,7 @@ def analyse(rtt: list[str]) -> dict:
             if boot[key] is None:
                 boot[key] = app_time(line, text)
         if "SDRAM memory image ready" in line:
-            boot["inflate_ok"] = True
-        if "did not unpack" in line:
-            unpack_failed = True
+            boot["sdram_ready"] = True
         if FATAL.search(line) or line.startswith("ERROR"):
             report["errors"].append(line)
         elif line.startswith("WARN"):
@@ -151,8 +148,6 @@ def analyse(rtt: list[str]) -> dict:
             report["stack_guard_max_used"] = max(
                 report["stack_guard_max_used"] or 0, used
             )
-    if unpack_failed:
-        report["boot"]["inflate_ok"] = False
     if mems:
         last = dict(mems[-1])
         last["reports"] = len(mems)
@@ -173,7 +168,7 @@ def verdict(
     checks = {
         "reached_main_loop": boot["main_loop_s"] is not None,
         "drew_first_frame": boot["first_frame_s"] is not None,
-        "sdram_init_inflated": boot["inflate_ok"],
+        "sdram_ready": boot["sdram_ready"],
         "no_errors": not report["errors"],
         "memory_reported": mem is not None,
     }
