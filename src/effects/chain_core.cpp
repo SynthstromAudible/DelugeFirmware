@@ -18,6 +18,7 @@
 #include "effects/chain_core.h"
 
 #include "dsp/core/fixed_point.h"
+#include <algorithm>
 
 namespace deluge::effects {
 
@@ -62,6 +63,30 @@ void ChainCore::soft_off_grain(const FxInputs& in) {
 	if (in.mod_fx_type != ModFXType::GRAIN && in.settings->mod_fx.type == ModFXType::GRAIN) {
 		granular_.startSkippingRendering();
 	}
+}
+
+bool ChainCore::has_tail(ModFXType type) const {
+	return type != ModFXType::NONE || compressor_.dsp().threshold() > dsp::Q<31>{};
+}
+
+int32_t ChainCore::tail_frames(ModFXType type) const {
+	// A dimension rings on as briefly as a chorus, where it took the feedback types' tail before main #5385
+	const int32_t mod_fx_frames = type == ModFXType::GRAIN ? granular_.samplesToShutdown() : mod_fx_tail_frames(type);
+	return std::max(mod_fx_frames, static_cast<int32_t>(compressor_.dsp().release_ms() * kFramesPerMs));
+}
+
+void ChainCore::start_skipping() {
+	granular_.startSkippingRendering();
+}
+
+void ChainCore::catch_up(int32_t frames_off, int32_t mod_fx_rate, const SidechainState& sidechain,
+                         uint32_t tick_inverse, int32_t last_hit_strength, uint32_t frames_since_hit) {
+	mod_fx_.tick(frames_off, mod_fx_rate);
+	if (last_hit_strength != 0) {
+		sidechain_.registerHitRetrospectively(last_hit_strength, frames_since_hit, sidechain, tick_inverse);
+	}
+	// The post-reverb volume's last value is from before skipping: don't ramp from it
+	send_and_volume_.forget();
 }
 
 } // namespace deluge::effects

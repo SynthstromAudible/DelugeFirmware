@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/sample_rate.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/noise/cong.h"
@@ -113,6 +114,31 @@ public:
 	/// up afresh while the type stays GRAIN.
 	/// @param in The block's resolved effect inputs.
 	void soft_off_grain(const FxInputs& in);
+
+	/// @brief Milliseconds to frames at the engine's rate, for the compressor's release.
+	static constexpr int32_t kFramesPerMs = 44;
+	static_assert(kFramesPerMs == base::kSampleRate / 1000);
+
+	/// @return Whether the chain rings on after its input stops: a mod FX @p type in effect, or a compressor threshold.
+	[[nodiscard]] bool has_tail(ModFXType type) const;
+
+	/// @return How many frames the chain rings on with mod FX @p type in effect: the granular's shutdown for GRAIN,
+	/// another type's own tail, at least the compressor's release.
+	[[nodiscard]] int32_t tail_frames(ModFXType type) const;
+
+	/// @brief The chain's owner stops rendering it: the granular stops taking its input.
+	void start_skipping();
+
+	/// @brief The chain's owner renders it again after @p frames_off frames: the mod FX's LFO moves on as if it had
+	/// run, a sidechain hit meanwhile is registered as if heard, and the send and volume forgets its last value.
+	/// @param frames_off The frames the owner skipped.
+	/// @param mod_fx_rate The mod FX's rate param, as its tick takes it.
+	/// @param sidechain The owner's sidechain settings.
+	/// @param tick_inverse The transport's internal tick inverse.
+	/// @param last_hit_strength The engine's last sidechain hit; 0 is none.
+	/// @param frames_since_hit The frames since that hit.
+	void catch_up(int32_t frames_off, int32_t mod_fx_rate, const SidechainState& sidechain, uint32_t tick_inverse,
+	              int32_t last_hit_strength, uint32_t frames_since_hit);
 
 private:
 	Equalizer equalizer_;

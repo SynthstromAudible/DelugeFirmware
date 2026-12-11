@@ -76,8 +76,7 @@ effects::Delay::State delayWorkingState(const players::ParamReads& reads, effect
 	    conversions.delay_feedback(reads.unpatched(unpatchedIndex(host::chains::param::kDelayFeedback)),
 	                               [](int32_t word) { return effects::final_value(effects::Delay::kFeedback, word); });
 	if (shouldLimitDelayFeedback) {
-		delayWorkingState.delayFeedbackAmount =
-		    std::min(delayWorkingState.delayFeedbackAmount, (int32_t)(1 << 30) - (1 << 26));
+		delayWorkingState.delayFeedbackAmount = effects::Delay::limited_feedback(delayWorkingState.delayFeedbackAmount);
 	}
 	delayWorkingState.userDelayRate =
 	    conversions.delay_rate(reads.unpatched(unpatchedIndex(host::chains::param::kDelayRate)),

@@ -181,6 +181,8 @@ may_include = [
     "plugin/",
     "serialization/",
     "base/panic.h",
+    # the engine's rate, which the chain's tail converts the compressor's release with
+    "base/sample_rate.h",
     "dsp/",
 ]
 # The slot chain hosts its effects across CLAP's ABI.

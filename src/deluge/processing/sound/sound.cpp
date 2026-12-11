@@ -1473,8 +1473,7 @@ void Sound::reassessRenderSkippingStatus(ModelStackWithSoundFlags* modelStack, b
 		if (skippingStatusNow) {
 
 			// We wanna start, skipping, but if MOD fx are on...
-			if ((renderEffects().mod_fx.type != ModFXType::NONE)
-			    || core().compressor().dsp().threshold() > deluge::dsp::Q<31>{}) {
+			if (core().has_tail(renderEffects().mod_fx.type)) {
 
 				// If we didn't start the wait-time yet, start it now
 				if (!startSkippingRenderingAtTime) {
@@ -1486,14 +1485,8 @@ doCutModFXTail:
 						goto yupStartSkipping;
 					}
 
-					// NONE leaves the compressor's release alone; a dimension rings on as briefly as a chorus (main
-					// #5385)
-					const ModFXType modFXType = renderEffects().mod_fx.type;
-					const int32_t waitSamplesModfx = modFXType == ModFXType::GRAIN
-					                                     ? core().granular().samplesToShutdown()
-					                                     : deluge::effects::mod_fx_tail_frames(modFXType);
-					int32_t waitSamples =
-					    std::max(waitSamplesModfx, static_cast<int32_t>(core().compressor().dsp().release_ms() * 44));
+					// NONE leaves the compressor's release alone
+					const int32_t waitSamples = core().tail_frames(renderEffects().mod_fx.type);
 					startSkippingRenderingAtTime = AudioEngine::audioSampleTimer + waitSamples;
 				}
 
@@ -1868,7 +1861,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	    params.param_final_values[params::GLOBAL_DELAY_FEEDBACK - params::FIRST_GLOBAL];
 	if (shouldLimitDelayFeedback) {
 		delayWorkingState.delayFeedbackAmount =
-		    std::min(delayWorkingState.delayFeedbackAmount, (int32_t)(1 << 30) - (1 << 26));
+		    deluge::effects::Delay::limited_feedback(delayWorkingState.delayFeedbackAmount);
 	}
 	delayWorkingState.userDelayRate = params.param_final_values[params::GLOBAL_DELAY_RATE - params::FIRST_GLOBAL];
 	uint32_t timePerTickInverse = playbackHandler.getTimePerInternalTickInverse(true);
@@ -2055,7 +2048,7 @@ void Sound::startSkippingRendering(ModelStackWithSoundFlags* modelStack) {
 	// completely reversible without doing anything
 
 	setSkippingRendering(true);
-	core().granular().startSkippingRendering();
+	core().start_skipping();
 	stopParamLPF(modelStack);
 }
 
@@ -2075,24 +2068,15 @@ void Sound::stopSkippingRendering(ArpeggiatorSettings* arpSettings) {
 			globalLFO3.tick(AudioEngine::audioSampleTimer - timeStartedSkippingRenderingLFO,
 			                getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_2>(LFO3_ID));
 
-			// Do Mod FX
-			core().mod_fx().tick(modFXTimeOff,
-			                     params.param_final_values[params::GLOBAL_MOD_FX_RATE - params::FIRST_GLOBAL]);
-
-			// Do arp
+			// Do arp (its own state only, so before the chain's catch-up)
 			getArpBackInTimeAfterSkippingRendering(arpSettings);
 
-			// Do sidechain
-			// if (paramManager->getPatchCableSet()->isSourcePatchedToSomething(PatchSource::Sidechain)) {
-			if (AudioEngine::sizeLastSideChainHit) {
-				core().sidechain().registerHitRetrospectively(
-				    AudioEngine::sizeLastSideChainHit,
-				    AudioEngine::audioSampleTimer - AudioEngine::timeLastSideChainHit, renderEffects().sidechain,
-				    playbackHandler.getTimePerInternalTickInverse());
-				//}
-			}
-			// Special state to make it grab the actual value the first time it's rendered
-			core().send_and_volume().forget();
+			// Do the mod FX, the sidechain and the send's first value. The tick inverse is read only for a hit
+			const int32_t lastHit = AudioEngine::sizeLastSideChainHit;
+			core().catch_up(modFXTimeOff, params.param_final_values[params::GLOBAL_MOD_FX_RATE - params::FIRST_GLOBAL],
+			                renderEffects().sidechain,
+			                lastHit != 0 ? playbackHandler.getTimePerInternalTickInverse() : 0, lastHit,
+			                AudioEngine::audioSampleTimer - AudioEngine::timeLastSideChainHit);
 
 			// clearModFXMemory(); // No need anymore, now we wait for this to basically empty before starting skipping
 		}
