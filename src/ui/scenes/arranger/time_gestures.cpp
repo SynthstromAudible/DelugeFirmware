@@ -17,6 +17,7 @@
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/timeline/timeline.h"
 #include "ui/widgets/core/metrics.h"
 
 #include <algorithm>
@@ -305,15 +306,7 @@ void ArrangerScene::zoom(int8_t offset) {
 	after.x_scroll = static_cast<int32_t>(scroll);
 	after.x_zoom = zoom;
 	ports_->arrangement_scroll->set_navigation(after);
-	// The pin square, where the two views line up through the slide (16.16).
-	const int32_t pin =
-	    static_cast<int32_t>(base::trunc_div(int64_t{before.x_scroll - after.x_scroll} << 16,
-	                                         static_cast<int64_t>(zoom) - static_cast<int64_t>(before.x_zoom)));
-	slides_.ask_zoom(gfx::grid::ZoomParams{.old_zoom = static_cast<int32_t>(before.x_zoom),
-	                                       .new_zoom = static_cast<int32_t>(zoom),
-	                                       .pin_square_from = pin,
-	                                       .pin_square_to = pin,
-	                                       .t = 0});
+	timeline::ask_zoom_slide(slides_, before.x_scroll, before.x_zoom, after.x_scroll, zoom);
 	show_zoom();
 }
 
@@ -350,15 +343,7 @@ void ArrangerScene::slide_zoom_to(int32_t x_scroll, uint32_t zoom_before, bool s
 	if (!slide || after.x_zoom == zoom_before) {
 		return;
 	}
-	// The pin square, where the two views line up through the slide (16.16).
-	const int32_t pin =
-	    static_cast<int32_t>(base::trunc_div(int64_t{before.x_scroll - x_scroll} << 16,
-	                                         static_cast<int64_t>(after.x_zoom) - static_cast<int64_t>(zoom_before)));
-	slides_.ask_zoom(gfx::grid::ZoomParams{.old_zoom = static_cast<int32_t>(zoom_before),
-	                                       .new_zoom = static_cast<int32_t>(after.x_zoom),
-	                                       .pin_square_from = pin,
-	                                       .pin_square_to = pin,
-	                                       .t = 0});
+	timeline::ask_zoom_slide(slides_, before.x_scroll, zoom_before, x_scroll, after.x_zoom);
 }
 
 void ArrangerScene::finish_slides() {

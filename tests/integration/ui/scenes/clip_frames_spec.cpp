@@ -298,7 +298,7 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 		    .to_equal(static_cast<int>(deluge::ui::scenes::automation::Mode::Note), "the open takes the entry asked for");
 	});
 
-	it("leaves the automation editor's area past the clip's end undrawn in a transition, as main's frames do", _ {
+	it("draws no undefined-area grey past the automation editor's clip end in a transition, as main's transitions draw none", _ {
 		Walk w;
 		w.rig.kind = K::SYNTH;
 		w.rig.start = S::SESSION_ROWS;

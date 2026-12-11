@@ -78,7 +78,37 @@
 
 #include <cstdint>
 
+namespace deluge::ui::widgets::grid {
+class Slides;
+} // namespace deluge::ui::widgets::grid
+
 namespace deluge::ui::scenes::timeline {
+
+/// @brief The slide `slide_to` asked for.
+enum class SlideAsked : uint8_t { None, Scroll, Zoom };
+
+/// @brief Asks @p slides for `initiateXZoom`'s zoom from @p before_zoom to @p after_zoom, about the pin square where
+/// the
+///        two views line up (`TimelineView::calculateZoomPinSquares`, 16.16).
+/// @param slides The view's slides.
+/// @param before_scroll The scroll before the move.
+/// @param before_zoom The zoom before the move.
+/// @param after_scroll The scroll after it.
+/// @param after_zoom The zoom after it; differs from @p before_zoom.
+void ask_zoom_slide(widgets::grid::Slides& slides, int32_t before_scroll, uint32_t before_zoom, int32_t after_scroll,
+                    uint32_t after_zoom);
+
+/// @brief Asks @p slides for the slide a jump in scroll or zoom shows: a changed zoom slides as `ask_zoom_slide`;
+///        otherwise a changed scroll slides a column a step from the side it moved to (`initiateXScroll`).
+/// @param slides The view's slides.
+/// @param before_scroll The scroll before the jump.
+/// @param before_zoom The zoom before the jump.
+/// @param after_scroll The scroll after it.
+/// @param after_zoom The zoom after it.
+/// @param scroll_slides Whether a scroll alone slides (the audio clip's `setupScroll` guard); a zoom always does.
+/// @return The slide asked for.
+SlideAsked slide_to(widgets::grid::Slides& slides, int32_t before_scroll, uint32_t before_zoom, int32_t after_scroll,
+                    uint32_t after_zoom, bool scroll_slides = true);
 
 /// @brief `kShortPressTime` (`definitions_cxx.hpp`, `kSampleRate / 2`) in milliseconds.
 ///

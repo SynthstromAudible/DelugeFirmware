@@ -1,6 +1,5 @@
 #include "ui/scenes/automation/automation_scene.h"
 
-#include "base/divide.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "project/device_settings.h"
@@ -498,25 +497,7 @@ void AutomationScene::navigation_restored() {
 	const int32_t before_scroll = timeline_.x_scroll;
 	const uint32_t before_zoom = timeline_.x_zoom;
 	refresh();
-	if (timeline_.x_zoom != before_zoom) {
-		// `initiateXZoom`'s pin square (`TimelineView::calculateZoomPinSquares`): where the two views line up.
-		const int64_t moved = static_cast<int64_t>(static_cast<int32_t>(static_cast<uint32_t>(before_scroll)
-		                                                                - static_cast<uint32_t>(timeline_.x_scroll)))
-		                      << 16;
-		const auto pin = static_cast<int32_t>(
-		    base::trunc_div(moved, static_cast<int64_t>(timeline_.x_zoom) - static_cast<int64_t>(before_zoom)));
-		slides_.ask_zoom(gfx::grid::ZoomParams{
-		    .old_zoom = static_cast<int32_t>(before_zoom),
-		    .new_zoom = static_cast<int32_t>(timeline_.x_zoom),
-		    .pin_square_from = pin,
-		    .pin_square_to = pin,
-		    .t = 0,
-		});
-	}
-	else if (timeline_.x_scroll != before_scroll) {
-		// `initiateXScroll`: the new view slides in a column a step, from the side it moved to.
-		slides_.ask_scroll(static_cast<int8_t>(timeline_.x_scroll > before_scroll ? 1 : -1));
-	}
+	timeline::slide_to(slides_, before_scroll, before_zoom, timeline_.x_scroll, timeline_.x_zoom);
 	base::notify::raise(base::notify::Dirty::GridMain);
 	base::notify::raise(base::notify::Dirty::GridSidebar);
 }

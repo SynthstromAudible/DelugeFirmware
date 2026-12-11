@@ -1079,7 +1079,10 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			const std::optional<project::PluginParam> selected = view_selected();
 			expect(text(selected ? std::optional{selected->target} : std::nullopt)).to_equal(text(std::optional{pan}));
 			expect(text(facts().selected(owner))).to_equal(text(std::optional{pan}), std::string{name_of(kind)});
-			expect(text(facts().shortcut_of(owner, pan))).to_equal(text(view_shortcut()), std::string{name_of(kind)});
+			// Pan is pad (6,3) in both of `main`'s tables (`paramShortcutsForSounds`, `paramShortcutsForSongView`).
+			const std::optional<bind::ShortcutPad> pad = bind::ShortcutPad{.x = 6, .y = 3};
+			expect(text(facts().shortcut_of(owner, pan))).to_equal(text(pad), std::string{name_of(kind)});
+			expect(text(view_shortcut())).to_equal(text(pad), std::string{name_of(kind)});
 		}
 	});
 
@@ -1182,10 +1185,20 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 	});
 
 	it("lights AFFECT ENTIRE from the clip's own affect-entire, an audio clip always", _ {
-		for (const K kind : {K::SYNTH, K::KIT, K::KIT_AFFECT_ENTIRE, K::MIDI, K::CV, K::AUDIO}) {
+		// `main`'s `View::setModLedStates`: `uiContextType == INSTRUMENT_CLIP ? affectEntire : true`. A clip of a
+		// non-kit instrument holds affect-entire on (`InstrumentClip::setAudioInstrument`'s `newInstrument->type !=
+		// OutputType::KIT`); the fixture's kit clip holds it off, its affect-entire twin on.
+		const std::array<std::pair<K, bool>, 6> lit_in{{
+		    {K::SYNTH, true},
+		    {K::KIT, false},
+		    {K::KIT_AFFECT_ENTIRE, true},
+		    {K::MIDI, true},
+		    {K::CV, true},
+		    {K::AUDIO, true},
+		}};
+		for (const auto& [kind, lit] : lit_in) {
 			ViewRun run{kind};
 			const Clip* const clip = getCurrentClip();
-			const bool lit = clip->type != ClipType::INSTRUMENT || static_cast<const InstrumentClip*>(clip)->affectEntire;
 			expect(facts().affect_entire(std::nullopt)).to_equal(lit, std::string{name_of(kind)});
 			expect(facts().affect_entire(project::ClipAddress{.clip_id = clip->id()}))
 			    .to_equal(lit, std::string{name_of(kind)});
