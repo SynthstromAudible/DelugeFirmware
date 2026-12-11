@@ -31,6 +31,7 @@
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
 #include "modulation/params/structure_follow.h"
+#include "processing/players/player_block.h"
 #include "project/interpolation.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
@@ -839,6 +840,50 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 			run.settle();
 			expect(run.last.oled).not_().to_equal(held_oled, what + ": the written value once let go");
 		}
+	});
+
+	// `main` keeps a MIDI clip's pitch bend at a pad's written value once the pad is let go: the screen and both rings
+	// read the expression lane at the knobs' region, which the press moved to its column.
+	it("shows a MIDI clip's pitch bend at a pad's written value after the pad is let go, as main does", _ {
+		RootRun run{K::MIDI};
+		run.feed(Steps{}.pad(kBendX, kBendY));
+		const project::ParamAddress lane = selected_lane();
+		const auto shown = [&] { return deluge::gui::shell_host::automation_facts().shown_knob(lane).value_or(-999); };
+		run.feed(Steps{}.down(4, 5));
+		// A render block between the write and the release, as the device plays one every few milliseconds.
+		deluge::players::playBlock(*currentSong);
+		run.settle();
+		const int32_t held = shown();
+		const std::string held_oled = run.last.oled;
+		const int32_t held_ring = indicator_leds::knobIndicatorLevels[0];
+		expect(held).not_().to_equal(int32_t{0}, "the press writes off the centre");
+		run.feed(Steps{}.up(4, 5));
+		deluge::players::playBlock(*currentSong);
+		run.settle();
+		expect(shown()).to_equal(held, "the written value at the knobs' region");
+		expect(run.last.oled).to_equal(held_oled, "the screen keeps the written value");
+		expect(static_cast<int32_t>(indicator_leds::knobIndicatorLevels[0])).to_equal(held_ring, "the ring");
+	});
+
+	// `main`'s first write on a CV clip's lane (`AutoParam::setValueForRegion`, the song stopped) sets the lane's value
+	// now, which the screen and the rings read after the release: the expression set the write makes plays it at
+	// once.
+	it("shows a CV clip's first write at its written value after the pad is let go, a render block between, as main "
+	   "does",
+	   _ {
+		RootRun run{K::CV};
+		run.feed(cv_editor());
+		run.settle();
+		const project::ParamAddress lane = selected_lane();
+		const auto shown = [&] { return deluge::gui::shell_host::automation_facts().shown_knob(lane).value_or(-999); };
+		run.feed(Steps{}.down(4, 3));
+		deluge::players::playBlock(*currentSong);
+		run.feed(Steps{}.up(4, 3));
+		deluge::players::playBlock(*currentSong);
+		run.settle();
+		expect(shown()).to_equal(int32_t{55 - 64}, "main's nonPatchCablePadPressValues[3]");
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(55, "the upper ring");
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(55, "the lower ring");
 	});
 
 	it("refuses a rename that names no MIDI owner or no real CC", _ {

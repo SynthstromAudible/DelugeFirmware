@@ -25,6 +25,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_address_for.h"
@@ -37,6 +38,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
+#include "model/instrument/instrument.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
@@ -51,6 +53,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
+#include "processing/players/clip_player.h"
 #include "processing/players/playing_value.h"
 #include "project/interpolation.h"
 #include "project/param_automation.h"
@@ -119,6 +122,21 @@ bool lane_makeable(const ParamAddress& address) {
 	           && (cable_to_make(address) || bridge::expression_set_missing(*currentSong, address)));
 }
 
+/// The player of @p address's clip takes the expression set an edit has just made, before the edit's writes: it then
+/// plays them at once, as `main`'s `AutoParam::setValueForRegion` sets the lane's value, where a bind left to the next
+/// block would drop them and start the set at the clip's position.
+void play_made_expression_set(const ParamAddress& address) {
+	::Clip* const clip = clip_of(address.owner, address.clip_id);
+	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || clip->output == nullptr) {
+		return;
+	}
+	auto* const instrument_clip = static_cast<::InstrumentClip*>(clip);
+	deluge::players::ClipPlayer& player = static_cast<::Instrument*>(clip->output)->clip_player();
+	if (player.clip() == instrument_clip) {
+		player.bind(instrument_clip);
+	}
+}
+
 /// The step an edit's writes record into, which the cable it makes joins first.
 struct EditStep {
 	ActionType type;
@@ -162,6 +180,7 @@ std::optional<EditLane> lane_for_edit(const ParamAddress& address, std::optional
 		}
 		const bool opened = step && actionLogger.getNewAction(step->type, step->addition) != nullptr;
 		if (edits::make_expression_set(*currentSong, address)) {
+			play_made_expression_set(address);
 			if (std::optional<bridge::LaneTarget> lane = lane_as_is(address)) {
 				return EditLane{.lane = *lane, .step_opened = opened};
 			}
