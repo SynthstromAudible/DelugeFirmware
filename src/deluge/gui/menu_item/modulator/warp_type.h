@@ -16,6 +16,7 @@
  */
 #pragma once
 #include "gui/l10n/l10n.h"
+#include "gui/menu_item/analog_sound.h"
 #include "gui/menu_item/formatted_title.h"
 #include "gui/menu_item/selection.h"
 #include "gui/ui/sound_editor.h"
@@ -24,10 +25,12 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/synth_mode_traits.h"
+#include <algorithm>
 
 namespace deluge::gui::menu_item::modulator {
 
-/// SynthMode::VIRTUAL_ANALOG: what a modulator's warper does (AnalogWarpType). Options in its enum order
+/// SynthMode::VIRTUAL_ANALOG: what a modulator's warper does (AnalogWarpType), options in its enum order.
+/// SynthMode::PHYSICAL: its resonator, options in kPhysicalWarpTypes's order
 class WarpType final : public Selection, public FormattedTitle {
 public:
 	WarpType(l10n::String name, l10n::String title_format_str, uint8_t modulator)
@@ -35,17 +38,30 @@ public:
 
 	[[nodiscard]] std::string_view getTitle() const override { return FormattedTitle::title(); }
 
-	void readCurrentValue() override { this->setValue(soundEditor.currentSound->analogWarpTypes[modulator_]); }
+	void readCurrentValue() override {
+		const AnalogWarpType type = soundEditor.currentSound->analogWarpTypes[modulator_];
+		if (editingPhysicalSound()) {
+			const auto* found = std::ranges::find(kPhysicalWarpTypes, type);
+			this->setValue(found != kPhysicalWarpTypes.end() ? found - kPhysicalWarpTypes.begin() : 0);
+			return;
+		}
+		// The physical mode's types are off here
+		this->setValue(util::to_underlying(type) < kNumAnalogWarpTypes ? util::to_underlying(type) : 0);
+	}
 	bool usesAffectEntire() override { return true; }
 	void writeCurrentValue() override {
-		const auto type = this->getValue<AnalogWarpType>();
+		const bool physical = editingPhysicalSound();
+		const auto type =
+		    physical ? kPhysicalWarpTypes[std::clamp<int32_t>(this->getValue(), 0, kPhysicalWarpTypes.size() - 1)]
+		             : this->getValue<AnalogWarpType>();
 		// If affect-entire button held, do whole kit
 		if (currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR && soundEditor.editingKitRow()) {
 			for (Drum* drum = getCurrentKit()->firstDrum; drum != nullptr; drum = drum->next) {
 				if (drum->type == DrumType::SOUND) {
 					auto* soundDrum = static_cast<SoundDrum*>(drum);
-					// The same filtering as isRelevant()
-					if (synth_mode::usesAnalogOscillators(soundDrum->synthMode)) {
+					// Only those of the same mode: the types are the mode's
+					if (synth_mode::usesPhysicalModels(soundDrum->synthMode) == physical
+					    && synth_mode::hasWarpers(soundDrum->synthMode)) {
 						soundDrum->analogWarpTypes[modulator_] = type;
 					}
 				}
@@ -59,14 +75,18 @@ public:
 	deluge::vector<std::string_view> getOptions(OptType optType) override {
 		(void)optType;
 		using enum l10n::String;
-		static_assert(kNumAnalogWarpTypes == 4, "an option per AnalogWarpType, in its order");
+		if (editingPhysicalSound()) {
+			static_assert(kPhysicalWarpTypes.size() == 3, "an option per kPhysicalWarpTypes, in its order");
+			return {l10n::getView(STRING_FOR_OFF), l10n::getView(STRING_FOR_STRING), l10n::getView(STRING_FOR_MODAL)};
+		}
+		static_assert(kNumAnalogWarpTypes == 4, "an option per complex AnalogWarpType, in its order");
 		return {l10n::getView(STRING_FOR_OFF), l10n::getView(STRING_FOR_FM), l10n::getView(STRING_FOR_SYNC),
 		        l10n::getView(STRING_FOR_RINGMOD)};
 	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
-		return synth_mode::usesAnalogOscillators(sound->synthMode);
+		return synth_mode::hasWarpers(sound->synthMode);
 	}
 
 private:

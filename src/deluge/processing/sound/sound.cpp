@@ -2631,8 +2631,8 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	std::span sound_mono{sound_memory, output.size()};
 	std::span sound_stereo{(StereoSample*)sound_memory, output.size()};
 
-	if (synth_mode::usesAnalogOscillators(synthMode) && !voices_.empty()) [[unlikely]] {
-		analogBlock = virtualAnalogBlock(*this);
+	if (synth_mode::hasWarpers(synthMode) && !voices_.empty()) [[unlikely]] {
+		analogBlock = synth_mode::usesPhysicalModels(synthMode) ? physicalBlock(*this) : virtualAnalogBlock(*this);
 	}
 
 	if (!voices_.empty()) {
@@ -3391,6 +3391,7 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 		case SynthMode::SUBTRACTIVE:
 		case SynthMode::RINGMOD:
 		case SynthMode::VIRTUAL_ANALOG: // keeps the mod knobs and filters as they are
+		case SynthMode::PHYSICAL:
 			break;
 		}
 
@@ -3423,6 +3424,16 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 				source.setOscType(OscType::SAW);
 			}
 			analogWarpTypes.fill(AnalogWarpType::FM);
+			analogWarpRatios.fill(100); // 1.00
+			lpfMode = FilterMode::LPG;
+			hpfMode = FilterMode::SVF_BAND;
+			break;
+		case SynthMode::PHYSICAL:
+			// A plucked string, and a struck bar on the second source (silent until its volume comes up), through a
+			// lowpass gate, as the complex mode
+			sources[0].setOscType(OscType::SAW);  // pluck
+			sources[1].setOscType(OscType::SINE); // strike
+			analogWarpTypes = {AnalogWarpType::STRING, AnalogWarpType::MODAL};
 			analogWarpRatios.fill(100); // 1.00
 			lpfMode = FilterMode::LPG;
 			hpfMode = FilterMode::SVF_BAND;
@@ -4618,7 +4629,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 		writer.writeAttribute("transpose", modulatorTranspose[0]);
 		writer.writeAttribute("cents", modulatorCents[0]);
 		writer.writeAttribute("retrigPhase", modulatorRetriggerPhase[0]);
-		if (synth_mode::usesAnalogOscillators(synthMode)) {
+		if (synth_mode::hasWarpers(synthMode)) {
 			writer.writeAttribute("warp", warpTypeToString(analogWarpTypes[0]));
 			writer.writeAttribute("ratio",
 			                      warpRatioHundredths(analogWarpRatios[0], modulatorTranspose[0], modulatorCents[0]));
@@ -4630,7 +4641,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 		writer.writeAttribute("cents", modulatorCents[1]);
 		writer.writeAttribute("retrigPhase", modulatorRetriggerPhase[1]);
 		writer.writeAttribute("toModulator1", modulator1ToModulator0);
-		if (synth_mode::usesAnalogOscillators(synthMode)) {
+		if (synth_mode::hasWarpers(synthMode)) {
 			writer.writeAttribute("warp", warpTypeToString(analogWarpTypes[1]));
 			writer.writeAttribute("ratio",
 			                      warpRatioHundredths(analogWarpRatios[1], modulatorTranspose[1], modulatorCents[1]));
