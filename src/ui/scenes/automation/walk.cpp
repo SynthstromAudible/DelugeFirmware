@@ -137,6 +137,8 @@ Result AutomationScene::select_push(bool on, const UiContext& ctx) {
 		return handled();
 	}
 	to_overview();
+	// `main`'s `initParameterSelection` unsets the toggles' blink timers, and no `blinkShortcuts` follows the push.
+	toggle_blinks_off_ = true;
 	Result r = repainted();
 	if (ports_->transport != nullptr && ports_->transport->recording() == bind::TransportRecording::ARRANGEMENT) {
 		(void)r.actions.push_back(

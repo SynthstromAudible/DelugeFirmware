@@ -176,6 +176,7 @@ public:
 	void stop_toggle_blinks() {
 		interpolation_flash_ms_.reset();
 		pad_selection_flash_ms_.reset();
+		toggle_blinks_off_ = false;
 	}
 	/// @brief Both rings on the param editor's lane at the knobs' position, as `main`'s `displayAutomation` sets them
 	///        from its automation timer, its screen's draw and its explicit calls: not while pad selection is on or a
@@ -268,7 +269,8 @@ private:
 	[[nodiscard]] bind::LaneWindow window() const;
 	/// @brief Select @p target on the owner and show its lane; @p pad the shortcut pad it was pressed on, if any.
 	void select(project::ParamTarget target, std::optional<bind::ShortcutPad> pad);
-	/// @brief Back to the overview, the owner's selection cleared and any popup taken down.
+	/// @brief Back to the overview, the owner's selection cleared, any popup taken down and every shortcut blink
+	///        started again.
 	void to_overview();
 	/// @brief The param editor's held pads let go without writing, its pad selection ended: what leaving the editor
 	///        or the view does to them.
@@ -529,6 +531,9 @@ private:
 	bool ending_hold_ = false;
 	std::optional<uint32_t> interpolation_flash_ms_;
 	std::optional<uint32_t> pad_selection_flash_ms_;
+	/// Whether the toggles' shortcuts flash not at all until the view's focus comes back or its shortcuts blink again:
+	/// `main`'s SELECT push unsets their timers and starts none.
+	bool toggle_blinks_off_ = false;
 	/// The entry of the root switch running (`open_on`), which its open takes.
 	std::optional<bind::AutomationEntry> pending_entry_{};
 	/// The context an opening with no entry of its own resumes in: the last opening's, or the host's since.

@@ -297,6 +297,7 @@ void AutomationScene::restart_blink() {
 	blink_anchor_ms_.reset();
 	blink_fired_step_ = UINT32_MAX;
 	pad_selection_flash_ms_.reset();
+	toggle_blinks_off_ = false;
 }
 
 bind::LaneWindow AutomationScene::window() const {
@@ -324,6 +325,9 @@ void AutomationScene::select(project::ParamTarget target, std::optional<bind::Sh
 		ports_->automation_selection->select_param(context_.owner, target, pad);
 	}
 	refresh();
+	// `main`'s `handleParameterSelection` restarts the shortcut's blink on every selection, the lane already shown
+	// included.
+	restart_blink();
 }
 
 void AutomationScene::to_overview() {
@@ -337,7 +341,8 @@ void AutomationScene::to_overview() {
 	}
 	editor_ = Overview{};
 	pad_selection_mode_ = false;
-	restart_blink();
+	// `main`'s `initParameterSelection` resets every shortcut blink, the interpolation flash's phase included.
+	reset_shortcut_blinking();
 	refresh();
 }
 
@@ -454,9 +459,11 @@ void AutomationScene::on_exit() {
 }
 
 void AutomationScene::on_resume() {
-	// Back over the view, as `main`'s focus coming back: the note editor's row blinks afresh, on, the toggles'
+	// Back over the view, as `main`'s focus coming back (`focusRegained` → `blinkShortcuts`, every blink flag cleared
+	// first): the selected param's shortcut blinks afresh, the note editor's row blinks afresh, on, the toggles'
 	// shortcuts flash at once, and the mod LEDs are set again.
 	row_blink_.reset();
+	restart_blink();
 	stop_toggle_blinks();
 	refresh();
 	make_selected_row();
@@ -670,6 +677,7 @@ Result AutomationScene::open_cc_rename() {
 	if (!rename::target(rename::TargetId::MidiCc).can(ctx)) {
 		// `main` hands the view its focus back after the refusal (`AutomationView::focusRegained`): its shortcuts
 		// flash afresh, and the knobs' indicators and the mod LEDs are set again.
+		restart_blink();
 		stop_toggle_blinks();
 		if (ports_->automation_selection != nullptr) {
 			ports_->automation_selection->view_resumed();

@@ -58,6 +58,7 @@
 #include "support/menu_context.h"
 #include "support/slicer_host_open.h"
 #include "support/spec_main.h"
+#include "ui/scenes/profile.h"
 
 namespace menu = deluge::ui::scenes::menu;
 using deluge::gui::ui::ShellRootView;
@@ -2140,10 +2141,138 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		expect(automation_on_menu_view()).to_be_false();
 		// Stopped: the view's next frame starts it again at once.
 		expect(flashes_at(t0 + kToggleFlashMs + 30, kInterpolationX, kInterpolationY)).to_equal(1, "the menu view closed");
-		// A selection change restarts the param shortcut's blink, not the interpolation flash's phase.
+		expect(flashes_at(t0 + kToggleFlashMs + 40, kInterpolationX, kInterpolationY)).to_equal(0);
+		// Back to the overview restarts it: `main`'s `initParameterSelection` runs `resetShortcutBlinking`, and the
+		// `blinkShortcuts` after it flashes the shortcut at once, the next flash 3 s on.
 		automation_scene().show_overview();
-		expect(flashes_at(t0 + kToggleFlashMs + 40, kInterpolationX, kInterpolationY)).to_equal(0, "the overview");
-		expect(flashes_at(t0 + 2 * kToggleFlashMs + 30, kInterpolationX, kInterpolationY)).to_equal(1);
+		expect(flashes_at(t0 + kToggleFlashMs + 50, kInterpolationX, kInterpolationY)).to_equal(1, "the overview");
+		expect(flashes_at(t0 + 2 * kToggleFlashMs + 30, kInterpolationX, kInterpolationY)).to_equal(0, "a new phase");
+		expect(flashes_at(t0 + 2 * kToggleFlashMs + 50, kInterpolationX, kInterpolationY)).to_equal(1);
+	});
+
+	// `main`'s SELECT push opens the menu through `initParameterSelection`, whose `resetShortcutBlinking` unsets the
+	// interpolation blink's timer, and nothing under the menu starts it again: only `focusRegained`, as the menu
+	// closes, flashes it afresh.
+	it("flashes no interpolation shortcut under the menu SELECT opens, and flashes it at once as the menu closes, as "
+	   "main's does",
+	   _ {
+		am::Rig rig{K::SYNTH};
+		am::ShimSide side{rig};
+		opened(side);
+		open_editor();
+		expect(automation_scene().interpolation()).to_be_true();
+		const auto flashes_at = [](uint32_t now) {
+			deluge::ui::test::GridRig g;
+			g.begin_tick(now);
+			automation_scene().render_grid(g.frame);
+			return static_cast<int>(
+			    std::ranges::count_if(g.flashes.flashes(), [](const deluge::ui::widgets::grid::PadFlash& f) {
+				    return f.x == deluge::ui::scenes::automation::kInterpolationX
+				           && f.y == deluge::ui::scenes::automation::kInterpolationY;
+			    }));
+		};
+		using deluge::ui::scenes::automation::kToggleFlashMs;
+		uint32_t ms = diff::kFirstFrameMs + 1000;
+		side.feed(diff::Step::press(deluge::ui::shell::ButtonId::SelectEnc, true), ++ms);
+		side.feed(diff::Step::press(deluge::ui::shell::ButtonId::SelectEnc, false), ++ms);
+		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind, "SELECT opened the menu");
+		const uint32_t t0 = shellRuntime().nowMs() + 1000000;
+		expect(flashes_at(t0)).to_equal(0, "under the menu");
+		expect(flashes_at(t0 + kToggleFlashMs)).to_equal(0);
+		expect(flashes_at(t0 + 2 * kToggleFlashMs)).to_equal(0);
+		shellHostUI.closeNow();
+		expect(flashes_at(t0 + 2 * kToggleFlashMs + 10)).to_equal(1, "the menu closed");
+	});
+
+	/// The flashes one frame of the scene asks for on pad (@p x, @p y), drawn at @p now.
+	const auto pad_flashes_at = [](uint32_t now, uint8_t x, uint8_t y) {
+		deluge::ui::test::GridRig g;
+		g.begin_tick(now);
+		automation_scene().render_grid(g.frame);
+		return static_cast<int>(std::ranges::count_if(g.flashes.flashes(), [&](const deluge::ui::widgets::grid::PadFlash& f) {
+			return f.x == x && f.y == y;
+		}));
+	};
+	/// The flashes on the low-pass filter's shortcut pad (8, 7), the param editor's lane in these examples.
+	const auto lpf_flashes_at = [pad_flashes_at](uint32_t now) { return pad_flashes_at(now, 8, 7); };
+	/// Input straight to the scene, no frame drawn after it: pad (@p x, @p y) pressed or let go, SHIFT held or not.
+	const auto scene_pad = [](uint8_t x, uint8_t y, bool on, bool shift) {
+		(void)automation_scene().handle(
+		    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
+		                               .x = x,
+		                               .y = y,
+		                               .velocity = static_cast<uint8_t>(on ? 64 : 0),
+		                               .on = on},
+		    deluge::ui::shell::UiContext{{}, {}, shift, false, shellRuntime().nowMs(), deluge::ui::scenes::deluge_profile()});
+	};
+	/// Button @p b pressed or let go, straight to the scene, no frame drawn after it.
+	const auto scene_button = [](deluge::ui::shell::ButtonId b, bool on) {
+		(void)automation_scene().handle(
+		    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button, .on = on, .button = b},
+		    deluge::ui::shell::UiContext{{}, {}, false, false, shellRuntime().nowMs(), deluge::ui::scenes::deluge_profile()});
+	};
+	/// The selected param's shortcut blink on pad (@p x, @p y) started at @p t0 and run to a quiet point of its cycle
+	/// (1.5 s on, between the 1 s flash and the next cycle's): a restart flashes 20 ms after the frame that starts it,
+	/// the old phase not. The flashes at that quiet point.
+	const auto blink_from = [pad_flashes_at](uint32_t t0, uint8_t x, uint8_t y) {
+		automation_scene().reset_shortcut_blinking();
+		(void)pad_flashes_at(t0, x, y);
+		return pad_flashes_at(t0 + 1500, x, y);
+	};
+
+	// `main`'s `focusRegained`, as a UI over the view closes, clears `parameterShortcutBlinking` and runs
+	// `blinkShortcuts`: the selected param's shortcut starts its blink afresh.
+	it("starts the selected param's shortcut blink afresh as a menu over the view closes, as main's does", _ {
+		am::Rig rig{K::SYNTH};
+		am::ShimSide side{rig};
+		opened(side);
+		open_editor();
+		const uint32_t t0 = shellRuntime().nowMs() + 1000000;
+		expect(blink_from(t0, 8, 7)).to_equal(0, "between the cycle's flashes");
+		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, false, false)).to_be_true();
+		shellHostUI.closeNow();
+		(void)lpf_flashes_at(t0 + 1520);
+		expect(lpf_flashes_at(t0 + 1540)).to_equal(1, "the blink started again as the menu closed");
+	});
+
+	// `main`'s `handleParameterSelection` runs `resetParameterShortcutBlinking` and `blinkShortcuts` on every
+	// selection, the param already shown included.
+	it("starts the selected param's shortcut blink afresh when SHIFT selects the param already shown, as main's does",
+	   _ {
+		am::Rig rig{K::SYNTH};
+		am::ShimSide side{rig};
+		opened(side);
+		open_editor();
+		const uint32_t t0 = shellRuntime().nowMs() + 1000000;
+		expect(blink_from(t0, 8, 7)).to_equal(0, "between the cycle's flashes");
+		scene_pad(8, 7, true, true);
+		scene_pad(8, 7, false, true);
+		expect(static_cast<int>(automation_scene().mode())).to_equal(static_cast<int>(Mode::Param));
+		(void)lpf_flashes_at(t0 + 1520);
+		expect(lpf_flashes_at(t0 + 1540)).to_equal(1, "the blink started again with the selection");
+	});
+
+	// `main`'s AFFECT ENTIRE in the note editor ends with `blinkShortcuts`, which leaves a running param blink alone
+	// (`parameterShortcutBlinking`): the velocity shortcut keeps its phase through the fold.
+	it("keeps the velocity shortcut's blink phase as AFFECT ENTIRE folds the note editor, as main's does", _ {
+		am::Rig rig{K::SYNTH};
+		am::ShimSide side{rig};
+		opened(side);
+		(void)root().padAction(17, 0, 64);
+		(void)root().padAction(15, 1, 64);
+		(void)root().padAction(15, 1, 0);
+		(void)root().padAction(17, 0, 0);
+		(void)root().timerCallback();
+		expect(static_cast<int>(automation_scene().mode())).to_equal(static_cast<int>(Mode::Note), "the note editor");
+		const uint32_t t0 = shellRuntime().nowMs() + 1000000;
+		expect(blink_from(t0, 15, 1)).to_equal(0, "between the cycle's flashes");
+		scene_button(deluge::ui::shell::ButtonId::AffectEntire, true);
+		scene_button(deluge::ui::shell::ButtonId::AffectEntire, false);
+		expect(automation_scene().folded()).to_be_true("folded");
+		(void)pad_flashes_at(t0 + 1520, 15, 1);
+		expect(pad_flashes_at(t0 + 1540, 15, 1)).to_equal(0, "no restart at the fold");
+		(void)pad_flashes_at(t0 + 3200, 15, 1);
+		expect(pad_flashes_at(t0 + 3220, 15, 1)).to_equal(1, "the next cycle's flash on the old phase");
 	});
 
 	/// The param editor opened, a pad of its lane written (an undo step the view made), then CLIP out of the view; the

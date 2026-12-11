@@ -95,8 +95,8 @@ Result AutomationScene::toggle_fold() {
 	else {
 		folded_melodic_ = !folded_melodic_;
 	}
+	// `main`'s toggle ends with `blinkShortcuts`, which leaves the running shortcut blink on its phase.
 	refresh();
-	restart_blink();
 	Result r = repainted();
 	(void)r.actions.push_back(shell::Action{
 	    .kind = shell::Action::Kind::Popup,
