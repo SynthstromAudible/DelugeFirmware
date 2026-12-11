@@ -22,9 +22,12 @@
 #include "modulation/midi/midi_param_vector.h"
 #include "modulation/params/param_collection.h"
 #include <memory>
+#include <span>
+#include <utility>
 #include <vector>
 
 class Clip;
+class Song;
 class ModelStackWithParamCollection;
 class Serializer;
 class Deserializer;
@@ -46,7 +49,18 @@ public:
 	/// @param other The collection to copy.
 	MIDIParamCollection(MIDIParamCollection const& other);
 	~MIDIParamCollection() override;
+	/// @brief Seek each CC to @p pos; the first start after a load that can send them sends every automated CC
+	///        (noteLaneRead()).
 	void setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) override;
+	/// @brief A load read a CC lane into this collection: the next playback start that can send sends each automated
+	///        CC, changed or not (#5425's: what an external synth last received is unknown).
+	void noteLaneRead() { unsentSinceLoad_ = true; }
+	/// @brief Whether the next playback start that can send sends every automated CC (noteLaneRead()).
+	[[nodiscard]] bool sendsEveryValueAtNextStart() const { return unsentSinceLoad_; }
+	/// @brief Take away the lanes a preset gave (@p given: each CC and the value it was given) that still hold what
+	///        they were given (no nodes, the same value): the clip is leaving the preset they came with. A lane edited
+	///        since is the clip's own and stays.
+	void withdrawPresetValues(std::span<const std::pair<uint8_t, int32_t>> given);
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong) override;
 	void trimToLength(uint32_t newLength, ModelStackWithParamCollection* modelStack, Action* action,
@@ -131,6 +145,13 @@ private:
 	/// nullptr when this collection resolves its CCs inline. Non-owning — the project tree owns it and outlives
 	/// this engine collection. See bindDomMidiExternal().
 	std::vector<deluge::project::DocMidiParam>* domMidiRef_ = nullptr;
+
+	/// A load read a CC lane and no playback start has sent the automated CCs since (noteLaneRead()).
+	bool unsentSinceLoad_ = false;
+
+	/// @brief Send each automated CC's value, if @p clip plays on its output and the output sends in @p song.
+	/// @return Whether any was sent.
+	bool sendAutomatedValues(Clip& clip, Song& song);
 
 	/// @brief The tree entry for @p cc in the bound external store. Never made here: a CC joins the model's list by a
 	///        model edit (edits::midi_ccs) and the collection follows.

@@ -147,7 +147,7 @@ void rebase(DocAutoParam& lane, int32_t baseline) {
 
 /// @brief Take into @p out each baseline @p set holds that @p out has none of yet: a param's, a route's (its amount and
 /// polarity) and a CC's, each its lane's value as read (over baseline 0).
-void take_from(const DocParamManager& set, DocBaselines& out) {
+void take_from(const DocParamManager& set, DocBaselines& out, CableDepthOf depth_of) {
 	for (const std::optional<DocParamSet>& block : set.engine_params) {
 		if (!block.has_value()) {
 			continue;
@@ -159,12 +159,60 @@ void take_from(const DocParamManager& set, DocBaselines& out) {
 		}
 	}
 	for (const DocCableDepth& depth : set.cable_depths) {
-		const auto cable = std::ranges::find(set.cables, depth.depth, &DocCable::depth);
+		// The cable list names a cable by the runtime's word, its depth lanes by the depth id
+		const auto cable = std::ranges::find_if(set.cables, [&](const DocCable& entry) {
+			return (depth_of != nullptr ? depth_of(entry.depth) : entry.depth) == depth.depth;
+		});
 		const uint8_t polarity = cable != set.cables.end() ? cable->polarity : RouteBaseline{}.polarity;
 		out.routes.try_emplace(depth.depth, RouteBaseline{.amount = base_value(0, depth.amount), .polarity = polarity});
 	}
 	for (const DocMidiParam& cc : set.midi_params) {
 		out.ccs.try_emplace(cc.cc, base_value(0, cc.param));
+	}
+}
+
+/// @brief One owner's take under the tables its file holds: what they name, and what the take has decided.
+struct RouteTake {
+	bool routes_named{false};                ///< the owner has a route table
+	bool ccs_named{false};                   ///< the owner has a CC table
+	CableDepthOf depth_of{nullptr};          ///< how its sets' cable lists name a cable's depth
+	std::vector<plugin::ParamId> amounts;    ///< the routes whose amount is decided
+	std::vector<plugin::ParamId> polarities; ///< the routes whose polarity is decided (a table's first)
+};
+
+/// @brief As take_from(), for an owner whose file names its baselines in part (@p take records its tables): a param as
+/// take_from() takes it, a route's amount from @p set where no route table exists, its polarity from @p set where no
+/// table names it (each from the first set holding the route), and a CC from @p set where no CC table exists.
+void take_named_from(const DocParamManager& set, DocBaselines& out, RouteTake& take) {
+	for (const std::optional<DocParamSet>& block : set.engine_params) {
+		if (!block.has_value()) {
+			continue;
+		}
+		const DocParamSet& params = *block;
+		for (std::size_t i = 0; i < params.params.size(); i++) {
+			const plugin::ParamId id{params.first.value + static_cast<uint32_t>(i)};
+			out.params.try_emplace(id, base_value(0, params.params[i]));
+		}
+	}
+	for (const DocCableDepth& depth : set.cable_depths) {
+		RouteBaseline& route = out.routes[depth.depth];
+		if (std::ranges::find(take.amounts, depth.depth) == take.amounts.end()) {
+			take.amounts.push_back(depth.depth);
+			if (!take.routes_named) {
+				route.amount = base_value(0, depth.amount);
+			}
+		}
+		if (std::ranges::find(take.polarities, depth.depth) == take.polarities.end()) {
+			take.polarities.push_back(depth.depth);
+			// The cable list names a cable by the runtime's word, its depth lanes by the depth id
+			const auto cable = std::ranges::find_if(set.cables, [&](const DocCable& entry) {
+				return (take.depth_of != nullptr ? take.depth_of(entry.depth) : entry.depth) == depth.depth;
+			});
+			route.polarity = cable != set.cables.end() ? cable->polarity : RouteBaseline{}.polarity;
+		}
+	}
+	for (const DocMidiParam& cc : set.midi_params) {
+		out.ccs.try_emplace(cc.cc, take.ccs_named ? 0 : base_value(0, cc.param));
 	}
 }
 
@@ -189,11 +237,27 @@ void rebase_set(DocParamManager& set, DocBaselines& baselines) {
 
 } // namespace
 
-void take_baselines(Song& song) {
+void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named, CableDepthOf depth_of) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
 	for (const auto& [owner, sets] : owners_of(song)) {
 		DocBaselines& baselines = song.baselines.by_owner[owner];
-		sets.each([&](const DocParamManager& set) { take_from(set, baselines); });
+		if (const auto tables = named.find(owner); tables != named.end()) {
+			// With no route table the first sets' cables make the routes, polarities included (#5425's
+			// bindPatchCablePresets): a polarity table alone names none
+			const bool routes_named = tables->second.routes;
+			if (!routes_named) {
+				baselines.routes.clear();
+			}
+			RouteTake take{.routes_named = routes_named,
+			               .ccs_named = tables->second.ccs,
+			               .depth_of = depth_of,
+			               .amounts = {},
+			               .polarities = routes_named ? tables->second.polarities : std::vector<plugin::ParamId>{}};
+			sets.each([&](const DocParamManager& set) { take_named_from(set, baselines, take); });
+		}
+		else {
+			sets.each([&](const DocParamManager& set) { take_from(set, baselines, depth_of); });
+		}
 		sets.each([&](DocParamManager& set) { rebase_set(set, baselines); });
 	}
 }

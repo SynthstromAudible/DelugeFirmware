@@ -25,6 +25,8 @@
 #include "util/string.h"
 #include <array>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 class ModelStack;
 class ModelStackWithThreeMainThings;
@@ -178,6 +180,14 @@ public:
 	/// @brief A CC lane of this instrument's clip moved from @p oldValue to @p newValue: sends CC @p cc on the
 	///        instrument's channel when its 7-bit value changed.
 	void ccValueChanged(int32_t cc, int32_t oldValue, int32_t newValue);
+	/// @brief Send CC @p cc at @p value on the instrument's channel, changed or not (the first playback after a load
+	///        sends each automated CC: what an external synth last received is unknown).
+	void sendCcValue(int32_t cc, int32_t value);
+	/// @brief Give the CC lanes of @p ccs, a clip's this instrument now plays, the CC values its preset file named
+	///        (#5425's `presetMidiValues`): each CC the clip holds no lane of starts at the preset's value; one it
+	///        holds keeps its own. Made in the model's list the collection reads (none where it reads none).
+	/// @return Each CC given a lane, with its value (for MIDIParamCollection::withdrawPresetValues()).
+	[[nodiscard]] std::vector<std::pair<uint8_t, int32_t>> givePresetCcValues(MIDIParamCollection& ccs) const;
 
 	/// @brief An expression change matters when the MIDI it sends moves: pitch bend's 14 bits, or the 7 bits of
 	///        aftertouch and the mod wheel.
@@ -210,5 +220,10 @@ private:
 	Error readMIDIParamFromFile(Deserializer& reader, int32_t readAutomationUpToPos,
 	                            MIDIParamCollection* midiParamCollection, int8_t* getCC = nullptr);
 
+	/// @brief Read a preset file's `presetMidiValues` (`p` and a CC number, each a value) into presetCcValues_.
+	void readPresetCcValues(Deserializer& reader);
+
 	deluge::fast_map<uint8_t, std::string> labels{};
+	/// The CC values a #5425 preset file named, by CC (given to a clip by givePresetCcValues()).
+	std::vector<std::pair<uint8_t, int32_t>> presetCcValues_;
 };

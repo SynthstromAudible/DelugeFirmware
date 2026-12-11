@@ -39,6 +39,7 @@
 #include "synth/modulation/cable.h"
 #include "util/functions.h" // sourceToString, stringToSource
 
+#include <algorithm>
 #include <charconv>
 #include <string>
 #include <string_view>
@@ -104,14 +105,19 @@ std::optional<plugin::ParamId> routeOf(std::string_view key) {
 		}
 		start = dot + 1;
 	}
-	if (count < 2) {
+	// A destination and one or two sources: a key with more parts names no route
+	if (count < 2 || std::ranges::count(key, '.') > 2) {
 		return std::nullopt;
 	}
-	// "none" names several slots: a cable to no param is the cable reader's, the unknown destination
+	// "none" names several slots: a cable to no param is the cable reader's, the unknown destination. A name no param
+	// has (GLOBAL_NONE, or the pre-3.2 "range") names no route.
 	const params::ParamType param =
 	    parts[0] == "none" ? static_cast<params::ParamType>(classic::flat_index(classic::kUnknownDestination))
 	                       : params::fileStringToParam(params::Kind::UnpatchedSound, parts[0].c_str(), true);
-	if (param >= params::UNPATCHED_START) {
+	if (param >= params::UNPATCHED_START
+	    || (parts[0] != "none"
+	        && (param == util::to_underlying(params::GLOBAL_NONE)
+	            || param == util::to_underlying(params::PLACEHOLDER_RANGE)))) {
 		return std::nullopt; // a cable goes to a patched param
 	}
 	synth::CableTarget route = synth::CableTarget::param(static_cast<uint8_t>(param));
@@ -214,14 +220,18 @@ void writeMidiBaselines(Serializer& out, const project::DocBaselines& baselines)
 	writeMember(out, kMidiTag, std::move(ccs));
 }
 
-/// @brief Read one baseline tag's map into @p into.
-void readTag(std::string_view tag, const Value& map, BaselineHolder holder, project::DocBaselines& into) {
+/// @brief Read one baseline tag's map into @p into, recording in @p named what it names.
+void readTag(std::string_view tag, const Value& map, BaselineHolder holder, project::DocBaselines& into,
+             project::NamedBaselines& named) {
+	named.routes = named.routes || tag == kCablesTag;
+	named.ccs = named.ccs || tag == kMidiTag;
 	for (const auto& [name, value] : map.entries()) {
 		if (tag == kPolaritiesTag) {
 			if (const std::optional<plugin::ParamId> route = routeOf(name)) {
 				const std::string* text = serialization::text_of(&value);
 				into.routes[*route].polarity =
 				    static_cast<uint8_t>(classic::parse_polarity(text != nullptr ? *text : std::string_view{}));
+				named.polarities.push_back(*route);
 			}
 			continue;
 		}
@@ -259,29 +269,40 @@ bool isTagOf(std::string_view tag, BaselineHolder holder) {
 	return false;
 }
 
-/// @brief Move the baselines @p read holds for @p key, if any, to @p owner's.
-void install(::Song& song, LayeredRead& read, const void* key, std::optional<project::OwnerId> owner) {
+using NamedByOwner = project::model_map<project::OwnerId, project::NamedBaselines>;
+
+/// @brief Move the baselines @p read holds for @p key, if any, to @p owner's, and what its tables named to @p named.
+void install(::Song& song, LayeredRead& read, const void* key, std::optional<project::OwnerId> owner,
+             NamedByOwner& named) {
+	if (!owner) {
+		return;
+	}
+	if (const auto tables = read.named_by_holder.find(key); tables != read.named_by_holder.end()) {
+		named[*owner] = std::move(tables->second);
+		read.named_by_holder.erase(tables);
+	}
 	const auto found = read.by_holder.find(key);
-	if (found == read.by_holder.end() || !owner) {
+	if (found == read.by_holder.end()) {
 		return;
 	}
 	song.project.baselines.by_owner[*owner] = std::move(found->second);
 	read.by_holder.erase(found);
 }
 
-void installOutput(::Song& song, LayeredRead& read, Output& output) {
+void installOutput(::Song& song, LayeredRead& read, Output& output, NamedByOwner& named) {
 	const std::optional<project::OwnerId> owner = baselineOwnerOf(output);
 	if (output.type == OutputType::SYNTH) {
-		install(song, read, static_cast<const Sound*>(static_cast<SoundInstrument*>(&output)), owner);
+		install(song, read, static_cast<const Sound*>(static_cast<SoundInstrument*>(&output)), owner, named);
 		return;
 	}
-	install(song, read, &output, owner);
+	install(song, read, &output, owner, named);
 	if (output.type != OutputType::KIT) {
 		return;
 	}
 	for (Drum* drum : static_cast<Kit&>(output).drums()) {
 		if (drum->type == DrumType::SOUND) {
-			install(song, read, static_cast<const Sound*>(static_cast<SoundDrum*>(drum)), baselineOwnerOf(*drum));
+			install(song, read, static_cast<const Sound*>(static_cast<SoundDrum*>(drum)), baselineOwnerOf(*drum),
+			        named);
 		}
 	}
 }
@@ -324,20 +345,22 @@ bool readBaselineTag(Deserializer& in, char const* tagName, const void* key, Bas
 	if (LayeredRead* read = in.layeredRead(); read != nullptr) {
 		const Value* map = storage::treeReaderOf(in).currentValue();
 		if (map != nullptr && map->isMap()) {
-			readTag(tagName, *map, holder, read->by_holder[key]);
+			readTag(tagName, *map, holder, read->by_holder[key], read->named_by_holder[key]);
 		}
 	}
 	in.exitTag(tagName);
 	return true;
 }
 
-void installBaselines(::Song& song, LayeredRead& read) {
+project::model_map<project::OwnerId, project::NamedBaselines> installBaselines(::Song& song, LayeredRead& read) {
+	NamedByOwner named;
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
-		installOutput(song, read, *output);
+		installOutput(song, read, *output, named);
 	}
 	for (Output* output = song.live.media.first_hibernating_instrument; output != nullptr; output = output->next) {
-		installOutput(song, read, *output);
+		installOutput(song, read, *output, named);
 	}
+	return named;
 }
 
 } // namespace deluge::bridge

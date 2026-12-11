@@ -19,6 +19,7 @@
 
 #include "arp/params.h"
 #include "effects/codec.h"
+#include "host/chains/params.h"
 #include "instruments/classic/engine_params.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/controls_bridge.h"
@@ -105,15 +106,24 @@ void readGlobalParams(Deserializer& reader, ParamManagerForTimeline* paramManage
 		arp->bindDomStore();
 		bridge::clearLanesForLayeredRead(reader, arp->domStore());
 	}
+	project::DocParamSet* arpStore =
+	    paramManager->getArpParamSet() != nullptr ? paramManager->getArpParamSet()->domStore() : nullptr;
 	char const* tagName;
 	reader.match('{'); // descend into the <defaultParams> object (needed for JSON; a no-op in XML)
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
 		if (readGlobalParamTag(reader, tagName, paramManager, readAutomationUpToPos)) {}
+		else if (bridge::readLayeredParamTagToDoc(reader, tagName, host::chains::kParams, nullptr,
+		                                          *unpatched->domStore(), arpStore, readAutomationUpToPos)) {}
 		else {
 			reader.exitTag(tagName);
 		}
 	}
 	reader.match('}');
+	// A layered map's lanes land in the stores; the live sets learn which are automated from them
+	unpatched->projectFromStoreAfterRead(paramManager->getUnpatchedParamSetSummary());
+	if (ArpParamSet* arp = paramManager->getArpParamSet(); arp != nullptr) {
+		arp->projectFromStoreAfterRead(paramManager->getArpParamSetSummary());
+	}
 }
 
 } // namespace
@@ -291,6 +301,8 @@ void readGlobalParamsDomFirst(Deserializer& reader, ParamManagerForTimeline* par
 	char const* tagName;
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
 		if (bridge::readGlobalEffectableParamTagToDoc(reader, tagName, *store, readAutomationUpToPos, arpStore)) {}
+		else if (bridge::readLayeredParamTagToDoc(reader, tagName, host::chains::kParams, nullptr, *store, arpStore,
+		                                          readAutomationUpToPos)) {}
 		else {
 			reader.exitTag(tagName);
 		}

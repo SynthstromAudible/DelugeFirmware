@@ -382,9 +382,8 @@ void AutoParam::writeToFile(deluge::project::DocAutoParam const& doc, int32_t ba
 Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseline, Deserializer& reader,
                               int32_t readAutomationUpToPos) {
 
-	// Must first delete any automation because sometimes, due to that annoying support I have to do for late-2016
-	// files, we'll be overwriting a cloned ParamManager, which might have had automation.
-	deleteAutomationBasicForSetup(doc);
+	// Each read first deletes any automation the lane holds, because sometimes, due to that annoying support I have
+	// to do for late-2016 files, we'll be overwriting a cloned ParamManager, which might have had automation.
 
 	// The value as the model reads it; its nodes then join this lane's store in order. The text and the lane come
 	// from the heap, which throws when it is full.
@@ -392,27 +391,52 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseli
 		// A song saving param layers saves a lane as its offset and its nodes' offsets, which it holds as they are
 		if (const deluge::storage::ValueTreeDeserializer* tree = reader.asTreeReader();
 		    tree != nullptr && tree->currentValue() != nullptr && tree->currentValue()->isMap()) {
+			deleteAutomationBasicForSetup(doc);
 			auto read = deluge::project::decode_layered_lane(*tree->currentValue(), readAutomationUpToPos);
 			if (!read) {
 				return read.error() == deluge::project::AutomationError::OutOfMemory ? Error::INSUFFICIENT_RAM
 				                                                                     : Error::NONE;
 			}
+			// The file's nodes are offsets from the clip value; the lane keeps its own kind (tempo's are absolute)
+			const bool absolute = doc.absolute_nodes;
+			doc.absolute_nodes = false;
 			doc.clip_offset = read->clip_offset;
 			(void)doc.nodes.reserveExtra(static_cast<int32_t>(read->nodes.size())); // a failure shows at the insert
 			for (const deluge::project::RelativeParamNode& node : read->nodes) {
 				const int32_t i = doc.nodes.insertSorted(node.pos, true).value_or(-1);
 				if (i == -1) {
+					doc.absolute_nodes = absolute;
 					return Error::INSUFFICIENT_RAM;
 				}
 				doc.nodes[i].set_offset(node.offset());
 				doc.nodes[i].set_interpolated(node.interpolated());
 			}
+			deluge::project::set_absolute_nodes(doc, baseline, absolute);
 			return Error::NONE;
 		}
 		std::string text;
 		if (reader.readTagOrAttributeValueString(text) != Error::NONE) {
+			deleteAutomationBasicForSetup(doc);
 			return Error::NONE;
 		}
+		// #5425's string: its clip value (over baseline 0) and its nodes' offsets from it. One it cannot read leaves
+		// the lane as it was.
+		if (deluge::project::is_layered_string(text)) {
+			auto layered = deluge::project::decode_layered_string(text, readAutomationUpToPos);
+			if (!layered) {
+				return layered.error() == deluge::project::LayeredStringError::OutOfMemory ? Error::INSUFFICIENT_RAM
+				                                                                           : Error::NONE;
+			}
+			deleteAutomationBasicForSetup(doc);
+			// The string's nodes are offsets from its clip value; the lane keeps its own kind (tempo's are absolute)
+			const bool absolute = doc.absolute_nodes;
+			doc.absolute_nodes = false;
+			doc.clip_offset = deluge::project::add_saturating(layered->clip_value, -int64_t{baseline});
+			doc.nodes = std::move(layered->nodes);
+			deluge::project::set_absolute_nodes(doc, baseline, absolute);
+			return Error::NONE;
+		}
+		deleteAutomationBasicForSetup(doc);
 		const auto read = deluge::project::decode_automation(text, readAutomationUpToPos);
 		if (!read) {
 			return read.error() == deluge::project::AutomationError::OutOfMemory ? Error::INSUFFICIENT_RAM

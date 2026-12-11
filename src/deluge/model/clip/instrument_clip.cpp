@@ -97,6 +97,7 @@
 #include <new>
 #include <optional>
 #include <ranges>
+#include <string_view>
 #include <utility>
 
 #include "model/project_bridge/topology_bridge.h"
@@ -1860,6 +1861,15 @@ Error InstrumentClip::setNonAudioInstrument(Instrument* newInstrument, Song* son
 				return error;
 			}
 		}
+		if (MIDIParamCollection* ccs = paramManager.getMIDIParamCollection()) {
+			// The clip's lanes are framed to the track it is still bound to, at the values they play; the bind's
+			// topology refresh then moves them onto the new track's baselines, keeping those values. The last
+			// preset's values go, unless edited since, and the new one's are given.
+			deluge::bridge::rebase_to_owner(song->project, deluge::bridge::ParamOwnerKey{deluge::project::ClipId{id()}},
+			                                paramManager);
+			ccs->withdrawPresetValues(presetCcValuesGiven_);
+			presetCcValuesGiven_ = static_cast<MIDIInstrument*>(newInstrument)->givePresetCcValues(*ccs);
+		}
 	}
 	else if (newInstrument->type == OutputType::CV && paramManager.getArpParamSet() == nullptr) {
 		Error error = paramManager.setupArpOnly(deluge::arp::Owner::CLIP);
@@ -3383,7 +3393,9 @@ expressionParam:
 					}
 					reader.exitTag("cc");
 				}
-				else if (!strcmp(tagName, "value")) {
+				else if (!strcmp(tagName, "value") || !strcmp(tagName, "valueLayered")) {
+					// #5425's layered string (AutoParam::readFromFile reads either), with no pre-V3.2 conversion
+					const bool layered = std::string_view{tagName} == "valueLayered";
 					if (param) {
 
 						// A lane being read is over baseline 0 (its owner's baselines are taken after the read)
@@ -3392,15 +3404,18 @@ expressionParam:
 						if (error != Error::NONE) {
 							return error;
 						}
+						if (!expressionParams) {
+							paramManager.getMIDIParamCollection()->noteLaneRead();
+						}
 
-						if (expressionParams) {
-							// Most other times you don't have to think about calling this. It's just because we didn't
-							// know which ParamCollection we were gonna load into, and MIDIParamCollection doesn't keep
-							// track of automation.
-							if (param->isAutomated(*readTarget)) {
-								expressionParams->paramHasAutomationNow(summary, paramId);
-							}
+						// Most other times you don't have to think about calling this. It's just because we didn't
+						// know which ParamCollection we were gonna load into, and MIDIParamCollection doesn't keep
+						// track of automation. A layered dimension is automated as any other is.
+						if (expressionParams && param->isAutomated(*readTarget)) {
+							expressionParams->paramHasAutomationNow(summary, paramId);
+						}
 
+						if (expressionParams && !layered) {
 							// If channel pressure, gotta move and scale the values from how they were in the pre-V3.2
 							// firmware
 							if (paramId) {
@@ -3417,7 +3432,7 @@ expressionParam:
 							}
 						}
 					}
-					reader.exitTag("value");
+					reader.exitTag(layered ? "valueLayered" : "value");
 				}
 				else {
 					reader.exitTag(tagName);

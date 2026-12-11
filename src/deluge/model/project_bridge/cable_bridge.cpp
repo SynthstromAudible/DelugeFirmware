@@ -28,11 +28,28 @@
 
 namespace deluge::bridge {
 
-deluge::project::DocAutoParam amountOf(const deluge::serialization::Value& leaf, int32_t readAutomationUpToPos) {
+deluge::project::DocAutoParam amountOf(const deluge::serialization::Value& leaf, int32_t readAutomationUpToPos,
+                                       Error* failure) {
 	// A song saving param layers saves an amount as its layered lane, its offset from its route's baseline
 	if (leaf.isMap()) {
 		return deluge::project::decode_layered_lane(leaf, readAutomationUpToPos)
 		    .value_or(deluge::project::DocAutoParam{});
+	}
+	// #5425's layered string: its clip value, which the song's baselines make an offset once taken, and its nodes
+	if (const std::string* text = deluge::serialization::text_of(&leaf);
+	    text != nullptr && deluge::project::is_layered_string(*text)) {
+		auto layered = deluge::project::decode_layered_string(*text, readAutomationUpToPos);
+		if (!layered) {
+			if (layered.error() == deluge::project::LayeredStringError::OutOfMemory && failure != nullptr
+			    && *failure == Error::NONE) {
+				*failure = Error::INSUFFICIENT_RAM;
+			}
+			return {};
+		}
+		deluge::project::DocAutoParam lane;
+		lane.clip_offset = layered->clip_value;
+		lane.nodes = std::move(layered->nodes);
+		return lane;
 	}
 	return deluge::project::decode_automation(leaf, readAutomationUpToPos).value_or(deluge::project::DocAutoParam{});
 }
@@ -59,7 +76,8 @@ bool containsSomething(const deluge::serialization::Value& leaf, int32_t readAut
 	return !amount.nodes.empty() || amount.clip_offset != 0;
 }
 
-void loadCables(PatchCableSet& set, const deluge::serialization::Value& patchCables, int32_t readAutomationUpToPos) {
+void loadCables(PatchCableSet& set, const deluge::serialization::Value& patchCables, int32_t readAutomationUpToPos,
+                Error* failure) {
 	const std::vector<deluge::instruments::classic::CableState> cables = deluge::instruments::classic::decode_cables(
 	    patchCables, [readAutomationUpToPos](const deluge::serialization::Value& leaf) {
 		    return containsSomething(leaf, readAutomationUpToPos);
@@ -73,7 +91,7 @@ void loadCables(PatchCableSet& set, const deluge::serialization::Value& patchCab
 			break; // out of memory, or at kMaxNumPatchCables: keep the cables read so far
 		}
 		PatchCable& cable = *added;
-		deluge::project::DocAutoParam amount = amountOf(*state.amount, readAutomationUpToPos);
+		deluge::project::DocAutoParam amount = amountOf(*state.amount, readAutomationUpToPos, failure);
 		*set.docForParam(set.numPatchCables - 1) = std::move(amount);
 	}
 }

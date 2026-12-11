@@ -32,6 +32,7 @@ builds only `golden-vt-render`.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | fs-differential | component | cargo | differential | gate | embedded-fatfs must agree with the reference FAT implementation on every filesystem operation | storage | pr | storage | ~1m |
 | upgrade-differential | integration | script | differential | gate | a file the upgrader (tools/deluge-upgrade) writes as JSON must load to exactly what its original loaded | upgrader, platform, host-app, storage, model, synth, effects | nightly | storage | ~10s |
+| upgrade-layered | integration | script | differential | gate | a song saved with param layers (#5425), converted by the upgrader through the firmware's reader, must load to exactly what the song itself loads to | upgrader, host-app, storage, model | pr | storage | ~30s |
 | kit-rows-differential | integration | script | differential | gate | kit songs upgraded to drumId save and render exactly as they did with drumIndex on the firmware before the change | upgrader, model, storage | manual | storage | ~15m |
 | upgrade-differential-corpus | integration | script | differential | gate | the upgrader against a real card backup | upgrader, platform, host-app, storage, model, synth, effects | nightly | storage | ~10m |
 | upgrader | unit | cargo | unit | gate | the file upgrader reads a Deluge document as the firmware's parser does, converts it as official firmware loaded it, and writes the firmware's JSON | upgrader | pr | storage | ~30s |
@@ -249,6 +250,7 @@ builds only `golden-vt-render`.
 | sample-lanes-breakover | unit | script | unit | gate | the sample-lanes breakover table, layout choice and batch commands from bench runs | tooling | pr | tooling | ~1s |
 | compare-codegen-selftest | unit | script | unit | gate | the machine-code comparison of two images names what an address points at instead of its value | tooling | pr | tooling | ~1s |
 | placement-selftest | unit | script | unit | gate | the post-link placement gate's parse, call walk, boot prefix cuts, vtable entries, frame sizes, known findings and hot report | tooling | pr | tooling | ~1s |
+| upstream-image-selftest | unit | script | unit | gate | an upstream commit is built by its own dbt in a detached worktree of its own, and its release ELF copied out | tooling | pr | tooling | ~1s |
 | relocate-selftest | unit | script | unit | gate | a library move respells the includes resolving into it, rewrites its paths, namespaces and targets, and refuses an ambiguous move | tooling | pr | tooling | ~1s |
 | compare-strings-selftest | unit | script | unit | gate | the string comparison of two images equates strings that differ only by the renamed paths and crates, and reports any other change | tooling | pr | tooling | ~1s |
 | stream-bench-parser | unit | script | unit | gate | the streaming benchmark host script's parsing of device captures | tooling | pr | tooling | ~1s |

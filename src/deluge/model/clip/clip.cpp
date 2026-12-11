@@ -740,7 +740,9 @@ void Clip::writeDataToFile(Serializer& writer, Song* song) {
 	// writer.writeTag("activeModFunction", modKnobMode);
 
 	if (getCurrentClip() == this) {
-		if (getRootUI()->toClipMinder()) {
+		// With no UI (a save made off the device, e.g. the upgrader's), the view the song was loaded in
+		RootUI* root = getRootUI();
+		if (root != nullptr ? root->toClipMinder() != nullptr : song->runtimeView.inClipMinderViewOnLoad) {
 			writer.writeAttribute("beingEdited", 1);
 		}
 		else {

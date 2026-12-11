@@ -118,6 +118,18 @@ impl FirmwareVersion {
         Self::OLDEST_OFFICIAL
     }
 
+    /// The earliest firmware a document says can read it: an `earliestCompatibleFirmware` entry found as
+    /// of_document() finds `firmwareVersion`; none when it has none.
+    pub fn earliest_of_document(doc: &Node) -> Option<Self> {
+        if let Some(stamp) = doc.get("earliestCompatibleFirmware").and_then(Node::text) {
+            return Some(Self::parse(stamp));
+        }
+        doc.entries()
+            .iter()
+            .find_map(|(_, root)| root.get("earliestCompatibleFirmware").and_then(Node::text))
+            .map(Self::parse)
+    }
+
     /// The stamp as the firmware writes it.
     pub fn stamp(&self) -> String {
         let prefix = if self.kind == Kind::Community {

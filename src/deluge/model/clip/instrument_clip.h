@@ -16,7 +16,9 @@
  */
 
 #pragma once
+#include <cstdint>
 #include <expected>
+#include <utility>
 #include <vector>
 
 #include "base/function_ref.h"
@@ -164,6 +166,9 @@ public:
 
 	/// Whether this clip's CC lanes are parked in the model (it left a MIDI track), for its return to one to take them.
 	bool midi_lanes_parked_ = false;
+	/// The CC lanes the MIDI preset this clip plays gave it, with the values given: the next preset change takes away
+	/// those still unedited (MIDIParamCollection::withdrawPresetValues()).
+	std::vector<std::pair<uint8_t, int32_t>> presetCcValuesGiven_;
 
 	bool inScaleMode; // Probably don't quiz this directly - call isScaleModeClip() instead
 

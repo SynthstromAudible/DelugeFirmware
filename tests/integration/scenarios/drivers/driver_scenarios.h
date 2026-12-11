@@ -27,6 +27,7 @@
 /// | audio_clip_edit_diff | an AudioClip descriptor edit + save/reload, printed for a baseline diff    |
 /// | cable_decode         | the Deluge instrument's cable decoder against the app's reader, per element  |
 /// | clip_clone_roundtrip | InstrumentClip::clone() on a loaded song, checked deep-independent         |
+/// | convert_layered      | a song saved with param layers (#5425) loaded and saved as the firmware's JSON |
 /// | edit_cost            | a settings Edit's host cost on a new synth, timed                          |
 /// | source_memory        | a sample synth's heap across an oscillator switch away and back           |
 /// | heap_footprint       | a loaded song's param managers, unpatched and arp sets, and heaps' use    |
@@ -58,6 +59,7 @@
 DELUGE_SCENARIO_DECLARE(audio_clip_edit_diff);
 DELUGE_SCENARIO_DECLARE(cable_decode);
 DELUGE_SCENARIO_DECLARE(clip_clone_roundtrip);
+DELUGE_SCENARIO_DECLARE(convert_layered);
 DELUGE_SCENARIO_DECLARE(document_version);
 DELUGE_SCENARIO_DECLARE(edit_cost);
 DELUGE_SCENARIO_DECLARE(source_memory);

@@ -125,6 +125,17 @@ impl Node {
         }
     }
 
+    /// This document as XML the firmware's parser reads to the same tree: each top-level entry an element. An
+    /// element's text entries before its first child element are its attributes, and the rest are child elements, so
+    /// every entry keeps its place.
+    pub fn to_xml(&self) -> String {
+        let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+        for (key, value) in self.entries() {
+            write_element(key, value, 0, &mut out);
+        }
+        out
+    }
+
     /// The firmware's JSON for this document: a map is an object, an array container an array of one-entry objects,
     /// a whole decimal number bare, any other text a string.
     pub fn to_json(&self) -> String {
@@ -197,6 +208,62 @@ fn write_string(text: &str, out: &mut String) {
         }
     }
     out.push('"');
+}
+
+fn write_element(key: &str, value: &Node, depth: usize, out: &mut String) {
+    for _ in 0..depth {
+        out.push('\t');
+    }
+    out.push('<');
+    out.push_str(key);
+    match value {
+        Node::Text(text) => {
+            out.push('>');
+            write_xml_text(text, out);
+            out.push_str("</");
+            out.push_str(key);
+            out.push_str(">\n");
+        }
+        Node::Map(entries) => {
+            let attributes = entries
+                .iter()
+                .take_while(|(_, v)| matches!(v, Node::Text(_)))
+                .count();
+            for (name, attribute) in &entries[..attributes] {
+                out.push(' ');
+                out.push_str(name);
+                out.push_str("=\"");
+                write_xml_text(attribute.text().unwrap_or_default(), out);
+                out.push('"');
+            }
+            if attributes == entries.len() {
+                out.push_str("/>\n");
+                return;
+            }
+            out.push_str(">\n");
+            for (name, child) in &entries[attributes..] {
+                write_element(name, child, depth + 1, out);
+            }
+            for _ in 0..depth {
+                out.push('\t');
+            }
+            out.push_str("</");
+            out.push_str(key);
+            out.push_str(">\n");
+        }
+    }
+}
+
+fn write_xml_text(text: &str, out: &mut String) {
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            c => out.push(c),
+        }
+    }
 }
 
 fn newline(depth: usize, out: &mut String) {

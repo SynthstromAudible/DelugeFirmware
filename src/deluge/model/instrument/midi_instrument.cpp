@@ -24,6 +24,7 @@
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
+#include "io/debug/log.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
 #include "model/action/action_logger.h"
@@ -252,9 +253,59 @@ void MIDIInstrument::ccValueChanged(int32_t cc, int32_t oldValue, int32_t newVal
 	if (oldValue >> 25 == newValue >> 25) {
 		return;
 	}
-	int32_t newValueSmall = MIDIParamCollection::autoparamValueToCC(newValue);
+	sendCcValue(cc, newValue);
+}
+
+void MIDIInstrument::sendCcValue(int32_t cc, int32_t value) {
+	const int32_t small = MIDIParamCollection::autoparamValueToCC(value);
 	DELUGE_COUNT_REACTION(cc_send);
-	midiEngine.sendCC(this, getOutputMasterChannel(), cc, newValueSmall + 64, getChannel());
+	midiEngine.sendCC(this, getOutputMasterChannel(), cc, small + 64, getChannel());
+}
+
+void MIDIInstrument::readPresetCcValues(Deserializer& reader) {
+	presetCcValues_.clear();
+	reader.match('{');
+	char const* name = nullptr;
+	while (*(name = reader.readNextTagOrAttributeName())) {
+		// p and a CC number: a name the table does not hold is passed over
+		const std::string_view key{name};
+		int32_t cc = -1;
+		if (key.size() > 1 && key.front() == 'p'
+		    && std::ranges::all_of(key.substr(1), [](char c) { return c >= '0' && c <= '9'; })) {
+			cc = stringToInt(name + 1);
+		}
+		if (cc >= 0 && cc < kNumRealCCNumbers) {
+			const int32_t value = reader.readTagOrAttributeValueInt();
+			presetCcValues_.emplace_back(static_cast<uint8_t>(cc), value);
+		}
+		reader.exitTag(name);
+	}
+	reader.exitTag(nullptr, true);
+	std::ranges::sort(presetCcValues_);
+}
+
+std::vector<std::pair<uint8_t, int32_t>> MIDIInstrument::givePresetCcValues(MIDIParamCollection& ccs) const {
+	std::vector<std::pair<uint8_t, int32_t>> given;
+	for (const auto& [cc, value] : presetCcValues_) {
+		if (ccs.params.getParamFromCC(cc) != nullptr) {
+			continue; // the clip's own value stays
+		}
+		std::vector<deluge::project::DocMidiParam>* list = ccs.domMidi();
+		if (list == nullptr) {
+			D_PRINTLN("MIDI clip's CC collection reads no model list: preset CCs not given"); // a missed bind
+			return given;
+		}
+		// The model's list is what the collection reads: the lane is made there, an offset from the CC's baseline
+		const auto at = std::ranges::lower_bound(*list, cc, {}, &deluge::project::DocMidiParam::cc);
+		if (at == list->end() || at->cc != cc) {
+			deluge::project::DocMidiParam entry{.cc = cc, .param = {}};
+			entry.param.clip_offset = int64_t{value} - ccs.baselineOf(cc);
+			list->insert(at, std::move(entry));
+		}
+		given.emplace_back(cc, value);
+		ccs.takeListAdditions();
+	}
+	return given;
 }
 
 void MIDIInstrument::monophonicExpressionEvent(int32_t newValue, int32_t expressionDimension) {
@@ -475,6 +526,11 @@ bool MIDIInstrument::readTagFromFile(Deserializer& reader, char const* tagName) 
 
 	char const* subSlotXMLTag = getSubSlotXMLTag();
 
+	// A preset file's CC values (#5425's): a song's are its track's baselines, read with the song's tables
+	if (!strcmp(tagName, "presetMidiValues") && reader.layeredRead() == nullptr) {
+		readPresetCcValues(reader);
+		return true;
+	}
 	if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Output*>(this),
 	                                    deluge::bridge::BaselineHolder::MIDI)) {
 		return true;
@@ -706,6 +762,7 @@ Error MIDIInstrument::readMIDIParamFromFile(Deserializer& reader, int32_t readAu
 				if (error != Error::NONE) {
 					return error;
 				}
+				midiParamCollection->noteLaneRead();
 			}
 			reader.exitTag("value");
 		}

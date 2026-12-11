@@ -151,6 +151,25 @@ alone = true
 job = "storage"
 runtime_s = 10
 
+# A song #5425's firmware saved (param layers) is converted by the firmware's own reader (the convert_layered
+# scenario, which the upgrader runs): each converted fixture must load to what the song itself loads to.
+[[harness]]
+name = "upgrade-layered"
+path = "."
+level = "integration"
+runner = "script"
+kind = "differential"
+status = "gate"
+gates = "a song saved with param layers (#5425), converted by the upgrader through the firmware's reader, must load to exactly what the song itself loads to"
+areas = ["upgrader", "host-app", "storage", "model"]
+build = []
+run = ["python3", "tests/integration/corpus/upgrade_layered.py"]
+builds = ["golden-vt-render"]
+requires = ["cargo"]
+tier = "pr"
+job = "storage"
+runtime_s = 30
+
 [[harness]]
 name = "kit-rows-differential"
 path = "."
@@ -2606,6 +2625,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_placement"]
 
 [[harness]]
+name = "upstream-image-selftest"
+template = "unittest"
+path = "tools"
+gates = "an upstream commit is built by its own dbt in a detached worktree of its own, and its release ELF copied out"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_build_upstream_image"]
+
+[[harness]]
 name = "relocate-selftest"
 template = "unittest"
 path = "tools"
@@ -2897,7 +2924,7 @@ paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
          "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**",
          "tests/unit/project/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",
-         "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**",
+         "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**", "tests/fixtures/upstream_5425/**",
          "tests/component/differential/midi_wire_differential/**"]
 [area.synth]
 paths = ["src/synth/**", "src/arp/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",

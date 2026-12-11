@@ -58,6 +58,8 @@ public:
 	    : root_(&root), format_(format) {
 		reset();
 	}
+	/// @brief The format the tree was parsed from.
+	[[nodiscard]] SourceFormat format() const { return format_; }
 
 	bool prepareToReadTagOrAttributeValueOneCharAtATime() override;
 	char readNextCharOfTagOrAttributeValue() override;

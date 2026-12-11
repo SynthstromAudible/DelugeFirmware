@@ -54,7 +54,9 @@ using AmountTest = std::function<bool(const serialization::Value& amount)>;
 ///
 /// Drops what the runtime drops: a cable with no known source, no destination or an empty amount, `x` → `pitch`
 /// (a 3.2.0-alpha mistake), a cable repeating an earlier cable's source and destination, and a depth-controlling
-/// cable repeating a source among its siblings. An AFTERTOUCH cable defaults to unipolar.
+/// cable repeating a source among its siblings. An AFTERTOUCH cable defaults to unipolar. #5425's `amountLayered`
+/// is an amount that makes its cable whatever it holds (@p contains_something is not asked); a cable #5425 marks
+/// `absent="1"` makes none, while the cables controlling its depth are kept on its route's depth.
 /// @param patch_cables       The file's `patchCables` node.
 /// @param contains_something The host's test of whether an `amount` leaf holds something.
 /// @return The kept cables, depth controllers before the cable they control.
@@ -80,6 +82,9 @@ struct EncodedCable {
 	CableRoute route;
 	Polarity polarity{Polarity::Bipolar};
 	size_t record{};
+	/// The route has no cable of its own (#5425's `absent="1"`): only the cables controlling its depth are written,
+	/// and `record` names its first controller.
+	bool absent{false};
 	struct Controller {
 		PatchSource source{PatchSource::None};
 		Polarity polarity{Polarity::Bipolar};
@@ -89,8 +94,8 @@ struct EncodedCable {
 };
 
 /// @brief The cables a `patchCables` node holds, in the records' order: each cable to a param, followed by the cables
-/// whose destination is its depth, in the records' order. A depth cable is written only beneath the cable it controls,
-/// so one whose cable is absent is not written.
+/// whose destination is its depth, in the records' order. A depth cable whose cable is absent (#5425's `absent="1"`)
+/// is written beneath its route, marked absent, where the first of its route's controllers is.
 /// @param records The clip's cables in the order the save walks them (their `amount` is not read).
 [[nodiscard]] std::vector<EncodedCable> encode_cables(std::span<const CableState> records);
 

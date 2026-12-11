@@ -1,0 +1,13 @@
+# #5425's firmware loads SONGS/CABLES_LAYERED.XML (written by tests/fixtures/upstream_5425/make_sources.py in the format
+# before #5425) and saves it under the name the save browser offers: that file, renamed, is the first pass of
+# tests/fixtures/upstream_5425/CABLES_LAYERED.XML (u08 makes the fixture).
+# card: content/upstream-5425-src
+100   snapshot boot
+9000  load cables
+16000 snapshot loaded
+16500 button Save down
+16520 button Save up
+18000 snapshot save-browser
+18500 button SelectEnc down
+18520 button SelectEnc up
+23000 snapshot saved
