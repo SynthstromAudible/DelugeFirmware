@@ -276,9 +276,12 @@ pub fn start() -> ! {
     unsafe { deluge_bsp::trigger_clock::irq_init(pins.trigger) };
     // USB0: `usb::usb_task` brings it up, a host first.
     let usb0 = board.usb0;
-    // A DMA channel each for USB audio's streams; the sample rate converter's, which is not used.
-    let usb_to_host_dma = rza1_hal::dmac::Dma::new_without_interrupt(board.dma.scux_ffd0);
-    let usb_from_host_dma = rza1_hal::dmac::Dma::new_without_interrupt(board.dma.scux_ffu0);
+    // A DMA channel each for USB audio's streams, taken by each device session; the sample rate converter's, which is
+    // not used.
+    let usb_audio_channels = usb::AudioChannels {
+        to_host: board.dma.scux_ffd0,
+        from_host: board.dma.scux_ffu0,
+    };
     // SSI0 waits for the C++ init sequence's `deluge_board_init_audio`.
     board::stash_audio(
         board.audio_ssi,
@@ -341,7 +344,7 @@ pub fn start() -> ! {
         // no task that reaches the app is.
         #[cfg(dsp_bench)]
         {
-            let _ = (bench_ran, usb0, usb_to_host_dma, usb_from_host_dma);
+            let _ = (bench_ran, usb0, usb_audio_channels);
             spawner.spawn(bench_park().unwrap());
         }
         #[cfg(not(dsp_bench))]
@@ -349,10 +352,9 @@ pub fn start() -> ! {
             let _ = bench_ran;
             // Calls the app's clock-in handler once per captured edge.
             spawner.spawn(cv_gate::trigger_clock_task().unwrap());
-            // USB0: a host for MIDI devices, else (nothing connected at power-up) the device the
-            // app starts, with its MIDI endpoint pumps (MIDI port 1).
-            spawner
-                .spawn(usb::usb_task(usb0, spawner, usb_to_host_dma, usb_from_host_dma).unwrap());
+            // USB0: once the app starts it, a host for MIDI devices or the computer's device (MIDI port 1), as the
+            // app's role asks.
+            spawner.spawn(usb::usb_task(usb0, spawner, usb_audio_channels).unwrap());
             // SSD1309 init and frame streaming over RSPI0.
             spawner.spawn(display::oled_render().unwrap());
             spawner.spawn(app_task().unwrap());

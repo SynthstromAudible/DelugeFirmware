@@ -372,7 +372,9 @@ Song::~Song() {
 	deleteHibernatingMIDIInstrument();
 }
 
+#include "host/chains/params.h"
 #include "libdeluge/system.h"
+#include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_serialization.h"
@@ -1968,6 +1970,8 @@ loadOutput:
 				char const* paramTag;
 				while (*(paramTag = reader.readNextTagOrAttributeName())) {
 					if (deluge::bridge::readGlobalEffectableParamTagToDoc(reader, paramTag, songStore, 2147483647)) {}
+					else if (deluge::bridge::readLayeredParamTagToDoc(reader, paramTag, deluge::host::chains::kParams,
+					                                                  nullptr, songStore, nullptr, 2147483647)) {}
 					else {
 						reader.exitTag(paramTag);
 					}
@@ -2019,8 +2023,20 @@ loadOutput:
 	setTimePerTimerTick(timePerTimerTick);
 
 	// make sure the bpm param matches the ticks in case something went wrong? ref issue 2455, possible cause is invalid
-	// tempo param
-	setBPM(calculateBPM(), false);
+	// tempo param. An automated tempo lane is kept as saved (the fix-up's edit would rewrite its curve at each load),
+	// as is a #5425 song's, as #5425 reads it: the root's tempo plays.
+	const std::optional<deluge::project::DocParamSet>& masterStore =
+	    deluge::bridge::globalEffectableStoreOf(project.master_params);
+	const deluge::project::DocAutoParam* tempoLane =
+	    masterStore ? masterStore->find(deluge::host::chains::param::kTempo) : nullptr;
+	const deluge::bridge::LayeredRead* layers = reader.layeredRead();
+	if ((tempoLane != nullptr && !tempoLane->nodes.empty())
+	    || (layers != nullptr && layers->form == deluge::bridge::LayeredRead::LaneForm::Absolute)) {
+		setBPMInner(calculateBPM(), false);
+	}
+	else {
+		setBPM(calculateBPM(), false);
+	}
 
 	// Ensure all arranger-only Clips have their section as 255
 	for (int32_t t = 0; t < std::ssize(live.clips.arrangement_only_clips); t++) {

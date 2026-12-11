@@ -13,6 +13,7 @@
 #include "fake_voice_ports.h"
 #include "synth/voice/voice.h"
 
+#include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
 #include "modulation/params/param.h"

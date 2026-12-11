@@ -78,6 +78,7 @@ void vowels(f32 t, f32 f0_hz, std::span<f32, kBuiltinHarmonics> a) {
 	const f32 at = t * static_cast<f32>(kVowels.size() - 1);
 	const std::size_t from = std::min(static_cast<std::size_t>(at), kVowels.size() - 2);
 	const f32 frac = at - static_cast<f32>(from);
+#pragma clang loop vectorize(disable) interleave(disable) // a spectrum built once a table: nothing to gain
 	for (std::size_t h = 1; h < a.size(); ++h) {
 		const f32 f = static_cast<f32>(h) * f0_hz;
 		f32 sum = 0.f;
@@ -94,6 +95,7 @@ void sine_saw(f32 t, std::span<f32, kBuiltinHarmonics> a) {
 	const f32 count = 1.f + (120.f * t * t);
 	const auto full = static_cast<std::size_t>(count);
 	const f32 edge = count - static_cast<f32>(full);
+#pragma clang loop vectorize(disable) interleave(disable) // a spectrum built once a table: nothing to gain
 	for (std::size_t h = 1; h <= full && h < a.size(); ++h) {
 		a[h] = 1.f / static_cast<f32>(h);
 	}
@@ -131,12 +133,14 @@ void drawbars(f32 t, std::span<f32, kBuiltinHarmonics> a) {
 	for (uint32_t j = 0; j < cycles; ++j) {
 		builtin_spectrum(b, j, f0_hz, amplitudes);
 		f32 sum = 0.f;
+#pragma clang loop vectorize(disable) interleave(disable) // once a cycle, and the sum keeps its order
 		for (const f32 x : amplitudes) {
 			sum += x;
 		}
 		const f32 scale = 1.f / std::max(1.f, sum); // the cycle within ±1
 		// The unscaled inverse makes x_n = Σ Re(2X_h e^(2πihn/N)): X_h = −i·a/2 is a sine of amplitude a.
 		std::ranges::fill(bins, fft::Complex{.r = 0.f, .i = 0.f});
+#pragma clang loop vectorize(disable) interleave(disable) // a short fill before an FFT: nothing to gain
 		for (std::size_t h = 1; h < kBuiltinHarmonics; ++h) {
 			bins[h] = {.r = 0.f, .i = -0.5f * amplitudes[h] * scale};
 		}

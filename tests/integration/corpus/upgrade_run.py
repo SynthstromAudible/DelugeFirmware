@@ -144,6 +144,13 @@ def upgrade(tool: Path, source: Path, out: Path, card: Path | None, report: Path
     return r.returncode == 0, r.stderr
 
 
+def upgrade_with_harness(tool: Path, sources: list, out: Path, harness: Path):
+    """Upgrade @p sources into @p out, a song saved with param layers converted by @p harness; (ok, stderr)."""
+    cmd = [str(tool), *map(str, sources), "--out", str(out), "--harness", str(harness)]
+    r = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    return r.returncode == 0, r.stderr
+
+
 def reported(report: Path) -> list:
     return json.loads(report.read_text()) if report.exists() else []
 

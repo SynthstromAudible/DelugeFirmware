@@ -25,6 +25,7 @@
 #include "effects/state.h"
 #include "effects/words.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -86,6 +87,14 @@ public:
 	static constexpr EffectParam kRate = params::kDelayRate;
 	/// @brief The feedback param. Neutral: 2^30 (Q31 feedback).
 	static constexpr EffectParam kFeedback = params::kDelayFeedback;
+
+	/// @brief The most feedback a limited delay takes, Q31: 15/16 of unity, so its repeats always die away.
+	static constexpr int32_t kFeedbackLimit = (1 << 30) - (1 << 26);
+
+	/// @return @p feedback (Q31) held to kFeedbackLimit.
+	[[nodiscard]] static constexpr int32_t limited_feedback(int32_t feedback) {
+		return std::min(feedback, kFeedbackLimit);
+	}
 
 	/// @brief The block's working state: the rate and feedback its owner derived, and the owner's settings it plays
 	/// with.

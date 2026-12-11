@@ -94,6 +94,16 @@ describe automation_codec("one automation value as a file writes it", ${
 		expect(decode_layered_lane(encode_layered_lane(lane, true), 0x100).value().nodes.size()).to_equal(std::size_t{1});
 	});
 
+	it("writes an absolute lane's nodes as offsets from its clip value, as every lane's", _ {
+		// Tempo's nodes are held absolute; the file names a node by its offset from the clip value whatever the lane
+		DocAutoParam lane = decode_automation("0x00002EE0" "00003A98" "80000000", 384).value();
+		set_absolute_nodes(lane, 0, true);
+		expect(lane.nodes[0].offset()).to_equal(int64_t{15000});
+		const deluge::serialization::Value written = encode_layered_lane(lane, true);
+		expect(written.find("clipOffset")->str()).to_equal(std::string{"12000"});
+		expect(written.find("nodes")->items()[0].items()[2].str()).to_equal(std::string{"3000"});
+	});
+
 	it("rejects a layered value beyond 2^52", _ {
 		deluge::serialization::Value over = deluge::serialization::Value::makeMap();
 		over.set("clipOffset", deluge::serialization::Value::makeNumber((int64_t{1} << 52) + 1));

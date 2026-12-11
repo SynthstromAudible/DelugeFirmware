@@ -16,9 +16,12 @@
  */
 
 #include "synth/sources/sample/sample_source.h"
-#include "definitions_cxx.hpp"
+#include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
+#include "dsp/fixed/interpolation/limits.h"
+#include "dsp/fixed/sample_format.h"
 #include "synth/sources/sample/stretch_ratio.h"
 #include "synth/sources/sample/time_stretch_adjust.h"
+#include "synth/types/loop_type.h"
 #include <algorithm> // std::fill_n
 #include <cstdint>
 #include <cstdlib> // std::abs
@@ -101,10 +104,10 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 	LoopType looping_type = port_->looping_type();
 
 	// Read by the reader only when the pitch changes; without a pitch change no interpolation runs.
-	int32_t interpolation_buffer_size = kInterpolationMaxNumSamples;
+	int32_t interpolation_buffer_size = dsp::fixed::kInterpolationMaxNumSamples;
 
 	// If pitch adjustment...
-	if (phase_increment != kMaxSampleValue) {
+	if (phase_increment != dsp::fixed::kMaxSampleValue) {
 
 		// Work out what quality we're going to do that at
 		interpolation_buffer_size = port_->interpolation_buffer_size(phase_increment);
@@ -120,7 +123,7 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 			bool use_cache = true;
 			// If looping, make sure the loop isn't too short. If so, caching just wouldn't sound good /
 			// accurate
-			if (looping_type != LoopType::NONE) {
+			if (looping_type != LoopType::None) {
 				SamplePlaybackPort::LoopPoints loop = port_->loop_points();
 
 				int32_t loop_length = loop.end - loop.start;
@@ -208,7 +211,7 @@ bool SampleSource::get_pitch_and_speed_params(uint32_t* phase_increment, uint32_
 	// If syncing...
 	if (port_->sequence_sync_length_ticks() != 0u) {
 
-		*time_stretch_ratio = kMaxSampleValue;
+		*time_stretch_ratio = dsp::fixed::kMaxSampleValue;
 
 		// That is, after converted to 44.1kHz
 		uint32_t sample_length_in_samples = port_->sample_length_at_system_sample_rate();
@@ -222,7 +225,7 @@ bool SampleSource::get_pitch_and_speed_params(uint32_t* phase_increment, uint32_
 
 		// If time stretch, achieve syncing that way
 		if (port_->pitch_and_speed_independent()) {
-			*time_stretch_ratio = static_cast<uint64_t>(kMaxSampleValue)
+			*time_stretch_ratio = static_cast<uint64_t>(dsp::fixed::kMaxSampleValue)
 			                      * static_cast<uint64_t>(sample_length_in_samples) / *note_length_in_samples;
 
 			// And if pitch was manually adjusted too, that's fine - counteract that by adjusting the time-stretch
@@ -245,7 +248,7 @@ bool SampleSource::get_pitch_and_speed_params(uint32_t* phase_increment, uint32_
 					if (num_samples_drift < (port_->sample_rate() >> 7)) {
 
 						// We can just not time-stretch... for now
-						*time_stretch_ratio = kMaxSampleValue;
+						*time_stretch_ratio = dsp::fixed::kMaxSampleValue;
 					}
 				}
 			}
@@ -294,7 +297,7 @@ uint32_t SampleSource::stretch_to_undo_pitch(int32_t pitch_adjust_neutral_value,
 
 uint32_t SampleSource::get_speed_param_for_no_syncing(int32_t phase_increment, int32_t pitch_adjust_neutral_value) {
 
-	uint32_t time_stretch_ratio = kMaxSampleValue;
+	uint32_t time_stretch_ratio = dsp::fixed::kMaxSampleValue;
 
 	// If pitch and time being treated independently, then achieve this by adjusting stretch to counteract pitch
 	if (port_->pitch_and_speed_independent() && phase_increment != pitch_adjust_neutral_value) {

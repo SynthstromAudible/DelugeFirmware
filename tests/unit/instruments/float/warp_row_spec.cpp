@@ -378,6 +378,27 @@ describe warp_row("the warp engine row", ${
 		}
 	});
 
+	it("books each width's shaper at the layout kShaperSampleLaned chose, the cheaper of the two", _ {
+		for (const auto kind : {sfp::ShaperKind::Fold, sfp::ShaperKind::Fold2, sfp::ShaperKind::Parabolic,
+		                        sfp::ShaperKind::Table, sfp::ShaperKind::Crush, sfp::ShaperKind::Drive}) {
+			const auto k = static_cast<std::size_t>(kind);
+			const sfp::CostTable voice = sfp::kToneShaperCosts[k];
+			const sfp::CostTable sample = sfp::kToneShaperSampleCosts[k];
+			const auto& laned = sfp::kShaperSampleLaned[k];
+			const sfp::CostTable want = sfp::kToneChainCosts + sfp::CostTable{.mono = laned[0] ? sample.mono : voice.mono,
+			                                                                .poly2 = laned[1] ? sample.poly2 : voice.poly2,
+			                                                                .poly4 = laned[2] ? sample.poly4 : voice.poly4};
+			const sfp::CostTable got = sfp::tone_costs(sfp::ToneSound{.shaper = kind});
+			expect(got.mono).to_equal(want.mono);
+			expect(got.poly2).to_equal(want.poly2);
+			expect(got.poly4).to_equal(want.poly4);
+			// The rig's breakover: sample lanes at Mono and Poly2, voice lanes at Poly4, for every kind.
+			expect(laned).to_equal(std::array<bool, 3>{true, true, false});
+			to_be_at_most(expect(got.mono), (sfp::kToneChainCosts + voice).mono);
+			to_be_at_most(expect(got.poly2), (sfp::kToneChainCosts + voice).poly2);
+		}
+	});
+
 	it("books the warp sound's costs", _ {
 		const sfp::CostTable got = WarpRow::costs_for(sound());
 		const sfp::CostTable voice = sfp::warp_costs_for(sound());

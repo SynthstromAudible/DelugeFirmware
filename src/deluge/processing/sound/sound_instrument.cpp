@@ -19,7 +19,6 @@
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions_cxx.hpp"
 #include "dsp/core/stereo_sample.h"
-#include "gui/views/view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -306,7 +305,7 @@ void SoundInstrument::polyphonicExpressionEventOnChannelOrNote(int32_t newValue,
 	// case, we could need to suddenly do a note-on for a different note that the Arp knows about, and need these MPE
 	// values.
 	int32_t n, nEnd;
-	if (whichCharacteristic == MIDICharacteristic::NOTE) {
+	if (whichCharacteristic == MIDICharacteristic::Note) {
 		n = searchArpNotes(arpeggiator.notes, channelOrNoteNumber);
 		if (n < static_cast<int32_t>(arpeggiator.notes.size())) {
 			nEnd = 0;
@@ -428,7 +427,7 @@ bool SoundInstrument::noteIsOn(int32_t noteCode, bool resetTimeEntered) {
 			return false;
 		}
 		ArpNote* arpNote = &arpeggiator.notes[n];
-		return (arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)] == noteCode);
+		return (arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)] == noteCode);
 	}
 
 	// The first voice sounding the note, not releasing (is ignoring releasing notes right?); its envelope's entry time

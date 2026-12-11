@@ -44,6 +44,7 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/project_bridge/source_bridge.h"
 #include "model/song/song.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
 #include "plugin/types/sync.h"
 #include "processing/sound/sound.h"
@@ -70,6 +71,15 @@
 #include <vector>
 
 namespace {
+
+/// @brief Apply @p edit as the app applies an Edit in a job of its own: the job's end publishes the lanes the Edit
+///        marked and clears the marks. Without it each later Edit would match every collection an earlier one marked
+///        against its snapshot again.
+Error applyAsJob(deluge::edits::Context& ctx, deluge::edits::Edit& edit) {
+	const Error error = deluge::edits::apply(ctx, edit);
+	deluge::modulation::publishDirtyLanes(true);
+	return error;
+}
 
 using deluge::serialization::Value;
 
@@ -385,7 +395,7 @@ int settingLegs(Sound& sound, Song& song, const char* name) {
 		    deluge::plugin::find_setting(deluge::instruments::classic::kSettings, path);
 		if (!takes(sound, path)) {
 			deluge::edits::SetEngineSetting refused{*address, std::string(path), Value::makeNumber(row->min)};
-			if (deluge::edits::apply(ctx, refused) == Error::NONE) {
+			if (applyAsJob(ctx, refused) == Error::NONE) {
 				std::fprintf(io.err, "%s %.*s: taken by a sound or source that does not use it\n", name,
 				             static_cast<int>(path.size()), path.data());
 				return 3;
@@ -401,7 +411,7 @@ int settingLegs(Sound& sound, Song& song, const char* name) {
 			deluge::edits::SetEngineSetting edit{*address, std::string(path), value};
 			if (!deluge::instruments::classic::allows_setting(sound.state(), path, value)) {
 				// Ring mod and an oscillator it cannot ring: refused, the slot as it was.
-				if (deluge::edits::apply(ctx, edit) == Error::NONE
+				if (applyAsJob(ctx, edit) == Error::NONE
 				    || !deluge::serialization::first_difference((*deluge::harness::encodedSlot(song, *address)),
 				                                                slotBefore)
 				            .empty()) {
@@ -412,11 +422,11 @@ int settingLegs(Sound& sound, Song& song, const char* name) {
 				continue;
 			}
 			std::string_view failed =
-			    deluge::edits::apply(ctx, edit) != Error::NONE ? "refused" : coherence(sound, song, path, value);
+			    applyAsJob(ctx, edit) != Error::NONE ? "refused" : coherence(sound, song, path, value);
 			if (failed.empty() && old && deluge::instruments::classic::check_setting(path, *old)) {
 				deluge::edits::SetEngineSetting restore{*address, std::string(path), *old};
-				failed = deluge::edits::apply(ctx, restore) != Error::NONE ? "restore refused"
-				                                                           : coherence(sound, song, path, *old);
+				failed =
+				    applyAsJob(ctx, restore) != Error::NONE ? "restore refused" : coherence(sound, song, path, *old);
 				// A subtractive sound's oscillator set to another type and back is the oscillator it was, ranges
 				// included — except between sample and wavetable, whose ranges are of different kinds: the runtime
 				// keeps only each range's top note across that change, as the menu always has.
@@ -475,7 +485,7 @@ int modePairLeg(Sound& sound, Song& song, const char* name) {
 		const Value value = Value::makeScalar(std::string(mode));
 		deluge::edits::SetEngineSetting edit{*address, "mode", value};
 		std::string_view failed =
-		    deluge::edits::apply(ctx, edit) != Error::NONE ? "refused" : coherence(sound, song, "mode", value);
+		    applyAsJob(ctx, edit) != Error::NONE ? "refused" : coherence(sound, song, "mode", value);
 		const bool modulators = (*deluge::harness::encodedSlot(song, *address)).find("modulator1") != nullptr;
 		if (failed.empty() && modulators != (mode == "fm")) {
 			failed = modulators ? "modulators kept" : "no modulators";
@@ -504,7 +514,7 @@ int modePairLeg(Sound& sound, Song& song, const char* name) {
 			    deluge::instruments::classic::source_tuning(sound.state(), kSourceIds[path[3] - '1']).transpose);
 			for (int32_t to : {was < 96 ? was + 1 : was - 1, was}) {
 				deluge::edits::SetEngineSetting tune{*address, path, Value::makeNumber(to)};
-				if (deluge::edits::apply(ctx, tune) != Error::NONE) {
+				if (applyAsJob(ctx, tune) != Error::NONE) {
 					std::fprintf(io.err, "%s mode pair: %s=%d refused while FM\n", name, path.c_str(), to);
 					return 3;
 				}
@@ -518,7 +528,7 @@ int modePairLeg(Sound& sound, Song& song, const char* name) {
 		}
 	}
 	deluge::edits::SetEngineSetting restore{*address, "mode", old};
-	return deluge::edits::apply(ctx, restore) == Error::NONE ? 0 : 3;
+	return applyAsJob(ctx, restore) == Error::NONE ? 0 : 3;
 }
 
 /// The ring-mod leg: a sound outside FM whose first oscillator plays samples is refused ring mod, which rings only
@@ -535,7 +545,7 @@ int ringModLeg(Sound& sound, Song& song, const char* name) {
 	deluge::edits::Context ctx{song, song.project};
 	deluge::edits::SetEngineSetting ringMod{*address, "mode", Value::makeScalar("ringmod")};
 	std::string_view failed;
-	if (deluge::edits::apply(ctx, ringMod) == Error::NONE) {
+	if (applyAsJob(ctx, ringMod) == Error::NONE) {
 		failed = "taken";
 	}
 	else if (sound.getSynthMode() == SynthMode::Ringmod || sound.oscType(0) != OscType::Sample
@@ -580,9 +590,8 @@ int rangeLeg(Sound& sound, Song& song, const char* name) {
 		const std::vector<deluge::synth::SourceRange> old = deluge::bridge::rangesOf(sound.sourceResources[s]);
 		for (const auto& ranges : {nudged(old), old}) {
 			deluge::edits::SetSourceRanges edit{*address, static_cast<uint8_t>(s), ranges};
-			const std::string failed = deluge::edits::apply(ctx, edit) != Error::NONE
-			                               ? "refused"
-			                               : deluge::harness::soundIncoherence(sound, song);
+			const std::string failed =
+			    applyAsJob(ctx, edit) != Error::NONE ? "refused" : deluge::harness::soundIncoherence(sound, song);
 			if (!failed.empty()) {
 				std::fprintf(io.err, "%s osc%d ranges: %s\n", name, static_cast<int>(s + 1), failed.c_str());
 				return 3;
@@ -607,7 +616,7 @@ int affectEntireRangeLeg(Kit& kit, Song& song) {
 		}
 		before.push_back(deluge::bridge::rangesOf(soundDrum->sourceResources[0]));
 		deluge::edits::SetSourceRanges edit{*address, 0, nudged(before.back())};
-		if (deluge::edits::apply(ctx, edit) != Error::NONE) {
+		if (applyAsJob(ctx, edit) != Error::NONE) {
 			std::fprintf(io.err, "kit %s affect-entire ranges on %s: refused\n", kit.name.c_str(),
 			             soundDrum->name().c_str());
 			return 3;
@@ -623,7 +632,7 @@ int affectEntireRangeLeg(Kit& kit, Song& song) {
 	}
 	for (size_t i = 0; i < nudgedDrums.size(); i++) {
 		deluge::edits::SetSourceRanges back{*deluge::bridge::slotAddressOf(*nudgedDrums[i]), 0, before[i]};
-		(void)deluge::edits::apply(ctx, back);
+		(void)applyAsJob(ctx, back);
 	}
 	return 0;
 }
@@ -643,7 +652,7 @@ int affectEntireLeg(Kit& kit, Song& song, std::string_view path, const Value& va
 		const bool shouldTake = takes(*soundDrum, path);
 		const Value before = (*deluge::harness::encodedSlot(song, *address));
 		deluge::edits::SetEngineSetting edit{*address, std::string(path), value};
-		const bool took = deluge::edits::apply(ctx, edit) == Error::NONE;
+		const bool took = applyAsJob(ctx, edit) == Error::NONE;
 		std::string_view failed;
 		if (took != shouldTake) {
 			failed = took ? "taken by a drum that does not use it" : "refused";
@@ -705,7 +714,7 @@ int settingsOf(Output& output, Song& song) {
 			if (const auto address = deluge::bridge::slotAddressOf(*static_cast<SoundDrum*>(drum))) {
 				deluge::edits::Context ctx{song, song.project};
 				deluge::edits::SetEngineSetting saw{*address, "osc1/type", Value::makeScalar("saw")};
-				(void)deluge::edits::apply(ctx, saw);
+				(void)applyAsJob(ctx, saw);
 			}
 			break;
 		}
@@ -753,9 +762,8 @@ int liveUnisonLeg(Song& song) {
 		for (int32_t num : {4, 1, 8}) {
 			const Value value = Value::makeNumber(num);
 			deluge::edits::SetEngineSetting edit{*address, "unison/num", value};
-			std::string_view failed = deluge::edits::apply(ctx, edit) != Error::NONE
-			                              ? "refused"
-			                              : coherence(*synth, song, "unison/num", value);
+			std::string_view failed =
+			    applyAsJob(ctx, edit) != Error::NONE ? "refused" : coherence(*synth, song, "unison/num", value);
 			if (failed.empty() && synth->numActiveVoices() != sounding) {
 				failed = "the sounding note stopped";
 			}
@@ -798,7 +806,7 @@ int liveModeLeg(Song& song) {
 		const Value value = Value::makeScalar(std::string(to));
 		deluge::edits::SetEngineSetting edit{*address, "mode", value};
 		std::string_view failed =
-		    deluge::edits::apply(ctx, edit) != Error::NONE ? "refused" : coherence(*synth, song, "mode", value);
+		    applyAsJob(ctx, edit) != Error::NONE ? "refused" : coherence(*synth, song, "mode", value);
 		if (failed.empty() && synth->numActiveVoices() != 0) {
 			failed = "a voice kept sounding";
 		}
@@ -849,9 +857,8 @@ int liveRangeLeg(Song& song) {
 		}
 		deluge::edits::Context ctx{song, song.project};
 		deluge::edits::SetSourceRanges edit{*address, static_cast<uint8_t>(s), ranges};
-		std::string failed = deluge::edits::apply(ctx, edit) != Error::NONE
-		                         ? "refused"
-		                         : deluge::harness::soundIncoherence(*synth, song);
+		std::string failed =
+		    applyAsJob(ctx, edit) != Error::NONE ? "refused" : deluge::harness::soundIncoherence(*synth, song);
 		if (failed.empty() && synth->numActiveVoices() != sounding) {
 			failed = "the sounding note stopped";
 		}
@@ -913,11 +920,11 @@ int magnitudeLeg(Song& song) {
 		const deluge::effects::EffectStates effects = deluge::instruments::classic::sound_effects(sound->state());
 		const Value priority = *leafAt((*deluge::harness::encodedSlot(song, *address)), "voicePriority");
 		deluge::edits::SetEngineSetting edit{*address, "voicePriority", priority};
-		std::string failed = deluge::edits::apply(ctx, edit) != Error::NONE ? "refused" : "";
+		std::string failed = applyAsJob(ctx, edit) != Error::NONE ? "refused" : "";
 		// The delay's own sync level, set to what it is: an Edit that changes nothing.
 		deluge::edits::SetEngineSetting delay{*address, "delay/syncLevel",
 		                                      Value::makeNumber(deluge::plugin::index_of(effects.delay.sync_level))};
-		if (failed.empty() && deluge::edits::apply(ctx, delay) != Error::NONE) {
+		if (failed.empty() && applyAsJob(ctx, delay) != Error::NONE) {
 			failed = "delay/syncLevel refused";
 		}
 		if (failed.empty() && lfoLevels() != levels) {

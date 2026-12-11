@@ -27,6 +27,8 @@ pub(crate) mod usb_audio;
 pub(crate) mod usb_host;
 #[cfg(not(target_os = "none"))]
 pub mod usb_midi_host;
+// Also on host: the role logic is pure, and the host model uses it.
+pub(crate) mod usb_role;
 // Also on host: the PCM, ring and pacing logic is pure, for the host tests.
 pub(crate) mod usb_audio_stream;
 // Also on host: packing, packet sizes and the DMA ring reader are pure, for the host tests.

@@ -1241,12 +1241,13 @@ void dumpSongLanes(const char* tag) {
 		return;
 	}
 	set->forEachLane([&](int32_t index, const deluge::project::DocAutoParam& lane) {
+		const int32_t baseline = set->baselineOf(index);
 		std::string text;
-		for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(lane)) {
+		for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(lane, baseline)) {
 			text += std::to_string(node.pos) + "," + std::to_string(node.value) + (node.interpolated ? ",i " : ",s ");
 		}
-		printf("%s lane=%d base=%d nodes=%s\n", tag, static_cast<int>(index), static_cast<int>(base_value(0, lane)),
-		       text.c_str());
+		printf("%s lane=%d base=%d nodes=%s\n", tag, static_cast<int>(index),
+		       static_cast<int>(base_value(baseline, lane, set->paramRange())), text.c_str());
 	});
 }
 
@@ -1269,8 +1270,10 @@ void dumpTakes() {
 			const int32_t kind = static_cast<int32_t>(collection.getParamKind());
 			collection.forEachLane([&](int32_t index, const deluge::project::DocAutoParam& lane) {
 				const int32_t paramId = laneNumber(collection.getParamKind(), index);
-				std::string text = "base=" + std::to_string(base_value(0, lane)) + " nodes=";
-				for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(lane)) {
+				const int32_t baseline = collection.baselineOf(index);
+				std::string text =
+				    "base=" + std::to_string(base_value(baseline, lane, collection.paramRange())) + " nodes=";
+				for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(lane, baseline)) {
 					text += std::to_string(node.pos) + "," + std::to_string(node.value)
 					        + (node.interpolated ? ",i " : ",s ");
 				}

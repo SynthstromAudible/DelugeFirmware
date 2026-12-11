@@ -20,6 +20,9 @@
 #include "base/sample_rate.h"
 #include "board_layout.hpp" // board pad/indicator/numeric dimensions (HAL-free, shared with the BSP)
 #include "definitions.h"
+#include "dsp/fixed/interpolation/limits.h"
+#include "dsp/fixed/pitch_shift/limits.h"
+#include "dsp/fixed/sample_format.h"
 #include "effects/words.h"
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/voice_priority.h"
@@ -32,6 +35,9 @@
 #include "project/timeline_limits.h"
 #include "synth/modulation/patch_source.h"
 #include "synth/types/lfo_type.h"
+#include "synth/types/limits.h"
+#include "synth/types/loop_type.h"
+#include "synth/types/midi_characteristic.h"
 #include "synth/types/osc_type.h"
 #include "synth/types/polyphony_mode.h"
 #include "synth/types/sample_repeat_mode.h"
@@ -44,6 +50,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <type_traits>
 
 #if ALPHA_OR_BETA_VERSION
 // #define TEST_VECTOR 1
@@ -276,11 +283,11 @@ constexpr int32_t kFlangerMinTime = (3 << 16);
 constexpr int32_t kFlangerAmplitude = (kModFXMaxDelay - kFlangerMinTime);
 constexpr int32_t kFlangerOffset = ((kModFXMaxDelay + kFlangerMinTime) >> 1);
 
-constexpr int32_t kNumEnvelopes = 4;
+using deluge::synth::kNumEnvelopes;
 constexpr int32_t kNumLFOs = 2;
-constexpr int32_t kNumModulators = 2;
+using deluge::synth::kNumModulators;
 
-constexpr int32_t kMaxNumVoicesUnison = 8;
+using deluge::synth::kMaxNumVoicesUnison;
 
 constexpr int32_t kMaxNumNoteOnsPending = 64;
 
@@ -292,15 +299,12 @@ constexpr int32_t kMaxNumPatchCables = (kNumUnsignedIntegersToRepPatchCables * 3
 
 using deluge::plugin::VoicePriority;
 
-constexpr size_t kNumVoicePriorities = util::to_underlying(VoicePriority::High) + 1;
+using deluge::plugin::kNumVoicePriorities;
 
+using deluge::synth::kFirstLocalSource;
+using deluge::synth::kLastPatchSource;
+using deluge::synth::kNumPatchSources;
 using deluge::synth::PatchSource;
-constexpr PatchSource kLastPatchSource = PatchSource::None;
-constexpr int32_t kNumPatchSources = static_cast<int32_t>(kLastPatchSource);
-
-// constexpr PatchSource kFirstGlobalSourceWithChangedStatusAutomaticallyUpdated = PatchSource::Envelope0;
-constexpr PatchSource kFirstLocalSource = PatchSource::Envelope0;
-// constexpr PatchSource kFirstUnchangeableSource = PatchSource::Velocity;
 
 // Menu Min Max Values
 
@@ -352,11 +356,11 @@ enum LFO_ID {
 	// LFO_ID is used exlusively is as an array index, so an enum class would
 	// only add extra noise to get the underlying value in all places where this
 	// is used.
-	LFO1_ID = 0, // LFO 1 (global)
-	LFO2_ID = 1, // LFO 2 (local)
-	LFO3_ID = 2, // LFO 3 (global)
-	LFO4_ID = 3, // LFO 4 (local)
-	LFO_COUNT = 4,
+	LFO1_ID = deluge::synth::kLfo1, // LFO 1 (global)
+	LFO2_ID = deluge::synth::kLfo2, // LFO 2 (local)
+	LFO3_ID = deluge::synth::kLfo3, // LFO 3 (global)
+	LFO4_ID = deluge::synth::kLfo4, // LFO 4 (local)
+	LFO_COUNT = deluge::synth::kLfoSlots,
 };
 
 using deluge::synth::LFOType;
@@ -395,8 +399,7 @@ constexpr auto kNumRepeatModes = util::to_underlying(SampleRepeatMode::Stretch) 
 using FilterType = deluge::effects::FilterType;
 constexpr int32_t kNumFilterTypes = deluge::effects::kNumFilterTypes;
 
-constexpr int32_t kNumSources =
-    static_cast<int32_t>(deluge::synth::kSourceCount); // sources as in oscillators - within a Sound (synth).
+using deluge::synth::kNumSources; // sources as in oscillators - within a Sound (synth).
 
 enum class OldArpMode {
 	OFF,
@@ -667,22 +670,21 @@ constexpr int32_t kCacheByteDepthMagnitude = 2; // Invalid / unused for odd numb
 constexpr int32_t kMaxUnisonDetune = 50;
 constexpr int32_t kMaxUnisonStereoSpread = 50;
 
-// This is about right. Making it smaller didn't help. Tried it as 9, and I'm pretty sure some fast percussive details
-// were lost in the output
-constexpr int32_t kPercBufferReductionMagnitude = 7;
+// The DSP library's pitch-shift and interpolation sizes, by their app names
+using deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude;
 constexpr int32_t kPercBufferReductionSize = (1 << kPercBufferReductionMagnitude);
-constexpr int32_t kDifferenceLPFPoles = 2;
+using deluge::dsp::fixed::pitch_shift::kDifferenceLPFPoles;
 
-constexpr int32_t kInterpolationMaxNumSamples = 16;
-constexpr int32_t kInterpolationMaxNumSamplesMagnitude = 4;
+using deluge::dsp::fixed::kInterpolationMaxNumSamples;
+using deluge::dsp::fixed::kInterpolationMaxNumSamplesMagnitude;
 
 enum PlayHead {
 	PLAY_HEAD_OLDER,
 	PLAY_HEAD_NEWER,
 };
 
-constexpr int32_t kInputRawBufferSize = 8192;
-constexpr int32_t kInputPercBufferSize = (kInputRawBufferSize >> kPercBufferReductionMagnitude);
+using deluge::dsp::fixed::pitch_shift::kInputPercBufferSize;
+using deluge::dsp::fixed::pitch_shift::kInputRawBufferSize;
 
 // I think this was an experimental mode which allowed the pitch-change effect (i.e. windowed sinc interpolation) to be
 // stored and reused between the two time-stretch play-heads. Probably won't work anymore. From memory, wasn't very
@@ -693,14 +695,8 @@ namespace TimeStretch {
 constexpr int32_t kDefaultFirstHopLength = 200;
 
 namespace Crossfade {
-
-// 3 sounds way better than 2. After that, kinda diminishing returns
-constexpr int32_t kNumMovingAverages = 3;
-
-// Anywhere between 30 and 40 seemed ideal. Point of interest - high numbers (e.g. I tried 140) screw up the high notes,
-// so more is not more!
-constexpr int32_t kMovingAverageLength = 35;
-
+using deluge::dsp::fixed::pitch_shift::kMovingAverageLength;
+using deluge::dsp::fixed::pitch_shift::kNumMovingAverages;
 } // namespace Crossfade
 
 constexpr int32_t kBufferSize = TIME_STRETCH_ENABLE_BUFFER ? 4096 : 256;
@@ -767,11 +763,7 @@ constexpr int32_t kMIDIKeyInputLatency = 100;
 
 constexpr int32_t kLinearRecordingEarlyFirstNoteAllowance = (100 * 44); // In samples;
 
-enum class LoopType {
-	NONE,
-	LOW_LEVEL,
-	TIMESTRETCHER_LEVEL_IF_ACTIVE, // Will cause low-level looping if no time-stretching;
-};
+using deluge::synth::LoopType;
 
 using deluge::project::SequenceDirection;
 constexpr auto kNumSequenceDirections = util::to_underlying(SequenceDirection::OBEY_PARENT);
@@ -789,7 +781,7 @@ constexpr int32_t kWavetableMaxCycleSize = 65536; // TODO: work out what this sh
 
 constexpr int32_t kMaxImageStoreWidth = kDisplayWidth;
 
-constexpr int32_t kNumExpressionDimensions = 3;
+using deluge::synth::kNumExpressionDimensions;
 
 enum Expression {
 	X_PITCH_BEND,
@@ -853,14 +845,11 @@ constexpr int32_t kNoteForDrum = 60;
 constexpr int32_t kDefaultNoteOffVelocity = 64;
 
 enum BendRange {
-	BEND_RANGE_MAIN,
-	BEND_RANGE_FINGER_LEVEL,
+	BEND_RANGE_MAIN = deluge::synth::kBendRangeMain,
+	BEND_RANGE_FINGER_LEVEL = deluge::synth::kBendRangeFingerLevel,
 };
 
-enum class MIDICharacteristic {
-	NOTE,
-	CHANNEL,
-};
+using MIDICharacteristic = deluge::synth::MidiCharacteristic;
 
 enum class IndependentNoteRowLengthIncrease {
 	DOUBLE,
@@ -880,11 +869,42 @@ constexpr int32_t kDefaultCalculateRootNote = std::numeric_limits<int32_t>::max(
 /// more detail.
 constexpr int32_t kSampleRate = static_cast<int32_t>(deluge::base::kSampleRate);
 
-// The Deluge deals with 24-bit PCM audio
-constexpr int32_t kBitDepth = 24;
+// The Deluge deals with 24-bit PCM audio; the maximum value a (24-bit) sample can hold
+using deluge::dsp::fixed::kBitDepth;
+using deluge::dsp::fixed::kMaxSampleValue;
 
-// The maximum value a (24-bit) sample can hold
-constexpr int32_t kMaxSampleValue = 1 << kBitDepth; // 2 ** kBitDepth
+// The re-exported names keep the type the app's arithmetic was written against
+static_assert(std::is_same_v<decltype(kBitDepth), const int32_t>);
+static_assert(std::is_same_v<decltype(kMaxSampleValue), const int32_t>);
+static_assert(std::is_same_v<decltype(kInterpolationMaxNumSamples), const int32_t>);
+static_assert(std::is_same_v<decltype(kInterpolationMaxNumSamplesMagnitude), const int32_t>);
+static_assert(std::is_same_v<decltype(kPercBufferReductionMagnitude), const int32_t>);
+static_assert(std::is_same_v<decltype(kDifferenceLPFPoles), const int32_t>);
+static_assert(std::is_same_v<decltype(kInputRawBufferSize), const int32_t>);
+static_assert(std::is_same_v<decltype(kInputPercBufferSize), const int32_t>);
+static_assert(std::is_same_v<decltype(TimeStretch::Crossfade::kNumMovingAverages), const int32_t>);
+static_assert(std::is_same_v<decltype(TimeStretch::Crossfade::kMovingAverageLength), const int32_t>);
+static_assert(std::is_same_v<decltype(kNumEnvelopes), const int32_t>);
+static_assert(std::is_same_v<decltype(kNumModulators), const int32_t>);
+static_assert(std::is_same_v<decltype(kMaxNumVoicesUnison), const int32_t>);
+static_assert(std::is_same_v<decltype(kNumExpressionDimensions), const int32_t>);
+static_assert(std::is_same_v<decltype(kNumSources), const int32_t>);
+static_assert(std::is_same_v<decltype(kNumPatchSources), const int32_t>);
+static_assert(std::is_same_v<decltype(kLastPatchSource), const PatchSource>);
+static_assert(std::is_same_v<decltype(kFirstLocalSource), const PatchSource>);
+static_assert(std::is_same_v<decltype(kNumVoicePriorities), const size_t>);
+static_assert(LFO1_ID == 0 && LFO2_ID == 1 && LFO3_ID == 2 && LFO4_ID == 3 && LFO_COUNT == 4);
+static_assert(BEND_RANGE_MAIN == 0 && BEND_RANGE_FINGER_LEVEL == 1);
+// LFO_ID and BendRange now take their values from size_t constants: each keeps the underlying type its literal-valued
+// form had, whichever the compiler picks for it.
+namespace definitions_detail {
+enum LfoIdLiterals { kLfoIdLiteral0 = 0, kLfoIdLiteral4 = 4 };
+enum BendRangeLiterals { kBendRangeLiteral0 = 0, kBendRangeLiteral1 = 1 };
+} // namespace definitions_detail
+static_assert(
+    std::is_same_v<std::underlying_type_t<LFO_ID>, std::underlying_type_t<definitions_detail::LfoIdLiterals>>);
+static_assert(
+    std::is_same_v<std::underlying_type_t<BendRange>, std::underlying_type_t<definitions_detail::BendRangeLiterals>>);
 
 /// Length of press that delineates a "short" press. Set to half a second (in units of samples, to work with
 /// AudioEngine::audioSampleTimer)

@@ -161,14 +161,12 @@ bool kitAffectEntireNow(const Clip* clip) {
 	       && static_cast<const InstrumentClip*>(clip)->affectEntire;
 }
 
-/// @brief The node `MenuScene::roots()` holds for @p ctx's root, or `nullptr` when there is none.
+/// @brief The root node @p ctx opens on (`MenuScene::root_for`), or `nullptr` when there is none.
 ///
 /// A refusal, not decoration, though unreachable: `context_for` only ever assigns a real
 /// enumerator, never `Root::Count`.
 const menu::Node* rootNodeFor(const menu::MenuContext& ctx) {
-	const std::span<const menu::Node* const> roots = menu::MenuScene::roots();
-	const size_t rootIndex = static_cast<size_t>(ctx.root);
-	return rootIndex < roots.size() ? roots[rootIndex] : nullptr;
+	return menu::MenuScene::root_for(ctx);
 }
 
 /// @brief Install @p ctx on `MenuScene` and open the guest on @p arg, on where @p shortcut lands when it is given, or

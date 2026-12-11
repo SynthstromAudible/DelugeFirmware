@@ -17,7 +17,6 @@
 
 #include "synth/engines/fm_engine.h"
 #include "arm_neon_shim.h" // NEON intrinsics (SIMDe on host) for the operator renders
-#include "definitions_cxx.hpp"
 #include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
@@ -27,6 +26,8 @@
 #include "dsp/fixed/vca/pan.h"
 #include "synth/engines/pitch.h"
 #include "synth/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
+#include "synth/types/limits.h"
+#include "synth/types/osc_type.h"
 #include "synth/voice/sound_config.h"
 #include "util/lookuptables/lookuptables.h" // noteFrequencyTable
 #include <algorithm>
@@ -486,9 +487,8 @@ FMEngine::Pass FMEngine::begin(const EngineBlock& block) const {
 		    clamp_high(mul(c.carrier_volume[s], c.overall_osc_amplitude), scale_shr_floor<4>(Q<30>::max())));
 	}
 
-	// A new filter gain, or a slow attack on the first block, jumps to the new levels rather than ramping to them
-	const bool hold = c.first_render ? (c.env0_attack > 245632) : (levels.filter_gain_last_time != c.filter_gain);
-	if (hold) {
+	// A new filter gain, or an instant attack on the first block, jumps to the new levels rather than ramping to them
+	if (levels.take_filter_gain(c.first_render, c.env0_attack, c.filter_gain)) {
 		levels.amplitudes_last_time = pass.source_amplitudes;
 	}
 	for (int32_t s = 0; s < kNumSources; s++) {
@@ -496,7 +496,6 @@ FMEngine::Pass FMEngine::begin(const EngineBlock& block) const {
 		pass.source_amplitude_increments[s] = Q<31>::from_raw(dsp::divide_by_small(
 		    static_cast<int32_t>(pass.source_amplitudes[s].raw() - levels.amplitudes_last_time[s].raw()), num_samples));
 	}
-	levels.filter_gain_last_time = c.filter_gain;
 
 	// Whether each modulator sounds this block
 	for (int32_t m = 0; m < kNumModulators; m++) {

@@ -1,6 +1,9 @@
 #include "project/param_codec.h"
 
 #include "arp/element_names.h"
+#include "arp/params.h"
+#include "plugin/types/plugin_id.h"
+#include "project/automation_codec.h"
 #include "project/expression_names.h"
 #include "project/midi_command.h"
 #include "project/param_edit.h"
@@ -11,6 +14,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 namespace deluge::project {
@@ -31,8 +35,46 @@ constexpr FirmwareVersion kModWheelAsCcSince = FirmwareVersion::community({.majo
 /// The flat names an older clip gives its expression dimensions (no flat `pressure` was written).
 constexpr std::array<std::string_view, 3> kFlatExpressionNames{"pitchBend", "yExpression", "channelPressure"};
 
-/// Read @p value into @p lane: an empty value leaves it.
+/// The group elements #5425 saves its layered strings in, each naming its params by their file names.
+constexpr std::string_view kLayeredPatchedTag = "layeredPatchedParams";
+constexpr std::string_view kLayeredUnpatchedTag = "layeredUnpatchedParams";
+/// The suffix #5425 gives a dimension's or a CC's name when it saves a layered string there.
+constexpr std::string_view kLayeredSuffix = "Layered";
+
+/// Make @p read, whose nodes are offsets from its clip value, the kind @p lane is (tempo's nodes are absolute), and
+/// put it in @p lane.
+void take_relative(DocAutoParam read, DocAutoParam& lane) {
+	const bool absolute = lane.absolute_nodes;
+	read.absolute_nodes = false;
+	set_absolute_nodes(read, kUnownedBaseline, absolute);
+	lane = std::move(read);
+}
+
+/// Read @p value into @p lane: a value as the firmware has always saved it, #5425's layered string, or our JSON's
+/// layered lane (a map). An empty value, or a layered string or lane it cannot read, leaves it; the lane keeps its
+/// kind (tempo's nodes are absolute).
 std::expected<void, AutomationError> read_lane(const Value& value, int32_t up_to, DocAutoParam& lane) {
+	if (value.isMap()) {
+		auto layered = decode_layered_lane(value, up_to);
+		if (!layered) {
+			return layered.error() == AutomationError::OutOfMemory ? std::unexpected(AutomationError::OutOfMemory)
+			                                                       : std::expected<void, AutomationError>{};
+		}
+		take_relative(*std::move(layered), lane);
+		return {};
+	}
+	if (const std::string* text = serialization::text_of(&value); text != nullptr && is_layered_string(*text)) {
+		auto layered = decode_layered_string(*text, up_to);
+		if (!layered) {
+			return layered.error() == LayeredStringError::OutOfMemory ? std::unexpected(AutomationError::OutOfMemory)
+			                                                          : std::expected<void, AutomationError>{};
+		}
+		DocAutoParam read;
+		read.clip_offset = add_saturating(layered->clip_value, -int64_t{kUnownedBaseline});
+		read.nodes = std::move(layered->nodes);
+		take_relative(std::move(read), lane);
+		return {};
+	}
 	auto read = decode_automation(value, up_to);
 	if (read) {
 		set_absolute_nodes(*read, 0, lane.absolute_nodes); // the lane's kind stays: tempo's nodes are absolute
@@ -73,6 +115,21 @@ DocAutoParam& cc_lane(DocParamManager& store, uint8_t cc) {
 		at = store.midi_params.insert(at, DocMidiParam{.cc = cc});
 	}
 	return at->param;
+}
+
+/// The lane #5425's layered group names @p name: among @p read's plugin's params, then the arp's; nullptr for none.
+DocAutoParam* layered_lane(DocParamManager& store, const ParamRead& read, std::string_view name) {
+	if (read.naming != nullptr) {
+		if (const plugin::ParamInfo* info = plugin::find_param(read.naming->params, name)) {
+			return engine_lane(store, info->id);
+		}
+	}
+	if (!store.arp) {
+		return nullptr;
+	}
+	const auto* const row =
+	    std::ranges::find(arp::kParams, name, [](const arp::Param& param) { return param.info.file_name; });
+	return row != arp::kParams.end() ? store.arp->find(row->info.id) : nullptr;
 }
 
 /// Whether @p a and @p b are the same word, ignoring case (the firmware's `strcasecmp`).
@@ -124,6 +181,21 @@ std::expected<void, AutomationError> decode_params(const Value& element, const P
 			}
 			continue;
 		}
+		if (key == kLayeredPatchedTag || key == kLayeredUnpatchedTag) {
+			// That group is a sound's alone: the engine passes over a kit's or audio track's
+			const bool is_sound = read.naming != nullptr && read.naming->plugin == plugin::kDelugeInstrument;
+			if (!value.isMap() || (key == kLayeredPatchedTag && !is_sound)) {
+				continue;
+			}
+			for (const auto& [member, leaf] : value.entries()) {
+				if (DocAutoParam* lane = layered_lane(store, read, member)) {
+					if (auto done = read_lane(leaf, read.up_to, *lane); !done) {
+						return done;
+					}
+				}
+			}
+			continue;
+		}
 		if (plugin::is_element_group(names, key)) {
 			if (!value.isMap()) {
 				continue;
@@ -162,6 +234,10 @@ std::expected<void, AutomationError> decode_expression(const Value& element, int
 		return {};
 	}
 	const auto read_named = [&](std::string_view key, const Value& value) -> std::expected<void, AutomationError> {
+		// #5425 names a dimension's layered string by the dimension and a suffix
+		if (key.ends_with(kLayeredSuffix)) {
+			key.remove_suffix(kLayeredSuffix.size());
+		}
 		const plugin::ParamElementName* row = plugin::find_element_name(kExpressionElementNames, {}, key);
 		return row != nullptr ? read_lane(value, up_to, *expression_of(store).find(row->id))
 		                      : std::expected<void, AutomationError>{};
@@ -218,13 +294,18 @@ std::expected<void, AutomationError> decode_midi_params(const Value& midiParams,
 				}
 				continue;
 			}
-			if (key != "value") {
+			// #5425 saves a layered string as `valueLayered`, which needs no pre-3.2 conversion
+			const bool layered = key == "valueLayered";
+			if (key != "value" && !layered) {
 				continue;
 			}
 			if (const auto* dimension = std::get_if<plugin::ParamId>(&target)) {
 				DocAutoParam& lane = *expression_of(store).find(*dimension);
 				if (auto done = read_lane(value, up_to, lane); !done) {
 					return done;
+				}
+				if (layered) {
+					continue;
 				}
 				if (*dimension == kPressure) {
 					transposeCCValuesToChannelPressure(LaneFrame{}, lane);

@@ -1241,6 +1241,10 @@ enum class String : size_t {
 	STRING_FOR_ALL_NOTES,
 	STRING_FOR_ALL_DRUMS,
 
+	// The USB port's role
+	STRING_FOR_USB_PORT,
+	STRING_FOR_COMPUTER,
+
 	STRING_LAST
 };
 

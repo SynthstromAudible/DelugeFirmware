@@ -127,6 +127,15 @@ struct Folder {
 		}
 	}
 
+	/// @brief Moves @p s on one sample exactly as step does (the amount's ramp, then the gain's, in every mode),
+	/// computing no output: SampleLanes' hook.
+	template <class V>
+	[[gnu::always_inline]] static void advance(const BlockT<V>& b, StateT<V>& s) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		static_cast<void>(ramp_next(s.amount, b.amount));
+		static_cast<void>(ramp_next(s.gain, b.gain));
+	}
+
 private:
 	/// FOLD and FOLD_2: the curve read by Hermite interpolation.
 	template <Mode M, class V>

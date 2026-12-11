@@ -263,8 +263,26 @@ fn write_corpus_fat16() {
     assert_write_corpus_result();
 }
 
-/// Raw FAT32 directory-entry parsing, to read a `..` entry that `read_dir` filters out.
+/// Raw FAT32 directory-entry parsing, to read a `..` entry that `read_dir` filters out. Reads the
+/// current [`RamDisk`] image.
 mod raw_fat32 {
+    use fs_differential::ram_disk::RamDisk;
+
+    /// The `N` image bytes at `off`.
+    fn bytes<const N: usize>(off: usize) -> [u8; N] {
+        let mut out = [0u8; N];
+        assert_eq!(
+            RamDisk::read_at(off as u64, &mut out),
+            N,
+            "read past the image's end"
+        );
+        out
+    }
+
+    fn u16_at(off: usize) -> u16 {
+        u16::from_le_bytes(bytes(off))
+    }
+
     /// The boot-sector fields needed to locate clusters (layout per Microsoft's `fatgen103.doc`).
     struct Bpb32 {
         bytes_per_sector: u32,
@@ -273,17 +291,17 @@ mod raw_fat32 {
         root_cluster: u32,
     }
 
-    fn parse_bpb32(img: &[u8]) -> Bpb32 {
-        let bytes_per_sector = u16::from_le_bytes([img[11], img[12]]) as u32;
-        let sectors_per_cluster = img[13] as u32;
-        let reserved_sectors = u16::from_le_bytes([img[14], img[15]]) as u32;
-        let num_fats = img[16] as u32;
-        let fat_size_32 = u32::from_le_bytes([img[36], img[37], img[38], img[39]]);
-        let root_cluster = u32::from_le_bytes([img[44], img[45], img[46], img[47]]);
-        let first_data_sector = reserved_sectors + num_fats * fat_size_32;
+    fn parse_bpb32() -> Bpb32 {
+        let bytes_per_sector = u16_at(11) as u32;
+        let [sectors_per_cluster] = bytes::<1>(13);
+        let reserved_sectors = u16_at(14) as u32;
+        let [num_fats] = bytes::<1>(16);
+        let fat_size_32 = u32::from_le_bytes(bytes(36));
+        let root_cluster = u32::from_le_bytes(bytes(44));
+        let first_data_sector = reserved_sectors + num_fats as u32 * fat_size_32;
         Bpb32 {
             bytes_per_sector,
-            sectors_per_cluster,
+            sectors_per_cluster: sectors_per_cluster as u32,
             first_data_sector,
             root_cluster,
         }
@@ -296,14 +314,15 @@ mod raw_fat32 {
 
     /// Returns the byte offset of the entry named `sfn11` (11-byte space-padded short name) in the
     /// directory at `dir_off`, skipping deleted (0xE5) and LFN (attr 0x0F) entries.
-    fn find_sfn_entry(img: &[u8], dir_off: usize, sfn11: &[u8; 11]) -> Option<usize> {
+    fn find_sfn_entry(dir_off: usize, sfn11: &[u8; 11]) -> Option<usize> {
         let mut off = dir_off;
         loop {
-            if img[off] == 0x00 {
+            let entry = bytes::<32>(off);
+            if entry[0] == 0x00 {
                 return None; // end of directory
             }
-            let attr = img[off + 11];
-            if img[off] != 0xE5 && attr != 0x0F && &img[off..off + 11] == sfn11 {
+            let attr = entry[11];
+            if entry[0] != 0xE5 && attr != 0x0F && &entry[..11] == sfn11 {
                 return Some(off);
             }
             off += 32;
@@ -312,29 +331,29 @@ mod raw_fat32 {
 
     /// Returns the first-cluster field (high word at 0x14, low at 0x1A) of the entry at
     /// `entry_off`.
-    fn entry_first_cluster(img: &[u8], entry_off: usize) -> u32 {
-        let hi = u16::from_le_bytes([img[entry_off + 0x14], img[entry_off + 0x15]]);
-        let lo = u16::from_le_bytes([img[entry_off + 0x1A], img[entry_off + 0x1B]]);
+    fn entry_first_cluster(entry_off: usize) -> u32 {
+        let hi = u16_at(entry_off + 0x14);
+        let lo = u16_at(entry_off + 0x1A);
         ((hi as u32) << 16) | lo as u32
     }
 
     /// For a directory `dirname_sfn11` directly under the root, returns its first cluster and the
     /// first-cluster field of its `..` entry.
-    pub fn probe_dotdot_cluster(img: &[u8], dirname_sfn11: &[u8; 11]) -> (u32, u32) {
-        let bpb = parse_bpb32(img);
+    pub fn probe_dotdot_cluster(dirname_sfn11: &[u8; 11]) -> (u32, u32) {
+        let bpb = parse_bpb32();
         let root_off = cluster_offset(&bpb, bpb.root_cluster);
-        let dir_entry_off = find_sfn_entry(img, root_off, dirname_sfn11)
-            .expect("directory entry not found under root");
-        let dir_cluster = entry_first_cluster(img, dir_entry_off);
+        let dir_entry_off =
+            find_sfn_entry(root_off, dirname_sfn11).expect("directory entry not found under root");
+        let dir_cluster = entry_first_cluster(dir_entry_off);
         let dir_off = cluster_offset(&bpb, dir_cluster);
         // `create_dir` writes "." then "..".
         let dotdot_off = dir_off + 32;
         assert_eq!(
-            &img[dotdot_off..dotdot_off + 2],
+            &bytes::<2>(dotdot_off),
             b"..",
             "expected '..' entry at index 1"
         );
-        (dir_cluster, entry_first_cluster(img, dotdot_off))
+        (dir_cluster, entry_first_cluster(dotdot_off))
     }
 }
 
@@ -346,15 +365,13 @@ fn fat32_dotdot_cluster_probe() {
     let _lock = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let img_path =
         std::env::var("SP0_FAT32").expect("run mk_fixture.sh; set SP0_FAT32=/tmp/fat32.img");
-    let orig = std::fs::read(&img_path).expect("read fixture image");
     let rec_sfn: [u8; 11] = *b"REC        ";
 
-    let disk = RamDisk::load_bytes(&orig);
+    RamDisk::load(&img_path);
     let e = EFatFs::mount();
     e.mkdir("/REC");
     drop(e);
-    let e_image = disk.snapshot();
-    let (e_rec_cluster, e_dotdot_cluster) = raw_fat32::probe_dotdot_cluster(&e_image, &rec_sfn);
+    let (e_rec_cluster, e_dotdot_cluster) = raw_fat32::probe_dotdot_cluster(&rec_sfn);
 
     eprintln!("FAT32 '..' probe: embedded-fatfs -- REC cluster={e_rec_cluster}, '..' cluster field={e_dotdot_cluster}");
 

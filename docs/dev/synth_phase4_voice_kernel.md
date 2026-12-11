@@ -27,7 +27,8 @@ The strangler-fig is well advanced. `Voice::render` now takes
 `render(ParamManagerForTimeline* paramManager, const ControlBlock& controlBlock, int32_t* soundBuffer, …flags…,
 int32_t externalPitchAdjust, const VoiceConfig& cfg, std::array<int32_t*, 4> spareBuffers)` — **no `Sound&`, no
 `ModelStackWithSoundFlags*`**. A new app-side `VoiceConfig`
-(`src/synth/voice/voice_config.h`), built once at the adapter edge (`Sound::render`), carries the snapshotted config.
+(then `src/synth/voice/voice_config.h`; now `SoundConfig` in `src/synth/voice/sound_config.h`, with the per-block
+values in `BlockValues`, `src/synth/voice/block_values.h`), built once at the adapter edge (`Sound::render`), carries the snapshotted config.
 
 - **Config-snapshot arc — DONE** (slices 1–13): filter set, synthMode + LFO config, `hasFilters`, MPE expression
   state, saturation/`clippingAmount` (DSP relocated into `voice.cpp` file-local helpers), `doingOscSync`, unison
@@ -64,7 +65,8 @@ envelopes, `lfo2`/`lfo4`, `filterSet`, oscillator phase/feedback, and the `Voice
 **App state (must NOT be reached from render):** preset config (`Sound`), automation/patch source
 (`ParamManager`), scheduling/voice-pool policy, transport, and storage (sample/wavetable/live-input).
 
-**Already done (Phase 2 + slices 1–24):** the patcher runs off a `ControlBlock` (`synth/modulation/control_block.h`) produced
+**Already done (Phase 2 + slices 1–24):** the patcher runs off a `ControlBlock` (then `synth/modulation/control_block.h`; the matrix evaluator has since
+replaced the patcher, and the render reads a `matrix::MatrixBlock`, `synth/matrix/matrix_block.h`) produced
 by `Sound::patchControlBlock(paramManager)`, built once in `Sound::render` and passed to `Voice::render` as a
 `const ControlBlock&`. The render was
 **largely data-plane-driven already** (it reads `params.paramFinalValues`); the ~40 `sound.*` config reads + the
@@ -103,7 +105,8 @@ Note: most of the heaviest `sound.*` / `modelStack->` coupling lives in **note-o
 a. ✅ **DONE — Snapshot preset/voice config into a `VoiceConfig`** (slices 1–13). Done in grouped bite-sized
    slices (filters, synth-mode, LFO config, hasFilters, expression, saturation/clipping — `Sound::saturate`'s DSP
    relocated to `voice.cpp` file-local helpers, doingOscSync, unison, oscRetriggerPhase, oscType/repeatMode/
-   interpolationMode). `VoiceConfig` lives in the synth library (`src/synth/voice/voice_config.h`).
+   interpolationMode). `VoiceConfig` lived in the synth library (`src/synth/voice/voice_config.h`); it is now `SoundConfig`
+   (`src/synth/voice/sound_config.h`).
 b. ✅ **DONE — Drop `modelStack` from the render hot path** (slices 16–19). Source-active flags + the
    noise-source predicate snapshotted; `paramManager` passed explicitly; `areAllUnisonPartsInactive` +
    `SubtractiveEngine::render` made `modelStack`-free; `Voice::noteOff` reworked to `(paramManager,

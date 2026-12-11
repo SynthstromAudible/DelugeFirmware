@@ -184,6 +184,40 @@ class SessionSeam(unittest.TestCase):
         self.assertEqual({p["midi"] for p in snaps["first"]}, {"b0 07 64"})
         self.assertEqual({p["midi"] for p in snaps["second"]}, {""})
 
+    def test_a_saved_card_run_writes_a_copy_of_the_card_and_keeps_it(self):
+        fake = FakeSession()
+        launched = {}
+
+        def launch(elf, sd, sock, extra, out, env, audio, midi):
+            launched.update(sd=sd, extra=extra)
+            Path(sd).write_bytes(
+                b"saved by the image"
+            )  # what a save script's run leaves on its card
+            return contextlib.nullcontext(fake)
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(emu_parity, "launch_emulator", side_effect=launch),
+        ):
+            card = Path(tmp) / "card.img"
+            card.write_bytes(b"the card as given")
+            kept = Path(tmp) / "kept" / "card.img"
+            path = Path(tmp) / "save.txt"
+            path.write_text("100 snapshot s\n200 quit\n")
+            emu_parity.run_image(
+                Path(tmp) / "x.elf",
+                card,
+                None,
+                path,
+                Path(tmp) / "out",
+                emu_parity.button_table(),
+                save_card=kept,
+            )
+            self.assertEqual(launched["sd"], kept)
+            self.assertNotIn("-snapshot", launched["extra"])
+            self.assertEqual(card.read_bytes(), b"the card as given")
+            self.assertEqual(kept.read_bytes(), b"saved by the image")
+
     def _run_script(self, text):
         fake = FakeSession()
         with tempfile.TemporaryDirectory() as tmp:

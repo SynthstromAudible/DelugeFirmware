@@ -16,8 +16,8 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp" // LoopType
 #include "dsp/core/fixed_point.h"
+#include "synth/types/loop_type.h"
 #include <cstdint>
 
 namespace deluge::synth {

@@ -19,6 +19,7 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
+#include "dsp/float/math/clamp.h"
 #include "dsp/float/math/exp2_fast.h"
 
 #include <algorithm>
@@ -84,7 +85,7 @@ public:
 	/// @return A body's start at @p frequency (f/fs) with the shape given: silent, nothing written.
 	[[nodiscard]] static FdnState start(f32 frequency, f32 structure, f32 character, f32 position) {
 		FdnState s{};
-		s.structure = held(structure, 0.f, 1.f);
+		s.structure = clamp_nan_low(structure, 0.f, 1.f);
 		s.period = period_of(frequency, s.structure);
 		rotation(character, s.cosine, s.sine);
 		taps(position, s.in, s.out);
@@ -94,14 +95,14 @@ public:
 	/// @brief Each line falls 60 dB in @p decay samples at its own length; @p brightness is the damping FIR's b, [0,
 	/// 0.25].
 	void set_tone(f32 decay, f32 brightness) {
-		decay_ = held(decay, 1.f, std::numeric_limits<f32>::max());
-		brightness_ = held(brightness, 0.f, 0.25f);
+		decay_ = clamp_nan_low(decay, 1.f, std::numeric_limits<f32>::max());
+		brightness_ = clamp_nan_low(brightness, 0.f, 0.25f);
 		set_pitch(state_->period, state_->structure);
 	}
 	/// @brief This render's targets: the lines' ratios' @p structure, the mix's density @p character and the taps'
 	/// @p position, each 0 to 1.
 	void set_shape(f32 structure, f32 character, f32 position) {
-		structure_ = held(structure, 0.f, 1.f);
+		structure_ = clamp_nan_low(structure, 0.f, 1.f);
 		rotation(character, cosine_, sine_);
 		taps(position, in_, out_);
 	}
@@ -180,9 +181,6 @@ private:
 		std::array<f32, kLines> out_step{};
 	};
 
-	/// @return @p v held to [@p lo, @p hi]; NaN takes @p lo.
-	[[nodiscard]] static f32 held(f32 v, f32 lo, f32 hi) { return std::isnan(v) ? lo : std::clamp(v, lo, hi); }
-
 	/// @return The longest line's ratio at @p structure.
 	[[nodiscard]] static f32 longest_ratio(f32 structure) { return std::exp2(structure * kSpread[kLines - 1]); }
 	/// @return @p period clamped so every line fits at @p structure.
@@ -190,12 +188,12 @@ private:
 		return std::clamp(period, kShortest, kLongest / longest_ratio(structure));
 	}
 	[[nodiscard]] static f32 period_of(f32 frequency, f32 structure) {
-		return fitted(1.f / std::max(held(frequency, 0.f, 1.f), 1e-6f), structure);
+		return fitted(1.f / std::max(clamp_nan_low(frequency, 0.f, 1.f), 1e-6f), structure);
 	}
 
 	/// The mix's rotation for @p character: θ = character·π/4.
 	static void rotation(f32 character, f32& cosine, f32& sine) {
-		const f32 theta = held(character, 0.f, 1.f) * (std::numbers::pi_v<f32> / 4.f);
+		const f32 theta = clamp_nan_low(character, 0.f, 1.f) * (std::numbers::pi_v<f32> / 4.f);
 		cosine = std::cos(theta);
 		sine = std::sin(theta);
 	}
@@ -204,7 +202,7 @@ private:
 	/// to [0.001, 0.999]: at either end one set's cosines all vanish (p = 1 for the strike, 0 for the output), and
 	/// near there each set tends to a fixed shape rather than a jump.
 	static void taps(f32 position, std::array<f32, kLines>& in, std::array<f32, kLines>& out) {
-		const f32 p = held(position, 0.001f, 0.999f);
+		const f32 p = clamp_nan_low(position, 0.001f, 0.999f);
 		const f32 pi = std::numbers::pi_v<f32>;
 		f32 in_power = 0.f;
 		f32 out_power = 0.f;
@@ -232,7 +230,7 @@ private:
 		constexpr f32 kLog2Of1000 = 9.965784f; // 3·log2(10)
 		// The four lines' ratios and gains a pack at a time through a fast exp2 (no libm): a glide rebuilds the taps
 		// every kGlideRate samples, and eight library exp2 calls a rebuild cost the gliding voice ~150 cycles a sample
-		const f32 s = held(structure, 0.f, 1.f);
+		const f32 s = clamp_nan_low(structure, 0.f, 1.f);
 		const P ratios = exp2_fast(P{s} * P::of(kSpread[0], kSpread[1], kSpread[2], kSpread[3]));
 		const f32 p = std::clamp(period, kShortest, kLongest / ratios.get(kLines - 1));
 		const P lengths = min(max(P{p} * ratios, P{kShortest}), P{kLongest});

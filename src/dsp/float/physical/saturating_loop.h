@@ -21,6 +21,7 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/delay/delay_line.h"
+#include "dsp/float/math/clamp.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/param_ramp.h"
 
@@ -119,15 +120,15 @@ struct SaturatingLoop {
 	/// @brief The clamped settings.
 	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const f32 length = clamp(settings.line_length, 8.f, 4194304.f);
+		const f32 length = clamp_nan_low(settings.line_length, 8.f, 4194304.f);
 		const f32 longest = length - 4.f;
 		// The frequency's lower bound is the longest period's; NaN takes it.
-		const f32 f = clamp(settings.frequency, 1.f / longest, 0.25f);
-		return {.period = clamp(1.f / f, 4.f, longest),
-		        .loop_gain = clamp(settings.loop_gain, 0.f, 1.f),
-		        .tap_gain = clamp(settings.tap_gain, -1.f, 0.f),
-		        .period_glide = 1.f / clamp(settings.period_glide_samples, 1.f, 1e9f),
-		        .gain_glide = 1.f / clamp(settings.gain_glide_samples, 1.f, 1e9f)};
+		const f32 f = clamp_nan_low(settings.frequency, 1.f / longest, 0.25f);
+		return {.period = clamp_nan_low(1.f / f, 4.f, longest),
+		        .loop_gain = clamp_nan_low(settings.loop_gain, 0.f, 1.f),
+		        .tap_gain = clamp_nan_low(settings.tap_gain, -1.f, 0.f),
+		        .period_glide = 1.f / clamp_nan_low(settings.period_glide_samples, 1.f, 1e9f),
+		        .gain_glide = 1.f / clamp_nan_low(settings.gain_glide_samples, 1.f, 1e9f)};
 	}
 
 	/// @brief The glides' steps for a block of @p n samples, never passing their targets. A lane with nothing written
@@ -166,8 +167,6 @@ struct SaturatingLoop {
 	}
 
 private:
-	/// @p x clamped to [@p lo, @p hi]; NaN takes @p lo.
-	[[nodiscard]] static f32 clamp(f32 x, f32 lo, f32 hi) { return std::min(x >= lo ? x : lo, hi); }
 };
 
 } // namespace deluge::dsp::fp

@@ -176,7 +176,7 @@ void NonAudioInstrument::polyphonicExpressionEventOnChannelOrNote(int32_t newVal
 	int32_t nEnd;
 
 	// If for note, we can search right to it.
-	if (whichCharacteristic == MIDICharacteristic::NOTE) {
+	if (whichCharacteristic == MIDICharacteristic::Note) {
 		n = searchArpNotes(arpeggiator.notes, channelOrNoteNumber);
 		if (n < static_cast<int32_t>(arpeggiator.notes.size())) {
 			nEnd = 0;

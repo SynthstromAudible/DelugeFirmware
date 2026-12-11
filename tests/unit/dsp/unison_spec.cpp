@@ -19,8 +19,8 @@ namespace {
 /// The layout as Sound computed it before the derivation moved to the synth library (computeUnisonDetuners,
 /// setupUnisonStereoSpread): the oracle. Parts are filled only for a count other than one.
 struct Recorded {
-	std::array<PhaseIncrementFineTuner, kMaxNumVoicesUnison> detuners{};
-	std::array<int32_t, kMaxNumVoicesUnison> pans{};
+	std::array<PhaseIncrementFineTuner, deluge::synth::kMaxNumVoicesUnison> detuners{};
+	std::array<int32_t, deluge::synth::kMaxNumVoicesUnison> pans{};
 };
 
 Recorded recorded(int32_t count, int32_t detune, int32_t spread) {
@@ -72,7 +72,7 @@ bool matches(const UnisonLayout& layout, int32_t count, int32_t detune, int32_t 
 // clang-format off
 describe unison("a sound's unison layout", ${
 	it("detunes and pans each part as the sound did", _ {
-		for (int32_t count = 1; count <= kMaxNumVoicesUnison; count++) {
+		for (int32_t count = 1; count <= deluge::synth::kMaxNumVoicesUnison; count++) {
 			for (int32_t detune = 0; detune <= 50; detune++) {
 				for (int32_t spread = 0; spread <= 50; spread += 5) {
 					const UnisonLayout layout = derive_unison(static_cast<uint8_t>(count), static_cast<int8_t>(detune),
@@ -86,7 +86,7 @@ describe unison("a sound's unison layout", ${
 	it("scales each part to the volume's neutral over the root of the count", _ {
 		constexpr float neutral =
 		    deluge::dsp::to_float(deluge::synth::matrix::param_neutral<deluge::modulation::params::LOCAL_VOLUME>());
-		for (int32_t count = 1; count <= kMaxNumVoicesUnison; count++) {
+		for (int32_t count = 1; count <= deluge::synth::kMaxNumVoicesUnison; count++) {
 			const UnisonLayout layout = derive_unison(static_cast<uint8_t>(count), 8, 0);
 			expect(layout.level.raw()).to_equal(deluge::dsp::from_float<31>(neutral / sqrtf(count)).raw());
 		}

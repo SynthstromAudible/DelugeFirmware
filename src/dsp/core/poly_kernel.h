@@ -31,9 +31,9 @@
 #include <utility>
 
 /// @file
-/// @brief poly_kernel: a float processor kernel written once over its value type, so Poly and Bank can step a copy
-/// per lane with each lane's own coefficients; set_lane and get_lane move one lane between a packed struct and a
-/// scalar one.
+/// @brief poly_kernel: a float processor, generator or mixer kernel written once over its value type, so Poly and Bank
+/// can step a copy per lane with each lane's own coefficients; set_lane and get_lane move one lane between a packed
+/// struct and a scalar one.
 namespace deluge::dsp {
 
 namespace detail {

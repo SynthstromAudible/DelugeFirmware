@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-/// libdeluge/usb_audio.h — the USB device, and USB audio as a peripheral.
+/// libdeluge/usb_audio.h — USB audio as a peripheral (the port and its role: `usb.h`).
 ///
 /// The device presents USB-MIDI and, when started with audio, a USB Audio Class 2.0 function: a stereo stream
 /// from the host (its speaker) and one to it (its microphone), both 44.1 kHz. Our sample clock sets the rate: the
@@ -33,13 +33,7 @@
 extern "C" {
 #endif
 
-/// Put the USB device on the bus. Until this is called the device does not enumerate. `with_audio` decides whether
-/// its configuration carries the USB audio function as well as USB-MIDI; it holds until the next power cycle,
-/// because a host reads the configuration once. Call once, after the settings that decide it are read; later calls
-/// do nothing. [task]
-void deluge_usb_device_start(bool with_audio) DELUGE_NOEXCEPT;
-
-/// Whether the device was started with the USB audio function. [task] [audio]
+/// Whether the port was started with the USB audio function (`deluge_usb_start`). [task] [audio]
 bool deluge_usb_audio_present(void) DELUGE_NOEXCEPT;
 
 #ifdef __cplusplus

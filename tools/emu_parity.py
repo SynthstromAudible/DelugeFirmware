@@ -425,6 +425,7 @@ def run_image(
     audio_wav: bool = False,
     session=None,
     din_out: bool = True,
+    save_card: Path | None = None,
 ) -> dict[str, list[dict]]:
     """Boot `elf`, play `script`, and return {snapshot name: the distinct panels it showed, first-seen order}.
 
@@ -434,7 +435,9 @@ def run_image(
     With `din_out` (delugemu only), every panel of a snapshot's window carries `midi`: the DIN MIDI bytes the image
     sent since the previous window ended, as hex.
     `session(out)`, when given, opens the context the script runs in instead of delugemu (tools/rig_session.py's
-    rig device); `elf`, `sd`, `flash` and `audio_wav` then go unused."""
+    rig device); `elf`, `sd`, `flash` and `audio_wav` then go unused.
+    With `save_card`, the image runs on a copy of `sd` made there and its writes stay in it, so what a script saved can
+    be read back."""
     out.mkdir(parents=True, exist_ok=True)
     # -snapshot: both images run on one card image; their writes go to a temporary overlay, not the image.
     extra = [
@@ -445,6 +448,11 @@ def run_image(
         "-global",
         f"rza1l-gpio.edge-spacing-ns={ENCODER_PHASE_NS}",
     ]
+    if save_card is not None:
+        save_card.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(sd, save_card)
+        sd = save_card
+        extra.remove("-snapshot")
     if flash is not None:
         run_flash = out / "flash.bin"
         shutil.copyfile(flash, run_flash)
@@ -940,6 +948,12 @@ def main() -> int:
         "after the run by default)",
     )
     ap.add_argument(
+        "--save-card",
+        type=Path,
+        help="run each image on its own copy of the card, kept in this directory as <card>/<script>/<side>.img, so "
+        "what a script saved can be read back (the card itself is never written)",
+    )
+    ap.add_argument(
         "--calibrate",
         action="store_true",
         help="run each image a second time beside the two (four emulators a script), so a difference either "
@@ -953,7 +967,7 @@ def main() -> int:
     )
     args = ap.parse_args()
     # delugemu's run.sh runs from its own directory, so every path it is given is absolute.
-    for name in ("ref", "test", "card", "sd", "flash", "out"):
+    for name in ("ref", "test", "card", "sd", "flash", "out", "save_card"):
         if getattr(args, name) is not None:
             setattr(args, name, getattr(args, name).resolve())
 
@@ -1024,6 +1038,11 @@ def run_legs(args, plan, images: dict[str, tuple[Path, bool]]) -> int:
                     out / label / script.stem / side,
                     buttons,
                     args.audio_wav,
+                    save_card=(
+                        args.save_card / label / script.stem / f"{side}.img"
+                        if args.save_card
+                        else None
+                    ),
                 )
                 for side, elf in sides
             }

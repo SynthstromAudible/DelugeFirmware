@@ -46,6 +46,8 @@
 using namespace deluge::effects;
 using deluge::dsp::StereoSample;
 
+#include "support/spec_main.h"
+
 namespace {
 
 namespace cw = chain_workloads;
@@ -374,6 +376,31 @@ describe chain_runtime("the effect chain runtimes", ${
 		expect(as_vector(FxSection::order())).to_equal(chain_order(Home::TRACK, {"saturation", "filter", "sidechain"}));
 	});
 });
+
+describe chain_tails("a chain's effect tails", ${
+	it("a chorus rings for the longer of its own tail and the compressor's release", _ {
+		DelayArena arena{cw::kArenaMemory};
+		FxSection section{cw::kAllocator, cw::kAllocator, arena};
+		const ChainCore& core = section.core();
+		const int32_t release = static_cast<int32_t>(core.compressor().dsp().release_ms() * 44);
+		expect(core.tail_frames(ModFXType::CHORUS)).to_equal(std::max(mod_fx_tail_frames(ModFXType::CHORUS), release));
+	});
+	it("a grain rings until the granular has shut down, at least the compressor's release", _ {
+		DelayArena arena{cw::kArenaMemory};
+		FxSection section{cw::kAllocator, cw::kAllocator, arena};
+		const ChainCore& core = section.core();
+		const int32_t release = static_cast<int32_t>(core.compressor().dsp().release_ms() * 44);
+		expect(core.tail_frames(ModFXType::GRAIN)).to_equal(std::max(core.granular().samplesToShutdown(), release));
+	});
+	it("has a tail with a mod FX, and none with neither a mod FX nor a compressor threshold", _ {
+		DelayArena arena{cw::kArenaMemory};
+		FxSection section{cw::kAllocator, cw::kAllocator, arena};
+		const ChainCore& core = section.core();
+		expect(core.compressor().dsp().threshold()).to_equal(deluge::dsp::Q<31>{});
+		expect(core.has_tail(ModFXType::NONE)).to_equal(false);
+		expect(core.has_tail(ModFXType::CHORUS)).to_equal(true);
+	});
+});
 // clang-format on
 
-CPPSPEC_SPEC(chain_runtime)
+DELUGE_SPEC(chain_runtime_spec, chain_runtime, chain_tails)

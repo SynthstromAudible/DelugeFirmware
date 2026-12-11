@@ -33,6 +33,7 @@
 
 namespace {
 using deluge::dsp::fixed::Interpolator;
+using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 using Window = Interpolator::Window;
 constexpr int32_t kTaps = kInterpolationMaxNumSamples;
 

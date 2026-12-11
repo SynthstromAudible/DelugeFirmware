@@ -127,13 +127,7 @@ TrackChannel::~TrackChannel() {
 
 int32_t TrackChannel::samplesUntilTailsEnd(const players::ParamReads& reads) {
 	const ModFXType modFXType = activeModFXType(binding_, reads);
-	if (modFXType == ModFXType::NONE && core().compressor().dsp().threshold() <= dsp::Q<31>{}) {
-		return 0;
-	}
-	// A dimension rings on as briefly as a chorus, where it took the feedback types' tail before main #5385
-	const int32_t modFXSamples = modFXType == ModFXType::GRAIN ? core().granular().samplesToShutdown()
-	                                                           : deluge::effects::mod_fx_tail_frames(modFXType);
-	return std::max(modFXSamples, static_cast<int32_t>(core().compressor().dsp().release_ms() * 44));
+	return core().has_tail(modFXType) ? core().tail_frames(modFXType) : 0;
 }
 
 void TrackChannel::reassessSkipping(const players::ParamReads& reads, bool held) {
@@ -188,7 +182,7 @@ void TrackChannel::startSkipping() {
 	time_started_skipping_ = AudioEngine::audioSampleTimer;
 	skipping_ = true;
 	compressor_reset_while_skipping_ = false;
-	core().granular().startSkippingRendering();
+	core().start_skipping();
 }
 
 void TrackChannel::stopSkipping(const players::ParamReads& reads) {
@@ -197,15 +191,11 @@ void TrackChannel::stopSkipping(const players::ParamReads& reads) {
 	if (timeOff != 0u) {
 		const int32_t modFXRate =
 		    effects::final_value(effects::ModFx::kParams[0], reads.unpatched(params::UNPATCHED_MOD_FX_RATE));
-		core().mod_fx().tick(static_cast<int32_t>(timeOff), modFXRate);
-
-		if (AudioEngine::sizeLastSideChainHit != 0) {
-			core().sidechain().registerHitRetrospectively(
-			    AudioEngine::sizeLastSideChainHit, AudioEngine::audioSampleTimer - AudioEngine::timeLastSideChainHit,
-			    binding_.renderEffects().sidechain, playbackHandler.getTimePerInternalTickInverse());
-		}
-		// The post-reverb volume's last value is from before skipping: don't ramp from it
-		core().send_and_volume().forget();
+		// The tick inverse is read only for a hit
+		const int32_t lastHit = AudioEngine::sizeLastSideChainHit;
+		core().catch_up(static_cast<int32_t>(timeOff), modFXRate, binding_.renderEffects().sidechain,
+		                lastHit != 0 ? playbackHandler.getTimePerInternalTickInverse() : 0, lastHit,
+		                AudioEngine::audioSampleTimer - AudioEngine::timeLastSideChainHit);
 	}
 	start_skipping_at_ = 0;
 	skipping_ = false;

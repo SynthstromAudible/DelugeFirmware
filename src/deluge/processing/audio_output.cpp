@@ -24,7 +24,6 @@
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/mix/track_monitor.h"
-#include "gui/views/view.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/audio_clip.h"
 #include "model/fx/chain_codec.h"
@@ -46,7 +45,8 @@
 #include "storage/audio/audio_file.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
-#include "synth/matrix/descriptors.h" // kParamNeutral, kParamRange
+#include "synth/matrix/descriptors.h"        // kParamNeutral, kParamRange
+#include "synth/modulation/envelope_state.h" // kInstantAttack
 #include "util/functions.h"
 #include "util/lookuptables/lookuptables.h"
 #include <algorithm>
@@ -275,7 +275,7 @@ renderEnvelope:
 
 			else {
 
-				if (amplitudeLastTime == deluge::dsp::Q<31>{} && attack > 245632) {
+				if (amplitudeLastTime == deluge::dsp::Q<31>{} && attack > deluge::synth::kInstantAttack) {
 					amplitudeLastTime = amplitudeLocal;
 				}
 

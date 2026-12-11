@@ -16,9 +16,10 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp" // OscType
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "synth/engines/dual_source_engine.h"
+#include "synth/types/limits.h"
+#include "synth/types/osc_type.h"
 #include <array>
 #include <cstdint>
 #include <span>

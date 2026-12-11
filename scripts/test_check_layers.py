@@ -775,8 +775,7 @@ class RealTable(unittest.TestCase):
     def test_the_dsp_library_includes_only_its_allow_list(self):
         accepted = (
             '#include "dsp/core/stereo_sample.h"\n#include "base/divide.h"\n'
-            '#include "plugin/types/sync.h"\n#include "util/misc.h"\n'
-            '#include "definitions_cxx.hpp"\n#include "board_config.h"\n'
+            '#include "plugin/types/sync.h"\n#include "board_config.h"\n'
             "#include <argon.hpp>\n#include <arm_neon.h>\n#include <cstdint>\n"
         )
         self.assertEqual(self.library_found("dsp", accepted), [])
@@ -785,6 +784,8 @@ class RealTable(unittest.TestCase):
             '#include "synth/sources/va/va_shapes.h"\n',
             '#include "model/voice/voice_sample.h"\n',
             '#include "util/functions.h"\n',
+            '#include "util/misc.h"\n',
+            '#include "definitions_cxx.hpp"\n',
             '#include "bench/probe.h"\n',
             '#include "plugin/plugin.h"\n',
             '#include "instruments/classic/instrument.h"\n',

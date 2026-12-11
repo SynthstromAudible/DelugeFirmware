@@ -17,8 +17,9 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // kNumSources
 #include "dsp/core/fixed_point.h"
+#include "synth/modulation/envelope_state.h" // kInstantAttack
+#include "synth/types/limits.h"
 #include <array>
 #include <cstdint>
 
@@ -32,6 +33,18 @@ struct SourceLevels {
 	std::array<uint32_t, kNumSources>
 	    wave_indexes_last_time{};       ///< Each source's wavetable index at the last block's end
 	dsp::Q<28> filter_gain_last_time{}; ///< The filter gain the source amplitudes were last folded with
+
+	/// @brief Takes this block's filter gain as the last one.
+	/// @param first_render Whether this is the voice's first block.
+	/// @param env0_attack The amplitude envelope's attack rate.
+	/// @param filter_gain This block's filter gain.
+	/// @return Whether the block's levels jump to their targets rather than ramping: on the first block for an instant
+	/// attack, later whenever the filter gain changed.
+	[[nodiscard]] bool take_filter_gain(bool first_render, int32_t env0_attack, dsp::Q<28> filter_gain) {
+		const bool jumps = first_render ? env0_attack > kInstantAttack : filter_gain_last_time != filter_gain;
+		filter_gain_last_time = filter_gain;
+		return jumps;
+	}
 };
 
 } // namespace deluge::synth

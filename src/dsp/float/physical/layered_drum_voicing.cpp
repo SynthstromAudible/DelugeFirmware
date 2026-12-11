@@ -17,6 +17,7 @@
 
 #include "dsp/float/physical/layered_drum_voicing.h"
 
+#include "dsp/float/math/clamp.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/sine.h"
 
@@ -39,11 +40,6 @@ constexpr double kFarGainScale = 0.957726314496;
 /// The speed of sound in the bore, m/s.
 constexpr double kSpeedOfSound = 343.0;
 
-/// @p x held to [@p lo, @p hi]; NaN takes @p lo.
-[[nodiscard]] double clamp(double x, double lo, double hi) {
-	return std::min(x >= lo ? x : lo, hi);
-}
-
 /// e^{-x} for x >= 0, library-free.
 [[nodiscard]] double exp_neg(double x) {
 	return ::deluge::dsp::fp::detail::exp_negative(x);
@@ -59,13 +55,14 @@ struct Common {
 };
 
 [[nodiscard]] Common common(f32 decay, f32 body, f32 tune, f32 fs) {
-	const double d = clamp(static_cast<double>(decay), 0.0, 1.0);
-	const double t_prime = clamp(((clamp(static_cast<double>(tune), 0.0, 1.0) * 255.0) - 24.0) / 231.0, 0.0, 1.0);
-	const double scale = clamp(static_cast<double>(fs), 1000.0, 1e6) / kLayeredDrumRate;
+	const double d = clamp_nan_low(static_cast<double>(decay), 0.0, 1.0);
+	const double t_prime =
+	    clamp_nan_low(((clamp_nan_low(static_cast<double>(tune), 0.0, 1.0) * 255.0) - 24.0) / 231.0, 0.0, 1.0);
+	const double scale = clamp_nan_low(static_cast<double>(fs), 1000.0, 1e6) / kLayeredDrumRate;
 	return {.loss = static_cast<double>(layered_drum_curve(static_cast<f32>(1.0 - (d * d)))),
 	        .period = (24.0 + (2376.0 * (1.0 - t_prime))) * scale,
 	        .t = 1.0 - t_prime,
-	        .body = clamp(static_cast<double>(body), 0.0, 1.0),
+	        .body = clamp_nan_low(static_cast<double>(body), 0.0, 1.0),
 	        .scale = scale};
 }
 
@@ -77,7 +74,7 @@ struct Common {
 } // namespace
 
 f32 layered_drum_curve(f32 x) {
-	const double v = clamp(static_cast<double>(x), 0.0, 1.0);
+	const double v = clamp_nan_low(static_cast<double>(x), 0.0, 1.0);
 	// (e^{8x} − 1)/(e^8 − 1) = (e^{−8(1−x)} − e^{−8})/(1 − e^{−8}): exactly 0 at 0 and 1 at 1.
 	const double floor = exp_neg(8.0);
 	return static_cast<f32>((exp_neg(8.0 * (1.0 - v)) - floor) / (1.0 - floor));
@@ -85,7 +82,7 @@ f32 layered_drum_curve(f32 x) {
 
 LayeredDrumResonatorVoicing layered_drum_string_voicing(f32 decay, f32 body, f32 tune, f32 fs) {
 	const Common k = common(decay, body, tune, fs);
-	const double comb = (0.2 + (0.8 * clamp(k.body - (k.t / 2.0), 0.0, 1.0))) * 192.0 * k.scale;
+	const double comb = (0.2 + (0.8 * clamp_nan_low(k.body - (k.t / 2.0), 0.0, 1.0))) * 192.0 * k.scale;
 	LayeredDrumResonatorVoicing v;
 	v.comb = {.delay = static_cast<f32>(comb),
 	          .feedback = static_cast<f32>(0.4 + (0.45 * k.body)),
@@ -144,7 +141,7 @@ constexpr double kSpan = 2147483648.0;
 
 /// @p ticks at 24 kHz in samples at @p fs.
 [[nodiscard]] double samples(double ticks, f32 fs) {
-	return ticks * clamp(static_cast<double>(fs), 1000.0, 1e6) / kVoiceRate;
+	return ticks * clamp_nan_low(static_cast<double>(fs), 1000.0, 1e6) / kVoiceRate;
 }
 
 /// atan(@p x) for x >= 0, library-free: halved twice by atan(x) = 2·atan(x/(1 + √(1 + x²))), then its series.
@@ -202,7 +199,7 @@ constexpr double kSpan = 2147483648.0;
 		}
 		return sum * static_cast<double>(1 << k);
 	}(pole_24k);
-	const double scale = kVoiceRate / clamp(static_cast<double>(fs), 1000.0, 1e6);
+	const double scale = kVoiceRate / clamp_nan_low(static_cast<double>(fs), 1000.0, 1e6);
 	const double p = exp_neg(-ln_pole * scale);
 	return static_cast<f32>(arctan((1.0 - p) / (1.0 + p)) / std::numbers::pi);
 }
@@ -225,13 +222,13 @@ constexpr double kSpan = 2147483648.0;
 } // namespace
 
 f32 layered_drum_pitch_hz(f32 pitch) {
-	const double p = clamp(static_cast<double>(pitch), 0.0, 1.0);
+	const double p = clamp_nan_low(static_cast<double>(pitch), 0.0, 1.0);
 	return static_cast<f32>(20.0 + (4480.0 * p * p));
 }
 
 f32 layered_drum_depth(f32 mod_amount_signed, f32 fs) {
-	const double a = clamp(static_cast<double>(mod_amount_signed), -1.27, 1.27);
-	return static_cast<f32>(a * a * a * 12000.0 / clamp(static_cast<double>(fs), 1000.0, 1e6));
+	const double a = clamp_nan_low(static_cast<double>(mod_amount_signed), -1.27, 1.27);
+	return static_cast<f32>(a * a * a * 12000.0 / clamp_nan_low(static_cast<double>(fs), 1000.0, 1e6));
 }
 
 Envelope::Settings layered_drum_sweep(f32 mod_rate, f32 fs) {
@@ -255,13 +252,13 @@ f32 layered_drum_mod_sine_hz(f32 mod_rate) {
 
 f32 layered_drum_random_rate(f32 mod_rate, f32 fs) {
 	return static_cast<f32>(static_cast<double>(layered_drum_mod_sine_hz(mod_rate))
-	                        / clamp(static_cast<double>(fs), 1000.0, 1e6));
+	                        / clamp_nan_low(static_cast<double>(fs), 1000.0, 1e6));
 }
 
 Envelope::Settings layered_drum_amp_eg(LayeredDrumEg eg, f32 attack, f32 release, f32 velocity, f32 fs) {
-	const double a = 1.0 - clamp(static_cast<double>(attack), 0.0, 1.0);
-	const double r = 1.0 - clamp(static_cast<double>(release), 0.0, 1.0);
-	const double v = clamp(static_cast<double>(velocity), 0.0, 1.0) * 31.0;
+	const double a = 1.0 - clamp_nan_low(static_cast<double>(attack), 0.0, 1.0);
+	const double r = 1.0 - clamp_nan_low(static_cast<double>(release), 0.0, 1.0);
+	const double v = clamp_nan_low(static_cast<double>(velocity), 0.0, 1.0) * 31.0;
 	const double attack_samples = samples(kSpan / ((curve(a * a) * 268345984.0) + 89478.0), fs);
 	const double release_samples = samples(kSpan / (((curve(r * r) * 67086496.0) + 22369.0) * (1.0 - (v / 64.0))), fs);
 	const double floor = exp_neg(8.0);
@@ -303,12 +300,12 @@ f32 layered_drum_amp_smoothing(f32 fs) {
 }
 
 f32 layered_drum_level(f32 level, f32 velocity) {
-	const double l = clamp(static_cast<double>(level), 0.0, 1.0) * 255.0 / 520.4;
-	return static_cast<f32>(l * (1.0 + (0.05 * 31.0 * clamp(static_cast<double>(velocity), 0.0, 1.0))));
+	const double l = clamp_nan_low(static_cast<double>(level), 0.0, 1.0) * 255.0 / 520.4;
+	return static_cast<f32>(l * (1.0 + (0.05 * 31.0 * clamp_nan_low(static_cast<double>(velocity), 0.0, 1.0))));
 }
 
 ChamberlinSvf::Settings layered_drum_noise_filter(int source, f32 fs) {
-	const double rate = clamp(static_cast<double>(fs), 1000.0, 1e6);
+	const double rate = clamp_nan_low(static_cast<double>(fs), 1000.0, 1e6);
 	// f = 2·sin(π·fc/fs) at the map's corners: sin(π·u) = sine_unit(u/2).
 	const auto coefficient = [&](double hz) {
 		return 2.0 * static_cast<double>(sine_unit(static_cast<f32>(std::min(hz / rate, 0.49) / 2.0)));
@@ -339,12 +336,12 @@ ChamberlinSvf::Settings layered_drum_noise_filter(int source, f32 fs) {
 }
 
 f32 layered_drum_fold(f32 fold) {
-	return static_cast<f32>(clamp(static_cast<double>(fold), 0.0, 1.0) * 0.5);
+	return static_cast<f32>(clamp_nan_low(static_cast<double>(fold), 0.0, 1.0) * 0.5);
 }
 
 f32 layered_drum_bit_levels(f32 bit) {
 	constexpr double kMost = 16777215.0;
-	const double x = clamp(static_cast<double>(bit), 0.0, 1.0);
+	const double x = clamp_nan_low(static_cast<double>(bit), 0.0, 1.0);
 	if (x <= 0.0) {
 		return static_cast<f32>(kMost);
 	}
@@ -360,7 +357,7 @@ f32 layered_drum_bit_levels(f32 bit) {
 }
 
 f32 layered_drum_drive(f32 drive) {
-	return static_cast<f32>(clamp(static_cast<double>(drive), 0.0, 1.0));
+	return static_cast<f32>(clamp_nan_low(static_cast<double>(drive), 0.0, 1.0));
 }
 
 } // namespace deluge::dsp::fp::voicing

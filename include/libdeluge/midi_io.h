@@ -124,15 +124,6 @@ uint32_t deluge_midi_read_ump(DelugeMidiPort port, DelugeMidiUmp* dst, uint32_t 
 /// USB task may make this a no-op.) [task]
 void deluge_midi_service(void) DELUGE_NOEXCEPT;
 
-/// USB-MIDI role queries. On this board USB host is the MIDI-device transport, so
-/// the app reads its role through the MIDI boundary rather than the USB-stack mode
-/// globals.
-///
-/// True when the USB controller acts as a host (devices plug into the Deluge);
-/// false when it is a peripheral (the Deluge plugs into a computer). The app uses
-/// this to decide how many USB-MIDI devices it may enumerate per controller. [task]
-bool deluge_midi_usb_is_host(void) DELUGE_NOEXCEPT;
-
 /// True when, as a USB peripheral, a host is attached (has enumerated us).
 /// Meaningless in host mode. [task]
 bool deluge_midi_usb_peripheral_connected(void) DELUGE_NOEXCEPT;
@@ -162,10 +153,6 @@ DelugeUsbHostEvent deluge_midi_poll_usb_host_event(void) DELUGE_NOEXCEPT;
 /// deluge_host_usb_midi_in() and keeps what the app sends for deluge_host_usb_midi_out_take(). Either way the queued
 /// input and kept output are emptied. Defined only by the Rust BSP's `host_app` build. [task]
 void deluge_host_usb_midi_attach(bool attached) DELUGE_NOEXCEPT;
-
-/// Host harness only: put the controller in USB host mode (true) or back to peripheral mode (false, the default). In
-/// host mode no computer reads as connected. [task]
-void deluge_host_usb_midi_host_mode(bool host) DELUGE_NOEXCEPT;
 
 /// Host harness only: plug a device into hosted slot `slot` with the details at `endpoint` (its generation is ignored:
 /// the slot's next one is assigned), replacing any device there. Its port then reads the packets queued with

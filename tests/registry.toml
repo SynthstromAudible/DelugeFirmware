@@ -151,6 +151,25 @@ alone = true
 job = "storage"
 runtime_s = 10
 
+# A song #5425's firmware saved (param layers) is converted by the firmware's own reader (the convert_layered
+# scenario, which the upgrader runs): each converted fixture must load to what the song itself loads to.
+[[harness]]
+name = "upgrade-layered"
+path = "."
+level = "integration"
+runner = "script"
+kind = "differential"
+status = "gate"
+gates = "a song saved with param layers (#5425), converted by the upgrader through the firmware's reader, must load to exactly what the song itself loads to"
+areas = ["upgrader", "host-app", "storage", "model"]
+build = []
+run = ["python3", "tests/integration/corpus/upgrade_layered.py"]
+builds = ["golden-vt-render"]
+requires = ["cargo"]
+tier = "pr"
+job = "storage"
+runtime_s = 30
+
 [[harness]]
 name = "kit-rows-differential"
 path = "."
@@ -899,7 +918,7 @@ kind = "regression"
 gates = "MIDI output on DIN and USB stays what the app has always sent, and no SysEx is lost to a full queue"
 areas = ["platform", "host-app", "storage", "model", "ui", "synth"]
 scenario = "midi_output"
-markers = ["MO-REC", "MO-DIN-PAUSED", "MO-USB-PAUSED", "MO-DIN-LARGE", "MO-F1F3", "MO-DIN-INTERLEAVE", "MO-BUSY", "MO-DETACH", "MO-POOLED-SYSEX", "MO-POOLED-DETACH", "MO-NO-SEND", "MO-HOSTED-ROUTES", "MO-HOSTED-HOOK", "MO-HOSTED-SEND", "MO-RESET-CONNECTED", "MO-PORTS-APART", "MO-ENDPOINT-WRITE", "MO-ENDPOINT-WRITTEN", "MO-ENDPOINT-CONNECT", "MO-ENDPOINT-REPLACE", "MO-ENDPOINT-SINK", "MO-ENDPOINT-CABLES", "MO-ENDPOINT-ONE-CABLE", "MO-ENDPOINT-SOURCE"]
+markers = ["MO-REC", "MO-DIN-PAUSED", "MO-USB-PAUSED", "MO-DIN-LARGE", "MO-F1F3", "MO-DIN-INTERLEAVE", "MO-BUSY", "MO-DETACH", "MO-POOLED-SYSEX", "MO-POOLED-DETACH", "MO-NO-SEND", "MO-HOSTED-ROUTES", "MO-HOSTED-HOOK", "MO-HOSTED-SEND", "MO-RESET-CONNECTED", "MO-PORTS-APART", "MO-ENDPOINT-WRITE", "MO-ENDPOINT-WRITTEN", "MO-ENDPOINT-CONNECT", "MO-ENDPOINT-REPLACE", "MO-ENDPOINT-SINK", "MO-ENDPOINT-CABLES", "MO-ENDPOINT-ONE-CABLE", "MO-ENDPOINT-SOURCE", "MO-ROLE-COMPUTER-DEVICES", "MO-ROLE-RETURN", "MO-ROLE-AUTO", "MO-ROLE-LAST-WINS", "MO-ROLE-SAME", "MO-ROLE-AUTO-AGAIN"]
 result = "MO-RESULT failures=0"
 tier = "pr"
 job = "app"
@@ -2581,6 +2600,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_dsp_bench"]
 
 [[harness]]
+name = "sample-lanes-breakover"
+template = "unittest"
+path = "tools"
+gates = "the sample-lanes breakover table, layout choice and batch commands from bench runs"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_sample_lanes_breakover"]
+
+[[harness]]
 name = "compare-codegen-selftest"
 template = "unittest"
 path = "tools"
@@ -2596,6 +2623,14 @@ path = "tools"
 gates = "the post-link placement gate's parse, call walk, boot prefix cuts, vtable entries, frame sizes, known findings and hot report"
 areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_placement"]
+
+[[harness]]
+name = "upstream-image-selftest"
+template = "unittest"
+path = "tools"
+gates = "an upstream commit is built by its own dbt in a detached worktree of its own, and its release ELF copied out"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_build_upstream_image"]
 
 [[harness]]
 name = "relocate-selftest"
@@ -2889,7 +2924,7 @@ paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
          "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**",
          "tests/unit/project/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",
-         "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**",
+         "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**", "tests/fixtures/upstream_5425/**",
          "tests/component/differential/midi_wire_differential/**"]
 [area.synth]
 paths = ["src/synth/**", "src/arp/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",

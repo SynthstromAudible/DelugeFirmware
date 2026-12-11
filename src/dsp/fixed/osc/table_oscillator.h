@@ -17,11 +17,11 @@
 #pragma once
 
 #include "dsp/core/concepts.h"
+#include "dsp/core/constexpr_for.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/generator.h"
 #include "dsp/core/phasor.h"
 #include "dsp/fixed/bandlimited/table.h"
-#include "util/misc.h" // util::constexpr_for
 #include <argon.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -71,7 +71,7 @@ public:
 		Argon<uint32_t> value_pair = 0U;
 		ArgonHalf<uint16_t> fraction = 0U;
 
-		util::constexpr_for<0, 4, 1>([&]<int i> [[gnu::always_inline]] {
+		dsp::constexpr_for<0, 4, 1>([&]<int i> [[gnu::always_inline]] {
 			uint32_t phase = phasor_.advance().raw();
 			fraction[i] = phase >> (32 - 16 - magnitude_);
 			uint32_t index = phase >> (32 - magnitude_);

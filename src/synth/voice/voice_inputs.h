@@ -16,19 +16,24 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp" // kNumSources, OscType, kNumExpressionDimensions, kFirstLocalSource
 #include "dsp/fixed/filter/filter_set.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch/fine_tune.h"
+#include "dsp/fixed/sample_format.h"
 #include "dsp/fixed/wavetable/wave_table_data.h"
+#include "plugin/types/voice_priority.h"
 #include "synth/matrix/matrix_block.h"
+#include "synth/modulation/patch_source.h"
+#include "synth/types/limits.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/synth_mode.h"
 #include "synth/voice/voice_clock.h"
-#include "util/misc.h" // util::to_underlying
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <span>
+#include <utility>
 
 namespace deluge::synth {
 
@@ -75,7 +80,7 @@ struct SourceSetup {
 	int32_t transpose{};             ///< Semitones: the playing sample's own, else the source's
 	dsp::fixed::FineTune fine_tuner; ///< Cents: the playing sample's own, else the source's
 	/// The phase increment that plays the source at its root pitch: the playing sample's, else unity.
-	int32_t neutral_phase_increment{kMaxSampleValue};
+	int32_t neutral_phase_increment{dsp::fixed::kMaxSampleValue};
 };
 
 /// @brief What the DX7 engine's note-on reads: the patch, the DX7's pitch, and whether it can sound.
@@ -94,7 +99,7 @@ struct NoteSetup {
 	bool porta{};                        ///< Glide from @ref last_note_code
 	std::array<int32_t, kNumExpressionDimensions> monophonic_expression{}; ///< The sound's own MPE values
 	/// The sound's global source values, which the initial patching starts the voice's copies from.
-	std::array<int32_t, util::to_underlying(kFirstLocalSource)> global_source_values{};
+	std::array<int32_t, std::to_underlying(kFirstLocalSource)> global_source_values{};
 	std::array<bool, kNumEnvelopes> attack_is_zero{};     ///< Per envelope: its attack is at its minimum
 	std::array<bool, kNumModulators> modulator_audible{}; ///< Per FM modulator: its volume is not silent
 	matrix::MatrixBlock initial_patching{}; ///< The block the initial patching reads: every param's preset
@@ -119,8 +124,9 @@ struct ReleaseInfo {
 	std::array<OscType, kNumSources> osc_types{}; ///< Each source's type as set
 	SynthMode synth_mode{SynthMode::Subtractive};
 	uint8_t num_unison{1};
-	VoicePriority voice_priority{VoicePriority::Medium}; ///< With @ref num_active_voices, ranks the voice to cull
-	size_t num_active_voices{};                          ///< The sound's voice count
+	plugin::VoicePriority voice_priority{
+	    plugin::VoicePriority::Medium}; ///< With @ref num_active_voices, ranks the voice to cull
+	size_t num_active_voices{};         ///< The sound's voice count
 };
 
 } // namespace deluge::synth

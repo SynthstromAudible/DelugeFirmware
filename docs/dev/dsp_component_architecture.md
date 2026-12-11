@@ -3,9 +3,12 @@
 The shape every DSP library component takes, and the conventions every component
 follows. `src/dsp/` is the L0 DSP library: freestanding,
 header-first C++23 that may include only `base/`, `plugin/types/`, Argon, the
-standard library and its own headers, plus the legacy `util/misc.h`,
-`definitions_cxx.hpp` and `board_config.h` until they leave the legacy tree
-(`scripts/layers.toml`'s `dsp` library). Related:
+standard library and its own headers, plus the root `board_config.h`
+(`scripts/layers.toml`'s `dsp` library). The constants it once took from
+`definitions_cxx.hpp` are its own: the sample format in `fixed/sample_format.h`,
+the interpolator's widest kernel in `fixed/interpolation/limits.h` and the pitch
+shifter's sizes in `fixed/pitch_shift/limits.h`; `definitions_cxx.hpp` re-exports
+them by their app names. Related:
 [synth_phase1_l0_plan.md](synth_phase1_l0_plan.md),
 [synth_oscillator_plan.md](synth_oscillator_plan.md).
 
@@ -71,14 +74,13 @@ and two more:
   arithmetic is per sample exposes `render()`. The one exception is
   `Phasor::advance()`, the per-sample phase step inside the oscillators, which
   keeps its name.
-- **`converter`**: `render(input_type) -> output_type`, between numeric domains.
 
 Every component exposes `value_type`. A stateful component is checked against its
 concept by a `static_assert` next to its definition, together with
 `!std::is_polymorphic_v<C>`.
 
 The `sample_*` concepts take `value_type` (`q31`), so a SIMD component, whose
-`render` takes and returns `Argon<q31>`, satisfies only the `block_*` concept and
+`render` takes and returns a `QVec<F>` (four `Q<F>` lanes), satisfies only the `block_*` concept and
 is asserted against that. Vector-aware `sample_*` concepts are a follow-up.
 
 ### Mixins (`core/generator.h`, `core/processor.h`, `core/mixer.h`)
@@ -86,7 +88,7 @@ is asserted against that. Vector-aware `sample_*` concepts are a follow-up.
 **New components are kernels.** Every new component, and every component a
 rewrite moves, is written as a kernel and wrapped by `Mono`, `Stereo` or
 `Control` (see [Kernels](#kernels-corekernelh-coremodeh)). The mixins described
-here remain for the existing oscillators and `Amplitude` until they move onto
+here remain for the existing oscillators, `Amplitude` and `Wavefolder` until they move onto
 kernels (see [Remaining work](#remaining-work)); no new component uses them. The
 in-place and inlining rules below bind the wrappers in the same way, and so does
 the tail rule, with one difference: a wrapper running a kernel that declares
@@ -114,7 +116,7 @@ translation units, so the DSP library's own `-finline-functions` does not reach
 them. The mixins' per-step lambdas are therefore `[[gnu::always_inline]]` and
 their scalar path is a plain loop with no library calls in it, and every
 function a component calls per sample or per vector (its `render`, the
-`Phasor` accessors, `util::constexpr_for` and its lane lambdas, the noise
+`Phasor` accessors, `dsp::constexpr_for` and its lane lambdas, the noise
 step) is `[[gnu::always_inline]]` as well. Code that runs once per block needs
 no attribute.
 
@@ -163,13 +165,15 @@ samples), never per sample.
 
 No component inherits a virtual interface. The synth's oscillator shapes
 (`src/synth/sources/va/va_shapes.cpp`) instantiate components statically;
-the oscillator registry is the first user of `AsBlock`.
+no oscillator registry exists yet; when it does, it will be the first user of
+`AsBlock`.
 
 ## Kernels (`core/kernel.h`, `core/mode.h`)
 
 A **kernel** is a stateless type holding a component's arithmetic. It owns no
 data and runs in no loop of its own: the wrappers ([Mono, Stereo and
-Control](#wrappers)) are the only loops, and they own the `Coefficients` and
+Control](#wrappers), and the `Poly` and `Bank` adaptors over them) are the only
+loops, and they own the `Coefficients` and
 `State`. Every new component, and every stateful piece of one, is written as a
 kernel and wrapped: per-sample or per-vector arithmetic as a `step`,
 block-staged arithmetic as a `process`, a block-rate signal as an `advance`.
@@ -186,7 +190,7 @@ ones that never do.
 
 - **`value_type`**: a block's sample (`q31` or `StereoSample`).
 - **`step_type`**: what `step` takes and returns. It is `value_type` for a
-  scalar kernel, `Argon<q31>` for a vector kernel over q31 blocks, and
+  scalar kernel, `QVec<F>` (four `Q<F>` lanes) for a vector kernel over `Q<F>` blocks, and
   `StereoVector` for a vector kernel over stereo frames. These are the pairs the
   wrappers have loops for; any other pair fails the concept. A control kernel
   sets `step_type` to `value_type`: its block is its step.
@@ -706,8 +710,8 @@ The song reverb is two processor kernels of stereo frames, `fixed::Freeverb` (`f
   are empty; one that interrupts an interaction-tier rebuild only records its model, which that rebuild applies before
   it commits (`AudioEngine::setReverbModel`). The knobs arrive by `publish`, inside an excluded section, and the
   render configures from them at its next block (and again after every `prepare`, so no publish is lost to a
-  rebuild). The sidechain duck, the pan and the 12 s/RMS gate stay in `AudioEngine`, which folds them
-  into the two return levels.
+  rebuild). `Reverb` owns its return's sidechain and computes the ducked return level (`set_return_duck`,
+  `return_level`); the pan and the 12 s/RMS gate stay in `AudioEngine`, which folds them into the two return levels.
 - **Evidence.** `tests/unit/dsp/reference_reverb.h` is the three old models verbatim, pinned over every workload of
   `reverb_workloads.h` (`kRecordedReference`: output, whole state and send), host and ARM alike; the kernels
   (`freeverb_kernel_spec`, `plate_lfo_spec`, `plate_kernel_spec`) and the component (`effects/reverb_spec`)
@@ -719,7 +723,8 @@ The song reverb is two processor kernels of stereo frames, `fixed::Freeverb` (`f
 
 Each is a kernel run through `Mono<K>` by the `effects` class (or engine class) that held its arithmetic, now
 an adapter over it. All are bit-exact to the code they replace; `tests/unit/dsp/reference_effects.h` keeps that code line
-for line. The specs drive the adapters themselves (`effects::Bitcrush`, `Equalizer`, `SendAndVolume`, `Metronome`)
+for line. The specs drive the adapters themselves (`effects::Bitcrush`, `Equalizer`, `SendAndVolume`, and the engine's
+`Metronome` in `processing/metronome/`)
 against it over every block size, on x86 and qemu-ARM; the monitoring kernels are held to it directly, and the
 engine's monitoring decision to a copy of the function it replaced.
 
@@ -784,7 +789,7 @@ the codec and the UI.
   × output (set or add). `prepare` ramps the gain over the block and moves the held phase on; `audible` is the
   engine's gate, `skip` the gated op's bookkeeping, `resume` loads the voice's state. The modern op with no feedback is
   `ModernVectorOperator` (`modern_vector_operator.h`), a kernel of its own because a kernel has one `step_type`
-  (`Argon<q31>`, four samples a step); both share `OperatorState` (phase and gain), so an op switches between them
+  (`QVec<24>`, four samples a step); both share `OperatorState` (phase and gain), so an op switches between them
   block by block with nothing to copy.
 - **The MkI stacks.** With feedback, MkI renders op 6's whole stack in algorithms 4 (three ops) and 6 (two) sample by
   sample, the feedback taken from the stack's bottom: `MkIFeedbackStack<N>`, a generator kernel. An op after op 6
@@ -1076,8 +1081,8 @@ loop a kernel runs in. A control kernel is rejected at the class: it has no
 per-sample loop, so a `Mono` of one would be inert.
 
 - **Loop selection** is by `step_type`: an index loop over raw pointers for
-  `step_type == value_type`; `argon::vectorize::for_each<q31>` for `Argon<q31>`;
-  `argon::vectorize::for_each_interleaved<q31, 2>` for `StereoVector`
+  `step_type == value_type`; `argon::vectorize::for_each<std::int32_t>` for `QVec<F>`;
+  `argon::vectorize::for_each_interleaved<std::int32_t, 2>` for `StereoVector`
   (de-interleave on load, re-interleave on store).
 - **Once per block**, `render_block` calls `prepare` (when declared), then
   dispatches on `coefficients().mode` through `with_mode` (when moded), then
@@ -1191,7 +1196,7 @@ arity, as `Mono` is. A staged or control kernel is rejected at the class: neithe
   - `template <class V> struct StateT`, every member a V, with `using State = StateT<q31>`;
   - `template <Mode M, class V> static V step(const Coefficients&, const EmptyBlock&, StateT<V>&,
     std::type_identity_t<V> x)` (without M for a kernel without modes), its arithmetic called unqualified
-    (`wrapping_add`, `wrapping_sub`, the fixed-point multiplies) so that it resolves for q31 and for a pack.
+    (`add_wrap`, `sub_wrap`, the fixed-point multiplies) so that it resolves for `Q<F>` and for a `QVec<F>`.
 
   `lane_packable<K>` (`core/kernel.h`) detects the opt-in. A kernel with a `prepare` or a `reset` quirk stays lane by
   lane, since both act on one lane's State. A kernel that declares the opt-in without its state and step written over
@@ -1330,7 +1335,7 @@ overloads it on non-const `Coefficients`.
   compressor or the delay, is a kernel whose `value_type` is `StereoSample`,
   wrapped by `Mono`.
 - **SIMD stereo.** A stereo kernel whose `step_type` is `StereoVector` (one
-  `Argon<q31>` per channel, lane `i` of each the same frame) gets NEON's
+  `QVec<31>` per channel, lane `i` of each the same frame) gets NEON's
   interleaved loads and stores from `Mono`'s loop, so its arithmetic runs on
   whole channel vectors with no shuffles. The existing mixin components get the
   same from the mixins when their `render` takes and returns `StereoVector`.
@@ -1403,9 +1408,8 @@ Two rules on the arithmetic itself, because a float kernel's result depends on h
   target has a fused float multiply-add (`kFusedMulAdd`: AArch64, ARMv7 with VFPv4, an x86 host built with `-mfma`) and
   unfused on the Cortex-A9. The `f32` overload follows the same constant, so `Mono` and every lane fuse together. A
   step, a `prepare` and a `coefficients` function open with `#pragma clang fp contract(off) reassociate(off)
-  reciprocal(off)`, and so does each of `Pack<f32, N>`'s operations, which `core/pack_f32.h` writes on a GNU vector
-  in its own bodies rather than through Argon or `arm_neon.h`, whose bodies would compile under the including
-  translation unit's flags. Clang fixes an operation's float semantics where its body is compiled, so the compiler
+  reciprocal(off)`, and so does each of `Pack<f32, N>`'s operations: `core/pack_f32.h` builds the pack on Argon's
+  vectors, whose float operator bodies open with the same pragma (`ARGON_STRICT_FLOAT`). Clang fixes an operation's float semantics where its body is compiled, so the compiler
   neither fuses, reorders nor takes a reciprocal on its own, whatever flags the including translation unit has (a
   `-funsafe-math-optimizations` build's among them). Their `_unsafe_math` spec twins hold every lane to `Mono`
   under those flags. No-signed-zeros stays set under them (`#pragma float_control(precise, on)` is ignored on 32-bit
@@ -1461,6 +1465,37 @@ l carries copy l's sample, and one step over `Pack<f32, N>` steps all of them.
   reset after the block; a mixer `(a, b, out)`, each of its two inputs transposed as a processor's one is and fed
   zero on a parked lane. The step takes the inputs in that order, so a kernel with an excitation and a noise input
   (the string) runs under `Poly` without a `Context`, which `poly_kernel` still excludes.
+
+### Lanes as samples: `SampleLanes<K, N>` (`core/sample_lanes.h`)
+
+`SampleLanes<K, N>` runs one copy of a kernel with N of its consecutive samples in the lanes: one step over
+`Pack<f32, N>` renders samples i … i + N − 1 of one voice. It is bit for bit `Mono<K>`, so a pool may pick either
+layout per bank without moving a sample.
+
+- **Who may opt in (`sample_kernel`).** A `poly_kernel` with no runs, no memory, no stereo output, a processor or a
+  generator, whose step reads its state only through ramps the step itself moves: sample i's output depends on the
+  input at i and on how far each ramp has moved, never on earlier outputs. The kernel declares
+  `static void advance(const Block&, State&)` (templated on V), which moves every ramp exactly as one step does and
+  touches nothing else. ClipDrive, Folder, TableShaper and BitCrush do. A filter, an envelope, an oscillator's phase
+  (a recurrence) cannot; Part B of the SampleLanes spec folds two of those ahead, as a look-ahead that is not bit
+  exact.
+- **The exact advance rule.** Lane l starts from the block's state advanced l times. Each pack step is one `step`
+  (every lane moves its ramps once) then N − 1 `advance`s, so each lane's ramps reach the next pack's start by adding
+  their increment N times in sequence, never by multiplying it: the float rounding is the scalar loop's, sample by
+  sample. The scalar tail (n mod N) carries on from lane 0's state. `sample_render<N>` (the free function) is the loop
+  for any stepper meeting `sample_stepper`, so a pool stage that composes kernels (the shaper slot: a kernel then its
+  wet ramp) uses it too.
+- **Coefficients.** The packed block is `prepare` on the packed coefficients and a broadcast copy of the state before
+  the block, each lane the scalar prepare's arithmetic; the Block types have no `fields`, so it is built this way rather
+  than lane by lane.
+- **In the pool: the layout choice.** `ShaperStage` renders a Mono bank's part as sample lanes, and a Poly bank's
+  either way: a part per lane (voice lanes), or each lane's samples out to a column (a transpose of each group of N),
+  each part rendered alone as sample lanes, and back (ResonatorStage's pattern, 2 KB of stack at most; a block longer
+  than the columns' 128 samples takes the per-sample form). Every lane is rendered, a parked one too: the stage cannot
+  tell one, and its state stays the voice-laned path's. Which layout a
+  width uses is `kShaperSampleLaned`, by kind and width, from the rig's breakover bench (the `sample_lanes` list,
+  `tools/sample_lanes_breakover.py`), cold runs deciding; `Shared::layout` forces either for benches and specs.
+  `tone_costs` books the chosen layout's cost.
 
 ### Stereo-output kernels (`core/stereo_of.h`)
 
@@ -1987,8 +2022,7 @@ Each oscillator is a **stateful generator** that owns its phase:
 - `Phasor` (`core/phasor.h`): the phase accumulator (`advance()`, `seek()`,
   `set_increment()`), the single home for phase state.
 - `fixed::sine`: the sine kernel.
-- `TableOscillator`: holds `std::span<const int16_t>` (magnitude from
-  `.size()`); `render()` is the synth's exact table gather and interpolation.
+- `TableOscillator`: holds the table as a raw pointer and its magnitude; `render()` is the synth's exact table gather and interpolation.
   Backs the band-limited saw, square, triangle and analog waves; only the table
   differs.
 - `BandLimitedTableOscillator`: a `TableOscillator` that picks its band from the
@@ -2134,8 +2168,8 @@ These are the reference blocks that later rewrites compose rather than re-derive
 - **`dry_wet_blend` / `DryWetBlend`** (`mix/dry_wet.h`): the dry/wet crossfade. The filters' fade runs it; the
   compressor's `BLEND` step writes the same arithmetic with the dry level taken once per configure, pointing at it.
   `FULL_WET` returns the wet sample unchanged, because the blend at `Q<31>::max()` is not an identity.
-- **`wrapping_add` / `wrapping_sub`** (`wrapping.h`): q31 add and subtract with two's-complement wrap, defined for every
-  input.
+- **`wrapping_add` / `wrapping_sub`** (`core/wrapping.h`): raw-word add and subtract with two's-complement wrap,
+  defined for every input. On `Q<F>` values the same wrap is `add_wrap` / `sub_wrap` (`core/fixed_point.h`).
 - **The tables** (`tables/`): `kSineSmall` (one turn of sine, Q15, 257 entries with the wrap) and `kDecaySmall4` /
   `kDecaySmall8` (the decay curves, UQ16), `constexpr` arrays the DSP library owns. The control-rate sine, the real DFT, the
   sine band and the decay lookups read them.
@@ -2146,7 +2180,7 @@ These are the reference blocks that later rewrites compose rather than re-derive
   rounded ratio of the smaller part to the larger, formed in 32 bits. The wavetable band builder and pitch detection use
   it.
 - **`Wavefolder`** (`shaping/wavefolder.h`): the voice's pre-filter fold as a scalar `Processor`: the input scaled by the
-  fold amount (floored at 0.1) through 4(¾x − x³) twice, shifted down 7. Its doublings and ×8 wrap, as the target's
+  fold amount (floored at 0.1) through 3x − 8x³ (4(¾x − 2x³)) twice, shifted down 7. Its doublings and ×8 wrap, as the target's
   shifts do.
 - **`fp::LevelDetector`** (`float/dynamics/level_detector.h`): a block-rate level per channel, the block's mean
   absolute sample smoothed by a one-pole (1 ms attack, 10 ms release) and reported as its natural log. The reverb's
@@ -2337,7 +2371,7 @@ its data-cache stalls 12,290 and 24,883), so those ratios measure where the data
 
 ## Remaining work
 
-- **The mixin→kernel move.** The oscillators and `Amplitude`, and the crude
+- **The mixin→kernel move.** The oscillators, `Amplitude` and `Wavefolder`, and the crude
   oscillators and `CrudeAmplitude` with their hand-written loops, move onto
   kernels wrapped by `Mono`. The `Generator`, `Processor` and `Mixer` mixins go
   once nothing uses them.
@@ -2358,6 +2392,10 @@ its data-cache stalls 12,290 and 24,883), so those ratios measure where the data
   unification, analytic-wave options, band-limiting and sync improvements,
   full phase relocation into the engine, per-voice
   noise, the L1 `SourceEngine`/CLAP boundary.
+- **Not yet described here.** These are in the library but this document does not cover them yet:
+  `float/warp/` (the phase-warp oscillator), `EnvBank` (`float/envelope/block_envelope.h`), `ModalResonator`
+  (`float/physical/modal_resonator.h`), the pool's resonator stages (`src/synth/pool/`), `float/wavetable/`,
+  `float/fft/` and `U32Pack` (`float/osc/u32_pack.h`).
 
 ## Measuring
 
@@ -2582,7 +2620,8 @@ gates:
   has `Settings`, `Coefficients` and `State`, not the legacy class's members and
   verbs.
 - Are constants and bit-exactness quirks named?
-- Can a q31 add or subtract leave range? It goes through `wrapping_add` / `wrapping_sub` (`core/wrapping.h`), because
+- Can a q31 add or subtract leave range? It goes through `add_wrap` / `sub_wrap` (`core/fixed_point.h`, and their
+  `QVec` forms in `core/fixed_point_neon.h`), or `wrapping_add` / `wrapping_sub` (`core/wrapping.h`) on raw words, because
   signed overflow is undefined behaviour once a step is inlined. A left shift of a q31 (a doubling back from Q30, a
   feedback scale) is a plain signed `<<`, with no cast through `uint32_t`: C++20 defines it as modular.
 - Are there callback sinks, raw-pointer heads, out-parameters, or globals? (Noise

@@ -137,7 +137,7 @@ void VoiceSample::setupCacheLoopPoints(SamplePlaybackGuide* guide, Sample* sampl
 	}
 
 	// No looping
-	if (loopingType == LoopType::NONE) {
+	if (loopingType == LoopType::None) {
 		cacheLoopEndPointBytes = 2147483647;
 	}
 
@@ -338,7 +338,7 @@ bool VoiceSample::fudgeTimeStretchingToAvoidClick(Sample* sample, SamplePlayback
 	    .ratio = deluge::synth::Ratio::from_raw(kMaxSampleValue),
 	    .increment = deluge::synth::Increment::from_raw(static_cast<uint32_t>(phaseIncrement)),
 	    .direction = playDirection == 1 ? deluge::synth::Direction::FORWARD : deluge::synth::Direction::REVERSE};
-	if (!stretcher->begin(port, context, position, motion, LoopType::NONE,
+	if (!stretcher->begin(port, context, position, motion, LoopType::None,
 	                      deluge::synth::SampleStretcher::Fudge{numSamplesTilLoop})) {
 		D_PRINTLN("fudging FAIL!!!!");
 		return false; // It's too late to salvage anything - our play pos has probably been mucked around
@@ -615,7 +615,7 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, deluge::dsp::Q<31>* __restr
 
 			bool needToAvoidClick = (!writingToCache && cache->timeStretchRatio != kMaxSampleValue);
 			SampleCache* oldCache = cache;
-			bool success = stopUsingCache(guide, sample, priorityRating, loopingType == LoopType::LOW_LEVEL);
+			bool success = stopUsingCache(guide, sample, priorityRating, loopingType == LoopType::LowLevel);
 			if (!success) {
 				return false;
 			}
@@ -637,7 +637,7 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, deluge::dsp::Q<31>* __restr
 
 		// Or, if a Cluster got stolen, we're in trouble
 		else if (cache->writeBytePos < cacheBytePos) {
-			bool success = stopUsingCache(guide, sample, priorityRating, loopingType == LoopType::LOW_LEVEL);
+			bool success = stopUsingCache(guide, sample, priorityRating, loopingType == LoopType::LowLevel);
 			if (!success) {
 				return false;
 			}
@@ -720,7 +720,7 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, deluge::dsp::Q<31>* __restr
 			// stolen Clusters, so we might have to stop writing to cache
 			if (cache && writingToCache) {
 				if (cache->writeBytePos < cacheBytePos) {
-					bool success = stopUsingCache(guide, sample, priorityRating, loopingType == LoopType::LOW_LEVEL);
+					bool success = stopUsingCache(guide, sample, priorityRating, loopingType == LoopType::LowLevel);
 					if (!success) {
 						return false;
 					}
@@ -752,7 +752,7 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, deluge::dsp::Q<31>* __restr
 					// Bugfix Sept 2020. Could end up beyond chunk boundary otherwise, violating assumptions if
 					// playing Sample at non-native rate.
 					stillGoing =
-					    changeClusterIfNecessary(guide, sample, loopingType == LoopType::LOW_LEVEL, priorityRating);
+					    changeClusterIfNecessary(guide, sample, loopingType == LoopType::LowLevel, priorityRating);
 					if (!stillGoing) {
 						return false;
 					}
@@ -888,7 +888,7 @@ readCachedWindow:
 
 			// This step added Sept 2020 after finding another similar bug which made me fairly sure this needs to be
 			// here, to ensure the head's cursor isn't past the new chunk boundary
-			stillGoing = changeClusterIfNecessary(guide, sample, loopingType == LoopType::LOW_LEVEL, priorityRating);
+			stillGoing = changeClusterIfNecessary(guide, sample, loopingType == LoopType::LowLevel, priorityRating);
 			if (!stillGoing) {
 				return false;
 			}
@@ -1116,7 +1116,7 @@ uncachedPlayback:
 					// remember
 					bool stopSuccess =
 					    stopUsingCache(guide, sample, priorityRating,
-					                   loopingType == LoopType::LOW_LEVEL); // Want to obey loop points now
+					                   loopingType == LoopType::LowLevel); // Want to obey loop points now
 					if (!stopSuccess) {
 						return false;
 					}
@@ -1170,7 +1170,7 @@ uncachedPlaybackNotWriting:
 				                                         .bytes_per_frame = bytesPerSample,
 				                                         .loop_end_byte = guide->getBytePosToEndOrLoopPlayback(),
 				                                         .restart_byte = guide->getBytePosToStartPlayback(true),
-				                                         .looping = loopingType != LoopType::NONE};
+				                                         .looping = loopingType != LoopType::None};
 				for (int32_t turns = 0;;) {
 					const deluge::synth::LoopStep step =
 					    deluge::synth::loop_step(stretcher->position(), combinedIncrement, numSamplesThisUncachedRead,
@@ -1213,7 +1213,7 @@ readNonTimestretched:
 			    deluge::dsp::fixed::sample_read::Increment::from_raw(static_cast<uint32_t>(phaseIncrement));
 			const Direction direction = playDirection == 1 ? Direction::FORWARD : Direction::REVERSE;
 			const ReadHead::ReadBounds bounds{.loop_start_frame =
-			                                      loopingType != LoopType::NONE
+			                                      loopingType != LoopType::None
 			                                          ? std::optional<int32_t>(loopStartFrame(guide, sample))
 			                                          : std::nullopt,
 			                                  .endless_silence = cache != nullptr};
@@ -1242,7 +1242,7 @@ readNonTimestretched:
 
 				// That window check just might have led to our cache having Clusters stolen!
 				if (cache && cache->writeBytePos < cacheBytePos) {
-					bool success = stopUsingCache(guide, sample, priorityRating, loopingType == LoopType::LOW_LEVEL);
+					bool success = stopUsingCache(guide, sample, priorityRating, loopingType == LoopType::LowLevel);
 					if (!success) {
 						return false;
 					}
@@ -1316,7 +1316,7 @@ readNonTimestretched:
 
 				// Check that all of our sample-reading above hasn't stolen any of our cache Clusters.
 				if (cache->writeBytePos != cacheBytePos) {
-					bool success = stopUsingCache(guide, sample, priorityRating, loopingType == LoopType::LOW_LEVEL);
+					bool success = stopUsingCache(guide, sample, priorityRating, loopingType == LoopType::LowLevel);
 					if (!success) {
 						return false; // Is this ideal? Didn't give much consideration when I wrote this line
 					}
@@ -1368,7 +1368,7 @@ bool VoiceSample::sampleZoneChanged(SamplePlaybackGuide* voiceSource, Sample* sa
 
 	if (cache && cache->reversed != reversed) {
 		// If the reversing has changed, then the cache is no longer valid
-		bool success = stopUsingCache(voiceSource, sample, priorityRating, loopingType == LoopType::LOW_LEVEL);
+		bool success = stopUsingCache(voiceSource, sample, priorityRating, loopingType == LoopType::LowLevel);
 		if (!success) {
 			return false;
 		}
@@ -1383,7 +1383,7 @@ bool VoiceSample::sampleZoneChanged(SamplePlaybackGuide* voiceSource, Sample* sa
 
 		// If cache...
 		if (cache) {
-			bool success = stopUsingCache(voiceSource, sample, priorityRating, loopingType == LoopType::LOW_LEVEL);
+			bool success = stopUsingCache(voiceSource, sample, priorityRating, loopingType == LoopType::LowLevel);
 			if (!success) {
 				return false;
 			}
@@ -1460,7 +1460,7 @@ loopBackToStartCached:
 			// If we've shot past end point...
 			if (cacheBytePos >= cacheEndPointBytes) {
 				// If we're looping, restart it
-				if (loopingType != LoopType::NONE) {
+				if (loopingType != LoopType::None) {
 					goto loopBackToStartCached;
 				}
 				else {
@@ -1489,7 +1489,7 @@ loopBackToStartCached:
 					if (overshootBytes >= 0) {
 
 						// If we're looping, restart it
-						if (loopingType != LoopType::NONE) {
+						if (loopingType != LoopType::None) {
 							goto loopBackToStartTimeStretched;
 						}
 
@@ -1508,7 +1508,7 @@ loopBackToStartCached:
 				    >= 0) {
 
 					// If we're looping, restart it
-					if (loopingType != LoopType::NONE) {
+					if (loopingType != LoopType::None) {
 loopBackToStartUncached:
 						unassignAllReasons(false);
 						// A restart with no region to play ends the voice rather than playing on from where it

@@ -30,6 +30,7 @@
 
 namespace {
 using deluge::dsp::fixed::Interpolator;
+using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 using Window = Interpolator::Window;
 
 // The loop Interpolator::shift_window used before the NEON shift

@@ -6,8 +6,9 @@ file(GLOB_RECURSE _synth_srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/*.cpp)
 add_library(deluge_synth STATIC ${_synth_srcs})
 deluge_library_target(deluge_synth)
 target_include_directories(deluge_synth PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
-# src/deluge stays on the path while the modulation core reads modulation/ (the mod matrix's first milestone cuts it),
-# the input source reaches the allocator seam and the vocabulary comes through definitions_cxx.hpp. The synth boundary
-# check limits what it may reach.
+# src/deluge stays on the path for three app headers: the modulation core's modulation/params/param.h (the mod matrix's
+# first milestone cuts it), the lookup tables and the input source's allocator seam. The synth's own words are in
+# synth/types/ and synth/modulation/patch_source.h; the synth-boundary and synth-no-definitions rules
+# (scripts/layers.toml) hold it to that.
 target_include_directories(deluge_synth PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../deluge)
 target_link_libraries(deluge_synth PUBLIC deluge_dsp deluge_plugin_types deluge_base PRIVATE argon etl::etl)

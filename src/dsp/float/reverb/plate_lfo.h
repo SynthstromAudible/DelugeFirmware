@@ -21,7 +21,7 @@
 #pragma once
 
 #include "argon.hpp"
-#include "definitions_cxx.hpp"
+#include "base/sample_rate.h" // base::kSampleRate
 #include "dsp/core/kernel.h"
 
 #include <array>
@@ -54,8 +54,8 @@ struct PlateLfo {
 
 	/// @brief The two frequencies in cycles per frame.
 	struct Settings {
-		float frequency_1 = 0.5f / static_cast<float>(kSampleRate); ///< 0.5 Hz
-		float frequency_2 = 0.3f / static_cast<float>(kSampleRate); ///< 0.3 Hz
+		float frequency_1 = 0.5f / static_cast<float>(base::kSampleRate); ///< 0.5 Hz
+		float frequency_2 = 0.3f / static_cast<float>(base::kSampleRate); ///< 0.3 Hz
 	};
 	/// @brief The recurrence's coefficient and starting amplitude, per lane.
 	struct Coefficients {

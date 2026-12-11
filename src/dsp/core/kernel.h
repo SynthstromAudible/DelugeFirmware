@@ -39,9 +39,10 @@
 /// the reset state), and optionally `Block`, `Mode` and `Modes`. It provides a pure `coefficients(settings)`, an
 /// optional once-per-block `prepare`, and either a `step` at one of three arities, or, for block-staged arithmetic,
 /// a `process`, or, for a block-rate control signal, an `advance`. The wrappers (`Mono`, `Linked`, with `Stereo` as
-/// `Linked<K, 2>`, and `Control`) are the only loops; a kernel holds no data of its own. A wrapper calls a kernel only
-/// through @ref kernel_ops, which passes the coefficients as a const reference so that the call resolves to the form's
-/// own signature; a composed kernel calls its parts through the same functions.
+/// `Linked<K, 2>`, and `Control`, and the `Poly` and `Bank` adaptors over a kernel's copies) are the only loops; a
+/// kernel holds no data of its own. A wrapper calls a kernel only through @ref kernel_ops, which passes the
+/// coefficients as a const reference so that the call resolves to the form's own signature; a composed kernel calls its
+/// parts through the same functions.
 ///
 /// **One form per kernel.** A kernel takes exactly one of five forms: `step(c, b, s)` (generator),
 /// `step(c, b, s, x)` (processor), `step(c, b, s, a, b2)` (mixer), `process(c, s, in, out)` (staged), or

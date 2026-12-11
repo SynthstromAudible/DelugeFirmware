@@ -95,7 +95,7 @@ int32_t VoiceSamplePlaybackGuide::getBytePosToEndOrLoopPlayback() {
 
 LoopType VoiceSamplePlaybackGuide::getLoopingType(SampleRepeatMode repeatMode) const {
 	if (loopEndPlaybackAtByte) {
-		return noteOffReceived ? LoopType::NONE : LoopType::LOW_LEVEL;
+		return noteOffReceived ? LoopType::None : LoopType::LowLevel;
 	}
-	return (repeatMode == SampleRepeatMode::Loop) ? LoopType::LOW_LEVEL : LoopType::NONE;
+	return (repeatMode == SampleRepeatMode::Loop) ? LoopType::LowLevel : LoopType::None;
 }

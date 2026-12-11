@@ -3,13 +3,10 @@
 > **The model today:** the voice kernel is `synth_voice_lift.md`; the sound's state is the DelugeSynth state
 > (`roadmap.md`, Track A step 3). This plan records the state it was written against.
 
-Status: **architecture decided; Phase 0 (golden masters) + Phase 1 (the DSP library L0
-library — full oscillator migration, wavetable storage port, sample/wavetable
-interpolator unification) complete; Phase 2 in planning** (updated 2026-06-14).
-Phase 1 detail lives in `dsp_component_architecture.md`; the original
-Phase-2 framing ("kill the offsetof data plane") was substantially resolved by
-PR #3366 and is re-scoped to a decoupling/extraction phase in
-`synth_phase2_data_plane.md`. Phases 3–5 not yet started.
+Status: **Phases 0–4 done; Phase 5 not started** (updated 2026-12-11). Phase 0 (golden masters) and
+Phase 1 (the DSP library) are done, Phase 1's detail in `dsp_component_architecture.md`; Phase 2 is
+`synth_phase2_data_plane.md`, Phase 3's extraction is done (its status below), and Phase 4 is
+`synth_phase4_voice_kernel.md`. The tier table's "Today" column names where each tier lives now.
 
 Goal: extract the synthesizer/oscillator/DSP machinery into a clean, modern,
 portable, and *testable* library (`libdeluge-synth`), structured so that:
@@ -263,11 +260,11 @@ each tier is built from the one below and is independently testable:
 | Tier | Owns / does | Layer | Today |
 |---|---|---|---|
 | **Phasor** | phase accumulation (UQ0.32) | L0 | `deluge::dsp::Phasor` |
-| **Osc** | one waveform = phasor + shape; pure DSP, owns phase | L0 | the `va_shapes` variant *inside* `VirtualAnalogEngine` |
-| **Source** | one voice source (osc / wavetable / sample / live-input / FM-op) + its per-source amplitude · sync-as-phase · pulse-width; reports a lifecycle outcome (`ACTIVE`/`UNASSIGN`/`SKIP`) | L1 | `synth::SourceEngine::render_block` **+** the `SourceRenderResult` dispatch (`renderSourceComponent`) — **to be folded into one `synth::Source`** |
-| **Engine** | *coordinates* multiple Sources: hard-sync master/slave, ring-mod pairing, the 4-op FM matrix | L1 | the cross-source orchestration still inside `Voice::render` + `RingModEngine` (no first-class engine objects yet) |
+| **Osc** | one waveform = phasor + shape; pure DSP, owns phase | L0 | the `va_shapes` variant inside `VirtualAnalogSource` (`synth/sources/va/`) |
+| **Source** | one voice source (osc / wavetable / sample / live-input / FM-op) + its per-source amplitude · sync-as-phase · pulse-width; reports a lifecycle outcome (`ACTIVE`/`UNASSIGN`/`SKIP`) | L1 | `synth::SourceSlot` (`synth/sources/source_slot.h`), each source in `synth/sources/` |
+| **Engine** | *coordinates* multiple Sources: hard-sync master/slave, ring-mod pairing, the 4-op FM matrix | L1 | the engines in `synth/engines/` (`DualSourceEngine` and its subtractive and ring-mod forms, FM, DX7) |
 | **Voice** | the per-voice chain *wrapping* one Engine: VCA + filter + envelopes + LFOs + unison + MPE smoothing | L2 | the rest of `Voice::render` → the `synth::Voice` lift |
-| **Instrument** | the whole synth: + mod-FX chain, arpeggiator, preset/serialization (the Vital/Serum/Massive/Pigments altitude) | L3 | `Sound` + `ModControllableAudio` |
+| **Instrument** | the whole synth: + mod-FX chain, arpeggiator, preset/serialization (the Vital/Serum/Massive/Pigments altitude) | L3 | `DelugeSynth` (`instruments/classic/deluge_synth.h`), with `Sound` the app's adapter over it |
 
 Key boundary: **an Engine _coordinates_ Sources; a Voice _wraps_ an Engine with
 the VCA/filter/envelope chain.** That Source↔Engine↔Voice split is precisely the

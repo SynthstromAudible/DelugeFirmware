@@ -16,13 +16,14 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp" // kMaxSampleValue, TimeStretch::Crossfade
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch_shift/input_history.h"
+#include "dsp/fixed/pitch_shift/limits.h" // kMovingAverageLength
 #include "dsp/fixed/pitch_shift/percussive_search.h"
 #include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
 #include "dsp/fixed/pitch_shift/play_head.h"
 #include "dsp/fixed/pitch_shift/waveform_aligner.h"
+#include "dsp/fixed/sample_format.h" // kMaxSampleValue
 
 #include <algorithm>
 #include <cstdint>
@@ -160,7 +161,7 @@ public:
 
 private:
 	/// The moving averages' length at no shift, in input frames.
-	static constexpr int32_t kMovingAverageLength = TimeStretch::Crossfade::kMovingAverageLength;
+	static constexpr int32_t kMovingAverageLength = pitch_shift::kMovingAverageLength;
 	/// The shortest pitched-up hop, in output samples (quirk Q5).
 	static constexpr int32_t kMinHop = 100;
 	/// The alignment's reach each way, in input frames: down to about 45 Hz.

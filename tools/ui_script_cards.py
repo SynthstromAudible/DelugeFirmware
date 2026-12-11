@@ -26,7 +26,16 @@ HEADER = re.compile(r"^# card: (?P<card>\S+)\s*$")
 CONTENT = "content/"
 CONTENT_DIR = ".superpowers/emu-card"
 # The script directories under tests/ui-scripts whose scripts run on a card.
-CARD_DIRS = ("app", "device", "parity", "parity-card", "parity-songs", "selftest")
+CARD_DIRS = (
+    "app",
+    "device",
+    "parity",
+    "parity-card",
+    "parity-songs",
+    "parity-5425",
+    "selftest",
+    "upstream-5425-save",
+)
 # Level-2 scripts: the shell alone, with no card, named by the specs that run them.
 SHELL_DIRS = ("shell",)
 # The ones the ui-scripts gate runs, in CI.

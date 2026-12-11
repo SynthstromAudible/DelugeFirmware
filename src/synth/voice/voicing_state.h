@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // PolyphonyMode
 #include "plugin/types/voice_priority.h"
 #include "synth/sources/source_state.h"
+#include "synth/types/polyphony_mode.h"
 
 #include <cstdint>
 

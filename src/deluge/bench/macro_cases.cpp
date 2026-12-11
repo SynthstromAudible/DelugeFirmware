@@ -346,4 +346,65 @@ template class LpgVactrolCase<4, LpgPart::GATE>;
 template class RsqrtCase<true>;
 template class RsqrtCase<false>;
 
+namespace sample_lanes_settings {
+
+dsp::fp::ClipDrive::Settings Clip::settings() {
+	return {.drive = 0.6f};
+}
+dsp::fp::Folder::Settings Parabolic::settings() {
+	return {.mode = dsp::fp::Folder::Mode::PARABOLIC, .amount = 0.3f};
+}
+dsp::fp::Folder::Settings Fold::settings() {
+	return {.gain = 0.3f, .mode = dsp::fp::Folder::Mode::FOLD};
+}
+
+} // namespace sample_lanes_settings
+
+template <class P, KernelPlacement Where>
+void SampleLanesKernelCase<P, Where>::setup(std::size_t n) {
+	prepare_list();
+	for (std::size_t l = 0; l < 4; ++l) {
+		in_[l] = stream(macro_blocks.noise, l, n);
+		out_[l] = output_stream(l, n);
+	}
+	if constexpr (Where == KernelPlacement::Mono) {
+		mono_.configure(P::settings());
+		mono_.reset();
+	}
+	else if constexpr (Where == KernelPlacement::SampleLanes) {
+		lanes_.configure(P::settings());
+		lanes_.reset();
+	}
+	else {
+		for (std::size_t l = 0; l < 4; ++l) {
+			poly_.configure(l, P::settings());
+			poly_.reset(l);
+		}
+	}
+}
+
+template <class P, KernelPlacement Where>
+void SampleLanesKernelCase<P, Where>::block(std::size_t /*n*/) {
+	[[maybe_unused]] const auto flush = macro_flush.scope();
+	if constexpr (Where == KernelPlacement::Mono) {
+		mono_.render_block(in_[0], out_[0]);
+	}
+	else if constexpr (Where == KernelPlacement::SampleLanes) {
+		lanes_.render_block(in_[0], out_[0]);
+	}
+	else {
+		poly_.render_block(in_, out_);
+	}
+}
+
+template class SampleLanesKernelCase<sample_lanes_settings::Clip, KernelPlacement::Mono>;
+template class SampleLanesKernelCase<sample_lanes_settings::Clip, KernelPlacement::SampleLanes>;
+template class SampleLanesKernelCase<sample_lanes_settings::Clip, KernelPlacement::Poly>;
+template class SampleLanesKernelCase<sample_lanes_settings::Parabolic, KernelPlacement::Mono>;
+template class SampleLanesKernelCase<sample_lanes_settings::Parabolic, KernelPlacement::SampleLanes>;
+template class SampleLanesKernelCase<sample_lanes_settings::Parabolic, KernelPlacement::Poly>;
+template class SampleLanesKernelCase<sample_lanes_settings::Fold, KernelPlacement::Mono>;
+template class SampleLanesKernelCase<sample_lanes_settings::Fold, KernelPlacement::SampleLanes>;
+template class SampleLanesKernelCase<sample_lanes_settings::Fold, KernelPlacement::Poly>;
+
 } // namespace deluge::bench

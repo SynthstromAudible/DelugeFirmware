@@ -58,7 +58,7 @@ MIDIParamCollection::MIDIParamCollection(ParamCollectionSummary* summary)
 // domStore_ / domMidiRef_ are intentionally left null: a cloned collection starts unbound (owns its nodes) until
 // separately bound.
 MIDIParamCollection::MIDIParamCollection(MIDIParamCollection const& other)
-    : ParamCollection(other), params(other.params) {
+    : ParamCollection(other), params(other.params), unsentSinceLoad_(other.unsentSinceLoad_) {
 	// If `other` reads its live nodes from an external tree store, its inline nodes_ is stale (edits went to the
 	// tree). Copy the current tree nodes so this clone starts self-owned with correct automation, as
 	// PatchCableSet's copy-ctor does.
@@ -124,6 +124,23 @@ void MIDIParamCollection::takeListAdditions() {
 			binding()->keys_changed(*this); // a lane made while a player plays the set: it plays it from now
 		}
 	}
+}
+
+void MIDIParamCollection::withdrawPresetValues(std::span<const std::pair<uint8_t, int32_t>> given) {
+	if (domMidiRef_ == nullptr || given.empty()) {
+		return;
+	}
+	{
+		EditGuard guard{ModelEdit::PARAM_STORE};
+		for (const auto& [cc, value] : given) {
+			const auto at = std::ranges::lower_bound(*domMidiRef_, cc, {}, &deluge::project::DocMidiParam::cc);
+			if (at != domMidiRef_->end() && at->cc == cc && at->param.nodes.empty()
+			    && int64_t{baselineOf(cc)} + at->param.clip_offset == value) {
+				domMidiRef_->erase(at);
+			}
+		}
+	}
+	followList();
 }
 
 void MIDIParamCollection::followList() {
@@ -254,8 +271,29 @@ void MIDIParamCollection::setPlayPos(uint32_t pos, ModelStackWithParamCollection
 
 		param->setPlayPos(pos, modelStackWithAutoParam, reversed);
 	}
+	// A start that cannot send them leaves them for the next
+	if (unsentSinceLoad_ && modelStack->timelineCounterIsSet()
+	    && sendAutomatedValues(*static_cast<Clip*>(modelStack->getTimelineCounter()), *modelStack->song)) {
+		unsentSinceLoad_ = false;
+	}
 
 	ParamCollection::setPlayPos(pos, modelStack, reversed);
+}
+
+bool MIDIParamCollection::sendAutomatedValues(Clip& clip, Song& song) {
+	if (clip.output == nullptr || clip.output->type != OutputType::MIDI_OUT || !clip.isActiveOnOutput()
+	    || !song.isOutputActiveInArrangement(clip.output)) {
+		return false;
+	}
+	auto& instrument = *static_cast<MIDIInstrument*>(clip.output);
+	bool sent = false;
+	for (int32_t i = 0; i < std::ssize(params); i++) {
+		if (params[i].param.isAutomated(*docForParam(i))) {
+			instrument.sendCcValue(params[i].cc, deluge::players::shownValue(*this, params[i].cc));
+			sent = true;
+		}
+	}
+	return sent;
 }
 
 void MIDIParamCollection::generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength,

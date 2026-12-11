@@ -340,6 +340,9 @@ public:
 	///       `MenuContext::root`; a caller may still name a node directly through `open()` or
 	///       through `SceneId::arg`.
 	static std::span<const Node* const> roots();
+	/// @brief The root menu @p ctx opens on: its `roots()` entry, except that a CV output's MIDI/CV root takes the CV
+	///        title (`nodes::midi_or_cv_root`). `nullptr` when `ctx.root` names no entry.
+	static const Node* root_for(const MenuContext& ctx);
 
 	/// @brief The live interpreter state.
 	///

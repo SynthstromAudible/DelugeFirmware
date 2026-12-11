@@ -1513,6 +1513,45 @@ describe bench_runner("The DSP benchmark runner", ${
 	});
 
 	context("the case list", _ {
+		it("the sample_lanes list holds the breakover grid", _ {
+			std::vector<std::string> expected{"calibration_loop"};
+			for (const std::string_view temperature : {"warm", "cold"}) {
+				for (const std::string_view kind : {"fold", "fold2", "parabolic", "table", "crush", "drive"}) {
+					for (const int parts : {1, 2, 3, 4, 5, 8}) {
+						for (const std::string_view layout : {"voice", "sample"}) {
+							expected.push_back("sl_" + std::string{temperature} + "_" + std::string{kind} + "_"
+							                   + std::to_string(parts) + "_" + std::string{layout});
+						}
+					}
+				}
+			}
+			expected.emplace_back("sl_cold_sweep");
+			for (const std::string_view policy : {"clip", "parabolic", "fold"}) {
+				for (const std::string_view where : {"mono", "lanes", "poly"}) {
+					expected.push_back("sl_kernel_" + std::string{policy} + "_" + std::string{where});
+				}
+			}
+			std::vector<std::string> names;
+			for (const Case& c : cases(CaseList::SAMPLE_LANES)) {
+				names.emplace_back(c.name);
+			}
+			expect(names).to_contain(std::string{"sl_warm_fold_1_voice"});
+			expect(names).to_contain(std::string{"sl_cold_drive_8_sample"});
+			expect(names).to_contain(std::string{"sl_cold_sweep"});
+			expect(names.size()).to_equal(std::size_t{155});
+			expect(names).to_equal(expected);
+		});
+
+		it("runs every sample_lanes case, 5 and 8 parts and the sweep included, at a device block size", _ {
+			lines.clear();
+			counters.reset();
+			const std::array<std::size_t, 1> sizes{128};
+			const RunConfig config{.block_sizes = sizes};
+			const std::size_t count = run(cases(CaseList::SAMPLE_LANES), config, counters, capture);
+			expect(count).to_equal(cases(CaseList::SAMPLE_LANES).size() + 1);
+			expect(lines.back()).to_equal("BENCH-DONE cases=" + std::to_string(count));
+		});
+
 		it("names every case in snake_case, with no space or '='", _ {
 			for (const auto& [list, expected] : {std::pair{CaseList::KERNELS, kKernelCaseNames},
 			                                     std::pair{CaseList::LANES, kLaneCaseNames},

@@ -23,6 +23,7 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
 #include "processing/audio_output.h"
 #include "project/fx_chain.h"
@@ -110,10 +111,15 @@ void fail(const HostOwner& owner, std::string_view path, const Value& value, con
 	failed++;
 }
 
+/// @brief Set @p path of @p owner's effects to @p value through its Edit, as the app applies an Edit in a job of its
+///        own: the job's end publishes the lanes the Edit marked and clears the marks, so a later Edit matches only
+///        the collections it marks.
 Error setEffect(Song& song, const HostOwner& owner, std::string_view path, const Value& value) {
 	deluge::edits::Context ctx{song, song.project};
 	deluge::edits::SetEffectSetting edit{owner.address, std::string(path), value};
-	return deluge::edits::apply(ctx, edit);
+	const Error error = deluge::edits::apply(ctx, edit);
+	deluge::modulation::publishDirtyLanes(true);
+	return error;
 }
 
 /// The legal values of @p row worth setting, given the owner's @p current value: an integer row's ends and the current

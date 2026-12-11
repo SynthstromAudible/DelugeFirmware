@@ -3,7 +3,7 @@
 > **The model today:** an LFO's settings are `synth::LfoState` (`src/synth/modulation/lfo_state.h`), from the
 > sound's record to the render; this plan records the June state it was written against.
 
-> **Status:** Planning (2026-06-14). Re-scoped from the original
+> **Status:** Done (updated 2026-12-11; planned 2026-06-14). Re-scoped from the original
 > `synth_untangling_plan.md` §Phase-2 ("Kill the offsetof data plane") after
 > auditing the current tree — see §1. Prerequisite Phase 1 (the DSP library L0
 > library + full oscillator migration) is complete.

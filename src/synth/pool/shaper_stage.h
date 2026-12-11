@@ -19,7 +19,9 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
+#include "dsp/core/sample_lanes.h"
 #include "dsp/float/math/param_ramp.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/shaping/bit_crush.h"
@@ -29,7 +31,10 @@
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/stage.h"
 
+#include <array>
+#include <cassert>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -53,6 +58,44 @@ enum class ShaperKind : uint8_t {
 using ShaperKinds = dsp::ModeList<ShaperKind::None, ShaperKind::Fold, ShaperKind::Fold2, ShaperKind::Parabolic,
                                   ShaperKind::Table, ShaperKind::Crush, ShaperKind::Drive>;
 
+/// @brief How a bank lays out its parts for the shaper: a part per lane (voice lanes), or each part's consecutive
+/// samples in the lanes, one part after another (sample lanes). Either is bit for bit the same part.
+enum class LaneLayout : uint8_t {
+	Auto,        ///< As kShaperSampleLaned says for the kind and the bank's width: production's.
+	VoiceLanes,  ///< A part per lane, a sample at a time (benches and specs force it).
+	SampleLanes, ///< Each part's samples four to a step (benches and specs force it).
+};
+
+/// @brief Whether the shaper renders each width as sample lanes, by ShaperKind, then width (Mono, Poly2, Poly4): the
+/// cheaper layout as the rig measured it cold (`sample_lanes` bench list, tools/sample_lanes_breakover.py choice;
+/// 2026-12-11): sample lanes at Mono and Poly2 for every kind, voice lanes at Poly4. Warm runs agree at every width.
+inline constexpr std::array<std::array<bool, 3>, 7> kShaperSampleLaned{{
+    {false, false, false}, // None: nothing to step
+    {true, true, false},   // Fold
+    {true, true, false},   // Fold2
+    {true, true, false},   // Parabolic
+    {true, true, false},   // Table
+    {true, true, false},   // Crush
+    {true, true, false},   // Drive
+}};
+
+/// @brief Whether kind @p kind under @p layout renders a bank of @p lanes parts (1, 2 or 4) as sample lanes.
+[[nodiscard]] constexpr bool sample_laned(ShaperKind kind, LaneLayout layout, std::size_t lanes) {
+	switch (layout) {
+	case LaneLayout::VoiceLanes:
+		return false;
+	case LaneLayout::SampleLanes:
+		return true;
+	case LaneLayout::Auto:
+		break;
+	}
+	const auto& widths = kShaperSampleLaned[static_cast<std::size_t>(kind)];
+	if (lanes == 1) {
+		return widths[0];
+	}
+	return lanes == 2 ? widths[1] : widths[2];
+}
+
 /// @brief One shaping kernel, its kind per sound and its amount per block, blended into the dry signal by the amount:
 /// `x + wet·(shaped − x)`, so amount 0 is the input exactly (from note-on and after a sweep back to 0; a −0.0 sample
 /// comes out as +0.0) and amount 1 the kernel at full depth, fully wet.
@@ -70,7 +113,8 @@ struct ShaperStage {
 
 	/// @brief The sound's kind.
 	struct Shared {
-		ShaperKind kind = ShaperKind::None; ///< What every part's slot runs.
+		ShaperKind kind = ShaperKind::None;   ///< What every part's slot runs.
+		LaneLayout layout = LaneLayout::Auto; ///< Auto in production; benches and specs force either layout.
 		bool operator==(const Shared&) const = default;
 	};
 	template <class V>
@@ -110,9 +154,34 @@ struct ShaperStage {
 
 	/// @brief @p io shaped in place, a whole block: the stage has no per-sample form, so a pool renders it before its
 	/// fused tail and compiles that tail for the stages after it alone. None leaves @p io as it is.
+	/// The layout is sample_laned's for the kind and the bank's width: as sample lanes, each part renders four
+	/// consecutive samples a step through dsp::sample_render (a Poly bank's parts one after another, through columns);
+	/// as voice lanes, a sample at a time. Either is bit for bit the per-sample form.
 	template <class V>
 	static void render_block(const Shared& shared, const CoefficientsT<V>& coefficients, const BlockT<V>& block,
 	                         StateT<V>& state, std::span<V> io) {
+		constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
+		if (shared.kind == ShaperKind::None) {
+			return;
+		}
+		// A Poly bank's block longer than the columns hold (no pool block is today) takes the per-sample form: the same
+		// bits.
+		const bool fits = kN == 1 || io.size() <= kColumn;
+		if (!sample_laned(shared.kind, shared.layout, kN) || !fits) {
+			render_per_sample(shared, coefficients, block, state, io);
+		}
+		else if constexpr (kN == 1) {
+			render_sample_lanes(shared, coefficients, block, state, io);
+		}
+		else {
+			render_columns(shared, block, state, io);
+		}
+	}
+
+	/// @brief @p io shaped in place a sample at a time: the reference form every layout matches bit for bit.
+	template <class V>
+	static void render_per_sample(const Shared& shared, const CoefficientsT<V>& coefficients, const BlockT<V>& block,
+	                              StateT<V>& state, std::span<V> io) {
 		if (shared.kind == ShaperKind::None) {
 			return;
 		}
@@ -230,6 +299,128 @@ private:
 			dsp::fp::put_lane(levels, l, kFewest * std::exp2(span * (1.F - x)));
 		}
 		return levels;
+	}
+
+	using P4 = dsp::Pack<dsp::f32, 4>;
+
+	/// @brief Kind @p K's step and advance over one part's state and its form over packs, for dsp::sample_render:
+	/// the kernel's ramps, then the wet's, as Stepper<K> moves them.
+	template <ShaperKind K>
+	struct SampleStepper {
+		using State = StateT<dsp::f32>;
+		template <class W>
+		using StateOver = StateT<W>;
+
+		const StepT<dsp::f32>* prepared; ///< The block's ramp steps.
+		const StepT<P4>* packed;         ///< The same in every lane.
+
+		[[nodiscard, gnu::always_inline]] dsp::f32 step(State& s, dsp::f32 x) const {
+			return Stepper<K>::template step<dsp::f32>({}, {}, *prepared, s, x);
+		}
+		[[nodiscard, gnu::always_inline]] P4 step(StateOver<P4>& s, P4 x) const {
+			return Stepper<K>::template step<P4>({}, {}, *packed, s, x);
+		}
+		[[gnu::always_inline]] void advance(State& s) const { advance_over(*prepared, s); }
+		[[gnu::always_inline]] void advance(StateOver<P4>& s) const { advance_over(*packed, s); }
+
+	private:
+		template <class V>
+		[[gnu::always_inline]] static void advance_over(const StepT<V>& p, StateT<V>& s) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			if constexpr (K == ShaperKind::None) {
+				return;
+			}
+			else {
+				if constexpr (K == ShaperKind::Fold || K == ShaperKind::Fold2 || K == ShaperKind::Parabolic) {
+					Folder::advance(p.folder, s.folder);
+				}
+				else if constexpr (K == ShaperKind::Table) {
+					Table::advance(p.table, s.table);
+				}
+				else if constexpr (K == ShaperKind::Crush) {
+					Crush::advance(p.crush, s.crush);
+				}
+				else {
+					Drive::advance(p.drive, s.drive);
+				}
+				static_cast<void>(dsp::fp::ramp_next(s.wet, p.wet));
+			}
+		}
+	};
+
+	/// The longest block a bank renders through columns (a pool's kMaxBlock).
+	static constexpr std::size_t kColumn = 128;
+
+	/// @brief A Poly bank's block as sample lanes: each lane's samples out to a column (a transpose of each group of
+	/// kN), each part rendered alone from its state and block taken out of the bank, then back (ResonatorStage's
+	/// pattern). The columns are 2 KB of stack at most.
+	template <class V>
+	static void render_columns(const Shared& shared, const BlockT<V>& block, StateT<V>& state, std::span<V> io) {
+		constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
+		const std::size_t n = io.size();
+		assert(n <= kColumn);
+		std::array<dsp::f32, kN * kColumn> columns; // every sample written before it is read
+		const auto column = [&](std::size_t l) { return columns.data() + (l * kColumn); };
+		std::size_t i = 0;
+		for (; i + kN <= n; i += kN) {
+			std::array<V, kN> m;
+			for (std::size_t t = 0; t < kN; ++t) {
+				m[t] = io[i + t];
+			}
+			dsp::transpose(m); // m[l] = lane l's samples i … i + kN − 1
+			for (std::size_t l = 0; l < kN; ++l) {
+				m[l].store(column(l) + i);
+			}
+		}
+		for (; i < n; ++i) {
+			for (std::size_t l = 0; l < kN; ++l) {
+				column(l)[i] = io[i].get(l);
+			}
+		}
+		for (std::size_t l = 0; l < kN; ++l) {
+			auto part = dsp::get_lane<StateT<dsp::f32>>(state, l);
+			const auto part_block = dsp::get_lane<BlockT<dsp::f32>>(block, l);
+			render_sample_lanes(shared, CoefficientsT<dsp::f32>{}, part_block, part, std::span{column(l), n});
+			dsp::set_lane(state, l, part);
+		}
+		i = 0;
+		for (; i + kN <= n; i += kN) {
+			std::array<V, kN> m;
+			for (std::size_t l = 0; l < kN; ++l) {
+				m[l] = V::load(column(l) + i);
+			}
+			dsp::transpose(m); // m[t] = sample i + t's lanes
+			for (std::size_t t = 0; t < kN; ++t) {
+				io[i + t] = m[t];
+			}
+		}
+		for (; i < n; ++i) {
+			for (std::size_t l = 0; l < kN; ++l) {
+				io[i].set(l, column(l)[i]);
+			}
+		}
+	}
+
+	/// @brief @p s's every step in every lane of a pack.
+	[[nodiscard]] static StepT<P4> broadcast(const StepT<dsp::f32>& s) {
+		return {.folder = {.gain = P4{s.folder.gain}, .amount = P4{s.folder.amount}},
+		        .table = {.shape = P4{s.table.shape}},
+		        .crush = {.levels = P4{s.crush.levels}},
+		        .drive = {.drive = P4{s.drive.drive}},
+		        .wet = P4{s.wet}};
+	}
+
+	/// @brief One part's block as sample lanes: begin over f32, its steps broadcast to every lane (bit for bit the
+	/// scalar steps, with none of begin's work again), then one dsp::sample_render. A block shorter than a pack only
+	/// runs the scalar tail, so it builds no packed steps.
+	static void render_sample_lanes(const Shared& shared, const CoefficientsT<dsp::f32>& coefficients,
+	                                const BlockT<dsp::f32>& block, StateT<dsp::f32>& state, std::span<dsp::f32> io) {
+		const StepT<dsp::f32> prepared = begin(shared, coefficients, block, state, io.size());
+		const StepT<P4> packed = io.size() >= 4 ? broadcast(prepared) : StepT<P4>{};
+		// NOLINTNEXTLINE(readability-redundant-lambda-parameter-list): the attribute needs the list
+		dsp::with_mode<ShaperKinds>(shared.kind, [&]<ShaperKind K>() __attribute__((always_inline)) {
+			dsp::sample_render<4>(SampleStepper<K>{.prepared = &prepared, .packed = &packed}, state, io, io.data());
+		});
 	}
 };
 

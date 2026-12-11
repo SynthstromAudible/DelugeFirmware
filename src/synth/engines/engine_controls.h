@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // kNumSources, kNumModulators
 #include "dsp/core/fixed_point.h"
+#include "synth/types/limits.h"
 #include <array>
 #include <cstdint>
 
@@ -32,9 +32,9 @@ struct DualSourceControls {
 	std::array<int32_t, kNumSources> wave_index{};  ///< Each source's wavetable index param
 	/// Per source: a source that can change during the note modulates a sample's pitch, so it is not cached.
 	std::array<bool, kNumSources> pitch_mod_disallows_cache{};
-	dsp::Q<31> noise_volume{};         ///< The noise volume param
-	int32_t env0_attack{};             ///< The amplitude envelope's attack param (a slow attack holds the levels still)
-	dsp::Q<28> filter_gain{};          ///< The gain the filters' configuration asks of what goes in (2^28 is unity)
+	dsp::Q<31> noise_volume{}; ///< The noise volume param
+	int32_t env0_attack{};     ///< The amplitude envelope's attack param (an instant attack takes the levels at once)
+	dsp::Q<28> filter_gain{};  ///< The gain the filters' configuration asks of what goes in (2^28 is unity)
 	dsp::Q<24> overall_pitch_adjust{}; ///< The voice's pitch adjust, bend and portamento
 	uint32_t porta_envelope_pos{};     ///< The voice's portamento position; kNoPorta when not gliding
 	int32_t priority_rating{};         ///< The voice's cull rating
@@ -45,11 +45,11 @@ struct DualSourceControls {
 
 /// @brief What the voice derives each block for the DX7 engine from its params; the engine reads no param plane.
 struct Dx7Controls {
-	dsp::Q<31> volume{};               ///< The DX7's level param
-	dsp::Q<24> pitch_adjust{};         ///< The DX7's pitch adjust
-	int32_t amp_mod{};                 ///< The DX7's amplitude-modulation param
-	int32_t env0_attack{};             ///< The amplitude envelope's attack param (a slow attack holds the level still)
-	dsp::Q<28> filter_gain{};          ///< The gain the filters' configuration asks of what goes in (2^28 is unity)
+	dsp::Q<31> volume{};       ///< The DX7's level param
+	dsp::Q<24> pitch_adjust{}; ///< The DX7's pitch adjust
+	int32_t amp_mod{};         ///< The DX7's amplitude-modulation param
+	int32_t env0_attack{};     ///< The amplitude envelope's attack param (an instant attack takes the level at once)
+	dsp::Q<28> filter_gain{};  ///< The gain the filters' configuration asks of what goes in (2^28 is unity)
 	dsp::Q<24> overall_pitch_adjust{}; ///< The voice's pitch adjust, bend and portamento
 	int32_t note_code{};               ///< The note after arpeggiation
 	bool first_render{};               ///< The voice's first block since its note started
@@ -67,8 +67,8 @@ struct FmControls {
 	std::array<dsp::Q<24>, kNumModulators> modulator_pitch_adjust{}; ///< Each modulator's pitch adjust
 	std::array<dsp::Q<31>, kNumModulators> modulator_feedback{};     ///< Each modulator's feedback param
 	dsp::Q<31> overall_osc_amplitude{}; ///< The voice's amplitude, compensated for unison, worked into the carriers'
-	int32_t env0_attack{};             ///< The amplitude envelope's attack param (a slow attack holds the levels still)
-	dsp::Q<28> filter_gain{};          ///< The gain the filters' configuration asks of what goes in (2^28 is unity)
+	int32_t env0_attack{};    ///< The amplitude envelope's attack param (an instant attack takes the levels at once)
+	dsp::Q<28> filter_gain{}; ///< The gain the filters' configuration asks of what goes in (2^28 is unity)
 	dsp::Q<24> overall_pitch_adjust{}; ///< The voice's pitch adjust, bend and portamento
 	bool first_render{};               ///< The voice's first block since its note started
 	bool stereo_unison{};              ///< The unison parts are spread across the stereo field

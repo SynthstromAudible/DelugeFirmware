@@ -35,11 +35,11 @@ struct TreeEntry {
 };
 
 /// @brief The port's own nodes, which `main` never had, so no reference table keys them: the DX7's columns, OSC1's
-///        in DX7 mode (`nodes/sound_dx7.h`), appended after `main`'s own so that no row of `main`'s moves. Each is a
-///        recorded difference (tests/ui-scripts/parity/DIFFERENCES.md).
-inline constexpr std::array<const menu::Node*, 5> kPortOwnNodes{&menu::nodes::dx7_engine, &menu::nodes::dx7_transpose,
+///        in DX7 mode (`nodes/sound_dx7.h`), and the settings' USB port row, each appended after `main`'s own so that
+///        no row of `main`'s moves. Each is a recorded difference (tests/ui-scripts/parity/DIFFERENCES.md).
+inline constexpr std::array<const menu::Node*, 6> kPortOwnNodes{&menu::nodes::dx7_engine,  &menu::nodes::dx7_transpose,
                                                                 &menu::nodes::dx7_amp_mod, &menu::nodes::dx7_phase,
-                                                                &menu::nodes::dx7_level};
+                                                                &menu::nodes::dx7_level,   &menu::nodes::kUsbPort};
 
 /// @brief Whether @p node is one of the port's own (kPortOwnNodes).
 inline bool port_own(const menu::Node& node) {

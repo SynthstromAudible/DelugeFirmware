@@ -45,7 +45,7 @@ using deluge::synth::SourceFacts;
 struct SeatCall {
 	int32_t frame;
 	uint32_t phase;
-	LoopType loop;
+	deluge::synth::LoopType loop;
 };
 struct ReadCall {
 	SampleStretchPort::Head head;
@@ -140,7 +140,7 @@ public:
 		shadows++;
 		older_alive = newer_alive;
 	}
-	SeatResult seat_and_swap(int32_t frame, UQ<24> phase, LoopType loop) override {
+	SeatResult seat_and_swap(int32_t frame, UQ<24> phase, deluge::synth::LoopType loop) override {
 		seat_calls.push_back({.frame = frame, .phase = phase.raw(), .loop = loop});
 		SeatResult result = SeatResult::Started;
 		if (!seats.empty()) {

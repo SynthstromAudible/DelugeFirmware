@@ -17,10 +17,10 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // OscType, SampleRepeatMode
 #include "dsp/core/fixed_point.h"
 #include "plugin/types/interpolation_mode.h"
 #include "synth/sources/input/input_channel.h"
+#include "synth/types/sample_repeat_mode.h"
 
 #include <array>
 #include <cstdint>

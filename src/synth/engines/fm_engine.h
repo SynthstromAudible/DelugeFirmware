@@ -17,10 +17,10 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // kNumModulators, kNumSources, kMaxNumVoicesUnison
 #include "dsp/fixed/noise/cong.h"
 #include "synth/engines/slot_engine.h"
 #include "synth/engines/source_levels.h"
+#include "synth/types/limits.h"
 #include "synth/voice/block_values.h"
 #include "synth/voice/unison_part.h"
 #include "synth/voice/voice_inputs.h"
@@ -50,8 +50,8 @@ public:
 	void randomize_part(int32_t u, dsp::fixed::Cong& noise) override;
 	/// Clears the modulator levels' de-zipper (a new voice, whatever its mode).
 	void reset_levels() { modulator_amplitude_last_time_.fill(dsp::Q<31>{}); }
-	/// Sets the modulator levels to @p modulator_volume: held still on a slow attack's first block, and stored for the
-	/// next block at each block's end, whatever the mode.
+	/// Sets the modulator levels to @p modulator_volume: held still on an instant attack's first block, and stored for
+	/// the next block at each block's end, whatever the mode.
 	void set_levels(std::span<const dsp::Q<31>, kNumModulators> modulator_volume);
 
 	/// Renders @p block's FM into its buffer, which it clears first (FM renders no noise), and stores the source levels

@@ -36,6 +36,7 @@
 #include "support/sound_fixtures.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
+#include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -410,6 +411,18 @@ describe menu_entry_roots("openMenu resolves the root each site's arguments name
 		deluge::ui::scenes::spec::SongFixture midi = deluge::ui::scenes::spec::make_midi_song();
 		expect(entry::openMenu(midi.clip, 0, false, false, false, false)).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().focused()).to_equal(&nodes::root_midi_or_cv);
+		closeGuest();
+
+		// A CV clip takes the same root under main's CV title (`SoundEditor::setup`'s retitle), without the MIDI-only
+		// program page (`midi::ProgramSubMenu::isRelevant`).
+		deluge::ui::scenes::spec::SongFixture cv = deluge::ui::scenes::spec::make_cv_song();
+		expect(entry::openMenu(cv.clip, 0, false, false, false, false)).to_be_true();
+		expect(deluge::ui::scenes::menu_scene().focused()).to_equal(&nodes::root_cv);
+		expect(menu::bindings::relevant(nodes::midi_program, deluge::ui::scenes::menu_scene().menu_context())).to_be_false();
+		closeGuest();
+		deluge::ui::scenes::spec::SongFixture midi_again = deluge::ui::scenes::spec::make_midi_song();
+		expect(entry::openMenu(midi_again.clip, 0, false, false, false, false)).to_be_true();
+		expect(menu::bindings::relevant(nodes::midi_program, deluge::ui::scenes::menu_scene().menu_context())).to_be_true();
 		closeGuest();
 
 		// And the kit-global-FX argument, which is the one fact the site computes for itself

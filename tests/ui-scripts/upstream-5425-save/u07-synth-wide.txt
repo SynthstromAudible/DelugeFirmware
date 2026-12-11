@@ -1,0 +1,13 @@
+# #5425's firmware loads SONGS/SYNTH_LAYERED.XML from the edit card (its own save of u01's song, with the second
+# clip's resonance past 32 bits written in by `make_sources.py --edit`) and saves it under the name the save browser
+# offers: that file, renamed, is tests/fixtures/upstream_5425/SYNTH_LAYERED.XML.
+# card: content/upstream-5425-edit
+100   snapshot boot
+9000  load synth
+16000 snapshot loaded
+16500 button Save down
+16520 button Save up
+18000 snapshot save-browser
+18500 button SelectEnc down
+18520 button SelectEnc up
+23000 snapshot saved

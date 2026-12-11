@@ -16,6 +16,8 @@
  */
 #include "modulation/params/param_behaviour.h"
 
+#include "definitions_cxx.hpp" // X_PITCH_BEND
+
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 

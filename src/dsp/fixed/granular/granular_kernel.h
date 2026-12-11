@@ -18,7 +18,7 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // kSampleRate
+#include "base/sample_rate.h" // base::kSampleRate
 #include "dsp/core/detail/raw_ops.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
@@ -172,7 +172,7 @@ struct Granular {
 			// Raw: quick_log's integer octaves of the knob's word.
 			const int32_t raw = std::clamp<int32_t>((quick_log(c.rate.raw()) - 364249088) >> 21, 0, 256);
 			const int32_t hz = std::max<int32_t>(1, ((360 * raw >> 8) * raw >> 8)); // 0 - 180 Hz, half-Hz units
-			l.period = (kSampleRate << 1) / hz;
+			l.period = (static_cast<int32_t>(base::kSampleRate) << 1) / hz;
 		}
 		if (size_changed) {
 			s.knobs.density = c.density;

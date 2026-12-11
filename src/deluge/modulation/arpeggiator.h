@@ -196,7 +196,7 @@ struct ArpJustNoteCode {
 /// returns the index of the first note whose noteCode is >= the one given.
 inline int32_t searchArpNotes(deluge::fast_vector<ArpNote> const& notes, int32_t noteCode) {
 	auto it = std::lower_bound(notes.begin(), notes.end(), noteCode, [](ArpNote const& note, int32_t code) {
-		return note.inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)] < code;
+		return note.inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)] < code;
 	});
 	return static_cast<int32_t>(it - notes.begin());
 }
@@ -435,10 +435,10 @@ public:
 
 private:
 	static int16_t& code_of(ArpNote& note) {
-		return note.inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)];
+		return note.inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)];
 	}
 	static int16_t code_of(const ArpNote& note) {
-		return note.inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)];
+		return note.inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)];
 	}
 	/// @brief Every place a code is kept that changes with @p from: the held notes, the order played, and the codes
 	///        sounding now.
