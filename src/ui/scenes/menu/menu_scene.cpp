@@ -123,10 +123,10 @@ SceneKind MenuScene::kind() const {
 }
 
 std::span<const Node* const> MenuScene::roots() {
-	// One slot per `MenuContext::Root`, and every one of them filled. This array is `on_enter`'s "arg 0 means the root
-	// the context chose" lookup, and adding or re-pointing a root is a change to this array alone. One node per
-	// `MenuContext::Root`, in enumerator order. `Root::MidiOrCv` holds the MIDI-titled spelling of that root -- the
-	// title `origin/main:src/deluge/gui/ui/menus.cpp`'s constructor gives it; a caller on a CV output takes
+	// One slot per `MenuContext::Root`, in enumerator order, and every one of them filled: `root_for` reads it for
+	// `on_enter`'s "arg 0 means the root the context chose", and adding or re-pointing a root is a change to this array
+	// alone. `Root::MidiOrCv` holds the MIDI-titled spelling of that root -- the title
+	// `origin/main:src/deluge/gui/ui/menus.cpp`'s constructor gives it; `root_for` gives a CV output
 	// `nodes::midi_or_cv_root(ctx)` instead (`nodes/roots.h`'s note). `NoteEditor`/`NoteRowEditor` are the last two: a
 	// menu opened with `ctx.root` set to either (`openMenu`'s `NoteMode`) re-roots here through `on_enter`'s
 	// `arg == 0` path (`MenuScene::open`'s warning), exactly as every other root does.
@@ -136,6 +136,15 @@ std::span<const Node* const> MenuScene::roots() {
 	    &nodes::root_kit_global_fx, &nodes::root_settings,   &nodes::note_editor_root, &nodes::note_row_editor_root,
 	};
 	return kRoots;
+}
+
+const Node* MenuScene::root_for(const MenuContext& ctx) {
+	if (ctx.root == MenuContext::Root::MidiOrCv) {
+		return &nodes::midi_or_cv_root(ctx);
+	}
+	const std::span<const Node* const> r = roots();
+	const auto i = static_cast<size_t>(ctx.root);
+	return i < r.size() ? r[i] : nullptr;
 }
 
 void MenuScene::retarget(const Node& node) {
@@ -271,11 +280,9 @@ bool MenuScene::enter(const SceneId& id) {
 		}
 	}
 	else {
-		// Arg 0 means "the root this context chose" -- the fallback through
-		// `roots()`. It refuses (returns false below) only if `ctx_.root` is out of range.
-		const std::span<const Node* const> r = roots();
-		const size_t i = static_cast<size_t>(ctx_.root);
-		target = i < r.size() ? r[i] : nullptr;
+		// Arg 0 means "the root this context chose" (`root_for`). It refuses (returns false below) only if `ctx_.root`
+		// is out of range.
+		target = root_for(ctx_);
 	}
 	if (target == nullptr) {
 		return false;
@@ -533,9 +540,8 @@ bool MenuScene::reroot_to_page_listing(const Node& item) {
 	if (!ctx_.horizontal_menus) {
 		return false;
 	}
-	const std::span<const Node* const> r = roots();
-	const size_t i = static_cast<size_t>(ctx_.root);
-	if (i >= r.size() || r[i] == nullptr) {
+	const Node* const root = root_for(ctx_);
+	if (root == nullptr) {
 		return false;
 	}
 	// `maybeGetParentMenu`'s search: the first menu of the root's chain that lists the item, which for an oscillator's
@@ -551,7 +557,7 @@ bool MenuScene::reroot_to_page_listing(const Node& item) {
 		}
 	}
 	if (page == nullptr && !kit_global_shortcut_context().has_value()) {
-		page = horizontal_page_listing(*r[i], item);
+		page = horizontal_page_listing(*root, item);
 	}
 	if (page == nullptr) {
 		return false;

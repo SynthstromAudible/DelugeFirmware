@@ -360,9 +360,9 @@ inline constexpr const Node* kMidiProgramChildren[] = {&midi_bank, &midi_sub_ban
 /// `midiProgramMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`) is a `midi::ProgramSubMenu`
 /// (`origin/main:src/deluge/gui/menu_item/midi/program.h`), a horizontal menu, whose name *is* its title
 /// (`STRING_FOR_MIDI_PROGRAM_MENU_TITLE`, the only string its constructor is given), FIXED layout with two slots and
-/// `Layout::FIXED` (`with_fixed_columns`).
-inline constexpr Node midi_program = with_fixed_columns(
-    submenu(sid(String::STRING_FOR_MIDI_PROGRAM_MENU_TITLE), kMidiProgramChildren, Layout::Horizontal));
+/// `Layout::FIXED` (`with_fixed_columns`). It is listed for a MIDI output alone (`ProgramSubMenu::isRelevant`).
+inline constexpr Node midi_program = with_fixed_columns(submenu(
+    sid(String::STRING_FOR_MIDI_PROGRAM_MENU_TITLE), kMidiProgramChildren, Layout::Horizontal, relevance::is_midi_out));
 
 // The MIDI/CV arpeggiator: `arpMenuMIDIOrCV` (`origin/main:src/deluge/gui/ui/menus.cpp`) differs from `arpMenu` only in
 // its basic page, whose gate and rate live on `ArpeggiatorSettings` rather than in a param collection (`midi_cv::Gate`
