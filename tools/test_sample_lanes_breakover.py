@@ -1,4 +1,10 @@
-"""Unit tests for sample_lanes_breakover.py, over synthetic dsp_bench.py runs."""
+"""Unit tests for sample_lanes_breakover.py, over synthetic dsp_bench.py runs.
+
+Gate sample-lanes-breakover:
+    the shaper layout breakover script: tone case names parse, costs divide by blocks, samples and parts, a cold case
+    loses its own run's cache sweep and a cold run without one exits 2 naming the file, the winner and breakover part
+    count are right, `choice` takes cold and names a width warm disagrees on, and every batch command is printed
+"""
 
 import contextlib
 import io
