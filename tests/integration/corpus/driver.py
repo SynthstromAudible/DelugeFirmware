@@ -399,15 +399,28 @@ def self_checking_sweep(
 
 # The firmware version a save records, in either of its forms: the JSON key and the XML attribute.
 _FIRMWARE_VERSION = re.compile(
-    rb'("firmwareVersion"\s*:\s*"|\bfirmwareVersion=")[^"]*"'
+    rb'("firmwareVersion"\s*:\s*"|\bfirmwareVersion=")([^"]*)"'
+)
+_COMPATIBLE_FIRMWARE = re.compile(
+    rb'("earliestCompatibleFirmware"\s*:\s*"|\bearliestCompatibleFirmware=")([^"]*)"'
 )
 
 
 def save_digest(saved: bytes) -> str:
     """The sha256 a round-trip fixture records for a save: the save's bytes with the firmware version it records
-    emptied, since that names the firmware that wrote the file, not what the file holds -- a version bump changes no
-    fixture."""
-    return hashlib.sha256(_FIRMWARE_VERSION.sub(rb'\1"', saved)).hexdigest()
+    emptied, and its earliest compatible firmware where that names the same version (a layered save's), since those
+    name the firmware that wrote the file, not what the file holds -- a version bump changes no fixture."""
+    found = _FIRMWARE_VERSION.search(saved)
+    version = found.group(2) if found else None
+    # A layered save's earliest compatible firmware is the one that wrote it, so it moves with the version too; any
+    # other floor (an unlayered save's 4.1.0-alpha) says what can read the file, and counts
+    normalized = _FIRMWARE_VERSION.sub(rb'\1"', saved)
+    if version:
+        normalized = _COMPATIBLE_FIRMWARE.sub(
+            lambda m: m.group(1) + b'"' if m.group(2) == version else m.group(0),
+            normalized,
+        )
+    return hashlib.sha256(normalized).hexdigest()
 
 
 if __name__ == "__main__":
