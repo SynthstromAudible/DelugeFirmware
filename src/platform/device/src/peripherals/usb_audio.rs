@@ -154,11 +154,13 @@ impl WireTap for Tap {
     }
 }
 
-/// The sender: the render's alone, set once, before the host can enable the endpoint.
+/// The sender: the render's alone, set by each device session's [`build`] before the host can enable the endpoint, and
+/// cleared by its [`end_session`].
 static mut SENDER: Option<ToHostSender<Sink>> = None;
 /// The from-host tracker, shared by the reader and the question of whether the host is streaming.
 static TRACKER: Mutex<RefCell<Option<FromHostTracker<Tap>>>> = Mutex::new(RefCell::new(None));
-/// The ring the stream from the host fills, as the stream lends it back for reading: set once, at build.
+/// The ring the stream from the host fills, as the stream lends it back for reading: set at build, null between
+/// device sessions.
 static FROM_HOST_RING: AtomicPtr<u32> = AtomicPtr::new(core::ptr::null_mut());
 /// The from-host reader: one consumer, the drive (via [`read_block`]), which never runs on two tiers at once.
 static mut READER: FromHostReader = FromHostReader::new();
@@ -240,7 +242,8 @@ pub(crate) fn build(
     USB_SAMPLE_RATE.store(SAMPLE_RATE_HZ, Ordering::Release);
     let (class, ep_out, ep_in) =
         AudioClass::<CAPTURE_CHANNELS>::new_in_words(builder, SPEAKER_MAX_PACKET);
-    // SAFETY: `build` runs once, so the memory is lent here and nowhere else.
+    // SAFETY: one device session at a time builds, and the last one's streams, which held the memory, were dropped in
+    // its [`end_session`]; so the memory is lent here and nowhere else.
     unsafe {
         let descs = &mut (*uncached(addr_of_mut!(PACKET_DESCS))).0;
         let sink = Sink(ep_in.into_dma_stream(
@@ -345,6 +348,21 @@ impl Handler for AudioHandler {
     fn control_in<'a>(&'a mut self, req: Request, buf: &'a mut [u8]) -> Option<InResponse<'a>> {
         self.class.control_in(req, buf)
     }
+}
+
+/// A device session is over (the port changes role): both streams idle and their DMA streams dropped, so the audio
+/// port reads as nothing sent or received until a later session's host streams again. `PRESENT` keeps the start's
+/// choice.
+pub(crate) fn end_session() {
+    AudioHandler::idle_all();
+    critical_section::with(|cs| {
+        // SAFETY: the sender's one user is the drive, on the audio tier, which preempts this task and so is not inside
+        // `send_block` while it runs, and can't start inside the critical section; with the capture stream idle (above)
+        // and the sender gone, it won't reach for it again.
+        unsafe { *addr_of_mut!(SENDER) = None };
+        *TRACKER.borrow_ref_mut(cs) = None;
+        FROM_HOST_RING.store(core::ptr::null_mut(), Ordering::Release);
+    });
 }
 
 #[unsafe(no_mangle)]

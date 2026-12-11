@@ -41,6 +41,12 @@ pub fn session_for(role: Role) -> Session {
     }
 }
 
+/// The session the port starts with: the role the start asked for, unless one was set after the settings were read
+/// and before the start, which is newer.
+pub fn plan_first_session(start_role: Role, set_before_start: Option<Role>) -> Session {
+    session_for(set_before_start.unwrap_or(start_role))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -52,6 +58,16 @@ mod tests {
         assert_eq!(role_from_c(2), Role::Devices);
         assert_eq!(role_from_c(3), Role::Auto);
         assert_eq!(role_from_c(255), Role::Auto);
+    }
+
+    #[test]
+    fn the_first_session_is_the_newest_role_asked_for() {
+        assert_eq!(plan_first_session(Role::Computer, None), Session::Device);
+        assert_eq!(
+            plan_first_session(Role::Computer, Some(Role::Devices)),
+            Session::Host
+        );
+        assert_eq!(plan_first_session(Role::Auto, None), Session::Window);
     }
 
     #[test]
