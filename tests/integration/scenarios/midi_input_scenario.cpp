@@ -249,6 +249,17 @@ void leg_usb_note() {
 }
 
 // Bug 1: USB input stopped while the card was busy.
+// A note the computer sends as it connects is read in the routine that connects it.
+void leg_computer_first() {
+	fresh(&MIDIDeviceManager::upstreamUSBMIDICable1);
+	deluge_host_usb_midi_attach(false);
+	playbackHandler.midiRoutine();
+	deluge_host_usb_midi_attach(true);
+	usb_in({{0x09, 0x90, 0x3C, 0x40}});
+	playbackHandler.midiRoutine();
+	check("COMPUTER-FIRST", take_din(), {0x90, 0x3C, 0x40});
+}
+
 void leg_sd_busy() {
 	fresh(&MIDIDeviceManager::upstreamUSBMIDICable1);
 	const bool held = deluge_host_storage_hold_fs(true);
@@ -527,14 +538,14 @@ void leg_endpoint_read() {
 	DelugeMidiEndpoint device = endpoint("MI-EP", 2, 2, 0x1234, 0x5678);
 	deluge_host_usb_endpoint_attach(1, &device);
 	DelugeMidiEndpoint seen{};
-	const bool present = deluge_midi_usb_host_endpoint(1, &seen);
+	const bool present = deluge_midi_endpoint(deluge_midi_usb_host_port(1), &seen);
 	endpoint_in(1, {{0x19, 0x90, 0x3C, 0x40}});
 	std::array<DelugeMidiUmp, 4> read{};
 	const uint32_t n = deluge_midi_read_ump(deluge_midi_usb_host_port(1), read.data(), read.size());
 	const uint32_t word = n == 1 ? read[0].words[0] : 0;
 	deluge_host_usb_endpoint_detach(1);
 	DelugeMidiEndpoint gone{};
-	const bool after = deluge_midi_usb_host_endpoint(1, &gone);
+	const bool after = deluge_midi_endpoint(deluge_midi_usb_host_port(1), &gone);
 	check("ENDPOINT-READ",
 	      {static_cast<uint8_t>(present), static_cast<uint8_t>(std::string_view{seen.name} == "MI-EP"),
 	       static_cast<uint8_t>(seen.generation != 0), seen.cables_from_device,
@@ -544,25 +555,11 @@ void leg_endpoint_read() {
 	      {1, 1, 1, 2, 0x12, 1, 0x21, 0x90, 0x3C, 0x40, 0});
 }
 
-constexpr void (*kLegs[])() = {leg_usb_note,
-                               leg_sd_busy,
-                               leg_transfers,
-                               leg_cable,
-                               leg_overflow_usb,
-                               leg_overflow_din,
-                               leg_usb_corrupt,
-                               leg_cin_mismatch,
-                               leg_sysex_running_status,
-                               leg_tune,
-                               leg_stale,
-                               leg_malformed,
-                               leg_interleave,
-                               leg_din_realtime,
-                               leg_detach,
-                               leg_clock_receive,
-                               leg_clock_song_position,
-                               leg_sysex_id,
-                               leg_endpoint_read};
+constexpr void (*kLegs[])() = {leg_usb_note,      leg_computer_first,       leg_sd_busy,      leg_transfers,
+                               leg_cable,         leg_overflow_usb,         leg_overflow_din, leg_usb_corrupt,
+                               leg_cin_mismatch,  leg_sysex_running_status, leg_tune,         leg_stale,
+                               leg_malformed,     leg_interleave,           leg_din_realtime, leg_detach,
+                               leg_clock_receive, leg_clock_song_position,  leg_sysex_id,     leg_endpoint_read};
 
 void run_tick() {
 	switch (g_stage) {

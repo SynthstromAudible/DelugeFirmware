@@ -216,11 +216,6 @@ pub extern "C" fn deluge_midi_service() {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn deluge_midi_usb_peripheral_connected() -> bool {
-    crate::peripherals::usb_midi_host::peripheral_live()
-}
-
-#[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_poll_usb_host_event() -> DelugeUsbHostEvent {
     stub_log!("deluge_midi_poll_usb_host_event");
     USB_HOST_NONE
@@ -275,7 +270,6 @@ abi_pin!(
     deluge_midi_port_count,
     deluge_midi_read_ump,
     deluge_midi_service,
-    deluge_midi_usb_peripheral_connected,
     deluge_signal_read,
     deluge_signal_write,
     deluge_trigger_clock_host_edge,

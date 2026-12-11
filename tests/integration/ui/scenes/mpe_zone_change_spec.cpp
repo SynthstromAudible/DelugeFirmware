@@ -201,10 +201,12 @@ describe mpe_zone_change("an MPE configuration message received through the engi
 	it("forgets the notes held on the computer's ports when the computer goes", _ {
 		Rig rig;
 		deluge::midi::Device& usb = MIDIDeviceManager::upstreamUSBMIDICable1;
-		MIDIDeviceManager::notePeripheralConnected(0, true);
+		deluge_host_usb_midi_attach(true);
+		midiEngine.checkIncomingUsbMidi();
 		Rig::note_on(usb, 5, 64);
 		expect(usb.group().held(5, 64)).to_be_true();
-		MIDIDeviceManager::notePeripheralConnected(0, false);
+		deluge_host_usb_midi_attach(false);
+		midiEngine.checkIncomingUsbMidi();
 		expect(usb.group().held(5, 64)).to_be_false();
 	});
 

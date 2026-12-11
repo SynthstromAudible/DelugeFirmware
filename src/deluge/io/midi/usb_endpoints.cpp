@@ -23,6 +23,7 @@
 #include "io/midi/midi_engine.h"
 #include "util/notify.h"
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -42,19 +43,56 @@ bool sent_midi(std::string_view name) {
 	return name != "Synthstrom MIDI Foot Controller" && name != "LUMI Keys BLOCK";
 }
 
+/// The hosted slot behind @p port, if it is one.
+std::optional<uint8_t> slot_of(DelugeMidiPort port) {
+	for (uint8_t slot = 0; slot < MAX_NUM_USB_MIDI_DEVICES; slot++) {
+		if (deluge_midi_usb_host_port(slot) == port) {
+			return slot;
+		}
+	}
+	return std::nullopt;
+}
+
 } // namespace
 
 void UsbEndpoints::poll() {
-	for (uint8_t slot = 0; slot < seen_.size(); slot++) {
+	// Every port the app follows, not only deluge_midi_port_count()'s: a board with nothing on it may count none, and
+	// what went must still be seen going. DIN is always there.
+	for (DelugeMidiPort port = DELUGE_MIDI_DIN + 1; port < seen_.size(); port++) {
 		DelugeMidiEndpoint endpoint{};
-		const uint32_t generation = deluge_midi_usb_host_endpoint(slot, &endpoint) ? endpoint.generation : 0;
-		if (generation == seen_[slot]) {
+		const uint32_t generation = deluge_midi_endpoint(port, &endpoint) ? endpoint.generation : 0;
+		if (generation == seen_[port]) {
 			continue;
 		}
-		if (seen_[slot] != 0) {
-			disconnect(slot);
+		if (seen_[port] != 0) {
+			disconnect_port(port);
 		}
-		seen_[slot] = generation != 0 && connect(slot, endpoint) ? generation : 0;
+		seen_[port] = generation != 0 && connect_port(port, endpoint) ? generation : 0;
+	}
+}
+
+bool UsbEndpoints::computer_connected() const {
+	return seen_[deluge_midi_usb_peripheral_port()] != 0;
+}
+
+bool UsbEndpoints::connect_port(DelugeMidiPort port, const DelugeMidiEndpoint& endpoint) {
+	if (port == deluge_midi_usb_peripheral_port()) {
+		// The computer's cables are the Deluge's own upstream devices, whatever it reports (their mapping is 5b2's).
+		MIDIDeviceManager::configuredAsPeripheral(kController);
+		return true;
+	}
+	const std::optional<uint8_t> slot = slot_of(port);
+	return !slot || connect(*slot, endpoint);
+}
+
+void UsbEndpoints::disconnect_port(DelugeMidiPort port) {
+	if (port == deluge_midi_usb_peripheral_port()) {
+		MIDIDeviceManager::detachedAsPeripheral(kController);
+		midiEngine.abandon_peripheral_sysex();
+		return;
+	}
+	if (const std::optional<uint8_t> slot = slot_of(port)) {
+		disconnect(*slot);
 	}
 }
 

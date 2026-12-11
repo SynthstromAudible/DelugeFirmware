@@ -95,12 +95,11 @@ void sendMCMsNowIfNeeded(deluge::midi::Device& device);
 /// Every cable forgets the notes it holds: they were for the song that is going.
 void forgetHeldNotes();
 
-/// @brief Follow the USB peripheral's configured state: a host configuring the Deluge connects the upstream cables
-///        (`configuredAsPeripheral`), and its going away disconnects them (`detachedAsPeripheral`). Only a change acts.
-///        The BSP owns the USB stack and reports the state; the MIDI routine passes it on.
-/// @param ip        The USB controller.
-/// @param connected Whether a host has the Deluge configured now.
-void notePeripheralConnected(int32_t ip, bool connected);
+/// @brief A computer configured the Deluge as its USB device: the upstream cables connect on controller @p ip's
+///        peripheral connection. Called by the USB endpoint handler for each new connection.
+void configuredAsPeripheral(int32_t ip);
+/// @brief The computer went: the upstream cables disconnect from controller @p ip's peripheral connection.
+void detachedAsPeripheral(int32_t ip);
 void writeDevicesToFile();
 void readAHostedDeviceFromFile(Deserializer& reader);
 

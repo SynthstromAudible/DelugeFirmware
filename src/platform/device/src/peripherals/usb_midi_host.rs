@@ -108,8 +108,10 @@ pub fn record_sent(packet: [u8; PACKET_BYTES]) {
 pub extern "C" fn deluge_host_usb_midi_attach(attached: bool) {
     lock(&INPUT).clear();
     lock(&OUTPUT).clear();
-    ATTACHED.store(attached, Ordering::Relaxed);
-    reconnect();
+    // Attaching what is attached keeps the connection, as a repeated SET_CONFIGURATION does on the board.
+    if ATTACHED.swap(attached, Ordering::Relaxed) != attached {
+        reconnect();
+    }
     DECODER_RESET.store(true, Ordering::Relaxed);
 }
 

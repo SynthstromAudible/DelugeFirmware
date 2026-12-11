@@ -105,6 +105,9 @@ public:
 
 	/// @brief Sends what fits of each SysEx in progress; while no computer is connected, abandons those on its port.
 	void pumpOutgoingSysex();
+	/// @brief The computer went: abandons and frees the SysEx senders on its port, and has the board forget a SysEx
+	///        it had half-sent there.
+	void abandon_peripheral_sysex();
 
 	/// @name Sending to a device: to its routes
 	/// @{

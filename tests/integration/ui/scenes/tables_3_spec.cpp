@@ -27,6 +27,7 @@
 ///       last group asks that it asked every row (`OracleTable::unasked`).
 
 #include "gui/ui/menu_view_of.h"
+#include "libdeluge/midi_io.h"
 #include "support/main_numbering.h"
 #include "support/sound_fixtures.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -2604,12 +2605,15 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 
 	it("lists the two upstream USB ports once a host configures the Deluge, and drops them when it goes", _ {
 		// main's USB stack calls `configuredAsPeripheral` on SET_CONFIGURATION and `detachedAsPeripheral` on detach;
-		// here the MIDI routine reports the BSP's configured state through `notePeripheralConnected`.
+		// here the MIDI routine connects the computer the board reports as the peripheral port's endpoint.
 		CableFixture cables;
 		cables.set(1, 0, 0, {});
+		deluge_host_usb_midi_attach(false);
+		midiEngine.checkIncomingUsbMidi();
 		expect(listed_devices().size()).to_equal(size_t{1});
 
-		MIDIDeviceManager::notePeripheralConnected(0, true);
+		deluge_host_usb_midi_attach(true);
+		midiEngine.checkIncomingUsbMidi();
 		const std::vector<deluge::midi::DeviceId> rows = listed_devices();
 		expect(rows.size()).to_equal(size_t{3});
 		if (rows.size() == 3) {
@@ -2618,24 +2622,28 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		}
 		expect(peripheralConnections[0].cable[0]).to_equal(&MIDIDeviceManager::upstreamUSBMIDICable1);
 
-		MIDIDeviceManager::notePeripheralConnected(0, false);
+		deluge_host_usb_midi_attach(false);
+		midiEngine.checkIncomingUsbMidi();
 		expect(listed_devices().size()).to_equal(size_t{1});
 		expect(peripheralConnections[0].cable[0]).to_be_null();
 	});
 
-	it("acts on a change of the configured state only, as the USB stack's two callbacks did", _ {
-		// A repeated `true` must not run `configuredAsPeripheral` again (it would re-send the capability messages);
-		// a disconnect the cables already know of must not run `detachedAsPeripheral`.
+	it("connects once for a computer that stays, and again for one replugged between looks", _ {
+		// A computer still there must not run `configuredAsPeripheral` again (it would re-send the capability
+		// messages); one unplugged and plugged in again between two routines is a new connection, and connects anew.
 		CableFixture cables;
 		cables.set(1, 0, 0, {});
-		MIDIDeviceManager::notePeripheralConnected(0, true);
-		MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots = 0; // a marker: a second configure would set it again
-		MIDIDeviceManager::notePeripheralConnected(0, true);
+		deluge_host_usb_midi_attach(true);
+		midiEngine.checkIncomingUsbMidi();
+		MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots = 0; // a marker: a second connect sets it again
+		midiEngine.checkIncomingUsbMidi();
 		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots)).to_equal(0);
-		MIDIDeviceManager::notePeripheralConnected(0, false);
-		MIDIDeviceManager::upstreamUSBMIDICable2.connection().slots = 1; // a marker: a second detach would clear it
-		MIDIDeviceManager::notePeripheralConnected(0, false);
-		expect(int(MIDIDeviceManager::upstreamUSBMIDICable2.connection().slots)).to_equal(1);
+		deluge_host_usb_midi_attach(false);
+		deluge_host_usb_midi_attach(true); // replugged between two looks
+		midiEngine.checkIncomingUsbMidi();
+		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots)).to_equal(1);
+		deluge_host_usb_midi_attach(false);
+		midiEngine.checkIncomingUsbMidi();
 	});
 
 	it("opening the USB device opens the MIDI routine's USB reads, as openUSBPeripheral did", _ {

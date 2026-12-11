@@ -20,29 +20,44 @@
 #include "board_config.h" // MAX_NUM_USB_MIDI_DEVICES
 #include "libdeluge/midi_io.h"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace deluge::midi {
 
-/// Hosted USB-MIDI slots, connected and disconnected as the board reports them.
+/// The USB-MIDI ports' connections, connected and disconnected as the board reports them: the computer the Deluge is
+/// plugged into, and each hosted slot's device.
 ///
-/// The board reports each slot's device as level state (deluge_midi_usb_host_endpoint): a generation, new for each
-/// device plugged in. The app's routine compares each slot with what it last connected there, and disconnects,
-/// connects or replaces what changed, so a device unplugged and another plugged in between two routines is still
-/// seen as a change.
+/// The board reports what is on each port as level state (deluge_midi_endpoint): a generation, new for each
+/// connection. The MIDI routine compares each port with what it last connected there, and disconnects, connects or
+/// replaces what changed, so a connection that went and another that came between two routines (a computer replugged,
+/// a device swapped) is still seen as a change.
 class UsbEndpoints {
 public:
-	/// Compare each slot with the board and connect, disconnect or replace what changed. Runs on the app loop.
+	/// Compare each USB port with the board and connect, disconnect or replace what changed. Runs on the MIDI routine,
+	/// before its reads.
 	void poll();
 
+	/// Whether the app has a computer connected.
+	[[nodiscard]] bool computer_connected() const;
+
 private:
+	/// Ports the app follows: DIN, the computer and the hosted slots.
+	static constexpr std::size_t kPorts = 2 + MAX_NUM_USB_MIDI_DEVICES;
+
+	/// Connect @p endpoint, what the board reports on @p port. False when it could not be (out of RAM), so the next
+	/// poll tries again.
+	static bool connect_port(DelugeMidiPort port, const DelugeMidiEndpoint& endpoint);
+	/// Disconnect whatever is connected on @p port.
+	static void disconnect_port(DelugeMidiPort port);
+
 	/// Connect @p endpoint, the device the board reports in @p slot. False when it could not be (out of RAM), so the
 	/// next poll tries again; a device with no cables is not connected, and true.
 	static bool connect(uint8_t slot, const DelugeMidiEndpoint& endpoint);
 	/// Disconnect whatever is connected in @p slot.
 	static void disconnect(uint8_t slot);
 
-	std::array<uint32_t, MAX_NUM_USB_MIDI_DEVICES> seen_{}; ///< each slot's generation last connected (0: none)
+	std::array<uint32_t, kPorts> seen_{}; ///< each port's generation last connected (0: none)
 };
 
 /// The app's hosted slots.

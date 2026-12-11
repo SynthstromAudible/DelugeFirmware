@@ -101,11 +101,6 @@ typedef struct DelugeMidiEndpoint {
 	char cable_names[DELUGE_USB_MAX_CABLES][DELUGE_USB_CABLE_NAME_BYTES];
 } DelugeMidiEndpoint;
 
-/// The device in hosted slot `slot`, if any: true with `*out` filled, else false. Level state: the app compares
-/// `generation` with what it last saw to learn the slot's device changed, however often it changed between looks.
-/// [task]
-bool deluge_midi_usb_host_endpoint(uint8_t slot, DelugeMidiEndpoint* out) DELUGE_NOEXCEPT;
-
 /// What is on `port`, if anything: true with `*out` filled, else false (`*out` untouched). DIN is always there; the
 /// computer is there while it has configured the Deluge as its USB device; a hosted slot while a device is plugged in.
 /// A port at or past deluge_midi_port_count() reads false. Level state: the app compares `generation` with what it
@@ -136,10 +131,6 @@ uint32_t deluge_midi_read_ump(DelugeMidiPort port, DelugeMidiUmp* dst, uint32_t 
 /// the app. (DIN has no state machine; a BSP whose executor already drives the
 /// USB task may make this a no-op.) [task]
 void deluge_midi_service(void) DELUGE_NOEXCEPT;
-
-/// True when, as a USB peripheral, a host is attached (has enumerated us).
-/// Meaningless in host mode. [task]
-bool deluge_midi_usb_peripheral_connected(void) DELUGE_NOEXCEPT;
 
 /// @brief A USB-host enumeration event observed since the last poll.
 ///

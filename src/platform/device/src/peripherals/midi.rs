@@ -112,11 +112,6 @@ pub extern "C" fn deluge_midi_service() {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn deluge_midi_usb_peripheral_connected() -> bool {
-    usb_midi::connected()
-}
-
-#[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_poll_usb_host_event() -> DelugeUsbHostEvent {
     use crate::sys::{
         DelugeUsbHostEvent_DELUGE_USB_HOST_DEVICE_NOT_RECOGNIZED as NOT_RECOGNIZED,
@@ -142,5 +137,4 @@ abi_pin!(
     deluge_midi_port_count,
     deluge_midi_read_ump,
     deluge_midi_service,
-    deluge_midi_usb_peripheral_connected,
 );

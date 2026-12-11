@@ -577,11 +577,13 @@ struct LateDevice {
 		const std::string_view text{name};
 		std::copy_n(text.data(), std::min(text.size(), sizeof(endpoint.name) - 1), endpoint.name);
 		deluge_host_usb_endpoint_attach(static_cast<uint8_t>(slot), &endpoint);
-		MIDIDeviceManager::slowRoutine();
+		midiEngine.checkIncomingUsbMidi(); // connects what the board reports
+		MIDIDeviceManager::slowRoutine();  // runs its connect hook
 	}
 	void unplug() const {
 		deluge_host_usb_endpoint_detach(static_cast<uint8_t>(slot));
-		MIDIDeviceManager::slowRoutine();
+		midiEngine.checkIncomingUsbMidi(); // connects what the board reports
+		MIDIDeviceManager::slowRoutine();  // runs its connect hook
 	}
 };
 

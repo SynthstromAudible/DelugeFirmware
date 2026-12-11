@@ -132,23 +132,6 @@ pub extern "C" fn deluge_midi_usb_host_port(slot: u8) -> DelugeMidiPort {
     host_port(slot)
 }
 
-/// Copies `slot`'s device's details to `out`; false (and `out` untouched) for an empty slot.
-///
-/// # Safety
-///
-/// `out` points to a writable `DelugeMidiEndpoint`, or is null.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn deluge_midi_usb_host_endpoint(
-    slot: u8,
-    out: *mut DelugeMidiEndpoint,
-) -> bool {
-    if usize::from(slot) >= SLOTS {
-        return false;
-    }
-    // SAFETY: as the caller's.
-    unsafe { deluge_midi_endpoint(host_port(slot), out) }
-}
-
 /// The computer's connection's generation, 0 while none is (or the port is a host).
 #[cfg(target_os = "none")]
 fn computer_generation() -> u32 {
@@ -216,6 +199,5 @@ pub unsafe extern "C" fn deluge_midi_endpoint(
 abi_pin!(
     deluge_midi_endpoint,
     deluge_midi_usb_peripheral_port,
-    deluge_midi_usb_host_port,
-    deluge_midi_usb_host_endpoint
+    deluge_midi_usb_host_port
 );

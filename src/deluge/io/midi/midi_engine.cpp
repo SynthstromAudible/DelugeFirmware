@@ -27,6 +27,7 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/sysex.h"
+#include "io/midi/usb_endpoints.h"
 #include "libdeluge/midi_io.h"
 #include "libdeluge/system.h"
 #include "mem_functions.h"
@@ -313,19 +314,22 @@ bool MidiEngine::sendSysex(DelugeMidiPort port, uint8_t cable, std::span<const u
 	return true;
 }
 
+void MidiEngine::abandon_peripheral_sysex() {
+	const DelugeMidiPort peripheral = usbPeripheralPort();
+	const bool abandoned = std::ranges::any_of(outgoingSysex, [peripheral](const PooledSender& p) {
+		return p.claimed && p.port == peripheral && p.sender.busy();
+	});
+	forget_port(peripheral);
+	if (abandoned) {
+		// A write while no computer is connected forgets the board's half-sent SysEx too, so the next one starts clean.
+		(void)deluge_midi_write_ump(peripheral, nullptr, 0, outputStamp_);
+	}
+}
+
 void MidiEngine::pumpOutgoingSysex() {
-	// No computer connected (in host mode never): a SysEx to it is abandoned
-	if (!deluge_midi_usb_peripheral_connected()) {
-		const DelugeMidiPort peripheral = usbPeripheralPort();
-		const bool abandoned = std::ranges::any_of(outgoingSysex, [peripheral](const PooledSender& p) {
-			return p.claimed && p.port == peripheral && p.sender.busy();
-		});
-		forget_port(peripheral);
-		if (abandoned) {
-			// A write while no computer is connected forgets the board's half-sent SysEx too, so the next one starts
-			// clean.
-			(void)deluge_midi_write_ump(peripheral, nullptr, 0, outputStamp_);
-		}
+	// No computer connected (in host mode never): a SysEx begun to it since is abandoned too
+	if (!deluge::midi::usb_endpoints().computer_connected()) {
+		abandon_peripheral_sysex();
 	}
 	if (outgoingSysex[kDinSender].sender.busy()) {
 		pump(outgoingSysex[kDinSender].sender, DELUGE_MIDI_DIN, outputStamp_);
@@ -493,12 +497,10 @@ void MidiEngine::checkIncomingUsbMidi() {
 		return;
 	}
 	check_incoming_usb();
+	// The computer and the hosted devices connect and disconnect as the board reports them, before their reads
+	deluge::midi::usb_endpoints().poll();
 
 	for (int32_t ip = 0; ip < DELUGE_USB_NUM_CONTROLLERS; ip++) {
-		// The USB stack's `usb_peri_configured` / `usb_peri_detach`: the BSP owns the stack, so the configured
-		// state is read here and the upstream cables follow it (never connected in host mode).
-		MIDIDeviceManager::notePeripheralConnected(ip, deluge_midi_usb_peripheral_connected());
-
 		// The computer's connection, then each hosted slot's: one with no cables reads nothing
 		for (int32_t d = -1; d < MAX_NUM_USB_MIDI_DEVICES; d++) {
 			ConnectedUSBMIDIDevice& device = d < 0 ? peripheralConnections[ip] : connectedUSBMIDIDevices[ip][d];
