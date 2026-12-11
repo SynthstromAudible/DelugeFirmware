@@ -1552,6 +1552,42 @@ describe bench_runner("The DSP benchmark runner", ${
 			expect(lines.back()).to_equal("BENCH-DONE cases=" + std::to_string(count));
 		});
 
+		it("the look_ahead list holds each SvfAmp voice's Mono bank exact and ahead, warm and cold, and the splits", _ {
+			std::vector<std::string> expected{"calibration_loop"};
+			for (const std::string_view temperature : {"warm", "cold"}) {
+				if (temperature == "cold") {
+					expected.emplace_back("la_cold_sweep");
+				}
+				for (const std::string_view voice : {"blep", "warp", "wfm", "res"}) {
+					for (const std::string_view form : {"exact", "ahead"}) {
+						expected.push_back("la_" + std::string{temperature} + "_" + std::string{voice} + "_"
+						                   + std::string{form});
+					}
+				}
+			}
+			for (const std::string_view voice : {"blep", "warp"}) {
+				for (const int parts : {2, 3, 4}) {
+					expected.push_back("la_split_" + std::string{voice} + "_" + std::to_string(parts));
+				}
+			}
+			std::vector<std::string> names;
+			for (const Case& c : cases(CaseList::LOOK_AHEAD)) {
+				names.emplace_back(c.name);
+			}
+			expect(names.size()).to_equal(std::size_t{24});
+			expect(names).to_equal(expected);
+		});
+
+		it("runs every look_ahead case at a device block size", _ {
+			lines.clear();
+			counters.reset();
+			const std::array<std::size_t, 1> sizes{128};
+			const RunConfig config{.block_sizes = sizes};
+			const std::size_t count = run(cases(CaseList::LOOK_AHEAD), config, counters, capture);
+			expect(count).to_equal(cases(CaseList::LOOK_AHEAD).size() + 1);
+			expect(lines.back()).to_equal("BENCH-DONE cases=" + std::to_string(count));
+		});
+
 		it("names every case in snake_case, with no space or '='", _ {
 			for (const auto& [list, expected] : {std::pair{CaseList::KERNELS, kKernelCaseNames},
 			                                     std::pair{CaseList::LANES, kLaneCaseNames},

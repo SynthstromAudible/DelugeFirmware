@@ -2893,6 +2893,55 @@ public:
 	void block(std::size_t /*n*/) { sweep_cache(); }
 };
 
+/// @brief The voices the look_ahead list times on SvfAmp: the slice's BLEP voice (BlepVoiceChain) and the warp, WFM
+/// and resonator tone chains (shaper at NONE, a String for the resonator).
+enum class LookAheadVoice : uint8_t {
+	Blep,
+	Warp,
+	Wfm,
+	Resonator,
+};
+
+/// @brief One part of @p kVoice alone in a Mono bank, its tail stepped as @p kLook forces (synth::fp::LookAhead::Off,
+/// exact, or On, four samples at a time in closed form): the breakover of look-ahead. With @p kCold each block first
+/// sweeps the caches (sweep_cache), whose cost CacheSweepCase measures for the reader to subtract.
+/// @details **Timed state:** the voice's pool case's sound and block values (FloatPoolCase's, the tone cases' on
+/// SvfAmp, WfmPoolCase's BASE, FloatResonatorPoolCase's String), one part noted on and rendered into sustain under
+/// flush-to-zero. Cycles are per voice-sample.
+template <LookAheadVoice kVoice, synth::fp::LookAhead kLook, bool kCold>
+class LookAheadMonoCase {
+public:
+	static constexpr std::size_t kLanes = 1; ///< One part.
+	/// @brief Sets the voice's pool up afresh with its part held into sustain.
+	void setup(std::size_t n);
+	/// @brief Renders one block, after a sweep when cold.
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+};
+
+/// @brief Measurement only: @p kParts parts of @p kVoice (Blep or Warp), each alone in its own pool's Mono bank on
+/// look-ahead, rendered one after another; per voice-sample, the price of a wider sample-laned tail, against the
+/// Poly2/Poly4 banks' figures (fp_pool_blep_2/4, fp_tone_plain_2/4).
+template <LookAheadVoice kVoice, std::size_t kParts>
+class LookAheadSplitCase {
+public:
+	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
+	/// @brief Sets kParts pools up afresh, a part each held into sustain.
+	void setup(std::size_t n);
+	/// @brief Renders each pool's block.
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+};
+
+/// @brief The WFM tone chain's one-part pool on SvfAmp, forced to @p look, for LookAheadMonoCase<Wfm>: set up afresh
+/// (WfmPoolCase's BASE sound and operator values, the tone blocks at a cutoff of 0.2 and Q 0.8), and one block of it.
+void wfm_tone_setup(std::size_t n, synth::fp::LookAhead look);
+void wfm_tone_render(std::size_t n, synth::fp::LookAhead look);
+
 /// @brief The resonator voice (ResonatorRow's chain) through fp::VoicePool, a part per voice of @p kKind: a
 /// burst-struck FIR string, a mallet-struck modal voice (16 modes, marimba), a bowed string (the Bow) or a
 /// mallet-struck body (the four-line FDN), its line in
@@ -3124,6 +3173,10 @@ enum class CaseList : uint8_t {
 	/// sweep); the sweep alone; and three kernels in Mono, as sample lanes and in Poly at 4. Too long for one capture:
 	/// run it in batches (DELUGE_DSP_BENCH_ONLY, tools/sample_lanes_breakover.py).
 	SAMPLE_LANES,
+	/// The calibration loop, then look-ahead's breakover: each SvfAmp voice (LookAheadVoice) alone in a Mono bank,
+	/// exact and looking ahead, warm then cold (the sweep alone first among the cold); then 2, 3 and 4 BLEP and warp
+	/// parts each in its own look-ahead Mono bank. Run in batches (tools/sample_lanes_breakover.py look-ahead).
+	LOOK_AHEAD,
 };
 
 /// @brief The case list a bench image runs: DELUGE_DSP_BENCH_CASES, as src/deluge/CMakeLists.txt defines it.
@@ -3191,6 +3244,8 @@ inline constexpr CaseList kBenchCaseList = CaseList::WFM;
 inline constexpr CaseList kBenchCaseList = CaseList::RESONATOR;
 #elif defined(DELUGE_DSP_BENCH_SAMPLE_LANES)
 inline constexpr CaseList kBenchCaseList = CaseList::SAMPLE_LANES;
+#elif defined(DELUGE_DSP_BENCH_LOOK_AHEAD)
+inline constexpr CaseList kBenchCaseList = CaseList::LOOK_AHEAD;
 #else
 inline constexpr CaseList kBenchCaseList = CaseList::KERNELS;
 #endif

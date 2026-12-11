@@ -5,6 +5,8 @@ Usage:
     tools/sample_lanes_breakover.py table RUN.json... [--n 128]
     tools/sample_lanes_breakover.py choice RUN.json... [--n 128]
     tools/sample_lanes_breakover.py batches
+    tools/sample_lanes_breakover.py look-ahead RUN.json... [--n 128]
+    tools/sample_lanes_breakover.py look-ahead-batches
 
 Each RUN.json is a dsp_bench.py run of one `sample_lanes` batch (docs/dev/device_benchmarking.md, section 5). Its
 tone cases are named `sl_<warm|cold>_<kind>_<parts>_<voice|sample>`; a cold case's run also holds `sl_cold_sweep`,
@@ -17,6 +19,12 @@ l1d_refill and dc_stall, and the breakover (the smallest part count at which voi
 when sample lanes are cheaper cold; when warm says otherwise the row's comment names the width. `batches` prints the
 bench_image.py and dsp_bench.py commands for every batch, each with its own --out, as one run's output overwrites
 another's of the same sha.
+
+`look-ahead` reads `look_ahead` runs (cases `la_<warm|cold>_<blep|warp|wfm|res>_<exact|ahead>`, `la_cold_sweep`
+and `la_split_<blep|warp>_<parts>`): per voice, its Mono bank's cycles per sample exact and ahead, warm and cold (cold
+less its run's sweep), the l1d_refill and dc_stall, and the decision (on where cold ahead is cheaper than cold exact),
+then a comment line for its kChainLooksAhead switch; then the splits per voice-sample. `look-ahead-batches` prints its
+three batches' commands.
 
 Exit codes: 0, or 2 for a run that cannot be read (a cold run without its sweep, a missing case).
 """
@@ -222,6 +230,122 @@ def batches() -> str:
     return "\n".join(lines)
 
 
+LA_VOICES = ("blep", "warp", "wfm", "res")
+LA_FORMS = ("exact", "ahead")
+LA_SWEEP = "la_cold_sweep"
+LA_ESTATE = ".superpowers/estate/look-ahead"
+_LA_NAME = re.compile(r"^la_(warm|cold)_(blep|warp|wfm|res)_(exact|ahead)$")
+_LA_SPLIT = re.compile(r"^la_split_(blep|warp)_(\d+)$")
+
+
+def parse_look_ahead(name: str) -> tuple[str, str, str] | None:
+    """(temperature, voice, form) of a look_ahead Mono case's name, or None."""
+    m = _LA_NAME.match(name)
+    return None if m is None else (m.group(1), m.group(2), m.group(3))
+
+
+def parse_split(name: str) -> tuple[str, int] | None:
+    """(voice, parts) of a look_ahead split case's name, or None."""
+    m = _LA_SPLIT.match(name)
+    return None if m is None else (m.group(1), int(m.group(2)))
+
+
+def load_look_ahead(
+    paths: list[str], n: int
+) -> tuple[dict[tuple[str, str, str], Cost], dict[tuple[str, int], Cost]]:
+    """Every look_ahead Mono case's cost per sample (a cold case's less its run's sweep) and every split's per
+    voice-sample, at block size @p n over @p paths."""
+    costs: dict[tuple[str, str, str], Cost] = {}
+    splits: dict[tuple[str, int], Cost] = {}
+    for path in paths:
+        records = [
+            r for r in json.loads(Path(path).read_text())["records"] if r["n"] == n
+        ]
+        sweeps = [r for r in records if r["case"] == LA_SWEEP]
+        sweep = _per_block(sweeps[0]) if sweeps else None
+        for r in records:
+            cycles, l1d, stall = _per_block(r)
+            if (key := parse_look_ahead(r["case"])) is not None:
+                if key[0] == "cold":
+                    if sweep is None:
+                        raise RunError(
+                            f"{path}: cold cases but no {LA_SWEEP} at n={n} to subtract"
+                        )
+                    cycles, l1d, stall = (
+                        cycles - sweep[0],
+                        l1d - sweep[1],
+                        stall - sweep[2],
+                    )
+                costs[key] = Cost(cycles / n, l1d / n, stall / n)
+            elif (split := parse_split(r["case"])) is not None:
+                samples = n * split[1]
+                splits[split] = Cost(cycles / samples, l1d / samples, stall / samples)
+    return costs, splits
+
+
+def look_ahead_decision(costs: dict, voice: str) -> str:
+    """ "on" where the cold look-ahead Mono bank is cheaper than the cold exact one, "off" where not, "?" unmeasured."""
+    exact = costs.get(("cold", voice, "exact"))
+    ahead = costs.get(("cold", voice, "ahead"))
+    if exact is None or ahead is None:
+        return "?"
+    return "on" if ahead.cycles < exact.cycles else "off"
+
+
+def look_ahead_table(costs: dict, splits: dict) -> str:
+    def fmt(c: Cost | None) -> str:
+        return (
+            "-"
+            if c is None
+            else f"{c.cycles:.2f} ({c.l1d_refill:.3f}/{c.dc_stall:.2f})"
+        )
+
+    lines = [
+        "cycles per sample (l1d_refill/dc_stall per sample)",
+        "voice | warm exact | warm ahead | cold exact | cold ahead | look-ahead",
+    ]
+    for voice in LA_VOICES:
+        cells = [fmt(costs.get((t, voice, f))) for t in TEMPERATURES for f in LA_FORMS]
+        lines.append(
+            f"{voice} | "
+            + " | ".join(cells)
+            + f" | {look_ahead_decision(costs, voice)}"
+        )
+    lines.append("")
+    for voice in LA_VOICES:
+        got = [costs.get((t, voice, f)) for t in ("cold", "warm") for f in LA_FORMS]
+        if all(c is not None for c in got):
+            ce, ca, we, wa = (c.cycles for c in got)
+            lines.append(
+                f"// {voice}: cold {ce:.2f} exact, {ca:.2f} ahead; warm {we:.2f}, {wa:.2f} cycles per sample"
+            )
+    if splits:
+        lines.append("")
+        lines.append("split: voice parts | cycles per voice-sample")
+        for (voice, parts), c in sorted(splits.items()):
+            lines.append(f"{voice} {parts} | {fmt(c)}")
+    return "\n".join(lines)
+
+
+def look_ahead_batches() -> str:
+    image = "tools/bench_image.py --define DELUGE_DSP_BENCH=ON --define DELUGE_DSP_BENCH_CASES=look_ahead"
+    lines = []
+    for batch in ("warm", "cold", "split"):
+        lines.append(f"# {batch}" + (", with the sweep" if batch == "cold" else ""))
+        lines.append(
+            f"{image} --define DELUGE_DSP_BENCH_ONLY=la_{batch}_ --define DELUGE_DSP_BENCH_SKIP= "
+            f"--out {LA_ESTATE}/{batch}.elf"
+        )
+        lines.append(
+            f"tools/dsp_bench.py --elf {LA_ESTATE}/{batch}.elf --out {LA_ESTATE}/{batch}"
+        )
+    lines.append(
+        "# then reset the cache: ./dbt configure -DDELUGE_DSP_BENCH=OFF -DDELUGE_DSP_BENCH_ONLY= "
+        "-DDELUGE_DSP_BENCH_SKIP= -DDELUGE_DSP_BENCH_CASES=kernels"
+    )
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="command", required=True)
@@ -230,11 +354,21 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("runs", nargs="+")
         p.add_argument("--n", type=int, default=128)
     sub.add_parser("batches")
+    p = sub.add_parser("look-ahead")
+    p.add_argument("runs", nargs="+")
+    p.add_argument("--n", type=int, default=128)
+    sub.add_parser("look-ahead-batches")
     args = ap.parse_args(argv)
     if args.command == "batches":
         print(batches())
         return 0
+    if args.command == "look-ahead-batches":
+        print(look_ahead_batches())
+        return 0
     try:
+        if args.command == "look-ahead":
+            print(look_ahead_table(*load_look_ahead(args.runs, args.n)))
+            return 0
         costs = load_costs(args.runs, args.n)
         print(table(costs) if args.command == "table" else choice(costs))
     except RunError as e:

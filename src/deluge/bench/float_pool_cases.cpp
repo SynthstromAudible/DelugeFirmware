@@ -37,6 +37,7 @@
 #include <memory>
 #include <optional>
 #include <tuple>
+#include <type_traits>
 
 namespace deluge::bench {
 
@@ -48,8 +49,9 @@ constexpr std::size_t kSustainSamples = 8192;
 /// @brief The pool every case sets up afresh.
 std::optional<FloatPool> float_pool_storage;
 
-/// @brief A part's block values: FloatBlepVoiceSettings' lane (note − 60).
-void pool_controls(const FloatPool::Part& part, FloatPool::Blocks& blocks) {
+/// @brief A part's block values: FloatBlepVoiceSettings' lane (note − 60), for any pool of the BLEP voice.
+template <class Pool = FloatPool>
+void pool_controls(const typename Pool::Part& part, typename Pool::Blocks& blocks) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	const dsp::f32 t = part.on.note - 60.f;
 	synth::fp::write_blocks(
@@ -57,9 +59,9 @@ void pool_controls(const FloatPool::Part& part, FloatPool::Blocks& blocks) {
 	    blocks);
 }
 
-/// @brief The pool, made afresh for blocks of @p n with @p parts parts noted on and rendered into sustain.
-FloatPool& fresh_pool(std::size_t n, std::size_t parts) {
-	FloatPool& pool = float_pool_storage.emplace();
+/// @brief @p pool, fresh, set up for blocks of @p n with @p parts parts noted on and rendered into sustain.
+template <class Pool>
+void setup_blep_pool(Pool& pool, std::size_t n, std::size_t parts) {
 	const synth::fp::BlepVoiceSound sound{.envelope = {.program = float_voice_program(0)}};
 	pool.set_shared(synth::fp::shared_for(sound));
 	pool.set_settings(synth::fp::settings_for(sound));
@@ -69,8 +71,14 @@ FloatPool& fresh_pool(std::size_t n, std::size_t parts) {
 	}
 	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
 	for (std::size_t done = 0; done < kSustainSamples; done += n) {
-		pool.render(n, pool_controls);
+		pool.render(n, pool_controls<Pool>);
 	}
+}
+
+/// @brief The pool, made afresh for blocks of @p n with @p parts parts noted on and rendered into sustain.
+FloatPool& fresh_pool(std::size_t n, std::size_t parts) {
+	FloatPool& pool = float_pool_storage.emplace();
+	setup_blep_pool(pool, n, parts);
 	return pool;
 }
 
@@ -85,7 +93,7 @@ void FloatPoolCase<kParts>::setup(std::size_t n) {
 template <std::size_t kParts>
 void FloatPoolCase<kParts>::block(std::size_t n) {
 	[[maybe_unused]] const auto flush = flush_.scope();
-	float_pool_storage->render(n, pool_controls);
+	float_pool_storage->render(n, pool_controls<>);
 }
 
 template class FloatPoolCase<1>;
@@ -118,7 +126,7 @@ void FloatPoolChurnCase::block(std::size_t n) {
 		break;
 	}
 	++block_;
-	pool.render(n, pool_controls);
+	pool.render(n, pool_controls<>);
 }
 
 namespace {
@@ -145,8 +153,7 @@ public:
 	}
 	P& operator*() const { return *pool_; }
 	P* operator->() const { return pool_; }
-
-private:
+	/// @brief Frees the pool, if any.
 	void reset() {
 		if (pool_ != nullptr) {
 			std::destroy_at(pool_);
@@ -154,6 +161,8 @@ private:
 			pool_ = nullptr;
 		}
 	}
+
+private:
 	P* pool_ = nullptr;
 };
 
@@ -438,8 +447,8 @@ constexpr synth::fp::ExciterKind resonator_pool_exciter(synth::fp::ResonatorKind
 }
 uint32_t resonator_block = 0; ///< Blocks rendered: a gliding case's vibrato phase.
 
-template <bool kGlide>
-void resonator_pool_controls(const FloatResonatorPool::Part& part, FloatResonatorPool::Blocks& blocks) {
+template <bool kGlide, class Pool = FloatResonatorPool>
+void resonator_pool_controls(const typename Pool::Part& part, typename Pool::Blocks& blocks) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	constexpr dsp::f32 kRate = 44100.f;
 	const dsp::f32 vibrato = kGlide ? 0.1f * static_cast<dsp::f32>(resonator_block % 8) : 0.f; // semitones
@@ -464,11 +473,11 @@ void resonator_pool_controls(const FloatResonatorPool::Part& part, FloatResonato
 }
 } // namespace
 
-template <std::size_t kParts, bool kGlide, synth::fp::ResonatorKind kKind>
-void FloatResonatorPoolCase<kParts, kGlide, kKind>::setup(std::size_t n) {
-	flush_.enable();
-	dsp::fp::build_macro_curves();
-	FloatResonatorPool& pool = float_resonator_pool_storage.emplace();
+namespace {
+/// @brief @p pool, fresh, set up for blocks of @p n with @p parts parts of @p kind on the shared lines, held into
+/// sustain: what every resonator case's setup does.
+template <bool kGlide, class Pool>
+void setup_resonator_pool(Pool& pool, std::size_t n, std::size_t parts, synth::fp::ResonatorKind kind) {
 	pool.set_lines({.base = resonator_lines(),
 	                .stride = kResonatorStride,
 	                .scratch = reinterpret_cast<dsp::f32*>( // NOLINT(*-reinterpret-cast)
@@ -476,21 +485,29 @@ void FloatResonatorPoolCase<kParts, kGlide, kKind>::setup(std::size_t n) {
 	pool.set_shared({synth::fp::ResonatorStage::Shared{},
 	                 synth::fp::ShaperStage::Shared{.kind = synth::fp::ShaperKind::None},
 	                 synth::fp::FilterAmpStage::Shared{.path = synth::fp::FilterAmpPath::SvfAmp}});
-	pool.set_settings(
-	    {synth::fp::ResonatorStage::SettingsT{.exciter = resonator_pool_exciter(kKind), .resonator = kKind},
-	     synth::fp::NoSettings{},
-	     synth::fp::FilterAmpStage::SettingsT{
-	         .program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
+	pool.set_settings({synth::fp::ResonatorStage::SettingsT{.exciter = resonator_pool_exciter(kind), .resonator = kind},
+	                   synth::fp::NoSettings{},
+	                   synth::fp::FilterAmpStage::SettingsT{
+	                       .program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
 	pool.set_fade_samples(static_cast<dsp::f32>(n));
-	for (std::size_t p = 0; p < kParts; ++p) {
+	for (std::size_t p = 0; p < parts; ++p) {
 		std::ignore = pool.note_on({.note = 45.f + (5.f * static_cast<dsp::f32>(p))}, static_cast<uint32_t>(p + 1));
 	}
 	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
 	resonator_block = 0;
 	for (std::size_t done = 0; done < kSustainSamples; done += n) {
-		pool.render(n, resonator_pool_controls<kGlide>);
+		pool.render(n, resonator_pool_controls<kGlide, Pool>);
 		++resonator_block;
 	}
+}
+} // namespace
+
+template <std::size_t kParts, bool kGlide, synth::fp::ResonatorKind kKind>
+void FloatResonatorPoolCase<kParts, kGlide, kKind>::setup(std::size_t n) {
+	flush_.enable();
+	dsp::fp::build_macro_curves();
+	FloatResonatorPool& pool = float_resonator_pool_storage.emplace();
+	setup_resonator_pool<kGlide>(pool, n, kParts, kKind);
 }
 
 template <std::size_t kParts, bool kGlide, synth::fp::ResonatorKind kKind>
@@ -670,5 +687,120 @@ template class FloatWarpPoolCase<4, false, WarpPoolSound::WT_SUPER>;
 template class FloatWarpPoolCase<1, false, WarpPoolSound::WT_SUPER_WARPED>;
 template class FloatWarpPoolCase<2, false, WarpPoolSound::WT_SUPER_WARPED>;
 template class FloatWarpPoolCase<4, false, WarpPoolSound::WT_SUPER_WARPED>;
+
+namespace {
+/// @brief The look_ahead cases' pools of @p kVoice forced to @p kLook: one part each, up to four (a split's), each made
+/// afresh on the app's heap.
+template <LookAheadVoice kVoice, synth::fp::LookAhead kLook>
+struct LookAheadRig {
+	using Chain = std::conditional_t<
+	    kVoice == LookAheadVoice::Blep, synth::fp::BlepVoiceChain,
+	    std::conditional_t<kVoice == LookAheadVoice::Warp, synth::fp::WarpToneChain, synth::fp::ResonatorToneChain>>;
+	using Pool = synth::fp::OwnedPool<Chain, 1, kMaxBlock, synth::fp::NoPartState, kLook>;
+	static inline std::array<HeapPool<Pool>, 4> pools{};
+
+	static void setup(std::size_t n, std::size_t index) {
+		if constexpr (kVoice == LookAheadVoice::Blep) {
+			setup_blep_pool(pools[index].emplace(), n, 1);
+		}
+		else if constexpr (kVoice == LookAheadVoice::Warp) {
+			setup_tone_pool<synth::fp::FilterAmpPath::SvfAmp>(pools[index], n, 1,
+			                                                  {.kind = synth::fp::ShaperKind::None});
+		}
+		else {
+			dsp::fp::build_macro_curves();
+			setup_resonator_pool<false>(pools[index].emplace(), n, 1, synth::fp::ResonatorKind::String);
+		}
+	}
+	static void render(std::size_t n, std::size_t index) {
+		if constexpr (kVoice == LookAheadVoice::Blep) {
+			pools[index]->render(n, pool_controls<Pool>);
+		}
+		else if constexpr (kVoice == LookAheadVoice::Warp) {
+			pools[index]->render(n, tone_pool_controls<synth::fp::FilterAmpPath::SvfAmp, Pool>);
+		}
+		else {
+			pools[index]->render(n, resonator_pool_controls<false, Pool>);
+			++resonator_block;
+		}
+	}
+	static void release() {
+		for (HeapPool<Pool>& pool : pools) {
+			pool.reset();
+		}
+	}
+};
+
+/// @brief Frees every look_ahead pool, so a case sets up with the heap as the last left it.
+void release_look_ahead_pools() {
+	using synth::fp::LookAhead;
+	LookAheadRig<LookAheadVoice::Blep, LookAhead::Off>::release();
+	LookAheadRig<LookAheadVoice::Blep, LookAhead::On>::release();
+	LookAheadRig<LookAheadVoice::Warp, LookAhead::Off>::release();
+	LookAheadRig<LookAheadVoice::Warp, LookAhead::On>::release();
+	LookAheadRig<LookAheadVoice::Resonator, LookAhead::Off>::release();
+	LookAheadRig<LookAheadVoice::Resonator, LookAhead::On>::release();
+}
+} // namespace
+
+template <LookAheadVoice kVoice, synth::fp::LookAhead kLook, bool kCold>
+void LookAheadMonoCase<kVoice, kLook, kCold>::setup(std::size_t n) {
+	flush_.enable();
+	release_look_ahead_pools();
+	if constexpr (kVoice == LookAheadVoice::Wfm) {
+		wfm_tone_setup(n, kLook);
+	}
+	else {
+		LookAheadRig<kVoice, kLook>::setup(n, 0);
+	}
+}
+
+template <LookAheadVoice kVoice, synth::fp::LookAhead kLook, bool kCold>
+void LookAheadMonoCase<kVoice, kLook, kCold>::block(std::size_t n) {
+	if constexpr (kCold) {
+		sweep_cache();
+	}
+	[[maybe_unused]] const auto flush = flush_.scope();
+	if constexpr (kVoice == LookAheadVoice::Wfm) {
+		wfm_tone_render(n, kLook);
+	}
+	else {
+		LookAheadRig<kVoice, kLook>::render(n, 0);
+	}
+}
+
+template <LookAheadVoice kVoice, std::size_t kParts>
+void LookAheadSplitCase<kVoice, kParts>::setup(std::size_t n) {
+	flush_.enable();
+	release_look_ahead_pools();
+	for (std::size_t p = 0; p < kParts; ++p) {
+		LookAheadRig<kVoice, synth::fp::LookAhead::On>::setup(n, p);
+	}
+}
+
+template <LookAheadVoice kVoice, std::size_t kParts>
+void LookAheadSplitCase<kVoice, kParts>::block(std::size_t n) {
+	[[maybe_unused]] const auto flush = flush_.scope();
+	for (std::size_t p = 0; p < kParts; ++p) {
+		LookAheadRig<kVoice, synth::fp::LookAhead::On>::render(n, p);
+	}
+}
+
+#define DELUGE_LOOK_AHEAD_CASES(VOICE)                                                                                 \
+	template class LookAheadMonoCase<LookAheadVoice::VOICE, synth::fp::LookAhead::Off, false>;                         \
+	template class LookAheadMonoCase<LookAheadVoice::VOICE, synth::fp::LookAhead::On, false>;                          \
+	template class LookAheadMonoCase<LookAheadVoice::VOICE, synth::fp::LookAhead::Off, true>;                          \
+	template class LookAheadMonoCase<LookAheadVoice::VOICE, synth::fp::LookAhead::On, true>;
+DELUGE_LOOK_AHEAD_CASES(Blep)
+DELUGE_LOOK_AHEAD_CASES(Warp)
+DELUGE_LOOK_AHEAD_CASES(Wfm)
+DELUGE_LOOK_AHEAD_CASES(Resonator)
+#undef DELUGE_LOOK_AHEAD_CASES
+template class LookAheadSplitCase<LookAheadVoice::Blep, 2>;
+template class LookAheadSplitCase<LookAheadVoice::Blep, 3>;
+template class LookAheadSplitCase<LookAheadVoice::Blep, 4>;
+template class LookAheadSplitCase<LookAheadVoice::Warp, 2>;
+template class LookAheadSplitCase<LookAheadVoice::Warp, 3>;
+template class LookAheadSplitCase<LookAheadVoice::Warp, 4>;
 
 } // namespace deluge::bench
