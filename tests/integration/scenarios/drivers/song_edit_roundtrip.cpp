@@ -631,7 +631,9 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				const int32_t key =
 				    PatchCableSet::getParamId(pcs->patchCables[c].destination, pcs->patchCables[c].from);
 				const deluge::project::DocAutoParam* lane = pcs->docForParam(c);
-				if (lane->nodes.empty() && base_value(0, *lane) != deluge::players::shownValue(*pcs, key)) {
+				if (lane->nodes.empty()
+				    && base_value(pcs->baselineOf(key), *lane, pcs->paramRange())
+				           != deluge::players::shownValue(*pcs, key)) {
 					return false;
 				}
 			}
@@ -650,7 +652,9 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 				// The scalar is what plays where the lane has no nodes (a bound set's player's, else the model's); an
 				// automated lane plays its nodes at the clip's position instead
 				if (lane == nullptr
-				    || (lane->nodes.empty() && base_value(0, *lane) != deluge::players::shownValue(*s, p))) {
+				    || (lane->nodes.empty()
+				        && base_value(s->baselineOf(p), *lane, s->paramRange())
+				               != deluge::players::shownValue(*s, p))) {
 					return false;
 				}
 			}
