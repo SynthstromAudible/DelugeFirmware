@@ -31,8 +31,13 @@ impl Outputs for Hardware {
         uart::try_write_midi(bytes)
     }
     fn usb_send(&mut self, packet: [u8; 4]) -> bool {
-        // A packet for a host that has gone is dropped, not retried.
-        !usb_midi::connected() || usb_midi::try_send_packet_to_host(packet)
+        // A packet for a host that has gone, or for a connection the app hasn't accepted (one that came since), is
+        // dropped, not retried.
+        !usb_midi::connected()
+            || !crate::peripherals::hosted_midi::served(
+                crate::peripherals::hosted_midi::PERIPHERAL_PORT,
+            )
+            || usb_midi::try_send_packet_to_host(packet)
     }
     fn gate_set(&mut self, channel: u8, level: bool) {
         if (channel as usize) < cv_gate::NUM_GATE_CHANNELS {

@@ -68,6 +68,8 @@ void UsbEndpoints::poll() {
 			disconnect_port(port);
 		}
 		seen_[port] = generation != 0 && connect_port(port, endpoint) ? generation : 0;
+		// The board serves the port only for the connection accepted: what was sent for another is refused or dropped
+		deluge_midi_endpoint_accept(port, seen_[port]);
 	}
 }
 

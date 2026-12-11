@@ -47,6 +47,11 @@ struct SpecCable final : deluge::ui::test::SpecDevice {
 	/// @brief Routes the device to the harness's USB connection, attaching it.
 	void attach() {
 		deluge_host_usb_midi_attach(true);
+		// The board serves the connection once the app accepts it, as the MIDI routine does on connecting
+		DelugeMidiEndpoint computer{};
+		if (deluge_midi_endpoint(deluge_midi_usb_peripheral_port(), &computer)) {
+			deluge_midi_endpoint_accept(deluge_midi_usb_peripheral_port(), computer.generation);
+		}
 		routes().clear();
 		(void)routes().add({.port = deluge_midi_usb_peripheral_port(), .group = cable_, .may_send = true});
 	}

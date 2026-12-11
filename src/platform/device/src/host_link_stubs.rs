@@ -167,10 +167,14 @@ pub extern "C" fn deluge_midi_read_ump(
                 put,
             ),
             1 => {
-                if usb_midi_host::take_decoder_reset() {
+                if usb_midi_host::take_decoder_reset()
+                    | crate::peripherals::hosted_midi::take_peripheral_decoder_reset()
+                {
                     *usb = deluge_midi_wire::UsbDecoder::new();
                 }
-                if !usb_midi_host::peripheral_live() {
+                // Held, not read, until the app accepts the connection
+                if !usb_midi_host::peripheral_live() || !crate::peripherals::hosted_midi::served(1)
+                {
                     return 0;
                 }
                 midi_read::read_usb(

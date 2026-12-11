@@ -624,6 +624,9 @@ void leg_endpoint_write() {
 	fresh();
 	const DelugeMidiEndpoint device = endpoint("MO-EP-WRITE", 1, 1);
 	deluge_host_usb_endpoint_attach(1, &device);
+	DelugeMidiEndpoint seen{};
+	(void)deluge_midi_endpoint(deluge_midi_usb_host_port(1), &seen);
+	deluge_midi_endpoint_accept(deluge_midi_usb_host_port(1), seen.generation); // as the app does once it connects
 	const DelugeUmpPacket note{.words = {0x20903C40, 0, 0, 0}};
 	const bool written = deluge_midi_write_ump(deluge_midi_usb_host_port(1), &note, 1, 0);
 	check("ENDPOINT-WRITE", flatten(take_endpoint(1)), {0x09, 0x90, 0x3C, 0x40});
@@ -791,6 +794,75 @@ void leg_endpoints() {
 	role_done();
 }
 
+// Unplugged and plugged in again between two routines: a new connection. The SysEx it was sent is abandoned, and the
+// next goes out alone.
+void leg_computer_replug() {
+	fresh();
+	deluge_host_midi_out_stall(kUsbPort, true);
+	send_sysex(MIDIDeviceManager::upstreamUSBMIDICable1, sysex_of(600));
+	deluge_host_usb_midi_attach(false);
+	deluge_host_usb_midi_attach(true);
+	deluge_host_midi_out_stall(kUsbPort, false);
+	playbackHandler.midiRoutine();
+	send_sysex(MIDIDeviceManager::upstreamUSBMIDICable1, {0xF0, 0x01, 0x02, 0x03, 0x04, 0xF7});
+	drain(5);
+	check("COMPUTER-REPLUG", flatten(take_usb()), {0x04, 0xF0, 0x01, 0x02, 0x07, 0x03, 0x04, 0xF7});
+}
+
+// Output queued for the old connection never reaches the new one.
+void leg_computer_queue() {
+	fresh();
+	deluge_host_midi_out_stall(kUsbPort, true);
+	for (int32_t i = 0; i < 20; i++) {
+		midiEngine.send(MIDIDeviceManager::upstreamUSBMIDICable2, Message::note_on(0, 0x3C, 0x40));
+	}
+	deluge_host_usb_midi_attach(false);
+	deluge_host_usb_midi_attach(true);
+	deluge_host_midi_out_stall(kUsbPort, false);
+	playbackHandler.midiRoutine();
+	deluge_host_out_flush();
+	check("COMPUTER-QUEUE", flatten(take_usb()), {});
+}
+
+// A write after a replug, before the app has seen it, is refused, for the computer and for a hosted slot alike; once
+// the routine accepts the new connection, writes go.
+void leg_stale_write() {
+	role_bench();
+	DelugeUmpPacket note{};
+	note.words[0] = 0x20903C40;
+	deluge_host_usb_midi_attach(false);
+	deluge_host_usb_midi_attach(true);
+	const DelugeMidiEndpoint swap = endpoint("MO-SWAP", 1, 1, 0x1209, 0x0e71);
+	deluge_host_usb_endpoint_attach(0, &swap);
+	const bool computer_stale = deluge_midi_write_ump(kUsbPort, &note, 1, 0);
+	const bool hosted_stale = deluge_midi_write_ump(deluge_midi_usb_host_port(0), &note, 1, 0);
+	const uint32_t room_stale = deluge_midi_write_room(kUsbPort);
+	playbackHandler.midiRoutine();
+	const bool computer_new = deluge_midi_write_ump(kUsbPort, &note, 1, 0);
+	const bool hosted_new = deluge_midi_write_ump(deluge_midi_usb_host_port(0), &note, 1, 0);
+	check("STALE-WRITE",
+	      {static_cast<uint8_t>(computer_stale), static_cast<uint8_t>(hosted_stale), static_cast<uint8_t>(room_stale),
+	       static_cast<uint8_t>(computer_new), static_cast<uint8_t>(hosted_new)},
+	      {0, 0, 0, 1, 1});
+	role_done();
+}
+
+// A SysEx begun to the computer's port after it went holds no sender: once it is back, a new one goes out whole.
+void leg_computer_gone_sysex() {
+	fresh();
+	deluge_host_usb_midi_attach(false);
+	playbackHandler.midiRoutine();
+	const Bytes long_sysex = sysex_of(600);
+	(void)midiEngine.sendSysex(deluge_midi_usb_peripheral_port(), 0, long_sysex, {});
+	drain(3);
+	deluge_host_usb_midi_attach(true);
+	playbackHandler.midiRoutine();
+	(void)take_usb();
+	send_sysex(MIDIDeviceManager::upstreamUSBMIDICable1, {0xF0, 0x01, 0x02, 0x03, 0x04, 0xF7});
+	drain(5);
+	check("COMPUTER-GONE-SYSEX", flatten(take_usb()), {0x04, 0xF0, 0x01, 0x02, 0x07, 0x03, 0x04, 0xF7});
+}
+
 // Resetting the MIDI devices keeps the computer's connection: what the app sends after it still reaches the computer.
 void leg_reset_keeps_connection() {
 	fresh();
@@ -831,7 +903,11 @@ constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_role_last_wins,
                                leg_role_same,
                                leg_role_auto_again,
-                               leg_endpoints};
+                               leg_endpoints,
+                               leg_computer_replug,
+                               leg_computer_queue,
+                               leg_stale_write,
+                               leg_computer_gone_sysex};
 
 void run_tick() {
 	switch (g_stage) {

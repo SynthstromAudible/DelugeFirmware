@@ -107,6 +107,13 @@ typedef struct DelugeMidiEndpoint {
 /// last saw to learn the port's connection changed, however often it changed between looks. [task]
 bool deluge_midi_endpoint(DelugeMidiPort port, DelugeMidiEndpoint* out) DELUGE_NOEXCEPT;
 
+/// The app has connected `generation` on `port` (0: nothing; DIN ignores it). From then on the board serves a USB
+/// port's reads, writes and write room only while what is on it is that connection: a write made for a connection
+/// that has since gone (a computer replugged, a device swapped, before the app has looked) is refused, its input is
+/// held until accepted, and accepting a new connection first drops what was queued or half-sent for any other, and
+/// any input the old one left unread. Call after connecting, and with 0 after disconnecting. [task]
+void deluge_midi_endpoint_accept(DelugeMidiPort port, uint32_t generation) DELUGE_NOEXCEPT;
+
 /// A received UMP packet and its arrival stamp.
 typedef struct DelugeMidiUmp {
 	/// A whole UMP packet (type 0x1 system, 0x2 MIDI 1.0 voice or 0x3 SysEx7); unused words are 0. The group is the

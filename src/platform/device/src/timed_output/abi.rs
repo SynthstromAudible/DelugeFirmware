@@ -15,11 +15,19 @@ const DIN_PORT: DelugeMidiPort = 0;
 /// The USB peripheral port: the single connection to a computer.
 const USB_PERIPHERAL_PORT: DelugeMidiPort = crate::peripherals::hosted_midi::PERIPHERAL_PORT;
 
-/// The service's queue for `port`, or `None` for a port with nothing behind it.
+/// The computer's connection changed: what was queued or half-sent for the last one is dropped.
+pub(crate) fn forget_usb() {
+    service(|s| s.reset_usb_encoder());
+}
+
+/// The service's queue for `port`, or `None` for a port with nothing behind it, or a connection the app hasn't
+/// accepted.
 fn queue(port: DelugeMidiPort) -> Option<usize> {
     match port {
         DIN_PORT => Some(core::DIN),
-        USB_PERIPHERAL_PORT if usb_connected() => Some(core::USB),
+        USB_PERIPHERAL_PORT if usb_connected() && crate::peripherals::hosted_midi::served(port) => {
+            Some(core::USB)
+        }
         _ => None,
     }
 }

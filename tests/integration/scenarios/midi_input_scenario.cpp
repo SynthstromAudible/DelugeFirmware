@@ -260,6 +260,17 @@ void leg_computer_first() {
 	check("COMPUTER-FIRST", take_din(), {0x90, 0x3C, 0x40});
 }
 
+// Input the old connection left unread is dropped at a replug, not read as the new one's.
+void leg_computer_replug_input() {
+	fresh(&MIDIDeviceManager::upstreamUSBMIDICable1);
+	usb_in({{0x09, 0x90, 0x3C, 0x40}});
+	deluge_host_usb_midi_attach(false);
+	deluge_host_usb_midi_attach(true);
+	usb_in({{0x09, 0x90, 0x3D, 0x40}});
+	playbackHandler.midiRoutine();
+	check("COMPUTER-REPLUG-INPUT", take_din(), {0x90, 0x3D, 0x40});
+}
+
 void leg_sd_busy() {
 	fresh(&MIDIDeviceManager::upstreamUSBMIDICable1);
 	const bool held = deluge_host_storage_hold_fs(true);
@@ -539,6 +550,7 @@ void leg_endpoint_read() {
 	deluge_host_usb_endpoint_attach(1, &device);
 	DelugeMidiEndpoint seen{};
 	const bool present = deluge_midi_endpoint(deluge_midi_usb_host_port(1), &seen);
+	deluge_midi_endpoint_accept(deluge_midi_usb_host_port(1), seen.generation); // as the app does once it connects
 	endpoint_in(1, {{0x19, 0x90, 0x3C, 0x40}});
 	std::array<DelugeMidiUmp, 4> read{};
 	const uint32_t n = deluge_midi_read_ump(deluge_midi_usb_host_port(1), read.data(), read.size());
@@ -555,11 +567,27 @@ void leg_endpoint_read() {
 	      {1, 1, 1, 2, 0x12, 1, 0x21, 0x90, 0x3C, 0x40, 0});
 }
 
-constexpr void (*kLegs[])() = {leg_usb_note,      leg_computer_first,       leg_sd_busy,      leg_transfers,
-                               leg_cable,         leg_overflow_usb,         leg_overflow_din, leg_usb_corrupt,
-                               leg_cin_mismatch,  leg_sysex_running_status, leg_tune,         leg_stale,
-                               leg_malformed,     leg_interleave,           leg_din_realtime, leg_detach,
-                               leg_clock_receive, leg_clock_song_position,  leg_sysex_id,     leg_endpoint_read};
+constexpr void (*kLegs[])() = {leg_usb_note,
+                               leg_computer_first,
+                               leg_computer_replug_input,
+                               leg_sd_busy,
+                               leg_transfers,
+                               leg_cable,
+                               leg_overflow_usb,
+                               leg_overflow_din,
+                               leg_usb_corrupt,
+                               leg_cin_mismatch,
+                               leg_sysex_running_status,
+                               leg_tune,
+                               leg_stale,
+                               leg_malformed,
+                               leg_interleave,
+                               leg_din_realtime,
+                               leg_detach,
+                               leg_clock_receive,
+                               leg_clock_song_position,
+                               leg_sysex_id,
+                               leg_endpoint_read};
 
 void run_tick() {
 	switch (g_stage) {

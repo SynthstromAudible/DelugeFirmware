@@ -45,6 +45,12 @@ impl Outputs for Host {
         if USB_STALLED.load(Ordering::Relaxed) {
             return false;
         }
+        // For a connection the app hasn't accepted (one that came since): dropped, as on the board
+        if !crate::peripherals::hosted_midi::served(
+            crate::peripherals::hosted_midi::PERIPHERAL_PORT,
+        ) {
+            return true;
+        }
         crate::peripherals::usb_midi_host::record_sent(packet);
         true
     }
