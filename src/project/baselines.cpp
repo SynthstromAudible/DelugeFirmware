@@ -337,4 +337,29 @@ void set_baseline(Song& song, const OwnerId& owner, plugin::ParamId id, int32_t 
 	song.baselines.by_owner[owner].params[id] = value;
 }
 
+void set_route_baseline(Song& song, const OwnerId& owner, plugin::ParamId depth, RouteBaseline route) {
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	auto& routes = song.baselines.by_owner[owner].routes;
+	if (route.amount == 0) {
+		routes.erase(depth);
+		return;
+	}
+	routes[depth] = route;
+}
+
+void set_cc_baseline(Song& song, const OwnerId& owner, uint8_t cc, int32_t value) {
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	auto& ccs = song.baselines.by_owner[owner].ccs;
+	if (value == 0) {
+		ccs.erase(cc);
+		return;
+	}
+	ccs[cc] = value;
+}
+
+void replace_baselines(Song& song, const OwnerId& owner, DocBaselines table) {
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	song.baselines.by_owner[owner] = std::move(table);
+}
+
 } // namespace deluge::project

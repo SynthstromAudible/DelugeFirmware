@@ -133,4 +133,16 @@ void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of);
 /// with it (a track value change, #5425's).
 void set_baseline(Song& song, const OwnerId& owner, plugin::ParamId id, int32_t value);
 
+/// @brief Make @p route the baseline of route @p depth of @p owner, its polarity with it; an amount of 0 erases it.
+/// Each clip's offset stays.
+void set_route_baseline(Song& song, const OwnerId& owner, plugin::ParamId depth, RouteBaseline route);
+
+/// @brief Make @p value the baseline of CC @p cc of @p owner; 0 erases it. Each clip's offset stays.
+void set_cc_baseline(Song& song, const OwnerId& owner, uint8_t cc, int32_t value);
+
+/// @brief Make @p table @p owner's whole table of baselines at once, moving none of its clips' offsets. Where @p owner
+/// has a table already it allocates nothing the moved-in table did not bring (a preset save's last step, which cannot
+/// fail).
+void replace_baselines(Song& song, const OwnerId& owner, DocBaselines table);
+
 } // namespace deluge::project

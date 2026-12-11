@@ -26,6 +26,7 @@
 #include "project/baselines.h"
 
 #include <bitset>
+#include <utility>
 #include <variant>
 
 namespace deluge::model {
@@ -77,6 +78,11 @@ void follow_all_baselines(::Song& song) {
 			                               modulation::StructureKind::Cables);
 		}
 	});
+}
+
+void move_baselines(::Song& song, const project::OwnerId& owner, project::DocBaselines table) {
+	project::replace_baselines(song.project, owner, std::move(table));
+	follow_baselines(song, owner);
 }
 
 void set_baseline(::Song& song, const project::OwnerId& owner, plugin::ParamId id, int32_t value) {

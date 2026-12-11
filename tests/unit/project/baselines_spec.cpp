@@ -94,6 +94,41 @@ describe baselines("an owner's baselines", ${
 		song.baselines.by_owner[synth].routes[kLfoToPitch] = RouteBaseline{.amount = 0x100, .polarity = 1};
 		expect(deluge::project::routes_fit(song, synth, added)).to_equal(false);
 	});
+
+	it("sets a route baseline with its polarity, and erases it at 0", _ {
+		deluge::project::Song song;
+		const OwnerId synth = OwnerId::instrument(7);
+		deluge::project::set_route_baseline(song, synth, kEnvelopeToCutoff, RouteBaseline{.amount = 0x1000, .polarity = 0});
+		expect(song.baselines.route(synth, kEnvelopeToCutoff).amount).to_equal(0x1000);
+		expect(song.baselines.route(synth, kEnvelopeToCutoff).polarity).to_equal(uint8_t{0});
+		deluge::project::set_route_baseline(song, synth, kEnvelopeToCutoff, RouteBaseline{.amount = 0, .polarity = 0});
+		expect(song.baselines.by_owner[synth].routes.size()).to_equal(std::size_t{0});
+	});
+
+	it("sets a CC baseline, and erases it at 0", _ {
+		deluge::project::Song song;
+		const OwnerId track = OwnerId::instrument(9);
+		deluge::project::set_cc_baseline(song, track, kCc, 100);
+		expect(song.baselines.cc(track, kCc)).to_equal(100);
+		deluge::project::set_cc_baseline(song, track, kCc, 0);
+		expect(song.baselines.by_owner[track].ccs.size()).to_equal(std::size_t{0});
+	});
+
+	it("replaces one owner's table, leaving every other owner's", _ {
+		deluge::project::Song song;
+		const OwnerId synth = OwnerId::instrument(7);
+		const OwnerId other = OwnerId::instrument(8);
+		song.baselines.by_owner[synth].params[kVolume] = 1;
+		song.baselines.by_owner[synth].ccs[kCc] = 2;
+		song.baselines.by_owner[other].params[kVolume] = 3;
+		deluge::project::DocBaselines table;
+		table.params[kOtherParam] = 4;
+		deluge::project::replace_baselines(song, synth, std::move(table));
+		expect(song.baselines.param(synth, kVolume)).to_equal(0);
+		expect(song.baselines.cc(synth, kCc)).to_equal(0);
+		expect(song.baselines.param(synth, kOtherParam)).to_equal(4);
+		expect(song.baselines.param(other, kVolume)).to_equal(3);
+	});
 });
 // clang-format on
 

@@ -35,6 +35,7 @@
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
+#include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/audio_output.h"
 #include "processing/players/playing_value.h"
@@ -367,6 +368,48 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		deluge::model::set_baseline(*audio.song, track, track_lpf, track_low + 3000);
 		deluge::modulation::publishDirtyLanes(true);
 		expect(deluge::players::shownValue(clip_set, params::UNPATCHED_LPF_FREQ)).to_equal(clip_before + 3000);
+		spec::make_current(previous);
+	});
+
+	it("moves every clip with its owner's baselines, keeping offsets, and patches a route each lacks", _ {
+		const Loaded loaded = load(lpf("0x000000C8"), {lpf("0x0000012C"), lpf("0x00000190")});
+		if (loaded.clips.size() != 2) {
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		Song* const previous = currentSong;
+		spec::make_current(loaded.song);
+		std::vector<int64_t> offsets;
+		std::vector<int64_t> values;
+		const int32_t baseline = loaded.song->project.baselines.param(loaded.owner, ip::kLpfFrequency);
+		for (Clip* clip : loaded.clips) {
+			offsets.push_back(lpf_lane(loaded, clip)->clip_offset);
+			values.push_back(project::clip_value(baseline, *lpf_lane(loaded, clip)));
+		}
+		// Only the playing clip's value reaches the engine at once; the others resolve when they next play
+		Clip* const active = loaded.synth->getActiveClip();
+		deluge::modulation::publishDirtyLanes(true);
+		const int32_t played = active != nullptr ? lane_at(active, 0) : 0;
+		const deluge::plugin::ParamId route =
+		    deluge::bridge::cable_depth(PatchSource::Envelope1, deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE));
+		project::DocBaselines table = loaded.song->project.baselines.by_owner[loaded.owner];
+		table.params[ip::kLpfFrequency] += 0x1000;
+		table.routes[route] = project::RouteBaseline{.amount = 0x08000000, .polarity = 1};
+		deluge::model::move_baselines(*loaded.song, loaded.owner, std::move(table));
+		deluge::modulation::followPendingStructure(*loaded.song).finish();
+		deluge::modulation::publishDirtyLanes(true);
+		for (std::size_t c = 0; c < loaded.clips.size(); c++) {
+			Clip& clip = *loaded.clips[c];
+			expect(lpf_lane(loaded, &clip)->clip_offset).to_equal(offsets[c]);
+			expect(project::clip_value(baseline + 0x1000, *lpf_lane(loaded, &clip))).to_equal(values[c] + 0x1000);
+			expect(clip.paramManager.getPatchCableSet()->getPatchCableIndex(
+			           PatchSource::Envelope1, deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE)))
+			    .not_().to_equal(uint8_t{255});
+		}
+		expect(active).not_().to_be_null();
+		if (active != nullptr) {
+			expect(lane_at(active, 0)).to_equal(played + 0x1000);
+		}
 		spec::make_current(previous);
 	});
 
