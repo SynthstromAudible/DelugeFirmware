@@ -70,7 +70,48 @@ struct LedgerCase {
 	cn::SongKind song = cn::SongKind::SYNTH;
 };
 
-/// @brief The audition column and the mute column.
+/// @brief The D-row the velocity editor's screen under a held pad stands for: the velocity the press set, as `main`
+///        draws it, where legacy's screen kept the default velocity.
+constexpr uint16_t kHeldVelocityValueRow = 302;
+/// @brief The D-row the velocity editor's row-length, rotate and quantize turns stand for: the scene's grid shows every
+///        row those turns change, where `main` asks for the one note row's and leaves the others stale.
+constexpr uint16_t kRowEditStaleRow = 304;
+/// @brief The D-row the param editor's two-pad press stands for: `main` shows the values at both ends ("L: x" and
+///        "R: y"), where legacy's frames showed one, centred.
+constexpr uint16_t kTwoPadValuesRow = 307;
+/// @brief A legacy model with pads held in the param editor: `main` keeps both ends' values on the screen until the
+///        last pad of a two-pad press is let go.
+constexpr std::string_view kParamPadsHeld = "c root=t ui=t auto=p ";
+/// @brief The presses a legacy model counts while `main` can still show a two-pad press's ends: one held is enough,
+///        as `main` keeps them until the last pad is let go.
+constexpr uint8_t kPressesHeld = 1;
+/// @brief The D-row SHIFT in the sound menu over the param editor stands for: `main` draws its shortcut overlay, where
+///        legacy's frames kept the param editor's pads.
+constexpr uint16_t kMenuShortcutOverlayRow = 308;
+/// @brief A legacy model with the sound menu over the param editor.
+constexpr std::string_view kMenuOverParamEditor = " root=t ui=m auto=p ";
+/// @brief The D-row the notices raised over the clip view stand for: `main` shows them on its console and popup layers
+///        at once, out of the main panel's frame, where legacy's capture drew the queued ones into the menu that opened
+///        later.
+constexpr uint16_t kLateNoticeRow = 312;
+/// @brief Where legacy's late notices fall: the console's lines ("Undo"), four characters from the panel's left edge
+///        in its lower rows, and a popup's box ("Sync nudged") across its middle.
+constexpr std::array<diff::Mask::OledArea, 2> kLateNoticeAreas{
+    diff::Mask::OledArea{.x0 = 0, .x1 = 24, .y0 = 28, .y1 = 48},
+    diff::Mask::OledArea{.x0 = 24, .x1 = 105, .y0 = 12, .y1 = 35},
+};
+/// @brief The D-row a mute pad under the sound menu over the clip view stands for: `main` closes the menu, where legacy
+///        kept it open until BACK two steps later closed it.
+constexpr uint16_t kMutePadClosesMenuRow = 313;
+/// @brief The step of `walk 8 kit` that presses that mute pad.
+constexpr size_t kMutePadClosesMenuStep = 137;
+/// @brief The first step compared again: after BACK closed legacy's menu, and after the popup log that shows the sync
+///        nudge the tempo push between raised (at once on `main`, as the menu was gone; legacy's drawn as its menu
+///        closed).
+constexpr size_t kMutePadClosesMenuResume = 140;
+/// @brief A legacy model with a menu over the clip view.
+constexpr std::string_view kMenuOverClipView = " root=i ui=m ";
+/// @brief The mute column and the audition column.
 constexpr uint8_t kMute = 16;
 constexpr uint8_t kAudition = 17;
 /// @brief The velocity shortcut pad: the automation view's note editor, from an audition.
@@ -394,6 +435,11 @@ void add_clip_groups(std::vector<LedgerCase>& out, cn::SongKind k) {
 		        .up(kAudition, r.r1)
 		        .back()
 		        .tap(ButtonId::Clip));
+		out.back().c.mask.oled_d_row = kHeldVelocityValueRow;
+		out.back().c.mask.oled_when = " mode=c root=t ui=t auto=n ";
+		// The tempo encoder's quantize redraws every row of the velocity editor, as a row-length turn does.
+		out.back().c.mask.stale_d_row = kRowEditStaleRow;
+		out.back().c.mask.stale_when = " mode=48000000 root=t ui=t auto=n ";
 	}
 	{
 		Steps s;
@@ -407,6 +453,8 @@ void add_clip_groups(std::vector<LedgerCase>& out, cn::SongKind k) {
 		        .up(kAudition, r.r2)
 		        .back()
 		        .tap(ButtonId::Clip));
+		out.back().c.mask.stale_d_row = kRowEditStaleRow;
+		out.back().c.mask.stale_when = " root=t ui=t auto=n ";
 	}
 }
 
@@ -825,6 +873,43 @@ std::vector<LedgerCase> walks() {
 		                     .steps = walk(seed, kWalkLength, cn::rows_of(song))},
 		               .group = Group::WALK,
 		               .song = song});
+		if (seed == 2) {
+			// Two pads held in the param editor: `main` shows both ends' values.
+			diff::Mask& mask = out.back().c.mask;
+			mask.oled_d_row = kTwoPadValuesRow;
+			mask.oled_when = kParamPadsHeld;
+			mask.oled_min_presses = kPressesHeld;
+		}
+		if (seed == 5) {
+			// SHIFT pressed in the sound menu over the param editor: `main` draws its shortcut overlay there, every
+			// pad redrawn.
+			diff::Mask& mask = out.back().c.mask;
+			for (size_t x = 0; x < static_cast<size_t>(kDisplayWidth); ++x) {
+				for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+					mask.mask_pad(x, y, kMenuShortcutOverlayRow);
+				}
+			}
+			mask.pads_when = kMenuOverParamEditor;
+			mask.stale_d_row = kMenuShortcutOverlayRow;
+			mask.stale_when = kMenuOverParamEditor;
+			mask.stale_after_when = kMenuOverParamEditor;
+		}
+		if (seed == 8) {
+			// A mute pad under the sound menu over the clip view: `main` closes the menu, legacy kept it until BACK;
+			// the frames between are not compared.
+			diff::Mask& mask = out.back().c.mask;
+			mask.stop_d_row = kMutePadClosesMenuRow;
+			mask.stop_at_step = kMutePadClosesMenuStep;
+			mask.resume_at_step = kMutePadClosesMenuResume;
+		}
+		if (seed == 1 || seed == 8) {
+			// A menu opened over the clip view after notices were raised there: legacy's capture drew the queued ones
+			// into it.
+			diff::Mask& mask = out.back().c.mask;
+			mask.oled_area_d_row = kLateNoticeRow;
+			mask.oled_areas = kLateNoticeAreas;
+			mask.oled_area_when = kMenuOverClipView;
+		}
 	}
 	return out;
 }
@@ -1003,7 +1088,9 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 					size_t step = 0;
 					std::string_view field;
 					while (step < std::min(got.size(), frames->size())
-					       && (field = diff::first_difference((*frames)[step], got[step], c.mask)).empty()) {
+					       && (field = diff::first_difference((*frames)[step], got[step], c.mask,
+					                                          step > 0 ? &(*frames)[step - 1] : nullptr))
+					              .empty()) {
 						++step;
 					}
 					expect(step).to_equal(fix->step, c.name + " first differs from its frozen legacy at the named step");
@@ -1015,7 +1102,7 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 					}
 					continue;
 				}
-				diff::FrozenSide oracle{*frames};
+				diff::FrozenSide oracle{cn::shell_hosted_repaints(*frames)};
 				const std::optional<diff::Divergence> d = diff::run(c, oracle, live);
 				expect(diff::report(c, d)).to_equal(std::string{});
 			}

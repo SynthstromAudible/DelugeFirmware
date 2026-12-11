@@ -528,13 +528,6 @@ ClipAudition audition_clip_row(::InstrumentClip& clip, int32_t y, int32_t veloci
                                bool change_row_selection);
 /// @brief An audition's note code (@p done's `note_code`) on the screen and the SESSION LED's alert.
 void show_clip_audition(const ClipAudition& done, int32_t y);
-/// @brief The automation view's SHIFT + pad (11, 5) in a MIDI clip's param editor: the rename scene opened on the label
-///        of @p clip's CC @p cc, over the open guest or in a new guest over the view (`shell_host/cc_rename.cpp`).
-/// @param clip The MIDI clip whose instrument holds the label.
-/// @param cc   The CC the editor has selected; none, a CC that is no real controller, or the external mod wheel opens
-///             nothing.
-/// @return Whether the editor opened.
-bool open_cc_rename(project::ClipAddress clip, std::optional<uint8_t> cc);
 /// @brief The output @p track names in the current song, or null.
 [[nodiscard]] ::Output* output_for(project::TrackId track);
 /// @brief @p output's name as its held row's screen shows it: its own, else a MIDI track's channel (or "Lower",

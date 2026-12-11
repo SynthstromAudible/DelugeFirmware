@@ -4,9 +4,10 @@
 /// @brief The automation view's screens: the overview's line, the kit's "select a row" popup, and the param and note
 ///        editors' three lines.
 ///
-/// Ports `AutomationView::renderAutomationOverviewDisplayOLED`,
-/// `AutomationEditorLayoutModControllable::renderAutomationEditorDisplayOLED` and
-/// `AutomationEditorLayoutNote::renderNoteEditorDisplayOLED` with `displayParameterValueOLED`
+/// Ports main's `renderAutomationOverviewDisplayOLED` (`origin/main:src/deluge/gui/views/automation_view.cpp`),
+/// `origin/main:src/deluge/gui/views/automation/editor_layout/mod_controllable.cpp`'s
+/// `renderAutomationEditorDisplayOLED` and `origin/main:src/deluge/gui/views/automation/editor_layout/note.cpp`'s
+/// `renderNoteEditorDisplayOLED` with `displayParameterValueOLED`
 /// (`origin/main:src/deluge/gui/views/automation_view.cpp` and its `automation/editor_layout/`).
 
 #include "ui/widgets/oled/frame.h"

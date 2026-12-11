@@ -194,7 +194,7 @@ bool openMenuAtShortcut(Clip* clip, int32_t x, int32_t y, bool performanceView, 
 /// the guest's close and the drum creator clear it (`clearMenuKitGlobalFx`). It is read live, never copied: by the
 /// shortcut presses with the guest closed (`menuShortcutPadAction`), by every open (`openMenu`), by the open
 /// menu's own Shift + pad, SHIFT overlay and horizontal-menu chain on a kit's row (`wireShellKitGlobalShortcuts`), and
-/// by the automation view (`AutomationView::getAffectEntire`), as legacy's `get_basic_shortcut_action`, `setup()`,
+/// by the automation view's lane reads, as legacy's `get_basic_shortcut_action`, `setup()`,
 /// `renderMainShortcutsOnly` and `getCurrentHorizontalMenusChain` read `setupKitGlobalFXMenu`.
 bool menuKitGlobalFx();
 

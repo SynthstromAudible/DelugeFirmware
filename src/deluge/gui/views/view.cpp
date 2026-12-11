@@ -2354,7 +2354,7 @@ bool View::completeChangeOutputTypeFor(deluge::storage::PresetConsumer consumer,
 	switch (consumer) {
 	case PresetConsumer::ViewChangeType:
 		// InstrumentClipView::changeOutputType() -- the KIT/SYNTH buttons on InstrumentClipView,
-		// AutomationView and KeyboardScreen, plus InstrumentClipView's own MIDI/CV buttons. Runs the
+		// the automation view and KeyboardScreen, plus InstrumentClipView's own MIDI/CV buttons. Runs the
 		// full tail: InstrumentClipMinder's LEDs, plus recolour + repaint.
 		return instrumentClipView.completeChangeOutputType(newOutputType, clip, doBlink, acquired);
 	case PresetConsumer::ViewChangeTypeMinder: {

@@ -16,6 +16,7 @@
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/automation/fold.h"
 #include "ui/scenes/automation/velocity.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/services/clip_launch.h"
@@ -39,8 +40,9 @@ struct Song;
 }
 
 namespace deluge::ui::scenes::services {
+class GlobalControls;
 class MidiLearn;
-}
+} // namespace deluge::ui::scenes::services
 
 namespace deluge::ui::scenes::automation {
 
@@ -49,8 +51,8 @@ inline constexpr shell::SceneKind kAutomationSceneKind =
     static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 19);
 
 /// @brief The toggle shortcuts' pads (SHIFT + the pad): interpolation, and pad-selection mode. Each flashes every
-///        `kToggleFlashMs` while its toggle is on (legacy's 3 s `INTERPOLATION_SHORTCUT_BLINK` and
-///        `PAD_SELECTION_SHORTCUT_BLINK` timers): interpolation outside the note editor, pad selection in the editor.
+///        `kToggleFlashMs` while its toggle is on (`main`'s 3 s interpolation and pad-selection shortcut
+///        blink timers): interpolation outside the note editor, pad selection in the editor.
 /// @{
 inline constexpr uint8_t kInterpolationX = 0;
 inline constexpr uint8_t kInterpolationY = 6;
@@ -84,6 +86,9 @@ struct Overview {
 struct ParamEditor {
 	project::ParamAddress address;
 	PadSelection selection{}; ///< the column or range held or selected on the lane
+	/// The held row a second press in its column met: every press until a pad is let go writes the middle of that
+	/// row and its own, as `main`'s middle-press state lasts until a release.
+	std::optional<uint8_t> middle_y;
 	bool operator==(const ParamEditor&) const = default;
 };
 struct NoteEditor {
@@ -120,8 +125,11 @@ public:
 		return pending_entry_ ? pending_entry_->from : resume_from_;
 	}
 	void set_ports(const bind::Ports* ports);
-	/// @brief MIDI learn, whose flash the clip sidebar's learnable pads show; none draws them unflashed.
-	void set_learn(const services::MidiLearn* learn) { learn_ = learn; }
+	/// @brief MIDI learn, whose flash the clip sidebar's learnable pads show and which the view's mode keeps from
+	///        starting; none draws them unflashed.
+	void set_learn(services::MidiLearn* learn) { learn_ = learn; }
+	/// @brief The global controls, told the view's mode after each input and as the record-arming view opens or ends.
+	void set_controls(services::GlobalControls* controls) { controls_ = controls; }
 	/// @brief Forget every hold and toggle, as a fresh boot finds the scene.
 	void reset();
 
@@ -133,6 +141,11 @@ public:
 	[[nodiscard]] bool interpolation() const { return interpolation_; }
 	/// @brief Whether the editor's pads select a column without writing (SHIFT + (0,7)).
 	[[nodiscard]] bool pad_selection_mode() const { return pad_selection_mode_; }
+	/// @brief Whether the record-arming view is open: the arranger's arming mode, which an editor's pads, the audition
+	///        pads' presses and the view buttons wait out.
+	[[nodiscard]] bool arming() const { return launch_.arming_view(); }
+	/// @brief When the interpolation shortcut flashes next, on the shell's clock; none while it is not flashing.
+	[[nodiscard]] std::optional<uint32_t> interpolation_flash_at() const { return interpolation_flash_ms_; }
 	/// @brief Whether the editor sits under the menu, the menu's param its lane.
 	[[nodiscard]] bool menu_view() const { return menu_view_; }
 	/// @brief The editor seated under the menu (CLIP on the menu's param), or out from under it again: the root view's
@@ -161,14 +174,21 @@ public:
 	/// @brief Back to the overview from outside the scene, the owner's selection cleared: the menu leaving its param,
 	///        or another drum selected under the editor.
 	void show_overview() { to_overview(); }
+	/// @brief The editor brought to the owner's selection now, as the next frame would bring it: a selection made from
+	///        outside the scene (the menu's), which the root facts read before that frame.
+	void follow_selection() { refresh(); }
+	/// @brief The song's clip scroll or zoom changed under the view (an undo): the lanes read over them from now, as
+	///        `main`'s `initiateXScroll` and `initiateXZoom` moved its view.
+	void navigation_restored();
 	/// @brief The shortcut blinks start again on the next frame (the selected param's, the toggles'): an undo's way out
 	///        of the view.
 	void reset_shortcut_blinking() {
 		restart_blink();
 		stop_toggle_blinks();
 	}
-	/// @brief The audio clip's length set to its sample's, as the menu's action over the view asks.
-	void set_audio_length_to_sample() { (void)audio_length_to_sample(); }
+	/// @brief The audio clip's length set to its sample's, as the menu's action over the view asks: outside an event,
+	///        its popups reach the screen as notices.
+	void set_audio_length_to_sample();
 	/// @brief Whether the note editor shows every row of the clip in one lane: a kit's while its affect-entire is on,
 	///        any other clip's while the scene's own fold is; never off the note editor.
 	[[nodiscard]] bool folded() const;
@@ -180,12 +200,13 @@ public:
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
 	void leds(widgets::core::LedFrame& frame) override;
 	void on_resume() override;
-	/// @brief None: the shortcut blink re-arms itself through the grid's repaint gate as it fires.
+	/// @brief The record-arming view's next deadline in the arrangement context (RECORD's 500 ms or the view's
+	///        blink); none otherwise: the shortcut blink re-arms itself through the grid's repaint gate as it fires.
 	[[nodiscard]] std::optional<uint32_t> next_timer() const override;
 	/// @brief The arrangement's frame (`follow_tick`), once per `shell::kGraphicsRoutineMs`: at the first tick, then
 	///        at the first tick at or past each frame's deadline, which keeps the shell's frame phase while on time and
-	///        starts again a frame from now when late, as the shell's own frame clock does. Input ticks between
-	///        frames run nothing.
+	///        starts again a frame from now when late, as the shell's own frame clock does. Ticks between frames run
+	///        only the record-arming view's timers.
 	void tick_at(uint32_t now_ms, uint32_t dt_ms) override;
 	/// @brief The arrangement context, playing or stopped: legacy's graphics routine runs the arranger's frame every
 	///        frame, which keeps the screen on the play cursor and the VU meter and tempo display current.
@@ -249,6 +270,12 @@ private:
 	/// @brief The horizontal encoder's button: copy and paste, the audio clip's length to its sample's, the clip
 	///        doubled, else the zoom held.
 	shell::Result x_enc_button(bool on, const shell::UiContext& ctx);
+	/// @brief The horizontal encoder's button held, and the UI's mode told.
+	void hold_x();
+	/// @brief The SAVE or LOAD hold: the host's under a legacy root, else the global controls' under this view.
+	[[nodiscard]] bind::SaveLoadHold save_load_hold() const;
+	/// @brief The SAVE or LOAD hold used: it waits no more, its LED off.
+	void end_save_load_hold();
 	/// @brief BACK with the horizontal encoder held: the lane cleared, or every lane from the overview.
 	shell::Result clear_button(bool on);
 	/// @brief A horizontal turn in the param editor: the lane shifted, the audio clip's length, the zoom or the scroll.
@@ -292,8 +319,10 @@ private:
 	void show_bars_and_beats(uint32_t ticks, bool count_from_one) const;
 	/// @brief The audio clip's length set to its sample's.
 	shell::Result audio_length_to_sample();
-	/// @brief The audio clip's length moved a square with its sample's end, so the audio keeps its speed.
-	shell::Result audio_length_without_stretch(int32_t offset);
+	/// @brief The clip's length moved a square, the view scrolled to its end first; refused while a take records
+	///        without the clock. An audio clip's sample resizes as @p audio_kind says (STRETCH: timestretched to
+	///        fill it; NO_STRETCH: its end moved with it, so the audio keeps its speed).
+	shell::Result clip_length_turn(int32_t offset, bind::ResizeKind audio_kind);
 	/// @}
 
 	/// @name The note editor and the instrument clip's sidebar (`note_gestures.cpp`)
@@ -384,9 +413,10 @@ private:
 	/// @brief The record-arming view's timers at @p now_ms, on the arrangement's frame: RECORD's 500 ms (once, and not
 	///        with a row auditioned) and the view's blink.
 	void arming_tick(uint32_t now_ms);
-	/// @brief Whether the record-arming view is open: the arranger's arming mode, which an editor's pads, the audition
-	///        pads' presses and the view buttons wait out.
-	[[nodiscard]] bool arming() const { return launch_.arming_view(); }
+	/// @brief Tells the host the record-arming view opened or ended, when it has since @p was.
+	void arming_follows(bool was);
+	/// @brief The view's mode, as `main`'s `currentUIMode` holds it, to the global controls and MIDI learn.
+	void publish_mode() const;
 	/// @brief One frame of the arrangement under the context (`AutomationArrangement::arrangement_frame`); nothing in
 	///        a clip's context. `tick_at` paces it.
 	void follow_tick();
@@ -420,7 +450,8 @@ private:
 	}
 
 	const bind::Ports* ports_ = nullptr;
-	const services::MidiLearn* learn_ = nullptr;
+	services::MidiLearn* learn_ = nullptr;
+	services::GlobalControls* controls_ = nullptr;
 	const project::Song* model_ = nullptr;
 	services::TrackOps track_ops_;
 	services::ClipLaunch launch_;
@@ -478,6 +509,8 @@ private:
 	bool record_down_ = false;
 	/// When the arrangement's next frame is due (none before the first tick): `follow_tick` runs on the frame period.
 	std::optional<uint32_t> next_frame_ms_;
+	/// @brief The last arrangement tick's time: what `next_timer` counts from.
+	uint32_t now_ms_ = 0;
 };
 
 /// @brief The scene the registry holds at `kAutomationSceneKind`.

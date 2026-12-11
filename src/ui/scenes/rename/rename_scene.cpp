@@ -252,6 +252,7 @@ bool RenameScene::on_enter(const SceneId& id) {
 	repeat_armed_ = false;
 	repeat_at_ms_ = 0;
 	blink_restart_ = true;
+	opened_this_tick_ = true;
 	return true;
 }
 
@@ -341,6 +342,9 @@ Result RenameScene::after_render() {
 	const bool grid_pass = grid_pass_;
 	grid_pass_ = false;
 	bool changed = grid_pass && advance_repeat(kb_.backspace_held, last_render_ms_);
+	if (grid_pass && std::exchange(opened_this_tick_, false)) {
+		return {};
+	}
 
 	// Keys and Enter are refused while the hold is up, backspace included: `QwertyUI::padAction` acts
 	// on them only with no UI mode set.

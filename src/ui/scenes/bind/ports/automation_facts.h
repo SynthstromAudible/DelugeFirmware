@@ -56,6 +56,9 @@ struct LaneFacts {
 struct TimelineLimits {
 	uint32_t max_length = 0; ///< ticks
 	uint32_t max_zoom = 0;   ///< ticks a column
+	/// Ticks: the clip's own loop length, which a length turn starts from; a note row of its own length may reach past
+	/// it, into `max_length`. The arrangement's is its length.
+	uint32_t loop_length = 0;
 	bool operator==(const TimelineLimits&) const = default;
 };
 
@@ -160,6 +163,13 @@ public:
 		(void)right;
 		(void)unless_played;
 	}
+	/// @brief SHIFT + the name shortcut asked for a CC's rename, whether it opens or not: the view's own UI timer
+	///        stopped and the normal-rate LED blink restarted, lit now, as `main`'s `openUI` restarts them on the way
+	///        into `RenameMidiCCUI`. Nothing by default.
+	virtual void cc_rename_asked() {}
+	/// @brief The view back on top after a scene over it closed: the mod LEDs set again, the CLIP LED's blink starting
+	///        over, as `main`'s `focusRegained` sets them. Nothing by default.
+	virtual void view_resumed() {}
 };
 
 /// @brief What the screen shows of a track while its row is auditioned: its type and its name, every word finished.
@@ -182,11 +192,14 @@ public:
 	[[nodiscard]] virtual TrackScreen track_screen(project::TrackId track) const = 0;
 	/// @brief Whether the song's VU meter is on, whatever the knobs show: the tracks' sidebar takes no press then.
 	///
-	/// `AutomationView::padAction` refuses an arrangement sidebar press on `View::displayVUMeter` alone, the setting,
+	/// main's automation `padAction` refuses an arrangement sidebar press on `View::displayVUMeter` alone, the setting,
 	/// before it looks at the pad. `ArrangementRows::vu_meter()` asks more, whether the meter is drawn (the knobs on
 	/// level and pan, or a clip's knobs already showing it), which is what the sidebar's colours follow; a press
 	/// refused under a meter the knobs hide is legacy's, kept.
 	[[nodiscard]] virtual bool vu_meter_on() const = 0;
+	/// @brief The record-arming view opened (@p arming) or ended: the UI mode the arranger's view holds while it is
+	///        open, which the buttons and pads the view hands on read.
+	virtual void arming_changed(bool arming) { (void)arming; }
 };
 
 /// @brief Where the automation view goes when it is left for a view no `RootViews` request reaches as it does: each

@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
 #include "hid/buttons.h"

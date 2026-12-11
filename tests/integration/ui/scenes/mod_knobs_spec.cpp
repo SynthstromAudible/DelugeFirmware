@@ -2446,7 +2446,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("turns every mod LED off in the automation editor, and declares no indicator there", _ {
 		// `View::setModLedStates` (`views/view.cpp`) and `View::modButtonAction`
 		// (`origin/main:src/deluge/gui/views/view.cpp`). Legacy's condition is
-		// `(getRootUI() == &automationView) && automationView.inAutomationEditor()`, which no spec process can produce
+		// `(getRootUI() == &automationView) && automation_in_automation_editor()`, which no spec process can produce
 		// -- there is no root UI here at all -- so this arm is driven through the injected `ViewState` the port carries
 		// in its place, and it is the ONE row of the table whose legacy side is asserted from the source rather than
 		// from a live comparison. Named here rather than left implicit.

@@ -12,8 +12,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_view.h"
-#include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
@@ -242,7 +240,7 @@ public:
 	}
 
 	[[nodiscard]] project::RowAddress row_at(project::ClipAddress /*clip*/, uint8_t y) const override {
-		return views::clip_row_address_at(y);
+		return instrumentClipView.row_address_at(y);
 	}
 
 	[[nodiscard]] bind::FoldLayout fold_layout(project::ClipAddress address) const override {
@@ -306,7 +304,7 @@ public:
 		const bool changed = apply_velocities(note.row, std::move(entries));
 		if (changed) {
 			show_velocity(velocity != 0 ? ShownVelocity{velocity} : std::nullopt, 0);
-			views::clip_reassess_all_audition_status();
+			instrumentClipView.reassessAllAuditionStatus();
 		}
 		return changed;
 	}
@@ -323,7 +321,7 @@ public:
 		}
 		const uint8_t mean = note_edit::mean_velocity(s.sum, count);
 		show_velocity(count > 1 ? ShownVelocity{MixedVelocities{}} : mean != 0 ? ShownVelocity{mean} : std::nullopt, 0);
-		views::clip_reassess_all_audition_status();
+		instrumentClipView.reassessAllAuditionStatus();
 		return mean;
 	}
 
@@ -523,17 +521,18 @@ ClipAudition audition_clip_row(::InstrumentClip& clip, int32_t y, int32_t veloci
 		out.drum_changed = static_cast<Kit*>(output)->selected_drum() != drum;
 	}
 	else if (output->type == OutputType::SYNTH) {
-		views::clip_update_multi_range_menu(velocity, y, output);
+		instrumentClipView.potentiallyUpdateMultiRangeMenu(velocity, y, output);
 	}
-	views::clip_record_audition_pad(active_on_instrument, velocity, y, output, kit, with_clip, with_row, drum);
-	NoteRow* on_active = views::clip_note_row_on_active_clip(y, output, active_on_instrument, with_row, drum);
+	instrumentClipView.potentiallyRecordAuditionPadAction(active_on_instrument, velocity, y, output, kit, with_clip,
+	                                                      with_row, drum);
+	NoteRow* on_active = instrumentClipView.getNoteRowOnActiveClip(y, output, active_on_instrument, with_row, drum);
 	if (velocity != 0) {
-		const uint8_t selected_before = views::clip_selected_row_y();
-		(void)views::clip_start_auditioning_row(velocity, y, silent, kit, on_active, drum, draw_note_code);
-		out.row_changed = !kit && views::clip_selected_row_y() != selected_before;
+		const uint8_t selected_before = InstrumentClipView::selected_row_y();
+		(void)instrumentClipView.startAuditioningRow(velocity, y, silent, kit, on_active, drum, draw_note_code);
+		out.row_changed = !kit && InstrumentClipView::selected_row_y() != selected_before;
 	}
 	else {
-		views::clip_finish_auditioning_row(y, with_row, on_active, change_row_selection);
+		instrumentClipView.finishAuditioningRow(y, with_row, on_active, change_row_selection);
 	}
 	out.note_code = draw_note_code && velocity != 0;
 	out.alert_session = !active_on_instrument && velocity != 0;
@@ -542,7 +541,7 @@ ClipAudition audition_clip_row(::InstrumentClip& clip, int32_t y, int32_t veloci
 
 void show_clip_audition(const ClipAudition& done, int32_t y) {
 	if (done.note_code) {
-		views::clip_draw_note_code(static_cast<uint8_t>(y));
+		instrumentClipView.drawNoteCode(static_cast<uint8_t>(y));
 	}
 	// After the drum's selection, which resets the LEDs.
 	if (done.alert_session) {

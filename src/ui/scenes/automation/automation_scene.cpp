@@ -1,5 +1,6 @@
 #include "ui/scenes/automation/automation_scene.h"
 
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "project/device_settings.h"
 #include "project/track_kind.h"
@@ -10,14 +11,19 @@
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/profiles/deluge.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace deluge::ui::scenes::automation {
@@ -30,6 +36,23 @@ using shell::Result;
 using shell::UiContext;
 using shell::UiEvent;
 using widgets::core::EncoderRole;
+
+/// @brief @p r with its screen repaint narrowed to the grid: under the menu, `main`'s view draws no screen for a pad
+///        (its display draw returns while the menu is current), and the menu shows the write when the automation
+///        timer reads its value again.
+Result grid_only(const Result& r) {
+	Result out;
+	out.handled = r.handled;
+	for (const shell::Action& a : r.actions) {
+		if (a.kind == shell::Action::Kind::RepaintAll) {
+			base::notify::raise(base::notify::Dirty::GridMain);
+			base::notify::raise(base::notify::Dirty::GridSidebar);
+			continue;
+		}
+		(void)out.actions.push_back(a);
+	}
+	return out;
+}
 
 constexpr uint8_t kMainColumns = static_cast<uint8_t>(views::grid::kAutomationColumns);
 /// @brief SHIFT + this pad over a MIDI clip's lane renames its CC.
@@ -94,7 +117,9 @@ void AutomationScene::reset() {
 	end_track_audition();
 	cross_screen_alone_ = false;
 	next_frame_ms_.reset();
+	const bool was = arming();
 	launch_.release_all();
+	arming_follows(was);
 }
 
 std::optional<project::ClipAddress> AutomationScene::clip() const {
@@ -150,6 +175,10 @@ void AutomationScene::open(const bind::AutomationEntry& entry, std::optional<pro
 		break;
 	case bind::AutomationEntry::Mode::NOTE_VELOCITY:
 		if (context_.allows(Mode::Note) && ports_ != nullptr && ports_->automation_selection != nullptr) {
+			if (mode() == Mode::Param) {
+				// Out of the param editor its popup goes, as `main`'s entry clears its param selection.
+				base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+			}
 			ports_->automation_selection->select_note_velocity(
 			    context_.owner, entry.velocity_shortcut.value_or(bind::ShortcutPad{.x = 15, .y = 1}));
 			editor_ = NoteEditor{};
@@ -322,6 +351,7 @@ void AutomationScene::end_editor_presses() {
 		end_editor_hold();
 	}
 	editor->selection = std::monostate{};
+	editor->middle_y.reset();
 }
 
 void AutomationScene::release_editor_press(uint8_t x, uint8_t y) {
@@ -403,14 +433,26 @@ bool AutomationScene::idle() const {
 }
 
 void AutomationScene::on_resume() {
-	// Back over the view, the note editor's row blinks afresh, on.
+	// Back over the view, as `main`'s focus coming back: the note editor's row blinks afresh, on, the toggles'
+	// shortcuts flash at once, and the mod LEDs are set again.
 	row_blink_.reset();
+	stop_toggle_blinks();
 	refresh();
 	make_selected_row();
+	if (ports_ != nullptr && ports_->automation_selection != nullptr) {
+		ports_->automation_selection->view_resumed();
+	}
 }
 
 std::optional<uint32_t> AutomationScene::next_timer() const {
-	return std::nullopt;
+	if (context_.caps().timeline != Timeline::Arrangement) {
+		return std::nullopt;
+	}
+	const std::optional<uint32_t> due = launch_.next_due_ms();
+	if (!due) {
+		return std::nullopt;
+	}
+	return static_cast<uint32_t>(std::max(static_cast<int32_t>(*due - now_ms_), 0));
 }
 
 void AutomationScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
@@ -423,6 +465,10 @@ void AutomationScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
 		next_frame_ms_.reset();
 		return;
 	}
+	now_ms_ = now_ms;
+	// RECORD's 500 ms and the arming view's blink run at any tick, as the arranger's do: `next_timer` wakes the
+	// shell for them.
+	arming_tick(now_ms);
 	// Difference form: the clock wraps.
 	const int32_t late = next_frame_ms_ ? static_cast<int32_t>(now_ms - *next_frame_ms_) : 0;
 	if (late < 0) {
@@ -431,12 +477,17 @@ void AutomationScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	next_frame_ms_ = next_frame_ms_ && late < static_cast<int32_t>(shell::kGraphicsRoutineMs)
 	                     ? *next_frame_ms_ + shell::kGraphicsRoutineMs
 	                     : now_ms + shell::kGraphicsRoutineMs;
-	arming_tick(now_ms);
 	follow_tick();
 }
 
 bool AutomationScene::frame_driven() const {
 	return context_.caps().timeline == Timeline::Arrangement;
+}
+
+void AutomationScene::navigation_restored() {
+	refresh();
+	base::notify::raise(base::notify::Dirty::GridMain);
+	base::notify::raise(base::notify::Dirty::GridSidebar);
 }
 
 Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
@@ -445,6 +496,9 @@ Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
 	switch (event.kind) {
 	case UiEvent::Kind::Pad:
 		r = pad(event, ctx);
+		if (menu_view_) {
+			r = grid_only(r);
+		}
 		break;
 	case UiEvent::Kind::Button:
 	case UiEvent::Kind::EncoderButton:
@@ -459,7 +513,28 @@ Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
 	// The note editor's screen names its selected row, and main makes a pitch's row to name it each time the view
 	// draws the screen: after the input, here, never in the frame.
 	make_selected_row();
+	// What the services after the scene read of its mode, the event having been taken.
+	publish_mode();
 	return r;
+}
+
+void AutomationScene::publish_mode() const {
+	// `main`'s view holds a mode while a pad or audition is held or the record-arming view is open: SAVE and LOAD
+	// open nothing then, and LEARN starts no learn (`View::startMIDILearn`).
+	const bool mode_held = !idle() || arming();
+	if (learn_ != nullptr) {
+		learn_->set_other_mode_active(mode_held && !learn_->active());
+	}
+	if (controls_ == nullptr) {
+		return;
+	}
+	services::GlobalControls::ViewState state = controls_->view_state();
+	state.ui_mode = mode_held ? services::GlobalControls::UiMode::Other : services::GlobalControls::UiMode::None;
+	// The settings menu SHIFT + SELECT opens greys the view as `main`'s sound editor does over it
+	// (`SoundEditor::getGreyoutColsAndRows`): nothing while the editor shows a param, all but the sidebar otherwise.
+	state.root_greyout =
+	    mode() == Mode::Param ? menu::MenuContext::RootGreyout::Nothing : menu::MenuContext::RootGreyout::SpareSidebar;
+	controls_->set_view_state(state);
 }
 
 Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
@@ -543,8 +618,13 @@ Result AutomationScene::open_cc_rename() {
 	if (editor->address.space == project::ParamSpace::MIDI_CC && editor->address.id.value <= UINT8_MAX) {
 		ctx.midi_cc = static_cast<uint8_t>(editor->address.id.value);
 	}
+	if (ports_->automation_selection != nullptr) {
+		ports_->automation_selection->cc_rename_asked();
+	}
 	if (!rename::target(rename::TargetId::MidiCc).can(ctx)) {
-		return handled();
+		// `main` hands the view its focus back after the refusal, which flashes its shortcuts afresh.
+		stop_toggle_blinks();
+		return repainted();
 	}
 	rename::rename_scene().open(ctx);
 	Result r = handled();
@@ -558,11 +638,33 @@ Result AutomationScene::type_button(project::TrackKind kind, bool on, const UiCo
 	if (!context_.caps().type_buttons) {
 		return handled();
 	}
-	if (!on || !idle() || !context_.clip) {
+	if (!on || !context_.clip) {
+		return handled();
+	}
+	if (const bind::SaveLoadHold hold = save_load_hold(); hold != bind::SaveLoadHold::None) {
+		// `main`'s view leaves SYNTH to the instrument clip screen's arm while SAVE or LOAD is held, which ends the
+		// hold and opens the preset save (on a synth clip) or a synth's preset load; KIT, MIDI and CV keep their own
+		// arms, which act only with no UI mode.
+		bind::ClipScreen* const screen = ports_ != nullptr ? ports_->clip_screen : nullptr;
+		if (kind == project::TrackKind::SYNTH && screen != nullptr) {
+			end_save_load_hold();
+			if (hold == bind::SaveLoadHold::Load) {
+				(void)screen->open_preset_load(project::TrackKind::SYNTH);
+			}
+			else if (const std::optional<bind::KeyboardClip> current =
+			             ports_->keyboard != nullptr ? ports_->keyboard->current() : std::nullopt;
+			         current && current->kind == project::TrackKind::SYNTH) {
+				(void)screen->open_preset_save();
+			}
+		}
+		return handled();
+	}
+	if (!idle()) {
 		return handled();
 	}
 	to_overview();
-	track_ops_.type_button(*context_.clip, kind, ctx.held.has(ButtonId::Load));
+	// `main`'s view changes the type; LOAD browses no presets outside its hold.
+	track_ops_.type_button(*context_.clip, kind, false);
 	refresh();
 	return repainted();
 }

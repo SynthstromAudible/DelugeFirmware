@@ -19,9 +19,11 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_runtime.h"
 #include "model/instrument/midi_instrument.h"
 #include "project/device_settings.h"
 #include "project/setting_group.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -439,6 +441,16 @@ std::string lead_ms(TimerName timer) {
 	return std::format("{}", static_cast<int32_t>(t.triggerTime - AudioEngine::audioSampleTimer) / kSamplesPerMs);
 }
 
+/// @brief How long until the automation scene flashes its interpolation shortcut next, from the shell's clock now, or
+///        `-` while it is not flashing: legacy's `lead_ms(TimerName::INTERPOLATION_SHORTCUT_BLINK)`.
+std::string interpolation_flash_lead_ms() {
+	const std::optional<uint32_t> at = deluge::ui::scenes::automation::automation_scene().interpolation_flash_at();
+	if (!at) {
+		return "-";
+	}
+	return std::format("{}", static_cast<int32_t>(*at - deluge::gui::ui::shellRuntime().nowMs()));
+}
+
 /// @brief A MIDI clip's context for the CC rename over fake automation ports: clip 7, its MIDI owner, CC @p cc.
 struct CcPorts {
 	spec::FakeAutomationFacts facts;
@@ -498,13 +510,57 @@ MIDIInstrument* current_midi() {
 	           : nullptr;
 }
 
+/// @brief @p model without legacy's UI mode (`uimode=`), which the view's frames do not carry: the scene keeps its
+///        own holds.
+std::string without_legacy_fields(std::string model) {
+	if (const size_t at = model.find(" uimode="); at != std::string::npos) {
+		model.erase(at, model.find(' ', at + 1) - at);
+	}
+	return model;
+}
+
+/// @brief The interpolation shortcut's next flash (`interp@`) as a case's frames compare it, in order: `run` while it
+///        flashes on the phase the view opened with (which each rig's open sets a few milliseconds apart), then its
+///        lead from the frame it started over at on, as the view's return from the rename restarts it.
+class InterpPhase {
+public:
+	/// @return @p model with its `interp@` field so rewritten.
+	std::string operator()(std::string model) {
+		const size_t at = model.find(" interp@");
+		if (at == std::string::npos) {
+			return model;
+		}
+		const size_t from = at + 8;
+		const size_t end = model.find(' ', from);
+		const std::string value = model.substr(from, end == std::string::npos ? std::string::npos : end - from);
+		if (value == "-") {
+			prev_.reset();
+			return model;
+		}
+		const int32_t lead = std::stoi(value);
+		if (prev_ && lead > *prev_) {
+			restarted_ = true;
+		}
+		prev_ = lead;
+		if (!restarted_) {
+			model.replace(from, value.size(), "run");
+		}
+		return model;
+	}
+
+private:
+	std::optional<int32_t> prev_;
+	bool restarted_ = false;
+};
+
 /// @brief The automation view on a MIDI clip, live, CC 74 labelled first where the case says so; each frame's model
 ///        the automation digests (with any UI over the view named `over`), CC 74's label, whether the instrument is
 ///        marked edited, and the phases of the view's blinks.
 class CcSide final : public diff::Side {
 public:
-	CcSide(am::Rig& rig, bool labelled) : side_(rig), labelled_(labelled) {}
+	CcSide(am::Rig& rig, bool labelled) : side_(rig), labelled_(labelled) { side_.show_screens_over(); }
 	void enter() override {
+		phase_ = {};
 		side_.enter();
 		if (labelled_) {
 			const deluge::ui::scenes::bind::LaneOwner owner =
@@ -514,12 +570,19 @@ public:
 	}
 	void feed(const diff::Step& s, uint32_t at_ms) override { side_.feed(s, at_ms); }
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
-		// The guest's scenes blink their LEDs on the shared shell, legacy's UIs through the indicators' blinker.
-		deluge::ui::test::session::g_digest_shell_blinks = getCurrentUI() == &shellHostUI;
 		diff::Frame out = side_.frame(at_ms);
+		// Every lit LED, as the frozen frames list them: the view and the scenes over it blink theirs on the shared
+		// shell, the rest through the indicators' blinker.
+		deluge::ui::test::session::g_digest_shell_blinks = true;
+		if (const size_t at = out.model.find(" leds="); at != std::string::npos) {
+			const size_t end = out.model.find(" menu_root=", at);
+			out.model.replace(at, end == std::string::npos ? std::string::npos : end - at,
+			                  " leds=" + deluge::ui::test::session::legacy_leds());
+		}
 		deluge::ui::test::session::g_digest_shell_blinks = false;
 		// The editor over the view is the current UI: legacy's own, or the guest holding the scene. Either is "over".
-		if (getCurrentUI() != getRootUI()) {
+		if (getCurrentUI() != getRootUI()
+		    || deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()) {
 			if (const size_t at = out.model.find(" ui="); at != std::string::npos) {
 				out.model.replace(at + 4, 1, "over");
 			}
@@ -530,26 +593,37 @@ public:
 		// The phases the view's blinks run in: the normal-rate LED blink (its state and next flip), the interpolation
 		// shortcut's next flash on pad (0, 6), and the CLIP LED as that blink has it now.
 		out.model += std::format(" | blink={}@{} interp@{} clip={}", indicator_leds::ledBlinkState[0] ? 1 : 0,
-		                         lead_ms(TimerName::LED_BLINK), lead_ms(TimerName::INTERPOLATION_SHORTCUT_BLINK),
+		                         lead_ms(TimerName::LED_BLINK), interpolation_flash_lead_ms(),
 		                         indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::CLIP_VIEW)] ? 1 : 0);
+		out.model = phase_(without_legacy_fields(std::move(out.model)));
 		return out;
 	}
 
 private:
-	am::LegacySide side_;
+	am::ShimSide side_;
 	bool labelled_;
+	InterpPhase phase_;
 };
 
 /// @brief Where legacy's frozen frames are (`tests/golden/README.md`): recorded from the live `RenameMidiCCUI` over the
-///        automation view, with `RENAME_CC_ORACLE_OUT` set.
+///        legacy automation view, with `RENAME_CC_ORACLE_OUT` set; a case with no file is recorded from the view as it
+///        stands.
 std::filesystem::path oracle_dir() {
 	return std::filesystem::path{GOLDEN_ROOT} / "ui" / "automation_oracle" / "rename";
 }
 
-/// @brief The frozen frames for @p name, or none when there is no such file or it does not decode.
+/// @brief The frozen frames for @p name, legacy's UI mode left out (`without_legacy_fields`) and the interpolation
+///        flash's phase read as `InterpPhase` reads it, or none when there is no such file or it does not decode.
 std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
 	const std::optional<std::string> text = diff::read_file(oracle_dir() / diff::frozen_file_name(name));
-	return text ? diff::frozen_decode(*text) : std::nullopt;
+	std::optional<std::vector<diff::Frame>> frames = text ? diff::frozen_decode(*text) : std::nullopt;
+	if (frames) {
+		InterpPhase phase;
+		for (diff::Frame& frame : *frames) {
+			frame.model = phase(without_legacy_fields(std::move(frame.model)));
+		}
+	}
+	return frames;
 }
 
 } // namespace cc_oracle

@@ -30,7 +30,8 @@ class AudioClipScene;
 extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene> audioClipView;
 
 /// @brief Undo's restored clip scroll, on the current UI: a timeline view animates to it (`initiateXScroll`); the audio
-///        clip view's scene, which is no timeline view, slides to it.
+///        clip view's scene, which is no timeline view, slides to it; the automation view's scene reads its lanes over
+///        it at once.
 /// @param scroll The restored scroll, in ticks.
 void undoClipScroll(int32_t scroll);
 

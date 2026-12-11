@@ -141,6 +141,11 @@ bool RecordingClipWrites::resize_audio_clip(project::ClipAddress clip, ResizeKin
 	return accept;
 }
 
+bool RecordingClipWrites::resize_clip(project::ClipAddress clip, int32_t new_length) {
+	calls.push_back({.kind = Call::Kind::LENGTH, .clip = clip, .value = new_length});
+	return accept;
+}
+
 void RecordingClipWrites::set_undo_scroll_after(project::ClipAddress clip, int32_t x_scroll) {
 	calls.push_back({.kind = Call::Kind::UNDO_SCROLL, .clip = clip, .value = x_scroll});
 }

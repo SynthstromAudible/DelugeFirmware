@@ -21,6 +21,8 @@
 
 #include "ui/scenes/services/global_controls.h"
 
+#include "base/notify/notice_queue.h"
+
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -342,6 +344,8 @@ void GlobalControls::handle_settings_menu(const UiContext& ctx, Result& result) 
 		return;
 	}
 	menu_scene().open(*roots[i], menu_ctx);
+	// `SoundEditor::setup` cancels whatever popup the display holds once it has found its item.
+	deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelPopup);
 	(void)result.actions.push_back(Action{.kind = Action::Kind::Push, .id = SceneId{.kind = SceneKind::FirstApp}});
 }
 

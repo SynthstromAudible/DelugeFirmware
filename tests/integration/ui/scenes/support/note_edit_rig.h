@@ -18,9 +18,11 @@
 #include "support/song_fixture.h"
 
 #include "base/notify/notice_queue.h"
+#include "gui/ui/notify_drain.h"
 #include "gui/ui/pad_shortcut_blink.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -31,7 +33,6 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
@@ -64,6 +65,7 @@
 #include "project/note_probability.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
@@ -209,6 +211,17 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	return '?';
 }
 
+/// @brief The current UI's letter (`ui_letter`), where a scene the shared shell holds over a root view (the settings
+///        menu SHIFT + SELECT opens there) is the guest legacy opened for it.
+[[nodiscard]] inline char current_ui_letter() {
+	UI* const ui = getCurrentUI();
+	if (ui != nullptr && ui == getRootUI()
+	    && deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()) {
+		return 'm';
+	}
+	return ui_letter(ui);
+}
+
 /// @brief One instrument clip's rows, bottom to top as the clip holds them: each row's address, its row on screen,
 ///        its pitch (`p`) or drum (`d`, by its id in the song), probability, packed iterance, fill, sequence direction,
 ///        length if its own and mute; then each note's position, length, velocity, probability, packed iterance and
@@ -294,7 +307,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	}
 	return std::format("presses={} held={:02x} sel={} drum={} mode={:x} root={} ui={} auto={} clip={}", session.count(),
 	                   held, InstrumentClipView::selected_row_y(), drum, mode, ui_letter(getRootUI()),
-	                   ui_letter(getCurrentUI()), editor, current);
+	                   current_ui_letter(), editor, current);
 }
 
 /// @brief The transition store's rows 0-9 (the eight a clip's frame fills and the off-screen row on either side), one a
@@ -675,12 +688,6 @@ inline void run_timer(TimerName name) {
 	case TimerName::SHORTCUT_BLINK:
 		padShortcutBlink.blink();
 		break;
-	case TimerName::INTERPOLATION_SHORTCUT_BLINK:
-		automationView.blinkInterpolationShortcut();
-		break;
-	case TimerName::PAD_SELECTION_SHORTCUT_BLINK:
-		automationView.blinkPadSelectionShortcut();
-		break;
 	case TimerName::MATRIX_DRIVER:
 		step_animation();
 		break;
@@ -690,16 +697,10 @@ inline void run_timer(TimerName name) {
 }
 
 /// @brief The timers `run_timer` runs.
-inline constexpr std::array kRigTimers{TimerName::UI_SPECIFIC,
-                                       TimerName::NOTE_ROW_BLINK,
-                                       TimerName::SELECTED_NOTE_PULSE,
-                                       TimerName::DEFAULT_ROOT_NOTE,
-                                       TimerName::SHORTCUT_BLINK,
-                                       TimerName::INTERPOLATION_SHORTCUT_BLINK,
-                                       TimerName::PAD_SELECTION_SHORTCUT_BLINK,
-                                       TimerName::MOD_ENCODER_POPUP_FLUSH,
-                                       TimerName::DISPLAY_AUTOMATION,
-                                       TimerName::MATRIX_DRIVER};
+inline constexpr std::array kRigTimers{TimerName::UI_SPECIFIC,         TimerName::NOTE_ROW_BLINK,
+                                       TimerName::SELECTED_NOTE_PULSE, TimerName::DEFAULT_ROOT_NOTE,
+                                       TimerName::SHORTCUT_BLINK,      TimerName::MOD_ENCODER_POPUP_FLUSH,
+                                       TimerName::DISPLAY_AUTOMATION,  TimerName::MATRIX_DRIVER};
 
 /// @brief Every rig timer due by @p now run in the order they fall due, each at its own time, as the device's timer
 ///        routine would have run them across the wait: a blink runs once per period, an animation frame by frame.
@@ -731,7 +732,7 @@ inline void run_timers_until(uint32_t now) {
 /// @brief Whether @p ui draws through the shell (a hosted root scene or the guest) rather than its own render hooks.
 [[nodiscard]] inline bool shell_drawn(const UI* ui) {
 	return ui == &shellHostUI || ui == &sessionView || ui == &keyboardScreen || ui == &audioClipView
-	       || ui == &arrangerView || (ui != &automationView && automation_is(ui));
+	       || ui == &arrangerView || automation_is(ui);
 }
 
 /// @brief The live legacy views, driven through their own hooks as the device's input reaches them (each step to the
@@ -759,8 +760,15 @@ public:
 
 	/// @brief The popups this side records.
 	[[nodiscard]] spec::PopupCapture& popups() { return popups_; }
+	/// @brief The velocity this side's pad presses strike at from here on (64 unless set).
+	void strike_at(uint8_t velocity) { strike_ = velocity; }
 
 	void enter() override {
+		// Nothing held on the runtime's lowering: a case that ends holding a button (LEARN) leaves the next case none,
+		// its synthetic releases dropped with the rest of the pending input.
+		deluge::ui::shell::InputLowering& lowering = deluge::gui::ui::shellRuntime().shell().lowering();
+		lowering.clear_all_held(deluge::gui::ui::shellRuntime().nowMs());
+		lowering.clear_shift_sticky();
 		deluge::gui::ui::shellRuntime().shell().discard_pending_input();
 		display->cancelPopup();
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
@@ -788,13 +796,13 @@ public:
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
 		// The views' latches (the note-edit session's presses, auditions, selected row, blink and remembered targets,
-		// the automation view's selection and editor): a fresh session and fresh views, the automation view last, as
-		// static initialisation constructs them.
+		// the automation scene's editor and toggles): a fresh session, a fresh clip view and the automation scene as a
+		// boot finds it, on the host's ports.
 		deluge::gui::ui::shared_note_edit_session().reset();
 		std::destroy_at(&instrumentClipView);
 		std::construct_at(&instrumentClipView);
-		std::destroy_at(&automationView);
-		std::construct_at(&automationView);
+		deluge::ui::scenes::automation::automation_scene().reset();
+		deluge::ui::scenes::automation::automation_scene().set_ports(&deluge::gui::shell_host::host_ports());
 		// No mod region, as at boot: a press the case before ended holding leaves none behind.
 		view.setModRegion();
 		// The clipboards, empty as at boot: a case pastes only what it copied.
@@ -855,7 +863,7 @@ public:
 			break;
 		case diff::Step::Kind::Pad:
 			matrixDriver.padStates[s.x][s.y] = s.down;
-			(void)ui->padAction(s.x, s.y, s.down ? 64 : 0);
+			(void)ui->padAction(s.x, s.y, s.down ? strike_ : 0);
 			break;
 		case diff::Step::Kind::Encoder:
 			turn(*ui, s.encoder, s.detents);
@@ -1008,10 +1016,24 @@ private:
 				exitUIMode(slide);
 			}
 		}
+		// The device's main loop pops the notice queue on every pass (`drain_notifications`) unless the guest, whose
+		// shell shows them, is current. The capture saw each notice as it was pushed, and legacy's display draws none
+		// into the frame, so the ones that pass would take go: a later guest must not show them. A cancel still takes
+		// down the popup the display holds, as the device's pass does: a later swing turn reads whether one is up.
+		if (getCurrentUI() != &shellHostUI) {
+			deluge::base::notify::Notice n;
+			while (deluge::base::notify::notices().pop(n)) {
+				if (n.kind == deluge::base::notify::Notice::Kind::CancelPopup) {
+					cancelNoticePopup();
+				}
+			}
+		}
 	}
 
 	Rig& rig_;
 	spec::PopupCapture popups_;
+	/// The velocity a pad press strikes at.
+	uint8_t strike_ = 64;
 	uint32_t idle_ms_;
 	uint32_t saved_samples_ = AudioEngine::audioSampleTimer;
 	uint32_t base_samples_ = 0;

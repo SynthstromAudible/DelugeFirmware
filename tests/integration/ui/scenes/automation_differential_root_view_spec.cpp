@@ -1,6 +1,6 @@
 /// @file
-/// @brief `AutomationScene` through its root view against the frozen frames (legacy `AutomationView`'s or the scene's
-/// own, as each case's reference is), every written ported case.
+/// @brief The automation view (`AutomationScene` through its root view) against the frozen frames (the legacy view's
+/// or the scene's own, as each case's reference is), every written ported case.
 ///
 /// One leg of the automation differential (`support/automation_ledger.h`), run in its own process so each file stays
 /// well inside the scenes-spec timeout.

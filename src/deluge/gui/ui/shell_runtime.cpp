@@ -19,6 +19,7 @@
 
 #include "board_config.h"                 // PLACE_SDRAM_BSS
 #include "gui/ui/shell_action_dispatch.h" // hostInhibitsScreensaver
+#include "gui/ui/shell_guest_services.h"  // mirrorShellLearnUiMode
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -92,6 +93,7 @@ void ShellRuntime::tick(uint32_t now_ms, const ::UI* owner) {
 	const bool outer = std::exchange(ticking_, true);
 	shell_.tick(now_ms);
 	ticking_ = outer;
+	mirrorShellLearnUiMode();
 }
 
 void ShellRuntime::rearm(uint32_t now_ms, const ::UI* owner) {

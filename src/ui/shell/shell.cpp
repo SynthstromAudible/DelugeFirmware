@@ -957,6 +957,7 @@ void Shell::render_grid(uint32_t now_ms) {
 	}
 	ui::gfx::grid::PadGrid& grid = g.grid();
 	grid.clear();
+	++grid_renders_;
 	const std::span<Scene* const> scenes = stack_.scenes();
 	if (scenes.empty()) {
 		return;

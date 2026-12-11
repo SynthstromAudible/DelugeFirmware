@@ -23,15 +23,16 @@
 #include "ui/scenes/bind/param_facts.h"
 
 #include "base/notify/dirty_set.h"
+#include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/automation_view.h"
-#include "gui/views/instrument_clip_helpers.h"
+#include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/view.h"
@@ -42,14 +43,19 @@
 #include "io/midi/midi_transpose.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/cable_model.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
 #include "synth/modulation/cable.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "util/menu_entry.h"
+#include "util/sound_menu_open.h"
 
 #include <algorithm>
 
@@ -62,14 +68,11 @@ using deluge::ui::scenes::automation::ContextKind;
 using deluge::ui::scenes::automation::Mode;
 using From = bind::AutomationEntry::From;
 
-/// The scene's root view hosting the automation view; null while legacy's `AutomationView` does.
-RootUI* g_host = nullptr;
-/// The root the menu view replaced on the scene's root view, which it goes back to.
+/// The root the menu view replaced, which it goes back to.
 RootUI* g_menu_view_previous = nullptr;
 
-[[nodiscard]] bool hosted() {
-	return g_host != nullptr;
-}
+/// The arrangement row whose audition press the arranger took, which takes its release.
+PLACE_SDRAM_BSS std::optional<int32_t> g_arranger_audition_row;
 
 [[nodiscard]] AutomationScene& scene() {
 	return automation_scene();
@@ -111,16 +114,85 @@ bool automation_knob_claimed(int32_t which, int32_t offset) {
 
 /// @brief A gold knob's push: the param editor's press (copy, paste, delete) is the scene's, its release and every
 ///        push elsewhere the knobs'. Handed on from a menu over the view, the push reaches the scene here; as the
-///        current UI, the root view's button already took it there.
+///        current UI, the root view's button already took it there. Off the param editor, LEARN's press copies the
+///        knob's automation (with SHIFT, pastes it), as the clip view's push does.
 bool automation_knob_pushed(uint8_t which, bool on) {
-	if (getCurrentUI() != g_host) {
+	if (on && !automation_in_automation_editor() && Buttons::isButtonPressed(deluge::hid::button::LEARN)) {
+		if (Buttons::isShiftButtonPressed()) {
+			(void)deluge::gui::shell_host::paste_knob_automation(which);
+		}
+		else {
+			(void)deluge::gui::shell_host::copy_knob_automation(which);
+		}
+		return true;
+	}
+	if (getCurrentUI() != &automationView) {
 		(void)deluge::gui::ui::routeGoldPushToRoot(which, on);
 	}
 	return on && scene().mode() == Mode::Param;
 }
 
+/// The audio clip's play cursor as last sent, and the follow of a linear recording's growth (its scroll to restore).
+struct AudioCursor {
+	int32_t last_square = deluge::ui::widgets::grid::kNoTickSquare;
+	deluge::ui::scenes::timeline::TimelineState timeline{};
+};
+AudioCursor g_audio_cursor{};
+
+/// @brief An audio clip's play cursor, as `main`'s view sends it each frame: the column the clip plays at on every row,
+///        red while it records linearly, none while stopped, the clip inactive, an animation runs or a count-in plays;
+///        the last column while tempoless or recording into the arrangement. A linear recording's growth past the
+///        screen scrolls the view along with it.
+void audio_clip_cursor(::Clip& clip) {
+	if (isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING)) {
+		return;
+	}
+	const bool recording = clip.getCurrentlyRecordingLinearly();
+	int32_t square = deluge::ui::widgets::grid::kNoTickSquare;
+	if (playbackHandler.playbackState == 0 || !currentSong->isClipActive(&clip)
+	    || currentUIMode == UI_MODE_EXPLODE_ANIMATION || currentUIMode == UI_MODE_IMPLODE_ANIMATION
+	    || playbackHandler.ticksLeftInCountIn != 0) {
+		square = deluge::ui::widgets::grid::kNoTickSquare;
+	}
+	else if (!playbackHandler.isEitherClockActive() || (currentPlaybackMode == &arrangement && recording)) {
+		square = kDisplayWidth - 1;
+	}
+	else {
+		auto& state = g_audio_cursor.timeline;
+		auto& view_state = currentSong->persistentView;
+		state.adopt({.x_scroll = view_state.xScroll[NAVIGATION_CLIP],
+		             .x_zoom = view_state.xZoom[NAVIGATION_CLIP],
+		             .triplets_on = view_state.tripletsOn,
+		             .triplets_level = view_state.tripletsLevel});
+		const auto tick = state.tick_square(
+		    clip.getLivePos(), {.recording_linearly = recording,
+		                        .ui_idle = (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_AUDITIONING)
+		                                   && automation_is(getCurrentUI()),
+		                        .clip_unarmed = clip.armState == ArmState::OFF,
+		                        .max_length = static_cast<uint32_t>(clip.getMaxLength())});
+		if (tick.scrolled) {
+			view_state.xScroll[NAVIGATION_CLIP] = state.x_scroll;
+			redraw_scene();
+		}
+		square =
+		    tick.square >= 0 && tick.square < kDisplayWidth ? tick.square : deluge::ui::widgets::grid::kNoTickSquare;
+	}
+	if (recording) {
+		// The take grows under the cursor: the pads draw it again.
+		redraw_scene();
+	}
+	if (PadLEDs::flashCursor != FLASH_CURSOR_OFF && square != g_audio_cursor.last_square) {
+		std::array<uint8_t, kDisplayHeight> squares{};
+		squares.fill(static_cast<uint8_t>(square));
+		std::array<uint8_t, kDisplayHeight> colours{};
+		colours.fill(recording ? 2 : 0);
+		PadLEDs::setTickSquares(squares.data(), colours.data());
+		g_audio_cursor.last_square = square;
+	}
+}
+
 /// @brief The view's own graphics routine outside the scene: an instrument clip's tick squares as its clip view sends
-///        them, an audio clip's play cursor as legacy's view sends it. The arrangement's frame is the scene's own.
+///        them, an audio clip's play cursor. The arrangement's frame is the scene's own.
 void automation_graphics_routine() {
 	if (automation_on_arranger_view()) {
 		return;
@@ -130,11 +202,10 @@ void automation_graphics_routine() {
 		return;
 	}
 	if (clip->type == ClipType::INSTRUMENT) {
-		deluge::gui::views::clip_graphics_routine();
+		instrumentClipView.graphicsRoutine();
 		return;
 	}
-	// The audio clip's play cursor, as legacy's view keeps it.
-	automationView.audioClipGraphicsRoutine();
+	audio_clip_cursor(*clip);
 }
 
 /// @brief @p clip's param selection cleared, as `initParameterSelection` clears it: no param, no shortcut remembered.
@@ -144,6 +215,20 @@ void clear_selection(::Clip& clip) {
 	clip.lastSelectedParamShortcutY = kNoSelection;
 	clip.lastSelectedPatchSource = PatchSource::None;
 	clip.lastSelectedParamArrayPosition = 0;
+}
+
+/// @brief Whether @p clip's current sound holds the cable @p index (a packed cable word) in the model's list, which
+///        shows an edit before the player follows it.
+bool cable_held(::Clip& clip, int32_t index) {
+	ParamManagerForTimeline* const params = clip.getCurrentParamManager();
+	PatchCableSet* const set = params != nullptr ? params->getPatchCableSetAllowJibberish() : nullptr;
+	if (set == nullptr) {
+		return false;
+	}
+	PatchSource source{};
+	deluge::synth::CableTarget destination{};
+	PatchCableSet::dissectParamId(index, &destination, &source);
+	return deluge::edits::cables::index_in(set->cableList(), source, destination).has_value();
 }
 
 /// @brief Whether the cable @p index (a packed cable word) is one a sound's shortcut pad names: its lane stays
@@ -166,17 +251,25 @@ bool shortcut_cable(int32_t index) {
 	return false;
 }
 
-/// @brief What the view writes to the model as it opens on a clip (`AutomationView::initializeView`): a selection
+/// @brief What the view writes to the model as it opens on a clip (`main`'s `initializeView` and
+///        `openedInBackground`): the clip remembers the automation view as its own (and not the keyboard), a selection
 ///        the clip's type change since it was made left invalid is cleared, and a kit's affect-entire follows the
 ///        param selected (a kit-wide param's lane is the kit's, a drum's the row's).
 void automation_opening() {
 	if (scene().next_from() == From::ARRANGEMENT) {
 		return;
 	}
-	InstrumentClip* const clip = getCurrentInstrumentClip();
-	if (clip == nullptr || getCurrentClip() != clip) {
+	::Clip* const current = getCurrentClip();
+	if (current == nullptr) {
 		return;
 	}
+	// The song, arranger and keyboard views come back here for this clip.
+	current->onAutomationClipView = true;
+	InstrumentClip* const clip = getCurrentInstrumentClip();
+	if (clip == nullptr || current != clip) {
+		return;
+	}
+	clip->onKeyboardScreen = false;
 	const OutputType type = clip->output->type;
 	if (type != clip->lastSelectedOutputType) {
 		if (deluge::bridge::runtimePairOf(clip->selectedParam).index != deluge::modulation::params::kNoParamID) {
@@ -193,18 +286,27 @@ void automation_opening() {
 }
 
 /// @brief A selected cable the clip's sound no longer holds, and no shortcut names, cleared: the view goes back to
-///        the overview (`AutomationView::focusRegained`).
+///        the overview (`main`'s `focusRegained`).
 void clear_vanished_cable(::Clip& clip) {
 	if (!clip.selectedParam || !deluge::ui::scenes::bind::is_cable(*clip.selectedParam)) {
 		return;
 	}
 	const deluge::bridge::RuntimeParam selected = deluge::bridge::runtimePairOf(clip.selectedParam);
-	if (!automation_view::cableExists(clip, selected.index) && !shortcut_cable(selected.index)) {
+	if (!cable_held(clip, selected.index) && !shortcut_cable(selected.index)) {
 		clear_selection(clip);
 	}
 }
 
-/// @brief `AutomationView::focusRegained`'s statements on the shared legacy state: the shared `View` takes its focus
+/// @brief While the fade at an explode's end runs, the scene's pads and sidebar into the transition store's fade-to
+///        rows: the sidebar fades in, as `main`'s view draws it there as it opens.
+void pads_into_fade_store() {
+	if (currentUIMode != UI_MODE_ANIMATION_FADE) {
+		return;
+	}
+	deluge::gui::ui::padsIntoTransitionStore(scene().transition_pads(), kDisplayHeight);
+}
+
+/// @brief `main`'s `focusRegained` statements on the shared legacy state: the shared `View` takes its focus
 ///        with the knobs on the song (the arrangement, affect-entire on) or the clip, the LEDs the view does not own go
 ///        out, an instrument clip's minder LEDs are set and a MIDI-transpose clip leaves scale mode.
 void automation_focus_regained() {
@@ -214,6 +316,7 @@ void automation_focus_regained() {
 		currentSong->persistentView.affectEntire = true;
 		view.focusRegained();
 		view.setActiveModControllableTimelineCounter(currentSong);
+		pads_into_fade_store();
 		return;
 	}
 	Clip* const clip = getCurrentClip();
@@ -225,35 +328,15 @@ void automation_focus_regained() {
 		indicator_leds::setLedState(IndicatorLED::AFFECT_ENTIRE, true);
 		view.focusRegained();
 		view.setActiveModControllableTimelineCounter(clip);
+		pads_into_fade_store();
 		return;
 	}
 	clear_vanished_cable(*clip);
 	view.focusRegained();
 	view.setActiveModControllableTimelineCounter(clip);
 	MIDITranspose::exitScaleModeForMIDITransposeClips();
-	deluge::gui::views::clip_set_led_states();
-}
-
-/// The table an @p address's ENGINE id is in, for the current clip's owner: a song's, an audio clip's, a kit's
-/// affect-entire or an audio track's params are the host chain's; a sound's (a synth, a kit row) the instrument's.
-deluge::project::OwnerPlugin owner_plugin_of(const deluge::project::ParamAddress& address) {
-	using Kind = deluge::project::OwnerId::Kind;
-	switch (address.owner.kind) {
-	case Kind::SONG:
-	case Kind::CLIP:
-		return deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE;
-	case Kind::INSTRUMENT:
-		if (const ::Clip* clip = getCurrentClip();
-		    clip != nullptr && clip->output != nullptr
-		    && (clip->output->type == OutputType::KIT || clip->output->type == OutputType::AUDIO)) {
-			return deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE;
-		}
-		return deluge::project::OwnerPlugin::INSTRUMENT;
-	case Kind::DRUM:
-	case Kind::NOTE_ROW:
-		break;
-	}
-	return deluge::project::OwnerPlugin::INSTRUMENT;
+	instrumentClipView.setLedStates();
+	pads_into_fade_store();
 }
 
 } // namespace
@@ -280,96 +363,107 @@ void AutomationRootHooks::graphics_routine() {
 	automation_graphics_routine();
 }
 
+bool AutomationRootHooks::affect_entire() {
+	if (automation_on_arranger_view()) {
+		return true;
+	}
+	if (getCurrentOutputType() == OutputType::KIT && deluge::gui::ui::soundMenuOpen()) {
+		return deluge::gui::ui::menuKitGlobalFx();
+	}
+	const InstrumentClip* const clip = getCurrentInstrumentClip();
+	return clip == nullptr || clip->affectEntire;
+}
+
+bool AutomationRootHooks::pad_taken(int32_t x, int32_t y, int32_t velocity) {
+	if (x != kDisplayWidth + 1) {
+		return false;
+	}
+	if (velocity == 0) {
+		if (g_arranger_audition_row != y) {
+			return false;
+		}
+		g_arranger_audition_row.reset();
+		(void)arrangerView.handleAuditionPadAction(y, velocity, &automationView);
+		return true;
+	}
+	if (getRootUI() != &automationView || !automation_on_arranger_view() || scene().mode() != Mode::Overview
+	    || scene().arming() || view.knobFocus().vu_meter || y < 0 || y >= kDisplayHeight) {
+		return false;
+	}
+	const auto rows = deluge::gui::shell_host::arrangement_rows().rows_on_screen();
+	if (static_cast<size_t>(y) < rows.size() && rows[y].has_value()) {
+		return false;
+	}
+	g_arranger_audition_row = y;
+	(void)arrangerView.handleAuditionPadAction(y, velocity, &automationView);
+	return true;
+}
+
+PLACE_SDRAM_BSS AutomationRootView automationView{
+    &automation_scene, deluge::ui::scenes::automation::kAutomationSceneKind,
+    deluge::gui::ui::RootViewTraits{.type = UIType::AUTOMATION,
+                                    .knobs = UIModControllableContext::CLIP,
+                                    .clip_minder = true,
+                                    .triplets = true,
+                                    .blank_while_leaving = true},
+    &automation_focus_regained};
+
 AutomationRootView& automation_scene_root() {
-	static AutomationRootView root{
-	    &automation_scene, deluge::ui::scenes::automation::kAutomationSceneKind,
-	    deluge::gui::ui::RootViewTraits{
-	        .type = UIType::AUTOMATION, .knobs = UIModControllableContext::CLIP, .clip_minder = true, .triplets = true},
-	    &automation_focus_regained};
-	return root;
+	return automationView;
 }
 
 RootUI& automation_root_view() {
-	return hosted() ? *g_host : static_cast<RootUI&>(automationView);
-}
-
-void automation_host_on(RootUI* view) {
-	g_host = view;
-	g_menu_view_previous = nullptr;
+	return automationView;
 }
 
 bool automation_is(const UI* ui) {
-	return ui != nullptr && ui == &automation_root_view();
+	return ui != nullptr && ui == &automationView;
 }
 
 bool automation_in_note_editor() {
-	return hosted() ? scene().mode() == Mode::Note : automationView.inNoteEditor();
+	return scene().mode() == Mode::Note;
 }
 
 bool automation_in_automation_editor() {
-	return hosted() ? scene().mode() == Mode::Param : automationView.inAutomationEditor();
+	// The owner's selection in the model, which a select or a clear writes before the scene follows it: the knobs and
+	// mod LEDs those writes set read the editor they lead to.
+	if (currentSong == nullptr) {
+		return false;
+	}
+	const bool arrangement = automation_on_arranger_view();
+	const ::Clip* const clip = getCurrentClip();
+	if (!arrangement && clip == nullptr) {
+		return false;
+	}
+	const std::optional<deluge::project::PluginParam>& selected =
+	    arrangement ? currentSong->selectedParam : clip->selectedParam;
+	return deluge::bridge::runtimePairOf(selected).index != deluge::modulation::params::kNoParamID;
 }
 
 bool automation_on_automation_overview() {
-	return hosted() ? scene().mode() == Mode::Overview : automationView.onAutomationOverview();
+	return !automation_in_automation_editor() && !automation_in_note_editor();
 }
 
 bool automation_on_arranger_view() {
-	if (!hosted()) {
-		return automationView.onArrangerView;
-	}
-	if (getRootUI() == g_host) {
+	if (getRootUI() == &automationView) {
 		return scene().automation_context().kind == ContextKind::Arrangement;
 	}
 	return scene().next_from() == From::ARRANGEMENT;
 }
 
 void automation_context_from(From from) {
-	// Legacy's view reads its own flag while it hosts the automation view; the scene reads its resume context.
-	automationView.onArrangerView = from == From::ARRANGEMENT;
 	scene().resume_from(from);
 }
 
 void automation_set_entry(const bind::AutomationEntry& entry) {
-	const bool on_arrangement = entry.from == From::ARRANGEMENT;
 	automation_context_from(entry.from);
-	if (!hosted()) {
-		switch (entry.mode) {
-		case bind::AutomationEntry::Mode::RESUME:
-			break;
-		case bind::AutomationEntry::Mode::OVERVIEW:
-			automationView.initParameterSelection(false);
-			break;
-		case bind::AutomationEntry::Mode::PARAM:
-			if (entry.param) {
-				automation_select_param({.plugin = owner_plugin_of(*entry.param), .target = entry.param->target()},
-				                        !on_arrangement);
-			}
-			break;
-		case bind::AutomationEntry::Mode::NOTE_VELOCITY: {
-			::Clip* clip = getCurrentClip();
-			if (on_arrangement || clip == nullptr) {
-				return;
-			}
-			if (automationView.inAutomationEditor()) {
-				automationView.initParameterSelection(false);
-			}
-			automationView.automationParamType = AutomationParamType::NOTE_VELOCITY;
-			if (entry.velocity_shortcut) {
-				clip->lastSelectedParamShortcutX = entry.velocity_shortcut->x;
-				clip->lastSelectedParamShortcutY = entry.velocity_shortcut->y;
-			}
-			break;
-		}
-		}
-	}
-	else if (entry.mode == bind::AutomationEntry::Mode::NOTE_VELOCITY
-	         && (on_arrangement || getCurrentClip() == nullptr)) {
+	if (entry.mode == bind::AutomationEntry::Mode::NOTE_VELOCITY
+	    && (entry.from == From::ARRANGEMENT || getCurrentClip() == nullptr)) {
 		return;
 	}
-	// The scene opens on the entry itself, as the root the switch opens; legacy's view on the writes above.
+	// The scene opens on the entry itself, as the root the switch opens.
 	scene().request(entry);
-	changeRootUI(&automation_root_view());
+	changeRootUI(&automationView);
 	if (entry.mode == bind::AutomationEntry::Mode::NOTE_VELOCITY) {
 		// The AFFECT ENTIRE LED shows the note editor's fold, as `main` lights it on the entry.
 		view.setModLedStates();
@@ -377,12 +471,8 @@ void automation_set_entry(const bind::AutomationEntry& entry) {
 }
 
 void automation_reset_shortcut_blinking() {
-	if (!hosted()) {
-		automationView.resetShortcutBlinking();
-		return;
-	}
 	scene().reset_shortcut_blinking();
-	deluge::gui::views::clip_reset_selected_row_blinking();
+	instrumentClipView.resetSelectedNoteRowBlinking();
 }
 
 bool automation_possibly_refresh_editor_grid(::Clip* clip, const deluge::project::ParamAddress& address) {
@@ -393,17 +483,13 @@ bool automation_possibly_refresh_editor_grid(::Clip* clip, const deluge::project
 	if (!lane) {
 		return false;
 	}
-	if (!hosted()) {
-		return automationView.possiblyRefreshAutomationEditorGrid(clip, lane->kind, lane->id);
-	}
 	// The lane the editor shows is the owner's selection in the model: the song's in the arrangement, else the clip's.
 	const bool arrangement = automation_on_arranger_view();
-	const std::optional<deluge::project::PluginParam>& selected =
-	    arrangement ? currentSong->selectedParam
-	                : (clip != nullptr ? clip->selectedParam : std::optional<deluge::project::PluginParam>{});
 	if (!arrangement && clip == nullptr) {
 		return false;
 	}
+	const std::optional<deluge::project::PluginParam>& selected =
+	    arrangement ? currentSong->selectedParam : clip->selectedParam;
 	const deluge::bridge::RuntimeParam pair = deluge::bridge::runtimePairOf(selected);
 	if (pair.index != lane->id || pair.kind != lane->kind) {
 		return false;
@@ -414,55 +500,39 @@ bool automation_possibly_refresh_editor_grid(::Clip* clip, const deluge::project
 
 void automation_select_param(const deluge::project::PluginParam& param, bool clip_minder) {
 	deluge::gui::ui::select_automation_param(param, clip_minder);
-	if (hosted()) {
-		redraw_scene();
-	}
+	scene().follow_selection();
+	redraw_scene();
+}
+
+void automation_navigation_restored() {
+	automationView.navigationRestored();
+}
+
+void automation_follow_selection() {
+	scene().follow_selection();
 }
 
 void automation_show_overview() {
-	if (!hosted()) {
-		automationView.initParameterSelection();
-		return;
-	}
 	scene().show_overview();
 	redraw_scene();
 }
 
 bool automation_on_menu_view() {
-	return hosted() ? scene().menu_view() : automationView.onMenuView;
+	return scene().menu_view();
 }
 
 void automation_enter_menu_view(const deluge::project::PluginParam& param, bool clip_minder) {
-	RootUI* const root = getRootUI();
-	if (!hosted()) {
-		automationView.onMenuView = true;
-		automationView.previousUI = root;
-		automation_select_param(param, clip_minder);
-		swapOutRootUILowLevel(&automationView);
-		automationView.initializeView();
-		automationView.openedInBackground();
-		return;
-	}
-	g_menu_view_previous = root;
+	g_menu_view_previous = getRootUI();
 	automation_select_param(param, clip_minder);
 	scene().set_menu_view(true);
-	swapOutRootUILowLevel(g_host);
-	automation_scene_root().openedInBackground();
+	swapOutRootUILowLevel(&automationView);
+	automationView.openedInBackground();
 }
 
 void automation_leave_menu_view() {
-	RootUI* previous = nullptr;
-	if (!hosted()) {
-		automationView.onMenuView = false;
-		automationView.resetInterpolationShortcutBlinking();
-		automationView.resetPadSelectionShortcutBlinking();
-		previous = static_cast<RootUI*>(automationView.previousUI);
-	}
-	else {
-		scene().set_menu_view(false);
-		previous = g_menu_view_previous;
-		g_menu_view_previous = nullptr;
-	}
+	scene().set_menu_view(false);
+	RootUI* const previous = g_menu_view_previous;
+	g_menu_view_previous = nullptr;
 	swapOutRootUILowLevel(previous);
 	// The swap gives the automation surface up; the clip view takes its own when it is the root it went back to.
 	instrumentClipView.take_note_edits();
@@ -473,22 +543,11 @@ void automation_leave_menu_view() {
 void automation_menu_view_to_keyboard(::Clip& clip) {
 	if (automation_on_menu_view()) {
 		clip.onAutomationClipView = false;
-		if (hosted()) {
-			scene().set_menu_view(false);
-			g_menu_view_previous = nullptr;
-		}
-		else {
-			automationView.onMenuView = false;
-		}
+		scene().set_menu_view(false);
+		g_menu_view_previous = nullptr;
 		indicator_leds::setLedState(IndicatorLED::CLIP_VIEW, true);
 	}
-	if (!hosted()) {
-		automationView.resetInterpolationShortcutBlinking();
-		automationView.resetPadSelectionShortcutBlinking();
-	}
-	else {
-		scene().stop_toggle_blinks();
-	}
+	scene().stop_toggle_blinks();
 	instrumentClipView.resetSelectedNoteRowBlinking();
 	swapOutRootUILowLevel(&keyboardScreen);
 	keyboardOpenedInBackground();
@@ -497,59 +556,57 @@ void automation_menu_view_to_keyboard(::Clip& clip) {
 }
 
 bool automation_range_selected() {
-	if (!hosted()) {
-		return automationView.multiPadPressSelected;
-	}
 	const auto* editor = std::get_if<deluge::ui::scenes::automation::ParamEditor>(&scene().editor());
 	return editor != nullptr && std::holds_alternative<deluge::ui::scenes::automation::Range>(editor->selection);
 }
 
 bool automation_editor_pad_held() {
-	if (!hosted()) {
-		return isUIModeActive(UI_MODE_NOTES_PRESSED);
-	}
 	return scene().mode() == Mode::Param && deluge::gui::ui::shared_note_edit_session().count() != 0;
 }
 
 void automation_opened_in_background() {
-	if (!hosted()) {
-		swapOutRootUILowLevel(&automationView);
-		automationView.openedInBackground();
-		return;
-	}
-	swapOutRootUILowLevel(g_host);
-	automation_scene_root().openedInBackground();
-}
-
-ActionResult automation_audition_released(uint8_t y) {
-	if (hosted()) {
-		return g_host->padAction(kDisplayWidth + 1, y, 0);
-	}
-	InstrumentClip* clip = getCurrentInstrumentClip();
-	Output* output = clip->output;
-	return automationView.auditionPadAction(clip, output, output->type, y, 0, true);
+	swapOutRootUILowLevel(&automationView);
+	automationView.openedInBackground();
 }
 
 void automation_redraw_screen(bool pad_selected) {
-	if (hosted()) {
-		// The automation timer and the knob refreshes come through here, as they reach legacy's displayAutomation.
-		scene().show_lane_knobs(pad_selected);
+	// The automation timer and the knob refreshes come through here, as they reach `main`'s `displayAutomation`.
+	scene().show_lane_knobs(pad_selected);
+	if (getCurrentUI() == &automationView) {
 		redraw_scene();
 		return;
 	}
-	if (automationView.inAutomationEditor()) {
-		automationView.displayAutomation(pad_selected, true);
-	}
-	else {
-		automationView.renderDisplay();
-	}
+	// A screen over the view (the sound menu) keeps its own: `main`'s `renderDisplay` draws only when the view is the
+	// current UI.
+	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+	deluge::gui::ui::ShellRuntime::armTickSoon();
 }
 
-void automation_audio_clip_length_to_sample(AudioClip& clip) {
-	if (!hosted()) {
-		automationView.setAudioClipLengthToSampleLength(clip);
-		return;
-	}
+void automation_audio_clip_length_to_sample(AudioClip& /*clip*/) {
 	scene().set_audio_length_to_sample();
 	redraw_scene();
+}
+
+void automation_transition_pads(RGB (*image)[kDisplayWidth + kSideBarWidth],
+                                uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]) {
+	if (getRootUI() != &automationView) {
+		// Not the root yet: the scene opens on the clip the transition goes into, as the root view will.
+		::Clip* const clip = getCurrentClip();
+		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt,
+		             currentSong != nullptr ? &currentSong->project : nullptr);
+	}
+	// The clip's row colours, which the clip's sidebar and its off-screen rows beside these pads are drawn in.
+	if (!automation_on_arranger_view()) {
+		if (::Clip* const clip = getCurrentClip(); clip != nullptr && clip->type == ClipType::INSTRUMENT) {
+			instrumentClipView.recalculateColours();
+		}
+	}
+	const deluge::ui::gfx::grid::PadGrid pads = scene().transition_pads();
+	for (int32_t y = 0; y < kDisplayHeight; ++y) {
+		for (int32_t x = 0; x < kDisplayWidth; ++x) {
+			image[y][x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+			occupancy[y][x] = image[y][x] != RGB{} ? 64 : 0;
+		}
+	}
 }

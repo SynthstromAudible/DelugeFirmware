@@ -42,6 +42,12 @@ public:
 	/// @return Whether it was taken: false where the clip does not resolve or has no sample to measure.
 	virtual bool resize_audio_clip(project::ClipAddress clip, ResizeKind kind, int32_t new_length,
 	                               int32_t old_length) = 0;
+	/// @brief Set @p clip's length to @p new_length, as one undo step: a lengthening right after a shortening of the
+	///        same clip undoes the shortening first, and successive turns of one clip join one step.
+	/// @param clip       The clip.
+	/// @param new_length The new length in ticks, above 0 and at most `project::kMaxSequenceLength`.
+	/// @return Whether it was taken: false where the clip does not resolve or the length is refused.
+	virtual bool resize_clip(project::ClipAddress clip, int32_t new_length) = 0;
 	/// @brief Record @p x_scroll as the view a redo of @p clip's last length change returns to: the view scrolls after
 	/// the change, so the step learns it after.
 	virtual void set_undo_scroll_after(project::ClipAddress clip, int32_t x_scroll) = 0;

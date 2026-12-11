@@ -19,7 +19,6 @@
 #include "base/panic.h" // FREEZE_WITH_ERROR (unbound-read guard)
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "project/doc_drum.h"

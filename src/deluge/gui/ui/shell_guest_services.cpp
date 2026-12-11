@@ -221,6 +221,23 @@ void setServicesSong(const deluge::project::Song* song) {
 }
 } // namespace
 
+namespace {
+PLACE_SDRAM_BSS bool g_learn_was_active = false;
+} // namespace
+
+void mirrorShellLearnUiMode() {
+	const bool active = guestServices().learn.active();
+	if (active == std::exchange(g_learn_was_active, active)) {
+		return;
+	}
+	if (active && currentUIMode == UI_MODE_NONE) {
+		currentUIMode = UI_MODE_MIDI_LEARN;
+	}
+	else if (!active && currentUIMode == UI_MODE_MIDI_LEARN) {
+		currentUIMode = UI_MODE_NONE;
+	}
+}
+
 void forgetShellServicesSong() {
 	// A learn under way names its held thing by the outgoing song's ids, which the next song's reuse.
 	guestServices().learn.end();
@@ -239,6 +256,13 @@ void refreshShellRootFacts() {
 bool menuCurrent() {
 	return getCurrentUI() == &shellHostUI
 	       && &deluge::gui::ui::shellRuntime().shell().stack().input_top() == &deluge::ui::scenes::menu_scene();
+}
+
+bool settingsMenuOverRoot() {
+	deluge::ui::shell::SceneStack& stack = deluge::gui::ui::shellRuntime().shell().stack();
+	return stack.has_input_scene_above_root() && &stack.input_top() == &deluge::ui::scenes::menu_scene()
+	       && deluge::ui::scenes::menu_scene().menu_context().root
+	              == deluge::ui::scenes::menu::MenuContext::Root::Settings;
 }
 
 bool soundMenuOpen() {
@@ -564,6 +588,7 @@ void wireShellGuestServices() {
 	deluge::ui::scenes::arranger::arranger_scene().set_controls(&services.controls);
 	// The automation view's clip sidebar flashes its learnable pads with MIDI learn.
 	deluge::ui::scenes::automation::automation_scene().set_learn(&services.learn);
+	deluge::ui::scenes::automation::automation_scene().set_controls(&services.controls);
 
 	// Installs the services into the guest's `Shell`. Safe over a live set:
 	// it re-seats `services_`, the `Router`'s copy and the deduplicated tick list together, so a

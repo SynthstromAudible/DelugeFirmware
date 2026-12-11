@@ -9,9 +9,10 @@
 /// legacy's UI stack.
 
 #include "gui/ui/ui.h" // setRootUILowLevel
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/instrument_clip.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
@@ -52,6 +53,12 @@ inline bool open_shortcut_over(RootUI* root, InstrumentClip* clip, int32_t x, in
 	// A hosted root's scene opens with the view, as `changeRootUI` opens it: the menu's input goes to it beneath.
 	if (root == static_cast<RootUI*>(&keyboardScreen)) {
 		(void)keyboardScreen.opened();
+	}
+	if (root == static_cast<RootUI*>(&automationView)) {
+		// The clip has been in the view on this output type before, so the param the caller selected stands as the
+		// view opens (a changed output type clears it, `AutomationView::initializeView` on main).
+		clip->lastSelectedOutputType = clip->output->type;
+		(void)automationView.opened();
 	}
 	return deluge::gui::ui::openMenuAtShortcut(clip, x, y, false, false, false, false);
 }

@@ -9,7 +9,7 @@
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"

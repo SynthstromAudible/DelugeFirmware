@@ -91,6 +91,10 @@ void arrangerOpenAsRoot();
 ///        arranger's graphics routine for another root, run by that root's frame.
 void arrangerFrameUnderAnotherRoot();
 
+/// @brief The record-arming view's mode is the UI's while @p arming, under the arranger or another root drawing its
+///        sidebar, as the arranger's view holds it; a mode the root holds of its own is left as it is.
+void arrangerArmingModeFollows(bool arming);
+
 /// @brief Whether the screen follows the play cursor, judged again at @p pos (none: the arrangement's live position).
 void arrangerReassessFollow(std::optional<int32_t> pos = std::nullopt);
 /// @brief The held instance's release does nothing more: playback moved under it.

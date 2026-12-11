@@ -231,7 +231,7 @@ struct MenuContext {
 ///                                what both writers of that member set it from (the `SELECT_ENC` arm of
 ///                                `InstrumentClipMinder::buttonAction` in
 ///                                `origin/main:src/deluge/model/clip/instrument_clip_minder.cpp`,
-///                                `AutomationView::handleSelectEncoderButtonAction` in
+///                                `handleSelectEncoderButtonAction` in
 ///                                `origin/main:src/deluge/gui/views/automation_view.cpp`); the kit-row grid shortcut
 ///                                (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) is the caller that passes false
 ///                                with affect-entire on, and it is why this is an argument rather than a re-read of the

@@ -4,7 +4,7 @@
 /// @brief The automation view's pads: the overview, the param editor, the note editor or its velocity fold over the
 ///        main pads, and the context's sidebar.
 ///
-/// Ports `AutomationView::performActualRender` and `renderSidebar`
+/// Ports main's `performActualRender` and `renderSidebar`
 /// (`origin/main:src/deluge/gui/views/automation_view.cpp`) with the column renders of its editor layouts
 /// (`renderAutomationEditor`, `renderNoteEditor`) and `renderUndefinedArea`. The playhead is not drawn here:
 /// `views::grid::playhead` goes over this frame.

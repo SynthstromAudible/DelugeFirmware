@@ -130,10 +130,19 @@ Result AutomationScene::clip_sidebar(const UiEvent& event, const UiContext& ctx)
 			}
 			return handled();
 		}
+		const bool editing_param = mode() == Mode::Param;
 		if (on && ports_->note_row_edits != nullptr) {
 			ports_->note_row_edits->mute_pad(row);
 		}
 		follow_model();
+		const auto* const pressed_row = std::get_if<project::NoteRowAddress>(&row);
+		if (editing_param && mode() != Mode::Param && pressed_row != nullptr
+		    && pressed_row->row != project::NoteRowId{}) {
+			// Another drum's mute pad under its row's param editor resets the editor twice, as `main` does: once for
+			// the pad's own drum, once for the drum it selects; each reset cancels the popup. A pad on no row only
+			// selects no drum, the one reset.
+			base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+		}
 		return repainted();
 	}
 	if (learning) {
@@ -173,6 +182,10 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 	                                                                  .silent = ctx.shift,
 	                                                                  .note_editor = notes,
 	                                                                  .keep_row = notes && holding});
+	if (ports_->clip_notes != nullptr) {
+		// The UI's auditioning mode while a row is auditioned, which the global buttons and the menus decide from.
+		ports_->clip_notes->set_auditioning(s->auditioning());
+	}
 	const bool affect_entire = context_.owner.source == ParamSource::KitAffectEntire;
 	if (NoteEditor* editor = note_editor(); notes && editor != nullptr && (result.row_changed || result.drum_changed)) {
 		// Another row or drum under the pad: the screen draws again, with the default velocity, and the row's blink

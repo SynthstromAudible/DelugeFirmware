@@ -6,20 +6,23 @@
 /// through the mod matrix, so the view has to show, select and draw a missing shortcut cable as an unautomated lane at
 /// zero itself: the overview offers both shortcuts, the editor draws the lane, and nothing but an edit adds the cable.
 ///
-/// Runs over the real `automationView` and a fresh synth (`spec::make_synth_song`), whose default patching has neither
-/// cable.
+/// Runs over the automation view's scene and a fresh synth (`spec::make_synth_song`), whose default patching has
+/// neither cable.
 
 #include "gui/ui/ui.h" // currentUIMode, UI_MODE_NONE
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/clip_address_for.h"
 #include "model/project_bridge/param_selection.h"
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "synth/modulation/cable.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/scenes/automation/automation_scene.h"
 
 #include "support/printers/rgb_printer.h"
 #include "support/song_fixture.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include "cppspec.hpp"
 
@@ -36,7 +39,6 @@ using deluge::synth::CableTarget;
 namespace {
 
 using Image = RGB[kDisplayHeight][kDisplayWidth + kSideBarWidth];
-using Occupancy = uint8_t[kDisplayHeight][kDisplayWidth + kSideBarWidth];
 
 /// A colour no automation-view render produces, so a cell left holding it was not drawn.
 constexpr RGB kUndrawn{1, 2, 3};
@@ -58,35 +60,42 @@ bool sidechain_volume_exists(InstrumentClip* clip) {
 	return cable_exists(clip, PatchSource::Sidechain, params::GLOBAL_VOLUME_POST_REVERB_SEND);
 }
 
-/// Render the main pads into @p image, every cell first set to `kUndrawn`.
+/// Render the scene's main pads into @p image, every cell first set to `kUndrawn`.
 void render(Image& image) {
-	Occupancy occupancy{};
-	for (auto& row : image) {
-		for (RGB& cell : row) {
-			cell = kUndrawn;
+	deluge::ui::test::GridRig g;
+	for (uint8_t y = 0; y < kDisplayHeight; y++) {
+		for (uint8_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
+			g.grid.at(x, y) = kUndrawn;
 		}
 	}
-	(void)automationView.renderMainPads(0xFF, image, occupancy, false);
+	g.begin_tick(0);
+	deluge::ui::scenes::automation::automation_scene().render_grid(g.frame);
+	for (uint8_t y = 0; y < kDisplayHeight; y++) {
+		for (uint8_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
+			image[y][x] = g.grid.at(x, y);
+		}
+	}
 }
 
 /// The automation view on @p clip's overview, nothing selected.
 void on_overview(InstrumentClip* clip) {
-	automationView.onArrangerView = false;
+	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 	clip->selectedParam.reset();
+	// The view's scene opened on the clip, as the view opens it when it is the root.
+	automation_scene_root().scene().open(deluge::edits::clipAddressFor(*clip), &currentSong->project);
 	currentUIMode = UI_MODE_NONE;
 }
 
 /// The automation view on @p clip's vibrato cable, as its overview shortcut selects it.
 void on_vibrato(InstrumentClip* clip) {
 	on_overview(clip);
-	clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PatchCable, kVibratoCable);
-	clip->lastSelectedPatchSource = PatchSource::LfoGlobal1;
+	automation_select_param(*deluge::bridge::pluginParamOf(params::Kind::PatchCable, kVibratoCable), true);
 }
 
 } // namespace
 
 // clang-format off
-describe automation_cable_lane("AutomationView -- a shortcut cable's lane before the cable exists", $ {
+describe automation_cable_lane("the automation view -- a shortcut cable's lane before the cable exists", $ {
 	it("offers the vibrato and sidechain-volume shortcuts on the overview, as main does", _ {
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(vibrato_exists(fx.clip)).to_be_false();
@@ -101,7 +110,7 @@ describe automation_cable_lane("AutomationView -- a shortcut cable's lane before
 	it("draws a missing cable's lane in the editor", _ {
 		spec::SongFixture fx = spec::make_synth_song();
 		on_vibrato(fx.clip);
-		expect(automationView.inAutomationEditor()).to_be_true();
+		expect(automation_in_automation_editor()).to_be_true();
 		Image image;
 		render(image);
 		for (int32_t y = 0; y < kDisplayHeight; y++) {

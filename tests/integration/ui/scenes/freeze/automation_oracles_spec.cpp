@@ -1,11 +1,12 @@
 /// @file
-/// @brief The automation view's frozen frames: every case of the automation differential, stopped and playing,
-///        recorded from its reference side (`automation_ledger::frozen_reference`) when `AUTOMATION_ORACLE_OUT` names a
-///        directory.
+/// @brief The automation view's frozen frames: every case of the automation differential, stopped and playing, with no
+///        file yet, recorded from the automation view when `AUTOMATION_ORACLE_OUT` names a directory.
 ///
-/// With the variable unset the spec does nothing; the differential's legs read the files from
-/// `tests/golden/ui/automation_oracle/cases/`. Only a case with no file yet in the directory is recorded, so a run
-/// into an empty directory records every case, and the reference file is written beside them.
+/// With the variable unset the spec does nothing; the differential's leg reads the files from
+/// `tests/golden/ui/automation_oracle/cases/`. Only a case with no file yet in the directory is recorded, and only a
+/// case whose reference (`automation_ledger::frozen_reference`) is the view itself: the frames of a case referenced to
+/// the legacy view or the scene alone were recorded from views that are gone, and cannot be recorded again. The
+/// reference file is written beside them.
 
 #include "support/automation_ledger.h"
 #include "support/automation_rig.h"
@@ -31,8 +32,8 @@
 using namespace deluge::ui::test::automation_ledger;
 
 // clang-format off
-describe automation_oracles("scenes/automation the frozen frames of every case, from its reference side", $ {
-	it("records every case's frames from its reference side, for each case with no file yet, when asked to", _ {
+describe automation_oracles("scenes/automation the frozen frames of every case, from the automation view", $ {
+	it("records the frames of each case with no file yet from the automation view, when asked to", _ {
 		const char* const out = std::getenv("AUTOMATION_ORACLE_OUT");
 		if (out == nullptr || *out == '\0') {
 			return; // `AUTOMATION_ORACLE_OUT=<dir>` writes the files
@@ -71,46 +72,35 @@ describe automation_oracles("scenes/automation the frozen frames of every case, 
 			}
 		}
 		am::Rig rig{K::SYNTH};
-		am::ShimSide shim{rig};
-		// Made after the root view's side, so its capture is the one in force, shared by every side.
-		am::LegacySide legacy{rig, false, true};
-		shim.share_popups(legacy.popups());
-		am::SceneSide scene{rig, legacy.popups()};
-		// One side at a time, each over every case it records, as each leg runs its side alone.
-		for (const FrozenFrom from : {FrozenFrom::Legacy, FrozenFrom::Scene, FrozenFrom::RootView}) {
-			diff::Side& side = from == FrozenFrom::Legacy ? static_cast<diff::Side&>(legacy)
-			                   : from == FrozenFrom::Scene ? static_cast<diff::Side&>(scene)
-			                                               : static_cast<diff::Side&>(shim);
-			for (const bool playing : {false, true}) {
-				for (const LedgerCase& lc : cases) {
-					if (frozen_reference(lc).from != from) {
-						continue;
-					}
-					const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps};
-					const std::filesystem::path path = dir / diff::frozen_file_name(c.name);
-					if (std::filesystem::exists(path)) {
-						continue;
-					}
-					rig.kind = lc.song;
-					rig.playing = playing;
-					rig.prepare = lc.prepare;
-					const CaseDigest digest{lc};
-					std::vector<diff::Frame> frames = diff::record(c, side);
-					if (frozen_reference(lc).sidebar_from_legacy) {
-						// The instrument clip's sidebar columns are legacy's: its run of the same case lends them.
-						frames = with_legacy_sidebar(lc, std::move(frames), diff::record(c, legacy));
-					}
-					const std::string text = diff::frozen_encode(frames);
-					std::ofstream{path, std::ios::binary} << text;
-					// Read back as the legs read it: every frame decodes to what was recorded.
-					const std::optional<std::vector<diff::Frame>> read = diff::frozen_decode(text);
-					expect(read.has_value()).to_be_true(c.name + " decodes");
-					if (read) {
-						expect(read->size()).to_equal(frames.size());
-						for (size_t i = 0; i < std::min(read->size(), frames.size()); ++i) {
-							expect(std::string{diff::first_difference((*read)[i], frames[i], {})})
-							    .to_equal(std::string{}, std::format("{} frame {} decodes as recorded", c.name, i));
-						}
+		am::ShimSide view{rig};
+		for (const bool playing : {false, true}) {
+			for (const LedgerCase& lc : cases) {
+				const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps};
+				const std::filesystem::path path = dir / diff::frozen_file_name(c.name);
+				if (std::filesystem::exists(path)) {
+					continue;
+				}
+				const FrozenReference ref = frozen_reference(lc);
+				expect(ref.from).to_equal(FrozenFrom::RootView, c.name + " has no file, and its reference is a view that is gone");
+				expect(ref.sidebar_from_legacy).to_be_false(c.name + " has no file, and its sidebar reference is gone");
+				if (ref.from != FrozenFrom::RootView || ref.sidebar_from_legacy) {
+					continue;
+				}
+				rig.kind = lc.song;
+				rig.playing = playing;
+				rig.prepare = lc.prepare;
+				const CaseDigest digest{lc};
+				const std::vector<diff::Frame> frames = diff::record(c, view);
+				const std::string text = diff::frozen_encode(frames);
+				std::ofstream{path, std::ios::binary} << text;
+				// Read back as the leg reads it: every frame decodes to what was recorded.
+				const std::optional<std::vector<diff::Frame>> read = diff::frozen_decode(text);
+				expect(read.has_value()).to_be_true(c.name + " decodes");
+				if (read) {
+					expect(read->size()).to_equal(frames.size());
+					for (size_t i = 0; i < std::min(read->size(), frames.size()); ++i) {
+						expect(std::string{diff::first_difference((*read)[i], frames[i], {})})
+						    .to_equal(std::string{}, std::format("{} frame {} decodes as recorded", c.name, i));
 					}
 				}
 			}

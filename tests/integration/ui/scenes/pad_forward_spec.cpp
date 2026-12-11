@@ -45,7 +45,7 @@
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h" // setRootUILowLevel, nullifyUIs, currentUIMode, UI_MODE_*
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
@@ -562,7 +562,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 	it("sends a main-grid pad to automation view when the menu shows the same param", _ {
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		automationView.onArrangerView = false;
+		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ);
 		open_menu_node(*fx.song, fx.clip, param_node);
 		setRootUILowLevel(&automationView);
@@ -576,7 +576,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		// reaches the tail.
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		automationView.onArrangerView = false;
+		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::UnpatchedSound, params::UNPATCHED_BASS);
 		open_menu_node(*fx.song, fx.clip, param_node);
 		setRootUILowLevel(&automationView);
@@ -591,7 +591,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		automationView.onArrangerView = false;
+		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ);
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
 		expect(menu_scene().focused()).to_equal(&nodes::filters_group);
@@ -606,7 +606,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		automationView.onArrangerView = false;
+		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PatchCable, kVibratoCableId);
 		expect(open_shortcut_over_automation(fx.clip, 6, 2)).to_be_true();
 		expect(menu_scene().focused_value()).to_equal(&nodes::vibrato);
@@ -618,7 +618,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		automationView.onArrangerView = false;
+		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::PatchCable, static_cast<int32_t>(
 		    deluge::synth::CableTarget::depth_of(params::LOCAL_PITCH_ADJUST, PatchSource::LfoGlobal2).word));
 		expect(open_shortcut_over_automation(fx.clip, 6, 2)).to_be_true();
@@ -633,7 +633,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		automationView.onArrangerView = false;
+		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ);
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
 		currentUIMode = UI_MODE_NONE;
@@ -651,7 +651,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		automationView.onArrangerView = false;
+		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::UnpatchedSound, params::UNPATCHED_BASS);
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
 		currentUIMode = UI_MODE_NONE;
@@ -676,7 +676,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) dereferences it unguarded and is left as it is.
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		automationView.onArrangerView = false;
+		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		fx.song->setCurrentClip(nullptr); // no current clip -- `getCurrentClip()` returns nullptr
 		open_menu_node(*fx.song, fx.clip, param_node);
 		setRootUILowLevel(&automationView);

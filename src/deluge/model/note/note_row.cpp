@@ -16,7 +16,6 @@
  */
 #include "model/note/note_row.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "io/debug/log.h"

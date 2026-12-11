@@ -15,8 +15,9 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_automation_glue.h"
+#include "gui/ui/shell_guest_services.h"
+#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
 #include "instruments/classic/cables.h"
@@ -360,7 +361,8 @@ public:
 			return {};
 		}
 		return {.max_length = static_cast<uint32_t>(at->getMaxLength()),
-		        .max_zoom = static_cast<uint32_t>(at->getMaxZoom())};
+		        .max_zoom = static_cast<uint32_t>(at->getMaxZoom()),
+		        .loop_length = static_cast<uint32_t>(at->loopLength())};
 	}
 
 	[[nodiscard]] bind::ShortcutMarks overview(const LaneOwner& owner) const override {
@@ -645,26 +647,21 @@ class HostAutomationSelection final : public bind::AutomationSelection {
 public:
 	void select_param(const LaneOwner& owner, ParamTarget target, std::optional<bind::ShortcutPad> pad) override {
 		// A MIDI clip names each lane by its CC, pitch bend, Y and aftertouch included, with the pad its overview
-		// shows it on, as a press there selects it. A CC the clip does not hold yet is selected on the clip alone, and
-		// stays unmade until a write makes it.
+		// shows it on, as a press there selects it. A selection makes nothing: a lane is made by its first write.
 		const bool midi = owner.source == ParamSource::Midi && target.space == ParamSpace::MIDI_CC;
-		const ParamAddress address = address_on(owner, target);
-		if (!midi || !cc_to_make(lane_address(address))) {
+		if (!midi) {
 			automation_select_param({.plugin = owner.plugin, .target = target}, owner.source != ParamSource::Song);
 		}
-		if (midi) {
-			if (::Clip* const clip = clip_of(owner)) {
-				clip->selectedParam = project::PluginParam{.plugin = owner.plugin, .target = target};
-				clip->lastSelectedOutputType = clip->output->type;
-				clip->lastSelectedPatchSource = PatchSource::None;
-				clip->lastSelectedParamArrayPosition = 0;
-				const std::optional<bind::ShortcutPad> shown = automation_facts().shortcut_of(owner, target);
-				clip->lastSelectedParamShortcutX = shown ? shown->x : kNoSelection;
-				clip->lastSelectedParamShortcutY = shown ? shown->y : kNoSelection;
-				// The host's arms that ask the view whether it edits notes see the param editor.
-				automationView.automationParamType = AutomationParamType::PER_SOUND;
-				automation_redraw_screen();
-			}
+		else if (::Clip* const clip = clip_of(owner)) {
+			clip->selectedParam = project::PluginParam{.plugin = owner.plugin, .target = target};
+			clip->lastSelectedOutputType = clip->output->type;
+			clip->lastSelectedPatchSource = PatchSource::None;
+			clip->lastSelectedParamArrayPosition = 0;
+			const std::optional<bind::ShortcutPad> shown = automation_facts().shortcut_of(owner, target);
+			clip->lastSelectedParamShortcutX = shown ? shown->x : kNoSelection;
+			clip->lastSelectedParamShortcutY = shown ? shown->y : kNoSelection;
+			automation_follow_selection();
+			automation_redraw_screen();
 		}
 		// The pad it was pressed on is its shortcut's, which blinks while it is selected.
 		if (pad) {
@@ -677,6 +674,26 @@ public:
 				clip->lastSelectedParamShortcutY = pad->y;
 			}
 		}
+		// The mod LEDs follow the selection, the CLIP LED's blink starting over, as every selection on `main` sets
+		// them (its automation view's `handleParameterSelection`); the knobs' frame reads the editor the selection
+		// leads to.
+		deluge::gui::ui::refreshKnobsForRoot();
+		view.setModLedStates();
+	}
+
+	void cc_rename_asked() override {
+		// `QwertyUI::opened`'s `blinkLed(BACK)` restarts the normal-rate blink for every LED blinking at that rate (the
+		// CLIP LED among them); BACK itself is the editor's own. A refused rename restarts it the same way, as the
+		// view's focus coming back sets its LEDs.
+		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		indicator_leds::ledBlinkState[0] = true;
+		(void)indicator_leds::updateBlinkingLedStates(0);
+		uiTimerManager.setTimer(TimerName::LED_BLINK, kInitialFlashTime);
+	}
+
+	void view_resumed() override {
+		deluge::gui::ui::refreshKnobsForRoot();
+		view.setModLedStates();
 	}
 
 	void clear_param(const LaneOwner& owner) override {
@@ -696,8 +713,7 @@ public:
 			clip->lastSelectedPatchSource = PatchSource::None;
 			clip->lastSelectedParamArrayPosition = 0;
 		}
-		// The host's arms that ask the view whether it edits notes see the overview.
-		automationView.automationParamType = AutomationParamType::PER_SOUND;
+		deluge::gui::ui::refreshKnobsForRoot();
 		view.setKnobIndicatorLevels();
 		view.setModLedStates();
 	}
@@ -712,8 +728,7 @@ public:
 		clip->lastSelectedParamShortcutY = pad.y;
 		clip->lastSelectedPatchSource = PatchSource::None;
 		clip->lastSelectedParamArrayPosition = 0;
-		// The host's arms that ask the view whether it edits notes see the note editor.
-		automationView.automationParamType = AutomationParamType::NOTE_VELOCITY;
+		deluge::gui::ui::refreshKnobsForRoot();
 		view.setKnobIndicatorLevels();
 		view.setModLedStates();
 	}
@@ -731,11 +746,13 @@ public:
 		const ParamAddress at = lane_address(address);
 		const std::optional<bridge::LaneTarget> lane =
 		    currentSong != nullptr ? bridge::lane_at(*currentSong, at) : std::nullopt;
+		// A lane the owner does not hold yet shows its starting value, as `main`'s rings do.
+		const std::optional<int32_t> absent = lane ? std::nullopt : absent_knob(at);
 		// Legacy's editor leaves the rings alone while the knobs act on another timeline than the lane's.
-		if (!lane || knobs_elsewhere(at)) {
+		if ((!lane && !absent) || knobs_elsewhere(at)) {
 			return;
 		}
-		if (unless_played && playbackHandler.isEitherClockActive() && !bridge::doc_of(*lane)->nodes.empty()) {
+		if (lane && unless_played && playbackHandler.isEitherClockActive() && !bridge::doc_of(*lane)->nodes.empty()) {
 			return;
 		}
 		if (indicator_leds::isKnobIndicatorBlinking(0) || indicator_leds::isKnobIndicatorBlinking(1)) {
@@ -747,7 +764,8 @@ public:
 			const int32_t pos = knob + kKnobPosOffset;
 			return static_cast<uint8_t>(cable ? view.convertPatchCableKnobPosToIndicatorLevel(pos) : pos);
 		};
-		const bool bipolar = deluge::modulation::params::isParamBipolar(lane->kind, lane->param_id);
+		const bool bipolar = lane ? deluge::modulation::params::isParamBipolar(lane->kind, lane->param_id)
+		                          : bind::is_bipolar({.plugin = plugin_of(at), .target = at.target()});
 		indicator_leds::setKnobIndicatorLevel(0, level(left), bipolar);
 		indicator_leds::setKnobIndicatorLevel(1, level(right), bipolar);
 	}
@@ -780,6 +798,8 @@ public:
 	}
 
 	[[nodiscard]] bool vu_meter_on() const override { return view.knobFocus().vu_meter; }
+
+	void arming_changed(bool arming) override { arrangerArmingModeFollows(arming); }
 };
 
 } // namespace

@@ -23,6 +23,7 @@
 
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/ui.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/timeline_view.h"
 #include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
@@ -60,6 +61,10 @@ void undoClipScroll(int32_t scroll) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		audioClipView.navigationRestored();
 	}
+	else if (automation_is(getCurrentUI())) {
+		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
+		automation_navigation_restored();
+	}
 }
 
 void undoClipZoom(int32_t zoomMagnitude, int32_t scroll, uint32_t zoomBefore) {
@@ -69,5 +74,9 @@ void undoClipZoom(int32_t zoomMagnitude, int32_t scroll, uint32_t zoomBefore) {
 	else if (getCurrentUI() == &audioClipView) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		audioClipView.navigationRestored();
+	}
+	else if (automation_is(getCurrentUI())) {
+		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
+		automation_navigation_restored();
 	}
 }

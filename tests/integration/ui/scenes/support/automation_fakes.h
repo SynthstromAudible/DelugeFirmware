@@ -182,6 +182,8 @@ struct RecordingAutomationEdits final : bind::AutomationEdits {
 		calls.push_back(std::format("write_at_knobs {} knob={}", text(address), knob));
 	}
 	void make_lane(const project::ParamAddress& address) override { calls.push_back("make_lane " + text(address)); }
+	// The UI's mode is the host's, no edit: not recorded.
+	void begin_hold() override {}
 	void end_hold() override { calls.emplace_back("end_hold"); }
 	void shift(const project::ParamAddress& address, int32_t ticks) override {
 		calls.push_back(std::format("shift {} {}", text(address), ticks));

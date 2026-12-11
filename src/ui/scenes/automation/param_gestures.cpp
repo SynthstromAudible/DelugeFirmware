@@ -22,8 +22,11 @@
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
+#include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 
@@ -39,6 +42,14 @@ using shell::Result;
 using shell::UiContext;
 using shell::UiEvent;
 using widgets::core::EncoderRole;
+
+/// @brief How a pattern load pastes: CROSS SCREEN held keeps the clip's notes, SCALE held keeps the pattern's scale.
+bind::PatternPaste pattern_paste(const UiContext& ctx) {
+	if (ctx.held.has(ButtonId::CrossScreen)) {
+		return bind::PatternPaste::NoOverwrite;
+	}
+	return ctx.held.has(ButtonId::Scale) ? bind::PatternPaste::NoScaling : bind::PatternPaste::Plain;
+}
 
 /// @brief The ticks one automation node spans: a range's ends are written one node wide.
 constexpr int32_t kNodeWidth = 3;
@@ -143,7 +154,8 @@ bind::TimelineLimits AutomationScene::timeline_limits() const {
 	if (context_.caps().timeline == Timeline::Arrangement) {
 		const bind::ArrangementRows* rows = ports_ != nullptr ? ports_->arrangement : nullptr;
 		return rows != nullptr ? bind::TimelineLimits{.max_length = static_cast<uint32_t>(rows->length()),
-		                                              .max_zoom = rows->max_zoom()}
+		                                              .max_zoom = rows->max_zoom(),
+		                                              .loop_length = static_cast<uint32_t>(rows->length())}
 		                       : bind::TimelineLimits{};
 	}
 	return facts() != nullptr ? facts()->timeline_limits(context_.clip) : bind::TimelineLimits{};
@@ -291,6 +303,7 @@ std::optional<Result> AutomationScene::toggle_shortcut(uint8_t x, uint8_t y) {
 	if (pad_selection_mode_) {
 		pad_selection_mode_ = false;
 		editor->selection = std::monostate{};
+		editor->middle_y.reset();
 		show_lane_knobs(true);
 		return with_popup(r, l10n::String::STRING_FOR_PAD_SELECTION_OFF);
 	}
@@ -328,6 +341,7 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 
 	if (event.velocity == 0) {
 		make_cable();
+		editor->middle_y.reset();
 		if (const std::optional<services::PressSlot> slot = slot_of(*session, x, y)) {
 			(void)session->release(*slot);
 			if (session->count() == 0) {
@@ -367,7 +381,7 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 	}
 	const int32_t length = lane ? lane->effective_length : 0;
 	const services::EditPress press{.x = x, .y = y, .pressed_ms = ctx.now_ms};
-	std::optional<uint8_t> held_y{};
+	std::optional<uint8_t> held_y = editor->middle_y;
 	if (session->count() == 1) {
 		const std::optional<services::EditPress> first = last_held(*session);
 		if (first && first->x != x) {
@@ -389,11 +403,15 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 		if (first) {
 			// A second pad in the held pad's column: the middle of the two rows.
 			held_y = first->y;
+			editor->middle_y = first->y;
 		}
 	}
 	if (!session->press(press)) {
 		make_cable();
 		return handled();
+	}
+	if (session->count() == 1 && edits != nullptr) {
+		edits->begin_hold();
 	}
 	if (Range* range = std::get_if<Range>(&editor->selection)) {
 		range->from_hold = false;
@@ -552,6 +570,9 @@ Result AutomationScene::x_enc_button(bool on, const UiContext& ctx) {
 		x_holding_ = false;
 		if (held_x) {
 			base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+			if (ports_ != nullptr && ports_->automation_edits != nullptr) {
+				ports_->automation_edits->x_hold(false);
+			}
 		}
 		return handled();
 	}
@@ -590,15 +611,63 @@ Result AutomationScene::x_enc_button(bool on, const UiContext& ctx) {
 				(void)ports_->clip_commands->double_length(*context_.clip);
 			}
 		}
-		x_holding_ = true;
+		hold_x();
 		return repainted();
+	}
+	// SAVE or LOAD held: the push ends the hold and opens the clip's pattern browser, as the instrument clip screen's
+	// does. The hold is the global controls' under this view, the host's under a legacy one.
+	if (bind::ClipScreen* screen = ports_ != nullptr ? ports_->clip_screen : nullptr;
+	    context_.kind == ContextKind::InstrumentClip && screen != nullptr) {
+		const bind::SaveLoadHold hold = save_load_hold();
+		if (hold != bind::SaveLoadHold::None) {
+			end_save_load_hold();
+			if (hold == bind::SaveLoadHold::Save) {
+				(void)screen->open_pattern_save();
+			}
+			else {
+				(void)screen->open_pattern_load(pattern_paste(ctx));
+			}
+			return repainted();
+		}
 	}
 	// The zoom held: its level shown while nothing else is held.
 	if (idle_now) {
 		show_zoom_level();
 	}
-	x_holding_ = true;
+	hold_x();
 	return handled();
+}
+
+bind::SaveLoadHold AutomationScene::save_load_hold() const {
+	if (const bind::ClipScreen* screen = ports_ != nullptr ? ports_->clip_screen : nullptr; screen != nullptr) {
+		if (const bind::SaveLoadHold host = screen->hold(); host != bind::SaveLoadHold::None) {
+			return host;
+		}
+	}
+	if (controls_ == nullptr) {
+		return bind::SaveLoadHold::None;
+	}
+	if (controls_->holding_save()) {
+		return bind::SaveLoadHold::Save;
+	}
+	return controls_->holding_load() ? bind::SaveLoadHold::Load : bind::SaveLoadHold::None;
+}
+
+void AutomationScene::end_save_load_hold() {
+	if (bind::ClipScreen* screen = ports_ != nullptr ? ports_->clip_screen : nullptr;
+	    screen != nullptr && screen->hold() != bind::SaveLoadHold::None) {
+		screen->end_hold();
+	}
+	if (controls_ != nullptr) {
+		controls_->end_load_save_hold();
+	}
+}
+
+void AutomationScene::hold_x() {
+	x_holding_ = true;
+	if (ports_ != nullptr && ports_->automation_edits != nullptr) {
+		ports_->automation_edits->x_hold(true);
+	}
 }
 
 Result AutomationScene::clear_button(bool on) {
@@ -644,7 +713,14 @@ Result AutomationScene::editor_horizontal(int8_t offset, const UiContext& ctx) {
 		return with_popup(r, offset < 0 ? l10n::String::STRING_FOR_SHIFT_LEFT : l10n::String::STRING_FOR_SHIFT_RIGHT);
 	}
 	if (context_.kind == ContextKind::AudioClip && no_mode && ctx.held.has(ButtonId::XEnc) && ctx.shift) {
-		return audio_length_without_stretch(offset);
+		return clip_length_turn(offset, bind::ResizeKind::NO_STRETCH);
+	}
+	// A row auditioned with no pad held: the row's length, as the clip view's turn under an audition.
+	if (!pressed && !x_holding_ && s != nullptr && s->auditioning() && ports_->note_row_edits != nullptr) {
+		if (const std::optional<services::SelectedRow> selected = selected_row()) {
+			ports_->note_row_edits->change_length(selected->row, offset);
+		}
+		return r;
 	}
 	return timeline_horizontal(offset, ctx);
 }
@@ -661,6 +737,10 @@ Result AutomationScene::timeline_horizontal(int8_t offset, const UiContext& ctx)
 			show_zoom_level();
 		}
 		return r;
+	}
+	if (no_mode && ctx.shift && !ctx.held.has(ButtonId::YEnc) && context_.kind != ContextKind::Arrangement) {
+		// SHIFT: the clip's length, a square at a time, as the clip views' turn; an audio clip's sample stretches.
+		return clip_length_turn(offset, bind::ResizeKind::STRETCH);
 	}
 	if (no_mode && !ctx.shift) {
 		if (timeline_.scroll(offset, limits.max_length)) {
@@ -701,14 +781,29 @@ Result AutomationScene::audio_length_to_sample() {
 	return with_popup(r, l10n::String::STRING_FOR_CLIP_LENGTH_ADJUSTED);
 }
 
-Result AutomationScene::audio_length_without_stretch(int32_t offset) {
+void AutomationScene::set_audio_length_to_sample() {
+	const Result r = audio_length_to_sample();
+	for (const shell::Action& action : r.actions) {
+		if (action.kind == shell::Action::Kind::Popup) {
+			base::notify::notice_string(action.popup_string);
+		}
+	}
+}
+
+Result AutomationScene::clip_length_turn(int32_t offset, bind::ResizeKind audio_kind) {
 	bind::ClipWrites* writes = ports_ != nullptr ? ports_->clip_writes : nullptr;
 	const bind::AutomationFacts* f = facts();
 	Result r = repainted();
 	if (!context_.clip || writes == nullptr || f == nullptr) {
 		return r;
 	}
-	const auto old_length = static_cast<int32_t>(f->timeline_limits(context_.clip).max_length);
+	// A take recording without the clock (or into the arrangement) holds the length where it is.
+	const bind::Transport* transport = ports_->transport;
+	if (ports_->clips != nullptr && ports_->clips->clip_recording_linearly(*context_.clip)
+	    && (transport == nullptr || !transport->clocks_active() || transport->arrangement_mode())) {
+		return with_popup(r, l10n::String::STRING_FOR_CANT_EDIT_LENGTH);
+	}
+	const auto old_length = static_cast<int32_t>(f->timeline_limits(context_.clip).loop_length);
 	if (timeline_.scroll_right_to_end_of_length_if_necessary(old_length)) {
 		publish_timeline();
 		return r;
@@ -729,7 +824,12 @@ Result AutomationScene::audio_length_without_stretch(int32_t offset) {
 			return r;
 		}
 	}
-	(void)writes->resize_audio_clip(*context_.clip, bind::ResizeKind::NO_STRETCH, new_length, old_length);
+	if (context_.kind == ContextKind::AudioClip) {
+		(void)writes->resize_audio_clip(*context_.clip, audio_kind, new_length, old_length);
+	}
+	else {
+		(void)writes->resize_clip(*context_.clip, new_length);
+	}
 	if (offset > 0) {
 		(void)timeline_.scroll_right_to_end_of_length_if_necessary(new_length);
 	}

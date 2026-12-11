@@ -52,9 +52,10 @@
 ///     (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) where legacy edits one row only.
 ///   * `getRootUI() == &automationView` and the `selectedParam` matches inside
 ///     `possiblyRefreshAutomationEditorGrid` (`Integer::writeCurrentValue` in
-///     `origin/main:src/deluge/gui/menu_item/patched_param/integer.cpp`, `automation_view.cpp`). The notify design
-///     replaces "am I in the automation view, and is this the param it is showing?" with unconditional facts. See
-///     `write()`'s own comment for which are raised and why.
+///     `origin/main:src/deluge/gui/menu_item/patched_param/integer.cpp`,
+///     `origin/main:src/deluge/gui/views/automation_view.cpp`). The notify design replaces "am I in the automation
+///     view, and is this the param it is showing?" with unconditional facts. See `write()`'s own comment for which are
+///     raised and why.
 ///
 /// **`currentSong` references in this file: 0** (a ratchet holds it there).
 
@@ -356,15 +357,15 @@ bool write(const Node& asked, const MenuContext& ctx, int32_t value) {
 			//
 			//  * `Dirty::GridMain` -- the PAD half, and the reason the pair above is not enough.
 			//    `possiblyRefreshAutomationEditorGrid` ends in `uiNeedsRendering(&automationView)`
-			//    (`AutomationView::possiblyRefreshAutomationEditorGrid`), i.e. a main-pad re-render
-			//    (`AutomationView::renderMainPads`) -- and `ParamAutomation`/`ModTarget` appear *only* in `r.oled`,
+			//    (main's `possiblyRefreshAutomationEditorGrid`), i.e. a main-pad re-render
+			//    (main's automation `renderMainPads`) -- and `ParamAutomation`/`ModTarget` appear *only* in `r.oled`,
 			//    never in `r.main_rows` (`legacy_redraw_for` in `notify_drain_mapping.cpp`). Without this third
 			//    raise, editing the param the automation view is showing would stop repainting its grid the moment
 			//    `MenuScene` replaces the legacy items. `Dirty::GridMain` is the enumerator `r.main_rows` carries
 			//    for exactly this; the mapping file itself is left alone.
 			//
 			//    Coarser than legacy on purpose: `possiblyRefreshAutomationEditorGrid` repaints only when the
-			//    edited param *is* the view's `selectedParam` (`gui/views/automation_view.cpp`),
+			//    edited param *is* the view's selected param (`origin/main:src/deluge/gui/views/automation_view.cpp`),
 			//    a comparison this layer cannot make -- it may not read `automationView` or the root UI. So
 			//    every param write asks for one grid repaint the drain already coalesces, rather than
 			//    silently dropping the one that mattered.

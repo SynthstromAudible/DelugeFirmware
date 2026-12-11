@@ -305,6 +305,9 @@ void GuestSurfaceSet::set_led(uint8_t board_led, bool on) {
 		held_[board_led] = true;
 		legacyState_[board_led] = indicator_leds::ledStates[board_led];
 	}
+	if (board_led < kLegacyLeds) {
+		guestState_[board_led] = on;
+	}
 	indicator_leds::setLedState(static_cast<indicator_leds::LED>(board_led), on);
 }
 
@@ -314,7 +317,8 @@ void GuestSurfaceSet::release_led(uint8_t board_led) {
 	}
 	held_[board_led] = false;
 	const auto led = static_cast<indicator_leds::LED>(board_led);
-	if (indicator_leds::getLedBlinkerIndex(led) != 255) {
+	if (indicator_leds::getLedBlinkerIndex(led) != 255
+	    || indicator_leds::ledStates[board_led] != guestState_[board_led]) {
 		return;
 	}
 	indicator_leds::setLedState(led, legacyState_[board_led]);

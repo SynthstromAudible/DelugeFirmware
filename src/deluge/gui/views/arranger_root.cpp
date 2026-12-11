@@ -94,18 +94,7 @@ void pads_into_fade_store() {
 	if (currentUIMode != UI_MODE_ANIMATION_FADE) {
 		return;
 	}
-	const deluge::ui::gfx::grid::PadGrid pads = arranger_scene().transition_pads();
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		RGB* const row = PadLEDs::imageStore[kDisplayHeight + y];
-		uint8_t* const occupancy = PadLEDs::occupancyMaskStore[kDisplayHeight + y];
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
-			row[x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-		}
-		for (int32_t x = 0; x < kDisplayWidth; ++x) {
-			occupancy[x] = row[x] != RGB{} ? 64 : 0;
-		}
-		PadLEDs::refreshSidebarOccupancy(row, occupancy);
-	}
+	deluge::gui::ui::padsIntoTransitionStore(arranger_scene().transition_pads(), kDisplayHeight);
 }
 
 /// @brief The root view's half of its focus coming back, on the shared `View` and the LEDs: the
@@ -256,17 +245,10 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 	return now_ms - static_cast<uint32_t>((static_cast<float>(samples) * kMsPerSample) + 0.5f);
 }
 
-/// @brief The record-arming view's mode is the UI's under another root that draws the arranger's sidebar, as the
-///        arranger's view holds it: the root's pads, buttons and follow answer to it while the view is open. A mode the
-///        root holds of its own is left as it is.
+/// @brief The arranger scene's record-arming view as the UI's mode (`arrangerArmingModeFollows`): the root's pads,
+///        buttons and follow answer to it while the view is open.
 void arming_mode_follows_scene() {
-	const bool arming = arranger_scene().mode() == deluge::ui::scenes::arranger::Mode::ArmingView;
-	if (arming && currentUIMode == UI_MODE_NONE) {
-		currentUIMode = UI_MODE_VIEWING_RECORD_ARMING;
-	}
-	else if (!arming && currentUIMode == UI_MODE_VIEWING_RECORD_ARMING) {
-		currentUIMode = UI_MODE_NONE;
-	}
+	arrangerArmingModeFollows(arranger_scene().mode() == deluge::ui::scenes::arranger::Mode::ArmingView);
 }
 
 /// @brief RECORD and the scene's timers brought to the scene while another root draws the arranger's sidebar, which
@@ -315,6 +297,15 @@ ActionResult unhosted_sidebar_pad(uint8_t x, int32_t y, int32_t velocity, UI* ui
 
 } // namespace
 
+void arrangerArmingModeFollows(bool arming) {
+	if (arming && currentUIMode == UI_MODE_NONE) {
+		currentUIMode = UI_MODE_VIEWING_RECORD_ARMING;
+	}
+	else if (!arming && currentUIMode == UI_MODE_VIEWING_RECORD_ARMING) {
+		currentUIMode = UI_MODE_NONE;
+	}
+}
+
 ActionResult ArrangerLegacyMembers::handleStatusPadAction(int32_t y, int32_t velocity, UI* ui) {
 	return unhosted_sidebar_pad(kDisplayWidth, y, velocity, ui);
 }
@@ -355,9 +346,8 @@ bool ArrangerLegacyMembers::render_sidebar_unhosted(uint32_t which_rows, RGB ima
 }
 
 void ArrangerLegacyMembers::graphics_routine_unhosted() {
-	if (unhosted_record_and_timers()) {
-		uiNeedsRendering(getRootUI(), 0, 0xFFFFFFFF);
-	}
+	// RECORD and the record-arming view are the automation view's scene's own under its arrangement context, the
+	// root whose frame runs this.
 	const int32_t scroll = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
 	// The follow steps only in the modes the arranger follows in there: an automation pad held stops it.
 	graphics_routine_following(isUIModeWithinRange(kFollowUIModes.data()));

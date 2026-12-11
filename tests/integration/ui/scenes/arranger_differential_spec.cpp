@@ -1885,7 +1885,7 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 			side.feed(diff::Step::press(ButtonId::Clip, true), ++at);
 			side.feed(diff::Step::press(ButtonId::Clip, false), ++at);
 			expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::AUTOMATION));
-			expect(automationView.onArrangerView).to_be_true("the arranger context");
+			expect(automation_on_arranger_view()).to_be_true("the arranger context");
 			const int32_t tracks = currentSong->getNumOutputs();
 			const auto screen = [] {
 				doAnyPendingOLEDRendering();
@@ -1913,6 +1913,8 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 				(void)matrixDriver.padAction(kAudition, row, 0);
 				expect(arranger.held_track().has_value()).to_be_false("let go");
 				expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+				// The automation view draws its own screen again on the shell's next frame.
+				(void)side.frame(++at);
 				expect(screen()).to_equal(before);
 			}
 			side.feed(diff::Step::press(ButtonId::Session, true), ++at);

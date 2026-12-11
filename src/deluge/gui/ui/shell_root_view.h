@@ -25,6 +25,7 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
@@ -35,6 +36,7 @@
 #include "model/edits/clip_address_for.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/grid/effects.h"
 
@@ -58,6 +60,9 @@ struct RootViewTraits {
 	bool clip_minder = false;
 	/// `supportsTriplets()`.
 	bool triplets = true;
+	/// Whether the view draws no pads while a clip collapses or implodes away from it: the pad driver draws that
+	/// animation from the transition store.
+	bool blank_while_leaving = false;
 };
 
 /// @brief The legacy members a root view keeps for the code that still names them: none.
@@ -73,6 +78,8 @@ struct ModEncoderClaimed;
 struct ModEncoderTurned;
 struct ModEncoderPushed;
 struct GraphicsRoutine;
+struct AffectEntire;
+struct PadTaken;
 } // namespace root_hook
 
 /// @brief A hooks type's list of the hooks it provides (`root_hook` names).
@@ -103,6 +110,12 @@ struct RootHookList {};
 ///   of a gold knob's push, before `root_knobs`'; true takes the push from them. Else none.
 /// * `static void graphics_routine()` (`root_hook::GraphicsRoutine`) -- the view's own graphics routine (the legacy
 ///   view's `graphicsRoutine` halves outside the scene), while it is the current UI. Else nothing.
+/// * `static bool affect_entire()` (`root_hook::AffectEntire`) -- `getAffectEntire()`, where the view answers it from
+///   what it shows (the automation view: the arrangement, a kit's sound menu open over it, the clip's). Else
+///   `RootUI`'s.
+/// * `static bool pad_taken(int32_t x, int32_t y, int32_t velocity)` (`root_hook::PadTaken`) -- a pad the view hands
+///   to a legacy path of its own ahead of the scene, whether or not it is the current UI; true takes the pad. Else
+///   none.
 ///
 /// The root view finds each hook by its concept below, by name and signature. C++ cannot list a type's static members,
 /// so a hook whose name is misspelt would simply go uncalled; instead each hooks type names the hooks it means to
@@ -150,6 +163,14 @@ template <typename H>
 concept HasGraphicsRoutine = requires {
 	{ H::graphics_routine() } -> std::same_as<void>;
 };
+template <typename H>
+concept HasAffectEntire = requires {
+	{ H::affect_entire() } -> std::same_as<bool>;
+};
+template <typename H>
+concept HasPadTaken = requires(int32_t x, int32_t y, int32_t velocity) {
+	{ H::pad_taken(x, y, velocity) } -> std::same_as<bool>;
+};
 
 /// @brief Whether hooks type @p H provides hook @p Hook (a `root_hook` name), by the hook's concept.
 template <typename Hook, typename H>
@@ -170,6 +191,10 @@ template <typename H>
 inline constexpr bool kRootHookProvided<root_hook::ModEncoderPushed, H> = HasModEncoderPushed<H>;
 template <typename H>
 inline constexpr bool kRootHookProvided<root_hook::GraphicsRoutine, H> = HasGraphicsRoutine<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::AffectEntire, H> = HasAffectEntire<H>;
+template <typename H>
+inline constexpr bool kRootHookProvided<root_hook::PadTaken, H> = HasPadTaken<H>;
 
 /// @brief Whether hooks type @p H declares a member by hook @p Hook's name, whatever its signature.
 template <typename Hook, typename H>
@@ -190,6 +215,10 @@ template <typename H>
 inline constexpr bool kRootHookNamed<root_hook::ModEncoderPushed, H> = requires { &H::mod_encoder_pushed; };
 template <typename H>
 inline constexpr bool kRootHookNamed<root_hook::GraphicsRoutine, H> = requires { &H::graphics_routine; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::AffectEntire, H> = requires { &H::affect_entire; };
+template <typename H>
+inline constexpr bool kRootHookNamed<root_hook::PadTaken, H> = requires { &H::pad_taken; };
 
 /// @brief Whether hook list @p List names @p Hook.
 template <typename Hook, typename List>
@@ -212,9 +241,10 @@ inline constexpr bool kRootHooksListed<RootHookList<Hook...>, H> =
     ((!kRootHookNamed<Hook, H> || kRootHookListed<Hook, typename H::hooks>) && ...);
 
 /// @brief Every hook in the shared set.
-using AllRootHooks = RootHookList<root_hook::KnobsNow, root_hook::ClipMinderNow, root_hook::ContextType,
-                                  root_hook::Opening, root_hook::ModEncoderClaimed, root_hook::ModEncoderTurned,
-                                  root_hook::ModEncoderPushed, root_hook::GraphicsRoutine>;
+using AllRootHooks =
+    RootHookList<root_hook::KnobsNow, root_hook::ClipMinderNow, root_hook::ContextType, root_hook::Opening,
+                 root_hook::ModEncoderClaimed, root_hook::ModEncoderTurned, root_hook::ModEncoderPushed,
+                 root_hook::GraphicsRoutine, root_hook::AffectEntire, root_hook::PadTaken>;
 
 /// @brief A root view's hooks type: derived from `RootHooks`, with a `hooks` list that names exactly the hooks it
 ///        declares by name, each provided with its signature.
@@ -297,15 +327,25 @@ public:
 		ShellRuntime::armTickSoon();
 	}
 
-	/// @brief Let the shell go of every button it holds that the hardware no longer does: one released while a legacy
-	///        view was the root, or under a UI that closed, never reached the shell, which would read it held.
+	/// @brief Bring the shell's held buttons to the hardware's. One released while a legacy view was the root, or under
+	///        a UI that closed, never reached the shell: it is let go. One pressed there and still down (Y_ENC held
+	///        into the view, which `main` reads from the hardware) is taken up with no event, so its press does not
+	///        act again. SHIFT, which has its own latch, is taken up as the hardware holds it.
 	void releaseStaleButtons() {
 		ShellRuntime& rt = runtime_();
 		rt.for_each_matrix_button([&rt](deluge::ui::shell::ButtonId b, uint8_t x, uint8_t y) {
-			if (rt.shell().lowering().held().has(b) && !ShellRuntime::legacy_button_held(x, y)) {
+			const bool hardware = ShellRuntime::legacy_button_held(x, y);
+			if (rt.shell().lowering().held().has(b) && !hardware) {
 				rt.feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, 0});
 			}
+			else if (hardware && b != deluge::ui::shell::ButtonId::Shift) {
+				rt.shell().lowering().adopt_held(b, rt.nowMs());
+			}
 		});
+		if (const bool legacy_shift = Buttons::isShiftButtonPressed() || Buttons::isShiftStuck();
+		    rt.shell().lowering().shift() != legacy_shift) {
+			rt.shell().lowering().seed_shift(Buttons::isShiftButtonPressed(), Buttons::isShiftStuck(), rt.nowMs());
+		}
 	}
 
 	void focusRegained() override {
@@ -371,6 +411,11 @@ public:
 	}
 
 	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override {
+		if constexpr (HasPadTaken<Hooks>) {
+			if (Hooks::pad_taken(x, y, velocity)) {
+				return ActionResult::DEALT_WITH;
+			}
+		}
 		if (!current()) {
 			// A pad the UI over the view hands on: the release of a press that went live goes back the same way, so
 			// the note ends and the live mark with it.
@@ -380,6 +425,25 @@ public:
 				ShellRuntime::armTickSoon();
 				return ActionResult::DEALT_WITH;
 			}
+			(void)runtime_().shell().route_to_root(
+			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
+			                               .x = static_cast<uint8_t>(x),
+			                               .y = static_cast<uint8_t>(y),
+			                               .velocity = static_cast<uint8_t>(std::clamp<int32_t>(velocity, 0, 127)),
+			                               .on = velocity != 0},
+			    runtime_().nowMs());
+			return ActionResult::DEALT_WITH;
+		}
+		if (!forwarding_ && settingsMenuOverRoot()) {
+			// The settings menu over the view takes no pad: each goes where `main`'s `SoundEditor::padAction` sends it
+			// (the view's own arm, or a press closing the menu), the view's own arm back here as a pad handed on.
+			forwarding_ = true;
+			(void)forwardGridPad(x, y, velocity);
+			forwarding_ = false;
+			ShellRuntime::armTickSoon();
+			return ActionResult::DEALT_WITH;
+		}
+		if (forwarding_) {
 			(void)runtime_().shell().route_to_root(
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
 			                               .x = static_cast<uint8_t>(x),
@@ -475,6 +539,9 @@ public:
 	                    uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], bool drawUndefinedArea) override {
 		(void)occupancyMask;
 		(void)drawUndefinedArea;
+		if (leaving()) {
+			return true;
+		}
 		runtime_().copyGrid(whichRows, image, 0, kDisplayWidth);
 		return true;
 	}
@@ -487,7 +554,7 @@ public:
 				return LegacyMembers::render_sidebar_unhosted(whichRows, image, occupancyMask);
 			}
 		}
-		if (image == nullptr) {
+		if (image == nullptr || leaving()) {
 			return true;
 		}
 		runtime_().copyGrid(whichRows, image, kDisplayWidth, kDisplayWidth + kSideBarWidth);
@@ -543,6 +610,14 @@ public:
 		return clip_minder ? &minder_ : nullptr;
 	}
 	[[nodiscard]] bool supportsTriplets() const override { return traits_.triplets; }
+	bool getAffectEntire() override {
+		if constexpr (HasAffectEntire<Hooks>) {
+			return Hooks::affect_entire();
+		}
+		else {
+			return RootUI::getAffectEntire();
+		}
+	}
 	/// @brief The scene's own refusal of an undo or redo, where it keeps one (an arranger instance held).
 	[[nodiscard]] bool refuses_reversion() const override {
 		if constexpr (requires(const SceneT& s) { s.refuses_reversion(); }) {
@@ -664,6 +739,12 @@ private:
 		       || isUIModeActive(UI_MODE_IMPLODE_ANIMATION);
 	}
 
+	/// @return Whether a clip collapses or implodes away from this view while it draws nothing then.
+	[[nodiscard]] bool leaving() const {
+		return traits_.blank_while_leaving
+		       && (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION));
+	}
+
 	/// @return Whether this view is the current UI (nothing open over it).
 	[[nodiscard]] bool current() const { return getCurrentUI() == this; }
 
@@ -711,7 +792,25 @@ private:
 	bool keys_over_ = false;
 	/// The greyout the pad driver was last told of.
 	deluge::ui::widgets::grid::GreyoutMask greyout_{};
+	/// A pad the settings menu over the view handed on is on its way back here: it is the view's own.
+	bool forwarding_ = false;
 };
+
+/// @brief A root scene's pads, @p pads, into the transition store from row @p first on: every lit pad occupied, the
+///        sidebar's occupancy as `PadLEDs` reads it. Row `kDisplayHeight` on is what a fade ends on.
+inline void padsIntoTransitionStore(const deluge::ui::gfx::grid::PadGrid& pads, int32_t first) {
+	for (int32_t y = 0; y < kDisplayHeight; ++y) {
+		RGB* const row = PadLEDs::imageStore[first + y];
+		uint8_t* const occupancy = PadLEDs::occupancyMaskStore[first + y];
+		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
+			row[x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+		}
+		for (int32_t x = 0; x < kDisplayWidth; ++x) {
+			occupancy[x] = row[x] != RGB{} ? 64 : 0;
+		}
+		PadLEDs::refreshSidebarOccupancy(row, occupancy);
+	}
+}
 
 /// @brief Gold knob @p which's turn by @p offset handed to the root scene, whichever UI is current: for a root whose
 ///        own editor claims the gold knobs ahead of the shared ones.

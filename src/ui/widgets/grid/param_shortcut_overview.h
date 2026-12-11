@@ -4,7 +4,7 @@
 /// @brief The automation overview's shortcut pads: whether each pad's param is absent, present or automated, and a
 ///        MIDI clip's CCs in their green-to-red gradient.
 ///
-/// Ports the pixel half of `AutomationView::renderAutomationOverview`
+/// Ports the pixel half of main's `renderAutomationOverview`
 /// (`origin/main:src/deluge/gui/views/automation_view.cpp`). Which param a pad names, and whether it is present or
 /// automated, is the scene's: this draws the marks it is given.
 

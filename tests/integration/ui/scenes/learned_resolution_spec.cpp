@@ -4,10 +4,11 @@
 ///        learned members, and the facts a dispatch reads (the playing outputs, a kit's sound rows, the takeover's
 ///        inputs, the held step region, a param that does not exist yet).
 
+#include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "gui/views/view.h"
@@ -19,6 +20,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence_param_change.h"
+#include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
 #include "model/edits/set_param_value.h"
@@ -43,6 +45,7 @@
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
 #include "synth/modulation/cable.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
 
 #include <optional>
@@ -423,19 +426,29 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 			const auto& fx = deluge::ui::scenes::performance::performance_scene().state().fx_display;
 			return fx ? std::pair{fx->param.value, fx->value} : std::pair{uint32_t{0}, int32_t{-1000}};
 		};
+		// The automation view's grid is its scene's, opened in the context the view was last given; the scene's repaint
+		// is its raise of the main pads.
 		const auto follow = [&](UI& root, const ParamAddress& address) {
 			setRootUILowLevel(&root);
+			if (automation_is(&root)) {
+				deluge::ui::scenes::automation::automation_scene().open(
+				    deluge::edits::clipAddressFor(*f.song->getCurrentClip()), &f.song->project);
+			}
 			whichMainRowsNeedRendering = 0;
+			(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
 			const uint32_t drawn = deluge::hid::display::OLED::getMainImageGeneration();
 			const auto fx_before = fx_shown();
 			sink.learned_written(address, 5);
-			const Seen seen{whichMainRowsNeedRendering != 0,
+			const bool repainted = deluge::base::notify::dirty()
+			                           .drain(deluge::base::notify::DirtyConsumer::Legacy)
+			                           .has(deluge::base::notify::Dirty::GridMain);
+			const Seen seen{whichMainRowsNeedRendering != 0 || repainted,
 			                deluge::hid::display::OLED::getMainImageGeneration() != drawn || fx_shown() != fx_before};
 			nullifyUIs();
 			return seen;
 		};
-		const bool savedArranger = automationView.onArrangerView;
-		automationView.onArrangerView = false;
+		const bool savedArranger = automation_on_arranger_view();
+		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		// The performance view with its first column (the song's low-pass frequency) held, as a press leaves it.
 		const ParamAddress songLpf{.owner = OwnerId::song(),
 		                           .space = project::ParamSpace::ENGINE,
@@ -456,11 +469,11 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		f.song->setCurrentClip(other.clip);
 		expect(follow(automationView, lpf).grid).to_be_false(); // the editor shows another clip
 		f.song->setCurrentClip(f.clip);
-		automationView.onArrangerView = true;
+		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT);
 		expect(follow(automationView, lpf).grid).to_be_false(); // the arranger shows no clip's param
 		// The song's param: the arranger's grid, or off the arranger nothing in the editor; the performance display.
 		expect(follow(automationView, songVolume).grid).to_be_true();
-		automationView.onArrangerView = false;
+		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		expect(follow(automationView, songVolume).grid).to_be_false();
 		expect(follow(performanceView, songLpf).display).to_be_true();
 		expect(follow(performanceView, songLpf).grid).to_be_false();
@@ -468,7 +481,7 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		const Seen session = follow(sessionView, songVolume);
 		expect(session.grid).to_be_false("the session's grid");
 		expect(session.display).to_be_false("the session's display");
-		automationView.onArrangerView = savedArranger;
+		automation_context_from(savedArranger ? deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT : deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		(void)performanceView.padAction(0, 4, 0);
 		scene.reset();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();

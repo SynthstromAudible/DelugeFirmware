@@ -199,6 +199,10 @@ private:
 	/// default-constructed. The repeat and the key it drops are acted on only on a tick whose grid pass
 	/// read the pads.
 	bool grid_pass_ = false;
+	/// Until the first grid pass after `on_enter`: that pass's presses arrived before the editor opened (the pad that
+	/// opened it, the automation view's SHIFT + name shortcut), and reached the view under it, as `main`'s `QwertyUI`
+	/// only ever types a press its own `padAction` receives.
+	bool opened_this_tick_ = false;
 };
 
 /// @brief The application's one rename editor.

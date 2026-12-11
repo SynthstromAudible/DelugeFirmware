@@ -251,7 +251,7 @@ public:
 	/// @param instrumentType SYNTH or KIT.
 	/// @param is_fm Whether the new Synth should be FM (DX7). Ignored for KIT.
 	/// @param consumer Which completion runs the tail once the acquisition actually completes; default
-	///        `ViewNewInstrument` is for this class's own and AutomationView's shift/FM buttons.
+	///        `ViewNewInstrument` is for this class's own and the automation view's shift/FM buttons.
 	/// @return Always false.
 	bool
 	createNewInstrument(OutputType instrumentType, bool is_fm = false,

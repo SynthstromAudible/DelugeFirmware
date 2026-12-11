@@ -20,6 +20,7 @@
 
 #include "gui/ui/shell_automation_glue.h"
 
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
@@ -28,7 +29,6 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
@@ -36,15 +36,25 @@
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
+#include "instruments/classic/engine_params.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
+#include "model/instrument/kit.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_targets.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/sound/sound.h"
 #include "synth/modulation/cable.h"
+#include "util/menu_entry.h"
+#include "util/sound_menu_open.h"
 
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
@@ -254,7 +264,15 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 
 ActionResult audition_release_on(note_edit::Surface surface, uint8_t y) {
 	if (surface == note_edit::Surface::AUTOMATION_NOTES || surface == note_edit::Surface::AUTOMATION_PARAMS) {
-		return automation_audition_released(y);
+		// Taken now, whether or not a UI is over the view: the caller reads the audition ended.
+		ShellRuntime& rt = shellRuntime();
+		(void)rt.shell().route_to_root(deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
+		                                                          .x = static_cast<uint8_t>(kDisplayWidth + 1),
+		                                                          .y = y,
+		                                                          .velocity = 0,
+		                                                          .on = false},
+		                               rt.nowMs());
+		return ActionResult::DEALT_WITH;
 	}
 	return instrumentClipView.auditionPadAction(0, y, true);
 }
@@ -378,28 +396,123 @@ std::optional<ActionResult> forwardMarkerVertical(int32_t offset) {
 	return result;
 }
 
+namespace {
+
+/// @brief The sound whose params @p clip's automation shows: a synth's, or a kit's selected sound drum's while its
+///        affect-entire is off; none otherwise.
+const ::Sound* automation_sound_of(const ::Clip& clip, bool affect_entire) {
+	::Output* const output = clip.output;
+	if (output == nullptr) {
+		return nullptr;
+	}
+	if (output->type == OutputType::SYNTH) {
+		return &deluge::model::sound_of(deluge::model::owner_of(*output));
+	}
+	if (output->type == OutputType::KIT && !affect_entire) {
+		::Drum* const drum = static_cast<::Kit*>(output)->selected_drum();
+		return drum != nullptr && drum->type == DrumType::SOUND
+		           ? &deluge::model::sound_of(deluge::model::owner_of(*drum))
+		           : nullptr;
+	}
+	return nullptr;
+}
+
+/// @brief Whether a kit clip's lanes are the kit's own: its affect-entire, or the kit's own effects menu over it.
+bool automation_affect_entire(const ::Clip& clip) {
+	if (soundMenuOpen()) {
+		return menuKitGlobalFx();
+	}
+	return clip.type != ClipType::INSTRUMENT || static_cast<const ::InstrumentClip&>(clip).affectEntire;
+}
+
+/// @brief @p param's place in the select walk's list its owner reads: the global list for the song, an audio clip and
+///        a kit's own params, the sound list (as the sound's synth mode offers it) for a synth or a kit's sound drum;
+///        0 where neither holds it.
+int32_t automation_array_position(const ::Clip* clip, const project::PluginParam& param) {
+	const bool global = clip == nullptr || clip->output == nullptr || clip->output->type == OutputType::AUDIO
+	                    || (clip->output->type == OutputType::KIT && automation_affect_entire(*clip));
+	if (global) {
+		for (size_t i = 0; i < params::kGlobalParamsForAutomation.size(); ++i) {
+			if (params::kGlobalParamsForAutomation[i] == param.target) {
+				return static_cast<int32_t>(i);
+			}
+		}
+		return 0;
+	}
+	const ::Sound* const sound = automation_sound_of(*clip, automation_affect_entire(*clip));
+	if (sound == nullptr) {
+		return 0;
+	}
+	for (size_t i = 0; i < params::kSoundParamsForAutomation.size(); ++i) {
+		const project::ParamTarget& entry = params::kSoundParamsForAutomation[i];
+		if (automation_offered(sound->getSynthMode(), entry) == param.target) {
+			return static_cast<int32_t>(i);
+		}
+	}
+	return 0;
+}
+
+} // namespace
+
+std::optional<project::ParamTarget> automation_offered(std::optional<deluge::synth::SynthMode> mode,
+                                                       const project::ParamTarget& target) {
+	if (!mode || target.space != project::ParamSpace::ENGINE) {
+		return target;
+	}
+	const std::optional<deluge::plugin::ParamId> playing =
+	    deluge::instruments::classic::playing_target(*mode, target.id);
+	return playing ? std::optional{project::ParamTarget{.space = target.space, .id = *playing}} : std::nullopt;
+}
+
 void select_automation_param(const project::PluginParam& param, bool clip_minder) {
-	const deluge::bridge::RuntimeParam runtime =
-	    deluge::bridge::runtimeParamOf(param.plugin, param.target).value_or(deluge::bridge::RuntimeParam{});
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* stack = nullptr;
-	if (clip_minder) {
-		stack = automationView.getModelStackWithParamForClip(currentSong->setupModelStackWithCurrentClip(memory),
-		                                                     getCurrentClip(), false, param);
-	}
-	else {
-		stack = currentSong->getModelStackWithParam(currentSong->setupModelStackWithSongAsTimelineCounter(memory),
-		                                            param.target);
-	}
-	if (stack == nullptr) {
+	if (currentSong == nullptr) {
 		return;
 	}
-	// A cable's source, which the view names it by, is the one furthest from the param (`PatchCableStrength`'s
-	// `getS`).
-	const PatchSource source = runtime.kind == params::Kind::PatchCable
-	                               ? deluge::synth::CableTarget{static_cast<uint32_t>(runtime.index)}.bottom_source()
-	                               : PatchSource::None;
-	automationView.selectParam(stack, clip_minder, source);
+	const std::optional<deluge::bridge::RuntimeParam> runtime =
+	    deluge::bridge::runtimeParamOf(param.plugin, param.target);
+	if (!runtime) {
+		return;
+	}
+	// The selection names its param as the runtime pair reads back, whatever plugin asked for it.
+	const std::optional<project::PluginParam> selected = deluge::bridge::pluginParamOf(runtime->kind, runtime->index);
+	if (!selected) {
+		return;
+	}
+	const bool cable = runtime->kind == params::Kind::PatchCable;
+	::Clip* const clip = clip_minder ? getCurrentClip() : nullptr;
+	if (clip_minder && clip == nullptr) {
+		return;
+	}
+	const deluge::ui::scenes::bind::AutomationFacts& facts = deluge::gui::shell_host::automation_facts();
+	const deluge::ui::scenes::bind::LaneOwner owner = facts.owner_of(
+	    clip != nullptr ? std::optional{project::ClipAddress{.clip_id = clip->id()}} : std::nullopt, !clip_minder);
+	// A cable has no shortcut of its own here, even the cables the grid holds.
+	const std::optional<deluge::ui::scenes::bind::ShortcutPad> pad =
+	    cable ? std::nullopt : facts.shortcut_of(owner, selected->target);
+	const int32_t position = cable ? 0 : automation_array_position(clip, *selected);
+	if (clip != nullptr) {
+		clip->selectedParam = selected;
+		clip->lastSelectedOutputType = clip->output->type;
+		// A cable's source, which the view names it by, is the one furthest from the param (`PatchCableStrength`'s
+		// `getS`).
+		clip->lastSelectedPatchSource =
+		    cable ? deluge::synth::CableTarget{static_cast<uint32_t>(runtime->index)}.bottom_source()
+		          : PatchSource::None;
+		clip->lastSelectedParamShortcutX = pad ? pad->x : kNoSelection;
+		clip->lastSelectedParamShortcutY = pad ? pad->y : kNoSelection;
+		clip->lastSelectedParamArrayPosition = position;
+	}
+	else {
+		currentSong->selectedParam = selected;
+		currentSong->lastSelectedParamShortcutX = pad ? pad->x : kNoSelection;
+		currentSong->lastSelectedParamShortcutY = pad ? pad->y : kNoSelection;
+		currentSong->lastSelectedParamArrayPosition = position;
+	}
+	// The rings show the selected lane's value at the knobs' region, or the value its first write would start from.
+	const project::ParamAddress address = project::ParamAddress::of(owner.owner, selected->target, owner.clip_id);
+	if (const std::optional<int32_t> knob = facts.shown_knob(address)) {
+		deluge::gui::shell_host::automation_selection().show_knobs(address, *knob, *knob, false);
+	}
 }
 
 } // namespace deluge::gui::ui

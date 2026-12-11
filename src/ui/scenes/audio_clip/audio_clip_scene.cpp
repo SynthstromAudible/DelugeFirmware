@@ -221,7 +221,7 @@ bool AudioClipScene::on_enter(const SceneId& id) {
 	(void)id;
 	// `AudioClipView::opened` (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`). `uiNeedsRendering(this)` is the
 	// shell's business in immediate mode, and `getCurrentClip()->onAutomationClipView = false`
-	// is a flag `AutomationView` reads -- not ported, because `automationView` is on
+	// is a flag main's automation view reads -- not ported, because `automationView` is on
 	// `scenes-no-root-ui`'s forbidden list and nothing in this layer reads the flag either. What is
 	// left is the tick-square latch and `focusRegained`, in legacy's own order.
 	must_redraw_tick_squares_ = true;

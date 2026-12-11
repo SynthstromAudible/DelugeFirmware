@@ -1,8 +1,8 @@
 /// @file
 /// @brief The host's `bind::AutomationEdits` against the lanes the legacy view's gestures left, frozen.
 ///
-/// Each oracle case opens the view in its context, plays its setup, then its gesture through the legacy view, and
-/// keeps the lanes after it (`automation::lane_digest`), the popups the gesture raised and a MIDI clip's CC label. The
+/// Each oracle case opens the view in its context, plays its setup, then its gesture through the view, and keeps the
+/// lanes after it (`automation::lane_digest`), the popups the gesture raised and a MIDI clip's CC label. The
 /// files in `tests/golden/ui/automation_oracle/edits/` were written so before the view's writes went through the
 /// port, which every write of the view now does; with `AUTOMATION_EDITS_ORACLE_OUT=<dir>` the first example writes
 /// each case with no file there. The port's call, from the same setup, must leave the same lanes, and raise the
@@ -14,7 +14,7 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/edits/midi_cc_model.h"
@@ -151,72 +151,15 @@ Steps two_windows() {
 	    .turn(EncoderRole::Horizontal, -1);
 }
 
-/// @brief A live run of steps into the legacy view, from its context's start, a frame after each; the popups its
-///        frames show since the last `forget_popups`.
-struct LegacyRun {
-	am::Rig rig;
-	am::LegacySide side{rig};
-	uint32_t at_ms = diff::kFirstFrameMs;
-	std::string popups;
-
-	explicit LegacyRun(K kind, bool playing = false) : rig(kind) {
-		rig.playing = playing;
-		side.enter();
-		take(side.frame(at_ms));
-	}
-	void feed(const Steps& steps) {
-		for (const diff::Step& step : steps.s) {
-			at_ms += 1;
-			side.feed(step, at_ms);
-			at_ms += step.wait_ms;
-			take(side.frame(at_ms));
-		}
-	}
-	/// @brief Time passing with no input, then a frame.
-	void settle() {
-		at_ms += 10;
-		take(side.frame(at_ms));
-	}
-	void forget_popups() { popups.clear(); }
-
-private:
-	void take(const diff::Frame& frame) { popups += frame.popups; }
-};
-
-/// @brief A live run of steps into the automation view hosted as the root (the scene's root view, the device's
-///        path), from its context's start, a frame after each.
-struct RootRun {
-	am::Rig rig;
-	am::ShimSide side{rig};
-	uint32_t at_ms = diff::kFirstFrameMs;
-
-	explicit RootRun(K kind, bool playing = false) : rig(kind) {
-		rig.playing = playing;
-		side.enter();
-		(void)side.frame(at_ms);
-	}
-	void feed(const Steps& steps) {
-		for (const diff::Step& step : steps.s) {
-			at_ms += 1;
-			side.feed(step, at_ms);
-			at_ms += step.wait_ms;
-			(void)side.frame(at_ms);
-		}
-	}
-	/// @brief Time passing with no input, then a frame.
-	void settle() {
-		at_ms += 10;
-		(void)side.frame(at_ms);
-	}
-};
+using am::RootRun;
 
 /// @brief An oracle case: its context, the steps that set it up, and the legacy gesture whose result it keeps.
 struct OracleCase {
 	std::string_view name;
 	K song = K::SYNTH;
 	Steps setup;
-	/// The gesture, through the legacy view.
-	void (*gesture)(LegacyRun&) = nullptr;
+	/// The gesture, through the view.
+	void (*gesture)(RootRun&) = nullptr;
 	/// The same edit through the port, from the same setup; what its calls answered.
 	std::string (*port)(bind::AutomationEdits&) = nullptr;
 	/// What the port's calls answer.
@@ -227,21 +170,15 @@ struct OracleCase {
 	bool edited = false;
 };
 
-/// @brief The low-pass filter's lane on the current clip's instrument (the kit's own under affect-entire), by the
-///        address the editor's stack names.
+/// @brief The low-pass filter's lane on the current clip's instrument (the kit's own under affect-entire), on the
+///        owner the editor's lanes belong to.
 project::ParamAddress lpf() {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* const stack = currentSong->setupModelStackWithCurrentClip(memory);
 	const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
 	const std::optional<project::ParamTarget> target =
 	    owner.plugin == project::OwnerPlugin::INSTRUMENT
 	        ? deluge::modulation::params::kSoundParamShortcuts[kLpfX][kLpfY]
 	        : deluge::modulation::params::kGlobalParamShortcuts[kLpfX][kLpfY];
-	ModelStackWithAutoParam* const param = automationView.getModelStackWithParamForClip(
-	    stack, getCurrentClip(), false, project::PluginParam{.plugin = owner.plugin, .target = *target});
-	const std::optional<project::ParamAddress> address =
-	    param != nullptr && param->autoParam != nullptr ? deluge::edits::addressFor(*param) : std::nullopt;
-	return address.value_or(project::ParamAddress{});
+	return target ? project::ParamAddress::of(owner.owner, *target, owner.clip_id) : project::ParamAddress{};
 }
 
 /// @brief The clip view's columns as the song keeps them, cut at the current clip's length.
@@ -319,22 +256,22 @@ constexpr uint8_t kRenamedCc = 74;
 /// @brief The oracle's cases: each lane edit the editor makes, as its gesture makes it.
 const std::vector<OracleCase>& oracle_cases() {
 	static const std::vector<OracleCase> cases{
-	    {"write_region_square_3", K::SYNTH, editor(), [](LegacyRun& run) { run.feed(Steps{}.pad(3, 5)); },
+	    {"write_region_square_3", K::SYNTH, editor(), [](RootRun& run) { run.feed(Steps{}.pad(3, 5)); },
 	     [](bind::AutomationEdits& edits) { return pad_write(edits, 3, 5); }},
 	    {"write_region_beside_range", K::SYNTH, editor().then(range()),
-	     [](LegacyRun& run) { run.feed(Steps{}.pad(10, 4)); },
+	     [](RootRun& run) { run.feed(Steps{}.pad(10, 4)); },
 	     [](bind::AutomationEdits& edits) { return pad_write(edits, 10, 4); }},
 	    {"write_region_inside_range", K::SYNTH, editor().then(range()),
-	     [](LegacyRun& run) { run.feed(Steps{}.pad(5, 4)); },
+	     [](RootRun& run) { run.feed(Steps{}.pad(5, 4)); },
 	     [](bind::AutomationEdits& edits) { return pad_write(edits, 5, 4); }},
-	    {"fill_linear_squares_2_to_9", K::SYNTH, editor(), [](LegacyRun& run) { run.feed(range()); },
+	    {"fill_linear_squares_2_to_9", K::SYNTH, editor(), [](RootRun& run) { run.feed(range()); },
 	     [](bind::AutomationEdits& edits) { return range_write(edits, project::Interpolation::from_toggle(true)); }},
 	    {"fill_linear_squares_2_to_9_interpolation_off", K::SYNTH,
 	     editor().then(Steps{}.hold(ButtonId::Shift).pad(0, 6).release(ButtonId::Shift)),
-	     [](LegacyRun& run) { run.feed(range()); },
+	     [](RootRun& run) { run.feed(range()); },
 	     [](bind::AutomationEdits& edits) { return range_write(edits, project::Interpolation::step()); }},
 	    {"shift_right_one_square", K::SYNTH, editor().pad(4, 3),
-	     [](LegacyRun& run) {
+	     [](RootRun& run) {
 		     run.feed(Steps{}.hold(ButtonId::YEnc).turn(EncoderRole::Horizontal, 1).release(ButtonId::YEnc));
 	     },
 	     [](bind::AutomationEdits& edits) {
@@ -345,14 +282,14 @@ const std::vector<OracleCase>& oracle_cases() {
 	     },
 	     "shift=24"},
 	    {"clear", K::SYNTH, editor().pad(4, 3),
-	     [](LegacyRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); },
+	     [](RootRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); },
 	     [](bind::AutomationEdits& edits) {
 		     edits.clear(lpf());
 		     return std::string{};
 	     }},
 	    {"clear_all_kit_affect_entire", K::KIT_AFFECT_ENTIRE,
 	     editor().pad(4, 3).then(Steps{}.chord(ButtonId::Shift, ButtonId::Clip)),
-	     [](LegacyRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); },
+	     [](RootRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); },
 	     [](bind::AutomationEdits& edits) {
 		     const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
 		     edits.clear_all(owner);
@@ -360,7 +297,7 @@ const std::vector<OracleCase>& oracle_cases() {
 	     },
 	     "source=2"},
 	    {"copy_then_paste_one_window_right", K::SYNTH, editor().pad(4, 3).then(two_windows()),
-	     [](LegacyRun& run) {
+	     [](RootRun& run) {
 		     run.feed(Steps{}
 		                  .chord(ButtonId::Learn, ButtonId::XEnc)
 		                  .turn(EncoderRole::Horizontal, 1)
@@ -370,7 +307,7 @@ const std::vector<OracleCase>& oracle_cases() {
 	     },
 	     [](bind::AutomationEdits& edits) { return copy_then_paste_right(edits, lpf()); }, "copied=1 pasted=1"},
 	    {"rename_cc_74", K::MIDI, Steps{}.pad(kCc74X, kCc74Y),
-	     [](LegacyRun& run) {
+	     [](RootRun& run) {
 		     // The rename editor's confirm, as its CC target writes the name it holds.
 		     deluge::ui::scenes::menu::MenuContext ctx{};
 		     ctx.ports = deluge::gui::shell_host::host_ports();
@@ -386,7 +323,7 @@ const std::vector<OracleCase>& oracle_cases() {
 	     },
 	     "renamed=1"},
 	    {"cv_copy_expression_paste_one_window_right", K::CV, cv_editor().pad(4, 3).then(two_windows()),
-	     [](LegacyRun& run) {
+	     [](RootRun& run) {
 		     run.feed(Steps{}
 		                  .chord(ButtonId::Learn, ButtonId::XEnc)
 		                  .turn(EncoderRole::Horizontal, 1)
@@ -398,7 +335,7 @@ const std::vector<OracleCase>& oracle_cases() {
 	     "copied=1 pasted=1"},
 	    {"clear_all_arrangement", K::ARRANGEMENT,
 	     editor().pad(4, 3).then(Steps{}.chord(ButtonId::Shift, ButtonId::Clip)),
-	     [](LegacyRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); },
+	     [](RootRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); },
 	     [](bind::AutomationEdits& edits) {
 		     const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, true);
 		     edits.clear_all(owner);
@@ -406,7 +343,7 @@ const std::vector<OracleCase>& oracle_cases() {
 	     },
 	     "source=6"},
 	    {"paste_while_playing", K::SYNTH, editor().pad(4, 3).chord(ButtonId::Learn, ButtonId::XEnc).pad(4, 6),
-	     [](LegacyRun& run) {
+	     [](RootRun& run) {
 		     run.feed(Steps{}.hold(ButtonId::Learn).chord(ButtonId::Shift, ButtonId::XEnc).release(ButtonId::Learn));
 	     },
 	     [](bind::AutomationEdits& edits) {
@@ -414,7 +351,7 @@ const std::vector<OracleCase>& oracle_cases() {
 	     },
 	     "pasted=1", true, false},
 	    {"write_region_makes_cable", K::SYNTH, Steps{}.pad(kCableX, kCableY),
-	     [](LegacyRun& run) { run.feed(Steps{}.pad(4, 5)); },
+	     [](RootRun& run) { run.feed(Steps{}.pad(4, 5)); },
 	     [](bind::AutomationEdits& edits) {
 		     edits.write_region(selected_lane(), ClipColumns{}.square(4),
 		                        scale::press_knob(bind::LaneShape::CableDepth, {.y = 5}, false),
@@ -424,7 +361,7 @@ const std::vector<OracleCase>& oracle_cases() {
 	    {"write_region_marks_synth_edited",
 	     K::SYNTH,
 	     editor(),
-	     [](LegacyRun& run) { run.feed(Steps{}.pad(3, 5)); },
+	     [](RootRun& run) { run.feed(Steps{}.pad(3, 5)); },
 	     [](bind::AutomationEdits& edits) { return pad_write(edits, 3, 5); },
 	     {},
 	     false,
@@ -432,27 +369,27 @@ const std::vector<OracleCase>& oracle_cases() {
 	    {"write_at_knobs_no_pad",
 	     K::SYNTH,
 	     editor().pad(4, 3),
-	     [](LegacyRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldUpper, 3)); },
+	     [](RootRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldUpper, 3)); },
 	     [](bind::AutomationEdits& edits) { return knob_write(edits, 3); },
 	     {},
 	     false,
 	     true},
 	    {"write_at_knobs_no_pad_kit_affect_entire", K::KIT_AFFECT_ENTIRE, editor().pad(4, 3),
-	     [](LegacyRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldLower, -5)); },
+	     [](RootRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldLower, -5)); },
 	     [](bind::AutomationEdits& edits) { return knob_write(edits, -5); }},
 	    {"write_at_knobs_no_pad_playing",
 	     K::SYNTH,
 	     editor().pad(4, 3),
-	     [](LegacyRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldUpper, 3)); },
+	     [](RootRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldUpper, 3)); },
 	     [](bind::AutomationEdits& edits) { return knob_write(edits, 3); },
 	     {},
 	     true},
 	    {"write_at_knobs_unautomated_lane", K::SYNTH, editor(),
-	     [](LegacyRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldUpper, -4)); },
+	     [](RootRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldUpper, -4)); },
 	     [](bind::AutomationEdits& edits) { return knob_write(edits, -4); }},
 	    {"fill_linear_to_column_at_length", K::SYNTH,
 	     editor().then(Steps{}.hold(ButtonId::XEnc).turn(EncoderRole::Horizontal, -1).release(ButtonId::XEnc)),
-	     [](LegacyRun& run) {
+	     [](RootRun& run) {
 		     run.feed(Steps{}
 		                  .down(kRangeFirstX, kRangeFirstY)
 		                  .down(kEdgeX, kRangeSecondY)
@@ -491,8 +428,8 @@ std::string edited_mark() {
 
 /// @brief What an oracle case keeps: the lanes, the popups the gesture raised, and on a MIDI clip the renamed CC's
 ///        label and whether its instrument is marked edited.
-std::string oracle_text(LegacyRun& run) {
-	std::string out = am::lane_digest(am::legacy_type()) + "\n" + run.popups;
+std::string oracle_text(RootRun& run) {
+	std::string out = am::lane_digest(am::editor_type()) + "\n" + run.popups;
 	if (MIDIInstrument* const midi = current_midi()) {
 		out += std::format("label: {} edited={}\n", midi->getNameFromCC(kRenamedCc), midi->editedByUser ? 1 : 0);
 	}
@@ -542,7 +479,7 @@ std::optional<int32_t> node_value(const std::string& digest, int32_t pos) {
 /// @brief Square 4's window copied from @p setup's lane and pasted one window right: the value the source node holds
 ///        and the value its pasted copy holds.
 std::pair<std::optional<int32_t>, std::optional<int32_t>> copied_and_pasted(K song, const Steps& setup) {
-	LegacyRun run{song};
+	RootRun run{song};
 	run.feed(setup);
 	run.settle();
 	const ClipColumns columns;
@@ -550,7 +487,7 @@ std::pair<std::optional<int32_t>, std::optional<int32_t>> copied_and_pasted(K so
 	const int32_t pasted = columns.pos(static_cast<int32_t>(bind::kLaneColumns) + 4);
 	(void)copy_then_paste_right(deluge::gui::shell_host::automation_edits(), selected_lane());
 	run.settle();
-	const std::string digest = am::lane_digest(am::legacy_type());
+	const std::string digest = am::lane_digest(am::editor_type());
 	return {node_value(digest, source), node_value(digest, pasted)};
 }
 
@@ -570,8 +507,8 @@ void edits_write_cable(const project::ParamAddress& cable) {
 } // namespace
 
 // clang-format off
-describe automation_edits("scenes/automation the lane edits against legacy's gestures", $ {
-	it("records each legacy gesture's lanes with no file yet, when asked to", _ {
+describe automation_edits("scenes/automation the lane edits against the lanes legacy's gestures left", $ {
+	it("records each gesture's lanes with no file yet, through the view, when asked to", _ {
 		const char* const out = std::getenv("AUTOMATION_EDITS_ORACLE_OUT");
 		if (out == nullptr || *out == '\0') {
 			return; // `AUTOMATION_EDITS_ORACLE_OUT=<dir>` writes the files
@@ -581,7 +518,7 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 			if (std::filesystem::exists(path)) {
 				continue;
 			}
-			LegacyRun run{c.song, c.playing};
+			RootRun run{c.song, c.playing};
 			run.feed(c.setup);
 			run.settle();
 			run.forget_popups();
@@ -602,7 +539,7 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 			if (!frozen) {
 				continue;
 			}
-			LegacyRun run{c.song, c.playing};
+			RootRun run{c.song, c.playing};
 			run.feed(c.setup);
 			run.settle();
 			run.forget_popups();
@@ -617,18 +554,18 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 	});
 
 	it("files a single region write as one undo step, the region and its two pinned neighbours its only nodes", _ {
-		LegacyRun run{K::SYNTH};
+		RootRun run{K::SYNTH};
 		run.feed(editor());
 		run.settle();
 		const int32_t before = undo_depth();
 		(void)pad_write(deluge::gui::shell_host::automation_edits(), 3, 5);
 		run.settle();
 		expect(undo_depth()).to_equal(before + 1);
-		expect(am::lane_digest(am::legacy_type())).to_contain(std::string{" n=3: 69/"});
+		expect(am::lane_digest(am::editor_type())).to_contain(std::string{" n=3: 69/"});
 	});
 
 	it("makes a cable its sound does not hold yet with a write to its depth, one undo taking back both", _ {
-		LegacyRun run{K::SYNTH};
+		RootRun run{K::SYNTH};
 		run.feed(editor());
 		run.settle();
 		// The cable's lane by its shortcut, never selected: selecting it in the editor makes the cable.
@@ -693,29 +630,15 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 	   });
 
 	it("makes a CC its MIDI clip does not hold yet through the write_region port, one undo taking back both", _ {
-		LegacyRun run{K::MIDI};
+		RootRun run{K::MIDI};
 		run.settle();
 		const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
-		// Main's overview draws every CC, which makes its lane with no undo step; an empty CC a knob's CC move left
-		// leaves the clip's list, so the write meets a CC the clip does not hold
+		// The view's overview makes no CC's lane: the write meets a CC the clip does not hold
 		const auto cc_at = [&](uint32_t cc) {
 			return project::ParamAddress::of(
 			    owner.owner, {.space = project::ParamSpace::MIDI_CC, .id = deluge::plugin::ParamId{cc}}, owner.clip_id);
 		};
 		const std::optional<project::ParamAddress> missing = cc_at(kRenamedCc);
-		expect(lane_held(*missing)).to_be_true();
-		expect(deluge::edits::midi_ccs::rekey(*currentSong, {.owner = owner.owner, .clip_id = owner.clip_id},
-		                                      static_cast<uint8_t>(kRenamedCc), static_cast<uint8_t>(kRenamedCc + 1)))
-		    .to_equal(Error::NONE);
-		// The collection follows the list now, as an undo has it follow; no frame is drawn before the write
-		const std::optional<deluge::bridge::MidiCcs> ccs =
-		    deluge::bridge::midi_ccs_at(*currentSong, {.owner = owner.owner, .clip_id = owner.clip_id});
-		expect(ccs.has_value()).to_be_true();
-		if (!ccs) {
-			return;
-		}
-		deluge::modulation::followStructureNow(*currentSong, project::OwnerKey::of(ccs->clip),
-		                                       deluge::modulation::StructureKind::Ccs);
 		actionLogger.deleteAllLogs();
 		expect(lane_held(*missing)).to_be_false();
 		if (lane_held(*missing)) {
@@ -758,7 +681,7 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 	});
 
 	it("refuses a copy of an empty lane and then a paste, as main's popups say", _ {
-		LegacyRun run{K::SYNTH};
+		RootRun run{K::SYNTH};
 		run.feed(editor());
 		run.settle();
 		run.forget_popups();
@@ -772,7 +695,7 @@ describe automation_edits("scenes/automation the lane edits against legacy's ges
 	});
 
 	it("refuses a rename that names no MIDI owner or no real CC", _ {
-		LegacyRun run{K::MIDI};
+		RootRun run{K::MIDI};
 		run.feed(Steps{}.pad(kCc74X, kCc74Y));
 		bind::AutomationEdits& edits = deluge::gui::shell_host::automation_edits();
 		const bind::LaneOwner midi = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);

@@ -110,7 +110,7 @@ namespace deluge::ui::scenes::bind::contract {
 [[nodiscard]] inline bool unknown_clip_is_refused(ClipWrites& writes, project::ClipAddress nowhere) {
 	return !writes.recolour_clip(nowhere, 1) && !writes.clear_clip(nowhere, true, true)
 	       && !writes.move_audio_clip_marker(nowhere, "endSamplePos", 1)
-	       && !writes.resize_audio_clip(nowhere, ResizeKind::NO_STRETCH, 96, 192);
+	       && !writes.resize_audio_clip(nowhere, ResizeKind::NO_STRETCH, 96, 192) && !writes.resize_clip(nowhere, 96);
 }
 
 /// @brief Every sound edit on a sound no song holds is refused. A fake that accepts everything is set to refuse first.

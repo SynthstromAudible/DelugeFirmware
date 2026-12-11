@@ -16,6 +16,7 @@
  */
 
 #include "gui/views/instrument_clip_view.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/colour/colour.h"
@@ -29,6 +30,7 @@
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_note_mode.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -2600,7 +2602,7 @@ ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool dragg
 
 	bool isKit = outputType == OutputType::KIT;
 
-	bool inAutomationView = automation_root();
+	bool in_automation_view = automation_root();
 	bool inNoteRowEditor = deluge::gui::ui::noteRowEditorOpen();
 	bool inAutomationNoteEditor = automation_notes_root();
 
@@ -2625,8 +2627,8 @@ ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool dragg
 	// on any auditioned notes - remembering that the one we're shifting (if we are) was left on before
 	const auto scroll = [&] {
 		const std::optional<project::NoteRowAddress> dragged =
-		    draggingNoteRow && !inAutomationView ? deluge::bridge::address_of(*clip, clip->noteRows[noteRowToShiftI])
-		                                         : std::nullopt;
+		    draggingNoteRow && !in_automation_view ? deluge::bridge::address_of(*clip, clip->noteRows[noteRowToShiftI])
+		                                           : std::nullopt;
 		if (!dragged.has_value() || !deluge::gui::shell_host::move_kit_row(*dragged, scrollAmount)) {
 			clip->yScroll += scrollAmount;
 		}
@@ -2641,7 +2643,7 @@ ActionResult InstrumentClipView::scrollVertical(int32_t scrollAmount, bool dragg
 		                                                  currentClipIsActive, renderDisplay, updateDrumSelection);
 	};
 	// Held notes ride the scroll onto the rows then under their pads (note rows aren't moved around in automation view)
-	if (draggingNote && !inAutomationView) {
+	if (draggingNote && !in_automation_view) {
 		deluge::gui::shell_host::ride_held_notes({.clip_id = clip->id()}, scroll);
 	}
 	else {
@@ -4497,6 +4499,12 @@ void InstrumentClipView::commandQuantizeNotes(int8_t offset, NudgeMode nudgeMode
 
 	// root UI in case called from automation note editor
 	uiNeedsRendering(getCurrentUI(), screen_rows_drawing(changed), 0);
+	if (automation_notes_root() && !changed.empty()) {
+		// The automation view's scene draws its pads from the notes, every row of them the held row's: the row mask
+		// above reaches only the views that draw from it.
+		deluge::base::notify::raise(deluge::base::notify::Dirty::NoteRows);
+		deluge::gui::ui::ShellRuntime::armTickSoon();
+	}
 
 	note_edit::mark_row_edited();
 }

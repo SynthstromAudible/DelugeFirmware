@@ -18,12 +18,12 @@
 #pragma once
 
 /// @file
-/// @brief The automation view as `AutomationScene` hosted on the shared shell, and what the code outside the view asks
-///        of it, whichever view hosts it: legacy's `AutomationView`, or the scene's root view once one is set to host
-///        it. Each question is a free function (the root view is a `ShellRootView`, a template that takes no members
-///        of its own); each answers from the hosting view.
+/// @brief The automation view: `AutomationScene` hosted as a root view on the shared shell, and what the code outside
+///        the view asks of it. Each question is a free function (the root view is a `ShellRootView`, a template that
+///        takes no members of its own).
 
 #include "definitions_cxx.hpp"
+#include "gui/colour/rgb.h"
 #include "gui/ui/shell_root_view.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
@@ -47,7 +47,8 @@ struct AutomationRootHooks : deluge::gui::ui::RootHooks {
 	                                  deluge::gui::ui::root_hook::ContextType, deluge::gui::ui::root_hook::Opening,
 	                                  deluge::gui::ui::root_hook::ModEncoderClaimed,
 	                                  deluge::gui::ui::root_hook::ModEncoderPushed,
-	                                  deluge::gui::ui::root_hook::GraphicsRoutine>;
+	                                  deluge::gui::ui::root_hook::GraphicsRoutine,
+	                                  deluge::gui::ui::root_hook::AffectEntire, deluge::gui::ui::root_hook::PadTaken>;
 	/// @brief The song's knobs in the arrangement, the clip's otherwise.
 	static UIModControllableContext knobs_now();
 	/// @brief A clip screen except in the arrangement.
@@ -56,34 +57,43 @@ struct AutomationRootHooks : deluge::gui::ui::RootHooks {
 	static UIType context_type();
 	/// @brief Gold knob @p which's turn by @p offset is the param editor's own, which writes its lane.
 	static bool mod_encoder_claimed(int32_t which, int32_t offset);
-	/// @brief `AutomationView::initializeView`'s model writes: a selection a type change left invalid is cleared, and a
+	/// @brief `main`'s `initializeView` model writes: a selection a type change left invalid is cleared, and a
 	///        kit's affect-entire follows the param selected.
 	static void opening();
 	/// @brief A gold knob's push: the param editor's press is the scene's.
 	static bool mod_encoder_pushed(uint8_t which, bool on);
 	/// @brief The view's own graphics routine outside the scene.
 	static void graphics_routine();
+	/// @brief The arrangement affects its entire song; in a kit's sound menu, the kit's effects menu reads as
+	///        affect-entire and a row's as not; otherwise the clip's own, an audio clip's always.
+	static bool affect_entire();
+	/// @brief The arrangement overview's audition pad on a row with no track is the arranger's, as `main`'s view hands
+	///        it on: a track is made there and held while the pad is down. Its release follows it.
+	static bool pad_taken(int32_t x, int32_t y, int32_t velocity);
 };
 
 /// @brief The automation scene as a legacy root view.
 using AutomationRootView = deluge::gui::ui::ShellRootView<deluge::ui::scenes::automation::AutomationScene,
                                                           deluge::gui::ui::NoLegacyMembers, AutomationRootHooks>;
 
-/// @name Which view hosts the automation view
+/// @brief The automation view, which legacy code roots (`changeRootUI(&automationView)`) and compares against.
+extern AutomationRootView automationView;
+
+/// @name The view itself
 /// @{
-/// @brief The automation scene as a legacy root view, with the automation view's traits. Until it replaces legacy's
-///        `AutomationView`, only the specs host the view on it (`automation_host_on`).
+/// @brief The automation view (`automationView`) as its scene's root view.
 [[nodiscard]] AutomationRootView& automation_scene_root();
-/// @brief The root view the automation view opens as: legacy's `AutomationView`, or the scene's root view once one
-///        is set to host it.
+/// @brief The automation view as the root UI it opens as.
 [[nodiscard]] RootUI& automation_root_view();
-/// @brief The automation view hosted on @p view, the scene's root view (null: legacy's `AutomationView` again).
-void automation_host_on(RootUI* view);
-/// @brief Whether @p ui is the automation view, whichever view hosts it.
+/// @brief Whether @p ui is the automation view.
 [[nodiscard]] bool automation_is(const UI* ui);
+/// @brief The scene's main pads as it draws them now, written into a transition's store rows @p image (with their
+///        occupancy @p occupancy): the scene opened first on the current clip when the view is not the root yet.
+void automation_transition_pads(RGB (*image)[kDisplayWidth + kSideBarWidth],
+                                uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]);
 /// @}
 
-/// @name What the code outside the view asks of it (legacy's `AutomationView` members of the same names)
+/// @name What the code outside the view asks of it (`main`'s view members of the same names)
 /// @{
 /// @brief Whether the view shows the note editor (`inNoteEditor`).
 [[nodiscard]] bool automation_in_note_editor();
@@ -109,6 +119,11 @@ void automation_reset_shortcut_blinking();
 /// @brief Select @p param as a menu on it does (`selectParam`): on the current clip with @p clip_minder, else on the
 ///        song. The view's editor shows the selection the model holds.
 void automation_select_param(const deluge::project::PluginParam& param, bool clip_minder);
+/// @brief The view's editor brought to the selection the model holds now, before its next frame: a selection the host
+///        wrote, which what reads the editor's mode next (the mod LEDs) sees.
+void automation_follow_selection();
+/// @brief The song's clip scroll or zoom changed under the view (an undo): the scene reads its lanes over them.
+void automation_navigation_restored();
 /// @brief Back to the overview, the selection cleared (`initParameterSelection`): the menu leaving its param.
 void automation_show_overview();
 /// @brief Whether the param editor holds a range of two columns (`multiPadPressSelected`).
@@ -126,9 +141,6 @@ void automation_redraw_screen(bool pad_selected = false);
 /// @brief The audio clip @p clip made exactly as long as its sample, as the menu's action over the view asks
 ///        (`setAudioClipLengthToSampleLength`).
 void automation_audio_clip_length_to_sample(AudioClip& clip);
-/// @brief Row @p y's held audition let go through the view that took the press.
-/// @return The view's answer.
-ActionResult automation_audition_released(uint8_t y);
 /// @}
 
 /// @name The menu view: the view's editor seated under the menu on the menu's param (legacy's `onMenuView`)

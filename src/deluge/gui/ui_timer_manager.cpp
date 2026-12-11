@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/pad_shortcut_blink.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
@@ -121,14 +120,6 @@ void UITimerManager::routine() {
 
 				case TimerName::SHORTCUT_BLINK:
 					padShortcutBlink.blink();
-					break;
-
-				case TimerName::INTERPOLATION_SHORTCUT_BLINK:
-					automationView.blinkInterpolationShortcut();
-					break;
-
-				case TimerName::PAD_SELECTION_SHORTCUT_BLINK:
-					automationView.blinkPadSelectionShortcut();
 					break;
 
 				case TimerName::SELECTED_CLIP_PULSE:

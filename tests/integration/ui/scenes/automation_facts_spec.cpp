@@ -1,10 +1,10 @@
 /// @file
-/// @brief The host's `bind::AutomationFacts` and `bind::AutomationSelection` against what the legacy automation view
-///        reads and draws, on the automation rig's song in each context.
+/// @brief The host's `bind::AutomationFacts` and `bind::AutomationSelection` against what the automation view reads,
+///        selects and draws, on the automation rig's song in each context.
 ///
-/// Every expectation comes from legacy (the editor's knob position at each column's middle, the overview's pads as it
-/// renders them, the params its select encoder visits, the name and value its screen shows) or, where `main` differs
-/// from legacy, is `main`'s, stated literally with the function of `main`'s it comes from.
+/// The view's own presses, turns and pads are the reference (the overview's pads as it draws them, the params its pads
+/// and select encoder select), or, where a fact is `main`'s, it is stated literally with the function of `main`'s it
+/// comes from.
 
 #include "gui/views/automation_root.h"
 #include "support/automation_fakes.h"
@@ -13,7 +13,6 @@
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/views/automation/editor_layout/mod_controllable.h"
 #include "gui/views/view.h"
 #include "model/clip/clip.h"
 #include "model/edits/edit.h"
@@ -69,17 +68,17 @@ constexpr uint8_t kPanY = 3;
 constexpr uint8_t kCableX = 6;
 constexpr uint8_t kCableY = 2;
 
-/// @brief The colour legacy's overview lights an automated param's pad.
+/// @brief The colour the overview lights an automated param's pad.
 constexpr diff::Frame::Rgb kAutomatedPad{.r = 130, .g = 120, .b = 130};
 
-/// @brief A live run into the legacy view, opened on the overview in its context.
-struct LegacyRun {
+/// @brief A live run into the automation view, opened on the overview in its context.
+struct ViewRun {
 	am::Rig rig;
-	am::LegacySide side{rig};
+	am::ShimSide side{rig};
 	uint32_t at_ms = diff::kFirstFrameMs;
 	diff::Frame last;
 
-	explicit LegacyRun(K kind) : rig(kind) {
+	explicit ViewRun(K kind) : rig(kind) {
 		side.enter();
 		last = side.frame(at_ms);
 	}
@@ -94,6 +93,8 @@ struct LegacyRun {
 		step(diff::Step::pad(x, y, false));
 	}
 	void select(int8_t detents) { step(diff::Step::turn(EncoderRole::Select, detents)); }
+	/// @brief The frame again, after a change made outside a gesture.
+	void refresh() { last = side.frame(at_ms); }
 	/// @brief SHIFT + CLIP: back to the overview.
 	void to_overview() {
 		step(diff::Step::press(ButtonId::Shift, true));
@@ -125,34 +126,13 @@ bind::LaneOwner owner_in(K kind) {
 }
 
 /// @brief The view's selected param on the context's clip, or the song's in the arrangement.
-std::optional<project::PluginParam> legacy_selected() {
-	return automationView.onArrangerView ? currentSong->selectedParam : getCurrentClip()->selectedParam;
-}
-
-/// @brief The lane the view reads for @p param in its context, in @p memory.
-ModelStackWithAutoParam* legacy_lane(char* memory, const project::PluginParam& param) {
-	if (automationView.onArrangerView) {
-		return currentSong->getModelStackWithParam(currentSong->setupModelStackWithSongAsTimelineCounter(memory),
-		                                           param.target);
-	}
-	return automationView.getModelStackWithParamForClip(currentSong->setupModelStackWithCurrentClip(memory),
-	                                                    getCurrentClip(), false, param);
-}
-
-/// @brief The address of @p param on the lane's owner, as the view's stack names it.
-std::optional<project::ParamAddress> legacy_address(const project::PluginParam& param) {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* const stack = legacy_lane(memory, param);
-	if (stack == nullptr) {
-		return std::nullopt;
-	}
-	const std::optional<project::ParamAddress> owner = deluge::edits::ownerAddressFor(*stack);
-	return owner ? std::optional{project::ParamAddress::of(owner->owner, param.target, owner->clip_id)} : std::nullopt;
+std::optional<project::PluginParam> view_selected() {
+	return automation_on_arranger_view() ? currentSong->selectedParam : getCurrentClip()->selectedParam;
 }
 
 /// @brief The view's navigation window, in the song's triplets view.
 bind::LaneWindow view_window() {
-	const int32_t nav = automationView.onArrangerView ? NAVIGATION_ARRANGEMENT : NAVIGATION_CLIP;
+	const int32_t nav = automation_on_arranger_view() ? NAVIGATION_ARRANGEMENT : NAVIGATION_CLIP;
 	return {.x_scroll = currentSong->persistentView.xScroll[nav],
 	        .x_zoom = static_cast<uint32_t>(currentSong->persistentView.xZoom[nav]),
 	        .triplets_on = currentSong->persistentView.tripletsOn,
@@ -172,45 +152,9 @@ std::string text(const std::optional<bind::LaneFacts>& lane) {
 	return out;
 }
 
-/// @brief The lane as legacy's editor reads it over @p window: each column's knob position at its middle plus 64
-///        (`renderAutomationColumn`), none from the column its undefined area starts at
-///        (`renderUndefinedArea`), the shape the render's `isBipolar` and the lane's collection give it.
-std::string legacy_lane_text(const project::PluginParam& param, bind::LaneWindow window, bool midi) {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithAutoParam* const stack = legacy_lane(memory, param);
-	if (stack == nullptr || (stack->autoParam == nullptr && !AutomationView::laneAwaitsCable(stack))) {
-		return "none";
-	}
-	const params::Kind kind = stack->paramCollection->getParamKind();
-	const bind::LaneShape shape = kind == params::Kind::PatchCable               ? bind::LaneShape::CableDepth
-	                              : params::isParamBipolar(kind, stack->paramId) ? bind::LaneShape::Bipolar
-	                                                                             : bind::LaneShape::Unipolar;
-	alignas(ModelStackWithAutoParam) char clip_memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* const clip_stack =
-	    automationView.onArrangerView ? nullptr : currentSong->setupModelStackWithCurrentClip(clip_memory);
-	const int32_t length = automationView.getEffectiveLength(clip_stack);
-	const bool automated =
-	    stack != nullptr && stack->autoParam != nullptr && stack->autoParam->isAutomated(*stack->doc());
-	std::string out = std::format("shape={} automated={} midi={} length={} |", std::to_underlying(shape),
-	                              automated ? 1 : 0, midi ? 1 : 0, length);
-	const int32_t grey_start =
-	    std::max(0, automationView.getSquareFromPos(length - 1, nullptr, window.x_scroll, window.x_zoom) + 1);
-	for (int32_t x = 0; x < kDisplayWidth; ++x) {
-		if (x >= grey_start || !automationView.isSquareDefined(x, window.x_scroll, window.x_zoom)) {
-			out += " -";
-			continue;
-		}
-		const uint32_t middle = automationEditorLayoutModControllable.getMiddlePosFromSquare(
-		    x, length, window.x_scroll, static_cast<int32_t>(window.x_zoom));
-		out += std::format(" {}", automationEditorLayoutModControllable.getAutomationParameterKnobPos(stack, middle)
-		                              + kKnobPosOffset);
-	}
-	return out;
-}
-
-/// @brief The mark legacy's overview render gives pad (@p x, @p y): white for an automated param, black for none,
+/// @brief The mark the overview's drawing gives pad (@p x, @p y): white for an automated param, black for none,
 ///        grey (or a MIDI CC's gradient) for an unautomated one.
-bind::ShortcutMark legacy_mark(const diff::Frame& frame, uint8_t x, uint8_t y) {
+bind::ShortcutMark drawn_mark(const diff::Frame& frame, uint8_t x, uint8_t y) {
 	const diff::Frame::Rgb pixel = frame.pads[y][x];
 	if (pixel == kAutomatedPad) {
 		return bind::ShortcutMark::Automated;
@@ -245,10 +189,10 @@ std::string text(const std::optional<bind::ShortcutPad>& pad) {
 }
 
 /// @brief The view's remembered shortcut of its selection, as `getLastSelectedParamShortcut` leaves it.
-std::optional<bind::ShortcutPad> legacy_shortcut() {
-	const int32_t x = automationView.onArrangerView ? currentSong->lastSelectedParamShortcutX
+std::optional<bind::ShortcutPad> view_shortcut() {
+	const int32_t x = automation_on_arranger_view() ? currentSong->lastSelectedParamShortcutX
 	                                                : getCurrentClip()->lastSelectedParamShortcutX;
-	const int32_t y = automationView.onArrangerView ? currentSong->lastSelectedParamShortcutY
+	const int32_t y = automation_on_arranger_view() ? currentSong->lastSelectedParamShortcutY
 	                                                : getCurrentClip()->lastSelectedParamShortcutY;
 	if (x == kNoSelection || y == kNoSelection) {
 		return std::nullopt;
@@ -284,24 +228,23 @@ std::string_view name_of(K kind) {
 } // namespace
 
 // clang-format off
-describe automation_facts("scenes/automation the host's AutomationFacts against what the legacy view reads", ${
-	it("names each context's owner as the view's lane stack names it", _ {
+describe automation_facts("scenes/automation the host's AutomationFacts against what the automation view reads", ${
+	it("names each context's owner, whose lane holds the first param's writes", _ {
 		for (const K kind : kContexts) {
-			LegacyRun run{kind};
+			ViewRun run{kind};
 			run.automate_first_param();
-			const std::optional<project::PluginParam> selected = legacy_selected();
+			const std::optional<project::PluginParam> selected = view_selected();
 			expect(selected.has_value()).to_be_true(std::string{name_of(kind)});
 			if (!selected) {
 				continue;
 			}
-			const std::optional<project::ParamAddress> legacy = legacy_address(*selected);
-			expect(legacy.has_value()).to_be_true(std::string{name_of(kind)});
-			if (!legacy) {
-				continue;
-			}
 			const bind::LaneOwner owner = owner_in(kind);
 			const project::ParamAddress ours = project::ParamAddress::of(owner.owner, selected->target, owner.clip_id);
-			expect(text(ours)).to_equal(text(*legacy), std::string{name_of(kind)});
+			const std::optional<bind::LaneFacts> lane = facts().lane(ours, view_window());
+			expect(lane.has_value()).to_be_true(std::string{name_of(kind)});
+			if (lane.has_value()) {
+				expect(lane->automated).to_be_true(std::string{name_of(kind)});
+			}
 			if (kind != K::MIDI && kind != K::CV) { // a MIDI or CV clip's params are in no plugin's table
 				expect(std::to_underlying(owner.plugin))
 				    .to_equal(std::to_underlying(selected->plugin),
@@ -310,62 +253,11 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		}
 	});
 
-	it("reads an automated lane's columns as the editor's render reads them, over any window", _ {
-		for (const K kind : kContexts) {
-			LegacyRun run{kind};
-			run.automate_first_param();
-			const std::optional<project::PluginParam> selected = legacy_selected();
-			const std::optional<project::ParamAddress> address =
-			    selected ? legacy_address(*selected) : std::nullopt;
-			expect(address.has_value()).to_be_true(std::string{name_of(kind)});
-			if (!address) {
-				continue;
-			}
-			const bind::LaneWindow window = view_window();
-			const std::optional<bind::LaneFacts> lane = facts().lane(*address, window);
-			expect(lane.has_value()).to_be_true(std::string{name_of(kind)});
-			if (!lane) {
-				continue;
-			}
-			expect(lane->automated).to_be_true(std::string{name_of(kind)});
-			const bool midi = kind == K::MIDI;
-			const std::array windows{
-			    window,
-			    bind::LaneWindow{.x_scroll = window.x_scroll + static_cast<int32_t>(window.x_zoom) * 3,
-			                     .x_zoom = window.x_zoom},
-			    bind::LaneWindow{.x_scroll = window.x_scroll, .x_zoom = window.x_zoom * 2},
-			    bind::LaneWindow{.x_scroll = window.x_scroll, .x_zoom = window.x_zoom >> 1},
-			};
-			for (const bind::LaneWindow& w : windows) {
-				expect(text(facts().lane(*address, w)))
-				    .to_equal(legacy_lane_text(*selected, w, midi),
-				              std::format("{} at scroll {} zoom {}", name_of(kind), w.x_scroll, w.x_zoom));
-			}
-			// The same in a triplets view, whose undefined columns read none.
-			currentSong->persistentView.tripletsOn = true;
-			currentSong->persistentView.tripletsLevel = window.x_zoom * 4 / 3;
-			for (bind::LaneWindow w : windows) {
-				w.triplets_on = true;
-				w.triplets_level = currentSong->persistentView.tripletsLevel;
-				expect(text(facts().lane(*address, w)))
-				    .to_equal(legacy_lane_text(*selected, w, midi),
-				              std::format("{} in triplets at scroll {} zoom {}", name_of(kind), w.x_scroll, w.x_zoom));
-			}
-			currentSong->persistentView.tripletsOn = false;
-			// The knob position at a tick, as the knobs and the screen read it.
-			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithAutoParam* const stack = legacy_lane(memory, *selected);
-			const int32_t pos = window.x_scroll + static_cast<int32_t>(window.x_zoom) * 9 + 1;
-			expect(facts().knob_at(*address, pos))
-			    .to_equal(std::optional{automationEditorLayoutModControllable.getAutomationParameterKnobPos(stack, pos)});
-		}
-	});
-
 	it("reads a MIDI clip's pitch bend, a CC past the real ones, as its expression lane, bipolar", _ {
-		LegacyRun run{K::MIDI};
+		ViewRun run{K::MIDI};
 		run.pad(14, 7);
 		run.pad(4, 3);
-		const std::optional<project::PluginParam> selected = legacy_selected();
+		const std::optional<project::PluginParam> selected = view_selected();
 		expect(text(selected ? std::optional{selected->target} : std::nullopt))
 		    .to_equal(text(std::optional{project::midi_cc_param(CC_NUMBER_PITCH_BEND).target}));
 		if (!selected) {
@@ -374,7 +266,6 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		const bind::LaneOwner owner = owner_in(K::MIDI);
 		const project::ParamAddress address = project::ParamAddress::of(owner.owner, selected->target);
 		const std::optional<bind::LaneFacts> lane = facts().lane(address, view_window());
-		expect(text(lane)).to_equal(legacy_lane_text(*selected, view_window(), true));
 		if (lane) {
 			expect(std::to_underlying(lane->shape))
 			    .to_equal(std::to_underlying(bind::LaneShape::Bipolar), "pitch bend swings both ways");
@@ -385,34 +276,35 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 	});
 
 	it("answers pan bipolar and a cable not yet held as an unautomated depth of zero", _ {
-		LegacyRun run{K::SYNTH};
+		ViewRun run{K::SYNTH};
 		const bind::LaneOwner owner = owner_in(K::SYNTH);
 		for (const auto& [x, y, shape] : {std::tuple{kPanX, kPanY, bind::LaneShape::Bipolar},
 		                                  std::tuple{kCableX, kCableY, bind::LaneShape::CableDepth},
 		                                  std::tuple{kLpfX, kLpfY, bind::LaneShape::Unipolar}}) {
 			const project::PluginParam param{.plugin = project::OwnerPlugin::INSTRUMENT,
 			                                 .target = *params::kSoundParamShortcuts[x][y]};
-			const std::optional<project::ParamAddress> address = legacy_address(param);
-			expect(address.has_value()).to_be_true(std::format("({},{})", x, y));
-			if (!address) {
-				continue;
-			}
-			const std::optional<bind::LaneFacts> lane = facts().lane(*address, view_window());
+			const project::ParamAddress address = project::ParamAddress::of(owner.owner, param.target, owner.clip_id);
+			const std::optional<bind::LaneFacts> lane = facts().lane(address, view_window());
 			expect(lane.has_value()).to_be_true(std::format("({},{})", x, y));
 			if (!lane) {
 				continue;
 			}
 			expect(std::to_underlying(lane->shape)).to_equal(std::to_underlying(shape), std::format("({},{})", x, y));
-			// Legacy's render reads a cable it does not hold yet as a lane at zero.
-			expect(text(lane)).to_equal(legacy_lane_text(param, view_window(), false),
-			                            std::format("({},{})", x, y));
+			expect(lane->automated).to_be_false(std::format("({},{})", x, y));
+			if (shape == bind::LaneShape::CableDepth) {
+				// A cable the sound does not hold yet reads as a lane at zero depth: the foot of the depth's display.
+				for (size_t column = 0; column < lane->columns.size(); ++column) {
+					if (lane->columns[column]) {
+						expect(lane->columns[column]->display).to_equal(0, std::format("the cable's column {}", column));
+					}
+				}
+			}
 		}
-		(void)owner;
 	});
 
-	it("marks the overview's pads as legacy's render lights them, in every context", _ {
+	it("marks the overview's pads as the view draws them, in every context", _ {
 		for (const K kind : kContexts) {
-			LegacyRun run{kind};
+			ViewRun run{kind};
 			run.automate_first_param();
 			run.to_overview();
 			expect(run.last.model).to_contain(std::string{" mode=o "}, std::string{name_of(kind)});
@@ -423,7 +315,7 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			for (uint8_t x = 0; x < kDisplayWidth; ++x) {
 				for (uint8_t y = 0; y < kDisplayHeight; ++y) {
 					expect(std::to_underlying(marks[x][y]))
-					    .to_equal(std::to_underlying(legacy_mark(run.last, x, y)),
+					    .to_equal(std::to_underlying(drawn_mark(run.last, x, y)),
 					              std::format("{} pad ({},{})", name_of(kind), x, y));
 					automated += marks[x][y] == bind::ShortcutMark::Automated ? 1 : 0;
 					present += marks[x][y] == bind::ShortcutMark::Present ? 1 : 0;
@@ -436,11 +328,11 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		}
 	});
 
-	it("selects on each pad the param legacy's press selects", _ {
-		// A CV clip's expression pads are main's (`AutomationView::handleParameterSelection`'s expression arm), which
-		// legacy's first press there does not select: checked literally below.
+	it("selects on each pad the param the view's press selects", _ {
+		// A CV clip's expression pads are main's (`AutomationView::handleParameterSelection`'s expression arm): checked
+		// literally below.
 		for (const K kind : {K::SYNTH, K::KIT, K::KIT_AFFECT_ENTIRE, K::MIDI, K::AUDIO, K::ARRANGEMENT}) {
-			LegacyRun run{kind};
+			ViewRun run{kind};
 			const bind::LaneOwner owner = owner_in(kind);
 			for (uint8_t x = 0; x < kDisplayWidth; ++x) {
 				for (uint8_t y = 0; y < kDisplayHeight; ++y) {
@@ -449,16 +341,18 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 						continue; // the note editor's entry, not a param
 					}
 					run.pad(x, y);
-					const std::optional<project::PluginParam> selected = legacy_selected();
-					const std::optional<project::ParamTarget> legacy =
+					const std::optional<project::PluginParam> selected = view_selected();
+					const std::optional<project::ParamTarget> pressed =
 					    selected ? std::optional{selected->target} : std::nullopt;
 					expect(text(facts().param_at(owner, x, y)))
-					    .to_equal(text(legacy), std::format("{} pad ({},{})", name_of(kind), x, y));
-					automationView.initParameterSelection(false);
+					    .to_equal(text(pressed), std::format("{} pad ({},{})", name_of(kind), x, y));
+					// Back to the overview with nothing selected, as the view's own way back leaves it.
+					deluge::gui::shell_host::automation_selection().clear_param(owner);
+					run.refresh();
 				}
 			}
 		}
-		LegacyRun cv{K::CV};
+		ViewRun cv{K::CV};
 		const bind::LaneOwner owner = owner_in(K::CV);
 		for (uint8_t x = 0; x < kDisplayWidth; ++x) {
 			for (uint8_t y = 0; y < kDisplayHeight; ++y) {
@@ -468,9 +362,9 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		}
 	});
 
-	it("walks each context's params in the order legacy's select encoder visits them", _ {
+	it("walks each context's params in the order the view's select encoder visits them", _ {
 		for (const K kind : kContexts) {
-			LegacyRun run{kind};
+			ViewRun run{kind};
 			const bind::LaneOwner owner = owner_in(kind);
 			const std::vector<project::ParamTarget> walk = facts().walk(owner);
 			expect(walk.empty()).to_be_false(std::string{name_of(kind)});
@@ -480,27 +374,27 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			// Once round and one step past the start.
 			for (size_t i = 0; i <= walk.size(); ++i) {
 				run.select(1);
-				const std::optional<project::PluginParam> selected = legacy_selected();
+				const std::optional<project::PluginParam> selected = view_selected();
 				const std::optional<project::ParamTarget> visited =
 				    selected ? std::optional{selected->target} : std::nullopt;
 				expect(text(std::optional{walk[i % walk.size()]}))
 				    .to_equal(text(visited), std::format("{} step {}", name_of(kind), i));
 				if (visited) {
 					expect(text(facts().shortcut_of(owner, *visited)))
-					    .to_equal(text(legacy_shortcut()), std::format("{} step {} shortcut", name_of(kind), i));
+					    .to_equal(text(view_shortcut()), std::format("{} step {} shortcut", name_of(kind), i));
 				}
 			}
 			// From the overview a left turn enters at the walk's end.
 			run.to_overview();
 			run.select(-1);
-			const std::optional<project::PluginParam> last = legacy_selected();
+			const std::optional<project::PluginParam> last = view_selected();
 			expect(text(std::optional{walk.back()}))
 			    .to_equal(text(last ? std::optional{last->target} : std::nullopt), std::string{name_of(kind)} + " left");
 		}
 	});
 
-	it("walks a synth's cables after its params, each named by its path as the editor's screen names it", _ {
-		LegacyRun run{K::SYNTH};
+	it("walks a synth's cables after its params, each named by its path", _ {
+		ViewRun run{K::SYNTH};
 		const bind::LaneOwner owner = owner_in(K::SYNTH);
 		const std::vector<project::ParamTarget> walk = facts().walk(owner);
 		size_t cables = 0;
@@ -509,57 +403,31 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		}
 		expect(cables).to_be_greater_than(0U, "the synth's preset holds cables");
 		run.select(-1); // the last cable
-		const std::optional<project::PluginParam> cable = legacy_selected();
+		const std::optional<project::PluginParam> cable = view_selected();
 		expect(cable.has_value()).to_be_true();
 		if (!cable) {
 			return;
 		}
-		etl::string<30> legacy_name;
-		automationEditorLayoutModControllable.getAutomationParameterName(getCurrentClip(), OutputType::SYNTH,
-		                                                                 legacy_name);
-		const std::optional<project::ParamAddress> address = legacy_address(*cable);
-		expect(address.has_value()).to_be_true();
-		if (!address) {
-			return;
-		}
-		expect(facts().label(*address).name).to_equal(std::string{legacy_name.c_str()});
-		expect(std::string{legacy_name.c_str()}).to_contain(std::string{" -> "});
-		// A param's own name.
-		run.to_overview();
-		run.pad(kLpfX, kLpfY);
-		etl::string<30> lpf_name;
-		automationEditorLayoutModControllable.getAutomationParameterName(getCurrentClip(), OutputType::SYNTH, lpf_name);
-		const std::optional<project::ParamAddress> lpf = legacy_address(*legacy_selected());
-		expect(lpf.has_value()).to_be_true();
-		if (lpf) {
-			expect(facts().label(*lpf).name).to_equal(std::string{lpf_name.c_str()});
-		}
+		const project::ParamAddress address = project::ParamAddress::of(owner.owner, cable->target, owner.clip_id);
+		expect(facts().label(address).name).to_contain(std::string{" -> "});
 	});
 
 	it("names a MIDI clip's CCs and shows its values as their display positions", _ {
-		LegacyRun run{K::MIDI};
+		ViewRun run{K::MIDI};
 		const bind::LaneOwner owner = owner_in(K::MIDI);
 		auto* const midi = static_cast<MIDIInstrument*>(getCurrentClip()->output);
 		midi->setNameForCC(7, "Cutoff");
 		for (const uint8_t cc : {uint8_t{7}, uint8_t{20}, uint8_t{CC_NUMBER_PITCH_BEND}, uint8_t{CC_NUMBER_AFTERTOUCH},
 		                         uint8_t{CC_NUMBER_Y_AXIS}}) {
-			etl::string<30> legacy;
-			(void)midi->appendCCName(legacy, cc);
-			expect(facts().cc_name(owner, cc)).to_equal(std::string{legacy.c_str()}, std::format("CC {}", cc));
+			etl::string<30> name;
+			(void)midi->appendCCName(name, cc);
+			expect(facts().cc_name(owner, cc)).to_equal(std::string{name.c_str()}, std::format("CC {}", cc));
 			// The label alone, as `RenameMidiCCUI::getCurrentName` reads it: empty where the CC has none.
 			expect(facts().cc_label(owner, cc)).to_equal(std::string{cc == 7 ? "Cutoff" : ""}, std::format("CC {} own", cc));
 			const project::ParamAddress address = project::ParamAddress::of(owner.owner, project::midi_cc_param(cc).target);
-			expect(facts().label(address).name).to_equal(std::string{legacy.c_str()}, std::format("CC {} label", cc));
+			expect(facts().label(address).name).to_equal(std::string{name.c_str()}, std::format("CC {} label", cc));
 		}
 		// The MIDI overview's map is `main`'s CC order (`AutomationView::getMIDICCForAutomation`).
-		for (uint8_t x = 0; x < kDisplayWidth; ++x) {
-			for (uint8_t y = 0; y < kDisplayHeight; ++y) {
-				const uint32_t legacy = automationView.getMIDICCForAutomation(x, y);
-				const std::optional<uint8_t> ours = facts().midi_cc_at(x, y);
-				expect(ours ? static_cast<uint32_t>(*ours) : uint32_t{params::kNoParamID})
-				    .to_equal(legacy, std::format("pad ({},{})", x, y));
-			}
-		}
 		expect(facts().midi_cc_at(14, 7)).to_equal(std::optional<uint8_t>{CC_NUMBER_PITCH_BEND});
 		expect(facts().midi_cc_at(15, 0)).to_equal(std::optional<uint8_t>{CC_NUMBER_AFTERTOUCH});
 		expect(facts().midi_cc_at(15, 7)).to_equal(std::optional<uint8_t>{CC_NUMBER_Y_AXIS});
@@ -573,15 +441,13 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 	});
 
 	it("shows a value and a range through the param's mapping, as the editor's screen does", _ {
-		LegacyRun run{K::SYNTH};
+		ViewRun run{K::SYNTH};
+		const bind::LaneOwner owner = owner_in(K::SYNTH);
 		for (const auto& [x, y] : {std::pair{kPanX, kPanY}, std::pair{kLpfX, kLpfY}}) {
 			const project::PluginParam param{.plugin = project::OwnerPlugin::INSTRUMENT,
 			                                 .target = *params::kSoundParamShortcuts[x][y]};
-			const std::optional<project::ParamAddress> address = legacy_address(param);
-			expect(address.has_value()).to_be_true();
-			if (!address) {
-				continue;
-			}
+			const std::optional<project::ParamAddress> address =
+			    project::ParamAddress::of(owner.owner, param.target, owner.clip_id);
 			const deluge::bridge::RuntimeParam runtime = *deluge::bridge::runtimeParamOf(param.plugin, param.target);
 			const auto shown = [&](int32_t knob) {
 				return view.calculateKnobPosForDisplay(runtime.kind, runtime.index, knob + kKnobPosOffset);
@@ -596,11 +462,12 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		}
 		const project::PluginParam pan{.plugin = project::OwnerPlugin::INSTRUMENT,
 		                               .target = *params::kSoundParamShortcuts[kPanX][kPanY]};
-		expect(text(facts().value_text(*legacy_address(pan), -64, 64))).to_equal(std::string{"L: -25 | R: 25"});
+		expect(text(facts().value_text(project::ParamAddress::of(owner.owner, pan.target, owner.clip_id), -64, 64)))
+		    .to_equal(std::string{"L: -25 | R: 25"});
 	});
 
 	it("answers a kit with no row selected as the kit's own params only under affect-entire", _ {
-		LegacyRun run{K::KIT};
+		ViewRun run{K::KIT};
 		auto* const kit = static_cast<Kit*>(getCurrentClip()->output);
 		auto* const clip = static_cast<InstrumentClip*>(getCurrentClip());
 		const bind::LaneOwner row = owner_in(K::KIT);
@@ -630,7 +497,7 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 	// (`AutomationEditorLayoutModControllable::renderAutomationEditor` on the kit's own lane): every column holds the
 	// lane's value.
 	it("answers an unautomated lane of a kit's own params at its current value in every column, as main draws it", _ {
-		LegacyRun run{K::KIT_AFFECT_ENTIRE};
+		ViewRun run{K::KIT_AFFECT_ENTIRE};
 		const bind::LaneOwner owner = owner_in(K::KIT_AFFECT_ENTIRE);
 		const project::ParamTarget lpf = *params::kGlobalParamShortcuts[kLpfX][kLpfY];
 		const project::ParamAddress address = project::ParamAddress::of(owner.owner, lpf, owner.clip_id);
@@ -640,20 +507,13 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			return;
 		}
 		expect(lane->automated).to_be_false();
-		// The lane's value, as legacy reads the kit's own lane for its knob.
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithAutoParam* const stack =
-		    legacy_lane(memory, {.plugin = project::OwnerPlugin::GLOBAL_EFFECTABLE, .target = lpf});
-		expect(stack).not_().to_be_null();
-		if (stack == nullptr) {
+		// The lane's value: the knob the facts show for it, the same at every position.
+		const std::optional<int32_t> knob = facts().knob_at(address, 0);
+		expect(knob.has_value()).to_be_true("the kit's own lane is held");
+		if (!knob) {
 			return;
 		}
-		expect(stack->autoParam).not_().to_be_null("legacy reads the kit's own lane");
-		if (stack->autoParam == nullptr) {
-			return;
-		}
-		const int32_t display =
-		    automationEditorLayoutModControllable.getAutomationParameterKnobPos(stack, 0) + kKnobPosOffset;
+		const int32_t display = *knob + kKnobPosOffset;
 		for (size_t x = 0; x < lane->columns.size(); ++x) {
 			expect(lane->columns[x].has_value()).to_be_true(std::format("column {}", x));
 			if (lane->columns[x]) {
@@ -664,30 +524,30 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 
 	it("selects through the selection port as a menu selects in the view, and reads the selection back", _ {
 		for (const K kind : {K::SYNTH, K::ARRANGEMENT}) {
-			LegacyRun run{kind};
+			ViewRun run{kind};
 			const bind::LaneOwner owner = owner_in(kind);
 			const project::ParamTarget pan = kind == K::SYNTH ? *params::kSoundParamShortcuts[kPanX][kPanY]
 			                                                  : *params::kGlobalParamShortcuts[kPanX][kPanY];
 			deluge::gui::shell_host::automation_selection().select_param(owner, pan, std::nullopt);
-			const std::optional<project::PluginParam> selected = legacy_selected();
+			const std::optional<project::PluginParam> selected = view_selected();
 			expect(text(selected ? std::optional{selected->target} : std::nullopt)).to_equal(text(std::optional{pan}));
 			expect(text(facts().selected(owner))).to_equal(text(std::optional{pan}), std::string{name_of(kind)});
-			expect(text(facts().shortcut_of(owner, pan))).to_equal(text(legacy_shortcut()), std::string{name_of(kind)});
+			expect(text(facts().shortcut_of(owner, pan))).to_equal(text(view_shortcut()), std::string{name_of(kind)});
 		}
 	});
 
 	it("clears the selection through the selection port as the view's way back to its overview clears it", _ {
 		for (const K kind : {K::SYNTH, K::ARRANGEMENT}) {
-			LegacyRun run{kind};
+			ViewRun run{kind};
 			const bind::LaneOwner owner = owner_in(kind);
 			const project::ParamTarget pan = kind == K::SYNTH ? *params::kSoundParamShortcuts[kPanX][kPanY]
 			                                                  : *params::kGlobalParamShortcuts[kPanX][kPanY];
 			deluge::gui::shell_host::automation_selection().select_param(owner, pan, std::nullopt);
 			expect(facts().selected(owner).has_value()).to_be_true(std::string{name_of(kind)});
 			deluge::gui::shell_host::automation_selection().clear_param(owner);
-			expect(legacy_selected().has_value()).to_be_false(std::string{name_of(kind)});
+			expect(view_selected().has_value()).to_be_false(std::string{name_of(kind)});
 			expect(facts().selected(owner).has_value()).to_be_false(std::string{name_of(kind)});
-			expect(text(legacy_shortcut())).to_equal(text(std::optional<bind::ShortcutPad>{}), std::string{name_of(kind)});
+			expect(text(view_shortcut())).to_equal(text(std::optional<bind::ShortcutPad>{}), std::string{name_of(kind)});
 		}
 	});
 
@@ -700,28 +560,26 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		};
 		for (const Cc c : {Cc{CC_NUMBER_PITCH_BEND, {.x = 14, .y = 7}}, Cc{CC_NUMBER_Y_AXIS, {.x = 15, .y = 7}},
 		                   Cc{CC_NUMBER_AFTERTOUCH, {.x = 15, .y = 0}}}) {
-			LegacyRun run{K::MIDI};
+			ViewRun run{K::MIDI};
 			const bind::LaneOwner owner = owner_in(K::MIDI);
 			const project::ParamTarget target = project::midi_cc_param(c.cc).target;
 			deluge::gui::shell_host::automation_selection().select_param(owner, target, std::nullopt);
-			const std::optional<project::PluginParam> selected = legacy_selected();
+			const std::optional<project::PluginParam> selected = view_selected();
 			expect(text(selected ? std::optional{selected->target} : std::nullopt))
 			    .to_equal(text(std::optional{target}), std::format("CC {}", c.cc));
-			expect(text(legacy_shortcut())).to_equal(text(std::optional{c.pad}), std::format("CC {}", c.cc));
+			expect(text(view_shortcut())).to_equal(text(std::optional{c.pad}), std::format("CC {}", c.cc));
 		}
 	});
 
 	// `main`'s param screen reads the lane at the knobs' region (`getAutomationParameterKnobPos(stack, view.modPos)`),
 	// wherever a held pad put it, not at the clip's start.
 	it("shows a lane's value at the knobs' region, as main's screen reads it", _ {
-		LegacyRun run{K::SYNTH};
+		ViewRun run{K::SYNTH};
 		const project::PluginParam lpf{.plugin = project::OwnerPlugin::INSTRUMENT,
 		                               .target = *params::kSoundParamShortcuts[kLpfX][kLpfY]};
-		const std::optional<project::ParamAddress> address = legacy_address(lpf);
-		expect(address.has_value()).to_be_true("the low-pass filter's lane");
-		if (!address) {
-			return;
-		}
+		const bind::LaneOwner owner = owner_in(K::SYNTH);
+		const std::optional<project::ParamAddress> address =
+		    project::ParamAddress::of(owner.owner, lpf.target, owner.clip_id);
 		const auto zoom = static_cast<int32_t>(currentSong->persistentView.xZoom[NAVIGATION_CLIP]);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		using Resolve = deluge::edits::SetParamValue::Resolve;
@@ -730,26 +588,17 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		(void)deluge::edits::apply(ctx, low);
 		(void)deluge::edits::apply(ctx, high);
 		view.setModRegion(static_cast<uint32_t>(5 * zoom), static_cast<uint32_t>(zoom));
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithAutoParam* const stack = legacy_lane(memory, lpf);
-		expect(stack).not_().to_be_null("legacy reads the lane");
-		if (stack != nullptr) {
-			expect(stack->autoParam).not_().to_be_null("legacy reads the lane");
-		}
-		if (stack == nullptr || stack->autoParam == nullptr) {
-			view.setModRegion();
-			return;
-		}
-		const int32_t shown = automationEditorLayoutModControllable.getAutomationParameterKnobPos(stack, view.modPos());
-		expect(facts().shown_knob(*address)).to_equal(std::optional{shown});
+		const std::optional<int32_t> shown = facts().knob_at(*address, static_cast<int32_t>(view.modPos()));
+		expect(shown.has_value()).to_be_true("the low-pass filter's lane");
+		expect(facts().shown_knob(*address)).to_equal(shown);
 		// The clip's start reads the other value: a screen reading there would differ.
-		expect(facts().knob_at(*address, 0)).not_().to_equal(std::optional{shown});
+		expect(facts().knob_at(*address, 0)).not_().to_equal(shown);
 		view.setModRegion();
 	});
 
 	it("lights AFFECT ENTIRE from the clip's own affect-entire, an audio clip always", _ {
 		for (const K kind : {K::SYNTH, K::KIT, K::KIT_AFFECT_ENTIRE, K::MIDI, K::CV, K::AUDIO}) {
-			LegacyRun run{kind};
+			ViewRun run{kind};
 			const Clip* const clip = getCurrentClip();
 			const bool lit = clip->type != ClipType::INSTRUMENT || static_cast<const InstrumentClip*>(clip)->affectEntire;
 			expect(facts().affect_entire(std::nullopt)).to_equal(lit, std::string{name_of(kind)});
@@ -768,7 +617,7 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 	// `main`'s `AutomationView::getLastSelectedParamShortcut` finds a song param's pad on the global grid whether or not
 	// the arrangement's overview shows it: a param the overview leaves out, selected from the menu, blinks its pad.
 	it("gives the song's params its overview leaves out their pad, as main finds it for a menu's selection", _ {
-		LegacyRun run{K::ARRANGEMENT};
+		ViewRun run{K::ARRANGEMENT};
 		const bind::LaneOwner owner = owner_in(K::ARRANGEMENT);
 		const bind::ShortcutMarks marks = facts().overview(owner);
 		size_t excluded = 0;
@@ -782,7 +631,7 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 				// The menu over the arranger selects it on the song.
 				automation_select_param(
 				    {.plugin = project::OwnerPlugin::GLOBAL_EFFECTABLE, .target = *cell}, false);
-				expect(text(facts().shortcut_of(owner, *cell))).to_equal(text(legacy_shortcut()),
+				expect(text(facts().shortcut_of(owner, *cell))).to_equal(text(view_shortcut()),
 				                                                          std::format("({},{})", x, y));
 				expect(text(facts().shortcut_of(owner, *cell)))
 				    .to_equal(std::format("({},{})", x, y), std::format("({},{}) is its own pad", x, y));

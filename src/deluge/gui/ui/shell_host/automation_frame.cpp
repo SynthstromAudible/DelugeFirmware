@@ -8,7 +8,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip.h"
@@ -17,12 +16,10 @@
 namespace deluge::gui::shell_host {
 namespace {
 
-/// @brief The automation view in the clip's context: an open draws the store before `AutomationView::opened`, which
-///        would otherwise draw the arranger's automation left from its last visit.
+/// @brief The automation view in the clip's context: an open draws the store before the view opens, which would
+///        otherwise draw the arranger's automation left from its last visit.
 void clip_context() {
 	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
-	automationView.navSysId = automationView.getNavSysId();
-	automationView.setAutomationParamType();
 }
 
 /// @brief Store rows 0 and 9: an instrument clip's rows just off the screen, which the automation view's animations
@@ -49,16 +46,16 @@ ClipFrame automation_frame(project::ClipAddress /*clip*/, FrameUse use) {
 			instrumentClipView.recalculateColours();
 		}
 		off_screen_rows(clip);
-		automationView.renderMainPads(0xFFFFFFFF, image, occupancy, false);
+		automation_transition_pads(image, occupancy);
 		break;
 	case FrameUse::EXPAND:
 		clip_context();
-		automationView.renderMainPads(0xFFFFFFFF, image, occupancy, false);
+		automation_transition_pads(image, occupancy);
 		clip.renderSidebar(0xFFFFFFFF, image, occupancy);
 		off_screen_rows(clip);
 		break;
 	case FrameUse::COLLAPSE:
-		automationView.renderMainPads(0xFFFFFFFF, image, occupancy, false);
+		automation_transition_pads(image, occupancy);
 		clip.renderSidebar(0xFFFFFFFF, image, occupancy);
 		off_screen_rows(clip);
 		break;

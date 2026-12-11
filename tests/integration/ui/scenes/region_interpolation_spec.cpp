@@ -9,8 +9,9 @@
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
@@ -39,6 +40,7 @@
 namespace diff = deluge::ui::test::differential;
 namespace am = deluge::ui::test::automation;
 namespace project = deluge::project;
+namespace bind = deluge::ui::scenes::bind;
 using deluge::edits::SetParamValue;
 using deluge::project::Interpolation;
 using deluge::ui::shell::ButtonId;
@@ -53,10 +55,10 @@ constexpr int32_t kRegionPos = 24;
 constexpr int32_t kRegionLength = 24;
 constexpr int32_t kRegionValue = 1 << 28;
 
-/// @brief The legacy automation view on the synth clip, driven by steps.
+/// @brief The automation view on the synth clip, driven by steps.
 struct Run {
 	am::Rig rig{am::SongKind::SYNTH};
-	am::LegacySide side{rig};
+	am::ShimSide side{rig};
 	uint32_t at_ms = diff::kFirstFrameMs;
 
 	Run() { side.enter(); }
@@ -77,16 +79,12 @@ struct Run {
 
 /// @brief The low-pass filter's lane on the current clip's instrument.
 std::optional<project::ParamAddress> lpf_address() {
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* const stack = currentSong->setupModelStackWithCurrentClip(memory);
 	const std::optional<project::ParamTarget> target = deluge::modulation::params::kSoundParamShortcuts[kLpfX][kLpfY];
 	if (!target) {
 		return std::nullopt;
 	}
-	ModelStackWithAutoParam* const param = automationView.getModelStackWithParamForClip(
-	    stack, getCurrentClip(), false,
-	    project::PluginParam{.plugin = project::OwnerPlugin::INSTRUMENT, .target = *target});
-	return param != nullptr && param->autoParam != nullptr ? deluge::edits::addressFor(*param) : std::nullopt;
+	const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+	return project::ParamAddress::of(owner.owner, *target, owner.clip_id);
 }
 
 std::vector<project::ParamNode> nodes_of(const project::ParamAddress& address) {
@@ -175,7 +173,7 @@ describe region_interpolation("A lane's region write and the interpolation it is
 				}
 				const bool automation_root = getRootUI() == &automationView;
 				expect(automation_root).to_equal(root == Root::AUTOMATION_VIEW);
-				expect(automationView.interpolation).to_be_true("the toggle is on");
+				expect(am::ShimSide::scene().interpolation()).to_be_true("the toggle is on");
 				write_region(*lpf, SetParamValue::Resolve::EXACT, want);
 				const std::vector<project::ParamNode> nodes = nodes_of(*lpf);
 				const std::string label = std::format("root {} ramp_in {} ramp_out {}:{}",
@@ -199,7 +197,7 @@ describe region_interpolation("A lane's region write and the interpolation it is
 			if (!lpf) {
 				return;
 			}
-			expect(automationView.interpolation).to_be_true("the toggle is on");
+			expect(am::ShimSide::scene().interpolation()).to_be_true("the toggle is on");
 			write_region(*lpf, resolve, std::nullopt);
 			const std::vector<project::ParamNode> nodes = nodes_of(*lpf);
 			const std::string label = std::format("resolve {}:{}", static_cast<int>(resolve), text_of(nodes));
@@ -220,7 +218,7 @@ describe region_interpolation("A lane's region write and the interpolation it is
 				run.tap(0, 6);
 				run.feed(diff::Step::press(ButtonId::Shift, false));
 			}
-			expect(automationView.interpolation).to_equal(toggle);
+			expect(am::ShimSide::scene().interpolation()).to_equal(toggle);
 			const std::optional<project::ParamAddress> lpf = lpf_address();
 			expect(lpf.has_value()).to_be_true("the low-pass filter's lane");
 			if (!lpf) {
@@ -241,7 +239,7 @@ describe region_interpolation("A lane's region write and the interpolation it is
 	it("keeps a ramp's joins around a pad pressed inside it, and steps the pad's own square", _ {
 		Run run;
 		run.tap(kLpfX, kLpfY);
-		expect(automationView.interpolation).to_be_true("the toggle is on");
+		expect(am::ShimSide::scene().interpolation()).to_be_true("the toggle is on");
 		const std::optional<project::ParamAddress> lpf = lpf_address();
 		expect(lpf.has_value()).to_be_true("the low-pass filter's lane");
 		if (!lpf) {

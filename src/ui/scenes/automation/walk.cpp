@@ -106,10 +106,12 @@ Result AutomationScene::select_turn(int8_t detents, const UiContext& ctx) {
 	}
 	// The pads held or selected stay with the editor as it moves to the next lane.
 	const PadSelection kept = param_editor() != nullptr ? param_editor()->selection : PadSelection{};
+	const std::optional<uint8_t> kept_middle = param_editor() != nullptr ? param_editor()->middle_y : std::nullopt;
 	ports_->automation_selection->select_param(context_.owner, walk[*to], std::nullopt);
 	refresh();
 	if (ParamEditor* editor = param_editor()) {
 		editor->selection = kept;
+		editor->middle_y = kept_middle;
 	}
 	restart_blink();
 	return repainted();
@@ -122,6 +124,7 @@ Result AutomationScene::select_push(bool on, const UiContext& ctx) {
 			pad_selection_mode_ = false;
 			if (ParamEditor* editor = param_editor()) {
 				editor->selection = std::monostate{};
+				editor->middle_y.reset();
 			}
 		}
 		return Result::unhandled();

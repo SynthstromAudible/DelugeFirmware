@@ -30,7 +30,6 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
@@ -155,6 +154,17 @@ struct Guard {
 /// @brief The address of @p ui, so two UIs compare by value.
 const void* address(const UI* ui) {
 	return ui;
+}
+
+/// @brief The root's routine as the device runs it: the automation view's tick (its scene runs the arranger's frame
+///        in its arrangement context), or the arranger's graphics routine.
+void root_tick() {
+	if (getRootUI() == &automationView) {
+		(void)automationView.timerCallback();
+	}
+	else {
+		arrangerView.graphicsRoutine();
+	}
 }
 
 /// @brief Seat the spec's root view as legacy's root and open it.
@@ -828,8 +838,8 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		keyboard_button(deluge::ui::shell::ButtonId::Keyboard, false);
 		// The root's tick dispatches the open it asked for.
 		expect(address(getRootUI())).to_equal(address(&automationView));
-		expect(automationView.onArrangerView).to_be_false();
-		expect(automationView.inNoteEditor()).to_be_false();
+		expect(automation_on_arranger_view()).to_be_false();
+		expect(automation_in_note_editor()).to_be_false();
 	});
 
 	it("goes back to the instrument clip view on KEYBOARD's release otherwise, its colours worked out again", _ {
@@ -1424,58 +1434,75 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		expect(arranger_scene().rows()[1].has_value()).to_be_true("the new song's rows");
 	});
 
-	it("draws the arranger's sidebar under the automation view's arranger context as legacy's view drew it", _ {
+	it("draws the arranger's sidebar under the automation view's arranger context, its status and audition pads "
+	   "pressed there, as legacy's view drew it", _ {
 		ar::Rig rig;
 		ar::ShimSide side{rig};
 		opened(side);
 		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
 		expect(address(getRootUI())).to_equal(address(&automationView));
-		expect(automationView.onArrangerView).to_be_true();
-		expect(sidebar_of(arrangerView)).to_equal(ar::frozen_fact("automation_sidebar/opened"));
-		// A mute through the mixin's name, and an unmute: each toggles, and the sidebar draws it.
-		expect(static_cast<int>(arrangerView.handleStatusPadAction(1, 64, &automationView)))
-		    .to_equal(static_cast<int>(ActionResult::DEALT_WITH));
-		(void)arrangerView.handleStatusPadAction(1, 0, &automationView);
-		expect(muted(1)).to_be_true("muted through the mixin");
-		expect(sidebar_of(arrangerView)).to_equal(ar::frozen_fact("automation_sidebar/muted"));
-		(void)arrangerView.handleStatusPadAction(1, 64, &automationView);
-		(void)arrangerView.handleStatusPadAction(1, 0, &automationView);
-		expect(muted(1)).to_be_false("unmuted through the mixin");
-		expect(sidebar_of(arrangerView)).to_equal(ar::frozen_fact("automation_sidebar/unmuted"));
-		// X held there solos, as legacy's X hold does.
-		enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
-		(void)arrangerView.handleStatusPadAction(2, 64, &automationView);
-		exitUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
+		expect(automation_on_arranger_view()).to_be_true();
+		// The root's pads, each press and release fed through the view as the device feeds them, then its tick.
+		uint32_t at = diff::kFirstFrameMs + 2;
+		const auto pad = [&](uint8_t x, uint8_t y, bool on) {
+			side.feed(diff::Step::pad(x, y, on), ++at);
+			root_tick();
+		};
+		const auto button = [&](ButtonId b, bool on) {
+			side.feed(diff::Step::press(b, on), ++at);
+			root_tick();
+		};
+		const auto sidebar = [&] {
+			root_tick();
+			return sidebar_of(automationView);
+		};
+		constexpr uint8_t kStatus = kDisplayWidth;
+		constexpr uint8_t kAudition = kDisplayWidth + 1;
+		expect(sidebar()).to_equal(ar::frozen_fact("automation_sidebar/opened"));
+		// A mute on a status pad, and an unmute: each toggles, and the sidebar draws it.
+		pad(kStatus, 1, true);
+		pad(kStatus, 1, false);
+		expect(muted(1)).to_be_true("muted by the status pad");
+		expect(sidebar()).to_equal(ar::frozen_fact("automation_sidebar/muted"));
+		pad(kStatus, 1, true);
+		pad(kStatus, 1, false);
+		expect(muted(1)).to_be_false("unmuted by the status pad");
+		expect(sidebar()).to_equal(ar::frozen_fact("automation_sidebar/unmuted"));
+		// X held there solos.
+		button(ButtonId::XEnc, true);
+		pad(kStatus, 2, true);
+		pad(kStatus, 2, false);
+		button(ButtonId::XEnc, false);
 		expect(currentSong->getOutputFromIndex(2)->soloingInArrangementMode).to_be_true("soloed under X");
-		expect(sidebar_of(arrangerView)).to_equal(ar::frozen_fact("automation_sidebar/soloed"));
+		expect(sidebar()).to_equal(ar::frozen_fact("automation_sidebar/soloed"));
 		// An audition pad sounds the kit while held, its names on the screen as legacy's view drew them, and the
 		// automation view's own screen again once let go.
 		const auto screen = [] {
-			doAnyPendingOLEDRendering();
+			root_tick();
+			deluge::hid::display::OLED::clearMainImage();
+			shellRuntime().copyOled(deluge::hid::display::OLED::main);
 			const auto bytes = deluge::hid::display::OLED::main.bytes();
 			return std::vector<uint8_t>(bytes.begin(), bytes.end());
 		};
 		const std::vector<uint8_t> before = screen();
 		expect(ar::fact_hex(before)).to_equal(ar::frozen_fact("automation_names/before"));
-		(void)arrangerView.handleAuditionPadAction(1, 64, &automationView);
+		pad(kAudition, 1, true);
 		expect(kit_auditioning()).to_be_true("auditioned");
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION));
 		expect(ar::fact_hex(screen())).to_equal(ar::frozen_fact("automation_names/kit"));
 		expect(screen()).not_().to_equal(before);
-		(void)arrangerView.handleAuditionPadAction(1, 0, &automationView);
+		pad(kAudition, 1, false);
 		expect(kit_auditioning()).to_be_false("let go");
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
 		expect(screen()).to_equal(before);
 		// A second audition pad while one is held: its track's names, as legacy's view drew them for the new press.
-		(void)arrangerView.handleAuditionPadAction(1, 64, &automationView);
+		pad(kAudition, 1, true);
 		const std::vector<uint8_t> first_names = screen();
-		(void)arrangerView.handleAuditionPadAction(2, 64, &automationView);
+		pad(kAudition, 2, true);
 		expect(ar::fact_hex(screen())).to_equal(ar::frozen_fact("automation_names/second"));
 		expect(screen()).not_().to_equal(first_names);
-		(void)arrangerView.handleAuditionPadAction(1, 0, &automationView);
-		(void)arrangerView.handleAuditionPadAction(2, 0, &automationView);
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
-		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+		pad(kAudition, 1, false);
+		pad(kAudition, 2, false);
+		expect(kit_auditioning()).to_be_false("both let go");
+		side.feed(diff::Step::press(ButtonId::Clip, false), ++at);
 	});
 
 	it("follows and sends the tick squares under the automation view's arranger context as legacy's view did", _ {
@@ -1603,13 +1630,13 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		const uint32_t base = AudioEngine::audioSampleTimer - (diff::kFirstFrameMs + 2) * kSamplesPerMs;
 		uint32_t ms = diff::kFirstFrameMs + 2;
 		std::vector<std::string> sidebars;
-		// The automation view's graphics routine runs the arranger's every 15 ms, up to @p to.
+		// The root's tick every 15 ms, up to @p to: the automation view's runs the arranger context's frame.
 		const auto routine_until = [&](uint32_t to) {
 			while (ms < to) {
 				ms = std::min(ms + 15, to);
 				ar::Rig::run_ticks_until(base + ms * kSamplesPerMs);
-				arrangerView.graphicsRoutine();
-				sidebars.push_back(sidebar_of(arrangerView));
+				root_tick();
+				sidebars.push_back(sidebar_of(automationView));
 			}
 		};
 		const auto record = [&](bool on) {
@@ -1623,12 +1650,14 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 			}
 			return n;
 		};
-		const auto arming = [] { return arranger_scene().mode() == Mode::ArmingView; };
+		const auto arming = [] { return deluge::ui::scenes::automation::automation_scene().arming(); };
 		// RECORD held, then the kit's status pad: the kit armed and the view open at once; its blink steps.
 		record(true);
 		routine_until(ms + 100);
-		(void)arrangerView.handleStatusPadAction(1, 64, &automationView);
-		(void)arrangerView.handleStatusPadAction(1, 0, &automationView);
+		side.feed(diff::Step::pad(kDisplayWidth, 1, true), ms + 1);
+		routine_until(ms + 1);
+		side.feed(diff::Step::pad(kDisplayWidth, 1, false), ms + 1);
+		routine_until(ms + 1);
 		expect(currentSong->getOutputFromIndex(1)->armedForRecording).to_be_true("the kit armed");
 		expect(arming()).to_be_true("the view open at the press");
 		sidebars.clear();
@@ -1655,8 +1684,9 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		// Back in the arranger, nothing of it left.
 		side.feed(diff::Step::press(ButtonId::Clip, true), ms + 1);
 		side.feed(diff::Step::press(ButtonId::Clip, false), ms + 2);
+		root_tick(); // the root the press asked for opens after the view's tick
 		expect(address(getRootUI())).to_equal(address(&arrangerView));
-		expect(arming()).to_be_false("not open in the arranger");
+		expect(arranger_scene().mode()).not_().to_equal(Mode::ArmingView, "not open in the arranger");
 		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
 	});
 
@@ -1672,23 +1702,34 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		constexpr uint32_t kSamplesPerMs = 44;
 		const uint32_t base = AudioEngine::audioSampleTimer - (diff::kFirstFrameMs + 2) * kSamplesPerMs;
 		uint32_t ms = diff::kFirstFrameMs + 2;
-		// The automation view's graphics routine runs the arranger's every 15 ms, up to @p to.
+		// The root's tick every 15 ms, up to @p to: the automation view's runs the arranger's frame.
 		const auto routine_until = [&](uint32_t to) {
 			while (ms < to) {
 				ms = std::min(ms + 15, to);
 				ar::Rig::run_ticks_until(base + ms * kSamplesPerMs);
-				arrangerView.graphicsRoutine();
+				root_tick();
 			}
 		};
-		const auto arming = [] { return arranger_scene().mode() == Mode::ArmingView; };
+		const auto arming = [] { return deluge::ui::scenes::automation::automation_scene().arming(); };
 		const auto mode = [] { return static_cast<int>(currentUIMode); };
-		// RECORD pressed, the routine first seeing it 14 ms on: the view opens 500 ms from the press, not the poll.
+		// RECORD pressed, the routine first seeing it 14 ms on: the view opens 500 ms from the press, not the poll. The
+		// scene's 500 ms count on the shell's clock from the press.
 		const uint32_t pressed = ms + 1;
 		side.feed(diff::Step::press(ButtonId::Record, true), pressed);
-		routine_until(pressed + 14);
-		routine_until(pressed + 499);
+		const uint32_t press_ms = shellRuntime().nowMs();
+		const auto shell_routine_until = [&](uint32_t after_press_ms) {
+			const uint32_t to = press_ms + after_press_ms;
+			while (static_cast<int32_t>(shellRuntime().nowMs() - to) < 0) {
+				const uint32_t left = to - shellRuntime().nowMs();
+				ar::Rig::run_ticks_until(AudioEngine::audioSampleTimer + std::min<uint32_t>(left, 15) * kSamplesPerMs);
+				root_tick();
+			}
+			ms = (AudioEngine::audioSampleTimer - base) / kSamplesPerMs;
+		};
+		shell_routine_until(14);
+		shell_routine_until(499);
 		expect(arming()).to_be_false("not before 500 ms from the press");
-		routine_until(pressed + 500);
+		shell_routine_until(500);
 		expect(arming()).to_be_true("open 500 ms from the press");
 		expect(mode()).to_equal(static_cast<int>(UI_MODE_VIEWING_RECORD_ARMING));
 		// CLIP leaves the automation view only with no mode held, as the arranger's arming view keeps it.
@@ -1709,6 +1750,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		expect(mode()).to_equal(static_cast<int>(UI_MODE_NONE));
 		side.feed(diff::Step::press(ButtonId::Clip, true), ms + 1);
 		side.feed(diff::Step::press(ButtonId::Clip, false), ms + 2);
+		root_tick(); // the root the press asked for opens after the view's tick
 		expect(address(getRootUI())).to_equal(address(&arrangerView));
 	});
 
@@ -1729,7 +1771,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 				ms = std::min(ms + 15, to);
 				ar::Rig::run_ticks_until(base + ms * kSamplesPerMs);
 				if (routine) {
-					arrangerView.graphicsRoutine();
+					root_tick();
 				}
 			}
 		};
@@ -1737,6 +1779,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		side.feed(diff::Step::press(ButtonId::Record, true), ms + 1);
 		run_until(ms + 100, true);
 		side.feed(diff::Step::press(ButtonId::Keyboard, true), ms + 1);
+		root_tick(); // the root the press asked for opens after the view's tick
 		side.feed(diff::Step::press(ButtonId::Keyboard, false), ms + 2);
 		expect(address(getRootUI())).to_equal(address(&performanceView));
 		const auto arming = [] { return arranger_scene().mode() == Mode::ArmingView; };
@@ -1830,6 +1873,33 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 			expect(root().toClipMinder() != nullptr).to_equal(e.clip_minder, name);
 			expect(automation_on_arranger_view()).to_equal(e.kind == K::ARRANGEMENT, name);
 		}
+	});
+
+	it("opens the preset save on SAVE + SYNTH over a synth clip, as main's view leaves SYNTH to the clip screen's "
+	   "arm while SAVE is held, and changes nothing on LOAD + KIT, whose arm acts only with no UI mode", _ {
+		using deluge::ui::shell::ButtonId;
+		am::Rig rig{K::SYNTH};
+		am::ShimSide side{rig};
+		opened(side);
+		uint32_t ms = diff::kFirstFrameMs;
+		const auto press = [&](ButtonId b, bool on) {
+			side.feed(diff::Step::press(b, on), ++ms);
+			(void)side.frame(++ms);
+		};
+		const Output* const output = currentSong->getCurrentClip()->output;
+		press(ButtonId::Load, true);
+		press(ButtonId::Kit, true);
+		press(ButtonId::Kit, false);
+		expect(address(getCurrentUI())).to_equal(address(&automation_scene_root()));
+		expect(static_cast<const void*>(currentSong->getCurrentClip()->output))
+		    .to_equal(static_cast<const void*>(output), "LOAD + KIT changes no type");
+		press(ButtonId::Load, false);
+		press(ButtonId::Save, true);
+		press(ButtonId::Synth, true);
+		expect(address(getCurrentUI())).not_().to_equal(address(&automation_scene_root()));
+		expect(static_cast<int>(currentUIMode)).not_().to_equal(static_cast<int>(UI_MODE_HOLDING_SAVE_BUTTON));
+		press(ButtonId::Synth, false);
+		press(ButtonId::Save, false);
 	});
 
 	it("edits the editor's param from the gold knobs, as the current UI and under the menu over it", _ {
@@ -1934,25 +2004,6 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		}
 	});
 
-	it("opens legacy's view on the loaded song's clip context, though the view showed the arrangement", _ {
-		for (const K kind : {K::SYNTH, K::KIT, K::MIDI, K::CV, K::AUDIO}) {
-			am::Rig rig{K::ARRANGEMENT};
-			am::LegacySide side{rig};
-			side.enter();
-			(void)side.frame(diff::kFirstFrameMs);
-			expect(address(getRootUI())).to_equal(address(&automationView));
-			expect(automationView.onArrangerView).to_be_true();
-			shellHostUI.uisTakenDown();
-			rig.reseed(kind);
-			currentSong->runtimeView.inClipMinderViewOnLoad = true;
-			setUIForNewSong(currentSong);
-			const std::string name = std::string{std::to_string(static_cast<int>(kind))};
-			expect(address(getRootUI())).to_equal(address(&automationView), name);
-			expect(automationView.onArrangerView).to_be_false(name);
-			expect(automation_on_arranger_view()).to_be_false(name);
-		}
-	});
-
 	// A load that fails once the UIs are down puts the surviving song's root back (`setUIForLoadedSong` alone): the
 	// song is the one the arrangement context was entered on, so the view comes back in it.
 	it("comes back as the root a failed load restores, in the arrangement context the view showed", _ {
@@ -1971,20 +2022,6 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		    .to_equal(static_cast<int>(deluge::ui::scenes::automation::ContextKind::Arrangement));
 	});
 
-	it("opens legacy's view as a failed load restores it, in the arrangement context the view showed", _ {
-		am::Rig rig{K::ARRANGEMENT};
-		am::LegacySide side{rig};
-		side.enter();
-		(void)side.frame(diff::kFirstFrameMs);
-		expect(automationView.onArrangerView).to_be_true();
-		shellHostUI.uisTakenDown();
-		currentSong->runtimeView.inClipMinderViewOnLoad = true;
-		getCurrentClip()->onAutomationClipView = true;
-		setUIForLoadedSong(currentSong);
-		expect(address(getRootUI())).to_equal(address(&automationView));
-		expect(automationView.onArrangerView).to_be_true();
-		expect(automation_on_arranger_view()).to_be_true();
-	});
 });
 // clang-format on
 

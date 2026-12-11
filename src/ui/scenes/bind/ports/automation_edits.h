@@ -58,9 +58,16 @@ public:
 	///        writes nothing makes it; recorded as a parameter change. Nothing happens where the lane is held already,
 	///        is no cable, or the sound's cables are full.
 	virtual void make_lane(const project::ParamAddress& address) = 0;
-	/// @brief The editor's last held pad let go: the gesture's undo step closed, so the next press opens its own, and
-	///        the knobs back on the whole clip.
+	/// @brief The editor's first pad held: the UI holds its notes-pressed mode until `end_hold`, as the legacy readers
+	///        of the UI's mode (SELECT, the menus, the global buttons) decide from it.
+	virtual void begin_hold() = 0;
+	/// @brief The editor's last held pad let go: the gesture's undo step closed, so the next press opens its own, the
+	///        knobs back on the whole clip, and the notes-pressed mode over.
 	virtual void end_hold() = 0;
+	/// @brief The horizontal encoder's button held (@p held) or let go: the UI holds its horizontal-encoder mode while
+	/// it
+	///        is, as the legacy readers of the UI's mode (the play cursor's follow, BACK) decide from it.
+	virtual void x_hold(bool held) { (void)held; }
 	/// @brief The lane shifted by @p ticks (Y_ENC + a horizontal turn), wrapping at the effective length.
 	virtual void shift(const project::ParamAddress& address, int32_t ticks) = 0;
 	/// @brief The lane's automation cleared, its current value kept (BACK + X_ENC in the editor, SHIFT + a gold

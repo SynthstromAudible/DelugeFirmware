@@ -108,7 +108,60 @@ struct Steps {
 	}
 };
 
-/// @brief The audition column and the mute column.
+/// @brief The D-row the velocity editor's screen under a held pad stands for: the velocity the press set, as `main`
+///        draws it, where legacy's screen kept the default velocity.
+constexpr uint16_t kHeldVelocityValueRow = 302;
+/// @brief The D-row a kit with affect entire on stands for in the velocity editor: its row named as `main`'s fold names
+///        it, where legacy had no fold.
+constexpr uint16_t kFoldedRowNameRow = 303;
+/// @brief The text of a legacy model in the automation view's velocity editor.
+constexpr std::string_view kVelocityEditorFrame = " root=t ui=t auto=n ";
+/// @brief The D-row a velocity ramp stands for: `main` keeps the first press's velocity at its end of the ramp, where
+///        legacy snapped it to its pad row's press value first.
+constexpr uint16_t kVelocityRampRow = 306;
+/// @brief Legacy's ramp in `automation_note_velocity_turn`: the second press's note (column 12) at 119, where `main`'s
+///        ramp sets it to its pad's 110.
+constexpr std::string_view kLegacyRampEnd = "288/24/119/";
+/// @brief The D-row the param editor's two-pad press stands for: `main` shows the values at both ends ("L: x" and
+///        "R: y"), where legacy's frames showed one, centred.
+constexpr uint16_t kTwoPadValuesRow = 307;
+/// @brief A legacy model with pads held in the param editor (the notes-pressed mode, an audition's with it or not):
+///        `main` keeps both ends' values on the screen until the last pad of a two-pad press is let go, a third press
+///        included.
+constexpr std::string_view kParamPadsHeld = "c root=t ui=t auto=p ";
+/// @brief The presses a legacy model counts while `main` can still show a two-pad press's ends: one held is enough,
+///        as `main` keeps them until the last pad is let go.
+constexpr uint8_t kPressesHeld = 1;
+/// @brief The D-row SHIFT in the sound menu over the param editor stands for: `main` draws its shortcut overlay, where
+///        legacy's frames kept the param editor's pads.
+constexpr uint16_t kMenuShortcutOverlayRow = 308;
+/// @brief A legacy model with the sound menu over the param editor.
+constexpr std::string_view kMenuOverParamEditor = " root=t ui=m auto=p ";
+/// @brief The D-row AFFECT ENTIRE under the kit's FX menu stands for: `main` toggles it and redraws no sidebar, where
+///        legacy redrew the audition column.
+constexpr uint16_t kAffectEntireSidebarRow = 309;
+/// @brief A legacy model with a menu over the automation overview.
+constexpr std::string_view kMenuOverOverview = " root=t ui=m auto=o ";
+/// @brief The D-row a third pad pressed during a two-pad press stands for: `main` keeps the range while any pad is
+///        held, so the press writes one node, too narrow for the column's middle, where legacy wrote the whole column.
+constexpr uint16_t kRangeThirdPressRow = 310;
+/// @brief The columns walk 2's later presses write, after its range's first pad is let go.
+constexpr std::array<uint8_t, 2> kThirdPressColumns{4, 5};
+/// @brief A legacy model in the param editor.
+constexpr std::string_view kParamEditor = " root=t ui=t auto=p ";
+/// @brief The D-row the notices raised over the clip view stand for: `main` shows them on its console and popup layers
+///        at once, out of the main panel's frame, where legacy's capture drew the queued ones into the menu that opened
+///        later.
+constexpr uint16_t kLateNoticeRow = 312;
+/// @brief Where legacy's late console lines ("Undo") fall: four characters from the panel's left edge, in its lower
+///        rows.
+constexpr std::array<diff::Mask::OledArea, 2> kLateNoticeAreas{
+    diff::Mask::OledArea{.x0 = 0, .x1 = 24, .y0 = 28, .y1 = 48},
+    diff::Mask::OledArea{},
+};
+/// @brief A legacy model with a menu over the clip view.
+constexpr std::string_view kMenuOverClipView = " root=i ui=m ";
+/// @brief The mute column and the audition column.
 constexpr uint8_t kMute = 16;
 constexpr uint8_t kAudition = 17;
 
@@ -180,6 +233,45 @@ std::vector<LedgerCase> cases() {
 		               .group = group,
 		               .song = song,
 		               .start = start});
+	};
+	// The velocity editor's screen: a kit with affect entire on names its folded row as `main` does, where legacy had
+	// no fold; elsewhere a held pad shows the velocity the press set, as `main`'s velocity pad action draws it, where
+	// legacy's screen kept the default velocity.
+	const auto mask_velocity_screen = [&](K song) {
+		diff::Mask& mask = out.back().c.mask;
+		if (song == K::KIT_AFFECT_ENTIRE) {
+			mask.oled_d_row = kFoldedRowNameRow;
+			mask.oled_when = kVelocityEditorFrame;
+			// The fold draws every drum's notes in the drum's colour; legacy drew the one row's.
+			for (size_t x = 0; x < static_cast<size_t>(kDisplayWidth); ++x) {
+				for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+					mask.mask_pad(x, y, kFoldedRowNameRow);
+				}
+			}
+			mask.pads_when = kVelocityEditorFrame;
+			// The fold's presses edit every drum's notes on the step and hold no edit pad; legacy edited the one row's.
+			mask.model_d_row = kFoldedRowNameRow;
+			mask.model_when = kVelocityEditorFrame;
+			// The fold's release cancels no popup; legacy's edit pad release did.
+			mask.popups_d_row = kFoldedRowNameRow;
+		}
+		else {
+			mask.oled_d_row = kHeldVelocityValueRow;
+			mask.oled_when = " mode=c root=t ui=t auto=n ";
+		}
+	};
+	// A kit with affect entire on edits through `main`'s fold: a press sets every drum's notes on the step and a tap on
+	// a note's own velocity keeps the note, where legacy edited (or removed) the one row's. The clip's notes differ
+	// from the first such edit on, and so do the pads that show them, in the velocity editor and the clip view after
+	// it.
+	const auto mask_fold_edits = [&](K song) {
+		if (song != K::KIT_AFFECT_ENTIRE) {
+			return;
+		}
+		diff::Mask& mask = out.back().c.mask;
+		mask.pads_when = {};
+		mask.model_d_row = kFoldedRowNameRow;
+		mask.model_when = {};
 	};
 	constexpr std::array kSongs{K::SYNTH, K::KIT, K::KIT_AFFECT_ENTIRE, K::MIDI};
 	auto song_name = [](K k) {
@@ -342,6 +434,9 @@ std::vector<LedgerCase> cases() {
 		        .up(kAudition, r.r1)
 		        .tap(ButtonId::Clip)
 		        .tap(ButtonId::Clip));
+		if (k == K::KIT_AFFECT_ENTIRE) {
+			mask_velocity_screen(k);
+		}
 		add("entry_clip " + n, G::ENTRY, k, Steps{}.tap(ButtonId::Clip).tap(ButtonId::Clip).tap(ButtonId::Clip));
 
 		// The press buffer: a press that places a note and one that removes it, a tap that deletes on release, the
@@ -473,11 +568,16 @@ std::vector<LedgerCase> cases() {
 		};
 		add("automation_note_pad " + n, G::AUTOMATION_NOTES, k,
 		    into_velocity(Steps{}).pad(5, 4).pad(12, 6).pad(5, 2).tap(ButtonId::Clip));
+		mask_velocity_screen(k);
 		add("automation_note_ramp " + n, G::AUTOMATION_NOTES, k,
 		    into_velocity(Steps{}).down(5, 2).down(12, 6).up(12, 6).up(5, 2).tap(ButtonId::Clip));
+		mask_velocity_screen(k);
+		mask_fold_edits(k);
 		// A tap on the pad holding a note's own velocity: the note goes on the release, as an edit pad's tap does.
 		add("automation_note_velocity_tap " + n, G::AUTOMATION_NOTES, k,
 		    into_velocity(Steps{}).down(5, 4).up(5, 4).tap(ButtonId::Clip));
+		mask_velocity_screen(k);
+		mask_fold_edits(k);
 		// A note held at its own velocity's pad, Horizontal turned before and after a second press on the row (the
 		// velocity's fine tune, `adjustVelocity`), then the gold knobs (the params') turned.
 		add("automation_note_velocity_turn " + n, G::AUTOMATION_NOTES, k,
@@ -491,6 +591,23 @@ std::vector<LedgerCase> cases() {
 		        .turn(EncoderRole::GoldUpper, 2)
 		        .turn(EncoderRole::GoldLower, -1)
 		        .tap(ButtonId::Clip));
+		mask_velocity_screen(k);
+		{
+			diff::Mask& mask = out.back().c.mask;
+			mask.model_d_row = kVelocityRampRow;
+			mask.model_when = kLegacyRampEnd;
+			if (k != K::KIT_AFFECT_ENTIRE) {
+				// The two notes' columns: the velocity editor's bars, and the clip view's velocity shading.
+				for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+					mask.mask_pad(5, y, kVelocityRampRow);
+					mask.mask_pad(12, y, kVelocityRampRow);
+				}
+				mask.pads_when = kLegacyRampEnd;
+			}
+			else {
+				mask_fold_edits(k);
+			}
+		}
 		add("automation_note_audition_encoders " + n, G::AUTOMATION_NOTES, k,
 		    into_velocity(Steps{})
 		        .down(kAudition, r.r2)
@@ -501,6 +618,9 @@ std::vector<LedgerCase> cases() {
 		        .up(kAudition, r.r2)
 		        .turn(EncoderRole::Vertical, 1)
 		        .tap(ButtonId::Clip));
+		if (k == K::KIT_AFFECT_ENTIRE) {
+			mask_velocity_screen(k);
+		}
 	}
 
 	// Pads held across a root switch, as `n01-note-edit-holds` plays them: the sound menu over the automation param
@@ -786,6 +906,48 @@ std::vector<LedgerCase> walks() {
 		                     .steps = walk(seed, 200, rows_of(song))},
 		               .group = Group::WALK,
 		               .song = song});
+		diff::Mask& mask = out.back().c.mask;
+		switch (seed) {
+		case 1:
+			// SHIFT pressed in the sound menu over the param editor: `main` draws its shortcut overlay there.
+			for (size_t x = 0; x < static_cast<size_t>(kDisplayWidth); ++x) {
+				for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+					mask.mask_pad(x, y, kMenuShortcutOverlayRow);
+				}
+			}
+			mask.pads_when = kMenuOverParamEditor;
+			break;
+		case 2:
+			// The third press during the range writes one node, as `main` does, where legacy wrote the column.
+			for (const uint8_t x : kThirdPressColumns) {
+				for (size_t y = 0; y < diff::Mask::kRows; ++y) {
+					mask.mask_pad(x, y, kRangeThirdPressRow);
+				}
+			}
+			mask.pads_when = kParamEditor;
+			[[fallthrough]];
+		case 5:
+		case 6:
+			// Two pads held in the param editor: `main` shows both ends' values.
+			mask.oled_d_row = kTwoPadValuesRow;
+			mask.oled_when = kParamPadsHeld;
+			mask.oled_min_presses = kPressesHeld;
+			break;
+		case 4:
+			// AFFECT ENTIRE under the kit's FX menu over the overview: `main` redraws no sidebar.
+			mask.mask_pad(kAudition, 0, kAffectEntireSidebarRow);
+			mask.pads_when = kMenuOverOverview;
+			break;
+		default:
+			break;
+		}
+		if (seed == 6 || seed == 8) {
+			// A menu opened over the clip view after notices were raised there: legacy's capture drew the queued ones
+			// into it.
+			mask.oled_area_d_row = kLateNoticeRow;
+			mask.oled_areas = kLateNoticeAreas;
+			mask.oled_area_when = kMenuOverClipView;
+		}
 	}
 	return out;
 }

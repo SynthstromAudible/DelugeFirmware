@@ -16,6 +16,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
+#include "gui/ui/ui.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "instruments/classic/cables.h"
@@ -355,9 +356,21 @@ public:
 		}
 	}
 
+	void begin_hold() override { enterUIMode(UI_MODE_NOTES_PRESSED); }
+
 	void end_hold() override {
 		view.setModRegion();
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
+		exitUIMode(UI_MODE_NOTES_PRESSED);
+	}
+
+	void x_hold(bool held) override {
+		if (held) {
+			enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
+		}
+		else {
+			exitUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
+		}
 	}
 
 	void shift(const ParamAddress& address, int32_t ticks) override {

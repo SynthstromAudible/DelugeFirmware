@@ -70,7 +70,7 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_view.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
@@ -91,6 +91,7 @@
 #include "processing/engines/audio_engine.h" // audioSampleTimer, the KEYBOARD release arm's clock
 #include "processing/stem_export/stem_export.h"
 #include "storage/flash_storage.h" // holdTime, the other half of that arm's gate
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/session/session_scene.h"
@@ -1886,6 +1887,9 @@ describe menu_action_three_verbs("gui::ui::dispatchShellActions -- the three one
 		Rig r;
 		const spec::AudioSongFixture f = seat_audio_clip_with_sample();
 		setRootUILowLevel(&automationView);
+		// The view's scene on the clip, as the view's opening puts it there.
+		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
+		automationView.scene().open(deluge::edits::clipAddressFor(*f.clip), &f.song->project);
 		const int32_t seeded = f.clip->loopLength();
 		const int32_t from_sample = f.clip->sampleHolder.getLoopLengthAtSystemSampleRate(true);
 		expect(from_sample).not_().to_equal(seeded);

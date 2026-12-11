@@ -1,10 +1,11 @@
 /// @file
 /// @brief The automation view's pads from literal structs, each against the frame main's renderers draw for the same
 ///        state (`origin/main:src/deluge/gui/views/automation_view.cpp` `performActualRender`,
-///        `renderAutomationOverview` and `renderUndefinedArea`; `automation/editor_layout/mod_controllable.cpp`
+///        `renderAutomationOverview` and `renderUndefinedArea`;
+///        `origin/main:src/deluge/gui/views/automation/editor_layout/mod_controllable.cpp`
 ///        `renderAutomationBipolarSquare` and `renderAutomationUnipolarSquare`;
-///        `automation/editor_layout/note/velocity.cpp` `renderNoteSquare`), written out pad by pad with main's colour
-///        tables, then pinned as goldens.
+///        `origin/main:src/deluge/gui/views/automation/editor_layout/note/velocity.cpp` `renderNoteSquare`), written
+///        out pad by pad with main's colour tables, then pinned as goldens.
 
 #include "ui/views/grid/automation.h"
 #include "ui/widgets/grid/columns.h"

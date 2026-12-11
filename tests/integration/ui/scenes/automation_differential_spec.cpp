@@ -1,12 +1,11 @@
 /// @file
-/// @brief `AutomationScene` against legacy `AutomationView`: the ledger's written cases played into legacy, and the
-///        examples that drive both views beyond the ledger.
+/// @brief The automation view (`AutomationScene` through its root view): the ledger's own checks and the examples that
+///        drive the view beyond the ledger.
 ///
-/// The case ledger and its legs are `support/automation_ledger.h`'s. This file plays the written cases into legacy
-/// alone, each opening on the view in its context; the scene's legs and the seeded walks run in their own files
-/// (`automation_differential_scene_spec`, `automation_differential_root_view_spec`,
-/// `automation_differential_walks_spec`). Here also run the RECORD cases in order and the ledger's own checks, the
-/// frozen frames' among them: every case's file is there, and the reference file names each one's side.
+/// The case ledger and its leg are `support/automation_ledger.h`'s; the leg runs in its own files
+/// (`automation_differential_root_view_spec`, `automation_differential_walks_spec`). Here run the RECORD cases in
+/// order and the ledger's own checks, the frozen frames' among them: every case's file is there, and the reference
+/// file names each one's side.
 ///
 /// The examples after the cases pin `main`'s behaviour where a fix was proposed: a learned CC and the menu writing a
 /// lane under the param editor, a single pad's write and its undo. With `AUTOMATION_FIXES_OUT` naming a file they write
@@ -19,7 +18,8 @@
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/views/instrument_clip_helpers.h"
+#include "gui/views/automation_root.h"
+#include "gui/views/instrument_clip_view.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/clip/clip_writes.h"
@@ -75,57 +75,7 @@ using namespace deluge::ui::test::automation_ledger;
 
 namespace {
 
-/// @brief A live run of steps into the legacy view, from the case's start, a frame after each.
-struct LegacyRun {
-	am::Rig rig;
-	am::LegacySide side{rig};
-	uint32_t at_ms = diff::kFirstFrameMs;
-	diff::Frame last;
-
-	explicit LegacyRun(K kind) : rig(kind) {
-		side.enter();
-		last = side.frame(at_ms);
-	}
-	void feed(const Steps& steps) {
-		for (const diff::Step& step : steps.s) {
-			at_ms += 1;
-			side.feed(step, at_ms);
-			at_ms += step.wait_ms;
-			last = side.frame(at_ms);
-		}
-	}
-	/// @brief Time passing with no input, then a frame.
-	void settle(uint16_t ms) { feed(Steps{}.idle(ms)); }
-};
-
-/// @brief A live run of steps into the scene, from the case's start on a fresh song of @p kind (made ready by
-///        @p prepare), a frame after each; the popups every frame raised are kept in order.
-struct SceneRun {
-	am::Rig rig;
-	am::LegacySide legacy{rig, false};
-	am::SceneSide side{rig, legacy.popups()};
-	uint32_t at_ms = diff::kFirstFrameMs;
-	diff::Frame last;
-	std::string popups;
-
-	explicit SceneRun(K kind, void (*prepare)() = nullptr) : rig(kind) {
-		rig.prepare = prepare;
-		side.enter();
-		last = side.frame(at_ms);
-	}
-	void feed(const Steps& steps) {
-		for (const diff::Step& step : steps.s) {
-			at_ms += 1;
-			side.feed(step, at_ms);
-			at_ms += step.wait_ms;
-			last = side.frame(at_ms);
-			popups += last.popups;
-		}
-	}
-	[[nodiscard]] static const deluge::ui::scenes::automation::AutomationScene& scene() {
-		return am::SceneSide::scene();
-	}
-};
+using am::RootRun;
 
 /// @brief The highest velocity of the square at column @p x on the kit's row @p row (from the bottom), or the melodic
 ///        clip's row @p row; 0 for none.
@@ -304,22 +254,19 @@ CableWrite write_onto_deleted_cable(Run& run, const Steps& setup, const Steps& w
 	return out;
 }
 
-/// @brief The scene's and legacy's runs of write_onto_deleted_cable(): the scene takes the cable and the write back
-///        with one undo; legacy, next's view, does as @p legacy says.
+/// @brief The view's run of write_onto_deleted_cable(): it takes the cable and the write back with one undo.
 template <typename Self>
-void expect_one_step_for_cable_and_write(Self& self, const Steps& setup, const Steps& write, std::string_view legacy) {
-	SceneRun scene{K::SYNTH};
-	const CableWrite ours = write_onto_deleted_cable(scene, setup, write);
+void expect_one_step_for_cable_and_write(Self& self, const Steps& setup, const Steps& write) {
+	RootRun run{K::SYNTH};
+	const CableWrite ours = write_onto_deleted_cable(run, setup, write);
 	expect(ours.text()).to_equal(std::string{"held_before=false held_written=true steps=1 held_undone=false"});
-	LegacyRun theirs{K::SYNTH};
-	expect(write_onto_deleted_cable(theirs, setup, write).text()).to_equal(std::string{legacy});
 }
 
 } // namespace
 
 // clang-format off
-describe automation_differential("scenes/automation AutomationScene against AutomationView's frames", $ {
-	it("lands a select turn where legacy's walk does, wrapping both ways and entering from nothing selected", _ {
+describe automation_differential("scenes/automation the automation view against its frozen frames and main's behaviour", $ {
+	it("lands a select turn where main's walk does, wrapping both ways and entering from nothing selected", _ {
 		using deluge::ui::scenes::automation::walk_index;
 		expect(walk_index(5, 1, 1).value_or(99)).to_equal(size_t{2});
 		expect(walk_index(5, 4, 1).value_or(99)).to_equal(size_t{0});
@@ -331,11 +278,6 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		expect(walk_index(5, std::nullopt, 7).value_or(99)).to_equal(size_t{1});
 		expect(walk_index(0, 0, 1).has_value()).to_be_false();
 		expect(walk_index(5, 2, 0).has_value()).to_be_false();
-	});
-
-	it("plays every written case into legacy, stopped and playing, each opening on the view in its context as its "
-	   "frozen frames show", _ {
-		plays_into_legacy(self, ledger_cases());
 	});
 
 	it("holds the frozen frames of every case and walk, stopped and playing, one frame before the steps and one after "
@@ -379,8 +321,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		};
 		for (const auto& order : orders) {
 			am::Rig rig{K::ARRANGEMENT};
-			deluge::ui::scenes::spec::PopupCapture popups;
-			am::SceneSide scene{rig, popups};
+			am::ShimSide view{rig};
 			for (const std::string_view name : order) {
 				const LedgerCase* const found = named(name);
 				expect(found).not_().to_be_null(std::string{name});
@@ -398,17 +339,18 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 				rig.playing = false;
 				rig.prepare = lc.prepare;
 				diff::FrozenSide oracle{*want};
-				expect(diff::report(c, diff::run(c, oracle, scene))).to_equal(std::string{});
+				am::NoCancels oracle_raised{oracle};
+				am::NoCancels view_raised{view};
+				expect(diff::report(c, diff::run(c, oracle_raised, view_raised))).to_equal(std::string{});
 			}
 		}
 	});
 
 	// The param editor's lane is the owner's selection in the model: a selection made, then cleared, under the view
-	// (as the menu or an undo makes it) moves the scene as it moves legacy.
-	it("follows the model's selection made and cleared under it, as legacy does", _ {
+	// (as the menu or an undo makes it) moves the view into the param editor and back to the overview.
+	it("follows the model's selection made and cleared under it", _ {
 		am::Rig rig{K::SYNTH};
-		am::LegacySide legacy{rig, false};
-		am::SceneSide scene{rig, legacy.popups()};
+		am::ShimSide scene{rig};
 		const auto run = [](diff::Side& side) {
 			std::vector<diff::Frame> frames;
 			side.enter();
@@ -422,13 +364,13 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 			frames.push_back(side.frame(at += 10));
 			return frames;
 		};
-		const std::vector<diff::Frame> was = run(legacy);
 		const std::vector<diff::Frame> got = run(scene);
-		expect(got.size()).to_equal(was.size());
-		for (size_t i = 0; i < std::min(was.size(), got.size()); ++i) {
-			const std::string_view field = diff::first_difference(was[i], got[i], {});
-			expect(std::string{field}).to_equal(std::string{}, std::format("frame {}: {}", i, got[i].model));
+		expect(got.size()).to_equal(size_t{3});
+		if (got.size() != 3) {
+			return;
 		}
+		expect(got[0].model).to_contain(std::string{" mode=o "});
+		expect(got[1].model).to_contain(std::format("@{},{} ", kPanX, kPanY), "the pan's shortcut remembered");
 		expect(got[1].model).to_contain(std::string{" mode=p "});
 		expect(got[2].model).to_contain(std::string{" mode=o "});
 	});
@@ -438,8 +380,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// begins one is not this scene's yet.
 	it("marks the auditioned row edited on a SHIFT colour turn, as main does", _ {
 		am::Rig rig{K::SYNTH};
-		am::LegacySide legacy{rig, false};
-		am::SceneSide scene{rig, legacy.popups()};
+		am::ShimSide scene{rig};
 		scene.enter();
 		auto& session = deluge::gui::ui::shared_note_edit_session();
 		session.audition_press(ne::kNoteRows[0], project::PitchRow{.clip = project::ClipId{getCurrentClip()->id()},
@@ -454,8 +395,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	});
 
 	// SHIFT + a vertical turn with a kit row auditioned moves that row's own colour, wrapping at 72, and files no undo
-	// step (main's `commandShiftColour`). Legacy's audition is its sidebar's; the scene's is the session's, as the
-	// sidebar that begins one is not this scene's yet.
+	// step (main's `commandShiftColour`): the audition the sidebar's pad begins, and one the session holds.
 	it("moves an auditioned kit row's own colour on a SHIFT turn, wrapping, as main does", _ {
 		const uint8_t y = note_row(K::KIT, 0);
 		const auto row_colour = [y] {
@@ -472,11 +412,9 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 			}
 			return row != nullptr;
 		};
-		std::optional<int32_t> legacy_after;
-		bool legacy_logged = false;
 		{
-			LegacyRun run{K::KIT};
-			expect(pin_colour()).to_be_true("legacy's row pinned");
+			RootRun run{K::KIT};
+			expect(pin_colour()).to_be_true("the row pinned");
 			run.feed(Steps{}
 			             .down(kAudition, y)
 			             .hold(ButtonId::Shift)
@@ -484,26 +422,24 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 			             .turn(EncoderRole::Vertical, -10)
 			             .release(ButtonId::Shift)
 			             .up(kAudition, y));
-			legacy_after = row_colour();
-			legacy_logged = undo_step_filed();
+			expect(row_colour()).to_equal(std::optional<int32_t>{70}, "the sidebar's audition: wrapping at 72");
+			expect(undo_step_filed()).to_be_false("the sidebar's audition: no undo step");
 		}
-		expect(legacy_after).to_equal(std::optional<int32_t>{70}, "legacy moves the row's colour, wrapping at 72");
 
 		am::Rig rig{K::KIT};
-		am::LegacySide legacy{rig, false};
-		am::SceneSide scene{rig, legacy.popups()};
+		am::ShimSide scene{rig};
 		scene.enter();
-		expect(pin_colour()).to_be_true("the scene's row pinned");
+		expect(pin_colour()).to_be_true("the row pinned again");
 		auto& session = deluge::gui::ui::shared_note_edit_session();
-		session.audition_press(y, deluge::gui::views::clip_row_address_at(y));
+		session.audition_press(y, instrumentClipView.row_address_at(y));
 		uint32_t at = diff::kFirstFrameMs;
 		scene.feed(diff::Step::press(ButtonId::Shift, true), ++at);
 		scene.feed(diff::Step::turn(EncoderRole::Vertical, -10), ++at);
 		scene.feed(diff::Step::turn(EncoderRole::Vertical, -10), ++at);
 		scene.feed(diff::Step::press(ButtonId::Shift, false), ++at);
 		session.end_auditions();
-		expect(row_colour()).to_equal(legacy_after, "the same row's colour after");
-		expect(undo_step_filed()).to_equal(legacy_logged, "an undo step filed as legacy files one");
+		expect(row_colour()).to_equal(std::optional<int32_t>{70}, "the session's audition: wrapping at 72");
+		expect(undo_step_filed()).to_be_false("the session's audition: no undo step");
 	});
 
 	it("opens SELECT's menu at the clip's root, the song's in the arrangement, or the note editor's with pad selection "
@@ -511,8 +447,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	   _ {
 		const auto menu_after_select = [](const Steps& steps, size_t select_at, K k = K::SYNTH) {
 			am::Rig rig{k};
-			am::LegacySide legacy{rig, false, true};
-			am::SceneSide scene{rig, legacy.popups()};
+			am::ShimSide scene{rig};
 			scene.enter();
 			uint32_t at = diff::kFirstFrameMs;
 			std::string model;
@@ -547,35 +482,31 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	});
 
 	// Another drum selected under a kit row's param editor sends the editor back to the overview, the clip's
-	// selection cleared: an audition on another row selects it, on both sides. The scene resets on its own input only,
-	// so its side auditions too.
-	it("goes back to the overview when another drum is selected under the editor, as legacy does", _ {
+	// selection cleared: an audition on another row selects it, through the sidebar's pad and through the session.
+	it("goes back to the overview when another drum is selected under the editor, as main does", _ {
 		const uint8_t other = note_row(K::KIT, 1);
-		std::string legacy_after;
 		{
-			LegacyRun run{K::KIT};
+			RootRun run{K::KIT};
 			run.feed(editor(K::KIT));
-			expect(run.last.model).to_contain(std::string{" mode=p "}, "legacy's editor");
+			expect(run.last.model).to_contain(std::string{" mode=p "}, "the editor");
 			run.feed(Steps{}.pad(kAudition, other));
-			legacy_after = run.last.model;
+			expect(run.last.model).to_contain(std::string{" mode=o "}, "the overview");
+			expect(run.last.model).to_contain(std::string{" c0=- "}, "the clip's selection cleared");
 		}
-		expect(legacy_after).to_contain(std::string{" mode=o "}, "legacy's overview");
-		expect(legacy_after).to_contain(std::string{" c0=- "}, "legacy clears the clip's selection");
 		// A mute press on another row goes back to the overview too, and selects that row's drum, so the drum the
 		// scene follows changes with it.
 		{
-			LegacyRun run{K::KIT};
+			RootRun run{K::KIT};
 			run.feed(editor(K::KIT));
 			const ::Drum* const before = static_cast<Kit*>(getCurrentClip()->output)->selected_drum();
 			run.feed(Steps{}.pad(kMute, other));
-			expect(run.last.model).to_contain(std::string{" mode=o "}, "legacy's overview after the mute press");
+			expect(run.last.model).to_contain(std::string{" mode=o "}, "the overview after the mute press");
 			const ::Drum* const after = static_cast<Kit*>(getCurrentClip()->output)->selected_drum();
 			expect(after).not_().to_equal(before, "the mute press selects the other drum");
 		}
 
 		am::Rig rig{K::KIT};
-		am::LegacySide legacy{rig, false};
-		am::SceneSide scene{rig, legacy.popups()};
+		am::ShimSide scene{rig};
 		scene.enter();
 		uint32_t at = diff::kFirstFrameMs;
 		for (const diff::Step& step : editor(K::KIT).s) {
@@ -600,24 +531,70 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	it("makes the selected pitch's row as it resumes into the note editor, before any input, as main does", _ {
 		// CLIP's press opens the view; its release would be the scene's first input, so the case ends before it.
 		const Steps steps = note_editor(K::SYNTH).tap(ButtonId::Clip).turn(EncoderRole::Vertical, 5).hold(ButtonId::Clip);
-		const auto run = [&](diff::Side& side) {
-			side.enter();
-			uint32_t at = diff::kFirstFrameMs;
-			(void)side.frame(at);
-			for (const diff::Step& step : steps.s) {
-				side.feed(step, ++at);
-				(void)side.frame(++at);
-			}
-			return ne::model_digest() + " sel=" + std::to_string(InstrumentClipView::selected_row_y());
-		};
 		am::Rig rig{K::SYNTH};
-		am::LegacySide legacy{rig, false};
-		const std::string legacy_rows = run(legacy);
-		am::SceneSide scene{rig, legacy.popups()};
-		const std::string scene_rows = run(scene);
-		expect(static_cast<int>(am::SceneSide::scene().mode()))
-		    .to_equal(static_cast<int>(deluge::ui::scenes::automation::Mode::Note), "the scene resumed into the note editor");
-		expect(scene_rows).to_equal(legacy_rows);
+		am::ShimSide side{rig};
+		side.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		(void)side.frame(at);
+		for (const diff::Step& step : steps.s) {
+			side.feed(step, ++at);
+			(void)side.frame(++at);
+		}
+		expect(static_cast<int>(am::ShimSide::scene().mode()))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::automation::Mode::Note), "the view resumed into the note editor");
+		const uint8_t selected = InstrumentClipView::selected_row_y();
+		expect(getCurrentInstrumentClip()->getNoteRowOnScreen(selected, currentSong))
+		    .not_()
+		    .to_be_null("the selected pad row's pitch has its row");
+	});
+
+	// A select makes nothing, an expression set included: a kit row's expression shortcut selected, then a note added
+	// in the note editor, leaves the row with no expression lanes.
+	it("makes no expression lanes for a kit row's expression shortcut, a note added after", _ {
+		RootRun run{K::KIT};
+		const auto expression_set = [] {
+			::Drum* const drum = static_cast<Kit*>(getCurrentClip()->output)->selected_drum();
+			::NoteRow* const row = drum != nullptr ? getCurrentInstrumentClip()->getNoteRowForDrum(drum) : nullptr;
+			return row != nullptr ? static_cast<const void*>(row->paramManager.getExpressionParamSet()) : nullptr;
+		};
+		expect(expression_set()).to_be_null("the row starts with no expression lanes");
+		run.feed(Steps{}.pad(15, 0));
+		expect(run.last.model).to_contain(std::string{" mode=p "}, "the expression lane's editor");
+		expect(expression_set()).to_be_null("the select makes none");
+		const std::string before = ne::clip_digest(*getCurrentInstrumentClip());
+		run.feed(to_overview().then(note_editor(K::KIT)).pad(5, 6));
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).not_().to_equal(before, "the note is added");
+		expect(expression_set()).to_be_null("nor does the note");
+	});
+
+	// The knobs' rings follow the selected lane: a missing lane shows the value its first write would start from, not
+	// the last lane's.
+	it("shows a missing CC's starting value on the rings after a CC with a value, pitch bend bipolar", _ {
+		const auto rings = [] {
+			std::string out;
+			for (int32_t k = 0; k < 2; ++k) {
+				out += std::format("{}{} ", indicator_leds::knobIndicatorLevels[k],
+				                   indicator_leds::knobIndicatorBipolar[k] ? "b" : "");
+			}
+			return out;
+		};
+		const auto fresh_rings = [&](uint8_t x, uint8_t y) {
+			RootRun fresh{K::MIDI};
+			fresh.feed(Steps{}.pad(x, y));
+			return rings();
+		};
+		const std::string missing_cc = fresh_rings(0, 1);
+		const std::string bend = fresh_rings(kBendX, kBendY);
+		expect(bend).to_contain(std::string{"b"}, "pitch bend's rings are bipolar");
+		for (const auto& [x, y, want] : {std::tuple{uint8_t{0}, uint8_t{1}, missing_cc},
+		                                  std::tuple{uint8_t{kBendX}, uint8_t{kBendY}, bend}}) {
+			RootRun run{K::MIDI};
+			run.feed(Steps{}.pad(kLpfX, kLpfY).pad(4, 7).then(to_overview()));
+			const std::string written = rings();
+			run.feed(Steps{}.pad(x, y));
+			expect(rings()).to_equal(want, std::format("({},{}) after CC 74's written lane, whose rings were {}", x, y,
+			                                           written));
+		}
 	});
 
 	it("names the ledger row and the task each case waits on", _ {
@@ -651,9 +628,9 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// region write the model reads them in sees them off. Each CC is checked to have written: the lane's value moves
 	// and the undo log takes a step or a different last step.
 	it("writes a learned CC over the param editor without a ramp, as main does", _ {
-		LegacyRun run{K::SYNTH};
+		RootRun run{K::SYNTH};
 		run.feed(editor(K::SYNTH));
-		expect(automationView.interpolation).to_be_true("interpolation starts on");
+		expect(RootRun::scene().interpolation()).to_be_true("interpolation starts on");
 		run.feed(range());
 		const std::optional<project::ParamAddress> lpf = lpf_address();
 		expect(lpf.has_value()).to_be_true("the low-pass filter's lane");
@@ -693,7 +670,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// The same learned CC in the note editor over a held note: the note's region is the knobs' region, so the write
 	// reaches the region path while the automation view is the root. It steps.
 	it("writes a learned CC over a held note in the note editor as a step, as main does", _ {
-		LegacyRun run{K::SYNTH};
+		RootRun run{K::SYNTH};
 		run.feed(editor(K::SYNTH).then(range()));
 		const std::optional<project::ParamAddress> lpf = lpf_address();
 		expect(lpf.has_value()).to_be_true("the low-pass filter's lane");
@@ -718,7 +695,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// a ramped range: `main` writes no ramped node for it. Each turn is checked to have written (the lane's value
 	// moves); the turns go down from the filter's open default, three detents at a time, clear of its floor.
 	it("writes the menu's value over the param editor without a ramp, as main does", _ {
-		LegacyRun run{K::SYNTH};
+		RootRun run{K::SYNTH};
 		run.feed(editor(K::SYNTH).then(range()));
 		const std::optional<project::ParamAddress> lpf = lpf_address();
 		expect(lpf.has_value()).to_be_true("the low-pass filter's lane");
@@ -726,7 +703,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 			return;
 		}
 		run.feed(menu_view());
-		expect(automationView.onMenuView).to_be_true(run.last.model);
+		expect(automation_on_menu_view()).to_be_true(run.last.model);
 		const auto turn = [&](std::string_view label) {
 			const Probe before = probe(*lpf);
 			run.feed(Steps{}.turn(EncoderRole::Select, -3));
@@ -747,22 +724,21 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// A range lasts while its first pad is held: the upper knob edits its second end after that pad is let go. Once
 	// the hold ends, the range is gone: a knob writes the knobs' region, and no end of the range is edited again.
 	it("keeps a range while its hold lasts and no end of it after, as main does", _ {
-		LegacyRun run{K::SYNTH};
+		RootRun run{K::SYNTH};
 		run.feed(editor(K::SYNTH).down(2, 1).wait(600).down(10, 6).wait(600).up(10, 6));
 		const std::optional<project::ParamAddress> lpf = lpf_address();
 		expect(lpf.has_value()).to_be_true("the low-pass filter's lane");
 		if (!lpf) {
 			return;
 		}
-		expect(automationView.multiPadPressSelected).to_be_true("the range lasts while (2,1) is held");
+		expect(automation_range_selected()).to_be_true("the range lasts while (2,1) is held");
 		const std::vector<project::ParamNode> ranged = nodes_of(*lpf);
 		run.feed(Steps{}.turn(EncoderRole::GoldUpper, 2));
 		const std::vector<project::ParamNode> turned = nodes_of(*lpf);
 		note_digest("range kept: the upper knob over the released end:" + new_nodes(ranged, turned), run.last.model);
 		expect(new_nodes(ranged, turned).empty()).to_be_false("the range's second end is edited");
 		run.feed(Steps{}.up(2, 1));
-		expect(automationView.multiPadPressSelected).to_be_false("the range ends with its hold");
-		expect(automationView.rightPadSelectedX).to_equal(int32_t{kNoSelection});
+		expect(automation_range_selected()).to_be_false("the range ends with its hold");
 		const std::vector<project::ParamNode> released = nodes_of(*lpf);
 		run.feed(Steps{}.turn(EncoderRole::GoldUpper, 1));
 		const std::vector<project::ParamNode> after = nodes_of(*lpf);
@@ -773,7 +749,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// One pad's write is one undo step, and its lane is what one write of the same region makes: `main` writes the
 	// region twice, and the second write changes nothing.
 	it("files a single pad's write as one undo step, its lane as one write makes it, as main does", _ {
-		LegacyRun run{K::SYNTH};
+		RootRun run{K::SYNTH};
 		run.feed(editor(K::SYNTH));
 		const std::optional<project::ParamAddress> lpf = lpf_address();
 		expect(lpf.has_value()).to_be_true("the low-pass filter's lane");
@@ -809,12 +785,13 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 			return;
 		}
 		constexpr int32_t kNodeWidth = 3;
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* const stack = currentSong->setupModelStackWithCurrentClip(memory);
-		ModelStackWithAutoParam* const param =
-		    automationView.getModelStackWithParamForClip(stack, getCurrentClip(), true);
-		const int32_t left = deluge::players::valuePossiblyAtPos(*param, start - kNodeWidth);
-		const int32_t right = deluge::players::valuePossiblyAtPos(*param, start + kNodeWidth);
+		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_exact_found(*currentSong, *lpf);
+		expect(lane.has_value()).to_be_true("the low-pass filter's lane is held");
+		if (!lane) {
+			return;
+		}
+		const int32_t left = deluge::players::valuePossiblyAtPos(*lane, start - kNodeWidth);
+		const int32_t right = deluge::players::valuePossiblyAtPos(*lane, start + kNodeWidth);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		using Resolve = deluge::edits::SetParamValue::Resolve;
 		deluge::edits::SetParamValue left_edit{*lpf, left, start - kNodeWidth, kNodeWidth, Resolve::EXACT};
@@ -830,29 +807,21 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	});
 
 	it("makes a cable its sound no longer holds with a pad's write, one undo taking back both", _ {
-		// The legacy view makes the cable in a step of its own, which the undo of the write leaves (the Q-row on a
-		// write's missing cable)
-		expect_one_step_for_cable_and_write(self, Steps{}, Steps{}.pad(4, 5),
-		                                    "held_before=false held_written=true steps=2 held_undone=true");
+		expect_one_step_for_cable_and_write(self, Steps{}, Steps{}.pad(4, 5));
 	});
 
 	it("makes a cable its sound no longer holds with a knob's write with no pad held, one undo taking back both", _ {
-		// The legacy view's knob makes the cable in its value change's step, as ours does
-		expect_one_step_for_cable_and_write(self, Steps{}, Steps{}.turn(EncoderRole::GoldUpper, 3),
-		                                    "held_before=false held_written=true steps=1 held_undone=false");
+		expect_one_step_for_cable_and_write(self, Steps{}, Steps{}.turn(EncoderRole::GoldUpper, 3));
 	});
 
 	it("makes a cable its sound no longer holds with a paste, one undo taking back both", _ {
-		// The legacy view makes the cable in a step of its own, which the undo of the paste leaves (the Q-row on a
-		// write's missing cable)
 		expect_one_step_for_cable_and_write(
 		    self, Steps{}.pad(4, 5).chord(ButtonId::Learn, ButtonId::XEnc),
-		    Steps{}.hold(ButtonId::Learn).chord(ButtonId::Shift, ButtonId::XEnc).release(ButtonId::Learn),
-		    "held_before=false held_written=true steps=2 held_undone=true");
+		    Steps{}.hold(ButtonId::Learn).chord(ButtonId::Shift, ButtonId::XEnc).release(ButtonId::Learn));
 	});
 
 	it("makes a cable its lane's clear removed with a knob's write, the stopped write's own step taking back both", _ {
-		SceneRun run{K::SYNTH};
+		RootRun run{K::SYNTH};
 		run.feed(Steps{}.pad(kCableX, kCableY));
 		const project::ParamAddress cable = shortcut_cable();
 		expect(cable_held(cable)).to_be_true();
@@ -869,7 +838,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	});
 
 	it("opens no step and keeps the redo for a write whose cable the full mod matrix refuses", _ {
-		SceneRun run{K::SYNTH};
+		RootRun run{K::SYNTH};
 		const project::ParamAddress cable = shortcut_cable();
 		fill_cables(cable);
 		expect(std::ssize(deluge::edits::cables::list_at(*currentSong, owner_of(cable)))).to_equal(kMaxNumPatchCables);
@@ -889,12 +858,13 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// mutes that track, and the track moved and then removed leaves its rows as the arrangement now has them.
 	it("follows the arrangement's tracks as they are added, moved and removed beneath it", _ {
 		am::Rig rig{K::ARRANGEMENT};
-		am::LegacySide legacy{rig, false};
-		am::SceneSide scene{rig, legacy.popups()};
+		am::ShimSide scene{rig};
 		scene.enter();
 		uint32_t at = diff::kFirstFrameMs;
 		const bind::ArrangementRows& rows = deluge::gui::shell_host::arrangement_rows();
 		const auto lit = [&] {
+			// The rows' change asks for the pads again, as the command that makes it does.
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 			const diff::Frame f = scene.frame(++at);
 			std::string column;
 			for (size_t row = 0; row < diff::Mask::kRows; ++row) {
@@ -953,40 +923,40 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		expect(lit()).to_equal(before);
 	});
 
-	// Legacy's graphics routine runs the arranger's frame once per frame period, playing or stopped; a tick for input
+	// `main`'s graphics routine runs the arranger's frame once per frame period, playing or stopped; a tick for input
 	// between frames runs none.
 	it("runs the arrangement's frame once per frame period, stopped, whatever ticks between", _ {
 		am::Rig rig{K::ARRANGEMENT};
-		am::LegacySide legacy{rig, false};
-		am::SceneSide scene{rig, legacy.popups()};
+		am::ShimSide scene{rig};
 		scene.enter();
-		expect(am::SceneSide::scene().frame_driven()).to_be_true("the arrangement context is frame-driven");
+		expect(am::ShimSide::scene().frame_driven()).to_be_true("the arrangement context is frame-driven");
 		// The entry's tick ran the first frame; ticks every millisecond for ten frame periods run ten more.
 		expect(scene.arrangement_frames(1, 10 * deluge::ui::shell::kGraphicsRoutineMs)).to_equal(10u);
 	});
 
 	it("runs no arrangement frame in a clip's context", _ {
 		am::Rig rig{K::SYNTH};
-		am::LegacySide legacy{rig, false};
-		am::SceneSide scene{rig, legacy.popups()};
+		am::ShimSide scene{rig};
 		scene.enter();
-		expect(am::SceneSide::scene().frame_driven()).to_be_false("a clip's context is not frame-driven");
+		expect(am::ShimSide::scene().frame_driven()).to_be_false("a clip's context is not frame-driven");
 		expect(scene.arrangement_frames(1, 10 * deluge::ui::shell::kGraphicsRoutineMs)).to_equal(0u);
 	});
 
 	// The song's VU meter on: the arrangement's status and audition pads take no press, the track left as it was.
-	it("leaves the arrangement's sidebar alone under the VU meter, as legacy does", _ {
+	it("leaves the arrangement's sidebar alone under the VU meter, as main does", _ {
 		am::Rig rig{K::ARRANGEMENT};
-		am::LegacySide legacy{rig, false, true};
-		am::SceneSide scene{rig, legacy.popups()};
+		am::ShimSide scene{rig};
 		const diff::Case c{.name = "sidebar_under_vu_meter arrangement",
 		                   .steps = Steps{}.pad(kMute, 0).down(kAudition, 0).up(kAudition, 0).s};
 		view.knobFocus().vu_meter = true;
-		const std::string divergence = diff::report(c, diff::run(c, legacy, scene));
+		const std::vector<diff::Frame> frames = diff::record(c, scene);
 		const bool muted_any = std::ranges::any_of(deluge::gui::shell_host::arrangement_rows().tracks(),
 		                                           [](const bind::ArrangementTrack& t) { return t.muted; });
 		view.knobFocus().vu_meter = false;
-		expect(divergence).to_equal(std::string{});
+		// Each press is refused: the view's state and the model stay as the first frame shows them.
+		for (size_t i = 1; i < frames.size(); ++i) {
+			expect(frames[i].model).to_equal(frames.front().model, std::format("frame {}", i));
+		}
 		expect(muted_any).to_be_false("no track muted");
 	});
 
@@ -994,8 +964,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// track still on the screen and its audition pad still red, until its own release ends it.
 	it("keeps a row's audition held through CLIP, SESSION and KEYBOARD, as main does", _ {
 		am::Rig rig{K::ARRANGEMENT};
-		am::LegacySide legacy{rig, false};
-		am::SceneSide scene{rig, legacy.popups()};
+		am::ShimSide scene{rig};
 		scene.enter();
 		uint32_t at = diff::kFirstFrameMs;
 		const auto feed = [&](const Steps& steps) {
@@ -1025,8 +994,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// press's quick release keeps the note, as main's `setVelocity` clears the press's delete-on-release.
 	it("keeps the note a midpoint edited when the first press is let go quickly, as main does", _ {
 		am::Rig rig{K::SYNTH};
-		am::LegacySide legacy{rig, false};
-		am::SceneSide scene{rig, legacy.popups()};
+		am::ShimSide scene{rig};
 		scene.enter();
 		uint32_t at = diff::kFirstFrameMs;
 		for (const diff::Step& step : note_editor(K::SYNTH).s) {
@@ -1050,8 +1018,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// `commandStopQuantize` does. The quantize is entered directly: the scene's root leaves the tempo encoder to the host.
 	it("ends the tempo encoder's quantize with the audition's release, as main does", _ {
 		am::Rig rig{K::SYNTH};
-		am::LegacySide legacy{rig, false};
-		am::SceneSide scene{rig, legacy.popups()};
+		am::ShimSide scene{rig};
 		scene.enter();
 		uint32_t at = diff::kFirstFrameMs;
 		const uint8_t row = note_row(K::SYNTH, 0);
@@ -1065,28 +1032,18 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	});
 
 	// Three detents left under a held audition shorten the synth's first row by three squares, so square 14 is past the
-	// row's own loop end. Legacy (`main`'s code here) makes the press's velocity the instrument's default before the
-	// clip's pad press refuses a square past the row's end, so no note lands but the default has moved; the scene refuses
+	// row's own loop end. `main` makes the press's velocity the instrument's default before the
+	// clip's pad press refuses a square past the row's end, so no note lands but the default has moved; the view refuses
 	// the press whole, the row and the default as they were.
-	it("refuses a note press past a melodic row's own loop end, where legacy takes its velocity as the default", _ {
+	it("refuses a note press past a melodic row's own loop end, setting no default velocity", _ {
 		const uint8_t row = note_row(K::SYNTH, 0);
 		const Steps shortened =
 		    note_editor(K::SYNTH).down(kAudition, row).turn(EncoderRole::Horizontal, -3).up(kAudition, row);
 		const Steps press = Steps{}.down(14, 6).up(14, 6);
 		const uint8_t velocity = deluge::ui::scenes::automation::velocity_for_row(6);
 
-		LegacyRun run{K::SYNTH};
-		run.feed(shortened);
-		const std::string legacy_before = ne::clip_digest(*getCurrentInstrumentClip());
-		const uint8_t legacy_default = getCurrentInstrument()->defaultVelocity;
-		expect(legacy_default).not_().to_equal(velocity, "the default differs from the press's velocity");
-		run.feed(press);
-		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(legacy_before, "legacy adds no note");
-		expect(getCurrentInstrument()->defaultVelocity).to_equal(velocity, "legacy sets the default");
-
 		am::Rig rig{K::SYNTH};
-		am::LegacySide legacy{rig, false};
-		am::SceneSide scene{rig, legacy.popups()};
+		am::ShimSide scene{rig};
 		scene.enter();
 		uint32_t at = diff::kFirstFrameMs;
 		const auto feed = [&](const Steps& steps) {
@@ -1104,9 +1061,9 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		const uint8_t scene_default = getCurrentInstrument()->defaultVelocity;
 		expect(scene_default).not_().to_equal(velocity, "the default differs from the press's velocity");
 		feed(press);
-		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(scene_before, "the scene adds nothing");
+		expect(ne::clip_digest(*getCurrentInstrumentClip())).to_equal(scene_before, "the view adds nothing");
 		expect(getCurrentInstrument()->defaultVelocity).to_equal(scene_default, "nor sets the default");
-		// The scene is in the note editor: a press on an empty square inside the row adds its note.
+		// The view is in the note editor: a press on an empty square inside the row adds its note.
 		feed(Steps{}.down(5, 6).up(5, 6));
 		expect(ne::clip_digest(*getCurrentInstrumentClip())).not_().to_equal(scene_before, "a press inside the row adds");
 	});
@@ -1114,8 +1071,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// The audition pad's strike reaches the scene's audition: a row struck at 100 sounds at 100.
 	it("auditions a row at the strike its pad brings, past the rig's usual 64", _ {
 		am::Rig rig{K::SYNTH};
-		am::LegacySide legacy{rig, false};
-		am::SceneSide scene{rig, legacy.popups()};
+		am::ShimSide scene{rig};
 		scene.enter();
 		uint32_t at = diff::kFirstFrameMs;
 		const uint8_t row = note_row(K::SYNTH, 0);
@@ -1130,8 +1086,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// An audition pressed while the tempo encoder quantizes sounds nothing, as main's `auditioningSilently` makes it.
 	it("auditions a row silently while the tempo encoder quantizes, as main does", _ {
 		am::Rig rig{K::SYNTH};
-		am::LegacySide legacy{rig, false};
-		am::SceneSide scene{rig, legacy.popups()};
+		am::ShimSide scene{rig};
 		scene.enter();
 		uint32_t at = diff::kFirstFrameMs;
 		const uint8_t row = note_row(K::SYNTH, 0);
@@ -1151,18 +1106,14 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// A kit under AFFECT ENTIRE opens the note editor folded, from the automation view's velocity shortcut and from the
 	// instrument clip view's, where both refused it before.
 	it("opens a kit under AFFECT ENTIRE folded from the velocity shortcut, as main does", _ {
-		SceneRun run{K::KIT_AFFECT_ENTIRE};
+		RootRun run{K::KIT_AFFECT_ENTIRE};
 		run.feed(note_editor(K::KIT_AFFECT_ENTIRE));
-		expect(run.last.model).to_contain(std::string{" mode=n "}, "the scene's note editor");
-		expect(SceneRun::scene().folded()).to_be_true("folded");
+		expect(run.last.model).to_contain(std::string{" mode=n "}, "the view's note editor");
+		expect(RootRun::scene().folded()).to_be_true("folded");
 		expect(affect_entire_lit(run.last.model)).to_be_true("AFFECT ENTIRE lit while folded");
 
-		LegacyRun legacy{K::KIT_AFFECT_ENTIRE};
-		legacy.feed(note_editor(K::KIT_AFFECT_ENTIRE));
-		expect(legacy.last.model).to_contain(std::string{" mode=n "}, "legacy's shortcut no longer refuses");
-
 		// The instrument clip view's shortcut, through the host's `NOTE_VELOCITY` entry.
-		LegacyRun clip{K::KIT_AFFECT_ENTIRE};
+		RootRun clip{K::KIT_AFFECT_ENTIRE};
 		clip.feed(Steps{}.tap(ButtonId::Clip));
 		expect(static_cast<UI*>(getRootUI())).to_equal(static_cast<UI*>(&instrumentClipView), "the instrument clip view");
 		clip.feed(note_editor(K::KIT_AFFECT_ENTIRE));
@@ -1173,7 +1124,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// Every note starting in the pressed column, in every row, scaled by one ratio so the highest takes the pad's
 	// velocity: the second row's 80 becomes 110 (row 6), the first row's 60 becomes 60 * 110 / 80 = 82.5, 83.
 	it("scales a fold column's notes across its rows by one ratio, as main does", _ {
-		SceneRun run{K::KIT_AFFECT_ENTIRE, kit_shared_column};
+		RootRun run{K::KIT_AFFECT_ENTIRE, false, kit_shared_column};
 		run.feed(note_editor(K::KIT_AFFECT_ENTIRE));
 		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(60);
 		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 1, 2)).to_equal(80);
@@ -1187,7 +1138,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	});
 
 	it("takes two pads' midpoint for a second press in the held fold column, as main does", _ {
-		SceneRun run{K::KIT_AFFECT_ENTIRE};
+		RootRun run{K::KIT_AFFECT_ENTIRE};
 		run.feed(note_editor(K::KIT_AFFECT_ENTIRE).down(2, 7).down(2, 5));
 		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(109, "(127 + 91) / 2");
 		run.feed(Steps{}.up(2, 5).up(2, 7));
@@ -1197,7 +1148,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// From the held column's highest (square 2 set to 37 by its press) to the second pad's 110, over the columns with a
 	// note starting (2, 3, 5, 9, 12 and 14): 37 + 73 * i / 5, rounded.
 	it("ramps the fold's step columns between two presses, as main does", _ {
-		SceneRun run{K::KIT_AFFECT_ENTIRE};
+		RootRun run{K::KIT_AFFECT_ENTIRE};
 		run.feed(note_editor(K::KIT_AFFECT_ENTIRE).down(2, 2).down(14, 6));
 		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(37);
 		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 3)).to_equal(52);
@@ -1212,7 +1163,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// single precision lands on 31.499998 and gives 32; its device build (fast-math: the fraction a reciprocal product)
 	// lands just over the tie and gives 33, as `fold_ramp13_step7` shows on a 37-to-91 ramp's tie (69).
 	it("rounds the fold ramp's true tie half up, as main's device build does", _ {
-		SceneRun run{K::KIT_AFFECT_ENTIRE, kit_thirteen_steps};
+		RootRun run{K::KIT_AFFECT_ENTIRE, false, kit_thirteen_steps};
 		run.feed(note_editor(K::KIT_AFFECT_ENTIRE).down(2, 0).down(14, 3).up(14, 3).up(2, 0));
 		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(1);
 		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 2, 9)).to_equal(33, "step 7 of 13");
@@ -1223,10 +1174,10 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// snapshot, but one: two pads in one column fine-tuned move once, 101 where `main` shows 102.
 	it("replays main's recorded kit fold to the values main shows", _ {
 		const K k = K::KIT_AFFECT_ENTIRE;
-		SceneRun run{k, main_kit_song};
+		RootRun run{k, false, main_kit_song};
 		Steps done = main_kit_fold(KitFold::Folded);
 		run.feed(done);
-		expect(SceneRun::scene().folded()).to_be_true("fold_kit_folded: folded");
+		expect(RootRun::scene().folded()).to_be_true("fold_kit_folded: folded");
 		const auto to = [&](KitFold stage) {
 			const Steps all = main_kit_fold(stage);
 			run.feed(Steps{.s = {all.s.begin() + static_cast<std::ptrdiff_t>(done.s.size()), all.s.end()}});
@@ -1244,13 +1195,13 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		to(KitFold::TwoPadsFine);
 		expect(square_velocity(k, 1, 6)).to_equal(101, "fold_two_pads_fine: `main` 102, moving the column twice");
 		to(KitFold::ToggleAuditionHeld);
-		expect(SceneRun::scene().folded()).to_be_true("fold_toggle_audition_held: still folded");
+		expect(RootRun::scene().folded()).to_be_true("fold_toggle_audition_held: still folded");
 		to(KitFold::RampHeld);
 		expect(square_velocity(k, 0, 0)).to_equal(37, "fold_ramp13_held: L 37");
 		expect(square_velocity(k, 0, 12)).to_equal(91, "R 91");
 		expect(square_velocity(k, 1, 7)).to_equal(69, "step 7 of 13 on its tie");
 		to(KitFold::Unfolded);
-		expect(SceneRun::scene().folded()).to_be_false("fold_kit_unfolded: unfolded");
+		expect(RootRun::scene().folded()).to_be_false("fold_kit_unfolded: unfolded");
 		to(KitFold::Step7);
 		expect(square_velocity(k, 1, 7)).to_equal(69, "fold_ramp13_step7: 69");
 	});
@@ -1259,7 +1210,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// `main` shows at `scale_tie_row0_velocity` (its scale 55 / 110 is exact in single precision too).
 	it("rounds a fold scale's true tie up, as main shows", _ {
 		const K k = K::KIT_AFFECT_ENTIRE;
-		SceneRun run{k, main_kit_scale_tie};
+		RootRun run{k, false, main_kit_scale_tie};
 		run.feed(main_kit_fold(KitFold::Folded).down(4, 3).up(4, 3));
 		expect(square_velocity(k, 1, 4)).to_equal(55);
 		expect(square_velocity(k, 0, 4)).to_equal(28, "27.5, rounded up");
@@ -1270,7 +1221,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// precision lands below the tie. The scripts' differences list it.
 	it("rounds a fold scale's true tie up where main's single precision rounds it down", _ {
 		const K k = K::KIT_AFFECT_ENTIRE;
-		SceneRun run{k, main_kit_scale_down};
+		RootRun run{k, false, main_kit_scale_down};
 		run.feed(main_kit_fold(KitFold::Folded).down(13, 2).turn(EncoderRole::Horizontal, 1).up(13, 2));
 		expect(square_velocity(k, 0, 13)).to_equal(19);
 		expect(square_velocity(k, 1, 13)).to_equal(38);
@@ -1281,11 +1232,11 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 
 	it("replays main's recorded synth fold to the values main shows", _ {
 		const K k = K::SYNTH;
-		SceneRun run{k, main_synth_song};
+		RootRun run{k, false, main_synth_song};
 		run.feed(main_synth_fold(SynthFold::Unfolded));
-		expect(SceneRun::scene().folded()).to_be_false("synth_unfolded_editor");
+		expect(RootRun::scene().folded()).to_be_false("synth_unfolded_editor");
 		run.feed(Steps{}.tap(ButtonId::AffectEntire));
-		expect(SceneRun::scene().folded()).to_be_true("synth_folded");
+		expect(RootRun::scene().folded()).to_be_true("synth_folded");
 		run.feed(Steps{}.down(5, 4));
 		expect(square_velocity(k, 1, 5)).to_equal(73, "synth_fold_press: 73");
 		run.feed(Steps{}.turn(EncoderRole::Horizontal, 1));
@@ -1295,7 +1246,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 
 	// A press there holds nothing: a press in another column after it sets that column alone, with no ramp from it.
 	it("ignores a fold press on a column where no note starts, holding nothing, as main does", _ {
-		SceneRun run{K::KIT_AFFECT_ENTIRE};
+		RootRun run{K::KIT_AFFECT_ENTIRE};
 		run.feed(note_editor(K::KIT_AFFECT_ENTIRE));
 		const std::string before = ne::clip_digest(*getCurrentInstrumentClip());
 		const int32_t undo = ne::undo_steps();
@@ -1311,7 +1262,7 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// The horizontal encoder with a fold press held moves each held column's notes a step a detent. Two pads held in
 	// one column move it once a detent: `main` walks the presses, moving it twice.
 	it("fine-tunes each held fold column once a detent, two pads in one column included", _ {
-		SceneRun run{K::KIT_AFFECT_ENTIRE};
+		RootRun run{K::KIT_AFFECT_ENTIRE};
 		run.feed(note_editor(K::KIT_AFFECT_ENTIRE).down(2, 5));
 		expect(square_velocity(K::KIT_AFFECT_ENTIRE, 0, 2)).to_equal(91);
 		run.feed(Steps{}.turn(EncoderRole::Horizontal, 1));
@@ -1329,87 +1280,86 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 	// With an audition or the horizontal encoder's button held it does nothing: `main` toggles only with no UI mode
 	// active.
 	it("toggles a synth's fold with AFFECT ENTIRE, Fold and Unfold, the LED following, as main does", _ {
-		SceneRun run{K::SYNTH};
+		RootRun run{K::SYNTH};
 		run.feed(note_editor(K::SYNTH));
-		expect(SceneRun::scene().folded()).to_be_false();
+		expect(RootRun::scene().folded()).to_be_false();
 		expect(affect_entire_lit(run.last.model)).to_be_false("unfolded: AFFECT ENTIRE dark");
 		const int32_t undo = ne::undo_steps();
 		run.feed(Steps{}.tap(ButtonId::AffectEntire));
-		expect(SceneRun::scene().folded()).to_be_true("folded");
+		expect(RootRun::scene().folded()).to_be_true("folded");
 		expect(run.last.model).to_contain(std::string{" mode=n "}, "the editor kept");
 		expect(affect_entire_lit(run.last.model)).to_be_true("folded: AFFECT ENTIRE lit");
 		expect(run.popups).to_contain(std::string{"Fold"});
 		run.popups.clear();
 		run.feed(Steps{}.tap(ButtonId::AffectEntire));
-		expect(SceneRun::scene().folded()).to_be_false("unfolded");
+		expect(RootRun::scene().folded()).to_be_false("unfolded");
 		expect(run.popups).to_contain(std::string{"Unfold"});
 		expect(ne::undo_steps()).to_equal(undo, "a toggle files no undo step");
 		const uint8_t row = note_row(K::SYNTH, 0);
 		run.feed(Steps{}.down(kAudition, row).tap(ButtonId::AffectEntire).up(kAudition, row));
-		expect(SceneRun::scene().folded()).to_be_false("an audition held refuses the toggle");
+		expect(RootRun::scene().folded()).to_be_false("an audition held refuses the toggle");
 		run.feed(Steps{}.hold(ButtonId::XEnc).tap(ButtonId::AffectEntire).release(ButtonId::XEnc));
-		expect(SceneRun::scene().folded()).to_be_false("the horizontal encoder's button held refuses the toggle");
+		expect(RootRun::scene().folded()).to_be_false("the horizontal encoder's button held refuses the toggle");
 	});
 
 	// A kit's fold is its affect-entire: AFFECT ENTIRE in the folded editor turns it off and unfolds onto the selected
 	// row, as the clip's own toggle does.
 	it("unfolds a kit by turning its affect-entire off, the editor kept, as main does", _ {
-		SceneRun run{K::KIT_AFFECT_ENTIRE};
+		RootRun run{K::KIT_AFFECT_ENTIRE};
 		run.feed(note_editor(K::KIT_AFFECT_ENTIRE).tap(ButtonId::AffectEntire));
 		expect(getCurrentInstrumentClip()->affectEntire).to_be_false("the kit's affect-entire off");
-		expect(SceneRun::scene().folded()).to_be_false();
+		expect(RootRun::scene().folded()).to_be_false();
 		expect(run.last.model).to_contain(std::string{" mode=n "});
 		expect(run.popups).to_contain(std::string{"Unfold"});
 		run.feed(Steps{}.tap(ButtonId::AffectEntire));
 		expect(getCurrentInstrumentClip()->affectEntire).to_be_true("on again");
-		expect(SceneRun::scene().folded()).to_be_true();
+		expect(RootRun::scene().folded()).to_be_true();
 	});
 
 	// The melodic flag is the scene's, one for every non-kit clip, unsaved: it outlives leaving the editor, and a fresh
 	// scene (a boot) starts unfolded.
 	it("keeps a synth's fold through leaving the editor and loses it on a fresh start, as main does", _ {
 		{
-			SceneRun run{K::SYNTH};
+			RootRun run{K::SYNTH};
 			run.feed(note_editor(K::SYNTH).tap(ButtonId::AffectEntire).then(to_overview()));
 			expect(run.last.model).to_contain(std::string{" mode=o "}, "the overview");
-			expect(SceneRun::scene().folded()).to_be_false("off the editor");
+			expect(RootRun::scene().folded()).to_be_false("off the editor");
 			run.feed(note_editor(K::SYNTH));
-			expect(SceneRun::scene().folded()).to_be_true("back in the editor, folded");
+			expect(RootRun::scene().folded()).to_be_true("back in the editor, folded");
 		}
-		SceneRun fresh{K::SYNTH};
+		RootRun fresh{K::SYNTH};
 		fresh.feed(note_editor(K::SYNTH));
-		expect(SceneRun::scene().folded()).to_be_false("a fresh start");
+		expect(RootRun::scene().folded()).to_be_false("a fresh start");
 	});
 
 	// A fold ramp and a fine-tune in one hold file one undo step.
 	it("files a fold hold's ramp and fine-tune as one undo step, as main does", _ {
-		SceneRun run{K::KIT_AFFECT_ENTIRE};
+		RootRun run{K::KIT_AFFECT_ENTIRE};
 		run.feed(note_editor(K::KIT_AFFECT_ENTIRE));
 		const int32_t undo = ne::undo_steps();
 		run.feed(Steps{}.down(2, 2).down(14, 6).turn(EncoderRole::Horizontal, 1).up(14, 6).up(2, 2));
 		expect(ne::undo_steps()).to_equal(undo + 1);
 	});
 
-	// `main`'s AFFECT ENTIRE LED in the note editor shows the fold, not the clip's affect-entire: legacy's view, which
-	// has no melodic fold, lights it for a kit under affect-entire only.
-	it("lights AFFECT ENTIRE in legacy's note editor for a kit under affect-entire only, as main does", _ {
+	// `main`'s AFFECT ENTIRE LED in the note editor shows the fold: a kit under affect-entire opens folded, a synth
+	// unfolded.
+	it("lights AFFECT ENTIRE in the note editor for a kit under affect-entire, not an unfolded synth, as main does", _ {
 		const auto lit = [] { return indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::AFFECT_ENTIRE)]; };
-		LegacyRun synth{K::SYNTH};
+		RootRun synth{K::SYNTH};
 		synth.feed(note_editor(K::SYNTH));
 		expect(synth.last.model).to_contain(std::string{" mode=n "});
 		expect(static_cast<bool>(lit())).to_be_false("a synth's editor, unfolded");
-		LegacyRun kit{K::KIT_AFFECT_ENTIRE};
+		RootRun kit{K::KIT_AFFECT_ENTIRE};
 		kit.feed(note_editor(K::KIT_AFFECT_ENTIRE));
 		expect(static_cast<bool>(lit())).to_be_true("a kit under affect-entire");
 	});
 
 	// CROSS_SCREEN alone toggles the arrangement's follow mode, which keeps the screen on the play cursor as playback
-	// leaves it; CROSS_SCREEN held over another button's press leaves the mode as it is. The live side never runs the
-	// arranger's frame or its CROSS_SCREEN release, so the scene's are checked here on their own.
+	// leaves it; CROSS_SCREEN held over another button's press leaves the mode as it is. The follow runs in the view's
+	// frames, ticked here over a frame period.
 	it("follows the play cursor in the arrangement's follow mode, CROSS_SCREEN alone toggling it", _ {
 		am::Rig rig{K::ARRANGEMENT};
-		am::LegacySide legacy{rig, false};
-		am::SceneSide scene{rig, legacy.popups()};
+		am::ShimSide scene{rig};
 		scene.enter();
 		// The arrangement played from its start, as PLAY in the arranger plays it.
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
@@ -1435,7 +1385,8 @@ describe automation_differential("scenes/automation AutomationScene against Auto
 		const int32_t start = rows.navigation().x_scroll;
 		const auto zoom = static_cast<int32_t>(rows.navigation().x_zoom);
 		arrangement.lastProcessedPos = start + zoom * 20;
-		(void)scene.frame(++at);
+		// The view's frames over the next frame period, which run the follow.
+		(void)scene.arrangement_frames(at + 1, at + 40);
 		expect(rows.navigation().x_scroll).to_be_greater_than(start, "the screen follows the play cursor");
 		playbackHandler.endPlayback();
 	});

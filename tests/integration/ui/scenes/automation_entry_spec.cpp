@@ -13,8 +13,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/views/automation_root.h"
-#include "gui/views/automation_view.h"
-#include "gui/views/instrument_clip_helpers.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -77,11 +75,11 @@ void dispatched() {
 	deluge::gui::shell_host::dispatchRootViewOpens();
 }
 
-/// @brief The note-editing state, the clip's last selected shortcut and the automation view's editor kind.
+/// @brief The note-editing state, the clip's last selected shortcut and the automation view's mode.
 std::string entry_state() {
 	const Clip* clip = getCurrentClip();
-	return std::format("{} | shortcut={},{} type={}", ne::ui_digest(), clip->lastSelectedParamShortcutX,
-	                   clip->lastSelectedParamShortcutY, static_cast<int32_t>(automationView.automationParamType));
+	return std::format("{} | shortcut={},{} mode={}", ne::ui_digest(), clip->lastSelectedParamShortcutX,
+	                   clip->lastSelectedParamShortcutY, static_cast<int32_t>(automation_scene_root().scene().mode()));
 }
 
 /// @brief The pads and the display at `kFrameMs`, which one run of a twin compares with the other's.
@@ -103,7 +101,7 @@ Drum* drum_on_row(uint8_t y) {
 /// @brief @p drum selected on the current kit as a MIDI note's selection makes it (`Kit::possiblySetSelectedDrum…`):
 ///        not through either view's handlers.
 void select_drum_from_outside(Drum* drum) {
-	deluge::gui::views::clip_set_selected_drum(drum, true, static_cast<Kit*>(getCurrentClip()->output));
+	instrumentClipView.setSelectedDrum(drum, true, static_cast<Kit*>(getCurrentClip()->output));
 }
 
 /// @brief The current clip's selected param: its table and its target, or "none".
@@ -127,7 +125,7 @@ char editor() {
 	if (getRootUI() != &automationView) {
 		return '-';
 	}
-	return automationView.inNoteEditor() ? 'n' : automationView.inAutomationEditor() ? 'p' : 'o';
+	return automation_in_note_editor() ? 'n' : automation_in_automation_editor() ? 'p' : 'o';
 }
 
 } // namespace
@@ -150,8 +148,6 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 
 		expect(legacy).to_contain(std::string{"root=t"});
 		expect(editor()).to_equal('n');
-		expect(static_cast<int32_t>(automationView.automationParamType))
-		    .to_equal(static_cast<int32_t>(AutomationParamType::NOTE_VELOCITY));
 		expect(getCurrentClip()->lastSelectedParamShortcutX).to_equal(int32_t{kShortcutX});
 		expect(getCurrentClip()->lastSelectedParamShortcutY).to_equal(int32_t{kShortcutY});
 		expect(deluge::gui::ui::note_edit::row_auditioned(kRow)).to_be_true();
@@ -236,11 +232,11 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		run.begin({Step::pad(kAudition, 0, true), Step::pad(kAudition, 0, false), Step::pad(kLpfX, kLpfY, true),
 		           Step::pad(kLpfX, kLpfY, false)});
 		expect(editor()).to_equal('p');
-		const uint8_t selected = deluge::gui::views::clip_selected_row_y();
+		const uint8_t selected = InstrumentClipView::selected_row_y();
 		select_drum_from_outside(drum_on_row(2));
 		expect(editor()).to_equal('o');
 		// The session's selected row is the audition's, not the drum's.
-		expect(deluge::gui::views::clip_selected_row_y()).to_equal(selected);
+		expect(InstrumentClipView::selected_row_y()).to_equal(selected);
 	});
 
 	it("keeps the param editor when the same drum is selected again, or with affect-entire on", _ {
@@ -336,12 +332,10 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 	it("clears a selected cable the menu deleted while the view was away, as the view comes back", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
-		automation_host_on(&automation_scene_root());
 		Clip* const clip = getCurrentClip();
 		PatchCableSet* const set = clip->getCurrentParamManager()->getPatchCableSetAllowJibberish();
 		expect(set).not_().to_be_null();
 		if (set == nullptr || set->numPatchCables == 0) {
-			automation_host_on(nullptr);
 			return;
 		}
 		const PatchCable& cable = set->patchCables[0];
@@ -349,7 +343,6 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		    deluge::modulation::params::Kind::PatchCable, PatchCableSet::getParamId(cable.destination, cable.from));
 		expect(depth.has_value()).to_be_truthy();
 		if (!depth) {
-			automation_host_on(nullptr);
 			return;
 		}
 		clip->selectedParam = *depth;
@@ -367,18 +360,15 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		expect(deluge::edits::cables::index_of_depth(set->cableList(), depth->target.id).has_value()).to_be_false();
 		automation_scene_root().focusRegained();
 		expect(selection()).to_equal(std::string{"none"});
-		automation_host_on(nullptr);
 	});
 
 	it("clears a selected cable gone from the model's list before the player follows, as the view comes back", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
-		automation_host_on(&automation_scene_root());
 		Clip* const clip = getCurrentClip();
 		PatchCableSet* const set = clip->getCurrentParamManager()->getPatchCableSetAllowJibberish();
 		expect(set).not_().to_be_null();
 		if (set == nullptr || set->numPatchCables == 0) {
-			automation_host_on(nullptr);
 			return;
 		}
 		const PatchCable cable = set->patchCables[0];
@@ -388,7 +378,6 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		expect(depth.has_value()).to_be_truthy();
 		expect(index.has_value()).to_be_truthy();
 		if (!depth || !index) {
-			automation_host_on(nullptr);
 			return;
 		}
 		clip->selectedParam = *depth;
@@ -400,18 +389,15 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		automation_scene_root().focusRegained();
 		expect(selection()).to_equal(std::string{"none"});
 		deluge::modulation::publishDirtyLanes(true);
-		automation_host_on(nullptr);
 	});
 
 	it("refreshes the editor for a write to the cable it shows after a cable ahead of it in edit order is removed", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
-		automation_host_on(&automation_scene_root());
 		Clip* const clip = getCurrentClip();
 		PatchCableSet* const set = clip->getCurrentParamManager()->getPatchCableSetAllowJibberish();
 		expect(set).not_().to_be_null();
 		if (set == nullptr || set->numPatchCables == 0) {
-			automation_host_on(nullptr);
 			return;
 		}
 		// The cable last in the model's edit order, so a cable removed ahead of it moves it
@@ -427,14 +413,12 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		}
 		expect(shown_edit).to_be_greater_than(size_t{0});
 		if (shown == nullptr || shown_edit == 0) {
-			automation_host_on(nullptr);
 			return;
 		}
 		const std::optional<deluge::project::PluginParam> depth = deluge::bridge::pluginParamOf(
 		    deluge::modulation::params::Kind::PatchCable, PatchCableSet::getParamId(shown->destination, shown->from));
 		expect(depth.has_value()).to_be_truthy();
 		if (!depth) {
-			automation_host_on(nullptr);
 			return;
 		}
 		const deluge::project::OwnerId owner = deluge::project::OwnerId::instrument(clip->output->id().value_or(0));
@@ -465,7 +449,6 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		expect(deluge::edits::cables::index_of_depth(set->cableList(), depth->target.id))
 		    .to_equal(std::optional<size_t>{shown_edit - 1});
 		expect(automation_possibly_refresh_editor_grid(clip, shown_at)).to_be_true();
-		automation_host_on(nullptr);
 	});
 
 	it("opens a kit's own param from the host chain's table, and a kit row's from the instrument's", _ {
