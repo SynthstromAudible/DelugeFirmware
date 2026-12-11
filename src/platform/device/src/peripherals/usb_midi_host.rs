@@ -13,6 +13,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 const PACKET_BYTES: usize = 4;
 
 static ATTACHED: AtomicBool = AtomicBool::new(false);
+/// Set by [`deluge_host_usb_midi_host_mode`]: the controller reads as a USB host.
+static HOST_MODE: AtomicBool = AtomicBool::new(false);
 /// Set by every attach or detach, so the next read starts its decoder afresh.
 static DECODER_RESET: AtomicBool = AtomicBool::new(false);
 /// Queued transfers, oldest first; each holds its packets in order.
@@ -27,6 +29,11 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// Whether a test has attached the peripheral connection.
 pub fn attached() -> bool {
     ATTACHED.load(Ordering::Relaxed)
+}
+
+/// Whether a test has put the controller in USB host mode.
+pub fn host_mode() -> bool {
+    HOST_MODE.load(Ordering::Relaxed)
 }
 
 /// Takes the oldest queued packet, if any.
@@ -58,6 +65,14 @@ pub extern "C" fn deluge_host_usb_midi_attach(attached: bool) {
     lock(&OUTPUT).clear();
     ATTACHED.store(attached, Ordering::Relaxed);
     DECODER_RESET.store(true, Ordering::Relaxed);
+}
+
+/// Puts the controller in USB host mode (`true`) or back to peripheral mode (`false`, the default). In host mode no
+/// computer reads as connected, while the attached connection's port carries what the app sends to the hosted device
+/// in slot 0, which shares that port.
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_host_usb_midi_host_mode(host: bool) {
+    HOST_MODE.store(host, Ordering::Relaxed);
 }
 
 /// Queues `count` 4-byte USB-MIDI 1.0 event packets at `packets` as one transfer. Ignored while detached.
@@ -96,6 +111,7 @@ pub unsafe extern "C" fn deluge_host_usb_midi_out_take(dst: *mut u8, cap: u32) -
 
 abi_pin!(
     deluge_host_usb_midi_attach,
+    deluge_host_usb_midi_host_mode,
     deluge_host_usb_midi_in,
     deluge_host_usb_midi_out_take,
 );

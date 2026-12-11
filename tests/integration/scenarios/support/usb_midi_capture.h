@@ -66,8 +66,7 @@ inline Bytes sysex_bytes(const std::vector<Packet>& packets) {
 ///        replies come back through the harness's out-take, where `collect` reads them.
 class SysexLoopback {
 public:
-	SysexLoopback(const char* name, uint8_t cable)
-	    : device{midi::Device::hosted(name, 0, 0, 0, false)}, cable_{cable} {}
+	SysexLoopback(const char* name, uint8_t cable) : device{midi::Device::hosted(name, 0, 0, false)}, cable_{cable} {}
 
 	/// @brief Attaches the harness's USB connection and routes the device to it.
 	void attach() {

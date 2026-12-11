@@ -220,13 +220,12 @@ pub extern "C" fn deluge_midi_service() {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_usb_is_host() -> bool {
-    stub_log!("deluge_midi_usb_is_host");
-    false
+    crate::peripherals::usb_midi_host::host_mode()
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_usb_peripheral_connected() -> bool {
-    crate::peripherals::usb_midi_host::attached()
+    crate::peripherals::usb_midi_host::attached() && !crate::peripherals::usb_midi_host::host_mode()
 }
 
 #[unsafe(no_mangle)]

@@ -78,7 +78,7 @@ public:
 	static void check_incoming_usb();
 	/// Reads every connected USB-MIDI device's received packets and handles them.
 	void checkIncomingUsbMidi();
-	/// Handles one received packet from @p cable: a SysEx chunk goes to the cable's reassembler, anything else is
+	/// Handles one received packet from @p from: a SysEx chunk goes to the group's reassembler, anything else is
 	/// received as a message at the packet's stamp.
 	void receivePacket(deluge::midi::GroupRef from, const DelugeMidiUmp& packet);
 
@@ -172,10 +172,10 @@ public:
 	void midiMessageReceived(deluge::midi::GroupRef from, const deluge::midi::Message& message,
 	                         uint32_t* timer = nullptr);
 
-	/// Acts on a SysEx message @p cable completed and its protocol routed.
+	/// Acts on a SysEx message the group of @p from completed and its protocol routed.
 	///
 	/// @param from The device and group the SysEx arrived on
-	/// @param received The message, framed by `F0` and `F7`, in the cable's reassembly buffer, and its request
+	/// @param received The message, framed by `F0` and `F7`, in the group's reassembly buffer, and its request
 	void midiSysexReceived(deluge::midi::GroupRef from, const deluge::midi::ReceivedSysex& received);
 
 private:

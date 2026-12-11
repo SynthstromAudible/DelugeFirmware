@@ -653,7 +653,7 @@ void View::noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t chann
 		switch (thingPressedForMidiLearn) {
 
 		case MidiLearn::DRUM_INPUT: {
-			// The row's bend range and velocity from.device() come with the learn (LearnMapping's input).
+			// The row's bend range and the device's velocity-to-level come with the learn (LearnMapping's input).
 			LearnedMIDI learned;
 			learned.cable = &from.device();
 			learned.channelOrZone = channelOrZone;
@@ -682,7 +682,7 @@ void View::noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t chann
 			// when doing the "learn MPE input" multi-finger trick.
 			clearMelodicInstrumentMonoExpressionIfPossible();
 
-			// The bend ranges and the velocity from.device() come with the learn (LearnMapping's input).
+			// The bend ranges and the device's velocity-to-level come with the learn (LearnMapping's input).
 			LearnedMIDI learned;
 			learned.channelOrZone = channelOrZone;
 			learned.cable = &from.device();

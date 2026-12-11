@@ -219,8 +219,8 @@ Device* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, uint16_t vendo
 	if (!memory) {
 		return nullptr;
 	}
-	Device* device = new (memory)
-	    Device(Device::hosted(gotAName ? *name : std::string{}, vendorId, productId, 0, midiEngine.midiThru));
+	Device* device =
+	    new (memory) Device(Device::hosted(gotAName ? *name : std::string{}, vendorId, productId, midiEngine.midiThru));
 
 	// Store record of this device. We reserved space above, so this can't throw.
 	hostedMIDIDevices.insert(
@@ -283,6 +283,9 @@ void forgetHeldNotes() {
 		cable->group().forget_held();
 	}
 }
+
+// A device takes one route per slot it is connected through, so a route is never dropped for want of room
+static_assert(deluge::midi::Routes::kMaxRoutes >= MAX_NUM_USB_MIDI_DEVICES);
 
 // Create the midi device configuration and add to the USB midi array
 extern "C" void hostedDeviceConfigured(int32_t ip, int32_t midiDeviceNum) {
@@ -635,9 +638,15 @@ void factoryReset(bool showPopup) {
 	// May give an error (e.g. no such file), but there is no real consequence from that.
 	(void)deluge::io::unlink(MIDI_DEVICES_XML);
 
-	upstreamUSBMIDICable1 = Device::upstream(UpstreamPort::Midi, midiEngine.midiThru);
-	upstreamUSBMIDICable2 = Device::upstream(UpstreamPort::Mpe, midiEngine.midiThru);
-	upstreamUSBMIDICable3 = Device::upstream(UpstreamPort::Sysex, midiEngine.midiThru);
+	// Back to factory settings, still connected: a computer plugged in keeps its routes until it goes
+	const auto reset = [](Device& device, Device factory) {
+		factory.routes() = device.routes();
+		factory.connection() = device.connection();
+		device = std::move(factory);
+	};
+	reset(upstreamUSBMIDICable1, Device::upstream(UpstreamPort::Midi, midiEngine.midiThru));
+	reset(upstreamUSBMIDICable2, Device::upstream(UpstreamPort::Mpe, midiEngine.midiThru));
+	reset(upstreamUSBMIDICable3, Device::upstream(UpstreamPort::Sysex, midiEngine.midiThru));
 	dinMIDIPorts = dinDevice();
 
 	recountSmallestMPEZones();

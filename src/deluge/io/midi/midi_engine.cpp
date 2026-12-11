@@ -316,7 +316,8 @@ bool MidiEngine::sendSysex(DelugeMidiPort port, uint8_t cable, std::span<const u
 }
 
 void MidiEngine::pumpOutgoingSysex() {
-	if (!deluge_midi_usb_peripheral_connected()) {
+	// Only as a peripheral: in host mode no computer is ever connected, and hosted slot 0 shares the port
+	if (!deluge_midi_usb_is_host() && !deluge_midi_usb_peripheral_connected()) {
 		const DelugeMidiPort peripheral = usbPeripheralPort();
 		const bool abandoned = std::ranges::any_of(outgoingSysex, [peripheral](const PooledSender& p) {
 			return p.claimed && p.port == peripheral && p.sender.busy();
@@ -438,7 +439,7 @@ void MidiEngine::midiSysexReceived(deluge::midi::GroupRef from, const deluge::mi
 		return;
 	}
 	const auto& command = std::get<DelugeCommand>(request);
-	// The handlers take the from.device()'s own reassembly buffer, writable, from the command byte through the F7: the
+	// The handlers take the group's own reassembly buffer, writable, from the command byte through the F7: the
 	// command's payload is a read-only view of the same bytes, so its offset into the message picks them out
 	const auto payloadOffset = static_cast<size_t>(command.payload.data() - received.message.data());
 	uint8_t* const payloadStart = received.message.subspan(payloadOffset).data();
@@ -668,7 +669,7 @@ void MidiEngine::midiMessageReceived(deluge::midi::GroupRef from, const Message&
 				playbackHandler.pitchBendReceived(from, channel, data1, data2, &shouldDoMidiThruNow);
 				break;
 
-			default: // system messages, when this from.device() does not receive clock
+			default: // system messages, when this device does not receive clock
 				break;
 			}
 		}

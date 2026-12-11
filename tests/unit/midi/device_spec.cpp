@@ -51,33 +51,28 @@ describe device("device", $ {
 		expect(mpe.group().zones(Direction::Out).lower_last_member()).to_equal(uint8_t{7});
 		expect(mpe.group().zones(Direction::Out).upper_last_member()).to_equal(uint8_t{8});
 		expect(mpe.settings().receive_clock).to_equal(false);
-		expect(mpe.group_number()).to_equal(uint8_t{1});
 
 		const Device midi = Device::upstream(UpstreamPort::Midi, false);
 		expect(midi.group().zones(Direction::In).lower_last_member()).to_equal(uint8_t{0});
 		expect(midi.group().zones(Direction::In).upper_last_member()).to_equal(uint8_t{15});
 		expect(midi.settings().receive_clock).to_equal(true);
-		expect(midi.group_number()).to_equal(uint8_t{0});
 
 		const Device sysex = Device::upstream(UpstreamPort::Sysex, false);
 		expect(sysex.settings().receive_clock).to_equal(false);
-		expect(sysex.group_number()).to_equal(uint8_t{2});
 
 		expect(Device::din(true).settings().thru).to_equal(true);
 		expect(Device::din(true).kind()).to_equal(DeviceKind::Din);
 
-		const Device lumi = Device::hosted("Lumi", 0x2af4, 0xe00, 0, false);
+		const Device lumi = Device::hosted("Lumi", 0x2af4, 0xe00, false);
 		expect(lumi.kind()).to_equal(DeviceKind::Hosted);
 		expect(lumi.vendor_id()).to_equal(uint16_t{0x2af4});
 		expect(lumi.product_id()).to_equal(uint16_t{0xe00});
-		expect(lumi.port()).to_equal(uint8_t{0});
 		expect(lumi.name()).to_equal(std::string{"Lumi"});
-		expect(lumi.group_number()).to_equal(uint8_t{0});
 	});
 
 	it("wants a channel message outside the output zones' member channels", _ {
 		for (Device device : {Device::din(false), Device::upstream(UpstreamPort::Midi, false),
-		                      Device::hosted("x", 1, 2, 0, false)}) {
+		                      Device::hosted("x", 1, 2, false)}) {
 			expect(wants_output(device, Message::note_on(3, 60, 100), std::nullopt)).to_equal(true);
 			(void)device.group().set_zones(Direction::Out, 5, 15);
 			expect(wants_output(device, Message::note_on(3, 60, 100), std::nullopt)).to_equal(false);
@@ -104,7 +99,7 @@ describe device("device", $ {
 	it("sends system messages to DIN always and to USB only with clock out on", _ {
 		Device din = Device::din(false);
 		Device upstream = Device::upstream(UpstreamPort::Midi, false);
-		Device hosted = Device::hosted("x", 1, 2, 0, false);
+		Device hosted = Device::hosted("x", 1, 2, false);
 		for (Device* device : {&din, &upstream, &hosted}) {
 			device->settings().send_clock = false;
 		}
@@ -118,7 +113,7 @@ describe device("device", $ {
 	});
 
 	it("keeps routes ordered by port, replacing one with the same port and group", _ {
-		Device device = Device::hosted("x", 1, 2, 0, false);
+		Device device = Device::hosted("x", 1, 2, false);
 		expect(device.routes().add({.port = 9, .group = 0, .may_send = true})).to_equal(true);
 		expect(device.routes().add({.port = 3, .group = 0, .may_send = false})).to_equal(true);
 		expect(routes_of(device)).to_equal(std::vector<Route>{{3, 0, false}, {9, 0, true}});

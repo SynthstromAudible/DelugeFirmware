@@ -121,12 +121,9 @@ public:
 		device.settings_.receive_clock = port == UpstreamPort::Midi;
 		return device;
 	}
-	/// @param port Which USB-MIDI cable of the hosted endpoint this device is.
-	[[nodiscard]] static Device hosted(std::string name, uint16_t vendor_id, uint16_t product_id, uint8_t port,
-	                                   bool thru) {
+	[[nodiscard]] static Device hosted(std::string name, uint16_t vendor_id, uint16_t product_id, bool thru) {
 		Device device{DeviceKind::Hosted, thru};
 		device.set_identity(std::move(name), vendor_id, product_id);
-		device.port_ = port;
 		return device;
 	}
 
@@ -135,7 +132,6 @@ public:
 	[[nodiscard]] const std::string& name() const { return name_; }
 	[[nodiscard]] constexpr uint16_t vendor_id() const { return vendor_id_; }
 	[[nodiscard]] constexpr uint16_t product_id() const { return product_id_; }
-	[[nodiscard]] constexpr uint8_t port() const { return port_; }
 	/// @brief A hosted device takes the name and USB ids it is seen with.
 	void set_identity(std::string name, uint16_t vendor_id, uint16_t product_id) {
 		name_ = std::move(name);
@@ -146,10 +142,6 @@ public:
 	/// @brief The device's protocol state (one group while a device is one group).
 	[[nodiscard]] constexpr GroupProtocol& group() { return group_; }
 	[[nodiscard]] constexpr const GroupProtocol& group() const { return group_; }
-	/// @brief The group (USB cable) the device sends on: an upstream port's cable, else 0.
-	[[nodiscard]] constexpr uint8_t group_number() const {
-		return kind_ == DeviceKind::Upstream ? std::to_underlying(upstream_port_) : uint8_t{0};
-	}
 
 	[[nodiscard]] constexpr DeviceSettings& settings() { return settings_; }
 	[[nodiscard]] constexpr const DeviceSettings& settings() const { return settings_; }
@@ -175,7 +167,6 @@ private:
 	std::string name_;
 	uint16_t vendor_id_ = 0;
 	uint16_t product_id_ = 0;
-	uint8_t port_ = 0;
 	GroupProtocol group_;
 };
 

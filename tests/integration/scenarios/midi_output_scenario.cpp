@@ -51,6 +51,12 @@
 #endif
 
 extern "C" uint32_t deluge_host_midi_out_take(uint8_t* dst, uint32_t cap);
+// The USB host stack's calls into the app; no host stack calls them on the host, so a leg stands in for it.
+extern "C" {
+void giveDetailsOfDeviceBeingSetUp(int32_t ip, char const* name, uint16_t vendorId, uint16_t productId);
+void hostedDeviceConfigured(int32_t ip, int32_t midiDeviceNum);
+void hostedDeviceDetached(int32_t ip, int32_t midiDeviceNum);
+}
 
 DELUGE_SCENARIO_DECLARE(midi_output);
 
@@ -369,7 +375,7 @@ void leg_detach() {
 }
 
 /// A device on a cable no shipped device uses, its route set by the leg.
-deluge::midi::Device g_pooled = deluge::midi::Device::hosted("MO-POOLED", 0, 0, 0, false);
+deluge::midi::Device g_pooled = deluge::midi::Device::hosted("MO-POOLED", 0, 0, false);
 
 // Any route's SysEx gets a sender, not only the shipped cables': a device on cable 3 sends one whole; a detach in the
 // middle of the next abandons it, and after the replug a new one goes out alone.
@@ -407,9 +413,92 @@ void leg_no_send() {
 	g_pooled.routes().clear();
 }
 
-constexpr void (*kLegs[])() = {leg_din_kinds,         leg_usb_kinds,  leg_din_sysex,  leg_usb_sysex,    leg_0x7d,
-                               leg_clock_after_sysex, leg_din_paused, leg_usb_paused, leg_din_large,    leg_f1f3,
-                               leg_din_interleave,    leg_busy,       leg_detach,     leg_pooled_sysex, leg_no_send};
+// In USB host mode no computer is connected, and the hosted device in slot 0 shares the peripheral's port: a SysEx to
+// it longer than the port's room goes out whole, not abandoned as a computer's detach abandons one.
+void leg_hosted_slot0() {
+	fresh();
+	deluge_host_usb_midi_host_mode(true);
+	g_pooled.routes().clear();
+	(void)g_pooled.routes().add({.port = deluge_midi_usb_port(0, 0), .group = 0, .may_send = true});
+	deluge_host_midi_out_stall(kUsbPort, true);
+	for (int32_t i = 0; i < 1000; i++) {
+		midiEngine.send(MIDIDeviceManager::upstreamUSBMIDICable2, Message::note_on(0, 0x3C, 0x40));
+	}
+	const Bytes whole = sysex_of(600);
+	send_sysex(g_pooled, whole);
+	playbackHandler.midiRoutine();
+	deluge_host_midi_out_stall(kUsbPort, false);
+	drain(20);
+	check("HOSTED-SLOT0", sysex_bytes(on_cable(take_usb(), 0)), whole);
+	deluge_host_usb_midi_host_mode(false);
+	g_pooled.routes().clear();
+}
+
+/// How many SysEx messages from Lumi Keys' manufacturer (00 21 10) @p packets carry.
+uint8_t lumi_sysex_count(const std::vector<Packet>& packets) {
+	const Bytes bytes = sysex_bytes(packets);
+	constexpr std::array<uint8_t, 4> kHead{0xF0, 0x00, 0x21, 0x10};
+	uint8_t count = 0;
+	for (auto at = bytes.begin(); (at = std::search(at, bytes.end(), kHead.begin(), kHead.end())) != bytes.end();
+	     ++at) {
+		count++;
+	}
+	return count;
+}
+
+// One hosted device on two slots, slot 2 connected first: it has a route on each, its SysEx goes to the lower slot (0,
+// the only one the host records), and its connect hook (Lumi Keys' setup SysEx) runs once per connection.
+void leg_hosted_slots() {
+	fresh();
+	constexpr uint16_t kLumiVendor = 0x2af4;
+	constexpr uint16_t kLumiProduct = 0x0e00;
+	const auto plug = [](int32_t slot) {
+		giveDetailsOfDeviceBeingSetUp(0, "MO-HOSTED", kLumiVendor, kLumiProduct);
+		hostedDeviceConfigured(0, slot);
+	};
+	plug(2);
+	plug(0);
+	deluge::midi::Device& device = *connectedUSBMIDIDevices[0][0].cable[0];
+	const auto routes = device.routes().entries();
+	check("HOSTED-ROUTES",
+	      {static_cast<uint8_t>(routes.size()), static_cast<uint8_t>(routes.front().port),
+	       static_cast<uint8_t>(routes.back().port)},
+	      {2, static_cast<uint8_t>(deluge_midi_usb_port(0, 0)), static_cast<uint8_t>(deluge_midi_usb_port(0, 2))});
+
+	MIDIDeviceManager::slowRoutine();
+	drain(5);
+	const uint8_t first = lumi_sysex_count(take_usb());
+	MIDIDeviceManager::slowRoutine();
+	drain(5);
+	const uint8_t again = lumi_sysex_count(take_usb());
+	hostedDeviceDetached(0, 0);
+	plug(0);
+	MIDIDeviceManager::slowRoutine();
+	drain(5);
+	const uint8_t replugged = lumi_sysex_count(take_usb());
+	check("HOSTED-HOOK", {static_cast<uint8_t>(first > 0), again, static_cast<uint8_t>(replugged == first)}, {1, 0, 1});
+
+	midiEngine.send(device, Message::note_on(0, 0x3C, 0x40));
+	send_sysex(device, {0xF0, 0x01, 0x02, 0x03, 0x04, 0xF7});
+	drain(5);
+	check("HOSTED-SEND", flatten(take_usb()), {0x09, 0x90, 0x3C, 0x40, 0x04, 0xF0, 0x01, 0x02, 0x07, 0x03, 0x04, 0xF7});
+	hostedDeviceDetached(0, 0);
+	hostedDeviceDetached(0, 2);
+}
+
+// Resetting the MIDI devices keeps the computer's connection: what the app sends after it still reaches the computer.
+void leg_reset_keeps_connection() {
+	fresh();
+	MIDIDeviceManager::factoryReset(false);
+	midiEngine.send(MIDIDeviceManager::upstreamUSBMIDICable1, Message::note_on(0, 0x3C, 0x40));
+	drain(5);
+	check("RESET-CONNECTED", flatten(on_cable(take_usb(), 0)), {0x09, 0x90, 0x3C, 0x40});
+}
+
+constexpr void (*kLegs[])() = {
+    leg_din_kinds,  leg_usb_kinds,    leg_din_sysex, leg_usb_sysex,    leg_0x7d,           leg_clock_after_sysex,
+    leg_din_paused, leg_usb_paused,   leg_din_large, leg_f1f3,         leg_din_interleave, leg_busy,
+    leg_detach,     leg_pooled_sysex, leg_no_send,   leg_hosted_slot0, leg_hosted_slots,   leg_reset_keeps_connection};
 
 void run_tick() {
 	switch (g_stage) {

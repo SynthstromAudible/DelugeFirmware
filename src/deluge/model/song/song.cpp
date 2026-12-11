@@ -2972,7 +2972,7 @@ traverseClips:
 void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForAllParamManagersForInstrument(
     deluge::midi::Device& cable, SoundInstrument* instrument) {
 
-	if (!(cable.settings().velocity_to_level != 0)) {
+	if (cable.settings().velocity_to_level == 0) {
 		return;
 	}
 
@@ -3033,7 +3033,7 @@ traverseClips:
 void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForAllParamManagersForDrum(deluge::midi::Device& cable,
                                                                                       SoundDrum* drum, Kit* kit) {
 
-	if (!(cable.settings().velocity_to_level != 0)) {
+	if (cable.settings().velocity_to_level == 0) {
 		return;
 	}
 
@@ -3102,7 +3102,7 @@ traverseClips:
 }
 
 void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(deluge::midi::Device& cable) {
-	// if (!(device->settings().velocity_to_level != 0)) return; // In this case, we'll take 0 to actually mean zero.
+	// if (device->settings().velocity_to_level == 0) return; // In this case, we'll take 0 to actually mean zero.
 
 	// TODO: backed up ParamManagers?
 

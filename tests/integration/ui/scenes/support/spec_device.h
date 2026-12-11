@@ -12,7 +12,7 @@ namespace deluge::ui::test {
 /// @brief A hosted device named @p name (its display name too), with the thru the app gives a device it makes.
 struct SpecDevice : midi::Device {
 	explicit SpecDevice(const char* name, uint16_t vendor_id = 0, uint16_t product_id = 0)
-	    : midi::Device{midi::Device::hosted(name, vendor_id, product_id, 0, midiEngine.midiThru)} {}
+	    : midi::Device{midi::Device::hosted(name, vendor_id, product_id, midiEngine.midiThru)} {}
 };
 
 } // namespace deluge::ui::test
