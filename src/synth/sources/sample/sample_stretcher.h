@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/timestretch/cache_tail.h"
 #include "dsp/fixed/timestretch/crossfade.h"
@@ -27,6 +26,7 @@
 #include "synth/sources/sample/stretch_leases.h"
 #include "synth/sources/sample/stretch_mix.h"
 #include "synth/sources/sample/stretch_position.h"
+#include "synth/types/loop_type.h"
 
 #include <cstdint>
 #include <optional>

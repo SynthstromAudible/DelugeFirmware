@@ -10,6 +10,7 @@
 /// @brief Host stand-ins for the ports a synth::Voice's sources play through: a sample held in memory, and a DX7
 /// voice and live input that make no sound.
 
+#include "dsp/fixed/sample_format.h"
 #include "synth/sources/dx7/dx_voice_port.h"
 #include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/sample/sample_playback_port.h"
@@ -28,7 +29,7 @@ public:
 
 	[[nodiscard]] int32_t num_channels() const override { return 1; }
 	[[nodiscard]] int32_t sample_rate() const override { return 44100; }
-	[[nodiscard]] int32_t neutral_phase_increment() const override { return kMaxSampleValue; }
+	[[nodiscard]] int32_t neutral_phase_increment() const override { return dsp::fixed::kMaxSampleValue; }
 	[[nodiscard]] int32_t sample_length_at_system_sample_rate() const override { return frames_; }
 	[[nodiscard]] bool is_stretch_repeat_mode() const override { return false; }
 	[[nodiscard]] bool pitch_and_speed_independent() const override { return false; }

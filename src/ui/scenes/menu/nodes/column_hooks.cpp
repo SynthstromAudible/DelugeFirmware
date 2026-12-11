@@ -636,8 +636,8 @@ ValueText source_page_title(const MenuContext& ctx, uint8_t page, std::span<char
 	if (page == 0) {
 		return kValueTextFallback;
 	}
-	const auto type = static_cast<OscType>(choice_of(type_node, ctx, bindings::read(type_node, ctx)));
-	if (type != OscType::Sample) {
+	const auto type = static_cast<synth::OscType>(choice_of(type_node, ctx, bindings::read(type_node, ctx)));
+	if (type != synth::OscType::Sample) {
 		return kValueTextFallback;
 	}
 	const std::string_view title = deluge::l10n::getView(String::STRING_FOR_OSC_SAMPLE_MENU_TITLE);

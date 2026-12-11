@@ -19,6 +19,7 @@
 
 #include "dsp/fixed/pitch/fine_tune.h"
 #include "instruments/classic/state_access.h"
+#include "synth/types/limits.h"
 #include "synth/voice/unison.h"
 
 #include <limits>
@@ -134,7 +135,7 @@ Parts DelugeSynth::changes(const State& before, const State& after) noexcept {
 	         != instruments::classic::modulator1_to_modulator0(after));
 	bool lfo_wave = false;
 	bool lfo_sync = false;
-	for (size_t l = 0; l < LFO_COUNT; l++) {
+	for (size_t l = 0; l < synth::kLfoSlots; l++) {
 		const synth::LfoState was = lfo(before, l);
 		const synth::LfoState now = lfo(after, l);
 		lfo_wave = lfo_wave || was.shape != now.shape;

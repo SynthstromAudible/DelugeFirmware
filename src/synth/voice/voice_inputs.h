@@ -16,12 +16,17 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp" // kNumSources, OscType, kNumExpressionDimensions, kFirstLocalSource
 #include "dsp/fixed/filter/filter_set.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/pitch/fine_tune.h"
+#include "dsp/fixed/sample_format.h"
 #include "dsp/fixed/wavetable/wave_table_data.h"
+#include "plugin/types/voice_priority.h"
 #include "synth/matrix/matrix_block.h"
+#include "synth/modulation/patch_source.h"
+#include "synth/types/limits.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/synth_mode.h"
 #include "synth/voice/voice_clock.h"
 #include <array>
 #include <cstddef>
@@ -75,7 +80,7 @@ struct SourceSetup {
 	int32_t transpose{};             ///< Semitones: the playing sample's own, else the source's
 	dsp::fixed::FineTune fine_tuner; ///< Cents: the playing sample's own, else the source's
 	/// The phase increment that plays the source at its root pitch: the playing sample's, else unity.
-	int32_t neutral_phase_increment{kMaxSampleValue};
+	int32_t neutral_phase_increment{dsp::fixed::kMaxSampleValue};
 };
 
 /// @brief What the DX7 engine's note-on reads: the patch, the DX7's pitch, and whether it can sound.
@@ -119,8 +124,9 @@ struct ReleaseInfo {
 	std::array<OscType, kNumSources> osc_types{}; ///< Each source's type as set
 	SynthMode synth_mode{SynthMode::Subtractive};
 	uint8_t num_unison{1};
-	VoicePriority voice_priority{VoicePriority::Medium}; ///< With @ref num_active_voices, ranks the voice to cull
-	size_t num_active_voices{};                          ///< The sound's voice count
+	plugin::VoicePriority voice_priority{
+	    plugin::VoicePriority::Medium}; ///< With @ref num_active_voices, ranks the voice to cull
+	size_t num_active_voices{};         ///< The sound's voice count
 };
 
 } // namespace deluge::synth

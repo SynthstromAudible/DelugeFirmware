@@ -17,10 +17,11 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // kMaxSampleValue
 #include "dsp/fixed/curves/param_curve.h"
+#include "dsp/fixed/sample_format.h"
 #include "modulation/params/param.h"
 #include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
 
 #include <array>
 #include <cstdint>
@@ -109,11 +110,15 @@ inline constexpr std::array<ParamRules, modulation::params::kNumParams> kParamRu
 	set(LOCAL_OSC_B_WAVE_INDEX, ChainKind::Add, CurveKind::BIPOLAR, kBipolar, 0, 1073741824);
 	set(LOCAL_PAN, ChainKind::Add, CurveKind::BIPOLAR, kBipolar, 0, 1073741824);
 	set(LOCAL_LPF_FREQ, ChainKind::Add, CurveKind::EXPONENTIAL, false, 2000000, 751619276);
-	set(LOCAL_PITCH_ADJUST, ChainKind::Add, CurveKind::EXPONENTIAL, false, kMaxSampleValue, 536870912);
-	set(LOCAL_OSC_A_PITCH_ADJUST, ChainKind::Add, CurveKind::EXPONENTIAL, false, kMaxSampleValue, 536870912);
-	set(LOCAL_OSC_B_PITCH_ADJUST, ChainKind::Add, CurveKind::EXPONENTIAL, false, kMaxSampleValue, 536870912);
-	set(LOCAL_MODULATOR_0_PITCH_ADJUST, ChainKind::Add, CurveKind::EXPONENTIAL, false, kMaxSampleValue, 536870912);
-	set(LOCAL_MODULATOR_1_PITCH_ADJUST, ChainKind::Add, CurveKind::EXPONENTIAL, false, kMaxSampleValue, 536870912);
+	set(LOCAL_PITCH_ADJUST, ChainKind::Add, CurveKind::EXPONENTIAL, false, dsp::fixed::kMaxSampleValue, 536870912);
+	set(LOCAL_OSC_A_PITCH_ADJUST, ChainKind::Add, CurveKind::EXPONENTIAL, false, dsp::fixed::kMaxSampleValue,
+	    536870912);
+	set(LOCAL_OSC_B_PITCH_ADJUST, ChainKind::Add, CurveKind::EXPONENTIAL, false, dsp::fixed::kMaxSampleValue,
+	    536870912);
+	set(LOCAL_MODULATOR_0_PITCH_ADJUST, ChainKind::Add, CurveKind::EXPONENTIAL, false, dsp::fixed::kMaxSampleValue,
+	    536870912);
+	set(LOCAL_MODULATOR_1_PITCH_ADJUST, ChainKind::Add, CurveKind::EXPONENTIAL, false, dsp::fixed::kMaxSampleValue,
+	    536870912);
 	set(LOCAL_HPF_FREQ, ChainKind::Add, CurveKind::EXPONENTIAL, false, 2672947, 1073741824);
 	set(LOCAL_LFO_LOCAL_FREQ_1, ChainKind::Add, CurveKind::EXPONENTIAL, false, 121739, 1073741824);
 	set(LOCAL_LFO_LOCAL_FREQ_2, ChainKind::Add, CurveKind::EXPONENTIAL, false, 121739, 1073741824);
@@ -132,17 +137,17 @@ inline constexpr std::array<ParamRules, modulation::params::kNumParams> kParamRu
 	// The DX7's own params patch as oscillator A's volume, pulse width and pitch adjust
 	set(LOCAL_DX7_LEVEL, ChainKind::Multiply, CurveKind::SQUARE, false, 134217728, 1073741824);
 	set(LOCAL_DX7_AMP_MOD, ChainKind::Add, CurveKind::BIPOLAR, kBipolar, 0, 1073741824);
-	set(LOCAL_DX7_PITCH_ADJUST, ChainKind::Add, CurveKind::EXPONENTIAL, false, kMaxSampleValue, 536870912);
+	set(LOCAL_DX7_PITCH_ADJUST, ChainKind::Add, CurveKind::EXPONENTIAL, false, dsp::fixed::kMaxSampleValue, 536870912);
 	set(GLOBAL_VOLUME_POST_FX, ChainKind::Multiply, CurveKind::SQUARE, false, 134217728, 1073741824);
 	set(GLOBAL_VOLUME_POST_REVERB_SEND, ChainKind::Multiply, CurveKind::SQUARE, false, 134217728, 1073741824);
 	set(GLOBAL_REVERB_AMOUNT, ChainKind::Multiply, CurveKind::SQUARE, false, 134217728, 1073741824);
 	set(GLOBAL_MOD_FX_DEPTH, ChainKind::Multiply, CurveKind::SQUARE, false, 526133494, 1073741824);
 	set(GLOBAL_DELAY_FEEDBACK, ChainKind::Multiply, CurveKind::LINEAR, false, 1073741824, 1073741824);
-	set(GLOBAL_DELAY_RATE, ChainKind::Add, CurveKind::EXPONENTIAL, false, kMaxSampleValue, 536870912);
+	set(GLOBAL_DELAY_RATE, ChainKind::Add, CurveKind::EXPONENTIAL, false, dsp::fixed::kMaxSampleValue, 536870912);
 	set(GLOBAL_MOD_FX_RATE, ChainKind::Add, CurveKind::EXPONENTIAL, false, 121739, 1073741824);
 	set(GLOBAL_LFO_FREQ_1, ChainKind::Add, CurveKind::EXPONENTIAL, false, 121739, 1073741824);
 	set(GLOBAL_LFO_FREQ_2, ChainKind::Add, CurveKind::EXPONENTIAL, false, 121739, 1073741824);
-	set(GLOBAL_ARP_RATE, ChainKind::Add, CurveKind::EXPONENTIAL, false, kMaxSampleValue, 1073741824);
+	set(GLOBAL_ARP_RATE, ChainKind::Add, CurveKind::EXPONENTIAL, false, dsp::fixed::kMaxSampleValue, 1073741824);
 	return table;
 }();
 

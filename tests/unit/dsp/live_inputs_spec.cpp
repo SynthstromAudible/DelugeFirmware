@@ -43,26 +43,26 @@ std::optional<InputChannel> mono_channel(const LiveInputStore& store) {
 // clang-format off
 describe live_inputs("deluge::synth::LiveInputStore", ${
 	it("holds the left history for the left input", _ {
-		const LiveInputStore store = LiveInputStore::for_type(OscType::InputL);
+		const LiveInputStore store = LiveInputStore::for_type(deluge::synth::OscType::InputL);
 		expect(mono_channel(store)).to_equal(InputChannel::Left);
 		expect(store.inputs().stereo).to_be_null();
 	});
 
 	it("holds the right history for the right input", _ {
-		const LiveInputStore store = LiveInputStore::for_type(OscType::InputR);
+		const LiveInputStore store = LiveInputStore::for_type(deluge::synth::OscType::InputR);
 		expect(mono_channel(store)).to_equal(InputChannel::Right);
 		expect(store.inputs().stereo).to_be_null();
 	});
 
 	it("holds the stereo history and the left one for the stereo input", _ {
-		const LiveInputStore store = LiveInputStore::for_type(OscType::InputStereo);
+		const LiveInputStore store = LiveInputStore::for_type(deluge::synth::OscType::InputStereo);
 		expect(store.inputs().stereo).not_().to_be_null();
 		expect(store.inputs().stereo->channel()).to_equal(InputChannel::Stereo);
 		expect(mono_channel(store)).to_equal(InputChannel::Left);
 	});
 
 	it("holds nothing for a type that is not an input", _ {
-		for (const OscType type : {OscType::Saw, OscType::Sample, OscType::Dx7}) {
+		for (const deluge::synth::OscType type : {deluge::synth::OscType::Saw, deluge::synth::OscType::Sample, deluge::synth::OscType::Dx7}) {
 			const LiveInputStore store = LiveInputStore::for_type(type);
 			expect(store.inputs().mono).to_be_null();
 			expect(store.inputs().stereo).to_be_null();
@@ -70,23 +70,23 @@ describe live_inputs("deluge::synth::LiveInputStore", ${
 	});
 
 	it("knows whether it already holds what a type reads", _ {
-		const LiveInputStore left = LiveInputStore::for_type(OscType::InputL);
-		expect(left.holds_for(OscType::InputL)).to_be_true();
-		expect(left.holds_for(OscType::InputR)).to_be_false();
-		expect(left.holds_for(OscType::InputStereo)).to_be_false();
-		expect(left.holds_for(OscType::Saw)).to_be_false();
+		const LiveInputStore left = LiveInputStore::for_type(deluge::synth::OscType::InputL);
+		expect(left.holds_for(deluge::synth::OscType::InputL)).to_be_true();
+		expect(left.holds_for(deluge::synth::OscType::InputR)).to_be_false();
+		expect(left.holds_for(deluge::synth::OscType::InputStereo)).to_be_false();
+		expect(left.holds_for(deluge::synth::OscType::Saw)).to_be_false();
 		const LiveInputStore none;
-		expect(none.holds_for(OscType::Saw)).to_be_true();
-		expect(none.holds_for(OscType::InputL)).to_be_false();
-		const LiveInputStore stereo = LiveInputStore::for_type(OscType::InputStereo);
-		expect(stereo.holds_for(OscType::InputStereo)).to_be_true();
-		expect(stereo.holds_for(OscType::InputL)).to_be_false();
+		expect(none.holds_for(deluge::synth::OscType::Saw)).to_be_true();
+		expect(none.holds_for(deluge::synth::OscType::InputL)).to_be_false();
+		const LiveInputStore stereo = LiveInputStore::for_type(deluge::synth::OscType::InputStereo);
+		expect(stereo.holds_for(deluge::synth::OscType::InputStereo)).to_be_true();
+		expect(stereo.holds_for(deluge::synth::OscType::InputL)).to_be_false();
 	});
 
 	it("hands its histories over by swap", _ {
-		LiveInputStore held = LiveInputStore::for_type(OscType::InputL);
+		LiveInputStore held = LiveInputStore::for_type(deluge::synth::OscType::InputL);
 		const auto* left = held.inputs().mono;
-		LiveInputStore next = LiveInputStore::for_type(OscType::InputR);
+		LiveInputStore next = LiveInputStore::for_type(deluge::synth::OscType::InputR);
 		const auto* right = next.inputs().mono;
 		held.swap(next);
 		expect(held.inputs().mono).to_equal(right);
@@ -94,13 +94,13 @@ describe live_inputs("deluge::synth::LiveInputStore", ${
 	});
 
 	it("gives each frame its history", _ {
-		const LiveInputStore store = LiveInputStore::for_type(OscType::InputStereo);
+		const LiveInputStore store = LiveInputStore::for_type(deluge::synth::OscType::InputStereo);
 		expect(store.inputs().of<deluge::dsp::Q<31>>()).to_equal(store.inputs().mono);
 		expect(store.inputs().of<deluge::dsp::StereoSample>()).to_equal(store.inputs().stereo);
 	});
 
 	it("moves its histories, leaving none behind", _ {
-		LiveInputStore from = LiveInputStore::for_type(OscType::InputL);
+		LiveInputStore from = LiveInputStore::for_type(deluge::synth::OscType::InputL);
 		const auto* left = from.inputs().mono;
 		const LiveInputStore to = std::move(from);
 		expect(to.inputs().mono).to_equal(left);

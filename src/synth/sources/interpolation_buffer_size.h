@@ -16,7 +16,8 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp" // InterpolationMode, kInterpolationMaxNumSamples
+#include "dsp/fixed/interpolation/limits.h"
+#include "plugin/types/interpolation_mode.h"
 #include <bit>
 #include <cstdint>
 
@@ -28,9 +29,9 @@ namespace deluge::synth {
 /// windowed sinc's full width.
 /// @param phase_increment The read rate, Q8.24: 2^24 plays the sample at its own pitch.
 /// @param cpu_direness    How far behind the engine's render is running, 0 when on time.
-[[nodiscard]] constexpr int32_t interpolation_buffer_size(InterpolationMode mode, int32_t phase_increment,
+[[nodiscard]] constexpr int32_t interpolation_buffer_size(plugin::InterpolationMode mode, int32_t phase_increment,
                                                           int32_t cpu_direness) {
-	if (mode == InterpolationMode::Linear) {
+	if (mode == plugin::InterpolationMode::Linear) {
 		return 2;
 	}
 	if (cpu_direness != 0) {
@@ -40,7 +41,7 @@ namespace deluge::synth {
 			return 2;
 		}
 	}
-	return kInterpolationMaxNumSamples;
+	return dsp::fixed::kInterpolationMaxNumSamples;
 }
 
 } // namespace deluge::synth

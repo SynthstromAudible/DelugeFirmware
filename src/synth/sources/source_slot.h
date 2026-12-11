@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
 #include "dsp/fixed/noise/cong.h"
 #include "synth/sources/input/input_source.h"
 #include "synth/sources/sample/sample_source.h"
@@ -25,6 +24,8 @@
 #include "synth/sources/supersaw/supersaw_source.h"
 #include "synth/sources/va/virtual_analog_source.h"
 #include "synth/sources/wavetable/wavetable_source.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/synth_mode.h"
 #include "synth/voice/voice_inputs.h"
 #include <variant>
 

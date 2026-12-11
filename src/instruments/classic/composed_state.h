@@ -22,6 +22,7 @@
 #include "synth/engines/engine_table.h"
 #include "synth/modulation/envelope_state.h"
 #include "synth/modulation/lfo_state.h"
+#include "synth/types/limits.h"
 #include "synth/voice/voicing_state.h"
 
 #include <array>
@@ -37,9 +38,9 @@ namespace deluge::instruments::classic {
 struct ComposedState {
 	synth::VoicingState voicing;
 	synth::EngineState engine{synth::SubtractiveState{}};
-	std::array<synth::LfoState, 2> instrument_lfos;            ///< LFO1, LFO3: one per sound
-	std::array<synth::LfoState, 2> voice_lfos;                 ///< LFO2, LFO4: one per voice
-	std::array<synth::EnvelopeState, kNumEnvelopes> envelopes; ///< each envelope's mode, curve and follow input
+	std::array<synth::LfoState, 2> instrument_lfos;                   ///< LFO1, LFO3: one per sound
+	std::array<synth::LfoState, 2> voice_lfos;                        ///< LFO2, LFO4: one per voice
+	std::array<synth::EnvelopeState, synth::kNumEnvelopes> envelopes; ///< each envelope's mode, curve and follow input
 	effects::EffectStates fx;
 	bool operator==(const ComposedState&) const = default;
 };

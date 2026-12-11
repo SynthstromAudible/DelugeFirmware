@@ -62,7 +62,7 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
                                bool stereo_unison, dsp::Q<30> amplitude_l, dsp::Q<30> amplitude_r,
                                int32_t interpolation_buffer_size, dsp::fixed::Cong& noise, dsp::Q<31>* mono_scratch) {
 	// If pitch shifting and we weren't previously...
-	if (phase_increment != kMaxSampleValue) {
+	if (phase_increment != dsp::fixed::kMaxSampleValue) {
 
 		if (!live_pitch_shifter_.exists()) {
 

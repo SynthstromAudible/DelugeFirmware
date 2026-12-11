@@ -16,8 +16,9 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp" // OscType, SampleRepeatMode, InterpolationMode, kNumExpressionDimensions, kFirstLocalSource
 #include "dsp/fixed/filter/filter_modes.h" // LowPassSlot, HighPassSlot, FilterRoute
+#include "synth/modulation/patch_source.h"
+#include "synth/types/limits.h"
 #include <array>
 #include <bitset>
 #include <cstdint>

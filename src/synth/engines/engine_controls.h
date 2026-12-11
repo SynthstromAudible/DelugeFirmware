@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // kNumSources, kNumModulators
 #include "dsp/core/fixed_point.h"
+#include "synth/types/limits.h"
 #include <array>
 #include <cstdint>
 

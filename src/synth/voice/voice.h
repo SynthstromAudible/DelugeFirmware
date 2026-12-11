@@ -17,10 +17,10 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
 #include "dsp/fixed/filter/filter_set.h"
 #include "effects/saturation.h"
 #include "modulation/params/param.h"
+#include "plugin/types/voice_priority.h"
 #include "synth/engines/engine_set.h"
 #include "synth/engines/source_levels.h"
 #include "synth/matrix/evaluator.h"
@@ -31,6 +31,8 @@
 #include "synth/modulation/lfo.h"
 #include "synth/modulation/param_plane.h"
 #include "synth/modulation/patch_routing.h" // Globality*
+#include "synth/types/limits.h"
+#include "synth/types/midi_characteristic.h"
 #include "synth/voice/block_values.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison_part.h"
@@ -136,7 +138,7 @@ public:
 	}
 	/// The cull order's rating: higher is culled sooner. Ranks by @p voice_priority, then by @p num_active_voices (the
 	/// sound's voice count), then by the amplitude envelope's stage, then by when it entered it.
-	[[nodiscard]] uint32_t priority_rating(VoicePriority voice_priority, size_t num_active_voices) const;
+	[[nodiscard]] uint32_t priority_rating(plugin::VoicePriority voice_priority, size_t num_active_voices) const;
 
 	/// Stamp @ref envelope0_time_entered_ from @p clock if the amplitude envelope (envelopes_[0]) has just changed
 	/// stage — call after any operation that may transition it.

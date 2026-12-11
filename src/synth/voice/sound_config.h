@@ -17,11 +17,17 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // SynthMode, VoicePriority, PolyphonyMode, kNumSources, kNumModulators, LFO_COUNT
 #include "dsp/fixed/pitch/fine_tune.h"
+#include "plugin/types/interpolation_mode.h"
+#include "plugin/types/voice_priority.h"
 #include "synth/modulation/envelope_state.h"
 #include "synth/modulation/lfo_state.h"
 #include "synth/sources/source_state.h" // kFreeRunningPhase
+#include "synth/types/limits.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/polyphony_mode.h"
+#include "synth/types/sample_repeat_mode.h"
+#include "synth/types/synth_mode.h"
 #include "synth/voice/unison.h"
 
 #include <array>
@@ -34,7 +40,7 @@ namespace deluge::synth {
 
 /// @brief How a sound's voices are allocated and tuned.
 struct Voicing {
-	VoicePriority priority{VoicePriority::Medium}; ///< ranks the sound's voices for stealing
+	plugin::VoicePriority priority{plugin::VoicePriority::Medium}; ///< ranks the sound's voices for stealing
 	PolyphonyMode polyphony{PolyphonyMode::Poly};
 	uint8_t max_voices{8};
 	int16_t transpose{0};      ///< the master transpose, semitones
@@ -75,7 +81,7 @@ struct SourceConfig {
 	dsp::fixed::FineTune tune;         ///< the cents as a phase-increment multiplier
 	SampleRepeatMode repeat_mode{SampleRepeatMode::Cut};
 	int32_t time_stretch_amount{0}; ///< a stretched sample's speed offset
-	InterpolationMode interpolation_mode{InterpolationMode::Linear};
+	plugin::InterpolationMode interpolation_mode{plugin::InterpolationMode::Linear};
 	bool pitch_and_speed_independent{false};
 	bool reversed{false};
 	bool operator==(const SourceConfig&) const = default;
@@ -92,7 +98,7 @@ struct Dx7Config {
 struct SoundConfig {
 	Voicing voicing;
 	EngineSettings engine;
-	std::array<LfoState, LFO_COUNT>
+	std::array<LfoState, kLfoSlots>
 	    lfos{}; ///< each LFO's wave and sync; LFO1 and LFO3 run per sound, 2 and 4 per voice
 	std::array<SourceConfig, kNumSources> sources{};      ///< each oscillator's playback settings
 	Dx7Config dx7;                                        ///< the DX7 engine's pitch (DX7 mode)

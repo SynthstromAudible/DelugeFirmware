@@ -17,7 +17,6 @@
 
 #include "synth/engines/fm_engine.h"
 #include "arm_neon_shim.h" // NEON intrinsics (SIMDe on host) for the operator renders
-#include "definitions_cxx.hpp"
 #include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
@@ -27,6 +26,8 @@
 #include "dsp/fixed/vca/pan.h"
 #include "synth/engines/pitch.h"
 #include "synth/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
+#include "synth/types/limits.h"
+#include "synth/types/osc_type.h"
 #include "synth/voice/sound_config.h"
 #include "util/lookuptables/lookuptables.h" // noteFrequencyTable
 #include <algorithm>

@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // kNumSources
 #include "dsp/core/fixed_point.h"
 #include "synth/modulation/envelope_state.h" // kInstantAttack
+#include "synth/types/limits.h"
 #include <array>
 #include <cstdint>
 

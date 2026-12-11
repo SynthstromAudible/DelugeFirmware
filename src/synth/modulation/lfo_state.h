@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // LFOType
 #include "plugin/types/sync.h"
+#include "synth/types/lfo_type.h"
 
 namespace deluge::synth {
 
