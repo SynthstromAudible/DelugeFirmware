@@ -87,9 +87,10 @@ public:
 
 	ClipInstanceVector clipInstances;
 	[[nodiscard]] Clip* getActiveClip() const;
-	/// Which multitrack USB bus this track goes to instead of the main mix: 0 for none (the main mix), or 1 to
-	/// usb_audio::kNumTrackBuses for channels 3/4, 5/6 and 7/8. Shared by all its clips, saved with the song, and only
-	/// acted on while multitrack USB audio is on
+	/// Where this track goes in multitrack USB instead of the main mix: 0 for none (the main mix), 1 to
+	/// usb_audio::kNumTrackBuses for channels 3/4, 5/6 and 7/8 in stereo, then usb_audio::kFirstMonoRouting onwards for
+	/// channel 3, 4 and so on to 8 in mono (see usb_audio::kNumRoutings). Shared by all its clips, saved with the song,
+	/// and only acted on while multitrack USB audio is on
 	[[nodiscard]] uint8_t getUSBBus() const { return usbBus_; }
 	void setUSBBus(uint8_t bus) { usbBus_ = bus; }
 	String name; // Contains the display name as the user sees it.

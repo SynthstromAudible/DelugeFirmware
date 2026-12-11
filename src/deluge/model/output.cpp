@@ -353,7 +353,7 @@ bool Output::readTagFromFile(Deserializer& reader, char const* tagName) {
 
 	else if (!strcmp(tagName, "usbBus")) {
 		int32_t bus = reader.readTagOrAttributeValueInt();
-		usbBus_ = (bus >= 0 && bus <= deluge::usb_audio::kNumTrackBuses) ? bus : 0;
+		usbBus_ = (bus >= 0 && bus < deluge::usb_audio::kNumRoutings) ? bus : 0;
 	}
 
 	else if (!strcmp(tagName, "colour")) {

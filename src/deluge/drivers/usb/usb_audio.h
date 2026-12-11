@@ -144,6 +144,19 @@ bool multitrackActive();
  */
 constexpr uint8_t kNumTrackBuses = 3;
 
+/*
+ * A track's USB routing (Output::getUSBBus()): 0 for the main mix, 1 to kNumTrackBuses for a bus in stereo, then from
+ * kFirstMonoRouting one of the buses' channels on its own, in mono - channel 3, 4 and so on up to 8. A mono track is
+ * folded down to (L + R) / 2 and added into its channel, so it mixes with whatever else goes there: a track on channel
+ * 3 and another on 3/4 both end up on channel 3
+ */
+constexpr uint8_t kNumMonoChannels = kNumTrackBuses * 2;
+constexpr uint8_t kFirstMonoRouting = kNumTrackBuses + 1;
+constexpr uint8_t kNumRoutings = kFirstMonoRouting + kNumMonoChannels;
+constexpr bool isMonoRouting(uint8_t routing) {
+	return routing >= kFirstMonoRouting;
+}
+
 /// Whether tracks routed to buses should render into them this render. Only ever set while multitrack is active, and
 /// not while exporting stems, which need every track
 extern bool routingToTrackBuses;
@@ -154,6 +167,13 @@ void startRender(bool routeTracks);
 /// A track bus's buffer for this render, bus being 1 to kNumTrackBuses, cleared the first time it's asked for in each
 /// render. Only while routingToTrackBuses
 std::span<StereoSample> trackBus(uint8_t bus, size_t numSamples);
+
+/// Where a track with a USB routing (1 to kNumRoutings - 1) renders this render: its bus - or for a mono routing, a
+/// cleared buffer that mixToMonoChannel() then adds into its channel. Only while routingToTrackBuses
+std::span<StereoSample> trackDestination(uint8_t routing, size_t numSamples);
+
+/// After a track with a mono routing has rendered into trackDestination(): adds it, folded to mono, into its channel
+void mixToMonoChannel(uint8_t routing, std::span<const StereoSample> rendered);
 
 } // namespace deluge::usb_audio
 #endif
