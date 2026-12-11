@@ -604,9 +604,7 @@ bool Slicer::doSlice(bool loopRegionOnly) {
 
 	AudioEngine::stopAnyPreviewing();
 
-	// Make osc 1 a SAMPLE osc before claiming the file, as SampleBrowser::claimCurrentFile() does: claiming it while
-	// osc 1 is a WAVETABLE osc loads it into a MultiWaveTableRange, and switching the type afterwards rebuilds the
-	// ranges as MultisampleRanges with no audio file, which the code below would read through.
+	// Make osc 1 a SAMPLE osc before claiming the file, as SampleBrowser::claimCurrentFile() does
 	if (soundEditor.currentSource->oscType != OscType::SAMPLE) {
 		soundEditor.currentSound->killAllVoices();
 		soundEditor.currentSource->setOscType(OscType::SAMPLE);
