@@ -323,16 +323,16 @@ option(DELUGE_DSP_BENCH "Run the DSP benchmarks at boot (device builds)" OFF)
 # the voice pool at each bank shape and churning), "float_pool_warp" (the warp voice through the voice pool), "physical"
 # (the modal bank and the string in their placements, their voicing, and the reciprocal two ways), "resonator" (the
 # resonator voice through the pool, String and Modal: the engine's cost tables), "macro" (the Macro
-# engine's primitives), "float_pool_stages" (the warp voice per shaper kind and filter/amp path), "layered_drum" (the layered drum's kernels) or "analog_drum" (the analog drum kernels and the
-# four drums built from them).
+# engine's primitives), "float_pool_stages" (the warp voice per shaper kind and filter/amp path), "layered_drum" (the layered drum's kernels), "analog_drum" (the analog drum kernels and the
+# four drums built from them) or "sample_lanes" (the shaper's layout breakover, run in batches).
 # The device prints about 70 lines over RTT before it drops some, so the cases come in lists that fit.
 set(DELUGE_DSP_BENCH_CASES "kernels" CACHE STRING
-    "The DSP bench's case list: kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, reverb, dx7, fm, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_wavetable, float_pool, float_pool_warp, float_instrument, physical, resonator, macro, float_pool_stages, layered_drum, analog_drum or wfm")
+    "The DSP bench's case list: kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, reverb, dx7, fm, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_wavetable, float_pool, float_pool_warp, float_instrument, physical, resonator, macro, float_pool_stages, layered_drum, analog_drum, wfm or sample_lanes")
 set_property(CACHE DELUGE_DSP_BENCH_CASES PROPERTY STRINGS kernels lanes chain delay filters compressor mod_fx granular stutter
                                                            reverb dx7 fm fx_chains fft_forward fft_inverse mod_matrix
                                                            va_shapes pitch_shift float_filters float_voice float_warp float_wavetable float_pool float_pool_warp
                                                            float_instrument physical resonator macro float_pool_stages
-                                                           layered_drum analog_drum wfm)
+                                                           layered_drum analog_drum wfm sample_lanes)
 
 # A bench image's case filters: only the cases whose names contain DELUGE_DSP_BENCH_ONLY (empty: all), less those whose
 # names contain an entry of DELUGE_DSP_BENCH_SKIP, a comma-separated list (empty: none); the calibration loop always.

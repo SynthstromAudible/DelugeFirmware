@@ -23,6 +23,7 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly.h"
 #include "dsp/core/sample.h"
+#include "dsp/core/sample_lanes.h"
 #include "dsp/float/envelope/vactrol.h"
 #include "dsp/float/filter/low_pass_gate.h"
 #include "dsp/float/filter/svf_low_high.h"
@@ -32,6 +33,7 @@
 #include "dsp/float/osc/harmonic_bank.h"
 #include "dsp/float/osc/quadrature_sine.h"
 #include "dsp/float/osc/z_oscillator.h"
+#include "dsp/float/shaping/clip_drive.h"
 #include "dsp/float/shaping/folder.h"
 #include "dsp/float/shaping/table_shaper.h"
 #include "dsp/float/shaping/terrain.h"
@@ -214,6 +216,46 @@ public:
 private:
 	const dsp::f32* in_ = nullptr;
 	dsp::f32* out_ = nullptr;
+};
+
+/// @brief Where a placement case puts its one kernel: Mono, SampleLanes at four (one voice, its consecutive samples in
+/// the lanes) or Poly at four (four voices, the ceiling; cycles per channel-sample).
+enum class KernelPlacement : uint8_t { Mono, SampleLanes, Poly };
+
+namespace sample_lanes_settings {
+/// ClipDrive at drive 0.6, on the noise.
+struct Clip {
+	using K = dsp::fp::ClipDrive;
+	static K::Settings settings();
+};
+/// Folder PARABOLIC at amount 0.3, on the noise: arithmetic only.
+struct Parabolic {
+	using K = dsp::fp::Folder;
+	static K::Settings settings();
+};
+/// Folder FOLD at gain 0.3, on the noise: a curve read, a gather per lane.
+struct Fold {
+	using K = dsp::fp::Folder;
+	static K::Settings settings();
+};
+} // namespace sample_lanes_settings
+
+/// @brief One kernel of policy @p P, fed the noise, placed by @p Where: the placement's own measure, beside the
+/// voice-level breakover.
+template <class P, KernelPlacement Where>
+class SampleLanesKernelCase {
+public:
+	/// The voices: four for Poly (cycles per channel-sample), else one.
+	static constexpr std::size_t kLanes = Where == KernelPlacement::Poly ? 4 : 1;
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	dsp::Mono<typename P::K> mono_;
+	dsp::SampleLanes<typename P::K, 4> lanes_;
+	dsp::Poly<typename P::K, 4> poly_;
+	std::array<dsp::fp::Signal, 4> in_;
+	std::array<dsp::fp::Buffer, 4> out_;
 };
 
 } // namespace deluge::bench
