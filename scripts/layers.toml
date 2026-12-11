@@ -520,26 +520,17 @@ pattern = '^(storage|model|processing|gui|playback|hid|io|bench|RZA1|bsp|drivers
 allow = [
     "memory/memory_allocator_interface.h",
     "util/lookuptables/lookuptables.h",
-    "util/misc.h",
     "modulation/params/param.h",
-    "modulation/sync.h",
-    # the vocabulary definitions_cxx.hpp brings; synth-no-project-vocabulary keeps a synth file from naming it
-    "project/arrangement.h",
-    "project/drum_type.h",
-    "project/launch_style.h",
-    "project/midi_channels.h",
-    "project/midi_command.h",
-    "project/sequence_direction.h",
-    "project/timeline_limits.h",
 ]
 transitive = true
 reason = "the synth library reaches no app layer, the legacy dsp library or the platform, directly or through another header"
 
 [[rule]]
-name = "synth-no-project-vocabulary"
+name = "synth-no-definitions"
 files = ["src/synth/**"]
-pattern = '^project/'
-reason = "the project vocabulary reaches the synth only through definitions_cxx.hpp"
+pattern = '^definitions_cxx\.hpp$'
+transitive = true
+reason = "the synth's words are its own (synth/types, synth/modulation/patch_source.h); definitions_cxx.hpp re-exports them to the app"
 
 # Placement: the libraries whose code and data run from SDRAM (everything else stays in SRAM). Path = namespace, so
 # scripts/tasks/placement.py turns each entry into mangled-name linker patterns in

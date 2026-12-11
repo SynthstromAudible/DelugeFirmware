@@ -16,15 +16,15 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp" // OscType
-#include "dsp/core/phasor.h"   // deluge::dsp::Phasor
-#include "dsp/core/ramp.h"     // deluge::dsp::Ramp
+#include "dsp/core/phasor.h" // deluge::dsp::Phasor
+#include "dsp/core/ramp.h"   // deluge::dsp::Ramp
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/types.h" // std::span<dsp::Q<31>>
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/wavetable/wave_table_data.h" // deluge::dsp::fixed::WaveTableData (storage-independent view)
 #include "synth/sources/backend.h"
 #include "synth/sources/source_state.h" // kFreeRunningPhase
+#include "synth/types/osc_type.h"
 #include <cstdint>
 #include <optional>
 

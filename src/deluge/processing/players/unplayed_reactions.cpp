@@ -26,14 +26,14 @@ void expressionReaction(InstrumentClip& clip, NoteRow* row, int32_t key, int32_t
 	if (receiver.drum != nullptr) {
 		if (old_value != new_value) {
 			DELUGE_COUNT_REACTION(expression);
-			receiver.drum->polyphonicExpressionEventOnChannelOrNote(new_value, key, row->y(), MIDICharacteristic::NOTE);
+			receiver.drum->polyphonicExpressionEventOnChannelOrNote(new_value, key, row->y(), MIDICharacteristic::Note);
 		}
 	}
 	else if (receiver.melodic != nullptr && receiver.melodic->expressionChangeMatters(old_value, new_value, key)) {
 		if (row != nullptr) {
 			DELUGE_COUNT_REACTION(expression);
 			receiver.melodic->polyphonicExpressionEventOnChannelOrNote(new_value, key, row->y(),
-			                                                           MIDICharacteristic::NOTE);
+			                                                           MIDICharacteristic::Note);
 		}
 		else {
 			DELUGE_COUNT_REACTION(expression);

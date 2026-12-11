@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"       // kNumPatchSources, kFirstLocalSource
 #include "modulation/params/param.h" // params::LOCAL_LAST, kNumParams, FIRST_GLOBAL
+#include "synth/modulation/patch_source.h"
 #include <array>
 #include <cstdint>
 #include <utility>
@@ -34,8 +34,8 @@ struct ParamPlane {
 };
 
 /// The per-voice plane: all the patch sources, the local param range.
-using VoiceParams = ParamPlane<kNumPatchSources, deluge::modulation::params::LOCAL_LAST>;
+using VoiceParams = ParamPlane<deluge::synth::kNumPatchSources, deluge::modulation::params::LOCAL_LAST>;
 
 /// The per-sound (global) plane: the global patch sources, the global param range.
-using GlobalParams = ParamPlane<std::to_underlying(kFirstLocalSource),
+using GlobalParams = ParamPlane<std::to_underlying(deluge::synth::kFirstLocalSource),
                                 deluge::modulation::params::kNumParams - deluge::modulation::params::FIRST_GLOBAL>;

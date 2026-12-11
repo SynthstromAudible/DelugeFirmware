@@ -150,7 +150,7 @@ describe synth_voice_spec_body("synth::Voice", ${
 		setup.initial_patching.preset_values[params::LOCAL_ENV_1_SUSTAIN] = deluge::dsp::Q<31>::from_raw(kMax);
 		setup.attack_is_zero[1] = true;
 		RenderConfig cfg = config(SynthMode::Subtractive, OscType::Saw);
-		cfg.values.local_sources_patched_to_anything = 1U << util::to_underlying(PatchSource::Envelope1);
+		cfg.values.local_sources_patched_to_anything = 1U << std::to_underlying(PatchSource::Envelope1);
 		expect(rig->voice.note_on(setup, snapshot(SynthMode::Subtractive), note(60), rig->clock(), 1, rig->noise)).to_be_true();
 		const int32_t at_note_on = rig->voice.param_final_values()[params::LOCAL_OSC_A_PITCH_ADJUST];
 		render_block(*rig, setup, cfg);
@@ -184,10 +184,10 @@ describe synth_voice_spec_body("synth::Voice", ${
 		auto rig = std::make_unique<Rig>();
 		const NoteSetup setup = note_setup(OscType::Saw);
 		expect(rig->voice.note_on(setup, snapshot(SynthMode::Subtractive), note(60), rig->clock(), 1, rig->noise)).to_be_true();
-		expect(rig->voice.priority_rating(VoicePriority::Medium, 3))
-		    .to_be_greater_than(rig->voice.priority_rating(VoicePriority::Medium, 1));
-		expect(rig->voice.priority_rating(VoicePriority::Low, 1))
-		    .to_be_greater_than(rig->voice.priority_rating(VoicePriority::High, 7));
+		expect(rig->voice.priority_rating(deluge::plugin::VoicePriority::Medium, 3))
+		    .to_be_greater_than(rig->voice.priority_rating(deluge::plugin::VoicePriority::Medium, 1));
+		expect(rig->voice.priority_rating(deluge::plugin::VoicePriority::Low, 1))
+		    .to_be_greater_than(rig->voice.priority_rating(deluge::plugin::VoicePriority::High, 7));
 	});
 });
 // clang-format on

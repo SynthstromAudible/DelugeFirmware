@@ -33,7 +33,7 @@ struct StretchReadParams {
 	int32_t kernel = 0;
 	int32_t channels_after_condensing = 0;
 	int32_t priority_rating = 1;
-	LoopType loop = LoopType::NONE;
+	LoopType loop = LoopType::None;
 };
 
 /// @brief The time stretcher's port over a voice-sample (decision 1 of docs/dev/time_stretcher_design.md): its sample,

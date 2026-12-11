@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
 #include "synth/sources/source_slot.h"
+#include "synth/types/limits.h"
 #include <array>
 
 namespace deluge::synth {

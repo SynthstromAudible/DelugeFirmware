@@ -1026,8 +1026,8 @@ void MIDIInstrument::noteOnPostArp(int32_t noteCodePostArp, ArpNote* arpNote, in
 						// If this note is coming in live from the same member channel as the one we wish to switch on
 						// now, that's a good clue that we should group them together at the output. (Final decision to
 						// be made further below.)
-						if (thisArpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::CHANNEL)]
-						    == arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::CHANNEL)]) {
+						if (thisArpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Channel)]
+						    == arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Channel)]) {
 							usage.shared_input_channel = thisArpNote->outputMemberChannel[i];
 						}
 					}

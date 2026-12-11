@@ -16,9 +16,9 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp" // OscType
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
+#include "synth/types/osc_type.h"
 
 #include <type_traits>
 

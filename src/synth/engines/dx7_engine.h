@@ -17,11 +17,11 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // kMaxNumVoicesUnison
 #include "dsp/core/fixed_point.h"
 #include "synth/engines/engine.h"
 #include "synth/sources/dx7/dx7_source.h"
 #include "synth/sources/dx7/dx_voice_port.h"
+#include "synth/types/limits.h"
 #include <array>
 #include <cstdint>
 #include <span>

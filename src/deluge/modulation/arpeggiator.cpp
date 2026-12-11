@@ -181,8 +181,8 @@ void ArpeggiatorForDrum::noteOn(ArpeggiatorSettings* settings, int32_t noteCode,
 
 	bool wasActiveBefore = active_note.velocity;
 
-	active_note.inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)] = noteCode;
-	active_note.inputCharacteristics[util::to_underlying(MIDICharacteristic::CHANNEL)] = fromMIDIChannel;
+	active_note.inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)] = noteCode;
+	active_note.inputCharacteristics[util::to_underlying(MIDICharacteristic::Channel)] = fromMIDIChannel;
 	active_note.baseVelocity = originalVelocity;
 	active_note.velocity = originalVelocity; // Means note is on.
 
@@ -297,7 +297,7 @@ void Arpeggiator::noteOn(ArpeggiatorSettings* settings, int32_t noteCode, int32_
 	int32_t notes_key = searchArpNotes(notes, noteCode);
 	if (notes_key < static_cast<int32_t>(notes.size())) [[unlikely]] {
 		arp_note = &notes[notes_key];
-		if (arp_note->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)] == noteCode) {
+		if (arp_note->inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)] == noteCode) {
 			note_exists = true;
 		}
 	}
@@ -321,7 +321,7 @@ void Arpeggiator::noteOn(ArpeggiatorSettings* settings, int32_t noteCode, int32_
 			return;
 		}
 		arp_note = &notes[notes_key];
-		arp_note->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)] = noteCode;
+		arp_note->inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)] = noteCode;
 		arp_note->baseVelocity = originalVelocity;
 		arp_note->velocity = originalVelocity;
 
@@ -352,7 +352,7 @@ void Arpeggiator::noteOn(ArpeggiatorSettings* settings, int32_t noteCode, int32_
 
 	// This is here so that "stealing" a note being edited can then replace its MPE data during
 	// editing. Kind of a hacky solution, but it works for now.
-	arp_note->inputCharacteristics[util::to_underlying(MIDICharacteristic::CHANNEL)] = fromMIDIChannel;
+	arp_note->inputCharacteristics[util::to_underlying(MIDICharacteristic::Channel)] = fromMIDIChannel;
 	arp_note->sampleSyncLength = instruction->sampleSyncLengthOn;
 
 	// If we're an arpeggiator...
@@ -420,7 +420,7 @@ void Arpeggiator::noteOff(ArpeggiatorSettings* settings, int32_t noteCodePreArp,
 	if (notesKey < static_cast<int32_t>(notes.size())) {
 
 		ArpNote* arpNote = &notes[notesKey];
-		if (arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)] == noteCodePreArp) {
+		if (arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)] == noteCodePreArp) {
 			bool arpOff = (settings == nullptr) || settings->mode == ArpMode::OFF;
 			// If no arpeggiation...
 			if (arpOff) {
@@ -475,7 +475,7 @@ void Arpeggiator::noteOff(ArpeggiatorSettings* settings, int32_t noteCodePreArp,
 						if (newNotesKey < static_cast<int32_t>(notes.size())) [[likely]] {
 							ArpNote* lastArpNote = &notes[newNotesKey];
 							lastArpNote->noteCodeOnPostArp[0] =
-							    lastArpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)];
+							    lastArpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)];
 							for (int32_t n = 1; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 								// Clean rest of chord note slots
 								lastArpNote->noteCodeOnPostArp[n] = ARP_NOTE_NONE;
@@ -1341,7 +1341,7 @@ void Arpeggiator::rebuildNotesByPatternIfStale() {
 	for (uint32_t i = 0; i < numNotes; i++) {
 		notesByPatternIndex = std::min((uint32_t)notePatternForRebuild[std::min(i, PATTERN_MAX_BUFFER_SIZE - 1)], i);
 		// insert at the position in the array indicated by the pattern
-		ArpJustNoteCode justNoteCode{notes[i].inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)]};
+		ArpJustNoteCode justNoteCode{notes[i].inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)]};
 		try {
 			notesByPattern.insert(notesByPattern.begin() + notesByPatternIndex, justNoteCode);
 		} catch (deluge::exception&) {
@@ -1447,11 +1447,11 @@ void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstructi
 		int16_t note = 0;
 		if (shouldPlayBassNote) {
 			// Bass note
-			note = arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)];
+			note = arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)];
 		}
 		else if (shouldPlayRandomStep) {
 			// Random step
-			note = arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)]
+			note = arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)]
 			       + (int16_t)(getRandom255() % settings->numOctaves) * 12;
 		}
 		else {
@@ -1461,7 +1461,7 @@ void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstructi
 				// Now apply octave spread to the base note
 				diff = diff + spreadOctaveForCurrentStep * 12;
 			}
-			note = arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)] + diff;
+			note = arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)] + diff;
 		}
 		// And fix it if out of bounds
 		if (note < 0) {

@@ -45,4 +45,11 @@ enum class PatchSource : uint8_t {
 	NotAvailable = 255,
 };
 
+/// One past the last real source (`None`); its number is the count of real sources.
+inline constexpr PatchSource kLastPatchSource = PatchSource::None;
+/// How many sources a cable can carry.
+inline constexpr int32_t kNumPatchSources = static_cast<int32_t>(kLastPatchSource);
+/// The first source each voice computes for itself; those before it are the sound's.
+inline constexpr PatchSource kFirstLocalSource = PatchSource::Envelope0;
+
 } // namespace deluge::synth

@@ -260,7 +260,7 @@ void MelodicInstrument::receivedPitchBend(ModelStackWithTimelineCounter* modelSt
 		// Unlike for whole-Instrument pitch bend, this per-note kind is a modulation *source*, not the "preset" value
 		// for the parameter!
 		polyphonicExpressionEventPossiblyToRecord(modelStackWithTimelineCounter, newValue, X_PITCH_BEND, channel,
-		                                          MIDICharacteristic::CHANNEL);
+		                                          MIDICharacteristic::Channel);
 		break;
 	case MIDIMatchType::MPE_MASTER:
 	case MIDIMatchType::CHANNEL:
@@ -302,7 +302,7 @@ void MelodicInstrument::receivedCC(ModelStackWithTimelineCounter* modelStackWith
 		    == CC_EXTERNAL_MPE_Y) { // All other CCs are not supposed to be used for Member Channels, for anything.
 			value32 = (value - 64) << 25;
 			polyphonicExpressionEventPossiblyToRecord(modelStackWithTimelineCounter, value32, Y_SLIDE_TIMBRE, channel,
-			                                          MIDICharacteristic::CHANNEL);
+			                                          MIDICharacteristic::Channel);
 
 			possiblyRefreshAutomationEditorGrid(ccNumber);
 
@@ -370,7 +370,7 @@ void MelodicInstrument::receivedAftertouch(ModelStackWithTimelineCounter* modelS
 		return;
 	case MIDIMatchType::MPE_MEMBER:
 		polyphonicExpressionEventPossiblyToRecord(modelStackWithTimelineCounter, valueBig, Z_PRESSURE, channel,
-		                                          MIDICharacteristic::CHANNEL);
+		                                          MIDICharacteristic::Channel);
 		break;
 	case MIDIMatchType::MPE_MASTER:
 	case MIDIMatchType::CHANNEL:
@@ -387,7 +387,7 @@ void MelodicInstrument::receivedAftertouch(ModelStackWithTimelineCounter* modelS
 		// aftertouch gets processed along with MPE
 		if (noteCode != -1) {
 			polyphonicExpressionEventPossiblyToRecord(modelStackWithTimelineCounter, valueBig, Z_PRESSURE, noteCode,
-			                                          MIDICharacteristic::NOTE);
+			                                          MIDICharacteristic::Note);
 			// We wouldn't be here if this was MPE input, so we know this incoming polyphonic aftertouch message
 			// is allowed
 		}
@@ -631,14 +631,14 @@ void MelodicInstrument::polyphonicExpressionEventPossiblyToRecord(ModelStackWith
 		for (int32_t n = 0; n < static_cast<int32_t>(arpeggiator.notes.size()); n++) {
 			ArpNote* arpNote = &arpeggiator.notes[n];
 			if (arpNote->inputCharacteristics[util::to_underlying(whichCharacteristic)]
-			    == channelOrNoteNumber) { // If we're actually identifying by MIDICharacteristic::NOTE, we could
+			    == channelOrNoteNumber) { // If we're actually identifying by MIDICharacteristic::Note, we could
 				                          // do a much faster search,
 				// but let's not bother - that's only done when we're receiving MIDI polyphonic aftertouch
 				// messages, and there's hardly much to search through.
 				ModelStackWithNoteRow* modelStackWithNoteRow =
 				    ((InstrumentClip*)modelStack->getTimelineCounter())
 				        ->getNoteRowForYNote(
-				            arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)],
+				            arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)],
 				            modelStack); // No need to create - it should already exist if they're recording a
 				                         // note here.
 				NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
@@ -653,8 +653,8 @@ void MelodicInstrument::polyphonicExpressionEventPossiblyToRecord(ModelStackWith
 				// If still here, that didn't work, so just send it without recording.
 				polyphonicExpressionEventOnChannelOrNote(
 				    newValue, expressionDimension,
-				    arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)],
-				    MIDICharacteristic::NOTE);
+				    arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)],
+				    MIDICharacteristic::Note);
 			}
 		}
 	}

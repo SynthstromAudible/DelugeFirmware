@@ -17,6 +17,7 @@
 #include "synth/sources/input/input_source.h"
 #include "board_config.h" // NUM_MONO_INPUT_CHANNELS, SSI_RX_BUFFER_NUM_SAMPLES
 #include "dsp/core/fixed_point.h"
+#include "dsp/fixed/sample_format.h"
 #include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/input/live/live_inputs.h"
 #include "synth/sources/input/live/live_pitch_shifter.h"
@@ -62,7 +63,7 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
                                bool stereo_unison, dsp::Q<30> amplitude_l, dsp::Q<30> amplitude_r,
                                int32_t interpolation_buffer_size, dsp::fixed::Cong& noise, dsp::Q<31>* mono_scratch) {
 	// If pitch shifting and we weren't previously...
-	if (phase_increment != kMaxSampleValue) {
+	if (phase_increment != dsp::fixed::kMaxSampleValue) {
 
 		if (!live_pitch_shifter_.exists()) {
 

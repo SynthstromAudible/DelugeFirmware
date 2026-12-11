@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // SynthMode
 #include "synth/engines/dx7_engine.h"
 #include "synth/engines/engine.h"
 #include "synth/engines/engine_table.h"
@@ -25,6 +24,7 @@
 #include "synth/engines/ring_mod_engine.h"
 #include "synth/engines/subtractive_engine.h"
 #include "synth/table_rows.h"
+#include "synth/types/synth_mode.h"
 #include <tuple>
 
 namespace deluge::synth {

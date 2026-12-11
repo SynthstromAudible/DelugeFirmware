@@ -62,7 +62,7 @@ std::vector<Drum*> stepped_drums(Kit& kit, InstrumentClip& clip) {
 	kit.rederive_arp();
 	std::vector<Drum*> drums;
 	for (const ArpNote& note : kit.arpeggiator.notes) {
-		const int32_t code = note.inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)];
+		const int32_t code = note.inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)];
 		drums.push_back(code >= 0 && code < std::ssize(clip.noteRows) ? clip.noteRows[code].drum : nullptr);
 	}
 	return drums;
@@ -74,7 +74,7 @@ std::vector<Drum*> held_drums(Kit& kit, InstrumentClip& clip) {
 	kit.rederive_arp();
 	std::vector<Drum*> drums;
 	for (const ArpNote& note : kit.arpeggiator.notes) {
-		const int32_t code = note.inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)];
+		const int32_t code = note.inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)];
 		drums.push_back(code >= 0 && code < std::ssize(clip.noteRows) ? clip.noteRows[code].drum : nullptr);
 	}
 	std::ranges::sort(drums);

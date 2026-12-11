@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // kMaxSampleValue
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/pitch/fine_tune.h"
 #include <cstdint>

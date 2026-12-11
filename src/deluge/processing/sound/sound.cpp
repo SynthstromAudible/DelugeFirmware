@@ -1022,11 +1022,11 @@ void Sound::sendPolyphonicExpressionToMidiOut(int32_t newValue, int32_t expressi
 		return;
 	}
 	int32_t value7 = newValue >> 24;
-	if (whichCharacteristic == MIDICharacteristic::CHANNEL) {
+	if (whichCharacteristic == MIDICharacteristic::Channel) {
 		// Channel aftertouch
 		midiEngine.sendChannelAftertouch(this, outputMidiChannel, value7, kMIDIOutputFilterNoMPE);
 	}
-	// whichCharacteristic == MIDICharacteristic::NOTE
+	// whichCharacteristic == MIDICharacteristic::Note
 	else {
 		// Polyphonic aftertouch
 		if (getArp()->getArpType() == ArpType::DRUM) {
@@ -1177,8 +1177,8 @@ void Sound::noteOffPostArpeggiator(ModelStackWithSoundFlags* modelStack, int32_t
 		if (arpeggiator->hasAnyInputNotesActive()) {
 			ArpNote& arpNote = arpeggiator->notes.back();
 			held = HeldNote{
-			    .note = arpNote.inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)],
-			    .midi_channel = arpNote.inputCharacteristics[util::to_underlying(MIDICharacteristic::CHANNEL)],
+			    .note = arpNote.inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)],
+			    .midi_channel = arpNote.inputCharacteristics[util::to_underlying(MIDICharacteristic::Channel)],
 			    .mpe = mpeSpan(arpNote.mpeValues),
 			};
 		}
@@ -1700,10 +1700,10 @@ void Sound::process_postarp_notes(ModelStackWithSoundFlags* modelStackWithSoundF
 
 			noteOnPostArpeggiator(
 			    modelStackWithSoundFlags,
-			    instruction.arpNoteOn->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)],
+			    instruction.arpNoteOn->inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)],
 			    instruction.arpNoteOn->noteCodeOnPostArp[n], instruction.arpNoteOn->velocity,
 			    instruction.arpNoteOn->mpeValues, instruction.sampleSyncLengthOn, 0, 0,
-			    instruction.arpNoteOn->inputCharacteristics[util::to_underlying(MIDICharacteristic::CHANNEL)]);
+			    instruction.arpNoteOn->inputCharacteristics[util::to_underlying(MIDICharacteristic::Channel)]);
 			instruction.arpNoteOn->noteStatus[n] = ArpNoteStatus::PLAYING;
 		}
 	}
@@ -2325,7 +2325,7 @@ void Sound::revoiceUnison(int32_t oldNum, int32_t newNum, ModelStackWithSoundFla
 							    &voice->part.guides[s], (Sample*)voice->part.guides[s].audioFileHolder->audioFile,
 							    voiceRating(*voice),
 							    voice->part.guides[s].getLoopingType(synth_.config().sources[s].repeat_mode)
-							        == LoopType::LOW_LEVEL);
+							        == LoopType::LowLevel);
 							// TODO: should really check success of that...
 						}
 					}

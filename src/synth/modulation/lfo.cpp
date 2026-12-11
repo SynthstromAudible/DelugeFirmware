@@ -3,12 +3,12 @@
 namespace {
 using deluge::dsp::UQ;
 
-UQ<32> get_lfo_initial_phase_for_negative_extreme(LFOType wave_type) {
+UQ<32> get_lfo_initial_phase_for_negative_extreme(deluge::synth::LFOType wave_type) {
 	switch (wave_type) {
-	case LFOType::Saw:
+	case deluge::synth::LFOType::Saw:
 		return deluge::dsp::uq<32>(0.5); // half a cycle
 
-	case LFOType::Sine:
+	case deluge::synth::LFOType::Sine:
 		return deluge::dsp::uq<32>(0.75); // three quarters of a cycle
 
 	default:
@@ -18,9 +18,9 @@ UQ<32> get_lfo_initial_phase_for_negative_extreme(LFOType wave_type) {
 	}
 }
 
-UQ<32> get_lfo_initial_phase_for_zero(LFOType wave_type) {
+UQ<32> get_lfo_initial_phase_for_zero(deluge::synth::LFOType wave_type) {
 	switch (wave_type) {
-	case LFOType::Triangle:
+	case deluge::synth::LFOType::Triangle:
 		return deluge::dsp::uq<32>(0.25); // a quarter of a cycle
 
 	default:
@@ -29,29 +29,29 @@ UQ<32> get_lfo_initial_phase_for_zero(LFOType wave_type) {
 }
 } // namespace
 
-void LFO::emplace_wave(LFOType type) {
+void LFO::emplace_wave(deluge::synth::LFOType type) {
 	// Force a fresh wave of the requested type — its accumulators (hold/target/speed) start zeroed.
 	// Order mirrors the LFOType enum so wave_.index() == static_cast<size_t>(type).
 	switch (type) {
-	case LFOType::Sine:
+	case deluge::synth::LFOType::Sine:
 		wave_.emplace<lfo_wave::Sine>();
 		break;
-	case LFOType::Triangle:
+	case deluge::synth::LFOType::Triangle:
 		wave_.emplace<lfo_wave::Triangle>();
 		break;
-	case LFOType::Square:
+	case deluge::synth::LFOType::Square:
 		wave_.emplace<lfo_wave::Square>();
 		break;
-	case LFOType::Saw:
+	case deluge::synth::LFOType::Saw:
 		wave_.emplace<lfo_wave::Saw>();
 		break;
-	case LFOType::SampleAndHold:
+	case deluge::synth::LFOType::SampleAndHold:
 		wave_.emplace<lfo_wave::SampleHold>();
 		break;
-	case LFOType::RandomWalk:
+	case deluge::synth::LFOType::RandomWalk:
 		wave_.emplace<lfo_wave::RandomWalk>();
 		break;
-	case LFOType::Warbler:
+	case deluge::synth::LFOType::Warbler:
 		wave_.emplace<lfo_wave::Warbler>();
 		break;
 	}
@@ -74,7 +74,7 @@ void LFO::set_global_initial_phase(const deluge::synth::LfoState& config, bool r
 	else {
 		select_wave(config.shape);
 	}
-	if (config.shape == LFOType::Sine || config.shape == LFOType::Triangle) {
+	if (config.shape == deluge::synth::LFOType::Sine || config.shape == deluge::synth::LFOType::Triangle) {
 		phase_ = get_lfo_initial_phase_for_zero(config.shape);
 	}
 	else {

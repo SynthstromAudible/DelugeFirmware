@@ -15,9 +15,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/engines/subtractive_engine.h"
-#include "definitions_cxx.hpp"
 #include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
+#include "synth/types/limits.h"
 #include <algorithm>
 #include <array>
 #include <span>

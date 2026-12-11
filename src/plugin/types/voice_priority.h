@@ -33,6 +33,9 @@ enum class VoicePriority : uint8_t {
 	High,
 };
 
+/// @brief How many VoicePriority values there are.
+inline constexpr std::size_t kNumVoicePriorities = std::to_underlying(VoicePriority::High) + 1;
+
 /// @brief The words a file writes for each VoicePriority, in its order: the stored numbers.
 inline constexpr std::array<std::string_view, 3> kVoicePriorityWords{"0", "1", "2"};
 

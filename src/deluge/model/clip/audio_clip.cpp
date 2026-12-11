@@ -537,7 +537,7 @@ void AudioClip::resumePlayback(ModelStackWithTimelineCounter* modelStack, bool m
 	if (voiceSample && voiceSample->cache) {
 		int32_t priorityRating = getClusterPriority();
 		bool success = voiceSample->stopUsingCache(&guide, ((Sample*)sampleHolder.audioFile), priorityRating,
-		                                           getLoopingType(modelStack) == LoopType::LOW_LEVEL);
+		                                           getLoopingType(modelStack) == LoopType::LowLevel);
 		if (!success) {
 			unassignVoiceSample(false);
 		}
@@ -861,7 +861,7 @@ justDontTimeStretch:
 		// We tell the cache setup that we're *not* looping.
 		// We want it to think this, otherwise problems if we've put the end point after the actual waveform end.
 		bool everythingOk = voiceSample->possiblySetUpCache(sampleControls.interpolationMode, &guide, phaseIncrement,
-		                                                    timeStretchRatio, priorityRating, LoopType::NONE);
+		                                                    timeStretchRatio, priorityRating, LoopType::None);
 		if (!everythingOk) {
 			goto doUnassign;
 		}
@@ -892,7 +892,7 @@ LoopType AudioClip::getLoopingType(ModelStackWithTimelineCounter const* modelSta
 	                   || sampleHolder.endPos <= ((Sample*)sampleHolder.audioFile)->lengthInSamples)
 	                  && currentPlaybackMode->willClipContinuePlayingAtEnd(modelStack);
 
-	return shouldLoop ? LoopType::TIMESTRETCHER_LEVEL_IF_ACTIVE : LoopType::NONE;
+	return shouldLoop ? LoopType::TimeStretcherLevelIfActive : LoopType::None;
 
 	// ---- This is the old comment / logic we previously had, here
 	// Normally we'll loop at the lowest level - but not if user has inserted silence at the end

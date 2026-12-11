@@ -224,7 +224,7 @@ synth::SampleStretcher::Motion voice_motion(const StretchVoiceConfig& config) {
 synth::SampleStretcher::Part voice_part(const StretchVoiceConfig& config, int32_t frames) {
 	return {.frames = frames,
 	        .motion = voice_motion(config),
-	        .loop = LoopType::NONE,
+	        .loop = LoopType::None,
 	        .writing_cache = false,
 	        .cache_in_use = false,
 	        .out_channels = kChannels};
@@ -259,7 +259,7 @@ void StretchVoiceCase::setup(std::size_t /*n*/) {
 	voice_rig->port.seat_newer(kStartFrame);
 	std::ignore = voice_rig->stretcher.begin(voice_rig->port, voice_rig->context,
 	                                         synth::SourcePosition(int64_t{kStartFrame} << 24), voice_motion(config_),
-	                                         LoopType::NONE, synth::SampleStretcher::Plain{});
+	                                         LoopType::None, synth::SampleStretcher::Plain{});
 	for (int32_t done = 0; done < kVoiceWarmUpFrames; done += kMaxBlock) {
 		voice_block(*voice_rig, config_, kMaxBlock);
 	}

@@ -16,17 +16,24 @@
  */
 
 #include "synth/voice/voice.h"
-#include "definitions_cxx.hpp"
 #include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/interpolation/table_interpolation.h" // get_decay4
+#include "dsp/fixed/sample_format.h"
 #include "dsp/fixed/shaping/wavefolder.h"
 #include "dsp/fixed/vca/pan.h"
+#include "plugin/types/voice_priority.h"
 #include "synth/engines/pitch.h"
 #include "synth/matrix/evaluator.h"
 #include "synth/matrix/matrix_fixed.h"
 #include "synth/matrix/param_format.h"
+#include "synth/modulation/patch_source.h"
+#include "synth/types/limits.h"
+#include "synth/types/midi_characteristic.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/sample_repeat_mode.h"
+#include "synth/types/synth_mode.h"
 #include "util/lookuptables/lookuptables.h"
 
 #include <cstring>
@@ -67,8 +74,8 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup, const SoundConfig& co
                     const deluge::synth::NoteOnEvent& event, deluge::synth::VoiceClock clock, size_t num_active_voices,
                     dsp::fixed::Cong& noise) {
 	noise_ = &noise;
-	input_characteristics_[std::to_underlying(MIDICharacteristic::NOTE)] = event.note_before_arp;
-	input_characteristics_[std::to_underlying(MIDICharacteristic::CHANNEL)] = event.midi_channel;
+	input_characteristics_[std::to_underlying(MidiCharacteristic::Note)] = event.note_before_arp;
+	input_characteristics_[std::to_underlying(MidiCharacteristic::Channel)] = event.midi_channel;
 	note_code_after_arpeggiation_ = event.note_after_arp;
 	override_amplitude_envelope_release_rate_ = 0;
 
@@ -90,13 +97,13 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup, const SoundConfig& co
 	}
 
 	// Setup and render local LFO
-	lfo2_.set_local_initial_phase(config.lfos[LFO2_ID]);
+	lfo2_.set_local_initial_phase(config.lfos[kLfo2]);
 	// The source values are Q31 words
 	params_.source_values[std::to_underlying(PatchSource::LfoLocal1)] =
-	    lfo2_.render(0, config.lfos[LFO2_ID], dsp::UQ<32>{}, *noise_).raw();
-	lfo4_.set_local_initial_phase(config.lfos[LFO4_ID]);
+	    lfo2_.render(0, config.lfos[kLfo2], dsp::UQ<32>{}, *noise_).raw();
+	lfo4_.set_local_initial_phase(config.lfos[kLfo4]);
 	params_.source_values[std::to_underlying(PatchSource::LfoLocal2)] =
-	    lfo4_.render(0, config.lfos[LFO4_ID], dsp::UQ<32>{}, *noise_).raw();
+	    lfo4_.render(0, config.lfos[kLfo4], dsp::UQ<32>{}, *noise_).raw();
 
 	// Setup some sources which won't change for the duration of this note
 	params_.source_values[std::to_underlying(PatchSource::Velocity)] =
@@ -197,8 +204,8 @@ void Voice::expression_event_smooth(int32_t new_value, int32_t s) {
 void Voice::change_note(const deluge::synth::NoteSetup& setup, const SoundConfig& config,
                         int32_t note_before_arpeggiation, int32_t note_after_arpeggiation, int32_t midi_channel,
                         std::span<const int16_t, kNumExpressionDimensions> mpe) {
-	input_characteristics_[std::to_underlying(MIDICharacteristic::NOTE)] = note_before_arpeggiation;
-	input_characteristics_[std::to_underlying(MIDICharacteristic::CHANNEL)] = midi_channel;
+	input_characteristics_[std::to_underlying(MidiCharacteristic::Note)] = note_before_arpeggiation;
+	input_characteristics_[std::to_underlying(MidiCharacteristic::Channel)] = midi_channel;
 	note_code_after_arpeggiation_ = note_after_arpeggiation;
 
 	// We definitely want to go to these values smoothly. Probably wish it was even smoother... Actually nah this sounds
@@ -531,8 +538,8 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block, const So
 		// The source values are Q31 words
 		params_.source_values[std::to_underlying(PatchSource::LfoLocal1)] =
 		    lfo2_
-		        .render(num_samples, config.lfos[LFO2_ID],
-		                get_local_lfo_phase_increment(config.lfos[LFO2_ID], params::LOCAL_LFO_LOCAL_FREQ_1,
+		        .render(num_samples, config.lfos[kLfo2],
+		                get_local_lfo_phase_increment(config.lfos[kLfo2], params::LOCAL_LFO_LOCAL_FREQ_1,
 		                                              cfg.lfo2_synced_phase_increment),
 		                *noise_)
 		        .raw();
@@ -547,8 +554,8 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block, const So
 		// The source values are Q31 words
 		params_.source_values[std::to_underlying(PatchSource::LfoLocal2)] =
 		    lfo4_
-		        .render(num_samples, config.lfos[LFO4_ID],
-		                get_local_lfo_phase_increment(config.lfos[LFO4_ID], params::LOCAL_LFO_LOCAL_FREQ_2,
+		        .render(num_samples, config.lfos[kLfo4],
+		                get_local_lfo_phase_increment(config.lfos[kLfo4], params::LOCAL_LFO_LOCAL_FREQ_2,
 		                                              cfg.lfo4_synced_phase_increment),
 		                *noise_)
 		        .raw();
@@ -595,8 +602,8 @@ Q<24> Voice::pitch_adjust(const BlockValues& cfg, int32_t num_samples, Q<24> ext
 
 	// Pitch adjust via MIDI pitch bend and MPE
 	int32_t total_bend_amount = // Comes out as a 32-bit number representing a range of +-192 semitones
-	    (cfg.monophonic_expression_values[0] / 192) * cfg.bend_ranges[BEND_RANGE_MAIN]
-	    + (local_expression_source_values_before_smoothing_[0] / 192) * cfg.bend_ranges[BEND_RANGE_FINGER_LEVEL];
+	    (cfg.monophonic_expression_values[0] / 192) * cfg.bend_ranges[kBendRangeMain]
+	    + (local_expression_source_values_before_smoothing_[0] / 192) * cfg.bend_ranges[kBendRangeFingerLevel];
 
 	// The halved bend is the pitch's octaves at Q26
 	overall_pitch_adjust = deluge::dsp::fixed::exp_curve(overall_pitch_adjust, Q<26>::from_raw(total_bend_amount >> 1));
@@ -816,7 +823,7 @@ void Voice::auto_release_if_due(const SoundConfig& config, const BlockValues& cf
 
 		// Scale that according to our resampling rate
 		// Raw: the read rate's word is the resampling ratio at 2^24, an integer product with the length
-		if (actual_sample_read_rate.raw() != kMaxSampleValue) {
+		if (actual_sample_read_rate.raw() != dsp::fixed::kMaxSampleValue) {
 			release_stage_length_bytes = static_cast<int32_t>(
 			    (static_cast<int64_t>(release_stage_length_bytes) * actual_sample_read_rate.raw()) >> 24);
 		}
@@ -830,7 +837,7 @@ void Voice::auto_release_if_due(const SoundConfig& config, const BlockValues& cf
 		int32_t samples_left = bytes_left / bytes_per_sample;
 
 		// Scale that according to our resampling rate
-		if (actual_sample_read_rate.raw() != kMaxSampleValue) {
+		if (actual_sample_read_rate.raw() != dsp::fixed::kMaxSampleValue) {
 			samples_left =
 			    static_cast<int32_t>((static_cast<int64_t>(samples_left) << 24) / actual_sample_read_rate.raw());
 		}
@@ -1007,10 +1014,10 @@ bool Voice::has_release_stage() {
 
 // if more added, need to change the shifts around
 static_assert(Envelope::kNumStages < 8, "Too many envelope stages");
-static_assert(kNumVoicePriorities < 4, "Too many priority options");
+static_assert(plugin::kNumVoicePriorities < 4, "Too many priority options");
 
 // Higher numbers are lower priority. 1 is top priority. Will never return 0, because the voice clock starts at 1
-uint32_t Voice::priority_rating(VoicePriority voice_priority, size_t num_active_voices) const {
+uint32_t Voice::priority_rating(plugin::VoicePriority voice_priority, size_t num_active_voices) const {
 	return
 	    // Bits 30-31 - manual priority setting
 	    (static_cast<uint32_t>(3 - std::to_underlying(voice_priority)) << 30)
