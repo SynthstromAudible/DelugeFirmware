@@ -80,7 +80,7 @@ describe automation_oracles("scenes/automation the frozen frames of every case, 
 				if (std::filesystem::exists(path)) {
 					continue;
 				}
-				const FrozenReference ref = frozen_reference(lc);
+				const FrozenReference ref = run_reference(lc, playing);
 				expect(ref.from).to_equal(FrozenFrom::RootView, c.name + " has no file, and its reference is a view that is gone");
 				expect(ref.sidebar_from_legacy).to_be_false(c.name + " has no file, and its sidebar reference is gone");
 				if (ref.from != FrozenFrom::RootView || ref.sidebar_from_legacy) {

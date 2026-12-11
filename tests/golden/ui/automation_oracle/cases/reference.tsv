@@ -575,7 +575,7 @@ audio_first_windows_(stopped).txt	scene	emulator a01-automation-audio:song on ma
 walk_synth_seed_1_(stopped).txt	legacy	-
 walk_kit_row_seed_2_(stopped).txt	scene	fixed: a display makes no lane; main's overview makes the kit row's expression set, which the note's add then writes
 walk_kit_entire_seed_3_(stopped).txt	legacy	-
-walk_midi_seed_4_(stopped).txt	legacy	-
+walk_midi_seed_4_(stopped).txt	root_view	ledger row 301, fixed: legacy's frames but CC 119's screen at step 371, where the player's fix shows 64 as main does
 walk_cv_seed_5_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
 walk_audio_seed_6_(stopped).txt	legacy	-
 walk_arrangement_seed_7_(stopped).txt	legacy	-

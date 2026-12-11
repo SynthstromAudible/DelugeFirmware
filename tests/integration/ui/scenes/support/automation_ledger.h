@@ -1366,18 +1366,14 @@ constexpr uint16_t kClipSidebarRow = 125;
 ///        lane the walk selected, where `main` draws the param's three lines (a01-automation-cv's walk snapshots).
 constexpr uint16_t kCvEditorScreenRow = 218;
 
-/// @brief The D-row a MIDI walk's editor screen on CC 119 stands for: after a pad held in another CC's editor, the
-///        stopped view shows CC 119's current value where legacy, whose overview made every CC it drew, shows another.
+/// @brief The D-row of the MIDI walk's editor screen on CC 119 after a pad held in another CC's editor, stopped: a
+///        player fix gives CC 119 the value `main` shows, which legacy's frozen frames lacked (`refrozen`).
 constexpr uint16_t kHeldCcValueRow = 301;
 
 /// @brief What a case leaves out of the comparison: a CV clip's screen while a param editor its select turn walked into
-///        is on it; the MIDI walk's CC 119 editor screen (`kHeldCcValueRow`).
+///        is on it.
 inline diff::Mask mask_of(const LedgerCase& lc) {
 	diff::Mask mask = lc.c.mask;
-	if (lc.c.name == "walk midi seed 4") {
-		mask.oled_d_row = kHeldCcValueRow;
-		mask.oled_when = " c0=0:2:119@8,7 ";
-	}
 	// A walk that leaves the view leaves it for another root, legacy's on both sides, which that root's own specs
 	// compare: a walk compares the view, its exits and its returns.
 	if (lc.c.name.starts_with("walk ")) {
@@ -1513,6 +1509,25 @@ inline FrozenReference frozen_reference(const LedgerCase& lc) {
 	return ref;
 }
 
+/// @brief Whether the run @p run is frozen from the root view where its case's other run is legacy's: `walk midi seed
+///        4` stopped, whose legacy frames showed CC 119 at the value a player bug left it (`kHeldCcValueRow`). The
+///        root view's frames of it are legacy's but for that screen.
+inline bool refrozen(std::string_view run) {
+	return run == "walk midi seed 4 (stopped)";
+}
+
+/// @brief Where @p lc's run, @p playing or stopped, is frozen from: the root view for a run frozen again
+///        (`refrozen`), else the case's (`frozen_reference`).
+inline FrozenReference run_reference(const LedgerCase& lc, bool playing) {
+	if (refrozen(run_name(lc.c.name, playing))) {
+		return {.from = FrozenFrom::RootView,
+		        .evidence = std::format("ledger row {}, fixed: legacy's frames but CC 119's screen at step 371, where "
+		                                "the player's fix shows 64 as main does",
+		                                kHeldCcValueRow)};
+	}
+	return frozen_reference(lc);
+}
+
 /// @brief What a case leaves out of its comparison with its frozen frames: `mask_of`'s, less the CV screen where the
 ///        frozen frames are the scene's own.
 inline diff::Mask frozen_mask(const LedgerCase& lc) {
@@ -1530,7 +1545,7 @@ inline std::string reference_text(std::span<const LedgerCase> cases) {
 	std::string out;
 	for (const bool playing : {false, true}) {
 		for (const LedgerCase& lc : cases) {
-			const FrozenReference ref = frozen_reference(lc);
+			const FrozenReference ref = run_reference(lc, playing);
 			const std::string_view side = ref.from == FrozenFrom::Legacy  ? "legacy"
 			                              : ref.from == FrozenFrom::Scene ? "scene"
 			                                                              : "root_view";
@@ -1664,7 +1679,12 @@ ExpectedRuns expected_runs(std::span<const LedgerCase> cases, Ran ran) {
 			continue;
 		}
 		out.runs += 2;
-		out.scenes += scene_decides(lc) || mask_of(lc).oled_d_row == kCvEditorScreenRow ? 2 : 0;
+		for (const bool playing : {false, true}) {
+			out.scenes += scene_decides(lc) || mask_of(lc).oled_d_row == kCvEditorScreenRow
+			                      || refrozen(run_name(lc.c.name, playing))
+			                  ? 1
+			                  : 0;
+		}
 	}
 	return out;
 }
@@ -1724,7 +1744,7 @@ RootViewRuns agrees_through_root_view(Self& self, std::span<const LedgerCase> ca
 			expect(differs).to_equal(std::string{});
 			++runs.ran;
 			runs.root_view_cases += lc.task == kRootViewTask ? 1 : 0;
-			scenes += frozen_reference(lc).from != FrozenFrom::Legacy ? 1 : 0;
+			scenes += run_reference(lc, playing).from != FrozenFrom::Legacy ? 1 : 0;
 		}
 	}
 	rig.playing = false;
