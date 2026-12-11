@@ -78,7 +78,17 @@ Note: Song slots with a '.' after the name already exist, and 'OVERwrite' will f
 #OFFICIAL
 
 ```shortcut
-press(SAVE), turn(SELECT), hold(SELECT), press(SELECT)
+press(SAVE), turn(SELECT), hold(SELECT), menu("Options > Collect media"|"Options"|"Collect media;Create folder;Delete"|0), press(SELECT)
 ```
 
-Saves the song, creates a folder with the same name, and copies all used sample files into it under /SONGS.
+In the save browser, long-press Select (or Save) to open the OPTIONS menu, choose COLLECT MEDIA and press Select. Saves the song, creates a folder with the same name, and copies all used sample files into it under /SONGS.
+
+# Create folder while saving
+
+#OFFICIAL
+
+```shortcut
+press(SAVE), press(QWERTY), hold(SAVE), menu("Options > Create folder"|"Options"|"Collect media;Create folder;Delete"|1), press(SELECT)
+```
+
+While saving a song or preset, type a new name on the QWERTY keyboard, then long-press Save (or Select) and choose CREATE FOLDER to make a folder with that name.

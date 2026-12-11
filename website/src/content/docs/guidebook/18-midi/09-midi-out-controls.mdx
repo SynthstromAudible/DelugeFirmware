@@ -68,6 +68,10 @@ If you have named the CCs your synth uses (see [CC labels and device definition 
 
 </Steps>
 
+To automate a CC step by step without recording, hold a note's pad and turn a gold knob (:key[Pad + Turn Gold]). The value is set from that note up to the next one.
+
+Changing a knob's CC with :key[Gold + Turn Select] leaves its automation on the old CC. To take the automation with it, press and turn :key[Select] instead (:key[Gold + Press Turn Select]). The knob and its automation move to the next CC that has no automation in this clip.
+
 ## Deleting automation for an external parameters
 
 <Steps>
@@ -87,8 +91,9 @@ You can give the CCs of a MIDI clip names, such as `CUTOFF` or `RESONANCE` for t
 
 1. In the MIDI clip, enter automation view and select the CC to name, with :key[Turn Select] or a shortcut pad.
 2. Press :key[Shift + Name Pad], type the name and press :key[Select].
-3. To save all the clip's CC names to a device definition file, press :key[Save + Gold], enter a file name and press :key[Select].
-4. To load names from a device definition file, press :key[Load + Gold], choose the file and press :key[Select].
+3. To keep the names with the song, save the song with :key[Save]. To keep them with the MIDI preset, save the preset with :key[Save + MIDI].
+4. To save all the clip's CC names to a device definition file, press :key[Save + Gold], enter a file name and press :key[Select].
+5. To load names from a device definition file, press :key[Load + Gold], choose the file and press :key[Select].
 
 </Steps>
 
