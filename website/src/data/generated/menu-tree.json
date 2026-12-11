@@ -12380,6 +12380,7 @@
         "type": "submenu"
       },
       {
+        "available_when": "is_midi_out",
         "children": [
           {
             "id": 268,
@@ -18178,6 +18179,7 @@
         "type": "submenu"
       },
       {
+        "available_when": "is_midi_out",
         "children": [
           {
             "id": 268,
