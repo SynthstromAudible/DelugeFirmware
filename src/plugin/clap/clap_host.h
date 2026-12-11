@@ -21,6 +21,7 @@
 #include "plugin/clap/ext/memory.h"
 #include "plugin/clap/ext/resources.h"
 #include "plugin/instrument.h"
+#include "plugin/resource_service.h"
 
 #include <clap/host.h>
 
@@ -36,9 +37,18 @@
 /// filled in.
 namespace deluge::plugin::clap {
 
+/// @brief The leases a ClapHost serves when its host offers no deluge.resources (a desktop DAW): null (none) unless a
+/// plugin's entry registers its own provider in its init, and clears it in its deinit, after its plugins are gone.
+/// A ClapHost reads it once, when it is made.
+[[nodiscard]] inline ResourceService*& resource_fallback() {
+	static ResourceService* fallback = nullptr;
+	return fallback;
+}
+
 /// @brief An instrument_host over a clap_host_t's deluge.budget-host, deluge.memory and deluge.resources.
 /// @details A host without them (a desktop DAW) gets: every note admitted, no CPU pressure, a clock counting the
-/// notes asked for, memory from the C library (the device's host always gives deluge.memory), and no resources.
+/// notes asked for, memory from the C library (the device's host always gives deluge.memory), and the leases of the
+/// registered resource_fallback(), if any.
 class ClapHost {
 public:
 	ClapHost() = default;
@@ -48,6 +58,9 @@ public:
 			budget_ = static_cast<const DelugeBudgetHost*>(host_->get_extension(host_, kBudgetHostExt));
 			memory_ = static_cast<const DelugeMemory*>(host_->get_extension(host_, kMemoryExt));
 			resources_ = static_cast<const DelugeResources*>(host_->get_extension(host_, kResourcesExt));
+		}
+		if (resources_ == nullptr) {
+			fallback_ = resource_fallback();
 		}
 	}
 
@@ -87,10 +100,11 @@ public:
 		fallback_free(p);
 	}
 
-	/// @brief A lease on @p path as @p kind; kNoResource when the host has none. Main thread only.
+	/// @brief A lease on @p path as @p kind, from the host's deluge.resources, else the fallback; kNoResource when
+	/// there is neither. Main thread only.
 	[[nodiscard]] ResourceHandle request(ResourceKind kind, std::string_view path) {
 		if (resources_ == nullptr) {
-			return kNoResource;
+			return fallback_ != nullptr ? fallback_->request(kind, path) : kNoResource;
 		}
 		std::array<char, 256> text{};
 		std::ranges::copy(path.substr(0, text.size() - 1), text.begin());
@@ -98,13 +112,25 @@ public:
 	}
 	/// @brief Ends a lease. Main thread only.
 	void release(ResourceHandle handle) {
-		if (resources_ != nullptr && handle != kNoResource) {
+		if (handle == kNoResource) {
+			return;
+		}
+		if (resources_ != nullptr) {
 			resources_->release(host_, handle);
+		}
+		else if (fallback_ != nullptr) {
+			fallback_->release(handle);
 		}
 	}
 	/// @return What @p handle reads, or null until it is ready.
 	[[nodiscard]] const void* view(ResourceHandle handle) const {
-		return (resources_ != nullptr && handle != kNoResource) ? resources_->view(host_, handle) : nullptr;
+		if (handle == kNoResource) {
+			return nullptr;
+		}
+		if (resources_ != nullptr) {
+			return resources_->view(host_, handle);
+		}
+		return fallback_ != nullptr ? fallback_->view(handle) : nullptr;
 	}
 
 private:
@@ -122,6 +148,7 @@ private:
 	const DelugeBudgetHost* budget_ = nullptr;
 	const DelugeMemory* memory_ = nullptr;
 	const DelugeResources* resources_ = nullptr;
+	ResourceService* fallback_ = nullptr; ///< resource_fallback() when made, used only without resources_.
 	mutable uint32_t clock_ = 0;
 };
 

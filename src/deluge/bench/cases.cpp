@@ -1480,7 +1480,7 @@ std::span<const Case> resonator_list() {
 /// @brief The Macro primitives list.
 std::span<const Case> macro_list() {
 	static const auto macro = [] {
-		CaseArray<30> list;
+		CaseArray<34> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_event_saw_mono,
 		                  MacroMonoCase<macro_settings::Event<dsp::fp::EventOscillator::Mode::SAW>>{});
@@ -1518,6 +1518,10 @@ std::span<const Case> macro_list() {
 		DELUGE_BENCH_CASE(list, fp_terrain_poly4, TerrainCase{});
 		DELUGE_BENCH_CASE(list, fp_lpg_vactrol_mono, LpgVactrolCase<1>{});
 		DELUGE_BENCH_CASE(list, fp_lpg_vactrol_poly4, LpgVactrolCase<4>{});
+		DELUGE_BENCH_CASE(list, fp_lpg_vactrol_alone_mono, LpgVactrolCase<1, LpgPart::VACTROL>{});
+		DELUGE_BENCH_CASE(list, fp_lpg_vactrol_alone_poly4, LpgVactrolCase<4, LpgPart::VACTROL>{});
+		DELUGE_BENCH_CASE(list, fp_lpg_gate_alone_mono, LpgVactrolCase<1, LpgPart::GATE>{});
+		DELUGE_BENCH_CASE(list, fp_lpg_gate_alone_poly4, LpgVactrolCase<4, LpgPart::GATE>{});
 		DELUGE_BENCH_CASE(list, fp_svf_low_high_poly4, SvfLowHighCase{});
 		DELUGE_BENCH_CASE(list, fp_rsqrt_hw_poly4, RsqrtCase<true>{});
 		DELUGE_BENCH_CASE(list, fp_rsqrt_portable_poly4, RsqrtCase<false>{});

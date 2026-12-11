@@ -25,7 +25,9 @@
 #include "dsp/float/math/events.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <tuple>
 #include <type_traits>
@@ -59,7 +61,8 @@ namespace detail {
 /// 0.6 per block taken to one sample, 1 − 0.4^(1/12); the falling one is short_decay + (1 − s⁴)·decay_tail, MI's
 /// formula held to [0, 1], whose rates (and attack) the model layer computes from MI's voice formulas with a block
 /// size of 1.
-/// A trigger fires at its sample offset through a @ref Countdown; a retrigger mid-decay rises from where s is.
+/// A trigger fires at its sample offset through a @ref Countdown; a retrigger mid-decay rises from where s is. LEVEL
+/// ignores triggers and leaves the countdown where it is, so one sent in LEVEL counts down once the mode is PING.
 struct Vactrol {
 	using value_type = f32; ///< A sample.
 	using step_type = f32;  ///< One step per sample.
@@ -79,8 +82,9 @@ struct Vactrol {
 		f32 attack = 0.01F;      ///< PING's rise per sample, clamped to (0, 1]; NaN, 0 and below take 1 (an instant
 		                         ///< rise): a rate of 0 would hold a triggered gate open forever.
 		f32 short_decay = 0.01F; ///< The falling coefficient's base, clamped to [0, 1]; NaN takes 0.
-		f32 decay_tail = 0.F;    ///< Its tail at s = 0, clamped to [−1, 1]; NaN takes 0. MI's is negative: the
-		                         ///< tail minus short_decay, so the coefficient shrinks as s falls.
+		f32 decay_tail = 0.F;    ///< Its tail at s = 0, clamped so short_decay + decay_tail is in [0, 1]; NaN takes
+		                         ///< 0. MI's is negative: the tail minus short_decay, so the coefficient shrinks as
+		                         ///< s falls.
 		Mode mode = Mode::PING;  ///< What drives the target.
 	};
 
@@ -110,9 +114,14 @@ struct Vactrol {
 
 	/// @brief The clamped rates.
 	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
+		const f32 short_decay = unit(settings.short_decay);
+		// The falling coefficient short_decay + (1 − s⁴)·decay_tail is linear in (1 − s⁴) ∈ [0, 1], so holding both its
+		// ends, short_decay and short_decay + decay_tail, to [0, 1] holds it there for every s: step needs no clamp.
 		return {.attack = settings.attack > 0.F ? std::min(settings.attack, 1.F) : 1.F,
-		        .short_decay = unit(settings.short_decay),
-		        .decay_tail = std::isnan(settings.decay_tail) ? 0.F : std::clamp(settings.decay_tail, -1.F, 1.F),
+		        .short_decay = short_decay,
+		        .decay_tail = std::isnan(settings.decay_tail)
+		                          ? 0.F
+		                          : std::clamp(settings.decay_tail, -short_decay, 1.F - short_decay),
 		        .mode = settings.mode};
 	}
 
@@ -127,9 +136,9 @@ struct Vactrol {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const V zero{0.F};
 		const V one{1.F};
-		const auto fire = Countdown<V>::fires(s.countdown);
 		V target{};
 		if constexpr (M == Mode::PING) {
+			const auto fire = Countdown<V>::fires(s.countdown);
 			const auto rising = select(fire, one, s.rising) > V{0.5F};
 			const V raised = s.level + c.attack;
 			const auto topped = detail::both(rising, raised >= one);
@@ -138,19 +147,72 @@ struct Vactrol {
 			target = select(s.rising > V{0.5F}, s.level, zero);
 		}
 		else {
-			target = min(select(x > zero, x, zero), one);
+			target = level_target(x);
 		}
-		const V error = target - s.level;
-		const V level_2 = s.level * s.level;
-		const V level_4 = level_2 * level_2;
-		// The falling coefficient is held to [0, 1], so no setting can make the one-pole overshoot or run away.
-		const V falling = min(max(c.short_decay + ((one - level_4) * c.decay_tail), zero), one);
-		const V coefficient = select(error > zero, V{kRise}, falling);
-		s.level = s.level + (coefficient * error);
-		return s.level;
+		return follow(c, s.level, target);
+	}
+
+	/// @brief One lane's block (see @ref has_mono_block), bit for bit the loop of step. In LEVEL, each chunk's targets
+	/// are clamped four samples a pack, all read before any output is written (so @p x may be @p out), then the
+	/// one-pole follows them; PING, which ignores its input, is the loop of step.
+	template <Mode M>
+	static void mono_block(const Coefficients& c, const EmptyBlock& b, State& s, f32* out, std::ptrdiff_t n,
+	                       const f32* x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		if constexpr (M == Mode::PING) {
+			for (std::ptrdiff_t i = 0; i < n; ++i) {
+				out[i] = step<M, f32>(c, b, s, x[i]);
+			}
+		}
+		else {
+			using P = Pack<f32, 4>;
+			constexpr std::ptrdiff_t kChunk = 32;
+			// Scratch, left uninitialised: each chunk writes every entry it reads.
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
+			alignas(16) std::array<f32, kChunk> target;
+			f32 level = s.level;
+			for (std::ptrdiff_t base = 0; base < n; base += kChunk) {
+				const std::ptrdiff_t m = std::min(kChunk, n - base);
+				std::ptrdiff_t i = 0;
+				for (; i + 4 <= m; i += 4) {
+					level_target(P::load(x + base + i)).store(&target[i]);
+				}
+				for (; i < m; ++i) {
+					target[i] = level_target(x[base + i]);
+				}
+				for (std::ptrdiff_t k = 0; k < m; ++k) {
+					out[base + k] = follow(c, level, target[k]);
+				}
+			}
+			s.level = level;
+		}
 	}
 
 private:
+	/// @brief LEVEL's target from its input @p x, over V: @p x within [0, 1], NaN taking 0.
+	template <class V>
+	[[nodiscard]] [[gnu::always_inline]] static V level_target(V x) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const V zero{0.F};
+		return min(select(x > zero, x, zero), V{1.F});
+	}
+
+	/// @brief The one-pole: @p level moved towards @p target, quickly up and by the s-dependent fall down; returns it.
+	template <class V>
+	[[nodiscard]] [[gnu::always_inline]] static V follow(const CoefficientsT<V>& c, V& level, V target) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		const V zero{0.F};
+		const V one{1.F};
+		const V error = target - level;
+		const V level_2 = level * level;
+		const V level_4 = level_2 * level_2;
+		// In [0, 1] by coefficients(), so no setting can make the one-pole overshoot or run away.
+		const V falling = c.short_decay + ((one - level_4) * c.decay_tail);
+		const V coefficient = select(error > zero, V{kRise}, falling);
+		level = level + (coefficient * error);
+		return level;
+	}
+
 	/// @brief @p x within [0, 1], NaN taking 0.
 	[[nodiscard]] static f32 unit(f32 x) { return x >= 0.F ? std::min(x, 1.F) : 0.F; }
 };

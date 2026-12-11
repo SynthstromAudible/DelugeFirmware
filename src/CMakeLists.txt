@@ -9,6 +9,7 @@ add_subdirectory(base) # bottom of the stack; the layers below link it
 add_subdirectory(dsp) # deluge_dsp: the L0 DSP library (the core interfaces and the fixed and float backends)
 add_subdirectory(serialization) # deluge_serialization: the document tree and its XML and JSON parsers
 add_subdirectory(plugin) # deluge_plugin: the host–plugin contract's interface
+add_subdirectory(plugin/resources) # deluge_resources: the shared resource provider and the desktop seams (not the device)
 add_subdirectory(effects) # deluge_effects: the effects' words, state and codec
 add_subdirectory(arp) # deluge_arp: the arpeggiator's param table and the values an arp plays by
 add_subdirectory(instruments/classic) # deluge_instruments_classic: the Deluge instrument's state, words and codec
