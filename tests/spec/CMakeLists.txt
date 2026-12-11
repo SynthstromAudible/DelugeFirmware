@@ -15,6 +15,7 @@ add_library(deluge_spec STATIC
 ../../src/deluge/hid/display/rainfall.cpp
 ../../src/deluge/dsp/reverb/freeverb/freeverb.cpp
 ../../src/dsp/fixed/osc/analog/part.cpp
+../../src/deluge/dsp/trio/trio_fx.cpp
 ../32bit_unit_tests/mocks/mock_display.cpp
 ../32bit_unit_tests/mocks/mock_print.cpp
 )

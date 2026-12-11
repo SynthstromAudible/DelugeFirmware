@@ -90,4 +90,7 @@ deluge::vector<std::string_view> getModNames();
 const char* getParamName(ModFXType type, ModFXParam param, bool shortName = false);
 
 const char* modFXToString(ModFXType type);
+
+/// The name a type gives its rate param, or null for the menu's own ("Rate").
+const char* getRateName(ModFXType type, bool shortName = false);
 } // namespace modfx

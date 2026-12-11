@@ -16,6 +16,7 @@
  */
 #pragma once
 #include "gui/menu_item/unpatched_param.h"
+#include "gui/ui/sound_editor.h"
 #include "model/mod_controllable/mod_controllable_audio.h"
 
 namespace deluge::gui::menu_item::mod_fx {
@@ -25,6 +26,22 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const {
 		return modControllable->getModFXType() != ModFXType::NONE;
+	}
+	[[nodiscard]] std::string_view getName() const override {
+		const char* name = modfx::getRateName(soundEditor.currentModControllable->getModFXType());
+		return name != nullptr ? std::string_view{name} : UnpatchedParam::getName();
+	}
+	[[nodiscard]] std::string_view getTitle() const override {
+		const char* name = modfx::getRateName(soundEditor.currentModControllable->getModFXType());
+		return name != nullptr ? std::string_view{name} : UnpatchedParam::getTitle();
+	}
+	void getColumnLabel(StringBuf& label) override {
+		const char* name = modfx::getRateName(soundEditor.currentModControllable->getModFXType(), true);
+		if (name == nullptr) {
+			UnpatchedParam::getColumnLabel(label);
+			return;
+		}
+		label.append(name);
 	}
 };
 } // namespace deluge::gui::menu_item::mod_fx

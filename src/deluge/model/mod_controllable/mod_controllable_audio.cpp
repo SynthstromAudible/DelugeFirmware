@@ -88,6 +88,7 @@ ModControllableAudio::ModControllableAudio() {
 ModControllableAudio::~ModControllableAudio() {
 	// delay.discardBuffers(); // No! The DelayBuffers will themselves destruct and do this
 	delete grainFX;
+	delete trioFX;
 }
 
 void ModControllableAudio::cloneFrom(ModControllableAudio* other) {
@@ -162,6 +163,15 @@ void ModControllableAudio::processFX(std::span<StereoSample> buffer, ModFXType m
 	if (modFXType == ModFXType::GRAIN) {
 		processGrainFX(buffer, modFXRate, modFXDepth, postFXVolume, unpatchedParams, anySoundComingIn,
 		               reverbSendAmount);
+	}
+	else if (modFXType == ModFXType::TRIO) {
+		if (anySoundComingIn && trioFX == nullptr) [[unlikely]] {
+			enableTrio(); // A clone, which shares the type but not the processor
+		}
+		if (trioFX != nullptr) {
+			trioFX->process(buffer, modFXRate, modFXDepth, unpatchedParams->getValue(params::UNPATCHED_MOD_FX_OFFSET),
+			                unpatchedParams->getValue(params::UNPATCHED_MOD_FX_FEEDBACK), anySoundComingIn);
+		}
 	}
 	else {
 		modfx.processModFX(buffer, modFXType, modFXRate, modFXDepth, postFXVolume, unpatchedParams, anySoundComingIn);
@@ -1607,6 +1617,11 @@ void ModControllableAudio::clearModFXMemory() {
 			grainFX->clearGrainFXBuffer();
 		}
 	}
+	else if (modFXType_ == ModFXType::TRIO) {
+		if (trioFX) {
+			trioFX->reset();
+		}
+	}
 	else if (modFXType_ != ModFXType::NONE) {
 		modfx.resetMemory();
 	}
@@ -1629,6 +1644,9 @@ int32_t ModControllableAudio::getSamplesUntilFXTailsEnd(ModFXType modFXType) con
 		break;
 	case ModFXType::GRAIN:
 		modFXSamples = (grainFX != nullptr) ? grainFX->getSamplesToShutdown() : 0;
+		break;
+	case ModFXType::TRIO:
+		modFXSamples = (trioFX != nullptr) ? trioFX->getSamplesToShutdown() : 0;
 		break;
 	default:
 		modFXSamples = kModFXTailSamplesWithFeedback;
@@ -1897,6 +1915,24 @@ bool ModControllableAudio::enableGrain() {
 	}
 	return false;
 }
+bool ModControllableAudio::enableTrio() {
+	if (trioFX != nullptr) {
+		trioFX->reset();
+		return true;
+	}
+	void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(TrioFX));
+	if (memory == nullptr) {
+		return false;
+	}
+	trioFX = new (memory) TrioFX;
+	return true;
+}
+
+void ModControllableAudio::disableTrio() {
+	delete trioFX;
+	trioFX = nullptr;
+}
+
 void ModControllableAudio::disableGrain() {
 	// grainFX is lazily allocated (null until GRAIN mod-FX is first used), but this is called whenever
 	// mod-FX is *not* grain — so null is the common case. Guard it like every other grainFX access.
