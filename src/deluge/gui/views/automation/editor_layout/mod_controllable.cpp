@@ -453,7 +453,6 @@ void AutomationEditorLayoutModControllable::getAutomationParameterName(Clip* cli
 bool AutomationEditorLayoutModControllable::toggleAutomationInterpolation() {
 	if (getInterpolation()) {
 		getInterpolation() = false;
-		initInterpolation();
 		resetInterpolationShortcutBlinking();
 
 		display->displayPopup(l10n::get(l10n::String::STRING_FOR_INTERPOLATION_DISABLED));
@@ -714,9 +713,6 @@ bool AutomationEditorLayoutModControllable::automationModEncoderActionForSelecte
 
 			int32_t new_knob_pos = view.calculateKnobPosForModEncoderTurn(modelStackWithParam, knob_pos, offset);
 
-			// use default interpolation settings
-			initInterpolation();
-
 			setAutomationParameterValue(modelStackWithParam, new_knob_pos, square_start, xDisplay, effectiveLength,
 			                            xScroll, xZoom, true);
 
@@ -755,9 +751,6 @@ void AutomationEditorLayoutModControllable::automationModEncoderActionForUnselec
 
 			int32_t newValue =
 			    modelStackWithParam->paramCollection->knobPosToParamValue(new_knob_pos, modelStackWithParam);
-
-			// use default interpolation settings
-			initInterpolation();
 
 			modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, view.modPos,
 			                                                          view.modLength);
@@ -965,15 +958,15 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
 	// interpolation turned on to fix this, re-create those nodes with their current value with
 	// interpolation off
 
-	getInterpolationBefore() = getAutomationNodeInterpolation(modelStack, squareStart, true);
-	getInterpolationAfter() = getAutomationNodeInterpolation(modelStack, squareStart, false);
+	const RegionInterpolation around{.before = getAutomationNodeInterpolation(modelStack, squareStart, true),
+	                                 .after = getAutomationNodeInterpolation(modelStack, squareStart, false)};
 
 	// create a node to the left with the current interpolation status
 	int32_t squareNodeLeftStart = squareStart - kParamNodeWidth;
 	if (squareNodeLeftStart >= 0) {
 		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeLeftStart, modelStack);
-		modelStack->autoParam->setValuePossiblyForRegion(currentValue, modelStack, squareNodeLeftStart,
-		                                                 kParamNodeWidth);
+		modelStack->autoParam->setValuePossiblyForRegion(currentValue, modelStack, squareNodeLeftStart, kParamNodeWidth,
+		                                                 true, around);
 	}
 
 	// create a node to the right with the current interpolation status
@@ -981,13 +974,10 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
 	if (squareNodeRightStart < effectiveLength) {
 		int32_t currentValue = modelStack->autoParam->getValuePossiblyAtPos(squareNodeRightStart, modelStack);
 		modelStack->autoParam->setValuePossiblyForRegion(currentValue, modelStack, squareNodeRightStart,
-		                                                 kParamNodeWidth);
+		                                                 kParamNodeWidth, true, around);
 	}
 
-	// reset interpolation to false for the single pad we're changing (so that the nodes around it don't
-	// also change)
-	initInterpolation();
-
+	// the single pad we're changing steps, so that the nodes around it don't also change
 	modelStack->autoParam->setValuePossiblyForRegion(newValue, modelStack, squareStart, squareWidth);
 
 	if (!getOnArrangerView()) {
@@ -1112,9 +1102,6 @@ void AutomationEditorLayoutModControllable::handleAutomationParameterChange(
 		uint32_t squareStart = getPosFromSquare(xDisplay, xScroll, xZoom);
 
 		if (squareStart < effectiveLength) {
-			// use default interpolation settings
-			initInterpolation();
-
 			int32_t newKnobPos = calculateAutomationKnobPosForPadPress(modelStackWithParam, outputType, yDisplay);
 			setAutomationParameterValue(modelStackWithParam, newKnobPos, squareStart, xDisplay, effectiveLength,
 			                            xScroll, xZoom);
@@ -1230,9 +1217,6 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 
 		// clear existing nodes from long press range
 
-		// reset interpolation settings to default
-		initInterpolation();
-
 		// set value for beginning pad press at the very first node position within that pad
 		setAutomationParameterValue(modelStackWithParam, firstPadValue - kKnobPosOffset, firstPadLeftEdge, firstPadX,
 		                            effectiveLength, xScroll, xZoom);
@@ -1287,24 +1271,18 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 
 			// if interpolation is off, values for nodes in between first and second pad will not be set
 			// in a staggered/step fashion
-			if (getInterpolation()) {
-				getInterpolationBefore() = true;
-				getInterpolationAfter() = true;
-			}
+			const RegionInterpolation line{.before = getInterpolation(), .after = getInterpolation()};
 
 			// set value for pads in between
 			int32_t newValue =
 			    modelStackWithParam->paramCollection->knobPosToParamValue(newKnobPos, modelStackWithParam);
 			modelStackWithParam->autoParam->setValuePossiblyForRegion(newValue, modelStackWithParam, squareStart,
-			                                                          squareWidth);
+			                                                          squareWidth, true, line);
 
 			if (!getOnArrangerView()) {
 				modelStackWithParam->getTimelineCounter()->instrumentBeenEdited();
 			}
 		}
-
-		// reset interpolation settings to off
-		initInterpolation();
 
 		// render the multi pad press
 		uiNeedsRendering(getAutomationView());
