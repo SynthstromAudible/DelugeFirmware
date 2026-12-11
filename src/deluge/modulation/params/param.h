@@ -17,12 +17,11 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
 #include "effects/words.h"
 #include "plugin/types/param_kind.h"
-#include "util/misc.h"
 #include <algorithm>
 #include <cstdint>
+#include <utility>
 
 /// \namespace deluge::modulation::params
 /// "Param"s are at the heart of the Deluge's modulation capabilities.
@@ -142,7 +141,7 @@ enum Placeholder : ParamType {
 	PLACEHOLDER_RANGE = 89,
 };
 
-static_assert(util::to_underlying(PLACEHOLDER_RANGE) > util::to_underlying(GLOBAL_NONE),
+static_assert(std::to_underlying(PLACEHOLDER_RANGE) > std::to_underlying(GLOBAL_NONE),
               "RANGE placeholder collides with global params");
 
 /// Offset to use for the start of unpatched params when patched and unpatched params need to be compressed in to a
@@ -212,7 +211,7 @@ constexpr ParamType PATCH_CABLE = 190;
 /// None is the last global param, 0 indexed so it's also the number of patched params
 constexpr ParamType kNumParams = GLOBAL_NONE;
 constexpr ParamType kMaxNumUnpatchedParams =
-    std::max<ParamType>(util::to_underlying(UNPATCHED_GLOBAL_MAX_NUM), util::to_underlying(UNPATCHED_SOUND_MAX_NUM));
+    std::max<ParamType>(std::to_underlying(UNPATCHED_GLOBAL_MAX_NUM), std::to_underlying(UNPATCHED_SOUND_MAX_NUM));
 
 /// The absolute highest param number used by patched or unpatched params
 ///

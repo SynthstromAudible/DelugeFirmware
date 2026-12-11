@@ -18,6 +18,7 @@
 #pragma once
 
 #include "base/function_ref.h"
+#include "definitions_cxx.hpp" // Error
 #include "model/lane_change.h"
 #include "modulation/params/cable_structure.h"
 #include "modulation/params/param.h"
