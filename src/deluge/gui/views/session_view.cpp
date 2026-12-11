@@ -237,10 +237,9 @@ ActionResult SessionView::buttonAction(deluge::hid::Button b, bool on, bool inCa
 			if (inCardRoutine) {
 				return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
 			}
-			if (currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
-				markClipPressAsHold(); // enter the held clip, even right after pressing it in green mode
-			}
-			transitionToViewForClip(); // May fail if no currentClip
+			// Enter the held clip, which a green-mode press may not have selected yet. Otherwise the current clip.
+			// May fail if there is none
+			transitionToViewForClip(currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW ? getClipForLayout() : nullptr);
 		}
 	}
 
@@ -3239,6 +3238,8 @@ void SessionView::gridSelectPressedClipIfHeld() {
 	}
 	gridSelectClipForPulsing(*clip);
 	currentSong->setCurrentClip(clip);
+	// Redraw the grid so the previously selected clip loses its pulse colour
+	requestRendering(this, 0xFFFFFFFF, 0xFFFFFFFF);
 	// MIDI follow now targets this clip, so refresh the controller's values
 	view.sendMidiFollowFeedback();
 }
@@ -5219,8 +5220,8 @@ void SessionView::gridPulseSelectedClip() {
 	// This tick also notices a green-mode press passing the hold time and selects its clip
 	gridSelectPressedClipIfHeld();
 
-	// is UI mode valid for pulsing? While a green-mode press is still a tap, nothing is held as selected yet
-	if (!isUIModeWithinRange(pulseUIModes) || gridClipSelectionPending) {
+	// is UI mode valid for pulsing?
+	if (!isUIModeWithinRange(pulseUIModes)) {
 		return;
 	}
 
