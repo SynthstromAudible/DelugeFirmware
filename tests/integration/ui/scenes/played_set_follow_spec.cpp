@@ -1,0 +1,156 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/// @file
+/// @brief A player's set taking new published bases off the render (PlayedSetCore::follow_bases, run before a stopped
+/// write's command): a lane that gained nodes since the set was bound, with no rebind and no render follow since, is an
+/// automated lane, and keeps what it plays when another param is written.
+
+#include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/midi_cc_model.h"
+#include "model/edits/set_param_value.h"
+#include "model/instrument/midi_instrument.h"
+#include "model/model_stack.h"
+#include "model/song/song.h"
+#include "modulation/midi/midi_param_collection.h"
+#include "modulation/params/lane_publication.h"
+#include "modulation/params/param.h"
+#include "modulation/params/param_manager.h"
+#include "processing/players/clip_player.h"
+#include "processing/players/player_commands.h"
+#include "processing/players/sound_player.h"
+#include "processing/sound/sound_instrument.h"
+#include "project/edit_guard.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+
+#include "support/song_fixture.h"
+
+#include "cppspec.hpp"
+
+#include "support/spec_main.h"
+
+#include <cstdint>
+#include <optional>
+
+using namespace deluge::ui::scenes;
+using deluge::project::OwnerId;
+using deluge::project::ParamAddress;
+using deluge::project::ParamSpace;
+namespace params = deluge::modulation::params;
+
+namespace {
+
+constexpr int32_t kBase = 1 << 20;       ///< each lane's base at the bind
+constexpr int32_t kNewBase = -(1 << 26); ///< the base the automated lane takes after the bind
+constexpr int32_t kNodeValue = 1 << 28;  ///< the automated lane's node value
+
+/// Give @p collection's lane @p key a node of kNodeValue at 0 and the base kNewBase, published, as a write that
+/// automates a lane after its player bound does.
+void automate_after_bind(ParamCollection& collection, int32_t key) {
+	{
+		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+		deluge::project::DocAutoParam& lane = *collection.findDocParamForKey(key);
+		const int32_t i = *lane.nodes.insertSorted(0);
+		lane.nodes[i].value = kNodeValue;
+		lane.current_value = kNewBase;
+	}
+	deluge::modulation::markLanesChanged(collection);
+	deluge::modulation::publishDirtyLanes(true);
+}
+
+/// Set @p collection's lane @p key's base to kBase, published.
+void set_base(ParamCollection& collection, int32_t key) {
+	{
+		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+		collection.findDocParamForKey(key)->current_value = kBase;
+	}
+	deluge::modulation::markLanesChanged(collection);
+	deluge::modulation::publishDirtyLanes(true);
+}
+
+ParamAddress cc_at(const InstrumentClip& clip, uint32_t cc) {
+	return {.owner = OwnerId::clip(clip.id()), .space = ParamSpace::MIDI_CC, .id = {cc}};
+}
+
+/// A knob's write of @p value at @p address.
+bool turn(::Song& song, const ParamAddress& address, int32_t value) {
+	deluge::edits::Context ctx{song, song.project};
+	deluge::edits::SetParamValue write{address, value, 0, 0, deluge::edits::SetParamValue::Resolve::WRITE};
+	return deluge::edits::apply(ctx, write) == Error::NONE;
+}
+
+} // namespace
+
+describe played_set_follow(
+    "a player's set taking new bases off the render", $ {
+	    it(
+	        "leaves a MIDI CC lane automated since the bind alone when another CC is written stopped", _ {
+		        spec::SongFixture f = spec::make_midi_song();
+		        currentSong = f.song;
+		        const ParamAddress clip{.owner = OwnerId::clip(f.clip->id())};
+		        for (const uint8_t cc : {uint8_t{106}, uint8_t{119}}) {
+			        expect(deluge::edits::midi_ccs::ensure(*f.song, clip, cc, deluge::edits::midi_ccs::Record::No)
+			                   .has_value())
+			            .to_equal(true);
+		        }
+		        MIDIParamCollection& ccs = *f.clip->paramManager.getMIDIParamCollection();
+		        set_base(ccs, 119);
+		        deluge::players::ClipPlayer& player = f.instrument->clip_player();
+		        player.bind(f.clip);
+		        expect(player.played(ccs, 119)).to_equal(std::optional<int32_t>{kBase});
+		        // CC 119 gains a node after the bind; the set is not rebound and the render does not follow it
+		        automate_after_bind(ccs, 119);
+		        player.grabbed(ccs, 119, 0, f.clip->loopLength());
+		        expect(player.played(ccs, 119)).to_equal(std::optional<int32_t>{kNodeValue});
+		        // A stopped write to CC 106 takes the published bases first: CC 119 has nodes, so it keeps its value
+		        expect(turn(*f.song, cc_at(*f.clip, 106), 1 << 27)).to_equal(true);
+		        expect(player.played(ccs, 119)).to_equal(std::optional<int32_t>{kNodeValue});
+		        player.unbind();
+		        currentSong = nullptr;
+	        });
+
+	    it(
+	        "leaves a sound's param automated since the bind alone when another param is written stopped", _ {
+		        spec::SongFixture f = spec::make_synth_song();
+		        currentSong = f.song;
+		        auto& synth = *static_cast<SoundInstrument*>(f.instrument);
+		        PatchedParamSet& patched = *f.clip->paramManager.getPatchedParamSet();
+		        set_base(patched, params::LOCAL_LPF_FREQ);
+		        alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		        (void)synth.setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
+		                                  PgmChangeSend::NEVER);
+		        synth.bindPlayer();
+		        expect(synth.player().plays(f.clip->paramManager)).to_equal(true);
+		        expect(synth.player().patched(params::LOCAL_LPF_FREQ)).to_equal(kBase);
+		        // The cutoff gains a node after the bind; the player is not rebound and the render does not follow it
+		        automate_after_bind(patched, params::LOCAL_LPF_FREQ);
+		        synth.player().grabbed(patched, params::LOCAL_LPF_FREQ, 0, f.clip->loopLength());
+		        expect(synth.player().patched(params::LOCAL_LPF_FREQ)).to_equal(kNodeValue);
+		        // A stopped write to the resonance posts its value, taking the published bases first: the cutoff has
+		        // nodes, so it keeps its value
+		        deluge::players::postPlayed(patched, params::LOCAL_LPF_RESONANCE,
+		                                    deluge::players::PlayerCommand::Kind::TEMPORARY, 1 << 27);
+		        expect(synth.player().patched(params::LOCAL_LPF_RESONANCE)).to_equal(1 << 27);
+		        expect(synth.player().patched(params::LOCAL_LPF_FREQ)).to_equal(kNodeValue);
+		        synth.player().unbind();
+		        currentSong = nullptr;
+	        });
+    });
+
+CPPSPEC_SPEC(played_set_follow)
