@@ -2581,6 +2581,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_dsp_bench"]
 
 [[harness]]
+name = "sample-lanes-breakover"
+template = "unittest"
+path = "tools"
+gates = "the sample-lanes breakover table, layout choice and batch commands from bench runs"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_sample_lanes_breakover"]
+
+[[harness]]
 name = "compare-codegen-selftest"
 template = "unittest"
 path = "tools"
