@@ -20,6 +20,9 @@
 #include "base/sample_rate.h"
 #include "board_layout.hpp" // board pad/indicator/numeric dimensions (HAL-free, shared with the BSP)
 #include "definitions.h"
+#include "dsp/fixed/interpolation/limits.h"
+#include "dsp/fixed/pitch_shift/limits.h"
+#include "dsp/fixed/sample_format.h"
 #include "effects/words.h"
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/voice_priority.h"
@@ -44,6 +47,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <type_traits>
 
 #if ALPHA_OR_BETA_VERSION
 // #define TEST_VECTOR 1
@@ -667,22 +671,21 @@ constexpr int32_t kCacheByteDepthMagnitude = 2; // Invalid / unused for odd numb
 constexpr int32_t kMaxUnisonDetune = 50;
 constexpr int32_t kMaxUnisonStereoSpread = 50;
 
-// This is about right. Making it smaller didn't help. Tried it as 9, and I'm pretty sure some fast percussive details
-// were lost in the output
-constexpr int32_t kPercBufferReductionMagnitude = 7;
+// The DSP library's pitch-shift and interpolation sizes, by their app names
+using deluge::dsp::fixed::pitch_shift::kPercBufferReductionMagnitude;
 constexpr int32_t kPercBufferReductionSize = (1 << kPercBufferReductionMagnitude);
-constexpr int32_t kDifferenceLPFPoles = 2;
+using deluge::dsp::fixed::pitch_shift::kDifferenceLPFPoles;
 
-constexpr int32_t kInterpolationMaxNumSamples = 16;
-constexpr int32_t kInterpolationMaxNumSamplesMagnitude = 4;
+using deluge::dsp::fixed::kInterpolationMaxNumSamples;
+using deluge::dsp::fixed::kInterpolationMaxNumSamplesMagnitude;
 
 enum PlayHead {
 	PLAY_HEAD_OLDER,
 	PLAY_HEAD_NEWER,
 };
 
-constexpr int32_t kInputRawBufferSize = 8192;
-constexpr int32_t kInputPercBufferSize = (kInputRawBufferSize >> kPercBufferReductionMagnitude);
+using deluge::dsp::fixed::pitch_shift::kInputPercBufferSize;
+using deluge::dsp::fixed::pitch_shift::kInputRawBufferSize;
 
 // I think this was an experimental mode which allowed the pitch-change effect (i.e. windowed sinc interpolation) to be
 // stored and reused between the two time-stretch play-heads. Probably won't work anymore. From memory, wasn't very
@@ -693,14 +696,8 @@ namespace TimeStretch {
 constexpr int32_t kDefaultFirstHopLength = 200;
 
 namespace Crossfade {
-
-// 3 sounds way better than 2. After that, kinda diminishing returns
-constexpr int32_t kNumMovingAverages = 3;
-
-// Anywhere between 30 and 40 seemed ideal. Point of interest - high numbers (e.g. I tried 140) screw up the high notes,
-// so more is not more!
-constexpr int32_t kMovingAverageLength = 35;
-
+using deluge::dsp::fixed::pitch_shift::kMovingAverageLength;
+using deluge::dsp::fixed::pitch_shift::kNumMovingAverages;
 } // namespace Crossfade
 
 constexpr int32_t kBufferSize = TIME_STRETCH_ENABLE_BUFFER ? 4096 : 256;
@@ -880,11 +877,21 @@ constexpr int32_t kDefaultCalculateRootNote = std::numeric_limits<int32_t>::max(
 /// more detail.
 constexpr int32_t kSampleRate = static_cast<int32_t>(deluge::base::kSampleRate);
 
-// The Deluge deals with 24-bit PCM audio
-constexpr int32_t kBitDepth = 24;
+// The Deluge deals with 24-bit PCM audio; the maximum value a (24-bit) sample can hold
+using deluge::dsp::fixed::kBitDepth;
+using deluge::dsp::fixed::kMaxSampleValue;
 
-// The maximum value a (24-bit) sample can hold
-constexpr int32_t kMaxSampleValue = 1 << kBitDepth; // 2 ** kBitDepth
+// The re-exported names keep the type the app's arithmetic was written against
+static_assert(std::is_same_v<decltype(kBitDepth), const int32_t>);
+static_assert(std::is_same_v<decltype(kMaxSampleValue), const int32_t>);
+static_assert(std::is_same_v<decltype(kInterpolationMaxNumSamples), const int32_t>);
+static_assert(std::is_same_v<decltype(kInterpolationMaxNumSamplesMagnitude), const int32_t>);
+static_assert(std::is_same_v<decltype(kPercBufferReductionMagnitude), const int32_t>);
+static_assert(std::is_same_v<decltype(kDifferenceLPFPoles), const int32_t>);
+static_assert(std::is_same_v<decltype(kInputRawBufferSize), const int32_t>);
+static_assert(std::is_same_v<decltype(kInputPercBufferSize), const int32_t>);
+static_assert(std::is_same_v<decltype(TimeStretch::Crossfade::kNumMovingAverages), const int32_t>);
+static_assert(std::is_same_v<decltype(TimeStretch::Crossfade::kMovingAverageLength), const int32_t>);
 
 /// Length of press that delineates a "short" press. Set to half a second (in units of samples, to work with
 /// AudioEngine::audioSampleTimer)

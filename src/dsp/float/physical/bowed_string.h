@@ -19,6 +19,7 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
+#include "dsp/float/math/clamp.h"
 
 #include <algorithm>
 #include <array>
@@ -77,18 +78,18 @@ public:
 
 	/// @brief The bridge round trip's gain @p loss and its damping FIR's @p brightness (b, [0, 0.25]).
 	void set_tone(f32 loss, f32 brightness) {
-		loss_ = held(loss, 0.f, 0.9999f);
-		brightness_ = held(brightness, 0.f, 0.25f);
+		loss_ = clamp_nan_low(loss, 0.f, 0.9999f);
+		brightness_ = clamp_nan_low(brightness, 0.f, 0.25f);
 		set_pitch(state_->period);
 	}
 	/// @brief The bow at @p position (0 to 1 along the string, folded to [0, 0.5] from the bridge), with @p pressure
 	/// (0 to 1), and this render's targets for its @p velocity and @p contact (0 lifted to 1), ramped to across it.
 	void set_bow(f32 position, f32 pressure, f32 velocity, f32 contact) {
-		const f32 p = held(position, 0.f, 1.f);
+		const f32 p = clamp_nan_low(position, 0.f, 1.f);
 		position_ = p <= 0.5f ? p : 1.f - p;
-		slope_ = 5.f - (4.f * held(pressure, 0.f, 1.f));
+		slope_ = 5.f - (4.f * clamp_nan_low(pressure, 0.f, 1.f));
 		velocity_ = std::isfinite(velocity) ? velocity : 0.f;
-		contact_ = held(contact, 0.f, 1.f);
+		contact_ = clamp_nan_low(contact, 0.f, 1.f);
 		set_pitch(state_->period);
 	}
 	/// @brief Glides the period linearly to @p frequency's across the next render.
@@ -143,11 +144,8 @@ private:
 		f32 contact_step;
 	};
 
-	/// @return @p v held to [@p lo, @p hi]; NaN takes @p lo.
-	[[nodiscard]] static f32 held(f32 v, f32 lo, f32 hi) { return std::isnan(v) ? lo : std::clamp(v, lo, hi); }
-
 	[[nodiscard]] static f32 period_of(f32 frequency) {
-		return std::clamp(1.f / std::max(held(frequency, 0.f, 1.f), 1e-6f), kShortest, kLongest);
+		return std::clamp(1.f / std::max(clamp_nan_low(frequency, 0.f, 1.f), 1e-6f), kShortest, kLongest);
 	}
 
 	/// The taps for @p period: the bridge side an integer read at least 4 samples deep through the damping FIR times

@@ -97,10 +97,8 @@ SubtractiveEngine::Pass SubtractiveEngine::begin(const EngineBlock& block,
 	const DualSourceControls& c = block.dual();
 	SourceLevels& levels = *block.levels;
 
-	// A new filter gain, or a slow attack on the first block, jumps to the new levels rather than ramping to them
-	const bool hold_levels =
-	    c.first_render ? (c.env0_attack > 245632) : (levels.filter_gain_last_time != c.filter_gain);
-	if (hold_levels) {
+	// A new filter gain, or an instant attack on the first block, jumps to the new levels rather than ramping to them
+	if (levels.take_filter_gain(c.first_render, c.env0_attack, c.filter_gain)) {
 		levels.amplitudes_last_time = source_amplitudes;
 	}
 	Pass pass{.amplitudes = levels.amplitudes_last_time};
@@ -110,7 +108,6 @@ SubtractiveEngine::Pass SubtractiveEngine::begin(const EngineBlock& block,
 		    static_cast<int32_t>(source_amplitudes[s].raw() - levels.amplitudes_last_time[s].raw()),
 		    block.num_samples));
 	}
-	levels.filter_gain_last_time = c.filter_gain;
 
 	pass.wave_index_increments = wave_index_increments(block);
 	if (block.values->doing_osc_sync) {

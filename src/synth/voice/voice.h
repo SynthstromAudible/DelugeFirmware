@@ -39,6 +39,7 @@
 #include <compare>
 #include <memory>
 #include <span>
+#include <utility>
 
 namespace deluge::dsp {
 struct StereoSample;
@@ -69,7 +70,7 @@ public:
 	[[nodiscard]] int32_t note_code() const { return note_code_after_arpeggiation_; }
 	/// The note before the arpeggiator, or the MIDI channel it came on.
 	[[nodiscard]] int32_t input_characteristic(MIDICharacteristic which) const {
-		return input_characteristics_[util::to_underlying(which)];
+		return input_characteristics_[std::to_underlying(which)];
 	}
 	/// A note-off came while note tails were not allowed, and was only remembered.
 	[[nodiscard]] bool previously_ignored_note_off() const { return previously_ignored_note_off_; }

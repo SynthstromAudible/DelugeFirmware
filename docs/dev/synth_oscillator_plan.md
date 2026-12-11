@@ -1,10 +1,11 @@
 # Oscillator-domain migration (the DSP library, Phase 1)
 
-Status: **planned** (2026-06-13). Companion to
+Status: **done** (updated 2026-12-11; planned 2026-06-13): the oscillators live in `dsp/fixed/osc/`; the
+plan below records the state it was written against. Companion to
 [synth_phase1_l0_plan.md](synth_phase1_l0_plan.md). Follows the sine kernel (S2,
 done). The filter subsystem is deferred to a later cohesive arc — see that plan.
 
-Goal: migrate the rest of the oscillator domain into `dsp/fixed/oscillators/`
+Goal: migrate the rest of the oscillator domain into `dsp/fixed/osc/`
 as clean, modular, per-wave **kernel + LUT** primitives (the shape sine took),
 breaking the rendering out of the `OscType` megaswitch and **separating the VCA
 (amplitude) from wave generation**.
@@ -87,7 +88,7 @@ cache-hot scratch block. Validate with a hardware voice-count/CPU spot-check
 add a fused `generate+scale+mix` fast path — built as an explicit composition
 on top of the clean kernel, never welded back into the kernel contract.
 
-## Target structure (`dsp/fixed/oscillators/`)
+## Target structure (`dsp/fixed/osc/`)
 
 Per-wave **kernel + LUT** combos (each owns its band-limited table set, like
 sine owns `sineWaveDiff`):
@@ -198,7 +199,7 @@ caught with the cleanest possible signal.
   `applyAmplitude` dual-path (raw == "skip the VCA stage"). Reordering identical
   ops across a temp is bit-identical → still gated on the same hashes.
 
-### Phase B — migrate to `dsp/fixed/oscillators/` (dual-arch spec + golden gate)
+### Phase B — migrate to `dsp/fixed/osc/` (dual-arch spec + golden gate)
 Now near-mechanical: relocate the already-split, already-clean pieces.
 - **B1 — render core + LUTs.** Move the vector wave-render core
   (`waveRenderingFunctionGeneral`/`Pulse`, `renderOscSync`) and the per-wave LUTs

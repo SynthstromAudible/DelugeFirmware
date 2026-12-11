@@ -20,6 +20,7 @@
 // with the legacy waveRenderingFunctionPulse on the real square tables is the golden's job.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/constexpr_for.h"
 #include "dsp/fixed/osc/pulse_oscillator.h"
 #include "phase_words.h"
 #include <array>
@@ -64,7 +65,7 @@ public:
 
 		Argon<uint32_t> pair_a{0U};
 		Argon<uint32_t> pair_b{0U};
-		util::constexpr_for<0, 4, 1>([&]<int i> [[gnu::always_inline]] () {
+		deluge::dsp::constexpr_for<0, 4, 1>([&]<int i> [[gnu::always_inline]] () {
 			uint32_t here = phase + increment * (i + 1);
 			uint32_t index_a = here >> (32 - magnitude_);
 			uint32_t word_a;

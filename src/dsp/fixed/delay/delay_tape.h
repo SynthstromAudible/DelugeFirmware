@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/sample_format.h" // kMaxSampleValue
 
 #include <array>
 #include <cstddef>

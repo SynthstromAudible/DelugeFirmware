@@ -41,6 +41,7 @@
 
 #pragma once
 
+#include "dsp/core/constexpr_for.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/types.h"
@@ -49,7 +50,6 @@
 #include "dsp/fixed/dx7/lookup.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
-#include "util/misc.h"
 
 #include <algorithm>
 #include <array>
@@ -153,7 +153,7 @@ struct MkIFeedbackStack {
 		auto y =
 		    Q<24>::from_raw(mki_sin(*c.tables, add_wrap(l.phase[0], scaled).raw(), static_cast<uint16_t>(l.gain[0])));
 		l.phase[0] = add_wrap(l.phase[0], c.freq[0]);
-		util::constexpr_for<1, N, 1>([&]<std::size_t K> [[gnu::always_inline]] () {
+		dsp::constexpr_for<1, N, 1>([&]<std::size_t K> [[gnu::always_inline]] {
 			l.gain[K] = wrapping_add(l.gain[K], b.dgain[K]);
 			const Phase at = add_wrap(l.phase[K], y); // a sample is a phase offset
 			y = Q<24>::from_raw(mki_sin(*c.tables, at.raw(), static_cast<uint16_t>(l.gain[K])));

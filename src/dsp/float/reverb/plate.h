@@ -20,15 +20,15 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "base/sample_rate.h" // base::kSampleRate
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/types.h"
 #include "dsp/core/wrapping.h"
+#include "dsp/float/math/remap.h"
 #include "dsp/float/reverb/plate_lfo.h"
-#include "util/misc.h"
 
 #include <algorithm>
 #include <cmath>
@@ -120,7 +120,7 @@ struct Plate {
 	static_assert(kMutable.del2.base + kMutable.del2.length < kMemoryFloats);
 
 	/// Lexicon's 29,761 Hz rate to ours: Dattorro's lengths and taps scale by it.
-	static constexpr float kRatio = 29761.f / kSampleRate;
+	static constexpr float kRatio = 29761.f / base::kSampleRate;
 	/// Dattorro's ±16 frames of tank modulation at our rate. Named quirk: truncated to a whole number of frames (10).
 	static constexpr std::size_t kMaxExcursion = 16.f * kRatio;
 	/// A modulated read touches offset + 1, so a modulated line keeps one slot beyond its furthest reach.
@@ -224,13 +224,13 @@ struct Plate {
 	[[nodiscard]] static Coefficients coefficients(const Settings& s) {
 		Coefficients c{};
 		c.mode = s.mode;
-		c.reverb_time = s.mode == Mode::DIGITAL ? util::map(s.room_size, 0.f, 1.f, kDecayMin, kDecayMax)
-		                                        : util::map(s.room_size, 0.f, 1.f, kReverbTimeMin, kReverbTimeMax);
-		c.diffusion = util::map(s.width, 0.f, 1.f, kWidthMin, kWidthMax);
+		c.reverb_time = s.mode == Mode::DIGITAL ? remap(s.room_size, 0.f, 1.f, kDecayMin, kDecayMax)
+		                                        : remap(s.room_size, 0.f, 1.f, kReverbTimeMin, kReverbTimeMax);
+		c.diffusion = remap(s.width, 0.f, 1.f, kWidthMin, kWidthMax);
 		// 0 is no damping, 1 as dark as the loop filter goes, on a log curve so the change spreads over the knob.
 		const float damping =
 		    std::clamp(std::log2((s.damping * kDampingCurveScale) + 1.f) / kDampingCurveDivisor, 0.f, 1.f);
-		c.lp = util::map(1.f - damping, 0.f, 1.f, kLpMin, kLpMax);
+		c.lp = remap(1.f - damping, 0.f, 1.f, kLpMin, kLpMax);
 		c.hp_cutoff = filter_cutoff<Filter::HIGH_PASS>(s.hpf);
 		c.lp_cutoff = filter_cutoff<Filter::LOW_PASS>(s.lpf);
 		c.decay_diffusion_2 =
@@ -278,7 +278,7 @@ private:
 			span_hz = kHighPassSpanHz;
 		}
 		const float fc_hz = min_hz + (std::exp(kFilterCurve * f) - 1) * span_hz;
-		const float fc = fc_hz / float(kSampleRate);
+		const float fc = fc_hz / static_cast<float>(base::kSampleRate);
 		return fc / (1 + fc);
 	}
 

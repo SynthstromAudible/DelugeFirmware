@@ -44,6 +44,20 @@ watermark/prefetch idea applies here too: keep the pools topped up off-RT (`repo
 `object_pool.h:84`) and make an empty-pool `acquire` on the RT thread a graceful voice-cull (an underrun,
 not an allocation), mirroring the cluster-miss fallback.
 
+## Family 4 — the effects' deliberate audio-tier heap work
+
+Two effects take heap work on the audio tier on purpose; neither belongs to the families above.
+
+- **The delay arena.** A delay that needs a tape (it starts, or its rate needs a larger one) takes it from
+  `DelayArena::take` (`src/effects/delay_arena.cpp:42`, called from `Delay::takeTape`, `src/effects/delay.cpp:88`),
+  a `heap_alloc` from the first region with room, and gives it back by `heap_free` (`delay_arena.cpp:65`). When a
+  take leaves less than the margin for the largest tapes, it asks for maintenance off the audio tier
+  (`delay_arena.cpp:47`); the margin check's trial takes and gives back (`:179`, `:186`) are heap calls too.
+- **`Reverb::clear`** (`src/effects/reverb.cpp:72`, from `AudioEngine`, `audio_engine.cpp:1505`, so the old tail
+  does not play when the reverb starts again) zeroes the held model's part of the reverb's buffer through
+  `reset_model` (`reverb.cpp:41`): Freeverb's 28,522 words or the plate's 32,768 floats, the 128 KB union
+  (`reverb.h:145`). A zero, not an allocation, but 128 KB of stores inside one render.
+
 ## Consequences for the Phase 2 plan
 
 - The "slab pool of uniform 32 KB slots" covers **Family 1 only**. Families 2 and 3 need their own

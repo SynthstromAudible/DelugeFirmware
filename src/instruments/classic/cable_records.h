@@ -63,7 +63,6 @@ public:
 	}
 
 	void set_polarity(size_t i, CablePolarity polarity) { records_[i].polarity = polarity; }
-	void set_target(size_t i, CableTarget target) { records_[i].target = target; }
 
 	/// @brief Remove record @p i by moving the last record into its place.
 	void erase_by_moving_last(size_t i) {

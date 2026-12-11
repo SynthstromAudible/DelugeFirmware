@@ -48,13 +48,9 @@ src/deluge/playback/mode/session.cpp	model-includes-ui	7
 src/deluge/playback/mode/session.h	model-includes-ui	1
 src/deluge/playback/playback_handler.cpp	model-includes-ui	17
 src/deluge/playback/render_requests.cpp	model-includes-ui	5
-src/deluge/processing/audio_output.cpp	model-includes-ui	1
-src/deluge/processing/engines/audio_engine.cpp	model-includes-ui	6
-src/deluge/processing/engines/cv_engine.cpp	model-includes-ui	1
+src/deluge/processing/engines/audio_engine.cpp	model-includes-ui	3
 src/deluge/processing/recording/foreground_recording.cpp	model-includes-ui	2
-src/deluge/processing/sound/sound.cpp	model-includes-ui	6
 src/deluge/processing/sound/sound_drum.cpp	model-includes-ui	3
-src/deluge/processing/sound/sound_instrument.cpp	model-includes-ui	1
 src/deluge/processing/stem_export/stem_export.cpp	model-includes-ui	4
 src/deluge/storage/Deserializer.cpp	model-includes-ui	1
 src/deluge/storage/JSONSerializer.cpp	model-includes-ui	2

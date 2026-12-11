@@ -41,12 +41,9 @@
 #include "effects/reverb.h"
 #include "effects/sidechain.h"
 #include "extern.h"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
-#include "hid/encoder_input.h"
-#include "hid/encoders.h"
 #include "instruments/classic/params.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_engine.h"
@@ -150,11 +147,6 @@ namespace {
 	return add_sat(Q<31>::from_raw(sample), scale_shr_floor<AUDIO_OUTPUT_GAIN_DOUBLINGS>(Q<31>::from_raw(usb))).raw();
 }
 } // namespace
-
-#ifdef REPORT_CPU_USAGE
-#define REPORT_AVERAGE_NUM 10
-int32_t usageTimes[REPORT_AVERAGE_NUM];
-#endif
 
 extern "C" uint32_t getAudioSampleTimerMS() {
 	return AudioEngine::audioSampleTimer / 44.1;
@@ -663,7 +655,6 @@ void songSwapAboutToHappen() {
 enum CullType { HARD, FORCE, SOFT_ALWAYS, SOFT };
 
 #define AUDIO_LOG_SIZE 64
-bool definitelyLog = false;
 #if DO_AUDIO_LOG
 
 double audioLogTimes[AUDIO_LOG_SIZE];

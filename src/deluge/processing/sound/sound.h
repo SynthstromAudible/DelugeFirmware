@@ -709,6 +709,9 @@ protected:
 private:
 	friend struct SoundVoiceHost;
 
+	/// Restarts a synced global @p lfo and moves it to where the transport stands in its period.
+	void resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state);
+
 	/// @brief What a note-on or note-off reads of this sound beside its voices, read once.
 	/// @param modelStack The note's model stack.
 	/// @return The facts.

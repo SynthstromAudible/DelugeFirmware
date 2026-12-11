@@ -16,8 +16,8 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp" // kInterpolationMaxNumSamples
 #include "dsp/core/fixed_point_neon.h"
+#include "dsp/fixed/interpolation/limits.h" // kInterpolationMaxNumSamples
 #include <argon.hpp>
 #include <array>
 #include <cstddef>
