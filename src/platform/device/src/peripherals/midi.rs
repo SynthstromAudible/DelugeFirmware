@@ -66,32 +66,43 @@ pub extern "C" fn deluge_midi_read_ump(
         return hosted_midi::read(slot, max as usize, put) as u32;
     }
     DECODERS
-        .with(|(din, usb)| match port {
-            DIN_PORT => read_din(
-                din,
-                max as usize,
-                || {
-                    uart::try_read_midi_stamped()
-                        .map(|(b, ticks)| (b, capture_stamp::now_for(ticks)))
-                },
-                put,
-            ),
-            // Each receive takes the class queue's own lock for one packet.
-            USB_PERIPHERAL_PORT if usb_midi::connected() => read_usb(
-                usb,
-                max as usize,
-                || {
-                    usb_midi::try_recv_stamped_packet_from_host()
-                        .map(|(p, ticks)| (p, capture_stamp::now_for(widen_ticks(ticks))))
-                },
-                put,
-            ),
-            // Disconnected: a packet carried over from before would be read as part of the next connection's SysEx.
-            USB_PERIPHERAL_PORT => {
+        .with(|(din, usb)| {
+            // A new computer connection's reader starts afresh
+            if port == USB_PERIPHERAL_PORT && hosted_midi::take_peripheral_decoder_reset() {
                 *usb = UsbDecoder::new();
-                0
             }
-            _ => 0,
+            match port {
+                DIN_PORT => read_din(
+                    din,
+                    max as usize,
+                    || {
+                        uart::try_read_midi_stamped()
+                            .map(|(b, ticks)| (b, capture_stamp::now_for(ticks)))
+                    },
+                    put,
+                ),
+                // Each receive takes the class queue's own lock for one packet. Held, not read, until the app accepts the
+                // connection.
+                USB_PERIPHERAL_PORT
+                    if usb_midi::connected() && hosted_midi::served(USB_PERIPHERAL_PORT) =>
+                {
+                    read_usb(
+                        usb,
+                        max as usize,
+                        || {
+                            usb_midi::try_recv_stamped_packet_from_host()
+                                .map(|(p, ticks)| (p, capture_stamp::now_for(widen_ticks(ticks))))
+                        },
+                        put,
+                    )
+                }
+                // Disconnected: a packet carried over from before would be read as part of the next connection's SysEx.
+                USB_PERIPHERAL_PORT => {
+                    *usb = UsbDecoder::new();
+                    0
+                }
+                _ => 0,
+            }
         })
         .unwrap_or(0) as u32
 }
@@ -109,11 +120,6 @@ pub extern "C" fn deluge_midi_port_count() -> u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_service() {
     // The USB device and endpoint pumps run as their own tasks (see `usb`).
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_midi_usb_peripheral_connected() -> bool {
-    usb_midi::connected()
 }
 
 #[unsafe(no_mangle)]
@@ -142,5 +148,4 @@ abi_pin!(
     deluge_midi_port_count,
     deluge_midi_read_ump,
     deluge_midi_service,
-    deluge_midi_usb_peripheral_connected,
 );

@@ -62,15 +62,15 @@ typedef struct DelugeUmpPacket {
 /// or one SysEx batch (type 0x3 packets, a part of one SysEx). A batch is queued whole or not at all, so the same
 /// packets can be written again, fewer, when the port has room. A message written while a SysEx is open on its wire
 /// (DIN: any; USB: its group's) waits, in order and with its stamp, until that SysEx ends; real-time messages do not
-/// wait. Returns false, queuing nothing, if the port lacks room or is not connected; a write to the USB peripheral
-/// port while no computer is connected also forgets every SysEx in progress there. A hosted USB-MIDI slot's port
-/// (midi_io.h's deluge_midi_usb_host_port) is untimed: its packets go to the device at once, `stamp` unused. [task]
-/// [audio]
+/// wait. Returns false, queuing nothing, if the port lacks room, is not connected, or (a USB port) holds a connection
+/// the app has not accepted (midi_io.h's deluge_midi_endpoint_accept); a write to the USB peripheral port while no
+/// computer is connected also forgets every SysEx in progress there. A hosted USB-MIDI slot's port (midi_io.h's
+/// deluge_midi_usb_host_port) is untimed: its packets go to the device at once, `stamp` unused. [task] [audio]
 bool deluge_midi_write_ump(DelugeMidiPort port, const DelugeUmpPacket* packets, uint32_t count,
                            uint32_t stamp) DELUGE_NOEXCEPT;
 
 /// Bytes of MIDI 1.0 stream `port` can take now: the DIN queue's free bytes, the USB queue's free packets times three;
-/// 0 for a port that is not connected. [task] [audio]
+/// 0 for a port that is not connected or holds a connection the app has not accepted. [task] [audio]
 uint32_t deluge_midi_write_room(DelugeMidiPort port) DELUGE_NOEXCEPT;
 
 /// CV `channel`'s DAC word `value` reaches the DAC by `stamp`. Returns false if its queue is full.

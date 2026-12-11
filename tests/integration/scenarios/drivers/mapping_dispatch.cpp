@@ -569,7 +569,7 @@ struct LateDevice {
 		    .port = MidiDeviceRef::Port::HOSTED, .name = name, .vendor_id = 0x1209, .product_id = product};
 	}
 	void plugIn() const {
-		DelugeUsbEndpoint endpoint{};
+		DelugeMidiEndpoint endpoint{};
 		endpoint.vendor_id = 0x1209;
 		endpoint.product_id = product;
 		endpoint.cables_from_device = 1;
@@ -577,11 +577,13 @@ struct LateDevice {
 		const std::string_view text{name};
 		std::copy_n(text.data(), std::min(text.size(), sizeof(endpoint.name) - 1), endpoint.name);
 		deluge_host_usb_endpoint_attach(static_cast<uint8_t>(slot), &endpoint);
-		MIDIDeviceManager::slowRoutine();
+		midiEngine.checkIncomingUsbMidi(); // connects what the board reports
+		MIDIDeviceManager::slowRoutine();  // runs its connect hook
 	}
 	void unplug() const {
 		deluge_host_usb_endpoint_detach(static_cast<uint8_t>(slot));
-		MIDIDeviceManager::slowRoutine();
+		midiEngine.checkIncomingUsbMidi(); // connects what the board reports
+		MIDIDeviceManager::slowRoutine();  // runs its connect hook
 	}
 };
 

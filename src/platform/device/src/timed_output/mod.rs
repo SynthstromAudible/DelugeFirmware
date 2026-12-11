@@ -3,6 +3,8 @@
 
 #[cfg(has_app)]
 mod abi;
+#[cfg(has_app)]
+pub(crate) use abi::forget_usb;
 pub mod core;
 #[cfg(target_os = "none")]
 pub(crate) mod device;

@@ -249,6 +249,28 @@ void leg_usb_note() {
 }
 
 // Bug 1: USB input stopped while the card was busy.
+// A note the computer sends as it connects is read in the routine that connects it.
+void leg_computer_first() {
+	fresh(&MIDIDeviceManager::upstreamUSBMIDICable1);
+	deluge_host_usb_midi_attach(false);
+	playbackHandler.midiRoutine();
+	deluge_host_usb_midi_attach(true);
+	usb_in({{0x09, 0x90, 0x3C, 0x40}});
+	playbackHandler.midiRoutine();
+	check("COMPUTER-FIRST", take_din(), {0x90, 0x3C, 0x40});
+}
+
+// Input the old connection left unread is dropped at a replug, not read as the new one's.
+void leg_computer_replug_input() {
+	fresh(&MIDIDeviceManager::upstreamUSBMIDICable1);
+	usb_in({{0x09, 0x90, 0x3C, 0x40}});
+	deluge_host_usb_midi_attach(false);
+	deluge_host_usb_midi_attach(true);
+	usb_in({{0x09, 0x90, 0x3D, 0x40}});
+	playbackHandler.midiRoutine();
+	check("COMPUTER-REPLUG-INPUT", take_din(), {0x90, 0x3D, 0x40});
+}
+
 void leg_sd_busy() {
 	fresh(&MIDIDeviceManager::upstreamUSBMIDICable1);
 	const bool held = deluge_host_storage_hold_fs(true);
@@ -524,17 +546,18 @@ void leg_sysex_id() {
 // A hosted slot's device is reported with its details, its packets arrive on its slot's port with their cable as the
 // group, and once it goes the slot reports nothing.
 void leg_endpoint_read() {
-	DelugeUsbEndpoint device = endpoint("MI-EP", 2, 2, 0x1234, 0x5678);
+	DelugeMidiEndpoint device = endpoint("MI-EP", 2, 2, 0x1234, 0x5678);
 	deluge_host_usb_endpoint_attach(1, &device);
-	DelugeUsbEndpoint seen{};
-	const bool present = deluge_midi_usb_host_endpoint(1, &seen);
+	DelugeMidiEndpoint seen{};
+	const bool present = deluge_midi_endpoint(deluge_midi_usb_host_port(1), &seen);
+	deluge_midi_endpoint_accept(deluge_midi_usb_host_port(1), seen.generation); // as the app does once it connects
 	endpoint_in(1, {{0x19, 0x90, 0x3C, 0x40}});
 	std::array<DelugeMidiUmp, 4> read{};
 	const uint32_t n = deluge_midi_read_ump(deluge_midi_usb_host_port(1), read.data(), read.size());
 	const uint32_t word = n == 1 ? read[0].words[0] : 0;
 	deluge_host_usb_endpoint_detach(1);
-	DelugeUsbEndpoint gone{};
-	const bool after = deluge_midi_usb_host_endpoint(1, &gone);
+	DelugeMidiEndpoint gone{};
+	const bool after = deluge_midi_endpoint(deluge_midi_usb_host_port(1), &gone);
 	check("ENDPOINT-READ",
 	      {static_cast<uint8_t>(present), static_cast<uint8_t>(std::string_view{seen.name} == "MI-EP"),
 	       static_cast<uint8_t>(seen.generation != 0), seen.cables_from_device,
@@ -545,6 +568,8 @@ void leg_endpoint_read() {
 }
 
 constexpr void (*kLegs[])() = {leg_usb_note,
+                               leg_computer_first,
+                               leg_computer_replug_input,
                                leg_sd_busy,
                                leg_transfers,
                                leg_cable,

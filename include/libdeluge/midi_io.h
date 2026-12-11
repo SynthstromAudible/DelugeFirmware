@@ -54,6 +54,10 @@ typedef enum DelugeMidiPortKind : uint8_t {
 /// a port behind them are the first this many.
 #define DELUGE_USB_MIDI_DEVICE_PORTS 2
 
+/// The hosted USB-MIDI device slots the board keeps, each its own port after the computer's: deluge_midi_usb_host_port
+/// (0 .. this - 1). The app follows exactly this many.
+#define DELUGE_USB_HOST_MIDI_SLOTS 6
+
 /// Initialise the MIDI transport: zero the USB-MIDI transport state and prepare
 /// its transfer descriptors. Call once at startup, before the USB stack is
 /// opened (DIN needs no init beyond the UART the board already brings up). A
@@ -78,26 +82,42 @@ DelugeMidiPort deluge_midi_usb_host_port(uint8_t slot) DELUGE_NOEXCEPT;
 /// Bytes of a hosted device's cable name, its NUL included.
 #define DELUGE_USB_CABLE_NAME_BYTES 17
 
-/// The device in a hosted USB-MIDI slot, as the board found it.
-typedef struct DelugeUsbEndpoint {
-	/// Changes whenever the slot's device changes, even to an identical one; never 0.
+/// What is on a MIDI port, as the board finds it: DIN, the computer the Deluge is plugged into, or the device in a
+/// hosted USB-MIDI slot.
+typedef struct DelugeMidiEndpoint {
+	/// Changes whenever the port's connection changes (a computer connecting again, another device in a slot), even
+	/// to an identical one; never 0. DIN's is always 1.
 	uint32_t generation;
+	/// A hosted device's USB IDs; 0 for DIN and the computer.
 	uint16_t vendor_id;
 	uint16_t product_id;
-	/// Cables the device sends on, and cables it receives on (each at most DELUGE_USB_MAX_CABLES; 0 when it has no
-	/// endpoint that way).
+	/// Cables the far end sends on, and cables it receives on (each at most DELUGE_USB_MAX_CABLES; 0 when it has no
+	/// endpoint that way). DIN has one each way; the computer has DELUGE_USB_MIDI_DEVICE_PORTS each way.
 	uint8_t cables_from_device;
 	uint8_t cables_to_device;
-	/// Its product string, else its manufacturer's, else empty; NUL-terminated UTF-8.
+	/// The transport (a DelugeMidiPortKind).
+	uint8_t kind;
+	/// A hosted device's product string, else its manufacturer's, else empty; empty for DIN and the computer (which
+	/// names nothing to a device). NUL-terminated UTF-8.
 	char name[DELUGE_USB_NAME_BYTES];
-	/// Each cable's name, else empty; NUL-terminated UTF-8.
+	/// Each cable's name, else empty: a hosted device's jack names; the computer's are the Deluge's own port names.
+	/// NUL-terminated UTF-8.
 	char cable_names[DELUGE_USB_MAX_CABLES][DELUGE_USB_CABLE_NAME_BYTES];
-} DelugeUsbEndpoint;
+} DelugeMidiEndpoint;
 
-/// The device in hosted slot `slot`, if any: true with `*out` filled, else false. Level state: the app compares
-/// `generation` with what it last saw to learn the slot's device changed, however often it changed between looks.
-/// [task]
-bool deluge_midi_usb_host_endpoint(uint8_t slot, DelugeUsbEndpoint* out) DELUGE_NOEXCEPT;
+/// What is on `port`, if anything: true with `*out` filled, else false (`*out` untouched). DIN is always there; the
+/// computer is there while it has configured the Deluge as its USB device; a hosted slot while a device is plugged in.
+/// Any other port past the last hosted slot reads false (deluge_midi_port_count() may count fewer: the host build
+/// counts none while nothing is attached, yet DIN reads present). Level state: the app compares `generation` with what
+/// it last saw to learn the port's connection changed, however often it changed between looks. [task]
+bool deluge_midi_endpoint(DelugeMidiPort port, DelugeMidiEndpoint* out) DELUGE_NOEXCEPT;
+
+/// The app has connected `generation` on `port` (0: nothing; DIN ignores it). From then on the board serves a USB
+/// port's reads, writes and write room only while what is on it is that connection: a write made for a connection
+/// that has since gone (a computer replugged, a device swapped, before the app has looked) is refused, its input is
+/// held until accepted, and accepting a new connection first drops what was queued or half-sent for any other, and
+/// any input the old one left unread. Call after connecting, and with 0 after disconnecting. [task]
+void deluge_midi_endpoint_accept(DelugeMidiPort port, uint32_t generation) DELUGE_NOEXCEPT;
 
 /// A received UMP packet and its arrival stamp.
 typedef struct DelugeMidiUmp {
@@ -123,10 +143,6 @@ uint32_t deluge_midi_read_ump(DelugeMidiPort port, DelugeMidiUmp* dst, uint32_t 
 /// the app. (DIN has no state machine; a BSP whose executor already drives the
 /// USB task may make this a no-op.) [task]
 void deluge_midi_service(void) DELUGE_NOEXCEPT;
-
-/// True when, as a USB peripheral, a host is attached (has enumerated us).
-/// Meaningless in host mode. [task]
-bool deluge_midi_usb_peripheral_connected(void) DELUGE_NOEXCEPT;
 
 /// @brief A USB-host enumeration event observed since the last poll.
 ///
@@ -157,7 +173,7 @@ void deluge_host_usb_midi_attach(bool attached) DELUGE_NOEXCEPT;
 /// Host harness only: plug a device into hosted slot `slot` with the details at `endpoint` (its generation is ignored:
 /// the slot's next one is assigned), replacing any device there. Its port then reads the packets queued with
 /// deluge_host_usb_endpoint_in() and keeps what the app sends for deluge_host_usb_endpoint_out_take(). [task]
-void deluge_host_usb_endpoint_attach(uint8_t slot, const DelugeUsbEndpoint* endpoint) DELUGE_NOEXCEPT;
+void deluge_host_usb_endpoint_attach(uint8_t slot, const DelugeMidiEndpoint* endpoint) DELUGE_NOEXCEPT;
 
 /// Host harness only: unplug hosted slot `slot`'s device, emptying its queued input and kept output. [task]
 void deluge_host_usb_endpoint_detach(uint8_t slot) DELUGE_NOEXCEPT;

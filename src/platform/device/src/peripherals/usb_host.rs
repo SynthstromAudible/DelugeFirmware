@@ -13,7 +13,7 @@ use deluge_bsp::usb::host::{self, DeviceId, MidiDeviceInfo};
 use heapless::Deque;
 
 use super::hosted_midi::SLOTS;
-use crate::sys::DelugeUsbEndpoint;
+use crate::sys::DelugeMidiEndpoint;
 
 /// Packets a slot holds between two reads: a SysEx's worth arriving between two app routines.
 const INPUT_DEPTH: usize = 128;
@@ -123,7 +123,7 @@ pub fn generation(slot: usize) -> u32 {
 }
 
 /// `slot`'s device's details.
-pub fn endpoint(slot: usize) -> Option<DelugeUsbEndpoint> {
+pub fn endpoint(slot: usize) -> Option<DelugeMidiEndpoint> {
     let (id, generation) = with(|s| {
         s.follow();
         Some((s.id(slot)?, s.slots[slot].generation))
@@ -133,13 +133,14 @@ pub fn endpoint(slot: usize) -> Option<DelugeUsbEndpoint> {
 }
 
 /// The app's copy of `info`, the device given `generation`.
-fn details(info: &MidiDeviceInfo, generation: u32) -> DelugeUsbEndpoint {
-    let mut out = DelugeUsbEndpoint {
+fn details(info: &MidiDeviceInfo, generation: u32) -> DelugeMidiEndpoint {
+    let mut out = DelugeMidiEndpoint {
         generation,
         vendor_id: info.vendor_id,
         product_id: info.product_id,
         cables_from_device: info.cables.from_device,
         cables_to_device: info.cables.to_device,
+        kind: crate::sys::DelugeMidiPortKind_DELUGE_MIDI_USB_HOST as u8,
         name: [0; 33],
         cable_names: [[0; 17]; 16],
     };

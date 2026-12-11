@@ -49,9 +49,9 @@ inline std::vector<Packet> take_endpoint(uint8_t slot) {
 }
 
 /// @brief A hosted device's details: @p name, @p from cables it sends on and @p to it receives on.
-inline DelugeUsbEndpoint endpoint(const char* name, uint8_t from, uint8_t to, uint16_t vendor = 0,
-                                  uint16_t product = 0) {
-	DelugeUsbEndpoint e{};
+inline DelugeMidiEndpoint endpoint(const char* name, uint8_t from, uint8_t to, uint16_t vendor = 0,
+                                   uint16_t product = 0) {
+	DelugeMidiEndpoint e{};
 	e.vendor_id = vendor;
 	e.product_id = product;
 	e.cables_from_device = from;

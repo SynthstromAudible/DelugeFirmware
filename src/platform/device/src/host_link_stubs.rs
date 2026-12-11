@@ -167,10 +167,14 @@ pub extern "C" fn deluge_midi_read_ump(
                 put,
             ),
             1 => {
-                if usb_midi_host::take_decoder_reset() {
+                if usb_midi_host::take_decoder_reset()
+                    | crate::peripherals::hosted_midi::take_peripheral_decoder_reset()
+                {
                     *usb = deluge_midi_wire::UsbDecoder::new();
                 }
-                if !usb_midi_host::peripheral_live() {
+                // Held, not read, until the app accepts the connection
+                if !usb_midi_host::peripheral_live() || !crate::peripherals::hosted_midi::served(1)
+                {
                     return 0;
                 }
                 midi_read::read_usb(
@@ -213,11 +217,6 @@ pub extern "C" fn deluge_host_midi_out_take(dst: *mut u8, cap: u32) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_service() {
     stub_log!("deluge_midi_service");
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_midi_usb_peripheral_connected() -> bool {
-    crate::peripherals::usb_midi_host::peripheral_live()
 }
 
 #[unsafe(no_mangle)]
@@ -275,7 +274,6 @@ abi_pin!(
     deluge_midi_port_count,
     deluge_midi_read_ump,
     deluge_midi_service,
-    deluge_midi_usb_peripheral_connected,
     deluge_signal_read,
     deluge_signal_write,
     deluge_trigger_clock_host_edge,

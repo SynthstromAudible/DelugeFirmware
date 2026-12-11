@@ -27,7 +27,6 @@
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
-#include "io/midi/usb_endpoints.h"
 #include "libdeluge/midi_io.h"      // deluge_midi_init/_usb_port, deluge_midi_poll_usb_host_event
 #include "libdeluge/timed_output.h" // deluge_midi_write_room
 #include "mem_functions.h"
@@ -137,9 +136,6 @@ void slowRoutine() {
 			break;
 		}
 	}
-
-	// Hosted devices connect and disconnect as the board reports them
-	deluge::midi::usb_endpoints().poll();
 
 	sendMCMsNowIfNeeded(upstreamUSBMIDICable1);
 	sendMCMsNowIfNeeded(upstreamUSBMIDICable2);
@@ -277,8 +273,7 @@ void forgetHeldNotes() {
 // A device takes one route per slot it is connected through, so a route is never dropped for want of room
 static_assert(deluge::midi::Routes::kMaxRoutes >= MAX_NUM_USB_MIDI_DEVICES);
 
-// called by USB setup
-extern "C" void configuredAsPeripheral(int32_t ip) {
+void configuredAsPeripheral(int32_t ip) {
 	// The computer's connection carries all the upstream cables
 	ConnectedUSBMIDIDevice* connectedDevice = &peripheralConnections[ip];
 
@@ -301,7 +296,7 @@ extern "C" void configuredAsPeripheral(int32_t ip) {
 	deluge::markMappingDevicesChanged();
 }
 
-extern "C" void detachedAsPeripheral(int32_t ip) {
+void detachedAsPeripheral(int32_t ip) {
 	// will need to reset all devices if more are added
 	int32_t ports = peripheralConnections[ip].maxPortConnected;
 	for (int32_t i = 0; i <= ports; i++) {
@@ -316,24 +311,6 @@ extern "C" void detachedAsPeripheral(int32_t ip) {
 
 	recountSmallestMPEZones();
 	deluge::markMappingDevicesChanged();
-}
-
-namespace {
-/// The configured state `notePeripheralConnected` last acted on, per USB controller; false at boot, as the cables are.
-bool peripheralConfigured[DELUGE_USB_NUM_CONTROLLERS] = {};
-} // namespace
-
-void notePeripheralConnected(int32_t ip, bool connected) {
-	if (connected == peripheralConfigured[ip]) {
-		return;
-	}
-	peripheralConfigured[ip] = connected;
-	if (connected) {
-		configuredAsPeripheral(ip);
-	}
-	else {
-		detachedAsPeripheral(ip);
-	}
 }
 
 // Returns NULL if insufficient details found, or not enough RAM to create
