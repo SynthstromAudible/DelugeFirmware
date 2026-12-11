@@ -36,7 +36,9 @@ class ModelStackWithThreeMainThings;
 class Sound;
 class ParamManager;
 class LearnedMIDI;
-class MIDICable;
+namespace deluge::midi {
+class Device;
+} // namespace deluge::midi
 
 struct CableGroup {
 	uint8_t first;
@@ -184,6 +186,10 @@ public:
 	[[nodiscard]] AutoParam* findAutoParam(int32_t paramId) override;
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = false) override;
 	static int32_t getParamId(deluge::synth::CableTarget destination, PatchSource s);
+	/// @brief The baseline cable @p c's depth lane is an offset from (ParamCollection::baselineOf() by its key).
+	[[nodiscard]] int32_t baselineOfCable(int32_t c) {
+		return baselineOf(getParamId(patchCables[c].destination, patchCables[c].from));
+	}
 
 	AutoParam* getParam(int32_t paramId);
 
@@ -194,7 +200,7 @@ public:
 	bool isSourcePatchedToDestinationDescriptorVolumeInspecific(PatchSource s, deluge::synth::CableTarget destination);
 	bool isAnySourcePatchedToParamVolumeInspecific(deluge::synth::CableTarget destination);
 	void grabVelocityToLevelFromMIDIInput(LearnedMIDI* midiInput);
-	void grabVelocityToLevelFromMIDICable(MIDICable& cable);
+	void grabVelocityToLevelFromMIDICable(deluge::midi::Device& cable);
 	PatchCable* getPatchCableFromVelocityToLevel();
 
 	const deluge::synth::RoutedDestination* getDestinationForParam(int32_t p);

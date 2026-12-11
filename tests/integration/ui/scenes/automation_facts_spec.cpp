@@ -1059,7 +1059,9 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 		// The lane's value as the model holds it: the kit clip's own unpatched set, which `main`'s editor reads under
 		// affect-entire, at `main`'s UNPATCHED_LPF_FREQ, through `main`'s knob conversion plus the display's 64.
 		auto* const clip = static_cast<InstrumentClip*>(getCurrentClip());
-		const int32_t value = clip->paramManager.getUnpatchedParamSet()->docForParam(params::UNPATCHED_LPF_FREQ)->current_value;
+		UnpatchedParamSet* const unpatched = clip->paramManager.getUnpatchedParamSet();
+		const int32_t value = deluge::project::base_value(unpatched->baselineOf(params::UNPATCHED_LPF_FREQ),
+		                                                  *unpatched->docForParam(params::UNPATCHED_LPF_FREQ));
 		const int32_t display = main_knob_of(value) + kKnobPosOffset;
 		for (size_t x = 0; x < lane->columns.size(); ++x) {
 			expect(lane->columns[x].has_value()).to_be_true(std::format("column {}", x));

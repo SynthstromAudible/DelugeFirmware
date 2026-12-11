@@ -70,6 +70,20 @@ void bind_clipless(::Song& song, const ParamOwner& owner);
 /// @brief Bind every owner's clipless set in @p song (bind_clipless), sound drums included.  [interaction]
 void bind_all_clipless(::Song& song);
 
+/// @brief Name, for every collection of @p song's clips, rows and clipless sets, the owner whose baselines its lanes
+/// are offsets from (frame_by_owner), the lanes left as they are: a song as read, before its baselines are taken.
+/// [interaction]
+void frame_all_by_owner(::Song& song);
+
+/// @brief Make every collection of @p song's clips, rows and clipless sets offsets from the owner its topology names
+/// now (rebase_to_owner), each value kept: a clip whose track was given its id after the clip was bound, or that moved
+/// to another track, reads that track's baselines from here on. [interaction]
+void rebase_all_to_owner(::Song& song);
+
+/// @brief Call @p visit with the tree key and manager of each of @p song's clips, drum rows and clipless sets that
+/// holds collections. [interaction]
+void for_each_tree_manager(::Song& song, deluge::base::function_ref<void(const ParamOwnerKey&, ParamManager&)> visit);
+
 /// @brief Drop every set held or parked for a clip (before a load frees RAM): sets owners hold for clips, the lanes the
 /// model parks for clips no listed clip plays, views of them, and MIDI clips' parked lanes. Clipless sets stay.
 /// [interaction]

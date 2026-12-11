@@ -31,6 +31,7 @@
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_mod_knob_cc.h"
+#include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
@@ -354,6 +355,10 @@ bool MIDIInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutp
 	// NonAudioInstrument::writeDataToFile(writer, clipForSavingOutputOnly, song); // Nope, this gets called within the
 	// below call
 	writeMelodicInstrumentAttributesToFile(writer, clipForSavingOutputOnly, song);
+	if (clipForSavingOutputOnly == nullptr) {
+		deluge::bridge::writeBaselines(writer, *song, deluge::bridge::baselineOwnerOf(*this),
+		                               deluge::bridge::BaselineHolder::MIDI);
+	}
 
 	if (editedByUser || clipForSavingOutputOnly) { // Otherwise, there'll be nothing in here
 		writer.writeOpeningTagEnd();
@@ -470,6 +475,10 @@ bool MIDIInstrument::readTagFromFile(Deserializer& reader, char const* tagName) 
 
 	char const* subSlotXMLTag = getSubSlotXMLTag();
 
+	if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Output*>(this),
+	                                    deluge::bridge::BaselineHolder::MIDI)) {
+		return true;
+	}
 	if (!strcmp(tagName, "modKnobs")) {
 		readModKnobAssignmentsFromFile(
 		    reader, kMaxSequenceLength); // Not really ideal, but we don't know the number and can't easily get
@@ -692,7 +701,8 @@ Error MIDIInstrument::readMIDIParamFromFile(Deserializer& reader, int32_t readAu
 					return Error::INSUFFICIENT_RAM;
 				}
 
-				Error error = midiParam->param.readFromFile(midiParam->nodes_, reader, readAutomationUpToPos);
+				Error error = midiParam->param.readFromFile(midiParam->nodes_, deluge::project::kUnownedBaseline,
+				                                            reader, readAutomationUpToPos);
 				if (error != Error::NONE) {
 					return error;
 				}
@@ -895,9 +905,9 @@ int32_t MIDIInstrument::moveKnobCCAutomation(int32_t knob, int32_t offset, Song&
 	return newCC;
 }
 
-void MIDIInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-                                       bool on, int32_t receivedChannel, int32_t note, int32_t velocity,
-                                       bool shouldRecordNotes, bool* doingMidiThru) {
+void MIDIInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+                                       deluge::midi::GroupRef from, bool on, int32_t receivedChannel, int32_t note,
+                                       int32_t velocity, bool shouldRecordNotes, bool* doingMidiThru) {
 
 	if (midiInput.channelOrZone == receivedChannel) {
 
@@ -910,7 +920,7 @@ void MIDIInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelStack
 		}
 	}
 
-	NonAudioInstrument::offerReceivedNote(modelStackWithTimelineCounter, cable, on, receivedChannel, note, velocity,
+	NonAudioInstrument::offerReceivedNote(modelStackWithTimelineCounter, from, on, receivedChannel, note, velocity,
 	                                      shouldRecordNotes, doingMidiThru);
 }
 

@@ -71,7 +71,7 @@ MatrixBlock control_block(MatrixRig& r, bool all_presets) {
 		}
 	}
 	for (int32_t c = 0; c < r.cables.numUsablePatchCables; c++) {
-		block.depths[c] = depthOf(*r.cables.docForParam(c)); // the model's depth
+		block.depths[c] = depthOf(*r.cables.docForParam(c), r.cables.baselineOfCable(c)); // the model's depth
 	}
 	return block;
 }
@@ -106,10 +106,11 @@ void build(MatrixRig& r) {
 			target = deluge::synth::CableTarget::param(w.param);
 		}
 		const uint8_t c = r.cables.getPatchCableIndex(static_cast<PatchSource>(w.source), target);
-		r.cables.patchCables[c].param.setBase(*r.cables.docForParam(c), w.amount);
+		r.cables.patchCables[c].param.setBase(*r.cables.docForParam(c), r.cables.baselineOfCable(c), w.amount);
 	}
 	for (const mm::WorkloadDestination& d : mm::kDestinations) {
-		r.patched.params[d.param].setBase(*r.patched.docForParam(d.param), d.preset_q31); // the model's preset
+		r.patched.params[d.param].setBase(*r.patched.docForParam(d.param), r.patched.baselineOf(d.param),
+		                                  d.preset_q31); // the model's preset
 	}
 	for (VoiceParams& plane : r.voice_planes) {
 		for (const auto& [source, value] : mm::kStaticSources) {

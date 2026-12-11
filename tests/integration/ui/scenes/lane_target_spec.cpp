@@ -262,7 +262,7 @@ describe lane_target("a lane target", ${
 				const int32_t before = deluge::players::shownValue(*lane->collection, lane->param_id);
 				AutoParamState state;
 				state.value = before + 1000;
-				state.base = before + 1000;
+				state.clip_offset = before + 1000;
 				lane->auto_param->swapState(&state, *lane);
 				expect(deluge::players::shownValue(*lane->collection, lane->param_id)).to_equal(before + 1000);
 				lane->auto_param->swapState(&state, *lane);

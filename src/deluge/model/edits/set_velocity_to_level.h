@@ -2,7 +2,9 @@
 
 #include "model/edits/edit.h"
 
-class MIDICable;
+namespace deluge::midi {
+class Device;
+} // namespace deluge::midi
 
 namespace deluge::edits {
 
@@ -13,13 +15,13 @@ namespace deluge::edits {
 class SetVelocityToLevelEverywhere final : public Edit {
 public:
 	/// @param cable The cable whose default the inputs on it take.
-	explicit SetVelocityToLevelEverywhere(const ::MIDICable& cable) : cable_(cable) {}
+	explicit SetVelocityToLevelEverywhere(const deluge::midi::Device& cable) : cable_(cable) {}
 
 	/// @copydoc Edit::apply
 	Error apply(Context& ctx) override;
 
 private:
-	const ::MIDICable& cable_;
+	const deluge::midi::Device& cable_;
 };
 
 } // namespace deluge::edits

@@ -23,8 +23,6 @@
 #include "hid/display/display.h"
 #include "io/debug/log.h"
 #include "io/file.hpp"
-#include "io/midi/cable_types/din.h"
-#include "io/midi/cable_types/usb_device_cable.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
@@ -59,12 +57,24 @@ PLACE_SDRAM_BSS ConnectedUSBMIDIDevice connectedUSBMIDIDevices[DELUGE_USB_NUM_CO
 
 namespace MIDIDeviceManager {
 
-deluge::fast_vector<MIDICableUSBHosted*> hostedMIDIDevices;
+using deluge::midi::Device;
+using deluge::midi::UpstreamPort;
+
+deluge::fast_vector<Device*> hostedMIDIDevices;
 
 /// Comparator maintaining hostedMIDIDevices' case-insensitive sort by name
-static bool cableNameLess(MIDICableUSBHosted* cable, char const* name) {
-	return strcasecmp(cable->name.c_str(), name) < 0;
+static bool cableNameLess(Device* cable, char const* name) {
+	return strcasecmp(cable->name().c_str(), name) < 0;
 }
+
+namespace {
+/// DIN, routed to the DIN port: it is always connected.
+Device dinDevice() {
+	Device device = Device::din(midiEngine.midiThru);
+	(void)device.routes().add({.port = DELUGE_MIDI_DIN, .group = 0, .may_send = true});
+	return device;
+}
+} // namespace
 
 bool differentiatingInputsByDevice = true;
 
@@ -77,14 +87,14 @@ std::array<USBDev, DELUGE_USB_NUM_CONTROLLERS> usbDeviceCurrentlyBeingSetUp{};
 
 // This class represents a thing you can send midi too,
 // the virtual cable is an implementation detail
-PLACE_SDRAM_BSS MIDICableUSBUpstream upstreamUSBMIDICable1{0, false, true};
-PLACE_SDRAM_BSS MIDICableUSBUpstream upstreamUSBMIDICable2{1, true, false};
-PLACE_SDRAM_BSS MIDICableUSBUpstream upstreamUSBMIDICable3{2, false, false};
+PLACE_SDRAM_BSS Device upstreamUSBMIDICable1 = Device::upstream(UpstreamPort::Midi, midiEngine.midiThru);
+PLACE_SDRAM_BSS Device upstreamUSBMIDICable2 = Device::upstream(UpstreamPort::Mpe, midiEngine.midiThru);
+PLACE_SDRAM_BSS Device upstreamUSBMIDICable3 = Device::upstream(UpstreamPort::Sysex, midiEngine.midiThru);
 // The computer sees DELUGE_USB_MIDI_DEVICE_PORTS ports: cable 0 (MIDI) and cable 1 (MPE). Cable 2, upstream's SysEx
 // port, has no port behind it: nothing arrives on it and what is sent on it goes nowhere, until the device model
 // (MIDI phase 5) drops it.
 static_assert(DELUGE_USB_MIDI_DEVICE_PORTS == 2, "upstreamUSBMIDICable1 and 2 are the ports the computer sees");
-PLACE_SDRAM_BSS MIDICableDINPorts dinMIDIPorts{};
+PLACE_SDRAM_BSS Device dinMIDIPorts = dinDevice();
 
 uint8_t lowestLastMemberChannelOfLowerZoneOnConnectedOutput = 15;
 uint8_t highestLastMemberChannelOfUpperZoneOnConnectedOutput = 0;
@@ -132,17 +142,18 @@ void slowRoutine() {
 		}
 	}
 
-	upstreamUSBMIDICable1.sendMCMsNowIfNeeded();
-	upstreamUSBMIDICable2.sendMCMsNowIfNeeded();
+	sendMCMsNowIfNeeded(upstreamUSBMIDICable1);
+	sendMCMsNowIfNeeded(upstreamUSBMIDICable2);
 	// port3 is not used for channel data
 
-	for (MIDICableUSBHosted* device : hostedMIDIDevices) {
-		device->sendMCMsNowIfNeeded();
+	for (Device* device : hostedMIDIDevices) {
+		sendMCMsNowIfNeeded(*device);
 
 		// This routine placed here because for whatever reason we can't send sysex from hostedDeviceConfigured
-		if (device->freshly_connected) {
-			device->hookOnConnected();
-			device->freshly_connected = false; // Must be set to false here or the hook will run forever
+		if (device->connection().freshly_connected) {
+			callSpecificDeviceHook(*device, SpecificDeviceHook::HOOK_ON_CONNECTED);
+			// Must be set to false here or the hook will run forever
+			device->connection().freshly_connected = false;
 		}
 	}
 }
@@ -157,7 +168,7 @@ extern "C" void giveDetailsOfDeviceBeingSetUp(int32_t ip, char const* name, uint
 }
 
 // name can be NULL, or an empty std::string
-MIDICableUSBHosted* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, uint16_t vendorId, uint16_t productId) {
+Device* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, uint16_t vendorId, uint16_t productId) {
 
 	// Do we know any details about this device already?
 
@@ -168,13 +179,12 @@ MIDICableUSBHosted* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, ui
 		auto it = std::lower_bound(hostedMIDIDevices.begin(), hostedMIDIDevices.end(), name->c_str(), cableNameLess);
 
 		// If we'd already seen it before...
-		if (it != hostedMIDIDevices.end() && strcasecmp((*it)->name.c_str(), name->c_str()) == 0) {
-			MIDICableUSBHosted* device = *it;
+		if (it != hostedMIDIDevices.end() && strcasecmp((*it)->name().c_str(), name->c_str()) == 0) {
+			Device* device = *it;
 
 			// Update vendor and product id, if we have those
-			if (vendorId && (device->vendorId != vendorId || device->productId != productId)) {
-				device->vendorId = vendorId;
-				device->productId = productId;
+			if (vendorId && (device->vendor_id() != vendorId || device->product_id() != productId)) {
+				device->set_identity(device->name(), vendorId, productId);
 				deluge::markMappingDevicesChanged(); // a binding may name it by these
 			}
 
@@ -183,14 +193,14 @@ MIDICableUSBHosted* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, ui
 	}
 
 	// Ok, try searching by vendor / product id
-	for (MIDICableUSBHosted* candidate : hostedMIDIDevices) {
-		if (candidate->vendorId == vendorId && candidate->productId == productId) {
+	for (Device* candidate : hostedMIDIDevices) {
+		if (candidate->vendor_id() == vendorId && candidate->product_id() == productId) {
 			// Update its name - if we got one and it's different
-			if (gotAName && !(candidate->name == *name)) {
+			if (gotAName && !(candidate->name() == *name)) {
 				std::erase(hostedMIDIDevices, candidate);
-				candidate->name = *name; // Can't fail
+				candidate->set_identity(*name, vendorId, productId); // Can't fail
 				hostedMIDIDevices.insert(std::lower_bound(hostedMIDIDevices.begin(), hostedMIDIDevices.end(),
-				                                          candidate->name.c_str(), cableNameLess),
+				                                          candidate->name().c_str(), cableNameLess),
 				                         candidate);
 				deluge::markMappingDevicesChanged(); // a binding may name it by this
 			}
@@ -204,62 +214,36 @@ MIDICableUSBHosted* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, ui
 		return nullptr;
 	}
 
-	MIDICableUSBHosted* device = nullptr;
-
-	SpecificMidiDeviceType devType = getSpecificMidiDeviceType(vendorId, productId);
-	if (devType == SpecificMidiDeviceType::LUMI_KEYS) {
-		void* memory = deluge::memory::alloc_fast(sizeof(MIDIDeviceLumiKeys));
-		if (!memory) {
-			return nullptr;
-		}
-
-		MIDIDeviceLumiKeys* instDevice = new (memory) MIDIDeviceLumiKeys();
-		device = instDevice;
+	// Every hosted device is the same data; a specific one (a LUMI Keys) is told of its hooks by its ids
+	void* memory = deluge::memory::alloc_fast(sizeof(Device));
+	if (!memory) {
+		return nullptr;
 	}
-	else {
-		void* memory = deluge::memory::alloc_fast(sizeof(MIDICableUSBHosted));
-		if (!memory) {
-			return nullptr;
-		}
-
-		MIDICableUSBHosted* instDevice = new (memory) MIDICableUSBHosted();
-		device = instDevice;
-	}
-
-	if (gotAName) {
-		device->name = *name;
-	}
-	device->vendorId = vendorId;
-	device->productId = productId;
+	Device* device =
+	    new (memory) Device(Device::hosted(gotAName ? *name : std::string{}, vendorId, productId, midiEngine.midiThru));
 
 	// Store record of this device. We reserved space above, so this can't throw.
 	hostedMIDIDevices.insert(
-	    std::lower_bound(hostedMIDIDevices.begin(), hostedMIDIDevices.end(), device->name.c_str(), cableNameLess),
+	    std::lower_bound(hostedMIDIDevices.begin(), hostedMIDIDevices.end(), device->name().c_str(), cableNameLess),
 	    device);
 	deluge::markMappingDevicesChanged(); // a binding naming it now has a cable
 
 	return device;
 }
 
-void recountSmallestMPEZonesForCable(MIDICable& cable) {
-	if (!cable.connectionFlags) {
+void recountSmallestMPEZonesForCable(Device& cable) {
+	if (!cable.connection().slots) {
 		return;
 	}
 
-	if (cable.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].lowerZoneLastMemberChannel()
-	    && cable.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].lowerZoneLastMemberChannel()
-	           < lowestLastMemberChannelOfLowerZoneOnConnectedOutput) {
-
-		lowestLastMemberChannelOfLowerZoneOnConnectedOutput =
-		    cable.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].lowerZoneLastMemberChannel();
+	const deluge::midi::MpeZones& out = cable.group().zones(deluge::midi::Direction::Out);
+	if (out.lower_last_member() && out.lower_last_member() < lowestLastMemberChannelOfLowerZoneOnConnectedOutput) {
+		lowestLastMemberChannelOfLowerZoneOnConnectedOutput = out.lower_last_member();
 	}
 
-	if (cable.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].upperZoneLastMemberChannel() != 15
-	    && cable.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].upperZoneLastMemberChannel()
-	           > highestLastMemberChannelOfUpperZoneOnConnectedOutput) {
-
-		highestLastMemberChannelOfUpperZoneOnConnectedOutput =
-		    cable.ports[MIDI_DIRECTION_OUTPUT_FROM_DELUGE].upperZoneLastMemberChannel();
+	if (out.upper_last_member() != 15
+	    && out.upper_last_member() > highestLastMemberChannelOfUpperZoneOnConnectedOutput) {
+		highestLastMemberChannelOfUpperZoneOnConnectedOutput = out.upper_last_member();
 	}
 }
 
@@ -271,27 +255,43 @@ void recountSmallestMPEZones() {
 	recountSmallestMPEZonesForCable(upstreamUSBMIDICable2);
 	recountSmallestMPEZonesForCable(dinMIDIPorts);
 
-	for (MIDICableUSBHosted* cable : hostedMIDIDevices) {
+	for (Device* cable : hostedMIDIDevices) {
 		recountSmallestMPEZonesForCable(*cable);
 	}
 }
 
-void forgetHeldNotes() {
-	for (MIDICable* cable :
-	     {static_cast<MIDICable*>(&upstreamUSBMIDICable1), static_cast<MIDICable*>(&upstreamUSBMIDICable2),
-	      static_cast<MIDICable*>(&upstreamUSBMIDICable3), static_cast<MIDICable*>(&dinMIDIPorts)}) {
-		cable->held = {};
-	}
-	for (MIDICableUSBHosted* cable : hostedMIDIDevices) {
-		cable->held = {};
+void connectedNow(Device& device, int32_t midiDeviceNum) {
+	device.connection().slots |= (1 << midiDeviceNum);
+	device.connection().mcm_countdown = 2;
+}
+
+void sendMCMsNowIfNeeded(Device& device) {
+	uint8_t& countdown = device.connection().mcm_countdown;
+	if (countdown) {
+		countdown--;
+		if (!countdown) {
+			midiEngine.announce_output_zones(device);
+		}
 	}
 }
 
+void forgetHeldNotes() {
+	for (Device* cable : {&upstreamUSBMIDICable1, &upstreamUSBMIDICable2, &upstreamUSBMIDICable3, &dinMIDIPorts}) {
+		cable->group().forget_held();
+	}
+	for (Device* cable : hostedMIDIDevices) {
+		cable->group().forget_held();
+	}
+}
+
+// A device takes one route per slot it is connected through, so a route is never dropped for want of room
+static_assert(deluge::midi::Routes::kMaxRoutes >= MAX_NUM_USB_MIDI_DEVICES);
+
 // Create the midi device configuration and add to the USB midi array
 extern "C" void hostedDeviceConfigured(int32_t ip, int32_t midiDeviceNum) {
-	MIDICableUSBHosted* device = getOrCreateHostedMIDIDeviceFromDetails(&usbDeviceCurrentlyBeingSetUp[ip].name,
-	                                                                    usbDeviceCurrentlyBeingSetUp[ip].vendorId,
-	                                                                    usbDeviceCurrentlyBeingSetUp[ip].productId);
+	Device* device = getOrCreateHostedMIDIDeviceFromDetails(&usbDeviceCurrentlyBeingSetUp[ip].name,
+	                                                        usbDeviceCurrentlyBeingSetUp[ip].vendorId,
+	                                                        usbDeviceCurrentlyBeingSetUp[ip].productId);
 
 	usbDeviceCurrentlyBeingSetUp[ip].name.clear(); // Save some memory. Not strictly necessary
 
@@ -312,17 +312,19 @@ extern "C" void hostedDeviceConfigured(int32_t ip, int32_t midiDeviceNum) {
 	// sequence bit, counters, connected flag — is reset below the boundary, from
 	// the HAL enumeration path.)
 	// Neither the Foot Controller nor the LUMI Keys BLOCK is sent MIDI.
-	const std::string_view name{device->name.c_str()};
+	const std::string_view name{device->name()};
 	connectedDevice->canHaveMIDISent = name != "Synthstrom MIDI Foot Controller" && name != "LUMI Keys BLOCK";
+	(void)device->routes().add(
+	    {.port = connectedDevice->port, .group = 0, .may_send = connectedDevice->canHaveMIDISent != 0});
 
-	device->connectedNow(midiDeviceNum);
-	recountSmallestMPEZones(); // Must be called after setting device->connectionFlags
+	connectedNow(*device, midiDeviceNum);
+	recountSmallestMPEZones(); // Must be called after setting the device's connection slots
 
-	device->freshly_connected = true; // Used to trigger hookOnConnected from the input loop
+	device->connection().freshly_connected = true; // Used to trigger hookOnConnected from the input loop
 	deluge::markMappingDevicesChanged();
 
 	std::string text;
-	text = device->name;
+	text = device->name();
 	text.append(" attached");
 	Error error = Error::NONE;
 	if (error == Error::NONE) {
@@ -345,14 +347,16 @@ extern "C" void hostedDeviceDetached(int32_t ip, int32_t midiDeviceNum) {
 	ConnectedUSBMIDIDevice* connectedDevice = &connectedUSBMIDIDevices[ip][midiDeviceNum];
 	int32_t ports = connectedDevice->maxPortConnected;
 	for (int32_t i = 0; i <= ports; i++) {
-		MIDICableUSB* device = connectedDevice->cable[i];
+		Device* device = connectedDevice->cable[i];
 		if (device) { // Surely always has one?
-			device->connectionFlags &= ~(1 << midiDeviceNum);
-			device->incomingSysex.reset(); // a SysEx begun before the detach never ends
-			device->held = {};             // no note-off comes for a note held when it went
+			device->connection().slots &= ~(1 << midiDeviceNum);
+			device->routes().remove_on(connectedDevice->port);
+			device->group().forget_sysex(); // a SysEx begun before the detach never ends
+			device->group().forget_held();  // no note-off comes for a note held when it went
 		}
 		connectedDevice->cable[i] = nullptr;
 	}
+	midiEngine.forget_port(connectedDevice->port);
 	recountSmallestMPEZones();
 	deluge::markMappingDevicesChanged();
 }
@@ -369,10 +373,14 @@ extern "C" void configuredAsPeripheral(int32_t ip) {
 	connectedDevice->cable[2] = &upstreamUSBMIDICable3;
 	connectedDevice->maxPortConnected = 2;
 	connectedDevice->canHaveMIDISent = 1;
+	for (uint8_t cable = 0; cable <= connectedDevice->maxPortConnected; cable++) {
+		(void)connectedDevice->cable[cable]->routes().add(
+		    {.port = connectedDevice->port, .group = cable, .may_send = true});
+	}
 
-	upstreamUSBMIDICable1.connectedNow(0);
-	upstreamUSBMIDICable2.connectedNow(0);
-	upstreamUSBMIDICable3.connectedNow(0);
+	connectedNow(upstreamUSBMIDICable1, 0);
+	connectedNow(upstreamUSBMIDICable2, 0);
+	connectedNow(upstreamUSBMIDICable3, 0);
 	recountSmallestMPEZones();
 	deluge::markMappingDevicesChanged();
 }
@@ -383,10 +391,11 @@ extern "C" void detachedAsPeripheral(int32_t ip) {
 	for (int32_t i = 0; i <= ports; i++) {
 		connectedUSBMIDIDevices[ip][0].cable[i] = nullptr;
 	}
-	for (MIDICableUSB* cable : {&upstreamUSBMIDICable1, &upstreamUSBMIDICable2, &upstreamUSBMIDICable3}) {
-		cable->connectionFlags = 0;
-		cable->incomingSysex.reset(); // a SysEx begun before the detach never ends
-		cable->held = {};             // no note-off comes for a note held when it went
+	for (Device* cable : {&upstreamUSBMIDICable1, &upstreamUSBMIDICable2, &upstreamUSBMIDICable3}) {
+		cable->connection().slots = 0;
+		cable->routes().remove_on(connectedUSBMIDIDevices[ip][0].port);
+		cable->group().forget_sysex(); // a SysEx begun before the detach never ends
+		cable->group().forget_held();  // no note-off comes for a note held when it went
 	}
 
 	recountSmallestMPEZones();
@@ -412,12 +421,12 @@ void notePeripheralConnected(int32_t ip, bool connected) {
 }
 
 // Returns NULL if insufficient details found, or not enough RAM to create
-MIDICable* readDeviceReferenceFromFile(Deserializer& reader) {
+Device* readDeviceReferenceFromFile(Deserializer& reader) {
 
 	uint16_t vendorId = 0;
 	uint16_t productId = 0;
 	std::string name;
-	MIDICable* device = nullptr;
+	Device* device = nullptr;
 
 	char const* tagName;
 	reader.match('{'); // descend into the <device> object (needed for JSON; a no-op in XML)
@@ -463,10 +472,10 @@ MIDICable* readDeviceReferenceFromFile(Deserializer& reader) {
 	return nullptr;
 }
 
-static MIDICable* readCableFromFlash(uint8_t const* memory) {
+static Device* readCableFromFlash(uint8_t const* memory) {
 	uint16_t vendorId = *(uint16_t const*)memory;
 
-	MIDICable* cable;
+	Device* cable;
 
 	if (vendorId == VENDOR_ID_NONE) {
 		cable = nullptr;
@@ -497,7 +506,7 @@ void readDeviceReferenceFromFlash(GlobalMIDICommand whichCommand, uint8_t const*
 
 void writeDeviceReferenceToFlash(GlobalMIDICommand whichCommand, uint8_t* memory) {
 	if (midiEngine.globalMIDICommands[util::to_underlying(whichCommand)].cable) {
-		midiEngine.globalMIDICommands[util::to_underlying(whichCommand)].cable->writeToFlash(memory);
+		writeDeviceToFlash(*midiEngine.globalMIDICommands[util::to_underlying(whichCommand)].cable, memory);
 	}
 }
 
@@ -527,12 +536,12 @@ void parseDevicesBytes(void* ctx, char* bytes, uint32_t len);
 /// Factored out of `writeDevicesInline` so the dispatcher can ask it before choosing an arm: a
 /// "nothing worth writing" answer means DELETE the file, and this channel carries no unlink.
 bool anythingWorthWriting() {
-	if (dinMIDIPorts.worthWritingToFile() || upstreamUSBMIDICable1.worthWritingToFile()
-	    || upstreamUSBMIDICable2.worthWritingToFile()) {
+	if (deviceWorthWriting(dinMIDIPorts) || deviceWorthWriting(upstreamUSBMIDICable1)
+	    || deviceWorthWriting(upstreamUSBMIDICable2)) {
 		return true;
 	}
-	for (MIDICableUSBHosted* device : hostedMIDIDevices) {
-		if (device->worthWritingToFile()) {
+	for (Device* device : hostedMIDIDevices) {
+		if (deviceWorthWriting(*device)) {
 			return true;
 		}
 	}
@@ -598,22 +607,22 @@ void serialiseDevices(Serializer& writer) {
 	writer.writeEarliestCompatibleFirmwareVersion("4.0.0");
 	writer.writeOpeningTagEnd();
 
-	if (dinMIDIPorts.worthWritingToFile()) {
-		dinMIDIPorts.writeToFile(writer, "dinPorts");
+	if (deviceWorthWriting(dinMIDIPorts)) {
+		writeDeviceToFile(dinMIDIPorts, writer, "dinPorts");
 	}
-	if (upstreamUSBMIDICable1.worthWritingToFile()) {
-		upstreamUSBMIDICable1.writeToFile(writer, "upstreamUSBDevice");
+	if (deviceWorthWriting(upstreamUSBMIDICable1)) {
+		writeDeviceToFile(upstreamUSBMIDICable1, writer, "upstreamUSBDevice");
 	}
-	if (upstreamUSBMIDICable2.worthWritingToFile()) {
-		upstreamUSBMIDICable2.writeToFile(writer, "upstreamUSBDevice2");
+	if (deviceWorthWriting(upstreamUSBMIDICable2)) {
+		writeDeviceToFile(upstreamUSBMIDICable2, writer, "upstreamUSBDevice2");
 	}
 
-	for (MIDICableUSBHosted* device : hostedMIDIDevices) {
-		if (device->worthWritingToFile()) {
-			device->writeToFile(writer, "hostedUSBDevice");
+	for (Device* device : hostedMIDIDevices) {
+		if (deviceWorthWriting(*device)) {
+			writeDeviceToFile(*device, writer, "hostedUSBDevice");
 		}
 		// Stow this for the hook  point later
-		device->hookOnWriteHostedDeviceToFile();
+		callSpecificDeviceHook(*device, SpecificDeviceHook::HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE);
 	}
 
 	writer.writeClosingTag("midiDevices");
@@ -629,10 +638,16 @@ void factoryReset(bool showPopup) {
 	// May give an error (e.g. no such file), but there is no real consequence from that.
 	(void)deluge::io::unlink(MIDI_DEVICES_XML);
 
-	new (&upstreamUSBMIDICable1) MIDICableUSBUpstream{0, false, true};
-	new (&upstreamUSBMIDICable2) MIDICableUSBUpstream{1, true, false};
-	new (&upstreamUSBMIDICable3) MIDICableUSBUpstream{2, false, false};
-	new (&dinMIDIPorts) MIDICableDINPorts{};
+	// Back to factory settings, still connected: a computer plugged in keeps its routes until it goes
+	const auto reset = [](Device& device, Device factory) {
+		factory.routes() = device.routes();
+		factory.connection() = device.connection();
+		device = std::move(factory);
+	};
+	reset(upstreamUSBMIDICable1, Device::upstream(UpstreamPort::Midi, midiEngine.midiThru));
+	reset(upstreamUSBMIDICable2, Device::upstream(UpstreamPort::Mpe, midiEngine.midiThru));
+	reset(upstreamUSBMIDICable3, Device::upstream(UpstreamPort::Sysex, midiEngine.midiThru));
+	dinMIDIPorts = dinDevice();
 
 	recountSmallestMPEZones();
 	anyChangesToSave = false;
@@ -718,16 +733,16 @@ void parseDevices(Deserializer& reader) {
 	char const* tagName;
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
 		if (!strcmp(tagName, "dinPorts")) {
-			dinMIDIPorts.readFromFile(reader);
+			readDeviceFromFile(dinMIDIPorts, reader);
 		}
 		else if (!strcmp(tagName, "upstreamUSBDevice")) {
-			upstreamUSBMIDICable1.readFromFile(reader);
+			readDeviceFromFile(upstreamUSBMIDICable1, reader);
 		}
 		else if (!strcmp(tagName, "upstreamUSBDevice2")) {
-			upstreamUSBMIDICable2.readFromFile(reader);
+			readDeviceFromFile(upstreamUSBMIDICable2, reader);
 		}
 		else if (!strcmp(tagName, "upstreamUSBDevice3")) {
-			upstreamUSBMIDICable3.readFromFile(reader);
+			readDeviceFromFile(upstreamUSBMIDICable3, reader);
 		}
 		else if (!strcmp(tagName, "hostedUSBDevice")) {
 			readAHostedDeviceFromFile(reader);
@@ -742,7 +757,7 @@ void parseDevices(Deserializer& reader) {
 }
 
 void readAHostedDeviceFromFile(Deserializer& reader) {
-	MIDICableUSBHosted* device = nullptr;
+	Device* device = nullptr;
 
 	std::string name;
 	uint16_t vendorId = 0;
@@ -773,8 +788,7 @@ checkDevice:
 			}
 
 			if (device) {
-				device->ports[whichPort].readFromFile(
-				    reader, (whichPort == MIDI_DIRECTION_OUTPUT_FROM_DELUGE) ? device : nullptr);
+				readPort(*device, reader, midiDirection(whichPort));
 			}
 		}
 		else if (!strcmp(tagName, "output")) {
@@ -792,7 +806,7 @@ checkDevice:
 			}
 
 			if (device) {
-				device->defaultVelocityToLevel = reader.readTagOrAttributeValueInt();
+				device->settings().velocity_to_level = reader.readTagOrAttributeValueInt();
 			}
 		}
 		else if (!strcmp(tagName, "sendClock")) {
@@ -805,7 +819,7 @@ checkDevice:
 			}
 
 			if (device) {
-				device->sendClock = reader.readTagOrAttributeValueInt();
+				device->settings().send_clock = reader.readTagOrAttributeValueInt();
 			}
 		}
 		else if (!strcmp(tagName, "receiveClock")) {
@@ -818,7 +832,7 @@ checkDevice:
 			}
 
 			if (device) {
-				device->receiveClock = reader.readTagOrAttributeValueInt();
+				device->settings().receive_clock = reader.readTagOrAttributeValueInt();
 			}
 		}
 		else if (!strcmp(tagName, "is_relative")) {
@@ -831,7 +845,7 @@ checkDevice:
 			}
 
 			if (device) {
-				device->is_relative = reader.readTagOrAttributeValueInt();
+				device->settings().relative = reader.readTagOrAttributeValueInt();
 			}
 		}
 		else if (!strcmp(tagName, "midi_thru")) {
@@ -844,7 +858,7 @@ checkDevice:
 			}
 
 			if (device) {
-				device->midi_thru = reader.readTagOrAttributeValueInt() != 0;
+				device->settings().thru = reader.readTagOrAttributeValueInt() != 0;
 			}
 		}
 

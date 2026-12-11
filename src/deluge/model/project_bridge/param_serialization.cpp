@@ -33,6 +33,7 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "project/automation_codec.h"
+#include "project/edit_guard.h"
 #include "project/expression_names.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"  // intToHex
@@ -60,7 +61,9 @@ void writeDocAutoParam(const DocAutoParam& doc, Serializer& out, bool writeAutom
 	// The model's encoding; an override replaces the base only of an automated param.
 	const std::optional<int32_t> base =
 	    valueForOverride != nullptr && !doc.nodes.empty() ? std::optional{*valueForOverride} : std::nullopt;
-	deluge::project::write_automation(doc, writeAutomation, base, [&](const char* piece) { out.write(piece); });
+	// What is written is a copy over baseline 0 (toDocParamSetFromStore and its kin)
+	deluge::project::write_automation(deluge::project::kUnownedFrame, doc, writeAutomation, base,
+	                                  [&](const char* piece) { out.write(piece); });
 }
 void writeDocParamAsAttribute(const DocParamSet& doc, char const* name, ParamId id, Serializer& out,
                               bool writeAutomation, bool onlyIfContainsSomething, const int32_t* valuesForOverride) {
@@ -69,16 +72,32 @@ void writeDocParamAsAttribute(const DocParamSet& doc, char const* name, ParamId 
 	const size_t p = *doc.indexOf(id);
 	const DocAutoParam& param = doc.params[p];
 	// containsSomething(neutral=0): automated, or currentValue != 0 (as an unsigned compare).
-	if (onlyIfContainsSomething && param.nodes.empty() && static_cast<uint32_t>(param.current_value) == 0u) {
+	if (onlyIfContainsSomething && !out.writesLayers() && param.nodes.empty()
+	    && static_cast<uint32_t>(deluge::project::base_value(deluge::project::kUnownedBaseline, param)) == 0u) {
 		return;
 	}
 	const int32_t* valueForOverride = valuesForOverride ? &valuesForOverride[p] : nullptr;
+	writeLaneMember(out, name, param, writeAutomation, valueForOverride);
+}
+
+void writeLaneMember(Serializer& out, char const* name, const DocAutoParam& lane, bool writeAutomation,
+                     const int32_t* valueForOverride, bool always) {
+	if (out.writesLayers()) {
+		// A lane is its offset from its owner's baseline and its nodes' offsets; one that holds neither is no entry.
+		// An override is a value a live control holds for an automated param, which a layer saves as its clip's.
+		if (always || held(lane)) {
+			deluge::serialization::Value member = deluge::serialization::Value::makeMap();
+			member.set(name, encode_layered_lane(lane, writeAutomation));
+			out.writeValue(member);
+		}
+		return;
+	}
 	out.insertCommaIfNeeded();
 	out.write("\n");
 	out.printIndents();
 	out.writeTagNameAndSeperator(name);
 	out.write("\"");
-	writeDocAutoParam(param, out, writeAutomation, valueForOverride);
+	writeDocAutoParam(lane, out, writeAutomation, valueForOverride);
 	out.write("\"");
 }
 
@@ -90,7 +109,8 @@ const DocParamSet& arpDefaultsForSave() {
 	static const DocParamSet defaults = [] {
 		DocParamSet doc{.first = ParamId{0}, .params = std::vector<DocAutoParam>(arp::kParamCount)};
 		for (std::size_t i = 0; i < arp::kParamCount; ++i) {
-			doc.params[i].current_value = arp::default_value(arp::Owner::KIT, arp::id_at(i));
+			deluge::project::set_base(doc.params[i], deluge::project::kUnownedBaseline,
+			                          arp::default_value(arp::Owner::KIT, arp::id_at(i)));
 		}
 		return doc;
 	}();
@@ -135,7 +155,8 @@ namespace {
 // containsSomething(neutral): automated, or currentValue != neutral (unsigned compare) — the engine's
 // AutoParam::containsSomething. Used for the host chain block's bespoke conditional attrs.
 bool docContainsSomething(const DocAutoParam& param, uint32_t neutral) {
-	return !param.nodes.empty() || static_cast<uint32_t>(param.current_value) != neutral;
+	return !param.nodes.empty()
+	       || static_cast<uint32_t>(deluge::project::base_value(deluge::project::kUnownedBaseline, param)) != neutral;
 }
 } // namespace
 
@@ -345,13 +366,8 @@ void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
 		    deluge::plugin::find_param(deluge::instruments::classic::kParams, cable.route.destination);
 		out.writeAttribute("destination", destination != nullptr ? destination->file_name.data() : "none");
 		out.writeAttribute("polarity", polarityToString(static_cast<Polarity>(cable.polarity)).data());
-		out.insertCommaIfNeeded();
-		out.write("\n");
-		out.printIndents();
-		out.writeTagNameAndSeperator("amount");
-		out.write("\"");
-		writeDocAutoParam(laneOf(cableDepths, cables[cable.record]), out, writeAutomation);
-		out.write("\"");
+		// A cable is structure: its amount is written held or not, as a reader keeps a cable only with one
+		writeLaneMember(out, "amount", laneOf(cableDepths, cables[cable.record]), writeAutomation, nullptr, true);
 
 		// The cables controlling this one's depth, each with its own polarity.
 		if (!cable.depth_controllers.empty()) {
@@ -361,13 +377,7 @@ void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
 				out.writeOpeningTagBeginning("patchCable", true);
 				out.writeAttribute("source", sourceToString(d.source));
 				out.writeAttribute("polarity", polarityToString(static_cast<Polarity>(d.polarity)).data());
-				out.insertCommaIfNeeded();
-				out.write("\n");
-				out.printIndents();
-				out.writeTagNameAndSeperator("amount");
-				out.write("\"");
-				writeDocAutoParam(laneOf(cableDepths, cables[d.record]), out, writeAutomation);
-				out.write("\"");
+				writeLaneMember(out, "amount", laneOf(cableDepths, cables[d.record]), writeAutomation, nullptr, true);
 				out.closeTag(true);
 			}
 			out.writeArrayEnding("depthControlledBy");
@@ -399,9 +409,15 @@ void serializeMidiParams(const std::vector<DocMidiParam>& midiParams, Serializer
 		}
 		// <value> is a text-content element (its hex is written incrementally): an element in XML,
 		// a string in JSON (writeOpeningTag would make it an invalid object box {0x…} in JSON).
-		out.writeOpeningTextTag("value");
-		writeDocAutoParam(mp.param, out, writeAutomation);
-		out.writeClosingTextTag("value");
+		if (out.writesLayers()) {
+			// The CC entry stays (it is structure); its value only while held
+			writeLaneMember(out, "value", mp.param, writeAutomation);
+		}
+		else {
+			out.writeOpeningTextTag("value");
+			writeDocAutoParam(mp.param, out, writeAutomation);
+			out.writeClosingTextTag("value");
+		}
 		out.writeClosingTag("param");
 	}
 	out.writeClosingTag("midiParams");
@@ -413,25 +429,34 @@ DocAutoParam readDocAutoParam(Deserializer& in, int32_t readAutomationUpToPos) {
 	// and the nodes into `result`.
 	AutoParam tmp;
 	DocAutoParam result;
-	tmp.readFromFile(result, in, readAutomationUpToPos);
+	tmp.readFromFile(result, deluge::project::kUnownedBaseline, in, readAutomationUpToPos);
 	return result;
+}
+
+void clearLanesForLayeredRead(const Deserializer& in, DocParamSet* store) {
+	if (in.layeredRead() == nullptr || store == nullptr) {
+		return;
+	}
+	const deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+	for (DocAutoParam& lane : store->params) {
+		lane.clip_offset = 0;
+		lane.nodes.clear();
+	}
 }
 
 // --- DOM-native read of the owner param blocks ---
 
 namespace {
 // Read one leaf into a live param + mark its automation flag (matching ParamSet::readParam). The leaf
-// goes through the DOM (readDocAutoParam → fromDocAutoParam) so the file format + back-compat are shared
+// goes through the DOM (readDocAutoParam → assign_values) so the file format + back-compat are shared
 // with the write side; the net effect on the played value + nodes is identical to a direct readParam.
 void readLiveParam(Deserializer& in, ParamSet& set, ParamCollectionSummary& summary, ParamId id,
                    int32_t readAutomationUpToPos) {
 	// The live set holds the param at its runtime index, through its engine's map.
 	const int32_t p = *runtimeIndexOf(set.getParamKind(), id);
 	DocAutoParam doc = readDocAutoParam(in, readAutomationUpToPos);
-	// Land the value in the played cursor and the nodes in the set's owner-resolved DOM store.
-	int32_t value = 0;
-	fromDocAutoParam(doc, value, set.docForParam(p)->nodes);
-	set.params[p].setBase(*set.docForParam(p), value); // the base read, which readers of an unplayed set take
+	// The base and the nodes land in the set's owner-resolved DOM store, where readers of an unplayed set take them.
+	deluge::project::assign_values(*set.docForParam(p), set.baselineOf(p), doc, 0);
 	if (set.params[p].isAutomated(*set.docForParam(p))) {
 		set.paramHasAutomationNow(&summary, p);
 	}
@@ -514,9 +539,11 @@ bool readExpressionParamTag(Deserializer& in, char const* tagName, ParamSet& exp
 }
 
 namespace {
-/// Read the leaf at the reader into @p doc's lane for @p id.
+/// Read the leaf at the reader into @p doc's lane for @p id, which keeps its kind (tempo's nodes stay absolute).
 void readDocParamLeaf(Deserializer& in, DocParamSet& doc, ParamId id, int32_t readAutomationUpToPos) {
-	*doc.find(id) = readDocAutoParam(in, readAutomationUpToPos);
+	const DocAutoParam read = readDocAutoParam(in, readAutomationUpToPos);
+	// A store being read is in no owner's frame yet (a song's baselines are taken after its read)
+	deluge::project::assign_values(*doc.find(id), deluge::project::kUnownedBaseline, read, 0);
 }
 } // namespace
 

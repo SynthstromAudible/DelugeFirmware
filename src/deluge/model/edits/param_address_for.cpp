@@ -19,6 +19,7 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "project/baselines.h"
 #include "project/edit_guard.h"
 
 namespace deluge::edits {
@@ -263,6 +264,7 @@ deluge::project::DocAutoParam* relocateAndResolve(const deluge::bridge::LaneTarg
 		if (midi->domMidi() == nullptr) {
 			mgr->midi_params = std::move(midiLanes);
 			midi->bindDomMidiExternal(&mgr->midi_params);
+			midi->setBaselineOwner(nullptr, {}); // a copy over baseline 0, which the rebase below converts
 		}
 	}
 	else {
@@ -272,6 +274,10 @@ deluge::project::DocAutoParam* relocateAndResolve(const deluge::bridge::LaneTarg
 			set->bindDomStoreExternal(&*slot);  // rebind the engine set at the tree copy
 		}
 	}
+	// The relocated lanes become offsets from their owner's baselines, as at every bind
+	const std::optional<deluge::project::OwnerId> owner =
+	    deluge::project::baseline_owner_of(proj, deluge::project::OwnerKey::of(*address));
+	pc->rebaseTo(owner ? &proj.baselines : nullptr, owner.value_or(deluge::project::OwnerId{}));
 	return proj.resolveParam(*address);
 }
 

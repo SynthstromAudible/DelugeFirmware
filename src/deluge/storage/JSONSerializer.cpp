@@ -342,9 +342,12 @@ void JsonSerializer::writeArrayStart(char const* tag, bool startNewLineAfter, bo
 	printIndents();
 	if (box)
 		write("{");
-	write("\"");
-	write(tag);
-	write("\": [");
+	if (tag != nullptr) { // an array in an array has no name
+		write("\"");
+		write(tag);
+		write("\": ");
+	}
+	write("[");
 	indentAmount++;
 	firstItemHasBeenWritten = false;
 }

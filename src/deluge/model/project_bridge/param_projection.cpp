@@ -37,6 +37,26 @@ using namespace deluge::project;
 
 // Projection operates on the owner-resolved DOM store. There is no bare-AutoParam form: an AutoParam holds no node
 // storage.
+namespace {
+/// @brief The baseline a copy of a lane over @p baseline is over: 0, or with KEPT its own.
+int32_t copyBaseline(CopyFrame frame, int32_t baseline) {
+	return frame == CopyFrame::KEPT ? baseline : kUnownedBaseline;
+}
+
+/// @brief @p cables' depth lanes, copied over baseline 0 (every copy is in no owner's store), or with KEPT as stored.
+std::vector<DocCableDepth> copiedDepths(PatchCableSet& cables, CopyFrame frame) {
+	std::vector<DocCableDepth> depths = cables.depthStore();
+	if (frame == CopyFrame::KEPT) {
+		return depths;
+	}
+	for (DocCableDepth& depth : depths) {
+		const int32_t baseline = cables.baselineOf(static_cast<int32_t>(cableWordOf(depth.depth)));
+		depth.amount.clip_offset = add_saturating(depth.amount.clip_offset, int64_t{baseline});
+	}
+	return depths;
+}
+} // namespace
+
 DocParamSet toDocParamSet(ParamSet& paramSet) {
 	// Owner-resolve each param's node store (docForParam) so a bound set serialises the DOM store's nodes. The
 	// scalar is what plays here; the save path uses toDocParamSetFromStore (below) to read the
@@ -47,23 +67,29 @@ DocParamSet toDocParamSet(ParamSet& paramSet) {
 	doc.params.resize(numParams);
 	// The doc holds its lanes in id order; p is the runtime's index
 	for (int32_t p = 0; p < numParams; p++) {
-		doc.params[*laneIndexOf(doc, paramSet.getParamKind(), p)] =
-		    toDocAutoParam(deluge::players::shownValue(paramSet, p), paramSet.docForParam(p)->nodes);
+		DocAutoParam& lane = doc.params[*laneIndexOf(doc, paramSet.getParamKind(), p)];
+		lane.absolute_nodes = paramSet.docForParam(p)->absolute_nodes;
+		// A copy holds its values over baseline 0: it is in no owner's store
+		assign_values(lane, kUnownedBaseline, *paramSet.docForParam(p), paramSet.baselineOf(p));
+		set_base(lane, kUnownedBaseline, deluge::players::shownValue(paramSet, p));
 	}
 	return doc;
 }
 
-DocParamSet toDocParamSetFromStore(ParamSet& paramSet) {
+DocParamSet toDocParamSetFromStore(ParamSet& paramSet, CopyFrame frame) {
 	// Serialise both value and nodes from the owner-resolved DOM store, the authoritative record. Every persistent
 	// value-setter (initParams, the DOM-first reads, edits, the setupAs*/initAmount preset builders) writes
-	// docForParam->current_value, so the store holds the value to persist with no engine read.
+	// docForParam's base, so the store holds the value to persist with no engine read.
 	DocParamSet doc;
 	doc.first = firstParamId(paramSet.getParamKind());
 	int32_t numParams = paramSet.getNumParams();
 	doc.params.resize(numParams);
 	for (int32_t p = 0; p < numParams; p++) {
 		deluge::project::DocAutoParam* slot = paramSet.docForParam(p);
-		doc.params[*laneIndexOf(doc, paramSet.getParamKind(), p)] = toDocAutoParam(slot->current_value, slot->nodes);
+		DocAutoParam& lane = doc.params[*laneIndexOf(doc, paramSet.getParamKind(), p)];
+		lane.absolute_nodes = slot->absolute_nodes;
+		const int32_t baseline = paramSet.baselineOf(p);
+		assign_values(lane, copyBaseline(frame, baseline), *slot, baseline);
 	}
 	return doc;
 }
@@ -76,9 +102,7 @@ void fromDocParamSet(const DocParamSet& doc, ParamSet& paramSet) {
 		if (!lane) {
 			continue;
 		}
-		int32_t value = 0;
-		fromDocAutoParam(doc.params[*lane], value, paramSet.docForParam(p)->nodes);
-		paramSet.params[p].setBase(*paramSet.docForParam(p), value); // the base, which readers take
+		assign_values(*paramSet.docForParam(p), paramSet.baselineOf(p), doc.params[*lane], kUnownedBaseline);
 	}
 }
 
@@ -131,39 +155,39 @@ DocParamManager toDocParamManager(ParamManager& paramManager) {
 	// Slot [2]: patch cables.
 	if (ParamCollection* c = paramManager.summaries[2].paramCollection;
 	    c != nullptr && c->getParamKind() == Kind::PatchCable) {
-		doc.cable_depths = static_cast<PatchCableSet*>(c)->depthStore();
+		doc.cable_depths = copiedDepths(*static_cast<PatchCableSet*>(c), CopyFrame::UNOWNED);
 	}
 	return doc;
 }
 
-DocParamManager toDocParamManagerFromStore(ParamManager& paramManager) {
+DocParamManager toDocParamManagerFromStore(ParamManager& paramManager, CopyFrame frame) {
 	// Patched/unpatched/expression scalars from the DOM store (toDocParamSetFromStore); the cable depths are the
 	// set's lanes either way. Used by the Sound save path so the persisted values come from the authoritative store,
 	// never what plays.
 	DocParamManager doc;
 	if (ParamCollection* c = paramManager.summaries[0].paramCollection; isUnpatchedSetSlot(c)) {
-		*storeFor(doc, c->getParamKind()) = toDocParamSetFromStore(*static_cast<ParamSet*>(c));
+		*storeFor(doc, c->getParamKind()) = toDocParamSetFromStore(*static_cast<ParamSet*>(c), frame);
 	}
 	if (ParamCollection* c = paramManager.summaries[1].paramCollection;
 	    c != nullptr && c->getParamKind() == Kind::Patched) {
-		*storeFor(doc, Kind::Patched) = toDocParamSetFromStore(*static_cast<ParamSet*>(c));
+		*storeFor(doc, Kind::Patched) = toDocParamSetFromStore(*static_cast<ParamSet*>(c), frame);
 	}
 	if (paramManager.getExpressionParamSetOffset() != 0) {
 		if (ExpressionParamSet* e = paramManager.getExpressionParamSet(); e != nullptr) {
-			doc.expression = toDocParamSetFromStore(*e);
+			doc.expression = toDocParamSetFromStore(*e, frame);
 		}
 	}
 	if (ArpParamSet* arp = paramManager.getArpParamSet(); arp != nullptr) {
-		doc.arp = toDocParamSetFromStore(*arp);
+		doc.arp = toDocParamSetFromStore(*arp, frame);
 	}
 	if (ParamCollection* c = paramManager.summaries[2].paramCollection;
 	    c != nullptr && c->getParamKind() == Kind::PatchCable) {
-		doc.cable_depths = static_cast<PatchCableSet*>(c)->depthStore();
+		doc.cable_depths = copiedDepths(*static_cast<PatchCableSet*>(c), frame);
 	}
 	return doc;
 }
 
-std::vector<DocMidiParam> toDocMidiParams(MIDIParamCollection& midi) {
+std::vector<DocMidiParam> toDocMidiParams(MIDIParamCollection& midi, CopyFrame frame) {
 	// Copy each CC param's identity (cc) + value/nodes. Nodes come from the CC's CURRENT store via docForParam —
 	// the bound tree entry when bound (where runtime edits land), the inline nodes_ otherwise — NOT the inline
 	// store directly (which goes stale once bound, so reading it would drop edits on save).
@@ -171,13 +195,12 @@ std::vector<DocMidiParam> toDocMidiParams(MIDIParamCollection& midi) {
 	out.reserve(midi.params.size());
 	for (int32_t i = 0; i < std::ssize(midi.params); i++) {
 		// Value and nodes both come from the CC's current store via docForParam (the bound tree entry when bound,
-		// where the read seeds current_value and runtime edits land, else the inline nodes_). Reading
+		// where the read seeds the base and runtime edits land, else the inline nodes_). Reading
 		// what plays would make the players the source of the scalar.
 		deluge::project::DocAutoParam* d = midi.docForParam(i);
-		out.push_back(DocMidiParam{
-		    .cc = midi.params[i].cc,
-		    .param = toDocAutoParam(d->current_value, d->nodes),
-		});
+		DocMidiParam& entry = out.emplace_back(DocMidiParam{.cc = midi.params[i].cc});
+		const int32_t baseline = midi.baselineOf(midi.params[i].cc);
+		assign_values(entry.param, copyBaseline(frame, baseline), *d, baseline);
 	}
 	return out;
 }
@@ -220,9 +243,7 @@ void fromDocParamManager(const DocParamManager& doc, ParamManager& paramManager)
 			const deluge::plugin::ParamId id = cable_depth(pcs->patchCables[i].from, pcs->patchCables[i].destination);
 			for (const DocCableDepth& lane : doc.cable_depths) {
 				if (lane.depth == id) {
-					int32_t value = 0;
-					fromDocAutoParam(lane.amount, value, pcs->docForParam(i)->nodes);
-					pcs->patchCables[i].param.setBase(*pcs->docForParam(i), value); // the base, which readers take
+					assign_values(*pcs->docForParam(i), pcs->baselineOfCable(i), lane.amount, kUnownedBaseline);
 				}
 			}
 		}
@@ -236,7 +257,8 @@ bool setUnpatchedValueDomFirst(DocParamManager& store, int32_t p, int32_t value)
 	}
 	// The base (params[p] is the runtime's index p: a global effectable's store keeps its lanes in runtime order). Only
 	// the value changed, not the nodes.
-	deluge::project::set_base(unpatched->params[p], value);
+	// A global effectable's store with no owner baselines: the song's, or one being built
+	deluge::project::set_base(unpatched->params[p], deluge::project::kUnownedBaseline, value);
 	return true;
 }
 

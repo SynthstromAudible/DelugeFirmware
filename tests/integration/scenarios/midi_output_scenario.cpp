@@ -27,6 +27,7 @@
 ///     lost to a full queue: one that does not fit waits and goes whole, a DIN SysEx over 1 KB goes, a second SysEx on
 ///     a busy cable is refused rather than mixed in, a clock may go between a paused DIN SysEx's bytes while a note
 ///     waits for its end, F1 and F3 take code index 0x2 on USB, and a USB detach abandons a SysEx in progress.
+#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/midi_io.h"
@@ -34,6 +35,7 @@
 #include "playback/playback_handler.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "scenarios/support/usb_midi_capture.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -49,7 +51,12 @@
 #endif
 
 extern "C" uint32_t deluge_host_midi_out_take(uint8_t* dst, uint32_t cap);
-extern "C" void deluge_host_out_flush();
+// The USB host stack's calls into the app; no host stack calls them on the host, so a leg stands in for it.
+extern "C" {
+void giveDetailsOfDeviceBeingSetUp(int32_t ip, char const* name, uint16_t vendorId, uint16_t productId);
+void hostedDeviceConfigured(int32_t ip, int32_t midiDeviceNum);
+void hostedDeviceDetached(int32_t ip, int32_t midiDeviceNum);
+}
 
 DELUGE_SCENARIO_DECLARE(midi_output);
 
@@ -57,9 +64,13 @@ namespace {
 
 #include "../../fixtures/midi/midi_output_recording.inc"
 
-using Bytes = std::vector<uint8_t>;
-using Packet = std::array<uint8_t, 4>;
 using deluge::midi::Message;
+using deluge::scenarios::usb_midi::Bytes;
+using deluge::scenarios::usb_midi::flatten;
+using deluge::scenarios::usb_midi::on_cable;
+using deluge::scenarios::usb_midi::Packet;
+using deluge::scenarios::usb_midi::sysex_bytes;
+using deluge::scenarios::usb_midi::take_usb;
 
 /// The USB peripheral's port.
 constexpr DelugeMidiPort kUsbPort = 1;
@@ -98,44 +109,6 @@ Bytes take_din() {
 	return out;
 }
 
-/// Every packet sent on the attached USB-MIDI connection since the last take, all cables.
-std::vector<Packet> take_usb() {
-	deluge_host_out_flush();
-	std::vector<Packet> out;
-	std::array<uint8_t, 256> chunk{};
-	while (const uint32_t n = deluge_host_usb_midi_out_take(chunk.data(), chunk.size())) {
-		for (uint32_t i = 0; i + 4 <= n; i += 4) {
-			out.push_back({chunk[i], chunk[i + 1], chunk[i + 2], chunk[i + 3]});
-		}
-	}
-	return out;
-}
-
-std::vector<Packet> on_cable(const std::vector<Packet>& packets, uint8_t cable) {
-	std::vector<Packet> out;
-	std::ranges::copy_if(packets, std::back_inserter(out), [cable](const Packet& p) { return (p[0] >> 4) == cable; });
-	return out;
-}
-
-Bytes flatten(const std::vector<Packet>& packets) {
-	Bytes out;
-	for (const Packet& p : packets) {
-		out.insert(out.end(), p.begin(), p.end());
-	}
-	return out;
-}
-
-/// The SysEx bytes a run of USB-MIDI 1.0 packets carries (code indexes 0x4 to 0x7), in order.
-Bytes sysex_bytes(const std::vector<Packet>& packets) {
-	Bytes out;
-	for (const Packet& p : packets) {
-		const uint8_t cin = p[0] & 0x0F;
-		const size_t n = cin == 0x4 ? 3 : (cin >= 0x5 && cin <= 0x7) ? cin - 0x4 : 0;
-		out.insert(out.end(), p.begin() + 1, p.begin() + 1 + n);
-	}
-	return out;
-}
-
 /// A SysEx of @p length bytes, framed, its payload counting up.
 Bytes sysex_of(size_t length) {
 	Bytes out(length, 0);
@@ -147,8 +120,8 @@ Bytes sysex_of(size_t length) {
 	return out;
 }
 
-void send_sysex(MIDICable& cable, const Bytes& sysex) {
-	cable.sendSysex(sysex.data(), static_cast<int32_t>(sysex.size()));
+void send_sysex(deluge::midi::Device& cable, const Bytes& sysex) {
+	midiEngine.send_sysex(cable, sysex.data(), static_cast<int32_t>(sysex.size()));
 }
 
 /// Starts a leg from silence: USB attached, nothing stalled, thru off, nothing queued or kept.
@@ -156,11 +129,10 @@ void fresh() {
 	deluge_host_usb_midi_attach(true);
 	deluge_host_midi_out_stall(DELUGE_MIDI_DIN, false);
 	deluge_host_midi_out_stall(kUsbPort, false);
-	for (MIDICable* cable : {static_cast<MIDICable*>(&MIDIDeviceManager::dinMIDIPorts),
-	                         static_cast<MIDICable*>(&MIDIDeviceManager::upstreamUSBMIDICable1),
-	                         static_cast<MIDICable*>(&MIDIDeviceManager::upstreamUSBMIDICable2),
-	                         static_cast<MIDICable*>(&MIDIDeviceManager::upstreamUSBMIDICable3)}) {
-		cable->sysexReplyId = deluge::midi::SysexId::Deluge;
+	for (deluge::midi::Device* cable :
+	     {&MIDIDeviceManager::dinMIDIPorts, &MIDIDeviceManager::upstreamUSBMIDICable1,
+	      &MIDIDeviceManager::upstreamUSBMIDICable2, &MIDIDeviceManager::upstreamUSBMIDICable3}) {
+		cable->group().set_reply_id(deluge::midi::SysexId::Deluge);
 	}
 	(void)take_din();
 	(void)take_usb();
@@ -208,22 +180,23 @@ std::vector<Message> every_kind() {
 	return out;
 }
 
-MIDICable* const kUsbCables[] = {&MIDIDeviceManager::upstreamUSBMIDICable1, &MIDIDeviceManager::upstreamUSBMIDICable2,
-                                 &MIDIDeviceManager::upstreamUSBMIDICable3};
+deluge::midi::Device* const kUsbCables[] = {&MIDIDeviceManager::upstreamUSBMIDICable1,
+                                            &MIDIDeviceManager::upstreamUSBMIDICable2,
+                                            &MIDIDeviceManager::upstreamUSBMIDICable3};
 
 void leg_din_kinds() {
 	fresh();
 	for (const Message& m : every_kind()) {
-		MIDIDeviceManager::dinMIDIPorts.sendMessage(m);
+		midiEngine.send(MIDIDeviceManager::dinMIDIPorts, m);
 	}
 	record("DIN-KINDS", take_din(), take_usb());
 }
 
 void leg_usb_kinds() {
 	fresh();
-	for (MIDICable* cable : kUsbCables) {
+	for (deluge::midi::Device* cable : kUsbCables) {
 		for (const Message& m : every_kind()) {
-			cable->sendMessage(m);
+			midiEngine.send(*cable, m);
 		}
 	}
 	record("USB-KINDS", take_din(), take_usb());
@@ -273,7 +246,7 @@ Bytes deluge_sysex_of(size_t length) {
 // A cable whose requests use the developer ID sends a Deluge-header message as F0 7D and the rest after the header.
 void leg_0x7d() {
 	fresh();
-	MIDIDeviceManager::upstreamUSBMIDICable1.sysexReplyId = deluge::midi::SysexId::Developer;
+	MIDIDeviceManager::upstreamUSBMIDICable1.group().set_reply_id(deluge::midi::SysexId::Developer);
 	Bytes want;
 	for (const size_t length : {20, 200}) {
 		const Bytes sysex = deluge_sysex_of(length);
@@ -284,13 +257,13 @@ void leg_0x7d() {
 	const std::vector<Packet> usb = take_usb();
 	check("0X7D", sysex_bytes(usb), want);
 	record("0X7D", take_din(), usb);
-	MIDIDeviceManager::upstreamUSBMIDICable1.sysexReplyId = deluge::midi::SysexId::Deluge;
+	MIDIDeviceManager::upstreamUSBMIDICable1.group().set_reply_id(deluge::midi::SysexId::Deluge);
 }
 
 void leg_clock_after_sysex() {
 	fresh();
 	send_sysex(MIDIDeviceManager::dinMIDIPorts, sysex_of(300));
-	MIDIDeviceManager::dinMIDIPorts.sendMessage(Message::clock());
+	midiEngine.send(MIDIDeviceManager::dinMIDIPorts, Message::clock());
 	record("CLOCK-AFTER-SYSEX", take_din(), take_usb());
 }
 
@@ -299,7 +272,7 @@ void leg_din_paused() {
 	fresh();
 	deluge_host_midi_out_stall(DELUGE_MIDI_DIN, true);
 	for (int32_t i = 0; i < 250; i++) {
-		MIDIDeviceManager::dinMIDIPorts.sendMessage(Message::note_on(0, 0x3C, 0x40));
+		midiEngine.send(MIDIDeviceManager::dinMIDIPorts, Message::note_on(0, 0x3C, 0x40));
 	}
 	const Bytes sysex = sysex_of(300);
 	send_sysex(MIDIDeviceManager::dinMIDIPorts, sysex);
@@ -315,7 +288,7 @@ void leg_usb_paused() {
 	fresh();
 	deluge_host_midi_out_stall(kUsbPort, true);
 	for (int32_t i = 0; i < 1000; i++) {
-		MIDIDeviceManager::upstreamUSBMIDICable1.sendMessage(Message::note_on(0, 0x3C, 0x40));
+		midiEngine.send(MIDIDeviceManager::upstreamUSBMIDICable1, Message::note_on(0, 0x3C, 0x40));
 	}
 	const Bytes sysex = sysex_of(600);
 	send_sysex(MIDIDeviceManager::upstreamUSBMIDICable2, sysex);
@@ -336,8 +309,8 @@ void leg_din_large() {
 // Fix 3: F1 and F3 went on USB with code index 0xF, which carries one byte; USB-MIDI 1.0 gives them 0x2.
 void leg_f1f3() {
 	fresh();
-	MIDIDeviceManager::upstreamUSBMIDICable1.sendMessage(Message::from_status(0xF1, 0x23, 0));
-	MIDIDeviceManager::upstreamUSBMIDICable1.sendMessage(Message::from_status(0xF3, 0x05, 0));
+	midiEngine.send(MIDIDeviceManager::upstreamUSBMIDICable1, Message::from_status(0xF1, 0x23, 0));
+	midiEngine.send(MIDIDeviceManager::upstreamUSBMIDICable1, Message::from_status(0xF3, 0x05, 0));
 	check("F1F3", flatten(take_usb()), {0x02, 0xF1, 0x23, 0x00, 0x02, 0xF3, 0x05, 0x00});
 }
 
@@ -350,8 +323,8 @@ void leg_din_interleave() {
 	send_sysex(MIDIDeviceManager::dinMIDIPorts, sysex);
 	deluge_host_midi_out_stall(DELUGE_MIDI_DIN, false);
 	deluge_host_out_flush();
-	MIDIDeviceManager::dinMIDIPorts.sendMessage(Message::clock());
-	MIDIDeviceManager::dinMIDIPorts.sendMessage(Message::note_on(0, 0x3C, 0x40));
+	midiEngine.send(MIDIDeviceManager::dinMIDIPorts, Message::clock());
+	midiEngine.send(MIDIDeviceManager::dinMIDIPorts, Message::note_on(0, 0x3C, 0x40));
 	drain();
 	Bytes din = take_din();
 	const auto start = std::ranges::find(din, 0xF0);
@@ -371,7 +344,7 @@ void leg_busy() {
 	fresh();
 	deluge_host_midi_out_stall(kUsbPort, true);
 	for (int32_t i = 0; i < 1000; i++) {
-		MIDIDeviceManager::upstreamUSBMIDICable2.sendMessage(Message::note_on(0, 0x3C, 0x40));
+		midiEngine.send(MIDIDeviceManager::upstreamUSBMIDICable2, Message::note_on(0, 0x3C, 0x40));
 	}
 	const Bytes first = sysex_of(600);
 	send_sysex(MIDIDeviceManager::upstreamUSBMIDICable1, first);
@@ -387,10 +360,10 @@ void leg_detach() {
 	fresh();
 	deluge_host_midi_out_stall(kUsbPort, true);
 	for (int32_t i = 0; i < 1000; i++) {
-		MIDIDeviceManager::upstreamUSBMIDICable2.sendMessage(Message::note_on(0, 0x3C, 0x40));
+		midiEngine.send(MIDIDeviceManager::upstreamUSBMIDICable2, Message::note_on(0, 0x3C, 0x40));
 	}
 	send_sysex(MIDIDeviceManager::upstreamUSBMIDICable1, sysex_of(600));
-	MIDIDeviceManager::upstreamUSBMIDICable1.sendMessage(Message::note_on(0, 0x3C, 0x40));
+	midiEngine.send(MIDIDeviceManager::upstreamUSBMIDICable1, Message::note_on(0, 0x3C, 0x40));
 	deluge_host_usb_midi_attach(false);
 	playbackHandler.midiRoutine();
 	deluge_host_midi_out_stall(kUsbPort, false);
@@ -401,9 +374,131 @@ void leg_detach() {
 	check("DETACH", flatten(take_usb()), {0x04, 0xF0, 0x01, 0x02, 0x07, 0x03, 0x04, 0xF7});
 }
 
-constexpr void (*kLegs[])() = {leg_din_kinds,         leg_usb_kinds,  leg_din_sysex,  leg_usb_sysex, leg_0x7d,
-                               leg_clock_after_sysex, leg_din_paused, leg_usb_paused, leg_din_large, leg_f1f3,
-                               leg_din_interleave,    leg_busy,       leg_detach};
+/// A device on a cable no shipped device uses, its route set by the leg.
+deluge::midi::Device g_pooled = deluge::midi::Device::hosted("MO-POOLED", 0, 0, false);
+
+// Any route's SysEx gets a sender, not only the shipped cables': a device on cable 3 sends one whole; a detach in the
+// middle of the next abandons it, and after the replug a new one goes out alone.
+void leg_pooled_sysex() {
+	fresh();
+	g_pooled.routes().clear();
+	(void)g_pooled.routes().add({.port = kUsbPort, .group = 3, .may_send = true});
+	const Bytes whole = sysex_of(300);
+	send_sysex(g_pooled, whole);
+	drain(5);
+	check("POOLED-SYSEX", sysex_bytes(on_cable(take_usb(), 3)), whole);
+
+	deluge_host_midi_out_stall(kUsbPort, true);
+	send_sysex(g_pooled, sysex_of(600));
+	deluge_host_usb_midi_attach(false);
+	playbackHandler.midiRoutine();
+	deluge_host_midi_out_stall(kUsbPort, false);
+	deluge_host_usb_midi_attach(true);
+	playbackHandler.midiRoutine();
+	(void)take_usb();
+	send_sysex(g_pooled, {0xF0, 0x01, 0x02, 0x03, 0x04, 0xF7});
+	drain(5);
+	check("POOLED-DETACH", flatten(on_cable(take_usb(), 3)), {0x34, 0xF0, 0x01, 0x02, 0x37, 0x03, 0x04, 0xF7});
+}
+
+// A route that may not send (a device the app sends no MIDI) takes no channel message, but does take a SysEx.
+void leg_no_send() {
+	fresh();
+	g_pooled.routes().clear();
+	(void)g_pooled.routes().add({.port = kUsbPort, .group = 4, .may_send = false});
+	midiEngine.send(g_pooled, Message::note_on(0, 0x3C, 0x40));
+	send_sysex(g_pooled, {0xF0, 0x01, 0x02, 0x03, 0x04, 0xF7});
+	drain(5);
+	check("NO-SEND", flatten(take_usb()), {0x44, 0xF0, 0x01, 0x02, 0x47, 0x03, 0x04, 0xF7});
+	g_pooled.routes().clear();
+}
+
+// In USB host mode no computer is connected, and the hosted device in slot 0 shares the peripheral's port: a SysEx to
+// it longer than the port's room goes out whole, not abandoned as a computer's detach abandons one.
+void leg_hosted_slot0() {
+	fresh();
+	deluge_host_usb_midi_host_mode(true);
+	g_pooled.routes().clear();
+	(void)g_pooled.routes().add({.port = deluge_midi_usb_port(0, 0), .group = 0, .may_send = true});
+	deluge_host_midi_out_stall(kUsbPort, true);
+	for (int32_t i = 0; i < 1000; i++) {
+		midiEngine.send(MIDIDeviceManager::upstreamUSBMIDICable2, Message::note_on(0, 0x3C, 0x40));
+	}
+	const Bytes whole = sysex_of(600);
+	send_sysex(g_pooled, whole);
+	playbackHandler.midiRoutine();
+	deluge_host_midi_out_stall(kUsbPort, false);
+	drain(20);
+	check("HOSTED-SLOT0", sysex_bytes(on_cable(take_usb(), 0)), whole);
+	deluge_host_usb_midi_host_mode(false);
+	g_pooled.routes().clear();
+}
+
+/// How many SysEx messages from Lumi Keys' manufacturer (00 21 10) @p packets carry.
+uint8_t lumi_sysex_count(const std::vector<Packet>& packets) {
+	const Bytes bytes = sysex_bytes(packets);
+	constexpr std::array<uint8_t, 4> kHead{0xF0, 0x00, 0x21, 0x10};
+	uint8_t count = 0;
+	for (auto at = bytes.begin(); (at = std::search(at, bytes.end(), kHead.begin(), kHead.end())) != bytes.end();
+	     ++at) {
+		count++;
+	}
+	return count;
+}
+
+// One hosted device on two slots, slot 2 connected first: it has a route on each, its SysEx goes to the lower slot (0,
+// the only one the host records), and its connect hook (Lumi Keys' setup SysEx) runs once per connection.
+void leg_hosted_slots() {
+	fresh();
+	constexpr uint16_t kLumiVendor = 0x2af4;
+	constexpr uint16_t kLumiProduct = 0x0e00;
+	const auto plug = [](int32_t slot) {
+		giveDetailsOfDeviceBeingSetUp(0, "MO-HOSTED", kLumiVendor, kLumiProduct);
+		hostedDeviceConfigured(0, slot);
+	};
+	plug(2);
+	plug(0);
+	deluge::midi::Device& device = *connectedUSBMIDIDevices[0][0].cable[0];
+	const auto routes = device.routes().entries();
+	check("HOSTED-ROUTES",
+	      {static_cast<uint8_t>(routes.size()), static_cast<uint8_t>(routes.front().port),
+	       static_cast<uint8_t>(routes.back().port)},
+	      {2, static_cast<uint8_t>(deluge_midi_usb_port(0, 0)), static_cast<uint8_t>(deluge_midi_usb_port(0, 2))});
+
+	MIDIDeviceManager::slowRoutine();
+	drain(5);
+	const uint8_t first = lumi_sysex_count(take_usb());
+	MIDIDeviceManager::slowRoutine();
+	drain(5);
+	const uint8_t again = lumi_sysex_count(take_usb());
+	hostedDeviceDetached(0, 0);
+	plug(0);
+	MIDIDeviceManager::slowRoutine();
+	drain(5);
+	const uint8_t replugged = lumi_sysex_count(take_usb());
+	check("HOSTED-HOOK", {static_cast<uint8_t>(first > 0), again, static_cast<uint8_t>(replugged == first)}, {1, 0, 1});
+
+	midiEngine.send(device, Message::note_on(0, 0x3C, 0x40));
+	send_sysex(device, {0xF0, 0x01, 0x02, 0x03, 0x04, 0xF7});
+	drain(5);
+	check("HOSTED-SEND", flatten(take_usb()), {0x09, 0x90, 0x3C, 0x40, 0x04, 0xF0, 0x01, 0x02, 0x07, 0x03, 0x04, 0xF7});
+	hostedDeviceDetached(0, 0);
+	hostedDeviceDetached(0, 2);
+}
+
+// Resetting the MIDI devices keeps the computer's connection: what the app sends after it still reaches the computer.
+void leg_reset_keeps_connection() {
+	fresh();
+	MIDIDeviceManager::factoryReset(false);
+	midiEngine.send(MIDIDeviceManager::upstreamUSBMIDICable1, Message::note_on(0, 0x3C, 0x40));
+	drain(5);
+	check("RESET-CONNECTED", flatten(on_cable(take_usb(), 0)), {0x09, 0x90, 0x3C, 0x40});
+}
+
+constexpr void (*kLegs[])() = {
+    leg_din_kinds,  leg_usb_kinds,    leg_din_sysex, leg_usb_sysex,    leg_0x7d,           leg_clock_after_sysex,
+    leg_din_paused, leg_usb_paused,   leg_din_large, leg_f1f3,         leg_din_interleave, leg_busy,
+    leg_detach,     leg_pooled_sysex, leg_no_send,   leg_hosted_slot0, leg_hosted_slots,   leg_reset_keeps_connection};
 
 void run_tick() {
 	switch (g_stage) {

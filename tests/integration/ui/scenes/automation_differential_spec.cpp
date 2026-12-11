@@ -91,16 +91,7 @@ bool affect_entire_lit(const std::string& model) {
 	return model.find(" " + led) != std::string::npos || model.find("=" + led) != std::string::npos;
 }
 
-/// @brief The nodes of the lane @p address names.
-std::vector<project::ParamNode> nodes_of(const project::ParamAddress& address) {
-	std::vector<project::ParamNode> out;
-	if (const project::DocAutoParam* lane = currentSong->project.resolveParam(address)) {
-		for (const project::ParamNode& node : lane->nodes) {
-			out.push_back(node);
-		}
-	}
-	return out;
-}
+using am::nodes_of;
 
 /// @brief The nodes in @p after that @p before does not hold, as `pos/value` with `~` for a ramped one.
 std::string new_nodes(const std::vector<project::ParamNode>& before, const std::vector<project::ParamNode>& after) {
@@ -168,7 +159,8 @@ void learn_lpf() {
 void send_learned_cc(uint8_t value) {
 	deluge::midi::refreshMappingIndex();
 	bool thru = false;
-	playbackHandler.midiCCReceived(MIDIDeviceManager::dinMIDIPorts, kLearnedChannel, kLearnedCc, value, &thru);
+	playbackHandler.midiCCReceived(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), kLearnedChannel, kLearnedCc,
+	                               value, &thru);
 }
 
 /// @brief The shortcut cable's depth on the current clip's sound.
@@ -827,7 +819,7 @@ describe automation_differential("scenes/automation the automation view against 
 		using Resolve = deluge::edits::SetParamValue::Resolve;
 		deluge::edits::SetParamValue left_edit{*lpf, left, start - kNodeWidth, kNodeWidth, Resolve::EXACT};
 		deluge::edits::SetParamValue right_edit{*lpf, right, start + kNodeWidth, kNodeWidth, Resolve::EXACT};
-		deluge::edits::SetParamValue pad_edit{*lpf, centre->value, start, zoom, Resolve::EXACT};
+		deluge::edits::SetParamValue pad_edit{*lpf, static_cast<int32_t>(centre->value), start, zoom, Resolve::EXACT};
 		(void)deluge::edits::apply(ctx, left_edit);
 		(void)deluge::edits::apply(ctx, right_edit);
 		(void)deluge::edits::apply(ctx, pad_edit);

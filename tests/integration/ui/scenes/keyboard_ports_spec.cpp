@@ -126,12 +126,12 @@ describe keyboard_ports("the host's keyboard ports", $ {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		bool thru = false;
 		static_cast<MelodicInstrument*>(f.instrument)
-		    ->receivedNote(setupModelStackWithTimelineCounter(memory, f.song, f.clip), MIDIDeviceManager::dinMIDIPorts,
+		    ->receivedNote(setupModelStackWithTimelineCounter(memory, f.song, f.clip), deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts),
 		                   true, 0, MIDIMatchType::CHANNEL, 62, 90, false, &thru);
 		expect(static_cast<int>(host::keyboard_facts().highlighted_notes()[62])).to_equal(90);
 		expect(host::keyboard_facts().highlights_generation() > before).to_equal(true);
 		static_cast<MelodicInstrument*>(f.instrument)
-		    ->receivedNote(setupModelStackWithTimelineCounter(memory, f.song, f.clip), MIDIDeviceManager::dinMIDIPorts,
+		    ->receivedNote(setupModelStackWithTimelineCounter(memory, f.song, f.clip), deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts),
 		                   false, 0, MIDIMatchType::CHANNEL, 62, 0, false, &thru);
 		expect(static_cast<int>(host::keyboard_facts().highlighted_notes()[62])).to_equal(0);
 	});

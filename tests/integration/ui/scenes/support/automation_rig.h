@@ -43,7 +43,10 @@
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_manager.h"
 #include "processing/players/playing_value.h"
+#include "project/baselines.h"
 #include "project/param_automation.h"
+#include "project/param_node.h"
+#include "project/song.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -183,6 +186,21 @@ struct Rig {
 	}
 };
 
+/// @brief The nodes of the lane @p address names, each with its value outright (its owner's baseline, the lane's clip
+///        offset and its own offset), ascending by position; none where the song holds no such lane.
+inline std::vector<deluge::project::ParamNode> nodes_of(const deluge::project::ParamAddress& address) {
+	std::vector<deluge::project::ParamNode> out;
+	if (const deluge::project::DocAutoParam* lane = currentSong->project.resolveParam(address)) {
+		const int32_t baseline = deluge::project::baseline_for(currentSong->project, address);
+		for (const deluge::project::RelativeParamNode& node : lane->nodes) {
+			out.push_back({.pos = node.pos,
+			               .value = deluge::project::node_value(baseline, *lane, node),
+			               .interpolated = node.interpolated()});
+		}
+	}
+	return out;
+}
+
 namespace detail {
 
 /// @brief Whether `append_lanes` writes each lane's playing value too (`live=`, `-` where no player plays it): the
@@ -206,8 +224,10 @@ inline void append_lanes(std::string& out, std::string_view owner, ParamManager&
 				return;
 			}
 			out += std::format(" [{} p{} k{} n={}:", owner, i, key, lane.nodes.size());
-			for (const deluge::project::ParamNode& node : lane.nodes) {
-				out += std::format(" {}/{}{}", node.pos, node.value, node.interpolated ? "~" : "");
+			const int32_t baseline = collection->baselineOf(key);
+			for (const deluge::project::RelativeParamNode& node : lane.nodes) {
+				out += std::format(" {}/{}{}", node.pos, deluge::project::node_value(baseline, lane, node),
+				                   node.interpolated() ? "~" : "");
 			}
 			if (g_live_values) {
 				const std::optional<int32_t> live = deluge::players::playingValue(*collection, key);

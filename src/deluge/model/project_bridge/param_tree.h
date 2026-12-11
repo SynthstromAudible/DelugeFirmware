@@ -69,6 +69,17 @@ project::DocParamManager& tree_slot(project::Song& project, const ParamOwnerKey&
 /// [interaction]
 void bind_to_tree(project::Song& project, const ParamOwnerKey& key, ParamManager& manager);
 
+/// @brief The owner whose baselines the lanes of @p key are offsets from (project::baseline_owner_of).
+[[nodiscard]] std::optional<project::OwnerId> baseline_owner_of(const project::Song& project, const ParamOwnerKey& key);
+
+/// @brief Make every collection of @p manager hold its lanes as offsets from the baselines of @p key's owner, each
+/// value kept (ParamCollection::rebaseTo()). [interaction]
+void rebase_to_owner(project::Song& project, const ParamOwnerKey& key, ParamManager& manager);
+
+/// @brief Name @p key's owner as the one whose baselines every collection of @p manager reads, its lanes left as they
+/// are: they are already the slot's. [interaction]
+void frame_by_owner(project::Song& project, const ParamOwnerKey& key, ParamManager& manager);
+
 /// @brief Bind @p clip's manager, and each of its drum rows' managers, to their tree keys (bind_to_tree). An owner
 /// without an id, a melodic row and an empty manager are left alone.  [interaction]
 void bind_clip_to_tree(project::Song& project, Clip& clip);

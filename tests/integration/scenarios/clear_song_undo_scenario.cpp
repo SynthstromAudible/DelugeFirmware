@@ -265,8 +265,8 @@ void sendMidiUndo() {
 	learned.noteOrCC = kUndoMidiNote;
 	g_unAcceptedCommands++;
 	bool doingMidiThru = false;
-	playbackHandler.noteMessageReceived(MIDIDeviceManager::dinMIDIPorts, true, kUndoMidiChannel, kUndoMidiNote, 64,
-	                                    &doingMidiThru);
+	playbackHandler.noteMessageReceived(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), true, kUndoMidiChannel,
+	                                    kUndoMidiNote, 64, &doingMidiThru);
 	learned.clear();
 }
 

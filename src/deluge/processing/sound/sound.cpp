@@ -17,6 +17,7 @@
 
 #include "processing/sound/sound.h"
 #include "arp/params.h"
+#include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/params/arp_param_set.h"
@@ -270,19 +271,26 @@ void Sound::setupAsSample(ParamManagerForTimeline* paramManager) {
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
 
 	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setBase(*patchedParams->docForParam(params::LOCAL_OSC_B_VOLUME),
+	                                                          patchedParams->baselineOf(params::LOCAL_OSC_B_VOLUME),
 	                                                          -2147483648);
 	patchedParams->params[params::LOCAL_ENV_0_ATTACK].setBase(*patchedParams->docForParam(params::LOCAL_ENV_0_ATTACK),
+	                                                          patchedParams->baselineOf(params::LOCAL_ENV_0_ATTACK),
 	                                                          deluge::plugin::preset_word(0));
 	patchedParams->params[params::LOCAL_ENV_0_DECAY].setBase(*patchedParams->docForParam(params::LOCAL_ENV_0_DECAY),
+	                                                         patchedParams->baselineOf(params::LOCAL_ENV_0_DECAY),
 	                                                         deluge::plugin::preset_word(20));
 	patchedParams->params[params::LOCAL_ENV_0_SUSTAIN].setBase(*patchedParams->docForParam(params::LOCAL_ENV_0_SUSTAIN),
+	                                                           patchedParams->baselineOf(params::LOCAL_ENV_0_SUSTAIN),
 	                                                           deluge::plugin::preset_word(50));
 	patchedParams->params[params::LOCAL_ENV_0_RELEASE].setBase(*patchedParams->docForParam(params::LOCAL_ENV_0_RELEASE),
+	                                                           patchedParams->baselineOf(params::LOCAL_ENV_0_RELEASE),
 	                                                           deluge::plugin::preset_word(0));
 
 	patchedParams->params[params::LOCAL_LPF_RESONANCE].setBase(*patchedParams->docForParam(params::LOCAL_LPF_RESONANCE),
+	                                                           patchedParams->baselineOf(params::LOCAL_LPF_RESONANCE),
 	                                                           -2147483648);
 	patchedParams->params[params::LOCAL_LPF_FREQ].setBase(*patchedParams->docForParam(params::LOCAL_LPF_FREQ),
+	                                                      patchedParams->baselineOf(params::LOCAL_LPF_FREQ),
 	                                                      2147483647);
 
 	takeKnobsOf(*this, deluge::instruments::classic::kSamplePages);
@@ -302,29 +310,41 @@ void Sound::setupAsDefaultSynth(ParamManager* paramManager) {
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
 	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setBase(*patchedParams->docForParam(params::LOCAL_OSC_B_VOLUME),
+	                                                          patchedParams->baselineOf(params::LOCAL_OSC_B_VOLUME),
 	                                                          0x47AE1457);
 	patchedParams->params[params::LOCAL_LPF_RESONANCE].setBase(*patchedParams->docForParam(params::LOCAL_LPF_RESONANCE),
+	                                                           patchedParams->baselineOf(params::LOCAL_LPF_RESONANCE),
 	                                                           0xA2000000);
 	patchedParams->params[params::LOCAL_LPF_FREQ].setBase(*patchedParams->docForParam(params::LOCAL_LPF_FREQ),
+	                                                      patchedParams->baselineOf(params::LOCAL_LPF_FREQ),
 	                                                      0x10000000);
 	patchedParams->params[params::LOCAL_ENV_0_ATTACK].setBase(*patchedParams->docForParam(params::LOCAL_ENV_0_ATTACK),
+	                                                          patchedParams->baselineOf(params::LOCAL_ENV_0_ATTACK),
 	                                                          0x80000000);
 	patchedParams->params[params::LOCAL_ENV_0_DECAY].setBase(*patchedParams->docForParam(params::LOCAL_ENV_0_DECAY),
+	                                                         patchedParams->baselineOf(params::LOCAL_ENV_0_DECAY),
 	                                                         0xE6666654);
 	patchedParams->params[params::LOCAL_ENV_0_SUSTAIN].setBase(*patchedParams->docForParam(params::LOCAL_ENV_0_SUSTAIN),
+	                                                           patchedParams->baselineOf(params::LOCAL_ENV_0_SUSTAIN),
 	                                                           0x7FFFFFFF);
 	patchedParams->params[params::LOCAL_ENV_0_RELEASE].setBase(*patchedParams->docForParam(params::LOCAL_ENV_0_RELEASE),
+	                                                           patchedParams->baselineOf(params::LOCAL_ENV_0_RELEASE),
 	                                                           0x851EB851);
 	patchedParams->params[params::LOCAL_ENV_1_ATTACK].setBase(*patchedParams->docForParam(params::LOCAL_ENV_1_ATTACK),
+	                                                          patchedParams->baselineOf(params::LOCAL_ENV_1_ATTACK),
 	                                                          0xA3D70A37);
 	patchedParams->params[params::LOCAL_ENV_1_DECAY].setBase(*patchedParams->docForParam(params::LOCAL_ENV_1_DECAY),
+	                                                         patchedParams->baselineOf(params::LOCAL_ENV_1_DECAY),
 	                                                         0xA3D70A37);
 	patchedParams->params[params::LOCAL_ENV_1_SUSTAIN].setBase(*patchedParams->docForParam(params::LOCAL_ENV_1_SUSTAIN),
+	                                                           patchedParams->baselineOf(params::LOCAL_ENV_1_SUSTAIN),
 	                                                           0xFFFFFFE9);
 	patchedParams->params[params::LOCAL_ENV_1_RELEASE].setBase(*patchedParams->docForParam(params::LOCAL_ENV_1_RELEASE),
+	                                                           patchedParams->baselineOf(params::LOCAL_ENV_1_RELEASE),
 	                                                           0xE6666654);
 	patchedParams->params[params::GLOBAL_VOLUME_POST_FX].setBase(
-	    *patchedParams->docForParam(params::GLOBAL_VOLUME_POST_FX), 0x50000000);
+	    *patchedParams->docForParam(params::GLOBAL_VOLUME_POST_FX),
+	    patchedParams->baselineOf(params::GLOBAL_VOLUME_POST_FX), 0x50000000);
 
 	PatchCableSet* patchCableSet = paramManager->getPatchCableSet();
 	patchCableSet->truncateCables(0);
@@ -365,27 +385,35 @@ void Sound::setupAsBlankSynth(ParamManager* paramManager, bool is_dx) {
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
 	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setBase(*patchedParams->docForParam(params::LOCAL_OSC_B_VOLUME),
+	                                                          patchedParams->baselineOf(params::LOCAL_OSC_B_VOLUME),
 	                                                          -2147483648);
 	patchedParams->params[params::LOCAL_LPF_FREQ].setBase(*patchedParams->docForParam(params::LOCAL_LPF_FREQ),
+	                                                      patchedParams->baselineOf(params::LOCAL_LPF_FREQ),
 	                                                      2147483647);
 	patchedParams->params[params::LOCAL_LPF_RESONANCE].setBase(*patchedParams->docForParam(params::LOCAL_LPF_RESONANCE),
+	                                                           patchedParams->baselineOf(params::LOCAL_LPF_RESONANCE),
 	                                                           -2147483648);
 	patchedParams->params[params::LOCAL_ENV_0_ATTACK].setBase(*patchedParams->docForParam(params::LOCAL_ENV_0_ATTACK),
+	                                                          patchedParams->baselineOf(params::LOCAL_ENV_0_ATTACK),
 	                                                          -2147483648);
 	patchedParams->params[params::LOCAL_ENV_0_DECAY].setBase(*patchedParams->docForParam(params::LOCAL_ENV_0_DECAY),
+	                                                         patchedParams->baselineOf(params::LOCAL_ENV_0_DECAY),
 	                                                         deluge::plugin::preset_word(20));
 	patchedParams->params[params::LOCAL_ENV_0_SUSTAIN].setBase(*patchedParams->docForParam(params::LOCAL_ENV_0_SUSTAIN),
+	                                                           patchedParams->baselineOf(params::LOCAL_ENV_0_SUSTAIN),
 	                                                           2147483647);
 	if (is_dx) {
 		(void)dx7Patch.ensure(); // makes the DX engine if this is the first DX7
 		// velocity is forwarded to dx7 engine, don't do master volume
 		paramManager->getPatchCableSet()->truncateCables(0);
 		patchedParams->params[params::LOCAL_ENV_0_RELEASE].setBase(
-		    *patchedParams->docForParam(params::LOCAL_ENV_0_RELEASE), 2147483647); // 30 ish
+		    *patchedParams->docForParam(params::LOCAL_ENV_0_RELEASE),
+		    patchedParams->baselineOf(params::LOCAL_ENV_0_RELEASE), 2147483647); // 30 ish
 	}
 	else {
 		patchedParams->params[params::LOCAL_ENV_0_RELEASE].setBase(
-		    *patchedParams->docForParam(params::LOCAL_ENV_0_RELEASE), -2147483648);
+		    *patchedParams->docForParam(params::LOCAL_ENV_0_RELEASE),
+		    patchedParams->baselineOf(params::LOCAL_ENV_0_RELEASE), -2147483648);
 
 		PatchCableSet* patchCableSet = paramManager->getPatchCableSet();
 		patchCableSet->truncateCables(0);
@@ -528,6 +556,10 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 
 	if (std::ranges::find(kInstrumentOnlyTags, std::string_view{tagName}) != kInstrumentOnlyTags.end()) {
 		reader.exitTag(tagName);
+		return Error::NONE;
+	}
+	if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Sound*>(this),
+	                                    deluge::bridge::BaselineHolder::SOUND)) {
 		return Error::NONE;
 	}
 
@@ -2333,7 +2365,8 @@ void Sound::ensureParamPresetValueWithoutKnobIsZeroWithMinimalDetails(ParamManag
 
 	// No knobs were assigned to this param, so make it 0 (in the store — the persisted source — and the cursor).
 	if (!learnedKnobTurns(song, p)) {
-		param->setBase(*paramManager->getPatchedParamSet()->docForParam(p), 0);
+		param->setBase(*paramManager->getPatchedParamSet()->docForParam(p),
+		               paramManager->getPatchedParamSet()->baselineOf(p), 0);
 	}
 }
 
@@ -2430,7 +2463,7 @@ void Sound::readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* pa
                                int32_t readAutomationUpToPos) {
 	// Read the sound param block DOM-first into both the patched and unpatched DOM stores (initParams wrote each
 	// default straight into them via docForParam), then set the automated bits from it: the DOM holds
-	// the authoritative current_value, not just the nodes. <patchCables> is the Deluge
+	// the authoritative base, not just the nodes. <patchCables> is the Deluge
 	// instrument's to decode (older formats included); the bridge fills the cable set from it.
 	UnpatchedParamSet* unpatched = paramManager->getUnpatchedParamSet();
 	PatchedParamSet* patched = paramManager->getPatchedParamSet();
@@ -2443,6 +2476,9 @@ void Sound::readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* pa
 	ArpParamSet* arp = paramManager->getArpParamSet(); // the arp/probability/spread params land in its store
 	arp->bindDomStore();
 	deluge::project::DocParamSet* aStore = arp->domStore();
+	for (deluge::project::DocParamSet* store : {pStore, uStore, aStore}) {
+		deluge::bridge::clearLanesForLayeredRead(reader, store);
+	}
 	char const* tagName;
 	reader.match('{');
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
@@ -2531,6 +2567,7 @@ Error Sound::createParamManagerForLoading(ParamManagerForTimeline* paramManager)
 
 	paramManager->getUnpatchedParamSet()->params[params::UNPATCHED_SIDECHAIN_SHAPE].setBase(
 	    *paramManager->getUnpatchedParamSet()->docForParam(params::UNPATCHED_SIDECHAIN_SHAPE),
+	    paramManager->getUnpatchedParamSet()->baselineOf(params::UNPATCHED_SIDECHAIN_SHAPE),
 	    2147483647); // Hmm, why this here? Obviously I had some reason...
 	return Error::NONE;
 }
@@ -2539,7 +2576,8 @@ void Sound::writeParamsToFile(Serializer& writer, ParamManager* paramManager, bo
 	// Serialize from the value DOM (deluge::project). serializeSoundParams emits the patched + unpatched flat attrs,
 	// the shared effects param block, the mid-block writeOpeningTagEnd, the <envelope*> groups, the
 	// <patchCables> block and the shared tags.
-	deluge::project::DocParamManager doc = deluge::bridge::toDocParamManagerFromStore(*paramManager);
+	deluge::project::DocParamManager doc = deluge::bridge::toDocParamManagerFromStore(
+	    *paramManager, writer.writesLayers() ? deluge::bridge::CopyFrame::KEPT : deluge::bridge::CopyFrame::UNOWNED);
 	deluge::bridge::serializeSoundParams(**deluge::bridge::storeFor(doc, params::Kind::Patched),
 	                                     **deluge::bridge::storeFor(doc, params::Kind::UnpatchedSound),
 	                                     paramManager->getPatchCableSet()->cableRecords().records(), doc.cable_depths,

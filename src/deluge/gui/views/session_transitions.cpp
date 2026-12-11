@@ -130,7 +130,7 @@ void gridToClip(Clip* clip) {
 		PadLEDs::renderExplodeAnimation(0);
 	}
 	PadLEDs::sendOutSidebarColours(); // the first explode frame cleared them
-	iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_TRANSITION_TO_CLIP_VIEW);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW);
 }
 
 /// @brief The grid's implode back from the current clip's view (`gridTransitionToSessionView`).
@@ -164,7 +164,7 @@ void gridBack() {
 	}
 	PadLEDs::explodeAnimationTargetUI = &sessionView;
 	uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, 35);
-	iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
 }
 
 } // namespace
@@ -209,7 +209,7 @@ void sessionTransitionToViewForClip(Clip* clip) {
 		PadLEDs::recordTransitionBegin(kClipCollapseSpeed);
 		PadLEDs::renderClipExpandOrCollapse();
 		if (clip->type == ClipType::INSTRUMENT) {
-			iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
+			iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
 		}
 		return;
 	}
@@ -248,7 +248,7 @@ void sessionTransitionToSessionView() {
 			PadLEDs::recordTransitionBegin(kClipCollapseSpeed);
 			PadLEDs::renderAudioClipExpandOrCollapse();
 		}
-		iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
+		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
 		return;
 	}
 	const int32_t toRow = rowOnScreen(clip);
@@ -267,7 +267,7 @@ void sessionTransitionToSessionView() {
 	}
 	PadLEDs::recordTransitionBegin(kClipCollapseSpeed);
 	PadLEDs::renderClipExpandOrCollapse();
-	iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW);
 }
 
 void sessionFinishedTransitioningHere() {

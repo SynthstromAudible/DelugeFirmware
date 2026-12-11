@@ -54,12 +54,13 @@ void PlayedSetCore::follow(const Position& /*at*/) {
 			const int32_t before = slot.state.value;
 			if (was_automated) {
 				// Its nodes gone, it plays its base: no interpolation, no override over nodes it no longer has
-				slot.state.value = base;
+				slot.state.set(base, source_.range());
 				slot.state.stop_interpolating();
 				slot.state.overriding = 0;
 			}
 			else if (base != slot.base) {
-				slot.state.value = base; // a new base; a value played over the old one (a TEMPORARY) stays
+				slot.state.set(base,
+				               source_.range()); // a new base; a value played over the old one (a TEMPORARY) stays
 			}
 			slot.base = base;
 			report(static_cast<int32_t>(&slot - slots_.data()), before);
@@ -76,13 +77,15 @@ void PlayedSetCore::follow_bases() {
 		return;
 	}
 	for (PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
-		if (slot.lane_size != 0) {
+		// An automated lane plays its nodes, not its base: one that gained nodes since the set last looked (its slot
+		// still sized empty until the render's follow) is automated too, as follow() counts it
+		if (slot.lane_size != 0 || !source_.lane(slot.key).empty()) {
 			continue;
 		}
 		const int32_t base = source_.base(slot.key);
 		if (base != slot.base) {
 			const int32_t before = slot.state.value;
-			slot.state.value = base; // a new base; a value played over the old one (a TEMPORARY) stays
+			slot.state.set(base, source_.range()); // a new base; a value played over the old one (a TEMPORARY) stays
 			slot.base = base;
 			report(static_cast<int32_t>(&slot - slots_.data()), before);
 		}
@@ -174,12 +177,15 @@ void PlayedSetCore::reverse_interpolations() {
 }
 
 void PlayedSetCore::tick_samples(int32_t samples, int32_t time_per_tick_inverse) {
-	tick_moving(
-	    [&](lane_play::PlayState& state) { (void)lane_play::tick_samples(state, samples, time_per_tick_inverse); });
+	const project::ParamRange range = source_.bound() ? source_.range() : project::kFullRange;
+	tick_moving([&](lane_play::PlayState& state) {
+		(void)lane_play::tick_samples(state, samples, time_per_tick_inverse, range);
+	});
 }
 
 void PlayedSetCore::tick_ticks(int32_t ticks) {
-	tick_moving([&](lane_play::PlayState& state) { (void)lane_play::tick_ticks(state, ticks); });
+	const project::ParamRange range = source_.bound() ? source_.range() : project::kFullRange;
+	tick_moving([&](lane_play::PlayState& state) { (void)lane_play::tick_ticks(state, ticks, range); });
 }
 
 void PlayedSetCore::derive(PlayedSlot& slot, const Position& at) {

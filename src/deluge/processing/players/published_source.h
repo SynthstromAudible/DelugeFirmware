@@ -39,6 +39,8 @@ public:
 	[[nodiscard]] project::LaneView lane(int32_t key) const;
 	/// @brief The base of lane @p key: the published one, else the model's (a collection not yet published).
 	[[nodiscard]] int32_t base(int32_t key) const;
+	/// @brief The range its params play within.
+	[[nodiscard]] project::ParamRange range() const;
 	/// @brief Whether its lanes come from the model (record mode, or a collection not yet published): they may change
 	///        with no publish.
 	[[nodiscard]] bool reads_model() const;

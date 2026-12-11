@@ -48,7 +48,7 @@
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "io/file.hpp"
-#include "io/midi/cable_types/usb_hosted.h"
+#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
 #include "io/stall_bound.h"
@@ -497,7 +497,7 @@ void runTick() {
 		runtimeFeatureSettings.writeSettingsToFile();
 		midiFollow.writeDefaultsToFile();
 		SettingsChannelProbe::savePerformanceDefaults();
-		MIDIDeviceManager::dinMIDIPorts.sendClock = false;
+		MIDIDeviceManager::dinMIDIPorts.settings().send_clock = false;
 		MIDIDeviceManager::anyChangesToSave = true;
 		MIDIDeviceManager::writeDevicesToFile();
 		g_stage = Stage::HeadWait;
@@ -535,39 +535,39 @@ void runTick() {
 	case Stage::UnlinkWrite:
 		// Back to nothing worth keeping, and a save: the table must remove its file -- through the channel, not
 		// inline. `sendClock = true` is the default, and the head stage left nothing else worth writing.
-		MIDIDeviceManager::dinMIDIPorts.sendClock = true;
+		MIDIDeviceManager::dinMIDIPorts.settings().send_clock = true;
 		// Upstream USB cable 2 is constructed with MPE zones on, and a port with zones is worth writing -- so on a
 		// default device the table is never empty. Turn them off, as a user clearing them would.
-		for (auto& port : MIDIDeviceManager::upstreamUSBMIDICable2.ports) {
-			port.setZoneLastMemberChannels(0, 15);
+		for (const auto direction : {deluge::midi::Direction::In, deluge::midi::Direction::Out}) {
+			(void)MIDIDeviceManager::upstreamUSBMIDICable2.group().set_zones(direction, 0, 15);
 		}
 		// It is also constructed not receiving clock. Everything else a cable can hold is cleared too, so the
 		// precondition does not depend on what an earlier run left in the reused card image's settings.
-		MIDIDeviceManager::upstreamUSBMIDICable2.sendClock = true;
-		MIDIDeviceManager::upstreamUSBMIDICable2.receiveClock = true;
-		MIDIDeviceManager::upstreamUSBMIDICable2.is_relative = false;
-		MIDIDeviceManager::upstreamUSBMIDICable2.midi_thru = false;
-		MIDIDeviceManager::upstreamUSBMIDICable2.defaultVelocityToLevel = 0;
+		MIDIDeviceManager::upstreamUSBMIDICable2.settings().send_clock = true;
+		MIDIDeviceManager::upstreamUSBMIDICable2.settings().receive_clock = true;
+		MIDIDeviceManager::upstreamUSBMIDICable2.settings().relative = false;
+		MIDIDeviceManager::upstreamUSBMIDICable2.settings().thru = false;
+		MIDIDeviceManager::upstreamUSBMIDICable2.settings().velocity_to_level = 0;
 		MIDIDeviceManager::anyChangesToSave = true;
 		{
 			// The stage's precondition, printed and required: a table that still holds something worth keeping is
 			// WRITTEN, not removed, and the check below would then be testing the wrong branch.
-			const bool din = MIDIDeviceManager::dinMIDIPorts.worthWritingToFile();
-			const bool up1 = MIDIDeviceManager::upstreamUSBMIDICable1.worthWritingToFile();
-			const bool up2 = MIDIDeviceManager::upstreamUSBMIDICable2.worthWritingToFile();
+			const bool din = deviceWorthWriting(MIDIDeviceManager::dinMIDIPorts);
+			const bool up1 = deviceWorthWriting(MIDIDeviceManager::upstreamUSBMIDICable1);
+			const bool up2 = deviceWorthWriting(MIDIDeviceManager::upstreamUSBMIDICable2);
 			size_t hostedWorth = 0;
 			for (auto* device : MIDIDeviceManager::hostedMIDIDevices) {
-				hostedWorth += device->worthWritingToFile() ? 1 : 0;
+				hostedWorth += deviceWorthWriting(*device) ? 1 : 0;
 			}
 			printf(
 			    "SC-UNLINK-PRE din=%d up1=%d up2=%d hosted=%zu/%zu up2SendClock=%d up2ReceiveClock=%d up2Relative=%d "
 			    "up2Thru=%d up2Velocity=%d\n",
 			    (int)din, (int)up1, (int)up2, hostedWorth, MIDIDeviceManager::hostedMIDIDevices.size(),
-			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.sendClock,
-			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.receiveClock,
-			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.is_relative,
-			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.midi_thru,
-			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.defaultVelocityToLevel);
+			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.settings().send_clock,
+			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.settings().receive_clock,
+			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.settings().relative,
+			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.settings().thru,
+			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.settings().velocity_to_level);
 			if (din || up1 || up2 || hostedWorth != 0) {
 				g_report.fail("UNLINK precondition: the MIDI device table still holds something worth writing");
 			}
@@ -862,16 +862,16 @@ void runTick() {
 		}
 		runtimeFeatureSettings.set(kProbeSetting, g_original);
 		runtimeFeatureSettings.writeSettingsToFile();
-		MIDIDeviceManager::dinMIDIPorts.sendClock = g_originalSendClock;
+		MIDIDeviceManager::dinMIDIPorts.settings().send_clock = g_originalSendClock;
 		for (size_t i = 0; i < 2; i++) {
-			MIDIDeviceManager::upstreamUSBMIDICable2.ports[i].setZoneLastMemberChannels(g_originalCable2Lower[i],
-			                                                                            g_originalCable2Upper[i]);
+			(void)MIDIDeviceManager::upstreamUSBMIDICable2.group().set_zones(
+			    midiDirection(static_cast<int32_t>(i)), g_originalCable2Lower[i], g_originalCable2Upper[i]);
 		}
-		MIDIDeviceManager::upstreamUSBMIDICable2.sendClock = g_originalCable2SendClock;
-		MIDIDeviceManager::upstreamUSBMIDICable2.receiveClock = g_originalCable2ReceiveClock;
-		MIDIDeviceManager::upstreamUSBMIDICable2.is_relative = g_originalCable2Relative;
-		MIDIDeviceManager::upstreamUSBMIDICable2.midi_thru = g_originalCable2Thru;
-		MIDIDeviceManager::upstreamUSBMIDICable2.defaultVelocityToLevel = g_originalCable2Velocity;
+		MIDIDeviceManager::upstreamUSBMIDICable2.settings().send_clock = g_originalCable2SendClock;
+		MIDIDeviceManager::upstreamUSBMIDICable2.settings().receive_clock = g_originalCable2ReceiveClock;
+		MIDIDeviceManager::upstreamUSBMIDICable2.settings().relative = g_originalCable2Relative;
+		MIDIDeviceManager::upstreamUSBMIDICable2.settings().thru = g_originalCable2Thru;
+		MIDIDeviceManager::upstreamUSBMIDICable2.settings().velocity_to_level = g_originalCable2Velocity;
 		g_stage = Stage::RestoreWait;
 		break;
 
@@ -922,16 +922,20 @@ void deluge_scenario_settings_channel_begin(void) {
 	g_wrote = 0;
 	g_read = 0;
 	g_original = runtimeFeatureSettings.get(kProbeSetting);
-	g_originalSendClock = MIDIDeviceManager::dinMIDIPorts.sendClock;
+	g_originalSendClock = MIDIDeviceManager::dinMIDIPorts.settings().send_clock;
 	for (size_t i = 0; i < 2; i++) {
-		g_originalCable2Lower[i] = MIDIDeviceManager::upstreamUSBMIDICable2.ports[i].lowerZoneLastMemberChannel();
-		g_originalCable2Upper[i] = MIDIDeviceManager::upstreamUSBMIDICable2.ports[i].upperZoneLastMemberChannel();
+		g_originalCable2Lower[i] = MIDIDeviceManager::upstreamUSBMIDICable2.group()
+		                               .zones(midiDirection(static_cast<int32_t>(i)))
+		                               .lower_last_member();
+		g_originalCable2Upper[i] = MIDIDeviceManager::upstreamUSBMIDICable2.group()
+		                               .zones(midiDirection(static_cast<int32_t>(i)))
+		                               .upper_last_member();
 	}
-	g_originalCable2SendClock = MIDIDeviceManager::upstreamUSBMIDICable2.sendClock;
-	g_originalCable2ReceiveClock = MIDIDeviceManager::upstreamUSBMIDICable2.receiveClock;
-	g_originalCable2Relative = MIDIDeviceManager::upstreamUSBMIDICable2.is_relative;
-	g_originalCable2Thru = MIDIDeviceManager::upstreamUSBMIDICable2.midi_thru;
-	g_originalCable2Velocity = MIDIDeviceManager::upstreamUSBMIDICable2.defaultVelocityToLevel;
+	g_originalCable2SendClock = MIDIDeviceManager::upstreamUSBMIDICable2.settings().send_clock;
+	g_originalCable2ReceiveClock = MIDIDeviceManager::upstreamUSBMIDICable2.settings().receive_clock;
+	g_originalCable2Relative = MIDIDeviceManager::upstreamUSBMIDICable2.settings().relative;
+	g_originalCable2Thru = MIDIDeviceManager::upstreamUSBMIDICable2.settings().thru;
+	g_originalCable2Velocity = MIDIDeviceManager::upstreamUSBMIDICable2.settings().velocity_to_level;
 	g_burstServed = 0;
 	g_burstIllegal = 0;
 	g_orderIllegal = 0;

@@ -337,7 +337,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		constexpr int32_t kVolume = 123456789; // not the default: one the clip's own params hold
 		UnpatchedParamSet& unpatched = *f.clip->paramManager.getUnpatchedParamSet();
 		unpatched.params[deluge::modulation::params::UNPATCHED_VOLUME].setBase(
-		    *unpatched.docForParam(deluge::modulation::params::UNPATCHED_VOLUME), kVolume);
+		    *unpatched.docForParam(deluge::modulation::params::UNPATCHED_VOLUME), unpatched.baselineOf(deluge::modulation::params::UNPATCHED_VOLUME), kVolume);
 		deluge::modulation::markLanesChanged(unpatched); // the render plays it from its next publish, as an edit's
 		deluge::modulation::publishDirtyLanes(true);
 		const int32_t volume = kVolume;

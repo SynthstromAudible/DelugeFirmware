@@ -66,13 +66,13 @@ uint32_t ShellRuntime::nowMs() const {
 	return clock_.advance(AudioEngine::audioSampleTimer);
 }
 
-bool ShellRuntime::route_midi_learn(deluge::ui::shell::UiEvent::Kind kind, MIDICable& cable, int32_t channel,
+bool ShellRuntime::route_midi_learn(deluge::ui::shell::UiEvent::Kind kind, deluge::midi::GroupRef from, int32_t channel,
                                     int32_t data1, int32_t data2) {
 	return shell().route_midi(deluge::ui::shell::UiEvent{.kind = kind,
 	                                                     .channel = static_cast<uint8_t>(channel),
 	                                                     .data1 = static_cast<uint8_t>(data1),
 	                                                     .data2 = static_cast<uint8_t>(data2),
-	                                                     .device = deluge::midi::id_of(cable)},
+	                                                     .device = deluge::midi::id_of(from.device())},
 	                          nowMs());
 }
 

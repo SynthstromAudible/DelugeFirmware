@@ -44,6 +44,7 @@ namespace deluge::modulation {
 struct RecordEvent {
 	const ::Song* song{nullptr}; ///< the song the lane is in
 	CopyHandle copy{};           ///< the lane's working copy, which the render writes
+	int32_t baseline{0};         ///< the lane's owner's baseline, read on the interaction tier
 	int32_t livePos{0};
 	int32_t value{0};
 	int32_t ticksToClear{0};    ///< the stretch ahead of livePos the write clears

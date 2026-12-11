@@ -51,9 +51,6 @@
 #include "gui/l10n/strings.h"
 #include "hid/led/pad_leds.h"
 
-#include "io/midi/cable_types/din.h"
-#include "io/midi/cable_types/usb_device_cable.h"
-#include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
@@ -2019,7 +2016,7 @@ describe tables_3_midi_follow_learn("scenes::menu settings and other roots table
 		r.shell.tick(0);
 		deluge::ui::scenes::spec::PopupCapture popups;
 		expect(offer_while_learning(deluge::ui::shell::UiEvent::Kind::MidiNoteOn, 4, 60, 100)).to_be_true();
-		expect(follow_state(0)).to_equal(std::string{fake_cable().getDisplayName()} + "/4");
+		expect(follow_state(0)).to_equal(std::string{displayName(fake_cable())} + "/4");
 		expect(popups.seen()).to_equal(std::vector<std::string>{popup_of(String::STRING_FOR_LEARNED)});
 	});
 
@@ -2146,7 +2143,7 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		expect(n).to_be_greater_than(0);
 		if (n > 0) {
 			expect(got[0].value).to_equal(deluge::midi::kDin.value);
-			expect(device_name(got[0])).to_equal(std::string{MIDIDeviceManager::dinMIDIPorts.getDisplayName()});
+			expect(device_name(got[0])).to_equal(std::string{displayName(MIDIDeviceManager::dinMIDIPorts)});
 		}
 	});
 
@@ -2169,9 +2166,8 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		// A disconnected *hosted* device is dropped too -- main's own "Disconnected devices aren't drawn, so they
 		// don't take up a row". Adding one must not move the count.
 		cables.set(/*din=*/1, /*up1=*/0, /*up2=*/0, {});
-		auto ghost = std::make_unique<MIDICableUSBHosted>();
-		ghost->name = "GHOST";
-		ghost->connectionFlags = 0;
+		auto ghost = std::make_unique<deluge::ui::test::SpecDevice>("GHOST");
+		ghost->connection().slots = 0;
 		MIDIDeviceManager::hostedMIDIDevices.push_back(ghost.get());
 		n = listed_devices().size();
 		const std::vector<std::string>* with_ghost = table().find("devices/ghost", "list");
@@ -2629,13 +2625,13 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		CableFixture cables;
 		cables.set(1, 0, 0, {});
 		MIDIDeviceManager::notePeripheralConnected(0, true);
-		MIDIDeviceManager::upstreamUSBMIDICable1.connectionFlags = 0; // a marker: a second configure would set it again
+		MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots = 0; // a marker: a second configure would set it again
 		MIDIDeviceManager::notePeripheralConnected(0, true);
-		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.connectionFlags)).to_equal(0);
+		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots)).to_equal(0);
 		MIDIDeviceManager::notePeripheralConnected(0, false);
-		MIDIDeviceManager::upstreamUSBMIDICable2.connectionFlags = 1; // a marker: a second detach would clear it
+		MIDIDeviceManager::upstreamUSBMIDICable2.connection().slots = 1; // a marker: a second detach would clear it
 		MIDIDeviceManager::notePeripheralConnected(0, false);
-		expect(int(MIDIDeviceManager::upstreamUSBMIDICable2.connectionFlags)).to_equal(1);
+		expect(int(MIDIDeviceManager::upstreamUSBMIDICable2.connection().slots)).to_equal(1);
 	});
 
 	it("opening the USB device opens the MIDI routine's USB reads, as openUSBPeripheral did", _ {

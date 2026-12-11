@@ -53,9 +53,22 @@ using deluge::project::DocParamSet;
 /// @param out              The serializer to write to.
 /// @param writeAutomation  Whether to write the automation nodes after the value.
 /// @param valueForOverride Mirrors the engine arg: when non-null and the param is automated, that value is written
-///                         in place of `current_value` (the Song-level "params in automation mode" override).
+///                         in place of `base` (the Song-level "params in automation mode" override).
 void writeDocAutoParam(const DocAutoParam& doc, Serializer& out, bool writeAutomation,
                        const int32_t* valueForOverride = nullptr);
+
+/// @brief Write @p lane as the member @p name of the element being written: its value and with @p writeAutomation its
+/// nodes, as `"0x…"` text; or, when @p out writes param layers, as its layered map (project::encode_layered_lane), a
+/// lane that holds neither offset nor nodes left out.
+///
+/// @param out              The serializer to write to.
+/// @param name             The member's name.
+/// @param lane             The lane, a copy over baseline 0 (or, with layers, as its store holds it).
+/// @param writeAutomation  Whether to write the automation nodes.
+/// @param valueForOverride See writeDocAutoParam; ignored with layers.
+/// @param always           With layers, write the lane held or not (a cable's amount: the cable is structure).
+void writeLaneMember(Serializer& out, char const* name, const DocAutoParam& lane, bool writeAutomation,
+                     const int32_t* valueForOverride = nullptr, bool always = false);
 
 /// @brief Write one of a collection's params as a named attribute (`name="0x…"`), byte-identical to
 /// `ParamSet::writeParamAsAttribute`.
@@ -206,6 +219,14 @@ void serializeMidiParams(const std::vector<DocMidiParam>& midiParams, Serializer
 /// @param readAutomationUpToPos Upper bound on the automation node positions to read.
 /// @return The param in document form.
 DocAutoParam readDocAutoParam(Deserializer& in, int32_t readAutomationUpToPos);
+
+/// @brief Before a param element of a song saving param layers is read into @p store: make each lane hold no offset
+/// and no nodes, as a lane the file leaves out is one that holds neither (it reads as its owner's baseline). A file
+/// with no layers keeps each lane's default, which a value it leaves out has.
+///
+/// @param in    The reader about to read the element.
+/// @param store The store the element is read into; may be null.
+void clearLanesForLayeredRead(const Deserializer& in, DocParamSet* store);
 
 // --- DOM-native read of the owner param blocks ---
 // The read counterpart of the serializers above. Each `read*ParamTag` is the table-driven DOM reader for one owner's

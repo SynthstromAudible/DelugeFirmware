@@ -194,7 +194,7 @@ void MidiEngine::sendMidi(MIDISource source, Message message, int32_t filter, bo
 	deluge::output_trace::noteMidi(kind >> 4, message.is_system() ? kind & 0x0F : message.channel, message.data1,
 	                               message.data2);
 
-	bool sendDIN = MIDIDeviceManager::dinMIDIPorts.wantsToOutputMIDIOnChannel(message, filter);
+	bool sendDIN = wants_output(MIDIDeviceManager::dinMIDIPorts, message, mpeZoneOf(filter));
 	if (sendUSB || sendDIN) {
 		if (sendUSB) {
 			sendUsbMidi(message, filter);
@@ -220,11 +220,13 @@ void MidiEngine::sendUsbMidi(Message message, int32_t filter) {
 			int32_t maxPort = connectedDevice->maxPortConnected;
 			for (int32_t p = 0; p <= maxPort; p++) {
 				// if device exists, it's not port 3 (for sysex)
-				if (connectedDevice->cable[p]
-				    && connectedDevice->cable[p] != &MIDIDeviceManager::upstreamUSBMIDICable3) {
+				const deluge::midi::Device* device = connectedDevice->cable[p];
+				const bool sysexPort = device != nullptr && device->kind() == deluge::midi::DeviceKind::Upstream
+				                       && device->upstream_port() == deluge::midi::UpstreamPort::Sysex;
+				if (device != nullptr && !sysexPort) {
 					// if it's a clock (or sysex technically but we don't send that to this function)
 					// or if it's a message that this channel wants
-					if (connectedDevice->cable[p]->wantsToOutputMIDIOnChannel(message, filter)) {
+					if (wants_output(*device, message, mpeZoneOf(filter))) {
 
 						// On this port's virtual cable, the group
 						writeMessage(connectedDevice->port, message, static_cast<uint8_t>(p));
@@ -240,29 +242,45 @@ void MidiEngine::sendSerialMidi(Message message) {
 }
 
 namespace {
-/// One SysEx sender per port and cable: DIN, then the USB peripheral's cables 0 to 2. At file scope, in SDRAM: each
-/// holds a whole message.
-PLACE_SDRAM_BSS std::array<deluge::midi::SysexSender, 4> outgoingSysex;
+/// A SysEx sender and the port and cable it is sending on. DIN's is the first, always; the others are taken by the
+/// first SysEx to a port and cable and given back when that port goes: enough for the upstream cables and a hosted
+/// device on each slot.
+struct PooledSender {
+	deluge::midi::SysexSender sender;
+	DelugeMidiPort port;
+	uint8_t cable;
+	bool claimed;
+};
+constexpr size_t kDinSender = 0;
+constexpr size_t kSysexSenders = 1 + 3 + MAX_NUM_USB_MIDI_DEVICES;
+/// At file scope, in SDRAM: each holds a whole message.
+PLACE_SDRAM_BSS std::array<PooledSender, kSysexSenders> outgoingSysex;
 /// A batch on its way across the boundary.
 PLACE_SDRAM_BSS std::array<DelugeUmpPacket, deluge::midi::SysexSender::kMaxBatch> outgoingBatch;
-constexpr size_t kDinSender = 0;
-constexpr size_t kFirstUsbSender = 1;
-constexpr uint8_t kUsbSenderCables = 3;
 
 /// The USB peripheral's port: the connection to a computer.
 DelugeMidiPort usbPeripheralPort() {
 	return deluge_midi_usb_port(0, 0);
 }
 
-/// The sender for @p port's @p cable, or none.
+/// The sender for @p port's @p cable: the one already sending there, else a free one; none when all are taken.
 deluge::midi::SysexSender* senderFor(DelugeMidiPort port, uint8_t cable) {
 	if (port == DELUGE_MIDI_DIN) {
-		return &outgoingSysex[kDinSender];
+		return &outgoingSysex[kDinSender].sender;
 	}
-	if (port == usbPeripheralPort() && cable < kUsbSenderCables) {
-		return &outgoingSysex[kFirstUsbSender + cable];
+	const auto pooled = std::span{outgoingSysex}.subspan(kDinSender + 1);
+	const auto here = [port, cable](const PooledSender& p) { return p.claimed && p.port == port && p.cable == cable; };
+	if (const auto it = std::ranges::find_if(pooled, here); it != pooled.end()) {
+		return &it->sender;
 	}
-	return nullptr;
+	const auto free = std::ranges::find_if(pooled, [](const PooledSender& p) { return !p.claimed; });
+	if (free == pooled.end()) {
+		return nullptr;
+	}
+	free->port = port;
+	free->cable = cable;
+	free->claimed = true;
+	return &free->sender;
 }
 
 DelugeUmpPacket packetOf(const deluge::midi::Ump& ump) {
@@ -298,24 +316,87 @@ bool MidiEngine::sendSysex(DelugeMidiPort port, uint8_t cable, std::span<const u
 }
 
 void MidiEngine::pumpOutgoingSysex() {
-	if (!deluge_midi_usb_peripheral_connected()) {
-		const bool abandoned = std::ranges::any_of(std::span{outgoingSysex}.subspan(kFirstUsbSender),
-		                                           [](const auto& sender) { return sender.busy(); });
+	// Only as a peripheral: in host mode no computer is ever connected, and hosted slot 0 shares the port
+	if (!deluge_midi_usb_is_host() && !deluge_midi_usb_peripheral_connected()) {
+		const DelugeMidiPort peripheral = usbPeripheralPort();
+		const bool abandoned = std::ranges::any_of(outgoingSysex, [peripheral](const PooledSender& p) {
+			return p.claimed && p.port == peripheral && p.sender.busy();
+		});
+		forget_port(peripheral);
 		if (abandoned) {
-			for (auto& sender : std::span{outgoingSysex}.subspan(kFirstUsbSender)) {
-				sender.abandon();
-			}
 			// A write while no computer is connected forgets the board's half-sent SysEx too, so the next one starts
 			// clean.
-			(void)deluge_midi_write_ump(usbPeripheralPort(), nullptr, 0, outputStamp_);
+			(void)deluge_midi_write_ump(peripheral, nullptr, 0, outputStamp_);
 		}
 	}
-	for (size_t i = 0; i < outgoingSysex.size(); i++) {
-		if (outgoingSysex[i].busy()) {
-			pump(outgoingSysex[i], i == kDinSender ? DelugeMidiPort{DELUGE_MIDI_DIN} : usbPeripheralPort(),
-			     outputStamp_);
+	if (outgoingSysex[kDinSender].sender.busy()) {
+		pump(outgoingSysex[kDinSender].sender, DELUGE_MIDI_DIN, outputStamp_);
+	}
+	// By port and cable, not by when each was taken: two cables' SysEx sharing a port interleave as they always have
+	std::array<PooledSender*, kSysexSenders> busy{};
+	size_t count = 0;
+	for (PooledSender& pooled : std::span{outgoingSysex}.subspan(kDinSender + 1)) {
+		if (pooled.claimed && pooled.sender.busy()) {
+			busy[count++] = &pooled;
 		}
 	}
+	std::ranges::sort(std::span{busy.data(), count}, [](const PooledSender* a, const PooledSender* b) {
+		return std::pair{a->port, a->cable} < std::pair{b->port, b->cable};
+	});
+	for (PooledSender* pooled : std::span{busy.data(), count}) {
+		pump(pooled->sender, pooled->port, outputStamp_);
+	}
+}
+
+void MidiEngine::forget_port(DelugeMidiPort port) {
+	for (PooledSender& pooled : std::span{outgoingSysex}.subspan(kDinSender + 1)) {
+		if (pooled.claimed && pooled.port == port) {
+			pooled.sender.abandon();
+			pooled.claimed = false;
+		}
+	}
+}
+
+void MidiEngine::send(deluge::midi::Device& device, Message message) {
+	for (const deluge::midi::Route& route : device.routes().entries()) {
+		if (route.may_send) {
+			writeMessage(route.port, message, route.group);
+		}
+	}
+}
+
+void MidiEngine::send_sysex(deluge::midi::Device& device, const uint8_t* data, int32_t len) {
+	send_sysex(deluge::midi::group_of(device), data, len);
+}
+
+void MidiEngine::send_sysex(deluge::midi::GroupRef from, const uint8_t* data, int32_t len) {
+	const auto routes = from.device().routes().entries();
+	if (routes.empty()) {
+		return;
+	}
+	const deluge::midi::Route& route = routes.front();
+	const int32_t shortest = route.port == DELUGE_MIDI_DIN ? 3 : 6;
+	if (len < shortest || data[0] != 0xf0 || data[len - 1] != 0xf7) {
+		return;
+	}
+	// Under the ID the group's requests use: a tool still on the deprecated developer ID is answered in kind
+	const auto [head, tail] = from.group().reply_header(std::span<const uint8_t>{data, static_cast<size_t>(len)});
+	(void)sendSysex(route.port, route.group, head, tail);
+}
+
+size_t MidiEngine::send_buffer_space(const deluge::midi::Device& device) const {
+	const auto routes = device.routes().entries();
+	return routes.empty() ? 0 : deluge_midi_write_room(routes.front().port);
+}
+
+void MidiEngine::send_rpn(deluge::midi::Device& device, uint8_t channel, uint16_t number, uint8_t value) {
+	for (const Message& message : deluge::midi::rpn_messages(channel, number, value)) {
+		send(device, message);
+	}
+}
+
+void MidiEngine::announce_output_zones(deluge::midi::Device& device) {
+	device.group().announce_output_zones([this, &device](const Message& message) { send(device, message); });
 }
 
 namespace {
@@ -325,51 +406,48 @@ constexpr uint32_t kPacketsPerRead = 64;
 PLACE_SDRAM_BSS std::array<DelugeMidiUmp, kPacketsPerRead> receivedPackets;
 } // namespace
 
-void MidiEngine::receivePacket(MIDICable& cable, const DelugeMidiUmp& packet) {
+void MidiEngine::receivePacket(deluge::midi::GroupRef from, const DelugeMidiUmp& packet) {
 	const deluge::midi::Ump ump{.words = {packet.words[0], packet.words[1], packet.words[2], packet.words[3]}};
 	if (ump.type() == deluge::midi::UmpType::Data64) {
-		if (const auto sysex = cable.incomingSysex.push(ump)) {
-			midiSysexReceived(cable, sysex->data(), static_cast<int32_t>(sysex->size()));
+		if (const auto sysex = from.group().receive_sysex(ump)) {
+			midiSysexReceived(from, *sysex);
 		}
 		return;
 	}
 	if (const auto message = deluge::midi::from_ump(ump)) {
 		uint32_t stamp = packet.stamp;
-		midiMessageReceived(cable, *message, &stamp);
+		midiMessageReceived(from, *message, &stamp);
 	}
 }
 
 void MidiEngine::checkIncomingDinMidi() {
 	const uint32_t count = deluge_midi_read_ump(DELUGE_MIDI_DIN, receivedPackets.data(), receivedPackets.size());
 	for (uint32_t i = 0; i < count; i++) {
-		receivePacket(MIDIDeviceManager::dinMIDIPorts, receivedPackets[i]);
+		receivePacket(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), receivedPackets[i]);
 	}
 }
 
 uint8_t usbCurrentlyInitialized = false;
 
-void MidiEngine::midiSysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
+void MidiEngine::midiSysexReceived(deluge::midi::GroupRef from, const deluge::midi::ReceivedSysex& received) {
 	using namespace deluge::midi;
-	const std::span<const uint8_t> message{data, static_cast<size_t>(std::max<int32_t>(len, 0))};
-	const std::optional<SysexRequest> request = route_sysex(message);
-	if (!request) {
-		return;
-	}
-	if (std::holds_alternative<IdentityRequest>(*request)) {
+	const SysexRequest& request = received.request;
+	if (std::holds_alternative<IdentityRequest>(request)) {
 		const auto& version = deluge::serialization::kReleaseVersion;
 		const auto reply = identity_reply(version.major, version.minor, version.patch);
-		cable.sendSysex(reply.data(), static_cast<int32_t>(reply.size()));
+		midiEngine.send_sysex(from, reply.data(), static_cast<int32_t>(reply.size()));
 		return;
 	}
-	const auto& command = std::get<DelugeCommand>(*request);
-	cable.sysexReplyId = command.id;
-	// The handlers take the engine's own buffer, from the command byte through the F7
-	uint8_t* const payloadStart = data + (command.payload.data() - message.data());
+	const auto& command = std::get<DelugeCommand>(request);
+	// The handlers take the group's own reassembly buffer, writable, from the command byte through the F7: the
+	// command's payload is a read-only view of the same bytes, so its offset into the message picks them out
+	const auto payloadOffset = static_cast<size_t>(command.payload.data() - received.message.data());
+	uint8_t* const payloadStart = received.message.subspan(payloadOffset).data();
 	const auto payloadLength = static_cast<int32_t>(command.payload.size());
 	switch (command.command) {
 	case SysEx::SysexCommands::Ping: { // PING test message, reply
 		const auto reply = ping_reply(command);
-		cable.sendSysex(reply.data(), static_cast<int32_t>(reply.size()));
+		midiEngine.send_sysex(from, reply.data(), static_cast<int32_t>(reply.size()));
 	} break;
 
 	case SysEx::SysexCommands::Popup:
@@ -377,17 +455,17 @@ void MidiEngine::midiSysexReceived(MIDICable& cable, uint8_t* data, int32_t len)
 		break;
 
 	case SysEx::SysexCommands::HID:
-		HIDSysex::sysexReceived(cable, payloadStart, payloadLength);
+		HIDSysex::sysexReceived(from, payloadStart, payloadLength);
 		break;
 
 	case SysEx::SysexCommands::Debug:
 		// debug namespace: for sysex calls useful for debugging purposes
 		// and/or might require a debug build to function.
-		Debug::sysexReceived(cable, payloadStart, payloadLength);
+		Debug::sysexReceived(from, payloadStart, payloadLength);
 		break;
 
 	case SysEx::SysexCommands::Json:
-		smSysex::sysexReceived(cable, payloadStart, payloadLength);
+		smSysex::sysexReceived(from, payloadStart, payloadLength);
 		break;
 
 	case SysEx::SysexCommands::Pong: // PONG, reserved
@@ -446,7 +524,8 @@ void MidiEngine::checkIncomingUsbMidi() {
 				    || device.cable[group] == nullptr) {
 					continue;
 				}
-				receivePacket(*device.cable[group], receivedPackets[i]);
+				// The cable's device and its group (each device is one group until a device has several)
+				receivePacket(deluge::midi::group_of(*device.cable[group]), receivedPackets[i]);
 			}
 		}
 	}
@@ -454,30 +533,20 @@ void MidiEngine::checkIncomingUsbMidi() {
 
 namespace {
 
-/// Releases the notes @p cable holds on the channels in @p moved, while the zones still route them to the instrument
-/// that took their note-on. The note-offs are this cable's own and go out through no MIDI thru.
-void releaseHeldNotes(MIDICable& cable, uint16_t moved) {
-	for (uint8_t channel = 0; channel < deluge::midi::HeldNotes::kChannels; channel++) {
-		if ((moved >> channel & 1u) == 0) {
-			continue;
-		}
-		cable.held.for_each(channel, [&](uint8_t note) {
-			bool noThru = false;
-			playbackHandler.noteMessageReceived(cable, false, channel, note, kDefaultLiftValue, &noThru);
-		});
-		cable.held.clear(channel);
+/// A control change received on @p cable's input, for its registered parameters: the protocol applies one it completes,
+/// first releasing the notes held on the channels an MPE configuration moves (this cable's own note-offs, through no
+/// MIDI thru); the app acts on its effects (the song learns each bend range; an MPE configuration recounts the zones,
+/// marks the devices to save and refreshes the menus).
+void registeredParameterReceived(deluge::midi::GroupRef from, const Message& message) {
+	const auto release = [&from](uint8_t channel, uint8_t note) {
+		bool noThru = false;
+		playbackHandler.noteMessageReceived(from, false, channel, note, kDefaultLiftValue, &noThru);
+	};
+	const std::optional<deluge::midi::Effects> received = from.group().control_change(message, release);
+	if (!received) {
+		return;
 	}
-}
-
-/// A registered parameter received on @p cable's input: the protocol state applies it, the app acts on its effects
-/// (the song learns each bend range; an MPE configuration releases the notes on the channels it moves, recounts the
-/// zones, marks the devices to save and refreshes the menus).
-void registeredParameterReceived(MIDICable& cable, const deluge::midi::Rpn& rpn) {
-	deluge::midi::ExpressionInput& input = cable.expressionInput();
-	if (const uint16_t moved = input.preview(rpn).moved; moved != 0) {
-		releaseHeldNotes(cable, moved);
-	}
-	const deluge::midi::Effects effects = input.apply(rpn);
+	const deluge::midi::Effects& effects = *received;
 	if (effects.bend_ranges.size() == 0 && !effects.configured) {
 		return;
 	}
@@ -486,7 +555,7 @@ void registeredParameterReceived(MIDICable& cable, const deluge::midi::Rpn& rpn)
 	for (const deluge::midi::BendRangeChange& change : effects.bend_ranges) {
 		const int32_t channelOrZone =
 		    change.zone ? MIDI_CHANNEL_MPE_LOWER_ZONE + mpeZoneIndexOf(*change.zone) : change.channel;
-		modelStack->song->midiCableBendRangeUpdatedViaMessage(modelStack, cable, channelOrZone,
+		modelStack->song->midiCableBendRangeUpdatedViaMessage(modelStack, from, channelOrZone,
 		                                                      whichBendRangeOf(change.kind), change.semitones);
 	}
 	if (effects.configured) {
@@ -504,15 +573,15 @@ void registeredParameterReceived(MIDICable& cable, const deluge::midi::Rpn& rpn)
 bool lastWasNoteOn = false;
 #endif
 
-void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, uint32_t* timer) {
+void MidiEngine::midiMessageReceived(deluge::midi::GroupRef from, const Message& message, uint32_t* timer) {
 
-	bool shouldDoMidiThruNow = cable.midi_thru;
+	bool shouldDoMidiThruNow = from.device().settings().thru;
 
 	const uint8_t channel = message.channel;
 	const uint8_t data1 = message.data1;
 	const uint8_t data2 = message.data2;
 
-	if (message.is_system() && cable.receiveClock) {
+	if (message.is_system() && from.device().settings().receive_clock) {
 		// The protocol decodes the timing message; what it does to playback is PlaybackHandler's policy
 		if (const auto event = deluge::midi::decode_clock(message, timer != nullptr ? *timer : 0)) {
 			switch (event->kind) {
@@ -540,7 +609,7 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, u
 
 		// All these messages, we should only interpret if there's definitely a song loaded
 		if (currentSong) {
-			cable.held.feed(message);
+			from.group().note(message);
 			// Learned bindings are matched through the mapping index: bring it up to date with what changed since.
 			deluge::midi::refreshMappingIndex();
 
@@ -551,7 +620,7 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, u
 				// A note-on of velocity 0 is a note-off, at the default lift velocity
 				const bool on = message.kind == Kind::NoteOn && data2 != 0;
 				const uint8_t velocity = (message.kind == Kind::NoteOn && data2 == 0) ? kDefaultLiftValue : data2;
-				playbackHandler.noteMessageReceived(cable, on, channel, data1, velocity, &shouldDoMidiThruNow);
+				playbackHandler.noteMessageReceived(from, on, channel, data1, velocity, &shouldDoMidiThruNow);
 #if MISSING_MESSAGE_CHECK
 				if (lastWasNoteOn == on)
 					FREEZE_WITH_ERROR("MISSED!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
@@ -561,7 +630,7 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, u
 			}
 
 			case Kind::PolyAftertouch:
-				playbackHandler.aftertouchReceived(cable, channel, data2, data1, &shouldDoMidiThruNow);
+				playbackHandler.aftertouchReceived(from, channel, data2, data1, &shouldDoMidiThruNow);
 				break;
 
 			case Kind::ControlChange: // CC or channel mode message
@@ -570,11 +639,9 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, u
 
 					// Interpret RPN stuff, before we additionally try to process the CC within the song, in case it
 					// means something different to the user.
-					if (const auto rpn = cable.rpn.feed(message)) {
-						registeredParameterReceived(cable, *rpn);
-					}
+					registeredParameterReceived(from, message);
 
-					playbackHandler.midiCCReceived(cable, channel, data1, data2, &shouldDoMidiThruNow);
+					playbackHandler.midiCCReceived(from, channel, data1, data2, &shouldDoMidiThruNow);
 				}
 
 				// Channel mode
@@ -583,7 +650,7 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, u
 					// All notes off
 					if (data1 == 123) {
 						if (data2 == 0) {
-							playbackHandler.noteMessageReceived(cable, false, channel, -32768, kDefaultLiftValue,
+							playbackHandler.noteMessageReceived(from, false, channel, -32768, kDefaultLiftValue,
 							                                    nullptr);
 						}
 					}
@@ -591,18 +658,18 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, u
 				break;
 
 			case Kind::ProgramChange:
-				playbackHandler.programChangeReceived(cable, channel, data1);
+				playbackHandler.programChangeReceived(from, channel, data1);
 				break;
 
 			case Kind::ChannelAftertouch:
-				playbackHandler.aftertouchReceived(cable, channel, data1, -1, &shouldDoMidiThruNow);
+				playbackHandler.aftertouchReceived(from, channel, data1, -1, &shouldDoMidiThruNow);
 				break;
 
 			case Kind::PitchBend:
-				playbackHandler.pitchBendReceived(cable, channel, data1, data2, &shouldDoMidiThruNow);
+				playbackHandler.pitchBendReceived(from, channel, data1, data2, &shouldDoMidiThruNow);
 				break;
 
-			default: // system messages, when this cable does not receive clock
+			default: // system messages, when this device does not receive clock
 				break;
 			}
 		}
@@ -612,8 +679,8 @@ void MidiEngine::midiMessageReceived(MIDICable& cable, const Message& message, u
 	// other messages, rather than using our special clock-specific system
 	if (shouldDoMidiThruNow) {
 		// Only send out on USB if it didn't originate from USB
-		bool shouldSendUSB = (&cable == &MIDIDeviceManager::dinMIDIPorts);
+		bool shouldSendUSB = (&from.device() == &MIDIDeviceManager::dinMIDIPorts);
 		// TODO: reconsider interaction with MPE?
-		sendMidi(cable, message, kMIDIOutputFilterNoMPE, shouldSendUSB);
+		sendMidi(from.device(), message, kMIDIOutputFilterNoMPE, shouldSendUSB);
 	}
 }

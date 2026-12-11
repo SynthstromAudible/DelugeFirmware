@@ -1,9 +1,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
-#include "io/midi/cable_types/din.h"
-#include "io/midi/cable_types/usb_device_cable.h"
-#include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device.h"
@@ -81,8 +78,8 @@ public:
 		// they don't take up a row", `computeScrollForSelected`). The third upstream cable carries sysex only and is
 		// never listed.
 		listed_.clear();
-		const auto keep = [this](const ::MIDICable& cable) {
-			if (cable.connectionFlags != 0u) {
+		const auto keep = [this](const deluge::midi::Device& cable) {
+			if (cable.connection().slots != 0u) {
 				if (const midi::DeviceId id = midi::id_of(cable)) {
 					listed_.push_back(id);
 				}
@@ -91,7 +88,7 @@ public:
 		keep(MIDIDeviceManager::dinMIDIPorts);
 		keep(MIDIDeviceManager::upstreamUSBMIDICable1);
 		keep(MIDIDeviceManager::upstreamUSBMIDICable2);
-		for (const ::MIDICableUSBHosted* cable : MIDIDeviceManager::hostedMIDIDevices) {
+		for (const deluge::midi::Device* cable : MIDIDeviceManager::hostedMIDIDevices) {
 			if (cable != nullptr) {
 				keep(*cable);
 			}
@@ -100,17 +97,17 @@ public:
 	}
 
 	[[nodiscard]] std::string_view name(midi::DeviceId device) const override {
-		::MIDICable* const cable = midi::cable_of(device);
+		deluge::midi::Device* const cable = midi::cable_of(device);
 		if (cable == nullptr) {
 			return {};
 		}
 		// Static or cable-owned storage, so the view outlives the call.
-		const char* const text = cable->getDisplayName();
+		const char* const text = displayName(*cable);
 		return text != nullptr ? std::string_view{text} : std::string_view{};
 	}
 
 	[[nodiscard]] std::optional<MidiDeviceSettings> settings(midi::DeviceId device) const override {
-		const ::MIDICable* const cable = midi::cable_of(device);
+		const deluge::midi::Device* const cable = midi::cable_of(device);
 		if (cable == nullptr) {
 			return std::nullopt;
 		}
@@ -118,7 +115,7 @@ public:
 	}
 
 	[[nodiscard]] std::optional<project::MidiDeviceRef> reference(midi::DeviceId device) const override {
-		::MIDICable* const cable = midi::cable_of(device);
+		deluge::midi::Device* const cable = midi::cable_of(device);
 		if (cable == nullptr) {
 			return std::nullopt;
 		}
@@ -126,7 +123,7 @@ public:
 	}
 
 	bool write(midi::DeviceId device, const MidiDeviceSettings& settings) override {
-		::MIDICable* const cable = midi::cable_of(device);
+		deluge::midi::Device* const cable = midi::cable_of(device);
 		if (cable == nullptr) {
 			return false;
 		}
@@ -136,14 +133,15 @@ public:
 		}
 		// The per-device items' `writeCurrentValue`s (`origin/main:src/deluge/gui/menu_item/midi/`): each assigns its
 		// field and marks the devices to be saved.
-		cable->defaultVelocityToLevel = settings.velocity_to_level;
-		cable->sendClock = settings.send_clock;
-		cable->receiveClock = settings.receive_clock;
-		cable->is_relative = settings.relative;
-		cable->midi_thru = settings.thru;
+		cable->settings().velocity_to_level = settings.velocity_to_level;
+		cable->settings().send_clock = settings.send_clock;
+		cable->settings().receive_clock = settings.receive_clock;
+		cable->settings().relative = settings.relative;
+		cable->settings().thru = settings.thru;
 		for (size_t dir = 0; dir < settings.zones.size(); dir++) {
-			cable->ports[dir].setZoneLastMemberChannels(settings.zones[dir].lower_last_member,
-			                                            settings.zones[dir].upper_last_member);
+			(void)cable->group().set_zones(midiDirection(static_cast<int32_t>(dir)),
+			                               settings.zones[dir].lower_last_member,
+			                               settings.zones[dir].upper_last_member);
 		}
 		// `ZoneNumMemberChannels::writeCurrentValue`
 		// (`origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`): the zone, the recount, the save
@@ -156,10 +154,10 @@ public:
 		const deluge::ui::scenes::bind::MpeZones& now = settings.zones[out];
 		const deluge::ui::scenes::bind::MpeZones& before = was.zones[out];
 		if (now.lower_last_member != before.lower_last_member) {
-			cable->sendRPN(0, 0, 6, now.lower_last_member);
+			midiEngine.send_rpn(*cable, 0, 6, now.lower_last_member);
 		}
 		if (now.upper_last_member != before.upper_last_member) {
-			cable->sendRPN(15, 0, 6, 15 - now.upper_last_member);
+			midiEngine.send_rpn(*cable, 15, 6, 15 - now.upper_last_member);
 		}
 		return true;
 	}
@@ -182,17 +180,18 @@ public:
 	}
 
 private:
-	[[nodiscard]] static MidiDeviceSettings settings_of(const ::MIDICable& cable) {
+	[[nodiscard]] static MidiDeviceSettings settings_of(const deluge::midi::Device& cable) {
 		MidiDeviceSettings s{
-		    .velocity_to_level = cable.defaultVelocityToLevel,
-		    .send_clock = cable.sendClock,
-		    .receive_clock = cable.receiveClock,
-		    .relative = cable.is_relative,
-		    .thru = cable.midi_thru,
+		    .velocity_to_level = cable.settings().velocity_to_level,
+		    .send_clock = cable.settings().send_clock,
+		    .receive_clock = cable.settings().receive_clock,
+		    .relative = cable.settings().relative,
+		    .thru = cable.settings().thru,
 		};
 		for (size_t dir = 0; dir < s.zones.size(); dir++) {
-			s.zones[dir] = {.lower_last_member = cable.ports[dir].lowerZoneLastMemberChannel(),
-			                .upper_last_member = cable.ports[dir].upperZoneLastMemberChannel()};
+			const deluge::midi::MpeZones& zones = cable.group().zones(midiDirection(static_cast<int32_t>(dir)));
+			s.zones[dir] = {.lower_last_member = zones.lower_last_member(),
+			                .upper_last_member = zones.upper_last_member()};
 		}
 		return s;
 	}

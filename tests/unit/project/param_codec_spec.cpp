@@ -39,7 +39,7 @@ DocParamManager sound_store(const char* xml, const char* name, bool with_arp,
 }
 
 int32_t base_of(DocParamManager& store, deluge::plugin::ParamId id) {
-	return store.findEngineParam(id)->current_value;
+	return base_value(0, *store.findEngineParam(id));
 }
 
 } // namespace
@@ -62,7 +62,7 @@ describe param_codec("a param element read into a store", ${
 
 	it("reads the arp's attributes into the arp where the owner has one, and drops them where not", _ {
 		DocParamManager with = sound_store(R"(<soundParams arpeggiatorGate="9"/>)", "soundParams", true);
-		expect(with.arp->find(deluge::arp::param::kGate)->current_value).to_equal(9);
+		expect(base_value(0, *with.arp->find(deluge::arp::param::kGate))).to_equal(9);
 		DocParamManager without = sound_store(R"(<soundParams arpeggiatorGate="9"/>)", "soundParams", false);
 		expect(without.arp.has_value()).to_be_false();
 	});
@@ -75,7 +75,7 @@ describe param_codec("a param element read into a store", ${
 		expect(store.cable_depths[0].depth)
 		    .to_equal(*deluge::instruments::classic::cable_depth_id(deluge::instruments::classic::PatchSource::LfoGlobal1,
 		                                                            ip::kPitch));
-		expect(store.cable_depths[0].amount.current_value).to_equal(0x20000000);
+		expect(base_value(0, store.cable_depths[0].amount)).to_equal(0x20000000);
 	});
 
 	it("reads a host chain's groups with its own names, and a kit's arp rate", _ {
@@ -88,7 +88,23 @@ describe param_codec("a param element read into a store", ${
 		expect(store.plugin).to_equal(deluge::plugin::kGlobalEffectable);
 		expect(base_of(store, gp::kDelayRate)).to_equal(11);
 		expect(base_of(store, gp::kLpfFrequency)).to_equal(12);
-		expect(store.arp->find(deluge::arp::param::kRate)->current_value).to_equal(3);
+		expect(base_value(0, *store.arp->find(deluge::arp::param::kRate))).to_equal(3);
+	});
+
+	it("holds a host chain's tempo automation absolute, in a new store and after a read", _ {
+		const ParamRead read{.naming = &deluge::host::chains::kNaming, .arp = std::nullopt,
+		                     .up_to = deluge::project::kMaxSequenceLength, .plugins = nullptr};
+		DocParamManager store = new_store(read);
+		expect(store.findEngineParam(gp::kTempo)->absolute_nodes).to_equal(true);
+		expect(store.findEngineParam(gp::kDelayRate)->absolute_nodes).to_equal(false);
+		(void)decode_params(element_of(R"(<songParams tempo="0x)" "00000000" "00000005" "00000010" "00000006" R"("/>)",
+		                               "songParams"),
+		                    read, store)
+		    .value();
+		const DocAutoParam& tempo = *store.findEngineParam(gp::kTempo);
+		expect(tempo.absolute_nodes).to_equal(true);
+		expect(tempo.nodes.size()).to_equal(std::size_t{1});
+		expect(tempo.nodes[0].offset()).to_equal(node_value(0, tempo, tempo.nodes[0]));
 	});
 
 	it("reads automation only up to its bound", _ {
@@ -103,8 +119,8 @@ describe param_codec("a param element read into a store", ${
 		(void)decode_expression(element_of(R"(<instrumentClip channelPressure="4"><expressionData pitchBend="3"/></instrumentClip>)",
 		                             "instrumentClip"),
 		                  deluge::project::kMaxSequenceLength, true, store).value();
-		expect(store.expression->find(deluge::plugin::ParamId{0})->current_value).to_equal(3);
-		expect(store.expression->find(deluge::plugin::ParamId{2})->current_value).to_equal(4);
+		expect(base_value(0, *store.expression->find(deluge::plugin::ParamId{0}))).to_equal(3);
+		expect(base_value(0, *store.expression->find(deluge::plugin::ParamId{2}))).to_equal(4);
 		DocParamManager row;
 		(void)decode_expression(element_of(R"(<noteRow pitchBend="3"/>)", "noteRow"), deluge::project::kMaxSequenceLength,
 		                        false, row).value();
@@ -123,9 +139,9 @@ describe param_codec("a param element read into a store", ${
 		expect(store.midi_params.size()).to_equal(std::size_t{3});
 		expect(int{store.midi_params[0].cc}).to_equal(7);
 		expect(int{store.midi_params[1].cc}).to_equal(20);
-		expect(store.midi_params[1].param.current_value).to_equal(0); // its value came before its cc
+		expect(base_value(0, store.midi_params[1].param)).to_equal(0); // its value came before its cc
 		expect(int{store.midi_params[2].cc}).to_equal(74);
-		expect(store.midi_params[2].param.current_value).to_equal(0x10000000);
+		expect(base_value(0, store.midi_params[2].param)).to_equal(0x10000000);
 	});
 
 	it("reads an older file's bend, aftertouch and mod wheel as expression", _ {
@@ -137,11 +153,11 @@ describe param_codec("a param element read into a store", ${
 		(void)decode_midi_params(midi, FirmwareVersion::community({.major = 1, .minor = 0, .patch = 0}), 384, 384, old)
 		    .value();
 		expect(old.midi_params.size()).to_equal(std::size_t{0});
-		expect(old.expression->find(deluge::plugin::ParamId{0})->current_value).to_equal(5);
-		expect(old.expression->find(deluge::plugin::ParamId{1})->current_value).to_equal(6); // not transposed
+		expect(base_value(0, *old.expression->find(deluge::plugin::ParamId{0}))).to_equal(5);
+		expect(base_value(0, *old.expression->find(deluge::plugin::ParamId{1}))).to_equal(6); // not transposed
 		DocAutoParam pressure = decode_automation("0x40000000", 384).value();
-		transposeCCValuesToChannelPressure(pressure);
-		expect(old.expression->find(deluge::plugin::ParamId{2})->current_value).to_equal(pressure.current_value);
+		transposeCCValuesToChannelPressure(LaneFrame{}, pressure);
+		expect(base_value(0, *old.expression->find(deluge::plugin::ParamId{2}))).to_equal(base_value(0, pressure));
 		DocParamManager newer;
 		(void)decode_midi_params(midi, FirmwareVersion::community({.major = 1, .minor = 1, .patch = 0}), 384, 384, newer)
 		    .value();
@@ -155,7 +171,7 @@ describe param_codec("a param element read into a store", ${
 		                                   "instrumentClip"),
 		                        deluge::project::kMaxSequenceLength, true, store)
 		    .value();
-		expect(store.expression->find(deluge::plugin::ParamId{0})->current_value).to_equal(3);
+		expect(base_value(0, *store.expression->find(deluge::plugin::ParamId{0}))).to_equal(3);
 		DocParamManager flat;
 		(void)decode_expression(element_of(R"(<instrumentClip pressure="4"/>)", "instrumentClip"),
 		                        deluge::project::kMaxSequenceLength, true, flat)

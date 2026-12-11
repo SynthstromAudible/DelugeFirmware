@@ -175,6 +175,7 @@
 #include "processing/players/playing_value.h"
 #include "processing/players/reaction_counts.h"
 #include "scenarios/slot_coherence.h"
+#include "support/lane_values.h"
 #include "util/output_trace.h"
 #include "util/structural_edit_probe.h"
 
@@ -1110,14 +1111,14 @@ int32_t laneNumber(deluge::modulation::params::Kind kind, int32_t index) {
 /// published snapshot; none before the collection's first publish.
 std::optional<deluge::project::LaneView> playedLane(ParamCollection& collection, int32_t paramId) {
 	if (const deluge::project::DocAutoParam* copy = deluge::modulation::workingCopy(collection, paramId)) {
-		return deluge::project::LaneView::of(*copy);
+		return deluge::project::LaneView::of(*copy, 0, deluge::project::kFullRange);
 	}
 	const deluge::modulation::LaneSnapshot* snapshot = collection.published();
 	if (snapshot == nullptr) {
 		return std::nullopt;
 	}
 	const deluge::modulation::PublishedLane* published = snapshot->find(paramId);
-	return published != nullptr ? published->view() : deluge::project::LaneView{};
+	return published != nullptr ? published->view(deluge::project::LaneFrame{}) : deluge::project::LaneView{};
 }
 
 /// @brief Call @p visit with each param manager of @p take and its source's (@p source) paired one, and the note row
@@ -1159,7 +1160,7 @@ void checkRepeatPlayed(ParamManager& mine, ParamManager& theirs, int32_t oldLeng
 			}
 			int32_t checked = 0;
 			int32_t mismatched = 0;
-			for (const deluge::project::ParamNode& node : lane.nodes) {
+			for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(lane)) {
 				const uint32_t pos = static_cast<uint32_t>(oldLength + node.pos);
 				const int32_t got =
 				    played->empty() ? played->base : deluge::project::getValueAtPos(*played, pos, newLength);
@@ -1241,10 +1242,10 @@ void dumpSongLanes(const char* tag) {
 	}
 	set->forEachLane([&](int32_t index, const deluge::project::DocAutoParam& lane) {
 		std::string text;
-		for (const deluge::project::ParamNode& node : lane.nodes) {
+		for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(lane)) {
 			text += std::to_string(node.pos) + "," + std::to_string(node.value) + (node.interpolated ? ",i " : ",s ");
 		}
-		printf("%s lane=%d base=%d nodes=%s\n", tag, static_cast<int>(index), static_cast<int>(lane.current_value),
+		printf("%s lane=%d base=%d nodes=%s\n", tag, static_cast<int>(index), static_cast<int>(base_value(0, lane)),
 		       text.c_str());
 	});
 }
@@ -1268,8 +1269,8 @@ void dumpTakes() {
 			const int32_t kind = static_cast<int32_t>(collection.getParamKind());
 			collection.forEachLane([&](int32_t index, const deluge::project::DocAutoParam& lane) {
 				const int32_t paramId = laneNumber(collection.getParamKind(), index);
-				std::string text = "base=" + std::to_string(lane.current_value) + " nodes=";
-				for (const deluge::project::ParamNode& node : lane.nodes) {
+				std::string text = "base=" + std::to_string(base_value(0, lane)) + " nodes=";
+				for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(lane)) {
 					text += std::to_string(node.pos) + "," + std::to_string(node.value)
 					        + (node.interpolated ? ",i " : ",s ");
 				}

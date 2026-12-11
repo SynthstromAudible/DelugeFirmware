@@ -26,7 +26,9 @@
 #include <cstdint>
 #include <optional>
 
-class MIDICable;
+namespace deluge::midi {
+class Device;
+} // namespace deluge::midi
 class Serializer;
 
 namespace deluge::bridge {
@@ -35,20 +37,20 @@ namespace deluge::bridge {
 /// @param cable The cable.
 /// @return The device reference: a built-in port by which one, a hosted USB device by its name and ids, and nothing
 ///         for any other kind of cable, which a song has no way to name.
-[[nodiscard]] std::optional<deluge::project::MidiDeviceRef> reference_of(MIDICable& cable);
+[[nodiscard]] std::optional<deluge::project::MidiDeviceRef> reference_of(deluge::midi::Device& cable);
 
 /// @brief The cable @p device names, or nullptr if the Deluge knows no such device. Finds only: never creates or
 /// updates a device entry (loading a song does that).
 /// @param device The device reference.
 /// @return The cable, or nullptr.
-[[nodiscard]] MIDICable* find_cable(const deluge::project::MidiDeviceRef& device);
+[[nodiscard]] deluge::midi::Device* find_cable(const deluge::project::MidiDeviceRef& device);
 
 /// @brief The cable an engine field plays @p device from: the one find_cable() names, else, for a hosted device the
 /// Deluge does not know, a device entry made for it as reading a song's reference to it makes one. No message arrives
 /// on that entry's cable until the device is plugged in, which connects that same cable.
 /// @param device The device reference.
 /// @return The cable, or nullptr when there is no RAM for the entry.
-[[nodiscard]] MIDICable* cable_for(const deluge::project::MidiDeviceRef& device);
+[[nodiscard]] deluge::midi::Device* cable_for(const deluge::project::MidiDeviceRef& device);
 
 /// @brief Whether MIDI from @p from on @p channel with @p noteOrCC triggers @p command: the same channel or zone and
 /// note or CC and, when inputs are told apart by device, from the device it names (if it names one; a device the
@@ -58,7 +60,7 @@ namespace deluge::bridge {
 /// @param channel  The incoming channel.
 /// @param noteOrCC The incoming note or CC number.
 /// @return True if the MIDI triggers @p command.
-[[nodiscard]] bool matches(const deluge::project::MidiCommand& command, MIDICable& from, int32_t channel,
+[[nodiscard]] bool matches(const deluge::project::MidiCommand& command, deluge::midi::Device& from, int32_t channel,
                            int32_t noteOrCC);
 
 /// @brief The command as MIDI learn edits it. Finds its device only (see find_cable).

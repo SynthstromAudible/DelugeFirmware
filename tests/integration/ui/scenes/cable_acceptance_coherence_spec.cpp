@@ -186,7 +186,7 @@ describe cable_acceptance_coherence("a sound's cable acceptance, against the run
 			return set_setting(sound, *f.song, slot, "mode", deluge::instruments::classic::to_string(m));
 		};
 		const auto set_value = [&](int32_t p, int32_t value) {
-			patched->params[p].setBase(*patched->docForParam(p), value);
+			patched->params[p].setBase(*patched->docForParam(p), patched->baselineOf(p), value);
 		};
 		expect(mode(SynthMode::Subtractive)).to_equal(true);
 		set_value(params::LOCAL_OSC_A_VOLUME, 0x12345678);
@@ -229,11 +229,11 @@ describe cable_acceptance_coherence("a sound's cable acceptance, against the run
 		const auto acceptance = [&](uint8_t p) {
 			return static_cast<int>(sound.maySourcePatchToParam(PatchSource::LfoGlobal1, p, &manager));
 		};
-		patched->params[params::LOCAL_DX7_LEVEL].setBase(*patched->docForParam(params::LOCAL_DX7_LEVEL), INT32_MIN);
+		patched->params[params::LOCAL_DX7_LEVEL].setBase(*patched->docForParam(params::LOCAL_DX7_LEVEL), patched->baselineOf(params::LOCAL_DX7_LEVEL), INT32_MIN);
 		expect(acceptance(params::LOCAL_DX7_LEVEL)).to_equal(static_cast<int>(PatchCableAcceptance::EDITABLE));
 		expect(acceptance(params::LOCAL_DX7_PITCH_ADJUST)).to_equal(static_cast<int>(PatchCableAcceptance::EDITABLE));
 		expect(acceptance(params::LOCAL_DX7_AMP_MOD)).to_equal(static_cast<int>(PatchCableAcceptance::ALLOWED));
-		patched->params[params::LOCAL_DX7_LEVEL].setBase(*patched->docForParam(params::LOCAL_DX7_LEVEL), 0x40000000);
+		patched->params[params::LOCAL_DX7_LEVEL].setBase(*patched->docForParam(params::LOCAL_DX7_LEVEL), patched->baselineOf(params::LOCAL_DX7_LEVEL), 0x40000000);
 		expect(acceptance(params::LOCAL_DX7_LEVEL)).to_equal(static_cast<int>(PatchCableAcceptance::ALLOWED));
 		expect(acceptance(params::LOCAL_DX7_PITCH_ADJUST)).to_equal(static_cast<int>(PatchCableAcceptance::ALLOWED));
 	});
@@ -247,10 +247,10 @@ describe cable_acceptance_coherence("a sound's cable acceptance, against the run
 		PatchedParamSet* patched = manager.getPatchedParamSet();
 		expect(set_setting(sound, *f.song, slot, "mode", deluge::instruments::classic::to_string(SynthMode::Dx7)))
 		    .to_equal(true);
-		patched->params[params::LOCAL_DX7_PITCH_ADJUST].setBase(*patched->docForParam(params::LOCAL_DX7_PITCH_ADJUST),
+		patched->params[params::LOCAL_DX7_PITCH_ADJUST].setBase(*patched->docForParam(params::LOCAL_DX7_PITCH_ADJUST), patched->baselineOf(params::LOCAL_DX7_PITCH_ADJUST),
 		                                                        0x100);
 		sound.ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(&manager, f.song);
-		expect(patched->docForParam(params::LOCAL_DX7_PITCH_ADJUST)->current_value).to_equal(0);
+		expect(base_value(0, *patched->docForParam(params::LOCAL_DX7_PITCH_ADJUST))).to_equal(0);
 	});
 
 	it("moves a knob or a followed CC on oscillator A's volume onto the DX7's level in DX7 mode, and refuses osc B's", _ {

@@ -246,7 +246,7 @@ private:
 			right = 0;
 		}
 		const int32_t left = right > 0 ? right - 1 : count - 1;
-		return doc->nodes[before ? left : right].interpolated;
+		return doc->nodes[before ? left : right].interpolated();
 	}
 
 	ParamAddress address_;

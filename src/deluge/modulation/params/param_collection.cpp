@@ -23,6 +23,7 @@
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/param_ids.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
@@ -33,6 +34,7 @@
 #include "processing/players/binding.h"
 #include "processing/players/played_set.h"
 #include "processing/players/player_commands.h"
+#include "project/baselines.h"
 #include "project/param_edit.h"
 #include <algorithm>
 #include <vector>
@@ -52,7 +54,8 @@ ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* 
 
 ParamCollection::ParamCollection(const ParamCollection& other)
     : objectSize(other.objectSize), serial_(g_nextSerial.fetch_add(1, std::memory_order_relaxed)),
-      positioned_(other.positioned()), lastPlayedPos_(other.lastPlayedPos_), lastPlayedLength_(other.lastPlayedLength_),
+      baselines_(other.baselines_), baselineOwner_(other.baselineOwner_), positioned_(other.positioned()),
+      lastPlayedPos_(other.lastPlayedPos_), lastPlayedLength_(other.lastPlayedLength_),
       lastPlayedReversed_(other.lastPlayedReversed_) {
 	// A copy shows its lanes where its source was last played or positioned, as the source does
 	deluge::modulation::LanePublication::made(*this);
@@ -61,16 +64,18 @@ ParamCollection::ParamCollection(const ParamCollection& other)
 deluge::project::LaneView ParamCollection::playedLane(int32_t paramId) {
 	if (deluge::memory::onRenderTier() && hasWorkingCopies()) {
 		if (const deluge::project::DocAutoParam* copy = deluge::modulation::workingCopy(*this, paramId)) {
-			return deluge::project::LaneView::of(*copy); // a lane being recorded plays what the render writes
+			// a lane being recorded plays what the render writes
+			return deluge::project::LaneView::of(*copy, baselineOf(paramId), paramRange());
 		}
 	}
 	if (const deluge::modulation::LaneSnapshot* snapshot = deluge::modulation::snapshotToPlay(*this)) {
 		const deluge::modulation::PublishedLane* lane = snapshot->find(paramId);
-		return (lane != nullptr) ? lane->view() : deluge::project::LaneView{};
+		return (lane != nullptr) ? lane->view(snapshot->frame(paramId)) : deluge::project::LaneView{};
 	}
 	deluge::modulation::noteRenderModelRead(); // in record mode, or a collection not yet published
 	const deluge::project::DocAutoParam* lane = findDocParamForKey(paramId);
-	return (lane != nullptr) ? deluge::project::LaneView::of(*lane) : deluge::project::LaneView{};
+	return (lane != nullptr) ? deluge::project::LaneView::of(*lane, baselineOf(paramId), paramRange())
+	                         : deluge::project::LaneView{};
 }
 
 void ParamCollection::forEachLane(
@@ -82,8 +87,40 @@ void ParamCollection::forEachLane(
 	});
 }
 
-void ParamCollection::forEachBase(deluge::base::function_ref<void(int32_t key, int32_t base)> visit) {
-	forEachStoredLane([&](int32_t key, const deluge::project::DocAutoParam& lane) { visit(key, lane.current_value); });
+void ParamCollection::forEachBase(
+    deluge::base::function_ref<void(int32_t key, int64_t clip_offset, int32_t baseline)> visit) {
+	forEachStoredLane(
+	    [&](int32_t key, const deluge::project::DocAutoParam& lane) { visit(key, lane.clip_offset, baselineOf(key)); });
+}
+
+int32_t ParamCollection::baselineOf(int32_t key) {
+	if (baselines_ == nullptr) {
+		return 0;
+	}
+	const deluge::modulation::params::Kind kind = getParamKind();
+	return deluge::project::baseline_of(*baselines_, baselineOwner_, deluge::bridge::spaceOf(kind),
+	                                    deluge::bridge::paramIdOf(kind, key));
+}
+
+void ParamCollection::rebaseTo(const deluge::project::Baselines* baselines, deluge::project::OwnerId owner) {
+	if (hasBaselineOwner(baselines, owner) || (baselines_ == nullptr && baselines == nullptr)) {
+		return;
+	}
+	// Each lane's value stays: its offset from the old baseline becomes one from the new
+	std::vector<std::pair<int32_t, int32_t>> old;
+	forEachStoredLane(
+	    [&](int32_t key, const deluge::project::DocAutoParam&) { old.emplace_back(key, baselineOf(key)); });
+	setBaselineOwner(baselines, owner);
+	for (const auto& [key, before] : old) {
+		const int32_t after = baselineOf(key);
+		if (after != before) {
+			deluge::project::DocAutoParam* lane = findDocParamForKey(key);
+			lane->clip_offset = deluge::project::add_saturating(lane->clip_offset, int64_t{before} - after);
+		}
+	}
+	if (!old.empty()) {
+		deluge::modulation::markLanesChanged(*this);
+	}
 }
 
 void ParamCollection::forEachLaneAppended(
@@ -100,7 +137,8 @@ void ParamCollection::forEachLaneAppended(
 		appended.push_back(key);
 		const deluge::project::DocAutoParam* lane = findDocParamForKey(key);
 		deluge::project::DocAutoParam copy = lane != nullptr ? *lane : deluge::project::DocAutoParam{};
-		deluge::project::appendParam(copy, *src, oldLength, reverseThisRepeatWithLength, pingpongingGenerally);
+		deluge::project::appendParam(frameOf(key), copy, *src, oldLength, reverseThisRepeatWithLength,
+		                             pingpongingGenerally);
 		if (!copy.nodes.empty()) {
 			visit(key, copy);
 		}

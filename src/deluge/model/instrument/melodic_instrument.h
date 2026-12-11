@@ -55,22 +55,25 @@ public:
 	/// @brief The base's, and the clipless bend ranges the track's element held, which the read keeps until here.
 	void seedDocOutputIdentity() override;
 
-	void offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable, bool on,
-	                       int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
+	void offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::GroupRef from,
+	                       bool on, int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
 	                       bool* doingMidiThru) override;
-	void receivedNote(ModelStackWithTimelineCounter* modelStack, MIDICable& cable, bool on, int32_t midiChannel,
-	                  MIDIMatchType match, int32_t note, int32_t velocity, bool shouldRecordNotes, bool* doingMidiThru);
-	void offerReceivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-	                            uint8_t channel, uint8_t data1, uint8_t data2, bool* doingMidiThru) override;
-	void receivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
+	void receivedNote(ModelStackWithTimelineCounter* modelStack, deluge::midi::GroupRef from, bool on,
+	                  int32_t midiChannel, MIDIMatchType match, int32_t note, int32_t velocity, bool shouldRecordNotes,
+	                  bool* doingMidiThru);
+	void offerReceivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+	                            deluge::midi::GroupRef from, uint8_t channel, uint8_t data1, uint8_t data2,
+	                            bool* doingMidiThru) override;
+	void receivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::GroupRef from,
 	                       MIDIMatchType match, uint8_t channel, uint8_t data1, uint8_t data2, bool* doingMidiThru);
-	void offerReceivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
+	void offerReceivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::GroupRef from,
 	                     uint8_t channel, uint8_t ccNumber, uint8_t value, bool* doingMidiThru) override;
-	void receivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable, MIDIMatchType match,
-	                uint8_t channel, uint8_t ccNumber, uint8_t value, bool* doingMidiThru);
-	void offerReceivedAftertouch(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-	                             int32_t channel, int32_t value, int32_t noteCode, bool* doingMidiThru) override;
-	void receivedAftertouch(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
+	void receivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::GroupRef from,
+	                MIDIMatchType match, uint8_t channel, uint8_t ccNumber, uint8_t value, bool* doingMidiThru);
+	void offerReceivedAftertouch(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+	                             deluge::midi::GroupRef from, int32_t channel, int32_t value, int32_t noteCode,
+	                             bool* doingMidiThru) override;
+	void receivedAftertouch(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::GroupRef from,
 	                        MIDIMatchType match, int32_t channel, int32_t value, int32_t noteCode, bool* doingMidiThru);
 	bool setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) override;
 	bool isNoteRowStillAuditioningAsLinearRecordingEnded(NoteRow* noteRow) final;
@@ -107,8 +110,8 @@ public:
 		return oldValue != newValue;
 	}
 
-	void offerBendRangeUpdate(ModelStack* modelStack, MIDICable& cable, int32_t channelOrZone, int32_t whichBendRange,
-	                          int32_t bendSemitones) override;
+	void offerBendRangeUpdate(ModelStack* modelStack, deluge::midi::GroupRef from, int32_t channelOrZone,
+	                          int32_t whichBendRange, int32_t bendSemitones) override;
 
 	Arpeggiator arpeggiator;
 

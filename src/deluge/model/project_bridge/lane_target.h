@@ -31,6 +31,7 @@
 #include "model/lane_owner.h"
 #include "plugin/types/param_kind.h"
 #include "project/param_address.h"
+#include "project/param_layers.h"
 
 #include <cstdint>
 #include <optional>
@@ -110,6 +111,10 @@ struct LaneTarget {
 /// @param target The lane.
 /// @return The store, or null for a lane nothing holds.
 [[nodiscard]] project::DocAutoParam* doc_of(const LaneTarget& target);
+
+/// @brief [interaction] The frame @p target's lane is held in: its collection's owner's baseline for it, else (no
+///        collection) the baseline its address names in its song, else baseline 0.
+[[nodiscard]] project::LaneFrame frame_of(const LaneTarget& target);
 
 /// @brief [render] or [interaction] Tells @p stack's collection its param changed, through the lane @p stack stands
 ///        for (target_of): the one place an engine stack becomes a notify's lane.

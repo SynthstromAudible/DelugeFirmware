@@ -87,13 +87,7 @@ std::optional<project::ParamAddress> lpf_address() {
 	return project::ParamAddress::of(owner.owner, *target, owner.clip_id);
 }
 
-std::vector<project::ParamNode> nodes_of(const project::ParamAddress& address) {
-	std::vector<project::ParamNode> out;
-	if (const project::DocAutoParam* lane = currentSong->project.resolveParam(address)) {
-		out.assign(lane->nodes.begin(), lane->nodes.end());
-	}
-	return out;
-}
+using am::nodes_of;
 
 /// @brief The lane's nodes as `pos/value`, `~` marking a ramped one.
 std::string text_of(const std::vector<project::ParamNode>& nodes) {

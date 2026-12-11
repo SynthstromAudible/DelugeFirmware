@@ -858,7 +858,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		side.feed(diff::Step::press(ButtonId::Learn, true), ++at);
 		side.feed(diff::Step::pad(16, 0, true), ++at);
 		(void)side.frame(at += 100);
-		expect(sessionView.noteOnReceivedForMidiLearn(deluge::ui::test::learn_cable(), 1, 60, 100))
+		expect(sessionView.noteOnReceivedForMidiLearn(deluge::midi::group_of(deluge::ui::test::learn_cable()), 1, 60, 100))
 		    .to_be_true("the learn took it");
 		expect(clip->muteMIDICommand.containsSomething()).to_be_true("the clip's launch learned");
 		side.feed(diff::Step::pad(16, 0, false), ++at);

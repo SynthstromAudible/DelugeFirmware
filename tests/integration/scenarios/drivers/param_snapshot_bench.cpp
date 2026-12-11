@@ -121,7 +121,8 @@ int param_snapshot_bench_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			deluge::project::DocAutoParam& dp = storeSet->params[p];
 			dp.nodes.erase(dp.nodes.begin(), dp.nodes.end());
 			for (int32_t n = 0; n < nodeCount; n++) {
-				deluge::project::setNodeAtPos(dp, n, n * 1000, false); // positions 0..nodeCount-1 (< loop 128)
+				deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, dp, n, n * 1000,
+				                              false); // positions 0..nodeCount-1 (< loop 128)
 			}
 		}
 
@@ -135,7 +136,7 @@ int param_snapshot_bench_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		// Strategy B — write the store then re-project the whole set (the fallback the incremental patch replaces).
 		Clock::time_point b0 = Clock::now();
 		for (int32_t i = 0; i < kEdits; i++) {
-			storeSet->params[kParam].current_value = i;
+			set_base(storeSet->params[kParam], 0, i);
 			engineSet->projectFromStoreAfterRead(summary);
 		}
 		Clock::time_point b1 = Clock::now();

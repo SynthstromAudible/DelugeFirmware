@@ -127,7 +127,7 @@ int preset_parse_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			ParamManager* manager = deluge::bridge::held_params(sound, nullptr);
 			PatchedParamSet* patched = manager != nullptr ? manager->getPatchedParamSet() : nullptr;
 			check(patched != nullptr
-			          && patched->docForParam(deluge::modulation::params::LOCAL_LPF_RESONANCE)->current_value == 0,
+			          && base_value(0, *patched->docForParam(deluge::modulation::params::LOCAL_LPF_RESONANCE)) == 0,
 			      "an unstamped synth's resonance reads as its file says");
 		}
 	}

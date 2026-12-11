@@ -28,6 +28,7 @@
 #include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/arp_bridge.h"
+#include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
@@ -158,6 +159,8 @@ void SoundDrum::writeToFile(Serializer& writer, bool savingSong, ParamManager* p
 
 	if (savingSong) {
 		Drum::writeMIDICommandsToFile(writer, song);
+		deluge::bridge::writeBaselines(writer, *song, deluge::bridge::baselineOwnerOf(*this),
+		                               deluge::bridge::BaselineHolder::SOUND);
 	}
 
 	writer.writeClosingTag("sound", true, true);

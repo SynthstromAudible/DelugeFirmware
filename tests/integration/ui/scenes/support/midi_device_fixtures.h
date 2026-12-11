@@ -14,8 +14,11 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/l10n.h"
 
+#include "integration/scenarios/support/usb_midi_capture.h"
 #include "io/midi/midi_device.h"
+#include "libdeluge/midi_io.h"
 #include "model/song/song.h"
+#include "support/spec_device.h"
 
 #include "support/menu_context.h"
 #include "support/song_fixture.h"
@@ -29,75 +32,89 @@
 namespace deluge::ui::scenes::spec::mididev {
 
 namespace nodes = deluge::ui::scenes::menu::nodes;
+namespace usb = deluge::scenarios::usb_midi;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 
-/// @brief A cable the fixture owns outright.
+/// @brief A device the fixture owns outright, which **records what was sent** to it: how the member-channel write's MCM
+///        tail is checked rather than assumed.
 ///
-/// `MIDICable` is abstract (six pure virtuals) and none of the shipped cable types can be built in a host spec without
-/// a USB or DIN backend behind it. This one additionally **records what was sent**, which is how the member-channel
-/// write's MCM tail is checked rather than assumed.
-struct SpecCable final : ::MIDICable {
-	explicit SpecCable(const char* n) : display{n} {}
-	void writeToFlash(uint8_t*) override {}
-	char const* getDisplayName() override { return display; }
-	void sendMessage(deluge::midi::Message message) override {
-		sent.push_back(std::to_string(message.channel) + ":" + std::to_string(message.data1) + "="
-		               + std::to_string(message.data2));
+/// A hosted device routed to the harness's USB peripheral on its own cable; what it sent is read back from the
+/// harness's out-take.
+struct SpecCable final : deluge::ui::test::SpecDevice {
+	explicit SpecCable(const char* n, uint8_t cable = 11) : SpecDevice(n), cable_{cable} {}
+
+	/// @brief Routes the device to the harness's USB connection, attaching it.
+	void attach() {
+		deluge_host_usb_midi_attach(true);
+		routes().clear();
+		(void)routes().add({.port = deluge_midi_usb_port(0, 0), .group = cable_, .may_send = true});
 	}
-	void sendSysex(const uint8_t*, int32_t) override {}
-	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
 
-	const char* display;
-	std::vector<std::string> sent;
+	/// @brief Each control change sent to this device since the last call (or `forget_sent`), as `ch:data1=data2`.
+	std::vector<std::string> sent() {
+		for (const auto& packet : usb::on_cable(usb::take_usb(), cable_)) {
+			if ((packet[0] & 0x0F) == 0xB) {
+				sent_.push_back(std::to_string(packet[1] & 0x0F) + ":" + std::to_string(packet[2]) + "="
+				                + std::to_string(packet[3]));
+			}
+		}
+		return sent_;
+	}
+	/// @brief Forgets what was sent so far.
+	void forget_sent() {
+		(void)usb::take_usb();
+		sent_.clear();
+	}
 
-protected:
-	void writeReferenceAttributesToFile(Serializer&) override {}
+private:
+	uint8_t cable_;
+	std::vector<std::string> sent_;
 };
 
 /// @brief Every field the page can touch, on both cables, as one string.
 ///
-/// Five per-cable settings and both `MIDIPort`s' two member-channel numbers, for cable A **and** cable B. A hook wired
+/// Five per-cable settings and both directions' two member-channel numbers, for cable A **and** cable B. A hook wired
 /// to the wrong field, the wrong port or the wrong cable moves this string; a hook that merely round-trips through
 /// itself does not.
 struct CableState {
-	static std::string of(::MIDICable& c) {
-		std::string s{c.getDisplayName()};
-		s += " vel=" + std::to_string(c.defaultVelocityToLevel);
-		s += " sendClock=" + std::to_string(int(c.sendClock));
-		s += " recvClock=" + std::to_string(int(c.receiveClock));
-		s += " relative=" + std::to_string(int(c.is_relative));
-		s += " thru=" + std::to_string(int(c.midi_thru));
+	static std::string of(deluge::midi::Device& c) {
+		std::string s{displayName(c)};
+		s += " vel=" + std::to_string(c.settings().velocity_to_level);
+		s += " sendClock=" + std::to_string(int(c.settings().send_clock));
+		s += " recvClock=" + std::to_string(int(c.settings().receive_clock));
+		s += " relative=" + std::to_string(int(c.settings().relative));
+		s += " thru=" + std::to_string(int(c.settings().thru));
 		for (int32_t p = 0; p < 2; p++) {
 			s += (p == 0 ? " in[" : " out[");
-			s += std::to_string(c.ports[p].lowerZoneLastMemberChannel()) + ","
-			     + std::to_string(c.ports[p].upperZoneLastMemberChannel()) + "]";
+			s += std::to_string(c.group().zones(midiDirection(static_cast<int32_t>(p))).lower_last_member()) + ","
+			     + std::to_string(c.group().zones(midiDirection(static_cast<int32_t>(p))).upper_last_member()) + "]";
 		}
 		return s;
 	}
-	static std::string capture(::MIDICable& a, ::MIDICable& b) { return of(a) + " | " + of(b); }
+	static std::string capture(deluge::midi::Device& a, deluge::midi::Device& b) { return of(a) + " | " + of(b); }
 };
 
 /// @brief Put both cables into a known, **asymmetric** baseline: every field differs from every other and A differs
 ///        from B, so any mis-wiring lands on a value the correct wiring would not have produced.
 inline void baseline(SpecCable& a, SpecCable& b) {
-	a.defaultVelocityToLevel = 0;
-	a.sendClock = true;
-	a.receiveClock = false;
-	a.is_relative = false;
-	a.midi_thru = true;
-	a.ports[0].setZoneLastMemberChannels(3, 12);
-	a.ports[1].setZoneLastMemberChannels(5, 10);
-	a.sent.clear();
+	a.settings().velocity_to_level = 0;
+	a.settings().send_clock = true;
+	a.settings().receive_clock = false;
+	a.settings().relative = false;
+	a.settings().thru = true;
+	(void)a.group().set_zones(deluge::midi::Direction::In, 3, 12);
+	(void)a.group().set_zones(deluge::midi::Direction::Out, 5, 10);
+	a.forget_sent();
 
-	b.defaultVelocityToLevel = 1073741824;
-	b.sendClock = false;
-	b.receiveClock = true;
-	b.is_relative = true;
-	b.midi_thru = false;
-	b.ports[0].setZoneLastMemberChannels(1, 14);
-	b.ports[1].setZoneLastMemberChannels(2, 13);
-	b.sent.clear();
+	b.settings().velocity_to_level = 1073741824;
+	b.settings().send_clock = false;
+	b.settings().receive_clock = true;
+	b.settings().relative = true;
+	b.settings().thru = false;
+	(void)b.group().set_zones(deluge::midi::Direction::In, 1, 14);
+	(void)b.group().set_zones(deluge::midi::Direction::Out, 2, 13);
+	b.forget_sent();
 }
 
 /// @brief The two cables, and the settings-root context that points at the first of them.
@@ -119,8 +136,9 @@ inline Fixture& fixture() {
 		deluge::base::notify::dirty().drain();
 		Fixture k;
 		k.song = spec::make_synth_song();
-		k.a = std::make_unique<SpecCable>("CABLE A");
-		k.b = std::make_unique<SpecCable>("CABLE B");
+		k.a = std::make_unique<SpecCable>("CABLE A", 9);
+		k.b = std::make_unique<SpecCable>("CABLE B", 10);
+		k.a->attach();
 		// The settings root's own context: no clip, not a session root. `context_for` never assigns `midi_device` --
 		// the device list publishes it -- so each example sets it, as `MenuScene::after_render` would.
 		k.ctx = spec::ctx_of(*k.song.song, deluge::gui::menuViewOf(nullptr), 0, false, false, false, false);

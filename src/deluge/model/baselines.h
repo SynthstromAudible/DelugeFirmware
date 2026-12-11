@@ -1,5 +1,5 @@
 /*
- * Copyright © 2024 Synthstrom Audible Limited
+ * Copyright © 2026 Synthstrom Audible Limited
  *
  * This file is part of The Synthstrom Audible Deluge Firmware.
  *
@@ -17,19 +17,21 @@
 
 #pragma once
 
-#include "deluge/io/midi/cable_types/usb_common.h"
+/// @file
+/// @brief Engine-facing edits of each owner's baselines (project/baselines.h): the model's change, and every
+/// collection reading the owner's baselines published again.
 
-class MIDICableUSBUpstream final : public MIDICableUSB {
-public:
-	MIDICableUSBUpstream(uint8_t portNum, bool mpe, bool clock_in) : MIDICableUSB(portNum) {
-		if (mpe) {
-			for (auto& port : ports) {
-				port.setZoneLastMemberChannels(7, 8);
-			}
-		}
-		receiveClock = clock_in;
-	}
-	void writeReferenceAttributesToFile(Serializer& writer) override;
-	void writeToFlash(uint8_t* memory) override;
-	char const* getDisplayName() override;
-};
+#include "plugin/types/param.h"
+#include "project/param_address.h"
+
+#include <cstdint>
+
+class Song;
+
+namespace deluge::model {
+
+/// @brief Make @p value the baseline of param @p id of @p owner in @p song (project::set_baseline): every clip's
+/// value moves with it, and each collection reading the owner's baselines is published again, sharing its lanes.
+void set_baseline(::Song& song, const project::OwnerId& owner, plugin::ParamId id, int32_t value);
+
+} // namespace deluge::model

@@ -17,6 +17,7 @@
 
 #include "model/snapshot/param_snapshot.h"
 
+#include "project/baselines.h"        // deluge::project::baseline_for
 #include "project/param_automation.h" // DocAutoParam
 #include "project/param_edit.h"       // deluge::project::setValueForRegion
 #include "project/song.h"             // Song::resolveParam
@@ -27,6 +28,7 @@ std::optional<deluge::project::RegionWriteResult>
 ParamSnapshot::applyPatch(deluge::project::Song& model, const deluge::project::ParamAddress& address, int32_t value,
                           int32_t pos, int32_t length, const std::optional<RegionContext>& region) {
 	deluge::project::DocAutoParam* doc = model.resolveParam(address);
+	const deluge::project::LaneFrame frame{.baseline = deluge::project::baseline_for(model, address)};
 	if (doc == nullptr) {
 		// Engine-only lane (owner not yet id-addressed): nothing to patch in the model; the engine's own store
 		// still carries it. The coarse rebuild (projectFromStoreAfterRead) covers the load path.
@@ -35,21 +37,21 @@ ParamSnapshot::applyPatch(deluge::project::Song& model, const deluge::project::P
 
 	if (!region.has_value()) {
 		// Scalar path (the length==0 / no-timeline route in setValuePossiblyForRegion): the effect is a plain
-		// current_value sync. Nodes are untouched for an unautomated param, and an automated param's node array
+		// base sync. Nodes are untouched for an unautomated param, and an automated param's node array
 		// is likewise not rewritten by the scalar path.
-		deluge::project::set_base(*doc, value);
+		deluge::project::set_base(*doc, frame.baseline, value);
 		return std::nullopt;
 	}
 
 	// Region path (nonzero length + a live timeline counter): reproduce AutoParam::setValueForRegion's node/value
 	// mutation exactly, via the DOM kernel, which is bit-equivalent to it (checked across the engine==DOM matrix in
 	// tests/integration/scenarios/drivers/param_projection.cpp). The kernel writes doc->nodes and — when the playhead
-	// is inside the edited region, or playback is stopped — doc->current_value, and returns the engine's
+	// is inside the edited region, or playback is stopped — the lane's base, and returns the engine's
 	// `automationChanged` (nullopt when pos is at/past effectiveLength).
 	const RegionContext& r = *region;
-	return deluge::project::setValueForRegion(*doc, static_cast<uint32_t>(pos), static_cast<uint32_t>(length), value,
-	                                          r.effectiveLength, r.interpolation.ramp_in, r.interpolation.ramp_out,
-	                                          r.recordingLinearly, r.clockActive, r.livePos,
+	return deluge::project::setValueForRegion(frame, *doc, static_cast<uint32_t>(pos), static_cast<uint32_t>(length),
+	                                          value, r.effectiveLength, r.interpolation.ramp_in,
+	                                          r.interpolation.ramp_out, r.recordingLinearly, r.clockActive, r.livePos,
 	                                          r.currentlyPlayingReversed);
 }
 

@@ -173,7 +173,7 @@ Error SetParamValue::write(Context& ctx, const bridge::LaneTarget& lane) {
 		return Error::NONE;
 	}
 
-	// The region store write is model-first for every clock state — applyPatch writes the nodes + current_value (via
+	// The region store write is model-first for every clock state — applyPatch writes the nodes + base (via
 	// the DOM kernel), and projectRegionFromStore derives the engine RT tail (cursor + interpolation-reset /
 	// UI-notify + notify) from the branch the kernel took (RegionWriteResult). The undo snapshot is taken AHEAD of
 	// the patch, with the same getNewAction + record call setValueForRegion makes, so held-pad region drags

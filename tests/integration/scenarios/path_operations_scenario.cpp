@@ -30,7 +30,7 @@
 ///
 /// ## Replies are captured, not inferred
 ///
-/// A loopback `MIDICable` records what `sendMsg` sent. Asserting the filesystem effect instead would
+/// A loopback `deluge::midi::Device` records what `sendMsg` sent. Asserting the filesystem effect instead would
 /// pass for a request path that stopped replying altogether, which is exactly the failure deferring a
 /// reply risks.
 
@@ -38,6 +38,7 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/tier_window.h"
+#include "scenarios/support/usb_midi_capture.h"
 
 #include "libdeluge/file_directory.h"
 #include "libdeluge/file_io.h"
@@ -185,38 +186,9 @@ uint32_t tierSyncCount(const char* name) {
 	return UINT32_MAX;
 }
 
-/// A `MIDICable` that keeps what was sent to it instead of putting it on a wire.
-///
-/// `sendSysex` is pure virtual, which is what makes this possible at all. The other five pure
-/// virtuals get minimal bodies -- except `sendBufferSpace`, whose return value matters: a zero would
-/// have the SysEx path decline to send and the gate would read "no reply" for a reply that was never
-/// attempted.
-class LoopbackCable final : public MIDICable {
-public:
-	void writeToFlash(uint8_t* /*memory*/) override {}
-	char const* getDisplayName() override { return "PO-LOOPBACK"; }
-	void sendMessage(deluge::midi::Message /*message*/) override {}
-
-	void sendSysex(const uint8_t* data, int32_t len) override {
-		lastReply.assign(reinterpret_cast<const char*>(data), static_cast<size_t>(len));
-		// Kept in ARRIVAL order, beside `lastReply`: `sysex_queue_drains` (below) queues several
-		// requests before any of them is answered, and the job answering them may now run several in
-		// a row -- reactively, not on this gate's own tick -- before the gate looks again. `lastReply`
-		// alone would have already been overwritten by the time that happens; the history has not.
-		history.push_back(lastReply);
-		replies++;
-	}
-
-	/// Nonzero deliberately -- see the class doc.
-	[[nodiscard]] size_t sendBufferSpace() const override { return 1024; }
-	void writeReferenceAttributesToFile(Serializer& /*writer*/) override {}
-
-	std::string lastReply;
-	std::vector<std::string> history;
-	int32_t replies = 0;
-};
-
-LoopbackCable g_cable;
+/// The device the requests come from: hosted, routed to the USB peripheral on cable 3, its replies read back from
+/// what the app sends there.
+deluge::scenarios::usb_midi::SysexLoopback g_cable{"PO-LOOPBACK", 3};
 
 /// The four verbs this gate drives, with the request each sends and the reply tag it must get back.
 ///
@@ -423,7 +395,7 @@ void sendVerb(const VerbCase& verb) {
 	buffer[0] = 0;
 	buffer[1] = static_cast<uint8_t>(1 + g_verbIndex); // a distinct sequence number per verb
 	memcpy(buffer + 2, verb.json, jsonLen);
-	smSysex::sysexReceived(g_cable, buffer, static_cast<int32_t>(jsonLen + 2));
+	smSysex::sysexReceived(deluge::midi::group_of(g_cable.device), buffer, static_cast<int32_t>(jsonLen + 2));
 }
 
 /// Feed a `ping` request in as a real SysEx message carrying `seq`, which the reply echoes back
@@ -436,7 +408,7 @@ void sendPing(uint8_t seq) {
 	buffer[0] = 0;
 	buffer[1] = seq;
 	memcpy(buffer + 2, json, jsonLen);
-	smSysex::sysexReceived(g_cable, buffer, static_cast<int32_t>(jsonLen + 2));
+	smSysex::sysexReceived(deluge::midi::group_of(g_cable.device), buffer, static_cast<int32_t>(jsonLen + 2));
 }
 
 /// Whether `path` names a file that is there. The gate's own check, made with the synchronous API.
@@ -549,7 +521,7 @@ void runTick() {
 		// All three queued before this tick's `handleNextSysEx` call has a chance to run again -- the
 		// gate for `sysex_queue_drains`: messages that arrive together must still each get answered, in
 		// the order they arrived, not just the first. The job may now answer all three reactively,
-		// before this scenario's own tick looks again -- see `LoopbackCable::history`.
+		// before this scenario's own tick looks again -- see `SysexLoopback::history`.
 		for (uint8_t seq : kQueueSeqs) {
 			sendPing(seq);
 		}
@@ -1038,8 +1010,11 @@ void deluge_scenario_path_operations_begin(void) {
 	g_deleteBefore = {};
 	g_sawPending = false;
 	g_listedWhilePending = false;
+	g_cable.attach();
+	g_cable.collect();
 	g_cable.replies = 0;
 	g_cable.lastReply.clear();
+	g_cable.history.clear();
 }
 
 bool deluge_scenario_path_operations_complete(void) {
@@ -1056,7 +1031,8 @@ void deluge_scenario_path_operations_dispatch_step(void) {
 	// exists to prove THAT path -- a message queued via sysexReceived must make the job ask for its
 	// own run, or nothing would ever process it. A direct call here would make every request below
 	// pass even with that self-request deleted, which is exactly the regression this gate exists to
-	// catch.
+	// catch. Collecting only sends on what the job already began and reads the replies back.
+	g_cable.collect();
 	runTick();
 	// Nothing this tick queued runs anywhere else: the step is done when the tick returns.
 	g_stepDone = true;

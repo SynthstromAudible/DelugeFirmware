@@ -23,7 +23,9 @@
 #include <cstdint>
 #include <optional>
 
-class MIDICable;
+namespace deluge::midi {
+class Device;
+} // namespace deluge::midi
 
 /// @file
 /// @brief The three real `shell::Service`s the guest runs, and the one call that wires them.

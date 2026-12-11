@@ -253,7 +253,7 @@ PatchCable* PatchCableSet::appendDefaultCable(PatchSource from, uint8_t to, int3
 	PatchCable* cable = appendCable({from, deluge::synth::CableTarget::param(to),
 	                                 static_cast<deluge::synth::CablePolarity>(PatchCable::getDefaultPolarity(from))});
 	if (cable != nullptr) {
-		cable->param.setBase(*docForParam(numPatchCables - 1), amount);
+		cable->param.setBase(*docForParam(numPatchCables - 1), baselineOfCable(numPatchCables - 1), amount);
 	}
 	return cable;
 }
@@ -937,12 +937,12 @@ void PatchCableSet::stripAutomation() {
 		if (!lane.nodes.empty()) {
 			// it keeps the depth it plays, read before its nodes go; an unusable cable plays nothing, and keeps its
 			// lane's value
-			const int32_t playing =
-			    c < numUsablePatchCables
-			        ? deluge::players::shownValue(*this, getParamId(patchCables[c].destination, patchCables[c].from))
-			        : lane.current_value;
+			const int32_t key = getParamId(patchCables[c].destination, patchCables[c].from);
+			const int32_t baseline = baselineOf(key);
+			const int32_t playing = c < numUsablePatchCables ? deluge::players::shownValue(*this, key)
+			                                                 : deluge::project::base_value(baseline, lane);
 			lane.nodes.clear();
-			deluge::project::set_base(lane, playing);
+			deluge::project::set_base(lane, baseline, playing);
 		}
 	}
 }
@@ -988,7 +988,7 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 		writer.writeTagNameAndSeperator("amount");
 		writer.write("\"");
 		patchCables[c].param.writeToFile(
-		    *docForParam(c), writer, writeAutomation,
+		    *docForParam(c), baselineOfCable(c), writer, writeAutomation,
 		    deluge::players::shownValue(*this, getParamId(patchCables[c].destination, patchCables[c].from)));
 		writer.write("\"");
 
@@ -1014,7 +1014,7 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 				writer.writeTagNameAndSeperator("amount");
 				writer.write("\"");
 				patchCables[d].param.writeToFile(
-				    *docForParam(d), writer, writeAutomation,
+				    *docForParam(d), baselineOfCable(d), writer, writeAutomation,
 				    deluge::players::shownValue(*this, getParamId(patchCables[d].destination, patchCables[d].from)));
 				writer.write("\"");
 				writer.closeTag(true);
@@ -1088,15 +1088,15 @@ void PatchCableSet::nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset,
 
 void PatchCableSet::grabVelocityToLevelFromMIDIInput(LearnedMIDI* midiInput) {
 	if (midiInput->containsSomething() && midiInput->cable) {
-		MIDICable* cable = midiInput->cable;
-		if (cable->hasDefaultVelocityToLevelSet()) {
+		deluge::midi::Device* cable = midiInput->cable;
+		if (cable->settings().velocity_to_level != 0) {
 
 			grabVelocityToLevelFromMIDICable(*cable);
 		}
 	}
 }
 
-void PatchCableSet::grabVelocityToLevelFromMIDICable(MIDICable& cable) {
+void PatchCableSet::grabVelocityToLevelFromMIDICable(deluge::midi::Device& cable) {
 
 	PatchCable* patchCable = getPatchCableFromVelocityToLevel();
 	if (!patchCable) {
@@ -1104,7 +1104,7 @@ void PatchCableSet::grabVelocityToLevelFromMIDICable(MIDICable& cable) {
 	}
 
 	const uint8_t c = static_cast<uint8_t>(patchCable - patchCables);
-	patchCable->param.setBase(*docForParam(c), cable.defaultVelocityToLevel);
+	patchCable->param.setBase(*docForParam(c), baselineOfCable(c), cable.settings().velocity_to_level);
 }
 
 PatchCable* PatchCableSet::getPatchCableFromVelocityToLevel() {

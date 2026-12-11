@@ -2118,7 +2118,8 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 		// logic can be found in View::noteOnReceivedForMidiLearn().
 		LearnedMIDI* midiInput = &((MelodicInstrument*)newInstrument)->midiInput;
 		if (midiInput->containsSomething() && midiInput->cable) {
-			MIDICable& cable = *midiInput->cable;
+			// A stored device has one group until 5b2, which decides which group a stored device means
+			deluge::midi::Device& cable = *midiInput->cable;
 
 			const std::optional<deluge::midi::Zone> zone = mpeZoneOf(midiInput->channelOrZone);
 
@@ -2126,8 +2127,8 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 
 			// MPE input
 			if (zone) {
-				newBendRanges[BEND_RANGE_MAIN] = cable.zoneBendRange(*zone, BEND_RANGE_MAIN);
-				newBendRanges[BEND_RANGE_FINGER_LEVEL] = cable.zoneBendRange(*zone, BEND_RANGE_FINGER_LEVEL);
+				newBendRanges[BEND_RANGE_MAIN] = zoneBendRange(cable.group(), *zone, BEND_RANGE_MAIN);
+				newBendRanges[BEND_RANGE_FINGER_LEVEL] = zoneBendRange(cable.group(), *zone, BEND_RANGE_FINGER_LEVEL);
 
 				if (newBendRanges[BEND_RANGE_FINGER_LEVEL]) {
 					if (!hasAnyPitchExpressionAutomationOnNoteRows()) {
@@ -2144,7 +2145,7 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 			// Normal single-channel MIDI input (a CC or program change names no channel and brings no bend range)
 			else {
 				if (midiInput->channelOrZone < IS_A_CC) {
-					newBendRanges[BEND_RANGE_MAIN] = cable.channelBendRange(midiInput->channelOrZone);
+					newBendRanges[BEND_RANGE_MAIN] = channelBendRange(cable.group(), midiInput->channelOrZone);
 				}
 probablyApplyBendRangeMain:
 				// If we actually have a bend range to apply...
@@ -3096,7 +3097,7 @@ loadInstrument:
 
 			deluge::model::initGlobalParams(&paramManager);
 			reader.match('{');
-			// Read the kit clip-level FX block DOM-first so the store holds the authoritative current_value, not
+			// Read the kit clip-level FX block DOM-first so the store holds the authoritative base, not
 			// just the nodes (initGlobalParams wrote the defaults into the store).
 			deluge::model::readGlobalParamsDomFirst(reader, &paramManager, readAutomationUpToPos);
 			reader.match('}');
@@ -3382,7 +3383,9 @@ expressionParam:
 				else if (!strcmp(tagName, "value")) {
 					if (param) {
 
-						Error error = param->readFromFile(*readTarget, reader, readAutomationUpToPos);
+						// A lane being read is over baseline 0 (its owner's baselines are taken after the read)
+						Error error = param->readFromFile(*readTarget, deluge::project::kUnownedBaseline, reader,
+						                                  readAutomationUpToPos);
 						if (error != Error::NONE) {
 							return error;
 						}
@@ -3398,14 +3401,15 @@ expressionParam:
 							// If channel pressure, gotta move and scale the values from how they were in the pre-V3.2
 							// firmware
 							if (paramId) {
-								param->transposeCCValuesToChannelPressureValues(*readTarget);
+								param->transposeCCValuesToChannelPressureValues(deluge::project::kUnownedFrame,
+								                                                *readTarget);
 							}
 
 							// Or if pitch bend, it'll no longer interpolate, so go place some new nodes. Actually even
 							// without this step, you can only just tell there's any problem.
 							else {
 								param->makeInterpolationGoodAgain(
-								    *readTarget, loopLength(),
+								    deluge::project::kUnownedFrame, *readTarget, loopLength(),
 								    22); // 22 is picked somewhat arbitrarily - see comment for function itself.
 							}
 						}
@@ -4941,10 +4945,11 @@ doNormal: // Wrap it back to the start.
 			deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
 			Error error = deluge::error_of(mpeParams->docForParam(m)->nodes.insertAt(0));
 			if (error == Error::NONE) {
-				ParamNode* firstNode = &mpeParams->docForParam(m)->nodes[0];
-				firstNode->pos = quantizedPos;
-				firstNode->value = value;
-				firstNode->interpolated = reversed;
+				deluge::project::DocAutoParam& lane = *mpeParams->docForParam(m);
+				deluge::project::RelativeParamNode& firstNode = lane.nodes[0];
+				firstNode.pos = quantizedPos;
+				deluge::project::set_node_value(0, lane, firstNode, value); // an expression lane: baseline 0
+				firstNode.set_interpolated(reversed);
 			}
 		}
 
@@ -4965,7 +4970,7 @@ doHomogenize:
 
 			// Special case for if linear recording, quantized later, right to end of effectiveLength.
 			if (quantizedPos >= effectiveLength) {
-				param->setNodeAtPos(*mpeParams->docForParam(m), quantizedPos, value, false);
+				param->setNodeAtPos(mpeParams->frameOf(m), *mpeParams->docForParam(m), quantizedPos, value, false);
 			}
 
 			// Or, normal case

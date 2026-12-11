@@ -35,6 +35,7 @@
 
 #include "support/clip_note_rig.h"
 #include "support/differential/differential.h"
+#include "support/lane_values.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
 
@@ -98,7 +99,7 @@ std::string lane(int32_t knob) {
 		return "no lane";
 	}
 	std::string out;
-	for (const auto& node : doc->nodes) {
+	for (const auto& node : deluge::test::resolved_nodes(*doc)) {
 		out += std::format("{}{}={}", out.empty() ? "" : " ", node.pos, node.value);
 	}
 	return out.empty() ? "-" : out;

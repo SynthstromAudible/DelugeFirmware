@@ -230,10 +230,10 @@ describe mapping_edit("LearnMapping", $ {
 		   expect(held(*f.song, target)).to_equal(command);
 		   expect(f.clip->muteMIDICommand.containsSomething()).to_be_true();
 		   // Not no cable, which would match every device while inputs are told apart by device.
-		   MIDICable* entry = deluge::bridge::find_cable(*command.device);
+		   deluge::midi::Device* entry = deluge::bridge::find_cable(*command.device);
 		   expect(entry).not_().to_be_null();
 		   expect(f.clip->muteMIDICommand.cable).to_equal(entry);
-		   expect(entry->connectionFlags).to_equal(0);
+		   expect(entry->connection().slots).to_equal(0);
 	   });
 
 	it("learns a sound kit row's knob as the row's, a sound's param, and not the kit's", _ {
@@ -293,7 +293,7 @@ describe mapping_edit("LearnMapping", $ {
 		deluge::midi::mappingIndex().clear();
 		const auto sectionHits = [&] {
 			int32_t hits = 0;
-			deluge::midi::mappingIndex().forEachCommand(MIDIDeviceManager::upstreamUSBMIDICable1, 2, 50,
+			deluge::midi::mappingIndex().forEachCommand(deluge::midi::group_of(MIDIDeviceManager::upstreamUSBMIDICable1), 2, 50,
 			                                            [&](const deluge::midi::IndexedEntry&) { hits++; });
 			return hits;
 		};

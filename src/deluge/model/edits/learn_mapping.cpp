@@ -114,11 +114,12 @@ bool bendAutomated(::ParamManager& params, bool forDrum) {
 /// A kit row's input learned from a note: the row's bend range from the note's channel or zone, and the cable's
 /// velocity-to-level default on the row in every kit clip.
 void laneInputLearned(Context& ctx, ::Kit& kit, ::Drum& drum, const InputLearn& input) {
-	const ::MIDICable& cable = *input.cable;
+	// A stored device has one group until 5b2, which decides which group a stored device means
+	const deluge::midi::Device& cable = *input.cable;
 	// A CC learned as a note names no channel or zone of the cable's, so it brings no bend range.
 	const std::optional<deluge::midi::Zone> zone = mpeZoneOf(input.channel_or_zone);
-	const int32_t bend = zone                              ? cable.zoneBendRange(*zone, BEND_RANGE_FINGER_LEVEL)
-	                     : input.channel_or_zone < IS_A_CC ? cable.channelBendRange(input.channel_or_zone)
+	const int32_t bend = zone ? zoneBendRange(cable.group(), *zone, BEND_RANGE_FINGER_LEVEL)
+	                     : input.channel_or_zone < IS_A_CC ? channelBendRange(cable.group(), input.channel_or_zone)
 	                                                       : 0;
 	::Clip* current = ctx.song.getCurrentClip();
 	if (bend != 0 && current != nullptr && current->type == ClipType::INSTRUMENT && current->output == &kit) {
@@ -128,7 +129,7 @@ void laneInputLearned(Context& ctx, ::Kit& kit, ::Drum& drum, const InputLearn& 
 			bendRangeFor(kit, clip, row, BEND_RANGE_FINGER_LEVEL, bend);
 		}
 	}
-	if (drum.type != DrumType::SOUND || cable.defaultVelocityToLevel == 0) {
+	if (drum.type != DrumType::SOUND || cable.settings().velocity_to_level == 0) {
 		return;
 	}
 	forEachClipOf(ctx.song, kit, [&](::Clip& clip) {
@@ -141,26 +142,27 @@ void laneInputLearned(Context& ctx, ::Kit& kit, ::Drum& drum, const InputLearn& 
 /// A track's input learned from a note: its bend ranges from the note's channel or zone, and, for a synth, the cable's
 /// velocity-to-level default in every clip it plays in.
 void trackInputLearned(Context& ctx, ::Instrument& instrument, const InputLearn& input) {
-	const ::MIDICable& cable = *input.cable;
+	// A stored device has one group until 5b2, which decides which group a stored device means
+	const deluge::midi::Device& cable = *input.cable;
 	// Null for a CV track with no clips.
 	::ParamManager* params = instrument.getParamManager(&ctx.song);
 	auto* active = static_cast<::InstrumentClip*>(instrument.getActiveClip());
 	int32_t main = 0;
 	if (const std::optional<deluge::midi::Zone> zone = mpeZoneOf(input.channel_or_zone)) {
-		main = cable.zoneBendRange(*zone, BEND_RANGE_MAIN);
-		const int32_t finger = cable.zoneBendRange(*zone, BEND_RANGE_FINGER_LEVEL);
+		main = zoneBendRange(cable.group(), *zone, BEND_RANGE_MAIN);
+		const int32_t finger = zoneBendRange(cable.group(), *zone, BEND_RANGE_FINGER_LEVEL);
 		if (finger != 0 && (active == nullptr || !active->hasAnyPitchExpressionAutomationOnNoteRows())
 		    && params != nullptr && params->getOrCreateExpressionParamSet() != nullptr) {
 			bendRangeFor(instrument, active, nullptr, BEND_RANGE_FINGER_LEVEL, finger); // the active clip's own
 		}
 	}
 	else if (input.channel_or_zone < IS_A_CC) {
-		main = cable.channelBendRange(input.channel_or_zone);
+		main = channelBendRange(cable.group(), input.channel_or_zone);
 	}
 	if (main != 0 && params != nullptr && !bendAutomated(*params, /*forDrum=*/false)) {
 		bendRangeFor(instrument, active, nullptr, BEND_RANGE_MAIN, main);
 	}
-	if (instrument.type != OutputType::SYNTH || cable.defaultVelocityToLevel == 0) {
+	if (instrument.type != OutputType::SYNTH || cable.settings().velocity_to_level == 0) {
 		return;
 	}
 	forEachClipOf(ctx.song, instrument, [&](::Clip& clip) {
@@ -197,14 +199,14 @@ void inputLearned(Context& ctx, const project::MappingTarget& target, const std:
 
 } // namespace
 
-void velocityCableFor(Context& ctx, project::OwnerId owner, ::Clip& clip, const ::MIDICable& cable) {
+void velocityCableFor(Context& ctx, project::OwnerId owner, ::Clip& clip, const deluge::midi::Device& cable) {
 	const deluge::synth::CableTarget volume =
 	    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolume);
 	SetPatchCable write{{.owner = owner,
 	                     .space = project::ParamSpace::ENGINE,
 	                     .id = deluge::bridge::cable_depth(PatchSource::Velocity, volume),
 	                     .clip_id = clip.id()},
-	                    cable.defaultVelocityToLevel,
+	                    cable.settings().velocity_to_level,
 	                    PatchCable::getDefaultPolarity(PatchSource::Velocity),
 	                    SetPatchCable::Write::SETUP};
 	(void)deluge::edits::apply(ctx, write);
@@ -314,7 +316,7 @@ void unlearnMappingFor(deluge::project::MappingTarget target) {
 }
 
 bool learnKnobFor(const deluge::model::LaneOwner& owner, const deluge::modulation::KnobTarget& param,
-                  ::MIDICable* cable, uint8_t noteOrCC, uint8_t channel) {
+                  deluge::midi::Device* cable, uint8_t noteOrCC, uint8_t channel) {
 	const std::optional<deluge::project::OwnerParamTarget> target = knobTargetIn(owner, param);
 	if (!target) {
 		return false; // a learned knob lives in the song's table, so its owner is one the song holds
@@ -338,8 +340,8 @@ bool learnKnobFor(const deluge::model::LaneOwner& owner, const deluge::modulatio
 	return deluge::edits::apply(ctx, edit) == Error::NONE;
 }
 
-bool learnKnobOn(const deluge::model::LaneOwner& owner, const deluge::modulation::KnobTarget& param, ::MIDICable* cable,
-                 int32_t whichKnob, int32_t modKnobMode, int32_t midiChannel) {
+bool learnKnobOn(const deluge::model::LaneOwner& owner, const deluge::modulation::KnobTarget& param,
+                 deluge::midi::Device* cable, int32_t whichKnob, int32_t modKnobMode, int32_t midiChannel) {
 	if (midiChannel >= 16) { // a mod knob: the owner's controls, which only a sound has
 		const std::optional<deluge::model::EffectsOwner> effects = deluge::model::effects_owner_of(owner);
 		if (!effects || effects->sound == nullptr

@@ -22,6 +22,8 @@
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
 
 #include <algorithm>
 #include <span>
@@ -45,11 +47,16 @@ constexpr uint32_t kLastSharedId = params::UNPATCHED_START + params::UNPATCHED_N
 void setRowsToDefaults(UnpatchedParamSet& set, std::span<const plugin::ParamInfo> table, uint32_t first, uint32_t last,
                        std::span<const plugin::ParamId> skip) {
 	for (const plugin::ParamInfo& info : table) {
-		if (info.id.value < first || info.id.value > last || std::ranges::contains(skip, info.id)) {
+		if (info.id.value < first || info.id.value > last) {
 			continue;
 		}
 		const int32_t p = unpatchedIndex(info.id);
-		set.params[p].setBase(*set.docForParam(p), info.default_value);
+		// The row says whether its automation holds values outright (tempo's), a row with no default too
+		project::set_absolute_nodes(*set.docForParam(p), set.baselineOf(p),
+		                            info.flags.has(plugin::ParamFlag::AbsoluteAutomation));
+		if (!std::ranges::contains(skip, info.id)) {
+			set.params[p].setBase(*set.docForParam(p), set.baselineOf(p), info.default_value);
+		}
 	}
 }
 
@@ -80,6 +87,7 @@ void initAudioClipParams(ParamManagerForTimeline* paramManager) {
 	initGlobalParams(paramManager);
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
 	unpatchedParams->params[params::UNPATCHED_VOLUME].setBase(*unpatchedParams->docForParam(params::UNPATCHED_VOLUME),
+	                                                          unpatchedParams->baselineOf(params::UNPATCHED_VOLUME),
 	                                                          -536870912);
 }
 

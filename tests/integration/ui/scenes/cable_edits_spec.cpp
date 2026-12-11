@@ -91,7 +91,7 @@ std::optional<Recorded> recorded(const spec::SongFixture& f, PatchSource source,
 	int32_t amount = 0;
 	for (const deluge::project::DocCableDepth& entry : set.depthStore()) {
 		if (entry.depth == depth) {
-			amount = entry.amount.current_value;
+			amount = base_value(0, entry.amount);
 		}
 	}
 	return Recorded{static_cast<Polarity>(set.records()[*index].polarity), amount};

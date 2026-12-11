@@ -167,11 +167,11 @@ uint8_t wireAttribFromFlags(const DelugeDirEntry& entry) {
 const int MaxSysExLength = 1024;
 
 struct SysExDataEntry {
-	MIDICable& cable;
+	deluge::midi::GroupRef from; ///< The device and group the request came from, which the reply goes back to
 	int32_t len;
 	uint8_t data[sysexBufferMax]{};
 
-	SysExDataEntry(MIDICable& forCable, int32_t newLen) : cable{forCable}, len{newLen} {}
+	SysExDataEntry(deluge::midi::GroupRef forGroup, int32_t newLen) : from{forGroup}, len{newLen} {}
 };
 
 deluge::deque<SysExDataEntry> SysExQ;
@@ -245,12 +245,12 @@ void smSysex::startReply(JsonSerializer& writer, JsonDeserializer& reader) {
 	writer.writeBlock(reply_hdr, sizeof(reply_hdr));
 }
 
-void smSysex::sendMsg(MIDICable& cable, JsonSerializer& writer) {
+void smSysex::sendMsg(deluge::midi::GroupRef from, JsonSerializer& writer) {
 	writer.writeByte(0xF7);
 
 	char* bitz = writer.getBufferPtr();
 	int32_t bw = writer.bytesWritten();
-	cable.sendSysex((const uint8_t*)bitz, bw);
+	midiEngine.send_sysex(from, (const uint8_t*)bitz, bw);
 };
 
 /// Start the card work an open needs: a size for a read, an empty file for a write.
@@ -302,7 +302,7 @@ FsWireStatus smSysex::closeFIL(FILdata* fp) {
 	return toWireStatus(status);
 }
 
-bool smSysex::openFile(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::openFile(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 	char const* tagName;
 	std::string path;
 	bool forWrite = false;
@@ -356,11 +356,11 @@ bool smSysex::openFile(MIDICable& cable, JsonDeserializer& reader) {
 	jWriter.writeAttribute("err", static_cast<uint8_t>(errCode));
 	jWriter.closeTag(true);
 
-	sendMsg(cable, jWriter);
+	sendMsg(from, jWriter);
 	return true;
 }
 
-bool smSysex::closeFile(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::closeFile(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 	int32_t fid = 0;
 	char const* tagName;
 	reader.match('{');
@@ -383,11 +383,11 @@ bool smSysex::closeFile(MIDICable& cable, JsonDeserializer& reader) {
 	jWriter.writeAttribute("err", static_cast<uint8_t>(errCode));
 	jWriter.closeTag(true);
 
-	sendMsg(cable, jWriter);
+	sendMsg(from, jWriter);
 	return true; // nothing to wait for: closing releases no handle
 }
 
-bool smSysex::deleteFile(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::deleteFile(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 	char const* tagName;
 	std::string path;
 	reader.match('{');
@@ -421,11 +421,11 @@ bool smSysex::deleteFile(MIDICable& cable, JsonDeserializer& reader) {
 	jWriter.writeOpeningTag("^delete", false, true);
 	jWriter.writeAttribute("err", static_cast<uint8_t>(errCode));
 	jWriter.closeTag(true);
-	sendMsg(cable, jWriter);
+	sendMsg(from, jWriter);
 	return true;
 }
 
-bool smSysex::createDirectory(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::createDirectory(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 	char const* tagName;
 	std::string path;
 	uint32_t date = 0;
@@ -479,11 +479,11 @@ bool smSysex::createDirectory(MIDICable& cable, JsonDeserializer& reader) {
 	jWriter.writeAttribute("path", path.c_str());
 	jWriter.writeAttribute("err", static_cast<uint8_t>(toWireStatus(status)));
 	jWriter.closeTag(true);
-	sendMsg(cable, jWriter);
+	sendMsg(from, jWriter);
 	return true;
 }
 
-bool smSysex::rename(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::rename(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 	char const* tagName;
 	std::string fromName;
 	std::string toName;
@@ -524,13 +524,13 @@ bool smSysex::rename(MIDICable& cable, JsonDeserializer& reader) {
 		jWriter.writeAttribute("to", toName.c_str());
 		jWriter.writeAttribute("err", static_cast<uint8_t>(errCode));
 		jWriter.closeTag(true);
-		sendMsg(cable, jWriter);
+		sendMsg(from, jWriter);
 	}
 	return true;
 }
 
 // Returns a block of directory entries as a Json array.
-bool smSysex::getDirEntries(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::getDirEntries(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 	std::string path;
 	path = "/";
 	uint32_t lineOffset = 0;
@@ -630,7 +630,7 @@ errorFound:;
 	jWriter.writeArrayEnding("list", true, false);
 	jWriter.writeAttribute("err", static_cast<uint8_t>(errCode));
 	jWriter.closeTag(true);
-	sendMsg(cable, jWriter);
+	sendMsg(from, jWriter);
 	return true;
 }
 
@@ -668,7 +668,7 @@ std::optional<deluge::io::Directory> smSysex::openDirectoryForSysex(const char* 
 	}
 }
 
-bool smSysex::readBlock(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::readBlock(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 	char const* tagName;
 	uint32_t addr = 0;
 	uint32_t size = blockBufferMax;
@@ -775,11 +775,11 @@ bool smSysex::readBlock(MIDICable& cable, JsonDeserializer& reader) {
 		working[0] = hiBits;
 		jWriter.writeBlock(working, pktSize + 1);
 	}
-	sendMsg(cable, jWriter);
+	sendMsg(from, jWriter);
 	return true;
 }
 
-bool smSysex::writeBlock(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::writeBlock(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 	char const* tagName;
 	uint32_t fileId = 0;
 	uint32_t addr = 0;
@@ -855,11 +855,11 @@ bool smSysex::writeBlock(MIDICable& cable, JsonDeserializer& reader) {
 	jWriter.writeAttribute("err", static_cast<uint8_t>(errCode));
 	jWriter.closeTag(true);
 
-	sendMsg(cable, jWriter);
+	sendMsg(from, jWriter);
 	return true;
 }
 
-bool smSysex::updateTime(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::updateTime(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 	char const* tagName;
 	uint32_t date = 0;
 	uint32_t time = 0;
@@ -904,12 +904,12 @@ bool smSysex::updateTime(MIDICable& cable, JsonDeserializer& reader) {
 	jWriter.writeOpeningTag("^utime", false, true);
 	jWriter.writeAttribute("err", static_cast<uint8_t>(errCode));
 	jWriter.closeTag(true);
-	sendMsg(cable, jWriter);
+	sendMsg(from, jWriter);
 	return true;
 }
 
 // A session ID or sid is a number used by clients to keep track of which messages belong to who.
-void smSysex::assignSession(MIDICable& cable, JsonDeserializer& reader) {
+void smSysex::assignSession(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 	char const* tagName;
 	std::string tag;
 	reader.match('{');
@@ -946,14 +946,14 @@ void smSysex::assignSession(MIDICable& cable, JsonDeserializer& reader) {
 	jWriter.writeAttribute("midMin", (sessionNum << SYSEX_SESSION_SHIFT) + 1);
 	jWriter.writeAttribute("midMax", (sessionNum << SYSEX_SESSION_SHIFT) + SYSEX_MSGID_MAX);
 	jWriter.closeTag(true);
-	sendMsg(cable, jWriter);
+	sendMsg(from, jWriter);
 }
 
-void smSysex::doPing(MIDICable& cable, JsonDeserializer& reader) {
+void smSysex::doPing(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 	startReply(jWriter, reader);
 	jWriter.writeOpeningTag("^ping", false, true);
 	jWriter.closeTag(true);
-	sendMsg(cable, jWriter);
+	sendMsg(from, jWriter);
 }
 
 uint32_t smSysex::decodeDataFromReader(JsonDeserializer& reader, uint8_t* dest, uint32_t destMax) {
@@ -965,12 +965,12 @@ uint32_t smSysex::decodeDataFromReader(JsonDeserializer& reader, uint8_t* dest, 
 	return amount;
 }
 
-void smSysex::sysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
+void smSysex::sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t len) {
 	if (len < 3) {
 		return;
 	}
 
-	SysExDataEntry& de = SysExQ.emplace_back(cable, len);
+	SysExDataEntry& de = SysExQ.emplace_back(from, len);
 	memcpy(de.data, data, len);
 	// The job has no gap and no wake: a message sitting in the queue with nobody asking for a run would
 	// never get one.
@@ -1047,55 +1047,55 @@ bool smSysex::processFrontSysEx() {
 	parser.match('{');
 	while (*(tagName = parser.readNextTagOrAttributeName())) {
 		if (!strcmp(tagName, "open")) {
-			done = openFile(de.cable, parser);
+			done = openFile(de.from, parser);
 			goto finished;
 		}
 		else if (!strcmp(tagName, "close")) {
-			done = closeFile(de.cable, parser);
+			done = closeFile(de.from, parser);
 			goto finished;
 		}
 		else if (!strcmp(tagName, "dir")) {
-			done = getDirEntries(de.cable, parser);
+			done = getDirEntries(de.from, parser);
 			goto finished;
 		}
 		else if (!strcmp(tagName, "read")) {
-			done = readBlock(de.cable, parser);
+			done = readBlock(de.from, parser);
 			goto finished;
 		}
 		else if (!strcmp(tagName, "write")) {
-			done = writeBlock(de.cable, parser);
+			done = writeBlock(de.from, parser);
 			goto finished; // Already skipped end.
 		}
 		else if (!strcmp(tagName, "delete")) {
-			done = deleteFile(de.cable, parser);
+			done = deleteFile(de.from, parser);
 			goto finished;
 		}
 		else if (!strcmp(tagName, "mkdir")) {
-			done = createDirectory(de.cable, parser);
+			done = createDirectory(de.from, parser);
 			goto finished;
 		}
 		else if (!strcmp(tagName, "rename")) {
-			done = rename(de.cable, parser);
+			done = rename(de.from, parser);
 			goto finished;
 		}
 		else if (!strcmp(tagName, "copy")) {
-			done = copyFile(de.cable, parser);
+			done = copyFile(de.from, parser);
 			goto finished;
 		}
 		else if (!strcmp(tagName, "move")) {
-			done = moveFile(de.cable, parser);
+			done = moveFile(de.from, parser);
 			goto finished;
 		}
 		else if (!strcmp(tagName, "utime")) {
-			done = updateTime(de.cable, parser);
+			done = updateTime(de.from, parser);
 			goto finished;
 		}
 		else if (!strcmp(tagName, "session")) {
-			assignSession(de.cable, parser);
+			assignSession(de.from, parser);
 			goto finished;
 		}
 		else if (!strcmp(tagName, "ping")) {
-			doPing(de.cable, parser);
+			doPing(de.from, parser);
 			goto finished;
 		}
 		parser.exitTag();
@@ -1168,7 +1168,7 @@ bool smSysex::performFileCopy(const FileOpParams& params, FsWireStatus* outCode)
 	return true;
 }
 
-bool smSysex::copyFile(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::copyFile(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 	FileOpParams params;
 
 	if (!parseFileOpParams(reader, params)) {
@@ -1186,11 +1186,11 @@ bool smSysex::copyFile(MIDICable& cable, JsonDeserializer& reader) {
 	jWriter.writeAttribute("to", params.getToPath());
 	jWriter.writeAttribute("err", static_cast<uint8_t>(errCode));
 	jWriter.closeTag(true);
-	sendMsg(cable, jWriter);
+	sendMsg(from, jWriter);
 	return true;
 }
 
-bool smSysex::moveFile(MIDICable& cable, JsonDeserializer& reader) {
+bool smSysex::moveFile(deluge::midi::GroupRef from, JsonDeserializer& reader) {
 	FileOpParams params;
 
 	if (!parseFileOpParams(reader, params)) {
@@ -1287,6 +1287,6 @@ bool smSysex::moveFile(MIDICable& cable, JsonDeserializer& reader) {
 	jWriter.writeAttribute("to", params.getToPath());
 	jWriter.writeAttribute("err", static_cast<uint8_t>(errCode));
 	jWriter.closeTag(true);
-	sendMsg(cable, jWriter);
+	sendMsg(from, jWriter);
 	return true;
 }

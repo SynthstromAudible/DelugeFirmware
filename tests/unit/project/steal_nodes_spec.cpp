@@ -14,7 +14,8 @@ DocAutoParam laneWithNodes(std::initializer_list<ParamNode> nodes) {
 	DocAutoParam p;
 	for (const ParamNode& node : nodes) {
 		int32_t i = p.nodes.insertSorted(node.pos).value_or(-1);
-		p.nodes[i] = node;
+		p.nodes[i].set_interpolated(node.interpolated);
+		set_node_value(0, p, p.nodes[i], node.value);
 	}
 	return p;
 }
@@ -26,7 +27,7 @@ describe steal_nodes("stealNodes", ${
 		// The region [100, 140) wraps to [0, 12): its only node is the one at 5, past the wrap.
 		DocAutoParam p = laneWithNodes({ParamNode{.pos = 5, .value = 11, .interpolated = true}});
 		StolenNodes stolen;
-		stealNodes(p, 100, 40, kLoop, &stolen);
+		stealNodes(LaneFrame{}, p, 100, 40, kLoop, &stolen);
 
 		expect(stolen.size()).to_equal(std::size_t{1});
 		expect(stolen[0].pos).to_equal(5 + kLoop - 100);
@@ -39,7 +40,7 @@ describe steal_nodes("stealNodes", ${
 		DocAutoParam p = laneWithNodes({ParamNode{.pos = 5, .value = 1}, ParamNode{.pos = 60, .value = 2},
 		                                ParamNode{.pos = 110, .value = 3}});
 		StolenNodes stolen;
-		stealNodes(p, 100, 40, kLoop, &stolen);
+		stealNodes(LaneFrame{}, p, 100, 40, kLoop, &stolen);
 
 		expect(stolen.size()).to_equal(std::size_t{2});
 		expect(stolen[0].pos).to_equal(10);

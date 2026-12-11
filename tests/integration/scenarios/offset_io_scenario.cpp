@@ -33,6 +33,7 @@
 
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "scenarios/support/usb_midi_capture.h"
 
 #include "io/file.hpp"
 #include "io/midi/midi_device.h"
@@ -64,29 +65,9 @@ using deluge::scenarios::ScenarioReport;
 using deluge::scenarios::Wait;
 using deluge::scenarios::WaitState;
 
-/// A `MIDICable` that keeps what was sent to it instead of putting it on a wire. Same shape as
-/// `path_operations_scenario.cpp`'s, and `sendBufferSpace` is nonzero for the same reason: a zero
-/// would have the SysEx path decline to send, and the gate would read "no reply" for one never
-/// attempted.
-class LoopbackCable final : public MIDICable {
-public:
-	void writeToFlash(uint8_t* /*memory*/) override {}
-	char const* getDisplayName() override { return "OI-LOOPBACK"; }
-	void sendMessage(deluge::midi::Message /*message*/) override {}
-
-	void sendSysex(const uint8_t* data, int32_t len) override {
-		lastReply.assign(reinterpret_cast<const char*>(data), static_cast<size_t>(len));
-		replies++;
-	}
-
-	[[nodiscard]] size_t sendBufferSpace() const override { return 1024; }
-	void writeReferenceAttributesToFile(Serializer& /*writer*/) override {}
-
-	std::string lastReply;
-	int32_t replies = 0;
-};
-
-LoopbackCable g_cable;
+/// The device the requests come from: hosted, routed to the USB peripheral on cable 3, its replies read back from
+/// what the app sends there.
+deluge::scenarios::usb_midi::SysexLoopback g_cable{"OI-LOOPBACK", 3};
 
 constexpr const char* kTransferPath = "OI_TEST/XFER.BIN";
 constexpr const char* kCopySrc = "OI_TEST/SRC.BIN";
@@ -196,8 +177,7 @@ void sendJson(const std::string& json) {
 		seq = 1;
 	}
 	memcpy(buffer + 2, json.data(), json.size());
-	g_cable.replies = g_cable.replies; // no-op; keeps the counter's read obvious at the call site
-	smSysex::sysexReceived(g_cable, buffer, static_cast<int32_t>(json.size() + 2));
+	smSysex::sysexReceived(deluge::midi::group_of(g_cable.device), buffer, static_cast<int32_t>(json.size() + 2));
 }
 
 /// Feed a `write` request carrying block `index`'s bytes, 7-bit packed exactly as a real client does.
@@ -226,7 +206,7 @@ void sendWriteBlock(uint32_t index) {
 	memcpy(buffer + at, packed, static_cast<size_t>(packedLen));
 	at += packedLen;
 	buffer[at++] = 0xF7; // the trailing byte the decoder excludes from the encoded length
-	smSysex::sysexReceived(g_cable, buffer, at);
+	smSysex::sysexReceived(deluge::midi::group_of(g_cable.device), buffer, at);
 }
 
 void runTick() {
@@ -687,6 +667,8 @@ void deluge_scenario_offset_io_begin(void) {
 	g_copyMissingReports = -1;
 	g_dirListed = -1;
 	g_illegalBefore = 0;
+	g_cable.attach();
+	g_cable.collect();
 	g_cable.replies = 0;
 	g_cable.lastReply.clear();
 }
@@ -704,6 +686,7 @@ void deluge_scenario_offset_io_dispatch_step(void) {
 	// back-off, a resumed path operation); here the scenario owns the tick, so without this call a queued
 	// request would never be processed.
 	smSysex::handleNextSysEx();
+	g_cable.collect();
 	runTick();
 	// Nothing this tick queued runs anywhere else: the step is done when the tick returns.
 	g_stepDone = true;

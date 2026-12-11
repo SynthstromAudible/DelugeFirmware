@@ -30,6 +30,7 @@
 #include "model/fx/chain_codec.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_reads.h"
 #include "model/project_bridge/param_selection.h"
@@ -452,6 +453,10 @@ bool AudioOutput::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputO
 	}
 
 	deluge::model::writeEffectTags(writer, *effectsOwner(), paramManager, true, song, ownControlsAddress());
+	if (clipForSavingOutputOnly == nullptr) {
+		deluge::bridge::writeBaselines(writer, *song, deluge::bridge::baselineOwnerOf(*this),
+		                               deluge::bridge::BaselineHolder::GLOBAL);
+	}
 
 	return true;
 }
@@ -490,6 +495,8 @@ Error AudioOutput::readFromFile(Deserializer& reader, Song* song, Clip* clip, in
 			outputRecordingFromIndex = reader.readTagOrAttributeValueInt();
 		}
 
+		else if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Output*>(this),
+		                                         deluge::bridge::BaselineHolder::GLOBAL)) {}
 		else if (Output::readTagFromFile(reader, tagName)) {}
 
 		else {

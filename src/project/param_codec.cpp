@@ -35,11 +35,12 @@ constexpr std::array<std::string_view, 3> kFlatExpressionNames{"pitchBend", "yEx
 std::expected<void, AutomationError> read_lane(const Value& value, int32_t up_to, DocAutoParam& lane) {
 	auto read = decode_automation(value, up_to);
 	if (read) {
+		set_absolute_nodes(*read, 0, lane.absolute_nodes); // the lane's kind stays: tempo's nodes are absolute
 		lane = *std::move(read);
 		return {};
 	}
-	if (read.error() == AutomationError::OUT_OF_MEMORY) {
-		return std::unexpected(AutomationError::OUT_OF_MEMORY);
+	if (read.error() == AutomationError::OutOfMemory) {
+		return std::unexpected(AutomationError::OutOfMemory);
 	}
 	return {};
 }
@@ -93,7 +94,8 @@ DocParamManager new_store(const ParamRead& read) {
 			for (std::size_t i = 0; i < block.count; ++i) {
 				const plugin::ParamId id{block.first.value + static_cast<uint32_t>(i)};
 				if (const plugin::ParamInfo* row = plugin::find_param(read.naming->params, id)) {
-					set_base(set.params[i], row->default_value);
+					set.params[i].absolute_nodes = row->flags.has(plugin::ParamFlag::AbsoluteAutomation);
+					set_base(set.params[i], kUnownedBaseline, row->default_value);
 				}
 			}
 			store.engine_params[b] = std::move(set);
@@ -102,7 +104,7 @@ DocParamManager new_store(const ParamRead& read) {
 	if (read.arp) {
 		DocParamSet arp{.first = plugin::ParamId{0}, .params = std::vector<DocAutoParam>(arp::kParamCount)};
 		for (std::size_t i = 0; i < arp::kParamCount; ++i) {
-			set_base(arp.params[i], arp::default_value(*read.arp, arp::id_at(i)));
+			set_base(arp.params[i], kUnownedBaseline, arp::default_value(*read.arp, arp::id_at(i)));
 		}
 		store.arp = std::move(arp);
 	}
@@ -225,10 +227,10 @@ std::expected<void, AutomationError> decode_midi_params(const Value& midiParams,
 					return done;
 				}
 				if (*dimension == kPressure) {
-					transposeCCValuesToChannelPressure(lane);
+					transposeCCValuesToChannelPressure(LaneFrame{}, lane);
 				}
 				else if (*dimension == kPitchBend) {
-					(void)makeInterpolationGoodAgain(lane, loop_length, kBendQuantization);
+					(void)makeInterpolationGoodAgain(LaneFrame{}, lane, loop_length, kBendQuantization);
 				}
 			}
 			else if (const auto* cc = std::get_if<uint8_t>(&target)) {
@@ -247,7 +249,7 @@ bool fix_pre_v2_cc_lanes(std::vector<DocMidiParam>& ccs, int32_t clip_length) {
 		if (entry.cc >= kFirstExpressionKey) {
 			return true;
 		}
-		if (!makeInterpolationGoodAgain(entry.param, clip_length, 25)) {
+		if (!makeInterpolationGoodAgain(kUnownedFrame, entry.param, clip_length, 25)) {
 			return false;
 		}
 	}

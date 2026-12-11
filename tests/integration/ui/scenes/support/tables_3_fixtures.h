@@ -21,7 +21,6 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 
-#include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -35,6 +34,7 @@
 #include "support/menu_engine.h"
 #include "support/oracle_tree.h"
 #include "support/song_fixture.h"
+#include "support/spec_device.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -276,16 +276,9 @@ inline std::string chain_name(const Node* n) {
 	return "UNMAPPED:" + text_of(n->name);
 }
 
-/// @brief A concrete `MIDICable` to learn against: only its address and display name are ever read.
-struct FakeCable final : ::MIDICable {
-	void writeToFlash(uint8_t*) override {}
-	char const* getDisplayName() override { return "SPEC CABLE"; }
-	void sendMessage(deluge::midi::Message) override {}
-	void sendSysex(const uint8_t*, int32_t) override {}
-	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
-
-protected:
-	void writeReferenceAttributesToFile(Serializer&) override {}
+/// @brief A concrete `deluge::midi::Device` to learn against: only its address and display name are ever read.
+struct FakeCable final : deluge::ui::test::SpecDevice {
+	FakeCable() : SpecDevice("SPEC CABLE") {}
 };
 
 inline FakeCable& fake_cable() {
@@ -322,7 +315,7 @@ struct CommandSlots {
 			if (s.channelOrZone == MIDI_CHANNEL_NONE) {
 				continue;
 			}
-			out += std::to_string(i) + "=" + (s.cable != nullptr ? s.cable->getDisplayName() : "none") + "/"
+			out += std::to_string(i) + "=" + (s.cable != nullptr ? displayName(*s.cable) : "none") + "/"
 			       + std::to_string(s.channelOrZone) + "/" + std::to_string(s.noteOrCC) + " ";
 		}
 		return out.empty() ? std::string{"(all clear)"} : out;
@@ -345,43 +338,42 @@ struct FollowSaved {
 /// @brief Follow channel @p which as text: the cable's name and the channel or zone.
 inline std::string follow_state(size_t which) {
 	const ::LearnedMIDI& m = midiEngine.midiFollowChannelType[which];
-	return std::string{m.cable != nullptr ? m.cable->getDisplayName() : "-"} + "/" + std::to_string(m.channelOrZone);
+	return std::string{m.cable != nullptr ? displayName(*m.cable) : "-"} + "/" + std::to_string(m.channelOrZone);
 }
 
 /// @brief Connect a chosen set of cables for the scope, and put the manager back afterwards.
 struct CableFixture {
-	std::vector<MIDICableUSBHosted*> saved_hosted;
+	std::vector<deluge::midi::Device*> saved_hosted;
 	uint8_t saved_din, saved_up1, saved_up2;
-	std::vector<std::unique_ptr<MIDICableUSBHosted>> owned;
+	std::vector<std::unique_ptr<deluge::ui::test::SpecDevice>> owned;
 
 	CableFixture() {
 		saved_hosted.assign(MIDIDeviceManager::hostedMIDIDevices.begin(), MIDIDeviceManager::hostedMIDIDevices.end());
-		saved_din = MIDIDeviceManager::dinMIDIPorts.connectionFlags;
-		saved_up1 = MIDIDeviceManager::upstreamUSBMIDICable1.connectionFlags;
-		saved_up2 = MIDIDeviceManager::upstreamUSBMIDICable2.connectionFlags;
+		saved_din = MIDIDeviceManager::dinMIDIPorts.connection().slots;
+		saved_up1 = MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots;
+		saved_up2 = MIDIDeviceManager::upstreamUSBMIDICable2.connection().slots;
 	}
 	~CableFixture() {
 		MIDIDeviceManager::hostedMIDIDevices.clear();
-		for (MIDICableUSBHosted* c : saved_hosted) {
+		for (deluge::midi::Device* c : saved_hosted) {
 			MIDIDeviceManager::hostedMIDIDevices.push_back(c);
 		}
-		MIDIDeviceManager::dinMIDIPorts.connectionFlags = saved_din;
-		MIDIDeviceManager::upstreamUSBMIDICable1.connectionFlags = saved_up1;
-		MIDIDeviceManager::upstreamUSBMIDICable2.connectionFlags = saved_up2;
+		MIDIDeviceManager::dinMIDIPorts.connection().slots = saved_din;
+		MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots = saved_up1;
+		MIDIDeviceManager::upstreamUSBMIDICable2.connection().slots = saved_up2;
 	}
 	CableFixture(const CableFixture&) = delete;
 	CableFixture& operator=(const CableFixture&) = delete;
 
 	/// @brief `flags` on the three fixed cables, and one hosted cable per name in @p hosted.
 	void set(uint8_t din, uint8_t up1, uint8_t up2, std::initializer_list<const char*> hosted) {
-		MIDIDeviceManager::dinMIDIPorts.connectionFlags = din;
-		MIDIDeviceManager::upstreamUSBMIDICable1.connectionFlags = up1;
-		MIDIDeviceManager::upstreamUSBMIDICable2.connectionFlags = up2;
+		MIDIDeviceManager::dinMIDIPorts.connection().slots = din;
+		MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots = up1;
+		MIDIDeviceManager::upstreamUSBMIDICable2.connection().slots = up2;
 		MIDIDeviceManager::hostedMIDIDevices.clear();
 		for (const char* n : hosted) {
-			auto cable = std::make_unique<MIDICableUSBHosted>();
-			cable->name = n;
-			cable->connectionFlags = 1;
+			auto cable = std::make_unique<deluge::ui::test::SpecDevice>(n);
+			cable->connection().slots = 1;
 			MIDIDeviceManager::hostedMIDIDevices.push_back(cable.get());
 			owned.push_back(std::move(cable));
 		}

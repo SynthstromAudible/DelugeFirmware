@@ -19,13 +19,16 @@
 
 #include <cstdint>
 
-class MIDICable;
+namespace deluge::midi {
+class Device;
+class GroupRef;
+} // namespace deluge::midi
 #include "definitions_cxx.hpp"
 
 namespace Debug {
 
-void sysexReceived(MIDICable& cable, uint8_t* data, int32_t len);
-void sysexDebugPrint(MIDICable& cable, const char* msg, bool nl);
+void sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t len);
+void sysexDebugPrint(deluge::midi::Device& cable, const char* msg, bool nl);
 
 } // namespace Debug
 

@@ -109,6 +109,7 @@
 #include "project/doc_output.h"
 #include "project/param_codec.h"
 #include "project/song_codec.h"
+#include "serialization/release_version.h"
 #include "serialization/tree.h"
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/byte_channel.h"
@@ -388,7 +389,7 @@ namespace {
 // Relocate a ParamSet's read-populated own DOM store into the project tree `dest`, then re-bind the engine set to the
 // tree copy. initParams and the DOM-first read already put the authoritative scalar and nodes in the own store, so
 // this moves them into the tree with no engine-to-store copy (unlike toDocParamSet, which reads what plays for
-// current_value): the engine is never the source of the persisted scalar. The set's kind picks its store in `mgr`.
+// base): the engine is never the source of the persisted scalar. The set's kind picks its store in `mgr`.
 void relocateParamStoreToTree(ParamSet* set, deluge::project::DocParamManager& mgr) {
 	std::optional<deluge::project::DocParamSet>& dest = *deluge::bridge::storeFor(mgr, set->getParamKind());
 	set->bindDomStore(); // ensure the own store exists (the read normally created it) before relocating
@@ -1133,7 +1134,13 @@ void Song::writeToFile(Serializer& writer) {
 	writer.writeOpeningTagBeginning("song", true, false);
 
 	writer.writeFirmwareVersion();
-	writer.writeEarliestCompatibleFirmwareVersion("4.1.0-alpha");
+	// A layered save's lanes are offsets an older build would read as defaults: only this build or a later one reads it
+	writer.writeEarliestCompatibleFirmwareVersion(
+	    writer.writesLayers() ? deluge::serialization::kReleaseShortString.data() : "4.1.0-alpha");
+	if (writer.writesLayers()) {
+		// The song's lanes are offsets from its tracks' baselines, which a load reads as such (bridge::loadSong)
+		writer.writeAttribute("paramLayers", 1);
+	}
 
 	writer.writeAttribute("previewNumPads", 144);
 	writer.insertCommaIfNeeded();
@@ -1215,7 +1222,7 @@ weAreInArrangementEditorOrInClipInstance:
 
 	// Serialize the song-global param block directly from the DOM store (the singleton project.master_params'
 	// global-effectable block), independent of the engine paramManager. The store holds the authoritative nodes (the
-	// engine set resolves to them via docForParam), its current_value tracks user edits, and load seeds it from the
+	// engine set resolves to them via docForParam), its base tracks user edits, and load seeds it from the
 	// file. valuesForOverride still applies (writeDocAutoParam checks the store's nodes for automated-ness). A
 	// never-loaded song whose store is still empty falls back to projecting the engine (first save).
 	writer.writeOpeningTagBeginning("songParams");
@@ -1957,6 +1964,7 @@ loadOutput:
 				songSlot = std::move(*songUnpatched->domStore());
 				deluge::project::DocParamSet& songStore = *songSlot;
 				songUnpatched->bindDomStoreExternal(&songStore);
+				deluge::bridge::clearLanesForLayeredRead(reader, &songStore);
 				char const* paramTag;
 				while (*(paramTag = reader.readNextTagOrAttributeName())) {
 					if (deluge::bridge::readGlobalEffectableParamTagToDoc(reader, paramTag, songStore, 2147483647)) {}
@@ -2970,9 +2978,9 @@ traverseClips:
 }
 
 void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForAllParamManagersForInstrument(
-    MIDICable& cable, SoundInstrument* instrument) {
+    deluge::midi::Device& cable, SoundInstrument* instrument) {
 
-	if (!cable.hasDefaultVelocityToLevelSet()) {
+	if (cable.settings().velocity_to_level == 0) {
 		return;
 	}
 
@@ -3030,10 +3038,10 @@ traverseClips:
 }
 
 // kit is required, fortunately. Unlike some of the other "for drum" functions here.
-void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForAllParamManagersForDrum(MIDICable& cable, SoundDrum* drum,
-                                                                                      Kit* kit) {
+void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForAllParamManagersForDrum(deluge::midi::Device& cable,
+                                                                                      SoundDrum* drum, Kit* kit) {
 
-	if (!cable.hasDefaultVelocityToLevelSet()) {
+	if (cable.settings().velocity_to_level == 0) {
 		return;
 	}
 
@@ -3101,8 +3109,8 @@ traverseClips:
 	}
 }
 
-void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(MIDICable& cable) {
-	// if (!device->hasDefaultVelocityToLevelSet()) return; // In this case, we'll take 0 to actually mean zero.
+void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(deluge::midi::Device& cable) {
+	// if (device->settings().velocity_to_level == 0) return; // In this case, we'll take 0 to actually mean zero.
 
 	// TODO: backed up ParamManagers?
 
@@ -6232,12 +6240,12 @@ void Song::setSongFullPath(const char* fullPath) {
 }
 #pragma GCC diagnostic pop
 
-void Song::midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, MIDICable& cable, int32_t channelOrZone,
-                                               int32_t whichBendRange, int32_t bendSemitones) {
+void Song::midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, deluge::midi::GroupRef from,
+                                               int32_t channelOrZone, int32_t whichBendRange, int32_t bendSemitones) {
 
 	// Go through all Instruments...
 	for (Output* thisOutput = currentSong->live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-		thisOutput->offerBendRangeUpdate(modelStack, cable, channelOrZone, whichBendRange, bendSemitones);
+		thisOutput->offerBendRangeUpdate(modelStack, from, channelOrZone, whichBendRange, bendSemitones);
 	}
 }
 

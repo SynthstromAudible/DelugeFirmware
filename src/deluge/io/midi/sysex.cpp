@@ -36,7 +36,7 @@ mem_guard::Snapshot g_leakSnapshot = 0;
 }
 #endif
 
-void Debug::sysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
+void Debug::sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t len) {
 	if (len < 3) {
 		return;
 	}
@@ -45,7 +45,7 @@ void Debug::sysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
 	switch (data[1]) {
 	case 0:
 		if (data[2] == 1) {
-			midiDebugCable = &cable;
+			midiDebugCable = &from.device();
 		}
 		else if (data[2] == 0) {
 			midiDebugCable = nullptr;
@@ -80,7 +80,7 @@ void Debug::sysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
 	}
 }
 
-void Debug::sysexDebugPrint(MIDICable& cable, const char* msg, bool nl) {
+void Debug::sysexDebugPrint(deluge::midi::Device& cable, const char* msg, bool nl) {
 	if (!msg) {
 		return; // Do not do that
 	}
@@ -107,6 +107,6 @@ void Debug::sysexDebugPrint(MIDICable& cable, const char* msg, bool nl) {
 	}
 	//	reply[5 + len] = 0xf7;
 	reply[sizeof(reply_hdr) + len] = 0xf7;
-	//	device->sendSysex(reply, len + 6);
-	cable.sendSysex(reply, len + sizeof(reply_hdr) + 1);
+	//	midiEngine.send_sysex(*device, reply, len + 6);
+	midiEngine.send_sysex(cable, reply, len + sizeof(reply_hdr) + 1);
 }

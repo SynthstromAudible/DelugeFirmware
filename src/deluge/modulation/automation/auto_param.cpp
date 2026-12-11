@@ -59,6 +59,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h" // the DOM kernels the engine edit ops forward to
 #include "storage/storage_manager.h"
+#include "storage/value_tree_deserializer.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/notify.h"
@@ -108,10 +109,10 @@ deluge::project::DocAutoParam* renderLane(ParamCollection& collection, int32_t p
 	}
 #if ALPHA_OR_BETA_VERSION
 	// A write here would reach every lane nothing holds: counted, and undone.
-	if (!g_unheldLane.nodes.empty() || g_unheldLane.current_value != 0) {
+	if (!g_unheldLane.nodes.empty() || g_unheldLane.clip_offset != 0) {
 		deluge::modulation::unheldLaneWrites++;
 		g_unheldLane.nodes.clear();
-		deluge::project::set_base(g_unheldLane, 0);
+		g_unheldLane.clip_offset = 0;
 	}
 #endif
 	return &g_unheldLane;
@@ -176,7 +177,7 @@ deluge::project::LaneView ModelStackWithAutoParam::laneView() const {
 	if (deluge::memory::onRenderTier()) {
 		return paramCollection->playedLane(paramId);
 	}
-	return deluge::project::LaneView::of(*doc());
+	return deluge::project::LaneView::of(*doc(), paramCollection->baselineOf(paramId), paramCollection->paramRange());
 }
 
 bool isUnheldLane(const deluge::project::DocAutoParam& lane) {
@@ -209,7 +210,7 @@ void AutoParam::writeRecordedValue(deluge::project::DocAutoParam& lane, const de
 		int32_t prevNodeI = nodesRef.firstAtOrAfter(livePos + (int32_t)reversed) - (reversed ? 0 : 1);
 		if (prevNodeI >= 0 && prevNodeI < std::ssize(nodesRef)) { // If there was a Node before livePos...
 investigatePrevNode:
-			ParamNode* prevNode = (ParamNode*)&nodesRef[prevNodeI];
+			const deluge::project::RelativeParamNode* prevNode = &nodesRef[prevNodeI];
 			int32_t ticksAgo = livePos - prevNode->pos;
 			if (reversed) {
 				ticksAgo = -ticksAgo;
@@ -240,9 +241,10 @@ investigatePrevNode:
 		deluge::automation::freeze_on_rejected_region(lane, livePos, event.ticksToClear, reversed,
 		                                              event.posAtWhichPlaybackWillCut);
 	}
-	int32_t leftI = deluge::project::recordLiveValue(
-	    lane, livePos, event.value, event.ticksToClear, event.mpe, reversed || shouldInterpolateRegionStart,
-	    effectiveLength, reversed, event.recordingLinearly, event.posAtWhichPlaybackWillCut);
+	int32_t leftI =
+	    deluge::project::recordLiveValue({.baseline = event.baseline}, lane, livePos, event.value, event.ticksToClear,
+	                                     event.mpe, reversed || shouldInterpolateRegionStart, effectiveLength, reversed,
+	                                     event.recordingLinearly, event.posAtWhichPlaybackWillCut);
 	if (leftI == -1) {
 		return;
 	}
@@ -257,7 +259,8 @@ investigatePrevNode:
 			}
 			prevI = std::ssize(nodesRef) - 1;
 		}
-		deleteRedundantNodeInLinearRun(lane, prevI, effectiveLength, event.backtrackingCouldLoopBack);
+		deleteRedundantNodeInLinearRun({.baseline = event.baseline}, lane, prevI, effectiveLength,
+		                               event.backtrackingCouldLoopBack);
 
 skipThat: {}
 	}
@@ -268,7 +271,7 @@ skipThat: {}
 
 #if ALPHA_OR_BETA_VERSION
 	if (!nodesRef.empty()) {
-		ParamNode* rightmostNode = &nodesRef[std::ssize(nodesRef) - 1];
+		const deluge::project::RelativeParamNode* rightmostNode = &nodesRef[std::ssize(nodesRef) - 1];
 		if (rightmostNode->pos >= effectiveLength) {
 			FREEZE_WITH_ERROR("llll");
 		}
@@ -276,9 +279,10 @@ skipThat: {}
 #endif
 }
 
-bool AutoParam::deleteRedundantNodeInLinearRun(deluge::project::DocAutoParam& doc, int32_t lastNodeInRunI,
-                                               int32_t effectiveLength, bool mayLoopAroundBackToEnd) {
-	return deluge::project::lane_play::delete_redundant_node_in_linear_run(doc, lastNodeInRunI, effectiveLength,
+bool AutoParam::deleteRedundantNodeInLinearRun(deluge::project::LaneFrame frame, deluge::project::DocAutoParam& doc,
+                                               int32_t lastNodeInRunI, int32_t effectiveLength,
+                                               bool mayLoopAroundBackToEnd) {
+	return deluge::project::lane_play::delete_redundant_node_in_linear_run(frame, doc, lastNodeInRunI, effectiveLength,
 	                                                                       mayLoopAroundBackToEnd);
 }
 
@@ -297,11 +301,11 @@ void AutoParam::deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStac
 	                                               modelStack->getLoopLength());
 }
 
-int32_t AutoParam::setNodeAtPos(deluge::project::DocAutoParam& doc, int32_t pos, int32_t value,
-                                bool shouldInterpolate) {
+int32_t AutoParam::setNodeAtPos(deluge::project::LaneFrame frame, deluge::project::DocAutoParam& doc, int32_t pos,
+                                int32_t value, bool shouldInterpolate) {
 	// Forward the node mutation to the DOM kernel. The kernel is infallible on this container (index-based insert),
 	// so it never returns -1.
-	return deluge::project::setNodeAtPos(doc, pos, value, shouldInterpolate);
+	return deluge::project::setNodeAtPos(frame, doc, pos, value, shouldInterpolate);
 }
 
 int32_t AutoParam::getValueAtPos(uint32_t pos, ModelStackWithAutoParam const* modelStack, bool reversed) {
@@ -329,10 +333,11 @@ void AutoParam::generateRepeats(deluge::project::DocAutoParam& doc, uint32_t old
 	deluge::project::generateRepeats(doc, oldLength, newLength, shouldPingpong); // forwards to the DOM kernel
 }
 
-void AutoParam::appendParam(deluge::project::DocAutoParam& doc, deluge::project::DocAutoParam const& srcDoc,
-                            int32_t oldLength, int32_t reverseThisRepeatWithLength, bool pingpongingGenerally) {
+void AutoParam::appendParam(deluge::project::LaneFrame frame, deluge::project::DocAutoParam& doc,
+                            deluge::project::DocAutoParam const& srcDoc, int32_t oldLength,
+                            int32_t reverseThisRepeatWithLength, bool pingpongingGenerally) {
 	// Forward to the DOM kernel; the source param's nodes come from its DocAutoParam handle.
-	deluge::project::appendParam(doc, srcDoc, oldLength, reverseThisRepeatWithLength, pingpongingGenerally);
+	deluge::project::appendParam(frame, doc, srcDoc, oldLength, reverseThisRepeatWithLength, pingpongingGenerally);
 }
 
 void AutoParam::trimToLength(uint32_t newLength, Action* action, ModelStackWithAutoParam const* modelStack) {
@@ -340,8 +345,8 @@ void AutoParam::trimToLength(uint32_t newLength, Action* action, ModelStackWithA
 	                                   modelStack->getLoopLength());
 }
 
-void AutoParam::writeToFile(deluge::project::DocAutoParam const& doc, Serializer& writer, bool writeAutomation,
-                            int32_t value, int32_t* valueForOverride) {
+void AutoParam::writeToFile(deluge::project::DocAutoParam const& doc, int32_t baseline, Serializer& writer,
+                            bool writeAutomation, int32_t value, int32_t* valueForOverride) {
 	char buffer[9];
 
 	writer.write("0x");
@@ -354,12 +359,15 @@ void AutoParam::writeToFile(deluge::project::DocAutoParam const& doc, Serializer
 	if (writeAutomation) {
 
 		for (int32_t i = 0; i < std::ssize(doc.nodes); i++) {
-			const ParamNode* thisNode = &doc.nodes[i];
-			intToHex(thisNode->value, buffer);
+			const deluge::project::RelativeParamNode* thisNode = &doc.nodes[i];
+			// Written outright: the node's value over its owner's baseline
+			intToHex(deluge::project::clamp_to(deluge::project::kFullRange,
+			                                   deluge::project::node_value(baseline, doc, *thisNode)),
+			         buffer);
 			writer.write(buffer);
 
 			uint32_t pos = thisNode->pos;
-			if (thisNode->interpolated) {
+			if (thisNode->interpolated()) {
 				pos |= ((uint32_t)1 << 31);
 			}
 			intToHex(pos, buffer);
@@ -371,7 +379,8 @@ void AutoParam::writeToFile(deluge::project::DocAutoParam const& doc, Serializer
 // Returns error code.
 // If you're gonna call this, you probably need to tell the ParamSet that this Param has automation now, if it does.
 // Or, to make things easier, you should just call the ParamSet instead, if possible.
-Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, Deserializer& reader, int32_t readAutomationUpToPos) {
+Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseline, Deserializer& reader,
+                              int32_t readAutomationUpToPos) {
 
 	// Must first delete any automation because sometimes, due to that annoying support I have to do for late-2016
 	// files, we'll be overwriting a cloned ParamManager, which might have had automation.
@@ -380,23 +389,45 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, Deserializer& 
 	// The value as the model reads it; its nodes then join this lane's store in order. The text and the lane come
 	// from the heap, which throws when it is full.
 	try {
+		// A song saving param layers saves a lane as its offset and its nodes' offsets, which it holds as they are
+		if (const deluge::storage::ValueTreeDeserializer* tree = reader.asTreeReader();
+		    tree != nullptr && tree->currentValue() != nullptr && tree->currentValue()->isMap()) {
+			auto read = deluge::project::decode_layered_lane(*tree->currentValue(), readAutomationUpToPos);
+			if (!read) {
+				return read.error() == deluge::project::AutomationError::OutOfMemory ? Error::INSUFFICIENT_RAM
+				                                                                     : Error::NONE;
+			}
+			doc.clip_offset = read->clip_offset;
+			(void)doc.nodes.reserveExtra(static_cast<int32_t>(read->nodes.size())); // a failure shows at the insert
+			for (const deluge::project::RelativeParamNode& node : read->nodes) {
+				const int32_t i = doc.nodes.insertSorted(node.pos, true).value_or(-1);
+				if (i == -1) {
+					return Error::INSUFFICIENT_RAM;
+				}
+				doc.nodes[i].set_offset(node.offset());
+				doc.nodes[i].set_interpolated(node.interpolated());
+			}
+			return Error::NONE;
+		}
 		std::string text;
 		if (reader.readTagOrAttributeValueString(text) != Error::NONE) {
 			return Error::NONE;
 		}
 		const auto read = deluge::project::decode_automation(text, readAutomationUpToPos);
 		if (!read) {
-			return read.error() == deluge::project::AutomationError::OUT_OF_MEMORY ? Error::INSUFFICIENT_RAM
-			                                                                       : Error::NONE;
+			return read.error() == deluge::project::AutomationError::OutOfMemory ? Error::INSUFFICIENT_RAM
+			                                                                     : Error::NONE;
 		}
-		setBase(doc, read->current_value);
+		// The read lane is over baseline 0; its values join this lane over its owner's
+		setBase(doc, baseline, deluge::project::base_value(0, *read));
 		(void)doc.nodes.reserveExtra(static_cast<int32_t>(read->nodes.size())); // a failure shows at the insert
-		for (const ParamNode& node : read->nodes) {
+		for (const deluge::project::RelativeParamNode& node : read->nodes) {
 			const int32_t i = doc.nodes.insertSorted(node.pos, true).value_or(-1);
 			if (i == -1) {
 				return Error::INSUFFICIENT_RAM;
 			}
-			doc.nodes[i] = node;
+			doc.nodes[i].set_interpolated(node.interpolated());
+			deluge::project::set_node_value(baseline, doc, doc.nodes[i], deluge::project::node_value(0, *read, node));
 		}
 	} catch (deluge::exception&) {
 		return Error::INSUFFICIENT_RAM;
@@ -410,8 +441,8 @@ bool AutoParam::containedSomethingBefore(bool wasAutomatedBefore, uint32_t value
 
 // The kernel works on the lane's base. The legacy instrument runs it on what the param plays now, so the played value
 // becomes the base first.
-void AutoParam::shiftValues(deluge::project::DocAutoParam& doc, int32_t offset, int32_t played) {
-	deluge::project::set_base(doc, played);
+void AutoParam::shiftValues(deluge::project::DocAutoParam& doc, int32_t baseline, int32_t offset, int32_t played) {
+	deluge::project::set_base(doc, baseline, played);
 	deluge::project::shiftValues(doc, offset);
 }
 
@@ -436,15 +467,18 @@ void AutoParam::copy(int32_t startPos, int32_t endPos, CopiedParamAutomation* co
 // Returns error code.
 // quantizationRShift would be 25 for 7-bit CC values (cos 32 - 25 == 7).
 // Or it'd ideally be 18 for 14-bit pitch bend data, but that'd be a bit overkill.
-Error AutoParam::makeInterpolationGoodAgain(deluge::project::DocAutoParam& doc, int32_t clipLength,
-                                            int32_t quantizationRShift) {
+Error AutoParam::makeInterpolationGoodAgain(deluge::project::LaneFrame frame, deluge::project::DocAutoParam& doc,
+                                            int32_t clipLength, int32_t quantizationRShift) {
 	// Forward to the DOM kernel; it returns false only on the INSUFFICIENT_RAM path.
-	return deluge::project::makeInterpolationGoodAgain(doc, clipLength, quantizationRShift) ? Error::NONE
-	                                                                                        : Error::INSUFFICIENT_RAM;
+	return deluge::project::makeInterpolationGoodAgain(frame, doc, clipLength, quantizationRShift)
+	           ? Error::NONE
+	           : Error::INSUFFICIENT_RAM;
 }
 
-void AutoParam::transposeCCValuesToChannelPressureValues(deluge::project::DocAutoParam& doc) {
-	deluge::project::transposeCCValuesToChannelPressure(doc); // just read: the base is what the file held
+void AutoParam::transposeCCValuesToChannelPressureValues(deluge::project::LaneFrame frame,
+                                                         deluge::project::DocAutoParam& doc) {
+	// just read: the base is what the file held
+	deluge::project::transposeCCValuesToChannelPressure(frame, doc);
 }
 
 void AutoParam::deleteTime(int32_t startPos, int32_t lengthToDelete, ModelStackWithAutoParam* modelStack) {

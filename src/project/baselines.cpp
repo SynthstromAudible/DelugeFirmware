@@ -1,0 +1,206 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "project/baselines.h"
+
+#include "project/edit_guard.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
+#include "project/song.h"
+#include "project/topology/ids.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <utility>
+#include <vector>
+
+namespace deluge::project {
+
+int32_t Baselines::param(const OwnerId& owner, plugin::ParamId id) const {
+	const auto found = by_owner.find(owner);
+	if (found == by_owner.end()) {
+		return 0;
+	}
+	const auto value = found->second.params.find(id);
+	return value == found->second.params.end() ? 0 : value->second;
+}
+
+RouteBaseline Baselines::route(const OwnerId& owner, plugin::ParamId depth) const {
+	const auto found = by_owner.find(owner);
+	if (found == by_owner.end()) {
+		return {};
+	}
+	const auto route = found->second.routes.find(depth);
+	return route == found->second.routes.end() ? RouteBaseline{} : route->second;
+}
+
+int32_t Baselines::cc(const OwnerId& owner, uint8_t cc) const {
+	const auto found = by_owner.find(owner);
+	if (found == by_owner.end()) {
+		return 0;
+	}
+	const auto value = found->second.ccs.find(cc);
+	return value == found->second.ccs.end() ? 0 : value->second;
+}
+
+std::optional<OwnerId> baseline_owner_of(const Song& song, const OwnerKey& lane_owner) {
+	switch (lane_owner.owner.kind) {
+	case OwnerId::Kind::INSTRUMENT:
+	case OwnerId::Kind::DRUM:
+		return lane_owner.owner;
+	case OwnerId::Kind::CLIP:
+		// An audio, MIDI or CV clip keeps its lanes itself, over its track's baselines
+		if (const std::optional<TrackId> track = song.topology.track_of(ClipId{lane_owner.owner.id})) {
+			return OwnerId::instrument(static_cast<uint32_t>(*track));
+		}
+		return std::nullopt;
+	case OwnerId::Kind::SONG:
+	case OwnerId::Kind::NOTE_ROW:
+		return std::nullopt;
+	}
+	return std::nullopt;
+}
+
+int32_t baseline_of(const Baselines& baselines, const OwnerId& owner, ParamSpace space, plugin::ParamId id) {
+	switch (space) {
+	case ParamSpace::ENGINE:
+		return (id.value & plugin::kCableDepthFlag) != 0 ? baselines.route(owner, id).amount
+		                                                 : baselines.param(owner, id);
+	case ParamSpace::MIDI_CC:
+		return baselines.cc(owner, static_cast<uint8_t>(id.value));
+	case ParamSpace::EXPRESSION:
+	case ParamSpace::ARP:
+		return 0;
+	}
+	return 0;
+}
+
+int32_t baseline_for(const Song& song, const ParamAddress& address) {
+	const std::optional<OwnerId> owner = baseline_owner_of(song, OwnerKey::of(address));
+	return owner ? baseline_of(song.baselines, *owner, address.space, address.id) : 0;
+}
+
+namespace {
+
+/// An owner's sets as read: its clipless set first where it has one, then its clips' by id.
+struct OwnerSets {
+	DocParamManager* clipless = nullptr;
+	std::vector<std::pair<uint32_t, DocParamManager*>> clips;
+
+	/// @brief Visit the clipless set, then each clip's, in that order.
+	template <class Visit>
+	void each(const Visit& visit) const {
+		if (clipless != nullptr) {
+			visit(*clipless);
+		}
+		for (const auto& [id, sets] : clips) {
+			visit(*sets);
+		}
+	}
+};
+
+/// @brief Each owner with baselines and its sets.
+model_map<OwnerId, OwnerSets> owners_of(Song& song) {
+	model_map<OwnerId, OwnerSets> owners;
+	for (auto& [key, sets] : song.backed_params.by_owner) {
+		const std::optional<OwnerId> owner = baseline_owner_of(song, {.owner = key.owner, .clip_id = key.clip_id});
+		if (!owner) {
+			continue;
+		}
+		if (key.clip_id) {
+			owners[*owner].clips.emplace_back(*key.clip_id, &sets);
+		}
+		else {
+			owners[*owner].clipless = &sets;
+		}
+	}
+	for (auto& [id, sets] : song.clip_params.by_id) {
+		if (const std::optional<OwnerId> owner =
+		        baseline_owner_of(song, {.owner = OwnerId::clip(id), .clip_id = std::nullopt})) {
+			owners[*owner].clips.emplace_back(id, &sets);
+		}
+	}
+	for (auto& [owner, sets] : owners) {
+		std::ranges::sort(sets.clips, {}, &std::pair<uint32_t, DocParamManager*>::first);
+	}
+	return owners;
+}
+
+/// @brief Make @p lane's value an offset from @p baseline; it was one from 0.
+void rebase(DocAutoParam& lane, int32_t baseline) {
+	lane.clip_offset = add_saturating(lane.clip_offset, -int64_t{baseline});
+}
+
+/// @brief Take into @p out each baseline @p set holds that @p out has none of yet: a param's, a route's (its amount and
+/// polarity) and a CC's, each its lane's value as read (over baseline 0).
+void take_from(const DocParamManager& set, DocBaselines& out) {
+	for (const std::optional<DocParamSet>& block : set.engine_params) {
+		if (!block.has_value()) {
+			continue;
+		}
+		const DocParamSet& params = *block;
+		for (std::size_t i = 0; i < params.params.size(); i++) {
+			const plugin::ParamId id{params.first.value + static_cast<uint32_t>(i)};
+			out.params.try_emplace(id, base_value(0, params.params[i]));
+		}
+	}
+	for (const DocCableDepth& depth : set.cable_depths) {
+		const auto cable = std::ranges::find(set.cables, depth.depth, &DocCable::depth);
+		const uint8_t polarity = cable != set.cables.end() ? cable->polarity : RouteBaseline{}.polarity;
+		out.routes.try_emplace(depth.depth, RouteBaseline{.amount = base_value(0, depth.amount), .polarity = polarity});
+	}
+	for (const DocMidiParam& cc : set.midi_params) {
+		out.ccs.try_emplace(cc.cc, base_value(0, cc.param));
+	}
+}
+
+/// @brief Make every lane of @p set, read over baseline 0, an offset from its baseline in @p baselines.
+void rebase_set(DocParamManager& set, DocBaselines& baselines) {
+	for (std::optional<DocParamSet>& block : set.engine_params) {
+		if (!block.has_value()) {
+			continue;
+		}
+		DocParamSet& params = *block;
+		for (std::size_t i = 0; i < params.params.size(); i++) {
+			rebase(params.params[i], baselines.params[plugin::ParamId{params.first.value + static_cast<uint32_t>(i)}]);
+		}
+	}
+	for (DocCableDepth& depth : set.cable_depths) {
+		rebase(depth.amount, baselines.routes[depth.depth].amount);
+	}
+	for (DocMidiParam& cc : set.midi_params) {
+		rebase(cc.param, baselines.ccs[cc.cc]);
+	}
+}
+
+} // namespace
+
+void take_baselines(Song& song) {
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	for (const auto& [owner, sets] : owners_of(song)) {
+		DocBaselines& baselines = song.baselines.by_owner[owner];
+		sets.each([&](const DocParamManager& set) { take_from(set, baselines); });
+		sets.each([&](DocParamManager& set) { rebase_set(set, baselines); });
+	}
+}
+
+void set_baseline(Song& song, const OwnerId& owner, plugin::ParamId id, int32_t value) {
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	song.baselines.by_owner[owner].params[id] = value;
+}
+
+} // namespace deluge::project

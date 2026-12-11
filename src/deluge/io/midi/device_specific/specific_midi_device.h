@@ -24,6 +24,24 @@ enum class SpecificMidiDeviceType { NONE = 0, LUMI_KEYS = 1 };
 
 SpecificMidiDeviceType getSpecificMidiDeviceType(uint16_t vendorId, uint16_t productId);
 
-MIDICableUSBHosted* getSpecificDeviceFromMIDICable(MIDICable& sourceDevice);
+/// @brief The moments a specific hosted device is told of. Add an entry here, and a case to `callSpecificDeviceHook`,
+///        for each new one.
+enum class SpecificDeviceHook {
+	HOOK_ON_CONNECTED = 0,      ///< Once for each freshly connected hosted device.
+	HOOK_ON_CHANGE_ROOT_NOTE,   ///< Something changes the root note.
+	HOOK_ON_CHANGE_SCALE,       ///< Something changes the scale or mode.
+	HOOK_ON_ENTER_SCALE_MODE,   ///< A clip enters scale mode.
+	HOOK_ON_EXIT_SCALE_MODE,    ///< A clip leaves scale mode.
+	HOOK_ON_MIDI_LEARN,         ///< A MIDI device is learned or unlearned to a clip.
+	HOOK_ON_RECALCULATE_COLOUR, ///< Colour is recalculated in clip mode.
+	HOOK_ON_TRANSITION_TO_ARRANGER_VIEW,
+	HOOK_ON_TRANSITION_TO_CLIP_VIEW,
+	HOOK_ON_TRANSITION_TO_SESSION_VIEW,
+	HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE ///< A hosted device's entry is saved (usually after changing settings).
+};
 
-void iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook hook);
+/// @brief Tells @p device of @p hook, if it is a device with hooks (by its USB ids).
+void callSpecificDeviceHook(deluge::midi::Device& device, SpecificDeviceHook hook);
+
+/// @brief Tells every listed hosted device of @p hook.
+void iterateAndCallSpecificDeviceHook(SpecificDeviceHook hook);

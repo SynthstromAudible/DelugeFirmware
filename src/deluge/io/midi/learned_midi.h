@@ -18,6 +18,7 @@
 #pragma once
 
 #include "io/midi/midi_device_manager.h"
+#include "midi/device.h"
 #include "storage/storage_manager.h"
 #include <cstdint>
 
@@ -25,7 +26,9 @@
 #define MIDI_MESSAGE_NOTE 1
 #define MIDI_MESSAGE_CC 2
 
-class MIDICable;
+namespace deluge::midi {
+class Device;
+} // namespace deluge::midi
 namespace deluge::serialization {
 class Value;
 }
@@ -38,30 +41,32 @@ public:
 	LearnedMIDI();
 	void clear();
 
-	constexpr bool equalsCable(MIDICable* newCable) const {
+	constexpr bool equalsCable(deluge::midi::Device* newCable) const {
 		return (!MIDIDeviceManager::differentiatingInputsByDevice || !cable || newCable == cable);
 	}
 
-	constexpr bool equalsChannelOrZone(MIDICable* newCable, int32_t newChannelOrZone) const {
+	constexpr bool equalsChannelOrZone(deluge::midi::Device* newCable, int32_t newChannelOrZone) const {
 		return (newChannelOrZone == channelOrZone && equalsCable(newCable));
 	}
 
-	constexpr bool equalsNoteOrCC(MIDICable* newCable, int32_t newChannel, int32_t newNoteOrCC) const {
+	constexpr bool equalsNoteOrCC(deluge::midi::Device* newCable, int32_t newChannel, int32_t newNoteOrCC) const {
 		return (newNoteOrCC == noteOrCC && equalsChannelOrZone(newCable, newChannel));
 	}
 
-	bool equalsChannelAllowMPE(MIDICable* newCable, int32_t newChannel);
-	bool equalsChannelAllowMPEMasterChannels(MIDICable* newCable, int32_t newChannel);
+	// The MPE matches read the zones of the group the message arrived on
+	bool equalsChannelAllowMPE(deluge::midi::GroupRef from, int32_t newChannel);
+	bool equalsChannelAllowMPEMasterChannels(deluge::midi::GroupRef from, int32_t newChannel);
 
 	// Check that note or CC and channel match, does not check if channel in MPE zone
-	inline bool equalsNoteOrCCAllowMPE(MIDICable* newCable, int32_t newChannel, int32_t newNoteOrCC) {
-		return (newNoteOrCC == noteOrCC && equalsChannelAllowMPE(newCable, newChannel));
+	inline bool equalsNoteOrCCAllowMPE(deluge::midi::GroupRef from, int32_t newChannel, int32_t newNoteOrCC) {
+		return (newNoteOrCC == noteOrCC && equalsChannelAllowMPE(from, newChannel));
 	}
 
-	inline bool equalsNoteOrCCAllowMPEMasterChannels(MIDICable* newCable, int32_t newChannel, int32_t newNoteOrCC) {
-		return (newNoteOrCC == noteOrCC && equalsChannelAllowMPEMasterChannels(newCable, newChannel));
+	inline bool equalsNoteOrCCAllowMPEMasterChannels(deluge::midi::GroupRef from, int32_t newChannel,
+	                                                 int32_t newNoteOrCC) {
+		return (newNoteOrCC == noteOrCC && equalsChannelAllowMPEMasterChannels(from, newChannel));
 	}
-	MIDIMatchType checkMatch(MIDICable* fromCable, int32_t channel);
+	MIDIMatchType checkMatch(deluge::midi::GroupRef from, int32_t channel);
 	[[nodiscard]] inline bool containsSomething() const { return (channelOrZone != MIDI_CHANNEL_NONE); }
 
 	// You must have determined that containsSomething() == true before calling this.
@@ -103,7 +108,7 @@ public:
 
 	void readMPEZone(Deserializer& reader);
 
-	MIDICable* cable{};
+	deluge::midi::Device* cable{};
 	// In addition to being set to channel 0 to 15, can also be MIDI_CHANNEL_MPE_LOWER_ZONE or
 	// MIDI_CHANNEL_MPE_UPPER_ZONE. Channels 18-36 signify CCs on channels 1-16+MPE respectively. Check with the
 	// constant IS_A_CC

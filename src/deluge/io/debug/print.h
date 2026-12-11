@@ -19,7 +19,9 @@
 
 #include <cstdint>
 
-class MIDICable;
+namespace deluge::midi {
+class Device;
+} // namespace deluge::midi
 
 namespace Debug {
 const uint32_t sec = 400000000;
@@ -153,5 +155,5 @@ class AverageVOT {
 	uint32_t t0{};
 };
 
-extern MIDICable* midiDebugCable;
+extern deluge::midi::Device* midiDebugCable;
 } // namespace Debug

@@ -442,8 +442,8 @@ bool appendRepeatToCopy(ParamCollection& collection, int32_t key, uint32_t repea
 			if (live(*entry)) {
 				section.emplace();
 			}
-			project::appendParam(*entry->payload.copy, *src, args.offset, args.reverseThisRepeatWithLength,
-			                     args.pingpongingGenerally);
+			project::appendParam(collection.frameOf(key), *entry->payload.copy, *src, args.offset,
+			                     args.reverseThisRepeatWithLength, args.pingpongingGenerally);
 			entry->written = true;
 		}
 		entry->payload.held = repeat + 1;
@@ -475,8 +475,9 @@ void appendRepeatIntoCopies(ParamCollection& collection, ParamCollection& source
 			return;
 		}
 		if (src != nullptr) {
-			project::appendParam(copy, src->view(), args.offset, args.reverseThisRepeatWithLength,
-			                     args.pingpongingGenerally);
+			// The take's copy and its source are one owner's: the baseline published with the source is the copy's
+			project::appendParam(published->frame(key), copy, src->view(published->frame(key)), args.offset,
+			                     args.reverseThisRepeatWithLength, args.pingpongingGenerally);
 			entry->written = true;
 		}
 		entry->payload.held++;
