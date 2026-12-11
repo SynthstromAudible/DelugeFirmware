@@ -49,6 +49,8 @@ deluge_storage_sample_fill = { path = "../../storage/sample/fill", features = ["
 deluge-bsp = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "51128493669fae4fa4d2d745895dc28d8468d69e", default-features = false, features = [
     "flash",
     "zero-init-below-image",
+    # The USB host role: hosted MIDI devices (`peripherals::usb_host`).
+    "usb-host-core",
 ] }
 # The USB-MIDI and USB Audio Class 2.0 device classes.
 deluge_midi_wire = { path = "../../midi/wire" }

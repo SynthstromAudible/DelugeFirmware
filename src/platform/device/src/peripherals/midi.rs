@@ -113,8 +113,7 @@ pub extern "C" fn deluge_midi_service() {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_usb_is_host() -> bool {
-    // USB host mode is not implemented.
-    false
+    super::usb::is_host()
 }
 
 #[unsafe(no_mangle)]
@@ -124,6 +123,21 @@ pub extern "C" fn deluge_midi_usb_peripheral_connected() -> bool {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_poll_usb_host_event() -> DelugeUsbHostEvent {
+    use crate::sys::{
+        DelugeUsbHostEvent_DELUGE_USB_HOST_DEVICE_NOT_RECOGNIZED as NOT_RECOGNIZED,
+        DelugeUsbHostEvent_DELUGE_USB_HOST_DEVICES_MAX as DEVICES_MAX,
+        DelugeUsbHostEvent_DELUGE_USB_HOST_HUB_ATTACHED as HUB_ATTACHED,
+    };
+    use deluge_bsp::usb::host::HostNotice;
+    // A connection only decides the role at power-up; the app is told of the rest.
+    while let Some(notice) = super::usb_host::next_notice() {
+        match notice {
+            HostNotice::Connected => continue,
+            HostNotice::HubAttached => return HUB_ATTACHED,
+            HostNotice::NotRecognised => return NOT_RECOGNIZED,
+            HostNotice::TooMany => return DEVICES_MAX,
+        }
+    }
     USB_HOST_NONE
 }
 
