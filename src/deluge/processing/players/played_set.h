@@ -135,6 +135,8 @@ public:
 		sink_ = sink;
 		kind_ = kind;
 	}
+	/// @brief The kind of set it listens as.
+	[[nodiscard]] SetKind kind() const { return kind_; }
 	/// @brief Slot @p slot played @p before: tell the sink if its value is now another.
 	void report(int32_t slot, int32_t before) const {
 		if (sink_ != nullptr && slots_[slot].state.value != before) {
