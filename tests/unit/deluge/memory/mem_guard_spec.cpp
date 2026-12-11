@@ -95,6 +95,32 @@ describe mem_guard_table_group("MEM_GUARD's side table", ${
 		expect(missized).to_equal(std::vector<std::pair<uint32_t, uint32_t>>{});
 		expect(notRemovedAtEnd).to_equal(std::vector<uint32_t>{});
 	});
+
+	it("a removal from a full table returns, and the rest stay found", _ {
+		// A table with no empty bucket left: a removal's probe run is the whole table.
+		const uint32_t fill = mem_guard::tableCapacity() - mem_guard::liveAllocations();
+		std::vector<uint32_t> misfound;
+		misfound.reserve(fill); // nothing allocated while the table is full
+		for (uint32_t i = 0; i < fill; i++) {
+			mem_guard::recordAlloc(key(i + 2000000), i, nullptr);
+		}
+		const uint32_t liveWhenFull = mem_guard::liveAllocations();
+		const bool removed = mem_guard::removeAlloc(key(2000000));
+		for (uint32_t i = 1; i < fill; i++) {
+			if (!mem_guard::lookupAlloc(key(i + 2000000), nullptr)) {
+				misfound.push_back(i);
+			}
+		}
+		const bool gone = !mem_guard::lookupAlloc(key(2000000), nullptr);
+		for (uint32_t i = 1; i < fill; i++) {
+			(void)mem_guard::removeAlloc(key(i + 2000000));
+		}
+		expect(liveWhenFull).to_equal(mem_guard::tableCapacity());
+		expect(removed).to_be_true();
+		expect(gone).to_be_true();
+		expect(misfound).to_equal(std::vector<uint32_t>{});
+		expect(mem_guard::emptyBuckets()).to_equal(mem_guard::tableCapacity() - mem_guard::liveAllocations());
+	});
 });
 
 DELUGE_SPEC(mem_guard_spec, mem_guard_table_group)
