@@ -1,0 +1,200 @@
+// Reset Param Values returns the set the menu edits to its owner's baselines: one undo step of its own, undone to the
+// values and cables it changed, redone to the reset; refused with nothing changed while the arrangement records; and a
+// reset that changes nothing opens no step, keeping what there is to redo. It resets that set alone: a kit's selected
+// row, not its other rows.
+
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/baselines.h"
+#include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/reset_param_values.h"
+#include "model/edits/set_param_value.h"
+#include "model/edits/set_patch_cable.h"
+#include "model/edits/set_swing.h"
+#include "model/project_bridge/patch_cable_words.h"
+#include "model/song/song.h"
+#include "modulation/params/structure_follow.h"
+#include "modulation/patch/patch_cable.h"
+#include "modulation/patch/patch_cable_set.h"
+#include "playback/playback_handler.h"
+#include "processing/sound/sound_drum.h"
+#include "processing/sound/sound_instrument.h"
+#include "project/param_address.h"
+#include "project/param_layers.h"
+#include "support/song_fixture.h"
+
+#include "cppspec.hpp"
+
+#include "support/spec_main.h"
+
+#include <optional>
+
+using namespace deluge::ui::scenes;
+using deluge::project::OwnerId;
+using deluge::project::OwnerKey;
+using deluge::project::ParamAddress;
+namespace ip = deluge::instruments::classic::param;
+namespace params = deluge::modulation::params;
+
+namespace {
+
+constexpr int32_t kBaseline = 0x10000000;
+
+OwnerKey key_of(const spec::SongFixture& f) {
+	return {.owner = OwnerId::instrument(*f.instrument->id()), .clip_id = f.clip->id()};
+}
+
+ParamAddress lpf_of(const OwnerKey& key) {
+	return {.owner = key.owner,
+	        .space = deluge::project::ParamSpace::ENGINE,
+	        .id = ip::kLpfFrequency,
+	        .clip_id = key.clip_id};
+}
+
+ParamAddress resonance_cable(const OwnerKey& key) {
+	return {.owner = key.owner,
+	        .space = deluge::project::ParamSpace::ENGINE,
+	        .id = deluge::bridge::cable_depth(PatchSource::Envelope1,
+	                                          deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE)),
+	        .clip_id = key.clip_id};
+}
+
+deluge::edits::Context context_of(Song& song) {
+	return {song, song.project};
+}
+
+Error set(Song& song, const ParamAddress& address, int32_t value) {
+	deluge::edits::Context ctx = context_of(song);
+	deluge::edits::SetParamValue edit{address, value};
+	return deluge::edits::apply(ctx, edit);
+}
+
+/// The filter frequency's clip value in the model at @p key, over the owner's baseline; nullopt where it holds none.
+std::optional<int64_t> lpf_value(Song& song, const OwnerKey& key) {
+	deluge::project::DocParamManager* set = song.project.backed_params.find(key.owner, key.clip_id);
+	const deluge::project::DocAutoParam* lane = set != nullptr ? set->findEngineParam(ip::kLpfFrequency) : nullptr;
+	if (lane == nullptr) {
+		return std::nullopt;
+	}
+	return deluge::project::clip_value(song.project.baselines.param(key.owner, ip::kLpfFrequency), *lane);
+}
+
+/// The polarity of the clip's own cable from envelope 1 to the resonance, or nullopt where its list lacks it.
+std::optional<uint8_t> own_cable(Song& song, const OwnerKey& key) {
+	const deluge::project::DocParamManager* set = song.project.backed_params.find(key.owner, key.clip_id);
+	if (set == nullptr) {
+		return std::nullopt;
+	}
+	const uint32_t word = deluge::bridge::cable_word(PatchSource::Envelope1,
+	                                                 deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE));
+	for (const deluge::project::DocCable& cable : set->cables) {
+		if (cable.depth.value == word) {
+			return cable.polarity;
+		}
+	}
+	return std::nullopt;
+}
+
+/// A synth whose filter frequency has baseline kBaseline and a clip value away from it, and whose clip holds a cable
+/// its owner has no route for; the undo history empty.
+spec::SongFixture edited_synth() {
+	spec::SongFixture f = spec::make_synth_song();
+	spec::make_current(f.song);
+	deluge::model::set_baseline(*f.song, key_of(f).owner, ip::kLpfFrequency, kBaseline);
+	(void)set(*f.song, lpf_of(key_of(f)), kBaseline + 0x01000000);
+	deluge::edits::Context ctx = context_of(*f.song);
+	deluge::edits::SetPatchCable cable{resonance_cable(key_of(f)), 0x02000000, Polarity::Unipolar};
+	(void)deluge::edits::apply(ctx, cable);
+	deluge::modulation::followPendingStructure(*f.song).finish();
+	actionLogger.deleteAllLogs();
+	return f;
+}
+
+Error reset(Song& song, const OwnerKey& key) {
+	deluge::edits::Context ctx = context_of(song);
+	return deluge::edits::reset_param_values(ctx, key);
+}
+
+} // namespace
+
+// clang-format off
+describe reset_param_values("Reset Param Values", ${
+	it("returns the clip's values to its owner's baselines as one undo step", _ {
+		spec::SongFixture f = edited_synth();
+		expect(lpf_value(*f.song, key_of(f))).to_equal(std::optional<int64_t>{kBaseline + 0x01000000});
+		expect(reset(*f.song, key_of(f))).to_equal(Error::NONE);
+		expect(lpf_value(*f.song, key_of(f))).to_equal(std::optional<int64_t>{kBaseline});
+		expect(own_cable(*f.song, key_of(f)).has_value()).to_equal(false);
+		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
+		if (actionLogger.firstAction[BEFORE] != nullptr) {
+			expect(actionLogger.firstAction[BEFORE]->type).to_equal(ActionType::MISC);
+			expect(actionLogger.firstAction[BEFORE]->nextAction).to_be_null();
+		}
+	});
+
+	it("undoes to the values and a removed cable with its polarity, and redoes the reset", _ {
+		spec::SongFixture f = edited_synth();
+		expect(own_cable(*f.song, key_of(f))).to_equal(std::optional<uint8_t>{0});
+		expect(reset(*f.song, key_of(f))).to_equal(Error::NONE);
+		actionLogger.revert(BEFORE);
+		expect(lpf_value(*f.song, key_of(f))).to_equal(std::optional<int64_t>{kBaseline + 0x01000000});
+		expect(own_cable(*f.song, key_of(f))).to_equal(std::optional<uint8_t>{0});
+		PatchCableSet& cables = *f.clip->paramManager.getPatchCableSet();
+		expect(cables.getPatchCableIndex(PatchSource::Envelope1, deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE)))
+		    .not_().to_equal(uint8_t{255});
+		actionLogger.revert(AFTER);
+		expect(lpf_value(*f.song, key_of(f))).to_equal(std::optional<int64_t>{kBaseline});
+		expect(own_cable(*f.song, key_of(f)).has_value()).to_equal(false);
+		expect(cables.getPatchCableIndex(PatchSource::Envelope1, deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE)))
+		    .to_equal(uint8_t{255});
+	});
+
+	it("refuses with nothing changed while the arrangement records", _ {
+		spec::SongFixture f = edited_synth();
+		const RecordingMode before = playbackHandler.recording;
+		playbackHandler.recording = RecordingMode::ARRANGEMENT;
+		const Error error = reset(*f.song, key_of(f));
+		playbackHandler.recording = before;
+		expect(error).not_().to_equal(Error::NONE);
+		expect(lpf_value(*f.song, key_of(f))).to_equal(std::optional<int64_t>{kBaseline + 0x01000000});
+		expect(own_cable(*f.song, key_of(f))).to_equal(std::optional<uint8_t>{0});
+	});
+
+	it("opens no step for a reset that changes nothing, keeping what there is to redo", _ {
+		spec::SongFixture f = edited_synth();
+		expect(reset(*f.song, key_of(f))).to_equal(Error::NONE);
+		// An edit of something else, undone: there is something to redo, and the set is still at its baselines
+		deluge::edits::Context ctx = context_of(*f.song);
+		deluge::edits::SetSwing swing{12};
+		expect(deluge::edits::apply(ctx, swing,
+		                            deluge::edits::StepOpening{.type = ActionType::MISC,
+		                                                       .addition = ActionAddition::NOT_ALLOWED,
+		                                                       .require_step = true,
+		                                                       .from_menu = true}))
+		    .to_equal(Error::NONE);
+		actionLogger.revert(BEFORE);
+		expect(lpf_value(*f.song, key_of(f))).to_equal(std::optional<int64_t>{kBaseline});
+		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
+		expect(reset(*f.song, key_of(f))).to_equal(Error::NONE);
+		expect(actionLogger.firstAction[AFTER]).not_().to_be_null();
+	});
+
+	it("resets the selected drum's row only", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		spec::make_current(f.song);
+		auto* first = spec::add_drum<SoundDrum>(f);
+		auto* second = spec::add_drum<SoundDrum>(f);
+		const OwnerKey first_key{.owner = OwnerId::drum(*first->id()), .clip_id = f.clip->id()};
+		const OwnerKey second_key{.owner = OwnerId::drum(*second->id()), .clip_id = f.clip->id()};
+		expect(set(*f.song, lpf_of(first_key), 0x01230000)).to_equal(Error::NONE);
+		expect(set(*f.song, lpf_of(second_key), 0x04560000)).to_equal(Error::NONE);
+		actionLogger.deleteAllLogs();
+		expect(reset(*f.song, first_key)).to_equal(Error::NONE);
+		expect(lpf_value(*f.song, first_key)).to_equal(std::optional<int64_t>{f.song->project.baselines.param(first_key.owner, ip::kLpfFrequency)});
+		expect(lpf_value(*f.song, second_key)).to_equal(std::optional<int64_t>{0x04560000});
+	});
+});
+// clang-format on
+
+CPPSPEC_SPEC(reset_param_values)

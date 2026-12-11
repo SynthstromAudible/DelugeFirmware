@@ -354,6 +354,42 @@ void take_song_baselines(Song& song) {
 	rebase_set(song.master_params, table);
 }
 
+bool reset_offsets(DocParamManager& set, const Baselines& baselines, const OwnerId& owner, CableDepthOf depth_of) {
+	bool changed = false;
+	const auto zero = [&](DocAutoParam& lane) {
+		changed |= lane.clip_offset != 0;
+		lane.clip_offset = 0;
+	};
+	for (std::optional<DocParamSet>& block : set.engine_params) {
+		if (block.has_value()) {
+			std::ranges::for_each(block->params, zero);
+		}
+	}
+	for (DocCableDepth& depth : set.cable_depths) {
+		zero(depth.amount);
+	}
+	for (DocMidiParam& cc : set.midi_params) {
+		zero(cc.param);
+	}
+	// A cable or CC left unautomated that the owner holds nothing for plays nothing: it leaves the set
+	const auto plays_nothing = [&](plugin::ParamId depth) {
+		const auto lane = std::ranges::find(set.cable_depths, depth, &DocCableDepth::depth);
+		return (lane == set.cable_depths.end() || lane->amount.nodes.empty())
+		       && baselines.route(owner, depth).amount == 0;
+	};
+	const std::size_t cables_before = set.cables.size();
+	std::erase_if(set.cables, [&](const DocCable& cable) {
+		return plays_nothing(depth_of != nullptr ? depth_of(cable.depth) : cable.depth);
+	});
+	const std::size_t depths_before = set.cable_depths.size();
+	std::erase_if(set.cable_depths, [&](const DocCableDepth& depth) { return plays_nothing(depth.depth); });
+	const std::size_t ccs_before = set.midi_params.size();
+	std::erase_if(set.midi_params,
+	              [&](const DocMidiParam& cc) { return cc.param.nodes.empty() && baselines.cc(owner, cc.cc) == 0; });
+	return changed || set.cables.size() != cables_before || set.cable_depths.size() != depths_before
+	       || set.midi_params.size() != ccs_before;
+}
+
 void set_baseline(Song& song, const OwnerId& owner, plugin::ParamId id, int32_t value) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
 	song.baselines.by_owner[owner].params[id] = value;

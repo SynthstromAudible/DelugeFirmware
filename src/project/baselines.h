@@ -134,6 +134,15 @@ void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of);
 /// never saved). Replaces any it held. A tempo lane's absolute nodes stay as they are.
 void take_song_baselines(Song& song);
 
+/// @brief Return @p set's values to @p owner's baselines (#5425's Reset Param Values): every param, cable depth and CC
+/// lane gets clip offset 0, its automation kept (an absolute tempo lane's nodes stay the tempos they are). A cable or
+/// CC left unautomated that @p owner holds no route or CC for (it plays nothing) leaves the set; one @p owner holds
+/// stays, with the clip's polarity. Expression and arp lanes are not the owner's: untouched.
+/// @param depth_of How @p set's cable list names a cable's depth (null: by its depth id).
+/// @return Whether anything changed.
+bool reset_offsets(DocParamManager& set, const Baselines& baselines, const OwnerId& owner,
+                   CableDepthOf depth_of = nullptr);
+
 /// @brief Make @p value the baseline of param @p id of @p owner. Each clip's offset stays, so every clip's value moves
 /// with it (a track value change, #5425's).
 void set_baseline(Song& song, const OwnerId& owner, plugin::ParamId id, int32_t value);

@@ -27,6 +27,7 @@
 #include "integration/scenarios/drivers/driver.h"
 #include "integration/scenarios/drivers/tree_load.h"
 #include "model/baselines.h"
+#include "model/edits/reset_param_values.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -369,6 +370,19 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		deluge::modulation::publishDirtyLanes(true);
 		expect(deluge::players::shownValue(clip_set, params::UNPATCHED_LPF_FREQ)).to_equal(clip_before + 3000);
 		spec::make_current(previous);
+	});
+
+	it("resets one clip's values to its track's baselines, not the track's other clips", _ {
+		const Loaded loaded = load(lpf("0x000000C8"), {lpf("0x00000064"), lpf("0x0000012C")});
+		if (loaded.clips.size() != 2) {
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		deluge::edits::Context ctx{*loaded.song, loaded.song->project};
+		const project::OwnerKey first{.owner = loaded.owner, .clip_id = loaded.clips[0]->id()};
+		expect(deluge::edits::reset_param_values(ctx, first)).to_equal(Error::NONE);
+		expect(lpf_lane(loaded, loaded.clips[0])->clip_offset).to_equal(int64_t{0});
+		expect(lpf_lane(loaded, loaded.clips[1])->clip_offset).to_equal(int64_t{100});
 	});
 
 	it("moves every clip with its owner's baselines, keeping offsets, and patches a route each lacks", _ {
