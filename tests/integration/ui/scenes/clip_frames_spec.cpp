@@ -341,13 +341,14 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 			std::string pads;
 			for (int32_t y = 0; y < kDisplayHeight; ++y) {
 				const RGB& c = PadLEDs::imageStore[1 + y][x];
-				pads += c == deluge::gui::colours::black ? '.' : c == deluge::gui::colours::grey ? 'g' : '#';
+				pads += std::format("{},{},{} ", c.r, c.g, c.b);
 			}
 			return pads;
 		};
-		const std::string bar = column(0);
-		expect(bar).to_contain(std::string{"#"}, "the bar lights some rows");
-		expect(bar).to_contain(std::string{"."}, "and not all");
+		// `renderAutomationUnipolarSquare` at the knob's middle (64), unautomated: the rows whose
+		// `nonPatchCableMinPadDisplayValues` (0, 17, 33, 49, 65, …) reach 64 in their `rowTailColour`, the rest black.
+		const std::string bar = "2,53,2 9,46,2 17,38,2 24,31,2 0,0,0 0,0,0 0,0,0 0,0,0 ";
+		expect(column(0)).to_equal(bar, "column 0, inside the clip");
 		for (int32_t x = 8; x < kDisplayWidth; ++x) {
 			expect(column(x)).to_equal(bar, std::format("column {} past the end", x));
 		}

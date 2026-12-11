@@ -46,6 +46,7 @@
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/edit_guard.h"
 
 #include <atomic>
 #include <initializer_list>
@@ -506,6 +507,14 @@ std::optional<bool> hold_expression_set(::Song& song, const project::ParamAddres
 	}
 	if (!held && before && !summary->containsAutomation()) {
 		holding.manager->dropExpressionParamSet();
+		// The store the set moved into the project tree on its first touch goes with it: a set made again later
+		// relocates its own.
+		if (project::DocParamManager* const tree = edits::tree_manager_at(song.project, address)) {
+			if (std::optional<project::DocParamSet>* const store = storeFor(*tree, params::Kind::Expression)) {
+				project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+				store->reset();
+			}
+		}
 	}
 	return before;
 }

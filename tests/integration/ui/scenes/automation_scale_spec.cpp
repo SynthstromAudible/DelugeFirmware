@@ -47,6 +47,15 @@ size_t rows_with(const bind::ClipSidebarFact& fact, bool bind::ClipSidebarRowFac
 	    std::ranges::count_if(fact.rows, [member](const bind::ClipSidebarRowFact& row) { return row.*member; }));
 }
 
+/// @brief Pad rows 0 to 7 of @p fact, '#' where the default root's flash is on.
+std::string flash_rows(const bind::ClipSidebarFact& fact) {
+	std::string rows;
+	for (const bind::ClipSidebarRowFact& row : fact.rows) {
+		rows += row.default_root_flash ? '#' : '.';
+	}
+	return rows;
+}
+
 /// @brief The synth's first oscillator a sample with three ranges: up to the note above pad row 0's, up to two notes
 ///        above that, and the rest.
 void three_ranges() {
@@ -87,10 +96,11 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 		run.step(diff::Step::press(ButtonId::Scale, true));
 		const bind::ClipSidebarFact held = sidebar();
 		expect(held.scale_mode_button).to_equal(true, "SCALE held");
-		// `commandFlashRootNote` takes the song's root and turns its flash on at the press.
-		expect(rows_with(held, &bind::ClipSidebarRowFact::default_root_flash)).to_be_greater_than(size_t{0});
-		expect(rows_with(held, &bind::ClipSidebarRowFact::default_root_flash))
-		    .to_equal(rows_with(held, &bind::ClipSidebarRowFact::root_note), "the flash is on the root's rows");
+		// `commandFlashRootNote` takes the song's root (`calculateDefaultRootNote`: C) and turns its flash on at the
+		// press; `drawAuditionSquare` lights the rows whose note `isSameNote` as it: rows 0 to 7 play 60 to 72 in C
+		// major, so C4 (row 0) and C5 (row 7).
+		expect(currentSong->project.scale.key.rootNote % 12).to_equal(0, "the song in C");
+		expect(flash_rows(held)).to_equal(std::string{"#......#"}, "rows 0 and 7");
 		run.step(diff::Step::press(ButtonId::Scale, false));
 		expect(sidebar().scale_mode_button).to_equal(false, "SCALE let go");
 	});

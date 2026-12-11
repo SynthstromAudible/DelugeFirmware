@@ -876,6 +876,27 @@ describe automation_differential("scenes/automation the automation view against 
 		expect(am::detail::redo_steps()).to_equal(redo);
 	});
 
+	// `main`'s delete looks the lane up making it (`getPatchCableAutoParamFromId`); a cable the full mod matrix
+	// refuses gives no autoParam, so `main` deletes nothing and shows no popup.
+	it("shows no AUTOMATION DELETED and makes nothing for a cable the full mod matrix refuses", _ {
+		RootRun run{K::SYNTH};
+		const project::ParamAddress cable = shortcut_cable();
+		fill_cables(cable);
+		run.feed(editor(K::SYNTH).pad(4, 3).tap(ButtonId::Back).then(to_overview()).pad(kCableX, kCableY));
+		run.settle();
+		run.forget_popups();
+		const int32_t undo = ne::undo_steps();
+		const int32_t redo = am::detail::redo_steps();
+		expect(cable_held(cable)).to_be_false();
+		run.feed(Steps{}.hold(ButtonId::XEnc).tap(ButtonId::Back).release(ButtonId::XEnc));
+		run.settle();
+		expect(run.popups).not_().to_contain(std::string{"Automation deleted"});
+		expect(cable_held(cable)).to_be_false();
+		expect(std::ssize(deluge::edits::cables::list_at(*currentSong, owner_of(cable)))).to_equal(kMaxNumPatchCables);
+		expect(ne::undo_steps()).to_equal(undo);
+		expect(am::detail::redo_steps()).to_equal(redo);
+	});
+
 	// The arrangement context's sidebar reads the arrangement's rows as they stand at each frame and press, the context
 	// shown throughout: a track added after the others takes a row with its status pad at the next frame, a tap there
 	// mutes that track, and the track moved and then removed leaves its rows as the arrangement now has them.
@@ -1058,7 +1079,8 @@ describe automation_differential("scenes/automation the automation view against 
 		}
 		(void)scene.frame(++at);
 		expect(std::to_underlying(square().kind)).to_equal(std::to_underlying(bind::SquareKind::Head), "the note kept");
-		expect(static_cast<int>(square().highest)).not_().to_equal(60, "at the lower pad's velocity");
+		// `velocityEditPadAction` sets a lower pad's `getVelocityFromY`: `padPressValues` (0, 18, 37, …) at row 1.
+		expect(static_cast<int>(square().highest)).to_equal(18, "at the lower pad's velocity");
 		// The same pad again: now the square's own velocity's pad.
 		for (const diff::Step& step : Steps{}.pad(2, 1).s) {
 			scene.feed(step, ++at);

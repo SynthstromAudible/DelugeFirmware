@@ -664,8 +664,8 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		   expect(undo_depth()).to_equal(before);
 	   });
 
-	// Main's delete finds every lane it shows, since its lookup makes a missing one; ours makes nothing and still says
-	// so.
+	// Main's delete finds a missing lane it can make, since its lookup makes it; ours makes nothing and still says so
+	// (a lane none can make shows nothing: automation_differential_spec's full mod matrix case).
 	it("shows AUTOMATION DELETED for a CC its MIDI clip does not hold, making nothing and taking no undo step", _ {
 		RootRun run{K::MIDI};
 		const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
@@ -681,9 +681,16 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		expect(edit_popups_only(run.popups)).to_equal(std::string{"popup Automation deleted\n"});
 		expect(lane_held(cc74)).to_be_false();
 		expect(undo_depth()).to_equal(before);
+		// The REDO gesture finds nothing the delete left to redo.
+		const int32_t redo = am::detail::redo_steps();
+		run.feed(Steps{}.hold(ButtonId::Shift).tap(ButtonId::Back).release(ButtonId::Shift));
+		run.settle();
+		expect(lane_held(cc74)).to_be_false("after REDO");
+		expect(undo_depth()).to_equal(before);
+		expect(am::detail::redo_steps()).to_equal(redo);
 	});
 
-	it("makes a kit row's expression set with a pad's write in its step, the UNDO button leaving no set", _ {
+	it("makes a kit row's expression set with a pad's write in its step, the UNDO button leaving no set and REDO bringing back both", _ {
 		RootRun run{K::KIT};
 		const auto expression_set = [] {
 			::Drum* const drum = static_cast<Kit*>(getCurrentClip()->output)->selected_drum();
@@ -698,10 +705,17 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		run.settle();
 		expect(expression_set()).not_().to_be_null("the write makes the set");
 		expect(undo_depth()).to_equal(before + 1);
+		const std::string written = am::lane_digest(am::editor_type());
+		expect(written).to_contain(std::string{" n=3: "}, "the write's region and its two pins");
 		run.feed(Steps{}.tap(ButtonId::Back));
 		run.settle();
 		expect(expression_set()).to_be_null("the undo takes back the set with the write");
 		expect(undo_depth()).to_equal(before);
+		run.feed(Steps{}.hold(ButtonId::Shift).tap(ButtonId::Back).release(ButtonId::Shift));
+		run.settle();
+		expect(expression_set()).not_().to_be_null("the REDO makes the set again");
+		expect(am::lane_digest(am::editor_type())).to_equal(written, "and its nodes");
+		expect(undo_depth()).to_equal(before + 1);
 	});
 
 	it("makes a CC its MIDI clip does not hold yet through the write_region port, one undo taking back both", _ {

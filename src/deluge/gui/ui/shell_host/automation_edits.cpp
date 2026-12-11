@@ -110,6 +110,15 @@ std::optional<CableToMake> cable_to_make(const ParamAddress& address) {
 	return out;
 }
 
+/// Whether an edit could make the lane @p address names, which its owner does not hold yet: a CC its MIDI clip lacks,
+/// a cable its sound's cables still take, or an expression lane of an owner with no expression set, as
+/// lane_for_edit() makes them.
+bool lane_makeable(const ParamAddress& address) {
+	return cc_to_make(address)
+	       || (currentSong != nullptr
+	           && (cable_to_make(address) || bridge::expression_set_missing(*currentSong, address)));
+}
+
 /// The step an edit's writes record into, which the cable it makes joins first.
 struct EditStep {
 	ActionType type;
@@ -395,10 +404,12 @@ public:
 	void clear(const ParamAddress& address) override {
 		const ParamAddress at = lane_address(address);
 		if (!lane_as_is(at)) {
-			// A lane the owner does not hold yet holds no automation: nothing to delete, nothing made. The popup still
-			// shows, as for any lane the editor shows (main's lookup makes the lane, then deletes its empty
-			// automation).
-			popup(l10n::String::STRING_FOR_AUTOMATION_DELETED);
+			// A lane the owner does not hold yet holds no automation: nothing to delete, nothing made. The popup shows
+			// where an edit could make the lane, as main's lookup makes it and then deletes its empty automation; a
+			// lane none could make (a cable the full mod matrix refuses) shows none.
+			if (lane_makeable(at)) {
+				popup(l10n::String::STRING_FOR_AUTOMATION_DELETED);
+			}
 			return;
 		}
 		edits::Context ctx{*currentSong, currentSong->project};
