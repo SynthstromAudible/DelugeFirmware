@@ -369,6 +369,20 @@ warp source, `ShaperStage`, `FilterAmpStage`): the PLAIN sound at 1, 2 and 4 par
 two show what the tone chain costs when unused; the rest less `fp_tone_plain_N` are the deltas `synth::fp::tone_costs`
 books (`kToneShaperCosts`, `kToneFilterAmpCosts`). The figures are in `docs/dev/a9_dsp_performance.md`, "Pool stages".
 
+The `sample_lanes` list measures the shaper slot's layout breakover: when one part's consecutive samples in the lanes
+(sample lanes) beat a part per lane (voice lanes). It times the tone chain on SvfAmp, in `SampleLanesTonePool` (room
+for 8 parts), per shaper kind at 1, 2, 3, 4, 5 and 8 parts, with the shaper forced to either layout
+(`sl_<warm|cold>_<kind>_<parts>_<voice|sample>`, per voice-sample). A cold case sweeps 256 KiB of SDRAM before each block
+(`sweep_cache`: one word read and written per line, twice the 128 KB L2), so its state starts out of both caches, as a
+render after other sounds does. `sl_cold_sweep` times the sweep alone, and a cold case's own cost is its raw cycles less
+the sweep's. `sl_kernel_<clip|parabolic|fold>_<mono|lanes|poly>` time one kernel per placement, as the TimeLanes spike
+did. At 155 cases the list is far over one capture, so it runs in batches of one kind and temperature at a time
+(`DELUGE_DSP_BENCH_ONLY=sl_warm_fold_` is 13 cases with the calibration, 39 lines; a cold batch is
+`DELUGE_DSP_BENCH_ONLY=sl_cold_` with the other kinds' `sl_cold_<kind>_` in `DELUGE_DSP_BENCH_SKIP`, so
+`sl_cold_sweep` comes along). `tools/sample_lanes_breakover.py batches` prints each batch's build and run commands (one --out per
+batch); `table` and `choice` read the runs and print the table and the cheaper layout per kind and width, which
+`synth::fp::kShaperSampleLaned` records.
+
 **The float wavetable load check.** `tools/bench_image.py --out X.elf --no-bench --define DELUGE_WAVETABLE_LOAD_BENCH=ON`
 builds an image that, once the card is ready, writes `DELUGE/WTCACHE/BENCH.WAV`, loads it as each float wavetable kind
 twice (built and cached, then adopted from the cache) through the audio file manager, and deletes its files; with
