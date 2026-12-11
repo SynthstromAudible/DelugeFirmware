@@ -141,7 +141,8 @@ def midi(cc: str) -> str:
 
 
 def tempo(stream: str) -> str:
-    # 0x00A83A68 is the tempo param's value at the song's own tempo; the lane ramps up and back over the clip
+    # The tempo lane in hundredths of a BPM: a clip value (0x00A83A68) and a ramp up and back over the clip. The values
+    # are arbitrary: the load keeps them as saved while the root's timePerTimerTick sets the tempo that plays
     automated = lane(
         0x00A83A68, [(0x00A83A68, 0), (0x01000000, 768), (0x00A83A68, 1536)]
     )

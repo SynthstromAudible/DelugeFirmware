@@ -374,6 +374,7 @@ Song::~Song() {
 
 #include "host/chains/params.h"
 #include "libdeluge/system.h"
+#include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_serialization.h"
@@ -2022,8 +2023,14 @@ loadOutput:
 	setTimePerTimerTick(timePerTimerTick);
 
 	// make sure the bpm param matches the ticks in case something went wrong? ref issue 2455, possible cause is invalid
-	// tempo param
-	setBPM(calculateBPM(), false);
+	// tempo param. A #5425 song keeps its saved tempo lane as it is, as #5425 reads it: the root's tempo plays.
+	if (const deluge::bridge::LayeredRead* layers = reader.layeredRead();
+	    layers != nullptr && layers->form == deluge::bridge::LayeredRead::LaneForm::Absolute) {
+		setBPMInner(calculateBPM(), false);
+	}
+	else {
+		setBPM(calculateBPM(), false);
+	}
 
 	// Ensure all arranger-only Clips have their section as 255
 	for (int32_t t = 0; t < std::ssize(live.clips.arrangement_only_clips); t++) {

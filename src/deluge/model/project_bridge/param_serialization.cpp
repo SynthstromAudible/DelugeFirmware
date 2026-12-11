@@ -542,6 +542,17 @@ bool readExpressionParamTag(Deserializer& in, char const* tagName, ParamSet& exp
 }
 
 namespace {
+/// Read the #5425 leaf at the reader straight into @p lane, over baseline 0 (a string it cannot read leaves the lane as
+/// it was); an error it fails with is the load's, through the reader's LayeredRead.
+void readLayeredLeaf(Deserializer& in, DocAutoParam& lane, int32_t readAutomationUpToPos) {
+	AutoParam leaf;
+	const Error error = leaf.readFromFile(lane, deluge::project::kUnownedBaseline, in, readAutomationUpToPos);
+	LayeredRead* read = in.layeredRead();
+	if (error != Error::NONE && read != nullptr && read->failure == Error::NONE) {
+		read->failure = error;
+	}
+}
+
 /// Read the leaf at the reader into @p doc's lane for @p id, which keeps its kind (tempo's nodes stay absolute).
 void readDocParamLeaf(Deserializer& in, DocParamSet& doc, ParamId id, int32_t readAutomationUpToPos) {
 	const DocAutoParam read = readDocAutoParam(in, readAutomationUpToPos);
@@ -581,6 +592,20 @@ bool readSoundParamTagToDoc(Deserializer& in, char const* tagName, DocParamSet& 
 
 bool readExpressionParamTagToDoc(Deserializer& in, char const* tagName, DocParamSet& doc,
                                  int32_t readAutomationUpToPos) {
+	// #5425 names a dimension's layered string by the dimension and this suffix
+	constexpr std::string_view kLayeredSuffix = "Layered";
+	const std::string_view name{tagName};
+	if (name.ends_with(kLayeredSuffix)) {
+		const plugin::ParamElementName* row = plugin::find_element_name(
+		    project::kExpressionElementNames, {}, name.substr(0, name.size() - kLayeredSuffix.size()));
+		if (row == nullptr) {
+			return false;
+		}
+		const std::string tag{name}; // the reader's tag buffer may hold the value by now
+		readLayeredLeaf(in, *doc.find(row->id), readAutomationUpToPos);
+		in.exitTag(tag.c_str());
+		return true;
+	}
 	return readNamedParams(in, tagName, project::kExpressionElementNames,
 	                       [&](ParamId id) { readDocParamLeaf(in, doc, id, readAutomationUpToPos); });
 }
@@ -626,11 +651,7 @@ bool readLayeredParamTagToDoc(Deserializer& in, char const* tagName, std::span<c
 		const std::string name{tagName}; // the reader's tag buffer may hold the value by now
 		DocAutoParam* lane = layeredLaneNamed(name, table, patched, unpatched, arp);
 		if (lane != nullptr) {
-			AutoParam leaf;
-			const Error error = leaf.readFromFile(*lane, deluge::project::kUnownedBaseline, in, readAutomationUpToPos);
-			if (error != Error::NONE && read->failure == Error::NONE) {
-				read->failure = error;
-			}
+			readLayeredLeaf(in, *lane, readAutomationUpToPos);
 		}
 		in.exitTag(name.c_str());
 	}

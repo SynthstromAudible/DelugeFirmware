@@ -423,8 +423,12 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseli
 				                                                                           : Error::NONE;
 			}
 			deleteAutomationBasicForSetup(doc);
+			// The string's nodes are offsets from its clip value; the lane keeps its own kind (tempo's are absolute)
+			const bool absolute = doc.absolute_nodes;
+			doc.absolute_nodes = false;
 			doc.clip_offset = deluge::project::add_saturating(layered->clip_value, -int64_t{baseline});
 			doc.nodes = std::move(layered->nodes);
+			deluge::project::set_absolute_nodes(doc, baseline, absolute);
 			return Error::NONE;
 		}
 		deleteAutomationBasicForSetup(doc);

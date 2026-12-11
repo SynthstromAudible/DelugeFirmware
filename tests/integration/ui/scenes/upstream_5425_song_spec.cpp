@@ -27,12 +27,16 @@
 #include "integration/scenarios/drivers/tree_load.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
+#include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
+#include "model/note/note_row.h"
+#include "model/project_bridge/param_reads.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
@@ -505,6 +509,74 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 				}
 			}
 		}
+	});
+
+	it("reads a note row's layered expression", _ {
+		std::string xml = fixture("SYNTH_LAYERED.XML");
+		const std::size_t row = find_element(xml, "noteRow", nth_element(xml, "instrumentClip", 0));
+		const std::size_t row_end = xml.find("/>", row);
+		xml.replace(row_end, 2,
+		            ">\n<expressionData pressureLayered=\"1:2000000080000000000000008000030010000000\" />\n</noteRow>");
+		const LoadedSynth loaded = load_synth(xml);
+		if (loaded.clips.size() != 2) {
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		auto& clip = *static_cast<InstrumentClip*>(loaded.clips[0]);
+		expect(clip.noteRows.size()).to_be_greater_than(std::size_t{0});
+		if (clip.noteRows.empty()) {
+			return;
+		}
+		NoteRow& note_row = *clip.noteRows.begin();
+		ExpressionParamSet* expression = note_row.paramManager.getExpressionParamSet();
+		expect(expression).not_().to_be_null();
+		if (expression == nullptr) {
+			return;
+		}
+		const project::DocAutoParam& pressure = *expression->docForParam(2);
+		expect(pressure.clip_offset).to_equal(int64_t{0x20000000});
+		const std::vector<std::tuple<int32_t, bool, int64_t>> nodes{{0, true, 0}, {0x300, true, 0x10000000}};
+		expect(nodes_of(pressure.nodes)).to_equal(nodes);
+	});
+
+	it("keeps a #5425 song's saved tempo while it plays at the root's", _ {
+		const std::string xml = fixture("TEMPO_LAYERED.XML");
+		const std::size_t song_params = find_element(xml, "songParams");
+		std::string text;
+		for (const auto& [name, value] : attributes_of(xml, "layeredUnpatchedParams", song_params)) {
+			if (name == "tempo") {
+				text = value;
+			}
+		}
+		const auto decoded = project::decode_layered_string(text, std::numeric_limits<int32_t>::max());
+		expect(text).not_().to_equal(std::string{});
+		std::string without = xml;
+		const std::size_t tempo = without.find("tempo=\"1:", song_params);
+		without.erase(tempo, without.find('"', tempo + 7) + 1 - tempo);
+		Song* song = spec::load_song(xml);
+		Song* root_only = spec::load_song(without);
+		expect(song).not_().to_be_null();
+		expect(root_only).not_().to_be_null();
+		if (song == nullptr || root_only == nullptr || !decoded) {
+			return;
+		}
+		std::optional<project::DocParamSet>& store = deluge::bridge::globalEffectableStoreOf(song->project.master_params);
+		const project::DocAutoParam* lane = store ? store->find(deluge::host::chains::param::kTempo) : nullptr;
+		expect(lane).not_().to_be_null();
+		if (lane == nullptr) {
+			return;
+		}
+		expect(lane->clip_offset).to_equal(decoded->clip_value);
+		std::vector<std::pair<int32_t, int64_t>> held;
+		std::vector<std::pair<int32_t, int64_t>> saved;
+		for (const project::RelativeParamNode& node : lane->nodes) {
+			held.emplace_back(node.pos, project::node_value(0, *lane, node));
+		}
+		for (const project::RelativeParamNode& node : decoded->nodes) {
+			saved.emplace_back(node.pos, decoded->clip_value + node.offset());
+		}
+		expect(held).to_equal(saved);
+		expect(song->calculateBPM()).to_equal(root_only->calculateBPM());
 	});
 
 	it("fails the load when a curve cannot be held", _ {
