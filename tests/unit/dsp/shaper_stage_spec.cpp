@@ -29,6 +29,7 @@
 #include "dsp/float/shaping/table_shaper.h"
 #include "synth/pool/shaper_stage.h"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
@@ -100,6 +101,43 @@ template <class K>
 		worst = std::max(worst, std::fabs(a[i] - b[i]));
 	}
 	return worst;
+}
+
+/// Ragged block lengths: an empty block, shorter than a pack, ragged and whole.
+constexpr std::array<std::size_t, 9> kRagged{0, 1, 2, 3, 5, 7, 33, 128, 4};
+
+/// @p in through the stage alone (a Mono bank's part) in blocks of kRagged, cycling, block b at amounts[b % size], by
+/// render_block (@p per_sample false) or by its per-sample reference form.
+template <std::size_t kAmounts>
+[[nodiscard]] std::vector<f32> through_ragged(ShaperKind kind, const std::array<f32, kAmounts>& amounts,
+                                              const std::vector<f32>& in, bool per_sample) {
+	ShaperStage::StateT<f32> state{};
+	std::vector<f32> out = in;
+	const ShaperStage::Shared shared{.kind = kind};
+	std::size_t at = 0;
+	for (std::size_t b = 0; at < out.size(); ++b) {
+		const std::size_t n = std::min(kRagged[b % kRagged.size()], out.size() - at);
+		const auto io = std::span{out}.subspan(at, n);
+		const ShaperStage::BlockT<f32> block = ShaperStage::block(amounts[b % kAmounts]);
+		if (per_sample) {
+			ShaperStage::render_per_sample(shared, ShaperStage::CoefficientsT<f32>{}, block, state, io);
+		}
+		else {
+			ShaperStage::render_block(shared, ShaperStage::CoefficientsT<f32>{}, block, state, io);
+		}
+		at += n;
+	}
+	return out;
+}
+
+/// The first index where @p a and @p b differ in their bits, or a.size().
+[[nodiscard]] std::size_t first_bit_difference(const std::vector<f32>& a, const std::vector<f32>& b) {
+	for (std::size_t i = 0; i < a.size(); ++i) {
+		if (std::bit_cast<uint32_t>(a[i]) != std::bit_cast<uint32_t>(b[i])) {
+			return i;
+		}
+	}
+	return a.size();
 }
 
 } // namespace
@@ -201,6 +239,36 @@ describe shaper_stage_spec_body("ShaperStage", ${
 		for (const ShaperKind kind : kKinds) {
 			for (const f32 amount : amounts) {
 				for (const f32 y : through_stage(kind, amount, loud)) {
+					expect(std::isfinite(y)).to_be_true();
+					to_be_at_most(expect(std::fabs(y)), 4.1f);
+				}
+			}
+		}
+	});
+	it("renders a lone part as its per-sample form, bit for bit, over ragged blocks", _ {
+		// 0 only first: a TableShaper shape ramped down to 0 can undershoot it and trip its debug assertion (a
+		// TableShaper defect, in its per-sample form as much); the sweep back to 0 has its own example above.
+		constexpr std::array<f32, 9> kAmounts{0.f, 0.1f, 0.35f, 0.7f, 1.f, 0.35f, 0.1f, 0.7f, 1.f};
+		const std::vector<f32> long_in = noise(1000, 0x5A3);
+		for (const ShaperKind kind : kKinds) {
+			const std::vector<f32> lanes = through_ragged(kind, kAmounts, long_in, false);
+			const std::vector<f32> reference = through_ragged(kind, kAmounts, long_in, true);
+			expect(first_bit_difference(lanes, reference)).to_equal(long_in.size());
+		}
+	});
+
+	it("stays finite and bounded on its Mono path at ±4 and on NaN or infinite amounts, over ragged blocks", _ {
+		std::vector<f32> loud(300);
+		for (std::size_t i = 0; i < loud.size(); ++i) {
+			loud[i] = -4.f + (8.f * static_cast<f32>(i) / static_cast<f32>(loud.size() - 1));
+		}
+		constexpr f32 kInf = std::numeric_limits<f32>::infinity();
+		const std::array<f32, 6> amounts{std::numeric_limits<f32>::quiet_NaN(), kInf, -kInf, -1.f, 2.f, 1.f};
+		// Each amount held over its run, as the per-block example above: cycling them would ramp a TableShaper down to 0,
+		// which can undershoot and trip its debug assertion (a TableShaper defect, in its per-sample form as much).
+		for (const ShaperKind kind : kKinds) {
+			for (const f32 amount : amounts) {
+				for (const f32 y : through_ragged(kind, std::array{amount}, loud, false)) {
 					expect(std::isfinite(y)).to_be_true();
 					to_be_at_most(expect(std::fabs(y)), 4.1f);
 				}

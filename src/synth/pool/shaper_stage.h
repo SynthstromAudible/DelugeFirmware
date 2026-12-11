@@ -19,7 +19,9 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
+#include "dsp/core/sample_lanes.h"
 #include "dsp/float/math/param_ramp.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/shaping/bit_crush.h"
@@ -30,6 +32,7 @@
 #include "synth/pool/stage.h"
 
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -110,9 +113,26 @@ struct ShaperStage {
 
 	/// @brief @p io shaped in place, a whole block: the stage has no per-sample form, so a pool renders it before its
 	/// fused tail and compiles that tail for the stages after it alone. None leaves @p io as it is.
+	/// A Mono bank's part (V f32) renders as sample lanes, four consecutive samples a step through dsp::sample_render,
+	/// bit for bit its per-sample form; a Poly bank's lanes step a sample at a time.
 	template <class V>
 	static void render_block(const Shared& shared, const CoefficientsT<V>& coefficients, const BlockT<V>& block,
 	                         StateT<V>& state, std::span<V> io) {
+		if (shared.kind == ShaperKind::None) {
+			return;
+		}
+		if constexpr (std::same_as<V, dsp::f32>) {
+			render_sample_lanes(shared, coefficients, block, state, io);
+		}
+		else {
+			render_per_sample(shared, coefficients, block, state, io);
+		}
+	}
+
+	/// @brief @p io shaped in place a sample at a time: the reference form every layout matches bit for bit.
+	template <class V>
+	static void render_per_sample(const Shared& shared, const CoefficientsT<V>& coefficients, const BlockT<V>& block,
+	                              StateT<V>& state, std::span<V> io) {
 		if (shared.kind == ShaperKind::None) {
 			return;
 		}
@@ -230,6 +250,71 @@ private:
 			dsp::fp::put_lane(levels, l, kFewest * std::exp2(span * (1.F - x)));
 		}
 		return levels;
+	}
+
+	using P4 = dsp::Pack<dsp::f32, 4>;
+
+	/// @brief Kind @p K's step and advance over one part's state and its form over packs, for dsp::sample_render:
+	/// the kernel's ramps, then the wet's, as Stepper<K> moves them.
+	template <ShaperKind K>
+	struct SampleStepper {
+		using State = StateT<dsp::f32>;
+		template <class W>
+		using StateOver = StateT<W>;
+
+		const StepT<dsp::f32>* prepared; ///< The block's ramp steps.
+		const StepT<P4>* packed;         ///< The same in every lane.
+
+		[[nodiscard, gnu::always_inline]] dsp::f32 step(State& s, dsp::f32 x) const {
+			return Stepper<K>::template step<dsp::f32>({}, {}, *prepared, s, x);
+		}
+		[[nodiscard, gnu::always_inline]] P4 step(StateOver<P4>& s, P4 x) const {
+			return Stepper<K>::template step<P4>({}, {}, *packed, s, x);
+		}
+		[[gnu::always_inline]] void advance(State& s) const { advance_over(*prepared, s); }
+		[[gnu::always_inline]] void advance(StateOver<P4>& s) const { advance_over(*packed, s); }
+
+	private:
+		template <class V>
+		[[gnu::always_inline]] static void advance_over(const StepT<V>& p, StateT<V>& s) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			if constexpr (K == ShaperKind::None) {
+				return;
+			}
+			else {
+				if constexpr (K == ShaperKind::Fold || K == ShaperKind::Fold2 || K == ShaperKind::Parabolic) {
+					Folder::advance(p.folder, s.folder);
+				}
+				else if constexpr (K == ShaperKind::Table) {
+					Table::advance(p.table, s.table);
+				}
+				else if constexpr (K == ShaperKind::Crush) {
+					Crush::advance(p.crush, s.crush);
+				}
+				else {
+					Drive::advance(p.drive, s.drive);
+				}
+				static_cast<void>(dsp::fp::ramp_next(s.wet, p.wet));
+			}
+		}
+	};
+
+	/// @brief One part's block as sample lanes: begin over f32, and over packs on a broadcast copy of the state before
+	/// it (each lane the scalar begin's arithmetic), then one dsp::sample_render.
+	static void render_sample_lanes(const Shared& shared, const CoefficientsT<dsp::f32>& coefficients,
+	                                const BlockT<dsp::f32>& block, StateT<dsp::f32>& state, std::span<dsp::f32> io) {
+		StateT<P4> before{};
+		BlockT<P4> packed_block{};
+		for (std::size_t l = 0; l < 4; ++l) {
+			dsp::set_lane(before, l, state);
+			dsp::set_lane(packed_block, l, block);
+		}
+		const StepT<P4> packed = begin(shared, CoefficientsT<P4>{}, packed_block, before, io.size());
+		const StepT<dsp::f32> prepared = begin(shared, coefficients, block, state, io.size());
+		// NOLINTNEXTLINE(readability-redundant-lambda-parameter-list): the attribute needs the list
+		dsp::with_mode<ShaperKinds>(shared.kind, [&]<ShaperKind K>() __attribute__((always_inline)) {
+			dsp::sample_render<4>(SampleStepper<K>{.prepared = &prepared, .packed = &packed}, state, io, io.data());
+		});
 	}
 };
 
