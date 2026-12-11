@@ -45,7 +45,8 @@
 #include "storage/audio/audio_file.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
-#include "synth/matrix/descriptors.h" // kParamNeutral, kParamRange
+#include "synth/matrix/descriptors.h"        // kParamNeutral, kParamRange
+#include "synth/modulation/envelope_state.h" // kInstantAttack
 #include "util/functions.h"
 #include "util/lookuptables/lookuptables.h"
 #include <algorithm>
@@ -274,7 +275,7 @@ renderEnvelope:
 
 			else {
 
-				if (amplitudeLastTime == deluge::dsp::Q<31>{} && attack > 245632) {
+				if (amplitudeLastTime == deluge::dsp::Q<31>{} && attack > deluge::synth::kInstantAttack) {
 					amplitudeLastTime = amplitudeLocal;
 				}
 

@@ -116,7 +116,7 @@ translation units, so the DSP library's own `-finline-functions` does not reach
 them. The mixins' per-step lambdas are therefore `[[gnu::always_inline]]` and
 their scalar path is a plain loop with no library calls in it, and every
 function a component calls per sample or per vector (its `render`, the
-`Phasor` accessors, `util::constexpr_for` and its lane lambdas, the noise
+`Phasor` accessors, `dsp::constexpr_for` and its lane lambdas, the noise
 step) is `[[gnu::always_inline]]` as well. Code that runs once per block needs
 no attribute.
 

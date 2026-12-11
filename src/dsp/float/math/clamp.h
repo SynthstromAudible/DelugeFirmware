@@ -24,8 +24,8 @@
 
 namespace deluge::dsp::fp {
 
-/// @return @p x held to [@p lo, @p hi]; NaN takes @p lo. The same value as `isnan(x) ? lo : std::clamp(x, lo, hi)`
-/// for every input, signed zero included, without a NaN test the compiler may drop under finite-math flags.
+/// @return @p x held to [@p lo, @p hi]; NaN takes @p lo. For @p lo <= @p hi (`std::clamp`'s own precondition) this is
+/// the same value as `isnan(x) ? lo : std::clamp(x, lo, hi)` for every @p x, signed zero and the infinities included.
 template <std::floating_point T>
 [[nodiscard]] constexpr T clamp_nan_low(T x, T lo, T hi) {
 	return std::min(x >= lo ? x : lo, hi);

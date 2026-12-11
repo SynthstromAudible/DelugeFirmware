@@ -40,6 +40,15 @@ describe fp_clamp_spec_body("clamp_nan_low", ${
 	it("passes a value inside the range through", _ {
 		expect(clamp_nan_low(1.25, 0.5, 2.0)).to_equal(1.25);
 	});
+	it("takes an infinity to the end it is past, the largest float among them", _ {
+		expect(clamp_nan_low(-std::numeric_limits<float>::infinity(), 0.F, 1.F)).to_equal(0.F);
+		expect(clamp_nan_low(std::numeric_limits<float>::infinity(), 1.F, std::numeric_limits<float>::max()))
+		    .to_equal(std::numeric_limits<float>::max());
+		expect(clamp_nan_low(std::numeric_limits<double>::infinity(), 0.0, 2.0)).to_equal(2.0);
+	});
+	it("keeps a positive zero at a negative-zero low end, as std::clamp does", _ {
+		expect(std::signbit(clamp_nan_low(0.F, -0.F, 1.F))).to_equal(false);
+	});
 	it("keeps a negative zero at a zero low end, as std::clamp does", _ {
 		expect(std::signbit(clamp_nan_low(-0.F, 0.F, 1.F))).to_equal(true);
 	});
