@@ -26,6 +26,7 @@
 #include "host/chains/element_names.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
+#include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "modulation/automation/auto_param.h"
@@ -434,7 +435,9 @@ DocAutoParam readDocAutoParam(Deserializer& in, int32_t readAutomationUpToPos) {
 }
 
 void clearLanesForLayeredRead(const Deserializer& in, DocParamSet* store) {
-	if (in.layeredRead() == nullptr || store == nullptr) {
+	// #5425's lanes are read absolute: a lane the file leaves out keeps its default, as in a file with no layers
+	const LayeredRead* read = in.layeredRead();
+	if (read == nullptr || read->form == LayeredRead::LaneForm::Absolute || store == nullptr) {
 		return;
 	}
 	const deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
@@ -580,6 +583,59 @@ bool readExpressionParamTagToDoc(Deserializer& in, char const* tagName, DocParam
                                  int32_t readAutomationUpToPos) {
 	return readNamedParams(in, tagName, project::kExpressionElementNames,
 	                       [&](ParamId id) { readDocParamLeaf(in, doc, id, readAutomationUpToPos); });
+}
+
+namespace {
+constexpr std::string_view kLayeredPatchedTag = "layeredPatchedParams";
+constexpr std::string_view kLayeredUnpatchedTag = "layeredUnpatchedParams";
+
+/// The arp's param #5425 names @p name, or null.
+const plugin::ParamInfo* arpParamNamed(std::string_view name) {
+	const auto row =
+	    std::ranges::find(arp::kParams, name, [](const arp::Param& param) { return param.info.file_name; });
+	return row != arp::kParams.end() ? &row->info : nullptr;
+}
+
+/// The lane @p name names among @p table's params (in @p patched where it is patched and @p patched is given) and
+/// then the arp's, or null.
+DocAutoParam* layeredLaneNamed(std::string_view name, std::span<const plugin::ParamInfo> table, DocParamSet* patched,
+                               DocParamSet& unpatched, DocParamSet* arp) {
+	if (const plugin::ParamInfo* info = plugin::find_param(table, name)) {
+		return (patched != nullptr && isPatched(info->id) ? *patched : unpatched).find(info->id);
+	}
+	const plugin::ParamInfo* info = arpParamNamed(name);
+	return info != nullptr && arp != nullptr ? arp->find(info->id) : nullptr;
+}
+} // namespace
+
+bool readLayeredParamTagToDoc(Deserializer& in, char const* tagName, std::span<const plugin::ParamInfo> table,
+                              DocParamSet* patched, DocParamSet& unpatched, DocParamSet* arp,
+                              int32_t readAutomationUpToPos) {
+	const std::string group{tagName};
+	if (group != kLayeredPatchedTag && group != kLayeredUnpatchedTag) {
+		return false;
+	}
+	LayeredRead* read = in.layeredRead();
+	if (read == nullptr || read->form != LayeredRead::LaneForm::Absolute
+	    || (group == kLayeredPatchedTag && patched == nullptr)) {
+		in.exitTag(group.c_str());
+		return true;
+	}
+	in.match('{');
+	while (*(tagName = in.readNextTagOrAttributeName())) {
+		const std::string name{tagName}; // the reader's tag buffer may hold the value by now
+		DocAutoParam* lane = layeredLaneNamed(name, table, patched, unpatched, arp);
+		if (lane != nullptr) {
+			AutoParam leaf;
+			const Error error = leaf.readFromFile(*lane, deluge::project::kUnownedBaseline, in, readAutomationUpToPos);
+			if (error != Error::NONE && read->failure == Error::NONE) {
+				read->failure = error;
+			}
+		}
+		in.exitTag(name.c_str());
+	}
+	in.exitTag(group.c_str(), true);
+	return true;
 }
 
 } // namespace deluge::bridge

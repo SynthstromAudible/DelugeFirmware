@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 #include "synth/modulation/cable.h"
 #include "synth/types/synth_mode.h"
@@ -227,6 +228,24 @@ DocAutoParam readDocAutoParam(Deserializer& in, int32_t readAutomationUpToPos);
 /// @param in    The reader about to read the element.
 /// @param store The store the element is read into; may be null.
 void clearLanesForLayeredRead(const Deserializer& in, DocParamSet* store);
+
+/// @brief Read @p tagName when it is a #5425 song's `layeredPatchedParams` or `layeredUnpatchedParams`: each attribute,
+/// named as the plugin tables name it (#5425's keys), is that param's lane as a layered string (its clip value, over
+/// baseline 0 until the song's baselines are taken, and its nodes). A param the tables do not name, or whose store is
+/// absent, is passed over; so is a `layeredPatchedParams` where @p patched is null (a kit's or an audio track's, as
+/// #5425 reads it). A leaf the read cannot hold records its error in the reader's LayeredRead.
+///
+/// @param in                    The reader, at the tag.
+/// @param tagName               The tag's name.
+/// @param table                 The element's table: classic::kParams for a sound's, host::chains::kParams else.
+/// @param patched               The patched store, or null for an element holding none.
+/// @param unpatched             The unpatched store.
+/// @param arp                   The arp's store, where its params land; may be null.
+/// @param readAutomationUpToPos Upper bound on the node positions to read.
+/// @return Whether @p tagName was a layered param tag (read, or passed over in a song read some other way).
+bool readLayeredParamTagToDoc(Deserializer& in, char const* tagName, std::span<const plugin::ParamInfo> table,
+                              DocParamSet* patched, DocParamSet& unpatched, DocParamSet* arp,
+                              int32_t readAutomationUpToPos);
 
 // --- DOM-native read of the owner param blocks ---
 // The read counterpart of the serializers above. Each `read*ParamTag` is the table-driven DOM reader for one owner's

@@ -372,6 +372,7 @@ Song::~Song() {
 	deleteHibernatingMIDIInstrument();
 }
 
+#include "host/chains/params.h"
 #include "libdeluge/system.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
@@ -1968,6 +1969,8 @@ loadOutput:
 				char const* paramTag;
 				while (*(paramTag = reader.readNextTagOrAttributeName())) {
 					if (deluge::bridge::readGlobalEffectableParamTagToDoc(reader, paramTag, songStore, 2147483647)) {}
+					else if (deluge::bridge::readLayeredParamTagToDoc(reader, paramTag, deluge::host::chains::kParams,
+					                                                  nullptr, songStore, nullptr, 2147483647)) {}
 					else {
 						reader.exitTag(paramTag);
 					}

@@ -44,6 +44,7 @@
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/pages.h"
+#include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/state_rules.h"
@@ -2489,6 +2490,8 @@ void Sound::readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* pa
 		}
 		else if (deluge::bridge::readSoundParamTagToDoc(reader, tagName, *pStore, *uStore, readAutomationUpToPos,
 		                                                aStore)) {}
+		else if (deluge::bridge::readLayeredParamTagToDoc(reader, tagName, deluge::instruments::classic::kParams,
+		                                                  pStore, *uStore, aStore, readAutomationUpToPos)) {}
 		else {
 			reader.exitTag(tagName);
 		}

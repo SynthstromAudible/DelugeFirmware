@@ -133,7 +133,7 @@ void for_each_layered_node(std::string_view nodes, int32_t up_to, const Visit& v
 } // namespace
 
 std::expected<LayeredString, LayeredStringError> decode_layered_string(std::string_view text, int32_t up_to) {
-	if (!is_layered_string(text)) {
+	if (!text.starts_with(kLayeredVersion)) {
 		return std::unexpected(LayeredStringError::Unsupported);
 	}
 	text.remove_prefix(kLayeredVersion.size());

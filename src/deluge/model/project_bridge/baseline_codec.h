@@ -23,6 +23,7 @@
 /// `presetMidiValues` keyed `p<cc>`. A baseline of 0 (a route's: amount 0, bipolar) is left out: one a file does not
 /// hold reads as that.
 
+#include "definitions_cxx.hpp"
 #include "project/baselines.h"
 
 #include <cstdint>
@@ -48,7 +49,15 @@ enum class BaselineHolder : uint8_t {
 /// holder (its Sound for a synth or sound drum, else its Output), until the load gives them to their owners
 /// (installBaselines).
 struct LayeredRead {
+	/// @brief How the song's lanes hold their values.
+	enum class LaneForm : uint8_t {
+		Offsets,  ///< ours: each lane an offset from its owner's baseline
+		Absolute, ///< #5425's: each lane its clip value, made an offset once the baselines are taken
+	};
 	std::map<const void*, project::DocBaselines> by_holder;
+	LaneForm form{LaneForm::Offsets};
+	/// @brief What a leaf the read could not hold failed with (a curve memory cannot hold); the load returns it.
+	Error failure{Error::NONE};
 };
 
 /// @brief The owner of @p output's baselines, once it has its id.

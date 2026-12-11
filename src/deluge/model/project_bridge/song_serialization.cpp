@@ -37,6 +37,8 @@
 #include "project/scale_settings.h"
 #include "project/song_codec.h"
 #include "project/transport.h"
+#include "serialization/firmware_version.h"
+#include "serialization/tree.h"
 #include "storage/storage_manager.h" // Serializer / Deserializer
 #include "storage/value_tree_deserializer.h"
 #include <algorithm>
@@ -137,6 +139,21 @@ void registerSectionDevices(MappingTable& mappings) {
 	}
 }
 
+/// The first firmware #5425 saves for: every XML song naming it as the earliest that reads it is one of #5425's, whose
+/// lanes are layered strings and whose tracks hold their baselines (it writes no flag of its own).
+constexpr FirmwareVersion kUpstreamLayersFirmware = FirmwareVersion::community({.major = 1, .minor = 4, .patch = 0});
+
+/// Whether @p songNode, read by @p in, is a song #5425's firmware saved: XML whose earliest compatible firmware is
+/// c1.4.0 or later.
+bool isUpstreamLayeredSong(Deserializer& in, const deluge::serialization::Value& songNode) {
+	const storage::ValueTreeDeserializer* tree = in.asTreeReader();
+	if (tree == nullptr || tree->format() != storage::SourceFormat::Xml) {
+		return false;
+	}
+	const std::string* earliest = deluge::serialization::text_of(songNode.find("earliestCompatibleFirmware"));
+	return earliest != nullptr && FirmwareVersion::parse(*earliest) >= kUpstreamLayersFirmware;
+}
+
 } // namespace
 
 bool isDecodedSongTag(char const* tagName) {
@@ -181,6 +198,9 @@ Error loadSong(::Song& song, Deserializer& in) {
 	if (songNode->find("paramLayers") != nullptr) {
 		layers.emplace();
 	}
+	else if (isUpstreamLayeredSong(in, *songNode)) {
+		layers.emplace(LayeredRead{.form = LayeredRead::LaneForm::Absolute});
+	}
 	struct Layered {
 		Deserializer& in;
 		Layered(Deserializer& reader, LayeredRead* read) : in{reader} { in.setLayeredRead(read); }
@@ -192,14 +212,23 @@ Error loadSong(::Song& song, Deserializer& in) {
 	if (error != Error::NONE) {
 		return error;
 	}
+	if (layers && layers->failure != Error::NONE) {
+		return layers->failure;
+	}
 	resolveMacros(song.project.arrangement, legacy, song);
 	recordLoadedMappings(song);
 	deluge::midi::rebuildMappingIndex(song); // a song loaded as the current one; any other is indexed once current
 	refreshControls(song);
 	refresh_topology(song);
 	if (layers) {
+		const bool absolute = layers->form == LayeredRead::LaneForm::Absolute;
 		installBaselines(song, *layers);
 		frame_all_by_owner(song);
+		if (absolute) {
+			// A baseline #5425's tables leave out is the first bound set's value; then each lane, read as its clip
+			// value, becomes its offset from its owner's baseline
+			project::take_baselines(song.project);
+		}
 		return Error::NONE;
 	}
 	// Each owner's baselines come from its lanes as read; from here its lanes are offsets from them

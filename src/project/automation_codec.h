@@ -77,12 +77,14 @@ enum class LayeredStringError : uint8_t {
 	OutOfMemory, ///< its nodes did not fit: the load fails
 };
 
-/// @brief Whether @p text is #5425's layered string: it begins `1:` (a legacy `0x…` or decimal value does not).
-/// decode_automation reads such a string as the decimal 1, so a caller holding a string asks this first.
+/// @brief Whether @p text is #5425's layered string: a decimal version and `:` begin it (a legacy `0x…` or decimal
+/// value has no `:`). decode_automation reads such a string as its version number, so a caller holding a string asks
+/// this first; decode_layered_string reads version 1 and leaves the param as it was for any other.
 /// @param text The value's text.
 /// @return Whether it is to be read by decode_layered_string.
 [[nodiscard]] constexpr bool is_layered_string(std::string_view text) {
-	return text.starts_with("1:");
+	const std::size_t digits = text.find_first_not_of("0123456789");
+	return digits != 0 && digits != std::string_view::npos && text[digits] == ':';
 }
 
 /// @brief The param #5425's layered string @p text holds: `1:`, its clip value, then each node's position (bit 31

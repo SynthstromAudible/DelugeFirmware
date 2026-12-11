@@ -382,9 +382,8 @@ void AutoParam::writeToFile(deluge::project::DocAutoParam const& doc, int32_t ba
 Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseline, Deserializer& reader,
                               int32_t readAutomationUpToPos) {
 
-	// Must first delete any automation because sometimes, due to that annoying support I have to do for late-2016
-	// files, we'll be overwriting a cloned ParamManager, which might have had automation.
-	deleteAutomationBasicForSetup(doc);
+	// Each read first deletes any automation the lane holds, because sometimes, due to that annoying support I have
+	// to do for late-2016 files, we'll be overwriting a cloned ParamManager, which might have had automation.
 
 	// The value as the model reads it; its nodes then join this lane's store in order. The text and the lane come
 	// from the heap, which throws when it is full.
@@ -392,6 +391,7 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseli
 		// A song saving param layers saves a lane as its offset and its nodes' offsets, which it holds as they are
 		if (const deluge::storage::ValueTreeDeserializer* tree = reader.asTreeReader();
 		    tree != nullptr && tree->currentValue() != nullptr && tree->currentValue()->isMap()) {
+			deleteAutomationBasicForSetup(doc);
 			auto read = deluge::project::decode_layered_lane(*tree->currentValue(), readAutomationUpToPos);
 			if (!read) {
 				return read.error() == deluge::project::AutomationError::OutOfMemory ? Error::INSUFFICIENT_RAM
@@ -411,8 +411,23 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseli
 		}
 		std::string text;
 		if (reader.readTagOrAttributeValueString(text) != Error::NONE) {
+			deleteAutomationBasicForSetup(doc);
 			return Error::NONE;
 		}
+		// #5425's string: its clip value (over baseline 0) and its nodes' offsets from it. One it cannot read leaves
+		// the lane as it was.
+		if (deluge::project::is_layered_string(text)) {
+			auto layered = deluge::project::decode_layered_string(text, readAutomationUpToPos);
+			if (!layered) {
+				return layered.error() == deluge::project::LayeredStringError::OutOfMemory ? Error::INSUFFICIENT_RAM
+				                                                                           : Error::NONE;
+			}
+			deleteAutomationBasicForSetup(doc);
+			doc.clip_offset = deluge::project::add_saturating(layered->clip_value, -int64_t{baseline});
+			doc.nodes = std::move(layered->nodes);
+			return Error::NONE;
+		}
+		deleteAutomationBasicForSetup(doc);
 		const auto read = deluge::project::decode_automation(text, readAutomationUpToPos);
 		if (!read) {
 			return read.error() == deluge::project::AutomationError::OutOfMemory ? Error::INSUFFICIENT_RAM

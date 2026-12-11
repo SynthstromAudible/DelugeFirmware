@@ -194,6 +194,11 @@ describe upstream_layered_string("#5425's layered string tests over decode_layer
 	it("names a string of #5425's grammar by its version", _ {
 		expect(is_layered_string("1:0000007D")).to_equal(true);
 		expect(is_layered_string("1:")).to_equal(true);
+		// A version it cannot read is still its grammar: the param is left as it was, never read as a legacy number
+		expect(is_layered_string("2:40000000")).to_equal(true);
+		expect(is_layered_string("12:0")).to_equal(true);
+		expect(is_layered_string(":0")).to_equal(false);
+		expect(is_layered_string("1x:0")).to_equal(false);
 		expect(is_layered_string("0x0000007D")).to_equal(false);
 		expect(is_layered_string("125")).to_equal(false);
 		expect(is_layered_string("1")).to_equal(false);

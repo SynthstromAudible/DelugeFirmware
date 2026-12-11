@@ -1,0 +1,529 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/// @file
+/// @brief A song #5425's firmware saved loads into the model's three layers: each track's baselines from its `preset*`
+/// tables (a param a table does not name from the first set bound), each clip's `layered*Params` as offsets from them,
+/// a legacy clipless set rebased over them, a kit's rows over their own; a string that is not version 1 leaves its
+/// param as it was, and a curve memory cannot hold fails the load.
+
+#include "arp/params.h"
+#include "host/chains/params.h"
+#include "instruments/classic/params.h"
+#include "integration/scenarios/drivers/tree_load.h"
+#include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
+#include "model/drum/drum.h"
+#include "model/fx/chain_params.h"
+#include "model/instrument/kit.h"
+#include "model/project_bridge/song_serialization.h"
+#include "model/song/song.h"
+#include "modulation/params/param.h"
+#include "modulation/params/param_set.h"
+#include "processing/players/playing_value.h"
+#include "processing/sound/sound_instrument.h"
+#include "project/automation_codec.h"
+#include "project/baselines.h"
+#include "project/param_automation.h"
+#include "project/param_edit.h"
+#include "storage/storage_manager.h"
+
+#include "support/song_load.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <limits>
+#include <optional>
+#include <span>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+namespace spec = deluge::ui::scenes::spec;
+namespace project = deluge::project;
+namespace plugin = deluge::plugin;
+namespace classic = deluge::instruments::classic;
+namespace params = deluge::modulation::params;
+
+namespace {
+
+constexpr int32_t kLength = 1536;
+
+/// A #5425 fixture's text.
+std::string fixture(std::string_view name) {
+	const std::filesystem::path path = std::filesystem::path(DELUGE_REPO_ROOT) / "tests/fixtures/upstream_5425" / name;
+	std::ifstream file{path};
+	std::stringstream text;
+	text << file.rdbuf();
+	return text.str();
+}
+
+/// Where the first `<tag` element at or after @p from starts in @p xml, or npos.
+std::size_t find_element(std::string_view xml, std::string_view tag, std::size_t from = 0) {
+	const std::string open = "<" + std::string{tag};
+	for (std::size_t at = xml.find(open, from); at != std::string_view::npos; at = xml.find(open, at + 1)) {
+		const std::size_t next = at + open.size();
+		if (next < xml.size()
+		    && (xml[next] == ' ' || xml[next] == '\t' || xml[next] == '\n' || xml[next] == '>' || xml[next] == '/'
+		        || xml[next] == '\r')) {
+			return at;
+		}
+	}
+	return std::string_view::npos;
+}
+
+/// Where the @p n th `<tag` element of @p xml starts (from 0), or npos.
+std::size_t nth_element(std::string_view xml, std::string_view tag, int n) {
+	std::size_t at = find_element(xml, tag);
+	for (int i = 0; i < n && at != std::string_view::npos; i++) {
+		at = find_element(xml, tag, at + 1);
+	}
+	return at;
+}
+
+using Attributes = std::vector<std::pair<std::string, std::string>>;
+
+/// The attributes of the first `<tag` element at or after @p from in @p xml.
+Attributes attributes_of(std::string_view xml, std::string_view tag, std::size_t from) {
+	Attributes out;
+	const std::size_t start = find_element(xml, tag, from);
+	if (start == std::string_view::npos) {
+		return out;
+	}
+	const std::size_t end = xml.find('>', start);
+	const std::string_view body = xml.substr(start, end - start);
+	std::size_t pos = 0;
+	for (std::size_t eq = body.find("=\"", pos); eq != std::string_view::npos; eq = body.find("=\"", pos)) {
+		std::size_t name_start = eq;
+		while (name_start > 0 && body[name_start - 1] != ' ' && body[name_start - 1] != '\t'
+		       && body[name_start - 1] != '\n') {
+			name_start--;
+		}
+		const std::size_t close = body.find('"', eq + 2);
+		out.emplace_back(std::string{body.substr(name_start, eq - name_start)},
+		                 std::string{body.substr(eq + 2, close - eq - 2)});
+		pos = close + 1;
+	}
+	return out;
+}
+
+/// @p xml with the first @p from after @p at replaced by @p to.
+std::string replaced(std::string xml, std::size_t at, std::string_view from, std::string_view to) {
+	const std::size_t found = xml.find(from, at);
+	if (found != std::string::npos) {
+		xml.replace(found, from.size(), to);
+	}
+	return xml;
+}
+
+/// @p xml as deluge-upgrade's drum-id pass leaves it: a kit's drums, which #5425 names by position, take ids 1 up in
+/// document order, and each row's `drumIndex` becomes the id of the drum at that position. Our reader refuses the
+/// position form (the upgrader's to convert); the params this spec reads are untouched.
+std::string with_drum_ids(std::string xml) {
+	const std::size_t sources = xml.find("<soundSources>");
+	const std::size_t sources_end = xml.find("</soundSources>", sources);
+	int id = 1;
+	for (std::size_t at = find_element(xml, "sound", sources); at != std::string::npos && at < sources_end;
+	     at = find_element(xml, "sound", at + 1)) {
+		const std::string attribute = " id=\"" + std::to_string(id++) + "\"";
+		xml.insert(at + 6, attribute);
+	}
+	for (std::size_t at = xml.find("drumIndex=\""); at != std::string::npos; at = xml.find("drumIndex=\"", at)) {
+		const std::size_t value = at + 11;
+		const std::size_t value_end = xml.find('"', value);
+		const int index = std::stoi(xml.substr(value, value_end - value));
+		xml.replace(at, value_end + 1 - at, "drumId=\"" + std::to_string(index + 1) + "\"");
+	}
+	return xml;
+}
+
+/// A lane's nodes as (position, interpolated, offset).
+std::vector<std::tuple<int32_t, bool, int64_t>> nodes_of(const project::ParamNodeVector& nodes) {
+	std::vector<std::tuple<int32_t, bool, int64_t>> out;
+	for (const project::RelativeParamNode& node : nodes) {
+		out.emplace_back(node.pos, node.interpolated(), node.offset());
+	}
+	return out;
+}
+
+/// The arp's row named @p name, or null.
+const plugin::ParamInfo* arp_param(std::string_view name) {
+	for (const deluge::arp::Param& row : deluge::arp::kParams) {
+		if (row.info.file_name == name) {
+			return &row.info;
+		}
+	}
+	return nullptr;
+}
+
+/// What one check of a layered map found.
+struct Checked {
+	int params = 0;       ///< the params checked
+	std::string mismatch; ///< the names of those whose lane is not the file's, space-separated
+};
+
+/// Check each param of @p map, a clip's `layered*Params` (read up to @p length), against the lane @p owner holds in
+/// clip @p clip_id: its clip value over the owner's baseline (an arp param's over 0, the arp holds no baselines) and
+/// its nodes, as the file gives them. A param @p table and the arp do not name is passed over.
+void check_map(Song& song, const project::OwnerId& owner, std::optional<uint32_t> clip_id, const Attributes& map,
+               std::span<const plugin::ParamInfo> table, int32_t length, Checked& checked) {
+	project::DocParamManager* store = song.project.backed_params.find(owner, clip_id);
+	if (store == nullptr) {
+		checked.mismatch += "<no store> ";
+		return;
+	}
+	for (const auto& [name, text] : map) {
+		const auto decoded = project::decode_layered_string(text, length);
+		if (!decoded) {
+			continue;
+		}
+		const project::DocAutoParam* lane = nullptr;
+		int64_t baseline = 0;
+		if (const plugin::ParamInfo* info = plugin::find_param(table, name)) {
+			lane = store->findEngineParam(info->id);
+			baseline = song.project.baselines.param(owner, info->id);
+		}
+		else if (const plugin::ParamInfo* arp = arp_param(name)) {
+			lane = store->arp ? store->arp->find(arp->id) : nullptr;
+		}
+		else {
+			continue;
+		}
+		checked.params++;
+		if (lane == nullptr || lane->clip_offset != decoded->clip_value - baseline
+		    || nodes_of(lane->nodes) != nodes_of(decoded->nodes)) {
+			checked.mismatch += name + " ";
+		}
+	}
+}
+
+/// Check each baseline of @p table_values, an owner's `preset*Params` table, against @p owner's: the names of those
+/// that differ, space-separated. A param @p table does not name is passed over (the arp holds no baselines).
+std::string baseline_mismatches(Song& song, const project::OwnerId& owner, const Attributes& table_values,
+                                std::span<const plugin::ParamInfo> table) {
+	std::string out;
+	for (const auto& [name, text] : table_values) {
+		if (const plugin::ParamInfo* info = plugin::find_param(table, name)) {
+			if (song.project.baselines.param(owner, info->id) != static_cast<int32_t>(std::stoll(text))) {
+				out += name + " ";
+			}
+		}
+	}
+	return out;
+}
+
+/// @p song's session clips of @p output, in session order.
+std::vector<Clip*> clips_of(Song& song, const Output* output) {
+	std::vector<Clip*> out;
+	for (Clip* clip : song.live.clips.session_clips) {
+		if (clip->output == output) {
+			out.push_back(clip);
+		}
+	}
+	return out;
+}
+
+/// The owner of @p output's baselines.
+project::OwnerId owner_of(const Output& output) {
+	return project::OwnerId::instrument(output.id().value_or(0));
+}
+
+/// What @p clip's synth plays of @p param at @p pos.
+int32_t played_at(Clip* clip, params::Local param, int32_t pos) {
+	ParamSet& set = *clip->paramManager.getPatchedParamSet();
+	set.notePositioned(pos, kLength, false);
+	return deluge::players::shownValue(set, param);
+}
+
+/// The value @p clip's synth's lane of @p param plays at @p pos: its played lane, over the baseline it is played with.
+int32_t lane_at(Clip* clip, params::Local param, int32_t pos) {
+	ParamSet& set = *clip->paramManager.getPatchedParamSet();
+	return project::getValueAtPos(set.playedLane(param), static_cast<uint32_t>(pos), kLength, false);
+}
+
+/// The lane of the synth's param @p id in @p clip_id's set (its clipless set's for none).
+const project::DocAutoParam* lane_of(Song& song, const project::OwnerId& owner, std::optional<uint32_t> clip_id,
+                                     plugin::ParamId id) {
+	project::DocParamManager* store = song.project.backed_params.find(owner, clip_id);
+	return store != nullptr ? store->findEngineParam(id) : nullptr;
+}
+
+/// A loaded synth fixture's parts: the song, its synth, the synth's clips and its owner.
+struct LoadedSynth {
+	Song* song = nullptr;
+	SoundInstrument* synth = nullptr;
+	std::vector<Clip*> clips;
+	project::OwnerId owner{};
+};
+
+LoadedSynth load_synth(std::string_view xml) {
+	LoadedSynth out;
+	out.song = spec::load_song(xml);
+	if (out.song == nullptr) {
+		return out;
+	}
+	out.synth = spec::first_synth(*out.song);
+	if (out.synth != nullptr) {
+		out.clips = clips_of(*out.song, out.synth);
+		out.owner = owner_of(*out.synth);
+	}
+	return out;
+}
+
+/// The error a load of @p xml returns, with the next allocation of @p fail_bytes failing where given.
+Error load_error(std::string_view xml, std::optional<std::size_t> fail_bytes = std::nullopt) {
+	void* memory = GeneralMemoryAllocator::get().alloc(sizeof(Song));
+	Song* song = new (memory) Song();
+	song->paramManager.setupUnpatched();
+	deluge::model::initGlobalParams(&song->paramManager);
+	std::optional<deluge::storage::Value> tree = parseDocument(xml, deluge::storage::DocumentFormat::XML);
+	if (!tree) {
+		return Error::FILE_CORRUPTED;
+	}
+	deluge::storage::ValueTreeDeserializer adapter(*tree, sourceFormatOf(deluge::storage::DocumentFormat::XML));
+	Error error = openTreeFile(adapter, "song", deluge::storage::DocumentFormat::XML);
+	if (error == Error::NONE) {
+		if (fail_bytes) {
+			deluge::memory::failNextAllocationOfSize(*fail_bytes);
+		}
+		error = deluge::bridge::loadSong(*song, adapter);
+	}
+	return error;
+}
+
+} // namespace
+
+// clang-format off
+describe upstream_5425_song("a song #5425's firmware saved", ${
+	it("loads a #5425 synth song with every value", _ {
+		const std::string xml = fixture("SYNTH_LAYERED.XML");
+		const LoadedSynth loaded = load_synth(xml);
+		expect(loaded.clips.size()).to_equal(std::size_t{2});
+		if (loaded.clips.size() != 2) {
+			return;
+		}
+		Song& song = *loaded.song;
+		const std::size_t sound = find_element(xml, "sound");
+		expect(baseline_mismatches(song, loaded.owner, attributes_of(xml, "presetPatchedParams", sound), classic::kParams))
+		    .to_equal(std::string{});
+		expect(baseline_mismatches(song, loaded.owner, attributes_of(xml, "presetUnpatchedParams", sound),
+		                           classic::kParams))
+		    .to_equal(std::string{});
+		Checked checked;
+		for (int c = 0; c < 2; c++) {
+			const std::size_t clip = nth_element(xml, "instrumentClip", c);
+			for (std::string_view tag : {"layeredPatchedParams", "layeredUnpatchedParams"}) {
+				check_map(song, loaded.owner, loaded.clips[c]->id(), attributes_of(xml, tag, clip), classic::kParams,
+				          kLength, checked);
+			}
+		}
+		expect(checked.mismatch).to_equal(std::string{});
+		expect(checked.params).to_be_greater_than(150);
+		// The wide clip value is held as the file gives it, and plays at the top of the range
+		const project::DocAutoParam* resonance =
+		    lane_of(song, loaded.owner, loaded.clips[1]->id(), classic::param::kLpfResonance);
+		expect(resonance).not_().to_be_null();
+		if (resonance != nullptr) {
+			expect(resonance->clip_offset + song.project.baselines.param(loaded.owner, classic::param::kLpfResonance))
+			    .to_equal(int64_t{0x17FFFFFFF});
+		}
+		expect(played_at(loaded.clips[1], params::LOCAL_LPF_RESONANCE, 0))
+		    .to_equal(std::numeric_limits<int32_t>::max());
+		// A curve plays its clip value plus each node's offset, over the baseline
+		expect(lane_at(loaded.clips[0], params::LOCAL_LPF_FREQ, 0)).to_equal(0x40000000);
+		expect(lane_at(loaded.clips[0], params::LOCAL_LPF_FREQ, 0x180)).to_equal(0x40000000 - 0x30000000);
+	});
+
+	it("takes a baseline the song does not name from the first clip bound", _ {
+		std::string xml = fixture("SYNTH_LAYERED.XML");
+		const std::size_t table = find_element(xml, "presetPatchedParams");
+		const std::size_t named = xml.find("lpfFrequency=", table);
+		const std::size_t line_end = xml.find('\n', named);
+		xml.erase(named, line_end + 1 - named);
+		const std::size_t first_clip = nth_element(xml, "instrumentClip", 0);
+		const std::size_t frequency = xml.find("lpfFrequency=\"1:", first_clip);
+		const std::size_t value_end = xml.find('"', frequency + 14);
+		xml.replace(frequency, value_end + 1 - frequency, R"(lpfFrequency="1:12345678")");
+		const LoadedSynth loaded = load_synth(xml);
+		if (loaded.clips.size() != 2) {
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		expect(loaded.song->project.baselines.param(loaded.owner, classic::param::kLpfFrequency)).to_equal(0x12345678);
+		const project::DocAutoParam* first =
+		    lane_of(*loaded.song, loaded.owner, loaded.clips[0]->id(), classic::param::kLpfFrequency);
+		expect(first).not_().to_be_null();
+		if (first != nullptr) {
+			expect(first->clip_offset).to_equal(int64_t{0});
+		}
+		const std::size_t second_clip = nth_element(xml, "instrumentClip", 1);
+		const Attributes second = attributes_of(xml, "layeredPatchedParams", second_clip);
+		for (const auto& [name, text] : second) {
+			if (name == "lpfFrequency") {
+				const auto decoded = project::decode_layered_string(text, kLength);
+				const project::DocAutoParam* lane =
+				    lane_of(*loaded.song, loaded.owner, loaded.clips[1]->id(), classic::param::kLpfFrequency);
+				expect(lane).not_().to_be_null();
+				if (decoded && lane != nullptr) {
+					expect(lane->clip_offset).to_equal(decoded->clip_value - 0x12345678);
+				}
+			}
+		}
+	});
+
+	it("rebases a legacy clipless set over the song's baselines", _ {
+		std::string xml = fixture("SYNTH_LAYERED.XML");
+		const std::size_t table = find_element(xml, "presetPatchedParams");
+		xml.insert(table, "<defaultParams lpfFrequency=\"0x30000000\" />\n\t\t\t");
+		const LoadedSynth loaded = load_synth(xml);
+		if (loaded.song == nullptr) {
+			expect(loaded.song).not_().to_be_null();
+			return;
+		}
+		const int32_t baseline = loaded.song->project.baselines.param(loaded.owner, classic::param::kLpfFrequency);
+		const project::DocAutoParam* clipless =
+		    lane_of(*loaded.song, loaded.owner, std::nullopt, classic::param::kLpfFrequency);
+		expect(clipless).not_().to_be_null();
+		if (clipless != nullptr) {
+			expect(clipless->clip_offset).to_equal(int64_t{0x30000000} - baseline);
+		}
+	});
+
+	it("reads a kit's and its rows' params", _ {
+		std::string xml = with_drum_ids(fixture("KIT_LAYERED.XML"));
+		// A clipless kit set whose curve the load must not read (an output's defaultParams are read to limit 0)
+		const std::size_t kit_table = find_element(xml, "presetUnpatchedParams", find_element(xml, "kit"));
+		xml.insert(kit_table, "<defaultParams><layeredUnpatchedParams lpfFrequency=\"1:200000008000010010000000\" "
+		                      "/></defaultParams>\n\t\t\t");
+		Song* song = spec::load_song(xml);
+		expect(song).not_().to_be_null();
+		if (song == nullptr) {
+			return;
+		}
+		Kit* kit = nullptr;
+		for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
+			if (output->type == OutputType::KIT) {
+				kit = static_cast<Kit*>(output);
+			}
+		}
+		expect(kit).not_().to_be_null();
+		if (kit == nullptr) {
+			return;
+		}
+		const std::vector<Clip*> clips = clips_of(*song, kit);
+		expect(clips.size()).to_equal(std::size_t{1});
+		if (clips.size() != 1) {
+			return;
+		}
+		const std::size_t kit_element = find_element(xml, "kit");
+		const std::size_t kit_clip = nth_element(xml, "instrumentClip", 2);
+		expect(baseline_mismatches(*song, owner_of(*kit), attributes_of(xml, "presetUnpatchedParams", kit_element),
+		                           deluge::host::chains::kParams))
+		    .to_equal(std::string{});
+		Checked checked;
+		check_map(*song, owner_of(*kit), clips[0]->id(),
+		          attributes_of(xml, "layeredUnpatchedParams", find_element(xml, "kitParams", kit_clip)),
+		          deluge::host::chains::kParams, kLength, checked);
+		const std::vector<Drum*> drums{kit->drums().begin(), kit->drums().end()};
+		std::size_t row = find_element(xml, "noteRow", kit_clip);
+		for (std::size_t r = 0; r < drums.size() && row != std::string::npos; r++) {
+			const project::OwnerId drum_owner = project::OwnerId::drum(drums[r]->id().value_or(0));
+			const std::size_t drum_sound = nth_element(xml, "sound", static_cast<int>(2 + r));
+			expect(baseline_mismatches(*song, drum_owner, attributes_of(xml, "presetPatchedParams", drum_sound),
+			                           classic::kParams))
+			    .to_equal(std::string{});
+			for (std::string_view tag : {"layeredPatchedParams", "layeredUnpatchedParams"}) {
+				check_map(*song, drum_owner, clips[0]->id(), attributes_of(xml, tag, row), classic::kParams, kLength,
+				          checked);
+			}
+			row = find_element(xml, "noteRow", row + 1);
+		}
+		expect(checked.mismatch).to_equal(std::string{});
+		expect(checked.params).to_be_greater_than(100);
+		const project::DocAutoParam* clipless =
+		    lane_of(*song, owner_of(*kit), std::nullopt, deluge::host::chains::param::kLpfFrequency);
+		expect(clipless).not_().to_be_null();
+		if (clipless != nullptr) {
+			expect(clipless->clip_offset + song->project.baselines.param(owner_of(*kit),
+			                                                             deluge::host::chains::param::kLpfFrequency))
+			    .to_equal(int64_t{0x20000000});
+			expect(clipless->nodes.size()).to_equal(std::size_t{0});
+		}
+	});
+
+	it("leaves a param an unreadable string names as it was", _ {
+		std::string xml = fixture("SYNTH_LAYERED.XML");
+		const std::size_t first_clip = nth_element(xml, "instrumentClip", 0);
+		const std::size_t map = find_element(xml, "layeredPatchedParams", first_clip);
+		const std::size_t frequency = xml.find("lpfFrequency=\"1:", map);
+		const std::size_t value_end = xml.find('"', frequency + 14);
+		std::string without = xml;
+		without.erase(frequency, value_end + 1 - frequency);
+		std::string unreadable = xml;
+		unreadable.replace(frequency, value_end + 1 - frequency, R"(lpfFrequency="2:40000000")");
+		const LoadedSynth absent = load_synth(without);
+		const LoadedSynth loaded = load_synth(unreadable);
+		if (absent.clips.size() != 2 || loaded.clips.size() != 2) {
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		const auto value_of = [](const LoadedSynth& from, plugin::ParamId id) {
+			const project::DocAutoParam* lane = lane_of(*from.song, from.owner, from.clips[0]->id(), id);
+			return lane != nullptr ? lane->clip_offset + from.song->project.baselines.param(from.owner, id) : -1;
+		};
+		expect(value_of(loaded, classic::param::kLpfFrequency)).to_equal(value_of(absent, classic::param::kLpfFrequency));
+		// The params after it in the map are read: its next one plays the file's value
+		const Attributes params = attributes_of(xml, "layeredPatchedParams", first_clip);
+		for (std::size_t i = 0; i + 1 < params.size(); i++) {
+			if (params[i].first == "lpfFrequency") {
+				const plugin::ParamInfo* next = plugin::find_param(classic::kParams, params[i + 1].first);
+				const auto decoded = project::decode_layered_string(params[i + 1].second, kLength);
+				expect(next).not_().to_be_null();
+				if (next != nullptr && decoded) {
+					expect(value_of(loaded, next->id)).to_equal(decoded->clip_value);
+				}
+			}
+		}
+	});
+
+	it("fails the load when a curve cannot be held", _ {
+		constexpr int kNodes = 37;
+		std::string curve = "1:12345678";
+		char node[17];
+		for (int i = 0; i < kNodes; i++) {
+			std::snprintf(node, sizeof(node), "%08X%08X", (i + 1) * 8, i * 16);
+			curve += node;
+		}
+		std::string xml = fixture("SYNTH_LAYERED.XML");
+		const std::size_t first_clip = nth_element(xml, "instrumentClip", 0);
+		const std::size_t frequency = xml.find("lpfFrequency=\"1:", first_clip);
+		const std::size_t value_end = xml.find('"', frequency + 14);
+		xml.replace(frequency, value_end + 1 - frequency, "lpfFrequency=\"" + curve + "\"");
+		expect(load_error(xml, kNodes * sizeof(project::RelativeParamNode))).to_equal(Error::INSUFFICIENT_RAM);
+		expect(deluge::memory::allocationFailurePending()).to_equal(false);
+	});
+});
+// clang-format on
+
+CPPSPEC_SPEC(upstream_5425_song)
