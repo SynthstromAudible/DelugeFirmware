@@ -20,7 +20,11 @@
 
 #include "dsp/core/mono.h"
 #include "dsp/core/sample_lanes.h"
+#include "dsp/float/shaping/bit_crush.h"
 #include "dsp/float/shaping/clip_drive.h"
+#include "dsp/float/shaping/folder.h"
+#include "dsp/float/shaping/macro_curves.h"
+#include "dsp/float/shaping/table_shaper.h"
 
 #include <array>
 #include <bit>
@@ -128,6 +132,7 @@ template <class K, class Make, class StepOne>
 // clang-format off
 // NOLINTNEXTLINE(cert-err58-cpp,cppcoreguidelines-avoid-non-const-global-variables)
 describe sample_lanes_spec_body("SampleLanes", ${
+	fp::build_macro_curves();
 	const std::vector<f32> in = noise(total(), 0x71AE);
 
 	it("takes ClipDrive, which declares advance", _ {
@@ -151,6 +156,100 @@ describe sample_lanes_spec_body("SampleLanes", ${
 			static_cast<void>(fp::ClipDrive::step<f32>(fp::ClipDrive::Coefficients{}, b, s, x));
 		};
 		expect(first_advance_difference<fp::ClipDrive>(make, step_one)).to_equal(-1);
+	});
+
+	it("takes Folder, TableShaper and BitCrush, which declare advance", _ {
+		expect(sample_kernel<fp::Folder>).to_be_true();
+		expect(sample_kernel<fp::TableShaper>).to_be_true();
+		expect(sample_kernel<fp::BitCrush>).to_be_true();
+	});
+
+	it("is Mono bit for bit for every kind, ramps moving and still, at four and two lanes", _ {
+		const auto ramp = [](std::size_t b, f32 top) { return top * static_cast<f32>(b % 5) / 4.f; };
+		for (const fp::Folder::Mode mode : {fp::Folder::Mode::FOLD, fp::Folder::Mode::FOLD_2,
+		                                    fp::Folder::Mode::PARABOLIC}) {
+			const auto moving = [&](std::size_t b) {
+				return fp::Folder::Settings{.gain = ramp(b, 0.5f), .mode = mode, .amount = ramp(b + 2, 0.5f)};
+			};
+			const auto still = [&](std::size_t /*b*/) {
+				return fp::Folder::Settings{.gain = 0.3f, .mode = mode, .amount = 0.2f};
+			};
+			expect(first_difference<fp::Folder, 4>(moving, in)).to_equal(kNoDifference);
+			expect(first_difference<fp::Folder, 2>(moving, in)).to_equal(kNoDifference);
+			expect(first_difference<fp::Folder, 4>(still, in)).to_equal(kNoDifference);
+		}
+		// Off 0: a shape ramped down to 0 can undershoot it by rounding, and the next block's first read then trips
+		// trunc_nonnegative's debug assertion, in Mono as much as here (a defect of TableShaper's, not of the lanes).
+		const auto table = [&](std::size_t b) { return fp::TableShaper::Settings{.shape = 0.05f + ramp(b, 0.95f)}; };
+		expect(first_difference<fp::TableShaper, 4>(table, in)).to_equal(kNoDifference);
+		expect(first_difference<fp::TableShaper, 2>(table, in)).to_equal(kNoDifference);
+		const auto crush = [&](std::size_t b) { return fp::BitCrush::Settings{.levels = 6.f + (ramp(b, 1.f) * 400.f)}; };
+		expect(first_difference<fp::BitCrush, 4>(crush, in)).to_equal(kNoDifference);
+		expect(first_difference<fp::BitCrush, 2>(crush, in)).to_equal(kNoDifference);
+	});
+
+	it("advances each kernel's state as step does", _ {
+		std::uniform_real_distribution<f32> unit{0.f, 1.f};
+		const auto folder = [&](std::mt19937& rng) {
+			return std::pair{fp::Folder::State{.gain = unit(rng) * 0.5f, .amount = unit(rng) * 0.5f},
+			                 fp::Folder::Block{.gain = unit(rng) * 0.01f, .amount = unit(rng) * 0.01f}};
+		};
+		for (const fp::Folder::Mode mode : {fp::Folder::Mode::FOLD, fp::Folder::Mode::FOLD_2,
+		                                    fp::Folder::Mode::PARABOLIC}) {
+			const auto step_one = [&](const fp::Folder::Block& b, fp::Folder::State& s, f32 x) {
+				switch (mode) {
+				case fp::Folder::Mode::FOLD:
+					static_cast<void>(fp::Folder::step<fp::Folder::Mode::FOLD, f32>({}, b, s, x));
+					break;
+				case fp::Folder::Mode::FOLD_2:
+					static_cast<void>(fp::Folder::step<fp::Folder::Mode::FOLD_2, f32>({}, b, s, x));
+					break;
+				case fp::Folder::Mode::PARABOLIC:
+					static_cast<void>(fp::Folder::step<fp::Folder::Mode::PARABOLIC, f32>({}, b, s, x));
+					break;
+				}
+			};
+			expect(first_advance_difference<fp::Folder>(folder, step_one)).to_equal(-1);
+		}
+		const auto table = [&](std::mt19937& rng) {
+			return std::pair{fp::TableShaper::State{.shape = unit(rng)}, fp::TableShaper::Block{.shape = unit(rng) * 0.01f}};
+		};
+		const auto table_step = [](const fp::TableShaper::Block& b, fp::TableShaper::State& s, f32 x) {
+			static_cast<void>(fp::TableShaper::step<f32>({}, b, s, x));
+		};
+		expect(first_advance_difference<fp::TableShaper>(table, table_step)).to_equal(-1);
+		const auto crush = [&](std::mt19937& rng) {
+			return std::pair{fp::BitCrush::State{.levels = 6.f + (unit(rng) * 400.f), .started = 1.f},
+			                 fp::BitCrush::Block{.levels = unit(rng)}};
+		};
+		const auto crush_step = [](const fp::BitCrush::Block& b, fp::BitCrush::State& s, f32 x) {
+			static_cast<void>(fp::BitCrush::step<f32>({}, b, s, x));
+		};
+		expect(first_advance_difference<fp::BitCrush>(crush, crush_step)).to_equal(-1);
+	});
+
+	it("starts BitCrush on its first block as Mono does", _ {
+		Mono<fp::BitCrush> mono;
+		SampleLanes<fp::BitCrush, 4> lanes;
+		const fp::BitCrush::Settings settings{.levels = 12.f};
+		mono.configure(settings);
+		lanes.configure(settings);
+		std::size_t first = kNoDifference;
+		std::size_t at = 0;
+		for (const std::size_t n : {std::size_t{3}, std::size_t{128}}) {
+			std::vector<f32> a(n);
+			std::vector<f32> t(n);
+			const fp::Signal x{in.data() + at, n};
+			mono.render_block(x, fp::Buffer{a});
+			lanes.render_block(x, fp::Buffer{t});
+			for (std::size_t i = 0; i < n && first == kNoDifference; ++i) {
+				if (std::bit_cast<uint32_t>(a[i]) != std::bit_cast<uint32_t>(t[i])) {
+					first = at + i;
+				}
+			}
+			at += n;
+		}
+		expect(first).to_equal(kNoDifference);
 	});
 });
 // clang-format on
