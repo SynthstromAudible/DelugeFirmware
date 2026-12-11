@@ -38,6 +38,7 @@
 #include "project/edit_guard.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
 
 #include "support/song_fixture.h"
 
@@ -65,10 +66,11 @@ constexpr int32_t kNodeValue = 1 << 28;  ///< the automated lane's node value
 void automate_after_bind(ParamCollection& collection, int32_t key) {
 	{
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+		const int32_t baseline = collection.baselineOf(key);
 		deluge::project::DocAutoParam& lane = *collection.findDocParamForKey(key);
 		const int32_t i = *lane.nodes.insertSorted(0);
-		lane.nodes[i].value = kNodeValue;
-		lane.current_value = kNewBase;
+		deluge::project::set_node_value(baseline, lane, lane.nodes[i], kNodeValue);
+		deluge::project::set_base(lane, baseline, kNewBase);
 	}
 	deluge::modulation::markLanesChanged(collection);
 	deluge::modulation::publishDirtyLanes(true);
@@ -78,7 +80,8 @@ void automate_after_bind(ParamCollection& collection, int32_t key) {
 void set_base(ParamCollection& collection, int32_t key) {
 	{
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
-		collection.findDocParamForKey(key)->current_value = kBase;
+		const int32_t baseline = collection.baselineOf(key);
+		deluge::project::set_base(*collection.findDocParamForKey(key), baseline, kBase);
 	}
 	deluge::modulation::markLanesChanged(collection);
 	deluge::modulation::publishDirtyLanes(true);
