@@ -740,6 +740,12 @@ public:
 		if (const std::optional<ParamAddress> owner = ::deluge::ui::controls::knob_owner(view.knobFocus())) {
 			(void)bridge::grabRegionAt(*currentSong, *owner, static_cast<uint32_t>(pos));
 		}
+		else if (knobs_on_cv_clip(clip_of(address.owner, address.clip_id))) {
+			// The knobs on a CV clip hold no lane of their own: `main`'s `updateAutomationModPosition` grabs the clip's
+			// own params, every expression lane of them.
+			(void)bridge::grabRegionAt(*currentSong, ParamAddress{.owner = address.owner, .clip_id = address.clip_id},
+			                           static_cast<uint32_t>(pos), bridge::GrabFrom::ANY_PARAMS);
+		}
 	}
 
 	void show_knobs(const ParamAddress& address, int32_t left, int32_t right, bool unless_played) override {

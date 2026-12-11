@@ -1485,21 +1485,58 @@ inline FrozenReference frozen_reference(const LedgerCase& lc) {
 	return ref;
 }
 
-/// @brief Whether the run @p run is frozen from the root view where its case's other run is legacy's: `walk midi seed
-///        4` stopped, whose legacy frames showed CC 119 at the value a player bug left it (`kHeldCcValueRow`). The
-///        root view's frames of it are legacy's but for that screen.
+/// @brief The run whose legacy frames showed CC 119 at the value a player bug left it (`kHeldCcValueRow`): the root
+///        view's frames of it are legacy's but for that screen.
+constexpr std::string_view kHeldCcValueRun = "walk midi seed 4 (stopped)";
+
+/// @brief A run frozen again from the root view where an emulator probe on `main` showed its frozen frames wrong.
+struct ProbedRun {
+	std::string_view run;
+	std::string_view evidence;
+};
+
+/// @brief A CV clip's range: `main`'s press grabs the clip's params at the range's end, which its screen shows after
+///        the release.
+constexpr std::string_view kCvRangeGrab =
+    "fixed: a range's press points a CV clip's params at its end, as main's updateAutomationModPosition grabs them; "
+    "emulator probe of range_write cv's steps on main b6d9dafcd shows the range's end (43) after the release";
+
+/// @brief The runs frozen again on a probe's evidence.
+constexpr std::array kProbedRuns{
+    ProbedRun{"range_write cv (stopped)", kCvRangeGrab},
+    ProbedRun{"range_write_interp_off cv (stopped)", kCvRangeGrab},
+    ProbedRun{"range_then_knobs cv (stopped)", kCvRangeGrab},
+    ProbedRun{"range_then_knobs_interp_off cv (stopped)", kCvRangeGrab},
+    ProbedRun{"range_then_scroll cv (stopped)", kCvRangeGrab},
+    ProbedRun{"pad_selection_mode cv (stopped)", kCvRangeGrab},
+    ProbedRun{"cv_lane_range_value_line (stopped)", kCvRangeGrab},
+    ProbedRun{"walk cv seed 5 (stopped)", kCvRangeGrab},
+};
+
+/// @brief The evidence @p run was frozen again on, if a probe moved it.
+inline std::optional<std::string_view> probed(std::string_view run) {
+	const auto* const at = std::ranges::find(kProbedRuns, run, &ProbedRun::run);
+	return at != kProbedRuns.end() ? std::optional{at->evidence} : std::nullopt;
+}
+
+/// @brief Whether the run @p run is frozen from the root view where its case's reference is another: the held CC's
+///        walk, and the runs a probe moved (`probed`).
 inline bool refrozen(std::string_view run) {
-	return run == "walk midi seed 4 (stopped)";
+	return run == kHeldCcValueRun || probed(run).has_value();
 }
 
 /// @brief Where @p lc's run, @p playing or stopped, is frozen from: the root view for a run frozen again
 ///        (`refrozen`), else the case's (`frozen_reference`).
 inline FrozenReference run_reference(const LedgerCase& lc, bool playing) {
-	if (refrozen(run_name(lc.c.name, playing))) {
+	const std::string run = run_name(lc.c.name, playing);
+	if (run == kHeldCcValueRun) {
 		return {.from = FrozenFrom::RootView,
 		        .evidence = std::format("ledger row {}, fixed: legacy's frames but CC 119's screen at step 371, where "
 		                                "the player's fix shows 64 as main does",
 		                                kHeldCcValueRow)};
+	}
+	if (const std::optional<std::string_view> evidence = probed(run)) {
+		return {.from = FrozenFrom::RootView, .evidence = std::string{*evidence}};
 	}
 	return frozen_reference(lc);
 }

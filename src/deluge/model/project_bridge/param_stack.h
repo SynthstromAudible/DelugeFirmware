@@ -207,14 +207,25 @@ struct ParamLane {
 /// @return Whether the owner resolved.
 bool stutterAt(::Song& song, const project::ParamAddress& owner, bool begin);
 
+/// @brief Which owners a grab takes.
+enum class GrabFrom : uint8_t {
+	/// Only an owner holding its main params, as `View::setModRegion` grabs.
+	MAIN_PARAMS,
+	/// Any owner holding a param collection (a CV clip's expression set alone), as the automation view's
+	/// `updateAutomationModPosition` grabs.
+	ANY_PARAMS,
+};
+
 /// @brief Set @p owner's params in its clip (its take while the arrangement records it) to their automated values at
-/// @p pos, as a held pad grabs them, where it holds its main params. An owner with no clip (an arranger row) grabs
-/// nothing.
+/// @p pos, as a held pad grabs them, where it holds the params @p from asks for. An owner with no clip (an arranger
+/// row) grabs nothing.
 /// @param song  The song holding the owner.
 /// @param owner The owner, as an address with no param.
 /// @param pos   The position in the clip, in ticks.
+/// @param from  Which owners grab.
 /// @return Whether the owner resolved.
-bool grabRegionAt(::Song& song, const project::ParamAddress& owner, uint32_t pos);
+bool grabRegionAt(::Song& song, const project::ParamAddress& owner, uint32_t pos,
+                  GrabFrom from = GrabFrom::MAIN_PARAMS);
 
 /// @brief The owner lane the gold knobs of @p focus move (no param): the song's, a synth's or a kit row's (with its
 /// note row), a kit's or an audio track's, a MIDI track's; in the clip the focus names, following the take the

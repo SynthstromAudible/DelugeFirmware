@@ -886,6 +886,23 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(55, "the lower ring");
 	});
 
+	// `main`'s range press points a CV clip's params at the second pad's last node (`updateAutomationModPosition`
+	// grabs every lane of them), so after the release the screen and both rings read the range's end. Emulator probe
+	// of these steps on main b6d9dafcd: PITCH BEND 43 after the release, both rings at row 6's value.
+	it("shows a CV clip's lane at the range's end after the range is let go, as main does", _ {
+		RootRun run{K::CV};
+		run.feed(cv_editor());
+		run.settle();
+		const project::ParamAddress lane = selected_lane();
+		const auto shown = [&] { return deluge::gui::shell_host::automation_facts().shown_knob(lane).value_or(-999); };
+		run.feed(Steps{}.down(2, 1).down(10, 6).up(10, 6).up(2, 1));
+		deluge::players::playBlock(*currentSong);
+		run.settle();
+		expect(shown()).to_equal(int32_t{110 - 64}, "row 6's value, the range's end");
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(110, "the lower ring");
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(110, "the upper ring");
+	});
+
 	it("refuses a rename that names no MIDI owner or no real CC", _ {
 		RootRun run{K::MIDI};
 		run.feed(Steps{}.pad(kCc74X, kCc74Y));

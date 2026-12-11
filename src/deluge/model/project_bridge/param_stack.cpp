@@ -629,11 +629,15 @@ bool stutterAt(::Song& song, const project::ParamAddress& owner, bool begin) {
 	return true;
 }
 
-bool grabRegionAt(::Song& song, const project::ParamAddress& owner, uint32_t pos) {
+bool grabRegionAt(::Song& song, const project::ParamAddress& owner, uint32_t pos, GrabFrom from) {
 	// A held pad's region is a clip's (or the song's): an arranger row's backup has no position to grab from.
 	const Holding found = holdingAt(song, followingTake(song, owner));
-	// `View::setModRegion` grabs only where the owner holds its main params.
-	if (!found.found() || !found.manager->containsAnyMainParamCollections()) {
+	if (!found.found()) {
+		return false;
+	}
+	const bool holds = from == GrabFrom::MAIN_PARAMS ? found.manager->containsAnyMainParamCollections()
+	                                                 : found.manager->containsAnyParamCollectionsIncludingExpression();
+	if (!holds) {
 		return false;
 	}
 	// The lanes' cursors are the render's: grabbed with the render held off; the collections' grab takes the stack

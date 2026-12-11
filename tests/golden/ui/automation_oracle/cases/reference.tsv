@@ -123,14 +123,14 @@ range_write_synth_(stopped).txt	legacy	-
 range_write_kit_row_(stopped).txt	legacy	-
 range_write_kit_entire_(stopped).txt	legacy	-
 range_write_midi_(stopped).txt	legacy	-
-range_write_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
+range_write_cv_(stopped).txt	root_view	fixed: a range's press points a CV clip's params at its end, as main's updateAutomationModPosition grabs them; emulator probe of range_write cv's steps on main b6d9dafcd shows the range's end (43) after the release
 range_write_audio_(stopped).txt	legacy	-
 range_write_arrangement_(stopped).txt	legacy	-
 range_write_interp_off_synth_(stopped).txt	legacy	-
 range_write_interp_off_kit_row_(stopped).txt	legacy	-
 range_write_interp_off_kit_entire_(stopped).txt	legacy	-
 range_write_interp_off_midi_(stopped).txt	legacy	-
-range_write_interp_off_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
+range_write_interp_off_cv_(stopped).txt	root_view	fixed: a range's press points a CV clip's params at its end, as main's updateAutomationModPosition grabs them; emulator probe of range_write cv's steps on main b6d9dafcd shows the range's end (43) after the release
 range_write_interp_off_audio_(stopped).txt	legacy	-
 range_write_interp_off_arrangement_(stopped).txt	legacy	-
 middle_press_synth_(stopped).txt	legacy	-
@@ -144,14 +144,14 @@ range_then_knobs_synth_(stopped).txt	legacy	-
 range_then_knobs_kit_row_(stopped).txt	legacy	-
 range_then_knobs_kit_entire_(stopped).txt	legacy	-
 range_then_knobs_midi_(stopped).txt	legacy	-
-range_then_knobs_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
+range_then_knobs_cv_(stopped).txt	root_view	fixed: a range's press points a CV clip's params at its end, as main's updateAutomationModPosition grabs them; emulator probe of range_write cv's steps on main b6d9dafcd shows the range's end (43) after the release
 range_then_knobs_audio_(stopped).txt	legacy	-
 range_then_knobs_arrangement_(stopped).txt	legacy	-
 range_then_scroll_synth_(stopped).txt	legacy	-
 range_then_scroll_kit_row_(stopped).txt	legacy	-
 range_then_scroll_kit_entire_(stopped).txt	legacy	-
 range_then_scroll_midi_(stopped).txt	legacy	-
-range_then_scroll_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
+range_then_scroll_cv_(stopped).txt	root_view	fixed: a range's press points a CV clip's params at its end, as main's updateAutomationModPosition grabs them; emulator probe of range_write cv's steps on main b6d9dafcd shows the range's end (43) after the release
 range_then_scroll_audio_(stopped).txt	legacy	-
 range_then_scroll_arrangement_(stopped).txt	legacy	-
 held_pad_knob_synth_(stopped).txt	legacy	-
@@ -186,14 +186,14 @@ range_then_knobs_interp_off_synth_(stopped).txt	legacy	-
 range_then_knobs_interp_off_kit_row_(stopped).txt	legacy	-
 range_then_knobs_interp_off_kit_entire_(stopped).txt	legacy	-
 range_then_knobs_interp_off_midi_(stopped).txt	legacy	-
-range_then_knobs_interp_off_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
+range_then_knobs_interp_off_cv_(stopped).txt	root_view	fixed: a range's press points a CV clip's params at its end, as main's updateAutomationModPosition grabs them; emulator probe of range_write cv's steps on main b6d9dafcd shows the range's end (43) after the release
 range_then_knobs_interp_off_audio_(stopped).txt	legacy	-
 range_then_knobs_interp_off_arrangement_(stopped).txt	legacy	-
 pad_selection_mode_synth_(stopped).txt	legacy	-
 pad_selection_mode_kit_row_(stopped).txt	legacy	-
 pad_selection_mode_kit_entire_(stopped).txt	legacy	-
 pad_selection_mode_midi_(stopped).txt	legacy	-
-pad_selection_mode_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
+pad_selection_mode_cv_(stopped).txt	root_view	fixed: a range's press points a CV clip's params at its end, as main's updateAutomationModPosition grabs them; emulator probe of range_write cv's steps on main b6d9dafcd shows the range's end (43) after the release
 pad_selection_mode_audio_(stopped).txt	legacy	-
 pad_selection_mode_arrangement_(stopped).txt	legacy	-
 bipolar_write_synth_(stopped).txt	legacy	-
@@ -565,7 +565,7 @@ fold_ramp_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_hel
 fold_unfold_in_editor_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_kit_unfolded on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
 fold_ramp_rounding_(stopped).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_step7 on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
 cv_first_expression_press_selects_lane_(stopped).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd, to confirm at the flip
-cv_lane_range_value_line_(stopped).txt	scene	emulator a01-automation-cv:lane0_range on main b6d9dafcd, to confirm at the flip
+cv_lane_range_value_line_(stopped).txt	root_view	fixed: a range's press points a CV clip's params at its end, as main's updateAutomationModPosition grabs them; emulator probe of range_write cv's steps on main b6d9dafcd shows the range's end (43) after the release
 cv_select_push_opens_cv_menu_(stopped).txt	scene	emulator a01-automation-cv:menu on main b6d9dafcd, to confirm at the flip
 cleared_lane_draws_nothing_(stopped).txt	scene	emulator a01-automation-synth:cleared on main b6d9dafcd, to confirm at the flip
 kit_entire_unautomated_param_bars_(stopped).txt	scene	emulator a01-automation-kit-entire:entire_res on main b6d9dafcd, to confirm at the flip
@@ -576,7 +576,7 @@ walk_synth_seed_1_(stopped).txt	legacy	-
 walk_kit_row_seed_2_(stopped).txt	scene	fixed: a display makes no lane; main's overview makes the kit row's expression set, which the note's add then writes
 walk_kit_entire_seed_3_(stopped).txt	legacy	-
 walk_midi_seed_4_(stopped).txt	root_view	ledger row 301, fixed: legacy's frames but CC 119's screen at step 371, where the player's fix shows 64 as main does
-walk_cv_seed_5_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
+walk_cv_seed_5_(stopped).txt	root_view	fixed: a range's press points a CV clip's params at its end, as main's updateAutomationModPosition grabs them; emulator probe of range_write cv's steps on main b6d9dafcd shows the range's end (43) after the release
 walk_audio_seed_6_(stopped).txt	legacy	-
 walk_arrangement_seed_7_(stopped).txt	legacy	-
 walk_synth_seed_8_(stopped).txt	legacy	-
