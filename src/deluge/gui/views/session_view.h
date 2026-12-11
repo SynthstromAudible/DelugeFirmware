@@ -128,9 +128,9 @@ public:
 
 	Clip* getClipForLayout();
 	/// The held clip, except a green-mode press that is still a tap (a tap only mutes, it doesn't select)
-	Clip* getHeldClipForSelection();
-	/// Selects the held green-mode clip once the press is past the hold time or a knob was turned
-	void gridSelectHeldClipOnceHeld();
+	Clip* getClipForSelection();
+	/// The held pad is being used for something else, so it won't mute on release and is selected now
+	void markClipPressAsHold();
 	int32_t getClipIndexForLayout();
 
 	void copyClipName(Clip* source, Clip* target, Output* targetOutput);
@@ -250,14 +250,14 @@ private:
 	int32_t gridSecondPressedX = -1;
 	int32_t gridSecondPressedY = -1;
 	// Green mode with "Select in green mode": the pressed clip isn't selected until the press becomes a hold
-	bool gridHeldClipAwaitingHold = false;
+	bool gridClipSelectionPending = false;
 	inline bool gridSecondPadInactive() { return (gridSecondPressedX == -1 && gridSecondPressedY == -1); }
 
 	inline void gridResetPresses(bool first = true, bool second = true) {
 		if (first) {
 			gridFirstPressedX = -1;
 			gridFirstPressedY = -1;
-			gridHeldClipAwaitingHold = false;
+			gridClipSelectionPending = false;
 		}
 		if (second) {
 			gridSecondPressedX = -1;
@@ -321,6 +321,10 @@ private:
 
 	/// @brief render pulse for selected clip
 	void gridSelectClipForPulsing(Clip& clip);
+
+	bool gridPressIsStillTap();
+	/// Green mode: selects the pressed clip once the press is past the hold time or used for something else
+	void gridSelectPressedClipIfHeld();
 
 	/// @brief check if we should stop pulsing
 	bool gridCheckForPulseStop();

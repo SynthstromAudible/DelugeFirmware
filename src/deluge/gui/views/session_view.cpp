@@ -237,6 +237,9 @@ ActionResult SessionView::buttonAction(deluge::hid::Button b, bool on, bool inCa
 			if (inCardRoutine) {
 				return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
 			}
+			if (currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
+				markClipPressAsHold(); // enter the held clip, even right after pressing it in green mode
+			}
 			transitionToViewForClip(); // May fail if no currentClip
 		}
 	}
@@ -529,7 +532,7 @@ moveAfterClipInstance:
 			}
 			else if (currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
 				actionLogger.deleteAllLogs();
-				performActionOnPadRelease = false;
+				markClipPressAsHold();
 
 				Clip* clip = getClipForLayout();
 				if (currentSong->sessionLayout == SessionLayoutType::SessionLayoutTypeGrid) {
@@ -2688,7 +2691,7 @@ void SessionView::flashPlayRoutine() {
 
 void SessionView::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
 	UI::modEncoderButtonAction(whichModEncoder, on);
-	performActionOnPadRelease = false;
+	markClipPressAsHold();
 }
 
 void SessionView::modButtonAction(uint8_t whichButton, bool on) {
@@ -3189,8 +3192,7 @@ void SessionView::midiLearnFlash() {
 }
 
 void SessionView::modEncoderAction(int32_t whichModEncoder, int32_t offset) {
-	performActionOnPadRelease = false;
-	gridSelectHeldClipOnceHeld(); // turning a gold knob makes a green-mode press a hold
+	markClipPressAsHold();
 
 	if (getCurrentUI() == this) { // This routine may also be called from the Arranger view
 		ClipNavigationTimelineView::modEncoderAction(whichModEncoder, offset);
@@ -3210,22 +3212,31 @@ Clip* SessionView::getClipForLayout() {
 	}
 }
 
-Clip* SessionView::getHeldClipForSelection() {
-	if (gridHeldClipAwaitingHold && performActionOnPadRelease && isShortPress(selectedClipTimePressed)) {
+bool SessionView::gridPressIsStillTap() {
+	return performActionOnPadRelease && isShortPress(selectedClipTimePressed);
+}
+
+Clip* SessionView::getClipForSelection() {
+	if (gridClipSelectionPending && gridPressIsStillTap()) {
 		return nullptr;
 	}
 	return getClipForLayout();
 }
 
-void SessionView::gridSelectHeldClipOnceHeld() {
-	if (!gridHeldClipAwaitingHold) {
+void SessionView::markClipPressAsHold() {
+	performActionOnPadRelease = false;
+	gridSelectPressedClipIfHeld();
+}
+
+void SessionView::gridSelectPressedClipIfHeld() {
+	if (!gridClipSelectionPending || gridPressIsStillTap()) {
 		return;
 	}
-	Clip* clip = getHeldClipForSelection();
+	gridClipSelectionPending = false;
+	Clip* clip = getClipForLayout();
 	if (clip == nullptr) {
 		return;
 	}
-	gridHeldClipAwaitingHold = false;
 	gridSelectClipForPulsing(*clip);
 	currentSong->setCurrentClip(clip);
 	// MIDI follow now targets this clip, so refresh the controller's values
@@ -4456,7 +4467,7 @@ ActionResult SessionView::gridHandlePadsLaunch(int32_t x, int32_t y, int32_t on,
 			// holding one clip, then pressing a second empty clip
 			if ((gridFirstPressedX != -1 && gridFirstPressedY != -1)
 			    && (gridSecondPressedX == -1 || gridSecondPressedY == -1)) {
-				performActionOnPadRelease = false; // doing a copy paste, so don't launch clips
+				markClipPressAsHold(); // doing a copy paste, so don't launch clips
 				gridSecondPressedX = x;
 				gridSecondPressedY = y;
 				display->popupText("COPY CLIPS");
@@ -4578,11 +4589,11 @@ ActionResult SessionView::gridHandlePadsLaunchWithSelection(int32_t x, int32_t y
 			gridFirstPressedY = y;
 
 			// The gold knobs control the clip while held, but it only becomes the selected clip once the press
-			// is a hold (see gridSelectHeldClipOnceHeld). A short tap just mutes or unmutes it.
+			// is a hold (see gridSelectPressedClipIfHeld). A short tap just mutes or unmutes it.
 			currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
 			performActionOnPadRelease = true;
 			selectedClipTimePressed = AudioEngine::audioSampleTimer;
-			gridHeldClipAwaitingHold = true;
+			gridClipSelectionPending = true;
 			view.displayOutputName(clip->output, true, clip);
 			view.setActiveModControllableTimelineCounter(clip);
 		}
@@ -4593,11 +4604,11 @@ ActionResult SessionView::gridHandlePadsLaunchWithSelection(int32_t x, int32_t y
 	}
 	else {
 		if (gridFirstPressedX == x && gridFirstPressedY == y) {
-			// A hold selects the clip; a short tap only mutes or unmutes it
-			gridSelectHeldClipOnceHeld();
-			if (isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) && performActionOnPadRelease
-			    && isShortPress(selectedClipTimePressed)) {
+			if (isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) && gridPressIsStillTap()) {
 				gridHandlePadsLaunchToggleArming(clip, false);
+			}
+			else {
+				gridSelectPressedClipIfHeld();
 			}
 
 			clipPressEnded();
@@ -5205,14 +5216,11 @@ void SessionView::gridPulseSelectedClip() {
 		return;
 	}
 
-	// is UI mode valid for pulsing?
-	if (!isUIModeWithinRange(pulseUIModes)) {
-		return;
-	}
+	// This tick also notices a green-mode press passing the hold time and selects its clip
+	gridSelectPressedClipIfHeld();
 
-	// A green-mode press that's still a tap hasn't selected its clip, so there's nothing to pulse yet
-	gridSelectHeldClipOnceHeld();
-	if (gridHeldClipAwaitingHold) {
+	// is UI mode valid for pulsing? While a green-mode press is still a tap, nothing is held as selected yet
+	if (!isUIModeWithinRange(pulseUIModes) || gridClipSelectionPending) {
 		return;
 	}
 
