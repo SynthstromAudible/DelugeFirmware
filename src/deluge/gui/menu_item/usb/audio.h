@@ -81,9 +81,27 @@ public:
 	}
 };
 
-/// Which multitrack USB bus the current track goes to instead of the main mix - or none. Per track, so shared by all
-/// its clips. Only there while multitrack USB audio is on - and not for a kit's row, whose menu is the synth's: the
-/// whole kit is routed, from its affect-entire menu
+/// The options for a USB routing (usb_audio::kNumRoutings), in the order they're stored: unrouted, named as given, then
+/// the buses and channels. For any menu that picks one
+[[gnu::noinline]] inline deluge::vector<std::string_view> routingOptions(l10n::String unrouted) {
+	using enum l10n::String;
+	static_assert(usb_audio::kNumTrackBuses == 3 && usb_audio::kNumRoutings == 10);
+	return {l10n::getView(unrouted),
+	        l10n::getView(STRING_FOR_USB_BUS_1),
+	        l10n::getView(STRING_FOR_USB_BUS_2),
+	        l10n::getView(STRING_FOR_USB_BUS_3),
+	        l10n::getView(STRING_FOR_USB_CHANNEL_3),
+	        l10n::getView(STRING_FOR_USB_CHANNEL_4),
+	        l10n::getView(STRING_FOR_USB_CHANNEL_5),
+	        l10n::getView(STRING_FOR_USB_CHANNEL_6),
+	        l10n::getView(STRING_FOR_USB_CHANNEL_7),
+	        l10n::getView(STRING_FOR_USB_CHANNEL_8)};
+}
+
+/// Where in multitrack USB the current track goes instead of the main mix - or nowhere: a stereo bus, or one of the
+/// buses' channels in mono (usb_audio::kNumRoutings). Per track, so shared by all its clips. Only there while
+/// multitrack USB audio is on - and not for a kit's row, whose menu is the synth's: the whole kit is routed, from its
+/// affect-entire menu
 class TrackBus final : public Selection {
 public:
 	using Selection::Selection;
@@ -94,10 +112,24 @@ public:
 	}
 	deluge::vector<std::string_view> getOptions(OptType optType) override {
 		(void)optType;
-		using enum l10n::String;
-		static_assert(usb_audio::kNumTrackBuses == 3);
-		return {l10n::getView(STRING_FOR_MAIN_MIX), l10n::getView(STRING_FOR_USB_BUS_1),
-		        l10n::getView(STRING_FOR_USB_BUS_2), l10n::getView(STRING_FOR_USB_BUS_3)};
+		return routingOptions(l10n::String::STRING_FOR_MAIN_MIX);
+	}
+};
+
+/// Where the song's reverb send bus goes: into the Deluge's own reverb, or out to a multitrack bus or channel, numbered
+/// as a track's USB routing. Only there while multitrack USB audio is on - otherwise it goes into the Deluge's own
+/// reverb, but the song keeps the setting
+class ReverbSend final : public Selection {
+public:
+	using Selection::Selection;
+	void readCurrentValue() override { this->setValue(currentSong->reverbSendUSBRouting); }
+	void writeCurrentValue() override { currentSong->reverbSendUSBRouting = this->getValue(); }
+	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
+		return usb_audio::multitrackActive();
+	}
+	deluge::vector<std::string_view> getOptions(OptType optType) override {
+		(void)optType;
+		return routingOptions(l10n::String::STRING_FOR_INTERNAL);
 	}
 };
 
