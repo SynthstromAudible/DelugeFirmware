@@ -4,7 +4,7 @@
 //! in, and the hosted MIDI slots ([`usb_host`](super::usb_host)) serve the app. If nothing connects
 //! within [`HOST_WINDOW`], the supervisor stops and the port becomes the device: the Deluge
 //! enumerates as a class-compliant USB-MIDI 1.0 device and, when the app started it with audio
-//! (`libdeluge/usb_audio.h`'s `deluge_usb_device_start`), a USB Audio Class 2.0 one. A connection
+//! (`libdeluge/usb.h`'s `deluge_usb_start`), a USB Audio Class 2.0 one. A connection
 //! within the window keeps the host role until power-off, and the app's start is recorded and
 //! unused. The app reaches the computer's USB-MIDI stream through [`midi`](super::midi), port 1,
 //! and the audio streams through [`usb_audio`](super::usb_audio).
@@ -90,7 +90,10 @@ static HOST: AtomicBool = AtomicBool::new(true);
 /// Asks the host supervisor to give the port up at the window's end.
 static SUPERVISOR_STOP: SupervisorStop = SupervisorStop::new();
 
-/// Whether USB0 is a host (`deluge_midi_usb_is_host`).
+/// The role the app asked for, as its C value: the start's, or a later `deluge_usb_set_role`'s.
+static ROLE: AtomicU8 = AtomicU8::new(0);
+
+/// Whether USB0 is a host (`deluge_usb_is_host`).
 pub fn is_host() -> bool {
     HOST.load(Ordering::Acquire)
 }
@@ -103,7 +106,8 @@ fn bind_metered() {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn deluge_usb_device_start(with_audio: bool) {
+pub extern "C" fn deluge_usb_start(with_audio: bool, role: crate::sys::DelugeUsbRole) {
+    ROLE.store(role, Ordering::Release);
     let config = if with_audio {
         STARTED_WITH_AUDIO
     } else {
@@ -117,7 +121,17 @@ pub extern "C" fn deluge_usb_device_start(with_audio: bool) {
     }
 }
 
-abi_pin!(deluge_usb_device_start);
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_usb_set_role(role: crate::sys::DelugeUsbRole) {
+    ROLE.store(role, Ordering::Release);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_usb_is_host() -> bool {
+    is_host()
+}
+
+abi_pin!(deluge_usb_start, deluge_usb_set_role, deluge_usb_is_host);
 
 /// Background task: brings USB0 up as a host and runs the SDK's supervisor; with nothing
 /// connected within [`HOST_WINDOW`], stops it and serves the device ([`run_device`]).
@@ -151,7 +165,7 @@ pub async fn usb_task(
     run_device(driver, to_host_dma, from_host_dma).await;
 }
 
-/// Waits for [`deluge_usb_device_start`], builds the device it asked for, then runs the
+/// Waits for [`deluge_usb_start`], builds the device it asked for, then runs the
 /// embassy-usb device state machine (enumeration, control requests) and the two MIDI 1.0 endpoint
 /// pumps. The audio streams need no task: a DMA channel each moves their packets.
 async fn run_device(

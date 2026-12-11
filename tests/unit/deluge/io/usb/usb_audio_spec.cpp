@@ -2,6 +2,7 @@
 // The engine's side of USB audio (io/usb/usb_audio.cpp) over a render block's USB port.
 #include "io/usb/usb_audio.h"
 #include "libdeluge/audio_ports.h"
+#include "libdeluge/usb.h"
 
 #include "cppspec.hpp"
 
@@ -13,7 +14,7 @@ namespace FlashStorage {
 bool usbAudioEnabled = true;
 }
 bool usbCurrentlyInitialized = false;
-extern "C" void deluge_usb_device_start(bool) noexcept {
+extern "C" void deluge_usb_start(bool, DelugeUsbRole) noexcept {
 }
 extern "C" bool deluge_usb_audio_present(void) noexcept {
 	return true;

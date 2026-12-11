@@ -4,17 +4,30 @@
 //! attaches one with [`deluge_host_usb_midi_attach`]: the peripheral port then reads as connected, the packets the test
 //! queues with [`deluge_host_usb_midi_in`] arrive on it (each call one transfer), and the packets the app sends are
 //! kept for [`deluge_host_usb_midi_out_take`]. Detaching empties both and returns the host to its default.
+//!
+//! The port's role (`libdeluge/usb.h`) starts on the bench: no role modelled, so a computer and the hosted devices a
+//! test attaches all read as connected. Setting a role models it: the computer's peripheral hides the hosted slots,
+//! a host hides the computer, and coming back to the host finds each attached device again under a new generation.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+
+use super::usb_role::{Session, role_from_c, session_for};
+use crate::sys::DelugeUsbRole;
 
 /// Bytes in one USB-MIDI 1.0 event packet.
 const PACKET_BYTES: usize = 4;
 
 static ATTACHED: AtomicBool = AtomicBool::new(false);
-/// Set by [`deluge_host_usb_midi_host_mode`]: the controller reads as a USB host.
-static HOST_MODE: AtomicBool = AtomicBool::new(false);
+/// The modelled role: [`BENCH`], [`HOST`] or [`DEVICE`].
+static ROLE: AtomicU8 = AtomicU8::new(BENCH);
+/// No role modelled: both connections read as a test attaches them.
+const BENCH: u8 = 0;
+/// A host: hosted slots read, no computer.
+const HOST: u8 = 1;
+/// The computer's peripheral: the computer reads, no hosted slot.
+const DEVICE: u8 = 2;
 /// Set by every attach or detach, so the next read starts its decoder afresh.
 static DECODER_RESET: AtomicBool = AtomicBool::new(false);
 /// Queued transfers, oldest first; each holds its packets in order.
@@ -31,14 +44,19 @@ pub fn attached() -> bool {
     ATTACHED.load(Ordering::Relaxed)
 }
 
-/// Whether a computer reads as connected: the connection is attached and the controller is no host.
+/// Whether a computer reads as connected: the connection is attached and the port is no host.
 pub fn peripheral_live() -> bool {
-    attached() && !host_mode()
+    attached() && ROLE.load(Ordering::Relaxed) != HOST
 }
 
-/// Whether a test has put the controller in USB host mode.
+/// Whether the modelled role is a host.
 pub fn host_mode() -> bool {
-    HOST_MODE.load(Ordering::Relaxed)
+    ROLE.load(Ordering::Relaxed) == HOST
+}
+
+/// Whether the hosted slots read: the port is no peripheral.
+fn hosted_visible() -> bool {
+    ROLE.load(Ordering::Relaxed) != DEVICE
 }
 
 /// Takes the oldest queued packet, if any.
@@ -72,11 +90,40 @@ pub extern "C" fn deluge_host_usb_midi_attach(attached: bool) {
     DECODER_RESET.store(true, Ordering::Relaxed);
 }
 
-/// Puts the controller in USB host mode (`true`) or back to peripheral mode (`false`, the default). In host mode no
-/// computer reads as connected.
+/// The host has no USB stack to start: the bench stays as it is.
 #[unsafe(no_mangle)]
-pub extern "C" fn deluge_host_usb_midi_host_mode(host: bool) {
-    HOST_MODE.store(host, Ordering::Relaxed);
+pub extern "C" fn deluge_usb_start(_with_audio: bool, _role: DelugeUsbRole) {}
+
+/// Models `role` at once: Auto decides by the slots (a host if any holds a device, else the computer's peripheral),
+/// since the host has no clock to wait on. The role the port is in changes nothing; leaving one drops what it served,
+/// and coming to the host finds each attached device again, as a new enumeration does.
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_usb_set_role(role: DelugeUsbRole) {
+    let next = match session_for(role_from_c(role)) {
+        Session::Window if endpoints::any() => HOST,
+        Session::Window | Session::Device => DEVICE,
+        Session::Host => HOST,
+    };
+    if ROLE.swap(next, Ordering::Relaxed) == next {
+        return;
+    }
+    // The computer's connection came or went: its reader starts afresh.
+    DECODER_RESET.store(true, Ordering::Relaxed);
+    if next == HOST {
+        endpoints::enumerate_again();
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_usb_is_host() -> bool {
+    host_mode()
+}
+
+/// Back to the bench: no role modelled.
+#[unsafe(no_mangle)]
+pub extern "C" fn deluge_host_usb_role_reset() {
+    ROLE.store(BENCH, Ordering::Relaxed);
+    DECODER_RESET.store(true, Ordering::Relaxed);
 }
 
 /// Queues `count` 4-byte USB-MIDI 1.0 event packets at `packets` as one transfer. Ignored while detached.
@@ -115,7 +162,10 @@ pub unsafe extern "C" fn deluge_host_usb_midi_out_take(dst: *mut u8, cap: u32) -
 
 abi_pin!(
     deluge_host_usb_midi_attach,
-    deluge_host_usb_midi_host_mode,
+    deluge_usb_start,
+    deluge_usb_set_role,
+    deluge_usb_is_host,
+    deluge_host_usb_role_reset,
     deluge_host_usb_midi_in,
     deluge_host_usb_midi_out_take,
 );
@@ -148,8 +198,22 @@ pub mod endpoints {
     /// The last generation given; the next device gets the one after.
     static GENERATION: AtomicU32 = AtomicU32::new(0);
 
+    /// `f` on `slot`'s device, while the hosted slots read (the port is no peripheral).
     fn with<T>(slot: usize, f: impl FnOnce(&mut Endpoint) -> T) -> Option<T> {
+        if !super::hosted_visible() {
+            return None;
+        }
         lock(&SLOTS_NOW).get_mut(slot)?.as_mut().map(f)
+    }
+
+    /// Each attached device found again, as the host role's enumeration finds it: a new generation, nothing queued
+    /// either way.
+    pub(super) fn enumerate_again() {
+        for endpoint in lock(&SLOTS_NOW).iter_mut().flatten() {
+            endpoint.details.generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
+            endpoint.input.clear();
+            endpoint.output.clear();
+        }
     }
 
     /// `slot`'s device's generation; 0 for an empty slot.
@@ -204,7 +268,7 @@ pub mod endpoints {
         Some((packet, crate::audio::capture_stamp::now_for(0)))
     }
 
-    /// Whether any slot holds a device.
+    /// Whether any slot holds a device, whatever the role.
     pub fn any() -> bool {
         lock(&SLOTS_NOW).iter().any(Option::is_some)
     }
