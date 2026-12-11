@@ -2639,6 +2639,17 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		analogBlock = virtualAnalogBlock(*this);
 	}
 
+	// Which saturation the voices run. The smooth one's ramp is updated even with no voices, so the next voice doesn't
+	// ramp from a drive long gone
+	if (!smoothDistortion()) {
+		voiceSaturation = clippingAmount ? VoiceSaturation::LEGACY : VoiceSaturation::OFF;
+	}
+	else {
+		const int32_t drive = paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_SATURATION);
+		const bool on = saturationRamp.update(drive, kSoundUnit);
+		voiceSaturation = on ? VoiceSaturation::SMOOTH : VoiceSaturation::OFF;
+	}
+
 	if (!voices_.empty()) {
 
 		// Very often, we'll just apply panning here at the Sound level rather than the Voice level
@@ -2738,7 +2749,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	int32_t modFXDepth = paramFinalValues[params::GLOBAL_MOD_FX_DEPTH - params::FIRST_GLOBAL];
 	int32_t modFXRate = paramFinalValues[params::GLOBAL_MOD_FX_RATE - params::FIRST_GLOBAL];
 
-	processSRRAndBitcrushing(sound_stereo, &postFXVolume, paramManager);
+	processSRRAndBitcrushing(sound_stereo, &postFXVolume, paramManager, kSoundUnit);
 	processFX(sound_stereo, modFXType_, modFXRate, modFXDepth, delayWorkingState, &postFXVolume, paramManager,
 	          !voices_.empty(), reverbSendAmount >> 1);
 	processStutter(sound_stereo, paramManager);

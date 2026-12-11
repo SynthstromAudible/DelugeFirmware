@@ -206,6 +206,10 @@ void SoundEditor::renderMainShortcutsOnly(ModControllableAudio* forThing, RGB im
 	for (int32_t yDisplay = 0; yDisplay < kDisplayHeight; yDisplay++) {
 		for (int32_t xDisplay = 0; xDisplay < kDisplayWidth; xDisplay++) {
 			auto [menuitem, _] = get_basic_shortcut_action(xDisplay, yDisplay, doKitAffectEntire);
+			if (MenuItem* legacy = legacyShortcutFallback(menuitem);
+			    legacy != nullptr && !isRelevant(forThing, menuitem, xDisplay % 2)) {
+				menuitem = legacy;
+			}
 			if (dxShortcuts) {
 				image[yDisplay][xDisplay] = dx_shortcut_colours[xDisplay][yDisplay];
 			}
@@ -1749,6 +1753,12 @@ ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool 
 			if (!setupSuccess && item == &modulator0Volume && shortcutSound
 			    && shortcutSound->sources[thingIndex].oscType == OscType::DX7) {
 				item = &dxParam;
+				setupSuccess = setup(currentClip, item, thingIndex);
+			}
+
+			// The smooth distortions' items for a sound or clip running the legacy ones
+			if (!setupSuccess && legacyShortcutFallback(item) != nullptr) {
+				item = legacyShortcutFallback(item);
 				setupSuccess = setup(currentClip, item, thingIndex);
 			}
 

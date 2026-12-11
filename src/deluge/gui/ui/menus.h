@@ -136,6 +136,10 @@ extern deluge::vector<gui::menu_item::HorizontalMenu*> horizontalMenusChainForMi
 extern deluge::vector<gui::menu_item::HorizontalMenuContainer*> horizontalMenuContainers;
 
 extern gui::menu_item::HorizontalMenuGroup sourceMenuGroup;
+
+/// The item a shortcut opens instead for a sound or clip running the legacy distortions (the legacy saturation for
+/// the smooth one), or nullptr
+MenuItem* legacyShortcutFallback(const MenuItem* item);
 extern gui::menu_item::HorizontalMenu audioClipSampleMenu;
 
 /// The slot picker an oscillator FILE, START, END or TRANSPOSE shortcut pad leads to on this sound, when that
@@ -162,6 +166,7 @@ using deluge::gui::horizontalMenusChainForKit;
 using deluge::gui::horizontalMenusChainForMidiOrCv;
 using deluge::gui::horizontalMenusChainForSong;
 using deluge::gui::horizontalMenusChainForSound;
+using deluge::gui::legacyShortcutFallback;
 using deluge::gui::midiOrCVParamShortcuts;
 using deluge::gui::modFXMenu;
 using deluge::gui::modulator0Volume;

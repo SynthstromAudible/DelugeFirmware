@@ -655,6 +655,8 @@
     "STRING_FOR_REVERB_WIDTH": "Reverb width",
     "STRING_FOR_REVERB_PAN": "Reverb pan",
     "STRING_FOR_SATURATION": "Saturation",
+    "STRING_FOR_LEGACY": "Legacy",
+    "STRING_FOR_SMOOTH": "Smooth",
     "STRING_FOR_MIDI_DEVICE_DEFINITION": "Device Definition",
     "STRING_FOR_MIDI_DEVICE_DEFINITION_LINKED": "File Linked",
     "STRING_FOR_MIDI_DEVICE_DEFINITION_HIDE": "Hide Unlabeled CC",
