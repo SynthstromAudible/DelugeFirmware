@@ -849,7 +849,6 @@ enum BendRange {
 	BEND_RANGE_FINGER_LEVEL = deluge::synth::kBendRangeFingerLevel,
 };
 
-using deluge::synth::MidiCharacteristic;
 using MIDICharacteristic = deluge::synth::MidiCharacteristic;
 
 enum class IndependentNoteRowLengthIncrease {

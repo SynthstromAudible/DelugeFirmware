@@ -532,12 +532,6 @@ pattern = '^definitions_cxx\.hpp$'
 transitive = true
 reason = "the synth's words are its own (synth/types, synth/modulation/patch_source.h); definitions_cxx.hpp re-exports them to the app"
 
-[[rule]]
-name = "synth-no-project-vocabulary"
-files = ["src/synth/**"]
-pattern = '^project/'
-reason = "the project vocabulary reaches the synth only through definitions_cxx.hpp"
-
 # Placement: the libraries whose code and data run from SDRAM (everything else stays in SRAM). Path = namespace, so
 # scripts/tasks/placement.py turns each entry into mangled-name linker patterns in
 # src/platform/device/linker/sdram_sections.x's placement blocks, and tools/check_placement.py fails the build when

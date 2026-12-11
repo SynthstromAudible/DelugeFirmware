@@ -16,11 +16,9 @@
  */
 #pragma once
 
-#include <cstdint>
-
 namespace deluge::synth {
 
-/// @brief How a sample source loops.
+/// @brief How a sample source loops. Int-sized, as the app's was (its holders' layouts stay as they were).
 enum class LoopType {
 	None,
 	LowLevel,

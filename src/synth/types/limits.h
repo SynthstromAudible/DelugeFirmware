@@ -18,8 +18,7 @@
 
 /// @file
 /// @brief The synth's limits: how many of each part a sound has, and the indices of its LFO slots and bend ranges.
-/// `definitions_cxx.hpp` re-exports them to the app under the same names, and defines the app's `LFO_ID` and
-/// `BendRange` enumerators from the indices.
+/// The app re-exports them under the same names and defines its LFO-slot and bend-range enumerators from the indices.
 
 #include "synth/types/osc_type.h" // kSourceCount
 

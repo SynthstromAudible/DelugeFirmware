@@ -16,12 +16,10 @@
  */
 #pragma once
 
-#include <cstdint>
-
 namespace deluge::synth {
 
 /// @brief What a voice remembers of the MIDI that started it, by index: the note before the arpeggiator, and the
-/// channel it came on.
+/// channel it came on. Int-sized, as the app's was (its holders' layouts stay as they were).
 enum class MidiCharacteristic {
 	Note,
 	Channel,
