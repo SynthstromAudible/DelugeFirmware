@@ -6,6 +6,7 @@
 
 #include "project/device_settings.h"
 #include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
 #include "ui/scenes/menu/context.h"
 
 #include <cstdint>
@@ -15,15 +16,17 @@ namespace deluge::ui::scenes::menu::patching {
 /// @brief `SourceSelection::sourceIsAllowed` (`origin/main:src/deluge/gui/menu_item/source_selection.cpp`): may @p
 /// source modulate
 ///        @p destination on the sound @p ctx edits? The volume triple is one destination.
-bool source_is_allowed(const MenuContext& ctx, PatchSource source, deluge::synth::CableTarget destination);
+bool source_is_allowed(const MenuContext& ctx, deluge::synth::PatchSource source,
+                       deluge::synth::CableTarget destination);
 
 /// @brief `Sound::maySourcePatchToParam` != `DISALLOWED`: may @p source modulate param @p param itself? Unlike
 ///        `source_is_allowed`, the volume triple's members answer each for itself.
-bool source_may_patch(const MenuContext& ctx, PatchSource source, int32_t param);
+bool source_may_patch(const MenuContext& ctx, deluge::synth::PatchSource source, int32_t param);
 
 /// @brief `PatchCableSet::isSourcePatchedToDestinationDescriptorVolumeInspecific`: is a cable from @p source to
 ///        @p destination on the sound @p ctx edits? The volume triple is one destination.
-bool source_is_patched(const MenuContext& ctx, PatchSource source, deluge::synth::CableTarget destination);
+bool source_is_patched(const MenuContext& ctx, deluge::synth::PatchSource source,
+                       deluge::synth::CableTarget destination);
 
 /// @brief The source the patching-source pad in column 14 + @p sx, row @p y names -- main's `modSourceShortcuts`, or
 ///        `modSourceShortcutsSecondLayer` for @p second_layer, under the shortcut layout @p version
@@ -33,6 +36,7 @@ bool source_is_patched(const MenuContext& ctx, PatchSource source, deluge::synth
 /// @param y            The pad's row.
 /// @param second_layer Take the pad's second-layer source.
 /// @return The source, or `PatchSource::NotAvailable` for a pad with none.
-PatchSource mod_source_shortcut(project::ShortcutsVersion version, uint8_t sx, uint8_t y, bool second_layer);
+deluge::synth::PatchSource mod_source_shortcut(project::ShortcutsVersion version, uint8_t sx, uint8_t y,
+                                               bool second_layer);
 
 } // namespace deluge::ui::scenes::menu::patching
