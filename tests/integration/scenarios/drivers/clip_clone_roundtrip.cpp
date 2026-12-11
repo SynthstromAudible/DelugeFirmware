@@ -72,7 +72,9 @@ static bool scalarOk(ParamSet* s) {
 		const deluge::project::DocAutoParam* lane = s->findDocParamForKey(p);
 		// The scalar is what plays where the lane has no nodes: a bound set's player's (its manager's cursor is not
 		// read once a player plays it); an automated lane plays its nodes at the clip's position instead
-		if (lane == nullptr || (lane->nodes.empty() && base_value(0, *lane) != deluge::players::shownValue(*s, p))) {
+		if (lane == nullptr
+		    || (lane->nodes.empty()
+		        && base_value(s->baselineOf(p), *lane, s->paramRange()) != deluge::players::shownValue(*s, p))) {
 			return false;
 		}
 	}
