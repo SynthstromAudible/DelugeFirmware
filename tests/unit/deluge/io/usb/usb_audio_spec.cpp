@@ -12,7 +12,8 @@
 // What usb_audio.cpp reaches outside itself, as these specs need it.
 namespace FlashStorage {
 bool usbAudioEnabled = true;
-}
+DelugeUsbRole usbRole = DELUGE_USB_ROLE_AUTO;
+} // namespace FlashStorage
 bool usbCurrentlyInitialized = false;
 extern "C" void deluge_usb_start(bool, DelugeUsbRole) noexcept {
 }

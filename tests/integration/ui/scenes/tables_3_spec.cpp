@@ -60,6 +60,7 @@
 #include "processing/engines/cv_engine.h"
 
 #include "effects/reverb.h"
+#include "libdeluge/usb.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
@@ -419,9 +420,12 @@ describe tables_3_shape("scenes::menu settings and other roots tables: shape", $
 	});
 
 	it("declares the settings root with the legacy child count", _ {
-		// `origin/main:src/deluge/gui/ui/menus.cpp`'s `settingsRootMenu` literal: fifteen children.
-		expect(nodes::root_settings.children.size()).to_equal(size_t(15));
-		expect(std::to_string(nodes::root_settings.children.size())).to_equal(table().value("settings", "kids"));
+		// `origin/main:src/deluge/gui/ui/menus.cpp`'s `settingsRootMenu` literal: fifteen children. The port's USB port
+		// row (D282) comes after them.
+		expect(spec::main_children(nodes::root_settings)).to_equal(size_t(15));
+		expect(std::to_string(spec::main_children(nodes::root_settings))).to_equal(table().value("settings", "kids"));
+		expect(nodes::root_settings.children.size()).to_equal(size_t(16));
+		expect(nodes::root_settings.children.back()).to_equal(&nodes::kUsbPort);
 	});
 
 	it("names and titles the reverb width and room size as main does under each reverb model", _ {
@@ -2993,6 +2997,29 @@ describe tables_4_items("scenes::menu settings items: the pad colours, the curso
 		for (size_t i = 0; i < FlashStorage::NUM_PAD_COLOUR_SLOTS; i++) {
 			FlashStorage::padColours[i] = saved[i];
 		}
+	});
+
+	it("round-trips the USB role through writeSettings and readSettings, and reads another firmware's as Auto", _ {
+		spec::ErasedFlash flash;
+		const DelugeUsbRole saved = FlashStorage::usbRole;
+		const TablesRoot& settings = installed_root("settings");
+
+		FlashStorage::usbRole = DELUGE_USB_ROLE_DEVICES;
+		FlashStorage::writeSettings();
+		FlashStorage::usbRole = DELUGE_USB_ROLE_AUTO;
+		FlashStorage::readSettings();
+		expect(static_cast<int32_t>(FlashStorage::usbRole)).to_equal(int32_t{DELUGE_USB_ROLE_DEVICES});
+		expect(menu::bindings::read(nodes::kUsbPort, settings.ctx)).to_equal(int32_t{DELUGE_USB_ROLE_DEVICES});
+
+		// A role this firmware doesn't know (byte 201 written by another) reads as Auto, and the menu shows Auto.
+		FlashStorage::usbRole = static_cast<DelugeUsbRole>(7);
+		FlashStorage::writeSettings();
+		FlashStorage::usbRole = DELUGE_USB_ROLE_COMPUTER;
+		FlashStorage::readSettings();
+		expect(static_cast<int32_t>(FlashStorage::usbRole)).to_equal(int32_t{DELUGE_USB_ROLE_AUTO});
+		expect(menu::bindings::read(nodes::kUsbPort, settings.ctx)).to_equal(int32_t{DELUGE_USB_ROLE_AUTO});
+
+		FlashStorage::usbRole = saved;
 	});
 
 	it("has no placeholder left among the nine, and drove every one of them", _ {

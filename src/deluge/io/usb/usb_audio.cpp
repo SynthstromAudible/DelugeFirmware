@@ -66,7 +66,7 @@ void beginBlock(DelugeAudioPort* port, size_t frames, bool offline) {
 }
 
 void startDevice() {
-	deluge_usb_start(FlashStorage::usbAudioEnabled, DELUGE_USB_ROLE_AUTO);
+	deluge_usb_start(FlashStorage::usbAudioEnabled, FlashStorage::usbRole);
 	// `openUSBPeripheral`'s last step: the stack is open, so the MIDI routine may read it.
 	usbCurrentlyInitialized = true;
 }

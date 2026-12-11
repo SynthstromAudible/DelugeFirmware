@@ -30,6 +30,7 @@
 
 #include "dsp/core/stereo_sample.h"
 #include "libdeluge/cv_gate.h"
+#include "libdeluge/usb.h"
 #include "model/clip/audio_clip.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/sample/sample.h"
@@ -826,6 +827,26 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		playbackHandler.countInBars = count_in;
 		stemExport.exportMixdown = mixdown;
 		stemExport.includeKitFX = kit_fx;
+	});
+
+	it("switches the USB port's role at once on a role write, and keeps it for the next start", _ {
+		const bind::Ports& p = deluge::gui::shell_host::host_ports();
+		expect(p.device).not_().to_be_null();
+		if (p.device == nullptr) {
+			return;
+		}
+		using device_path = deluge::project::device_path;
+		const DelugeUsbRole saved = FlashStorage::usbRole;
+		expect(static_cast<int>(p.device->write(device_path::kUsbRole, DELUGE_USB_ROLE_COMPUTER)))
+		    .to_equal(static_cast<int>(bind::DeviceWrite::STORED));
+		expect(static_cast<int32_t>(FlashStorage::usbRole)).to_equal(int32_t{DELUGE_USB_ROLE_COMPUTER});
+		expect(deluge_usb_is_host()).to_equal(false);
+		expect(static_cast<int>(p.device->write(device_path::kUsbRole, DELUGE_USB_ROLE_DEVICES)))
+		    .to_equal(static_cast<int>(bind::DeviceWrite::STORED));
+		expect(deluge_usb_is_host()).to_equal(true);
+		expect(p.device->read(device_path::kUsbRole).value_or(-1)).to_equal(int32_t{DELUGE_USB_ROLE_DEVICES});
+		deluge_host_usb_role_reset();
+		FlashStorage::usbRole = saved;
 	});
 
 	it("does what each CV and gate write implies, as the CV and gate pages' own items do", _ {
