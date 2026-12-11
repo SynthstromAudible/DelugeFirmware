@@ -88,8 +88,8 @@ extern AutomationRootView automationView;
 [[nodiscard]] bool automation_is(const UI* ui);
 /// @brief The scene's main pads for a transition, written into its store rows @p image (with their occupancy
 ///        @p occupancy): as the scene draws them now, or as it would draw them opened on the current clip when the
-///        view is not the root yet. It draws no undefined-area grey past the clip's end, as `main`'s transitions draw
-///        none.
+///        view is not the root yet. It draws no undefined-area grey: past the clip's end the param editor shows the
+///        lane's value now, as `main`'s transitions draw it.
 void automation_transition_pads(RGB (*image)[kDisplayWidth + kSideBarWidth],
                                 uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]);
 /// @}

@@ -307,14 +307,15 @@ public:
 		for (size_t x = 0; x < bind::kLaneColumns; ++x) {
 			const auto square = static_cast<int32_t>(x);
 			const int32_t start = columns.pos(square);
-			if (start >= out.effective_length || !columns.defined(square)) {
-				continue;
-			}
-			// The column's value at its middle: what a single pad there reads and writes.
+			// The column's value at its middle: what a single pad there reads and writes. Past the end the width is
+			// negative and the unsigned sum wraps the middle negative, where the lane answers its value now, as
+			// `main`'s `getMiddlePosFromSquare` reckons it.
 			const auto width = static_cast<uint32_t>(columns.width(square, out.effective_length));
-			const int32_t middle = width != 3 ? start + static_cast<int32_t>(width >> 1) : start;
+			const auto middle = static_cast<int32_t>(width != 3 ? static_cast<uint32_t>(start) + (width >> 1)
+			                                                    : static_cast<uint32_t>(start));
 			const int32_t knob = lane ? knob_of(*lane, middle) : *absent;
-			out.columns[x] = bind::LaneColumn{.display = knob + kKnobOffset};
+			const bool defined = start < out.effective_length && columns.defined(square);
+			(defined ? out.columns : out.under_grey)[x] = bind::LaneColumn{.display = knob + kKnobOffset};
 		}
 		return out;
 	}

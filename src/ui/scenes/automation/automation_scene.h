@@ -224,8 +224,9 @@ public:
 		/// takes; otherwise as it draws now.
 		bool opening = false;
 		std::optional<project::ClipAddress> clip;
-		/// The undefined-area grey past the end painted, as the view's own frames paint it; `main`'s explode, expand
-		/// and collapse draw none (`renderMainPads`'s `drawUndefinedArea`).
+		/// The undefined-area grey painted, as the view's own frames paint it; `main`'s explode, expand and collapse
+		/// draw none (`renderMainPads`'s `drawUndefinedArea`), so the columns under it show their values
+		/// (`bind::LaneFacts::under_grey`).
 		bool draw_undefined = true;
 	};
 	/// @brief The pads, main and sidebar, for a transition, drawn as @p how says. A draw: the scene's state is as it

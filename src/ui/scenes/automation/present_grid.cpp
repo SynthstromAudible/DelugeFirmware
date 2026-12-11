@@ -123,11 +123,15 @@ views::grid::AutomationGrid::Editor AutomationScene::present_editor() const {
 		}
 	}
 	for (size_t x = 0; x < bind::kLaneColumns; ++x) {
-		const std::optional<bind::LaneColumn>& column = lane->columns[x];
+		std::optional<bind::LaneColumn> column = lane->columns[x];
 		if (!column) {
-			// Past the lane's length, or a triplets square that holds no time.
+			// Past the lane's length, or a triplets square that holds no time: grey over its value, which a
+			// transition's frames, drawing no grey, show.
 			d.undefined.columns.set(x);
-			continue;
+			column = lane->under_grey[x];
+			if (!column) {
+				continue;
+			}
 		}
 		d.columns[x] = widgets::grid::AutomationData{
 		    .knob_pos = column->display,

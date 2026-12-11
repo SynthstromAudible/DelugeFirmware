@@ -8,7 +8,9 @@
 /// arranger's implodes, on the synth, kit and MIDI songs, each clip opening in its own view, the keyboard or the
 /// automation view, and the songs' audio clip.
 
+#include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/clip_frames.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "project/clip_address.h"
 #include "ui/gfx/grid/palette.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -19,6 +21,9 @@
 #include "hid/led/pad_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/set_param_value.h"
+#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
@@ -298,7 +303,10 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 		    .to_equal(static_cast<int>(deluge::ui::scenes::automation::Mode::Note), "the open takes the entry asked for");
 	});
 
-	it("draws no undefined-area grey past the automation editor's clip end in a transition, as main's transitions draw none", _ {
+	// `main`'s transitions call `renderMainPads` with no undefined area: `renderAutomationColumn` draws every column, and
+	// past the clip's end its square's width goes negative, its middle position with it, where
+	// `getValuePossiblyAtPos` answers the lane's value now.
+	it("draws the lane's value past the automation editor's clip end in a transition, as main's renderAutomationColumn does", _ {
 		Walk w;
 		w.rig.kind = K::SYNTH;
 		w.rig.start = S::SESSION_ROWS;
@@ -309,24 +317,96 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 		clip.selectedParam = deluge::bridge::pluginParamOf(deluge::modulation::params::Kind::Patched,
 		                                                   deluge::modulation::params::LOCAL_LPF_FREQ);
 		expect(clip.selectedParam.has_value()).to_be_true();
+		// The filter halfway open, unautomated: a bar some rows high.
+		const deluge::project::ParamAddress lpf{
+		    .owner = deluge::project::OwnerId::instrument(*clip.output->id()),
+		    .space = deluge::project::ParamSpace::ENGINE,
+		    .id = deluge::bridge::paramIdOf(deluge::modulation::params::Kind::Patched,
+		                                    deluge::modulation::params::LOCAL_LPF_FREQ),
+		    .clip_id = clip.id()};
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		deluge::edits::SetParamValue half{lpf, 0, 0, 0, deluge::edits::SetParamValue::Resolve::EXACT, true,
+		                                  deluge::edits::SetParamValue::Write::SETUP};
+		expect(deluge::edits::apply(ctx, half)).to_equal(Error::NONE);
 		// Half the screen past the clip's end.
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = 0;
 		currentSong->persistentView.xZoom[NAVIGATION_CLIP] = static_cast<uint32_t>(clip.loopLength()) >> 3;
 		currentUIMode = UI_MODE_INSTRUMENT_CLIP_EXPANDING;
 		(void)host::clip_transition_frame(ClipAddress{clip.id()}, host::FrameUse::EXPAND);
 		currentUIMode = UI_MODE_NONE;
-		std::string grey_columns;
-		for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		const auto column = [](int32_t x) {
+			std::string pads;
 			for (int32_t y = 0; y < kDisplayHeight; ++y) {
-				if (PadLEDs::imageStore[1 + y][x] == deluge::gui::colours::grey) {
-					grey_columns += std::format("{} ", x);
-					break;
-				}
+				const RGB& c = PadLEDs::imageStore[1 + y][x];
+				pads += c == deluge::gui::colours::black ? '.' : c == deluge::gui::colours::grey ? 'g' : '#';
 			}
+			return pads;
+		};
+		const std::string bar = column(0);
+		expect(bar).to_contain(std::string{"#"}, "the bar lights some rows");
+		expect(bar).to_contain(std::string{"."}, "and not all");
+		for (int32_t x = 8; x < kDisplayWidth; ++x) {
+			expect(column(x)).to_equal(bar, std::format("column {} past the end", x));
 		}
-		expect(grey_columns).to_equal(std::string{});
 		clip.selectedParam.reset();
 	});
+
+	// `main`'s note editor in a transition draws each column from its row's square info (`renderNoteEditor` →
+	// `renderNoteColumn` → `renderNoteSquare`): `NoteRow::getRowSquareInfo` fills only the squares before the row's
+	// loop length, leaving the rest `SQUARE_NO_NOTE`, which `renderNoteSquare` erases to black; the folded editor's
+	// `VelocityFold::render` skips those squares the same way. Past the end the note editor draws nothing.
+	it("draws nothing past the note editor's clip end in a transition, as main's renderNoteSquare erases a square with "
+	   "no note",
+	   _ {
+		   Walk w;
+		   w.rig.kind = K::SYNTH;
+		   w.rig.start = S::SESSION_ROWS;
+		   w.rig.opens_in = O::AUTOMATION;
+		   const std::vector<diff::Step> steps = case_steps(S::SESSION_ROWS, false);
+		   w.to(steps, triggers(S::SESSION_ROWS, false).open);
+		   ::Clip& clip = *getCurrentClip();
+		   // The velocity shortcut remembered with no param selected: the note editor.
+		   clip.selectedParam.reset();
+		   clip.lastSelectedParamShortcutX = 15;
+		   clip.lastSelectedParamShortcutY = 1;
+		   // Half the screen past the clip's end.
+		   currentSong->persistentView.xScroll[NAVIGATION_CLIP] = 0;
+		   currentSong->persistentView.xZoom[NAVIGATION_CLIP] = static_cast<uint32_t>(clip.loopLength()) >> 3;
+		   // A note on every square inside the clip, on every row the pads show: whichever row the editor edits.
+		   alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		   ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, currentSong, &clip);
+		   for (int32_t y = 0; y < kDisplayHeight; ++y) {
+			   ModelStackWithNoteRow* row =
+			       ne::detail::melodic_row_on_screen(stack, static_cast<InstrumentClip&>(clip), y);
+			   for (int32_t x = 0; x < 8; ++x) {
+				   ne::detail::add_note(row, x, 100);
+			   }
+		   }
+		   // The note editor's row: pad row 3's.
+		   deluge::gui::ui::shared_note_edit_session().select_row(
+		       3, host::host_ports().velocity_facts->row_at(ClipAddress{clip.id()}, 3));
+		   currentUIMode = UI_MODE_INSTRUMENT_CLIP_EXPANDING;
+		   (void)host::clip_transition_frame(ClipAddress{clip.id()}, host::FrameUse::EXPAND);
+		   currentUIMode = UI_MODE_NONE;
+		   const auto column = [](int32_t x) {
+			   std::string pads;
+			   for (int32_t y = 0; y < kDisplayHeight; ++y) {
+				   pads += PadLEDs::imageStore[1 + y][x] == deluge::gui::colours::black ? '.' : '#';
+			   }
+			   return pads;
+		   };
+		   std::string inside;
+		   for (int32_t x = 0; x < 8; ++x) {
+			   inside += column(x);
+		   }
+		   expect(inside).to_contain(std::string{"#"}, "the row's notes drawn inside the clip");
+		   for (int32_t x = 8; x < kDisplayWidth; ++x) {
+			   expect(column(x)).to_equal(std::string(kDisplayHeight, '.'), std::format("column {} past the end", x));
+		   }
+		   clip.lastSelectedParamShortcutX = kNoSelection;
+		   clip.lastSelectedParamShortcutY = kNoSelection;
+		   deluge::gui::ui::shared_note_edit_session().reset();
+	   });
 
 	it("draws nothing for a clip the song lacks or does not have current", _ {
 		ne::Rig rig{K::SYNTH};

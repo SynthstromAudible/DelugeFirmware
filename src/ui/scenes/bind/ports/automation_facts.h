@@ -44,11 +44,16 @@ struct LaneColumn {
 struct LaneFacts {
 	LaneShape shape = LaneShape::Unipolar;
 	bool automated = false;
-	bool midi_range = false;                                       ///< the owner sends MIDI
-	std::array<std::optional<LaneColumn>, kLaneColumns> columns{}; ///< none past the effective length
-	int32_t effective_length = 0;                                  ///< ticks
-	int32_t knob_max = 64; ///< the highest knob position a gold turn reaches: 63 on a MIDI CC's own lane
-	bool held = true;      ///< the model holds the lane; false for a cable its sound does not hold yet
+	bool midi_range = false; ///< the owner sends MIDI
+	/// The columns a pad reads and writes: none past the effective length, nor on a triplets view's undefined square.
+	std::array<std::optional<LaneColumn>, kLaneColumns> columns{};
+	/// What each column `columns` leaves none shows under the undefined-area grey, drawn where no grey covers it (a
+	/// transition's frames): its value at its middle as `main` reckons it, so past the end, where the middle goes
+	/// negative, the lane's value now.
+	std::array<std::optional<LaneColumn>, kLaneColumns> under_grey{};
+	int32_t effective_length = 0; ///< ticks
+	int32_t knob_max = 64;        ///< the highest knob position a gold turn reaches: 63 on a MIDI CC's own lane
+	bool held = true;             ///< the model holds the lane; false for a cable its sound does not hold yet
 	bool operator==(const LaneFacts&) const = default;
 };
 
@@ -84,7 +89,8 @@ public:
 	virtual ~AutomationFacts() = default;
 	/// @brief The lane @p address names over @p window; none when the owner has no such param. An unautomated lane
 	///        answers its current value in every column; a cable the sound does not hold yet answers as an unautomated
-	///        depth of zero. A column is none past the effective length, and in a triplets view where it is undefined.
+	///        depth of zero. A column past the effective length, or on a triplets view's undefined square, is in
+	///        `under_grey` and none in `columns`.
 	[[nodiscard]] virtual std::optional<LaneFacts> lane(const project::ParamAddress& address,
 	                                                    LaneWindow window) const = 0;
 	/// @brief The lane's knob position at @p pos (ticks), for the knob edits and the OLED.
