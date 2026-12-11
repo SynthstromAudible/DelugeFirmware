@@ -34,4 +34,12 @@ namespace deluge::model {
 /// value moves with it, and each collection reading the owner's baselines is published again, sharing its lanes.
 void set_baseline(::Song& song, const project::OwnerId& owner, plugin::ParamId id, int32_t value);
 
+/// @brief After @p owner's baselines in @p song changed: republish each collection reading them, and have each cable
+/// set take the owner's routes it lacks again (its patching followed at the next publish point).
+void follow_baselines(::Song& song, const project::OwnerId& owner);
+
+/// @brief After a load took every owner's baselines: each cable set takes the routes it lacks and is patched again, at
+/// once.
+void follow_all_baselines(::Song& song);
+
 } // namespace deluge::model

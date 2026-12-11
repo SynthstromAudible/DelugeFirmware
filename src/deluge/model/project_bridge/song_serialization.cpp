@@ -17,6 +17,8 @@
 
 #include "model/project_bridge/song_serialization.h"
 
+#include "model/baselines.h"
+
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
@@ -141,6 +143,11 @@ void registerSectionDevices(MappingTable& mappings) {
 	}
 }
 
+/// The runtime's word a set's cable list names the cable of depth id @p depth by.
+plugin::ParamId wordOfDepth(plugin::ParamId depth) {
+	return plugin::ParamId{cableWordOf(depth)};
+}
+
 /// The depth id of the cable a set's cable list names by @p cable, the runtime's word for it.
 plugin::ParamId depthOfCable(plugin::ParamId cable) {
 	deluge::synth::CableTarget target;
@@ -205,8 +212,11 @@ Error loadSong(::Song& song, Deserializer& in) {
 
 	// A song saving param layers holds each track's baselines and each lane as its offset from them
 	std::optional<LayeredRead> layers;
-	if (songNode->find("paramLayers") != nullptr) {
+	// From paramLayers 2 a clip plays the routes it lacks at its owner's baselines; before, it played without them
+	bool lackingRoutesFollow = false;
+	if (const deluge::serialization::Value* stamp = songNode->find("paramLayers")) {
 		layers.emplace();
+		lackingRoutesFollow = stamp->isScalar() && stamp->str() != "1";
 	}
 	else if (isUpstreamLayeredSong(in, *songNode)) {
 		layers.emplace(LayeredRead{.form = LayeredRead::LaneForm::Absolute});
@@ -239,11 +249,17 @@ Error loadSong(::Song& song, Deserializer& in) {
 			// leaves out, 0); then each lane, read as its clip value, becomes its offset from its owner's baseline
 			project::take_baselines(song.project, named, depthOfCable);
 		}
+		if (!lackingRoutesFollow) {
+			project::pin_lacking_routes(song.project, depthOfCable, wordOfDepth);
+		}
+		deluge::model::follow_all_baselines(song);
 		return Error::NONE;
 	}
 	// Each owner's baselines come from its lanes as read; from here its lanes are offsets from them
 	frame_all_by_owner(song);
 	project::take_baselines(song.project, {}, depthOfCable);
+	project::pin_lacking_routes(song.project, depthOfCable, wordOfDepth);
+	deluge::model::follow_all_baselines(song);
 	return Error::NONE;
 }
 

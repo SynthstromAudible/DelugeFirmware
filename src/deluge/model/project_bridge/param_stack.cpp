@@ -21,6 +21,7 @@
 #include "model/fx/stutter_gesture.h"
 #include "model/project_bridge/param_held.h"
 #include "processing/players/playing_value.h"
+#include "project/baselines.h"
 
 #include "instruments/classic/cables.h"
 #include "model/clip/audio_clip.h"
@@ -641,7 +642,23 @@ std::optional<LaneTarget> cable_lane_at(::Song& song, const project::ParamAddres
 		return std::nullopt;
 	}
 	if (std::optional<LaneTarget> found = cableIn(owner, address.id, false, address)) {
-		return found;
+		PatchCableSet* set = owner.manager->getPatchCableSet();
+		deluge::synth::CableTarget target;
+		PatchSource source = PatchSource::None;
+		PatchCableSet::dissectParamId(cableWordOf(address.id), &target, &source);
+		if (set == nullptr || set->baselineTable() == nullptr || !set->isDerived(source, target)) {
+			return found;
+		}
+		// An edit of a route the clip plays only as its owner's makes it the clip's own: its cable joins the clip's
+		// list, undoably, and its lane moves into the model
+		const project::ParamAddress sound{address.owner, project::ParamSpace::ENGINE, {}, address.clip_id};
+		const project::RouteBaseline route = set->baselineTable()->route(set->baselineOwner(), address.id);
+		if (std::optional<CableEdit> edit = edits::cables::add(
+		        song, sound, {source, target, static_cast<deluge::synth::CablePolarity>(route.polarity)})) {
+			deluge::edits::recordCableEdit(sound, std::move(*edit));
+		}
+		set->adoptDerivedLane(source, target);
+		return cableIn(owner, address.id, false, address);
 	}
 	const std::optional<LaneTarget> made = cableIn(owner, address.id, true, address);
 	if (!made) {

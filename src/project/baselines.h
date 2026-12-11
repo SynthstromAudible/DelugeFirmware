@@ -27,9 +27,13 @@
 #include "project/containers.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
+#include <utility>
 #include <vector>
 
 namespace deluge::project {
@@ -84,6 +88,23 @@ struct NamedBaselines {
 /// the runtime's word it is held by.
 using CableDepthOf = plugin::ParamId (*)(plugin::ParamId cable);
 
+/// The most cables a set patches: a voice's kMaxNumPatchCables, which the engine asserts equal.
+inline constexpr std::size_t kMaxRoutesPerSet = 32;
+
+/// @brief The routes of @p owner in @p baselines that a set holding @p cables lacks: each nonzero route whose depth no
+/// cable of @p cables names (through @p depth_of; null: the list names depths), by depth id, in depth-id order. A
+/// clip plays them though it holds none (decision 7: the set holds only what it changes).
+[[nodiscard]] std::vector<std::pair<plugin::ParamId, RouteBaseline>> routes_lacking(const Baselines& baselines,
+                                                                                    const OwnerId& owner,
+                                                                                    std::span<const DocCable> cables,
+                                                                                    CableDepthOf depth_of = nullptr);
+
+/// @brief Whether every set of @p owner in @p song (each clip's, each row's, its clipless set) patches, within a
+/// voice's kMaxRoutesPerSet, its own cables, the owner's nonzero routes it lacks and those of @p new_routes it lacks.
+/// @param new_routes Depth ids.
+[[nodiscard]] bool routes_fit(const Song& song, const OwnerId& owner, std::span<const plugin::ParamId> new_routes,
+                              CableDepthOf depth_of = nullptr);
+
 /// @brief Take each owner's baselines from a song as read: the clipless set's values where the owner has one, else
 /// its first clip's (its lowest clip id); a route's amount and polarity from the same set. Every lane of the owner's
 /// sets then holds its value as an offset from them. Run once, on the song's lanes as read (each over baseline 0).
@@ -96,6 +117,17 @@ using CableDepthOf = plugin::ParamId (*)(plugin::ParamId cable);
 /// @param named    Each owner's tables, for a file that names its baselines in part.
 /// @param depth_of How a set's cable list names a cable's depth (a route's polarity is its cable's).
 void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named = {}, CableDepthOf depth_of = nullptr);
+
+/// @brief How a set's cable list names the cable of depth id @p depth: the runtime's word for it.
+using CableWordOf = plugin::ParamId (*)(plugin::ParamId depth);
+
+/// @brief Pin each nonzero route a set lacks at clip value 0: a cable (the route's polarity) whose depth lane is the
+/// route's baseline less, where the set holds no lane of it already, while the set has a slot for it. A song saved
+/// before a clip played the routes it lacks (#5425's, and ours before paramLayers 2) played such a clip without them; a
+/// load runs this after take_baselines() so it sounds as saved.
+/// @param depth_of How a set's cable list names a cable's depth.
+/// @param word_of  How a set's cable list names the cable of a depth.
+void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of);
 
 /// @brief Make @p value the baseline of param @p id of @p owner. Each clip's offset stays, so every clip's value moves
 /// with it (a track value change, #5425's).

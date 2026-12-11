@@ -1141,7 +1141,7 @@ void Song::writeToFile(Serializer& writer) {
 	    writer.writesLayers() ? deluge::serialization::kReleaseShortString.data() : "4.1.0-alpha");
 	if (writer.writesLayers()) {
 		// The song's lanes are offsets from its tracks' baselines, which a load reads as such (bridge::loadSong)
-		writer.writeAttribute("paramLayers", 1);
+		writer.writeAttribute("paramLayers", 2);
 	}
 
 	writer.writeAttribute("previewNumPads", 144);

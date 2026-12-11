@@ -762,10 +762,11 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			expect(loaded.clips.size()).to_equal(std::size_t{2});
 			return;
 		}
-		// The second clip has no cable from envelope 2 to the filter, but the aftertouch cable on its depth is held
-		const std::vector<int64_t> depths{268435456, 805306368, 1073741800};
+		// The second clip has no cable from envelope 2 to the filter, but the aftertouch cable on its depth is held; it
+		// plays without the route, as #5425 plays it: the route is pinned in it at 0
+		const std::vector<int64_t> depths{0, 268435456, 805306368, 1073741800};
 		expect(depths_of(*loaded.song, loaded.owner, loaded.clips[1]->id())).to_equal(depths);
-		expect(loaded.clips[1]->paramManager.getPatchCableSet()->numPatchCables).to_equal(3);
+		expect(loaded.clips[1]->paramManager.getPatchCableSet()->numPatchCables).to_equal(4);
 	});
 
 	it("takes a route's polarity from its cable in a song saved before layers", _ {
@@ -804,9 +805,9 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			return;
 		}
 		const project::OwnerId owner = owner_of(*spec::first_synth(*again));
-		const std::vector<int64_t> depths{268435456, 805306368, 1073741800};
+		const std::vector<int64_t> depths{0, 268435456, 805306368, 1073741800};
 		expect(depths_of(*again, owner, clips[1]->id())).to_equal(depths);
-		expect(clips[1]->paramManager.getPatchCableSet()->numPatchCables).to_equal(3);
+		expect(clips[1]->paramManager.getPatchCableSet()->numPatchCables).to_equal(4);
 	});
 
 	it("takes the first clip's routes when the song names none", _ {
@@ -823,7 +824,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		const std::vector<std::pair<int32_t, uint8_t>> routes{
 		    {0x12340000, kUnipolar}, {536870912, kBipolar}, {805306368, kUnipolar}, {1073741800, kBipolar}};
 		expect(routes_of(*loaded.song, loaded.owner)).to_equal(routes);
-		const std::vector<int64_t> depths{268435456, 805306368, 1073741800};
+		const std::vector<int64_t> depths{0, 268435456, 805306368, 1073741800};
 		expect(depths_of(*loaded.song, loaded.owner, loaded.clips[1]->id())).to_equal(depths);
 	});
 

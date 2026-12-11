@@ -2479,10 +2479,25 @@ void Sound::writeParamsToFile(Serializer& writer, ParamManager* paramManager, bo
 	// <patchCables> block and the shared tags.
 	deluge::project::DocParamManager doc = deluge::bridge::toDocParamManagerFromStore(
 	    *paramManager, writer.writesLayers() ? deluge::bridge::CopyFrame::KEPT : deluge::bridge::CopyFrame::UNOWNED);
+	// A song's layers hold the clip's own cables, its routes the owner's; a preset holds every cable the clip plays,
+	// the routes it lacks at their owner's baselines
+	PatchCableSet& cables = *paramManager->getPatchCableSet();
+	const bool withDerived = !writer.writesLayers();
+	if (withDerived && cables.baselineTable() != nullptr) {
+		for (const deluge::project::DocCable& cable : cables.listWithDerived()) {
+			const deluge::plugin::ParamId depth = deluge::bridge::cableDepthIdOf(cable.depth.value);
+			if (std::ranges::find(doc.cable_depths, depth, &deluge::project::DocCableDepth::depth)
+			    == doc.cable_depths.end()) {
+				deluge::project::DocCableDepth lane{.depth = depth, .amount = {}};
+				lane.amount.clip_offset = cables.baselineTable()->route(cables.baselineOwner(), depth).amount;
+				doc.cable_depths.push_back(std::move(lane));
+			}
+		}
+	}
 	deluge::bridge::serializeSoundParams(**deluge::bridge::storeFor(doc, params::Kind::Patched),
 	                                     **deluge::bridge::storeFor(doc, params::Kind::UnpatchedSound),
-	                                     paramManager->getPatchCableSet()->cableRecords().records(), doc.cable_depths,
-	                                     writer, writeAutomation, doc.arp ? &*doc.arp : nullptr, mode);
+	                                     cables.cableRecords(withDerived).records(), doc.cable_depths, writer,
+	                                     writeAutomation, doc.arp ? &*doc.arp : nullptr, mode);
 }
 
 void Sound::deriveConfig() {

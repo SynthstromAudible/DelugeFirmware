@@ -21,23 +21,67 @@
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
+#include "modulation/params/structure_follow.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "project/baselines.h"
+
+#include <bitset>
+#include <variant>
 
 namespace deluge::model {
 
-void set_baseline(::Song& song, const project::OwnerId& owner, plugin::ParamId id, int32_t value) {
-	project::set_baseline(song.project, owner, id, value);
-	bridge::for_each_tree_manager(song, [&](const bridge::ParamOwnerKey&, ParamManager& manager) {
+void follow_baselines(::Song& song, const project::OwnerId& owner) {
+	bridge::for_each_tree_manager(song, [&](const bridge::ParamOwnerKey& key, ParamManager& manager) {
 		for (ParamCollectionSummary& summary : manager.summaries) {
 			ParamCollection* collection = summary.paramCollection;
 			if (collection == nullptr) {
 				break;
 			}
-			if (collection->hasBaselineOwner(&song.project.baselines, owner)) {
-				modulation::markLanesChanged(*collection);
+			if (!collection->hasBaselineOwner(&song.project.baselines, owner)) {
+				continue;
+			}
+			modulation::markLanesChanged(*collection);
+			PatchCableSet* cables = PatchCableSet::of(collection);
+			// A route the set lacks plays at its owner's baseline: one that became nonzero, or 0, changes its patching
+			if (cables != nullptr && cables->followBaselines().any()) {
+				if (const auto* backed = std::get_if<project::BackedParamKey>(&key)) {
+					song.pendingStructure.mark({.owner = backed->owner, .clip_id = backed->clip_id},
+					                           modulation::StructureKind::Cables);
+				}
 			}
 		}
 	});
+}
+
+void follow_all_baselines(::Song& song) {
+	bridge::for_each_tree_manager(song, [&](const bridge::ParamOwnerKey& key, ParamManager& manager) {
+		PatchCableSet* set = PatchCableSet::of(manager.summaries[2].paramCollection);
+		const auto* backed = std::get_if<project::BackedParamKey>(&key);
+		if (set == nullptr || backed == nullptr) {
+			return;
+		}
+		PatchCableSet& cables = *set;
+		(void)cables.followBaselines();
+		// The lists changed under the sets (a load's pinned routes): each param a cable the player lacks, or plays
+		// and the list no longer holds, reaches is patched again
+		const std::bitset<kNumParamsForPatching> params = cables.paramsOutOfStep();
+		for (size_t p = 0; p < params.size(); p++) {
+			if (params.test(p)) {
+				cables.markListChanged(static_cast<uint8_t>(p));
+			}
+		}
+		const bool any = params.any();
+		if (any) {
+			// A load is followed at once: what plays after it is the song as read
+			modulation::followStructureNow(song, {.owner = backed->owner, .clip_id = backed->clip_id},
+			                               modulation::StructureKind::Cables);
+		}
+	});
+}
+
+void set_baseline(::Song& song, const project::OwnerId& owner, plugin::ParamId id, int32_t value) {
+	project::set_baseline(song.project, owner, id, value);
+	follow_baselines(song, owner);
 }
 
 } // namespace deluge::model
