@@ -4,15 +4,28 @@
 
 #include "io/midi/midi_engine.h"
 #include "midi/device.h"
+#include "midi/endpoint.h"
 
 #include <cstdint>
 
 namespace deluge::ui::test {
 
-/// @brief A hosted device named @p name (its display name too), with the thru the app gives a device it makes.
-struct SpecDevice : midi::Device {
+/// @brief The one-port endpoint a SpecDevice is the port of, built before it.
+struct SpecEndpoint {
+	midi::Endpoint own_endpoint;
+};
+
+/// @brief A hosted device named @p name (its display name too: its endpoint's one port), with the thru the app gives a
+/// device it makes. It is its endpoint's port 0; register `own_endpoint` for the device manager to know it.
+struct SpecDevice : SpecEndpoint, midi::Device {
 	explicit SpecDevice(const char* name, uint16_t vendor_id = 0, uint16_t product_id = 0)
-	    : midi::Device{midi::Device::hosted(name, vendor_id, product_id, midiEngine.midiThru)} {}
+	    : SpecEndpoint{midi::Endpoint{name, vendor_id, product_id}},
+	      midi::Device{midi::Device::hosted(own_endpoint, 0, midiEngine.midiThru)} {
+		own_endpoint.set_port(0, this);
+		refresh_name();
+	}
+	SpecDevice(const SpecDevice&) = delete;
+	SpecDevice& operator=(const SpecDevice&) = delete;
 };
 
 } // namespace deluge::ui::test

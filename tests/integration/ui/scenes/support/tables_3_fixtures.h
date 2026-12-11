@@ -343,20 +343,20 @@ inline std::string follow_state(size_t which) {
 
 /// @brief Connect a chosen set of cables for the scope, and put the manager back afterwards.
 struct CableFixture {
-	std::vector<deluge::midi::Device*> saved_hosted;
+	std::vector<deluge::midi::Endpoint*> saved_hosted;
 	uint8_t saved_din, saved_up1, saved_up2;
 	std::vector<std::unique_ptr<deluge::ui::test::SpecDevice>> owned;
 
 	CableFixture() {
-		saved_hosted.assign(MIDIDeviceManager::hostedMIDIDevices.begin(), MIDIDeviceManager::hostedMIDIDevices.end());
+		saved_hosted.assign(MIDIDeviceManager::hostedEndpoints.begin(), MIDIDeviceManager::hostedEndpoints.end());
 		saved_din = MIDIDeviceManager::dinMIDIPorts.connection().slots;
 		saved_up1 = MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots;
 		saved_up2 = MIDIDeviceManager::upstreamUSBMIDICable2.connection().slots;
 	}
 	~CableFixture() {
-		MIDIDeviceManager::hostedMIDIDevices.clear();
-		for (deluge::midi::Device* c : saved_hosted) {
-			MIDIDeviceManager::hostedMIDIDevices.push_back(c);
+		MIDIDeviceManager::hostedEndpoints.clear();
+		for (deluge::midi::Endpoint* e : saved_hosted) {
+			MIDIDeviceManager::hostedEndpoints.push_back(e);
 		}
 		MIDIDeviceManager::dinMIDIPorts.connection().slots = saved_din;
 		MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots = saved_up1;
@@ -370,11 +370,11 @@ struct CableFixture {
 		MIDIDeviceManager::dinMIDIPorts.connection().slots = din;
 		MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots = up1;
 		MIDIDeviceManager::upstreamUSBMIDICable2.connection().slots = up2;
-		MIDIDeviceManager::hostedMIDIDevices.clear();
+		MIDIDeviceManager::hostedEndpoints.clear();
 		for (const char* n : hosted) {
 			auto cable = std::make_unique<deluge::ui::test::SpecDevice>(n);
 			cable->connection().slots = 1;
-			MIDIDeviceManager::hostedMIDIDevices.push_back(cable.get());
+			MIDIDeviceManager::hostedEndpoints.push_back(&cable->own_endpoint);
 			owned.push_back(std::move(cable));
 		}
 	}

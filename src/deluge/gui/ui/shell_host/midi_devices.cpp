@@ -88,11 +88,8 @@ public:
 		keep(MIDIDeviceManager::dinMIDIPorts);
 		keep(MIDIDeviceManager::upstreamUSBMIDICable1);
 		keep(MIDIDeviceManager::upstreamUSBMIDICable2);
-		for (const deluge::midi::Device* cable : MIDIDeviceManager::hostedMIDIDevices) {
-			if (cable != nullptr) {
-				keep(*cable);
-			}
-		}
+		// Each port of a hosted endpoint is its own row, endpoints by name, ports in order
+		MIDIDeviceManager::forEachHostedDevice(keep);
 		return listed_;
 	}
 

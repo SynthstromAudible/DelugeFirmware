@@ -20,7 +20,7 @@ struct LearnCable final : SpecDevice {
 inline LearnCable& learn_cable() {
 	static LearnCable cable;
 	static const bool registered = [] {
-		MIDIDeviceManager::hostedMIDIDevices.push_back(&cable);
+		MIDIDeviceManager::hostedEndpoints.push_back(&cable.own_endpoint);
 		return true;
 	}();
 	(void)registered;

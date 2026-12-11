@@ -556,13 +556,15 @@ void runTick() {
 			const bool up1 = deviceWorthWriting(MIDIDeviceManager::upstreamUSBMIDICable1);
 			const bool up2 = deviceWorthWriting(MIDIDeviceManager::upstreamUSBMIDICable2);
 			size_t hostedWorth = 0;
-			for (auto* device : MIDIDeviceManager::hostedMIDIDevices) {
-				hostedWorth += deviceWorthWriting(*device) ? 1 : 0;
-			}
+			size_t hosted = 0;
+			MIDIDeviceManager::forEachHostedDevice([&](const deluge::midi::Device& device) {
+				hostedWorth += deviceWorthWriting(device) ? 1 : 0;
+				hosted++;
+			});
 			printf(
 			    "SC-UNLINK-PRE din=%d up1=%d up2=%d hosted=%zu/%zu up2SendClock=%d up2ReceiveClock=%d up2Relative=%d "
 			    "up2Thru=%d up2Velocity=%d\n",
-			    (int)din, (int)up1, (int)up2, hostedWorth, MIDIDeviceManager::hostedMIDIDevices.size(),
+			    (int)din, (int)up1, (int)up2, hostedWorth, hosted,
 			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.settings().send_clock,
 			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.settings().receive_clock,
 			    (int)MIDIDeviceManager::upstreamUSBMIDICable2.settings().relative,

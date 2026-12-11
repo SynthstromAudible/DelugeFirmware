@@ -23,6 +23,7 @@
 #include "midi/device.h"
 #include "storage/byte_channel.h"
 #include "util/containers.h"
+#include <concepts>
 #include <string>
 class Serializer;
 class Deserializer;
@@ -43,17 +44,14 @@ class Deserializer;
  */
 class ConnectedUSBMIDIDevice {
 public:
-	deluge::midi::Device* cable[4]{}; // If NULL, then no device is connected here
+	/// Each cable's device: for a hosted slot, its endpoint's port of that index; null where nothing is connected.
+	deluge::midi::Device* cable[DELUGE_USB_MAX_CABLES]{};
 	ConnectedUSBMIDIDevice();
 	void setup();
 
 	// Free space in the device's send buffer, in bytes of serial MIDI.
 	int sendBufferSpace();
-#else
-// warning - accessed as a C struct from usb driver
-struct ConnectedUSBMIDIDevice {
-	void* device[4];
-#endif
+
 	uint8_t maxPortConnected;
 
 	// App policy: whether we send MIDI to this device at all (cleared for devices
@@ -65,6 +63,7 @@ struct ConnectedUSBMIDIDevice {
 	// stream. Assigned once by MIDIDeviceManager::init().
 	DelugeMidiPort port;
 };
+#endif
 
 #ifdef __cplusplus
 namespace MIDIDeviceManager {
@@ -83,7 +82,10 @@ deluge::midi::Device* readDeviceReferenceFromFile(Deserializer& reader);
 /// @param vendorId  USB vendor id.
 /// @param productId USB product id.
 /// @return The hosted device; `nullptr` if it cannot be made.
-deluge::midi::Device* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, uint16_t vendorId, uint16_t productId);
+/// Port @p port of the endpoint @p name / @p vendorId / @p productId names, both made if none (see
+/// getOrCreateHostedEndpoint). Null when out of RAM.
+deluge::midi::Device* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, uint16_t vendorId, uint16_t productId,
+                                                             uint8_t port = 0);
 void readDeviceReferenceFromFlash(GlobalMIDICommand whichCommand, uint8_t const* memory);
 void writeDeviceReferenceToFlash(GlobalMIDICommand whichCommand, uint8_t* memory);
 void readMidiFollowDeviceReferenceFromFlash(MIDIFollowChannelType whichType, uint8_t const* memory);
@@ -116,8 +118,26 @@ extern deluge::midi::Device dinMIDIPorts;
 
 extern bool differentiatingInputsByDevice;
 
-/// Hosted USB MIDI devices, sorted case-insensitively by name (may contain entries with empty names, which sort first)
-extern deluge::fast_vector<deluge::midi::Device*> hostedMIDIDevices;
+/// Hosted USB-MIDI endpoints, sorted case-insensitively by name (entries with empty names sort first); each holds its
+/// port devices.
+extern deluge::fast_vector<deluge::midi::Endpoint*> hostedEndpoints;
+
+/// Calls @p f with every hosted port device: endpoints in order, each one's ports by index.
+void forEachHostedDevice(std::invocable<deluge::midi::Device&> auto&& f) {
+	for (deluge::midi::Endpoint* endpoint : hostedEndpoints) {
+		for (deluge::midi::Device* device : endpoint->ports()) {
+			if (device != nullptr) {
+				f(*device);
+			}
+		}
+	}
+}
+
+/// The endpoint with @p name (else, without one or unmatched, @p vendorId / @p productId), made if none: as a song
+/// or the USB stack names it. A found one takes the name and ids given. Null when out of RAM.
+deluge::midi::Endpoint* getOrCreateHostedEndpoint(std::string* name, uint16_t vendorId, uint16_t productId);
+/// Port @p port of @p endpoint, made if none. Null when out of RAM or past the ports an endpoint can have.
+deluge::midi::Device* getOrCreateHostedPort(deluge::midi::Endpoint& endpoint, uint8_t port);
 
 extern uint8_t lowestLastMemberChannelOfLowerZoneOnConnectedOutput;
 extern uint8_t highestLastMemberChannelOfUpperZoneOnConnectedOutput;

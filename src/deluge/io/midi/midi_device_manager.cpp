@@ -61,12 +61,23 @@ namespace MIDIDeviceManager {
 using deluge::midi::Device;
 using deluge::midi::UpstreamPort;
 
-deluge::fast_vector<Device*> hostedMIDIDevices;
+using deluge::midi::Endpoint;
 
-/// Comparator maintaining hostedMIDIDevices' case-insensitive sort by name
-static bool cableNameLess(Device* cable, char const* name) {
-	return strcasecmp(cable->name().c_str(), name) < 0;
+deluge::fast_vector<Endpoint*> hostedEndpoints;
+
+/// Comparator maintaining hostedEndpoints' case-insensitive sort by name
+static bool endpointNameLess(Endpoint* endpoint, char const* name) {
+	return strcasecmp(endpoint->name().c_str(), name) < 0;
 }
+
+namespace {
+/// Puts @p endpoint where its name sorts. The vector has room: it was in it, or a slot was reserved.
+void insertSorted(Endpoint* endpoint) {
+	hostedEndpoints.insert(
+	    std::lower_bound(hostedEndpoints.begin(), hostedEndpoints.end(), endpoint->name().c_str(), endpointNameLess),
+	    endpoint);
+}
+} // namespace
 
 namespace {
 /// DIN, routed to the DIN port: it is always connected.
@@ -141,53 +152,44 @@ void slowRoutine() {
 	sendMCMsNowIfNeeded(upstreamUSBMIDICable2);
 	// port3 is not used for channel data
 
-	for (Device* device : hostedMIDIDevices) {
-		sendMCMsNowIfNeeded(*device);
+	forEachHostedDevice([](Device& device) {
+		sendMCMsNowIfNeeded(device);
 
 		// A device's connect hook runs here, on the routine after it connected
-		if (device->connection().freshly_connected) {
-			callSpecificDeviceHook(*device, SpecificDeviceHook::HOOK_ON_CONNECTED);
+		if (device.connection().freshly_connected) {
+			callSpecificDeviceHook(device, SpecificDeviceHook::HOOK_ON_CONNECTED);
 			// Must be set to false here or the hook will run forever
-			device->connection().freshly_connected = false;
+			device.connection().freshly_connected = false;
 		}
-	}
+	});
 }
 
-// name can be NULL, or an empty std::string
-Device* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, uint16_t vendorId, uint16_t productId) {
-
-	// Do we know any details about this device already?
-
-	bool gotAName = (name && !name->empty());
+Endpoint* getOrCreateHostedEndpoint(std::string* name, uint16_t vendorId, uint16_t productId) {
+	const bool gotAName = name != nullptr && !name->empty();
 
 	if (gotAName) {
-		// Search by name first
-		auto it = std::lower_bound(hostedMIDIDevices.begin(), hostedMIDIDevices.end(), name->c_str(), cableNameLess);
-
-		// If we'd already seen it before...
-		if (it != hostedMIDIDevices.end() && strcasecmp((*it)->name().c_str(), name->c_str()) == 0) {
-			Device* device = *it;
-
-			// Update vendor and product id, if we have those
-			if (vendorId && (device->vendor_id() != vendorId || device->product_id() != productId)) {
-				device->set_identity(device->name(), vendorId, productId);
+		// By name first
+		auto it = std::lower_bound(hostedEndpoints.begin(), hostedEndpoints.end(), name->c_str(), endpointNameLess);
+		if (it != hostedEndpoints.end() && strcasecmp((*it)->name().c_str(), name->c_str()) == 0) {
+			Endpoint* endpoint = *it;
+			// It takes the vendor and product ids, if we have those
+			if (vendorId && (endpoint->vendor_id() != vendorId || endpoint->product_id() != productId)) {
+				endpoint->set_identity(endpoint->name(), vendorId, productId);
 				deluge::markMappingDevicesChanged(); // a binding may name it by these
 			}
-
-			return device;
+			return endpoint;
 		}
 	}
 
-	// Ok, try searching by vendor / product id
-	for (Device* candidate : hostedMIDIDevices) {
+	// Then by vendor and product id
+	for (Endpoint* candidate : hostedEndpoints) {
 		if (candidate->vendor_id() == vendorId && candidate->product_id() == productId) {
-			// Update its name - if we got one and it's different
-			if (gotAName && !(candidate->name() == *name)) {
-				std::erase(hostedMIDIDevices, candidate);
-				candidate->set_identity(*name, vendorId, productId); // Can't fail
-				hostedMIDIDevices.insert(std::lower_bound(hostedMIDIDevices.begin(), hostedMIDIDevices.end(),
-				                                          candidate->name().c_str(), cableNameLess),
-				                         candidate);
+			// It takes the name, if we got one and it's different
+			if (gotAName && candidate->name() != *name) {
+				std::erase(hostedEndpoints, candidate);
+				candidate->set_identity(*name, vendorId, productId);
+				insertSorted(candidate);
+				deluge::midi::refresh_port_names(*candidate);
 				deluge::markMappingDevicesChanged(); // a binding may name it by this
 			}
 			return candidate;
@@ -195,26 +197,41 @@ Device* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, uint16_t vendo
 	}
 
 	try {
-		hostedMIDIDevices.reserve(hostedMIDIDevices.size() + 1);
+		hostedEndpoints.reserve(hostedEndpoints.size() + 1);
 	} catch (deluge::exception&) {
 		return nullptr;
 	}
-
-	// Every hosted device is the same data; a specific one (a LUMI Keys) is told of its hooks by its ids
-	void* memory = deluge::memory::alloc_fast(sizeof(Device));
-	if (!memory) {
+	void* memory = deluge::memory::alloc_fast(sizeof(Endpoint));
+	if (memory == nullptr) {
 		return nullptr;
 	}
-	Device* device =
-	    new (memory) Device(Device::hosted(gotAName ? *name : std::string{}, vendorId, productId, midiEngine.midiThru));
+	auto* endpoint = new (memory) Endpoint(gotAName ? *name : std::string{}, vendorId, productId);
+	insertSorted(endpoint); // room reserved above, so this can't throw
+	return endpoint;
+}
 
-	// Store record of this device. We reserved space above, so this can't throw.
-	hostedMIDIDevices.insert(
-	    std::lower_bound(hostedMIDIDevices.begin(), hostedMIDIDevices.end(), device->name().c_str(), cableNameLess),
-	    device);
-	deluge::markMappingDevicesChanged(); // a binding naming it now has a cable
-
+Device* getOrCreateHostedPort(Endpoint& endpoint, uint8_t port) {
+	if (port >= Endpoint::kMaxPorts) {
+		return nullptr;
+	}
+	if (Device* device = endpoint.ports()[port]) {
+		return device;
+	}
+	// Every hosted device is the same data; a specific one (a LUMI Keys) is told of its hooks by its ids
+	void* memory = deluge::memory::alloc_fast(sizeof(Device));
+	if (memory == nullptr) {
+		return nullptr;
+	}
+	auto* device = new (memory) Device(Device::hosted(endpoint, port, midiEngine.midiThru));
+	endpoint.set_port(port, device);
+	deluge::midi::refresh_port_names(endpoint); // a second port renames the first
+	deluge::markMappingDevicesChanged();        // a binding naming it now has a device
 	return device;
+}
+
+Device* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, uint16_t vendorId, uint16_t productId, uint8_t port) {
+	Endpoint* endpoint = getOrCreateHostedEndpoint(name, vendorId, productId);
+	return endpoint != nullptr ? getOrCreateHostedPort(*endpoint, port) : nullptr;
 }
 
 void recountSmallestMPEZonesForCable(Device& cable) {
@@ -241,9 +258,7 @@ void recountSmallestMPEZones() {
 	recountSmallestMPEZonesForCable(upstreamUSBMIDICable2);
 	recountSmallestMPEZonesForCable(dinMIDIPorts);
 
-	for (Device* cable : hostedMIDIDevices) {
-		recountSmallestMPEZonesForCable(*cable);
-	}
+	forEachHostedDevice(recountSmallestMPEZonesForCable);
 }
 
 void connectedNow(Device& device, int32_t midiDeviceNum) {
@@ -265,9 +280,7 @@ void forgetHeldNotes() {
 	for (Device* cable : {&upstreamUSBMIDICable1, &upstreamUSBMIDICable2, &upstreamUSBMIDICable3, &dinMIDIPorts}) {
 		cable->group().forget_held();
 	}
-	for (Device* cable : hostedMIDIDevices) {
-		cable->group().forget_held();
-	}
+	forEachHostedDevice([](Device& device) { device.group().forget_held(); });
 }
 
 // A device takes one route per slot it is connected through, so a route is never dropped for want of room
@@ -433,12 +446,9 @@ bool anythingWorthWriting() {
 	    || deviceWorthWriting(upstreamUSBMIDICable2)) {
 		return true;
 	}
-	for (Device* device : hostedMIDIDevices) {
-		if (deviceWorthWriting(*device)) {
-			return true;
-		}
-	}
-	return false;
+	bool worth = false;
+	forEachHostedDevice([&worth](const Device& device) { worth = worth || deviceWorthWriting(device); });
+	return worth;
 }
 
 void writeDevicesToFile() {
@@ -510,13 +520,13 @@ void serialiseDevices(Serializer& writer) {
 		writeDeviceToFile(upstreamUSBMIDICable2, writer, "upstreamUSBDevice2");
 	}
 
-	for (Device* device : hostedMIDIDevices) {
-		if (deviceWorthWriting(*device)) {
-			writeDeviceToFile(*device, writer, "hostedUSBDevice");
+	forEachHostedDevice([&writer](Device& device) {
+		if (deviceWorthWriting(device)) {
+			writeDeviceToFile(device, writer, "hostedUSBDevice");
 		}
 		// Stow this for the hook  point later
-		callSpecificDeviceHook(*device, SpecificDeviceHook::HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE);
-	}
+		callSpecificDeviceHook(device, SpecificDeviceHook::HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE);
+	});
 
 	writer.writeClosingTag("midiDevices");
 }
@@ -782,10 +792,4 @@ ConnectedUSBMIDIDevice::ConnectedUSBMIDIDevice() {
 	maxPortConnected = 0;
 }
 
-/*
-    for (int32_t d = 0; d < hostedMIDIDevices.getNumElements(); d++) {
-        MIDIDeviceUSBHosted* device = (MIDIDeviceUSBHosted*)hostedMIDIDevices.getElement(d);
-
-    }
- */
 #pragma GCC diagnostic pop

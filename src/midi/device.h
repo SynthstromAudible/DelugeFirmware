@@ -20,6 +20,7 @@
 /// @brief A MIDI device as a person configures it and a song names it (L4): its kind and identity, its settings, its
 ///        protocol state, its output routes, and the output filter over them. Plain data; the engine does the sending.
 
+#include "midi/endpoint.h"
 #include "midi/message.h"
 #include "midi/protocol/group_protocol.h"
 #include "midi/protocol/mpe_zones.h"
@@ -121,22 +122,29 @@ public:
 		device.settings_.receive_clock = port == UpstreamPort::Midi;
 		return device;
 	}
-	[[nodiscard]] static Device hosted(std::string name, uint16_t vendor_id, uint16_t product_id, bool thru) {
+	/// @brief Port @p port of @p endpoint. Named by the endpoint once it knows its ports (`refresh_port_names`).
+	[[nodiscard]] static Device hosted(const Endpoint& endpoint, uint8_t port, bool thru) {
 		Device device{DeviceKind::Hosted, thru};
-		device.set_identity(std::move(name), vendor_id, product_id);
+		device.endpoint_ = &endpoint;
+		device.port_ = port;
+		device.refresh_name();
 		return device;
 	}
 
 	[[nodiscard]] constexpr DeviceKind kind() const { return kind_; }
 	[[nodiscard]] constexpr UpstreamPort upstream_port() const { return upstream_port_; }
+	/// @brief A hosted device's name as shown (its endpoint's name for a one-port endpoint, else per port).
 	[[nodiscard]] const std::string& name() const { return name_; }
-	[[nodiscard]] constexpr uint16_t vendor_id() const { return vendor_id_; }
-	[[nodiscard]] constexpr uint16_t product_id() const { return product_id_; }
-	/// @brief A hosted device takes the name and USB ids it is seen with.
-	void set_identity(std::string name, uint16_t vendor_id, uint16_t product_id) {
-		name_ = std::move(name);
-		vendor_id_ = vendor_id;
-		product_id_ = product_id;
+	/// @brief A hosted device's endpoint and which of its ports this is (0-based); null for the others.
+	[[nodiscard]] constexpr const Endpoint* endpoint() const { return endpoint_; }
+	[[nodiscard]] constexpr uint8_t port() const { return port_; }
+	[[nodiscard]] uint16_t vendor_id() const { return endpoint_ != nullptr ? endpoint_->vendor_id() : 0; }
+	[[nodiscard]] uint16_t product_id() const { return endpoint_ != nullptr ? endpoint_->product_id() : 0; }
+	/// @brief Takes the name its endpoint gives its port now.
+	void refresh_name() {
+		if (endpoint_ != nullptr) {
+			name_ = endpoint_->port_display_name(port_);
+		}
 	}
 
 	/// @brief The device's protocol state (one group while a device is one group).
@@ -165,10 +173,24 @@ private:
 	DeviceKind kind_;
 	UpstreamPort upstream_port_ = UpstreamPort::Midi;
 	std::string name_;
-	uint16_t vendor_id_ = 0;
-	uint16_t product_id_ = 0;
+	const Endpoint* endpoint_ = nullptr;
+	uint8_t port_ = 0;
 	GroupProtocol group_;
 };
+
+/// @brief Renames each of @p endpoint's port devices: a port added or a jack name changed renames its siblings too.
+inline void refresh_port_names(const Endpoint& endpoint) {
+	for (Device* device : endpoint.ports()) {
+		if (device != nullptr) {
+			device->refresh_name();
+		}
+	}
+}
+
+/// @brief Whether @p a and @p b are ports of one hosted endpoint.
+[[nodiscard]] constexpr bool same_endpoint(const Device& a, const Device& b) {
+	return a.endpoint() != nullptr && a.endpoint() == b.endpoint();
+}
 
 /// @brief Whether @p device wants @p message, sent for @p zone_filter's output zone or (none) for a channel.
 /// A system message goes to DIN always and to USB only with clock out on. A zone's message goes while that output zone

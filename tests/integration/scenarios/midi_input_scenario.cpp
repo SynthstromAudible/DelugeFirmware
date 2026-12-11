@@ -41,6 +41,7 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <initializer_list>
 #include <iterator>
 #include <string>
 #include <string_view>
@@ -567,6 +568,92 @@ void leg_endpoint_read() {
 	      {1, 1, 1, 2, 0x12, 1, 0x21, 0x90, 0x3C, 0x40, 0});
 }
 
+/// The device on @p cable of hosted slot @p slot, if the app connected one.
+deluge::midi::Device* hosted_device(uint8_t slot, uint8_t cable) {
+	return connectedUSBMIDIDevices[0][slot].cable[cable];
+}
+
+/// @p e with jack @p names, one per cable.
+DelugeMidiEndpoint with_jacks(DelugeMidiEndpoint e, std::initializer_list<const char*> names) {
+	uint8_t cable = 0;
+	for (const char* name : names) {
+		const std::string_view text{name};
+		std::copy_n(text.data(), std::min(text.size(), sizeof(e.cable_names[0]) - 1), e.cable_names[cable++]);
+	}
+	return e;
+}
+
+/// Whether a note on @p cable of hosted @p slot goes thru to DIN while only @p listener has thru on.
+uint8_t thru_hears(deluge::midi::Device* listener, uint8_t slot, uint8_t cable) {
+	fresh(nullptr);
+	if (listener == nullptr) {
+		return 0;
+	}
+	listener->settings().thru = true;
+	endpoint_in(slot, {{static_cast<uint8_t>(cable << 4 | 0x09), 0x90, 0x3C, 0x40}});
+	for (int32_t i = 0; i < kDinRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+	listener->settings().thru = false;
+	return static_cast<uint8_t>(take_din() == Bytes{0x90, 0x3C, 0x40});
+}
+
+// A two-port endpoint's ports are two devices, named by the endpoint and their number, one endpoint's siblings; a
+// note on each cable comes from its own port's device.
+void leg_ports_split() {
+	fresh(nullptr);
+	const DelugeMidiEndpoint sq = endpoint("MI-SQ", 2, 2, 0x1234, 0x0002);
+	deluge_host_usb_endpoint_attach(0, &sq);
+	playbackHandler.midiRoutine();
+	deluge::midi::Device* first = hosted_device(0, 0);
+	deluge::midi::Device* second = hosted_device(0, 1);
+	const bool both = first != nullptr && second != nullptr;
+	check("PORTS-SPLIT",
+	      {static_cast<uint8_t>(both && first != second),
+	       static_cast<uint8_t>(both && first->name() == "MI-SQ 1" && second->name() == "MI-SQ 2"),
+	       static_cast<uint8_t>(both && deluge::midi::same_endpoint(*first, *second)), thru_hears(second, 0, 1),
+	       thru_hears(second, 0, 0)},
+	      {1, 1, 1, 1, 0});
+	deluge_host_usb_endpoint_detach(0);
+	playbackHandler.midiRoutine();
+}
+
+// Every cable of an endpoint connects, past the fourth.
+void leg_ports_past_4() {
+	fresh(nullptr);
+	const DelugeMidiEndpoint octo = endpoint("MI-OCTO", 8, 8, 0x1234, 0x0008);
+	deluge_host_usb_endpoint_attach(0, &octo);
+	playbackHandler.midiRoutine();
+	deluge::midi::Device* seventh = hosted_device(0, 6);
+	check("PORTS-PAST-4",
+	      {static_cast<uint8_t>(seventh != nullptr && seventh->name() == "MI-OCTO 7"), thru_hears(seventh, 0, 6)},
+	      {1, 1});
+	deluge_host_usb_endpoint_detach(0);
+	playbackHandler.midiRoutine();
+}
+
+// Plugged in again with other jack names, an endpoint's ports are the same devices: references keep matching.
+void leg_ports_replug_same() {
+	fresh(nullptr);
+	const DelugeMidiEndpoint sq = endpoint("MI-SQ", 2, 2, 0x1234, 0x0002);
+	deluge_host_usb_endpoint_attach(0, &sq);
+	playbackHandler.midiRoutine();
+	deluge::midi::Device* first = hosted_device(0, 0);
+	deluge::midi::Device* second = hosted_device(0, 1);
+	deluge_host_usb_endpoint_detach(0);
+	playbackHandler.midiRoutine();
+	const DelugeMidiEndpoint renamed = with_jacks(sq, {"MIDI Out", "Sync Out"});
+	deluge_host_usb_endpoint_attach(0, &renamed);
+	playbackHandler.midiRoutine();
+	check("PORTS-REPLUG-SAME",
+	      {static_cast<uint8_t>(first != nullptr && hosted_device(0, 0) == first),
+	       static_cast<uint8_t>(second != nullptr && hosted_device(0, 1) == second),
+	       static_cast<uint8_t>(second != nullptr && second->name() == "MI-SQ Sync Out")},
+	      {1, 1, 1});
+	deluge_host_usb_endpoint_detach(0);
+	playbackHandler.midiRoutine();
+}
+
 constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_computer_first,
                                leg_computer_replug_input,
@@ -587,7 +674,10 @@ constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_clock_receive,
                                leg_clock_song_position,
                                leg_sysex_id,
-                               leg_endpoint_read};
+                               leg_endpoint_read,
+                               leg_ports_split,
+                               leg_ports_past_4,
+                               leg_ports_replug_same};
 
 void run_tick() {
 	switch (g_stage) {

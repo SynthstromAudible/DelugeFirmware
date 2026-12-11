@@ -63,17 +63,18 @@ deluge::midi::Device* find_cable(const MidiDeviceRef& device) {
 	case Port::HOSTED:
 		break;
 	}
-	// The order the device manager resolves a reference in: by name first, then by USB ids.
+	// The order the device manager resolves a reference in: the endpoint by name first, then by USB ids; then its port
+	const auto port_of = [](const deluge::midi::Endpoint& endpoint) { return endpoint.ports()[0]; };
 	if (!device.name.empty()) {
-		for (deluge::midi::Device* candidate : MIDIDeviceManager::hostedMIDIDevices) {
+		for (const deluge::midi::Endpoint* candidate : MIDIDeviceManager::hostedEndpoints) {
 			if (strcasecmp(candidate->name().c_str(), device.name.c_str()) == 0) {
-				return candidate;
+				return port_of(*candidate);
 			}
 		}
 	}
-	for (deluge::midi::Device* candidate : MIDIDeviceManager::hostedMIDIDevices) {
+	for (const deluge::midi::Endpoint* candidate : MIDIDeviceManager::hostedEndpoints) {
 		if (candidate->vendor_id() == device.vendor_id && candidate->product_id() == device.product_id) {
-			return candidate;
+			return port_of(*candidate);
 		}
 	}
 	return nullptr;
