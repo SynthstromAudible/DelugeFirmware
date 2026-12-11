@@ -375,6 +375,9 @@ activenessDetermined:
 		if (oscType == OscType::SAMPLE && guides[s].audioFileHolder) {
 			source->sampleControls.invertReversed = sound.invertReversed; // Copy the temporary flag from the sound
 			guides[s].setupPlaybackBounds(source->sampleControls.isCurrentlyReversed());
+			// Unison parts would each need to bounce at their own moment, but they share this guide, so ping-pong
+			// only bounces with one of them. With more, it just loops
+			guides[s].pingpongAllowed = source->repeatMode == SampleRepeatMode::PINGPONG && sound.numUnison == 1;
 
 			// if (source->repeatMode == SampleRepeatMode::STRETCH) samplesLateHere = 0;
 		}
@@ -765,7 +768,13 @@ bool Voice::sampleZoneChanged(ModelStackWithSoundFlags* modelStack, int32_t s, M
 	const Source& source = sound.sources[s];
 	Sample* sample = (Sample*)holder->audioFile;
 
+	// Keep a ping-pong that's on its way back going that way. It sees the markers mirrored
+	bool pingpongReversed = guides[s].pingpongReversed;
 	guides[s].setupPlaybackBounds(source.sampleControls.isCurrentlyReversed());
+	guides[s].setPingpongReversed(pingpongReversed);
+	if (pingpongReversed) {
+		markerType = static_cast<MarkerType>(kNumMarkerTypes - 1 - util::to_underlying(markerType));
+	}
 
 	LoopType loopingType = guides[s].getLoopingType(sound.sources[s]);
 
@@ -2347,8 +2356,10 @@ pitchTooHigh:
 				if (!voiceSample->doneFirstRenderYet && !tryToStartMidNote
 				    && portaEnvelopePos == 0xFFFFFFFF) { // No porta
 
-					// The cached loop would just jump, without the crossfade
-					if (sound.sources[s].loopCrossfadeMs && loopingType != LoopType::NONE) {
+					// The cache is recorded in one direction only, and a cached loop would just jump, without the
+					// crossfade
+					if (guides[s].pingpongAllowed
+					    || (sound.sources[s].loopCrossfadeMs && loopingType != LoopType::NONE)) {
 						goto dontUseCache;
 					}
 

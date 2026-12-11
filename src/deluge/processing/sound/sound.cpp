@@ -2136,9 +2136,9 @@ int32_t Sound::hasCutOrLoopModeSamples(ParamManagerForTimeline* paramManager, in
 		if (sources[s].oscType != OscType::SAMPLE) {
 			return 0;
 		}
-		else if (sources[s].repeatMode == SampleRepeatMode::CUT || sources[s].repeatMode == SampleRepeatMode::LOOP) {
+		else if (sources[s].repeatMode == SampleRepeatMode::CUT || isLoopingRepeatMode(sources[s].repeatMode)) {
 
-			if (anyLooping && sources[s].repeatMode == SampleRepeatMode::LOOP) {
+			if (anyLooping && isLoopingRepeatMode(sources[s].repeatMode)) {
 				*anyLooping = true;
 			}
 			int32_t length = sources[s].getLengthInSamplesAtSystemSampleRate(note);
@@ -3505,6 +3505,11 @@ void Sound::setNumUnison(int32_t newNum, ModelStackWithSoundFlags* modelStack) {
 				if (sourceEverActive && synth_mode::mayHaveResourceOscillators(synthMode)
 				    && sources[s].oscType == OscType::SAMPLE && voice->guides[s].audioFileHolder
 				    && voice->guides[s].audioFileHolder->audioFile) {
+
+					// Ping-pong only bounces with one unison part (they share the guide), so this note now just loops
+					if (newNum > 1) {
+						voice->guides[s].pingpongAllowed = false;
+					}
 
 					// For samples, set the current play pos for each new unison part, if num unison went up
 					for (int32_t u = std::max(oldNum, 1_i32); u < newNum; u++) {
