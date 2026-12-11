@@ -199,8 +199,11 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 		row_blink_.reset();
 	}
 	if (!notes && result.drum_changed && !affect_entire) {
-		// Another drum selected from the overview or the param editor: back to the overview over its row.
+		// Another drum selected from the overview or the param editor: back to the overview over its row, as `main`'s
+		// `initParameterSelection` goes, its popup cancelled before `show_audition` draws the drum's name below. Its
+		// blinks stop, and none starts again until the next selection's `blinkShortcuts`.
 		to_overview();
+		toggle_blinks_off_ = true;
 	}
 	if (!on && ports_->clip_commands != nullptr) {
 		// The tempo encoder's quantize, if one runs, ends with the last audition let go.

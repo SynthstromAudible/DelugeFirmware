@@ -15,6 +15,7 @@
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -515,6 +516,38 @@ describe automation_differential("scenes/automation the automation view against 
 		const std::string after = scene.frame(++at).model;
 		expect(after).to_contain(std::string{" mode=o "}, "the scene's overview");
 		expect(after).to_contain(std::string{" c0=- "}, "the scene clears the clip's selection");
+	});
+
+	// `main`'s `auditionPadAction` on another drum under the editor: `initParameterSelection` cancels the popup and
+	// stops every shortcut blink (`resetShortcutBlinking`, no `blinkShortcuts` after), then `drawNoteCode` draws the
+	// drum's name. The interpolation shortcut stays dark until the next selection's `blinkShortcuts`.
+	it("shows the drum's name as another drum's audition sends the editor to the overview, the shortcuts dark until "
+	   "the next selection, as main does",
+	   _ {
+		const auto interpolation_flashes_at = [](uint32_t now) {
+			deluge::ui::test::GridRig g;
+			g.begin_tick(now);
+			RootRun::scene().render_grid(g.frame);
+			return static_cast<int>(
+			    std::ranges::count_if(g.flashes.flashes(), [](const deluge::ui::widgets::grid::PadFlash& f) {
+				    return f.x == kInterpolationX && f.y == kInterpolationY;
+			    }));
+		};
+		const uint8_t other = note_row(K::KIT, 1);
+		RootRun run{K::KIT};
+		run.feed(editor(K::KIT));
+		expect(RootRun::scene().interpolation()).to_be_true();
+		run.forget_popups();
+		run.feed(Steps{}.down(kAudition, other));
+		expect(run.last.model).to_contain(std::string{" mode=o "}, "the overview");
+		run.settle();
+		expect(run.side.popups().showing()).to_be_true("the drum's name up while the pad is held: " + run.popups);
+		const uint32_t t0 = deluge::gui::ui::shellRuntime().nowMs() + 1000000;
+		expect(interpolation_flashes_at(t0)).to_equal(0, "no interpolation flash after the drum change");
+		expect(interpolation_flashes_at(t0 + 3000)).to_equal(0, "nor 3 s on");
+		run.feed(Steps{}.up(kAudition, other).pad(kLpfX, kLpfY));
+		expect(run.last.model).to_contain(std::string{" mode=p "}, "the next selection");
+		expect(interpolation_flashes_at(t0 + 6000)).to_equal(1, "the selection flashes it");
 	});
 
 	// Back into the note editor on a pitch with no row (the clip view's rows scrolled under the selected pad row):

@@ -11,6 +11,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/notify_drain.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
@@ -482,6 +483,9 @@ public:
 	}
 
 	void show_audition() override {
+		// The caller's reaction first (a selection cleared queues its popup's cancel), as `main` cancels before
+		// `drawNoteCode` draws.
+		showQueuedNotices();
 		show_clip_audition(last_, last_y_);
 		last_ = {};
 	}
