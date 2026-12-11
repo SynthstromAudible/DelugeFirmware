@@ -36,6 +36,7 @@ constexpr bool hasModulators(SynthMode mode) {
 		return false;
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::PHYSICAL:
 		return true;
 	}
 	return false; // not a SynthMode: answer as the compare this replaced did
@@ -48,6 +49,7 @@ constexpr bool allowsModulatorRouting(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::PHYSICAL:
 		return false;
 	case SynthMode::FM:
 		return true;
@@ -63,6 +65,7 @@ constexpr bool hasCarrierFeedback(SynthMode mode) {
 		return false;
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::PHYSICAL:
 		return true;
 	}
 	return false; // not a SynthMode: answer as the compare this replaced did
@@ -75,6 +78,7 @@ constexpr bool oscTypeApplies(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::PHYSICAL:
 		return true;
 	case SynthMode::FM:
 		return false;
@@ -91,6 +95,7 @@ constexpr bool mayHaveResourceOscillators(SynthMode mode) {
 		return true;
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::PHYSICAL:
 		return false;
 	}
 	return true; // not a SynthMode: answer as the compare this replaced did
@@ -105,6 +110,7 @@ constexpr bool allowsSampleOscillators(SynthMode mode) {
 	case SynthMode::FM:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::PHYSICAL:
 		return false;
 	}
 	return false; // not a SynthMode: answer as the compare this replaced did
@@ -118,6 +124,7 @@ constexpr bool limitsToRingmoddableOscTypes(SynthMode mode) {
 		return false;
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::PHYSICAL:
 		return true;
 	}
 	return false; // not a SynthMode: answer as the compare this replaced did
@@ -130,6 +137,7 @@ constexpr bool sourceVolumeApplies(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::PHYSICAL:
 		return true;
 	case SynthMode::RINGMOD:
 		return false;
@@ -143,6 +151,7 @@ constexpr bool requiresBothSources(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::PHYSICAL:
 		return false;
 	case SynthMode::RINGMOD:
 		return true;
@@ -156,6 +165,7 @@ constexpr bool hasNoise(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::PHYSICAL:
 		return true;
 	case SynthMode::FM:
 		return false;
@@ -171,6 +181,7 @@ constexpr bool allowsOscSync(SynthMode mode) {
 		return true;
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::PHYSICAL:
 		return false;
 	}
 	return true; // not a SynthMode: answer as the compare this replaced did
@@ -183,6 +194,7 @@ constexpr bool appliesOverallAmplitudeAfterFilter(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::PHYSICAL:
 		return true;
 	case SynthMode::FM:
 		return false;
@@ -196,6 +208,7 @@ constexpr bool allowsFilterCycling(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::PHYSICAL:
 		return true;
 	case SynthMode::FM:
 		return false;
@@ -210,8 +223,41 @@ constexpr bool usesAnalogOscillators(SynthMode mode) {
 	case SynthMode::SUBTRACTIVE:
 	case SynthMode::FM:
 	case SynthMode::RINGMOD:
+	case SynthMode::PHYSICAL:
 		return false;
 	case SynthMode::VIRTUAL_ANALOG:
+		return true;
+	}
+	return false;
+}
+
+/// Each source is a pair: a unit of the engine's own (an oscillator, an exciter) and a warper on it (a warp, a
+/// resonator), and the FM mode's params are their timbre, colour and shape (the complex engine's mapping,
+/// voice_virtual_analog.cpp). So a modulator has a warp type and a ratio, saved with it; the oscillator and modulator
+/// menus take the pair's names; and the engine ramps those params itself.
+constexpr bool hasWarpers(SynthMode mode) {
+	switch (mode) {
+	case SynthMode::SUBTRACTIVE:
+	case SynthMode::FM:
+	case SynthMode::RINGMOD:
+		return false;
+	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::PHYSICAL:
+		return true;
+	}
+	return false;
+}
+
+/// The sources are the physical engine's exciters and resonators (src/dsp/fixed/osc/physical), whose state a voice
+/// keeps apart from its unison parts (Voice::physical_)
+constexpr bool usesPhysicalModels(SynthMode mode) {
+	switch (mode) {
+	case SynthMode::SUBTRACTIVE:
+	case SynthMode::FM:
+	case SynthMode::RINGMOD:
+	case SynthMode::VIRTUAL_ANALOG:
+		return false;
+	case SynthMode::PHYSICAL:
 		return true;
 	}
 	return false;
@@ -223,6 +269,19 @@ constexpr SynthMode S = SynthMode::SUBTRACTIVE;
 constexpr SynthMode F = SynthMode::FM;
 constexpr SynthMode R = SynthMode::RINGMOD;
 constexpr SynthMode V = SynthMode::VIRTUAL_ANALOG;
+constexpr SynthMode P = SynthMode::PHYSICAL;
+// The physical mode answers every predicate the complex mode's way but its engine's own
+constexpr bool samePairs =
+    hasModulators(P) == hasModulators(V) && allowsModulatorRouting(P) == allowsModulatorRouting(V)
+    && hasCarrierFeedback(P) == hasCarrierFeedback(V) && oscTypeApplies(P) == oscTypeApplies(V)
+    && mayHaveResourceOscillators(P) == mayHaveResourceOscillators(V)
+    && allowsSampleOscillators(P) == allowsSampleOscillators(V)
+    && limitsToRingmoddableOscTypes(P) == limitsToRingmoddableOscTypes(V)
+    && sourceVolumeApplies(P) == sourceVolumeApplies(V) && requiresBothSources(P) == requiresBothSources(V)
+    && hasNoise(P) == hasNoise(V) && allowsOscSync(P) == allowsOscSync(V)
+    && appliesOverallAmplitudeAfterFilter(P) == appliesOverallAmplitudeAfterFilter(V)
+    && allowsFilterCycling(P) == allowsFilterCycling(V);
+static_assert(samePairs);
 static_assert(!hasModulators(S) && hasModulators(F) && !hasModulators(R) && hasModulators(V));
 static_assert(!allowsModulatorRouting(S) && allowsModulatorRouting(F) && !allowsModulatorRouting(R)
               && !allowsModulatorRouting(V));
@@ -242,7 +301,10 @@ static_assert(appliesOverallAmplitudeAfterFilter(S) && !appliesOverallAmplitudeA
               && appliesOverallAmplitudeAfterFilter(R) && appliesOverallAmplitudeAfterFilter(V));
 static_assert(allowsFilterCycling(S) && !allowsFilterCycling(F) && allowsFilterCycling(R) && allowsFilterCycling(V));
 static_assert(!usesAnalogOscillators(S) && !usesAnalogOscillators(F) && !usesAnalogOscillators(R)
-              && usesAnalogOscillators(V));
+              && usesAnalogOscillators(V) && !usesAnalogOscillators(P));
+static_assert(!hasWarpers(S) && !hasWarpers(F) && !hasWarpers(R) && hasWarpers(V) && hasWarpers(P));
+static_assert(!usesPhysicalModels(S) && !usesPhysicalModels(F) && !usesPhysicalModels(R) && !usesPhysicalModels(V)
+              && usesPhysicalModels(P));
 } // namespace pinned
 
 } // namespace synth_mode

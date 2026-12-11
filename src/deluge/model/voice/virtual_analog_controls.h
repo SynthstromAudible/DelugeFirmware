@@ -26,14 +26,20 @@
 
 class Sound;
 
-/// What a virtual analog warper does (the Mod 1 and Mod 2 menus' type). Saved as warpTypeToString()
+/// What a warper does (the Mod 1 and Mod 2 menus' type). The complex mode offers OFF to RING, the physical mode OFF
+/// and its resonators (kPhysicalWarpTypes); each takes the other's as OFF. Saved as warpTypeToString()
 enum class AnalogWarpType : uint8_t {
 	OFF,
-	FM,   ///< Phase modulates its target, while its level is up
-	SYNC, ///< Restarts its target's phase every cycle
-	RING, ///< Multiplies its target's output, while its level is up
+	FM,     ///< Phase modulates its target, while its level is up
+	SYNC,   ///< Restarts its target's phase every cycle
+	RING,   ///< Multiplies its target's output, while its level is up
+	STRING, ///< Physical: a string its exciter plucks or strikes or bows
+	MODAL,  ///< Physical: a bar or bell's modes
 };
+/// The complex mode's warp types, in its menu's order: the enum's first four
 inline constexpr int32_t kNumAnalogWarpTypes = 4;
+/// The physical mode's, in its menu's order
+inline constexpr std::array kPhysicalWarpTypes{AnalogWarpType::OFF, AnalogWarpType::STRING, AnalogWarpType::MODAL};
 
 constexpr char const* warpTypeToString(AnalogWarpType type) {
 	switch (type) {
@@ -45,6 +51,10 @@ constexpr char const* warpTypeToString(AnalogWarpType type) {
 		return "sync";
 	case AnalogWarpType::RING:
 		return "ring";
+	case AnalogWarpType::STRING:
+		return "string";
+	case AnalogWarpType::MODAL:
+		return "modal";
 	}
 	return "fm";
 }
@@ -58,6 +68,12 @@ inline AnalogWarpType stringToWarpType(char const* string) {
 	}
 	if (!strcmp(string, "ring")) {
 		return AnalogWarpType::RING;
+	}
+	if (!strcmp(string, "string")) {
+		return AnalogWarpType::STRING;
+	}
+	if (!strcmp(string, "modal")) {
+		return AnalogWarpType::MODAL;
 	}
 	return AnalogWarpType::FM;
 }
@@ -116,3 +132,6 @@ struct VirtualAnalogBlock {
 
 /// @p sound's VirtualAnalogBlock for the block about to render (voice_virtual_analog.cpp)
 VirtualAnalogBlock virtualAnalogBlock(const Sound& sound);
+
+/// The same for a physical sound (voice_physical.cpp): its exciters for models, its resonators for warp types
+VirtualAnalogBlock physicalBlock(const Sound& sound);
