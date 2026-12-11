@@ -22,11 +22,16 @@
 
 namespace deluge::gui::menu_item {
 
-/// Whether the sound being edited is in SynthMode::VIRTUAL_ANALOG. There some oscillator and modulator params are the
-/// engine's timbre, colour and shape, and their menus take those names (see voice_virtual_analog.cpp for the mapping)
+/// Whether the sound being edited is in a mode with warpers (SynthMode::VIRTUAL_ANALOG, SynthMode::PHYSICAL). There
+/// some oscillator and modulator params are the engine's timbre, colour and shape, and their menus take those names
+/// (see voice_virtual_analog.cpp and voice_physical.cpp for the mappings)
 inline bool editingAnalogSound() {
-	return soundEditor.currentSound != nullptr
-	       && synth_mode::usesAnalogOscillators(soundEditor.currentSound->synthMode);
+	return soundEditor.currentSound != nullptr && synth_mode::hasWarpers(soundEditor.currentSound->synthMode);
+}
+
+/// Whether the sound being edited is in SynthMode::PHYSICAL: its oscillators are exciters, its warpers resonators
+inline bool editingPhysicalSound() {
+	return soundEditor.currentSound != nullptr && synth_mode::usesPhysicalModels(soundEditor.currentSound->synthMode);
 }
 
 } // namespace deluge::gui::menu_item

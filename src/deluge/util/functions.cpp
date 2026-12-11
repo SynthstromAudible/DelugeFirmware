@@ -835,6 +835,9 @@ char const* synthModeToString(SynthMode synthMode) {
 
 	case SynthMode::VIRTUAL_ANALOG:
 		return "va";
+
+	case SynthMode::PHYSICAL:
+		return "physical";
 	}
 	__builtin_unreachable();
 }
@@ -848,6 +851,9 @@ SynthMode stringToSynthMode(char const* string) {
 	}
 	else if (!strcmp(string, "va")) {
 		return SynthMode::VIRTUAL_ANALOG;
+	}
+	else if (!strcmp(string, "physical")) {
+		return SynthMode::PHYSICAL;
 	}
 	else {
 		return SynthMode::SUBTRACTIVE;

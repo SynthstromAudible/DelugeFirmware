@@ -411,6 +411,12 @@ activenessDetermined:
 		}
 	}
 
+	// The physical engine's exciters strike or pluck again (a fresh voice's start so anyway, on its first render), and
+	// its resonators ring on
+	if (synth_mode::usesPhysicalModels(sound.synthMode) && resetEnvelopes) {
+		physical_.retrigger();
+	}
+
 	// The virtual analog units, from the phases worked out above: a fresh voice's start clean, a reused one's run on
 	// unless retriggered
 	if (synth_mode::usesAnalogOscillators(sound.synthMode)) {
@@ -1234,8 +1240,8 @@ skipAutoRelease: {}
 				modulatorsActive[m] =
 				    (paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m] != 0 || modulatorAmplitudeLastTime[m] != 0);
 
-				// The virtual analog engine ramps a warper's level itself (as its colour)
-				if (modulatorsActive[m] && !synth_mode::usesAnalogOscillators(synthMode)) {
+				// The complex and physical engines ramp a warper's level themselves (as its colour)
+				if (modulatorsActive[m] && !synth_mode::hasWarpers(synthMode)) {
 					modulatorAmplitudeIncrements[m] =
 					    deluge::divideBySmall((int32_t)(paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME + m]
 					                                    - modulatorAmplitudeLastTime[m]),
@@ -1258,8 +1264,8 @@ skipAutoRelease: {}
 		    deluge::divideBySmall((int32_t)(overallOscAmplitude - overallOscAmplitudeLastTime), numSamples);
 	}
 
-	// The virtual analog engine ramps the wave index itself (as the oscillator's colour)
-	if (synth_mode::oscTypeApplies(synthMode) && !synth_mode::usesAnalogOscillators(synthMode)) {
+	// The complex and physical engines ramp the wave index themselves (as the oscillator's colour)
+	if (synth_mode::oscTypeApplies(synthMode) && !synth_mode::hasWarpers(synthMode)) {
 		for (int32_t s = 0; s < kNumSources; s++) {
 			sourceWaveIndexIncrements[s] = deluge::divideBySmall(
 			    (int32_t)(paramFinalValues[params::LOCAL_OSC_A_WAVE_INDEX + s] - sourceWaveIndexesLastTime[s]),
@@ -1326,9 +1332,10 @@ skipAutoRelease: {}
 		anythingInOscBuffer = true;
 	}
 
-	// Otherwise, clear the buffer. Not for the virtual analog engine, whose first part writes over it instead (but with
-	// stereo unison, when its parts are panned into it): a clear of a short block is mostly memset's own overhead
-	else if (!synth_mode::usesAnalogOscillators(synthMode) || stereoUnison) {
+	// Otherwise, clear the buffer. Not for the complex and physical engines, whose first part writes over it instead
+	// (but with stereo unison, when its parts are panned into it): a clear of a short block is mostly memset's own
+	// overhead
+	else if (!synth_mode::hasWarpers(synthMode) || stereoUnison) {
 		memset(oscBuffer, 0, channels * numSamples * sizeof(int32_t));
 	}
 	else {
@@ -1693,6 +1700,14 @@ skipUnisonPart: { } break; }
 		}
 		renderVirtualAnalog(sound, oscBuffer, numSamples, stereoUnison, analogOverwritesOscBuffer, overallPitchAdjust,
 		                    sourceAmplitudesNow, sourceAmplitudes, modulatorsActive, firstRender);
+		break;
+
+	case SynthMode::PHYSICAL:
+		if (stereoUnison) {
+			didStereoTempBuffer = true; // oscBuffer is always a stereo temp buffer
+		}
+		renderPhysical(sound, oscBuffer, numSamples, stereoUnison, analogOverwritesOscBuffer, overallPitchAdjust,
+		               sourceAmplitudesNow, sourceAmplitudes, firstRender);
 		break;
 	}
 

@@ -79,6 +79,10 @@ public:
 		if (!synth_mode::oscTypeApplies(sound->synthMode)) {
 			return false;
 		}
+		if (synth_mode::usesPhysicalModels(sound->synthMode)) {
+			// A pluck's and noise's brightness; a strike has none (voice_physical.cpp's exciterFor())
+			return source.oscType != OscType::SINE;
+		}
 		if (synth_mode::usesAnalogOscillators(sound->synthMode)) {
 			// The sine and square take a colour, the saw doesn't (voice_virtual_analog.cpp's modelFor())
 			return source.oscType == OscType::SINE || source.oscType == OscType::SQUARE
