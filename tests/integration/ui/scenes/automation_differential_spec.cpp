@@ -18,6 +18,7 @@
 #include "unit/ui/widgets/support/frames.h"
 
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
@@ -1537,7 +1538,31 @@ describe automation_differential("scenes/automation the automation view against 
 		// The view's frames over the next frame period, which run the follow.
 		(void)scene.arrangement_frames(at + 1, at + 40);
 		expect(rows.navigation().x_scroll).to_be_greater_than(start, "the screen follows the play cursor");
+		// The arranger's one follow is the instance that stepped: the view keeps none of its own.
+		expect(deluge::gui::shared_arrangement_follow().following()).to_be_true("the shared follow stepped");
 		playbackHandler.endPlayback();
+	});
+
+	// `main`'s automation view has no `playbackEnded`: the arranger's return to where playback began belongs to the
+	// arranger's own view, so the automation view's arrangement stays where the follow left it, near the start or far.
+	it("leaves the arrangement's screen where the follow left it when playback stops, near the start and far", _ {
+		for (const int32_t columns : {3, 40}) {
+			am::Rig rig{K::ARRANGEMENT};
+			am::ShimSide scene{rig};
+			scene.enter();
+			currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
+			am::Rig::play();
+			deluge::gui::shell_host::arrangement_scroll().set_follow_mode(true);
+			const bind::ArrangementRows& rows = deluge::gui::shell_host::arrangement_rows();
+			const auto zoom = static_cast<int32_t>(rows.navigation().x_zoom);
+			arrangement.lastProcessedPos = zoom * columns;
+			uint32_t at = diff::kFirstFrameMs;
+			(void)scene.arrangement_frames(at + 1, at + 40);
+			const int32_t left_at = rows.navigation().x_scroll;
+			playbackHandler.endPlayback();
+			(void)scene.arrangement_frames(at + 41, at + 120);
+			expect(rows.navigation().x_scroll).to_equal(left_at, "the screen stays where playback left it");
+		}
 	});
 });
 // clang-format on

@@ -777,9 +777,10 @@ public:
 	}
 };
 
-/// The arranger's frame routine for another root (`arrangerFrameUnderAnotherRoot`: the arranger scene and the shared
-/// follow), which the automation view's arrangement context runs each frame, and the
-/// auditioned track's words as `View::displayOutputName` finds them.
+/// The arranger's frame routine for another root (`arrangerFrameUnderAnotherRoot`), which the automation view's
+/// arrangement context runs each frame: the arranger scene's frame steps the shell's one `services::Follow`
+/// (`shared_arrangement_follow`), the instance the arranger's own view steps, and the auditioned track's words as
+/// `View::displayOutputName` finds them.
 class HostAutomationArrangement final : public bind::AutomationArrangement {
 public:
 	void arrangement_frame() override {
