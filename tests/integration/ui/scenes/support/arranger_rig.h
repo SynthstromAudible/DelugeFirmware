@@ -15,6 +15,7 @@
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
+#include "support/transport_ticks.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/context_menu/audio_input_selector.h"
@@ -442,32 +443,7 @@ struct Rig {
 	/// @brief The transport's ticks due by @p now actioned in time order, each at its own time, as the audio routine
 	///        actions them while it renders: the play position moves, instances start and stop, and the arrangement's
 	///        end stops it.
-	static void run_ticks_until(uint32_t now) {
-		for (int32_t n = 0; n < 100'000 && playbackHandler.isEitherClockActive() && !playbackHandler.ticksHeld(); ++n) {
-			uint32_t next = now + 1;
-			bool swung = false;
-			if (playbackHandler.isInternalClockActive()) {
-				next = static_cast<uint32_t>(playbackHandler.timeNextTimerTickBig >> 32);
-			}
-			if (playbackHandler.swungTickScheduled
-			    && static_cast<int32_t>(playbackHandler.scheduledSwungTickTime - next) < 0) {
-				next = playbackHandler.scheduledSwungTickTime;
-				swung = true;
-			}
-			if (static_cast<int32_t>(next - now) > 0) {
-				break;
-			}
-			AudioEngine::audioSampleTimer = next;
-			if (swung) {
-				playbackHandler.actionSwungTick();
-				playbackHandler.scheduleSwungTick();
-			}
-			else {
-				playbackHandler.actionTimerTick();
-			}
-		}
-		AudioEngine::audioSampleTimer = now;
-	}
+	static void run_ticks_until(uint32_t now) { run_transport_ticks_until(now); }
 
 private:
 	/// @brief @p old, a song this rig made and has replaced, freed as the app frees a replaced song.
