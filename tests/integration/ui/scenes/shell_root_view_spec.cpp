@@ -38,6 +38,7 @@
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "host/chains/params.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
@@ -1988,6 +1989,83 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		automation_scene().show_overview();
 		expect(flashes_at(t0 + kToggleFlashMs + 40, kInterpolationX, kInterpolationY)).to_equal(0, "the overview");
 		expect(flashes_at(t0 + 2 * kToggleFlashMs + 30, kInterpolationX, kInterpolationY)).to_equal(1);
+	});
+
+	/// The param editor opened, a pad of its lane written (an undo step the view made), then CLIP out of the view; the
+	/// address of the editor's lane.
+	const auto edit_then_leave = [root, open_editor](am::ShimSide& side) {
+		open_editor();
+		const auto* editor = std::get_if<deluge::ui::scenes::automation::ParamEditor>(&automation_scene().editor());
+		const std::optional<deluge::project::ParamAddress> lane =
+		    editor != nullptr ? std::optional{editor->address} : std::nullopt;
+		(void)root().padAction(2, 4, 64);
+		(void)root().padAction(2, 4, 0);
+		(void)root().timerCallback();
+		uint32_t ms = diff::kFirstFrameMs + 1000;
+		side.feed(diff::Step::press(deluge::ui::shell::ButtonId::Clip, true), ++ms);
+		side.feed(diff::Step::press(deluge::ui::shell::ButtonId::Clip, false), ++ms);
+		return lane;
+	};
+
+	// `main`'s undo goes back to the view the step was made in: `ActionLogger::revert` takes ENTER_AUTOMATION_VIEW and
+	// `changeRootUI(&automationView)`, whose `opened` keeps the context the view last showed.
+	it("comes back through an undo from the instrument clip view on the clip context and the editor it left", _ {
+		am::Rig rig{K::SYNTH};
+		am::ShimSide side{rig};
+		opened(side);
+		const std::optional<deluge::project::ClipAddress> clip = automation_scene().clip();
+		const std::optional<deluge::project::ParamAddress> lane = edit_then_leave(side);
+		expect(lane.has_value()).to_be_true("the editor opened");
+		expect(address(getRootUI())).to_equal(address(&instrumentClipView), "CLIP left the view");
+		(void)actionLogger.undo();
+		(void)root().timerCallback();
+		expect(address(getRootUI())).to_equal(address(&automation_scene_root()), "the undo re-enters the view");
+		expect(automation_on_arranger_view()).to_be_false();
+		expect(automation_scene().clip() == clip).to_equal(true, "on the clip it left");
+		expect(static_cast<int>(automation_scene().mode())).to_equal(static_cast<int>(Mode::Param));
+		const auto* editor = std::get_if<deluge::ui::scenes::automation::ParamEditor>(&automation_scene().editor());
+		expect(editor != nullptr && std::optional{editor->address} == lane).to_equal(true, "on the lane it left");
+		expect(automation_scene().next_from() == deluge::ui::scenes::bind::AutomationEntry::From::CLIP)
+		    .to_equal(true, "no entry left requested");
+	});
+
+	it("opens an undo's re-entry on the context it resumes, not on an entry asked for before the switch away", _ {
+		am::Rig rig{K::SYNTH};
+		am::ShimSide side{rig};
+		opened(side);
+		(void)edit_then_leave(side);
+		expect(address(getRootUI())).to_equal(address(&instrumentClipView), "CLIP left the view");
+		// An entry asked for that no open took: the arranger's, its switch going elsewhere.
+		automation_scene().open_on({.from = deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT,
+		                            .mode = deluge::ui::scenes::bind::AutomationEntry::Mode::OVERVIEW},
+		                           [] { changeRootUI(&instrumentClipView); });
+		(void)actionLogger.undo();
+		(void)root().timerCallback();
+		expect(address(getRootUI())).to_equal(address(&automation_scene_root()), "the undo re-enters the view");
+		expect(automation_on_arranger_view()).to_be_false("on the clip context it resumes");
+		expect(static_cast<int>(automation_scene().mode())).to_equal(static_cast<int>(Mode::Param), "on its editor");
+	});
+
+	// An undo from the arranger of a step the view made in its arrangement context: `main`'s `ArrangerView::opened`
+	// took the view off the arrangement (`onArrangerView = false`), so the view answers as a clip screen and
+	// `ActionLogger::revert` takes ARRANGEMENT_TO_CLIP_MINDER: the current clip's own view, the automation view on
+	// its clip context for a clip that shows it.
+	it("comes back through an undo from the arranger on the clip context, as main's view left the arrangement", _ {
+		am::Rig rig{K::ARRANGEMENT};
+		am::ShimSide side{rig};
+		opened(side);
+		expect(automation_on_arranger_view()).to_be_true();
+		expect(edit_then_leave(side).has_value()).to_be_true("the editor opened");
+		expect(arrangerIs(getRootUI())).to_be_true("CLIP left the view for the arranger");
+		for (::Clip* clip : currentSong->live.clips.session_clips) {
+			clip->onAutomationClipView = true;
+		}
+		expect(actionLogger.firstAction[BEFORE] != nullptr).to_equal(true, "the pad's write an undo step");
+		actionLogger.undo();
+		(void)root().timerCallback();
+		expect(address(getRootUI())).to_equal(address(&automation_scene_root()), "the undo re-enters the view");
+		expect(automation_on_arranger_view()).to_be_false("on the clip context");
+		expect(automation_scene().clip().has_value()).to_be_true("on the current clip");
 	});
 
 	it("comes back as the root a song load opens, on the loaded song's clip context, though the view showed the arrangement", _ {

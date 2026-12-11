@@ -290,15 +290,18 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 		const std::string shortcut = shortcut_of();
 		auto& scene = deluge::ui::scenes::automation::automation_scene();
 		const deluge::ui::scenes::automation::Mode mode = scene.mode();
-		// An entry asked for the next open: the note editor, which writes the clip's shortcut as it opens.
-		scene.request(AutomationEntry{.mode = AutomationEntry::Mode::NOTE_VELOCITY,
-		                              .velocity_shortcut = ShortcutPad{.x = 15, .y = 1}});
-		currentUIMode = UI_MODE_INSTRUMENT_CLIP_EXPANDING;
-		(void)host::clip_transition_frame(ClipAddress{clip.id()}, host::FrameUse::EXPAND);
-		currentUIMode = UI_MODE_NONE;
-		expect(shortcut_of()).to_equal(shortcut, "the clip's shortcut");
-		expect(static_cast<int>(scene.mode())).to_equal(static_cast<int>(mode), "the scene's editor");
-		scene.open(ClipAddress{clip.id()}, &currentSong->project);
+		// An entry asked for the switch's open: the note editor, which writes the clip's shortcut as it opens. The
+		// switch draws its transition frame before it opens the view.
+		scene.open_on(AutomationEntry{.mode = AutomationEntry::Mode::NOTE_VELOCITY,
+		                              .velocity_shortcut = ShortcutPad{.x = 15, .y = 1}},
+		              [&] {
+			              currentUIMode = UI_MODE_INSTRUMENT_CLIP_EXPANDING;
+			              (void)host::clip_transition_frame(ClipAddress{clip.id()}, host::FrameUse::EXPAND);
+			              currentUIMode = UI_MODE_NONE;
+			              expect(shortcut_of()).to_equal(shortcut, "the clip's shortcut");
+			              expect(static_cast<int>(scene.mode())).to_equal(static_cast<int>(mode), "the scene's editor");
+			              scene.open(ClipAddress{clip.id()}, &currentSong->project);
+		              });
 		expect(static_cast<int>(scene.mode()))
 		    .to_equal(static_cast<int>(deluge::ui::scenes::automation::Mode::Note), "the open takes the entry asked for");
 	});

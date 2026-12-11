@@ -34,6 +34,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <variant>
 
 namespace deluge::project {
@@ -116,12 +117,20 @@ public:
 	void open(const bind::AutomationEntry& entry, std::optional<project::ClipAddress> clip, const project::Song* model);
 	/// @brief As a root view opens it: the entry the host last set (`AutomationEntry::Mode::RESUME` by default).
 	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
-	/// @brief The entry the next `open` without one takes, as the host's `RootViews::to_automation` asks for it.
-	void request(const bind::AutomationEntry& entry) { pending_entry_ = entry; }
+	/// @brief @p entry the entry an `open` without one takes while @p switch_root runs, as the host's
+	///        `RootViews::to_automation` switches the root to the view: an entry no open took ends with the switch, so
+	///        a later open (an undo coming back) resumes.
+	template <typename SwitchRoot>
+	void open_on(const bind::AutomationEntry& entry, SwitchRoot&& switch_root) {
+		pending_entry_ = entry;
+		std::forward<SwitchRoot>(switch_root)();
+		pending_entry_.reset();
+	}
 	/// @brief The context an `open` without an entry resumes in, as the host sets it where no entry comes (the
 	///        arranger opened, a clip's transition drawing the view).
 	void resume_from(bind::AutomationEntry::From from) { resume_from_ = from; }
-	/// @brief The context the next `open` without an entry opens in: the requested entry's, else the resumed one.
+	/// @brief The context the next `open` without an entry opens in: the entry's of a switch running, else the resumed
+	///        one.
 	[[nodiscard]] bind::AutomationEntry::From next_from() const {
 		return pending_entry_ ? pending_entry_->from : resume_from_;
 	}
@@ -517,6 +526,7 @@ private:
 	bool ending_hold_ = false;
 	std::optional<uint32_t> interpolation_flash_ms_;
 	std::optional<uint32_t> pad_selection_flash_ms_;
+	/// The entry of the root switch running (`open_on`), which its open takes.
 	std::optional<bind::AutomationEntry> pending_entry_{};
 	/// The context an opening with no entry of its own resumes in: the last opening's, or the host's since.
 	bind::AutomationEntry::From resume_from_ = bind::AutomationEntry::From::CLIP;

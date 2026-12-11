@@ -462,8 +462,7 @@ void automation_set_entry(const bind::AutomationEntry& entry) {
 		return;
 	}
 	// The scene opens on the entry itself, as the root the switch opens.
-	scene().request(entry);
-	changeRootUI(&automationView);
+	scene().open_on(entry, [] { changeRootUI(&automationView); });
 	if (entry.mode == bind::AutomationEntry::Mode::NOTE_VELOCITY) {
 		// The AFFECT ENTIRE LED shows the note editor's fold, as `main` lights it on the entry.
 		view.setModLedStates();
