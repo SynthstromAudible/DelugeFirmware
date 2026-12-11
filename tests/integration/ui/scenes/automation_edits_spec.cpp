@@ -17,11 +17,15 @@
 #include "gui/views/automation_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/param_address_for.h"
 #include "model/instrument/instrument.h"
+#include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
+#include "model/note/note_row.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
@@ -654,11 +658,51 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 			   expect(doc->nodes.empty()).to_be_false();
 		   }
 		   expect(undo_depth()).to_equal(before + 1);
-		   (void)actionLogger.undo();
+		   run.feed(Steps{}.tap(ButtonId::Back));
 		   run.settle();
 		   expect(lane_held(cc74)).to_be_false();
 		   expect(undo_depth()).to_equal(before);
 	   });
+
+	// Main's delete finds every lane it shows, since its lookup makes a missing one; ours makes nothing and still says
+	// so.
+	it("shows AUTOMATION DELETED for a CC its MIDI clip does not hold, making nothing and taking no undo step", _ {
+		RootRun run{K::MIDI};
+		const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
+		const project::ParamAddress cc74 = project::ParamAddress::of(
+		    owner.owner, {.space = project::ParamSpace::MIDI_CC, .id = deluge::plugin::ParamId{kRenamedCc}},
+		    owner.clip_id);
+		run.feed(Steps{}.pad(kCc74X, kCc74Y));
+		run.settle();
+		run.forget_popups();
+		const int32_t before = undo_depth();
+		run.feed(Steps{}.hold(ButtonId::XEnc).tap(ButtonId::Back).release(ButtonId::XEnc));
+		run.settle();
+		expect(edit_popups_only(run.popups)).to_equal(std::string{"popup Automation deleted\n"});
+		expect(lane_held(cc74)).to_be_false();
+		expect(undo_depth()).to_equal(before);
+	});
+
+	it("makes a kit row's expression set with a pad's write in its step, the UNDO button leaving no set", _ {
+		RootRun run{K::KIT};
+		const auto expression_set = [] {
+			::Drum* const drum = static_cast<Kit*>(getCurrentClip()->output)->selected_drum();
+			::NoteRow* const row = drum != nullptr ? getCurrentInstrumentClip()->getNoteRowForDrum(drum) : nullptr;
+			return row != nullptr ? static_cast<const void*>(row->paramManager.getExpressionParamSet()) : nullptr;
+		};
+		run.feed(Steps{}.pad(15, 0));
+		run.settle();
+		expect(expression_set()).to_be_null("the row starts with no expression lanes");
+		const int32_t before = undo_depth();
+		run.feed(Steps{}.pad(4, 5));
+		run.settle();
+		expect(expression_set()).not_().to_be_null("the write makes the set");
+		expect(undo_depth()).to_equal(before + 1);
+		run.feed(Steps{}.tap(ButtonId::Back));
+		run.settle();
+		expect(expression_set()).to_be_null("the undo takes back the set with the write");
+		expect(undo_depth()).to_equal(before);
+	});
 
 	it("makes a CC its MIDI clip does not hold yet through the write_region port, one undo taking back both", _ {
 		RootRun run{K::MIDI};

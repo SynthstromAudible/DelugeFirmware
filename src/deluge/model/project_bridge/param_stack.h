@@ -106,6 +106,13 @@ struct OwnerLane {
 /// set yet, which a write's lane_exact makes. A pure read.
 [[nodiscard]] bool expression_set_missing(::Song& song, const project::ParamAddress& address);
 
+/// @brief The expression set of @p address's owner made (@p held) or dropped (not @p held), for an expression lane of
+/// an owner that keeps expression lanes. A set is dropped only while none of its lanes is automated: the undo of the
+/// write that made it reverts its nodes first.
+/// @return Whether the owner held a set before; none where @p address names no expression lane of such an owner, or a
+/// set to make finds no room (nothing changed).
+[[nodiscard]] std::optional<bool> hold_expression_set(::Song& song, const project::ParamAddress& address, bool held);
+
 /// @brief The model lane @p address names exactly in @p song (lane_exact_found's), or null where the owner holds no
 /// such lane. Use it at once.
 [[nodiscard]] project::DocAutoParam* doc_at(::Song& song, const project::ParamAddress& address);

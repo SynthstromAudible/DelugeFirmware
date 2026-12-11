@@ -31,6 +31,7 @@
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
+#include "model/edits/expression_set.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/paste_param_automation.h"
 #include "model/edits/reversible_edit.h"
@@ -126,7 +127,7 @@ struct EditLane {
 /// first inside the step the edit's writes record into, which @p step opens or joins (with none, the add goes where
 /// the model edit records it: the open step, else a parameter change), so one undo takes back the lane's make and the
 /// writes together. Nothing is made, and no step is left, where the lane cannot be made, so the redo history stays.
-/// An expression lane whose owner holds no expression set yet gets the set as the model's write makes it.
+/// An expression lane whose owner holds no expression set yet gets the set the same way, inside the edit's step.
 std::optional<EditLane> lane_for_edit(const ParamAddress& address, std::optional<EditStep> step) {
 	if (std::optional<bridge::LaneTarget> lane = lane_as_is(address)) {
 		return EditLane{.lane = *lane, .step_opened = false};
@@ -147,12 +148,19 @@ std::optional<EditLane> lane_for_edit(const ParamAddress& address, std::optional
 	}
 	const std::optional<CableToMake> cable = cable_to_make(address);
 	if (!cable) {
-		if (address.space != project::ParamSpace::EXPRESSION) {
+		if (!bridge::expression_set_missing(*currentSong, address)) {
 			return std::nullopt;
 		}
-		const std::optional<bridge::LaneTarget> lane = bridge::lane_exact(*currentSong, address);
-		return lane && lane->auto_param != nullptr ? std::optional{EditLane{.lane = *lane, .step_opened = false}}
-		                                           : std::nullopt;
+		const bool opened = step && actionLogger.getNewAction(step->type, step->addition) != nullptr;
+		if (edits::make_expression_set(*currentSong, address)) {
+			if (std::optional<bridge::LaneTarget> lane = lane_as_is(address)) {
+				return EditLane{.lane = *lane, .step_opened = opened};
+			}
+		}
+		if (opened) {
+			actionLogger.drop_newest_step_if_empty();
+		}
+		return std::nullopt;
 	}
 	const bool opened = cable->added && step && actionLogger.getNewAction(step->type, step->addition) != nullptr;
 	const std::optional<bridge::LaneTarget> lane =
@@ -387,6 +395,10 @@ public:
 	void clear(const ParamAddress& address) override {
 		const ParamAddress at = lane_address(address);
 		if (!lane_as_is(at)) {
+			// A lane the owner does not hold yet holds no automation: nothing to delete, nothing made. The popup still
+			// shows, as for any lane the editor shows (main's lookup makes the lane, then deletes its empty
+			// automation).
+			popup(l10n::String::STRING_FOR_AUTOMATION_DELETED);
 			return;
 		}
 		edits::Context ctx{*currentSong, currentSong->project};

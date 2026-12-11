@@ -488,6 +488,28 @@ bool expression_set_missing(::Song& song, const project::ParamAddress& address) 
 	return summary == nullptr || summary->paramCollection == nullptr;
 }
 
+std::optional<bool> hold_expression_set(::Song& song, const project::ParamAddress& address, bool held) {
+	if (address.space != project::ParamSpace::EXPRESSION) {
+		return std::nullopt;
+	}
+	const Holding holding = ownerOrBackedHolding(song, address);
+	if (!holding.found()
+	    || (holding.holder != Holder::MIDI_CLIP && holding.holder != Holder::SOUND
+	        && holding.holder != Holder::NOTE_CLIP)) {
+		return std::nullopt;
+	}
+	ParamCollectionSummary* const summary = holding.manager->getExpressionParamSetSummary();
+	const bool before = summary->paramCollection != nullptr;
+	if (held && !before
+	    && !holding.manager->ensureExpressionParamSetExists(address.owner.kind == project::OwnerId::Kind::DRUM)) {
+		return std::nullopt;
+	}
+	if (!held && before && !summary->containsAutomation()) {
+		holding.manager->dropExpressionParamSet();
+	}
+	return before;
+}
+
 project::DocAutoParam* doc_at(::Song& song, const project::ParamAddress& address) {
 	const std::optional<LaneTarget> lane = lane_exact_found(song, address);
 	return lane && lane->auto_param != nullptr ? doc_of(*lane) : nullptr;

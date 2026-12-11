@@ -117,6 +117,8 @@ public:
 	void destructAndForgetParamCollections();
 	void destructAndForgetMainParamCollections(); // Retains expression params, like forgetParamCollections()
 	bool ensureExpressionParamSetExists(bool forDrum = false);
+	/// @brief The expression set destroyed, where there is one: the undo of the edit that made it.
+	void dropExpressionParamSet();
 
 	inline int32_t getExpressionParamSetOffset() { return expressionParamSetOffset; }
 
