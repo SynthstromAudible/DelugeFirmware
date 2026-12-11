@@ -2612,11 +2612,11 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 			expect(rows[1].value).to_equal(deluge::midi::kUpstreamUsb1.value);
 			expect(rows[2].value).to_equal(deluge::midi::kUpstreamUsb2.value);
 		}
-		expect(connectedUSBMIDIDevices[0][0].cable[0]).to_equal(&MIDIDeviceManager::upstreamUSBMIDICable1);
+		expect(peripheralConnections[0].cable[0]).to_equal(&MIDIDeviceManager::upstreamUSBMIDICable1);
 
 		MIDIDeviceManager::notePeripheralConnected(0, false);
 		expect(listed_devices().size()).to_equal(size_t{1});
-		expect(connectedUSBMIDIDevices[0][0].cable[0]).to_be_null();
+		expect(peripheralConnections[0].cable[0]).to_be_null();
 	});
 
 	it("acts on a change of the configured state only, as the USB stack's two callbacks did", _ {

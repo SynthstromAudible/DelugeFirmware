@@ -2,8 +2,7 @@
 //! Output goes through the timed output service (`crate::timed_output`).
 //!
 //! Port 0 is DIN; port 1 is the USB peripheral connection (the Deluge as a device on a computer);
-//! ports 2 and up (USB-host device slots) always report disconnected, since USB host mode is not
-//! implemented.
+//! ports 2 and up are the hosted USB-MIDI slots ([`hosted_midi`](super::hosted_midi)).
 //!
 //! Input reaches the app as UMP packets (`deluge_midi_read_ump`): each read decodes the DIN bytes or
 //! the USB-MIDI 1.0 event packets waiting for it through `deluge_midi_wire` (see
@@ -18,6 +17,7 @@
 use deluge_bsp::uart;
 use usb_classes::midi as usb_midi;
 
+use super::hosted_midi;
 use super::midi_read::{ReaderState, read_din, read_usb};
 use crate::audio::capture_stamp;
 use crate::sys::{
@@ -28,12 +28,9 @@ use deluge_midi_wire::{DinDecoder, Stamped, UsbDecoder};
 
 /// The DIN port.
 const DIN_PORT: u8 = 0;
-const USB_PORT_BASE: u8 = 1;
-/// `MAX_NUM_USB_MIDI_DEVICES` from `board_config.h`.
-const MAX_USB_MIDI_DEVICES: u8 = 6;
-const PORT_COUNT: u8 = USB_PORT_BASE + MAX_USB_MIDI_DEVICES;
 /// The USB-MIDI peripheral port: the single connection to a computer.
-const USB_PERIPHERAL_PORT: u8 = USB_PORT_BASE;
+const USB_PERIPHERAL_PORT: u8 = hosted_midi::PERIPHERAL_PORT;
+const PORT_COUNT: u8 = hosted_midi::PORT_COUNT;
 
 /// The Embassy tick whose low 32 bits are `low`, the latest such tick not after now: a packet's
 /// tick is a recent past one.
@@ -65,6 +62,9 @@ pub extern "C" fn deluge_midi_read_ump(
         };
         written += 1;
     };
+    if let Some(slot) = hosted_midi::slot_of(port) {
+        return hosted_midi::read(slot, max as usize, put) as u32;
+    }
     DECODERS
         .with(|(din, usb)| match port {
             DIN_PORT => read_din(
@@ -107,11 +107,6 @@ pub extern "C" fn deluge_midi_port_count() -> u8 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn deluge_midi_usb_port(_controller: u8, device: u8) -> DelugeMidiPort {
-    USB_PORT_BASE + device
-}
-
-#[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_service() {
     // The USB device and endpoint pumps run as their own tasks (see `usb`).
 }
@@ -140,5 +135,4 @@ abi_pin!(
     deluge_midi_service,
     deluge_midi_usb_is_host,
     deluge_midi_usb_peripheral_connected,
-    deluge_midi_usb_port,
 );

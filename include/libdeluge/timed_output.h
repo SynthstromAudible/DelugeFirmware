@@ -63,7 +63,9 @@ typedef struct DelugeUmpPacket {
 /// packets can be written again, fewer, when the port has room. A message written while a SysEx is open on its wire
 /// (DIN: any; USB: its group's) waits, in order and with its stamp, until that SysEx ends; real-time messages do not
 /// wait. Returns false, queuing nothing, if the port lacks room or is not connected; a write to the USB peripheral
-/// port while no computer is connected also forgets every SysEx in progress there. [task] [audio]
+/// port while no computer is connected also forgets every SysEx in progress there. A hosted USB-MIDI slot's port
+/// (midi_io.h's deluge_midi_usb_host_port) is untimed: its packets go to the device at once, `stamp` unused. [task]
+/// [audio]
 bool deluge_midi_write_ump(DelugeMidiPort port, const DelugeUmpPacket* packets, uint32_t count,
                            uint32_t stamp) DELUGE_NOEXCEPT;
 

@@ -86,11 +86,6 @@ MidiEngine::MidiEngine() {
 	eventStackTop_ = eventStack_.begin();
 }
 
-int32_t MidiEngine::getPotentialNumConnectedUSBMIDIDevices(int32_t ip) {
-	bool potentiallyAHost = deluge_midi_usb_is_host();
-	return potentiallyAHost ? MAX_NUM_USB_MIDI_DEVICES : 1;
-}
-
 void MidiEngine::sendNote(MIDISource source, bool on, int32_t note, uint8_t velocity, uint8_t channel, int32_t filter) {
 	if (note < 0 || note >= 128) {
 		return;
@@ -208,12 +203,11 @@ void MidiEngine::sendMidi(MIDISource source, Message message, int32_t filter, bo
 }
 
 void MidiEngine::sendUsbMidi(Message message, int32_t filter) {
-	// TODO: Differentiate between ports on usb midi
+	// The computer's connection, then each hosted slot's: a connection with no cables sends nothing
 	for (int32_t ip = 0; ip < DELUGE_USB_NUM_CONTROLLERS; ip++) {
-		int32_t potentialNumDevices = getPotentialNumConnectedUSBMIDIDevices(ip);
-
-		for (int32_t d = 0; d < potentialNumDevices; d++) {
-			ConnectedUSBMIDIDevice* connectedDevice = &connectedUSBMIDIDevices[ip][d];
+		for (int32_t d = -1; d < MAX_NUM_USB_MIDI_DEVICES; d++) {
+			ConnectedUSBMIDIDevice* connectedDevice =
+			    d < 0 ? &peripheralConnections[ip] : &connectedUSBMIDIDevices[ip][d];
 			if (!connectedDevice->canHaveMIDISent) {
 				continue;
 			}
@@ -260,7 +254,7 @@ PLACE_SDRAM_BSS std::array<DelugeUmpPacket, deluge::midi::SysexSender::kMaxBatch
 
 /// The USB peripheral's port: the connection to a computer.
 DelugeMidiPort usbPeripheralPort() {
-	return deluge_midi_usb_port(0, 0);
+	return deluge_midi_usb_peripheral_port();
 }
 
 /// The sender for @p port's @p cable: the one already sending there, else a free one; none when all are taken.
@@ -316,8 +310,8 @@ bool MidiEngine::sendSysex(DelugeMidiPort port, uint8_t cable, std::span<const u
 }
 
 void MidiEngine::pumpOutgoingSysex() {
-	// Only as a peripheral: in host mode no computer is ever connected, and hosted slot 0 shares the port
-	if (!deluge_midi_usb_is_host() && !deluge_midi_usb_peripheral_connected()) {
+	// No computer connected (in host mode never): a SysEx to it is abandoned
+	if (!deluge_midi_usb_peripheral_connected()) {
 		const DelugeMidiPort peripheral = usbPeripheralPort();
 		const bool abandoned = std::ranges::any_of(outgoingSysex, [peripheral](const PooledSender& p) {
 			return p.claimed && p.port == peripheral && p.sender.busy();
@@ -497,22 +491,13 @@ void MidiEngine::checkIncomingUsbMidi() {
 	check_incoming_usb();
 
 	for (int32_t ip = 0; ip < DELUGE_USB_NUM_CONTROLLERS; ip++) {
+		// The USB stack's `usb_peri_configured` / `usb_peri_detach`: the BSP owns the stack, so the configured
+		// state is read here and the upstream cables follow it (never connected in host mode).
+		MIDIDeviceManager::notePeripheralConnected(ip, deluge_midi_usb_peripheral_connected());
 
-		bool aPeripheral = !deluge_midi_usb_is_host();
-		if (aPeripheral) {
-			// The USB stack's `usb_peri_configured` / `usb_peri_detach`: the BSP owns the stack, so the configured
-			// state is read here and the upstream cables follow it.
-			const bool configured = deluge_midi_usb_peripheral_connected();
-			MIDIDeviceManager::notePeripheralConnected(ip, configured);
-			if (!configured) {
-				continue;
-			}
-		}
-		// assumes only single device in peripheral mode
-		int32_t numDevicesNow = aPeripheral ? 1 : MAX_NUM_USB_MIDI_DEVICES;
-
-		for (int32_t d = 0; d < numDevicesNow; d++) {
-			ConnectedUSBMIDIDevice& device = connectedUSBMIDIDevices[ip][d];
+		// The computer's connection, then each hosted slot's: one with no cables reads nothing
+		for (int32_t d = -1; d < MAX_NUM_USB_MIDI_DEVICES; d++) {
+			ConnectedUSBMIDIDevice& device = d < 0 ? peripheralConnections[ip] : connectedUSBMIDIDevices[ip][d];
 			if (!device.cable[0]) {
 				continue;
 			}

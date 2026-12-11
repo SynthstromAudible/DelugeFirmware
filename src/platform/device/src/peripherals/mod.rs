@@ -10,6 +10,7 @@ pub mod display;
 #[cfg(target_os = "none")]
 pub(crate) mod fault;
 pub(crate) mod flash;
+pub mod hosted_midi;
 #[cfg(target_os = "none")]
 pub(crate) mod midi;
 pub mod midi_read;
@@ -22,6 +23,8 @@ pub mod ui_harness;
 pub(crate) mod usb;
 #[cfg(target_os = "none")]
 pub(crate) mod usb_audio;
+#[cfg(target_os = "none")]
+pub(crate) mod usb_host;
 #[cfg(not(target_os = "none"))]
 pub mod usb_midi_host;
 // Also on host: the PCM, ring and pacing logic is pure, for the host tests.

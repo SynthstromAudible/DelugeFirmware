@@ -66,10 +66,12 @@ namespace {
 
 using deluge::midi::Message;
 using deluge::scenarios::usb_midi::Bytes;
+using deluge::scenarios::usb_midi::endpoint;
 using deluge::scenarios::usb_midi::flatten;
 using deluge::scenarios::usb_midi::on_cable;
 using deluge::scenarios::usb_midi::Packet;
 using deluge::scenarios::usb_midi::sysex_bytes;
+using deluge::scenarios::usb_midi::take_endpoint;
 using deluge::scenarios::usb_midi::take_usb;
 
 /// The USB peripheral's port.
@@ -413,27 +415,6 @@ void leg_no_send() {
 	g_pooled.routes().clear();
 }
 
-// In USB host mode no computer is connected, and the hosted device in slot 0 shares the peripheral's port: a SysEx to
-// it longer than the port's room goes out whole, not abandoned as a computer's detach abandons one.
-void leg_hosted_slot0() {
-	fresh();
-	deluge_host_usb_midi_host_mode(true);
-	g_pooled.routes().clear();
-	(void)g_pooled.routes().add({.port = deluge_midi_usb_port(0, 0), .group = 0, .may_send = true});
-	deluge_host_midi_out_stall(kUsbPort, true);
-	for (int32_t i = 0; i < 1000; i++) {
-		midiEngine.send(MIDIDeviceManager::upstreamUSBMIDICable2, Message::note_on(0, 0x3C, 0x40));
-	}
-	const Bytes whole = sysex_of(600);
-	send_sysex(g_pooled, whole);
-	playbackHandler.midiRoutine();
-	deluge_host_midi_out_stall(kUsbPort, false);
-	drain(20);
-	check("HOSTED-SLOT0", sysex_bytes(on_cable(take_usb(), 0)), whole);
-	deluge_host_usb_midi_host_mode(false);
-	g_pooled.routes().clear();
-}
-
 /// How many SysEx messages from Lumi Keys' manufacturer (00 21 10) @p packets carry.
 uint8_t lumi_sysex_count(const std::vector<Packet>& packets) {
 	const Bytes bytes = sysex_bytes(packets);
@@ -453,6 +434,8 @@ void leg_hosted_slots() {
 	constexpr uint16_t kLumiVendor = 0x2af4;
 	constexpr uint16_t kLumiProduct = 0x0e00;
 	const auto plug = [](int32_t slot) {
+		const DelugeUsbEndpoint seam = endpoint("MO-HOSTED", 1, 1, kLumiVendor, kLumiProduct);
+		deluge_host_usb_endpoint_attach(static_cast<uint8_t>(slot), &seam);
 		giveDetailsOfDeviceBeingSetUp(0, "MO-HOSTED", kLumiVendor, kLumiProduct);
 		hostedDeviceConfigured(0, slot);
 	};
@@ -463,27 +446,51 @@ void leg_hosted_slots() {
 	check("HOSTED-ROUTES",
 	      {static_cast<uint8_t>(routes.size()), static_cast<uint8_t>(routes.front().port),
 	       static_cast<uint8_t>(routes.back().port)},
-	      {2, static_cast<uint8_t>(deluge_midi_usb_port(0, 0)), static_cast<uint8_t>(deluge_midi_usb_port(0, 2))});
+	      {2, deluge_midi_usb_host_port(0), deluge_midi_usb_host_port(2)});
 
 	MIDIDeviceManager::slowRoutine();
 	drain(5);
-	const uint8_t first = lumi_sysex_count(take_usb());
+	const uint8_t first = lumi_sysex_count(take_endpoint(0));
 	MIDIDeviceManager::slowRoutine();
 	drain(5);
-	const uint8_t again = lumi_sysex_count(take_usb());
+	const uint8_t again = lumi_sysex_count(take_endpoint(0));
 	hostedDeviceDetached(0, 0);
 	plug(0);
 	MIDIDeviceManager::slowRoutine();
 	drain(5);
-	const uint8_t replugged = lumi_sysex_count(take_usb());
+	const uint8_t replugged = lumi_sysex_count(take_endpoint(0));
 	check("HOSTED-HOOK", {static_cast<uint8_t>(first > 0), again, static_cast<uint8_t>(replugged == first)}, {1, 0, 1});
 
 	midiEngine.send(device, Message::note_on(0, 0x3C, 0x40));
 	send_sysex(device, {0xF0, 0x01, 0x02, 0x03, 0x04, 0xF7});
 	drain(5);
-	check("HOSTED-SEND", flatten(take_usb()), {0x09, 0x90, 0x3C, 0x40, 0x04, 0xF0, 0x01, 0x02, 0x07, 0x03, 0x04, 0xF7});
+	check("HOSTED-SEND", flatten(take_endpoint(0)),
+	      {0x09, 0x90, 0x3C, 0x40, 0x04, 0xF0, 0x01, 0x02, 0x07, 0x03, 0x04, 0xF7});
 	hostedDeviceDetached(0, 0);
 	hostedDeviceDetached(0, 2);
+	deluge_host_usb_endpoint_detach(0);
+	deluge_host_usb_endpoint_detach(2);
+}
+
+// The computer's port and each hosted slot's are apart: a hosted device never shares the computer's port.
+void leg_ports_apart() {
+	fresh();
+	check("PORTS-APART",
+	      {deluge_midi_usb_peripheral_port(), deluge_midi_usb_host_port(0), deluge_midi_usb_host_port(5),
+	       deluge_midi_port_count()},
+	      {1, 2, 7, 8});
+}
+
+// What the app writes to a hosted slot's port goes to that slot's device, encoded as USB-MIDI 1.0 packets.
+void leg_endpoint_write() {
+	fresh();
+	const DelugeUsbEndpoint device = endpoint("MO-EP-WRITE", 1, 1);
+	deluge_host_usb_endpoint_attach(1, &device);
+	const DelugeUmpPacket note{.words = {0x20903C40, 0, 0, 0}};
+	const bool written = deluge_midi_write_ump(deluge_midi_usb_host_port(1), &note, 1, 0);
+	check("ENDPOINT-WRITE", flatten(take_endpoint(1)), {0x09, 0x90, 0x3C, 0x40});
+	check("ENDPOINT-WRITTEN", {static_cast<uint8_t>(written)}, {1});
+	deluge_host_usb_endpoint_detach(1);
 }
 
 // Resetting the MIDI devices keeps the computer's connection: what the app sends after it still reaches the computer.
@@ -495,10 +502,25 @@ void leg_reset_keeps_connection() {
 	check("RESET-CONNECTED", flatten(on_cable(take_usb(), 0)), {0x09, 0x90, 0x3C, 0x40});
 }
 
-constexpr void (*kLegs[])() = {
-    leg_din_kinds,  leg_usb_kinds,    leg_din_sysex, leg_usb_sysex,    leg_0x7d,           leg_clock_after_sysex,
-    leg_din_paused, leg_usb_paused,   leg_din_large, leg_f1f3,         leg_din_interleave, leg_busy,
-    leg_detach,     leg_pooled_sysex, leg_no_send,   leg_hosted_slot0, leg_hosted_slots,   leg_reset_keeps_connection};
+constexpr void (*kLegs[])() = {leg_din_kinds,
+                               leg_usb_kinds,
+                               leg_din_sysex,
+                               leg_usb_sysex,
+                               leg_0x7d,
+                               leg_clock_after_sysex,
+                               leg_din_paused,
+                               leg_usb_paused,
+                               leg_din_large,
+                               leg_f1f3,
+                               leg_din_interleave,
+                               leg_busy,
+                               leg_detach,
+                               leg_pooled_sysex,
+                               leg_no_send,
+                               leg_hosted_slots,
+                               leg_reset_keeps_connection,
+                               leg_ports_apart,
+                               leg_endpoint_write};
 
 void run_tick() {
 	switch (g_stage) {

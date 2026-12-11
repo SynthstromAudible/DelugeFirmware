@@ -54,6 +54,7 @@
 #define LEGACY_MIDI_DEVICES_XML "MIDIDevices.XML"
 
 PLACE_SDRAM_BSS ConnectedUSBMIDIDevice connectedUSBMIDIDevices[DELUGE_USB_NUM_CONTROLLERS][MAX_NUM_USB_MIDI_DEVICES];
+PLACE_SDRAM_BSS ConnectedUSBMIDIDevice peripheralConnections[DELUGE_USB_NUM_CONTROLLERS];
 
 namespace MIDIDeviceManager {
 
@@ -107,8 +108,9 @@ void init() {
 	// before any send/receive can use them.
 	for (int32_t ip = 0; ip < DELUGE_USB_NUM_CONTROLLERS; ip++) {
 		for (int32_t d = 0; d < MAX_NUM_USB_MIDI_DEVICES; d++) {
-			connectedUSBMIDIDevices[ip][d].port = deluge_midi_usb_port(ip, d);
+			connectedUSBMIDIDevices[ip][d].port = deluge_midi_usb_host_port(d);
 		}
+		peripheralConnections[ip].port = deluge_midi_usb_peripheral_port();
 	}
 	deluge_midi_init();
 }
@@ -363,8 +365,8 @@ extern "C" void hostedDeviceDetached(int32_t ip, int32_t midiDeviceNum) {
 
 // called by USB setup
 extern "C" void configuredAsPeripheral(int32_t ip) {
-	// Leave this - we'll use this device for all upstream ports
-	ConnectedUSBMIDIDevice* connectedDevice = &connectedUSBMIDIDevices[ip][0];
+	// The computer's connection carries all the upstream cables
+	ConnectedUSBMIDIDevice* connectedDevice = &peripheralConnections[ip];
 
 	// add second port here
 	connectedDevice->setup();
@@ -387,13 +389,13 @@ extern "C" void configuredAsPeripheral(int32_t ip) {
 
 extern "C" void detachedAsPeripheral(int32_t ip) {
 	// will need to reset all devices if more are added
-	int32_t ports = connectedUSBMIDIDevices[ip][0].maxPortConnected;
+	int32_t ports = peripheralConnections[ip].maxPortConnected;
 	for (int32_t i = 0; i <= ports; i++) {
-		connectedUSBMIDIDevices[ip][0].cable[i] = nullptr;
+		peripheralConnections[ip].cable[i] = nullptr;
 	}
 	for (Device* cable : {&upstreamUSBMIDICable1, &upstreamUSBMIDICable2, &upstreamUSBMIDICable3}) {
 		cable->connection().slots = 0;
-		cable->routes().remove_on(connectedUSBMIDIDevices[ip][0].port);
+		cable->routes().remove_on(peripheralConnections[ip].port);
 		cable->group().forget_sysex(); // a SysEx begun before the detach never ends
 		cable->group().forget_held();  // no note-off comes for a note held when it went
 	}
