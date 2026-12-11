@@ -1037,6 +1037,37 @@ describe automation_differential("scenes/automation the automation view against 
 		expect(static_cast<int>(deluge::gui::ui::shared_note_edit_session().count())).to_equal(0);
 	});
 
+	// A quick tap on a lower pad sets the square's velocity and keeps the note: `main`'s `velocityEditPadAction` sends
+	// it to `adjustNoteVelocity`, whose `setVelocity` clears the press's delete-on-release. A quick tap on the pad of
+	// the square's own (highest) velocity goes to `instrumentClipView.editPadAction` as a plain press on the note,
+	// whose short release deletes it.
+	it("keeps the note a lower-pad tap sets, and deletes it for a tap on its own velocity's pad, as main does", _ {
+		am::Rig rig{K::SYNTH};
+		am::ShimSide scene{rig};
+		scene.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		for (const diff::Step& step : note_editor(K::SYNTH).s) {
+			scene.feed(step, ++at);
+		}
+		const bind::VelocityFacts& facts = deluge::gui::shell_host::velocity_facts();
+		const project::ClipAddress clip{.clip_id = currentSong->getCurrentClip()->id()};
+		const auto square = [&] { return facts.row_squares(facts.row_at(clip, note_row(K::SYNTH, 0))).squares[2]; };
+		expect(static_cast<int>(square().highest)).to_equal(60);
+		for (const diff::Step& step : Steps{}.pad(2, 1).s) {
+			scene.feed(step, ++at);
+		}
+		(void)scene.frame(++at);
+		expect(std::to_underlying(square().kind)).to_equal(std::to_underlying(bind::SquareKind::Head), "the note kept");
+		expect(static_cast<int>(square().highest)).not_().to_equal(60, "at the lower pad's velocity");
+		// The same pad again: now the square's own velocity's pad.
+		for (const diff::Step& step : Steps{}.pad(2, 1).s) {
+			scene.feed(step, ++at);
+		}
+		(void)scene.frame(++at);
+		expect(std::to_underlying(square().kind)).to_equal(std::to_underlying(bind::SquareKind::None), "the note deleted");
+		expect(static_cast<int>(deluge::gui::ui::shared_note_edit_session().count())).to_equal(0);
+	});
+
 	// The tempo encoder under an audition quantizes until the audition's release, which ends it, as main's
 	// `commandStopQuantize` does. The quantize is entered directly: the scene's root leaves the tempo encoder to the host.
 	it("ends the tempo encoder's quantize with the audition's release, as main does", _ {
