@@ -2635,6 +2635,10 @@ lanes at 3 and 8 for every kind, a near tie at 5 (a Poly4 bank plus a Mono one).
   cycles of `kToneShaperSampleCosts.mono` for every kind except FOLD2 (63.06 against 57.76). Its Poly2 and Poly4
   figures stayed within about 10% of `kToneShaperCosts` but for TABLE at 4 parts (262.12 against 232.44), on voice
   lanes as before, which this change does not touch.
+- **The stream bench shows no shaper.** Neither of its songs (the card's upgraded Cordae.json and Glitchy_2.json) has
+  a float row, so no shaper slot sounds in it; three rounds against the merge base (audio-timing on) found every
+  render figure's range overlapping base's (steady `voice_render_kcyc` −3%, `players_kcyc` +2%; no new underruns).
+  The cases that show the change are `sl_*` above and `fp_tone_<kind>_1` in `float_pool_stages`.
 
 ## Bench placement
 
