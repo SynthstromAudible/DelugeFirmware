@@ -76,7 +76,9 @@ void PlayedSetCore::follow_bases() {
 		return;
 	}
 	for (PlayedSlot& slot : slots_.first(static_cast<std::size_t>(count_))) {
-		if (slot.lane_size != 0) {
+		// An automated lane plays its nodes, not its base: one that gained nodes since the set last looked (its slot
+		// still sized empty until the render's follow) is automated too, as follow() counts it
+		if (slot.lane_size != 0 || !source_.lane(slot.key).empty()) {
 			continue;
 		}
 		const int32_t base = source_.base(slot.key);

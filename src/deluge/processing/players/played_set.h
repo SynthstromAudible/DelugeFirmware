@@ -106,9 +106,9 @@ public:
 	///        its nodes plays its base, and any other lane takes a new base.
 	void follow(const Position& at);
 
-	/// @brief [interaction] As follow(), the bases alone: a slot with no nodes takes a new published base, and the
-	/// lanes
-	///        and the publish itself are left for the render's follow (off the render a lane reads the model's).
+	/// @brief [interaction] As follow(), the bases alone: a slot whose lane has no nodes now takes a new published
+	///        base, and the lanes and the publish itself are left for the render's follow (off the render a lane reads
+	///        the model's).
 	void follow_bases();
 	[[nodiscard]] int32_t value(int32_t slot) const { return slots_[slot].state.value; }
 	[[nodiscard]] bool automated(int32_t slot) const { return slots_[slot].lane_size != 0; }
