@@ -34,7 +34,6 @@
 namespace deluge::ui::scenes::automation {
 class AutomationScene;
 }
-class AudioClip;
 class Clip;
 class RootUI;
 class UI;
@@ -65,7 +64,7 @@ struct AutomationRootHooks : deluge::gui::ui::RootHooks {
 	/// @brief The view's own graphics routine outside the scene.
 	static void graphics_routine();
 	/// @brief The arrangement affects its entire song; in a kit's sound menu, the kit's effects menu reads as
-	///        affect-entire and a row's as not; otherwise the clip's own, an audio clip's always.
+	///        affect-entire and a row's as not; otherwise an instrument clip's own, never an audio clip's.
 	static bool affect_entire();
 	/// @brief The arrangement overview's audition pad on a row with no track is the arranger's, as `main`'s view hands
 	///        it on: a track is made there and held while the pad is down. Its release follows it.
@@ -87,8 +86,9 @@ extern AutomationRootView automationView;
 [[nodiscard]] RootUI& automation_root_view();
 /// @brief Whether @p ui is the automation view.
 [[nodiscard]] bool automation_is(const UI* ui);
-/// @brief The scene's main pads as it draws them now, written into a transition's store rows @p image (with their
-///        occupancy @p occupancy): the scene opened first on the current clip when the view is not the root yet.
+/// @brief The scene's main pads for a transition, written into its store rows @p image (with their occupancy
+///        @p occupancy): as the scene draws them now, or as it would draw them opened on the current clip when the
+///        view is not the root yet. The area past the clip's end is left undrawn, as `main`'s transitions leave it.
 void automation_transition_pads(RGB (*image)[kDisplayWidth + kSideBarWidth],
                                 uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]);
 /// @}
@@ -138,9 +138,9 @@ void automation_opened_in_background();
 ///        ended): the editor's value, @p pad_selected naming the held or selected column's, else the overview's or
 ///        the note editor's screen (`displayAutomation` / `renderDisplay`).
 void automation_redraw_screen(bool pad_selected = false);
-/// @brief The audio clip @p clip made exactly as long as its sample, as the menu's action over the view asks
+/// @brief The view's audio clip made exactly as long as its sample, as the menu's action over the view asks
 ///        (`setAudioClipLengthToSampleLength`).
-void automation_audio_clip_length_to_sample(AudioClip& clip);
+void automation_audio_clip_length_to_sample();
 /// @}
 
 /// @name The menu view: the view's editor seated under the menu on the menu's param (legacy's `onMenuView`)

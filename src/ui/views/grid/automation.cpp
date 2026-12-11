@@ -69,27 +69,34 @@ void body(widgets::grid::GridFrame& f, const AutomationGrid::Fold& d) {
 
 } // namespace
 
-void automation(widgets::grid::GridFrame& f, const AutomationGrid& d) {
-	f.region({0, 0, kColumns, kRows}, [&](widgets::grid::GridFrame& main) {
-		if (const auto* overview = std::get_if<AutomationGrid::Overview>(&d.body)) {
-			body(main, *overview);
-		}
-		else if (const auto* editor = std::get_if<AutomationGrid::Editor>(&d.body)) {
-			body(main, *editor);
-		}
-		else if (const auto* notes = std::get_if<AutomationGrid::Notes>(&d.body)) {
-			body(main, *notes);
-		}
-		else if (const auto* fold = std::get_if<AutomationGrid::Fold>(&d.body)) {
-			body(main, *fold);
-		}
-	});
+void automation_main(widgets::grid::GridFrame& main, const AutomationGrid& d) {
+	if (const auto* overview = std::get_if<AutomationGrid::Overview>(&d.body)) {
+		body(main, *overview);
+	}
+	else if (const auto* editor = std::get_if<AutomationGrid::Editor>(&d.body)) {
+		body(main, *editor);
+	}
+	else if (const auto* notes = std::get_if<AutomationGrid::Notes>(&d.body)) {
+		body(main, *notes);
+	}
+	else if (const auto* fold = std::get_if<AutomationGrid::Fold>(&d.body)) {
+		body(main, *fold);
+	}
+}
+
+void automation_sidebar(widgets::grid::GridFrame& f, const AutomationGrid& d) {
 	if (const auto* clip = std::get_if<ClipSidebar>(&d.sidebar)) {
 		clip_sidebar(f, kColumns, *clip);
 	}
 	else if (const auto* tracks = std::get_if<TrackSidebar>(&d.sidebar)) {
 		track_sidebar(f, *tracks);
 	}
+}
+
+void automation(widgets::grid::GridFrame& f, const AutomationGrid& d) {
+	f.region({.x = 0, .y = 0, .w = kColumns, .h = kRows},
+	         [&](widgets::grid::GridFrame& main) { automation_main(main, d); });
+	automation_sidebar(f, d);
 }
 
 } // namespace deluge::ui::views::grid

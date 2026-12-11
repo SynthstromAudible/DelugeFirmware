@@ -38,8 +38,10 @@
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "host/chains/params.h"
+#include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
+#include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/arranger/arranger_scene.h"
@@ -1557,18 +1559,16 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 4);
 	});
 
-	it("takes no sidebar press under the automation view's arranger context in a mode legacy's view took none in, and "
+	it("takes no audition press under the automation view's arranger context in a mode legacy's view took none in, and "
 	   "learns from an audition pad under MIDI learn", _ {
 		ar::Rig rig;
 		ar::ShimSide side{rig};
 		opened(side);
 		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
 		expect(address(getRootUI())).to_equal(address(&automationView));
-		// An automation pad held (the automation editor's mode for it): the mixin neither mutes nor auditions.
+		// An automation pad held (the automation editor's mode for it): the mixin does not audition.
 		enterUIMode(UI_MODE_NOTES_PRESSED);
 		const uint32_t held_mode = currentUIMode;
-		(void)arrangerView.handleStatusPadAction(1, 64, &automationView);
-		expect(muted(1)).to_be_false("no mute");
 		(void)arrangerView.handleAuditionPadAction(1, 64, &automationView);
 		expect(kit_auditioning()).to_be_false("no audition");
 		(void)arrangerView.handleAuditionPadAction(1, 0, &automationView);
@@ -1592,13 +1592,15 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		ar::Rig rig;
 		ar::ShimSide side{rig};
 		opened(side);
-		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
+		uint32_t at = diff::kFirstFrameMs + 1;
+		side.feed(diff::Step::press(ButtonId::Clip, true), at);
+		side.feed(diff::Step::press(ButtonId::Clip, false), ++at);
 		expect(address(getRootUI())).to_equal(address(&automationView));
-		const auto audition = [](int32_t y, int32_t velocity) {
-			(void)arrangerView.handleAuditionPadAction(y, velocity, &automationView);
+		const auto audition = [&](int32_t y, int32_t velocity) {
+			side.feed(diff::Step::pad(kDisplayWidth + 1, y, velocity != 0), ++at);
 		};
-		const auto status = [](int32_t y, int32_t velocity) {
-			(void)arrangerView.handleStatusPadAction(y, velocity, &automationView);
+		const auto status = [&](int32_t y, int32_t velocity) {
+			side.feed(diff::Step::pad(kDisplayWidth, y, velocity != 0), ++at);
 		};
 		audition(1, 64);
 		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION));
@@ -1614,7 +1616,6 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		expect(muted(2)).to_be_false("and unmutes");
 		audition(1, 0);
 		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
-		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
 	});
 
 	it("runs the record-arming view under the automation view's arranger context as the arranger runs it: opened by "
@@ -1872,6 +1873,16 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 			expect(static_cast<int>(root().getUIModControllableContext())).to_equal(static_cast<int>(e.knobs), name);
 			expect(root().toClipMinder() != nullptr).to_equal(e.clip_minder, name);
 			expect(automation_on_arranger_view()).to_equal(e.kind == K::ARRANGEMENT, name);
+			// `main`'s `getAffectEntire`: the arrangement's always, an instrument clip's own flag, never an audio
+			// clip's. The AFFECT ENTIRE LED stays lit for the audio clip by the LED's own rule.
+			const InstrumentClip* const instrument = getCurrentInstrumentClip();
+			expect(root().getAffectEntire())
+			    .to_equal(e.kind == K::ARRANGEMENT || (instrument != nullptr && instrument->affectEntire), name);
+			if (e.kind == K::AUDIO) {
+				view.setModLedStates();
+				expect(indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::AFFECT_ENTIRE)])
+				    .to_be_true(name + ": the AFFECT ENTIRE LED");
+			}
 		}
 	});
 

@@ -303,7 +303,7 @@ void pads_into_fade_store() {
 	if (currentUIMode != UI_MODE_ANIMATION_FADE) {
 		return;
 	}
-	deluge::gui::ui::padsIntoTransitionStore(scene().transition_pads(), kDisplayHeight);
+	deluge::gui::ui::padsIntoTransitionStore(scene().transition_pads({}), kDisplayHeight);
 }
 
 /// @brief `main`'s `focusRegained` statements on the shared legacy state: the shared `View` takes its focus
@@ -371,7 +371,7 @@ bool AutomationRootHooks::affect_entire() {
 		return deluge::gui::ui::menuKitGlobalFx();
 	}
 	const InstrumentClip* const clip = getCurrentInstrumentClip();
-	return clip == nullptr || clip->affectEntire;
+	return clip != nullptr && clip->affectEntire;
 }
 
 bool AutomationRootHooks::pad_taken(int32_t x, int32_t y, int32_t velocity) {
@@ -383,7 +383,7 @@ bool AutomationRootHooks::pad_taken(int32_t x, int32_t y, int32_t velocity) {
 			return false;
 		}
 		g_arranger_audition_row.reset();
-		(void)arrangerView.handleAuditionPadAction(y, velocity, &automationView);
+		(void)arrangerAuditionPadUnder(y, velocity, &automationView);
 		return true;
 	}
 	if (getRootUI() != &automationView || !automation_on_arranger_view() || scene().mode() != Mode::Overview
@@ -395,7 +395,7 @@ bool AutomationRootHooks::pad_taken(int32_t x, int32_t y, int32_t velocity) {
 		return false;
 	}
 	g_arranger_audition_row = y;
-	(void)arrangerView.handleAuditionPadAction(y, velocity, &automationView);
+	(void)arrangerAuditionPadUnder(y, velocity, &automationView);
 	return true;
 }
 
@@ -583,26 +583,25 @@ void automation_redraw_screen(bool pad_selected) {
 	deluge::gui::ui::ShellRuntime::armTickSoon();
 }
 
-void automation_audio_clip_length_to_sample(AudioClip& /*clip*/) {
+void automation_audio_clip_length_to_sample() {
 	scene().set_audio_length_to_sample();
 	redraw_scene();
 }
 
 void automation_transition_pads(RGB (*image)[kDisplayWidth + kSideBarWidth],
                                 uint8_t (*occupancy)[kDisplayWidth + kSideBarWidth]) {
-	if (getRootUI() != &automationView) {
-		// Not the root yet: the scene opens on the clip the transition goes into, as the root view will.
-		::Clip* const clip = getCurrentClip();
-		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt,
-		             currentSong != nullptr ? &currentSong->project : nullptr);
-	}
 	// The clip's row colours, which the clip's sidebar and its off-screen rows beside these pads are drawn in.
 	if (!automation_on_arranger_view()) {
 		if (::Clip* const clip = getCurrentClip(); clip != nullptr && clip->type == ClipType::INSTRUMENT) {
 			instrumentClipView.recalculateColours();
 		}
 	}
-	const deluge::ui::gfx::grid::PadGrid pads = scene().transition_pads();
+	// Not the root yet: the pads as the scene would draw them opened on the clip the transition goes into.
+	::Clip* const current = getCurrentClip();
+	const deluge::ui::gfx::grid::PadGrid pads =
+	    scene().transition_pads({.opening = getRootUI() != &automationView,
+	                             .clip = current != nullptr ? deluge::edits::clipAddressFor(*current) : std::nullopt,
+	                             .draw_undefined = false});
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
 		for (int32_t x = 0; x < kDisplayWidth; ++x) {
 			image[y][x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));

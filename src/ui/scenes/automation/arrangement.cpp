@@ -108,6 +108,9 @@ Result AutomationScene::track_pad(const UiEvent& event, const UiContext& ctx) {
 	};
 	audition->begin_audition(*track);
 	audition->point_knobs(*track);
+	if (ports_->automation_arrangement != nullptr) {
+		ports_->automation_arrangement->row_audition_changed(true);
+	}
 	return repainted();
 }
 
@@ -118,6 +121,9 @@ void AutomationScene::end_track_audition() {
 	}
 	if (ports_->track_audition != nullptr) {
 		ports_->track_audition->end_audition(held->track);
+	}
+	if (ports_->automation_arrangement != nullptr) {
+		ports_->automation_arrangement->row_audition_changed(false);
 	}
 	// The knobs back on the song.
 	if (ports_->session_edits != nullptr) {

@@ -4,8 +4,11 @@
 
 #include "cppspec.hpp"
 
+#include <array>
 #include <cstdint>
+#include <format>
 #include <optional>
+#include <string>
 
 #include "support/spec_main.h"
 
@@ -23,13 +26,21 @@ int32_t display_lo(LaneShape s) {
 
 // clang-format off
 describe value_scale_press("automation::ValueScale presses", ${
-	it("gives a single pad its row's value, the top 127 for a MIDI owner", _ {
-		expect(press_display(LaneShape::Unipolar, {.y = 0}, false)).to_equal(0);
-		expect(press_display(LaneShape::Unipolar, {.y = 3}, false)).to_equal(55);
-		expect(press_display(LaneShape::Bipolar, {.y = 7}, false)).to_equal(128);
-		expect(press_display(LaneShape::Bipolar, {.y = 7}, true)).to_equal(127);
-		expect(press_display(LaneShape::CableDepth, {.y = 4}, false)).to_equal(30);
-		expect(press_display(LaneShape::CableDepth, {.y = 0}, false)).to_equal(-128);
+	// `main`'s `calculateAutomationKnobPosForSinglePadPress` (gui/views/automation/editor_layout/mod_controllable.cpp):
+	// `nonPatchCablePadPressValues` for a unipolar or bipolar lane, `patchCablePadPressValues` for a cable's depth, and
+	// `calculateAutomationKnobPosForPadPress`'s 127 for 128 on a MIDI clip.
+	it("gives a single pad its row's value from main's press tables, the top 127 for a MIDI owner", _ {
+		constexpr std::array<int32_t, kRows> kMainPress{0, 18, 37, 55, 73, 91, 110, 128};
+		constexpr std::array<int32_t, kRows> kMainMidiPress{0, 18, 37, 55, 73, 91, 110, 127};
+		constexpr std::array<int32_t, kRows> kMainCablePress{-128, -90, -60, -30, 30, 60, 90, 128};
+		for (uint8_t y = 0; y < kRows; ++y) {
+			const std::string row = std::format("row {}", y);
+			expect(press_display(LaneShape::Unipolar, {.y = y}, false)).to_equal(kMainPress[y], "unipolar " + row);
+			expect(press_display(LaneShape::Bipolar, {.y = y}, false)).to_equal(kMainPress[y], "bipolar " + row);
+			expect(press_display(LaneShape::Unipolar, {.y = y}, true)).to_equal(kMainMidiPress[y], "MIDI unipolar " + row);
+			expect(press_display(LaneShape::Bipolar, {.y = y}, true)).to_equal(kMainMidiPress[y], "MIDI bipolar " + row);
+			expect(press_display(LaneShape::CableDepth, {.y = y}, false)).to_equal(kMainCablePress[y], "cable " + row);
+		}
 	});
 
 	it("gives a two-row press the mean of the lower minimum and the upper maximum, rounded down", _ {
@@ -48,26 +59,43 @@ describe value_scale_press("automation::ValueScale presses", ${
 });
 
 describe value_scale_rows("automation::ValueScale rows lit", ${
-	it("lights nothing for a unipolar lane at 0, and from each row's minimum up", _ {
-		expect(row_lit(LaneShape::Unipolar, 0, 0)).to_be_false();
-		expect(row_lit(LaneShape::Unipolar, 16, 1)).to_be_false();
-		expect(row_lit(LaneShape::Unipolar, 17, 1)).to_be_true();
-	});
-
-	it("lights a bipolar lane outward from 64 and nothing at it", _ {
+	// `main`'s `renderAutomationUnipolarSquare` and `renderAutomationBipolarSquare`
+	// (gui/views/automation/editor_layout/mod_controllable.cpp): a unipolar row lights from
+	// `nonPatchCableMinPadDisplayValues` up, never at 0; a bipolar row above the middle (64, a cable's 0) from its
+	// minimum up, below it from its maximum (`nonPatchCableMaxPadDisplayValues`, `patchCableMaxPadDisplayValues`) down,
+	// nothing at the middle.
+	it("lights each row from main's minimum and maximum tables", _ {
+		constexpr std::array<int32_t, kRows> kMainMin{0, 17, 33, 49, 65, 81, 97, 113};
+		constexpr std::array<int32_t, kRows> kMainMax{16, 32, 48, 64, 80, 96, 112, 128};
+		constexpr std::array<int32_t, kRows> kMainCableMin{-128, -96, -64, -32, 1, 33, 65, 97};
+		constexpr std::array<int32_t, kRows> kMainCableMax{-97, -65, -33, -1, 32, 64, 96, 128};
 		for (uint8_t y = 0; y < kRows; ++y) {
-			expect(row_lit(LaneShape::Bipolar, 64, y)).to_be_false();
-			expect(row_lit(LaneShape::Bipolar, 128, y)).to_equal(y >= 4);
-			expect(row_lit(LaneShape::Bipolar, 0, y)).to_equal(y < 4);
+			const std::string row = std::format("row {}", y);
+			// Unipolar: lit at the row's minimum, dark one below it; row 0's minimum is 0, which lights nothing.
+			expect(row_lit(LaneShape::Unipolar, kMainMin[y], y)).to_equal(y > 0, "unipolar at min, " + row);
+			expect(row_lit(LaneShape::Unipolar, kMainMin[y] - 1, y)).to_be_false("unipolar below min, " + row);
+			expect(row_lit(LaneShape::Unipolar, kMainMax[y], y)).to_be_true("unipolar at max, " + row);
 		}
-		expect(row_lit(LaneShape::Bipolar, 70, 4)).to_be_true();
-		expect(row_lit(LaneShape::Bipolar, 70, 5)).to_be_false();
-	});
-
-	it("lights a cable's depth outward from 0", _ {
-		expect(row_lit(LaneShape::CableDepth, 0, 4)).to_be_false();
-		expect(row_lit(LaneShape::CableDepth, 1, 4)).to_be_true();
-		expect(row_lit(LaneShape::CableDepth, -1, 3)).to_be_true();
+		for (uint8_t y = kRows / 2; y < kRows; ++y) {
+			const std::string row = std::format("row {}", y);
+			expect(row_lit(LaneShape::Bipolar, kMainMin[y], y)).to_be_true("bipolar at min, " + row);
+			expect(row_lit(LaneShape::Bipolar, kMainMin[y] - 1, y)).to_be_false("bipolar below min, " + row);
+			expect(row_lit(LaneShape::CableDepth, kMainCableMin[y], y)).to_be_true("cable at min, " + row);
+			expect(row_lit(LaneShape::CableDepth, kMainCableMin[y] - 1, y)).to_be_false("cable below min, " + row);
+		}
+		for (uint8_t y = 0; y < kRows / 2; ++y) {
+			const std::string row = std::format("row {}", y);
+			// Row 3's maximum is the middle itself, which lights nothing.
+			expect(row_lit(LaneShape::Bipolar, kMainMax[y], y)).to_equal(y < 3, "bipolar at max, " + row);
+			expect(row_lit(LaneShape::Bipolar, kMainMax[y] + 1, y)).to_be_false("bipolar above max, " + row);
+			expect(row_lit(LaneShape::CableDepth, kMainCableMax[y], y)).to_be_true("cable at max, " + row);
+			expect(row_lit(LaneShape::CableDepth, kMainCableMax[y] + 1, y)).to_be_false("cable above max, " + row);
+		}
+		// The middle lights no row.
+		for (uint8_t y = 0; y < kRows; ++y) {
+			expect(row_lit(LaneShape::Bipolar, 64, y)).to_be_false(std::format("bipolar middle, row {}", y));
+			expect(row_lit(LaneShape::CableDepth, 0, y)).to_be_false(std::format("cable middle, row {}", y));
+		}
 	});
 
 	it("agrees with the automation bar for every shape, value and row", _ {
@@ -86,10 +114,20 @@ describe value_scale_rows("automation::ValueScale rows lit", ${
 });
 
 describe value_scale_velocity("automation::ValueScale velocities", ${
-	it("gives each row its velocity, clamped to 1..127", _ {
-		expect(velocity_for_row(0)).to_equal(uint8_t{1});
-		expect(velocity_for_row(3)).to_equal(uint8_t{55});
-		expect(velocity_for_row(7)).to_equal(uint8_t{127});
+	// `main`'s `velocity_edit::getVelocityFromY` and `velocityReachesY`
+	// (gui/views/automation/editor_layout/note/velocity.cpp): `padPressValues` clamped to 1..127, and a velocity reaching
+	// a row from `minPadDisplayValues` up.
+	it("gives each row main's velocity, and reaches each row from main's minimum", _ {
+		constexpr std::array<uint8_t, kRows> kMainVelocity{1, 18, 37, 55, 73, 91, 110, 127};
+		constexpr std::array<uint8_t, kRows> kMainMin{0, 17, 33, 49, 65, 81, 97, 113};
+		for (uint8_t y = 0; y < kRows; ++y) {
+			expect(velocity_for_row(y)).to_equal(kMainVelocity[y], std::format("row {}", y));
+			expect(velocity_reaches(kMainMin[y], y)).to_be_true(std::format("at min, row {}", y));
+			if (y > 0) {
+				expect(velocity_reaches(static_cast<uint8_t>(kMainMin[y] - 1), y))
+				    .to_be_false(std::format("below min, row {}", y));
+			}
+		}
 	});
 
 	it("finds the row a velocity shows on, and agrees with the velocity bar", _ {

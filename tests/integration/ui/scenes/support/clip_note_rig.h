@@ -250,17 +250,27 @@ inline const diff::Step kUndoWalk = diff::Step::turn(EncoderRole::Count, 1);
 
 /// @brief @p frames, legacy's frozen ones, with each repaint digest taken under the automation view (`root=t`) read as
 ///        the shell's (`shell_repaint_digest`): legacy's masks were its own view's mechanism, and its stale rows stay
-///        compared.
+///        compared. A step that asked for any main row drew all eight, as the automation view's `renderMainPads` draws
+///        every row whatever rows are asked for and the pad driver sends every column
+///        (`origin/main:src/deluge/gui/views/automation_view.cpp`), so it leaves no main row stale; the digest, which
+///        counted the rows not asked for as stale, is read that way.
 [[nodiscard]] inline std::vector<diff::Frame> shell_hosted_repaints(std::vector<diff::Frame> frames) {
+	constexpr std::string_view kMain = "repaint main=";
+	constexpr std::string_view kStale = " stale=";
 	for (diff::Frame& f : frames) {
 		if (f.model.find(" root=t ") == std::string::npos) {
 			continue;
 		}
-		const size_t at = f.model.find("repaint main=");
-		const size_t stale = f.model.find(" stale=", at);
-		if (at != std::string::npos && stale != std::string::npos) {
-			f.model.replace(at, stale - at, "repaint shell");
+		const size_t at = f.model.find(kMain);
+		const size_t stale = f.model.find(kStale, at);
+		if (at == std::string::npos || stale == std::string::npos) {
+			continue;
 		}
+		const bool asked_main = f.model.compare(at + kMain.size(), 8, "00000000") != 0;
+		if (asked_main) {
+			f.model.replace(stale + kStale.size(), 2, "00");
+		}
+		f.model.replace(at, stale - at, "repaint shell");
 	}
 	return frames;
 }

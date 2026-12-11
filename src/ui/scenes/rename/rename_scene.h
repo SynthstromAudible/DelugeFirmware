@@ -96,7 +96,9 @@ public:
 	/// out of `SceneId::arg`. Split from `on_enter` for exactly the reason `MenuScene::open` is:
 	/// `SceneId` carries one `uint16_t`, and a context is not one.
 	/// @param ctx What the rename targets read and write.
-	void open(const menu::MenuContext& ctx);
+	/// @param opened_by_pad A pad press opened it (the automation view's SHIFT + name shortcut): the presses of the
+	///        first grid pass after `on_enter` arrived before the editor opened, and are not typed.
+	void open(const menu::MenuContext& ctx, bool opened_by_pad = false);
 
 	deluge::ui::shell::SceneKind kind() const override { return kRenameSceneKind; }
 	void render_oled(deluge::ui::shell::SurfaceRole role, deluge::ui::widgets::oled::OledFrame& frame) override;
@@ -199,9 +201,11 @@ private:
 	/// default-constructed. The repeat and the key it drops are acted on only on a tick whose grid pass
 	/// read the pads.
 	bool grid_pass_ = false;
-	/// Until the first grid pass after `on_enter`: that pass's presses arrived before the editor opened (the pad that
-	/// opened it, the automation view's SHIFT + name shortcut), and reached the view under it, as `main`'s `QwertyUI`
-	/// only ever types a press its own `padAction` receives.
+	/// The next `on_enter` follows a pad's open (`open`'s `opened_by_pad`).
+	bool opening_by_pad_ = false;
+	/// Until the first grid pass after an `on_enter` a pad opened: that pass's presses arrived before the editor
+	/// opened, and reached the view under it, as `main`'s `QwertyUI` only ever types a press its own `padAction`
+	/// receives.
 	bool opened_this_tick_ = false;
 };
 

@@ -27,6 +27,7 @@
 #include "ui/views/grid/automation.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/frame.h"
 
 #include <array>
@@ -177,9 +178,13 @@ public:
 	/// @brief The editor brought to the owner's selection now, as the next frame would bring it: a selection made from
 	///        outside the scene (the menu's), which the root facts read before that frame.
 	void follow_selection() { refresh(); }
-	/// @brief The song's clip scroll or zoom changed under the view (an undo): the lanes read over them from now, as
-	///        `main`'s `initiateXScroll` and `initiateXZoom` moved its view.
+	/// @brief The song's clip scroll or zoom changed under the view (an undo): the lanes read over them from now, the
+	///        main pads sliding there as `main`'s `initiateXScroll` and `initiateXZoom` slide its view.
 	void navigation_restored();
+	/// @brief Whether a restored navigation's slide is asked for or running.
+	[[nodiscard]] bool sliding() const { return slides_.running(); }
+	/// @brief The slide asked for or running ends at once, as its last step would.
+	void finish_slides() { slides_.finish(); }
 	/// @brief The shortcut blinks start again on the next frame (the selected param's, the toggles'): an undo's way out
 	///        of the view.
 	void reset_shortcut_blinking() {
@@ -212,8 +217,19 @@ public:
 	///        frame, which keeps the screen on the play cursor and the VU meter and tempo display current.
 	[[nodiscard]] bool frame_driven() const override;
 	[[nodiscard]] bool occludes_grid() const override { return true; }
-	/// @brief The pads as the scene draws them now, main and sidebar, for a transition.
-	[[nodiscard]] gfx::grid::PadGrid transition_pads();
+	/// @brief How `transition_pads` draws.
+	struct TransitionDraw {
+		/// Draw as the scene would opened over `clip` (none in the arrangement), in the context its next `open`
+		/// takes; otherwise as it draws now.
+		bool opening = false;
+		std::optional<project::ClipAddress> clip;
+		/// The area past the end painted, as the view's own frames paint it; `main`'s explode, expand and collapse
+		/// leave it undrawn (`renderMainPads`'s `drawUndefinedArea`).
+		bool draw_undefined = true;
+	};
+	/// @brief The pads, main and sidebar, for a transition, drawn as @p how says. A draw: the scene's state is as it
+	///        was after it.
+	[[nodiscard]] gfx::grid::PadGrid transition_pads(const TransitionDraw& how);
 
 	/// @brief What the pads show now: the body for the mode and the context's sidebar.
 	[[nodiscard]] views::grid::AutomationGrid present_grid() const;
@@ -222,6 +238,8 @@ private:
 	/// @brief The context and the editor again from the model: the arrangement's owner or the current clip's as its
 	///        selection names it now, and the param editor on the owner's selected param while it has one.
 	void refresh();
+	/// @brief `refresh`'s context and editor from @p f alone: no blink, note session or model touched.
+	void follow_facts(const bind::AutomationFacts& f);
 	/// @brief What the scene's own input does on a model change, then `refresh`: another drum of the kit clip under
 	///        the row's param editor goes back to the overview. Event paths only; a frame drawn calls `refresh`.
 	void follow_model();
@@ -468,6 +486,8 @@ private:
 	/// The folded note editor's held pads. They take no `NoteEditSession` press and set no UI mode.
 	std::array<std::optional<FoldPress>, services::kMaxEditPresses> fold_presses_{};
 	timeline::TimelineState timeline_{};
+	/// The main pads' scroll and zoom slides, from the pads as they last settled.
+	widgets::grid::Slides slides_;
 	std::optional<uint32_t> blink_anchor_ms_{};
 	uint32_t blink_fired_step_ = UINT32_MAX;
 	/// The note editor's selected row's blink: when it last flashed on or off, and whether it is on.

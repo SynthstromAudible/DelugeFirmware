@@ -218,9 +218,9 @@ bool macro_wants_arm_flash(const MacroCell& cell);
 void macros(GridFrame& f, int32_t x, std::span<const MacroCell> rows, int32_t selected);
 
 // ---------------------------------------------------------------------------------------------
-// Velocity column -- main's editor_layout/note/velocity.cpp renderNoteSquare
-// (gui/views/automation/editor_layout/note/velocity.cpp, reached from
-// main's renderNoteEditor, editor_layout/note.cpp)
+// Velocity column -- main's renderNoteSquare
+// (origin/main:src/deluge/gui/views/automation/editor_layout/note/velocity.cpp, reached from
+// main's renderNoteEditor, origin/main:src/deluge/gui/views/automation/editor_layout/note.cpp)
 // ---------------------------------------------------------------------------------------------
 
 /// @brief The four `squareInfo.squareType` values `NoteRow::getSquareInfo` can produce that the
@@ -314,8 +314,8 @@ RGB velocity_colour(const VelocityData& data, int32_t y);
 void velocity_column(GridFrame& f, int32_t x, const VelocityData& data);
 
 // ---------------------------------------------------------------------------------------------
-// Automation column -- main's editor_layout/mod_controllable.cpp renderAutomationColumn
-// (gui/views/automation/editor_layout/mod_controllable.cpp) and the two square renderers
+// Automation column -- main's renderAutomationColumn
+// (origin/main:src/deluge/gui/views/automation/editor_layout/mod_controllable.cpp) and the two square renderers
 // it dispatches to (bipolar and unipolar)
 // ---------------------------------------------------------------------------------------------
 

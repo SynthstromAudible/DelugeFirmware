@@ -623,6 +623,37 @@ describe automation_differential("scenes/automation the automation view against 
 		expect(awaiting_seen).to_equal(kAwaitingSnapshot.size());
 	});
 
+	// An undo that restores the clip's scroll or zoom (`undoClipScroll`, `undoClipZoom`, which hand the restored
+	// navigation to the view) slides the editor's pads there, as `main`'s `ActionLogger` slides its view
+	// (`initiateXScroll`, `initiateXZoom`), and the editor's pads take no press until the slide ends, as `main`'s edit
+	// pads take none in the scroll and zoom modes.
+	it("slides the editor's pads to an undo's restored scroll and zoom, taking no edit press until it ends", _ {
+		for (const bool zoom : {false, true}) {
+			const std::string what = zoom ? "zoom" : "scroll";
+			RootRun run{K::SYNTH};
+			run.feed(editor(K::SYNTH));
+			auto& nav = currentSong->persistentView;
+			const int32_t scroll = nav.xScroll[NAVIGATION_CLIP];
+			const auto zoomed = static_cast<int32_t>(nav.xZoom[NAVIGATION_CLIP]);
+			if (zoom) {
+				nav.xZoom[NAVIGATION_CLIP] = zoomed >> 1;
+			}
+			else {
+				nav.xScroll[NAVIGATION_CLIP] = scroll + (kDisplayWidth * zoomed);
+			}
+			automation_navigation_restored();
+			expect(RootRun::scene().sliding()).to_be_true(what + ": the restored navigation slides");
+			run.at_ms += 1;
+			run.side.feed(diff::Step::pad(9, 6, true), run.at_ms);
+			run.settle();
+			expect(run.last.model).to_contain(std::string{" presses=0 "}, what + ": the press during the slide is not taken");
+			expect(RootRun::scene().sliding()).to_be_false(what + ": the slide ended with the frame");
+			run.step(diff::Step::pad(9, 6, false));
+			nav.xScroll[NAVIGATION_CLIP] = scroll;
+			nav.xZoom[NAVIGATION_CLIP] = zoomed;
+		}
+	});
+
 	// A learned CC over the param editor, with nothing held and with pads held, after a ramped range: `main` writes no
 	// ramped node for it. The view's interpolation flags are reset after each of the editor's own writes, so the
 	// region write the model reads them in sees them off. Each CC is checked to have written: the lane's value moves

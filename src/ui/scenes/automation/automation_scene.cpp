@@ -1,5 +1,6 @@
 #include "ui/scenes/automation/automation_scene.h"
 
+#include "base/divide.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "project/device_settings.h"
@@ -201,37 +202,17 @@ void AutomationScene::refresh() {
 	if (f == nullptr) {
 		return;
 	}
-	const bool was_notes = std::holds_alternative<NoteEditor>(editor_);
-	const bool arrangement = context_.kind == ContextKind::Arrangement;
-	context_.owner = f->owner_of(context_.clip, arrangement);
-	context_.kind = context_of(context_.owner, arrangement);
-	sync_timeline();
-	// A selected param is the param editor's lane, whatever selected it.
-	if (const std::optional<project::ParamTarget> target = f->selected(context_.owner)) {
-		const project::ParamAddress address =
-		    project::ParamAddress::of(context_.owner.owner, *target, context_.owner.clip_id);
-		const auto* editor = std::get_if<ParamEditor>(&editor_);
-		if (editor == nullptr || editor->address != address) {
-			editor_ = ParamEditor{.address = address};
-			restart_blink();
+	const Editor was = editor_;
+	follow_facts(*f);
+	// Another editor, or the param editor on another lane, starts its blinks over; the note editor's row blinks afresh.
+	const auto* was_param = std::get_if<ParamEditor>(&was);
+	const auto* param = param_editor();
+	if (was.index() != editor_.index()
+	    || (was_param != nullptr && param != nullptr && was_param->address != param->address)) {
+		restart_blink();
+		if (mode() == Mode::Note) {
+			row_blink_.reset();
 		}
-	}
-	else if (std::holds_alternative<ParamEditor>(editor_)) {
-		editor_ = Overview{};
-		pad_selection_mode_ = false;
-		restart_blink();
-	}
-	// The velocity shortcut remembered with no param selected is the note editor, whatever selected it; the note
-	// surface follows the editor in and out.
-	const bool notes = remembers_note_editor();
-	if (notes && std::holds_alternative<Overview>(editor_)) {
-		editor_ = NoteEditor{};
-		row_blink_.reset();
-		restart_blink();
-	}
-	else if (!notes && std::holds_alternative<NoteEditor>(editor_)) {
-		editor_ = Overview{};
-		restart_blink();
 	}
 	// A melodic clip's note editor edits the row its selected pad row shows: a scroll made under it (an undo putting
 	// the clip's scroll back) moves it to the row now there, as `main` reads the row from the pad row each time. A
@@ -246,9 +227,38 @@ void AutomationScene::refresh() {
 			}
 		}
 	}
-	if (services::NoteEditSession* s = edit_session(); s != nullptr && was_notes != (mode() == Mode::Note)) {
+	if (services::NoteEditSession* s = edit_session();
+	    s != nullptr && std::holds_alternative<NoteEditor>(was) != (mode() == Mode::Note)) {
 		s->take(mode() == Mode::Note ? services::NoteSurface::AUTOMATION_NOTES
 		                             : services::NoteSurface::AUTOMATION_PARAMS);
+	}
+}
+
+void AutomationScene::follow_facts(const bind::AutomationFacts& f) {
+	const bool arrangement = context_.kind == ContextKind::Arrangement;
+	context_.owner = f.owner_of(context_.clip, arrangement);
+	context_.kind = context_of(context_.owner, arrangement);
+	sync_timeline();
+	// A selected param is the param editor's lane, whatever selected it.
+	if (const std::optional<project::ParamTarget> target = f.selected(context_.owner)) {
+		const project::ParamAddress address =
+		    project::ParamAddress::of(context_.owner.owner, *target, context_.owner.clip_id);
+		const auto* editor = std::get_if<ParamEditor>(&editor_);
+		if (editor == nullptr || editor->address != address) {
+			editor_ = ParamEditor{.address = address};
+		}
+	}
+	else if (std::holds_alternative<ParamEditor>(editor_)) {
+		editor_ = Overview{};
+		pad_selection_mode_ = false;
+	}
+	// The velocity shortcut remembered with no param selected is the note editor, whatever selected it.
+	const bool notes = remembers_note_editor();
+	if (notes && std::holds_alternative<Overview>(editor_)) {
+		editor_ = NoteEditor{};
+	}
+	else if (!notes && std::holds_alternative<NoteEditor>(editor_)) {
+		editor_ = Overview{};
 	}
 }
 
@@ -485,7 +495,28 @@ bool AutomationScene::frame_driven() const {
 }
 
 void AutomationScene::navigation_restored() {
+	const int32_t before_scroll = timeline_.x_scroll;
+	const uint32_t before_zoom = timeline_.x_zoom;
 	refresh();
+	if (timeline_.x_zoom != before_zoom) {
+		// `initiateXZoom`'s pin square (`TimelineView::calculateZoomPinSquares`): where the two views line up.
+		const int64_t moved = static_cast<int64_t>(static_cast<int32_t>(static_cast<uint32_t>(before_scroll)
+		                                                                - static_cast<uint32_t>(timeline_.x_scroll)))
+		                      << 16;
+		const auto pin = static_cast<int32_t>(
+		    base::trunc_div(moved, static_cast<int64_t>(timeline_.x_zoom) - static_cast<int64_t>(before_zoom)));
+		slides_.ask_zoom(gfx::grid::ZoomParams{
+		    .old_zoom = static_cast<int32_t>(before_zoom),
+		    .new_zoom = static_cast<int32_t>(timeline_.x_zoom),
+		    .pin_square_from = pin,
+		    .pin_square_to = pin,
+		    .t = 0,
+		});
+	}
+	else if (timeline_.x_scroll != before_scroll) {
+		// `initiateXScroll`: the new view slides in a column a step, from the side it moved to.
+		slides_.ask_scroll(static_cast<int8_t>(timeline_.x_scroll > before_scroll ? 1 : -1));
+	}
 	base::notify::raise(base::notify::Dirty::GridMain);
 	base::notify::raise(base::notify::Dirty::GridSidebar);
 }
@@ -567,6 +598,11 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 	if (arming() && mode() != Mode::Overview && (!ctx.shift || !on)) {
 		return handled();
 	}
+	// A slide running: an editor's pads take no press, as `main`'s edit pads take none in the scroll and zoom modes
+	// (`editPadActionUIModes`); the shortcuts still select.
+	if (on && sliding() && mode() != Mode::Overview && !ctx.shift) {
+		return handled();
+	}
 	if (mode() == Mode::Param && (!ctx.shift || !on)) {
 		return editor_pad(event, ctx);
 	}
@@ -622,11 +658,15 @@ Result AutomationScene::open_cc_rename() {
 		ports_->automation_selection->cc_rename_asked();
 	}
 	if (!rename::target(rename::TargetId::MidiCc).can(ctx)) {
-		// `main` hands the view its focus back after the refusal, which flashes its shortcuts afresh.
+		// `main` hands the view its focus back after the refusal (`AutomationView::focusRegained`): its shortcuts
+		// flash afresh, and the knobs' indicators and the mod LEDs are set again.
 		stop_toggle_blinks();
+		if (ports_->automation_selection != nullptr) {
+			ports_->automation_selection->view_resumed();
+		}
 		return repainted();
 	}
-	rename::rename_scene().open(ctx);
+	rename::rename_scene().open(ctx, true);
 	Result r = handled();
 	(void)r.actions.push_back(shell::Action{
 	    .kind = shell::Action::Kind::Push,
@@ -755,8 +795,8 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 Result AutomationScene::turn(const UiEvent& event, const UiContext& ctx) {
 	switch (event.encoder) {
 	case EncoderRole::Horizontal:
-		// The overview's layout is fixed: a horizontal turn there moves nothing.
-		if (mode() == Mode::Overview) {
+		// The overview's layout is fixed: a horizontal turn there moves nothing; nor does one while a slide runs.
+		if (mode() == Mode::Overview || sliding()) {
 			return handled();
 		}
 		if (mode() == Mode::Note) {

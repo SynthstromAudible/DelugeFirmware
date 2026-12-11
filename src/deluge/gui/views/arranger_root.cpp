@@ -167,19 +167,6 @@ constexpr std::array<uint32_t, 5> kFollowUIModes{UI_MODE_HOLDING_HORIZONTAL_ENCO
                                                  UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, UI_MODE_HORIZONTAL_ZOOM,
                                                  UI_MODE_STEM_EXPORT, 0};
 
-/// @return Whether the arranger takes a status pad's press under another root in the UI mode now.
-[[nodiscard]] bool status_press_taken() {
-	switch (currentUIMode) {
-	case UI_MODE_NONE:
-	case UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON:
-	case UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION:
-	case UI_MODE_VIEWING_RECORD_ARMING:
-		return true;
-	default:
-		return false;
-	}
-}
-
 /// @return Whether the arranger takes an audition pad's press under another root in the UI mode now.
 [[nodiscard]] bool audition_press_taken() {
 	return currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
@@ -262,23 +249,23 @@ bool unhosted_record_and_timers() {
 	return changed;
 }
 
-/// @brief A sidebar pad of the arranger's taken by the scene while another root draws the sidebar: the buttons held
+/// @brief An audition pad of the arranger's taken by the scene while another root draws the sidebar: the buttons held
 ///        as the hardware holds them, X as that root's X hold (`UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON`), and
 ///        @p ui's sidebar drawn again.
-ActionResult unhosted_sidebar_pad(uint8_t x, int32_t y, int32_t velocity, UI* ui) {
+ActionResult unhosted_audition_pad(int32_t y, int32_t velocity, UI* ui) {
+	constexpr uint8_t x = kDisplayWidth + 1;
 	if (y < 0 || y >= kDisplayHeight) {
 		return ActionResult::DEALT_WITH;
 	}
 	if (getRootUI() == &arrangerView) {
 		return arrangerView.padAction(x, y, velocity);
 	}
-	const bool audition = x == kDisplayWidth + 1;
-	if (audition && currentUIMode == UI_MODE_MIDI_LEARN) {
+	if (currentUIMode == UI_MODE_MIDI_LEARN) {
 		learn_audition_pad(y, velocity);
 		return ActionResult::DEALT_WITH;
 	}
 	// A press the arranger takes in none of the root's modes (an automation pad held, say) does nothing.
-	if (velocity != 0 && !(audition ? audition_press_taken() : status_press_taken())) {
+	if (velocity != 0 && !audition_press_taken()) {
 		return ActionResult::DEALT_WITH;
 	}
 	// RECORD pressed since the last routine reaches the scene before the pad, as under the arranger.
@@ -297,6 +284,19 @@ ActionResult unhosted_sidebar_pad(uint8_t x, int32_t y, int32_t velocity, UI* ui
 
 } // namespace
 
+ActionResult arrangerAuditionPadUnder(int32_t y, int32_t velocity, UI* ui) {
+	return unhosted_audition_pad(y, velocity, ui);
+}
+
+void arrangerRowAuditionModeFollows(bool held) {
+	if (held) {
+		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
+	}
+	else if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION) {
+		currentUIMode = UI_MODE_NONE;
+	}
+}
+
 void arrangerArmingModeFollows(bool arming) {
 	if (arming && currentUIMode == UI_MODE_NONE) {
 		currentUIMode = UI_MODE_VIEWING_RECORD_ARMING;
@@ -306,12 +306,8 @@ void arrangerArmingModeFollows(bool arming) {
 	}
 }
 
-ActionResult ArrangerLegacyMembers::handleStatusPadAction(int32_t y, int32_t velocity, UI* ui) {
-	return unhosted_sidebar_pad(kDisplayWidth, y, velocity, ui);
-}
-
 ActionResult ArrangerLegacyMembers::handleAuditionPadAction(int32_t y, int32_t velocity, UI* ui) {
-	return unhosted_sidebar_pad(kDisplayWidth + 1, y, velocity, ui);
+	return unhosted_audition_pad(y, velocity, ui);
 }
 
 uint32_t ArrangerLegacyMembers::getMaxLength() {
@@ -320,29 +316,6 @@ uint32_t ArrangerLegacyMembers::getMaxLength() {
 
 uint32_t ArrangerLegacyMembers::getMaxZoom() {
 	return deluge::gui::shell_host::arrangement_rows().max_zoom();
-}
-
-bool ArrangerLegacyMembers::render_sidebar_unhosted(uint32_t which_rows, RGB image[][kDisplayWidth + kSideBarWidth],
-                                                    uint8_t occupancy_mask[][kDisplayWidth + kSideBarWidth]) {
-	if (image == nullptr) {
-		return true;
-	}
-	if (view.potentiallyRenderVUMeter(image)) {
-		return true;
-	}
-	const deluge::ui::gfx::grid::PadGrid pads = arranger_scene().sidebar_pads();
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		if ((which_rows & (1u << y)) == 0) {
-			continue;
-		}
-		for (int32_t x = kDisplayWidth; x < kDisplayWidth + kSideBarWidth; ++x) {
-			image[y][x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-		}
-		if (occupancy_mask != nullptr) {
-			PadLEDs::refreshSidebarOccupancy(image[y], occupancy_mask[y]);
-		}
-	}
-	return true;
 }
 
 void ArrangerLegacyMembers::graphics_routine_unhosted() {

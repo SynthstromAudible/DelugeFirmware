@@ -200,6 +200,9 @@ public:
 	/// @brief The record-arming view opened (@p arming) or ended: the UI mode the arranger's view holds while it is
 	///        open, which the buttons and pads the view hands on read.
 	virtual void arming_changed(bool arming) { (void)arming; }
+	/// @brief A track's row auditioned (@p held) or let go: the UI mode the arranger's audition holds, which the
+	///        buttons, the knobs and the session's launches read.
+	virtual void row_audition_changed(bool held) { (void)held; }
 };
 
 /// @brief Where the automation view goes when it is left for a view no `RootViews` request reaches as it does: each

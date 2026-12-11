@@ -298,8 +298,8 @@ void performMenuAction(const MenuActionRequest& req) {
 		// which `menu::context_for` picks only for an audio clip, so the current clip is one. The automation view over
 		// an audio clip makes the edit with its own scroll, zoom and popups; the audio clip scene, its.
 		if (automation_is(getRootUI())) {
-			if (::Clip* clip = getCurrentClip(); clip != nullptr && clip->type == ClipType::AUDIO) {
-				automation_audio_clip_length_to_sample(*static_cast<AudioClip*>(clip));
+			if (const ::Clip* clip = getCurrentClip(); clip != nullptr && clip->type == ClipType::AUDIO) {
+				automation_audio_clip_length_to_sample();
 			}
 		}
 		else {

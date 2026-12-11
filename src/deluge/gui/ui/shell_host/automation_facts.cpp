@@ -616,7 +616,7 @@ private:
 
 	/// Whether pad (@p x, @p y) is @p target's shortcut for @p owner: the song's own params by the global grid, a
 	/// MIDI clip's CCs by its CC grid, else the grid the owner's params are in (a sound's offered shortcuts, a kit's or
-	/// an audio clip's global ones), expression and arp params by their own pads.
+	/// an audio clip's global ones), arp params included; expression params by their own pads.
 	[[nodiscard]] static bool shortcut_names(const LaneOwner& owner, const ::Sound* sound, uint8_t x, uint8_t y,
 	                                         ParamTarget target) {
 		const std::optional<ParamTarget>& global = params::kGlobalParamShortcuts[x][y];
@@ -636,9 +636,8 @@ private:
 		const std::optional<ParamTarget>& sound_cell = params::kSoundParamShortcuts[x][y];
 		const std::optional<ParamTarget> offered_cell =
 		    sound_cell && sound != nullptr ? offered(*sound, *sound_cell) : sound_cell;
-		if (target.space == ParamSpace::ARP) {
-			return offered_cell == target || global == target;
-		}
+		// An arp param, as every other, by the grid its owner's params are in: main's getLastSelectedParamShortcut
+		// searches the global grid alone for a global owner.
 		return owner.plugin == OwnerPlugin::INSTRUMENT ? offered_cell == target : global == target;
 	}
 };
@@ -800,6 +799,7 @@ public:
 	[[nodiscard]] bool vu_meter_on() const override { return view.knobFocus().vu_meter; }
 
 	void arming_changed(bool arming) override { arrangerArmingModeFollows(arming); }
+	void row_audition_changed(bool held) override { arrangerRowAuditionModeFollows(held); }
 };
 
 } // namespace

@@ -972,14 +972,11 @@ RULES = [
     ),
     (
         # The arranger's root view is the arranger scene: code outside it asks `arranger_root.h`'s functions, or
-        # compares against or roots `arrangerView` by address, and calls none of its members. The automation root hands
-        # an arrangement-context audition on a row with no track to the arranger's own path, as `main`'s view does,
-        # and the pad driver's fade calls members by name; the arranger's root defines them.
+        # compares against or roots `arrangerView` by address, and calls none of its members; the arranger's root
+        # defines them.
         "arranger-view-members",
         (
             "src/**",
-            "src/deluge/gui/views/automation_root.cpp",
-            "src/deluge/hid/led/pad_leds.cpp",
             "src/deluge/gui/views/arranger_root.*",
         ),
         "symbol",

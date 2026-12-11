@@ -263,9 +263,9 @@ concept RootHooksType = std::derived_from<H, RootHooks> && requires { typename H
 /// the triplets LED) are told apart and answered by the scene instead.
 /// @tparam SceneT A root scene (`is_root()`) with `open(std::optional<project::ClipAddress>, const project::Song*)`
 ///                and `clip()`, the clip it shows.
-/// @tparam LegacyMembers The members legacy code calls on the view by name, mixed in. While another root draws the
-///         view's sidebar or runs its graphics routine by name (the automation view's arranger context), the view hands
-///         both to the mixin's `render_sidebar_unhosted` and `graphics_routine_unhosted`, when it declares them.
+/// @tparam LegacyMembers The members legacy code calls on the view by name, mixed in. While another root runs the
+///         view's graphics routine by name (the automation view's arranger context), the view hands it to the mixin's
+///         `graphics_routine_unhosted`, when it declares one.
 /// @tparam Hooks The view's hooks (`RootHooks`' set): a hooks type whose list names exactly the hooks it provides.
 template <typename SceneT, typename LegacyMembers = NoLegacyMembers, RootHooksType Hooks = NoRootHooks>
 class ShellRootView final : public RootUI, public LegacyMembers {
@@ -546,14 +546,9 @@ public:
 		return true;
 	}
 
-	/// @brief The shell's sidebar; drawn by name under another root, the mixin's.
+	/// @brief The shell's sidebar.
 	bool renderSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
 	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) override {
-		if constexpr (requires(LegacyMembers& m) { m.render_sidebar_unhosted(whichRows, image, occupancyMask); }) {
-			if (getRootUI() != this) {
-				return LegacyMembers::render_sidebar_unhosted(whichRows, image, occupancyMask);
-			}
-		}
 		if (image == nullptr || leaving()) {
 			return true;
 		}

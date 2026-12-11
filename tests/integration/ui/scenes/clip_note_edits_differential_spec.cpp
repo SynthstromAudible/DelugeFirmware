@@ -73,18 +73,18 @@ struct LedgerCase {
 /// @brief The D-row the velocity editor's screen under a held pad stands for: the velocity the press set, as `main`
 ///        draws it, where legacy's screen kept the default velocity.
 constexpr uint16_t kHeldVelocityValueRow = 302;
-/// @brief The D-row the velocity editor's row-length, rotate and quantize turns stand for: the scene's grid shows every
-///        row those turns change, where `main` asks for the one note row's and leaves the others stale.
-constexpr uint16_t kRowEditStaleRow = 304;
 /// @brief The D-row the param editor's two-pad press stands for: `main` shows the values at both ends ("L: x" and
 ///        "R: y"), where legacy's frames showed one, centred.
 constexpr uint16_t kTwoPadValuesRow = 307;
 /// @brief A legacy model with pads held in the param editor: `main` keeps both ends' values on the screen until the
 ///        last pad of a two-pad press is let go.
 constexpr std::string_view kParamPadsHeld = "c root=t ui=t auto=p ";
-/// @brief The presses a legacy model counts while `main` can still show a two-pad press's ends: one held is enough,
-///        as `main` keeps them until the last pad is let go.
-constexpr uint8_t kPressesHeld = 1;
+/// @brief The presses a legacy model counts when a two-pad press shows both ends on `main`: the mask holds from there
+///        until no pad is held, as `main` keeps them until the press's last pad is let go.
+constexpr uint8_t kTwoPadPresses = 2;
+/// @brief Walk 5's SHIFT presses in the sound menu over the param editor: the steps `main`'s shortcut overlay shows in.
+constexpr size_t kShortcutOverlayFrom = 97;
+constexpr size_t kShortcutOverlayUntil = 130;
 /// @brief The D-row SHIFT in the sound menu over the param editor stands for: `main` draws its shortcut overlay, where
 ///        legacy's frames kept the param editor's pads.
 constexpr uint16_t kMenuShortcutOverlayRow = 308;
@@ -437,9 +437,6 @@ void add_clip_groups(std::vector<LedgerCase>& out, cn::SongKind k) {
 		        .tap(ButtonId::Clip));
 		out.back().c.mask.oled_d_row = kHeldVelocityValueRow;
 		out.back().c.mask.oled_when = " mode=c root=t ui=t auto=n ";
-		// The tempo encoder's quantize redraws every row of the velocity editor, as a row-length turn does.
-		out.back().c.mask.stale_d_row = kRowEditStaleRow;
-		out.back().c.mask.stale_when = " mode=48000000 root=t ui=t auto=n ";
 	}
 	{
 		Steps s;
@@ -453,8 +450,6 @@ void add_clip_groups(std::vector<LedgerCase>& out, cn::SongKind k) {
 		        .up(kAudition, r.r2)
 		        .back()
 		        .tap(ButtonId::Clip));
-		out.back().c.mask.stale_d_row = kRowEditStaleRow;
-		out.back().c.mask.stale_when = " root=t ui=t auto=n ";
 	}
 }
 
@@ -878,7 +873,7 @@ std::vector<LedgerCase> walks() {
 			diff::Mask& mask = out.back().c.mask;
 			mask.oled_d_row = kTwoPadValuesRow;
 			mask.oled_when = kParamPadsHeld;
-			mask.oled_min_presses = kPressesHeld;
+			mask.oled_latch_presses = kTwoPadPresses;
 		}
 		if (seed == 5) {
 			// SHIFT pressed in the sound menu over the param editor: `main` draws its shortcut overlay there, every
@@ -893,6 +888,8 @@ std::vector<LedgerCase> walks() {
 			mask.stale_d_row = kMenuShortcutOverlayRow;
 			mask.stale_when = kMenuOverParamEditor;
 			mask.stale_after_when = kMenuOverParamEditor;
+			mask.masks_from_step = kShortcutOverlayFrom;
+			mask.masks_until_step = kShortcutOverlayUntil;
 		}
 		if (seed == 8) {
 			// A mute pad under the sound menu over the clip view: `main` closes the menu, legacy kept it until BACK;
@@ -1085,10 +1082,12 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 				if (const std::optional<MainFix> fix = main_fix_for(lc.c.name)) {
 					// every step runs, so the next case starts from a rig the case left as it ends
 					const std::vector<diff::Frame> got = diff::record(c, live);
+					const std::vector<bool> latched = diff::oled_latches(c.mask, *frames);
 					size_t step = 0;
 					std::string_view field;
 					while (step < std::min(got.size(), frames->size())
-					       && (field = diff::first_difference((*frames)[step], got[step], c.mask,
+					       && (field = diff::first_difference((*frames)[step], got[step],
+					                                          diff::mask_at(c.mask, step, latched[step]),
 					                                          step > 0 ? &(*frames)[step - 1] : nullptr))
 					              .empty()) {
 						++step;

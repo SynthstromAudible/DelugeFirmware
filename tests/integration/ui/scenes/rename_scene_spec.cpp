@@ -61,6 +61,8 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 
+#include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdint>
 #include <cstdlib>
@@ -612,6 +614,18 @@ std::filesystem::path oracle_dir() {
 	return std::filesystem::path{GOLDEN_ROOT} / "ui" / "automation_oracle" / "rename";
 }
 
+/// @brief The cases recorded from legacy's `RenameMidiCCUI`, which is gone: a file of theirs deleted cannot be recorded
+///        again.
+constexpr auto kLegacyRecorded = std::to_array<std::string_view>({
+    "cc74_opened_then_waits",
+    "cc74_opens_empty_unlabelled",
+    "cc74_opens_on_its_label",
+    "cc74_typed_and_cancelled",
+    "cc74_typed_and_confirmed",
+    "pitch_bend_refused_then_waits",
+    "pitch_bend_refuses",
+});
+
 /// @brief The frozen frames for @p name, legacy's UI mode left out (`without_legacy_fields`) and the interpolation
 ///        flash's phase read as `InterpPhase` reads it, or none when there is no such file or it does not decode.
 std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
@@ -912,6 +926,16 @@ describe rename_typing("scenes::rename::RenameScene typing", $ {
 		const ShellAction* removal = find_action(done, ShellAction::Kind::Remove);
 		expect(removal).not_().to_be_null();
 		expect(static_cast<int>(removal->pop_to)).to_equal(static_cast<int>(rename::kRenameSceneKind));
+	});
+
+	it("types a press on its first grid pass when no pad opened it", _ {
+		select_language();
+		spec::SongFixture f = kit_fixture();
+		Rig r;
+		r.open_rename(context_of(f), TargetId::Drum);
+		r.clock = 10;
+		r.type('K');
+		expect(std::string{rename_scene().entered_text()}).to_equal(std::string{"K"});
 	});
 
 	it("commits a track name into the output's record, which a save writes", _ {
@@ -1662,6 +1686,43 @@ describe rename_cc_oracle("scenes::rename a MIDI CC's rename against RenameMidiC
 		}
 	});
 
+	it("sets the knobs' indicators and the mod LEDs again on a refused rename, as main's view regaining its focus does", _ {
+		namespace diff = deluge::ui::test::differential;
+		namespace am = deluge::ui::test::automation;
+		am::Rig rig{am::SongKind::MIDI};
+		am::ShimSide side{rig};
+		side.enter();
+		uint32_t at = diff::kFirstFrameMs;
+		(void)side.frame(at);
+		const auto feed = [&](const std::vector<diff::Step>& steps) {
+			for (const diff::Step& step : steps) {
+				side.feed(step, ++at);
+				(void)side.frame(at);
+			}
+		};
+		feed(cc_oracle::Steps{}.pad(cc_oracle::kPitchBendX, cc_oracle::kPitchBendY).s);
+		const auto lit = [] {
+			std::string out;
+			for (int32_t k = 0; k < NUM_LEVEL_INDICATORS; ++k) {
+				out += std::format("{} ", indicator_leds::knobIndicatorLevels[k]);
+			}
+			for (const indicator_leds::LED led : indicator_leds::modLed) {
+				out += indicator_leds::ledStates[static_cast<int32_t>(led)] ? '1' : '0';
+			}
+			return out;
+		};
+		const std::string before = lit();
+		for (int32_t k = 0; k < NUM_LEVEL_INDICATORS; ++k) {
+			indicator_leds::knobIndicatorLevels[k] = 99;
+		}
+		for (const indicator_leds::LED led : indicator_leds::modLed) {
+			indicator_leds::ledStates[static_cast<int32_t>(led)] = !indicator_leds::ledStates[static_cast<int32_t>(led)];
+		}
+		feed(cc_oracle::Steps{}.shift_pad(11, 5).s);
+		expect(deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()).to_be_false("refused");
+		expect(lit()).to_equal(before);
+	});
+
 	it("shows the frames legacy's rename showed, opened from the automation view", _ {
 		namespace diff = deluge::ui::test::differential;
 		deluge::ui::test::automation::Rig rig{deluge::ui::test::automation::SongKind::MIDI};
@@ -1669,6 +1730,11 @@ describe rename_cc_oracle("scenes::rename a MIDI CC's rename against RenameMidiC
 			cc_oracle::CcSide live{rig, cc.labelled};
 			// `RENAME_CC_ORACLE_OUT` freezes a case with no file yet from the view as it stands.
 			if (const char* out = std::getenv("RENAME_CC_ORACLE_OUT"); out != nullptr && !cc_oracle::frozen(cc.c.name)) {
+				const bool from_legacy = std::ranges::contains(cc_oracle::kLegacyRecorded, std::string_view{cc.c.name});
+				expect(from_legacy).to_be_false(cc.c.name + " has no file, and legacy's view that recorded it is gone: restore it");
+				if (from_legacy) {
+					continue;
+				}
 				std::ofstream{std::filesystem::path{out} / diff::frozen_file_name(cc.c.name)}
 				    << diff::frozen_encode(diff::record(cc.c, live));
 				continue;

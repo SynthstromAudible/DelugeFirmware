@@ -113,9 +113,9 @@ struct Mask {
 	uint16_t oled_d_row = 0;            ///< non-zero: the OLED is left out, for this D-row
 	/// Non-empty: the OLED is left out (for `oled_d_row`) only in the frames whose legacy model contains this text.
 	std::string_view oled_when{};
-	/// Non-zero: the OLED is left out (for `oled_d_row`) only in the frames whose legacy model also counts at least
-	/// this many edit pad presses (`presses=N`).
-	uint8_t oled_min_presses = 0;
+	/// Non-zero: the OLED is left out (for `oled_d_row`) only from a frame whose legacy model counts at least this many
+	/// edit pad presses (`presses=N`) up to the next frame whose legacy model counts none.
+	uint8_t oled_latch_presses = 0;
 	/// Non-empty: the masked pads are left out only in the frames whose legacy model contains this text.
 	std::string_view pads_when{};
 	/// Non-empty: the frames whose models, both sides', contain this text are left out whole; one side's alone is
@@ -150,6 +150,11 @@ struct Mask {
 	uint16_t oled_area_d_row = 0;
 	std::array<OledArea, 2> oled_areas{};
 	std::string_view oled_area_when{};
+	/// Non-zero: the pads, model, `stale=` and popups masks hold only from this step's frame on (up to
+	/// `masks_until_step`); the frames before are compared whole in those fields.
+	size_t masks_from_step = 0;
+	/// Non-zero: the pads, model, `stale=` and popups masks hold only in the frames before this step's.
+	size_t masks_until_step = 0;
 
 	/// @brief Leave pad (@p x, @p y) out, for @p d_row.
 	/// @param x The column. @param y The row. @param d_row The D-row number.
@@ -305,9 +310,8 @@ struct Divergence {
 	    && scene.model.find(mask.skip_when) != std::string::npos) {
 		return {};
 	}
-	const bool oled_masked = mask.oled_d_row != 0
-	                         && (mask.oled_when.empty() || legacy.model.find(mask.oled_when) != std::string::npos)
-	                         && (mask.oled_min_presses == 0 || model_presses(legacy.model) >= mask.oled_min_presses);
+	const bool oled_masked =
+	    mask.oled_d_row != 0 && (mask.oled_when.empty() || legacy.model.find(mask.oled_when) != std::string::npos);
 	const bool oled_area_masked =
 	    mask.oled_area_d_row != 0
 	    && (mask.oled_area_when.empty() || legacy.model.find(mask.oled_area_when) != std::string::npos);
@@ -342,6 +346,42 @@ struct Divergence {
 	return {};
 }
 
+/// @brief @p mask as it holds in the frame after step @p step: outside its step window (`masks_from_step`,
+///        `masks_until_step`) its pads, model, `stale=` and popups masks are dropped, and its OLED mask is dropped
+///        while its press latch (`oled_latch_presses`) is not @p oled_latched.
+[[nodiscard]] inline Mask mask_at(const Mask& mask, size_t step, bool oled_latched) {
+	Mask out = mask;
+	const bool in_window = step >= mask.masks_from_step && (mask.masks_until_step == 0 || step < mask.masks_until_step);
+	if (!in_window) {
+		out.pads.reset();
+		out.model_d_row = 0;
+		out.stale_d_row = 0;
+		out.popups_d_row = 0;
+	}
+	if (mask.oled_latch_presses != 0 && !oled_latched) {
+		out.oled_d_row = 0;
+	}
+	return out;
+}
+
+/// @return For each of @p legacy's frames, whether @p mask's press latch holds there: set by a frame counting at least
+///         `oled_latch_presses` edit pad presses, cleared by one counting none.
+[[nodiscard]] inline std::vector<bool> oled_latches(const Mask& mask, std::span<const Frame> legacy) {
+	std::vector<bool> out(legacy.size(), false);
+	bool latched = false;
+	for (size_t i = 0; i < legacy.size(); ++i) {
+		const int presses = model_presses(legacy[i].model);
+		if (mask.oled_latch_presses != 0 && presses >= mask.oled_latch_presses) {
+			latched = true;
+		}
+		else if (presses == 0) {
+			latched = false;
+		}
+		out[i] = latched;
+	}
+	return out;
+}
+
 /// @brief The time of the frame before the first step: a side may use the time before it to settle (a scene's
 ///        waveform reads), and steps follow it a millisecond apart, too close for any blink to change phase.
 inline constexpr uint32_t kFirstFrameMs = 1000;
@@ -365,6 +405,7 @@ inline constexpr uint32_t kFirstFrameMs = 1000;
 		recorded.push_back(legacy.frame(at));
 	}
 
+	const std::vector<bool> latched = oled_latches(c.mask, recorded);
 	scene.enter();
 	std::string inputs;
 	at = kFirstFrameMs;
@@ -380,7 +421,8 @@ inline constexpr uint32_t kFirstFrameMs = 1000;
 		    && (c.mask.resume_at_step == 0 || i < c.mask.resume_at_step)) {
 			continue;
 		}
-		const std::string_view field = first_difference(recorded[i], got, c.mask, i > 0 ? &recorded[i - 1] : nullptr);
+		const std::string_view field =
+		    first_difference(recorded[i], got, mask_at(c.mask, i, latched[i]), i > 0 ? &recorded[i - 1] : nullptr);
 		if (field.empty()) {
 			continue;
 		}

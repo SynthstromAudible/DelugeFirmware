@@ -42,11 +42,9 @@ ClipFrame automation_frame(project::ClipAddress /*clip*/, FrameUse use) {
 	switch (use) {
 	case FrameUse::EXPLODE:
 		clip_context();
-		if (clip.type == ClipType::INSTRUMENT) {
-			instrumentClipView.recalculateColours();
-		}
-		off_screen_rows(clip);
+		// The pads recalculate the clip's row colours, which its off-screen rows are drawn in.
 		automation_transition_pads(image, occupancy);
+		off_screen_rows(clip);
 		break;
 	case FrameUse::EXPAND:
 		clip_context();

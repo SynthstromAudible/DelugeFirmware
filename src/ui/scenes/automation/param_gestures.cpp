@@ -26,6 +26,7 @@
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/services/clip_controls.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
@@ -42,14 +43,6 @@ using shell::Result;
 using shell::UiContext;
 using shell::UiEvent;
 using widgets::core::EncoderRole;
-
-/// @brief How a pattern load pastes: CROSS SCREEN held keeps the clip's notes, SCALE held keeps the pattern's scale.
-bind::PatternPaste pattern_paste(const UiContext& ctx) {
-	if (ctx.held.has(ButtonId::CrossScreen)) {
-		return bind::PatternPaste::NoOverwrite;
-	}
-	return ctx.held.has(ButtonId::Scale) ? bind::PatternPaste::NoScaling : bind::PatternPaste::Plain;
-}
 
 /// @brief The ticks one automation node spans: a range's ends are written one node wide.
 constexpr int32_t kNodeWidth = 3;
@@ -621,12 +614,7 @@ Result AutomationScene::x_enc_button(bool on, const UiContext& ctx) {
 		const bind::SaveLoadHold hold = save_load_hold();
 		if (hold != bind::SaveLoadHold::None) {
 			end_save_load_hold();
-			if (hold == bind::SaveLoadHold::Save) {
-				(void)screen->open_pattern_save();
-			}
-			else {
-				(void)screen->open_pattern_load(pattern_paste(ctx));
-			}
+			services::open_pattern_browser(*screen, hold, ctx);
 			return repainted();
 		}
 	}

@@ -671,6 +671,20 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		expect(seen).to_equal(PadForwardTarget::None);
 	});
 
+	it("closes the menu on a mute pad over the instrument clip view with SHIFT held and no UI mode", _ {
+		// main's `SoundEditor::padAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`):
+		// `potentialShortcutPadAction` declines a sidebar pad, the `instrumentClipView` arm takes only the audition
+		// column, so the mute column reaches the tail, `currentUIMode == UI_MODE_NONE && on` -> `exitCompletely()`.
+		GlobalGuestGuard guest_guard;
+		UiStackGuard ui_guard;
+		spec::SongFixture fx = spec::make_synth_song();
+		expect(open_shortcut_over(&instrumentClipView, fx.clip, 8, 7)).to_be_true();
+		currentUIMode = UI_MODE_NONE;
+		ShiftHeld shift;
+		(void)shellHostUI.padAction(kDisplayWidth, 2, 64);
+		expect(seen).to_equal(PadForwardTarget::Exit);
+	});
+
 	it("does not dereference a null clip", _ {
 		// The port guards a null `getCurrentClip()`; main's `SoundEditor::isEditingAutomationViewParam`
 		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) dereferences it unguarded and is left as it is.

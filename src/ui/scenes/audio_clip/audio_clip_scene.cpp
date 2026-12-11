@@ -220,10 +220,9 @@ deluge::project::AudioMode AudioClipScene::audio_mode() const {
 bool AudioClipScene::on_enter(const SceneId& id) {
 	(void)id;
 	// `AudioClipView::opened` (`origin/main:src/deluge/gui/views/audio_clip_view.cpp`). `uiNeedsRendering(this)` is the
-	// shell's business in immediate mode, and `getCurrentClip()->onAutomationClipView = false`
-	// is a flag main's automation view reads -- not ported, because `automationView` is on
-	// `scenes-no-root-ui`'s forbidden list and nothing in this layer reads the flag either. What is
-	// left is the tick-square latch and `focusRegained`, in legacy's own order.
+	// shell's business in immediate mode, and `getCurrentClip()->onAutomationClipView = false` is the root view's
+	// focus (`audio_clip_root.cpp`), as it is a flag of the legacy clip this layer does not reach. What is left is the
+	// tick-square latch and `focusRegained`, in legacy's own order.
 	must_redraw_tick_squares_ = true;
 	flashed_ticks_ = filled_no_tick(); // the PIC's latch, as `clearTickSquares` leaves it between views
 	// An entry starts with no button latch: every way into the view leaves legacy's mode word clear, and the scene is

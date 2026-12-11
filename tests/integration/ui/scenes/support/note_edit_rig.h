@@ -1016,6 +1016,8 @@ private:
 				exitUIMode(slide);
 			}
 		}
+		// The automation view's slide ends too: the frames compare settled views.
+		deluge::ui::scenes::automation::automation_scene().finish_slides();
 		// The device's main loop pops the notice queue on every pass (`drain_notifications`) unless the guest, whose
 		// shell shows them, is current. The capture saw each notice as it was pushed, and legacy's display draws none
 		// into the frame, so the ones that pass would take go: a later guest must not show them. A cancel still takes

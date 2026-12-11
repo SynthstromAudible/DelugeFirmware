@@ -34,6 +34,27 @@ bool is_mod_encoder(ButtonId b) {
 
 } // namespace
 
+void open_pattern_browser(bind::ClipScreen& screen, bind::SaveLoadHold hold, const shell::UiContext& ctx) {
+	switch (hold) {
+	case bind::SaveLoadHold::Save:
+		(void)screen.open_pattern_save();
+		break;
+	case bind::SaveLoadHold::Load: {
+		bind::PatternPaste paste = bind::PatternPaste::Plain;
+		if (ctx.held.has(ButtonId::CrossScreen)) {
+			paste = bind::PatternPaste::NoOverwrite;
+		}
+		else if (ctx.held.has(ButtonId::Scale)) {
+			paste = bind::PatternPaste::NoScaling;
+		}
+		(void)screen.open_pattern_load(paste);
+		break;
+	}
+	case bind::SaveLoadHold::None:
+		break;
+	}
+}
+
 bool ClipControls::button(ButtonId b, bool on, const shell::UiContext& ctx, const bind::KeyboardClip& clip, bool idle) {
 	bind::ClipScreen* const s = screen();
 	const bind::SaveLoadHold hold = s != nullptr ? s->hold() : bind::SaveLoadHold::None;
@@ -46,7 +67,7 @@ bool ClipControls::button(ButtonId b, bool on, const shell::UiContext& ctx, cons
 			(void)s->open_midi_device_browser(true);
 		}
 		else if (b == ButtonId::XEnc) {
-			(void)s->open_pattern_save();
+			open_pattern_browser(*s, hold, ctx);
 		}
 		else if ((b == ButtonId::Synth || b == ButtonId::Kit || b == ButtonId::Midi) && b == button_of(clip.kind)) {
 			(void)s->open_preset_save();
@@ -62,9 +83,7 @@ bool ClipControls::button(ButtonId b, bool on, const shell::UiContext& ctx, cons
 		}
 		else if (b == ButtonId::XEnc) {
 			s->end_hold();
-			(void)s->open_pattern_load(ctx.held.has(ButtonId::CrossScreen) ? bind::PatternPaste::NoOverwrite
-			                           : ctx.held.has(ButtonId::Scale)     ? bind::PatternPaste::NoScaling
-			                                                               : bind::PatternPaste::Plain);
+			open_pattern_browser(*s, hold, ctx);
 		}
 		else if (b == ButtonId::Synth || b == ButtonId::Kit || b == ButtonId::Midi) {
 			s->end_hold();

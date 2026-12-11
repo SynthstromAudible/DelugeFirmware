@@ -39,6 +39,7 @@
 #include "cppspec.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -441,6 +442,31 @@ std::filesystem::path oracle_file(const std::filesystem::path& dir, std::string_
 	return dir / (std::string{name} + ".txt");
 }
 
+/// @brief The cases legacy's view recorded: their gestures went through the view before its writes went through the
+///        port, which no view does any more, so a file of theirs deleted cannot be recorded again.
+constexpr auto kLegacyRecorded = std::to_array<std::string_view>({
+    "clear",
+    "clear_all_arrangement",
+    "clear_all_kit_affect_entire",
+    "copy_then_paste_one_window_right",
+    "cv_copy_expression_paste_one_window_right",
+    "fill_linear_squares_2_to_9",
+    "fill_linear_squares_2_to_9_interpolation_off",
+    "fill_linear_to_column_at_length",
+    "paste_while_playing",
+    "rename_cc_74",
+    "shift_right_one_square",
+    "write_at_knobs_no_pad",
+    "write_at_knobs_no_pad_kit_affect_entire",
+    "write_at_knobs_no_pad_playing",
+    "write_at_knobs_unautomated_lane",
+    "write_region_beside_range",
+    "write_region_inside_range",
+    "write_region_makes_cable",
+    "write_region_marks_synth_edited",
+    "write_region_square_3",
+});
+
 /// @brief The directory the oracle is kept in.
 std::filesystem::path oracle_dir() {
 	return std::filesystem::path{DELUGE_REPO_ROOT} / "tests" / "golden" / "ui" / "automation_oracle" / "edits";
@@ -516,6 +542,11 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		for (const OracleCase& c : oracle_cases()) {
 			const std::filesystem::path path = oracle_file(out, c.name);
 			if (std::filesystem::exists(path)) {
+				continue;
+			}
+			const bool from_legacy = std::ranges::contains(kLegacyRecorded, c.name);
+			expect(from_legacy).to_be_false(std::string{c.name} + " has no file, and legacy's view that recorded it is gone: restore it");
+			if (from_legacy) {
 				continue;
 			}
 			RootRun run{c.song, c.playing};

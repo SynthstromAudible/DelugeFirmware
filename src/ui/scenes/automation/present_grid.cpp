@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace deluge::ui::scenes::automation {
@@ -227,7 +228,21 @@ void AutomationScene::blink_selected_row(widgets::grid::GridFrame& frame) {
 void AutomationScene::render_grid(widgets::grid::GridFrame& frame) {
 	refresh();
 	blink_selected_row(frame);
-	views::grid::automation(frame, present_grid());
+	const views::grid::AutomationGrid grid = present_grid();
+	// A slide a restored navigation asked for starts from the last settled pads and slides to the new view, painted
+	// into a grid of its own (`renderMainPads` into `imageStore`, as `TimelineView::setupScroll` and `initiateXZoom`
+	// do); the pads the view draws once it ends are what the next slide starts from.
+	const gfx::grid::Rect main_rect{.x = 0, .y = 0, .w = views::grid::kAutomationColumns, .h = frame.bounds().h};
+	const auto paint = [&](widgets::grid::GridFrame& main) { views::grid::automation_main(main, grid); };
+	const bool slid = slides_.step(frame, main_rect, paint);
+	if (!slid) {
+		slides_.settle(frame, main_rect, paint);
+	}
+	views::grid::automation_sidebar(frame, grid);
+	if (slid) {
+		// The shortcut blinks wait for the settled view.
+		return;
+	}
 
 	// The toggles' shortcuts, as legacy's `blinkShortcuts`: interpolation's while it is on, outside the note editor;
 	// pad selection's while the editor is in it.
@@ -258,16 +273,46 @@ void AutomationScene::render_grid(widgets::grid::GridFrame& frame) {
 	frame.grid_gate().request_repaint_after(widgets::grid::ms_to_next_step(*blink_anchor_ms_, now), now);
 }
 
-gfx::grid::PadGrid AutomationScene::transition_pads() {
+gfx::grid::PadGrid AutomationScene::transition_pads(const TransitionDraw& how) {
 	gfx::grid::PadGrid grid{gfx::grid::kDelugeGrid};
+	const bind::AutomationFacts* f = facts();
+	if (f == nullptr) {
+		return grid;
+	}
+	const AutomationContext context = context_;
+	const Editor editor = editor_;
+	const timeline::TimelineState timeline = timeline_;
+	const bool pad_selection = pad_selection_mode_;
+	if (how.opening) {
+		// As `open` sets the context up, the entry asked for left waiting for it.
+		const bool arrangement = next_from() == bind::AutomationEntry::From::ARRANGEMENT;
+		context_.clip = arrangement ? std::nullopt : how.clip;
+		context_.kind = arrangement ? ContextKind::Arrangement : ContextKind::InstrumentClip;
+		editor_ = Overview{};
+		pad_selection_mode_ = false;
+	}
+	follow_facts(*f);
+	views::grid::AutomationGrid d = present_grid();
+	std::visit(
+	    [&how](auto& body) {
+		    if constexpr (requires { body.undefined; }) {
+			    if (!how.draw_undefined) {
+				    body.undefined = {};
+			    }
+		    }
+	    },
+	    d.body);
 	widgets::core::InputSnapshot input{};
 	widgets::core::RepaintGate gate{};
 	widgets::core::FrameContext ctx{input, gate};
 	// A frame of its own, taking no input: the pads as the scene's tick would draw them.
 	widgets::grid::GridFrame frame =
 	    widgets::grid::root_grid_frame(grid, ctx, widgets::core::InputMask::none(), nullptr, nullptr, true);
-	refresh();
-	views::grid::automation(frame, present_grid());
+	views::grid::automation(frame, d);
+	context_ = context;
+	editor_ = editor;
+	timeline_ = timeline;
+	pad_selection_mode_ = pad_selection;
 	return grid;
 }
 

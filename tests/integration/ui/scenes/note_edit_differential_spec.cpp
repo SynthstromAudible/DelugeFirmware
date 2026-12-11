@@ -129,9 +129,9 @@ constexpr uint16_t kTwoPadValuesRow = 307;
 ///        `main` keeps both ends' values on the screen until the last pad of a two-pad press is let go, a third press
 ///        included.
 constexpr std::string_view kParamPadsHeld = "c root=t ui=t auto=p ";
-/// @brief The presses a legacy model counts while `main` can still show a two-pad press's ends: one held is enough,
-///        as `main` keeps them until the last pad is let go.
-constexpr uint8_t kPressesHeld = 1;
+/// @brief The presses a legacy model counts when a two-pad press shows both ends on `main`: the mask holds from there
+///        until no pad is held, as `main` keeps them until the press's last pad is let go.
+constexpr uint8_t kTwoPadPresses = 2;
 /// @brief The D-row SHIFT in the sound menu over the param editor stands for: `main` draws its shortcut overlay, where
 ///        legacy's frames kept the param editor's pads.
 constexpr uint16_t kMenuShortcutOverlayRow = 308;
@@ -147,6 +147,14 @@ constexpr std::string_view kMenuOverOverview = " root=t ui=m auto=o ";
 constexpr uint16_t kRangeThirdPressRow = 310;
 /// @brief The columns walk 2's later presses write, after its range's first pad is let go.
 constexpr std::array<uint8_t, 2> kThirdPressColumns{4, 5};
+/// @brief The step a case entered through the velocity shortcut opens the velocity editor on: the shortcut's press,
+///        after the audition's.
+constexpr size_t kVelocityEditorOpens = 2;
+/// @brief Walk 2's third press, from which its columns differ.
+constexpr size_t kThirdPressStep = 123;
+/// @brief Walk 1's SHIFT held in the sound menu over the param editor: the steps `main`'s shortcut overlay shows in.
+constexpr size_t kShortcutOverlayFrom = 33;
+constexpr size_t kShortcutOverlayUntil = 41;
 /// @brief A legacy model in the param editor.
 constexpr std::string_view kParamEditor = " root=t ui=t auto=p ";
 /// @brief The D-row the notices raised over the clip view stand for: `main` shows them on its console and popup layers
@@ -272,6 +280,9 @@ std::vector<LedgerCase> cases() {
 		mask.pads_when = {};
 		mask.model_d_row = kFoldedRowNameRow;
 		mask.model_when = {};
+		// From the velocity editor's opening, where the fold first draws its drums' notes; the frames before it are
+		// compared whole.
+		mask.masks_from_step = kVelocityEditorOpens;
 	};
 	constexpr std::array kSongs{K::SYNTH, K::KIT, K::KIT_AFFECT_ENTIRE, K::MIDI};
 	auto song_name = [](K k) {
@@ -916,6 +927,8 @@ std::vector<LedgerCase> walks() {
 				}
 			}
 			mask.pads_when = kMenuOverParamEditor;
+			mask.masks_from_step = kShortcutOverlayFrom;
+			mask.masks_until_step = kShortcutOverlayUntil;
 			break;
 		case 2:
 			// The third press during the range writes one node, as `main` does, where legacy wrote the column.
@@ -925,13 +938,14 @@ std::vector<LedgerCase> walks() {
 				}
 			}
 			mask.pads_when = kParamEditor;
+			mask.masks_from_step = kThirdPressStep;
 			[[fallthrough]];
 		case 5:
 		case 6:
 			// Two pads held in the param editor: `main` shows both ends' values.
 			mask.oled_d_row = kTwoPadValuesRow;
 			mask.oled_when = kParamPadsHeld;
-			mask.oled_min_presses = kPressesHeld;
+			mask.oled_latch_presses = kTwoPadPresses;
 			break;
 		case 4:
 			// AFFECT ENTIRE under the kit's FX menu over the overview: `main` redraws no sidebar.

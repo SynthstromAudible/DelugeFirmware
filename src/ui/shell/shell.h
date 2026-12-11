@@ -454,7 +454,8 @@ public:
 	/// @name Inspection
 	/// @{
 	SceneStack& stack() { return stack_; }
-	/// @brief How many times the pad grid has been drawn: a step that drew it changed this.
+	/// @brief How many times the pad grid has been drawn: a step that drew it changed this. Test-only inspection: no
+	///        scene or host decides from it.
 	[[nodiscard]] uint32_t grid_renders() const { return grid_renders_; }
 	InputLowering& lowering() { return lowering_; }
 	Notices& notices() { return notices_; }

@@ -80,5 +80,10 @@ struct AutomationGrid {
 /// @param f The root frame: 16 main columns and the two sidebar columns.
 /// @param d What to show.
 void automation(widgets::grid::GridFrame& f, const AutomationGrid& d);
+/// @brief `automation`'s main pads alone, drawn into @p main, a frame whose corner is the main pads'.
+void automation_main(widgets::grid::GridFrame& main, const AutomationGrid& d);
+/// @brief `automation`'s sidebar alone.
+/// @param f The root frame.
+void automation_sidebar(widgets::grid::GridFrame& f, const AutomationGrid& d);
 
 } // namespace deluge::ui::views::grid

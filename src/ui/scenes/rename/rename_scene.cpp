@@ -215,8 +215,9 @@ const Target& target(TargetId id) {
 
 // ---------------------------------------------------------------------------------------------
 
-void RenameScene::open(const menu::MenuContext& ctx) {
+void RenameScene::open(const menu::MenuContext& ctx, bool opened_by_pad) {
 	ctx_ = ctx;
+	opening_by_pad_ = opened_by_pad;
 }
 
 bool RenameScene::on_enter(const SceneId& id) {
@@ -252,7 +253,7 @@ bool RenameScene::on_enter(const SceneId& id) {
 	repeat_armed_ = false;
 	repeat_at_ms_ = 0;
 	blink_restart_ = true;
-	opened_this_tick_ = true;
+	opened_this_tick_ = std::exchange(opening_by_pad_, false);
 	return true;
 }
 

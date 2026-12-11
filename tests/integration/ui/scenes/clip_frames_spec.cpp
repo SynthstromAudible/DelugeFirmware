@@ -10,13 +10,18 @@
 
 #include "gui/ui/shell_host/clip_frames.h"
 #include "project/clip_address.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/bind/ports/root_views.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/project_bridge/param_selection.h"
 #include "model/song/song.h"
+#include "modulation/params/param.h"
 
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
@@ -39,6 +44,8 @@ namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;
 namespace host = deluge::gui::shell_host;
 using deluge::project::ClipAddress;
+using deluge::ui::scenes::bind::AutomationEntry;
+using deluge::ui::scenes::bind::ShortcutPad;
 using deluge::ui::shell::ButtonId;
 
 namespace {
@@ -262,6 +269,63 @@ describe clip_frames("shell_host/clip_frames: a clip's transition frame, drawn b
 		rig.audio->onAutomationClipView = true;
 		expect(host::clip_destination(audio)).to_equal(host::ClipDestination::AUTOMATION);
 		rig.audio->onAutomationClipView = false;
+	});
+
+	it("draws the automation view's open without opening its scene: the entry asked for and the model wait for the open", _ {
+		Walk w;
+		w.rig.kind = K::SYNTH;
+		w.rig.start = S::SESSION_ROWS;
+		w.rig.opens_in = O::AUTOMATION;
+		const std::vector<diff::Step> steps = case_steps(S::SESSION_ROWS, false);
+		w.to(steps, triggers(S::SESSION_ROWS, false).open);
+		::Clip& clip = *getCurrentClip();
+		const auto shortcut_of = [&clip] {
+			return std::format("{},{}", clip.lastSelectedParamShortcutX, clip.lastSelectedParamShortcutY);
+		};
+		const std::string shortcut = shortcut_of();
+		auto& scene = deluge::ui::scenes::automation::automation_scene();
+		const deluge::ui::scenes::automation::Mode mode = scene.mode();
+		// An entry asked for the next open: the note editor, which writes the clip's shortcut as it opens.
+		scene.request(AutomationEntry{.mode = AutomationEntry::Mode::NOTE_VELOCITY,
+		                              .velocity_shortcut = ShortcutPad{.x = 15, .y = 1}});
+		currentUIMode = UI_MODE_INSTRUMENT_CLIP_EXPANDING;
+		(void)host::clip_transition_frame(ClipAddress{clip.id()}, host::FrameUse::EXPAND);
+		currentUIMode = UI_MODE_NONE;
+		expect(shortcut_of()).to_equal(shortcut, "the clip's shortcut");
+		expect(static_cast<int>(scene.mode())).to_equal(static_cast<int>(mode), "the scene's editor");
+		scene.open(ClipAddress{clip.id()}, &currentSong->project);
+		expect(static_cast<int>(scene.mode()))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::automation::Mode::Note), "the open takes the entry asked for");
+	});
+
+	it("leaves the automation editor's area past the clip's end undrawn in a transition, as main's frames do", _ {
+		Walk w;
+		w.rig.kind = K::SYNTH;
+		w.rig.start = S::SESSION_ROWS;
+		w.rig.opens_in = O::AUTOMATION;
+		const std::vector<diff::Step> steps = case_steps(S::SESSION_ROWS, false);
+		w.to(steps, triggers(S::SESSION_ROWS, false).open);
+		::Clip& clip = *getCurrentClip();
+		clip.selectedParam = deluge::bridge::pluginParamOf(deluge::modulation::params::Kind::Patched,
+		                                                   deluge::modulation::params::LOCAL_LPF_FREQ);
+		expect(clip.selectedParam.has_value()).to_be_true();
+		// Half the screen past the clip's end.
+		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = 0;
+		currentSong->persistentView.xZoom[NAVIGATION_CLIP] = static_cast<uint32_t>(clip.loopLength()) >> 3;
+		currentUIMode = UI_MODE_INSTRUMENT_CLIP_EXPANDING;
+		(void)host::clip_transition_frame(ClipAddress{clip.id()}, host::FrameUse::EXPAND);
+		currentUIMode = UI_MODE_NONE;
+		std::string grey_columns;
+		for (int32_t x = 0; x < kDisplayWidth; ++x) {
+			for (int32_t y = 0; y < kDisplayHeight; ++y) {
+				if (PadLEDs::imageStore[1 + y][x] == deluge::gui::colours::grey) {
+					grey_columns += std::format("{} ", x);
+					break;
+				}
+			}
+		}
+		expect(grey_columns).to_equal(std::string{});
+		clip.selectedParam.reset();
 	});
 
 	it("draws nothing for a clip the song lacks or does not have current", _ {

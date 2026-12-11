@@ -35,9 +35,6 @@ class UI;
 ///        that view: each forwards to the scene or the ports. Their names are the ones those callers spell.
 struct ArrangerLegacyMembers {
 	// NOLINTBEGIN(readability-identifier-naming): the names their callers spell
-	/// @brief A status pad of row @p y pressed (@p velocity non-zero) or let go under @p ui, which draws the arranger's
-	///        sidebar: a mute, X held a solo, the record-arming view an arm.
-	ActionResult handleStatusPadAction(int32_t y, int32_t velocity, UI* ui);
 	/// @brief An audition pad of row @p y pressed or let go under @p ui: the track's audition, its names on the screen
 	///        while it lasts.
 	ActionResult handleAuditionPadAction(int32_t y, int32_t velocity, UI* ui);
@@ -47,13 +44,8 @@ struct ArrangerLegacyMembers {
 	[[nodiscard]] uint32_t getMaxZoom();
 	// NOLINTEND(readability-identifier-naming)
 
-	/// @brief The arranger's sidebar, drawn by name by another root: its rows' status and audition pads, or the VU
-	///        meter.
-	bool render_sidebar_unhosted(uint32_t which_rows, RGB image[][kDisplayWidth + kSideBarWidth],
-	                             uint8_t occupancy_mask[][kDisplayWidth + kSideBarWidth]);
-	/// @brief The arranger's graphics routine, run by name by another root: RECORD's record-arming view (its 500 ms,
-	///        its blink and its end, timed by this routine there), the compressor's LEDs, the VU meter, the follow and
-	///        the tick squares; the tempo is the arranger's screen's alone.
+	/// @brief The arranger's graphics routine, run by name by another root: the follow of the play cursor, which
+	///        redraws that root's pads when it scrolls the arrangement.
 	void graphics_routine_unhosted();
 };
 
@@ -94,6 +86,12 @@ void arrangerFrameUnderAnotherRoot();
 /// @brief The record-arming view's mode is the UI's while @p arming, under the arranger or another root drawing its
 ///        sidebar, as the arranger's view holds it; a mode the root holds of its own is left as it is.
 void arrangerArmingModeFollows(bool arming);
+/// @brief A track's row audition's mode is the UI's while @p held, under another root drawing the arranger's sidebar,
+///        as the arranger's view holds it; let go, the mode ends unless the UI holds another.
+void arrangerRowAuditionModeFollows(bool held);
+/// @brief A press (@p velocity nonzero) or release on the arranger's audition pad in row @p y, under the root @p ui
+///        drawing the arranger's sidebar, taken as the arranger's own audition pad takes it.
+ActionResult arrangerAuditionPadUnder(int32_t y, int32_t velocity, UI* ui);
 
 /// @brief Whether the screen follows the play cursor, judged again at @p pos (none: the arrangement's live position).
 void arrangerReassessFollow(std::optional<int32_t> pos = std::nullopt);

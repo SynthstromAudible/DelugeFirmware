@@ -7,8 +7,7 @@
 /// Ports main's `renderAutomationOverviewDisplayOLED` (`origin/main:src/deluge/gui/views/automation_view.cpp`),
 /// `origin/main:src/deluge/gui/views/automation/editor_layout/mod_controllable.cpp`'s
 /// `renderAutomationEditorDisplayOLED` and `origin/main:src/deluge/gui/views/automation/editor_layout/note.cpp`'s
-/// `renderNoteEditorDisplayOLED` with `displayParameterValueOLED`
-/// (`origin/main:src/deluge/gui/views/automation_view.cpp` and its `automation/editor_layout/`).
+/// `renderNoteEditorDisplayOLED` with its velocity layout's `displayParameterValueOLED`.
 
 #include "ui/widgets/oled/frame.h"
 
