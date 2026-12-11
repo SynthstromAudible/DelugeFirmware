@@ -43,6 +43,16 @@ press(SCALE)
 
 Turns scale mode on or off (the Scale LED is lit when on). With scale mode off, all chromatic notes are shown. Entering scale mode uses the song's current root note and scale; notes outside the scale are kept as accidentals.
 
+# Show root note and scale
+
+#COMMUNITY #SYNTH #MIDI #CV
+
+```shortcut
+hold(SCALE)
+```
+
+Hold Scale (long press) to show the current root note and scale without toggling scale mode. Outside scale mode it just flashes the root note rows.
+
 # Learn user scale from notes
 
 #COMMUNITY #SYNTH #MIDI #CV

@@ -3,6 +3,16 @@ capability-order: 3
 sub-capability: Playback Mode (Arranger)
 sub-capability-order: 1
 
+# Switch between session and arranger view
+
+#OFFICIAL #ARRANGER #SESSION
+
+```shortcut
+press(SONG)
+```
+
+In session view, press Song to go to arranger view. In arranger view, press Song to go back to session view.
+
 # Add clip into arranger
 
 #OFFICIAL #ARRANGER
@@ -219,6 +229,16 @@ Not for audio clips.
 hold(AUDITION) + press(SYNTH)
 ```
 
+# Change clip type to kit
+
+#OFFICIAL #ARRANGER
+
+```shortcut
+hold(AUDITION) + press(KIT)
+```
+
+Only works on a track with no notes. Tracks with notes can't be changed to or from a kit.
+
 # Change clip type to MIDI
 
 #OFFICIAL #ARRANGER
@@ -287,7 +307,7 @@ Only works when the track has no clips in Song view and no clip instances in the
 hold(AUDITION) + press(NAME)
 ```
 
-The only way to rename tracks is in Arranger mode.
+In clip view you can also rename a synth, MIDI, CV or audio track with Shift + Name Pad, under EDIT NAME > EDIT TRACK NAME.
 
 # Start playback from current scroll position (Alternative Playback)
 
@@ -308,6 +328,26 @@ hold(X) + press(PLAY)
 ```
 
 Requires "Alternative Playback Start Behaviour" enabled. With playback off.
+
+# Record tempo automation
+
+#COMMUNITY #ARRANGER
+
+```shortcut
+press(RECORD), press(PLAY), turn(TEMPO)
+```
+
+While recording into the arrangement, tempo changes are recorded where they happen. Shift + Tempo removes all tempo automation.
+
+# Show / set tempo at a clip instance
+
+#COMMUNITY #ARRANGER
+
+```shortcut
+hold(GRID_LIT) + turn(TEMPO)
+```
+
+The first turn shows the tempo at the held pad's position. Turning again sets it from there up to the next tempo change. Not available while following an external clock.
 
 # Toggle Arranger Auto-Scroll
 

@@ -33,7 +33,27 @@ Deluge labels do not apply. Use any button to map the function. 'None' means not
 hold(PARAMETER) + hold(SELECT) + turn(SELECT)
 ```
 
-Parameters with recorded automation are not shown with the normal Change MIDI Parameter command, so this command avoids writing automation in error.
+Moves the knob and its automation to the next CC that has no automation in this clip. The normal change leaves the automation on the old CC.
+
+# Name a MIDI CC
+
+#COMMUNITY #MIDI #AUTOMATION #AUTOMATION_PARAMETER
+
+```shortcut
+hold(SHIFT) + press(NAME)
+```
+
+In the automation editor of a MIDI clip, names the selected CC.
+
+# Hide unlabelled CCs
+
+#COMMUNITY #MIDI
+
+```shortcut
+hold(PARAMETER) + turn(SELECT)
+```
+
+With HIDE UNLABELED CC on in the MIDI device definition menu, choosing a CC only steps through CCs that have a label. Mod wheel, pitch bend and aftertouch are always shown.
 
 # Load MIDI instrument preset
 
