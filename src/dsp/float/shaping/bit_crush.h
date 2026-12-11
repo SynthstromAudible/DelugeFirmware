@@ -101,6 +101,14 @@ struct BitCrush {
 		return select(input < V{0.F}, steps * V{-1.F}, steps) * reciprocal(levels);
 	}
 
+	/// @brief Moves @p s on one sample exactly as step does (its levels' ramp; `started` is prepare's), computing no
+	/// output: SampleLanes' hook.
+	template <class V>
+	[[gnu::always_inline]] static void advance(const BlockT<V>& b, StateT<V>& s) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		static_cast<void>(ramp_next(s.levels, b.levels));
+	}
+
 private:
 	/// @p a (>= 0) rounded half up; from 2^23 a float is a whole number already.
 	template <class V>

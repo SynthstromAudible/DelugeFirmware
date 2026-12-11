@@ -1576,6 +1576,283 @@ std::span<const Case> float_pool_stages_list() {
 	return stages.cases();
 }
 
+/// @brief The sample_lanes list: the shaper's layout breakover, warm and cold, the sweep's control and the placement.
+std::span<const Case> sample_lanes_list() {
+	using Kind = synth::fp::ShaperKind;
+	using Layout = synth::fp::LaneLayout;
+	static const auto sample_lanes = [] {
+		CaseArray<155> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold_1_voice, SampleLanesToneCase<1, Kind::Fold, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold_1_sample,
+		                  SampleLanesToneCase<1, Kind::Fold, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold_2_voice, SampleLanesToneCase<2, Kind::Fold, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold_2_sample,
+		                  SampleLanesToneCase<2, Kind::Fold, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold_3_voice, SampleLanesToneCase<3, Kind::Fold, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold_3_sample,
+		                  SampleLanesToneCase<3, Kind::Fold, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold_4_voice, SampleLanesToneCase<4, Kind::Fold, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold_4_sample,
+		                  SampleLanesToneCase<4, Kind::Fold, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold_5_voice, SampleLanesToneCase<5, Kind::Fold, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold_5_sample,
+		                  SampleLanesToneCase<5, Kind::Fold, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold_8_voice, SampleLanesToneCase<8, Kind::Fold, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold_8_sample,
+		                  SampleLanesToneCase<8, Kind::Fold, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold2_1_voice,
+		                  SampleLanesToneCase<1, Kind::Fold2, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold2_1_sample,
+		                  SampleLanesToneCase<1, Kind::Fold2, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold2_2_voice,
+		                  SampleLanesToneCase<2, Kind::Fold2, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold2_2_sample,
+		                  SampleLanesToneCase<2, Kind::Fold2, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold2_3_voice,
+		                  SampleLanesToneCase<3, Kind::Fold2, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold2_3_sample,
+		                  SampleLanesToneCase<3, Kind::Fold2, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold2_4_voice,
+		                  SampleLanesToneCase<4, Kind::Fold2, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold2_4_sample,
+		                  SampleLanesToneCase<4, Kind::Fold2, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold2_5_voice,
+		                  SampleLanesToneCase<5, Kind::Fold2, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold2_5_sample,
+		                  SampleLanesToneCase<5, Kind::Fold2, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold2_8_voice,
+		                  SampleLanesToneCase<8, Kind::Fold2, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_fold2_8_sample,
+		                  SampleLanesToneCase<8, Kind::Fold2, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_parabolic_1_voice,
+		                  SampleLanesToneCase<1, Kind::Parabolic, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_parabolic_1_sample,
+		                  SampleLanesToneCase<1, Kind::Parabolic, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_parabolic_2_voice,
+		                  SampleLanesToneCase<2, Kind::Parabolic, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_parabolic_2_sample,
+		                  SampleLanesToneCase<2, Kind::Parabolic, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_parabolic_3_voice,
+		                  SampleLanesToneCase<3, Kind::Parabolic, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_parabolic_3_sample,
+		                  SampleLanesToneCase<3, Kind::Parabolic, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_parabolic_4_voice,
+		                  SampleLanesToneCase<4, Kind::Parabolic, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_parabolic_4_sample,
+		                  SampleLanesToneCase<4, Kind::Parabolic, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_parabolic_5_voice,
+		                  SampleLanesToneCase<5, Kind::Parabolic, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_parabolic_5_sample,
+		                  SampleLanesToneCase<5, Kind::Parabolic, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_parabolic_8_voice,
+		                  SampleLanesToneCase<8, Kind::Parabolic, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_parabolic_8_sample,
+		                  SampleLanesToneCase<8, Kind::Parabolic, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_table_1_voice,
+		                  SampleLanesToneCase<1, Kind::Table, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_table_1_sample,
+		                  SampleLanesToneCase<1, Kind::Table, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_table_2_voice,
+		                  SampleLanesToneCase<2, Kind::Table, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_table_2_sample,
+		                  SampleLanesToneCase<2, Kind::Table, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_table_3_voice,
+		                  SampleLanesToneCase<3, Kind::Table, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_table_3_sample,
+		                  SampleLanesToneCase<3, Kind::Table, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_table_4_voice,
+		                  SampleLanesToneCase<4, Kind::Table, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_table_4_sample,
+		                  SampleLanesToneCase<4, Kind::Table, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_table_5_voice,
+		                  SampleLanesToneCase<5, Kind::Table, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_table_5_sample,
+		                  SampleLanesToneCase<5, Kind::Table, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_table_8_voice,
+		                  SampleLanesToneCase<8, Kind::Table, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_table_8_sample,
+		                  SampleLanesToneCase<8, Kind::Table, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_crush_1_voice,
+		                  SampleLanesToneCase<1, Kind::Crush, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_crush_1_sample,
+		                  SampleLanesToneCase<1, Kind::Crush, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_crush_2_voice,
+		                  SampleLanesToneCase<2, Kind::Crush, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_crush_2_sample,
+		                  SampleLanesToneCase<2, Kind::Crush, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_crush_3_voice,
+		                  SampleLanesToneCase<3, Kind::Crush, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_crush_3_sample,
+		                  SampleLanesToneCase<3, Kind::Crush, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_crush_4_voice,
+		                  SampleLanesToneCase<4, Kind::Crush, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_crush_4_sample,
+		                  SampleLanesToneCase<4, Kind::Crush, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_crush_5_voice,
+		                  SampleLanesToneCase<5, Kind::Crush, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_crush_5_sample,
+		                  SampleLanesToneCase<5, Kind::Crush, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_crush_8_voice,
+		                  SampleLanesToneCase<8, Kind::Crush, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_crush_8_sample,
+		                  SampleLanesToneCase<8, Kind::Crush, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_drive_1_voice,
+		                  SampleLanesToneCase<1, Kind::Drive, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_drive_1_sample,
+		                  SampleLanesToneCase<1, Kind::Drive, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_drive_2_voice,
+		                  SampleLanesToneCase<2, Kind::Drive, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_drive_2_sample,
+		                  SampleLanesToneCase<2, Kind::Drive, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_drive_3_voice,
+		                  SampleLanesToneCase<3, Kind::Drive, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_drive_3_sample,
+		                  SampleLanesToneCase<3, Kind::Drive, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_drive_4_voice,
+		                  SampleLanesToneCase<4, Kind::Drive, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_drive_4_sample,
+		                  SampleLanesToneCase<4, Kind::Drive, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_drive_5_voice,
+		                  SampleLanesToneCase<5, Kind::Drive, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_drive_5_sample,
+		                  SampleLanesToneCase<5, Kind::Drive, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_drive_8_voice,
+		                  SampleLanesToneCase<8, Kind::Drive, Layout::VoiceLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_warm_drive_8_sample,
+		                  SampleLanesToneCase<8, Kind::Drive, Layout::SampleLanes, false>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold_1_voice, SampleLanesToneCase<1, Kind::Fold, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold_1_sample, SampleLanesToneCase<1, Kind::Fold, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold_2_voice, SampleLanesToneCase<2, Kind::Fold, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold_2_sample, SampleLanesToneCase<2, Kind::Fold, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold_3_voice, SampleLanesToneCase<3, Kind::Fold, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold_3_sample, SampleLanesToneCase<3, Kind::Fold, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold_4_voice, SampleLanesToneCase<4, Kind::Fold, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold_4_sample, SampleLanesToneCase<4, Kind::Fold, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold_5_voice, SampleLanesToneCase<5, Kind::Fold, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold_5_sample, SampleLanesToneCase<5, Kind::Fold, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold_8_voice, SampleLanesToneCase<8, Kind::Fold, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold_8_sample, SampleLanesToneCase<8, Kind::Fold, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold2_1_voice, SampleLanesToneCase<1, Kind::Fold2, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold2_1_sample,
+		                  SampleLanesToneCase<1, Kind::Fold2, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold2_2_voice, SampleLanesToneCase<2, Kind::Fold2, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold2_2_sample,
+		                  SampleLanesToneCase<2, Kind::Fold2, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold2_3_voice, SampleLanesToneCase<3, Kind::Fold2, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold2_3_sample,
+		                  SampleLanesToneCase<3, Kind::Fold2, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold2_4_voice, SampleLanesToneCase<4, Kind::Fold2, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold2_4_sample,
+		                  SampleLanesToneCase<4, Kind::Fold2, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold2_5_voice, SampleLanesToneCase<5, Kind::Fold2, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold2_5_sample,
+		                  SampleLanesToneCase<5, Kind::Fold2, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold2_8_voice, SampleLanesToneCase<8, Kind::Fold2, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_fold2_8_sample,
+		                  SampleLanesToneCase<8, Kind::Fold2, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_parabolic_1_voice,
+		                  SampleLanesToneCase<1, Kind::Parabolic, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_parabolic_1_sample,
+		                  SampleLanesToneCase<1, Kind::Parabolic, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_parabolic_2_voice,
+		                  SampleLanesToneCase<2, Kind::Parabolic, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_parabolic_2_sample,
+		                  SampleLanesToneCase<2, Kind::Parabolic, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_parabolic_3_voice,
+		                  SampleLanesToneCase<3, Kind::Parabolic, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_parabolic_3_sample,
+		                  SampleLanesToneCase<3, Kind::Parabolic, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_parabolic_4_voice,
+		                  SampleLanesToneCase<4, Kind::Parabolic, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_parabolic_4_sample,
+		                  SampleLanesToneCase<4, Kind::Parabolic, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_parabolic_5_voice,
+		                  SampleLanesToneCase<5, Kind::Parabolic, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_parabolic_5_sample,
+		                  SampleLanesToneCase<5, Kind::Parabolic, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_parabolic_8_voice,
+		                  SampleLanesToneCase<8, Kind::Parabolic, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_parabolic_8_sample,
+		                  SampleLanesToneCase<8, Kind::Parabolic, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_table_1_voice, SampleLanesToneCase<1, Kind::Table, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_table_1_sample,
+		                  SampleLanesToneCase<1, Kind::Table, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_table_2_voice, SampleLanesToneCase<2, Kind::Table, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_table_2_sample,
+		                  SampleLanesToneCase<2, Kind::Table, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_table_3_voice, SampleLanesToneCase<3, Kind::Table, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_table_3_sample,
+		                  SampleLanesToneCase<3, Kind::Table, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_table_4_voice, SampleLanesToneCase<4, Kind::Table, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_table_4_sample,
+		                  SampleLanesToneCase<4, Kind::Table, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_table_5_voice, SampleLanesToneCase<5, Kind::Table, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_table_5_sample,
+		                  SampleLanesToneCase<5, Kind::Table, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_table_8_voice, SampleLanesToneCase<8, Kind::Table, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_table_8_sample,
+		                  SampleLanesToneCase<8, Kind::Table, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_crush_1_voice, SampleLanesToneCase<1, Kind::Crush, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_crush_1_sample,
+		                  SampleLanesToneCase<1, Kind::Crush, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_crush_2_voice, SampleLanesToneCase<2, Kind::Crush, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_crush_2_sample,
+		                  SampleLanesToneCase<2, Kind::Crush, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_crush_3_voice, SampleLanesToneCase<3, Kind::Crush, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_crush_3_sample,
+		                  SampleLanesToneCase<3, Kind::Crush, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_crush_4_voice, SampleLanesToneCase<4, Kind::Crush, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_crush_4_sample,
+		                  SampleLanesToneCase<4, Kind::Crush, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_crush_5_voice, SampleLanesToneCase<5, Kind::Crush, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_crush_5_sample,
+		                  SampleLanesToneCase<5, Kind::Crush, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_crush_8_voice, SampleLanesToneCase<8, Kind::Crush, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_crush_8_sample,
+		                  SampleLanesToneCase<8, Kind::Crush, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_drive_1_voice, SampleLanesToneCase<1, Kind::Drive, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_drive_1_sample,
+		                  SampleLanesToneCase<1, Kind::Drive, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_drive_2_voice, SampleLanesToneCase<2, Kind::Drive, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_drive_2_sample,
+		                  SampleLanesToneCase<2, Kind::Drive, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_drive_3_voice, SampleLanesToneCase<3, Kind::Drive, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_drive_3_sample,
+		                  SampleLanesToneCase<3, Kind::Drive, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_drive_4_voice, SampleLanesToneCase<4, Kind::Drive, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_drive_4_sample,
+		                  SampleLanesToneCase<4, Kind::Drive, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_drive_5_voice, SampleLanesToneCase<5, Kind::Drive, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_drive_5_sample,
+		                  SampleLanesToneCase<5, Kind::Drive, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_drive_8_voice, SampleLanesToneCase<8, Kind::Drive, Layout::VoiceLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_drive_8_sample,
+		                  SampleLanesToneCase<8, Kind::Drive, Layout::SampleLanes, true>{});
+		DELUGE_BENCH_CASE(list, sl_cold_sweep, CacheSweepCase{});
+		DELUGE_BENCH_CASE(list, sl_kernel_clip_mono,
+		                  SampleLanesKernelCase<sample_lanes_settings::Clip, KernelPlacement::Mono>{});
+		DELUGE_BENCH_CASE(list, sl_kernel_clip_lanes,
+		                  SampleLanesKernelCase<sample_lanes_settings::Clip, KernelPlacement::SampleLanes>{});
+		DELUGE_BENCH_CASE(list, sl_kernel_clip_poly,
+		                  SampleLanesKernelCase<sample_lanes_settings::Clip, KernelPlacement::Poly>{});
+		DELUGE_BENCH_CASE(list, sl_kernel_parabolic_mono,
+		                  SampleLanesKernelCase<sample_lanes_settings::Parabolic, KernelPlacement::Mono>{});
+		DELUGE_BENCH_CASE(list, sl_kernel_parabolic_lanes,
+		                  SampleLanesKernelCase<sample_lanes_settings::Parabolic, KernelPlacement::SampleLanes>{});
+		DELUGE_BENCH_CASE(list, sl_kernel_parabolic_poly,
+		                  SampleLanesKernelCase<sample_lanes_settings::Parabolic, KernelPlacement::Poly>{});
+		DELUGE_BENCH_CASE(list, sl_kernel_fold_mono,
+		                  SampleLanesKernelCase<sample_lanes_settings::Fold, KernelPlacement::Mono>{});
+		DELUGE_BENCH_CASE(list, sl_kernel_fold_lanes,
+		                  SampleLanesKernelCase<sample_lanes_settings::Fold, KernelPlacement::SampleLanes>{});
+		DELUGE_BENCH_CASE(list, sl_kernel_fold_poly,
+		                  SampleLanesKernelCase<sample_lanes_settings::Fold, KernelPlacement::Poly>{});
+		return list;
+	}();
+	return sample_lanes.cases();
+}
+
 /// @brief The layered-drum kernels list.
 std::span<const Case> layered_drum_list() {
 	static const auto layered_drum = [] {
@@ -1655,6 +1932,9 @@ std::span<const Case> list_cases() {
 	}
 	else if constexpr (L == CaseList::LAYERED_DRUM) {
 		return layered_drum_list();
+	}
+	else if constexpr (L == CaseList::SAMPLE_LANES) {
+		return sample_lanes_list();
 	}
 	else if constexpr (L == CaseList::ANALOG_DRUM) {
 		return analog_drum_list();
@@ -1795,6 +2075,8 @@ std::span<const Case> cases(CaseList list) {
 		return list_cases<CaseList::WFM>();
 	case CaseList::RESONATOR:
 		return list_cases<CaseList::RESONATOR>();
+	case CaseList::SAMPLE_LANES:
+		return list_cases<CaseList::SAMPLE_LANES>();
 	case CaseList::KERNELS:
 		break;
 	}

@@ -2857,6 +2857,42 @@ private:
 	FloatBenchFlush flush_;
 };
 
+/// @brief The tone chain's pool with room for 8 parts: the sample_lanes cases' (1 to 8 parts, one pool type).
+using SampleLanesTonePool = synth::fp::OwnedPool<synth::fp::WarpToneChain, 8, kMaxBlock>;
+
+/// @brief The bytes sweep_cache walks: twice the RZ/A1L's 128 KB L2 (an L2C-310; the RZ/A1L hardware manual's
+/// overview), so no line of the case's state survives a sweep in L1 or L2.
+inline constexpr std::size_t kCacheSweepBytes = std::size_t{256} * 1024;
+
+/// @brief Reads and writes one word in every 32-byte line of kCacheSweepBytes of SDRAM, evicting every line a case
+/// last touched from both caches (the lines come back dirty, so the case's refills also pay the sweep's write-backs,
+/// as a render after other sounds does).
+void sweep_cache();
+
+/// @brief The breakover bench's tone voice: FloatTonePoolCase on SvfAmp with shaper kind @p kShaper, its shaper laid
+/// out as @p kLayout, at kParts parts (1, 2, 3, 4, 5 or 8: the pool's bank shapes). With @p kCold each block first
+/// sweeps the caches (sweep_cache), whose own cost CacheSweepCase measures for the reader to subtract.
+template <std::size_t kParts, synth::fp::ShaperKind kShaper, synth::fp::LaneLayout kLayout, bool kCold>
+class SampleLanesToneCase {
+public:
+	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
+	/// @brief Sets the tone pool up afresh as FloatTonePoolCase does, the shaper laid out as kLayout.
+	void setup(std::size_t n);
+	/// @brief Renders one block, after a sweep when cold.
+	void block(std::size_t n);
+
+private:
+	FloatBenchFlush flush_;
+};
+
+/// @brief sweep_cache alone: the cold cases' control, whose cycles a cold case's less give its own.
+class CacheSweepCase {
+public:
+	static constexpr std::size_t kLanes = 1; ///< One sweep a block.
+	void setup(std::size_t /*n*/) {}
+	void block(std::size_t /*n*/) { sweep_cache(); }
+};
+
 /// @brief The resonator voice (ResonatorRow's chain) through fp::VoicePool, a part per voice of @p kKind: a
 /// burst-struck FIR string, a mallet-struck modal voice (16 modes, marimba), a bowed string (the Bow) or a
 /// mallet-struck body (the four-line FDN), its line in
@@ -3083,6 +3119,11 @@ enum class CaseList : uint8_t {
 	/// The calibration loop, then the resonator voice through the pool, String and Modal, at 1, 2 and 4 parts, held
 	/// and gliding: the resonator engine's cost tables.
 	RESONATOR,
+	/// The calibration loop, then the shaper's layout breakover: the tone voice on SvfAmp per shaper kind at 1, 2, 3,
+	/// 4, 5 and 8 parts, its shaper as voice lanes and as sample lanes, warm and cold (each block after a cache
+	/// sweep); the sweep alone; and three kernels in Mono, as sample lanes and in Poly at 4. Too long for one capture:
+	/// run it in batches (DELUGE_DSP_BENCH_ONLY, tools/sample_lanes_breakover.py).
+	SAMPLE_LANES,
 };
 
 /// @brief The case list a bench image runs: DELUGE_DSP_BENCH_CASES, as src/deluge/CMakeLists.txt defines it.
@@ -3148,6 +3189,8 @@ inline constexpr CaseList kBenchCaseList = CaseList::ANALOG_DRUM;
 inline constexpr CaseList kBenchCaseList = CaseList::WFM;
 #elif defined(DELUGE_DSP_BENCH_RESONATOR)
 inline constexpr CaseList kBenchCaseList = CaseList::RESONATOR;
+#elif defined(DELUGE_DSP_BENCH_SAMPLE_LANES)
+inline constexpr CaseList kBenchCaseList = CaseList::SAMPLE_LANES;
 #else
 inline constexpr CaseList kBenchCaseList = CaseList::KERNELS;
 #endif

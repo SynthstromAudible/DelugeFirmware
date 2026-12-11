@@ -91,6 +91,13 @@ struct ClipDrive {
 		const V clipped = min(select(pushed > V{-1.F}, pushed, V{-1.F}), V{1.F});
 		return (d * (clipped * V{2.016F})) + (input * (V{1.F} - d));
 	}
+
+	/// @brief Moves @p s on one sample exactly as step does (its ramp), computing no output: SampleLanes' hook.
+	template <class V>
+	[[gnu::always_inline]] static void advance(const BlockT<V>& b, StateT<V>& s) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		static_cast<void>(ramp_next(s.drive, b.drive));
+	}
 };
 
 static_assert(processor_kernel<ClipDrive>);

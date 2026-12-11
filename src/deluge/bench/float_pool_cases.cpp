@@ -303,8 +303,8 @@ HeapPool<FloatTonePool> float_tone_pool_storage;
 /// @brief A tone case's block values, as a row writes them on path @p kPath (tone_blocks: the LPG's rates and the
 /// strike's attack only on its paths): the warp source's as warp_pool_controls writes them, the shaper at 0.6, the SVF
 /// as theirs, the LPG at level 0.8, colour 1 and decay 1.
-template <synth::fp::FilterAmpPath kPath>
-void tone_pool_controls(const FloatTonePool::Part& part, FloatTonePool::Blocks& blocks) {
+template <synth::fp::FilterAmpPath kPath, class Pool = FloatTonePool>
+void tone_pool_controls(const typename Pool::Part& part, typename Pool::Blocks& blocks) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	constexpr dsp::f32 kRate = 44100.f;
 	const dsp::f32 t = part.on.note - 60.f;
@@ -327,27 +327,66 @@ void tone_pool_controls(const FloatTonePool::Part& part, FloatTonePool::Blocks& 
 }
 } // namespace
 
-template <std::size_t kParts, synth::fp::ShaperKind kShaper, synth::fp::FilterAmpPath kPath>
-void FloatTonePoolCase<kParts, kShaper, kPath>::setup(std::size_t n) {
-	flush_.enable();
+namespace {
+/// @brief Sets the tone pool up afresh with @p parts parts held into sustain, its shaper @p shaper and path @p kPath:
+/// what every tone case's setup does.
+template <synth::fp::FilterAmpPath kPath, class Pool>
+void setup_tone_pool(HeapPool<Pool>& storage, std::size_t n, std::size_t parts, synth::fp::ShaperStage::Shared shaper) {
 	dsp::fp::build_saw_bands();
 	dsp::fp::build_tri_bands();
 	dsp::fp::build_macro_curves();
 	warp_shared = synth::fp::warp_shared_for(warp_sound(WarpPoolSound::PLAIN, false));
-	FloatTonePool& pool = float_tone_pool_storage.emplace();
-	pool.set_shared({warp_shared, synth::fp::ShaperStage::Shared{.kind = kShaper},
-	                 synth::fp::FilterAmpStage::Shared{.path = kPath}});
+	Pool& pool = storage.emplace();
+	pool.set_shared({warp_shared, shaper, synth::fp::FilterAmpStage::Shared{.path = kPath}});
 	pool.set_settings({synth::fp::NoSettings{}, synth::fp::NoSettings{},
 	                   synth::fp::FilterAmpStage::SettingsT{
 	                       .program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
 	pool.set_fade_samples(static_cast<dsp::f32>(n));
-	for (std::size_t p = 0; p < kParts; ++p) {
+	for (std::size_t p = 0; p < parts; ++p) {
 		std::ignore = pool.note_on({.note = 60.f + static_cast<dsp::f32>(p)}, static_cast<uint32_t>(p + 1));
 	}
 	[[maybe_unused]] const auto flush = FloatBenchFlush::scope();
 	for (std::size_t done = 0; done < kSustainSamples; done += n) {
-		pool.render(n, tone_pool_controls<kPath>);
+		pool.render(n, tone_pool_controls<kPath, Pool>);
 	}
+}
+
+/// @brief The pool the sample_lanes cases set up afresh: room for 8 parts, so every count runs in one pool type.
+HeapPool<SampleLanesTonePool> sample_lanes_pool_storage;
+
+/// @brief The SDRAM sweep_cache walks, never read for its values.
+alignas(32) PLACE_SDRAM_BSS std::array<uint32_t, kCacheSweepBytes / sizeof(uint32_t)> cache_sweep;
+} // namespace
+
+template <std::size_t kParts, synth::fp::ShaperKind kShaper, synth::fp::FilterAmpPath kPath>
+void FloatTonePoolCase<kParts, kShaper, kPath>::setup(std::size_t n) {
+	flush_.enable();
+	setup_tone_pool<kPath>(float_tone_pool_storage, n, kParts, {.kind = kShaper});
+}
+
+void sweep_cache() {
+	constexpr std::size_t kLineWords = 32 / sizeof(uint32_t);
+	for (std::size_t i = 0; i < cache_sweep.size(); i += kLineWords) {
+		// volatile, so the read and the write each reach the cache: the sweep's whole point
+		volatile uint32_t& word = cache_sweep[i];
+		word = word + 1;
+	}
+}
+
+template <std::size_t kParts, synth::fp::ShaperKind kShaper, synth::fp::LaneLayout kLayout, bool kCold>
+void SampleLanesToneCase<kParts, kShaper, kLayout, kCold>::setup(std::size_t n) {
+	flush_.enable();
+	setup_tone_pool<synth::fp::FilterAmpPath::SvfAmp>(sample_lanes_pool_storage, n, kParts,
+	                                                  {.kind = kShaper, .layout = kLayout});
+}
+
+template <std::size_t kParts, synth::fp::ShaperKind kShaper, synth::fp::LaneLayout kLayout, bool kCold>
+void SampleLanesToneCase<kParts, kShaper, kLayout, kCold>::block(std::size_t n) {
+	if constexpr (kCold) {
+		sweep_cache();
+	}
+	[[maybe_unused]] const auto flush = flush_.scope();
+	sample_lanes_pool_storage->render(n, tone_pool_controls<synth::fp::FilterAmpPath::SvfAmp, SampleLanesTonePool>);
 }
 
 template <std::size_t kParts, synth::fp::ShaperKind kShaper, synth::fp::FilterAmpPath kPath>
@@ -499,6 +538,25 @@ DELUGE_TONE_CASES(Parabolic, SvfAmp)
 DELUGE_TONE_CASES(Table, SvfAmp)
 DELUGE_TONE_CASES(Crush, SvfAmp)
 DELUGE_TONE_CASES(Drive, SvfAmp)
+
+#define DELUGE_SAMPLE_LANES_CASES(PARTS, KIND)                                                                         \
+	template class SampleLanesToneCase<PARTS, synth::fp::ShaperKind::KIND, synth::fp::LaneLayout::VoiceLanes, false>;  \
+	template class SampleLanesToneCase<PARTS, synth::fp::ShaperKind::KIND, synth::fp::LaneLayout::SampleLanes, false>; \
+	template class SampleLanesToneCase<PARTS, synth::fp::ShaperKind::KIND, synth::fp::LaneLayout::VoiceLanes, true>;   \
+	template class SampleLanesToneCase<PARTS, synth::fp::ShaperKind::KIND, synth::fp::LaneLayout::SampleLanes, true>;
+#define DELUGE_SAMPLE_LANES_KIND(KIND)                                                                                 \
+	DELUGE_SAMPLE_LANES_CASES(1, KIND)                                                                                 \
+	DELUGE_SAMPLE_LANES_CASES(2, KIND)                                                                                 \
+	DELUGE_SAMPLE_LANES_CASES(3, KIND)                                                                                 \
+	DELUGE_SAMPLE_LANES_CASES(4, KIND)                                                                                 \
+	DELUGE_SAMPLE_LANES_CASES(5, KIND)                                                                                 \
+	DELUGE_SAMPLE_LANES_CASES(8, KIND)
+DELUGE_SAMPLE_LANES_KIND(Fold)
+DELUGE_SAMPLE_LANES_KIND(Fold2)
+DELUGE_SAMPLE_LANES_KIND(Parabolic)
+DELUGE_SAMPLE_LANES_KIND(Table)
+DELUGE_SAMPLE_LANES_KIND(Crush)
+DELUGE_SAMPLE_LANES_KIND(Drive)
 #undef DELUGE_TONE_CASES
 
 template <std::size_t kParts>

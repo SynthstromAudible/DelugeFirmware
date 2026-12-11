@@ -106,6 +106,13 @@ struct TableShaper {
 		const V on_second = y0 + ((y1 - y0) * index_fractional);
 		return on_first + ((on_second - on_first) * shape_fractional);
 	}
+
+	/// @brief Moves @p s on one sample exactly as step does (its shape's ramp), computing no output: SampleLanes' hook.
+	template <class V>
+	[[gnu::always_inline]] static void advance(const BlockT<V>& b, StateT<V>& s) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		static_cast<void>(ramp_next(s.shape, b.shape));
+	}
 };
 
 static_assert(processor_kernel<TableShaper>);

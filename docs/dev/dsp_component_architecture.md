@@ -1466,6 +1466,37 @@ l carries copy l's sample, and one step over `Pack<f32, N>` steps all of them.
   zero on a parked lane. The step takes the inputs in that order, so a kernel with an excitation and a noise input
   (the string) runs under `Poly` without a `Context`, which `poly_kernel` still excludes.
 
+### Lanes as samples: `SampleLanes<K, N>` (`core/sample_lanes.h`)
+
+`SampleLanes<K, N>` runs one copy of a kernel with N of its consecutive samples in the lanes: one step over
+`Pack<f32, N>` renders samples i … i + N − 1 of one voice. It is bit for bit `Mono<K>`, so a pool may pick either
+layout per bank without moving a sample.
+
+- **Who may opt in (`sample_kernel`).** A `poly_kernel` with no runs, no memory, no stereo output, a processor or a
+  generator, whose step reads its state only through ramps the step itself moves: sample i's output depends on the
+  input at i and on how far each ramp has moved, never on earlier outputs. The kernel declares
+  `static void advance(const Block&, State&)` (templated on V), which moves every ramp exactly as one step does and
+  touches nothing else. ClipDrive, Folder, TableShaper and BitCrush do. A filter, an envelope, an oscillator's phase
+  (a recurrence) cannot; Part B of the SampleLanes spec folds two of those ahead, as a look-ahead that is not bit
+  exact.
+- **The exact advance rule.** Lane l starts from the block's state advanced l times. Each pack step is one `step`
+  (every lane moves its ramps once) then N − 1 `advance`s, so each lane's ramps reach the next pack's start by adding
+  their increment N times in sequence, never by multiplying it: the float rounding is the scalar loop's, sample by
+  sample. The scalar tail (n mod N) carries on from lane 0's state. `sample_render<N>` (the free function) is the loop
+  for any stepper meeting `sample_stepper`, so a pool stage that composes kernels (the shaper slot: a kernel then its
+  wet ramp) uses it too.
+- **Coefficients.** The packed block is `prepare` on the packed coefficients and a broadcast copy of the state before
+  the block, each lane the scalar prepare's arithmetic; the Block types have no `fields`, so it is built this way rather
+  than lane by lane.
+- **In the pool: the layout choice.** `ShaperStage` renders a Mono bank's part as sample lanes, and a Poly bank's
+  either way: a part per lane (voice lanes), or each lane's samples out to a column (a transpose of each group of N),
+  each part rendered alone as sample lanes, and back (ResonatorStage's pattern, 2 KB of stack at most; a block longer
+  than the columns' 128 samples takes the per-sample form). Every lane is rendered, a parked one too: the stage cannot
+  tell one, and its state stays the voice-laned path's. Which layout a
+  width uses is `kShaperSampleLaned`, by kind and width, from the rig's breakover bench (the `sample_lanes` list,
+  `tools/sample_lanes_breakover.py`), cold runs deciding; `Shared::layout` forces either for benches and specs.
+  `tone_costs` books the chosen layout's cost.
+
 ### Stereo-output kernels (`core/stereo_of.h`)
 
 A float kernel whose `step` returns `StereoOf<V>` — `{left, right}`, or out and aux — is a `stereo_output_kernel`. Its

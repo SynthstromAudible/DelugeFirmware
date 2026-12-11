@@ -247,6 +247,7 @@ builds only `golden-vt-render`.
 | render-preset-selftest | unit | script | unit | gate | the golden preset render's staging removes a JSON preset's own MIDI learn and leaves the preset valid JSON, wherever the member stands | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | pr | tooling | ~1s |
 | make-sample-selftest | unit | script | unit | gate | the sample golden cases' synthetic sources are what their cases assume, and the committed WAVs are their generator's output | tooling | pr | tooling | ~1s |
 | dsp-bench-parser | unit | script | unit | gate | the DSP bench host script's parsing of device captures | tooling | pr | tooling | ~1s |
+| sample-lanes-breakover | unit | script | unit | gate | the sample-lanes breakover table, layout choice and batch commands from bench runs | tooling | pr | tooling | ~1s |
 | compare-codegen-selftest | unit | script | unit | gate | the machine-code comparison of two images names what an address points at instead of its value | tooling | pr | tooling | ~1s |
 | placement-selftest | unit | script | unit | gate | the post-link placement gate's parse, call walk, boot prefix cuts, vtable entries, frame sizes, known findings and hot report | tooling | pr | tooling | ~1s |
 | upstream-image-selftest | unit | script | unit | gate | an upstream commit is built by its own dbt in a detached worktree of its own, and its release ELF copied out | tooling | pr | tooling | ~1s |

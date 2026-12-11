@@ -219,6 +219,8 @@ if(_dsp_bench_on)
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_MACRO=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "float_pool_stages")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_FLOAT_POOL_STAGES=1)
+    elseif(DELUGE_DSP_BENCH_CASES STREQUAL "sample_lanes")
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_SAMPLE_LANES=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "layered_drum")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_LAYERED_DRUM=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "analog_drum")
@@ -227,7 +229,7 @@ if(_dsp_bench_on)
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_WFM=1)
     elseif(NOT DELUGE_DSP_BENCH_CASES STREQUAL "kernels")
         message(FATAL_ERROR "DELUGE_DSP_BENCH_CASES is kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, \
-reverb, dx7, fm, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool, float_pool_warp, float_instrument, physical, resonator, macro, float_pool_stages, layered_drum, analog_drum or wfm, \
+reverb, dx7, fm, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool, float_pool_warp, float_instrument, physical, resonator, macro, float_pool_stages, layered_drum, analog_drum, wfm or sample_lanes, \
 not '${DELUGE_DSP_BENCH_CASES}'")
     endif()
     message(STATUS "DSP bench case list: ${DELUGE_DSP_BENCH_CASES}")
