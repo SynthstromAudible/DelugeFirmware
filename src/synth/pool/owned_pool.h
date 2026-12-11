@@ -37,11 +37,11 @@ struct PoolStorage {
 
 /// @brief A VoicePool of kPolyphony over its own storage.
 template <class Chain, std::size_t kPolyphony, std::size_t kMaxBlock = 128,
-          template <class> class PartStateT = NoPartState>
-class OwnedPool : private detail::PoolStorage<VoicePool<Chain, kMaxBlock, PartStateT>::storage_bytes(kPolyphony),
-                                              VoicePool<Chain, kMaxBlock, PartStateT>::kStorageAlign>,
-                  public VoicePool<Chain, kMaxBlock, PartStateT> {
-	using Pool = VoicePool<Chain, kMaxBlock, PartStateT>;
+          template <class> class PartStateT = NoPartState, LookAhead kLook = LookAhead::ByChain>
+class OwnedPool : private detail::PoolStorage<VoicePool<Chain, kMaxBlock, PartStateT, kLook>::storage_bytes(kPolyphony),
+                                              VoicePool<Chain, kMaxBlock, PartStateT, kLook>::kStorageAlign>,
+                  public VoicePool<Chain, kMaxBlock, PartStateT, kLook> {
+	using Pool = VoicePool<Chain, kMaxBlock, PartStateT, kLook>;
 	using Storage = detail::PoolStorage<Pool::storage_bytes(kPolyphony), Pool::kStorageAlign>;
 
 public:

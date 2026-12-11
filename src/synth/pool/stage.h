@@ -203,6 +203,20 @@ template <class S>
 concept steppable_stage = pool_stage<S> && steps_over<S, dsp::f32> && steps_over<S, dsp::Pack<dsp::f32, 4>>
                           && requires(const S::Shared& shared) { S::with_stepper(shared, detail::AnyStepper{}); };
 
+/// @brief Whether a pool's Mono banks step their fused tail four samples at a time in closed form (look_ahead_stepper):
+/// as the chain says (kChainLooksAhead), or forced on or off (benches and specs).
+enum class LookAhead : uint8_t {
+	ByChain, ///< kChainLooksAhead<Chain>.
+	On,      ///< Always: a Mono bank's look-ahead tail, wherever its steppers have the forms.
+	Off,     ///< Never: today's loop, bit for bit.
+};
+
+/// @brief Whether chain @p Chain's Mono banks look ahead by default. False unless a chain's header specialises it,
+/// beside the cold rig measurement that showed its look-ahead Mono bank cheaper; such a chain holds its Mono banks to
+/// 2^-17 of the exact render, not bit for bit.
+template <class Chain>
+inline constexpr bool kChainLooksAhead = false;
+
 /// @brief A stage's stepper that also steps four samples at once in closed form (dsp::look_ahead_kernel), so a Mono
 /// bank's fused tail can step it a group at a time.
 /// @details `look(coefficients, block, prepared)` builds what holds for the bank's block (`LookT`); after each

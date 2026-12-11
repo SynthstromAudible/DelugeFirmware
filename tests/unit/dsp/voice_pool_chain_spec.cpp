@@ -45,9 +45,15 @@ namespace {
 
 using dsp::f32;
 constexpr std::size_t kBlock = 32;
-using Pool = OwnedPool<BlepVoiceChain, 16, kBlock>;
+using Pool = OwnedPool<BlepVoiceChain, 16, kBlock, NoPartState, LookAhead::Off>;
+/// The voice with its Mono banks' tail looking ahead, whatever the chain's switch.
+using AheadPool = OwnedPool<BlepVoiceChain, 16, kBlock, NoPartState, LookAhead::On>;
 using DryChain = std::tuple<BlepStage, SvfStage>;
 using DryPool = OwnedPool<DryChain, 16, kBlock>;
+
+/// How far a look-ahead pool's part may be from the exact pool's (the owner's call, 2026-12-11): each render's own
+/// drift from the true chain, the exact envelope's within a run reaching 2^-18 on a long decay.
+constexpr f32 kAheadBound = 0x1p-17f;
 
 /// How far a pooled part may be from its solo with the envelope: measured 0x1.2p-21 (x86) / 0x1.2p-21 (A9 qemu),
 /// 2026-11-29; a power of two over 4×.
@@ -164,6 +170,19 @@ void grow_spread_steal_offset(H& h) {
 	}
 	h.block();
 }
+
+/// The voice's controls with a fixed cutoff and Q, for holds at the filter's corners.
+struct CornerControls {
+	f32 cutoff = 0.02f;
+	f32 q = 0.7f;
+	void operator()(const auto& part, Pool::Blocks& blocks) const {
+		BlepVoiceControls c = controls_for(part.on);
+		c.cutoff = cutoff;
+		c.q = q;
+		write_blocks(c, blocks);
+	}
+};
+using AheadTwin = pool_harness::Twin<Pool, AheadPool, kBlock, decltype(kVoiceControls)>;
 
 } // namespace
 
@@ -363,6 +382,75 @@ describe voice_pool_chain_spec_body("BLEP voice through the pool", ${
 		expect(kBlepVoiceCosts.mono).to_be_less_than(kBlepVoiceCosts.poly2);
 		expect(kBlepVoiceCosts.poly2).to_be_less_than(kBlepVoiceCosts.poly4);
 		expect(kBlepVoiceCosts.poly4).to_be_less_than(4.f * kBlepVoiceCosts.mono); // the point of lanes
+	});
+	it("with look-ahead, keeps a lone part within the bound of the exact pool through attack, release and a fade", _ {
+		AheadTwin h{voice_sound(), kVoiceControls};
+		h.set_settings(voice_settings());
+		const auto first = h.pool.note_on({.note = 57.f, .velocity = 0.9f}, 1);
+		for (int b = 0; b < 20; ++b) {
+			if (b == 12) { h.release(first); }
+			h.block();
+		}
+		const auto second = h.pool.note_on({.note = 45.f, .velocity = 1.f}, 2);
+		for (int b = 0; b < 12; ++b) {
+			if (b == 5) { h.pool.fade(second, 9); }
+			h.block();
+		}
+		expect(h.compared).to_be_greater_than(std::size_t{20 * kBlock});
+		expect(h.differing).to_be_greater_than(std::size_t{0}); // it looked ahead: it rounds differently
+		expect(h.pool.layout_differs).to_equal(std::size_t{0});
+		expect(h.worst).to_be_less_than(kAheadBound);
+	});
+	it("with look-ahead, holds the bound over 10 s at the lowest and highest cutoff, Q 40", _ {
+		for (const f32 cutoff : {1.f / 48000.f, 0.49f}) {
+			pool_harness::Twin<Pool, AheadPool, kBlock, CornerControls> h{voice_sound(), {.cutoff = cutoff, .q = 40.f}};
+			h.set_settings(voice_settings());
+			std::ignore = h.pool.note_on({.note = 57.f, .velocity = 1.f}, 1);
+			for (int b = 0; b < 15000; ++b) { h.block(); }
+			expect(h.compared).to_equal(std::size_t{15000 * kBlock});
+			expect(h.worst).to_be_less_than(kAheadBound);
+		}
+	});
+	it("with look-ahead, keeps a part moving Mono, Poly2 and back to Mono within the bound", _ {
+		AheadTwin h{voice_sound(), kVoiceControls};
+		h.set_settings(voice_settings());
+		std::ignore = h.pool.note_on({.note = 57.f, .velocity = 0.9f}, 1);
+		for (int b = 0; b < 4; ++b) { h.block(); }
+		const auto second = h.pool.note_on({.note = 64.f, .velocity = 0.8f}, 2);
+		for (int b = 0; b < 4; ++b) { h.block(); }
+		expect(h.pool.a->live_parts()).to_equal(std::size_t{2}); // a Poly2 bank
+		h.release(second);
+		for (int b = 0; b < 8; ++b) { h.block(); }
+		expect(h.pool.a->live_parts()).to_equal(std::size_t{1}); // back in a Mono bank
+		expect(h.pool.layout_differs).to_equal(std::size_t{0});
+		expect(h.worst).to_be_less_than(kAheadBound);
+	});
+	it("with look-ahead, renders pieces shorter than a group, a block of one and a late note's run-ahead", _ {
+		AheadTwin h{voice_sound(), kVoiceControls};
+		h.set_settings(voice_settings());
+		std::ignore = h.pool.note_on({.note = 57.f, .velocity = 0.9f, .offset = 31}, 1);
+		constexpr std::array<std::size_t, 6> kLengths{32, 1, 2, 3, 5, 7};
+		for (int b = 0; b < 60; ++b) {
+			h.block_length = kLengths[static_cast<std::size_t>(b) % kLengths.size()];
+			h.block();
+		}
+		h.mix_both = true; // a run-ahead keeps no block; the mix has it
+		h.block_length = kBlock;
+		std::ignore = h.pool.note_on({.note = 50.f, .velocity = 0.7f, .offset = 29}, 2);
+		for (int b = 0; b < 4; ++b) { h.block(); }
+		expect(h.compared).to_be_greater_than(std::size_t{180});
+		expect(h.worst).to_be_less_than(kAheadBound);
+	});
+	it("with look-ahead, fades a part through its bank's ramp within the bound, into stereo too", _ {
+		AheadTwin h{voice_sound(), kVoiceControls};
+		h.set_settings(voice_settings());
+		h.mix_both = true;
+		const auto voice = h.pool.note_on({.note = 57.f, .velocity = 0.9f}, 1);
+		for (int b = 0; b < 3; ++b) { h.block(); }
+		h.pool.fade(voice, 5);
+		for (int b = 0; b < 3; ++b) { h.block(); }
+		expect(h.compared).to_be_greater_than(std::size_t{5 * kBlock});
+		expect(h.worst).to_be_less_than(kAheadBound);
 	});
 });
 // clang-format on

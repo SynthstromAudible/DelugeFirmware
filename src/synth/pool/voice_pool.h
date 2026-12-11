@@ -112,7 +112,8 @@ struct NoPartState {
 	static constexpr auto fields = std::tuple{};
 };
 
-template <class Chain, std::size_t kMaxBlock = 128, template <class> class PartStateT = NoPartState>
+template <class Chain, std::size_t kMaxBlock = 128, template <class> class PartStateT = NoPartState,
+          LookAhead kLook = LookAhead::ByChain>
 class VoicePool;
 
 /// @brief A float sound's voice parts: one mono lane each, in Poly4 banks plus one remainder bank.
@@ -137,9 +138,14 @@ class VoicePool;
 /// @tparam PartStateT The owner's own state of a part, over V (its members V, U32Of<V>, arrays of them or structs with
 /// `fields`, and its own `fields`): packed in each bank beside the stages' states and moved with its part wherever the
 /// pool moves it; a new part's starts value-initialised.
-template <pool_stage... Stages, std::size_t kMaxBlock, template <class> class PartStateT>
+/// @tparam kLook Whether a Mono bank's fused tail steps four samples at a time in closed form where its steppers can
+/// (look_ahead_stepper): by the chain's kChainLooksAhead, or forced. **Look-ahead** holds a Mono bank to 2^-17 of the
+/// exact render, not bit for bit (dsp_component_architecture.md, rule 4). Per piece, the tail's stages before the
+/// first of its trailing look-ahead steppers step exactly into the bank's buffer, then the rest go four samples a
+/// step, then the piece's last m mod 4 samples step exactly from where the groups left them.
+template <pool_stage... Stages, std::size_t kMaxBlock, template <class> class PartStateT, LookAhead kLook>
 // NOLINTNEXTLINE(bugprone-tagged-union-member-count): scratch_ is no tagged union: the bank it copies names its member
-class VoicePool<std::tuple<Stages...>, kMaxBlock, PartStateT> {
+class VoicePool<std::tuple<Stages...>, kMaxBlock, PartStateT, kLook> {
 public:
 	using VoiceId = uint32_t;                                                 ///< A note's voice.
 	using Shared = std::tuple<typename Stages::Shared...>;                    ///< The sound's code paths, per stage.
@@ -164,6 +170,10 @@ public:
 		}
 		return k;
 	}();
+
+	/// @brief Whether a Mono bank's fused tail looks ahead where its steppers can (kLook).
+	static constexpr bool kLooksAhead =
+	    kLook == LookAhead::On || (kLook == LookAhead::ByChain && kChainLooksAhead<std::tuple<Stages...>>);
 
 	/// @brief Whether a stage keeps a line per part (has_lines): the pool then needs set_lines before a part renders.
 	static constexpr bool kHasLines = (has_lines<Stages> || ...);
@@ -1437,6 +1447,8 @@ private:
 		[[gnu::always_inline]] void operator()(std::size_t i, const V& x) const {
 			bank->buffer[i] = x;
 		}
+		/// Samples @p i to i + 3 of a Mono bank, at once.
+		[[gnu::always_inline]] void put4(std::size_t i, dsp::Pack<dsp::f32, 4> x) const { x.store(&bank->buffer[i]); }
 	};
 
 	/// The sink that adds a bank's lanes, times their gains, into a stereo mix: a parked lane's gain is 0.
@@ -1456,6 +1468,26 @@ private:
 			right[i] += sum_lanes(x * right_gain); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
 			left_gain = left_gain + left_step;
 			right_gain = right_gain + right_step;
+		}
+		/// Samples @p i to i + 3 of a Mono bank at once: the gains stepped as four calls step them, each sample's
+		/// product and sum as one call's.
+		[[gnu::always_inline]] void put4(std::size_t i, dsp::Pack<dsp::f32, 4> x) const
+		requires std::same_as<V, dsp::f32>
+		{
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+			using P = dsp::Pack<dsp::f32, 4>;
+			const auto gains = [](V& gain, V step) {
+				const V g0 = gain;
+				const V g1 = g0 + step;
+				const V g2 = g1 + step;
+				const V g3 = g2 + step;
+				gain = g3 + step;
+				return P::of(g0, g1, g2, g3);
+			};
+			const P l = gains(left_gain, left_step);
+			const P r = gains(right_gain, right_step);
+			(P::load(left + i) + (x * l)).store(left + i);   // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+			(P::load(right + i) + (x * r)).store(right + i); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
 		}
 	};
 	static void set_lane_value(dsp::f32& v, std::size_t /*k*/, dsp::f32 x) { v = x; }
@@ -1568,6 +1600,27 @@ private:
 		                                    std::get<kF + J>(bank.block), std::get<kF + J>(bank.state), n)...};
 		with_steppers(
 		    shared, std::index_sequence<kF + J...>{}, [&](const auto&... steppers) __attribute__((always_inline)) {
+			    using Steppers = std::tuple<std::remove_cvref_t<decltype(steppers)>...>;
+			    // The first of the trailing look-ahead steppers: a Mono bank with look-ahead steps them a group at a
+			    // time, the stages before them exactly. sizeof...(J) (none) for a bank that does not look ahead.
+			    constexpr std::size_t kP = [] {
+				    if constexpr (std::same_as<V, dsp::f32> && kLooksAhead) {
+					    return look_ahead_from<Steppers>(std::index_sequence<J...>{});
+				    }
+				    else {
+					    return sizeof...(J);
+				    }
+			    }();
+			    // Each look-ahead stepper's look for the block (NoStep before kP)
+			    auto looks = std::tuple{[&] {
+				    if constexpr (J >= kP) {
+					    return std::tuple_element_t<J, Steppers>::look(
+					        std::get<kF + J>(bank.coefficients), std::get<kF + J>(bank.block), std::get<J>(prepared));
+				    }
+				    else {
+					    return NoStep{};
+				    }
+			    }()...};
 			    std::array<std::size_t, sizeof...(J)> run_left{}; // Each stage's samples left in its run; 0 at its end.
 			    std::size_t i = 0;
 			    const auto enter = [&]<std::size_t K> {
@@ -1577,28 +1630,122 @@ private:
 					                                  std::get<kF + K>(bank.state), n - i);
 					    Stage<kF + K>::prepare_run(std::get<kF + K>(shared), std::get<kF + K>(bank.coefficients),
 					                               std::get<kF + K>(bank.state), run_left[K]);
+					    if constexpr (K >= kP) {
+						    std::tuple_element_t<K, Steppers>::look_run(
+						        std::get<K>(looks), std::get<kF + K>(bank.coefficients), std::get<kF + K>(bank.state));
+					    }
 				    }
+			    };
+			    // Sample t through the tail's stages [kFrom, kTo), from x
+			    const auto step_through = [&]<std::size_t kFrom, std::size_t kTo>(V x, auto& looped) {
+				    (
+				        [&] {
+					        if constexpr (J >= kFrom && J < kTo) {
+						        x = steppers.template step<V>(std::get<kF + J>(bank.coefficients),
+						                                      std::get<kF + J>(bank.block), std::get<J>(prepared),
+						                                      std::get<J>(looped), x);
+					        }
+				        }(),
+				        ...);
+				    return x;
 			    };
 			    while (i < n) {
 				    (enter.template operator()<J>(), ...);
 				    const std::size_t m = std::min({run_left[J]...});
 				    assert(m > 0);
 				    auto looped = std::tuple{dsp::detail::looped(std::get<kF + J>(bank.state))...};
-				    for (const std::size_t end = i + m; i < end; ++i) {
-					    V x{0.f};
-					    if constexpr (kF > 0) {
-						    x = bank.buffer[i];
+				    const std::size_t end = i + m;
+				    const auto exact_piece = [&] {
+					    for (; i < end; ++i) {
+						    V x{0.f};
+						    if constexpr (kF > 0) {
+							    x = bank.buffer[i];
+						    }
+						    ((x = steppers.template step<V>(std::get<kF + J>(bank.coefficients),
+						                                    std::get<kF + J>(bank.block), std::get<J>(prepared),
+						                                    std::get<J>(looped), x)),
+						     ...);
+						    sink(i, x);
 					    }
-					    ((x = steppers.template step<V>(std::get<kF + J>(bank.coefficients),
-					                                    std::get<kF + J>(bank.block), std::get<J>(prepared),
-					                                    std::get<J>(looped), x)),
-					     ...);
-					    sink(i, x);
+				    };
+				    // A Poly bank's look-ahead piece is never instantiated: it loads the bank's buffer as packs of four
+				    if constexpr (!kLooksAhead || !std::same_as<V, dsp::f32>) {
+					    exact_piece();
+				    }
+				    else {
+					    if constexpr (kP == sizeof...(J)) {
+						    exact_piece();
+					    }
+					    else {
+						    // The input of stage kP: the stages before it a whole piece into the buffer
+						    constexpr bool kFromBuffer = kF > 0 || kP > 0;
+						    if constexpr (kP > 0) {
+							    for (std::size_t t = i; t < end; ++t) {
+								    V x{0.f};
+								    if constexpr (kF > 0) {
+									    x = bank.buffer[t];
+								    }
+								    bank.buffer[t] = step_through.template operator()<0, kP>(x, looped);
+							    }
+						    }
+						    using P4 = dsp::Pack<dsp::f32, 4>;
+						    for (const std::size_t groups = i + ((end - i) & ~std::size_t{3}); i < groups; i += 4) {
+							    P4 x{0.f};
+							    if constexpr (kFromBuffer) {
+								    x = P4::load(&bank.buffer[i]);
+							    }
+							    (
+							        [&] {
+								        if constexpr (J >= kP) {
+									        x = std::tuple_element_t<J, Steppers>::step4(
+									            std::get<J>(looks), std::get<kF + J>(bank.coefficients),
+									            std::get<kF + J>(bank.block), std::get<J>(prepared),
+									            std::get<J>(looped), x);
+								        }
+							        }(),
+							        ...);
+							    put4(sink, i, x);
+						    }
+						    for (; i < end; ++i) {
+							    V x{0.f};
+							    if constexpr (kFromBuffer) {
+								    x = bank.buffer[i];
+							    }
+							    sink(i, step_through.template operator()<kP, sizeof...(J)>(x, looped));
+						    }
+					    }
 				    }
 				    (dsp::detail::copy_stepped(std::get<kF + J>(bank.state), std::get<J>(looped)), ...);
 				    ((run_left[J] -= m), ...);
 			    }
 		    });
+	}
+
+	/// The first of the tail's trailing steppers (stages kFusedFrom + J) that all have look-ahead forms; sizeof...(J)
+	/// when the last has none.
+	template <class Steppers, std::size_t... J>
+	static consteval std::size_t look_ahead_from(std::index_sequence<J...> /*tail*/) {
+		constexpr std::array<bool, sizeof...(J)> kForm{
+		    look_ahead_stepper<std::tuple_element_t<J, Steppers>, Stage<kFusedFrom + J>>...};
+		std::size_t p = sizeof...(J);
+		while (p > 0 && kForm[p - 1]) {
+			--p;
+		}
+		return p;
+	}
+
+	/// Samples @p i to i + 3 of a Mono bank into @p sink: at once where it takes a pack, else one at a time.
+	template <class Sink>
+	[[gnu::always_inline]] static void put4(const Sink& sink, std::size_t i, dsp::Pack<dsp::f32, 4> x) {
+		if constexpr (requires { sink.put4(i, x); }) {
+			sink.put4(i, x);
+		}
+		else {
+			sink(i, x.get(0));
+			sink(i + 1, x.get(1));
+			sink(i + 2, x.get(2));
+			sink(i + 3, x.get(3));
+		}
 	}
 
 	/// Calls @p f with the steppers of stages K..., each stage's mode fixed by its with_stepper.
