@@ -150,22 +150,24 @@ template <std::size_t kAmounts>
 	return bits;
 }
 
-/// Each lane's output from a bank over V (Pack<f32, 2> or 4) in kRagged blocks, cycling: lane l fed @p in[l] at
-/// @p amounts[l], the shaper's layout @p layout.
+/// Each lane's output from a bank over V (Pack<f32, 2> or 4) in blocks of @p sizes, cycling: lane l fed @p in[l], at
+/// amounts[(l + b) mod size] in block b (so every lane's ramps move from block to block), the shaper's layout
+/// @p layout. With @p rotate false, lane l holds amounts[l] throughout.
 template <class V>
 [[nodiscard]] std::vector<std::vector<f32>>
 through_bank(ShaperKind kind, LaneLayout layout, const std::vector<std::vector<f32>>& in,
-             const std::vector<f32>& amounts, ShaperStage::StateT<V>& state) {
+             const std::vector<f32>& amounts, ShaperStage::StateT<V>& state, bool rotate = true,
+             std::span<const std::size_t> sizes = kRagged) {
 	constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
 	const ShaperStage::Shared shared{.kind = kind, .layout = layout};
-	ShaperStage::BlockT<V> block{};
-	for (std::size_t l = 0; l < kN; ++l) {
-		dsp::set_lane(block, l, ShaperStage::block(amounts[l]));
-	}
 	std::vector<std::vector<f32>> out(kN, std::vector<f32>(in[0].size()));
 	std::size_t at = 0;
 	for (std::size_t b = 0; at < in[0].size(); ++b) {
-		const std::size_t n = std::min(kRagged[b % kRagged.size()], in[0].size() - at);
+		ShaperStage::BlockT<V> block{};
+		for (std::size_t l = 0; l < kN; ++l) {
+			dsp::set_lane(block, l, ShaperStage::block(amounts[(l + (rotate ? b : 0)) % amounts.size()]));
+		}
+		const std::size_t n = std::min(sizes[b % sizes.size()], in[0].size() - at);
 		std::vector<V> io(n);
 		for (std::size_t i = 0; i < n; ++i) {
 			for (std::size_t l = 0; l < kN; ++l) {
@@ -350,6 +352,58 @@ describe shaper_stage_spec_body("ShaperStage", ${
 		}
 	});
 
+	it("renders banks the same in either layout at NaN, infinite and out-of-range amounts, finite and bounded", _ {
+		const f32 nan = std::numeric_limits<f32>::quiet_NaN();
+		const f32 inf = std::numeric_limits<f32>::infinity();
+		const std::vector<f32> wild{nan, inf, -1.f, 2.f, -inf, 0.35f};
+		std::vector<std::vector<f32>> lanes_in;
+		for (uint32_t l = 0; l < 4; ++l) {
+			std::vector<f32> lane = noise(500, 0x600 + l);
+			for (f32& x : lane) {
+				x *= 4.f; // ±4
+			}
+			lanes_in.push_back(std::move(lane));
+		}
+		// Two kernels' ramps can undershoot past 0 in either layout and trip their debug assertions (kernel defects, left
+		// for their owner): TableShaper's shape ramping to 0, and BitCrush's levels ramping from 2^24 − 1 (amount 0) to
+		// 6 (amount 1). Those two see only the wild amounts that clamp to 1, beside a middling one.
+		const std::vector<f32> ramp_safe{inf, 2.f, 0.35f};
+		for (const ShaperKind kind : kKinds) {
+			const bool undershoots = kind == ShaperKind::Table || kind == ShaperKind::Crush;
+			const std::vector<f32>& amounts = undershoots ? ramp_safe : wild;
+			ShaperStage::StateT<dsp::Pack<f32, 4>> voice4{};
+			ShaperStage::StateT<dsp::Pack<f32, 4>> sample4{};
+			const auto voice = through_bank(kind, LaneLayout::VoiceLanes, lanes_in, amounts, voice4);
+			const auto sample = through_bank(kind, LaneLayout::SampleLanes, lanes_in, amounts, sample4);
+			expect(first_bank_difference(voice, sample)).to_equal(-1L);
+			ShaperStage::StateT<dsp::Pack<f32, 2>> voice2{};
+			ShaperStage::StateT<dsp::Pack<f32, 2>> sample2{};
+			expect(first_bank_difference(through_bank(kind, LaneLayout::VoiceLanes, lanes_in, amounts, voice2),
+			                             through_bank(kind, LaneLayout::SampleLanes, lanes_in, amounts, sample2)))
+			    .to_equal(-1L);
+			for (const auto& lane : sample) {
+				for (const f32 y : lane) {
+					expect(std::isfinite(y)).to_be_true();
+					to_be_at_most(expect(std::fabs(y)), 4.1f);
+				}
+			}
+		}
+	});
+
+	it("renders a block longer than its columns hold as voice lanes do", _ {
+		const std::vector<f32> amounts{0.1f, 0.7f};
+		std::vector<std::vector<f32>> lanes_in{noise(400, 0x501), noise(400, 0x502)};
+		constexpr std::array<std::size_t, 1> kLong{200};
+		for (const ShaperKind kind : kKinds) {
+			ShaperStage::StateT<dsp::Pack<f32, 2>> voice{};
+			ShaperStage::StateT<dsp::Pack<f32, 2>> sample{};
+			expect(first_bank_difference(
+			           through_bank(kind, LaneLayout::VoiceLanes, lanes_in, amounts, voice, true, kLong),
+			           through_bank(kind, LaneLayout::SampleLanes, lanes_in, amounts, sample, true, kLong)))
+			    .to_equal(-1L);
+		}
+	});
+
 	it("keeps a parked lane at rest in a sample-laned Poly4 bank", _ {
 		const std::vector<f32> amounts{0.35f, 0.7f, 1.f, 0.f};
 		std::vector<std::vector<f32>> lanes_in;
@@ -359,8 +413,8 @@ describe shaper_stage_spec_body("ShaperStage", ${
 		for (const ShaperKind kind : kKinds) {
 			ShaperStage::StateT<dsp::Pack<f32, 4>> state{};
 			ShaperStage::StateT<dsp::Pack<f32, 4>> voice{};
-			const auto out = through_bank(kind, LaneLayout::SampleLanes, lanes_in, amounts, state);
-			static_cast<void>(through_bank(kind, LaneLayout::VoiceLanes, lanes_in, amounts, voice));
+			const auto out = through_bank(kind, LaneLayout::SampleLanes, lanes_in, amounts, state, false);
+			static_cast<void>(through_bank(kind, LaneLayout::VoiceLanes, lanes_in, amounts, voice, false));
 			expect(first_bit_difference(out[3], lanes_in[3])).to_equal(lanes_in[3].size());
 			// Its state is the voice-laned lane's (BitCrush's prepare starts its ramp in every layout, so neither is
 			// value-initialised there).

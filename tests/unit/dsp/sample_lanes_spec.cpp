@@ -18,8 +18,10 @@
 // SampleLanes<K, N> (lanes as consecutive samples) against Mono<K>: the same output, bit for bit, over blocks of every
 // length (an empty one among them), ramps moving and still; and each kernel's advance against its step's state update.
 
+#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/sample_lanes.h"
+#include "dsp/float/math/param_ramp.h"
 #include "dsp/float/shaping/bit_crush.h"
 #include "dsp/float/shaping/clip_drive.h"
 #include "dsp/float/shaping/folder.h"
@@ -42,6 +44,51 @@
 using namespace deluge::dsp;
 
 namespace {
+
+/// A generator for the spec: a level ramping to its target over each block, its output the ramp times 1.5 plus 0.25 a
+/// sample. Memoryless but for the ramp, so it may run as sample lanes.
+struct RampGenerator {
+	using value_type = f32;
+	using step_type = f32;
+	struct Settings {
+		f32 level = 0.F;
+	};
+	template <class V>
+	struct CoefficientsT {
+		V level{};
+		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
+		static constexpr auto fields = std::tuple{&CoefficientsT::level};
+	};
+	using Coefficients = CoefficientsT<f32>;
+	template <class V>
+	struct StateT {
+		V level{};
+		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
+		static constexpr auto fields = std::tuple{&StateT::level};
+	};
+	using State = StateT<f32>;
+	template <class V>
+	struct BlockT {
+		V level;
+	};
+	using Block = BlockT<f32>;
+	[[nodiscard]] static Coefficients coefficients(const Settings& settings) { return {.level = settings.level}; }
+	template <class V>
+	[[nodiscard]] static BlockT<V> prepare(const CoefficientsT<V>& c, StateT<V>& s, std::size_t n) {
+		return {.level = fp::ramp_step(c.level, s.level, fp::ramp_inverse(n))};
+	}
+	template <class V>
+	[[nodiscard]] static V step(const CoefficientsT<V>& /*c*/, const BlockT<V>& b, StateT<V>& s) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		return (fp::ramp_next(s.level, b.level) * V{1.5F}) + V{0.25F};
+	}
+	template <class V>
+	static void advance(const BlockT<V>& b, StateT<V>& s) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		static_cast<void>(fp::ramp_next(s.level, b.level));
+	}
+};
+static_assert(generator_kernel<RampGenerator> && sample_kernel<RampGenerator>);
 
 constexpr std::array<std::size_t, 11> kBlocks{0, 128, 7, 1, 3, 64, 33, 4, 2, 128, 5};
 constexpr std::size_t kNoDifference = std::numeric_limits<std::size_t>::max();
@@ -132,6 +179,8 @@ template <class K, class Make, class StepOne>
 // clang-format off
 // NOLINTNEXTLINE(cert-err58-cpp,cppcoreguidelines-avoid-non-const-global-variables)
 describe sample_lanes_spec_body("SampleLanes", ${
+	// The device flushes denormals in both units; held here so a scalar VFP and a NEON path compare on equal terms.
+	fp::FlushToZero ftz;
 	fp::build_macro_curves();
 	const std::vector<f32> in = noise(total(), 0x71AE);
 
@@ -228,7 +277,8 @@ describe sample_lanes_spec_body("SampleLanes", ${
 		expect(first_advance_difference<fp::BitCrush>(crush, crush_step)).to_equal(-1);
 	});
 
-	it("starts BitCrush on its first block as Mono does", _ {
+	it("starts BitCrush on its first block as Mono does, whether that block is shorter than a pack or packed", _ {
+		for (const std::size_t opening : {std::size_t{3}, std::size_t{5}, std::size_t{128}}) {
 		Mono<fp::BitCrush> mono;
 		SampleLanes<fp::BitCrush, 4> lanes;
 		const fp::BitCrush::Settings settings{.levels = 12.f};
@@ -236,12 +286,37 @@ describe sample_lanes_spec_body("SampleLanes", ${
 		lanes.configure(settings);
 		std::size_t first = kNoDifference;
 		std::size_t at = 0;
-		for (const std::size_t n : {std::size_t{3}, std::size_t{128}}) {
+		for (const std::size_t n : {opening, std::size_t{128}}) {
 			std::vector<f32> a(n);
 			std::vector<f32> t(n);
 			const fp::Signal x{in.data() + at, n};
 			mono.render_block(x, fp::Buffer{a});
 			lanes.render_block(x, fp::Buffer{t});
+			for (std::size_t i = 0; i < n && first == kNoDifference; ++i) {
+				if (std::bit_cast<uint32_t>(a[i]) != std::bit_cast<uint32_t>(t[i])) {
+					first = at + i;
+				}
+			}
+			at += n;
+		}
+		expect(first).to_equal(kNoDifference);
+		}
+	});
+
+	it("renders a generator as Mono does, bit for bit, over ragged blocks", _ {
+		Mono<RampGenerator> mono;
+		SampleLanes<RampGenerator, 4> lanes;
+		std::size_t first = kNoDifference;
+		std::size_t at = 0;
+		const std::array<f32, 4> levels{0.25f, 1.f, -0.5f, 0.75f};
+		for (std::size_t b = 0; b < kBlocks.size(); ++b) {
+			const std::size_t n = kBlocks[b];
+			mono.configure({.level = levels[b % levels.size()]});
+			lanes.configure({.level = levels[b % levels.size()]});
+			std::vector<f32> a(n);
+			std::vector<f32> t(n);
+			mono.render_block(fp::Buffer{a});
+			lanes.render_block(fp::Buffer{t});
 			for (std::size_t i = 0; i < n && first == kNoDifference; ++i) {
 				if (std::bit_cast<uint32_t>(a[i]) != std::bit_cast<uint32_t>(t[i])) {
 					first = at + i;

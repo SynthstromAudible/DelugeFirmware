@@ -164,7 +164,10 @@ struct ShaperStage {
 		if (shared.kind == ShaperKind::None) {
 			return;
 		}
-		if (!sample_laned(shared.kind, shared.layout, kN)) {
+		// A Poly bank's block longer than the columns hold (no pool block is today) takes the per-sample form: the same
+		// bits.
+		const bool fits = kN == 1 || io.size() <= kColumn;
+		if (!sample_laned(shared.kind, shared.layout, kN) || !fits) {
 			render_per_sample(shared, coefficients, block, state, io);
 		}
 		else if constexpr (kN == 1) {
@@ -398,18 +401,22 @@ private:
 		}
 	}
 
-	/// @brief One part's block as sample lanes: begin over f32, and over packs on a broadcast copy of the state before
-	/// it (each lane the scalar begin's arithmetic), then one dsp::sample_render.
+	/// @brief @p s's every step in every lane of a pack.
+	[[nodiscard]] static StepT<P4> broadcast(const StepT<dsp::f32>& s) {
+		return {.folder = {.gain = P4{s.folder.gain}, .amount = P4{s.folder.amount}},
+		        .table = {.shape = P4{s.table.shape}},
+		        .crush = {.levels = P4{s.crush.levels}},
+		        .drive = {.drive = P4{s.drive.drive}},
+		        .wet = P4{s.wet}};
+	}
+
+	/// @brief One part's block as sample lanes: begin over f32, its steps broadcast to every lane (bit for bit the
+	/// scalar steps, with none of begin's work again), then one dsp::sample_render. A block shorter than a pack only
+	/// runs the scalar tail, so it builds no packed steps.
 	static void render_sample_lanes(const Shared& shared, const CoefficientsT<dsp::f32>& coefficients,
 	                                const BlockT<dsp::f32>& block, StateT<dsp::f32>& state, std::span<dsp::f32> io) {
-		StateT<P4> before{};
-		BlockT<P4> packed_block{};
-		for (std::size_t l = 0; l < 4; ++l) {
-			dsp::set_lane(before, l, state);
-			dsp::set_lane(packed_block, l, block);
-		}
-		const StepT<P4> packed = begin(shared, CoefficientsT<P4>{}, packed_block, before, io.size());
 		const StepT<dsp::f32> prepared = begin(shared, coefficients, block, state, io.size());
+		const StepT<P4> packed = io.size() >= 4 ? broadcast(prepared) : StepT<P4>{};
 		// NOLINTNEXTLINE(readability-redundant-lambda-parameter-list): the attribute needs the list
 		dsp::with_mode<ShaperKinds>(shared.kind, [&]<ShaperKind K>() __attribute__((always_inline)) {
 			dsp::sample_render<4>(SampleStepper<K>{.prepared = &prepared, .packed = &packed}, state, io, io.data());
