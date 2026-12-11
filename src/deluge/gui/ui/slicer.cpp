@@ -604,6 +604,14 @@ bool Slicer::doSlice(bool loopRegionOnly) {
 
 	AudioEngine::stopAnyPreviewing();
 
+	// Make osc 1 a SAMPLE osc before claiming the file, as SampleBrowser::claimCurrentFile() does: claiming it while
+	// osc 1 is a WAVETABLE osc loads it into a MultiWaveTableRange, and switching the type afterwards rebuilds the
+	// ranges as MultisampleRanges with no audio file, which the code below would read through.
+	if (soundEditor.currentSource->oscType != OscType::SAMPLE) {
+		soundEditor.currentSound->killAllVoices();
+		soundEditor.currentSource->setOscType(OscType::SAMPLE);
+	}
+
 	Error error = sampleBrowser.claimAudioFileForInstrument();
 	if (error != Error::NONE) {
 getOut:
@@ -614,12 +622,6 @@ getOut:
 	Kit* kit = getCurrentKit();
 
 	// Do the first Drum
-
-	// Ensure osc type is "sample"
-	if (soundEditor.currentSource->oscType != OscType::SAMPLE) {
-		soundEditor.currentSound->killAllVoices();
-		soundEditor.currentSource->setOscType(OscType::SAMPLE);
-	}
 
 	// This drum is about to become the first slice. Any round-robin variants it had would otherwise stay, and
 	// it would alternate between its slice and them.
@@ -651,8 +653,17 @@ getOut:
 		}
 
 		MultisampleRange* firstRange = (MultisampleRange*)firstDrum->sources[0].getOrCreateFirstRange();
+		if (!firstRange) {
+			error = Error::INSUFFICIENT_RAM;
+			goto getOut;
+		}
 
 		Sample* sample = (Sample*)firstRange->sampleHolder.audioFile;
+		if (!sample) {
+			// Checked before the first read through it, so the compiler can't drop the check
+			error = Error::FILE_UNREADABLE;
+			goto getOut;
+		}
 
 		// Cut just the loop region if asked, so the slices fall on its beats, or else the whole file
 		bool useLoopRegion = loopRegionOnly && hasLoopRegion(sample);
@@ -678,10 +689,6 @@ getOut:
 
 		firstDrum->sources[0].sampleControls.reversed = false;
 		firstDrum->sources[0].sampleControls.invertReversed = false;
-
-		if (!firstRange->sampleHolder.audioFile) {
-			FREEZE_WITH_ERROR("i032"); // Trying to narrow down E368 that Kevin F got
-		}
 
 		firstRange->sampleHolder.claimClusterReasons(firstDrum->sources[0].sampleControls.isCurrentlyReversed(),
 		                                             CLUSTER_ENQUEUE);
