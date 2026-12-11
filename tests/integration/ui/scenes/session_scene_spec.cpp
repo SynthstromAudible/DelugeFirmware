@@ -8,9 +8,11 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
 
 #include "fakes.h"
 
@@ -75,7 +77,8 @@ struct RowsFacts final : bind::SessionFacts {
 	[[nodiscard]] std::vector<uint32_t> grid_tracks() const override { return {}; }
 	[[nodiscard]] std::optional<bind::SessionClipFact> clip_at(uint32_t, uint8_t) const override { return {}; }
 	[[nodiscard]] bind::SectionFact section(uint8_t) const override { return {}; }
-	[[nodiscard]] bind::RowImage row_image(ClipAddress) const override { return {}; }
+	bool loading = false; ///< every row's samples still loading
+	[[nodiscard]] bind::RowImage row_image(ClipAddress) const override { return {.complete = !loading}; }
 	[[nodiscard]] bind::SessionScreen screen() const override { return {}; }
 	[[nodiscard]] std::optional<int32_t> launch_countdown() const override { return {}; }
 	[[nodiscard]] bool arrangement_playing() const override { return false; }
@@ -267,6 +270,33 @@ describe session_scene("scenes/session SessionScene's playheads", $ {
 		scene.tick(10);
 		expect(writes.calls.size()).to_equal(size_t{2});
 		expect(writes.calls.empty() ? int64_t{-1} : writes.calls.back().value).to_equal(int64_t{0});
+		scene.set_ports(nullptr);
+	});
+
+	it("draws the rows again while a clip's row is still loading, until it is whole", _ {
+		// `SessionView::renderMainPads` (`origin/main:src/deluge/gui/views/session_view.cpp`) hands a row whose
+		// samples are still loading to `retryMainPadRendering`, which draws it again on the next pass of the loop.
+		RowsFacts facts;
+		facts.loading = true;
+		bind::Ports ports{};
+		ports.session = &facts;
+		auto& scene = deluge::ui::scenes::session::session_scene();
+		scene.set_ports(&ports);
+		const auto render_at = [&scene](uint32_t now_ms) {
+			deluge::ui::gfx::grid::PadGrid pads{
+			    deluge::ui::gfx::grid::GridDimensions{.main_cols = 16, .sidebar_cols = 2, .rows = 8}};
+			deluge::ui::widgets::core::InputSnapshot input{};
+			input.now_ms = now_ms;
+			deluge::ui::widgets::core::RepaintGate gate{};
+			deluge::ui::widgets::core::FrameContext ctx{input, gate};
+			grid::GridFrame frame = grid::root_grid_frame(pads, ctx, deluge::ui::widgets::core::InputMask::none(),
+			                                              nullptr, nullptr, true);
+			scene.render_grid(frame);
+			return gate.next_deadline();
+		};
+		expect(render_at(1000)).to_equal(std::optional<uint32_t>{1000 + deluge::ui::scenes::services::kPeakRetryPollMs});
+		facts.loading = false;
+		expect(render_at(1010)).to_equal(std::optional<uint32_t>{});
 		scene.set_ports(nullptr);
 	});
 

@@ -19,6 +19,7 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
+#include "dsp/float/math/clamp.h"
 #include "dsp/float/math/exp2_fast.h"
 #include "dsp/float/math/sine.h"
 #include "dsp/float/osc/u32_pack.h"
@@ -91,14 +92,9 @@ inline constexpr f32 kGainTotal = 0.5f;
 /// (string −19.9, bar −18.0, marimba −17.3, membrane −21.7, plate −20.2, bell −23.1 dB), each brought to −20 dB.
 inline constexpr std::array<f32, kShapes> kShapeLevel{0.9898f, 0.7962f, 0.7299f, 1.2123f, 1.0221f, 1.4360f};
 
-/// @return @p v held to [@p lo, @p hi]; NaN takes @p lo.
-[[nodiscard]] inline f32 held(f32 v, f32 lo, f32 hi) {
-	return std::isnan(v) ? lo : std::clamp(v, lo, hi);
-}
-
 /// @return The level at @p structure (0 to 1, NaN 0): its two shapes' levels interpolated as the morph is.
 [[nodiscard]] inline f32 shape_level(f32 structure) {
-	const f32 s = held(structure, 0.f, 1.f) * static_cast<f32>(kShapes - 1);
+	const f32 s = clamp_nan_low(structure, 0.f, 1.f) * static_cast<f32>(kShapes - 1);
 	const std::size_t i0 = s < static_cast<f32>(kShapes - 1) ? static_cast<std::size_t>(s) : kShapes - 2;
 	const f32 t = s - static_cast<f32>(i0);
 	return kShapeLevel[i0] + (t * (kShapeLevel[i0 + 1] - kShapeLevel[i0]));
@@ -118,7 +114,7 @@ struct Knobs {
 
 /// @return @p v held to [0, 1]; NaN takes 0.
 [[nodiscard]] inline f32 unit(f32 v) {
-	return held(v, 0.f, 1.f);
+	return clamp_nan_low(v, 0.f, 1.f);
 }
 
 /// @return The voice's settings for @p k: each mode's f/fs (silent at or above 0.49), Q for its T60 (the reference
@@ -129,7 +125,7 @@ struct Knobs {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	using P = Pack<f32, 4>;
 	using U = U32Pack<4>;
-	const f32 f0 = held(k.frequency, ModalVoice::kLowest, 0.49f);
+	const f32 f0 = clamp_nan_low(k.frequency, ModalVoice::kLowest, 0.49f);
 	const f32 s = unit(k.structure) * static_cast<f32>(kShapes - 1);
 	const std::size_t i0 = s < static_cast<f32>(kShapes - 1) ? static_cast<std::size_t>(s) : kShapes - 2;
 	const P t{s - static_cast<f32>(i0)};
@@ -139,7 +135,7 @@ struct Knobs {
 	const f32* ab = kAmplitude[i0 + 1].data();
 	const P neg_alpha{-(0.2f + (2.f * unit(k.material)))};
 	const P neg_tilt{-(2.f * (1.f - unit(k.brightness)))};
-	const f32 decay = held(k.decay, 1.f, 1e9f);
+	const f32 decay = clamp_nan_low(k.decay, 1.f, 1e9f);
 	const P q_scale{std::numbers::pi_v<f32> * decay / 6.9077553f}; // Q = π·f·T60 / ln 1000
 	const P half_position{0.5f * unit(k.position)};
 	const P ceiling{0.49f};

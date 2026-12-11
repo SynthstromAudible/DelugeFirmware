@@ -31,6 +31,7 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/midi_io.h"
+#include "libdeluge/usb.h"
 #include "midi/message.h"
 #include "playback/playback_handler.h"
 #include "scenarios/support/scenario_declare.h"
@@ -623,6 +624,131 @@ void leg_endpoint_write() {
 	deluge_host_usb_endpoint_detach(1);
 }
 
+/// A note to the computer's first cable, and whether it reached the computer. One routine first: the app learns that
+/// a computer came or went on its routine, as it would from the board.
+uint8_t computer_hears() {
+	drain(1);
+	(void)take_usb();
+	midiEngine.send(MIDIDeviceManager::upstreamUSBMIDICable1, Message::note_on(0, 0x3C, 0x40));
+	drain(5);
+	return static_cast<uint8_t>(flatten(on_cable(take_usb(), 0)) == Bytes{0x09, 0x90, 0x3C, 0x40});
+}
+
+/// Hosted slot @p slot's generation as the board reports it (0 when the slot reads empty).
+uint32_t slot_generation(uint8_t slot) {
+	DelugeUsbEndpoint seen{};
+	return deluge_midi_usb_host_endpoint(slot, &seen) ? seen.generation : 0;
+}
+
+/// Plugs the computer and a device in slot 0 into the bench, for a role leg.
+void role_bench() {
+	fresh();
+	const DelugeUsbEndpoint seam = endpoint("MO-ROLE", 1, 1, 0x1209, 0x0e70);
+	deluge_host_usb_endpoint_attach(0, &seam);
+	MIDIDeviceManager::slowRoutine();
+}
+
+/// Back to the bench: no role modelled, slot 0 empty.
+void role_done() {
+	deluge_host_usb_role_reset();
+	deluge_host_usb_endpoint_detach(0);
+	MIDIDeviceManager::slowRoutine();
+}
+
+// Computer, then Devices, then Computer again: each role drops what the other served, and coming back restores it.
+void leg_role_computer_devices() {
+	role_bench();
+	deluge_usb_set_role(DELUGE_USB_ROLE_COMPUTER);
+	MIDIDeviceManager::slowRoutine();
+	Bytes got{static_cast<uint8_t>(deluge_usb_is_host()), computer_hears()};
+	const Bytes gone = routes_of(hosted_named("MO-ROLE"));
+	got.insert(got.end(), gone.begin(), gone.end());
+	deluge_usb_set_role(DELUGE_USB_ROLE_DEVICES);
+	MIDIDeviceManager::slowRoutine();
+	got.push_back(static_cast<uint8_t>(deluge_usb_is_host()));
+	got.push_back(computer_hears());
+	deluge::midi::Device* device = hosted_named("MO-ROLE");
+	const Bytes back = routes_of(device);
+	got.insert(got.end(), back.begin(), back.end());
+	if (device != nullptr) {
+		midiEngine.send(*device, Message::note_on(0, 0x3C, 0x40));
+		drain(5);
+		got.push_back(static_cast<uint8_t>(flatten(take_endpoint(0)) == Bytes{0x09, 0x90, 0x3C, 0x40}));
+	}
+	deluge_usb_set_role(DELUGE_USB_ROLE_COMPUTER);
+	MIDIDeviceManager::slowRoutine();
+	got.push_back(computer_hears());
+	check("ROLE-COMPUTER-DEVICES", got, {0, 1, 0, 0, 1, 0, 1, deluge_midi_usb_host_port(0), 1, 1});
+	role_done();
+}
+
+// Leaving the host role and coming back finds the device again, as a new enumeration: a new generation.
+void leg_role_return() {
+	role_bench();
+	const uint32_t attached = slot_generation(0);
+	deluge_usb_set_role(DELUGE_USB_ROLE_DEVICES);
+	const uint32_t first = slot_generation(0);
+	deluge_usb_set_role(DELUGE_USB_ROLE_COMPUTER);
+	const uint32_t away = slot_generation(0);
+	deluge_usb_set_role(DELUGE_USB_ROLE_DEVICES);
+	const uint32_t again = slot_generation(0);
+	check("ROLE-RETURN", {static_cast<uint8_t>(first), static_cast<uint8_t>(away), static_cast<uint8_t>(again)},
+	      {static_cast<uint8_t>(attached + 1), 0, static_cast<uint8_t>(attached + 2)});
+	role_done();
+}
+
+// Auto decides by what is plugged in: a device in a slot keeps the port a host, none makes it the computer's.
+void leg_role_auto() {
+	role_bench();
+	deluge_usb_set_role(DELUGE_USB_ROLE_AUTO);
+	Bytes got{static_cast<uint8_t>(deluge_usb_is_host())};
+	deluge_host_usb_role_reset();
+	deluge_host_usb_endpoint_detach(0);
+	MIDIDeviceManager::slowRoutine();
+	deluge_usb_set_role(DELUGE_USB_ROLE_AUTO);
+	MIDIDeviceManager::slowRoutine();
+	got.push_back(static_cast<uint8_t>(deluge_usb_is_host()));
+	got.push_back(computer_hears());
+	check("ROLE-AUTO", got, {1, 0, 1});
+	role_done();
+}
+
+// Several changes before the app looks: the last one is the role.
+void leg_role_last_wins() {
+	role_bench();
+	deluge_usb_set_role(DELUGE_USB_ROLE_COMPUTER);
+	deluge_usb_set_role(DELUGE_USB_ROLE_DEVICES);
+	deluge_usb_set_role(DELUGE_USB_ROLE_COMPUTER);
+	MIDIDeviceManager::slowRoutine();
+	check("ROLE-LAST-WINS", {computer_hears(), static_cast<uint8_t>(slot_generation(0))}, {1, 0});
+	role_done();
+}
+
+// Setting the role the port is already in changes nothing: the device stays, under the same generation.
+void leg_role_same() {
+	role_bench();
+	const uint32_t attached = slot_generation(0);
+	deluge_usb_set_role(DELUGE_USB_ROLE_DEVICES);
+	deluge_usb_set_role(DELUGE_USB_ROLE_DEVICES);
+	check("ROLE-SAME", {static_cast<uint8_t>(slot_generation(0))}, {static_cast<uint8_t>(attached + 1)});
+	role_done();
+}
+
+// Choosing Auto decides again even from the role Auto chose: the board ends the session and runs the window afresh,
+// so a device plugged in is found again, under a new generation, each time.
+void leg_role_auto_again() {
+	role_bench();
+	const uint32_t attached = slot_generation(0);
+	deluge_usb_set_role(DELUGE_USB_ROLE_AUTO);
+	const uint32_t first = slot_generation(0);
+	deluge_usb_set_role(DELUGE_USB_ROLE_AUTO);
+	check("ROLE-AUTO-AGAIN",
+	      {static_cast<uint8_t>(deluge_usb_is_host()), static_cast<uint8_t>(first),
+	       static_cast<uint8_t>(slot_generation(0))},
+	      {1, static_cast<uint8_t>(attached + 1), static_cast<uint8_t>(attached + 2)});
+	role_done();
+}
+
 // Resetting the MIDI devices keeps the computer's connection: what the app sends after it still reaches the computer.
 void leg_reset_keeps_connection() {
 	fresh();
@@ -656,7 +782,13 @@ constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_endpoint_sink,
                                leg_endpoint_cables,
                                leg_endpoint_one_cable,
-                               leg_endpoint_source};
+                               leg_endpoint_source,
+                               leg_role_computer_devices,
+                               leg_role_return,
+                               leg_role_auto,
+                               leg_role_last_wins,
+                               leg_role_same,
+                               leg_role_auto_again};
 
 void run_tick() {
 	switch (g_stage) {

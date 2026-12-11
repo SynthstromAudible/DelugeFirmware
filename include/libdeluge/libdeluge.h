@@ -58,6 +58,7 @@
 #include "tier.h"
 #include "timed_output.h"
 #include "types.h"
+#include "usb.h"
 #include "usb_audio.h"
 
 /* Including the umbrella is always correct. Including one header is a

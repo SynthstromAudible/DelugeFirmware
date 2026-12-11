@@ -136,6 +136,8 @@ constexpr std::array<std::string_view, 5> kNewClipTypeWords = stored_words<"synt
 constexpr std::array<std::string_view, 3> kMonitorModeWords = stored_words<"smart", "on", "off">;
 /// What the device sends the USB host, in the order the USB output source numbers them.
 constexpr std::array<std::string_view, 2> kUsbOutputSourceWords = stored_words<"mainMix", "lineIn">;
+/// What the USB port is for, in the order `DelugeUsbRole` numbers them.
+constexpr std::array<std::string_view, 3> kUsbRoleWords = stored_words<"auto", "computer", "devices">;
 constexpr int32_t kLeastPpqn = 1;      ///< the fewest trigger-clock pulses a quarter note a menu sets
 constexpr int32_t kGreatestPpqn = 192; ///< the most
 constexpr int32_t kDefaultPpqn = 24;   ///< what the device's settings reset to
@@ -265,6 +267,7 @@ constexpr std::array kAudioAndClockRows{
     boolean(device_path::kUsbAudioEnabled, 1),
     boolean(device_path::kUsbDirectMonitoring, 1),
     choice(device_path::kUsbOutputSource, kUsbOutputSourceWords, 0),
+    choice(device_path::kUsbRole, kUsbRoleWords, 0),
     integer(device_path::kTriggerInPpqn, kLeastPpqn, kGreatestPpqn, kDefaultPpqn),
     boolean(device_path::kTriggerInAutoStart, 1),
     integer(device_path::kTriggerOutPpqn, kLeastPpqn, kGreatestPpqn, kDefaultPpqn),
@@ -439,6 +442,7 @@ static_assert([] {
 	         device_path::kUsbAudioEnabled,
 	         device_path::kUsbDirectMonitoring,
 	         device_path::kUsbOutputSource,
+	         device_path::kUsbRole,
 	         device_path::kTriggerInPpqn,
 	         device_path::kTriggerInAutoStart,
 	         device_path::kTriggerOutPpqn,

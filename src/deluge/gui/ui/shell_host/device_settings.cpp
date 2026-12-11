@@ -583,6 +583,9 @@ std::optional<Value> load_audio(const SettingInfo& row) {
 	if (path == device_path::kUsbOutputSource) {
 		return choice(row, std::to_underlying(usb_audio::outputSource));
 	}
+	if (path == device_path::kUsbRole) {
+		return choice(row, std::to_underlying(FlashStorage::usbRole));
+	}
 	return std::nullopt;
 }
 
@@ -601,6 +604,13 @@ std::optional<DeviceWrite> store_audio(std::string_view path, int32_t stored) {
 	}
 	if (path == device_path::kUsbOutputSource) {
 		usb_audio::outputSource = static_cast<usb_audio::OutputSource>(stored);
+		return DeviceWrite::STORED;
+	}
+	if (path == device_path::kUsbRole) {
+		// Applied at once: the platform drops what the old role served, as an unplug would, and brings the port up in
+		// the new one.
+		FlashStorage::usbRole = static_cast<DelugeUsbRole>(stored);
+		deluge_usb_set_role(FlashStorage::usbRole);
 		return DeviceWrite::STORED;
 	}
 	return std::nullopt;

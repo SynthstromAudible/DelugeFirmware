@@ -33,13 +33,6 @@
 #include "effects/codec.h"
 #include "effects/filter_slots.h"
 #include "effects/mod_fx.h"
-#include "gui/l10n/l10n.h"
-#include "gui/ui/root_ui.h"
-#include "gui/views/view.h"
-#include "hid/buttons.h"
-#include "hid/display/display.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/matrix/matrix_driver.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/engine_params.h"
@@ -51,16 +44,11 @@
 #include "io/midi/midi_engine.h"
 #include "libdeluge/clock.h"
 #include "libdeluge/system.h"
-#include "memory/fast_allocator.h"
-#include "memory/general_memory_allocator.h"
 #include "memory/stack_guard.h"
-#include "model/action/action.h"
-#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_effect.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
-#include "model/instrument/kit.h"
 #include "model/mod_controllable/delay_arena_app.h"
 #include "model/mod_controllable/filters/filter_config.h"
 #include "model/mod_controllable/mod_fx_allocator.h"
@@ -76,7 +64,6 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_holder_for_voice.h"
-#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "model/timeline_counter.h"
 #include "model/voice/voice_part.h"
@@ -98,9 +85,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/param_automation.h"
 #include "project/sound_routing_codec.h"
-#include "serialization/release_version.h"
-#include "storage/audio/audio_file_manager.h"
-#include "storage/flash_storage.h"
 #include "storage/multi_range/multi_wave_table_range.h"
 #include "storage/multi_range/multisample_range.h"
 #include "storage/storage_manager.h"
@@ -110,11 +94,11 @@
 #include "synth/matrix/matrix_fixed.h"
 #include "synth/matrix/param_format.h"
 #include "synth/modulation/envelope.h"
+#include "synth/modulation/lfo_sync.h"
 #include "synth/voice/unison.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/misc.h"
-#include "util/notify.h"
 #include "util/structural_edit_probe.h"
 #include "util/synth_noise.h"
 #include <algorithm>
@@ -1474,8 +1458,7 @@ void Sound::reassessRenderSkippingStatus(ModelStackWithSoundFlags* modelStack, b
 		if (skippingStatusNow) {
 
 			// We wanna start, skipping, but if MOD fx are on...
-			if ((renderEffects().mod_fx.type != ModFXType::NONE)
-			    || core().compressor().dsp().threshold() > deluge::dsp::Q<31>{}) {
+			if (core().has_tail(renderEffects().mod_fx.type)) {
 
 				// If we didn't start the wait-time yet, start it now
 				if (!startSkippingRenderingAtTime) {
@@ -1487,14 +1470,8 @@ doCutModFXTail:
 						goto yupStartSkipping;
 					}
 
-					// NONE leaves the compressor's release alone; a dimension rings on as briefly as a chorus (main
-					// #5385)
-					const ModFXType modFXType = renderEffects().mod_fx.type;
-					const int32_t waitSamplesModfx = modFXType == ModFXType::GRAIN
-					                                     ? core().granular().samplesToShutdown()
-					                                     : deluge::effects::mod_fx_tail_frames(modFXType);
-					int32_t waitSamples =
-					    std::max(waitSamplesModfx, static_cast<int32_t>(core().compressor().dsp().release_ms() * 44));
+					// NONE leaves the compressor's release alone
+					const int32_t waitSamples = core().tail_frames(renderEffects().mod_fx.type);
 					startSkippingRenderingAtTime = AudioEngine::audioSampleTimer + waitSamples;
 				}
 
@@ -1869,7 +1846,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	    params.param_final_values[params::GLOBAL_DELAY_FEEDBACK - params::FIRST_GLOBAL];
 	if (shouldLimitDelayFeedback) {
 		delayWorkingState.delayFeedbackAmount =
-		    std::min(delayWorkingState.delayFeedbackAmount, (int32_t)(1 << 30) - (1 << 26));
+		    deluge::effects::Delay::limited_feedback(delayWorkingState.delayFeedbackAmount);
 	}
 	delayWorkingState.userDelayRate = params.param_final_values[params::GLOBAL_DELAY_RATE - params::FIRST_GLOBAL];
 	uint32_t timePerTickInverse = playbackHandler.getTimePerInternalTickInverse(true);
@@ -2056,7 +2033,7 @@ void Sound::startSkippingRendering(ModelStackWithSoundFlags* modelStack) {
 	// completely reversible without doing anything
 
 	setSkippingRendering(true);
-	core().granular().startSkippingRendering();
+	core().start_skipping();
 	stopParamLPF(modelStack);
 }
 
@@ -2076,24 +2053,15 @@ void Sound::stopSkippingRendering(ArpeggiatorSettings* arpSettings) {
 			globalLFO3.tick(AudioEngine::audioSampleTimer - timeStartedSkippingRenderingLFO,
 			                getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_2>(LFO3_ID));
 
-			// Do Mod FX
-			core().mod_fx().tick(modFXTimeOff,
-			                     params.param_final_values[params::GLOBAL_MOD_FX_RATE - params::FIRST_GLOBAL]);
-
-			// Do arp
+			// Do arp (its own state only, so before the chain's catch-up)
 			getArpBackInTimeAfterSkippingRendering(arpSettings);
 
-			// Do sidechain
-			// if (paramManager->getPatchCableSet()->isSourcePatchedToSomething(PatchSource::Sidechain)) {
-			if (AudioEngine::sizeLastSideChainHit) {
-				core().sidechain().registerHitRetrospectively(
-				    AudioEngine::sizeLastSideChainHit,
-				    AudioEngine::audioSampleTimer - AudioEngine::timeLastSideChainHit, renderEffects().sidechain,
-				    playbackHandler.getTimePerInternalTickInverse());
-				//}
-			}
-			// Special state to make it grab the actual value the first time it's rendered
-			core().send_and_volume().forget();
+			// Do the mod FX, the sidechain and the send's first value. The tick inverse is read only for a hit
+			const int32_t lastHit = AudioEngine::sizeLastSideChainHit;
+			core().catch_up(modFXTimeOff, params.param_final_values[params::GLOBAL_MOD_FX_RATE - params::FIRST_GLOBAL],
+			                renderEffects().sidechain,
+			                lastHit != 0 ? playbackHandler.getTimePerInternalTickInverse() : 0, lastHit,
+			                AudioEngine::audioSampleTimer - AudioEngine::timeLastSideChainHit);
 
 			// clearModFXMemory(); // No need anymore, now we wait for this to basically empty before starting skipping
 		}
@@ -2126,110 +2094,38 @@ deluge::dsp::UQ<32> Sound::getGlobalLFOPhaseIncrement(LFO_ID lfoId) {
 }
 
 deluge::dsp::UQ<32> Sound::getSyncedLFOPhaseIncrement(const deluge::synth::LfoState& config) {
-	uint32_t phaseIncrement =
-	    (playbackHandler.getTimePerInternalTickInverse())
-	    >> (deluge::plugin::index_of(SYNC_LEVEL_256TH) - deluge::plugin::index_of(config.sync_level));
-	switch (config.sync_type) {
-	case SYNC_TYPE_EVEN:
-		// Nothing to do
-		break;
-	case SYNC_TYPE_TRIPLET:
-		phaseIncrement = phaseIncrement * 3 / 2;
-		break;
-	case SYNC_TYPE_DOTTED:
-		phaseIncrement = phaseIncrement * 2 / 3;
-		break;
-	}
 	// The synced increment comes from the transport's integer tick maths
-	return deluge::dsp::UQ<32>::from_raw(phaseIncrement);
+	return deluge::dsp::UQ<32>::from_raw(deluge::synth::synced_phase_increment(
+	    playbackHandler.getTimePerInternalTickInverse(), config.sync_level, config.sync_type));
 }
 
 void Sound::resyncGlobalLFOs(bool reset_state) {
 	if (!playbackHandler.isEitherClockActive()) {
 		return; // no clock, no sync
 	}
-	// TOOD: convert to a guard clause. Now avoiding re-indenting the whole function.
-	if (synth_.config().lfos[LFO1_ID].sync_level != SYNC_LEVEL_NONE) {
+	resyncGlobalLFO(globalLFO1, LFO1_ID, reset_state);
+	resyncGlobalLFO(globalLFO3, LFO3_ID, reset_state);
+}
 
-		timeStartedSkippingRenderingLFO =
-		    AudioEngine::audioSampleTimer; // Resets the thing where the number of samples skipped is later converted
-		                                   // into LFO phase increment
-
-		globalLFO1.set_global_initial_phase(synth_.config().lfos[LFO1_ID], reset_state);
-
-		uint32_t timeSinceLastTick;
-
-		int64_t lastInternalTickDone = playbackHandler.getCurrentInternalTickCount(&timeSinceLastTick);
-
-		// If we're right at the first tick, no need to do anything else!
-		if (lastInternalTickDone || timeSinceLastTick) {
-			uint32_t numInternalTicksPerPeriod =
-			    3 << (deluge::plugin::index_of(SYNC_LEVEL_256TH)
-			          - deluge::plugin::index_of(synth_.config().lfos[LFO1_ID].sync_level));
-			switch (synth_.config().lfos[LFO1_ID].sync_type) {
-			case SYNC_TYPE_EVEN:
-				// Nothing to do
-				break;
-			case SYNC_TYPE_TRIPLET:
-				numInternalTicksPerPeriod = numInternalTicksPerPeriod * 2 / 3;
-				break;
-			case SYNC_TYPE_DOTTED:
-				numInternalTicksPerPeriod = numInternalTicksPerPeriod * 3 / 2;
-				break;
-			}
-			uint32_t offsetTicks = (uint64_t)lastInternalTickDone % (uint16_t)numInternalTicksPerPeriod;
-
-			// If we're right at a bar (or something), no need to do anyting else
-			if (timeSinceLastTick || offsetTicks) {
-				uint32_t timePerInternalTick = playbackHandler.getTimePerInternalTick();
-				uint32_t timePerPeriod = numInternalTicksPerPeriod * timePerInternalTick;
-				uint32_t offsetTime = offsetTicks * timePerInternalTick + timeSinceLastTick;
-				// Raw: the offset's share of the period, in floating point, as a phase word
-				globalLFO1.advance_phase(
-				    deluge::dsp::UQ<32>::from_raw((uint32_t)((float)offsetTime / timePerPeriod * 4294967296)));
-			}
-		}
+void Sound::resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state) {
+	const deluge::synth::LfoState& config = synth_.config().lfos[lfoId];
+	if (config.sync_level == SYNC_LEVEL_NONE) {
+		return;
 	}
-	if (synth_.config().lfos[LFO3_ID].sync_level != SYNC_LEVEL_NONE) {
+	// Resets the thing where the number of samples skipped is later converted into LFO phase increment
+	timeStartedSkippingRenderingLFO = AudioEngine::audioSampleTimer;
 
-		timeStartedSkippingRenderingLFO =
-		    AudioEngine::audioSampleTimer; // Resets the thing where the number of samples skipped is later converted
-		                                   // into LFO phase increment
+	lfo.set_global_initial_phase(config, reset_state);
 
-		globalLFO3.set_global_initial_phase(synth_.config().lfos[LFO3_ID], reset_state);
-
-		uint32_t timeSinceLastTick;
-
-		int64_t lastInternalTickDone = playbackHandler.getCurrentInternalTickCount(&timeSinceLastTick);
-
-		// If we're right at the first tick, no need to do anything else!
-		if (lastInternalTickDone || timeSinceLastTick) {
-			uint32_t numInternalTicksPerPeriod =
-			    3 << (deluge::plugin::index_of(SYNC_LEVEL_256TH)
-			          - deluge::plugin::index_of(synth_.config().lfos[LFO3_ID].sync_level));
-			switch (synth_.config().lfos[LFO3_ID].sync_type) {
-			case SYNC_TYPE_EVEN:
-				// Nothing to do
-				break;
-			case SYNC_TYPE_TRIPLET:
-				numInternalTicksPerPeriod = numInternalTicksPerPeriod * 2 / 3;
-				break;
-			case SYNC_TYPE_DOTTED:
-				numInternalTicksPerPeriod = numInternalTicksPerPeriod * 3 / 2;
-				break;
-			}
-			uint32_t offsetTicks = (uint64_t)lastInternalTickDone % (uint16_t)numInternalTicksPerPeriod;
-
-			// If we're right at a bar (or something), no need to do anyting else
-			if (timeSinceLastTick || offsetTicks) {
-				uint32_t timePerInternalTick = playbackHandler.getTimePerInternalTick();
-				uint32_t timePerPeriod = numInternalTicksPerPeriod * timePerInternalTick;
-				uint32_t offsetTime = offsetTicks * timePerInternalTick + timeSinceLastTick;
-				// Raw: the offset's share of the period, in floating point, as a phase word
-				globalLFO3.advance_phase(
-				    deluge::dsp::UQ<32>::from_raw((uint32_t)((float)offsetTime / timePerPeriod * 4294967296)));
-			}
-		}
+	uint32_t timeSinceLastTick;
+	const int64_t lastInternalTickDone = playbackHandler.getCurrentInternalTickCount(&timeSinceLastTick);
+	// At the very first tick there is nothing to move
+	if (lastInternalTickDone == 0 && timeSinceLastTick == 0) {
+		return;
+	}
+	if (const auto phase = deluge::synth::resync_phase(config.sync_level, config.sync_type, lastInternalTickDone,
+	                                                   timeSinceLastTick, playbackHandler.getTimePerInternalTick())) {
+		lfo.advance_phase(*phase);
 	}
 }
 

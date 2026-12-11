@@ -83,7 +83,10 @@ Separate the **dispatch boundary** from **param ownership** (the two top concern
   (VA / wavetable / sample / input / DX7) dispatch through one polymorphic call. App-coupled sources reach their
   **ports** (`SampleSource` + live-input + the `renderInStereo` globals) from *inside* their `synth::Source` impl.
   Ports + the polymorphic boundary are the *same* arc, not a fork. (`synth_l1_engine_architecture.md`.)
-- **Param ownership — still deferred.** The folded `synth::Source` initially still reads its modulated values from
+- **Param ownership — done since** (2026-12-11): each source and engine takes typed params, and none in
+  `src/synth/sources/` or `src/synth/engines/` reads a `LOCAL_*` index; the flat plane stays the matrix's own
+  (`synth/modulation/param_plane.h`). What follows is the plan as written. **Param ownership — still deferred.** The
+  folded `synth::Source` initially still reads its modulated values from
   the flat `paramFinalValues[LOCAL_* + s]` plane (bit-exact, unchanged). Giving each source **typed, owned params**
   is the later OO phase below — premature to retrofit during the lift (it reshapes when ownership lands).
 

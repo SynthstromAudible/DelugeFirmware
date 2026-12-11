@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "libdeluge/usb.h"
 #include "music/preset_scales.h"
 #include <bitset>
 #include <cstdint>
@@ -159,6 +160,10 @@ int32_t drawDefaultRange(DefaultRangeSlot slot);
 /// Whether the Deluge offers USB audio to a computer, alongside USB MIDI. Read when USB starts up as a peripheral, at
 /// power-on - changing it takes effect after a restart
 extern bool usbAudioEnabled;
+
+/// What the USB port is for: Auto (host first, then the computer's if nothing connects), Computer or Devices. Passed to
+/// the USB start at power-on, and applied at once when the setting changes.
+extern DelugeUsbRole usbRole;
 
 void readSettings();
 void writeSettings();

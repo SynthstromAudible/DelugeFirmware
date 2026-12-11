@@ -216,11 +216,6 @@ pub extern "C" fn deluge_midi_service() {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn deluge_midi_usb_is_host() -> bool {
-    crate::peripherals::usb_midi_host::host_mode()
-}
-
-#[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_usb_peripheral_connected() -> bool {
     crate::peripherals::usb_midi_host::peripheral_live()
 }
@@ -258,12 +253,7 @@ pub extern "C" fn deluge_battery_start_conversion() {
 }
 
 // ── usb_audio.h ────────────────────────────────────────────────────────────
-// No USB device: starting it does nothing, and the audio function is absent.
-
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_usb_device_start(with_audio: bool) {
-    stub_log!("deluge_usb_device_start");
-}
+// No USB device: the audio function is absent (the port's start and role: `usb_midi_host`).
 
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_usb_audio_present() -> bool {
@@ -285,12 +275,10 @@ abi_pin!(
     deluge_midi_port_count,
     deluge_midi_read_ump,
     deluge_midi_service,
-    deluge_midi_usb_is_host,
     deluge_midi_usb_peripheral_connected,
     deluge_signal_read,
     deluge_signal_write,
     deluge_trigger_clock_host_edge,
     deluge_trigger_clock_set_handler,
     deluge_usb_audio_present,
-    deluge_usb_device_start,
 );

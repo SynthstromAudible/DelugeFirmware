@@ -18,10 +18,10 @@
 
 #include "definitions_cxx.hpp" // OscType, SampleRepeatMode, InterpolationMode, kNumExpressionDimensions, kFirstLocalSource
 #include "dsp/fixed/filter/filter_modes.h" // LowPassSlot, HighPassSlot, FilterRoute
-#include "util/misc.h"                     // util::to_underlying
 #include <array>
 #include <bitset>
 #include <cstdint>
+#include <utility>
 
 namespace deluge::synth {
 
@@ -57,7 +57,7 @@ struct BlockValues {
 
 	/// The sound's global patch-source values, copied into the voice's own before its patching. The sound's patching
 	/// runs first, so they are settled for the block.
-	std::array<int32_t, util::to_underlying(kFirstLocalSource)> global_source_values{};
+	std::array<int32_t, std::to_underlying(kFirstLocalSource)> global_source_values{};
 
 	/// Note-offs release the voice. When false a note-off is only remembered, and taken once this is true again.
 	bool note_tails_allowed{};

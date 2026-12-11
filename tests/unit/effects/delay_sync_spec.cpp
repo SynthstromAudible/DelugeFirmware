@@ -3,8 +3,11 @@
 #include <array>
 #include <cppspec.hpp>
 #include <cstdint>
+#include <limits>
 
 using namespace deluge::effects;
+#include "support/spec_main.h"
+
 namespace plugin = deluge::plugin;
 
 namespace {
@@ -56,8 +59,18 @@ describe delay_sync("synced_delay_rate", ${
 		}
 	});
 });
+
+describe delay_feedback_limit("Delay::limited_feedback", ${
+	it("holds the feedback below unity", _ {
+		expect(Delay::limited_feedback(std::numeric_limits<int32_t>::max())).to_equal(int32_t{1006632960});
+	});
+	it("passes a feedback under the limit through", _ {
+		expect(Delay::limited_feedback(5)).to_equal(int32_t{5});
+		expect(Delay::limited_feedback(Delay::kFeedbackLimit)).to_equal(Delay::kFeedbackLimit);
+	});
+});
 // clang-format on
 
 } // namespace
 
-CPPSPEC_SPEC(delay_sync)
+DELUGE_SPEC(delay_sync_spec, delay_sync, delay_feedback_limit)

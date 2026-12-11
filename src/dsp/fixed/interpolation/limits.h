@@ -14,12 +14,19 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
+#pragma once
 
-// Scaffold translation unit for libdeluge-dsp-float (synth untangling Phase 1, S0).
-// The f32 edge-track primitives migrate here per docs/dev/synth_phase1_l0_plan.md;
-// this track is stood up structurally now and populated later (the core stays q31
-// for bit-exactness — see Part 2 decision 1). Delete this file once the first real
-// source lands. Namespace is `fp` because `float` is a C++ keyword.
-#include "dsp/core/dsp.h"
+/// @file
+/// @brief The windowed-sinc interpolator's widest kernel.
 
-namespace deluge::dsp::fp {} // namespace deluge::dsp::fp
+#include <cstdint>
+
+namespace deluge::dsp::fixed {
+
+/// The most samples one interpolated read takes.
+inline constexpr int32_t kInterpolationMaxNumSamples = 16;
+/// log2 of kInterpolationMaxNumSamples.
+inline constexpr int32_t kInterpolationMaxNumSamplesMagnitude = 4;
+static_assert(kInterpolationMaxNumSamples == 1 << kInterpolationMaxNumSamplesMagnitude);
+
+} // namespace deluge::dsp::fixed

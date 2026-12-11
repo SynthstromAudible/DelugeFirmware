@@ -16,12 +16,12 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp" // kInterpolationMaxNumSamples
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/interpolation/interpolator.h"
+#include "dsp/fixed/interpolation/limits.h" // kInterpolationMaxNumSamples
 #include "dsp/fixed/pitch_shift/input_history.h"
 
 #include <cstdint>

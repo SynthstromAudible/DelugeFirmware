@@ -21,6 +21,7 @@
 #include "dsp/core/mode.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
+#include "dsp/float/math/clamp.h"
 
 #include <algorithm>
 #include <cmath>
@@ -90,15 +91,15 @@ struct ChamberlinSvf {
 	/// @brief The clamped settings, the coefficient's largest value held inside the stability bound.
 	[[nodiscard]] static Coefficients coefficients(const Settings& settings) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		const f32 q = clamp(settings.damping, 0.05F, 2.F);
-		const f32 floor = clamp(settings.coefficient_floor, 0.F, 0.5F);
+		const f32 q = clamp_nan_low(settings.damping, 0.05F, 2.F);
+		const f32 floor = clamp_nan_low(settings.coefficient_floor, 0.F, 0.5F);
 		const f32 most = 0.95F * (std::sqrt(4.F + (q * q)) - q);
-		const f32 g0 = clamp(settings.gain_at_0, 0.F, 4.F);
+		const f32 g0 = clamp_nan_low(settings.gain_at_0, 0.F, 4.F);
 		return {.damping = q,
-		        .scale = std::min(clamp(settings.coefficient_scale, 0.F, 2.F), most - floor),
+		        .scale = std::min(clamp_nan_low(settings.coefficient_scale, 0.F, 2.F), most - floor),
 		        .floor = floor,
 		        .gain_0 = g0,
-		        .gain_d = clamp(settings.gain_at_1, 0.F, 4.F) - g0,
+		        .gain_d = clamp_nan_low(settings.gain_at_1, 0.F, 4.F) - g0,
 		        .mode = settings.mode};
 	}
 
@@ -128,8 +129,6 @@ struct ChamberlinSvf {
 	}
 
 private:
-	/// @p x clamped to [@p lo, @p hi]; NaN takes @p lo.
-	[[nodiscard]] static f32 clamp(f32 x, f32 lo, f32 hi) { return std::min(x >= lo ? x : lo, hi); }
 };
 
 static_assert(mixer_kernel<ChamberlinSvf>);

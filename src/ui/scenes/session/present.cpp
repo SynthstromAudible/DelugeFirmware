@@ -10,6 +10,7 @@
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/services/macro_cell.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/views/grid/session_rows.h"
 #include "ui/views/grid/track_sidebar.h"
@@ -123,7 +124,8 @@ views::grid::TrackSidebar SessionScene::present_rows_sidebar() const {
 	return d;
 }
 
-views::grid::SessionRows SessionScene::present_rows() const {
+views::grid::SessionRows SessionScene::present_rows(bool& loading) const {
+	loading = false;
 	views::grid::SessionRows d{};
 	const bind::SessionFacts* const f = facts();
 	if (f == nullptr) {
@@ -141,6 +143,7 @@ views::grid::SessionRows SessionScene::present_rows() const {
 		const bind::SessionClipFact& c = clips[index];
 		views::grid::SessionRow row{};
 		const bind::RowImage image = f->row_image(c.clip);
+		loading = loading || !image.complete;
 		for (size_t x = 0; x < kMainColumns; ++x) {
 			row.pads[x] = rgb(image.pads[x]);
 		}
@@ -405,8 +408,14 @@ void SessionScene::render_grid(widgets::grid::GridFrame& frame) {
 		views::grid::playhead(frame, present_playhead(), flashed_ticks_);
 		return;
 	}
-	views::grid::session_rows(frame, present_rows());
+	bool loading = false;
+	views::grid::session_rows(frame, present_rows(loading));
 	views::grid::playhead(frame, present_playhead(), flashed_ticks_);
+	// A row still loading is drawn again until it is whole, as `SessionView::renderMainPads` hands it to
+	// `retryMainPadRendering` (`origin/main:src/deluge/gui/views/session_view.cpp`).
+	if (loading) {
+		frame.grid_gate().request_repaint_after(services::kPeakRetryPollMs, frame.now_ms());
+	}
 }
 
 void SessionScene::render_under_performance(widgets::grid::GridFrame& frame) {

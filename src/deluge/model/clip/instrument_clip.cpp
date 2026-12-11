@@ -3226,12 +3226,14 @@ doReadBendRange:
 		if (!instrumentWasLoadedByReferenceFromClip) {
 			switch (output->type) {
 			case OutputType::MIDI_OUT:
-				((MIDIInstrument*)output)->setChannelSuffix(std::clamp<int8_t>(instrumentPresetSubSlot, -1, 25));
+				static_cast<MIDIInstrument*>(output)->setChannelSuffix(
+				    std::clamp<int8_t>(instrumentPresetSubSlot, -1, 25));
 				[[fallthrough]];
-				// No break
 
 			case OutputType::CV:
-				((CVInstrument*)output)->setChannel(std::clamp<int32_t>(instrumentPresetSlot, 0, kNumInstrumentSlots));
+				// Through the base: a MIDI instrument takes the channel too, and CVInstrument's override is final
+				static_cast<NonAudioInstrument*>(output)->setChannel(
+				    std::clamp<int32_t>(instrumentPresetSlot, 0, kNumInstrumentSlots));
 				break;
 
 			case OutputType::SYNTH:

@@ -17,7 +17,7 @@
 
 #include "dsp/fixed/dynamics/compressor_kernel.h"
 
-#include "definitions_cxx.hpp" // kSampleRate
+#include "base/sample_rate.h" // base::kSampleRate
 
 #include <algorithm>
 #include <cmath>
@@ -58,11 +58,11 @@ Compressor::Coefficients Compressor::coefficients(const Settings& s) {
 	const CompressorKnobs& k = s.knobs;
 	const float attack_ms = compressor_attack_ms(k.attack);
 	const float release_ms = compressor_release_ms(k.release);
-	const float fc = compressor_sidechain_hz(k.sidechain_hpf) / static_cast<float>(kSampleRate);
+	const float fc = compressor_sidechain_hz(k.sidechain_hpf) / static_cast<float>(base::kSampleRate);
 	const float wc = fc / (1 + fc);
 	return {
-	    .attack_rate = (-1000.0f / kSampleRate) / attack_ms,
-	    .release_rate = (-1000.0f / kSampleRate) / release_ms,
+	    .attack_rate = (-1000.0f / base::kSampleRate) / attack_ms,
+	    .release_rate = (-1000.0f / base::kSampleRate) / release_ms,
 	    .attack_ms = attack_ms,
 	    .release_ms = release_ms,
 	    .fraction = ratio_fraction(k.ratio),

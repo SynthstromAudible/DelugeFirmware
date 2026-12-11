@@ -21,6 +21,7 @@
 // waveRenderingFunctionGeneral on the real band-limited tables is the golden harness's job.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/constexpr_for.h"
 #include "dsp/fixed/osc/table_oscillator.h"
 #include "phase_words.h"
 #include <arm_neon.h>
@@ -52,7 +53,7 @@ public:
 		Argon<uint32_t> value_pair = 0U;
 		ArgonHalf<uint16_t> fraction = 0U;
 
-		util::constexpr_for<0, 4, 1>([&]<int i> [[gnu::always_inline]] {
+		deluge::dsp::constexpr_for<0, 4, 1>([&]<int i> [[gnu::always_inline]] {
 			uint32_t phase = phasor_.advance().raw();
 			fraction[i] = phase >> (32 - 16 - magnitude_);
 			uint32_t index = phase >> (32 - magnitude_);

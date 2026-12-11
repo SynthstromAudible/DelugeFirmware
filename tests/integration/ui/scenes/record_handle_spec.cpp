@@ -1,6 +1,7 @@
 /// @file
 /// @brief A recorded write finds its lane's working copy by the handle it was made with, never a later copy's.
 
+#include "model/baselines.h"
 #include "model/clip/instrument_clip.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
@@ -12,6 +13,7 @@
 #include "playback/playback_handler.h"
 #include "processing/players/player_commands.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/param_automation.h"
 
 #include <optional>
 
@@ -55,6 +57,80 @@ describe record_handle("a working copy's handle", ${
 			expect(again.handle.generation).to_equal(made.handle.generation, "under the same handle");
 			wc::releaseWorkingCopies();
 			(void)wc::takeEndedSinceLastAsked(); // no later commit takes the release for a take's end
+		}
+		spec::make_current(nullptr);
+	});
+
+	it("keeps its lane's value when the lane's collection moves to another owner's baselines", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const std::optional<bridge::LaneTarget> lane = filter_lane(f);
+		expect(lane.has_value()).to_be_true();
+		if (lane) {
+			ParamCollection& collection = *lane->collection;
+			const int32_t key = lane->param_id;
+			deluge::model::set_baseline(*f.song, deluge::project::OwnerId::instrument(*f.instrument->id()),
+			                            bridge::paramIdOf(collection.getParamKind(), key), 0x10000000);
+			const int64_t before =
+			    deluge::project::clip_value(collection.baselineOf(key), *collection.findDocParamForKey(key));
+			const wc::WorkingCopy made = wc::makeWorkingCopy(*lane, wc::kNodesPerRecordedWrite);
+			expect(made.copy).not_().to_be_null();
+			if (made.copy != nullptr) {
+				// A take's clip, made before its track names it, is framed by no owner until the topology names one
+				collection.rebaseTo(nullptr, {});
+				expect(deluge::project::clip_value(collection.baselineOf(key), *made.copy))
+				    .to_equal(before, "the copy's value, read in its collection's new frame");
+				expect(deluge::project::clip_value(collection.baselineOf(key), *collection.findDocParamForKey(key)))
+				    .to_equal(before, "the model's value");
+			}
+			wc::releaseWorkingCopies();
+			(void)wc::takeEndedSinceLastAsked(); // no later commit takes the release for a take's end
+		}
+		spec::make_current(nullptr);
+	});
+
+	it("lands a value recorded before the lane's collection moves to another owner's baselines as recorded", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const std::optional<bridge::LaneTarget> lane = filter_lane(f);
+		expect(lane.has_value()).to_be_true();
+		if (lane) {
+			ParamCollection& collection = *lane->collection;
+			deluge::model::set_baseline(*f.song, deluge::project::OwnerId::instrument(*f.instrument->id()),
+			                            bridge::paramIdOf(collection.getParamKind(), lane->param_id), 0x10000000);
+			const uint8_t savedState = playbackHandler.playbackState;
+			const RecordingMode savedRecording = playbackHandler.recording;
+			const bool savedActive = f.clip->activeIfNoSolo;
+			const bool savedArmed = f.clip->armedForRecording;
+			playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+			playbackHandler.recording = RecordingMode::NORMAL;
+			f.clip->activeIfNoSolo = true;
+			f.clip->armedForRecording = true;
+			constexpr int32_t kValue = 500000000;
+			const int32_t livePos = f.clip->loopLength() / 4;
+			lane->auto_param->setCurrentValueInResponseToUserInput(kValue, *lane, true, livePos, true, false);
+			// The write is still queued, in the frame it was made in, when the collection moves
+			collection.rebaseTo(nullptr, {});
+			wc::applyRecordEvents(*f.song);
+			const wc::WorkingCopy copy = wc::find_working_copy(collection, lane->param_id);
+			expect(copy.copy).not_().to_be_null();
+			bool found = false;
+			if (copy.copy != nullptr) {
+				for (const auto& node :
+				     deluge::test::resolved_nodes(*copy.copy, collection.baselineOf(lane->param_id))) {
+					found = found || (node.pos == livePos && node.value == kValue);
+				}
+			}
+			expect(found).to_be_true();
+			playbackHandler.recording = RecordingMode::OFF;
+			deluge::players::postPlayed(collection, lane->param_id,
+			                            deluge::players::PlayerCommand::Kind::CANCEL_OVERRIDES, 0); // the write latched it
+			wc::releaseWorkingCopies();
+			(void)wc::takeEndedSinceLastAsked(); // no later commit takes the release for a take's end
+			f.clip->activeIfNoSolo = savedActive;
+			f.clip->armedForRecording = savedArmed;
+			playbackHandler.recording = savedRecording;
+			playbackHandler.playbackState = savedState;
 		}
 		spec::make_current(nullptr);
 	});

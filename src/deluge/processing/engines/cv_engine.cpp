@@ -17,7 +17,6 @@
 
 #include "processing/engines/cv_engine.h"
 #include "definitions_cxx.hpp"
-#include "hid/display/display.h"
 #include "io/debug/log.h"
 #include "libdeluge/cv_gate.h"
 #include "libdeluge/timed_output.h"

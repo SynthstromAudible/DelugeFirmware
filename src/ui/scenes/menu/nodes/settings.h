@@ -515,6 +515,11 @@ inline constexpr Node usb_audio_output = with_title(
 inline constexpr const Node* kUsbAudioChildren[] = {&usb_audio_enabled, &usb_audio_input, &usb_audio_output};
 inline constexpr Node usb_audio_settings = submenu(sid(String::STRING_FOR_USB_AUDIO), kUsbAudioChildren);
 
+/// What the USB port is for: Auto (host first, then the computer's if nothing connects), Computer or Devices. The
+/// device port's store applies it at once. `main` has no such row, so it comes after `main`'s own (D282).
+inline constexpr Node kUsbPort =
+    setting_item(sid(String::STRING_FOR_USB_PORT), Kind::Enum, device_row(project::device_path::kUsbRole));
+
 // ---------------------------------------------------------------------------------------------
 // 6. Defaults
 
@@ -1059,7 +1064,7 @@ inline constexpr Node firmware_version =
 inline constexpr const Node* kSettingsRootChildren[] = {
     &settings_actions,  &cv_selection,  &gate_selection,         &trigger_clock, &midi_settings,   &usb_audio_settings,
     &defaults_settings, &pads_settings, &sample_browser_preview, &flash_status,  &record_settings, &runtime_features,
-    &battery_level,     &voice_usage,   &firmware_version};
+    &battery_level,     &voice_usage,   &firmware_version,       &kUsbPort};
 inline constexpr Node root_settings = submenu(sid(String::STRING_FOR_SETTINGS), kSettingsRootChildren);
 
 /// @brief The settings root as a one-element span, matching `kSoundRootRoots`' shape.

@@ -23,12 +23,12 @@
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "synth/matrix/matrix_block.h"
 #include "synth/voice/voice_clock.h"
-#include "util/misc.h" // util::to_underlying
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <span>
+#include <utility>
 
 namespace deluge::synth {
 
@@ -94,7 +94,7 @@ struct NoteSetup {
 	bool porta{};                        ///< Glide from @ref last_note_code
 	std::array<int32_t, kNumExpressionDimensions> monophonic_expression{}; ///< The sound's own MPE values
 	/// The sound's global source values, which the initial patching starts the voice's copies from.
-	std::array<int32_t, util::to_underlying(kFirstLocalSource)> global_source_values{};
+	std::array<int32_t, std::to_underlying(kFirstLocalSource)> global_source_values{};
 	std::array<bool, kNumEnvelopes> attack_is_zero{};     ///< Per envelope: its attack is at its minimum
 	std::array<bool, kNumModulators> modulator_audible{}; ///< Per FM modulator: its volume is not silent
 	matrix::MatrixBlock initial_patching{}; ///< The block the initial patching reads: every param's preset
