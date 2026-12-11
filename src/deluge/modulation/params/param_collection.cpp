@@ -24,7 +24,9 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
+#include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
@@ -37,6 +39,7 @@
 #include "project/baselines.h"
 #include "project/param_edit.h"
 #include <algorithm>
+#include <optional>
 #include <vector>
 
 namespace {
@@ -111,13 +114,27 @@ void ParamCollection::rebaseTo(const deluge::project::Baselines* baselines, delu
 	forEachStoredLane(
 	    [&](int32_t key, const deluge::project::DocAutoParam&) { old.emplace_back(key, baselineOf(key)); });
 	setBaselineOwner(baselines, owner);
+	// A lane's working copy is in the lane's frame, so it moves with it: the commit writes it back over the lane
+	std::optional<AudioExcludedSection> section;
+	if (hasWorkingCopies()) {
+		section.emplace();
+		// A write queued for a copy carries the baseline of the frame it was made in: it lands before the frame moves
+		if (currentSong != nullptr) {
+			deluge::modulation::applyRecordEvents(*currentSong);
+		}
+	}
 	for (const auto& [key, before] : old) {
 		const int32_t after = baselineOf(key);
 		if (after != before) {
+			const int64_t shift = int64_t{before} - after;
 			deluge::project::DocAutoParam* lane = findDocParamForKey(key);
-			lane->clip_offset = deluge::project::add_saturating(lane->clip_offset, int64_t{before} - after);
+			lane->clip_offset = deluge::project::add_saturating(lane->clip_offset, shift);
+			if (deluge::project::DocAutoParam* copy = deluge::modulation::workingCopy(*this, key)) {
+				copy->clip_offset = deluge::project::add_saturating(copy->clip_offset, shift);
+			}
 		}
 	}
+	section.reset();
 	if (!old.empty()) {
 		deluge::modulation::markLanesChanged(*this);
 	}
