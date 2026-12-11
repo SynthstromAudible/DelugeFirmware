@@ -54,6 +54,8 @@ SKIPPED_SEGMENTS = frozenset({"third_party"})
 CRATE_SEGMENTS = frozenset({"include", "target", "build"})
 # The platform directory holds the device crate and the host BSP's shims of system headers, not a C++ library.
 SKIPPED_DIRECTORIES = frozenset({"platform"})
+# Desktop-only sources: the device database's flags (no threads, no filesystem) cannot compile them.
+HOST_ONLY = ("src/plugin/resources/host_seams.",)
 
 # Flags the device database carries that clang's front end does not accept.
 DROPPED_FLAGS = frozenset(
@@ -110,6 +112,8 @@ def in_scope(config: check_layers.Config, repo: Path, rel_path: str) -> bool:
     if parts[1] not in config.tree.directories or parts[1] in SKIPPED_DIRECTORIES:
         return False
     if SKIPPED_SEGMENTS.intersection(parts[2:-1]):
+        return False
+    if rel_path.startswith(HOST_ONLY):
         return False
     return not any(
         part in CRATE_SEGMENTS and (repo.joinpath(*parts[:i]) / "Cargo.toml").is_file()

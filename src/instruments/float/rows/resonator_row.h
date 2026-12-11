@@ -21,6 +21,7 @@
 #include "serialization/value.h"
 #include "synth/pool/resonator_voice.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -97,6 +98,14 @@ struct ResonatorRow {
 	/// @return No table: the resonator reads none.
 	[[nodiscard]] static bool reads_table(const Sound& /*sound*/, std::size_t /*k*/) { return false; }
 	static void set_table(Sound& /*sound*/, std::size_t /*k*/, const void* /*view*/) {}
+	/// @return A flat read: never asked, the resonator reads no table.
+	[[nodiscard]] static plugin::ResourceKind table_kind(const Sound& /*sound*/, std::size_t /*k*/) {
+		return plugin::ResourceKind::FloatWavetable;
+	}
+	/// @return The base render rate: never asked, the resonator reads no table.
+	[[nodiscard]] static uint32_t table_rate(const Sound& /*sound*/, std::size_t /*k*/) { return 1; }
+	/// @return No table paths: a new layer leases none.
+	[[nodiscard]] static std::array<std::string_view, kMaxRowTables> default_tables() { return {}; }
 	/// @brief Sets setting param @p id of @p sound to step @p value (rounded, held to its kinds). @return Whether the
 	/// sound changed: false for an id that is not a setting, or the kind it already has.
 	static bool set_setting(Sound& sound, plugin::ParamId id, float value);

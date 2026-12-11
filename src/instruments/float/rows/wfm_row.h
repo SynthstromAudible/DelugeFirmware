@@ -120,6 +120,19 @@ struct WfmRow {
 			sound.ops[k].table = static_cast<const dsp::fp::wavetable::View*>(view);
 		}
 	}
+	/// @return Operator @p k 's table kind: always a flat read.
+	[[nodiscard]] static plugin::ResourceKind table_kind(const Sound& /*sound*/, std::size_t /*k*/) {
+		return plugin::ResourceKind::FloatWavetable;
+	}
+	/// @return The render rate @p sound 's operators read at: 2 when any cell is on, else 1.
+	[[nodiscard]] static uint32_t table_rate(const Sound& sound, std::size_t /*k*/) {
+		return std::to_underlying(synth::fp::wfm_shared_for(sound).rate);
+	}
+	/// @return A new layer's table paths, operator by operator.
+	[[nodiscard]] static std::array<std::string_view, kMaxRowTables> default_tables() {
+		return {"builtin:sine-saw", "builtin:harmonic-scan", "builtin:vowels",
+		        "builtin:drawbars", "builtin:sine-saw",      "builtin:harmonic-scan"};
+	}
 	/// @return Whether a change to @p id rebuilds Shared: none of the row's params is a code path.
 	[[nodiscard]] static bool shared_param(plugin::ParamId /*id*/) { return false; }
 };

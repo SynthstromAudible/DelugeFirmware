@@ -28,6 +28,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <tuple>
 #include <variant>
 
 /// @file
@@ -112,6 +113,17 @@ struct Path {
 	bool operator==(const Path&) const = default;
 };
 
+/// @brief Row R's new-layer table paths (R::default_tables()) as paths.
+template <class R>
+[[nodiscard]] std::array<Path, kMaxRowTables> default_paths() {
+	std::array<Path, kMaxRowTables> paths{};
+	const std::array<std::string_view, kMaxRowTables> names = R::default_tables();
+	for (std::size_t k = 0; k < kMaxRowTables; ++k) {
+		paths[k].set(names[k]);
+	}
+	return paths;
+}
+
 /// @brief The instrument's state over the engine rows Rows.
 template <class... Rows>
 struct State {
@@ -120,8 +132,9 @@ struct State {
 		std::variant<typename Rows::Sound...> engine{}; ///< Which row plays the layer, and its sound.
 		KeyRange keys{};
 		VelocityRange velocities{};
-		uint8_t polyphony = 8;                        ///< Voices, 1 to kMaxPolyphony.
-		std::array<Path, kMaxRowTables> wavetables{}; ///< Each oscillator's table, where its row reads one.
+		uint8_t polyphony = 8; ///< Voices, 1 to kMaxPolyphony.
+		/// Each oscillator's table, where its row reads one: a new layer's are its (first) row's built-ins.
+		std::array<Path, kMaxRowTables> wavetables = default_paths<std::tuple_element_t<0, std::tuple<Rows...>>>();
 		/// Its mod matrix's cables, the first cable_count: velocity and ENV 1 onto the parts' gain, for a new layer.
 		std::array<synth::matrix_float::Cable, synth::matrix_float::kMaxCables> cables{kVelocityCable, kEnvelopeCable};
 		uint8_t cable_count = 2;
@@ -133,5 +146,14 @@ struct State {
 	uint8_t layer_count = 1; ///< 1 to kMaxLayers.
 	plugin::VoicePriority priority = plugin::VoicePriority::Medium;
 };
+
+/// @brief A new layer playing row R: its sound R's default, its table paths R's built-ins.
+template <class R, class... Rows>
+[[nodiscard]] State<Rows...>::Layer layer_for() {
+	typename State<Rows...>::Layer layer;
+	layer.engine = typename R::Sound{};
+	layer.wavetables = default_paths<R>();
+	return layer;
+}
 
 } // namespace deluge::instruments::fp

@@ -1888,7 +1888,9 @@ every case under flush-to-zero over 128-sample blocks, configured once at setup 
 - `fp_grainlet_poly4`, `fp_z_poly4`: formants at 800 Hz and 1.2 kHz.
 - `fp_table_shaper_folder_poly4`: `TableShaper` into `Folder` (FOLD), the waveshaping chain.
 - `fp_terrain_poly4`: `Terrain` at index 2.5 on two noise streams.
-- `fp_lpg_vactrol_{mono,poly4}`: a LEVEL `Vactrol` on the noise's magnitude into a `LowPassGate` on the noise.
+- `fp_lpg_vactrol_{mono,poly4}`: a LEVEL `Vactrol` on the noise's magnitude into a `LowPassGate` on the noise;
+  `fp_lpg_vactrol_alone_{mono,poly4}` and `fp_lpg_gate_alone_{mono,poly4}` time each kernel on its own (the gate on a
+  vactrol output rendered once in setup).
 - `fp_svf_low_high_poly4`: `SvfLowHigh` at Q 8, both outputs.
 - `fp_rsqrt_{hw,portable}_poly4`: 1/√x over four lanes, NEON's estimate with two Newton steps (the library's `rsqrt`)
   against the bit-trick seed with three, written in the bench only.
@@ -1940,6 +1942,78 @@ Controls: `calibration_loop` 32.03, `delay_feedback_chain_analog` 165.94, `delay
 - **The cost notes stay open.** `fp_terrain_poly4` (390 a voice) evaluates every terrain each sample, and no case
   times one terrain alone to set against it; `fp_svf_low_high_poly4` configures at setup only, so its two `tan_pi`
   per configure are outside the timed blocks. Each needs a case of its own.
+
+### The low-pass gate's one lane
+
+**Measured** on 2026-12-07 (the macro list built with `DELUGE_DSP_BENCH_ONLY=fp_lpg`), best of three or more
+interleaved runs of each image, n = 128, cycles per sample (per channel-sample for Poly); the runs agree to within
+0.3%. "Idle" is issue-empty cycles a sample.
+
+| Case | before | after | change |
+|---|---:|---:|---:|
+| `fp_lpg_vactrol_mono` | 257.9 | 155.6 | −40% |
+| `fp_lpg_vactrol_poly4` | 101.2 | 96.5 | −5% |
+| `fp_lpg_vactrol_alone_mono` | 69.5 (idle 34) | 47.1 (idle 25) | −32% |
+| `fp_lpg_vactrol_alone_poly4` | 32.7 | 28.1 | −14% |
+| `fp_lpg_gate_alone_mono` | 188.3 (idle 122) | 108.3 | −42% |
+| `fp_lpg_gate_alone_poly4` | 68.4 | 68.4 | — |
+
+Every output is bit for bit what it was; the kernels' digests did not move.
+
+- **One lane of a scalar float step stalls on its selects.** The VFP has no min, max or select, so each one is
+  `vcmp`, `vmrs APSR_nzcv` (which waits for the compare) and a conditional move. The vactrol's step had six a sample,
+  worth most of its 34 idle cycles. Two clamped a falling coefficient that is linear in (1 − s⁴), so clamping its
+  two ends once a block in `coefficients()` holds it for every s; one ticked a trigger countdown LEVEL never reads.
+- **And on `reciprocal` in one lane**, a VFP → NEON → VFP round trip: about 58 of the gate's 188 cycles. A VFP
+  divide instead took the gate to 130, but gives other bits than the packed estimate, so a Mono lane would no longer
+  equal its Poly lane.
+- **Removing selects that only fill a wait saves nothing.** The gate's five input clamps, moved out of its step,
+  cut 17 instructions a sample and 0 cycles: idle rose by as much, the step waiting on the reciprocal and the filter
+  either way.
+- **What paid is reordering one lane across samples** (`mono_block`, see
+  [dsp_component_architecture.md](dsp_component_architecture.md)): the arithmetic that feeds the recurrence without
+  depending on it (the gate's clamps, cutoff, tangent, reciprocal and bleed; the vactrol's input clamp) taken four
+  samples a `Pack<f32, 4>` per 32-sample chunk, then the recurrence alone in scalar. The gate's recurrence is 20
+  instructions a sample on a chain of about eight dependent multiplies and adds.
+- **Hold the State and Block in locals inside a block loop.** Through the references the compiler could not rule out
+  that the colour ramp's value and step alias, and loaded and stored them every sample: 120.5 cycles, 108.3 once in
+  locals.
+- **A one-step reciprocal** (VRECPE and one VRECPS, about 17 bits, 7.7e-6 relative) then saves 2.4 cycles for one
+  voice and 3.5 a voice in Poly4, at an error of −110 dB against the two-step gate and 1.6e-6 against MI's. Not
+  taken: it changes the digest for too little.
+- **Poly4's gate stays at 68 cycles a channel-sample, 44 of them idle**, and is near what its arithmetic costs (next).
+
+### NEON float op costs, and the Poly4 gate
+
+**Measured** on 2026-12-07 with throwaway inline-asm cases (eight Q-register instructions a sample, in one register
+chain or across eight independent registers), cycles per instruction; two runs agree exactly.
+
+| Q-register op | latency (dependent) | throughput (independent) |
+|---|---:|---:|
+| `vmul.f32` | 4 | 2 |
+| `vadd.f32` | 4 | 2 |
+| `vrecpe.f32` | 4 | 2 |
+| `vrecps.f32` | 9 | 2 |
+| `vcgt.f32` | 4 | 2 |
+| `vbsl` | 2 | 2 |
+
+So `reciprocal` (VRECPE and two VRECPS steps, with their multiplies) has 30 cycles of latency, and every Q float op
+holds the NEON issue for 2 cycles.
+
+- **The Poly4 gate step is mostly issue, not waiting.** A two-pass Poly gate (each 16-frame chunk's taps taken for two
+  frames at a time, then the two integrators frame by frame) was bit for bit `Poly<LowPassGate, 4>` and cost 66.8
+  against 68.4. The PTM trace splits it: the taps loop 806 cycles per four frames (50.4 a channel-sample), the
+  filter loop 248 (15.5). The taps loop's issue alone, from the table and the load and store costs above, is about
+  615 of its 806 cycles: some 170 Q float ops at 2, 16 Q stores of the taps at 6.5, 19 reloads of constants that do
+  not fit in the 16 Q registers, and the transposes. Overlapping chains can only take the remaining ~190, which bounds
+  this design near 53 a channel-sample: not taken, for a Poly hook and asm barriers.
+- **The compiler takes interleaved chains apart.** Two frames' taps written stage by stage (as `step_chains` writes
+  the DX7's three) still came out one chain after the other, with spills. Only an empty `asm volatile` taking both
+  chains' values (`"+w"`) at every stage, the reciprocal's steps included, held them interleaved. In `mono_block`'s
+  pass that bought 4% (108.3 to 103.9 for one lane), also not taken.
+- **A pass timed alone can be dead code.** The taps pass timed without the filter read 34, not 50: nothing read its
+  taps, so the compiler deleted their stores and the arithmetic only the filter uses. Check the loop's instruction
+  mix before trusting a part-timing.
 
 ## Layered-drum slice
 

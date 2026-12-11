@@ -619,6 +619,34 @@ inline constexpr std::size_t chains_of_v<K> = [] {
 	return K::kChains;
 }();
 
+namespace detail {
+/// @brief A `mono_block` every probe has, so that naming `mono_block` in a class derived from both it and a kernel is
+/// ambiguous exactly when the kernel declares one.
+struct MonoBlockFallback {
+	/// @brief Never defined or called; it exists only to collide with a kernel's own `mono_block`.
+	static void mono_block();
+};
+
+/// @brief Derives from a kernel and the fallback, so that `&MonoBlockProbe<K>::mono_block` is ill-formed exactly when
+/// K declares a member named `mono_block`.
+template <typename K>
+struct MonoBlockProbe : K, MonoBlockFallback {};
+} // namespace detail
+
+/// @brief Whether K declares its own one-lane block loop, `mono_block`, detected by name as @ref
+/// detail::declares_prepare is, so one of the wrong shape fails to build rather than being skipped.
+/// @details A scalar-step kernel without a Context or Memory may declare `static void mono_block(const Coefficients&,
+/// const Block&, LoopState&, value_type* out, std::ptrdiff_t n, const value_type* in...)` (a template on the mode for
+/// a moded kernel), taking its inputs as the step does. `Mono` calls it in place of its loop of `step`, after
+/// `prepare` and inside the one mode dispatch, on the same local loop state. It must compute exactly what n calls of
+/// `step` in a row compute, output and state, bit for bit, and give the same result when an input and `out` are the
+/// same buffer; it exists to reorder one lane's work across samples (the arithmetic that feeds a recurrence but does
+/// not depend on it, taken four samples a pack ahead of the recurrence), which a loop of `step` cannot. `Poly`,
+/// `Linked` and `Bank` never call it: their lanes are already the packs.
+template <typename K>
+concept has_mono_block =
+    std::is_class_v<K> && !std::is_final_v<K> && !requires { &detail::MonoBlockProbe<K>::mono_block; };
+
 /// @brief The shape every kernel has: value/step types, Settings → Coefficients (pure), State, optional prepare.
 /// @details Requires:
 /// - a non-final class declaring `value_type`, `step_type` and `Settings`, with a step type a wrapper has a loop
