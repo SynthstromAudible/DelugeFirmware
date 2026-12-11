@@ -61,6 +61,43 @@ enum class AutomationError : uint8_t {
 [[nodiscard]] std::expected<DocAutoParam, AutomationError> decode_layered_lane(const serialization::Value& map,
                                                                                int32_t up_to);
 
+/// @brief The largest magnitude a value of #5425's layered string holds (its node storage's limit over 8): a clip
+/// value or offset past it makes the string, or its curve from there, unreadable.
+inline constexpr int64_t kMaxLayeredStringMagnitude = (int64_t{1} << 52) - 1;
+
+/// @brief A param as #5425's layered string holds it.
+struct LayeredString {
+	int64_t clip_value{};  ///< unclamped, absolute
+	ParamNodeVector nodes; ///< offsets from clip_value; capacity == size
+};
+
+/// @brief Why a layered string gave no param.
+enum class LayeredStringError : uint8_t {
+	Unsupported, ///< not version 1, or its clip value cut short, not hex or too large: the param is left as it was
+	OutOfMemory, ///< its nodes did not fit: the load fails
+};
+
+/// @brief Whether @p text is #5425's layered string: it begins `1:` (a legacy `0x…` or decimal value does not).
+/// decode_automation reads such a string as the decimal 1, so a caller holding a string asks this first.
+/// @param text The value's text.
+/// @return Whether it is to be read by decode_layered_string.
+[[nodiscard]] constexpr bool is_layered_string(std::string_view text) {
+	return text.starts_with("1:");
+}
+
+/// @brief The param #5425's layered string @p text holds: `1:`, its clip value, then each node's position (bit 31
+/// interpolated) as 8 hex digits and its offset from the clip value. A value is 8 hex digits (32 bits, two's
+/// complement) or `w` and 16 (64 bits, the high half first), in either case.
+///
+/// A bad node ends the curve there, keeping the nodes before it: a position that is not hex, an offset that is not hex,
+/// is cut short or is past kMaxLayeredStringMagnitude. A node at or before the one before it is skipped; one at or past
+/// @p up_to ends the curve; with @p up_to 0 there are no nodes.
+/// @param text  The value's text.
+/// @param up_to The automation's read limit in ticks.
+/// @return The clip value and the nodes read, or Unsupported (the caller leaves the param as it was) or OutOfMemory.
+[[nodiscard]] std::expected<LayeredString, LayeredStringError> decode_layered_string(std::string_view text,
+                                                                                     int32_t up_to);
+
 /// @brief Write @p lane as a file writes it, a piece at a time: `0x`, its base in 8 upper-case hex digits and, with
 /// @p with_nodes, each node's value and position. Values are written outright: each is resolved over @p frame's
 /// baseline and clamped to its range. Each piece is a null-terminated string that lives until @p write returns, so a

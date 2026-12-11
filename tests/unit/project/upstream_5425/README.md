@@ -93,26 +93,26 @@ baseline; `AutoParamData` is the lane itself.
 | ReusingZeroPresetRouteDoesNotChangeDetachedAutomation | not ported: no shared zero-baseline slots; a route's baseline is keyed by its depth id |
 | ReusingAZeroPresetSlotLeavesOtherZeroRoutesBound | not ported: as above |
 | UndoPreservesAutomatedScalarOvershootAndRelativeNodes | (c): linked baseline changes |
-| LayeredStringRoundTripsSaturatedCurveAndScalar | a2 |
-| LayeredStringUsesNarrowValuesUnlessTheyOverflow | a2 |
-| LayeredStringReservesRoomForItsNodesAtOnce | a2 |
-| LayeredStringOfWideOffsetsKeepsOnlyItsNodes | a2 |
-| LayeredStringCutShortKeepsOnlyTheNodesItRead | a2 |
-| LayeredStringDropsNodesPastTheReadLimit | a2 |
+| LayeredStringRoundTripsSaturatedCurveAndScalar | ported (`upstream_layered_string_spec`): "keeps a clip value past 32 bits and each node's offset and interpolation" |
+| LayeredStringUsesNarrowValuesUnlessTheyOverflow | ported (`upstream_layered_string_spec`): "reads a narrow value and a wide one" |
+| LayeredStringReservesRoomForItsNodesAtOnce | ported (`upstream_layered_string_spec`): "holds exactly the nodes it read, room for no more" |
+| LayeredStringOfWideOffsetsKeepsOnlyItsNodes | ported (`upstream_layered_string_spec`): "holds exactly its nodes when their offsets are wide" |
+| LayeredStringCutShortKeepsOnlyTheNodesItRead | ported (`upstream_layered_string_spec`): "cut short by its read limit, holds only the nodes it read" |
+| LayeredStringDropsNodesPastTheReadLimit | ported (`upstream_layered_string_spec`): "drops nodes at or past the read limit, keeping the clip value and the nodes before" |
 | CloningPreservesUnclampedScalar | ported: "copying a lane keeps a clip value past the 32-bit range" |
 | TempoClockClampsNegativeCurveWithoutDestroyingOffsets | not ported: tempo automation holds absolute tempos here (the spec's choice, #5425's own exception), so no clip value moves the curve below zero |
 | SavingPresetRebasesClipsWithoutChangingScalarOrCurve | (c): preset saves |
 | TempoUndoAndRedoRestoreCoalescedScalarAndClockWithoutChangingCurve | not ported: tempo's undo is the song's own record, and its curve holds absolute tempos |
-| LayeredStringReadsNoNodesWhenAutomationIsNotRead | a2 |
-| LayeredStringsReadHexDigitsInEitherCase | a2 |
-| MalformedLayeredStringDoesNotChangeLoadedValue | a2 |
+| LayeredStringReadsNoNodesWhenAutomationIsNotRead | ported (`upstream_layered_string_spec`): "reads no nodes with a read limit of zero, only the clip value" |
+| LayeredStringsReadHexDigitsInEitherCase | ported (`upstream_layered_string_spec`): "reads hex digits in either case, and a character that is none is unsupported" |
+| MalformedLayeredStringDoesNotChangeLoadedValue | ported (`upstream_layered_string_spec`): "is unsupported when cut short, of a later version, legacy or wide and cut" |
 | PresetSaveRetainsSerializedValueWhileAutomationAdvances | (c): preset saves |
 | SavingSongDoesNotCaptureOrChangePresetBaseline | (c): preset saves |
-| LayeredStringSurvivesCableLoadAndClone | a2 |
+| LayeredStringSurvivesCableLoadAndClone | ported (`upstream_layered_string_spec`): "keeps a cable's clip value past 32 bits and its node's offset" |
 | PresetSaveSnapshotIndexesMultipleParametersAndKeepsLastWrittenValue | (c): preset saves |
-| LayeredStringRetainsValuesBeyondEndpointDifferences | a2 |
+| LayeredStringRetainsValuesBeyondEndpointDifferences | ported (`upstream_layered_string_spec`): "keeps a clip value and an offset far past any difference of two 32-bit values" |
 | PackedNodeOffsetsRoundTripAndSaturate | ported (`RelativeParamNode` holds 63 bits where #5425's node holds 56; the limits are the model's): "a node's packed offset holds every value in its 63 bits and saturates at the limits" |
-| LayeredStringStopsAtOffsetsBeyondNodeStorage | a2 |
+| LayeredStringStopsAtOffsetsBeyondNodeStorage | ported (`upstream_layered_string_spec`): "ends the curve at an offset past what it holds, keeping the clip value" |
 | ReconcilingLoadedTempoDoesNotShiftSavedScalarOrNodes | a2: loading a #5425 song's tempo |
 | LinkedUndoKeepsWhatARebasedBaselineCannotHoldAsAnOffsetShift | (c): preset saves and linked undo |
 

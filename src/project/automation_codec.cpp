@@ -3,7 +3,9 @@
 #include "project/edit_guard.h"
 #include "serialization/tree.h"
 
+#include <bit>
 #include <charconv>
+#include <optional>
 #include <span>
 
 namespace deluge::project {
@@ -34,7 +36,136 @@ int32_t decimal_value(std::string_view text) {
 	return number >= 0x80000000U ? INT32_MIN : -static_cast<int32_t>(number);
 }
 
+/// A layered string's version prefix, and the marker of a wide value.
+constexpr std::string_view kLayeredVersion = "1:";
+constexpr char kWideMarker = 'w';
+
+/// How a layered string's value read: Ended where the string ran out first.
+enum class LayeredRead : uint8_t { Ok, Ended, Invalid };
+
+/// Exactly 8 hex digits, in either case, as 32 bits; nothing for anything else (a sign, a `0x`, a short run).
+std::optional<uint32_t> hex32(std::string_view digits) {
+	if (digits.size() != kBaseWidth) {
+		return std::nullopt;
+	}
+	uint32_t value = 0;
+	for (const char c : digits) {
+		uint32_t nibble = 0;
+		if (c >= '0' && c <= '9') {
+			nibble = static_cast<uint32_t>(c - '0');
+		}
+		else if (c >= 'a' && c <= 'f') {
+			nibble = static_cast<uint32_t>(c - 'a' + 10);
+		}
+		else if (c >= 'A' && c <= 'F') {
+			nibble = static_cast<uint32_t>(c - 'A' + 10);
+		}
+		else {
+			return std::nullopt;
+		}
+		value = (value << 4) | nibble;
+	}
+	return value;
+}
+
+/// The value at the front of @p text (8 hex digits, or `w` and 16), consumed.
+LayeredRead read_layered_value(std::string_view& text, int64_t& value) {
+	if (text.empty()) {
+		return LayeredRead::Ended;
+	}
+	if (text.front() == kWideMarker) {
+		if (text.size() < 1 + 2 * kBaseWidth) {
+			return LayeredRead::Ended;
+		}
+		const std::optional<uint32_t> high = hex32(text.substr(1, kBaseWidth));
+		const std::optional<uint32_t> low = hex32(text.substr(1 + kBaseWidth, kBaseWidth));
+		if (!high || !low) {
+			return LayeredRead::Invalid;
+		}
+		value = std::bit_cast<int64_t>((uint64_t{*high} << 32) | *low);
+		text.remove_prefix(1 + 2 * kBaseWidth);
+	}
+	else {
+		if (text.size() < kBaseWidth) {
+			return LayeredRead::Ended;
+		}
+		const std::optional<uint32_t> bits = hex32(text.substr(0, kBaseWidth));
+		if (!bits) {
+			return LayeredRead::Invalid;
+		}
+		value = std::bit_cast<int32_t>(*bits);
+		text.remove_prefix(kBaseWidth);
+	}
+	return value >= -kMaxLayeredStringMagnitude && value <= kMaxLayeredStringMagnitude ? LayeredRead::Ok
+	                                                                                   : LayeredRead::Invalid;
+}
+
+/// Calls @p visit(pos, interpolated, offset) for each node of a layered string's curve @p nodes kept as
+/// decode_layered_string keeps them.
+template <typename Visit>
+void for_each_layered_node(std::string_view nodes, int32_t up_to, const Visit& visit) {
+	if (up_to == 0) {
+		return;
+	}
+	int32_t previous = -1;
+	while (nodes.size() >= kBaseWidth) {
+		const std::optional<uint32_t> word = hex32(nodes.substr(0, kBaseWidth));
+		if (!word) {
+			return;
+		}
+		nodes.remove_prefix(kBaseWidth);
+		int64_t offset = 0;
+		if (read_layered_value(nodes, offset) != LayeredRead::Ok) {
+			return;
+		}
+		const auto pos = static_cast<int32_t>(*word & ~kInterpolatedBit);
+		if (pos <= previous) {
+			continue;
+		}
+		if (pos >= up_to) {
+			return;
+		}
+		previous = pos;
+		visit(pos, (*word & kInterpolatedBit) != 0, offset);
+	}
+}
+
 } // namespace
+
+std::expected<LayeredString, LayeredStringError> decode_layered_string(std::string_view text, int32_t up_to) {
+	if (!is_layered_string(text)) {
+		return std::unexpected(LayeredStringError::Unsupported);
+	}
+	text.remove_prefix(kLayeredVersion.size());
+	LayeredString read;
+	if (read_layered_value(text, read.clip_value) != LayeredRead::Ok) {
+		return std::unexpected(LayeredStringError::Unsupported);
+	}
+	// Counted first, so the curve holds exactly its nodes: a string's length bounds them only loosely (a wide offset,
+	// a read limit)
+	int32_t count = 0;
+	for_each_layered_node(text, up_to, [&](int32_t, bool, int64_t) { ++count; });
+	if (count == 0) {
+		return read;
+	}
+	if (!read.nodes.reserveExtra(count)) {
+		return std::unexpected(LayeredStringError::OutOfMemory);
+	}
+	bool fits = true;
+	for_each_layered_node(text, up_to, [&](int32_t pos, bool interpolated, int64_t offset) {
+		const auto at = read.nodes.insertSorted(pos, true);
+		if (!at) {
+			fits = false;
+			return;
+		}
+		read.nodes[*at].set_offset(offset);
+		read.nodes[*at].set_interpolated(interpolated);
+	});
+	if (!fits) {
+		return std::unexpected(LayeredStringError::OutOfMemory);
+	}
+	return read;
+}
 
 std::expected<DocAutoParam, AutomationError> decode_automation(std::string_view text, int32_t up_to) {
 	if (text.empty()) {
