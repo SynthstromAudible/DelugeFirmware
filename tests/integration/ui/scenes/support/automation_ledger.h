@@ -1501,6 +1501,11 @@ constexpr std::string_view kCvRangeGrab =
     "fixed: a range's press points a CV clip's params at its end, as main's updateAutomationModPosition grabs them; "
     "emulator probe of range_write cv's steps on main b6d9dafcd shows the range's end (43) after the release";
 
+/// @brief A held press's rings: `main` draws its screen straight, so the rings stay as the press set them.
+constexpr std::string_view kHeldRings =
+    "ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of "
+    "a held pad and a held range on main b6d9dafcd show, stopped and playing";
+
 /// @brief The runs frozen again on a probe's evidence.
 constexpr std::array kProbedRuns{
     ProbedRun{"range_write cv (stopped)", kCvRangeGrab},
@@ -1511,6 +1516,14 @@ constexpr std::array kProbedRuns{
     ProbedRun{"pad_selection_mode cv (stopped)", kCvRangeGrab},
     ProbedRun{"cv_lane_range_value_line (stopped)", kCvRangeGrab},
     ProbedRun{"walk cv seed 5 (stopped)", kCvRangeGrab},
+    ProbedRun{"editor_gold_turns_show_the_knobs (playing)", kHeldRings},
+    ProbedRun{"range_gold_turns_show_both_ends (stopped)", kHeldRings},
+    ProbedRun{"range_gold_turns_show_both_ends (playing)", kHeldRings},
+    ProbedRun{"note_editor_entry_ends_a_held_pad (playing)", kHeldRings},
+    ProbedRun{"pad_selection_shows_the_column_and_range (stopped)", kHeldRings},
+    ProbedRun{"pad_selection_shows_the_column_and_range (playing)", kHeldRings},
+    ProbedRun{"menu_view_timer_puts_the_rings_back (stopped)", kHeldRings},
+    ProbedRun{"menu_view_timer_puts_the_rings_back (playing)", kHeldRings},
 };
 
 /// @brief The evidence @p run was frozen again on, if a probe moved it.

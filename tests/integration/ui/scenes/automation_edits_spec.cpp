@@ -903,6 +903,38 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(110, "the upper ring");
 	});
 
+	// `main` draws a held press's screen straight (`renderDisplay`), not through `renderOLED`, so the rings stay as the
+	// press set them while it is held: a range's two ends (the lower ring the first pad's left edge, the upper the
+	// second pad's last node), a single pad's written value even while the song plays. Emulator probes on main
+	// b6d9dafcd: a synth's and a CV clip's held range read rows 1 and 6 (18 and 110) through the second pad's
+	// release; a synth's held pad on row 1 reads 18 while the song plays.
+	it("keeps a held press's rings as the press set them, a range on its two ends, as main does", _ {
+		const auto ring = [](int32_t i) { return static_cast<int32_t>(indicator_leds::knobIndicatorLevels[i]); };
+		for (const K kind : {K::SYNTH, K::CV}) {
+			RootRun run{kind};
+			run.feed(kind == K::CV ? cv_editor() : editor());
+			run.settle();
+			run.feed(Steps{}.down(2, 1).down(10, 6));
+			deluge::players::playBlock(*currentSong);
+			run.settle();
+			expect(ring(0)).to_equal(int32_t{18}, "the lower ring: row 1's value at the first pad");
+			expect(ring(1)).to_equal(int32_t{110}, "the upper ring: row 6's value at the second pad");
+			run.feed(Steps{}.up(10, 6));
+			run.settle();
+			expect(ring(0)).to_equal(int32_t{18}, "the lower ring with the first pad still held");
+			expect(ring(1)).to_equal(int32_t{110}, "the upper ring with the first pad still held");
+			run.feed(Steps{}.up(2, 1));
+		}
+		RootRun playing{K::SYNTH, true};
+		playing.feed(editor());
+		playing.settle();
+		playing.feed(Steps{}.down(3, 1));
+		playing.settle(100);
+		expect(ring(0)).to_equal(int32_t{18}, "the lower ring: the held pad's row 1, the song playing");
+		expect(ring(1)).to_equal(int32_t{18}, "the upper ring: the held pad's row 1, the song playing");
+		playing.feed(Steps{}.up(3, 1));
+	});
+
 	it("refuses a rename that names no MIDI owner or no real CC", _ {
 		RootRun run{K::MIDI};
 		run.feed(Steps{}.pad(kCc74X, kCc74Y));

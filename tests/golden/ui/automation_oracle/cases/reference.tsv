@@ -539,11 +539,11 @@ gate_drum_selected_kit_row_(stopped).txt	legacy	-
 menu_write_over_editor_steps_(stopped).txt	legacy	ledger row 300, fixed; legacy's frames carry it
 menu_view_gold_turns_are_the_editors_(stopped).txt	legacy	ledger row 300, fixed; legacy's frames carry it
 editor_gold_turns_show_the_knobs_(stopped).txt	legacy	ledger row 300, fixed; legacy's frames carry it
-range_gold_turns_show_both_ends_(stopped).txt	legacy	ledger row 300, fixed; legacy's frames carry it
+range_gold_turns_show_both_ends_(stopped).txt	root_view	ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of a held pad and a held range on main b6d9dafcd show, stopped and playing
 menu_view_range_shows_both_ends_(stopped).txt	legacy	ledger row 300, fixed; legacy's frames carry it
 note_editor_entry_ends_a_held_pad_(stopped).txt	legacy	ledger row 300, fixed; legacy's frames carry it
-pad_selection_shows_the_column_and_range_(stopped).txt	legacy	ledger row 300, fixed; legacy's frames carry it
-menu_view_timer_puts_the_rings_back_(stopped).txt	legacy	ledger row 300, fixed; legacy's frames carry it
+pad_selection_shows_the_column_and_range_(stopped).txt	root_view	ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of a held pad and a held range on main b6d9dafcd show, stopped and playing
+menu_view_timer_puts_the_rings_back_(stopped).txt	root_view	ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of a held pad and a held range on main b6d9dafcd show, stopped and playing
 knob_write_in_note_editor_over_held_note_steps_(stopped).txt	legacy	ledger row 300, fixed; legacy's frames carry it
 single_pad_write_undoes_in_one_step_(stopped).txt	legacy	ledger row 301, fixed; legacy's frames carry it
 range_release_then_knob_leaves_no_stale_end_(stopped).txt	legacy	ledger row 302, fixed; legacy's frames carry it
@@ -1120,12 +1120,12 @@ midi_drum_selected_kit_row_(playing).txt	legacy	-
 gate_drum_selected_kit_row_(playing).txt	legacy	-
 menu_write_over_editor_steps_(playing).txt	legacy	ledger row 300, fixed; legacy's frames carry it
 menu_view_gold_turns_are_the_editors_(playing).txt	legacy	ledger row 300, fixed; legacy's frames carry it
-editor_gold_turns_show_the_knobs_(playing).txt	legacy	ledger row 300, fixed; legacy's frames carry it
-range_gold_turns_show_both_ends_(playing).txt	legacy	ledger row 300, fixed; legacy's frames carry it
+editor_gold_turns_show_the_knobs_(playing).txt	root_view	ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of a held pad and a held range on main b6d9dafcd show, stopped and playing
+range_gold_turns_show_both_ends_(playing).txt	root_view	ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of a held pad and a held range on main b6d9dafcd show, stopped and playing
 menu_view_range_shows_both_ends_(playing).txt	legacy	ledger row 300, fixed; legacy's frames carry it
-note_editor_entry_ends_a_held_pad_(playing).txt	legacy	ledger row 300, fixed; legacy's frames carry it
-pad_selection_shows_the_column_and_range_(playing).txt	legacy	ledger row 300, fixed; legacy's frames carry it
-menu_view_timer_puts_the_rings_back_(playing).txt	legacy	ledger row 300, fixed; legacy's frames carry it
+note_editor_entry_ends_a_held_pad_(playing).txt	root_view	ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of a held pad and a held range on main b6d9dafcd show, stopped and playing
+pad_selection_shows_the_column_and_range_(playing).txt	root_view	ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of a held pad and a held range on main b6d9dafcd show, stopped and playing
+menu_view_timer_puts_the_rings_back_(playing).txt	root_view	ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of a held pad and a held range on main b6d9dafcd show, stopped and playing
 knob_write_in_note_editor_over_held_note_steps_(playing).txt	legacy	ledger row 300, fixed; legacy's frames carry it
 single_pad_write_undoes_in_one_step_(playing).txt	legacy	ledger row 301, fixed; legacy's frames carry it
 range_release_then_knob_leaves_no_stale_end_(playing).txt	legacy	ledger row 302, fixed; legacy's frames carry it

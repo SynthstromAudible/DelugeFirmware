@@ -540,6 +540,10 @@ private:
 	/// hold's end: `main` draws a write from outside (a learned CC) only through `displayAutomation`, which a held pad
 	/// gates, so the screen and both rings stay on the press's value through it.
 	std::optional<ParamScreen> held_screen_;
+	/// Whether the held press's screen was let go by the scene's own input, whose gesture set the rings itself: `main`
+	/// draws a press's screen straight (`renderDisplay`), not through `renderOLED`, so a range's two ends stay on the
+	/// rings until the hold ends or a change other than a param's write draws the screen afresh.
+	bool rings_by_input_ = false;
 	/// @brief The param editor's three lines for @p address's lane, showing @p screen.
 	void draw_param_screen(widgets::oled::OledFrame& frame, const project::ParamAddress& address,
 	                       const ParamScreen& screen) const;

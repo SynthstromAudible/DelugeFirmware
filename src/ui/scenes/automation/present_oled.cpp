@@ -114,11 +114,13 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 	const services::NoteEditSession* s = session();
 	const bool held = ending_hold_ || (s != nullptr && s->count() != 0);
 	if (!held || !held_screen_) {
-		// `main`'s view sets the rings each time its screen draws while it is current (`renderOLED` →
-		// `View::displayOutputName` → `displayAutomation(true, ...)`): its `padSelected` passes the gate, so a range's
-		// two ends give way to the knobs' value here. Under a menu its screen does not draw; the automation timer
-		// moves the rings there.
-		show_lane_knobs(true);
+		// `main`'s view sets the rings each time its screen draws afresh while it is current (`renderOLED` →
+		// `View::displayOutputName` → `displayAutomation(true, ...)`): its `padSelected` passes the gate, so the knobs'
+		// value replaces a range's two ends. A held press's own gesture draws its screen straight instead, and leaves
+		// the rings as it set them. Under a menu its screen does not draw; the automation timer moves the rings there.
+		if (!held || !rings_by_input_) {
+			show_lane_knobs(true);
+		}
 		held_screen_ = ParamScreen{.value = shown_value(*address), .automated = lane->automated};
 	}
 	draw_param_screen(frame, *address, *held_screen_);

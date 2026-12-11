@@ -192,7 +192,7 @@ pads 1008
 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff06 ff0000
 
 model 224
-lanes: [c0 p1 k24 n=3: 69/268435456 72/-1543503872 96/268435456] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=1 redo=0 last=1 knobs=72,72 | mode=p ctx=synth presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b4 b1 
+lanes: [c0 p1 k24 n=3: 69/268435456 72/-1543503872 96/268435456] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=1 redo=0 last=1 knobs=18,18 | mode=p ctx=synth presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b4 b1 
 @ 4
 model 224
 lanes: [c0 p1 k24 n=3: 69/268435456 72/-1543503872 96/268435456] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=1 redo=0 last=1 knobs=72,72 | mode=p ctx=synth presses=0 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b4 b1 
@@ -208,10 +208,10 @@ pads 1008
 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff06 ff0000
 
 model 254
-lanes: [c0 p1 k24 n=5: 69/268435456 72/-1543503872 93/-1543503872 96/-301989888 120/268435456] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=2 redo=0 last=1 knobs=72,72 | mode=p ctx=synth presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b4 b1 
+lanes: [c0 p1 k24 n=5: 69/268435456 72/-1543503872 93/-1543503872 96/-301989888 120/268435456] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=2 redo=0 last=1 knobs=55,55 | mode=p ctx=synth presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b4 b1 
 @ 6
 model 254
-lanes: [c0 p1 k24 n=5: 69/268435456 72/-1543503872 93/-1543503872 96/-369098752 120/268435456] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=2 redo=0 last=1 knobs=72,72 | mode=p ctx=synth presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b4 b1 
+lanes: [c0 p1 k24 n=5: 69/268435456 72/-1543503872 93/-1543503872 96/-369098752 120/268435456] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=2 redo=0 last=1 knobs=53,53 | mode=p ctx=synth presses=1 held=00 root=t ui=t interp=1 padsel=0 menu=0 leds=b4 b1 
 @ 7
 pads 1008
 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 000000 00ff06 800080
@@ -224,7 +224,7 @@ pads 1008
 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff00 00ff06 ff0000
 
 model 254
-lanes: [c0 p1 k24 n=5: 69/268435456 72/-1543503872 93/-1543503872 96/-369098752 120/268435456] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=2 redo=0 last=1 knobs=72,72 | mode=p ctx=synth presses=1 held=02 root=t ui=t interp=1 padsel=0 menu=0 leds=b4 b1 
+lanes: [c0 p1 k24 n=5: 69/268435456 72/-1543503872 93/-1543503872 96/-369098752 120/268435456] | sel song=- c0=0:0:24@8,7 c1=- | type=P undo=2 redo=0 last=1 knobs=53,53 | mode=p ctx=synth presses=1 held=02 root=t ui=t interp=1 padsel=0 menu=0 leds=b4 b1 
 popups 27
 popup D3
 popup D3

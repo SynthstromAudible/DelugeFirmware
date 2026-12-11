@@ -471,6 +471,7 @@ void AutomationScene::on_model_changed(const base::notify::DirtySet& dirty) {
 		const auto fact = static_cast<Dirty>(i);
 		if (dirty.has(fact) && std::ranges::find(kWriteOnly, fact) == kWriteOnly.end()) {
 			held_screen_.reset();
+			rings_by_input_ = false;
 			return;
 		}
 	}
@@ -557,8 +558,10 @@ void AutomationScene::navigation_restored() {
 }
 
 Result AutomationScene::handle(const UiEvent& event, const UiContext& ctx) {
-	// The scene's own input may move a held press's screen: the next draw reads it again.
+	// The scene's own input may move a held press's screen: the next draw reads it again, the rings as the input's
+	// gesture left them.
 	held_screen_.reset();
+	rings_by_input_ = true;
 	follow_model();
 	Result r = Result::unhandled();
 	switch (event.kind) {
