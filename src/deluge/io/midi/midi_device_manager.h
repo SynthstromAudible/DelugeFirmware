@@ -19,20 +19,17 @@
 #include "libdeluge/midi_io.h" // DelugeMidiPort
 #ifdef __cplusplus
 #include "definitions_cxx.hpp"
-#include "io/midi/cable_types/din.h"
-#include "io/midi/cable_types/usb_common.h"
-#include "io/midi/cable_types/usb_device_cable.h"
+#include "io/midi/midi_device.h"
+#include "midi/device.h"
 #include "storage/byte_channel.h"
 #include "util/containers.h"
 #include <string>
 class Serializer;
 class Deserializer;
-class MIDICableUSBHosted;
 
 #else
 #include "definitions.h"
 
-struct MIDICableUSB;
 #endif
 
 #ifdef __cplusplus
@@ -46,7 +43,7 @@ struct MIDICableUSB;
  */
 class ConnectedUSBMIDIDevice {
 public:
-	MIDICableUSB* cable[4]{}; // If NULL, then no cable is connected here
+	deluge::midi::Device* cable[4]{}; // If NULL, then no device is connected here
 	ConnectedUSBMIDIDevice();
 	void setup();
 
@@ -55,7 +52,7 @@ public:
 #else
 // warning - accessed as a C struct from usb driver
 struct ConnectedUSBMIDIDevice {
-	struct MIDICableUSB* device[4];
+	void* device[4];
 #endif
 	uint8_t maxPortConnected;
 
@@ -77,20 +74,24 @@ namespace MIDIDeviceManager {
 void init();
 
 void slowRoutine();
-MIDICable* readDeviceReferenceFromFile(Deserializer& reader);
-/// @brief Find the hosted cable a device reference names by @p name (if any) and USB ids, creating and listing it if
+deluge::midi::Device* readDeviceReferenceFromFile(Deserializer& reader);
+/// @brief Find the hosted device a device reference names by @p name (if any) and USB ids, creating and listing it if
 ///        the Deluge has not seen the device before.
 ///
 /// A known device takes the ids or name it is given.
 /// @param name      Device name, or null if the reference carries none.
 /// @param vendorId  USB vendor id.
 /// @param productId USB product id.
-/// @return The hosted cable; `nullptr` if it cannot be made.
-MIDICableUSBHosted* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, uint16_t vendorId, uint16_t productId);
+/// @return The hosted device; `nullptr` if it cannot be made.
+deluge::midi::Device* getOrCreateHostedMIDIDeviceFromDetails(std::string* name, uint16_t vendorId, uint16_t productId);
 void readDeviceReferenceFromFlash(GlobalMIDICommand whichCommand, uint8_t const* memory);
 void writeDeviceReferenceToFlash(GlobalMIDICommand whichCommand, uint8_t* memory);
 void readMidiFollowDeviceReferenceFromFlash(MIDIFollowChannelType whichType, uint8_t const* memory);
 void recountSmallestMPEZones();
+/// @brief @p device is connected now through slot @p midiDeviceNum: its output zones are announced two routines on.
+void connectedNow(deluge::midi::Device& device, int32_t midiDeviceNum);
+/// @brief Counts down to announcing @p device's output zones, and announces them when it gets there.
+void sendMCMsNowIfNeeded(deluge::midi::Device& device);
 /// Every cable forgets the notes it holds: they were for the song that is going.
 void forgetHeldNotes();
 
@@ -109,15 +110,15 @@ void readAHostedDeviceFromFile(Deserializer& reader);
 bool readDevicesFromFile(deluge::storage::bytes::DoneFn onDone = nullptr);
 void factoryReset(bool showPopup = true);
 
-extern MIDICableUSBUpstream upstreamUSBMIDICable1;
-extern MIDICableUSBUpstream upstreamUSBMIDICable2;
-extern MIDICableUSBUpstream upstreamUSBMIDICable3;
-extern MIDICableDINPorts dinMIDIPorts;
+extern deluge::midi::Device upstreamUSBMIDICable1;
+extern deluge::midi::Device upstreamUSBMIDICable2;
+extern deluge::midi::Device upstreamUSBMIDICable3;
+extern deluge::midi::Device dinMIDIPorts;
 
 extern bool differentiatingInputsByDevice;
 
-/// Hosted USB MIDI cables, sorted case-insensitively by name (may contain entries with empty names, which sort first)
-extern deluge::fast_vector<MIDICableUSBHosted*> hostedMIDIDevices;
+/// Hosted USB MIDI devices, sorted case-insensitively by name (may contain entries with empty names, which sort first)
+extern deluge::fast_vector<deluge::midi::Device*> hostedMIDIDevices;
 
 extern uint8_t lowestLastMemberChannelOfLowerZoneOnConnectedOutput;
 extern uint8_t highestLastMemberChannelOfUpperZoneOnConnectedOutput;

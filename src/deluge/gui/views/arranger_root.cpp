@@ -595,7 +595,7 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 		PadLEDs::renderAudioClipExplodeAnimation(0);
 	}
 	PadLEDs::sendOutSidebarColours(); // the first explode frame cleared them
-	iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_TRANSITION_TO_CLIP_VIEW);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW);
 	return true;
 }
 
@@ -674,6 +674,6 @@ bool arrangerTransitionToArrangementEditor() {
 	PadLEDs::explodeAnimationTargetUI = &arrangerView;
 	uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, 35);
 	deluge::gui::shared_arrangement_follow().stop(); // judged again where the screen lands
-	iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW);
+	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW);
 	return true;
 }

@@ -2970,9 +2970,9 @@ traverseClips:
 }
 
 void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForAllParamManagersForInstrument(
-    MIDICable& cable, SoundInstrument* instrument) {
+    deluge::midi::Device& cable, SoundInstrument* instrument) {
 
-	if (!cable.hasDefaultVelocityToLevelSet()) {
+	if (cable.settings().velocity_to_level == 0) {
 		return;
 	}
 
@@ -3030,10 +3030,10 @@ traverseClips:
 }
 
 // kit is required, fortunately. Unlike some of the other "for drum" functions here.
-void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForAllParamManagersForDrum(MIDICable& cable, SoundDrum* drum,
-                                                                                      Kit* kit) {
+void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForAllParamManagersForDrum(deluge::midi::Device& cable,
+                                                                                      SoundDrum* drum, Kit* kit) {
 
-	if (!cable.hasDefaultVelocityToLevelSet()) {
+	if (cable.settings().velocity_to_level == 0) {
 		return;
 	}
 
@@ -3101,8 +3101,8 @@ traverseClips:
 	}
 }
 
-void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(MIDICable& cable) {
-	// if (!device->hasDefaultVelocityToLevelSet()) return; // In this case, we'll take 0 to actually mean zero.
+void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(deluge::midi::Device& cable) {
+	// if (device->settings().velocity_to_level == 0) return; // In this case, we'll take 0 to actually mean zero.
 
 	// TODO: backed up ParamManagers?
 
@@ -6232,12 +6232,12 @@ void Song::setSongFullPath(const char* fullPath) {
 }
 #pragma GCC diagnostic pop
 
-void Song::midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, MIDICable& cable, int32_t channelOrZone,
-                                               int32_t whichBendRange, int32_t bendSemitones) {
+void Song::midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, deluge::midi::GroupRef from,
+                                               int32_t channelOrZone, int32_t whichBendRange, int32_t bendSemitones) {
 
 	// Go through all Instruments...
 	for (Output* thisOutput = currentSong->live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
-		thisOutput->offerBendRangeUpdate(modelStack, cable, channelOrZone, whichBendRange, bendSemitones);
+		thisOutput->offerBendRangeUpdate(modelStack, from, channelOrZone, whichBendRange, bendSemitones);
 	}
 }
 

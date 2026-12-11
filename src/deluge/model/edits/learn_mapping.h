@@ -15,20 +15,22 @@
 
 class Clip;
 class LearnedMIDI;
-class MIDICable;
+namespace deluge::midi {
+class Device;
+} // namespace deluge::midi
 class Song;
 
 namespace deluge::edits {
 
 /// @brief What a note heard on an input learn brings with it: the cable it came on and its channel or MPE zone.
 struct InputLearn {
-	const ::MIDICable* cable;
+	const deluge::midi::Device* cable;
 	int32_t channel_or_zone;
 };
 
 /// @brief Make @p cable's velocity-to-level default the velocity-to-level cable of @p owner (a synth or a sound kit
 ///        row) in @p clip: a default set up for the user, as AutoParam::setBase, with no undo step.
-void velocityCableFor(Context& ctx, project::OwnerId owner, ::Clip& clip, const ::MIDICable& cable);
+void velocityCableFor(Context& ctx, project::OwnerId owner, ::Clip& clip, const deluge::midi::Device& cable);
 
 /// @brief Learn a binding: write it into the song's mapping table, then project the target's entries onto the engine
 /// field that plays them, where there is one (a learned knob plays from the table, through the mapping index).
@@ -110,7 +112,7 @@ void learnedMappingFor(deluge::project::MappingTarget target, const ::LearnedMID
 /// @param channel  The channel it was heard on.
 /// @return Whether the knob was learned.
 bool learnKnobFor(const deluge::model::LaneOwner& owner, const deluge::modulation::KnobTarget& param,
-                  ::MIDICable* cable, uint8_t noteOrCC, uint8_t channel);
+                  deluge::midi::Device* cable, uint8_t noteOrCC, uint8_t channel);
 
 /// @brief A menu's learn of a knob onto @p param of @p owner: a mod knob (@p midiChannel 16 or more) is reassigned on
 /// @p owner and recorded in its controls; a MIDI knob is learned as learnKnobFor does.
@@ -121,8 +123,8 @@ bool learnKnobFor(const deluge::model::LaneOwner& owner, const deluge::modulatio
 /// @param modKnobMode The mod knob mode a mod knob is learned in.
 /// @param midiChannel The channel a MIDI knob was heard on, or 16 or more for a mod knob.
 /// @return Whether the knob was learned.
-bool learnKnobOn(const deluge::model::LaneOwner& owner, const deluge::modulation::KnobTarget& param, ::MIDICable* cable,
-                 int32_t whichKnob, int32_t modKnobMode, int32_t midiChannel);
+bool learnKnobOn(const deluge::model::LaneOwner& owner, const deluge::modulation::KnobTarget& param,
+                 deluge::midi::Device* cable, int32_t whichKnob, int32_t modKnobMode, int32_t midiChannel);
 
 /// @brief A gesture's learn: @p source to @p target in the current song, through LearnMapping (no-op without a song).
 /// @param source The command learned.

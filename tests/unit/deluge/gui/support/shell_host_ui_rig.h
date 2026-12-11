@@ -225,9 +225,9 @@ inline const BoardProfile& profile_64() {
 	return p;
 }
 
-/// @brief A `MIDICable` **address**, and deliberately nothing more.
+/// @brief A `deluge::midi::Device` **address**, and deliberately nothing more.
 ///
-/// The two learn hooks take `MIDICable&` and this suite cannot build one: `MIDICable` is abstract
+/// The two learn hooks take `deluge::midi::Device&` and this suite cannot build one: `deluge::midi::Device` is abstract
 /// and every shipped subclass needs a USB or DIN backend behind it
 /// (`tests/integration/ui/scenes/midi_learn_spec.cpp`'s `SpecCable` makes the same observation, in a target
 /// that does link `io/midi/`). It does not need to build one, because **nothing on this path reads
@@ -238,8 +238,8 @@ inline const BoardProfile& profile_64() {
 /// and assert it is the address that went in, which is the whole of what this layer transports.
 alignas(alignof(std::max_align_t)) inline std::byte cable_storage[sizeof(void*) * 4]{};
 
-inline MIDICable& fake_cable() {
-	return *reinterpret_cast<MIDICable*>(&cable_storage[0]);
+inline deluge::midi::Device& fake_cable() {
+	return *reinterpret_cast<deluge::midi::Device*>(&cable_storage[0]);
 }
 
 /// @brief A `ShellHostUI` over a four-scene table (base, over, the context menu's kind, the marker's kind),

@@ -11,23 +11,24 @@
 #include "util/pack.h"
 #include <cstring>
 
-MIDICable* midiDisplayCable = nullptr;
+deluge::midi::Device* midiDisplayCable = nullptr;
 int32_t midiDisplayUntil = 0;
 uint8_t* oledDeltaImage = nullptr;
 bool oledDeltaForce = true;
 
-void HIDSysex::sysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
+void HIDSysex::sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t len) {
 	if (len < 3) {
 		return;
 	}
-	// first three bytes are already used, next is command
+	// first three bytes are already used, next is command. The display is sent to the device later too, so it is the
+	// device that is kept.
 	switch (data[1]) {
 	case 0:
-		requestOLEDDisplay(cable, data, len);
+		requestOLEDDisplay(from.device(), data, len);
 		break;
 
 	case 2:
-		readBlock(cable);
+		readBlock(from.device());
 		break;
 
 	default:
@@ -35,7 +36,7 @@ void HIDSysex::sysexReceived(MIDICable& cable, uint8_t* data, int32_t len) {
 	}
 }
 
-void HIDSysex::requestOLEDDisplay(MIDICable& cable, uint8_t* data, int32_t len) {
+void HIDSysex::requestOLEDDisplay(deluge::midi::Device& cable, uint8_t* data, int32_t len) {
 	//	if (data[4] == 0 or data[4] == 1) {
 	if (data[2] == 0 or data[2] == 1) {
 		// sendOLEDData(device, (data[4] == 1)); // Adjustting by -2 to correct for payload offset.
@@ -71,7 +72,7 @@ void HIDSysex::sendDisplayIfChanged() {
 	}
 	// not exact, but if more than half than the serial buffer is still full,
 	// we need to slow down a little. (USB buffer is larger and should be consumed much quicker)
-	if (midiDisplayCable->sendBufferSpace() < 512) {
+	if (midiEngine.send_buffer_space(*midiDisplayCable) < 512) {
 		uiTimerManager.setTimer(TimerName::SYSEX_DISPLAY, 100);
 		return;
 	}
@@ -79,7 +80,7 @@ void HIDSysex::sendDisplayIfChanged() {
 	sendOLEDDataDelta(*midiDisplayCable, false);
 }
 
-void HIDSysex::sendOLEDData(MIDICable& cable, bool rle) {
+void HIDSysex::sendOLEDData(deluge::midi::Device& cable, bool rle) {
 	{
 		const int32_t data_size = 768;
 		const int32_t max_packed_size = 922;
@@ -108,13 +109,13 @@ void HIDSysex::sendOLEDData(MIDICable& cable, bool rle) {
 			display->popupTextTemporary("error: fail");
 		}
 		//		reply[6 + packed] = 0xf7; // end of transmission
-		reply[9 + packed] = 0xf7;            // end of transmission
-		                                     // 		device->sendSysex(reply, packed + 7); //
-		cable.sendSysex(reply, packed + 10); //
+		reply[9 + packed] = 0xf7;                         // end of transmission
+		                                                  // 		midiEngine.send_sysex(*device, reply, packed + 7); //
+		midiEngine.send_sysex(cable, reply, packed + 10); //
 	}
 }
 
-void HIDSysex::sendOLEDDataDelta(MIDICable& cable, bool force) {
+void HIDSysex::sendOLEDDataDelta(deluge::midi::Device& cable, bool force) {
 	const int32_t data_size = 768;
 	const int32_t max_packed_size = 922;
 
@@ -176,11 +177,11 @@ void HIDSysex::sendOLEDDataDelta(MIDICable& cable, bool force) {
 	oledDeltaForce = false;
 	// reply[7 + packed] = 0xf7; // end of transmission
 	reply[10 + packed] = 0xf7; // end of transmission //
-	// device->sendSysex(reply, packed + 8);
-	cable.sendSysex(reply, packed + 11);
+	// midiEngine.send_sysex(*device, reply, packed + 8);
+	midiEngine.send_sysex(cable, reply, packed + 11);
 }
 
-void HIDSysex::readBlock(MIDICable& cable) {
+void HIDSysex::readBlock(deluge::midi::Device& cable) {
 	const int32_t data_size = 768;
 	const int32_t max_packed_size = 922;
 	uint8_t reply_hdr[8] = {0xF0, 0x00, 0x21, 0x7B, 0x01, 0x02, 0x40, 0x00};
@@ -202,7 +203,7 @@ void HIDSysex::readBlock(MIDICable& cable) {
 		display->popupTextTemporary("error: fail");
 	}
 	//		reply[6 + packed] = 0xf7; // end of transmission
-	reply[9 + packed] = 0xf7;            // end of transmission
-	                                     // 		device->sendSysex(reply, packed + 7); //
-	cable.sendSysex(reply, packed + 10); //
+	reply[9 + packed] = 0xf7;                         // end of transmission
+	                                                  // 		midiEngine.send_sysex(*device, reply, packed + 7); //
+	midiEngine.send_sysex(cable, reply, packed + 10); //
 }

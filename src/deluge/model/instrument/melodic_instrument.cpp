@@ -154,7 +154,7 @@ bool MelodicInstrument::readTagFromFile(Deserializer& reader, char const* tagNam
 	return true;
 }
 
-void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, MIDICable& cable, bool on,
+void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, deluge::midi::GroupRef from, bool on,
                                      int32_t midiChannel, MIDIMatchType match, int32_t note, int32_t velocity,
                                      bool shouldRecordNotes, bool* doingMidiThru) {
 	int16_t const* mpeValues = zeroMPEValues;
@@ -165,7 +165,7 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 		return;
 	case MIDIMatchType::MPE_MASTER:
 	case MIDIMatchType::MPE_MEMBER:
-		mpeValues = mpeValuesOrNull = cable.inputChannels[midiChannel].defaultInputMPEValues.data();
+		mpeValues = mpeValuesOrNull = from.group().expression_values(static_cast<uint8_t>(midiChannel)).data();
 		// no break
 	case MIDIMatchType::CHANNEL: {
 		auto* instrumentClip = (InstrumentClip*)activeClip;
@@ -215,14 +215,14 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 	}
 }
 
-void MelodicInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelStack, MIDICable& cable, bool on,
-                                          int32_t midiChannel, int32_t note, int32_t velocity, bool shouldRecordNotes,
-                                          bool* doingMidiThru) {
-	MIDIMatchType match = midiInput.checkMatch(&cable, midiChannel);
+void MelodicInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelStack, deluge::midi::GroupRef from,
+                                          bool on, int32_t midiChannel, int32_t note, int32_t velocity,
+                                          bool shouldRecordNotes, bool* doingMidiThru) {
+	MIDIMatchType match = midiInput.checkMatch(from, midiChannel);
 	auto* instrumentClip = static_cast<InstrumentClip*>(activeClip);
 
 	if (match != MIDIMatchType::NO_MATCH) {
-		receivedNote(modelStack, cable, on, midiChannel, match, note, velocity, shouldRecordNotes, doingMidiThru);
+		receivedNote(modelStack, from, on, midiChannel, match, note, velocity, shouldRecordNotes, doingMidiThru);
 	}
 	// In case Norns layout is active show
 	// this ignores input differentiation, but since midi learn doesn't work for norns grid
@@ -238,17 +238,17 @@ void MelodicInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelSt
 }
 
 void MelodicInstrument::offerReceivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
-                                               MIDICable& cable, uint8_t channel, uint8_t data1, uint8_t data2,
-                                               bool* doingMidiThru) {
-	MIDIMatchType match = midiInput.checkMatch(&cable, channel);
+                                               deluge::midi::GroupRef from, uint8_t channel, uint8_t data1,
+                                               uint8_t data2, bool* doingMidiThru) {
+	MIDIMatchType match = midiInput.checkMatch(from, channel);
 	if (match != MIDIMatchType::NO_MATCH) {
-		receivedPitchBend(modelStackWithTimelineCounter, cable, match, channel, data1, data2, doingMidiThru);
+		receivedPitchBend(modelStackWithTimelineCounter, from, match, channel, data1, data2, doingMidiThru);
 	}
 }
 
 void MelodicInstrument::receivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
-                                          MIDICable& cable, MIDIMatchType match, uint8_t channel, uint8_t data1,
-                                          uint8_t data2, bool* doingMidiThru) {
+                                          deluge::midi::GroupRef from, MIDIMatchType match, uint8_t channel,
+                                          uint8_t data1, uint8_t data2, bool* doingMidiThru) {
 	int32_t newValue;
 	switch (match) {
 
@@ -280,17 +280,18 @@ void MelodicInstrument::receivedPitchBend(ModelStackWithTimelineCounter* modelSt
 		break;
 	}
 }
-void MelodicInstrument::offerReceivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-                                        uint8_t channel, uint8_t ccNumber, uint8_t value, bool* doingMidiThru) {
-	MIDIMatchType match = midiInput.checkMatch(&cable, channel);
+void MelodicInstrument::offerReceivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+                                        deluge::midi::GroupRef from, uint8_t channel, uint8_t ccNumber, uint8_t value,
+                                        bool* doingMidiThru) {
+	MIDIMatchType match = midiInput.checkMatch(from, channel);
 	if (match != MIDIMatchType::NO_MATCH) {
-		receivedCC(modelStackWithTimelineCounter, cable, match, channel, ccNumber, value, doingMidiThru);
+		receivedCC(modelStackWithTimelineCounter, from, match, channel, ccNumber, value, doingMidiThru);
 	}
 }
 // match external mod wheel to mono expression y, mpe cc74 to poly expression y
-void MelodicInstrument::receivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-                                   MIDIMatchType match, uint8_t channel, uint8_t ccNumber, uint8_t value,
-                                   bool* doingMidiThru) {
+void MelodicInstrument::receivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+                                   deluge::midi::GroupRef from, MIDIMatchType match, uint8_t channel, uint8_t ccNumber,
+                                   uint8_t value, bool* doingMidiThru) {
 	int32_t value32 = 0;
 	switch (match) {
 
@@ -349,19 +350,19 @@ void MelodicInstrument::possiblyRefreshAutomationEditorGrid(int32_t ccNumber) {
 }
 
 void MelodicInstrument::offerReceivedAftertouch(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
-                                                MIDICable& cable, int32_t channel, int32_t value, int32_t noteCode,
-                                                bool* doingMidiThru) {
-	MIDIMatchType match = midiInput.checkMatch(&cable, channel);
+                                                deluge::midi::GroupRef from, int32_t channel, int32_t value,
+                                                int32_t noteCode, bool* doingMidiThru) {
+	MIDIMatchType match = midiInput.checkMatch(from, channel);
 	if (match != MIDIMatchType::NO_MATCH) {
-		receivedAftertouch(modelStackWithTimelineCounter, cable, match, channel, value, noteCode, doingMidiThru);
+		receivedAftertouch(modelStackWithTimelineCounter, from, match, channel, value, noteCode, doingMidiThru);
 	}
 }
 
 // noteCode -1 means channel-wide, including for MPE input (which then means it could still then just apply to
 // one note).
 void MelodicInstrument::receivedAftertouch(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
-                                           MIDICable& cable, MIDIMatchType match, int32_t channel, int32_t value,
-                                           int32_t noteCode, bool* doingMidiThru) {
+                                           deluge::midi::GroupRef from, MIDIMatchType match, int32_t channel,
+                                           int32_t value, int32_t noteCode, bool* doingMidiThru) {
 	int32_t valueBig = (int32_t)value << 24;
 	switch (match) {
 
@@ -398,10 +399,10 @@ void MelodicInstrument::receivedAftertouch(ModelStackWithTimelineCounter* modelS
 	}
 }
 
-void MelodicInstrument::offerBendRangeUpdate(ModelStack* modelStack, MIDICable& cable, int32_t channelOrZone,
+void MelodicInstrument::offerBendRangeUpdate(ModelStack* modelStack, deluge::midi::GroupRef from, int32_t channelOrZone,
                                              int32_t whichBendRange, int32_t bendSemitones) {
 
-	if (midiInput.equalsChannelOrZone(&cable, channelOrZone)) {
+	if (midiInput.equalsChannelOrZone(&from.device(), channelOrZone)) {
 
 		ParamManager* paramManager = getParamManager(modelStack->song);
 		if (paramManager) { // It could be NULL! - for a CVInstrument.

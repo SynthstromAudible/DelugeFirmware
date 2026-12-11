@@ -28,7 +28,7 @@ inline std::vector<midi::IndexedEntry> indexedKnobs(::Song& song, project::Contr
 	MIDIDeviceManager::differentiatingInputsByDevice = false; // a knob from any device is heard
 	midi::rebuildMappingIndex(song);
 	std::vector<midi::IndexedEntry> hits;
-	midi::mappingIndex().forEachKnob(owner, MIDIDeviceManager::dinMIDIPorts, channel, cc,
+	midi::mappingIndex().forEachKnob(owner, deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), channel, cc,
 	                                 [&](const midi::IndexedEntry& hit) { hits.push_back(hit); });
 	MIDIDeviceManager::differentiatingInputsByDevice = differentiating;
 	return hits;

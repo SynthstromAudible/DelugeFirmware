@@ -82,7 +82,7 @@ constexpr uint8_t kBend = 128;
 /// Where a lane's current value is read: its own, not a position in automation.
 constexpr uint32_t kNoPos = 0xFFFFFFFF;
 
-MIDICable& din() {
+deluge::midi::Device& din() {
 	return MIDIDeviceManager::dinMIDIPorts;
 }
 
@@ -198,34 +198,34 @@ std::string joined(const std::vector<int32_t>& values) {
 void sendCc(uint8_t channel, uint8_t number, uint8_t value) {
 	deluge::midi::refreshMappingIndex();
 	bool thru = false;
-	playbackHandler.midiCCReceived(din(), channel, number, value, &thru);
+	playbackHandler.midiCCReceived(deluge::midi::group_of(din()), channel, number, value, &thru);
 }
 
 /// @brief Send a 14-bit pitch bend on DIN as the app's MIDI input does, its index refreshed first.
 void sendBend(uint8_t channel, uint32_t value14) {
 	deluge::midi::refreshMappingIndex();
 	bool thru = false;
-	playbackHandler.pitchBendReceived(din(), channel, static_cast<uint8_t>(value14 & 127),
+	playbackHandler.pitchBendReceived(deluge::midi::group_of(din()), channel, static_cast<uint8_t>(value14 & 127),
 	                                  static_cast<uint8_t>(value14 >> 7), &thru);
 }
 
 /// @brief The takeover mode, and whether the cable sends relative values, for one example.
 struct Takeover {
 	MIDITakeoverMode saved_mode = midiEngine.midiTakeover;
-	bool saved_relative = din().is_relative;
+	bool saved_relative = din().settings().relative;
 	explicit Takeover(MIDITakeoverMode mode) { midiEngine.midiTakeover = mode; }
 	~Takeover() {
 		midiEngine.midiTakeover = saved_mode;
-		din().is_relative = saved_relative;
+		din().settings().relative = saved_relative;
 	}
 	Takeover(const Takeover&) = delete;
 	Takeover& operator=(const Takeover&) = delete;
-	static void cableIsRelative(bool relative) { din().is_relative = relative; }
+	static void cableIsRelative(bool relative) { din().settings().relative = relative; }
 };
 
 /// @brief An MPE lower zone on DIN, channels 1..@p last its members, for one example.
 struct MpeZone {
-	deluge::midi::ExpressionInput& port = din().protocol.expression(deluge::midi::Direction::In);
+	deluge::midi::ExpressionInput& port = din().group().expression(deluge::midi::Direction::In);
 	uint8_t saved = port.zones().lower_last_member();
 	explicit MpeZone(uint8_t last) {
 		(void)port.set_zones(deluge::midi::MpeZones::with_last_members(last, port.zones().upper_last_member()));

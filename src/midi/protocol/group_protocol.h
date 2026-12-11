@@ -27,6 +27,7 @@
 #include "midi/ump.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -83,6 +84,16 @@ public:
 	[[nodiscard]] constexpr bool held(uint8_t channel, uint8_t note) const { return held_.held(channel, note); }
 	/// @brief Forgets every held note (no note-off will come for them: a song swap, a detach).
 	constexpr void forget_held() { held_ = {}; }
+
+	/// The expression dimensions a channel's last values are kept for: pitch bend (X), CC74 (Y), pressure (Z).
+	static constexpr size_t kExpressionDimensions = 3;
+	/// @brief @p channel's last received expression values, as the app scales them to 16 bits; zero until received.
+	[[nodiscard]] constexpr const std::array<int16_t, kExpressionDimensions>& expression_values(uint8_t channel) const {
+		return expression_values_[channel];
+	}
+	constexpr void set_expression_value(uint8_t channel, size_t dimension, int16_t value) {
+		expression_values_[channel][dimension] = value;
+	}
 
 	/// @brief Takes a control change; when it completes a registered parameter, applies it to the input and returns
 	/// what that did. A change that moves channels between zones first hands each note held on them to @p release
@@ -142,6 +153,7 @@ private:
 	HeldNotes held_;
 	SysexReassembler sysex_in_;
 	std::array<ExpressionInput, 2> expression_{};
+	std::array<std::array<int16_t, kExpressionDimensions>, HeldNotes::kChannels> expression_values_{};
 	SysexId reply_id_ = SysexId::Deluge;
 };
 

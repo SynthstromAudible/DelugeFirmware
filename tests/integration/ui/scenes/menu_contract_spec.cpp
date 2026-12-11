@@ -26,6 +26,7 @@
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/project_bridge/midi_command.h"
+#include "support/spec_device.h"
 
 #include "fakes.h"
 #include "support/menu_rig.h"
@@ -97,16 +98,9 @@ struct Rig {
 	}
 };
 
-/// @brief A cable this spec owns: `MIDICable` is abstract and no shipped subclass builds without a backend.
-struct SpecCable final : ::MIDICable {
-	void writeToFlash(uint8_t*) override {}
-	char const* getDisplayName() override { return "contract"; }
-	void sendMessage(deluge::midi::Message) override {}
-	void sendSysex(const uint8_t*, int32_t) override {}
-	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
-
-protected:
-	void writeReferenceAttributesToFile(Serializer&) override {}
+/// @brief A cable this spec owns: `deluge::midi::Device` is abstract and no shipped subclass builds without a backend.
+struct SpecCable final : deluge::ui::test::SpecDevice {
+	SpecCable() : SpecDevice("contract") {}
 };
 
 SpecCable& spec_cable() {
@@ -474,7 +468,7 @@ describe menu_contract_learn("scenes::MenuScene -- MIDI learn offers", $ {
 		if (!target || learns == nullptr) {
 			return;
 		}
-		const std::array<std::pair<deluge::midi::DeviceId, ::MIDICable*>, 2> fixed{{
+		const std::array<std::pair<deluge::midi::DeviceId, deluge::midi::Device*>, 2> fixed{{
 		    {deluge::midi::kDin, &MIDIDeviceManager::dinMIDIPorts},
 		    {deluge::midi::kUpstreamUsb2, &MIDIDeviceManager::upstreamUSBMIDICable2},
 		}};

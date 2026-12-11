@@ -18,7 +18,7 @@
 #pragma once
 
 #include "gui/colour/colour.h"
-#include "io/midi/cable_types/usb_hosted.h"
+#include "midi/device.h"
 #include "music/note_set.h"
 
 #define MIDI_DEVICE_LUMI_KEYS_VP_COUNT 1
@@ -78,88 +78,77 @@
 #define MIDI_DEVICE_LUMI_SCALE_8TONE_SPANISH 0b010101111011
 #define MIDI_DEVICE_LUMI_SCALE_CHROMATIC 0b111111111111
 
-class MIDIDeviceLumiKeys final : public MIDICableUSBHosted {
-public:
-	static constexpr uint16_t lumiKeysVendorProductPairs[MIDI_DEVICE_LUMI_KEYS_VP_COUNT][2] = {{0x2af4, 0xe00}};
+/// @brief The LUMI Keys: a hosted device the Deluge configures by SysEx as it connects, and keeps in step with the
+///        song's scale and the learned clip's colour.
+namespace lumi_keys {
+inline constexpr uint16_t lumiKeysVendorProductPairs[MIDI_DEVICE_LUMI_KEYS_VP_COUNT][2] = {{0x2af4, 0xe00}};
 
-	static constexpr uint8_t sysexManufacturer[3] = {0x00, 0x21, 0x10};
+inline constexpr uint8_t sysexManufacturer[3] = {0x00, 0x21, 0x10};
 
-	enum class MIDIMode { MULTI = 0, MPE, SINGLE };
+enum class MIDIMode { MULTI = 0, MPE, SINGLE };
 
-	enum class MPEZone { LOWER = 0, UPPER };
+enum class MPEZone { LOWER = 0, UPPER };
 
-	enum class Scale {
-		MAJOR = 0, // IONIAN
-		MINOR,     // AEOLIAN
-		HARMONIC_MINOR,
-		PENTATONIC_NEUTRAL,
-		PENTATONIC_MAJOR,
-		PENTATONIC_MINOR,
-		BLUES,
-		DORIAN,
-		PHRYGIAN,
-		LYDIAN,
-		MIXOLYDIAN,
-		LOCRIAN,
-		WHOLE_TONE,
-		ARABIC_A,
-		ARABIC_B,
-		JAPANESE,
-		RYUKYU,
-		EIGHT_TONE_SPANISH,
-		CHROMATIC
-	};
-
-	static constexpr uint16_t scaleNotes[MIDI_DEVICE_LUMI_KEYS_SCALE_COUNT] = {
-	    MIDI_DEVICE_LUMI_SCALE_MAJOR,
-	    MIDI_DEVICE_LUMI_SCALE_MINOR,
-	    MIDI_DEVICE_LUMI_SCALE_HARMONIC_MINOR,
-	    MIDI_DEVICE_LUMI_SCALE_PENTATONIC_NEUTRAL,
-	    MIDI_DEVICE_LUMI_SCALE_PENTATONIC_MAJOR,
-	    MIDI_DEVICE_LUMI_SCALE_PENTATONIC_MINOR,
-	    MIDI_DEVICE_LUMI_SCALE_BLUES,
-	    MIDI_DEVICE_LUMI_SCALE_DORIAN,
-	    MIDI_DEVICE_LUMI_SCALE_PHRYGIAN,
-	    MIDI_DEVICE_LUMI_SCALE_LYDIAN,
-	    MIDI_DEVICE_LUMI_SCALE_MIXOLYDIAN,
-	    MIDI_DEVICE_LUMI_SCALE_LOCRIAN,
-	    MIDI_DEVICE_LUMI_SCALE_WHOLE_TONE,
-	    MIDI_DEVICE_LUMI_SCALE_ARABIC_A,
-	    MIDI_DEVICE_LUMI_SCALE_ARABIC_B,
-	    MIDI_DEVICE_LUMI_SCALE_JAPANESE,
-	    MIDI_DEVICE_LUMI_SCALE_RYUKYU,
-	    MIDI_DEVICE_LUMI_SCALE_8TONE_SPANISH,
-	    MIDI_DEVICE_LUMI_SCALE_CHROMATIC};
-
-	enum class ColourZone { ROOT = 0, GLOBAL };
-
-	static bool matchesVendorProduct(uint16_t vendorId, uint16_t productId);
-	void hookOnConnected() override;
-	void hookOnChangeRootNote() override;
-	void hookOnChangeScale() override;
-	void hookOnEnterScaleMode() override;
-	void hookOnExitScaleMode() override;
-	void hookOnMIDILearn() override;
-	void hookOnRecalculateColour() override;
-	void hookOnTransitionToSessionView() override;
-	void hookOnTransitionToClipView() override;
-	void hookOnTransitionToArrangerView() override;
-	void hookOnWriteHostedDeviceToFile() override;
-
-private:
-	uint8_t sysexChecksum(uint8_t* chkBytes, uint8_t size);
-	void sendLumiCommand(uint8_t* command, uint8_t length);
-
-	// Calculates the two sysex codes aligning with a given index, for ranges
-	void getCounterCodes(uint8_t* destination, int32_t index, uint8_t valueOffset = 0);
-
-	void enumerateLumi();
-
-	void setMIDIMode(MIDIMode midiMode);
-	void setMPEZone(MPEZone mpeZone);
-	void setMPENumChannels(uint8_t numChannels);
-	void setRootNote(int16_t rootNote);
-	Scale determineScaleAndRootNoteOffsetFromNotes(deluge::music::NoteSet& modeNotes);
-	void setScale(Scale scale);
-	void setColour(ColourZone zone, RGB rgb);
+enum class Scale {
+	MAJOR = 0, // IONIAN
+	MINOR,     // AEOLIAN
+	HARMONIC_MINOR,
+	PENTATONIC_NEUTRAL,
+	PENTATONIC_MAJOR,
+	PENTATONIC_MINOR,
+	BLUES,
+	DORIAN,
+	PHRYGIAN,
+	LYDIAN,
+	MIXOLYDIAN,
+	LOCRIAN,
+	WHOLE_TONE,
+	ARABIC_A,
+	ARABIC_B,
+	JAPANESE,
+	RYUKYU,
+	EIGHT_TONE_SPANISH,
+	CHROMATIC
 };
+
+inline constexpr uint16_t scaleNotes[MIDI_DEVICE_LUMI_KEYS_SCALE_COUNT] = {MIDI_DEVICE_LUMI_SCALE_MAJOR,
+                                                                           MIDI_DEVICE_LUMI_SCALE_MINOR,
+                                                                           MIDI_DEVICE_LUMI_SCALE_HARMONIC_MINOR,
+                                                                           MIDI_DEVICE_LUMI_SCALE_PENTATONIC_NEUTRAL,
+                                                                           MIDI_DEVICE_LUMI_SCALE_PENTATONIC_MAJOR,
+                                                                           MIDI_DEVICE_LUMI_SCALE_PENTATONIC_MINOR,
+                                                                           MIDI_DEVICE_LUMI_SCALE_BLUES,
+                                                                           MIDI_DEVICE_LUMI_SCALE_DORIAN,
+                                                                           MIDI_DEVICE_LUMI_SCALE_PHRYGIAN,
+                                                                           MIDI_DEVICE_LUMI_SCALE_LYDIAN,
+                                                                           MIDI_DEVICE_LUMI_SCALE_MIXOLYDIAN,
+                                                                           MIDI_DEVICE_LUMI_SCALE_LOCRIAN,
+                                                                           MIDI_DEVICE_LUMI_SCALE_WHOLE_TONE,
+                                                                           MIDI_DEVICE_LUMI_SCALE_ARABIC_A,
+                                                                           MIDI_DEVICE_LUMI_SCALE_ARABIC_B,
+                                                                           MIDI_DEVICE_LUMI_SCALE_JAPANESE,
+                                                                           MIDI_DEVICE_LUMI_SCALE_RYUKYU,
+                                                                           MIDI_DEVICE_LUMI_SCALE_8TONE_SPANISH,
+                                                                           MIDI_DEVICE_LUMI_SCALE_CHROMATIC};
+
+enum class ColourZone { ROOT = 0, GLOBAL };
+
+/// @brief Whether a USB device with these ids is a LUMI Keys.
+[[nodiscard]] bool matches_vendor_product(uint16_t vendorId, uint16_t productId);
+
+/// @name The hooks, each for one LUMI Keys device
+/// @{
+void on_connected(deluge::midi::Device& device);
+void on_change_root_note(deluge::midi::Device& device);
+void on_change_scale(deluge::midi::Device& device);
+void on_enter_scale_mode(deluge::midi::Device& device);
+void on_exit_scale_mode(deluge::midi::Device& device);
+void on_midi_learn(deluge::midi::Device& device);
+void on_recalculate_colour(deluge::midi::Device& device);
+void on_transition_to_session_view(deluge::midi::Device& device);
+void on_transition_to_clip_view(deluge::midi::Device& device);
+void on_transition_to_arranger_view(deluge::midi::Device& device);
+void on_write_hosted_device_to_file(deluge::midi::Device& device);
+/// @}
+
+} // namespace lumi_keys

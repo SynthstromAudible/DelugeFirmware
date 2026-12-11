@@ -1,9 +1,10 @@
 /// @file
 /// @brief The host's MIDI device registry (`io/midi/device_registry.h`): a cable's session handle and back.
 
-#include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/device_registry.h"
+#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
+#include "support/spec_device.h"
 
 #include <array>
 #include <cstddef>
@@ -19,15 +20,8 @@ using namespace deluge::midi;
 namespace {
 
 /// @brief A hosted cable the device manager does not list, so naming it changes no menu another spec draws.
-struct SpecCable final : ::MIDICableUSBHosted {
-	void writeToFlash(uint8_t*) override {}
-	char const* getDisplayName() override { return "REGISTRY SPEC"; }
-	void sendMessage(deluge::midi::Message) override {}
-	void sendSysex(const uint8_t*, int32_t) override {}
-	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
-
-protected:
-	void writeReferenceAttributesToFile(Serializer&) override {}
+struct SpecCable final : deluge::ui::test::SpecDevice {
+	SpecCable() : SpecDevice("REGISTRY SPEC") {}
 };
 
 } // namespace
@@ -39,10 +33,10 @@ describe device_registry("the host's MIDI device handles", ${
 		expect(id_of(MIDIDeviceManager::upstreamUSBMIDICable1).value).to_equal(kUpstreamUsb1.value);
 		expect(id_of(MIDIDeviceManager::upstreamUSBMIDICable2).value).to_equal(kUpstreamUsb2.value);
 		expect(id_of(MIDIDeviceManager::upstreamUSBMIDICable3).value).to_equal(kUpstreamUsb3.value);
-		expect(cable_of(kDin)).to_equal(static_cast<::MIDICable*>(&MIDIDeviceManager::dinMIDIPorts));
-		expect(cable_of(kUpstreamUsb1)).to_equal(static_cast<::MIDICable*>(&MIDIDeviceManager::upstreamUSBMIDICable1));
-		expect(cable_of(kUpstreamUsb2)).to_equal(static_cast<::MIDICable*>(&MIDIDeviceManager::upstreamUSBMIDICable2));
-		expect(cable_of(kUpstreamUsb3)).to_equal(static_cast<::MIDICable*>(&MIDIDeviceManager::upstreamUSBMIDICable3));
+		expect(cable_of(kDin)).to_equal(static_cast<deluge::midi::Device*>(&MIDIDeviceManager::dinMIDIPorts));
+		expect(cable_of(kUpstreamUsb1)).to_equal(static_cast<deluge::midi::Device*>(&MIDIDeviceManager::upstreamUSBMIDICable1));
+		expect(cable_of(kUpstreamUsb2)).to_equal(static_cast<deluge::midi::Device*>(&MIDIDeviceManager::upstreamUSBMIDICable2));
+		expect(cable_of(kUpstreamUsb3)).to_equal(static_cast<deluge::midi::Device*>(&MIDIDeviceManager::upstreamUSBMIDICable3));
 	});
 
 	it("names no cable for none, nor for a handle it never gave", _ {
@@ -56,10 +50,10 @@ describe device_registry("the host's MIDI device handles", ${
 		const DeviceId first = id_of(cable);
 		to_be_at_least(expect(first.value), kFirstHosted.value);
 		expect(id_of(cable).value).to_equal(first.value);
-		expect(cable_of(first)).to_equal(static_cast<::MIDICable*>(&cable));
+		expect(cable_of(first)).to_equal(static_cast<deluge::midi::Device*>(&cable));
 		const DeviceId second = id_of(other);
 		expect(second.value).not_().to_equal(first.value);
-		expect(cable_of(second)).to_equal(static_cast<::MIDICable*>(&other));
+		expect(cable_of(second)).to_equal(static_cast<deluge::midi::Device*>(&other));
 	});
 
 	// Last in the file: it names many cables in the session's table, which is this process's alone (one spec file per
@@ -75,12 +69,12 @@ describe device_registry("the host's MIDI device handles", ${
 		for (SpecCable& cable : cables) {
 			const DeviceId id = id_of(cable);
 			refused += id ? 0 : 1;
-			wrong += cable_of(id) == static_cast<::MIDICable*>(&cable) ? 0 : 1;
+			wrong += cable_of(id) == static_cast<deluge::midi::Device*>(&cable) ? 0 : 1;
 		}
 		expect(refused).to_equal(size_t{0});
 		expect(wrong).to_equal(size_t{0});
 		expect(id_of(cables[0]).value).to_equal(kept.value);
-		expect(cable_of(kept)).to_equal(static_cast<::MIDICable*>(&cables[0]));
+		expect(cable_of(kept)).to_equal(static_cast<deluge::midi::Device*>(&cables[0]));
 		expect(cable_of(DeviceId{id_of(cables.back()).value + 1})).to_be_null();
 	});
 });

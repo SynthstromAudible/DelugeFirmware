@@ -10,7 +10,9 @@
 #include <ostream>
 #include <vector>
 
-class MIDICable;
+namespace deluge::midi {
+class Device;
+} // namespace deluge::midi
 
 class UI;
 

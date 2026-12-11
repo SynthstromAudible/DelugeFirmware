@@ -3329,12 +3329,13 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 		LearnedMIDI* midiInput = &drum->midiInput;
 		if (midiInput->containsSomething() && midiInput->cable) {
 			// MPE input takes its zone's finger range, a channel its own; a CC or program change names neither.
+			// A stored device has one group until 5b2, which decides which group a stored device means.
 			int32_t newBendRange = 0;
 			if (const auto zone = mpeZoneOf(midiInput->channelOrZone)) {
-				newBendRange = midiInput->cable->zoneBendRange(*zone, BEND_RANGE_FINGER_LEVEL);
+				newBendRange = zoneBendRange(midiInput->cable->group(), *zone, BEND_RANGE_FINGER_LEVEL);
 			}
 			else if (midiInput->channelOrZone < IS_A_CC) {
-				newBendRange = midiInput->cable->channelBendRange(midiInput->channelOrZone);
+				newBendRange = channelBendRange(midiInput->cable->group(), midiInput->channelOrZone);
 			}
 
 			if (newBendRange) {

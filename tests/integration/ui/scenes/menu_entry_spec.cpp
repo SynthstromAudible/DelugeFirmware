@@ -90,6 +90,7 @@
 #include "storage/cluster/cluster.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
+#include "support/spec_device.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "support/card_access.h"
@@ -149,17 +150,10 @@ shell::SceneId opened_on() {
 	return shellHostUI.getInitialScene();
 }
 
-/// @brief A cable this spec owns outright -- `MIDICable` is abstract and no shipped subclass can be
+/// @brief A cable this spec owns outright -- `deluge::midi::Device` is abstract and no shipped subclass can be
 ///        built without a USB or DIN backend (`midi_learn_spec.cpp`'s `SpecCable`, same reason).
-struct SpecCable final : ::MIDICable {
-	void writeToFlash(uint8_t*) override {}
-	char const* getDisplayName() override { return "entry"; }
-	void sendMessage(deluge::midi::Message) override {}
-	void sendSysex(const uint8_t*, int32_t) override {}
-	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
-
-protected:
-	void writeReferenceAttributesToFile(Serializer&) override {}
+struct SpecCable final : deluge::ui::test::SpecDevice {
+	SpecCable() : SpecDevice("entry") {}
 };
 
 SpecCable& cable() {
@@ -971,25 +965,25 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		bool thru = false;
 
 		expect(poison(slot)).to_be_true();
-		playbackHandler.noteMessageReceived(cable(), true, 9, 64, 100, &thru);
+		playbackHandler.noteMessageReceived(deluge::midi::group_of(cable()), true, 9, 64, 100, &thru);
 		expect(slot.cable).to_equal(&cable());
 		expect(slot.channelOrZone).to_equal(9);
 		expect(slot.noteOrCC).to_equal(64);
 
 		expect(poison(slot)).to_be_true();
-		playbackHandler.programChangeReceived(cable(), 3, 7);
+		playbackHandler.programChangeReceived(deluge::midi::group_of(cable()), 3, 7);
 		expect(slot.channelOrZone).to_equal(3 + IS_A_PC);
 		expect(slot.noteOrCC).to_equal(7);
 
 		expect(poison(slot)).to_be_true();
-		playbackHandler.midiCCReceived(cable(), 15, 20, 127, &thru);
+		playbackHandler.midiCCReceived(deluge::midi::group_of(cable()), 15, 20, 127, &thru);
 		expect(slot.channelOrZone).to_equal(15 + IS_A_CC);
 		expect(slot.noteOrCC).to_equal(20);
 
 		// Released: the next message is the song's, not the menu's.
 		press_learn(false);
 		expect(poison(slot)).to_be_true();
-		expect(shellHostUI.noteOnReceivedForMidiLearn(cable(), 9, 65, 100)).to_be_false();
+		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::midi::group_of(cable()), 9, 65, 100)).to_be_false();
 		expect(slot.channelOrZone).to_equal(kPoisonChannel);
 
 		closeGuest();
@@ -1015,14 +1009,14 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		expect(shellHostUI.shell().stack().push(shell::SceneId{.kind = popup, .arg = 0})).to_be_true();
 		expect(shellHostUI.shell().stack().top().kind()).to_equal(popup);
 		expect(poison(slot)).to_be_true();
-		expect(shellHostUI.noteOnReceivedForMidiLearn(cable(), 3, 40, 100)).to_be_true();
+		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::midi::group_of(cable()), 3, 40, 100)).to_be_true();
 		expect(slot.channelOrZone).to_equal(3);
 		expect(slot.noteOrCC).to_equal(40);
 
 		// The menu gone with LEARN still held: the note is not used, so it plays.
 		expect(shellHostUI.shell().stack().remove(shell::SceneKind::FirstApp)).to_be_true();
 		expect(poison(slot)).to_be_true();
-		expect(shellHostUI.noteOnReceivedForMidiLearn(cable(), 3, 40, 100)).to_be_false();
+		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::midi::group_of(cable()), 3, 40, 100)).to_be_false();
 		expect(slot.channelOrZone).to_equal(kPoisonChannel);
 
 		press_learn(false);
@@ -1043,7 +1037,7 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		closeGuest(); // a song load tears the UIs down the same way
 		expect(openGuestOnPlayCommand(*f.song)).to_be_true();
 		expect(poison(slot)).to_be_true();
-		expect(shellHostUI.noteOnReceivedForMidiLearn(cable(), 3, 40, 100)).to_be_false();
+		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::midi::group_of(cable()), 3, 40, 100)).to_be_false();
 		expect(slot.channelOrZone).to_equal(kPoisonChannel);
 
 		press_learn(false);

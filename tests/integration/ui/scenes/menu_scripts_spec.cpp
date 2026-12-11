@@ -158,6 +158,7 @@
 #include "storage/cluster/cluster.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
+#include "support/spec_device.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/performance/performance_scene.h"
 
@@ -265,19 +266,12 @@ uitest::RunOptions opts_for(const Node& node) {
 	};
 }
 
-/// @brief A `MIDICable` with a fixed display name, so a learned readout is a stable golden.
+/// @brief A `deluge::midi::Device` with a fixed display name, so a learned readout is a stable golden.
 ///
 /// The same shape `tables_3_spec.cpp` keeps for the same reason; it is spec-local there and here
-/// because `MIDICable` is abstract and neither file wants to export a test double.
-struct FakeCable final : ::MIDICable {
-	void writeToFlash(uint8_t*) override {}
-	char const* getDisplayName() override { return "SPEC CABLE"; }
-	void sendMessage(deluge::midi::Message) override {}
-	void sendSysex(const uint8_t*, int32_t) override {}
-	[[nodiscard]] size_t sendBufferSpace() const override { return 0; }
-
-protected:
-	void writeReferenceAttributesToFile(Serializer&) override {}
+/// because `deluge::midi::Device` is abstract and neither file wants to export a test double.
+struct FakeCable final : deluge::ui::test::SpecDevice {
+	FakeCable() : SpecDevice("SPEC CABLE") {}
 };
 
 FakeCable& fake_cable() {
@@ -448,17 +442,17 @@ struct SavedCables {
 	One a;
 	One b;
 
-	static One of(const MIDICable& c) {
-		return One{c.connectionFlags,
-		           {c.protocol.zones(deluge::midi::Direction::In).lower_last_member(),
-		            c.protocol.zones(deluge::midi::Direction::Out).lower_last_member()},
-		           {c.protocol.zones(deluge::midi::Direction::In).upper_last_member(),
-		            c.protocol.zones(deluge::midi::Direction::Out).upper_last_member()}};
+	static One of(const deluge::midi::Device& c) {
+		return One{c.connection().slots,
+		           {c.group().zones(deluge::midi::Direction::In).lower_last_member(),
+		            c.group().zones(deluge::midi::Direction::Out).lower_last_member()},
+		           {c.group().zones(deluge::midi::Direction::In).upper_last_member(),
+		            c.group().zones(deluge::midi::Direction::Out).upper_last_member()}};
 	}
-	static void put(MIDICable& c, const One& s) {
-		c.connectionFlags = s.flags;
+	static void put(deluge::midi::Device& c, const One& s) {
+		c.connection().slots = s.flags;
 		for (int32_t p = 0; p < 2; p++) {
-			(void)c.protocol.set_zones(midiDirection(static_cast<int32_t>(p)), s.lower[p], s.upper[p]);
+			(void)c.group().set_zones(midiDirection(static_cast<int32_t>(p)), s.lower[p], s.upper[p]);
 		}
 	}
 	static SavedCables capture() {
@@ -1197,15 +1191,15 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// keeps every cable whose `connectionFlags` is non-zero. With no hosted devices the walk is the three built-in
 		// cables, so lighting two of them is a two-row list -- and two is the number that matters: a page that read a
 		// *global* cable rather than `MenuContext::midi_device` would pass a one-row list.
-		MIDICable& din = MIDIDeviceManager::dinMIDIPorts;
-		MIDICable& usb = MIDIDeviceManager::upstreamUSBMIDICable1;
-		din.connectionFlags = 1;
-		usb.connectionFlags = 1;
-		MIDIDeviceManager::upstreamUSBMIDICable2.connectionFlags = 0;
-		for (MIDICable* c : {&din, &usb}) {
+		deluge::midi::Device& din = MIDIDeviceManager::dinMIDIPorts;
+		deluge::midi::Device& usb = MIDIDeviceManager::upstreamUSBMIDICable1;
+		din.connection().slots = 1;
+		usb.connection().slots = 1;
+		MIDIDeviceManager::upstreamUSBMIDICable2.connection().slots = 0;
+		for (deluge::midi::Device* c : {&din, &usb}) {
 			for (int32_t p = 0; p < 2; p++) {
 				// 0 and 15 mean "off" (`MpeZones::lower/upper_last_member()` in `midi/protocol/mpe_zones.h`)
-				(void)c->protocol.set_zones(midiDirection(static_cast<int32_t>(p)), 0, 15);
+				(void)c->group().set_zones(midiDirection(static_cast<int32_t>(p)), 0, 15);
 			}
 		}
 		menu_scene().open(nodes::midi_devices, ctx);
@@ -1227,15 +1221,15 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// since `show_int` claims no gold input. The script's two turns are `encoder Select +2`, landing the count at
 		// `0 -> 4`. `commit` writes `15 - 4` into the UPPER zone's field (`ZoneNumMemberChannels::writeCurrentValue` in
 		// `origin/main:src/deluge/gui/menu_item/mpe/zone_num_member_channels.cpp`).
-		expect(static_cast<int>(usb.protocol.zones(deluge::midi::Direction::Out).upper_last_member())).to_equal(11);
+		expect(static_cast<int>(usb.group().zones(deluge::midi::Direction::Out).upper_last_member())).to_equal(11);
 		// And to that one field only. Every other one of the eight is still at its fixture value, so
 		// a hook that reached for the wrong port, the wrong zone or the wrong cable fails here rather
 		// than round-tripping through itself.
-		expect(static_cast<int>(usb.protocol.zones(deluge::midi::Direction::In).upper_last_member())).to_equal(15);
-		expect(static_cast<int>(usb.protocol.zones(deluge::midi::Direction::In).lower_last_member())).to_equal(0);
-		expect(static_cast<int>(usb.protocol.zones(deluge::midi::Direction::Out).lower_last_member())).to_equal(0);
-		expect(static_cast<int>(din.protocol.zones(deluge::midi::Direction::In).upper_last_member())).to_equal(15);
-		expect(static_cast<int>(din.protocol.zones(deluge::midi::Direction::Out).upper_last_member())).to_equal(15);
+		expect(static_cast<int>(usb.group().zones(deluge::midi::Direction::In).upper_last_member())).to_equal(15);
+		expect(static_cast<int>(usb.group().zones(deluge::midi::Direction::In).lower_last_member())).to_equal(0);
+		expect(static_cast<int>(usb.group().zones(deluge::midi::Direction::Out).lower_last_member())).to_equal(0);
+		expect(static_cast<int>(din.group().zones(deluge::midi::Direction::In).upper_last_member())).to_equal(15);
+		expect(static_cast<int>(din.group().zones(deluge::midi::Direction::Out).upper_last_member())).to_equal(15);
 		// The `MenuState` selections the four frames above were drawn from are still the ones the write used:
 		// `mpe_direction` OUT and `mpe_zone` UPPER (`MIDI_DIRECTION_OUTPUT_FROM_DELUGE` and
 		// `MPE_ZONE_UPPER_NUMBERED_FROM_0` in `io/midi/midi_device.h`).

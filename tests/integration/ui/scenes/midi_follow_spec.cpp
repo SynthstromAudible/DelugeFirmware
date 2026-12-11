@@ -76,7 +76,7 @@ constexpr uint8_t kChannel = 0;
 /// A CC value that is knob position 36.
 constexpr uint8_t kValue = 100;
 
-MIDICable& din() {
+deluge::midi::Device& din() {
 	return MIDIDeviceManager::dinMIDIPorts;
 }
 
@@ -139,7 +139,7 @@ size_t writeCount() {
 /// Send a CC on DIN as the app's MIDI input does.
 void sendCc(uint8_t channel, uint8_t number, uint8_t value) {
 	bool thru = false;
-	playbackHandler.midiCCReceived(din(), channel, number, value, &thru);
+	playbackHandler.midiCCReceived(deluge::midi::group_of(din()), channel, number, value, &thru);
 }
 
 /// MIDI follow's own state, put to what an example needs and back: channel A on DIN channel 0, no CC followed, JUMP

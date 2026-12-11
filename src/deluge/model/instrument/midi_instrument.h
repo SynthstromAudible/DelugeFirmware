@@ -123,8 +123,8 @@ public:
 	/// @param move False to find the new CC only, moving nothing (so a caller opens its undo step only for a move).
 	/// @return The new CC, or -1 for a knob that sends no CC or no free CC.
 	int32_t moveKnobCCAutomation(int32_t knob, int32_t offset, Song& song, bool move = true);
-	void offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable, bool on,
-	                       int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
+	void offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::GroupRef from,
+	                       bool on, int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
 	                       bool* doingMidiThru) override;
 
 	/// @brief learnedLaneFor() for a MIDI output: any CC below kNumCCExpression, its own CC lane or (bend, the Y axis,

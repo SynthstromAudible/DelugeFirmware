@@ -194,7 +194,7 @@ public:
 	}
 
 	bool velocity_to_level_everywhere(midi::DeviceId device) override {
-		::MIDICable* const cable = midi::cable_of(device);
+		deluge::midi::Device* const cable = midi::cable_of(device);
 		if (currentSong == nullptr || cable == nullptr) {
 			return false;
 		}

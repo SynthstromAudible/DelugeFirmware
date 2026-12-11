@@ -5,7 +5,7 @@ using namespace std;
 
 namespace Debug {
 
-MIDICable* midiDebugDevice = nullptr;
+deluge::midi::Device* midiDebugDevice = nullptr;
 
 void println(char const* output) {
 	cout << output << endl;

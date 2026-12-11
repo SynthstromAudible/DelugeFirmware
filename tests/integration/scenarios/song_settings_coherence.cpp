@@ -234,7 +234,7 @@ std::string describe(const ::LearnedMIDI& learned) {
 	if (!learned.containsSomething()) {
 		return "<none>";
 	}
-	return std::string{learned.cable != nullptr ? learned.cable->getDisplayName() : "any"} + "/"
+	return std::string{learned.cable != nullptr ? displayName(*learned.cable) : "any"} + "/"
 	       + std::to_string(learned.channelOrZone) + "/" + std::to_string(learned.noteOrCC);
 }
 
@@ -408,8 +408,9 @@ std::string knobIndexIncoherence(::Song& song) {
 	const auto played = [&](const deluge::midi::MappingIndex& index, const Mapping& entry, bool* holdsIt) {
 		const auto& knob = std::get<deluge::project::OwnerParamTarget>(entry.target);
 		std::string hits;
-		index.forEachKnob(knob.owner, MIDIDeviceManager::dinMIDIPorts, entry.source.channel_or_zone,
-		                  entry.source.note_or_cc, [&](const deluge::midi::IndexedEntry& hit) {
+		index.forEachKnob(knob.owner, deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts),
+		                  entry.source.channel_or_zone, entry.source.note_or_cc,
+		                  [&](const deluge::midi::IndexedEntry& hit) {
 			                  const auto* target = std::get_if<deluge::project::OwnerParamTarget>(&hit.target);
 			                  hits += " "
 			                          + (target != nullptr ? std::to_string(target->param.id.value) : std::string{"?"})

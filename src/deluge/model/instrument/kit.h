@@ -78,44 +78,46 @@ public:
 	                  int32_t reverbAmountAdjust, int32_t sideChainHitPending, bool shouldLimitDelayFeedback,
 	                  bool isClipActive) override;
 
-	void offerReceivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
+	void offerReceivedCC(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::GroupRef from,
 	                     uint8_t channel, uint8_t ccNumber, uint8_t value, bool* doingMidiThru) override;
-	void receivedCCForKit(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
+	void receivedCCForKit(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::GroupRef from,
 	                      MIDIMatchType match, uint8_t channel, uint8_t ccNumber, uint8_t value, bool* doingMidiThru,
 	                      Clip* clip);
 
-	void offerReceivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-	                            uint8_t channel, uint8_t data1, uint8_t data2, bool* doingMidiThru) override;
+	void offerReceivedPitchBend(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+	                            deluge::midi::GroupRef from, uint8_t channel, uint8_t data1, uint8_t data2,
+	                            bool* doingMidiThru) override;
 	void receivedPitchBendForDrum(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, Drum* thisDrum,
 	                              uint8_t data1, uint8_t data2, MIDIMatchType match, uint8_t channel,
 	                              bool* doingMidiThru);
-	void receivedPitchBendForKit(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-	                             MIDIMatchType match, uint8_t channel, uint8_t data1, uint8_t data2,
-	                             bool* doingMidiThru);
+	void receivedPitchBendForKit(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+	                             deluge::midi::GroupRef from, MIDIMatchType match, uint8_t channel, uint8_t data1,
+	                             uint8_t data2, bool* doingMidiThru);
 
 	// drums don't receive other CCs
 	void receivedMPEYForDrum(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, Drum* thisDrum,
 	                         MIDIMatchType match, uint8_t channel, uint8_t value);
 
-	void offerReceivedAftertouch(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-	                             int32_t channel, int32_t value, int32_t noteCode, bool* doingMidiThru) override;
+	void offerReceivedAftertouch(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+	                             deluge::midi::GroupRef from, int32_t channel, int32_t value, int32_t noteCode,
+	                             bool* doingMidiThru) override;
 
 	void receivedAftertouchForDrum(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, Drum* thisDrum,
 	                               MIDIMatchType match, uint8_t channel, uint8_t value);
 
-	void receivedAftertouchForKit(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-	                              MIDIMatchType match, int32_t channel, int32_t value, int32_t noteCode,
-	                              bool* doingMidiThru);
+	void receivedAftertouchForKit(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+	                              deluge::midi::GroupRef from, MIDIMatchType match, int32_t channel, int32_t value,
+	                              int32_t noteCode, bool* doingMidiThru);
 
-	void offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable, bool on,
-	                       int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
+	void offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, deluge::midi::GroupRef from,
+	                       bool on, int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
 	                       bool* doingMidiThru) override;
-	void receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, MIDICable& cable, bool on, int32_t channel,
-	                         int32_t note, int32_t velocity, bool shouldRecordNotes, bool* doingMidiThru,
-	                         Drum* thisDrum);
-	void receivedNoteForKit(ModelStackWithTimelineCounter* modelStack, MIDICable& cable, bool on, int32_t channel,
-	                        int32_t note, int32_t velocity, bool shouldRecordNotes, bool* doingMidiThru,
-	                        InstrumentClip* clip);
+	void receivedNoteForDrum(ModelStackWithTimelineCounter* modelStack, deluge::midi::GroupRef from, bool on,
+	                         int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
+	                         bool* doingMidiThru, Drum* thisDrum);
+	void receivedNoteForKit(ModelStackWithTimelineCounter* modelStack, deluge::midi::GroupRef from, bool on,
+	                        int32_t channel, int32_t note, int32_t velocity, bool shouldRecordNotes,
+	                        bool* doingMidiThru, InstrumentClip* clip);
 
 	void processParamFromInputMIDIChannel(int32_t cc, int32_t newValue,
 	                                      ModelStackWithTimelineCounter* modelStack) override {}
@@ -177,8 +179,8 @@ public:
 	/// @param clip As audition_on's.
 	/// @param lane The lane.
 	void audition_off(Song& song, InstrumentClip* clip, deluge::project::KitRowId lane);
-	void offerBendRangeUpdate(ModelStack* modelStack, MIDICable& cable, int32_t channelOrZone, int32_t whichBendRange,
-	                          int32_t bendSemitones) override;
+	void offerBendRangeUpdate(ModelStack* modelStack, deluge::midi::GroupRef from, int32_t channelOrZone,
+	                          int32_t whichBendRange, int32_t bendSemitones) override;
 
 	char const* getXMLTag() override { return "kit"; }
 

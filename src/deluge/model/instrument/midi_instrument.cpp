@@ -895,9 +895,9 @@ int32_t MIDIInstrument::moveKnobCCAutomation(int32_t knob, int32_t offset, Song&
 	return newCC;
 }
 
-void MIDIInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, MIDICable& cable,
-                                       bool on, int32_t receivedChannel, int32_t note, int32_t velocity,
-                                       bool shouldRecordNotes, bool* doingMidiThru) {
+void MIDIInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
+                                       deluge::midi::GroupRef from, bool on, int32_t receivedChannel, int32_t note,
+                                       int32_t velocity, bool shouldRecordNotes, bool* doingMidiThru) {
 
 	if (midiInput.channelOrZone == receivedChannel) {
 
@@ -910,7 +910,7 @@ void MIDIInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelStack
 		}
 	}
 
-	NonAudioInstrument::offerReceivedNote(modelStackWithTimelineCounter, cable, on, receivedChannel, note, velocity,
+	NonAudioInstrument::offerReceivedNote(modelStackWithTimelineCounter, from, on, receivedChannel, note, velocity,
 	                                      shouldRecordNotes, doingMidiThru);
 }
 

@@ -131,6 +131,11 @@ DelugeUsbHostEvent deluge_midi_poll_usb_host_event(void) DELUGE_NOEXCEPT;
 /// input and kept output are emptied. Defined only by the Rust BSP's `host_app` build. [task]
 void deluge_host_usb_midi_attach(bool attached) DELUGE_NOEXCEPT;
 
+/// Host harness only: put the controller in USB host mode (true) or back to peripheral mode (false, the default). In
+/// host mode no computer reads as connected, while the attached connection's port carries what the app sends to the
+/// hosted device in slot 0, which shares that port. [task]
+void deluge_host_usb_midi_host_mode(bool host) DELUGE_NOEXCEPT;
+
 /// Host harness only: queue `count` 4-byte USB-MIDI 1.0 event packets as one transfer on the attached connection.
 /// [task]
 void deluge_host_usb_midi_in(const uint8_t* packets, uint32_t count) DELUGE_NOEXCEPT;

@@ -36,7 +36,9 @@ class ModelStackWithThreeMainThings;
 class Sound;
 class ParamManager;
 class LearnedMIDI;
-class MIDICable;
+namespace deluge::midi {
+class Device;
+} // namespace deluge::midi
 
 struct CableGroup {
 	uint8_t first;
@@ -194,7 +196,7 @@ public:
 	bool isSourcePatchedToDestinationDescriptorVolumeInspecific(PatchSource s, deluge::synth::CableTarget destination);
 	bool isAnySourcePatchedToParamVolumeInspecific(deluge::synth::CableTarget destination);
 	void grabVelocityToLevelFromMIDIInput(LearnedMIDI* midiInput);
-	void grabVelocityToLevelFromMIDICable(MIDICable& cable);
+	void grabVelocityToLevelFromMIDICable(deluge::midi::Device& cable);
 	PatchCable* getPatchCableFromVelocityToLevel();
 
 	const deluge::synth::RoutedDestination* getDestinationForParam(int32_t p);

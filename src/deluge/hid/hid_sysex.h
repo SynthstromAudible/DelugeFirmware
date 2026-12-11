@@ -2,10 +2,10 @@
 #include "io/midi/midi_device_manager.h"
 
 namespace HIDSysex {
-void requestOLEDDisplay(MIDICable& cable, uint8_t* data, int32_t len);
-void sysexReceived(MIDICable& cable, uint8_t* data, int32_t len);
-void sendOLEDData(MIDICable& cable, bool rle);
-void sendOLEDDataDelta(MIDICable& cable, bool force);
+void requestOLEDDisplay(deluge::midi::Device& cable, uint8_t* data, int32_t len);
+void sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t len);
+void sendOLEDData(deluge::midi::Device& cable, bool rle);
+void sendOLEDDataDelta(deluge::midi::Device& cable, bool force);
 void sendDisplayIfChanged();
-void readBlock(MIDICable& cable);
+void readBlock(deluge::midi::Device& cable);
 } // namespace HIDSysex

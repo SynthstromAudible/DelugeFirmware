@@ -132,7 +132,8 @@ void learnAndSendVolume(const spec::SongFixture& f, uint8_t value) {
 	}
 	activate(f);
 	deluge::midi::refreshMappingIndex();
-	deluge::midi::learnedCcToOutput(*f.instrument, MIDIDeviceManager::dinMIDIPorts, 1, 74, value);
+	deluge::midi::learnedCcToOutput(*f.instrument, deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), 1, 74,
+	                                value);
 }
 
 /// @brief Is @p f's clip's synth volume automated?
@@ -896,7 +897,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		view.setModRegion(96, 48, deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForDrum(drum)));
 		activate(f);
 		deluge::midi::refreshMappingIndex();
-		deluge::midi::learnedCcToOutput(*f.instrument, MIDIDeviceManager::dinMIDIPorts, 1, 75, 100);
+		deluge::midi::learnedCcToOutput(*f.instrument, deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), 1, 75, 100);
 		const deluge::project::DocAutoParam* param = f.song->project.resolveParam(
 		    {.owner = project::OwnerId::drum(*drum->id()), .space = project::ParamSpace::ENGINE,
 		     .id = deluge::instruments::classic::param::kVolume, .clip_id = f.clip->id()});

@@ -30,7 +30,7 @@ void store(::LearnedMIDI& learned, const std::optional<LearnedBinding>& binding)
 		learned.clear();
 		return;
 	}
-	::MIDICable* cable = nullptr;
+	deluge::midi::Device* cable = nullptr;
 	if (binding->device) {
 		cable = midi::cable_of(*binding->device);
 		if (cable == nullptr) {
