@@ -200,6 +200,11 @@ public:
 	                                        bool searchNonHibernating = true);
 	AudioOutput* getAudioOutputFromName(std::string_view name);
 	void setupPatchingForAllParamManagers();
+	/// After reading a file, settles which distortions each thing read runs (ModControllableAudio::distortionMode):
+	/// files from before there was a choice get the legacy ones where they use them. It looks at every ParamManager
+	/// that goes with each: each Clip's, each kit row's and the backed up ones. With only, just that one: a preset
+	/// just read, whose ParamManagers are all backed up
+	void resolveLoadedDistortionModes(ModControllableAudio* only = nullptr);
 	void replaceInstrument(Instrument* oldInstrument, Instrument* newInstrument, bool keepNoteRowsWithMIDIInput = true);
 	void stopAllMIDIAndGateNotesPlaying();
 	void stopAllAuditioning();

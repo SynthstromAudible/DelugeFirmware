@@ -94,6 +94,8 @@ void ModControllableAudio::cloneFrom(ModControllableAudio* other) {
 	lpfMode = other->lpfMode;
 	hpfMode = other->hpfMode;
 	clippingAmount = other->clippingAmount;
+	distortionMode = other->distortionMode;
+	distortionModeInFile = other->distortionModeInFile;
 	modFXType_ = other->modFXType_;
 	bassFreq = other->bassFreq; // Eventually, these shouldn't be variables like this
 	trebleFreq = other->trebleFreq;
@@ -137,6 +139,8 @@ void ModControllableAudio::initParams(ParamManager* paramManager) {
 	unpatchedParams->params[params::UNPATCHED_SAMPLE_RATE_REDUCTION].setCurrentValueBasicForSetup(-2147483648);
 
 	unpatchedParams->params[params::UNPATCHED_BITCRUSHING].setCurrentValueBasicForSetup(-2147483648);
+
+	unpatchedParams->params[params::UNPATCHED_SATURATION].setCurrentValueBasicForSetup(-2147483648);
 
 	unpatchedParams->params[params::UNPATCHED_SIDECHAIN_SHAPE].setCurrentValueBasicForSetup(-601295438);
 	unpatchedParams->params[params::UNPATCHED_COMPRESSOR_THRESHOLD].setCurrentValueBasicForSetup(0);
@@ -330,11 +334,85 @@ bool ModControllableAudio::isSRREnabled(ParamManager* paramManager) {
 	return (unpatchedParams->getValue(params::UNPATCHED_SAMPLE_RATE_REDUCTION) != -2147483648);
 }
 
+namespace {
+
+bool isDistortionParam(int32_t unpatchedParam) {
+	return unpatchedParam == params::UNPATCHED_BITCRUSHING || unpatchedParam == params::UNPATCHED_SAMPLE_RATE_REDUCTION;
+}
+
+} // namespace
+
+void ModControllableAudio::resolveLoadedDistortionMode(ParamManager* paramManager) {
+	if (distortionModeInFile || distortionMode == DistortionMode::LEGACY) {
+		return;
+	}
+	if (usesLegacyDistortion(paramManager)) {
+		distortionMode = DistortionMode::LEGACY;
+	}
+}
+
+bool ModControllableAudio::usesLegacyDistortion(ParamManager* paramManager) {
+	if (clippingAmount != 0) {
+		return true;
+	}
+
+	// Bitcrush or decimation on, or automated (so on somewhere, even if not where this was saved)
+	if (paramManager != nullptr && paramManager->containsAnyMainParamCollections()) {
+		UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
+		if (isBitcrushingEnabled(paramManager) || isSRREnabled(paramManager)
+		    || unpatchedParams->params[params::UNPATCHED_BITCRUSHING].isAutomated()
+		    || unpatchedParams->params[params::UNPATCHED_SAMPLE_RATE_REDUCTION].isAutomated()) {
+			return true;
+		}
+	}
+
+	// A MIDI controller learned to either, which could turn it up later
+	return std::ranges::any_of(midi_knobs, [](const MIDIKnob& knob) {
+		return knob.paramDescriptor.isJustAParam()
+		       && isDistortionParam(knob.paramDescriptor.getJustTheParam() - params::UNPATCHED_START);
+	});
+}
+
+void ModControllableAudio::processSmoothBitcrushingAndDecimation(std::span<StereoSample> buffer,
+                                                                 ParamManager* paramManager, float unit) {
+	namespace smooth = deluge::dsp::smooth;
+	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
+	auto* samples = reinterpret_cast<int32_t*>(buffer.data());
+
+	// Bitcrush first: it works on each sample alone, so it's the same before the hold as after it
+	if (isBitcrushingEnabled(paramManager)) {
+		const float amount = smooth::knob(unpatchedParams->getValue(params::UNPATCHED_BITCRUSHING));
+		smooth::bitcrush::process(samples, buffer.size() * 2, smooth::bitcrush::settings(amount, unit));
+	}
+
+	if (!isSRREnabled(paramManager)) {
+		sampleRateReductionOnLastTime = false;
+		return;
+	}
+
+	// The hold's state lives in the legacy decimation's, which isn't running
+	if (!sampleRateReductionOnLastTime) {
+		sampleRateReductionOnLastTime = true;
+		lowSampleRatePos = 0xFFFFFFFFu; // so the first sample is taken straight away
+		grabbedSample.l = grabbedSample.r = 0;
+	}
+	const float amount = smooth::knob(unpatchedParams->getValue(params::UNPATCHED_SAMPLE_RATE_REDUCTION));
+	smooth::decimation::State state{lowSampleRatePos, grabbedSample.l, grabbedSample.r};
+	smooth::decimation::process(samples, buffer.size(), smooth::decimation::increment(amount), state);
+	lowSampleRatePos = state.phase;
+	grabbedSample.l = state.heldL;
+	grabbedSample.r = state.heldR;
+}
+
 void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buffer, int32_t* postFXVolume,
-                                                    ParamManager* paramManager) {
-	uint32_t bitCrushMaskForSRR = 0xFFFFFFFF;
+                                                    ParamManager* paramManager, float unit) {
+	if (smoothDistortion()) {
+		processSmoothBitcrushingAndDecimation(buffer, paramManager, unit);
+		return;
+	}
 
 	bool srrEnabled = isSRREnabled(paramManager);
+	uint32_t bitCrushMaskForSRR = 0xFFFFFFFF;
 
 	// Bitcrushing ------------------------------------------------------------------------------
 	if (isBitcrushingEnabled(paramManager)) {
@@ -475,6 +553,7 @@ void ModControllableAudio::writeAttributesToFile(Serializer& writer) {
 	// Community Firmware parameters (always write them after the official ones, just before closing the parent tag)
 	writer.writeAttribute("hpfMode", (char*)lpfTypeToString(hpfMode));
 	writer.writeAttribute("filterRoute", (char*)filterRouteToString(filterRoute));
+	writer.writeAttribute("distortionMode", smoothDistortion() ? "smooth" : "legacy");
 	if (clippingAmount) {
 		writer.writeAttribute("clippingAmount", clippingAmount);
 	}
@@ -569,6 +648,8 @@ void ModControllableAudio::writeParamAttributesToFile(Serializer& writer, ParamM
 	// Community Firmware parameters (always write them after the official ones, just before closing the parent tag)
 	unpatchedParams->writeParamAsAttribute(writer, "compressorThreshold", params::UNPATCHED_COMPRESSOR_THRESHOLD,
 	                                       writeAutomation, false, valuesForOverride);
+	unpatchedParams->writeParamAsAttribute(writer, "saturation", params::UNPATCHED_SATURATION, writeAutomation, false,
+	                                       valuesForOverride);
 
 	unpatchedParams->writeParamAsAttribute(writer, "arpeggiatorGate", params::UNPATCHED_ARP_GATE, writeAutomation);
 	unpatchedParams->writeParamAsAttribute(writer, "noteProbability", params::UNPATCHED_NOTE_PROBABILITY,
@@ -680,6 +761,10 @@ bool ModControllableAudio::readParamTagFromFile(Deserializer& reader, char const
 		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_COMPRESSOR_THRESHOLD,
 		                           readAutomationUpToPos);
 		reader.exitTag("compressorThreshold");
+	}
+	else if (!strcmp(tagName, "saturation")) {
+		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_SATURATION, readAutomationUpToPos);
+		reader.exitTag("saturation");
 	}
 
 	// Arpeggiator stuff
@@ -808,6 +893,13 @@ Error ModControllableAudio::readTagFromFile(Deserializer& reader, char const* ta
 	else if (!strcmp(tagName, "clippingAmount")) {
 		clippingAmount = reader.readTagOrAttributeValueInt();
 		reader.exitTag("clippingAmount");
+	}
+
+	else if (!strcmp(tagName, "distortionMode")) {
+		distortionMode =
+		    strcmp(reader.readTagOrAttributeValue(), "legacy") ? DistortionMode::SMOOTH : DistortionMode::LEGACY;
+		distortionModeInFile = true;
+		reader.exitTag("distortionMode");
 	}
 
 	// Arpeggiator

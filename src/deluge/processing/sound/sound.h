@@ -335,6 +335,10 @@ public:
 	virtual ArpeggiatorBase* getArp() = 0;
 	void possiblySetupDefaultExpressionPatching(ParamManager* paramManager);
 
+	/// How this render's voices saturate, worked out once a render by render() (with saturationRamp, for SMOOTH)
+	enum class VoiceSaturation : uint8_t { OFF, LEGACY, SMOOTH };
+	VoiceSaturation voiceSaturation = VoiceSaturation::OFF;
+
 	int32_t getShiftAmountForSaturation() const { return (clippingAmount >= 2) ? (clippingAmount - 2) : 0; }
 
 	///	clipping amount must be greater than 0! Check before calling
