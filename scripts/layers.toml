@@ -521,7 +521,6 @@ allow = [
     "memory/memory_allocator_interface.h",
     "util/lookuptables/lookuptables.h",
     "modulation/params/param.h",
-    "modulation/sync.h",
 ]
 transitive = true
 reason = "the synth library reaches no app layer, the legacy dsp library or the platform, directly or through another header"
