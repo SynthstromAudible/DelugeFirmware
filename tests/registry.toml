@@ -2598,6 +2598,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_check_placement"]
 
 [[harness]]
+name = "upstream-image-selftest"
+template = "unittest"
+path = "tools"
+gates = "an upstream commit is built by its own dbt in a detached worktree of its own, and its release ELF copied out"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_build_upstream_image"]
+
+[[harness]]
 name = "relocate-selftest"
 template = "unittest"
 path = "tools"

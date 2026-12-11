@@ -1,0 +1,345 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<song
+	firmwareVersion="c1.4.0"
+	earliestCompatibleFirmware="c1.4.0"
+	previewNumPads="144"
+	preview="000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000A1000029010129010129010129010129010129010129010129010129010129010129010129010129010129010129010100FF06005AA5"
+	arrangementAutoScrollOn="0"
+	xScroll="0"
+	xZoom="24"
+	yScrollSongView="-7"
+	yScrollArrangementView="-8"
+	xScrollArrangementView="0"
+	xZoomArrangementView="192"
+	timePerTimerTick="229"
+	timerTickFraction="-1342177280"
+	rootNote="0"
+	inputTickMagnitude="2"
+	swingAmount="0"
+	swingInterval="6"
+	affectEntire="0"
+	activeModFunction="1"
+	modFXCurrentParam="feedback"
+	currentFilterType="lpf"
+	modFXType="none"
+	lpfMode="24dB"
+	hpfMode="HPLadder"
+	filterRoute="H2L"
+	songGridScrollX="0"
+	songGridScrollY="0"
+	sessionLayout="0">
+	<modeNotes>
+		<modeNote>0</modeNote>
+		<modeNote>2</modeNote>
+		<modeNote>4</modeNote>
+		<modeNote>5</modeNote>
+		<modeNote>7</modeNote>
+		<modeNote>9</modeNote>
+		<modeNote>11</modeNote>
+	</modeNotes>
+	<reverb
+		roomSize="1288490496"
+		dampening="1546188288"
+		width="2147483647"
+		hpf="0"
+		lpf="0"
+		pan="0"
+		model="0">
+		<compressor
+			attack="0"
+			release="0"
+			volume="-21474836"
+			shape="-601295438"
+			syncLevel="4" />
+	</reverb>
+	<delay
+		pingPong="1"
+		analog="0"
+		syncLevel="7"
+		syncType="0" />
+	<sidechain
+		attack="327244"
+		release="936"
+		syncLevel="6"
+		syncType="0" />
+	<audioCompressor
+		attack="83886080"
+		release="83886080"
+		thresh="0"
+		ratio="1073741824"
+		compHPF="0"
+		compBlend="2147483647" />
+	<stutter
+		quantized="1"
+		reverse="0"
+		pingPong="0" />
+	<songParams>
+		<layeredUnpatchedParams
+			stutterRate="1:00000000"
+			bass="1:00000000"
+			treble="1:00000000"
+			bassFreq="1:00000000"
+			trebleFreq="1:00000000"
+			sampleRateReduction="1:80000000"
+			bitcrushAmount="1:80000000"
+			modFXOffset="1:00000000"
+			modFXFeedback="1:80000000"
+			compressorShape="1:DC28F5B2"
+			compressorThreshold="1:00000000"
+			arpGate="1:7FFFFFFF"
+			rhythm="1:80000000"
+			sequenceLength="1:80000000"
+			chordPolyphony="1:80000000"
+			ratchetAmount="1:80000000"
+			noteProbability="1:7FFFFFFF"
+			reverseProbability="1:80000000"
+			bassProbability="1:80000000"
+			swapProbability="1:80000000"
+			glideProbability="1:80000000"
+			chordProbability="1:80000000"
+			ratchetProbability="1:80000000"
+			spreadGate="1:80000000"
+			spreadOctave="1:80000000"
+			spreadVelocity="1:80000000"
+			modFXRate="1:E0000000"
+			modFXDepth="1:00000000"
+			delayRate="1:00000000"
+			delayFeedback="1:80000000"
+			arpRate="1:00000000"
+			pan="1:00000000"
+			lpfFrequency="1:7FFFFFFF"
+			lpfResonance="1:80000000"
+			lpfMorph="1:80000000"
+			hpfFrequency="1:80000000"
+			hpfResonance="1:80000000"
+			hpfMorph="1:80000000"
+			reverbAmount="1:80000000"
+			volume="1:00000000"
+			sidechainCompressorVolume="1:80000000"
+			pitchAdjust="1:00000000"
+			tempo="1:00002EE0" />
+	</songParams>
+	<instruments>
+		<midi
+			channel="2"
+			suffix="-1"
+			presetName="MIDI1"
+			defaultVelocity="64"
+			isArmedForRecording="0"
+			activeModFunction="0"
+			trackLink="0"
+			colour="0">
+			<presetMidiValues
+				p1="536870912" />
+		</midi>
+	</instruments>
+	<sections>
+		<section id="0" numRepeats="0" colour="0" />
+		<section id="1" numRepeats="0" colour="1" />
+		<section id="2" numRepeats="0" colour="2" />
+		<section id="3" numRepeats="0" colour="3" />
+		<section id="4" numRepeats="0" colour="4" />
+		<section id="5" numRepeats="0" colour="5" />
+		<section id="6" numRepeats="0" colour="6" />
+		<section id="7" numRepeats="0" colour="7" />
+		<section id="8" numRepeats="0" colour="8" />
+		<section id="9" numRepeats="0" colour="9" />
+		<section id="10" numRepeats="0" colour="10" />
+		<section id="11" numRepeats="0" colour="11" />
+		<section id="12" numRepeats="0" colour="12" />
+		<section id="13" numRepeats="0" colour="13" />
+		<section id="14" numRepeats="0" colour="14" />
+		<section id="15" numRepeats="0" colour="15" />
+		<section id="16" numRepeats="0" colour="16" />
+		<section id="17" numRepeats="0" colour="17" />
+		<section id="18" numRepeats="0" colour="18" />
+		<section id="19" numRepeats="0" colour="19" />
+		<section id="20" numRepeats="0" colour="20" />
+		<section id="21" numRepeats="0" colour="21" />
+		<section id="22" numRepeats="0" colour="22" />
+		<section id="23" numRepeats="0" colour="23" />
+	</sections>
+	<sessionClips>
+		<instrumentClip
+			clipName=""
+			inKeyMode="1"
+			yScroll="0"
+			yScrollKeyboard="50"
+			midiChannel="2"
+			isPlaying="1"
+			isSoloing="0"
+			isArmedForRecording="1"
+			length="1536"
+			colourOffset="-60"
+			section="0"
+			selected="1"
+			keyboardLayout="0"
+			keyboardRowInterval="5"
+			drumsScrollOffset="0"
+			drumsZoomLevel="8"
+			inKeyScrollOffset="21"
+			inKeyRowInterval="3">
+			<midiParams>
+				<param
+					cc="1"
+					valueLayered="1:200000000000000000000000000000C030000000" />
+				<param
+					cc="74"
+					valueLayered="1:0000000080000000000000008000018060000000" />
+			</midiParams>
+			<arpeggiator
+				mode="off"
+				syncLevel="6"
+				numOctaves="2"
+				syncType="0"
+				arpMode="off"
+				chordType="0"
+				noteMode="up"
+				octaveMode="up"
+				mpeVelocity="off"
+				stepRepeat="1"
+				randomizerLock="0"
+				kitArp="1"
+				lastLockedNoteProb="0"
+				lockedNoteProbArray="00000000000000000000000000000000"
+				lastLockedBassProb="0"
+				lockedBassProbArray="00000000000000000000000000000000"
+				lastLockedSwapProb="0"
+				lockedSwapProbArray="00000000000000000000000000000000"
+				lastLockedGlideProb="0"
+				lockedGlideProbArray="00000000000000000000000000000000"
+				lastLockedReverseProb="0"
+				lockedReverseProbArray="00000000000000000000000000000000"
+				lastLockedChordProb="0"
+				lockedChordProbArray="00000000000000000000000000000000"
+				lastLockedRatchetProb="0"
+				lockedRatchetProbArray="00000000000000000000000000000000"
+				lastLockedVelocitySpread="0"
+				lockedVelocitySpreadArray="00000000000000000000000000000000"
+				lastLockedGateSpread="0"
+				lockedGateSpreadArray="00000000000000000000000000000000"
+				lastLockedOctaveSpread="0"
+				lockedOctaveSpreadArray="00000000000000000000000000000000"
+				notePattern="0000010301050103030801090A070604"
+				gate="0"
+				rate="0"
+				noteProbability="-1"
+				bassProbability="0"
+				swapProbability="0"
+				glideProbability="0"
+				reverseProbability="0"
+				chordProbability="0"
+				ratchetProbability="0"
+				ratchetAmount="0"
+				sequenceLength="0"
+				chordPolyphony="0"
+				rhythm="0"
+				spreadVelocity="0"
+				spreadGate="0"
+				spreadOctave="0" />
+			<columnControls>
+				<leftCol
+					type="velocity" />
+				<rightCol
+					type="mod" />
+			</columnControls>
+			<noteRows>
+				<noteRow
+					y="60"
+					noteDataWithSplitProb="0x0000000000000600404014000000" />
+			</noteRows>
+		</instrumentClip>
+		<instrumentClip
+			clipName=""
+			inKeyMode="1"
+			yScroll="0"
+			yScrollKeyboard="50"
+			midiChannel="2"
+			isPlaying="0"
+			isSoloing="0"
+			isArmedForRecording="1"
+			length="1536"
+			colourOffset="-60"
+			section="0"
+			keyboardLayout="0"
+			keyboardRowInterval="5"
+			drumsScrollOffset="0"
+			drumsZoomLevel="8"
+			inKeyScrollOffset="21"
+			inKeyRowInterval="3">
+			<midiParams>
+				<param
+					cc="1"
+					valueLayered="1:60000000000000000000000000000060A0000000" />
+				<param
+					cc="74"
+					valueLayered="1:70000000800000000000000080000240A0000000" />
+			</midiParams>
+			<arpeggiator
+				mode="off"
+				syncLevel="6"
+				numOctaves="2"
+				syncType="0"
+				arpMode="off"
+				chordType="0"
+				noteMode="up"
+				octaveMode="up"
+				mpeVelocity="off"
+				stepRepeat="1"
+				randomizerLock="0"
+				kitArp="1"
+				lastLockedNoteProb="0"
+				lockedNoteProbArray="00000000000000000000000000000000"
+				lastLockedBassProb="0"
+				lockedBassProbArray="00000000000000000000000000000000"
+				lastLockedSwapProb="0"
+				lockedSwapProbArray="00000000000000000000000000000000"
+				lastLockedGlideProb="0"
+				lockedGlideProbArray="00000000000000000000000000000000"
+				lastLockedReverseProb="0"
+				lockedReverseProbArray="00000000000000000000000000000000"
+				lastLockedChordProb="0"
+				lockedChordProbArray="00000000000000000000000000000000"
+				lastLockedRatchetProb="0"
+				lockedRatchetProbArray="00000000000000000000000000000000"
+				lastLockedVelocitySpread="0"
+				lockedVelocitySpreadArray="00000000000000000000000000000000"
+				lastLockedGateSpread="0"
+				lockedGateSpreadArray="00000000000000000000000000000000"
+				lastLockedOctaveSpread="0"
+				lockedOctaveSpreadArray="00000000000000000000000000000000"
+				notePattern="00000202030206010106020107040D04"
+				gate="0"
+				rate="0"
+				noteProbability="-1"
+				bassProbability="0"
+				swapProbability="0"
+				glideProbability="0"
+				reverseProbability="0"
+				chordProbability="0"
+				ratchetProbability="0"
+				ratchetAmount="0"
+				sequenceLength="0"
+				chordPolyphony="0"
+				rhythm="0"
+				spreadVelocity="0"
+				spreadGate="0"
+				spreadOctave="0" />
+			<columnControls>
+				<leftCol
+					type="velocity" />
+				<rightCol
+					type="mod" />
+			</columnControls>
+			<noteRows>
+				<noteRow
+					y="64"
+					noteDataWithSplitProb="0x0000000000000600404014000000" />
+			</noteRows>
+		</instrumentClip>
+	</sessionClips>
+	<scales>
+		<userScale>0</userScale>
+		<disabledPresetScales>0</disabledPresetScales>
+	</scales>
+</song>
