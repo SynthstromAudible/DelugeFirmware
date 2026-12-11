@@ -21,6 +21,8 @@
 // 2^-18 (measured to 8e-6 at Q 40 on full-scale noise), so a bound against the steps themselves would measure that.
 // The envelope's is held the same way, each run against its map stepped in double: within a run of 128 the exact
 // steps drift to 3.6e-6 (a slope near 1 keeps every rounding), the closed form to 3.7e-7.
+// The stages that wrap them (SvfStage, AmpStage, FilterAmpStage on SvfAmp) are held the same way, against their chain
+// stepped in double.
 // Measured 2026-12-11 (x86; the A9 under qemu passes the same examples): over the grid, look-ahead's outputs were the
 // nearer to double in every cell (fc 0.3, Q 40: exact 8.3e-6, ahead 7.1e-6; fc 0.49, Q 40: 1.1e-5 against 3.7e-6).
 
@@ -29,6 +31,9 @@
 #include "dsp/core/sample_lanes.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/svf.h"
+#include "synth/pool/blep_voice.h"
+#include "synth/pool/filter_amp_stage.h"
+#include "synth/pool/stage.h"
 
 #include <algorithm>
 #include <array>
@@ -47,6 +52,7 @@
 
 namespace dsp = deluge::dsp;
 namespace fp = deluge::dsp::fp;
+namespace pool = deluge::synth::fp;
 
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
@@ -57,6 +63,7 @@ using P4 = dsp::Pack<f32, 4>;
 using Svf = fp::Svf;
 
 constexpr std::size_t kSecond = 48000;
+constexpr std::size_t kGroup = 4;
 
 /// Seeded noise in [-1, 1].
 [[nodiscard]] std::vector<f32> noise(std::size_t n, unsigned seed) {
@@ -250,6 +257,187 @@ struct EnvelopeErrors {
 	return d;
 }
 
+/// The chain a pool stage computes, stepped in double from the same float coefficients: the SVF (its block's gains,
+/// the sound's response) and the envelope (each run's map, from where its prepare_run anchored it), then the gain.
+/// One per render, since a render's runs are anchored from its own levels.
+struct DoubleChain {
+	bool svf = false;
+	bool envelope = false;
+	Svf::Mode mode = Svf::Mode::LOW_PASS;
+	double a1 = 0., a2 = 0., a3 = 0., k = 0.;
+	double ic1 = 0., ic2 = 0.;
+	double v = 0., b = 0., a = 1., c = 0.;
+	double gain = 1.;
+
+	void filter(const Svf::Coefficients& coefficients, Svf::Mode response) {
+		svf = true;
+		mode = response;
+		a1 = coefficients.a1;
+		a2 = coefficients.a2;
+		a3 = coefficients.a3;
+		k = coefficients.k;
+	}
+	void run(const Envelope::State& s) {
+		envelope = true;
+		v = s.v;
+		b = s.b;
+		a = s.a;
+		c = s.c;
+	}
+	[[nodiscard]] double operator()(f32 in) {
+		double y = in;
+		if (svf) {
+			const double v3 = y - ic2;
+			const double v1 = (a1 * ic1) + (a2 * v3);
+			const double v2 = ic2 + (a2 * ic1) + (a3 * v3);
+			ic1 = (2. * v1) - ic1;
+			ic2 = (2. * v2) - ic2;
+			switch (mode) {
+			case Svf::Mode::LOW_PASS:
+				y = v2;
+				break;
+			case Svf::Mode::BAND_PASS:
+				y = v1;
+				break;
+			case Svf::Mode::HIGH_PASS:
+				y = y - (k * v1) - v2;
+				break;
+			default:
+				y = y - (k * v1);
+				break;
+			}
+		}
+		if (envelope) {
+			b += c;
+			v = b + (v * a);
+			y = (y * v) * gain;
+		}
+		return y;
+	}
+};
+
+/// What a stage's double chain reads from its block, sound and run (an overload per stage).
+void block_into(DoubleChain& d, const pool::SvfStage::Shared& shared, const pool::SvfStage::BlockT<f32>& block) {
+	d.filter(block, shared.mode);
+}
+void block_into(DoubleChain& d, const pool::AmpStage::Shared& /*shared*/, const pool::AmpStage::BlockT<f32>& block) {
+	d.gain = block.gain;
+}
+void block_into(DoubleChain& d, const pool::FilterAmpStage::Shared& shared,
+                const pool::FilterAmpStage::BlockT<f32>& block) {
+	d.filter(block.svf, shared.svf);
+	d.gain = block.gain;
+}
+void run_into(DoubleChain& /*d*/, const pool::SvfStage::StateT<f32>& /*state*/) {
+}
+void run_into(DoubleChain& d, const pool::AmpStage::StateT<f32>& state) {
+	d.run(state);
+}
+void run_into(DoubleChain& d, const pool::FilterAmpStage::StateT<f32>& state) {
+	d.run(state.envelope);
+}
+
+/// One block of @p io through stage S as render_block steps it (begin, each run on a loop copy of the state), or as a
+/// Mono bank's look-ahead tail does (@p ahead: the stepper's look once a block, look_run after each prepare_run, a
+/// run's groups of four through step4 and its m mod 4 samples through step); returns the largest |difference| from
+/// @p d. False in `stepped` when the sound's stepper has no look-ahead form.
+template <class S>
+double stage_block(const typename S::Shared& shared, const typename S::template CoefficientsT<f32>& c,
+                   const typename S::template BlockT<f32>& b, typename S::template StateT<f32>& s, std::span<f32> io,
+                   bool ahead, DoubleChain& d, bool& stepped) {
+	const std::size_t n = io.size();
+	const auto p = S::begin(shared, c, b, s, n);
+	block_into(d, shared, b);
+	double worst = 0.;
+	stepped = !ahead;
+	S::with_stepper(shared, [&]<class St>(const St& /*stepper*/) {
+		if constexpr (pool::look_ahead_stepper<St, S>) {
+			typename St::LookT l = St::look(c, b, p);
+			for (std::size_t i = 0; i < n;) {
+				const std::size_t m = S::run_length(shared, c, s, n - i);
+				S::prepare_run(shared, c, s, m);
+				St::look_run(l, c, s);
+				run_into(d, s);
+				std::array<double, kGroup> want{};
+				auto looped = dsp::detail::looped(s);
+				std::size_t j = 0;
+				if (ahead) {
+					stepped = true;
+					for (; j + 4 <= m; j += 4) {
+						for (std::size_t q = 0; q < 4; ++q) {
+							want[q] = d(io[i + j + q]);
+						}
+						St::step4(l, c, b, p, looped, P4::load(&io[i + j])).store(&io[i + j]);
+						for (std::size_t q = 0; q < 4; ++q) {
+							worst = std::max(worst, std::fabs(static_cast<double>(io[i + j + q]) - want[q]));
+						}
+					}
+				}
+				for (; j < m; ++j) {
+					const double w = d(io[i + j]);
+					io[i + j] = St::template step<f32>(c, b, p, looped, io[i + j]);
+					worst = std::max(worst, std::fabs(static_cast<double>(io[i + j]) - w));
+				}
+				dsp::detail::copy_stepped(s, looped);
+				i += m;
+			}
+		}
+	});
+	return worst;
+}
+
+/// How far a stage's two renders are from its chain in double over 10 s of noise in blocks of 1…128, the part
+/// released at 40% of the hold; and the samples where the exact render (stage_block) was not render_block's bits.
+struct StageErrors {
+	double exact = 0.;
+	double ahead = 0.;
+	std::size_t render_block_mismatches = 0;
+	bool stepped = true;
+	/// Whether look-ahead is no further from double than the exact steps are, plus 2^-18.
+	[[nodiscard]] bool within() const { return stepped && ahead <= exact + 0x1p-18; }
+};
+
+template <class S>
+[[nodiscard]] StageErrors stage_errors(const typename S::Shared& shared,
+                                       const typename S::template CoefficientsT<f32>& c,
+                                       const typename S::template BlockT<f32>& b,
+                                       const typename S::template StateT<f32>& start, std::span<const f32> x) {
+	constexpr std::array<std::size_t, 8> kBlocks{1, 2, 3, 4, 5, 7, 33, 128};
+	auto exact = start;
+	auto ahead = start;
+	auto reference = start;
+	DoubleChain de;
+	DoubleChain da;
+	StageErrors r;
+	bool released = false;
+	std::size_t at = 0;
+	for (std::size_t k = 0; at + 128 <= x.size(); ++k) {
+		if constexpr (pool::has_release<S>) {
+			if (!released && at >= x.size() * 4 / 10) {
+				S::release(shared, c, exact, 0);
+				S::release(shared, c, ahead, 0);
+				S::release(shared, c, reference, 0);
+				released = true;
+			}
+		}
+		const std::size_t n = kBlocks[k % kBlocks.size()];
+		const auto from = x.begin() + static_cast<std::ptrdiff_t>(at);
+		std::vector<f32> e(from, from + static_cast<std::ptrdiff_t>(n));
+		std::vector<f32> a = e;
+		std::vector<f32> rb = e;
+		bool stepped = false;
+		r.exact = std::max(r.exact, stage_block<S>(shared, c, b, exact, std::span{e}, false, de, stepped));
+		r.ahead = std::max(r.ahead, stage_block<S>(shared, c, b, ahead, std::span{a}, true, da, stepped));
+		r.stepped = r.stepped && stepped;
+		S::render_block(shared, c, b, reference, std::span{rb});
+		for (std::size_t i = 0; i < n; ++i) {
+			r.render_block_mismatches += same_bits(e[i], rb[i]) ? 0 : 1;
+		}
+		at += n;
+	}
+	return r;
+}
+
 } // namespace
 
 // clang-format off
@@ -327,6 +515,48 @@ describe look_ahead_spec_body("Look-ahead forms", ${
 
 	it("declares the envelope a look-ahead kernel", _ {
 		expect(dsp::look_ahead_kernel<Envelope>).to_equal(true);
+	});
+	it("steps SvfStage, AmpStage and FilterAmpStage's SvfAmp four at a time no further from double than their steps", _ {
+		const pool::NoteOn on{.note = 57.f, .velocity = 0.9f};
+		const pool::AmpStage::SettingsT amp{
+		    .program = Envelope::coefficients({.program = fp::adsr(480.f, 24000.f, 0.5f, 9600.f, {})})};
+		std::size_t over = 0;
+		std::size_t mismatches = 0;
+		const auto tally = [&](const StageErrors& r) {
+			over += r.within() ? 0 : 1;
+			mismatches += r.render_block_mismatches;
+		};
+		for (const f32 q : {0.9f, 8.f, 40.f}) {
+			for (const Svf::Mode mode : {Svf::Mode::LOW_PASS, Svf::Mode::HIGH_PASS}) {
+				const Svf::Coefficients svf = Svf::coefficients({.cutoff = 0.02f, .q = q});
+				tally(stage_errors<pool::SvfStage>({.mode = mode}, {}, svf, {}, held));
+				pool::FilterAmpStage::BlockT<f32> block{};
+				block.gain = 0.8f;
+				block.svf = svf;
+				const pool::FilterAmpStage::Shared shared{.svf = mode};
+				tally(stage_errors<pool::FilterAmpStage>(shared, pool::FilterAmpStage::coefficients(shared, amp, on),
+				                                         block, pool::FilterAmpStage::start(shared, amp, on), held));
+			}
+		}
+		tally(stage_errors<pool::AmpStage>({}, pool::AmpStage::coefficients({}, amp, on), {.gain = 0.8f},
+		                                   pool::AmpStage::start({}, amp, on), held));
+		expect(over).to_equal(std::size_t{0});
+		expect(mismatches).to_equal(std::size_t{0});
+	});
+
+	it("has look-ahead steppers on SvfAmp, and none on the LPG paths", _ {
+		using pool::FilterAmpPath;
+		using pool::FilterAmpStage;
+		expect(pool::look_ahead_stepper<FilterAmpStage::Stepper<FilterAmpPath::SvfAmp, Svf::Mode::NOTCH>, FilterAmpStage>)
+		    .to_equal(true);
+		expect(pool::look_ahead_stepper<FilterAmpStage::Stepper<FilterAmpPath::LpgFollow, Svf::Mode::LOW_PASS>,
+		                                FilterAmpStage>)
+		    .to_equal(false);
+		expect(pool::look_ahead_stepper<FilterAmpStage::Stepper<FilterAmpPath::LpgStrike, Svf::Mode::LOW_PASS>,
+		                                FilterAmpStage>)
+		    .to_equal(false);
+		expect(pool::look_ahead_stepper<pool::AmpStage::Stepper, pool::AmpStage>).to_equal(true);
+		expect(pool::look_ahead_stepper<pool::SvfStage::Stepper<Svf::Mode::BAND_PASS>, pool::SvfStage>).to_equal(true);
 	});
 });
 // clang-format on

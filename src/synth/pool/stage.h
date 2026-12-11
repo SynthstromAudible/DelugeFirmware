@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <span>
 #include <tuple>
+#include <utility>
 
 /// @file
 /// @brief The float voice pool's stage contract: what one stage of a voice chain declares so the pool can hold it in
@@ -201,5 +202,21 @@ concept steps_over = requires(const S::Shared& shared, const S::template Coeffic
 template <class S>
 concept steppable_stage = pool_stage<S> && steps_over<S, dsp::f32> && steps_over<S, dsp::Pack<dsp::f32, 4>>
                           && requires(const S::Shared& shared) { S::with_stepper(shared, detail::AnyStepper{}); };
+
+/// @brief A stage's stepper that also steps four samples at once in closed form (dsp::look_ahead_kernel), so a Mono
+/// bank's fused tail can step it a group at a time.
+/// @details `look(coefficients, block, prepared)` builds what holds for the bank's block (`LookT`); after each
+/// prepare_run of the stage, `look_run(look, coefficients, state)` adds what holds for that run;
+/// `step4(look, coefficients, block, prepared, state, x)` takes the four samples entering the stage (a generator
+/// ignores them) and returns the four leaving it, leaving the state four samples on, within the kernels' bounds of
+/// four `step`s. A stepper declares these only on a path whose kernels have look-ahead forms.
+template <class St, class S>
+concept look_ahead_stepper = requires(const S::template CoefficientsT<dsp::f32>& c,
+                                      const S::template BlockT<dsp::f32>& b, const S::template StepT<dsp::f32>& p,
+                                      S::template StateT<dsp::f32>& s, St::LookT& look, dsp::Pack<dsp::f32, 4> x) {
+	{ St::look(c, b, p) } -> std::same_as<typename St::LookT>;
+	St::look_run(look, c, s);
+	{ St::step4(std::as_const(look), c, b, p, s, x) } -> std::same_as<dsp::Pack<dsp::f32, 4>>;
+};
 
 } // namespace deluge::synth::fp
