@@ -127,4 +127,7 @@ extern bool anyChangesToSave;
 
 #endif
 
+/// The hosted USB-MIDI slots: the devices plugged into the Deluge, each on its own port.
 extern struct ConnectedUSBMIDIDevice connectedUSBMIDIDevices[][MAX_NUM_USB_MIDI_DEVICES];
+/// The computer the Deluge is plugged into, per controller: its upstream cables, on the peripheral port.
+extern struct ConnectedUSBMIDIDevice peripheralConnections[];

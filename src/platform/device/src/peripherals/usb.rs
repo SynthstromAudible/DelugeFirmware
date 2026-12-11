@@ -1,20 +1,23 @@
-//! The USB device (`libdeluge/usb_audio.h`'s `deluge_usb_device_start`): the Deluge enumerates as
-//! a class-compliant USB-MIDI 1.0 device and, when started with audio, a USB Audio Class 2.0 one.
+//! USB0's role: a host for the MIDI devices plugged into the Deluge, or a device on a computer.
 //!
-//! USB host mode (MIDI devices plugged into the Deluge) is not implemented, so the libdeluge USB
-//! role is fixed to peripheral. Boot brings the port up ([`init`]) but leaves it off the bus;
-//! [`usb_task`] waits for the app's start, builds the configuration it asked for, and runs the
-//! device and the MIDI pumps. The app reaches the USB-MIDI event-packet stream through
-//! [`midi`](super::midi), port 1, and the audio streams through [`usb_audio`](super::usb_audio).
+//! At power-up the port is a host ([`usb_task`]): the SDK's supervisor enumerates what is plugged
+//! in, and the hosted MIDI slots ([`usb_host`](super::usb_host)) serve the app. If nothing connects
+//! within [`HOST_WINDOW`], the supervisor stops and the port becomes the device: the Deluge
+//! enumerates as a class-compliant USB-MIDI 1.0 device and, when the app started it with audio
+//! (`libdeluge/usb_audio.h`'s `deluge_usb_device_start`), a USB Audio Class 2.0 one. A connection
+//! within the window keeps the host role until power-off, and the app's start is recorded and
+//! unused. The app reaches the computer's USB-MIDI stream through [`midi`](super::midi), port 1,
+//! and the audio streams through [`usb_audio`](super::usb_audio).
 
 use core::mem::MaybeUninit;
 use core::ptr::addr_of_mut;
-use core::sync::atomic::{AtomicU8, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
+use deluge_bsp::usb::host::{StopOutcome, SupervisorStop};
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
 use embassy_usb::{Builder, Config};
-use rza1_hal::usb::{Rusb1Driver, init_device_mode};
+use rza1_hal::usb::{Rusb1Driver, init_device_mode, init_host_mode};
 use usb_classes::midi::{self, MidiClassHandler, MidiPort};
 
 use super::usb_audio::{self, AudioHandler};
@@ -41,20 +44,23 @@ static mut AUDIO_HANDLER: MaybeUninit<AudioHandler> = MaybeUninit::uninit();
 const USB_VID: u16 = 0x16D0;
 const USB_PID: u16 = 0x0EDA;
 
+/// How long the port stays a host at power-up with nothing connected before it becomes the device.
+pub const HOST_WINDOW: embassy_time::Duration = embassy_time::Duration::from_millis(2_000);
+
 rza1_hal::bind_interrupts!(struct UsbIrqs {
-    USB0 => rza1_hal::usb::DeviceInterruptHandler<rza1_hal::peripherals::USB0>;
+    USB0 => rza1_hal::usb::DualRoleInterruptHandler<rza1_hal::peripherals::USB0>;
 });
 
-/// USB0's device interrupt, with its time metered: it carries control requests and MIDI, inside whatever it
+/// USB0's interrupt in either role, with its time metered: it carries control requests and MIDI, inside whatever it
 /// interrupts.
-struct MeteredDeviceInterrupt;
+struct MeteredUsbInterrupt;
 
-impl rza1_hal::interrupt::Handler<rza1_hal::interrupt::typelevel::USB0> for MeteredDeviceInterrupt {
+impl rza1_hal::interrupt::Handler<rza1_hal::interrupt::typelevel::USB0> for MeteredUsbInterrupt {
     unsafe fn on_interrupt() {
         let began = crate::services::deluge_cycle_count();
         // SAFETY: the caller's contract: this is USB0's interrupt.
         unsafe {
-            <rza1_hal::usb::DeviceInterruptHandler<rza1_hal::peripherals::USB0> as rza1_hal::interrupt::Handler<
+            <rza1_hal::usb::DualRoleInterruptHandler<rza1_hal::peripherals::USB0> as rza1_hal::interrupt::Handler<
                 rza1_hal::interrupt::typelevel::USB0,
             >>::on_interrupt()
         };
@@ -65,7 +71,7 @@ impl rza1_hal::interrupt::Handler<rza1_hal::interrupt::typelevel::USB0> for Mete
 }
 
 rza1_hal::bind_interrupts!(struct MeteredUsbIrqs {
-    USB0 => MeteredDeviceInterrupt;
+    USB0 => MeteredUsbInterrupt;
 });
 
 /// [`STARTED`]'s states: not started, started with USB-MIDI only, started with audio as well.
@@ -78,26 +84,22 @@ static STARTED: AtomicU8 = AtomicU8::new(NOT_STARTED);
 /// Wakes [`usb_task`] once [`STARTED`] is set.
 static START: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 
-/// Brings up USB0 in device mode, off the bus, and returns its driver for [`usb_task`].
-///
-/// Binds the USB0 GIC handler; the driver enables the GIC line, and pulls up D+, when the device
-/// runs.
-///
-/// # Safety
-///
-/// Touches USB and GIC registers: call exactly once, during single-threaded startup, before
-/// interrupts are unmasked.
-pub unsafe fn init(
-    usb0: rza1_hal::Peri<'static, rza1_hal::peripherals::USB0>,
-) -> Rusb1Driver<'static> {
-    // init_device_mode binds the device-mode handler (host mode is not implemented), ungates the
-    // USB module clock and yields the driver.
-    let (_port, driver) = init_device_mode(usb0, UsbIrqs);
-    // The driver takes only its own handler; this replaces it with one that calls it.
-    rza1_hal::interrupt::bind::<rza1_hal::interrupt::typelevel::USB0, MeteredDeviceInterrupt>(
+/// Whether the port is a host: from power-up until it becomes the device (never, if something
+/// connected within [`HOST_WINDOW`]).
+static HOST: AtomicBool = AtomicBool::new(true);
+/// Asks the host supervisor to give the port up at the window's end.
+static SUPERVISOR_STOP: SupervisorStop = SupervisorStop::new();
+
+/// Whether USB0 is a host (`deluge_midi_usb_is_host`).
+pub fn is_host() -> bool {
+    HOST.load(Ordering::Acquire)
+}
+
+/// Binds USB0's interrupt to the metered handler, after an `init_*_mode` bound its own.
+fn bind_metered() {
+    rza1_hal::interrupt::bind::<rza1_hal::interrupt::typelevel::USB0, MeteredUsbInterrupt>(
         MeteredUsbIrqs,
     );
-    driver
 }
 
 #[unsafe(no_mangle)]
@@ -117,11 +119,42 @@ pub extern "C" fn deluge_usb_device_start(with_audio: bool) {
 
 abi_pin!(deluge_usb_device_start);
 
-/// Background task: waits for [`deluge_usb_device_start`], builds the device it asked for, then
-/// runs the embassy-usb device state machine (enumeration, control requests) and the two MIDI 1.0
-/// endpoint pumps. The audio streams need no task: a DMA channel each moves their packets.
+/// Background task: brings USB0 up as a host and runs the SDK's supervisor; with nothing
+/// connected within [`HOST_WINDOW`], stops it and serves the device ([`run_device`]).
 #[embassy_executor::task]
 pub async fn usb_task(
+    usb0: rza1_hal::Peri<'static, rza1_hal::peripherals::USB0>,
+    spawner: embassy_executor::Spawner,
+    to_host_dma: rza1_hal::dmac::Dma<'static>,
+    from_host_dma: rza1_hal::dmac::Dma<'static>,
+) {
+    // SAFETY: the host driver holds this copy until the supervisor returns it (it drops the driver
+    // when it stops), and the device driver takes `usb0` only after that.
+    let (_port, host_driver) = init_host_mode(unsafe { usb0.clone_unchecked() }, UsbIrqs);
+    bind_metered();
+    match deluge_bsp::usb::host::usb_host_supervisor(host_driver, spawner, &SUPERVISOR_STOP) {
+        Ok(token) => spawner.spawn(token),
+        Err(_) => {
+            log::error!("usb: no room for the host supervisor");
+            return;
+        }
+    }
+    embassy_time::Timer::after(HOST_WINDOW).await;
+    SUPERVISOR_STOP.request();
+    if SUPERVISOR_STOP.outcome().await == StopOutcome::HostKept {
+        log::info!("usb: a device connected, the port stays a host");
+        return;
+    }
+    HOST.store(false, Ordering::Release);
+    let (_port, driver) = init_device_mode(usb0, UsbIrqs);
+    bind_metered();
+    run_device(driver, to_host_dma, from_host_dma).await;
+}
+
+/// Waits for [`deluge_usb_device_start`], builds the device it asked for, then runs the
+/// embassy-usb device state machine (enumeration, control requests) and the two MIDI 1.0 endpoint
+/// pumps. The audio streams need no task: a DMA channel each moves their packets.
+async fn run_device(
     driver: Rusb1Driver<'static>,
     to_host_dma: rza1_hal::dmac::Dma<'static>,
     from_host_dma: rza1_hal::dmac::Dma<'static>,
@@ -139,7 +172,7 @@ pub async fn usb_task(
     config.self_powered = false;
     config.max_power = 250; // 500 mA
 
-    // SAFETY: this task runs once, so the buffers and handler homes have no other user.
+    // SAFETY: this runs once, so the buffers and handler homes have no other user.
     let mut builder = unsafe {
         Builder::new(
             driver,

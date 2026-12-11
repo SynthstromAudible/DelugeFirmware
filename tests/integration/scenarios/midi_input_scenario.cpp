@@ -35,6 +35,7 @@
 #include "playback/playback_handler.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "scenarios/support/usb_midi_capture.h"
 #include "serialization/release_version.h"
 #include <algorithm>
 #include <array>
@@ -42,6 +43,7 @@
 #include <cstdio>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // See staging_release_scenario.cpp: the app's printf alias has no provider in this harness.
@@ -57,6 +59,9 @@ extern "C" bool deluge_host_storage_hold_fs(bool hold);
 DELUGE_SCENARIO_DECLARE(midi_input);
 
 namespace {
+
+using deluge::scenarios::usb_midi::endpoint;
+using deluge::scenarios::usb_midi::endpoint_in;
 
 using Bytes = std::vector<uint8_t>;
 using Packet = std::array<uint8_t, 4>;
@@ -516,6 +521,29 @@ void leg_sysex_id() {
 	reply_under_deluge_id();
 }
 
+// A hosted slot's device is reported with its details, its packets arrive on its slot's port with their cable as the
+// group, and once it goes the slot reports nothing.
+void leg_endpoint_read() {
+	DelugeUsbEndpoint device = endpoint("MI-EP", 2, 2, 0x1234, 0x5678);
+	deluge_host_usb_endpoint_attach(1, &device);
+	DelugeUsbEndpoint seen{};
+	const bool present = deluge_midi_usb_host_endpoint(1, &seen);
+	endpoint_in(1, {{0x19, 0x90, 0x3C, 0x40}});
+	std::array<DelugeMidiUmp, 4> read{};
+	const uint32_t n = deluge_midi_read_ump(deluge_midi_usb_host_port(1), read.data(), read.size());
+	const uint32_t word = n == 1 ? read[0].words[0] : 0;
+	deluge_host_usb_endpoint_detach(1);
+	DelugeUsbEndpoint gone{};
+	const bool after = deluge_midi_usb_host_endpoint(1, &gone);
+	check("ENDPOINT-READ",
+	      {static_cast<uint8_t>(present), static_cast<uint8_t>(std::string_view{seen.name} == "MI-EP"),
+	       static_cast<uint8_t>(seen.generation != 0), seen.cables_from_device,
+	       static_cast<uint8_t>(seen.vendor_id >> 8), static_cast<uint8_t>(n), static_cast<uint8_t>(word >> 24),
+	       static_cast<uint8_t>(word >> 16), static_cast<uint8_t>(word >> 8), static_cast<uint8_t>(word),
+	       static_cast<uint8_t>(after)},
+	      {1, 1, 1, 2, 0x12, 1, 0x21, 0x90, 0x3C, 0x40, 0});
+}
+
 constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_sd_busy,
                                leg_transfers,
@@ -533,7 +561,8 @@ constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_detach,
                                leg_clock_receive,
                                leg_clock_song_position,
-                               leg_sysex_id};
+                               leg_sysex_id,
+                               leg_endpoint_read};
 
 void run_tick() {
 	switch (g_stage) {

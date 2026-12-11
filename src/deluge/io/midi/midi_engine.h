@@ -186,8 +186,6 @@ private:
 	/// Top of the event stack. If this is equal to eventStack_.begin(), the stack is empty.
 	EventStackStorage::iterator eventStackTop_{};
 
-	int32_t getPotentialNumConnectedUSBMIDIDevices(int32_t ip);
-
 	uint32_t outputStamp_{DELUGE_STAMP_NOW}; ///< See setOutputStamp()
 };
 

@@ -63,11 +63,41 @@ void deluge_midi_init(void) DELUGE_NOEXCEPT;
 /// Number of MIDI ports the board exposes. [task] [audio]
 uint8_t deluge_midi_port_count(void) DELUGE_NOEXCEPT;
 
-/// The port carrying USB-MIDI device slot `device` (0-based) on `controller`.
-/// Stable for the life of the boot. One port per USB-MIDI device: the device's
-/// virtual cables are addressed inside the 4-byte event packets that flow over
-/// the port, not by separate ports. [task]
-DelugeMidiPort deluge_midi_usb_port(uint8_t controller, uint8_t device) DELUGE_NOEXCEPT;
+/// The port carrying the USB peripheral connection: the computer the Deluge is plugged into. Stable for the life of
+/// the boot. Its virtual cables are addressed inside the 4-byte event packets, not by separate ports. [task]
+DelugeMidiPort deluge_midi_usb_peripheral_port(void) DELUGE_NOEXCEPT;
+
+/// The port carrying hosted USB-MIDI slot `slot` (0-based, below MAX_NUM_USB_MIDI_DEVICES): the device plugged into
+/// the Deluge there, if any. Never the peripheral's port. Stable for the life of the boot. [task]
+DelugeMidiPort deluge_midi_usb_host_port(uint8_t slot) DELUGE_NOEXCEPT;
+
+/// The most virtual cables one hosted device's endpoint carries (a USB-MIDI 1.0 cable number is 4 bits).
+#define DELUGE_USB_MAX_CABLES 16
+/// Bytes of a hosted device's name, its NUL included.
+#define DELUGE_USB_NAME_BYTES 33
+/// Bytes of a hosted device's cable name, its NUL included.
+#define DELUGE_USB_CABLE_NAME_BYTES 17
+
+/// The device in a hosted USB-MIDI slot, as the board found it.
+typedef struct DelugeUsbEndpoint {
+	/// Changes whenever the slot's device changes, even to an identical one; never 0.
+	uint32_t generation;
+	uint16_t vendor_id;
+	uint16_t product_id;
+	/// Cables the device sends on, and cables it receives on (each at most DELUGE_USB_MAX_CABLES; 0 when it has no
+	/// endpoint that way).
+	uint8_t cables_from_device;
+	uint8_t cables_to_device;
+	/// Its product string, else its manufacturer's, else empty; NUL-terminated UTF-8.
+	char name[DELUGE_USB_NAME_BYTES];
+	/// Each cable's name, else empty; NUL-terminated UTF-8.
+	char cable_names[DELUGE_USB_MAX_CABLES][DELUGE_USB_CABLE_NAME_BYTES];
+} DelugeUsbEndpoint;
+
+/// The device in hosted slot `slot`, if any: true with `*out` filled, else false. Level state: the app compares
+/// `generation` with what it last saw to learn the slot's device changed, however often it changed between looks.
+/// [task]
+bool deluge_midi_usb_host_endpoint(uint8_t slot, DelugeUsbEndpoint* out) DELUGE_NOEXCEPT;
 
 /// A received UMP packet and its arrival stamp.
 typedef struct DelugeMidiUmp {
@@ -81,7 +111,9 @@ typedef struct DelugeMidiUmp {
 /// Read up to `max` received packets from `port` into `dst`; returns how many. Non-blocking. The BSP decodes the
 /// port's bytes or USB-MIDI 1.0 packets as it reads: DIN reads at most 12 bytes per call, the app's per-routine
 /// count; USB reads every waiting packet whose packets fit, and one USB-MIDI packet can complete two UMP packets, so a
-/// USB read needs `max` of at least 2 (below that it reads nothing). Ports with nothing connected read 0. [task]
+/// USB read needs `max` of at least 2 (below that it reads nothing). A hosted slot's packets are stamped when the
+/// board takes them from its USB host stack, which it does as the app reads: their stamps are at the app's read rate,
+/// not their arrival's. Ports with nothing connected read 0. [task]
 uint32_t deluge_midi_read_ump(DelugeMidiPort port, DelugeMidiUmp* dst, uint32_t max) DELUGE_NOEXCEPT;
 
 /// Service the MIDI transport: pump all MIDI transport state machines,
@@ -132,9 +164,24 @@ DelugeUsbHostEvent deluge_midi_poll_usb_host_event(void) DELUGE_NOEXCEPT;
 void deluge_host_usb_midi_attach(bool attached) DELUGE_NOEXCEPT;
 
 /// Host harness only: put the controller in USB host mode (true) or back to peripheral mode (false, the default). In
-/// host mode no computer reads as connected, while the attached connection's port carries what the app sends to the
-/// hosted device in slot 0, which shares that port. [task]
+/// host mode no computer reads as connected. [task]
 void deluge_host_usb_midi_host_mode(bool host) DELUGE_NOEXCEPT;
+
+/// Host harness only: plug a device into hosted slot `slot` with the details at `endpoint` (its generation is ignored:
+/// the slot's next one is assigned), replacing any device there. Its port then reads the packets queued with
+/// deluge_host_usb_endpoint_in() and keeps what the app sends for deluge_host_usb_endpoint_out_take(). [task]
+void deluge_host_usb_endpoint_attach(uint8_t slot, const DelugeUsbEndpoint* endpoint) DELUGE_NOEXCEPT;
+
+/// Host harness only: unplug hosted slot `slot`'s device, emptying its queued input and kept output. [task]
+void deluge_host_usb_endpoint_detach(uint8_t slot) DELUGE_NOEXCEPT;
+
+/// Host harness only: queue `count` 4-byte USB-MIDI 1.0 event packets from hosted slot `slot`'s device as one
+/// transfer. Ignored for an empty slot. [task]
+void deluge_host_usb_endpoint_in(uint8_t slot, const uint8_t* packets, uint32_t count) DELUGE_NOEXCEPT;
+
+/// Host harness only: move up to `cap` bytes (whole packets) of what the app sent to hosted slot `slot`'s device into
+/// `dst`, oldest first; returns how many. [task]
+uint32_t deluge_host_usb_endpoint_out_take(uint8_t slot, uint8_t* dst, uint32_t cap) DELUGE_NOEXCEPT;
 
 /// Host harness only: queue `count` 4-byte USB-MIDI 1.0 event packets as one transfer on the attached connection.
 /// [task]

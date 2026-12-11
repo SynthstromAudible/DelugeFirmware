@@ -6,13 +6,14 @@ use super::device::service;
 use super::host::service;
 
 use super::core;
+use crate::peripherals::hosted_midi;
 use crate::sys::{DelugeMidiPort, DelugeOutStats, DelugeUmpPacket};
 use deluge_midi_wire::Ump;
 
 /// `midi_io.h`'s DIN port.
 const DIN_PORT: DelugeMidiPort = 0;
 /// The USB peripheral port: the single connection to a computer.
-const USB_PERIPHERAL_PORT: DelugeMidiPort = 1;
+const USB_PERIPHERAL_PORT: DelugeMidiPort = crate::peripherals::hosted_midi::PERIPHERAL_PORT;
 
 /// The service's queue for `port`, or `None` for a port with nothing behind it.
 fn queue(port: DelugeMidiPort) -> Option<usize> {
@@ -37,10 +38,10 @@ fn usb_connected() -> bool {
     usb_classes::midi::connected()
 }
 
-/// The host's USB-MIDI is the test seam: connected while a test has it attached.
+/// The host's USB-MIDI is the test seam: connected while a test has it attached and the controller is no host.
 #[cfg(not(target_os = "none"))]
 fn usb_connected() -> bool {
-    crate::peripherals::usb_midi_host::attached()
+    crate::peripherals::usb_midi_host::peripheral_live()
 }
 
 // The app's packets are read as `Ump`s in place.
@@ -56,6 +57,15 @@ pub extern "C" fn deluge_midi_write_ump(
     count: u32,
     stamp: u32,
 ) -> bool {
+    if let Some(slot) = hosted_midi::slot_of(port) {
+        if packets.is_null() || count == 0 {
+            return false;
+        }
+        // SAFETY: as below.
+        let packets =
+            unsafe { ::core::slice::from_raw_parts(packets.cast::<Ump>(), count as usize) };
+        return hosted_midi::write(slot, packets);
+    }
     let Some(q) = queue(port) else {
         if port == USB_PERIPHERAL_PORT {
             // The computer went: whatever SysEx was in progress will never be finished.
@@ -74,6 +84,9 @@ pub extern "C" fn deluge_midi_write_ump(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_write_room(port: DelugeMidiPort) -> u32 {
+    if let Some(slot) = hosted_midi::slot_of(port) {
+        return hosted_midi::room(slot);
+    }
     queue(port).map_or(0, |q| service(|s| s.ump_room(q)) as u32)
 }
 
