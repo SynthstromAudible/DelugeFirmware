@@ -1,0 +1,81 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+
+#include "dsp/core/types.h"
+#include "dsp/fixed/osc/analog/core.h"
+#include "dsp/fixed/osc/analog/part.h"
+#include "dsp/fixed/osc/physical/exciter.h"
+#include "dsp/fixed/osc/physical/state.h"
+#include <array>
+#include <cstdint>
+
+/// @file
+/// @brief One unison part of the physical engine: two sources, each an exciter driving a resonator of its own.
+///
+/// Set up as the complex engine is (analog/part.h): the oscillator type pad picks a source's exciter, the warper type
+/// pad its resonator, and they take the same params, ramped the same way (virtual_analog_setup.h). An exciter is
+/// worked out into a scratch block, which its resonator's loop then reads; a strike or pluck is over in milliseconds,
+/// and from then the resonator runs alone. A resonator that has died away with nothing coming in is skipped.
+namespace deluge::dsp::fixed::physical {
+
+using analog::BlockParams;
+using analog::kMaxBlock;
+using analog::Output;
+
+/// The warper type pad
+enum class Resonator : uint8_t {
+	OFF,    ///< The exciter heard as it is
+	STRING, ///< A comb filter (string.h)
+	MODAL,  ///< Eight modes (modal.h)
+};
+
+/// A source for a block. No defaults: fill in every field
+struct SourceSetup {
+	Exciter exciter;
+	Resonator resonator;
+	/// The note's phase increment, UQ32, below 2^31. An exciter times itself by it, a resonator tunes to it
+	uint32_t increment;
+	/// The exciter's timbre and colour, −1 to 1 (its shape isn't used)
+	BlockParams exciter_params;
+	/// The resonator's timbre (its pitch as a ratio of the note's), colour (damping, 0 to 1) and shape (tone or
+	/// structure, 0 to 1)
+	BlockParams resonator_params;
+	/// The exciter's level in Q31 units (as analog::OscillatorSetup::gain), its start and end averaged for the block: a
+	/// resonator carries on ringing after it's gone to 0
+	BlockParams::Ramp gain;
+	SourceState* state; ///< Null to leave it out
+	/// Its string's delay line (kStringFront floats into its kStringStorage). Null if it hasn't one, and then a
+	/// string isn't heard
+	float* line;
+};
+
+// Loops run eight samples at a time, the last eight written whole: a full block must be whole eights
+static_assert(kMaxBlock % 8 == 0);
+
+/// The part's working memory for a block: the caller keeps one, in fast RAM, for every part
+struct Scratch {
+	alignas(16) std::array<float, kMaxBlock> excitation;
+};
+
+/// Render one unison part's block: both sources summed into @p out
+/// @param sources Each source, null if it's left out
+/// @param out Q31, its length the block's (kMaxBlock at most). Its storage must have room for that rounded up to 8
+/// @param output Whether to add to @p out or overwrite it
+void render_part(const std::array<const SourceSetup*, 2>& sources, Buffer out, Output output, Scratch& scratch);
+
+} // namespace deluge::dsp::fixed::physical

@@ -67,6 +67,9 @@ public:
 		}
 
 		const OscType oscType = sound->sources[source_id_].oscType;
+		if (synth_mode::usesPhysicalModels(sound->synthMode)) {
+			return true; // every exciter's hardness or density (voice_physical.cpp)
+		}
 		if (synth_mode::usesAnalogOscillators(sound->synthMode)) {
 			return oscType != OscType::SINE; // the sine has no timbre (voice_virtual_analog.cpp)
 		}

@@ -40,6 +40,9 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
+		if (synth_mode::usesPhysicalModels(sound->synthMode)) {
+			return false; // no exciter has a shape (voice_physical.cpp)
+		}
 		if (synth_mode::usesAnalogOscillators(sound->synthMode)) {
 			// The saw's shape and the sine's feedback; the square doesn't use it (voice_virtual_analog.cpp)
 			const OscType type = sound->sources[source_id_].oscType;

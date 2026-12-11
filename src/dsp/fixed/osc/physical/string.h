@@ -1,0 +1,249 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+
+#include "dsp/core/fast_math.h"
+#include "dsp/core/neon_estimates.h"
+#include "dsp/fixed/osc/physical/state.h"
+#include <algorithm>
+#include <argon.hpp>
+#include <array>
+#include <cstdint>
+
+/// @file
+/// @brief The string: a comb filter, Karplus-Strong style, in floats, four or eight samples at a time.
+///
+/// A sample is the input plus the samples a period back through a four tap FIR, which is both the loop's fractional
+/// delay (a cubic Lagrange interpolation: a linear one loses a few percent of a high note every period, which a note
+/// thousands of periods a second can't afford) and its loss (the tone: a dip of c·ω² at low ω, darkening as
+/// [c, 1 − 2c, c] would, without moving the delay), with the loop gain folded in. The four taps' moments say it:
+/// their sum is 1, their delay the period, their second moment 2c and their third 0. Their gain is never above 1 at
+/// any frequency (checked across fraction and tone), so the loop's stable. Every tap is at least five samples back, so
+/// four samples at a time only ever read samples already written: no recursion inside a vector, and the loop is a few
+/// loads and multiply-accumulates per four samples.
+///
+/// The line is a ring with copies of its ends past them (state.h), so the taps' reads are contiguous wherever they
+/// fall. Floats, not 16 bits: rounded to 16 bits, a sample g times one a period back rounds back to it once g·y is
+/// within half an LSB of y, so near a gain of 1 (a long decay) a quiet tail, or a DC, stops dying away; rounded
+/// toward 0 instead, every trip round takes half an LSB off and high notes die early.
+///
+/// A real string has no DC, but a comb does: a mode at 0 Hz, which a strike's push sets going, and which the gain
+/// that makes up a high note's loss keeps going. So whatever an exciter puts in, its area comes back out again spread
+/// over the next period (ResonatorState::cancel): a constant for exactly a period is a DC and nothing at any of the
+/// string's harmonics. Nothing's measured and fed back, so there's nothing to go unstable.
+namespace deluge::dsp::fixed::physical {
+
+/// A string's settings for a block (string_coeffs())
+struct StringCoeffs {
+	alignas(16) std::array<float, 4> taps; ///< The FIR at delays period − 1 .. period + 2, loop gain included
+	uint32_t period;                       ///< The loop's whole samples
+	float period_samples;                  ///< The loop's samples, fraction and all
+};
+
+/// 2^x for one value, in NEON so it doesn't wait on the VFP's flags
+[[gnu::always_inline]] inline float exp2_lane(float x) {
+	Argon<float> result = fast_exp2(Argon<float>{x});
+	return result.GetLane<0>();
+}
+
+/// A resonator's damping (its colour: 0 to 1 across its menu, a square law, as a level's) as log2(1000) / (T60 in
+/// samples). Undamped it rings for 20 s, fully damped for 40 ms: an octave shorter every 50 / 9 of the menu
+[[gnu::always_inline]] inline float decay_rate(float damping) {
+	constexpr float kLongest = 9.96578428f / (20.f * 44100.f); // log2(1000) over 20 s
+	const Argon<float> level = Argon<float>{damping}.Max(Argon<float>{1e-12f}).Min(Argon<float>{1.f});
+	const Argon<float> menu = level * neon::reciprocal_sqrt<1>(level); // the square law undone: the menu, 0 to 1
+	Argon<float> rate = fast_exp2(menu * 9.f) * kLongest;
+	return rate.GetLane<0>();
+}
+
+/// A string's coefficients: its loop @p period in samples (fractional), its @p damping (0 to 1) and @p tone (0 dark
+/// to 1 bright).
+///
+/// The taps take something from the fundamental every time round (the tone's loss, and a little of the
+/// interpolation's), a lot for a high note, which goes round thousands of times a second: the loop gain makes that up,
+/// worked out from the taps' own response there, so the fundamental dies away in the T60 asked whatever the tone and
+/// pitch, as far as the gain allowed for the longest T60 (undamped, 20 s) can. And the tone eases off for high notes,
+/// so that at the fundamental it takes at most a T60 of 2.3 s's worth a second, which that gain can still make up
+[[gnu::always_inline]] inline StringCoeffs string_coeffs(float period, float damping, float tone) {
+	period = Argon<float>{period}
+	             .Max(Argon<float>{static_cast<float>(kMinStringPeriod)})
+	             .Min(Argon<float>{static_cast<float>(kMaxStringPeriod)})
+	             .GetLane<0>();
+	const auto whole = static_cast<uint32_t>(period);
+	const float f = period - static_cast<float>(whole);
+	// c·ω0² a period, (fs / period) periods a second, at most 3 a second: c at most 3·period³ / ((2π)²·fs)
+	const float c =
+	    Argon<float>{0.25f * (1.f - Argon<float>{tone}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f}).GetLane<0>())}
+	        .Min(Argon<float>{1.7232e-6f * period * period * period})
+	        .GetLane<0>();
+
+	// Lagrange's taps for a delay of d = 1 + f past the first, plus 2c of those whose moments are (0, 0, 1, 0) about it
+	const float d = 1.f + f;
+	const Argon<float> lagrange =
+	    Argon<float>{(d - 1.f) * (d - 2.f) * (d - 3.f) * (-1.f / 6.f), d * (d - 2.f) * (d - 3.f) * 0.5f,
+	                 d * (d - 1.f) * (d - 3.f) * -0.5f, d * (d - 1.f) * (d - 2.f) * (1.f / 6.f)};
+	const Argon<float> dip{1.f - (0.5f * d), ((3.f * d) - 5.f) * 0.5f, (4.f - (3.f * d)) * 0.5f, (d - 1.f) * 0.5f};
+	const Argon<float> shape = lagrange.MultiplyAdd(dip, 2.f * c);
+
+	// The taps' response at the fundamental, ω = 2π / period: |Σ shape_k·e^(−jkω)|. cos ω and sin ω from
+	// sin(ω/2) = sin(π / period) (π/period at most π/5: its Taylor series to x^5), then the angle doubled and tripled
+	const float x = neon::reciprocal<2>(Argon<float>{period}).GetLane<0>() * 3.14159265f;
+	const float x2 = x * x;
+	const float half = x * (1.f - ((x2 * (1.f / 6.f)) * (1.f - (x2 * 0.05f))));
+	const float cos1 = 1.f - (2.f * half * half);
+	const float sin1 = 2.f * half * (1.f - (0.5f * half * half) - (0.125f * half * half * half * half)); // ·√(1 − h²)
+	const float cos2 = (2.f * cos1 * cos1) - 1.f;
+	const float sin2 = 2.f * sin1 * cos1;
+	const Argon<float> real = shape * Argon<float>{1.f, cos1, cos2, (cos1 * cos2) - (sin1 * sin2)};
+	const Argon<float> imaginary = shape * Argon<float>{0.f, sin1, sin2, (sin1 * cos2) + (cos1 * sin2)};
+	ArgonHalf<float> sums =
+	    real.GetLow().PairwiseAdd(imaginary.GetLow()) + real.GetHigh().PairwiseAdd(imaginary.GetHigh());
+	const float re = sums.GetLane<0>();
+	const float im = sums.GetLane<1>();
+	// The gain per trip round the loop for the T60, made up for the response (1 / √(re² + im²)), but no more than the
+	// longest T60's
+	const Argon<float> wanted = fast_exp2(Argon<float>{-decay_rate(damping) * period});
+	const Argon<float> most = fast_exp2(Argon<float>{-decay_rate(0.f) * period});
+	const Argon<float> gain = (wanted * neon::reciprocal_sqrt<2>(Argon<float>{(re * re) + (im * im)})).Min(most);
+	StringCoeffs coeffs{.taps = {}, .period = whole, .period_samples = period};
+	(shape * gain).StoreTo(coeffs.taps.data());
+	return coeffs;
+}
+
+/// The excitation's area, @p n samples of @p input, taken back out over the next period: @p state's cancel, moved on
+/// to take in this block's input, if kInput, and to the end of this block. Returns what to add to every sample of the
+/// block for it (over the block, as near as that gets: the period's end needn't fall at a block's)
+template <bool kInput>
+[[gnu::always_inline]] inline float cancel_dc(const float* input, int32_t n, const StringCoeffs& coeffs,
+                                              ResonatorState& state) {
+	if constexpr (kInput) {
+		Argon<float> sum{0.f};
+		int32_t i = 0;
+		for (; i + 4 <= n; i += 4) {
+			sum = sum + Argon<float>::Load(input + i);
+		}
+		ArgonHalf<float> halves = sum.GetLow().PairwiseAdd(sum.GetHigh());
+		float area = halves.PairwiseAdd(halves).GetLane<0>();
+		for (; i < n; i++) {
+			area += input[i];
+		}
+		// What's still to come out of the last, with this block's, all over the next period
+		const float outstanding = (state.cancel * state.cancel_left) + area;
+		state.cancel = outstanding * neon::reciprocal<2>(Argon<float>{coeffs.period_samples}).GetLane<0>();
+		state.cancel_left = coeffs.period_samples;
+	}
+	const float now = Argon<float>{state.cancel_left}.Min(Argon<float>{static_cast<float>(n)}).GetLane<0>();
+	state.cancel_left -= now;
+	return -state.cancel * now * neon::reciprocal<2>(Argon<float>{static_cast<float>(n)}).GetLane<0>();
+}
+
+/// The string, @p n samples into @p out (Q31), with @p input (floats, gain applied, if kInput) as its excitation.
+/// @p line is its delay line (kStringFront into its kStringStorage floats). Eight samples a loop, as two vectors
+/// whose chains of multiply-accumulates interleave (the A9's NEON unit issues in order, so one chain on its own leaves
+/// it waiting), if every tap of the second is far enough back not to need the first (kWide); four otherwise. @p out
+/// and @p input must have room for the block rounded up to 8. Returns half its swing (highest less lowest), full
+/// scale 1: how loud it is, whatever DC it has
+template <bool kInput, bool kAdd, bool kWide>
+[[gnu::noinline]] float render_string(int32_t* out, int32_t n, const float* input, const StringCoeffs& coeffs,
+                                      float* line, ResonatorState& state) {
+	constexpr uint32_t kMask = kStringLength - 1;
+	constexpr uint32_t kStep = kWide ? 8 : 4;
+	Argon<float> taps = Argon<float>::Load(coeffs.taps.data()); // (not const: GetLane() needs it so)
+	// The excitation's area coming back out (cancel_dc())
+	const Argon<float> dc{cancel_dc<kInput>(input, n, coeffs, state)};
+	Argon<float> highest{-1e30f};
+	Argon<float> lowest{1e30f};
+	uint32_t write = state.write;
+
+	// Four samples from the taps at @p tap, plus @p x: the newest tap's product and the next in one sum, the other
+	// two in another, so no chain is longer than two
+	const auto four = [&](const float* tap, const float* x) __attribute__((always_inline)) {
+		Argon<float> near = dc.MultiplyAdd(Argon<float>::Load(tap), taps.GetLane<0>());
+		Argon<float> far = Argon<float>::Load(tap - 2).Multiply(taps.GetLane<2>());
+		near = near.MultiplyAdd(Argon<float>::Load(tap - 1), taps.GetLane<1>());
+		far = far.MultiplyAdd(Argon<float>::Load(tap - 3), taps.GetLane<3>());
+		if constexpr (kInput) {
+			near = near + Argon<float>::Load(x);
+		}
+		return near + far;
+	};
+	// Four samples stored at @p at, and copied (state.h): if they're among the ring's first 7, past its end (four
+	// starting before 8 cover them); if among its last 3, before its start (four starting in the last 7)
+	const auto store = [&](Argon<float> y, uint32_t at) __attribute__((always_inline)) {
+		y.StoreTo(line + at);
+		if (at < 8) [[unlikely]] {
+			y.StoreTo(line + at + kStringLength);
+		}
+		if (at + 8 > kStringLength) [[unlikely]] {
+			y.StoreTo(line + at - kStringLength);
+		}
+	};
+	// Four samples out, and measured
+	const auto emit = [&](Argon<float> y, int32_t* o) __attribute__((always_inline)) {
+		Argon<int32_t> sample = y.ConvertTo<int32_t, 31>(); // saturates
+		if constexpr (kAdd) {
+			sample = Argon<int32_t>::Load(o).AddSaturate(sample);
+		}
+		sample.StoreTo(o);
+		highest = highest.Max(y);
+		lowest = lowest.Min(y);
+	};
+
+	const int32_t loops = static_cast<int32_t>((static_cast<uint32_t>(n) + kStep - 1) / kStep);
+	for (int32_t i = 0; i < loops; i++) {
+		// Lane 0's newest tap, a period less one back
+		const float* tap = line + ((write + kStringLength + 1 - coeffs.period) & kMask);
+		const float* x = input + (kStep * i);
+		int32_t* o = out + (kStep * i);
+		if constexpr (kWide) {
+			// Both vectors' taps, a step of each in turn, so each multiply-accumulate has the other's to issue behind
+			Argon<float> near1 = dc.MultiplyAdd(Argon<float>::Load(tap), taps.GetLane<0>());
+			Argon<float> near2 = dc.MultiplyAdd(Argon<float>::Load(tap + 4), taps.GetLane<0>());
+			Argon<float> far1 = Argon<float>::Load(tap - 2).Multiply(taps.GetLane<2>());
+			Argon<float> far2 = Argon<float>::Load(tap + 2).Multiply(taps.GetLane<2>());
+			near1 = near1.MultiplyAdd(Argon<float>::Load(tap - 1), taps.GetLane<1>());
+			near2 = near2.MultiplyAdd(Argon<float>::Load(tap + 3), taps.GetLane<1>());
+			far1 = far1.MultiplyAdd(Argon<float>::Load(tap - 3), taps.GetLane<3>());
+			far2 = far2.MultiplyAdd(Argon<float>::Load(tap + 1), taps.GetLane<3>());
+			if constexpr (kInput) {
+				near1 = near1 + Argon<float>::Load(x);
+				near2 = near2 + Argon<float>::Load(x + 4);
+			}
+			const Argon<float> first = near1 + far1;
+			const Argon<float> second = near2 + far2;
+			store(first, write);
+			store(second, (write + 4) & kMask);
+			emit(first, o);
+			emit(second, o + 4);
+		}
+		else {
+			const Argon<float> y = four(tap, x);
+			store(y, write);
+			emit(y, o);
+		}
+		write = (write + kStep) & kMask;
+	}
+	state.write = (state.write + static_cast<uint32_t>(n)) & kMask;
+
+	ArgonHalf<float> top = highest.GetLow().PairwiseMax(highest.GetHigh());
+	top = top.PairwiseMax(top);
+	ArgonHalf<float> bottom = lowest.GetLow().PairwiseMin(lowest.GetHigh());
+	bottom = bottom.PairwiseMin(bottom);
+	return (top.GetLane<0>() - bottom.GetLane<0>()) * 0.5f;
+}
+
+} // namespace deluge::dsp::fixed::physical
