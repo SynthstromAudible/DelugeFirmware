@@ -69,6 +69,7 @@
 namespace deluge::ui::scenes::services {
 class Follow;
 class NoteEditSession;
+class RecordArming;
 } // namespace deluge::ui::scenes::services
 
 namespace deluge::ui::scenes::bind {
@@ -146,6 +147,9 @@ struct Ports {
 	/// @brief The shell's one arrangement follow. Not a port: the play-cursor follow the arranger and the automation
 	///        view's arranger context share, which the host owns and hands every scene with the ports.
 	services::Follow* follow{nullptr};
+	/// @brief The shell's one record-arming view. Not a port: RECORD's hold and the arming view the arranger and the
+	///        automation view's arranger context share, which the host owns and hands every scene with the ports.
+	services::RecordArming* record_arming{nullptr};
 	AutomationLeaves* automation_leaves{nullptr}; ///< the automation view's leaves no `RootViews` request performs
 	ScaleButton* scale_button{nullptr};           ///< the clip screen's SCALE button: its mode, scale mode, the root
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.

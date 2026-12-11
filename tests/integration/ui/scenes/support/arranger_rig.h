@@ -608,11 +608,13 @@ public:
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
 		// The arranger's latches (its held pad, its press memory, the instance last touched): a fresh scene, as static
-		// initialisation constructs it, its ports and services wired below; and a fresh audio input selector, which
-		// learn opens and which keeps its scroll from one opening to the next.
+		// initialisation constructs it, its ports and services wired below, with no RECORD hold or arming view left in
+		// the shell's shared one; and a fresh audio input selector, which learn opens and which keeps its scroll from
+		// one opening to the next.
 		auto& scene = deluge::ui::scenes::arranger::arranger_scene();
 		std::destroy_at(&scene);
 		std::construct_at(&scene);
+		deluge::gui::shell_host::shared_record_arming().reset();
 		std::destroy_at(&deluge::gui::context_menu::audioInputSelector);
 		std::construct_at(&deluge::gui::context_menu::audioInputSelector);
 		rig_.reseed(song);

@@ -214,6 +214,8 @@ public:
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
 	void leds(widgets::core::LedFrame& frame) override;
 	void on_resume() override;
+	/// @brief RECORD's hold and the record-arming view end with the view: the root that comes next times its own.
+	void on_exit() override;
 	/// @brief The next deadline: KIT's alert blink ending, and in the arrangement context the record-arming view's
 	///        (RECORD's 500 ms or the view's blink). The shortcut blink re-arms itself through the grid's repaint gate
 	///        as it fires.
@@ -442,7 +444,8 @@ private:
 	/// @brief The record-arming view's timers at @p now_ms, on the arrangement's frame: RECORD's 500 ms (once, and not
 	///        with a row auditioned) and the view's blink.
 	void arming_tick(uint32_t now_ms);
-	/// @brief Tells the host the record-arming view opened or ended, when it has since @p was.
+	/// @brief The view's mode published again when the record-arming view opened or ended since @p was (the UI mode
+	///        follows it through the shared view's own hook).
 	void arming_follows(bool was);
 	/// @brief The view's mode, as `main`'s `currentUIMode` holds it, to the global controls and MIDI learn.
 	void publish_mode() const;
@@ -556,8 +559,6 @@ private:
 	std::optional<uint32_t> kit_alert_from_ms_;
 	/// @brief Whether KIT's alert blinks at @p now_ms.
 	[[nodiscard]] bool kit_alerting(uint32_t now_ms) const;
-	/// RECORD held in the arrangement context, its press taken (not the stem export's chord with SAVE).
-	bool record_down_ = false;
 	/// When the arrangement's next frame is due (none before the first tick): `follow_tick` runs on the frame period.
 	std::optional<uint32_t> next_frame_ms_;
 	/// @brief The last tick's time: what `next_timer` counts from.

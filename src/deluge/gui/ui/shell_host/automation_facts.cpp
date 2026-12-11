@@ -799,7 +799,6 @@ public:
 
 	[[nodiscard]] bool vu_meter_on() const override { return view.knobFocus().vu_meter; }
 
-	void arming_changed(bool arming) override { arrangerArmingModeFollows(arming); }
 	void row_audition_changed(bool held) override { arrangerRowAuditionModeFollows(held); }
 };
 

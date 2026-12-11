@@ -101,6 +101,7 @@ void AutomationScene::set_ports(const bind::Ports* ports) {
 	ports_ = ports;
 	track_ops_.set_ports(ports);
 	launch_.set_ports(ports);
+	launch_.share_arming(ports != nullptr ? ports->record_arming : nullptr);
 }
 
 void AutomationScene::reset() {
@@ -110,7 +111,6 @@ void AutomationScene::reset() {
 	pad_selection_mode_ = false;
 	menu_view_ = false;
 	x_holding_ = false;
-	record_down_ = false;
 	// A zoom held at the clip's maximum is held on a clock a fresh start may begin again.
 	timeline_.delay_zoom_until_ms = 0;
 	restart_blink();
@@ -445,6 +445,12 @@ Result AutomationScene::leave(Leave to) {
 bool AutomationScene::idle() const {
 	const services::NoteEditSession* s = session();
 	return !track_audition_ && (s == nullptr || (s->count() == 0 && !s->auditioning()));
+}
+
+void AutomationScene::on_exit() {
+	const bool was = arming();
+	launch_.release_all();
+	arming_follows(was);
 }
 
 void AutomationScene::on_resume() {

@@ -23,7 +23,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/context_menu/audio_input_selector.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_clock.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/instance_lookup.h"
@@ -36,7 +35,6 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/view.h"
 #include "gui/waveform/waveform_renderer.h"
-#include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -49,7 +47,6 @@
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
-#include "processing/engines/audio_engine.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/services/follow.h"
 #include "util/pattern_load_open.h"
@@ -223,32 +220,6 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 	}
 }
 
-/// @return When RECORD's current press began, on the shell's clock that reads @p now_ms now: legacy stamps the press
-///         in audio samples (`Buttons::timeRecordButtonPressed`), counted here at the clock's samples a millisecond to
-///         the nearest, divided on the FPU (the A9 has no integer divide).
-[[nodiscard]] uint32_t record_pressed_ms(uint32_t now_ms) {
-	constexpr float kMsPerSample = 1.0f / static_cast<float>(deluge::gui::ui::SampleClockMs::kSamplesPerMs);
-	const uint32_t samples = AudioEngine::audioSampleTimer - Buttons::timeRecordButtonPressed;
-	return now_ms - static_cast<uint32_t>((static_cast<float>(samples) * kMsPerSample) + 0.5f);
-}
-
-/// @brief The arranger scene's record-arming view as the UI's mode (`arrangerArmingModeFollows`): the root's pads,
-///        buttons and follow answer to it while the view is open.
-void arming_mode_follows_scene() {
-	arrangerArmingModeFollows(arranger_scene().mode() == deluge::ui::scenes::arranger::Mode::ArmingView);
-}
-
-/// @brief RECORD and the scene's timers brought to the scene while another root draws the arranger's sidebar, which
-///        hands the scene neither: the record-arming view opens, blinks and ends as under the arranger.
-/// @return Whether the sidebar changed.
-bool unhosted_record_and_timers() {
-	const bool changed = deluge::gui::ui::shellRuntime().with_legacy_context([](const auto& ctx) {
-		return arranger_scene().unhosted_record_and_timers(ctx, record_pressed_ms(ctx.now_ms));
-	});
-	arming_mode_follows_scene();
-	return changed;
-}
-
 /// @brief An audition pad of the arranger's taken by the scene while another root draws the sidebar: the buttons held
 ///        as the hardware holds them, X as that root's X hold (`UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON`), and
 ///        @p ui's sidebar drawn again.
@@ -268,8 +239,6 @@ ActionResult unhosted_audition_pad(int32_t y, int32_t velocity, UI* ui) {
 	if (velocity != 0 && !audition_press_taken()) {
 		return ActionResult::DEALT_WITH;
 	}
-	// RECORD pressed since the last routine reaches the scene before the pad, as under the arranger.
-	(void)unhosted_record_and_timers();
 	auto& scene = arranger_scene();
 	const std::optional<deluge::project::TrackId> held_before = held_track_now();
 	scene.performance_x_button(isUIModeActive(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON));
@@ -277,7 +246,6 @@ ActionResult unhosted_audition_pad(int32_t y, int32_t velocity, UI* ui) {
 	    [&](const auto& ctx) { return scene.performance_sidebar_pad(x, static_cast<uint8_t>(y), velocity != 0, ctx); });
 	scene.performance_x_button(false);
 	held_track_changed(held_before);
-	arming_mode_follows_scene();
 	uiNeedsRendering(ui, 0, 0xFFFFFFFF);
 	return ActionResult::DEALT_WITH;
 }
@@ -298,6 +266,11 @@ void arrangerRowAuditionModeFollows(bool held) {
 }
 
 void arrangerArmingModeFollows(bool arming) {
+	// Only the automation view holds the mode: the arranger's root and the performance view over it read the view
+	// from the arranger's scene. Its end clears the mode whatever the root, should it end as the view is left.
+	if (arming && !automation_is(getRootUI())) {
+		return;
+	}
 	if (arming && currentUIMode == UI_MODE_NONE) {
 		currentUIMode = UI_MODE_VIEWING_RECORD_ARMING;
 	}
@@ -319,8 +292,6 @@ uint32_t ArrangerLegacyMembers::getMaxZoom() {
 }
 
 void ArrangerLegacyMembers::graphics_routine_unhosted() {
-	// RECORD and the record-arming view are the automation view's scene's own under its arrangement context, the
-	// root whose frame runs this.
 	const int32_t scroll = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
 	// The follow steps only in the modes the arranger follows in there: an automation pad held stops it.
 	graphics_routine_following(isUIModeWithinRange(kFollowUIModes.data()));

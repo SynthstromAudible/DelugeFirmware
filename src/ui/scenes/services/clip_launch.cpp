@@ -27,7 +27,7 @@ bool ClipLaunch::status_pad(project::ClipAddress clip, bool on, const shell::UiC
 		status_held_ = false;
 		return was_held;
 	}
-	if (arming_view_) {
+	if (arming_view()) {
 		(void)launch->arming_view_press(clip);
 		return true;
 	}
@@ -48,7 +48,7 @@ bool ClipLaunch::status_pad(project::ClipAddress clip, bool on, const shell::UiC
 	// RECORD held but the arming view not open yet: the press arms the clip and opens the view at once.
 	if (held(ctx, shell::ButtonId::Record)) {
 		launch->toggle_record_arm(clip);
-		open_arming_view(ctx.now_ms);
+		arming().open(ctx.now_ms);
 		return true;
 	}
 	status_held_ = true;
@@ -63,7 +63,7 @@ bool ClipLaunch::track_status_pad(project::TrackId track, bool on, const shell::
 	if (launch == nullptr || around.learning || !on) {
 		return false;
 	}
-	if (arming_view_) {
+	if (arming_view()) {
 		launch->arm_track(track);
 		return true;
 	}
@@ -82,7 +82,7 @@ bool ClipLaunch::track_status_pad(project::TrackId track, bool on, const shell::
 		// RECORD held but the arming view not open yet: the press arms the track and opens the view at once.
 		if (held(ctx, shell::ButtonId::Record)) {
 			launch->arm_track(track);
-			open_arming_view(ctx.now_ms);
+			arming().open(ctx.now_ms);
 		}
 		else {
 			launch->mute_in_arrangement(track);
@@ -103,7 +103,7 @@ bool ClipLaunch::section_pad(uint8_t section, project::ClipAddress clip, bool on
 			consumed_clip_release_ = true;
 			return false;
 		}
-		if (held_section_ || arming_view_ || status_held_) {
+		if (held_section_ || arming_view() || status_held_) {
 			return false;
 		}
 		if (ctx.shift) {
@@ -184,24 +184,7 @@ bool ClipLaunch::select_turn(int8_t offset) {
 }
 
 bool ClipLaunch::record_button(bool on, const shell::UiContext& ctx) {
-	if (on) {
-		record_since_ms_ = ctx.now_ms;
-		blink_on_ = true;
-		return false;
-	}
-	record_since_ms_.reset();
-	if (!arming_view_) {
-		return false;
-	}
-	arming_view_ = false;
-	return true;
-}
-
-void ClipLaunch::open_arming_view(uint32_t now_ms) {
-	record_since_ms_.reset();
-	arming_view_ = true;
-	blink_on_ = !blink_on_;
-	next_blink_ms_ = now_ms + kArmingBlinkMs;
+	return arming().record_button(on, ctx.now_ms);
 }
 
 bool ClipLaunch::tick(uint32_t now_ms, bool record_held) {
@@ -210,13 +193,7 @@ bool ClipLaunch::tick(uint32_t now_ms, bool record_held) {
 		begin_repeats();
 		repaint = true;
 	}
-	if (record_since_ms_ && now_ms - *record_since_ms_ >= kArmingViewMs && record_held) {
-		open_arming_view(now_ms);
-		repaint = true;
-	}
-	while (arming_view_ && static_cast<int32_t>(now_ms - next_blink_ms_) >= 0) {
-		blink_on_ = !blink_on_;
-		next_blink_ms_ += kArmingBlinkMs;
+	if (arming().tick(now_ms, record_held)) {
 		repaint = true;
 	}
 	return repaint;
@@ -232,19 +209,15 @@ std::optional<uint32_t> ClipLaunch::next_due_ms() const {
 	if (held_section_ && !held_section_->editing_repeats) {
 		sooner(held_section_->since_ms + kSectionHoldMs);
 	}
-	if (record_since_ms_) {
-		sooner(*record_since_ms_ + kArmingViewMs);
-	}
-	if (arming_view_) {
-		sooner(next_blink_ms_);
+	if (const std::optional<uint32_t> arming_due = arming().next_due_ms()) {
+		sooner(*arming_due);
 	}
 	return due;
 }
 
 void ClipLaunch::release_all() {
 	held_section_.reset();
-	record_since_ms_.reset();
-	arming_view_ = false;
+	arming().reset();
 	status_held_ = false;
 	consumed_clip_release_ = false;
 }

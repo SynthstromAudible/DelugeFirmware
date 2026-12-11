@@ -252,10 +252,12 @@ struct Rig {
 			arranger::detail::build_arranged(f);
 			arranger::detail::home_arrangement(*f.song);
 			f.song->persistentView.lastClipInstanceEnteredStartPos = 0; // the view entered from the arranger
-			// The arranger beneath afresh: no hold or arming view from an earlier case.
+			// The arranger beneath afresh: no hold, RECORD hold or arming view from an earlier case (the arming view is
+			// the shell's shared one).
 			auto& arranger_scene = deluge::ui::scenes::arranger::arranger_scene();
 			std::destroy_at(&arranger_scene);
 			std::construct_at(&arranger_scene);
+			deluge::gui::shell_host::shared_record_arming().reset();
 			arranger_scene.set_ports(&deluge::gui::shell_host::host_ports());
 		}
 		else {

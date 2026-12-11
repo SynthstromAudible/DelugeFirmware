@@ -136,9 +136,8 @@ Result AutomationScene::record_button(bool on, const UiContext& ctx) {
 		return Result::unhandled();
 	}
 	// SAVE counts at RECORD's press alone, as the arranger reads it: a release always ends the hold.
-	if ((!on || !ctx.held.has(shell::ButtonId::Save)) && on != record_down_) {
+	if ((!on || !ctx.held.has(shell::ButtonId::Save)) && on != launch_.arming().record_down()) {
 		const bool was = arming();
-		record_down_ = on;
 		(void)launch_.record_button(on, ctx);
 		arming_follows(was);
 	}
@@ -147,7 +146,7 @@ Result AutomationScene::record_button(bool on, const UiContext& ctx) {
 
 void AutomationScene::arming_tick(uint32_t now_ms) {
 	const bool was = arming();
-	(void)launch_.tick(now_ms, record_down_ && !track_audition_);
+	(void)launch_.tick(now_ms, launch_.arming().record_down() && !track_audition_);
 	// RECORD's 500 ms come once: held into an audition, they open no arming view later.
 	if (const std::optional<uint32_t> due = launch_.next_due_ms();
 	    due && !launch_.arming_view() && static_cast<int32_t>(now_ms - *due) >= 0) {
@@ -161,9 +160,6 @@ void AutomationScene::arming_follows(bool was) {
 		return;
 	}
 	publish_mode();
-	if (ports_ != nullptr && ports_->automation_arrangement != nullptr) {
-		ports_->automation_arrangement->arming_changed(arming());
-	}
 }
 
 void AutomationScene::follow_tick() {

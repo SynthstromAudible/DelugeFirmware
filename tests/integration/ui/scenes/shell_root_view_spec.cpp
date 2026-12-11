@@ -1756,6 +1756,86 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		expect(address(getRootUI())).to_equal(address(&arrangerView));
 	});
 
+	it("keeps RECORD's hold under the automation view's arranger context through an empty row's audition, so the "
+	   "arranger opened after RECORD's release holds no RECORD and opens no arming view at its 500 ms",
+	   _ {
+		   using deluge::ui::scenes::arranger::Mode;
+		   ar::Rig rig;
+		   ar::ShimSide side{rig};
+		   opened(side);
+		   side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
+		   side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+		   expect(address(getRootUI())).to_equal(address(&automationView));
+		   constexpr uint32_t kSamplesPerMs = 44;
+		   const uint32_t base = AudioEngine::audioSampleTimer - (diff::kFirstFrameMs + 2) * kSamplesPerMs;
+		   uint32_t ms = diff::kFirstFrameMs + 2;
+		   const auto run_until = [&](uint32_t to, bool routine) {
+			   while (ms < to) {
+				   ms = std::min(ms + 15, to);
+				   ar::Rig::run_ticks_until(base + ms * kSamplesPerMs);
+				   if (routine) {
+					   root_tick();
+				   }
+			   }
+		   };
+		   const auto rows = deluge::gui::shell_host::host_ports().arrangement->rows_on_screen();
+		   const auto empty = std::ranges::find_if(rows, [](const auto& row) { return !row.has_value(); });
+		   const auto y = static_cast<int32_t>(empty - rows.begin());
+		   expect(y).to_be_less_than(static_cast<int32_t>(rows.size()), "the song leaves a row empty");
+		   // RECORD held, an empty row's audition pressed and let go, RECORD let go: all before RECORD's 500 ms.
+		   side.feed(diff::Step::press(ButtonId::Record, true), ms + 1);
+		   run_until(ms + 60, true);
+		   side.feed(diff::Step::pad(kDisplayWidth + 1, y, true), ms + 1);
+		   run_until(ms + 30, true);
+		   side.feed(diff::Step::pad(kDisplayWidth + 1, y, false), ms + 1);
+		   run_until(ms + 30, true);
+		   side.feed(diff::Step::press(ButtonId::Record, false), ms + 1);
+		   run_until(ms + 30, true);
+		   expect(deluge::ui::scenes::automation::automation_scene().arming()).to_be_false("no arming view there");
+		   // The arranger opens: nothing of RECORD's hold is left to open the arming view at its 500 ms.
+		   side.feed(diff::Step::press(ButtonId::Clip, true), ms + 1);
+		   side.feed(diff::Step::press(ButtonId::Clip, false), ms + 2);
+		   root_tick(); // the root the press asked for opens after the view's tick
+		   expect(address(getRootUI())).to_equal(address(&arrangerView));
+		   run_until(ms + 700, false);
+		   (void)arrangerView.timerCallback();
+		   expect(arranger_scene().mode()).not_().to_equal(Mode::ArmingView, "no arming view in the arranger");
+		   expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+	   });
+
+	it("is one record-arming view seen from the automation view's arranger context and the arranger's scene: opened by "
+	   "RECORD's 500 ms under the automation view, open in both, ended in both by RECORD's release",
+	   _ {
+		   using deluge::ui::scenes::arranger::Mode;
+		   ar::Rig rig;
+		   ar::ShimSide side{rig};
+		   opened(side);
+		   side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
+		   side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+		   expect(address(getRootUI())).to_equal(address(&automationView));
+		   constexpr uint32_t kSamplesPerMs = 44;
+		   const uint32_t base = AudioEngine::audioSampleTimer - (diff::kFirstFrameMs + 2) * kSamplesPerMs;
+		   uint32_t ms = diff::kFirstFrameMs + 2;
+		   const auto routine_until = [&](uint32_t to) {
+			   while (ms < to) {
+				   ms = std::min(ms + 15, to);
+				   ar::Rig::run_ticks_until(base + ms * kSamplesPerMs);
+				   root_tick();
+			   }
+		   };
+		   const auto automation_arming = [] { return deluge::ui::scenes::automation::automation_scene().arming(); };
+		   const auto arranger_arming = [] { return arranger_scene().mode() == Mode::ArmingView; };
+		   side.feed(diff::Step::press(ButtonId::Record, true), ms + 1);
+		   routine_until(ms + 600);
+		   expect(automation_arming()).to_be_true("open under the automation view");
+		   expect(arranger_arming()).to_be_true("the arranger's scene sees the same view open");
+		   side.feed(diff::Step::press(ButtonId::Record, false), ms + 1);
+		   routine_until(ms + 1);
+		   expect(automation_arming()).to_be_false("ended by RECORD's release");
+		   expect(arranger_arming()).to_be_false("ended for the arranger's scene too");
+		   expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+	   });
+
 	it("ends RECORD's hold begun under the automation view's arranger context when the performance view opens from "
 	   "there, the arranger opening later with no arming view and its status pad muting", _ {
 		using deluge::ui::scenes::arranger::Mode;
@@ -1801,6 +1881,45 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		expect(currentSong->getOutputFromIndex(0)->armedForRecording).to_equal(armed_before);
 		expect(currentSong->getOutputFromIndex(0)->mutedInArrangementMode).to_equal(!muted_before);
 	});
+
+	it("ends RECORD's hold begun under the automation view's arranger context when the performance view opens from "
+	   "there, the automation view opened again later with no arming view",
+	   _ {
+		   ar::Rig rig;
+		   ar::ShimSide side{rig};
+		   opened(side);
+		   side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
+		   side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 2);
+		   expect(address(getRootUI())).to_equal(address(&automationView));
+		   constexpr uint32_t kSamplesPerMs = 44;
+		   const uint32_t base = AudioEngine::audioSampleTimer - (diff::kFirstFrameMs + 2) * kSamplesPerMs;
+		   uint32_t ms = diff::kFirstFrameMs + 2;
+		   const auto run_until = [&](uint32_t to, bool routine) {
+			   while (ms < to) {
+				   ms = std::min(ms + 15, to);
+				   ar::Rig::run_ticks_until(base + ms * kSamplesPerMs);
+				   if (routine) {
+					   root_tick();
+				   }
+			   }
+		   };
+		   // RECORD held and seen there, then KEYBOARD to the performance view before its 500 ms, RECORD let go there.
+		   side.feed(diff::Step::press(ButtonId::Record, true), ms + 1);
+		   run_until(ms + 100, true);
+		   side.feed(diff::Step::press(ButtonId::Keyboard, true), ms + 1);
+		   root_tick(); // the root the press asked for opens after the view's tick
+		   side.feed(diff::Step::press(ButtonId::Keyboard, false), ms + 2);
+		   expect(address(getRootUI())).to_equal(address(&performanceView));
+		   side.feed(diff::Step::press(ButtonId::Record, false), ms + 3);
+		   run_until(ms + 100, false);
+		   // The automation view opened again on its arranger context: no arming view at RECORD's 500 ms there either.
+		   changeRootUI(&automationView);
+		   expect(address(getRootUI())).to_equal(address(&automationView));
+		   expect(automation_on_arranger_view()).to_be_true("on the arranger context");
+		   run_until(ms + 700, true);
+		   expect(deluge::ui::scenes::automation::automation_scene().arming()).to_be_false("no arming view");
+		   expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+	   });
 });
 
 describe shell_root_view_automation("gui::ui::ShellRootView over the automation scene", $ {

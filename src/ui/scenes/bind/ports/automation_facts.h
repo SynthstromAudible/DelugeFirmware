@@ -190,9 +190,8 @@ class AutomationArrangement {
 public:
 	virtual ~AutomationArrangement() = default;
 	/// @brief One frame of the arrangement under the automation view, through the arranger's frame routine for another
-	///        root: RECORD's record-arming view, the screen kept on the play cursor by the shared `services::Follow` in
-	///        the follow mode (the follow ending as the cursor leaves the screen), the play cursor's squares, the VU
-	///        meter.
+	///        root: the screen kept on the play cursor by the shared `services::Follow` in the follow mode (the follow
+	///        ending as the cursor leaves the screen), the play cursor's squares, the VU meter.
 	virtual void arrangement_frame() = 0;
 	/// @brief What the screen shows of @p track while its row is auditioned.
 	[[nodiscard]] virtual TrackScreen track_screen(project::TrackId track) const = 0;
@@ -203,9 +202,6 @@ public:
 	/// level and pan, or a clip's knobs already showing it), which is what the sidebar's colours follow; a press
 	/// refused under a meter the knobs hide is legacy's, kept.
 	[[nodiscard]] virtual bool vu_meter_on() const = 0;
-	/// @brief The record-arming view opened (@p arming) or ended: the UI mode the arranger's view holds while it is
-	///        open, which the buttons and pads the view hands on read.
-	virtual void arming_changed(bool arming) { (void)arming; }
 	/// @brief A track's row auditioned (@p held) or let go: the UI mode the arranger's audition holds, which the
 	///        buttons, the knobs and the session's launches read.
 	virtual void row_audition_changed(bool held) { (void)held; }

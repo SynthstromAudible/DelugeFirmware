@@ -44,8 +44,6 @@ void ArrangerScene::reset() {
 	x_enc_mode_ = false;
 	blink_due_ms_.reset();
 	blink_clock_stale_ = false;
-	record_down_ = false;
-	unhosted_record_held_ = false;
 }
 
 void ArrangerScene::refresh_rows() {
@@ -480,7 +478,7 @@ bool ArrangerScene::frame_driven() const {
 void ArrangerScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	now_ms_ = now_ms;
 	tracks_now_.reset();
-	(void)launch_.tick(now_ms_, record_down_ && mode() == Mode::None && !x_enc_mode_);
+	(void)launch_.tick(now_ms_, launch_.arming().record_down() && mode() == Mode::None && !x_enc_mode_);
 	// RECORD's 500 ms come once: held into another mode, they open no arming view later.
 	if (const std::optional<uint32_t> due = launch_.next_due_ms();
 	    due && !launch_.arming_view() && static_cast<int32_t>(now_ms_ - *due) >= 0) {
