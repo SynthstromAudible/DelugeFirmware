@@ -45,6 +45,9 @@ void step_lane(PlayedSetCore& set, int32_t s, const Advance& advance) {
 	const bool plays_published = memory::onRenderTier() && copy == nullptr;
 	lane_play::Context where = play_context(advance.at, set.float_interpolation(s));
 	where.may_interpolate = true; // a manager's set stepped each lane interpolating: it ticked by ticks itself
+	// A MIDI clip's CCs take each node's value as it is reached, as MIDIParamCollection stepped them: interpolating by
+	// ticks lands short of a ramp's end, which then would never be sent
+	where.must_update_at_every_node = set.kind() == SetKind::CCS;
 	where.recording = advance.recording;
 	// The kernel indexes the lane it is handed into the copy it writes: while recording they are one lane
 	if constexpr (ALPHA_OR_BETA_VERSION) {

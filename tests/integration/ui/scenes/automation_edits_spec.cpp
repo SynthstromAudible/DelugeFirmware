@@ -11,6 +11,8 @@
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "support/midi_out_tap.h"
+#include "support/transport_ticks.h"
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -32,6 +34,7 @@
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
 #include "modulation/params/structure_follow.h"
+#include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "project/interpolation.h"
 #include "project/owner_plugin.h"
@@ -48,6 +51,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -66,6 +70,7 @@ namespace am = deluge::ui::test::automation;
 namespace diff = deluge::ui::test::differential;
 namespace bind = deluge::ui::scenes::bind;
 namespace project = deluge::project;
+namespace midi_out = deluge::ui::scenes::spec::midi_out;
 namespace scale = deluge::ui::scenes::automation;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
@@ -1030,6 +1035,64 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		expect(playing.last.oled).to_equal(pressed, "and after the release");
 		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(18, "the lower ring after the release");
 		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(18, "the upper ring after the release");
+	});
+
+	// `main` steps a MIDI CC lane to each node's value as the playhead reaches it (`MIDIParamCollection` steps its params
+	// with `mustUpdateValueAtEveryNode`), so a range ramp sends its end value before the lane steps back: CC 35's 37 →
+	// 110 sends 37, 38, … 110, then the lane's 64, each loop (emulator probe rv20c2/midi-cc-play-long.txt on main
+	// b6d9dafcd).
+	it("sends a MIDI CC range ramp's every value through its end each loop while the song plays, as main does", _ {
+		RootRun run{K::MIDI, true};
+		run.feed(Steps{}.pad(4, 2));
+		run.feed(Steps{}.down(2, 2).down(9, 6).up(9, 6).up(2, 2));
+		run.settle();
+		midi_out::clear();
+		std::vector<int> sent;
+		uint8_t status = 0;
+		std::vector<uint8_t> data;
+		const auto take_cc35 = [&] {
+			const std::string hex = midi_out::take();
+			for (size_t at = 0; at + 2 <= hex.size(); at += 3) {
+				const auto byte = static_cast<uint8_t>(std::strtoul(hex.substr(at, 2).c_str(), nullptr, 16));
+				if (byte >= 0xF8) {
+					continue; // a real-time byte keeps the running status
+				}
+				if ((byte & 0x80) != 0) {
+					status = byte;
+					data.clear();
+					continue;
+				}
+				data.push_back(byte);
+				if (data.size() == 2) {
+					if (status == 0xB0 && data[0] == 35) {
+						sent.push_back(data[1]);
+					}
+					data.clear();
+				}
+			}
+		};
+		// Each millisecond the transport's due ticks, then a render block, as the audio routine runs them, until the
+		// ramp has started twice: one whole loop from its start.
+		const auto starts = [&] { return std::ranges::count(sent, 37); };
+		for (int ms = 0; ms < 10'000 && starts() < 2; ++ms) {
+			deluge::ui::test::run_transport_ticks_until(AudioEngine::audioSampleTimer + 44);
+			deluge::players::playBlock(*currentSong);
+			take_cc35();
+		}
+		std::string values;
+		for (const int v : sent) {
+			values += std::to_string(v) + ' ';
+		}
+		const auto first = std::ranges::find(sent, 37);
+		const auto second = std::find(first + (first != sent.end() ? 1 : 0), sent.end(), 37);
+		expect(starts()).to_equal(std::ptrdiff_t{2}, "the ramp's starts, sent: " + values);
+		const std::vector<int> loop{first, second};
+		std::vector<int> main_loop;
+		for (int v = 37; v <= 110; ++v) {
+			main_loop.push_back(v);
+		}
+		main_loop.push_back(64);
+		expect(loop).to_equal(main_loop, "one loop's CC 35 values, sent: " + values);
 	});
 
 	it("refuses a rename that names no MIDI owner or no real CC", _ {
