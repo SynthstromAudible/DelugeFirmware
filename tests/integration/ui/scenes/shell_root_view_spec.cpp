@@ -2061,6 +2061,42 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		shellHostUI.closeNow();
 	});
 
+	// `main`'s `modEncoderAction` on the arrangement context's param editor, no pad held, reaches
+	// `automationModEncoderActionForUnselectedPad` → `AutoParam::setValuePossiblyForRegion` (no mod region there) →
+	// `setCurrentValueInResponseToUserInput`, which logs the change (`recordUnautomatedParamChange`) only when the value
+	// moves: a turn past the knob's end files no step, any other turn an undo step that undo takes back.
+	it("files a gold knob's turn in the arrangement context's param editor as an undo step, and a turn past the knob's "
+	   "end as none, as main's view does",
+	   _ {
+		am::Rig rig{K::ARRANGEMENT};
+		am::ShimSide side{rig};
+		opened(side);
+		expect(automation_on_arranger_view()).to_be_true();
+		open_editor();
+		expect(static_cast<int>(automation_scene().mode())).to_equal(static_cast<int>(Mode::Param));
+		const auto* editor = std::get_if<deluge::ui::scenes::automation::ParamEditor>(&automation_scene().editor());
+		expect(editor).not_().to_be_null();
+		if (editor == nullptr) {
+			return;
+		}
+		const deluge::project::ParamAddress address = editor->address;
+		const auto shown = [&] { return deluge::gui::shell_host::automation_facts().shown_knob(address).value_or(-1); };
+		actionLogger.deleteAllLogs();
+		const int32_t before = shown();
+		expect(before).to_equal(int32_t{64}, "the param at its knob's top");
+		root().modEncoderAction(0, 3);
+		(void)root().timerCallback();
+		expect(shown()).to_equal(before, "a turn up moves nothing");
+		expect(actionLogger.firstAction[BEFORE] == nullptr).to_equal(true, "and files no step");
+		root().modEncoderAction(0, -3);
+		(void)root().timerCallback();
+		expect(shown()).to_be_less_than(before, "the turn down edits the arrangement's param");
+		expect(actionLogger.firstAction[BEFORE] != nullptr).to_equal(true, "the turn an undo step");
+		actionLogger.undo();
+		(void)root().timerCallback();
+		expect(shown()).to_equal(before, "undo takes the turn back");
+	});
+
 	it("flashes the interpolation shortcut every 3 s while it is on, at once as the menu view opens, and stops it as "
 	   "the menu view closes, as main's does",
 	   _ {
