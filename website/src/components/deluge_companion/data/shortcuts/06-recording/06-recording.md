@@ -35,6 +35,16 @@ hold(RECORD) + press(LAUNCH)
 
 Hold Record to see every clip's record arming on its launch pad (flashing = armed). Pressing a clip's launch pad cycles it through: not armed, armed (overdubs record into the same clip), and for audio clips armed with overdubs recorded into a new clip (magenta).
 
+# Toggle record arm (arranger)
+
+#OFFICIAL #ARRANGER
+
+```shortcut
+hold(RECORD) + press(LAUNCH)
+```
+
+Arms or disarms the track for recording. Armed tracks' mute pads flash red while Record is held.
+
 # Start loop record
 
 #OFFICIAL #SESSION
@@ -42,6 +52,16 @@ Hold Record to see every clip's record arming on its launch pad (flashing = arme
 ```shortcut
 press(RECORD), press(PLAY)
 ```
+
+# Create and record clip (grid layout)
+
+#COMMUNITY #SESSION #SESSION_GRID
+
+```shortcut
+press(PLAY), press(RECORD), press(GRID_UNLIT)
+```
+
+In green (launch) mode, with playback running and Record on, pressing an empty pad creates a clip there and arms it to record. Needs Settings > Defaults > UI > Song > Grid > Empty Pads > Create + Record.
 
 # Close loop recording - on recording clip row
 
@@ -85,6 +105,16 @@ press(RECORD), press(PLAY), hold(RECORD) + press(AUDITION)
 
 Continuous overdubbing starts at the next loop restart (the launch pad flashes green). Press the launch pad once to keep overdubbing without layering, or twice to stop recording.
 
+# Choose source clip for LOOP / LAYERING LOOP command
+
+#OFFICIAL #SESSION
+
+```shortcut
+hold(GRID_LIT) + press(EXTERNAL)
+```
+
+Hold a clip's pad and send the learned LOOP or LAYERING LOOP MIDI command. The overdub is made from the held clip instead of the current clip.
+
 # Tempo detection for loop pedal recording - start with a blank song
 
 #OFFICIAL #SESSION
@@ -103,17 +133,29 @@ In a blank song with the metronome off, start recording a loop; its length sets 
 press(GRID_UNLIT), press(KIT), turn(TEMPO)
 ```
 
-# Enable count-in before audio recording
+# Enable count-in before recording
 
-#OFFICIAL #SESSION
+#OFFICIAL #ARRANGER #SESSION #CLIP
 
 ```shortcut
 hold(SHIFT) + press(SELECT), turn(SELECT) + press(SELECT), menu(COUNT_IN)
 ```
 
+Sets a count-in of 1 to 4 bars (or OFF) that plays when you press Play with Record on. It applies to any recording, including notes in clip view, but not to tempoless recording.
+
+# Change threshold recording mode
+
+#COMMUNITY #ARRANGER #SESSION #CLIP
+
+```shortcut
+hold(RECORD) + turn(SELECT)
+```
+
+The first turn shows the song's threshold recording mode; turning again changes it (OFF, LOW, MEDIUM, HIGH). With a threshold set, audio recording waits until the input passes it.
+
 # Grid View Loop Pads
 
-#COMMUNITY #ARRANGER #SESSION
+#COMMUNITY #SESSION #SESSION_GRID
 
 ```shortcut
 press(AUDITION)

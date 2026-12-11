@@ -132,8 +132,6 @@ public:
 	void notifyPlaybackBegun() override;
 
 	bool interpolation;
-	bool interpolationBefore;
-	bool interpolationAfter;
 
 	// public to midi follow and editor layouts can access it
 	ModelStackWithAutoParam*
@@ -155,7 +153,6 @@ public:
 	int32_t getAutomationParameterKnobPos(ModelStackWithAutoParam* modelStack, uint32_t pos);
 	void setAutomationKnobIndicatorLevels(ModelStackWithAutoParam* modelStack, int32_t knobPosLeft,
 	                                      int32_t knobPosRight);
-	void initInterpolation();
 	void resetInterpolationShortcutBlinking();
 	void initPadSelection();
 	void resetPadSelectionShortcutBlinking();

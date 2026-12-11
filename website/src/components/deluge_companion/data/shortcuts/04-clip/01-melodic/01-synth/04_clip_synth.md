@@ -59,6 +59,26 @@ hold(MOD_CUSTOM1) + press(SYNTH)
 
 With the DX7 community feature enabled, this creates a new DX7 synth.
 
+# Open DX7 menu
+
+#COMMUNITY #SYNTH
+
+```shortcut
+hold(SHIFT) + press(OSC_TYPE), press(SELECT)
+```
+
+When oscillator 1's type is DX7, press Select on its TYPE setting to open the DX7 menu: load a DX7 .syx file, DX7 PARAMETERS, or ENGINE VERSION.
+
+# Edit DX7 parameters
+
+#COMMUNITY #SYNTH
+
+```shortcut
+turn(X), turn(SELECT)
+```
+
+In the DX7 parameter editor, turn Horizontal to move between parameters (hold Shift to jump to the same parameter on the next operator) and turn Select to change the value. The grid pads jump straight to a parameter: one row per operator, with global parameters on the bottom two rows.
+
 # Chromatic sample - same sample, different pitches (on new synth)
 
 #OFFICIAL #SYNTH
@@ -90,6 +110,26 @@ hold(AUDITION) + press(LOAD), press(SELECT), turn(SELECT), hold(SELECT), menu(MU
 ```
 
 Scroll through folders to select a sample or parent folder for multi-samples. Hold Select and turn to choose MULTi for multi-sampling.
+
+# Edit multisample ranges
+
+#OFFICIAL #SYNTH
+
+```shortcut
+hold(SHIFT) + press(GRID), turn(X), turn(SELECT)
+```
+
+On a multisampled oscillator, Shift + the oscillator's Browse pad (third pad down in the first two columns) shows the list of note ranges. Turn Horizontal to pick a range's lower or upper note, then turn Select to move it. Shift + turn Select inserts a new range, and Shift + Save deletes the selected range.
+
+# Record sample into an oscillator
+
+#OFFICIAL #SYNTH #KIT
+
+```shortcut
+hold(SHIFT) + press(GRID), press(RECORD)
+```
+
+Shift + the oscillator's Record pad (fourth pad down in the first two columns), or RECORD TO SAMPLE in the oscillator menu, opens the recorder. Recording starts straight away, or when the input passes the threshold if threshold recording is on. Press Record, Select or Back to stop.
 
 # Single cycle waveforms
 
