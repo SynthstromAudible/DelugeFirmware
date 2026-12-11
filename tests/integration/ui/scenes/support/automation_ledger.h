@@ -13,9 +13,10 @@
 /// draws what an open ledger row says `main` draws (`frozen_reference`). The freezer
 /// (`freeze/automation_oracles_spec.cpp`) records the scene's.
 ///
-/// The leg runs apart, one spec file for the cases and one for the walks, so each file stays well inside the
-/// scenes-spec timeout: `automation_differential_root_view_spec` (the written cases) and
-/// `automation_differential_walks_spec` (the seeded walks); `automation_differential_spec` holds the examples.
+/// The leg runs apart, the written cases in two spec files and the walks in a third, so each file stays well inside
+/// the scenes-spec timeout: `automation_differential_root_view_spec` and `automation_differential_root_view_2_spec`
+/// (the written cases' two halves, `ledger_cases_half`) and `automation_differential_walks_spec` (the seeded walks);
+/// `automation_differential_spec` holds the examples.
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -1272,6 +1273,23 @@ inline std::vector<LedgerCase> ledger_cases() {
 	return out;
 }
 
+/// @brief The written cases in two halves, @p half 0 or 1, each run in a spec file of its own: together they are
+///        `ledger_cases()`, in its order.
+inline std::vector<LedgerCase> ledger_cases_half(size_t half) {
+	std::vector<LedgerCase> all = ledger_cases();
+	const size_t mid = all.size() / 2;
+	if (half == 0) {
+		all.erase(all.begin() + static_cast<std::ptrdiff_t>(mid), all.end());
+	}
+	else {
+		all.erase(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(mid));
+	}
+	return all;
+}
+
+/// @return How many of @p cases are the root view's own (`kRootViewTask`).
+inline size_t root_view_case_count(std::span<const LedgerCase> cases);
+
 /// @brief The seeded walks over every ported gesture.
 inline std::vector<LedgerCase> walk_cases() {
 	return walks(17);
@@ -1700,6 +1718,10 @@ RootViewRuns agrees_through_root_view(Self& self, std::span<const LedgerCase> ca
 	expect(runs.ran).to_equal(expected.runs, "every run the leg owes");
 	expect(scenes).to_equal(expected.scenes, "every run against the scene's own frozen frames");
 	return runs;
+}
+
+inline size_t root_view_case_count(std::span<const LedgerCase> cases) {
+	return static_cast<size_t>(std::ranges::count(cases, kRootViewTask, &LedgerCase::task));
 }
 
 } // namespace deluge::ui::test::automation_ledger
