@@ -1860,6 +1860,12 @@ Error InstrumentClip::setNonAudioInstrument(Instrument* newInstrument, Song* son
 				return error;
 			}
 		}
+		if (MIDIParamCollection* ccs = paramManager.getMIDIParamCollection()) {
+			// The clip's lanes play over its new track's baselines, at the values they played, as at every bind
+			deluge::bridge::rebase_to_owner(song->project, deluge::bridge::ParamOwnerKey{deluge::project::ClipId{id()}},
+			                                paramManager);
+			static_cast<MIDIInstrument*>(newInstrument)->givePresetCcValues(*ccs);
+		}
 	}
 	else if (newInstrument->type == OutputType::CV && paramManager.getArpParamSet() == nullptr) {
 		Error error = paramManager.setupArpOnly(deluge::arp::Owner::CLIP);
@@ -3381,7 +3387,9 @@ expressionParam:
 					}
 					reader.exitTag("cc");
 				}
-				else if (!strcmp(tagName, "value")) {
+				else if (!strcmp(tagName, "value") || !strcmp(tagName, "valueLayered")) {
+					// #5425's layered string (AutoParam::readFromFile reads either), with no pre-V3.2 conversion
+					const bool layered = tagName[5] != '\0';
 					if (param) {
 
 						// A lane being read is over baseline 0 (its owner's baselines are taken after the read)
@@ -3390,8 +3398,11 @@ expressionParam:
 						if (error != Error::NONE) {
 							return error;
 						}
+						if (!expressionParams) {
+							paramManager.getMIDIParamCollection()->noteLaneRead();
+						}
 
-						if (expressionParams) {
+						if (expressionParams && !layered) {
 							// Most other times you don't have to think about calling this. It's just because we didn't
 							// know which ParamCollection we were gonna load into, and MIDIParamCollection doesn't keep
 							// track of automation.
@@ -3415,7 +3426,7 @@ expressionParam:
 							}
 						}
 					}
-					reader.exitTag("value");
+					reader.exitTag(layered ? "valueLayered" : "value");
 				}
 				else {
 					reader.exitTag(tagName);

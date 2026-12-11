@@ -255,8 +255,29 @@ void MIDIParamCollection::setPlayPos(uint32_t pos, ModelStackWithParamCollection
 
 		param->setPlayPos(pos, modelStackWithAutoParam, reversed);
 	}
+	// A start that cannot send them leaves them for the next
+	if (unsentSinceLoad_ && modelStack->timelineCounterIsSet()
+	    && sendAutomatedValues(*static_cast<Clip*>(modelStack->getTimelineCounter()), *modelStack->song)) {
+		unsentSinceLoad_ = false;
+	}
 
 	ParamCollection::setPlayPos(pos, modelStack, reversed);
+}
+
+bool MIDIParamCollection::sendAutomatedValues(Clip& clip, Song& song) {
+	if (clip.output == nullptr || clip.output->type != OutputType::MIDI_OUT || !clip.isActiveOnOutput()
+	    || !song.isOutputActiveInArrangement(clip.output)) {
+		return false;
+	}
+	auto& instrument = *static_cast<MIDIInstrument*>(clip.output);
+	bool sent = false;
+	for (int32_t i = 0; i < std::ssize(params); i++) {
+		if (params[i].param.isAutomated(*docForParam(i))) {
+			instrument.sendCcValue(params[i].cc, deluge::players::shownValue(*this, params[i].cc));
+			sent = true;
+		}
+	}
+	return sent;
 }
 
 void MIDIParamCollection::generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength,

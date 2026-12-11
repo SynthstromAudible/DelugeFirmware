@@ -173,3 +173,16 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 |---|---|
 | ACablePastTheLimitIsDroppedUnread | ported (`upstream_cable_spec`): "drops a cable past the limit before testing its amount" |
 | ADepthCableWithoutRoomIsDroppedUnread | ported (`upstream_cable_spec`): "drops a depth cable with no room before testing its amount, and keeps its route" |
+
+## midi_param_tests.cpp (a2's rows; Task 8 sorts the rest)
+
+| Upstream test | Where (for a ported one, its leg) |
+|---|---|
+| LayeredStringSurvivesLoadAndVectorRelocation | ported (`upstream_5425_midi_spec`, a scene spec): "keeps a CC's wide clip value and its node through a load and the CCs made after it" |
+
+## track_link_tests.cpp (a2's rows; Task 8 sorts the rest)
+
+| Upstream test | Where (for a ported one, its leg) |
+|---|---|
+| AnUnreadableMidiValueLeavesItsCcAlone | ported (`upstream_5425_midi_spec`): "leaves a CC an unreadable string names alone" |
+| AnOlderSongsCcIsSentOnTheFirstPlay | ported (`upstream_5425_midi_spec`): "sends an older song's CCs at the first play too" |

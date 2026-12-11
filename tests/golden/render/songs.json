@@ -358,9 +358,9 @@
  "RS_MIDI_CC": {
   "cv": "0:cbf29ce484222325",
   "frames": 384000,
-  "midi": "534:5ef40f20f8a8a653",
+  "midi": "536:1932f43d576bfe40",
   "peak": 142080256,
-  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=110",
+  "reactions": "lpf=0 patching=0 arp_rate=0 reverb_flag=0 expression=0 cc_send=112",
   "rms_db": -31.24,
   "sha256": "950dd1eb8765db9388bd2fad4e1c88fcbd8099f941bb948ff665c5ca15b0d9db"
  },
