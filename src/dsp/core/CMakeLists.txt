@@ -4,7 +4,6 @@
 add_library(deluge_dsp_core INTERFACE)
 
 target_include_directories(deluge_dsp_core INTERFACE
-    ${CMAKE_CURRENT_LIST_DIR}/../../deluge # src/deluge : so #include "util/..." and "definitions_cxx.hpp" resolve
     ${CMAKE_CURRENT_LIST_DIR}/../..        # src        : so #include "dsp/core/..." resolves
 )
 

@@ -34,6 +34,7 @@
 namespace {
 using deluge::dsp::Mono;
 using deluge::dsp::Q;
+using deluge::dsp::fixed::pitch_shift::kDifferenceLPFPoles;
 using deluge::dsp::fixed::pitch_shift::percussiveness;
 using deluge::dsp::fixed::pitch_shift::SlopeFollower;
 

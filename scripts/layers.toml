@@ -106,8 +106,8 @@ root = "src/plugin/types"
 prefix = "plugin/types/"
 clean = true
 
-# The L0 DSP library: the kernels reach only the base, the plugin contract's types and the SIMD headers. The legacy
-# headers below hold vocabulary that leaves the legacy tree with the DSP library's next move.
+# The L0 DSP library: the kernels reach only the base, the plugin contract's types, the board's config and the SIMD
+# headers.
 [[library]]
 name = "dsp"
 root = "src/dsp"
@@ -115,8 +115,6 @@ prefix = "dsp/"
 may_include = [
     "base/",
     "plugin/types/",
-    "util/misc.h",
-    "definitions_cxx.hpp",
     "board_config.h",
     # Argon, which one header names in quotes
     "argon.hpp",

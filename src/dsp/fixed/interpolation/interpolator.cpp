@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "dsp/fixed/interpolation/interpolator.h"
-#include "definitions_cxx.hpp"
+#include "dsp/fixed/interpolation/limits.h"
 #include "dsp/fixed/interpolation/sinc_interpolation.h"   // SincWindow, blend_sinc_kernel, windowed_sinc_dot
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h" // kWindowedSincKernel
 #include <argon.hpp>

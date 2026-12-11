@@ -16,10 +16,10 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp" // kInputRawBufferSize, kInputPercBufferSize, kPercBufferReductionMagnitude
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/pitch_shift/limits.h" // kInputRawBufferSize, kInputPercBufferSize, kPercBufferReductionMagnitude, kNumMovingAverages
 #include "dsp/fixed/pitch_shift/slope_follower.h"
 
 #include <algorithm>
@@ -41,7 +41,7 @@ inline constexpr int kPercussivenessStepMagnitude = kPercBufferReductionMagnitud
 /// Percussiveness entries kept: one per 128 frames of the ring.
 inline constexpr uint32_t kPercussivenessEntries = kInputPercBufferSize;
 /// The moving averages a hop's alignment compares.
-inline constexpr std::size_t kMovingAverages = TimeStretch::Crossfade::kNumMovingAverages;
+inline constexpr std::size_t kMovingAverages = kNumMovingAverages;
 
 /// @brief A position in the history's ring, wrapping at its length.
 class RingPosition {
