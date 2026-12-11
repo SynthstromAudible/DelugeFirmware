@@ -55,6 +55,8 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/menu_entry.h"
 
+#include "gui/ui/shell_note_mode.h"
+#include "hid/led/pad_leds.h"
 #include "support/menu_context.h"
 #include "support/slicer_host_open.h"
 #include "support/spec_main.h"
@@ -2273,6 +2275,60 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		expect(pad_flashes_at(t0 + 1540, 15, 1)).to_equal(0, "no restart at the fold");
 		(void)pad_flashes_at(t0 + 3200, 15, 1);
 		expect(pad_flashes_at(t0 + 3220, 15, 1)).to_equal(1, "the next cycle's flash on the old phase");
+	});
+
+	// `main`'s `TimelineView::scrollFinished` ends legacy's horizontal scroll (a row-length turn's, under an audition)
+	// out of `UI_MODE_HORIZONTAL_SCROLL`, the root view drawn again over the pads the scroll left.
+	it("takes the pads back as legacy's horizontal scroll under it ends, out of the scroll's UI mode, as main does", _ {
+		am::Rig rig{K::SYNTH};
+		am::ShimSide side{rig};
+		opened(side);
+		open_editor();
+		enterUIMode(UI_MODE_HORIZONTAL_SCROLL);
+		// What the scroll left on the main pads: another view's grid.
+		constexpr RGB kLeft{1, 2, 3};
+		for (auto& row : PadLEDs::image) {
+			std::fill_n(row, kDisplayWidth, kLeft);
+		}
+		root().scrollFinished();
+		expect(isUIModeActive(UI_MODE_HORIZONTAL_SCROLL)).to_be_false("out of the scroll's mode");
+		size_t left = 0;
+		for (const auto& row : PadLEDs::image) {
+			left += static_cast<size_t>(std::count(row, row + kDisplayWidth, kLeft));
+		}
+		expect(left).to_equal(size_t{0}, "the scene's pads back on the grid");
+	});
+
+	// `main`'s Vertical turn in the note editor menu (`SoundEditor::verticalEncoderAction` →
+	// `handleNoteEditorVerticalEncoderAction`) scrolls the clip's rows, and the automation view's audition column
+	// follows in its next frame.
+	it("repaints its pads as a Vertical turn in the note editor menu over it scrolls the clip's rows, as main does", _ {
+		am::Rig rig{K::SYNTH};
+		am::ShimSide side{rig};
+		opened(side);
+		uint32_t ms = diff::kFirstFrameMs + 1000;
+		const auto feed = [&](const diff::Step& step) {
+			side.feed(step, ++ms);
+			(void)side.frame(++ms);
+		};
+		using deluge::ui::shell::ButtonId;
+		feed(diff::Step::pad(8, 7, true));
+		feed(diff::Step::pad(8, 7, false));
+		feed(diff::Step::press(ButtonId::Shift, true));
+		feed(diff::Step::pad(0, 7, true));
+		feed(diff::Step::pad(0, 7, false));
+		feed(diff::Step::press(ButtonId::Shift, false));
+		feed(diff::Step::pad(4, 3, true));
+		feed(diff::Step::press(ButtonId::SelectEnc, true));
+		feed(diff::Step::press(ButtonId::SelectEnc, false));
+		feed(diff::Step::pad(4, 3, false));
+		expect(static_cast<int>(deluge::gui::ui::activeNoteMode()))
+		    .to_equal(static_cast<int>(deluge::gui::ui::NoteModeKind::NoteEditor), "the note editor menu");
+		(void)deluge::base::notify::dirty().drain();
+		(void)shellHostUI.verticalEncoderAction(2);
+		const deluge::base::notify::DirtySet asked = deluge::base::notify::dirty().drain();
+		expect(asked.has(deluge::base::notify::Dirty::GridSidebar)).to_be_true("the audition column drawn again");
+		shellHostUI.closeNow();
 	});
 
 	/// The param editor opened, a pad of its lane written (an undo step the view made), then CLIP out of the view; the

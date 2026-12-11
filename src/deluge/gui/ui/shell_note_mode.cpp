@@ -21,11 +21,13 @@
 
 #include "gui/ui/shell_note_mode.h"
 
+#include "base/notify/dirty_set.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_action_dispatch.h" // closePortedMenu()
 #include "gui/ui/shell_host_ui.h"         // shellHostUI
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h" // uiNeedsRendering
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_view.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "util/note_editor_open.h"
@@ -207,10 +209,17 @@ std::optional<ActionResult> forwardNoteHorizontalEncoder(int32_t offset) {
 
 std::optional<ActionResult> forwardNoteVerticalEncoder(int32_t offset) {
 	switch (activeNoteMode()) {
-	case NoteModeKind::NoteEditor:
+	case NoteModeKind::NoteEditor: {
 		// `SoundEditor::verticalEncoderAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`): its `inNoteEditor()`
-		// arm calls `handleNoteEditorVerticalEncoderAction`.
-		return noteModeLegacyCalls().noteEditorVertical(offset);
+		// arm calls `handleNoteEditorVerticalEncoderAction`, which scrolls the clip's rows.
+		const ActionResult result = noteModeLegacyCalls().noteEditorVertical(offset);
+		if (automation_is(getRootUI())) {
+			// The automation view beneath draws its audition column from those rows: its next frame follows them.
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+		}
+		return result;
+	}
 	case NoteModeKind::NoteRowEditor:
 		// `SoundEditor::verticalEncoderAction`'s `inNoteRowEditor()` arm.
 		return noteModeLegacyCalls().noteRowEditorVertical(offset);

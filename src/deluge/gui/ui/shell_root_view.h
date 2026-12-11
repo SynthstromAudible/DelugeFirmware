@@ -374,6 +374,17 @@ public:
 		ShellRuntime::armTickSoon();
 	}
 
+	/// @brief Legacy's horizontal scroll under the view (a row-length turn's) has ended, as
+	/// `TimelineView::scrollFinished`
+	///        ends it: out of `UI_MODE_HORIZONTAL_SCROLL`, the scene's pads written over the ones the scroll left.
+	void scrollFinished() override {
+		exitUIMode(UI_MODE_HORIZONTAL_SCROLL);
+		runtime_().surfaces().take_grid();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+		ShellRuntime::armTickSoon();
+	}
+
 	/// @brief The song's clip scroll and zoom changed under the view (an undo): the scene takes them, sliding, as
 	///        `TimelineView::initiateXScroll` and `initiateXZoom` did.
 	void navigationRestored() {
