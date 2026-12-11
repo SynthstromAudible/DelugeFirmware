@@ -23,8 +23,10 @@ const DIN_PORT: DelugeMidiPort = 0;
 pub const PERIPHERAL_PORT: DelugeMidiPort = 1;
 /// The first hosted slot's port.
 const FIRST_HOSTED_PORT: DelugeMidiPort = 2;
-/// Hosted slots (`MAX_NUM_USB_MIDI_DEVICES`).
+/// Hosted slots (`DELUGE_USB_HOST_MIDI_SLOTS`; the app's `MAX_NUM_USB_MIDI_DEVICES`).
 pub const SLOTS: usize = 6;
+#[cfg(target_os = "none")]
+const _: () = assert!(SLOTS == crate::sys::DELUGE_USB_HOST_MIDI_SLOTS as usize);
 /// Every port: DIN, the computer and the hosted slots.
 pub const PORT_COUNT: u8 = FIRST_HOSTED_PORT + SLOTS as u8;
 /// The most packets one write can encode to: a SysEx batch (the app's `SysexSender::kMaxBatch`, 8 UMP packets), whose

@@ -23,6 +23,8 @@
 #include <cstddef>
 #include <cstdint>
 
+static_assert(MAX_NUM_USB_MIDI_DEVICES == DELUGE_USB_HOST_MIDI_SLOTS, "the app follows every slot the board keeps");
+
 namespace deluge::midi {
 
 /// The USB-MIDI ports' connections, connected and disconnected as the board reports them: the computer the Deluge is

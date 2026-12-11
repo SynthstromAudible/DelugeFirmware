@@ -1,8 +1,20 @@
 //! The computer the Deluge is plugged into, as an endpoint: each connection (from the computer's SET_CONFIGURATION
-//! until it deconfigures, resets the bus or the device session ends) gets a generation of its own, so the app sees a
-//! computer that went and came back between two looks as a new connection.
+//! until it deconfigures, resets the bus, the cable is pulled or the device session ends) gets a generation of its own,
+//! so the app sees a computer that went and came back between two looks as a new connection. A connection that ends
+//! takes the MIDI class's queued packets with it, so nothing one computer was sent, or sent, reaches the next.
 
 use core::sync::atomic::{AtomicU32, Ordering};
+
+/// What the bus tells the Deluge's USB device, as embassy-usb's handler calls report it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum BusEvent {
+    /// SET_CONFIGURATION with a configuration (`true`) or with none.
+    Configured(bool),
+    /// A bus reset.
+    Reset,
+    /// The bus powered (`true`) or lost power: the cable pulled.
+    Enabled(bool),
+}
 
 /// The names of the Deluge's USB-MIDI ports, as a computer sees them: cable 0, then cable 1.
 pub(crate) const PORT_NAMES: [&str; 2] = ["Deluge MIDI", "Deluge MPE"];
@@ -54,6 +66,20 @@ impl ComputerLink {
         self.current.store(0, Ordering::Release);
     }
 
+    /// Follow a bus event. One that ends the connection also empties `queues` (the MIDI class's packets each way):
+    /// what was queued for it, or arrived from it unread, belongs to no later connection. The class's endpoints are
+    /// disabled at every such event, so the next connection's packets only arrive after it.
+    pub(crate) fn on_bus(&self, event: BusEvent, queues: &usb_classes::midi_packets::PacketQueues) {
+        match event {
+            BusEvent::Configured(true) => self.configured(true),
+            BusEvent::Enabled(true) => {}
+            BusEvent::Configured(false) | BusEvent::Reset | BusEvent::Enabled(false) => {
+                self.end();
+                queues.clear();
+            }
+        }
+    }
+
     /// The current connection's generation, 0 for none.
     pub(crate) fn generation(&self) -> u32 {
         self.current.load(Ordering::Acquire)
@@ -82,25 +108,75 @@ pub(crate) fn fill_endpoint(generation: u32, out: &mut crate::sys::DelugeMidiEnd
 #[cfg_attr(not(target_os = "none"), allow(dead_code))]
 pub(crate) static COMPUTER: ComputerLink = ComputerLink::new();
 
-/// Tells [`COMPUTER`] when the computer configures the Deluge, deconfigures it or resets the bus; registered beside the
-/// MIDI class's handler for each device session.
+/// Tells [`COMPUTER`] when the computer configures the Deluge, deconfigures it, resets the bus or the cable is pulled
+/// (embassy-usb reports that as `enabled(false)` alone); registered beside the MIDI class's handler for each device
+/// session.
 #[cfg(target_os = "none")]
 pub(crate) struct ComputerHandler;
 
 #[cfg(target_os = "none")]
 impl embassy_usb::Handler for ComputerHandler {
     fn configured(&mut self, configured: bool) {
-        COMPUTER.configured(configured);
+        COMPUTER.on_bus(
+            BusEvent::Configured(configured),
+            usb_classes::midi::DEFAULT_STATE.packets(),
+        );
     }
 
     fn reset(&mut self) {
-        COMPUTER.end();
+        COMPUTER.on_bus(BusEvent::Reset, usb_classes::midi::DEFAULT_STATE.packets());
+    }
+
+    fn enabled(&mut self, enabled: bool) {
+        COMPUTER.on_bus(
+            BusEvent::Enabled(enabled),
+            usb_classes::midi::DEFAULT_STATE.packets(),
+        );
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn queues_holding_one_each_way() -> usb_classes::midi_packets::PacketQueues {
+        let queues = usb_classes::midi_packets::PacketQueues::new();
+        queues.use_packets();
+        assert!(queues.try_send_packet_to_host([0x09, 0x90, 0x3C, 0x40]));
+        queues
+    }
+
+    #[test]
+    fn an_unplug_ends_the_connection_and_drops_its_queued_packets() {
+        let link = ComputerLink::new();
+        let queues = queues_holding_one_each_way();
+        link.on_bus(BusEvent::Configured(true), &queues);
+        link.on_bus(BusEvent::Enabled(false), &queues);
+        assert_eq!(link.generation(), 0);
+        assert_eq!(queues.tx_packet_pending(), 0);
+    }
+
+    #[test]
+    fn a_bus_reset_or_deconfigure_drops_the_queued_packets() {
+        for event in [BusEvent::Reset, BusEvent::Configured(false)] {
+            let link = ComputerLink::new();
+            let queues = queues_holding_one_each_way();
+            link.on_bus(BusEvent::Configured(true), &queues);
+            link.on_bus(event, &queues);
+            assert_eq!(link.generation(), 0);
+            assert_eq!(queues.tx_packet_pending(), 0);
+        }
+    }
+
+    #[test]
+    fn configuring_or_powering_keeps_what_is_queued() {
+        let link = ComputerLink::new();
+        let queues = queues_holding_one_each_way();
+        link.on_bus(BusEvent::Enabled(true), &queues);
+        link.on_bus(BusEvent::Configured(true), &queues);
+        assert_ne!(link.generation(), 0);
+        assert_eq!(queues.tx_packet_pending(), 1);
+    }
 
     #[test]
     fn each_configure_is_a_new_connection() {

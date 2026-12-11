@@ -54,6 +54,10 @@ typedef enum DelugeMidiPortKind : uint8_t {
 /// a port behind them are the first this many.
 #define DELUGE_USB_MIDI_DEVICE_PORTS 2
 
+/// The hosted USB-MIDI device slots the board keeps, each its own port after the computer's: deluge_midi_usb_host_port
+/// (0 .. this - 1). The app follows exactly this many.
+#define DELUGE_USB_HOST_MIDI_SLOTS 6
+
 /// Initialise the MIDI transport: zero the USB-MIDI transport state and prepare
 /// its transfer descriptors. Call once at startup, before the USB stack is
 /// opened (DIN needs no init beyond the UART the board already brings up). A
@@ -103,8 +107,9 @@ typedef struct DelugeMidiEndpoint {
 
 /// What is on `port`, if anything: true with `*out` filled, else false (`*out` untouched). DIN is always there; the
 /// computer is there while it has configured the Deluge as its USB device; a hosted slot while a device is plugged in.
-/// A port at or past deluge_midi_port_count() reads false. Level state: the app compares `generation` with what it
-/// last saw to learn the port's connection changed, however often it changed between looks. [task]
+/// Any other port past the last hosted slot reads false (deluge_midi_port_count() may count fewer: the host build
+/// counts none while nothing is attached, yet DIN reads present). Level state: the app compares `generation` with what
+/// it last saw to learn the port's connection changed, however often it changed between looks. [task]
 bool deluge_midi_endpoint(DelugeMidiPort port, DelugeMidiEndpoint* out) DELUGE_NOEXCEPT;
 
 /// The app has connected `generation` on `port` (0: nothing; DIN ignores it). From then on the board serves a USB
