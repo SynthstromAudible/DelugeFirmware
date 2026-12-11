@@ -212,6 +212,7 @@ enum Entries {
 198: USB audio disabled - stored inverted, so a unit that has never saved it (all zeros) has USB audio on
 199: USB input not mixed to outputs (usb_audio::directMonitoring) - stored inverted, so it defaults to on
 200: USB audio output source (usb_audio::OutputSource)
+201: USB role (DelugeUsbRole) - 0, an unsaved unit's, is Auto; a value this firmware doesn't know reads as Auto
 */
 
 uint8_t defaultScale;
@@ -299,6 +300,7 @@ int32_t drawDefaultRange(DefaultRangeSlot slot) {
 }
 
 bool usbAudioEnabled = true;
+DelugeUsbRole usbRole = DELUGE_USB_ROLE_AUTO;
 
 void resetSettings() {
 
@@ -411,6 +413,7 @@ void resetSettings() {
 	usbAudioEnabled = true;
 	usb_audio::directMonitoring = true;
 	usb_audio::outputSource = usb_audio::OutputSource::MAIN_MIX;
+	usbRole = DELUGE_USB_ROLE_AUTO;
 }
 
 void factoryReset(bool showPopup) {
@@ -897,6 +900,7 @@ void readSettings() {
 	usb_audio::outputSource = (buffer[200] < usb_audio::kNumOutputSources)
 	                              ? static_cast<usb_audio::OutputSource>(buffer[200])
 	                              : usb_audio::OutputSource::MAIN_MIX;
+	usbRole = (buffer[201] <= DELUGE_USB_ROLE_DEVICES) ? static_cast<DelugeUsbRole>(buffer[201]) : DELUGE_USB_ROLE_AUTO;
 }
 
 /// Sanity-check the pre-c1.3 MIDI-follow block (bytes 126-145) before migrating it. Same checks the deleted
@@ -1168,6 +1172,7 @@ void writeSettings() {
 	buffer[198] = usbAudioEnabled ? 0 : 1;
 	buffer[199] = usb_audio::directMonitoring ? 0 : 1;
 	buffer[200] = util::to_underlying(usb_audio::outputSource);
+	buffer[201] = usbRole;
 
 	deluge_flash_erase(0);
 	deluge_flash_program(0, buffer.data(), 256);

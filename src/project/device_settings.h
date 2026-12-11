@@ -320,6 +320,8 @@ struct device_path {
 	static constexpr DevicePath kUsbDirectMonitoring{stored_text<"usbAudio/directMonitoring">};
 	/// What the device sends the USB host: CHOICE, the main mix or the line input.
 	static constexpr DevicePath kUsbOutputSource{stored_text<"usbAudio/outputSource">};
+	/// What the USB port is for, applied at once: CHOICE, auto (host first, then the computer's), computer, devices.
+	static constexpr DevicePath kUsbRole{stored_text<"usb/role">};
 	/// How many trigger-clock input pulses make a quarter note: INTEGER.
 	static constexpr DevicePath kTriggerInPpqn{stored_text<"clock/triggerIn/ppqn">};
 	/// Whether a trigger-clock input pulse starts playback: BOOL.

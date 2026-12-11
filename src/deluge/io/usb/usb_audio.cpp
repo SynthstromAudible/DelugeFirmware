@@ -18,6 +18,7 @@
 #include "io/usb/usb_audio.h"
 #include "definitions.h"
 #include "io/midi/midi_engine.h"
+#include "libdeluge/usb.h"
 #include "libdeluge/usb_audio.h"
 #include "storage/flash_storage.h"
 #include <algorithm>
@@ -65,7 +66,7 @@ void beginBlock(DelugeAudioPort* port, size_t frames, bool offline) {
 }
 
 void startDevice() {
-	deluge_usb_device_start(FlashStorage::usbAudioEnabled);
+	deluge_usb_start(FlashStorage::usbAudioEnabled, FlashStorage::usbRole);
 	// `openUSBPeripheral`'s last step: the stack is open, so the MIDI routine may read it.
 	usbCurrentlyInitialized = true;
 }

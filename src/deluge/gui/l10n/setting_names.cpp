@@ -607,6 +607,8 @@ constexpr SettingNames kUsbAudioEnabledNames{STRING_FOR_USB_AUDIO, STRING_FOR_EN
 constexpr SettingNames kUsbDirectMonitoringNames{STRING_FOR_USB_INPUT, STRING_FOR_USB_SMART_MONITORING, {}, {}};
 constexpr std::array<String, 2> kUsbOutputSourceChoices{{STRING_FOR_MAIN_MIX, STRING_FOR_LINE_IN}};
 constexpr SettingNames kUsbOutputSourceNames{STRING_FOR_USB_OUTPUT, STRING_FOR_OUTPUT, kUsbOutputSourceChoices, {}};
+constexpr std::array<String, 3> kUsbRoleChoices{{STRING_FOR_AUTO, STRING_FOR_COMPUTER, STRING_FOR_DEVICES}};
+constexpr SettingNames kUsbRoleNames{STRING_FOR_USB_PORT, STRING_FOR_USB_PORT, kUsbRoleChoices, {}};
 constexpr SettingNames kTriggerInPpqnNames{STRING_FOR_INPUT_PPQN, STRING_FOR_PPQN, {}, {}};
 constexpr SettingNames kTriggerInAutoStartNames{STRING_FOR_AUTO_START, STRING_FOR_AUTO_START, {}, {}};
 constexpr SettingNames kTriggerOutPpqnNames{STRING_FOR_OUTPUT_PPQN, STRING_FOR_PPQN, {}, {}};
@@ -772,7 +774,7 @@ constexpr auto key_of(uint8_t owner, std::string_view path) {
 }
 
 /// Every setting row a menu shows, sorted by owner and path.
-constexpr std::array<Entry, 242> kEntries{{
+constexpr std::array<Entry, 243> kEntries{{
     Entry{SettingGroupId::SONG, "reverb/compressor/attack", &kReverbCompressorAttackNames},
     Entry{SettingGroupId::SONG, "reverb/compressor/release", &kReverbCompressorReleaseNames},
     Entry{SettingGroupId::SONG, "reverb/compressor/shape", &kReverbCompressorShapeNames},
@@ -936,6 +938,7 @@ constexpr std::array<Entry, 242> kEntries{{
     Entry{SettingGroupId::DEVICE, project::stored_text<"ui/screensaver/mode">, &kScreensaverModeNames},
     Entry{SettingGroupId::DEVICE, project::stored_text<"ui/screensaver/timeout">, &kScreensaverTimeoutNames},
     Entry{SettingGroupId::DEVICE, project::stored_text<"ui/sessionLayout">, &kSessionLayoutNames},
+    Entry{SettingGroupId::DEVICE, project::stored_text<"usb/role">, &kUsbRoleNames},
     Entry{SettingGroupId::DEVICE, project::stored_text<"usbAudio/directMonitoring">, &kUsbDirectMonitoringNames},
     Entry{SettingGroupId::DEVICE, project::stored_text<"usbAudio/enabled">, &kUsbAudioEnabledNames},
     Entry{SettingGroupId::DEVICE, project::stored_text<"usbAudio/outputSource">, &kUsbOutputSourceNames},

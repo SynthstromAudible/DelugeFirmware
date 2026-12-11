@@ -1231,6 +1231,10 @@ enum class String : size_t {
 	// The session view's clip settings context menu
 	STRING_FOR_CLIP_SETTINGS,
 
+	// The USB port's role
+	STRING_FOR_USB_PORT,
+	STRING_FOR_COMPUTER,
+
 	STRING_LAST
 };
 

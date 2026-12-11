@@ -112,11 +112,6 @@ pub extern "C" fn deluge_midi_service() {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn deluge_midi_usb_is_host() -> bool {
-    super::usb::is_host()
-}
-
-#[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_usb_peripheral_connected() -> bool {
     usb_midi::connected()
 }
@@ -147,6 +142,5 @@ abi_pin!(
     deluge_midi_port_count,
     deluge_midi_read_ump,
     deluge_midi_service,
-    deluge_midi_usb_is_host,
     deluge_midi_usb_peripheral_connected,
 );

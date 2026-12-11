@@ -18099,6 +18099,17 @@
         "name": "Firmware Version",
         "title": "Firmware vers",
         "type": "basic"
+      },
+      {
+        "id": 528,
+        "name": "USB port",
+        "options": [
+          "Auto",
+          "Computer",
+          "Devices"
+        ],
+        "title": "USB port",
+        "type": "basic"
       }
     ],
     "id": 347,
@@ -18712,13 +18723,13 @@
         "type": "basic"
       }
     ],
-    "id": 528,
+    "id": 529,
     "name": "CV instrument",
     "title": "CV instrument",
     "type": "submenu"
   },
   {
-    "id": 529,
+    "id": 530,
     "name": "Note range",
     "select_chain": [
       {
@@ -18880,32 +18891,32 @@
   {
     "children": [
       {
-        "id": 531,
+        "id": 532,
         "name": "Velocity",
         "title": "Velocity",
         "type": "basic"
       },
       {
-        "id": 532,
+        "id": 533,
         "name": "Probability",
         "title": "Probability",
         "type": "basic"
       },
       {
-        "id": 533,
+        "id": 534,
         "name": "Iterance",
         "select_chain": [
           {
             "children": [
               {
-                "id": 535,
+                "id": 536,
                 "name": "Divisor",
                 "title": "Divisor",
                 "type": "basic"
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_1",
-                "id": 536,
+                "id": 537,
                 "name": "Iteration 1",
                 "options": [
                   "Disabled",
@@ -18916,7 +18927,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_2",
-                "id": 537,
+                "id": 538,
                 "name": "Iteration 2",
                 "options": [
                   "Disabled",
@@ -18927,7 +18938,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_3",
-                "id": 538,
+                "id": 539,
                 "name": "Iteration 3",
                 "options": [
                   "Disabled",
@@ -18938,7 +18949,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_4",
-                "id": 539,
+                "id": 540,
                 "name": "Iteration 4",
                 "options": [
                   "Disabled",
@@ -18949,7 +18960,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_5",
-                "id": 540,
+                "id": 541,
                 "name": "Iteration 5",
                 "options": [
                   "Disabled",
@@ -18960,7 +18971,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_6",
-                "id": 541,
+                "id": 542,
                 "name": "Iteration 6",
                 "options": [
                   "Disabled",
@@ -18971,7 +18982,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_7",
-                "id": 542,
+                "id": 543,
                 "name": "Iteration 7",
                 "options": [
                   "Disabled",
@@ -18982,7 +18993,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_iterance_step_8",
-                "id": 543,
+                "id": 544,
                 "name": "Iteration 8",
                 "options": [
                   "Disabled",
@@ -18992,7 +19003,7 @@
                 "type": "basic"
               }
             ],
-            "id": 534,
+            "id": 535,
             "name": "Custom",
             "title": "Custom",
             "type": "submenu"
@@ -19002,7 +19013,7 @@
         "type": "basic"
       },
       {
-        "id": 544,
+        "id": 545,
         "name": "Fill",
         "options": [
           "OFF",
@@ -19013,7 +19024,7 @@
         "type": "basic"
       }
     ],
-    "id": 530,
+    "id": 531,
     "name": "Note Editor",
     "title": "Note Editor",
     "type": "submenu"
@@ -19033,26 +19044,26 @@
         "type": "basic"
       },
       {
-        "id": 546,
+        "id": 547,
         "name": "Probability",
         "title": "Probability",
         "type": "basic"
       },
       {
-        "id": 547,
+        "id": 548,
         "name": "Iterance",
         "select_chain": [
           {
             "children": [
               {
-                "id": 549,
+                "id": 550,
                 "name": "Divisor",
                 "title": "Divisor",
                 "type": "basic"
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_1",
-                "id": 550,
+                "id": 551,
                 "name": "Iteration 1",
                 "options": [
                   "Disabled",
@@ -19063,7 +19074,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_2",
-                "id": 551,
+                "id": 552,
                 "name": "Iteration 2",
                 "options": [
                   "Disabled",
@@ -19074,7 +19085,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_3",
-                "id": 552,
+                "id": 553,
                 "name": "Iteration 3",
                 "options": [
                   "Disabled",
@@ -19085,7 +19096,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_4",
-                "id": 553,
+                "id": 554,
                 "name": "Iteration 4",
                 "options": [
                   "Disabled",
@@ -19096,7 +19107,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_5",
-                "id": 554,
+                "id": 555,
                 "name": "Iteration 5",
                 "options": [
                   "Disabled",
@@ -19107,7 +19118,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_6",
-                "id": 555,
+                "id": 556,
                 "name": "Iteration 6",
                 "options": [
                   "Disabled",
@@ -19118,7 +19129,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_7",
-                "id": 556,
+                "id": 557,
                 "name": "Iteration 7",
                 "options": [
                   "Disabled",
@@ -19129,7 +19140,7 @@
               },
               {
                 "available_when": "nodes::relevant_note_row_iterance_step_8",
-                "id": 557,
+                "id": 558,
                 "name": "Iteration 8",
                 "options": [
                   "Disabled",
@@ -19139,7 +19150,7 @@
                 "type": "basic"
               }
             ],
-            "id": 548,
+            "id": 549,
             "name": "Custom",
             "title": "Custom",
             "type": "submenu"
@@ -19149,7 +19160,7 @@
         "type": "basic"
       },
       {
-        "id": 558,
+        "id": 559,
         "name": "Fill",
         "options": [
           "OFF",
@@ -19160,13 +19171,13 @@
         "type": "basic"
       }
     ],
-    "id": 545,
+    "id": 546,
     "name": "Row Editor",
     "title": "Row Editor",
     "type": "submenu"
   },
   {
-    "id": 574,
+    "id": 575,
     "name": "DX7 presets",
     "title": "DX7 presets",
     "type": "basic"
@@ -19188,14 +19199,14 @@
         "type": "basic"
       }
     ],
-    "id": 575,
+    "id": 576,
     "name": "Sample recorder",
     "title": "Sample recorder",
     "type": "submenu"
   },
   {
     "available_when": "audio_clip_has_sample",
-    "id": 576,
+    "id": 577,
     "name": "",
     "title": "",
     "type": "basic"

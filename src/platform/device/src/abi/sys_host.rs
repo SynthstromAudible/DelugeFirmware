@@ -120,6 +120,9 @@ pub struct DelugeAudioBlock {
 /// `libdeluge/midi_io.h`'s `DelugeMidiPort`.
 pub type DelugeMidiPort = u8;
 
+/// `libdeluge/usb.h`'s `DelugeUsbRole`: `enum DelugeUsbRole : uint8_t`.
+pub type DelugeUsbRole = u8;
+
 /// `libdeluge/midi_io.h`'s `DelugeUsbEndpoint`: a hosted slot's device.
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -159,6 +162,7 @@ abi_layout!(self::DelugeAudioPort => sys DelugeAudioPort { in_, out, in_pairs, o
     far_sending, out_silent });
 abi_layout!(self::DelugeAudioBlock => sys DelugeAudioBlock { frames, ports, platform_cycles });
 abi_layout!(type self::DelugeMidiPort => sys DelugeMidiPort);
+abi_layout!(type self::DelugeUsbRole => sys DelugeUsbRole);
 abi_layout!(self::DelugeUsbEndpoint => sys DelugeUsbEndpoint { generation, vendor_id, product_id, cables_from_device,
     cables_to_device, name, cable_names });
 abi_const!(
