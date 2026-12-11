@@ -35,7 +35,23 @@
 /// − 1 `advance`s, so a ramp adds its step N times in sequence, never N·step once. That is why only a kernel whose
 /// state's next value depends on its state and block alone (never on its input or output) can opt in: memoryless
 /// shapers, not filters, envelopes or feedback.
+/// **Look-ahead.** A linear recurrence whose coefficients hold for a while (a filter's for a block, an envelope's for
+/// a run) is, over N steps, one fixed linear map: samples n+1…n+N follow in closed form from the state at n and the N
+/// inputs. That is a second opt-in, not exact: see look_ahead_kernel.
 namespace deluge::dsp {
+
+/// @brief A kernel with a look-ahead form beside its exact `step`: a per-hold setup returning `K::LookAhead` (the
+/// constant packs, built from its coefficients, or from its state where a run sets the map, once per hold) and a
+/// `step4(look_ahead, state, x)` that takes four inputs as one Pack<f32, 4> (a processor; a generator takes none),
+/// returns the four outputs and leaves the state at sample n + 4.
+/// @details The form rounds differently from four `step`s, so it is held to a bound, `K::kLookAheadBound`, which the
+/// kernel's doc states (against its exact steps, or against itself in double where the steps' own rounding is larger)
+/// and its spec holds over long holds. The exact `step` stays the reference; look-ahead never replaces it.
+template <class K>
+concept look_ahead_kernel = requires {
+	typename K::LookAhead;
+	{ K::kLookAheadBound } -> std::convertible_to<f32>;
+};
 
 /// @brief A poly kernel whose state moves on without its signal, so its consecutive samples can step as one pack: it
 /// declares `template <class V> static void advance(const BlockT<V>&, StateT<V>&)` (or over its Block and State).
