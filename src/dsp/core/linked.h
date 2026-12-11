@@ -165,7 +165,7 @@ class Linked {
 	using Access = detail::frame_lanes<F, typename K::value_type>; ///< How F holds its lanes.
 	using LaneFrame = Frame<typename Access::lane_type, N>;        ///< The lanes the loop steps.
 	static constexpr bool kOpMajor = lane_packable<K>;             ///< Whether each frame is one step over a Pack.
-	using Pack = Pack<typename K::value_type, N>; ///< A frame's lanes as one value, for the op-major step.
+	using LanePack = Pack<typename K::value_type, N>; ///< A frame's lanes as one value, for the op-major step.
 	using PackedState = typename detail::packed_state<K, N>::type; ///< Every lane's State in one, when op-major.
 
 	/// @brief One State per lane, lane 0 first.
@@ -658,7 +658,8 @@ private:
 	                                               const Src*... src) {
 		value_type* const end = dst + n;
 		while (dst != end) {
-			const Pack y = kernel_ops::step_packed_at<K, M, Pack>(c, s, Pack::load(Access::to_lanes(*src++))...);
+			const LanePack y =
+			    kernel_ops::step_packed_at<K, M, LanePack>(c, s, LanePack::load(Access::to_lanes(*src++))...);
 			LaneFrame frame;
 			y.store(frame);
 			*dst++ = Access::from_lanes(frame);
