@@ -127,6 +127,10 @@ public:
 	int8_t selectedMacro = -1;
 
 	Clip* getClipForLayout();
+	/// The held clip, except a green-mode press that is still a tap (a tap only mutes, it doesn't select)
+	Clip* getHeldClipForSelection();
+	/// Selects the held green-mode clip once the press is past the hold time or a knob was turned
+	void gridSelectHeldClipOnceHeld();
 	int32_t getClipIndexForLayout();
 
 	void copyClipName(Clip* source, Clip* target, Output* targetOutput);
@@ -245,13 +249,15 @@ private:
 	int32_t gridFirstPressedY = -1;
 	int32_t gridSecondPressedX = -1;
 	int32_t gridSecondPressedY = -1;
-	Clip* gridClipSelectedBeforePress = nullptr; // green mode: restored when a press turns out to be a short tap
+	// Green mode with "Select in green mode": the pressed clip isn't selected until the press becomes a hold
+	bool gridHeldClipAwaitingHold = false;
 	inline bool gridSecondPadInactive() { return (gridSecondPressedX == -1 && gridSecondPressedY == -1); }
 
 	inline void gridResetPresses(bool first = true, bool second = true) {
 		if (first) {
 			gridFirstPressedX = -1;
 			gridFirstPressedY = -1;
+			gridHeldClipAwaitingHold = false;
 		}
 		if (second) {
 			gridSecondPressedX = -1;
