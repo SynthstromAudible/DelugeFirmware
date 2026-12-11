@@ -24,7 +24,6 @@
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/mix/track_monitor.h"
-#include "gui/views/view.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/audio_clip.h"
 #include "model/fx/chain_codec.h"
