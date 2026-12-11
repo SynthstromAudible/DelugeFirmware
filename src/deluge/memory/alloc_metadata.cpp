@@ -29,8 +29,15 @@ namespace {
 // Power-of-two open-addressing table parked in SDRAM (well clear of the allocator's own regions). Sized to comfortably
 // hold the Deluge's live small-object population at a <0.75 load factor. Zero-initialised by the SDRAM clear at
 // startup, so every bucket starts empty without a constructor. (address/callsite are pointer-width: 16 B/slot on the
-// 32-bit firmware, 24 B/slot on a 64-bit host.)
-constexpr uint32_t kCapacity = 1u << 15;
+// 32-bit firmware, 24 B/slot on a 64-bit host.) A host run can hold far more at once than the Deluge does (a corpus
+// driver keeps every song it saves and reloads), so the host's table is larger: a full table attributes nothing new
+// and makes every edit of it walk the whole table.
+#ifdef DELUGE_HOST
+constexpr uint32_t kBits = 18;
+#else
+constexpr uint32_t kBits = 15;
+#endif
+constexpr uint32_t kCapacity = 1u << kBits;
 constexpr uint32_t kMask = kCapacity - 1;
 constexpr uintptr_t kEmpty = 0u;     // address sentinel: free bucket (0 is never a valid heap address)
 constexpr uintptr_t kTombstone = 1u; // reserved: never a key (1 is never a valid heap address); removal leaves none
@@ -53,8 +60,9 @@ inline uint32_t hashAddress(uintptr_t address) {
 	if constexpr (sizeof(uintptr_t) > sizeof(uint32_t)) {
 		lo ^= (uint32_t)(address >> 32); // fold the high half on 64-bit; not instantiated (no UB) on 32-bit
 	}
+	// The product's top bits are its best mixed
 	uint32_t h = lo * 2654435761u;
-	return (h >> 13) & kMask;
+	return (h >> (32 - kBits)) & kMask;
 }
 
 // Shared insert/overwrite core. `epoch` is supplied by the caller so a genuine allocation gets a fresh epoch while an
@@ -161,9 +169,9 @@ bool removeAlloc(void* address) {
 		if (slotAddr == key) {
 			// Backward-shift deletion: pull each later entry of this probe run back into the hole if the hole lies
 			// between its home bucket and where it sits, so the run stays unbroken and no tombstone is left for later
-			// lookups to probe past. The run ends at the first empty bucket.
+			// lookups to probe past. The run ends at the first empty bucket, or, in a full table, back where it began.
 			uint32_t hole = b;
-			for (uint32_t j = (b + 1) & kMask; slots[j].address != kEmpty; j = (j + 1) & kMask) {
+			for (uint32_t j = (b + 1) & kMask; j != b && slots[j].address != kEmpty; j = (j + 1) & kMask) {
 				const uint32_t home = hashAddress(slots[j].address);
 				if (((j - home) & kMask) >= ((j - hole) & kMask)) {
 					slots[hole] = slots[j];
