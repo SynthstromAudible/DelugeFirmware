@@ -181,7 +181,8 @@ public:
 	/// @brief The launch countdown over the top row alone, in either layout (what the performance view shows of it).
 	[[nodiscard]] views::grid::Playhead present_launch_playhead() const;
 	/// @brief The rows layout as the present step draws it.
-	[[nodiscard]] views::grid::SessionRows present_rows() const;
+	/// @param[out] loading Set when a row on screen is not whole yet (its samples are still being read).
+	[[nodiscard]] views::grid::SessionRows present_rows(bool& loading) const;
 	/// @brief The rows layout's sidebar alone.
 	[[nodiscard]] views::grid::TrackSidebar present_rows_sidebar() const;
 	/// @brief Main's screen as the present step draws it.
