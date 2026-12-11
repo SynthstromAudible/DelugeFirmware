@@ -655,6 +655,8 @@ public:
 	virtual ArpeggiatorBase* getArp() = 0;
 
 	deluge::dsp::UQ<32> getSyncedLFOPhaseIncrement(const deluge::synth::LfoState& config);
+	/// Restarts a synced global @p lfo and moves it to where the transport stands in its period.
+	void resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state);
 
 	/// @brief Does this sound have any active voices?
 	[[nodiscard]] bool hasActiveVoices() const override {

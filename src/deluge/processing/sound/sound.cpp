@@ -109,6 +109,7 @@
 #include "synth/matrix/matrix_fixed.h"
 #include "synth/matrix/param_format.h"
 #include "synth/modulation/envelope.h"
+#include "synth/modulation/lfo_sync.h"
 #include "synth/voice/unison.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
@@ -2109,110 +2110,38 @@ deluge::dsp::UQ<32> Sound::getGlobalLFOPhaseIncrement(LFO_ID lfoId) {
 }
 
 deluge::dsp::UQ<32> Sound::getSyncedLFOPhaseIncrement(const deluge::synth::LfoState& config) {
-	uint32_t phaseIncrement =
-	    (playbackHandler.getTimePerInternalTickInverse())
-	    >> (deluge::plugin::index_of(SYNC_LEVEL_256TH) - deluge::plugin::index_of(config.sync_level));
-	switch (config.sync_type) {
-	case SYNC_TYPE_EVEN:
-		// Nothing to do
-		break;
-	case SYNC_TYPE_TRIPLET:
-		phaseIncrement = phaseIncrement * 3 / 2;
-		break;
-	case SYNC_TYPE_DOTTED:
-		phaseIncrement = phaseIncrement * 2 / 3;
-		break;
-	}
 	// The synced increment comes from the transport's integer tick maths
-	return deluge::dsp::UQ<32>::from_raw(phaseIncrement);
+	return deluge::dsp::UQ<32>::from_raw(deluge::synth::synced_phase_increment(
+	    playbackHandler.getTimePerInternalTickInverse(), config.sync_level, config.sync_type));
 }
 
 void Sound::resyncGlobalLFOs(bool reset_state) {
 	if (!playbackHandler.isEitherClockActive()) {
 		return; // no clock, no sync
 	}
-	// TOOD: convert to a guard clause. Now avoiding re-indenting the whole function.
-	if (synth_.config().lfos[LFO1_ID].sync_level != SYNC_LEVEL_NONE) {
+	resyncGlobalLFO(globalLFO1, LFO1_ID, reset_state);
+	resyncGlobalLFO(globalLFO3, LFO3_ID, reset_state);
+}
 
-		timeStartedSkippingRenderingLFO =
-		    AudioEngine::audioSampleTimer; // Resets the thing where the number of samples skipped is later converted
-		                                   // into LFO phase increment
-
-		globalLFO1.set_global_initial_phase(synth_.config().lfos[LFO1_ID], reset_state);
-
-		uint32_t timeSinceLastTick;
-
-		int64_t lastInternalTickDone = playbackHandler.getCurrentInternalTickCount(&timeSinceLastTick);
-
-		// If we're right at the first tick, no need to do anything else!
-		if (lastInternalTickDone || timeSinceLastTick) {
-			uint32_t numInternalTicksPerPeriod =
-			    3 << (deluge::plugin::index_of(SYNC_LEVEL_256TH)
-			          - deluge::plugin::index_of(synth_.config().lfos[LFO1_ID].sync_level));
-			switch (synth_.config().lfos[LFO1_ID].sync_type) {
-			case SYNC_TYPE_EVEN:
-				// Nothing to do
-				break;
-			case SYNC_TYPE_TRIPLET:
-				numInternalTicksPerPeriod = numInternalTicksPerPeriod * 2 / 3;
-				break;
-			case SYNC_TYPE_DOTTED:
-				numInternalTicksPerPeriod = numInternalTicksPerPeriod * 3 / 2;
-				break;
-			}
-			uint32_t offsetTicks = (uint64_t)lastInternalTickDone % (uint16_t)numInternalTicksPerPeriod;
-
-			// If we're right at a bar (or something), no need to do anyting else
-			if (timeSinceLastTick || offsetTicks) {
-				uint32_t timePerInternalTick = playbackHandler.getTimePerInternalTick();
-				uint32_t timePerPeriod = numInternalTicksPerPeriod * timePerInternalTick;
-				uint32_t offsetTime = offsetTicks * timePerInternalTick + timeSinceLastTick;
-				// Raw: the offset's share of the period, in floating point, as a phase word
-				globalLFO1.advance_phase(
-				    deluge::dsp::UQ<32>::from_raw((uint32_t)((float)offsetTime / timePerPeriod * 4294967296)));
-			}
-		}
+void Sound::resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state) {
+	const deluge::synth::LfoState& config = synth_.config().lfos[lfoId];
+	if (config.sync_level == SYNC_LEVEL_NONE) {
+		return;
 	}
-	if (synth_.config().lfos[LFO3_ID].sync_level != SYNC_LEVEL_NONE) {
+	// Resets the thing where the number of samples skipped is later converted into LFO phase increment
+	timeStartedSkippingRenderingLFO = AudioEngine::audioSampleTimer;
 
-		timeStartedSkippingRenderingLFO =
-		    AudioEngine::audioSampleTimer; // Resets the thing where the number of samples skipped is later converted
-		                                   // into LFO phase increment
+	lfo.set_global_initial_phase(config, reset_state);
 
-		globalLFO3.set_global_initial_phase(synth_.config().lfos[LFO3_ID], reset_state);
-
-		uint32_t timeSinceLastTick;
-
-		int64_t lastInternalTickDone = playbackHandler.getCurrentInternalTickCount(&timeSinceLastTick);
-
-		// If we're right at the first tick, no need to do anything else!
-		if (lastInternalTickDone || timeSinceLastTick) {
-			uint32_t numInternalTicksPerPeriod =
-			    3 << (deluge::plugin::index_of(SYNC_LEVEL_256TH)
-			          - deluge::plugin::index_of(synth_.config().lfos[LFO3_ID].sync_level));
-			switch (synth_.config().lfos[LFO3_ID].sync_type) {
-			case SYNC_TYPE_EVEN:
-				// Nothing to do
-				break;
-			case SYNC_TYPE_TRIPLET:
-				numInternalTicksPerPeriod = numInternalTicksPerPeriod * 2 / 3;
-				break;
-			case SYNC_TYPE_DOTTED:
-				numInternalTicksPerPeriod = numInternalTicksPerPeriod * 3 / 2;
-				break;
-			}
-			uint32_t offsetTicks = (uint64_t)lastInternalTickDone % (uint16_t)numInternalTicksPerPeriod;
-
-			// If we're right at a bar (or something), no need to do anyting else
-			if (timeSinceLastTick || offsetTicks) {
-				uint32_t timePerInternalTick = playbackHandler.getTimePerInternalTick();
-				uint32_t timePerPeriod = numInternalTicksPerPeriod * timePerInternalTick;
-				uint32_t offsetTime = offsetTicks * timePerInternalTick + timeSinceLastTick;
-				// Raw: the offset's share of the period, in floating point, as a phase word
-				globalLFO3.advance_phase(
-				    deluge::dsp::UQ<32>::from_raw((uint32_t)((float)offsetTime / timePerPeriod * 4294967296)));
-			}
-		}
+	uint32_t timeSinceLastTick;
+	const int64_t lastInternalTickDone = playbackHandler.getCurrentInternalTickCount(&timeSinceLastTick);
+	// At the very first tick there is nothing to move
+	if (lastInternalTickDone == 0 && timeSinceLastTick == 0) {
+		return;
+	}
+	if (const auto phase = deluge::synth::resync_phase(config.sync_level, config.sync_type, lastInternalTickDone,
+	                                                   timeSinceLastTick, playbackHandler.getTimePerInternalTick())) {
+		lfo.advance_phase(*phase);
 	}
 }
 

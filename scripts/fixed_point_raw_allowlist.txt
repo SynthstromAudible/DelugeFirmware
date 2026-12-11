@@ -50,7 +50,7 @@ src/deluge/processing/engines/audio_engine.cpp raw=0 boundary=26
 src/deluge/processing/engines/input_monitor.h raw=0 boundary=2
 src/deluge/processing/metronome/metronome.cpp raw=0 boundary=2
 src/deluge/processing/players/param_reads.h raw=0 boundary=4
-src/deluge/processing/sound/sound.cpp raw=0 boundary=9
+src/deluge/processing/sound/sound.cpp raw=0 boundary=7
 src/deluge/processing/sound/sound_voices.cpp raw=0 boundary=1
 src/deluge/storage/audio/stream/convert.cpp raw=0 boundary=1
 src/deluge/storage/wave_table/wave_table_cycle_reader.cpp raw=0 boundary=1
@@ -174,6 +174,7 @@ src/synth/matrix/param_functions.cpp raw=0 boundary=2
 src/synth/modulation/cable_depth.h raw=0 boundary=4
 src/synth/modulation/envelope.cpp raw=0 boundary=15
 src/synth/modulation/lfo.h raw=0 boundary=13
+src/synth/modulation/lfo_sync.h raw=0 boundary=1
 src/synth/sources/dx7/dx7_source.cpp raw=0 boundary=3
 src/synth/sources/input/input_source.cpp raw=0 boundary=2
 src/synth/sources/input/live/live_input.cpp raw=0 boundary=1
