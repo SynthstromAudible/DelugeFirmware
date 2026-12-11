@@ -151,11 +151,6 @@ namespace {
 }
 } // namespace
 
-#ifdef REPORT_CPU_USAGE
-#define REPORT_AVERAGE_NUM 10
-int32_t usageTimes[REPORT_AVERAGE_NUM];
-#endif
-
 extern "C" uint32_t getAudioSampleTimerMS() {
 	return AudioEngine::audioSampleTimer / 44.1;
 }
@@ -663,7 +658,6 @@ void songSwapAboutToHappen() {
 enum CullType { HARD, FORCE, SOFT_ALWAYS, SOFT };
 
 #define AUDIO_LOG_SIZE 64
-bool definitelyLog = false;
 #if DO_AUDIO_LOG
 
 double audioLogTimes[AUDIO_LOG_SIZE];

@@ -21,7 +21,7 @@
 #include <cstddef>
 
 /// @file
-/// @brief The component concepts: generator, processor, mixer, control generator, converter.
+/// @brief The component concepts: generator, processor, mixer, control generator.
 ///
 /// These describe the *static* interface a component exposes — a per-sample/vector
 /// `render(...)` (the inlined hot path) and a block `render_block(...)`. Runtime
@@ -83,12 +83,6 @@ concept mixer = block_mixer<M> && sample_mixer<M>;
 template <typename G>
 concept control_generator = requires(G g, std::size_t n) {
 	{ g.advance(n) } -> std::same_as<typename G::value_type>;
-};
-
-/// @brief Converts a sample from one numeric domain to another (e.g. q31 <-> f32).
-template <typename C>
-concept converter = requires(C c, typename C::input_type s) {
-	{ c.render(s) } -> std::same_as<typename C::output_type>;
 };
 
 } // namespace deluge::dsp

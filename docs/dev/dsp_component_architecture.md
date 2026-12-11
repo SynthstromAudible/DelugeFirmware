@@ -71,7 +71,6 @@ and two more:
   arithmetic is per sample exposes `render()`. The one exception is
   `Phasor::advance()`, the per-sample phase step inside the oscillators, which
   keeps its name.
-- **`converter`**: `render(input_type) -> output_type`, between numeric domains.
 
 Every component exposes `value_type`. A stateful component is checked against its
 concept by a `static_assert` next to its definition, together with

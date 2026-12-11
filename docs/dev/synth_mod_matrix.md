@@ -11,7 +11,7 @@ describes the runtime as built; the design and its reasons are in the mod-matrix
 | `src/synth/matrix/descriptors.h` | What each param and cable is: its scope (voice or sound), chain (multiply, add, depth), curve, depth shape and source conversion |
 | `src/dsp/fixed/curves/param_curve.h` | The curves (`ParamCurve`, which `CurveKind` names): square, linear, bipolar, exponential, the release table |
 | `src/synth/matrix/program.h` | The compiled program: one `ScopeView` of tables per scope |
-| `src/synth/matrix/compiler.{h,cpp}` | `compile_program` (the routing into a program, in one block sized to fit), `copy_program` (a clone) |
+| `src/synth/matrix/compiler.{h,cpp}` | `compile_program` (the routing into a program, in one block sized to fit) |
 | `src/synth/matrix/matrix_block.h` | `MatrixBlock`: what a pass reads besides its program (each param's preset, each cable's depth) |
 | `src/synth/matrix/matrix_fixed.h` | `MatrixFixed`: the q31 numeric core, scalar functions and their Argon four-lane forms |
 | `src/synth/matrix/evaluator.{h,cpp}` | `Evaluator<B>`: a scope's pass over a numeric core `B` |
