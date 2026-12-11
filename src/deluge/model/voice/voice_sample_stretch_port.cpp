@@ -153,7 +153,7 @@ SeatResult VoiceSampleStretchPort::seat_and_swap(int32_t frame, deluge::dsp::UQ<
 		return SeatResult::NotReady;
 	}
 	const ReadHead::ReadBounds bounds{.loop_start_frame =
-	                                      loop == LoopType::LOW_LEVEL
+	                                      loop == LoopType::LowLevel
 	                                          ? std::optional<int32_t>(VoiceSample::loopStartFrame(guide_, sample_))
 	                                          : std::nullopt,
 	                                  .endless_silence = false};
@@ -169,7 +169,7 @@ bool VoiceSampleStretchPort::read(Head head, std::span<deluge::dsp::Q<31>> out, 
 	const uint8_t which = slot(head);
 	const Direction direction = guide_->playDirection == 1 ? Direction::FORWARD : Direction::REVERSE;
 	const ReadHead::ReadBounds bounds{.loop_start_frame =
-	                                      params_.loop == LoopType::LOW_LEVEL
+	                                      params_.loop == LoopType::LowLevel
 	                                          ? std::optional<int32_t>(VoiceSample::loopStartFrame(guide_, sample_))
 	                                          : std::nullopt,
 	                                  .endless_silence = false};

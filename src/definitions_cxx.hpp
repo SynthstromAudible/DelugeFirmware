@@ -36,6 +36,8 @@
 #include "synth/modulation/patch_source.h"
 #include "synth/types/lfo_type.h"
 #include "synth/types/limits.h"
+#include "synth/types/loop_type.h"
+#include "synth/types/midi_characteristic.h"
 #include "synth/types/osc_type.h"
 #include "synth/types/polyphony_mode.h"
 #include "synth/types/sample_repeat_mode.h"
@@ -761,11 +763,7 @@ constexpr int32_t kMIDIKeyInputLatency = 100;
 
 constexpr int32_t kLinearRecordingEarlyFirstNoteAllowance = (100 * 44); // In samples;
 
-enum class LoopType {
-	NONE,
-	LOW_LEVEL,
-	TIMESTRETCHER_LEVEL_IF_ACTIVE, // Will cause low-level looping if no time-stretching;
-};
+using deluge::synth::LoopType;
 
 using deluge::project::SequenceDirection;
 constexpr auto kNumSequenceDirections = util::to_underlying(SequenceDirection::OBEY_PARENT);
@@ -851,10 +849,8 @@ enum BendRange {
 	BEND_RANGE_FINGER_LEVEL = deluge::synth::kBendRangeFingerLevel,
 };
 
-enum class MIDICharacteristic {
-	NOTE,
-	CHANNEL,
-};
+using deluge::synth::MidiCharacteristic;
+using MIDICharacteristic = deluge::synth::MidiCharacteristic;
 
 enum class IndependentNoteRowLengthIncrease {
 	DOUBLE,

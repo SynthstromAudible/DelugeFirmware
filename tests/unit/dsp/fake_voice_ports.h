@@ -34,7 +34,7 @@ public:
 	[[nodiscard]] bool pitch_and_speed_independent() const override { return false; }
 	[[nodiscard]] int32_t time_stretch_amount() const override { return 0; }
 	[[nodiscard]] uint32_t sequence_sync_length_ticks() const override { return 0; }
-	[[nodiscard]] LoopType looping_type() const override { return LoopType::NONE; }
+	[[nodiscard]] LoopType looping_type() const override { return LoopType::None; }
 	[[nodiscard]] LoopPoints loop_points() const override { return {.start = 0, .end = frames_ * kBytesPerFrame}; }
 	[[nodiscard]] uint64_t time_per_internal_tick_big() const override { return 0; }
 	[[nodiscard]] int64_t synced_num_samples_in() const override { return 0; }

@@ -69,7 +69,7 @@ public:
 	/// The playing note, after the arpeggiator.
 	[[nodiscard]] int32_t note_code() const { return note_code_after_arpeggiation_; }
 	/// The note before the arpeggiator, or the MIDI channel it came on.
-	[[nodiscard]] int32_t input_characteristic(MIDICharacteristic which) const {
+	[[nodiscard]] int32_t input_characteristic(MidiCharacteristic which) const {
 		return input_characteristics_[std::to_underlying(which)];
 	}
 	/// A note-off came while note tails were not allowed, and was only remembered.
@@ -199,7 +199,7 @@ private:
 
 	dsp::fixed::FilterSet filter_set_;
 
-	// The note before the arpeggiator and the MIDI channel it came on, indexed by MIDICharacteristic
+	// The note before the arpeggiator and the MIDI channel it came on, indexed by MidiCharacteristic
 	std::array<int32_t, 2> input_characteristics_{};
 	int32_t note_code_after_arpeggiation_{};
 

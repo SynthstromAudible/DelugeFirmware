@@ -76,7 +76,7 @@ SampleStretcher::Motion motion(uint32_t ratio = 3u << 23, uint32_t increment = 1
 	return {.ratio = Ratio::from_raw(ratio), .increment = Increment::from_raw(increment), .direction = d};
 }
 
-SampleStretcher::Part part(SampleStretcher::Motion m, int32_t frames = kBlock, LoopType loop = LoopType::NONE) {
+SampleStretcher::Part part(SampleStretcher::Motion m, int32_t frames = kBlock, LoopType loop = LoopType::None) {
 	return {
 	    .frames = frames, .motion = m, .loop = loop, .writing_cache = false, .cache_in_use = false, .out_channels = 2};
 }
@@ -87,7 +87,7 @@ StretchAmplitude amplitude() {
 
 /// Renders @p blocks blocks, each a part of kBlock frames with the budget starting afresh.
 SampleStretcher::PartOutcome blocks(SampleStretcher& s, Rig& rig, SampleStretcher::Motion m, int32_t count,
-                                    LoopType loop = LoopType::NONE) {
+                                    LoopType loop = LoopType::None) {
 	SampleStretcher::PartOutcome outcome{.note_ended = false, .amplitude = amplitude()};
 	for (int32_t i = 0; i < count && !outcome.note_ended; i++) {
 		rig.budget.new_routine();
@@ -115,7 +115,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 	it("begins plain with one draw, a shadow and a first hop at 200 ± 32 (S1, X3)", _ {
 		Rig rig;
 		SampleStretcher s;
-		const bool begun = s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::NONE,
+		const bool begun = s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::None,
 		                           SampleStretcher::Plain{});
 		expect(begun ? 1 : 0).to_equal(1);
 		expect(rig.noise.state()).to_equal(draw(kSeed, 1));
@@ -131,7 +131,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 	it("reads the shadow once at level 0 in its first segment, then plays solo", _ {
 		Rig rig;
 		SampleStretcher s;
-		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::NONE,
+		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::None,
 		              SampleStretcher::Plain{});
 		(void)blocks(s, rig, motion(), 1);
 		expect(static_cast<int32_t>(rig.port.reads.size())).to_equal(2);
@@ -151,7 +151,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 		rig.port.start_byte = FakeStretchPort::kDataStart + (3000 * 4);
 		SampleStretcher s;
 		const bool begun = s.begin(rig.port, rig.ctx, SourcePosition(int64_t{9000} << 24),
-		                           motion(1u << 24, 1u << 25), LoopType::NONE, SampleStretcher::Fudge{40});
+		                           motion(1u << 24, 1u << 25), LoopType::None, SampleStretcher::Fudge{40});
 		expect(begun ? 1 : 0).to_equal(1);
 		expect(rig.noise.state()).to_equal(kSeed);
 		expect(rig.port.seat_calls[0].frame).to_equal(3000 - deluge::synth::fudge_into(40, Increment::from_raw(1u << 25)));
@@ -164,7 +164,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 		rig.port.start_byte = FakeStretchPort::kDataStart + (3000 * 4);
 		SampleStretcher s;
 		const bool begun = s.begin(rig.port, rig.ctx, SourcePosition(int64_t{9000} << 24),
-		                           motion(1u << 24, 1u << 25), LoopType::NONE, SampleStretcher::Fudge{0});
+		                           motion(1u << 24, 1u << 25), LoopType::None, SampleStretcher::Fudge{0});
 		expect(begun ? 1 : 0).to_equal(1);
 		expect(s.is_fudge() ? 1 : 0).to_equal(0);
 		expect(static_cast<int32_t>(rig.port.seat_calls.size())).to_equal(0);
@@ -177,14 +177,14 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 		rig.port.start_byte = FakeStretchPort::kDataStart + (3000 * 4);
 		rig.port.seats = {SeatResult::NotReady};
 		SampleStretcher s;
-		expect(s.begin(rig.port, rig.ctx, SourcePosition(int64_t{9000} << 24), motion(1u << 24), LoopType::NONE,
+		expect(s.begin(rig.port, rig.ctx, SourcePosition(int64_t{9000} << 24), motion(1u << 24), LoopType::None,
 		               SampleStretcher::Fudge{40}) ? 1 : 0).to_equal(0);
 	});
 
 	it("hops through the planner, the aligner and the seat in hopEnd's order", _ {
 		Rig rig;
 		SampleStretcher s;
-		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::NONE,
+		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::None,
 		              SampleStretcher::Plain{});
 		const int32_t marks = rig.port.mark_count();
 		(void)blocks(s, rig, motion(), 2); // 256 frames: past the first hop, at most 231
@@ -211,7 +211,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 		Rig rig;
 		rig.port.seats = {SeatResult::NotReady};
 		SampleStretcher s;
-		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::NONE,
+		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::None,
 		              SampleStretcher::Plain{});
 		rig.port.missing_from = 0; // the start's frame is not resident: the retry reservation is kept there
 		(void)blocks(s, rig, motion(), 2);
@@ -232,7 +232,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 		Rig rig(6000);
 		SampleStretcher s;
 		const auto fast = motion(2u << 24);
-		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5900} << 24), fast, LoopType::NONE,
+		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5900} << 24), fast, LoopType::None,
 		              SampleStretcher::Plain{});
 		(void)blocks(s, rig, fast, 2);
 		expect(static_cast<int32_t>(rig.port.seat_calls.size())).to_equal(0);
@@ -251,15 +251,15 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 		expect(bad).to_equal(std::size_t{0});
 		Rig rig;
 		SampleStretcher s;
-		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::LOW_LEVEL,
+		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::LowLevel,
 		              SampleStretcher::Plain{});
-		s.wrap_to(rig.port, rig.ctx, SourcePosition(int64_t{100} << 24), part(motion(), kBlock, LoopType::LOW_LEVEL));
+		s.wrap_to(rig.port, rig.ctx, SourcePosition(int64_t{100} << 24), part(motion(), kBlock, LoopType::LowLevel));
 		expect(static_cast<int32_t>(rig.port.seat_calls.size())).to_equal(0); // the newer reads: the next hop will do
 		rig.port.newer_alive = false;
-		(void)blocks(s, rig, motion(), 1, LoopType::LOW_LEVEL);
+		(void)blocks(s, rig, motion(), 1, LoopType::LowLevel);
 		expect(s.newer_reading() ? 1 : 0).to_equal(0);
 		rig.port.newer_alive = true;
-		s.wrap_to(rig.port, rig.ctx, SourcePosition(int64_t{100} << 24), part(motion(), kBlock, LoopType::LOW_LEVEL));
+		s.wrap_to(rig.port, rig.ctx, SourcePosition(int64_t{100} << 24), part(motion(), kBlock, LoopType::LowLevel));
 		expect(static_cast<int32_t>(rig.port.seat_calls.size())).to_equal(1);
 		expect(s.newer_reading() ? 1 : 0).to_equal(1);
 	});
@@ -291,7 +291,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 		Rig rig;
 		const std::vector<std::byte> cache(6 * 300, std::byte{0x11});
 		SampleStretcher s;
-		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::NONE,
+		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::None,
 		              SampleStretcher::FromCacheTail{.window = cache_window(cache, 6 * 200), .channels = 2});
 		expect(rig.tails.free_count()).to_equal(7);
 		(void)blocks(s, rig, motion(), 1);
@@ -299,7 +299,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 		(void)blocks(s, rig, motion(), 2);
 		expect(rig.tails.free_count()).to_equal(8);
 		SampleStretcher none;
-		(void)none.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::NONE,
+		(void)none.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::None,
 		                 SampleStretcher::FromCacheTail{.window = cache_window(cache, 0), .channels = 2});
 		expect(rig.tails.free_count()).to_equal(8);
 	});
@@ -309,7 +309,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 		const std::vector<std::byte> cache(6 * 300, std::byte{0x22});
 		std::array<SampleStretcher, 10> s{};
 		for (int32_t i = 0; i < 9; i++) {
-			(void)s[i].begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::NONE,
+			(void)s[i].begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::None,
 			                 SampleStretcher::FromCacheTail{.window = cache_window(cache, 6 * 200), .channels = 2});
 		}
 		expect(rig.tails.free_count()).to_equal(0);
@@ -321,7 +321,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 		expect(rig.port.reads[reads + 1].gain.level.raw()).to_equal(0);
 		s[3].end(rig.port, rig.ctx);
 		expect(rig.tails.free_count()).to_equal(1);
-		(void)s[9].begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::NONE,
+		(void)s[9].begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::None,
 		                 SampleStretcher::FromCacheTail{.window = cache_window(cache, 6 * 200), .channels = 2});
 		expect(rig.tails.free_count()).to_equal(0);
 	});
@@ -335,11 +335,11 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 			const auto m = phase >= 3 ? motion(2u << 24) : motion();
 			const int64_t at = phase >= 3 ? 5900 : 5000;
 			if (phase == 2) {
-				(void)s.begin(rig.port, rig.ctx, SourcePosition(at << 24), m, LoopType::NONE,
+				(void)s.begin(rig.port, rig.ctx, SourcePosition(at << 24), m, LoopType::None,
 				              SampleStretcher::FromCacheTail{.window = cache_window(cache, 6 * 200), .channels = 2});
 			}
 			else {
-				(void)s.begin(rig.port, rig.ctx, SourcePosition(at << 24), m, LoopType::NONE, SampleStretcher::Plain{});
+				(void)s.begin(rig.port, rig.ctx, SourcePosition(at << 24), m, LoopType::None, SampleStretcher::Plain{});
 			}
 			if (phase == 1) {
 				(void)blocks(s, rig, m, 1); // Solo
@@ -355,7 +355,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 			bad += rig.port.holds == rig.port.drops ? 0 : 1;
 			bad += rig.tails.free_count() == 8 ? 0 : 1;
 			rig.noise.seed(kSeed);
-			(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::NONE,
+			(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::None,
 			              SampleStretcher::Plain{});
 			bad += s.clock().to_hop() == HopClock::first_hop(draw(kSeed, 1)).to_hop() ? 0 : 1;
 			bad += (s.newer_reading() && s.sounding() && !s.is_fudge()) ? 0 : 1;
@@ -367,7 +367,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 		Rig rig(4'000'000);
 		SampleStretcher s;
 		const auto far = motion(UINT32_MAX, 1u << 16);
-		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{1000} << 24), far, LoopType::NONE,
+		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{1000} << 24), far, LoopType::None,
 		              SampleStretcher::Plain{});
 		(void)blocks(s, rig, far, 64);
 		std::size_t bad = 0;
@@ -382,7 +382,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 		Rig rig;
 		rig.port.meet = true;
 		SampleStretcher s;
-		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::NONE,
+		(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::None,
 		              SampleStretcher::Plain{});
 		expect(s.may_end(rig.port, Ratio::from_raw(1u << 24), false, 0) ? 1 : 0).to_equal(0);
 		(void)blocks(s, rig, motion(), 1);
@@ -396,7 +396,7 @@ describe sample_stretcher_spec_body("deluge::synth::SampleStretcher", ${
 			Rig rig;
 			rig.port.synced = synced;
 			SampleStretcher s;
-			(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::NONE,
+			(void)s.begin(rig.port, rig.ctx, SourcePosition(int64_t{5000} << 24), motion(), LoopType::None,
 			              SampleStretcher::Plain{});
 			(void)blocks(s, rig, motion(), 2);
 			return rig.port.seat_calls.at(0).frame;

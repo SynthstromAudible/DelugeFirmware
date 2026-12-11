@@ -20,6 +20,8 @@
 #include "plugin/types/voice_priority.h"
 #include "synth/modulation/patch_source.h"
 #include "synth/types/limits.h"
+#include "synth/types/loop_type.h"
+#include "synth/types/midi_characteristic.h"
 
 #include <cppspec.hpp>
 #include <cstddef>
@@ -55,8 +57,18 @@ describe synth_limits_spec_body("the synth's limits", ${
 		expect(deluge::plugin::kNumVoicePriorities).to_equal(std::size_t{3});
 	});
 });
+
+describe synth_types_body("the synth's loop and MIDI-characteristic words", ${
+	it("keeps LoopType's and MidiCharacteristic's numbers", _ {
+		expect(std::to_underlying(LoopType::None)).to_equal(0);
+		expect(std::to_underlying(LoopType::LowLevel)).to_equal(1);
+		expect(std::to_underlying(LoopType::TimeStretcherLevelIfActive)).to_equal(2);
+		expect(std::to_underlying(MidiCharacteristic::Note)).to_equal(0);
+		expect(std::to_underlying(MidiCharacteristic::Channel)).to_equal(1);
+	});
+});
 // clang-format on
 
 } // namespace
 
-DELUGE_SPEC(synth_limits_spec, synth_limits_spec_body)
+DELUGE_SPEC(synth_limits_spec, synth_limits_spec_body, synth_types_body)

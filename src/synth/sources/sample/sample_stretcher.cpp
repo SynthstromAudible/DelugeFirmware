@@ -244,7 +244,7 @@ void SampleStretcher::hop(SampleStretchPort& port, StretchContext& context, cons
 	                       .length_frames = facts.length_frames,
 	                       .shape = shape,
 	                       .loop = std::nullopt};
-	if (part.loop == LoopType::TIMESTRETCHER_LEVEL_IF_ACTIVE && facts.loop_ahead) {
+	if (part.loop == LoopType::TimeStretcherLevelIfActive && facts.loop_ahead) {
 		request.loop = facts.loop_ahead;
 		request.loop->cache_in_use = part.cache_in_use;
 	}
@@ -372,7 +372,7 @@ SampleStretcher::PartOutcome SampleStretcher::render(SampleStretchPort& port, St
 			const HopClock::Segment s = clock_.segment(*context.budget, rest);
 			if (s.turn == HopClock::Turn::Hop) {
 				hop(port, context, part);
-				if (!part.writing_cache && part.loop == LoopType::NONE && !sounding()) {
+				if (!part.writing_cache && part.loop == LoopType::None && !sounding()) {
 					return {.note_ended = true, .amplitude = amplitude};
 				}
 				frames = clock_.frames(rest);
@@ -387,7 +387,7 @@ SampleStretcher::PartOutcome SampleStretcher::render(SampleStretchPort& port, St
 		read_heads(port, context, part, segment, frames, segment_level(amplitude, part.writing_cache));
 
 		position_.advance(combined, frames, part.motion.direction);
-		if (!part.writing_cache && part.loop == LoopType::NONE && !sounding()) {
+		if (!part.writing_cache && part.loop == LoopType::None && !sounding()) {
 			return {.note_ended = true, .amplitude = amplitude};
 		}
 		clock_.advance(frames);

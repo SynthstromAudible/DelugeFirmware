@@ -67,8 +67,8 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup, const SoundConfig& co
                     const deluge::synth::NoteOnEvent& event, deluge::synth::VoiceClock clock, size_t num_active_voices,
                     dsp::fixed::Cong& noise) {
 	noise_ = &noise;
-	input_characteristics_[std::to_underlying(MIDICharacteristic::NOTE)] = event.note_before_arp;
-	input_characteristics_[std::to_underlying(MIDICharacteristic::CHANNEL)] = event.midi_channel;
+	input_characteristics_[std::to_underlying(MidiCharacteristic::Note)] = event.note_before_arp;
+	input_characteristics_[std::to_underlying(MidiCharacteristic::Channel)] = event.midi_channel;
 	note_code_after_arpeggiation_ = event.note_after_arp;
 	override_amplitude_envelope_release_rate_ = 0;
 
@@ -197,8 +197,8 @@ void Voice::expression_event_smooth(int32_t new_value, int32_t s) {
 void Voice::change_note(const deluge::synth::NoteSetup& setup, const SoundConfig& config,
                         int32_t note_before_arpeggiation, int32_t note_after_arpeggiation, int32_t midi_channel,
                         std::span<const int16_t, kNumExpressionDimensions> mpe) {
-	input_characteristics_[std::to_underlying(MIDICharacteristic::NOTE)] = note_before_arpeggiation;
-	input_characteristics_[std::to_underlying(MIDICharacteristic::CHANNEL)] = midi_channel;
+	input_characteristics_[std::to_underlying(MidiCharacteristic::Note)] = note_before_arpeggiation;
+	input_characteristics_[std::to_underlying(MidiCharacteristic::Channel)] = midi_channel;
 	note_code_after_arpeggiation_ = note_after_arpeggiation;
 
 	// We definitely want to go to these values smoothly. Probably wish it was even smoother... Actually nah this sounds

@@ -120,7 +120,7 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 			bool use_cache = true;
 			// If looping, make sure the loop isn't too short. If so, caching just wouldn't sound good /
 			// accurate
-			if (looping_type != LoopType::NONE) {
+			if (looping_type != LoopType::None) {
 				SamplePlaybackPort::LoopPoints loop = port_->loop_points();
 
 				int32_t loop_length = loop.end - loop.start;
