@@ -132,6 +132,12 @@ constexpr std::string_view kParamPadsHeld = "c root=t ui=t auto=p ";
 /// @brief The presses a legacy model counts when a two-pad press shows both ends on `main`: the mask holds from there
 ///        until no pad is held, as `main` keeps them until the press's last pad is let go.
 constexpr uint8_t kTwoPadPresses = 2;
+/// @brief A legacy model with the param editor open, whatever is over it.
+constexpr std::string_view kParamEditorOpen = " auto=p ";
+/// @brief The D-row the param editor's press screen stands for: `main`'s setAutomationParameterValue draws the pressed
+///        value straight (renderDisplay) and keeps it on the screen after the release until the playhead changes the
+///        lane, where legacy's frames show the playhead's value.
+constexpr uint16_t kPressScreenRow = 318;
 /// @brief The D-row SHIFT in the sound menu over the param editor stands for: `main` draws its shortcut overlay, where
 ///        legacy's frames kept the param editor's pads.
 constexpr uint16_t kMenuShortcutOverlayRow = 308;
@@ -970,6 +976,9 @@ std::vector<LedgerCase> walks() {
 std::vector<LedgerCase> all_cases() {
 	std::vector<LedgerCase> out = cases();
 	std::ranges::move(walks(), std::back_inserter(out));
+	for (LedgerCase& lc : out) {
+		lc.c.mask.mask_press_screen(kPressScreenRow, kParamEditorOpen);
+	}
 	return out;
 }
 
