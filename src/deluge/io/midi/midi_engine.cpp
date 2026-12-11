@@ -215,6 +215,10 @@ void MidiEngine::sendUsbMidi(Message message, int32_t filter) {
 			for (int32_t p = 0; p <= maxPort; p++) {
 				// if device exists, it's not port 3 (for sysex)
 				const deluge::midi::Device* device = connectedDevice->cable[p];
+				// A device on several cables (a hosted one) is sent to once, on its first
+				if (std::ranges::contains(std::span{connectedDevice->cable, static_cast<size_t>(p)}, device)) {
+					continue;
+				}
 				const bool sysexPort = device != nullptr && device->kind() == deluge::midi::DeviceKind::Upstream
 				                       && device->upstream_port() == deluge::midi::UpstreamPort::Sysex;
 				if (device != nullptr && !sysexPort) {

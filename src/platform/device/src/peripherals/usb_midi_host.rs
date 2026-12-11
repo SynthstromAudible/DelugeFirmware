@@ -131,8 +131,9 @@ pub mod endpoints {
     use crate::peripherals::hosted_midi::SLOTS;
     use crate::sys::DelugeUsbEndpoint;
 
-    /// Packets a hosted device takes at a time: the room the app sees, however much it already sent.
-    const ROOM: usize = 64;
+    /// Packets a hosted device's queue holds, as the board's (the SDK's `MIDI_TX_DEPTH`): what the app sent and a
+    /// test has not taken fills it.
+    const ROOM: usize = 16;
 
     /// A plugged-in device.
     struct Endpoint {
@@ -156,19 +157,38 @@ pub mod endpoints {
         with(slot, |e| e.details.generation).unwrap_or(0)
     }
 
+    /// [`generation`]: the seam has no bookkeeping to skip.
+    pub fn current(slot: usize) -> u32 {
+        generation(slot)
+    }
+
     /// `slot`'s device's details.
     pub fn endpoint(slot: usize) -> Option<DelugeUsbEndpoint> {
         with(slot, |e| e.details)
     }
 
-    /// Packets `slot`'s device takes now.
-    pub fn free(slot: usize) -> usize {
-        with(slot, |_| ROOM).unwrap_or(0)
+    /// Packets `slot`'s device takes now; 0 unless it is the device given `generation`.
+    pub fn free(slot: usize, generation: u32) -> usize {
+        with(slot, |e| {
+            if e.details.generation == generation {
+                ROOM.saturating_sub(e.output.len() / PACKET_BYTES)
+            } else {
+                0
+            }
+        })
+        .unwrap_or(0)
     }
 
-    /// Hand `packet` to `slot`'s device; false for an empty slot.
-    pub fn send(slot: usize, packet: [u8; PACKET_BYTES]) -> bool {
-        with(slot, |e| e.output.extend_from_slice(&packet)).is_some()
+    /// Hand `packet` to `slot`'s device; false for an empty slot or another device than the one given `generation`.
+    pub fn send(slot: usize, generation: u32, packet: [u8; PACKET_BYTES]) -> bool {
+        with(slot, |e| {
+            let same = e.details.generation == generation;
+            if same {
+                e.output.extend_from_slice(&packet);
+            }
+            same
+        })
+        .unwrap_or(false)
     }
 
     /// The oldest packet from `slot`'s device, stamped now.

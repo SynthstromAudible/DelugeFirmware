@@ -111,7 +111,9 @@ typedef struct DelugeMidiUmp {
 /// Read up to `max` received packets from `port` into `dst`; returns how many. Non-blocking. The BSP decodes the
 /// port's bytes or USB-MIDI 1.0 packets as it reads: DIN reads at most 12 bytes per call, the app's per-routine
 /// count; USB reads every waiting packet whose packets fit, and one USB-MIDI packet can complete two UMP packets, so a
-/// USB read needs `max` of at least 2 (below that it reads nothing). Ports with nothing connected read 0. [task]
+/// USB read needs `max` of at least 2 (below that it reads nothing). A hosted slot's packets are stamped when the
+/// board takes them from its USB host stack, which it does as the app reads: their stamps are at the app's read rate,
+/// not their arrival's. Ports with nothing connected read 0. [task]
 uint32_t deluge_midi_read_ump(DelugeMidiPort port, DelugeMidiUmp* dst, uint32_t max) DELUGE_NOEXCEPT;
 
 /// Service the MIDI transport: pump all MIDI transport state machines,

@@ -53,9 +53,9 @@ rza1_hal::bind_interrupts!(struct UsbIrqs {
 
 /// USB0's interrupt in either role, with its time metered: it carries control requests and MIDI, inside whatever it
 /// interrupts.
-struct MeteredDeviceInterrupt;
+struct MeteredUsbInterrupt;
 
-impl rza1_hal::interrupt::Handler<rza1_hal::interrupt::typelevel::USB0> for MeteredDeviceInterrupt {
+impl rza1_hal::interrupt::Handler<rza1_hal::interrupt::typelevel::USB0> for MeteredUsbInterrupt {
     unsafe fn on_interrupt() {
         let began = crate::services::deluge_cycle_count();
         // SAFETY: the caller's contract: this is USB0's interrupt.
@@ -71,7 +71,7 @@ impl rza1_hal::interrupt::Handler<rza1_hal::interrupt::typelevel::USB0> for Mete
 }
 
 rza1_hal::bind_interrupts!(struct MeteredUsbIrqs {
-    USB0 => MeteredDeviceInterrupt;
+    USB0 => MeteredUsbInterrupt;
 });
 
 /// [`STARTED`]'s states: not started, started with USB-MIDI only, started with audio as well.
@@ -97,7 +97,7 @@ pub fn is_host() -> bool {
 
 /// Binds USB0's interrupt to the metered handler, after an `init_*_mode` bound its own.
 fn bind_metered() {
-    rza1_hal::interrupt::bind::<rza1_hal::interrupt::typelevel::USB0, MeteredDeviceInterrupt>(
+    rza1_hal::interrupt::bind::<rza1_hal::interrupt::typelevel::USB0, MeteredUsbInterrupt>(
         MeteredUsbIrqs,
     );
 }

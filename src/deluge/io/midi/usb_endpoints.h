@@ -36,8 +36,9 @@ public:
 	void poll();
 
 private:
-	/// Connect @p endpoint, the device the board reports in @p slot.
-	static void connect(uint8_t slot, const DelugeUsbEndpoint& endpoint);
+	/// Connect @p endpoint, the device the board reports in @p slot. False when it could not be (out of RAM), so the
+	/// next poll tries again; a device with no cables is not connected, and true.
+	static bool connect(uint8_t slot, const DelugeUsbEndpoint& endpoint);
 	/// Disconnect whatever is connected in @p slot.
 	static void disconnect(uint8_t slot);
 

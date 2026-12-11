@@ -17,6 +17,7 @@
 
 #include "io/midi/usb_endpoints.h"
 #include "deluge/deluge.h" // usbInitializationPeriodComplete
+#include "gui/l10n/strings.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -53,23 +54,20 @@ void UsbEndpoints::poll() {
 		if (seen_[slot] != 0) {
 			disconnect(slot);
 		}
-		seen_[slot] = generation;
-		if (generation != 0) {
-			connect(slot, endpoint);
-		}
+		seen_[slot] = generation != 0 && connect(slot, endpoint) ? generation : 0;
 	}
 }
 
-void UsbEndpoints::connect(uint8_t slot, const DelugeUsbEndpoint& endpoint) {
+bool UsbEndpoints::connect(uint8_t slot, const DelugeUsbEndpoint& endpoint) {
 	const uint8_t cables = std::min(std::max(endpoint.cables_from_device, endpoint.cables_to_device), kMaxCables);
 	if (cables == 0) {
-		return; // nothing to read or send
+		return true; // nothing to read or send
 	}
 	std::string name{endpoint.name, std::find(std::begin(endpoint.name), std::end(endpoint.name), '\0')};
 	Device* device =
 	    MIDIDeviceManager::getOrCreateHostedMIDIDeviceFromDetails(&name, endpoint.vendor_id, endpoint.product_id);
 	if (device == nullptr) {
-		return; // out of RAM
+		return false; // out of RAM: the next poll tries again
 	}
 
 	ConnectedUSBMIDIDevice& connection = connectedUSBMIDIDevices[kController][slot];
@@ -78,7 +76,8 @@ void UsbEndpoints::connect(uint8_t slot, const DelugeUsbEndpoint& endpoint) {
 	for (uint8_t cable = 0; cable < cables; cable++) {
 		connection.cable[cable] = device;
 	}
-	connection.canHaveMIDISent = sent_midi(device->name());
+	// A device with no cables towards it (a source) has nothing to send on
+	connection.canHaveMIDISent = endpoint.cables_to_device > 0 && sent_midi(device->name());
 	(void)device->routes().add({.port = connection.port, .group = 0, .may_send = connection.canHaveMIDISent != 0});
 
 	MIDIDeviceManager::connectedNow(*device, slot);
@@ -92,6 +91,7 @@ void UsbEndpoints::connect(uint8_t slot, const DelugeUsbEndpoint& endpoint) {
 		text.append(" attached");
 		base::notify::notice(text, base::notify::Notice::Kind::Console);
 	}
+	return true;
 }
 
 void UsbEndpoints::disconnect(uint8_t slot) {
@@ -108,6 +108,9 @@ void UsbEndpoints::disconnect(uint8_t slot) {
 	midiEngine.forget_port(connection.port);
 	MIDIDeviceManager::recountSmallestMPEZones();
 	markMappingDevicesChanged();
+	if (usbInitializationPeriodComplete()) {
+		base::notify::notice(l10n::String::STRING_FOR_USB_DEVICE_DETACHED, base::notify::Notice::Kind::Console);
+	}
 }
 
 UsbEndpoints& usb_endpoints() {

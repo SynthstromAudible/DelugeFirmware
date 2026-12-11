@@ -410,6 +410,18 @@ void leg_no_send() {
 	g_pooled.routes().clear();
 }
 
+/// Runs @p n MIDI routines and returns what hosted slot @p slot's device was sent, taken after each, as the device's
+/// queue (16 packets) empties onto the bus.
+std::vector<Packet> drain_endpoint(uint8_t slot, int32_t n = kDrainRoutines) {
+	std::vector<Packet> sent;
+	for (int32_t i = 0; i < n; i++) {
+		drain(1);
+		const std::vector<Packet> more = take_endpoint(slot);
+		sent.insert(sent.end(), more.begin(), more.end());
+	}
+	return sent;
+}
+
 /// How many SysEx messages from Lumi Keys' manufacturer (00 21 10) @p packets carry.
 uint8_t lumi_sysex_count(const std::vector<Packet>& packets) {
 	const Bytes bytes = sysex_bytes(packets);
@@ -444,22 +456,18 @@ void leg_hosted_slots() {
 	      {2, deluge_midi_usb_host_port(0), deluge_midi_usb_host_port(2)});
 
 	(void)take_endpoint(2);
-	drain(5);
-	const uint8_t first = lumi_sysex_count(take_endpoint(0));
+	const uint8_t first = lumi_sysex_count(drain_endpoint(0, 20));
 	MIDIDeviceManager::slowRoutine();
-	drain(5);
-	const uint8_t again = lumi_sysex_count(take_endpoint(0));
+	const uint8_t again = lumi_sysex_count(drain_endpoint(0, 20));
 	deluge_host_usb_endpoint_detach(0);
 	plug(0); // replugged before the routine sees it go: a new device in the slot
 	MIDIDeviceManager::slowRoutine();
-	drain(5);
-	const uint8_t replugged = lumi_sysex_count(take_endpoint(0));
+	const uint8_t replugged = lumi_sysex_count(drain_endpoint(0, 20));
 	check("HOSTED-HOOK", {static_cast<uint8_t>(first > 0), again, static_cast<uint8_t>(replugged == first)}, {1, 0, 1});
 
 	midiEngine.send(device, Message::note_on(0, 0x3C, 0x40));
 	send_sysex(device, {0xF0, 0x01, 0x02, 0x03, 0x04, 0xF7});
-	drain(5);
-	check("HOSTED-SEND", flatten(take_endpoint(0)),
+	check("HOSTED-SEND", flatten(drain_endpoint(0)),
 	      {0x09, 0x90, 0x3C, 0x40, 0x04, 0xF0, 0x01, 0x02, 0x07, 0x03, 0x04, 0xF7});
 	deluge_host_usb_endpoint_detach(0);
 	deluge_host_usb_endpoint_detach(2);
@@ -504,8 +512,8 @@ void leg_endpoint_connect() {
 		}
 		sysex.push_back(0xF7);
 		send_sysex(*device, sysex);
-		drain(60);
-		got.push_back(static_cast<uint8_t>(sysex_bytes(take_endpoint(0)) == sysex));
+		// The device takes 16 packets at a time, as the board's queue does
+		got.push_back(static_cast<uint8_t>(sysex_bytes(drain_endpoint(0, 60)) == sysex));
 	}
 	check("ENDPOINT-CONNECT", got, {1, deluge_midi_usb_host_port(0), 1, 1});
 	deluge_host_usb_endpoint_detach(0);
@@ -544,6 +552,35 @@ void leg_endpoint_sink() {
 	}
 	check("ENDPOINT-SINK", flatten(take_endpoint(3)), {0x09, 0x90, 0x3C, 0x40});
 	deluge_host_usb_endpoint_detach(3);
+	MIDIDeviceManager::slowRoutine();
+}
+
+// A device with several cables is one device: what the app sends it goes once, on its first cable.
+void leg_endpoint_one_cable() {
+	fresh();
+	const DelugeUsbEndpoint seam = endpoint("MO-EP-TWO", 2, 2, 0x1209, 0x0ec2);
+	deluge_host_usb_endpoint_attach(5, &seam);
+	MIDIDeviceManager::slowRoutine();
+	midiEngine.sendUsbMidi(Message::note_on(0, 0x3C, 0x40), kMIDIOutputFilterNoMPE);
+	drain(5);
+	check("ENDPOINT-ONE-CABLE", flatten(take_endpoint(5)), {0x09, 0x90, 0x3C, 0x40});
+	deluge_host_usb_endpoint_detach(5);
+	MIDIDeviceManager::slowRoutine();
+}
+
+// A device with no cables towards it (a source) is never sent to: its route may not send, its connection takes no MIDI.
+void leg_endpoint_source() {
+	fresh();
+	const DelugeUsbEndpoint seam = endpoint("MO-EP-SOURCE", 1, 0, 0x1209, 0x0ec3);
+	deluge_host_usb_endpoint_attach(1, &seam);
+	MIDIDeviceManager::slowRoutine();
+	deluge::midi::Device* device = hosted_named("MO-EP-SOURCE");
+	const auto routes = device != nullptr ? device->routes().entries() : decltype(device->routes().entries()){};
+	check("ENDPOINT-SOURCE",
+	      {static_cast<uint8_t>(routes.size()), static_cast<uint8_t>(!routes.empty() && routes.front().may_send),
+	       connectedUSBMIDIDevices[0][1].canHaveMIDISent},
+	      {1, 0, 0});
+	deluge_host_usb_endpoint_detach(1);
 	MIDIDeviceManager::slowRoutine();
 }
 
@@ -617,7 +654,9 @@ constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_endpoint_connect,
                                leg_endpoint_replace,
                                leg_endpoint_sink,
-                               leg_endpoint_cables};
+                               leg_endpoint_cables,
+                               leg_endpoint_one_cable,
+                               leg_endpoint_source};
 
 void run_tick() {
 	switch (g_stage) {

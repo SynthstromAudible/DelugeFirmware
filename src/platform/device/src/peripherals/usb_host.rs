@@ -72,11 +72,15 @@ impl Slots {
         }
     }
 
-    /// Move what arrived to its device's slot; drop what came from a device no longer in one.
+    /// Move what arrived to its device's slot; drop what came from a device no longer in one. A device not yet given
+    /// a slot (it appeared since the last [`follow`](Self::follow)) is given one first, so its first packets stay.
     fn take_input(&mut self) {
         while let Some((id, packet)) = host::try_recv_midi() {
             let stamp =
                 crate::audio::capture_stamp::now_for(embassy_time::Instant::now().as_ticks());
+            if !self.slots.iter().any(|s| s.id == Some(id)) {
+                self.follow();
+            }
             if let Some(slot) = self.slots.iter_mut().find(|s| s.id == Some(id)) {
                 // A slot not read for a while keeps its oldest packets: what arrives on a full slot is dropped
                 let _ = slot.input.push_back((packet, stamp));
@@ -87,6 +91,22 @@ impl Slots {
     fn id(&self, slot: usize) -> Option<DeviceId> {
         self.slots.get(slot)?.id
     }
+}
+
+/// `slot`'s device's generation as last followed, without following the registry or sorting input: for writers,
+/// the audio context's among them.
+pub fn current(slot: usize) -> u32 {
+    with(|s| s.slots.get(slot).map_or(0, |slot| slot.generation))
+}
+
+/// `slot`'s device's id, if it is the one given `generation`.
+fn id_of(slot: usize, generation: u32) -> Option<DeviceId> {
+    with(|s| {
+        s.slots
+            .get(slot)
+            .filter(|slot| slot.generation == generation)?
+            .id
+    })
 }
 
 fn with<T>(f: impl FnOnce(&mut Slots) -> T) -> T {
@@ -138,14 +158,15 @@ fn copy_name(to: &mut [core::ffi::c_char], name: &str) {
     }
 }
 
-/// Packets `slot`'s device takes now.
-pub fn free(slot: usize) -> usize {
-    with(|s| s.id(slot)).map_or(0, |id| host::midi_handle(id).free())
+/// Packets `slot`'s device takes now; 0 unless it is the device given `generation`.
+pub fn free(slot: usize, generation: u32) -> usize {
+    id_of(slot, generation).map_or(0, |id| host::midi_handle(id).free())
 }
 
-/// Hand `packet` to `slot`'s device; false for an empty slot or a full queue.
-pub fn send(slot: usize, packet: [u8; 4]) -> bool {
-    with(|s| s.id(slot)).is_some_and(|id| host::midi_handle(id).try_send(packet).is_ok())
+/// Hand `packet` to `slot`'s device; false for an empty slot, another device than the one given
+/// `generation`, or a full queue.
+pub fn send(slot: usize, generation: u32, packet: [u8; 4]) -> bool {
+    id_of(slot, generation).is_some_and(|id| host::midi_handle(id).try_send(packet).is_ok())
 }
 
 /// The oldest packet from `slot`'s device, with its capture stamp.

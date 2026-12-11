@@ -24,8 +24,9 @@ const FIRST_HOSTED_PORT: DelugeMidiPort = 2;
 pub const SLOTS: usize = 6;
 /// Every port: DIN, the computer and the hosted slots.
 pub const PORT_COUNT: u8 = FIRST_HOSTED_PORT + SLOTS as u8;
-/// The most packets one write can encode to: a SysEx batch's (the app's `SysexSender::kMaxBatch`, 8) four each.
-const MAX_WRITE_PACKETS: usize = 32;
+/// The most packets one write can encode to: a SysEx batch (the app's `SysexSender::kMaxBatch`, 8 UMP packets), whose
+/// packets carry six bytes each, two USB-MIDI packets' worth.
+const MAX_WRITE_PACKETS: usize = 16;
 
 #[cfg(target_os = "none")]
 use super::usb_host as backend;
@@ -53,12 +54,16 @@ static DECODERS: ReaderState<[(u32, UsbDecoder); SLOTS]> =
 
 /// Write `packets` to `slot`'s device, all or none: false (and nothing sent) when the slot is empty or its device
 /// can't take every packet they encode to.
+///
+/// Called from the audio context too: it looks up only the slot's device, leaving the board's bookkeeping (devices
+/// that came and went, input to sort) to the app's reads.
 pub fn write(slot: usize, packets: &[Ump]) -> bool {
-    let generation = backend::generation(slot);
-    if generation == 0 {
-        return false;
-    }
     critical_section::with(|cs| {
+        // The device the packets are encoded for and sent to, the same one throughout
+        let generation = backend::current(slot);
+        if generation == 0 {
+            return false;
+        }
         let mut encoders = ENCODERS.borrow_ref_mut(cs);
         let (seen, encoder) = &mut encoders[slot];
         if *seen != generation {
@@ -74,12 +79,12 @@ pub fn write(slot: usize, packets: &[Ump]) -> bool {
                 }
             }
         }
-        if out.len() > backend::free(slot) {
+        if out.len() > backend::free(slot, generation) {
             return false;
         }
         for packet in out {
-            // Room was checked above; a device that went meanwhile takes nothing more.
-            if !backend::send(slot, packet) {
+            // Room was checked above, and the device can't change inside this critical section.
+            if !backend::send(slot, generation, packet) {
                 return false;
             }
         }
@@ -90,10 +95,11 @@ pub fn write(slot: usize, packets: &[Ump]) -> bool {
 
 /// Bytes of MIDI 1.0 stream `slot`'s device can take now: its free packets times three; 0 for an empty slot.
 pub fn room(slot: usize) -> u32 {
-    if backend::generation(slot) == 0 {
+    let generation = backend::current(slot);
+    if generation == 0 {
         return 0;
     }
-    (backend::free(slot) * 3) as u32
+    (backend::free(slot, generation) * 3) as u32
 }
 
 /// Read up to `max` UMP packets from `slot`'s device into `put`; returns how many.
