@@ -416,6 +416,60 @@ struct Envelope {
 		return s.v;
 	}
 
+	/// @brief step4's bound (look_ahead_kernel): its levels no further from the run's map stepped in double than the
+	/// exact steps are, plus 2^-18. Not 2^-18 against the steps themselves: with a slope near 1 the steps keep every
+	/// rounding through a run (to 3.6e-6 over 128 samples), which the closed form, rounding once a group, does not.
+	/// A run starts from its level anchored on the curve (prepare_run), so neither error outlives a run, except
+	/// through a gate or a fade that starts from the level reached.
+	static constexpr f32 kLookAheadBound = 0x1p-18f;
+
+	/// @brief A run's map over four samples, built after its prepare_run (look_ahead): v at sample k of a group is
+	/// a^k·v + S_k·b + R_k·c, with S_k = Σ_{i<k} a^i and R_k = Σ_{j=1..k} j·a^(k−j), b taken before the group.
+	struct LookAhead {
+		Pack<f32, 4> powers{}; ///< Lane k − 1: a^k.
+		Pack<f32, 4> sums{};   ///< Lane k − 1: S_k.
+		Pack<f32, 4> rc{};     ///< Lane k − 1: R_k·c.
+	};
+
+	/// @brief The look-ahead form of the run @p s is in (its map, after prepare_run), computed in double and rounded
+	/// once per value.
+	[[nodiscard]] static LookAhead look_ahead(const State& s) {
+		const auto a = static_cast<double>(s.a);
+		const auto c = static_cast<double>(s.c);
+		std::array<double, 4> power{};
+		std::array<double, 4> sum{};
+		std::array<double, 4> r{};
+		double p = 1.;   // a^(k−1)
+		double acc = 0.; // S_(k−1)
+		double rk = 0.;  // R_(k−1)
+		for (std::size_t k = 0; k < 4; ++k) {
+			acc += p;                                   // S_k = S_(k−1) + a^(k−1)
+			rk = (rk * a) + static_cast<double>(k + 1); // R_k = a·R_(k−1) + k
+			p *= a;
+			power[k] = p;
+			sum[k] = acc;
+			r[k] = rk * c;
+		}
+		const auto f = [](double v) { return static_cast<f32>(v); };
+		return {.powers = Pack<f32, 4>::of(f(power[0]), f(power[1]), f(power[2]), f(power[3])),
+		        .sums = Pack<f32, 4>::of(f(sum[0]), f(sum[1]), f(sum[2]), f(sum[3])),
+		        .rc = Pack<f32, 4>::of(f(r[0]), f(r[1]), f(r[2]), f(r[3]))};
+	}
+
+	/// @brief Four samples of the run @p l describes, from @p s: their levels, @p s's level the last of them and its
+	/// offset moved by four exact steps' adds, so only the level carries the closed form's rounding.
+	[[nodiscard]] [[gnu::always_inline]] static Pack<f32, 4> step4(const LookAhead& l, State& s) {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		using P = Pack<f32, 4>;
+		const P v = ((l.powers * P{s.v}) + (l.sums * P{s.b})) + l.rc;
+		s.b = s.b + s.c;
+		s.b = s.b + s.c;
+		s.b = s.b + s.c;
+		s.b = s.b + s.c;
+		s.v = v.get(3);
+		return v;
+	}
+
 private:
 	/// A countdown with no gate pending.
 	static constexpr f32 kIdle = -1.f;

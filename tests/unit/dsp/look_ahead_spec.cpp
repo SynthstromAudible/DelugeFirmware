@@ -19,19 +19,24 @@
 // the parameter ranges. The SVF's is held against the same filter in double: no further from it than the exact steps
 // are, plus Svf::kLookAheadBound. At high Q the exact steps' own rounding, which the resonance amplifies, is more than
 // 2^-18 (measured to 8e-6 at Q 40 on full-scale noise), so a bound against the steps themselves would measure that.
+// The envelope's is held the same way, each run against its map stepped in double: within a run of 128 the exact
+// steps drift to 3.6e-6 (a slope near 1 keeps every rounding), the closed form to 3.7e-7.
 // Measured 2026-12-11 (x86; the A9 under qemu passes the same examples): over the grid, look-ahead's outputs were the
 // nearer to double in every cell (fc 0.3, Q 40: exact 8.3e-6, ahead 7.1e-6; fc 0.49, Q 40: 1.1e-5 against 3.7e-6).
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample_lanes.h"
+#include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/svf.h"
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cppspec.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <random>
 #include <span>
@@ -148,6 +153,103 @@ template <Svf::Mode M>
 	return over;
 }
 
+using Envelope = fp::Envelope;
+
+/// What an envelope's two renders came to: each one's largest |difference| from its runs in double (each run's map,
+/// from where its prepare_run anchored it), and the block ends where their stage (index, pending gates) differed.
+struct EnvelopeErrors {
+	double exact = 0.;
+	double ahead = 0.;
+	std::size_t stage_mismatches = 0;
+	std::size_t compared = 0;
+	/// Whether look-ahead is no further from double than the exact steps are, plus the form's bound.
+	[[nodiscard]] bool within() const { return ahead <= exact + static_cast<double>(Envelope::kLookAheadBound); }
+};
+
+[[nodiscard]] bool same_bits(f32 a, f32 b) {
+	return std::bit_cast<uint32_t>(a) == std::bit_cast<uint32_t>(b);
+}
+
+/// One block of @p n samples as a pool takes it (run_length, prepare_run, the run's samples), looking ahead or not;
+/// returns its largest |difference| from each run's map stepped in double.
+[[nodiscard]] double envelope_block(const Envelope::Coefficients& c, Envelope::State& s, std::size_t n, bool ahead) {
+	double worst = 0.;
+	for (std::size_t i = 0; i < n;) {
+		const std::size_t m = Envelope::run_length(c, s, n - i);
+		Envelope::prepare_run(c, s, m);
+		auto v = static_cast<double>(s.v);
+		auto b = static_cast<double>(s.b);
+		const auto a = static_cast<double>(s.a);
+		const auto dc = static_cast<double>(s.c);
+		const auto against = [&](f32 got) {
+			b += dc;
+			v = b + (v * a);
+			worst = std::max(worst, std::fabs(static_cast<double>(got) - v));
+		};
+		std::size_t j = 0;
+		if (ahead) {
+			const Envelope::LookAhead l = Envelope::look_ahead(s);
+			for (; j + 4 <= m; j += 4) {
+				const P4 y = Envelope::step4(l, s);
+				for (std::size_t k = 0; k < 4; ++k) {
+					against(y.get(k));
+				}
+			}
+		}
+		for (; j < m; ++j) {
+			against(Envelope::step<f32>(c, {}, s));
+		}
+		i += m;
+	}
+	return worst;
+}
+
+/// @p program for @p seconds through blocks cycling over @p blocks, exactly and looking ahead (each run's groups of
+/// four through look_ahead and step4, its m mod 4 samples through step). The gate goes off at 40% of the hold, on
+/// again at 60% (an attack from the level reached), and a fade starts at 85%.
+[[nodiscard]] EnvelopeErrors envelope_errors(const fp::Program& program, std::span<const std::size_t> blocks,
+                                             std::size_t seconds) {
+	const Envelope::Coefficients c = Envelope::coefficients({.program = program});
+	Envelope::State exact{};
+	Envelope::State ahead{};
+	Envelope::gate_on(c, exact);
+	Envelope::gate_on(c, ahead);
+	const std::size_t total = seconds * kSecond;
+	EnvelopeErrors d;
+	bool off = false;
+	bool on_again = false;
+	bool faded = false;
+	std::size_t at = 0;
+	for (std::size_t b = 0; at < total; ++b) {
+		if (!off && at >= total * 4 / 10) {
+			Envelope::gate_off(c, exact);
+			Envelope::gate_off(c, ahead);
+			off = true;
+		}
+		if (!on_again && at >= total * 6 / 10) {
+			Envelope::gate_on(c, exact);
+			Envelope::gate_on(c, ahead);
+			on_again = true;
+		}
+		if (!faded && at >= total * 85 / 100) {
+			Envelope::fade(exact, 2400.f);
+			Envelope::fade(ahead, 2400.f);
+			faded = true;
+		}
+		const std::size_t n = blocks[b % blocks.size()];
+		d.exact = std::max(d.exact, envelope_block(c, exact, n, false));
+		d.ahead = std::max(d.ahead, envelope_block(c, ahead, n, true));
+		d.stage_mismatches +=
+		    (same_bits(exact.index, ahead.index) && same_bits(exact.gate, ahead.gate)
+		     && same_bits(exact.release_gate, ahead.release_gate) && same_bits(exact.fade_gate, ahead.fade_gate))
+		        ? 0
+		        : 1;
+		d.compared += n;
+		at += n;
+	}
+	return d;
+}
+
 } // namespace
 
 // clang-format off
@@ -180,6 +282,51 @@ describe look_ahead_spec_body("Look-ahead forms", ${
 			}
 		}
 		expect(over).to_equal(std::size_t{0});
+	});
+	it("steps the envelope four samples at a time no further from its runs in double than its steps, every stage", _ {
+		constexpr std::array<std::size_t, 8> kBlocks{1, 2, 3, 4, 5, 7, 33, 128};
+		const std::array<fp::Program, 4> programs{
+		    fp::adsr(4800.f, 24000.f, 0.5f, 9600.f, {}),
+		    fp::adsr(4800.f, 24000.f, 0.5f, 9600.f, {.attack = 0.f, .decay = 0.f, .release = 0.f}),
+		    fp::adsr(9.f, 80.f, 0.3f, 110.f, {.attack = -6.f, .decay = 12.f, .release = 24.f}),
+		    fp::ad(1.f, 400000.f, {.attack = 0.f, .decay = 4.f})};
+		std::size_t over = 0;
+		std::size_t stage = 0;
+		std::size_t compared = 0;
+		for (const fp::Program& p : programs) {
+			const EnvelopeErrors d = envelope_errors(p, kBlocks, 10);
+			over += d.within() ? 0 : 1;
+			stage += d.stage_mismatches;
+			compared += d.compared;
+		}
+		expect(compared).to_be_greater_than(std::size_t{(4 * 10 * kSecond) - 1});
+		expect(over).to_equal(std::size_t{0});
+		expect(stage).to_equal(std::size_t{0});
+	});
+
+	it("leaves the envelope's offset where four steps leave it, bit for bit, whatever its map", _ {
+		std::mt19937 rng{3};
+		std::uniform_real_distribution<f32> unit{0.f, 1.f};
+		std::size_t mismatches = 0;
+		for (int t = 0; t < 10000; ++t) {
+			Envelope::State s{};
+			s.v = unit(rng);
+			s.a = t % 3 == 0 ? 1.f : 1.f - (unit(rng) * 0.01f);
+			s.b = unit(rng) - 0.5f;
+			s.c = t % 3 == 2 ? 0.f : (unit(rng) - 0.5f) * 1e-4f;
+			Envelope::State stepped = s;
+			const Envelope::LookAhead l = Envelope::look_ahead(s);
+			static_cast<void>(Envelope::step4(l, s));
+			for (int k = 0; k < 4; ++k) {
+				static_cast<void>(Envelope::step<f32>({}, {}, stepped));
+			}
+			mismatches += same_bits(s.b, stepped.b) ? 0 : 1;
+		}
+		expect(mismatches).to_equal(std::size_t{0});
+	});
+
+	it("declares the envelope a look-ahead kernel", _ {
+		expect(dsp::look_ahead_kernel<Envelope>).to_equal(true);
 	});
 });
 // clang-format on
