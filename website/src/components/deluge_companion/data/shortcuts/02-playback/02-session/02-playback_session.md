@@ -341,7 +341,7 @@ The top Audition pad (green) selects launch mode and the one below it (blue) sel
 press(GRID_LIT)
 ```
 
-In green (launch) mode, arms the clip to start or stop at the next loop. With SELECT IN GREEN MODE on, the clip arms when you release the pad.
+In green (launch) mode, arms the clip to start or stop at the next loop. With SELECT IN GREEN MODE on, a short tap arms it on release; holding it past HOLD PRESS TIME or turning a gold knob selects it instead.
 
 # Launch clip - immediately (grid layout)
 

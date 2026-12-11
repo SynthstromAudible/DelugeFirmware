@@ -428,7 +428,7 @@ Clip* MidiFollow::getSelectedClip() {
 	switch (uiType) {
 	case UIType::SESSION:
 		// if you're in session view, check if you're pressing a clip to control that clip
-		clip = sessionView.getClipForLayout();
+		clip = sessionView.getClipForSelection();
 		break;
 	case UIType::ARRANGER:
 		clip = arrangerView.getClipForSelection();
