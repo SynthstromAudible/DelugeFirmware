@@ -4549,10 +4549,11 @@ ActionResult SessionView::gridHandlePadsLaunchWithSelection(int32_t x, int32_t y
 			gridFirstPressedX = x;
 			gridFirstPressedY = y;
 
-			// Allow clip control (selection)
+			// Allow clip control (selection) while held. A short tap restores this selection on release.
 			currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
 			performActionOnPadRelease = true;
 			selectedClipTimePressed = AudioEngine::audioSampleTimer;
+			gridClipSelectedBeforePress = currentSong->getCurrentClip();
 			gridSelectClipForPulsing(*clip);
 			currentSong->setCurrentClip(clip);
 			view.displayOutputName(clip->output, true, clip);
@@ -4567,10 +4568,11 @@ ActionResult SessionView::gridHandlePadsLaunchWithSelection(int32_t x, int32_t y
 	}
 	else {
 		if (gridFirstPressedX == x && gridFirstPressedY == y) {
+			// A short tap only mutes or unmutes; holding past the hold time (or turning a knob) keeps the selection
 			if (isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) && performActionOnPadRelease
-			    && AudioEngine::audioSampleTimer - selectedClipTimePressed < kShortPressTime) {
-
+			    && isShortPress(selectedClipTimePressed)) {
 				gridHandlePadsLaunchToggleArming(clip, false);
+				currentSong->setCurrentClip(gridClipSelectedBeforePress);
 			}
 
 			clipPressEnded();
