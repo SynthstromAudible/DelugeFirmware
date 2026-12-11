@@ -1413,18 +1413,10 @@ struct FrozenReference {
 	/// For the scene's: the snapshot recorded on `main` that decides the case, or the ledger row the scene's frames
 	/// stand for where `next`'s legacy draws what `main` does not; for legacy's, the fix row a fixes' case pins.
 	std::string evidence;
-	/// Whether the scene's frames carry legacy's sidebar columns: the instrument clip's mute and audition columns,
-	/// which legacy's run of the same case lent them when they were recorded.
-	bool sidebar_from_legacy = false;
 };
 
 /// @brief The upstream `main` the emulator snapshots that decide a case were recorded on.
 inline constexpr std::string_view kMainImage = "main b6d9dafcd";
-
-/// @brief Whether @p lc's frames show the instrument clip's sidebar columns (`kClipSidebarRow`).
-inline bool shows_clip_sidebar(const LedgerCase& lc) {
-	return clip_sidebar_pads(lc).pads.any();
-}
 
 /// @brief Whether @p lc's model is the scene's because a display makes no lane: `main`'s and legacy's overview make a
 ///        kit row's expression set as they draw its pads, so a note added after it writes the note's expression nodes;
@@ -1442,8 +1434,8 @@ inline bool scene_decides(const LedgerCase& lc) {
 
 /// @brief Where @p lc's frozen frames come from: the scene's where `main` decides the case, sidebar and all (`next`'s
 ///        legacy draws an audition held through the velocity fold pressed, where `main` and the scene keep the note
-///        editor's blink); the scene's where it draws a CV clip's walked param editor as `main` does and legacy draws
-///        it blank, with legacy's sidebar columns where the case shows them; legacy's otherwise.
+///        editor's blink); the root view's where it draws a CV clip's walked param editor as `main` does and legacy
+///        draws it blank (row 218); legacy's otherwise.
 inline FrozenReference frozen_reference(const LedgerCase& lc) {
 	const FrozenFrom scene = lc.task == kRootViewTask ? FrozenFrom::RootView : FrozenFrom::Scene;
 	FrozenReference ref;
@@ -1463,20 +1455,14 @@ inline FrozenReference frozen_reference(const LedgerCase& lc) {
 		                    "which the note's add then writes"};
 	}
 	if (mask_of(lc).oled_d_row == kCvEditorScreenRow) {
-		ref = {.from = scene,
-		       .evidence = std::format("ledger row {}, open: the CV param editor's screen after the select walk, blank "
-		                               "on next's legacy; emulator a01-automation-cv on {}, to confirm at the flip",
-		                               kCvEditorScreenRow, kMainImage)};
+		return {.from = FrozenFrom::RootView,
+		        .evidence =
+		            std::format("ledger row {}, closed: the root view draws main's CV param editor and its gold "
+		                        "knobs write the lane, as emulator a01-automation-cv on {} shows",
+		                        kCvEditorScreenRow, kMainImage)};
 	}
-	else {
-		if (lc.ledger_row >= kFirstFixRow && lc.ledger_row <= kLastFixRow) {
-			ref.evidence = std::format("ledger row {}, fixed; legacy's frames carry it", lc.ledger_row);
-		}
-		return ref;
-	}
-	if (shows_clip_sidebar(lc)) {
-		ref.sidebar_from_legacy = true;
-		ref.evidence += std::format("; sidebar from legacy (row {})", kClipSidebarRow);
+	if (lc.ledger_row >= kFirstFixRow && lc.ledger_row <= kLastFixRow) {
+		ref.evidence = std::format("ledger row {}, fixed; legacy's frames carry it", lc.ledger_row);
 	}
 	return ref;
 }

@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <variant>
 
 namespace deluge::gui::shell_host::automation {
 
@@ -151,13 +152,25 @@ inline constexpr int32_t kKnobOffset = 64;
 	return owner ? bridge::lane_timing(owner->lane).loop_length : 0;
 }
 
+/// Whether the knobs are on @p clip, a CV clip: its track has no controls of its own, so the knobs hold no lane, yet
+/// `main`'s knobs act on the clip's own model stack (the expression lanes the automation view edits).
+[[nodiscard]] inline bool knobs_on_cv_clip(const ::Clip* clip) {
+	const auto* cv = std::get_if<deluge::ui::controls::NoControlsFocus>(&view.knobFocus().owner);
+	return clip != nullptr && cv != nullptr && cv->kind == deluge::ui::controls::NoControlsFocus::Kind::CvTrack
+	       && cv->clip_id == clip->id();
+}
+
 /// Whether the gold knobs act on a timeline other than @p address's: the song's for its own lanes, else its clip.
 [[nodiscard]] inline bool knobs_elsewhere(const project::ParamAddress& address) {
 	const ::TimelineCounter* const knobs = view.knobTimelineCounter();
 	if (address.owner.kind == project::OwnerId::Kind::SONG) {
 		return knobs != static_cast<const ::TimelineCounter*>(currentSong);
 	}
-	return knobs != static_cast<const ::TimelineCounter*>(clip_of(address.owner, address.clip_id));
+	const ::Clip* const clip = clip_of(address.owner, address.clip_id);
+	if (knobs == nullptr && knobs_on_cv_clip(clip)) {
+		return false;
+	}
+	return knobs != static_cast<const ::TimelineCounter*>(clip);
 }
 
 /// The view's timeline over a window: a column's left edge, as the view lays its columns out, triplets included.

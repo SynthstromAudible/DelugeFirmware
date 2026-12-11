@@ -9,7 +9,7 @@ overview_shortcut_in_and_out_synth_(stopped).txt	legacy	-
 overview_shortcut_in_and_out_kit_row_(stopped).txt	legacy	-
 overview_shortcut_in_and_out_kit_entire_(stopped).txt	legacy	-
 overview_shortcut_in_and_out_midi_(stopped).txt	legacy	-
-overview_shortcut_in_and_out_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+overview_shortcut_in_and_out_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 overview_shortcut_in_and_out_audio_(stopped).txt	legacy	-
 overview_shortcut_in_and_out_arrangement_(stopped).txt	legacy	-
 overview_absent_shortcut_synth_(stopped).txt	legacy	-
@@ -59,7 +59,7 @@ overview_gold_push_select_synth_(stopped).txt	legacy	-
 overview_gold_push_select_kit_row_(stopped).txt	legacy	-
 overview_gold_push_select_kit_entire_(stopped).txt	legacy	-
 overview_gold_push_select_midi_(stopped).txt	legacy	-
-overview_gold_push_select_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+overview_gold_push_select_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 overview_gold_push_select_audio_(stopped).txt	legacy	-
 overview_gold_push_select_arrangement_(stopped).txt	legacy	-
 overview_horizontal_synth_(stopped).txt	legacy	-
@@ -85,7 +85,7 @@ affect_entire_toggle_synth_(stopped).txt	legacy	-
 affect_entire_toggle_kit_row_(stopped).txt	legacy	-
 affect_entire_toggle_kit_entire_(stopped).txt	legacy	-
 affect_entire_toggle_midi_(stopped).txt	legacy	-
-affect_entire_toggle_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+affect_entire_toggle_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 vertical_scroll_synth_(stopped).txt	legacy	-
 vertical_scroll_kit_row_(stopped).txt	legacy	-
 vertical_scroll_kit_entire_(stopped).txt	legacy	-
@@ -109,91 +109,91 @@ single_write_synth_(stopped).txt	legacy	-
 single_write_kit_row_(stopped).txt	legacy	-
 single_write_kit_entire_(stopped).txt	legacy	-
 single_write_midi_(stopped).txt	legacy	-
-single_write_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+single_write_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 single_write_audio_(stopped).txt	legacy	-
 single_write_arrangement_(stopped).txt	legacy	-
 single_write_interp_off_synth_(stopped).txt	legacy	-
 single_write_interp_off_kit_row_(stopped).txt	legacy	-
 single_write_interp_off_kit_entire_(stopped).txt	legacy	-
 single_write_interp_off_midi_(stopped).txt	legacy	-
-single_write_interp_off_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+single_write_interp_off_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 single_write_interp_off_audio_(stopped).txt	legacy	-
 single_write_interp_off_arrangement_(stopped).txt	legacy	-
 range_write_synth_(stopped).txt	legacy	-
 range_write_kit_row_(stopped).txt	legacy	-
 range_write_kit_entire_(stopped).txt	legacy	-
 range_write_midi_(stopped).txt	legacy	-
-range_write_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+range_write_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 range_write_audio_(stopped).txt	legacy	-
 range_write_arrangement_(stopped).txt	legacy	-
 range_write_interp_off_synth_(stopped).txt	legacy	-
 range_write_interp_off_kit_row_(stopped).txt	legacy	-
 range_write_interp_off_kit_entire_(stopped).txt	legacy	-
 range_write_interp_off_midi_(stopped).txt	legacy	-
-range_write_interp_off_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+range_write_interp_off_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 range_write_interp_off_audio_(stopped).txt	legacy	-
 range_write_interp_off_arrangement_(stopped).txt	legacy	-
 middle_press_synth_(stopped).txt	legacy	-
 middle_press_kit_row_(stopped).txt	legacy	-
 middle_press_kit_entire_(stopped).txt	legacy	-
 middle_press_midi_(stopped).txt	legacy	-
-middle_press_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+middle_press_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 middle_press_audio_(stopped).txt	legacy	-
 middle_press_arrangement_(stopped).txt	legacy	-
 range_then_knobs_synth_(stopped).txt	legacy	-
 range_then_knobs_kit_row_(stopped).txt	legacy	-
 range_then_knobs_kit_entire_(stopped).txt	legacy	-
 range_then_knobs_midi_(stopped).txt	legacy	-
-range_then_knobs_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+range_then_knobs_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 range_then_knobs_audio_(stopped).txt	legacy	-
 range_then_knobs_arrangement_(stopped).txt	legacy	-
 range_then_scroll_synth_(stopped).txt	legacy	-
 range_then_scroll_kit_row_(stopped).txt	legacy	-
 range_then_scroll_kit_entire_(stopped).txt	legacy	-
 range_then_scroll_midi_(stopped).txt	legacy	-
-range_then_scroll_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+range_then_scroll_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 range_then_scroll_audio_(stopped).txt	legacy	-
 range_then_scroll_arrangement_(stopped).txt	legacy	-
 held_pad_knob_synth_(stopped).txt	legacy	-
 held_pad_knob_kit_row_(stopped).txt	legacy	-
 held_pad_knob_kit_entire_(stopped).txt	legacy	-
 held_pad_knob_midi_(stopped).txt	legacy	-
-held_pad_knob_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+held_pad_knob_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 held_pad_knob_audio_(stopped).txt	legacy	-
 held_pad_knob_arrangement_(stopped).txt	legacy	-
 knob_no_pad_synth_(stopped).txt	legacy	-
 knob_no_pad_kit_row_(stopped).txt	legacy	-
 knob_no_pad_kit_entire_(stopped).txt	legacy	-
 knob_no_pad_midi_(stopped).txt	legacy	-
-knob_no_pad_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+knob_no_pad_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 knob_no_pad_audio_(stopped).txt	legacy	-
 knob_no_pad_arrangement_(stopped).txt	legacy	-
 knob_no_pad_interp_off_synth_(stopped).txt	legacy	-
 knob_no_pad_interp_off_kit_row_(stopped).txt	legacy	-
 knob_no_pad_interp_off_kit_entire_(stopped).txt	legacy	-
 knob_no_pad_interp_off_midi_(stopped).txt	legacy	-
-knob_no_pad_interp_off_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+knob_no_pad_interp_off_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 knob_no_pad_interp_off_audio_(stopped).txt	legacy	-
 knob_no_pad_interp_off_arrangement_(stopped).txt	legacy	-
 held_pad_knob_interp_off_synth_(stopped).txt	legacy	-
 held_pad_knob_interp_off_kit_row_(stopped).txt	legacy	-
 held_pad_knob_interp_off_kit_entire_(stopped).txt	legacy	-
 held_pad_knob_interp_off_midi_(stopped).txt	legacy	-
-held_pad_knob_interp_off_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+held_pad_knob_interp_off_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 held_pad_knob_interp_off_audio_(stopped).txt	legacy	-
 held_pad_knob_interp_off_arrangement_(stopped).txt	legacy	-
 range_then_knobs_interp_off_synth_(stopped).txt	legacy	-
 range_then_knobs_interp_off_kit_row_(stopped).txt	legacy	-
 range_then_knobs_interp_off_kit_entire_(stopped).txt	legacy	-
 range_then_knobs_interp_off_midi_(stopped).txt	legacy	-
-range_then_knobs_interp_off_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+range_then_knobs_interp_off_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 range_then_knobs_interp_off_audio_(stopped).txt	legacy	-
 range_then_knobs_interp_off_arrangement_(stopped).txt	legacy	-
 pad_selection_mode_synth_(stopped).txt	legacy	-
 pad_selection_mode_kit_row_(stopped).txt	legacy	-
 pad_selection_mode_kit_entire_(stopped).txt	legacy	-
 pad_selection_mode_midi_(stopped).txt	legacy	-
-pad_selection_mode_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+pad_selection_mode_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 pad_selection_mode_audio_(stopped).txt	legacy	-
 pad_selection_mode_arrangement_(stopped).txt	legacy	-
 bipolar_write_synth_(stopped).txt	legacy	-
@@ -208,82 +208,82 @@ shift_lane_synth_(stopped).txt	legacy	-
 shift_lane_kit_row_(stopped).txt	legacy	-
 shift_lane_kit_entire_(stopped).txt	legacy	-
 shift_lane_midi_(stopped).txt	legacy	-
-shift_lane_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+shift_lane_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 shift_lane_audio_(stopped).txt	legacy	-
 shift_lane_arrangement_(stopped).txt	legacy	-
 clear_lane_synth_(stopped).txt	legacy	-
 clear_lane_kit_row_(stopped).txt	legacy	-
 clear_lane_kit_entire_(stopped).txt	legacy	-
 clear_lane_midi_(stopped).txt	legacy	-
-clear_lane_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+clear_lane_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 clear_lane_audio_(stopped).txt	legacy	-
 clear_lane_arrangement_(stopped).txt	legacy	-
 clear_all_from_overview_synth_(stopped).txt	legacy	-
 clear_all_from_overview_kit_row_(stopped).txt	legacy	-
 clear_all_from_overview_kit_entire_(stopped).txt	legacy	-
 clear_all_from_overview_midi_(stopped).txt	legacy	-
-clear_all_from_overview_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+clear_all_from_overview_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 clear_all_from_overview_audio_(stopped).txt	legacy	-
 clear_all_from_overview_arrangement_(stopped).txt	legacy	-
 copy_paste_x_enc_synth_(stopped).txt	legacy	-
 copy_paste_x_enc_kit_row_(stopped).txt	legacy	-
 copy_paste_x_enc_kit_entire_(stopped).txt	legacy	-
 copy_paste_x_enc_midi_(stopped).txt	legacy	-
-copy_paste_x_enc_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+copy_paste_x_enc_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 copy_paste_x_enc_audio_(stopped).txt	legacy	-
 copy_paste_x_enc_arrangement_(stopped).txt	legacy	-
 copy_paste_gold_synth_(stopped).txt	legacy	-
 copy_paste_gold_kit_row_(stopped).txt	legacy	-
 copy_paste_gold_kit_entire_(stopped).txt	legacy	-
 copy_paste_gold_midi_(stopped).txt	legacy	-
-copy_paste_gold_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+copy_paste_gold_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 copy_paste_gold_audio_(stopped).txt	legacy	-
 copy_paste_gold_arrangement_(stopped).txt	legacy	-
 copy_paste_x_enc_same_lane_synth_(stopped).txt	legacy	-
 copy_paste_x_enc_same_lane_kit_row_(stopped).txt	legacy	-
 copy_paste_x_enc_same_lane_kit_entire_(stopped).txt	legacy	-
 copy_paste_x_enc_same_lane_midi_(stopped).txt	legacy	-
-copy_paste_x_enc_same_lane_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+copy_paste_x_enc_same_lane_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 copy_paste_x_enc_same_lane_audio_(stopped).txt	legacy	-
 copy_paste_x_enc_same_lane_arrangement_(stopped).txt	legacy	-
 copy_paste_gold_same_lane_synth_(stopped).txt	legacy	-
 copy_paste_gold_same_lane_kit_row_(stopped).txt	legacy	-
 copy_paste_gold_same_lane_kit_entire_(stopped).txt	legacy	-
 copy_paste_gold_same_lane_midi_(stopped).txt	legacy	-
-copy_paste_gold_same_lane_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+copy_paste_gold_same_lane_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 copy_paste_gold_same_lane_audio_(stopped).txt	legacy	-
 copy_paste_gold_same_lane_arrangement_(stopped).txt	legacy	-
 delete_gold_synth_(stopped).txt	legacy	-
 delete_gold_kit_row_(stopped).txt	legacy	-
 delete_gold_kit_entire_(stopped).txt	legacy	-
 delete_gold_midi_(stopped).txt	legacy	-
-delete_gold_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+delete_gold_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 delete_gold_audio_(stopped).txt	legacy	-
 delete_gold_arrangement_(stopped).txt	legacy	-
 gold_push_release_synth_(stopped).txt	legacy	-
 gold_push_release_kit_row_(stopped).txt	legacy	-
 gold_push_release_kit_entire_(stopped).txt	legacy	-
 gold_push_release_midi_(stopped).txt	legacy	-
-gold_push_release_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+gold_push_release_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 gold_push_release_audio_(stopped).txt	legacy	-
 gold_push_release_arrangement_(stopped).txt	legacy	-
 scroll_zoom_synth_(stopped).txt	legacy	-
 scroll_zoom_kit_row_(stopped).txt	legacy	-
 scroll_zoom_kit_entire_(stopped).txt	legacy	-
 scroll_zoom_midi_(stopped).txt	legacy	-
-scroll_zoom_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+scroll_zoom_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 scroll_zoom_audio_(stopped).txt	legacy	-
 scroll_zoom_arrangement_(stopped).txt	legacy	-
 shift_x_enc_double_synth_(stopped).txt	legacy	-
 shift_x_enc_double_kit_row_(stopped).txt	legacy	-
 shift_x_enc_double_kit_entire_(stopped).txt	legacy	-
 shift_x_enc_double_midi_(stopped).txt	legacy	-
-shift_x_enc_double_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+shift_x_enc_double_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 cross_screen_synth_(stopped).txt	legacy	-
 cross_screen_kit_row_(stopped).txt	legacy	-
 cross_screen_kit_entire_(stopped).txt	legacy	-
 cross_screen_midi_(stopped).txt	legacy	-
-cross_screen_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+cross_screen_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 cross_screen_audio_(stopped).txt	legacy	-
 cross_screen_arrangement_(stopped).txt	legacy	-
 audio_length_arms_audio_(stopped).txt	legacy	-
@@ -291,35 +291,35 @@ held_pad_through_select_synth_(stopped).txt	legacy	-
 held_pad_through_select_kit_row_(stopped).txt	legacy	-
 held_pad_through_select_kit_entire_(stopped).txt	legacy	-
 held_pad_through_select_midi_(stopped).txt	legacy	-
-held_pad_through_select_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+held_pad_through_select_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 held_pad_through_select_audio_(stopped).txt	legacy	-
 held_pad_through_select_arrangement_(stopped).txt	legacy	-
 range_held_through_select_synth_(stopped).txt	legacy	-
 range_held_through_select_kit_row_(stopped).txt	legacy	-
 range_held_through_select_kit_entire_(stopped).txt	legacy	-
 range_held_through_select_midi_(stopped).txt	legacy	-
-range_held_through_select_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+range_held_through_select_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 range_held_through_select_audio_(stopped).txt	legacy	-
 range_held_through_select_arrangement_(stopped).txt	legacy	-
 walk_forward_synth_(stopped).txt	legacy	-
 walk_forward_kit_row_(stopped).txt	legacy	-
 walk_forward_kit_entire_(stopped).txt	legacy	-
 walk_forward_midi_(stopped).txt	legacy	-
-walk_forward_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+walk_forward_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 walk_forward_audio_(stopped).txt	legacy	-
 walk_forward_arrangement_(stopped).txt	legacy	-
 walk_backward_synth_(stopped).txt	legacy	-
 walk_backward_kit_row_(stopped).txt	legacy	-
 walk_backward_kit_entire_(stopped).txt	legacy	-
 walk_backward_midi_(stopped).txt	legacy	-
-walk_backward_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+walk_backward_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 walk_backward_audio_(stopped).txt	legacy	-
 walk_backward_arrangement_(stopped).txt	legacy	-
 walk_shift_accelerated_synth_(stopped).txt	legacy	-
 walk_shift_accelerated_kit_row_(stopped).txt	legacy	-
 walk_shift_accelerated_kit_entire_(stopped).txt	legacy	-
 walk_shift_accelerated_midi_(stopped).txt	legacy	-
-walk_shift_accelerated_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+walk_shift_accelerated_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 walk_shift_accelerated_audio_(stopped).txt	legacy	-
 walk_shift_accelerated_arrangement_(stopped).txt	legacy	-
 walk_cables_synth_(stopped).txt	legacy	-
@@ -328,35 +328,35 @@ walk_over_range_synth_(stopped).txt	legacy	-
 walk_over_range_kit_row_(stopped).txt	legacy	-
 walk_over_range_kit_entire_(stopped).txt	legacy	-
 walk_over_range_midi_(stopped).txt	legacy	-
-walk_over_range_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+walk_over_range_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 walk_over_range_audio_(stopped).txt	legacy	-
 walk_over_range_arrangement_(stopped).txt	legacy	-
 select_push_menu_synth_(stopped).txt	legacy	-
 select_push_menu_kit_row_(stopped).txt	legacy	-
 select_push_menu_kit_entire_(stopped).txt	legacy	-
 select_push_menu_midi_(stopped).txt	legacy	-
-select_push_menu_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+select_push_menu_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 select_push_menu_audio_(stopped).txt	legacy	-
 select_push_menu_arrangement_(stopped).txt	legacy	-
 select_push_note_editor_synth_(stopped).txt	legacy	-
 select_push_note_editor_kit_row_(stopped).txt	legacy	-
 select_push_note_editor_kit_entire_(stopped).txt	legacy	-
 select_push_note_editor_midi_(stopped).txt	legacy	-
-select_push_note_editor_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+select_push_note_editor_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 select_push_note_editor_audio_(stopped).txt	legacy	-
 select_push_note_editor_arrangement_(stopped).txt	legacy	-
 shift_select_push_synth_(stopped).txt	legacy	-
 shift_select_push_kit_row_(stopped).txt	legacy	-
 shift_select_push_kit_entire_(stopped).txt	legacy	-
 shift_select_push_midi_(stopped).txt	legacy	-
-shift_select_push_cv_(stopped).txt	root_view	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+shift_select_push_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 shift_select_push_audio_(stopped).txt	legacy	-
 shift_select_push_arrangement_(stopped).txt	legacy	-
 menu_view_synth_(stopped).txt	legacy	-
 menu_view_kit_row_(stopped).txt	legacy	-
 menu_view_kit_entire_(stopped).txt	legacy	-
 menu_view_midi_(stopped).txt	legacy	-
-menu_view_cv_(stopped).txt	root_view	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+menu_view_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 menu_view_audio_(stopped).txt	legacy	-
 cable_lane_reentry_synth_(stopped).txt	legacy	-
 cable_lane_reentry_kit_row_(stopped).txt	legacy	-
@@ -388,7 +388,7 @@ note_velocity_nudge_cv_(stopped).txt	legacy	-
 note_probability_synth_(stopped).txt	legacy	-
 note_probability_kit_row_(stopped).txt	legacy	-
 note_probability_midi_(stopped).txt	legacy	-
-note_probability_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+note_probability_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 note_to_param_editor_synth_(stopped).txt	legacy	-
 note_to_param_editor_kit_row_(stopped).txt	legacy	-
 note_to_param_editor_midi_(stopped).txt	legacy	-
@@ -475,41 +475,41 @@ shift_clip_to_overview_synth_(stopped).txt	legacy	-
 shift_clip_to_overview_kit_row_(stopped).txt	legacy	-
 shift_clip_to_overview_kit_entire_(stopped).txt	legacy	-
 shift_clip_to_overview_midi_(stopped).txt	legacy	-
-shift_clip_to_overview_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+shift_clip_to_overview_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 shift_clip_to_overview_audio_(stopped).txt	legacy	-
 shift_clip_to_overview_arrangement_(stopped).txt	legacy	-
 shift_session_to_overview_synth_(stopped).txt	legacy	-
 shift_session_to_overview_kit_row_(stopped).txt	legacy	-
 shift_session_to_overview_kit_entire_(stopped).txt	legacy	-
 shift_session_to_overview_midi_(stopped).txt	legacy	-
-shift_session_to_overview_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+shift_session_to_overview_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 shift_session_to_overview_audio_(stopped).txt	legacy	-
 shift_session_to_overview_arrangement_(stopped).txt	legacy	-
 held_pad_through_exit_synth_(stopped).txt	legacy	-
 held_pad_through_exit_kit_row_(stopped).txt	legacy	-
 held_pad_through_exit_kit_entire_(stopped).txt	legacy	-
 held_pad_through_exit_midi_(stopped).txt	legacy	-
-held_pad_through_exit_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+held_pad_through_exit_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 held_pad_through_exit_audio_(stopped).txt	legacy	-
 held_pad_through_exit_arrangement_(stopped).txt	legacy	-
 held_pad_to_overview_synth_(stopped).txt	legacy	-
 held_pad_to_overview_kit_row_(stopped).txt	legacy	-
 held_pad_to_overview_kit_entire_(stopped).txt	legacy	-
 held_pad_to_overview_midi_(stopped).txt	legacy	-
-held_pad_to_overview_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+held_pad_to_overview_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 held_pad_to_overview_audio_(stopped).txt	legacy	-
 held_pad_to_overview_arrangement_(stopped).txt	legacy	-
 undo_reentry_synth_(stopped).txt	legacy	-
 undo_reentry_kit_row_(stopped).txt	legacy	-
 undo_reentry_kit_entire_(stopped).txt	legacy	-
 undo_reentry_midi_(stopped).txt	legacy	-
-undo_reentry_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+undo_reentry_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 undo_reentry_audio_(stopped).txt	legacy	-
 undo_from_overview_synth_(stopped).txt	legacy	-
 undo_from_overview_kit_row_(stopped).txt	legacy	-
 undo_from_overview_kit_entire_(stopped).txt	legacy	-
 undo_from_overview_midi_(stopped).txt	legacy	-
-undo_from_overview_cv_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+undo_from_overview_cv_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 undo_from_overview_audio_(stopped).txt	legacy	-
 undo_from_overview_arrangement_(stopped).txt	legacy	-
 entry_from_clip_view_synth_(stopped).txt	legacy	-
@@ -576,7 +576,7 @@ walk_synth_seed_1_(stopped).txt	legacy	-
 walk_kit_row_seed_2_(stopped).txt	scene	fixed: a display makes no lane; main's overview makes the kit row's expression set, which the note's add then writes
 walk_kit_entire_seed_3_(stopped).txt	legacy	-
 walk_midi_seed_4_(stopped).txt	root_view	ledger row 301, fixed: legacy's frames but CC 119's screen at step 371, where the player's fix shows 64 as main does
-walk_cv_seed_5_(stopped).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+walk_cv_seed_5_(stopped).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 walk_audio_seed_6_(stopped).txt	legacy	-
 walk_arrangement_seed_7_(stopped).txt	legacy	-
 walk_synth_seed_8_(stopped).txt	legacy	-
@@ -591,7 +591,7 @@ overview_shortcut_in_and_out_synth_(playing).txt	legacy	-
 overview_shortcut_in_and_out_kit_row_(playing).txt	legacy	-
 overview_shortcut_in_and_out_kit_entire_(playing).txt	legacy	-
 overview_shortcut_in_and_out_midi_(playing).txt	legacy	-
-overview_shortcut_in_and_out_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+overview_shortcut_in_and_out_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 overview_shortcut_in_and_out_audio_(playing).txt	legacy	-
 overview_shortcut_in_and_out_arrangement_(playing).txt	legacy	-
 overview_absent_shortcut_synth_(playing).txt	legacy	-
@@ -641,7 +641,7 @@ overview_gold_push_select_synth_(playing).txt	legacy	-
 overview_gold_push_select_kit_row_(playing).txt	legacy	-
 overview_gold_push_select_kit_entire_(playing).txt	legacy	-
 overview_gold_push_select_midi_(playing).txt	legacy	-
-overview_gold_push_select_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+overview_gold_push_select_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 overview_gold_push_select_audio_(playing).txt	legacy	-
 overview_gold_push_select_arrangement_(playing).txt	legacy	-
 overview_horizontal_synth_(playing).txt	legacy	-
@@ -667,7 +667,7 @@ affect_entire_toggle_synth_(playing).txt	legacy	-
 affect_entire_toggle_kit_row_(playing).txt	legacy	-
 affect_entire_toggle_kit_entire_(playing).txt	legacy	-
 affect_entire_toggle_midi_(playing).txt	legacy	-
-affect_entire_toggle_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+affect_entire_toggle_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 vertical_scroll_synth_(playing).txt	legacy	-
 vertical_scroll_kit_row_(playing).txt	legacy	-
 vertical_scroll_kit_entire_(playing).txt	legacy	-
@@ -691,91 +691,91 @@ single_write_synth_(playing).txt	legacy	-
 single_write_kit_row_(playing).txt	legacy	-
 single_write_kit_entire_(playing).txt	legacy	-
 single_write_midi_(playing).txt	legacy	-
-single_write_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+single_write_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 single_write_audio_(playing).txt	legacy	-
 single_write_arrangement_(playing).txt	legacy	-
 single_write_interp_off_synth_(playing).txt	legacy	-
 single_write_interp_off_kit_row_(playing).txt	legacy	-
 single_write_interp_off_kit_entire_(playing).txt	legacy	-
 single_write_interp_off_midi_(playing).txt	legacy	-
-single_write_interp_off_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+single_write_interp_off_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 single_write_interp_off_audio_(playing).txt	legacy	-
 single_write_interp_off_arrangement_(playing).txt	legacy	-
 range_write_synth_(playing).txt	legacy	-
 range_write_kit_row_(playing).txt	legacy	-
 range_write_kit_entire_(playing).txt	legacy	-
 range_write_midi_(playing).txt	legacy	-
-range_write_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+range_write_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 range_write_audio_(playing).txt	legacy	-
 range_write_arrangement_(playing).txt	legacy	-
 range_write_interp_off_synth_(playing).txt	legacy	-
 range_write_interp_off_kit_row_(playing).txt	legacy	-
 range_write_interp_off_kit_entire_(playing).txt	legacy	-
 range_write_interp_off_midi_(playing).txt	legacy	-
-range_write_interp_off_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+range_write_interp_off_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 range_write_interp_off_audio_(playing).txt	legacy	-
 range_write_interp_off_arrangement_(playing).txt	legacy	-
 middle_press_synth_(playing).txt	legacy	-
 middle_press_kit_row_(playing).txt	legacy	-
 middle_press_kit_entire_(playing).txt	legacy	-
 middle_press_midi_(playing).txt	legacy	-
-middle_press_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+middle_press_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 middle_press_audio_(playing).txt	legacy	-
 middle_press_arrangement_(playing).txt	legacy	-
 range_then_knobs_synth_(playing).txt	legacy	-
 range_then_knobs_kit_row_(playing).txt	legacy	-
 range_then_knobs_kit_entire_(playing).txt	legacy	-
 range_then_knobs_midi_(playing).txt	legacy	-
-range_then_knobs_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+range_then_knobs_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 range_then_knobs_audio_(playing).txt	legacy	-
 range_then_knobs_arrangement_(playing).txt	legacy	-
 range_then_scroll_synth_(playing).txt	legacy	-
 range_then_scroll_kit_row_(playing).txt	legacy	-
 range_then_scroll_kit_entire_(playing).txt	legacy	-
 range_then_scroll_midi_(playing).txt	legacy	-
-range_then_scroll_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+range_then_scroll_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 range_then_scroll_audio_(playing).txt	legacy	-
 range_then_scroll_arrangement_(playing).txt	legacy	-
 held_pad_knob_synth_(playing).txt	legacy	-
 held_pad_knob_kit_row_(playing).txt	legacy	-
 held_pad_knob_kit_entire_(playing).txt	legacy	-
 held_pad_knob_midi_(playing).txt	legacy	-
-held_pad_knob_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+held_pad_knob_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 held_pad_knob_audio_(playing).txt	legacy	-
 held_pad_knob_arrangement_(playing).txt	legacy	-
 knob_no_pad_synth_(playing).txt	legacy	-
 knob_no_pad_kit_row_(playing).txt	legacy	-
 knob_no_pad_kit_entire_(playing).txt	legacy	-
 knob_no_pad_midi_(playing).txt	legacy	-
-knob_no_pad_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+knob_no_pad_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 knob_no_pad_audio_(playing).txt	legacy	-
 knob_no_pad_arrangement_(playing).txt	legacy	-
 knob_no_pad_interp_off_synth_(playing).txt	legacy	-
 knob_no_pad_interp_off_kit_row_(playing).txt	legacy	-
 knob_no_pad_interp_off_kit_entire_(playing).txt	legacy	-
 knob_no_pad_interp_off_midi_(playing).txt	legacy	-
-knob_no_pad_interp_off_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+knob_no_pad_interp_off_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 knob_no_pad_interp_off_audio_(playing).txt	legacy	-
 knob_no_pad_interp_off_arrangement_(playing).txt	legacy	-
 held_pad_knob_interp_off_synth_(playing).txt	legacy	-
 held_pad_knob_interp_off_kit_row_(playing).txt	legacy	-
 held_pad_knob_interp_off_kit_entire_(playing).txt	legacy	-
 held_pad_knob_interp_off_midi_(playing).txt	legacy	-
-held_pad_knob_interp_off_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+held_pad_knob_interp_off_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 held_pad_knob_interp_off_audio_(playing).txt	legacy	-
 held_pad_knob_interp_off_arrangement_(playing).txt	legacy	-
 range_then_knobs_interp_off_synth_(playing).txt	legacy	-
 range_then_knobs_interp_off_kit_row_(playing).txt	legacy	-
 range_then_knobs_interp_off_kit_entire_(playing).txt	legacy	-
 range_then_knobs_interp_off_midi_(playing).txt	legacy	-
-range_then_knobs_interp_off_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+range_then_knobs_interp_off_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 range_then_knobs_interp_off_audio_(playing).txt	legacy	-
 range_then_knobs_interp_off_arrangement_(playing).txt	legacy	-
 pad_selection_mode_synth_(playing).txt	legacy	-
 pad_selection_mode_kit_row_(playing).txt	legacy	-
 pad_selection_mode_kit_entire_(playing).txt	legacy	-
 pad_selection_mode_midi_(playing).txt	legacy	-
-pad_selection_mode_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+pad_selection_mode_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 pad_selection_mode_audio_(playing).txt	legacy	-
 pad_selection_mode_arrangement_(playing).txt	legacy	-
 bipolar_write_synth_(playing).txt	legacy	-
@@ -790,82 +790,82 @@ shift_lane_synth_(playing).txt	legacy	-
 shift_lane_kit_row_(playing).txt	legacy	-
 shift_lane_kit_entire_(playing).txt	legacy	-
 shift_lane_midi_(playing).txt	legacy	-
-shift_lane_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+shift_lane_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 shift_lane_audio_(playing).txt	legacy	-
 shift_lane_arrangement_(playing).txt	legacy	-
 clear_lane_synth_(playing).txt	legacy	-
 clear_lane_kit_row_(playing).txt	legacy	-
 clear_lane_kit_entire_(playing).txt	legacy	-
 clear_lane_midi_(playing).txt	legacy	-
-clear_lane_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+clear_lane_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 clear_lane_audio_(playing).txt	legacy	-
 clear_lane_arrangement_(playing).txt	legacy	-
 clear_all_from_overview_synth_(playing).txt	legacy	-
 clear_all_from_overview_kit_row_(playing).txt	legacy	-
 clear_all_from_overview_kit_entire_(playing).txt	legacy	-
 clear_all_from_overview_midi_(playing).txt	legacy	-
-clear_all_from_overview_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+clear_all_from_overview_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 clear_all_from_overview_audio_(playing).txt	legacy	-
 clear_all_from_overview_arrangement_(playing).txt	legacy	-
 copy_paste_x_enc_synth_(playing).txt	legacy	-
 copy_paste_x_enc_kit_row_(playing).txt	legacy	-
 copy_paste_x_enc_kit_entire_(playing).txt	legacy	-
 copy_paste_x_enc_midi_(playing).txt	legacy	-
-copy_paste_x_enc_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+copy_paste_x_enc_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 copy_paste_x_enc_audio_(playing).txt	legacy	-
 copy_paste_x_enc_arrangement_(playing).txt	legacy	-
 copy_paste_gold_synth_(playing).txt	legacy	-
 copy_paste_gold_kit_row_(playing).txt	legacy	-
 copy_paste_gold_kit_entire_(playing).txt	legacy	-
 copy_paste_gold_midi_(playing).txt	legacy	-
-copy_paste_gold_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+copy_paste_gold_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 copy_paste_gold_audio_(playing).txt	legacy	-
 copy_paste_gold_arrangement_(playing).txt	legacy	-
 copy_paste_x_enc_same_lane_synth_(playing).txt	legacy	-
 copy_paste_x_enc_same_lane_kit_row_(playing).txt	legacy	-
 copy_paste_x_enc_same_lane_kit_entire_(playing).txt	legacy	-
 copy_paste_x_enc_same_lane_midi_(playing).txt	legacy	-
-copy_paste_x_enc_same_lane_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+copy_paste_x_enc_same_lane_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 copy_paste_x_enc_same_lane_audio_(playing).txt	legacy	-
 copy_paste_x_enc_same_lane_arrangement_(playing).txt	legacy	-
 copy_paste_gold_same_lane_synth_(playing).txt	legacy	-
 copy_paste_gold_same_lane_kit_row_(playing).txt	legacy	-
 copy_paste_gold_same_lane_kit_entire_(playing).txt	legacy	-
 copy_paste_gold_same_lane_midi_(playing).txt	legacy	-
-copy_paste_gold_same_lane_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+copy_paste_gold_same_lane_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 copy_paste_gold_same_lane_audio_(playing).txt	legacy	-
 copy_paste_gold_same_lane_arrangement_(playing).txt	legacy	-
 delete_gold_synth_(playing).txt	legacy	-
 delete_gold_kit_row_(playing).txt	legacy	-
 delete_gold_kit_entire_(playing).txt	legacy	-
 delete_gold_midi_(playing).txt	legacy	-
-delete_gold_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+delete_gold_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 delete_gold_audio_(playing).txt	legacy	-
 delete_gold_arrangement_(playing).txt	legacy	-
 gold_push_release_synth_(playing).txt	legacy	-
 gold_push_release_kit_row_(playing).txt	legacy	-
 gold_push_release_kit_entire_(playing).txt	legacy	-
 gold_push_release_midi_(playing).txt	legacy	-
-gold_push_release_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+gold_push_release_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 gold_push_release_audio_(playing).txt	legacy	-
 gold_push_release_arrangement_(playing).txt	legacy	-
 scroll_zoom_synth_(playing).txt	legacy	-
 scroll_zoom_kit_row_(playing).txt	legacy	-
 scroll_zoom_kit_entire_(playing).txt	legacy	-
 scroll_zoom_midi_(playing).txt	legacy	-
-scroll_zoom_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+scroll_zoom_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 scroll_zoom_audio_(playing).txt	legacy	-
 scroll_zoom_arrangement_(playing).txt	legacy	-
 shift_x_enc_double_synth_(playing).txt	legacy	-
 shift_x_enc_double_kit_row_(playing).txt	legacy	-
 shift_x_enc_double_kit_entire_(playing).txt	legacy	-
 shift_x_enc_double_midi_(playing).txt	legacy	-
-shift_x_enc_double_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+shift_x_enc_double_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 cross_screen_synth_(playing).txt	legacy	-
 cross_screen_kit_row_(playing).txt	legacy	-
 cross_screen_kit_entire_(playing).txt	legacy	-
 cross_screen_midi_(playing).txt	legacy	-
-cross_screen_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+cross_screen_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 cross_screen_audio_(playing).txt	legacy	-
 cross_screen_arrangement_(playing).txt	legacy	-
 audio_length_arms_audio_(playing).txt	legacy	-
@@ -873,35 +873,35 @@ held_pad_through_select_synth_(playing).txt	legacy	-
 held_pad_through_select_kit_row_(playing).txt	legacy	-
 held_pad_through_select_kit_entire_(playing).txt	legacy	-
 held_pad_through_select_midi_(playing).txt	legacy	-
-held_pad_through_select_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+held_pad_through_select_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 held_pad_through_select_audio_(playing).txt	legacy	-
 held_pad_through_select_arrangement_(playing).txt	legacy	-
 range_held_through_select_synth_(playing).txt	legacy	-
 range_held_through_select_kit_row_(playing).txt	legacy	-
 range_held_through_select_kit_entire_(playing).txt	legacy	-
 range_held_through_select_midi_(playing).txt	legacy	-
-range_held_through_select_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+range_held_through_select_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 range_held_through_select_audio_(playing).txt	legacy	-
 range_held_through_select_arrangement_(playing).txt	legacy	-
 walk_forward_synth_(playing).txt	legacy	-
 walk_forward_kit_row_(playing).txt	legacy	-
 walk_forward_kit_entire_(playing).txt	legacy	-
 walk_forward_midi_(playing).txt	legacy	-
-walk_forward_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+walk_forward_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 walk_forward_audio_(playing).txt	legacy	-
 walk_forward_arrangement_(playing).txt	legacy	-
 walk_backward_synth_(playing).txt	legacy	-
 walk_backward_kit_row_(playing).txt	legacy	-
 walk_backward_kit_entire_(playing).txt	legacy	-
 walk_backward_midi_(playing).txt	legacy	-
-walk_backward_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+walk_backward_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 walk_backward_audio_(playing).txt	legacy	-
 walk_backward_arrangement_(playing).txt	legacy	-
 walk_shift_accelerated_synth_(playing).txt	legacy	-
 walk_shift_accelerated_kit_row_(playing).txt	legacy	-
 walk_shift_accelerated_kit_entire_(playing).txt	legacy	-
 walk_shift_accelerated_midi_(playing).txt	legacy	-
-walk_shift_accelerated_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+walk_shift_accelerated_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 walk_shift_accelerated_audio_(playing).txt	legacy	-
 walk_shift_accelerated_arrangement_(playing).txt	legacy	-
 walk_cables_synth_(playing).txt	legacy	-
@@ -910,35 +910,35 @@ walk_over_range_synth_(playing).txt	legacy	-
 walk_over_range_kit_row_(playing).txt	legacy	-
 walk_over_range_kit_entire_(playing).txt	legacy	-
 walk_over_range_midi_(playing).txt	legacy	-
-walk_over_range_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+walk_over_range_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 walk_over_range_audio_(playing).txt	legacy	-
 walk_over_range_arrangement_(playing).txt	legacy	-
 select_push_menu_synth_(playing).txt	legacy	-
 select_push_menu_kit_row_(playing).txt	legacy	-
 select_push_menu_kit_entire_(playing).txt	legacy	-
 select_push_menu_midi_(playing).txt	legacy	-
-select_push_menu_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+select_push_menu_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 select_push_menu_audio_(playing).txt	legacy	-
 select_push_menu_arrangement_(playing).txt	legacy	-
 select_push_note_editor_synth_(playing).txt	legacy	-
 select_push_note_editor_kit_row_(playing).txt	legacy	-
 select_push_note_editor_kit_entire_(playing).txt	legacy	-
 select_push_note_editor_midi_(playing).txt	legacy	-
-select_push_note_editor_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+select_push_note_editor_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 select_push_note_editor_audio_(playing).txt	legacy	-
 select_push_note_editor_arrangement_(playing).txt	legacy	-
 shift_select_push_synth_(playing).txt	legacy	-
 shift_select_push_kit_row_(playing).txt	legacy	-
 shift_select_push_kit_entire_(playing).txt	legacy	-
 shift_select_push_midi_(playing).txt	legacy	-
-shift_select_push_cv_(playing).txt	root_view	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+shift_select_push_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 shift_select_push_audio_(playing).txt	legacy	-
 shift_select_push_arrangement_(playing).txt	legacy	-
 menu_view_synth_(playing).txt	legacy	-
 menu_view_kit_row_(playing).txt	legacy	-
 menu_view_kit_entire_(playing).txt	legacy	-
 menu_view_midi_(playing).txt	legacy	-
-menu_view_cv_(playing).txt	root_view	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+menu_view_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 menu_view_audio_(playing).txt	legacy	-
 cable_lane_reentry_synth_(playing).txt	legacy	-
 cable_lane_reentry_kit_row_(playing).txt	legacy	-
@@ -970,7 +970,7 @@ note_velocity_nudge_cv_(playing).txt	legacy	-
 note_probability_synth_(playing).txt	legacy	-
 note_probability_kit_row_(playing).txt	legacy	-
 note_probability_midi_(playing).txt	legacy	-
-note_probability_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+note_probability_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 note_to_param_editor_synth_(playing).txt	legacy	-
 note_to_param_editor_kit_row_(playing).txt	legacy	-
 note_to_param_editor_midi_(playing).txt	legacy	-
@@ -1057,41 +1057,41 @@ shift_clip_to_overview_synth_(playing).txt	legacy	-
 shift_clip_to_overview_kit_row_(playing).txt	legacy	-
 shift_clip_to_overview_kit_entire_(playing).txt	legacy	-
 shift_clip_to_overview_midi_(playing).txt	legacy	-
-shift_clip_to_overview_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+shift_clip_to_overview_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 shift_clip_to_overview_audio_(playing).txt	legacy	-
 shift_clip_to_overview_arrangement_(playing).txt	legacy	-
 shift_session_to_overview_synth_(playing).txt	legacy	-
 shift_session_to_overview_kit_row_(playing).txt	legacy	-
 shift_session_to_overview_kit_entire_(playing).txt	legacy	-
 shift_session_to_overview_midi_(playing).txt	legacy	-
-shift_session_to_overview_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+shift_session_to_overview_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 shift_session_to_overview_audio_(playing).txt	legacy	-
 shift_session_to_overview_arrangement_(playing).txt	legacy	-
 held_pad_through_exit_synth_(playing).txt	legacy	-
 held_pad_through_exit_kit_row_(playing).txt	legacy	-
 held_pad_through_exit_kit_entire_(playing).txt	legacy	-
 held_pad_through_exit_midi_(playing).txt	legacy	-
-held_pad_through_exit_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+held_pad_through_exit_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 held_pad_through_exit_audio_(playing).txt	legacy	-
 held_pad_through_exit_arrangement_(playing).txt	legacy	-
 held_pad_to_overview_synth_(playing).txt	legacy	-
 held_pad_to_overview_kit_row_(playing).txt	legacy	-
 held_pad_to_overview_kit_entire_(playing).txt	legacy	-
 held_pad_to_overview_midi_(playing).txt	legacy	-
-held_pad_to_overview_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+held_pad_to_overview_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 held_pad_to_overview_audio_(playing).txt	legacy	-
 held_pad_to_overview_arrangement_(playing).txt	legacy	-
 undo_reentry_synth_(playing).txt	legacy	-
 undo_reentry_kit_row_(playing).txt	legacy	-
 undo_reentry_kit_entire_(playing).txt	legacy	-
 undo_reentry_midi_(playing).txt	legacy	-
-undo_reentry_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+undo_reentry_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 undo_reentry_audio_(playing).txt	legacy	-
 undo_from_overview_synth_(playing).txt	legacy	-
 undo_from_overview_kit_row_(playing).txt	legacy	-
 undo_from_overview_kit_entire_(playing).txt	legacy	-
 undo_from_overview_midi_(playing).txt	legacy	-
-undo_from_overview_cv_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+undo_from_overview_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 undo_from_overview_audio_(playing).txt	legacy	-
 undo_from_overview_arrangement_(playing).txt	legacy	-
 entry_from_clip_view_synth_(playing).txt	legacy	-
@@ -1158,7 +1158,7 @@ walk_synth_seed_1_(playing).txt	legacy	-
 walk_kit_row_seed_2_(playing).txt	scene	fixed: a display makes no lane; main's overview makes the kit row's expression set, which the note's add then writes
 walk_kit_entire_seed_3_(playing).txt	legacy	-
 walk_midi_seed_4_(playing).txt	legacy	-
-walk_cv_seed_5_(playing).txt	scene	ledger row 218, open: the CV param editor's screen after the select walk, blank on next's legacy; emulator a01-automation-cv on main b6d9dafcd, to confirm at the flip; sidebar from legacy (row 125)
+walk_cv_seed_5_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 walk_audio_seed_6_(playing).txt	legacy	-
 walk_arrangement_seed_7_(playing).txt	legacy	-
 walk_synth_seed_8_(playing).txt	legacy	-

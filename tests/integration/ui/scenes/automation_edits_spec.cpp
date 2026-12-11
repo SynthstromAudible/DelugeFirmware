@@ -15,6 +15,7 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
+#include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -747,6 +748,31 @@ describe automation_edits("scenes/automation the lane edits against the lanes le
 		(void)actionLogger.undo();
 		expect(lane_held(*missing)).to_be_false();
 		expect(undo_depth()).to_equal(before);
+	});
+
+	// `main`'s `automationModEncoderActionForUnselectedPad` and `updateAutomationModPosition` act on the clip's own
+	// model stack, which for a CV clip is the clip the editor shows: a gold knob's turn with no pad held writes the
+	// lane, and both rings follow it, as a held pad's press sets them to its value.
+	it("edits a CV clip's expression lane from a gold knob with no pad held, both rings following, as main's view does",
+	   _ {
+		RootRun run{K::CV};
+		run.feed(cv_editor());
+		run.settle();
+		const project::ParamAddress lane = selected_lane();
+		const auto shown = [&] { return deluge::gui::shell_host::automation_facts().shown_knob(lane).value_or(-1); };
+		const int32_t before = shown();
+		run.feed(Steps{}.turn(EncoderRole::GoldLower, 5));
+		run.settle();
+		const int32_t turned = shown();
+		expect(turned).to_be_greater_than(before, "the turn writes the lane");
+		// A ring's level is the knob's position from its bottom: the shown value plus 64.
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(turned + 64, "the upper ring");
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(turned + 64, "the lower ring");
+		run.feed(Steps{}.down(4, 7));
+		run.settle();
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[0])).to_equal(128, "a press on the top row: main's nonPatchCablePadPressValues[7]");
+		expect(static_cast<int>(indicator_leds::knobIndicatorLevels[1])).to_equal(128);
+		run.feed(Steps{}.up(4, 7));
 	});
 
 	it("pastes a CV clip's expression lane at the value it was copied at", _ {
