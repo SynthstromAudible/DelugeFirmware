@@ -51,11 +51,11 @@ std::string_view text(const Value* node) {
 }
 
 /// Append the cables controlling an outer cable's depth (their destination is set once the outer cable is kept), up
-/// to a full set: a route a clip lost (absent) takes no slot, so its controllers may fill it.
-void decode_depth_controllers(const Value& depth_controlled_by, size_t first, std::vector<CableState>& cables,
-                              const AmountTest& contains_something) {
+/// to @p limit cables in all: one short of a full set for a present route, whose own cable takes the last slot.
+void decode_depth_controllers(const Value& depth_controlled_by, size_t first, size_t limit,
+                              std::vector<CableState>& cables, const AmountTest& contains_something) {
 	for (const serialization::NamedChild& nested : serialization::children(depth_controlled_by)) {
-		if (cables.size() >= kMaxCables) {
+		if (cables.size() >= limit) {
 			break;
 		}
 		if (nested.name != "patchCable" || !nested.node->isMap()) {
@@ -127,7 +127,11 @@ std::vector<CableState> decode_cables(const Value& patch_cables, const AmountTes
 				polarity = parse_polarity(text(&value));
 			}
 			else if (key == "depthControlledBy") {
-				decode_depth_controllers(value, first, cables, contains_something);
+				// A route a clip lost (absent) takes no slot, so its controllers may fill the set
+				const bool lost = std::ranges::any_of(entry.node->entries(), [](const auto& field) {
+					return field.first == "absent" && text(&field.second) == "1";
+				});
+				decode_depth_controllers(value, first, lost ? kMaxCables : kMaxCables - 1, cables, contains_something);
 			}
 		}
 		const auto earlier = cables.begin() + static_cast<std::ptrdiff_t>(first);
@@ -147,10 +151,6 @@ std::vector<CableState> decode_cables(const Value& patch_cables, const AmountTes
 			it->destination = cable_depth;
 		}
 		if (!absent) {
-			// The outer cable takes a slot of its own: its last depth controller gives way when the set is full
-			if (cables.size() >= kMaxCables) {
-				cables.pop_back();
-			}
 			cables.push_back({.source = source, .destination = *destination, .polarity = polarity, .amount = amount});
 		}
 	}
