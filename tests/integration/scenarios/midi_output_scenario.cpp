@@ -685,16 +685,15 @@ void leg_role_computer_devices() {
 // Leaving the host role and coming back finds the device again, as a new enumeration: a new generation.
 void leg_role_return() {
 	role_bench();
+	const uint32_t attached = slot_generation(0);
 	deluge_usb_set_role(DELUGE_USB_ROLE_DEVICES);
 	const uint32_t first = slot_generation(0);
 	deluge_usb_set_role(DELUGE_USB_ROLE_COMPUTER);
 	const uint32_t away = slot_generation(0);
 	deluge_usb_set_role(DELUGE_USB_ROLE_DEVICES);
 	const uint32_t again = slot_generation(0);
-	check("ROLE-RETURN",
-	      {static_cast<uint8_t>(first != 0), static_cast<uint8_t>(away),
-	       static_cast<uint8_t>(again != 0 && again != first)},
-	      {1, 0, 1});
+	check("ROLE-RETURN", {static_cast<uint8_t>(first), static_cast<uint8_t>(away), static_cast<uint8_t>(again)},
+	      {static_cast<uint8_t>(attached + 1), 0, static_cast<uint8_t>(attached + 2)});
 	role_done();
 }
 
@@ -728,10 +727,25 @@ void leg_role_last_wins() {
 // Setting the role the port is already in changes nothing: the device stays, under the same generation.
 void leg_role_same() {
 	role_bench();
+	const uint32_t attached = slot_generation(0);
 	deluge_usb_set_role(DELUGE_USB_ROLE_DEVICES);
-	const uint32_t before = slot_generation(0);
 	deluge_usb_set_role(DELUGE_USB_ROLE_DEVICES);
-	check("ROLE-SAME", {static_cast<uint8_t>(before != 0 && slot_generation(0) == before)}, {1});
+	check("ROLE-SAME", {static_cast<uint8_t>(slot_generation(0))}, {static_cast<uint8_t>(attached + 1)});
+	role_done();
+}
+
+// Choosing Auto decides again even from the role Auto chose: the board ends the session and runs the window afresh,
+// so a device plugged in is found again, under a new generation, each time.
+void leg_role_auto_again() {
+	role_bench();
+	const uint32_t attached = slot_generation(0);
+	deluge_usb_set_role(DELUGE_USB_ROLE_AUTO);
+	const uint32_t first = slot_generation(0);
+	deluge_usb_set_role(DELUGE_USB_ROLE_AUTO);
+	check("ROLE-AUTO-AGAIN",
+	      {static_cast<uint8_t>(deluge_usb_is_host()), static_cast<uint8_t>(first),
+	       static_cast<uint8_t>(slot_generation(0))},
+	      {1, static_cast<uint8_t>(attached + 1), static_cast<uint8_t>(attached + 2)});
 	role_done();
 }
 
@@ -773,7 +787,8 @@ constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_role_return,
                                leg_role_auto,
                                leg_role_last_wins,
-                               leg_role_same};
+                               leg_role_same,
+                               leg_role_auto_again};
 
 void run_tick() {
 	switch (g_stage) {

@@ -67,8 +67,8 @@ const CLOCK_SOURCE_ID: u8 = 0x10;
 const SAM_FREQ_CONTROL: u8 = 0x01;
 const UAC2_SET_CUR: u8 = 0x01;
 
-/// Set once the device starts with the audio function.
-static PRESENT: AtomicBool = AtomicBool::new(false);
+/// Set once a device session has built the streams: until then the audio tier has nothing to read.
+static BUILT: AtomicBool = AtomicBool::new(false);
 
 /// The host's alternate setting for each stream: 0 is idle, 1 is 16-bit, 2 is 24-bit.
 static SPEAKER_ALT: AtomicU8 = AtomicU8::new(0);
@@ -198,8 +198,8 @@ pub(crate) fn take_service_stats() -> crate::audio::usb_service_probe::UsbDmaSta
     static TAKEN_CYCLES: AtomicU32 = AtomicU32::new(0);
     static TAKEN_STOPS: AtomicU32 = AtomicU32::new(0);
     // The USB task builds the streams after the render starts: until it has, there is nothing to read (and SENDER may
-    // be mid-write). PRESENT is stored after them.
-    if !PRESENT.load(Ordering::Acquire) {
+    // be mid-write). BUILT is stored after them.
+    if !BUILT.load(Ordering::Acquire) {
         return crate::audio::usb_service_probe::UsbDmaStats::EMPTY;
     }
     let now = crate::work_cycles::interrupt_cycles();
@@ -252,7 +252,10 @@ pub(crate) fn build(
             PACKET_TARGET_AHEAD,
         ));
         let ring = (*uncached(addr_of_mut!(TO_HOST_MEM))).0.as_mut_ptr();
-        *addr_of_mut!(SENDER) = Some(ToHostSender::new(sink, ring, TO_HOST_FRAMES));
+        let sender = ToHostSender::new(sink, ring, TO_HOST_FRAMES);
+        // In a critical section, as [`end_session`] clears it: from the second session on the audio tier may already
+        // be reading it.
+        critical_section::with(|_| *addr_of_mut!(SENDER) = Some(sender));
 
         let descs = &mut (*uncached(addr_of_mut!(RECEIVE_DESCS))).0;
         let ring = &mut (*uncached(addr_of_mut!(FROM_HOST_MEM))).0;
@@ -266,7 +269,7 @@ pub(crate) fn build(
             *TRACKER.borrow_ref_mut(cs) = Some(FromHostTracker::new(Tap(out)));
         });
     }
-    PRESENT.store(true, Ordering::Release);
+    BUILT.store(true, Ordering::Release);
     AudioHandler { class }
 }
 
@@ -351,8 +354,8 @@ impl Handler for AudioHandler {
 }
 
 /// A device session is over (the port changes role): both streams idle and their DMA streams dropped, so the audio
-/// port reads as nothing sent or received until a later session's host streams again. `PRESENT` keeps the start's
-/// choice.
+/// port reads as nothing sent or received until a later session's host streams again. [`deluge_usb_audio_present`]
+/// keeps the start's choice.
 pub(crate) fn end_session() {
     AudioHandler::idle_all();
     critical_section::with(|cs| {
@@ -367,7 +370,7 @@ pub(crate) fn end_session() {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_usb_audio_present() -> bool {
-    PRESENT.load(Ordering::Acquire)
+    super::usb::started_with_audio()
 }
 
 /// Whether the host is streaming to us: it has selected the stream's alternate, and packets are arriving.
@@ -394,7 +397,7 @@ pub(crate) fn read_block(out: &mut [Frame]) -> u32 {
     if out.is_empty() {
         return 0;
     }
-    if !PRESENT.load(Ordering::Acquire) {
+    if !BUILT.load(Ordering::Acquire) {
         out.fill(SILENCE);
         return 0;
     }

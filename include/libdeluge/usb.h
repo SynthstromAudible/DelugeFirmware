@@ -47,8 +47,9 @@ typedef enum DelugeUsbRole : uint8_t {
 /// calls do nothing. [task]
 void deluge_usb_start(bool with_audio, DelugeUsbRole role) DELUGE_NOEXCEPT;
 
-/// Change the port's role. Before deluge_usb_start() it is recorded and the start's role is used; after, the port
-/// switches now. Setting the role it is in does nothing, and choosing Auto decides again. [task]
+/// Change the port's role. Before deluge_usb_start() it is recorded and, being newer, wins over the start's role;
+/// after, the port switches now. Setting Computer or Devices when the port is in that role does nothing; choosing Auto
+/// ends the session and decides again. [task]
 void deluge_usb_set_role(DelugeUsbRole role) DELUGE_NOEXCEPT;
 
 /// True when the port is a host (devices plug into the Deluge); false when it is the computer's peripheral, or not

@@ -88,6 +88,11 @@ const STARTED_WITH_AUDIO: u8 = 2;
 
 /// Which configuration the app started the port with; set once.
 static STARTED: AtomicU8 = AtomicU8::new(NOT_STARTED);
+/// Whether the app started the port with the USB audio function, whatever role it is in now.
+pub(crate) fn started_with_audio() -> bool {
+    STARTED.load(Ordering::Acquire) == STARTED_WITH_AUDIO
+}
+
 /// Wakes [`usb_task`] once [`STARTED`] is set.
 static START: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 /// The role the start asked for, as its C value.

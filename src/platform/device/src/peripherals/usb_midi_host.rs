@@ -95,16 +95,19 @@ pub extern "C" fn deluge_host_usb_midi_attach(attached: bool) {
 pub extern "C" fn deluge_usb_start(_with_audio: bool, _role: DelugeUsbRole) {}
 
 /// Models `role` at once: Auto decides by the slots (a host if any holds a device, else the computer's peripheral),
-/// since the host has no clock to wait on. The role the port is in changes nothing; leaving one drops what it served,
-/// and coming to the host finds each attached device again, as a new enumeration does.
+/// since the host has no clock to wait on. Computer or Devices when the port is already in that role changes nothing;
+/// leaving a role drops what it served, and coming to the host finds each attached device again, as a new enumeration
+/// does. Auto always decides afresh, as the board ends the session and runs the window again, even when it lands in
+/// the role the port was in.
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_usb_set_role(role: DelugeUsbRole) {
-    let next = match session_for(role_from_c(role)) {
+    let session = session_for(role_from_c(role));
+    let next = match session {
         Session::Window if endpoints::any() => HOST,
         Session::Window | Session::Device => DEVICE,
         Session::Host => HOST,
     };
-    if ROLE.swap(next, Ordering::Relaxed) == next {
+    if ROLE.swap(next, Ordering::Relaxed) == next && session != Session::Window {
         return;
     }
     // The computer's connection came or went: its reader starts afresh.
