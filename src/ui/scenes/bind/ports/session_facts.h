@@ -84,7 +84,7 @@ struct GridSettings {
 /// @brief A clip's single row as the rows layout draws it.
 struct RowImage {
 	std::array<PadColour, 16> pads{};
-	bool complete = true; ///< false while its samples are still loading: the row is drawn again when they land
+	bool complete = true; ///< false while its samples are still loading: the session draws it again until it is whole
 	bool operator==(const RowImage&) const = default;
 };
 
