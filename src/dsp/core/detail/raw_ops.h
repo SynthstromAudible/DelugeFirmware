@@ -21,7 +21,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
-#ifdef __arm__
+#ifdef __ARM_FEATURE_DSP
 #include <arm_acle.h>
 #endif
 
@@ -41,8 +41,8 @@ namespace deluge::dsp::detail {
 	return std::countl_zero(input);
 }
 
-// this is only defined for 32 bit arm
-#if defined(__arm__)
+// The ARM instructions, where the core has the DSP extension (as fixed_point.h guards them); portable twins below
+#ifdef __ARM_FEATURE_DSP
 /// This multiplies two numbers in signed Q31 fixed point as if they were q32, so the return value is half what it
 /// should be. Use this when several corrective shifts can be accumulated and then combined
 [[gnu::always_inline]] inline int32_t multiply_32x32_rshift32(int32_t a, int32_t b) {
