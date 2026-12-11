@@ -1018,9 +1018,9 @@ inline void main_kit_song() {
 }
 
 /// @brief `a01-automation-fold`'s synth as the script places it, at the default 64: row 3 on squares 2, 5, 9 and 13,
-///        row 1 on square 2, row 5 on squares 5 and 9. Its last part, opened after the kit's, may find square 5's
-///        row-3 note moved by the script's earlier unfolded press; the fold's press sets that column's highest
-///        whatever it was, so the values `main` shows there do not depend on it.
+///        row 1 on square 2, row 5 on squares 5 and 9. Its second part may find square 5's row-3 note moved by the
+///        script's first unfolded press; the fold's press sets that column's highest whatever it was, so the values
+///        `main` shows there do not depend on it.
 inline void main_synth_song() {
 	const std::array<std::vector<std::pair<int32_t, int32_t>>, 3> notes{{
 	    {{2, 64}},
@@ -1102,7 +1102,7 @@ inline Steps main_kit_fold(KitFold stage) {
 	return s;
 }
 
-/// @brief Where `a01-automation-fold`'s last part reaches each of its snapshots.
+/// @brief Where `a01-automation-fold`'s second synth part reaches each of its snapshots.
 enum class SynthFold : uint8_t {
 	Unfolded, ///< synth_unfolded_editor
 	Folded,   ///< synth_folded
@@ -1110,8 +1110,8 @@ enum class SynthFold : uint8_t {
 	Fine,     ///< synth_fold_fine
 };
 
-/// @brief `a01-automation-fold`'s last part on `main_synth_song`: row 3's velocity shortcut with its audition let go,
-///        AFFECT ENTIRE, a press on column 5 and a detent right, up to @p stage.
+/// @brief `a01-automation-fold`'s second synth part on `main_synth_song`: row 3's velocity shortcut with its audition
+///        let go, AFFECT ENTIRE, a press on column 5 and a detent right, up to @p stage.
 inline Steps main_synth_fold(SynthFold stage) {
 	const uint8_t row = note_row(K::SYNTH, 1);
 	Steps s = Steps{}.down(kAudition, row).pad(kVelocityX, kVelocityY).up(kAudition, row);
