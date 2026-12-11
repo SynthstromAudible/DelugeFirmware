@@ -84,7 +84,8 @@ public:
 	[[nodiscard]] bool plays(const InstrumentClip& clip) const;
 	/// @brief The value lane @p dimension of @p row plays now, where this player plays the row.
 	[[nodiscard]] std::optional<int32_t> row_value(const NoteRow& row, int32_t dimension) const;
-	/// @brief [render] Move each interpolating slot of every set on by @p samples.
+	/// @brief [render] Move each interpolating slot of every set on by @p samples, but a MIDI or gate drum row's, which
+	///        steps by ticks.
 	void tick_samples(int32_t samples);
 	/// @brief [render] Take what was published since: each set at its row's position.
 	void follow();

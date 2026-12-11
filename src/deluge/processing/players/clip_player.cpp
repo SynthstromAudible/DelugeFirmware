@@ -391,7 +391,14 @@ std::optional<int32_t> ClipPlayer::row_value(const NoteRow& row, int32_t dimensi
 }
 
 void ClipPlayer::tick_samples(int32_t samples) {
+	repoint(); // the row each row block is in now, if rows moved since
 	for_each_bound([&](Block& block) {
+		// A MIDI or gate drum's row steps by ticks (NoteRow::processCurrentPos does not let it interpolate by samples):
+		// its slots moved here as well would move twice
+		if (block.is_row && block.row != nullptr && block.row->drum != nullptr
+		    && block.row->drum->type != DrumType::SOUND) {
+			return;
+		}
 		PlayedSetCore* set = &block.set();
 		block.engine.tick_samples(samples, std::span<PlayedSetCore* const>{&set, 1});
 	});
