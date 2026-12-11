@@ -13,6 +13,7 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
+use super::usb_computer::ComputerLink;
 use super::usb_role::{Session, role_from_c, session_for};
 use crate::sys::DelugeUsbRole;
 
@@ -28,6 +29,9 @@ const BENCH: u8 = 0;
 const HOST: u8 = 1;
 /// The computer's peripheral: the computer reads, no hosted slot.
 const DEVICE: u8 = 2;
+/// The computer's connection, numbered as the board numbers it: a new generation for each attach, and for each role
+/// change that brings the computer back (the board's new device session enumerates afresh).
+static LINK: ComputerLink = ComputerLink::new();
 /// Set by every attach or detach, so the next read starts its decoder afresh.
 static DECODER_RESET: AtomicBool = AtomicBool::new(false);
 /// Queued transfers, oldest first; each holds its packets in order.
@@ -46,7 +50,25 @@ pub fn attached() -> bool {
 
 /// Whether a computer reads as connected: the connection is attached and the port is no host.
 pub fn peripheral_live() -> bool {
-    attached() && ROLE.load(Ordering::Relaxed) != HOST
+    peripheral_generation() != 0
+}
+
+/// The computer's connection's generation, 0 while it reads as absent (detached, or the port a host).
+pub fn peripheral_generation() -> u32 {
+    if ROLE.load(Ordering::Relaxed) == HOST {
+        0
+    } else {
+        LINK.generation()
+    }
+}
+
+/// The computer's connection starts again: a new generation if it reads as there (attached, the port no host), none
+/// if not.
+fn reconnect() {
+    LINK.end();
+    if attached() && ROLE.load(Ordering::Relaxed) != HOST {
+        LINK.configured(true);
+    }
 }
 
 /// Whether the modelled role is a host.
@@ -87,6 +109,7 @@ pub extern "C" fn deluge_host_usb_midi_attach(attached: bool) {
     lock(&INPUT).clear();
     lock(&OUTPUT).clear();
     ATTACHED.store(attached, Ordering::Relaxed);
+    reconnect();
     DECODER_RESET.store(true, Ordering::Relaxed);
 }
 
@@ -110,7 +133,8 @@ pub extern "C" fn deluge_usb_set_role(role: DelugeUsbRole) {
     if ROLE.swap(next, Ordering::Relaxed) == next && session != Session::Window {
         return;
     }
-    // The computer's connection came or went: its reader starts afresh.
+    // The computer's connection came or went: a new one if it is back, and its reader starts afresh.
+    reconnect();
     DECODER_RESET.store(true, Ordering::Relaxed);
     if next == HOST {
         endpoints::enumerate_again();
@@ -126,6 +150,7 @@ pub extern "C" fn deluge_usb_is_host() -> bool {
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_host_usb_role_reset() {
     ROLE.store(BENCH, Ordering::Relaxed);
+    reconnect();
     DECODER_RESET.store(true, Ordering::Relaxed);
 }
 
@@ -182,7 +207,7 @@ pub mod endpoints {
 
     use super::{PACKET_BYTES, lock};
     use crate::peripherals::hosted_midi::SLOTS;
-    use crate::sys::DelugeUsbEndpoint;
+    use crate::sys::DelugeMidiEndpoint;
 
     /// Packets a hosted device's queue holds, as the board's (the SDK's `MIDI_TX_DEPTH`): what the app sent and a
     /// test has not taken fills it.
@@ -190,7 +215,7 @@ pub mod endpoints {
 
     /// A plugged-in device.
     struct Endpoint {
-        details: DelugeUsbEndpoint,
+        details: DelugeMidiEndpoint,
         /// Queued transfers, oldest first.
         input: VecDeque<Vec<[u8; PACKET_BYTES]>>,
         /// The bytes of the packets the app sent, oldest first.
@@ -230,7 +255,7 @@ pub mod endpoints {
     }
 
     /// `slot`'s device's details.
-    pub fn endpoint(slot: usize) -> Option<DelugeUsbEndpoint> {
+    pub fn endpoint(slot: usize) -> Option<DelugeMidiEndpoint> {
         with(slot, |e| e.details)
     }
 
@@ -280,11 +305,11 @@ pub mod endpoints {
     ///
     /// # Safety
     ///
-    /// `endpoint` points to a valid `DelugeUsbEndpoint`, or is null.
+    /// `endpoint` points to a valid `DelugeMidiEndpoint`, or is null.
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn deluge_host_usb_endpoint_attach(
         slot: u8,
-        endpoint: *const DelugeUsbEndpoint,
+        endpoint: *const DelugeMidiEndpoint,
     ) {
         if endpoint.is_null() || usize::from(slot) >= SLOTS {
             return;

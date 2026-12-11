@@ -123,15 +123,22 @@ pub type DelugeMidiPort = u8;
 /// `libdeluge/usb.h`'s `DelugeUsbRole`: `enum DelugeUsbRole : uint8_t`.
 pub type DelugeUsbRole = u8;
 
-/// `libdeluge/midi_io.h`'s `DelugeUsbEndpoint`: a hosted slot's device.
+/// `libdeluge/midi_io.h`'s `DelugeMidiPortKind`: `enum DelugeMidiPortKind : uint8_t`.
+pub type DelugeMidiPortKind = u8;
+pub const DelugeMidiPortKind_DELUGE_MIDI_DIN: DelugeMidiPortKind = 0;
+pub const DelugeMidiPortKind_DELUGE_MIDI_USB_DEVICE: DelugeMidiPortKind = 1;
+pub const DelugeMidiPortKind_DELUGE_MIDI_USB_HOST: DelugeMidiPortKind = 2;
+
+/// `libdeluge/midi_io.h`'s `DelugeMidiEndpoint`: what is on a MIDI port.
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
-pub struct DelugeUsbEndpoint {
+pub struct DelugeMidiEndpoint {
     pub generation: u32,
     pub vendor_id: u16,
     pub product_id: u16,
     pub cables_from_device: u8,
     pub cables_to_device: u8,
+    pub kind: u8,
     pub name: [core::ffi::c_char; 33],
     pub cable_names: [[core::ffi::c_char; 17]; 16],
 }
@@ -163,9 +170,13 @@ abi_layout!(self::DelugeAudioPort => sys DelugeAudioPort { in_, out, in_pairs, o
 abi_layout!(self::DelugeAudioBlock => sys DelugeAudioBlock { frames, ports, platform_cycles });
 abi_layout!(type self::DelugeMidiPort => sys DelugeMidiPort);
 abi_layout!(type self::DelugeUsbRole => sys DelugeUsbRole);
-abi_layout!(self::DelugeUsbEndpoint => sys DelugeUsbEndpoint { generation, vendor_id, product_id, cables_from_device,
-    cables_to_device, name, cable_names });
+abi_layout!(self::DelugeMidiEndpoint => sys DelugeMidiEndpoint { generation, vendor_id, product_id, cables_from_device,
+    cables_to_device, kind, name, cable_names });
+abi_layout!(type self::DelugeMidiPortKind => sys DelugeMidiPortKind);
 abi_const!(
+    self::DelugeMidiPortKind_DELUGE_MIDI_DIN => DelugeMidiPortKind_DELUGE_MIDI_DIN,
+    self::DelugeMidiPortKind_DELUGE_MIDI_USB_DEVICE => DelugeMidiPortKind_DELUGE_MIDI_USB_DEVICE,
+    self::DelugeMidiPortKind_DELUGE_MIDI_USB_HOST => DelugeMidiPortKind_DELUGE_MIDI_USB_HOST,
     self::DELUGE_ENCODER_EDGE_RUNS => DELUGE_ENCODER_EDGE_RUNS,
     self::DelugeStatus_DELUGE_OK => DelugeStatus_DELUGE_OK,
     self::DelugeStatus_DELUGE_ERR_PARAM => DelugeStatus_DELUGE_ERR_PARAM,

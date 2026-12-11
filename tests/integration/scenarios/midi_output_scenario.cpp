@@ -442,7 +442,7 @@ void leg_hosted_slots() {
 	constexpr uint16_t kLumiVendor = 0x2af4;
 	constexpr uint16_t kLumiProduct = 0x0e00;
 	const auto plug = [](uint8_t slot) {
-		const DelugeUsbEndpoint seam = endpoint("MO-HOSTED", 1, 1, kLumiVendor, kLumiProduct);
+		const DelugeMidiEndpoint seam = endpoint("MO-HOSTED", 1, 1, kLumiVendor, kLumiProduct);
 		deluge_host_usb_endpoint_attach(slot, &seam);
 	};
 	plug(2);
@@ -498,7 +498,7 @@ Bytes routes_of(const deluge::midi::Device* device) {
 // and a long SysEx (the pooled sender, batch by batch) reach it.
 void leg_endpoint_connect() {
 	fresh();
-	const DelugeUsbEndpoint seam = endpoint("MO-EP", 1, 1);
+	const DelugeMidiEndpoint seam = endpoint("MO-EP", 1, 1);
 	deluge_host_usb_endpoint_attach(0, &seam);
 	MIDIDeviceManager::slowRoutine();
 	deluge::midi::Device* device = hosted_named("MO-EP");
@@ -525,8 +525,8 @@ void leg_endpoint_connect() {
 void leg_endpoint_replace() {
 	fresh();
 	// Distinct IDs: a device known by the same IDs under another name would be taken for this one renamed
-	const DelugeUsbEndpoint a = endpoint("MO-EP-A", 1, 1, 0x1209, 0x0ea1);
-	const DelugeUsbEndpoint b = endpoint("MO-EP-B", 1, 1, 0x1209, 0x0eb2);
+	const DelugeMidiEndpoint a = endpoint("MO-EP-A", 1, 1, 0x1209, 0x0ea1);
+	const DelugeMidiEndpoint b = endpoint("MO-EP-B", 1, 1, 0x1209, 0x0eb2);
 	deluge_host_usb_endpoint_attach(2, &a);
 	MIDIDeviceManager::slowRoutine();
 	deluge_host_usb_endpoint_detach(2);
@@ -543,7 +543,7 @@ void leg_endpoint_replace() {
 // A device with cables only towards it (a sink) is connected and sent to.
 void leg_endpoint_sink() {
 	fresh();
-	const DelugeUsbEndpoint seam = endpoint("MO-EP-SINK", 0, 1);
+	const DelugeMidiEndpoint seam = endpoint("MO-EP-SINK", 0, 1);
 	deluge_host_usb_endpoint_attach(3, &seam);
 	MIDIDeviceManager::slowRoutine();
 	deluge::midi::Device* device = hosted_named("MO-EP-SINK");
@@ -559,7 +559,7 @@ void leg_endpoint_sink() {
 // A device with several cables is one device: what the app sends it goes once, on its first cable.
 void leg_endpoint_one_cable() {
 	fresh();
-	const DelugeUsbEndpoint seam = endpoint("MO-EP-TWO", 2, 2, 0x1209, 0x0ec2);
+	const DelugeMidiEndpoint seam = endpoint("MO-EP-TWO", 2, 2, 0x1209, 0x0ec2);
 	deluge_host_usb_endpoint_attach(5, &seam);
 	MIDIDeviceManager::slowRoutine();
 	midiEngine.sendUsbMidi(Message::note_on(0, 0x3C, 0x40), kMIDIOutputFilterNoMPE);
@@ -572,7 +572,7 @@ void leg_endpoint_one_cable() {
 // A device with no cables towards it (a source) is never sent to: its route may not send, its connection takes no MIDI.
 void leg_endpoint_source() {
 	fresh();
-	const DelugeUsbEndpoint seam = endpoint("MO-EP-SOURCE", 1, 0, 0x1209, 0x0ec3);
+	const DelugeMidiEndpoint seam = endpoint("MO-EP-SOURCE", 1, 0, 0x1209, 0x0ec3);
 	deluge_host_usb_endpoint_attach(1, &seam);
 	MIDIDeviceManager::slowRoutine();
 	deluge::midi::Device* device = hosted_named("MO-EP-SOURCE");
@@ -588,7 +588,7 @@ void leg_endpoint_source() {
 // A device with more cables than a connection holds uses its first four; what comes on a later cable is dropped.
 void leg_endpoint_cables() {
 	fresh();
-	const DelugeUsbEndpoint seam = endpoint("MO-EP-CABLES", 6, 6);
+	const DelugeMidiEndpoint seam = endpoint("MO-EP-CABLES", 6, 6);
 	deluge_host_usb_endpoint_attach(4, &seam);
 	MIDIDeviceManager::slowRoutine();
 	deluge::midi::Device* device = hosted_named("MO-EP-CABLES");
@@ -615,7 +615,7 @@ void leg_ports_apart() {
 // What the app writes to a hosted slot's port goes to that slot's device, encoded as USB-MIDI 1.0 packets.
 void leg_endpoint_write() {
 	fresh();
-	const DelugeUsbEndpoint device = endpoint("MO-EP-WRITE", 1, 1);
+	const DelugeMidiEndpoint device = endpoint("MO-EP-WRITE", 1, 1);
 	deluge_host_usb_endpoint_attach(1, &device);
 	const DelugeUmpPacket note{.words = {0x20903C40, 0, 0, 0}};
 	const bool written = deluge_midi_write_ump(deluge_midi_usb_host_port(1), &note, 1, 0);
@@ -636,14 +636,14 @@ uint8_t computer_hears() {
 
 /// Hosted slot @p slot's generation as the board reports it (0 when the slot reads empty).
 uint32_t slot_generation(uint8_t slot) {
-	DelugeUsbEndpoint seen{};
+	DelugeMidiEndpoint seen{};
 	return deluge_midi_usb_host_endpoint(slot, &seen) ? seen.generation : 0;
 }
 
 /// Plugs the computer and a device in slot 0 into the bench, for a role leg.
 void role_bench() {
 	fresh();
-	const DelugeUsbEndpoint seam = endpoint("MO-ROLE", 1, 1, 0x1209, 0x0e70);
+	const DelugeMidiEndpoint seam = endpoint("MO-ROLE", 1, 1, 0x1209, 0x0e70);
 	deluge_host_usb_endpoint_attach(0, &seam);
 	MIDIDeviceManager::slowRoutine();
 }
@@ -749,6 +749,41 @@ void leg_role_auto_again() {
 	role_done();
 }
 
+// Every port reads through one call: DIN always; the computer a generation for each connection, the Deluge's two
+// ports, no name, gone while the port is a host and new when it comes back; a hosted slot its device.
+void leg_endpoints() {
+	role_bench();
+	const DelugeMidiPort computer = deluge_midi_usb_peripheral_port();
+	const DelugeMidiPort slot0 = deluge_midi_usb_host_port(0);
+	DelugeMidiEndpoint seen{};
+	DelugeMidiEndpoint hosted{};
+	DelugeMidiEndpoint din{};
+	const bool din_there = deluge_midi_endpoint(DELUGE_MIDI_DIN, &din);
+	(void)deluge_midi_endpoint(slot0, &hosted);
+	const bool connected = deluge_midi_endpoint(computer, &seen);
+	const uint32_t first = seen.generation;
+	const std::string cable0{seen.cable_names[0]};
+	deluge_host_usb_midi_attach(false);
+	const bool gone = deluge_midi_endpoint(computer, &seen);
+	deluge_host_usb_midi_attach(true);
+	(void)deluge_midi_endpoint(computer, &seen);
+	const uint32_t replugged = seen.generation;
+	deluge_usb_set_role(DELUGE_USB_ROLE_DEVICES);
+	const bool hosting = deluge_midi_endpoint(computer, &seen);
+	deluge_usb_set_role(DELUGE_USB_ROLE_COMPUTER);
+	(void)deluge_midi_endpoint(computer, &seen);
+	DelugeMidiEndpoint past{};
+	const bool past_end = deluge_midi_endpoint(deluge_midi_port_count(), &past);
+	check("ENDPOINTS",
+	      {static_cast<uint8_t>(din_there), din.kind, static_cast<uint8_t>(din.generation), hosted.kind,
+	       static_cast<uint8_t>(connected), seen.kind, seen.cables_from_device, seen.cables_to_device,
+	       static_cast<uint8_t>(seen.name[0]), static_cast<uint8_t>(gone), static_cast<uint8_t>(replugged - first),
+	       static_cast<uint8_t>(hosting), static_cast<uint8_t>(seen.generation - first),
+	       static_cast<uint8_t>(cable0 == "Deluge MIDI"), static_cast<uint8_t>(past_end)},
+	      {1, DELUGE_MIDI_DIN, 1, DELUGE_MIDI_USB_HOST, 1, DELUGE_MIDI_USB_DEVICE, 2, 2, 0, 0, 1, 0, 2, 1, 0});
+	role_done();
+}
+
 // Resetting the MIDI devices keeps the computer's connection: what the app sends after it still reaches the computer.
 void leg_reset_keeps_connection() {
 	fresh();
@@ -788,7 +823,8 @@ constexpr void (*kLegs[])() = {leg_din_kinds,
                                leg_role_auto,
                                leg_role_last_wins,
                                leg_role_same,
-                               leg_role_auto_again};
+                               leg_role_auto_again,
+                               leg_endpoints};
 
 void run_tick() {
 	switch (g_stage) {

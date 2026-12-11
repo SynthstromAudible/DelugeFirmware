@@ -46,7 +46,7 @@ bool sent_midi(std::string_view name) {
 
 void UsbEndpoints::poll() {
 	for (uint8_t slot = 0; slot < seen_.size(); slot++) {
-		DelugeUsbEndpoint endpoint{};
+		DelugeMidiEndpoint endpoint{};
 		const uint32_t generation = deluge_midi_usb_host_endpoint(slot, &endpoint) ? endpoint.generation : 0;
 		if (generation == seen_[slot]) {
 			continue;
@@ -58,7 +58,7 @@ void UsbEndpoints::poll() {
 	}
 }
 
-bool UsbEndpoints::connect(uint8_t slot, const DelugeUsbEndpoint& endpoint) {
+bool UsbEndpoints::connect(uint8_t slot, const DelugeMidiEndpoint& endpoint) {
 	const uint8_t cables = std::min(std::max(endpoint.cables_from_device, endpoint.cables_to_device), kMaxCables);
 	if (cables == 0) {
 		return true; // nothing to read or send

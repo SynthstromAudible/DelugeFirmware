@@ -569,7 +569,7 @@ struct LateDevice {
 		    .port = MidiDeviceRef::Port::HOSTED, .name = name, .vendor_id = 0x1209, .product_id = product};
 	}
 	void plugIn() const {
-		DelugeUsbEndpoint endpoint{};
+		DelugeMidiEndpoint endpoint{};
 		endpoint.vendor_id = 0x1209;
 		endpoint.product_id = product;
 		endpoint.cables_from_device = 1;

@@ -27,13 +27,16 @@ use rza1_hal::usb::{Rusb1Driver, init_device_mode, init_host_mode};
 use usb_classes::midi::{self, MidiClassHandler, MidiPort};
 
 use super::usb_audio::{self, AudioHandler};
+use super::usb_computer::{self, COMPUTER, ComputerHandler};
 use super::usb_role::{Session, plan_first_session, role_from_c, session_for};
 
 /// The USB-MIDI ports a computer sees, one per cable: port 1 for MIDI, port 2 for MPE (an MPE zone's member channels
 /// kept clear of ordinary per-channel MIDI). As many as the libdeluge ABI says, or this does not compile.
+const _: () =
+    assert!(usb_computer::PORT_NAMES.len() == crate::sys::DELUGE_USB_MIDI_DEVICE_PORTS as usize);
 static USB_MIDI_PORTS: [MidiPort; crate::sys::DELUGE_USB_MIDI_DEVICE_PORTS as usize] = [
-    MidiPort::named("Deluge MIDI"),
-    MidiPort::named("Deluge MPE"),
+    MidiPort::named(usb_computer::PORT_NAMES[0]),
+    MidiPort::named(usb_computer::PORT_NAMES[1]),
 ];
 
 // Descriptor and control buffers for the embassy-usb builder. The configuration descriptor holds
@@ -45,6 +48,7 @@ static mut CONTROL_BUF: [u8; 64] = [0; 64];
 /// The class handlers' `'static` homes (`Builder::handler` takes a `'static` reference).
 static mut MIDI_HANDLER: MaybeUninit<MidiClassHandler> = MaybeUninit::uninit();
 static mut AUDIO_HANDLER: MaybeUninit<AudioHandler> = MaybeUninit::uninit();
+static mut COMPUTER_HANDLER: ComputerHandler = ComputerHandler;
 
 // A development USB identity, not a product ID. TODO: replace with an owned VID/PID before
 // distribution (see `deluge_bsp::usb::ids`).
@@ -295,6 +299,8 @@ async fn run_device(
         // SAFETY: as above.
         let handler_ref = unsafe { (*addr_of_mut!(MIDI_HANDLER)).write(handler) };
         builder.handler(handler_ref);
+        // Numbers each connection to a computer, for the app's endpoint. SAFETY: as above.
+        builder.handler(unsafe { &mut *addr_of_mut!(COMPUTER_HANDLER) });
 
         let mut device = builder.build();
         log::info!(
@@ -323,6 +329,7 @@ async fn run_device(
     };
     // As an unplug: the computer's MIDI reads disconnected with its queues empty, the audio streams idle.
     midi::DEFAULT_STATE.end_session();
+    COMPUTER.end();
     if with_audio {
         usb_audio::end_session();
     }

@@ -14,8 +14,10 @@ use core::cell::RefCell;
 use deluge_midi_wire::{Stamped, Ump, UsbDecoder, UsbEncoder};
 
 use super::midi_read::{ReaderState, read_usb};
-use crate::sys::{DelugeMidiPort, DelugeUsbEndpoint};
+use crate::sys::{DelugeMidiEndpoint, DelugeMidiPort};
 
+/// DIN's port.
+const DIN_PORT: DelugeMidiPort = 0;
 /// The computer's port: the USB peripheral connection.
 pub const PERIPHERAL_PORT: DelugeMidiPort = 1;
 /// The first hosted slot's port.
@@ -134,20 +136,77 @@ pub extern "C" fn deluge_midi_usb_host_port(slot: u8) -> DelugeMidiPort {
 ///
 /// # Safety
 ///
-/// `out` points to a writable `DelugeUsbEndpoint`, or is null.
+/// `out` points to a writable `DelugeMidiEndpoint`, or is null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deluge_midi_usb_host_endpoint(
     slot: u8,
-    out: *mut DelugeUsbEndpoint,
+    out: *mut DelugeMidiEndpoint,
 ) -> bool {
-    let slot = usize::from(slot);
-    if out.is_null() || slot >= SLOTS {
+    if usize::from(slot) >= SLOTS {
         return false;
     }
+    // SAFETY: as the caller's.
+    unsafe { deluge_midi_endpoint(host_port(slot), out) }
+}
+
+/// The computer's connection's generation, 0 while none is (or the port is a host).
+#[cfg(target_os = "none")]
+fn computer_generation() -> u32 {
+    if super::usb::is_host() {
+        0
+    } else {
+        super::usb_computer::COMPUTER.generation()
+    }
+}
+#[cfg(not(target_os = "none"))]
+fn computer_generation() -> u32 {
+    super::usb_midi_host::peripheral_generation()
+}
+
+/// Copies what is on `port` to `out`: DIN always, the computer while it is connected, a hosted slot's device while one
+/// is plugged in; false (and `out` untouched) otherwise.
+///
+/// # Safety
+///
+/// `out` points to a writable `DelugeMidiEndpoint`, or is null.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deluge_midi_endpoint(
+    port: DelugeMidiPort,
+    out: *mut DelugeMidiEndpoint,
+) -> bool {
+    if out.is_null() {
+        return false;
+    }
+    // SAFETY: the caller passes a writable endpoint.
+    let out = unsafe { &mut *out };
+    if port == DIN_PORT {
+        *out = DelugeMidiEndpoint {
+            generation: 1,
+            vendor_id: 0,
+            product_id: 0,
+            cables_from_device: 1,
+            cables_to_device: 1,
+            kind: crate::sys::DelugeMidiPortKind_DELUGE_MIDI_DIN as u8,
+            name: [0; 33],
+            cable_names: [[0; 17]; 16],
+        };
+        return true;
+    }
+    if port == PERIPHERAL_PORT {
+        let generation = computer_generation();
+        if generation == 0 {
+            return false;
+        }
+        super::usb_computer::fill_endpoint(generation, out);
+        return true;
+    }
+    let Some(slot) = slot_of(port) else {
+        return false;
+    };
     match backend::endpoint(slot) {
         Some(endpoint) => {
-            // SAFETY: the caller passes a writable endpoint.
-            unsafe { *out = endpoint };
+            *out = endpoint;
+            out.kind = crate::sys::DelugeMidiPortKind_DELUGE_MIDI_USB_HOST as u8;
             true
         }
         None => false,
@@ -155,6 +214,7 @@ pub unsafe extern "C" fn deluge_midi_usb_host_endpoint(
 }
 
 abi_pin!(
+    deluge_midi_endpoint,
     deluge_midi_usb_peripheral_port,
     deluge_midi_usb_host_port,
     deluge_midi_usb_host_endpoint

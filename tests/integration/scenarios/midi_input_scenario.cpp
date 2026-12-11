@@ -524,16 +524,16 @@ void leg_sysex_id() {
 // A hosted slot's device is reported with its details, its packets arrive on its slot's port with their cable as the
 // group, and once it goes the slot reports nothing.
 void leg_endpoint_read() {
-	DelugeUsbEndpoint device = endpoint("MI-EP", 2, 2, 0x1234, 0x5678);
+	DelugeMidiEndpoint device = endpoint("MI-EP", 2, 2, 0x1234, 0x5678);
 	deluge_host_usb_endpoint_attach(1, &device);
-	DelugeUsbEndpoint seen{};
+	DelugeMidiEndpoint seen{};
 	const bool present = deluge_midi_usb_host_endpoint(1, &seen);
 	endpoint_in(1, {{0x19, 0x90, 0x3C, 0x40}});
 	std::array<DelugeMidiUmp, 4> read{};
 	const uint32_t n = deluge_midi_read_ump(deluge_midi_usb_host_port(1), read.data(), read.size());
 	const uint32_t word = n == 1 ? read[0].words[0] : 0;
 	deluge_host_usb_endpoint_detach(1);
-	DelugeUsbEndpoint gone{};
+	DelugeMidiEndpoint gone{};
 	const bool after = deluge_midi_usb_host_endpoint(1, &gone);
 	check("ENDPOINT-READ",
 	      {static_cast<uint8_t>(present), static_cast<uint8_t>(std::string_view{seen.name} == "MI-EP"),
