@@ -526,6 +526,36 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		}
 	});
 
+	it("saves a clipless audio track's params the same way again after reading them back", _ {
+		// A track with no clip holds its params in its own set; a param at its default other than the set's init value
+		// (the LPF morph off) is a baseline with no offset, and a second save must not turn the default into one
+		constexpr std::string_view kAudioTrackNoClips =
+		    R"(<?xml version="1.0" encoding="UTF-8"?>)"
+		    R"(<song firmwareVersion="c1.3.0" earliestCompatibleFirmware="4.1.0-alpha" timePerTimerTick="229")"
+		    R"( timerTickFraction="-1342177280" inputTickMagnitude="2"><instruments><audioTrack name="AUDA">)"
+		    R"(<defaultParams volume="0x30000000" lpfMorph="0x80000000" lpfFrequency="0x7FFFFFFF")"
+		    R"( reverbAmount="0x80000000" modFXRate="0xE0000000" /></audioTrack></instruments>)"
+		    R"(<sessionClips></sessionClips></song>)";
+		Song* first = spec::load_song(kAudioTrackNoClips);
+		if (first == nullptr) {
+			expect(std::string{"no song"}).to_equal(std::string{"a song"});
+			return;
+		}
+		const std::string once = saved(*first);
+		Song* again = spec::load_song(once, deluge::storage::DocumentFormat::JSON);
+		if (again == nullptr) {
+			expect(std::string{"no song"}).to_equal(std::string{"a song"});
+			return;
+		}
+		// The tracks alone: a song's view scroll moves on a load, which is not the param layers'
+		const auto instruments = [](const std::string& json) {
+			const std::size_t from = json.find("\"instruments\"");
+			return from == std::string::npos ? std::string{} : json.substr(from, json.find("\"sessionClips\"") - from);
+		};
+		expect(instruments(once)).to_contain(std::string{"lpfMorph"});
+		expect(instruments(saved(*again))).to_equal(instruments(once));
+	});
+
 	it("names this build as the earliest firmware that reads a layered save, so an older one refuses it", _ {
 		const Loaded loaded = load("", {lpf("0x000000C8")});
 		// The value a save gives earliestCompatibleFirmware: the quoted string after its key

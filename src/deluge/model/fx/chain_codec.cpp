@@ -97,6 +97,14 @@ bool readGlobalParamTag(Deserializer& reader, char const* tagName, ParamManagerF
 }
 
 void readGlobalParams(Deserializer& reader, ParamManagerForTimeline* paramManager, int32_t readAutomationUpToPos) {
+	// A layered save names only the lanes with an offset, so initGlobalParams' defaults must not stand as offsets
+	UnpatchedParamSet* unpatched = paramManager->getUnpatchedParamSet();
+	unpatched->bindDomStore();
+	bridge::clearLanesForLayeredRead(reader, unpatched->domStore());
+	if (ArpParamSet* arp = paramManager->getArpParamSet(); arp != nullptr) {
+		arp->bindDomStore();
+		bridge::clearLanesForLayeredRead(reader, arp->domStore());
+	}
 	char const* tagName;
 	reader.match('{'); // descend into the <defaultParams> object (needed for JSON; a no-op in XML)
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
