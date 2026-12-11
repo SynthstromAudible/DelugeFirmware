@@ -124,15 +124,23 @@ pub extern "C" fn deluge_midi_usb_host_port(slot: u8) -> DelugeMidiPort {
     host_port(slot)
 }
 
+/// Copies `slot`'s device's details to `out`; false (and `out` untouched) for an empty slot.
+///
+/// # Safety
+///
+/// `out` points to a writable `DelugeUsbEndpoint`, or is null.
 #[unsafe(no_mangle)]
-pub extern "C" fn deluge_midi_usb_host_endpoint(slot: u8, out: *mut DelugeUsbEndpoint) -> bool {
+pub unsafe extern "C" fn deluge_midi_usb_host_endpoint(
+    slot: u8,
+    out: *mut DelugeUsbEndpoint,
+) -> bool {
     let slot = usize::from(slot);
     if out.is_null() || slot >= SLOTS {
         return false;
     }
     match backend::endpoint(slot) {
         Some(endpoint) => {
-            // SAFETY: the app passes a valid out-pointer.
+            // SAFETY: the caller passes a writable endpoint.
             unsafe { *out = endpoint };
             true
         }
