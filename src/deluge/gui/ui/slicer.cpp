@@ -651,17 +651,8 @@ getOut:
 		}
 
 		MultisampleRange* firstRange = (MultisampleRange*)firstDrum->sources[0].getOrCreateFirstRange();
-		if (!firstRange) {
-			error = Error::INSUFFICIENT_RAM;
-			goto getOut;
-		}
 
 		Sample* sample = (Sample*)firstRange->sampleHolder.audioFile;
-		if (!sample) {
-			// Checked before the first read through it, so the compiler can't drop the check
-			error = Error::FILE_UNREADABLE;
-			goto getOut;
-		}
 
 		// Cut just the loop region if asked, so the slices fall on its beats, or else the whole file
 		bool useLoopRegion = loopRegionOnly && hasLoopRegion(sample);
@@ -687,6 +678,10 @@ getOut:
 
 		firstDrum->sources[0].sampleControls.reversed = false;
 		firstDrum->sources[0].sampleControls.invertReversed = false;
+
+		if (!firstRange->sampleHolder.audioFile) {
+			FREEZE_WITH_ERROR("i032"); // Trying to narrow down E368 that Kevin F got
+		}
 
 		firstRange->sampleHolder.claimClusterReasons(firstDrum->sources[0].sampleControls.isCurrentlyReversed(),
 		                                             CLUSTER_ENQUEUE);
