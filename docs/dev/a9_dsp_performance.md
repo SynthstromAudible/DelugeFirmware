@@ -2665,6 +2665,33 @@ lanes at 3 and 8 for every kind, a near tie at 5 (a Poly4 bank plus a Mono one).
   render figure's range overlapping base's (steady `voice_render_kcyc` −3%, `players_kcyc` +2%; no new underruns).
   The cases that show the change are `sl_*` above and `fp_tone_<kind>_1` in `float_pool_stages`.
 
+### Look-ahead on the SvfAmp tail
+
+A Mono bank's fused tail can step its SVF and envelope four samples at a time in closed form (`synth::fp::LookAhead`,
+`kChainLooksAhead`; docs/dev/dsp_component_architecture.md). The `look_ahead` list
+(`DELUGE_DSP_BENCH_CASES=look_ahead`, docs/dev/device_benchmarking.md section 5) times each SvfAmp voice alone in a
+one-part pool forced exact or looking ahead, warm and cold (cold less `la_cold_sweep`). Measured 2026-12-11 at
+67c15a9d6: three rounds of the three batches on the rig, n = 128, the mean ± half the spread of the rounds, cycles per
+sample, with l1d_refill / dc_stall per sample in brackets:
+
+| voice | warm exact | warm ahead | cold exact | cold ahead | look-ahead |
+|---|---|---|---|---|---|
+| BLEP (`BlepVoiceChain`) | 84.45 ± 0.07 (0.00 / 0.0) | 97.36 ± 0.01 (0.00 / 0.0) | 89.72 ± 6.41 (0.46 / 4.6) | 94.94 ± 12.64 (0.53 / −2.9) | off |
+| warp (`WarpToneChain`) | 614.22 ± 0.29 (0.01 / 0.2) | 624.18 ± 0.99 (0.01 / 0.2) | 769.46 ± 14.67 (2.18 / 144.0) | 774.04 ± 10.69 (2.17 / 138.9) | off |
+| WFM (`WfmToneChain`) | 154.01 ± 0.06 (0.00 / 0.0) | 161.66 ± 0.08 (0.00 / 0.0) | 256.59 ± 6.99 (1.70 / 102.1) | 256.96 ± 7.41 (1.72 / 93.8) | off |
+| resonator (`ResonatorToneChain`) | 90.24 ± 0.05 (0.00 / 0.0) | 99.62 ± 0.14 (0.00 / 0.0) | 103.55 ± 17.21 (1.03 / 12.7) | 103.97 ± 9.10 (1.14 / 3.8) | off |
+
+Warm, look-ahead costs every voice more: 12.9 cycles per sample on the BLEP voice, 10.0 on warp, 7.7 on WFM and 9.4
+on the resonator, each far outside its spread. Cold, the rounds disagree by more than the forms differ (the
+single-round decision flips between rounds), and every voice's mean favours exact. So no chain looks ahead:
+`kChainLooksAhead` stays false everywhere, the cost tables are unchanged, and look-ahead is there only for a pool that
+forces it (`LookAhead::On`).
+
+The splits (`la_split_<voice>_<parts>`, each part alone in a look-ahead Mono bank) cost the same per voice-sample at
+every width: BLEP 97.5 at 2, 3 and 4 parts, warp 619.0, 619.2 and 619.7. The Poly banks are far cheaper (the fused
+`fp_pool_blep_2`/`_4`, 52.63 and 48.36, above; `fp_tone_plain_2`/`_4`, 405.52 and 266.25), so a wider sample-laned
+tail is not worth building on this evidence.
+
 ## Bench placement
 
 The bench's case state (`case_set()`, every list's cases in one object, about 55 KB) lives in SDRAM since 2026-11-10:
