@@ -32,6 +32,7 @@
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/baselines.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 
@@ -95,7 +96,7 @@ bool lands(Song& song, const ParamAddress& address) {
 		return false;
 	}
 	const deluge::project::DocAutoParam* record = song.project.resolveParam(address);
-	return record == nullptr || base_value(0, *record) == wanted;
+	return record == nullptr || base_value(deluge::project::baseline_for(song.project, address), *record) == wanted;
 }
 
 /// The stack naming the cable from @p source to @p destination on @p owner, found (or, with @p create, made) the way
@@ -161,14 +162,16 @@ bool automate_and_position(Song& song, const ParamAddress& address) {
 	}
 	deluge::automation::set_play_pos(*found, 4, deluge::automation::loop_length_of(*found), false);
 	const deluge::project::DocAutoParam* lane = model_lane(song, address);
-	return lane != nullptr && !lane->nodes.empty() && base_value(0, *lane) != kEarly
+	return lane != nullptr && !lane->nodes.empty()
+	       && base_value(deluge::project::baseline_for(song.project, address), *lane) != kEarly
 	       && engine_value(song, address) == kEarly;
 }
 
 /// Whether the lane at @p address is unautomated and both the model's base and the value shown are @p shown.
 bool shows_as_base(Song& song, const ParamAddress& address, int32_t shown) {
 	const deluge::project::DocAutoParam* lane = model_lane(song, address);
-	return lane != nullptr && lane->nodes.empty() && base_value(0, *lane) == shown
+	return lane != nullptr && lane->nodes.empty()
+	       && base_value(deluge::project::baseline_for(song.project, address), *lane) == shown
 	       && engine_value(song, address) == shown;
 }
 

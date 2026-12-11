@@ -20,8 +20,8 @@
 /// @file
 /// @brief Each owner's baselines: the values its params, cable routes and CCs hold across its clips. A clip's value
 /// of a param is an offset from its owner's baseline (`DocAutoParam::clip_offset`), and each automation node an
-/// offset from that. The owners with baselines are a synth, a kit, a sound drum, an audio track and a MIDI track; the
-/// song's own params, expression and a melodic row's lanes have none (their baseline is 0).
+/// offset from that. The owners with baselines are a synth, a kit, a sound drum, an audio track, a MIDI track and the
+/// song (its own params); expression and a melodic row's lanes have none (their baseline is 0).
 
 #include "plugin/types/param.h"
 #include "project/containers.h"
@@ -64,8 +64,8 @@ struct Baselines {
 };
 
 /// @brief The owner whose baselines the lanes of @p lane_owner are offsets from: a synth's, kit's or audio or MIDI
-/// track's (a clip's lanes over its track's), a sound drum's; nullopt for the song's own params and a melodic row's
-/// (their baseline is 0).
+/// track's (a clip's lanes over its track's), a sound drum's, the song's for its own params; nullopt for a melodic
+/// row's (its baseline is 0).
 [[nodiscard]] std::optional<OwnerId> baseline_owner_of(const Song& song, const OwnerKey& lane_owner);
 
 /// @brief The baseline the lane at @p address is an offset from: its owner's for its param, route or CC; 0 for
@@ -128,6 +128,11 @@ using CableWordOf = plugin::ParamId (*)(plugin::ParamId depth);
 /// @param depth_of How a set's cable list names a cable's depth.
 /// @param word_of  How a set's cable list names the cable of a depth.
 void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of);
+
+/// @brief Take the song's own params (`master_params`) as its baselines: each its lane's value as read, clamped to
+/// the int32 range, the lane holding the rest as its offset (#5425's song baselines, taken at every load and new song,
+/// never saved). Replaces any it held. A tempo lane's absolute nodes stay as they are.
+void take_song_baselines(Song& song);
 
 /// @brief Make @p value the baseline of param @p id of @p owner. Each clip's offset stays, so every clip's value moves
 /// with it (a track value change, #5425's).

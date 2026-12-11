@@ -173,7 +173,9 @@ void serializeGlobalEffectableParamAttributes(const DocParamSet& unpatched, Seri
 	if (docContainsSomething(*unpatched.find(gp::kPitchAdjust), 0)) {
 		writeDocParamAsAttribute(unpatched, "pitchAdjust", gp::kPitchAdjust, out, writeAutomation, false, ovr);
 	}
-	if (docContainsSomething(*unpatched.find(gp::kSidechainCompressorVolume), 0x80000000u)) {
+	// A layered save reads an absent lane back as offset 0, not as the volume's "off" (its minimum): it writes it
+	// always
+	if (out.writesLayers() || docContainsSomething(*unpatched.find(gp::kSidechainCompressorVolume), 0x80000000u)) {
 		writeDocParamAsAttribute(unpatched, "sidechainCompressorVolume", gp::kSidechainCompressorVolume, out,
 		                         writeAutomation, false, ovr);
 	}

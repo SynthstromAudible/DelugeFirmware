@@ -249,6 +249,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 			// leaves out, 0); then each lane, read as its clip value, becomes its offset from its owner's baseline
 			project::take_baselines(song.project, named, depthOfCable);
 		}
+		song.takeSongBaselines();
 		if (!lackingRoutesFollow) {
 			project::pin_lacking_routes(song.project, depthOfCable, wordOfDepth);
 		}
@@ -258,6 +259,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 	// Each owner's baselines come from its lanes as read; from here its lanes are offsets from them
 	frame_all_by_owner(song);
 	project::take_baselines(song.project, {}, depthOfCable);
+	song.takeSongBaselines();
 	project::pin_lacking_routes(song.project, depthOfCable, wordOfDepth);
 	deluge::model::follow_all_baselines(song);
 	return Error::NONE;

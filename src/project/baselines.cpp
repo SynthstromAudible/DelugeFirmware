@@ -69,6 +69,7 @@ std::optional<OwnerId> baseline_owner_of(const Song& song, const OwnerKey& lane_
 		}
 		return std::nullopt;
 	case OwnerId::Kind::SONG:
+		return OwnerId::song();
 	case OwnerId::Kind::NOTE_ROW:
 		return std::nullopt;
 	}
@@ -330,6 +331,27 @@ void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of) 
 			}
 		});
 	}
+}
+
+void take_song_baselines(Song& song) {
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	DocBaselines& table = song.baselines.by_owner[OwnerId::song()];
+	// Back over baseline 0 first, so a second take (a new song's after its defaults) starts from the values
+	for (std::optional<DocParamSet>& block : song.master_params.engine_params) {
+		if (!block.has_value()) {
+			continue;
+		}
+		DocParamSet& params = *block;
+		for (std::size_t i = 0; i < params.params.size(); i++) {
+			const auto held = table.params.find(plugin::ParamId{params.first.value + static_cast<uint32_t>(i)});
+			if (held != table.params.end()) {
+				params.params[i].clip_offset = add_saturating(params.params[i].clip_offset, int64_t{held->second});
+			}
+		}
+	}
+	table = {};
+	take_from(song.master_params, table, nullptr);
+	rebase_set(song.master_params, table);
 }
 
 void set_baseline(Song& song, const OwnerId& owner, plugin::ParamId id, int32_t value) {
