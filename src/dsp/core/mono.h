@@ -65,6 +65,11 @@ namespace deluge::dsp {
 /// by type holds on NEON (and SIMDe); on Helium (MVE) every step is predicated, so whole steps would also arrive
 /// counted, with `n` equal to the lane count.
 ///
+/// **Its own block loop.** A scalar kernel declaring `mono_block` (@ref has_mono_block) has that called in place of
+/// the loop of `step`, after `prepare` and inside the one mode dispatch, on the same local loop state. It computes
+/// what the loop would, bit for bit, in another order: the arithmetic that does not depend on the sample before taken
+/// four samples a pack ahead of the recurrence that does.
+///
 /// **Staged kernels** have no loop here: `render_block` calls `process(coefficients, state, in, out)` once, or
 /// `process<M>` through with_mode when the kernel is moded, through @ref kernel_ops::process_at. A staged kernel does
 /// its per-block work in `process`, so one that declares `prepare` is rejected. `process` keeps the in-place promise
@@ -324,6 +329,7 @@ private:
 	[[gnu::always_inline]] void run_stereo_block(Buffer<value_type> left, Buffer<value_type> right, In... in) {
 		static_assert(detail::scalar_step_kernel<K>, "a stereo-output kernel steps one f32 per channel");
 		static_assert(!runs_kernel<K>, "a stereo-output block is prepared once: it does not split at runs");
+		static_assert(!has_mono_block<K>, "mono_block is for a one-output scalar kernel");
 		assert(right.size() == left.size());
 		if (!memory_ready()) {
 			std::fill(left.begin(), left.end(), value_type{});
@@ -419,6 +425,7 @@ private:
 		              "kChains is for vector kernels: Mono runs chains only in its vector loop");
 		static_assert(chains_of_v<K> == 1 || !has_context<K>,
 		              "a chained step takes no context: step_chains would have to draw on it in chain order");
+		static_assert(!has_mono_block<K> || detail::scalar_step_kernel<K>, "mono_block is for a scalar-step kernel");
 		const auto n = static_cast<std::ptrdiff_t>(out.size());
 		if constexpr (detail::scalar_step_kernel<K>) {
 			scalar_loop<M>(c, block, s, context, out.data(), n, in.data()...);
@@ -431,12 +438,25 @@ private:
 		}
 	}
 
-	/// @brief One `step` per sample: @p n samples of @p src into @p dst.
+	/// @brief One `step` per sample: @p n samples of @p src into @p dst; or K's own `mono_block` over them, when it
+	/// declares one (@ref has_mono_block).
 	template <auto M, typename Ctx, typename... Src>
 	[[gnu::always_inline]] static void scalar_loop(const Coefficients& c, const Block& block, LoopState& s,
-	                                               Ctx& context, value_type* dst, std::ptrdiff_t n, const Src*... src) {
-		for (std::ptrdiff_t i = 0; i < n; ++i) {
-			dst[i] = kernel_ops::step_with<K, M>(c, block, s, context, src[i]...);
+	                                               [[maybe_unused]] Ctx& context, value_type* dst, std::ptrdiff_t n,
+	                                               const Src*... src) {
+		if constexpr (has_mono_block<K>) {
+			static_assert(!has_context<K> && !has_memory<K>, "mono_block takes no Context or Memory");
+			if constexpr (detail::has_modes<K>) {
+				K::template mono_block<M>(c, block, s, dst, n, src...);
+			}
+			else {
+				K::mono_block(c, block, s, dst, n, src...);
+			}
+		}
+		else {
+			for (std::ptrdiff_t i = 0; i < n; ++i) {
+				dst[i] = kernel_ops::step_with<K, M>(c, block, s, context, src[i]...);
+			}
 		}
 	}
 

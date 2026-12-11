@@ -31,6 +31,11 @@ pub fn attached() -> bool {
     ATTACHED.load(Ordering::Relaxed)
 }
 
+/// Whether a computer reads as connected: the connection is attached and the controller is no host.
+pub fn peripheral_live() -> bool {
+    attached() && !host_mode()
+}
+
 /// Whether a test has put the controller in USB host mode.
 pub fn host_mode() -> bool {
     HOST_MODE.load(Ordering::Relaxed)
@@ -68,8 +73,7 @@ pub extern "C" fn deluge_host_usb_midi_attach(attached: bool) {
 }
 
 /// Puts the controller in USB host mode (`true`) or back to peripheral mode (`false`, the default). In host mode no
-/// computer reads as connected, while the attached connection's port carries what the app sends to the hosted device
-/// in slot 0, which shares that port.
+/// computer reads as connected.
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_host_usb_midi_host_mode(host: bool) {
     HOST_MODE.store(host, Ordering::Relaxed);
@@ -115,3 +119,174 @@ abi_pin!(
     deluge_host_usb_midi_in,
     deluge_host_usb_midi_out_take,
 );
+
+/// The hosted slots: devices a test plugs into the Deluge, each with its details, its queued input and what the app
+/// sent it. The backend of [`hosted_midi`](super::hosted_midi) on the host.
+pub mod endpoints {
+    use std::collections::VecDeque;
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    use super::{PACKET_BYTES, lock};
+    use crate::peripherals::hosted_midi::SLOTS;
+    use crate::sys::DelugeUsbEndpoint;
+
+    /// Packets a hosted device's queue holds, as the board's (the SDK's `MIDI_TX_DEPTH`): what the app sent and a
+    /// test has not taken fills it.
+    const ROOM: usize = 16;
+
+    /// A plugged-in device.
+    struct Endpoint {
+        details: DelugeUsbEndpoint,
+        /// Queued transfers, oldest first.
+        input: VecDeque<Vec<[u8; PACKET_BYTES]>>,
+        /// The bytes of the packets the app sent, oldest first.
+        output: Vec<u8>,
+    }
+
+    static SLOTS_NOW: Mutex<[Option<Endpoint>; SLOTS]> = Mutex::new([const { None }; SLOTS]);
+    /// The last generation given; the next device gets the one after.
+    static GENERATION: AtomicU32 = AtomicU32::new(0);
+
+    fn with<T>(slot: usize, f: impl FnOnce(&mut Endpoint) -> T) -> Option<T> {
+        lock(&SLOTS_NOW).get_mut(slot)?.as_mut().map(f)
+    }
+
+    /// `slot`'s device's generation; 0 for an empty slot.
+    pub fn generation(slot: usize) -> u32 {
+        with(slot, |e| e.details.generation).unwrap_or(0)
+    }
+
+    /// [`generation`]: the seam has no bookkeeping to skip.
+    pub fn current(slot: usize) -> u32 {
+        generation(slot)
+    }
+
+    /// `slot`'s device's details.
+    pub fn endpoint(slot: usize) -> Option<DelugeUsbEndpoint> {
+        with(slot, |e| e.details)
+    }
+
+    /// Packets `slot`'s device takes now; 0 unless it is the device given `generation`.
+    pub fn free(slot: usize, generation: u32) -> usize {
+        with(slot, |e| {
+            if e.details.generation == generation {
+                ROOM.saturating_sub(e.output.len() / PACKET_BYTES)
+            } else {
+                0
+            }
+        })
+        .unwrap_or(0)
+    }
+
+    /// Hand `packet` to `slot`'s device; false for an empty slot or another device than the one given `generation`.
+    pub fn send(slot: usize, generation: u32, packet: [u8; PACKET_BYTES]) -> bool {
+        with(slot, |e| {
+            let same = e.details.generation == generation;
+            if same {
+                e.output.extend_from_slice(&packet);
+            }
+            same
+        })
+        .unwrap_or(false)
+    }
+
+    /// The oldest packet from `slot`'s device, stamped now.
+    pub fn recv(slot: usize) -> Option<([u8; PACKET_BYTES], u32)> {
+        let packet = with(slot, |e| {
+            let transfer = e.input.front_mut()?;
+            let packet = transfer.remove(0);
+            if transfer.is_empty() {
+                e.input.pop_front();
+            }
+            Some(packet)
+        })??;
+        Some((packet, crate::audio::capture_stamp::now_for(0)))
+    }
+
+    /// Whether any slot holds a device.
+    pub fn any() -> bool {
+        lock(&SLOTS_NOW).iter().any(Option::is_some)
+    }
+
+    /// Plugs a device with the details at `endpoint` into `slot`, replacing any there; it gets the next generation.
+    ///
+    /// # Safety
+    ///
+    /// `endpoint` points to a valid `DelugeUsbEndpoint`, or is null.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn deluge_host_usb_endpoint_attach(
+        slot: u8,
+        endpoint: *const DelugeUsbEndpoint,
+    ) {
+        if endpoint.is_null() || usize::from(slot) >= SLOTS {
+            return;
+        }
+        // SAFETY: the caller passes a valid endpoint.
+        let mut details = unsafe { *endpoint };
+        details.generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
+        lock(&SLOTS_NOW)[usize::from(slot)] = Some(Endpoint {
+            details,
+            input: VecDeque::new(),
+            output: Vec::new(),
+        });
+    }
+
+    /// Unplugs `slot`'s device.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn deluge_host_usb_endpoint_detach(slot: u8) {
+        if let Some(entry) = lock(&SLOTS_NOW).get_mut(usize::from(slot)) {
+            *entry = None;
+        }
+    }
+
+    /// Queues `count` packets at `packets` from `slot`'s device as one transfer. Ignored for an empty slot.
+    ///
+    /// # Safety
+    ///
+    /// `packets` points to `count * 4` initialised bytes, or is null.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn deluge_host_usb_endpoint_in(slot: u8, packets: *const u8, count: u32) {
+        if packets.is_null() || count == 0 {
+            return;
+        }
+        // SAFETY: the caller passes `count` packets of initialised bytes, kept alive for the call.
+        let bytes = unsafe { core::slice::from_raw_parts(packets, count as usize * PACKET_BYTES) };
+        let transfer = bytes.as_chunks::<PACKET_BYTES>().0.to_vec();
+        let _ = with(usize::from(slot), |e| e.input.push_back(transfer));
+    }
+
+    /// Moves up to `cap` bytes (whole packets) of what the app sent `slot`'s device into `dst`; returns how many.
+    ///
+    /// # Safety
+    ///
+    /// `dst` points to `cap` writable bytes, or is null.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn deluge_host_usb_endpoint_out_take(
+        slot: u8,
+        dst: *mut u8,
+        cap: u32,
+    ) -> u32 {
+        if dst.is_null() {
+            return 0;
+        }
+        with(usize::from(slot), |e| {
+            let n = e
+                .output
+                .len()
+                .min(cap as usize / PACKET_BYTES * PACKET_BYTES);
+            // SAFETY: the caller passes `cap` writable bytes.
+            unsafe { core::ptr::copy_nonoverlapping(e.output.as_ptr(), dst, n) };
+            e.output.drain(..n);
+            n as u32
+        })
+        .unwrap_or(0)
+    }
+
+    abi_pin!(
+        deluge_host_usb_endpoint_attach,
+        deluge_host_usb_endpoint_detach,
+        deluge_host_usb_endpoint_in,
+        deluge_host_usb_endpoint_out_take,
+    );
+}

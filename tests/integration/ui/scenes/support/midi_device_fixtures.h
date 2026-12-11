@@ -48,7 +48,7 @@ struct SpecCable final : deluge::ui::test::SpecDevice {
 	void attach() {
 		deluge_host_usb_midi_attach(true);
 		routes().clear();
-		(void)routes().add({.port = deluge_midi_usb_port(0, 0), .group = cable_, .may_send = true});
+		(void)routes().add({.port = deluge_midi_usb_peripheral_port(), .group = cable_, .may_send = true});
 	}
 
 	/// @brief Each control change sent to this device since the last call (or `forget_sent`), as `ch:data1=data2`.

@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <vector>
 
 extern "C" void deluge_host_out_flush();
@@ -33,6 +34,37 @@ inline std::vector<Packet> take_usb() {
 		}
 	}
 	return out;
+}
+
+/// @brief Every packet the app sent to the hosted device in @p slot since the last take, all cables.
+inline std::vector<Packet> take_endpoint(uint8_t slot) {
+	std::vector<Packet> out;
+	std::array<uint8_t, 256> chunk{};
+	while (const uint32_t n = deluge_host_usb_endpoint_out_take(slot, chunk.data(), chunk.size())) {
+		for (uint32_t i = 0; i + 4 <= n; i += 4) {
+			out.push_back({chunk[i], chunk[i + 1], chunk[i + 2], chunk[i + 3]});
+		}
+	}
+	return out;
+}
+
+/// @brief A hosted device's details: @p name, @p from cables it sends on and @p to it receives on.
+inline DelugeUsbEndpoint endpoint(const char* name, uint8_t from, uint8_t to, uint16_t vendor = 0,
+                                  uint16_t product = 0) {
+	DelugeUsbEndpoint e{};
+	e.vendor_id = vendor;
+	e.product_id = product;
+	e.cables_from_device = from;
+	e.cables_to_device = to;
+	const std::string_view text{name};
+	const size_t n = std::min(text.size(), sizeof(e.name) - 1);
+	std::copy_n(text.data(), n, e.name);
+	return e;
+}
+
+/// @brief Queues @p packets from the hosted device in @p slot, as one transfer.
+inline void endpoint_in(uint8_t slot, const std::vector<Packet>& packets) {
+	deluge_host_usb_endpoint_in(slot, packets.front().data(), static_cast<uint32_t>(packets.size()));
 }
 
 /// @brief The packets on USB-MIDI cable @p cable.
@@ -72,7 +104,7 @@ public:
 	void attach() {
 		deluge_host_usb_midi_attach(true);
 		device.routes().clear();
-		(void)device.routes().add({.port = deluge_midi_usb_port(0, 0), .group = cable_, .may_send = true});
+		(void)device.routes().add({.port = deluge_midi_usb_peripheral_port(), .group = cable_, .may_send = true});
 	}
 
 	/// @brief Sends the rest of any SysEx in progress and takes what was sent since the last call (all cables),

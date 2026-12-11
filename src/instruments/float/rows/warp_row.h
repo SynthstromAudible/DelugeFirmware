@@ -117,6 +117,20 @@ struct WarpRow {
 		}
 		sound.osc[k].table = static_cast<const dsp::fp::wavetable::View*>(view);
 	}
+	/// @return Oscillator @p k 's table kind: rotating for WAVETABLE_2D, else flat.
+	[[nodiscard]] static plugin::ResourceKind table_kind(const Sound& sound, std::size_t k) {
+		return k < sound.osc.size() && sound.osc[k].shape == dsp::fp::warp::Shape::WAVETABLE_2D
+		           ? plugin::ResourceKind::FloatWavetable2D
+		           : plugin::ResourceKind::FloatWavetable;
+	}
+	/// @return The render rate @p sound 's oscillators read at: 2 when a slot runs at 2×, else 1.
+	[[nodiscard]] static uint32_t table_rate(const Sound& sound, std::size_t /*k*/) {
+		return std::to_underlying(synth::fp::warp_shared_for(sound).rate);
+	}
+	/// @return A new layer's table paths: both oscillators Sine → Saw.
+	[[nodiscard]] static std::array<std::string_view, kMaxRowTables> default_tables() {
+		return {"builtin:sine-saw", "builtin:sine-saw", "", "", "", ""};
+	}
 	/// @return Whether a change to @p id rebuilds Shared: none of the row's params is a code path.
 	[[nodiscard]] static bool shared_param(plugin::ParamId /*id*/) { return false; }
 };

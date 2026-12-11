@@ -68,6 +68,7 @@
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
+#include "libdeluge/midi_io.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "midi/message.h"
@@ -119,15 +120,6 @@
 #include <vector>
 
 using deluge::midi::Message;
-
-// The USB host stack's reports of a hosted device being set up, configured and detached. The Rust BSP has no USB host
-// stack calling them yet, so the legs stand in for it; in the shipping app only the device list's own mark (an entry
-// made, renamed or given new ids) runs.
-extern "C" {
-void giveDetailsOfDeviceBeingSetUp(int32_t ip, char const* name, uint16_t vendorId, uint16_t productId);
-void hostedDeviceConfigured(int32_t ip, int32_t midiDeviceNum);
-void hostedDeviceDetached(int32_t ip, int32_t midiDeviceNum);
-}
 
 namespace {
 
@@ -577,10 +569,20 @@ struct LateDevice {
 		    .port = MidiDeviceRef::Port::HOSTED, .name = name, .vendor_id = 0x1209, .product_id = product};
 	}
 	void plugIn() const {
-		giveDetailsOfDeviceBeingSetUp(0, name, 0x1209, product);
-		hostedDeviceConfigured(0, slot);
+		DelugeUsbEndpoint endpoint{};
+		endpoint.vendor_id = 0x1209;
+		endpoint.product_id = product;
+		endpoint.cables_from_device = 1;
+		endpoint.cables_to_device = 1;
+		const std::string_view text{name};
+		std::copy_n(text.data(), std::min(text.size(), sizeof(endpoint.name) - 1), endpoint.name);
+		deluge_host_usb_endpoint_attach(static_cast<uint8_t>(slot), &endpoint);
+		MIDIDeviceManager::slowRoutine();
 	}
-	void unplug() const { hostedDeviceDetached(0, slot); }
+	void unplug() const {
+		deluge_host_usb_endpoint_detach(static_cast<uint8_t>(slot));
+		MIDIDeviceManager::slowRoutine();
+	}
 };
 
 /// Played by a kit row's and a track's inputs: projecting them makes it an entry before it is plugged in.
@@ -650,7 +652,7 @@ struct Stage {
 /// A binding to a device plugged in after it was learned starts matching once the device is plugged in, and unplugging
 /// it stops it: a binding never listens to a cable that can still send unless it names it, and the device plugged back
 /// in plays it again. A section's command names one device; a kit row's and a track's input another. The plugging in
-/// and out goes through the USB host stack's hooks, which stand in for a stack the Rust BSP does not have yet.
+/// and out goes through the host seam's hosted slots, as the board reports them.
 std::string lateDeviceLeg(Stage& s) {
 	if (deluge::bridge::find_cable(kLate.ref()) != nullptr
 	    || deluge::bridge::find_cable(kLateToSection.ref()) != nullptr) {

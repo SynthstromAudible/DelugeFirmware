@@ -117,6 +117,22 @@ pub struct DelugeAudioBlock {
     pub platform_cycles: u32,
 }
 
+/// `libdeluge/midi_io.h`'s `DelugeMidiPort`.
+pub type DelugeMidiPort = u8;
+
+/// `libdeluge/midi_io.h`'s `DelugeUsbEndpoint`: a hosted slot's device.
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DelugeUsbEndpoint {
+    pub generation: u32,
+    pub vendor_id: u16,
+    pub product_id: u16,
+    pub cables_from_device: u8,
+    pub cables_to_device: u8,
+    pub name: [core::ffi::c_char; 33],
+    pub cable_names: [[core::ffi::c_char; 17]; 16],
+}
+
 /// `libdeluge/types.h`'s `DelugeChunkBacking`, which `deluge_storage_sample_fill` defines (as the bindgen
 /// `sys` re-exports it; see `build/crate_types.rs`).
 #[allow(unused_imports)]
@@ -142,6 +158,9 @@ abi_layout!(self::DelugeStereoSample => sys DelugeStereoSample { l, r });
 abi_layout!(self::DelugeAudioPort => sys DelugeAudioPort { in_, out, in_pairs, out_pairs, flags, far_receiving,
     far_sending, out_silent });
 abi_layout!(self::DelugeAudioBlock => sys DelugeAudioBlock { frames, ports, platform_cycles });
+abi_layout!(type self::DelugeMidiPort => sys DelugeMidiPort);
+abi_layout!(self::DelugeUsbEndpoint => sys DelugeUsbEndpoint { generation, vendor_id, product_id, cables_from_device,
+    cables_to_device, name, cable_names });
 abi_const!(
     self::DELUGE_ENCODER_EDGE_RUNS => DELUGE_ENCODER_EDGE_RUNS,
     self::DelugeStatus_DELUGE_OK => DelugeStatus_DELUGE_OK,

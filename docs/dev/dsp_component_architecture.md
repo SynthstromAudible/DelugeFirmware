@@ -1138,6 +1138,20 @@ per-sample loop, so a `Mono` of one would be inert.
   ([a9_dsp_performance.md](a9_dsp_performance.md#dx7)). Chains cover float
   latency, not load latency: a chain that starts from a fresh load still waits
   on it.
+- **`mono_block`.** A scalar float kernel without a Context or Memory may
+  declare `static void mono_block(c, block, loop_state, out, n, in...)` (a
+  template on the mode when moded): its own loop for one lane, which `Mono`
+  calls in place of its loop of `step`, after `prepare` and inside the one
+  mode dispatch. It must compute exactly what `n` `step`s in a row compute,
+  output and state, bit for bit, in place too; its spec holds it to a loop of
+  `step`. It exists for a step whose arithmetic mostly feeds a recurrence
+  without depending on it: one lane of `step` on the A9 waits on every
+  scalar compare (`vcmp` then `vmrs`, which drains the VFP) and on every
+  NEON round trip (`reciprocal` on one lane), while the block loop takes that
+  arithmetic four samples a `Pack<f32, 4>` per chunk ahead of the recurrence.
+  `fp::LowPassGate` (taps, then the two integrators) and `fp::Vactrol`'s LEVEL
+  (the input clamp, then the one-pole) declare it. `Poly`, `Linked` and `Bank`
+  never call it; a vector or stereo kernel declaring it fails to build.
 - `render(...)` is a one-sample block: one `prepare` and one dispatch per call.
   A vector kernel renders it as the partial step of a block of one. It builds
   one-sample spans and runs a whole block's glue, several `std::span`

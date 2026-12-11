@@ -106,19 +106,13 @@ pub extern "C" fn deluge_midi_init() {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_port_count() -> u8 {
-    // DIN plus six USB-MIDI device slots, as on the device, while a test has attached USB-MIDI.
-    if crate::peripherals::usb_midi_host::attached() {
-        7
+    // DIN, the computer and the hosted slots, as on the device, while a test has attached USB-MIDI or a device.
+    use crate::peripherals::{hosted_midi, usb_midi_host};
+    if usb_midi_host::attached() || usb_midi_host::endpoints::any() {
+        hosted_midi::PORT_COUNT
     } else {
         0
     }
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_midi_usb_port(_controller: u8, device: u8) -> DelugeMidiPort {
-    // As on the device: the slots follow DIN. The app asks once at boot, before a test can attach USB-MIDI, and a
-    // detached port reads and sends nothing.
-    1 + device
 }
 
 /// The host's decoders, one per input: DIN, and the attachable USB-MIDI connection.
@@ -160,6 +154,9 @@ pub extern "C" fn deluge_midi_read_ump(
         };
         written += 1;
     };
+    if let Some(slot) = crate::peripherals::hosted_midi::slot_of(port) {
+        return crate::peripherals::hosted_midi::read(slot, max as usize, put) as u32;
+    }
     let now = || crate::audio::capture_stamp::now_for(0);
     HOST_DECODERS
         .with(|(din, usb)| match port {
@@ -173,7 +170,7 @@ pub extern "C" fn deluge_midi_read_ump(
                 if usb_midi_host::take_decoder_reset() {
                     *usb = deluge_midi_wire::UsbDecoder::new();
                 }
-                if !usb_midi_host::attached() {
+                if !usb_midi_host::peripheral_live() {
                     return 0;
                 }
                 midi_read::read_usb(
@@ -225,7 +222,7 @@ pub extern "C" fn deluge_midi_usb_is_host() -> bool {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn deluge_midi_usb_peripheral_connected() -> bool {
-    crate::peripherals::usb_midi_host::attached() && !crate::peripherals::usb_midi_host::host_mode()
+    crate::peripherals::usb_midi_host::peripheral_live()
 }
 
 #[unsafe(no_mangle)]
@@ -290,7 +287,6 @@ abi_pin!(
     deluge_midi_service,
     deluge_midi_usb_is_host,
     deluge_midi_usb_peripheral_connected,
-    deluge_midi_usb_port,
     deluge_signal_read,
     deluge_signal_write,
     deluge_trigger_clock_host_edge,

@@ -167,6 +167,11 @@ template <class... Rows, class Layer>
 		                    ? (
 		                          layer.engine.template emplace<typename Rows::Sound>(),
 		                          [&] {
+			                          // A layer that changes row starts from that row's built-in tables; the value's
+			                          // own list, read below, still wins
+			                          if (layer.engine.index() != was) {
+				                          layer.wavetables = default_paths<Rows>();
+			                          }
 			                          if (const serialization::Value* sound = v.find(std::string{Rows::kName})) {
 				                          std::ignore =
 				                              Rows::decode_sound(*sound, std::get<typename Rows::Sound>(layer.engine));
