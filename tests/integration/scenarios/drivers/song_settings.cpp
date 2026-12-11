@@ -24,6 +24,7 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "modulation/params/lane_publication.h"
 #include "plugin/types/setting.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
@@ -159,11 +160,20 @@ std::vector<Value> valuesOf(Song& song, const SettingAddress& address, const Set
 	return values;
 }
 
-/// @brief Apply @p value at @p path of @p address through its Edit.
-bool applySetting(Song& song, const SettingAddress& address, std::string_view path, const Value& value) {
+/// @brief Apply @p edit to @p song as the app applies an Edit in a job of its own: the job's end publishes the
+///        lanes the Edit marked and clears the marks. Without it each later Edit would match every collection an
+///        earlier one marked against its snapshot again.
+Error applyAsJob(Song& song, deluge::edits::Edit& edit) {
 	deluge::edits::Context ctx{song, song.project};
+	const Error error = deluge::edits::apply(ctx, edit);
+	deluge::modulation::publishDirtyLanes(true);
+	return error;
+}
+
+/// @brief Apply @p value at @p path of @p address through its Edit, as one job.
+bool applySetting(Song& song, const SettingAddress& address, std::string_view path, const Value& value) {
 	deluge::edits::SetSetting edit{address, std::string{path}, value};
-	return deluge::edits::apply(ctx, edit) == Error::NONE;
+	return applyAsJob(song, edit) == Error::NONE;
 }
 
 /// @brief @p song saved as the app saves a song and loaded back as a new current song; nullptr when either fails.
@@ -390,9 +400,8 @@ int32_t mappingsLeg(Song& song, deluge::scenarios::driver::Io io) {
 	}
 	bool set = true;
 	for (const Mapping& mapping : learned) {
-		deluge::edits::Context ctx{song, song.project};
 		deluge::edits::LearnMapping edit{mapping};
-		set = set && deluge::edits::apply(ctx, edit) == Error::NONE;
+		set = set && applyAsJob(song, edit) == Error::NONE;
 	}
 	std::string what = !set ? "a learn was refused" : deluge::harness::mappingIncoherence(song);
 	// The Deluge knew no device of that name: projecting the row's input made it an entry, as a load does, and the row
@@ -514,9 +523,8 @@ int song_settings_main(int argc, char** argv, deluge::scenarios::driver::Io io) 
 		for (std::string_view path : target.paths) {
 			const SettingInfo& row = rowOf(target.address.group, path);
 			for (const Value& value : valuesOf(*song, target.address, row)) {
-				deluge::edits::Context ctx{*song, song->project};
 				deluge::edits::SetSetting edit{target.address, std::string{path}, value};
-				const Error error = deluge::edits::apply(ctx, edit);
+				const Error error = applyAsJob(*song, edit);
 				std::string what =
 				    error != Error::NONE
 				        ? std::string{"refused"}
