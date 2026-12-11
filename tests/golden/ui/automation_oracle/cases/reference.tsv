@@ -687,62 +687,62 @@ colour_kit_row_(playing).txt	legacy	-
 colour_kit_entire_(playing).txt	legacy	-
 colour_midi_(playing).txt	legacy	-
 colour_cv_(playing).txt	legacy	-
-single_write_synth_(playing).txt	legacy	-
-single_write_kit_row_(playing).txt	legacy	-
-single_write_kit_entire_(playing).txt	legacy	-
-single_write_midi_(playing).txt	legacy	-
-single_write_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-single_write_audio_(playing).txt	legacy	-
-single_write_arrangement_(playing).txt	legacy	-
-single_write_interp_off_synth_(playing).txt	legacy	-
-single_write_interp_off_kit_row_(playing).txt	legacy	-
-single_write_interp_off_kit_entire_(playing).txt	legacy	-
-single_write_interp_off_midi_(playing).txt	legacy	-
-single_write_interp_off_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-single_write_interp_off_audio_(playing).txt	legacy	-
-single_write_interp_off_arrangement_(playing).txt	legacy	-
-range_write_synth_(playing).txt	legacy	-
-range_write_kit_row_(playing).txt	legacy	-
-range_write_kit_entire_(playing).txt	legacy	-
-range_write_midi_(playing).txt	legacy	-
-range_write_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-range_write_audio_(playing).txt	legacy	-
-range_write_arrangement_(playing).txt	legacy	-
-range_write_interp_off_synth_(playing).txt	legacy	-
-range_write_interp_off_kit_row_(playing).txt	legacy	-
-range_write_interp_off_kit_entire_(playing).txt	legacy	-
-range_write_interp_off_midi_(playing).txt	legacy	-
-range_write_interp_off_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-range_write_interp_off_audio_(playing).txt	legacy	-
-range_write_interp_off_arrangement_(playing).txt	legacy	-
-middle_press_synth_(playing).txt	legacy	-
-middle_press_kit_row_(playing).txt	legacy	-
-middle_press_kit_entire_(playing).txt	legacy	-
-middle_press_midi_(playing).txt	legacy	-
-middle_press_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-middle_press_audio_(playing).txt	legacy	-
-middle_press_arrangement_(playing).txt	legacy	-
-range_then_knobs_synth_(playing).txt	legacy	-
-range_then_knobs_kit_row_(playing).txt	legacy	-
-range_then_knobs_kit_entire_(playing).txt	legacy	-
-range_then_knobs_midi_(playing).txt	legacy	-
-range_then_knobs_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-range_then_knobs_audio_(playing).txt	legacy	-
-range_then_knobs_arrangement_(playing).txt	legacy	-
-range_then_scroll_synth_(playing).txt	legacy	-
-range_then_scroll_kit_row_(playing).txt	legacy	-
-range_then_scroll_kit_entire_(playing).txt	legacy	-
-range_then_scroll_midi_(playing).txt	legacy	-
-range_then_scroll_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-range_then_scroll_audio_(playing).txt	legacy	-
-range_then_scroll_arrangement_(playing).txt	legacy	-
-held_pad_knob_synth_(playing).txt	legacy	-
-held_pad_knob_kit_row_(playing).txt	legacy	-
-held_pad_knob_kit_entire_(playing).txt	legacy	-
-held_pad_knob_midi_(playing).txt	legacy	-
-held_pad_knob_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-held_pad_knob_audio_(playing).txt	legacy	-
-held_pad_knob_arrangement_(playing).txt	legacy	-
+single_write_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+single_write_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+single_write_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+single_write_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+single_write_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+single_write_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+single_write_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+single_write_interp_off_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+single_write_interp_off_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+single_write_interp_off_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+single_write_interp_off_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+single_write_interp_off_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+single_write_interp_off_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+single_write_interp_off_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_write_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_write_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_write_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_write_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_write_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_write_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_write_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_write_interp_off_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_write_interp_off_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_write_interp_off_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_write_interp_off_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_write_interp_off_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_write_interp_off_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_write_interp_off_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+middle_press_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+middle_press_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+middle_press_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+middle_press_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+middle_press_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+middle_press_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+middle_press_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_knobs_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_knobs_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_knobs_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_knobs_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_knobs_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_knobs_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_knobs_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_scroll_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_scroll_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_scroll_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_scroll_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_scroll_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_scroll_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_scroll_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_knob_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_knob_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_knob_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_knob_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_knob_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_knob_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_knob_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 knob_no_pad_synth_(playing).txt	legacy	-
 knob_no_pad_kit_row_(playing).txt	legacy	-
 knob_no_pad_kit_entire_(playing).txt	legacy	-
@@ -757,91 +757,91 @@ knob_no_pad_interp_off_midi_(playing).txt	legacy	-
 knob_no_pad_interp_off_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 knob_no_pad_interp_off_audio_(playing).txt	legacy	-
 knob_no_pad_interp_off_arrangement_(playing).txt	legacy	-
-held_pad_knob_interp_off_synth_(playing).txt	legacy	-
-held_pad_knob_interp_off_kit_row_(playing).txt	legacy	-
-held_pad_knob_interp_off_kit_entire_(playing).txt	legacy	-
-held_pad_knob_interp_off_midi_(playing).txt	legacy	-
-held_pad_knob_interp_off_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-held_pad_knob_interp_off_audio_(playing).txt	legacy	-
-held_pad_knob_interp_off_arrangement_(playing).txt	legacy	-
-range_then_knobs_interp_off_synth_(playing).txt	legacy	-
-range_then_knobs_interp_off_kit_row_(playing).txt	legacy	-
-range_then_knobs_interp_off_kit_entire_(playing).txt	legacy	-
-range_then_knobs_interp_off_midi_(playing).txt	legacy	-
-range_then_knobs_interp_off_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-range_then_knobs_interp_off_audio_(playing).txt	legacy	-
-range_then_knobs_interp_off_arrangement_(playing).txt	legacy	-
-pad_selection_mode_synth_(playing).txt	legacy	-
+held_pad_knob_interp_off_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_knob_interp_off_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_knob_interp_off_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_knob_interp_off_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_knob_interp_off_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_knob_interp_off_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_knob_interp_off_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_knobs_interp_off_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_knobs_interp_off_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_knobs_interp_off_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_knobs_interp_off_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_knobs_interp_off_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_knobs_interp_off_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_then_knobs_interp_off_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+pad_selection_mode_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 pad_selection_mode_kit_row_(playing).txt	legacy	-
 pad_selection_mode_kit_entire_(playing).txt	legacy	-
-pad_selection_mode_midi_(playing).txt	legacy	-
-pad_selection_mode_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
+pad_selection_mode_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+pad_selection_mode_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 pad_selection_mode_audio_(playing).txt	legacy	-
 pad_selection_mode_arrangement_(playing).txt	legacy	-
-bipolar_write_synth_(playing).txt	legacy	-
-bipolar_write_kit_row_(playing).txt	legacy	-
-bipolar_write_kit_entire_(playing).txt	legacy	-
-bipolar_write_midi_(playing).txt	legacy	-
-bipolar_write_audio_(playing).txt	legacy	-
-bipolar_write_arrangement_(playing).txt	legacy	-
-cable_lane_synth_(playing).txt	legacy	-
-cable_lane_kit_row_(playing).txt	legacy	-
-shift_lane_synth_(playing).txt	legacy	-
-shift_lane_kit_row_(playing).txt	legacy	-
-shift_lane_kit_entire_(playing).txt	legacy	-
-shift_lane_midi_(playing).txt	legacy	-
-shift_lane_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-shift_lane_audio_(playing).txt	legacy	-
-shift_lane_arrangement_(playing).txt	legacy	-
-clear_lane_synth_(playing).txt	legacy	-
-clear_lane_kit_row_(playing).txt	legacy	-
-clear_lane_kit_entire_(playing).txt	legacy	-
-clear_lane_midi_(playing).txt	legacy	-
-clear_lane_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-clear_lane_audio_(playing).txt	legacy	-
-clear_lane_arrangement_(playing).txt	legacy	-
-clear_all_from_overview_synth_(playing).txt	legacy	-
-clear_all_from_overview_kit_row_(playing).txt	legacy	-
-clear_all_from_overview_kit_entire_(playing).txt	legacy	-
-clear_all_from_overview_midi_(playing).txt	legacy	-
-clear_all_from_overview_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-clear_all_from_overview_audio_(playing).txt	legacy	-
-clear_all_from_overview_arrangement_(playing).txt	legacy	-
-copy_paste_x_enc_synth_(playing).txt	legacy	-
-copy_paste_x_enc_kit_row_(playing).txt	legacy	-
-copy_paste_x_enc_kit_entire_(playing).txt	legacy	-
-copy_paste_x_enc_midi_(playing).txt	legacy	-
-copy_paste_x_enc_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-copy_paste_x_enc_audio_(playing).txt	legacy	-
-copy_paste_x_enc_arrangement_(playing).txt	legacy	-
-copy_paste_gold_synth_(playing).txt	legacy	-
-copy_paste_gold_kit_row_(playing).txt	legacy	-
-copy_paste_gold_kit_entire_(playing).txt	legacy	-
-copy_paste_gold_midi_(playing).txt	legacy	-
-copy_paste_gold_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-copy_paste_gold_audio_(playing).txt	legacy	-
-copy_paste_gold_arrangement_(playing).txt	legacy	-
-copy_paste_x_enc_same_lane_synth_(playing).txt	legacy	-
-copy_paste_x_enc_same_lane_kit_row_(playing).txt	legacy	-
-copy_paste_x_enc_same_lane_kit_entire_(playing).txt	legacy	-
-copy_paste_x_enc_same_lane_midi_(playing).txt	legacy	-
-copy_paste_x_enc_same_lane_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-copy_paste_x_enc_same_lane_audio_(playing).txt	legacy	-
-copy_paste_x_enc_same_lane_arrangement_(playing).txt	legacy	-
-copy_paste_gold_same_lane_synth_(playing).txt	legacy	-
-copy_paste_gold_same_lane_kit_row_(playing).txt	legacy	-
-copy_paste_gold_same_lane_kit_entire_(playing).txt	legacy	-
-copy_paste_gold_same_lane_midi_(playing).txt	legacy	-
-copy_paste_gold_same_lane_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-copy_paste_gold_same_lane_audio_(playing).txt	legacy	-
-copy_paste_gold_same_lane_arrangement_(playing).txt	legacy	-
-delete_gold_synth_(playing).txt	legacy	-
-delete_gold_kit_row_(playing).txt	legacy	-
-delete_gold_kit_entire_(playing).txt	legacy	-
-delete_gold_midi_(playing).txt	legacy	-
-delete_gold_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-delete_gold_audio_(playing).txt	legacy	-
-delete_gold_arrangement_(playing).txt	legacy	-
+bipolar_write_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+bipolar_write_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+bipolar_write_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+bipolar_write_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+bipolar_write_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+bipolar_write_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+cable_lane_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+cable_lane_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+shift_lane_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+shift_lane_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+shift_lane_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+shift_lane_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+shift_lane_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+shift_lane_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+shift_lane_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+clear_lane_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+clear_lane_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+clear_lane_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+clear_lane_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+clear_lane_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+clear_lane_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+clear_lane_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+clear_all_from_overview_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+clear_all_from_overview_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+clear_all_from_overview_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+clear_all_from_overview_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+clear_all_from_overview_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+clear_all_from_overview_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+clear_all_from_overview_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_x_enc_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_x_enc_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_x_enc_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_x_enc_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_x_enc_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_x_enc_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_x_enc_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_gold_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_gold_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_gold_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_gold_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_gold_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_gold_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_gold_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_x_enc_same_lane_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_x_enc_same_lane_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_x_enc_same_lane_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_x_enc_same_lane_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_x_enc_same_lane_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_x_enc_same_lane_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_x_enc_same_lane_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_gold_same_lane_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_gold_same_lane_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_gold_same_lane_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_gold_same_lane_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_gold_same_lane_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_gold_same_lane_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+copy_paste_gold_same_lane_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+delete_gold_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+delete_gold_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+delete_gold_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+delete_gold_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+delete_gold_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+delete_gold_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+delete_gold_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 gold_push_release_synth_(playing).txt	legacy	-
 gold_push_release_kit_row_(playing).txt	legacy	-
 gold_push_release_kit_entire_(playing).txt	legacy	-
@@ -849,18 +849,18 @@ gold_push_release_midi_(playing).txt	legacy	-
 gold_push_release_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 gold_push_release_audio_(playing).txt	legacy	-
 gold_push_release_arrangement_(playing).txt	legacy	-
-scroll_zoom_synth_(playing).txt	legacy	-
-scroll_zoom_kit_row_(playing).txt	legacy	-
-scroll_zoom_kit_entire_(playing).txt	legacy	-
-scroll_zoom_midi_(playing).txt	legacy	-
-scroll_zoom_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-scroll_zoom_audio_(playing).txt	legacy	-
-scroll_zoom_arrangement_(playing).txt	legacy	-
-shift_x_enc_double_synth_(playing).txt	legacy	-
-shift_x_enc_double_kit_row_(playing).txt	legacy	-
-shift_x_enc_double_kit_entire_(playing).txt	legacy	-
-shift_x_enc_double_midi_(playing).txt	legacy	-
-shift_x_enc_double_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
+scroll_zoom_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+scroll_zoom_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+scroll_zoom_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+scroll_zoom_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+scroll_zoom_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+scroll_zoom_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+scroll_zoom_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+shift_x_enc_double_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+shift_x_enc_double_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+shift_x_enc_double_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+shift_x_enc_double_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+shift_x_enc_double_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 cross_screen_synth_(playing).txt	legacy	-
 cross_screen_kit_row_(playing).txt	legacy	-
 cross_screen_kit_entire_(playing).txt	legacy	-
@@ -869,20 +869,20 @@ cross_screen_cv_(playing).txt	root_view	ledger row 218, closed: the root view dr
 cross_screen_audio_(playing).txt	legacy	-
 cross_screen_arrangement_(playing).txt	legacy	-
 audio_length_arms_audio_(playing).txt	legacy	-
-held_pad_through_select_synth_(playing).txt	legacy	-
-held_pad_through_select_kit_row_(playing).txt	legacy	-
-held_pad_through_select_kit_entire_(playing).txt	legacy	-
-held_pad_through_select_midi_(playing).txt	legacy	-
-held_pad_through_select_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-held_pad_through_select_audio_(playing).txt	legacy	-
-held_pad_through_select_arrangement_(playing).txt	legacy	-
-range_held_through_select_synth_(playing).txt	legacy	-
-range_held_through_select_kit_row_(playing).txt	legacy	-
-range_held_through_select_kit_entire_(playing).txt	legacy	-
-range_held_through_select_midi_(playing).txt	legacy	-
-range_held_through_select_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-range_held_through_select_audio_(playing).txt	legacy	-
-range_held_through_select_arrangement_(playing).txt	legacy	-
+held_pad_through_select_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_through_select_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_through_select_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_through_select_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_through_select_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_through_select_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_through_select_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_held_through_select_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_held_through_select_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_held_through_select_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_held_through_select_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_held_through_select_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_held_through_select_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_held_through_select_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 walk_forward_synth_(playing).txt	legacy	-
 walk_forward_kit_row_(playing).txt	legacy	-
 walk_forward_kit_entire_(playing).txt	legacy	-
@@ -937,9 +937,9 @@ shift_select_push_arrangement_(playing).txt	legacy	-
 menu_view_synth_(playing).txt	legacy	-
 menu_view_kit_row_(playing).txt	legacy	-
 menu_view_kit_entire_(playing).txt	legacy	-
-menu_view_midi_(playing).txt	legacy	-
-menu_view_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-menu_view_audio_(playing).txt	legacy	-
+menu_view_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+menu_view_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+menu_view_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 cable_lane_reentry_synth_(playing).txt	legacy	-
 cable_lane_reentry_kit_row_(playing).txt	legacy	-
 rename_midi_cc_midi_(playing).txt	legacy	-
@@ -984,7 +984,7 @@ note_clear_row_kit_row_(playing).txt	legacy	-
 note_clear_row_midi_(playing).txt	legacy	-
 note_clear_row_cv_(playing).txt	legacy	-
 note_empty_row_synth_(playing).txt	legacy	-
-note_empty_row_kit_row_(playing).txt	legacy	-
+note_empty_row_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 note_empty_row_midi_(playing).txt	legacy	-
 note_empty_row_cv_(playing).txt	legacy	-
 note_audition_other_row_synth_(playing).txt	legacy	-
@@ -1017,7 +1017,7 @@ status_mute_arrangement_(playing).txt	legacy	-
 status_solo_arrangement_(playing).txt	legacy	-
 status_record_arm_arrangement_(playing).txt	legacy	-
 status_record_hold_arrangement_(playing).txt	legacy	-
-status_record_hold_editor_arrangement_(playing).txt	legacy	-
+status_record_hold_editor_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 status_record_hold_leaves_arrangement_(playing).txt	legacy	-
 status_record_hold_audition_arrangement_(playing).txt	legacy	-
 status_in_editor_arrangement_(playing).txt	legacy	-
@@ -1067,33 +1067,33 @@ shift_session_to_overview_midi_(playing).txt	legacy	-
 shift_session_to_overview_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
 shift_session_to_overview_audio_(playing).txt	legacy	-
 shift_session_to_overview_arrangement_(playing).txt	legacy	-
-held_pad_through_exit_synth_(playing).txt	legacy	-
-held_pad_through_exit_kit_row_(playing).txt	legacy	-
-held_pad_through_exit_kit_entire_(playing).txt	legacy	-
-held_pad_through_exit_midi_(playing).txt	legacy	-
-held_pad_through_exit_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-held_pad_through_exit_audio_(playing).txt	legacy	-
-held_pad_through_exit_arrangement_(playing).txt	legacy	-
-held_pad_to_overview_synth_(playing).txt	legacy	-
-held_pad_to_overview_kit_row_(playing).txt	legacy	-
-held_pad_to_overview_kit_entire_(playing).txt	legacy	-
-held_pad_to_overview_midi_(playing).txt	legacy	-
-held_pad_to_overview_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-held_pad_to_overview_audio_(playing).txt	legacy	-
-held_pad_to_overview_arrangement_(playing).txt	legacy	-
-undo_reentry_synth_(playing).txt	legacy	-
-undo_reentry_kit_row_(playing).txt	legacy	-
-undo_reentry_kit_entire_(playing).txt	legacy	-
-undo_reentry_midi_(playing).txt	legacy	-
-undo_reentry_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-undo_reentry_audio_(playing).txt	legacy	-
-undo_from_overview_synth_(playing).txt	legacy	-
-undo_from_overview_kit_row_(playing).txt	legacy	-
-undo_from_overview_kit_entire_(playing).txt	legacy	-
-undo_from_overview_midi_(playing).txt	legacy	-
-undo_from_overview_cv_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-undo_from_overview_audio_(playing).txt	legacy	-
-undo_from_overview_arrangement_(playing).txt	legacy	-
+held_pad_through_exit_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_through_exit_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_through_exit_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_through_exit_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_through_exit_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_through_exit_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_through_exit_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_to_overview_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_to_overview_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_to_overview_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_to_overview_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_to_overview_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_to_overview_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+held_pad_to_overview_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+undo_reentry_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+undo_reentry_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+undo_reentry_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+undo_reentry_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+undo_reentry_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+undo_reentry_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+undo_from_overview_synth_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+undo_from_overview_kit_row_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+undo_from_overview_kit_entire_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+undo_from_overview_midi_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+undo_from_overview_cv_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+undo_from_overview_audio_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+undo_from_overview_arrangement_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 entry_from_clip_view_synth_(playing).txt	legacy	-
 entry_from_clip_view_kit_row_(playing).txt	legacy	-
 entry_from_clip_view_kit_entire_(playing).txt	legacy	-
@@ -1118,17 +1118,17 @@ overview_absent_shortcut_kit_no_row_(playing).txt	legacy	-
 automated_lane_value_synth_(playing).txt	legacy	-
 midi_drum_selected_kit_row_(playing).txt	legacy	-
 gate_drum_selected_kit_row_(playing).txt	legacy	-
-menu_write_over_editor_steps_(playing).txt	legacy	ledger row 300, fixed; legacy's frames carry it
+menu_write_over_editor_steps_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 menu_view_gold_turns_are_the_editors_(playing).txt	legacy	ledger row 300, fixed; legacy's frames carry it
-editor_gold_turns_show_the_knobs_(playing).txt	root_view	ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of a held pad and a held range on main b6d9dafcd show, stopped and playing
-range_gold_turns_show_both_ends_(playing).txt	root_view	ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of a held pad and a held range on main b6d9dafcd show, stopped and playing
+editor_gold_turns_show_the_knobs_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_gold_turns_show_both_ends_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 menu_view_range_shows_both_ends_(playing).txt	legacy	ledger row 300, fixed; legacy's frames carry it
-note_editor_entry_ends_a_held_pad_(playing).txt	root_view	ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of a held pad and a held range on main b6d9dafcd show, stopped and playing
-pad_selection_shows_the_column_and_range_(playing).txt	root_view	ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of a held pad and a held range on main b6d9dafcd show, stopped and playing
+note_editor_entry_ends_a_held_pad_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+pad_selection_shows_the_column_and_range_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 menu_view_timer_puts_the_rings_back_(playing).txt	root_view	ledger row 300, fixed: a held press's rings stay as it set them, a range's on its two ends, as emulator probes of a held pad and a held range on main b6d9dafcd show, stopped and playing
 knob_write_in_note_editor_over_held_note_steps_(playing).txt	legacy	ledger row 300, fixed; legacy's frames carry it
-single_pad_write_undoes_in_one_step_(playing).txt	legacy	ledger row 301, fixed; legacy's frames carry it
-range_release_then_knob_leaves_no_stale_end_(playing).txt	legacy	ledger row 302, fixed; legacy's frames carry it
+single_pad_write_undoes_in_one_step_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+range_release_then_knob_leaves_no_stale_end_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 note_ramp_(playing).txt	scene	emulator a01-automation-notes:ramp on main b6d9dafcd, to confirm at the flip
 note_midpoint_stale_default_(playing).txt	scene	emulator a01-automation-notes:midpoint on main b6d9dafcd, to confirm at the flip
 note_blurred_adjust_(playing).txt	scene	emulator a01-automation-notes on main b6d9dafcd, to confirm at the flip
@@ -1147,18 +1147,18 @@ fold_ramp_(playing).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_hel
 fold_unfold_in_editor_(playing).txt	scene	emulator a01-automation-kit-entire:fold_kit_unfolded on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
 fold_ramp_rounding_(playing).txt	scene	emulator a01-automation-kit-entire:fold_ramp13_step7 on main b6d9dafcd, to confirm at the flip; the selected row's blink rests on a01-automation-fold's synth snapshots and main's drawAuditionSquare order (the note editor's arm before the pressed one)
 cv_first_expression_press_selects_lane_(playing).txt	scene	emulator a01-automation-cv:shortcut_14_7 on main b6d9dafcd, to confirm at the flip
-cv_lane_range_value_line_(playing).txt	scene	emulator a01-automation-cv:lane0_range on main b6d9dafcd, to confirm at the flip
+cv_lane_range_value_line_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 cv_select_push_opens_cv_menu_(playing).txt	scene	emulator a01-automation-cv:menu on main b6d9dafcd, to confirm at the flip
-cleared_lane_draws_nothing_(playing).txt	scene	emulator a01-automation-synth:cleared on main b6d9dafcd, to confirm at the flip
+cleared_lane_draws_nothing_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
 kit_entire_unautomated_param_bars_(playing).txt	scene	emulator a01-automation-kit-entire:entire_res on main b6d9dafcd, to confirm at the flip
 arrangement_cross_screen_led_(playing).txt	scene	emulator a01-automation-arrangement:cleared on main b6d9dafcd, to confirm at the flip
 note_editor_title_and_leds_(playing).txt	scene	emulator sm31-automation-note-editor:note_editor on main b6d9dafcd, to confirm at the flip
 audio_first_windows_(playing).txt	scene	emulator a01-automation-audio:song on main b6d9dafcd, to confirm at the flip
-walk_synth_seed_1_(playing).txt	legacy	-
-walk_kit_row_seed_2_(playing).txt	scene	fixed: a display makes no lane; main's overview makes the kit row's expression set, which the note's add then writes
-walk_kit_entire_seed_3_(playing).txt	legacy	-
-walk_midi_seed_4_(playing).txt	legacy	-
-walk_cv_seed_5_(playing).txt	root_view	ledger row 218, closed: the root view draws main's CV param editor and its gold knobs write the lane, as emulator a01-automation-cv on main b6d9dafcd shows
-walk_audio_seed_6_(playing).txt	legacy	-
-walk_arrangement_seed_7_(playing).txt	legacy	-
-walk_synth_seed_8_(playing).txt	legacy	-
+walk_synth_seed_1_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+walk_kit_row_seed_2_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+walk_kit_entire_seed_3_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+walk_midi_seed_4_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+walk_cv_seed_5_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+walk_audio_seed_6_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+walk_arrangement_seed_7_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
+walk_synth_seed_8_(playing).txt	root_view	ledger row 227, fixed: a press while the song plays shows its own value, held and after the release, its rings with it, until the playhead changes the lane, as the emulator probe t20d2/synth-play.txt on main b6d9dafcd shows
