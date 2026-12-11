@@ -18,7 +18,7 @@ import { Steps } from "@astrojs/starlight/components"
 
 <div data-pagefind-filter="source:guidebook" hidden />
 
-Affect parameters are used for effect adjustments in session view. When selecting song :key[Song] view it first appears that the affect parameters are not available. However they are accessible by pressing and holding :key[Pad] in SESSION mode.
+In session view the gold knobs change either one clip's parameters or the whole song's.
 
 <StepFocus />
 
@@ -27,10 +27,9 @@ Affect parameters are used for effect adjustments in session view. When selectin
 <Steps>
 
 1. Press :key[Song]. Button illuminates solid blue.
-2. Press & hold :key[Pad], where pad is any pad row with an active clip. This enables access to changing the parameters for the CLIP.
-3. Press :key[AffectEntire]. Button illuminates orange.
-4. The affect parameters are now accessible for the entire SONG. The associated buttons and UPPER / LOWER controls can be adjusted.
-5. Parameters available by default in session view are:
+2. To change a clip, press & hold its :key[Pad] and turn the :key[Upper Gold] or :key[Lower Gold] knob.
+3. To change the whole song, press :key[AffectEntire] with no pad held. Button illuminates orange. The parameter buttons and gold knobs now change the SONG. Press :key[AffectEntire] again to turn this off.
+4. Parameters available by default in session view are:
    - Mod-FX
    - EQ
    - Delay

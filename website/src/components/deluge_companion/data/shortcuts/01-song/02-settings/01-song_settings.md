@@ -51,6 +51,16 @@ Community (default): Press and turn the tempo encoder to change tempo by approxi
 Note: You can change the default behaviour in the community firmware.
 ```
 
+# Show current tempo
+
+#OFFICIAL
+
+```shortcut
+press(TEMPO)
+```
+
+Shows the current tempo. On OLED, Session and Arranger View already show it on screen, so no popup appears there.
+
 # Double / halve tempo (secret power up)
 
 #OFFICIAL
@@ -119,7 +129,7 @@ Swing interval is 1/16th notes by default, but can be adjusted in the settings m
 
 # Show Swing Interval
 
-#OFFICIAL
+#COMMUNITY
 
 ```shortcut
 hold(TAP) + press(TEMPO)
@@ -127,7 +137,7 @@ hold(TAP) + press(TEMPO)
 
 # Edit Swing Interval
 
-#OFFICIAL
+#COMMUNITY
 
 ```shortcut
 hold(TAP) + turn(TEMPO)

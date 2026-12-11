@@ -22,3 +22,13 @@ Once learned, the clip does not need to be visible to record incoming external n
 ```shortcut
 press(PLAY), press(RECORD)
 ```
+
+# Record a drone note
+
+#COMMUNITY #SYNTH #KIT #MIDI #CV
+
+```shortcut
+hold(AUDITION)
+```
+
+While live-recording into an empty clip, hold the note until linear recording stops. The note fills the whole clip and keeps sounding across loops without a new attack.

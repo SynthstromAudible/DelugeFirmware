@@ -120,6 +120,11 @@
       "match": ["bitcrush"]
     },
     {
+      "head": "Choke group",
+      "match": ["choke", "choke group", "choke groups"],
+      "also": ["Kit row", "Polyphony"]
+    },
+    {
       "head": "Chord",
       "match": ["chord", "chords"]
     },

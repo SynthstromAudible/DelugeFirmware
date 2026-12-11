@@ -122,3 +122,43 @@ hold(GRID) + press(GRID)
 ```
 
 In the Automation Editor, hold a pad and press a pad in another column to draw a smooth ramp between the two values.
+
+# Adjust automation ramp end values
+
+#COMMUNITY #AUTOMATION_PARAMETER
+
+```shortcut
+hold(GRID) + hold(GRID) + turn(PARAMETER)
+```
+
+While holding the two pads of a ramp, turn the lower gold knob to change the value at the left pad and the upper gold knob to change the value at the right pad. The ramp is redrawn between them.
+
+# Set automation step between two pad values
+
+#COMMUNITY #AUTOMATION_PARAMETER
+
+```shortcut
+hold(GRID) + press(GRID)
+```
+
+Press two pads in the same column to set that step halfway between their values. For bipolar parameters such as pan, the two middle pads give the centre value (0).
+
+# Copy automation
+
+#COMMUNITY #AUTOMATION_PARAMETER
+
+```shortcut
+hold(LEARN) + press(X)
+```
+
+In the Automation Editor, copies the selected parameter's automation on the current screen.
+
+# Paste automation
+
+#COMMUNITY #AUTOMATION_PARAMETER
+
+```shortcut
+hold(SHIFT) + hold(LEARN) + press(X)
+```
+
+In the Automation Editor, pastes copied automation onto the selected parameter at the current screen.
