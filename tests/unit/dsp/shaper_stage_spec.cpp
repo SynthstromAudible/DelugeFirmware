@@ -140,6 +140,61 @@ template <std::size_t kAmounts>
 	return a.size();
 }
 
+/// The bits of every value in a part's shaper state.
+[[nodiscard]] std::vector<uint32_t> field_bits(const ShaperStage::StateT<f32>& s) {
+	std::vector<uint32_t> bits;
+	for (const f32 v :
+	     {s.folder.gain, s.folder.amount, s.table.shape, s.crush.levels, s.crush.started, s.drive.drive, s.wet}) {
+		bits.push_back(std::bit_cast<uint32_t>(v));
+	}
+	return bits;
+}
+
+/// Each lane's output from a bank over V (Pack<f32, 2> or 4) in kRagged blocks, cycling: lane l fed @p in[l] at
+/// @p amounts[l], the shaper's layout @p layout.
+template <class V>
+[[nodiscard]] std::vector<std::vector<f32>>
+through_bank(ShaperKind kind, LaneLayout layout, const std::vector<std::vector<f32>>& in,
+             const std::vector<f32>& amounts, ShaperStage::StateT<V>& state) {
+	constexpr std::size_t kN = dsp::fp::kLanesOf<V>;
+	const ShaperStage::Shared shared{.kind = kind, .layout = layout};
+	ShaperStage::BlockT<V> block{};
+	for (std::size_t l = 0; l < kN; ++l) {
+		dsp::set_lane(block, l, ShaperStage::block(amounts[l]));
+	}
+	std::vector<std::vector<f32>> out(kN, std::vector<f32>(in[0].size()));
+	std::size_t at = 0;
+	for (std::size_t b = 0; at < in[0].size(); ++b) {
+		const std::size_t n = std::min(kRagged[b % kRagged.size()], in[0].size() - at);
+		std::vector<V> io(n);
+		for (std::size_t i = 0; i < n; ++i) {
+			for (std::size_t l = 0; l < kN; ++l) {
+				io[i].set(l, in[l][at + i]);
+			}
+		}
+		ShaperStage::render_block(shared, ShaperStage::CoefficientsT<V>{}, block, state, std::span{io});
+		for (std::size_t i = 0; i < n; ++i) {
+			for (std::size_t l = 0; l < kN; ++l) {
+				out[l][at + i] = io[i].get(l);
+			}
+		}
+		at += n;
+	}
+	return out;
+}
+
+/// The first (lane, sample) where two banks' outputs differ in their bits, as lane · 1,000,000 + sample, or -1.
+[[nodiscard]] long first_bank_difference(const std::vector<std::vector<f32>>& a,
+                                         const std::vector<std::vector<f32>>& b) {
+	for (std::size_t l = 0; l < a.size(); ++l) {
+		const std::size_t i = first_bit_difference(a[l], b[l]);
+		if (i != a[l].size()) {
+			return (static_cast<long>(l) * 1000000) + static_cast<long>(i);
+		}
+	}
+	return -1;
+}
+
 } // namespace
 
 // clang-format off
@@ -272,6 +327,99 @@ describe shaper_stage_spec_body("ShaperStage", ${
 					expect(std::isfinite(y)).to_be_true();
 					to_be_at_most(expect(std::fabs(y)), 4.1f);
 				}
+			}
+		}
+	});
+	it("renders Poly2 and Poly4 banks the same in either layout, bit for bit", _ {
+		const std::vector<f32> amounts{0.1f, 0.35f, 0.7f, 1.f};
+		std::vector<std::vector<f32>> lanes_in;
+		for (uint32_t l = 0; l < 4; ++l) {
+			lanes_in.push_back(noise(700, 0x200 + l));
+		}
+		for (const ShaperKind kind : kKinds) {
+			ShaperStage::StateT<dsp::Pack<f32, 4>> voice4{};
+			ShaperStage::StateT<dsp::Pack<f32, 4>> sample4{};
+			expect(first_bank_difference(through_bank(kind, LaneLayout::VoiceLanes, lanes_in, amounts, voice4),
+			                             through_bank(kind, LaneLayout::SampleLanes, lanes_in, amounts, sample4)))
+			    .to_equal(-1L);
+			ShaperStage::StateT<dsp::Pack<f32, 2>> voice2{};
+			ShaperStage::StateT<dsp::Pack<f32, 2>> sample2{};
+			expect(first_bank_difference(through_bank(kind, LaneLayout::VoiceLanes, lanes_in, amounts, voice2),
+			                             through_bank(kind, LaneLayout::SampleLanes, lanes_in, amounts, sample2)))
+			    .to_equal(-1L);
+		}
+	});
+
+	it("keeps a parked lane at rest in a sample-laned Poly4 bank", _ {
+		const std::vector<f32> amounts{0.35f, 0.7f, 1.f, 0.f};
+		std::vector<std::vector<f32>> lanes_in;
+		for (uint32_t l = 0; l < 4; ++l) {
+			lanes_in.push_back(noise(300, 0x300 + l));
+		}
+		for (const ShaperKind kind : kKinds) {
+			ShaperStage::StateT<dsp::Pack<f32, 4>> state{};
+			ShaperStage::StateT<dsp::Pack<f32, 4>> voice{};
+			const auto out = through_bank(kind, LaneLayout::SampleLanes, lanes_in, amounts, state);
+			static_cast<void>(through_bank(kind, LaneLayout::VoiceLanes, lanes_in, amounts, voice));
+			expect(first_bit_difference(out[3], lanes_in[3])).to_equal(lanes_in[3].size());
+			// Its state is the voice-laned lane's (BitCrush's prepare starts its ramp in every layout, so neither is
+			// value-initialised there).
+			expect(field_bits(dsp::get_lane<ShaperStage::StateT<f32>>(state, 3)))
+			    .to_equal(field_bits(dsp::get_lane<ShaperStage::StateT<f32>>(voice, 3)));
+		}
+	});
+
+	it("is the same part whatever bank it moves through, in either layout", _ {
+		const std::vector<f32> part = noise(4 * 120, 0x400);
+		for (const ShaperKind kind : kKinds) {
+			for (const LaneLayout layout : {LaneLayout::VoiceLanes, LaneLayout::SampleLanes}) {
+				const ShaperStage::Shared shared{.kind = kind, .layout = layout};
+				const ShaperStage::Shared alone{.kind = kind};
+				ShaperStage::StateT<f32> state{};
+				ShaperStage::StateT<f32> reference{};
+				std::vector<f32> moved = part;
+				std::vector<f32> want = part;
+				const std::array<f32, 4> amounts{0.35f, 0.7f, 1.f, 0.5f};
+				for (std::size_t b = 0; b < 4; ++b) {
+					const auto io = std::span{moved}.subspan(b * 120, 120);
+					const auto ref = std::span{want}.subspan(b * 120, 120);
+					ShaperStage::render_per_sample(alone, {}, ShaperStage::block(amounts[b]), reference, ref);
+					if (b == 1 || b == 2) {
+						// In a Poly2 bank's lane 1, then a Poly4 bank's lane 2, beside parts of other amounts.
+						const auto through = [&]<std::size_t kN>(std::size_t lane) {
+							using V = dsp::Pack<f32, kN>;
+							ShaperStage::StateT<V> bank{};
+							ShaperStage::BlockT<V> block{};
+							for (std::size_t l = 0; l < kN; ++l) {
+								dsp::set_lane(block, l, ShaperStage::block(0.2f + (0.1f * static_cast<f32>(l))));
+							}
+							dsp::set_lane(bank, lane, state);
+							dsp::set_lane(block, lane, ShaperStage::block(amounts[b]));
+							std::vector<V> lanes(io.size());
+							for (std::size_t i = 0; i < io.size(); ++i) {
+								for (std::size_t l = 0; l < kN; ++l) {
+									lanes[i].set(l, 0.5f * io[i]);
+								}
+								lanes[i].set(lane, io[i]);
+							}
+							ShaperStage::render_block(shared, ShaperStage::CoefficientsT<V>{}, block, bank, std::span{lanes});
+							for (std::size_t i = 0; i < io.size(); ++i) {
+								io[i] = lanes[i].get(lane);
+							}
+							state = dsp::get_lane<ShaperStage::StateT<f32>>(bank, lane);
+						};
+						if (b == 1) {
+							through.template operator()<2>(1);
+						}
+						else {
+							through.template operator()<4>(2);
+						}
+					}
+					else {
+						ShaperStage::render_block(shared, {}, ShaperStage::block(amounts[b]), state, io);
+					}
+				}
+				expect(first_bit_difference(moved, want)).to_equal(part.size());
 			}
 		}
 	});
