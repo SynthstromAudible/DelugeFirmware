@@ -151,6 +151,25 @@ alone = true
 job = "storage"
 runtime_s = 10
 
+# A song #5425's firmware saved (param layers) is converted by the firmware's own reader (the convert_layered
+# scenario, which the upgrader runs): each converted fixture must load to what the song itself loads to.
+[[harness]]
+name = "upgrade-layered"
+path = "."
+level = "integration"
+runner = "script"
+kind = "differential"
+status = "gate"
+gates = "a song saved with param layers (#5425), converted by the upgrader through the firmware's reader, must load to exactly what the song itself loads to"
+areas = ["upgrader", "host-app", "storage", "model"]
+build = []
+run = ["python3", "tests/integration/corpus/upgrade_layered.py"]
+builds = ["golden-vt-render"]
+requires = ["cargo"]
+tier = "pr"
+job = "storage"
+runtime_s = 30
+
 [[harness]]
 name = "kit-rows-differential"
 path = "."

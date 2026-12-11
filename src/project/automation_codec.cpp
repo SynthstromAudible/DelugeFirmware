@@ -231,11 +231,14 @@ serialization::Value encode_layered_lane(const DocAutoParam& lane, bool with_nod
 	map.set("clipOffset", serialization::Value::makeNumber(lane.clip_offset));
 	if (with_nodes && !lane.nodes.empty()) {
 		serialization::Value nodes = serialization::Value::makeArray();
+		// A node is written as its offset from the clip value whatever the lane holds: an absolute lane (tempo's,
+		// which has no baseline) holds its nodes' values
+		const int64_t shift = lane.absolute_nodes ? -lane.clip_offset : 0;
 		for (const RelativeParamNode& node : lane.nodes) {
 			serialization::Value entry = serialization::Value::makeArray();
 			entry.append(serialization::Value::makeNumber(node.pos));
 			entry.append(serialization::Value::makeNumber(node.interpolated() ? 1 : 0));
-			entry.append(serialization::Value::makeNumber(node.offset()));
+			entry.append(serialization::Value::makeNumber(add_saturating(node.offset(), shift)));
 			nodes.append(std::move(entry));
 		}
 		map.set("nodes", std::move(nodes));

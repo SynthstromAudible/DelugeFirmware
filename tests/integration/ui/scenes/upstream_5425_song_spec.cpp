@@ -25,6 +25,7 @@
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
+#include "integration/scenarios/drivers/driver.h"
 #include "integration/scenarios/drivers/tree_load.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -617,6 +618,40 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		}
 		expect(held).to_equal(saved);
 		expect(song->calculateBPM()).to_equal(root_only->calculateBPM());
+	});
+
+	it("keeps an automated tempo lane through our own save and load", _ {
+		// A load's tempo fix-up (setBPM from the root's tempo) must not rewrite a lane its automation plays
+		const auto tempo_lane = [](Song& song) {
+			std::vector<std::pair<int64_t, int64_t>> out;
+			std::optional<project::DocParamSet>& store = deluge::bridge::globalEffectableStoreOf(song.project.master_params);
+			const project::DocAutoParam* lane = store ? store->find(deluge::host::chains::param::kTempo) : nullptr;
+			if (lane != nullptr) {
+				out.emplace_back(-1, lane->clip_offset);
+				for (const project::RelativeParamNode& node : lane->nodes) {
+					out.emplace_back(node.pos, project::node_value(0, *lane, node));
+				}
+			}
+			return out;
+		};
+		Song* song = spec::load_song(fixture("TEMPO_LAYERED.XML"));
+		expect(song).not_().to_be_null();
+		if (song == nullptr) {
+			return;
+		}
+		currentSong = song;
+		std::vector<char> buffer(1 << 20);
+		const long length = deluge::scenarios::driver::saveSongCapture(*song, buffer.data(), buffer.size());
+		expect(length).to_be_greater_than(0L);
+		Song* again = spec::load_song(std::string_view{buffer.data(), length > 0 ? static_cast<std::size_t>(length) : 0},
+		                              deluge::storage::DocumentFormat::JSON);
+		expect(again).not_().to_be_null();
+		if (again == nullptr) {
+			return;
+		}
+		currentSong = again;
+		expect(tempo_lane(*again)).to_equal(tempo_lane(*song));
+		expect(again->calculateBPM()).to_equal(song->calculateBPM());
 	});
 
 	it("reads each route's layered amount and polarity", _ {

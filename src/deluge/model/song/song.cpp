@@ -2023,9 +2023,15 @@ loadOutput:
 	setTimePerTimerTick(timePerTimerTick);
 
 	// make sure the bpm param matches the ticks in case something went wrong? ref issue 2455, possible cause is invalid
-	// tempo param. A #5425 song keeps its saved tempo lane as it is, as #5425 reads it: the root's tempo plays.
-	if (const deluge::bridge::LayeredRead* layers = reader.layeredRead();
-	    layers != nullptr && layers->form == deluge::bridge::LayeredRead::LaneForm::Absolute) {
+	// tempo param. An automated tempo lane is kept as saved (the fix-up's edit would rewrite its curve at each load),
+	// as is a #5425 song's, as #5425 reads it: the root's tempo plays.
+	const std::optional<deluge::project::DocParamSet>& masterStore =
+	    deluge::bridge::globalEffectableStoreOf(project.master_params);
+	const deluge::project::DocAutoParam* tempoLane =
+	    masterStore ? masterStore->find(deluge::host::chains::param::kTempo) : nullptr;
+	const deluge::bridge::LayeredRead* layers = reader.layeredRead();
+	if ((tempoLane != nullptr && !tempoLane->nodes.empty())
+	    || (layers != nullptr && layers->form == deluge::bridge::LayeredRead::LaneForm::Absolute)) {
 		setBPMInner(calculateBPM(), false);
 	}
 	else {

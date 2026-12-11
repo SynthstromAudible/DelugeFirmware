@@ -46,7 +46,7 @@ enum class AutomationError : uint8_t {
 
 /// @brief @p lane as our JSON saves a layered lane: `clipOffset`, its offset from its owner's baseline (int64, in
 /// decimal), and with @p with_nodes `nodes`, each node as `[position, interpolated (0 or 1), offset from the clip
-/// value]`. A lane with no nodes writes none.
+/// value]` (an absolute lane's, tempo's, converted: it has no baseline). A lane with no nodes writes none.
 /// @param lane       The lane, as its store holds it.
 /// @param with_nodes Whether its nodes are written.
 /// @return The lane's map.

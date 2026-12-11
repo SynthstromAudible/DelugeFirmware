@@ -397,16 +397,21 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseli
 				return read.error() == deluge::project::AutomationError::OutOfMemory ? Error::INSUFFICIENT_RAM
 				                                                                     : Error::NONE;
 			}
+			// The file's nodes are offsets from the clip value; the lane keeps its own kind (tempo's are absolute)
+			const bool absolute = doc.absolute_nodes;
+			doc.absolute_nodes = false;
 			doc.clip_offset = read->clip_offset;
 			(void)doc.nodes.reserveExtra(static_cast<int32_t>(read->nodes.size())); // a failure shows at the insert
 			for (const deluge::project::RelativeParamNode& node : read->nodes) {
 				const int32_t i = doc.nodes.insertSorted(node.pos, true).value_or(-1);
 				if (i == -1) {
+					doc.absolute_nodes = absolute;
 					return Error::INSUFFICIENT_RAM;
 				}
 				doc.nodes[i].set_offset(node.offset());
 				doc.nodes[i].set_interpolated(node.interpolated());
 			}
+			deluge::project::set_absolute_nodes(doc, baseline, absolute);
 			return Error::NONE;
 		}
 		std::string text;

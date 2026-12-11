@@ -1,6 +1,6 @@
 //! Upgrading one document: each conversion its version stamp calls for, then the firmware's current stamp.
 
-use crate::passes::{self, Pass};
+use crate::passes::{self, Pass, drum_ids};
 use crate::report::Report;
 use crate::tree::Node;
 use crate::version::FirmwareVersion;
@@ -90,4 +90,21 @@ pub fn upgrade_with(doc: &mut Node, ctx: &mut Context, passes: &[Pass]) {
             ),
         );
     }
+}
+
+/// The first firmware that saves param layers (#5425's): a file it alone can read keeps its params as layers.
+pub const LAYERS_FIRMWARE: FirmwareVersion = FirmwareVersion::community(1, 4, 0);
+
+/// Whether `doc` was saved with param layers (#5425's firmware): its `earliestCompatibleFirmware` is
+/// LAYERS_FIRMWARE or later. Such a file is converted by the firmware's own reader, not by the passes.
+pub fn is_layered(doc: &Node) -> bool {
+    FirmwareVersion::earliest_of_document(doc).is_some_and(|earliest| earliest >= LAYERS_FIRMWARE)
+}
+
+/// The XML the firmware's reader is given for a layered document: as saved, but with a kit clip row's drum named by
+/// its id (the drum-id pass), the one form of #5425's the firmware's reader does not read.
+pub fn layered_reader_input(doc: &mut Node, ctx: &mut Context) -> String {
+    ctx.version = FirmwareVersion::of_document(doc);
+    drum_ids::drum_ids(doc, ctx);
+    doc.to_xml()
 }
