@@ -23,6 +23,7 @@
 
 #include "arp/params.h"
 #include "host/chains/params.h"
+#include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 #include "integration/scenarios/drivers/tree_load.h"
 #include "memory/general_memory_allocator.h"
@@ -38,6 +39,7 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/automation_codec.h"
@@ -51,6 +53,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -272,6 +275,43 @@ const project::DocAutoParam* lane_of(Song& song, const project::OwnerId& owner, 
 	project::DocParamManager* store = song.project.backed_params.find(owner, clip_id);
 	return store != nullptr ? store->findEngineParam(id) : nullptr;
 }
+
+/// @p owner's route baselines as (amount, polarity), sorted.
+std::vector<std::pair<int32_t, uint8_t>> routes_of(Song& song, const project::OwnerId& owner) {
+	std::vector<std::pair<int32_t, uint8_t>> out;
+	for (const auto& [depth, route] : song.project.baselines.by_owner[owner].routes) {
+		out.emplace_back(route.amount, route.polarity);
+	}
+	std::ranges::sort(out);
+	return out;
+}
+
+/// The value each cable depth lane of @p clip_id's set holds (its route's baseline plus its offset), sorted.
+std::vector<int64_t> depths_of(Song& song, const project::OwnerId& owner, uint32_t clip_id) {
+	std::vector<int64_t> out;
+	project::DocParamManager* store = song.project.backed_params.find(owner, clip_id);
+	if (store == nullptr) {
+		return out;
+	}
+	for (const project::DocCableDepth& lane : store->cable_depths) {
+		out.push_back(song.project.baselines.by_owner[owner].routes[lane.depth].amount + lane.amount.clip_offset);
+	}
+	std::ranges::sort(out);
+	return out;
+}
+
+/// @p xml with the line holding @p text after @p from removed.
+std::string without_line(std::string xml, std::size_t from, std::string_view text) {
+	const std::size_t at = xml.find(text, from);
+	if (at != std::string::npos) {
+		const std::size_t start = xml.rfind('\n', at) + 1;
+		xml.erase(start, xml.find('\n', at) + 1 - start);
+	}
+	return xml;
+}
+
+constexpr uint8_t kBipolar = static_cast<uint8_t>(classic::Polarity::Bipolar);
+constexpr uint8_t kUnipolar = static_cast<uint8_t>(classic::Polarity::Unipolar);
 
 /// A loaded synth fixture's parts: the song, its synth, the synth's clips and its owner.
 struct LoadedSynth {
@@ -577,6 +617,100 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		}
 		expect(held).to_equal(saved);
 		expect(song->calculateBPM()).to_equal(root_only->calculateBPM());
+	});
+
+	it("reads each route's layered amount and polarity", _ {
+		const LoadedSynth loaded = load_synth(fixture("CABLES_LAYERED.XML"));
+		if (loaded.clips.size() != 2) {
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		const std::vector<std::pair<int32_t, uint8_t>> routes{
+		    {268435456, kUnipolar}, {536870912, kBipolar}, {805306368, kUnipolar}, {1073741800, kBipolar}};
+		expect(routes_of(*loaded.song, loaded.owner)).to_equal(routes);
+		const std::vector<int64_t> depths{268435456, 536870912, 805306368, 1073741800};
+		expect(depths_of(*loaded.song, loaded.owner, loaded.clips[0]->id())).to_equal(depths);
+		expect(loaded.clips[0]->paramManager.getPatchCableSet()->numPatchCables).to_equal(4);
+	});
+
+	it("keeps an absent route's depth curves", _ {
+		const LoadedSynth loaded = load_synth(fixture("CABLES_LAYERED.XML"));
+		if (loaded.clips.size() != 2) {
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		// The second clip has no cable from envelope 2 to the filter, but the aftertouch cable on its depth is held
+		const std::vector<int64_t> depths{268435456, 805306368, 1073741800};
+		expect(depths_of(*loaded.song, loaded.owner, loaded.clips[1]->id())).to_equal(depths);
+		expect(loaded.clips[1]->paramManager.getPatchCableSet()->numPatchCables).to_equal(3);
+	});
+
+	it("takes the first clip's routes when the song names none", _ {
+		std::string xml = fixture("CABLES_LAYERED.XML");
+		const std::size_t table = find_element(xml, "presetPatchCables");
+		xml.erase(table, xml.find("/>", table) + 2 - table);
+		const std::size_t first_clip = nth_element(xml, "instrumentClip", 0);
+		xml = replaced(xml, first_clip, R"(amountLayered="1:10000000")", R"(amountLayered="1:12340000")");
+		const LoadedSynth loaded = load_synth(xml);
+		if (loaded.clips.size() != 2) {
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		const std::vector<std::pair<int32_t, uint8_t>> routes{
+		    {0x12340000, kUnipolar}, {536870912, kBipolar}, {805306368, kUnipolar}, {1073741800, kBipolar}};
+		expect(routes_of(*loaded.song, loaded.owner)).to_equal(routes);
+		const std::vector<int64_t> depths{268435456, 805306368, 1073741800};
+		expect(depths_of(*loaded.song, loaded.owner, loaded.clips[1]->id())).to_equal(depths);
+	});
+
+	it("makes a route a table leaves out 0, with the first clip's polarity", _ {
+		std::string xml = fixture("CABLES_LAYERED.XML");
+		xml = without_line(xml, find_element(xml, "presetPatchCables"), "pitch.lfo1=");
+		xml = without_line(xml, find_element(xml, "presetPatchCablePolarities"), "pitch.lfo1=");
+		const LoadedSynth loaded = load_synth(xml);
+		if (loaded.clips.size() != 2) {
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		const std::vector<std::pair<int32_t, uint8_t>> routes{
+		    {0, kUnipolar}, {536870912, kBipolar}, {805306368, kUnipolar}, {1073741800, kBipolar}};
+		expect(routes_of(*loaded.song, loaded.owner)).to_equal(routes);
+		const std::vector<int64_t> depths{268435456, 536870912, 805306368, 1073741800};
+		expect(depths_of(*loaded.song, loaded.owner, loaded.clips[0]->id())).to_equal(depths);
+	});
+
+	// LayeredStringSurvivesCableLoadAndClone, its cable: a clip value past 32 bits and a node, held through a load and a
+	// copy of the clip's set
+	it("keeps a cable's wide clip value and its node through a load and a copy", _ {
+		std::string xml = fixture("CABLES_LAYERED.XML");
+		const std::size_t first_clip = nth_element(xml, "instrumentClip", 0);
+		xml = replaced(xml, first_clip, R"(amountLayered="1:3FFFFFE8")",
+		               R"(amountLayered="1:w000000017FFFFFFF0000006010000000")");
+		const LoadedSynth loaded = load_synth(xml);
+		if (loaded.clips.size() != 2) {
+			expect(loaded.clips.size()).to_equal(std::size_t{2});
+			return;
+		}
+		project::DocParamManager* store = loaded.song->project.backed_params.find(loaded.owner, loaded.clips[0]->id());
+		expect(store).not_().to_be_null();
+		if (store == nullptr) {
+			return;
+		}
+		const project::DocParamManager copy = *store;
+		for (const project::DocParamManager* set : {static_cast<const project::DocParamManager*>(store), &copy}) {
+			int held = 0;
+			for (const project::DocCableDepth& lane : set->cable_depths) {
+				if (lane.amount.nodes.empty()) {
+					continue;
+				}
+				held++;
+				const int64_t baseline = loaded.song->project.baselines.by_owner[loaded.owner].routes[lane.depth].amount;
+				expect(baseline + lane.amount.clip_offset).to_equal(int64_t{0x17FFFFFFF});
+				const std::vector<std::tuple<int32_t, bool, int64_t>> nodes{{0x60, false, 0x10000000}};
+				expect(nodes_of(lane.amount.nodes)).to_equal(nodes);
+			}
+			expect(held).to_equal(1);
+		}
 	});
 
 	it("fails the load when a curve cannot be held", _ {

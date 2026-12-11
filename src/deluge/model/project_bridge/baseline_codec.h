@@ -55,6 +55,8 @@ struct LayeredRead {
 		Absolute, ///< #5425's: each lane its clip value, made an offset once the baselines are taken
 	};
 	std::map<const void*, project::DocBaselines> by_holder;
+	/// @brief What each holder's tables named, by holder, for a #5425 song (which names its baselines in part).
+	std::map<const void*, project::NamedBaselines> named_by_holder;
 	LaneForm form{LaneForm::Offsets};
 	/// @brief What a leaf the read could not hold failed with (a curve memory cannot hold); the load returns it.
 	Error failure{Error::NONE};
@@ -76,6 +78,7 @@ bool readBaselineTag(Deserializer& in, char const* tagName, const void* key, Bas
 
 /// @brief Give each track the baselines @p read holds for it, as its owner's (project::Baselines), once the song's
 /// outputs and drums have their ids.
-void installBaselines(::Song& song, LayeredRead& read);
+/// @return What each owner's tables named (project::take_baselines' rules for a #5425 song).
+project::model_map<project::OwnerId, project::NamedBaselines> installBaselines(::Song& song, LayeredRead& read);
 
 } // namespace deluge::bridge

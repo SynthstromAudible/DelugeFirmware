@@ -30,6 +30,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace deluge::project {
 
@@ -71,10 +72,30 @@ struct Baselines {
 [[nodiscard]] int32_t baseline_of(const Baselines& baselines, const OwnerId& owner, ParamSpace space,
                                   plugin::ParamId id);
 
+/// @brief What a song file's tables name of one owner's baselines, where they are its baselines already (#5425's
+/// `presetPatchCables`, `presetPatchCablePolarities` and `presetMidiValues`).
+struct NamedBaselines {
+	bool routes{false};                      ///< a route table: a route it leaves out has amount 0
+	bool ccs{false};                         ///< a CC table: a CC it leaves out is 0
+	std::vector<plugin::ParamId> polarities; ///< the routes whose polarity a table names
+};
+
+/// @brief The depth id of the cable a set's cable list (DocParamManager::cables) names as @p cable: the host decodes
+/// the runtime's word it is held by.
+using CableDepthOf = plugin::ParamId (*)(plugin::ParamId cable);
+
 /// @brief Take each owner's baselines from a song as read: the clipless set's values where the owner has one, else
 /// its first clip's (its lowest clip id); a route's amount and polarity from the same set. Every lane of the owner's
 /// sets then holds its value as an offset from them. Run once, on the song's lanes as read (each over baseline 0).
-void take_baselines(Song& song);
+///
+/// A baseline the owner holds already stays, so a file's tables come first. Where @p named records an owner's
+/// tables, a route or CC its table leaves out is 0, not its first set's, a route's amount comes from its first set
+/// only where it has no route table, and a route's polarity a table does not name comes from the first set holding
+/// the route (its cable's, found through @p depth_of).
+/// @param song     The song, as read.
+/// @param named    Each owner's tables, for a file that names its baselines in part.
+/// @param depth_of How a set's cable list names a cable's depth; needed with @p named.
+void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named = {}, CableDepthOf depth_of = nullptr);
 
 /// @brief Make @p value the baseline of param @p id of @p owner. Each clip's offset stays, so every clip's value moves
 /// with it (a track value change, #5425's).

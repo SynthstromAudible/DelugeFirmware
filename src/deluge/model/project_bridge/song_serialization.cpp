@@ -26,9 +26,11 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_build.h"
+#include "model/project_bridge/patch_cable_words.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "project/arrangement.h"
 #include "project/arrangement_codec.h"
 #include "project/baselines.h"
@@ -139,6 +141,14 @@ void registerSectionDevices(MappingTable& mappings) {
 	}
 }
 
+/// The depth id of the cable a set's cable list names by @p cable, the runtime's word for it.
+plugin::ParamId depthOfCable(plugin::ParamId cable) {
+	deluge::synth::CableTarget target;
+	PatchSource source = PatchSource::None;
+	PatchCableSet::dissectParamId(cable.value, &target, &source);
+	return cable_depth(source, target);
+}
+
 /// The first firmware #5425 saves for: every XML song naming it as the earliest that reads it is one of #5425's, whose
 /// lanes are layered strings and whose tracks hold their baselines (it writes no flag of its own).
 constexpr FirmwareVersion kUpstreamLayersFirmware = FirmwareVersion::community({.major = 1, .minor = 4, .patch = 0});
@@ -222,12 +232,12 @@ Error loadSong(::Song& song, Deserializer& in) {
 	refresh_topology(song);
 	if (layers) {
 		const bool absolute = layers->form == LayeredRead::LaneForm::Absolute;
-		installBaselines(song, *layers);
+		const auto named = installBaselines(song, *layers);
 		frame_all_by_owner(song);
 		if (absolute) {
-			// A baseline #5425's tables leave out is the first bound set's value; then each lane, read as its clip
-			// value, becomes its offset from its owner's baseline
-			project::take_baselines(song.project);
+			// A baseline #5425's tables leave out is the first bound set's value (a route or CC a table it holds
+			// leaves out, 0); then each lane, read as its clip value, becomes its offset from its owner's baseline
+			project::take_baselines(song.project, named, depthOfCable);
 		}
 		return Error::NONE;
 	}

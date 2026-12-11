@@ -42,6 +42,9 @@ plugin::ParamId destination_of(std::string_view name) {
 	return kUnknownDestination;
 }
 
+/// #5425's amount: its layered string, which makes the cable whatever its value (a legacy amount must be nonzero).
+constexpr std::string_view kLayeredAmount = "amountLayered";
+
 std::string_view text(const Value* node) {
 	const std::string* t = serialization::text_of(node);
 	return t != nullptr ? std::string_view(*t) : std::string_view{};
@@ -59,19 +62,21 @@ void decode_depth_controllers(const Value& depth_controlled_by, size_t first, st
 		}
 		PatchSource source = PatchSource::None;
 		const Value* amount = nullptr;
+		bool layered = false;
 		Polarity polarity = Polarity::Bipolar;
 		for (const auto& [key, value] : nested.node->entries()) {
 			if (key == "source") {
 				source = parse_patch_source(text(&value));
 			}
-			else if (key == "amount") {
+			else if (key == "amount" || key == kLayeredAmount) {
 				amount = &value;
+				layered = key == kLayeredAmount;
 			}
 			else if (key == "polarity") {
 				polarity = parse_polarity(text(&value));
 			}
 		}
-		if (source == PatchSource::None || amount == nullptr || !contains_something(*amount)) {
+		if (source == PatchSource::None || amount == nullptr || (!layered && !contains_something(*amount))) {
 			continue;
 		}
 		const bool repeated = std::any_of(cables.begin() + static_cast<std::ptrdiff_t>(first), cables.end(),
@@ -97,6 +102,8 @@ std::vector<CableState> decode_cables(const Value& patch_cables, const AmountTes
 		PatchSource source = PatchSource::None;
 		std::optional<plugin::ParamId> destination;
 		const Value* amount = nullptr;
+		bool layered = false;
+		bool absent = false;
 		Polarity polarity = Polarity::Bipolar;
 		for (const auto& [key, value] : entry.node->entries()) {
 			if (key == "source") {
@@ -108,8 +115,12 @@ std::vector<CableState> decode_cables(const Value& patch_cables, const AmountTes
 			else if (key == "destination") {
 				destination = destination_of(text(&value));
 			}
-			else if (key == "amount") {
+			else if (key == "amount" || key == kLayeredAmount) {
 				amount = &value;
+				layered = key == kLayeredAmount;
+			}
+			else if (key == "absent") {
+				absent = text(&value) == "1";
 			}
 			else if (key == "polarity") {
 				polarity = parse_polarity(text(&value));
@@ -119,8 +130,10 @@ std::vector<CableState> decode_cables(const Value& patch_cables, const AmountTes
 			}
 		}
 		const auto earlier = cables.begin() + static_cast<std::ptrdiff_t>(first);
-		const bool keep = source != PatchSource::None && destination.has_value() && amount != nullptr
-		                  && contains_something(*amount) && !(source == PatchSource::X && *destination == param::kPitch)
+		// A route a clip lost while cables still control its depth (#5425's absent="1") makes no cable of its own
+		const bool held = absent || (amount != nullptr && (layered || contains_something(*amount)));
+		const bool keep = source != PatchSource::None && destination.has_value() && held
+		                  && (source != PatchSource::X || *destination != param::kPitch)
 		                  && std::none_of(cables.begin(), earlier, [&](const CableState& kept) {
 			                     return kept.source == source && kept.destination == *destination;
 		                     });
@@ -132,7 +145,9 @@ std::vector<CableState> decode_cables(const Value& patch_cables, const AmountTes
 		for (auto it = earlier; it != cables.end(); ++it) {
 			it->destination = cable_depth;
 		}
-		cables.push_back({source, *destination, polarity, amount});
+		if (!absent) {
+			cables.push_back({.source = source, .destination = *destination, .polarity = polarity, .amount = amount});
+		}
 	}
 	return cables;
 }

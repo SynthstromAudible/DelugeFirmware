@@ -108,7 +108,7 @@ baseline; `AutoParamData` is the lane itself.
 | MalformedLayeredStringDoesNotChangeLoadedValue | ported (`upstream_layered_string_spec`): "is unsupported when cut short, of a later version, legacy or wide and cut" |
 | PresetSaveRetainsSerializedValueWhileAutomationAdvances | (c): preset saves |
 | SavingSongDoesNotCaptureOrChangePresetBaseline | (c): preset saves |
-| LayeredStringSurvivesCableLoadAndClone | ported (`upstream_layered_string_spec`): "keeps a cable's clip value past 32 bits and its node's offset" |
+| LayeredStringSurvivesCableLoadAndClone | ported (`upstream_layered_string_spec`): "keeps a cable's clip value past 32 bits and its node's offset"; its cable (`upstream_5425_song_spec`, a scene spec): "keeps a cable's wide clip value and its node through a load and a copy" |
 | PresetSaveSnapshotIndexesMultipleParametersAndKeepsLastWrittenValue | (c): preset saves |
 | LayeredStringRetainsValuesBeyondEndpointDifferences | ported (`upstream_layered_string_spec`): "keeps a clip value and an offset far past any difference of two 32-bit values" |
 | PackedNodeOffsetsRoundTripAndSaturate | ported (`RelativeParamNode` holds 63 bits where #5425's node holds 56; the limits are the model's): "a node's packed offset holds every value in its 63 bits and saturates at the limits" |
@@ -166,3 +166,10 @@ lane (baseline + clip offset + node offset, clamped) as they play it.
 | AutomatedParameterReadsItsCurve | not ported: no render-value cache |
 | PlaybackUpdatesTheResolvedValueWithoutARefresh | not ported: no render-value cache |
 | CloneResolvesFromItsOwnLayers | not ported: no render-value cache |
+
+## dropped_cable_read_tests.cpp (2)
+
+| Upstream test | Where (for a ported one, its leg) |
+|---|---|
+| ACablePastTheLimitIsDroppedUnread | ported (`upstream_cable_spec`): "drops a cable past the limit before testing its amount" |
+| ADepthCableWithoutRoomIsDroppedUnread | ported (`upstream_cable_spec`): "drops a depth cable with no room before testing its amount, and keeps its route" |
