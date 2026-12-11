@@ -46,28 +46,31 @@ struct ToneSound {
 /// @brief What the tone chain costs over today's SVF and amp stages with nothing chosen (None, SvfAmp):
 /// fp_tone_plain_N less fp_pool_warp_N.
 inline constexpr CostTable kToneChainCosts{.mono = 2.22f, .poly2 = 3.82f, .poly4 = 4.80f};
-/// @brief What each shaper kind adds over None as voice lanes (a part per lane), by ShaperKind: fp_tone_<kind>_N less
-/// fp_tone_plain_N, measured with every width on voice lanes.
+/// @brief What each shaper kind adds over None as voice lanes (a part per lane), by ShaperKind, for a bank of each
+/// width. Poly4 runs voice lanes, so its entry is measured: fp_tone_<kind>_4 less fp_tone_plain_4, times 4. Mono and
+/// Poly2 run sample lanes, so theirs are the sample-laned entry less the `sample_lanes` breakover's difference per
+/// bank (sl_warm_<kind>_N_sample less sl_warm_<kind>_N_voice, times N). Never paste an fp_tone figure into a width
+/// that runs the other layout (docs/dev/device_benchmarking.md, section 5). 2026-12-11.
 inline constexpr std::array<CostTable, 7> kToneShaperCosts{{
     {},                                                    // None
-    {.mono = 137.12f, .poly2 = 196.80f, .poly4 = 234.04f}, // Fold
-    {.mono = 136.67f, .poly2 = 194.32f, .poly4 = 235.48f}, // Fold2
-    {.mono = 91.29f, .poly2 = 122.22f, .poly4 = 135.52f},  // Parabolic
-    {.mono = 117.95f, .poly2 = 153.72f, .poly4 = 232.44f}, // Table
-    {.mono = 122.22f, .poly2 = 169.52f, .poly4 = 157.76f}, // Crush
-    {.mono = 62.64f, .poly2 = 97.68f, .poly4 = 106.88f},   // Drive
+    {.mono = 133.85f, .poly2 = 169.24f, .poly4 = 248.74f}, // Fold
+    {.mono = 138.50f, .poly2 = 177.90f, .poly4 = 252.56f}, // Fold2
+    {.mono = 86.65f, .poly2 = 119.27f, .poly4 = 143.76f},  // Parabolic
+    {.mono = 113.89f, .poly2 = 155.40f, .poly4 = 254.12f}, // Table
+    {.mono = 116.41f, .poly2 = 143.79f, .poly4 = 162.24f}, // Crush
+    {.mono = 59.01f, .poly2 = 91.51f, .poly4 = 108.78f},   // Drive
 }};
-/// @brief What each shaper kind adds over None as sample lanes (each part's samples four to a step), by ShaperKind:
-/// kToneShaperCosts plus the `sample_lanes` breakover's difference per bank at each width (sl_warm_<kind>_N_sample
-/// less sl_warm_<kind>_N_voice, times N; 2026-12-11). Cold runs moved the same way (docs/dev/a9_dsp_performance.md).
+/// @brief What each shaper kind adds over None as sample lanes (each part's samples four to a step), by ShaperKind.
+/// Mono and Poly2 run sample lanes, so theirs are measured: fp_tone_<kind>_N less fp_tone_plain_N, times N (the mean
+/// of three runs). Poly4's is the voice-laned entry plus the breakover's difference per bank, as above. 2026-12-11.
 inline constexpr std::array<CostTable, 7> kToneShaperSampleCosts{{
     {},                                                   // None
-    {.mono = 61.83f, .poly2 = 156.35f, .poly4 = 270.78f}, // Fold
-    {.mono = 57.76f, .poly2 = 147.35f, .poly4 = 288.62f}, // Fold2
-    {.mono = 37.92f, .poly2 = 83.45f, .poly4 = 178.52f},  // Parabolic
-    {.mono = 68.24f, .poly2 = 141.99f, .poly4 = 307.84f}, // Table
-    {.mono = 47.11f, .poly2 = 118.96f, .poly4 = 215.93f}, // Crush
-    {.mono = 29.27f, .poly2 = 70.76f, .poly4 = 146.27f},  // Drive
+    {.mono = 58.57f, .poly2 = 128.78f, .poly4 = 285.48f}, // Fold
+    {.mono = 59.59f, .poly2 = 130.93f, .poly4 = 305.70f}, // Fold2
+    {.mono = 33.28f, .poly2 = 80.50f, .poly4 = 186.76f},  // Parabolic
+    {.mono = 64.18f, .poly2 = 143.67f, .poly4 = 329.52f}, // Table
+    {.mono = 41.30f, .poly2 = 93.24f, .poly4 = 220.41f},  // Crush
+    {.mono = 25.63f, .poly2 = 64.59f, .poly4 = 148.16f},  // Drive
 }};
 
 /// @brief Shaper kind @p kind's cost at each width in the layout kShaperSampleLaned chose for it.
@@ -82,6 +85,9 @@ inline constexpr std::array<CostTable, 7> kToneShaperSampleCosts{{
 }
 
 /// @brief Whether every width's chosen layout is the cheaper in the tables: the choice and the costs agree.
+/// @details The tables are warm figures and the choice follows cold runs, which agree today at every width. Should a
+/// re-measure find them disagreeing, kShaperSampleLaned still follows cold: book that width's entries from the cold
+/// runs (less the sweep) so this check stays true, and say so beside the entry.
 [[nodiscard]] consteval bool shaper_layouts_cheaper() {
 	for (std::size_t k = 0; k < kToneShaperCosts.size(); ++k) {
 		const CostTable& voice = kToneShaperCosts[k];

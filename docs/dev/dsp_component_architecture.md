@@ -1490,7 +1490,9 @@ layout per bank without moving a sample.
   than lane by lane.
 - **In the pool: the layout choice.** `ShaperStage` renders a Mono bank's part as sample lanes, and a Poly bank's
   either way: a part per lane (voice lanes), or each lane's samples out to a column (a transpose of each group of N),
-  each part rendered alone as sample lanes, and back (ResonatorStage's pattern, 2 KB of stack at most). Which layout a
+  each part rendered alone as sample lanes, and back (ResonatorStage's pattern, 2 KB of stack at most; a block longer
+  than the columns' 128 samples takes the per-sample form). Every lane is rendered, a parked one too: the stage cannot
+  tell one, and its state stays the voice-laned path's. Which layout a
   width uses is `kShaperSampleLaned`, by kind and width, from the rig's breakover bench (the `sample_lanes` list,
   `tools/sample_lanes_breakover.py`), cold runs deciding; `Shared::layout` forces either for benches and specs.
   `tone_costs` books the chosen layout's cost.

@@ -367,7 +367,12 @@ warp source, `ShaperStage`, `FilterAmpStage`): the PLAIN sound at 1, 2 and 4 par
 `WarpVoiceChain`) and on the tone chain at None and SvfAmp (`fp_tone_plain_N`), the LPG followed and struck
 (`fp_tone_follow_N`, `fp_tone_strike_N`) and each shaper kind on SvfAmp (`fp_tone_<kind>_N`), per voice-sample. The first
 two show what the tone chain costs when unused; the rest less `fp_tone_plain_N` are the deltas `synth::fp::tone_costs`
-books (`kToneShaperCosts`, `kToneFilterAmpCosts`). The figures are in `docs/dev/a9_dsp_performance.md`, "Pool stages".
+books. Each shaper case runs its kind in the layout `kShaperSampleLaned` chose for its width (today sample lanes at 1 and
+2 parts, voice lanes at 4), so `fp_tone_<kind>_N` less `fp_tone_plain_N`, times N, is that width's entry in the chosen
+layout's table: `kToneShaperSampleCosts` at 1 and 2 parts, `kToneShaperCosts` (voice lanes) at 4. The other layout's
+entries are that figure less the `sample_lanes` list's difference between the layouts at the width (section 5 below),
+never a `fp_tone` figure: pasting one into the other table would mix the layouts. The filter/amp deltas go into
+`kToneFilterAmpCosts`. The figures are in `docs/dev/a9_dsp_performance.md`, "Pool stages".
 
 The `sample_lanes` list measures the shaper slot's layout breakover: when one part's consecutive samples in the lanes
 (sample lanes) beat a part per lane (voice lanes). It times the tone chain on SvfAmp, in `SampleLanesTonePool` (room

@@ -2572,11 +2572,15 @@ Controls: `calibration_loop` 32.03, `delay_feedback_chain_analog` 165.91, `delay
   serial chain) and, per 8-sample chunk, the control point (276 cycles) and the run's entry (88); a first build also
   re-prepared the envelope at every control point (another 248 cycles a chunk), which keeping the envelope in its own
   runs removed (139 → 108 cycles a sample for one followed part).
-- **The shapers cost 63 to 137 cycles for one part**, DRIVE and PARABOLIC (arithmetic only) the least, the folds (a
-  Hermite read of four points a sample) the most; at four parts the folds and TABLE are the dearest per voice (58 to 61).
-- `synth::fp::tone_costs` books each row's tone from these: the chain's own, then the kind's and the path's, each case
-  less `fp_tone_plain_N` times its parts (`kToneShaperCosts`, `kToneFilterAmpCosts` in `src/synth/pool/tone.h`), added
-  by `WarpRow::costs_for` and `WfmRow::costs_for`. WFM books the same tables: the stages are the same, measured on the
+- **As voice lanes the shapers cost 63 to 137 cycles for one part** (measured before sample lanes), DRIVE and
+  PARABOLIC (arithmetic only) the least, the folds (a Hermite read of four points a sample) the most; at four parts the
+  folds and TABLE are the dearest per voice (58 to 61). One part and two now run sample lanes (below), which costs
+  less.
+- `synth::fp::tone_costs` books each row's tone from these: the chain's own, then the kind's at each width's chosen
+  layout (`shaper_costs`: `kToneShaperSampleCosts` or `kToneShaperCosts`, as `kShaperSampleLaned` says) and the path's
+  (`kToneFilterAmpCosts`), each case less `fp_tone_plain_N` times its parts (`src/synth/pool/tone.h`), added
+  by `WarpRow::costs_for` and `WfmRow::costs_for`. A `fp_tone_<kind>_N` case runs the chosen layout, so it re-measures
+  that layout's entry only (docs/dev/device_benchmarking.md, section 5). WFM books the same tables: the stages are the same, measured on the
   warp voice.
 - **The `float_instrument` list's image does not link with the tone stages:** its base has about 8 KB of SRAM left
   (`.init_array` ends at 0x202e9020, the RTT reserve starts at 0x202eb000), so the instrument-level comparison waits on
@@ -2610,14 +2614,19 @@ source, shaper, SVF and amp), from `tools/sample_lanes_breakover.py table`; the 
 | drive | 2 | 447.64 | 434.18 | 663.54 | 649.78 |
 | drive | 4 | 292.22 | 302.07 | 469.73 | 475.62 |
 
-(FOLD2 follows FOLD within 2%.) At 3, 5 and 8 parts the bank shapes mix widths and the winner follows them: voice
+| fold2 | 1 | 759.50 | 680.59 | 980.12 | 903.03 |
+| fold2 | 2 | 492.23 | 468.74 | 726.43 | 707.14 |
+| fold2 | 4 | 323.79 | 337.08 | 512.25 | 523.90 |
+
+At 3, 5 and 8 parts the bank shapes mix widths and the winner follows them: voice
 lanes at 3 and 8 for every kind, a near tie at 5 (a Poly4 bank plus a Mono one).
 
 - **The answer: sample lanes win where voice lanes leave lanes empty, and lose where they fill them.** Mono (one
   part, three of four lanes idle as voice lanes) and Poly2 (`Pack<f32, 2>`, half a NEON register) win as sample lanes
-  for every kind, warm and cold; Poly4 loses for every kind, warm and cold, by 2 to 6%. As a shaper's own cost
-  (`kToneShaperSampleCosts` against `kToneShaperCosts`), sample lanes take one part's shaper from 63–137 to 29–68
-  cycles, a Poly2 bank's down 8–32%, and a Poly4 bank's up 16–37% (the transposes into and out of the columns).
+  for every kind, warm and cold; Poly4 loses for every kind, warm and cold, by 1 to 6%. As a shaper's own cost
+  (`kToneShaperSampleCosts` against `kToneShaperCosts`, after the fix pass's re-measure below), sample lanes take one
+  part's shaper from 59–139 to 26–64 cycles, a Poly2 bank's down 8–35%, and a Poly4 bank's up 15–36% (the transposes
+  into and out of the columns).
   `kShaperSampleLaned` is {sample, sample, voice} for every kind; the `choice` command found warm and cold agree.
 - **It is not caching.** The PMU counters are the same in both layouts to within the column buffer's own lines:
   L1D refills per voice-sample differ by 0.15 at most, warm and cold (fold at 4 parts: 0.36 against 0.37 warm, 2.09
@@ -2626,15 +2635,31 @@ lanes at 3 and 8 for every kind, a near tie at 5 (a Poly4 bank plus a Mono one).
   2 L1D refills and 120–280 stall cycles per voice-sample to both layouts alike. The win at Mono and Poly2 is lane
   occupancy: the same instructions over four useful lanes instead of one or two. At Poly4 every lane is already
   useful, and the transposes are pure cost.
+- **A Poly bank renders every lane as sample lanes, parked ones too:** the stage cannot tell a parked lane (the pool
+  holds it at rest), so a three-part bank (a Poly4 with a lane parked) pays for four columns. Production never meets
+  it, as Poly4 runs voice lanes and a Poly2 bank always has two parts, but it raises the `sl_*_3_sample` figures.
 - **The kernels alone** (`sl_kernel_*`, n = 128, cycles per channel-sample): ClipDrive 49.20 Mono, 21.84 sample lanes,
   31.47 Poly 4; Folder PARABOLIC 60.25, 26.48, 36.27; Folder FOLD 113.39, 51.36, 61.46. One kernel over sample lanes
   even beats Poly 4 per sample, as the TimeLanes spike found (2.2–2.3×), because it needs no transpose; in the pool
   the shaper sits between other stages in the voice's own buffers, so a Poly bank's sample lanes pay the columns.
-- **Mono cross-check.** `float_pool_stages` re-measured on this branch (fp_tone_<kind>_1 now sample-laned):
-  61.30, 63.06, 37.64, 67.64, 47.23, 29.76 over plain for fold, fold2, parabolic, table, crush and drive, within 0.6
-  cycles of `kToneShaperSampleCosts.mono` for every kind except FOLD2 (63.06 against 57.76). Its Poly2 and Poly4
-  figures stayed within about 10% of `kToneShaperCosts` but for TABLE at 4 parts (262.12 against 232.44), on voice
-  lanes as before, which this change does not touch.
+- **The booked costs are measured where they run.** `float_pool_stages` re-measured three times at the branch's
+  head (fp_tone_<kind>_1 and _2 sample-laned, _4 voice-laned; spread 0.1–2.8 cycles), each shaper less
+  `fp_tone_plain_N` times N:
+
+  | kind | Mono (sample) | Poly2 (sample) | Poly4 (voice) |
+  |---|---|---|---|
+  | fold | 58.57 | 128.78 | 248.74 |
+  | fold2 | 59.59 | 130.93 | 252.56 |
+  | parabolic | 33.28 | 80.50 | 143.76 |
+  | table | 64.18 | 143.67 | 254.12 |
+  | crush | 41.30 | 93.24 | 162.24 |
+  | drive | 25.63 | 64.59 | 108.78 |
+
+  These are the chosen layouts' entries; the other layout's come from them and the breakover's difference per bank.
+  The voice-laned Mono entries derived that way (59.01 to 138.50) sit within 5.8 cycles of the voice-laned figures
+  measured before this branch (62.64 to 137.12), so the two benches agree. The Poly4 entries rose 1.9–21.7 cycles over the
+  old table (TABLE the most, 232.44 to 254.12), which runs voice lanes as before: drift since that measurement, not
+  this change.
 - **The stream bench shows no shaper.** Neither of its songs (the card's upgraded Cordae.json and Glitchy_2.json) has
   a float row, so no shaper slot sounds in it; three rounds against the merge base (audio-timing on) found every
   render figure's range overlapping base's (steady `voice_render_kcyc` −3%, `players_kcyc` +2%; no new underruns).
