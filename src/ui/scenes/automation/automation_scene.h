@@ -205,8 +205,9 @@ public:
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
 	void leds(widgets::core::LedFrame& frame) override;
 	void on_resume() override;
-	/// @brief The record-arming view's next deadline in the arrangement context (RECORD's 500 ms or the view's
-	///        blink); none otherwise: the shortcut blink re-arms itself through the grid's repaint gate as it fires.
+	/// @brief The next deadline: KIT's alert blink ending, and in the arrangement context the record-arming view's
+	///        (RECORD's 500 ms or the view's blink). The shortcut blink re-arms itself through the grid's repaint gate
+	///        as it fires.
 	[[nodiscard]] std::optional<uint32_t> next_timer() const override;
 	/// @brief The arrangement's frame (`follow_tick`), once per `shell::kGraphicsRoutineMs`: at the first tick, then
 	///        at the first tick at or past each frame's deadline, which keeps the shell's frame phase while on time and
@@ -445,6 +446,17 @@ private:
 	shell::Result open_cc_rename();
 	/// @brief A type button on an instrument clip: the selection cleared, then the track's type through `TrackOps`.
 	shell::Result type_button(project::TrackKind kind, bool on, const shell::UiContext& ctx);
+	/// @brief SCALE on an instrument clip, as the instrument clip screen takes it: a kit's press alerts on KIT's LED;
+	///        otherwise LEARN held learns the user scale, SHIFT in scale mode opens the scale list, one row auditioned
+	///        takes the root from it, and a plain press holds the scale-button mode (the key shown, the default root
+	///        flashing) until its release, which toggles scale mode when the press was short.
+	shell::Result scale_button(bool on, const shell::UiContext& ctx);
+	/// @brief SCALE's press past the kit's alert, on @p clip @p in_scale mode or out of it.
+	void scale_press(project::ClipAddress clip, bool in_scale, const shell::UiContext& ctx);
+	/// @brief SCALE's release past the kit's alert: the scale-button mode ended, scale mode toggled by a short press.
+	void scale_release(project::ClipAddress clip, bool in_scale, const shell::UiContext& ctx);
+	/// @brief The pad row of the one row auditioned; none while no row or several are.
+	[[nodiscard]] std::optional<uint8_t> sole_auditioned_y() const;
 	/// @brief No note pressed or row auditioned: what legacy's `currentUIMode == UI_MODE_NONE` asks of the scene.
 	[[nodiscard]] bool idle() const;
 	[[nodiscard]] const services::NoteEditSession* session() const {
@@ -525,11 +537,19 @@ private:
 	std::optional<TrackAuditionHold> track_audition_;
 	/// CROSS_SCREEN held with no other button pressed since: its release toggles the follow mode.
 	bool cross_screen_alone_ = false;
+	/// When a plain SCALE press came in, kept while SCALE is held (the scale-button mode, under which the editors' and
+	/// the sidebar's pads take no press): its release toggles scale mode if it comes within the hold time.
+	std::optional<uint32_t> scale_pressed_ms_;
+	/// When SCALE pressed on a kit began KIT's alert blink: it blinks for `services::GlobalControls::kAlertMs`, as
+	/// `indicator_leds::indicateAlertOnLed` blinks it.
+	std::optional<uint32_t> kit_alert_from_ms_;
+	/// @brief Whether KIT's alert blinks at @p now_ms.
+	[[nodiscard]] bool kit_alerting(uint32_t now_ms) const;
 	/// RECORD held in the arrangement context, its press taken (not the stem export's chord with SAVE).
 	bool record_down_ = false;
 	/// When the arrangement's next frame is due (none before the first tick): `follow_tick` runs on the frame period.
 	std::optional<uint32_t> next_frame_ms_;
-	/// @brief The last arrangement tick's time: what `next_timer` counts from.
+	/// @brief The last tick's time: what `next_timer` counts from.
 	uint32_t now_ms_ = 0;
 };
 

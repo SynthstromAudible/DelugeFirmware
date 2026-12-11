@@ -43,6 +43,7 @@
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/scale_button.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/bind/ports/session_macros.h"
@@ -146,6 +147,7 @@ struct Ports {
 	///        view's arranger context share, which the host owns and hands every scene with the ports.
 	services::Follow* follow{nullptr};
 	AutomationLeaves* automation_leaves{nullptr}; ///< the automation view's leaves no `RootViews` request performs
+	ScaleButton* scale_button{nullptr};           ///< the clip screen's SCALE button: its mode, scale mode, the root
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

@@ -145,6 +145,13 @@ void AutomationScene::leds(widgets::core::LedFrame& frame) {
 	    mode() == Mode::Note ? folded()
 	                         : context_.caps().affect_entire_lit || (f != nullptr && f->affect_entire(context_.clip));
 	(void)frame.set(led(shell::ButtonId::AffectEntire), affect_entire ? kOn : kOff);
+	if (kit_alerting(frame.now_ms())) {
+		// SCALE refused on a kit: KIT blinks fast from the press, its phase starting there.
+		if (kit_alert_from_ms_ == frame.now_ms()) {
+			frame.restart(widgets::core::BlinkRate::Fast);
+		}
+		(void)frame.set(led(shell::ButtonId::Kit), widgets::core::LedState::shared(widgets::core::BlinkRate::Fast));
+	}
 	if (track_audition_) {
 		// The auditioned track's type blinks; an audio track has no type button.
 		const std::optional<shell::ButtonId> type = type_button_of(track_audition_->kind);

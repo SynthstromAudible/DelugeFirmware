@@ -121,6 +121,11 @@ Result AutomationScene::clip_sidebar(const UiEvent& event, const UiContext& ctx)
 	if (!context_.clip || ports_ == nullptr || ports_->velocity_facts == nullptr) {
 		return handled();
 	}
+	// SCALE held: the sidebar takes no press, as `main`'s mute and audition pads take none in the scale-button mode
+	// (`mutePadActionUIModes`, `auditionPadActionUIModes`); their releases still end their holds.
+	if (on && scale_pressed_ms_) {
+		return handled();
+	}
 	const project::RowAddress row = ports_->velocity_facts->row_at(*context_.clip, event.y);
 	const bool learning = ctx.held.has(ButtonId::Learn);
 	if (event.x == kMuteX) {

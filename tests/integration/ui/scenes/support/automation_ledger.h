@@ -4,9 +4,8 @@
 ///        each case's frozen frames, case by case, through the differential driver.
 ///
 /// Each case names the completeness-ledger row it closes (the ledger is kept beside the branch, not in the tree), the
-/// task that ports it, and the context it plays in, and runs with the song stopped and again playing. A case that
-/// waits on another port (`LedgerCase::awaits`) runs against its frozen frames as a known red until its port lands. A
-/// case `main` decides (the velocity fold, and where `next`'s legacy drew what `main` does not) names the parity-script
+/// task that ports it, and the context it plays in, and runs with the song stopped and again playing. A case `main`
+/// decides (the velocity fold, and where `next`'s legacy drew what `main` does not) names the parity-script
 /// snapshot recorded on `main` that decides it on the emulator.
 ///
 /// The frozen frames (`tests/golden/ui/automation_oracle/cases/`) are the reference: the legacy automation view's,
@@ -91,8 +90,6 @@ struct LedgerCase {
 	int ledger_row = 0;
 	uint8_t task = 0;
 	std::string_view emulator{};
-	/// What else the case waits on besides its task: a shared port another lane is building.
-	std::string_view awaits{};
 	/// Run on each fresh song before the case begins, when the case needs a song the context's does not hold.
 	void (*prepare)() = nullptr;
 	/// The mode the view opens in: the overview, or the editor of a param the prepared song leaves selected.
@@ -740,20 +737,6 @@ inline const std::vector<Gesture>& gestures() {
 	return g;
 }
 
-/// @brief The cells that wait on another lane's shared port, by gesture and context, and what they wait on.
-struct Awaiting {
-	std::string_view gesture;
-	uint8_t contexts;
-	std::string_view on;
-};
-constexpr std::array kAwaiting{
-    Awaiting{"scale_toggle", kInstrument, "the instrument clip screen's SCALE button, ported in T20(b)"},
-    Awaiting{"note_scale", kNoteEditor, "the note editor's SCALE, ported with the SCALE button in T20(b)"},
-    Awaiting{"scale_held_root_flash", bit(K::SYNTH) | bit(K::MIDI) | bit(K::CV),
-             "SCALE held on the overview, ported with the SCALE button in T20(b); the sidebar's default root flash is "
-             "checked against legacy in note_grid_legacy_spec"},
-};
-
 /// @brief The cells `main` decides where `next`'s legacy differs, each tied to its snapshot on `main`.
 struct DecidedCell {
 	std::string_view gesture;
@@ -783,11 +766,6 @@ inline std::vector<LedgerCase> cell_cases() {
 			              .song = k,
 			              .ledger_row = g.row,
 			              .task = task};
-			for (const Awaiting& a : kAwaiting) {
-				if (a.gesture == g.name && (a.contexts & bit(k)) != 0) {
-					lc.awaits = a.on;
-				}
-			}
 			for (const DecidedCell& d : kDecidedCells) {
 				if (d.gesture == g.name && d.in == k) {
 					lc.emulator = d.emulator;
@@ -1346,15 +1324,9 @@ constexpr std::array<std::string_view, 7> kKnobCases{
     "menu_view_range_shows_both_ends",    "pad_selection_shows_the_column_and_range",
     "menu_view_timer_puts_the_rings_back"};
 
-/// @brief Whether a case runs against the scene: its task has landed and it waits on no other lane.
+/// @brief Whether a case runs against the scene: its task has landed.
 inline bool ported(const LedgerCase& lc) {
-	return lc.task <= kPortedThrough && lc.awaits.empty();
-}
-
-/// @brief Whether a case runs as a known red: its task has landed but it waits on another port, so the root view's leg
-///        plays it and expects its frames to differ until that port lands.
-inline bool known_red(const LedgerCase& lc) {
-	return lc.task <= kPortedThrough && !lc.awaits.empty();
+	return lc.task <= kPortedThrough;
 }
 
 /// @brief The ledger row of the instrument clip's sidebar: its mute and audition columns, which the frozen frames of
@@ -1696,14 +1668,11 @@ ExpectedRuns expected_runs(std::span<const LedgerCase> cases, Ran ran) {
 struct RootViewRuns {
 	size_t ran = 0;
 	size_t root_view_cases = 0;
-	/// The runs of the known reds (`known_red`), each expected to differ.
-	size_t known_reds = 0;
 };
 
 /// @brief Every case of @p cases, stopped and playing: its frozen frames against the automation view's, the cancelled
-///        popups left out on both sides (`NoCancels`), the frame before the first step included. A ported case must
-///        agree; a known red (`known_red`) must still differ, so it leaves `kAwaiting` once its port lands. A case
-///        that is neither fails the leg: no case goes compared by nothing.
+///        popups left out on both sides (`NoCancels`), the frame before the first step included. Every case must
+///        be ported and agree: no case goes compared by nothing.
 template <typename Self>
 RootViewRuns agrees_through_root_view(Self& self, std::span<const LedgerCase> cases) {
 	am::Rig rig{K::SYNTH};
@@ -1715,10 +1684,8 @@ RootViewRuns agrees_through_root_view(Self& self, std::span<const LedgerCase> ca
 	size_t scenes = 0;
 	for (const bool playing : {false, true}) {
 		for (const LedgerCase& lc : cases) {
-			const bool red = known_red(lc);
-			const std::string_view leg = ported(lc) ? "ported" : red ? "known red" : "none";
-			expect(leg).not_().to_equal(std::string_view{"none"}, lc.c.name + " runs on a leg");
-			if (!ported(lc) && !red) {
+			expect(ported(lc)).to_be_true(lc.c.name + " is ported");
+			if (!ported(lc)) {
 				continue;
 			}
 			const diff::Case c{.name = run_name(lc.c.name, playing), .steps = lc.c.steps, .mask = frozen_mask(lc)};
@@ -1735,12 +1702,6 @@ RootViewRuns agrees_through_root_view(Self& self, std::span<const LedgerCase> ca
 			am::NoCancels oracle_raised{oracle};
 			am::NoCancels shim_raised{shim};
 			const std::string differs = diff::report(c, diff::run(c, oracle_raised, shim_raised));
-			if (red) {
-				expect(differs).not_().to_equal(std::string{},
-				                                c.name + " still differs while it awaits: " + std::string{lc.awaits});
-				++runs.known_reds;
-				continue;
-			}
 			expect(differs).to_equal(std::string{});
 			++runs.ran;
 			runs.root_view_cases += lc.task == kRootViewTask ? 1 : 0;

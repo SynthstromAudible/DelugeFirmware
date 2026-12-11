@@ -12,18 +12,24 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
+#include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
+#include "ui/scenes/bind/ports/scale_button.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
+#include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/shell/input_lowering.h"
 #include "ui/shell/profiles/deluge.h"
 
 #include <algorithm>
+#include <bitset>
+#include <optional>
 #include <utility>
 
 namespace deluge::ui::scenes::automation {
@@ -454,17 +460,35 @@ void AutomationScene::on_resume() {
 }
 
 std::optional<uint32_t> AutomationScene::next_timer() const {
-	if (context_.caps().timeline != Timeline::Arrangement) {
-		return std::nullopt;
+	std::optional<uint32_t> next;
+	// Difference form: the clock wraps.
+	const auto consider = [this, &next](uint32_t due_ms) {
+		const auto in = static_cast<uint32_t>(std::max(static_cast<int32_t>(due_ms - now_ms_), 0));
+		next = next ? std::min(*next, in) : in;
+	};
+	if (kit_alert_from_ms_) {
+		consider(*kit_alert_from_ms_ + services::GlobalControls::kAlertMs);
 	}
-	const std::optional<uint32_t> due = launch_.next_due_ms();
-	if (!due) {
-		return std::nullopt;
+	if (context_.caps().timeline == Timeline::Arrangement) {
+		if (const std::optional<uint32_t> due = launch_.next_due_ms()) {
+			consider(*due);
+		}
 	}
-	return static_cast<uint32_t>(std::max(static_cast<int32_t>(*due - now_ms_), 0));
+	return next;
+}
+
+bool AutomationScene::kit_alerting(uint32_t now_ms) const {
+	return kit_alert_from_ms_
+	       && static_cast<int32_t>(now_ms - *kit_alert_from_ms_)
+	              < static_cast<int32_t>(services::GlobalControls::kAlertMs);
 }
 
 void AutomationScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
+	now_ms_ = now_ms;
+	// KIT's alert ends; the LEDs, derived every tick, give the LED back.
+	if (kit_alert_from_ms_ && !kit_alerting(now_ms)) {
+		kit_alert_from_ms_.reset();
+	}
 	// A probability or iterance popup the select turn left up comes down half a second after the last turn.
 	if (probability_popup_until_ms_ && static_cast<int32_t>(now_ms - *probability_popup_until_ms_) >= 0) {
 		probability_popup_until_ms_.reset();
@@ -474,7 +498,6 @@ void AutomationScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {
 		next_frame_ms_.reset();
 		return;
 	}
-	now_ms_ = now_ms;
 	// RECORD's 500 ms and the arming view's blink run at any tick, as the arranger's do: `next_timer` wakes the
 	// shell for them.
 	arming_tick(now_ms);
@@ -579,9 +602,9 @@ Result AutomationScene::pad(const UiEvent& event, const UiContext& ctx) {
 	if (arming() && mode() != Mode::Overview && (!ctx.shift || !on)) {
 		return handled();
 	}
-	// A slide running: an editor's pads take no press, as `main`'s edit pads take none in the scroll and zoom modes
-	// (`editPadActionUIModes`); the shortcuts still select.
-	if (on && sliding() && mode() != Mode::Overview && !ctx.shift) {
+	// A slide running or SCALE held: an editor's pads take no press, as `main`'s edit pads take none in the scroll,
+	// zoom and scale-button modes (`editPadActionUIModes`); the shortcuts still select.
+	if (on && (sliding() || scale_pressed_ms_) && mode() != Mode::Overview && !ctx.shift) {
 		return handled();
 	}
 	if (mode() == Mode::Param && (!ctx.shift || !on)) {
@@ -690,6 +713,107 @@ Result AutomationScene::type_button(project::TrackKind kind, bool on, const UiCo
 	return repainted();
 }
 
+Result AutomationScene::scale_button(bool on, const UiContext& ctx) {
+	// The arrangement and an audio clip refuse it, as they refuse the type buttons.
+	if (!context_.caps().type_buttons || !context_.clip || ports_ == nullptr || ports_->scale_button == nullptr
+	    || ports_->keyboard == nullptr) {
+		return handled();
+	}
+	const std::optional<bind::KeyboardClip> clip = ports_->keyboard->current();
+	if (!clip) {
+		return handled();
+	}
+	// A kit has no scale: KIT's LED alerts.
+	if (clip->kind == project::TrackKind::KIT) {
+		if (on) {
+			kit_alert_from_ms_ = ctx.now_ms;
+		}
+		return handled();
+	}
+	// Held note pads are tied to their screen rows, which a scale change moves notes across: the presses end.
+	if (const services::NoteEditSession* s = session(); on && s != nullptr && s->count() != 0) {
+		end_note_presses(ctx);
+	}
+	// No undo reaches back past a scale change.
+	if (ports_->device_actions != nullptr) {
+		ports_->device_actions->delete_all_logs();
+	}
+	if (on) {
+		scale_press(*context_.clip, clip->in_scale_mode, ctx);
+	}
+	else {
+		scale_release(*context_.clip, clip->in_scale_mode, ctx);
+	}
+	follow_model();
+	return repainted();
+}
+
+std::optional<uint8_t> AutomationScene::sole_auditioned_y() const {
+	const services::NoteEditSession* s = session();
+	if (s == nullptr) {
+		return std::nullopt;
+	}
+	const std::bitset<services::kNoteRowsOnScreen> rows = s->auditioned_rows();
+	if (rows.count() != 1) {
+		return std::nullopt;
+	}
+	uint8_t y = 0;
+	while (!rows[y]) {
+		++y;
+	}
+	return y;
+}
+
+void AutomationScene::scale_press(project::ClipAddress clip, bool in_scale, const UiContext& ctx) {
+	bind::ScaleButton& scale = *ports_->scale_button;
+	if (ctx.held.has(ButtonId::Learn)) {
+		scale.learn_user_scale(clip);
+		return;
+	}
+	if (in_scale && ctx.shift) {
+		if (ports_->clip_screen != nullptr) {
+			(void)ports_->clip_screen->open_scale_list();
+		}
+		return;
+	}
+	if (const std::optional<uint8_t> y = sole_auditioned_y()) {
+		// The auditioned row's pitch the root, the audition ended first.
+		if (ports_->view_actions != nullptr) {
+			ports_->view_actions->end_audition(bind::AuditionEnd::ClipViewWhenAuditioning);
+		}
+		if (in_scale) {
+			scale.root_from_row(clip, *y);
+		}
+		else {
+			scale.enter_scale_mode(clip, y);
+		}
+		return;
+	}
+	scale_pressed_ms_ = ctx.now_ms;
+	scale.hold(clip);
+	if (in_scale && ports_->clip_screen != nullptr) {
+		ports_->clip_screen->show_key();
+	}
+}
+
+void AutomationScene::scale_release(project::ClipAddress clip, bool in_scale, const UiContext& ctx) {
+	bind::ScaleButton& scale = *ports_->scale_button;
+	scale.release();
+	const uint32_t hold_ms = ctx.lowering != nullptr ? ctx.lowering->hold_time_ms() : 100;
+	const std::optional<uint32_t> pressed = std::exchange(scale_pressed_ms_, std::nullopt);
+	if (!pressed || ctx.now_ms - *pressed >= hold_ms) {
+		return;
+	}
+	// A short press toggles scale mode.
+	if (in_scale) {
+		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+		scale.exit_scale_mode(clip);
+	}
+	else {
+		scale.enter_scale_mode(clip, std::nullopt);
+	}
+}
+
 Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 	const bool on = event.on;
 	if (on && event.button != ButtonId::CrossScreen) {
@@ -706,8 +830,7 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 	case ButtonId::Cv:
 		return type_button(project::TrackKind::CV, on, ctx);
 	case ButtonId::Scale:
-		// The scale button is the instrument clip screen's; a context without type buttons refuses it.
-		return context_.caps().type_buttons ? Result::unhandled() : handled();
+		return scale_button(on, ctx);
 	case ButtonId::Keyboard:
 		// The record-arming view open refuses the leave, as legacy's leaves wait for no UI mode.
 		return on && !arming() ? leave(context_.caps().keyboard_button) : handled();
