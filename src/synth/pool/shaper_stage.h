@@ -67,15 +67,16 @@ enum class LaneLayout : uint8_t {
 };
 
 /// @brief Whether the shaper renders each width as sample lanes, by ShaperKind, then width (Mono, Poly2, Poly4): the
-/// cheaper layout as the rig measured it (`sample_lanes` bench list, tools/sample_lanes_breakover.py).
+/// cheaper layout as the rig measured it cold (`sample_lanes` bench list, tools/sample_lanes_breakover.py choice;
+/// 2026-12-11): sample lanes at Mono and Poly2 for every kind, voice lanes at Poly4. Warm runs agree at every width.
 inline constexpr std::array<std::array<bool, 3>, 7> kShaperSampleLaned{{
     {false, false, false}, // None: nothing to step
-    {true, false, false},  // Fold
-    {true, false, false},  // Fold2
-    {true, false, false},  // Parabolic
-    {true, false, false},  // Table
-    {true, false, false},  // Crush
-    {true, false, false},  // Drive
+    {true, true, false},   // Fold
+    {true, true, false},   // Fold2
+    {true, true, false},   // Parabolic
+    {true, true, false},   // Table
+    {true, true, false},   // Crush
+    {true, true, false},   // Drive
 }};
 
 /// @brief Whether kind @p kind under @p layout renders a bank of @p lanes parts (1, 2 or 4) as sample lanes.

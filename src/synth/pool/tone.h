@@ -46,7 +46,8 @@ struct ToneSound {
 /// @brief What the tone chain costs over today's SVF and amp stages with nothing chosen (None, SvfAmp):
 /// fp_tone_plain_N less fp_pool_warp_N.
 inline constexpr CostTable kToneChainCosts{.mono = 2.22f, .poly2 = 3.82f, .poly4 = 4.80f};
-/// @brief What each shaper kind adds over None, by ShaperKind: fp_tone_<kind>_N less fp_tone_plain_N.
+/// @brief What each shaper kind adds over None as voice lanes (a part per lane), by ShaperKind: fp_tone_<kind>_N less
+/// fp_tone_plain_N, measured with every width on voice lanes.
 inline constexpr std::array<CostTable, 7> kToneShaperCosts{{
     {},                                                    // None
     {.mono = 137.12f, .poly2 = 196.80f, .poly4 = 234.04f}, // Fold
@@ -56,6 +57,48 @@ inline constexpr std::array<CostTable, 7> kToneShaperCosts{{
     {.mono = 122.22f, .poly2 = 169.52f, .poly4 = 157.76f}, // Crush
     {.mono = 62.64f, .poly2 = 97.68f, .poly4 = 106.88f},   // Drive
 }};
+/// @brief What each shaper kind adds over None as sample lanes (each part's samples four to a step), by ShaperKind:
+/// kToneShaperCosts plus the `sample_lanes` breakover's difference per bank at each width (sl_warm_<kind>_N_sample
+/// less sl_warm_<kind>_N_voice, times N; 2026-12-11). Cold runs moved the same way (docs/dev/a9_dsp_performance.md).
+inline constexpr std::array<CostTable, 7> kToneShaperSampleCosts{{
+    {},                                                   // None
+    {.mono = 61.83f, .poly2 = 156.35f, .poly4 = 270.78f}, // Fold
+    {.mono = 57.76f, .poly2 = 147.35f, .poly4 = 288.62f}, // Fold2
+    {.mono = 37.92f, .poly2 = 83.45f, .poly4 = 178.52f},  // Parabolic
+    {.mono = 68.24f, .poly2 = 141.99f, .poly4 = 307.84f}, // Table
+    {.mono = 47.11f, .poly2 = 118.96f, .poly4 = 215.93f}, // Crush
+    {.mono = 29.27f, .poly2 = 70.76f, .poly4 = 146.27f},  // Drive
+}};
+
+/// @brief Shaper kind @p kind's cost at each width in the layout kShaperSampleLaned chose for it.
+[[nodiscard]] constexpr CostTable shaper_costs(ShaperKind kind) {
+	const auto k = static_cast<std::size_t>(kind);
+	const CostTable& voice = kToneShaperCosts[k];
+	const CostTable& sample = kToneShaperSampleCosts[k];
+	const auto& laned = kShaperSampleLaned[k];
+	return {.mono = laned[0] ? sample.mono : voice.mono,
+	        .poly2 = laned[1] ? sample.poly2 : voice.poly2,
+	        .poly4 = laned[2] ? sample.poly4 : voice.poly4};
+}
+
+/// @brief Whether every width's chosen layout is the cheaper in the tables: the choice and the costs agree.
+[[nodiscard]] consteval bool shaper_layouts_cheaper() {
+	for (std::size_t k = 0; k < kToneShaperCosts.size(); ++k) {
+		const CostTable& voice = kToneShaperCosts[k];
+		const CostTable& sample = kToneShaperSampleCosts[k];
+		const auto& laned = kShaperSampleLaned[k];
+		const std::array<bool, 3> sample_cheaper{sample.mono < voice.mono, sample.poly2 < voice.poly2,
+		                                         sample.poly4 < voice.poly4};
+		for (std::size_t w = 0; w < 3; ++w) {
+			if (k != 0 && laned[w] != sample_cheaper[w]) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+static_assert(shaper_layouts_cheaper(), "kShaperSampleLaned picks a layout its cost tables say is dearer");
+
 /// @brief What each filter/amp path adds over SvfAmp, by FilterAmpPath: fp_tone_follow_N and fp_tone_strike_N less
 /// fp_tone_plain_N.
 inline constexpr std::array<CostTable, 3> kToneFilterAmpCosts{{
@@ -65,10 +108,10 @@ inline constexpr std::array<CostTable, 3> kToneFilterAmpCosts{{
 }};
 
 /// @brief What a row's tone chain adds to its bank costs over today's SVF and amp stages: the chain's own, then its
-/// shaper kind's and its filter/amp path's.
+/// shaper kind's at each width's chosen layout (shaper_costs) and its filter/amp path's.
 [[nodiscard]] constexpr CostTable tone_costs(const ToneSound& tone) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	const CostTable& s = kToneShaperCosts[static_cast<std::size_t>(tone.shaper)];
+	const CostTable s = shaper_costs(tone.shaper);
 	const CostTable& f = kToneFilterAmpCosts[static_cast<std::size_t>(tone.filter_amp)];
 	return (kToneChainCosts + s) + f;
 }
