@@ -772,8 +772,6 @@ void killOneVoice(size_t num_samples) {
 		}
 		return;
 	}
-	D_PRINTLN("killed 1 voice.  numSamples:  %d. Voices left: %d. Audio clips left: %d", num_samples, getNumVoices(),
-	          getNumAudio());
 }
 
 /// Force a voice to release very quickly - will be almost instant but not click
@@ -781,11 +779,7 @@ void terminateOneVoice(size_t numSamples) {
 	logAction("terminate");
 	// Voices already fading at the cull rate are passed over, so one already fast-releasing does not absorb every cull
 	// in the window.
-	if (!cullOne(true, deluge::plugin::CullKind::FastRelease)) {
-		return;
-	}
-	D_PRINTLN("terminated 1 voice.  numSamples:  %d. Voices left: %d. Audio clips left: %d", numSamples, getNumVoices(),
-	          getNumAudio());
+	cullOne(true, deluge::plugin::CullKind::FastRelease);
 }
 
 /// Force a voice to release, or speed up its release if the oldest voice is already releasing
@@ -795,12 +789,7 @@ void forceReleaseOneVoice(size_t num_samples) {
 	// high priority rating, so without this filter repeated soft culls can chase the same fading voice while long
 	// musical-release tails keep stacking up. A voice fading more slowly than the cull rate stays eligible: its release
 	// is sped up toward that rate, so a slow fade does not linger under load.
-	if (!cullOne(true, deluge::plugin::CullKind::SpeedUp)) {
-		return;
-	}
-	D_PRINTLN("force released or sped up the release of 1 voice.  numSamples:  %d. Voices left: %d. Audio clips "
-	          "left: %d",
-	          num_samples, getNumVoices(), getNumAudio());
+	cullOne(true, deluge::plugin::CullKind::SpeedUp);
 }
 
 int32_t getNumAudio() {
