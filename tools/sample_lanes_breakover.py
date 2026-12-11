@@ -208,6 +208,13 @@ def batches() -> str:
         lines.append(
             f"tools/dsp_bench.py --elf {ESTATE}/cold-{kind}.elf --out {ESTATE}/cold-{kind}"
         )
+    lines.append("# the placement cases")
+    lines.append(
+        f"{image} --define DELUGE_DSP_BENCH_ONLY=sl_kernel_ --out {ESTATE}/kernels.elf"
+    )
+    lines.append(
+        f"tools/dsp_bench.py --elf {ESTATE}/kernels.elf --out {ESTATE}/kernels"
+    )
     lines.append(
         "# then reset the cache: ./dbt configure -DDELUGE_DSP_BENCH=OFF -DDELUGE_DSP_BENCH_ONLY= "
         "-DDELUGE_DSP_BENCH_SKIP= -DDELUGE_DSP_BENCH_CASES=kernels"

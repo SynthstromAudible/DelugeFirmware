@@ -248,6 +248,10 @@ class BatchesTest(unittest.TestCase):
         for kind in sl.KINDS:
             self.assertIn(f"DELUGE_DSP_BENCH_ONLY=sl_warm_{kind}_", text)
             self.assertIn(f"--out .superpowers/estate/sample-lanes/cold-{kind}", text)
+        self.assertIn(
+            "DELUGE_DSP_BENCH_ONLY=sl_kernel_ --out .superpowers/estate/sample-lanes/kernels.elf",
+            text,
+        )
         # A cold batch keeps the sweep and skips the other kinds' cold cases, never its own.
         cold_fold = [
             line
