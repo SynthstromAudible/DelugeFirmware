@@ -108,16 +108,14 @@ EngineRenderResult Dx7Engine::render(const EngineBlock& block) {
 	// the oscillators' VCAs take it, read as the Q31 level the DX7's render steps (the subtractive engine's crossing)
 	const auto level =
 	    dsp::reinterpret_bits<Q<31>>(cfg.has_filters ? mul_r(c.volume, c.filter_gain) : as_floor<Q<27>>(c.volume));
-	// A new filter gain, or a slow attack on the first block, jumps to the new level rather than ramping to it
-	const bool hold = c.first_render ? (c.env0_attack > 245632) : (levels.filter_gain_last_time != c.filter_gain);
-	if (hold) {
+	// A new filter gain, or an instant attack on the first block, jumps to the new level rather than ramping to it
+	if (levels.take_filter_gain(c.first_render, c.env0_attack, c.filter_gain)) {
 		levels.amplitudes_last_time[0] = level;
 	}
 	const Q<31> start = levels.amplitudes_last_time[0];
 	// Raw: the increment is an integer division of the levels' difference
 	const auto increment =
 	    Q<31>::from_raw(dsp::divide_by_small(static_cast<int32_t>(level.raw() - start.raw()), num_samples));
-	levels.filter_gain_last_time = c.filter_gain;
 
 	// The buffer starts cleared, both halves for stereo pairs
 	const bool stereo = c.in_stereo;

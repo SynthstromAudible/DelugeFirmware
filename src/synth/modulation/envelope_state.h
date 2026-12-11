@@ -27,6 +27,10 @@
 
 namespace deluge::synth {
 
+/// An envelope attack rate above this counts as instant: the envelope starts at its decay, and a voice's first block
+/// takes its levels at once rather than ramping up to them.
+inline constexpr int32_t kInstantAttack = 245632;
+
 /// @brief How an envelope runs; the numbers are main's.
 enum class EnvelopeMode : uint8_t {
 	Adsr, ///< attack, decay, sustain, release

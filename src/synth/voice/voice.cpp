@@ -143,7 +143,7 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup, const SoundConfig& co
 		    matrix::param_value_at<params::LOCAL_ENV_0_ATTACK, kNumEnvelopes>(params_.param_final_values, e);
 		const Q<31> sustain =
 		    matrix::param_value_at<params::LOCAL_ENV_0_SUSTAIN, kNumEnvelopes>(params_.param_final_values, e);
-		bool directly_to_decay = (attack > 245632); // Skip a (near-)instant attack straight to decay.
+		bool directly_to_decay = (attack > kInstantAttack); // Skip a (near-)instant attack straight to decay.
 		// The source values are Q31 words
 		params_.source_values[std::to_underlying(PatchSource::Envelope0) + e] =
 		    envelopes_[e].note_on(directly_to_decay, sustain, config.envelopes[e]).raw();
@@ -328,7 +328,8 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge:
 	// before patching, we can only do it after because we need to know pitch
 	auto_release_if_due(config, cfg, block, overall_pitch_adjust);
 
-	if (!done_first_render_ && matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values) > 245632) {
+	if (!done_first_render_
+	    && matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values) > kInstantAttack) {
 		engines_.fm().set_levels(modulator_volumes());
 	}
 
@@ -380,7 +381,8 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge:
 		    dsp::reinterpret_bits<Q<31>>(scale_shl_wrap<3>(mul_r(overall_osc_amplitude, config.voicing.unison.level)));
 	}
 	else {
-		if (first_render && matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values) > 245632) {
+		if (first_render
+		    && matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values) > kInstantAttack) {
 			overall_osc_amplitude_last_time_ = overall_osc_amplitude;
 		}
 		// Raw: the increment is an integer division of the change
